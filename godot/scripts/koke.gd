@@ -11,7 +11,7 @@ extends RefCounted
 ##     yellow further, green across town;
 ##   - stop by one and they get in and say where; each fare has its own clock too. Dropped where they asked, they pay
 ##     a base by the distance plus a bonus for the time to spare, which shrinks the longer you take (rated: fast,
-##     normal, slow), and the shift's clock gets BONUS seconds more. If a fare's own clock runs out they get out
+##     normal, slow), and the shift's clock gets more seconds: BONUSES for the first three, BONUS for each after. If a fare's own clock runs out they get out
 ##     without paying;
 ##   - the shift's clock at nothing, the run is over (what you earned is yours as you went);
 ##   - the van cannot be broken while it lasts, and Los Pitufos and Los Tricornios leave you be ("a Koke le dejan en
@@ -21,8 +21,15 @@ extends RefCounted
 ## It takes the errand slot as one of the jobs (G.side = {id: "trabajo", kind: "kokas"}: trabajos.gd hands its tick,
 ## show and abort here). It took the place of El de las faenas' taxi shift (the user, 23 Nov 2026).
 ##
-## Kept in G.stats: "vizum_h" (fondo_casa.gd: game hours at the Vizum), "koke" (the day he rang), "koke_dia" (the
-## last day you did the run), "trabajos"["kokas"] (all you have earned with him).
+## The first shift is a story mission (the user, 28 Nov 2026: "La primera misión de Koke el Kokas es historia y tienes
+## que llevar al menos 3 clientes para superarla. Después la desbloqueas como minijuego para ganar dinero"): its own
+## card, NEED fares to pass, and as many tries as you like the same day until you do; passed, it is worth the story's
+## Puntos Cívicos, Koke rings to say so, Xandro's call is on its way (xandro.gd) and the run is a minigame in the Agenda
+## (Missions.MINIGAMES "kokas"), still once a day and for money.
+##
+## Kept in G.stats: "vizum_h" (fondo_casa.gd: game hours at the Vizum), "koke" (the day he rang), "koke_ok" (the story
+## run passed), "koke_dia" (the last day you did the run since), "kokas_best" [fares, euros] (the best shift),
+## "trabajos"["kokas"] (all you have earned with him).
 
 const Chara = preload("res://scripts/chara.gd")
 const CarS = preload("res://scripts/car.gd")
@@ -35,7 +42,10 @@ const LOOK := {
 }
 const CALL_AFTER_H := 1.0       # game hours after Josefa's Vizum before he rings
 const START := 60.0             # seconds on the shift's clock to begin with
-const BONUS := 30.0             # ...and more for each fare left where they asked
+const BONUS := 30.0             # ...and more for each fare left where they asked (after the first three: BONUSES)
+const BONUSES := [60.0, 50.0, 40.0]     # the first, the second, the third (the user, 28 Nov 2026: "el primer cliente +60 segundos, segundo +50, tercero +40 y los demás +30")
+const NEED := 3                 # fares the first shift needs to pass (the story mission)
+const STORY_PC := 5             # what passing it is worth (a main mission's)
 const WAITING := 4              # fares waving at a time
 const CLASSES := [              # [colour, metres from where they get in: min, max]
 	[0xe8402a, 150.0, 320.0],
@@ -152,9 +162,23 @@ func now_h() -> float:
 func called() -> bool:
 	return G.stats.has("koke")
 
-## can the day's run be started now?
+## the seconds a fare left where they asked puts on the shift's clock, by how many you had left before it
+static func bonus(done_before: int) -> float:
+	return float(BONUSES[done_before]) if done_before >= 0 and done_before < BONUSES.size() else BONUS
+
+## the story run done (a game saved before 28 Nov 2026 with a shift done, koke_done_h, or Xandro's call already counts
+## it as done)
+func passed() -> bool:
+	return G.stats.has("koke_ok") or G.stats.has("koke_done_h") or bool(G.stats.get("xandro_called", false)) or bool(G.stats.get("xandro_intro", false)) \
+		or bool(G.stats.get("xandro_won", false))
+
+## the run under way is the story mission
+func story() -> bool:
+	return running() and bool(G.side.get("story", false))
+
+## can the day's run be started now? (the story run as often as it takes; after that, once a day)
 func available() -> bool:
-	return called() and int(G.stats.get("koke_dia", -1)) != int(G.day_n) and not running()
+	return called() and (not passed() or int(G.stats.get("koke_dia", -1)) != int(G.day_n)) and not running()
 
 func running() -> bool:
 	return G.trabajos != null and G.trabajos.active() and G.trabajos.kind() == "kokas"
@@ -210,10 +234,14 @@ func tick(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 1.0
+	if passed() and not G.stats.has("koke_ok") and not G.chavisca:      # (a game saved before 28 Nov 2026 with a shift done: the story's run passed, and the taxi in the Agenda)
+		G.stats["koke_ok"] = true
+		if int(G.unlocked.get("kokas", 0)) < 1:
+			G.unlocked["kokas"] = 1
 	if not _settled and G.get("props") != null and not G.props.terrazas.is_empty() and not running() and G.in_car != car:
 		_find_spot()
 		_settle()
-	if G.stats.has("vizum") and not called() and not _rung and G.phase == "free" and G.dlg == null:
+	if G.stats.has("vizum") and not called() and not _rung and (G.phase == "free" or (G.phase == "play" and not G.in_mission())) and G.dlg == null:      # (after the bridge the phase stays "play": it used to wait for a night's sleep)
 		if not G.stats.has("vizum_h"):
 			G.stats["vizum_h"] = now_h() - CALL_AFTER_H         # (a game saved before 23 Nov, the Vizum long had: he rings now)
 		if now_h() >= float(G.stats["vizum_h"]) + CALL_AFTER_H:
@@ -229,6 +257,7 @@ func _hired() -> void:
 	G.folk.meet("koke")
 	G.hud.toast(Loc.t("t_koke_new"), 7.0)
 	Sfx.jingle([392, 523, 659, 784], 0.08)
+	G._show_step()                               # ("Ve a ver a Koke el Kokas": game.gd _story_visit)
 
 ## the yellow one, left somewhere after a run: back by the fleet, once nobody sees it go
 func _bring_back() -> void:
@@ -249,7 +278,7 @@ func talk(who) -> bool:
 		lines = [Loc.t("koke_busy").pick_random()]
 	elif available():
 		lines = Loc.t("koke_hello")
-	elif int(G.stats.get("koke_dia", -1)) == int(G.day_n):
+	elif passed() and int(G.stats.get("koke_dia", -1)) == int(G.day_n):
 		lines = Loc.t("koke_done_today")
 	else:
 		var pool: Array = Loc.t("koke_chat")
@@ -271,7 +300,7 @@ func refuses(c) -> bool:
 	if not called():
 		_bark_koke(Loc.t("koke_mine").pick_random())
 		return true
-	if int(G.stats.get("koke_dia", -1)) == int(G.day_n):
+	if passed() and int(G.stats.get("koke_dia", -1)) == int(G.day_n):
 		_bark_koke(Loc.t("koke_tomorrow").pick_random())
 		return true
 	if not G.trabajos._free():
@@ -289,8 +318,10 @@ func _bark_koke(line: String) -> void:
 func entered(c) -> void:
 	if c != car or not available():
 		return
-	G.stats["koke_dia"] = int(G.day_n)
-	G.side = {"id": "trabajo", "kind": "kokas", "stage": "cliente", "t": START, "t0": START, "cash": 0, "fares": 0}
+	var first: bool = not passed()
+	if not first:
+		G.stats["koke_dia"] = int(G.day_n)       # (the story run is not: until it is passed, as many tries as it takes)
+	G.side = {"id": "trabajo", "kind": "kokas", "stage": "cliente", "t": START, "t0": START, "cash": 0, "fares": 0, "story": first}
 	_was_muted = G.police.muted
 	if G.police.chasing or G.police.heat > 0.0:
 		G.police.reset()
@@ -301,8 +332,9 @@ func entered(c) -> void:
 	_out_t = 0.0
 	_dwell = 0.0
 	_rider = null
-	G.hud.show_card(Loc.t("faena_title_kokas"), "")
-	G.hud.toast(Loc.t("t_kokas_start") % int(BONUS), 6.0)
+	G.hud.show_card(Loc.t("koke_story_title" if first else "faena_title_kokas"), "")
+	var secs: Array = [int(BONUSES[0]), int(BONUSES[1]), int(BONUSES[2]), int(BONUS)]
+	G.hud.toast(Loc.t("t_kokas_story_start") % ([NEED] + secs) if first else Loc.t("t_kokas_start") % secs, 8.0 if first else 7.0)
 	Sfx.jingle([392, 523, 659, 784, 1047], 0.07)
 	_fill_waiting()
 	run_show()
@@ -465,9 +497,10 @@ func _drop_off() -> void:
 	var total: int = int(pay[0]) + int(pay[1])
 	G.trabajos._earn("kokas", total)
 	G.side["cash"] = int(G.side["cash"]) + total
+	var plus_t: float = bonus(int(G.side["fares"]))
 	G.side["fares"] = int(G.side["fares"]) + 1
-	G.side["t"] = float(G.side["t"]) + BONUS
-	G.hud.toast(Loc.t("t_kokas_fare") % [rate, G.trabajos._eur(total), G.trabajos._eur(int(pay[0])), G.trabajos._eur(int(pay[1])), int(BONUS)], 4.5)
+	G.side["t"] = float(G.side["t"]) + plus_t
+	G.hud.toast(Loc.t("t_kokas_fare") % [rate, G.trabajos._eur(total), G.trabajos._eur(int(pay[0])), G.trabajos._eur(int(pay[1])), int(plus_t)], 4.5)
 	_say(Loc.speaker(Loc.t("kokas_thanks").pick_random(), fem), 3.0)
 	Sfx.jingle([880, 1175, 1568], 0.06)
 	_next()
@@ -570,12 +603,24 @@ func run_over() -> void:
 	_waiting.clear()
 	var cash: int = int(G.side.get("cash", 0)) if G.side != null else 0
 	var fares: int = int(G.side.get("fares", 0)) if G.side != null else 0
+	var was_story: bool = G.side != null and bool(G.side.get("story", false))
 	G.side = null
 	G.trabajos._timer(false)
 	G.set_target(null, false)
 	G.police.muted = _was_muted
 	if car != null and is_instance_valid(car):
 		car.unbreakable = false
+	var best: Array = G.stats.get("kokas_best", [0, 0])
+	if fares > int(best[0]) or (fares == int(best[0]) and cash > int(best[1])):
+		G.stats["kokas_best"] = [fares, cash]
+	if was_story and fares < NEED:               # not enough: no story, no Xandro yet, and the yellow one there for another go
+		G.hud.toast(Loc.t("t_kokas_story_fail") % [fares, NEED, G.trabajos._eur(cash)], 7.0)
+		Sfx.beep(220.0, 0.5, 3, -10.0, -150.0)
+		G._show_step()
+		return
+	if was_story:
+		G.stats["koke_ok"] = true
+		G.stats["koke_dia"] = int(G.day_n)       # (and that was today's)
 	if G.get("xandro") != null:
 		G.xandro.on_koke_done()
 	if fares > 0:
@@ -584,20 +629,49 @@ func run_over() -> void:
 		Sfx.jingle([523, 659, 784, 1047], 0.1)
 	else:
 		G.hud.toast(Loc.t("t_kokas_none"), 5.0)
+	if was_story:                                # the story mission done: its Puntos, his call, and the minigame
+		G.add_pc(STORY_PC, true)
+		G.folk.add("koke", 10)
+		G.get_tree().create_timer(5.0).timeout.connect(_story_after)
 	G._show_step()
+
+func _story_after() -> void:
+	G._unlock("kokas")
+	# (and the driver before you, out of his coma: El Cuartos and his bets open once the call is heard, apuestas.gd)
+	var after = G.apuestas.on_koke_call if G.get("apuestas") != null else null
+	G.llamadas.ring({"npc": "koke", "lines": "koke_story_ok", "plain": true, "once": true, "after": after})
+
+## the Agenda's minigame (Missions.MINIGAMES "kokas"): to the yellow one, and in -- the run starts as it always does
+func from_agenda() -> void:
+	if not available():
+		G.hud.toast(Loc.t("koke_tomorrow").pick_random() if called() else Loc.t("log_not_now"), 4.0)
+		return
+	if car == null or not is_instance_valid(car):
+		return
+	if G.in_car != null:
+		G.in_car.set_speed(Vector2.ZERO)
+		G._exit_car()
+	G.indoors = false
+	if car.p.distance_to(spot) > 12.0:
+		_put(car, spot)
+		car.repair()
+	G.player.p = G._free_side(car)
+	G.player.sync()
+	G._enter_car(car)
 
 ## the objective and the arrow
 func run_show() -> void:
 	if not running():
 		return
 	var cash: String = G.trabajos._eur(int(G.side.get("cash", 0)))
+	var tally: String = (Loc.t("obj_kokas_need") % [int(G.side.get("fares", 0)), NEED]) if bool(G.side.get("story", false)) else ""      # (the story run: how many of the three)
 	if G.side["stage"] == "cliente":
 		var from: Vector2 = G.in_car.p if G.in_car != null else G.player.p
 		var w = _nearest_waiting(from)
-		G.hud.set_objective(G._tag(), Loc.t("obj_kokas_cliente") % cash if G.in_car != null else Loc.t("obj_kokas_coche"))
+		G.hud.set_objective(G._tag(), (Loc.t("obj_kokas_cliente") % cash if G.in_car != null else Loc.t("obj_kokas_coche")) + tally)
 		G.set_target(w["n"].p if w != null else null, false)
 	else:
 		var ft: float = maxf(0.0, float(G.side["ft"]))
 		var line: String = G.trabajos._with_street([Loc.t("obj_kokas_viaje")], G.side["to"])[0]
-		G.hud.set_objective(G._tag(), line % ["%d:%02d" % [int(ft) / 60, int(ft) % 60], cash])
+		G.hud.set_objective(G._tag(), line % ["%d:%02d" % [int(ft) / 60, int(ft) % 60], cash] + tally)
 		G.set_target(G.side["to"], true)

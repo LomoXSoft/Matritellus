@@ -128,6 +128,7 @@ var _car_idle_on := false
 var _car_idle_fade := 0.0                # 0 normal HUD .. 1 HUD faded out (and controls shown on desktop/pad)
 var _car_idle_turbo := false
 var _car_idle_auto := false
+var _car_idle_foot := false     # (standing still on foot: the card shows what you do on foot)
 var _car_idle_sig := ""
 var _hud_fade_nodes: Array = []
 var heat_bar: ProgressBar
@@ -566,6 +567,8 @@ func _ready() -> void:
 	bigmap.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bigmap.offset_left = 70; bigmap.offset_right = -70; bigmap.offset_top = 50; bigmap.offset_bottom = -50
 	bigmap.visible = false
+	bigmap.mouse_filter = Control.MOUSE_FILTER_IGNORE      # (its clicks and fingers are game.gd's, the map block of _unhandled_input:
+	# a Control left at STOP took them all, and on a phone no row of the list could be tapped)
 	root.add_child(bigmap)
 
 	# the title over the town from the air: the name in a joined-up hand, and "press any button" at the foot
@@ -1222,10 +1225,12 @@ func _process(dt: float) -> void:
 	car_hints_box.modulate.a = _car_idle_fade * 0.96 if show_hints else 0.0
 
 ## stationary inside a vehicle > 5 s: hides the gameplay HUD, and on non-touch shows every vehicle control
-func set_car_idle(on: bool, has_turbo := false, has_autopilot := false) -> void:
+func set_car_idle(on: bool, has_turbo := false, has_autopilot := false, on_foot := false) -> void:
 	_car_idle_on = on
 	_car_idle_turbo = has_turbo
 	_car_idle_auto = has_autopilot
+	if on:
+		_car_idle_foot = on_foot
 	if on and not Touch.on:
 		refresh_car_hints()
 
@@ -1233,15 +1238,22 @@ func set_car_idle(on: bool, has_turbo := false, has_autopilot := false) -> void:
 func refresh_car_hints() -> void:
 	if car_hints_slot == null or Touch.on:
 		return
-	var sig := "%s|%s|%s|%s|%s|%s" % [Controls.pad, Controls.playstation(), Loc.lang, _car_idle_turbo, _car_idle_auto, str(Controls.keys)]
+	var sig := "%s|%s|%s|%s|%s|%s|%s" % [Controls.pad, Controls.playstation(), Loc.lang, _car_idle_turbo, _car_idle_auto, str(Controls.keys), _car_idle_foot]
 	if sig == _car_idle_sig:
 		return
 	_car_idle_sig = sig
-	_car_hints_title.text = Loc.t("car_ctrl_title")
+	_car_hints_title.text = Loc.t("foot_ctrl_title" if _car_idle_foot else "car_ctrl_title")
 	for row in [_car_hints_row1, _car_hints_row2]:
 		for ch in row.get_children():
 			row.remove_child(ch)
 			ch.queue_free()
+	if _car_idle_foot:                           # on foot (the user, 28 Nov 2026: standing still shows them, as in a car)
+		for item in [[["left"] if Controls.pad else ["forward", "left", "back", "right"], Loc.t("foot_ctrl_walk")], [["run"], Loc.t("foot_ctrl_run")],
+				[["handbrake"], Loc.t("foot_ctrl_jump")], [["interact"], Loc.t("foot_ctrl_use")]]:
+			_car_hints_row1.add_child(_car_hint_chip(item[0], item[1]))
+		for item in [[["punch"], Loc.t("foot_ctrl_punch")], [["inventory"], Loc.t("foot_ctrl_bag")], [["map"], Loc.t("foot_ctrl_map")], [["pause"], Loc.t("foot_ctrl_pause")]]:
+			_car_hints_row2.add_child(_car_hint_chip(item[0], item[1]))
+		return
 	var row1: Array = [
 		[["accel"] if Controls.pad else ["forward"], Loc.t("car_ctrl_accel")],
 		[["brake"] if Controls.pad else ["back"], Loc.t("car_ctrl_brake")],
@@ -1859,6 +1871,46 @@ func creator_spot(p: Vector2) -> String:
 	if _creator_grab.has_point(p):
 		return "turn"
 	return ""
+
+## A photo of somebody held up beside the bubble while a talk is about them (the user, 28 Nov 2026: "poner la foto de la
+## Pili que se vea cuando hablas con la dependienta del merkocarry"): a passport photo on its card, a little askew, with
+## their name under it, on the left of the screen. It goes when the bubble does (or with photo(false)).
+var photo_slot: Control
+var _photo_card: PanelContainer
+func photo(on: bool, look := {}, caption := "") -> void:
+	if photo_slot != null:
+		photo_slot.queue_free()
+		photo_slot = null
+		_photo_card = null
+	if not on or look.is_empty():
+		return
+	var card := _skinned("photo")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	var px := Vector2i(190, 220)
+	var box := SubViewportContainer.new()
+	box.stretch = true
+	box.custom_minimum_size = Vector2(px)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var who := look.duplicate()
+	who.erase("carro")                              # (head and shoulders: no shopping trolley in a passport photo)
+	box.add_child(Portrait.viewport(who, px))
+	v.add_child(box)
+	if caption != "":
+		var l := _label(20, INK)
+		l.text = caption
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	card.add_child(v)
+	photo_slot = _slot(root, card, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_CENTER, 120, 16)
+	photo_slot.add_theme_constant_override("margin_left", 60)
+	card.rotation_degrees = -4.0
+	card.resized.connect(func(): card.pivot_offset = card.size / 2.0)
+	_photo_card = card
+	if dlg_slot != null and dlg_slot.visible:             # (with the bubble it came with)
+		dlg_slot.visibility_changed.connect(func():
+			if _photo_card == card and not dlg_slot.visible:
+				photo(false), CONNECT_ONE_SHOT)
 
 ## the phone slides up (or away). status: "Llamada entrante", a call timer...
 ## `look` (as chara.gd takes it) is the caller: their photo comes up on the screen, as on any phone

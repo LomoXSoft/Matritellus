@@ -73,10 +73,15 @@ const JaviS = preload("res://scripts/javi.gd")
 const MaxiS = preload("res://scripts/maxi.gd")
 const ManuelaS = preload("res://scripts/manuela.gd")
 const FatimaS = preload("res://scripts/fatima.gd")
+const TaquillaS = preload("res://scripts/taquilla.gd")
 const RopaIcon = preload("res://scripts/ropa_icono.gd")
 const TiendasRopaS = preload("res://scripts/tiendas_ropa.gd")
 const KokeS = preload("res://scripts/koke.gd")
 const XandroS = preload("res://scripts/xandro.gd")
+const EcoS = preload("res://scripts/eco.gd")
+const CacasS = preload("res://scripts/cacas.gd")
+const ApuestasS = preload("res://scripts/apuestas.gd")
+const EscenasS = preload("res://scripts/escenas.gd")
 const MarcianoS = preload("res://scripts/marciano.gd")
 const SopissGenteS = preload("res://scripts/sopiss_gente.gd")
 const AzafranS = preload("res://scripts/azafran.gd")
@@ -356,9 +361,14 @@ var semaforos                   # the traffic lights of the crossroads: their cy
 var tiendas_ropa                # the clothes and accessories shops: shut to you until Josefa's Vizum (tiendas_ropa.gd)
 var koke                        # Koke el Kokas: his call after the Vizum, his fleet on the fairground, the taxi run (koke.gd)
 var xandro                      # Xandro: street races from Talleres Xandro, unlocked after Koke (xandro.gd)
+var eco                         # El Ecoletas, under the town hall's arches after Xandro's first race: the masks (eco.gd)
+var cacas                       # the dog muck he has you pick up afterwards (cacas.gd)
+var apuestas                    # Julianito El Cuartos at the campo nuevo and his bets on the football, after Koke's call (apuestas.gd, futbol.gd)
+var escenas                     # little scenes with a camera of their own: fades, shots, a talk over them (escenas.gd)
 var maxi                        # Maxi, the clerk of the MaxiPrecio: its clothes at 20 € into your wardrobe (maxi.gd)
 var manuela                     # Manuela Moreno, the clerk of the Pisacastaña: its shoes at 20 € (manuela.gd)
 var fatima                      # Fátima Corsa, the optician of the Óptica Corsa: its glasses at 20 € (fatima.gd)
+var taquilla                    # the ticket seller at the bus station's window, a placeholder (taquilla.gd)
 var javi                        # Javi of the Asador de pollos: his roast-chicken orders on Tuesdays and Sundays (javi.gd)
 var trabajos                    # paid work, over and over: El de las faenas on the square, and Henry's orders (trabajos.gd)
 var fondo_casa                  # the house you inherit, a "de fondo" line: the tax debt, the cash machine, Edmundo Monedero (fondo_casa.gd)
@@ -1970,6 +1980,8 @@ func _setup_places_and_actors() -> void:
 	manuela.setup(self)
 	fatima = FatimaS.new()
 	fatima.setup(self)
+	taquilla = TaquillaS.new()
+	taquilla.setup(self)
 	tiendas_ropa = TiendasRopaS.new()
 	tiendas_ropa.setup(self)
 	koke = KokeS.new()
@@ -2006,6 +2018,14 @@ func _setup_places_and_actors() -> void:
 			taller = gar
 	xandro = XandroS.new()
 	xandro.setup(self)
+	eco = EcoS.new()
+	eco.setup(self)
+	cacas = CacasS.new()
+	cacas.setup(self)
+	escenas = EscenasS.new()
+	escenas.setup(self)
+	apuestas = ApuestasS.new()
+	apuestas.setup(self)
 	for spot in vip.crowd_spots:                  # the neighbours who turn up whenever there is a fight
 		var fan = spawn_neighbour(spot, true)
 		fan.away = true
@@ -2278,6 +2298,7 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("dev_fps"), "value": yes.call(hud.fps_label.visible), "left": _dev_fps, "right": _dev_fps, "size": 21})
 			items.append({"text": Loc.t("dev_hud"), "value": yes.call(dev_hud_key), "left": _dev_hud_key, "right": _dev_hud_key, "size": 21})
 			items.append({"text": Loc.t("dev_money"), "do": _dev_money, "size": 21})
+			items.append({"text": Loc.t("dev_pc"), "do": _dev_pc, "size": 21})
 			items.append({"text": Loc.t("dev_minigames"), "do": _dev_minigames, "size": 21})
 			items.append({"text": Loc.t("dev_heat"), "value": yes.call(not dev_no_heat), "left": _dev_heat, "right": _dev_heat, "size": 21})
 			items.append({"text": Loc.t("dev_trust"), "value": yes.call(dev_trust), "left": _dev_trust_toggle, "right": _dev_trust_toggle, "size": 21})
@@ -2533,13 +2554,82 @@ var hud_hidden := false
 var _fps_was_on := false
 const CAR_IDLE_SECS := 5.0
 var _car_idle_t := 0.0
-var _car_idle_on := false
+var _car_idle_on := false        # standing by: in a car (CAR_IDLE_SECS) or, with standby_on, on foot (FOOT_IDLE_SECS)
+# Standing by on foot as in a car, and a camera of its own for both (the user, 28 Nov 2026: "estar quieto con el
+# personaje también ... que la cámara se ponga en modo cinemático y cambie cada x segundos hasta que vuelvas a moverte")
+const FOOT_IDLE_SECS := 6.0
+const IDLE_CUT := 6.0            # how long a standby shot lasts before the next
+var standby_on := not OS.get_cmdline_user_args().has("--selftest")     # (off in the self-test, which stands still a lot, but where it tests them)
+var _idle_shot: Array = []       # [from_a, from_b]: the standby shot on screen, a slow glide from one to the other
+var _idle_shot_t := 0.0
+var _idle_style := 0
 
 func _reset_car_idle() -> void:
 	_car_idle_t = 0.0
+	_idle_shot = []
 	if _car_idle_on:
 		_car_idle_on = false
 		hud.set_car_idle(false)
+
+## nothing on screen you have to keep an eye on (a clock running, the kebab man's temper, the speed limit): only then
+## does standing still put you on standby
+func _standby_calm() -> bool:
+	return not hud.timer_slot.visible and not hud.suspicion_slot.visible and not hud.limit_slot.visible
+
+## on foot: standing still for FOOT_IDLE_SECS, with nothing going on, does what sitting still in a car does
+func _foot_idle_tick(dt: float, moving: bool, frozen: bool) -> void:
+	_look_idle += dt
+	var still: bool = standby_on and not moving and not frozen and not hud_hidden and (phase == "play" or phase == "free") and phone_call == null \
+		and not indoors and _ask == null and comida.faint == null and not motin.busy() and player.on_car == null and _look_idle > 0.3 \
+		and not Input.is_action_pressed("handbrake") and not Input.is_action_pressed("punch") and _standby_calm()
+	if still:
+		_car_idle_t += dt
+		if not _car_idle_on and _car_idle_t >= FOOT_IDLE_SECS:
+			_car_idle_on = true
+			hud.set_car_idle(true, false, false, true)
+	else:
+		_reset_car_idle()
+
+## the standby camera: a shot of you (or of the car) from round about, gliding slowly, and every IDLE_CUT seconds a
+## cut to another, until you move
+func _idle_camera(dt: float, pp: Vector2) -> void:
+	cam.near = 0.3
+	if in_car != null:
+		in_car.set_driver_head_visible(true)
+	var focus: Vector3 = (in_car.global_position + Vector3(0.0, 1.0, 0.0)) if in_car != null else Vector3(pp.x, _feet_y() + 1.35, pp.y)
+	_idle_shot_t += dt
+	if _idle_shot.is_empty() or _idle_shot_t >= IDLE_CUT:
+		_idle_shot = _pick_idle_shot(focus, in_car.h if in_car != null else player.h)
+		_idle_shot_t = 0.0
+		cam_look = focus
+	var k := smoothstep(0.0, 1.0, _idle_shot_t / IDLE_CUT)
+	cam_pos = (_idle_shot[0] as Vector3).lerp(_idle_shot[1], k)
+	cam_look = cam_look.lerp(focus, 1.0 - exp(-6.0 * dt))
+	shake = maxf(0.0, shake - dt * 2.2)
+	cam.position = cam_pos
+	if cam.position.distance_to(cam_look) > 0.1:
+		cam.look_at(cam_look)
+	comida.tilt(cam)
+
+## the next standby shot round `focus`, facing `h`: [from_a, from_b], kept clear of walls (scene_shot)
+func _pick_idle_shot(focus: Vector3, h: float) -> Array:
+	var f := Vector2(sin(h), cos(h))
+	var r := Vector2(-f.y, f.x)
+	var k := 2.3 if in_car != null else 1.0      # (a car is a bigger thing to frame)
+	var gp := Vector2(focus.x, focus.z)
+	var shots: Array = [                         # [ahead, to the side, height] where the glide starts and where it ends
+		[[3.4, 1.8, 0.9], [2.8, 2.7, 1.1]],      # in front, low, a little to one side, turning slowly round
+		[[-7.0, 6.0, 6.5], [-5.0, 7.5, 6.0]],    # high and wide, over the shoulder
+		[[0.6, -4.6, 1.5], [-0.6, -4.2, 1.6]],   # side on
+		[[-12.0, -7.0, 3.2], [-10.5, -8.5, 3.6]],    # far off: the street round you
+		[[-2.6, 1.0, 0.45], [-3.1, 1.5, 0.55]],  # from the ground behind, looking up
+	]
+	_idle_style = (_idle_style + 1) % shots.size()
+	var ends: Array = []
+	for e in shots[_idle_style]:
+		var q: Vector2 = gp + f * float(e[0]) * k + r * float(e[1]) * k
+		ends.append(Vector3(q.x, MapData.height(q) + float(e[2]) + (k - 1.0) * 0.8, q.y))
+	return scene_shot(focus, ends[0], ends[1], 0.45)
 func _dev_fps() -> void:
 	hud.fps_label.visible = not hud.fps_label.visible
 	_fps_was_on = hud.fps_label.visible
@@ -2581,6 +2671,12 @@ func set_hud_hidden(on: bool) -> void:
 func _dev_money() -> void:
 	money += 10000                               # (10.000 since 21 Nov 2026: the house costs tens of thousands)
 	_refresh_counts()
+
+## +50 P.C. (the user, 28 Nov 2026: "Añadir +50 P.C. en el modo desarrollador"); before Alberto has told you about them
+## they are kept on account, as a side mission's are, and paid when he does
+func _dev_pc() -> void:
+	add_pc(50, true)
+	Sfx.jingle([659, 880], 0.06)
 
 func _dev_minigames() -> void:
 	for id in Missions.MINIGAMES:
@@ -3096,7 +3192,7 @@ func _finish_creator() -> void:
 ## chess mission done
 func _chavisca_unlock() -> void:
 	for mg in Missions.MINIGAMES:
-		if int(unlocked.get(mg, 0)) < 1:
+		if int(unlocked.get(mg, 0)) < 1 and not Missions.MINIGAMES[mg].get("run", false):      # (Koke's taxi: he never rings here)
 			unlocked[mg] = 1
 	if String((stats.get("recress", {}) as Dictionary).get("stage", "")) != "hecho":
 		stats["recress"] = {"stage": "hecho", "posters": []}
@@ -3249,8 +3345,15 @@ func _end_cutscene() -> void:
 		azafran.show()
 	if trabajos != null:
 		trabajos.place_giver()
+	if escenas != null:                          # (a game started or loaded from the pause menu in the middle of a scene)
+		escenas.reset()
 	if xandro != null:
 		xandro.restore()
+	if eco != null:
+		eco.restore()
+		cacas.day = -1                           # (laid again for the game loaded)
+	if apuestas != null:
+		apuestas.restore()
 	set_time(9.0)
 	start_game(0)
 
@@ -3443,8 +3546,15 @@ func start_game(from_step := 0) -> void:
 		azafran.show()
 	if trabajos != null:
 		trabajos.place_giver()
+	if escenas != null:                          # (a game started or loaded from the pause menu in the middle of a scene)
+		escenas.reset()
 	if xandro != null:
 		xandro.restore()
+	if eco != null:
+		eco.restore()
+		cacas.day = -1                           # (laid again for the game loaded)
+	if apuestas != null:
+		apuestas.restore()
 	for f in flowers:                            # the saffron hidden in special places: gone if this game has had it
 		if f.get("hidden", false):
 			f["gone"] = String(f.get("id", "")) in stats.get("saffron_hidden", []) or chavisca      # (none at all in the Modo Chavisca)
@@ -4446,6 +4556,15 @@ func _minigame_items() -> Array:
 			continue
 		if in_mission() or side != null:
 			items.append(_plain(Loc.t("log_not_now"), 14))
+		if info.get("bets", false):              # (El Cuartos's bets: no levels; the count, and the next match)
+			items.append({"text": Loc.t(info["title"]), "do": _play_minigame.bind(mg, 0), "size": 19})
+			items.append(_plain(apuestas.record_line() if apuestas != null else "", 15))
+			continue
+		if info.get("run", false):               # (Koke's taxi: one run, no levels; its best shift)
+			var best: Array = stats.get("kokas_best", [0, 0])
+			items.append({"text": Loc.t(info["title"]), "do": _play_minigame.bind(mg, 0), "size": 19})
+			items.append(_plain(Loc.t("log_kokas_best") % [int(best[0]), trabajos._eur(int(best[1]))], 15))
+			continue
 		var levels: Array = info["levels"]
 		for lv in range(levels.size() if info.get("all_open", false) else mini(open, levels.size())):     # (ajedrez: every level at once, each with its own name)
 			var foe: String = Loc.t(levels[lv]["name"]) if levels[lv].has("name") else named[levels[lv]["npc"]].shown_name()
@@ -4454,6 +4573,13 @@ func _minigame_items() -> Array:
 		if not chavisca:
 			items.append(_plain(Loc.t("log_opened") % Loc.t(info["unlock"]), 13))
 	return items
+
+## where one of the story's missions after the chain stands (Missions.AFTER): "done", "now" or "" (not come to you yet)
+func _after_state(m: Dictionary) -> String:
+	var has := func(k: String) -> bool: return stats.has(k) and not (stats[k] is bool and not stats[k])
+	if has.call(String(m["done"])) or (m["id"] == "koke" and koke != null and koke.passed()):
+		return "done"
+	return "now" if has.call(String(m["opens"])) else ""
 
 func _agenda_page(id: String) -> Dictionary:
 	var n: int = AGENDA.find(id)
@@ -4471,6 +4597,11 @@ func _agenda_page(id: String) -> Dictionary:
 						items.append(_plain("      " + Loc.t(steps[si]["obj"]), 14))
 				else:
 					items.append(_plain("???", 17))
+			var open_after: bool = si >= Missions.index_of("tbc")      # (the story after the chain: Missions.AFTER)
+			for m in Missions.AFTER:
+				var st: String = _after_state(m) if open_after else ""
+				items.append(_plain("%s  ·  %s" % [Loc.t(m["title"]), Loc.t("log_done" if st == "done" else "log_now")] if st != "" else "???", 17))
+				open_after = st == "done"
 		1:
 			if negocio("informatica") and phase != "free" or stats.has("menu_seen") or stats.has("menu_done"):      # Josefa's line
 				items.append(_plain("%s  ·  %s" % [Loc.t("josefa_menu_title"), Loc.t("log_done") if stats.has("menu_done") else (Loc.t("log_now") if side != null and side["id"] == "menu" else Loc.t("log_josefa_open"))], 17))
@@ -4552,11 +4683,22 @@ func _play_minigame(id: String, _level: int) -> void:
 	if paused:
 		_close_pause()
 	menu.close()
-	if not (id in ["box", "jamon", "ajedrez"]) or dlg != null or not (phase == "play" or phase == "free" or phase == "talking") or steps[si]["type"] == "deliver" or in_mission() or side != null \
+	if not (id in ["box", "jamon", "ajedrez", "kokas", "apuestas"]) or dlg != null or not (phase == "play" or phase == "free" or phase == "talking") or steps[si]["type"] == "deliver" or in_mission() or side != null \
 			or motin.busy() or comida.faint != null:
 		hud.toast(Loc.t("log_not_now"), 3.0)
 		if phase == "talking":
 			phase = "play"
+		return
+	if id == "apuestas":                         # (El Cuartos: where he is, and the arrow to him if there is a match to bet on)
+		if phase == "talking":
+			phase = "play" if steps[si]["type"] != "tbc" else "free"
+		apuestas.from_agenda()
+		return
+	if id == "kokas":                            # (Koke's taxi: to the yellow one, and in)
+		if phase == "talking":
+			phase = "play" if steps[si]["type"] != "tbc" else "free"
+		_reset_car_idle()
+		koke.from_agenda()
 		return
 	if in_car != null:
 		_reset_car_idle()
@@ -4733,6 +4875,8 @@ func talk_to(n, chat_only := false) -> void:
 		if n.id == "vip" and not chat_only and vip != null and int(unlocked.get("box", 0)) > 0:
 			_vip_spar()                          # (but Fonsi's ring: every minigame is open here)
 			return
+		if n.id == "cuartos" and not chat_only and apuestas != null and apuestas.talk(n):      # (and El Cuartos's bets)
+			return
 		_chat(n, {})
 		return
 	if s.get("type", "") == "sign" and firmas != null:
@@ -4796,9 +4940,15 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	if fatima != null and (phase == "play" or phase == "free") and fatima.talk(n):        # (fatima.gd: the Óptica Corsa's optician)
 		return
+	if taquilla != null and (phase == "play" or phase == "free") and taquilla.talk(n):    # (taquilla.gd: the bus station's ticket seller)
+		return
 	if koke != null and (phase == "play" or phase == "free") and koke.talk(n):      # (koke.gd: Koke el Kokas, by his taxis)
 		return
 	if xandro != null and (phase == "play" or phase == "free") and xandro.talk(n):  # (xandro.gd: street races at Talleres Xandro)
+		return
+	if eco != null and (phase == "play" or phase == "free") and eco.talk(n):        # (eco.gd: El Ecoletas, and the masks for the old)
+		return
+	if apuestas != null and (phase == "play" or phase == "free") and apuestas.talk(n):      # (apuestas.gd: El Cuartos and his bets)
 		return
 	if javi != null and (phase == "play" or phase == "free") and javi.talk(n):      # (javi.gd: Javi himself, and Josefa telling you about him)
 		return
@@ -5155,9 +5305,17 @@ func busted() -> void:
 	police.reset()
 	Sfx.noise(0.4, -8.0)
 	Sfx.beep(200.0, 0.6, 3, -10.0, -120.0)
+	var told: String = Loc.t("t_busted") % [Loc.t("who_tricornios") if was_elite else Loc.t("who_pitufos"), lost]
+	if escenas != null and escenas.on:           # (caught again while a scene plays, the arrest's own among them: the money, no second scene)
+		hud.toast(told, 5.0)
+		return
 	hud.fade.modulate.a = 1.0
+	if not (phase == "play" and steps[si]["type"] == "deliver") and world != null and world.get("cuartel") != null \
+			and is_instance_valid(world.cuartel) and escenas != null and not indoors:
+		_arrest_scene(told)
+		return
 	create_tween().tween_property(hud.fade, "modulate:a", 0.0, 1.4)
-	hud.toast(Loc.t("t_busted") % [Loc.t("who_tricornios") if was_elite else Loc.t("who_pitufos"), lost], 5.0)
+	hud.toast(told, 5.0)
 	if phase == "play" and steps[si]["type"] == "deliver":
 		retries += 1
 		_retry()
@@ -5171,6 +5329,83 @@ func busted() -> void:
 		c.place(checkpoint["p"], atan2(checkpoint["u"].x, checkpoint["u"].y))
 		_enter_car(c)
 		cam_yaw = c.h
+
+## Caught, out of a delivery (the user, 28 Nov 2026: "cuando te detenga la policía fundido a negro y mejor reaparecer en
+## la puerta del cuartel de los tricornios, con una pequeña cinemática de tu personaje saliendo y el tricornio mirándote
+## y girando la cabeza en negación con desaprobación"). On black: out of whatever you were driving, Tía Paca's car
+## parked before the barracks (as if they had brought it round), a Tricornio at the head of its steps. Then you come
+## out of its glass doors and down the steps while he watches you go and shakes his head; black again, and you are on
+## the pavement before it with your hands back. A delivery's catch still sends you back to its control point (_retry).
+const CUARTEL_FLOOR := 0.77           # its ground floor over the avenue: the landing at the head of its steps (cuartel.gd FLOOR)
+const ARREST_PATH := [[17.0, -1.3, "top"], [15.3, 0.6, "top"], [15.3, 1.3, "top"], [15.3, 2.5, 0.154], [15.3, 2.9, null], [15.3, 5.6, null]]
+func _arrest_scene(told: String) -> void:
+	var q = world.cuartel
+	escenas.hold()
+	if in_car != null:
+		in_car.set_speed(Vector2.ZERO)
+		var was = in_car
+		_exit_car()
+		if in_car != null:                       # (it would not let you out: out you come all the same)
+			in_car = null
+			was.park()
+		was.set_rosary(false)
+	var c = paca_car
+	c.repair()
+	var spot = _arrest_bay(q)
+	if spot != null:
+		c.place(spot[0], spot[1])
+		c.park()
+	var top: float = float(q.level) + CUARTEL_FLOOR
+	var pts: Array = []
+	for a in ARREST_PATH:
+		pts.append([q.spot(a[0], a[1]), top if a[2] is String else (float(q.level) + float(a[2]) if a[2] != null else null)])
+	player.p = pts[0][0]
+	var out_v: Vector2 = q.spot(15.3, 5.0) - q.spot(15.3, 0.0)
+	out_v = out_v.normalized()
+	player.h = atan2(out_v.x, out_v.y)
+	player.sync()
+	player.global_position.y = top
+	var guard_at: Vector2 = q.spot(14.5, 0.55)
+	var watch: Vector2 = q.spot(15.3, 3.4) - guard_at
+	var guard = escenas.extra(officer_look("tricornio"), "adult_m", guard_at, atan2(watch.x, watch.y))
+	escenas.pin_y(guard, top)
+	pts.pop_front()
+	var gy: float = MapData.foot(q.spot(15.3, 6.0))
+	var at3 := func(x: float, z: float, y: float) -> Vector3:
+		var m: Vector2 = q.spot(x, z)
+		return Vector3(m.x, y, m.y)
+	var shots: Array = [
+		[at3.call(15.6, 11.5, gy + 1.7), at3.call(15.4, 9.5, gy + 1.6), at3.call(16.4, -0.5, top + 1.1), at3.call(15.4, 1.6, top + 0.8), 3.6],
+		[at3.call(12.9, 3.6, gy + 1.5), at3.call(13.3, 3.1, gy + 1.6), at3.call(14.5, 0.55, top + 1.45), at3.call(14.5, 0.55, top + 1.5), 2.6],
+		[at3.call(15.2, 13.5, gy + 2.2), at3.call(15.2, 12.0, gy + 2.0), at3.call(15.0, 2.0, gy + 1.2), at3.call(15.2, 3.4, gy + 1.0), 2.2],
+	]
+	escenas.fade(0.0, 0.7)
+	escenas.walk_you(pts)
+	escenas.play(shots, func():
+		escenas.fade(1.0, 0.5, func():
+			escenas.end()
+			player.p = pts[pts.size() - 1][0]
+			player.sync()
+			cam_yaw = player.h
+			escenas.fade(0.0, 0.8)
+			hud.toast(told, 5.0)
+			_show_step()))
+	get_tree().create_timer(3.4).timeout.connect(func():
+		if escenas.on and is_instance_valid(guard):
+			escenas.shake(guard, 2.0))
+
+## where her car is left before the barracks: a free parking bay before it, or the street's kerb nearest its steps
+func _arrest_bay(q):
+	for b in q.bays:
+		var at: Vector2 = b["at"]
+		if not cars.any(func(o): return o != paca_car and is_instance_valid(o) and o.p.distance_to(at) < 3.0):
+			var to: Vector2 = b["to"]
+			return [at, atan2(to.x, to.y)]
+	var r: Dictionary = MapData.nearest_road(q.spot(15.3, 9.0))
+	var u: Vector2 = r["u"]
+	var side: float = maxf(0.0, float(r["seg"].hw) - 1.25)
+	var near: Vector2 = r["p"] + _perp(u) * side * (1.0 if (q.door - r["p"]).dot(_perp(u)) >= 0.0 else -1.0)
+	return [near, atan2(u.x, u.y)]
 
 ## a free spot beside the car (left if possible) for someone to step out onto
 func _free_side(c) -> Vector2:
@@ -5660,6 +5895,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			click_at = e.position
 		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			click_at = e.position
+		if click_at != null and Touch.on and Touch.blocks_tap(click_at):
+			click_at = null                       # (a finger on Seleccionar or Cerrar is the button's: no marker under it)
 		if click_at != null:
 			var ri: int = mm.row_at(click_at)
 			if ri >= 0 and ri < mm.missions.size():
@@ -6227,7 +6464,7 @@ func _physics_process(delta: float) -> void:
 			hud.toast(Loc.t("t_flipped"), 4.0)
 		_look_idle += dt
 		# stationary in vehicle > 5 s: hide gameplay HUD, and on non-touch show all vehicle controls
-		var car_parked: bool = not frozen and not hud_hidden and (phase == "play" or phase == "free") and mending == null and autopilot == null and phone_call == null and not hud.limit_slot.visible and absf(iy) < 0.05 and absf(ix) < 0.05 and not Input.is_action_pressed("handbrake") and not c.turbo and speed < 0.35
+		var car_parked: bool = not frozen and not hud_hidden and (phase == "play" or phase == "free") and mending == null and autopilot == null and phone_call == null and _standby_calm() and absf(iy) < 0.05 and absf(ix) < 0.05 and not Input.is_action_pressed("handbrake") and not c.turbo and speed < 0.35
 		if car_parked:
 			_car_idle_t += dt
 			if not _car_idle_on and _car_idle_t >= CAR_IDLE_SECS:
@@ -6235,8 +6472,10 @@ func _physics_process(delta: float) -> void:
 				hud.set_car_idle(true, c.spec.has("turbo"), _has_autopilot(c))
 		else:
 			_reset_car_idle()
+	elif escenas != null and escenas.walks_you():      # a scene walking you somewhere (escenas.gd): its legs, not yours
+		escenas.lead(dt)
+		ph = player.h
 	else:
-		_reset_car_idle()
 		cam_yaw += cl * 2.2 * dt
 		var move_in := Vector2.ZERO if frozen else Input.get_vector("left", "right", "back", "forward", 0.25)
 		var f := Vector2(sin(cam_yaw), cos(cam_yaw))
@@ -6279,6 +6518,7 @@ func _physics_process(delta: float) -> void:
 		ph = player.h
 		player.sync()
 		player.anim(moving, dt, speed)
+		_foot_idle_tick(dt, moving, frozen)      # (standing still: standby, as in a car)
 		comida.pose(player)
 		motin.pose(player)
 		near_flower = -1                         # (a saffron flower underfoot: taken just by walking over it, the one thing that is)
@@ -6341,10 +6581,16 @@ func _physics_process(delta: float) -> void:
 		manuela.tick(dt)
 	if fatima != null:
 		fatima.tick(dt)
+	if taquilla != null:
+		taquilla.tick(dt)
 	if koke != null:
 		koke.tick(dt)
 	if xandro != null:
 		xandro.tick(dt)
+	if eco != null:
+		eco.tick(dt)
+	if apuestas != null:
+		apuestas.tick(dt)
 	if sopiss_gente != null:
 		sopiss_gente.tick(dt, pp)
 	if azafran != null:
@@ -6355,6 +6601,8 @@ func _physics_process(delta: float) -> void:
 	_mark("side lines")
 	sabotaje.tick(dt, pp)
 	_mark("sabotage")
+	if cacas != null:
+		cacas.tick(dt, pp)
 	motin.tick(dt, pp)
 	if feliciano != null:
 		feliciano.tick(dt)
@@ -6380,7 +6628,7 @@ func _physics_process(delta: float) -> void:
 		var s: Dictionary = steps[si]
 		if s["type"] == "talk":
 			target = _talk_target(s)
-		elif s["type"] == "goto" and _step_flag == "" and (indoors if s.get("inside", false) else _stayed(pp.distance_to(target) < 7.5, dt)):      # (through a shop's door is arriving; a circle in the street wants two seconds)
+		elif s["type"] == "goto" and _step_flag == "" and (indoors if s.get("inside", false) else _stayed(target != null and pp.distance_to(target) < 7.5, dt)):      # (through a shop's door is arriving; a circle in the street wants two seconds)
 			_arrive()
 		elif s["type"] == "sign" and firmas != null and dlg == null and _now_h() >= float(firmas["until"]):
 			_firmas_late()
@@ -6444,6 +6692,8 @@ func _physics_process(delta: float) -> void:
 
 	_mark("route and arrow")
 	var real_dt: float = minf(delta / maxf(Engine.time_scale, 0.05), 0.05)
+	if escenas != null:
+		escenas.tick(real_dt)                    # (after everybody has moved: its camera, and who stands where it says)
 	_update_air_cine(real_dt)
 	_update_camera(real_dt if (air_cine or car_cam == 2) else dt, pp, speed, cl)
 	_mark("camera")
@@ -6726,6 +6976,25 @@ func in_mission() -> bool:
 			return si > m["first"]
 	return false
 
+## The story after the main chain (Missions.AFTER) when its next step is to go and see somebody: ["Ve a ver a ...",
+## where they are]; once they have rung you, for those who ring (Koke and Xandro: their call is what opens it; El
+## Ecoletas rings if you have not been to him two hours after he turns up, or you have found him first). The user, 28
+## Nov 2026: "que salga el objetivo 've a ver a...' cuando el próximo objetivo de historia sea ver a alguien. Pero solo
+## después de la llamada si tienen llamada de activación". [] otherwise: the day's leaf as before.
+func _story_visit() -> Array:
+	if chavisca or si < Missions.index_of("tbc"):
+		return []
+	if koke != null and not koke.passed():
+		return [Loc.t("obj_ver_koke"), koke.n.p] if koke.called() and koke.n != null and is_instance_valid(koke.n) else []
+	if xandro != null and not xandro.mission_won():
+		var rung_x: bool = bool(stats.get("xandro_called", false)) or bool(stats.get("xandro_intro", false))      # (rung, or met already)
+		return [Loc.t("obj_ver_xandro"), xandro.n.p] if rung_x and xandro.n != null and is_instance_valid(xandro.n) else []
+	if eco != null and not eco.done():
+		var rung_e: bool = bool(stats.get("eco_called", false)) or eco.met()
+		var off: bool = not eco.unlocked() or bool(stats.get("eco_on", false)) or eco.n == null or not is_instance_valid(eco.n)
+		return [] if off or not rung_e else [Loc.t("obj_ver_eco"), eco.n.p]
+	return []
+
 ## the main story has started up again: whatever else you were doing is dropped
 func _side_drop() -> void:
 	if side["id"] == "luis":
@@ -6742,6 +7011,9 @@ func _side_drop() -> void:
 		return
 	if side["id"] == "trabajo":
 		trabajos.abort()
+		return
+	if side["id"] == "eco":
+		eco.abort()
 		return
 	var what: String = side["id"]
 	side = null
@@ -6795,6 +7067,9 @@ func _side_show() -> void:
 	if side["id"] == "trabajo":
 		trabajos.show()
 		return
+	if side["id"] == "eco":
+		eco.show()
+		return
 	var menu_job: bool = side["id"] == "menu"
 	if side["stage"] == "fetch":
 		hud.set_objective(_tag(), Loc.t("obj_menu_fetch" if menu_job else "obj_ham_fetch"))
@@ -6815,6 +7090,11 @@ func _show_step() -> void:
 	var s: Dictionary = steps[si]
 	if phase == "free" or s["type"] == "tbc":
 		var casa_leaf: String = fondo_casa.leaf() if fondo_casa != null and not chavisca else ""      # (the bridge leads on to the inheritance: fondo_casa.gd)
+		var visit: Array = _story_visit() if casa_leaf == "" and side == null else []
+		if not visit.is_empty():                 # the story's next step is to go and see somebody: who, and the arrow to them
+			set_target(visit[1], false)
+			hud.set_objective(_tag(), visit[0])
+			return
 		set_target(named["paca"].p if casa_leaf != "" and fondo_casa.stage() == "paca" and named.has("paca") else null, false)
 		hud.set_objective(_tag(), Loc.t("obj_chavisca") if chavisca else (casa_leaf if casa_leaf != "" else Loc.t("obj_free")))
 		return
@@ -6839,7 +7119,7 @@ func side_bump() -> void:
 	pass
 
 func _side_tick(dt: float, pp: Vector2) -> void:
-	if side["id"] == "luis" or side["id"] == "recress" or side["id"] == "tomasa" or side["id"] == "pili" or side["id"] == "trabajo":
+	if side["id"] == "luis" or side["id"] == "recress" or side["id"] == "tomasa" or side["id"] == "pili" or side["id"] == "trabajo" or side["id"] == "eco":
 		return
 	if side["stage"] == "fetch":
 		if motin.in_the_way():                   # there is a crowd after the same ham: it has to be fought for (motin.gd)
@@ -7537,6 +7817,9 @@ func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
 		comida.tilt(cam)
 		return
 	if _talk_camera():
+		return
+	if _car_idle_on and standby_on:              # standing by (in a car or on foot): shots of you from round about
+		_idle_camera(dt, pp)
 		return
 	# --- Stunt-jump airborne slow-motion cinematic camera ---
 	if in_car != null and air_cine:

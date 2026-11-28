@@ -73,6 +73,12 @@ func _material(key) -> Material:
 	_mats[key] = m
 	return m
 
+## Whether the game is in the Modo Golismeo: there every shop is open day and night (the user, 28 Nov 2026: "deja todos
+## los comercios abiertos 24/7 en modo golismeo"); each place's hours (open_at) ask this first.
+func golismeo() -> bool:
+	var game = W.get_parent() if W != null else null
+	return game != null and bool(game.get("chavisca"))
+
 ## a spot in the Petril's own frame, as a place in the town
 func spot(x: float, z: float) -> Vector2:
 	var p := transform * Vector3(x, 0, z)

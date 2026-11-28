@@ -524,6 +524,8 @@ func _terrace() -> void:
 # ---------------- open and shut ----------------
 ## whether it is open on that day of the week (0 Monday ... 6 Sunday) at that hour
 func open_at(day: int, hour: float) -> bool:
+	if golismeo():             # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	var shuts: float = SHUTS[posmod(day, 7)]
 	return shuts > 0.0 and hour >= OPENS and hour < shuts
 

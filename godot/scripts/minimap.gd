@@ -28,10 +28,25 @@ var tracked_id := "auto"
 var map_sel := 0
 var _row_rects: Array = []   # Rect2 in local coordinates for mouse/touch click
 var _giver_hits: Array = []  # [Vector2 local_pos, float radius, String giver_id]
+var last_draw_us := 0        # how long its last drawing took, in microseconds (selftest --mapa-zoom)
 var _passes := [[], [], []]  # segments by road kind: asphalt, dirt, footpath
 const CELL := 90.0
 var _seg_cells := [{}, {}, {}]      # the same, by map cell: Vector2i -> Array (so the minimap only looks at what is near)
 var _ring_cells := {}
+# The whole town on the big map (full), in metres and put together once: each drawing then only places and scales
+# it (the user, 28 Nov 2026: «El juego se ralentiza hasta debajo de los 5 fps cuando hago zoom o muevo el mapa» --
+# every drawing went through the 42,000 corners of the blocks and the 7,500 bits of street one by one, in GDScript)
+var _town_built := false
+var _blk_lines := PackedVector2Array()   # every edge of every block, two points a line
+var _road_lines: Array = []              # [kind, half width, PackedVector2Array]: the streets by kind and width, as drawn
+var _extras_src = null                   # (the extras they were made from: zonas.gd puts in a new array each time)
+var _extras_lines: Array = []            # [kind, half width, PackedVector2Array]: runs of the zones' lines, in their order
+# ...drawn on a layer of their own under the map's marks (_town): moving the map only moves it, and it is drawn again
+# only when the zoom has changed by more than TOWN_REDO (its line widths are in pixels at the zoom it was drawn at)
+var _town: Node2D = null
+var _town_k := 0.0                       # the pixels a metre it was drawn at
+var town_draws := 0                      # how many times it has been drawn (selftest --mapa-zoom)
+const TOWN_REDO := 0.12
 ## What stands off the town's own plan, drawn as its streets and blocks are (zonas.gd fills it once, _plan: the
 ## cemetery's zone -- its road, the A-4, the cemetery's wall, the solar plant; Pretil, 25 Nov 2026, lines put in only).
 ## Each: [kind, PackedVector2Array of points no farther apart than some 30 m, half its width in metres]; kind 0 to 2 a
@@ -130,8 +145,79 @@ func _ready() -> void:
 		if not _ring_cells.has(key2):
 			_ring_cells[key2] = []
 		_ring_cells[key2].append(ring)
+	if full:
+		_town = Node2D.new()
+		_town.name = "Pueblo"
+		_town.show_behind_parent = true      # (under everything the map draws itself: the route, the marks, the list)
+		_town.draw.connect(_draw_town)
+		add_child(_town)
+
+func _build_town() -> void:
+	_town_built = true
+	_blk_lines = PackedVector2Array()
+	for ring in MapData.outlines:
+		var n: int = ring.size()
+		for i in range(n):
+			_blk_lines.append(ring[i])
+			_blk_lines.append(ring[(i + 1) % n])
+	_road_lines = []
+	for pass_i in [1, 2, 0]:                    # (the same order as before: dirt, then footpaths, the asphalt on top)
+		var by := {}
+		var widths: Array = []
+		for s in _passes[pass_i]:
+			if not by.has(s.hw):
+				by[s.hw] = []
+				widths.append(s.hw)
+			var into: Array = by[s.hw]
+			into.append(s.a)
+			into.append(s.b)
+		for w in widths:
+			_road_lines.append([pass_i, float(w), PackedVector2Array(by[w])])
+
+func _build_extras() -> void:
+	_extras_src = extras
+	_extras_lines = []
+	var run: Array = []
+	var key := ""
+	for zx in extras:                           # (one run while the kind and the width stay the same: drawn in the same order)
+		var zpts: PackedVector2Array = zx[1]
+		var k2 := "%d|%s" % [int(zx[0]), str(float(zx[2]))]
+		if k2 != key:
+			if not run.is_empty():
+				_extras_lines[-1][2] = PackedVector2Array(run)
+			key = k2
+			run = []
+			_extras_lines.append([int(zx[0]), float(zx[2]), PackedVector2Array()])
+		for zi in range(zpts.size() - 1):
+			run.append(zpts[zi])
+			run.append(zpts[zi + 1])
+	if not run.is_empty():
+		_extras_lines[-1][2] = PackedVector2Array(run)
+
+func _draw_town() -> void:
+	if not _town_built:
+		_build_town()
+	if not is_same(extras, _extras_src):
+		_build_extras()
+	town_draws += 1
+	var k := maxf(_town_k, 0.0001)
+	var cols := [Color("66758c"), Color("2d3544"), Color("3e495c")] if dark_gps else [Color("fffdf6"), Color("cdb07a"), Color("f3ead2")]
+	var blk_line := Color("273142") if dark_gps else Color("b79c6e")
+	var far := 20000.0                          # (the ground: well past anywhere the map can be moved to)
+	_town.draw_rect(Rect2(MapData.xmin - far, MapData.zmin - far, MapData.xmax - MapData.xmin + far * 2.0, MapData.zmax - MapData.zmin + far * 2.0),
+		Color("11161f") if dark_gps else Color("e9d9a6"))
+	if _blk_lines.size() > 1:                    # city blocks
+		_town.draw_multiline(_blk_lines, blk_line, 1.0 / k)
+	for rl in _road_lines:
+		var kind: int = rl[0]
+		_town.draw_multiline(rl[2], cols[kind], maxf(2.0 if kind == 0 else 1.0, float(rl[1]) * 2.0 * k * 0.8) / k)
+	for ex in _extras_lines:                     # (off the town's plan: the zones' roads and outlines, zonas.gd _plan)
+		var ek: int = ex[0]
+		if (ex[2] as PackedVector2Array).size() > 1:
+			_town.draw_multiline(ex[2], cols[ek] if ek < 3 else blk_line, maxf(2.0 if ek == 0 else 1.0, float(ex[1]) * 2.0 * k * 0.8) / k)
 
 func _draw() -> void:
+	var t_us := Time.get_ticks_usec()
 	var sz := size
 	var k: float
 	var c: Vector2
@@ -143,7 +229,8 @@ func _draw() -> void:
 		c = center
 	var half := sz / 2.0
 	var mid := half                               # (the middle of the control, whatever the turning does to `half`)
-	draw_rect(Rect2(Vector2.ZERO, sz), Color("11161f") if dark_gps else Color("e9d9a6"))
+	if _town == null:
+		draw_rect(Rect2(Vector2.ZERO, sz), Color("11161f") if dark_gps else Color("e9d9a6"))
 	if round and not full:                        # from here on everything is drawn from the middle, turned
 		draw_set_transform(half, spin - PI, Vector2.ONE)
 		half = Vector2.ZERO
@@ -151,16 +238,13 @@ func _draw() -> void:
 	var cols := [Color("66758c"), Color("2d3544"), Color("3e495c")] if dark_gps else [Color("fffdf6"), Color("cdb07a"), Color("f3ead2")]
 	var blk_line := Color("273142") if dark_gps else Color("b79c6e")
 	var blk_fill := Color("19202c")
-	if full:
-		for ring in MapData.outlines:          # city blocks
-			var pts := PackedVector2Array()
-			for q in ring:
-				pts.append((q - c) * k + half)
-			pts.append(pts[0])
-			draw_polyline(pts, blk_line, 1.0)
-		for pass_i in [1, 2, 0]:
-			for s in _passes[pass_i]:
-				draw_line((s.a - c) * k + half, (s.b - c) * k + half, cols[pass_i], maxf(2.0 if pass_i == 0 else 1.0, s.hw * 2.0 * k * 0.8))
+	if full:                                      # (the town: its layer, placed and scaled; drawn again only for a new zoom)
+		var redo: bool = _town_k <= 0.0 or absf(k / _town_k - 1.0) > TOWN_REDO or not is_same(extras, _extras_src)
+		if redo:
+			_town_k = k
+			_town.queue_redraw()
+		_town.position = half - c * k
+		_town.scale = Vector2(k, k)
 	else:
 		var here := _cell(c)
 		var span := int(ceil((radius + 60.0) / CELL))
@@ -184,7 +268,7 @@ func _draw() -> void:
 						if s.a.distance_squared_to(c) > reach:
 							continue
 						draw_line((s.a - c) * k + half, (s.b - c) * k + half, cols[pass_i], maxf((2.6 if dark_gps else 2.0) if pass_i == 0 else 1.0, s.hw * 2.0 * k * 0.8))
-	for zx in extras:                             # (off the town's plan: the zones' roads and outlines, zonas.gd _plan)
+	for zx in (extras if not full else []):        # (off the town's plan: the zones' roads and outlines, zonas.gd _plan)
 		var zpts: PackedVector2Array = zx[1]
 		var zkind: int = zx[0]
 		var zcol: Color = cols[zkind] if zkind < 3 else blk_line
@@ -325,12 +409,13 @@ func _draw() -> void:
 			if txt.length() > 30:
 				txt = txt.left(29) + "…"
 			draw_string(font, Vector2(rr.position.x + 24.0, rr.position.y + 19.0), txt, HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 28.0, 14, Color("2a221c"))
-		var foot := String(Loc.t("map_foot"))
+		var foot := String(Loc.t("map_foot_touch" if Touch.on else "map_foot"))
 		var fbox := Rect2(14.0, sz.y - 38.0, sz.x - 28.0, 26.0)
 		draw_rect(fbox, Color("f8f2e2e0"))
 		draw_rect(fbox, Color("4a3424"), false, 1.5)
 		draw_string(font, Vector2(fbox.position.x + 12.0, fbox.position.y + 18.0), foot, HORIZONTAL_ALIGNMENT_LEFT, fbox.size.x - 24.0, 13, Color("4a3424"))
 
+	last_draw_us = Time.get_ticks_usec() - t_us
 ## the big map: the point of the town under its cross (its middle), and under a spot of the screen (null off the town)
 func _frame() -> Array:
 	var k: float = minf(size.x / (MapData.xmax - MapData.xmin), size.y / (MapData.zmax - MapData.zmin)) * zoom

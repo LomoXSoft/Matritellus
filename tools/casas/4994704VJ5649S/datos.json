@@ -1,0 +1,142 @@
+{
+ "rc": "4994704VJ5649S",
+ "record": {
+  "address": "CL SAN JUAN DE DIOS 35 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Residencial",
+  "built_m2": "189",
+  "year": "1995",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "01",
+    "m2": "57"
+   },
+   {
+    "use": "VIVIENDA",
+    "floor": "00",
+    "door": "02",
+    "m2": "6"
+   },
+   {
+    "use": "VIVIENDA",
+    "floor": "01",
+    "door": "01",
+    "m2": "63"
+   },
+   {
+    "use": "VIVIENDA",
+    "floor": "02",
+    "door": "01",
+    "m2": "63"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4994704VJ5649S_part1",
+   "floors": 3,
+   "below": 0,
+   "area": 59.3,
+   "ring": [
+    [
+     754.92,
+     -220.22
+    ],
+    [
+     757.38,
+     -212.4
+    ],
+    [
+     750.44,
+     -210.1
+    ],
+    [
+     748.07,
+     -217.82
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      754.92,
+      -220.22
+     ],
+     "b": [
+      757.38,
+      -212.4
+     ],
+     "len": 8.2,
+     "out": [
+      0.954,
+      -0.3
+     ],
+     "street": "Calle de San Juan de Dios",
+     "to_centre": 6.38
+    },
+    {
+     "a": [
+      757.38,
+      -212.4
+     ],
+     "b": [
+      750.44,
+      -210.1
+     ],
+     "len": 7.31,
+     "out": [
+      0.315,
+      0.949
+     ],
+     "street": "Calle de San Juan de Dios",
+     "to_centre": 2.25
+    },
+    {
+     "a": [
+      750.44,
+      -210.1
+     ],
+     "b": [
+      748.07,
+      -217.82
+     ],
+     "len": 8.08,
+     "out": [
+      -0.956,
+      0.293
+     ],
+     "street": "Calle de San Juan de Dios",
+     "to_centre": 6.25
+    },
+    {
+     "a": [
+      748.07,
+      -217.82
+     ],
+     "b": [
+      754.92,
+      -220.22
+     ],
+     "len": 7.26,
+     "out": [
+      -0.331,
+      -0.944
+     ],
+     "street": "",
+     "to_centre": 10.39
+    }
+   ],
+   "ground": [
+    2.0,
+    2.61
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 739.0680359849553,
+  "z0": -229.2152481269572,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

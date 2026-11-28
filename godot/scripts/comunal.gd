@@ -600,6 +600,8 @@ func _commit_to(node: Node3D) -> void:
 
 ## whether the stationer's is open on that day of the week (0 Monday ... 6 Sunday) at that hour
 func open_at(day: int, hour: float) -> bool:
+	if golismeo():             # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	var d: int = posmod(day, 7)
 	if d == 6:
 		return false

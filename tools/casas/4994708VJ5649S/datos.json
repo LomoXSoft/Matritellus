@@ -1,0 +1,130 @@
+{
+ "rc": "4994708VJ5649S",
+ "record": {
+  "address": "CL SAN JUAN DE DIOS 27(D) 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Residencial",
+  "built_m2": "340",
+  "year": "2018",
+  "units": [
+   {
+    "use": "APARCAMIENTO",
+    "floor": "00",
+    "door": "01",
+    "m2": "170"
+   },
+   {
+    "use": "VIVIENDA",
+    "floor": "01",
+    "door": "01",
+    "m2": "170"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4994708VJ5649S_part1",
+   "floors": 2,
+   "below": 0,
+   "area": 169.1,
+   "ring": [
+    [
+     715.86,
+     -198.62
+    ],
+    [
+     703.01,
+     -194.35
+    ],
+    [
+     700.81,
+     -207.83
+    ],
+    [
+     712.24,
+     -211.17
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      715.86,
+      -198.62
+     ],
+     "b": [
+      703.01,
+      -194.35
+     ],
+     "len": 13.54,
+     "out": [
+      0.315,
+      0.949
+     ],
+     "street": "Calle de San Juan de Dios",
+     "to_centre": 1.81
+    },
+    {
+     "a": [
+      703.01,
+      -194.35
+     ],
+     "b": [
+      700.81,
+      -207.83
+     ],
+     "len": 13.66,
+     "out": [
+      -0.987,
+      0.161
+     ],
+     "street": "Calle de Maestro Guerrero",
+     "to_centre": 2.81
+    },
+    {
+     "a": [
+      700.81,
+      -207.83
+     ],
+     "b": [
+      712.24,
+      -211.17
+     ],
+     "len": 11.91,
+     "out": [
+      -0.28,
+      -0.96
+     ],
+     "street": "",
+     "to_centre": 9.41
+    },
+    {
+     "a": [
+      712.24,
+      -211.17
+     ],
+     "b": [
+      715.86,
+      -198.62
+     ],
+     "len": 13.06,
+     "out": [
+      0.961,
+      -0.277
+     ],
+     "street": "Calle de San Juan de Dios",
+     "to_centre": 8.4
+    }
+   ],
+   "ground": [
+    0.39,
+    1.24
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 691.8099773835007,
+  "z0": -220.17023133788894,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

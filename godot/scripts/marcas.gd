@@ -54,6 +54,11 @@ func givers() -> Array:
 		for n in G.recress.givers(free_hands):
 			if n != null and not (n in out):
 				out.append(n)
+	# El Cuartos at the campo nuevo, while there is a match to bet on (apuestas.gd): picked on the map, never the arrow's own
+	if G.get("apuestas") != null:
+		for n in G.apuestas.givers(free_hands):
+			if n != null and not (n in out):
+				out.append(n)
 	# (ajedrez) the mayor again, after the Recress: his chess (ajedrez_humano.gd)
 	if G.get("ajedrez") != null:
 		for n in G.ajedrez.givers(free_hands):
@@ -82,6 +87,11 @@ func givers() -> Array:
 	# Xandro, while his street race mission or daily race is available (xandro.gd)
 	if G.get("xandro") != null:
 		for n in G.xandro.givers(free_hands):
+			if n != null and not (n in out):
+				out.append(n)
+	# El Ecoletas, once Xandro's first race is won, and when the masks are handed out (eco.gd)
+	if G.get("eco") != null:
+		for n in G.eco.givers(free_hands):
 			if n != null and not (n in out):
 				out.append(n)
 	# Javi, with an order of chicken on a Tuesday or a Sunday (javi.gd)
@@ -164,7 +174,7 @@ func tick(dt: float, pp: Vector2) -> void:
 				_arrows[n] = _new_arrow()
 		var marks: Array = []
 		for n in _list:
-			marks.append([G.vip.door_out if n.id == "vip" and G.get("vip") != null else n.p, photo(n), n.id])      # (Fonsi is in his shop's own set, far off the map: on it, at its door)
+			marks.append([G.vip.door_out if n.id == "vip" and G.get("vip") != null else G._reach(n.p), photo(n), n.id])      # (Fonsi is in his shop's own set, far off the map: on it, at its door; anybody else in a set, at its door in the town too)
 		G.hud.minimap.givers = marks
 		G.hud.bigmap.givers = marks
 	_spin += dt * 2.2

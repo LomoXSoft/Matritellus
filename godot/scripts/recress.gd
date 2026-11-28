@@ -1195,6 +1195,8 @@ func _finished() -> void:
 const OPENS := 15.0
 const SHUTS := 2.0
 func open_hours(h: float) -> bool:
+	if G != null and G.chavisca:                 # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	return h >= OPENS or h < SHUTS
 
 func _keep_hours() -> void:

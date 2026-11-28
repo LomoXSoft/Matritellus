@@ -622,6 +622,16 @@ polideportivo = {'o': [-42.4, -1046.4], 'u': [0.98769, 0.15643]}
 _polideportivo_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'polideportivo.gd')
 if not (os.path.exists(_polideportivo_gd) and 'const READY := true' in open(_polideportivo_gd, encoding='utf-8').read()):      # (not built yet: Catastro's box stays)
     POLIDEPORTIVO_RC, polideportivo = None, {}
+# The bus station inside the loop east of the Calle del Cristo (godot/scripts/estacion.gd; the user, 28 November
+# 2026; referencias/estacion/): Catastro's two parts of it (its roof and the building under it) are not raised --
+# estacion.gd builds the roof on its columns, the building and the paving. estacion_built is the roof's outline
+# (without the stem of the roof over the crossing, which the map clipped against the service road anyway).
+ESTACION_RC = '4687001VJ5648N'
+estacion_built = Polygon([(361.6, 493.2), (356.74, 491.48), (351.83, 492.29), (348.17, 495.4), (346.76, 499.99), (347.96, 504.82), (351.45, 508.61), (375.5, 524.45), (380.36, 526.17), (385.27, 525.36), (388.93, 522.25), (390.35, 517.66), (389.15, 512.83), (385.65, 509.04)])
+estacion = {'o': [361.6, 493.2], 'u': [0.8351, 0.5501]}
+_estacion_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'estacion.gd')
+if not (os.path.exists(_estacion_gd) and 'const READY := true' in open(_estacion_gd, encoding='utf-8').read()):      # (not built yet: Catastro's block stays)
+    ESTACION_RC, estacion = None, {}
 # The oil mill of the road to Villacañas, "González de la Ruz" in the game (godot/scripts/almazara.gd; the user, 21
 # November 2026; referencias/almazara/): Catastro's buildings of it are not raised -- almazara.gd builds them, and the
 # tall nave beside them on the road, which Catastro has not got -- and the map plants no trees on its plot nor on the
@@ -890,6 +900,7 @@ def add_part(g, bid, floors, look=None, hand=None):
     if bid == SEBASTIAN_RC: return                               # ...and the hermitage of San Sebastián
     if bid == CRISTOBAL_RC: return                               # ...and the little hermitage of San Cristóbal
     if bid == POLIDEPORTIVO_RC: return                           # ...and the town's sports hall
+    if bid == ESTACION_RC: return                                # ...and the bus station
     if bid == ALMAZARA_RC: return                                # ...and the oil mill of the road to Villacañas
     if bid in RIZE_RCS: return                                   # ...and the Cafetería Rize and the garage opposite it in its alley
     if bid == CUEVAS_RC: return                                  # ...and the dance hall of the old road
@@ -1466,6 +1477,7 @@ if cultura: block_list.append(cultura_built)        # (the block of the Casa Gra
 if sebastian: block_list.extend([sebastian_built, sebastian_chapel])      # (the hermitage of San Sebastián and its little chapel, likewise)
 if cristobal: block_list.append(cristobal_built)    # (the little hermitage of San Cristóbal, likewise)
 if polideportivo: block_list.append(polideportivo_built)    # (the sports hall, likewise)
+if estacion: block_list.append(estacion_built)      # (the bus station's roof, likewise)
 if almazara: block_list.extend(almazara_built)      # (the oil mill, its long wall and its tall nave on the road, likewise)
 if rize: block_list.extend(rize_built)              # (the Cafetería Rize, the garage opposite and the wall at the alley's end, likewise)
 if cuevas: block_list.extend(cuevas_built)          # (the dance hall of the old road, its terrace and its sheds, likewise)
@@ -1558,7 +1570,7 @@ for e in els:
     pois.append({'n': t['name'], 't': t.get('amenity') or t.get('shop') or t.get('man_made') or t.get('leisure') or t.get('building') or '', 'x': r1(x), 'z': r1(z)})
 
 out = {'bounds': BOUNDS, 'nodes': [r1(v) for q in npts for v in q], 'clr': clr, 'roads': roads, 'areas': areas, 'trees': trees, 'pois': pois,
-       'walls': walls, 'roofs_gable': roofs_gable, 'roofs_flat': roofs_flat, 'outlines': outlines, 'towers': towers, 'townhall': townhall, 'coop': coop, 'garages': garages, 'church': church, 'salud': salud, 'petril': petril, 'molino': molino, 'toros': toros, 'puente': puente, 'calasanz': calasanz, 'caridad': caridad, 'santaana': santaana, 'mercamona': mercamona, 'masahorro': masahorro, 'noche': noche, 'merkocarry': merkocarry, 'correos': correos, 'cultura': cultura, 'sebastian': sebastian, 'cristobal': cristobal, 'polideportivo': polideportivo, 'cristoprado': cristoprado, 'residencia': residencia, 'colegio': colegio, 'cuartel': cuartel, 'almazara': almazara, 'rize': rize, 'cuevas': cuevas, 'travesia': travesia, 'aceras': aceras, 'raised': [{'line': [list(q) for q in st['line']], 'h0': st['h0'], 'h1': st['h1']} for st in RAISED],
+       'walls': walls, 'roofs_gable': roofs_gable, 'roofs_flat': roofs_flat, 'outlines': outlines, 'towers': towers, 'townhall': townhall, 'coop': coop, 'garages': garages, 'church': church, 'salud': salud, 'petril': petril, 'molino': molino, 'toros': toros, 'puente': puente, 'calasanz': calasanz, 'caridad': caridad, 'santaana': santaana, 'mercamona': mercamona, 'masahorro': masahorro, 'noche': noche, 'merkocarry': merkocarry, 'correos': correos, 'cultura': cultura, 'sebastian': sebastian, 'cristobal': cristobal, 'polideportivo': polideportivo, 'estacion': estacion, 'cristoprado': cristoprado, 'residencia': residencia, 'colegio': colegio, 'cuartel': cuartel, 'almazara': almazara, 'rize': rize, 'cuevas': cuevas, 'travesia': travesia, 'aceras': aceras, 'raised': [{'line': [list(q) for q in st['line']], 'h0': st['h0'], 'h1': st['h1']} for st in RAISED],
        'wall_y': wall_y, 'looks': LOOK_NAMES, 'houses': houses, 'relief': {'g': GRID, 'x0': rx0, 'z0': rz0, 'nx': rnx, 'nz': rnz, 'h': [int(round(v * 100)) for v in RH.ravel()]}}
 path = os.path.join(HERE, '..', 'godot', 'data', 'map.json')
 os.makedirs(os.path.dirname(path), exist_ok=True)

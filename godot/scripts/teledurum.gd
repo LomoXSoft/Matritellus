@@ -259,6 +259,8 @@ func _way_in() -> void:
 # ---------------- shut and open ----------------
 ## whether it is open at that hour of the day
 func open_at(hour: float) -> bool:
+	if golismeo():             # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	return hour >= OPENS or hour < SHUTS
 
 ## what has been built since the last commit becomes meshes under `node`: a part that can be shown and hidden

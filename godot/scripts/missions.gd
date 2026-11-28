@@ -87,7 +87,22 @@ const MINIGAMES := {
 	# (ajedrez) the mayor from his window, at the four levels the user asked for, all open at once (ajedrez_humano.gd)
 	"ajedrez": {"title": "mg_ajedrez", "unlock": "mg_ajedrez_unlock", "all_open": true, "levels": [{"npc": "alcalde", "name": "aj_lv_0"},
 		{"npc": "alcalde", "name": "aj_lv_1"}, {"npc": "alcalde", "name": "aj_lv_2"}, {"npc": "alcalde", "name": "aj_lv_3"}]},
+	# (kokas) Koke's taxi once its story run is passed (koke.gd): to the yellow Z15 and off, once a day and for money; not
+	# in the Modo Golismeo, where Koke never rings (game.gd _chavisca_unlock)
+	"kokas": {"title": "mg_kokas", "unlock": "mg_kokas_unlock", "run": true, "levels": [{"npc": "koke"}]},
+	# (apuestas) Julianito El Cuartos's bets on the football at the campo nuevo, opened by Koke's call after his taxi
+	# (apuestas.gd): no levels, a match a day; open in the Modo Golismeo as the rest (no call there)
+	"apuestas": {"title": "mg_apuestas", "unlock": "mg_apuestas_unlock", "bets": true, "levels": [{"npc": "cuartos"}]},
 }
+
+## The story after the chain above (the user, 28 Nov 2026: Koke's first run, then Xandro's first race, then El Ecoletas):
+## missions of scripts of their own, each opened by the one before, here for the Agenda's log. opens / done: the stats
+## keys that say it has come to you / that it is done (game.gd _after_state).
+const AFTER := [
+	{"id": "koke", "title": "koke_story_title", "opens": "koke", "done": "koke_ok"},
+	{"id": "xandro", "title": "xandro_story_title", "opens": "xandro_called", "done": "xandro_won"},
+	{"id": "eco", "title": "eco_title", "opens": "eco_seen", "done": "eco_done"},
+]
 
 static func index_of(id: String) -> int:
 	for i in range(STEPS.size()):

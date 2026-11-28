@@ -261,6 +261,8 @@ func _ring() -> Array:
 
 ## whether it is open then (day: 0 Monday ... 6 Sunday)
 func open_at(day: int, hour: float) -> bool:
+	if golismeo():             # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	var d := posmod(day, 7)
 	if not HOURS.has(d):
 		return false

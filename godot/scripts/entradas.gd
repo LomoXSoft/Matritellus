@@ -118,6 +118,14 @@ func shops() -> Array:
 	var poli = G.world.get("polideportivo") if G.world != null else null
 	if poli != null and poli.get("dentro") != null:  # the Polideportivo Municipal, always open (its set: polideportivo_dentro.gd, the court and the stand)
 		out.append(poli.dentro)
+	var est = G.world.get("estacion") if G.world != null else null
+	if est != null and est.get("dentro") != null:  # the bus station, always open (its set: estacion_dentro.gd, the waiting room and the ticket window)
+		out.append(est.dentro)
+	var campo = G.world.get("camponuevo") if G.world != null else null
+	if campo != null and campo.get("dentro") != null:  # the football ground, always open (the one you walk in: camponuevo_dentro.gd, a set under the sky)
+		out.append(campo.dentro)
+		if campo.dentro.get("camino") != null:       # ...and its gate on the Camino: the same set, another way in and out (the user, 28 Nov 2026)
+			out.append(campo.dentro.camino)
 	if G.get("casa") != null:                    # your own house, Calle de Alemania 5 (casa_dentro.gd)
 		out.append(G.casa)
 	return out
@@ -160,7 +168,9 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["merkocarry", "trasera", "set_merkocarry"], ["ferial", "aseos", "set_aseos"], ["silo", "dentro", "set_silo"],
 	["asador", "dentro", "set_asador"], ["maxiprecio", "dentro", "set_maxiprecio"], ["tetoqa", "dentro", "set_tetoqa"],
 	["pisacastana", "dentro", "set_pisacastana"], ["optica", "dentro", "set_optica"], ["cuevas", "dentro", "set_cuevas"],
-	["vivero", "dentro", "set_vivero"], ["polideportivo", "dentro", "set_poli"], ["", "casa", "set_casa"]]
+	["vivero", "dentro", "set_vivero"], ["polideportivo", "dentro", "set_poli"], ["camponuevo", "dentro", "set_campo"], ["camponuevo", "camino", "set_campo"],
+	["estacion", "dentro", "set_estacion"],
+	["", "casa", "set_casa"]]
 
 ## "en el banco" for someone inside the bank's set; "" in the town, or in a set with no words yet
 func where_words(p: Vector2) -> String:

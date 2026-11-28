@@ -27,17 +27,23 @@ const LORRY := "z15"
 const LORRY_PAINT := 0x1f1f24
 const MAN := {"shirt": 0x2a9d8f, "hair": 0x111111, "face": 2, "brows": 1, "hat": "cap", "hat_color": 0xc0392b, "top": 4, "skin": 0xc98e5f}
 const PAY := 30                 # euros (a provisional figure)
-const CLOSE := 13.0             # nearer the lorry than this while it is on its way and he sees you in the mirror...
-const SUS_FAR := 24.0           # suspicion meter starts rising once you creep closer than this behind the van
-const SUS_NEAR := 6.0           # right on its bumper: fills fastest
-const SEEN_FOR := 2.0           # ...after this many seconds of it
+# His temper ("enfado", the user's idea of 28 Nov 2026: the testers did not get the mirror and the cone of sight): one
+# meter for the whole errand. An invisible ring round him -- the lorry while he drives, the man himself once he is out
+# with the boxes, a smaller ring so that there is room to get at them -- fills it while you are inside, the faster the
+# nearer, and empties it while you are out. Full, and he has seen you. Once he is back in the cab there is no ring.
+const RING_CAR := 18.0          # round the lorry on the move (it fills only while it is going forwards)
+const RING_FOOT := 6.0          # round the man on foot
+const RING_CORE := 0.3          # (the share of each ring, at its middle, where it fills fastest)
+const ANGER_EDGE := 0.06        # per second, just inside a ring (17 s from empty to full)...
+const ANGER_CORE := 0.32        # ...and right on top of him (3 s)
+const ANGER_DOWN := 0.15        # per second, out of the ring (or with the lorry stood still)
+const ANGER_WARN := 0.6         # from here on you are told he is getting cross
+const ARM_AFTER := 10.0         # seconds after it sets off before the ring counts even if you never left it
 const FAR := 100.0              # further than this...
 const LOST_FOR := 6.0           # ...for this long, and it is gone
 const BLIND_FOR := 12.0         # as it is if you have not had it in sight for this long
 const NEAR_ENOUGH := 45.0       # ...but never while you are this close to it, seen or not
 const WINDOW := 30.0            # seconds from the boxes being set down to the lorry setting off
-const EYES := 16.0              # how far he sees when he is out of the lorry, in front of him...
-const EYES_ANGLE := 0.96        # ...this many radians either side of where he is facing
 const ACT_FOR := 2.6            # seconds the deed takes
 const PACE := 1.65              # brisk delivery van: moves fast through town
 
@@ -51,11 +57,11 @@ var boxes: Node3D               # the two boxes, in his arms or on the pavement
 var cine := false               # a scene is playing: hands off
 var declined := false           # you said no (the next time he only asks)
 var t := 0.0
-var seen := 0.0
+var anger := 0.0                # his temper, 0..1, across the whole errand (full: he has seen you)
 var lost := 0.0
 var blind := 0.0
-var caught := 0.0
-var armed := false              # you have been far enough from the lorry for "too close" to mean anything
+var armed := false              # you have been out of the lorry's ring (or it has been going a while) since it set off
+var _arm_t := 0.0
 var _backed := 0.0              # seconds of grace left since it last backed towards you
 const BACKED_GRACE := 4.0
 var _warned := ""
@@ -317,6 +323,7 @@ func _after_pause(what: String) -> void:
 		"out_over":
 			_cine(false)
 			armed = false
+			_arm_t = 0.0
 			_stage("follow")
 			G.hud.toast(Loc.t("t_sab_follow"), 5.0)
 			Sfx.jingle([392, 523, 659, 784])
@@ -339,8 +346,8 @@ func _after_pause(what: String) -> void:
 				stop_i += 1
 				_left.append(boxes)
 				boxes = null
-				armed = false
-				seen = 0.0
+				armed = false                    # (his temper carries over from one stop to the next: it only goes down with time)
+				_arm_t = 0.0
 				lost = 0.0
 				blind = 0.0
 				_stage("follow")
@@ -357,7 +364,6 @@ func _after_pause(what: String) -> void:
 func _unload() -> void:
 	_stage("unload")
 	var d: Dictionary = stop(stop_i)
-	caught = 0.0
 	_done_here = false
 	lorry["car"].seat({})
 	_spawn_man(_door_side())
@@ -552,11 +558,11 @@ func _clear() -> void:
 	_walk = []
 	_pause = 0.0
 	_then = ""
-	seen = 0.0
+	anger = 0.0
 	lost = 0.0
 	blind = 0.0
-	caught = 0.0
 	armed = false
+	_arm_t = 0.0
 	_backed = 0.0
 	_warned = ""
 
@@ -582,16 +588,31 @@ func _reward() -> void:
 		get_tree().create_timer(4.5).timeout.connect(func(): G.hud.toast(Loc.t("t_luis_unlocked"), 5.0)))
 
 # ---------------- every tick ----------------
-func _sees_you(pp: Vector2) -> bool:
-	if man == null:
-		return false
-	var to: Vector2 = pp - man.p
-	var d := to.length()
-	if d < 1.4:
-		return true                              # (you have walked into him)
-	if d > EYES or absf(angle_difference(man.h, atan2(to.x, to.y))) > EYES_ANGLE:
-		return false
-	return G.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(MapData.at(man.p, 1.4), MapData.at(pp, 1.2), 1)).is_empty()
+## how fast his temper rises with you `d` metres from the middle of a ring `r` wide (0 outside it)
+static func anger_rate(d: float, r: float) -> float:
+	if d >= r:
+		return 0.0
+	return lerpf(ANGER_EDGE, ANGER_CORE, clampf((r - d) / (r * (1.0 - RING_CORE)), 0.0, 1.0))
+
+## his temper over `dt` seconds at `rate` (0: out of the ring, it goes down); true once it is full
+func _temper(dt: float, rate: float) -> bool:
+	if G.dlg != null or cine:
+		return false                             # (a word or a scene: it stays where it is)
+	anger = clampf(anger + dt * rate if rate > 0.0 else anger - dt * ANGER_DOWN, 0.0, 1.0)
+	G.hud.set_suspicion(anger, true)
+	if anger >= ANGER_WARN and rate > 0.0:
+		_warn("close" if stage == "follow" else "close_foot")
+	elif anger < ANGER_WARN * 0.6 and _warned in ["close", "close_foot"]:
+		_warn("")
+	return anger >= 1.0
+
+## on foot, with the boxes: his ring goes where he goes (at half the pace once he has turned his back on them and is
+## walking back to the lorry: that is your moment), and once he is back in the cab there is none
+func _foot_temper(dt: float, pp: Vector2) -> bool:
+	var rate := 0.0
+	if man != null and is_instance_valid(man):
+		rate = anger_rate(pp.distance_to(man.p), RING_FOOT) * (1.0 if stage == "unload" else 0.5)
+	return _temper(dt, rate)
 
 func _warn(what: String) -> void:
 	if _warned != what:
@@ -634,14 +655,9 @@ func tick(dt: float, pp: Vector2) -> void:
 		"follow":
 			_follow(dt, pp)
 		"unload", "window":
-			if _sees_you(pp):
-				caught += dt
-				if caught > 0.6:
-					fail("caught")
-					return
-			else:
-				caught = maxf(0.0, caught - dt)
-			G.hud.set_suspicion(caught / 0.6, caught > 0.01)
+			if _foot_temper(dt, pp):
+				fail("caught")
+				return
 			if stage == "window":
 				t -= dt
 				var left := maxf(0.0, t)
@@ -656,7 +672,7 @@ func tick(dt: float, pp: Vector2) -> void:
 			if STOPS[stop_i][1] == "cago":
 				G.player.y = -0.28 * sin(clampf(1.0 - t / ACT_FOR, 0.0, 1.0) * PI)       # down on your haunches, and up
 				G.player.sync()
-			if _sees_you(pp):
+			if _foot_temper(dt, pp):
 				fail("caught")
 			elif t <= 0.0:
 				_acted()
@@ -718,7 +734,6 @@ func _follow(dt: float, pp: Vector2) -> void:
 		lorry["halt"] = true
 		if c.vel.length() < 0.6:
 			G.set_target(null, false)
-			G.hud.set_suspicion(0.0, false)
 			_warn("")
 			_unload()
 		return
@@ -729,28 +744,21 @@ func _follow(dt: float, pp: Vector2) -> void:
 		_van_murmur_t = randf_range(3.6, 5.4)
 		var pool: Array = Loc.t("sab_murmurs")
 		_van_say(String(pool.pick_random()) if randf() < 0.72 else _arabic(), 2.6)
-	if c.forward_speed() < -0.5:                 # backing out of somewhere, towards you: if it brings you within its mirror,
+	if c.forward_speed() < -0.5:                 # backing out of somewhere, towards you: if it brings you within its ring,
 		_backed = BACKED_GRACE                   # that is not you following too close -- you have a few seconds to drop back
-		seen = 0.0
 	else:
 		_backed = maxf(0.0, _backed - dt)
-	if not armed and d > CLOSE + 5.0:
+	_arm_t += dt
+	if not armed and (d > RING_CAR + 2.0 or _arm_t > ARM_AFTER):
 		armed = true
-	# Visual suspicion meter: fills faster the closer you get behind the van, drains smoothly as you back off.
-	var behind: bool = (pp - c.p).dot(Vector2(sin(c.h), cos(c.h))) < 0.0
-	if armed and behind and c.forward_speed() > 1.5 and _backed <= 0.0 and d < SUS_FAR:
-		var rate: float
-		if d <= CLOSE:
-			rate = lerpf(1.0, 1.35, clampf((CLOSE - d) / (CLOSE - SUS_NEAR), 0.0, 1.0))
-		else:
-			rate = 0.35 * (1.0 - (d - CLOSE) / (SUS_FAR - CLOSE))
-		seen += dt * rate
-		if seen >= SEEN_FOR:
-			fail("close")
-			return
-	else:
-		seen = maxf(0.0, seen - dt * 0.55)
-	G.hud.set_suspicion(seen / SEEN_FOR, true)
+	# his temper: the lorry's ring counts only while it is going forwards (stood at a corner, or pulling up, with you
+	# braking behind, it goes down), and not before you have dropped back once since it set off
+	var rate := 0.0
+	if armed and c.forward_speed() > 1.5 and _backed <= 0.0:
+		rate = anger_rate(d, RING_CAR)
+	if _temper(dt, rate):
+		fail("close")
+		return
 	_sight_t -= dt
 	if _sight_t <= 0.0:
 		_sight_t = 0.3
@@ -759,7 +767,7 @@ func _follow(dt: float, pp: Vector2) -> void:
 	lost = lost + dt if d > FAR else 0.0
 	if d > FAR * 0.75 or blind > BLIND_FOR * 0.5:
 		_warn("far")
-	else:
+	elif _warned == "far":
 		_warn("")
 	if lost >= LOST_FOR or blind >= BLIND_FOR:
 		fail("lost")

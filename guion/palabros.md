@@ -16,13 +16,17 @@ Las definiciones están resumidas con mis palabras; el trabajo original, con sus
 Copias descargadas (solo para consulta, no van en el juego): `tools/palabros_src/`.
 
 Reglas de la casa que ya teníamos: «Enga» (no «Ea»), «La'é» (la he), «Lé» (lo he), «l'á» (le ha), participios en
--ao / -ío, «pa», «tó», «ná», «tiés», «semos», «entoavía».
+-ao / -ío, «pa», «tó», «ná», «tiés», «semos», «entoavía», «m'a / m'an».
 
 **«Entoavía» solo lo dicen los viejos; los adultos y los jóvenes dicen «toavía»** (Luis, 28-11-2026: «"entoavía" solo
 para los viejos, los adultos y jóvenes que usen "toavía"»). Viejos son las charlas y murmullos de mayores (`generic_old*`,
 `whisper_old*`, `ouch_old`, `luto_*`) y los vecinos con voz de viejo (Dolores, Genaro, Josefa, la madre del alcalde,
 la Tía Paca, la Pili, Tomasa); la ruta del colesterol, los chismes, los avisos y Wences y La Justi, «toavía». La prueba
 `palabros` lo vigila (`HABLA_VIEJA` en `selftest.gd`).
+
+**«M'a» y «m'an», no «me ha» y «me han»** (Luis, 28-11-2026): «M'an dicho que eres rápido», «Se m'a quedao el
+coche tirao». Para todos los que hablan manchego (el alcalde no); la prueba `palabros` lo vigila, y Radio Patio lo
+lee «ma» / «man» (`tts_clean` en `tools/make_radio_patio.py`).
 
 **Guasap**, no «WhatsApp»: la marca no sale en el juego; en «es» se escribe «Guasap» (Luis, 28-11-2026: «Cámbialo a Guasap»), y en «en» se dice «group chat».
 
@@ -218,6 +222,13 @@ o persona).
 **Los riñones** (el usuario, 15/11/2026): así se llama a la espalda cuando duele, la parte baja sobre todo.
 «Me duelen los riñones de estar agachao todo el día.» · «Menudo golpe me di en los riñones la semana pasada.»
 
+**El desazón** (Luis, 28-11-2026): cuando a un niño o a un animal le molestan los dientes y lo muerde todo; se dice
+en masculino. «Uy, cómo muerde el juguete. Menudo desazón tiene.»
+**Baío**, no «vahído» (Luis, 28-11-2026): el mareo de cuando casi te desmayas. «El otro día me dio un baío del
+calor y casi me desmayo.»
+Seis frases con ellas, aprobadas (Luis, 28-11-2026: «Molan todas»): amancebaos y espuertas en `generic_old` y
+`generic_kid`, el baío en `generic_old`, el desazón en `generic`.
+
 ## El campo: aceituna, vendimia y comer fuera (contado por el autor)
 
 Salen en las frases de la pantalla de carga (loc.gd «loading_chores»).
@@ -232,8 +243,8 @@ Salen en las frases de la pantalla de carga (loc.gd «loading_chores»).
 - **Lumbre** — el fuego que se hace en el campo para cocinar o para entrar en calor. «Palos pa la lumbre».
 - **Canto** — piedra. «Buscando unas hojas o un canto liso»: cuando vas a cagar al campo y no llevas papel, te
   limpias con hojas (de vid, por ejemplo) o con una piedra suave y lisa.
-- **Espuerta** — barreño de caucho o de mimbre, con dos asas para llevarlo entre dos, donde se va echando la uva en
-  la vendimia.
+- **Espuerta(s)** — barreño de caucho o de mimbre, con dos asas para llevarlo entre dos, donde se va echando la uva en
+  la vendimia (Luis lo repite el 28-11-2026: «barreño donde se pone la uva mientras se vendimia»).
 - **Piedras calientes en los bolsillos** — en invierno se cogen piedras o brasas de la lumbre y se echan en los
   bolsillos para entrar en calor y no perderlo.
 
@@ -242,6 +253,7 @@ Salen en las frases de la pantalla de carga (loc.gd «loading_chores»).
 | Palabro | Qué quiere decir |
 |---|---|
 | ajoprisas | el que todo lo quiere ya |
+| amancebaos | pareja que vive junta y hace vida de casados, pero sin estar casados (Luis, 28-11-2026) |
 | andurriero / andorrero | el que está todo el día en la calle haciendo que hace |
 | bocarán / bocalán | el que habla de más |
 | cabalito | quisquilloso: el que lo quiere todo exacto. Despectivo, lo que en fino sería «perfeccionista» |

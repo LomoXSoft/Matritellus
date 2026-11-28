@@ -30,10 +30,11 @@ const CP_RADIUS := 14.0
 const COUNTDOWN_S := 3.2
 
 const CAR_COLORS := [0xe6c229, 0x6fb7e6, 0xef7f1a, 0x3b5fa8, 0xf4f4f0, 0xef8fa9, 0x26262b, 0x8d99ae]
+const STORY_PC := 5             # the first race won: a main mission's Puntos Cívicos
 const AI_PACES := [1.01, 0.98, 0.95, 0.92, 0.89, 0.86, 0.83]
 
 const ROUTES := [
-	{"id": "rondas", "name_key": "xandro_route_0", "laps": 2, "closed": true,
+	{"id": "rondas", "name_key": "xandro_route_0", "laps": 1, "closed": true,          # (one lap: the first race, the story's -- the user, 28 Nov 2026: "Dos vueltas es demasiado")
 		"anchors": [Vector2(560.0, -350.0), Vector2(150.0, -250.0), Vector2(66.0, -526.0)]},
 	{"id": "avenidas", "name_key": "xandro_route_1", "laps": 1, "closed": true,
 		"anchors": [Vector2(740.0, 180.0), Vector2(140.0, 80.0), Vector2(66.0, -526.0)]},
@@ -141,7 +142,7 @@ func now_h() -> float:
 func unlocked() -> bool:
 	if G == null or G.chavisca:
 		return false
-	return G.stats.has("koke_done_h") or G.stats.has("koke_dia") or (G.trabajos != null and G.trabajos.earned("kokas") > 0)
+	return G.stats.has("koke_ok") or G.stats.has("koke_done_h") or called() or met()      # (Koke's story run passed: koke.gd; koke_done_h, a game saved before 28 Nov 2026)
 
 func met() -> bool:
 	return bool(G.stats.get("xandro_intro", false))
@@ -173,7 +174,7 @@ func place_npc() -> void:
 func restore() -> void:
 	abort()
 	_rung = false
-	if G.stats.has("koke_dia") and not G.stats.has("koke_done_h"):
+	if G.stats.has("koke_ok") and not G.stats.has("koke_done_h"):
 		G.stats["koke_done_h"] = now_h()
 	place_npc()
 
@@ -221,6 +222,7 @@ func _on_call_done() -> void:
 	G.folk.meet("xandro")
 	G.hud.toast(Loc.t("t_xandro_call"), 6.5)
 	Sfx.jingle([392, 523, 659], 0.08)
+	G._show_step()                               # ("Ve a ver a Xandro": game.gd _story_visit)
 
 # ---------------- NPC interaction ----------------
 func find_player_seta():
@@ -470,24 +472,123 @@ func get_route(r_idx: int) -> Dictionary:
 	return data
 
 # ---------------- Race lifecycle ----------------
+## Yes to a race: to black, the night and the grid set up behind it. The story's race (not won yet) has Xandro's rules
+## first (_briefing); a day's race goes straight to the countdown. The user, 28 Nov 2026: "De aceptar la misión de
+## Xandro a empezar la carrera pasa todo muy rápido. Estaría bien un fundido a negro".
 func _start_sequence(r_idx: int, own_car, rented: bool) -> void:
-	var need_fade: bool = not Settings.testing and G.clock >= 5.0 and G.clock < 21.5
-	if need_fade and G.hud != null and G.hud.fade != null:
-		G.cine_lock = true
-		var tw: Tween = G.create_tween()
-		tw.tween_property(G.hud.fade, "modulate:a", 1.0, 0.35)
-		tw.tween_callback(func():
-			G.set_time(NIGHT_HOUR)
-			_begin_race(r_idx, own_car, rented)
-			var tw2: Tween = G.create_tween()
-			tw2.tween_property(G.hud.fade, "modulate:a", 0.0, 0.35)
-			tw2.tween_callback(func(): G.cine_lock = false))
-	else:
+	var brief: bool = not mission_won()
+	var E = G.escenas
+	E.hold()
+	E.fade(1.0, 0.5, func():
 		if G.clock >= 5.0 and G.clock < 21.5:
 			G.set_time(NIGHT_HOUR)
-		_begin_race(r_idx, own_car, rented)
+		_begin_race(r_idx, own_car, rented, brief)
+		if brief and running():
+			_briefing()
+		else:
+			E.fade(0.0, 0.5, func(): G.cine_lock = false))
 
-func _begin_race(r_idx: int, own_car, rented: bool) -> void:
+## The story's race, on black: everybody out of the cars and stood at the line before Xandro, then his rules with the
+## camera on its own -- the whole grid, him, a pan along the racers' faces, the beacons of light while he says not to
+## miss one, him from below, the grid from the air (the user, 28 Nov 2026: "que Xandro explique las normas de la
+## carrera a los corredores con cámara cinemática y paneos de cámara (un enfoque a los puntos de luz cuando explique
+## no saltarse los puntos de control)"). Black again, and into the cars for the countdown (_after_briefing).
+var _x_was := {}                   # where Xandro stood before a scene took him (_xandro_home)
+func _briefing() -> void:
+	var E = G.escenas
+	var u: Vector2 = _start_u
+	var r := Vector2(-u.y, u.x)
+	var o: Vector2 = _start_proj
+	if G.in_car != null:
+		G.in_car.set_speed(Vector2.ZERO)
+		G._exit_car()
+	var face_x: float = atan2(u.x, u.y)
+	var spots: Array = []                        # two rows of four at the line, facing him
+	for row in range(2):
+		for k in range(4):
+			spots.append(o - u * (1.2 + 1.5 * row) + r * (-3.0 + 2.0 * k))
+	G.player.p = spots[2]
+	G.player.h = face_x
+	G.player.sync()
+	var j := 0
+	for i in range(spots.size()):
+		if i == 2 or j >= _rivals.size():
+			continue
+		var rv: Dictionary = _rivals[j]
+		j += 1
+		if is_instance_valid(rv["car"]):
+			rv["car"].seat({}, 0)                # (out of the car for the talk)
+		E.extra(rv["look"], String(rv["voice"]), spots[i], face_x)
+	var xp: Vector2 = o + u * 3.2
+	_xandro_to(xp, atan2(-u.x, -u.y))
+	if _hud_slot != null and is_instance_valid(_hud_slot):
+		_hud_slot.visible = false                # (the race's board, after his talk)
+	if _hud_banner != null and is_instance_valid(_hud_banner):
+		_hud_banner.visible = false              # (the countdown's 3, after it too: it pops again then)
+	var at3 := func(p2: Vector2, hh: float) -> Vector3:
+		return Vector3(p2.x, MapData.foot(p2) + hh, p2.y)
+	var cp0: Vector2 = _checkpoints[0] if not _checkpoints.is_empty() else o + u * 60.0
+	var cdir: Vector2 = (cp0 - o).normalized() if cp0.distance_to(o) > 1.0 else u
+	var cside := Vector2(-cdir.y, cdir.x)
+	var shots: Array = [
+		[at3.call(o + u * 13.0 + r * 7.0, 5.0), at3.call(o + u * 11.0 + r * 4.5, 4.2), at3.call(o - u * 4.0, 1.0), at3.call(o - u * 1.0, 1.2), 6.0],
+		[at3.call(o - u * 0.2 + r * 1.6, 1.75), at3.call(o + u * 0.4 + r * 1.0, 1.7), at3.call(xp, 1.55), at3.call(xp, 1.55), 5.0],
+		[at3.call(o + u * 1.2 - r * 4.5, 1.6), at3.call(o + u * 1.2 + r * 4.5, 1.6), at3.call(o - u * 1.6 - r * 3.5, 1.35), at3.call(o - u * 1.6 + r * 3.5, 1.35), 6.0],
+		[at3.call(cp0 - cdir * 16.0 + cside * 4.0, 1.2), at3.call(cp0 - cdir * 11.0 + cside * 2.5, 1.8), at3.call(cp0, 2.0), at3.call(cp0, 16.0), 5.0],
+		[at3.call(xp - u * 2.4 - r * 1.4, 0.9), at3.call(xp - u * 2.8 - r * 0.8, 1.0), at3.call(xp, 1.7), at3.call(xp, 1.75), 4.0],
+		[at3.call(o + u * 8.0 + r * 3.0, 12.0), at3.call(o - u * 6.0 + r * 10.0, 22.0), at3.call(o - u * 6.0, 0.5), at3.call(o - u * 10.0, 0.5), 6.0],
+	]
+	E.fade(0.0, 0.6)
+	E.talk(n.shown_name(), Loc.t("xandro_brief"), n.voice, shots, func():
+		E.fade(1.0, 0.5, _after_briefing))
+
+## on black after his rules: the racers back at their wheels, you at yours, him back at his door; then the countdown
+func _after_briefing() -> void:
+	var E = G.escenas
+	E.end()
+	G.cine_lock = true                           # (still black)
+	for rv in _rivals:
+		if is_instance_valid(rv["car"]):
+			rv["car"].seat(rv["look"], 0)
+	_xandro_home()
+	if _hud_slot != null and is_instance_valid(_hud_slot):
+		_hud_slot.visible = true
+	if _player_car != null and is_instance_valid(_player_car):
+		if G.in_car != _player_car:
+			G._enter_car(_player_car)
+		G.cam_yaw = _player_car.h
+	if running():
+		G.side["stage"] = "countdown"
+		_cd_t = COUNTDOWN_S
+		_cd_last = 4
+		G.hud.show_card(Loc.t("xandro_story_title"), Loc.t(String(_route["name_key"])))
+		run_show()
+	E.fade(0.0, 0.6, func(): G.cine_lock = false)
+
+## Xandro taken somewhere for a scene, standing still there; and back where he was
+func _xandro_to(at: Vector2, h: float) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	if _x_was.is_empty():
+		_x_was = {"p": n.p, "h": n.h, "still": n.still, "home": n.home}
+	n.p = at
+	n.home = at
+	n.h = h
+	n.still = true
+	n.sync()
+
+func _xandro_home() -> void:
+	if _x_was.is_empty() or n == null or not is_instance_valid(n):
+		_x_was = {}
+		return
+	n.p = _x_was["p"]
+	n.home = _x_was["home"]
+	n.h = _x_was["h"]
+	n.still = _x_was["still"]
+	n.sync()
+	_x_was = {}
+
+func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 	abort(true)
 	_route = get_route(r_idx)
 	var laps: int = int(_route["laps"])
@@ -556,7 +657,9 @@ func _begin_race(r_idx: int, own_car, rented: bool) -> void:
 		var rc = CarS.new()
 		G.add_child(rc)
 		rc.setup("panda", int(colors[i]), grid_slots[i], _start_h)
-		rc.seat(G._neighbour_look("adult_m" if i % 2 == 0 else "adult_f"), 0)
+		var r_voice: String = "adult_m" if i % 2 == 0 else "adult_f"
+		var r_look: Dictionary = G._neighbour_look(r_voice)
+		rc.seat(r_look, 0)
 		rc.unbreakable = true
 		rc.repair()
 		rc.set_speed(Vector2.ZERO)
@@ -571,6 +674,8 @@ func _begin_race(r_idx: int, own_car, rented: bool) -> void:
 			"stuck_t": 0.0,
 			"stuck_p": grid_slots[i],
 			"progress": float(pts.size() - 1) * 0.0,
+			"look": r_look,
+			"voice": r_voice,
 		})
 
 	# Slow ITV-less tractor cameo along a straight stretch of the route
@@ -585,14 +690,15 @@ func _begin_race(r_idx: int, own_car, rented: bool) -> void:
 	G.side = {
 		"id": "trabajo",
 		"kind": "xandro",
-		"stage": "countdown",
+		"stage": "briefing" if brief else "countdown",      # (the story's: Xandro's rules first, _briefing)
 		"t": 0.0,
 		"route": r_idx,
 		"rented": rented,
 		"pos": 8,
 		"laps": laps,
 	}
-	G.hud.show_card(Loc.t("faena_title_xandro"), Loc.t(String(_route["name_key"])))
+	if not brief:
+		G.hud.show_card(Loc.t("faena_title_xandro" if mission_won() else "xandro_story_title"), Loc.t(String(_route["name_key"])))      # (the first race is the story's: Missions.AFTER)
 	run_show()
 
 func _spawn_tractor_cameo(pts: PackedVector2Array) -> void:
@@ -819,9 +925,14 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 		r["stuck_p"] = c.p
 		return
 
-	# Advance waypoint when reached
-	while wp < n_pts - 1 and c.p.distance_to(pts[wp]) < 16.0:
-		wp += 1
+	# Advance waypoint when reached, or gone past (a wide line round a corner left it behind them for good)
+	while wp < n_pts - 1:
+		var seg_in: Vector2 = (pts[wp] - pts[wp - 1]).normalized() if wp > 0 else (pts[1] - pts[0]).normalized()
+		var d_wp: float = c.p.distance_to(pts[wp])
+		if d_wp < 16.0 or (d_wp < 40.0 and (c.p - pts[wp]).dot(seg_in) > 0.0):
+			wp += 1
+		else:
+			break
 	if wp >= n_pts - 1 and c.p.distance_to(pts[n_pts - 1]) < 16.0:
 		if closed and lap + 1 < laps:
 			lap += 1
@@ -855,9 +966,9 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	var aim: Vector2 = lane_pt + avoid
 	var to: Vector2 = aim - c.p
 	var fwd := Vector2(sin(c.h), cos(c.h))
-	var rightv2 := Vector2(cos(c.h), -sin(c.h))
-	var ang := atan2(rightv2.dot(to), fwd.dot(to))
-	var steer := clampf(-ang * 1.45, -1.0, 1.0)
+	var leftv2 := Vector2(cos(c.h), -sin(c.h))   # (the car's left: screen-right is (-f.y, f.x), game.gd; and a positive steer turns left, car.gd)
+	var ang := atan2(leftv2.dot(to), fwd.dot(to))
+	var steer := clampf(ang * 1.45, -1.0, 1.0)      # (it was -ang: they steered away from where they were going, the user's "no son capaces de llegar a casi ningún punto de control", 28 Nov 2026)
 
 	# Predictive cornering speed + mild rubber-banding (disabled near finish)
 	var d_cur := (pts[mini(wp, n_pts - 1)] - pts[maxi(0, wp - 1)]).normalized()
@@ -896,14 +1007,16 @@ func _drive_tractor(dt: float) -> void:
 		return
 	var to: Vector2 = target - _tractor.p
 	var fwd := Vector2(sin(_tractor.h), cos(_tractor.h))
-	var rightv := Vector2(cos(_tractor.h), -sin(_tractor.h))
-	var ang := atan2(rightv.dot(to), fwd.dot(to))
-	var steer := clampf(-ang * 1.4, -1.0, 1.0)
+	var leftv := Vector2(cos(_tractor.h), -sin(_tractor.h))     # (its left: see _drive_ai)
+	var ang := atan2(leftv.dot(to), fwd.dot(to))
+	var steer := clampf(ang * 1.4, -1.0, 1.0)
 	var thr := clampf((7.5 - _tractor.forward_speed()) * 0.5, 0.0, 1.0)
 	_tractor.drive(thr, steer, false, true, dt)
 
 func run_tick(dt: float, _pp: Vector2) -> void:
 	if not running():
+		return
+	if G.side.get("stage", "") in ["briefing", "over"]:      # (Xandro's rules: the grid waits, _briefing; over the line: black, _finish)
 		return
 	if G.side.get("stage", "") == "countdown":
 		_cd_t -= dt
@@ -986,19 +1099,154 @@ func run_show() -> void:
 	G.hud.set_objective(G._tag(), Loc.t("obj_xandro") % [rname, mini(_cp_i + 1, _checkpoints.size()), maxi(1, _checkpoints.size())])
 	G.set_target(cp_pos, false)
 
+## Over the line. The car is stopped at once: game.gd will not let you out of one going faster than 3 m/s, and the
+## lent one was freed with you still in it -- the car gone and you invisible until you got in and out of another
+## (the user, 28 Nov 2026). Then black, the podium with the first three and the neighbours cheering, the town from
+## the air, black, and Xandro telling you how it went (_podium, _result_talk); what you won is paid as he finishes.
 func _finish(pos: int, abandoned: bool) -> void:
 	var rented: bool = bool(G.side.get("rented", false)) if G.side != null else false
 	var r_idx: int = int(G.side.get("route", 0)) if G.side != null else 0
 	var was_mission: bool = not mission_won()
 	var pcar = _player_car
-	_cleanup_race()
-
+	if pcar != null and is_instance_valid(pcar):
+		pcar.set_speed(Vector2.ZERO)
 	if abandoned:
+		_cleanup_race()
 		G.hud.toast(Loc.t("t_xandro_aborted"), 5.0)
 		Sfx.beep(196.0, 0.4, 2, -12.0)
 		G._show_step()
 		return
+	var top: Array = _podium_order(pos)
+	var E = G.escenas
+	E.hold()
+	if G.side != null:
+		G.side["stage"] = "over"
+	E.fade(1.0, 0.4, func():
+		_cleanup_race()
+		_return_player_to_garage(pcar, rented)
+		G.cine_lock = true
+		_podium(top, func(): _result_talk(pos, rented, r_idx, was_mission)))
 
+## the first three: you where you came, the rivals by how far round they got
+func _podium_order(pos: int) -> Array:
+	var rv: Array = _rivals.filter(func(r): return is_instance_valid(r["car"]))
+	rv.sort_custom(func(a, b): return float(a.get("progress", -1.0)) > float(b.get("progress", -1.0)))
+	var out: Array = []
+	for r in rv:
+		out.append({"look": r["look"], "voice": String(r["voice"])})
+	out.insert(clampi(pos - 1, 0, out.size()), {"you": true})
+	return out.slice(0, 3)
+
+## the podium before Talleres Xandro: three steps, the three on them, ten neighbours cheering, Xandro beside it; four
+## shots, the last from the air (the user: "un fundido a negro y luego una pequeña cinemática con un podio con las tres
+## primeras posiciones y NPCs celebrando para acabar con plano general aéreo")
+func _podium(top: Array, then: Callable) -> void:
+	var E = G.escenas
+	var u: Vector2 = _start_u
+	var r := Vector2(-u.y, u.x)
+	var c: Vector2 = _start_proj + u * 2.0
+	var gy: float = MapData.foot(c)
+	var face: float = atan2(u.x, u.y)
+	var stand := Node3D.new()
+	stand.name = "xandro_podio"
+	G.add_child(stand)
+	E.extras.append(stand)
+	var steps := [[0.0, 1.0, 0xe6b422, "1"], [-1.3, 0.7, 0xc0c4c8, "2"], [1.3, 0.45, 0xc0783a, "3"]]
+	var cheering: Array = []
+	for k in range(3):
+		var sk: Array = steps[k]
+		var at: Vector2 = c + r * float(sk[0])
+		var hgt: float = float(sk[1])
+		var box := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.25, hgt, 1.1)
+		box.mesh = bm
+		box.material_override = Parts.mat(0xf2f0ea)
+		stand.add_child(box)
+		box.global_position = Vector3(at.x, gy + hgt / 2.0, at.y)
+		box.rotation.y = face
+		var lid := MeshInstance3D.new()
+		var lm := BoxMesh.new()
+		lm.size = Vector3(1.27, 0.07, 1.12)
+		lid.mesh = lm
+		lid.material_override = Parts.mat(int(sk[2]))
+		stand.add_child(lid)
+		lid.global_position = Vector3(at.x, gy + hgt - 0.03, at.y)
+		lid.rotation.y = face
+		var num := Label3D.new()
+		num.text = String(sk[3])
+		num.font_size = 120
+		num.pixel_size = 0.005
+		num.outline_size = 18
+		num.modulate = Parts.col(int(sk[2]))
+		num.outline_modulate = Color("2b1b11")
+		stand.add_child(num)
+		num.global_position = Vector3(at.x + u.x * 0.57, gy + hgt * 0.5, at.y + u.y * 0.57)
+		num.rotation.y = face
+		if k >= top.size():
+			continue
+		var who: Dictionary = top[k]
+		if bool(who.get("you", false)):
+			G.player.p = at
+			G.player.h = face
+			G.player.sync()
+			E.pin_y(G.player, gy + hgt)
+			cheering.append(G.player)
+		else:
+			var f = E.extra(who["look"], String(who["voice"]), at, face)
+			E.pin_y(f, gy + hgt)
+			cheering.append(f)
+	var voices := ["adult_m", "adult_f", "old_m", "adult_m", "kid", "adult_f", "old_f", "adult_m", "adult_f", "kid"]
+	for i in range(voices.size()):
+		var at2: Vector2 = c + u * (3.6 + (0.9 if i % 2 == 0 else 0.0)) + r * (-4.5 + float(i))
+		cheering.append(E.extra(G._neighbour_look(voices[i]), voices[i], at2, atan2(-u.x, -u.y)))
+	var xp: Vector2 = c + r * 3.3 + u * 0.8
+	var to_c: Vector2 = c + u * 2.0 - xp
+	_xandro_to(xp, atan2(to_c.x, to_c.y))
+	E.cheer(cheering)
+	var at3 := func(p2: Vector2, hh: float) -> Vector3:
+		return Vector3(p2.x, gy + hh, p2.y)
+	var shots: Array = [
+		[at3.call(c + u * 8.0, 3.7), at3.call(c + u * 6.6 + r * 0.5, 3.3), at3.call(c, 1.3), at3.call(c, 1.45), 3.2],      # (over the crowd's heads)
+		[at3.call(c + u * 2.6 + r * 0.8, 2.3), at3.call(c + u * 2.1 + r * 0.3, 2.4), at3.call(c, 2.4), at3.call(c, 2.45), 2.6],
+		[at3.call(c + u * 1.4 - r * 5.0, 1.5), at3.call(c + u * 1.4 + r * 5.0, 1.5), at3.call(c + u * 4.0 - r * 3.5, 1.3), at3.call(c + u * 4.0 + r * 3.5, 1.3), 3.0],
+		[at3.call(c + u * 6.0, 6.0), at3.call(c + u * 22.0 + r * 12.0, 38.0), at3.call(c, 1.0), at3.call(c, 0.0), 4.5],
+	]
+	Sfx.jingle([523, 659, 784, 1047, 1319], 0.1)
+	E.fade(0.0, 0.6)
+	E.play(shots, func():
+		E.fade(1.0, 0.5, func():
+			E.calm(cheering)
+			E.end()
+			_xandro_home()
+			then.call()))
+
+## on black after the podium: you before Xandro at his door, and he tells you how it went; what you won is paid as he
+## finishes (_pay_out)
+func _result_talk(pos: int, rented: bool, r_idx: int, was_mission: bool) -> void:
+	if n == null or not is_instance_valid(n):
+		G.escenas.fade(0.0, 0.6)
+		_pay_out(pos, rented, r_idx, was_mission)
+		G._show_step()
+		return
+	var fwd := Vector2(sin(n.h), cos(n.h))
+	G.player.p = n.p + fwd * 1.7
+	G.player.h = atan2(-fwd.x, -fwd.y)
+	G.player.sync()
+	G.cam_yaw = G.player.h
+	G.cine_lock = false
+	var key: String = "xandro_res_1" if pos == 1 else ("xandro_res_podio" if pos <= PRIZES.size() else ("xandro_res_mal" if was_mission else "xandro_res_mal_dia"))
+	var lines: Array = (Loc.t(key) as Array).duplicate()
+	if String(lines[0]).contains("%d"):
+		lines[0] = String(lines[0]) % pos
+	G.escenas.fade(0.0, 0.6)
+	G.talk_npc = n                               # (shot as any talk with him: game.gd _talk_camera)
+	G.say(n.shown_name(), lines, n.voice, func():
+		_pay_out(pos, rented, r_idx, was_mission)
+		G._show_step())
+
+## what the race was worth: the prize (less his cut on a lent car), the story's Puntos, the next route; or what was lost
+func _pay_out(pos: int, rented: bool, r_idx: int, was_mission: bool) -> void:
 	if pos >= 1 and pos <= PRIZES.size():
 		var pay := prize_for(pos, rented)
 		var net: int = int(pay["net"])
@@ -1008,6 +1256,7 @@ func _finish(pos: int, abandoned: bool) -> void:
 			G.stats["xandro_dia"] = int(G.day_n)
 			G.stats["xandro_route"] = 1
 			G.folk.add("xandro", 10)
+			G.add_pc(STORY_PC, true)             # (the story's mission: its Puntos Cívicos)
 			G.hud.stamp(Loc.t("stamp_done"))
 			var msg_key := "t_xandro_won_comm" if rented else "t_xandro_won_mission"
 			var msg: String = Loc.t(msg_key) % [pos, G.trabajos._eur(net)] if not rented else (Loc.t(msg_key) % [pos, G.trabajos._eur(net), G.trabajos._eur(int(pay["commission"]))])
@@ -1028,9 +1277,6 @@ func _finish(pos: int, abandoned: bool) -> void:
 			G.stats["xandro_route"] = (r_idx + 1) % ROUTES.size()
 			G.hud.toast(Loc.t("t_xandro_lost_daily") % pos, 6.0)
 		Sfx.beep(196.0, 0.45, 3, -10.0, -80.0)
-
-	_return_player_to_garage(pcar, rented)
-	G._show_step()
 
 func _return_player_to_garage(pcar, rented: bool) -> void:
 	if G.player == null:
@@ -1082,6 +1328,10 @@ func _cleanup_race() -> void:
 	_player_car = null
 
 func abort(silent := false) -> void:
+	if G.escenas != null and G.escenas.on and (running() or not _x_was.is_empty()):
+		G.escenas.end()                          # (a game loaded in the middle of his rules or the podium)
+		G.hud.fade.modulate.a = 0.0
+	_xandro_home()
 	if not running() and _rivals.is_empty() and _loan_car == null and _tractor == null:
 		return
 	var pcar = _player_car

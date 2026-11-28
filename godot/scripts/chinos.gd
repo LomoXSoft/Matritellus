@@ -672,6 +672,8 @@ func _leaf(x: float, w: float, y0: float, y1: float, z: float) -> void:
 # ---------------- shut and open ----------------
 ## whether it is open on that day of the week (0 Monday ... 6 Sunday) at that hour
 func open_at(day: int, hour: float) -> bool:
+	if golismeo():             # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	var d: int = posmod(day, 7)
 	if hour < WEEKEND.y - 24.0 and posmod(d - 1, 7) >= 5:      # the small hours after a Saturday or a Sunday
 		return true

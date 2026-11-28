@@ -127,7 +127,10 @@ func _wanted() -> Array:
 	if g.get("inventario") != null and g.inventario.open:
 		return []
 	if g.get("map_open"):
-		return [["Cerrar" if es else "Close", "map", "top"]]
+		# the big map: a finger takes a row of the list, or the stick on the left goes up and down it and Seleccionar
+		# takes the one picked (the user, 28 Nov 2026: «En android no se puede seleccionar misión activa en el mapa. No
+		# hay botón de seleccionar»)
+		return [["Seleccionar" if es else "Select", "m_accept", "big"], ["Cerrar" if es else "Close", "map", "top"]]
 	if g.get("_ask") != null or (g.get("cartas") != null and g.cartas.writing) or (g.get("padron") != null and g.padron.active):
 		return []                                 # answering somebody: a finger takes an answer in the bubble itself (game.gd ask)
 	if g.get("dlg") != null:

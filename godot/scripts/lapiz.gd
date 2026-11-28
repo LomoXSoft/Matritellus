@@ -273,10 +273,10 @@ static func _open_at(hours: Dictionary, day: int, hour: float) -> bool:
 	return false
 
 func open_taller(day: int, hour: float) -> bool:
-	return _open_at(TALLER_HOURS, day, hour)
+	return golismeo() or _open_at(TALLER_HOURS, day, hour)      # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
 
 func open_dulces(day: int, hour: float) -> bool:
-	return _open_at(DULCES_HOURS, day, hour)
+	return golismeo() or _open_at(DULCES_HOURS, day, hour)
 
 # ---------------- pieces ----------------
 ## a flat picture (x0..x1, y0..y1) on the plane z of the frame being built, facing +z

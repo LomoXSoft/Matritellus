@@ -15,7 +15,8 @@ extends "res://scripts/obra.gd"
 ## door in the end bay's side (the top of the stand, inside). A row of little white windows under the eaves, lamps on
 ## the piers, an air conditioner, yellow bicycle racks. The south and west sides are blind brick with black louvres low
 ## down; a white sheet door on the west; a brick hut at the south-west corner. Round it: the paved apron and the car
-## park with its bays on the east, the street to the pitch on the north with the pitch's white wall and its cypresses,
+## park with its bays on the east, the street to the pitch on the north (the pitch's white wall and the pavement at
+## its foot are the football ground's own now: camponuevo.gd, 28 Nov 2026),
 ## the paved walk and its trees on the south. Over the middle piers the real hall has the five rings: here it is an
 ## emblem of our own (a ball in a wreath).
 ##
@@ -241,7 +242,6 @@ func _grounds() -> void:
 	_lay(_rect(-9.0, 36.5, -1.2, 47.6), 0.06, "losa")              # ...and round the hut
 	_lay([Vector2(35.8, -10.5)] + EAST + [Vector2(35.8, 52.0)], 0.03, "asfalto")      # the car park, out to the workshop's wall
 	_lay(_rect(-29.0, -10.5, 35.8, -2.0), 0.03, "asfalto")         # the street to the pitch, from the Calle Bahamontes
-	_lay(_rect(-29.0, -12.0, 65.6, -10.5), 0.06, "losa")           # ...and the pavement along the pitch's wall
 	var v := 0.0
 	while v <= 45.01:                                               # the bays, square to the kerb
 		_line(Vector2(36.0, v), Vector2(40.8, v), 0.045)
@@ -571,20 +571,7 @@ func _tree(at: Vector2, tall: float, crown: float) -> void:
 
 func _street() -> void:
 	home()
-	# the pitch's white wall along the street's far side, cypresses behind it
-	var u := -24.0
-	while u < 66.0:
-		var g := ground(u + 3.8, -12.2)
-		box(u, g - 0.6, -12.4, 7.6, 2.8, 0.2, "blanco")
-		box(u - 0.02, g + 2.2, -12.44, 7.64, 0.06, 0.28, "hormigon")
-		solid(Vector3(u + 3.8, g + 0.8, -12.3), Vector3(7.6, 3.0, 0.2))
-		u += 7.6
-	for k in range(11):
-		var at := Vector2(-18.0 + k * 8.0, -14.2)
-		var o := Vector3(at.x, ground(at.x, at.y), at.y)
-		drum(o - Vector3(0, 0.1, 0), 0.12, 0.1, 1.2, 0x5a4a3a, 6)
-		drum(o + Vector3(0, 0.9, 0), 0.95, 0.06, 7.0 + (k % 3) * 0.6, "cipres", 8)
-		trees += 1
+	# (the pitch's white wall along the street's far side: camponuevo.gd builds it, with the ground's gate)
 	# the trees of the walk on the south, each in its square of earth
 	for k in range(5):
 		_tree(Vector2(2.0 + k * 7.0, 53.7), 4.6 + (k % 2) * 0.6, 1.5)      # (on the far side of the lane, as in the orthophoto: the lane is the map's, v 47.5 to 52.5)

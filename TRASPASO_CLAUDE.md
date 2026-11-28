@@ -2608,6 +2608,159 @@ building)». El lore se le pasó a Worldbuilding ese mismo día.
 - **Pruebas**: `polideportivo` OK (10), `relief` OK (19), `cache_casas_check.py` OK. La completa no se ha pasado.
 - Foto: `guion/fotos/polideportivo/polideportivo_nave_taller.jpg`. No hay commit.
 
+### Campo nuevo de fútbol y su recinto aparte (28/11, Claude · Pretil)
+
+- **Luis**: «podemos hacer el campo nuevo de fútbol, que está al lado. Aunque esté la puerta abierta será mejor
+  hagamos que se pueda "entrar" y ver el "exterior" como en la plaza de toros. Porque me gustaría poner eventos aquí
+  en el futuro y será más fácil si dentro del juego es un recinto aparte»; luego seis fotos: «Fotos por dentro».
+- **Estado**: **VISTO BUENO de Luis el 28/11 («Visto bueno»)**, tras el azafrán y la segunda entrada. Lo mío no pone a nadie dentro (Sistemas cuelga gente del recinto con su `futbol.gd`, para las apuestas).
+- **Azafrán escondido, puesto** (Luis, 28/11: «Pon el azafrán en lo alto de la grada»): en el recinto
+  (`camponuevo_dentro.gd`, `_saffron`, `saffron_spot`), al final norte del paseo de arriba de la grada, contra el
+  muro de atrás; en `game.flowers` con `"id": "camponuevo"`, `"hidden": true` (uno más en la cuenta de Sistemas).
+  A 1,6 m en planta del suelo más cercano que se pisa abajo (se coge a 1,26 m, sin mirar la altura): no se alcanza
+  desde abajo. `_camponuevo_checks` lo comprueba (quinta comprobación) y el modo saca dos fotos más.
+- **Archivos nuevos**: `godot/scripts/camponuevo.gd` (el campo del pueblo; `plano` = el recinto),
+  `godot/scripts/camponuevo_dentro.gd` (hereda del anterior), `tools/camponuevo/dibujos.py`,
+  `godot/assets/camponuevo/` (tres PNG), `tools/ign/campo_nuevo.jpg` y `.json`, `referencias/campo_nuevo/LEEME.md`,
+  `guion/fotos/campo_nuevo/`. Sin rehorneado.
+- **Líneas añadidas**: `world.gd` (`CampoNuevoS`, `camponuevo`, paso «the football ground», `_build_camponuevo`),
+  `entradas.gd` (`shops()`), `selftest.gd` (modo `--camponuevo`, `_camponuevo_checks`, su llamada en la completa;
+  y en el modo zfight, tres líneas que muestran el recinto si se pide `solo=camponuevo_dentro.gd`: oculto no se medía).
+- **`polideportivo.gd`** (mío): fuera la tapia del campo, sus once cipreses y la losa de su pie; los pone el campo.
+- **`selftest.gd`, dos constantes cambiadas**: `SUELO_NO` (mía) lleva las claves `cn_…` del interior del campo del
+  pueblo, que nadie pisa; `SUELO_FUERA` lleva `camponuevo_dentro.gd`. `aceras_suelos.json` reescrito.
+- **El recinto** está en (−180, −1730), al aire libre (sin capa 11, `room_at` = `{}`, `al_aire = true`) y **solo
+  existe mientras estás dentro**: `_show` lo oculta, le quita la colisión y apaga sus suelos (`half`/`r2` a 0 en sus
+  propios diccionarios de `MapData.decks`, y `MapData._deck_n = -1` para rehacer la rejilla).
+- **Toca variables del juego**: `_face_in` pone `player.h`, `cam_yaw` y `cam_pos` en el cuadro en que entras, porque
+  `_use_door` gira a todos hacia +z y este recinto se entra hacia el norte. Si `_use_door` aceptara un rumbo de
+  entrada del recinto, esa función sobra.
+- **Sistemas** ya puso `"set_campo"` en `loc.gd` y `["camponuevo", "dentro", "set_campo"]` en `SET_WORDS`. Queda
+  suyo: `SET_NEAR` 60 m contra un campo de 110 m (`set_at` solo lo usan `way_to` y `where_words`: a alguien al fondo
+  del campo los objetivos no lo darían por «dentro»; al jugador no le afecta); dentro no llueve ni entran llamadas.
+- **Lección de zfight**: `zfight solo=…` dice `ZFIGHT OK` encuentre lo que encuentre; hay que leer su línea
+  `ZFIGHT OBRA AUDIT`. Di por buena una pasada con **411 m²** de caras en un mismo plano: la espalda de la grada
+  estaba enmarcada al revés (`face(a, b)` quiere primero el extremo izquierdo visto desde fuera) y su zócalo blanco,
+  ventanas, puerta, tablón y aparatos de aire quedaban **dentro** del muro. Corregido: el muro es blanco abajo y crema
+  arriba (sin piel encima) y cada pieza arranca un poco dentro, a su propia profundidad. Ahora: campo del pueblo
+  0,05 m² exactos, recinto 0,01 m². Y un recinto oculto no entra en el barrido (`is_visible_in_tree`).
+- **Sabido y dejado**: las tapias del Camino van de sur a norte en `_wall`, así que su cuerpo queda 22 cm al oeste
+  de `WEST` (la espalda de la grada sí está en `WEST`).
+- **Segunda entrada** (Luis, 28/11, con dos capturas de Street View: «Solo añadir que se pueda entrar por las dos
+  entradas. Una que da a la parte de arriba del campo y otra a la de abajo»): la puerta azul del Camino, al norte de
+  la grada (v −51,6..−47), con un portillo dibujado en la chapa (cerrado, como en su foto) en v −48,3 (`CAMINO_V`).
+  `camponuevo_dentro.gd`: clase `Camino` (un lugar más para `entradas.gd`, mismo `set_id` "camponuevo"), `side_door`;
+  el recinto se muestra si `inside_of` es él o su `camino`; por esa puerta entras 5,6 m dentro mirando al este.
+  `camponuevo.gd`: `camino` (el mismo lugar, para `SET_WORDS`). `entradas.gd`: dos líneas más en `shops()`.
+  `selftest.gd`: sexta comprobación al final de `_camponuevo_checks` y dos vistas más. Sistemas puso `["camponuevo", "camino", "set_campo"]` en `SET_WORDS` (28/11): `dentro` OK (5).
+- **Pruebas**: `camponuevo` OK (6), `polideportivo` OK (10), `aceras-suelos` OK (12), `relief` OK (19; antes del
+  arreglo de la espalda de la grada, que no toca suelos), zfight como arriba. La completa no se ha pasado. No hay commit.
+
+### Estación de autobuses y el parque de detrás (28/11, Claude · Pretil)
+
+- **Luis** (captura de Maps con una línea roja alrededor de la estación y del parque al norte): «Ponte ahora con la
+  estación de autobuses y el parque que hay detrás … que a la estación se pueda pasar».
+- **Estado**: **APROBADA por Luis el 28/11 («Visto bueno a ambos»: la estación y su parque), tras la segunda ronda (entrada de más abajo).** Leído así: la estación se pisa en su
+  sitio (bajo la marquesina, por el andén y alrededor); el edificio es macizo, con puertas dibujadas y cerradas; sin
+  recinto interior. Le he preguntado si quería entrar (sala de espera o bar por flecha verde), nombre para el bar
+  (pone «CAFETERÍA»), si quiere un autocar (modelo libre: hace falta su sí para descargarlo) y dos sitios de azafrán
+  (**propuestos, no puestos**: al pie del cuarto de tambor de ladrillo del testero este; en el macizo de arbustos del
+  parque, entre los dos pinos, tras la mesa de piedra).
+- **Archivos nuevos**: `godot/scripts/estacion.gd` (la estación), `godot/scripts/estacion_parque.gd` (el parque),
+  `referencias/estacion/LEEME.md`, `guion/fotos/estacion/` (cuatro hojas, capturas del juego),
+  `tools/ign/estacion.jpg` + `.json` (ortofoto, con `tools/fetch_ortho.py`).
+- **Rehorneado** (hueco dado por Texturas, aplicado a las 19:02, idéntico al ensayo en seco): `tools/bake_godot.py`,
+  13 líneas tras el bloque del Polideportivo: `ESTACION_RC = '4687001VJ5648N'`, `estacion_built` (la huella de la
+  marquesina, que entra en `block_list`), puerta `READY` de `estacion.gd`, `if bid == ESTACION_RC: return` en
+  `add_part`, clave `'estacion'` (`o`, `u`) en el mapa. En `map.json`: fuera los dos contornos de la estación
+  (1489 → 1487), 22 registros de muro y 3 azoteas fuera, `clr` sube en 29 nodos (la vía de servicio 641/642 pasa de
+  1,8 a 2,5 m de medio ancho ajustado).
+- **Líneas insertadas en lo compartido** (avisado Sistemas): `world.gd` (dos `preload`, `var estacion`,
+  `var estacion_parque`, dos pasos tras «the football ground», `_build_estacion` —no hace nada si el mapa no trae
+  `estacion`— y `_build_estacion_parque`); `map_data.gd` (`var estacion` y su lectura); `selftest.gd` (modo
+  `--estacion` con 30 vistas, `_estacion_checks` antes del comentario del Polideportivo, `await _estacion_checks()`
+  en la completa tras el campo). `data/aceras_suelos.json` reescrito dos veces con `aceras-suelos escribe`.
+- **La estación** (`estacion.gd`, sobre `obra.gd`): marco `A` = (361,6, 493,2), `EU` = (0,8351, 0,5501), 28,8 × 18,45 m,
+  alero a 5,0 m. Isla = el lazo de calles (`RING`) menos las cápsulas del asfalto ajustado; baldosa salmón, asfalto
+  de los autocares con cinco muescas en diente de sierra, bordillos, paso de cebra, isleta verde al otro lado de la
+  vía de servicio. Cuerpo de ladrillo con rejas, puerta acristalada, tambor blanco del bar, cuarto de tambor de
+  ladrillo; 22 columnas del anillo + 4 del techo del paso, cerchas, cubierta de chapa a dos aguas con testeros;
+  pancarta JORNADAS DEL AZAFRÁN / MADRIDEJOS · LA MANCHA; terraza cerrada, bancos, papelera, poste (ESTACIÓN DE
+  AUTOBUSES, La Mancha, un autocar rojo dibujado), mesas altas, bolardos, 8 farolas (sin sombras). Las cubiertas
+  llevan losas de colisión (`solid`) para que la cámara del juego entre por debajo.
+- **El parque** (`estacion_parque.gd`, sin rehorneado, en coordenadas del mapa): `PARK` menos las cápsulas de las
+  calles (k = 0) y los contornos de casas; **una sola lámina** a +0,06 con parches recortados unos de otros (alcorques
+  de canto, rojos, losa, mantillo, césped, albero, asfalto del arco) y el resto adoquín; 21 rayas → 20 plazas en el
+  arco; palmera en la isleta blanca; banco oscuro, atril y cartel azul («MADRIDEJOS») en el cuadro de albero; seis
+  árboles, siete asientos blancos de hormigón; macizo con dos pinos y mesa redonda de piedra con su banco corrido;
+  6 farolas de 7 m.
+- **Trampas** (detalle en el LEEME): un cortador entero dentro de un polígono deja hueco y `clip_polygons` devuelve
+  contorno + agujero (si se tira el agujero, el parche queda encima: `_cut` parte el polígono por el cortador); una
+  pieza pellizcada no se triangula (primero encoger/crecer 2 mm, y solo si falta, partes convexas, que escribe un
+  ERROR en el registro cuando no puede); medir los suelos por los triángulos puestos, no por el área del polígono;
+  `MapData.road_edge_dist` cuenta las sendas peatonales (el parque está sobre el anillo 643): contra el asfalto, medir
+  con los segmentos k = 0 y `fitted_hw`; `world.sin_muebles` en bandas de 2 m, no la caja envolvente (se llevaba las
+  calles); `Array(CONST)` es de solo lectura (`.duplicate()`); `--check-only --script` no conoce los autoloads (sonda
+  `SceneTree` que hace `load()`).
+- **Conocido y dejado**: los bordillos van 2,5 cm sobre la lámina en los dos scripts; un triángulo marrón junto a la
+  isleta es tierra del propio mapa entre cintas de acera; la mesa redonda y el fondo del parque salen solo de la
+  ortofoto; el contenido del cartel azul no se conoce.
+- **Abierto con Sistemas**: no respondió si el tráfico usa el lazo (vías 639/641/642); no se ha probado un coche
+  por él (lo más cercano que se levanta, a 0,70 m del asfalto ajustado; 5,7 m libres bajo el techo del paso).
+- **Pruebas**: `estacion` OK (5), `zfight solo=estacion.gd` y `solo=estacion_parque.gd` 0,00 m² exactos (leyendo la línea AUDIT), `aceras-suelos` OK (12) tras reescribir `data/aceras_suelos.json`, `cache_casas_check.py` OK tras el rehorneado (3098 mallas, 3566 casas).
+  **`relief` 18/19**: falla «houses meet their street» solo por su umbral (`aw["fronts"] > 2700`, quedan 2670 fachadas genéricas; ya estaba por debajo antes de mi rehorneado, que quitó 22 registros de muro de la estación):
+  avisados Texturas y Sistemas, la línea no es mía. La completa no se ha pasado. No hay commit.
+
+### Estación de autobuses, segunda ronda: interior, «El Stop», autocares (28/11, Claude · Pretil)
+
+- **Luis** (a mis cuatro preguntas de la primera ronda): «1. Entrar al edificio, que haya una ventanilla con una
+  "vendedora de tickets" como placeholder hasta que se me ocurra algo. Que diga que a donde quiere viajar en bus? Si
+  los han quitado todos, o conduces o compartes coche o te jodes. 2. Lo llamaremos El Stop 3. Buena idea, pon un par
+  en las dársenas de detrás. Uno que sea un Sumar (en vez de un Samara) y otro un Bolsa en vez de un ALSA. 4. Dentro
+  de la estación cuando esté terminada».
+- **Estado**: **APROBADA por Luis el 28/11 («Visto bueno a ambos»: la estación y su parque);** enseñada con las hojas `05_autocares_y_stop` y `06_dentro`. Sustituye a la
+  entrada de la primera ronda en esto: ya hay recinto interior, el bar tiene nombre, el tráfico está resuelto y el
+  azafrán está puesto (el del parque no: Luis no lo nombró).
+- **Interior** (`godot/scripts/estacion_dentro.gd`, nuevo, sobre `obra.gd`): recinto aparte en `INSIDE` =
+  (1750, −485), a 215 m de cualquier calle, 12 × 8,5 × 3,3 m; flecha verde ante la puerta de cristal del frente sur.
+  **Siempre abierto** (`open = true`: Luis no dio horario). Tabique de la taquilla a 6 m con dos ventanillas (la 1
+  con cristal, rejilla y caja; la 2 con la persiana echada, «CERRADO»), rótulo «VENTA DE BILLETES», puerta «PRIVADO»;
+  20 asientos naranjas en dos bloques espalda con espalda; tablón «SALIDAS» con seis destinos, todos «SUPRIMIDO»;
+  puerta del bar cerrada con «CAFETERÍA EL STOP»; máquina «REFRESCOS», puerta «ASEOS», corcho con el aviso; consigna
+  «CONSIGNA» de 6 × 3 taquillas. Mallas y rótulos en la capa `1 << 10`, siete luces sin sombra.
+- **La vendedora es de Sistemas**: el recinto expone `clerk_spot`/`clerk_h` (tras la ventanilla 1, mirando a la sala)
+  y `client_spot`/`client_h`. Sistemas tiene `godot/scripts/taquilla.gd` escrito («La de la taquilla», la frase de
+  Luis) y `set_estacion` en `loc.gd`; **al cerrar esta entrada faltaba enchufarla en `game.gd`**. La línea `["estacion", "dentro", "set_estacion"]` de
+  `SET_WORDS` en `entradas.gd` la metí yo a petición de Sistemas (tras la del campo); con ella `dentro` pasa.
+- **«El Stop»**: «CAFETERÍA EL STOP» en el testero blanco del sur y «EL STOP» en el tambor del bar (`estacion.gd`).
+- **Autocares** (`estacion.gd` `_coaches`, `COACHES`): dos, en las dársenas 2 y 4, morro adentro a lo largo del
+  bordillo sesgado; «SUMAR» (blanco, letras azules, franja naranja) y «BOLSA» (azul, letras blancas, franja
+  amarilla), nombre en los dos costados y detrás. Modelo libre **«Bus» de Poly by Google, CC-BY 3.0**
+  (https://poly.pizza/m/4CPpvEmrMoF), bajado con el sí de Luis a `tools/descargas/polypizza/bus/`;
+  `tools/estacion/autocar.py` (con `python -I`) lo copia a `godot/assets/estacion/bus.glb` y pinta `bus_bolsa.png`;
+  crédito en `godot/assets/estacion/CREDITOS.txt` (**hay que llevarlo a los créditos del juego**). Escala 0,052:
+  8,2 m de largo, 2,34 de ancho; uno de 10,5 m cruzaba el eje del carril de detrás. Paran al jugador (`solid`).
+- **Lazo cerrado al tráfico** (`_close_loop`): los 20 tramos `service` de las vías 639/641/642 con `MapData.block`
+  (ofrecido por Sistemas: «Si no los quieres, MapData.block(s) en sus tramos»); la calle del este (638) sigue
+  abierta. El jugador puede entrar con el coche; tras las colas quedan 3,07 m de asfalto.
+- **Azafrán escondido** (id `estacion`, `hidden`): dentro de la taquilla entreabierta de la consigna (la de abajo de
+  la quinta columna); se coge a 0,88 m de donde te paras. Luis dijo dónde: «Dentro de la estación cuando esté
+  terminada». El del parque, propuesto en la primera ronda, **no está puesto**.
+- **Líneas insertadas en lo compartido** (avisado Sistemas): `entradas.gd` `shops()` (tres líneas tras el
+  Polideportivo); `selftest.gd`, solo mis bloques (`_estacion_checks` pasa de 5 a 9 comprobaciones; el modo
+  `--estacion` saca 15 vistas más). Sin rehorneado: `map.json` y `bake_godot.py` sin tocar en esta ronda.
+- **Arreglos de paso**: `_lay_map` de los dos scripts ya no deja el ERROR «Convex decomposing failed!» en cada
+  arranque (primero encoger 2 mm y crecer, la descomposición convexa lo último). En el interior, 7,73 m² de caras
+  coplanarias quitados (marcos dentro de sus huecos, cada pieza acaba en la cara de la siguiente).
+- **Pruebas**: `estacion` OK (9: 1229 piezas; lazo 20 de 20 cerrado, 59 tramos barridos con la caja de una furgoneta
+  sin tocar nada; autocares SUMAR y BOLSA, paran 2 de 2; interior 384 piezas, se entra, ventanilla a 0,25 m, el
+  cristal para, consigna, azafrán, se sale). `zfight solo=estacion.gd` 0,00 m² exactos (0,03 cercanos),
+  `solo=estacion_dentro.gd` 0,00 exactos (1,51 cercanos: carteles a 4–6 mm de su pared y caras tapadas),
+  `solo=estacion_parque.gd` 0,00. `aceras-suelos` OK (12) **sin** reescribir. `relief` OK (19; Texturas bajó el
+  umbral a 2500). `dentro` OK (5) con la línea de `SET_WORDS`. **Vuelta completa sin dar. Sin commit.**
+- **Abierto**: nada de Luis ni de Sistemas (la vendedora quedó enganchada después en `game.gd`, prueba `taquilla`, y el crédito del autocar en `loc.gd`); el lado lejano del parque sale solo de la
+  ortofoto; los autocares son cortos a propósito (si Luis los quiere de tamaño real hay que mover el carril).
+
 ## Cómo mantener el registro
 
 Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio, los archivos principales, la prueba ejecutada y su resultado, y cualquier decisión o pendiente que Claude necesite conocer. Si el comportamiento cambia de cara al jugador, incluir cómo reproducirlo en el juego. Indicar las comprobaciones que queden pendientes y anotar el hash si se crea un commit.
@@ -4337,3 +4490,131 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
 - **Horneado.** Pretil horneó a las 11:11 (Calle Mariano Haro) con estas casas ya en disco; mi horneado frente al suyo solo cambia `paz_46` y su contorno (3196 nodos, 658 calles, igual).
 - **Pruebas.** `casas solo=` las 8 OK; `cache_casas_check` OK (3058 mallas, 1966131315; casas 3501, 1709169437; 23 tags, 1492 contornos) y `aceras-suelos` OK (12). APROBADO (28/11). Sin commit.
 - **El frente de `paz_56`, fijado (28/11, Luis: «Fíjala»).** Tras el horneado de Pretil del segundo pasillo del Polideportivo, el frente del 56 salía con un escalón de 0,3 m en vez de la diagonal: su solar crece hacia la línea solo donde no hay calzada (la del Ruiseñor corta los 2,6 m del este) y `add_part` simplifica con 0,3 m, así que según el vértice con que empiece el anillo el escalón queda o no. Arreglo: `"grow": 0` en `paz_56` y en `paz_54`; las dos se quedan en el borde recto del corredor de la calle, un solo frente recto (el 54 cambia de 0,03 a 0,3 m). Frente al mapa de Pretil solo cambian el 54, el 56 y su contorno (3199 nodos, 659 calles). `casas solo=paz_54,paz_56` OK, `cache_casas_check` OK (3058 mallas, 2663484503; casas 3501, 3215077381) y `aceras-suelos` OK (12). Hoja `fotos/tanda34/paz_12`. Sin commit.
+
+### Calle de San Blas, del Silos al oeste (primera tanda): 13 entradas (28/11, Claude · Texturas)
+
+- **Qué.** Acera sur: `sblas_3` a `sblas_13` (impares); acera norte: `sblas_4` a `sblas_16` (pares). Especificaciones en `casas_calles.gd`, desde Street View 2024. Lo gordo primero: San Blas es la calle con más fachada genérica después de la Paz (428 m, `faltan.py`). Entre el 10 y el 12 hay un solar con tapia de ladrillo (el Catastro no tiene edificio).
+- **Trucos.** Las panorámicas de 2024 se sacaron andando de una de la Paz hasta San Blas (33 a lo largo de la calle). `house_street` vio frente en todas; `frentes_al_solar`: 0 movidos, 0 juntas abiertas. Ojo: los impares (3696…) están al SUR de la calle (z mayor) y los pares (3697…) al norte.
+- **Horneado.** Avisado a Pretil antes y después; frente al mapa de 0.2.9 solo cambian las 13 casas y sus paredes (calles, nodos, árboles y relieve iguales).
+- **Pruebas.** `casas solo=sblas_` OK (13), `cache_casas_check` OK (3061 mallas, 1906079616; casas 3514, 2707240485; 23 tags, 1492 contornos) y `aceras-suelos` OK (12). APROBADO (28/11). Sin commit.
+
+### 28/11 · Sistemas (Claude): la lista «para la siguiente versión» de Luis (sin publicar)
+
+- **Qué.** Lo detallado y con sus cifras está en `PROJECT_STATE.md` («Sin publicar», las siete primeras entradas). Por encima:
+  - el Kokas y Xandro pasan a ser historia (`koke.gd` NEED 3, el minijuego «kokas» en la Agenda; `xandro.gd` a 1 vuelta, el volante de los rivales con el signo bien);
+  - El Ecoletas y sus mascarillas (`eco.gd`), y las mierdas de perro (`cacas.gd`);
+  - la tarjeta y la cámara de reposo a pie y en el coche (`game.gd` `_foot_idle_tick` / `_idle_camera`, `hud.gd`);
+  - el rosario de la Z15 (`car.gd`);
+  - el medidor de enfado del kebab (`sabotaje.gd`);
+  - +50 P.C. en desarrollo, y los bacaladitos y la foto de la Pili (`pili.gd`, `hud.photo`).
+- **Para otras sesiones.**
+  - `Missions.AFTER` lista los pasos de historia que siguen a la cadena (Kokas → Xandro → Ecoletas), por `stats`.
+  - Un minijuego con `"run": true` en `Missions.MINIGAMES` es una carrera del mundo, no una escena aparte.
+  - `game.standby_on` está apagado en `--selftest`: una prueba que quiera la cámara de reposo lo enciende y lo devuelve.
+  - Los vecinos lejos de 185 m se esconden: una prueba que mire a alguien debe acercar antes al jugador o a la cámara.
+- **Pruebas.** `eco` 11/11 (nueva, con fotos), `standby` 9/9 (nueva), `koke` 13/13, `firmas` 20/20, `xandro` 7/7, `sabotaje` 48/48, `rosario` 6/6, `car_idle` 6/6, `dentro` 5/5, `palabros` 3/3 y `colores` 2/2. `_eco_checks` va en la batería completa tras `_xandro_checks`; la batería completa no se ha pasado. En `relaciones.json` con foto y en `misiones.html` (artifact, versión 14). El aspecto del Ecoletas es provisional. Sin commit.
+
+### 28/11 · Sistemas (Claude): la segunda lista de Luis, escenas y «Ve a ver a…» (sin publicar)
+
+- **Qué.** El detalle, en `PROJECT_STATE.md` («Sin publicar», la entrada de las escenas). Por encima:
+  - `escenas.gd` (nuevo): fundidos, planos, figuras de reparto, llevarte andando, negar con la cabeza, vítores;
+  - las normas de Xandro antes de la carrera de historia; el podio y su charla al acabar cualquier carrera; detenido, a la puerta del cuartel;
+  - el coche que desaparecía al cruzar la meta (`_exit_car` no te deja bajar a más de 3 m/s: `_finish` lo para antes);
+  - «Ve a ver a…» tras la cadena (`game._story_visit`), las bolsas del Ecoletas (`stats.bolsas`, abren `cacas.on`), el taxi a 60/50/40/30 s, los pitillos en Objetos.
+- **Para otras sesiones.**
+  - Una escena nueva se monta sobre `escenas.gd`: cada figura que añada, por `extra`, para que `end()` la quite. Mientras dura, `G.cine_lock` está puesto, y `_begin` quita los avisos y la tarjeta que hubiera.
+  - `busted()` ya no te devuelve al coche donde te pillan, salvo en una entrega: te deja a pie delante del cuartel, con el coche de la Tía Paca aparcado allí.
+  - `inventario.remove_item("pitillo")` resta de `stats.pitillos`.
+  - Empezar o cargar partida llama a `escenas.reset()`: mata sus fundidos pendientes y cierra la escena. Un `busted()` con una escena en marcha solo quita el dinero.
+  - `_mayhem_checks` (solo en la completa) espera a la escena del cuartel y te vuelve a subir al coche: sin pasar todavía.
+  - En el Modo Golismeo todos los comercios abren las 24 horas (Luis): `obra.golismeo()` es la primera línea de cada `open_at`. **Un sitio nuevo con horario debe llevarla.**
+- **Pruebas.** `detenido` 1/1 (nueva), `xandro` 11/11, `eco` 11/11, `koke` 13/13, `mejoras2` 14/14, `chavisca` 10/10, `palabros` 3/3, `colores` 2/2. La completa no se ha pasado. Sin commit.
+
+### Calle de San Blas, segunda tanda: 12 entradas (28/11, Claude · Texturas)
+
+- **Qué.** Acera sur: `sblas_15` a `sblas_25` (impares); acera norte: `sblas_18` a `sblas_28` (pares). Desde Street View 2024 y el Catastro.
+- **Trucos.** La panorámica de 2009 de en medio de la calle (`8_WU_…`) colaba fotos viejas: fuera de la lista (`sb/panos24.txt`). En la acera norte las panorámicas van casi pegadas a las fachadas y Google las sitúa unos metros corridas: la foto de frente de cada casa cae en la de al lado (al oeste); las casas se reconocen por su placa (las placas coinciden con el Catastro). El 24 salía 0,4 m por delante: frente puesto en la línea del 22 y del 26. Alturas a mano: el 15 3,4 m, el 17 3,8 m (es una tapia), el 19 5,6 m, el 24 6,4 m (el Catastro le da una planta y tiene dos). `house_street.py` reescribió `calles.json` con finales CRLF: devuelto a LF.
+- **Horneado.** Avisado a Pretil antes y después; frente al mapa de la primera tanda solo cambian las 12 casas y sus paredes. `frentes_al_solar`: 0 movidos, 0 juntas.
+- **Pruebas.** `casas solo=` las 12 OK, `cache_casas_check` OK (3064 mallas, 1951889371; casas 3526, 4154041292; 23 tags, 1492 contornos) y `aceras-suelos` OK (12; Godot tardó en cerrarse al acabar). APROBADO (28/11). Sin commit.
+
+### Calle de San Blas, tercera tanda (el recodo): 10 entradas (28/11, Claude · Texturas)
+
+- **Qué.** Acera sur: `sblas_27`, `sblas_27d` (27(D) del Catastro; la placa dice 27 B), `sblas_31`, `sblas_33`; acera norte: `sblas_30` a `sblas_40`. Desde Street View 2024 y el Catastro.
+- **Trucos.** `house_street` no ve frente del 32 al 40 (la línea del mapa va a ~1 m de sus fachadas): puestos a mano con la pared del Catastro (el 32 en la pared del recodo). `frentes_al_solar` retrasó del 32 al 38 1,4–1,6 m; el 40 retrasado a mano lo mismo y luego `frentes_al_solar` lo inclinó 2,5 m en su punta oeste (la calle tuerce). El 30, inclinado para cerrar el escalón con el 32, partía su fachada y perdía la puerta: devuelto a su pared del Catastro; queda un escalón de 1,4 m en la esquina del recodo. Placas: 31→33, 33→35 del Catastro. Alturas: 36 2,6 m (tapia), 38 6,0, 40 4,4, 27 B 6,2 (el Catastro le da una planta y tiene dos). Huecos sin edificio en el Catastro (ver repaso).
+- **Horneado.** Avisado a Pretil antes y después; cuatro horneados hasta 0 movidos. Frente al mapa de la segunda tanda cambian las 10 casas, sus paredes y la marca de pared tapada del costado de `cip_x1` y `sblas_28`.
+- **Pruebas.** `casas solo=` las 10 OK (y el 30 y el 32 otra vez tras deshacer el 30), `cache_casas_check` OK (3070 mallas, 1773881622; casas 3536, 4185887321; 23 tags, 1492 contornos) y `aceras-suelos` OK (12). APROBADO (28/11). Sin commit.
+
+### Calle de San Blas, cuarta tanda (la punta oeste): 7 entradas (28/11, Claude · Texturas)
+
+- **Qué.** Acera sur, al oeste de `sblas_33`: `sblas_t42`, `sblas_t46`, `sblas_t48`, `sblas_t50` (placa 43 A), `sblas_43`, `sblas_t54`, `sblas_45`. Las `t*` son las del Catastro en CM TOLEDO 42/46/48/50/54: sus fachadas dan a San Blas (el Camino de Toledo va por detrás del bloque).
+- **Trucos.** `house_street` las encontró todas; frentes en línea con `alinea` a la primera. Alturas a mano (el Catastro da una planta a tapias y cámaras): t42 3,4, t46 5,4 (su cámara), t48 3,6, t50 6,0, 43 6,4, t54 3,0, 45 3,4. Identificadas por las fotos del Catastro, que van centradas en su parcela, y por las placas.
+- **Horneado.** Avisado a Pretil antes y después; un horneado, 0 movidos. Frente al mapa de la tercera tanda solo cambian las 7 casas y sus paredes.
+- **Pruebas.** casas (7) OK con fotos; caché de casas OK (3076 mallas, 3543 casas, 23 marcas, 1492 contornos); aceras-suelos OK (12). APROBADA por el usuario el 28/11 («Visto bueno y siguiente»). Sin commit.
+
+### 28/11 · Sistemas (Claude): las apuestas de fútbol de El Cuartos (sin publicar; visto bueno de Luis el 28/11)
+
+- **Qué.** El detalle, en `PROJECT_STATE.md` («Sin publicar», la entrada de las apuestas). Por encima:
+  - `apuestas.gd`: Julianito El Cuartos en el campo nuevo, la apuesta (equipo, cantidad, cuotas por población), el cobro, la Agenda;
+  - `futbol.gd`: el partido de dentro del campo (jugadores, árbitro, balón, grada, marcador) y la película del partido apostado;
+  - `data/pueblos.json`: los pueblos y sus habitantes (se puede editar a mano);
+  - la llamada de Koke tras su primer taxi abre el minijuego; la flecha no se mueve.
+- **Para otras sesiones.**
+  - El partido y la grada viven dentro de `camponuevo_dentro.gd` (de Pretil) y solo existen mientras estás dentro, de 10:00 a 23:00. No se toca su archivo: se leen sus constantes (`HALF_W`, `ST_FRONT`, `TREAD`, `RISE`, `FIRST`, `AISLES`…). Si cambian la grada o el césped, avisar a Sistemas.
+  - Durante la película `futbol.gd` es dueño de `G.cam_fixed` (`escenas.play([], null)` baja las bandas sin mover la cámara).
+  - Un NPC que se esconde con `away` debe tocar `visible` solo cuando `away` cambia: el juego esconde cada fotograma a los que están a más de 185 m.
+  - Las caras de misión del minimapa y del mapa grande (`marcas.gd`) van ahora a `G._reach(n.p)`: quien está en un recinto aparte sale en su puerta del pueblo, no fuera del mapa (Javi, Maxi, Manuela, El Cuartos…). El Cuartos: viejo, con entradas y gafas, por Luis.
+  - El pueblo rival sale con los tantos por ciento de Luis (`favoritos` de `data/pueblos.json`, `apuestas.draw_rival`); Tomelloso y Puertollano, de más de 15.000, en `aparte`.
+- **Pruebas.** `apuestas` 13/13 (nueva). La completa no se ha pasado. Sin commit.
+
+### «M'a / m'an», amancebaos, espuerta, desazón, baío (28/11, Claude · Worldbuilding)
+
+- **Luis:** «"M'a/M'an" en vez de "Me ha/Me han"», y cuatro palabras: amancebaos, espuerta(s), desazón (masculino: «menudo desazón tiene»), baío (no «vahído»). Todo en `guion/palabros.md`.
+- **loc.gd:** 106 «me ha / me han» del «es» pasados a «m'a / m'an» (también «se m'a quedao»); las claves del alcalde (`HABLA_FINA`) y lo que va entre «» se quedan como estaban; el inglés, sin tocar. CRLF intacto.
+- **selftest.gd:** regla `m'a/m'an` en `reglas` de `_palabros_checks`.
+- **Radio Patio:** dos frases (programas 01 y 02) y `tts_clean` lee «m'a» / «m'an» como «ma» / «man»; 01 y 02 vueltos a grabar (copias viejas en el scratchpad de esta sesión).
+- **Frases (Luis: «Molan todas. Mételas»):** seis con las palabras nuevas: tres en `generic_old` (amancebaos, el baío en la cola del pan, las espuertas de la vendimia), dos en `generic` (el desazón del crío y del cachorro) y una en `generic_kid` (amancebaos, según la abuela), con su inglés en la voz de cada capa.
+- **Prueba:** `palabros`. Sin commit; avisado Sistemas.
+
+### Calle de San Juan de Dios, primera tanda (el oeste): 11 entradas (28/11, Claude · Texturas)
+
+- **Qué.** `sjd_2` a `sjd_12` (pares, acera sur, t=0 al este) y `sjd_3` a `sjd_11` (impares, acera norte, t=0 al oeste). Desde Street View 2024 (41 panorámicas de 2024-11 y 3 de 2013) y el Catastro.
+- **Trucos.** `house_street` las encontró todas. El 11 (4894517) no tiene ficha en el Catastro (tres pisos): tres plantas, 9,4 m. Los "cajones" de mampostería del 3 y el 11 van como `parche ... wall=stone` sobre `brick_rose`. Alturas a mano: 2/4/6/7 6,2; 10/5 6,4; 3/9 6,6; 8 3,6; 12 3,4.
+- **Horneado.** Avisado a Pretil antes y después; un horneado, 0 movidos. Frente al mapa de antes solo cambian las 11 casas y sus paredes.
+- **Pruebas.** casas (11) OK con fotos; caché de casas OK (3091 mallas, 3554 casas, 23 marcas, 1492 contornos); aceras-suelos OK (12). APROBADA por el usuario el 28/11 («Visto bueno y siguiente»). Sin commit.
+
+### Calle de San Juan de Dios, segunda tanda: 12 entradas (28/11, Claude · Texturas)
+
+- **Qué.** `sjd_14`, `_16`, `_18`, `_20`, `sjd_fp38` (acera sur) y `sjd_13d`, `_13`, `_15`, `_15d`, `_17`, `_19`, `sjd_fp40` (acera norte). Las `fp` son las del Catastro en Fray Petronilo Cobo 38 y 40, en las esquinas, con su fachada a San Juan de Dios.
+- **Trucos.** `house_street` adelantó el 13 D 0,9 m y le dejó un hueco de 0,9 m con el 11: frente puesto a mano en la línea de sus vecinos ([573.65,-177.07]-[580.47,-177.16]) y `"clear": 1.2`; sin el `clear`, la planta baja salía como un bloque delante del frente, tapando el portón. El 13 D deja `floors` 1 (sus partes del Catastro son 2, 2 y 1; con 2 la de una planta quedaría genérica) y lleva dos plantas en la ficha con 6,4 m. Alturas: 14/18/15 6,2; 16/13 6,0; 20 3,4; 38 3,6; 15 D 3,6; 17 3,2; 19 3,6; 40 3,8.
+- **Horneado.** Pretil horneó antes su estación (19:02) en el hueco que le di; luego el mío, avisado antes y después, con un rebake corto para el `clear` del 13 D. Frente al mapa de Pretil solo cambian las 12 casas y sus paredes; la clave `estacion` y el `clr`, idénticos.
+- **Pruebas.** casas (12) OK con fotos y el 13 D otra vez tras el clear; caché de casas OK (3098 mallas, 3566 casas, 23 marcas, 1490 contornos: los dos menos son de la estación de Pretil); aceras-suelos OK (12). APROBADA por el usuario el 28/11 («Visto bueno y paramos»). Sin commit. Queda la acera norte del 21 al 35 (4994508, 4994507, 4994506, 4994708, 4994711, 4994707, 4994706, 4994705, 4994704, 4994703).
+
+### 28/11 · Sistemas (Claude): elegir misión con el dedo en el mapa grande (sin publicar)
+
+- Luis: «En android no se puede seleccionar misión activa en el mapa. No hay botón de seleccionar»; «Estaba tocando en el nombre de la misión, no en la cara. Mejor que se pueda en ambos».
+- **Causa.** `hud.bigmap` (minimap.gd, `full`) se quedaba en `MOUSE_FILTER_STOP`, el de serie: la GUI se comía el toque y el clic izquierdo, y `game._unhandled_input` (bloque `if map_open`) nunca veía `row_at` / `giver_at` / `world_at`. La rueda sí pasaba (`force_pass_scroll_events`).
+- **Arreglo.** `bigmap.mouse_filter = IGNORE` (hud.gd); botón «Seleccionar» (m_accept, grande) y «Cerrar» en `touch._wanted` con el mapa abierto; en el bloque del mapa, un toque sobre un botón (`Touch.blocks_tap`) no pone marcador; `map_foot_touch` en loc.gd para el pie en el móvil. El stick táctil de la izquierda ya subía y bajaba la lista (m_up/m_down).
+- **Pruebas.** `tactil touch` 11/11 (nuevas: un dedo en el nombre de la misión, en una cara, un clic, Seleccionar, y ni Seleccionar ni Cerrar dejan marcador). Antes del arreglo fallaban con `mouse_filter 0`. Sin commit.
+
+### 28/11 · Sistemas (Claude): el mapa grande, fluido al hacer zoom y al moverlo (sin publicar)
+
+- Luis: «El juego se ralentiza hasta debajo de los 5 fps cuando hago zoom o muevo el mapa».
+- **Causa.** `minimap.gd` `_draw` con `full` pasaba por cada contorno (1603, 42.000 puntos) y cada tramo (3626) con `draw_polyline` / `draw_line` en cada dibujo, y al hacer zoom o moverlo se dibuja cada fotograma: 16,9 ms de GDScript por dibujo en el PC.
+- **Arreglo.** `_build_town` / `_build_extras` montan una vez las líneas en metros (manzanas en un `PackedVector2Array` de pares; calles por tipo y medio ancho; las de `extras` por tramos seguidos). Las dibuja un `Node2D` hijo (`_town`, `show_behind_parent`, `_draw_town`) con su propio suelo; el mapa solo le pone `position = half - c*k` y `scale = k`, y lo redibuja cuando el zoom cambia más de `TOWN_REDO` (12 %), porque los anchos van en píxeles del zoom con que se dibujó. Con `full` el mapa ya no pinta su suelo. Contadores `last_draw_us` y `town_draws` para la prueba.
+- **Pruebas.** Modo nuevo `mapa-zoom` (ventana; en partida, sin menú): 90 fotogramas de zoom y 60 moviéndolo, fotos a x1, x3, x8 y x8 movido. Con el código viejo (sacado de git para una pasada): 16,85 ms por dibujo y 27,2 ms por fotograma haciendo zoom (6,9 quieto). Ahora: 0,38 ms y 6,8 ms (7,0 quieto). Fotos iguales salvo coches y rampas (las rampas se barajan al azar en cada partida: `props._place_ramps`, `cands.shuffle()`).
+- **Ojo al medir:** `_frames(n)` del selftest es un temporizador de n/30 s, no n fotogramas; para tiempos de fotograma, `await get_tree().process_frame`.
+
+### 28/11 · Sistemas (Claude): la de la taquilla de la estación y los créditos de los modelos (sin publicar)
+
+- Luis, por Pretil: una «vendedora de tickets» de relleno tras la ventanilla, con su frase tal cual («¿A dónde quiere viajar en bus? Si los han quitado todos. O conduces, o compartes coche, o te jodes»).
+- `taquilla.gd` como `fatima.gd`: `_make_npc("taquillera", LOOK, "adult_f", ...)`, `still`, colocada por `tick` en `estacion.dentro.clerk_spot` / `clerk_h` cuando el recinto existe (siempre abierto), `talk` dice `taquillera_line`. Enganchada en game.gd (preload, var, setup, talk e tick, junto a Fátima). Nombre `n_taquillera` «La de la taquilla». Retrato en guion/fotos/taquillera.png; relaciones.json/html con ella (63 personas, 60 lazos).
+- Créditos (loc.gd `credits`, es y en): una línea con los modelos CC BY en uso y los autores CC0, sacada de los `CREDITOS.txt`; sin títulos con marcas reales (Fiat, Seat, Tesla…), solo autores y sitio.
+- SET_WORDS: Pretil y yo metimos la misma línea de la estación; quité la repetida.
+- **Pruebas.** `taquilla` (nueva; en la completa tras `_estacion_checks`): está tras la ventanilla 1 mirando a la sala (se gira un poco hacia ti: tolerancia 0,35 rad), dice la frase, su nombre y «en la estación de autobuses». `dentro` 5/5, `palabros` 3/3.
+
+### 28/11 · Sistemas (Claude): la completa con todo lo de hoy, antes de 0.2.10
+
+- Primera completa con Xandro, Ecoletas, arresto, apuestas, Campo nuevo, estación y taquilla: 10 fallos y `distance_to(null)` en `game.gd` (paso «goto» sin `target` tras `apuestas._back`). Guarda puesta.
+- Fuga de estado entre pruebas: `_eco_checks` pone `xandro_won`; `koke.passed()` lo cuenta y `koke.tick` deja `koke_ok`; con eso `xandro.unlocked()` y Xandro llamaba en el motín. `_eco_checks` guarda/devuelve `koke_ok`, `koke_done_h`, `unlocked.kokas`; `_xandro_checks`, `eco_seen`.
+- Firmas `firma_si_/firma_no_` de `taquillera` y `cuartos`. `_camponuevo_checks` y `_taquilla_checks` con `_as_in_its_mode` en la completa. El «no mayor» del Ecoletas: el más cercano visible que no está quieto.
+- Con CRLF, `\` al final de línea es error de análisis en GDScript: no partir líneas así en selftest.gd ni loc.gd.

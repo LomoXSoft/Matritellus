@@ -51,7 +51,7 @@
         {"s": "M", "t": "¡Y el otro día presumía de llevar cuarenta y tres firmas de diecinueve personas!", "m": "emocionada", "gap": 90, "sfx_post": "vinilo"},
         {"s": "W", "t": "¿Cómo que cuarenta y tres firmas de diecinueve personas? ¡A mí no me salen las cuentas!", "m": "sorpresa", "gap": -90},
         {"s": "M", "t": "¡Porque la Josefa ha firmao cuatro veces con distinto boli! Una por la mañana, otra después de misa y dos más por si se perdía el papel.", "m": "risa", "gap": 150, "sfx_post": "boing"},
-        {"s": "W", "t": "Ay, madre mía, qué arte pifa tenemos los barrudos. Y encima me han dicho que el Alberto l'á pedío firma hasta al teniente Torrezón... ¡y a una cabra suelta por las viñas!", "m": "risa", "gap": 140, "sfx_post": "rimshot"},
+        {"s": "W", "t": "Ay, madre mía, qué arte pifa tenemos los barrudos. Y encima m'an dicho que el Alberto l'á pedío firma hasta al teniente Torrezón... ¡y a una cabra suelta por las viñas!", "m": "risa", "gap": 140, "sfx_post": "rimshot"},
         {"s": "M", "t": "¡Velay que la cabra firme más claro que alguno! Oye, Wences, avisa a los que van al volante antes de despedir este bloque.", "m": "alegre", "gap": 130},
         {"s": "W", "t": "Pos cuidao por el Arroyuelo, vecinos: no vayáis a atropellar al Julián, que luego la Maruja tiene conversación pa tres meses.", "m": "alegre", "gap": 120, "sfx_post": "frenazo"},
         {"s": "M", "t": "¡Ni más más ni más menos! ¡No toques el dial, que seguimos dando guerra en Radio Patio!", "m": "alegre", "gap": 180}
@@ -84,7 +84,7 @@
         {"s": "W", "t": "¡Ahí coincidimos, María Justina! Y unas gachas de almortas con sus torreznos, que cuando hierven y echan pompas, ya sabes cómo decimos aquí...", "m": "risa", "gap": -90},
         {"s": "M", "t": "¡Calla, bocarán, que estamos en horario infantil! Aunque es verdad: tanto en Madridejos como en Consuegra siempre se ha dicho que las gachas follan... ¡y al que no le guste, que coma lechuga!", "m": "risa", "gap": 150, "sfx_post": "claxon_uga"},
         {"s": "W", "t": "Y con sus chicharrones encima, que pa los forasteros aclaramos que aquí son tacos de pan frito, no les vaya a dar un tabardillo.", "m": "normal", "gap": 120},
-        {"s": "M", "t": "Qué hambre me ha entrao, Wences. En cuanto cerremos el micro me hago una lobá e hincho la andorga hasta quedar a revientabotana.", "m": "alegre", "gap": 130},
+        {"s": "M", "t": "Qué hambre m'a entrao, Wences. En cuanto cerremos el micro me hago una lobá e hincho la andorga hasta quedar a revientabotana.", "m": "alegre", "gap": 130},
         {"s": "W", "t": "Pos ya sabéis, vecinos: martes de mercao y pollo del Javi, y los jueves ni os acerquéis a Feliciano. ¡Seguimos en Radio Patio!", "m": "alegre", "gap": 180}
       ]
     },

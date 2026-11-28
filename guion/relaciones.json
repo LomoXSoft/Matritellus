@@ -720,6 +720,42 @@
    "role": "El del taller de la carretera de Villacañas, Talleres Xandro. Hace «algo así como de mánager» de las carreras de noche: te ficha por haberte visto «conduciendo a toa leche por el pueblo». Camisa de cuadros abrochada hasta arriba, gorra blanca, gafas de sol y perilla.",
    "where": "A la puerta de Talleres Xandro (carretera de Villacañas), desde tu primer turno en el taxi de Koke.",
    "notes": "Entró el 26/11/2026 (versión 0.2.4), sin firma en la documentación (no lo hizo Sistemas; probablemente Antigravity); el visto bueno de Luis tampoco consta. Aparece tras el primer turno del taxi de Koke y, si no vas a verle, te llama a las 4 horas de juego. No sale en el Modo Golismeo. Apuntado aquí el 27/11/2026 desde xandro.gd y loc.gd."
+  },
+  {
+   "id": "ecoletas",
+   "name": "El Ecoletas",
+   "foto": true,
+   "pos": [
+    5,
+    8
+   ],
+   "role": "Concejal de Medioambiente, ecologista, con coleta y gafas y ropa de cáñamo marrón reciclada. Paz y amor, los chacras, el karma; se insinúa que fuma porros (la «alergia al romero» de los ojos rojos, el incienso, las galletas de un amigo, el papel de liar «pa apuntar los acordes», el hambre repentina), pero nunca se dice.",
+   "where": "Bajo los soportales del ayuntamiento, junto al tablón de anuncios, en cuanto ganas la primera carrera de Xandro.",
+   "notes": "Personaje del usuario, 28/11/2026 (Sistemas). Si no vas a verle, te llama a las 2 horas de juego. Su misión, la de historia tras la primera carrera de Xandro: repartir 15 mascarillas a los viejos por los humos de la almazara de los González de la Ruz (10 P.C.). Después te pide que recojas las mierdas de perro del pueblo (+1 P.C. cada una). Su aspecto es provisional, sin visto bueno."
+  },
+  {
+   "id": "cuartos",
+   "name": "Julianito El Cuartos",
+   "foto": true,
+   "pos": [
+    5,
+    7
+   ],
+   "role": "Un jubilado que se gasta la pensión en apuestas. Era el taxista de Koke antes que tú: el que se estampó con el taxi contra la fachada del colegio. Ha salido del coma, con collarín. Koke cree que se la pegó aposta para cobrar el seguro y fundírselo en farlopa o en apuestas: «ese apuesta hasta en el fútbol alevín». Lo de «cuartos» es el dinero, como se dice en La Mancha.",
+   "where": "En el campo de fútbol nuevo, junto a la valla de la grada, de 10:00 a 23:00, viendo jugar a los del pueblo con el público animando e insultando.",
+   "notes": "Personaje del usuario, 28/11/2026 (Sistemas). Aparece cuando Koke te llama tras tu primer turno de taxi (si esa llamada se pierde, Koke vuelve a llamar cada hora con lo de El Cuartos). Abre el minijuego de las apuestas: Madridejos contra un pueblo de Castilla-La Mancha (10 % Consuegra, 10 % Camuñas, 5 % Tomelloso, 5 % Puerto Lápice, 5 % Villafranca de los Caballeros, 5 % Urda, 5 % Puertollano, 5 % Almagro y el 50 % restante cualquiera de la lista), cuotas según la población, hasta 500 €, un partido cada 24 horas de juego; el primero, contra Consuegra, al 50 % y a x1,50. Él pierde siempre y siempre tiene excusa. No es la misión marcada por defecto: hay que elegirlo en el mapa. Aspecto: viejo, con entradas y gafas (el usuario, 28/11/2026); el pelo canoso, el bigote, el chándal granate, el collarín y el boleto en la mano son de Sistemas. Visto bueno de Luis el 28/11/2026, a él y a las apuestas. Cuando vuelve a haber partido, su cara vuelve a salir en el minimapa."
+  },
+  {
+   "id": "taquillera",
+   "name": "La de la taquilla",
+   "foto": true,
+   "pos": [
+    7,
+    9
+   ],
+   "role": "La vendedora de billetes de la estación de autobuses, tras la primera ventanilla. De momento solo te pregunta ande quieres viajar en bus y te dice que los han quitao tós: o conduces, o compartes coche, o te jodes.",
+   "where": "Tras la primera ventanilla de la estación de autobuses, que está siempre abierta.",
+   "notes": "Pedida por el usuario el 28/11/2026 como «placeholder hasta que se me ocurra algo»: sin nombre ni aspecto pulido (camisa azul de uniforme, de Sistemas). La estación y su interior los hace Pretil; ella es de Sistemas (taquilla.gd)."
   }
  ],
  "links": [
@@ -1162,6 +1198,46 @@
    "label": "corres para él",
    "detail": "Carreras de noche de ocho Setas Panda desde su taller: 100 € de entrada, 500 / 200 / 100 € a los tres primeros y un 10 % para él si el coche es suyo. «Yo hago algo así como de mánager entre corredores».",
    "source": "xandro_intro"
+  },
+  {
+   "a": "alberto",
+   "b": "ecoletas",
+   "kind": "trato",
+   "label": "le dio tu número",
+   "detail": "El Ecoletas, al llamarte: «Tu número me lo ha dao el Alberto, que aquí tó el mundo tié el Guasap de tó el mundo».",
+   "source": "eco_call"
+  },
+  {
+   "a": "tu",
+   "b": "ecoletas",
+   "kind": "trato",
+   "label": "le repartes mascarillas",
+   "detail": "«Llevo tiempo siguiendo tus actividades cívicas […] Me tiés mu orgulloso». Quince mascarillas para los viejos por los humos de la almazara; luego, las mierdas de perro.",
+   "source": "eco_intro"
+  },
+  {
+   "a": "koke",
+   "b": "cuartos",
+   "kind": "negocio",
+   "label": "su taxista de antes",
+   "detail": "Koke: «A mí no me la cuela: ese se ostió aposta pa cobrar el seguro. Pa fundírselo en farlopa o en apuestas, que es lo suyo». El Cuartos: «No te habrá mandao Koke, ¿no? Que ese va diciendo por ahí que yo tengo un problema».",
+   "source": "koke_story_ok, cuartos_intro"
+  },
+  {
+   "a": "tu",
+   "b": "cuartos",
+   "kind": "negocio",
+   "label": "le apuestas al fútbol",
+   "detail": "«Yo no tengo ningún problema. Las apuestas las controlo». Madridejos contra el pueblo del día, hasta 500 €; él apuesta por su cuenta y pierde siempre: «mala suerte».",
+   "source": "cuartos_q"
+  },
+  {
+   "a": "tu",
+   "b": "taquillera",
+   "kind": "negocio",
+   "label": "no hay billetes",
+   "detail": "Le preguntas por un bus y te dice que los han quitao tós: o conduces, o compartes coche, o te jodes.",
+   "source": "taquillera_line"
   }
  ],
  "cabos": [
@@ -1172,6 +1248,7 @@
   "La Chiki: no se sabe de quién es hija ni dónde vive (es hermana de Don Luis; los dos descienden de Nazario, no se dice cómo). La madre del Alberto (dueña de la hucha) no tiene nombre.",
   "Los hijos de la Tomasa y el chino del Arroyuelo no tienen nombre.",
   "Los dos hijos de la Pili (treinta años, siguen en casa) y la Laura la mamporrera, que se murió ayer, hija de José Julián el mamporrero, solo se nombran.",
-  "Xandro aparece cuando acabas el primer turno del taxi de Koke, pero ninguno de los dos nombra al otro: no se sabe qué trato tienen. Tampoco dice quién le ha dado tu número."
+  "Xandro aparece cuando acabas el primer turno del taxi de Koke, pero ninguno de los dos nombra al otro: no se sabe qué trato tienen. Tampoco dice quién le ha dado tu número.",
+  "Los González de la Ruz, los de la almazara, solo se nombran (el Ecoletas culpa a sus humos de que los viejos «estén cayendo como moscas»)."
  ]
 }

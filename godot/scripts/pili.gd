@@ -19,6 +19,11 @@ const Parts = preload("res://scripts/parts.gd")
 const Portrait = preload("res://scripts/portrait.gd")
 
 const PAY := 50
+## where the bacaladitos are, in the shop's own frame (merkocarry_dentro.gd): past the tills, on the floor between them and the
+## racks (the user, 28 Nov 2026: "están clippeados en la caja, habría que moverlos un poco al pasillo"; they were at z 2.5,
+## in the 0.7 m between tills 1 and 2, the tills run z 1.6-4.2 and the racks start at 6.0)
+const FISH_X := -4.75
+const FISH_Z := 5.1
 const PC := 30
 const EVERY := 0.35
 const CHASE_NEAR := 14.0            # she sees you and comes after you...
@@ -172,7 +177,7 @@ func _spawn_fish() -> void:
 	var t = _tienda()
 	if t == null or G.pickups == null:
 		return
-	G.pickups.spawn("bacaladitos", t.spot(-4.75, 2.5), {
+	G.pickups.spawn("bacaladitos", t.spot(FISH_X, FISH_Z), {
 		"tag": FISH_TAG,                         # (auto: taken with the action button, like any other thing to pick up)
 		"indoors": true,
 		"label": Loc.t("inv_n_bacaladitos"),
@@ -279,7 +284,7 @@ func show() -> void:
 	if st == "fetch":
 		G.hud.set_objective(G._tag(), Loc.t("obj_pili_fetch"))
 		if in_shop() and t != null:
-			G.set_target(t.spot(-4.75, 2.5), false)
+			G.set_target(t.spot(FISH_X, FISH_Z), false)
 		else:
 			var m = G.world.get("merkocarry")
 			if m != null:
@@ -304,6 +309,13 @@ func _fish_taken() -> void:
 	if cajera != null and is_instance_valid(cajera) and not _told:
 		_told = true
 		G.say(cajera.shown_name(), Loc.t("pescadera_pili"), cajera.voice)
+		_photo()
+
+## La Pili's photo beside the cashier's bubble while she talks about her (the user, 28 Nov 2026: "poner la foto de la
+## Pili que se vea cuando hablas con la dependienta del merkocarry"): it goes with the bubble (hud.photo)
+func _photo() -> void:
+	var who: String = n.shown_name() if n != null and is_instance_valid(n) else "La Pili"
+	G.hud.photo(true, PILI_LOOK, who)
 
 func talk(who) -> bool:
 	if who == null:
@@ -319,6 +331,8 @@ func talk(who) -> bool:
 			lines = pool[_cajera_i % pool.size()]
 			_cajera_i += 1
 		G.say(who.shown_name(), lines, who.voice)
+		if stage() == "fetch" or stage() == "give" or stage() == "done":
+			_photo()
 		return true
 	if who.id != "pili":
 		return false

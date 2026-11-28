@@ -86,6 +86,8 @@ def tts_clean(text: str) -> str:
     t = re.sub(r"\bl'á\b", "le ha", t, flags=re.IGNORECASE)
     t = re.sub(r"\bla'é\b", "la he", t, flags=re.IGNORECASE)
     t = re.sub(r"\bd'ande\b", "de ande", t, flags=re.IGNORECASE)
+    t = re.sub(r"\bm'an\b", "man", t, flags=re.IGNORECASE)   # «m'an dicho»: said as one word, as in the town
+    t = re.sub(r"\bm'a\b", "ma", t, flags=re.IGNORECASE)
     t = re.sub(r"\bpa'l\b", "pal", t, flags=re.IGNORECASE)
     t = re.sub(r"\bZ15\b", "zeta quince", t)
     t = re.sub(r"\b4L\b", "cuatro ele", t)

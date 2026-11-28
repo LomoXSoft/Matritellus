@@ -4611,10 +4611,13 @@ func _step_rosary(dt: float) -> void:
 		if has_rosary:
 			# Apparent gravity in cab frame (real gravity - car acceleration)
 			var g_loc := inv_b * Vector3(0.0, -9.8, 0.0)
-			# Lateral & longitudinal inertial pull + gentle engine vibration
+			# Lateral & longitudinal inertial pull + gentle engine vibration. It hangs BELOW its pivot, so it leans along the
+			# apparent gravity (g - a): out of a turn, back when you speed up (the user, 28 Nov 2026: it swung into the turn,
+			# the bobblehead's sign, which is right only for a head that stands above its spring). rotation.z > 0 takes it
+			# to local +X, rotation.x > 0 to -Z (towards the driver: the wider travel, away from the windscreen).
 			var vibe := sin(_ros_t * 32.0) * (0.04 if running else 0.0)
-			var target_x := clampf(atan2(g_loc.z - a_loc.z * 0.85, maxf(1.5, -g_loc.y)), -0.38, 0.65) + vibe * 0.12
-			var target_z := clampf(atan2(-g_loc.x + a_loc.x * 0.95, maxf(1.5, -g_loc.y)), -0.78, 0.78) + vibe * 0.18
+			var target_x := clampf(atan2(a_loc.z * 0.85 - g_loc.z, maxf(1.5, -g_loc.y)), -0.38, 0.65) + vibe * 0.12
+			var target_z := clampf(atan2(g_loc.x - a_loc.x * 0.95, maxf(1.5, -g_loc.y)), -0.78, 0.78) + vibe * 0.18
 			# Damped harmonic pendulum for main loop (Z15 rosary or Seta Panda Spanish ribbon)
 			var acc_x := 36.0 * (target_x - _ros_ang.x) - 3.4 * _ros_vel.x
 			var acc_z := 36.0 * (target_z - _ros_ang.y) - 3.4 * _ros_vel.y
@@ -4631,7 +4634,7 @@ func _step_rosary(dt: float) -> void:
 				_drop_vel.y += d_acc_z * sdt
 				_drop_ang.x = clampf(_drop_ang.x + _drop_vel.x * sdt, -0.35, 0.45)
 				_drop_ang.y = clampf(_drop_ang.y + _drop_vel.y * sdt, -0.45, 0.45)
-				var yaw_drive := clampf(angular_velocity.y * 0.9 + a_loc.x * 0.06, -2.5, 2.5)
+				var yaw_drive := clampf(-angular_velocity.y * 0.9 - a_loc.x * 0.06, -2.5, 2.5)      # (it lags behind the car's turning)
 				_drop_yaw_v += (18.0 * (yaw_drive - _drop_yaw) - 2.4 * _drop_yaw_v) * sdt
 				_drop_yaw = clampf(_drop_yaw + _drop_yaw_v * sdt, -1.1, 1.1)
 				_rosary_drop.rotation = Vector3(_drop_ang.x, _drop_yaw, _drop_ang.y)

@@ -396,6 +396,8 @@ func _states() -> void:
 ## whether it is open on that day of the week (0 Monday ... 6 Sunday) at that hour (the small hours belong to the
 ## day before: at one in the night of a Tuesday it is still Monday's opening)
 func open_at(day: int, hour: float) -> bool:
+	if golismeo():             # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	if hour >= OPENS:
 		return true
 	return hour < float(SHUTS[posmod(day - 1, 7)])

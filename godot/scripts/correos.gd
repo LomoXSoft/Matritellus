@@ -371,6 +371,8 @@ func _build_inside(out: Vector2) -> void:
 
 # ---------------- its hours ----------------
 func open_at(day: int, hour: float) -> bool:
+	if golismeo():             # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	if posmod(day, 7) >= 5:
 		return false
 	return hour >= OPENS and hour < SHUTS

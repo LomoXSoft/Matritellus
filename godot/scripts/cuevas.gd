@@ -273,7 +273,7 @@ func set_restored(on: bool) -> void:
 			W.lamp_spots.append(p)
 		elif not on:
 			W.lamp_spots.erase(p)
-	set_open(on and opens(_day(), _hour()))
+	set_open(on and (opens(_day(), _hour()) or golismeo()))      # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
 
 ## Whether it is open on that day of the week (0 = Monday) at that hour, once restored: the nights of Thursday, Friday,
 ## Saturday and Sunday (the user, 25 November 2026). A night is its day's: after midnight it is still last night's, so
@@ -304,7 +304,7 @@ func set_open(on: bool) -> void:
 
 func _process(_delta: float) -> void:
 	var hour := _hour()
-	var want: bool = restored and opens(_day(), hour)
+	var want: bool = restored and (opens(_day(), hour) or golismeo())
 	if want != is_open:
 		set_open(want)
 	var dark: bool = hour >= 20.0 or hour < 7.5

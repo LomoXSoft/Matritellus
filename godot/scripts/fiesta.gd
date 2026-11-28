@@ -245,6 +245,8 @@ func _staff_in(here: bool) -> void:
 func open() -> bool:
 	if sala == null or sala.get("restored") != true:
 		return false
+	if G.chavisca:                               # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
 	if sala.has_method("opens"):         # (the hall's own rule, if it has one: cuevas.gd)
 		return bool(sala.opens(int(G.weekday), float(G.clock)))
 	return night_on(int(G.weekday), float(G.clock))

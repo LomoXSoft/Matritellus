@@ -1,7 +1,7 @@
 extends Control
 ## Animal Crossing-style pocket inventory (opened on foot with I / Xbox Y / PS Triangle, or "Mochila" on touch).
 ## Two tabs:
-##   0 - Objetos       (usable / consumable / discardable items: saffron, takeaway food, etc.)
+##   0 - Objetos       (usable / consumable / discardable items: saffron, takeaway food, pitillos, etc.)
 ##   1 - Objetos clave (non-sellable, non-droppable key & mission items: phone, peña neckerchief, bat, spray, posters...)
 
 const Creator = preload("res://scripts/creator.gd")
@@ -80,6 +80,11 @@ func add_item(id: String, qty := 1) -> void:
 		_refresh()
 
 func remove_item(id: String, qty := 1) -> void:
+	if id == "pitillo":                          # (what you have of them is fumar.gd's count)
+		G.stats["pitillos"] = maxi(0, int(G.stats.get("pitillos", 0)) - qty)
+		if open:
+			_refresh()
+		return
 	if id == "azafran":
 		G.saffron = maxi(0, G.saffron - qty)
 		G._refresh_counts()
@@ -106,6 +111,18 @@ func normal_items() -> Array:
 			"desc": Loc.t("inv_d_azafran"),
 			"qty": G.saffron,
 			"usable": false,
+			"droppable": true,
+		})
+	# Pitillos: smoke one and six hours go by (fumar.gd). Spent as you smoke them, so with the things you use up, not
+	# with the key items (the user, 28 Nov 2026: "los cigarrillos son consumibles así que deberían estar en la mochila normal")
+	if G.get("fumar") != null and G.fumar.charges() > 0:
+		out.append({
+			"id": "pitillo",
+			"icon": "pitillo",
+			"name": Loc.t("inv_n_pitillo"),
+			"desc": Loc.t("inv_d_pitillo"),
+			"qty": G.fumar.charges(),
+			"usable": true,
 			"droppable": true,
 		})
 	var inv: Dictionary = G.stats.get("inv", {})
@@ -219,16 +236,15 @@ func key_items() -> Array:
 			"qty": G.bottles,
 			"key": true,
 		})
-	# Pitillos: smoke one and six hours go by (fumar.gd)
-	if G.get("fumar") != null and G.fumar.charges() > 0:
+	# El Ecoletas's reusable bags: with them the dog muck can be picked up (cacas.gd)
+	if bool(G.stats.get("bolsas", false)):
 		out.append({
-			"id": "pitillo",
-			"icon": "pitillo",
-			"name": Loc.t("inv_n_pitillo"),
-			"desc": Loc.t("inv_d_pitillo"),
-			"qty": G.fumar.charges(),
+			"id": "bolsas",
+			"icon": "bolsas",
+			"name": Loc.t("inv_n_bolsas"),
+			"desc": String(Loc.t("inv_d_bolsas")) % int(G.stats.get("cacas", 0)),
+			"qty": 1,
 			"key": true,
-			"usable": true,
 		})
 	# Tobacco pack for Tomasa Malvora
 	if G.get("tomasa") != null and G.tomasa.has_tobacco():
@@ -265,6 +281,9 @@ func use_selected() -> bool:
 	if it == null or not bool(it.get("usable", false)):
 		return false
 	var id: String = String(it["id"])
+	if id == "pitillo":
+		close()
+		return G.fumar.use()
 	if id == "galletas_perro":
 		if G.perros != null:
 			var dog = G.perros.near(G.player.p, 4.5)
@@ -550,6 +569,13 @@ func _draw_icon(kind: String, c: Vector2, r: float) -> void:
 			draw_line(c + Vector2(-15, 6), c + Vector2(-8, 2.5), Color("d99b4a"), 6.0, true)
 			draw_circle(c + Vector2(10, -6.5), 3.2, Color("ff5514"))
 			draw_arc(c + Vector2(12, -14), 4.0, PI * 0.5, PI * 1.6, 8, Color("b9b4ac"), 2.0)
+		"bolsas":                                 # two green shopping bags, one behind the other, with their handles
+			for k in [1, -1]:
+				var o: Vector2 = c + Vector2(k * 5.5, 1.0 - k * 1.5)
+				draw_arc(o + Vector2(0, -6), 4.5, PI, TAU, 10, INK, 1.8)
+				draw_rect(Rect2(o + Vector2(-7, -6), Vector2(14, 17)), Color("3f7f3a") if k > 0 else Color("5aa84f"))
+				draw_rect(Rect2(o + Vector2(-7, -6), Vector2(14, 17)), INK, false, 1.6)
+			draw_line(c + Vector2(-8, 4), c + Vector2(-3, 4), Color("e8f3d8"), 2.0)
 		"tabaco":
 			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 26)), Color("f4f2ec"))
 			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 10)), Color("c82420"))
