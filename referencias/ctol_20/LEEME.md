@@ -2,7 +2,7 @@
 
 La casa blanca de remates azules con su patio delantero. Luis, 29/11/2026, al ver la hoja de la calle de Texturas:
 «Esta casa tiene muchos detalles, se merece un esfuerzo extra aparte»; y a Sistemas: «Deja que pretil haga ctol_20 y lo
-metemos en esta release también». **Estado: enseñada a Luis el 29/11, sin visto bueno.** Sin commit.
+metemos en esta release también». **Estado: VISTO BUENO de Luis el 29/11 («Visto bueno y paramos»).** Sin commit.
 
 ## Qué es en el mapa
 
@@ -52,7 +52,7 @@ Materiales propios: `"baldosa"` y `"suelo"` (baldosa de barro dibujada, triplana
 
 ## Azafrán
 
-Ninguno puesto. Propuesto a Luis el 29/11: en el buzón de la cochera (se alcanza desde la acera). A la espera.
+Ninguno puesto. Propuesto a Luis el 29/11: en el buzón de la cochera (se alcanza desde la acera). Luis dio el visto bueno a la casa sin contestar al azafrán: no se pone; queda propuesto.
 
 ## Pruebas
 

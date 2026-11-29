@@ -2821,7 +2821,7 @@ Luis (a Texturas, al ver su hoja de la calle): «Esta casa tiene muchos detalles
 - **Compartidos (solo líneas insertadas).** `world.gd`: `Ctol20S`, `var ctol20`, un paso en `build_steps()` tras el de Matías Pérez y `_build_ctol20()`. `selftest.gd`: `_ctol20_checks()` antes de `_matias_checks` y el modo `--ctol20` antes del modo `--matias`; no está en la pasada completa. `casas_calles.gd`: las entradas `ctol_20` y `ctol_20g` pasan a `["obra"]` (avisada Texturas; sus líneas de antes, en las notas compartidas).
 - **Decisiones mías, dichas a Luis.** El patio no se pisa (sólido hasta unos 2,4 m sobre la acera en el murete y la cancela; el salto contra él, sin probar). La placa negra de la cochera va sin texto. Las siluetas del molino, Don Quijote y Sancho son recortes planos como los de la casa real, un tercio más grandes; me llegaron por la nota de Texturas, no de palabra de Luis: se lo he dicho por si las quiere fuera. El cuerpo bajo del este sale de las fotos (el Catastro da dos plantas ahí).
 - **Pruebas.** `ctol20` 3/3, `zfight solo=ctol20.gd` exacto 0,00 m² y cerca 0,00 m², `aceras-suelos` 12/12. No he pasado la completa ni la caché de casas (dos casas dejan de dibujarse por `casas.gd`).
-- **Pendiente de Luis.** Visto bueno (hojas `guion/fotos/ctol_20/01`, `02`) y el sí o el no al azafrán en el buzón. Sin commit. Detalle en `referencias/ctol_20/LEEME.md`.
+- **VISTO BUENO de Luis el 29/11** («Visto bueno y paramos», sobre las hojas `guion/fotos/ctol_20/01`, `02`). El azafrán del buzón quedó sin contestar: no se pone; sigue propuesto. Sin commit. Detalle en `referencias/ctol_20/LEEME.md`.
 
 ## Cómo mantener el registro
 
