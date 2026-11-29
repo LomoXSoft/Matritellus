@@ -2823,6 +2823,14 @@ Luis (a Texturas, al ver su hoja de la calle): «Esta casa tiene muchos detalles
 - **Pruebas.** `ctol20` 3/3, `zfight solo=ctol20.gd` exacto 0,00 m² y cerca 0,00 m², `aceras-suelos` 12/12. No he pasado la completa ni la caché de casas (dos casas dejan de dibujarse por `casas.gd`).
 - **VISTO BUENO de Luis el 29/11** («Visto bueno y paramos», sobre las hojas `guion/fotos/ctol_20/01`, `02`). El azafrán del buzón quedó sin contestar: no se pone; sigue propuesto. Sin commit. Detalle en `referencias/ctol_20/LEEME.md`.
 
+### Medianera crema junto al Camino de Toledo 20 (29/11, Claude · Pretil)
+
+Tras la 0.2.11, Texturas avisó de que la «medianera de ladrillo» de `ctol_18` era un hueco: el mapa da por oculta su arista oeste (detrás del anillo de `ctol_20`) y, con el patio y el cuerpo bajo de la casa hecha a mano, se veía el ladrillo de `ctol_16`. Texturas transmite que Luis la quiere crema.
+
+- **Qué hay.** En `godot/scripts/ctol20.gd`: constantes `NEXT_BACK` y `NEXT_EAVES`, material `"medianera"` (crema e2caa2) y un `_plain` por la arista oeste de `ctol_18`, del suelo a su alero. Sin horneado; ni `ctol_18` ni ningún fichero compartido tocados.
+- **Pruebas.** `ctol20` 3/3; `zfight solo=ctol20.gd` exacto 0,00 m², cerca 0,00 m². Hoja `guion/fotos/ctol_20/03_medianera.jpg`.
+- **Pendiente.** Sin commit (Sistemas). Si se rehornea `ctol_18` con otra base o altura, ajustar las dos constantes.
+
 ## Cómo mantener el registro
 
 Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio, los archivos principales, la prueba ejecutada y su resultado, y cualquier decisión o pendiente que Claude necesite conocer. Si el comportamiento cambia de cara al jugador, incluir cómo reproducirlo en el juego. Indicar las comprobaciones que queden pendientes y anotar el hash si se crea un commit.
@@ -4786,4 +4794,16 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - Después hubo un horneado más, solo por el 10B: cambian `sag_10b` y los cantos de `sag_10d`.
   - `veterinario` sigue y `aceras` es idéntico (11).
   - En la lista de frentes que tocan la calzada sale `sag_1` (2,9 m²).
-- **Pruebas.** casas OK (sag_ 4/4, otra vez tras el 10B), caché OK (3621 casas, antes del arreglo del 10B), aceras OK (12, otra vez tras el 10B). Sin aprobar. Sin commit.
+- **Pruebas.** casas OK (sag_ 4/4, otra vez tras el 10B), caché OK (3621 casas, antes del arreglo del 10B), aceras OK (12, otra vez tras el 10B). Publicado en 0.2.11. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»).
+
+### La Calle de San Agustín, tramo sur: 19 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `sag_21`, `_23`, `_25`, `_27c`, `_27`, `_29`, `_31`, `_ste1`, `_33`, `_35`, `_37`, `_14b`, `_16`, `_22`, `_20`, `_mon11`, `_28`, `_30`, `_32`.
+  - RC: 4887201, 4887225, 4887224, 4887001 (dos veces), 4887024, 4887026, 4887023, 4886001, 4886018, 4886017, 4787203, 4787204, 4787205, 4787206, 4787209, 4787005, 4787006, 4786010; todas VJ5648N. El Carmen 1 (4887223) no da a San Agustín y queda fuera.
+  - Los frentes se han sacado con house_street.py sobre una copia.
+  - La fila oeste (del 14B a Montera 11) y la pareja 28–30 se han puesto en una sola línea.
+  - `sag_27c` lleva only 2 y reach 1.5 y va antes que `sag_27`. `sag_27` lleva el frente a mano en la línea de la calle y `fill` [[0,9.69,4.8]].
+  - A `sag_25` se le ha alargado el frente hasta el final del 23.
+- **Alturas:** 21 3,2; 23 3,4; 25 9,3; 27c 3,2; 27 5,0; 29 6,6; 31 6,4; ste1 7,4; 33 3,4; 35 3,6; 37 3,4; 14b 3,6; 16 4,2; 22 6,4; 20 3,6; mon11 6,6; 28 9,3; 30 9,3; 32 6,8.
+- **Horneado.** Dos, avisando a Pretil antes y después de cada uno; el segundo fue solo por el 25. `veterinario` sigue y `aceras` es idéntico (11). Avisos: `sag_35` sale con un entrante hondo (4.3/11.6). Los frentes de 21 y 23 se metían en la calzada; tras el segundo horneado ya no aparecen en la lista.
+- **Pruebas.** casas OK (las 19, otra vez tras los arreglos), caché OK (3640 casas), aceras OK (12). Sin aprobar. Sin commit.

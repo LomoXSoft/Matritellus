@@ -1331,7 +1331,7 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 - **Sin hacer:** las esquinas de San Agustín 1 y de Silos Toledillo 56, que dan a sus calles; entre el 5 y el 7, el bloque de ladrillo de dos plantas (queda genérico).
 - **Hojas:** `fotos/tanda34/mag_1` y `_2`.
 
-## La Calle de San Agustín, tramo norte (29/11, sin aprobar)
+## La Calle de San Agustín, tramo norte (29/11, APROBADA 29/11)
 
 - **Hecho:** de la esquina de Magallanes a la de la Calle de la Salud. Lado este: 1, 3, «5», 7, 13, «17» y 19. Lado oeste: el costado del 52 de Silos Toledillo, 4, 12B, 10B y 10D. El 5 y el 17 no tienen dirección en el Catastro y el número es supuesto. Desde Street View 2024 y las fotos del Catastro.
 - **Casas:**
@@ -1356,3 +1356,36 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 - **Sin hacer:** el resto de la calle al sur de la Salud (hasta el final, unos 230 m); la esquina de Navas de Tolosa 14 y la de Olvido 2, que dan a sus calles.
 - **Para revisar:** el horneado dice que el frente del 1 mete 2,9 m² en la calzada (esquina con Magallanes), sin crecer.
 - **Hojas:** `fotos/tanda34/sag_1` a `_3`.
+
+## La Calle de San Agustín, tramo sur (29/11, sin aprobar)
+
+- **Hecho:** de las esquinas de la Calle de la Salud y la del Olvido hacia el sur, hasta la 37 y la 32. La 32 linda con el solar de la plaza de toros. Desde Street View 2024 y las fotos del Catastro.
+  - Lado este: 21, 23, «25», 27, «29», «31», la esquina de Santa Teresa 1, 33, 35 y 37.
+  - Lado oeste: 14B, 16, 22, 20, la esquina de Montera 11, «28», 30 y 32.
+  - Los números entre comillas no tienen dirección en el Catastro y son supuestos.
+- **Casas:**
+  - el 21: una planta vieja de revoco gris, en la esquina de la Salud;
+  - el 23: ladrillo rojo de una planta con cochera de madera;
+  - el 25: tres plantas, crema abajo y ladrillo arriba con balcones, en la esquina del Carmen;
+  - el 27: casa vieja ocre con rejas verdes, en dos piezas (la esquina baja y la parte alta);
+  - el 29: rojo con recercos de ladrillo;
+  - el 31: ladrillo con piedra y balcones de hierro;
+  - Santa Teresa 1: crema con recercos de ladrillo;
+  - el 33: blanco sobre zócalo de ladrillo oscuro;
+  - el 35: ladrillo de 2006 con porche;
+  - el 37: revoco rosado con puerta de chapa;
+  - el 14B: ladrillo rojo con la punta norte gris;
+  - el 16: taller ocre con persiana y portón azul, y el rótulo FONTANERÍA;
+  - el 22: ladrillo rosado de dos plantas;
+  - el 20: salmón con recercos de ladrillo;
+  - Montera 11: ladrillo rosado con puerta en arco;
+  - el 28: blanco abajo y ladrillo pardo arriba;
+  - el 30: crema de tres plantas con recercos, en la esquina de Bienvenida;
+  - el 32: ocre con recercos blancos, en la otra esquina.
+- **Arreglos tras mirar las hojas:**
+  - el 25 llevaba el frente corto (ahora empieza donde acaba el 23);
+  - al 22 le faltaba la cochera;
+  - la persiana del 16 se ha puesto como persiana;
+  - el ocre del 32 se ha bajado de tono.
+- **Sin dibujar:** las piedras del 31; los balconcillos y la baranda de la azotea de Santa Teresa 1; los paneles blancos y los piñones del tejado del 35; el mirador de la esquina del 30; la losa entre plantas del 22. Los balcones de la esquina del 25 van salientes en lugar de metidos. El extremo sur del 20 no se veía bien.
+- **Pendiente:** la punta sur de la calle (cuatro solares más allá del 37 y de la plaza de toros).

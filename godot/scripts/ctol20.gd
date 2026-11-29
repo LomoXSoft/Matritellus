@@ -32,6 +32,8 @@ const LOW := 3.05                   # the low body's wall, under its blue edge
 const BLUE := 0x2450b4
 const PLASTER := 0xf4f2ec
 const NEXT_DOOR := Vector2(-624.21, -409.53)      # the corner of the next house east (ctol_18) on the street: the yard's east end
+const NEXT_BACK := Vector2(-619.3, -424.85)       # where that house's west wall ends, behind this one
+const NEXT_EAVES := 17.36 + 6.2                   # that wall's top (the map's base and height of ctol_18)
 
 var door: Vector2                   # before the gate, on the map (the self-test)
 var openings := 0
@@ -53,6 +55,8 @@ func _material(key) -> Material:
 			m = _tiles(0.3, Color(0.72, 0.4, 0.27), 3)
 		"ladrillo":         # the brown facing brick round the door and the windows above
 			m = Tex.mat("brick_wall_003@0.9", Color(0.8, 0.8, 0.84))
+		"medianera":        # the next house's side wall on the yard, in that house's own warm cream
+			m = Tex.mat("painted_plaster_wall", Parts.col(0xe2caa2))
 		"rayas":            # the door's curtain: blue and white stripes
 			var img := Image.create(64, 8, false, Image.FORMAT_RGB8)
 			for x in range(64):
@@ -121,6 +125,9 @@ func build(world, hd: Dictionary, hg: Dictionary) -> void:
 	_garage(fw)
 	_yard(fe.x)
 	_street_wall()
+	# the next house's west wall, which the map takes for hidden behind this plot's outline (it was a hole over the
+	# yard and the low body, the brick of the house beyond showing through): up to its eaves, where its gable begins
+	_plain(_here(NEXT_BACK), _ye, -2.0, NEXT_EAVES - level, "medianera")
 	home()
 	_commit()
 	_prism(tall, -2.0, TOP)

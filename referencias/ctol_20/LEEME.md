@@ -50,6 +50,15 @@ desde los dos lados antes de fiarse del orden de los huecos.
 Materiales propios: `"baldosa"` y `"suelo"` (baldosa de barro dibujada, triplanar), `"ladrillo"`
 (`brick_wall_003@0.9` teñido a pardo), `"rayas"` (la cortina).
 
+## La medianera del vecino (29/11, tras la 0.2.11)
+
+El mapa marca oculta la arista oeste de `ctol_18` (−624,21 −409,53 → −619,3 −424,85) porque el anillo de Catastro de
+`ctol_20` es igual de alto; `casas.gd` solo dibuja ahí el piñón por encima del alero. Con el patio y el cuerpo bajo
+quedaba un hueco y se veía el ladrillo de `ctol_16` (lo vio Texturas, que transmite que Luis la quiere crema, como en
+la foto i1). La dibuja `ctol20.gd`: `_plain(_here(NEXT_BACK), _ye, -2.0, NEXT_EAVES - level, "medianera")`, material
+`painted_plaster_wall` teñido a e2caa2 (el color de `ctol_18`), hasta 17,36 + 6,2. Si se rehornea `ctol_18` con otra
+base o altura, hay que tocar `NEXT_BACK` y `NEXT_EAVES`. Hoja `guion/fotos/ctol_20/03_medianera.jpg`.
+
 ## Azafrán
 
 Ninguno puesto. Propuesto a Luis el 29/11: en el buzón de la cochera (se alcanza desde la acera). Luis dio el visto bueno a la casa sin contestar al azafrán: no se pone; queda propuesto.
