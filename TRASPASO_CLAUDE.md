@@ -2761,6 +2761,68 @@ building)». El lore se le pasó a Worldbuilding ese mismo día.
 - **Abierto**: nada de Luis ni de Sistemas (la vendedora quedó enganchada después en `game.gd`, prueba `taquilla`, y el crédito del autocar en `loc.gd`); el lado lejano del parque sale solo de la
   ortofoto; los autocares son cortos a propósito (si Luis los quiere de tamaño real hay que mover el carril).
 
+### Clínica Veterinaria Matritellus (29/11, Claude · Pretil)
+
+Luis, con una foto de Maps: «Vamos con el centro veterinario madridejos. Lo llamaremos Clínica Veterinaria Matritellus» y «Sin azafrán pero con galletas para perro en la puerta».
+
+- **Dónde.** Catastro 4094306VJ5649S (Arroyuelo Medio 63). En el mapa su fachada da a la carretera 606 (sin nombre, sentido único), no a la calle del Arroyuelo Medio. Era un bloque genérico, sin casa de Texturas.
+- **Qué hay.** `godot/scripts/veterinario.gd` (obra.gd, coordenadas del mapa, `level` = el suelo ante la puerta). Fachada en dos tramos (`B`-`K`-`A`, esquina de 10°), planta alta en voladizo `OV` = 0,5 m con su inglete `k2`, peto con `PIERS`, medianeras con `ring_walls(RING, …, [5, 6])`, patio `PATIO`, tapia de ladrillo hasta `NEXT`, acera `_apron()` y árboles `TREES`. Rótulos con `_text` y una huella de `slab(oval())`.
+- **Acera.** `_apron()` busca el tramo de calle más cercano y pone el borde exterior a (ancho + `MapData.PAVEMENT_OUT`) / 2 + 2 cm del eje: nunca sobre la cinta de acera del mapa. Va a +2 cm sobre el terreno, con bordillo. La mitad cercana a la cinta necesitó `aceras-suelos escribe` (la gente baja 6 cm junto a la cinta y quedaba 8 cm bajo mis losas).
+- **Compartidos (solo líneas insertadas).** `tools/bake_godot.py` (bloque `VET_RC` tras el de la estación, `if bid == VET_RC`, `block_list`, clave `veterinario`), `map_data.gd` (`var veterinario`, `data.get`), `world.gd` (`VeterinarioS`, `var veterinario`, «the veterinary clinic», `_build_veterinario`), `selftest.gd` (`--veterinario`, `_veterinario_checks`, llamada en la completa tras `_estacion_checks`). Avisados Sistemas y Texturas antes.
+- **Bake** (00:39 del 29/11): fuera los tres trozos del RC, entra `veterinario`; entraron también las 11 casas `ctol_*` que Texturas tenía en `calles.json`. Las `outlines` se mueven ±1 cm, como en cada bake. `godot/data/aceras_suelos.json` reescrito.
+- **Galletas.** No pongo pickup: expongo `galletas` (Vector2 del mapa, (-152.12, -213.57)). Sistemas cambió `perros.gd` `VET_SPOTS[1]`, que estaba a 67 m (junto a arroyuelo_36). Mi prueba imprime la distancia sin juzgarla.
+- **Fuera, a propósito.** Interior y flecha (no pedidos), azafrán (palabra de Luis: que nadie lo proponga), personajes, luces nuevas, plazas de aparcamiento (caen en la calzada del mapa), el nombre real y teléfonos.
+- **Pruebas.** `veterinario` 4/4; `zfight solo=veterinario.gd` exacto 0,00 (cerca 0,09 m²); `relief` 19/19; `aceras-suelos` 12/12 tras `escribe`. No he pasado la completa ni `perros` (son de Sistemas). Enseñada a Luis el 29/11; sin visto bueno. Sin commit.
+
+### Interior de la Clínica Veterinaria Matritellus y su cocker (29/11, Claude · Pretil)
+
+Luis, con dos fotos (el interior real y un perro apoyado en el mostrador): «Haz el interior de la clínica, tenemos una foto en la que se ve la puerta de entrada y el mostrador. Después solo había una pequeña sala de espera con sillas y dos puertas paralelas (cerradas). Que aparezcan las galletas para perro dentro y que en el mostrador te reciba un cocker spaniel adulto apoyado en el mostrador como si trabajase allí».
+
+- **Qué hay.** `godot/scripts/veterinario_dentro.gd`: decorado aparte en `INSIDE` (-1050, 1500), molde de `asador_dentro.gd`. +z hacia dentro, pared de la calle en z = 0, -x a tu derecha al entrar. Tienda (z 0–4,7) y sala de espera (hasta 7,9) separadas por un tabique con hueco. `veterinario.gd` lo crea al final de `build`, con `HOURS`, `open_at` (golismeo primero), `set_open` y `_process`, y el cartelito ABIERTO/CERRADO.
+- **Puerta descentrada.** La entrada está en un extremo de la pared de la calle, así que el decorado da su propia `room_at(pp)` a la cámara de `entradas.gd`: la tienda vista desde la pared lateral (si no, la cámara queda encima de tu cabeza al entrar) y la sala de espera desde el tabique.
+- **Mostrador.** Una L hecha con `ring_walls` (cuerpo, metido 3 cm) y `flat` (tapa de granito): sin caras coplanarias entre los dos brazos.
+- **Azulejos.** Con `uv1_triplanar` y `uv1_scale = 1 / metros` salían al doble de tamaño en las capturas: `_tiled` usa `2 / metros`. Medido, no razonado.
+- **El cocker.** `tools/make_cocker.py` (Blender en frío, nunca con un Godot en marcha): importa `assets/ajedrez/perro.glb`, deforma la malla en reposo (reutiliza los ayudantes de `make_perros.py`), posa por huesos en espacio de mundo y graba la acción «Mostrador» (96 fotogramas). Los pies de este esqueleto cuelgan de huesos IK sueltos: las patas traseras no se mueven (el cuerpo gira sobre la cadera y ellas giran de vuelta) y las zarpas delanteras se llevan a mano hasta el extremo del antebrazo. `COUNTER_TOP` (2,56 unidades) casa con `DOG_COUNTER` del decorado; el perro va escalado a 0,26 m/unidad y sube a un taburete de 28 cm. Tras regenerar el .glb hay que pasar `--import`.
+- **Galletas.** Expongo `dentro.galletas`; Sistemas dejó `VET_SPOTS` solo con Constitución y vende dentro por `_vet_inside()`. `veterinario.galletas` (la acera) ya no lo usa nadie.
+- **Compartidos.** `entradas.gd` (3 líneas en `shops()` tras la estación) y `selftest.gd` (solo dentro de lo mío: el último check de `_veterinario_checks` sustituido por cuatro, y vistas de dentro en `--veterinario`). Sistemas avisado antes.
+- **Fuera, a propósito.** Marcas de la foto, la persona de la foto del perro, azafrán, diálogo o ladrido del cocker (sería de Sistemas), las consultas (puertas cerradas, como pidió).
+- **Pruebas.** `veterinario` 8/8 (con la clínica cerrada a las tres: sin flecha y cartel CERRADO; las dos salas vistas desde la pared lateral); `zfight solo=veterinario_dentro.gd` y `solo=veterinario.gd` exacto 0,00; `aceras-suelos` 12/12. No he pasado la completa, `perros` ni la comprobación de caché. Enseñado a Luis; sin visto bueno. Sin commit.
+
+- **Visto bueno (29/11).** Luis: «Visto bueno», a la fachada y al interior. Sin commit: la lista de archivos la tiene Sistemas.
+
+### Acera alta en la fila de la Clínica Veterinaria (29/11, Claude · Pretil)
+
+Luis: «Miramos lo de las aceras en este lado de la calle? El otro ya está elevado si no me equivoco».
+
+- **Qué hay.** Un tramo más de acera alta (`aceras_altas.gd`), el séptimo: lado oeste del ramal sin nombre del Arroyuelo Medio, de la esquina de `matias_a67` a la casa blanca al sur de la clínica. Damero 0,5 m sobre el centro de la calle, murete de mampostería en el borde del asfalto, escalones en los dos extremos. La clínica queda subida a ese suelo.
+- **Compartidos.** `tools/bake_godot.py`, solo mi bloque `ACERAS_ALTAS`: un sexto elemento opcional por tramo (`'street'`, `'fronts'`, `'reach'`), calle sin nombre = la que pasa más cerca de los dos puntos, `_first_wall()` para medir hasta la fachada (incluye el solar de la clínica, que no está entre las casas). `aceras_altas.gd`: `_hw` pasa a `static`, `_near_edge`, `_far_edge`, `top_at()`; `on()` no cambia (lo lee `props.gd`). `veterinario.gd`: `on_high`, `ground()` propio, `_apron` no pone acera con acera alta. `selftest.gd`: solo dentro de `_veterinario_checks`.
+- **Horneado** (03:43 del 29/11, avisados Texturas y Sistemas): frente al mapa de antes solo cambian la entrada nueva de `aceras` y la casa genérica del sur de la clínica (dos tejados a dos aguas, uno plano y sus muros, +0,4–0,5 m). Las seis aceras del Arroyuelo Bajo, las casas descritas y todo lo demás, idénticos (comparado con un horneado en copia antes de tocar el mapa).
+- **`aceras_suelos.json`** regenerado (`aceras-suelos escribe`, avisado Sistemas): sobraban las 53 casillas de la acera propia de la clínica.
+- **Escalones a media fila.** El murete paraba al jugador ante la puerta de la clínica (3,86 m), así que el tramo lleva `'steps': [(-151.05, -214.76)]`: un tramo de escalones de 2,2 m que baja a la calzada entre los dos árboles (`aceras_altas.gd`, al final de `_stretch`; `flights`). Segundo horneado (04:08): solo cambia esa clave en la entrada nueva de `aceras`.
+- **Pruebas.** `veterinario` 9/9 (check nuevo: se sube andando por los escalones de cada extremo, 4 de 4, y por los de la clínica hasta su puerta), `relief` 19/19, `aceras-suelos` 12/12, `zfight solo=veterinario.gd` exacto 0,00, `zfight solo=aceras_altas.gd` exacto 0,04 m² (seis parejas diminutas en extremos de tramo; cuatro son de los tramos de antes). No he pasado la completa ni la comprobación de caché de casas.
+- **Visto bueno de Luis el 29/11** («Visto bueno», junto con las del Arroyuelo Medio). Enseñada en la hoja `guion/fotos/veterinario/07_acera_alta.jpg`. Le he dicho que en el juego el lado de enfrente no está levantado en este tramo y que en la realidad hay aparcamiento en batería entre el murete y la calzada (aquí el murete va en el borde del asfalto). Sin commit.
+
+### Aceras altas del Arroyuelo Medio (29/11, Claude · Pretil)
+
+Luis: «Crees que podrías elevar las aceras que tocan en arroyuelo medio de la misma manera que están en arroyuelo bajo?».
+
+- **Qué hay.** Cuatro tramos más de acera alta (`aceras_altas.gd`, ya 11), los que la calle real lleva sobre murete: este de Toledo a la Palma (0,40) y de la Palma a 3 m de la rampa norte de la acera de la plaza (0,45); oeste de la Oliva a la callejuela del nodo 3019 (0,40) y de ahí a 3 m del apoyo de la pasarela roja (0,40). Suelo hasta las fachadas, escalones en los extremos, ninguno a media fila (invadían el carril de los coches).
+- **Lo que se queda a ras** y por qué, y lo que es alto en la realidad y no cabe en el juego (nº 26, esquina del nº 67): en `referencias/aceras_altas/LEEME.md`, que es nuevo y recoge todo el sistema, los 11 tramos y el truco para que Street View cargue nítido.
+- **Compartidos.** `tools/bake_godot.py`, solo mi bloque `ACERAS_ALTAS`: cuatro tuplas y la opción `'deep'` (una línea). `godot/scripts/selftest.gd`: función nueva `_aceras_altas_checks()` (antes de `_veterinario_checks`) y modo `--aceras-altas` (antes del modo `--veterinario`); solo líneas insertadas, **no está en la pasada completa**. `godot/scripts/aceras_altas.gd` (mío): `_back`, el murete trasero de los tramos con `'fronts'`. `pasarela.gd`, `plaza.gd`, `props.gd`: sin tocar.
+- **Horneado** (dos, a las 05:02 y a las 05:43 del 29/11; el segundo solo quitaba los `steps` de dos tramos, pero cogió también las 13 casas `sag_*` de San Agustín norte que Texturas tenía preparadas en `tools/casas`: avisada). Por las aceras, frente al mapa de antes: `aceras` (4 entradas más) y la `base` de 11 casas descritas (`arroyuelo_18`, `_16b`, `_12`, `_p15d`, `_6`, `_45`, `_43`, `_41`, `_17`, `_15`, `palma_15`: +8 a +45 cm). Muros, tejados, contornos y todo lo demás, idénticos (comparado con un horneado en copia antes y con el mapa guardado después).
+- **Pruebas.** `aceras-altas` 4/4, `relief` 19/19, `aceras-suelos` 12/12 (sin `escribe`), `veterinario` 9/9, `zfight solo=aceras_altas.gd` exacto 0,06 m² (10 parejas). No he pasado la completa ni la comprobación de caché de casas.
+- **Visto bueno de Luis el 29/11** («Visto bueno»), a estas y a la acera de la fila de la clínica. Enseñadas en `guion/fotos/aceras_altas/01`, `02`. Le he ofrecido levantar también los dos tramos de bordillo alto del lado oeste. Sin commit.
+
+### Camino de Toledo 20, a mano (29/11, Claude · Pretil)
+
+Luis (a Texturas, al ver su hoja de la calle): «Esta casa tiene muchos detalles, se merece un esfuerzo extra aparte». Luis (a Sistemas): «Deja que pretil haga ctol_20 y lo metemos en esta release también».
+
+- **Qué hay.** `godot/scripts/ctol20.gd` (nuevo, kit de `obra.gd`) sobre las casas del mapa `ctol_20` y `ctol_20g`: cochera, patio cerrado con murete de baldosa, balaustrada, pilares y cancela, fachada de dos plantas y pared de las tres siluetas de hierro. Sin horneado, sin terraza, sin `aceras-suelos escribe`.
+- **Compartidos (solo líneas insertadas).** `world.gd`: `Ctol20S`, `var ctol20`, un paso en `build_steps()` tras el de Matías Pérez y `_build_ctol20()`. `selftest.gd`: `_ctol20_checks()` antes de `_matias_checks` y el modo `--ctol20` antes del modo `--matias`; no está en la pasada completa. `casas_calles.gd`: las entradas `ctol_20` y `ctol_20g` pasan a `["obra"]` (avisada Texturas; sus líneas de antes, en las notas compartidas).
+- **Decisiones mías, dichas a Luis.** El patio no se pisa (sólido hasta unos 2,4 m sobre la acera en el murete y la cancela; el salto contra él, sin probar). La placa negra de la cochera va sin texto. Las siluetas del molino, Don Quijote y Sancho son recortes planos como los de la casa real, un tercio más grandes; me llegaron por la nota de Texturas, no de palabra de Luis: se lo he dicho por si las quiere fuera. El cuerpo bajo del este sale de las fotos (el Catastro da dos plantas ahí).
+- **Pruebas.** `ctol20` 3/3, `zfight solo=ctol20.gd` exacto 0,00 m² y cerca 0,00 m², `aceras-suelos` 12/12. No he pasado la completa ni la caché de casas (dos casas dejan de dibujarse por `casas.gd`).
+- **Pendiente de Luis.** Visto bueno (hojas `guion/fotos/ctol_20/01`, `02`) y el sí o el no al azafrán en el buzón. Sin commit. Detalle en `referencias/ctol_20/LEEME.md`.
+
 ## Cómo mantener el registro
 
 Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio, los archivos principales, la prueba ejecutada y su resultado, y cualquier decisión o pendiente que Claude necesite conocer. Si el comportamiento cambia de cara al jugador, incluir cómo reproducirlo en el juego. Indicar las comprobaciones que queden pendientes y anotar el hash si se crea un commit.
@@ -4618,3 +4680,110 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
 - Fuga de estado entre pruebas: `_eco_checks` pone `xandro_won`; `koke.passed()` lo cuenta y `koke.tick` deja `koke_ok`; con eso `xandro.unlocked()` y Xandro llamaba en el motín. `_eco_checks` guarda/devuelve `koke_ok`, `koke_done_h`, `unlocked.kokas`; `_xandro_checks`, `eco_seen`.
 - Firmas `firma_si_/firma_no_` de `taquillera` y `cuartos`. `_camponuevo_checks` y `_taquilla_checks` con `_as_in_its_mode` en la completa. El «no mayor» del Ecoletas: el más cercano visible que no está quieto.
 - Con CRLF, `\` al final de línea es error de análisis en GDScript: no partir líneas así en selftest.gd ni loc.gd.
+
+### 28/11 · Sistemas (Claude): siete fallos tras la 0.2.10 (sin publicar)
+
+- La Kueva: los habituales bailan (`fiesta.gd` `_kueva_tick`, entradas con sway/arm/jump), Ángelus no. Música: `cuevas_dentro.gd` `LOUDER`, `K_EQ` y `K_DRIVE` más fuertes. Cámara de la escalera: `STAIRS_NEAR`.
+- Techo: `cuevas.gd` `RAIL_TOP`/`RAIL_RUN`; los lados en tramos de 1,5 m con la altura de la chapa + 1,05. Prueba: rayos a +0,6 paran y a +1,35 no; salto real por la barandilla de atrás hasta el suelo.
+- Volver al menú: orden de `quit_confirm` cambiado, `menu._row_at` por el centro más cercano, `is_inside_tree` tras `do`. Modo `volver-menu` (dos arranques: el primero hace clic y recarga, el segundo mira la portada; `Engine` meta `selftest_volver`).
+- Menú con ventana: `"window": N` en la página → `_top`, `_win_rows`, `_more_row`, `_draw_slider`, rueda del ratón. Página `dev_missions` con 14. `DEV_OTHERS` con `dev_sec_after` (koke, xandro, eco, cuartos); `_dev_side` llama a `rondas.home_all()` antes de colocarte.
+- Creador: `hud.CREATOR_ROWS` 10, `CREATOR_SIZE` 600x620; la prueba táctil cuenta las filas de más con la constante.
+
+### 29/11 · Sistemas (Claude): «Estoy atascado» y volver al menú sin recargar (sin publicar)
+
+- `rescate.gd` (Node hijo de game): `can()`, `start()`, etapas dial/call/wait/come/rope/shout/lift con su propio reloj (`speed` para pruebas), `stop()`. Llega con `G.faint_wake("-")` y `_bring_car()`. Textos `m_stuck`, `ph_calling`, `resc_who`, `resc_crew`, `resc_112`, `resc_grab`, `t_rescate`, `t_rescate_side`.
+- `game._quit_to_menu` = `_leave_game()` + `_after_intro()`; nada de `reload_current_scene`. Quien añada un sistema con estado que viva fuera de `stats`/`start_game` tiene que recogerlo en `_leave_game` (la prueba `volver-menu` compara la portada con la del arranque, `_title_print`).
+- `faint_wake(told)`, `_drop_car()`, `motin.stop()`, `hud.quiet()`. La lista de la pausa en la prueba completa lleva `m_stuck`.
+
+### Calle de San Juan de Dios, tercera tanda: 9 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `sjd_21`, `_23`, `_27d`, `_25`, `_27`, `_31`, `_33`, `_35` y `sjd_eu69` (acera norte, de oeste a este; el 27 D está al oeste del 25). Con ellas la calle está entera. El 4994506 (Maestro Guerrero 25) no da a la calle y no entra.
+- **Trucos.** `sjd_eu69` (4994703, Av. de Europa 69): `house_street` le dio su lado largo al patio (13,7 m, 10 m detrás de la línea); frente a mano en su tramo a San Juan de Dios ([757.38,-212.4]-[764.6,-214.8]) y `"lado ..."` + `"ciego"` en la ficha para el resto. Porches con verja: `arc <at> w 0.0 2.4 sq=1 gh=<alto de la verja> bd=<puerta>`. Piedra blanca: `slab`. Ladrillo pardo oscuro: `brick_dark`. Alturas: 21/25/27 6,6; 23 6,2; 27 D 6,4; 31/33/35 8,8; eu69 3,4.
+- **Horneado.** Avisado a Pretil antes y después; dos horneados (el primero devolvió tres frentes a su solar), luego 0 movidos. Frente al mapa de antes solo cambian las 9 casas y sus paredes; calles, nodos, árboles, relieve y `clr`, idénticos. Pretil avisó de un rebake suyo para la veterinaria (4094306), sin casas mías.
+- **Pruebas.** casas (9) OK con fotos, y otra vez tras los arreglos; caché de casas OK (3111 mallas, 3575 casas, 23 marcas, 1490 contornos); aceras-suelos OK (12). APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### 29/11 · Sistemas (Claude): preparar el pueblo al instalar (sin publicar)
+
+- `game.gd` `preparing` (`--preparar`): sin `actualiza.check`, y `_boot_done` sale con código 0 (2 si la caché de casas queda rota) tras imprimir `preparar: houses' cache …`.
+- `Instalador.cs` `Prepare(dir, tell)`: tras `Install`, salvo actualización con `/launch`; `PREPARE_FOR` 300 s; cualquier error se traga. `make_linux.py`: el `instalar.sh` lo lanza con `timeout 300`; `apply_update.sh` de `actualiza.gd` no (relanza el juego).
+- Medido: con la geometría de `obra.gd` apagada los sitios a mano bajan solo de 10,0 a 8,7 s: no vale la pena cachear sus mallas. Lo que queda por mirar es su cálculo propio (recortes de suelo contra el relieve) y la carga de texturas y modelos.
+
+### 29/11 · Sistemas (Claude): la carga, segunda parte (sin publicar)
+
+- `texturas.gd`: `remember()` (en `_boot_done`) escribe `user://texturas_arranque.txt` con las texturas que pidió el arranque; `warm()` (al principio de `game.gd` `_ready`) las pide en hilos con `ResourceLoader.load_threaded_request`; `tex()` las recoge con `load_threaded_get`. Mismos ficheros, mismas texturas.
+- `map_data.gd` `nearest_road`: por anillos en `_seg_grid` (hasta `RING_MAX` 25 anillos, 1 km; más lejos, la búsqueda completa), con empate a la primera de `segs` (idéntica a `_nearest_road_scan`, que se queda). Ojo: `map_data.gd` y `texturas.gd` están en la clave de la caché de casas (`lotes.gd` `CACHE_SCRIPTS`): el primer arranque tras tocarlos la reescribe.
+- Prueba `cerca`. Huella del mundo con la búsqueda vieja y la nueva: 5991 mallas iguales. Medido: todo menos las casas 18,6 → 15,3 s; el pueblo con caché 23,7 → 19,8 s.
+- Lo que queda caro en los sitios de Pretil: `paseo.gd` `_edges` (0,43 s), `plaza.gd` `_garden`, `masahorro.gd` `_park`.
+
+### 29/11 · Sistemas (Claude): Rodolfo, el cocker de la clínica (sin publicar)
+
+- Luis: «que salude ladrando al pulsar el botón de acción, da +5 de confianza y una galleta otros 5, limitado a una vez al día. Le llamaremos Rodolfo».
+- `perros.gd` `rodolfo_*`: ante el mostrador (1,4 m de `dentro.counter_front`, más cerca de él que del dispensador), «Saludar a Rodolfo» (+5, una vez por día de juego, `stats.rodolfo_hola`), luego con galletas «Darle una galleta a Rodolfo» (+5, una al día, `stats.rodolfo_galleta`); si no, solo ladra. Dos ladridos, un saltito y un corazón.
+- Confianza en `folk.gd` con id `rodolfo`; `game.gd` `folk_name()` le da nombre en la Agenda y en los avisos, `float_number_at()` pone el número sobre su cabeza. En `relaciones.json`, sin foto. No habla.
+- Prueba `perros` 16/16; captura `guion/fotos/veterinario/07_rodolfo.png`.
+
+### 29/11 · Sistemas (Claude): siete máquinas de bolas más (sin publicar)
+
+- Luis: «pon más máquinas de gacha como la del tele Kebab en varios sitios … Cambia los colores cada vez para que pegue con el ambiente. Que todas hagan lo mismo».
+- `gacha_sitios.gd` `SITES`: [sitio, dónde encontrarlo, punto en su marco (`spot`), hacia dónde mira la ranura, color, remate]. La veterinaria va por su fachada (`B`, `_ds`, `_os`) y el ferial por `AUD_C0`/`AUD_E`/`AUD_N` (11,6 m por el muro norte, 0,8 m fuera: el poyete sale 0,53 m). La de Correa va en el decorado (`correos.tienda`), capa de interiores y meta `inside`.
+- `gacha.gd`: `machine(hue, trim)`; `near()` ya no se corta dentro: cada máquina se juega solo en su lado (fuera, o dentro de su decorado).
+- Pruebas `gacha-sitios` 3/3 y `gacha`. Capturas `guion/fotos/gacha/maquina_*.png`. Si Pretil mueve una fachada o el mostrador de alguno de estos sitios, revisar su punto.
+- Visto bueno de Luis el 29/11: «Están perfectas así».
+
+### 29/11 · Sistemas (Claude): 41 figuras en las bolas (sin publicar)
+
+- `gacha.gd` `FIGURES`: fuera los sin nombre (cabra, copista, comentarista, madre del alcalde, repartidor; el alcalde y su mujer se quedan), dentro 17 únicos con nombre y Rodolfo (`_dog_figure`, `n_rodolfo` en loc.gd).
+- `gacha-fotos`: una foto de cada figura, para la página del usuario (artefacto «Colección de Matritellus»).
+
+### Camino de Toledo, primera tanda: 11 entradas (29/11, Claude · Texturas; APROBADA con la esquina `sil_5`/`ctol_2`: «Visto bueno y siguiente»)
+
+- **Qué.** `ctol_4` a `ctol_14` (pares, acera norte, t=0 al oeste) y `ctol_3` a `ctol_11` (impares, acera sur, t=0 al este), x -615..-563. Panorámicas: 26 de 2024-11 (scratchpad `ctol/panos.txt`). Quedan en esta calle, en el tramo: pares 16–32 (3696341–3696349; el 28 = 3696347 sin ficha) e impares 13, 15, 19 (3695206, 3695205, 3695203), con los datos ya bajados; y fachadas sueltas más al oeste (x -1041..-733).
+- **Trucos.** El 9 es una portada con arco (`arc .5 3.0 0.0 2.7 g=bars`, h 3,2, `floors` 2: la casa de detrás queda a esa altura). La galería del 10: `ter .02 .98 1.2 -1 6a4a30` con `bal ... nb=1` debajo. Alturas: 4/3 6,0; 6 3,4; 8/5/7/11 6,4; 10 6,6; 12 6,2; 14 3,2; 9 3,2.
+- **Horneado.** Pretil horneó a las 00:37 su veterinaria y ya llevó mis 11 casas (estaban en `calles.json`); horneé encima: frente a su mapa solo cambian paredes y alturas de las 11; la clave `veterinario` y el `clr`, idénticos. 0 frentes movidos.
+- **`sil_5` partida (a petición del usuario, 29/11).** 3696334 es una finca con dos cuerpos: la casa baja de la esquina (parte de 1 planta) y un bloque de 2 plantas al Camino de Toledo. `sil_5` lleva ahora `"only": 1` y una línea `lado`; el bloque es `ctol_2` (`floors` 2, frente [[-563.17,-389.76],[-551.68,-388.77]], h 6,4, cornisa `dientes`). Rebake avisado a Pretil: frente al mapa de antes solo cambian `sil_5` y `ctol_2` (y contornos); `veterinario` sigue. Pruebas: casas (ctol_2, sil_5, ctol_4) OK con fotos; caché de casas OK (3126 mallas, 3587 casas, 23 marcas, 1490 contornos); aceras-suelos OK (12).
+- **Pruebas.** casas (11) OK con fotos, y el 7, el 8 y el 10 otra vez tras los arreglos; caché de casas OK a la segunda (3124 mallas, 3586 casas, 23 marcas, 1490 contornos; la primera vez el tercer arranque no leyó la caché, quizá por un archivo cambiado a mitad por otra sesión: map_data.gd aparece modificado); aceras-suelos OK (12). Sin aprobar. Sin commit.
+
+### Camino de Toledo, segunda tanda: 13 entradas (29/11, Claude · Texturas; APROBADA menos el 20: «Visto bueno al resto y siguiente»)
+
+- **Qué.** Pares `ctol_16` a `ctol_32` (3696341–3696349, el 28 sin ficha) y `ctol_20g` (3696343, `only` 1: la pieza de una planta a ras de calle); impares `ctol_13`, `_15`, `_19` (3695206, 3695205, 3695203). Fotos con `ctol/wide.py` sobre las panorámicas de `ctol/panos.txt`.
+- **Trucos.** `reach` (5 en `ctol_20g`, 6 en `ctol_30`) deja fuera de la casa los trozos de la finca muy detrás de la fachada: el horneado pone la casa a la altura máxima de sus trozos y un almacén trasero cuesta arriba la subía 0,9–1,8 m (`base_from` no basta, solo mira las paredes de fachada). `ctol_20` queda 4,6 m metido tras su patio; `ciego` en `ctol_18` y `ctol_22` para que no den ventanas al patio. Alturas: 16 7,0; 18 6,2; 20 6,0; 20g 3,0; 22 3,6; 24 6,4; 26 6,8; 28 6,4; 30 3,6; 32 3,4; 13 7,0; 15 3,8; 19 3,0.
+- **Horneados.** Cuatro, avisados a Pretil antes y después (estaba ocupado; los mensajes quedaron en cola). Frente al mapa de antes solo entran las 13 casas; la clave `veterinario` sigue. 0 frentes movidos.
+- **El 20, a Pretil.** El usuario lo quiere hecho a mano («se merece un esfuerzo extra aparte»): pasado a Pretil el 29/11 con la nota `ctol_20_antes_de_pretil.md` y las fotos `ctol_20_fotos/` en las notas compartidas; `ctol_20` y `ctol_20g` sin `["obra"]` hasta que lo construya.
+- **Quedan en esta calle.** Entre el 15 y el 19, los 21 m de la finca del 17 (3695204) al Camino de Toledo: `vpa_tol17` tiene su fachada en la otra calle y este lado sale con sus ventanas de siempre (blanco abajo, ladrillo arriba); en Street View parece una tapia de bloques más baja, sin mirar a fondo. Una línea `lado` en esa casa aprobada, preguntando antes. Más al oeste, fachadas sueltas (x -1041..-733).
+- **Pruebas.** casas (12) OK con fotos, y otra vez el 20, el 20g, el 22 y el 30 tras los arreglos (la primera vez se paró por un error de compilación de otra sesión en selftest.gd/game.gd, que ya no estaba al repetir); caché de casas OK (3143 mallas, 3600 casas, 23 marcas, 1490 contornos); aceras-suelos OK (12). Sin aprobar. Sin commit.
+
+### La Calle de Magallanes: 8 entradas (29/11, Claude · Texturas)
+
+- **Qué.** Pares `mag_14` a `mag_6` (4789604, 4789603, 4789602, 4789601, 4689003; t=0 al este) e impares `mag_7`, `mag_5`, `mag_1` (4790407, 4790408, 4790706; t=0 al oeste). Panorámicas: 15 de 2024-11 (scratchpad `mag/panos.txt`; la primera, `fdyBmHl3sme2vkvl9F8Fdg`, de `tools/merkocarry/capturas.py`). Ninguna parcela es del Merkocarry ni de otro sitio a mano.
+- **Trucos.** El 12 es una tapia de almacén con `h` 3,0 aunque el Catastro dé dos plantas detrás. Alturas: 14 6,2; 12 3,0; 10 6,4; 8 6,0; 6 6,4; 7 3,8; 5 6,4; 1 6,2. El mirador del 6, `paño 0 .15 ... out=0.6` en la planta alta.
+- **Horneado.** Avisado a Pretil antes y después. Frente al mapa de antes solo entran las 8; `veterinario` sigue y `aceras` es idéntico (7). 0 frentes movidos; `mag_6` y `mag_8` salen en la lista de frentes que tocan la calzada (0,4 y 0,5 m), sin crecer.
+- **Pruebas.** casas OK (8), caché OK (3608 casas), aceras OK (12). APROBADA por el usuario el 29/11. Sin commit.
+
+### 29/11 · Sistemas (Claude): dificultades y ratos de juego en la carga (sin publicar)
+
+- Luis: «reducir un poco la dificultad baja del ajedrez y subir un poco la del tres en raya» y más ventanas para jugar al tres en raya mientras carga.
+- `ajedrez.gd` `LEVELS[0]`: noise 190, slip 0,42, among 8, margin 650 (antes 140 / 0,3 / 6 / 450). `raya.gd` `SLIP` 0,18 (antes 0,3).
+- `game.gd` `_boot_breath()`: dentro de `_setup_places_and_actors`, entre montaje y montaje (64 `await _boot_breath()` a primer nivel), si han pasado 150 ms (`BREATH_MS`) desde el último fotograma pausa el árbol un fotograma; `_boot` va en `PROCESS_MODE_ALWAYS` y `Ambience`/`Sfx`/`Controls` pasan a ALWAYS solo ese fotograma. El bucle de pasos hace `while (await st[1].call()) == true`. Con `--timing` imprime «the longest wait for the board».
+- Ojo al añadir montajes a `_setup_places_and_actors`: un `call_deferred` o un `await` dentro puede caer en un respiro, con lo que viene detrás aún sin hacer. No metas un `_boot_breath` dentro de un `if`/`for` a medio montar.
+- Medido (prueba, sin caché): espera máxima 2,8 s → 1,36 s (ahora en las aceras del suelo, `world.gd` `_ground_timed`). Pruebas `raya` 5/5, `ajedrez` 17/17. Sin commit.
+
+### 29/11 · Sistemas (Claude): MSAA y la Steam Deck (sin publicar, sin resolver)
+
+- Luis: cambiar el suavizado cierra el juego en la Steam Deck. No se reproduce en el PC con Vulkan (`run_tests.py aa-cambio [aa-pantalla] --window --driver vulkan`).
+- Arreglado de paso: `gacha.gd` `near()` usaba `get_meta("inside", null)`; con un `null` por defecto Godot escribe un error cada vez. Ojo con lo mismo en `ajedrez_humano.gd:362` y `recress.gd:652` (no son de cada fotograma).
+- Pendiente: el registro de Godot de la Deck (`~/.local/share/godot/app_userdata/Matritellus/logs/`).
+
+### La Calle de San Agustín, tramo norte: 13 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `sag_1`, `_3`, `_5`, `_7`, `_13`, `_17`, `_19`, `_sil52`, `_sil52b`, `_4`, `_12b`, `_10b`, `_10d`.
+  - RC: 4789016, 4789015, 4789014, 4789013, 4888040, 4888039, 4888045, 4789501 (dos veces), 4789502, 4787207, 4787201, 4787213; todas VJ5648N.
+  - Los frentes, con house_street.py sobre una copia (para no tocar calles.json mientras Pretil horneaba).
+  - `sag_sil52` lleva `only` 1. `sag_sil52b` (`only` 2) es la pieza de dos plantas, con el frente puesto a mano.
+  - `sag_10b` lleva el frente en la línea de la calle y `fill` [[0,2,1.5],[2,11.9,6]], porque el Catastro deja la nave 5 m detrás de su tapia.
+- **Alturas:** 1 6,2; 3 2,4; 5 8,8; 7 7,0; sil52 3,6; sil52b 5,4; 4 6,0; 13 3,8; 12b 6,2; 10b 3,4; 17 9,3; 19 9,0; 10d 3,4.
+- **Horneado.**
+  - El horneado de Pretil de las 05:43 ya cogió las 13 (avisado antes). El mío lo confirmó.
+  - Después hubo un horneado más, solo por el 10B: cambian `sag_10b` y los cantos de `sag_10d`.
+  - `veterinario` sigue y `aceras` es idéntico (11).
+  - En la lista de frentes que tocan la calzada sale `sag_1` (2,9 m²).
+- **Pruebas.** casas OK (sag_ 4/4, otra vez tras el 10B), caché OK (3621 casas, antes del arreglo del 10B), aceras OK (12, otra vez tras el 10B). Sin aprobar. Sin commit.

@@ -175,7 +175,8 @@ func _kueva_tick(dt: float) -> void:
 				n.sync()
 	if not here:
 		return
-	# the regulars: hardly there, swaying on their feet, each to a time of their own
+	# the regulars dance too, all but Ángelus (the user, 28 Nov 2026: "Abajo de Cavernas deberían bailar también, menos
+	# Ángelus"): to the beat as on the floor upstairs, but heavier -- hunched, a slow turn, an arm up now and then
 	_slow += dt
 	for e in people:
 		if e["kind"] != "kueva":
@@ -185,11 +186,16 @@ func _kueva_tick(dt: float) -> void:
 			continue
 		if G.talk_npc == n or (G.dlg != null and G.dlg.get("from") == n):
 			n.inner.rotation = Vector3.ZERO
+			n.hand_at = null
 			continue
-		var t: float = _slow * float(e["rate"]) + float(e["ph"])
-		n.h = float(e["h"]) + sin(t * 0.31) * 0.55
-		n.inner.rotation.x = 0.15 + sin(t * 0.53) * 0.06
-		n.inner.rotation.z = sin(t * 0.4) * 0.1
+		var b: float = _beat * PI + float(e["ph"])
+		n.h = float(e["h"]) + sin(b * 0.25) * float(e.get("sway", 0.4))
+		n.inner.rotation.x = 0.16 + absf(sin(b)) * 0.07                  # (the head down on every beat)
+		n.inner.rotation.z = sin(b * 0.5) * 0.09
+		n.hand_at = Vector3(0.44, 1.12 + absf(sin(b)) * 0.18, 0.1) if (bool(e.get("arm", false)) and int(_beat / 8.0) % 2 == 0) else null
+		if bool(e.get("jump", false)) and int(_beat) != int(e.get("last", 0)) and int(_beat) % 8 == 0:
+			n.hop()
+		e["last"] = int(_beat)
 		n.sync()
 
 ## the anonymous regulars of La Kueva for a night: in its places (but Ángelus's), hidden until La Kueva is
@@ -215,7 +221,8 @@ func _zombies(voices_from: int) -> void:
 		n.away = true
 		n.visible = false
 		n.sync()
-		people.append({"n": n, "kind": "kueva", "h": n.h, "ph": randf() * TAU, "rate": randf_range(0.7, 1.2)})
+		people.append({"n": n, "kind": "kueva", "h": n.h, "ph": randf() * TAU, "rate": randf_range(0.7, 1.2), "sway": randf_range(0.3, 0.6),
+			"arm": randf() < 0.5, "jump": randf() < 0.25, "last": 0})
 
 func _worker(id: String, look: Dictionary, at: Vector2):
 	var n = G._make_npc(id, look.duplicate(), "adult_m", at)

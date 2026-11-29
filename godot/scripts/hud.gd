@@ -180,8 +180,8 @@ var creator_turn_r: Array = []
 var creator_drag: TextureRect          # the mouse, dragged (keyboard and mouse only)
 var _creator_page := 0
 var creator_panel: Control             # the creator's panel itself (what a finger presses there is its buttons)
-const CREATOR_SIZE := Vector2(600, 688) # the panel, always this size (at 1280 x 720)
-const CREATOR_ROWS := 12               # as many rows as the longest page has
+const CREATOR_SIZE := Vector2(600, 620) # the panel, always this size (at 1280 x 720; 688 with twelve rows)
+const CREATOR_ROWS := 10               # rows shown at a time; a longer page scrolls (the user, 28 Nov 2026: "Salen demasiadas opciones a la vez en el creador de personaje y casi se salen de la pantalla, pondría una o dos menos cada vez"; it was 12)
 const CREATOR_ROW_H := 32
 var creator_rows: Array = []           # each row: {"box", "name", "lt", "swatch", "value", "gt", "btn_row", "btn_val", "btn_prev", "btn_next"}
 var _creator_said := ""                # what the rows say, as text (the self-test reads it)
@@ -1340,6 +1340,24 @@ func show_limit(left: float) -> void:
 
 func hide_limit() -> void:
 	limit_slot.visible = false
+
+## back to the title in the middle of a game (game.gd _leave_game): nothing of it left up
+func quiet() -> void:
+	toast_slot.visible = false
+	_toast_t = 0.0
+	timer_slot.visible = false
+	speed_slot.visible = false
+	dlg_slot.visible = false
+	set_prompt("")
+	hide_answers()
+	hide_overlay()
+	hide_story()
+	hide_limit()
+	phone(false)
+	cine(false)
+	if _card_tween != null:
+		_card_tween.kill()
+	card_box.modulate.a = 0.0
 
 func toast(text: String, dur := 3.0) -> void:
 	rt(toast_label, text)

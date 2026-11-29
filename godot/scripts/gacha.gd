@@ -22,9 +22,16 @@ const DARK := 0x8a1218
 const INK := Color("2a221c")
 const TINTS := [0xe8322a, 0xf2c230, 0x2a82d8, 0x3aa84a, 0xf07a22, 0xe85aa8, 0x8a5ad0, 0x2ab0a8]
 ## everyone who can come out of a ball: the town's people with a name of their own, more or less as they turn up
-const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "maruja", "venancio", "dolores", "genaro", "kevin", "goat",
-	"alberto", "chiki", "vip", "henry", "luis", "alcalde", "copista", "katakumba", "comentarista", "madre_alcalde",
-	"alcaldesa", "repartidor", "nino_negro", "diurno", "nocturno", "feliciano"]
+## (the user, 29 Nov 2026: the unique neighbours with a name of their own, Rodolfo the clinic's cocker too; out went those
+## with none: the goat, the girl of the copy shop, the commentator, the mayor's mother, the delivery man; the mayor and
+## his wife stay: "Ya les pondré nombres")
+const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "maruja", "venancio", "dolores", "genaro", "kevin",
+	"alberto", "chiki", "vip", "henry", "luis", "alcalde", "katakumba",
+	"alcaldesa", "nino_negro", "diurno", "nocturno", "feliciano",
+	"tomasa", "edmundo", "javi", "marciano", "maxi", "manuela", "koke", "fatima", "pili", "ezequiel", "frank", "foski", "pochi",
+	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo"]
+const DOG := "res://assets/veterinario/cocker.glb"       # Rodolfo's figure: the clinic's cocker (Pretil's model), standing on all fours
+const DOG_K := 0.34
 const THUMB := Vector2i(96, 120)        # the photo of each one on the Agenda's page
 const SEEN := 1.5                       # seconds from the ball in your hand before a press puts it all away (it bursts at 0.84)
 
@@ -59,17 +66,17 @@ func busy() -> bool:
 ## A gumball machine, its foot at the origin and its coin slot towards +z: a red foot and stand, the red box of the
 ## slot with its knob and its flap, a glass globe three quarters full of coloured balls, a red cap. (It is the one
 ## Pretil drew for the Tele Dürum, made a node of its own here so that it can shake.)
-static func machine() -> Node3D:
+static func machine(hue := RED, trim := DARK) -> Node3D:      # (its colours: the body, and the dark of its foot and caps; gacha_sitios.gd gives each its own)
 	var m := Node3D.new()
 	m.name = "MaquinaDeBolas"
 	m.add_to_group(GROUP)
 	var body := Node3D.new()
 	body.name = "body"
 	m.add_child(body)
-	body.add_child(_drum(Vector3.ZERO, 0.21, 0.17, 0.07, DARK))
-	body.add_child(_drum(Vector3(0, 0.07, 0), 0.075, 0.075, 0.52, RED))
-	body.add_child(_drum(Vector3(0, 0.59, 0), 0.19, 0.19, 0.24, RED))
-	body.add_child(_drum(Vector3(0, 0.83, 0), 0.19, 0.15, 0.05, DARK))
+	body.add_child(_drum(Vector3.ZERO, 0.21, 0.17, 0.07, trim))
+	body.add_child(_drum(Vector3(0, 0.07, 0), 0.075, 0.075, 0.52, hue))
+	body.add_child(_drum(Vector3(0, 0.59, 0), 0.19, 0.19, 0.24, hue))
+	body.add_child(_drum(Vector3(0, 0.83, 0), 0.19, 0.15, 0.05, trim))
 	body.add_child(Parts.part("box", 0xd9dde0, Vector3(0, 0.72, 0.19), Vector3(0.14, 0.13, 0.02)))     # the plate of the slot
 	body.add_child(Parts.part("box", 0x2a2a2c, Vector3(0, 0.63, 0.192), Vector3(0.1, 0.05, 0.02)))     # the flap the ball comes out of
 	var knob := Node3D.new()                     # the knob, which goes round (about its own axis, +z)
@@ -101,8 +108,8 @@ static func machine() -> Node3D:
 	globe.material_override = glass()
 	globe.position = mid
 	body.add_child(globe)
-	body.add_child(_drum(mid + Vector3(0, 0.2, 0), 0.13, 0.1, 0.06, RED))
-	body.add_child(Parts.part("ball", DARK, mid + Vector3(0, 0.29, 0), Vector3.ONE * 0.035))
+	body.add_child(_drum(mid + Vector3(0, 0.2, 0), 0.13, 0.1, 0.06, hue))
+	body.add_child(Parts.part("ball", trim, mid + Vector3(0, 0.29, 0), Vector3.ONE * 0.035))
 	return m
 
 static func _drum(foot: Vector3, r0: float, r1: float, h: float, hex: int) -> MeshInstance3D:
@@ -170,9 +177,12 @@ func front(m) -> Vector2:
 
 ## the machine you are standing at, if any (on foot, with nothing else going on)
 func near(p: Vector2):
-	if busy() or G.in_car != null or G.dlg != null or G.indoors or G.menu.visible or not (G.phase == "play" or G.phase == "free"):
+	if busy() or G.in_car != null or G.dlg != null or G.menu.visible or not (G.phase == "play" or G.phase == "free"):
 		return null
 	for m in machines():
+		var inside = m.get_meta("inside") if m.has_meta("inside") else null      # (get_meta with a null default prints an error each time; one inside a set, Correa's office: only from inside it; gacha_sitios.gd)
+		if G.indoors != (inside != null) or (inside != null and inside != G.inside_of):
+			continue
 		if (m as Node3D).is_visible_in_tree() and where(m).distance_to(p) < REACH:
 			return m
 	return null
@@ -347,6 +357,8 @@ static func short_name(id: String) -> String:
 
 ## the figure: the person as the game draws them, on a round black stand with a gilt edge
 func figure(id: String) -> Node3D:
+	if id == "rodolfo":
+		return _dog_figure()
 	var who = Chara.new()
 	who.setup(look_of(id).duplicate())
 	if id == "luis" and G != null:
@@ -359,6 +371,22 @@ func figure(id: String) -> Node3D:
 	f.add_child(Parts.part("cyl", 0xc9a227, Vector3(0, 0.1, 0), Vector3(0.52, 0.02, 0.52)))
 	body.position.y += 0.11
 	f.add_child(body)
+	return f
+
+## Rodolfo on his stand: the cocker as he is modelled, in his rest pose (on all fours), side on
+func _dog_figure() -> Node3D:
+	var f := Node3D.new()
+	f.add_child(Parts.part("cyl", 0x26262b, Vector3(0, 0.05, 0), Vector3(0.5, 0.1, 0.5)))
+	f.add_child(Parts.part("cyl", 0xc9a227, Vector3(0, 0.1, 0), Vector3(0.52, 0.02, 0.52)))
+	if ResourceLoader.exists(DOG):
+		var sc := load(DOG) as PackedScene
+		if sc != null:
+			var dog := sc.instantiate() as Node3D
+			dog.scale = Vector3.ONE * DOG_K
+			dog.rotation.y = -PI / 2.6
+			var back := Vector3(0, 0, -0.1).rotated(Vector3.UP, dog.rotation.y)      # (its origin is under its forelegs: back a little, onto the middle of the stand)
+			dog.position = Vector3(back.x, 0.11, back.z)
+			f.add_child(dog)
 	return f
 
 ## a little world to photograph a figure in: soft light all round, a stronger one from in front and to one side

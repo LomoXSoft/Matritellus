@@ -94,6 +94,254 @@ func _check(cond: bool, what: String) -> void:
 ## The newer places' checks were written for their own modes, which begin with the menu shut and the game in free play.
 ## In the full run they come while the title is up, where the action button does nothing, the lasers stand still and
 ## no gate offers anything: this gives them what their modes do, and puts the title back as it was.
+## what the title looks like behind its menu: what a game leaves about, if anything is left
+func _title_print() -> Dictionary:
+	return {"in_car": g.in_car != null, "side": g.side != null, "call": g.phone_call != null, "dlg": g.dlg != null, "cine": g.cine_lock,
+		"cam_fixed": g.cam_fixed != null, "chase": g.police.chasing, "heat": int(g.police.heat), "cops": g.police.cops.size(), "indoors": g.indoors,
+		"paused": g.paused, "money": g.money, "stats": g.stats.size(), "unlocked": g.unlocked.size(), "day": g.day_n, "weekday": g.weekday,
+		"clock": snappedf(g.clock, 0.5), "ui": g.hud.play_ui.visible, "timer": g.hud.timer_slot.visible, "speed": g.hud.speed_slot.visible,
+		"dlg_box": g.hud.dlg_slot.visible, "toast": g.hud.toast_slot.visible, "phone": g.player.phone, "rescue": g.rescate.on,
+		"paca": [snappedf(g.paca_car.p.x, 0.5), snappedf(g.paca_car.p.y, 0.5)], "you": [snappedf(g.player.p.x, 0.5), snappedf(g.player.p.y, 0.5)],
+		"riot": g.motin.stage, "queue": g.llamadas.queue.size()}
+
+## left for the title: under three seconds; then the name, "press any button", the main menu
+func _to_title_timed(why: String) -> float:
+	var t0 := Time.get_ticks_msec()
+	var waited := 0
+	while not (g.phase in ["title_in", "press"]) and waited < 400:
+		await _frames(1)
+		waited += 1
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0         # (to the title's fade up; the name and "press any button" come at their own pace)
+	while g.phase != "press" and waited < 600:
+		await _frames(2)
+		waited += 1
+	g._title_go()
+	waited = 0
+	while not (g.phase == "title" and g.menu.visible) and waited < 200:
+		await _frames(2)
+		waited += 1
+	await _frames(10)
+	_check(g.phase == "title" and g.menu.visible and g.menu.page == "main", "%s: the title as after the logo and its main menu (%.1f s to the name, phase %s, menu %s)" % [why, secs, g.phase, g.menu.page])
+	return secs
+
+func _volver_checks() -> void:
+	var before := _title_print()
+	g.menu.close()
+	g.slot = 0
+	g._end_cutscene()
+	await _frames(30)
+	# a game with things going on: money, Tía Paca's car somewhere else, a chase, a ringing phone, the helicopter on its way
+	g.money = 55
+	g.stats["selftest_volver"] = 1
+	g._save(0)
+	var c = g.paca_car
+	if g.in_car == null:
+		g._enter_car(c)
+	var r: Dictionary = MapData.nearest_road(g.player.p + Vector2(60, 60))
+	c.place(r["p"], atan2(r["u"].x, r["u"].y))
+	c.set_speed(Vector2(sin(c.h), cos(c.h)) * 5.0)
+	g.police.heat = 90.0
+	g.police.chasing = true
+	await _frames(20)
+	c.set_speed(Vector2.ZERO)
+	await _frames(20)
+	g.rescate.start()
+	await _frames(10)
+	g.side = {"id": "ham", "who": "paca", "stage": "fetch", "t": 0.0}
+	# through the pause, as you would: Salir, and a click on the top of "Volver al menú principal" (the rows overlap)
+	g._open_pause()
+	await _frames(3)
+	g._goto("quit_confirm")
+	await _frames(4)
+	var qi := -1
+	var qrect := Rect2()
+	for ch in g.menu._list.get_children():
+		if ch.has_meta("menu_i") and g.menu._items[int(ch.get_meta("menu_i"))]["text"] == Loc.t("m_quit_menu"):
+			qi = int(ch.get_meta("menu_i"))
+			qrect = (ch as Control).get_global_rect()
+	var at := Vector2(qrect.get_center().x, qrect.position.y + 6.0)      # (where the row above used to take it)
+	var hit: int = g.menu._row_at(at)
+	var stay_first: bool = String(g.menu._items[0]["text"]) == Loc.t("m_quit_stay") and String(g.menu._items[g.menu.sel]["text"]) == Loc.t("m_quit_stay")
+	_check(qi >= 0 and hit == qi and stay_first, "Salir asks first with \"Seguir jugando\" chosen, and a click on the top edge of \"Volver al menú principal\" is that row (%d, %d)" % [hit, qi])
+	var tree_n := get_tree().get_node_count()
+	var mem0 := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	var me := get_instance_id()
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = at * get_viewport().get_screen_transform().get_scale()
+	Input.parse_input_event(ev)
+	await _frames(2)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = ev.position
+	Input.parse_input_event(up)
+	await _frames(2)
+	_check(is_instance_valid(instance_from_id(me)) and is_inside_tree() and g.phase in ["title_in", "press"], "the click goes back to the title in place: the scene is not loaded again (phase %s)" % g.phase)
+	var secs: float = await _to_title_timed("back to the main menu")
+	_check(secs < 1.5, "and at once (%.2f s to the town fading up, not the half minute of a reload)" % secs)
+	var after := _title_print()
+	var diff: Array = []
+	for k in before.keys():
+		if str(before[k]) != str(after[k]):
+			diff.append("%s %s -> %s" % [k, str(before[k]), str(after[k])])
+	_check(diff.is_empty(), "nothing of the game is left about at the title: as a boot leaves it (%s)" % ("; ".join(diff) if not diff.is_empty() else "the same"))
+	print("  ..    nodes in play %d, at the title %d; memory %.0f MB -> %.0f MB" % [tree_n, get_tree().get_node_count(), mem0, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
+	# Continuar from there: the save as it was
+	g._open_mode(false)
+	await _frames(2)
+	g._continue(0)
+	await _frames(30)
+	_check(g.phase == "play" and g.money == 55 and int(g.stats.get("selftest_volver", 0)) == 1 and g.hud.play_ui.visible and not g.police.chasing and g.side == null,
+		"Continuar afterwards loads the game as it was saved (phase %s, %d €, stat %s, ui %s, chase %s, side %s)" % [g.phase, g.money, str(g.stats.get("selftest_volver")), g.hud.play_ui.visible, g.police.chasing, str(g.side)])
+	# and a new game, through the creator; and the Modo Golismeo's
+	g._quit_to_menu()
+	await _to_title_timed("back again")
+	g._open_mode(false)
+	g._new_game(1)
+	await _frames(6)
+	g._story_next()
+	for _k in range(20):
+		if g.phase == "creator":
+			break
+		g._story_next()
+		await _frames(2)
+	_check(g.phase == "creator" and g.money == 0 and g.stats.size() <= 1, "Nueva partida afterwards: the prologue, then the creator, with nothing of the old game (phase %s, %d €, %d stats)" % [g.phase, g.money, g.stats.size()])
+	g.hud.hide_creator()
+	g._end_cutscene()
+	await _frames(20)
+	_check(g.phase == "play" and g.si == 0 and g.money == 0, "and on into its first mission (step %d)" % g.si)
+	g._quit_to_menu()
+	await _to_title_timed("back once more")
+	g._open_mode(true)
+	g._new_game(2)
+	await _frames(6)
+	_check(g.chavisca and g.phase == "creator", "the Modo Golismeo's new game after it: straight to the creator (phase %s)" % g.phase)
+	g.hud.hide_creator()
+	g.chavisca = false
+	for i in [0, 1, 2]:
+		DirAccess.remove_absolute(g._slot_path(i))
+
+## "Estoy atascado": on foot, then in a car with a side job going
+func _atascado_checks() -> void:
+	g.menu.close()
+	g.slot = 0
+	g._end_cutscene()
+	await _frames(30)
+	if g.in_car != null:
+		g.in_car.set_speed(Vector2.ZERO)
+		await _frames(10)
+		g._exit_car()
+	var away: Dictionary = MapData.nearest_road(g.faint_spot() + Vector2(220, -160))
+	g.player.p = away["p"]
+	g.player.sync()
+	g.phase = "play"
+	await _frames(20)
+	g._open_pause()
+	await _frames(3)
+	var items: Array = g._menu_page("pause")["items"].map(func(it): return it["text"])
+	var at_i: int = items.find(Loc.t("m_stuck"))
+	_check(at_i >= 0 and at_i == items.find(Loc.t("m_bug")) - 1, "the pause has \"Estoy atascado\", over \"Informar de un fallo\" (%s)" % ", ".join(items))
+	await _shot("atascado_pausa")
+	var dev_was: bool = Settings.data.get("dev", false)
+	Settings.data["dev"] = true                  # (eight rows with the developer's: they fit over the foot line)
+	g.menu.open("pause")
+	await _frames(4)
+	var last_row: Rect2 = Rect2()
+	for ch in g.menu._list.get_children():
+		if ch.has_meta("menu_i"):
+			last_row = (ch as Control).get_global_rect()
+	var foot_top: float = g.menu._foot.get_global_rect().position.y
+	_check(last_row.end.y <= foot_top + 4.0, "with the developer's line too the eight rows fit over the foot line (%.0f, %.0f)" % [last_row.end.y, foot_top])
+	await _shot("atascado_pausa_dev")
+	Settings.data["dev"] = dev_was
+	g.menu.open("pause")
+	await _frames(2)
+	(g._menu_page("pause")["items"][at_i]["do"] as Callable).call()
+	await _frames(4)
+	_check(not g.paused and not g.menu.visible and g.cine_lock and g.player.phone and g.rescate.stage == "dial" and g.hud.phone_name.text == Loc.t("resc_who"),
+		"taken: out of the pause, you stand still with the phone out, ringing 112 (stage %s)" % g.rescate.stage)
+	g._open_pause()
+	await _frames(2)
+	var t_was: float = g.rescate._t
+	await _frames(40)
+	var paused_items: Array = g._menu_page("pause")["items"].map(func(it): return it["text"])
+	_check(absf(g.rescate._t - t_was) < 0.001 and not paused_items.has(Loc.t("m_stuck")), "paused meanwhile, it waits, and the line is not on the pause again")
+	g._close_pause()
+	var guard := 0
+	while g.dlg == null and guard < 300:
+		await _frames(2)
+		guard += 1
+	_check(g.dlg != null and String(g.dlg["lines"][0]) == String(Loc.t("resc_112")[0]) and g.dlg["lines"].size() == 5 and g.hud.phone_status.text == Loc.t("ph_talking"),
+		"112 picks up and gives you what for (%d lines)" % (g.dlg["lines"].size() if g.dlg != null else 0))
+	await _skip_dialog(false)
+	guard = 0
+	while g.rescate.stage != "come" and guard < 300:
+		await _frames(2)
+		guard += 1
+	var d0: float = Vector2(g.rescate._shadow.global_position.x, g.rescate._shadow.global_position.z).distance_to(g.player.p) if g.rescate._shadow != null else -1.0
+	await _frames(60)
+	var you3: Vector3 = g.player.global_position + Vector3(0, 0.8, 0)
+	var on_screen: Vector2 = g.cam.unproject_position(you3)
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var seen: bool = not g.cam.is_position_behind(you3) and Rect2(Vector2.ZERO, vp_size).grow(-40.0).has_point(on_screen)
+	var roof := get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(g.cam.global_position, you3 + Vector3(0, 0.6, 0), 1))
+	_check(seen and g.cam.global_position.y > g.player.global_position.y + 10.0, "the camera looks down on you from over the roofs (you at %s on the screen, camera %.0f m over you, %s in between)" % [str(on_screen.round()), g.cam.global_position.y - g.player.global_position.y, "something" if not roof.is_empty() else "nothing"])
+	await _shot("atascado_sombra")
+	var d1: float = Vector2(g.rescate._shadow.global_position.x, g.rescate._shadow.global_position.z).distance_to(g.player.p) if g.rescate._shadow != null else -1.0
+	_check(not g.player.phone and g.hud.phone_slot.get_theme_constant("margin_bottom") < 0 and g.cam_fixed != null and d0 > 30.0 and d1 < d0 and g.rescate._snd != null and g.rescate._snd.playing,
+		"hung up, the helicopter's shadow comes over you with its noise (%.0f m, then %.0f m; phone %s, put away %s, camera %s, noise %s)" % [d0, d1, g.player.phone, g.hud.phone_slot.get_theme_constant("margin_bottom") < 0, g.cam_fixed != null, g.rescate._snd != null and g.rescate._snd.playing])
+	guard = 0
+	while g.rescate.stage != "shout" and guard < 400:
+		await _frames(2)
+		guard += 1
+	var rope_ok: bool = g.rescate._rope != null and g.rescate._rope.global_position.y - g.rescate._rope.scale.y * 0.5 < g.player.global_position.y + 2.2
+	var shout: String = String(g.dlg["lines"][0]) if g.dlg != null else ""
+	var want: String = "niñata" if Loc.fem else "niñato"
+	_check(rope_ok and shout.contains(want) and shout.contains("agárrate") and g.dlg.get("from") == null, "a rope comes down to you, and \"%s\" from up there" % shout)
+	await _shot("atascado_cuerda")
+	await _skip_dialog(false)
+	guard = 0
+	while g.rescate.on and guard < 400:
+		await _frames(2)
+		guard += 1
+	await _frames(40)
+	var paca_d: float = g.paca_car.p.distance_to(g.player.p)
+	_check(not g.rescate.on and g.player.p.distance_to(g.faint_spot()) < 0.5 and not g.cine_lock and g.cam_fixed == null and g.rescate._shadow == null and g.rescate._rope == null
+		and paca_d < 25.0 and g.hud.toast_label.text.contains(Loc.t("t_rescate").substr(0, 12)) and g.in_car == null,
+		"black, and you are at the door of the health centre, Tía Paca's car on the street %.0f m away" % paca_d)
+	await _shot("atascado_salud")
+	# in a car, with a side job going: it is left half done, and the car you were in stays where it was
+	var r2: Dictionary = MapData.nearest_road(g.faint_spot() + Vector2(-260, 140))
+	var other = g.paca_car
+	g._enter_car(other)
+	other.place(r2["p"], atan2(r2["u"].x, r2["u"].y))
+	await _frames(20)
+	g.police.heat = 80.0
+	g.police.chasing = true
+	g._ham_start("paca")
+	await _frames(4)
+	g.rescate.start()
+	_check(g.rescate.on and g.player.phone == false and g.in_car == other, "in a car, the call goes out from the wheel")
+	g.rescate.speed = 3.0
+	guard = 0
+	while g.rescate.on and guard < 900:
+		if g.dlg != null:
+			await _skip_dialog(false)
+		await _frames(2)
+		guard += 1
+	await _frames(30)
+	_check(not g.rescate.on and g.side == null and not g.police.chasing and g.in_car == null and g.player.p.distance_to(g.faint_spot()) < 0.5 and g.hud.toast_label.text.contains(Loc.t("t_rescate_side").substr(0, 12)),
+		"the side job is dropped, no chase follows you, and you are out of the car at the health centre")
+	g.rescate.speed = 1.0
+	# Modo Golismeo: the line there too
+	g.chavisca = true
+	g.phase = "free"
+	await _frames(4)
+	_check(g._menu_page("pause")["items"].any(func(it): return it["text"] == Loc.t("m_stuck")), "in the Modo Golismeo too")
+	g.chavisca = false
+
+
 func _as_in_its_mode(check: Callable, what: String) -> void:
 	var was := {"phase": g.phase, "menu": g.menu.visible, "page": g.menu.page, "ui": g.hud.play_ui.visible, "p": g.player.p, "h": g.player.h,
 		"day": g.weekday, "clock": g.clock}
@@ -1687,6 +1935,100 @@ func _todopizza_checks() -> void:
 ## euro nothing happens; a euro gives a ball, the ball a figure (new the first time, a repeat after), and putting it away
 ## leaves the street as it was; the Agenda has a page with everyone, in black and "???" until they come out. All that it
 ## touches (money, the collection, where you stand, the phase) is put back as it was afterwards.
+## The gumball machines the user asked for round the town (29 Nov 2026: "más máquinas de gacha como la del tele Kebab en
+## varios sitios ... Cambia los colores cada vez ... Que todas hagan lo mismo"): seven, each where it was asked for, each
+## played from before it (the one in Correa's office only from inside), none sunk in a wall, each in colours of its own.
+func _gacha_sitios_checks(pictures := false) -> void:
+	var GA = g.gacha
+	var GS = preload("res://scripts/gacha_sitios.gd")
+	var want: Array = ["veterinario", "todopizza", "estacion", "kebab", "plaza", "correos", "ferial"]
+	var missing: Array = want.filter(func(k): return not GS.placed.has(k))
+	var hues := {}
+	for k in GS.placed:
+		var body: Node3D = (GS.placed[k]["m"] as Node3D).get_node("body")
+		hues[((body.get_child(1) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.to_html(false)] = true
+	_check(missing.is_empty() and GA.machines().size() == want.size() + 1 and hues.size() == want.size(),
+		"seven more machines, one at each place asked for, each of its own colour (missing %s, %d machines in all, %d colours)" % [missing, GA.machines().size(), hues.size()])
+	var p_was: Vector2 = g.player.p
+	var space: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+	var bad: Array = []
+	for k in want:
+		if not GS.placed.has(k):
+			continue
+		var e: Dictionary = GS.placed[k]
+		var m: Node3D = e["m"]
+		var inside = e["inside"]
+		g.indoors = inside != null
+		g.inside_of = inside
+		g.player.p = (e["p"] as Vector2) + (e["face"] as Vector2) * 0.9
+		g.player.sync()
+		var at = GA.near(g.player.p)
+		g.indoors = inside == null
+		g.inside_of = null
+		var wrong_side = GA.near(g.player.p)            # (outside for the one inside, inside for the others: none)
+		var q := PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.4, 1.1, 0.4)
+		q.shape = box
+		q.transform = Transform3D(m.global_basis, m.global_position + Vector3(0, 0.75, 0))
+		var own: StaticBody3D = null
+		for c in m.get_children():
+			if c is StaticBody3D:
+				own = c
+		if own != null:
+			q.exclude = [own.get_rid()]
+		var hits: Array = space.intersect_shape(q, 8)
+		var floor_y: float = MapData.foot(e["p"])
+		var ok: bool = at == m and wrong_side == null and hits.is_empty() and absf(m.global_position.y - floor_y) < 0.02
+		print("gacha-sitios: %s at %s facing %s, floor %.2f, played from before it %s, from the wrong side %s, %d solids in it" % [k, e["p"], e["face"], floor_y, at == m, wrong_side != null, hits.size()])
+		if not ok:
+			bad.append(k)
+	g.indoors = false
+	g.inside_of = null
+	_check(bad.is_empty(), "each is played from before it (and the one in Correa only from inside), none sunk in anything solid (wrong: %s)" % [bad])
+	# a euro in at one of them, the one inside Correa: the same as the Tele Dürum's
+	var e2: Dictionary = GS.placed.get("correos", {})
+	if not e2.is_empty():
+		g.indoors = true
+		g.inside_of = e2["inside"]
+		g.player.p = (e2["p"] as Vector2) + (e2["face"] as Vector2) * 0.9
+		g.player.sync()
+		g.money = 2
+		GA.force = "paca"
+		GA.play(GA.near(g.player.p))
+		var waited := 0
+		while GA.stage != "reveal" and waited < 160:
+			await _frames(1)
+			waited += 1
+		var shown: String = GA.shown_name
+		await _frames(30)
+		GA.close()
+		await _frames(2)
+		_check(shown == Loc.t("n_paca") and g.money == 1 and GA.stage == "", "a euro in at Correa's: a ball and its figure, as at the Tele Dürum (%s, %d € left)" % [shown, g.money])
+	if pictures:
+		for k in want:
+			if not GS.placed.has(k):
+				continue
+			var e: Dictionary = GS.placed[k]
+			var m: Node3D = e["m"]
+			var inside = e["inside"]
+			g.indoors = inside != null
+			g.inside_of = inside
+			var f: Vector2 = e["face"]
+			var side := Vector2(-f.y, f.x)
+			var at2: Vector2 = e["p"]
+			var near_eye: float = 2.2 if inside != null else 3.4
+			var eye: Vector2 = at2 + f * near_eye + side * 1.3
+			g.player.p = at2 + f * 1.2 - side * 1.6
+			g.player.sync()
+			await _frames(4)
+			var y: float = m.global_position.y
+			await _view_at(Vector3(eye.x, y + 1.7, eye.y), Vector3(at2.x, y + 0.9, at2.y), "gacha_" + k, 62.0)
+		g.indoors = false
+		g.inside_of = null
+	g.player.p = p_was
+	g.player.sync()
+
 func _gacha_checks() -> void:
 	var GA = g.gacha
 	var td = g.world.teledurum
@@ -1694,7 +2036,7 @@ func _gacha_checks() -> void:
 	for x in GA.machines():
 		if td != null and GA.where(x).distance_to(td.gumball) < 0.05:
 			m = x
-	var nameless: Array = GA.FIGURES.filter(func(id): return GA.look_of(id).is_empty() or Loc.t("n_" + id) == "n_" + id)
+	var nameless: Array = GA.FIGURES.filter(func(id): return (GA.look_of(id).is_empty() and id != "rodolfo") or Loc.t("n_" + id) == "n_" + id)      # (Rodolfo is a dog: his figure is the clinic's cocker)
 	_check(m != null and m.has_node("body/knob") and td.gumball_node == m and GA.FIGURES.size() >= 20 and nameless.is_empty(),
 		"the Tele Dürum's gumball machine is a machine of its own (it can shake), and each of the %d figures has a look and a name (without: %s)" % [GA.FIGURES.size(), nameless])
 	if m == null:
@@ -2138,6 +2480,22 @@ func _raya_checks(pictures := false) -> void:
 	raya._input(a_btn)
 	_check(on_free and raya.board[cell] == "X" and raya.turn == "O", "with a pad: its first button puts you on a free cell (%d) and A plays there" % cell)
 	await get_tree().create_timer(raya.THINK + 0.2).timeout
+	# while the rest of the game is paused (game.gd _boot_breath: a long step of the load stops for a frame now and then
+	# so that the board answers; the user, 29 Nov 2026): on a layer that always runs, he still answers your cross
+	var layer2 := CanvasLayer.new()
+	layer2.layer = 61
+	layer2.process_mode = Node.PROCESS_MODE_ALWAYS
+	var raya2 = R.new()
+	layer2.add_child(raya2)
+	add_child(layer2)
+	await _frames(2)
+	get_tree().paused = true
+	raya2.play(4)
+	await get_tree().create_timer(raya2.THINK + 0.2, true).timeout
+	var paused_noughts: int = raya2.board.count("O")
+	get_tree().paused = false
+	layer2.queue_free()
+	_check(raya2.board[4] == "X" and paused_noughts == 1, "with the game paused for a frame of the load, the board still plays (his noughts %d)" % paused_noughts)
 	if pictures:
 		var free_cells: Array = []
 		for i in range(9):
@@ -3783,6 +4141,291 @@ func _camponuevo_checks() -> void:
 	_check(two and in2 and arrows2 and out2 and out_south and off_wall < -0.5,
 		"a second way in by the gate on the Camino, at the top of the ground: one set, two doors (%s); in by it you stand inside that gate looking across the ground (%s), both arrows out showing (%s); out by it you are on the Camino before it (%s, its arrow %.1f m outside the wall); in by one and out by the other works too (%s)" % [two, in2, arrows2, out2, -off_wall, out_south])
 
+## The high pavements (aceras_altas.gd; the Arroyuelo Bajo's, the row of the veterinary clinic, the Arroyuelo Medio's:
+## the user, 29 November 2026): every stretch the bake brings stands over its road and never under the ground, people
+## on it stand on its floor, and you walk up on to each by the steps at both its ends and by those along it.
+func _aceras_altas_checks() -> void:
+	var AA = load("res://scripts/aceras_altas.gd")
+	var was_at: Vector2 = g.player.p
+	var n_st := 0
+	var buried := 0
+	var low := 0
+	var off_floor := 0
+	var ups := 0
+	var tried := 0
+	var worst := 0.0
+	var worst_at := ""
+	var mids := 0
+	var mid_ups := 0
+	for st in MapData.aceras:
+		n_st += 1
+		var pts: Array = st["pts"]
+		var sw: float = float(st.get("w", 7.5))
+		for q in pts:
+			var c := Vector2(float(q[0]), float(q[1]))
+			var n := Vector2(float(q[2]), float(q[3]))
+			var near: float = AA._near_edge(q, sw)
+			var far: float = AA._far_edge(q, sw)
+			var top: float = float(q[4])
+			# (a floor that stops at the fronts shows all of itself; the others go on under their houses, where the ground does as it likes)
+			if MapData.height(c + n * near) > top + 0.02 or (q.size() > 8 and MapData.height(c + n * (far - 0.6)) > top + 0.02):
+				buried += 1
+				print("  aceras-altas: ground over the floor, %s %s (%.1f, %.1f): floor %.2f, ground at the kerb %.2f, by the fronts %.2f (%.1f m out)" % [st["street"], st["side"], c.x, c.y, top, MapData.height(c + n * near), MapData.height(c + n * (far - 0.6)), far - 0.6])
+			if top - MapData.height(c - n * 0.5) < 0.2:
+				low += 1
+			var on_it: Vector2 = c + n * (near + far - 0.6) / 2.0
+			if not AA.on(on_it) or absf(MapData.foot(on_it) - top) > 0.04:
+				off_floor += 1
+		for end in [[0, 1], [pts.size() - 1, pts.size() - 2]]:
+			var eq: Array = pts[end[0]]
+			var ec := Vector2(float(eq[0]), float(eq[1]))
+			var en := Vector2(float(eq[2]), float(eq[3]))
+			var down: Vector2 = (ec - Vector2(float(pts[end[1]][0]), float(pts[end[1]][1]))).normalized()
+			var e_far: float = AA._far_edge(eq, sw) - 0.5 if eq.size() > 8 else AA._near_edge(eq, sw) + 2.4      # (what of its end shows: to the fronts, or the first metres of one that goes on under them)
+			for f in ([0.25, 0.75] if eq.size() > 8 else [0.25, 0.5]):     # (...of those: 0.6 and 1.2 m in from the kerb; a corner of a house may stand two metres from it)
+				var top_edge: Vector2 = ec + en * lerpf(AA._near_edge(eq, sw), e_far, f)
+				tried += 1
+				g.player.p = top_edge + down * 3.0
+				g.player.sync()
+				await _frames(3)
+				var left: float = await _walk_at(top_edge - down * 1.5, 4.0)
+				var up_by: float = absf(MapData.foot(g.player.p) - AA.top_at(g.player.p))
+				if AA.on(g.player.p) and up_by < 0.05 and left < 1.4:      # (up on its floor, past the top step; a lamp or a bin may stand in the way further in)
+					ups += 1
+				else:
+					print("  aceras-altas: no way up, %s %s, end at (%.1f, %.1f), %.2f across: left %.2f m short, %.2f m off its floor; stopped at (%.1f, %.1f)" % [st["street"], st["side"], ec.x, ec.y, f, left, up_by, g.player.p.x, g.player.p.y])
+					if left > worst:
+						worst = left
+						worst_at = "%s %s (%.0f, %.0f)" % [st["street"], st["side"], top_edge.x, top_edge.y]
+		for sp in st.get("steps", []):
+			var k_at := Vector2(float(sp[0]), float(sp[1]))
+			var best: Array = pts[0]
+			for q in pts:
+				if Vector2(float(q[0]), float(q[1])).distance_to(k_at) < Vector2(float(best[0]), float(best[1])).distance_to(k_at):
+					best = q
+			var bn := Vector2(float(best[2]), float(best[3]))
+			mids += 1
+			g.player.p = k_at - bn * 3.5
+			g.player.sync()
+			await _frames(3)
+			var left2: float = await _walk_at(k_at + bn * 1.5, 4.0)
+			if AA.on(g.player.p) and left2 < 1.0 and absf(MapData.foot(g.player.p) - AA.top_at(g.player.p)) < 0.05:
+				mid_ups += 1
+			else:
+				print("  aceras-altas: no way up by the steps at (%.1f, %.1f), %s %s: left %.2f m short; stopped at (%.1f, %.1f)" % [k_at.x, k_at.y, st["street"], st["side"], left2, g.player.p.x, g.player.p.y])
+	g.player.p = was_at
+	g.player.sync()
+	await _frames(2)
+	_check(n_st >= 11 and buried == 0 and low == 0, "the high pavements: %d stretches, each over its road and none under the ground (%d spots where the ground comes over the floor, %d less than 0.2 m over the road)" % [n_st, buried, low])
+	_check(off_floor == 0, "somebody on a high pavement stands on its floor, all along every stretch (%d spots where not)" % off_floor)
+	_check(ups == tried, "you walk up on to every stretch by the steps at each of its ends, near the kerb and near the fronts (%d of %d ways up%s)" % [ups, tried, "" if ups == tried else "; the worst left you %.2f m short: %s" % [worst, worst_at]])
+	_check(mid_ups == mids and mids >= 1, "and by the steps that come down to the road along a stretch (%d of %d)" % [mid_ups, mids])
+
+## The Clínica Veterinaria Matritellus (veterinario.gd), in its place: built, with the user's name on its boards; its
+## walls, its trees and the yard wall stop you; the map knows it; nothing of it on the asphalt; the pavement laid
+## before it stops where the map's own begins (no floor over another); the spot for the dog biscuits (perros.gd puts
+## them there) is on that pavement by the door, and you walk to it from the street.
+func _veterinario_checks() -> void:
+	var vt = g.world.get("veterinario")
+	if vt == null:
+		print("  the veterinary clinic: not built (a map baked without it: %s)" % MapData.veterinario.is_empty())
+		return
+	var named := 0
+	for s in vt.signs:
+		if "MATRITELLUS" in String(s).to_upper():
+			named += 1
+	_check(vt.pieces > 150 and vt.trees == 2 and vt.NAME == "Clínica Veterinaria Matritellus" and named >= 2 and "CLÍNICA VETERINARIA" in vt.signs and (vt.on_high or vt.apron.size() >= 8),
+		"the veterinary clinic is built by hand (%d pieces, %d trees before it), the user's name on its boards (%s), its pavement laid (%d corners)" % [vt.pieces, vt.trees, ", ".join(vt.signs), vt.apron.size()])
+	var space := get_tree().root.get_world_3d().direct_space_state
+	var hit := func(a: Vector2, b: Vector2) -> bool:
+		return not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a.x, vt.level + 1.3, a.y), Vector3(b.x, vt.level + 1.3, b.y), 1)).is_empty()
+	var stops := 0                                  # the front by the door, the front past the corner, a tree's trunk, the yard wall
+	var back: Vector2 = Vector2(-0.95, -0.3)
+	for ray in [[vt.door, vt.door + back * 3.0], [vt.K + Vector2(2.0, -3.0), vt.K + Vector2(-1.5, -4.0)], [vt.yard[1] + Vector2(1.0, 0.0), vt.yard[1] - Vector2(1.0, 0.0)], [vt.yard[0] + Vector2(2.0, 0.5), vt.yard[0] - Vector2(2.0, 0.5)]]:
+		if hit.call(ray[0], ray[1]):
+			stops += 1
+	var nearest := 99.0                             # (everything that stands: off the asphalt as the game lays it)
+	for p in vt.yard:
+		var dd: float = MapData.road_edge_dist(p)
+		if MapData.road_hit != null:
+			dd += MapData.road_hit.hw - MapData.fitted_hw(MapData.road_hit)
+		nearest = minf(nearest, dd)
+	var sill: float = vt.level - MapData.foot(vt.door)
+	_check(stops == 4 and (vt.outline in MapData.outlines) and nearest > 0.2 and absf(sill) < 0.05,
+		"its front, a tree and the yard wall stop you (%d of 4); the map knows it (%s); nothing that stands on the asphalt (the nearest %.2f m off it); its floor at the ground before its door (%.2f m)" % [stops, vt.outline in MapData.outlines, nearest, sill])
+	# the pavement before it: never over the map's own, which ends (the street's width + PAVEMENT_OUT) / 2 from the street's middle
+	var over := 0
+	var least := 99.0
+	for p in vt.apron:
+		for sg in MapData.segs:
+			if int(sg.road["k"]) != 0:
+				continue
+			var off: float = MapData.seg_point(sg, p).distance_to(p) - (float(sg.road["w"]) + MapData.PAVEMENT_OUT) / 2.0
+			least = minf(least, off)
+			if off < -0.001:
+				over += 1
+	if vt.on_high:                                  # (on the row's high pavement, aceras_altas.gd: that is its pavement, and it lays none of its own under it)
+		var road_at: Vector2 = vt.door + vt._os * 6.0
+		var rise: float = MapData.foot(vt.door) - MapData.height(road_at)
+		_check(vt.edge == 0.0 and load("res://scripts/aceras_altas.gd").on(vt.door) and rise > 0.35 and rise < 1.0 and absf(MapData.foot(vt.door + vt._os * 2.0) - vt.level) < 0.08,
+			"it stands on the row's high pavement and lays none of its own under it: the floor before its door is %.2f m over the road, and level with its own floor two metres out (%.2f m)" % [rise, MapData.foot(vt.door + vt._os * 2.0) - vt.level])
+		# up on to it from the road: by the steps at each of its ends, near the kerb and near the fronts; and whether its
+		# wall lets you up straight before the clinic's door (it does not: the way to the door is by the steps)
+		var AA = load("res://scripts/aceras_altas.gd")
+		var st: Dictionary = {}
+		var st_d := 1e9
+		for one in MapData.aceras:
+			for pq in one["pts"]:
+				var dq: float = Vector2(float(pq[0]), float(pq[1])).distance_to(vt.door)
+				if dq < st_d:
+					st_d = dq
+					st = one
+		var spts: Array = st["pts"]
+		var sw: float = float(st.get("w", 7.5))
+		var was_at: Vector2 = g.player.p
+		var ups := 0
+		var tried := 0
+		var worst := 0.0
+		for end in [[0, 1], [spts.size() - 1, spts.size() - 2]]:
+			var eq: Array = spts[end[0]]
+			var ec := Vector2(float(eq[0]), float(eq[1]))
+			var en := Vector2(float(eq[2]), float(eq[3]))
+			var down: Vector2 = (ec - Vector2(float(spts[end[1]][0]), float(spts[end[1]][1]))).normalized()
+			for f in [0.2, 0.8]:
+				var top_edge: Vector2 = ec + en * lerpf(AA._near_edge(eq, sw), AA._far_edge(eq, sw) - 0.5, f)
+				tried += 1
+				g.player.p = top_edge + down * 3.0
+				g.player.sync()
+				await _frames(4)
+				var left: float = await _walk_at(top_edge - down * 1.5, 5.0)
+				var up_by: float = absf(MapData.foot(g.player.p) - AA.top_at(g.player.p))
+				worst = maxf(worst, left)
+				if left < 0.5 and up_by < 0.05:
+					ups += 1
+		g.player.p = vt.door + vt._os * 6.5             # on the asphalt, straight before the door: its wall stops you...
+		g.player.sync()
+		await _frames(4)
+		var short: float = await _walk_at(vt.door, 4.0)
+		var by_steps: Vector2 = vt.B + vt._ds * 3.2     # ...and the steps between its two trees take you up, and on to its door
+		g.player.p = by_steps + vt._os * 7.5
+		g.player.sync()
+		await _frames(4)
+		var on_top: float = await _walk_at(by_steps + vt._os * 2.6, 5.0)
+		var rose: float = absf(MapData.foot(g.player.p) - AA.top_at(g.player.p))
+		await _walk_at(vt.B + vt._ds * 2.6 + vt._os * 1.1, 4.0)
+		var at_door: float = await _walk_at(vt.door, 4.0)
+		g.player.p = was_at
+		g.player.sync()
+		await _frames(2)
+		_check(ups == tried and short > 1.0 and on_top < 0.5 and rose < 0.05 and at_door < 0.5,
+			"you walk up on to it from the road by the steps at each end, near the kerb and near the fronts (%d of %d ways up; the furthest you are left from where you were going %.2f m); straight before the clinic's door its wall stops you (%.2f m short), and the steps between its two trees take you up (%.2f m from their top, on its floor to %.2f m) and on to its door (%.2f m)" % [ups, tried, worst, short, on_top, rose, at_door])
+	else:
+		_check(over == 0 and least < 0.1 and vt.edge > 3.0,
+			"the pavement laid before it stops where the map's own begins: no corner of it over the map's (%d over; the nearest %.2f m beyond its edge, which is %.2f m from the street's middle)" % [over, least, vt.edge])
+	# its hours (the real ones) and the way in: the green arrow before its door, on its own pavement, out of every solid
+	# (the user, 29 Nov 2026: "Haz el interior de la clínica ... Que aparezcan las galletas para perro dentro y que en el
+	# mostrador te reciba un cocker spaniel adulto apoyado en el mostrador como si trabajase allí")
+	var d = vt.get("dentro")
+	if d == null:
+		_check(false, "the veterinary clinic has its inside")
+		return
+	var day0: int = int(g.weekday)
+	var clock0: float = float(g.clock)
+	g.weekday = 0
+	g.set_time(11.0)
+	await _frames(4)
+	var hours: bool = vt.golismeo() or (vt.open_at(0, 11.0) and not vt.open_at(0, 15.0) and vt.open_at(4, 18.0) and not vt.open_at(4, 21.0) and vt.open_at(5, 12.0)
+		and not vt.open_at(5, 18.0) and not vt.open_at(6, 11.0))
+	var arrow: Vector2 = g.entradas.spot(d, false)
+	var probe := PhysicsPointQueryParameters3D.new()
+	probe.position = Vector3(arrow.x, MapData.foot(arrow) + 0.9, arrow.y)
+	probe.collision_mask = 1
+	var arrow_in: int = space.intersect_point(probe, 4).size()
+	var on_apron: bool = Geometry2D.is_point_in_polygon(arrow, vt.apron)
+	_check(hours and vt.is_open and d.open and g.entradas.is_shop(d) and on_apron and arrow_in == 0 and d.door_out.distance_to(vt.door) < 1.7,
+		"it keeps its hours (weekday mornings and evenings, Saturday mornings, shut on Sundays: %s; a Monday at 11 it is open: %s) and has its green arrow (%s) before its door, on its pavement (%s), out of every solid (%d)" % [hours, vt.is_open and d.open, g.entradas.is_shop(d), on_apron, arrow_in])
+	g.set_time(15.0)                                # ...and at three in the afternoon it is shut: no arrow, the card on its door turned
+	await _frames(8)
+	var mark = g.entradas.mark_of(d, false)
+	var shut_ok: bool = vt.golismeo() or (not vt.is_open and not d.open and (mark == null or not mark.visible) and vt._cerrado.visible and not vt._abierto.visible)
+	g.set_time(11.0)
+	await _frames(8)
+	var open_ok: bool = vt.is_open and d.open and vt._abierto.visible and not vt._cerrado.visible
+	_check(shut_ok and open_ok, "shut at three in the afternoon there is no way in and the card on its door reads CERRADO (%s); open again at eleven, it reads ABIERTO (%s)" % [shut_ok, open_ok])
+	# its inside: a set of its own, closed all round, the shop and the waiting room
+	var far: float = (MapData.nearest_road(d.INSIDE, true)["p"] as Vector2).distance_to(d.INSIDE)
+	var from := Vector3(d.in_spawn.x, d.level + 1.0, d.in_spawn.y)
+	var walled := true
+	for to in [Vector3(3, 0, 0), Vector3(-6, 0, 0), Vector3(0, 0, -4), Vector3(0, 0, 9), Vector3(0, 5, 0)]:
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + to, 1)).is_empty():
+			walled = false
+	var level_floor := true
+	for sp in [Vector2(1.2, 1.5), Vector2(-1.0, 3.9), Vector2(0.0, 5.2), Vector2(-1.0, 7.3)]:
+		if absf(MapData.foot(d.INSIDE + sp) - d.level) > 0.01:
+			level_floor = false
+	var others := true
+	for other in g.entradas.shops():
+		if other != d and other.get("INSIDE") != null and (other.INSIDE as Vector2).distance_to(d.INSIDE) < 150.0:
+			others = false
+	var words := 0
+	for wd in ["MATRITELLUS", "SALA DE ESPERA", "CONSULTA 1", "CONSULTA 2", "GALLETAS", "PARA PERROS"]:
+		if wd in d.signs:
+			words += 1
+	_check(d.pieces > 150 and d.seats == 6 and d.doors == 2 and words == 6 and far > 200.0 and walled and level_floor and others,
+		"its inside is a set of its own far from the town (%d pieces; %.0f m from any street, no other set near: %s), closed all round (%s), its floor level (%s): the shop and, past it, the waiting room with %d chairs and the %d shut doors of the consulting rooms; the words on its walls (%s)" % [d.pieces, far, others, walled, level_floor, d.seats, d.doors, ", ".join(d.signs)])
+	# the cocker at the counter: reared up on its stool, its forelegs on the granite, its head over them, moving
+	var dg = d.get("dog")
+	var head := -9.0
+	var paw := -9.0
+	var playing := false
+	var behind := false
+	if dg != null and is_instance_valid(dg):
+		var ap = d._player_of(dg)
+		playing = ap != null and ap.is_playing() and String(ap.current_animation) == "Mostrador"
+		var stack: Array = [dg]
+		while not stack.is_empty():
+			var nd = stack.pop_back()
+			if nd is Skeleton3D:
+				var sk := nd as Skeleton3D
+				var hb := sk.find_bone("Head")
+				if hb >= 0:
+					var hp: Vector3 = sk.global_transform * sk.get_bone_global_pose(hb).origin
+					head = hp.y - d.level
+					behind = hp.x - d.INSIDE.x < d.A_X[1] and hp.x - d.INSIDE.x > d.A_X[0] - 0.5
+				for bn in ["IKFrontLeg.L", "IKFrontLeg_L"]:
+					var pb := sk.find_bone(bn)
+					if pb >= 0:
+						paw = (sk.global_transform * sk.get_bone_global_pose(pb).origin).y - d.level
+			for kid in nd.get_children():
+				stack.append(kid)
+	_check(playing and head > d.TOP + 0.15 and head < d.TOP + 0.8 and absf(paw - d.TOP) < 0.16 and behind and d.cocker_spot.distance_to(d.INSIDE + Vector2(d.A_X[0] - 0.3, d.DOG_Z)) < 0.01,
+		"the cocker is at the counter as if it worked there: reared up on its stool behind it (%s), its paws on the granite (%.2f m up, the counter's top at %.2f), its head %.2f m up; its head and its tail move (%s)" % [behind, paw, d.TOP, head, playing])
+	# in by the door; the counter stands between you and the dog; round to the biscuits on the counter, through to the waiting room, and out
+	var was: Vector2 = g.player.p
+	g.player.p = d.door_out
+	await _frames(4)
+	g._use_door(true, d)
+	await _frames(6)
+	var went_in: bool = g.indoors and g.inside_of == d and g.player.p.distance_to(d.in_spawn) < 0.5
+	await _walk_at(d.cocker_spot, 3.0)
+	var kept: float = g.player.p.x - (d.INSIDE.x + d.A_X[1])
+	g.player.p = d.in_spawn
+	await _frames(4)
+	await _walk_at(d.INSIDE + Vector2(1.2, 3.95), 6.0)
+	var to_bins: float = await _walk_at(d.galletas, 6.0)
+	var shop_room: Dictionary = d.room_at(g.player.p)
+	await _walk_at(d.INSIDE + Vector2(-0.9, 5.2), 6.0)
+	var to_doors: float = await _walk_at(d.INSIDE + Vector2(-1.05, 7.3), 6.0)
+	var wait_room: Dictionary = d.room_at(g.player.p)
+	g._use_door(false, d)
+	await _frames(6)
+	var out_ok: bool = not g.indoors and g.player.p.distance_to(d.out_spawn) < 0.6
+	_check(went_in and kept > 0.15 and to_bins < 0.5 and to_doors < 0.5 and (shop_room["o"] as Vector2).distance_to(wait_room["o"] as Vector2) > 1.0 and out_ok,
+		"you go in by its door (%s); the counter keeps you from the dog (%.2f m short of its edge); you walk round to the biscuits on the counter (%.2f m from the spot before them), through to the waiting room and up to its doors (%.2f m), the camera's room changing on the way (%s), and out again (%s)" % [went_in, kept, to_bins, to_doors, (shop_room["o"] as Vector2).distance_to(wait_room["o"] as Vector2) > 1.0, out_ok])
+	g.player.p = was
+	g.weekday = day0
+	g.set_time(clock0)
+
 ## The bus station (estacion.gd), walked under and round in its place, and the park behind it (estacion_parque.gd):
 ## built; the building stops you and the platform under the roof does not; the map knows the building; nothing of
 ## either on the asphalt; you walk across under the crossing's roof and round the east end on to the platform; the
@@ -5076,6 +5719,45 @@ func _sopiss_checks() -> void:
 	await _frames(2)
 	_check(good and rule and nearest > 0.0 and hidden, "its lamps and the card on its door follow whether it is open (%s); open Monday to Friday 9-14 and 17-20 (%s); nothing of it on the asphalt (the nearest %.2f m); a saffron flower hidden by the flats' door (%s)" % [good, rule, nearest, hidden])
 	_check(shines and plain and by_clock, "the script name over the avenue is blue paint by day (%s) and a yellow neon by night, with its light on the wall (%s); it comes on and goes off with the sky (%s)" % [plain, shines, by_clock])
+
+## The white house with blue trim of the Camino de Toledo (ctol20.gd; the user, 29 November 2026): built by hand on its
+## two houses of the map, with its garage, its yard behind a wall with a balustrade and its three iron figures; the
+## yard's wall and gate keep you out, and nothing of it stands on the asphalt.
+func _ctol20_checks() -> void:
+	var cp = g.world.get("ctol20")
+	if cp == null:
+		print("  the house of the Camino de Toledo: not in this map")
+		return
+	var lines = preload("res://scripts/casas_calles.gd").HOUSES
+	var drawn := false
+	for id in ["ctol_20", "ctol_20g"]:
+		var line = lines.get(id, [])
+		if not (line is Array and line.size() > 0 and String(line[0]) == "obra"):      # (casas.gd leaves them to ctol20.gd)
+			drawn = true
+	_check(cp.pieces > 400 and cp.openings >= 9 and cp.balusters >= 20 and cp.figures == 3 and not drawn, "the house of the Camino de Toledo is built by hand (%d pieces, %d openings, %d balusters, %d iron figures; casas.gd draws it too: %s)" % [cp.pieces, cp.openings, cp.balusters, cp.figures, drawn])
+	var space := get_tree().root.get_world_3d().direct_space_state
+	var a: Vector2 = cp.door
+	var b: Vector2 = a + (a - cp.spot(cp.gate_mid, 2.0)).normalized() * -3.0
+	var stops := 0
+	for hgt in [0.5, 1.2, 1.9]:
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a.x, MapData.height(a) + hgt, a.y), Vector3(b.x, MapData.height(a) + hgt, b.y), 1)).is_empty():
+			stops += 1
+	var nearest := 99.0
+	for p in cp.yard:
+		var d: float = MapData.road_edge_dist(p)
+		if MapData.road_hit != null:
+			d += MapData.road_hit.hw - MapData.fitted_hw(MapData.road_hit)
+		nearest = minf(nearest, d)
+	_check(stops == 3 and nearest > 0.0, "its yard's wall and gate stop you (%d of 3 heights), nothing of it on the asphalt (the nearest %.2f m)" % [stops, nearest])
+	var was_at: Vector2 = g.player.p
+	g.player.p = a
+	g.player.sync()
+	await _frames(3)
+	var left: float = await _walk_at(b, 3.0)
+	_check(left > 1.5 and absf(MapData.foot(g.player.p) - MapData.height(g.player.p)) < 0.3, "walking at its gate leaves you on the pavement (%.2f m short of the yard)" % left)
+	g.player.p = was_at
+	g.player.sync()
+	await _frames(2)
 
 ## The house of the Calle de Matías Pérez (matias.gd): on its house of the map, which casas.gd no longer draws (handed
 ## over as "obra"); its front stops you; nothing of it on the asphalt.
@@ -8009,11 +8691,14 @@ func _cuevas_checks() -> void:
 				print("  cuevas, roof: at %s the floor is %.2f m up, the sheets %.2f" % [str(cv_rv), MapData.foot(cv.P(cv_rv.x, cv_rv.y)) - cv_rl, float(cv.roof_y(cv_rv.y))])
 		var cv_rails := 0
 		var cv_blind := 0
-		for cv_tw in [[Vector2(16.0, -5.0), Vector2(16.0, 1.0), 4.6], [Vector2(20.0, -19.0), Vector2(20.0, -24.5), 4.6], [Vector2(8.0, -8.0), Vector2(3.5, -8.0), 5.4], [Vector2(37.0, -8.0), Vector2(42.5, -8.0), 5.4]]:
+		var cv_over := 0                         # (as high as the handrail and no higher: a jump held all the way takes you over)
+		for cv_tw in [[Vector2(16.0, -5.0), Vector2(16.0, 1.0), 4.1], [Vector2(20.0, -19.0), Vector2(20.0, -24.5), 4.1], [Vector2(8.0, -8.0), Vector2(3.5, -8.0), 5.1], [Vector2(37.0, -8.0), Vector2(42.5, -8.0), 5.1]]:
 			if cv_roof_ray.call(cv_tw[0], cv_tw[1], cv_tw[2], 16):
 				cv_rails += 1
 			if not cv_roof_ray.call(cv_tw[0], cv_tw[1], cv_tw[2], 1):
 				cv_blind += 1
+			if not cv_roof_ray.call(cv_tw[0], cv_tw[1], float(cv_tw[2]) + 0.75, 16):
+				cv_over += 1
 		var cv_things := 0
 		var cv_thing_list: Array = [[Vector2(8.0, -15.0), Vector2(11.5, -15.0), 5.6], [Vector2(10.0, -7.0), Vector2(10.0, -2.0), 4.6], [Vector2(24.0, -16.5), Vector2(27.5, -16.5), 5.5],
 			[Vector2(33.0, -19.5), Vector2(36.0, -19.5), 5.0], [Vector2(18.0, -8.5), Vector2(18.0, -11.6), 5.6], [Vector2(28.0, -8.0), Vector2(28.0, -3.0), 5.0]]
@@ -8036,9 +8721,27 @@ func _cuevas_checks() -> void:
 		await _frames(5)
 		var cv_stay_b: float = await _walk_at(cv.P(20.0, -30.0), 3.0)
 		cv_stay = cv_stay and bool(cv.on_roof(g.player.p)) and cv_stay_b > 6.0
-		_check(cv_spots == cv_spot_list.size() and cv_rails == 4 and cv_blind == 4 and cv_things == cv_thing_list.size() and cv_open_top and cv_stay,
-			"its roof is walked on, both slopes (%d of %d spots at the height of the sheets); its four edges stop you (%d of 4) and the camera does not see them (%d of 4); the hut, the air conditioners, the big unit, the tank, a vent and the hoarding stop you (%d of %d); walking at the street and at the back you stay up there (%.1f and %.1f m short)" % [
-				cv_spots, cv_spot_list.size(), cv_rails, cv_blind, cv_things, cv_thing_list.size(), cv_stay_f, cv_stay_b])
+		_check(cv_spots == cv_spot_list.size() and cv_rails == 4 and cv_blind == 4 and cv_things == cv_thing_list.size() and cv_open_top and cv_stay and cv_over == 4,
+			"its roof is walked on, both slopes (%d of %d spots at the height of the sheets); its four edges stop you (%d of 4) as high as the handrail and no higher (%d of 4) and the camera does not see them (%d of 4); the hut, the air conditioners, the big unit, the tank, a vent and the hoarding stop you (%d of %d); walking at the street and at the back you stay up there (%.1f and %.1f m short)" % [
+				cv_spots, cv_spot_list.size(), cv_rails, cv_over, cv_blind, cv_things, cv_thing_list.size(), cv_stay_f, cv_stay_b])
+		# a jump held all the way at the side's handrail takes you over it and down to the ground (the user, 28 Nov 2026)
+		print("  cuevas, roof: the ground beyond its edges, over the hall's floor: south %.2f, north %.2f, back %.2f" % [MapData.foot(cv.P(float(cv.XS) + 4.0, -8.0)) - cv_rl,
+			MapData.foot(cv.P(float(cv.X0) - 4.0, -8.0)) - cv_rl, MapData.foot(cv.P(20.0, float(cv.BACK) - 4.0)) - cv_rl])
+		g.player.p = cv.P(20.0, float(cv.BACK) + 1.2)
+		g.player.sync()
+		await _frames(5)
+		var cv_side: Vector2 = cv.P(20.0, float(cv.BACK) - 4.0)
+		g.player.hop()
+		g.player.hop_k = 1.0
+		var cv_side_d: float = await _walk_at(cv_side, 3.0)
+		for cv_k in range(90):                    # (down: wait for the feet to land)
+			await get_tree().physics_frame
+		var cv_landed: bool = not bool(cv.on_roof(g.player.p)) and absf((g.player as Node3D).global_position.y - MapData.foot(g.player.p)) < 0.3 and MapData.foot(g.player.p) < cv_rl + 1.0
+		_check(cv_landed, "at the back's handrail a jump held all the way takes you over it and down to the ground (%.1f m short of the field, %.2f m over the hall's floor, on the roof %s)" % [
+			cv_side_d, (g.player as Node3D).global_position.y - cv_rl, str(cv.on_roof(g.player.p))])
+		g.player.p = cv.P(16.0, -6.0)
+		g.player.sync()
+		await _frames(5)
 		# down in the street its arrow is not there; back on the roof it is, and by it you are in the hall again
 		g.player.p = cv_arrow
 		g.player.sync()
@@ -9449,7 +10152,7 @@ func _mayhem_checks() -> void:
 		"the pause stops the world: the car stays where it was (%.2f m) and the music and the engine wait" % c.global_position.distance_to(held_at))
 	var pause_items: Array = g._menu_page("pause")["items"].map(func(it): return it["text"])
 	var qc: Dictionary = g._menu_page("quit_confirm")
-	_check(g.paused and g.menu.visible and pause_items == [Loc.t("m_resume"), Loc.t("m_log"), Loc.t("m_save"), Loc.t("m_settings"), Loc.t("m_bug"), Loc.t("m_quit")] and qc["sub"] == Loc.t("m_quit_confirm"), "pause menu: Resume, Log, Save, Settings, Report a bug, Quit (with confirmation)")
+	_check(g.paused and g.menu.visible and pause_items == [Loc.t("m_resume"), Loc.t("m_log"), Loc.t("m_save"), Loc.t("m_settings"), Loc.t("m_stuck"), Loc.t("m_bug"), Loc.t("m_quit")] and qc["sub"] == Loc.t("m_quit_confirm"), "pause menu: Resume, Log, Save, Settings, I'm stuck, Report a bug, Quit (with confirmation) (%s)" % ", ".join(pause_items))
 	g.money = 77
 	g._pause_save()
 	_check(int(g._load_slot(g.slot)["money"]) == 77, "Save writes the slot")
@@ -11681,6 +12384,139 @@ func _perros_frases_checks() -> void:
 	_check(g.stats.get("conducidos", []) == ["z15"], "the first drive of each make has its line, once (the Kokas' Z15 is a Z15)")
 	g.stats = keep
 
+## The edges' smoothing (Settings "aa": off, MSAA 2x, 4x) changed with the town up, again and again, with every way of
+## drawing the 3D at its size (bilinear, FSR 1, FSR 2; full size and smaller; the dynamic one; the 90s filter), with
+## the pause menu open as when it is changed by hand. The user, 29 Nov 2026: "Cambiar SMAA/MSAA hace crashear el juego
+## en Steam machine". Each change is printed before it is made: if it dies, the log says at which.
+func _aa_cambio_checks() -> void:
+	var keep: Dictionary = Settings.data.duplicate()
+	var vp: Viewport = g.get_viewport()
+	g._open_pause()
+	g.menu.open("graphics")
+	await _frames(10)
+	var n := 0
+	var wrong: Array = []
+	for combo in [[0, 4, false, 0], [1, 4, false, 0], [2, 4, false, 0], [1, 2, false, 0], [1, 4, true, 0], [2, 2, true, 0], [0, 4, false, 1]]:
+		Settings.data["upscale"] = combo[0]
+		Settings.data["scale"] = combo[1]
+		Settings.data["dynres"] = combo[2]
+		Settings.data["filtro"] = combo[3]
+		for aa in [0, 1, 2, 1, 0, 2, 0]:
+			print("aa-cambio: upscale %d scale %d dynres %s filter %d -> aa %d" % [combo[0], combo[1], combo[2], combo[3], aa])
+			Settings.data["aa"] = aa
+			Settings.apply()
+			await _frames(6)
+			n += 1
+			var want: int = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][aa]
+			if int(vp.msaa_3d) != want and not g.FiltrosS.small(int(combo[3])):
+				wrong.append("%s aa %d: %d" % [combo, aa, vp.msaa_3d])
+	# as the Steam Machine's game mode does it (settings.gd apply() under gamescope: full screen and vsync set again at
+	# each change), and one change a frame, as when the stick is held on the row
+	var full: bool = OS.get_cmdline_user_args().has("--aa-pantalla")
+	for k in 40:
+		var aa: int = [0, 1, 2, 1][k % 4]
+		print("aa-cambio: every frame%s -> aa %d" % [" with the full screen" if full else "", aa])
+		Settings.data["aa"] = aa
+		Settings.apply()
+		if full:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		await _frames(1)
+		n += 1
+	if full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	g._close_pause()
+	await _frames(30)                               # (and the town drawn with it a while, out of the menu)
+	_check(wrong.is_empty(), "the smoothing changed %d times with the game up, every way of scaling, and still drawing (%s)" % [n, wrong])
+	for k in keep:
+		Settings.data[k] = keep[k]
+	Settings.apply()
+	await _frames(6)
+
+## Rodolfo, the clinic's cocker (the user, 29 Nov 2026: "que salude ladrando al pulsar el botón de acción, da +5 de
+## confianza y una galleta otros 5, limitado a una vez al día. Le llamaremos Rodolfo")
+func _rodolfo_checks(inside, pictures := false) -> void:
+	var P = g.perros
+	var was_p: Vector2 = g.player.p
+	var was_day: int = g.day_n
+	var inv0: int = int(g.stats.get("inv", {}).get(P.BISCUIT_ID, 0))
+	g.stats.erase("rodolfo_hola")
+	g.stats.erase("rodolfo_galleta")
+	g.indoors = true
+	g.inside_of = inside
+	g.player.p = inside.galletas + Vector2(0.4, 0.0)
+	var at_bins: bool = P.rodolfo_near()
+	var buys_bins: bool = P.can_buy()
+	g.player.p = inside.counter_front
+	g.player.sync()
+	var near: bool = P.rodolfo_near()
+	var buys_there: bool = P.can_buy()
+	var head = P.rodolfo_head()
+	var head_ok: bool = head != null and (head as Vector3).y > inside.global_position.y + 0.95 and Vector2((head as Vector3).x, (head as Vector3).z).distance_to(inside.cocker_spot) < 1.0
+	_check(near and not at_bins and buys_bins and not buys_there and head_ok,
+		"Rodolfo is by the counter's front and not at the biscuits' stand (by him %s, at the stand %s, buys there %s/%s, head %s)" % [near, at_bins, buys_bins, buys_there, head])
+	var t0: int = g.folk.trust(P.RODOLFO)
+	var said: Array = []
+	var trust: Array = []
+	var asked: Array = []
+	for k in 4:
+		asked.append(P.rodolfo_prompt())
+		P._rod_t = 0
+		said.append(P.rodolfo_act())
+		trust.append(g.folk.trust(P.RODOLFO) - t0)
+	var inv1: int = int(g.stats.get("inv", {}).get(P.BISCUIT_ID, 0))
+	_check(said == ["hello", "biscuit", "bark", "bark"] and trust == [5, 10, 10, 10] and inv1 == inv0 - 1
+			and asked[0] == Loc.t("p_rodolfo_hola") and asked[1] == Loc.t("p_rodolfo_galleta") and asked[2] == Loc.t("p_rodolfo_hola"),
+		"Rodolfo: hello +5, a biscuit +5, then only barks the same day (%s, trust %s, biscuits %d -> %d)" % [said, trust, inv0, inv1])
+	P._rod_t = 0
+	var spam: String = P.rodolfo_act()
+	var spam2: String = P.rodolfo_act()                      # (straight after: one bark at a time)
+	g.day_n = was_day + 1
+	var next: Array = []
+	for k in 2:
+		P._rod_t = 0
+		next.append(P.rodolfo_act())
+	var t2: int = g.folk.trust(P.RODOLFO) - t0
+	# no biscuits on you: the hello, and then only barks
+	g.day_n = was_day + 2
+	var have: int = int(g.stats.get("inv", {}).get(P.BISCUIT_ID, 0))
+	if g.inventario != null:
+		g.inventario.remove_item(P.BISCUIT_ID, have)
+	else:
+		g.stats["inv"].erase(P.BISCUIT_ID)
+	var bare: Array = []
+	for k in 2:
+		P._rod_t = 0
+		bare.append(P.rodolfo_act())
+	var t3: int = g.folk.trust(P.RODOLFO) - t0
+	_check(spam == "bark" and spam2 == "" and next == ["hello", "biscuit"] and t2 == 20 and bare == ["hello", "bark"] and t3 == 25
+			and g.folk_name(P.RODOLFO) == Loc.t("rodolfo_name") and g.folk.knows(P.RODOLFO),
+		"Rodolfo again the next day (%s, +%d), with no biscuits only the hello (%s, +%d), named %s on the Agenda" % [next, t2, bare, t3, g.folk_name(P.RODOLFO)])
+	g.day_n = was_day                                        # (back before a single frame goes by: a new day re-lays the town's saffron, game.gd)
+	await _frames(40)
+	if pictures:                                             # (his hello, a new day: the heart over him)
+		g.day_n = was_day + 3
+		P._rod_t = 0
+		P.rodolfo_act()
+		g.day_n = was_day
+		var cf: Vector2 = inside.counter_front
+		g.player.p = cf + Vector2(0.6, 1.0)                    # (out of the shot)
+		g.player.sync()
+		await _frames(10)
+		var y0: float = inside.global_position.y
+		var sp: Vector2 = inside.cocker_spot
+		await _view_at(Vector3(cf.x + 0.5, y0 + 2.0, cf.y - 1.5), Vector3(sp.x, y0 + 1.25, sp.y), "perros_rodolfo", 55.0)
+	# put things back as they were for the rest of the dogs' test
+	if g.inventario != null:
+		g.inventario.add_item(P.BISCUIT_ID, inv0)
+	else:
+		g.stats["inv"][P.BISCUIT_ID] = inv0
+	g.day_n = was_day
+	g.inside_of = null
+	g.indoors = false
+	g.player.p = was_p
+	g.player.sync()
+
 func _perros_checks(pictures := false) -> void:
 	var P = g.perros
 	_check(P != null and P.list.size() == 5, "five roaming dogs are out on the town (%d)" % (P.list.size() if P != null else 0))
@@ -11781,6 +12617,30 @@ func _perros_checks(pictures := false) -> void:
 		"vet door sells 5 Dog Biscuits for 5 € (can_buy=%s, money=%d, qty=%d)" % [vet_ok, g.money, qty_after_buy])
 	if pictures:
 		await _view_at(MapData.at(vspot + Vector2(-3.6, 2.2), 1.55), MapData.at(vspot, 1.0), "perros_veterinario", 48.0)
+	# ...and the Clínica Veterinaria Matritellus sells them inside, at its counter (the user, 29 Nov 2026: "Que aparezcan
+	# las galletas para perro dentro"), and no longer on its pavement, by the green arrow in
+	var inside = P._vet_inside()
+	if inside != null:
+		var was_p: Vector2 = g.player.p
+		var old_door := Vector2(-152.12, -213.57)
+		g.player.p = old_door
+		var at_door: bool = P.can_buy()
+		g.indoors = true
+		g.inside_of = inside
+		g.player.p = inside.galletas + Vector2(0.4, 0.0)
+		var in_ok: bool = P.can_buy() and P.buy_prompt().contains("5 €")
+		var spot_y: float = P.buy_spot().y
+		var tag_there := false
+		for pk in g.pickups.items:
+			if String(pk.get("tag", "")) == "vet_galletas_dentro" and (pk["p"] as Vector2).distance_to(inside.galletas) < 0.01:
+				tag_there = true
+		g.inside_of = null
+		var other_set: bool = P.can_buy()            # (indoors somewhere else, at the same spot: no)
+		g.indoors = false
+		g.player.p = was_p
+		_check(not at_door and in_ok and not other_set and tag_there and absf(spot_y - (MapData.foot(inside.galletas) + 1.85)) < 0.01,
+			"the clinic sells them inside at its counter (%s, tag there %s) and not at its door (%s) nor from another set (%s)" % [in_ok, tag_there, at_door, other_set])
+		await _rodolfo_checks(inside, pictures)
 	# Feed d0 by hand near a saffron flower and verify eat -> heart -> guide -> wait/look-back -> reach flower
 	var fl = P._nearest_saffron(g.player.p)
 	var fl_p: Vector2 = fl["p"] if fl != null else (vspot + Vector2(0.0, 20.0))
@@ -12626,6 +13486,57 @@ func _car_idle_checks(pictures := false) -> void:
 
 ## Standing still on foot puts you on standby as sitting still in a car does, and both get a camera of their own that
 ## cuts from shot to shot until you move (the user, 28 Nov 2026). (game.standby_on is off for the rest of the self-test.)
+## The nearest stretch of street, found in the grid's cells round the spot (MapData.nearest_road) and by going through
+## every one (MapData._nearest_road_scan, as it always was): the same stretch and the same point, everywhere on the map
+## and past its edges, for cars and for any road, with a stretch closed to cars too. And how much quicker.
+func _cerca_checks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2911
+	var lo := Vector2(MapData.xmin - 150.0, MapData.zmin - 150.0)
+	var hi := Vector2(MapData.xmax + 150.0, MapData.zmax + 150.0)
+	var pts: Array = []
+	for i in range(20000):
+		pts.append(Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y)))
+	for s in MapData.segs.slice(0, 400):           # (right on the lines and on their ends, where two stretches tie)
+		pts.append(s.a); pts.append(s.b); pts.append(s.a.lerp(s.b, 0.5))
+	for i in range(40):                          # (far out: 3 to 10 km away, where it falls back to the full search)
+		pts.append(Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(3000.0, 10000.0))
+	var worst := 0
+	var closed = MapData.nearest_road(Vector2.ZERO)["seg"]
+	var bad := 0
+	var bad_at := Vector2.ZERO
+	var t_grid := 0
+	var t_scan := 0
+	for pass_n in range(3):                       # cars, any road, cars with a stretch closed
+		if pass_n == 2:
+			MapData.block(closed)
+		for i in range(pts.size()):
+			if pass_n > 0 and i % 4 != 0:          # (a quarter of the spots is enough for the other two)
+				continue
+			var p: Vector2 = pts[i]
+			var t0 := Time.get_ticks_usec()
+			var a: Dictionary = MapData.nearest_road(p, pass_n == 1)
+			var t1 := Time.get_ticks_usec()
+			var b: Dictionary = MapData._nearest_road_scan(p, pass_n == 1)
+			t_scan += Time.get_ticks_usec() - t1
+			t_grid += t1 - t0
+			worst = maxi(worst, t1 - t0)
+			if a["seg"] != b["seg"] or a["p"] != b["p"] or a["u"] != b["u"]:
+				bad += 1
+				bad_at = p
+	print("cerca: %d spots, grid %d ms, full search %d ms, worst single call %.1f ms" % [pts.size(), t_grid / 1000, t_scan / 1000, worst / 1000.0])
+	_check(worst < 20000, "no single call is slow (worst %.1f ms)" % (worst / 1000.0))
+	# the photographs asked for ahead by texturas.gd warm() (29 Nov 2026): every one this start used came, none empty
+	var Tex = load("res://scripts/texturas.gd")
+	var empty: Array = []
+	for key in Tex._tex:
+		if ResourceLoader.exists(Tex.DIR + String(key) + ".jpg") and Tex._tex[key] == null:
+			empty.append(key)
+	var listed := FileAccess.file_exists(Tex.LIST)
+	_check(listed and empty.is_empty() and Tex._tex.size() > 20, "the textures read ahead all came (%d in use, list %s, empty: %s)" % [Tex._tex.size(), "there" if listed else "missing", empty])
+	_check(bad == 0, "the grid's nearest street is the full search's everywhere (%d differ, e.g. at %s)" % [bad, bad_at])
+	_check(t_grid * 5 < t_scan, "the grid is at least five times quicker (%d ms against %d ms)" % [t_grid / 1000, t_scan / 1000])
+
 func _standby_checks(pictures := false) -> void:
 	var CarS = preload("res://scripts/car.gd")
 	var was_on: bool = g.standby_on
@@ -14537,9 +15448,25 @@ func _dev_side_checks() -> void:
 	for group in g.DEV_OTHERS:
 		total += group[1].size()
 	_check(listed == total and page.size() > total + 4, "the developer's jump page lists the story and every other mission (%d of %d off the story)" % [listed, total])
+	# a long page: so many rows at a time, with a slider, and the chosen one always among them (the user, 28 Nov 2026)
+	g.menu.open("dev_missions")
+	await _frames(2)
+	var win: int = int(g._menu_page("dev_missions").get("window", 0))
+	var rows_ok: bool = win > 0 and g.menu._list.get_child_count() == win + 2 and g.menu._win_rows.size() == 3
+	var seen_all := true
+	for k in range(page.size() + 2):
+		g.menu._move(1)
+		var shown := false
+		for c in g.menu._list.get_children():
+			if c.has_meta("menu_i") and int(c.get_meta("menu_i")) == g.menu.sel:
+				shown = true
+		seen_all = seen_all and shown and g.menu._list.get_child_count() == win + 2
+	g.menu.close()
+	_check(rows_ok and seen_all, "the page shows %d rows of its %d at a time, with a slider and how many more above and below, and going down it the chosen one is always shown (%s, %s)" % [win, page.size(), str(rows_ok), str(seen_all)])
 	var wants := {"menu": "josefa", "luis": "luis", "chiki": "chiki", "recress": "alberto", "ajedrez": "alcalde", "tomasa": "tomasa",
-		"casa": "paca", "faenas": "faenas", "pedido": "henry"}
+		"casa": "paca", "faenas": "faenas", "pedido": "henry", "pili": "pili", "koke": "koke", "xandro": "xandro", "eco": "ecoletas", "cuartos": "cuartos"}
 	var bad: Array = []
+	var why: Array = []
 	for group in g.DEV_OTHERS:
 		for e in group[1]:
 			var id: String = e[0]
@@ -14549,6 +15476,8 @@ func _dev_side_checks() -> void:
 			if wants.has(id):
 				var n = g.named.get(wants[id])
 				ok = n != null and n in g.marcas.givers() and g.player.p.distance_to(n.p) < 3.0
+				if not ok:
+					why.append("%s: %s" % [id, "no figure" if n == null else "giver %s, %.1f m, away %s" % [str(n in g.marcas.givers()), g.player.p.distance_to(n.p), str(n.away)]])
 			elif id == "jueves":
 				ok = g.phone_call != null
 				if g.phone_call != null:
@@ -14557,7 +15486,7 @@ func _dev_side_checks() -> void:
 				ok = g.fondo_casa.next_step() == 1 and g.entradas.enter_here() != null
 			if not ok:
 				bad.append(id)
-	_check(bad.is_empty(), "every jump leaves you at its start, beside whoever gives it with the green arrow over them (not so: %s)" % str(bad))
+	_check(bad.is_empty(), "every jump leaves you at its start, beside whoever gives it with the green arrow over them (not so: %s %s)" % [str(bad), "; ".join(why)])
 
 ## Rests with limits (the user, 21 Nov 2026: "Los cigarros limitados a tres al día y el dormir tendrá un cooldown de 24
 ## horas in-game"): a fourth pitillo the same day is refused, and the bed says when you can sleep again.
@@ -20622,6 +21551,58 @@ func _run() -> void:
 		print("CAR_IDLE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--cerca"):         # just MapData.nearest_road on its grid against the full search it replaced (29 Nov 2026)
+		g.menu.close()
+		await _frames(5)
+		_cerca_checks()
+		print("CERCA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--gacha-fotos"):   # each figure of the gumball machines on its stand, a picture of each (for the user's page of them)
+		shots = true
+		g.menu.close()
+		await _frames(20)
+		var GA = g.gacha
+		var dir: String = ProjectSettings.globalize_path("res://shots")
+		var n_ok := 0
+		for id in GA.FIGURES:
+			var vp: SubViewport = GA._studio_viewport(Vector2i(384, 472), true)
+			var f: Node3D = GA.figure(id)
+			f.rotation.y = 0.45
+			vp.add_child(f)
+			GA._camera(vp, Vector3(0, 1.05, 4.7), Vector3(0, 0.98, 0), 30.0)
+			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			add_child(vp)
+			for k in 4:
+				await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image()
+			if img != null and not img.is_empty():
+				img.save_png(dir.path_join("gacha_fig_%s.png" % id))
+				n_ok += 1
+			vp.queue_free()
+		_check(n_ok == GA.FIGURES.size(), "a picture of each of the %d figures (%d saved)" % [GA.FIGURES.size(), n_ok])
+		print("GACHA-FOTOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--aa-cambio"):     # the edges' smoothing changed again and again with the game up (the user, 29 Nov 2026: crashes on the Steam Machine)
+		g.menu.close()
+		g.phase = "free"
+		g.set_time(12.5)
+		await _frames(20)
+		await _aa_cambio_checks()
+		print("AA-CAMBIO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--gacha-sitios"):  # the gumball machines round the town (gacha_sitios.gd, 29 Nov 2026)
+		g.menu.close()
+		g.phase = "free"
+		g.set_time(12.5)
+		shots = OS.get_cmdline_user_args().has("--window") or OS.get_cmdline_user_args().has("--shots")
+		await _frames(20)
+		await _gacha_sitios_checks(shots)
+		print("GACHA-SITIOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--standby"):       # standing still on foot or in a car: the card and the standby camera (28 Nov 2026)
 		g.menu.close()
 		g.phase = "free"
@@ -20906,6 +21887,17 @@ func _run() -> void:
 		await _frames(20)
 		await _cartas_checks(shots)
 		print("CARTAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--volver-menu"):     # the pause's "Volver al menú principal" (the user, 28 Nov 2026: "Volver al menú principal cierra el juego" and "si ya está el juego cargado, porqué necesita 30 segundos para volver?"): back to the title in place, with no reload
+		await _volver_checks()
+		print("VOLVER-MENU %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--atascado"):       # "Estoy atascado" on the pause menu: 112, the helicopter's shadow and its rope, the health centre
+		shots = true
+		await _atascado_checks()
+		print("ATASCADO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--padron"):        # just the Padrón Municipal after the creator: the sheet, the name, the tile on your house, who calls you by it
@@ -21723,6 +22715,16 @@ func _run() -> void:
 		await _frames(4)
 		await _sopiss_checks()
 		print("SOPISS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--ctol20"):      # just the house of the Camino de Toledo (ctol20.gd): built by hand, its yard shut
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _ctol20_checks()
+		print("CTOL20 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--matias"):      # just the house of the Calle de Matías Pérez: straight on, along the street both ways, its doorways and windows close, at night
@@ -22991,6 +23993,108 @@ func _run() -> void:
 		_check(went_in and not g.indoors and g.player.p.distance_to(pd.out_spawn) < 0.5, "its door takes you in to the lobby and back out before the hall (%s)" % went_in)
 		await _shot("polideportivo_juego_fuera")
 		print("POLIDEPORTIVO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--aceras-altas"):  # just the high pavements (aceras_altas.gd): that they stand right and that you walk up on to each
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _aceras_altas_checks()
+		print("ACERAS ALTAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--veterinario"):  # just the Clínica Veterinaria Matritellus: its front, its boards, the shop's window, from both ways along the street, from the air, by night; then the checks
+		shots = true
+		g.menu.close()
+		g.phase = "selfshot"
+		g.hud.play_ui.visible = false
+		var vt = g.world.get("veterinario")
+		if vt == null:
+			print("VETERINARIO FAILED (not built: this map was baked without it)")
+			get_tree().quit(1)
+			return
+		for nb in g.npcs:
+			nb.visible = false
+		g.player.visible = false
+		g.player.p = vt.door + Vector2(8.0, 2.0)
+		g.weekday = 0
+		g.set_time(11.0)
+		await _frames(6)
+		# [name, eye (on the map), its height over the ground, where it looks (on the map), how high, fov]
+		var views := [["frente", Vector2(-138.1, -214.1), 1.7, Vector2(-151.5, -218.0), 3.2, 70.0], ["sur", Vector2(-147.5, -203.0), 1.7, Vector2(-152.0, -216.0), 3.5, 70.0],
+			["norte", Vector2(-141.0, -234.0), 1.7, Vector2(-151.0, -220.0), 3.0, 70.0], ["tienda", Vector2(-148.25, -212.34), 1.7, Vector2(-152.74, -214.58), 1.6, 60.0],
+			["rotulo", Vector2(-147.37, -216.58), 1.7, Vector2(-151.75, -217.59), 2.3, 50.0], ["puerta_casa", Vector2(-146.27, -219.1), 1.7, Vector2(-151.14, -220.22), 1.5, 60.0],
+			["alta", Vector2(-140.0, -216.0), 4.5, Vector2(-151.5, -218.0), 5.2, 50.0], ["cartel_sur", Vector2(-150.5, -205.5), 1.7, Vector2(-153.2, -212.3), 5.0, 40.0],
+			["aire", Vector2(-135.0, -205.0), 30.0, Vector2(-153.0, -219.0), 0.0, 60.0], ["aire_atras", Vector2(-172.0, -236.0), 28.0, Vector2(-155.0, -219.0), 3.0, 60.0]]
+		for moment in [["", 11.0], ["_noche", 22.5]]:
+			g.set_time(moment[1])
+			await _frames(6)
+			for v in views:
+				if moment[0] != "" and not (v[0] in ["frente", "tienda"]):
+					continue
+				var eye: Vector2 = v[1]
+				var at: Vector2 = v[3]
+				g.cam.position = Vector3(eye.x, MapData.height(eye) + v[2], eye.y)
+				g.cam.look_at(Vector3(at.x, MapData.height(at) + v[4], at.y))
+				g.cam.fov = v[5]
+				await _frames(8 if moment[0] != "_noche" else 30)
+				await _shot("veterinario_%s%s" % [v[0], moment[0]])
+		g.set_time(11.0)
+		if vt.get("dentro") != null:                       # its inside: from where the user's picture was taken, the dog across the counter, as you come in, the biscuits, the shelves, the waiting room
+			var vd = vt.dentro
+			var o3 := Vector3(vd.INSIDE.x, vd.level, vd.INSIDE.y)
+			for v in [["dentro_foto", Vector3(-0.7, 1.55, 4.4), Vector3(0.9, 1.25, 0.0), 78.0], ["dentro_perro", Vector3(1.75, 1.45, 2.2), Vector3(-0.4, 1.2, 1.9), 55.0],
+					["dentro_entrada", Vector3(1.25, 1.65, 0.35), Vector3(-0.6, 1.0, 4.2), 88.0], ["dentro_galletas", Vector3(-0.5, 1.5, 4.3), Vector3(-1.1, 1.2, 2.9), 55.0],
+					["dentro_estantes", Vector3(-1.7, 1.6, 4.2), Vector3(2.3, 1.2, 2.3), 78.0], ["dentro_tras_mostrador", Vector3(-2.0, 1.75, 0.45), Vector3(-0.2, 1.0, 2.3), 82.0],
+					["dentro_espera", Vector3(0.0, 1.65, 4.95), Vector3(0.0, 1.2, 7.9), 88.0], ["dentro_espera_atras", Vector3(1.7, 1.65, 7.5), Vector3(-1.4, 1.0, 5.0), 85.0]]:
+				g.cam.position = o3 + v[1]
+				g.cam.look_at(o3 + v[2])
+				g.cam.fov = v[3]
+				await _frames(10)
+				await _shot("veterinario_%s" % v[0])
+			for st in [["puerta_abierta", 11.0], ["puerta_cerrada", 15.0]]:      # the card on the door's glass, open and shut
+				g.set_time(st[1])
+				await _frames(8)
+				var de: Vector2 = vt.B + vt._ds * 1.0 + vt._os * 1.25
+				var da: Vector2 = vt.B + vt._ds * 1.0
+				g.cam.position = Vector3(de.x, MapData.height(de) + 1.3, de.y)
+				g.cam.look_at(Vector3(da.x, MapData.height(da) + 1.2, da.y))
+				g.cam.fov = 62.0
+				await _frames(8)
+				await _shot("veterinario_%s" % st[0])
+			g.set_time(11.0)
+		g.cam.fov = 70.0
+		for nb in g.npcs:
+			nb.visible = not nb.away
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _veterinario_checks()
+		g.player.p = vt.galletas + Vector2(1.2, 0.4)       # the game's own camera: by the biscuits' spot, before the door
+		g.player.sync()
+		await _frames(70)
+		await _shot("veterinario_juego_puerta")
+		if vt.get("dentro") != null:                       # ...and inside, with the game's own camera and its HUD: as you come in, before the biscuits, in the waiting room
+			g.player.p = vt.dentro.door_out
+			g.player.sync()
+			await _frames(6)
+			g._use_door(true, vt.dentro)
+			g.hud.play_ui.visible = true
+			await _frames(80)
+			await _shot("veterinario_juego_dentro")
+			g.player.p = vt.dentro.galletas
+			g.player.sync()
+			await _frames(80)
+			await _shot("veterinario_juego_galletas")
+			g.player.p = vt.dentro.INSIDE + Vector2(0.9, vt.dentro.PART + 1.6)
+			g.player.sync()
+			await _frames(80)
+			await _shot("veterinario_juego_espera")
+			g._use_door(false, vt.dentro)
+			await _frames(6)
+		print("VETERINARIO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--estacion"):     # just the bus station and the park behind it: from its four sides, under the roof, the crossing's roof, from the air, by night; then the checks
@@ -26763,11 +27867,12 @@ func _run() -> void:
 		g.look_sel = load("res://scripts/creator.gd").defaults()
 		g._start_creator()
 		await _frames(6)
-		_check(g.hud._creator_more_up == 0 and g.hud._creator_more_dn == 3 and g.hud.creator_more_dn.visible and g.hud.creator_more_dn.modulate.a > 0.5,
-			"Lustre starts with 0 options above and 3 below, showing the down scroll arrow")
+		var lustre_below: int = load("res://scripts/creator.gd").TABS[0].size() - g.hud.CREATOR_ROWS
+		_check(g.hud._creator_more_up == 0 and g.hud._creator_more_dn == lustre_below and lustre_below >= 3 and g.hud.creator_more_dn.visible and g.hud.creator_more_dn.modulate.a > 0.5,
+			"Lustre starts with 0 options above and %d below (%d rows shown at a time), showing the down scroll arrow" % [lustre_below, g.hud.CREATOR_ROWS])
 		g.hud.creator_pick.emit("scroll_down")
 		await _frames(2)
-		_check(g._creator_first == 1 and g.hud._creator_more_up == 1 and g.hud._creator_more_dn == 2,
+		_check(g._creator_first == 1 and g.hud._creator_more_up == 1 and g.hud._creator_more_dn == lustre_below - 1,
 			"scroll_down moves the creator list and updates upper/lower counts (%d / %d / %d)" % [g._creator_first, g.hud._creator_more_up, g.hud._creator_more_dn])
 		var row3_before: int = int(g.look_sel[Creator.TABS[0][g._creator_first + 2]])
 		g.hud.creator_pick.emit("row_2")
@@ -27986,9 +29091,10 @@ func _run() -> void:
 	await _lapiz_checks()
 	await _miguelangel_checks()
 	await _vivero_checks()
-	await _polideportivo_checks()
+	await _as_in_its_mode(_polideportivo_checks, "the sports centre")      # (in the full run the title could be up, with the traffic standing still)
 	await _as_in_its_mode(_camponuevo_checks, "the new football ground")
 	await _estacion_checks()
+	await _veterinario_checks()
 	await _as_in_its_mode(_taquilla_checks, "the bus station's ticket seller")
 	await _rize_checks()
 	await _travesia_checks()

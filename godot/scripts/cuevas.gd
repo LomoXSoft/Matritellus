@@ -1007,6 +1007,11 @@ func roof_y(z: float) -> float:
 ## The roof as a floor (MapData.decks: two sloping ones, the front's first -- it reaches a hand over the ridge, so that
 ## nobody on the ridge is on neither), and what keeps you on it: walls nobody sees, a step in from its four edges, on
 ## the street furniture's layer -- you stop at them, the camera does not take them for a house, nothing stands on them.
+## They stand as high as the handrail over the sheets (RAIL_TOP), following the slope, so that a jump held all the way
+## (chara.gd HOP_TOP, 1.45 m) takes you over and down to the ground (the user, 28 Nov 2026: "Se debería poder saltar
+## del techo de cavernas a abajo por encima de la barandilla"); walking, you stop at them as before.
+const RAIL_TOP := 1.05
+const RAIL_RUN := 1.5                              # (the sides, up and down the slope: a wall every metre and a half)
 func _roof_floor() -> void:
 	var x0 := X0 + 0.02
 	var x1 := XS - 0.02
@@ -1023,14 +1028,22 @@ func _roof_floor() -> void:
 	rails.collision_layer = 16
 	rails.collision_mask = 0
 	W.add_child(rails)
-	var sides: Array = [Rect2(X0, -ROOF_IN, XS - X0, ROOF_IN), Rect2(X0, BACK, XS - X0, ROOF_IN), Rect2(X0, BACK, ROOF_IN, -BACK), Rect2(XS - ROOF_IN, BACK, ROOF_IN, -BACK)]
+	var sides: Array = [Rect2(X0, -ROOF_IN, XS - X0, ROOF_IN), Rect2(X0, BACK, XS - X0, ROOF_IN)]
+	var nz := maxi(2, int(ceil(-BACK / RAIL_RUN)))
+	for i in range(nz):                            # (the two ends, cut up the slope)
+		var z0 := BACK - BACK * float(i) / nz
+		var z1 := BACK - BACK * float(i + 1) / nz
+		sides.append(Rect2(X0, z0, ROOF_IN, z1 - z0))
+		sides.append(Rect2(XS - ROOF_IN, z0, ROOF_IN, z1 - z0))
 	for r: Rect2 in sides:
 		var m := P(r.position.x + r.size.x / 2.0, r.position.y + r.size.y / 2.0)
+		var top := RAIL_TOP + maxf(roof_y(clampf(r.position.y, BACK, -0.3)), maxf(roof_y(clampf(r.end.y, BACK, -0.3)),
+			roof_y(RIDGE_Z) if (r.position.y < RIDGE_Z and r.end.y > RIDGE_Z) else 0.0))
 		var cs := CollisionShape3D.new()
 		var b := BoxShape3D.new()
-		b.size = Vector3(r.size.x, 4.6, r.size.y)
+		b.size = Vector3(r.size.x, top - 3.2, r.size.y)
 		cs.shape = b
-		cs.transform = transform * Transform3D(Basis(Vector3.UP, _turn), Vector3(m.x, 5.5, m.y))      # (from 3.2 m to 7.8 m: over a jump from the ridge)
+		cs.transform = transform * Transform3D(Basis(Vector3.UP, _turn), Vector3(m.x, (top + 3.2) / 2.0, m.y))      # (from 3.2 m to the handrail's height over the sheets there)
 		rails.add_child(cs)
 
 ## a level bench of angle iron on the sloping sheets, for something to stand on: the height of its top

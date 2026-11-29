@@ -23,6 +23,8 @@ const ComidaS = preload("res://scripts/comida.gd")
 const SabotajeS = preload("res://scripts/sabotaje.gd")
 const PintadasS = preload("res://scripts/pintadas.gd")
 const GachaS = preload("res://scripts/gacha.gd")
+const GachaSitiosS = preload("res://scripts/gacha_sitios.gd")
+const AcerasAltasS = preload("res://scripts/aceras_altas.gd")
 const CuartelCocheS = preload("res://scripts/cuartel_coche.gd")
 const NinosS = preload("res://scripts/ninos.gd")
 const ChismesS = preload("res://scripts/chismes.gd")
@@ -82,6 +84,7 @@ const EcoS = preload("res://scripts/eco.gd")
 const CacasS = preload("res://scripts/cacas.gd")
 const ApuestasS = preload("res://scripts/apuestas.gd")
 const EscenasS = preload("res://scripts/escenas.gd")
+const RescateS = preload("res://scripts/rescate.gd")
 const MarcianoS = preload("res://scripts/marciano.gd")
 const SopissGenteS = preload("res://scripts/sopiss_gente.gd")
 const AzafranS = preload("res://scripts/azafran.gd")
@@ -365,6 +368,7 @@ var eco                         # El Ecoletas, under the town hall's arches afte
 var cacas                       # the dog muck he has you pick up afterwards (cacas.gd)
 var apuestas                    # Julianito El Cuartos at the campo nuevo and his bets on the football, after Koke's call (apuestas.gd, futbol.gd)
 var escenas                     # little scenes with a camera of their own: fades, shots, a talk over them (escenas.gd)
+var rescate                     # "Estoy atascado" on the pause menu: 112, the helicopter, the health centre (rescate.gd)
 var maxi                        # Maxi, the clerk of the MaxiPrecio: its clothes at 20 € into your wardrobe (maxi.gd)
 var manuela                     # Manuela Moreno, the clerk of the Pisacastaña: its shoes at 20 € (manuela.gd)
 var fatima                      # Fátima Corsa, the optician of the Óptica Corsa: its glasses at 20 € (fatima.gd)
@@ -409,6 +413,36 @@ var _booted := false            # everything is built and the game can run
 var _warming := false           # the shaders are being made behind the loading screen (calentar.gd)
 var _boot: CanvasLayer          # what is on the screen meanwhile: noughts and crosses with the mayor, on black (raya.gd)
 var raya                        # (that game, while it is up)
+## A long step of the loading (the people: _setup_places_and_actors) stops now and then for a frame so that the board
+## answers (the user, 29 Nov 2026: more moments in the load to play in). Everything but the loading screen is paused
+## for that frame: what the step has built so far does not run half made.
+const BREATH_MS := 150
+var _win_t := 0                 # (ms) the last frame the board had
+var _win_max := 0               # (--timing: the longest the board waited, and in which step)
+var _win_max_at := ""
+var _win_step := ""
+
+func _boot_breath() -> void:
+	if _boot == null or Time.get_ticks_msec() - _win_t < BREATH_MS:
+		return
+	_boot_gap()
+	var keep: Array = []                         # (the music, the sounds and the pad's reading go on through that frame:
+	for n in [Ambience, Sfx, Controls]:          # no stutter in what plays over the load, no pad step lost)
+		keep.append(n.process_mode)
+		n.process_mode = Node.PROCESS_MODE_ALWAYS
+	var was := get_tree().paused
+	get_tree().paused = true
+	await get_tree().process_frame
+	get_tree().paused = was
+	for k in 3:
+		[Ambience, Sfx, Controls][k].process_mode = keep[k]
+	_win_t = Time.get_ticks_msec()
+
+func _boot_gap() -> void:
+	var gap: int = Time.get_ticks_msec() - _win_t
+	if _win_t > 0 and gap > _win_max:
+		_win_max = gap
+		_win_max_at = _win_step
 var _boot_menu                  # MenuS shown on _boot when an update is found before loading the town
 var _boot_continue := false
 
@@ -417,8 +451,12 @@ var _boot_continue := false
 func _ready() -> void:
 	var timing: bool = OS.get_cmdline_user_args().has("--timing")
 	var t_all := Time.get_ticks_msec()
+	var warmed: int = preload("res://scripts/texturas.gd").warm()      # (the photographs the last start needed, read on the other cores meanwhile)
+	if timing:
+		print("boot: %d textures asked for ahead" % warmed)
 	_boot = CanvasLayer.new()
 	_boot.layer = 60
+	_boot.process_mode = Node.PROCESS_MODE_ALWAYS      # (the board goes on while the rest is paused: _boot_breath)
 	var black := ColorRect.new()
 	black.color = Color.BLACK
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -483,7 +521,7 @@ func _ready() -> void:
 	actualiza = ActualizaS.new()
 	add_child(actualiza)
 	actualiza.setup(self)
-	if not testing and not is_trailer:
+	if not testing and not is_trailer and not preparing:      # (never while the installer prepares the town: it would ask to install itself)
 		raya.visible = false
 		bar.visible = false
 		doing.visible = false
@@ -539,8 +577,11 @@ func _ready() -> void:
 	var done_n := 0
 	for st in steps_todo:
 		var t0 := Time.get_ticks_msec()
-		while st[1].call() == true:              # (a step done a slice at a time -- the houses -- says true until it is done:
+		_win_step = st[0]
+		while (await st[1].call()) == true:      # (a step done a slice at a time -- the houses -- says true until it is done:
+			_boot_gap()
 			await get_tree().process_frame       # a frame between slices, so that the loading screen goes on answering)
+			_win_t = Time.get_ticks_msec()
 		done_n += 1
 		bar.value = 100.0 * done_n / steps_todo.size()
 		if Time.get_ticks_msec() - chore_t > 1400:          # (no faster than a line can be read)
@@ -553,9 +594,12 @@ func _ready() -> void:
 		if timing:                                   # (with what memory it holds by then: a phone runs out where a PC does not)
 			print("boot: %-14s %5d ms   memory %5.0f MB   video %5.0f MB" % [st[0], Time.get_ticks_msec() - t0,
 				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+		_boot_gap()
 		await get_tree().process_frame
+		_win_t = Time.get_ticks_msec()
 	if timing:
 		print("boot: all of it     %5d ms" % (Time.get_ticks_msec() - t_all))
+		print("boot: the longest wait for the board %d ms (in %s)" % [_win_max, _win_max_at])
 		if OS.get_cmdline_user_args().has("--mundo-huella"):
 			world.write_fingerprints(self)
 		var obra = load("res://scripts/obra.gd")
@@ -793,7 +837,14 @@ func _boot_rest() -> void:
 	menu.builder = _menu_page
 
 func _boot_done() -> void:
+	preload("res://scripts/texturas.gd").remember()          # (which photographs this start needed: the next one reads them ahead)
+	if preparing:                                # the installer's run: the town built once, its caches written, and away
+		print("preparar: houses' cache %s, %d MB" % [world.lotes.cache_state, int(world.lotes.cache_bytes / 1048576)])
+		get_tree().quit(0 if not String(world.lotes.cache_state).begins_with("broken") else 2)
+		return
 	apply_graphics()
+	_boot_stats = stats.duplicate(true)          # (what the town's building left in them: _leave_game puts it back)
+	_boot_unlocked = unlocked.duplicate(true)
 	var testing := OS.get_cmdline_user_args().has("--selftest")
 	cam_pos = Vector3(_start["p"].x, 60, _start["p"].y + 80)
 	if not testing and (OS.get_cmdline_user_args().has("--trailer") or has_node("TrailerDirector")):
@@ -1701,7 +1752,7 @@ func _spread_saffron() -> void:          # (in the Modo Chavisca: the old ones t
 		for k in range(5):
 			g.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(k * 1.257) * 0.12, 0.66, sin(k * 1.257) * 0.12), Vector3(0.11, 0.2, 0.11)))
 		g.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
-		g.position = MapData.at(fp, 0.15)
+		g.position = Vector3(fp.x, MapData.foot(fp) + 0.15, fp.y) if AcerasAltasS.on(fp) else MapData.at(fp, 0.15)      # (on a high pavement, aceras_altas.gd: on its floor, not sunk under it)
 		add_child(g)
 		if pickups != null:
 			pickups.dress(g)
@@ -1795,6 +1846,7 @@ func _setup_places_and_actors() -> void:
 	_face = atan2(su.x, su.y)          # character creation looks along the street, where there is always room
 
 	paca_car = _park_near(_start["p"], 9.0, "z15", 0xf4f4f0)
+	_paca_boot = [paca_car.p, paca_car.h]        # (where it is put back when you go back to the title: _leave_game)
 	_park_near(church, 9.0, "panda", 0x6fb7e6)
 	_park_near(coop, -12.0, "panda", 0xf3e2b3)
 	_park_near(mill, 6.0, "tractor", 0x3f8fd0)
@@ -1840,26 +1892,37 @@ func _setup_places_and_actors() -> void:
 	paca.p = player.p + su * 3.5
 	paca.home = paca.p
 	paca.still = true
+	await _boot_breath()
 	var loli = _make_npc("loli", {"top": 5, "hair_style": 15, "earrings": 1, "shirt": 0x7d8f3a, "hair": 0x2a1c14, "hat": "cap", "hat_color": 0x1f8a55, "emblem": 0xf2c230}, "adult_f", MapData.coop_point(float(MapData.coop.get("gate", 114.0)) - 4.9, 8.2))      # on the pavement, by the gate
 	loli.still = true
+	await _boot_breath()
 	var eus = _add_npc("eusebio", {"face": 4, "top": 1, "build": 1.2, "shirt": 0xffffff, "hair": 0x2a1c14, "skin": 0xe9b58c}, "adult_m", places["kiosk"]["p"], -5.0)
 	eus.still = true
 	_add_npc("anselmo", {"glasses": 1, "hair_style": 10, "shirt": 0x222226, "hair": 0xcfcfd4, "hat": "collar"}, "priest", church, -8.0)
 	_add_npc("ramirez", {"face": 1, "top": 1, "build": 1.12, "shirt": 0x3f6b45, "hair": 0x2a1c14, "hat": "tricorn"}, "adult_m", townhall)
+	await _boot_breath()
 	var maruja = _add_npc("maruja", {"earrings": 2, "pendant": 4, "top": 1, "shirt": 0xef8fa9, "hair": 0xb5651d, "hat": "bun"}, "adult_f", plaza, 7.0)
 	maruja.still = true
+	await _boot_breath()
 	var ven = _add_npc("venancio", {"glasses": 4, "build": 0.86, "shirt": 0x2b2b33, "hair": 0x111111, "hat": "tophat", "skin": 0xeadfd6}, "undertaker", places["tanatorio"]["p"], 5.0)
 	ven.still = true
+	await _boot_breath()
 	_add_dolores()
+	await _boot_breath()
 	_add_nino_negro()
+	await _boot_breath()
 	feliciano = FelicianoS.new()
 	feliciano.setup(self)
+	await _boot_breath()
 	foski = FoskiS.new()
 	foski.setup(self)
+	await _boot_breath()
 	pochi = PochiS.new()
 	pochi.setup(self)
+	await _boot_breath()
 	ruta = RutaS.new()
 	ruta.setup(self)
+	await _boot_breath()
 	perros = PerrosS.new()
 	perros.setup(self)
 	var genaro_look :={"face": 6, "top": 6, "brows": 1, "shirt": 0x8a6a48, "hair": 0xe0e0e0, "hat": "beret", "skin": 0xe2ab80}
@@ -1874,13 +1937,16 @@ func _setup_places_and_actors() -> void:
 	_add_npc("goat", {"shirt": 0xf4f1e8, "skin": 0xf4f1e8, "hair": null, "hat": "horns", "shoes": 0x3a3a3a, "scale": 0.8}, "goat", mill + Vector2(30, 20), -6.0)
 
 	# day 2: Josefa lives a few doors along from Tía Paca; the V.I.P. shop is at Calle de Santa Ana 14
+	await _boot_breath()
 	var josefa = _add_npc("josefa", {"glasses": 1, "top": 7, "pendant": 3, "earrings": 5, "shirt": 0x4f7d8f, "hair": 0xe8e8ea, "hair_style": 1, "scale": 0.9, "brows": 0, "hat": "panoleta", "hat_color": 0x1b1b1f}, "old_f", JOSEFA_DOOR if _start["p"].distance_to(HOME_DOOR) < 12.0 else _start["p"] - su * 16.0, 0.0)
 	josefa.still = true
+	await _boot_breath()
 	vip = VipShopS.new()
 	add_child(vip)
 	vip.build()
 	_build_casa()
 	places["vip"] = MapData.nearest_road(vip.out_spawn)
+	await _boot_breath()
 	var fonsi = _make_npc("vip", {"glasses": 2, "top": 2, "shirt": 0x2f6bb5, "hair": 0x2a1c14, "face": 1, "brows": 1, "hat": "cap", "hat_color": 0x26262b}, "adult_m", vip.keeper_spot)
 	fonsi.still = true
 	fonsi.h = PI
@@ -1889,119 +1955,164 @@ func _setup_places_and_actors() -> void:
 	add_child(henry)
 	henry.build()
 	places["henry"] = MapData.nearest_road(henry.door)
+	await _boot_breath()
 	var cook = _make_npc("henry", {"shirt": 0xf4f1e8, "hair": 0x2a1c14, "face": 2, "brows": 1, "hat": "chef", "top": 1, "build": 1.14}, "adult_m", henry.spot)
 	cook.still = true
+	await _boot_breath()
 	kebab = KebabS.new()                         # Kebab Luis, and Don Luis at his stove in an apron
 	add_child(kebab)
 	kebab.build(world, self)
 	places["kebab"] = MapData.nearest_road(kebab.spot((kebab.GATE.x + kebab.GATE.y) / 2.0, 1.0))
+	GachaSitiosS.add(self)                       # more gumball machines, the Tele Dürum's own, round the town (gacha_sitios.gd)
 	# Don Luis, after a friend of the user's: stout ("hermoso"), dark hair pulled into a man bun going grey at the sides, a full beard,
 	# black rectangular glasses, a black T-shirt under the red apron
+	await _boot_breath()
 	var luis = _make_npc("luis", {"shirt": 0x1c1b1f, "hair": 0x3a2c22, "canas": 4, "hair_style": 41, "face": 2, "brows": 2, "beard": 2, "glasses": 7, "top": 0, "build": 1.3, "skin": 0xf0c4a0}, "adult_m", kebab.keeper)
 	luis.still = true
 	luis.h = kebab.facing
 	dress_luis(luis)
 	luis.sync()
+	await _boot_breath()
 	clientes = ClientesS.new()
 	clientes.setup(self, kebab)
+	await _boot_breath()
 	sabotaje = SabotajeS.new()
 	add_child(sabotaje)
 	sabotaje.setup(self)
+	await _boot_breath()
 	pintadas = PintadasS.new()
 	add_child(pintadas)
 	pintadas.setup(self)
+	await _boot_breath()
 	gacha = GachaS.new()
 	add_child(gacha)
 	gacha.setup(self)
+	await _boot_breath()
 	cuartel_coche = CuartelCocheS.new()
 	add_child(cuartel_coche)
 	cuartel_coche.setup(self)
+	await _boot_breath()
 	ninos = NinosS.new()
 	add_child(ninos)
 	ninos.setup(self)
+	await _boot_breath()
 	chismes = ChismesS.new()
 	add_child(chismes)
 	chismes.setup(self)
+	await _boot_breath()
 	padron = PadronS.new()                       # (it goes into the HUD when its sheet comes up: padron.open)
 	padron.setup(self)
+	await _boot_breath()
 	cartas = CartasS.new()                       # (the same: into the HUD when a letter's sheet comes up)
 	cartas.setup(self)
 	cartas.add_clerks()                          # Diurno and Nocturno Correa behind the post office's first window
+	await _boot_breath()
 	motin = MotinS.new()
 	add_child(motin)
 	motin.setup(self)
+	await _boot_breath()
 	derrape = DerrapeS.new()
 	add_child(derrape)
 	derrape.setup(self)
+	await _boot_breath()
 	limite = LimiteS.new()
 	add_child(limite)
 	limite.setup(self)
+	await _boot_breath()
 	llamadas = LlamadasS.new()
 	add_child(llamadas)
 	llamadas.setup(self)
+	await _boot_breath()
 	marcas = MarcasS.new()
 	add_child(marcas)
 	marcas.setup(self)
+	await _boot_breath()
 	entradas = EntradasS.new()
 	add_child(entradas)
 	entradas.setup(self)
+	await _boot_breath()
 	zonas = ZonasS.new()
 	add_child(zonas)
 	zonas.setup(self)
+	await _boot_breath()
 	recress = RecressS.new()
 	add_child(recress)
 	recress.setup(self)
+	await _boot_breath()
 	luto = LutoS.new()                           # (before the rounds: the cemetery's spots for the unique ones are its)
 	luto.setup(self)
+	await _boot_breath()
 	fiesta = FiestaS.new()                       # (the party hall's night crowd; the rounds send the unique ones there too)
 	fiesta.setup(self)
+	await _boot_breath()
 	arreglos = ArreglosS.new()
 	arreglos.setup(self)
+	await _boot_breath()
 	rondas = RondasS.new()                       # (after recress and all places/named NPCs are built so every leisure zone exists)
 	rondas.setup(self)
+	await _boot_breath()
 	pickups = PickupsS.new()
 	add_child(pickups)
 	pickups.setup(self)
 	if perros != null:
 		perros.spawn_vet_pickups()
+	await _boot_breath()
 	tomasa = TomasaS.new()
 	tomasa.setup(self)
+	await _boot_breath()
 	pili = PiliS.new()
 	pili.setup(self)
+	await _boot_breath()
 	fondo_casa = FondoCasaS.new()
 	fondo_casa.setup(self)
+	await _boot_breath()
 	trabajos = TrabajosS.new()
 	trabajos.setup(self)
+	await _boot_breath()
 	javi = JaviS.new()
 	javi.setup(self)
+	await _boot_breath()
 	maxi = MaxiS.new()
 	maxi.setup(self)
+	await _boot_breath()
 	manuela = ManuelaS.new()
 	manuela.setup(self)
+	await _boot_breath()
 	fatima = FatimaS.new()
 	fatima.setup(self)
+	await _boot_breath()
 	taquilla = TaquillaS.new()
 	taquilla.setup(self)
+	await _boot_breath()
 	tiendas_ropa = TiendasRopaS.new()
 	tiendas_ropa.setup(self)
+	await _boot_breath()
 	koke = KokeS.new()
 	koke.setup(self)
+	await _boot_breath()
 	marciano = MarcianoS.new()
 	marciano.setup(self)
+	await _boot_breath()
 	sopiss_gente = SopissGenteS.new()
 	sopiss_gente.setup(self)
+	await _boot_breath()
 	azafran = AzafranS.new()
 	azafran.setup(self)
+	await _boot_breath()
 	semaforos = SemaforosS.new()
 	semaforos.setup(self)
+	await _boot_breath()
 	fumar = FumarS.new()
 	fumar.setup(self)
+	await _boot_breath()
 	rally = RallyS.new()
 	add_child(rally)
 	rally.setup(self)
+	await _boot_breath()
 	tokken = TokkenS.new()
 	add_child(tokken)
 	tokken.setup(self)
+	await _boot_breath()
 	ajedrez = AjedrezS.new()
 	add_child(ajedrez)
 	ajedrez.setup(self)
@@ -2016,14 +2127,23 @@ func _setup_places_and_actors() -> void:
 		garages.append(gar)
 		if gar.id == "valdeacero":
 			taller = gar
+	await _boot_breath()
 	xandro = XandroS.new()
 	xandro.setup(self)
+	await _boot_breath()
 	eco = EcoS.new()
 	eco.setup(self)
+	await _boot_breath()
 	cacas = CacasS.new()
 	cacas.setup(self)
+	await _boot_breath()
 	escenas = EscenasS.new()
 	escenas.setup(self)
+	await _boot_breath()
+	rescate = RescateS.new()
+	rescate.setup(self)
+	add_child(rescate)
+	await _boot_breath()
 	apuestas = ApuestasS.new()
 	apuestas.setup(self)
 	for spot in vip.crowd_spots:                  # the neighbours who turn up whenever there is a fight
@@ -2315,7 +2435,7 @@ func _menu_page(id: String) -> Dictionary:
 				for e in group[1]:
 					items.append({"text": Loc.t(e[1]), "do": _dev_side.bind(e[0]), "size": 19})
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind("dev"), "size": 19})
-			return {"title": Loc.t("dev_mission").to_upper(), "items": items, "back": "dev", "foot": Loc.t("m_foot")}
+			return {"title": Loc.t("dev_mission").to_upper(), "items": items, "back": "dev", "foot": Loc.t("m_foot"), "window": 14}
 		"controls":
 			for a in Controls.REBINDABLE:
 				items.append({"text": Loc.t("k_" + a), "value": Controls.key_name(a), "do": _start_rebind.bind(a), "size": 22})
@@ -2360,13 +2480,15 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("m_settings"), "do": _open_settings.bind("pause")})
 			if Settings.data.get("dev", false):
 				items.append({"text": Loc.t("m_dev"), "do": _goto.bind("dev")})
+			if rescate != null and rescate.can():     # (stuck somewhere: 112 and the helicopter, rescate.gd)
+				items.append({"text": Loc.t("m_stuck"), "do": _stuck})
 			items.append({"text": Loc.t("m_bug"), "do": report_bug})
 			items.append({"text": Loc.t("m_quit"), "do": _goto.bind("quit_confirm")})
 			return {"title": Loc.t("m_pause"), "sub": _bug_note, "items": items, "back": _close_pause, "foot": Loc.t("m_foot")}
-		"quit_confirm":
-			items.append({"text": Loc.t("m_quit_game"), "do": _quit_app})
-			items.append({"text": Loc.t("m_quit_menu"), "do": _quit_to_menu})
+		"quit_confirm":                          # (going on first, the main menu next, quitting last: the user, 28 Nov 2026, "Volver al menú principal cierra el juego" -- the rows overlap, and the one over it was "Salir del juego")
 			items.append({"text": Loc.t("m_quit_stay"), "do": _goto.bind("pause")})
+			items.append({"text": Loc.t("m_quit_menu"), "do": _quit_to_menu})
+			items.append({"text": Loc.t("m_quit_game"), "do": _quit_app})
 			return {"title": Loc.t("m_quit").to_upper(), "sub": Loc.t("m_quit_confirm"), "items": items, "back": "pause", "foot": Loc.t("m_foot")}
 	return {"title": "", "items": [back]}
 
@@ -2703,6 +2825,7 @@ func _dev_jump(first: int) -> void:
 const DEV_OTHERS := [
 	["dev_sec_side", [["menu", "josefa_menu_title"], ["luis", "luis_title"], ["jueves", "ham_title"], ["chiki", "chiki_title"],
 		["recress", "rec_title"], ["ajedrez", "aj_title"], ["tomasa", "tomasa_title"], ["pili", "pili_title"]]],
+	["dev_sec_after", [["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
 	["dev_sec_bg", [["casa", "casa_title"], ["obras", "dev_obras"]]],
 	["dev_sec_jobs", [["faenas", "n_faenas"], ["pedido", "faena_title_pedido"]]],
 ]
@@ -2766,6 +2889,37 @@ func _dev_side(id: String) -> void:
 		"obras":
 			stats["casa"] = {"st": "propia", "debe": 0, "estado": 0, "obra": -1, "obra_dia": -1, "offered": true}
 			hour = 10.0
+		"koke", "xandro", "eco", "cuartos":     # (after the bridge, one after the other: Josefa's Vizum, Koke's call, his taxi, Xandro's race, the Ecoletas)
+			for k in ["koke", "koke_ok", "koke_done_h", "koke_dia", "xandro_intro", "xandro_called", "xandro_paid", "xandro_won", "xandro_dia",
+					"eco_seen", "eco_called", "eco_met", "eco_on", "eco_masks", "eco_done", "cuartos"]:
+				stats.erase(k)
+			stats["menu_done"] = true
+			stats["vizum"] = int(day_n)
+			stats["vizum_h"] = llamadas.now() - 2.0
+			stats["koke"] = int(day_n)                       # (his call heard: the taxi is yours to take)
+			folk.meet("koke")
+			who = "koke"
+			if id != "koke":                                 # (his run passed, and Xandro's number given)
+				stats["koke_ok"] = true
+				stats["koke_done_h"] = llamadas.now() - 5.0
+				unlocked["kokas"] = maxi(1, int(unlocked.get("kokas", 0)))
+				stats["xandro_called"] = true
+				folk.meet("xandro")
+				who = "xandro"
+				hour = 13.0
+			if id == "eco":                                  # (the first race won, his call heard)
+				stats["xandro_intro"] = true
+				stats["xandro_won"] = true
+				stats["eco_seen"] = llamadas.now() - 3.0
+				stats["eco_called"] = true
+				folk.meet("ecoletas")
+				who = "ecoletas"
+				hour = 11.0
+			if id == "cuartos":                              # (Koke's word of him heard: the bets open, a match at noon)
+				unlocked["apuestas"] = maxi(1, int(unlocked.get("apuestas", 0)))
+				folk.meet("cuartos")
+				who = "cuartos"
+				hour = 12.0
 		"faenas":
 			who = "faenas"
 		"pedido":
@@ -2778,6 +2932,8 @@ func _dev_side(id: String) -> void:
 	_save(at)
 	start_game(at)
 	_protest_over = true
+	if rondas != null:                           # (everybody at their own spot at once: whoever gives it would go back to it from their rounds after you were put beside them -- Tía Paca, 633 m off)
+		rondas.home_all()
 	var spot: Vector2 = home_spot
 	if id == "obras":                            # (Edmundo is in the bank: you at its arrow, outside)
 		var bs = world.get("bancosancho")
@@ -2846,15 +3002,130 @@ func report_bug() -> void:
 		hud.toast(Informe.where_words(r), 7.0)
 	Sfx.jingle([659, 523], 0.08)
 
+## "Estoy atascado": out of the pause, and the phone out (rescate.gd)
+func _stuck() -> void:
+	_close_pause()
+	rescate.start()
+
 func _pause_save() -> void:
 	_save(save_si)
 	hud.toast(Loc.t("t_saved"), 2.5)
 	Sfx.jingle([523, 784], 0.1)
 
+## Back to the main menu with the town as it is, not loaded again (the user, 28 Nov 2026: "si ya está el juego cargado,
+## porqué necesita 30 segundos para volver?"; and on the Steam Machine the reload closed the game). Under black,
+## everything a game leaves about is put away (_leave_game) and the title comes up as it does after the logo: the town
+## from the air, the name, "press any button". Continuar and Nueva partida set all the rest, as they do after a boot.
 func _quit_to_menu() -> void:
+	_leave_game()
+	_after_intro()
+
+var game_run := 0                    # +1 each time a game is left for the title: a callback of the one before can see it
+var _paca_boot: Array = []           # [where, heading] of Tía Paca's car when the town was built
+var _boot_stats := {}
+## `--preparar` (the installers, the user 29 Nov 2026: "No se puede descomprimir o algo el juego al instalar/actualizar
+## para que no tenga que cargar todo cada vez que se abre?"): the game opens once, builds the town as any first start
+## does -- the houses' meshes, the cut ground, the dry plants and the graphics card's shaders all kept on the disk --
+## and closes before its title, without asking GitHub for a newer version and without touching a save. The first
+## real start after installing then reads all that as every other start does.
+var preparing := OS.get_cmdline_user_args().has("--preparar")
+var _boot_unlocked := {}
+## what the scene's reload used to undo: no scene, side job, chase, call, talk or riot going on; out of any car and any
+## shop; the counters, the day and the clock as a boot leaves them; the HUD bare. Nothing is saved here.
+func _leave_game() -> void:
+	game_run += 1
+	paused = false
+	_pause_shot = null
+	_bug_note = ""
 	_hold_world(false)
+	menu.close()
+	hud.fade.modulate.a = 1.0
+	if map_open:
+		_set_map(false)
+	if inventario != null and inventario.open:
+		inventario.close()
+	if escenas != null:
+		escenas.reset()
+	if rescate != null:
+		rescate.stop()
+	if motin != null:
+		motin.stop()
+	if xandro != null:
+		xandro.abort(true)
+	if side != null:
+		_side_drop()
+	side = null
+	if sabotaje != null and sabotaje.active():
+		sabotaje.abort(true)
+	if trabajos != null and trabajos.active():
+		trabajos.abort()
+	side = null
+	dlg = null
+	_ask = null
+	_choice = {}
+	phone_call = null
+	player.phone = false
+	cine_lock = false
+	cam_fixed = null
+	_mg = {}
+	mending = null
+	if autopilot != null:
+		_autopilot_off("")
+	_stop_air_cine(true)
+	police.reset()
+	police.muted = false
+	limite.reset()
+	llamadas.reset()
+	comida.reset()
+	tow.clear()
+	derrape.clear()
+	if cacas != null:
+		cacas.clear()
+	set_target(null, false)
+	_drop_car()
+	if paca_car != null and is_instance_valid(paca_car) and not _paca_boot.is_empty():
+		paca_car.repair()
+		paca_car.place(_paca_boot[0], _paca_boot[1])
+		paca_car.park()
+	indoors = false
+	player.visible = true
+	player.p = _home_pavement
+	player.sync()
+	player.reset_physics_interpolation()
+	if rondas != null:
+		rondas.home_all()
+	# the game's own counters, as a boot leaves them (Continuar and Nueva partida set them again)
+	stats = _boot_stats.duplicate(true)
+	unlocked = _boot_unlocked.duplicate(true)
+	money = 0; saffron = 0; bumped = 0; retries = 0; pc = 0; delivered = 0; delivery_time = 0.0
+	day_n = 0
+	weekday = 0
+	recalls = []
+	folk.reset()
+	_tags_done = false                           # (the walls go back to their peñas for the next game: start_game)
+	_step_flag = ""
+	si = -1
+	set_rain(false, 1e9)
+	set_time(9.0)
+	hud.quiet()
+	hud.play_ui.visible = false
+	hud.bare = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	get_tree().reload_current_scene()
+
+## out of the car you are in, wherever it is (it is parked there, its engine off), on foot beside it
+func _drop_car() -> void:
+	if in_car == null:
+		return
+	_reset_car_idle()
+	in_car.set_speed(Vector2.ZERO)
+	in_car.set_rosary(false)
+	in_car.seat({})
+	in_car.park()
+	in_car = null
+	player.visible = true
+	player.collision_layer = 4
+	player.collision_mask = ON_FOOT_MASK
+	hud.speed_slot.visible = false
 
 func _quit_app() -> void:
 	_hold_world(false)
@@ -4654,10 +4925,10 @@ func _agenda_page(id: String) -> Dictionary:
 			if folk.ids().is_empty():
 				items.append(_plain(Loc.t("log_folk_none"), 15))
 			for who in folk.ids():
-				if not named.has(who):
+				if not named.has(who) and who != PerrosS.RODOLFO:      # (Rodolfo, the clinic's cocker: no neighbour, but he trusts you too)
 					continue
 				var t: int = folk.trust(who)
-				items.append({"text": named[who].shown_name(), "meter": t / 100.0, "gold": folk.golden(who), "value_text": str(t), "plain": true})
+				items.append({"text": folk_name(who), "meter": t / 100.0, "gold": folk.golden(who), "value_text": str(t), "plain": true})
 			items.append(_plain(Loc.t("log_folk_how"), 12))
 		5:                                           # the figures: everyone who can come out of a ball, in black until they have
 			items.append(_plain(Loc.t("gacha_count") % [gacha.owned(), GachaS.FIGURES.size()], 17))
@@ -5145,18 +5416,8 @@ func faint_spot() -> Vector2:
 	return home_spot
 
 ## the faint is over: you come to at the health centre, where they have brought you
-func faint_wake() -> void:
-	if in_car != null:
-		_reset_car_idle()
-		in_car.set_speed(Vector2.ZERO)
-		in_car.set_rosary(false)
-		in_car.seat({})
-		in_car.park()
-		in_car = null
-		player.visible = true
-		player.collision_layer = 4
-		player.collision_mask = ON_FOOT_MASK
-		hud.speed_slot.visible = false
+func faint_wake(told := "") -> void:
+	_drop_car()
 	indoors = false
 	var at: Vector2 = faint_spot()
 	var out: Vector2 = (MapData.nearest_road(at)["p"] as Vector2) - at       # (facing the street, your back to the door)
@@ -5167,8 +5428,11 @@ func faint_wake() -> void:
 	cam_yaw = player.h
 	cam_pos = Vector3(player.p.x - sin(cam_yaw) * 5.0, MapData.height(player.p) + 3.0, player.p.y - cos(cam_yaw) * 5.0)
 	cam_look = MapData.at(player.p, 1.6)
-	hud.toast(Loc.t("t_faint_wake" if at == home_spot else "t_faint_salud"), 6.0)
-	Sfx.jingle([392, 523, 659], 0.14)
+	if told == "":                               # (the faint's own word; the helicopter's says its own: rescate.gd)
+		hud.toast(Loc.t("t_faint_wake" if at == home_spot else "t_faint_salud"), 6.0)
+		Sfx.jingle([392, 523, 659], 0.14)
+	elif told != "-":
+		hud.toast(told, 6.0)
 
 # ================= cars =================
 func _show_bottles() -> void:
@@ -5954,6 +6218,8 @@ func interact() -> void:
 		tomasa.buy()
 	elif perros != null and perros.can_buy():
 		perros.buy()
+	elif perros != null and perros.rodolfo_near():      # Rodolfo, the clinic's cocker: hello, a biscuit (perros.gd)
+		perros.rodolfo_act()
 	elif recress.shop_near(player.p) != null:
 		recress.stick(recress.shop_near(player.p))
 	elif recress.can_play(player.p):
@@ -6778,6 +7044,10 @@ func _physics_process(delta: float) -> void:
 	if buy_vet:
 		pr = perros.buy_prompt()
 		about = null
+	var by_rodolfo: bool = not frozen and in_car == null and not buy_tab and not buy_vet and perros != null and perros.rodolfo_near()
+	if by_rodolfo:
+		pr = perros.rodolfo_prompt()
+		about = null
 	if not frozen and _can_unlock():
 		pr = Loc.t("p_puente") % int(steps[si].get("cost", 10))
 		about = null
@@ -6802,6 +7072,9 @@ func _physics_process(delta: float) -> void:
 			under = false
 		elif buy_vet:
 			spot = perros.buy_spot()
+			under = false
+		elif by_rodolfo and perros.rodolfo_head() != null:
+			spot = perros.rodolfo_head()
 			under = false
 		elif about == null:
 			spot = in_car.global_position if in_car != null else player.global_position
@@ -6930,7 +7203,7 @@ func sees(p: Vector2, reach := 240.0) -> bool:
 
 ## a neighbour's trust has moved: say so
 func trust_changed(id: String, by: int, now: int, gold: bool) -> void:
-	var who: String = named[id].shown_name() if named.has(id) else id
+	var who: String = folk_name(id)
 	if gold:
 		hud.toast(Loc.t("t_trust_gold") % who, 6.0)
 		Sfx.jingle([784, 988, 1175, 1568, 1976], 0.1)
@@ -6938,14 +7211,28 @@ func trust_changed(id: String, by: int, now: int, gold: bool) -> void:
 	# How much more (or less) they trust you: a number that rises from over their head, green or red, and is gone.
 	# (If they are not there to hang it on -- somebody on the phone, somebody streets away -- the old line of text.)
 	var n = named.get(id)
-	if n != null and is_instance_valid(n) and n.visible and not n.away and n.p.distance_to(player.p) < 40.0:
+	var head = perros.rodolfo_head() if id == PerrosS.RODOLFO and perros != null and perros.rodolfo_near() else null
+	if head != null:
+		float_number_at(head, by)                # (Rodolfo, over his head on the counter)
+	elif n != null and is_instance_valid(n) and n.visible and not n.away and n.p.distance_to(player.p) < 40.0:
 		float_number(n, by)
 	else:
 		hud.toast(Loc.t("t_trust") % [who, ("+%d" % by) if by > 0 else str(by), now], 3.0)
 
 var floats: Array = []          # the numbers in the air just now (Label3D)
 
+## the name a neighbour you know goes by (Rodolfo, the clinic's cocker, is in folk.gd with no NPC of his own)
+func folk_name(id: String) -> String:
+	if named.has(id):
+		return named[id].shown_name()
+	if id == PerrosS.RODOLFO:
+		return Loc.t("rodolfo_name")
+	return id
+
 func float_number(n, by: int) -> void:
+	float_number_at(n.global_position + Vector3(0, (3.15 if n.is_barking() else 2.45) * float(n.look_data.get("scale", 1.0)), 0), by)      # (over whatever they are shouting)
+
+func float_number_at(at: Vector3, by: int) -> void:
 	var l := Label3D.new()
 	l.text = ("+%d" % by) if by > 0 else ("−%d" % -by)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -6955,7 +7242,7 @@ func float_number(n, by: int) -> void:
 	l.outline_size = 22
 	l.modulate = Color("35f06a") if by > 0 else Color("ff3b30")
 	l.outline_modulate = Color("1a120c")
-	l.position = n.global_position + Vector3(0, (3.15 if n.is_barking() else 2.45) * float(n.look_data.get("scale", 1.0)), 0)      # (over whatever they are shouting)
+	l.position = at
 	add_child(l)
 	floats.append(l)
 	var tw := create_tween()

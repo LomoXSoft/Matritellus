@@ -11,7 +11,7 @@ extends Control
 const YELLOW := Color("f2b632")
 const CREAM := Color(0.97, 0.95, 0.9)
 const CELL := 104
-const SLIP := 0.3                # how often he plays without thinking
+const SLIP := 0.18               # how often he plays without thinking (0.3 until 29 Nov 2026, the user: "subir un poco la del tres en raya")
 const THINK := 0.55              # seconds he takes over a move
 const LINES := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
 

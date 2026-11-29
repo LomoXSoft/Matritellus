@@ -632,6 +632,16 @@ estacion = {'o': [361.6, 493.2], 'u': [0.8351, 0.5501]}
 _estacion_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'estacion.gd')
 if not (os.path.exists(_estacion_gd) and 'const READY := true' in open(_estacion_gd, encoding='utf-8').read()):      # (not built yet: Catastro's block stays)
     ESTACION_RC, estacion = None, {}
+# The Clínica Veterinaria Matritellus, the real Centro Veterinario Madridejos of the Calle del Arroyuelo Medio
+# (godot/scripts/veterinario.gd; the user, 29 November 2026; referencias/veterinario/): Catastro's three parts of it
+# (the house of two floors, the strip of its floor above over the pavement, its covered yard) are not raised --
+# veterinario.gd builds them, the pavement before it and its two trees. No relief or road change.
+VET_RC = '4094306VJ5649S'
+veterinario_built = Polygon([(-153.64, -212.35), (-157.05, -214.34), (-159.86, -215.98), (-157.87, -218.98), (-159.86, -220.38), (-163.24, -222.75), (-159.85, -227.02), (-157.73, -226.43), (-156.72, -226.14), (-150.2, -224.31), (-152.04, -216.32)])
+veterinario = {'o': [-153.64, -212.35], 'u': [0.3738, -0.9275]}
+_veterinario_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'veterinario.gd')
+if not (os.path.exists(_veterinario_gd) and 'const READY := true' in open(_veterinario_gd, encoding='utf-8').read()):      # (not built yet: Catastro's block stays)
+    VET_RC, veterinario = None, {}
 # The oil mill of the road to Villacañas, "González de la Ruz" in the game (godot/scripts/almazara.gd; the user, 21
 # November 2026; referencias/almazara/): Catastro's buildings of it are not raised -- almazara.gd builds them, and the
 # tall nave beside them on the road, which Catastro has not got -- and the map plants no trees on its plot nor on the
@@ -901,6 +911,7 @@ def add_part(g, bid, floors, look=None, hand=None):
     if bid == CRISTOBAL_RC: return                               # ...and the little hermitage of San Cristóbal
     if bid == POLIDEPORTIVO_RC: return                           # ...and the town's sports hall
     if bid == ESTACION_RC: return                                # ...and the bus station
+    if bid == VET_RC: return                                     # ...and the veterinary clinic of the Arroyuelo Medio
     if bid == ALMAZARA_RC: return                                # ...and the oil mill of the road to Villacañas
     if bid in RIZE_RCS: return                                   # ...and the Cafetería Rize and the garage opposite it in its alley
     if bid == CUEVAS_RC: return                                  # ...and the dance hall of the old road
@@ -1353,15 +1364,68 @@ ACERAS_ALTAS = [
     ('Calle del Arroyuelo Bajo', 'W', (-262.0, 18.0), (-276.0, 58.0), 0.4),        # 2, the plot of 4, 6, 8
     ('Calle del Arroyuelo Bajo', 'W', (-278.0, 64.0), (-277.0, 120.0), 0.5),       # the offices (10), 14, 16
     ('Calle del Arroyuelo Bajo', 'W', (-266.0, 136.0), (-270.0, 210.0), 0.45),     # 20 to 32
+    # The row of the veterinary clinic, on the branch of the Arroyuelo Medio that has no name on the map (the user, 29
+    # November 2026, of the clinic's street: "Miramos lo de las aceras en este lado de la calle?"; their photograph and
+    # Street View, November 2024: the pavement before the row stands on a wall of rubble from the brick block of the
+    # corner down past the clinic). A sixth item, for a stretch that is not like those above: 'street' its name in the
+    # map's data (the street itself has none: it is the one that passes nearest to both spots), 'fronts' its floor
+    # goes as far as the houses' fronts wherever they stand (and half a metre under them), 'reach' how far from the
+    # middle of the street a front may be and still be one of its houses, 'steps' spots by its kerb where a flight of
+    # steps comes down to the road (here: between the clinic's two trees, as the real row has a way up by it).
+    (None, 'W', (-137.0, -236.5), (-149.2, -194.0), 0.5, {'street': 'Calle del Arroyuelo Medio (ramal de la clínica)', 'fronts': True, 'reach': 15.0, 'steps': [(-151.05, -214.76)]}),
+    # The Calle del Arroyuelo Medio itself, from the Calle de Toledo down to the square (the user, 29 November 2026:
+    # "elevar las aceras que tocan en arroyuelo medio de la misma manera que están en arroyuelo bajo"). Street View,
+    # November 2024, house by house: on a wall of rubble, some 0.4 m, stand the even side from the Calle de Toledo to
+    # the town hall (the square's own raised pavement goes on from there: plaza.gd) and the odd side from the Calle de
+    # la Oliva to the Mirador. Left level, as they are: the odd side from Toledo to the Oliva and from the Mirador
+    # down (a kerb of a hand's breadth), both sides above Toledo (parking bays) and the street above the old bridge.
+    # Raised too in the real street and NOT built: the even side by the Arroyuelo Alto's corner (no. 26: the game's
+    # street leaves under a metre between asphalt and fronts there) and the corner of the brick block, no. 67, where
+    # the clinic's row begins. Each stops short of the next street's mouth; the second, of the zebra crossing and the
+    # ramp at the north end of the square's pavement; the fourth, of where the steel footbridge comes to rest when it
+    # rains (pasarela.gd). No 'steps' half way along, as on the Arroyuelo Bajo: a flight out from the kerb would
+    # stand in the lane the cars drive in (the jump takes you up anywhere). 'deep' how far a wall may stand and still
+    # be a front (further: a wall seen down a gap between two houses, and the floor goes on as beside it).
+    ('Calle del Arroyuelo Medio', 'E', (-160.0, -168.95), (-168.4, -154.15), 0.4, {'fronts': True}),                                        # nos. 16, 18
+    ('Calle del Arroyuelo Medio', 'E', (-176.9, -137.8), (-193.4, -98.65), 0.45, {'fronts': True}),                                       # 12 to 6 and the house behind the town hall
+    ('Calle del Arroyuelo Medio', 'W', (-177.1, -137.3), (-193.4, -98.65), 0.4, {'fronts': True, 'deep': 9.0}),                           # 47 to 41
+    ('Calle del Arroyuelo Medio', 'W', (-197.35, -89.45), (-210.7, -62.55), 0.4, {'fronts': True}),                                         # 17, 15
 ]
+def _first_wall(c, n, rings=()):
+    """How far from a spot, going the way n, the first wall of a house stands (None: none within 16 m). `rings`: the
+    plots of places built by hand, which are not among the houses' walls."""
+    sx, sz = ex2 - ex1, ez2 - ez1
+    den = n[0] * sz - n[1] * sx
+    with np.errstate(divide='ignore', invalid='ignore'):
+        t = ((ex1 - c[0]) * sz - (ez1 - c[1]) * sx) / den
+        u = ((ex1 - c[0]) * n[1] - (ez1 - c[1]) * n[0]) / den
+    ok = (np.abs(den) > 1e-9) & (t > 1.0) & (t < 16.0) & (u >= 0.0) & (u <= 1.0)
+    hits = [float(t[ok].min())] if ok.any() else []
+    for ring in rings:
+        for (ax, az), (bx, bz) in zip(ring, ring[1:] + ring[:1]):
+            d_ = n[0] * (bz - az) - n[1] * (bx - ax)
+            if abs(d_) < 1e-9: continue
+            t_ = ((ax - c[0]) * (bz - az) - (az - c[1]) * (bx - ax)) / d_
+            u_ = ((ax - c[0]) * n[1] - (az - c[1]) * n[0]) / d_
+            if 1.0 < t_ < 16.0 and 0.0 <= u_ <= 1.0: hits.append(float(t_))
+    return min(hits) if hits else None
 aceras = []
 _aceras_n = 0
-for _name, _side, _a, _b, _h in ACERAS_ALTAS:
+for _item in ACERAS_ALTAS:
+    _name, _side, _a, _b, _h = _item[:5]
+    _opt = _item[5] if len(_item) > 5 else {}
     _segs = []                                  # (a, b, node of a, node of b) for every stretch of that street
-    for r in roads:
-        if r['n'] == _name and r['k'] == 0:
-            for j in range(len(r['p']) - 1):
-                _segs.append((r['p'][j], r['p'][j + 1]))
+    _roads = [r for r in roads if r['n'] == _name and r['k'] == 0]
+    if _name is None:                           # (a street with no name: the one that passes nearest to both spots)
+        _mid = ((_a[0] + _b[0]) / 2, (_a[1] + _b[1]) / 2)
+        def _off(r):
+            l_ = LineString([npts[j] for j in r['p']])
+            return l_.distance(Point(_a)) + l_.distance(Point(_b)) + l_.distance(Point(_mid))
+        _roads = sorted([r for r in roads if r['k'] == 0 and len(r['p']) > 1], key=_off)[:1]
+        _name = _opt.get('street', '')
+    for r in _roads:
+        for j in range(len(r['p']) - 1):
+            _segs.append((r['p'][j], r['p'][j + 1]))
     if not _segs: continue
     def _near(q):                               # where a spot falls on the street: (segment, fraction, point)
         best = None
@@ -1391,7 +1455,15 @@ for _name, _side, _a, _b, _h in ACERAS_ALTAS:
         if n_[0] * want[0] + n_[1] * want[1] < 0: n_ = -n_
         top = float(hfun(np.array([_p[0]]), np.array([_p[1]]))[0]) + _h
         _pts.append([r2(_p[0]), r2(_p[1]), r2(float(n_[0])), r2(float(n_[1])), r2(top), int(ia), int(ib), r2(f)])
-    aceras.append({'street': _name, 'side': _side, 'h': _h, 'w': float(next(r['w'] for r in roads if r['n'] == _name and r['k'] == 0)), 'pts': _pts})
+    if _opt.get('fronts'):                      # a ninth number at each point: how far from the middle of the street its floor goes
+        _far = [_first_wall((q[0], q[1]), (q[2], q[3]), [list(veterinario_built.exterior.coords)[:-1]] if veterinario else []) for q in _pts]
+        if 'deep' in _opt: _far = [v if (v is not None and v <= _opt['deep']) else None for v in _far]     # (a wall seen down a gap between two houses is no front)
+        _known = [k for k, v in enumerate(_far) if v is not None]
+        if _known:                              # (where there is no front, a gap between two houses, as far as beside it)
+            _far = np.interp(range(len(_far)), _known, [_far[k] for k in _known])
+            for q, v in zip(_pts, _far): q.append(r2(float(v) + 0.5))
+    aceras.append({'street': _name, 'side': _side, 'h': _h, 'w': float(_roads[0]['w']), 'pts': _pts})
+    if _opt.get('steps'): aceras[-1]['steps'] = [[r2(x_), r2(z_)] for x_, z_ in _opt['steps']]
     # the houses along it: their fronts on this side, between its ends, go up to its floor
     _sl = LineString([(q[0], q[1]) for q in _pts])
     for i, ks in _by_part.items():
@@ -1403,7 +1475,7 @@ for _name, _side, _a, _b, _h in ACERAS_ALTAS:
             c_ = _sl.interpolate(s_)
             j_ = min(len(_pts) - 2, int(s_ / _sl.length * (len(_pts) - 1)))
             off = (m_.x - c_.x) * _pts[j_][2] + (m_.y - c_.y) * _pts[j_][3]
-            if not (1.0 < off < 12.0): continue
+            if not (1.0 < off < _opt.get('reach', 12.0)): continue
             tops.append(np.interp(s_, [_sl.project(Point(q[0], q[1])) for q in _pts], [q[4] for q in _pts]))
         if tops and max(tops) > parts[i]['base']:
             parts[i]['base'] = float(max(tops))
@@ -1478,6 +1550,7 @@ if sebastian: block_list.extend([sebastian_built, sebastian_chapel])      # (the
 if cristobal: block_list.append(cristobal_built)    # (the little hermitage of San Cristóbal, likewise)
 if polideportivo: block_list.append(polideportivo_built)    # (the sports hall, likewise)
 if estacion: block_list.append(estacion_built)      # (the bus station's roof, likewise)
+if veterinario: block_list.append(veterinario_built)    # (the veterinary clinic, likewise)
 if almazara: block_list.extend(almazara_built)      # (the oil mill, its long wall and its tall nave on the road, likewise)
 if rize: block_list.extend(rize_built)              # (the Cafetería Rize, the garage opposite and the wall at the alley's end, likewise)
 if cuevas: block_list.extend(cuevas_built)          # (the dance hall of the old road, its terrace and its sheds, likewise)
@@ -1570,7 +1643,7 @@ for e in els:
     pois.append({'n': t['name'], 't': t.get('amenity') or t.get('shop') or t.get('man_made') or t.get('leisure') or t.get('building') or '', 'x': r1(x), 'z': r1(z)})
 
 out = {'bounds': BOUNDS, 'nodes': [r1(v) for q in npts for v in q], 'clr': clr, 'roads': roads, 'areas': areas, 'trees': trees, 'pois': pois,
-       'walls': walls, 'roofs_gable': roofs_gable, 'roofs_flat': roofs_flat, 'outlines': outlines, 'towers': towers, 'townhall': townhall, 'coop': coop, 'garages': garages, 'church': church, 'salud': salud, 'petril': petril, 'molino': molino, 'toros': toros, 'puente': puente, 'calasanz': calasanz, 'caridad': caridad, 'santaana': santaana, 'mercamona': mercamona, 'masahorro': masahorro, 'noche': noche, 'merkocarry': merkocarry, 'correos': correos, 'cultura': cultura, 'sebastian': sebastian, 'cristobal': cristobal, 'polideportivo': polideportivo, 'estacion': estacion, 'cristoprado': cristoprado, 'residencia': residencia, 'colegio': colegio, 'cuartel': cuartel, 'almazara': almazara, 'rize': rize, 'cuevas': cuevas, 'travesia': travesia, 'aceras': aceras, 'raised': [{'line': [list(q) for q in st['line']], 'h0': st['h0'], 'h1': st['h1']} for st in RAISED],
+       'walls': walls, 'roofs_gable': roofs_gable, 'roofs_flat': roofs_flat, 'outlines': outlines, 'towers': towers, 'townhall': townhall, 'coop': coop, 'garages': garages, 'church': church, 'salud': salud, 'petril': petril, 'molino': molino, 'toros': toros, 'puente': puente, 'calasanz': calasanz, 'caridad': caridad, 'santaana': santaana, 'mercamona': mercamona, 'masahorro': masahorro, 'noche': noche, 'merkocarry': merkocarry, 'correos': correos, 'cultura': cultura, 'sebastian': sebastian, 'cristobal': cristobal, 'polideportivo': polideportivo, 'estacion': estacion, 'veterinario': veterinario, 'cristoprado': cristoprado, 'residencia': residencia, 'colegio': colegio, 'cuartel': cuartel, 'almazara': almazara, 'rize': rize, 'cuevas': cuevas, 'travesia': travesia, 'aceras': aceras, 'raised': [{'line': [list(q) for q in st['line']], 'h0': st['h0'], 'h1': st['h1']} for st in RAISED],
        'wall_y': wall_y, 'looks': LOOK_NAMES, 'houses': houses, 'relief': {'g': GRID, 'x0': rx0, 'z0': rz0, 'nx': rnx, 'nz': rnz, 'h': [int(round(v * 100)) for v in RH.ravel()]}}
 path = os.path.join(HERE, '..', 'godot', 'data', 'map.json')
 os.makedirs(os.path.dirname(path), exist_ok=True)

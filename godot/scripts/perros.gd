@@ -17,8 +17,21 @@ const BISCUIT_PACK := 5
 const VET_BUY_REACH := 2.25
 ## Real Madridejos veterinary clinic doors (spinning halo pickups outside until interiors are built):
 ##   0: Centro Veterinario Valdehierro (Avda. de la Constitución, 88 — constitucion_88)
-##   1: Centro Veterinario Madridejos (Calle Arroyuelo Medio, 63)
-const VET_SPOTS := [Vector2(74.9, -328.4), Vector2(-162.0, -279.6)]
+## The Centro Veterinario Madridejos (Calle Arroyuelo Medio, 63), "Clínica Veterinaria Matritellus" in the game, sells
+## them inside since it has an inside (the user, 29 Nov 2026: "Que aparezcan las galletas para perro dentro"): before
+## the dispenser on its counter, world.veterinario.dentro.galletas (Pretil's veterinario_dentro.gd), bought only while
+## you are in that set. So with the clinic shut there are none there. (Its pavement spot, by the door, went: it was
+## 0.7 m from the green arrow in, and "Entrar" and "Comprar" would have shared the button.)
+const VET_SPOTS := [Vector2(74.9, -328.4)]
+
+## the clinic's inside (null on a map without it)
+func _vet_inside():
+	if G == null or G.world == null:
+		return null
+	var vt = G.world.get("veterinario")
+	if vt == null:
+		return null
+	return vt.get("dentro")
 
 const BREEDS := {
 	"galgo": {
@@ -80,13 +93,29 @@ func spawn_vet_pickups() -> void:
 		G.pickups.spawn(BISCUIT_ID, VET_SPOTS[i], {
 			"tag": "vet_galletas_%d" % i,
 			"auto": false,
-			"caption": Loc.t("vet_tag_buy") % [BISCUIT_PACK, BISCUIT_PRICE],
+			"caption": Loc.t("vet_tag_buy"),
+			"label": Loc.t("inv_n_galletas_perro"),
+		})
+	var inside = _vet_inside()
+	if inside != null:
+		G.pickups.spawn(BISCUIT_ID, inside.galletas, {
+			"tag": "vet_galletas_dentro",
+			"auto": false,
+			"indoors": true,
+			"caption": Loc.t("vet_tag_buy"),
 			"label": Loc.t("inv_n_galletas_perro"),
 		})
 	_vets_spawned = true
 
+## where you can buy them from where you stand: an index of VET_SPOTS out in the street, VET_SPOTS.size() for the
+## clinic's counter inside, -1 nowhere
 func _near_vet(pp: Vector2) -> int:
-	if G == null or G.indoors or G.in_car != null:
+	if G == null or G.in_car != null:
+		return -1
+	if G.indoors:
+		var inside = _vet_inside()
+		if inside != null and G.inside_of == inside and pp.distance_to(inside.galletas) < VET_BUY_REACH and not _at_rodolfo(pp):
+			return VET_SPOTS.size()
 		return -1
 	for i in range(VET_SPOTS.size()):
 		if pp.distance_to(VET_SPOTS[i]) < VET_BUY_REACH:
@@ -94,7 +123,7 @@ func _near_vet(pp: Vector2) -> int:
 	return -1
 
 func can_buy() -> bool:
-	if G == null or G.player == null or G.indoors or G.in_car != null:
+	if G == null or G.player == null or G.in_car != null:
 		return false
 	return _near_vet(G.player.p) >= 0
 
@@ -102,11 +131,11 @@ func buy_spot() -> Vector3:
 	var idx := _near_vet(G.player.p) if G != null and G.player != null else -1
 	if idx < 0:
 		return Vector3.ZERO
-	var v: Vector2 = VET_SPOTS[idx]
+	var v: Vector2 = VET_SPOTS[idx] if idx < VET_SPOTS.size() else _vet_inside().galletas
 	return Vector3(v.x, MapData.foot(v) + 1.85, v.y)
 
 func buy_prompt() -> String:
-	return Loc.t("p_buy_galletas") % [BISCUIT_PACK, BISCUIT_PRICE]
+	return Loc.t("p_buy_galletas") % BISCUIT_PRICE
 
 func buy() -> bool:
 	if not can_buy():
@@ -128,6 +157,153 @@ func buy() -> bool:
 		G.hud.toast(Loc.t("t_galletas_buy") % BISCUIT_PACK, 2.8)
 	Sfx.jingle([659, 784, 1047], 0.08)
 	return true
+
+# ---------------- Rodolfo, the clinic's cocker ----------------
+## The cocker on the counter of the Clínica Veterinaria Matritellus (Pretil's veterinario_dentro.gd) is Rodolfo (the
+## user, 29 Nov 2026: "que salude ladrando al pulsar el botón de acción, da +5 de confianza y una galleta otros 5,
+## limitado a una vez al día. Le llamaremos Rodolfo"). Before the counter, by him, the action button has him bark
+## hello: +5 of his trust the first time each day; then, with biscuits on you, he takes one from your hand: +5 more,
+## once a day. Any other time he only barks. His trust is folk.gd's, like a neighbour's (id "rodolfo"), and he is on
+## the Agenda's last page. He is no character who talks: no lines, only his barks.
+const RODOLFO := "rodolfo"
+const RODOLFO_REACH := 1.4          # from the counter's front by him (dentro.counter_front), and nearer it than the biscuits
+const RODOLFO_HELLO := 5            # trust, his hello (once a day)
+const RODOLFO_BISCUIT := 5          # trust, a biscuit (once a day)
+var _rod_head = null                # over his head, from his root (worked out the first time)
+var _rod_base_y := 0.0              # his root's height, to hop from and back to
+var _rod_heart: Sprite3D = null
+var _rod_t := 0                     # (ms) the last press: a bark at a time
+
+## at the counter, by Rodolfo (and nearer him than the biscuits' stand)
+func _at_rodolfo(pp: Vector2) -> bool:
+	if G == null or not G.indoors:
+		return false
+	var inside = _vet_inside()
+	if inside == null or G.inside_of != inside or inside.dog == null or not is_instance_valid(inside.dog):
+		return false
+	var cf: Vector2 = inside.counter_front
+	return pp.distance_to(cf) < RODOLFO_REACH and pp.distance_to(cf) < pp.distance_to(inside.galletas)
+
+func rodolfo_near() -> bool:
+	if G == null or G.player == null or G.in_car != null:
+		return false
+	return _at_rodolfo(G.player.p)
+
+## what the button does now: "hello", "biscuit" or "bark"
+func rodolfo_next() -> String:
+	var day: int = int(G.day_n)
+	if int(G.stats.get("rodolfo_hola", -1)) != day:
+		return "hello"
+	if has_biscuits() and int(G.stats.get("rodolfo_galleta", -1)) != day:
+		return "biscuit"
+	return "bark"
+
+func rodolfo_prompt() -> String:
+	return Loc.t("p_rodolfo_galleta") if rodolfo_next() == "biscuit" else Loc.t("p_rodolfo_hola")
+
+## over his head (where the prompt and the trust's number hang), or null away from him
+func rodolfo_head():
+	var inside = _vet_inside()
+	if inside == null or inside.dog == null or not is_instance_valid(inside.dog):
+		return null
+	var dog: Node3D = inside.dog
+	if _rod_head == null:                        # (his meshes are skinned: their boxes say nothing of where his head is)
+		_rod_base_y = dog.position.y
+		var top: float = float(inside.get_script().get_script_constant_map().get("TOP", 0.95))
+		var sp: Vector2 = inside.cocker_spot
+		_rod_head = Vector3(sp.x, inside.global_position.y + top + 0.7, sp.y) - dog.global_position
+	return dog.global_position + Vector3(_rod_head) - Vector3(0.0, dog.position.y - _rod_base_y, 0.0)
+
+## the button by him: hello, a biscuit, or a bark; returns what it was ("" when not by him)
+func rodolfo_act() -> String:
+	if not rodolfo_near():
+		return ""
+	var now := Time.get_ticks_msec()
+	if now - _rod_t < 450:
+		return ""
+	_rod_t = now
+	var inside = _vet_inside()
+	var what := rodolfo_next()
+	var day: int = int(G.day_n)
+	var pp: Vector2 = G.player.p
+	var sp: Vector2 = inside.cocker_spot
+	G.player.h = atan2(sp.x - pp.x, sp.y - pp.y)
+	G.player.sync()
+	var head = rodolfo_head()
+	if what == "biscuit":
+		_use_biscuit()
+		G.stats["rodolfo_galleta"] = day
+		G.stats["perros_galletas"] = int(G.stats.get("perros_galletas", 0)) + 1      # (the town notices: chismes.gd whispers)
+		feed_count += 1
+		_show_hand_biscuit()
+		G.get_tree().create_timer(0.55).timeout.connect(func():
+			_clear_hand_biscuit()
+			Sfx.noise(0.08, -16.0))
+	elif what == "hello":
+		G.stats["rodolfo_hola"] = day
+	_rodolfo_bark(inside.dog, head, what == "biscuit")
+	if what == "hello":
+		G.folk.add(RODOLFO, RODOLFO_HELLO)
+	elif what == "biscuit":
+		G.folk.add(RODOLFO, RODOLFO_BISCUIT)
+	return what
+
+## two little barks, a hop on his stool and a heart over his head
+func _rodolfo_bark(dog: Node3D, head, late: bool) -> void:
+	var wait: float = 0.7 if late else 0.0          # (with a biscuit: once he has crunched it)
+	var bark := func():
+		Ambience._shot("dog_%d" % (randi() % 4), -9.0, 1.18 * randf_range(0.96, 1.04))
+	var hop := func():
+		if not is_instance_valid(dog):
+			return
+		dog.position.y = _rod_base_y
+		var tw := dog.create_tween()
+		tw.tween_property(dog, "position:y", _rod_base_y + 0.07, 0.1).set_ease(Tween.EASE_OUT)
+		tw.tween_property(dog, "position:y", _rod_base_y, 0.14).set_ease(Tween.EASE_IN)
+		_rodolfo_heart(dog, head)
+	if wait > 0.0:
+		G.get_tree().create_timer(wait).timeout.connect(func():
+			bark.call()
+			hop.call())
+	else:
+		bark.call()
+		hop.call()
+	G.get_tree().create_timer(wait + 0.26).timeout.connect(bark)
+
+func _rodolfo_heart(dog: Node3D, head) -> void:
+	if head == null or not is_instance_valid(dog):
+		return
+	var set_node: Node3D = dog.get_parent() as Node3D
+	if _rod_heart == null or not is_instance_valid(_rod_heart):
+		_rod_heart = Sprite3D.new()
+		_rod_heart.texture = _heart_texture()
+		_rod_heart.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_rod_heart.no_depth_test = true
+		_rod_heart.render_priority = 2
+		_rod_heart.pixel_size = 0.0044
+		_rod_heart.shaded = false
+		set_node.add_child(_rod_heart)
+	_rod_heart.global_position = Vector3(head) - Vector3(0.0, 0.25, 0.0)
+	_rod_heart.scale = Vector3.ONE * 0.65
+	_rod_heart.modulate = Color(1, 1, 1, 1)
+	_rod_heart.visible = true
+	var tw := _rod_heart.create_tween()
+	tw.tween_property(_rod_heart, "position:y", _rod_heart.position.y + 0.35, 1.2).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_rod_heart, "modulate:a", 0.0, 0.5).set_delay(0.8)
+	tw.tween_callback(func(): _rod_heart.visible = false)
+
+## one biscuit fewer on you
+func _use_biscuit() -> void:
+	if G.inventario != null:
+		G.inventario.remove_item(BISCUIT_ID, 1)
+	else:
+		var inv: Dictionary = G.stats.get("inv", {})
+		var left: int = int(inv.get(BISCUIT_ID, 0)) - 1
+		if left <= 0:
+			inv.erase(BISCUIT_ID)
+		else:
+			inv[BISCUIT_ID] = left
+		G.stats["inv"] = inv
 
 func has_biscuits() -> bool:
 	if G == null:
@@ -381,16 +557,7 @@ func _show_hand_biscuit() -> void:
 func feed(d: Dictionary) -> bool:
 	if not can_feed(d):
 		return false
-	if G.inventario != null:
-		G.inventario.remove_item(BISCUIT_ID, 1)
-	else:
-		var inv: Dictionary = G.stats.get("inv", {})
-		var left: int = int(inv.get(BISCUIT_ID, 0)) - 1
-		if left <= 0:
-			inv.erase(BISCUIT_ID)
-		else:
-			inv[BISCUIT_ID] = left
-		G.stats["inv"] = inv
+	_use_biscuit()
 	var pp: Vector2 = G.player.p
 	var p: Vector2 = d["p"]
 	G.player.h = atan2(p.x - pp.x, p.y - pp.y)

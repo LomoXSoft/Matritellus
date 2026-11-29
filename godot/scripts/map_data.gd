@@ -43,6 +43,7 @@ var caridad: Dictionary = {}     # the hermitage of the Caridad's island (carida
 var mercamona: Dictionary = {}   # the supermarket's (mercamona.gd): {o: the shop's north-west corner, u: along its west side, low: its car park's level}; empty on a map baked without it
 var correos: Dictionary = {}     # the post office of the Calle de Zaragoza's (correos.gd): {o: its front's middle}; empty on a map baked without it
 var polideportivo: Dictionary = {}   # the Polideportivo Municipal (polideportivo.gd): {o: its north-west corner, u: along its north wall, to the east}; empty on a map baked without it
+var veterinario: Dictionary = {} # the veterinary clinic (veterinario.gd): {o: its front's south end, u: along its front, to the north}; empty on a map baked without it
 var estacion: Dictionary = {}    # the bus station (estacion.gd): {o: the north edge of its roof where the west end begins, u: along the building, to the east}; empty on a map baked without it
 var cristobal: Dictionary = {}   # the little hermitage of San Cristóbal (cristobal.gd): {o: its south-west corner, u: the street's way}; empty on a map baked without it
 var almazara: Dictionary = {}    # the oil mill of the road to Villacañas (almazara.gd): {o: its corner on the road, u: along its front}; empty on a map baked without it
@@ -127,6 +128,7 @@ func _ready() -> void:
 	cristobal = data.get("cristobal", {})
 	polideportivo = data.get("polideportivo", {})
 	estacion = data.get("estacion", {})
+	veterinario = data.get("veterinario", {})
 	almazara = data.get("almazara", {})
 	rize = data.get("rize", {})
 	cuevas = data.get("cuevas", {})
@@ -600,7 +602,67 @@ func sunk(p: Vector2, plain := false) -> float:
 	return -PAVEMENT_DOWN * k
 
 ## slow full scan, for setup only. Returns {p: point on the road, u: unit direction, seg}
+## (29 Nov 2026, the loading.) It used to go through all 3600-odd stretches of street every time, and some hand-built
+## places ask it every two metres along their fences. It now looks in the cells of _seg_grid round `p`, a ring at a
+## time, until no stretch further out could be nearer, and between stretches as near as each other it keeps the one
+## that comes first in `segs`: exactly the answer the full search gave (_nearest_road_scan, kept, which the test
+## `cerca` compares it with).
+const RING_MAX := 25             # rings of cells looked at before falling back to the full search (25 x 40 m: a kilometre)
+var _seg_index := {}             # Seg -> its place in segs
+var _seg_lo := Vector2i.ZERO     # the corners of _seg_grid, in cells
+var _seg_hi := Vector2i.ZERO
+
 func nearest_road(p: Vector2, any_road := false) -> Dictionary:
+	if _seg_index.size() != segs.size():
+		_seg_index.clear()
+		for i in range(segs.size()):
+			_seg_index[segs[i]] = i
+		var first := true
+		for k: Vector2i in _seg_grid:
+			_seg_lo = k if first else Vector2i(mini(_seg_lo.x, k.x), mini(_seg_lo.y, k.y))
+			_seg_hi = k if first else Vector2i(maxi(_seg_hi.x, k.x), maxi(_seg_hi.y, k.y))
+			first = false
+	var best: Seg = null
+	var bd := 1e12
+	var bi := 1 << 30
+	var bp := Vector2.ZERO
+	var cx := _cell(p.x)
+	var cz := _cell(p.y)
+	var last := maxi(maxi(cx - _seg_lo.x, _seg_hi.x - cx), maxi(cz - _seg_lo.y, _seg_hi.y - cz))
+	var r := 0
+	while r <= last:
+		if r > RING_MAX:                          # (far out of the town, or nothing open near: the full search, as before)
+			return _nearest_road_scan(p, any_road)
+		var ring: Array = [Vector2i(cx, cz)] if r == 0 else []
+		for i in range(-r, r + 1):                # (only the ring's own cells: its top and bottom rows, then its sides)
+			if r > 0:
+				ring.append(Vector2i(cx + i, cz - r)); ring.append(Vector2i(cx + i, cz + r))
+		for j in range(-r + 1, r):
+			ring.append(Vector2i(cx - r, cz + j)); ring.append(Vector2i(cx + r, cz + j))
+		for k in ring:
+			var list = _seg_grid.get(k)
+			if list == null:
+				continue
+			for s: Seg in list:
+				if any_road:
+					if s.road["h"] == "motorway":
+						continue
+				elif not drivable(s):
+					continue
+				var q := seg_point(s, p)
+				var d := q.distance_squared_to(p)
+				if d < bd or (d == bd and _seg_index[s] < bi):
+					bd = d; best = s; bp = q; bi = _seg_index[s]
+		var reach := r * CELL - 0.01              # (every stretch not looked at yet is further than this)
+		if best != null and reach > 0.0 and bd < reach * reach:
+			break
+		r += 1
+	if best == null:
+		return _nearest_road_scan(p, any_road)
+	return {"p": bp, "u": (best.b - best.a).normalized(), "seg": best}
+
+## the full search, as it always was
+func _nearest_road_scan(p: Vector2, any_road := false) -> Dictionary:
 	var best: Seg = null
 	var bd := 1e12
 	var bp := Vector2.ZERO

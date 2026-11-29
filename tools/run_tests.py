@@ -4,7 +4,8 @@
     python tools/run_tests.py sabotaje traza      one mode, with its extra flags (--selftest --sabotaje --traza)
     python tools/run_tests.py radio shots         a picture mode, in a window (1280x720)
     python tools/run_tests.py grua --repeat 3     the same mode three times (for intermittent failures)
-    options: --timeout SECONDS (default 1500 for the full run, 600 for a mode), --window, --headless
+    options: --timeout SECONDS (default 1500 for the full run, 600 for a mode), --window, --headless,
+             --driver NAME (Godot's --rendering-driver: vulkan, d3d12, opengl3; the Steam Machine's Linux is vulkan)
 
 A picture mode (its block in selftest.gd starts with `shots = true`, or --shots, or vistas=) gets the window by
 itself: headless it would print nothing until the timeout. --headless forces it headless all the same.
@@ -35,12 +36,16 @@ def others_running() -> bool:
         return False
 
 
+DRIVER = ""
+
+
 def run_once(modes: list, window: bool, timeout: float) -> int:
     name = re.sub(r"[^A-Za-z0-9_.-]+", "_", "_".join(modes))[:60] if modes else "full"     # (a vistas=a:x,z;... mode is no file name)
     os.makedirs(LOGS, exist_ok=True)
     log_path = os.path.join(LOGS, "selftest_%s_%s.log" % (name, time.strftime("%Y%m%d_%H%M%S")))
     args = [GODOT]
     args += ["--path", "godot", "--resolution", "1280x720"] if window else ["--headless", "--path", "godot", "--fixed-fps", "60"]
+    args += ["--rendering-driver", DRIVER] if DRIVER else []
     args += ["--", "--selftest"] + ["--" + m for m in modes] + (["--window"] if window else [])
     if others_running():
         print("note: another Godot is running (a test of another session, or the game): results may be slower or mixed")
@@ -133,6 +138,9 @@ def main() -> int:
             repeat = int(argv[i + 1]); i += 1
         elif a == "--timeout":
             timeout = float(argv[i + 1]); i += 1
+        elif a == "--driver":
+            global DRIVER
+            DRIVER = argv[i + 1]; i += 1
         else:
             modes.append(a.lstrip("-"))
         i += 1

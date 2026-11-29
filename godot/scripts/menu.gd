@@ -67,6 +67,13 @@ var _stones: Array = []
 var _skin := ""                 # "" the wall; "notebook" the Agenda
 var _tab := 0
 var _prog_bar: ProgressBar
+## A long page (its "window": how many rows are shown at once) shows only that many, the chosen one always among them,
+## with a slider at their side and a line above and below saying how many more there are; the wheel, the stick and
+## the keys move through it, and a tap on those lines moves it a row (the user, 28 Nov 2026, of the developer's
+## missions: "Pon un deslizador si ocupan demasiado")
+var _top := 0
+var _win := 0                   # (0: the whole page at once)
+var _win_rows: Array = []       # [first row shown, rows shown, rows in all], for the slider
 var _prog_lab: Label
 
 func _ready() -> void:
@@ -146,6 +153,7 @@ func _plaque(bg: Color, border: int) -> StyleBoxFlat:
 func open(id: String) -> void:
 	page = id
 	sel = -1
+	_top = 0
 	visible = true
 	rebuild()
 
@@ -176,7 +184,18 @@ func rebuild() -> void:
 	_prog_lab = null
 	for c in _list.get_children():
 		c.free()
-	for i in range(_items.size()):
+	_win = int(p.get("window", 0))
+	var first := 0
+	var last := _items.size()
+	_win_rows = []
+	if _win > 0 and _items.size() > _win:
+		_top = clampi(_top, sel - _win + 2, sel - 1)        # (a row of room above and below the chosen one, where there is more)
+		_top = clampi(_top, 0, _items.size() - _win)
+		first = _top
+		last = _top + _win
+		_win_rows = [first, _win, _items.size()]
+		_list.add_child(_more_row(-1, first))
+	for i in range(first, last):
 		var it: Dictionary = _items[i]
 		var plain: bool = it.get("plain", false)
 		if it.has("progress"):                   # an in-place progress bar and its status line (updater)
@@ -250,8 +269,34 @@ func rebuild() -> void:
 			if i == sel:
 				_mark(l)
 		_list.add_child(l)
+	if not _win_rows.is_empty():
+		_list.add_child(_more_row(1, _items.size() - last))
 	queue_redraw()
 	_redraw_when_laid_out()
+
+## the line over or under a long page's rows: how many more there are that way (blank when none); a tap moves a row
+func _more_row(way: int, more: int) -> Label:
+	var l := _text(16, Color("7a6a58"))
+	l.text = (("▲  " if way < 0 else "▼  ") + (Loc.t("m_more") % more)) if more > 0 else " "
+	l.set_meta("menu_scroll", way)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return l
+
+## the slider at the side of a long page: its track the height of the rows, the thumb where the rows shown are
+func _draw_slider() -> void:
+	if _win_rows.is_empty() or _list.get_child_count() < 3:
+		return
+	var a := (_list.get_child(1) as Control).get_global_rect()
+	var b := (_list.get_child(_list.get_child_count() - 2) as Control).get_global_rect()
+	var x := _box.get_global_rect().end.x + 34.0 - global_position.x
+	var y0 := a.position.y - global_position.y
+	var y1 := b.end.y - global_position.y
+	var track := Rect2(x, y0, 8.0, maxf(8.0, y1 - y0))
+	draw_rect(track, Color(0.48, 0.42, 0.35, 0.35))
+	var all := float(_win_rows[2])
+	var th := track.size.y * float(_win_rows[1]) / all
+	var ty := track.position.y + (track.size.y - th) * float(_win_rows[0]) / maxf(1.0, all - float(_win_rows[1]))
+	draw_rect(Rect2(x - 2.0, ty, 12.0, th), Color("3f5fae"))
 
 ## {"grid": [{"tex", "got", "n", "name"}...], "cols"}: each figure's photo over its name; one you have not had yet in
 ## black, named "???"; one you have more than once with how many beside its name
@@ -588,13 +633,21 @@ func _move(by: int) -> void:
 	Sfx.beep(520.0, 0.04, 1, -18.0)
 	rebuild()
 
+## the row under a finger or the pointer. Big rows overlap (the list's separation is -8 for them): of the rows the point
+## is in, the one whose middle is nearest -- not the first, which took a tap on the top of "Volver al menú principal"
+## for "Salir del juego" above it
 func _row_at(pos: Vector2) -> int:
+	var best := -1
+	var best_d := INF
 	for c in _list.get_children():
 		if c is Control and c.has_meta("menu_i"):
 			var r: Rect2 = (c as Control).get_global_rect().grow_individual(18.0, 2.0, 18.0, 2.0)
 			if r.has_point(pos):
-				return int(c.get_meta("menu_i"))
-	return -1
+				var d := absf(pos.y - r.get_center().y)
+				if d < best_d:
+					best_d = d
+					best = int(c.get_meta("menu_i"))
+	return best
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible:
@@ -616,11 +669,21 @@ func _unhandled_input(e: InputEvent) -> void:
 				Sfx.beep(520.0, 0.04, 1, -18.0)
 				rebuild()
 		return
+	if not _win_rows.is_empty() and e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		_move(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
 	var tap_pos := Vector2(-1.0, -1.0)
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		tap_pos = e.position
 	elif e is InputEventScreenTouch and e.pressed and not (Touch.on and Touch.blocks_tap(e.position)):
 		tap_pos = e.position
+	if tap_pos.x >= 0.0 and not _win_rows.is_empty():
+		for c in _list.get_children():
+			if c is Control and c.has_meta("menu_scroll") and (c as Control).get_global_rect().grow_individual(60.0, 4.0, 60.0, 4.0).has_point(tap_pos):
+				_move(int(c.get_meta("menu_scroll")))
+				get_viewport().set_input_as_handled()
+				return
 	if tap_pos.x >= 0.0:
 		var ci := _row_at(tap_pos)
 		if ci >= 0 and ci < _items.size():
@@ -629,7 +692,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if it_c.has("do"):
 				Sfx.beep(700.0, 0.06, 1, -16.0)
 				it_c["do"].call()
-				if visible:
+				if visible and is_inside_tree():
 					rebuild()
 			elif it_c.has("left") and it_c.has("right"):
 				var mid_x := _box.get_global_rect().get_center().x
@@ -640,7 +703,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				it_c["right"].call()
 				Sfx.beep(600.0, 0.04, 1, -18.0)
 				rebuild()
-			get_viewport().set_input_as_handled()
+			if is_inside_tree():                  # (the main menu reloads the scene: this menu is out of it by now)
+				get_viewport().set_input_as_handled()
 			return
 	var handled := true
 	if e.is_action_pressed("m_up", true):
@@ -659,7 +723,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if it2.has("do"):
 			Sfx.beep(700.0, 0.06, 1, -16.0)
 			it2["do"].call()
-			if visible:
+			if visible and is_inside_tree():
 				rebuild()
 		elif it2.has("right"):
 			it2["right"].call()
@@ -671,7 +735,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			_back.call()
 	else:
 		handled = false
-	if handled:
+	if handled and is_inside_tree():
 		get_viewport().set_input_as_handled()
 
 # ---------------- the notebook (the Agenda) ----------------
@@ -778,3 +842,4 @@ func _draw() -> void:
 	draw_polyline(PackedVector2Array([wall[wall.size() - 2], wall[wall.size() - 1], top[0]]), Color("c9c2b2"), 2.0)
 	draw_line(top[top.size() - 1], wall[wall.size() - 2], Color("c9c2b2"), 2.0)
 	_draw_stroke()
+	_draw_slider()

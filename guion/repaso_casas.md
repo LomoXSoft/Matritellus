@@ -1290,3 +1290,69 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 - **Arreglos tras mirar las hojas:** el 13 D, en línea con sus vecinos (el Catastro lo da 0,9 m adelantado) y con `clear` para que no salga la planta baja como un bloque delante del portón.
 - **Sin dibujar:** el panal de la plaqueta del 13 (va liso, color tostado); la nave a dos aguas detrás del almacén de la esquina; la ventana que el Catastro enseña en la nave del 38 (en 2024 no se ve).
 - **Hojas:** `fotos/tanda34/sjd_5` a `_8`.
+
+## La Calle de San Juan de Dios, tercera tanda: la acera norte hasta la Av. de Europa (APROBADA, 29/11)
+
+- **Hecho:** acera norte (impares) del 21 al 35, pasado el cruce de Maestro Guerrero, y el almacén de la esquina de la Av. de Europa (`sjd_eu69`, el Catastro lo da en la Av. de Europa 69). Con esta tanda la calle queda entera. Desde Street View 2024 y las fotos del Catastro.
+- **Casas:** el 21, ladrillo rojo con zócalo alto de granito gris, la puerta con cortina y dos rejas recercadas de granito, portón de madera, y arriba una ventana y un balcón largo de hierro con dos puertas bajo un alero blanco ancho; el 23, revoco melocotón, media planta baja chapada de lajas pardas oscuras con portón azul claro y cortina, dos rejas, y arriba cuatro ventanas recercadas de ladrillo; el 27 D (2018), ladrillo visto con zócalo gris claro, ventana de lamas y cochera parda, arriba tres persianas grises (su puerta da a la otra calle); el 25 y el 27, gemelas de 2006 en ladrillo rosado claro con piedras blancas, alero de madera, porche con verja de hierro, reja y portón pardo, tres balconcillos arriba; el 31, el 33 y el 35, una hilera de tres plantas de ladrillo pardo oscuro con zócalo de mampostería, portón de madera, ventanuco con reja y puerta en lo alto de unos escalones tras una verja (el 35, puerta de madera), la planta de arriba volada con balcón; el almacén de la esquina, ladrillo visto con zócalo de cemento gris y portón blanco de chapa.
+- **Arreglos tras mirar las hojas:** porches del 25, el 27, el 31 y el 33 como hueco con verja (`arc ... sq=1 gh=`), no como puerta lisa; piedras blancas del 25 y el 27 en `slab` (con `stone` salían grises); la hilera del 31 al 35 en `brick_dark` (con `brick_brown` salía naranja); el almacén de la esquina, con su frente a mano en el tramo que da a San Juan de Dios y `ciego` para que el lado del patio no lleve ventanas.
+- **Sin dibujar:** los toldos sobre las puertas del 31 y el 33, el tejadillo bajo la planta volada de la hilera, los aparatos del aire, la tapia del patio del almacén más allá de su esquina; la piedra blanca del zócalo del 25 y el 27 va como chapado liso.
+- **Diferencias pequeñas:** el 33 quedó 0,2 m detrás del 35 (el horneado lo devolvió a su solar).
+- **Hojas:** `fotos/tanda34/sjd_9` a `_11`.
+
+## El Camino de Toledo, primera tanda: del 3 al 11 y del 4 al 14 (29/11, APROBADA: «Visto bueno y siguiente», con la esquina)
+
+- **Hecho:** acera norte (pares) del 4 al 14 y acera sur (impares) del 3 al 11; el 17 ya estaba hecho (`vpa_tol17`). Desde Street View 2024 y las fotos del Catastro.
+- **Pares:** el 4, estrecho, de dos plantas, crema con zócalo rosado, cortina rosa y reja verde, y un balconcillo verde arriba; el 6, almacén bajo de revoco gris con un portón verde de madera desconchado; el 8 (1998), ladrillo rosado sobre granito gris, cochera parda, reja y porche con puerta de madera, tres balcones arriba; el 10, ladrillo pardo sobre mampostería blanca, puerta, dos rejas y portón de madera tallado, con una galería de madera a lo largo de la planta de arriba bajo alero de madera; el 12, revoco crema con los huecos recercados de gris y zócalo de lajas pardas; el 14, una planta blanca baja con zócalo de baldosa roja en rombos, portón gris, puerta tras reja y dos rejas.
+- **Impares:** el 3, crema sobre un zócalo alto azul claro, cortina morada y reja, dos ventanas con barandilla arriba; el 5 (2007), ladrillo rosado, cochera parda y cortina lila, balcones con persianas pardas; el 7, ladrillo rojo sobre mampostería oscura, cochera granate y cortina, ventanas de arco con balcón; el 9, una portada de ladrillo con arco y cancela de hierro en sol, con la casa detrás; el 11, dos plantas largas de revoco ocre sobre zócalo gris, rejas verdes, dos cortinas, cuatro ventanas con barandilla arriba.
+- **Arreglos tras mirar las hojas:** el ladrillo del 8 en `brick_rose` (con `brick_salmon` salía naranja), el del 10 en `brick_pardo` (con `brick_tostado` salía rojo), el portón del 7 más oscuro.
+- **Sin dibujar:** el tejado de madera con pies derechos de la galería del 10 y la barandilla baja de su porche (la galería va como terraza con barandilla parda); los arcos de las ventanas del 7; el amarillo de la cancela del 9; la casa de detrás del 9 va a la altura de la portada (3,2 m).
+- **Diferencias pequeñas:** el 9 y el 11 están 0,6 m detrás del 7, como en el Catastro.
+- **La casa de la esquina (`sil_5`, aprobada antes), revisada a petición del usuario (29/11):** el Catastro la da como una finca con dos cuerpos, la casa baja de la esquina y un bloque de dos plantas que da al Camino de Toledo; la ficha la hacía entera de una planta y blanca. Ahora `sil_5` es solo la parte baja (`"only": 1`), con su costado al Camino de Toledo descrito (una reja bajo un frontoncillo salmón), y el bloque es una casa nueva, `ctol_2`: dos plantas de ladrillo pardo sobre un zócalo de losas tostadas, cornisa de dientes de ladrillo, portón ancho de madera, porche hondo de arco y tres ventanas con contraventanas de lamas. Pruebas: casas (ctol_2, sil_5, ctol_4) OK con fotos; caché de casas OK (3126 mallas, 3587 casas, 23 marcas, 1490 contornos); aceras-suelos OK (12). Hoja `fotos/tanda34/ctol_4`.
+- **Hojas:** `fotos/tanda34/ctol_1` a `_3`.
+
+## El Camino de Toledo, segunda tanda: pares del 16 al 32, impares 13, 15 y 19 (29/11, APROBADA: «Visto bueno al resto y siguiente»; el 20 lo hace Pretil a mano)
+
+- **Hecho:** acera norte del 16 al 32 y, en la sur, el 13, el 15 y el 19. Desde Street View 2024 y el Catastro (el 28 no tiene ficha).
+- **Pares:** el 16 (almacén, 2004), estrecho y alto, ladrillo rosado claro, portón gris acanalado alto y porche de arco, alero sobre canecillos; el 18, revoco crema con los huecos recercados de ladrillo, cochera parda y cortina; el 20, casa blanca de remates azules metida tras un patio, puerta azul y reja bajo un tejadillo, y a ras de calle su cochera blanca de marco azul (`ctol_20g`, la pieza de una planta de la finca); el 22 (2013), una planta de ladrillo rosado claro, reja con persiana parda, arco con cancela y cochera gris; el 24, blanco sobre granito gris alto, huecos recercados de granito, y ladrillo pardo oscuro arriba con tres ventanas blancas; el 26, ladrillo rojo sobre mampostería oscura, dos cortinas, reja y portón pardo, tres logias de arco con barandilla arriba; el 28, blanco con zócalo oscuro, portón pardo, reja y puerta al fondo de un hueco de ladrillo, ladrillo rojo arriba con un balcón largo bajo toldos; el 30, almacén blanco con zócalo rojo, ventanuco y cochera blanca ancha; el 32 (1940), casa baja blanca con zócalo ocre agrietado, dos rejas verdes y puerta de madera.
+- **Impares:** el 13, estrecho y blanco, reja con crestería, puerta parda y zaguán, la planta de arriba volada sobre una faja de ladrillo, alero sobre canecillos; el 15, una planta de ladrillo pardo rojizo sobre un sótano, zócalo alto de mampostería con sus respiraderos, dos rejas grandes, puerta con escalones y portón pardo; el 19, almacén de bloques de hormigón sin enfoscar con un portón gris de dos hojas.
+- **Arreglos tras mirar las hojas:** el ladrillo del 16 y del 22 en `brick_rose` (con `brick_salmon` salía naranja); el 30 y la cochera del 20 salían subidos (el 30, 1,8 m) porque la finca tiene un trozo detrás cuesta arriba: `reach` deja esos trozos fuera de la casa y ya están a la altura de la acera; los costados del 18 y del 22 hacia el patio del 20, ciegos.
+- **Sin dibujar:** el murete de baldosa roja con balaustrada blanca y cancela del patio del 20 (no hay pieza para él; el patio queda abierto, 4,6 m metido como en el Catastro); las figuritas de hierro de la pared de ese patio; la terraza con barandilla de madera de detrás del 22; el ático con terraza del 13; las barandillas de las azoteas del 26.
+- **El 20 (`ctol_20` y `ctol_20g`), para hacerlo a mano:** el usuario, al ver la hoja 5: «Esta casa tiene muchos detalles, se merece un esfuerzo extra aparte». Se lo he pasado a Pretil (29/11) con la descripción, las medidas a ojo y las fotos de cerca, en las notas compartidas (`ctol_20_antes_de_pretil.md`, `ctol_20_fotos/`). Sus líneas de ahora siguen hasta que Pretil las ponga en `["obra"]`.
+- **Hojas:** `fotos/tanda34/ctol_5` a `_7`.
+
+## La Calle de Magallanes (29/11, APROBADA)
+
+- **Hecho:** acera sur (pares) del 14 al 6 y acera norte (impares) 7, 5 y 1. Desde Street View 2024 y las fotos del Catastro.
+- **Pares:** el 14, blanco de dos plantas sobre losas grises, reja y puerta de madera; el 12, almacén: tapia de revoco gris con portón de madera de dos hojas (el cuerpo de detrás queda a la altura de la tapia); el 10, ocre con todos los huecos recercados de granito, puerta blanca, reja con crestería, cochera parda y tres ventanas con barandilla; el 8, blanco con los huecos ribeteados de azul sobre mampostería oscura, dos rejas y una cortina; el 6 (2025), casa nueva larga, blanca, con franjas de chapado de piedra, puerta de madera, persianas gris oscuro, un mirador en la esquina este con un ventanal sobre una faja de piedra y cochera al oeste.
+- **Impares:** el 7, una planta de ladrillo rojo sobre un zócalo de mampostería bajo un tejado hondo, cochera blanca, reja, puerta tras reja blanca y una ventana ancha de barrotes blancos; el 5, fachada de mosaico de piedra sobre un zócalo de baldosa roja, huecos recercados de ladrillo, dos rejas con crestería y cancela de hierro, alero sobre canecillos; el 1, revoco albaricoque con recercos y zócalo de granito, dos rejas blancas labradas, una cortina y cochera blanca.
+- **Arreglos tras mirar las hojas:** la piedra del 5 y las franjas del 6 en `slab` (con `stone` salían oscuras).
+- **Sin dibujar:** la valla de obra delante del 6 (la casa va acabada); el mosaico irregular del 5, que va como sillería clara; las labores de las rejas blancas del 1 (van como celosía); la placa con el nombre de la calle en la esquina del 7.
+- **Sin hacer:** las esquinas de San Agustín 1 y de Silos Toledillo 56, que dan a sus calles; entre el 5 y el 7, el bloque de ladrillo de dos plantas (queda genérico).
+- **Hojas:** `fotos/tanda34/mag_1` y `_2`.
+
+## La Calle de San Agustín, tramo norte (29/11, sin aprobar)
+
+- **Hecho:** de la esquina de Magallanes a la de la Calle de la Salud. Lado este: 1, 3, «5», 7, 13, «17» y 19. Lado oeste: el costado del 52 de Silos Toledillo, 4, 12B, 10B y 10D. El 5 y el 17 no tienen dirección en el Catastro y el número es supuesto. Desde Street View 2024 y las fotos del Catastro.
+- **Casas:**
+  - el 1: dos plantas en albaricoque claro sobre losas blancas, tres rejas y una puerta tras cancela;
+  - el 3: un solar con tapia de ladrillo;
+  - el 5: blanco abajo con cochera de madera, dos plantas de ladrillo con balcón corrido;
+  - el 7: almacén blanco con ventanas corridas y portón gris;
+  - el 52 de Silos Toledillo: casa vieja de una planta, con su trozo de dos plantas aparte (`sag_sil52b`);
+  - el 4: blanco sobre zócalo rojizo;
+  - el 13: almacén blanco sobre ladrillo claro;
+  - el 12B: ocre con recercos dentados y balcón;
+  - el 10B: tapia de revoco teja con portón;
+  - el 17: bloque de pisos ocre y ladrillo con balcones;
+  - el 19: crema con granito, en la esquina;
+  - el 10D: blanco con remate azul.
+- **Arreglos tras mirar las hojas:** el 10B salía 5 m hacia dentro, con un patio delante (el Catastro dibuja la nave detrás de su tapia). Ahora tiene el frente en la línea de la calle, puesto a mano, y `fill` hasta la nave.
+- **Sin dibujar:**
+  - la esquina cortada del 1, con su ventana hundida, y su cochera blanca, que da a Magallanes;
+  - el arco de la puerta, las ventanas redondas y los balcones curvos de la esquina del 19;
+  - la tercera planta abuhardillada del 5 va como planta entera;
+  - los toldos verdes del 5 van como persianas verdes.
+- **Sin hacer:** el resto de la calle al sur de la Salud (hasta el final, unos 230 m); la esquina de Navas de Tolosa 14 y la de Olvido 2, que dan a sus calles.
+- **Para revisar:** el horneado dice que el frente del 1 mete 2,9 m² en la calzada (esquina con Magallanes), sin crecer.
+- **Hojas:** `fotos/tanda34/sag_1` a `_3`.

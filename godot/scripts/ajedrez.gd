@@ -37,7 +37,7 @@ const BISHOP_D := [17, 15, -17, -15]
 ## A slip is one of the next best moves, never one that loses more than `margin` against the best (nor, but at the
 ## first level, letting a mate go).
 const LEVELS := [
-	{"depth": 1, "ms": 600, "noise": 140, "slip": 0.3, "among": 6, "margin": 450},     # "Con desgana": sees one move and judges it loosely
+	{"depth": 1, "ms": 600, "noise": 190, "slip": 0.42, "among": 8, "margin": 650},    # "Con desgana": sees one move and judges it loosely (made easier on 29 Nov 2026, the user: "reducir un poco la dificultad baja")
 	{"depth": 2, "ms": 1200, "noise": 45, "slip": 0.12, "among": 4, "margin": 150},    # "Entre dientes"
 	{"depth": 3, "ms": 2500, "noise": 12, "slip": 0.04, "among": 2, "margin": 50},     # "En serio"
 	{"depth": 6, "ms": 3800, "noise": 0, "slip": 0.0, "among": 1, "margin": 0},        # "Modo SuperChess 2.0": as deep as the clock lets it

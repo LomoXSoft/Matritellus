@@ -722,6 +722,35 @@ func _finish() -> void:
 	else:
 		G._show_step()
 
+## the game left for the title in the middle of it (game.gd _leave_game): everybody's things put away, nobody
+## fighting, no score and nothing counted
+func stop() -> void:
+	if stage == "":
+		return
+	set_process_input(false)
+	_reset_swing()
+	floor_t = 0.0
+	G.player.inner.rotation.x = 0.0
+	G.hud.timer_slot.visible = false
+	G.hud.cine(false)
+	G.cine_lock = false
+	G.cam_fixed = null
+	if stage != "wait":
+		G.police.muted = _was_muted
+	if _bat != null and is_instance_valid(_bat):
+		_bat.queue_free()
+	_bat = null
+	for f in crowd:
+		if not is_instance_valid(f["n"]):
+			continue
+		for key in ["arm", "bar"]:
+			if f.get(key) != null and is_instance_valid(f[key]):
+				f[key].queue_free()
+		f["n"].inner.rotation.z = 0.0
+	_scatter()
+	agenda = false
+	_back = null
+
 ## from the Agenda: there and then, for the score
 func replay() -> void:
 	agenda = true

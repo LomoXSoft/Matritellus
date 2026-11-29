@@ -47,6 +47,14 @@ Icon=$DEST/icon.png
 Terminal=false
 Categories=Game;
 EOD
+# el juego se abre una vez para construir el pueblo y dejarlo guardado (casas, suelo, matojos, sombreadores): el primer
+# arranque de verdad ya no tarda más que los demás (Luis, 29/11/2026). Si falla, el juego queda instalado igual.
+echo "Preparando el pueblo para que luego cargue antes (solo esta vez, un minuto o así)…"
+if command -v timeout >/dev/null; then
+  ( cd "$DEST" && timeout 300 "$DEST/Matritellus.x86_64" -- --preparar >/dev/null 2>&1 ) || true
+else
+  ( cd "$DEST" && "$DEST/Matritellus.x86_64" -- --preparar >/dev/null 2>&1 ) || true
+fi
 echo
 echo "Matritellus instalado en $DEST"
 echo "Para jugar desde el Modo Juego: Steam > Añadir un juego que no es de Steam > Matritellus."
@@ -73,6 +81,7 @@ LEEME = '''Matritellus para Linux (SteamOS: Steam Machine o Steam Deck; o cualqu
 Instalar
   1. Descomprime Matritellus-Linux.tar.gz (en SteamOS: en el Modo Escritorio, clic derecho > Extraer).
   2. Ejecuta instalar.sh (doble clic, o desde una terminal: ./instalar.sh).
+     Abre el juego un momento para preparar el pueblo y se cierra solo: así luego carga antes.
   3. En Steam: Añadir un juego > Añadir un juego que no es de Steam > Matritellus. Ya sale en el Modo Juego.
 
 Se juega con el mando. Las partidas se guardan en ~/.local/share/godot/app_userdata/Matritellus.

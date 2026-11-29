@@ -163,7 +163,7 @@ func _spawn_tobacco() -> void:
 		"tag": "tomasa_tabaco",
 		"auto": false,
 		"indoors": true,
-		"caption": Loc.t("tomasa_tag_buy") % PRICE,
+		"caption": Loc.t("tomasa_tag_buy"),
 		"label": Loc.t("inv_n_tabaco"),
 	})
 
@@ -177,7 +177,7 @@ func _spawn_pitillos() -> void:
 		"tag": "pitillos",
 		"auto": false,
 		"indoors": true,
-		"caption": Loc.t("pitillos_tag_buy") % [G.fumar.PACK, PRICE],
+		"caption": Loc.t("pitillos_tag_buy"),
 		"label": Loc.t("inv_n_pitillo"),
 	})
 
@@ -201,7 +201,7 @@ func buy_spot() -> Vector3:
 
 func buy_prompt() -> String:
 	if stage() == "done":
-		return Loc.t("p_buy_pitillos") % [G.fumar.PACK, PRICE]
+		return Loc.t("p_buy_pitillos") % PRICE
 	return Loc.t("p_buy_tobacco") % PRICE
 
 func buy() -> void:

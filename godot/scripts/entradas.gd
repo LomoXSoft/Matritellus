@@ -121,6 +121,9 @@ func shops() -> Array:
 	var est = G.world.get("estacion") if G.world != null else null
 	if est != null and est.get("dentro") != null:  # the bus station, always open (its set: estacion_dentro.gd, the waiting room and the ticket window)
 		out.append(est.dentro)
+	var vet = G.world.get("veterinario") if G.world != null else null
+	if vet != null and vet.get("dentro") != null:  # the Clínica Veterinaria Matritellus, in its hours (its set: veterinario_dentro.gd, the shop and the waiting room)
+		out.append(vet.dentro)
 	var campo = G.world.get("camponuevo") if G.world != null else null
 	if campo != null and campo.get("dentro") != null:  # the football ground, always open (the one you walk in: camponuevo_dentro.gd, a set under the sky)
 		out.append(campo.dentro)
@@ -169,7 +172,7 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["asador", "dentro", "set_asador"], ["maxiprecio", "dentro", "set_maxiprecio"], ["tetoqa", "dentro", "set_tetoqa"],
 	["pisacastana", "dentro", "set_pisacastana"], ["optica", "dentro", "set_optica"], ["cuevas", "dentro", "set_cuevas"],
 	["vivero", "dentro", "set_vivero"], ["polideportivo", "dentro", "set_poli"], ["camponuevo", "dentro", "set_campo"], ["camponuevo", "camino", "set_campo"],
-	["estacion", "dentro", "set_estacion"],
+	["estacion", "dentro", "set_estacion"], ["veterinario", "dentro", "set_veterinario"],
 	["", "casa", "set_casa"]]
 
 ## "en el banco" for someone inside the bank's set; "" in the town, or in a set with no words yet

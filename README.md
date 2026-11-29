@@ -53,7 +53,7 @@ Repositorio privado: https://github.com/LomoXSoft/Matritellus
 
 - **Versión de Android:** `make_apk.py X.Y.Z` (desde la 0.0.4) escribe la versión en `godot/project.godot` (`application/config/version`) y en el preset de Android: el nombre que ve el móvil (`0.0.4`) y el número que le dice qué versión es más nueva (X·10000 + Y·100 + Z: la 0.0.4 es el 4). Sin número, usa el que ya hay en `project.godot`. El número solo puede subir: si baja, el móvil no deja instalar encima.
 - **Firma de Android:** la clave está **fuera del repo**, en `C:/Users/luis_/Fable/tools/android`. Su contraseña nunca se escribe en ningún archivo del proyecto.
-- **Linux:** el paquete lleva `instalar.sh`, `desinstalar.sh` y un `LEEME.txt`. Para jugar en la Steam Machine: descomprimir, ejecutar `instalar.sh` y en Steam: Añadir un juego que no es de Steam.
+- **Linux:** el paquete lleva `instalar.sh`, `desinstalar.sh` y un `LEEME.txt`. Para jugar en la Steam Machine: descomprimir, ejecutar `instalar.sh` y en Steam: Añadir un juego que no es de Steam. `instalar.sh` (y el instalador de Windows) abren el juego una vez con `-- --preparar` para dejar escritas las cachés del pueblo y los sombreadores: el primer arranque ya no tarda más que los demás. Al publicar, probar `Matritellus.exe -- --preparar` con el juego exportado (debe cerrarse solo con código 0).
 
 ## Cómo se publica una versión
 

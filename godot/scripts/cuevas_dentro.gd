@@ -58,6 +58,7 @@ const FLOOR := Rect2(-6.5, 7.0, 13.0, 16.0)     # the dance floor (x, z, wide, d
 const ALCOVES := [8.4, 14.0, 19.6]              # the alcoves of the left wall (the middle of each, along the room)
 const STAIRS_X := Vector2(-HALF + 0.5, -HALF + 2.2)      # the stairs up to the mezzanine, at the bar's end of it (x from, to)...
 const STAIRS_Z := STAGE_Z - 2.8                 # ...and where their foot is
+const STAIRS_NEAR := Vector2(1.4, 2.6)          # how near their foot the stairs' camera takes you: across, and down the room (the user, 28 Nov 2026: "tiene una ventana de triggeo muy pequeña", it was 0.1 and 1.2)
 const ROOF_DOOR_X := -HALF + 1.35               # the door to the roof, in the mezzanine's back wall: straight on from the head of the stairs
 const BPM := 150.0
 const BUS_OUT := "CuevasFuera"                  # the music as it is heard from the road: through the wall
@@ -75,8 +76,11 @@ const K_TALL := 3.0
 const K_OWN := 0.03                             # the light of its own its rock has: a third of the hall's (you make out its shapes, no more)
 const K_GREEN := Color(0.3, 1.0, 0.25)
 const K_SETS := [[0, 1, 2, 3], [0, 1], [2, 3], [0, 3], [1, 2, 3], [0, 1, 3]]      # which of its four lasers are on, sixteen beats each
-const K_EQ := [12.0, 11.0, 7.0, 1.0, -2.0, -4.0, -6.0, -8.0, -10.0, -12.0]      # the music down there: what each of ten bands is raised, in dB (31 Hz ... 16 kHz)
-const K_DRIVE := 0.2                            # ...and how hard it is driven
+const K_EQ := [17.0, 16.0, 11.0, 3.0, -2.0, -5.0, -8.0, -11.0, -14.0, -16.0]      # the music down there: what each of ten bands is raised, in dB (31 Hz ... 16 kHz; the user, 28 Nov 2026: "más bass boosted abajo")
+const K_DRIVE := 0.32                           # ...and how hard it is driven
+## how loud the loudspeakers are (the user, 28 Nov 2026: "La música en general en Cavernas tiene que estar más alta"): what
+## `heard` adds, in dB, to what it was (in the hall -5 by the stage to -12.5 at the door; down there -9 to -12; from the road -11 to -34)
+const LOUDER := 5.0
 const BUS_DOWN := "CuevasKueva"
 const K_SAFFRON := Vector2(17.75, 42.42)         # where La Kueva's hidden saffron grows: in a crate of empties behind its bar, at the far end
 const PINK := Color(1.0, 0.2, 0.8)
@@ -392,7 +396,7 @@ func room_at(pp: Vector2) -> Dictionary:
 		var zc := clampf(q.y - 6.5, K_ROOM.position.y, K_ROOM.position.y + 6.5)
 		return {"o": INSIDE + Vector2(K_ROOM.get_center().x, zc + 0.7), "fwd": Vector2(0, 1), "side": Vector2(-1, 0), "half": K_ROOM.size.x / 2.0, "deep": 14.0, "tall": K_TALL - 0.2}
 	var up := clampf(fy, 0.0, STAGE_H)
-	if q.x < -7.9 and (q.y > STAGE_Z - 0.4 or (q.x < STAIRS_X.y + 0.1 and q.y > STAIRS_Z - 1.2)):
+	if q.x < -7.9 and (q.y > STAGE_Z - 0.4 or (q.x < STAIRS_X.y + STAIRS_NEAR.x and q.y > STAIRS_Z - STAIRS_NEAR.y)):
 		return {"o": INSIDE + Vector2(-10.5, clampf(q.y - 6.0, 14.5, 22.6)), "fwd": Vector2(0, 1), "side": Vector2(-1, 0), "half": 1.0, "deep": 12.0, "tall": 0.25 + minf(3.6, 3.85 - up)}
 	var z := clampf(pp.y - INSIDE.y - 9.0, 0.0, 12.0 + 2.0 * up / STAGE_H)
 	return {"o": INSIDE + Vector2(0.0, z + 0.7), "fwd": Vector2(0, 1), "side": Vector2(-1, 0), "half": HALF, "deep": 18.0, "tall": 0.25 + minf(3.6, 3.85 - up)}
@@ -1601,12 +1605,12 @@ func heard(G) -> Array:
 		if G.inside_of != self:
 			return [-60.0, false]
 		var d := pp.distance_to(INSIDE + Vector2(0.0, STAGE_Z))
-		var up_db := lerpf(-5.0, -12.5, clampf(d / 24.0, 0.0, 1.0))
+		var up_db := lerpf(-5.0, -12.5, clampf(d / 24.0, 0.0, 1.0)) + LOUDER
 		var deep := kueva_mix(pp)                                    # (down in La Kueva its own loudspeakers play, at the far wall)
 		if deep <= 0.0:
 			return [up_db, false]
 		var d2 := pp.distance_to(INSIDE + Vector2(K_ROOM.get_center().x, K_ROOM.end.y - 1.0))
-		return [lerpf(up_db, lerpf(-9.0, -12.0, clampf(d2 / 18.0, 0.0, 1.0)), deep), false]
+		return [lerpf(up_db, lerpf(-9.0, -12.0, clampf(d2 / 18.0, 0.0, 1.0)) + LOUDER + 1.0, deep), false]
 	if not open or G.in_car != null:                             # (in a car the car's own radio has the say)
 		return [-60.0, false]
 	var far := pp.distance_to(door_out)
@@ -1614,7 +1618,7 @@ func heard(G) -> Array:
 		far = 0.0
 	if far > 60.0:
 		return [-60.0, false]
-	return [lerpf(-11.0, -34.0, clampf(far / 60.0, 0.0, 1.0)), true]
+	return [lerpf(-11.0, -34.0, clampf(far / 60.0, 0.0, 1.0)) + LOUDER * 0.6, true]
 
 func _music(dt: float, G) -> void:
 	if _speaker == null:

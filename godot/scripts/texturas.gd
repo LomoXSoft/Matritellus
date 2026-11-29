@@ -57,12 +57,48 @@ static func info(name: String) -> Dictionary:
 		_info[name] = d
 	return _info[name]
 
+## (29 Nov 2026, the loading, the user: "Miralo también".) Loading the seventy-odd photographs one after another took
+## two seconds of every start, inside the hand-built places that ask for them. So each start writes down which ones it
+## needed (remember(), when the town is up), and the next one asks for all of them at once on the machine's other
+## cores (warm(), first thing) while the ground and the houses are being made; tex() then only picks up what is ready.
+## The same files and the same textures as before: nothing in the town changes, only when they are read.
+const LIST := "user://texturas_arranque.txt"
+static var _asked := {}             # path -> true, asked for ahead and not picked up yet
+
+static func warm() -> int:
+	if not FileAccess.file_exists(LIST):
+		return 0
+	for key in FileAccess.get_file_as_string(LIST).split("
+", false):
+		var path := DIR + key + ".jpg"
+		if not _tex.has(key) and not _asked.has(path) and ResourceLoader.exists(path):
+			if ResourceLoader.load_threaded_request(path, "", false) == OK:
+				_asked[path] = true
+	return _asked.size()
+
+static func remember() -> void:
+	for path in _asked.keys():                  # (asked for ahead and never wanted this time: let them go)
+		ResourceLoader.load_threaded_get(path)
+	_asked.clear()
+	var keys: Array = _tex.keys()
+	keys.sort()
+	var text := "
+".join(PackedStringArray(keys))
+	if FileAccess.file_exists(LIST) and FileAccess.get_file_as_string(LIST) == text:
+		return
+	var f := FileAccess.open(LIST, FileAccess.WRITE)
+	if f != null:
+		f.store_string(text)
+
 static func tex(name: String, map: String) -> Texture2D:
 	var key := name + "/" + map
 	if not _tex.has(key):
 		var t: Texture2D = null
 		var path := DIR + key + ".jpg"
-		if ResourceLoader.exists(path):                 # imported (an exported game)
+		if _asked.has(path):                            # (asked for ahead by warm(): waits for it if it is not done yet)
+			_asked.erase(path)
+			t = ResourceLoader.load_threaded_get(path)
+		elif ResourceLoader.exists(path):               # imported (an exported game)
 			t = load(path)
 		else:
 			var img := Image.load_from_file(path)

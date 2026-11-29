@@ -193,6 +193,8 @@ class Setup : Form
             if (auto_update)
                 WaitForGameExit(wait_pid, work.ReportProgress);
             Install(dir, (bool)e.Argument, work.ReportProgress);
+            if (!(auto_update && auto_launch))       // (updated from the game, which opens straight after: that start does it)
+                Prepare(dir, work.ReportProgress);
         };
         work.ProgressChanged += delegate(object o, ProgressChangedEventArgs e) { bar.Value = Math.Min(1000, e.ProgressPercentage); status.Text = (string)e.UserState; };
         work.RunWorkerCompleted += Finished;
@@ -394,6 +396,31 @@ class Setup : Form
         }
     }
 
+    /// The game opened once with --preparar (game.gd): it builds the town as its first start would, keeps the houses'
+    /// meshes, the cut ground, the dry plants and the shaders on the disk, and closes on its own. So the first time
+    /// the player opens it is as quick as any other (the user, 29 Nov 2026: "No se puede descomprimir o algo el juego
+    /// al instalar/actualizar"). Whatever goes wrong here, the game is installed all the same: it would only do this
+    /// itself the first time.
+    const int PREPARE_FOR = 300;                     // seconds at most
+    static void Prepare(string dir, Action<int, object> tell)
+    {
+        tell(1000, "Preparando el pueblo para que luego cargue antes (solo esta vez, un minuto o así)…");
+        try
+        {
+            ProcessStartInfo run = new ProcessStartInfo(Path.Combine(dir, "Matritellus.exe"), "-- --preparar");
+            run.WorkingDirectory = dir;
+            run.UseShellExecute = false;
+            using (Process p = Process.Start(run))
+            {
+                if (!p.WaitForExit(PREPARE_FOR * 1000))
+                {
+                    try { p.Kill(); } catch (Exception) { }
+                }
+            }
+        }
+        catch (Exception) { }
+    }
+
     static void Shortcut(string link, string target, string icon)
     {
         Type t = Type.GetTypeFromProgID("WScript.Shell");
@@ -510,6 +537,8 @@ class Setup : Form
                 if (update)
                     WaitForGameExit(wait_pid, delegate(int n, object what) { });
                 Install(dir, on_desktop, delegate(int n, object what) { });
+                if (!launch)
+                    Prepare(dir, delegate(int n, object what) { });
                 if (launch)
                 {
                     ProcessStartInfo play = new ProcessStartInfo(Path.Combine(dir, "Matritellus.exe"));

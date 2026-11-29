@@ -756,6 +756,18 @@
    "role": "La vendedora de billetes de la estación de autobuses, tras la primera ventanilla. De momento solo te pregunta ande quieres viajar en bus y te dice que los han quitao tós: o conduces, o compartes coche, o te jodes.",
    "where": "Tras la primera ventanilla de la estación de autobuses, que está siempre abierta.",
    "notes": "Pedida por el usuario el 28/11/2026 como «placeholder hasta que se me ocurra algo»: sin nombre ni aspecto pulido (camisa azul de uniforme, de Sistemas). La estación y su interior los hace Pretil; ella es de Sistemas (taquilla.gd)."
+  },
+  {
+   "id": "rodolfo",
+   "name": "Rodolfo",
+   "foto": false,
+   "pos": [
+    10,
+    2
+   ],
+   "role": "El cocker spaniel de la Clínica Veterinaria Matritellus. Recibe en el mostrador, apoyado en él como si trabajase allí. No habla: ladra.",
+   "where": "Dentro de la clínica (calle Arroyuelo Medio), en el mostrador, en horas de apertura.",
+   "notes": "Nombre del usuario, 29/11/2026 (Sistemas): «que salude ladrando al pulsar el botón de acción, da +5 de confianza y una galleta otros 5, limitado a una vez al día. Le llamaremos Rodolfo». Su confianza sale en la última página de la Agenda como la de un vecino. El modelo y el interior son de Pretil."
   }
  ],
  "links": [
