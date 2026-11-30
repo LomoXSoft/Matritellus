@@ -2822,8 +2822,13 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 			step_foot = 1
 	var stride := 0.22 + rk * 0.13
 	var kick := rk * 0.36                        # the heel up behind, as it swings through
-	var fl := Vector3(_fl.position.x, 0.13 + maxf(0.0, s) * 0.1 + kick * maxf(0.0, c) * maxf(0.0, -s), 0.05 + s * stride)
-	var fr := Vector3(_fr.position.x, 0.13 + maxf(0.0, -s) * 0.1 + kick * maxf(0.0, -c) * maxf(0.0, s), 0.05 - s * stride)
+	# (each foot's own x, as it was made: read back from the foot it drifted, frame after frame, once the twist below
+	# moved it -- the feet walked off on their own, the user, 30 Nov 2026: "Los pies se separan y se van del jugador")
+	if not _fl.has_meta("x0"):
+		_fl.set_meta("x0", _fl.position.x)
+		_fr.set_meta("x0", _fr.position.x)
+	var fl := Vector3(float(_fl.get_meta("x0")), 0.13 + maxf(0.0, s) * 0.1 + kick * maxf(0.0, c) * maxf(0.0, -s), 0.05 + s * stride)
+	var fr := Vector3(float(_fr.get_meta("x0")), 0.13 + maxf(0.0, -s) * 0.1 + kick * maxf(0.0, -c) * maxf(0.0, s), 0.05 - s * stride)
 	var hx := _hx * (1.0 - rk * 0.2)             # running arms: in close, elbows bent, hip to chest against the feet
 	var hl := Vector3(-hx, 0.68 + rk * (0.09 + 0.13 * maxf(0.0, -s)), -s * (0.2 + rk * 0.1))
 	var hr := Vector3(hx, 0.68 + rk * (0.09 + 0.13 * maxf(0.0, s)), s * (0.2 + rk * 0.1))
