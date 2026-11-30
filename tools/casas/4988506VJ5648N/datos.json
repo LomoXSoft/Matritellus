@@ -1,0 +1,199 @@
+{
+ "rc": "4988506VJ5648N",
+ "record": {
+  "address": "CL RUISEÑOR 14 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Residencial",
+  "built_m2": "140",
+  "year": "1987",
+  "units": [
+   {
+    "use": "APARCAMIENTO",
+    "floor": "SM",
+    "door": "01",
+    "m2": "41"
+   },
+   {
+    "use": "VIVIENDA",
+    "floor": "00",
+    "door": "01",
+    "m2": "43"
+   },
+   {
+    "use": "VIVIENDA",
+    "floor": "01",
+    "door": "01",
+    "m2": "56"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4988506VJ5648N_part1",
+   "floors": 3,
+   "below": 0,
+   "area": 44.3,
+   "ring": [
+    [
+     766.45,
+     276.1
+    ],
+    [
+     766.08,
+     276.86
+    ],
+    [
+     763.34,
+     282.42
+    ],
+    [
+     761.01,
+     282.12
+    ],
+    [
+     757.61,
+     281.7
+    ],
+    [
+     760.1,
+     276.22
+    ],
+    [
+     761.24,
+     273.72
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      766.45,
+      276.1
+     ],
+     "b": [
+      766.08,
+      276.86
+     ],
+     "len": 0.85,
+     "out": [
+      0.899,
+      0.438
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 5.39
+    },
+    {
+     "a": [
+      766.08,
+      276.86
+     ],
+     "b": [
+      763.34,
+      282.42
+     ],
+     "len": 6.2,
+     "out": [
+      0.897,
+      0.442
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 5.51
+    },
+    {
+     "a": [
+      763.34,
+      282.42
+     ],
+     "b": [
+      761.01,
+      282.12
+     ],
+     "len": 2.35,
+     "out": [
+      -0.128,
+      0.992
+     ],
+     "street": "Calle de la Batalla del Salado",
+     "to_centre": 4.28
+    },
+    {
+     "a": [
+      761.01,
+      282.12
+     ],
+     "b": [
+      757.61,
+      281.7
+     ],
+     "len": 3.43,
+     "out": [
+      -0.123,
+      0.992
+     ],
+     "street": "Calle de la Batalla del Salado",
+     "to_centre": 4.35
+    },
+    {
+     "a": [
+      757.61,
+      281.7
+     ],
+     "b": [
+      760.1,
+      276.22
+     ],
+     "len": 6.02,
+     "out": [
+      -0.91,
+      -0.414
+     ],
+     "street": "Calle de la Batalla del Salado",
+     "to_centre": 7.23
+    },
+    {
+     "a": [
+      760.1,
+      276.22
+     ],
+     "b": [
+      761.24,
+      273.72
+     ],
+     "len": 2.75,
+     "out": [
+      -0.91,
+      -0.415
+     ],
+     "street": "",
+     "to_centre": 11.39
+    },
+    {
+     "a": [
+      761.24,
+      273.72
+     ],
+     "b": [
+      766.45,
+      276.1
+     ],
+     "len": 5.73,
+     "out": [
+      0.416,
+      -0.91
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 8.24
+    }
+   ],
+   "ground": [
+    -6.26,
+    -5.89
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 748.6111705827528,
+  "z0": 264.7220939918252,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

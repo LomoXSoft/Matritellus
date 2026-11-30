@@ -49,3 +49,15 @@ supermercado (u = (-0,1583, 0,9874)); `z` sale hacia la carretera antigua (oeste
 - **La valla** es de alambre oxidado en la realidad; en el juego, tres hilos sobre postes finos.
 - **El jardín, la jardinera y los contenedores**: colocados a ojo.
 - **Alturas**: postes de 2,5 m, tejado de 3,3 m de alto; a ojo sobre las fotos.
+
+## Horario (30/11/2026)
+
+Tabla común aprobada por Luis el 30/11/2026 («Me valen esos horarios», según Sistemas, que la relayó; yo no se lo
+he oído a Luis directamente). En Modo Golismeo, siempre abierto (`golismeo()` primero en `open_at`).
+
+- **Horas**: todos los días 13:00–16:00 y 20:00–24:00 (`HOURS` en `godot/scripts/todopizza.gd`, día 0 lunes … 6 domingo).
+- **Cerrado**: la persiana echada sobre las puertas de cristal (el interior se sigue viendo por los ventanales). Va en un nodo aparte (`_shut`, `_build_shut`, `_persiana`), que solo se ve fuera de horas;
+  el aspecto aprobado es el de abierto y no cambia.
+- `open_at(day, hour)`, `set_open(on)`, `is_open`; `_process` sigue el reloj del juego.
+- Prueba: `todopizza` (una comprobación más, la de las horas), en verde el 30/11. Mirado en foto a las 7:30.
+- Sin tendero propio: nada que añadir a `paseos.gd`.

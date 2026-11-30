@@ -237,6 +237,8 @@ func _staff_in(here: bool) -> void:
 		var n = pair[0]
 		if n == null or not is_instance_valid(n):
 			continue
+		if here:
+			G.paseos.release(n)
 		n.away = not here
 		n.visible = here
 		if here:
@@ -388,6 +390,12 @@ func tick(dt: float) -> void:
 		dentro = sala.get("dentro")
 	_staff()
 	sync()
+	if on and angelus != null and is_instance_valid(angelus) and G.paseos.out(angelus):
+		G.paseos.back(angelus)                   # (his night on: back to La Kueva, unseen)
+	if not on and sala != null and sala.get("restored") == true:      # (the hall shut on an off night: the barman and the DJ out for a walk round it by day, paseos.gd)
+		for w in [ezequiel, frank, angelus]:
+			if w != null and is_instance_valid(w):
+				G.paseos.take(w, (door_spots()[0] as Vector2) if not door_spots().is_empty() else Vector2.ZERO, w != angelus)
 
 ## the night's people in or out, when nobody is looking (`force`: now, looking or not -- the self-test)
 func sync(force := false) -> void:

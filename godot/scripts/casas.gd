@@ -38,6 +38,19 @@ var _fine_on := false
 var _dry := false           # its meshes are in the cache (lotes.gd): everything but its pieces is made
 const FINE_THIN := 0.05     # a piece no thicker than this across both its narrow sides...
 const FINE_SMALL := 0.35    # ...or no bigger than this every way is "fine"
+## The foot of a house: its ground floor's walls, its side and back walls, its steps and porches all start FOOT under
+## its level (the level is near the top of its stretch of street, bake_godot.py). Where the ground falls further than
+## that under them -- a steep street, the back of a deep plot -- the house was left hanging, a gap under it (the user,
+## 30 Nov 2026: «hay algunas casas en el pueblo (sobretodo en calles de inclinación pronunciada) que se quedan como
+## "colgando"... ¿Se podría hacer algo así como "extruir el último pixel" de las casas hacia abajo?», and of the ways
+## put to him, «La A»). So every corner of a piece that starts at FOOT goes on down to the ground under that corner and
+## FOOT_SINK more (never up): the plinth, the render or the stone of that piece carried down, as on a real house in a
+## steep street. Worked out piece by piece as it is drawn (box, quad), not afterwards over the whole mesh.
+const FOOT := -1.4
+const FOOT_SINK := 0.5
+static var feet_down := 0       # (corners carried down, and the most any was, in metres: --pies-casas)
+static var feet_most := 0.0
+var _home := Transform3D.IDENTITY   # the house in the town: from its own frame to the map
 ## What a house's pieces of one material are gathered in before they become a mesh: plain lists of corners, normals and
 ## texture places, the mesh made of them in one go. (The user, 17 Nov 2026: the loading took 45 s, 19 of them the
 ## houses drawing their pieces a corner at a time into a SurfaceTool. The same corners, in the same order: the same mesh.)
@@ -96,6 +109,7 @@ func build(world, d: Dictionary) -> Node3D:
 	top = float(d.get("h", 6.2))
 	position = Vector3(o.x, base, o.y)
 	rotation.y = atan2(-u.y, u.x)
+	_home = Transform3D(Basis(Vector3.UP, rotation.y), position)
 	for pc in d.get("pieces", []):
 		var ring := PackedVector2Array()
 		var flat: Array = pc["ring"]
@@ -350,12 +364,35 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, key, n: Vector3, uvs =
 		st.used = true
 		return
 	n = (_xf.basis * n).normalized()
+	var fa: bool = absf(a.y - FOOT) < 0.001       # (a corner at the foot: on down to the ground)
+	var fb: bool = absf(b.y - FOOT) < 0.001
+	var fc: bool = absf(c.y - FOOT) < 0.001
+	var fd: bool = absf(d.y - FOOT) < 0.001
 	a = _xf * a; b = _xf * b; c = _xf * c; d = _xf * d
+	if fa or fb or fc or fd:
+		if fa:
+			a = _foot(a)
+		if fb:
+			b = _foot(b)
+		if fc:
+			c = _foot(c)
+		if fd:
+			d = _foot(d)
 	if uvs == null and st is Acc:
 		_quad_acc(st, a, b, c, d, n)
 		return
 	_tri(st, a, b, c, n, [uvs[0], uvs[1], uvs[2]] if uvs != null else null)
 	_tri(st, a, c, d, n, [uvs[0], uvs[2], uvs[3]] if uvs != null else null)
+
+## a corner of the foot (in the house's frame, FOOT under its level) on down to the ground under it and FOOT_SINK more
+func _foot(p: Vector3) -> Vector3:
+	var w: Vector3 = _home * p
+	var y: float = MapData.height(Vector2(w.x, w.z)) - base - FOOT_SINK
+	if y < p.y - 0.001:
+		feet_down += 1
+		feet_most = maxf(feet_most, p.y - y)
+		p.y = y
+	return p
 
 ## two triangles, a b c and a c d, already in the town's frame, straight into the lists: the same as two _tri()
 ## without texture places, without the calls and the lists in between (the loading, 17 Nov 2026)
@@ -449,6 +486,8 @@ func box(x: float, y: float, z: float, w: float, h: float, d: float, key) -> voi
 			var p2 := _xf * Vector3(a.x, b.y, a.z); var p3 := _xf * Vector3(b.x, b.y, a.z)
 			var p4 := _xf * Vector3(a.x, a.y, b.z); var p5 := _xf * Vector3(b.x, a.y, b.z)
 			var p6 := _xf * Vector3(a.x, b.y, b.z); var p7 := _xf * Vector3(b.x, b.y, b.z)
+			if absf(a.y - FOOT) < 0.001:             # (a piece of the foot: its bottom corners down to the ground)
+				p0 = _foot(p0); p1 = _foot(p1); p4 = _foot(p4); p5 = _foot(p5)
 			if acc.first:
 				acc.first = false
 				acc.has_uv = false
@@ -466,6 +505,8 @@ func box(x: float, y: float, z: float, w: float, h: float, d: float, key) -> voi
 		var p010 := _xf * Vector3(a.x, b.y, a.z); var p110 := _xf * Vector3(b.x, b.y, a.z)
 		var p001 := _xf * Vector3(a.x, a.y, b.z); var p101 := _xf * Vector3(b.x, a.y, b.z)
 		var p011 := _xf * Vector3(a.x, b.y, b.z); var p111 := _xf * Vector3(b.x, b.y, b.z)
+		if absf(a.y - FOOT) < 0.001:
+			p000 = _foot(p000); p100 = _foot(p100); p001 = _foot(p001); p101 = _foot(p101)
 		var bs: Basis = _xf.basis
 		_quad_acc(st, p001, p101, p111, p011, (bs * Vector3(0, 0, 1)).normalized())
 		_quad_acc(st, p000, p100, p110, p010, (bs * Vector3(0, 0, -1)).normalized())
@@ -881,7 +922,10 @@ func _alemania_7() -> void:
 #           In the short form: "paño <from> <to> wall=<what> [plinth=<height>:<what>, or plinth=0 for none] [out=<m>]"; out= makes
 #           it a body standing that far out of the wall (a bay of brick up the front), with its openings in its face; r=<m>
 #           rounds its two front corners
-#   "eaves": "tiles" (the plain edge of the roof), "brackets" (deep, on wooden brackets), "cornice" (a moulded one), "flat"
+#   "eaves": "tiles" (the plain edge of the roof), "brackets" (deep, on wooden brackets), "cornice" (a moulded one), "flat";
+#     "pinon<" / "pinon>": the roof falls along the front, from its high end at the left / right to its low end, the
+#     front cut to that slope (the saw-tooth of a row of mirrored pairs, each pair a gable to the street: the Calle de
+#     Úrsula Mayorga; the user, 30 Nov 2026: "la mayoría los tienen en zigzag"). The walls rise to `h` at the low end.
 #   "tol": how far off the straight line of the front the plot's own outline may wander and still be the front
 # Walls that give on to another street get the same materials and a plain row of the house's own windows.
 const SLOPE := 0.27
@@ -889,6 +933,8 @@ var _rz := -6.0                 # where the ridge is (z, in the house's frame)
 var _ey := 0.0                  # the roof at the edge of the eaves...
 var _ez := 0.3                  # ...and where that edge is
 var _flat_roof := false
+var _gable := 0                 # eaves "pinon<" / "pinon>": the roof falls along the front (-1 high at its left end, 1 at its right)
+var _rise := 0.0                # ...and how much higher it stands at its high end
 var _flank := false             # the side front being built is the house's longest to another street (its notices: lado=1)
 var _ring := PackedVector2Array()     # the outline of the piece of the plot whose walls are being built (_plain: its corners)
 
@@ -1586,6 +1632,8 @@ func _eaves(L: float, zf: float, kind: String) -> float:
 		"flat":
 			box(-0.03, top - 0.02, zf - 0.28, L + 0.06, 0.1, 0.34, 0xd9d4c8)       # the coping of its parapet
 			return zf
+		"pinon<", "pinon>":                    # (the rake along the sloping top is drawn with it: _gable_top)
+			return zf + 0.14
 		"dientes":                               # a toothed course of brick under the tiles: bricks set out one by one, a band over them
 			for i in range(int((L - 0.1) / 0.24) + 1):
 				box(0.05 + i * 0.24, top - 0.24, zf, 0.12, 0.12, 0.1, "brick_red")
@@ -1602,6 +1650,25 @@ func _roof_y(z: float) -> float:
 	if z >= _rz:
 		return _ey + (_ez - z) * SLOPE
 	return maxf(top + 0.12, _ey + (_ez - _rz) * SLOPE - (_rz - z) * SLOPE)
+
+## the roof over a point of the frame (x along the front, z out from it): _roof_y unless it falls along the front
+func _roof_at(x: float, z: float) -> float:
+	if _gable == 0:
+		return _roof_y(z)
+	var f := clampf(x / length, 0.0, 1.0)
+	return top + 0.12 + _rise * (f if _gable > 0 else 1.0 - f)
+
+## the front of a roof that falls along it: the wall cut to the slope above `top`, the rake of tiles over it
+func _gable_top(L: float, zf: float, key) -> void:
+	var ya := _roof_at(0.0, 0.0)
+	var yb := _roof_at(L, 0.0)
+	quad(Vector3(0.0, top - 0.02, zf - 0.02), Vector3(L, top - 0.02, zf - 0.02), Vector3(L, yb - 0.02, zf - 0.02), Vector3(0.0, ya - 0.02, zf - 0.02), key, Vector3(0, 0, 1))
+	var s := (yb - ya) / L
+	var a0 := ya - 0.1 * s
+	var b0 := yb + 0.1 * s
+	quad(Vector3(-0.1, a0 - 0.02, zf + 0.14), Vector3(L + 0.1, b0 - 0.02, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, zf + 0.14), Vector3(-0.1, a0 + 0.12, zf + 0.14), 0xb0603e, Vector3(0, 0, 1))
+	quad(Vector3(-0.1, a0 + 0.12, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, -0.5), Vector3(-0.1, a0 + 0.12, -0.5), "tiles", Vector3(0, 1, 0),
+		[Vector2(-0.5, -0.1) / 1.6, Vector2(-0.5, L + 0.1) / 1.6, Vector2(zf + 0.14, L + 0.1) / 1.6, Vector2(zf + 0.14, -0.1) / 1.6])
 
 func _on_front(p: Vector2, tol: float) -> bool:
 	return absf(p.y) < tol and p.x > -0.6 and p.x < length + 0.6
@@ -1651,8 +1718,8 @@ func _plain(a: Vector2, b: Vector2, nrm: Vector2, y0: float, key, cap := 1e9) ->
 	for i in range(pts.size() - 1):
 		var p: Vector2 = pts[i] - nrm * 0.05 - (a_out if i == 0 else Vector2.ZERO)
 		var q: Vector2 = pts[i + 1] - nrm * 0.05 + (b_out if i == pts.size() - 2 else Vector2.ZERO)
-		var py: float = minf(cap, _roof_y(pts[i].y) - 0.04)
-		var qy: float = minf(cap, _roof_y(pts[i + 1].y) - 0.04)
+		var py: float = minf(cap, _roof_at(pts[i].x, pts[i].y) - 0.04)
+		var qy: float = minf(cap, _roof_at(pts[i + 1].x, pts[i + 1].y) - 0.04)
 		if maxf(py, qy) <= y0 + 0.02:
 			continue
 		quad(Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, maxf(qy, y0), q.y), Vector3(p.x, maxf(py, y0), p.y), key, n3)
@@ -1753,6 +1820,8 @@ func _from_spec(spec: Dictionary) -> void:
 	var L := length
 	var eaves := String(spec.get("eaves", "tiles"))
 	_flat_roof = eaves == "flat"
+	_gable = -1 if eaves == "pinon<" else (1 if eaves == "pinon>" else 0)
+	_rise = 0.22 * L if _gable != 0 else 0.0
 	var zf := _facade(L, spec)
 	_acera(L)
 	_ez = _eaves(L, zf, eaves)
@@ -1839,10 +1908,12 @@ func _from_spec(spec: Dictionary) -> void:
 					var uv: Array = []
 					for k in range(3):
 						var q2: Vector2 = poly[idx2[t + k]]
-						v.append(Vector3(q2.x, _roof_y(q2.y), q2.y))
-						uv.append(Vector2(q2.x, absf(q2.y - _rz)) / 1.6)
+						v.append(Vector3(q2.x, _roof_at(q2.x, q2.y), q2.y))
+						uv.append((Vector2(q2.x, absf(q2.y - _rz)) if _gable == 0 else Vector2(q2.y, q2.x)) / 1.6)
 					tri(v[0], v[1], v[2], "tiles", Vector3(0.0, 1.0, 0.0), uv)
-	if not _flat_roof:                                        # ...and out over the front wall to the edge of the eaves
+	if _gable != 0:                                          # a roof that falls along the front: the front cut to its slope
+		_gable_top(L, zf, _mat(floors[-1].get("wall", spec.get("wall", 0xf2efe6))))
+	elif not _flat_roof:                                      # ...and out over the front wall to the edge of the eaves
 		# The front wall stops at `top` and the roof starts higher (0.34 m over it at the front with plain tiles): what the
 		# eaves did not cover was a slit under them, the house's inside seen through it and the street beyond (Santa
 		# Ana, zfighting_repaso.md 5). The wall of the top floor goes on up to the roof, 2 cm behind the eaves' face.

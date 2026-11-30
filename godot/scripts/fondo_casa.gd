@@ -238,7 +238,7 @@ func _place_edmundo() -> void:
 	if edmundo == null or not is_instance_valid(edmundo):
 		return
 	var want := _bank_open()
-	if want and edmundo.away:
+	if want and (edmundo.away or G.paseos.back(edmundo)):      # (back from a walk with the bank shut: paseos.gd)
 		var at := _edmundo_spot()
 		if not G.sees(at):
 			edmundo.away = false
@@ -253,7 +253,7 @@ func _place_edmundo() -> void:
 				var away: Vector2 = at - bs.bank_door          # (at the door: his back to it, facing the street)
 				edmundo.h = atan2(away.x, away.y)
 			edmundo.sync()
-	elif not want and not edmundo.away and not G.sees(edmundo.p):
+	elif not want and not G.paseos.take(edmundo, G.world.bancosancho.bank_door if G.world.get("bancosancho") != null else Vector2.ZERO) and not edmundo.away and not G.sees(edmundo.p):
 		edmundo.away = true
 		edmundo.visible = false
 
@@ -432,6 +432,9 @@ func _atms() -> Array:
 	var bs = G.world.get("bancosancho") if G.get("world") != null else null
 	if bs != null and bs.get("cajero_spot") is Vector2:
 		out.append(bs)
+	var rb = G.world.get("real_banco") if G.get("world") != null else null      # (Ahorros Rurales of the Calle Real, Pretil's real_banco.gd)
+	if rb != null and rb.get("cajero_spot") is Vector2:
+		out.append(rb)
 	return out
 
 ## the cash machine you are standing at (null: none)

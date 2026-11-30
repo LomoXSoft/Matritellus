@@ -132,3 +132,9 @@ ground» tarda 230 ms al cargar (los dos campos). La completa no se ha pasado.
 
 Capturas del juego en `guion/fotos/campo_nuevo/` (`campo_nuevo_fuera.jpg`, `_dentro.jpg`, `_juego.jpg`, `_azafran.jpg`, `_camino.jpg`). Las fotos
 de Luis y las de Street View se quedan fuera del proyecto.
+
+## Paso a las pistas de tenis (29/11/2026)
+
+A petición de Sistemas (dos tenistas encargados por Luis, en `tenis.gd`). Solo en el recinto por dentro: puerta del muro entre el campo y las pistas abierta, puerta abierta en la malla frente a ella (`_fence_gate`), y lo que para (`_courts_solid`: malla, redes, hojas). Se pisa el interior de la malla (u 45,2–62,6, v −54,2–15,8); el patio de las canastas sigue cerrado. Sitio para hablar junto a la red: (u 46,6, v −2,0). Prueba `camponuevo-pistas` (3). Hoja `guion/fotos/campo_nuevo/pistas_paso.jpg`. Luis no lo había visto al escribir esto.
+
+**Visto bueno de Luis, 29/11/2026:** «Está bien así la pista de tenis».

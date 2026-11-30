@@ -15,7 +15,7 @@ var repairs: Array = []   # {p: Vector2, node: Node3D}
 var broken_count := 0
 const Creator = preload("res://scripts/creator.gd")
 var tags: Array = []          # peña graffiti: {p: where you stand to paint it, label: Label3D, owner: int}
-var terrazas: Array = []   # {p: Vector2, u: Vector2}
+var terrazas: Array = []   # {p: Vector2, u: Vector2}; a hand-built bar's also {owner: its place, folk: its customers}
 var _repair_cool := 0.0
 ## Mended the next day (the user, 22 Nov 2026, asked when what you knock down comes back: "Al día siguiente"): what a car
 ## or a punch has knocked over lies there as before, and is cleared away after a while; the next day it is back in its
@@ -922,9 +922,22 @@ func _make_terraza_as(c: Vector2, u: Vector2, lay: Dictionary, rng: RandomNumber
 	for q in lay.get("props", []):
 		_prop(String(q[0]), q[1], float(q[2]), int(q[3]), true)
 	var where: Array = lay.get("gente", [])
+	var folk: Array = []
 	for i in range(mini(come, where.size())):
-		game.spawn_neighbour(where[i], true)
-	terrazas.append({"p": c, "u": u})
+		folk.append(game.spawn_neighbour(where[i], true))
+	var t := {"p": c, "u": u, "folk": folk}
+	var owner = _terrace_owner(c)
+	if owner != null:
+		t["owner"] = owner
+	terrazas.append(t)
+
+## the hand-built bar a terrace is asked for by, if it keeps hours (its terrace_mid is that spot, it has open_at)
+func _terrace_owner(c: Vector2):
+	for key in ["real_joya", "toti"]:
+		var pl = world.get(key)
+		if pl != null and pl.has_method("open_at") and pl.get("terrace_mid") != null and (pl.terrace_mid as Vector2).distance_to(c) < 0.05:
+			return pl
+	return null
 
 # ================= jumps: tipped trailers parked along the streets (still called ramps in the code) =================
 func _place_ramps() -> void:

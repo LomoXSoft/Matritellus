@@ -89,6 +89,7 @@ func build(world) -> void:
 	_garden()
 	home()
 	_commit()
+	_build_shut()
 	_tell_map()
 
 func _tell_map() -> void:
@@ -356,3 +357,54 @@ func _garden() -> void:
 	ball(Vector3(p.x, gp + 2.7, p.y), 0.9, "leaf", 1.0, 8, 5)
 	solid(Vector3(p.x, gp + 0.4, p.y), Vector3(1.8, 0.9, 3.0))
 	yard.append(spot(p.x, p.y))
+
+# ---------------- its hours ----------------
+## Every day 13:00-16:00 and 20:00-24:00 (the common table of hours approved by the user on 30 Nov 2026, relayed by Sistemas;
+## day 0 Monday ... 6 Sunday). Shut: the shutter down over its glass doors. In Modo Golismeo it is always open.
+const HOURS := {0: [[13.0, 16.0], [20.0, 24.0]], 1: [[13.0, 16.0], [20.0, 24.0]], 2: [[13.0, 16.0], [20.0, 24.0]], 3: [[13.0, 16.0], [20.0, 24.0]], 4: [[13.0, 16.0], [20.0, 24.0]], 5: [[13.0, 16.0], [20.0, 24.0]], 6: [[13.0, 16.0], [20.0, 24.0]]}
+var is_open := true
+var _shut: Node3D                   # what is only there when it is shut
+
+func open_at(day: int, hour: float) -> bool:
+	if golismeo():
+		return true
+	for span in HOURS.get(posmod(day, 7), []):
+		if hour >= float(span[0]) and hour < float(span[1]):
+			return true
+	return false
+
+func set_open(on: bool) -> void:
+	is_open = on
+	if _shut != null:
+		_shut.visible = not on
+
+func _process(_delta: float) -> void:
+	var game = W.get_parent() if W != null else null
+	if game != null and "clock" in game and "weekday" in game:
+		var want: bool = open_at(int(game.weekday), float(game.clock))
+		if want != is_open:
+			set_open(want)
+
+## the shut look, built after the rest into a node of its own
+func _build_shut() -> void:
+	_shut = Node3D.new()
+	_shut.name = "Cerrado"
+	add_child(_shut)
+	face(Vector2(0, 0), Vector2(L, 0))
+	_persiana(Rect2(L / 5.0 + 0.1, 0.02, L / 5.0 - 0.2, 2.04), 0.045)
+	home()
+	for key in _tools:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (_tools[key] as SurfaceTool).commit()
+		mi.material_override = _material(key)
+		_shut.add_child(mi)
+	_tools.clear()
+	set_open(open_at(0, 12.0))
+
+## a roller shutter down over r of the wall being built, its face at z
+func _persiana(r: Rect2, z: float) -> void:
+	box(r.position.x, r.position.y, z - 0.02, r.size.x, r.size.y, 0.02, 0x8c8e90)
+	var y := r.position.y + 0.06
+	while y < r.end.y - 0.03:
+		box(r.position.x, y, z, r.size.x, 0.014, 0.012, 0x74767a)
+		y += 0.09

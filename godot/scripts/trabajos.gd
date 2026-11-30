@@ -114,7 +114,7 @@ func hand_over(n) -> bool:
 
 ## Henry's counter (game.gd _food_offer) has "Un pedido pa llevar" among its answers when he has one for you
 func henry_can() -> bool:
-	return unlocked() and _henry_day() and _free() and G.negocio("restaurantes")      # (his counter opens once Josefa has sent you to the restaurants, his orders once Tía Paca has told you of them)
+	return unlocked() and _henry_day() and _free() and G.negocio("restaurantes") and G.paseos.on_duty("henry")      # (and only with his kitchen open: "Fuera de horario no hay trabajos")      # (his counter opens once Josefa has sent you to the restaurants, his orders once Tía Paca has told you of them)
 
 func _giver_talk(n) -> void:
 	if active():
@@ -307,9 +307,29 @@ func _order_taken() -> void:
 	if not active() or not (kind() in ["pedido", "pollo"]):
 		return
 	G.side["stage"] = "pedido"
+	if kind() == "pollo":                        # (Javi's: not a clock but the chicken's heat, going down)
+		G.side["t0"] = pollo_secs(float(G.side.get("dist", 0.0)))
 	G.side["t"] = float(G.side.get("t0", 60.0))
 	G.hud.toast(Loc.t("t_order_go"), 3.5)
 	show()
+
+## Javi's chicken: from hot to stone cold in this many seconds, a third of them hot, a third lukewarm, a third cold
+## (hot is as long as getting there straight takes, at a fair lick, and a little more)
+const POLLO_HOT_SPEED := 9.0    # metres a second as the crow flies, while it is hot
+const POLLO_HOT_EXTRA := 20.0   # seconds more, while it is hot
+func pollo_secs(dist: float) -> float:
+	return 3.0 * (dist / POLLO_HOT_SPEED + POLLO_HOT_EXTRA)
+
+## how hot it is now: 1 just off the spit, 0 cold
+func pollo_heat() -> float:
+	if not active() or kind() != "pollo" or G.side["stage"] != "pedido":
+		return 0.0
+	return clampf(float(G.side["t"]) / maxf(1.0, float(G.side["t0"])), 0.0, 1.0)
+
+## "caliente" (all the money), "templao" (half) or "frio" (a third)
+func pollo_band() -> String:
+	var h := pollo_heat()
+	return "caliente" if h > 2.0 / 3.0 else ("templao" if h > 1.0 / 3.0 else "frio")
 
 ## where the one giving the order is, in town: their own spot, or the door of the set they are inside
 func _door_of(n) -> Vector2:
@@ -339,9 +359,15 @@ func _order_for(henry):
 func _pedido_done(n) -> void:
 	var frac: float = clampf(float(G.side.get("t", 0.0)) / maxf(1.0, float(G.side.get("t0", 1.0))), 0.0, 1.0)
 	var pay: int = clampi(int(round((40.0 + float(G.side.get("dist", 0.0)) * 0.12) * (0.6 + 0.4 * frac) / 5.0)) * 5, 30, 150)
-	G.folk.add(n.id, 2)
 	var k: String = kind()
-	G.say(n.shown_name(), Loc.speaker(Loc.t("pollo_gracias" if k == "pollo" else "pedido_gracias").pick_random(), n.voice.ends_with("_f")), n.voice)
+	var thanks := "pedido_gracias"
+	if k == "pollo":                             # hot: all of it; lukewarm: half; cold: a third
+		var band := pollo_band()
+		var full: int = clampi(int(round((40.0 + float(G.side.get("dist", 0.0)) * 0.12) / 5.0)) * 5, 30, 150)
+		pay = full if band == "caliente" else maxi(10, int(round(full / (2.0 if band == "templao" else 3.0) / 5.0)) * 5)
+		thanks = "pollo_gracias" if band == "caliente" else "pollo_" + band
+	G.folk.add(n.id, 2)
+	G.say(n.shown_name(), Loc.speaker(Loc.t(thanks).pick_random(), n.voice.ends_with("_f")), n.voice)
 	_paid(pay, Loc.t("faena_done_" + k) % n.shown_name())
 
 # ---------------- every tick ----------------
@@ -399,11 +425,13 @@ func tick(dt: float, pp: Vector2) -> void:
 			if G.side["stage"] == "recoger":     # (the clock starts once you have picked it up)
 				return
 			G.side["t"] = float(G.side["t"]) - dt
+			if kind() == "pollo":
+				G.side["t"] = maxf(0.0, float(G.side["t"]))      # (cold stays cold: still taken, for a third)
 			_timer(true)
 			var who = G.named.get(String(G.side["who"]))
 			if who != null and c == null and _stay(pp.distance_to(who.p) < 2.6, dt):
 				_pedido_done(who)
-			elif float(G.side["t"]) <= 0.0:
+			elif float(G.side["t"]) <= 0.0 and kind() != "pollo":
 				_fail("faena_fail_" + kind())
 			else:
 				_beat_t -= dt
@@ -514,8 +542,16 @@ func _timer(on: bool) -> void:
 	if not on:
 		if active() and (kind() == "kokas" or kind() in ["reparto", "jornal", "pedido", "pollo"] and G.side["stage"] in ["entrega", "coger", "pedido"]):
 			return
+		G.hud.set_meter("", 0.0, Color.WHITE, false)
 		if G.hud.timer_slot.visible and not _timer_owner_other():
 			G.hud.timer_slot.visible = false
+		return
+	if kind() == "pollo":                        # the chicken's heat, not a clock
+		if G.hud.timer_slot.visible and not _timer_owner_other():
+			G.hud.timer_slot.visible = false
+		var band := pollo_band()
+		var col := Color("d93829") if band == "caliente" else (Color("e88a2a") if band == "templao" else Color("4a86c8"))
+		G.hud.set_meter(Loc.t("pollo_meter_" + band), pollo_heat(), col, true)
 		return
 	var t: float = maxf(0.0, float(G.side["t"]))
 	G.hud.timer_slot.visible = true

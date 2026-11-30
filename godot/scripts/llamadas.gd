@@ -9,7 +9,8 @@ extends Node
 ## its own here: "valid" (a Callable that says whether the call still makes sense when its turn comes round, e.g.
 ## the Thursday ham after lunchtime: if not, it is dropped), "once" (a call only worth making the once: missed, it is
 ## not tried again -- Don Luis telling you to come back, when he is waiting for you anyway), and "engaged" (set here:
-## it was put off because the line was busy, so the first thing they say is that).
+## it was put off because the line was busy, so the first thing they say is that), and "free_hands" (the story's own
+## calls, Koke's and the rest: never in the middle of an errand or a mission, they wait for it to be over).
 
 const RING_FOR := 22.0          # seconds it rings before they give up
 const RETRY_H := 1.0            # game hours until they try again
@@ -37,10 +38,14 @@ func ring(call: Dictionary) -> void:
 			return                                   # (already on the line: no need to ring yourself)
 		queue.append({"call": call, "at": -1.0, "engaged": true})
 		return
-	if not _can:                                     # (you are talking to somebody, or in a scene: it rings the moment
+	if not _can or _held(call):                      # (you are talking to somebody, or in a scene: it rings the moment
 		queue.append({"call": call, "at": now(), "engaged": false})      # that is over, never in the middle of it)
 		return
 	_start(call)
+
+## a call that waits for your hands to be free, and they are not: an errand (G.side) or a mission under way
+func _held(call: Dictionary) -> bool:
+	return bool(call.get("free_hands", false)) and (G.side != null or G.in_mission())
 
 ## is anybody waiting to ring (this npc, if given)?
 func pending(npc := "") -> bool:
@@ -79,7 +84,7 @@ func tick(can_ring: bool) -> void:
 		return
 	var due = null
 	for q in queue:
-		if now() >= float(q["at"]) and (due == null or float(q["at"]) < float(due["at"])):
+		if now() >= float(q["at"]) and not _held(q["call"]) and (due == null or float(q["at"]) < float(due["at"])):
 			due = q
 	if due == null:
 		return

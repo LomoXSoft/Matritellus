@@ -80,6 +80,7 @@ func build(world) -> void:
 	_pavement()
 	home()
 	_commit()
+	_build_shut()
 
 # ---------------- what is behind the fronts ----------------
 func _two_sided(a: Vector2, b: Vector2, y0: float, y1: float, key) -> void:
@@ -530,3 +531,54 @@ func _chemist() -> void:
 		l.transform = Transform3D(Basis(Vector3.UP, s * PI / 2.0), Vector3(board.x + 0.045 + s * 0.05, board.y + 1.35, board.z + 0.3))
 	yard.append(spot(X_CO, 0.0))
 	yard.append(spot(SIDE.x, SIDE.y))
+
+# ---------------- its hours ----------------
+## Monday to Friday 9:30-14:00 and 17:00-20:30, Saturdays 10:00-14:00, Sundays shut (the common table of hours approved by the user on 30 Nov 2026, relayed by Sistemas;
+## day 0 Monday ... 6 Sunday). Shut: the shutter down across the pharmacy's way in. In Modo Golismeo it is always open.
+const HOURS := {0: [[9.5, 14.0], [17.0, 20.5]], 1: [[9.5, 14.0], [17.0, 20.5]], 2: [[9.5, 14.0], [17.0, 20.5]], 3: [[9.5, 14.0], [17.0, 20.5]], 4: [[9.5, 14.0], [17.0, 20.5]], 5: [[10.0, 14.0]]}
+var is_open := true
+var _shut: Node3D                   # what is only there when it is shut
+
+func open_at(day: int, hour: float) -> bool:
+	if golismeo():
+		return true
+	for span in HOURS.get(posmod(day, 7), []):
+		if hour >= float(span[0]) and hour < float(span[1]):
+			return true
+	return false
+
+func set_open(on: bool) -> void:
+	is_open = on
+	if _shut != null:
+		_shut.visible = not on
+
+func _process(_delta: float) -> void:
+	var game = W.get_parent() if W != null else null
+	if game != null and "clock" in game and "weekday" in game:
+		var want: bool = open_at(int(game.weekday), float(game.clock))
+		if want != is_open:
+			set_open(want)
+
+## the shut look, built after the rest into a node of its own
+func _build_shut() -> void:
+	_shut = Node3D.new()
+	_shut.name = "Cerrado"
+	add_child(_shut)
+	face(Vector2(X_PH, 0), Vector2(X_DR, 0))
+	_persiana(Rect2(16.9 - X_PH + 0.012, 0.05, 2.4 - 0.024, 2.45 - 0.062), -0.14)
+	home()
+	for key in _tools:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (_tools[key] as SurfaceTool).commit()
+		mi.material_override = _material(key)
+		_shut.add_child(mi)
+	_tools.clear()
+	set_open(open_at(0, 12.0))
+
+## a roller shutter down over r of the wall being built, its face at z
+func _persiana(r: Rect2, z: float) -> void:
+	box(r.position.x, r.position.y, z - 0.02, r.size.x, r.size.y, 0.02, 0x8c8e90)
+	var y := r.position.y + 0.06
+	while y < r.end.y - 0.03:
+		box(r.position.x, y, z, r.size.x, 0.014, 0.012, 0x74767a)
+		y += 0.09

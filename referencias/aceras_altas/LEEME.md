@@ -59,7 +59,7 @@ coches aparcados:
 - **A ras en la realidad, y así se quedan:** todo lo de encima del cruce del Santo (nos. 44, 54); los dos lados entre el
   ramal de la clínica y Toledo (aparcamiento en batería); el lado este junto a la calle del Palo.
 - **Bordillo alto, no murete (un palmo, 0,2–0,25 m), sin levantar:** lado impar de Toledo a la Oliva y del Mirador
-  hasta el Arroyuelo Bajo (11 a 1). Ofrecido a Luis por si los quiere levantados.
+  hasta el Arroyuelo Bajo (11 a 1). Ofrecido a Luis; el 29/11 dice que no: «Vale, sin tocar las aceras». Se quedan a ras.
 - **Altas en la realidad y NO hechas:** el lado par junto a la esquina del Arroyuelo Alto (nº 26): en el juego quedan
   menos de 0,9 m entre el asfalto y las fachadas; y la esquina del bloque de ladrillo (nº 67, `matias_a67`), 7 m,
   donde arranca la fila de la clínica.

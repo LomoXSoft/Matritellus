@@ -129,14 +129,14 @@ func _answer() -> void:
 		Sfx.beep(440.0, 0.12, 1, -16.0)
 		_go("wait"))
 
-## the shadow comes over you: low over the rooftops, from in front of the camera, so that it sweeps across to you
+## the shadow comes over you: low over the rooftops, from behind the camera, so that it sweeps up the screen to you
 func _heli_in() -> void:
 	var c = G.in_car
 	var pp: Vector2 = c.p if c != null else G.player.p
 	_feet = (c.global_position.y if c != null else G.player.global_position.y)
 	var d := Vector2(sin(G.cam_yaw), cos(G.cam_yaw))
 	_to = pp
-	_from = pp + d * FROM
+	_from = pp - d * FROM                        # (from behind the camera, up the screen and nose first: it came down from the top, tail first; the user, 29 Nov 2026)
 	var eye: Vector2 = pp - d * 3.0                # (high and nearly straight down: over the roofs, whatever street you are in)
 	G.cam_fixed = [Vector3(eye.x, _feet + EYE_UP, eye.y), Vector3(pp.x, _feet + 0.6, pp.y)]
 	_make_shadow(atan2(-d.x, -d.y))

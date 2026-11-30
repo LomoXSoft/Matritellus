@@ -70,6 +70,8 @@ func is_client(n) -> bool:
 
 ## a neighbour out walking is in front of the gate: do they fancy one?
 func _scan() -> void:
+	if G.get("paseos") != null and not G.paseos.on_duty("luis"):
+		return                                   # (the kebab shut: nobody new comes in; whoever is in finishes)
 	var gate: Vector2 = K.spot(GATE_OUT.x, GATE_OUT.y)
 	for n in G.npcs:
 		if n.id != "" or not n.walker or n.still or n.away or n.state != "idle" or n.voice == "goat":

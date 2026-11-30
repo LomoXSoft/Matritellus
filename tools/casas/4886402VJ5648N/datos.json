@@ -1,0 +1,124 @@
+{
+ "rc": "4886402VJ5648N",
+ "record": {
+  "address": "CL RUISEÑOR 19 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Almacen-Estacionamiento.Uso Residencial",
+  "built_m2": "22",
+  "year": "1907",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "",
+    "m2": "22"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4886402VJ5648N_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 14.6,
+   "ring": [
+    [
+     621.05,
+     592.91
+    ],
+    [
+     625.76,
+     594.37
+    ],
+    [
+     624.62,
+     597.07
+    ],
+    [
+     619.74,
+     595.55
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      621.05,
+      592.91
+     ],
+     "b": [
+      625.76,
+      594.37
+     ],
+     "len": 4.93,
+     "out": [
+      0.296,
+      -0.955
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 6.57
+    },
+    {
+     "a": [
+      625.76,
+      594.37
+     ],
+     "b": [
+      624.62,
+      597.07
+     ],
+     "len": 2.93,
+     "out": [
+      0.921,
+      0.389
+     ],
+     "street": "",
+     "to_centre": 9.08
+    },
+    {
+     "a": [
+      624.62,
+      597.07
+     ],
+     "b": [
+      619.74,
+      595.55
+     ],
+     "len": 5.11,
+     "out": [
+      -0.297,
+      0.955
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 6.63
+    },
+    {
+     "a": [
+      619.74,
+      595.55
+     ],
+     "b": [
+      621.05,
+      592.91
+     ],
+     "len": 2.95,
+     "out": [
+      -0.896,
+      -0.444
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 4.12
+    }
+   ],
+   "ground": [
+    -16.47,
+    -16.31
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 610.7363825192923,
+  "z0": 583.9076335292053,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

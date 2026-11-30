@@ -44,6 +44,7 @@ var mercamona: Dictionary = {}   # the supermarket's (mercamona.gd): {o: the sho
 var correos: Dictionary = {}     # the post office of the Calle de Zaragoza's (correos.gd): {o: its front's middle}; empty on a map baked without it
 var polideportivo: Dictionary = {}   # the Polideportivo Municipal (polideportivo.gd): {o: its north-west corner, u: along its north wall, to the east}; empty on a map baked without it
 var veterinario: Dictionary = {} # the veterinary clinic (veterinario.gd): {o: its front's south end, u: along its front, to the north}; empty on a map baked without it
+var sorpasso: Dictionary = {}    # the pizzeria of the Paseo del Cristo (sorpasso.gd): {o: its front's east end, u: along its front, to the west}; empty on a map baked before it
 var estacion: Dictionary = {}    # the bus station (estacion.gd): {o: the north edge of its roof where the west end begins, u: along the building, to the east}; empty on a map baked without it
 var cristobal: Dictionary = {}   # the little hermitage of San Cristóbal (cristobal.gd): {o: its south-west corner, u: the street's way}; empty on a map baked without it
 var almazara: Dictionary = {}    # the oil mill of the road to Villacañas (almazara.gd): {o: its corner on the road, u: along its front}; empty on a map baked without it
@@ -129,6 +130,7 @@ func _ready() -> void:
 	polideportivo = data.get("polideportivo", {})
 	estacion = data.get("estacion", {})
 	veterinario = data.get("veterinario", {})
+	sorpasso = data.get("sorpasso", {})
 	almazara = data.get("almazara", {})
 	rize = data.get("rize", {})
 	cuevas = data.get("cuevas", {})

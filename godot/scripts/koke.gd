@@ -246,7 +246,7 @@ func tick(dt: float) -> void:
 			G.stats["vizum_h"] = now_h() - CALL_AFTER_H         # (a game saved before 23 Nov, the Vizum long had: he rings now)
 		if now_h() >= float(G.stats["vizum_h"]) + CALL_AFTER_H:
 			_rung = true
-			G.llamadas.ring({"npc": "koke", "lines": "koke_call", "plain": true, "valid": func(): return not called(), "after": _hired})
+			G.llamadas.ring({"npc": "koke", "lines": "koke_call", "plain": true, "free_hands": true, "valid": func(): return not called(), "after": _hired})
 	if not running():
 		_bring_back()
 
@@ -276,6 +276,9 @@ func talk(who) -> bool:
 		lines = [Loc.t("koke_stranger").pick_random()]
 	elif running():
 		lines = [Loc.t("koke_busy").pick_random()]
+	elif available() and not passed() and not G.stats.has("koke_brief"):
+		G.stats["koke_brief"] = true             # (the first time face to face: how it goes; the call only asks you over)
+		lines = Loc.t("koke_brief")
 	elif available():
 		lines = Loc.t("koke_hello")
 	elif passed() and int(G.stats.get("koke_dia", -1)) == int(G.day_n):
@@ -639,7 +642,7 @@ func _story_after() -> void:
 	G._unlock("kokas")
 	# (and the driver before you, out of his coma: El Cuartos and his bets open once the call is heard, apuestas.gd)
 	var after = G.apuestas.on_koke_call if G.get("apuestas") != null else null
-	G.llamadas.ring({"npc": "koke", "lines": "koke_story_ok", "plain": true, "once": true, "after": after})
+	G.llamadas.ring({"npc": "koke", "lines": "koke_story_ok", "plain": true, "once": true, "free_hands": true, "after": after})
 
 ## the Agenda's minigame (Missions.MINIGAMES "kokas"): to the yellow one, and in -- the run starts as it always does
 func from_agenda() -> void:

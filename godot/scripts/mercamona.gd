@@ -95,6 +95,7 @@ func build(world) -> void:
 	_car_park()
 	home()
 	_commit()
+	_build_shut()
 	_tell_map()
 
 func _tell_map() -> void:
@@ -415,3 +416,54 @@ func _car_park() -> void:
 	cbox(Vector3(t.x, gt + 2.02, t.y), Vector3(3.8, 0.05, 1.8), 0xbfe0c8)
 	for i in range(5):
 		cbox(Vector3(t.x - 1.2 + i * 0.6, gt + 0.5, t.y), Vector3(0.45, 0.9, 0.9), 0x9aa0a4)
+
+# ---------------- its hours ----------------
+## Monday to Saturday 9:00-21:30, Sundays shut (the common table of hours approved by the user on 30 Nov 2026, relayed by Sistemas;
+## day 0 Monday ... 6 Sunday). Shut: the shutter down over its sliding doors. In Modo Golismeo it is always open.
+const HOURS := {0: [[9.0, 21.5]], 1: [[9.0, 21.5]], 2: [[9.0, 21.5]], 3: [[9.0, 21.5]], 4: [[9.0, 21.5]], 5: [[9.0, 21.5]]}
+var is_open := true
+var _shut: Node3D                   # what is only there when it is shut
+
+func open_at(day: int, hour: float) -> bool:
+	if golismeo():
+		return true
+	for span in HOURS.get(posmod(day, 7), []):
+		if hour >= float(span[0]) and hour < float(span[1]):
+			return true
+	return false
+
+func set_open(on: bool) -> void:
+	is_open = on
+	if _shut != null:
+		_shut.visible = not on
+
+func _process(_delta: float) -> void:
+	var game = W.get_parent() if W != null else null
+	if game != null and "clock" in game and "weekday" in game:
+		var want: bool = open_at(int(game.weekday), float(game.clock))
+		if want != is_open:
+			set_open(want)
+
+## the shut look, built after the rest into a node of its own
+func _build_shut() -> void:
+	_shut = Node3D.new()
+	_shut.name = "Cerrado"
+	add_child(_shut)
+	face(MAIN[0], MAIN[1])
+	_persiana(Rect2(9.4, 0.02, 4.4, 2.7), 0.19)
+	home()
+	for key in _tools:
+		var mi := MeshInstance3D.new()
+		mi.mesh = (_tools[key] as SurfaceTool).commit()
+		mi.material_override = _material(key)
+		_shut.add_child(mi)
+	_tools.clear()
+	set_open(open_at(0, 12.0))
+
+## a roller shutter down over r of the wall being built, its face at z
+func _persiana(r: Rect2, z: float) -> void:
+	box(r.position.x, r.position.y, z - 0.02, r.size.x, r.size.y, 0.02, 0x8c8e90)
+	var y := r.position.y + 0.06
+	while y < r.end.y - 0.03:
+		box(r.position.x, y, z, r.size.x, 0.014, 0.012, 0x74767a)
+		y += 0.09

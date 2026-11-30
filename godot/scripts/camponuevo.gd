@@ -453,10 +453,16 @@ func _walls() -> void:
 	_wall(Vector2(INNER, -0.6), Vector2(INNER, NORTH + THICK), 2.6)
 	var g := ground(INNER, 0.0)
 	face(Vector2(INNER, 0.6), Vector2(INNER, -0.6))
-	box(0.0, g, -0.14, 1.2, 2.1, 0.06, "azul")
+	if plano:                                           # (in the set it stands open, its leaf swung out to the pitch: the way on to the courts -- 29 Nov 2026)
+		box(0.0, g, -THICK - 1.2, 0.06, 2.08, 1.2, "azul")
+	else:
+		box(0.0, g, -0.14, 1.2, 2.1, 0.06, "azul")
 	box(0.0, g + 2.1, -THICK, 1.2, 0.5, THICK, "blanco")
 	home()
-	solid(Vector3(INNER + 0.1, g + 1.3, 0.0), Vector3(0.2, 2.6, 1.2))
+	if plano:
+		solid(Vector3(INNER - THICK - 0.6, g + 1.05, 0.57), Vector3(1.2, 2.1, 0.08))
+	else:
+		solid(Vector3(INNER + 0.1, g + 1.3, 0.0), Vector3(0.2, 2.6, 1.2))
 	_wall(Vector2(INNER, COURTS_S), Vector2((EAST[4] as Vector2).x - THICK, COURTS_S), 2.6)
 
 # ---------------- the way in ----------------
@@ -873,7 +879,10 @@ func _east() -> void:
 		var b: Vector2 = ring[(i + 1) % 4]
 		var ga := ground(a.x, a.y)
 		var gb := ground(b.x, b.y)
-		quad(Vector3(a.x, ga, a.y), Vector3(b.x, gb, b.y), Vector3(b.x, gb + 4.0, b.y), Vector3(a.x, ga + 4.0, a.y), "malla", Vector3(0, 0, 1))
+		if plano and i == 3:                              # (its west side: a gate in it, before the wall's door)
+			_fence_gate(a.x, a.y, b.y)
+		else:
+			quad(Vector3(a.x, ga, a.y), Vector3(b.x, gb, b.y), Vector3(b.x, gb + 4.0, b.y), Vector3(a.x, ga + 4.0, a.y), "malla", Vector3(0, 0, 1))
 		bar(Vector3(a.x, ga + 4.0, a.y), Vector3(b.x, gb + 4.0, b.y), 0.05, 0.05, "galva")
 		var n := int(round(a.distance_to(b) / 3.4))
 		for j in range(n):
@@ -887,7 +896,37 @@ func _east() -> void:
 			bar(Vector3(51.8, g + 3.0, v), Vector3(51.8, g + 3.3, v + into * 1.1), 0.1, 0.1, 0x2f55a8)
 			box(50.9, g + 2.85, v + into * 1.1 - 0.02, 1.8, 1.05, 0.04, WHITE)
 			box(51.575, g + 3.0, v + into * 1.12 if into > 0.0 else v + into * 1.12 - 0.45, 0.45, 0.02, 0.45, ORANGE)
-		solid(Vector3(INNER + 0.5, 1.5, (NORTH + COURTS_S) / 2.0), Vector3(0.6, 3.0, COURTS_S - NORTH))      # (nobody on the courts' side)
+		_courts_solid(x0, x1, y0, y1)
+
+## The way on to the courts, in the set (Sistemas, for the two tennis players the user asked for, 29 Nov 2026): the
+## fence's west side with a gate at v = 0, open, facing the door of the wall between the pitch and the courts, and a
+## short run of mesh either side joining the two, so that the door leads into the fence and nowhere else.
+func _fence_gate(x: float, v_s: float, v_n: float) -> void:
+	for r in [[v_s, 0.6, 0.0], [-0.6, v_n, 0.0], [0.6, -0.6, 2.05]]:
+		quad(Vector3(x, r[2], r[0]), Vector3(x, r[2], r[1]), Vector3(x, 4.0, r[1]), Vector3(x, 4.0, r[0]), "malla", Vector3(0, 0, 1))
+	for v in [-0.6, 0.6]:
+		box(x - 0.03, 0.0, v - 0.03, 0.06, 2.05, 0.06, "galva")
+		quad(Vector3(INNER, 0.0, v), Vector3(x, 0.0, v), Vector3(x, 2.05, v), Vector3(INNER, 2.05, v), "malla", Vector3(0, 0, 1))
+		bar(Vector3(INNER, 2.05, v), Vector3(x, 2.05, v), 0.04, 0.04, "galva")
+	bar(Vector3(x, 2.05, -0.6), Vector3(x, 2.05, 0.6), 0.05, 0.05, "galva")
+	# its leaf, swung in
+	quad(Vector3(x + 0.04, 0.06, 0.6), Vector3(x + 1.16, 0.06, 0.6), Vector3(x + 1.16, 1.96, 0.6), Vector3(x + 0.04, 1.96, 0.6), "malla", Vector3(0, 0, 1))
+	for y in [0.06, 1.96]:
+		bar(Vector3(x + 0.04, y, 0.6), Vector3(x + 1.16, y, 0.6), 0.04, 0.04, "galva")
+	box(x + 1.14, 0.04, 0.58, 0.04, 1.94, 0.04, "galva")
+
+## ...and what stops you: the fence all round but at its gate, the mesh between the door and the gate, the leaf, the nets
+func _courts_solid(x0: float, x1: float, y0: float, y1: float) -> void:
+	for v in [y0, y1]:
+		solid(Vector3((x0 + x1) / 2.0, 2.0, v), Vector3(x1 - x0, 4.0, 0.1))
+	solid(Vector3(x1, 2.0, (y0 + y1) / 2.0), Vector3(0.1, 4.0, y1 - y0))
+	solid(Vector3(x0, 2.0, (y0 - 0.6) / 2.0), Vector3(0.1, 4.0, -0.6 - y0))
+	solid(Vector3(x0, 2.0, (y1 + 0.6) / 2.0), Vector3(0.1, 4.0, y1 - 0.6))
+	for v in [-0.6, 0.6]:
+		solid(Vector3((INNER + x0) / 2.0, 1.3, v), Vector3(x0 - INNER, 2.6, 0.08))
+	solid(Vector3(x0 + 0.6, 1.0, 0.6), Vector3(1.2, 2.0, 0.08))
+	for c in [-37.0, -2.0]:
+		solid(Vector3(53.8, 0.5, c), Vector3(12.8, 1.0, 0.1))
 
 func _bar() -> void:
 	var u0: float = BAR[0]
@@ -970,7 +1009,7 @@ func _boards() -> void:
 	for i in range(5):                                     # the south wall, west of the gate (it looks north)
 		faces.append([Vector2(-20.0 + i * 5.6 + 2.4, SOUTH - THICK), Vector2(-1, 0)])
 	for i in range(9):                                     # the wall before the courts (it looks west)
-		faces.append([Vector2(INNER, -26.0 + i * 6.2 + (2.4 if i >= 4 else 0.0)), Vector2(0, -1)])
+		faces.append([Vector2(INNER, -26.0 + i * 6.2 + (4.8 if i >= 4 else 0.0)), Vector2(0, -1)])      # (clear of the door: each runs 2.4 m north from here)
 	for f in faces:
 		var a: Vector2 = f[0]
 		var d: Vector2 = f[1]

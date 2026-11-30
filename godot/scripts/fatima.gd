@@ -85,7 +85,7 @@ func tick(dt: float) -> void:
 	if n == null or not is_instance_valid(n):
 		return
 	var d = _inside()
-	if open() and n.away:
+	if open() and (n.away or G.paseos.back(n)):      # (back from a walk with the shop shut: paseos.gd)
 		var at := _clerk_spot()
 		n.away = false
 		n.visible = true
@@ -93,7 +93,7 @@ func tick(dt: float) -> void:
 		n.home = at
 		n.h = float(d.clerk_h) if d.get("clerk_h") != null else n.h
 		n.sync()
-	elif not open() and not n.away and not (G.indoors and G.inside_of == d):
+	elif not open() and not (G.indoors and G.inside_of == d) and not G.paseos.take(n, G.paseos.door_of(d)) and not n.away:
 		n.away = true
 		n.visible = false
 

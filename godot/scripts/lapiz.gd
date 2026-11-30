@@ -21,9 +21,9 @@ extends "res://scripts/obra.gd"
 ##     the beige wall of the store beyond, up to the yard wall of the corner (Texturas's md_9).
 ## In the street: the tree before the workshop, the beige bin with a green lid before the pier, the pole by the house.
 ## No house numbers, telephones or web addresses (the game shows none).
-## Hours (Google Maps): the workshop Monday to Friday 9:00-20:45, Saturdays 9:00-14:00, shut on Sundays (shut: a
-## sliding leaf of blue sheet across the open bay, its light out); the sweet maker's every day 9:00-14:00 and
-## 16:00-20:00 (shut: the scissor gate across its door; open: the gate folded, the door in, light inside).
+## Hours (the common table approved by the user on 30 Nov 2026, relayed by Sistemas; Google Maps' before): the workshop
+## Monday to Friday 9:00-14:00 and 16:00-19:00, the weekend shut (shut: a sliding leaf of blue sheet across the open bay,
+## its light out); the sweet maker's Monday to Saturday 9:00-14:00 and 17:00-20:30, Sundays 9:00-14:00 (shut: the scissor gate across its door; open: the gate folded, the door in, light inside).
 ##
 ## Frame: origin at the front's south end, on the party wall with the salmon house (md_7); +x along the front, +z out
 ## of it, towards the street; y = 0 the nave's pavement.
@@ -57,11 +57,8 @@ const H1 := 42.7                # ...and ends; the store's beige wall beyond
 const TOP_H := 3.05
 const WIN_H := Rect2(37.3, 0.85, 2.15, 1.35)
 const DOOR_H := Rect2(40.75, 0.0, 0.9, 2.15)
-const TALLER_HOURS := {0: [Vector2(9.0, 20.75)], 1: [Vector2(9.0, 20.75)], 2: [Vector2(9.0, 20.75)], 3: [Vector2(9.0, 20.75)],
-	4: [Vector2(9.0, 20.75)], 5: [Vector2(9.0, 14.0)]}        # the day (0 Monday ... 6 Sunday) and from when to when; Sundays shut
-const DULCES_HOURS := {0: [Vector2(9.0, 14.0), Vector2(16.0, 20.0)], 1: [Vector2(9.0, 14.0), Vector2(16.0, 20.0)],
-	2: [Vector2(9.0, 14.0), Vector2(16.0, 20.0)], 3: [Vector2(9.0, 14.0), Vector2(16.0, 20.0)], 4: [Vector2(9.0, 14.0), Vector2(16.0, 20.0)],
-	5: [Vector2(9.0, 14.0), Vector2(16.0, 20.0)], 6: [Vector2(9.0, 14.0), Vector2(16.0, 20.0)]}
+const TALLER_HOURS := {0: [Vector2(9.0, 14.0), Vector2(16.0, 19.0)], 1: [Vector2(9.0, 14.0), Vector2(16.0, 19.0)], 2: [Vector2(9.0, 14.0), Vector2(16.0, 19.0)], 3: [Vector2(9.0, 14.0), Vector2(16.0, 19.0)], 4: [Vector2(9.0, 14.0), Vector2(16.0, 19.0)]}      # (the common table of hours, approved by the user on 30 Nov 2026, relayed by Sistemas: Mon-Fri 9-14 and 16-19, the weekend shut)
+const DULCES_HOURS := {0: [Vector2(9.0, 14.0), Vector2(17.0, 20.5)], 1: [Vector2(9.0, 14.0), Vector2(17.0, 20.5)], 2: [Vector2(9.0, 14.0), Vector2(17.0, 20.5)], 3: [Vector2(9.0, 14.0), Vector2(17.0, 20.5)], 4: [Vector2(9.0, 14.0), Vector2(17.0, 20.5)], 5: [Vector2(9.0, 14.0), Vector2(17.0, 20.5)], 6: [Vector2(9.0, 14.0)]}      # (the same table: Mon-Sat 9-14 and 17-20:30, Sun 9-14)
 const BLUE := 0x3a70b8
 const BLUE_DARK := 0x2c5a98
 const WHITE := 0xf0eee8

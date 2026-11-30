@@ -138,6 +138,10 @@ var suspicion_slot: Control
 var suspicion_label: Label
 var suspicion_bar: ProgressBar
 var suspicion_fill: StyleBoxFlat
+var meter_slot: Control         # a plain meter, top centre: how hot Javi's roast chicken still is (trabajos.gd)
+var meter_label: Label
+var meter_bar: ProgressBar
+var meter_fill: StyleBoxFlat
 var hp_bar: ProgressBar
 var hp_fill: StyleBoxFlat
 var bar_top: ColorRect
@@ -200,7 +204,7 @@ func _ready() -> void:
 	play_ui.add_child(fx)
 
 	# objective (top left) — the tag shows the day and the scripted moment, never a clock
-	var op := _skinned("calendar")         # the errand, on a leaf of a desk calendar: the day on the red band, rings along the top
+	var op := _skinned("calendar")         # the errand, on a leaf of a desk calendar: the day on the añil band, rings along the top
 	op.draw.connect(func(): Bits.rings(op))
 	obj_box = op
 	var ov := VBoxContainer.new()
@@ -246,6 +250,21 @@ func _ready() -> void:
 	sup.add_child(suv)
 	suspicion_slot = _slot(play_ui, sup, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 68)
 	suspicion_slot.visible = false
+	var mp := _panel(Color("f5ebd6f0"), 14, 3, INK)          # (the same look, in the same place)
+	var mv := VBoxContainer.new()
+	mv.alignment = BoxContainer.ALIGNMENT_CENTER
+	mv.add_theme_constant_override("separation", 4)
+	meter_label = _label(15, INK)
+	meter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var mb := _bar(210, GOLD)
+	meter_bar = mb[0]
+	meter_fill = mb[1]
+	meter_bar.custom_minimum_size = Vector2(210, 14)
+	mv.add_child(meter_label)
+	mv.add_child(meter_bar)
+	mp.add_child(mv)
+	meter_slot = _slot(play_ui, mp, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 68)
+	meter_slot.visible = false
 
 	# counters (top right)
 	var cp := _skinned("slate")            # the tally, chalked up on the bar's slate
@@ -321,10 +340,11 @@ func _ready() -> void:
 	map_slot = _slot(play_ui, plate, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_END, 12)
 
 	# prompt, toast
-	# (a small brass tag that hangs by whoever or whatever it is about: over a neighbour's head, under your own car)
+	# (a small tag that hangs by whoever or whatever it is about: over a neighbour's head, under your own car; the paper
+	# white of the speech bubbles since 30 Nov 2026 -- the user: «siguen con ese bocadillo color amarillo IA que no me
+	# gusta. Lo haremos del mismo color que los bocadillos de texto, tirando más a blanco»; it was a brass tag)
 	var pp := PanelContainer.new()
-	var tag: StyleBoxTexture = _skin("gold").duplicate()
-	tag.content_margin_left = 11; tag.content_margin_right = 11; tag.content_margin_top = 3; tag.content_margin_bottom = 10
+	var tag: StyleBoxTexture = _skin("pill")     # (the bubble itself is rounder than the tag is tall: it came out cut and pointed)
 	pp.add_theme_stylebox_override("panel", tag)
 	pp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt = _rich(15, INK)
@@ -332,11 +352,14 @@ func _ready() -> void:
 	play_ui.add_child(pp)
 	prompt_slot = pp
 	prompt_slot.visible = false
-	var top := _skinned("clay")
-	toast_label = _rich(21, Color.WHITE)
+	var top := _skinned("bubble")                 # (what the game tells you: the bubbles' paper white too, ink on it -- it was fired clay)
+	toast_label = _rich(21, INK)
 	top.add_child(toast_label)
 	toast_slot = _slot(play_ui, top, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 118)
 	toast_slot.visible = false
+	# over the menus too: play_ui comes before the menu in root, and "Guardao" from the pause went under it (the user,
+	# 30 Nov 2026: «el mensaje de "guardao" salía detrás del menú de pausa y no se veía bien»)
+	toast_slot.z_index = 20
 	# out of town: TURN BACK and the seconds left, big and red (limite.gd)
 	var lim := VBoxContainer.new()
 	lim.add_theme_constant_override("separation", -6)
@@ -475,7 +498,7 @@ func _ready() -> void:
 	_slot(play_ui, stamp_box, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER, 16, 150)
 	_tilts.append([stamp_box, -10.0])
 	stamp_box.modulate.a = 0.0
-	_hud_fade_nodes = [fx, obj_slot, timer_slot, suspicion_slot, tally_slot, street_slot, speed_slot, map_slot, prompt_slot]
+	_hud_fade_nodes = [fx, obj_slot, timer_slot, suspicion_slot, meter_slot, tally_slot, street_slot, speed_slot, map_slot, prompt_slot]
 
 	# vehicle controls card: appears along the bottom after 5 s stationary inside a vehicle (desktop & gamepad only;
 	# touch screens already have situational buttons so they only fade the HUD)
@@ -798,7 +821,7 @@ func _skin(kind: String) -> StyleBoxTexture:
 	var img := Image.create(n, n + 6, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
-	var rad := 9.0 if kind == "slate" else (6.0 if kind in ["tile", "poster", "photo"] else (20.0 if kind == "bubble" else (8.0 if kind == "calendar" else 14.0)))
+	var rad := 9.0 if kind == "slate" else (6.0 if kind in ["tile", "poster", "photo"] else (20.0 if kind == "bubble" else (8.0 if kind == "calendar" else (11.0 if kind == "pill" else 14.0))))
 	for y in range(n + 6):
 		for x in range(n):
 			var px := Vector2(x + 0.5, y + 0.5)
@@ -836,10 +859,12 @@ func _skin(kind: String) -> StyleBoxTexture:
 						col = col.lightened(clampf(0.45 - px.y / n, 0.0, 1.0) * 0.16)
 						if edge < 2.4:
 							col = Color(0.42, 0.17, 0.09, 1.0)
-					"calendar":         # a leaf of a desk calendar: a red band along the top (the day goes there), paper under it
-						col = Color(1.0, 0.962, 0.875, 0.96).darkened(grain * 0.045)
+					"calendar":         # a leaf of a desk calendar: a band along the top (the day goes there), paper under it.
+						# A Manchego plinth upside down: the band añil, the paper under it the bubbles' white (the user, 30 Nov
+						# 2026: «zócalo manchego inverso. Lo coloreado azul y lo de abajo blanco»; it was red over cream)
+						col = Color(1.0, 0.992, 0.955, 0.97).darkened(grain * 0.015)
 						if px.y < 33.0:
-							col = Color(0.78, 0.2, 0.15, 0.98).darkened(grain * 0.07)
+							col = Color("3f5fae").darkened(grain * 0.07)
 						elif px.y < 35.0:
 							col = Color(0.29, 0.2, 0.14, 0.9)
 						if edge < 2.6:
@@ -847,6 +872,10 @@ func _skin(kind: String) -> StyleBoxTexture:
 					"bubble":           # a speech bubble out of a tebeo: paper white, a fat ink line
 						col = Color(1.0, 0.992, 0.955, 0.97).darkened(grain * 0.015)
 						if edge < 3.2:
+							col = Color(0.29, 0.2, 0.14, 1.0)
+					"pill":             # the same paper for the small action tag, round at its height, a thinner line
+						col = Color(1.0, 0.992, 0.955, 0.97).darkened(grain * 0.015)
+						if edge < 2.4:
 							col = Color(0.29, 0.2, 0.14, 1.0)
 					"photo":            # a passport photo: white card, a hairline, the corner lifting a little
 						col = Color(0.985, 0.98, 0.96, 1.0).darkened(grain * 0.02)
@@ -885,6 +914,10 @@ func _skin(kind: String) -> StyleBoxTexture:
 	elif kind == "bubble":
 		sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 12; sb.content_margin_bottom = 16
 		sb.modulate_color = Color(1, 1, 1, 0.9)        # the box, not what is written in it
+	elif kind == "pill":
+		sb.texture_margin_left = 13.0; sb.texture_margin_right = 13.0; sb.texture_margin_top = 13.0; sb.texture_margin_bottom = 19.0
+		sb.content_margin_left = 11; sb.content_margin_right = 11; sb.content_margin_top = 3; sb.content_margin_bottom = 10
+		sb.modulate_color = Color(1, 1, 1, 0.9)
 	elif kind == "calendar":
 		sb.texture_margin_top = 36.0
 		sb.content_margin_top = 13; sb.content_margin_bottom = 14
@@ -1039,6 +1072,17 @@ func set_suspicion(level: float, on: bool) -> void:
 		suspicion_fill.bg_color = Color("e88a2a")
 	else:
 		suspicion_fill.bg_color = GOLD
+
+## A meter with its words over it, top centre (Javi's chicken going cold: trabajos.gd); `on` false hides it
+func set_meter(text: String, level: float, colour: Color, on: bool) -> void:
+	if meter_slot == null:
+		return
+	meter_slot.visible = on
+	if not on:
+		return
+	meter_label.text = text
+	meter_bar.value = clampf(level, 0.0, 1.0)
+	meter_fill.bg_color = colour
 
 ## Who is talking: their name on a tab over the bubble's edge, the colour of what they wear (`colour`; null, a voice
 ## with no figure, leaves it almagre). dlg_name.text is always the name, though the label itself is no longer shown.
@@ -1359,8 +1403,10 @@ func quiet() -> void:
 		_card_tween.kill()
 	card_box.modulate.a = 0.0
 
-func toast(text: String, dur := 3.0) -> void:
+## low: at the foot of the screen, under the menu's wall, not on its title (a toast while the pause is up)
+func toast(text: String, dur := 3.0, low := false) -> void:
 	rt(toast_label, text)
+	toast_label.get_parent().size_flags_vertical = Control.SIZE_SHRINK_END if low else Control.SIZE_SHRINK_BEGIN
 	toast_slot.visible = true
 	_toast_t = dur
 

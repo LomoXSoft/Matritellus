@@ -22,6 +22,7 @@ const SITES := [
 	["plaza", "world.plaza", Vector2(-19.66, 61.3), Vector2(1, 0), 0xe8dcc0, 0xb02a22],               # the bar's wall to the terrace: its cream, the awnings' red
 	["correos", "world.correos.tienda", Vector2(-4.12, 2.4), Vector2(1, 0), 0xf8cc00, 0x1e4aa0],      # inside the office, by the left wall: the post's yellow and blue
 	["ferial", "world.ferial", Vector2(0, 0), Vector2(0, 0), 0x2ab0a8, 0x1a6a66],                     # outside the Auditorio's north wall, past the toilets (spot worked out below)
+	["realbanco", "world.real_banco", Vector2(18.837, -11.593), Vector2(0.988, 0.154), 0xb5562a, 0x7c8084],      # in the gap behind the folded railing past the bank, Calle Real (the user to Pretil, 30 Nov 2026: «en el hueco podríamos poner una maquina de gacha»; Pretil's spot): the rust of its post, the railing's galvanised grey
 ]
 const SOLID := Vector3(0.44, 1.4, 0.44)
 
@@ -50,13 +51,16 @@ static func add(game) -> void:
 			p = place.spot(s[2].x, s[2].y)
 			face = (place.spot(s[2].x + s[3].x, s[2].y + s[3].y) - p).normalized()
 		var inside = place if String(s[1]).ends_with(".tienda") else null
+		var fy: float = MapData.foot(p)
+		if place.get("gacha_floor") != null and String(s[0]) == "realbanco":
+			fy = float(place.gacha_floor)            # (on the gap's own floor, a little over the street: real_banco.gd)
 		var m: Node3D = GachaS.machine(int(s[4]), int(s[5]))
 		m.name = "MaquinaDeBolas_" + String(s[0])
-		m.position = Vector3(p.x, MapData.foot(p), p.y)
+		m.position = Vector3(p.x, fy, p.y)
 		m.rotation.y = atan2(face.x, face.y)             # (its slot, +z, that way)
 		var root: Node = place if inside != null else game.world
 		root.add_child(m)
-		m.global_position = Vector3(p.x, MapData.foot(p), p.y)
+		m.global_position = Vector3(p.x, fy, p.y)
 		m.global_rotation = Vector3(0.0, atan2(face.x, face.y), 0.0)
 		if inside != null:
 			m.set_meta("inside", inside)

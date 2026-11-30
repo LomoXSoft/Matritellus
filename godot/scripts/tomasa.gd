@@ -140,12 +140,14 @@ func _sync_presence(force := false) -> void:
 	var st := stage()
 	var want_show := open_now or st == "buy" or st == "give" or _hold      # (staying for the smoke with you, open or shut)
 	if not want_show:
+		if not force and G.paseos.take(n, G.paseos.door_of(_chinos()), false):
+			return                               # (the shop shut: out for a walk round it, paseos.gd)
 		if not n.away:
 			if force or not G.sees(n.p):
 				n.away = true
 				n.visible = false
 		return
-	if n.away:
+	if n.away or G.paseos.back(n):
 		var at: Vector2 = _wait_spot() if (st == "buy" or st == "give") else (_spots()[0] as Vector2)
 		if force or not G.sees(at):
 			n.away = false

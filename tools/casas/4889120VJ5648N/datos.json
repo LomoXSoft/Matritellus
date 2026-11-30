@@ -1,0 +1,124 @@
+{
+ "rc": "4889120VJ5648N",
+ "record": {
+  "address": "UR LA PERDIZ ROJA 5 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Almacen-Estacionamiento.Uso Residencial",
+  "built_m2": "16",
+  "year": "1995",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "01",
+    "m2": "16"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4889120VJ5648N_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 29.5,
+   "ring": [
+    [
+     583.51,
+     235.59
+    ],
+    [
+     597.41,
+     237.47
+    ],
+    [
+     597.13,
+     239.21
+    ],
+    [
+     583.34,
+     238.05
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      583.51,
+      235.59
+     ],
+     "b": [
+      597.41,
+      237.47
+     ],
+     "len": 14.03,
+     "out": [
+      0.134,
+      -0.991
+     ],
+     "street": "Calle del Levante",
+     "to_centre": 6.2
+    },
+    {
+     "a": [
+      597.41,
+      237.47
+     ],
+     "b": [
+      597.13,
+      239.21
+     ],
+     "len": 1.76,
+     "out": [
+      0.987,
+      0.159
+     ],
+     "street": "",
+     "to_centre": 8.67
+    },
+    {
+     "a": [
+      597.13,
+      239.21
+     ],
+     "b": [
+      583.34,
+      238.05
+     ],
+     "len": 13.84,
+     "out": [
+      -0.084,
+      0.996
+     ],
+     "street": "Calle del Levante",
+     "to_centre": 4.13
+    },
+    {
+     "a": [
+      583.34,
+      238.05
+     ],
+     "b": [
+      583.51,
+      235.59
+     ],
+     "len": 2.47,
+     "out": [
+      -0.998,
+      -0.069
+     ],
+     "street": "Calle del Levante",
+     "to_centre": 5.09
+    }
+   ],
+   "ground": [
+    0.18,
+    0.3
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 574.3402591374322,
+  "z0": 226.5927201451771,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

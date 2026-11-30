@@ -103,6 +103,13 @@ RENAME = [((-796.2, -377.4), (-908.5, -462.8), 'Calle de los Segadores'), ((-769
 for (ax, az), (bx, bz), name in RENAME:
     hit = [r for r in roads if min(math.dist(npts[r['p'][0]], (ax, az)) + math.dist(npts[r['p'][-1]], (bx, bz)), math.dist(npts[r['p'][0]], (bx, bz)) + math.dist(npts[r['p'][-1]], (ax, az))) < 8.0]
     for r in hit: r['n'] = name
+# Streets whose name the map's source spells wrong, wherever it runs: the Silos del Toledillo is "Solos" there
+# (Catastro: CL SILOS TOLEDILLO; the user, 29 November 2026: "los nombres de las calles usamos los reales"; Texturas), and
+# the Úrsula Mayorga is "Úrsula MAyorga" (Catastro: CL URSULA MAYORGA; Texturas, 30 November).
+SPELLING = {'Calle de Solos del Toledillo': 'Calle de Silos del Toledillo', 'Calle de Úrsula MAyorga': 'Calle de Úrsula Mayorga'}
+for r in roads:
+    if r.get('n') in SPELLING: r['n'] = SPELLING[r['n']]
+print('streets spelt right: %d stretches' % sum(1 for r in roads if r.get('n') in SPELLING.values()))
 # Streets the map's source draws metres off where they run, redrawn through the given points (the first and last move
 # the street's own end points; a shared end only slides along the street it joins). The Calle Rollo, the dead-end lane
 # off the Calle del Rollo: drawn ~5 m east of itself, through the house at its mouth (orthophoto, Catastro, Street View;
@@ -642,6 +649,15 @@ veterinario = {'o': [-153.64, -212.35], 'u': [0.3738, -0.9275]}
 _veterinario_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'veterinario.gd')
 if not (os.path.exists(_veterinario_gd) and 'const READY := true' in open(_veterinario_gd, encoding='utf-8').read()):      # (not built yet: Catastro's block stays)
     VET_RC, veterinario = None, {}
+# The pizzeria of the Paseo del Cristo, "Los Sorpasso" in the game (godot/scripts/sorpasso.gd; the user, 29 November
+# 2026; referencias/sorpasso/): Catastro's one part of its parcel is not raised -- sorpasso.gd builds the house and the
+# raised terrace before it. No relief or road change.
+SORPASSO_RC = '4685002VJ5648N'
+sorpasso_built = Polygon([(362.58, 562.57), (348.18, 554.85), (342.01, 566.4), (345.0, 568.0), (345.44, 567.18), (348.74, 568.95), (350.19, 566.25), (358.25, 570.59)])
+sorpasso = {'o': [362.58, 562.57], 'u': [-0.8813, -0.4725]}
+_sorpasso_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'sorpasso.gd')
+if not (os.path.exists(_sorpasso_gd) and 'const READY := true' in open(_sorpasso_gd, encoding='utf-8').read()):      # (not built yet: Catastro's block stays)
+    SORPASSO_RC, sorpasso = None, {}
 # The oil mill of the road to Villacañas, "González de la Ruz" in the game (godot/scripts/almazara.gd; the user, 21
 # November 2026; referencias/almazara/): Catastro's buildings of it are not raised -- almazara.gd builds them, and the
 # tall nave beside them on the road, which Catastro has not got -- and the map plants no trees on its plot nor on the
@@ -912,6 +928,7 @@ def add_part(g, bid, floors, look=None, hand=None):
     if bid == POLIDEPORTIVO_RC: return                           # ...and the town's sports hall
     if bid == ESTACION_RC: return                                # ...and the bus station
     if bid == VET_RC: return                                     # ...and the veterinary clinic of the Arroyuelo Medio
+    if bid == SORPASSO_RC: return                                # ...and the pizzeria of the Paseo del Cristo
     if bid == ALMAZARA_RC: return                                # ...and the oil mill of the road to Villacañas
     if bid in RIZE_RCS: return                                   # ...and the Cafetería Rize and the garage opposite it in its alley
     if bid == CUEVAS_RC: return                                  # ...and the dance hall of the old road
@@ -1254,6 +1271,26 @@ for _q in WALL_CUTS:
             break
     print('a wall cut in two at (%.1f, %.1f): %d' % (_q[0], _q[1], _cut))
     assert _cut == 1, ('one wall should pass through there', _q, _cut)
+# "cuts": [[x, z], ...] on a described house in calles.json: the same, for its own walls (the block above leaves
+# described houses alone). A row that steps back house by house shows a metre or two of the side of each one that
+# stands forward; the rest of that side is buried by the next house, and the side, asked whole by its middle, was
+# hidden all along, a slot open to the sky between the two (the 1988 row of the Calle del Levante, Texturas, 29 Nov).
+# Each point is where the house behind meets that side: the start of its front.
+for _p in parts:
+    _h = _p.get('hand')
+    if not _h or _h not in HOUSES or not HOUSES[_h].get('cuts'): continue
+    for _q in HOUSES[_h]['cuts']:
+        c = list(_p['poly'].exterior.coords); _cut = 0
+        for k, ((x1, z1), (x2, z2)) in enumerate(zip(c[:-1], c[1:])):
+            l2 = (x2 - x1) ** 2 + (z2 - z1) ** 2
+            if l2 < 1.0: continue
+            t = ((_q[0] - x1) * (x2 - x1) + (_q[1] - z1) * (z2 - z1)) / l2
+            if not 0.5 < t * math.sqrt(l2) < math.sqrt(l2) - 0.5: continue
+            m = (x1 + (x2 - x1) * t, z1 + (z2 - z1) * t)
+            if math.dist(m, _q) > 0.4: continue
+            _p['poly'] = Polygon(c[:k + 1] + [m] + c[k + 1:-1], [list(h.coords) for h in _p['poly'].interiors]); _cut = 1
+            break
+        print('a wall of %s cut in two at (%.1f, %.1f): %d' % (_h, _q[0], _q[1], _cut))
 
 polys = [p['poly'] for p in parts]
 tree = STRtree(polys)
@@ -1551,6 +1588,7 @@ if cristobal: block_list.append(cristobal_built)    # (the little hermitage of S
 if polideportivo: block_list.append(polideportivo_built)    # (the sports hall, likewise)
 if estacion: block_list.append(estacion_built)      # (the bus station's roof, likewise)
 if veterinario: block_list.append(veterinario_built)    # (the veterinary clinic, likewise)
+if sorpasso: block_list.append(sorpasso_built)          # (the pizzeria of the Paseo del Cristo, likewise)
 if almazara: block_list.extend(almazara_built)      # (the oil mill, its long wall and its tall nave on the road, likewise)
 if rize: block_list.extend(rize_built)              # (the Cafetería Rize, the garage opposite and the wall at the alley's end, likewise)
 if cuevas: block_list.extend(cuevas_built)          # (the dance hall of the old road, its terrace and its sheds, likewise)
@@ -1646,6 +1684,7 @@ out = {'bounds': BOUNDS, 'nodes': [r1(v) for q in npts for v in q], 'clr': clr, 
        'walls': walls, 'roofs_gable': roofs_gable, 'roofs_flat': roofs_flat, 'outlines': outlines, 'towers': towers, 'townhall': townhall, 'coop': coop, 'garages': garages, 'church': church, 'salud': salud, 'petril': petril, 'molino': molino, 'toros': toros, 'puente': puente, 'calasanz': calasanz, 'caridad': caridad, 'santaana': santaana, 'mercamona': mercamona, 'masahorro': masahorro, 'noche': noche, 'merkocarry': merkocarry, 'correos': correos, 'cultura': cultura, 'sebastian': sebastian, 'cristobal': cristobal, 'polideportivo': polideportivo, 'estacion': estacion, 'veterinario': veterinario, 'cristoprado': cristoprado, 'residencia': residencia, 'colegio': colegio, 'cuartel': cuartel, 'almazara': almazara, 'rize': rize, 'cuevas': cuevas, 'travesia': travesia, 'aceras': aceras, 'raised': [{'line': [list(q) for q in st['line']], 'h0': st['h0'], 'h1': st['h1']} for st in RAISED],
        'wall_y': wall_y, 'looks': LOOK_NAMES, 'houses': houses, 'relief': {'g': GRID, 'x0': rx0, 'z0': rz0, 'nx': rnx, 'nz': rnz, 'h': [int(round(v * 100)) for v in RH.ravel()]}}
 path = os.path.join(HERE, '..', 'godot', 'data', 'map.json')
+out['sorpasso'] = sorpasso          # (the pizzeria of the Paseo del Cristo: sorpasso.gd)
 os.makedirs(os.path.dirname(path), exist_ok=True)
 with open(path, 'w', encoding='utf-8') as f:
     json.dump(out, f, ensure_ascii=False, separators=(',', ':'))

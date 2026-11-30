@@ -39,14 +39,15 @@ func givers() -> Array:
 		out.append(G.named["josefa"])
 	# Don Luis
 	if G.named.has("luis") and G.negocio("restaurantes") and not G.sabotaje.done():
-		if G.sabotaje.stage in ["retry", "back"] or (G.sabotaje.stage == "" and free_hands):
+		if G.sabotaje.stage in ["retry", "back"] or (G.sabotaje.stage == "" and free_hands and G.paseos.on_duty("luis")):      # (his errand offered only with the kebab open)
 			out.append(G.named["luis"])
 	# whoever the errand under way has you go and see: to talk to, to be given something, to hand something over. The
 	# green arrow is for that, on foot; the column of light (green too since 16 Nov 2026) for what is done with the car
 	if not s.is_empty() and s.get("type", "") == "talk" and G.named.has(s["npc"]) and not (G.named[s["npc"]] in out):
 		out.append(G.named[s["npc"]])
 	if G.side != null and G.side.get("id", "") in ["menu", "ham"]:
-		var who = G.named.get("henry") if G.side.get("stage", "") == "fetch" else G.named.get(String(G.side.get("who", "")))
+		var stage: String = String(G.side.get("stage", ""))
+		var who = G.named.get("henry") if stage == "fetch" else (null if stage == "bat" else G.named.get(String(G.side.get("who", ""))))
 		if who != null and not (who in out):
 			out.append(who)
 	# the Civismo line (recress.gd)

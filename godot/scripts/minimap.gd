@@ -26,6 +26,10 @@ var blink := false
 var missions: Array = []     # selectable missions on the big map: [{id, label, p}, ...]
 var tracked_id := "auto"
 var map_sel := 0
+var view := 0                # the big map's view: 0 misiones, 1 vecinos (mapa_vistas.gd; game.gd set_map_view)
+var people: Array = []       # in Vecinos: [where, photo or null, id, something for you now, name] (mapa_vistas.gd marks)
+var _tab_rects: Array = []   # the views' tabs, Rect2 in local coordinates
+var _row_first := 0          # the first row of the list drawn (a long list scrolls with the one picked)
 var _row_rects: Array = []   # Rect2 in local coordinates for mouse/touch click
 var _giver_hits: Array = []  # [Vector2 local_pos, float radius, String giver_id]
 var last_draw_us := 0        # how long its last drawing took, in microseconds (selftest --mapa-zoom)
@@ -238,6 +242,7 @@ func _draw() -> void:
 	var cols := [Color("66758c"), Color("2d3544"), Color("3e495c")] if dark_gps else [Color("fffdf6"), Color("cdb07a"), Color("f3ead2")]
 	var blk_line := Color("273142") if dark_gps else Color("b79c6e")
 	var blk_fill := Color("19202c")
+	var bare: bool = full and view > 0            # (a view of people: the town and their faces, nothing else on it)
 	if full:                                      # (the town: its layer, placed and scaled; drawn again only for a new zoom)
 		var redo: bool = _town_k <= 0.0 or absf(k / _town_k - 1.0) > TOWN_REDO or not is_same(extras, _extras_src)
 		if redo:
@@ -288,29 +293,29 @@ func _draw() -> void:
 			draw_polyline(line, Color("389cff"), 4.0, true)
 		else:
 			draw_polyline(line, Color("2fb84a"), 4.0)          # (the way to what you are after: green, as everything that is: 16 Nov 2026)
-	if race_route.size() > 1:
+	if race_route.size() > 1 and not bare:
 		var rline := PackedVector2Array()
 		for q in race_route:
 			rline.append((q - c) * k + half)
 		draw_polyline(rline, Color(0.15, 0.1, 0.04, 0.65), 6.0, true)
 		draw_polyline(rline, Color("f5b922"), 3.4, true)
-	for q in cars:
+	for q in (cars if not bare else []):
 		if not full and q.distance_squared_to(c) > reach:
 			continue
 		draw_rect(Rect2((q - c) * k + half - Vector2(2, 2), Vector2(4, 4)), Color("7b5ea7"))
-	for q in repairs:           # talleres / gasolineras
+	for q in (repairs if not bare else []):           # talleres / gasolineras
 		draw_rect(Rect2((q - c) * k + half - Vector2(4, 4), Vector2(8, 8)), Color("21b6d7"))
-	for q in ramps:
+	for q in (ramps if not bare else []):
 		var rp: Vector2 = (q - c) * k + half
 		draw_colored_polygon(PackedVector2Array([rp + Vector2(0, -5), rp + Vector2(5, 4), rp + Vector2(-5, 4)]), Color("f28c1e"))
-	for q in spray:             # a wall La Chiki thinks she saw: a spray-paint blot
+	for q in (spray if not bare else []):             # a wall La Chiki thinks she saw: a spray-paint blot
 		var rel: Vector2 = (q - c) * k
 		if not full and rel.length() > sz.x / 2.0 - 10.0:
 			continue                             # (off the corner map: it is on the big one)
 		var sp: Vector2 = rel + half
 		draw_circle(sp, 6.0, Color("1a1612"))
 		draw_circle(sp, 4.5, Color("e0399b"))
-	for q in saffron_shops:     # a saffron seller: a circle the colour of saffron with its purple flower in the middle
+	for q in (saffron_shops if not bare else []):     # a saffron seller: a circle the colour of saffron with its purple flower in the middle
 		var rel2: Vector2 = (q - c) * k
 		if not full and rel2.length() > sz.x / 2.0 - 10.0:
 			continue
@@ -318,14 +323,14 @@ func _draw() -> void:
 		draw_circle(sq, 8.0, Color("1a1612"))
 		draw_circle(sq, 6.5, Color("d9461c"))
 		draw_circle(sq, 3.0, Color("8a4fb5"))
-	for q in clothes_shops:     # a clothes, accessories or shoe shop: the peseta's coin with what it sells on it
+	for q in (clothes_shops if not bare else []):     # a clothes, accessories or shoe shop: the peseta's coin with what it sells on it
 		var rel3: Vector2 = (q["p"] - c) * k
 		if not full and rel3.length() > sz.x / 2.0 - 10.0:
 			continue
 		_shop_icon(rel3 + half, 9.0, String(q["kind"]))
-	for q in cops:              # Los Pitufos
+	for q in (cops if not bare else []):              # Los Pitufos
 		draw_circle((q - c) * k + half, 5.0, Color("2f6bff") if blink else Color("ffffff"))
-	for rc in race_cars:        # Street race rivals (xandro.gd)
+	for rc in (race_cars if not bare else []):        # Street race rivals (xandro.gd)
 		var rcp: Vector2 = ((rc[0] as Vector2) - c) * k + half
 		draw_circle(rcp, 5.2, Color("141210"))
 		draw_circle(rcp, 3.8, rc[1] as Color)
@@ -346,7 +351,31 @@ func _draw() -> void:
 			draw_circle(tp + half, 6.0, Color("38d64d"))
 	# who has a mission for you: their photo in a circle, kept upright however the map turns; at the edge if far off
 	_giver_hits.clear()
-	if not givers.is_empty():
+	if bare:                    # the people of the view: their photos, a green arrow over whoever has something for you now
+		var nfont: Font = ThemeDB.fallback_font
+		for pv in people:
+			var pat: Vector2 = ((pv[0] as Vector2) - c) * k + mid
+			var pr := 13.0
+			var pid := String(pv[2])
+			var picked: bool = tracked_id == "npc:" + pid
+			draw_circle(pat, pr + (4.0 if picked else 1.5), Color("38d64d") if picked else Color("1a1612"))
+			if pv[1] != null:
+				draw_texture_rect(pv[1], Rect2(pat - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false)
+			else:
+				draw_circle(pat, pr - 1.0, Color("f2e6c8"))
+			if bool(pv[3]):
+				var tip := pat + Vector2(0.0, -pr - 3.0)
+				var tri := PackedVector2Array([tip, tip + Vector2(-6.0, -9.0), tip + Vector2(6.0, -9.0)])
+				draw_colored_polygon(tri, Color("38d64d"))
+				draw_polyline(tri + PackedVector2Array([tip]), Color("1a1612"), 1.2)
+			if zoom >= 2.0 or picked:          # (their names once you come closer, or for the one followed)
+				var nm := String(pv[4])
+				var nw: float = nfont.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+				var npos := pat + Vector2(-nw / 2.0, pr + 15.0)
+				draw_string_outline(nfont, npos, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color("f8f2e2"))
+				draw_string(nfont, npos, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2a221c"))
+			_giver_hits.append([pat, pr + 6.0, "npc:" + pid])
+	if not givers.is_empty() and not bare:
 		var turn := (spin - PI) if (round and not full) else 0.0
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		for gv in givers:
@@ -381,20 +410,30 @@ func _draw() -> void:
 	if not round:
 		draw_rect(Rect2(Vector2.ZERO, sz), Color("4a3424"), false, 4.0)
 	_row_rects.clear()
+	_tab_rects.clear()
+	if full:
+		_tabs(sz)
 	if full and not missions.is_empty():
 		var font: Font = ThemeDB.fallback_font
 		var pw := minf(310.0, sz.x * 0.36)
 		var row_h := 32.0
-		var ph := 42.0 + missions.size() * row_h + 12.0
+		var fits: int = maxi(3, int((sz.y - 14.0 - 54.0 - 52.0) / row_h))      # (above the foot's line: the rest scrolls)
+		var shown: int = mini(missions.size(), fits)
+		_row_first = clampi(map_sel - shown / 2, 0, missions.size() - shown)
+		var ph := 42.0 + shown * row_h + 12.0
 		var box := Rect2(14.0, 14.0, pw, ph)
 		draw_rect(Rect2(box.position + Vector2(4, 5), box.size), Color(0, 0, 0, 0.25))
 		draw_rect(box, Color("f8f2e2eb"))
 		draw_rect(box, Color("4a3424"), false, 2.5)
-		draw_string(font, box.position + Vector2(14.0, 26.0), Loc.t("map_missions"), HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 16, Color("4a3424"))
+		draw_string(font, box.position + Vector2(14.0, 26.0), Loc.t("map_missions" if view == 0 else "map_view_title_%d" % view), HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 16, Color("4a3424"))
+		if _row_first > 0:
+			draw_string(font, box.position + Vector2(pw - 26.0, 26.0), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8a7a5e"))
+		if _row_first + shown < missions.size():
+			draw_string(font, box.position + Vector2(pw - 26.0, ph - 4.0), "▼", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8a7a5e"))
 		draw_line(box.position + Vector2(10.0, 34.0), box.position + Vector2(pw - 10.0, 34.0), Color("c9b99a"), 1.5)
-		for i in range(missions.size()):
+		for i in range(_row_first, _row_first + shown):
 			var m: Dictionary = missions[i]
-			var rr := Rect2(box.position.x + 8.0, box.position.y + 40.0 + i * row_h, pw - 16.0, row_h - 4.0)
+			var rr := Rect2(box.position.x + 8.0, box.position.y + 40.0 + (i - _row_first) * row_h, pw - 16.0, row_h - 4.0)
 			_row_rects.append(rr)
 			var is_tracked: bool = String(m["id"]) == tracked_id
 			var is_sel: bool = i == map_sel
@@ -406,8 +445,9 @@ func _draw() -> void:
 			var dot_col := Color("2fb84a") if (is_tracked and String(m["id"]) != "none") else (Color("c04838") if is_tracked else Color("b7a78a"))
 			draw_circle(Vector2(rr.position.x + 12.0, rr.get_center().y), 5.0, dot_col)
 			var txt := String(m["label"])
-			if txt.length() > 30:
-				txt = txt.left(29) + "…"
+			var most := 30
+			if txt.length() > most:
+				txt = txt.left(most - 1) + "…"
 			draw_string(font, Vector2(rr.position.x + 24.0, rr.position.y + 19.0), txt, HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 28.0, 14, Color("2a221c"))
 		var foot := String(Loc.t("map_foot_touch" if Touch.on else "map_foot"))
 		var fbox := Rect2(14.0, sz.y - 38.0, sz.x - 28.0, 26.0)
@@ -436,12 +476,51 @@ func row_at(global_pos: Vector2) -> int:
 	var lp := global_pos - global_position
 	for i in range(_row_rects.size()):
 		if (_row_rects[i] as Rect2).has_point(lp):
+			return i + _row_first
+	return -1
+
+## the views' tabs along the top, right of the list: the one on in the map's colours, the triggers' names at the ends
+func _tabs(sz: Vector2) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var tw := 132.0
+	var th := 30.0
+	var hint := 0.0 if Touch.on else 34.0
+	var left_x := 14.0 + minf(310.0, sz.x * 0.36) + 14.0
+	var right_x := sz.x - (110.0 if Touch.on else 14.0)      # (clear of the phone's Cerrar button)
+	var total := tw * 2.0 + hint * 2.0
+	var x0 := maxf(left_x, (left_x + right_x) / 2.0 - total / 2.0)
+	var y0 := 14.0
+	var back := Rect2(x0, y0, total, th)
+	draw_rect(Rect2(back.position + Vector2(3, 4), back.size), Color(0, 0, 0, 0.22))
+	draw_rect(back, Color("f8f2e2eb"))
+	draw_rect(back, Color("4a3424"), false, 2.0)
+	if hint > 0.0:
+		var pad: bool = Controls.pad
+		draw_string(font, Vector2(x0 + 6.0, y0 + 20.0), "LT" if pad else "Z", HORIZONTAL_ALIGNMENT_CENTER, hint - 12.0, 13, Color("8a7a5e"))
+		draw_string(font, Vector2(x0 + total - hint + 6.0, y0 + 20.0), "RT" if pad else "X", HORIZONTAL_ALIGNMENT_CENTER, hint - 12.0, 13, Color("8a7a5e"))
+	for i in range(2):
+		var r := Rect2(x0 + hint + i * tw + 3.0, y0 + 3.0, tw - 6.0, th - 6.0)
+		_tab_rects.append(r)
+		var on := i == view
+		if on:
+			draw_rect(r, Color("4a3424"))
+		draw_string(font, Vector2(r.position.x, r.position.y + 17.0), Loc.t("map_view_%d" % i), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14,
+			Color("f8f2e2") if on else Color("4a3424"))
+
+func tab_at(global_pos: Vector2) -> int:
+	var lp := global_pos - global_position
+	for i in range(_tab_rects.size()):
+		if (_tab_rects[i] as Rect2).has_point(lp):
 			return i
 	return -1
 
 func giver_at(global_pos: Vector2) -> String:
 	var lp := global_pos - global_position
-	for g in _giver_hits:
-		if lp.distance_to(g[0] as Vector2) <= float(g[1]):
-			return String(g[2])
-	return ""
+	var best := ""
+	var best_d := INF
+	for g in _giver_hits:                        # (the nearest face: at the whole town's zoom they overlap)
+		var d: float = lp.distance_to(g[0] as Vector2)
+		if d <= float(g[1]) and d < best_d:
+			best_d = d
+			best = String(g[2])
+	return best

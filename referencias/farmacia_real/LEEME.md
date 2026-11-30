@@ -57,3 +57,15 @@ hacia la calle de Colón (hacia el sur; vistas desde la calle, de izquierda a de
   plana, sin lo que haya arriba.
 - **Lo que no se ve desde la calle** (traseras, patios) son los contornos de Catastro levantados lisos.
 - **La casa de ladrillo**: la azotea de detrás no se ha modelado; el zócalo de piedra es algo más alto que el real.
+
+## Horario (30/11/2026)
+
+Tabla común aprobada por Luis el 30/11/2026 («Me valen esos horarios», según Sistemas, que la relayó; yo no se lo
+he oído a Luis directamente). En Modo Golismeo, siempre abierto (`golismeo()` primero en `open_at`).
+
+- **Horas**: lunes a viernes 9:30–14:00 y 17:00–20:30, sábados 10:00–14:00, domingos cerrado (`HOURS` en `godot/scripts/farmacia.gd`, día 0 lunes … 6 domingo).
+- **Cerrado**: la persiana echada en la entrada de la farmacia (los escaparates y la máquina de noche siguen a la vista). Va en un nodo aparte (`_shut`, `_build_shut`, `_persiana`), que solo se ve fuera de horas;
+  el aspecto aprobado es el de abierto y no cambia.
+- `open_at(day, hour)`, `set_open(on)`, `is_open`; `_process` sigue el reloj del juego.
+- Prueba: `farmacia` (una comprobación más, la de las horas), en verde el 30/11. Mirado en foto a las 7:30.
+- Sin tendero propio: nada que añadir a `paseos.gd`.

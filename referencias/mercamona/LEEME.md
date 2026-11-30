@@ -66,3 +66,15 @@ tienda; el aparcamiento está 3,2 m por debajo (`low`).
   (7,4 m la nave, 9,4 la entrada, 8,5 el muelle). Las franjas de la chapa son un ritmo inventado con los tonos reales.
 - **La casita antigua del norte**: volumen de Catastro con tejado y porche; sus huecos, a ojo.
 - **La cubierta** (placas solares, lucernarios, máquinas): colocada a ojo sobre la ortofoto.
+
+## Horario (30/11/2026)
+
+Tabla común aprobada por Luis el 30/11/2026 («Me valen esos horarios», según Sistemas, que la relayó; yo no se lo
+he oído a Luis directamente). En Modo Golismeo, siempre abierto (`golismeo()` primero en `open_at`).
+
+- **Horas**: lunes a sábado 9:00–21:30, domingos cerrado (`HOURS` en `godot/scripts/mercamona.gd`, día 0 lunes … 6 domingo).
+- **Cerrado**: la persiana echada sobre las puertas correderas (las luces y el aparcamiento no cambian). Va en un nodo aparte (`_shut`, `_build_shut`, `_persiana`), que solo se ve fuera de horas;
+  el aspecto aprobado es el de abierto y no cambia.
+- `open_at(day, hour)`, `set_open(on)`, `is_open`; `_process` sigue el reloj del juego.
+- Prueba: `mercamona` (una comprobación más, la de las horas), en verde el 30/11. Mirado en foto a las 7:30.
+- Sin tendero propio: nada que añadir a `paseos.gd`.

@@ -1,0 +1,166 @@
+{
+ "rc": "4894011VJ5649S",
+ "record": {
+  "address": "CL SOL 22 Suelo 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Residencial",
+  "built_m2": "134",
+  "year": "1983",
+  "units": [
+   {
+    "use": "VIVIENDA",
+    "floor": "00",
+    "door": "",
+    "m2": "134"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4894011VJ5649S_part1",
+   "floors": 2,
+   "below": 0,
+   "area": 64.9,
+   "ring": [
+    [
+     620.18,
+     -262.22
+    ],
+    [
+     621.25,
+     -262.26
+    ],
+    [
+     627.94,
+     -262.47
+    ],
+    [
+     628.36,
+     -256.39
+    ],
+    [
+     628.44,
+     -255.22
+    ],
+    [
+     620.63,
+     -252.97
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      620.18,
+      -262.22
+     ],
+     "b": [
+      621.25,
+      -262.26
+     ],
+     "len": 1.07,
+     "out": [
+      -0.037,
+      -0.999
+     ],
+     "street": "Calle del Sol",
+     "to_centre": 3.38
+    },
+    {
+     "a": [
+      621.25,
+      -262.26
+     ],
+     "b": [
+      627.94,
+      -262.47
+     ],
+     "len": 6.69,
+     "out": [
+      -0.031,
+      -1.0
+     ],
+     "street": "Calle del Sol",
+     "to_centre": 3.36
+    },
+    {
+     "a": [
+      627.94,
+      -262.47
+     ],
+     "b": [
+      628.36,
+      -256.39
+     ],
+     "len": 6.09,
+     "out": [
+      0.998,
+      -0.069
+     ],
+     "street": "Calle de Fray Petronillo Cobo",
+     "to_centre": 3.94
+    },
+    {
+     "a": [
+      628.36,
+      -256.39
+     ],
+     "b": [
+      628.44,
+      -255.22
+     ],
+     "len": 1.17,
+     "out": [
+      0.998,
+      -0.068
+     ],
+     "street": "Calle de Fray Petronillo Cobo",
+     "to_centre": 3.92
+    },
+    {
+     "a": [
+      628.44,
+      -255.22
+     ],
+     "b": [
+      620.63,
+      -252.97
+     ],
+     "len": 8.13,
+     "out": [
+      0.277,
+      0.961
+     ],
+     "street": "Calle de Fray Petronillo Cobo",
+     "to_centre": 7.88
+    },
+    {
+     "a": [
+      620.63,
+      -252.97
+     ],
+     "b": [
+      620.18,
+      -262.22
+     ],
+     "len": 9.26,
+     "out": [
+      -0.999,
+      0.049
+     ],
+     "street": "Calle del Sol",
+     "to_centre": 8.02
+    }
+   ],
+   "ground": [
+    1.76,
+    2.01
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 611.1773228887382,
+  "z0": -271.4734494475239,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

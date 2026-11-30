@@ -57,7 +57,7 @@ El mapa marca oculta la arista oeste de `ctol_18` (−624,21 −409,53 → −61
 quedaba un hueco y se veía el ladrillo de `ctol_16` (lo vio Texturas, que transmite que Luis la quiere crema, como en
 la foto i1). La dibuja `ctol20.gd`: `_plain(_here(NEXT_BACK), _ye, -2.0, NEXT_EAVES - level, "medianera")`, material
 `painted_plaster_wall` teñido a e2caa2 (el color de `ctol_18`), hasta 17,36 + 6,2. Si se rehornea `ctol_18` con otra
-base o altura, hay que tocar `NEXT_BACK` y `NEXT_EAVES`. Hoja `guion/fotos/ctol_20/03_medianera.jpg`.
+base o altura, hay que tocar `NEXT_BACK` y `NEXT_EAVES`. Hoja `guion/fotos/ctol_20/03_medianera.jpg`. Visto bueno de Luis el 29/11 («Así está bien»); sin zócalo (Texturas).
 
 ## Azafrán
 
@@ -79,3 +79,9 @@ Ninguno puesto. Propuesto a Luis el 29/11: en el buzón de la cochera (se alcanz
   `godot/scripts/casas_calles.gd` (las dos entradas a `["obra"]`).
 - `guion/fotos/ctol_20/01_antes_ahora.jpg`, `02_detalles.jpg` (capturas del juego). Las de Street View no salen del
   scratchpad ni de las notas compartidas.
+
+## `ctol_22`, el borde este detrás de la casa (cerrado el 30/11/2026)
+
+Texturas lo miró en el juego con siete vistas (desde la calle a los dos lados, desde el patio, desde arriba y desde
+atrás): por encima del garaje `ctol_20g` y junto al patio, el costado de `ctol_22` sale de ladrillo, **no hay hueco**.
+No hace falta medianera ni tocar su casa. Queda como está.

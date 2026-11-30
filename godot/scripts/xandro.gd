@@ -211,6 +211,7 @@ func tick(dt: float) -> void:
 				"npc": "xandro",
 				"lines": "xandro_call",
 				"plain": true,
+				"free_hands": true,
 				"valid": func(): return not met() and unlocked(),
 				"after": _on_call_done,
 			})

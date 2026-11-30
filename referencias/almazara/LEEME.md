@@ -51,3 +51,15 @@ Hay un azafrán escondido en el rincón entre el edificio de instalaciones y el 
 - Las alturas del Triunfo salen de cámaras a 2,5–5 m del muro: valen con un margen de medio metro.
 - El mural es propio: recuerda al real (cuarto de círculo gris, motivo en la esquina, nombre, rama de olivo), pero no lo copia.
 - No hay cables ni postes de la luz, ni coches aparcados en el arcén.
+
+## Horario (30/11/2026)
+
+Tabla común aprobada por Luis el 30/11/2026 («Me valen esos horarios», según Sistemas, que la relayó; yo no se lo
+he oído a Luis directamente). En Modo Golismeo, siempre abierto (`golismeo()` primero en `open_at`).
+
+- **Horas**: lunes a viernes 8:00–14:00 y 16:00–19:00, sábados 9:00–13:00, domingos cerrado (`HOURS` en `godot/scripts/almazara.gd`, día 0 lunes … 6 domingo).
+- **Cerrado**: la persiana echada en la puerta de la tienda, en el patio. **La verja del patio sigue abierta siempre**: el patio se pisa a cualquier hora (cerrarla pediría un sólido que aparece y desaparece; si Luis la quiere cerrada, se hace). Va en un nodo aparte (`_shut`, `_build_shut`, `_persiana`), que solo se ve fuera de horas;
+  el aspecto aprobado es el de abierto y no cambia.
+- `open_at(day, hour)`, `set_open(on)`, `is_open`; `_process` sigue el reloj del juego.
+- Prueba: `almazara` (una comprobación más, la de las horas), en verde el 30/11. Mirado en foto a las 7:30.
+- Sin tendero propio: nada que añadir a `paseos.gd`.

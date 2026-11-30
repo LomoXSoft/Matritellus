@@ -582,6 +582,13 @@ func _draw_icon(kind: String, c: Vector2, r: float) -> void:
 			draw_rect(Rect2(c + Vector2(-10, -3), Vector2(20, 3)), GOLD)
 			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 26)), INK, false, 1.8)
 			draw_line(c + Vector2(5, -12), c + Vector2(5, -18), Color("d99b4a"), 3.0)
+		"vino":                                  # Vasile's Don Sifón: three claret bricks with a cream band (vasile.gd)
+			for k in [-1, 0, 1]:
+				var bo: Vector2 = c + Vector2(k * 8.0, 1.0)
+				draw_rect(Rect2(bo + Vector2(-4, -11), Vector2(8, 22)), Color("7a1f3d"))
+				draw_rect(Rect2(bo + Vector2(-4, -6), Vector2(8, 4)), Color("f1ece0"))
+				draw_rect(Rect2(bo + Vector2(-4, -11), Vector2(8, 22)), INK, false, 1.4)
+			draw_line(c + Vector2(0, -10), c + Vector2(2, -17), Color("e9d45a"), 2.0)
 		"galletas_perro":
 			# Classic golden dog bone with ink outline
 			var bc := Color("d89b44")

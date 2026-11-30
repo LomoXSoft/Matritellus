@@ -30,7 +30,7 @@ const SPECS := {
 		"colors": [0x6fb7e6, 0xe6c229, 0xf4f4f0, 0x8d99ae, 0xf3e2b3, 0x3b5fa8, 0xef7f1a, 0x8a6a48, 0xef8fa9, 0x26262b]},
 	"cuatrolatas": {"name": "Renol 4L", "offroad": 0.88, "max": 22.0, "acc": 6.5, "turn": 0.55, "mass": 850.0, "hp": 100.0, "len": 3.65, "wid": 1.65, "body": 0.72, "cab": 0.62, "cab_len": 2.1, "cab_z": -0.45, "wheel": 0.35,
 		"smoke": 1.5, "colors": [0xf2f0e6, 0xe8a818, 0xc82220, 0xc4683c, 0xc9b478, 0x6aa6d4, 0x5c7c48]},
-	"z15": {"name": "Z15", "offroad": 0.9, "max": 23.0, "acc": 5.2, "turn": 0.5, "mass": 1150.0, "hp": 140.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
+	"z15": {"name": "Z15", "offroad": 0.9, "max": 24.4, "acc": 5.2, "turn": 0.5, "mass": 1150.0, "hp": 140.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
 		"smoke": 2.4, "colors": [0xf4f4f0, 0xc9ced3, 0x1f1f24]},
 	"tractor": {"name": "Súper Hebro 555", "max": 11.0, "acc": 4.5, "turn": 0.6, "mass": 2800.0, "hp": 320.0, "len": 3.5, "wid": 1.9, "body": 0.9, "cab": 0.0, "cab_len": 1.25, "cab_z": -0.75, "wheel": 0.5, "offroad": 1.0,
 		"custom": true, "tractor": true, "rear": 1.7, "hub": 0xe8dfc0, "sound": "diesel", "smoke": 3.0, "rack_z": 0.7, "colors": [0x3f8fd0, 0xc8281e], "pipe": Vector3(0.28, 2.6, 1.0)},
@@ -2310,11 +2310,12 @@ func _build_panda_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		var smq := MeshInstance3D.new()
 		smq.name = "LeftSideMirrorGlass"
 		var sqm := QuadMesh.new()
-		sqm.size = Vector2(0.104, 0.076)
+		sqm.size = Vector2(0.114, 0.080)
 		smq.mesh = sqm
 		smq.material_override = smat
-		smq.position = Vector3(0.802, 1.061, 0.494) - _dash_root.position
-		smq.rotation.y = PI + deg_to_rad(6.0)
+		# on the model's own glass (Metal: x 0.745..0.858, z 0.507..0.537, facing 15° out), 4 mm proud (29 Nov 2026)
+		smq.position = Vector3(0.801, 1.061, 0.518) - _dash_root.position
+		smq.rotation.y = PI + deg_to_rad(15.0)
 		smq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_dash_root.add_child(smq)
 
@@ -2399,6 +2400,107 @@ func _set_edison_cab_stripped() -> void:
 			out.surface_set_material(out.get_surface_count() - 1, _edison_glass)
 		_z15_cab_meshes[_dash_orig_mesh] = out
 	bmi.mesh = _z15_cab_meshes[_dash_orig_mesh]
+
+## A box from a to b (its length), w wide and t thick; `face` is the way its thickness points (29 Nov 2026).
+static func _ed_beam(mat_: Material, a: Vector3, b: Vector3, w: float, t: float, face: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = Parts.mesh("box")
+	mi.material_override = mat_
+	var yv := b - a
+	var ln := yv.length()
+	yv = yv / ln
+	var xv := yv.cross(face).normalized()
+	var zv := xv.cross(yv).normalized()
+	mi.transform = Transform3D(Basis(xv * w, yv * ln, zv * t), (a + b) * 0.5)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+static var _edison_roof_glass: StandardMaterial3D = null
+## The Edison's cabin in first person, in the car's own space, measured on sk/edison.glb (29 Nov 2026): the model is
+## a shell with nothing inside (its door skins seen from within, the rear wheels in the cabin, ragged pillars), so
+## door cards with ledge, armrest and handle, A/B/C pillars, roof rails and bars under its glass roof, floor, seats,
+## rear bench and wheel arches cover it all, and only the window openings are left: side glass from 1.05-1.16 m up
+## to 1.33-1.51 m, z 0.9 to -1.45; glass roof from the windscreen to the tailgate (y 1.50-1.60).
+func _build_edison_cabin(eye_x: float, eye_y: float, eye_z: float, m_top: Material, m_dark: Material) -> void:
+	var cab := Node3D.new()
+	cab.name = "EdisonCabin"
+	cab.position = -_dash_root.position          # (its pieces in the car's own space)
+	_dash_root.add_child(cab)
+	var m_card := Parts.mat(0x2b2e34)         # door cards' soft upper part
+	var m_low := Parts.mat(0x16181c)          # lower door, kick panels, carpet
+	var m_seat := Parts.mat(0x202227)         # seats
+	var m_head := Parts.mat(0x26282d)         # pillars, rails and roof bars
+	if _edison_roof_glass == null:
+		_edison_roof_glass = StandardMaterial3D.new()
+		_edison_roof_glass.albedo_color = Color(0.03, 0.05, 0.08, 0.66)
+		_edison_roof_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_edison_roof_glass.roughness = 0.06
+		_edison_roof_glass.metallic = 0.3
+		_edison_roof_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var down := Vector3(0, -1, 0)
+	# floor
+	cab.add_child(_ros_part("box", m_low, Vector3(0.0, 0.33, -0.5), Vector3(1.56, 0.04, 3.0)))
+	for sx: float in [1.0, -1.0]:
+		var inward := Vector3(-sx, 0, 0)
+		# door cards: front door z 0.95..-0.40, rear door -0.40..-1.45; lower dark part and soft upper part
+		cab.add_child(_ros_part("box", m_low, Vector3(sx * 0.778, 0.56, -0.25), Vector3(0.04, 0.52, 2.40)))
+		cab.add_child(_ros_part("box", m_card, Vector3(sx * 0.768, 0.92, -0.25), Vector3(0.04, 0.22, 2.40)))
+		# window ledge, just under the glass (the belt line rises from 1.05 m at the front to 1.16 m at the back)
+		cab.add_child(_ed_beam(m_top, Vector3(sx * 0.752, 1.036, 0.95), Vector3(sx * 0.752, 1.124, -1.42), 0.10, 0.034, down))
+		if _edison_led_mat != null:
+			cab.add_child(_ed_beam(_edison_led_mat, Vector3(sx * 0.712, 1.018, 0.90), Vector3(sx * 0.712, 1.050, -0.38), 0.008, 0.008, inward))
+		# the seam between the doors, armrests, handles and the speaker
+		cab.add_child(_ros_part("box", m_dark, Vector3(sx * 0.745, 0.80, -0.40), Vector3(0.012, 0.50, 0.010)))
+		cab.add_child(_ros_part("box", m_top, Vector3(sx * 0.722, 0.80, -0.02), Vector3(0.080, 0.050, 0.44)))
+		cab.add_child(_ros_part("box", m_top, Vector3(sx * 0.722, 0.81, -0.95), Vector3(0.080, 0.050, 0.36)))
+		cab.add_child(_ros_part("box", _jul_alu, Vector3(sx * 0.742, 0.95, 0.34), Vector3(0.014, 0.022, 0.12)))
+		cab.add_child(_ros_part("box", _jul_alu, Vector3(sx * 0.742, 0.96, -0.60), Vector3(0.014, 0.022, 0.10)))
+		cab.add_child(_ros_part("box", m_dark, Vector3(sx * 0.754, 0.48, 0.55), Vector3(0.008, 0.16, 0.24)))
+		# A-pillar along the windscreen's side, and a cover over the mirror's sail at its foot
+		# (the model's own pillar, light paint inside: x 0.66-0.72 at z 1.1 to 0.53-0.65 at z 0.3, up to 1.15 / 1.51 m; ours a little in front of it, facing your eye)
+		cab.add_child(_ed_beam(m_head, Vector3(sx * 0.672, 1.07, 1.16), Vector3(sx * 0.572, 1.47, 0.30), 0.17, 0.04, Vector3(-sx * 0.54, -0.13, -0.83).normalized()))
+		cab.add_child(_ros_part("box", m_top, Vector3(sx * 0.735, 1.06, 0.84), Vector3(0.07, 0.06, 0.20)))
+		cab.add_child(_ros_part("box", m_head, Vector3(sx * 0.722, 1.14, 0.81), Vector3(0.03, 0.20, 0.32)))     # the corner panel at the mirror's arm
+		# B-pillar between the side windows, with the seat belt's buckle
+		cab.add_child(_ed_beam(m_head, Vector3(sx * 0.742, 1.06, -0.40), Vector3(sx * 0.592, 1.53, -0.42), 0.12, 0.05, inward))
+		cab.add_child(_ros_part("box", m_dark, Vector3(sx * 0.70, 1.36, -0.37), Vector3(0.03, 0.06, 0.04)))
+		# C-pillar and the quarter behind the rear door, up to the roof
+		cab.add_child(_ed_beam(m_head, Vector3(sx * 0.705, 1.12, -1.50), Vector3(sx * 0.590, 1.45, -1.40), 0.16, 0.05, inward))
+		cab.add_child(_ros_part("box", m_card, Vector3(sx * 0.735, 0.80, -1.78), Vector3(0.06, 0.92, 0.66)))
+		# rear wheel arch (the wheel would show in the cabin) and the front kick panel
+		cab.add_child(_ros_part("box", m_low, Vector3(sx * 0.665, 0.57, -1.52), Vector3(0.20, 0.52, 0.66)))
+		cab.add_child(_ros_part("box", m_low, Vector3(sx * 0.70, 0.52, 0.80), Vector3(0.12, 0.40, 0.30)))
+		# roof rail over the side windows' top edge
+		var rail := [Vector3(0.600, 1.470, 0.40), Vector3(0.585, 1.525, -0.10), Vector3(0.585, 1.535, -0.60), Vector3(0.590, 1.505, -1.05), Vector3(0.600, 1.430, -1.40)]
+		for k in range(rail.size() - 1):
+			var ra: Vector3 = rail[k]
+			var rb: Vector3 = rail[k + 1]
+			cab.add_child(_ed_beam(m_head, Vector3(sx * ra.x, ra.y, ra.z), Vector3(sx * rb.x, rb.y, rb.z), 0.10, 0.035, Vector3(-sx * 0.5, -1.0, 0).normalized()))
+	# bars across under the glass roof (the windscreen's top, over the B-pillars, at the back) and the tinted glass between
+	cab.add_child(_ed_beam(m_head, Vector3(0.62, 1.50, 0.30), Vector3(-0.62, 1.50, 0.30), 0.16, 0.035, down))
+	cab.add_child(_ed_beam(m_head, Vector3(0.60, 1.555, -0.42), Vector3(-0.60, 1.555, -0.42), 0.10, 0.03, down))
+	cab.add_child(_ed_beam(m_head, Vector3(0.62, 1.44, -1.40), Vector3(-0.62, 1.44, -1.40), 0.14, 0.035, down))
+	var roof := [Vector3(0, 1.515, 0.24), Vector3(0, 1.560, -0.10), Vector3(0, 1.575, -0.60), Vector3(0, 1.545, -1.05), Vector3(0, 1.46, -1.36)]
+	for k in range(roof.size() - 1):
+		cab.add_child(_ed_beam(_edison_roof_glass, roof[k], roof[k + 1], 1.20, 0.004, down))
+	# front seats (the driver's own is behind your eye), the console between them, the rear bench and the boot cover
+	var seat_z: float = eye_z - 0.05
+	for sx: float in [1.0, -1.0]:
+		var x: float = sx * 0.37
+		cab.add_child(_ros_part("box", m_seat, Vector3(x, 0.55, seat_z + 0.10), Vector3(0.50, 0.14, 0.52)))
+		var back := _ros_part("box", m_seat, Vector3(x, 0.92, seat_z - 0.24), Vector3(0.50, 0.66, 0.12))
+		back.rotation.x = deg_to_rad(-12.0)
+		cab.add_child(back)
+		cab.add_child(_ros_part("box", m_seat, Vector3(x, 1.33, seat_z - 0.33), Vector3(0.26, 0.17, 0.09)))
+	cab.add_child(_ros_part("box", m_top, Vector3(0.0, 0.62, seat_z + 0.30), Vector3(0.24, 0.30, 0.70)))
+	cab.add_child(_ros_part("box", m_seat, Vector3(0.0, 0.57, -1.03), Vector3(1.30, 0.15, 0.52)))
+	var bench := _ros_part("box", m_seat, Vector3(0.0, 0.92, -1.37), Vector3(1.30, 0.60, 0.13))
+	bench.rotation.x = deg_to_rad(-12.0)
+	cab.add_child(bench)
+	for hx: float in [0.42, 0.0, -0.42]:
+		cab.add_child(_ros_part("box", m_seat, Vector3(hx, 1.28, -1.45), Vector3(0.24, 0.15, 0.08)))
+	cab.add_child(_ros_part("box", m_low, Vector3(0.0, 1.10, -1.78), Vector3(1.40, 0.03, 0.62)))
+	cab.add_child(_ros_part("box", m_low, Vector3(0.0, 0.74, -2.08), Vector3(1.44, 0.74, 0.04)))
 
 ## Lightweight 2D-only SubViewport wrapping the real `minimap.gd` in sleek dark modern satnav mode (`dark_gps = true`),
 ## showing real Madridejos streets, blocks, and active route line heading-up inside the car's in-dash GPS screen!
@@ -2599,11 +2701,6 @@ func _build_edison_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 	_dash_root.add_child(_ros_part("box", m_carbon, Vector3(0.0, -0.022, -0.024), Vector3(1.50, 0.072, 0.056))) # carbon-fiber trim bar (Photo 1 & 2!)
 	_dash_root.add_child(_ros_part("box", _jul_alu, Vector3(0.0, -0.060, -0.053), Vector3(1.50, 0.008, 0.008))) # thin brushed-silver lower lip
 	_dash_root.add_child(_ros_part("box", m_dark, Vector3(0.0, -0.24, 0.045), Vector3(1.52, 0.44, 0.20)))       # full lower dash & sealed footwell bulkhead
-	# Sleek matte-dark interior A-pillar trim covers framing the raked windscreen cleanly (hiding Sketchfab decimation seams!)
-	for sx: float in [1.0, -1.0]:
-		var apil := _ros_part("box", m_top, Vector3(sx * 0.67, 0.25, -0.04), Vector3(0.085, 0.72, 0.075))
-		apil.rotation = Vector3(deg_to_rad(-52.0), 0.0, sx * deg_to_rad(14.0))
-		_dash_root.add_child(apil)
 
 	# Signature wrap-around glowing RGB ambient LED light strip along the base of the windscreen (Photo 2!)
 	_edison_led_mat = StandardMaterial3D.new()
@@ -2616,6 +2713,9 @@ func _build_edison_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 	for sx: float in [1.0, -1.0]:
 		var side_led := _ros_part("box", _edison_led_mat, Vector3(sx * 0.745, 0.046, 0.010), Vector3(0.009, 0.009, 0.38))
 		_dash_root.add_child(side_led)
+	# The cabin of our own (the model is only a shell: from inside you saw its paint, its outer handles and the wheels:
+	# the user, 29 Nov 2026 "El modelo del Edison por dentro está muy sucio y poco pulido"): _build_edison_cabin
+	_build_edison_cabin(eye_x, eye_y, eye_z, m_top, m_dark)
 
 	# 2) Giant Floating 15" Center Touchscreen ("EDISON OS", dark mode, slightly driver-angled, Photo 2!)
 	var scr := Node3D.new()
@@ -2907,11 +3007,12 @@ void fragment() {
 		var smq := MeshInstance3D.new()
 		smq.name = "LeftSideMirrorGlass"
 		var esqm := QuadMesh.new()
-		esqm.size = Vector2(0.112, 0.082)
+		esqm.size = Vector2(0.140, 0.120)
 		smq.mesh = esqm
 		smq.material_override = esm
-		smq.position = Vector3(0.905, 1.128, 0.542) - _dash_root.position
-		smq.rotation.y = PI + deg_to_rad(10.0)
+		# the model has no glass of its own: the oval fills the black back of the housing (facing 28° out), 2 cm proud of its flat part so the inner lip does not cover it (29 Nov 2026)
+		smq.position = Vector3(0.883, 1.130, 0.580) - _dash_root.position
+		smq.rotation.y = PI + deg_to_rad(27.9)
 		smq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_dash_root.add_child(smq)
 
@@ -4089,11 +4190,12 @@ func _build_r4_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		var smq := MeshInstance3D.new()
 		smq.name = "LeftSideMirrorGlass"
 		var r4sqm := QuadMesh.new()
-		r4sqm.size = Vector2(0.092, 0.058)
+		r4sqm.size = Vector2(0.088, 0.056)
 		smq.mesh = r4sqm
 		smq.material_override = r4smat
-		smq.position = Vector3(0.774, 1.017, 0.362) - _dash_root.position
-		smq.rotation.y = PI + deg_to_rad(8.5)
+		# on the model's own glass (Chrome: x 0.730..0.817, z 0.367..0.385, facing 8.7° in), 4 mm proud (29 Nov 2026)
+		smq.position = Vector3(0.775, 1.017, 0.370) - _dash_root.position
+		smq.rotation.y = PI + deg_to_rad(-8.7)
 		smq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_dash_root.add_child(smq)
 
@@ -4641,7 +4743,9 @@ func _step_rosary(dt: float) -> void:
 		if has_bobble:
 			# Bouncy spring-damper bobblehead reacting to road bumps (a_loc.y), gas/brake (a_loc.z), turns (a_loc.x) & idle tremor!
 			var idle_nod := sin(_ros_t * 14.0) * (0.045 if running else 0.0)
-			var drive_x := clampf(a_loc.z * 0.095 - a_loc.y * 0.14, -0.55, 0.55) + idle_nod
+			# (forward and back the other way round from the old sign: it nodded forward when you sped up; the user, 29 Nov
+			# 2026, "adelante cuando deberían inclinarse hacia atrás". The sideways sign was right and stays.)
+			var drive_x := clampf(-a_loc.z * 0.095 - a_loc.y * 0.14, -0.55, 0.55) + idle_nod
 			var drive_z := clampf(a_loc.x * 0.095, -0.50, 0.50) + cos(_ros_t * 11.0) * (0.025 if running else 0.0)
 			var b_ax := 88.0 * (drive_x - _bobble_ang.x) - 4.2 * _bobble_vel.x
 			var b_az := 88.0 * (drive_z - _bobble_ang.y) - 4.2 * _bobble_vel.y

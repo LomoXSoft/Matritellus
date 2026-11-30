@@ -80,3 +80,14 @@ azafrán. No hay commit.
 - `zfight solo=lapiz.gd`: 1,2 m² exactos, casi todo caras escondidas dentro de la pared de la nave.
 - Fotos en `guion/fotos/taller_lapiz/lapiz_vistas.jpg`. La comparación con Street View está en el scratchpad (no se
   guarda en el proyecto).
+
+## Horario (30/11/2026)
+
+Tabla común aprobada por Luis el 30/11/2026 («Me valen esos horarios», según Sistemas, que la relayó; yo no se lo
+he oído a Luis directamente). En Modo Golismeo, siempre abierto (`golismeo()` primero en `open_at`).
+
+- **Taller Lápiz**: lunes a viernes 9:00–14:00 y 16:00–19:00, fin de semana cerrado (antes, las de Google Maps: L–V
+  9–20:45 y sábados 9–14).
+- **Dulces San Paquito**: lunes a sábado 9:00–14:00 y 17:00–20:30, domingos 9:00–14:00 (antes, todos los días 9–14 y
+  16–20).
+- Solo cambian `TALLER_HOURS` y `DULCES_HOURS` en `lapiz.gd` y su comprobación en `_lapiz_checks`. `lapiz` 6/6.

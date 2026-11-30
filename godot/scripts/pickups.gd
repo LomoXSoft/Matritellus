@@ -53,6 +53,7 @@ const COLORS := {
 	"pollo": Color(1.0, 0.66, 0.22),
 	"galletas_perro": Color(1.0, 0.72, 0.24),
 	"bacaladitos": Color(0.45, 0.82, 1.0),
+	"vino": Color(0.86, 0.26, 0.42),
 }
 
 var G
@@ -364,6 +365,19 @@ func _build_mesh(kind: String) -> Node3D:
 				for sy: float in [-0.045, 0.045]:
 					bone.add_child(Parts.part("ball", 0xd89b44, Vector3(sx, sy, 0.0), Vector3(0.062, 0.062, 0.05)))
 			holder.add_child(bone)
+		"vino":
+			# Vasile's "Don Sifón" (vasile.gd): a pack of three wine bricks in plastic film, claret with a cream band
+			# and the brand's little siphon in white, a straw on top of the middle one
+			for k in range(3):
+				var bx: float = (k - 1) * 0.105
+				holder.add_child(Parts.part("box", 0x7a1f3d, Vector3(bx, 0.0, 0.0), Vector3(0.10, 0.24, 0.07)))
+				holder.add_child(Parts.part("box", 0xf1ece0, Vector3(bx, 0.055, 0.0), Vector3(0.102, 0.05, 0.072)))
+				holder.add_child(Parts.part("box", 0xb5243e, Vector3(bx, -0.05, 0.0365), Vector3(0.06, 0.07, 0.004)))
+				holder.add_child(Parts.part("cyl", 0xf4f2ec, Vector3(bx, -0.045, 0.039), Vector3(0.018, 0.045, 0.004)))
+				holder.add_child(Parts.part("box", 0xe8e2d4, Vector3(bx + 0.03, 0.13, 0.0), Vector3(0.014, 0.025, 0.014)))
+			holder.add_child(Parts.part("box", 0xdfe6ea, Vector3(0.0, -0.105, 0.0), Vector3(0.325, 0.03, 0.076)))      # the film's band round them
+			holder.add_child(Parts.part("cyl", 0xe9d45a, Vector3(0.0, 0.2, 0.0), Vector3(0.008, 0.12, 0.008)))
+			holder.scale = Vector3.ONE * 1.45
 		"bacaladitos":
 			# La Pili's "bacaladitos" (pili.gd): a whole pale fish on a white tray -- a panga, as she finds out
 			holder.rotation.z = deg_to_rad(10.0)

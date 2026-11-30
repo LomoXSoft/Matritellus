@@ -2829,7 +2829,309 @@ Tras la 0.2.11, Texturas avisó de que la «medianera de ladrillo» de `ctol_18`
 
 - **Qué hay.** En `godot/scripts/ctol20.gd`: constantes `NEXT_BACK` y `NEXT_EAVES`, material `"medianera"` (crema e2caa2) y un `_plain` por la arista oeste de `ctol_18`, del suelo a su alero. Sin horneado; ni `ctol_18` ni ningún fichero compartido tocados.
 - **Pruebas.** `ctol20` 3/3; `zfight solo=ctol20.gd` exacto 0,00 m², cerca 0,00 m². Hoja `guion/fotos/ctol_20/03_medianera.jpg`.
-- **Pendiente.** Sin commit (Sistemas). Si se rehornea `ctol_18` con otra base o altura, ajustar las dos constantes.
+- **VISTO BUENO de Luis el 29/11** («Así está bien»). Sin commit (Sistemas). Si se rehornea `ctol_18` con otra base o altura, ajustar las dos constantes.
+
+### Rotonda de la estación de autobuses (29/11, Claude · Pretil)
+
+Luis: «Vamos ahora con la rotonda de la estación de autobuses».
+
+- **Qué hay.** `godot/scripts/rotonda_estacion.gd` (nuevo, receta de `rotonda.gd`, sin horneado): el anillo son dos vías del mapa que comparten extremos (230 y 633), centro ajustado a un círculo (374,02, 545,23), isleta de 7,50 m. Césped, bordillo rojo y blanco, farola central de dos brazos (norte y sur) en `W.lamp_spots`, cuatro señales azules (rumbos 350, 110, 190 y 240, de Street View), dos tapas de hormigón.
+- **Compartidos (solo líneas insertadas).** `world.gd`: `RotondaEstacionS`, `var rotonda_estacion`, paso tras el parque de la estación, `_build_rotonda_estacion()` y, en el bucle de `_trees`, el salto del árbol del mapa que cae en la isleta (`no_tree`; tira los dados igual para no mover los demás árboles). `selftest.gd`: `_rotonda_estacion_checks()` y modo `--rotonda-estacion` (fuera de la completa).
+- **Pruebas.** `rotonda-estacion` 3/3; `zfight solo=rotonda_estacion.gd` 0,00/0,00. `aceras-suelos` 12/12 sin `escribe` una vez ajustado el centro (con la media de los nodos, 0,75 m desviada, pedía 28 casillas y daba 47 sitios bajo un suelo).
+- **VISTO BUENO de Luis el 29/11 («Visto bueno. Sin azafrán»)**, sobre la hoja `guion/fotos/rotonda_estacion/01_antes_ahora.jpg`. Sin commit.
+
+### Pizzería «Los Sorpasso» (29/11, Claude · Pretil)
+
+Luis: «Vamos con la pizzería Los Soprano (que llamaremos Los Sorpasso) que está justo enfrente de la farola. De momento sin poder pasar, pero con el sistema de abierto y cerrado».
+
+- **Qué hay.** `godot/scripts/sorpasso.gd` (nuevo, sobre `obra.gd`, `const READY := true`): la casa crema de una planta de la parcela 4685002VJ5648N, frente a la rotonda de la estación; terraza elevada (0,6 m, 4,2 m de fondo) con barandilla marrón, tres escalones en el extremo este y rampa desde el oeste; cartel rojo «PIZZERÍA · BURGUER / LOS SORPASSO» y rótulo «CAFETERÍA BAR»; dos faroles en `W.lamp_spots`. Dos estados (`_shut`/`_open`, patrón de `kebabdeluxe.gd`): `OPENS` 15, `SHUTS` lun–mié 0, jue–sáb 24, dom 23,5; `open_at` empieza por `golismeo()`. `force(on)` fija un estado para las fotos (`--sorpasso-abierto` en el modo `vistas`). No se entra.
+- **Horneado (hecho por mí, ~15:28).** `tools/bake_godot.py`: bloque `SORPASSO_RC` tras el del veterinario, `if bid == SORPASSO_RC: return`, `block_list.append(sorpasso_built)`, `out['sorpasso']`. Frente al mapa anterior: `roofs_flat` 3855→3853, `outlines` 1487→1488, `clr` y `walls` cambian, clave nueva `sorpasso`; ninguna casa nueva, quitada ni cambiada; `aceras` 11.
+- **Compartidos (solo líneas insertadas).** `map_data.gd` (`var sorpasso` y su lectura), `world.gd` (`SorpassoS`, `var sorpasso`, paso tras la rotonda de la estación, `_build_sorpasso()` que no hace nada con un mapa sin la clave), `selftest.gd` (`_sorpasso_checks()`, modo `--sorpasso`, `--sorpasso-abierto` en `vistas`; fuera de la completa).
+- **Pruebas.** `sorpasso` 3/3; `zfight solo=sorpasso.gd` exacto 0,00, cerca 0,00; `aceras-suelos` 12/12 sin `escribe` (pasada antes de tres retoques de milímetros que no tocan el contorno de la terraza). Sin pasar: la completa ni el tráfico. La caché de casas la pasó Texturas con este mapa (3674 casas, OK).
+- **Pendiente de Luis.** Visto bueno (hoja `guion/fotos/sorpasso/01_antes_ahora.jpg`) y el sí o el no a un azafrán (propuesto: bajo la rampa de la terraza). Sin commit.
+
+### Paso a las pistas de tenis del campo nuevo (29/11, Claude · Pretil)
+
+Petición de Sistemas (tenistas «Solterón» y «Futuro Divorciado», encargo de Luis a Sistemas, en `tenis.gd`). Luis no ha visto aún este cambio en un sitio que tenía aprobado.
+
+- **`camponuevo.gd`, solo con `plano`** (el del pueblo no cambia salvo la valla): puerta del muro `INNER` abierta en v = 0 (hoja azul hacia el campo, con su `solid`); `_fence_gate()` parte el lado oeste de la malla (x0 = `INNER` + 0,7) con una puerta abierta en v ±0,6 y une puerta y malla con dos tramos cortos de malla; `_courts_solid()` sustituye al `solid` «nobody on the courts' side»: malla por los cuatro lados menos la puerta, los dos tramos, la hoja y las dos redes (v = −37 y −2, 1 m de alto).
+- **Se pisa**: todo el interior de la malla, u 45,2–62,6, v −54,2–15,8 (el suelo llano del recinto ya lo cubría). La franja entre muro y malla y el patio de las canastas siguen cerrados. Cámara: la de la calle (`room_at` devuelve `{}`, recinto al aire).
+- **Sitio para hablar** con los tenistas: (u 46,6, v −2,0), dentro de la malla y fuera de la pista, junto al poste oeste de la red (el poste está en u 47,4; la pista roja empieza en u 48,3).
+- **Valla publicitaria**: las del muro `INNER` miran en realidad a las pistas (cara este), y la quinta cruzaba la puerta por ese lado: corrida 2,4 m (`4.8 if i >= 4`). Desde el campo ese muro sigue liso, como se aprobó.
+- **Pruebas**: `camponuevo-pistas` 3/3 (`_camponuevo_pistas_checks`, líneas insertadas en `selftest.gd`, fuera de la completa; saca `camponuevo_pistas_a..d.png`), `camponuevo` 6/6, `zfight solo=camponuevo_dentro.gd`: los pares que lista ya estaban. Sin commit.
+
+### Los Sorpasso, rehecha sobre Street View (29/11, Claude · Pretil)
+
+Luis, al ver la primera versión: «Los matojos están bien ahí, sin azafrán. Y tiene muchas diferencias respecto al original».
+
+- **Cómo se midió.** Vista de Street View (nov. 2024) tomada casi de frente desde el otro lado de la calle (39.4641736, −3.529236, rumbo 188, fov 25): el `fov` de la URL es **vertical** (sobre los 450 px de alto), así que la escala en la fachada sale de 225/tan(fov/2) dividido por la distancia. Con eso: ventanas en 0,9–3,25 y 4,15–6,7 m desde la esquina este, puerta en 8,6–10,4, cartel rojo de 3,5 × 0,9 m centrado sobre la puerta, muro de 4,3 m sobre la terraza. Las capturas no salen del navegador.
+- **Qué cambia en `sorpasso.gd`** (reescrito; `EAST`, `WEST` y `RING` iguales, **sin horneado**): `TOP` 4,9; ventanas con arco rebajado (`_arch`: el muro baja a las dos esquinas altas del hueco); puerta de 1,8 m; cartel grande con letras negras y rótulo blanco debajo; un farol antiguo en x 0,86 (antes dos); fuera la ventanita (`WIN_C`); tejado de chapa con su canto ondulado; terraza de una sola profundidad (`OUTER` 4,2) en hormigón claro, escalones al este bajando hacia la acera del Amarguillo (x de 0 a −1,2) y al oeste junto a la casa (carril `DEPTH` 2,6), rampa granate por fuera desde `RAMP_X` 10,9; barandilla más fina y oscura; árbol grande (`_tree`, `TREE`) al pie de la rampa; sillas plateadas y verdes, mesas oscuras, un cubo negro junto a la puerta. 5 suelos en `MapData.decks`, 1 farol.
+- **Lo que no se ha igualado, a propósito.** La calle real baja hacia el este (la terraza real va de un metro de alto a cero); en el juego el suelo es llano y la terraza queda a 0,6 m. En el juego hay el doble de distancia entre la fachada y la calzada, así que la terraza llena la franja hasta la acera del mapa (4,2 m; la real, unos 3). La casa de al lado es de Texturas y no se toca.
+- **`selftest.gd`**: `_sorpasso_checks` ahora pide 5 suelos, 1 farol y tres subidas (escalones del este, rampa, escalones del oeste).
+- **Pruebas.** `sorpasso` 3/3, `zfight solo=sorpasso.gd` 0,00/0,00, `aceras-suelos` 12/12 sin `escribe`. Sin pasar: la completa y el tráfico.
+- **Decidido por Luis.** Sin azafrán. Los matojos del pie de la rampa le parecían bien; con el árbol nuevo la caja del sitio crece y `matojos.gd` ya no los pone ahí (dicho a Luis).
+- **Pendiente.** Visto bueno de Luis (hoja `guion/fotos/sorpasso/02_repaso.jpg`). Sin commit. Copia de la primera versión en el scratchpad (`sorpasso/sorpasso_v1.gd`).
+
+### Los Sorpasso, las sillas del derecho (29/11, Claude · Pretil)
+
+Luis: «Las sillas estaban al revés. Mismo caso que kebab luis».
+
+- **Qué pasaba.** En el estado abierto, `_states()` de `godot/scripts/sorpasso.gd` ponía cada silla con el giro `-a + PI / 2.0`: el respaldo de `_chair` está en su -z y ese giro lo dejaba hacia la mesa. Ahora `-a - PI / 2.0` (asiento a la mesa, respaldo fuera). Es el mismo fallo que `CHAIR_TURN` de `kebab.gd` (15/11). Las pilas de sillas del estado cerrado no se han tocado (respaldo contra la fachada).
+- **Pruebas.** `sorpasso` 3/3; `zfight solo=sorpasso.gd` exacto 0,00, cerca 0,00. Sin pasar: la completa.
+- **Fotos.** `guion/fotos/sorpasso/03_sillas.jpg` (tres vistas de la terraza abierta, a las 18). En `02_repaso.jpg` las vistas del estado abierto son de antes de este cambio.
+- **Pendiente de Luis.** El visto bueno de Los Sorpasso. Sin commit.
+
+### Los Sorpasso, las sillas apiladas; visto bueno al paso de las pistas (29/11, Claude · Pretil)
+
+Luis: «Está mejor los Sorpasso, pero las sillas siguen al revés. Está bien así la pista de tenis».
+
+- **Las sillas.** Las de las mesas ya estaban bien tras el giro anterior (comprobado con una foto cenital). Las que seguían al revés eran las **pilas del estado cerrado**: en Street View (noviembre de 2024, mirado de frente desde el otro lado de la calle) las sillas apiladas tienen el asiento hacia la pared y el respaldo hacia la calle; en `_states()` de `godot/scripts/sorpasso.gd` el respaldo iba contra la fachada. Ahora el respaldo de cada pila va en z = 0,70 + 0,03·k (antes 0,32 − 0,03·k). Nada más cambia.
+- **Pruebas.** `sorpasso` 3/3; `zfight solo=sorpasso.gd` exacto 0,00, cerca 0,00. Sin pasar: la completa.
+- **Fotos.** `guion/fotos/sorpasso/04_pilas.jpg` (cerrado, tres vistas). Los paneles de cerrado de `02_repaso.jpg` son de antes.
+- **Paso a las pistas de tenis del campo nuevo: VISTO BUENO de Luis** («Está bien así la pista de tenis»). Sin cambios en `camponuevo.gd`. Avisado Sistemas para el commit.
+- **Pendiente de Luis.** El visto bueno de Los Sorpasso. Sin commit.
+
+### Los Sorpasso: visto bueno (29/11, Claude · Pretil)
+
+Luis: «Visto bueno.» (tras las dos rondas de sillas). Sin azafrán («Los matojos están bien ahí, sin azafrán»). Sin cambios en el código desde la entrada anterior: `sorpasso` 3/3, `zfight solo=sorpasso.gd` 0,00/0,00, `aceras-suelos` 12/12 (pasada antes de los retoques que no tocan el contorno). La completa sin pasar. Avisado Sistemas para el commit (`godot/scripts/sorpasso.gd`, las líneas de `tools/bake_godot.py`, `map_data.gd`, `world.gd`, `selftest.gd`, `referencias/sorpasso/`, `guion/fotos/sorpasso/`).
+
+### La torre del depósito del agua (29/11, Claude · Pretil)
+
+Luis, con una foto suya desde el suroeste y el enlace de Google Maps: «La torre ortogonal (que llamaremos la torre del depósito del agua)».
+
+- **Dónde.** Catastro (parcela 45088A08300089, parte 1: un círculo de 6,5 m) la pone en (−974,0, 2011,05): 111 m al sur del borde del mapa (z 1900) y fuera de la rejilla del relieve (acaba en z 1964). Está en su sitio real, como el toro de Osborne (`toro.gd`): se ve desde el pueblo y nadie llega en una partida normal (el aviso del límite salta mucho antes). Es el primer lugar de `obra.gd` fuera del mapa y fuera de `zonas.gd`: no rellena `yard`, `decks`, `sin_muebles` ni `lamp_spots`; solo tres sólidos propios (torre, depósito redondo, caseta).
+- **Qué hay.** `godot/scripts/torreagua.gd` (nuevo): octógono de 6 m entre caras girado 6° (cara «norte» a 6°), fuste hasta 17,4 m con cenefas a 3,9 / 9,0 / 13,9, ensanche hasta 19,6, depósito de 7,9 m hasta el alero a 24,2, tejado de teja a 25,5 y pararrayos. Ventanas alternas: las caras N, E, S y O en las plantas 1 (con reja) y 3; las diagonales en la 2 y la 4; puerta azul en la cara NE. Óculos con marco lobulado en el depósito, parabólicas y antenas. La marca real del depósito no se pone: emblema propio de tres bandas en las caras SE y SO. Al lado, sencillos y colocados con una sola vista cada uno: depósito redondo de hormigón (centro a 24,5 m al norte, radio 11, alto 3,9) y la caseta blanca de Catastro (parte 3) con tejado de teja y portón azul.
+- **Suelo.** Fuera del mapa `world.gd` sigue el terreno en llano desde la última fila del relieve, sin nada sólido; `level = MapData.height(WHERE)` coincide con ese llano (lo comprueba la prueba) y todo arranca 1 m bajo tierra.
+- **Medidas.** Proporciones de la foto de Luis (lejana, casi sin perspectiva); alturas contrastadas con Street View de noviembre de 2024 desde la carretera de la ermita de Valdehierro (este, noreste y sur-suroeste). Las posiciones que Google da a esos panoramas van unos 5 m desplazadas respecto a Catastro: manda Catastro.
+- **Compartidos (solo líneas insertadas, Sistemas avisado antes).** `world.gd`: `TorreAguaS`, `var torre_agua`, paso «the water tower» tras Los Sorpasso, `_build_torre_agua()`. `selftest.gd`: `_torreagua_checks()` y modo `--torreagua` (fuera de la completa).
+- **Pruebas.** `torreagua` 3/3; `zfight solo=torreagua.gd` exacto 0,00 m², cerca 0,00 m². Sin pasar: la completa.
+- **No puesto.** El mástil alto con vientos al oeste, la torre eléctrica, la caseta decorada del sur-suroeste (parte 2 de Catastro), la valla y el portón del recinto, los árboles.
+- **Pendiente de Luis.** El visto bueno, y si la quiere solo como vista lejana (así está) o con un cambio de zona para llegar a ella (como el cementerio). Sin azafrán: no se llega. Sin commit.
+
+### La torre del depósito del agua: el recinto (29/11, Claude · Pretil)
+
+Luis, al ver la torre: «Tiene muy buena pinta, falta el muro de alrededor».
+
+- Todo en `godot/scripts/torreagua.gd` (sin horneado); dos líneas más en mi `_torreagua_checks` de `selftest.gd`.
+- Cerramiento (`_fence_run`, `_post`, `_gate`): murete de ladrillo de 0,5 m escalonado con el terreno, machón en
+  cada quiebro, postes verdes cada 3 m con la cabeza doblada hacia fuera, malla hasta 2 m; cancela azul de dos hojas
+  entre pilares de ladrillo de 2,3 m, cerrada, mirando a la carretera. 204 m en dos tramos (`RUN_N`, `RUN_W`) que
+  cierran contra el depósito redondo.
+- El depósito grande cubierto del suroeste (`_big_tank`, radio 19,3 m): la foto de Luis está hecha desde su techo y
+  no lo había construido. Con él, la caseta de válvulas de su borde (`_pump_house`).
+- El depósito redondo, corregido con la ortofoto: centro (2,0, −20,65) desde la torre y radio 10 m (antes 0,9,
+  −24,55 y 11 m, de una sola vista de Street View).
+- Fuentes: Street View (noviembre de 2024) para el lado de la carretera; ortofoto del PNOA con
+  `tools/fetch_ortho.py` (`tools/ign/torre_agua.jpg`) para los depósitos y el lado oeste y suroeste; el lado norte
+  es supuesto. Catastro no tiene ninguno de los dos depósitos.
+- El suelo de fuera del mapa solo cambia con la x y ahí cae 2,2 m hacia el oeste: cada machón, poste y tramo toma
+  su altura con `ground()`; el depósito grande arranca 1 m bajo el suelo de su lado oeste.
+- Sólidos nuevos, todos fuera del mapa: un muro fino por tramo del cerramiento (15), la cancela, el depósito grande
+  y la caseta de válvulas.
+- Pruebas: `torreagua` 4/4 (904 piezas); `zfight solo=torreagua.gd` exacto 0,00 m², cerca 0,00 m². La completa no
+  la he pasado.
+- No puesto: las dos casetas pequeñas al oeste del depósito redondo, los árboles y la carretera, el mástil, la torre
+  eléctrica.
+- Fotos: `guion/fotos/torre_agua/02_recinto.jpg`. Sin visto bueno todavía.
+
+### La torre del depósito del agua: Aguagestión (29/11, Claude · Pretil)
+
+Luis: «En vez de gestagua que la empresa se llame aguagestión». Y sobre llegar hasta ella: «De momento es decorado.
+Ya veré si extendemos el área de juego».
+
+- **Aguagestión** es el nombre de la compañía de aguas en el juego. En `torreagua.gd` (`COMPANY`): «AGUAGESTIÓN»
+  sobre el emblema propio de tres bandas en el tablero de las caras SE y SO del depósito de la torre, y en el aviso
+  grande de la cancela (el otro aviso sigue en blanco).
+- La torre se queda como decorado, sin cambio de zona. No hay que hacer nada más ahí hasta que Luis lo diga.
+- Pruebas: `torreagua` 4/4, `zfight solo=torreagua.gd` 0,00/0,00. La completa no la he pasado.
+- Foto: `guion/fotos/torre_agua/03_aguagestion.jpg`.
+
+### La torre del depósito del agua: visto bueno (29/11, Claude · Pretil)
+
+Luis: «Visto bueno», a la torre con su recinto y el nombre de Aguagestión. Queda como decorado.
+
+- Nada cambia en el código desde la entrada anterior. Pruebas en ese estado: `torreagua` 4/4,
+  `zfight solo=torreagua.gd` 0,00/0,00, `aceras-suelos` 12/12 sin entradas de `torreagua.gd`. La completa no la he
+  pasado.
+- Para el commit (Sistemas): `godot/scripts/torreagua.gd` (nuevo), líneas en `world.gd` y `selftest.gd`,
+  `tools/ign/torre_agua.jpg` y `.json`, `referencias/torre_agua/`, `guion/fotos/torre_agua/`.
+- Sin azafrán: no se llega hasta ella. No darle ni lugar ni poi (`_limite_checks`).
+
+### Calle Real peatonal, de Teniente Infante a Colón: encargo e inventario (29/11, Claude · Pretil)
+
+Luis, con tres capturas de Street View del cruce con Teniente Infante: «Vamos a ponernos con el tramo peatonal de la
+calle real, desde el cruce con Teniente Infante (foto) hasta el cruce con Colón. Iremos elemento por elemento, uno a
+uno, y con atención al detalle».
+
+- Todavía **no hay nada construido**: solo inventario. Código y mapa sin tocar.
+- El tramo va del nodo (−87,4, 102,9) al (−70,1, −59,6), 163 m, y lo cruza a media altura la calle del Salvador
+  (también peatonal). Suelo ya hecho (`empedrado.gd`).
+- Casas del mapa, de sur a norte. Lado oeste: `tinf_b012` (esquina, bloque de ladrillo con el banco), `real_1`,
+  `real_3`, `real_5`, `real_7`, `real_9`, Salvador, costado de `salvador_7`, `real_15`, `real_17`, `real_19`. Lado
+  este: `tinf_11` (esquina, la cervecería), `real_4`, `real_6`, `real_8`, `real_10`, Salvador, costado de
+  `salvador_12`, `real_14`, `real_16`, `real_18`, `real_20`. Del 1 al 10 están sin describir (genéricas); del 14 al
+  20 y `tinf_11` las tiene descritas Texturas. Entre `real_14` y `real_16`, y entre `salvador_7` y `real_15`, la
+  ortofoto enseña tejados sin casa en el mapa.
+- **Street View dentro de la calle es de marzo de 2013**; lo de noviembre de 2024 solo se ve desde los dos cruces.
+  Además la calle es estrecha: de frente cada vista coge unos 8 m de fachada y solo el bajo.
+- Herramientas: ortofoto `tools/ign/calle_real.jpg` (PNOA, x −130…−30, z −80…130); en el scratchpad de la sesión
+  `real/plano.py` (casas del mapa con su nombre sobre la ortofoto) y `real/casas.py`.
+- Foto de cómo está hoy en el juego: `guion/fotos/calle_real/tramo_00_antes.jpg`.
+- Pendiente de Luis: por qué elemento empezar y los nombres del juego para el banco de la esquina, el quiosco de
+  cupones y la cervecería (marcas reales). El quiosco lleva vendedor dentro: no creo personajes por mi cuenta.
+
+### Calle Real peatonal, elemento 1: la esquina del banco con el quiosco (29/11, Claude · Pretil)
+
+Luis, a mis tres preguntas: «1. Esquina de banco con quisco. 2. Ahorros rurales para Unicaja y el kiosko será de la
+DOCE en vez de la ONCE. 3. Pasale a sistemas que cree a Rufiano El Cupones. Señor de 50 años, pelo negro, cara
+cansada, y vendedor de cupones. Te habla con desgana de la vida y del trabajo».
+
+- Nuevo `godot/scripts/real_banco.gd` (`world.real_banco`) sobre `tinf_b012`, que pasa a `["obra"]` en
+  `casas_calles.gd` (línea antigua en `referencias/calle_real/tinf_b012_antes_de_pretil.md`). Sin bake.
+- Bloque de cuatro plantas (ladrillo rojo, franjas de china gris, 21 ventanas), oficina de **Ahorros Rurales** en el
+  bajo con su cajero, quiosco de **«la DOCE»** delante del chaflán y jardinera. Solo fachada, sin horario.
+- Para Sistemas: `seller_spot`, `seller_face`, `buyer_spot` (Rufiano El Cupones, que es suyo; no hay figura mía);
+  `cajero_spot`, `cajero_face`, `cajero_at` (falta añadir el sitio en `fondo_casa.gd` `_atms()`); la caché de casas
+  por el cambio en `casas_calles.gd`; y `aceras-suelos --escribe`, que ahora da 1 «missing».
+- Líneas insertadas en `world.gd` y `selftest.gd` (`_real_banco_checks`, modo `--realbanco`).
+- Pruebas: `realbanco` 4/4, `zfight solo=real_banco.gd` 0,00/0,00, `aceras-suelos` 11 bien y 1 mal (lo dicho). La
+  completa no la he pasado.
+- Lo de 2013 y lo supuesto está dicho en `referencias/calle_real/LEEME.md`. **Sin visto bueno todavía.**
+- Ya hay otra oficina de Ahorros Rurales 55 m al este (`tin_x11`, de Texturas). Se lo digo a Luis.
+
+### Calle Real peatonal, elemento 1: visto bueno y azafrán (29/11, Claude · Pretil)
+
+Luis: «1. Visto bueno. 2. Si». Lo primero, a la esquina del banco con el quiosco; lo segundo, al azafrán escondido
+que le propuse detrás del quiosco.
+
+- `real_banco.gd`: `_saffron`, `saffron_spot`; flor en `game.flowers` con `"id": "real_banco"`, `"hidden": true`
+  (Sistemas lleva la cuenta: avisado). Está entre la espalda del quiosco y la pared del chaflán.
+- Antes, a petición de Sistemas: la ventanilla del mostrador sube hasta 1,94 m para no tapar la cara del vendedor, y
+  `seller_up` (0,16) dice cuánto sube el suelo de dentro sobre la acera. Sistemas ya tiene a Rufiano dentro.
+- `selftest.gd`: una comprobación más dentro de mi `_real_banco_checks` (el azafrán está y se llega a él).
+- Pruebas: `realbanco` 5/5, `zfight solo=real_banco.gd` 0,00/0,00. Siguen pendientes de Sistemas el
+  `aceras-suelos --escribe` (1 «missing»), la caché de casas y el cajero en `fondo_casa._atms`. La completa no la he
+  pasado.
+- Foto: `guion/fotos/calle_real/esquina_banco_03_quiosco_azafran.jpg`.
+- Siguiente elemento, a decidir por Luis: la esquina de la cervecería (`tinf_11`), que necesita su nombre del juego.
+
+### Calle Real peatonal, elemento 2: la entrada por Teniente Infante (30/11, Claude · Pretil)
+
+Luis (29/11): «1. La Antigua Joya en vez de La Antigua Perla. 2. Si, haz la entrada». La cervecería de `tinf_11` se
+llamará «La Antigua Joya» (apuntado; ella es otro elemento).
+
+- `godot/scripts/real_entrada.gd` nuevo (`world.real_entrada`): suelo tendido sobre el relieve y bordillo amarillo,
+  **sin sólidos**. Ladrillo y adoquín de la calle hasta el bordillo (mismas texturas y mapeado que `empedrado.gd`),
+  trompeta de adoquín entre dos hileras claras, acera de damero de 1,7 m ante `tinf_11` por Teniente Infante,
+  encima del asfalto. Alturas de 4,5 a 8,4 cm sobre el suelo, capas a 13 mm.
+- `world.extra_props`: 9 «bollard» (variante 1), 1 «sign» (variante 1, en la esquina de `tinf_11`), 1 «bin».
+  `W.sin_muebles`: bandas sobre lo pavimentado.
+- `world.gd`: solo inserciones (`RealEntradaS`, `var real_entrada`, `_build_real_entrada`, su entrada en la lista
+  detrás de la del banco). `selftest.gd`: `_real_entrada_checks` y modo `--realentrada`.
+- Medido con `traffic.gd`: los coches van 1,25 m al norte del eje en ese tramo; el bordillo queda a 0,33 m del
+  costado de un coche y el bolardo más cercano a 0,73 m. Al oeste del quiosco el asfalto pasa pegado al banco: el
+  bordillo muere en su esquina.
+- Pruebas: `realentrada` 5/5, `zfight solo=real_entrada.gd` 0,00/0,00, `realbanco` 5/5. La completa no la he pasado.
+- **Para Sistemas**: `aceras-suelos --escribe` (suelos nuevos). Avisado antes de empezar y al acabar.
+- **Sin visto bueno de Luis todavía.** Azafrán: no propongo ninguno (hay uno a 6 m).
+- Fotos: `guion/fotos/calle_real/entrada_01_dia.jpg`, `entrada_02_detalle.jpg`, `entrada_03_noche.jpg`.
+  Referencia: `referencias/calle_real/LEEME.md`.
+
+### Calle Real peatonal, elemento 2: visto bueno (30/11, Claude · Pretil)
+
+Luis: «Visto bueno. Vamos con La Antigua Joya». La entrada (`real_entrada.gd`) queda aprobada, sin azafrán. Con el
+mapa horneado por Texturas el 30/11 (Silos del Toledillo) `realentrada` sigue en 5/5. Sigue pendiente el
+`aceras-suelos --escribe` de Sistemas. Siguiente elemento: la cervecería «La Antigua Joya» (`tinf_11`).
+
+Aparte: Texturas miró el borde este de `ctol_22` detrás de Camino de Toledo 20 y no hay hueco; anotado como cerrado
+en `referencias/ctol_20/LEEME.md`.
+
+### Calle Real peatonal, elemento 3: la cervecería «La Antigua Joya» (30/11, Claude · Pretil)
+
+Encargo de Luis: «Visto bueno. Vamos con La Antigua Joya». Hecha a mano sobre `tinf_11` (de Texturas, avisada; pasa
+a `["obra"]`, su línea en `referencias/calle_real/tinf_11_antes_de_pretil.md`).
+
+- `godot/scripts/real_joya.gd` (`world.real_joya`): tres plantas, zócalo de granito, cornisa, tejado; a Teniente
+  Infante el nombre en la pared con tres focos, la placa con la gema y «CERVECERÍA», dos ventanales, reja y portal
+  con cortina; a la Calle Real la puerta entre dos tablas con el nombre en vertical, dos ventanales, el toldo gris
+  en dos tramos y la terraza (4 mesas y 8 sillas de `props.gd` por `W.extra_terrazas`, dos sitios de `gente`).
+- El suelo de la casa es el de la calle en la puerta; el zócalo baja con la acera en Teniente Infante.
+- Insertado en `world.gd` y `selftest.gd` (`_real_joya_checks`, `--realjoya`); avisado Sistemas, también de que una
+  terraza más mueve las genéricas.
+- Pruebas: `realjoya` 5/5, `zfight solo=real_joya.gd` 0/0, `realentrada` 5/5, `realbanco` 5/5. Completa sin pasar.
+- Sin interior, sin horario, sin suelos nuevos, sin personajes míos. La pieza de cuatro plantas del Catastro al
+  fondo no está hecha.
+- **Pendiente**: visto bueno de Luis y su sí o no al azafrán (al pie de la pared en el extremo norte de la
+  terraza). Sigue pendiente el `aceras-suelos --escribe` de Sistemas por la entrada.
+- Detalle: `referencias/calle_real/LEEME.md`. Fotos: `guion/fotos/calle_real/joya_*.jpg`.
+
+### Calle Real peatonal, elemento 3: visto bueno (30/11, Claude · Pretil)
+
+Luis: «1 visto bueno. 2. Sin azafrán. 3. Vamos con el tramo pegado al banco. Habrá [que] abrir la verja y poner lo
+que hay detrás, una máquina e[x]pendedora, sillas amontonadas y un hueco, en el hueco podríamos poner una máquina de
+gacha». La Antigua Joya (`real_joya.gd`) queda aprobada, sin azafrán. Su horario (12–16 y 19–1, aprobado por Luis
+según Sistemas) está sin poner todavía. Siguiente: elemento 4, el tramo pegado al banco con su verja.
+
+### Calle Real peatonal, elemento 4: el hueco de la verja pegado al banco (30/11, Claude · Pretil)
+
+Encargo de Luis: «Vamos con el tramo pegado al banco. Habrá abrir la verja y poner lo que hay detrás, una máquina
+[expendedora], sillas amontonadas y un hueco, en el hueco podríamos poner una maquina de gacha».
+
+- Solo `godot/scripts/real_banco.gd` (aprobado antes; copia previa en mi scratchpad, no en el proyecto): el local con
+  el cierre echado del frente a la Calle Real es ahora un hueco de 2,63 × 2,45 × 1,45 m con la verja de malla
+  plegada (`_hoja`), una máquina de refrescos sin marca (`_expendedora`, adorno), diez sillas apiladas (`_sillas`,
+  fijas), puerta al fondo y un fluorescente con luz sin sombras.
+- La máquina de gacha la ha puesto Sistemas (`gacha_sitios.gd`, `"realbanco"`), en la boca: se juega desde la calle.
+  No se entra andando en el hueco (el muro de la manzana va por la fachada; haría falta rebake).
+- Una comprobación más dentro de `_real_banco_checks` (avisado Sistemas, también del suelo nuevo).
+- Pruebas: `realbanco` 6/6; `zfight solo=real_banco.gd` exacto 0,00, cercano 0,01 m². Completa sin pasar.
+- **Pendiente**: visto bueno de Luis. Y los horarios de mis negocios (tabla aprobada, relayada por Sistemas).
+- Detalle: `referencias/calle_real/LEEME.md` (elemento 4). Fotos: `guion/fotos/calle_real/verja_*.jpg`.
+
+### Horarios en los negocios de Pretil (30/11, Claude · Pretil)
+
+Regla de Luis relayada por Sistemas («Todos los negocios deben tener horarios») y tabla aprobada («Me valen esos
+horarios», también según Sistemas). En cada sitio: `open_at(day, hour)` con `golismeo()` primero, `set_open(on)`,
+`is_open`, `_process` con el reloj del juego, y un aspecto de cerrado en un nodo aparte.
+
+- `farmacia.gd` (L–V 9:30–14 y 17–20:30, S 10–14), `mercamona.gd` (L–S 9–21:30), `todopizza.gd` (todos los días
+  13–16 y 20–24), `almazara.gd` (L–V 8–14 y 16–19, S 9–13): persiana echada en la puerta (`_build_shut`,
+  `_persiana`, `_shut`). En la almazara es la puerta de la tienda; la verja del patio sigue abierta.
+- `real_banco.gd` (L–V 8:30–14:30): persiana ante la puerta de cristal; cajero y luz del portal, 24 h.
+- `real_joya.gd` (todos los días 12–16 y 19–1): toldo recogido (nodo `_out`) y focos apagados; las mesas se quedan.
+- `lapiz.gd`: horas nuevas (taller L–V 9–14 y 16–19; dulces L–S 9–14 y 17–20:30, D 9–14).
+- `selftest.gd`: una comprobación más dentro de las de cada sitio (mías); cambiada la de horas de `_lapiz_checks`.
+- Pruebas, una por cambio: `realjoya` 6/6, `lapiz` 6/6, `realbanco` 7/7, `farmacia`, `mercamona`, `todopizza`,
+  `almazara` en verde. Una tanda de fotos a las 7:30 con todo cerrado (`guion/fotos/calle_real/horarios_cerrado_hoja.jpg`).
+- Un tropiezo: al cambiar las constantes de `lapiz.gd` dejé dos líneas de continuación sueltas y el script no cargó
+  durante un minuto (bloquea Godot a todos); arreglado al momento. Las constantes de varias líneas, cortarlas enteras.
+- Ninguno tiene tendero propio. La completa no la he pasado.
+
+### Calle Real peatonal, elemento 4: visto bueno (30/11, Claude · Pretil)
+
+Luis: «1. Visto bueno 2. Así está bien. 3. Casa de chucherías». El hueco de la verja queda aprobado tal cual (se mira y se
+juega al gacha desde la calle, sin rebake). Siguiente: elemento 5, la casa de las chucherías (`real_1`).
+
+### Calle Real peatonal, elemento 5: la casa de chucherías (30/11, Claude · Pretil)
+
+Luis: «3. Casa de chucherías» (tras dar el visto bueno al hueco de la verja). Enseñada; pendiente de su visto bueno.
+
+- Nuevo `godot/scripts/real_chuches.gd` (`world.real_chuches`) sobre la casa `real_1`: bajo de piedra clara
+  (`stone_wall`) con la tienda de chucherías (puerta de cristal, escaparate tras reja de aros, banderola), el portal
+  de cuarterones y la mercería (dos escaparates, puerta, rótulo amarillo, toldo de rayas); arriba el balcón corrido de
+  madera, metido en la casa en los extremos, y el mirador de tres persianas; azotea con barandilla. Solo fachada.
+- Nombres provisionales míos: «La Manchada» y «Mercería Juanete». Horas propuestas mías: chucherías L–S 10–14 y
+  17–21, D 10–14; mercería L–V 10–14 y 17–20:30, S 10–14. Cerrado: persianas y toldo recogido, en nodos aparte.
+- `casas_calles.gd`: línea nueva `"real_1": ["obra"]` (la descripción de Texturas sigue en `casas.gd`).
+  `world.gd`: inserciones (`RealChuchesS`, `real_chuches`, `_build_real_chuches`, entrada tras la de la Joya).
+  `selftest.gd`: `_real_chuches_checks` y el modo `--realchuches`.
+- `realchuches` 5/5. Sin `zfight`, sin completa. La caché de casas, pedida a Sistemas.
+- Tropiezos evitados antes de enganchar (repaso del asesor): `const IRON` ya existe en `obra.gd` (redeclararla es un
+  error de sintaxis que para Godot a todos); la primera piedra probada (`rock_wall_15`) salía casi negra.
+- Notas en `referencias/calle_real/LEEME.md` (Elemento 5). Fotos `guion/fotos/calle_real/chuches_*.jpg`.
+- **Desenganchada el mismo día para la release** (congelación de Sistemas: sin aprobar, fuera): quitadas mis
+  inserciones de `world.gd`, `selftest.gd` y `casas_calles.gd` (quedan iguales byte a byte que antes); `real_chuches.gd`
+  sigue en disco sin que nada lo cargue. Se vuelve a enganchar tras la release, con el visto bueno de Luis.
 
 ## Cómo mantener el registro
 
@@ -4806,4 +5108,189 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - A `sag_25` se le ha alargado el frente hasta el final del 23.
 - **Alturas:** 21 3,2; 23 3,4; 25 9,3; 27c 3,2; 27 5,0; 29 6,6; 31 6,4; ste1 7,4; 33 3,4; 35 3,6; 37 3,4; 14b 3,6; 16 4,2; 22 6,4; 20 3,6; mon11 6,6; 28 9,3; 30 9,3; 32 6,8.
 - **Horneado.** Dos, avisando a Pretil antes y después de cada uno; el segundo fue solo por el 25. `veterinario` sigue y `aceras` es idéntico (11). Avisos: `sag_35` sale con un entrante hondo (4.3/11.6). Los frentes de 21 y 23 se metían en la calzada; tras el segundo horneado ya no aparecen en la lista.
-- **Pruebas.** casas OK (las 19, otra vez tras los arreglos), caché OK (3640 casas), aceras OK (12). Sin aprobar. Sin commit.
+- **Pruebas.** casas OK (las 19, otra vez tras los arreglos), caché OK (3640 casas), aceras OK (12). APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La punta sur de San Agustín y la Travesía del Suspiro: 19 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `sag_41` (4885003), `sag_sf2` (4885001, San Fernando 2) y `sag_sf1` (4886029, San Fernando 1).
+  - `tsu_1`..`tsu_15` impares: 4688051, 50, 49, 48, 47, 46, 45, 44.
+  - `tsu_2`..`tsu_16` pares: 4688035, 37, 38, 39, 40, 41, 42, 43.
+  - Todas VJ5648N.
+  - `tsu_sil11` no está en la línea y queda fuera.
+  - Los frentes se han sacado con house_street.py sobre una copia. Ya iban en línea (alinea 0.0).
+  - La fila sale de una sola función, `row()`, en el `write.py` de las notas compartidas (travesia_suspiro/).
+- **Alturas:** 41 2,6; sf2 6,2; sf1 6,4; tsu 6,2.
+- **Horneado.** Uno, avisando a Pretil antes y después. `veterinario` sigue y `aceras` es idéntico (11). Ninguna de las 19 crece, se mete en la calzada ni pide frente nuevo.
+- **Pruebas.**
+  - casas OK (las 19; la travesía otra vez tras ponerle la losa blanca, `ter … f0ece4 b02a24`);
+  - caché OK (3659 casas);
+  - aceras OK (12).
+  - Mapa 53b59fb9.
+- Hojas `guion/fotos/tanda34/sag_9`, `tsu_1..4`. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle del Suspiro, de la Travesía a Santa Ana: 15 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `spi_37`, `_28`, `_22`, `_16`, `_14b`, `_paz9`, `_10`, `_23`, `_8`, `_15`, `_13`, `_11`, `_9`, `_5`, `_3`.
+  - RC: 4688034, 4688723, 4688717, 4688721, 4688720, 4689006, 4689005, 4789615, 4689004 (VJ5648N); 4790420, 4790409, 4790410, 4790411, 4790412, 4790401 (VJ5649S).
+  - Fuera:
+    - 4587301 (el Cristo del Prado, de Pretil);
+    - 4688719, 4688718 y 4789614, sin planta.
+  - El Merkocarry de Pretil queda enfrente y no se toca.
+- **Alturas:** 37 3,0; 28 5,6; 22 8,8; 16 8,6; 14b 6,2; paz9 5,6; 10 6,4; 23 3,2; 8 3,4; 15 4,0; 13 3,6; 11 6,2; 9 9,6; 5 6,0; 3 6,4.
+- **Horneado.** Dos, avisando a Pretil antes y después.
+  - En el primero, `frentes_al_solar.py` movió `spi_23` 0,47 m atrás.
+  - `spi_paz9` queda «en calzada 1.0»: la calle es estrecha y la pared del Catastro está a 3,3 m del eje; se ha dejado así.
+  - `veterinario` y las 11 `aceras` siguen iguales.
+  - Después Pretil horneó Los Sorpasso (mapa 2a16044b); sigue teniendo las 15 `spi_*`.
+- **Pruebas.**
+  - casas OK (las 15);
+  - aceras OK (12);
+  - caché OK (3674 casas). La primera pasada falló porque el horneado de Pretil cambió el mapa a mitad; la segunda, con el mapa quieto, da OK.
+- Hojas `guion/fotos/tanda34/spi_1..3`. Detalle en las notas compartidas (calle_suspiro/). APROBADA por el usuario el 29/11 («Visto bueno y sigue»). Sin commit.
+
+### La Calle del Ruiseñor, mitad norte: 17 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `rui_6`, `_8`, `_10`, `_12`, `_14`, `_x27`, `_pic1`, `_18`, `_20`, `_dal1`, `_22`, `_24`, `_26`, `_dal2`, `_28`, `_gb1`, `_sal27`.
+  - RC: 4988502–06, 5087027 (VJ5658N, un solar con caseta), 4988401, 4888019–25, 4988407, 4987201, 4987208; todas VJ5648N salvo la indicada.
+  - La fila de 1987 sale de `row()` en el `write.py` de las notas compartidas (calle_ruisenor/).
+- **Quitado.** `rui_sal25` (4888026, Salud 25): su pared en el Ruiseñor está 9 m detrás de la línea, tapada por el 28 y por Salud 27. Se ha rehorneado sin ella.
+- **Alturas:** la fila 8,4; x27 2,4; pic1 3,2; 18 3,4; 20 6,2; dal1 3,4; 22 3,4; 24 3,2; 26 3,2; dal2 5,8; 28 3,4; gb1 3,4; sal27 6,2.
+- **Horneado.** Dos, avisando a Pretil antes y después. Ningún frente crece, se mete en la calzada ni se mueve. `veterinario`, `sorpasso` y las 11 `aceras` siguen.
+- **Pruebas.** casas OK (las 17, la fila y el 28 otra vez tras el arreglo), caché OK (3691 casas), aceras OK (12). Mapa d2592119.
+- Hojas `guion/fotos/tanda34/rui_1..3`. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle del Ruiseñor, mitad sur, 1.ª parte: 21 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `rui_7c`, `_7`, `_sal26`, `_34`, `_cv1`, `_car19`, `_cv2`, `_36c`, `_36`, `_13`, `_38`, `_gre2`, `_40`, `_vel1`, `_40b`, `_vel2`, `_42`, `_15`, `_44`, `_46`, `_48`.
+  - RC (todas VJ5648N): 4987301 (7c y 7), 4887213, 4887227, 4987308, 4887214, 4987501, 4887012 (36c y 36), 4987508, 4887027, 4986101, 4887015, 4986108, 4887028, 4986701, 4886009, 4986708, 4886010, 4886011, 4886012.
+  - Escrito por `write2.py` en las notas compartidas (calle_ruisenor/).
+- **Dos piezas.** El 7 y el 36: la parte de dos plantas (`only 2`, `reach 1.5`, su trozo de frente) va antes en `calles.json` que la parte baja (`floors 1`, el resto del frente).
+- **Alturas:** 7c 6,2; 7 3,2; sal26 3,4; 34 3,0; cv1 3,2; car19 6,2; cv2 6,2; 36c 6,6; 36 3,2; 13 3,2; 38 3,4; gre2 3,2; 40 3,0; vel1 3,4; 40b 3,2; vel2 3,4; 42 3,4; 15 3,2; 44 3,2; 46 6,2; 48 3,2.
+- **Horneado.** Uno, avisando a Pretil antes y después. Ningún frente crece, se mete en la calzada ni se mueve. `veterinario`, `sorpasso` y las 11 `aceras` siguen.
+- **Pruebas.** casas OK (las 21), caché OK (3712 casas), aceras OK (12). Mapa 1e4b1a61.
+- Hojas `guion/fotos/tanda34/rui_4..6`. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle del Ruiseñor, mitad sur, 2.ª parte: 13 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `rui_50`, `_17`, `_52`, `_19`, `_21`, `_sf23`, `_blq7`, `_blq6`, `_blq1`, `_sf20`, `_t17`, `_t14`, `_va23`.
+  - RC (todas VJ5648N): 4886013, 4886405, 4886014, 4886402, 4886403, 4886030, 4886404 (los tres `blq`), 4885012, 4885013, 4785701, 4785702.
+  - Escrito por `write3.py` en las notas compartidas (calle_ruisenor/).
+- **El bloque (4886404, sin dirección).** Va en tres entradas con `reach` 0.3, en este orden en `calles.json`: `blq1` (tramo sur, `floors` 3), `blq6` (centro, `floors` 2) y `blq7` (norte, `floors` 3).
+  - `blq6` lleva `floors` 2 para coger el trocito de dos plantas del escalón (part3), la pared en diagonal que se ve en Street View. Con `strip` quedaba un hueco hasta el fondo.
+  - Las partes del bloque a Zurbarán y Vista Alegre (part2, 4, 5, 8) quedan fuera de alcance y siguen genéricas.
+- **El 21.** Su frente va a ras del 19, 7 m a lo largo de la pared adelantada del Catastro, porque así lo enseña Street View. `reach` 1.5 deja fuera su otra casa, en Zurbarán.
+- **Recuadros.** Un `parche` tapa las ventanas que caen dentro, así que los recuadros crema del bloque son marcos (`s=f0e4c8 sb=0.5`).
+- **Alturas:** 50 6,2; 17 3,4; 52 9,0; 19 3,2; 21 6,2; sf23 6,2; los tres del bloque 9,6; sf20, t17, t14 y va23 6,2.
+- **Horneado.** Tres horneados, avisando a Pretil. Ningún frente crece, se mete en la calzada ni se mueve. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa 0091487f.
+- **Pruebas:** casas OK (las 13), caché OK (3725 casas), aceras OK (12).
+- Hojas `guion/fotos/tanda34/rui_7..9`. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle de Zurbarán, mitad sur: 18 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `zur_45`, `_41`, `_39`, `_37`, `_35`, `_33`, `_27`, `_29`, `_25`, `_21`, `_19`, `_blq`, `_bh`, `_r21`, `_12`, `_g7`, `_8`, `_6`.
+  - RC (todas VJ5648N): 4885712, 4885714–18, 4885701, 4885720, 4985949, 4985918, 4985924, 4886404 (`blq` part4 y `bh` part2), 4886403 (`r21` part1), 4886401, 4986705, 4986704, 4986105.
+  - Escrito por `write.py` en las notas compartidas (calle_zurbaran/).
+- **Parcelas compartidas con el Ruiseñor.**
+  - `zur_blq`: `floors` 3, `reach` 0.3.
+  - `zur_bh`: `only` 1, `reach` 0.5, frente a mano.
+  - `zur_r21`: `reach` 1.5.
+  - Van después de las entradas `rui_*` en `calles.json`. Las casas `rui_*` salen igual que antes en el horneado.
+- **El 37.** Su frente, puesto a mano entre el 35 y el 39 (`alinea.py` lo daba 0,5 m metido).
+- **Alturas:** 45 3,0; 41 3,4; 39 3,2; 37 3,4; 35 6,4; 33 6,4; 27 6,6; 29 6,2; 25 6,4; 21 6,4; 19 3,4; blq 9,6; bh 2,4; r21 6,2; 12 2,8; g7 3,2; 8 3,4; 6 3,2.
+- **Horneado.** Uno, avisando a Pretil. Ningún frente crece, se mete en la calzada ni se mueve. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa d6101915.
+- **Pruebas:** casas OK (las 18); caché OK (3743 casas), aceras OK (12).
+- Hojas `guion/fotos/tanda34/zur_1..3`. APROBADA por el usuario el 29/11 («Visto bueno»). Sin commit.
+
+### La Calle de Zurbarán, mitad norte: 20 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `zur_g8c`, `_g8`, `_15`, `_rc2`, `_g7b`, `_rc1`, `_cv8`, `_eu11`, `_cv7`, `_4`, `_11d`, `_gb7`, `_5d`, `_2`, `_5`, `_sd7`, `_3`, `_pp8`, `_1`, `_pp3`.
+  - RC: 4986104, 4985928, 4985901, 4987505, 5087018, 4987504, 4987305, 4987304, 4987205, 4987204, 4988410, 4988403, 4988402 (VJ5648N); 5087009, 5087020, 5087023, 5087024, 5087025, 5087026 (VJ5658N).
+  - Escrito por `write2.py` en las notas compartidas (calle_zurbaran/).
+- **Greco 8 (4986104).** Dos piezas: `zur_g8c` (`only` 2, `reach` 1.5, la part2 de dos plantas) va antes que `zur_g8` (`floors` 1, su frente solo a lo largo de la part1).
+- **Av. de Europa 11 (5087009).** `floors` 1 coge también la part3 de dos plantas; se dibuja de dos. Primero puse `brick_pale` y salía anaranjado: ahora `brick_buff`.
+- **Alturas:** g8c 6,2; g8 3,4; 15 6,4; rc2 6,2; g7b 6,2; rc1 6,4; cv8 3,2; eu11 6,6; cv7 3,2; 4 6,2; 11d 6,4; gb7 3,4; 5d 3,4; 2 6,2; 5 3,4; sd7 3,4; 3 6,4; pp8 3,2; 1 6,6; pp3 3,2.
+- **Fuera:** 5087022 (industrial, nada en esta calle) y 5087001 (la parcela grande de Santa Ana).
+- **Horneado.** Uno, avisando a Pretil. Las casas `rui_*`/`zur_*` de antes salen igual. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa 24686c26.
+- **Pruebas:** casas OK (las 20, y otra vez eu11 y 4 tras el retoque); caché OK (3763 casas), aceras OK (12).
+- Hojas `guion/fotos/tanda34/zur_4..6`. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle de Máximo García de la Torre: 33 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `mgt_al22`, los pares `mgt_42`..`mgt_2` (20 entradas) y los impares `mgt_23`..`mgt_1` (13 entradas, con `mgt_11a`). RC 5090013–5090033 (VJ5659S) y 4990902–4990928 (VJ5649S). Escrito por `write.py` en las notas compartidas (calle_maximo/), con su `bloque()` para los adosados.
+- **Los adosados del lado par.** Cada casa del Catastro tiene un cuerpo de una planta, de 1,5 m, delante de las dos plantas: la cochera, con el balcón encima. El frente va en ese cuerpo, salvo del 42 al 30, donde `hs.py` tomó la pared de detrás porque el cuerpo cae en la calzada del mapa (el eje de la calle de OSM va corrido unos 2 m al este en el norte).
+- **El 20.** Frente a mano [[800.96, 100.26], [801.07, 104.54]], el de su cochera (part3).
+- **Aviso del horneado:** `mgt_26(0.8)` y `mgt_28(2.3)` en «runs into the roadway, not grown there». Es el cuerpo de la cochera junto a la calzada, que en el mapa es de 7,5 m (más ancha que la real); en las fotos del juego quedan a ras de sus vecinas. Sin tocar.
+- **Alturas:** 6,2 todas, menos 23 y 15 (6,4), 11A y 11 (6,6) y 1 (6,4).
+- **Horneado.** Dos, avisando a Pretil. Las casas `rui_*` y `zur_*` salen igual. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa b25a196f.
+- **Pruebas:** casas OK (las 33, y otra vez 20, 22, 18, 4 y 2 tras el arreglo); caché OK (3796 casas), aceras OK (12).
+- Hojas `guion/fotos/tanda34/mgt_1..5`. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle del Sol: 26 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `sol_sl2`, `_3`, `_6`, `_8`, `_slu9`, `_7`, `_12`, `_14`, `_9`, `_16`, `_s11`, `_18`, `_13`, `_20`, `_17`, `_22`, `_19`, `_21`, `_23`, `_s25`, `_30`, `_29`, `_mg4`, `_29d`, `_eu73`, `_eu75`.
+  - RC: 4894002–4894011 y 4994804, 4994710, 4994701 (VJ5649S); 4995007–4995026 (VJ5649N).
+  - Escrito por `write.py` en las notas compartidas (calle_sol/).
+- **El 13 (4995010).** Su frente, a mano en la planta baja ([[597.75, -268.18], [609.56, -268.62]]), a ras del de al lado; la planta de arriba lleva `fly=0.9` (el vuelo de las part3 y part6 del Catastro).
+- **Alturas:** 3,4 las de una planta; 6,2–6,4 las de dos; 9,0 las de tres (14, 21 y la casa junto al 23); la nave de Europa 73, 5,5.
+- **Horneado.** Uno, avisando a Pretil. Sin avisos para `sol_*`. Las casas `rui_*`, `zur_*` y `mgt_*` salen igual. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa 4b1ad938.
+- **Pruebas:** casas OK (las 26); caché OK (3822 casas), aceras OK (12).
+- Hojas `guion/fotos/tanda34/sol_1..4`. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle del Levante: 22 entradas (29/11, Claude · Texturas)
+
+- **Qué.** `lev_pr11`, `_pr9`, `_pr7`, `_pr5`, `_pr3`, `_pr1` (Perdiz Roja), `lev_bs9`, `_bs7`, `_bs5`, `_bs3` (Batalla del Salado), `lev_12`, `_sd2`, `_10`, `_s13`, `_6`, `_4`, `_11`, `_9`, `_7`, `_5`, `_st58`, `_3`.
+  - Escrito por `write.py` en las notas compartidas (calle_levante/), con `perdiz()` y `hilera()`.
+- **`"cuts"` en `tools/bake_godot.py`.** Es un bloque nuevo, justo debajo de `WALL_CUTS` (de Pretil, sin tocar).
+  - Lee `"cuts": [[x, z], ...]` de una casa de `calles.json` y parte en dos el muro de esa casa que pasa a menos de 0,4 m del punto. Así cada mitad se esconde o se dibuja por su cuenta.
+  - Hace falta en una hilera escalonada: el costado de la casa adelantada, preguntado entero por su punto medio, salía escondido, y quedaba una rendija abierta al cielo.
+  - El punto es el comienzo del frente de la casa de detrás. Lo llevan `lev_9`, `lev_7`, `lev_5` y `lev_3`, y el horneado imprime «a wall of lev_9 cut in two at …: 1».
+  - Pretil, avisado antes y conforme. Sus WALL_CUTS salen igual.
+- **Correcciones a mano en `casas_calles.gd`** (anotadas en `write.py`): `lev_pr7` lleva `"ciego"`; `lev_bs9` lleva dos líneas `lado` con su cochera blanca.
+- **Alturas:** 6,4 los adosados; 8,4 la hilera de 1988 (tres alturas: el Catastro dice dos, con la cochera medio enterrada); 9,0 el bloque; 3,0–3,4 los patios y las casas de una planta.
+- **Horneado.** Dos, avisando a Pretil. Sin avisos para `lev_*`. Las casas `zur_*`, `rui_*`, `mgt_*` y `sol_*` salen igual. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa 1b3a6e39.
+- **Pruebas:**
+  - casas OK (las 22; otra vez la hilera, y `pr7`, `pr5`, `bs9` y `bs7` tras los arreglos);
+  - caché OK (3844 casas);
+  - aceras-suelos: falta una casilla en «floors to stand people on». Ese escaneo solo mira los sitios `obra`, así que no es del Levante; avisado Pretil.
+- Hojas `guion/fotos/tanda34/lev_1..4`. APROBADA por el usuario el 29/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle de Silos del Toledillo: 30 entradas (29–30/11, Claude · Texturas)
+
+- **Qué.** `sto_50`, `_35`, `_29`, `_27`, `_40`, `_25`, `_21`, `_32`, `_30`, `_17`, `_28`, `_15`, `_26`, `_24`, `_22`, `_20`, `_11`, `_18`, `_9d`, `_16`, `_9`, `_7`, `_14`, `_12`, `_5`, `_10`, `_3`, `_6`, y dos tramos sin parcela, `sto_24b` y `sto_22b` (rc null, fondo 3,5 y 2,5: el horneado descarta piezas de menos de 5 m²). Escrito por `write.py` y `write2.py` en las notas compartidas (calle_silos_toledillo/).
+- **`SPELLING` en `tools/bake_godot.py`.** Es un bloque nuevo, justo debajo de `RENAME`: un diccionario de nombres mal escritos en el mapa de origen. Corrige por nombre, en todos los tramos. Ahora solo tiene «Calle de Solos del Toledillo» → «Calle de Silos del Toledillo» (Catastro: CL SILOS TOLEDILLO; lo pidió el usuario el 29/11). El horneado imprime «streets spelt right: 1 stretches». Pretil, avisado.
+- **Alturas:** 3,0–3,4 las casas de una planta y las naves; 1,4 la tapia del 15; 5,0 el taller del 14; 6,2–6,4 las de dos plantas; 9,0 el 6.
+- **Horneado.** Cuatro, avisando a Pretil: el segundo por el nombre, el tercero y el cuarto por los tramos junto al 22. Sin avisos de `sto_*`, salvo el de siempre en `sto_40`: el frente toca la calzada, que es estrecha. Las casas `zur_*`, `rui_*`, `mgt_*`, `sol_*` y `lev_*` salen igual. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa bafa624f.
+- **Pruebas:** casas OK (las 30; `sto_15`, `sto_22`, `sto_22b` y `sto_24b` otra vez tras los arreglos), caché OK (3874 casas), aceras OK (12).
+- **Pendiente:** el 23, entre el 21 y el 25, sin entrada (ver repaso_casas).
+- Hojas `guion/fotos/tanda34/sto_1..6`. APROBADA por el usuario el 30/11 («Visto bueno y paramos»). Sin commit.
+
+### La Calle de Úrsula Mayorga: 24 entradas (30/11, Claude · Texturas)
+
+- **Qué.** `urs_1`, `_3`, `_5`, `_7` … `_35` (los impares) y `urs_12`, `_10`, `_8`, `_6`, `_4`, `_2`. Escrito por `write.py` en las notas compartidas (calle_ursula/), con `adosado()`.
+- **Los frentes.** El Catastro da como frente solo el porche (4,3 m) de cada adosado; la cochera, al lado, está 2,3 m más atrás. `plot_front()` alarga el frente por su línea hasta los dos extremos de la parcela, y el horneado rellena el hueco de la cochera hasta ahí (FRONT_REACH). Así no quedan rendijas, pero las cocheras van a ras.
+- **`SPELLING`:** nueva entrada «Calle de Úrsula MAyorga» → «Calle de Úrsula Mayorga».
+- **A mano, tras la primera prueba** (anotado en `write.py`): `urs_7` con cuatro huecos en el porche (dos viviendas abajo); `urs_5` con una línea `lado` para su costado al otro tramo; `urs_35` sin el paño melocotón, que tapaba la puerta, y su planta de arriba recolocada.
+- **Alturas:** 6,4 los adosados y el 35; 3,0 la tapia del 5.
+- **Tejados en zigzag, nuevo en `casas.gd`** (pedido por el usuario el 30/11). Dos palabras de alero, `"pinon<"` y `"pinon>"`: el tejado cae a lo largo de la fachada desde su extremo alto, a la izquierda o a la derecha según se mira, y sube 0,22 × el largo del frente sobre `top`.
+  - Estado nuevo: `_gable` y `_rise`, puestos en cada `_from_spec`.
+  - `_roof_at(x, z)` devuelve `_roof_y(z)` salvo con piñón. La usan `_plain` y la triangulación del tejado; con piñón las tejas van a lo largo.
+  - `_gable_top()` corta la fachada a la pendiente y pone el remate de teja, en lugar del alero recto.
+  - Las casas que no lo usan salen exactamente igual: es el mismo cálculo. Por la regla nueva de pruebas no se sacaron huellas de antes y después; solo la comprobación de la caché.
+  - Lo llevan los 22 adosados de `urs_*`, alto del lado del porche. Avisado Sistemas, que tocó casas.gd a la vez (los pies de las casas en cuesta, otras líneas).
+  - Tras los piñones: casas OK (las 24), caché OK (el mismo pueblo construido, guardado y leído; huella de las casas 3471640057, 3898).
+- **La doble fachada de las cocheras** (el usuario, 30/11, en el 2). El hueco de cada cochera, de 2,1 a 2,8 m detrás del frente, pasaba de FRONT_SURE y el horneado lo dejaba («left alone (review)»): la pared del cuerpo de detrás se dibujaba como una segunda fachada. Ahora los 22 adosados llevan `"fill"` en `calles.json`, sacado del Catastro (`scratchpad/urs/fill.py`): del final del porche al final de la parcela, hasta 0,15 m más allá de la pared de detrás. Un horneado más: solo cambian esas 22 casas y los contornos de sus dos manzanas; `veterinario`, `sorpasso` y las 11 `aceras`, igual. Mapa baf75dd4.
+- **Horneado.** Uno, avisando a Pretil. Sin avisos de `urs_*`. Las casas `zur_*`, `rui_*`, `mgt_*`, `sol_*`, `lev_*` y `sto_*` salen igual. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa 273683b7.
+- **Pruebas:** casas OK (las 24; el 7, el 5 y el 35 otra vez tras los arreglos), caché OK (3898 casas). En aceras-suelos sobran 3 casillas en «floors to stand people on». Esa comprobación solo mira los sitios hechos a mano (ObraS), así que no es de esta calle; avisado Pretil.
+- Hojas `guion/fotos/tanda34/urs_1..4`. APROBADA por el usuario el 30/11 («Visto bueno y siguiente»). Sin commit.
+- **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### 29/11 · Sistemas (Claude): el tenis del campo nuevo y El Cuartos (sin publicar)
+
+Luis: «mover a el Cuartos al principio de la grada en vez de tan al final, más cerca de la puerta del polideportivo. Donde está ahora está muy escondido. También pondría un par de NPCs jugando al tenis en una de las pistas, que sean Solterón y Futuro Divorciado y hablen de los tópicos por los que juegan al tenis según su situación».
+
+- **El Cuartos:** `apuestas.gd` `SPOT` a (-34,2; 33,0), la punta sur del paseo ante la grada.
+- **`tenis.gd`** (nuevo, de Sistemas): los dos, con `_make_npc` (ids `solteron`, `divorciado`), en `state = "busy"` mientras juegan (game.gd los deja; los mueve este script). En la pista de c = -2 de `camponuevo.gd` `_east` (u 53,8), fondos a ±11,6 m. `HOURS` 9–21. Ganchos en `game.gd`: preload, `var tenis`, `setup` tras las apuestas, `talk` tras la de El Cuartos, `tick` tras el suyo.
+- **Textos (`loc.gd`):** `n_solteron`, `n_divorciado`, `solteron`, `divorciado` (cinco charlas cada uno), `tenis_charla` (seis intercambios entre ellos, cada línea con «S|» o «D|» delante) y sus `firma_si_`/`firma_no_`. La frase de Luis va tal cual: «Tuve un susto hace un año y ahora hago tenis tres veces a la semana. Ya casi no me drogo».
+- **Pretil** abrió el paso en `plano` (puerta del muro INNER y de la malla en v = 0; redes sólidas). Sitio para hablarles desde fuera de la pista: (u 46,6; v -2,0).
+- **Otros:** `gacha.gd` `FIGURES` + los dos (43); `guion/relaciones.json` y `.html` con sus fotos.
+- **Pruebas:** `tenis` 13/13 (nueva, `_tenis_checks`, modo `--tenis`, fuera de la completa), `palabros` 3/3. No he pasado la completa. Aspecto y frases APROBADOS por Luis el 29/11 («Me encantan los aspectos y las frases»); el horario (9–21) es mío.

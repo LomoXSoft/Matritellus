@@ -1,0 +1,124 @@
+{
+ "rc": "4688011VJ5648N",
+ "record": {
+  "address": "CL SILOS TOLEDILLO 23 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Residencial",
+  "built_m2": "22",
+  "year": "1978",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "",
+    "m2": "22"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4688011VJ5648N_part1",
+   "floors": 0,
+   "below": 0,
+   "area": 43.5,
+   "ring": [
+    [
+     443.43,
+     368.11
+    ],
+    [
+     448.48,
+     370.66
+    ],
+    [
+     445.75,
+     377.96
+    ],
+    [
+     440.75,
+     375.34
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      443.43,
+      368.11
+     ],
+     "b": [
+      448.48,
+      370.66
+     ],
+     "len": 5.66,
+     "out": [
+      0.451,
+      -0.893
+     ],
+     "street": "Calle de Solos del Toledillo",
+     "to_centre": 6.0
+    },
+    {
+     "a": [
+      448.48,
+      370.66
+     ],
+     "b": [
+      445.75,
+      377.96
+     ],
+     "len": 7.79,
+     "out": [
+      0.937,
+      0.35
+     ],
+     "street": "Calle de Solos del Toledillo",
+     "to_centre": 3.16
+    },
+    {
+     "a": [
+      445.75,
+      377.96
+     ],
+     "b": [
+      440.75,
+      375.34
+     ],
+     "len": 5.64,
+     "out": [
+      -0.464,
+      0.886
+     ],
+     "street": "Calle de Solos del Toledillo",
+     "to_centre": 5.93
+    },
+    {
+     "a": [
+      440.75,
+      375.34
+     ],
+     "b": [
+      443.43,
+      368.11
+     ],
+     "len": 7.71,
+     "out": [
+      -0.938,
+      -0.348
+     ],
+     "street": "",
+     "to_centre": 8.77
+    }
+   ],
+   "ground": [
+    -6.84,
+    -6.41
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 431.7547989056133,
+  "z0": 359.1068682061279,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

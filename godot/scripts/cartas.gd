@@ -163,6 +163,12 @@ func _shifts() -> void:
 		if not is_instance_valid(n):
 			continue
 		var out: bool = id == duty
+		if not out and co != null and G.paseos.take(n, co.door):
+			continue                         # (off duty, by day: out for a walk round Correa, paseos.gd)
+		if out and G.paseos.out(n):
+			if not G.paseos.back(n):
+				continue                     # (on duty now, but seen on the walk: to the window later)
+			n.away = true
 		if n.away == out:                    # (out of the shop: like the children going home, ninos.gd)
 			n.away = not out
 			n.visible = out

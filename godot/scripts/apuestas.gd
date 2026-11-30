@@ -29,7 +29,7 @@ const Parts = preload("res://scripts/parts.gd")
 # moustache and the neck brace from the crash are mine, not approved)
 const LOOK := {"top": 4, "shirt": 0x6e1f2e, "skin": 0xeab48a, "hair": 0xd9d9de, "hair_style": 40, "brows": 1, "eyes": 2,
 	"face": 1, "build": 1.08, "scale": 0.96, "shoes": 0xf1f1ec, "glasses": 2}
-const SPOT := Vector2(-34.2, -18.5)      # where he stands, in the ground's frame: on the walk before the stand, between two of its stairs, by the rail
+const SPOT := Vector2(-34.2, 33.0)       # where he stands, in the ground's frame: on the walk before the stand, at its south end, the nearest to the gate you come in by (the user, 29 Nov 2026: «al principio de la grada en vez de tan al final, más cerca de la puerta del polideportivo»; it was v -18.5)
 const MAX_BET := 500
 const AMOUNTS := [10, 20, 50, 100, 200, 500]
 const EVERY_H := 24.0
@@ -203,7 +203,7 @@ func tick(dt: float) -> void:
 			and now_h() - float(G.stats["koke_done_h"]) >= 1.0 and not G.llamadas.pending("koke") \
 			and (G.phone_call == null or String(G.phone_call.get("npc", "")) != "koke") and now_h() >= float(data().get("try", -1.0)):
 		data()["try"] = now_h() + 1.0
-		G.llamadas.ring({"npc": "koke", "lines": "koke_cuartos", "plain": true, "after": on_koke_call})
+		G.llamadas.ring({"npc": "koke", "lines": "koke_cuartos", "plain": true, "free_hands": true, "after": on_koke_call})
 
 # ---------------- face to face ----------------
 func talk(who) -> bool:

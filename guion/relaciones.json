@@ -742,7 +742,7 @@
     7
    ],
    "role": "Un jubilado que se gasta la pensión en apuestas. Era el taxista de Koke antes que tú: el que se estampó con el taxi contra la fachada del colegio. Ha salido del coma, con collarín. Koke cree que se la pegó aposta para cobrar el seguro y fundírselo en farlopa o en apuestas: «ese apuesta hasta en el fútbol alevín». Lo de «cuartos» es el dinero, como se dice en La Mancha.",
-   "where": "En el campo de fútbol nuevo, junto a la valla de la grada, de 10:00 a 23:00, viendo jugar a los del pueblo con el público animando e insultando.",
+   "where": "En el campo de fútbol nuevo, al principio de la grada, junto a la valla, en el lado de la puerta que da al Polideportivo, de 10:00 a 23:00, viendo jugar a los del pueblo con el público animando e insultando.",
    "notes": "Personaje del usuario, 28/11/2026 (Sistemas). Aparece cuando Koke te llama tras tu primer turno de taxi (si esa llamada se pierde, Koke vuelve a llamar cada hora con lo de El Cuartos). Abre el minijuego de las apuestas: Madridejos contra un pueblo de Castilla-La Mancha (10 % Consuegra, 10 % Camuñas, 5 % Tomelloso, 5 % Puerto Lápice, 5 % Villafranca de los Caballeros, 5 % Urda, 5 % Puertollano, 5 % Almagro y el 50 % restante cualquiera de la lista), cuotas según la población, hasta 500 €, un partido cada 24 horas de juego; el primero, contra Consuegra, al 50 % y a x1,50. Él pierde siempre y siempre tiene excusa. No es la misión marcada por defecto: hay que elegirlo en el mapa. Aspecto: viejo, con entradas y gafas (el usuario, 28/11/2026); el pelo canoso, el bigote, el chándal granate, el collarín y el boleto en la mano son de Sistemas. Visto bueno de Luis el 28/11/2026, a él y a las apuestas. Cuando vuelve a haber partido, su cara vuelve a salir en el minimapa."
   },
   {
@@ -768,6 +768,54 @@
    "role": "El cocker spaniel de la Clínica Veterinaria Matritellus. Recibe en el mostrador, apoyado en él como si trabajase allí. No habla: ladra.",
    "where": "Dentro de la clínica (calle Arroyuelo Medio), en el mostrador, en horas de apertura.",
    "notes": "Nombre del usuario, 29/11/2026 (Sistemas): «que salude ladrando al pulsar el botón de acción, da +5 de confianza y una galleta otros 5, limitado a una vez al día. Le llamaremos Rodolfo». Su confianza sale en la última página de la Agenda como la de un vecino. El modelo y el interior son de Pretil."
+  },
+  {
+   "id": "solteron",
+   "name": "Solterón",
+   "foto": true,
+   "pos": [
+    3,
+    6
+   ],
+   "role": "Cuarenta y tantos, sin compromiso y orgulloso de ello. Juega al tenis tres veces a la semana desde que tuvo un susto hace un año: «ya casi no me drogo». Mente ocupá, y «¿pa qué quiero yo mujeres teniendo el tenis?».",
+   "where": "En la pista de tenis junto a la puerta del muro del campo nuevo, de 9:00 a 21:00, peloteando con el Futuro Divorciado.",
+   "notes": "Pedido por el usuario el 29/11/2026, con su nombre y sus temas (Sistemas, tenis.gd). El aspecto (polo blanco, cinta roja, cadena de oro, barba de tres días) es de Sistemas, sin aprobar. Tiene figura en las máquinas de bolas."
+  },
+  {
+   "id": "divorciado",
+   "name": "Futuro Divorciado",
+   "foto": true,
+   "pos": [
+    4,
+    6
+   ],
+   "role": "Casado, de momento. Juega al tenis pa no tener que hablar con su mujer en casa: aquí nadie le grita, y sobre todo, la tranquilidad. El abogao le ha dicho que no firme ná hasta después del verano.",
+   "where": "En la pista de tenis junto a la puerta del muro del campo nuevo, de 9:00 a 21:00, peloteando con el Solterón.",
+   "notes": "Pedido por el usuario el 29/11/2026, con su nombre y sus temas (Sistemas, tenis.gd). El aspecto (calvo por arriba y con canas, bigote, polo azul claro, gorra blanca) es de Sistemas, sin aprobar. Su mujer solo se nombra. Tiene figura en las máquinas de bolas."
+  },
+  {
+   "id": "vasile",
+   "name": "Vasile Ciobanu, «El Rumano»",
+   "foto": true,
+   "pos": [
+    2,
+    3
+   ],
+   "role": "Vagabundo rumano de 72 años, con coleta. Huyó de la Rumanía de Ceaușescu en 1975 camino de Madrid, se emborrachó, se cayó en un remolque de melones y despertó en Madridejos la semana que murió Franco; y aquí se quedó. Alcohólico, habla en infinitivo y de sí mismo en tercera persona, con alguna maldición en rumano. Cuenta historias de las dos dictaduras que casi siempre acaban con él borracho y dormido en algún sitio.",
+   "where": "Siempre dando vueltas sin rumbo por el casco, y de vez en cuando a un parque o una iglesia. De 23:00 a 7:00 duerme en el banco más cercano; si llueve, en un portal.",
+   "notes": "Personaje del usuario, 29/11/2026 (Sistemas, vasile.gd). Sin misiones. La primera vez se presenta y te pide destruir el comunismo o un brick de vino: acaba en el vino. Un pack de Don Sifón (8 €, en los supermercados, los chinos y el MaxiPrecio) al día: +10 de confianza. Aspecto de Sistemas, aprobado por el usuario el 29/11/2026."
+  },
+  {
+   "id": "rufiano",
+   "name": "Rufiano El Cupones",
+   "foto": true,
+   "pos": [
+    4,
+    3
+   ],
+   "role": "Cincuenta años, pelo negro y cara cansada: el vendedor de cupones del quiosco de «la DOCE». Te habla con desgana de la vida y del trabajo: treinta años vendiendo la suerte y a él no le ha tocado ni el reintegro; su mujer se fue con uno al que le tocó la primitiva y ahora vive con el gato.",
+   "where": "Dentro del quiosco de la DOCE, delante del Ahorros Rurales de la Calle Real (esquina con Teniente Infante): de lunes a sábado de 9:30 a 14:00 y de 17:30 a 21:00. Se le habla desde el mostrador.",
+   "notes": "Pedido por el usuario el 29/11/2026 a través de Pretil («Señor de 50 años, pelo negro, cara cansada, y vendedor de cupones. Te habla con desgana de la vida y del trabajo»). Quiosco de Pretil (real_banco.gd), figura de Sistemas (rufiano.gd). Sin misiones. El horario y el aspecto (rebeca gris, ojeras, barba de un día) son de Sistemas, pendientes de aprobar."
   }
  ],
  "links": [
@@ -1250,6 +1298,38 @@
    "label": "no hay billetes",
    "detail": "Le preguntas por un bus y te dice que los han quitao tós: o conduces, o compartes coche, o te jodes.",
    "source": "taquillera_line"
+  },
+  {
+   "a": "solteron",
+   "b": "divorciado",
+   "kind": "trato",
+   "label": "compañeros de tenis",
+   "detail": "Pelotean juntos en el campo nuevo y se cuentan sus cosas entre punto y punto: el uno huye de casa y el otro de lo que hacía antes.",
+   "source": "tenis_charla"
+  },
+  {
+   "a": "vasile",
+   "b": "anselmo",
+   "kind": "trato",
+   "label": "le pide dinero, comida y vino",
+   "detail": "Vasile: «Vasile pedir dinero pa comida. Don Anselmo dar bocadillo. Vasile pedir dinero pa vino. Don Anselmo dar sermón». Y un día probó el vino de misa y despertó en el confesionario.",
+   "source": "vasile"
+  },
+  {
+   "a": "vasile",
+   "b": "chino",
+   "kind": "negocio",
+   "label": "le vende su Don Sifón",
+   "detail": "Vasile: «Los chinos ser amigos de Vasile. Vender Don Sifón y no preguntar la hora». Una noche discutieron qué comunismo era peor y él despertó en la puerta, tapado con una manta de Hello Kitty.",
+   "source": "vasile"
+  },
+  {
+   "a": "rufiano",
+   "b": "vasile",
+   "kind": "trato",
+   "label": "le fía cupones",
+   "detail": "Rufiano: «El Rumano, el Vasile, viene tós los días a pedirme un cupón fiao. Dice que cuando le toque me invita a un brick. […] es más gafe que yo».",
+   "source": "rufiano"
   }
  ],
  "cabos": [
@@ -1261,6 +1341,7 @@
   "Los hijos de la Tomasa y el chino del Arroyuelo no tienen nombre.",
   "Los dos hijos de la Pili (treinta años, siguen en casa) y la Laura la mamporrera, que se murió ayer, hija de José Julián el mamporrero, solo se nombran.",
   "Xandro aparece cuando acabas el primer turno del taxi de Koke, pero ninguno de los dos nombra al otro: no se sabe qué trato tienen. Tampoco dice quién le ha dado tu número.",
-  "Los González de la Ruz, los de la almazara, solo se nombran (el Ecoletas culpa a sus humos de que los viejos «estén cayendo como moscas»)."
+  "Los González de la Ruz, los de la almazara, solo se nombran (el Ecoletas culpa a sus humos de que los viejos «estén cayendo como moscas»).",
+  "Los dueños de bares de Madridejos (la Rize y los que vengan) no quieren a Vasile: bebe mucho y paga poco, y en la Rize lo echaron por sacar su brick. Cuando haya dueños con nombre, enlazarlos con él."
  ]
 }

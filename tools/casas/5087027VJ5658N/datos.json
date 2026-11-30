@@ -1,0 +1,117 @@
+{
+ "rc": "5087027VJ5658N",
+ "record": {
+  "address": "CL RUISEÑOR 1 Suelo 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Obras de urbanización y jardineria, suelos sin edificar",
+  "built_m2": "",
+  "year": "",
+  "units": [],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "5087027VJ5658N_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 12.5,
+   "ring": [
+    [
+     781.29,
+     264.44
+    ],
+    [
+     783.44,
+     260.2
+    ],
+    [
+     785.79,
+     261.39
+    ],
+    [
+     783.64,
+     265.62
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      781.29,
+      264.44
+     ],
+     "b": [
+      783.44,
+      260.2
+     ],
+     "len": 4.75,
+     "out": [
+      -0.892,
+      -0.452
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 3.5
+    },
+    {
+     "a": [
+      783.44,
+      260.2
+     ],
+     "b": [
+      785.79,
+      261.39
+     ],
+     "len": 2.63,
+     "out": [
+      0.452,
+      -0.892
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 4.93
+    },
+    {
+     "a": [
+      785.79,
+      261.39
+     ],
+     "b": [
+      783.64,
+      265.62
+     ],
+     "len": 4.75,
+     "out": [
+      0.891,
+      0.453
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 6.13
+    },
+    {
+     "a": [
+      783.64,
+      265.62
+     ],
+     "b": [
+      781.29,
+      264.44
+     ],
+     "len": 2.63,
+     "out": [
+      -0.449,
+      0.894
+     ],
+     "street": "Calle del Ruiseñor",
+     "to_centre": 4.7
+    }
+   ],
+   "ground": [
+    -6.0,
+    -5.84
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 772.2881987416098,
+  "z0": 251.2024874511347,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

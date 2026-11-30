@@ -107,7 +107,7 @@ func tick(dt: float) -> void:
 	var calm: bool = (G.phase == "free" or (G.phase == "play" and not G.in_mission())) and G.dlg == null and not G.cine_lock
 	if not met() and not bool(G.stats.get("eco_called", false)) and not _rung and calm and now_h() >= float(G.stats["eco_seen"]) + CALL_AFTER_H:
 		_rung = true
-		G.llamadas.ring({"npc": "ecoletas", "lines": "eco_call", "plain": true, "valid": func(): return not met(), "after": _called})
+		G.llamadas.ring({"npc": "ecoletas", "lines": "eco_call", "plain": true, "free_hands": true, "valid": func(): return not met(), "after": _called})
 	# the errand taken and not finished, with the slot free again (a game loaded, or the story had it dropped): on it goes
 	if bool(G.stats.get("eco_on", false)) and not done() and G.side == null and calm and not G.in_mission():
 		G.side = {"id": "eco", "stage": "back" if masks() >= NEED else "masks"}

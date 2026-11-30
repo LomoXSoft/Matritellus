@@ -150,12 +150,15 @@ func _sync_presence(force := false) -> void:
 	var day: bool = float(G.clock) >= 8.0 and float(G.clock) < 22.0
 	var want := met() and (st == "fetch" or st == "give" or day)       # (with her errand under way she waits at home, any hour)
 	if not want:
+		if met() and not force and G.paseos.take(n, _house(), false):
+			_chasing = false
+			return                               # (night: out for a walk round her street, paseos.gd)
 		if not n.away and (force or not G.sees(n.p)):
 			n.away = true
 			n.visible = false
 			_chasing = false
 		return
-	if n.away:
+	if n.away or G.paseos.back(n):
 		var at: Vector2
 		if st == "fetch" or st == "give":
 			at = _house()

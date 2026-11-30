@@ -1357,7 +1357,7 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 - **Para revisar:** el horneado dice que el frente del 1 mete 2,9 m² en la calzada (esquina con Magallanes), sin crecer.
 - **Hojas:** `fotos/tanda34/sag_1` a `_3`.
 
-## La Calle de San Agustín, tramo sur (29/11, sin aprobar)
+## La Calle de San Agustín, tramo sur (29/11, APROBADA 29/11)
 
 - **Hecho:** de las esquinas de la Calle de la Salud y la del Olvido hacia el sur, hasta la 37 y la 32. La 32 linda con el solar de la plaza de toros. Desde Street View 2024 y las fotos del Catastro.
   - Lado este: 21, 23, «25», 27, «29», «31», la esquina de Santa Teresa 1, 33, 35 y 37.
@@ -1388,4 +1388,257 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
   - la persiana del 16 se ha puesto como persiana;
   - el ocre del 32 se ha bajado de tono.
 - **Sin dibujar:** las piedras del 31; los balconcillos y la baranda de la azotea de Santa Teresa 1; los paneles blancos y los piñones del tejado del 35; el mirador de la esquina del 30; la losa entre plantas del 22. Los balcones de la esquina del 25 van salientes en lugar de metidos. El extremo sur del 20 no se veía bien.
-- **Pendiente:** la punta sur de la calle (cuatro solares más allá del 37 y de la plaza de toros).
+- **Punta sur:** hecha el 29/11 (el 41 y las dos esquinas de San Fernando; sección siguiente).
+
+## La punta sur de San Agustín y la Travesía del Suspiro (29/11, APROBADA 29/11)
+
+- **Hecho:** desde Street View (2024 en San Agustín; en la travesía solo hay marzo de 2013) y las fotos del Catastro.
+  - Punta sur de San Agustín: el 41, en la esquina de Vista Alegre, y las dos esquinas de San Fernando.
+  - Travesía del Suspiro: la fila de 1986, impares del 1 al 15 y pares del 2 al 16.
+- **Casas:**
+  - el 41: la tapia blanca de un patio con machones ocres y una puerta gris, con dos pintadas (en el juego, firmas de peña);
+  - la esquina de San Fernando 2: el bar amarillo con su cristalera bajo un rótulo que dice solo CAFÉ, y toldos verdes arriba;
+  - la esquina de San Fernando 1: el testero crema ciego sobre un zócalo ocre alto;
+  - la travesía: todas iguales. Abajo, blanco con reja, porche y cochera roja de chapa. Arriba, ladrillo marrón con balcón de baranda roja bajo una losa blanca, y ventana. Los pares van en espejo.
+  - Variantes de la travesía:
+    - el 13, ocre entero;
+    - el 10 y el 11, cochera de madera;
+    - el 7, zócalo azul gris;
+    - el 16, cancela negra;
+    - el 4, 8, 14 y 15, zócalo de piedra.
+- **Sin dibujar:**
+  - la casa amarilla con torrecilla de detrás de la tapia del 41;
+  - la caja acristalada del bar en la acera;
+  - el anexo con celosía de San Fernando 1;
+  - en la travesía, los machones de ladrillo a los lados de cada balcón.
+  - La losa blanca de los balcones va a la altura del balcón, no en el alero.
+
+## La Calle del Suspiro, de la Travesía a Santa Ana (29/11, APROBADA 29/11)
+
+- **Hecho:** desde Street View 2024 y las fotos del Catastro.
+  - Lado oeste: 37, 28, 22, 16, 14B, el costado de Paz 9, 10 y 8.
+  - Lado este: 23, 15, 13, 11, «9» y 5, y «3» en la esquina de Santa Ana.
+  - Los números entre comillas no tienen dirección en el Catastro y son supuestos.
+- **Casas:**
+  - el 37: tapia vieja con reja y un trozo de bloque gris;
+  - el 28: frente crema con portón verde;
+  - el 22: tres plantas salmón con cochera blanca;
+  - el 16: naranja con logia arriba y cochera de madera;
+  - el 14B: ladrillo rojo con dos cocheras y toldo;
+  - Paz 9: pared ciega crema;
+  - el 10: ladrillo con dos rejas grandes;
+  - el 23: nave gris;
+  - el 8: ladrillo claro de una planta con rejas;
+  - el 15: caja blanca nueva;
+  - el 13: casa vieja ocre de una planta;
+  - el 11: revoco tostado;
+  - el 9: bloque de ladrillo naranja de tres plantas con balcones curvos y la tienda de la esquina (el rótulo dice solo ALIMENTACIÓN);
+  - el 5 y el 3: blancos reformados con persianas enrollables.
+- **Sin dibujar:**
+  - el remate de teja curvo del 9 y su esquina redonda;
+  - los piñones de Paz 9;
+  - las buhardillas de la casa de al lado del 22, que no es de esta tanda;
+  - el piso alto de la parte norte del 13.
+- **Fuera:** el Cristo del Prado (de Pretil) y los tres cobertizos sin planta (26, 14 y 21).
+
+## La Calle del Ruiseñor, mitad norte (29/11, APROBADA 29/11)
+
+- **Hecho:** desde Street View 2024 y las fotos del Catastro, del campo a la Calle de la Salud.
+  - Pares: la fila de 1987 (6, 8, 10, 12 y 14), 18, 20, 22, 24, 26 y 28.
+  - Impares: las esquinas de Pablo Picasso 1, Salvador Dalí 1 y 2, Guzmán el Bueno 1 y Salud 27, y un solar sin dirección con su caseta de contadores.
+- **Casas:**
+  - la fila: dos plantas sobre cochera de madera medio hundida, escalera con contrahuellas de azulejo hasta la puerta y zócalo de piedra; colores crema, rosa, blanco y crema;
+  - el 18: ladrillo de una planta;
+  - el 20: blanco abajo y ladrillo arriba;
+  - el 22, el 24 y el 26: casas viejas crema bajo alero de teja, con contraventanas verdes y puertas de cortina;
+  - el 28: ladrillo rojo sobre piedra;
+  - las esquinas: Picasso 1, tapia blanca; Dalí 1, tapia rosa con portón verde; Dalí 2, testero blanco; Guzmán el Bueno, beige sobre piedra; Salud 27, blanco de dos plantas.
+- **Quitado tras la primera hoja:** el costado de Salud 25. Era una pared 9 m detrás de la calle, tapada por sus vecinas, y la cámara salía dentro de un tejado.
+- **Sin dibujar:**
+  - los porches con cancela de la fila (la escalera sube por fuera hasta la puerta);
+  - la tapia larga del solar.
+  - Las cocheras de madera salen más anaranjadas que en la foto: el color de la madera manda sobre el tinte.
+- **Fuera:** el solar de Pablo Picasso 2 y 5087001, los dos sin edificar.
+- **Pendiente:** la mitad sur (unas 30 parcelas, de la Salud a San Agustín).
+## La Calle del Ruiseñor, mitad sur, primera parte (29/11, APROBADA 29/11)
+
+- **Hecho:** desde Street View 2024 y las fotos del Catastro, de la Calle de la Salud al 48.
+  - Pares: 34, 36, 38, 40, el 40 nuevo, 42, 44, 46 y 48.
+  - Impares: 7, 13 y 15.
+  - Esquinas y costados: el costado de una casa de la Salud, las dos esquinas de Carlos V, el costado de la esquina del Carmen, la esquina del Greco y las dos de Velázquez.
+- **Casas:**
+  - el 7: blanco sobre zócalo negro, una parte de dos plantas y otra baja (dos piezas);
+  - el 34 y el 42: almacenes con puertas de madera;
+  - el 36: casa de ladrillo rojo de dos plantas con balcones y, al lado, la tapia ocre del corral (dos piezas);
+  - el 38: casa vieja blanca y larga con contraventanas verdes;
+  - el 40: tapia blanca con portón verde (de la foto del Catastro: en Street View es una tapia baja blanca);
+  - el 40 nuevo: casa blanca de 2026 con un paño de madera; Street View aún enseña el solar, así que sale de la foto del Catastro;
+  - el 46: dos plantas en naranja con marcos crema;
+  - el 13, el 15, el 44 y el 48: casas de una planta, blancas o beige, con rejas;
+  - las esquinas: Carlos V, blanca con machón de ladrillo y crema abajo con ladrillo arriba; el Greco, crema entre machones; Velázquez, crema y beige sobre piedra.
+- **Sin dibujar:**
+  - los paños de piedra y ladrillo del costado del Carmen (sale melocotón liso);
+  - el tejadillo de chapa de la terraza de la esquina de Velázquez;
+  - el cuarto de arriba de la otra esquina de Velázquez.
+- **Pendiente:** la segunda parte, del 48 a San Agustín (11 parcelas, una grande de tres plantas).
+
+## La Calle del Ruiseñor, mitad sur, segunda parte (29/11, APROBADA 29/11)
+
+- **Hecho:** desde Street View 2024 y las fotos del Catastro, del 48 al final, en la Calle de Vista Alegre. Con esto la calle queda entera.
+  - Pares: 50 y 52.
+  - Impares: 17, 19 y 21.
+  - Esquinas y costados: el costado de San Fernando 23, el de San Fernando 20 y la esquina de Vista Alegre.
+  - La travesía: el 17 y el 14.
+  - El bloque de pisos sin dirección, en tres trozos.
+- **Casas:**
+  - el 50: blanca, con escalera de hierro por fuera hasta una galería de dos arcos;
+  - el 52: tres plantas de ladrillo amarillo con una cochera grande y balcones;
+  - el 17: beige sobre piedra, con marcos de ladrillo y una cancela gris;
+  - el 19: almacén de bloques grises;
+  - el 21: ladrillo naranja con cochera verde y balcón corrido;
+  - los costados de San Fernando: rosa pálido y blanco, con rejas;
+  - la travesía y Vista Alegre: casas de 1989 crema y rosadas con rejas de arco;
+  - el bloque: tres plantas sobre semisótano, naranja con recuadros crema y rejas abajo.
+- **Arreglos tras la primera prueba:**
+  - Los recuadros crema del bloque tapaban sus ventanas. Ahora son marcos anchos.
+  - El 21 salía 3 m metido detrás de un saliente, como lo dibuja el Catastro. Street View lo enseña a ras del 19, así que el frente va a ras.
+  - El trocito del escalón del bloque dejaba un hueco al quitarlo. Ahora va con el trozo del centro.
+- **Sin dibujar:**
+  - las escaleritas de hierro de los portales y la rampa al garaje del bloque;
+  - la planta de arriba del 17, que va metida;
+  - la barandilla del patio del 50.
+- **Fuera de esta calle:** los frentes del bloque a Zurbarán y Vista Alegre, y la otra casa del 21 en Zurbarán, siguen genéricos (van con Zurbarán).
+
+## La Calle de Zurbarán, mitad sur (29/11, APROBADA 29/11)
+
+- **Hecho:** desde Street View 2024 y las fotos del Catastro, de la Calle de Vista Alegre a la de Goya.
+  - Impares: 45, 41, 39, 37, 35, 33, 27, 29, 25, 21 y 19.
+  - Pares: 12, el costado de Goya 7, 8 y 6.
+  - Lo que da a esta calle de las parcelas del Ruiseñor: el testero del bloque de pisos, su caseta pintarrajeada y la otra casa de Ruiseñor 21.
+- **Casas:**
+  - la esquina de Vista Alegre: crema sobre zócalo salmón;
+  - el 41: ladrillo con portón marrón;
+  - el 39 y el 37: almacenes blanco y ocre;
+  - el 35: casa nueva gris con un cajón marrón arriba;
+  - el 33: ladrillo con portal de arco;
+  - el 27 y el 29: la casa grande de ladrillo oscuro de la esquina de Rafael Alberti, con paños de pavés;
+  - el 25: amarilla con marcos marrones y toldos;
+  - el 21: salmón con un paño de piedra;
+  - el 19: ladrillo de una planta;
+  - el 12: tapia de bloques con portón;
+  - Goya 7 y el 8: tapia y casa beige;
+  - el 6: blanca entre machones de ladrillo.
+- **Arreglo:** el 37 estaba medio metro metido respecto a sus vecinas; ahora va a ras, como en la foto.
+- **Sin dibujar:**
+  - la esquina redonda y la valla de madera del 27;
+  - las plantas de arriba metidas de Goya 7 y del 8.
+- **Fuera:** 5084001 (hoja VJ5658S), la parcela grande del final de la calle.
+- **Hecho después:** la mitad norte, abajo.
+
+## La Calle de Zurbarán, mitad norte (29/11, APROBADA 29/11)
+
+- **Hecho:** desde Street View 2024 y las fotos del Catastro, de la Calle de Goya a la de Santa Ana.
+  - Impares: 15, 11D, 5D, 5, 3 y 1.
+  - Pares: 4 y 2.
+  - Las esquinas y costados que dan a esta calle: Greco 8 y 7, Rosalía de Castro 2 y 1, Carlos V 8 y 7, el costado de los pisos de la Avenida de Europa 11, Guzmán el Bueno 7, Salvador Dalí 7, Pablo Picasso 8 y 3.
+- **Casas:**
+  - Greco 8: blanca, una parte de dos plantas y otra de una (van en dos piezas);
+  - el 15: ladrillo con cuadros blancos y dos balcones;
+  - Rosalía de Castro: la esquina salmón y la de ladrillo con su zócalo de piedra;
+  - Greco 7: blanca de dos plantas sobre zócalo ocre;
+  - Carlos V 8 y 7: blanca entre machones de ladrillo, y tapia blanca y gris;
+  - Av. de Europa 11: pisos de ladrillo claro con soportales y balconcitos (35 m);
+  - el 4: ocre abajo y blanca arriba, con terraza;
+  - el 11D: ladrillo rojo con ventanales;
+  - Guzmán el Bueno 7: roja de una planta con rejas de remate;
+  - el 5D y el 5: almacenes de tapia vieja, puerta pintarrajeada y portón verde;
+  - el 2: blanca reformada con marcos grises;
+  - Salvador Dalí 7: crema entre machones;
+  - el 3: ladrillo con cochera clara;
+  - Pablo Picasso 8 y 3: blancas con marcos de terracota y de gris;
+  - el 1: pisos de ladrillo con balcón corrido y una tienda con toldo amarillo.
+- **Sin dibujar:**
+  - el letrero de la tienda del 1 (regla: nada de nombres de negocio);
+  - la terraza con toldo de Greco 7, la esquina redonda de Rosalía de Castro 1;
+  - las plantas de arriba metidas de Guzmán el Bueno 7 y Salvador Dalí 7.
+- **Dudas para mirar en la hoja:** el ladrillo de Av. de Europa 11 sale algo más tostado que en la foto; Rosalía de Castro 1 queda 0,8 m por delante de los pisos (así viene del Catastro).
+- **Fuera:** 5087022 (nave sin nada en esta calle) y 5087001 (la parcela grande de Santa Ana).
+
+## La Calle de Máximo García de la Torre (29/11, APROBADA 29/11)
+
+- **Hecho:** la calle entera, desde Street View 2024: una urbanización de adosados de 1996 a 2001.
+  - Pares, del 42 al 2, y el costado de Alegría 22: cada casa es un bloque de dos plantas con la cochera abajo y un balcón arriba, bajo un alero hondo de canecillos de madera; algunas con toldo de rayas. Blancas casi todas; crema el 42 y el 26, ocre el 24 y salmón el 4 y el 2. El 8 y el 6 llevan una galería de dos huecos.
+  - Impares, del 23 al 1: casas más anchas, cada una a su aire. Porches de arco con verja bajo tejadillo (21, 17, 15, 13, 9, 3), el 11 y el 11A rosas con cochera blanca y escaparate, y el 1 largo y color melocotón, con puerta de arco y toldillos.
+- **Sin dibujar:** los porches de arco con verja y tejadillo que hay entre los bloques de los pares. Ahí sale la pared lisa de la casa, que en la foto está metida detrás del porche.
+- **Arreglo:** el frente del 20 iba 3,5 m metido (la pared de atrás); ahora va en su cochera, a ras del 22 y del 18.
+- **Fuera:** Alegría 21 y el 44 (nada de ellas en esta calle) y Alegría 24 (solar).
+
+## La Calle del Sol (29/11, APROBADA 29/11)
+
+- **Hecho:** la calle entera, desde Street View 2024.
+  - Impares: 3, 7, 9, la casa sin número junto al 13, 13, 17, 19, 21, 23, la casa sin número junto al 23, 29 y 29D, y el costado de Av. de Europa 75.
+  - Pares: la casa sin número del principio, 6, 8, el costado de Santa Lucía 9, 12, 14, 16, 18, 20, 22, 30, el costado de Maestro Guerrero 4 y el de Av. de Europa 73.
+- **Casas:**
+  - de una planta de los 60: el 3 y el 7 (blanca y beige, con azotea), el 6 (beige bajo tejado), el 16 (tapia ocre);
+  - de ladrillo de los 70 y 80: el 8, el 22, el 17, el 19, el 13 (con la planta de arriba volada) y la casa sin número del principio;
+  - el 12 crema con zócalo azul, el 18 con la planta baja de granito, la casa sin número junto al 13, amarilla abajo y de ladrillo arriba;
+  - nuevas: el 14 (naranja, tres plantas, alero de canecillos), el 21, el 23 y la casa junto al 23;
+  - el 9 con su portón verde chillón, el 30 naranja con un mirador blanco;
+  - las naves del final: la tapia de ladrillo de Maestro Guerrero 4, la nave blanca de Av. de Europa 73 y la tapia con paneles azules del 75.
+- **Sin dibujar:**
+  - las barandillas de las azoteas del 3 y del 7;
+  - la planta de arriba metida del 23;
+  - la franja amarilla y la chapa de la nave de Av. de Europa 73; solo va su punta con la ventana y la persiana, el resto es pared lisa.
+- **Arreglo:** el frente del 13 iba en el vuelo de la planta de arriba, 0,8 m por delante de su vecina; ahora va en la planta baja, a ras, y la de arriba vuela 0,9 m.
+
+## La Calle del Levante (29/11, APROBADA 29/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y 2025.
+  - El tramo norte: los adosados de 1995 de la urbanización de Perdiz Roja (el 11 en la esquina, el 9, el 7, el almacén del 5 con su portón gris, el 3 y el 1), cada uno con un tejadillo sobre la planta baja y alero de canecillos.
+  - El costado de Batalla del Salado 9, naranja, con su cochera blanca. Las traseras del 7 (blanca y gris, sin acabar), del 5 y del 3 (patios con cochera roja y negra).
+  - El 12 y el 10, de ladrillo de 1970. El costado de Soledad 2. El 6, color melocotón.
+  - El bloque de pisos sin número, con sus balcones corridos. El 4, de ladrillo de 2011, con galería de madera.
+  - La esquina blanca de Silos del Toledillo 58, de 1920.
+  - La hilera de 1988 (11, 9, 7, 5 y 3): cochera abajo, escalera a la puerta, ladrillo y balcón arriba. Cada casa va 1,7 m por detrás de la anterior, como en las fotos.
+- **Sin dibujar:**
+  - el zigzag en planta de los balcones del bloque de pisos;
+  - el tramo de una planta del 4 en su punta este (va con dos);
+  - las barandillas de la azotea de la trasera de Batalla del Salado 5;
+  - los pilares rojos de los balcones de la hilera de 1988.
+- **Arreglos tras la primera prueba:**
+  - la escalera de la hilera salía como una puerta amarilla; ahora es un paño gris;
+  - entre casa y casa de la hilera quedaba una rendija abierta al cielo (la del 9, que marcó el usuario). Ahora el costado de la casa adelantada se ve de ladrillo (`"cuts"` en el horneado);
+  - el costado de Perdiz Roja 7 hacia la esquina va ciego, y el de Batalla del Salado 9 lleva su cochera blanca.
+- **Fuera:** Batalla del Salado 6 y 1, y el 8 (nada de ellos en esta calle).
+
+## La Calle de Silos del Toledillo (29–30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y las fotos del Catastro.
+  - Lado impar: el 3 ocre con marcos azules, el 5 de ladrillo de 1994, el 7 blanco de dos plantas, las naves grises del 9, el otro 9 y el 11, la tapia de chapa del 15, el 17 blanco, el almacén de ladrillo del 21, el 25, el 27 de ladrillo, el 29 (una tienda cerrada con sus marcos de piedras), el 35 de ladrillo.
+  - Lado par: la tapia del 50, el 40 de zócalo rosa, el 32 amarillo, el 30 de ladrillo con su banda de azulejo azul, el 28 con el cartel de se vende, el 26, los patios del 24 y el 22, el 20, el 18 y el 16 blancos con verde, el taller del 14, el 12, el 10 y el bloque de ladrillo del 6.
+- **El nombre de la calle:** el mapa de origen la llamaba «Calle de Solos del Toledillo». Ahora sale «Calle de Silos del Toledillo», como en el Catastro (`SPELLING` en `tools/bake_godot.py`).
+- **Sin dibujar:**
+  - el nombre pintado y el coche del mural del taller del 14, y su franja amarilla y negra;
+  - la valla de alambre del 15 y la casilla vieja de detrás;
+  - las piedras sueltas en el ladrillo del 5 y su verjita;
+  - la tapia de celosía roja del jardín del 3.
+- **Arreglos tras la primera prueba:** el 15 (solo una tapia) salía «demasiado poco» en la prueba; ahora es su tapia de chapa. La verja verde del 22 salía como un hueco negro; ahora es un portón verde. Además, el 22 quedaba como una portada suelta entre dos huecos (lo marcó el usuario): el Catastro le da solo 2,8 m de frente, pero en la foto la tapia sigue seguida. Dos tramos nuevos sin parcela, `sto_24b` (ladrillo con contador, 1,6 m) y `sto_22b` (la tapia blanca del 22 hasta el 20, con la verja verde).
+- **Pendiente de mirar:** el 23 (portón verde doble en ladrillo, entre el 21 y el 25) está en la línea de la calle en las fotos, pero el Catastro lo pone retranqueado: no tiene entrada.
+- **Fuera:** el 56 (una tira de 0,6 m), el 44 duplicado, 4788063 (sin ficha), el 23, el 1 y el 2 (nada en esta calle) y la estación de autobuses (`estacion.gd`).
+
+## La Calle de Úrsula Mayorga (30/11, APROBADA: «Visto bueno y siguiente»)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro. Es una urbanización de 1995-96.
+  - 22 adosados de dos plantas por parejas en espejo: un porche de una planta bajo un tejadillo (puerta y ventana con reja) y la cochera al lado. Las cocheras de dos vecinos van juntas. Cada casa con su color: ocre, crema, blanco con marcos azules, amarillo, terracota, salmón, rojo con ladrillo en los huecos.
+  - El 7 lleva dos viviendas abajo (dos puertas y dos ventanas en el porche), como en el Catastro.
+  - La esquina del 5: la tapia larga melocotón con su puerta gris, y en su costado al otro tramo una cochera marrón.
+  - El 35, al final: dos plantas de revoco gris con bandas de ladrillo, ventana con reja, portón blanco, balcón arriba, alero de canecillos.
+- **El nombre:** el mapa traía «Calle de Úrsula MAyorga»; ahora sale «Calle de Úrsula Mayorga» (`SPELLING`).
+- **Diferente de la realidad:**
+  - las cocheras van a ras de los porches; en la realidad están 2,3 m metidas, bajo la planta de arriba. El frente del Catastro es solo el porche, y se ha alargado a toda la parcela;
+  - la planta de arriba también va a ras del porche;
+  - la parte baja melocotón del 35 sale gris y con dos plantas, como el resto de la casa.
+- **Sin dibujar:** las verjitas y jardineras delante de los porches, la rampa del 29.
+- **Arreglo tras la primera hoja (el usuario: «la mayoría los tienen en zigzag»):** los tejados iban planos. Ahora cada adosado lleva su tejado cayendo a lo largo de la fachada, alto del lado del porche y bajo del de la cochera, y cada pareja hace su piñón a la calle, en zigzag como en las fotos (`"pinon<"` / `"pinon>"`, nuevo en `casas.gd`).
+- **Arreglo, la doble fachada (el usuario, del 2: «¿Esto es una nueva fachada doble?»):** sí. El horneado no había llevado las cocheras hasta la línea de la fachada (el hueco, de unos 2 m, pasaba de lo que rellena solo), y la pared de detrás salía como una segunda fachada. Ahora cada adosado lleva en `tools/casas/calles.json` un `"fill"` del hueco de su cochera, y el horneado ya no lista ninguno como «left alone».
+
