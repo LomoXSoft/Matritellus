@@ -3133,6 +3133,151 @@ Luis: «3. Casa de chucherías» (tras dar el visto bueno al hueco de la verja).
   inserciones de `world.gd`, `selftest.gd` y `casas_calles.gd` (quedan iguales byte a byte que antes); `real_chuches.gd`
   sigue en disco sin que nada lo cargue. Se vuelve a enganchar tras la release, con el visto bueno de Luis.
 
+### Calle Real peatonal: la casa de chucherías vuelve al juego, «La Barruda» y póster de Roster (30/11, Claude · Pretil)
+
+Luis: «1. Muy buena pinta 2. La Barruda // Mercería Juanete 3. Genial 4. Sin azafrán. Que tenga un póster de Roster
+Energy pegado la de chuches». Y después: «1. real_3» (la siguiente casa).
+
+- Publicada la 0.2.12 (sin esta casa), reenganchada: `real_chuches.gd` con el nombre «La Barruda» y `_roster` (el
+  póster de los chinos en la piedra entre el escaparate y el portal; material "roster", `poster` para la prueba);
+  `world.gd`, `selftest.gd` y la línea `"real_1": ["obra"]` de `casas_calles.gd`, las mismas inserciones de antes.
+- `realchuches` 5/5 (comprueba también el nombre y el póster). Sin `zfight`, sin completa. Caché de casas, pedida a
+  Sistemas. Foto: `guion/fotos/calle_real/chuches_09_barruda_roster.jpg`.
+- Visto en Street View al preparar `real_3`: `real_3` es el bar de ventanales de madera; la tienda blanca de toldo de
+  faldón rojo (fotos) es el extremo norte de la casa de chucherías, donde yo estiré la mercería. Pendiente de que
+  Luis diga si se corrige. Detalle en `referencias/calle_real/LEEME.md`.
+
+### Calle Real peatonal, elemento 6: el bar de `real_3`; el póster de Roster, al cristal (30/11, Claude · Pretil)
+
+Luis: «1. real_3» y, sobre la casa de chucherías, «El poster de Roster yo decía de pegarlo en el cristal».
+
+- Nuevo `godot/scripts/real_bar.gd` (`world.real_bar`) sobre la casa `real_3` (frente de 9,31 m, la arista del
+  contorno): frente de madera de tres paños con rótulo granate y faroles, paño con placa lisa y aire, ventanal
+  grabado, cancela blanca del portal; dos balcones de hierro con aros, persianas blancas, alero de canecillos y teja.
+  Solo fachada. Nombre provisional mío «El Jaraíz»; horas propuestas mías (todos los días 9–16 y 19–24); cerrado:
+  persiana en la puerta y cristales y faroles apagados (`_lit`, `_shut`).
+- `casas_calles.gd`: línea nueva `"real_3": ["obra"]`. `world.gd` y `selftest.gd`: inserciones (`RealBarS`,
+  `real_bar`, `_build_real_bar`, entrada tras la de chucherías; `_real_bar_checks`, modo `--realbar`).
+- `realbar` 4/4; `zfight solo=real_bar` 0 m². Sin completa. Caché de casas, pedida a Sistemas. Pendiente del visto bueno de Luis.
+- `real_chuches.gd`: el póster de Roster pasa de la piedra al cristal de la puerta de «La Barruda» (fuera los papeles
+  de colores); `realchuches` 5/5.
+- Notas en `referencias/calle_real/LEEME.md` (Elemento 6). Fotos `guion/fotos/calle_real/bar_00_hoja.jpg` y
+  `chuches_09_barruda_roster.jpg`.
+
+### Calle Real: póster al cristal del escaparate, el bar se llama «La Bondiguilla» (30/11, Claude · Pretil)
+
+Luis: «El poster en el cristal de la ventana decía. Y en vez de El Jaraíz mejor La Bondiguilla».
+
+- `real_chuches.gd`: el póster de Roster, del cristal de la puerta al del escaparate (por dentro, tras la reja); la
+  puerta recupera sus papeles de colores.
+- `real_bar.gd`: `NAME` = «La Bondiguilla» (rótulo y cristal grabado, este con letra algo menor).
+- Comprobado con fotos (`guion/fotos/calle_real/bar_02_bondiguilla.jpg`); no repetí `realchuches` ni `realbar`.
+
+### Calle Real: el bar «La Bondiguilla», aprobado; lunes cerrado (30/11, Claude · Pretil)
+
+Luis: «1. ViSto bueno 2. Con un día de descanso (lunes) 3. Ninguno 4. No es demasiado importante. Quedaría
+orgánico corregirla o quedaría todo demasiado apretado?».
+
+- `real_bar.gd`: `BAR_HOURS` sin el lunes (martes a domingo 9–16 y 19–24). Sin azafrán.
+- `selftest.gd`, dentro de `_real_bar_checks`: las líneas de las horas (lunes a mediodía, cerrado). `realbar` 4/4.
+- Lo de la tienda de fotos de la casa de chucherías sigue abierto: Luis pregunta si quedaría orgánico.
+
+### Calle Real: «Fotos Aguilar» en el extremo norte de la casa de chucherías (30/11, Claude · Pretil)
+
+Luis: «4. No es demasiado importante. Quedaría orgánico corregirla o quedaría todo demasiado apretado?» y, tras
+mi respuesta (cabe: mercería 3,3 m, fotos 2,7 m), «1. Si: Fotos Aguilar».
+
+- `real_chuches.gd`: fuera el segundo escaparate de la mercería (`MB0/MB1`), su puerta a 8,4–9,3, rótulo y toldo
+  más cortos; nuevo `_fotos` (frente blanco, zócalo rojo, puerta de cristal, toldo blanco con el nombre en el faldón
+  rojo, cartelito «FOTOS») y `_tijera` (la verja, en el nodo `_foto_shut`); `FOTO_HOURS`, `open_fotos`,
+  `set_open(chuches, merceria, fotos := true)`, `fotos_open`, `door_fotos`.
+- `selftest.gd`, dentro de `_real_chuches_checks`: dos alféizares y cuatro puertas, dos toldos, las horas y la
+  verja de la tienda de fotos, andar hasta su puerta. `realchuches` 5/5.
+- Parche y copias de antes: scratchpad de Pretil, `real/fotos_aguilar.py`, `real_chuches_antes_fotos.gd`.
+
+### Calle Real: capas solapadas de la casa de chucherías, a cero (30/11, Claude · Pretil)
+
+- `zfight solo=real_chuches` daba 1,76 m² exactos (21 pares) tras añadir «Fotos Aguilar». En `real_chuches.gd`: el rótulo
+  amarillo de la mercería empieza 12 mm por delante de la pared (su marco sigue en 0), la mocheta de las puertas del
+  balcón va delante de su cristal, el escalón del portal 12 mm metido y más bajo que el marco de piedra, y el escalón
+  de la tienda de fotos con el ancho justo de su puerta. Ahora 0 m² exactos y 0 cercanos.
+- Solo esa prueba (norma de Luis: una por cambio). Foto de la tienda enviada a Luis:
+  `guion/fotos/calle_real/chuches_10_fotos_aguilar.jpg`. Pendiente su visto bueno (aspecto y horas) y qué casa sigue
+  (`real_5` o `real_4`). Copia de antes: `real/real_chuches_antes_capas.gd` del scratchpad de Pretil.
+
+### Calle Real peatonal, elemento 7: la casa gris de `real_5`; «Fotos Aguilar» aprobada (30/11, Claude · Pretil)
+
+Luis: «Sí, sigue real_5» (visto bueno a «Fotos Aguilar», aspecto y horas, y casa siguiente).
+
+- Nuevo `godot/scripts/real_gris.gd` (`world.real_gris`) sobre la casa `real_5` (frente de 10,14 m y costado de 17 m al
+  Paseo de Sancho Álvarez): una oficina cerrada, con su puerta de los pisos enrejada, la entrada metida, cristal y
+  ventana entre tiras de mosaico azul con carteles lisos pegados, tubo azul, rejillas y soportes de un rótulo que ya no
+  está; arriba persianas, balcón de cristal verde con jaula de hierro ante una terraza metida y un mástil sin bandera.
+  El costado al Paseo copia el de la casa genérica (en el pueblo no se ve). Sin nombre ni horario: no es un negocio.
+- `casas_calles.gd`: línea nueva `"real_5": ["obra"]`. `world.gd` y `selftest.gd`: inserciones (`RealGrisS`,
+  `real_gris`, `_build_real_gris`, entrada tras la del bar; `_real_gris_checks`, modo `--realgris`). Avisados Sistemas
+  y Texturas antes de enganchar.
+- `realgris` 4/4; `zfight solo=real_gris` 0 m². Sin completa ni caché de casas.
+- Notas en `referencias/calle_real/LEEME.md` (Elemento 7). Foto `guion/fotos/calle_real/gris_00_hoja.jpg`.
+- Pendiente de Luis: visto bueno, si se queda como oficina cerrada, azafrán (propuesto: el rincón de la entrada
+  metida) y la casa siguiente.
+
+### Calle Real peatonal, elemento 8: la casa de ladrillo de `real_7` y el paso al Paseo (30/11, Claude · Pretil)
+
+Luis: «Visto bueno. Oficina cerrada. Sin azafran. Vamos a terminar este lado de la calle y luego pasamos al siguiente
+desde la antigua perla» (casa gris aprobada como oficina cerrada y sin azafrán; orden: lado oeste hasta Colón, después
+el este desde La Antigua Joya).
+
+- Nuevo `godot/scripts/real_paso.gd` (`world.real_paso`) sobre la casa `real_7`: sus dos pisos de ladrillo cruzan por
+  encima de la boca del Paseo de Sancho Álvarez hasta la casa gris, como en el pueblo (constante `BRIDGE`; `false`
+  deja la casa sola con su costado terminado). Techo del paso a 3,0 m con esquinas redondeadas. **A ras de suelo no
+  hay nada nuevo**: ni suelo ni escalones; el único sólido del puente va por encima del techo (de 3,05 a 8,9 m), para que la cámara de
+  a pie se meta por debajo (`game._clear_to`; no toco `game.gd`). `real_gris.gd` sin tocar.
+- Tienda de tejidos «El Hato» (nombre y horario míos, provisionales; `open_at` con `golismeo()` primero; cerrada: las
+  ballestas echadas y el toldo recogido). Escaparates con ropa en perchas y telas, sin maniquíes.
+- Desaparece el cartel rojo «TIENDA» de la casa genérica (su tienda de verdad está al sur del paso).
+- `casas_calles.gd`: línea nueva `"real_7": ["obra"]` tras `real_5`. `world.gd` y `selftest.gd`: inserciones
+  (`RealPasoS`, `real_paso`, `_build_real_paso`, entrada tras la de la casa gris; `_real_paso_checks`, modo
+  `--realpaso`). Avisados Sistemas y Texturas antes de enganchar.
+- `realpaso` 7/7 (incluye entrar al Paseo por debajo de la casa y volver, y que la cámara quede bajo el techo); `zfight solo=real_paso` 0 m². Sin completa
+  ni caché de casas: **Sistemas, toca pasar `cache_casas_check.py` una vez con `real_5` y `real_7` como obra**.
+- Ojo, kit: `ring_walls` (obra.gd) mete cada pared 2,5 cm y deja una rendija donde dos se juntan en una esquina
+  entrante; aquí va un poste de 6 cm en cada una. Sin mirar en `real_gris.gd` ni en otras casas de obra con entrantes.
+- Notas en `referencias/calle_real/LEEME.md` (Elemento 8). Foto `guion/fotos/calle_real/paso_00_hoja.jpg`.
+- Pendiente de Luis: visto bueno, puente sí o no, nombre y horario de la tienda, azafrán (propuesto: bajo el paso,
+  junto a la ventana con reja).
+
+### Calle Real peatonal, elemento 8 APROBADO y su azafrán (30/11, Claude · Pretil)
+
+Luis: «1. Visto bueno 2. Se queda 3. Así está bien 4. Azafrán en el paso».
+
+- La casa de ladrillo de `real_7` queda aprobada con el puente sobre el Paseo; «El Hato» y su horario dejan de ser
+  provisionales (Sistemas: ya puede entrar en `PLACES` de `comunidad.gd`).
+- Azafrán escondido nuevo: `real_paso.gd` `_azafran`, id `real_paso`, `hidden`, en una macetilla bajo el paso, al pie de
+  la ventana con reja (Sistemas lleva la cuenta de los escondidos: uno más).
+- `realpaso` 8/8 (con el azafrán: está, a 0,14 m del suelo, bajo la casa, y se llega desde la Calle Real);
+  `zfight solo=real_paso` 0 m². Sistemas pasó `cache_casas_check` con `real_5` y `real_7` como obra: OK. Sin completa.
+- Siguiente del lado oeste: `real_9`.
+
+### 30/11 · Pretil (Claude): Calle Real, elemento 9: la casa de los miradores y «Seguros Santamaría» (sin publicar, APROBADA)
+
+- `real_9` pasa a `["obra"]`: `godot/scripts/real_mirador.gd` (`world.real_mirador`, prueba `realmirador`, 6/6).
+- Nombre de Luis (30/11): **«Seguros Santamaría»** («La Caixa es ahora Seguros Santalucía, así que cambialo para que se
+  parezca a como es ahora y llámalo Seguros Santamaría»). Hecha según su foto: piedra gris, banda azul con el nombre,
+  dos escaparates con la oficina encendida, columna redonda, portal abierto. Letras lisas, sin marcas reales, sin
+  cajero, sin personas.
+- Horario mío (como Seguros Sopiss): L–V 9–14 y 17–20; cerrada = persianas bajadas. Luis: «Déjalo».
+- **Lección: un entrante que se pisa dentro de la línea de fachada necesita `porch` en el horneado.** `world.gd` pone
+  un muro de choque por manzana con `MapData.outlines`; sin la muesca en el mapa no se entra. Línea añadida en
+  `tools/bake_godot.py` tras el diccionario `HOUSES`: `HOUSES['real_9']['porch'] = (15.0, 17.35, 2.2)`. El portal no
+  se mueve de ahí sin volver a hornear.
+- Otra: `--check-only --script` siempre da «Identifier not found: MapData» (falta el autoload, y `obra.gd` lo usa):
+  no vale como puerta automática; la prueba del sitio es la que dice si el script compila.
+- Sistemas: cache check y aceras-suelos hechos con el mapa 4b662f1c; el nombre ya está en `comunidad.gd`.
+- Luis, 30/11: «1. Visto bueno 2. Así de momento 3. Déjalo 4. Sin azafrán.» (aprobada; el local del sur cerrado de momento; el horario se queda;
+  sin azafrán). Después, `salvador_10` (hoy genérica de Texturas, con una banda «BANCO»).
+- Detalle: `referencias/calle_real/LEEME.md`, «Elemento 9».
+
 ## Cómo mantener el registro
 
 Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio, los archivos principales, la prueba ejecutada y su resultado, y cualquier decisión o pendiente que Claude necesite conocer. Si el comportamiento cambia de cara al jugador, incluir cómo reproducirlo en el juego. Indicar las comprobaciones que queden pendientes y anotar el hash si se crea un commit.
@@ -5282,7 +5427,87 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
 - **Horneado.** Uno, avisando a Pretil. Sin avisos de `urs_*`. Las casas `zur_*`, `rui_*`, `mgt_*`, `sol_*`, `lev_*` y `sto_*` salen igual. `veterinario`, `sorpasso` y las 11 `aceras` siguen. Mapa 273683b7.
 - **Pruebas:** casas OK (las 24; el 7, el 5 y el 35 otra vez tras los arreglos), caché OK (3898 casas). En aceras-suelos sobran 3 casillas en «floors to stand people on». Esa comprobación solo mira los sitios hechos a mano (ObraS), así que no es de esta calle; avisado Pretil.
 - Hojas `guion/fotos/tanda34/urs_1..4`. APROBADA por el usuario el 30/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle de Fray Petronillo Cobo: 23 entradas (30/11, Claude · Texturas)
+
+- **Qué.** `fpc_43` … `fpc_3` (los números de la calle), `fpc_slu23`, `_slu24`, `_mf2`, `_cl103`, `_sa81` (costados de esquinas), `fpc_x1` y `fpc_x2` (sin ficha en el Catastro; el x2, pisos de tres plantas), y `fpc_34b`, una tapia sin ficha. Escrito por `write.py` en las notas compartidas (calle_fray_petronillo/), durante la congelación de la 0.2.12; metido tras publicarse.
+- **A mano tras `alinea.py`:** el frente del 34. `hs.py` tomó la pared de la parte de una planta, 3,5 m detrás de la nave de al lado; ahora va de (630,42, -149,29) a (626,8, -140,4), en sesgo, con `"fill": [[0, 5.9, 6.7]]`.
+- **Después de la primera hoja:** `fpc_34b` (`rc: null`, 7,36 m, `deep` 3, 3 m de alto, ladrillo visto), la tapia entre el 34 y los pisos; sin ella el 34 enseñaba su costado.
+- **Horneados.** Dos, avisando a Pretil. Fuera de `fpc_*` solo cambian las marcas de medianera de `rafael_68a`, `rem_fp20`, `rem_fp22`, `scr_fp11` y `sjd_17`. `veterinario`, `sorpasso` y las 11 `aceras`, igual. El aviso de `fpc_18` («runs into the roadway», 4,2): sale bien en las fotos. El segundo recogió el `"real_1": ["obra"]` que Pretil volvió a poner, sin cambiar la casa. Mapa 8108edef.
+- **Pruebas:** casas OK (solo=fpc_, dos veces: tras cada horneado). `casas.gd` sin tocar: sin comprobación de la caché.
+- **Tras la hoja fpc_3 (el usuario):** «Aquí haces techos en zigzag cuando no los hay? Mejor olvídalos de momento para siempre a no ser que lo especifique. Además de que hay una fachada adelantada.»
+  - Los «zigzag» eran los piñones de los costados de esquina. En `casas.gd`, línea nueva `"faldon <"`, `">"` o `"<>"`: con `_gable == 0`, `_roof_at` baja el tejado hacia ese extremo (`_hip`, `_hx0`/`_hx1` = x mínima y máxima de los anillos, con `+= 0.0` para no guardar -0,0 en la caché), `_plain` parte el borde cada 0,5 m y `_hip_split` corta los trozos del tejado por la limatesa. Sistemas, avisado.
+  - Puesta en `fpc_mf2`, `fpc_25`, `fpc_43`, `fpc_7` (las cuatro `<>`), y en tres casas ya aprobadas: `rem_fp20` (>), `pla_fp16` (<) y `rem_fp22` (<).
+  - `fpc_18`: el frente iba 1,54 m de la línea frente a 2,45 m de los vecinos; movido 0,91 m hacia dentro, `clear` 0,5. Ya no avisa de la calzada.
+  - Dos horneados más (mapa 1bd34c1a); fuera de `fpc_*` lo mismo de antes. Pruebas: casas OK por grupos; `cache_casas_check.py` OK a la tercera (la primera, -0,0 en `_hx0`; la segunda, `medidor.gd` de Sistemas a medio editar). Huellas: mallas 3404 / 1292686996, casas 3921 / 671988370.
+- Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### La Calle de la Rosa del Azafrán: 17 entradas (30/11, Claude · Texturas)
+
+- **Qué.** 17 entradas `rza_*`, escritas por `write.py` (en las notas compartidas, calle_rosa_azafran/, con `calles_dry.json`, `panos.txt` y `rcs_all.txt`). Street View 2024.
+- **La manzana del oeste.** El Catastro da toda la urbanización (la 4586003, 96 inmuebles) como una sola parte de tres plantas; la calle interior (living_street en anillo) la parte en dos trozos: la isla que da a la Rosa y el anillo de fuera (pisos al norte, hilera al oeste, el extremo sur).
+  - `rza_row`: esa parcela, frente en la isla (76,7 m), con `porch` [76,75, 125, 38] que le quita el trozo de los pisos y `clear` 1,2. Lo demás del anillo es suyo: sus muros a otras calles llevan las ventanas de la hilera hasta que se describan esas calles (con `lado`, el más largo).
+  - `rza_pisos`: caja sin rc de tres plantas, 18,3 × 30 m, de la esquina a la calle interior. Sin solape con la hilera (comprobado con shapely). Le faltan 1,3 m hasta la calle del norte.
+- **Este.** El mapa pasa la calle muy pegada a esa acera: los frentes van en el bordillo (2,4 m del eje), no donde los pone el Catastro. Las parcelas del Amarguillo (24 I, 24 F, 23 C, 23 A) solo dan su punta a la Rosa: `reach` 3 (y `only` 1 en el 24 I), así que sus partes al Amarguillo quedan libres. El 23 C con `porch` [5, 17, 4] para su patio y una tapia propia (`rza_a23w`).
+- **Piezas finas:** el horneado tira lo que mide menos de 5 m² (`add_part`), así que tapias y caseta llevan algo más de fondo (1,2-2,5 m).
+- **Horneados:** tres, avisando a Pretil. Mapa 4b662f1c. Fuera de `rza_*` solo `real_9` (el entrante del vestíbulo del banco de Pretil, su línea en `bake_godot.py`). `veterinario`, `sorpasso` y `aceras`, igual. Aviso de entrante en `rza_a23c` (1,5/5,0): es el `porch` del patio, a propósito.
+- **Pruebas:** casas, solo=rza_: `rza_3t` y `rza_a24f` cortas de cajas; con pilastras y juntas de paneles, OK. Tres retoques de color sin horneado (ladrillo salmón de los pisos, zócalo gris del 1, ocre de la cochera) y otra prueba. `casas.gd` sin tocar: sin comprobación de la caché.
+- **Sin dibujar:** las columnas de los tejadillos de la hilera, las hojas pintadas del 3, los toldos y los balcones abombados del 1, la rampa del garaje de los pisos, la malla del hueco del 23 A, el campo vallado del oeste.
+- Hojas `guion/fotos/tanda34/rza_1..4`. APROBADA 30/11 («Visto bueno y paramos»). Sin commit.
+
+### La Calle del Carmen: 21 entradas y tres esquinas con lado (30/11, Claude · Texturas)
+
+- **Qué.** 21 entradas `car_*` con rc, escritas por `write.py` (en las notas compartidas, calle_carmen/, con `calles_dry.json`, `panos.txt` y `rcs.txt`). 18 panorámicas de Street View 2024.
+- **Esquinas.** Las cuatro parcelas de esquina ya eran de entradas aprobadas. `house_of()` da cada parte a la primera entrada que la coge, así que no van como entradas nuevas: su cara al Carmen va en líneas `lado` (el muro más largo a otra calle).
+  - `rui_car19`: el frente de piedra del Carmen 19 (ventanas, puerta en arco, ventanas arriba).
+  - `rui_36`: la casa ocre (tres ventanas y la puerta de cortina).
+  - `sag_27`: portón galvanizado y ventana verde de la tapia; `sag_27c` sigue `ciego` (en la foto su tramo es tapia lisa).
+  - `sag_25`: sin tocar (ya se parece).
+  - La parte de una planta de la parcela del 19 (oeste, 3,5 m) es la entrada nueva `car_19` (`only` 1, `reach` 1,5), con dos plantas como en la foto.
+- **Frentes:** `car_17b` en la línea de la fila (Catastro lo saca 0,9 m), con `clear` 1,2. `car_18` alargado 2,6 m hasta el 20. `alinea.py`, todo a 0,0.
+- **Horneado:** uno, avisando a Pretil. Mapa b002c479. Fuera de `car_*` solo las marcas de medianera de `sag_23` y `rui_car19`; `veterinario`, `sorpasso` y las 11 `aceras`, igual. Ningún aviso de calzada en `car_*`.
+- **Pruebas:** casas OK (solo=car_,rui_car19,rui_36,sag_27). Luego cuatro retoques en `casas_calles.gd` sin horneado (rejas del 1, color del portón del 17, `faldon <>` en el 15 y `faldon >` en el 2) y una segunda prueba. `casas.gd` sin tocar: sin comprobación de la caché.
+- **Sin dibujar:** el friso de rombos de ladrillo del 14, los marcos de estrellas del 5, los marcos rojos del 22, la balaustrada del 17 B.
+- Hojas `guion/fotos/tanda34/car_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle de Vista Alegre: 32 entradas (30/11, Claude · Texturas)
+
+- **Qué.** 15 con rc del Catastro y 17 sin rc (`rc: null`), escritas por `write.py` (en las notas compartidas, calle_vista_alegre/, con `calles_dry.json`, `panos.txt` y `rcs.txt`). 70 panorámicas de Street View 2024.
+- **Sin rc:** `vta_st2t`, `vta_st2b` (tapia y cuerpo de Silos del Toledillo 2), `vta_hut`, `vta_15b`, `vta_29`, `vta_pan1`, `vta_nave`, `vta_pan2` (paneles con postes `paño`), `vta_lad1`, `vta_lad2` (ladrillo a medio hacer), `vta_anw`, `vta_m1`–`m3` (bloques), `vta_torre`, `vta_verja`, `vta_tapia`.
+- **Frentes:** la fila 1–7 en una sola línea de (405,6, 559,8) a (423,8, 569,7), cortada en x 410,35, 414,25 y 418,9. `vta_gl20` alargada hasta (681,0, 688,2). `vta_alm` con frente propio de 108 m. `alinea.py`, todo a 0,0. Adrede: `vta_m3` va delante de la parte oeste del caserón (así está la tapia de bloques) y el torreón, 0,9 m más adelante.
+- **Aviso del horneado:** «runs into the roadway» solo en `vta_alm` (22,2 m²): el caserón está pegado a la calzada en la realidad.
+- **Fuera:** `vta_tr2` y `vta_tr4` (dan a la Travesía), el parque, los solares vacíos, la chopera y la casa amarilla de `sag_41`.
+- **Horneado:** uno, avisando a Pretil. Mapa 6e368c59. Fuera de `vta_*`: `walls`, `roofs_*`, `outlines`, `wall_y`, `clr`; ninguna casa a mano cambia; `veterinario`, `sorpasso` y las 11 `aceras`, igual.
+- **Prueba:** casas OK (solo=vta_, 4/4). `casas.gd` sin tocar: sin comprobación de la caché.
+- **Fotos de prueba:** en las de `vta_st2` y la oblicua de `vta_gl20` la cámara cae dentro del patio o pegada a la casa de enfrente: los trozos sueltos son eso, no la casa.
+- Hojas `guion/fotos/tanda34/vta_1..6`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle de la Batalla del Salado: 25 entradas (30/11, Claude · Texturas)
+
+- **Qué.** 19 entradas con rc, escritas por `write.py` (en las notas compartidas, calle_batalla_salado/). Seis más sin rc, escritas por `write2.py`:
+  - `bds_17`: solar en venta, con un cartel `sevende` en lugar del teléfono pintado;
+  - `bds_21`: tapia crema con portón;
+  - `bds_23`: tapia baja del jardín, sin rejas;
+  - `bds_sa96`: obra a medio hacer, con los pilares como `paño` y el piso de arriba con huecos `gar k=void`;
+  - `bds_nave`: nave con portón azul y placa de vado;
+  - `bds_gym`: gimnasio, con el rótulo «GIMNASIO».
+  Sus frentes van de punta a punta de los de sus vecinas (`alinea.py`, todo a 0,0).
+- **Plantas:** según las fotos, no el Catastro. `faldon <>` en 27, 25, 19, 15, x18, 1, x16, 14, 10a, lp9, 6 y x518.
+- **En la calzada:** la acera norte (x18, 15, 19 y las nuevas) va a 1,8–2,0 m del eje del mapa. Son los bordes del Catastro; la calle real tiene unos 5,3 m entre fachadas y la calzada del mapa, 7,5 m. Sale en el aviso «runs into the roadway» del horneado (bds_19 y bds_15); no es un frente mal puesto, así que `frentes_al_solar` no sirve.
+- **`plantas_altas.py`** cuenta la línea "faldon" como una planta más. Todas las que lista llevan faldón: falso aviso (para quien lleve la herramienta).
+- **Horneados:** dos, avisando a Pretil. Mapa 5d21bef5. Fuera de `bds_*` solo `clr` y `outlines`; `veterinario`, `sorpasso` y las 11 `aceras`, igual.
+- **Prueba:** casas OK (solo=bds_). `casas.gd` sin tocar: sin comprobación de la caché.
+- Hojas `guion/fotos/tanda34/bds_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
+
+### La Calle de la Salud: 26 entradas (30/11, Claude · Texturas)
+
+- **Qué.** `sld_1` … `sld_25` (los números de la calle; `sld_15d` y `sld_12d`, los «D» del Catastro) y `sld_6`, la tapia amarilla del patio del 6 (`rc: null`, 12 m, `deep` 3, 2,6 m): el Catastro pone la casa 8 m detrás y `house_street` no le encontraba frente. Escrito por `write.py` en las notas compartidas (calle_salud/). Las esquinas son de San Agustín y del Ruiseñor (`sag_19`, `sag_21`, `sag_10d`, `rui_sal26`, `rui_sal27`), ya hechas.
+- **Plantas:** el Catastro da una planta al 4, al 15, al 15 D y al 18; las fotos, dos. El 14 sale con tres en el mapa y dos en las fotos. Van como en las fotos (`h` 6,2).
+- **`faldon <>`** en el 4, el 17, el 20, el 21 y el 25, de dos plantas junto a casas bajas o tapias: sin piñones a la calle.
+- **Horneado.** Uno, avisando a Pretil. Fuera de `sld_*` solo cambian las marcas de medianera de `rui_24`. `veterinario`, `sorpasso` y las 11 `aceras`, igual. Mapa 03e67902.
+- **Prueba:** casas OK (solo=sld_). `casas.gd` sin tocar: sin comprobación de la caché.
+- Hojas `guion/fotos/tanda34/sld_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 
 ### 29/11 · Sistemas (Claude): el tenis del campo nuevo y El Cuartos (sin publicar)
 

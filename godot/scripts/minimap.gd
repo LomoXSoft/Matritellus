@@ -26,6 +26,7 @@ var blink := false
 var missions: Array = []     # selectable missions on the big map: [{id, label, p}, ...]
 var tracked_id := "auto"
 var map_sel := 0
+var marking := false            # the big map: moving the cross to put your marker (game.gd _map_mark), the list let go
 var view := 0                # the big map's view: 0 misiones, 1 vecinos (mapa_vistas.gd; game.gd set_map_view)
 var people: Array = []       # in Vecinos: [where, photo or null, id, something for you now, name] (mapa_vistas.gd marks)
 var _tab_rects: Array = []   # the views' tabs, Rect2 in local coordinates
@@ -359,7 +360,21 @@ func _draw() -> void:
 			var pid := String(pv[2])
 			var picked: bool = tracked_id == "npc:" + pid
 			draw_circle(pat, pr + (4.0 if picked else 1.5), Color("38d64d") if picked else Color("1a1612"))
-			if pv[1] != null:
+			if pv.size() > 5 and bool(pv[5]):    # not met yet: a black shape, head and shoulders, on grey (comunidad.gd)
+				draw_circle(pat, pr - 1.0, Color("9a9086"))
+				draw_circle(pat + Vector2(0.0, -3.2), 4.6, Color("15110e"))
+				var sh := PackedVector2Array()
+				for kk in range(13):
+					var aa: float = PI + PI * kk / 12.0
+					sh.append(pat + Vector2(cos(aa) * 8.2, 10.5 + sin(aa) * 8.0))
+				var keep := PackedVector2Array()
+				for q in sh:
+					if q.distance_to(pat) <= pr - 1.0:
+						keep.append(q)
+					else:
+						keep.append(pat + (q - pat).normalized() * (pr - 1.0))
+				draw_colored_polygon(keep, Color("15110e"))
+			elif pv[1] != null:
 				draw_texture_rect(pv[1], Rect2(pat - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false)
 			else:
 				draw_circle(pat, pr - 1.0, Color("f2e6c8"))
@@ -399,8 +414,12 @@ func _draw() -> void:
 		if round and not full:
 			draw_set_transform(mid, spin - PI, Vector2.ONE)
 	if full:                    # the cross in the middle: where "Marcador aquí" puts your marker
-		draw_line(mid - Vector2(12, 0), mid + Vector2(12, 0), Color("4a3424"), 2.0)
-		draw_line(mid - Vector2(0, 12), mid + Vector2(0, 12), Color("4a3424"), 2.0)
+		var cl := 22.0 if marking else 12.0
+		if marking:             # (yours to move: bigger, in a ring, in the objective's green)
+			draw_arc(mid, 15.0, 0.0, TAU, 32, Color("1d6b2e"), 4.5, true)
+			draw_arc(mid, 15.0, 0.0, TAU, 32, Color("2fb84a"), 2.5, true)
+		draw_line(mid - Vector2(cl, 0), mid + Vector2(cl, 0), Color("4a3424"), 2.0)
+		draw_line(mid - Vector2(0, cl), mid + Vector2(0, cl), Color("4a3424"), 2.0)
 	var pp := (center - c) * k + half
 	var arrow := PackedVector2Array()
 	for v in [Vector2(0, -10), Vector2(7, 8), Vector2(0, 4), Vector2(-7, 8)]:
@@ -449,7 +468,7 @@ func _draw() -> void:
 			if txt.length() > most:
 				txt = txt.left(most - 1) + "…"
 			draw_string(font, Vector2(rr.position.x + 24.0, rr.position.y + 19.0), txt, HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 28.0, 14, Color("2a221c"))
-		var foot := String(Loc.t("map_foot_touch" if Touch.on else "map_foot"))
+		var foot := String(Loc.t(("map_foot_mark" if marking else "map_foot") + ("_touch" if Touch.on else "")))
 		var fbox := Rect2(14.0, sz.y - 38.0, sz.x - 28.0, 26.0)
 		draw_rect(fbox, Color("f8f2e2e0"))
 		draw_rect(fbox, Color("4a3424"), false, 1.5)

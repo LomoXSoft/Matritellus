@@ -39,6 +39,9 @@ const EDMUNDO_LOOK := {
 var G
 var edmundo                     # Edmundo Monedero (npc.gd)
 var _rung := false              # (Paca's call asked for, this session: a load asks again if it was never answered)
+var _rung_h := -INF             # (when: if it never got through -- an errand had begun, the 112 emptied the line -- she rings
+                                #  again an hour later. The user, 30 Nov 2026: "he terminado la misión del Tokken ... pero la Paca no me llama")
+const RING_AGAIN_H := 1.0
 var _vizum_rung := false        # (Josefa's Vizum call, the same way)
 const VIZUM_AWAY := 60.0        # metres off from Tía Paca (where she told you of the debt) before Josefa rings with it
 var _edm_due := -1.0            # game hours when Edmundo rings (-1: he is not going to)
@@ -92,6 +95,7 @@ func next_step() -> int:
 
 func restore() -> void:
 	_rung = false
+	_rung_h = -INF
 	_vizum_rung = false
 	_edm_due = -1.0
 	_tour = false
@@ -189,8 +193,10 @@ func tick(dt: float) -> void:
 		G.leaf_refresh()
 	if not ocio_quiet:
 		_ocio(free)
-	if free and stage() == "" and not _rung and G.stats.has("puente_h") and G.llamadas.now() - float(G.stats["puente_h"]) >= CALL_AFTER_H:
+	var again: bool = _rung and G.phone_call == null and not G.llamadas.pending("paca") and G.llamadas.now() - _rung_h >= RING_AGAIN_H
+	if free and stage() == "" and (not _rung or again) and G.stats.has("puente_h") and G.llamadas.now() - float(G.stats["puente_h"]) >= CALL_AFTER_H:
 		_rung = true
+		_rung_h = G.llamadas.now()
 		G.llamadas.ring({"npc": "paca", "lines": "casa_paca_call", "plain": true, "valid": func(): return G.side == null and not G.in_mission(), "after": func():
 			if stage() == "":
 				d["st"] = "paca"

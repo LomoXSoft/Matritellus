@@ -57,7 +57,7 @@ const STEPS := [
 	{"id": "josefa_back", "type": "talk", "npc": "josefa", "lines": "josefa_thanks", "obj": "obj_josefa_back", "then": "josefa_reward", "thanks": "josefa"},
 	# --- El puente de Arroyuelo Medio: five signatures against pulling it down ---
 	{"id": "alberto", "type": "talk", "npc": "alberto", "lines": "alberto_bridge", "obj": "obj_bridge", "card": "d1_m2"},
-	{"id": "firmas", "type": "sign", "need": 5, "refusals": 3},
+	{"id": "firmas", "type": "sign", "need": 5},          # (each one asked: 30 % they sign, game.gd firma_chance)
 	{"id": "alberto_back", "type": "talk", "npc": "alberto", "lines": "alberto_firmas", "obj": "obj_firmas_back", "then": "firmas_done", "thanks": "alberto"},
 	{"id": "puente", "type": "unlock", "obj": "obj_puente", "cost": 10, "done": true, "pc": 0},
 	{"id": "tbc", "type": "tbc", "obj": "obj_free"},

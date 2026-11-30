@@ -80,7 +80,7 @@ func slide_of(c) -> float:
 	var side := absf(c.vel.dot(Vector2(f.y, -f.x)))
 	var sliding := clampf((side - 2.0) / 5.0, 0.0, 1.0)
 	var braking := 0.0
-	if float(c.brake) >= c.mass * 0.045 and c.vel.dot(f) > 6.0:        # (the handbrake, or the brake pedal down hard)
+	if float(c.brake) >= c.mass * 0.045 * c.tick_k() and c.vel.dot(f) > 6.0:        # (the handbrake, or the brake pedal down hard)
 		braking = clampf((c.vel.dot(f) - 4.0) / 10.0, 0.35, 1.0)
 	var grip := 1.0
 	for w in c.wheels:

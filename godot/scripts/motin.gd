@@ -661,7 +661,50 @@ func _fight_tick(dt: float, pp: Vector2) -> void:
 				elif randf() < 0.6:
 					_hurt(f["target"], n.p, false)
 		n.sync()
+	_keep_apart(up, pp)
 	_advance_swing(dt)
+
+## Nobody walks into anybody: two on their feet never nearer than GAP, nor any of them inside you (the user, 30 Nov
+## 2026: "en la batalla del jamón de Henry los vecinos se clippean entre ellos y llegan a ocupar varios la misma
+## posición"). Each pair that is too close is pushed apart, half each way; two on the very same spot, in a set direction.
+const GAP := 0.8
+
+func _keep_apart(up: Array, pp: Vector2) -> void:
+	var moved := {}
+	for i in range(up.size()):
+		var a = up[i]["n"]
+		if a.state != "busy":
+			continue
+		for j in range(i + 1, up.size()):
+			var b = up[j]["n"]
+			if b.state != "busy":
+				continue
+			var dv: Vector2 = b.p - a.p
+			var d := dv.length()
+			if d >= GAP:
+				continue
+			var push: Vector2 = dv / d if d > 0.001 else Vector2.from_angle(float(i * 7 + j * 3))
+			var by := (GAP - d) * 0.5
+			a.p -= push * by
+			b.p += push * by
+			moved[a] = true
+			moved[b] = true
+		var dy: Vector2 = a.p - pp
+		var dd := dy.length()
+		if dd < GAP:
+			a.p = pp + (dy / dd if dd > 0.001 else Vector2.from_angle(float(i))) * GAP
+			moved[a] = true
+	for n in moved:
+		n.sync()
+
+## the closest two on their feet are to each other (for the test: never under GAP for long)
+func closest_pair() -> float:
+	var up := _standing()
+	var best := INF
+	for i in range(up.size()):
+		for j in range(i + 1, up.size()):
+			best = minf(best, (up[i]["n"].p as Vector2).distance_to(up[j]["n"].p))
+	return best
 
 func _over() -> void:
 	stage = "after"

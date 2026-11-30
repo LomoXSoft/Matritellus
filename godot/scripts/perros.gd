@@ -181,6 +181,8 @@ func _at_rodolfo(pp: Vector2) -> bool:
 	var inside = _vet_inside()
 	if inside == null or G.inside_of != inside or inside.dog == null or not is_instance_valid(inside.dog):
 		return false
+	if G.entradas != null and G.entradas.exit_here() != null:      # (on the way out the button is the door's: the user, 30 Nov 2026,
+		return false                                                #  "no puedo salir del veterinario, el botón de acción solo me deja saludar a Rodolfo")
 	var cf: Vector2 = inside.counter_front
 	return pp.distance_to(cf) < RODOLFO_REACH and pp.distance_to(cf) < pp.distance_to(inside.galletas)
 
@@ -246,6 +248,8 @@ func rodolfo_act() -> String:
 		G.folk.add(RODOLFO, RODOLFO_HELLO)
 	elif what == "biscuit":
 		G.folk.add(RODOLFO, RODOLFO_BISCUIT)
+	if what == "hello" or what == "biscuit":
+		G.comunidad.meet(RODOLFO)                 # (his hello is his talk: in the Comunidad, comunidad.gd)
 	return what
 
 ## two little barks, a hop on his stool and a heart over his head

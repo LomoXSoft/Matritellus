@@ -5547,11 +5547,17 @@ func set_speed(v: Vector2) -> void:
 	_prev_v = linear_velocity
 	_ros_prev_v = linear_velocity
 
+## Godot's VehicleBody3D takes `brake` as the most impulse a wheel's rolling friction gives in one tick, not as a
+## force: at 30 ticks a second (a phone, settings' "fisica", 30 Nov 2026) the same number stopped a car half as hard
+## (54 km/h was still 16 km/h after a second and a half). What the brakes were tuned with, at 60, times this.
+static func tick_k() -> float:
+	return 60.0 / float(maxi(1, Engine.physics_ticks_per_second))
+
 ## left standing with the handbrake on and the engine off
 func park() -> void:
 	engine_force = 0.0
 	steering = 0.0
-	brake = mass * 0.03
+	brake = mass * 0.03 * tick_k()
 	running = false
 	_thr = 0.0
 	turbo = false
@@ -5716,6 +5722,7 @@ func drive(thr: float, steer: float, hand: bool, on_road: bool, dt: float) -> vo
 		brake = mass * 0.022                       # engine braking: rolls to a stop, and is hard to shunt along
 	if hand:
 		brake = mass * 0.07
+	brake *= tick_k()                              # (an impulse each tick for the engine: the same stop at 30 ticks as at 60)
 	for w in wheels:
 		if not w.use_as_steering:
 			w.wheel_friction_slip = 1.1 if hand else 2.8     # handbrake breaks the rear loose: drifts

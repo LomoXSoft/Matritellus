@@ -39,6 +39,8 @@ const VasileS = preload("res://scripts/vasile.gd")
 const RufianoS = preload("res://scripts/rufiano.gd")
 const PaseosS = preload("res://scripts/paseos.gd")
 const MapaVistasS = preload("res://scripts/mapa_vistas.gd")
+const ComunidadS = preload("res://scripts/comunidad.gd")
+const AceiteSaltosS = preload("res://scripts/aceite_saltos.gd")
 const RutaS = preload("res://scripts/ruta.gd")
 const PerrosS = preload("res://scripts/perros.gd")
 const RondasS = preload("res://scripts/rondas.gd")
@@ -240,6 +242,8 @@ var pochi                       # El Pochi, his cousin, round the same streets (
 var vasile                      # Vasile Ciobanu, "El Rumano", round the old centre, asleep on a bench at night (vasile.gd)
 var rufiano                     # Rufiano El Cupones, in the coupon kiosk of the Calle Real (rufiano.gd, in real_banco.gd's kiosk)
 var mapa_vistas = MapaVistasS.new()      # the big map's two views: misiones, vecinos (mapa_vistas.gd)
+var aceite_saltos = AceiteSaltosS.new()      # the oil run's trailers and bins on the Arroyuelo Alto (aceite_saltos.gd)
+var comunidad = ComunidadS.new()        # the guide in the pause menu: neighbours, places, counters (comunidad.gd)
 var paseos = PaseosS.new()      # the unique NPCs out for a walk when nothing keeps them at a spot, shop people with their shop shut (paseos.gd)
 var feliciano                   # Feliciano, at every roast ham riot, by the Poor Clares' convent the rest of the week (feliciano.gd)
 var ruta                        # the walkers in tracksuits along the «ruta del colesterol», the old Madrid–Cádiz road (ruta.gd)
@@ -409,15 +413,35 @@ var rally
 var tokken                      # Tokken 9, the fighting game on the Recress's machines (tokken.gd): the phase "tokken" is its own
 var ajedrez                     # (ajedrez) the mayor's chess mission and the game on the square's boards (ajedrez_humano.gd): the phase "ajedrez"
 var inside_of = null            # which set you are inside when `indoors`: V.I.P. (vip) or the Recress (recress.sala)
+## Smoothed between ticks only near you or the camera (30 Nov 2026, measured on the phone's renderer: the physics
+## interpolation of every neighbour, each with its dozens of pieces, and every car took half a frame -- 46 fps with it,
+## 87 without). Past these a neighbour moving 5 cm a tick, or a car, is not seen to step; the car you drive always is.
+const SMOOTH_NPC := 30.0
+const SMOOTH_CAR := 60.0
+static func smooth(node: Node, on: bool) -> void:
+	var mode := Node.PHYSICS_INTERPOLATION_MODE_INHERIT if on else Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if node.physics_interpolation_mode != mode:
+		node.physics_interpolation_mode = mode
+		if on:
+			node.reset_physics_interpolation()      # (from where it is now, not a glide from where it was last smoothed)
+
+var medidor                     # the meter in a corner (medidor.gd), made the first time the graphics are set
+var npc_hide_d2 := 185.0 * 185.0 # neighbours past this (squared, from you or the camera) hidden and not moved: settings' "gente"
+var npc_far_d2 := 55.0 * 55.0    # and past this moved a quarter as often
 var prof = null                 # for hunting hitches (selftest --tirones): {part: the most milliseconds it took in one tick since last asked}
+var prof_sum = null             # for the meter (medidor.gd): {part: all its milliseconds since last asked}
 var _prof_t := 0
 
 ## (profiling) the time since the last mark goes down against `part`
 func _mark(part: String) -> void:
-	if prof == null:
+	if prof == null and prof_sum == null:
 		return
 	var now := Time.get_ticks_usec()
-	prof[part] = maxf(float(prof.get(part, 0.0)), (now - _prof_t) / 1000.0)
+	var ms := (now - _prof_t) / 1000.0
+	if prof != null:
+		prof[part] = maxf(float(prof.get(part, 0.0)), ms)
+	if prof_sum != null:
+		prof_sum[part] = float(prof_sum.get(part, 0.0)) + ms
 	_prof_t = now
 
 var _booted := false            # everything is built and the game can run
@@ -684,6 +708,13 @@ func apply_graphics() -> void:
 	if not _booted and not _warming:
 		return
 	var d: Dictionary = Settings.data
+	if medidor == null and hud != null:          # (the meter in a corner, Avanzados → Medidor: medidor.gd)
+		medidor = preload("res://scripts/medidor.gd").new()
+		medidor.G = self
+		add_child(medidor)
+	var few: bool = int(d.get("gente", 1)) == 0  # (Muy baja: the neighbours a long way off hidden and moved in jumps sooner)
+	npc_hide_d2 = (120.0 if few else 185.0) ** 2
+	npc_far_d2 = (35.0 if few else 55.0) ** 2
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][int(d["aa"])]
 	var scale: float = Settings.SCALES[int(d["scale"])] / 100.0
@@ -1611,16 +1642,17 @@ func _next_time(hour: float, after: float) -> float:
 
 ## Alberto's errand: `need` signatures before the light changes -- before nightfall if it is day, before dawn if it
 ## is night. (With hardly any of that light left, less than five hours of the game's clock, you get the next
-## stretch as well.) Of the people you ask before the last signature, `refusals` say no, in an order drawn here.
+## stretch as well.) Each one you ask signs with a chance of FIRMA_CHANCE (the user, 30 Nov 2026: "en la mision de
+## firmas pondría que tienes un 30% de probabilidades de conseguir que te firmen"; until then a drawn plan of three noes
+## among the first seven). ("plan" stays, empty, for the old saves that read it.)
+var firma_chance := 0.3                  # (a var: the test sets it)
+
+func _firma_yes() -> bool:
+	return randf() < firma_chance
+
 func _firmas_begin(s: Dictionary) -> void:
 	var need := int(s.get("need", 5))
 	var plan: Array = []
-	for i in range(need - 1):
-		plan.append(true)
-	for i in range(int(s.get("refusals", 3))):
-		plan.append(false)
-	plan.shuffle()
-	plan.append(true)
 	var when: Array = firmas_deadline()
 	firmas = {"got": 0, "need": need, "asked": {}, "plan": plan, "until": when[1], "dawn": when[0]}
 	_firmas_show()
@@ -1667,8 +1699,7 @@ func _ask_signature(n) -> void:
 	if asked.has(key):
 		say(who, Loc.speaker(Loc.t("firma_again_si" if asked[key] else "firma_again_no").pick_random(), fem), n.voice)
 		return
-	var plan: Array = firmas["plan"]
-	var yes: bool = plan[asked.size()] if asked.size() < plan.size() else true
+	var yes: bool = _firma_yes()
 	var nth: int = asked.values().count(yes)             # how many have said the same before (so the stock lines do not repeat)
 	asked[key] = yes
 	var line
@@ -1933,6 +1964,8 @@ func _setup_places_and_actors() -> void:
 	await _boot_breath()
 	paseos.setup(self)
 	mapa_vistas.setup(self)
+	comunidad.setup(self)
+	aceite_saltos.setup(self)
 	vasile = VasileS.new()
 	vasile.setup(self)
 	await _boot_breath()
@@ -2408,8 +2441,11 @@ func _menu_page(id: String) -> Dictionary:
 			items.append(flip.call("s_occlusion", "occlusion"))
 			items.append(flip.call("s_silent", "silent"))
 			items.append(row.call("s_traffic", pick.call("traffic", "s_traffic_v"), "traffic", 2))
+			items.append(row.call("s_gente", pick.call("gente", "s_gente_v"), "gente", 2))
+			items.append(row.call("s_fisica", pick.call("fisica", "s_fisica_v"), "fisica", 2))
+			items.append(flip.call("s_medidor", "medidor"))
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind("graphics"), "size": 21})
-			return {"title": Loc.t("s_advanced").to_upper(), "items": items, "back": "graphics", "foot": Loc.t("m_foot_set")}
+			return {"title": Loc.t("s_advanced").to_upper(), "items": items, "back": "graphics", "foot": Loc.t("m_foot_set"), "window": 14}
 		"settings":                                  # three pages: the graphics, the sound, and the playing itself (the user, 14 November 2026)
 			items.append({"text": Loc.t("s_graphics"), "do": _goto.bind("graphics")})
 			items.append({"text": Loc.t("s_sound"), "do": _goto.bind("sound")})
@@ -2484,8 +2520,12 @@ func _menu_page(id: String) -> Dictionary:
 				else:
 					items.append(_plain(opts[k][0], 20))
 			return {"title": _choice.get("title", ""), "items": items, "foot": Loc.t("m_foot")}
-		"log", "log_side", "log_bg", "log_games", "log_folk", "log_gacha", "log_radio":
+		"log", "log_side", "log_bg", "log_games":
 			return _agenda_page(id)
+		"com_folk", "com_places", "log_gacha", "log_radio", "com_misc":
+			return _comunidad_page(id)
+		"log_folk":                              # (the Agenda's old neighbours' page: in the Comunidad since 30 Nov 2026)
+			return _comunidad_page("com_folk")
 		"minijuegos":
 			items.append_array(_minigame_items())
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
@@ -2496,6 +2536,8 @@ func _menu_page(id: String) -> Dictionary:
 				items.append({"text": Loc.t("m_minigames"), "do": _goto.bind("minijuegos")})
 			else:
 				items.append({"text": Loc.t("m_log"), "do": _goto.bind("log")})
+			if comunidad.has_agenda():               # (Tía Paca's, from the first talk; in the Golismeo from the start: comunidad.gd)
+				items.append({"text": Loc.t("m_comunidad"), "do": _goto.bind("com_folk")})
 			items.append({"text": Loc.t("m_save"), "do": _pause_save})
 			items.append({"text": Loc.t("m_settings"), "do": _open_settings.bind("pause")})
 			if Settings.data.get("dev", false):
@@ -2536,6 +2578,27 @@ var track_pick := "auto"        # "auto" | "none" | "giver:<id>" | "npc:<id>" �
 var map_view := 0               # the big map's view: 0 misiones, 1 vecinos (mapa_vistas.gd); kept from one opening to the next
 var _raw_beacon := false
 var _map_mouse_was := Input.MOUSE_MODE_CAPTURED
+var _track_off_at := ""         # the step the guide was switched off on (_step_key): the next one turns it back on
+## The big map's list goes by the row picked: whatever is lit is what the arrow takes you to. "Poner marcador en la cruz"
+## lets go of the list and leaves you free to move the cross where you like: Aceptar puts the marker there, Atrás goes
+## back to the list (the user, 30 Nov 2026: "Yo haría que vaya solo por selección y si usar Poner marcador en cruz te
+## quite la selección y te deje libre para poner el marcador donde quieras. Saldríamos de este modo con 'atrás'").
+var map_marking := false
+
+## which step of what you are doing now: the story's step and the errand's stage. The user (30 Nov 2026): "Si quitas del
+## mapa el seguimiento de una misión, pasar al siguiente paso no la reactiva (Ej: quité el seguimiento de Maruja antes de
+## aceptar su misión y luego el mapa no me mostraba el camino al tanatorio)": "Ninguna" lasts as long as the step does.
+func _step_key() -> String:
+	var k := "%d" % si
+	if side != null:
+		k += "|%s|%s|%s" % [side.get("id", ""), side.get("kind", ""), side.get("stage", "")]
+	return k
+
+func _track_wake() -> void:
+	if track_pick == "none" and _step_key() != _track_off_at:
+		track_pick = "auto"
+		if hud != null:
+			hud.bigmap.tracked_id = track_pick
 
 func _guide_target():
 	guide_door = false
@@ -2604,14 +2667,19 @@ func put_pin(at: Vector2) -> void:
 		hud.bigmap.queue_redraw()
 	Sfx.beep(700.0, 0.05, 2, -16.0)
 
-func select_mission(id: String) -> void:
+func select_mission(id: String, toggle := true, quiet := false) -> void:
 	if id == "pin_here":
-		put_pin(hud.bigmap.cross())
+		if map_open:
+			_map_mark(true)
+		else:
+			put_pin(hud.bigmap.cross())
 		return
-	if id == track_pick and id != "none":
+	if toggle and id == track_pick and id != "none":
 		track_pick = "none"
 	else:
 		track_pick = id
+	if track_pick == "none":
+		_track_off_at = _step_key()
 	var gt = _guide_target()
 	beacon.visible = track_pick == "auto" and target != null and _raw_beacon
 	if gt == null:
@@ -2632,7 +2700,9 @@ func select_mission(id: String) -> void:
 				break
 		hud.bigmap.queue_redraw()
 		hud.minimap.queue_redraw()
-		if track_pick == "none":
+		if quiet:
+			pass
+		elif track_pick == "none":
 			hud.toast(Loc.t("t_track_off"), 2.2)
 		else:
 			var picked_lbl := ""
@@ -2642,13 +2712,69 @@ func select_mission(id: String) -> void:
 					break
 			if picked_lbl != "":
 				hud.toast(Loc.t("t_track_on") % picked_lbl, 2.2)
-	Sfx.beep(680.0 if track_pick != "none" else 420.0, 0.06, 1, -16.0)
+	if not quiet:
+		Sfx.beep(680.0 if track_pick != "none" else 420.0, 0.06, 1, -16.0)
+
+## the marker's mode on the big map: the list let go, the cross yours to move (the stick or WASD; at any zoom)
+func _map_mark(on: bool) -> void:
+	map_marking = on
+	var mm = hud.bigmap
+	mm.marking = on
+	if on:
+		mm.map_sel = -1
+		mm.zoom = maxf(mm.zoom, 2.0)             # (a closer look, to put it on the right street)
+	else:
+		mm.map_sel = 0
+		for i in range(mm.missions.size()):
+			if String(mm.missions[i]["id"]) == track_pick:
+				mm.map_sel = i
+				break
+	mm.queue_redraw()
+	Sfx.beep(560.0 if on else 440.0, 0.05, 1, -18.0)
+
+## the keys while you move the cross: Aceptar puts the marker, Atrás (Esc, B) goes back to the list; the map's own key
+## and Pausa still close the map. Everything else is the cross's.
+func _map_mark_input(e: InputEvent) -> bool:
+	if e.is_action_pressed("m_back"):
+		_map_mark(false)
+		return true
+	if e.is_action_pressed("m_accept") or e.is_action_pressed("interact"):
+		_map_mark(false)
+		put_pin(hud.bigmap.cross())
+		return true
+	var click_at = null
+	if e is InputEventScreenTouch and e.pressed:
+		click_at = e.position
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		click_at = e.position
+	if click_at != null and Touch.on and Touch.blocks_tap(click_at):
+		click_at = null
+	if click_at != null:
+		var ri: int = hud.bigmap.row_at(click_at)    # (a row of the list: back to it, and that row taken)
+		if ri >= 0 and ri < hud.bigmap.missions.size():
+			var rid := String(hud.bigmap.missions[ri]["id"])
+			if rid != "pin_here":
+				_map_mark(false)
+				hud.bigmap.map_sel = ri
+				select_mission(rid, false)
+			return true
+		var w = hud.bigmap.world_at(click_at)
+		if w != null:
+			_map_mark(false)
+			put_pin(w)
+		return true
+	if e.is_action_pressed("map") or e.is_action_pressed("pause"):
+		return false
+	return e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion
 
 func _set_map(open: bool) -> void:
 	if open == map_open:
 		return
 	map_open = open
 	hud.bigmap.visible = open
+	if map_marking:
+		map_marking = false
+		hud.bigmap.marking = false
 	if open:                                     # (the shops' marks at once: the map's tick may not run while it is open)
 		hud.bigmap.saffron_shops = azafran.marks() if azafran != null else []
 		hud.bigmap.clothes_shops = tiendas_ropa.marks() if tiendas_ropa != null else []
@@ -2698,7 +2824,7 @@ func set_map_view(v: int) -> void:
 func _map_zoom(by: float) -> void:
 	var mm = hud.bigmap
 	mm.zoom = clampf(mm.zoom * by, 1.0, MAP_ZOOM_MAX)
-	if mm.zoom <= 1.001:
+	if mm.zoom <= 1.001 and not map_marking:     # (moving the cross: it stays where you have put it)
 		mm.pan = Vector2.ZERO                    # (all of it on the screen again: in the middle)
 	mm.queue_redraw()
 
@@ -2710,7 +2836,7 @@ func _map_nav(dt: float) -> void:
 	var zoom_by := -stick.y * dt * 2.2 - drag.y * 0.006
 	if absf(zoom_by) > 0.0001:
 		_map_zoom(exp(zoom_by))
-	if move.length() > 0.05 and mm.zoom > 1.001:
+	if move.length() > 0.05 and (mm.zoom > 1.001 or map_marking):
 		var half := Vector2(MapData.xmax - MapData.xmin, MapData.zmax - MapData.zmin) / 2.0
 		mm.pan = (mm.pan + move * dt * 900.0 / mm.zoom).clamp(-half, half)
 		mm.queue_redraw()
@@ -2840,6 +2966,7 @@ func set_hud_hidden(on: bool) -> void:
 
 func _dev_money() -> void:
 	money += 10000                               # (10.000 since 21 Nov 2026: the house costs tens of thousands)
+	comunidad.rebase()                           # (not earned)
 	_refresh_counts()
 
 ## +50 P.C. (the user, 28 Nov 2026: "Añadir +50 P.C. en el modo desarrollador"); before Alberto has told you about them
@@ -3240,6 +3367,7 @@ func _continue(from_slot: int) -> void:
 	day_n = int(d.get("day_n", 0))
 	folk.restore(d.get("folk", {}))
 	folk.meet("paca")
+	comunidad.loaded()                           # (a game from before the Comunidad: whoever it knew, met)
 	menu.close()
 	look_sel = Creator.clean(d.get("look"))
 	_apply_look()
@@ -3586,6 +3714,7 @@ func _chavisca_begin() -> void:
 	stats["armario"] = Creator.wardrobe_from(look_sel)
 	day_n = 0
 	folk.reset()
+	comunidad.fresh(false)                       # (the Golismeo: everyone locked, the talks open them)
 	recalls = []
 	comida.reset()
 	set_time(9.0)
@@ -3658,6 +3787,7 @@ func _end_cutscene() -> void:
 	day_n = 0
 	folk.reset()
 	folk.meet("paca")
+	comunidad.fresh(true)
 	recalls = []
 	comida.reset()
 	if azafran != null:                          # (the saffron sellers and the jobs: not until Tía Paca tells you)
@@ -3925,6 +4055,7 @@ func set_target(p, with_beacon: bool) -> void:
 	target = p
 	target_follow = null
 	_raw_beacon = with_beacon
+	_track_wake()                                # (a new step: the guide back on, if you had switched it off on the last)
 	var gt = _guide_target()
 	beacon.visible = track_pick == "auto" and p != null and with_beacon and not hud_hidden
 	if p != null:
@@ -4864,7 +4995,9 @@ func _stat_lines() -> Array:
 # ---------- the log, and the minigames you open along the way ----------
 ## The Agenda: six pages (main missions, side missions, minigames, neighbours, the figures out of the gumball machines,
 ## the radio). The first row turns the page.
-const AGENDA := ["log", "log_side", "log_bg", "log_games", "log_folk", "log_gacha", "log_radio"]
+## Misiones (the old Agenda's first four pages; the user, 30 Nov 2026: "que la Agenda se llame Misiones y solo dejamos
+## eso ... Que Misiones tenga la interfaz del resto de opciones"): on the wall, like the rest of the menu
+const MISIONES := ["log", "log_side", "log_bg", "log_games"]
 
 ## the minigames, each level a row to play it (the Agenda's page, and the Modo Chavisca's own page in the pause menu)
 func _minigame_items() -> Array:
@@ -4904,10 +5037,10 @@ func _after_state(m: Dictionary) -> String:
 	return "now" if has.call(String(m["opens"])) else ""
 
 func _agenda_page(id: String) -> Dictionary:
-	var n: int = AGENDA.find(id)
-	var titles := ["log_main", "log_side", "log_bg_title", "log_games", "log_folk", "log_gacha", "log_radio"]
-	var items: Array = [{"text": Loc.t("log_page") % [n + 1, AGENDA.size()], "value": Loc.t(titles[n]), "size": 20,
-		"left": _goto.bind(AGENDA[(n + AGENDA.size() - 1) % AGENDA.size()]), "right": _goto.bind(AGENDA[(n + 1) % AGENDA.size()])}]
+	var n: int = MISIONES.find(id)
+	var titles := ["log_main", "log_side", "log_bg_title", "log_games"]
+	var items: Array = [{"text": Loc.t("log_page") % [n + 1, MISIONES.size()], "value": Loc.t(titles[n]), "size": 20,
+		"left": _goto.bind(MISIONES[(n + MISIONES.size() - 1) % MISIONES.size()]), "right": _goto.bind(MISIONES[(n + 1) % MISIONES.size()])}]
 	match n:
 		0:
 			for m in Missions.main_missions():
@@ -4969,23 +5102,48 @@ func _agenda_page(id: String) -> Dictionary:
 			items.append(_plain(Loc.t("log_bg_how"), 12))
 		3:
 			items.append_array(_minigame_items())
-		4:
-			for r in recalls:                        # somebody you said no to on the phone: ring them
+	items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
+	return {"title": Loc.t("m_log").to_upper(), "sub": _tag(), "items": items, "back": "pause", "foot": Loc.t("log_foot"), "window": 14}
+
+# ---------- the Agenda (comunidad.gd; "la Comunidad" until the user renamed it, 30 Nov 2026): a key item Tía Paca gives
+# you, in the notebook: Vecinos, Ubicaciones, Colección, Radio, Miscelánea ----------
+const AGENDA := ["com_folk", "com_places", "log_gacha", "log_radio", "com_misc"]
+const COMUNIDAD := AGENDA
+const AGENDA_TABS := [Color("3b5fa8"), Color("d9643a"), Color("c94f7c"), Color("8a4fb8"), Color("5aa84f")]
+
+## the Agenda, from the bag (inventario.gd, "Usar"): the pause menu on its first page
+func open_agenda() -> void:
+	if not menu.visible:
+		_open_pause()
+	menu.open("com_folk")
+func _comunidad_page(id: String) -> Dictionary:
+	var n: int = COMUNIDAD.find(id)
+	var turn_l: Callable = _goto.bind(COMUNIDAD[(n + COMUNIDAD.size() - 1) % COMUNIDAD.size()])
+	var turn_r: Callable = _goto.bind(COMUNIDAD[(n + 1) % COMUNIDAD.size()])
+	var items: Array = [{"text": Loc.t("log_page") % [n + 1, COMUNIDAD.size()], "value": Loc.t(COMUNIDAD[n]), "size": 20, "left": turn_l, "right": turn_r}]
+	match COMUNIDAD[n]:
+		"com_folk":                                  # the neighbours: a card each, "???" and a black shape until you have talked to them
+			for r in recalls:                        # somebody you said no to on the phone: ring them (from the Agenda's old page)
 				if named.has(r["npc"]):
-					items.append({"text": Loc.t("log_call_back") % named[r["npc"]].shown_name(), "do": _call_back.bind(r), "size": 19})
-			if folk.ids().is_empty():
-				items.append(_plain(Loc.t("log_folk_none"), 15))
-			for who in folk.ids():
-				if not named.has(who) and who != PerrosS.RODOLFO:      # (Rodolfo, the clinic's cocker: no neighbour, but he trusts you too)
-					continue
-				var t: int = folk.trust(who)
-				items.append({"text": folk_name(who), "meter": t / 100.0, "gold": folk.golden(who), "value_text": str(t), "plain": true})
+					items.append({"text": Loc.t("log_call_back") % named[r["npc"]].shown_name(), "do": _call_back.bind(r), "size": 19, "left": turn_l, "right": turn_r})
+			items.append(_plain(Loc.t("com_folk_count") % [comunidad.count_met(), ComunidadS.roster().size()], 15))
+			gacha._take_photos()                     # (their photos: the gumball figures', taken the first time either page is opened)
+			for who in ComunidadS.roster():
+				items.append(_folk_card(who, turn_l, turn_r))
 			items.append(_plain(Loc.t("log_folk_how"), 12))
-		5:                                           # the figures: everyone who can come out of a ball, in black until they have
+		"com_places":                                # the places: found on passing by
+			var all: Array = comunidad.places()
+			items.append(_plain(Loc.t("com_places_count") % [comunidad.count_places(), all.size()] + "  ·  " + Loc.t("com_place_how"), 15))
+			var found: Array = all.filter(func(r): return comunidad.place_open(r[0]))      # (those found first; the rest "???")
+			for row in found + all.filter(func(r): return not comunidad.place_open(r[0])):
+				var open: bool = comunidad.place_open(row[0])
+				items.append({"card": true, "text": comunidad.place_name(row) if open else "???", "locked": not open, "pic": false,
+					"lines": [comunidad.place_street(row[0]) if open else ""], "left": turn_l, "right": turn_r})
+		"log_gacha":                                 # the figures: everyone who can come out of a ball, in black until they have
 			items.append(_plain(Loc.t("gacha_count") % [gacha.owned(), GachaS.FIGURES.size()], 17))
 			items.append({"text": "", "grid": gacha.cells(), "cols": 8, "plain": true})
 			items.append(_plain(Loc.t("log_gacha_how") % GachaS.PRICE, 12))
-		6:                                           # the dial: every station, what it says it is and what it plays
+		"log_radio":                                 # the dial: every station, what it says it is and what it plays
 			for k in range(Ambience.stations.size()):
 				var st: Dictionary = Ambience.stations[k]
 				var tunes: Array = []
@@ -4996,9 +5154,44 @@ func _agenda_page(id: String) -> Dictionary:
 				items.append({"text": st["name"], "logo": st["logo"], "sub": st["about"], "plain": true, "on": Ambience.station == k + 1, "on_text": Loc.t("log_radio_on"),
 					"songs": "  ·  ".join(tunes) if not tunes.is_empty() else Loc.t("log_radio_none")})
 			items.append(_plain(Loc.t("log_radio_how") % Controls.glyph("radio"), 12))
-	items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
+		"com_misc":                                  # the counters
+			var pairs: Array = []
+			for c in comunidad.counters():
+				pairs.append([Loc.t(c[0]), c[1]])
+			items.append({"text": "", "pairs": pairs, "plain": true})
+	items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause"), "left": turn_l, "right": turn_r})
 	# (the radio's page is a long one: it does without the day over the title, to fit)
-	return {"title": Loc.t("m_log").to_upper(), "sub": "" if AGENDA[n] == "log_radio" else _tag(), "items": items, "back": "pause", "foot": Loc.t("log_foot"), "skin": "notebook", "tab": n}
+	return {"title": Loc.t("m_comunidad").to_upper(), "sub": "" if COMUNIDAD[n] == "log_radio" else _tag(), "items": items, "back": "pause",
+		"foot": Loc.t("com_foot" if n == 0 else "log_foot"), "skin": "notebook", "tab": n, "tabs": AGENDA_TABS, "cover": Color("6b2a26"),
+		"window": {"com_folk": 7, "com_places": 10}.get(COMUNIDAD[n], 0)}
+
+## a neighbour's card: their figure's photo and name, where they go about and their trust; "???", a black shape and
+## the hint (the street they have been seen on) until you have talked to them. Pressed, the map follows them.
+func _folk_card(who: String, turn_l: Callable, turn_r: Callable) -> Dictionary:
+	var known: bool = comunidad.met(who)
+	var it := {"card": true, "tex": gacha.thumbs.get(who), "locked": not known, "left": turn_l, "right": turn_r}
+	var lines: Array = []
+	if known:
+		it["text"] = comunidad.name_of(who)
+		var where: String = comunidad.haunt(who)
+		if where != "":
+			lines.append(Loc.t("com_haunt") % where)
+		lines.append_array(comunidad.kin(who))      # (their family, as the relationship tree has it: among those you have met)
+		var t: int = folk.trust(who)
+		it["trust"] = t / 100.0
+		it["gold"] = folk.golden(who)
+		it["value_text"] = str(t)
+		var nb = named.get(who)
+		if nb != null and is_instance_valid(nb) and not nb.away:
+			it["do"] = select_mission.bind("npc:" + who)
+			if track_pick == "npc:" + who:
+				lines.append(Loc.t("com_following"))
+	else:
+		it["text"] = "???"
+		var h: String = comunidad.hint(who)
+		lines.append(Loc.t("com_hint") % h if h != "" else Loc.t("com_no_hint"))
+	it["lines"] = lines
+	return it
 
 ## a fight from the log (or from asking Fonsi): you are taken to the ring and put back where you were afterwards
 func _play_minigame(id: String, _level: int) -> void:
@@ -5103,6 +5296,7 @@ func say(who: String, lines, voice: String, on_done = null) -> void:
 	arr = padron.by_name(arr, who)               # (your name instead of "hijo" or "hermosa", if they know it: padron.gd)
 	dlg = {"lines": arr, "i": 0, "shown": 0.0, "voice": voice, "on_done": on_done, "cool": 0.25}
 	dlg["from"] = _speaker(who)
+	comunidad.said(dlg["from"])                  # (somebody beside you, not on the phone: in the Comunidad when it is over)
 	hud.set_dlg_point(null)
 	hud.set_dlg_name(who, _speaker_colour(dlg["from"]))
 	hud.dlg_text.text = Loc.rich(arr[0])
@@ -5126,6 +5320,7 @@ func dialog_advance() -> void:
 		var cb = dlg["on_done"]
 		dlg = null
 		hud.dlg_slot.visible = false
+		comunidad.talk_over()
 		if cb != null:
 			cb.call()
 	else:
@@ -5174,6 +5369,7 @@ func _update_dialog(dt: float) -> void:
 			Sfx.voice(ch, prof, lift, left + 1 if left < 2 else 0)
 
 func talk_to(n, chat_only := false) -> void:
+	comunidad.talked(n)                          # (in person: in the Comunidad once the talk is over, comunidad.gd)
 	if vasile != null and vasile.asleep_talk(n):      # (Vasile asleep on his bench: a mumble, nothing more; vasile.gd)
 		return
 	var face := atan2(player.p.x - n.p.x, player.p.y - n.p.y)
@@ -5436,6 +5632,62 @@ func _unlock_bridge() -> void:
 ## start of it, a brisk walk further out, and a run only with it pushed all the way (it ran at the slightest push:
 ## the user, 14 November 2026).
 const RUN_TILT := 0.93
+## A foot coming down at a run on bare earth kicks up a little dust (chara.gd, the run; the user, 30 Nov 2026). Not on
+## a road, a pavement, a floor of a place or indoors. Two puffs that take turns, one for each foot.
+var _dust: Array = []
+var dust_puffs := 0                     # (how many have gone up: the self-test)
+func on_earth(q: Vector2) -> bool:
+	if indoors or absf(MapData.foot(q) - MapData.height(q)) > 0.03:
+		return false
+	return MapData.road_edge_dist(q) > 2.6 and MapData.sunk(q) <= 0.0
+
+func _run_dust(foot: int) -> void:
+	if not on_earth(player.p):
+		return
+	if _dust.is_empty():
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.5
+		mesh.height = 1.0
+		mesh.radial_segments = 6
+		mesh.rings = 3
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		mesh.material = m
+		for k in range(2):
+			var e := CPUParticles3D.new()
+			e.mesh = mesh
+			e.amount = 6
+			e.lifetime = 0.7
+			e.one_shot = true
+			e.explosiveness = 0.9
+			e.local_coords = false
+			e.direction = Vector3(0, 1, 0)
+			e.spread = 70.0
+			e.gravity = Vector3(0, 0.4, 0)
+			e.initial_velocity_min = 0.5
+			e.initial_velocity_max = 1.1
+			e.scale_amount_min = 0.12
+			e.scale_amount_max = 0.22
+			var swell := Curve.new()
+			swell.add_point(Vector2(0.0, 0.4))
+			swell.add_point(Vector2(1.0, 1.0))
+			e.scale_amount_curve = swell
+			var fade := Gradient.new()
+			fade.set_color(0, Color(0.74, 0.56, 0.38, 0.55))
+			fade.set_color(1, Color(0.74, 0.56, 0.38, 0.0))
+			e.color_ramp = fade
+			e.emitting = false
+			add_child(e)
+			_dust.append(e)
+	var e: CPUParticles3D = _dust[0 if foot < 0 else 1]
+	var side := Vector2(cos(player.h), -sin(player.h)) * 0.12 * float(foot)
+	var at: Vector2 = player.p + Vector2(sin(player.h), cos(player.h)) * 0.25 + side
+	e.global_position = Vector3(at.x, MapData.foot(at) + 0.05, at.y)
+	e.restart()
+	dust_puffs += 1
+
 func stick_speed(tilt: float) -> float:
 	if tilt >= RUN_TILT:
 		return 9.0
@@ -5522,8 +5774,21 @@ func _refresh_counts() -> void:
 		Loc.t("pintadas"), props.tags_owned(look_sel[11]), props.tags.size()]
 	hud.set_counts(money, -1 if chavisca else saffron, pc if pc_on() else -1, props.tags_owned(look_sel[11]) if pintadas.unlocked() else -1, props.tags.size())
 
+## The police's cars do not break down while they chase you (car.gd SPECS hp 9999), but one of theirs that you drive does,
+## like any other (the user, 30 Nov 2026: "que el coche de los tricornios/pitufos se estropee igual si lo conduce el
+## jugador"): its own spec, with the hp of a car of its size. And no garage will touch it (_can_garage).
+const COP_DRIVEN_HP := {"tricornio": 150.0, "pitufo": 100.0}
+
+static func cop_car(c) -> bool:
+	return c != null and COP_DRIVEN_HP.has(c.kind)
+
 func _enter_car(c) -> void:
 	_reset_car_idle()
+	if cop_car(c) and float(c.spec["hp"]) > float(COP_DRIVEN_HP[c.kind]):
+		var was: float = clampf(c.hp / float(c.spec["hp"]), 0.0, 1.0)
+		c.spec = (c.spec as Dictionary).duplicate()
+		c.spec["hp"] = COP_DRIVEN_HP[c.kind]
+		c.hp = float(c.spec["hp"]) * was
 	in_car = c
 	c.doze(false)
 	c.set_soap(true)                             # (it slides off walls it only grazes: car.gd _soap)
@@ -5680,6 +5945,7 @@ func busted() -> void:
 const CUARTEL_FLOOR := 0.77           # its ground floor over the avenue: the landing at the head of its steps (cuartel.gd FLOOR)
 const ARREST_PATH := [[17.0, -1.3, "top"], [15.3, 0.6, "top"], [15.3, 1.3, "top"], [15.3, 2.5, 0.154], [15.3, 2.9, null], [15.3, 5.6, null]]
 func _arrest_scene(told: String) -> void:
+	comunidad.add("com_arrests")
 	var q = world.cuartel
 	escenas.hold()
 	if in_car != null:
@@ -5847,9 +6113,14 @@ func honk() -> void:
 		Sfx.noise(0.6, -15.0)
 
 var _just_mended_shop = null
+const CAR_FLOWER_R := 2.2          # a flower this near the car's middle is under it
+var _cop_refused = null          # the garage that has just said no to a police car (once each time you pull in)
+
+static func jump_prize(metres: float) -> int:
+	return ceili(metres * 0.5 - 0.0001)
 
 func _can_garage(c, shop) -> bool:
-	if shop == null or mending != null or shop == _just_mended_shop:
+	if shop == null or mending != null or shop == _just_mended_shop or cop_car(c):
 		return false
 	return c.hp < c.spec["hp"] or police.heat > 0.0 or police.chasing or shop.has("garage")
 
@@ -5980,18 +6251,34 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 		shake = 0.4
 		Sfx.noise(0.35, -8.0)
 		hud.toast(Loc.t("t_tree").pick_random(), 2.5)
-	# landed a jump?
+	# landed a jump? Half a euro a metre, rounded up (the user, 30 Nov 2026: "que los saltos den dinero, a 0.5€ por metro
+	# redondeado a la alta")
 	if c.last_air > 0.0:
 		var flown: float = c.air_from.distance_to(c.p)
 		if c.last_air > 0.45 and flown > 4.0:
-			hud.toast(Loc.t("t_jump") % int(flown), 3.0)
+			var prize := jump_prize(flown)
+			money += prize
+			_refresh_counts()
+			hud.toast(Loc.t("t_jump_paid") % [int(flown), prize], 3.0)
 			Sfx.jingle([659, 784, 1047], 0.08)
 			shake = 0.3
 		c.last_air = 0.0
+	# a saffron flower under the wheels: taken as you drive over it (the user, 30 Nov 2026: "que los azafranes cuando vas
+	# en coche y pases por encima se recogan automáticamente")
+	if (phase == "play" or phase == "free") and dlg == null and not chavisca:
+		for i in range(flowers.size()):
+			if not flowers[i].get("gone", false) and flowers[i]["p"].distance_squared_to(c.p) < CAR_FLOWER_R * CAR_FLOWER_R:
+				_take_flower(i)
+				break
 	# taller / gasolinera
 	var shop = props.repair_at(c, dt)
 	if shop == null:
 		_just_mended_shop = null
+		_cop_refused = null
+	elif cop_car(c) and shop != _cop_refused:    # a police car at the garage: not on your life
+		_cop_refused = shop
+		hud.toast(Loc.t("t_garage_cop").pick_random(), 3.8)
+		Sfx.beep(260.0, 0.12, 2, -14.0)
 	at_shop = shop
 	var could: bool = _can_garage(c, shop)
 	if could and not at_garage:              # just pulled in: they tell you the price, and how to say yes
@@ -6207,6 +6494,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		"tokken":
 			tokken.input(e)
 			return
+	if map_open and map_marking and _map_mark_input(e):
+		return
 	if e.is_action_pressed("pause"):
 		if map_open:
 			_set_map(false)
@@ -6246,18 +6535,17 @@ func _unhandled_input(e: InputEvent) -> void:
 		if (e is InputEventKey or e is InputEventJoypadButton) and (e.is_action_pressed("m_left") or e.is_action_pressed("m_right")):      # (not the stick's steps: it moves the map)
 			set_map_view(map_view + (1 if e.is_action_pressed("m_right") else -1))
 			return
-		if e.is_action_pressed("m_up", true) and not mm.missions.is_empty():
-			mm.map_sel = posmod(mm.map_sel - 1, mm.missions.size())
+		var step := -1 if e.is_action_pressed("m_up", true) else (1 if e.is_action_pressed("m_down", true) else 0)
+		if step != 0 and not mm.missions.is_empty():     # (the row lit is the one followed: no Aceptar needed)
+			mm.map_sel = posmod(mm.map_sel + step, mm.missions.size())
 			Sfx.beep(520.0, 0.03, 1, -20.0)
-			mm.queue_redraw()
-			return
-		if e.is_action_pressed("m_down", true) and not mm.missions.is_empty():
-			mm.map_sel = posmod(mm.map_sel + 1, mm.missions.size())
-			Sfx.beep(520.0, 0.03, 1, -20.0)
+			var sid := String(mm.missions[mm.map_sel]["id"])
+			if sid != "pin_here":
+				select_mission(sid, false, true)
 			mm.queue_redraw()
 			return
 		if (e.is_action_pressed("m_accept") or e.is_action_pressed("interact")) and mm.map_sel >= 0 and mm.map_sel < mm.missions.size():
-			select_mission(String(mm.missions[mm.map_sel]["id"]))
+			select_mission(String(mm.missions[mm.map_sel]["id"]), false)
 			return
 		var click_at = null
 		if e is InputEventScreenTouch and e.pressed:
@@ -6273,11 +6561,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 			var ri: int = mm.row_at(click_at)
 			if ri >= 0 and ri < mm.missions.size():
-				select_mission(String(mm.missions[ri]["id"]))
+				mm.map_sel = ri
+				select_mission(String(mm.missions[ri]["id"]), false)
 				return
 			var gid: String = mm.giver_at(click_at)
 			if gid != "":
-				select_mission(gid if gid.begins_with("npc:") else "giver:" + gid)
+				select_mission(gid if gid.begins_with("npc:") else "giver:" + gid, false)
 				return
 			var w = mm.world_at(click_at)        # anywhere else on the town: your marker there
 			if w != null:
@@ -6312,9 +6601,15 @@ func _unhandled_input(e: InputEvent) -> void:
 			hud.toast(Loc.t("t_radio_off"), 2.2)
 		Sfx.beep(900.0, 0.04, 4, -18.0)
 
+## a cutscene on screen: the black bars down, a scene of escenas.gd, or the camera taken (cine_lock)
+func in_cutscene() -> bool:
+	return cine_lock or (escenas != null and escenas.on) or (hud != null and hud.cine_on)      # (not while the bars slide away)
+
 func interact() -> void:
 	if motin.busy():                             # (nothing else to do until it is over)
 		return
+	if in_cutscene():                            # (the user, 30 Nov 2026: "hay que bloquear el botón de acción durante las
+		return                                   #  cinemáticas, puedo hablar con personajes que tengo cerca mientras duran")
 	if phone_call != null and not phone_call["on"]:
 		_answer_call()
 	elif zonas.here() != null:                 # (zonas) before a zone's gate, on foot or stopped in a car: to the other gate
@@ -6395,12 +6690,13 @@ func interact() -> void:
 ## Take a car off a neighbour who is driving it: the driver ends up on the ground, anybody watching has
 ## something to say, and Los Pitufos take a very dim view (three quarters of the bar in one go).
 func _steal(e: Dictionary) -> void:
+	comunidad.add("com_steals")
 	var c = e["car"]
 	traffic.list.erase(e)
 	police.cops.erase(e)                # (it may be one of theirs, in the middle of chasing you)
 	cars.append(c)
 	if c.kind == "pitufo" or c.kind == "tricornio":      # of all the cars to take: that is a chase, there and then
-		police.add_heat(100.0)
+		police.add_heat(100.0, true)             # (all of it, mission or not)
 	var driver = spawn_neighbour(_free_side(c), false, c.riders[0])
 	c.seat({})
 	driver.state = "down"
@@ -6582,6 +6878,8 @@ func _find_interaction() -> void:
 	if near_npc == null and near_car == null:      # a neighbour's car, stopped or crawling, right beside you
 		for e in traffic.list + police.cops:
 			var tc = e["car"]
+			if sabotaje != null and sabotaje.is_lorry(tc):      # (Don Luis's delivery lorry: not to be taken, sabotaje.gd)
+				continue
 			if tc.p.distance_to(player.p) < 3.6 and tc.vel.length() < 5.0 and not tc.flipped():
 				near_car = tc
 				near_steal = e
@@ -6637,13 +6935,25 @@ func _update_audio(dt: float) -> void:
 	var in_world: bool = phase in ["play", "free", "talking", "failed", "flyover", "cutscene", "boxing", "ajedrez"] and not paused and not map_open
 	Ambience.town(dt, moment, _terraza_d, in_world and not (zonas != null and zonas.hush()))      # (no crickets nor dogs there either)
 
+## The game's tick, timed as a whole while something is timing it (the hitch log, the meter, selftest --tirones):
+## tick_us adds up its microseconds, for those that read it.
+var tick_us := 0
 func _physics_process(delta: float) -> void:
+	if prof == null and prof_sum == null:
+		_tick_game(delta)
+		return
+	var t0 := Time.get_ticks_usec()
+	_tick_game(delta)
+	tick_us += Time.get_ticks_usec() - t0
+
+func _tick_game(delta: float) -> void:
 	if not _booted:
 		return
 	if phase == "trailer":
 		return
 	var dt := minf(delta, 0.05)
 	_prof_t = Time.get_ticks_usec()
+	hud.tally_pin("pause", paused and menu.visible)       # (the money, the saffron and the P.C. over the pause menu: hud.gd)
 	if world.lotes != null and world.lotes.fine_stream:     # (a phone: the houses' small pieces near the camera only, lotes.gd)
 		var vc := get_viewport().get_camera_3d()
 		world.lotes.stream(vc.global_position if vc != null else cam.global_position)
@@ -6896,6 +7206,8 @@ func _physics_process(delta: float) -> void:
 		ph = player.h
 		player.sync()
 		player.anim(moving, dt, speed)
+		if player.step_foot != 0:
+			_run_dust(player.step_foot)
 		_foot_idle_tick(dt, moving, frozen)      # (standing still: standby, as in a car)
 		comida.pose(player)
 		motin.pose(player)
@@ -7233,6 +7545,9 @@ func _physics_process(delta: float) -> void:
 		var on: bool = MapData.road_edge_dist(map_p) < 6.0 and MapData.road_hit != null and MapData.road_hit.road["n"] != ""
 		if on:
 			hud.show_street(MapData.road_hit.road["n"])
+	if phase == "play" or phase == "talking" or phase == "free":
+		comunidad.tick(dt, map_p)
+	aceite_saltos.tick(dt)
 	_update_dialog(dt)
 	_map_tick += 1
 	if _map_tick % 3 == 0:                       # twenty times a second is plenty for a map
@@ -7735,13 +8050,14 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 				and n.p.distance_squared_to(MapData.sunk_eye) < SCENE_REACH * SCENE_REACH and eye_cam.is_position_in_frustum(Vector3(n.p.x, MapData.height(n.p) + 1.0, n.p.y))))
 		if pinned:                               # (in the scene's picture: drawn, every frame, arms and legs too)
 			scene_cast += 1
-		if d2 > 185.0 * 185.0 and n.state != "fly" and not pinned:
+		smooth(n, pinned or d2 < SMOOTH_NPC * SMOOTH_NPC)
+		if d2 > npc_hide_d2 and n.state != "fly" and not pinned:
 			if n.visible:
 				n.visible = false
 			continue
 		if not n.visible:
 			n.visible = true
-		var far: bool = d2 > 55.0 * 55.0 and n.state != "fly" and n.state != "down" and not pinned
+		var far: bool = d2 > npc_far_d2 and n.state != "fly" and n.state != "down" and not pinned
 		if far and (i + _npc_tick) % 4 != 0:
 			continue
 		var ndt: float = dt * 4.0 if far else dt
@@ -7873,8 +8189,10 @@ func _doze_cars(pp: Vector2) -> void:
 		if c == in_car:
 			if c.dozing:
 				c.doze(false)
+			smooth(c, true)
 			continue
 		var d2: float = c.p.distance_squared_to(pp)
+		smooth(c, minf(d2, c.p.distance_squared_to(MapData.sunk_eye)) < SMOOTH_CAR * SMOOTH_CAR)
 		if c.dozing:
 			if d2 < 62.0 * 62.0:
 				c.doze(false)

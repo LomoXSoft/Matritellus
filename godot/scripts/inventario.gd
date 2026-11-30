@@ -153,6 +153,17 @@ func key_items() -> Array:
 		"qty": 1,
 		"key": true,
 	})
+	# The Agenda: Tía Paca's, from the first talk (comunidad.gd); used, it opens on its first page
+	if G.comunidad != null and G.comunidad.has_agenda():
+		out.append({
+			"id": "agenda",
+			"icon": "agenda",
+			"name": Loc.t("inv_n_agenda"),
+			"desc": Loc.t("inv_d_agenda"),
+			"qty": 1,
+			"key": true,
+			"usable": true,
+		})
 	# Peña neckerchief
 	var pena: String = Creator.PENAS[G.look_sel[11]] if G.look_sel.size() > 11 else ""
 	out.append({
@@ -275,6 +286,10 @@ func use_selected() -> bool:
 		if key != null and bool(key.get("usable", false)) and String(key["id"]) == "pitillo":
 			close()
 			return G.fumar.use()
+		if key != null and String(key["id"]) == "agenda":
+			close()
+			G.open_agenda()
+			return true
 		Sfx.beep(196.0, 0.08, 1, -16.0)
 		return false
 	var it = _selected_item()
@@ -533,6 +548,13 @@ func _draw_icon(kind: String, c: Vector2, r: float) -> void:
 			draw_rect(Rect2(c + Vector2(-8, -10), Vector2(16, 8)), GOLD)
 			draw_line(c + Vector2(-8, 4), c + Vector2(8, 4), Color.WHITE, 2.0)
 			draw_line(c + Vector2(-8, 9), c + Vector2(5, 9), Color.WHITE, 2.0)
+		"agenda":                                # the notebook: its maroon cover, the rings down the side, a page's edge
+			draw_rect(Rect2(c + Vector2(-11, -15), Vector2(24, 30)), Color("fbf7ea"))
+			draw_rect(Rect2(c + Vector2(-13, -16), Vector2(24, 31)), Color("6b2a26"))
+			draw_rect(Rect2(c + Vector2(-13, -16), Vector2(24, 31)), INK, false, 1.8)
+			draw_rect(Rect2(c + Vector2(-6, -9), Vector2(13, 7)), Color("f3e2b3"))
+			for y in [-11, -4, 3, 10]:
+				draw_circle(c + Vector2(-13, y), 2.2, Color("c5cad0"))
 		"movil":
 			draw_rect(Rect2(c + Vector2(-9, -15), Vector2(18, 30)), Color("26262b"))
 			draw_rect(Rect2(c + Vector2(-7, -12), Vector2(14, 22)), Color("45d6ff"))

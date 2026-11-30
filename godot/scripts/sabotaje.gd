@@ -22,7 +22,9 @@ extends Node
 
 const Parts = preload("res://scripts/parts.gd")
 const TITLE := "luis_title"
-const STOPS := [["castilla_17", "moco", "Kebab Deluxe"], ["stana_44", "meo", "Tele Dürum"], ["castilla_4", "cago", "ShawarMadridejos"]]
+## (the user, 30 Nov 2026: "si hace Kebab de la calle santa ana, ShawarMadridejos y luego Deluxe sería más corta y con
+## menos vueltas". The deeds keep their order: a bogey at the first, a piss at the second, a shit at the third)
+const STOPS := [["stana_44", "moco", "Tele Dürum"], ["castilla_4", "meo", "ShawarMadridejos"], ["castilla_17", "cago", "Kebab Deluxe"]]
 const LORRY := "z15"
 const LORRY_PAINT := 0x1f1f24
 const MAN := {"shirt": 0x2a9d8f, "hair": 0x111111, "face": 2, "brows": 1, "hat": "cap", "hat_color": 0xc0392b, "top": 4, "skin": 0xc98e5f}
@@ -39,10 +41,19 @@ const ANGER_CORE := 0.32        # ...and right on top of him (3 s)
 const ANGER_DOWN := 0.15        # per second, out of the ring (or with the lorry stood still)
 const ANGER_WARN := 0.6         # from here on you are told he is getting cross
 const ARM_AFTER := 10.0         # seconds after it sets off before the ring counts even if you never left it
-const FAR := 100.0              # further than this...
-const LOST_FOR := 6.0           # ...for this long, and it is gone
-const BLIND_FOR := 12.0         # as it is if you have not had it in sight for this long
-const NEAR_ENOUGH := 45.0       # ...but never while you are this close to it, seen or not
+# Lost from sight (or further than FAR), a clock of 30 seconds on the screen to find it again: in sight and close
+# enough, and it is gone; at nought, you have lost it (the user, 30 Nov 2026: "pondría un contador de 30 segundos para
+# volver a acercarte al coche cuando le pierdes de vista")
+const FAR := 100.0              # further than this is losing it, seen or not
+const LOSE_FOR := 30.0          # seconds to get it back in sight
+const LOSE_SHOW := 1.0          # (a lamppost in the way for a moment is not losing it: the clock shows after this)
+const NEAR_ENOUGH := 45.0       # never lost while you are this close to it, seen or not
+# A Seta Panda always parked by Kebab Luis, nobody in it, so that you can go after the lorry even if you came on foot
+# (the user, 30 Nov 2026: "que siempre haya un Seta Panda aparcado cerca de Kebab Luis"). Taken or moved, another is
+# parked there once you are away and not looking. Nothing of it is saved.
+const PANDA_X := -9.0           # where along Kebab Luis's front (kebab.gd spot), on its side of the street
+const PANDA_PAINT := 0xd9d4c5
+const PANDA_UNSEEN := 40.0
 const WINDOW := 30.0            # seconds from the boxes being set down to the lorry setting off
 const ACT_FOR := 2.6            # seconds the deed takes
 const PACE := 1.65              # brisk delivery van: moves fast through town
@@ -58,8 +69,12 @@ var cine := false               # a scene is playing: hands off
 var declined := false           # you said no (the next time he only asks)
 var t := 0.0
 var anger := 0.0                # his temper, 0..1, across the whole errand (full: he has seen you)
-var lost := 0.0
-var blind := 0.0
+var lost := 0.0                 # seconds the lorry has been out of sight (or too far): LOSE_FOR, and it is gone
+var panda = null                # the Seta Panda parked by Kebab Luis (null while there is none)
+var _panda_at = null            # [where, heading] (worked out once)
+var _panda_t := 0.0
+var _panda_once := false        # (one parked already: the next ones only out of your sight)
+var _yours = null               # the last car you were in: never cleared out of the lorry's way
 var armed := false              # you have been out of the lorry's ring (or it has been going a while) since it set off
 var _arm_t := 0.0
 var _backed := 0.0              # seconds of grace left since it last backed towards you
@@ -349,7 +364,6 @@ func _after_pause(what: String) -> void:
 				armed = false                    # (his temper carries over from one stop to the next: it only goes down with time)
 				_arm_t = 0.0
 				lost = 0.0
-				blind = 0.0
 				_stage("follow")
 				G.hud.toast(Loc.t("t_sab_car"), 5.0)
 		"ring":                                  # Don Luis has heard
@@ -560,7 +574,6 @@ func _clear() -> void:
 	_then = ""
 	anger = 0.0
 	lost = 0.0
-	blind = 0.0
 	armed = false
 	_arm_t = 0.0
 	_backed = 0.0
@@ -622,6 +635,12 @@ func _warn(what: String) -> void:
 			Sfx.beep(880.0, 0.12, 1, -12.0)
 
 func tick(dt: float, pp: Vector2) -> void:
+	if G.in_car != null:
+		_yours = G.in_car
+	elif _yours != null and not is_instance_valid(_yours):
+		_yours = null
+	if K != null and K.door != Vector2.ZERO:
+		_panda_tick(dt, pp)
 	for thing in _left.duplicate():              # what an earlier try left behind
 		if not is_instance_valid(thing):
 			_left.erase(thing)
@@ -680,6 +699,61 @@ func tick(dt: float, pp: Vector2) -> void:
 			if _rang and G.phone_call == null and G.dlg == null and not G.llamadas.pending("luis"):      # (you let it ring out: he is waiting all the same)
 				_to_retry()
 
+## the cars the lorry's way never clears: yours (the one you are in, or the last one you left: it vanished during the
+## scene, the user, 30 Nov 2026: "La cinemática del repartidor del kebab hace desaparecer mi coche"), Tía Paca's, the
+## Panda at the door
+func _keep(car) -> bool:
+	return car == G.in_car or car == _yours or car == G.paca_car or car == panda
+
+## the lorry itself is not to be taken (the user, 30 Nov 2026: "Haría que no le puedas robar el coche")
+func is_lorry(car) -> bool:
+	return lorry != null and car != null and lorry.get("car") == car
+
+## the Panda by the door: where it goes, and parked there again whenever it has gone and you are not looking
+func _panda_spot() -> Array:
+	if _panda_at == null:
+		var q: Vector2 = K.spot(PANDA_X, 4.5)
+		var r: Dictionary = MapData.nearest_road(q)
+		var s = r["seg"]
+		var u: Vector2 = (MapData.nodes[s.nb] - MapData.nodes[s.na]).normalized()
+		var n := Vector2(-u.y, u.x)
+		if n.dot(K.spot(PANDA_X, 0.0) - (r["p"] as Vector2)) < 0.0:
+			n = -n
+		var hw: float = MapData.fitted_hw(s)
+		_panda_at = [(r["p"] as Vector2) + n * maxf(hw - 1.05, 0.9), atan2(u.x, u.y)]
+	return _panda_at
+
+func _panda_tick(dt: float, pp: Vector2) -> void:
+	_panda_t -= dt
+	if _panda_t > 0.0:
+		return
+	_panda_t = 0.5
+	var sp := _panda_spot()
+	var at: Vector2 = sp[0]
+	if panda != null and (not is_instance_valid(panda) or panda == G.in_car or panda.p.distance_to(at) > 4.0):
+		panda = null                             # (gone: the one you took is yours now, wherever you leave it)
+	if panda != null:
+		return
+	if _panda_once and (pp.distance_to(at) < PANDA_UNSEEN or G.sees(at)):
+		return                                   # (not under your nose; the first is there from the start)
+	for c in G.cars:
+		if is_instance_valid(c) and c.p.distance_to(at) < 3.5:
+			return
+	for e in G.traffic.list:
+		if e["car"].p.distance_to(at) < 3.5:
+			return
+	park_panda()
+
+func park_panda() -> void:
+	var sp := _panda_spot()
+	var c = load("res://scripts/car.gd").new()
+	G.add_child(c)
+	c.setup("panda", PANDA_PAINT, sp[0], sp[1])
+	c.park()
+	G.cars.append(c)
+	panda = c
+	_panda_once = true
+
 ## A parked car the lorry cannot get past is taken out of its way (its owner has moved it, shall we say): the lorry
 ## has a round to finish, and whoever follows it cannot be left waiting behind a jam that will never clear.
 func _make_way() -> void:
@@ -687,7 +761,7 @@ func _make_way() -> void:
 		return
 	var at: Vector2 = lorry["dbg"][2]
 	for car in G.cars:
-		if car != G.in_car and car != G.paca_car and car.p.distance_to(at) < 3.2 and car.vel.length() < 0.5:
+		if not _keep(car) and car.p.distance_to(at) < 3.2 and car.vel.length() < 0.5:
 			G.cars.erase(car)
 			car.queue_free()
 			lorry["wait"] = 0.0
@@ -703,7 +777,7 @@ func _close_route() -> void:
 		keys[G.traffic.closed_key(int(nodes[i]), int(nodes[i + 1]))] = true
 	G.traffic.closed = keys
 	for car in G.cars.duplicate():
-		if not is_instance_valid(car) or car == G.in_car or car == G.paca_car or car.running or G.sees(car.p):
+		if not is_instance_valid(car) or _keep(car) or car.running or G.sees(car.p):
 			continue
 		for i in range(nodes.size() - 1):
 			var a: Vector2 = MapData.nodes[int(nodes[i])]
@@ -735,6 +809,8 @@ func _follow(dt: float, pp: Vector2) -> void:
 		if c.vel.length() < 0.6:
 			G.set_target(null, false)
 			_warn("")
+			lost = 0.0
+			G.hud.timer_slot.visible = false
 			_unload()
 		return
 	_make_way()
@@ -763,11 +839,26 @@ func _follow(dt: float, pp: Vector2) -> void:
 	if _sight_t <= 0.0:
 		_sight_t = 0.3
 		_in_sight = G.police._can_see(c, pp, 9999.0)
-	blind = 0.0 if (_in_sight or d < NEAR_ENOUGH) else blind + dt      # (round a corner from it but close by is not having lost it)
-	lost = lost + dt if d > FAR else 0.0
-	if d > FAR * 0.75 or blind > BLIND_FOR * 0.5:
+	var gone: bool = d > FAR or not (_in_sight or d < NEAR_ENOUGH)      # (round a corner from it but close by is not having lost it)
+	if gone and not cine and G.dlg == null:
+		lost += dt
+	elif not gone:
+		lost = 0.0
+	_lost_clock()
+	if lost >= LOSE_FOR + LOSE_SHOW:
+		fail("lost")
+		return
+	if d > FAR * 0.75 or lost > LOSE_SHOW:
 		_warn("far")
 	elif _warned == "far":
 		_warn("")
-	if lost >= LOST_FOR or blind >= BLIND_FOR:
-		fail("lost")
+
+## the clock while it is out of sight (hud's timer, as for the boxes): hidden the moment you have it back
+func _lost_clock() -> void:
+	var on: bool = stage == "follow" and lost > LOSE_SHOW
+	G.hud.timer_slot.visible = on
+	if not on:
+		return
+	var left := maxf(0.0, LOSE_FOR + LOSE_SHOW - lost)
+	G.hud.timer_label.text = "%d:%02d" % [int(ceilf(left)) / 60, int(ceilf(left)) % 60]
+	G.hud.timer_label.add_theme_color_override("font_color", Color("ff7b5c") if left < 10.0 else G.hud.CREAM)

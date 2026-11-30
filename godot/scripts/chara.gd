@@ -47,6 +47,23 @@ const HAND_SIZE := Vector3(0.12, 0.12, 0.12)
 var _hl: MeshInstance3D
 var _hr: MeshInstance3D
 var _walk := 0.0
+## Running (the user, 30 Nov 2026: "Carrera: montalas todas", the six ideas put to them): from a brisk walk up to a full
+## run the figure leans forward (about 10 degrees), takes longer strides with the heel kicking up behind, pumps its arms
+## close to the body from hip to chest against the feet, bounces with a moment in the air and a little squash as it
+## lands, and turns its shoulders against its hips. Starting off it leans into the push, pulling up short from a run it
+## leans back; on bare earth the player's feet kick up dust (game.gd _run_dust). All of it eased in and out.
+const RUN_FROM := 5.6           # speed (m/s) where the run starts to show...
+const RUN_FULL := 8.6           # ...and where it is all there (the player's run is 9)
+const RUN_LEAN := 0.17          # radians forward at a full run (~10 degrees)
+const SURGE_LEAN := 0.12        # extra forward on a start, back on a sudden stop
+const PUSH_FOR := 0.35          # seconds of the push-off lean, off from standing into a run
+const BRAKE_FOR := 0.5          # seconds of the lean back, pulled up short from a run
+const RUN_TWIST := 0.13         # shoulders against hips
+var run_k := 0.0                # how much of a run it is now, 0..1
+var step_foot := 0              # this frame a foot came down at a run: -1 left, 1 right, 0 none
+var _vel_s := 0.0               # the speed, smoothed (a start from standing is told by it)
+var _push_t := 0.0
+var _brake_t := 0.0
 var _off := randf() * 6.0
 var size := 1.0
 var guard := false         # fists up in front of the face (boxing)
@@ -2777,12 +2794,55 @@ func shove(delta_pos: Vector2) -> bool:
 ## under that part off to be placed again, and a body is fifty pieces (the user's 2K at 30-odd fps, 16 Nov 2026).
 ## `bob`: the little rise and fall of somebody standing about (nobody sees it from more than a few metres off).
 func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
-	_walk += dt * ((9.0 + speed) if moving else 0.0)
+	var was_c := cos(_walk)
+	var sp := speed if moving else 0.0
+	if run_k > 0.5 and sp < 2.0 and _brake_t <= 0.0:      # pulled up short from a run (not from a stroll)
+		_brake_t = BRAKE_FOR
+		_push_t = 0.0
+	if sp >= RUN_FROM and _vel_s < 1.0 and _push_t <= 0.0:      # off from standing into a run
+		_push_t = PUSH_FOR
+	_vel_s = lerpf(_vel_s, sp, 1.0 - exp(-5.0 * dt))
+	run_k = move_toward(run_k, clampf((sp - RUN_FROM) / (RUN_FULL - RUN_FROM), 0.0, 1.0), dt * (7.0 if _brake_t > 0.0 else 3.2))
+	var surge := 0.0
+	if _push_t > 0.0:
+		_push_t = maxf(0.0, _push_t - dt)
+		surge += sin((1.0 - _push_t / PUSH_FOR) * PI)
+	if _brake_t > 0.0:
+		_brake_t = maxf(0.0, _brake_t - dt)
+		surge -= sin((1.0 - _brake_t / BRAKE_FOR) * PI)
+	var rk := run_k
+	_walk += dt * ((9.0 + speed * (1.0 - rk * 0.18)) if moving else 0.0)      # (at a run the strides are longer, not only quicker)
 	var s := sin(_walk) if moving else 0.0
-	var fl := Vector3(_fl.position.x, 0.13 + maxf(0.0, s) * 0.1, 0.05 + s * 0.22)
-	var fr := Vector3(_fr.position.x, 0.13 + maxf(0.0, -s) * 0.1, 0.05 - s * 0.22)
-	var hl := Vector3(-_hx, 0.68, -s * 0.2)
-	var hr := Vector3(_hx, 0.68, s * 0.2)
+	var c := cos(_walk) if moving else 0.0
+	step_foot = 0
+	if moving and rk > 0.35:                     # a foot coming down at the front of its stride
+		if was_c > 0.0 and c <= 0.0:
+			step_foot = -1
+		elif was_c < 0.0 and c >= 0.0:
+			step_foot = 1
+	var stride := 0.22 + rk * 0.13
+	var kick := rk * 0.36                        # the heel up behind, as it swings through
+	var fl := Vector3(_fl.position.x, 0.13 + maxf(0.0, s) * 0.1 + kick * maxf(0.0, c) * maxf(0.0, -s), 0.05 + s * stride)
+	var fr := Vector3(_fr.position.x, 0.13 + maxf(0.0, -s) * 0.1 + kick * maxf(0.0, -c) * maxf(0.0, s), 0.05 - s * stride)
+	var hx := _hx * (1.0 - rk * 0.2)             # running arms: in close, elbows bent, hip to chest against the feet
+	var hl := Vector3(-hx, 0.68 + rk * (0.09 + 0.13 * maxf(0.0, -s)), -s * (0.2 + rk * 0.1))
+	var hr := Vector3(hx, 0.68 + rk * (0.09 + 0.13 * maxf(0.0, s)), s * (0.2 + rk * 0.1))
+	var twist := -RUN_TWIST * rk * s             # the shoulders go round with the arm that is forward; the hips do not
+	if twist != 0.0:
+		fl = fl.rotated(Vector3.UP, -twist)
+		fr = fr.rotated(Vector3.UP, -twist)
+	var lean := RUN_LEAN * rk + SURGE_LEAN * surge
+	var tilt := Vector3(lean, twist, 0.0)
+	if absf(tilt.x) < 0.002 and absf(tilt.y) < 0.002:
+		tilt = Vector3.ZERO
+	if not vis.rotation.is_equal_approx(tilt):
+		vis.rotation = tilt
+	var squash := rk * pow(1.0 - absf(s), 3.0) if moving else 0.0      # landing: a little down and out
+	var sq := Vector3(1.0 + squash * 0.04, 1.0 - squash * 0.06, 1.0 + squash * 0.04)
+	if squash < 0.01:
+		sq = Vector3.ONE
+	if not inner.scale.is_equal_approx(sq):
+		inner.scale = sq
 	if guard:
 		hl = Vector3(-0.2, 1.16, 0.44)
 		hr = Vector3(0.2, 1.16, 0.44)
@@ -2807,7 +2867,7 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		bat_pose(1.0 - bat_t / BAT_SWING, _bat)
 		_bat.visible = bat_t > 0.0
 		hr = _hr.position              # (the swing has put the hand where it goes)
-	var iy := absf(cos(_walk)) * 0.07 if moving else (sin(Time.get_ticks_msec() / 420.0 + _off) * 0.015 if bob else 0.0)
+	var iy := lerpf(absf(cos(_walk)) * 0.07, 0.11 * pow(absf(s), 1.5), rk) if moving else (sin(Time.get_ticks_msec() / 420.0 + _off) * 0.015 if bob else 0.0)      # (a run: up off the ground between strides)
 	if _drop > 0.0 and _hop <= 0.0:
 		_drop_v += 22.0 * dt
 		_drop = maxf(0.0, _drop - _drop_v * dt)

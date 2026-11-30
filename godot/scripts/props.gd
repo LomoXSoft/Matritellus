@@ -115,7 +115,7 @@ func _reach(b: Node, q: Vector2) -> float:
 	return q.distance_to(at + u * clampf((q - at).dot(u), -half, half))
 
 ## (`on_floor`: it stands on what is walked on there -- the floor of a raised square, say -- and not on the ground under it)
-func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := false) -> void:
+func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := false) -> RigidBody3D:
 	var b := RigidBody3D.new()
 	var size := Vector3.ONE
 	var rad := 0.55        # how close a car has to get to knock it over
@@ -411,6 +411,16 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 	b.set_meta("kind", kind)
 	add_child(b)
 	_cell_add(_grid, p, b)
+	return b
+
+## a piece taken away for good (aceite_saltos.gd's bins, when the oil run is over): out of the grid and the knocked list
+func forget(b) -> void:
+	var k := _key(b.get_meta("p"))
+	if _grid.has(k):
+		_grid[k].erase(b)
+	for d in _down.duplicate():
+		if d["b"] == b:
+			_down.erase(d)
 
 func _knock(b: RigidBody3D, v: Vector3) -> void:
 	_grid[_key(b.get_meta("p"))].erase(b)
@@ -1063,7 +1073,7 @@ func _skip(p: Vector2, heading: float) -> void:
 
 ## A tipping trailer left "conveniently" parked at the kerb: the bed is tipped up, the tailgate is down on the road
 ## and the front board went missing years ago. Drive up the back of it and off the top.
-func _trailer(p: Vector2, heading: float) -> void:
+func _trailer(p: Vector2, heading: float) -> StaticBody3D:
 	var w := 3.0
 	var l := 7.5
 	var hh := 1.5
@@ -1118,6 +1128,7 @@ func _trailer(p: Vector2, heading: float) -> void:
 	body.transform = Transform3D(Basis(up.cross(fwd), up, fwd), MapData.at(p))
 	add_child(body)
 	ramps.append({"p": p, "h": heading})
+	return body
 
 # ================= repair points (talleres and gasolineras) =================
 func _place_repairs() -> void:

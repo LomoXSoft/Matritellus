@@ -687,5 +687,5 @@ func _take_photos() -> void:
 		vp.queue_free()
 	studio_done = true
 	_studio = false
-	if G.menu.visible and G.menu.page == "log_gacha":
+	if G.menu.visible and (G.menu.page == "log_gacha" or G.menu.page == "com_folk"):      # (the Comunidad's cards use them too)
 		G.menu.rebuild()

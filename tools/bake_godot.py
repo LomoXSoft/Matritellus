@@ -859,6 +859,7 @@ HOUSES = {
     'alemania_4': {'rc': '4393124VJ5649S', 'floors': 1, 'front': ((34.08, -179.02), (32.61, -175.24)), 'h': 5.6},
     'alemania_m11': {'rc': '4393123VJ5649S', 'floors': 2, 'front': ((32.61, -175.24), (26.01, -158.13)), 'h': 6.4},
 }
+HOUSES['real_9']['porch'] = (15.0, 17.35, 2.2)      # (Pretil, 30 Nov 2026: the open lobby of the bank branch at the north end of its front, walked into from the Calle Real: real_mirador.gd L0, L1, RD)
 # Whole streets come from tools/casas/calles.json, written by tools/house_street.py out of what house_data.py gathered
 # (the same fields: reference, storeys, the two ends of the front, the height of the walls).
 _calles = os.path.join(HERE, 'casas', 'calles.json')

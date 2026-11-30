@@ -1642,3 +1642,75 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 - **Arreglo tras la primera hoja (el usuario: «la mayoría los tienen en zigzag»):** los tejados iban planos. Ahora cada adosado lleva su tejado cayendo a lo largo de la fachada, alto del lado del porche y bajo del de la cochera, y cada pareja hace su piñón a la calle, en zigzag como en las fotos (`"pinon<"` / `"pinon>"`, nuevo en `casas.gd`).
 - **Arreglo, la doble fachada (el usuario, del 2: «¿Esto es una nueva fachada doble?»):** sí. El horneado no había llevado las cocheras hasta la línea de la fachada (el hueco, de unos 2 m, pasaba de lo que rellena solo), y la pared de detrás salía como una segunda fachada. Ahora cada adosado lleva en `tools/casas/calles.json` un `"fill"` del hueco de su cochera, y el horneado ya no lista ninguno como «left alone».
 
+## La Calle de Fray Petronillo Cobo (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro.
+  - Las casas bajas de los 60 de revoco ocre o crema, con zócalo rojo o salmón, rejas y puertas con cortina (el 3, el 5, el 8, el 41…).
+  - Las de dos plantas: el 43 de ladrillo rojo con su galería blanca; el 25 crema con jardineras; el 18 con su planta de arriba de ladrillo; el 9 blanco con los huecos recercados de salmón; el 7 de ladrillo claro con la cochera negra.
+  - Las naves y patios: el 34, el 35, el 33, el 27, el 26 y el 24, de ladrillo visto, bloque o revoco gris, con sus portones de chapa verdes, grises o blancos.
+  - Los pisos sin número (tres plantas, abajo como de piedra, arriba salmón con balcones) y una nave sin número con su portón marrón.
+  - Los costados de Santa Lucía 23 y 24, Manuel de Falla 2, Clavel 103 y Santa Ana 81 B.
+- **A mano:** el frente del 34 va en sesgo, a ras de la nave de al lado, como en la foto; y la tapia de ladrillo entre el 34 y los pisos, que no tiene ficha, es una entrada nueva (`fpc_34b`).
+- **Diferente de la realidad:**
+  - el ladrillo claro del 7 sale más anaranjado;
+  - el 3 va todo a una altura: falta el antepecho más alto del medio;
+  - el tejado de teja a la calle del 8 sale como un alero.
+- **Sin dibujar:** los toldos de rayas, la barandilla corrida curva de los pisos (va un balcón en cada ventana), las pintadas, la señal delante del 5.
+- **Corregido tras la hoja fpc_3:** sin piñones en los costados que se ven desde la calle. El tejado cae también hacia ese lado (línea `faldon`) en el costado de Manuel de Falla 2, el 25, el 43 y el 7, y en tres casas ya aprobadas de otras calles junto al 18 y al 24. El 18 va ahora a ras de sus vecinos (estaba 0,9 m adelantado).
+
+## La Calle de la Salud (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro, de San Agustín al Ruiseñor.
+  - Las de dos plantas de los 60 y 70: el 1 de ladrillo claro con su escalinata, el 3 blanco con recercados tostados, el 5 de revoco gris con puertas verde y turquesa, el 9 con las rejas de abanico, el 13 con zócalo granate, el 15 y el 18 con recercados marrones, el 21 con las esquinas y los recercados de ladrillo rojo, el 25 con los suyos de terracota.
+  - Las nuevas: el 4 de ladrillo naranja y revoco gris, con el porche de reja en arco y la peluquería (el rótulo dice solo «PELUQUERÍA»); el 8 de 2020, ladrillo claro y negro; el 12, estrecho y de tres plantas de ladrillo rojo; el 16 con su porche en arco.
+  - Las bajas con alero de teja: el 19, el 22, el 23 y el 24. Las tapias del 10 (con su portón verde) y del 6 (amarilla, con su puerta verde y su portón marrón).
+- **Diferente de la realidad:**
+  - el ladrillo claro del 1, el 8, el 16 y el 17 sale más tostado que en las fotos (es el más claro que tenemos);
+  - el tejado de teja que cae a la calle en las casas bajas sale como un alero;
+  - el rótulo de la peluquería va de tablero sobre la puerta, no de banderola.
+- **Sin dibujar:** los toldos verdes del 7 y el gris del 15, las señales de aparcamiento, las tiras de remate onduladas del 3, la escalinata del 1.
+
+## La Calle de la Batalla del Salado (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro, del Ruiseñor a Navas de Tolosa.
+  - Norte: la fila de 1987 (27 y 25) con zócalo de piedra y balcón corrido arriba, el 19 color carne con rejas, el 15 naranja sobre piedra, la esquina y el costado de Lepanto, el 1.
+  - Sur: los pisos amarillos, el 16 de ladrillo rosa, el 14 crema, el 10 A de ladrillo, el 10 y el 8 bajos, la esquina de Lepanto en obra y su costado con recercados de pizarra, el 6 A, el 6, la casa de ladrillo sin número y la esquina de Navas de Tolosa 5.
+  - Los huecos: el solar en venta entre la 15 y la 19, las tapias de la 21 y la 23, la obra a medio hacer de Santa Ana 96 C, la nave entre la 14 y la 10 A, el gimnasio (rótulo «GIMNASIO»).
+- **Diferente de la realidad:**
+  - la esquina redondeada del 1 va en ángulo recto;
+  - las ventanas en arco del 15 van rectas;
+  - la acera norte entra en la calzada del mapa, que es más ancha que la calle real.
+- **Sin dibujar:** el andamio de la esquina de Lepanto, las rejas y la cancela del 23, las varillas de la obra, la esquina de la Travesía de Santa Ana 13 (la travesía no está en el mapa).
+
+## La Calle de Vista Alegre (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro, de Silos del Toledillo a la Avenida de Andalucía.
+  - Norte: la casa crema de Silos del Toledillo 2 tras su tapia blanca, la fila de cuatro de colores (blanca, roja, blanca, amarilla), la caseta del transformador, el 15 y su pieza baja, el 17 con portón verde, el 19 color carne, el 21, el costado del bloque de pisos del Ruiseñor, la nave del portón galvanizado, la esquina de ladrillo de Federico García Lorca, las tapias de paneles con su nave y la casa de ladrillo a medio hacer.
+  - Sur: Av. de Andalucía 1 y su tapia, las dos casas blancas nuevas de las esquinas (sin el nombre del negocio), las tapias de bloques, el caserón abandonado con su torreón, su verja verde y su tapia alta.
+- **Diferente de la realidad:**
+  - el tejado a un agua de la casa blanca de la esquina de Pedro García del Panzano va plano;
+  - los ventanales rotos del caserón van como ventanas con reja;
+  - la caseta del transformador va con alero en lugar de tejadillo.
+- **Sin dibujar:** los árboles de la acera, el parque, los solares, la chopera, las dos casas de la Travesía.
+
+## La Calle del Carmen (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro, de San Agustín al Ruiseñor.
+  - Norte: el 1 de ladrillo rojo, el 3 con paneles de piedra, el 5 ocre, el 7 blanco sobre azulejo negro, el 9 y el 11 viejos, el almacén del 13, el 15 blanco de 1930, el almacén del 17, el 17 B estrecho con ventanas en arco y el 19 de piedra en la esquina.
+  - Sur: el 2 largo con su pasaje, el 6, el 8 blanco con piedra negra, el 10 de ladrillo arriba, el 12 bajo y gris, el 14 de ladrillo, el 16 de ladrillo claro, el 18 bajo con persianas verdes, el almacén del 20, el 22 crema sobre piedra.
+  - Las caras al Carmen de tres esquinas ya aprobadas: el 19 (`rui_car19`), la casa ocre del Ruiseñor 36 (`rui_36`) y la tapia de San Agustín 27 (`sag_27`).
+- **Diferente de la realidad:**
+  - el friso de rombos del 14, los marcos de estrellas del 5 y los marcos rojos del 22 no salen;
+  - el 17 B no lleva la balaustrada de su azotea;
+  - las caras de las esquinas son tan altas como su casa en todo su largo.
+
+## La Calle de la Rosa del Azafrán (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro.
+  - Oeste: los pisos de ladrillo de la esquina norte, la hilera blanca de la urbanización con sus tejadillos, la tapia de la cancela azul y la caseta de la finca del sur.
+  - Este: la esquina melocotón del 1, el 3 crema y su tapia, la tienda del 3 B, el 5 nuevo, la tapia de ladrillo del 7 y el cobertizo, las dos cocheras blancas, la nave de paneles, la cochera del 23 C con su patio, el 23 A en obra.
+- **Diferente de la realidad:**
+  - la hilera no lleva las columnas de sus tejadillos;
+  - el resto de la urbanización (sus caras a la calle interior y a las otras calles) lleva de momento las ventanas de la hilera;
+  - el 1 no lleva sus balcones abombados ni los toldos; el 3, sin sus hojas pintadas;
+  - el nombre pintado de la caseta no sale.

@@ -935,6 +935,9 @@ var _ez := 0.3                  # ...and where that edge is
 var _flat_roof := false
 var _gable := 0                 # eaves "pinon<" / "pinon>": the roof falls along the front (-1 high at its left end, 1 at its right)
 var _rise := 0.0                # ...and how much higher it stands at its high end
+var _hip := 0                   # "faldon": the roof hipped at its left end (1), its right end (2) or both (3)...
+var _hx0 := 0.0                 # ...the plot's ends there (x, in the house's frame)
+var _hx1 := 0.0
 var _flank := false             # the side front being built is the house's longest to another street (its notices: lado=1)
 var _ring := PackedVector2Array()     # the outline of the piece of the plot whose walls are being built (_plain: its corners)
 
@@ -972,6 +975,10 @@ static func _word(s: String):
 ## same way (positions along that wall from its left end as you face it; its notices, signs, awnings and lean-tos go on it). Without them that wall
 ## gets a plain row of the house's own windows; a floor written "lado wall=..." with nothing else is a blank wall.
 ## A line "ciego" makes every side to another street a blank wall (the ones the "lado" lines do not reach too).
+## A line "faldon <" / "faldon >" / "faldon <>" hips the roof at its left / right / both ends (as you face the front):
+## it falls to that side too, and the wall there stops straight at the eaves instead of rising to a gable. For a
+## corner whose side shows no gable to the other street (the user, 30 Nov 2026, of the Fray Petronillo Cobo: the
+## gables there read as a saw-tooth that is not in the photos, "olvídalos para siempre a no ser que lo especifique").
 ## A line that begins "quiebro " is a floor of the wall that carries the front on past a bend of the street (a street
 ## side that starts at an end of the front and runs on along it), written like a "lado" line, from its left end as you
 ## face it. For a house whose "lado" lines belong to a longer wall on another street (sanisidro_34, 25 Nov 2026).
@@ -991,6 +998,10 @@ static func _unpack(a: Array) -> Dictionary:
 			line = line.substr(8).strip_edges()
 			if not spec.has("turn"):
 				spec["turn"] = []
+		if line.begins_with("faldon "):          # the roof hipped at an end (see the docs)
+			var hw := line.substr(7).strip_edges()
+			spec["hip"] = (1 if hw.contains("<") else 0) + (2 if hw.contains(">") else 0)
+			continue
 		if line == "ciego":                     # every side to another street a blank wall (huts, sheds: Texturas, 23 Nov 2026)
 			spec["blind"] = true
 			continue
@@ -1654,7 +1665,12 @@ func _roof_y(z: float) -> float:
 ## the roof over a point of the frame (x along the front, z out from it): _roof_y unless it falls along the front
 func _roof_at(x: float, z: float) -> float:
 	if _gable == 0:
-		return _roof_y(z)
+		var y := _roof_y(z)
+		if _hip & 1:
+			y = minf(y, top + 0.12 + SLOPE * (x - _hx0))
+		if _hip & 2:
+			y = minf(y, top + 0.12 + SLOPE * (_hx1 - x))
+		return y
 	var f := clampf(x / length, 0.0, 1.0)
 	return top + 0.12 + _rise * (f if _gable > 0 else 1.0 - f)
 
@@ -1669,6 +1685,36 @@ func _gable_top(L: float, zf: float, key) -> void:
 	quad(Vector3(-0.1, a0 - 0.02, zf + 0.14), Vector3(L + 0.1, b0 - 0.02, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, zf + 0.14), Vector3(-0.1, a0 + 0.12, zf + 0.14), 0xb0603e, Vector3(0, 0, 1))
 	quad(Vector3(-0.1, a0 + 0.12, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, -0.5), Vector3(-0.1, a0 + 0.12, -0.5), "tiles", Vector3(0, 1, 0),
 		[Vector2(-0.5, -0.1) / 1.6, Vector2(-0.5, L + 0.1) / 1.6, Vector2(zf + 0.14, L + 0.1) / 1.6, Vector2(zf + 0.14, -0.1) / 1.6])
+
+## the pieces of the roof cut along the creases of its hips ("faldon"), so that each lies in one plane
+func _hip_split(polys: Array) -> Array:
+	if _hip == 0:
+		return polys
+	var out: Array = polys
+	for end in [1, 2]:
+		if (_hip & end) == 0:
+			continue
+		var nxt: Array = []
+		for poly in out:
+			var za := 1e9
+			var zb := -1e9
+			for q in poly:
+				za = minf(za, q.y)
+				zb = maxf(zb, q.y)
+			if zb - za < 0.01:
+				nxt.append(poly)
+				continue
+			var s := 1.0 if end == 1 else -1.0
+			var e0 := _hx0 if end == 1 else _hx1
+			var xa := e0 + s * (_roof_y(za) - top - 0.12) / SLOPE       # (where the hip meets the main slope, at each end of the piece)
+			var xb := e0 + s * (_roof_y(zb) - top - 0.12) / SLOPE
+			var k := (xb - xa) / (zb - za)
+			var far := e0 - s * 500.0
+			var half := PackedVector2Array([Vector2(xa - k * 1.0, za - 1.0), Vector2(xb + k * 1.0, zb + 1.0), Vector2(far, zb + 1.0), Vector2(far, za - 1.0)])
+			nxt.append_array(Geometry2D.intersect_polygons(poly, half))
+			nxt.append_array(Geometry2D.clip_polygons(poly, half))
+		out = nxt
+	return out
 
 func _on_front(p: Vector2, tol: float) -> bool:
 	return absf(p.y) < tol and p.x > -0.6 and p.x < length + 0.6
@@ -1703,6 +1749,15 @@ func _plain(a: Vector2, b: Vector2, nrm: Vector2, y0: float, key, cap := 1e9) ->
 	if (a.y - _rz) * (b.y - _rz) < 0.0:
 		pts.append(a.lerp(b, (a.y - _rz) / (a.y - b.y)))
 	pts.append(b)
+	if _hip != 0:                            # (a hipped end: the top of the wall follows the roof half a metre at a time)
+		var fine: Array = [pts[0]]
+		for i in range(pts.size() - 1):
+			var f0: Vector2 = pts[i]
+			var f1: Vector2 = pts[i + 1]
+			var m: int = maxi(1, ceili(f0.distance_to(f1) / 0.5))
+			for j in range(1, m + 1):
+				fine.append(f0.lerp(f1, float(j) / m))
+		pts = fine
 	var n3 := Vector3(nrm.x, 0.0, nrm.y)
 	# (where the outline turns in at an end, the wall goes on 10 cm past it, behind the next wall: set in and no longer,
 	# the two left a slit right through at such a corner -- Santa Ana, zfighting_repaso.md 5. Where it turns out they
@@ -1822,6 +1877,15 @@ func _from_spec(spec: Dictionary) -> void:
 	_flat_roof = eaves == "flat"
 	_gable = -1 if eaves == "pinon<" else (1 if eaves == "pinon>" else 0)
 	_rise = 0.22 * L if _gable != 0 else 0.0
+	_hip = int(spec.get("hip", 0)) if _gable == 0 else 0
+	_hx0 = 1e9
+	_hx1 = -1e9
+	for hpc in pieces:
+		for hq in hpc["ring"]:
+			_hx0 = minf(_hx0, hq.x)
+			_hx1 = maxf(_hx1, hq.x)
+	_hx0 += 0.0                                  # (a -0.0 made +0.0: the cache keeps only what differs from 0.0, and -0.0 does not)
+	_hx1 += 0.0
 	var zf := _facade(L, spec)
 	_acera(L)
 	_ez = _eaves(L, zf, eaves)
@@ -1901,7 +1965,7 @@ func _from_spec(spec: Dictionary) -> void:
 		var big := 500.0
 		for band in [[_rz, 0.02], [-big, _rz]]:              # (not over what steps out in front of the front: that has its own flat top)
 			var clip := PackedVector2Array([Vector2(-big, band[0]), Vector2(big, band[0]), Vector2(big, band[1]), Vector2(-big, band[1])])
-			for poly in Geometry2D.intersect_polygons(ring, clip):
+			for poly in _hip_split(Geometry2D.intersect_polygons(ring, clip)):
 				var idx2 := Geometry2D.triangulate_polygon(poly)
 				for t in range(0, idx2.size(), 3):
 					var v: Array = []

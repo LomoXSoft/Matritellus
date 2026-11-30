@@ -6,12 +6,14 @@ const FPS_CAPS := [0, 30, 60, 120, 144]         # 0 = no limit
 
 var path := "user://matritellus_settings.json"
 var testing := false
+var ticks_flag := 0                              # (--fisica=N) the ticks a second whatever the settings say
+var steps_flag := 0                              # (--pasos=N) and the most of them in one frame
 var intro_seen := false                          # so going back to the main menu does not replay the studio logo
 var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8, "music": 7, "sfx": 8, "lang": "es", "keys": {},
 	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1,
 	"dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "filtro": 0, "dev": false,
 	"r9_camera": false, "r9_fx": false, "r9_rumble": true,
-	"bright": 6, "warm": ""}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
+	"bright": 6, "warm": "", "fisica": 0, "medidor": false, "gente": 1}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
 
 ## The graphics options (game.gd, apply_graphics, does what they say). The defaults are the game as it always was.
 ##   window     0 in a window · 1 full screen (borderless) · 2 full screen, exclusive
@@ -33,6 +35,14 @@ var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8
 ##   bright     the whole picture, as it goes to the screen, times BRIGHT[bright] (6, 100 %, as it always was): after
 ##              the tone curve, so that 80 % is 80 % (before it, as the exposure, the curve swallowed most of it). Not
 ##              part of the presets: it is for the screen, not the machine.
+## (and, the user's Realme 14 Pro+ at 8 to 12 frames driving and frozen for seconds, 30 Nov 2026:)
+##   fisica     the game's ticks a second: 0, 60 (as it always was) · 1, 30 -- the phone's default. The time goes on the
+##              game's own tick (game.gd, the town's 250 neighbours and 100 cars), not on the drawing; at 30 ticks, and
+##              no more than two of them in a frame, a phone that cannot keep up goes slower instead of freezing while
+##              it catches up. Not part of the presets: it is for the machine, like the brightness is for the screen.
+##   medidor    the meter in a corner (medidor.gd): frames, ticks, milliseconds, the parts that took longest
+##   gente      the neighbours a long way off: 1 as always (hidden past 185 m, a quarter as often past 55 m) ·
+##              0 fewer (past 120 m and 35 m): the processor's share of Muy baja
 const BRIGHT := [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1]
 const SCALES := [50, 67, 75, 85, 100]
 const DRAW := [0.6, 1.0, 1.6, 0.0]               # (0: no limit)
@@ -40,13 +50,18 @@ const FOV := [45, 90]
 ## Ready-made sets: Low, Medium, High (the game as it always was, but for the sun's shadows), Ultra. The user, 16 Nov 2026:
 ## "Alto a 100 m, Muy Alto a 140 m" -- High draws the sun's shadows to 100 m (they cost a frame a fifth of its time at
 ## 140 m in 2K), Ultra to 140 m.
-const GRAPHICS := ["shadows", "textures", "draw", "fx", "aa", "ssao", "glow", "scale", "traffic", "dynres", "upscale", "lod", "occlusion", "silent"]
+const GRAPHICS := ["shadows", "textures", "draw", "fx", "aa", "ssao", "glow", "scale", "traffic", "dynres", "upscale", "lod", "occlusion", "silent", "gente"]
+## (Muy baja, first since 30 Nov 2026: no shadows, no smoothing, the 3D at half and the far neighbours fewer)
 const PRESETS := [
-	{"shadows": 1, "textures": 1, "draw": 0, "fx": 1, "aa": 0, "ssao": false, "glow": false, "scale": 2, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false},
-	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 1, "ssao": false, "glow": true, "scale": 4, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false},
-	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false},
-	{"shadows": 3, "textures": 2, "draw": 2, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": false, "occlusion": true, "silent": false},
+	{"shadows": 0, "textures": 1, "draw": 0, "fx": 0, "aa": 0, "ssao": false, "glow": false, "scale": 0, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 0},
+	{"shadows": 1, "textures": 1, "draw": 0, "fx": 1, "aa": 0, "ssao": false, "glow": false, "scale": 2, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1},
+	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 1, "ssao": false, "glow": true, "scale": 4, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1},
+	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1},
+	{"shadows": 3, "textures": 2, "draw": 2, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": false, "occlusion": true, "silent": false, "gente": 1},
 ]
+
+const LOW := 1                                  # (where Low and High are in PRESETS)
+const HIGH := 3
 
 ## the ways of scaling the 3D up there are here (a phone's renderer has no FSR 2)
 func upscalers() -> int:
@@ -66,7 +81,7 @@ func preset() -> int:
 ## on to the next (or previous) ready-made set
 func step_preset(by: int) -> void:
 	var now := preset()
-	var k: int = (now + by + PRESETS.size()) % PRESETS.size() if now >= 0 else (2 if by > 0 else 1)
+	var k: int = (now + by + PRESETS.size()) % PRESETS.size() if now >= 0 else (HIGH if by > 0 else HIGH - 1)
 	for key in GRAPHICS:
 		data[key] = PRESETS[k][key]
 	apply()
@@ -89,8 +104,15 @@ func _ready() -> void:
 			p.bus = "SFX"
 	if OS.has_feature("mobile") and not FileAccess.file_exists(path):      # a phone, the first time: Low (the game asks a lot of one as it is)
 		for key in GRAPHICS:
-			data[key] = PRESETS[0][key]
+			data[key] = PRESETS[LOW][key]
 		data["window"] = 1
+	if OS.has_feature("mobile"):                 # (and 30 ticks a second, also where the settings were saved before there was the choice)
+		data["fisica"] = 1
+	for arg in OS.get_cmdline_user_args():      # (--fisica=N, --pasos=N: the ticks a second and most in a frame, to measure what a phone keeps up with)
+		if arg.begins_with("--fisica="):
+			ticks_flag = int(arg.substr(9))
+		if arg.begins_with("--pasos="):
+			steps_flag = int(arg.substr(8))
 	if not testing and FileAccess.file_exists(path):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if d is Dictionary:
@@ -101,7 +123,7 @@ func _ready() -> void:
 				data["window"] = 1 if bool(d.get("fullscreen", false)) else 0
 			if preset() == -1 and int(data["shadows"]) == 3:      # (High as it was before 16 Nov 2026, shadows to 140 m: High still)
 				data["shadows"] = 2
-				if preset() != 2:
+				if preset() != HIGH:
 					data["shadows"] = 3
 	Controls.load_keys(data["keys"])
 	apply()
@@ -136,6 +158,10 @@ func apply() -> void:
 		AudioServer.set_bus_mute(i, v <= 0.0)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
 	Engine.max_fps = FPS_CAPS[int(data["fps"])]
+	var hz: int = ticks_flag if ticks_flag > 0 else (30 if int(data.get("fisica", 0)) == 1 else 60)
+	if Engine.physics_ticks_per_second != hz:
+		Engine.physics_ticks_per_second = hz
+	Engine.max_physics_steps_per_frame = steps_flag if steps_flag > 0 else (2 if hz <= 30 else 8)
 	data["fullscreen"] = int(data["window"]) != 0
 	var game = get_tree().current_scene if get_tree() != null else null
 	if game != null and game.has_method("apply_graphics"):

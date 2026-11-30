@@ -1175,13 +1175,56 @@ func set_counts(money: int, saffron: int, pc: int, mine: int, walls: int) -> voi
 	_tally_tween = create_tween()
 	_tally_tween.tween_method(_tally_at, float(from), float(TALLY_DOWN), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tally_tween.tween_interval(3.2)
-	_tally_tween.tween_method(_tally_at, float(TALLY_DOWN), float(TALLY_UP), 0.4).set_ease(Tween.EASE_IN)
+	if not tally_pinned():                       # (held down: it stays, and only the "+15" goes)
+		_tally_tween.tween_method(_tally_at, float(TALLY_DOWN), float(TALLY_UP), 0.4).set_ease(Tween.EASE_IN)
 	_tally_tween.tween_callback(func():
 		for entry in tally:
 			entry[2].visible = false)
 
 func _tally_at(y: float) -> void:
 	tally_slot.add_theme_constant_override("margin_top", int(y))
+
+## The slate held down on the screen, not only when a number changes (the user, 30 Nov 2026: "cuando la cámara de
+## standby en modo peatón se activa. Muestra el HUD de dinero, azafrán, P.C. - el menú de pausa también muestra este HUD
+## (encima de la capa del menú de pausa)"): "standby" (on foot, set_car_idle) and "pause" (game.gd, while the pause
+## menu is up: the slate goes over it, the last thing on the hud's root, and back among the rest afterwards).
+var _tally_pins := {}
+
+func tally_pinned() -> bool:
+	return not _tally_pins.is_empty()
+
+func tally_pin(who: String, on: bool) -> void:
+	if on == _tally_pins.has(who):
+		return
+	if on:
+		_tally_pins[who] = true
+	else:
+		_tally_pins.erase(who)
+	var over: bool = _tally_pins.has("pause")
+	var home: Node = root if over else play_ui
+	if tally_slot.get_parent() != home:
+		tally_slot.reparent(home, false)
+		for entry in tally:
+			(entry[2] as Control).reparent(home, false)
+	if over:
+		root.move_child(tally_slot, -1)
+		for entry in tally:
+			root.move_child(entry[2], -1)
+	tally_slot.modulate.a = 1.0 if tally_pinned() else 1.0 - _car_idle_fade
+	if _tally_tween != null:
+		_tally_tween.kill()
+	if not is_inside_tree():
+		_tally_at(float(TALLY_DOWN if tally_pinned() else TALLY_UP))
+		return
+	var from: int = tally_slot.get_theme_constant("margin_top")
+	_tally_tween = create_tween()
+	if tally_pinned():
+		_tally_tween.tween_method(_tally_at, float(from), float(TALLY_DOWN), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		_tally_tween.tween_method(_tally_at, float(from), float(TALLY_UP), 0.4).set_ease(Tween.EASE_IN)
+		_tally_tween.tween_callback(func():
+			for entry in tally:
+				entry[2].visible = false)
 
 func set_hp(frac: float) -> void:
 	gauge.hp = frac
@@ -1262,7 +1305,7 @@ func _process(dt: float) -> void:
 	if _car_idle_fade != prev_fade:
 		var hud_a := 1.0 - _car_idle_fade
 		for n in _hud_fade_nodes:
-			(n as Control).modulate.a = hud_a
+			(n as Control).modulate.a = 1.0 if (n == tally_slot and tally_pinned()) else hud_a
 	if show_hints and _car_idle_on:
 		refresh_car_hints()
 	car_hints_slot.visible = show_hints
@@ -1275,6 +1318,7 @@ func set_car_idle(on: bool, has_turbo := false, has_autopilot := false, on_foot 
 	_car_idle_auto = has_autopilot
 	if on:
 		_car_idle_foot = on_foot
+	tally_pin("standby", on and on_foot)         # (on foot: the money, the saffron and the P.C. on the screen meanwhile)
 	if on and not Touch.on:
 		refresh_car_hints()
 
@@ -1522,7 +1566,9 @@ func hide_overlay() -> void:
 const CINE_BAR := 46.0                 # (half what it was: the heads are big enough to frame as it is, the user, 15 Nov 2026)
 const DLG_MARGIN := 56
 
+var cine_on := false             # the black bars are down, or on their way down (game.in_cutscene)
 func cine(on: bool) -> void:
+	cine_on = on
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(bar_top, "offset_bottom", CINE_BAR if on else 0.0, 0.6)
 	tw.tween_property(bar_bottom, "offset_top", -CINE_BAR if on else 0.0, 0.6)

@@ -35,10 +35,13 @@ var boost := 1.0             # every patrol car's top speed, times this (out of 
 func setup(game_) -> void:
 	game = game_
 
-func add_heat(amount: float) -> void:
+## `full`: not halved by a mission under way (a car of theirs stolen: the user, 30 Nov 2026, "robar el coche de los
+## tricornios pasa a dar 100% de heat level")
+func add_heat(amount: float, full := false) -> void:
 	if muted or game.get("dev_no_heat") or game.get("chavisca"):         # (developer mode, and the Modo Chavisca: no police)
 		return
-	amount *= game.heat_scale()                  # (half, with a mission under way)
+	if not full:
+		amount *= game.heat_scale()              # (half, with a mission under way)
 	heat = minf(100.0, heat + amount)
 	_calm = 0.0
 	if heat >= 100.0 and not chasing:
@@ -131,6 +134,7 @@ func _call_tricornios(pp: Vector2) -> void:
 	Sfx.jingle([392, 392, 523, 392, 523, 659], 0.16)
 
 func _end_chase() -> void:
+	game.comunidad.add("com_escapes")             # (shaken off: the Comunidad's count)
 	reset()
 	game.hud.toast(Loc.t("t_lost"), 3.0)
 

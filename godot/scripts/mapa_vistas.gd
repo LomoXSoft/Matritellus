@@ -30,8 +30,24 @@ func people(view: int) -> Array:
 		var n = G.named[id]
 		if n != null and is_instance_valid(n) and not bool(n.away):
 			out.append(n)
-	out.sort_custom(func(a, b): return String(a.shown_name()).naturalnocasecmp_to(String(b.shown_name())) < 0)
+	# (those you have not met, after the rest and in no telling order: not by their names -- comunidad.gd)
+	out.sort_custom(func(a, b):
+		var ka: bool = not shaded(a)
+		var kb: bool = not shaded(b)
+		if ka != kb:
+			return ka
+		if not ka:
+			return String(a.id).hash() < String(b.id).hash()
+		return String(a.shown_name()).naturalnocasecmp_to(String(b.shown_name())) < 0)
 	return out
+
+## the name shown for them: "???" until you have talked to them (the user, 30 Nov 2026: "Sale una silueta"); only
+## the Comunidad's own (the cashier, the ticket seller... as they were)
+func shaded(n) -> bool:
+	return G.comunidad.in_guide(String(n.id)) and not G.comunidad.met(String(n.id))
+
+func label(n) -> String:
+	return "???" if shaded(n) else String(n.shown_name())
 
 ## where they are on the town's plan (inside a shop's set, far off the plan, at its door: as marcas.gd does)
 func where(n) -> Vector2:
@@ -42,7 +58,8 @@ func where(n) -> Vector2:
 func now_for_you(n) -> bool:
 	return G.marcas != null and n in G.marcas._list
 
-## the faces on the big map: [where, photo (or null while it is taken), id, something for you now, name]
+## the faces on the big map: [where, photo (or null while it is taken), id, something for you now, name, not met yet
+## (drawn as a black shape: minimap.gd)]
 func marks(view: int) -> Array:
 	var out: Array = []
 	var budget := PHOTOS_A_GO
@@ -53,12 +70,12 @@ func marks(view: int) -> Array:
 			if tex == null and budget > 0 and not G.marcas._making.has(String(n.id)):
 				budget -= 1
 				tex = G.marcas.photo(n)
-		out.append([where(n), tex, String(n.id), now_for_you(n), String(n.shown_name())])
+		out.append([where(n), tex, String(n.id), now_for_you(n), label(n), shaded(n)])
 	return out
 
 ## the list on the left of the big map in Vecinos: none, then each of them
 func rows(view: int) -> Array:
 	var out: Array = [{"id": "none", "label": Loc.t("map_track_none"), "p": null}]
 	for n in people(view):
-		out.append({"id": "npc:" + String(n.id), "label": String(n.shown_name()), "p": where(n)})
+		out.append({"id": "npc:" + String(n.id), "label": label(n), "p": where(n)})
 	return out

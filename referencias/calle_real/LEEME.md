@@ -304,13 +304,33 @@ tiene el suyo). Sin commit (lo hace Sistemas).
 
 ## Elemento 5: la casa de chucherías, `real_1` (`godot/scripts/real_chuches.gd`)
 
-Luis, 30/11/2026: «3. Casa de chucherías». Enseñada el 30/11; **pendiente de visto bueno**, de los dos nombres, de las
-horas y de si lleva azafrán.
+Luis, 30/11/2026: «3. Casa de chucherías». Enseñada el 30/11 y contestada por Luis ese mismo día: «1. Muy buena
+pinta 2. La Barruda // Mercería Juanete 3. Genial 4. Sin azafrán. Que tenga un póster de Roster Energy pegado la
+de chuches». **En el juego desde el 30/11, después de publicarse la 0.2.12** (estuvo desenganchada durante la
+congelación de esa release, así que no va en ella).
 
-**Desenganchada el 30/11 para la release** (congelación pedida por Sistemas: no está aprobada, se queda fuera). El
-script sigue en disco, pero `world.gd`, `selftest.gd` y `casas_calles.gd` están como antes de engancharla (iguales
-byte a byte): en el juego se ve la `real_1` de Texturas. Lo de «Archivos» y «Pruebas» de abajo vale para cuando se
-vuelva a enganchar (después de la release, con el visto bueno de Luis).
+- **Sin azafrán** (Luis).
+- **Póster de Roster Energy** (el de los chinos, `res://assets/chinos/poster_roster.png`): pegado un poco torcido
+  **en el cristal del escaparate** de «La Barruda», por dentro, tras la reja (`_roster`); se ve también con la
+  tienda cerrada. Primero lo puse en la piedra junto al portal y luego en el cristal de la puerta; Luis: «El
+  poster de Roster yo decía de pegarlo en el cristal» y «El poster en el cristal de la ventana decía». La puerta
+  conserva sus papeles de colores.
+- **«Fotos Aguilar», el extremo norte (Luis, 30/11: «1. Si: Fotos Aguilar»)**. Al mirar `real_3` vi en Street View
+  que en la casa real la mercería es más estrecha y que al norte, bajo la terraza metida del extremo, hay una
+  tienda de fotos de frente blanco; yo había estirado la mercería hasta ocupar ese sitio (y le dije a Luis que la
+  tienda blanca era `real_3`: no lo es). Corregido: la mercería queda con un escaparate y su puerta (rótulo y
+  toldo más cortos) y al norte va «Fotos Aguilar» (nombre de Luis; el real no se usa): frente pintado de blanco
+  sobre la piedra con zócalo rojo a la derecha de la puerta, caja del contador a la izquierda, puerta de cristal
+  en marco blanco, toldo blanco fijo con el nombre en el faldón rojo y un cartelito azul «FOTOS» (`_fotos`).
+  Horario mío, el de la mercería (`FOTO_HOURS`, `open_fotos`); cerrada: la verja de tijera echada (`_tijera`,
+  nodo `_foto_shut`). Sin los dos aparatos de aire (no caben bajo el balcón) ni teléfonos en el toldo.
+  `set_open(chuches, merceria, fotos)`, `fotos_open`, `door_fotos`. `realchuches` 5/5 con las cuatro puertas.
+  `zfight solo=real_chuches`: 0 m² (tenía 1,76 m² en 21 pares: el rótulo amarillo de la mercería contra su marco, la
+  mocheta de las puertas del balcón contra su cristal, el escalón del portal contra el marco de piedra y el escalón de
+  la tienda de fotos contra el zócalo rojo; el escalón de fotos tiene ahora el ancho justo de su puerta y el del portal
+  va 12 mm metido y más bajo). Foto: `guion/fotos/calle_real/chuches_10_fotos_aguilar.jpg` (abierta y cerrada).
+  **APROBADA por Luis el 30/11 (aspecto y horas): «Sí, sigue real_5».** La foto `chuches_09_barruda_roster.jpg`
+  está anticuada (el póster en la puerta): la buena es `bar_02_bondiguilla.jpg`.
 
 ### Qué es
 
@@ -331,16 +351,16 @@ marzo de 2013, de sur a norte:
 - Solo fachada: no se entra, no hay interior ni suelos nuevos. Sin personajes. Sin luces reales (los escaparates
   brillan con su material).
 
-### Nombres (provisionales, míos: Luis decide)
+### Nombres (de Luis, 30/11)
 
-- Chucherías: **«La Manchada»**. Mercería: **«Mercería Juanete»** («COMPLEMENTOS DE MODA»). Los reales no se usan.
+- Chucherías: **«La Barruda»** (de Luis). Mercería: **«Mercería Juanete»** (mío, aceptado por Luis) («COMPLEMENTOS DE MODA»). Los reales no se usan.
 
-### Horario (propuesto por mí, sin aprobar)
+### Horario (propuesto por mí, aprobado por Luis: «Genial»)
 
 - Chucherías: lunes a sábado 10–14 y 17–21, domingos 10–14 (`CHU_HOURS`, `open_chuches`).
 - Mercería: lunes a viernes 10–14 y 17–20:30, sábados 10–14 (`MER_HOURS`, `open_merceria`).
 - Cerrada la de chucherías: persiana echada en la puerta (el escaparate conserva su reja fija). Cerrada la mercería:
-  toldo recogido en su cajón y persianas en los dos escaparates y la puerta. Nodos aparte (`_chu_shut`, `_mer_shut`,
+  toldo recogido en su cajón y persianas en el escaparate y la puerta. Nodos aparte (`_chu_shut`, `_mer_shut`,
   `_awn`); `set_open(chuches, merceria)`, `chuches_open`, `merceria_open`. En Modo Golismeo, siempre abiertas.
 
 ### El desnivel
@@ -376,6 +396,268 @@ punto más bajo.
   `_build_real_chuches` de la lista de `world.gd`). `world.gd`: `RealChuchesS`, `real_chuches`,
   `_build_real_chuches` y su entrada en la lista. `selftest.gd`: `_real_chuches_checks` y el modo `--realchuches`.
 
+## Elemento 6: el bar, `real_3` (`godot/scripts/real_bar.gd`)
+
+Luis, 30/11/2026: «1. real_3». Enseñado el 30/11 y **APROBADO ese mismo día**: «1. ViSto bueno 2. Con un día de
+descanso (lunes) 3. Ninguno» (sin azafrán). El nombre es de Luis: «en vez de El Jaraíz mejor La Bondiguilla».
+
+### Qué es
+
+La casa `real_3` del mapa, lado oeste, al norte de la casa de chucherías: 9,31 m de fachada desde `(-90.04, 76.47)`
+hasta `(-89.8, 67.16)` (la arista del contorno; el `len` 8,77 del mapa no cuadra y no se usa), dos plantas (6,7 m).
+Como sale en el Street View de marzo de 2013, de sur a norte:
+
+- **Bajo**, enfoscado crema: el frente de madera barnizada de tres paños (ventana, puerta de dos hojas, ventana)
+  sobre un murete de azulejo marrón, con el rótulo granate de letra crema (Kaushan Script, la del menú) entre dos
+  faroles; un paño de pared con una placa de cerámica lisa (sin marca) y el aire acondicionado encima; el ventanal de
+  marco de madera con el nombre grabado en el cristal; y al norte el portal de los pisos, una cancela blanca de
+  hierro en su marco de piedra gris. Dos pegatinas de alarma lisas, los cables a lo largo de la fachada.
+- **Alto**: pared crema, dos balcones de hierro forjado (cuatro pasamanos, barrotes, una banda de aros abajo y otra
+  más pequeña arriba) con sus persianas blancas echadas; alero de canecillos de madera con su tabla y la teja
+  encima (un faldón hacia la calle; detrás, azotea plana).
+- Solo fachada: no se entra, sin interior, sin suelos nuevos, sin terraza. Sin personajes. Sin luces reales (el
+  cristal y los faroles brillan con su material cuando está abierto).
+
+### Nombre (de Luis, 30/11)
+
+- **«La Bondiguilla»** (antes mi provisional «El Jaraíz»). El nombre real no se usa, tampoco en el cristal grabado.
+
+### Horario (mío, con el descanso que pidió Luis)
+
+- Martes a domingo 9–16 y 19–24; **lunes cerrado** (`BAR_HOURS`, `open_at`). En Modo Golismeo, siempre abierto.
+  Las fotos del modo `vistas` son siempre en lunes: sale cerrado.
+- Cerrado: persiana echada sobre la puerta, cristales y faroles apagados (nodos `_lit` y `_shut`, `set_open`,
+  `bar_open`). No tiene `terrace_mid` (no hay terraza): el código de Sistemas para las terrazas no lo toca.
+
+### De dónde sale cada cosa
+
+- **Street View de marzo de 2013**: el reparto (frente de madera, paño con placa y aire, ventanal grabado, cancela
+  blanca), el rótulo granate con faroles, los dos balcones de hierro con persianas blancas, el alero de canecillos.
+- **A ojo**: las medidas de cada hueco sobre los 9,31 m, los colores, el vuelo de los balcones (0,55 m), el faldón
+  de teja.
+- **Mío**: el nombre, las horas, la placa lisa.
+
+### Pruebas
+
+- `python tools/run_tests.py realbar --timeout 600`: 4/4 (30/11): construido a mano (619 piezas, 2 balcones, el
+  contorno del mapa conserva los dos extremos de la fachada), el desnivel (puertas 2 cm sobre su suelo, alféizares
+  0,54–0,83 m), las horas con sus dos aspectos, y andar la calle, llegar a las dos puertas y que la casa pare.
+- `zfight solo=real_bar`: 0 m² (tenía 2,19 m² en la primera pasada: el rótulo contra su marco, el alféizar, el
+  escalón del portal, los travesaños; corregido). Sin la completa. Caché de casas: OK el 30/11 (pasada de Texturas, con
+  `real_1` y `real_3` como obra: mallas 1292686996, casas 671988370).
+- Fotos: `guion/fotos/calle_real/bar_00_hoja.jpg`. Vistas: `vistas=bar_frente:-85.2,71.8,1.7,-90.0,71.8,3.0,95`
+  (`hora=17` cerrado, `hora=22` de noche).
+
+### Archivos
+
+- `godot/scripts/real_bar.gd` (nuevo). `casas_calles.gd`: línea nueva `"real_3": ["obra"]` (la descripción de
+  Texturas sigue en `casas.gd`). `world.gd`: `RealBarS`, `real_bar`, `_build_real_bar` y su entrada en la lista tras
+  la de la casa de chucherías. `selftest.gd`: `_real_bar_checks` y el modo `--realbar`. Para quitarlo todo:
+  `real/enganche_bar.py quita` del scratchpad de Pretil.
+
+## Elemento 7: la casa gris, `real_5` (`godot/scripts/real_gris.gd`)
+
+Luis, 30/11/2026: «Sí, sigue real_5». **APROBADA el 30/11: «Visto bueno. Oficina cerrada. Sin azafran.»** Se queda como
+oficina cerrada (sin nombre ni horario) y sin azafrán.
+
+### Qué es
+
+La casa `real_5` del mapa, lado oeste, al norte del bar: 10,14 m de fachada desde `(-89.8, 67.16)` hasta
+`(-89.54, 57.02)`, dos plantas (6,6 m), y un costado de 17 m al Paseo de Sancho Álvarez hasta `(-106.65, 58.28)`.
+Como sale en el Street View de marzo de 2013, es una oficina que ha cerrado. De sur a norte:
+
+- **Bajo**, de losas de piedra gris: una puerta estrecha tras una reja de hierro (la de los pisos); un paño de pared;
+  la entrada de la oficina, metida 0,9 m, con su puerta de cristal y aluminio oscuro; un cristal oscuro entre dos
+  tiras de mosaico azul, con un cartel entero y restos de otros pegados; un paño lleno de carteles; y una ventana
+  entre otras dos tiras azules. Encima, un tubo azul a lo largo, dos rejillas de ventilación y los soportes azules de
+  un rótulo que ya no está.
+- **Alto**, de losas más claras: al sur un paño de persiana gris con una tira de ventana y una visera de piedra; un
+  balcón de cristal verde entre postes de hierro negro con una jaula de barras encima, delante de una terraza metida
+  en la fachada; un mástil blanco sin bandera; y al norte un paño de persianas blancas con su ventana en medio.
+  Azotea plana con albardilla.
+- **Costado al Paseo**: en el pueblo la casa de al lado está pegada y ese costado no se ve (el paso al Paseo va por
+  debajo de ella); en el mapa del juego el Paseo está abierto ahí, así que el costado es el que ya tenía la casa
+  genérica: enfoscado gris, cuatro ventanas con reja y cuatro con la persiana echada. **Es inventado.**
+- Solo fachada: no se entra (tampoco al hueco de la entrada), sin suelos nuevos. Sin personajes. Sin luces.
+- **No es un negocio**: sin nombre, sin rótulo, sin horario. Si Luis quiere un negocio vivo ahí, entonces sí
+  necesitará nombre, horario y aspecto de cerrado.
+
+### De dónde sale cada cosa
+
+- **Street View de marzo de 2013** (panorámicas en z ≈ 68,8 y 58,6): el reparto del bajo y del alto, los colores,
+  el mosaico azul, el tubo, las rejillas, los soportes del rótulo, el balcón de cristal, el mástil, los carteles.
+- **A ojo**: las medidas. La casa de verdad parece medir unos 7,5 m y la del mapa mide 10,14 m: he dejado cada
+  hueco con su tamaño y he alargado los paños de pared (el de los carteles y el que hay entre la puerta de los pisos
+  y la entrada).
+- **Mío**: los carteles (hojas lisas; «SE ALQUILA PISO» sin teléfono y un cartel verde «TEATRO», sin personas ni
+  nombres reales), el costado al Paseo, la puerta y la persiana del fondo de la terraza. Los dos soportes en forma
+  de rombo de la foto los cambié por soportes rectos como los otros tres: juntos se leían como dos letras.
+
+### Pruebas
+
+- `python tools/run_tests.py realgris --timeout 600`: 4/4 (30/11): construida a mano (506 piezas, 1 balcón, 8
+  ventanas en el costado, el contorno del mapa conserva los tres puntos), el desnivel (puertas 2 cm sobre su suelo,
+  alféizares 0,22–1,05 m), andar la Calle Real y llegar a sus dos puertas, y andar el Paseo junto al costado.
+- `zfight solo=real_gris`: 0 m² exactos y 0 cercanos.
+- Sin completa ni comprobación de la caché de casas (avisados Sistemas y Texturas).
+- Fotos: `guion/fotos/calle_real/gris_00_hoja.jpg`. Vistas: `vistas=gr_frente:-85.2,62.0,1.7,-89.7,62.0,3.2,95`,
+  `gr_paseo:-99.0,52.5,1.7,-97.5,58.0,3.0,95`.
+
+### Archivos
+
+- `godot/scripts/real_gris.gd` (nuevo). `casas_calles.gd`: línea nueva `"real_5": ["obra"]` (la descripción de
+  Texturas sigue en `casas.gd`). `world.gd`: `RealGrisS`, `real_gris`, `_build_real_gris` y su entrada en la lista
+  tras la del bar. `selftest.gd`: `_real_gris_checks` y el modo `--realgris`. Para quitarlo todo:
+  `real/enganche_gris.py quita` del scratchpad de Pretil.
+
+## Elemento 8: la casa de ladrillo y el paso al Paseo, `real_7` (`godot/scripts/real_paso.gd`)
+
+Luis, 30/11/2026: «Vamos a terminar este lado de la calle y luego pasamos al siguiente desde la antigua perla».
+**APROBADA por Luis el 30/11/2026**: «1. Visto bueno 2. Se queda 3. Así está bien 4. Azafrán en el paso». El puente se queda; «El Hato» y su horario se
+quedan; y lleva un azafrán escondido bajo el paso.
+
+### Qué es
+
+La casa `real_7` del mapa, lado oeste, al norte del Paseo de Sancho Álvarez: 15,78 m de fachada desde
+`(-89.1, 50.6)` hasta `(-88.0, 34.86)`, bajo y dos pisos (8,9 m). En el pueblo esta casa de ladrillo está pegada a la
+gris y la entrada al Paseo pasa POR DEBAJO de ella; en el mapa el Paseo es un hueco abierto de 6,4 m entre las dos.
+La he hecho como en el pueblo: **los dos pisos altos cruzan por encima de la boca del Paseo** hasta la casa gris
+(constante `BRIDGE`; con `false` queda la casa sola, con su costado terminado en ladrillo: esa variante está escrita pero NO se ha probado en el juego). De sur a norte:
+
+- **El paso**: techo de enlucido blanco a 3,0 m con sus dos esquinas largas redondeadas, una banda de enlucido sobre
+  la boca; en su lado norte, pared blanca con una ventana con reja sobre un zócalo gris, y la esquina a la calle
+  redondeada. A ras de suelo no hay NADA nuevo: ni suelo ni escalones; el Paseo se anda como antes.
+  El único sólido del puente va por encima del techo (de 3,05 a 8,9 m): no estorba al andar y hace que la cámara de a
+  pie, que va a casi 6 m de alto, se meta por debajo del techo como con cualquier casa (`game._clear_to`).
+- **Bajo**, blanco, con zócalo crema y marcos ocres: el portal de los pisos (aluminio bronce) con su portero
+  automático; y la tienda de tejidos, con tres escaparates (ropa en perchas, piezas de tela de pie y telas dobladas;
+  sin maniquíes) y su puerta de cristal entre pilastras, las persianas de ballesta grises recogidas en cada jamba, un
+  toldo crema largo con faldón de ondas y las palabras «TEJIDOS · EL HATO · CONFECCIONES», una placa junto a la
+  puerta y los cables negros por la pared.
+- **Alto**, de ladrillo marrón (el `brick_brown` del pueblo): una banda de tres hiladas que van saliendo en cada
+  piso, ventanas con marco ocre y persiana, dos terrazas metidas por piso con balaustres torneados de madera, tres
+  aires acondicionados, hiladas bajo el alero y tejado de teja a dos aguas.
+- **La cara del puente al Paseo** (oeste): ladrillo con dos ventanas por piso. **Es inventada**: no se ve desde la
+  Calle Real.
+- **Negocio**: «El Hato» (nombre mío, aceptado por Luis), tejidos y confecciones. Horario mío, aceptado: lunes a viernes
+  10–14 y 17–20:30, sábados 10–14 (`open_at`, con `golismeo()` primero). Cerrada: las persianas de ballesta echadas
+  y el toldo recogido. No se entra. Sin personajes. Sin luces.
+
+- **Azafrán escondido** (Luis: «Azafrán en el paso»): en una macetilla de barro bajo el paso, al pie de su pared norte,
+  debajo de la ventana con reja (`_azafran`, id `real_paso`, `hidden`). Se llega andando desde la Calle Real.
+
+### Lo que cambia respecto a antes
+
+- El cartel rojo «TIENDA» y la persiana de garaje de la casa genérica desaparecen: en el pueblo esa tienda está al
+  SUR del paso, donde el mapa pone la casa gris (alargada). Sería además un segundo negocio.
+- El puente tapa, por encima de 3 m, los primeros 8 m del costado inventado de la casa gris (dos de sus cuatro
+  ventanas altas). `real_gris.gd` no se ha tocado.
+- El paso mide 6,4 m de ancho (el hueco del mapa); el de verdad, unos 4,5 m.
+
+### De dónde sale cada cosa
+
+- **Street View de marzo de 2013** (panorámicas en z ≈ 49 y z ≈ 39): el paso con su techo de esquinas redondas, la
+  pared blanca con reja y zócalo gris, la tienda con el toldo crema y sus pilastras con persianas recogidas, los
+  marcos ocres, las bandas de ladrillo, las terrazas metidas con balaustres, las ventanas, los aires, los cables.
+- **A ojo**: las medidas y el reparto de huecos (dos ventanas entre las dos terrazas de cada piso).
+- **Mío**: el nombre y el horario de la tienda, lo que hay en los escaparates, la cara oeste del puente, el portal.
+
+### Pruebas
+
+- `python tools/run_tests.py realpaso --timeout 600`: 8/8 (30/11, con el azafrán): construida a mano (926 piezas, 4 terrazas, 12
+  ventanas arriba, el contorno del mapa conserva sus tres puntos); el desnivel (puertas 3 cm sobre su suelo,
+  alféizares 0,62–1,10 m); el paso deja 2,73–3,03 m de alto en sus cuatro esquinas y el toldo 2,46 m; andar la Calle
+  Real y llegar a sus dos puertas; **entrar al Paseo por debajo de la casa y volver a salir**, y que la pared del
+  paso te pare; la cámara de detrás se mete bajo el techo (2,53 m sobre tus pies; el techo, 2,73 m en lo más bajo); el
+  horario y los dos aspectos (abierta y cerrada).
+- `zfight solo=real_paso`: 0 m² exactos y 0 cercanos (tras quitar una astilla de 0,03 m² en la azotea).
+- **Rendijas del kit**: `ring_walls` mete cada pared 2,5 cm hacia dentro, y donde dos de esas paredes se juntan en una
+  esquina entrante (las del fondo, hacia el Paseo) queda una rendija por la que se ve a través de la casa. Aquí lleva
+  un poste de 6 cm en cada una (y otro donde el costado y la cara del puente se juntan con la pared de atrás). La
+  casa gris (`real_gris.gd`) y otras casas de obra con entrantes pueden tener la misma rendija: **sin mirar**.
+- Sistemas (por código): nada suyo de más de 3 m en el hueco; en las fotos desde debajo no asoma nada.
+- Sistemas (30/11): `cache_casas_check` con `real_5` y `real_7` como obra, CACHE CASAS OK (3478 mallas fundidas, 4004
+  casas). Ninguno de sus sistemas proyecta los sólidos de las obras a 2D: el prisma alto del puente no estorba.
+- Sin batería completa.
+- Fotos: `guion/fotos/calle_real/paso_00_hoja.jpg`. Vistas: `vistas=p_frente:-84.3,43.5,1.7,-88.5,42.5,3.4,100`,
+  `p_paso:-84.6,55.0,1.7,-93.0,53.6,2.6,95`, `p_dentro:-101.0,54.2,1.7,-92.0,53.8,3.2,95`; cerrada con `hora=7.5`.
+
+### Archivos
+
+- `godot/scripts/real_paso.gd` (nuevo). `casas_calles.gd`: línea nueva `"real_7": ["obra"]` (la descripción de
+  Texturas sigue en `casas.gd`). `world.gd`: `RealPasoS`, `real_paso`, `_build_real_paso` y su entrada en la lista
+  tras la de la casa gris. `selftest.gd`: `_real_paso_checks` y el modo `--realpaso`. Para quitarlo todo:
+  `real/enganche_paso.py quita` del scratchpad de Pretil.
+
+## Elemento 9: la casa de los miradores y «Seguros Santamaría», `real_9` (`godot/scripts/real_mirador.gd`)
+
+**APROBADA por Luis el 30/11:** «1. Visto bueno 2. Así de momento 3. Déjalo 4. Sin azafrán.»
+
+### Qué es
+
+La casa de tres plantas al norte de la de ladrillo del paso (Catastro 4191006VJ5649S), hecha a mano sobre su casa del
+mapa (`"real_9": ["obra"]`, `world.real_mirador`). Frente de 17,9 m, de `PA (-88.0, 34.86)` (sur) a `PB (-86.77, 17.01)`.
+
+- **Abajo, de sur a norte** (revoco salmón sobre zócalo gris azulado): un **local cerrado** (Street View de marzo de
+  2013: cartel amarillo sin letras, marcos azules, cristal empapelado, «SE ALQUILA / LOCAL», banderola en blanco en la
+  esquina, aire acondicionado sobre la ventana estrecha), la **cochera** (dos hojas de tablas, reja encima), el
+  registro y el portero, y el **portal de los pisos** (madera oscura en marco de piedra clara).
+- **La agencia «Seguros Santamaría»** (Luis, 30/11, con una foto del frente tal como está hoy: «La Caixa es ahora
+  Seguros Santalucía, así que cambialo para que se parezca a como es ahora y llámalo Seguros Santamaría»): piedra
+  gris, banda azul arriba con el nombre en blanco (lamas en su tramo sur), banderola azul, dos escaparates con una
+  columna redonda entre ellos y la oficina encendida detrás (panelado de madera, mostrador azul con «Santamaría», aro
+  de luz en el techo, tótem azul «HOGAR · COCHE · VIDA», mueble y planta), y el **portal abierto** al norte: blanco,
+  techo de lamas de madera con dos luces, el cierre acristalado y la puerta de la oficina en su lado sur, tablón al
+  fondo, registro blanco en el machón. Letras lisas: nada de los logotipos de la firma real. Sin cajero. Sin personas.
+- **Arriba**: dos pisos de ladrillo marrón que vuelan 45 cm sobre la calle en su losa; banda en cada piso, dos paños en
+  relieve bajo cada ventana, aluminio gris con persianas blancas, y en el extremo sur un **mirador acristalado** por
+  piso. Tres aires acondicionados. Tejado a cuatro aguas (dos cuerpos), sin hastiales.
+
+### Horario y aspecto cerrado
+
+`HOURS`: lunes a viernes 9–14 y 17–20 (igual que Seguros Sopiss; mío, y Luis el 30/11: «Déjalo»). `open_at(day, hour)`
+empieza por `golismeo()`. Cerrada: persianas grises bajadas en los dos escaparates y delante del cierre del portal
+(`_cierres`, nodo `AgenciaCerrada`). El portal sigue abierto y se pisa a cualquier hora; la oficina no se entra.
+
+### El portal que se pisa: `porch` en el horneado
+
+`world.gd` levanta un muro de choque alrededor de cada manzana con `MapData.outlines`: un entrante dentro de la línea
+de fachada no se puede pisar si el mapa no lo tiene. Por eso `tools/bake_godot.py` lleva, justo después del
+diccionario `HOUSES`: `HOUSES['real_9']['porch'] = (15.0, 17.35, 2.2)` (metros a lo largo del frente desde su extremo
+izquierdo según se mira, y fondo). **El portal tiene que seguir en x 15,0–17,35 y 2,2 m de fondo (`L0`, `L1`, `RD`)
+o hay que volver a hornear.** El script aguanta el anillo con o sin la muesca (`_front`, `cut`). Su suelo sigue al
+terreno (`_suelo` = terreno + 1,5 cm): sin escalón.
+
+### De dónde sale cada cosa
+
+- La agencia: la foto de Luis del 30/11 (está en la conversación, no en el proyecto). Proporciones: la agencia ocupa
+  de `B0 = 10.7` al final (7,2 m), como en la foto; el local, la cochera y el portal de los pisos se repartieron en lo
+  que queda.
+- El local cerrado, la cochera, los pisos y los miradores: Street View de marzo de 2013 (panorámicas en
+  39.4686484,-3.534491 / 39.4687377,-3.534483 / 39.4688200,-3.534475) y `tools/casas/4191006VJ5649S/`.
+- Antes de la foto de Luis hubo una primera versión con una sucursal de banco provisional («la Kaja»): ya no existe
+  (copia en el scratchpad de la sesión, no en el proyecto).
+
+### Pruebas
+
+- `python tools/run_tests.py realmirador` → 6 de 6: hecha a mano (600 piezas, 10 ventanas, 2 miradores), puertas y
+  alféizares sobre su suelo, se anda la calle y hasta sus tres puertas, **el portal se pisa** desde la calle y sus
+  paredes paran, el mapa tiene la muesca, y el horario con sus dos aspectos.
+- `zfight solo=real_mirador`: 0 m² exactos, 0 cercanos.
+- Sistemas (30/11, mapa 4b662f1c): `cache_casas_check` bien, `aceras-suelos escribe` y su prueba 12/12, y el nombre
+  en `comunidad.gd` (`PLACES`, `world.real_mirador`).
+
+### Archivos
+
+- `godot/scripts/real_mirador.gd` (LF). Enganches en `world.gd`, `selftest.gd` (`_real_mirador_checks`, modo
+  `--realmirador`) y `casas_calles.gd`. Una línea en `tools/bake_godot.py` (el `porch`).
+- Fotos del juego: `guion/fotos/calle_real/santamaria_hoja.jpg`.
+
+### Respuestas de Luis (30/11)
+
+«1. Visto bueno 2. Así de momento 3. Déjalo 4. Sin azafrán.» Es decir: aprobada; el local del extremo sur se queda cerrado **de momento**
+(así estaba en 2013; después hubo una tienda de móviles); el horario se queda; **sin azafrán** en este sitio.
+
 ## Comprobado por Sistemas (30/11)
 
 - La Antigua Joya: `aceras-suelos escribe` (fuera los 3 cuadros de `tinf_11`, luego 12/12), `cache_casas_check.py` OK con
@@ -391,10 +673,15 @@ punto más bajo.
 ## Nombres de Luis en este tramo
 
 - El banco de la esquina: **Ahorros Rurales**. El quiosco: de **la DOCE**. Su vendedor: **Rufiano El Cupones**.
+- La agencia de seguros de `real_9`: **«Seguros Santamaría»** (Luis, 30/11: «llámalo Seguros Santamaría»).
 - La cervecería de la esquina de enfrente (`tinf_11`): **«La Antigua Joya»** (Luis, 29/11: «La Antigua Joya en vez
   de La Antigua Perla»).
 
 ## Lo que viene después
 
-Casa por casa hacia Colón: al oeste `real_3` (la tienda blanca de toldo rojo, pegada al norte de la casa de
-chucherías), al este `real_4` (pegada a La Antigua Joya). Luis dice cuál va primero.
+Orden de Luis (30/11): terminar el lado OESTE hasta Colón y después el ESTE desde La Antigua Joya (`real_4`).
+Lado oeste, de sur a norte, lo que queda: `salvador_10` (el siguiente; es una casa genérica de Texturas con una banda azul «BANCO»; `real_9` está aprobada), el
+cruce de la Calle del Salvador (z ≈ −1,7), `salvador_7`, `real_15`, `real_17`, `real_19`, hasta Colón/Palma `(-70.1, -59.6)`.
+Las posiciones de las panorámicas a lo largo de la calle fallan hasta 3 m: colocar las cosas por lo que tienen
+encima y debajo, no por trigonometría.
+Sin mirar: si la casa gris (`real_gris.gd`) tiene la rendija de `ring_walls` en sus esquinas entrantes.

@@ -5,7 +5,7 @@ extends Node
 ##   - It stands in the yellow box painted before the steps, nose to the door, as theirs do in Street View
 ##     (`world.cuartel.patrol`: {at, to}).
 ##   - Getting into it is stealing a car of theirs, and the rule for that is the one there already was (game._steal):
-##     the heat meter full -- half of it with a mission under way -- and the chase on.
+##     the heat meter full (since 30 Nov 2026 all of it, mission or not) and the chase on.
 ##   - Once it has gone (you took it, or it was pushed out of its box), the next day another is parked in its place,
 ##     out of your sight; the one you took stays where you left it, like any car.
 ## Nothing of it is saved: a game loaded or started has it at the door.
@@ -66,4 +66,4 @@ func entered(c) -> void:
 	taken += 1
 	car = null
 	gone_day = int(G.day_n)
-	G.police.add_heat(100.0)                     # (the rule for taking a car of theirs, as in game._steal)
+	G.police.add_heat(100.0, true)               # (the rule for taking a car of theirs, as in game._steal: all of it)

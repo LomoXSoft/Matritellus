@@ -33,6 +33,7 @@ var _from := Vector2.ZERO       # where the shadow comes from, and where it stop
 var _to := Vector2.ZERO
 var _feet := 0.0                # the world height of your feet (or the car's floor)
 var _dropped := false           # a side job was left half done
+const KEEP := ["recress", "eco", "pili"]      # the errands that are not against the clock: kept through a rescue
 var speed := 1.0                # (the tests' quick runs: more)
 
 func setup(game) -> void:
@@ -191,7 +192,10 @@ func _land() -> void:
 	G.cine_lock = false
 	G.player.phone = false
 	G.police.reset()
-	if G.side != null:
+	# an errand with no clock running (the Recress, the Ecoletas' masks, La Pili's) carries on where it was: the user, 30
+	# Nov 2026, "usé el helicóptero para salir y ahora el marcador de objetivo ha desaparecido". The rest are dropped.
+	var kept: bool = G.side != null and KEEP.has(String(G.side.get("id", "")))
+	if G.side != null and not kept:
 		_dropped = true
 		G._side_drop()
 	G.faint_wake("-")
@@ -201,6 +205,8 @@ func _land() -> void:
 	on = false
 	stage = ""
 	G._show_step()
+	if kept:
+		G._side_show()                           # (its objective and its arrow again)
 	G.escenas.fade(0.0, 0.9)
 
 ## Tía Paca's car, brought round: parked on the street nearest the door you are at, a few metres along (not before

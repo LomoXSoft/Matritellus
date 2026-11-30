@@ -64,8 +64,12 @@ var _crest: TextureRect
 var _list: VBoxContainer
 var _foot: RichTextLabel
 var _stones: Array = []
-var _skin := ""                 # "" the wall; "notebook" the Agenda
+var _skin := ""                 # "" the wall; "notebook" the Agenda (and the Comunidad, in another cover)
 var _tab := 0
+const TABS := [Color("d9643a"), Color("e6b422"), Color("2a9d8f"), Color("5aa84f"), Color("3b5fa8"), Color("c94f7c"), Color("8a4fb8")]
+const COVER := Color("2f5d3a")
+var _tabs: Array = TABS          # the notebook's tabs down the right, one a page (the page's "tabs")
+var _cover := COVER             # its covers (the page's "cover")
 var _prog_bar: ProgressBar
 ## A long page (its "window": how many rows are shown at once) shows only that many, the chosen one always among them,
 ## with a slider at their side and a line above and below saying how many more there are; the wheel, the stick and
@@ -172,6 +176,8 @@ func rebuild() -> void:
 	_crest.visible = p.get("crest", false)
 	_skin = p.get("skin", "")
 	_tab = int(p.get("tab", 0))
+	_tabs = p.get("tabs", TABS)
+	_cover = p.get("cover", COVER)
 	_rich_text(_foot, p.get("foot", ""))
 	_dress_heads()
 	var big_rows := _skin == "" and _items.all(func(it): return it.get("plain", false) or int(it.get("size", 26)) >= 24)
@@ -234,6 +240,12 @@ func rebuild() -> void:
 			continue
 		if it.has("grid"):                       # the figures out of the gumball machines: a photo and a name each, in rows
 			_list.add_child(_figure_grid(it))
+			continue
+		if it.has("card"):                       # the Comunidad: a neighbour's card, or a place's
+			_list.add_child(_card(it, i))
+			continue
+		if it.has("pairs"):                      # the Comunidad's counters: a name and its number, in two columns
+			_list.add_child(_pairs(it))
 			continue
 		if it.has("face"):                       # a saved game: the photo of who it is, and the label beside it
 			var row := HBoxContainer.new()
@@ -331,6 +343,104 @@ func _figure_grid(it: Dictionary) -> Control:
 		lab.custom_minimum_size = Vector2(74, 0)
 		cell.add_child(lab)
 		grid.add_child(cell)
+	return grid
+
+## {"card": true, "text", "lines": [...], "tex", "locked", "pic" (false: no photo), "trust", "gold", "value_text"}: a card of
+## the Comunidad (game.gd _comunidad_page): the photo, the name, a line or two under it, the trust's bar; one not met or
+## not found yet "???" and its photo in black. Chosen, the card has the notebook's plaque behind it.
+func _card(it: Dictionary, i: int) -> Control:
+	var locked: bool = it.get("locked", false)
+	var card := PanelContainer.new()
+	var sb: StyleBox = _plaque(Color("f3e2b3"), 2) if i == sel else StyleBoxEmpty.new()
+	sb.content_margin_left = 8.0; sb.content_margin_right = 8.0
+	sb.content_margin_top = 2.0; sb.content_margin_bottom = 2.0
+	card.add_theme_stylebox_override("panel", sb)
+	card.custom_minimum_size = Vector2(620, 0)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	card.add_child(row)
+	if it.get("pic", true):
+		var frame := PanelContainer.new()
+		var fb := StyleBoxFlat.new()
+		fb.bg_color = Color("e6dfcc") if locked else Color("efe6cf")
+		fb.border_color = Color("b9ad96")
+		fb.set_border_width_all(1)
+		fb.set_corner_radius_all(4)
+		frame.add_theme_stylebox_override("panel", fb)
+		frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var pic := TextureRect.new()
+		pic.texture = it.get("tex")
+		pic.custom_minimum_size = Vector2(44, 55)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if locked:
+			pic.modulate = Color(0.06, 0.05, 0.05)       # (a black shape, as the figures you have not had)
+		frame.add_child(pic)
+		row.add_child(frame)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -3)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var head := _text(19, Color("8a7a68") if locked else INK)
+	head.text = it["text"]
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(head)
+	for line in it.get("lines", []):
+		if String(line) == "":
+			continue
+		var l := _text(13, Color("5a4a3a"))
+		l.text = line
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(l)
+	row.add_child(col)
+	if it.has("trust"):
+		var gold: bool = it.get("gold", false)
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size = Vector2(150, 13)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.show_percentage = false
+		bar.max_value = 1.0
+		bar.value = float(it["trust"])
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color("e2d9c6")
+		bg.border_color = Color("e6b422") if gold else INK
+		bg.set_border_width_all(2)
+		bg.set_corner_radius_all(4)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = meter_colour(float(it["trust"]), gold)
+		fill.set_corner_radius_all(3)
+		bar.add_theme_stylebox_override("background", bg)
+		bar.add_theme_stylebox_override("fill", fill)
+		row.add_child(bar)
+		var num := _text(16, Color("b8860b") if gold else Color("5a4a3a"))
+		num.text = it.get("value_text", "")
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		num.custom_minimum_size = Vector2(40, 0)
+		num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(num)
+	card.set_meta("menu_i", i)
+	return card
+
+## {"pairs": [[name, value]...]}: the counters, the names to the right of the middle and the numbers to its left
+func _pairs(it: Dictionary) -> Control:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", -1)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for p in it["pairs"]:
+		var a := _text(16, Color("5a4a3a"))
+		a.text = String(p[0])
+		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		a.custom_minimum_size = Vector2(330, 0)
+		var b := _text(16, INK)
+		b.text = String(p[1])
+		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(200, 0)
+		grid.add_child(a)
+		grid.add_child(b)
 	return grid
 
 ## The wall is painted round the box of text, and the box only takes its new size and place on the next frame:
@@ -743,12 +853,12 @@ func _unhandled_input(e: InputEvent) -> void:
 ## the left, a coloured tab for each page down the right, and the stain of somebody's coffee.
 func _draw_notebook() -> void:
 	var r := Rect2(_box.global_position - global_position, _box.size).grow_individual(118, 40, 84, 56)
-	var tabs := [Color("d9643a"), Color("e6b422"), Color("2a9d8f"), Color("5aa84f"), Color("3b5fa8"), Color("c94f7c"), Color("8a4fb8")]
+	var tabs: Array = _tabs
 	draw_set_transform(r.get_center(), deg_to_rad(-1.2), Vector2.ONE)
 	var o := -r.size / 2.0                               # (drawn round its own middle, a touch crooked)
 	draw_rect(Rect2(o + Vector2(12, 16), r.size + Vector2(8, 6)), Color(0, 0, 0, 0.32))
-	draw_rect(Rect2(o + Vector2(-10, -8), r.size + Vector2(22, 16)), Color("2f5d3a"))              # the back cover
-	draw_rect(Rect2(o + Vector2(-10, -8), r.size + Vector2(22, 16)), Color("1f3f27"), false, 3.0)
+	draw_rect(Rect2(o + Vector2(-10, -8), r.size + Vector2(22, 16)), _cover)              # the back cover
+	draw_rect(Rect2(o + Vector2(-10, -8), r.size + Vector2(22, 16)), _cover.darkened(0.33), false, 3.0)
 	for k in range(tabs.size()):                         # the tabs, sticking out of the right-hand edge
 		var here := k == _tab
 		var tr := Rect2(o.x + r.size.x - 4.0, o.y + 34.0 + k * 50.0, 44.0 if here else 30.0, 44.0)      # (seven since the "De fondo" page, 21 Nov 2026: closer together)

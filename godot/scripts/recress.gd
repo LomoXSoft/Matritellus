@@ -398,11 +398,23 @@ func _fmt(lines: Array) -> Array:
 func _mayor(n) -> void:
 	var first := stage() == "alcalde"
 	var lines: Array = _fmt(Loc.t("alcalde_rec") if first else Loc.t("alcalde_rec_back"))
-	G.say(n.shown_name(), lines, n.voice, func():
-		if G.money >= COST:
-			G._offer(n, Loc.t("rec_pay") % COST, _pay.bind(n), false, "step", _no_money.bind(n, false))
+	# Putting up the money is an answer, not a mission to take: his last line stays in the box and the two answers come up
+	# in the small bubble over it (game.gd ask; the user, 30 Nov 2026: "la selección sale con el menú grande en vez de
+	# los cuadros pequeños que usamos ahora")
+	var can_pay: bool = G.money >= COST
+	var said: Array = lines.slice(0, lines.size() - 1) if can_pay else lines
+	var then := func():
+		if can_pay:
+			var before: String = "play" if G.phase == "talking" else G.phase      # (the bubble holds you in "talking": back as you were, either way)
+			G.ask(n, n.shown_name(), String(lines[lines.size() - 1]), [
+				[Loc.t("rec_pay") % COST, func(): G.phase = before; _pay(n)],
+				[Loc.t("rec_pay_not"), func(): G.phase = before; _no_money(n, false)]])
 		else:
-			_no_money(n, true))
+			_no_money(n, true)
+	if said.is_empty():
+		then.call()
+	else:
+		G.say(n.shown_name(), said, n.voice, then)
 
 func _no_money(n, short: bool) -> void:
 	var paused := stage() == "alcalde"

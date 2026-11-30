@@ -1,0 +1,199 @@
+{
+ "rc": "4988508VJ5648N",
+ "record": {
+  "address": "CL BATALLA DEL SALADO 25 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Residencial",
+  "built_m2": "122",
+  "year": "1987",
+  "units": [
+   {
+    "use": "APARCAMIENTO",
+    "floor": "SM",
+    "door": "01",
+    "m2": "35"
+   },
+   {
+    "use": "VIVIENDA",
+    "floor": "00",
+    "door": "01",
+    "m2": "39"
+   },
+   {
+    "use": "VIVIENDA",
+    "floor": "01",
+    "door": "01",
+    "m2": "48"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4988508VJ5648N_part1",
+   "floors": 3,
+   "below": 0,
+   "area": 38.1,
+   "ring": [
+    [
+     752.24,
+     276.32
+    ],
+    [
+     752.8,
+     276.59
+    ],
+    [
+     750.87,
+     280.75
+    ],
+    [
+     750.22,
+     280.66
+    ],
+    [
+     746.81,
+     280.2
+    ],
+    [
+     744.19,
+     279.84
+    ],
+    [
+     746.37,
+     273.6
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      752.24,
+      276.32
+     ],
+     "b": [
+      752.8,
+      276.59
+     ],
+     "len": 0.62,
+     "out": [
+      0.434,
+      -0.901
+     ],
+     "street": "",
+     "to_centre": 9.09
+    },
+    {
+     "a": [
+      752.8,
+      276.59
+     ],
+     "b": [
+      750.87,
+      280.75
+     ],
+     "len": 4.59,
+     "out": [
+      0.907,
+      0.421
+     ],
+     "street": "Calle de la Batalla del Salado",
+     "to_centre": 6.81
+    },
+    {
+     "a": [
+      750.87,
+      280.75
+     ],
+     "b": [
+      750.22,
+      280.66
+     ],
+     "len": 0.66,
+     "out": [
+      -0.137,
+      0.991
+     ],
+     "street": "Calle de la Batalla del Salado",
+     "to_centre": 4.66
+    },
+    {
+     "a": [
+      750.22,
+      280.66
+     ],
+     "b": [
+      746.81,
+      280.2
+     ],
+     "len": 3.44,
+     "out": [
+      -0.134,
+      0.991
+     ],
+     "street": "Calle de la Batalla del Salado",
+     "to_centre": 4.73
+    },
+    {
+     "a": [
+      746.81,
+      280.2
+     ],
+     "b": [
+      744.19,
+      279.84
+     ],
+     "len": 2.64,
+     "out": [
+      -0.136,
+      0.991
+     ],
+     "street": "Calle de la Batalla del Salado",
+     "to_centre": 4.83
+    },
+    {
+     "a": [
+      744.19,
+      279.84
+     ],
+     "b": [
+      746.37,
+      273.6
+     ],
+     "len": 6.61,
+     "out": [
+      -0.944,
+      -0.33
+     ],
+     "street": "Calle de la Batalla del Salado",
+     "to_centre": 8.09
+    },
+    {
+     "a": [
+      746.37,
+      273.6
+     ],
+     "b": [
+      752.24,
+      276.32
+     ],
+     "len": 6.47,
+     "out": [
+      0.42,
+      -0.907
+     ],
+     "street": "",
+     "to_centre": 10.25
+    }
+   ],
+   "ground": [
+    -5.77,
+    -5.27
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 735.1875663551422,
+  "z0": 264.5956358815995,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}
