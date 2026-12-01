@@ -166,7 +166,7 @@ func icon(action: String) -> String:
 				key = OS.get_keycode_string(keys[action])
 	if key == "":
 		return ""
-	for path in [ICONS + "kb_" + key + ".png", ICONS + "kb_" + key + "_" + Loc.lang + ".png"]:
+	for path in [ICONS + "kb_" + key + ".png", ICONS + "kb_" + key + "_" + Loc.base() + ".png"]:
 		if ResourceLoader.exists(path):
 			return path
 	return ""

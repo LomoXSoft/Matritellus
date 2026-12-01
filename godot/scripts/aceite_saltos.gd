@@ -5,6 +5,10 @@ extends RefCounted
 ## tailgates the way you drive from the cooperative, and rows of the big kerb bins to go through. They go once the oil
 ## has been delivered (or the mission left), when you are not looking at them. Each jump pays (game.gd jump_prize).
 ## Nothing of it is saved: it is there whenever those steps are.
+## Two trailers of the three spots, the first and the last you come to from the cooperative, and a tractor before the
+## first, as if it had it hitched behind (the user, 30 Nov 2026: "de las cuatro rampas de la misión del aceite dejaría
+## solo la primera y la última. Y pondría un tractor delante de la primera que te encuentras para que quede más
+## orgánico. Como que la tiene atada atrás"). The tractor is a parked car like any other (no driver: nobody in it).
 
 const STREET := "Calle del Arroyuelo Alto"
 const STEPS := ["load", "deliver"]
@@ -18,6 +22,10 @@ var _bodies: Array = []                  # the trailers (StaticBody3D) and their
 var _ramp_rows: Array = []
 var _bins: Array = []
 var _t := 0.0
+var tractor = null                       # the tractor hitched to the first trailer (car.gd, in G.cars)
+const HITCH := 5.75                      # from a trailer's middle to its drawbar's ball (props._trailer: l / 2 + 2)
+const TRACTOR_GAP := 0.25                # from the ball to the tractor's back
+const TIPPED := 2.6                      # the first trailer's bed tipped up higher than the town's (1.5 m): over the tractor
 
 func setup(game) -> void:
 	G = game
@@ -40,7 +48,7 @@ func tick(dt: float) -> void:
 
 func _out_of_sight() -> bool:
 	var pp: Vector2 = G.in_car.p if G.in_car != null else G.player.p
-	for b in _bodies + _bins:
+	for b in _bodies + _bins + ([tractor] if tractor != null and is_instance_valid(tractor) else []):
 		if is_instance_valid(b):
 			var p: Vector2 = b.get_meta("p", Vector2.ZERO)
 			if p.distance_to(pp) < GONE_AWAY or G.sees(p):
@@ -64,19 +72,23 @@ func _segments() -> Array:
 	out.sort_custom(func(x, y): return x["len"] > y["len"])
 	return out
 
-func _free_spot(p: Vector2, r: float) -> bool:
+func _free_spot(p: Vector2, r: float, taken: Array = []) -> bool:
 	for c in G.cars:
 		if is_instance_valid(c) and c.p.distance_to(p) < r:
 			return false
 	for e in _bodies:
 		if (e.get_meta("p") as Vector2).distance_to(p) < 22.0:
 			return false
+	for t in taken:
+		if (t[0] as Vector2).distance_to(p) < 22.0:
+			return false
 	return true
 
 func build() -> void:
 	built = true
 	var segs := _segments()
-	var trailers := 0
+	var from: Vector2 = G.places["coop_yard"]["p"]
+	var spots: Array = []                # [where, which way, how far along from the cooperative]
 	var rows := 0
 	for sg in segs:
 		var a: Vector2 = sg["a"]
@@ -90,16 +102,12 @@ func build() -> void:
 		# a trailer a third of the way along, on the right as you drive (a second one further on in a long stretch).
 		# (`right` is the map's: on the screen, the left as you drive; the trailers go on the other side, by the pavement)
 		for f in ([0.3, 0.72] if L > 70.0 else [0.4]):
-			if trailers >= TRAILERS:
+			if spots.size() >= TRAILERS:
 				break
 			var at: Vector2 = a + u * L * f - right * hw * 0.3
-			if not _free_spot(at, 7.0):
+			if not _free_spot(at, 7.0, spots) or not _free_spot(at + u * (HITCH + 2.0), 4.0):
 				continue
-			var body = G.props._trailer(at, atan2(u.x, u.y))
-			body.set_meta("p", at)
-			_bodies.append(body)
-			_ramp_rows.append(G.props.ramps[G.props.ramps.size() - 1])
-			trailers += 1
+			spots.append([at, u, at.distance_to(from)])
 		# a row of the big bins across the far kerb, a little after it: to go through, or to land on
 		if rows < BIN_ROWS and L >= 30.0:
 			var at2: Vector2 = a + u * L * 0.55 + right * hw * 0.55
@@ -111,6 +119,29 @@ func build() -> void:
 						bin.set_meta("heat", 0.5)        # (the Tricornios have better things to do today)
 						_bins.append(bin)
 				rows += 1
+	# of the spots, the first you come to and the last; the tractor before the first
+	spots.sort_custom(func(x, y): return float(x[2]) < float(y[2]))
+	var keep: Array = spots if spots.size() <= 2 else [spots[0], spots[spots.size() - 1]]
+	for k in range(keep.size()):
+		var at: Vector2 = keep[k][0]
+		var u: Vector2 = keep[k][1]
+		var body = G.props._trailer(at, atan2(u.x, u.y), TIPPED if k == 0 else 1.5)
+		body.set_meta("p", at)
+		_bodies.append(body)
+		_ramp_rows.append(G.props.ramps[G.props.ramps.size() - 1])
+		if k == 0:
+			_hitch_tractor(at, u)
+
+## a tractor parked with the trailer behind it: its back at the drawbar's ball, facing the same way
+func _hitch_tractor(at: Vector2, u: Vector2) -> void:
+	var CarS = load("res://scripts/car.gd")
+	var half_len: float = float(CarS.SPECS["tractor"]["len"]) / 2.0
+	var c = CarS.new()
+	G.add_child(c)
+	c.setup("tractor", int(CarS.SPECS["tractor"]["colors"][1]), at + u * (HITCH + TRACTOR_GAP + half_len), atan2(u.x, u.y))
+	c.park()
+	G.cars.append(c)
+	tractor = c
 
 func clear() -> void:
 	for body in _bodies:
@@ -125,4 +156,8 @@ func clear() -> void:
 	_bodies.clear()
 	_ramp_rows.clear()
 	_bins.clear()
+	if tractor != null and is_instance_valid(tractor) and tractor != G.in_car:      # (taken: it is yours now, left in the town)
+		G.cars.erase(tractor)
+		tractor.queue_free()
+	tractor = null
 	built = false

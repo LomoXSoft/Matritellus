@@ -1,0 +1,124 @@
+{
+ "rc": "4787202VJ5648N",
+ "record": {
+  "address": "CL SAN AGUSTIN 12 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Almacen-Estacionamiento.Uso Residencial",
+  "built_m2": "51",
+  "year": "1969",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "",
+    "m2": "51"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4787202VJ5648N_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 58.8,
+   "ring": [
+    [
+     515.19,
+     387.0
+    ],
+    [
+     519.13,
+     387.4
+    ],
+    [
+     515.96,
+     402.12
+    ],
+    [
+     512.05,
+     401.0
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      515.19,
+      387.0
+     ],
+     "b": [
+      519.13,
+      387.4
+     ],
+     "len": 3.96,
+     "out": [
+      0.101,
+      -0.995
+     ],
+     "street": "Calle del Olvido",
+     "to_centre": 3.52
+    },
+    {
+     "a": [
+      519.13,
+      387.4
+     ],
+     "b": [
+      515.96,
+      402.12
+     ],
+     "len": 15.06,
+     "out": [
+      0.978,
+      0.211
+     ],
+     "street": "Calle del Olvido",
+     "to_centre": 5.79
+    },
+    {
+     "a": [
+      515.96,
+      402.12
+     ],
+     "b": [
+      512.05,
+      401.0
+     ],
+     "len": 4.07,
+     "out": [
+      -0.275,
+      0.961
+     ],
+     "street": "Calle del Olvido",
+     "to_centre": 4.14
+    },
+    {
+     "a": [
+      512.05,
+      401.0
+     ],
+     "b": [
+      515.19,
+      387.0
+     ],
+     "len": 14.35,
+     "out": [
+      -0.976,
+      -0.219
+     ],
+     "street": "Calle del Olvido",
+     "to_centre": 1.8
+    }
+   ],
+   "ground": [
+    -5.19,
+    -4.43
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 503.04617074880036,
+  "z0": 377.99967440420926,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

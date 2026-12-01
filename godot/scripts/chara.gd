@@ -2836,7 +2836,7 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 	if twist != 0.0:
 		fl = fl.rotated(Vector3.UP, -twist)
 		fr = fr.rotated(Vector3.UP, -twist)
-	var lean := RUN_LEAN * rk + SURGE_LEAN * surge
+	var lean := RUN_LEAN * rk + SURGE_LEAN * surge + (0.14 if rub_t > 0.0 else 0.0)      # (bent a little over a sore back)
 	var tilt := Vector3(lean, twist, 0.0)
 	if absf(tilt.x) < 0.002 and absf(tilt.y) < 0.002:
 		tilt = Vector3.ZERO
@@ -2860,6 +2860,9 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		hr = _carro_hand()
 	if hand_at != null:
 		hr = hand_at
+	if rub_t > 0.0:                    # up again after a fall: a hand to the small of the back, rubbing it
+		rub_t = maxf(0.0, rub_t - dt)
+		hr = Vector3(_hx * 0.5, 0.6 + sin(Time.get_ticks_msec() / 90.0) * 0.06, -0.34)
 	if _phone.visible != phone:
 		_phone.visible = phone
 	if punch > 0.0:                    # right hand shoots forward and back
@@ -2943,13 +2946,21 @@ func sync() -> void:
 ## a height of its own, not up in the air, and worked out again only when they have moved and are near enough to see.
 ## Only somebody out in the street (`set_down`: the player and the townspeople, npc.gd): a figure stood somewhere by
 ## hand -- a statue, a mannequin, a chess piece, a portrait -- stays where it was put.
+## Off the streets too (the user, 1 Dec 2026, after the cars: «Sucede con la gente también?» ... «Si, bájala también»): on
+## the bare earth, a field or a dirt track the figure goes down to the sheet drawn there (MapData.drawn_depth, 9 to 18
+## cm, 0 wherever a pavement's sinking is the one that counts), by SINK_STEP a frame, so a kerb of the sheets is a step
+## and not a jump.
 const SINK_SEEN := 60.0
+const SINK_STEP := 0.03
 var set_down := false
 var _sunk := 0.0
+var _sunk_want := 0.0
+var _sunk_drawn := false        # what it goes to is the earth's (eased), not a pavement's (as before: at once, on its own slope)
 var _sunk_p := Vector2.INF
 func _sink() -> float:
 	if not set_down or Engine.get_process_frames() - MapData.sunk_hold_at < 3:
 		_sunk = 0.0
+		_sunk_want = 0.0
 		_sunk_p = Vector2.INF
 		return 0.0
 	if y > 0.0:
@@ -2959,6 +2970,187 @@ func _sink() -> float:
 		_sunk_p = Vector2.INF          # (looked at again when they are near)
 		return _sunk
 	if q.distance_squared_to(_sunk_p) > 0.0009:
+		var first: bool = _sunk_p == Vector2.INF
 		_sunk_p = q
-		_sunk = MapData.sunk(q) if absf(global_position.y - MapData.height(q)) < 0.004 else 0.0
+		var on_ground: bool = absf(global_position.y - MapData.height(q)) < 0.004
+		_sunk_want = MapData.sunk(q) if on_ground else 0.0
+		var was_drawn := _sunk_drawn
+		_sunk_drawn = false
+		if on_ground and _sunk_want == 0.0:
+			_sunk_want = -MapData.drawn_depth(q)
+			_sunk_drawn = _sunk_want != 0.0
+		if first or absf(_sunk - _sunk_want) > 0.3 or not (was_drawn or _sunk_drawn):
+			_sunk = _sunk_want
+	if _sunk != _sunk_want:
+		_sunk = move_toward(_sunk, _sunk_want, SINK_STEP)
 	return _sunk
+
+# ================= knocked over: the tumble, lying there and getting up again =================
+# The user, 30 Nov 2026: "los personajes cuando los atropeyas y salen volando giran sobre su eje en los pies. Quedaría
+# más natural si fueses sobre su cintura y botasen un poco. Y además si tuvieran animación de levantarse (girarse
+# bocabajo y usar su manos para levantarse)". So: the tumble turns about the waist, never lets the head or the feet
+# into the ground (the lowest point of them sets how high the waist rides), they settle face up or face down, and get
+# up: rolled over onto the front if they lie face up, a push up on both hands, and up onto their feet. And, on the
+# user's yes to my four ideas the same night ("Me parecen genial tus cuatro ideas"): stars round the head while they
+# lie there dazed, dust where they land on bare earth (game.gd), a hand to the small of the back or an insult once up
+# (game.gd), and you yourself going down the same way in the ham riot (motin.gd). Here: the poses, for anybody (the
+# townspeople's flight and its state are npc.gd's); only the inner node, the hands and the stars are moved.
+const WAIST := 0.62              # the pivot, inside the figure (the body's middle)
+const LIE_Y := 0.35              # how high the waist is when lying on the ground (half a body's thickness)
+const HEAD_TOP := 0.98           # from the waist to the top of the head
+const DOWN_SETTLE := 0.25        # the last of the landing: from however they came down to flat
+const DOWN_LIE := 1.8            # how long they lie there, all told, before they start getting up
+const DOWN_ROLL := 0.5           # rolling over onto the front, if they landed face up
+const DOWN_PUSH := 0.55          # the push up on both hands
+const DOWN_RISE := 0.6           # and up onto the feet
+const PUSHED := 1.0              # how far up (from flat, radians off the upright) the push up gets them
+const RUB_FOR := 1.6             # a hand to the small of the back, once up
+var fall_a := 0.0                # the tumble about the waist (radians, about the figure's own x; -PI/2 = face up)
+var fall_up := true              # lying face up (false: face down)
+var fall_t := 0.0                # time on the ground so far
+var _fall_from := 0.0
+var rub_t := 0.0                 # > 0: rubbing the small of the back (seconds left; anim)
+var _stars: Node3D = null
+static var _star_tex: ImageTexture = null
+
+## how high the waist must be for nothing to be under the ground, tumbled `a` about it
+static func waist_h(a: float) -> float:
+	var c := cos(a)
+	return maxf(LIE_Y, maxf(WAIST * c, -HEAD_TOP * c + 0.1))
+
+## the figure tumbled `a` about its waist and lifted clear of the ground (y = 0 is where its lowest point touches)
+func tumble_pose(a: float) -> void:
+	var b := Basis(Vector3.RIGHT, a)
+	var w := Vector3(0.0, WAIST, 0.0)
+	inner.transform = Transform3D(b, w - b * w + Vector3(0.0, waist_h(a) - WAIST, 0.0))
+	if inner.scale != Vector3.ONE:
+		inner.scale = Vector3.ONE
+
+## how long, all told, they are on the ground (sc: the whole of it quicker or slower)
+func down_for(face_up := true, sc := 1.0) -> float:
+	return (DOWN_LIE + (DOWN_ROLL if face_up else 0.0) + DOWN_PUSH + DOWN_RISE) * sc
+
+static func _ease(k: float) -> float:
+	k = clampf(k, 0.0, 1.0)
+	return k * k * (3.0 - 2.0 * k)
+
+## Face down and `th` off the upright, the feet's place on the ground drawn in under them as they come up
+## (th = PI/2 is the same pose as lying face down after the tumble).
+func _rise_pose(th: float) -> void:
+	var s := sin(th)
+	inner.transform = Transform3D(Basis(Vector3.RIGHT, th), Vector3(0.0, LIE_Y * s, -WAIST * s))
+
+## a hand put on the ground under its shoulder, wherever the body is (side: -1 left, 1 right)
+func _hand_down(side: float) -> Vector3:
+	var shoulder: Vector3 = inner.transform * Vector3(side * _hx, 1.0, 0.1)
+	var on_ground := Vector3(shoulder.x + side * 0.06, 0.06, shoulder.z)
+	return inner.transform.affine_inverse() * on_ground
+
+## The pose `t` seconds after they hit the ground, come down tumbled `from_a`, face up or down. Face up, it goes as far
+## as the end of the roll (rolled right over they lie face down the other way round: whoever keeps the time turns
+## them half round and goes on face down, npc.gd down_tick). Returns true once they are back on their feet (the inner
+## node as it was, the hands where they hang).
+func fall_pose(t: float, face_up: bool, from_a: float, sc := 1.0) -> bool:
+	var flat := -PI / 2.0 if face_up else PI / 2.0
+	dazed(t < (DOWN_LIE + (DOWN_ROLL * 0.5 if face_up else 0.0)) * sc and t > DOWN_SETTLE * sc * 0.5)
+	if t < DOWN_SETTLE * sc:                             # coming down flat
+		tumble_pose(lerp_angle(from_a, flat, _ease(t / (DOWN_SETTLE * sc))))
+		return false
+	if t < DOWN_LIE * sc:
+		tumble_pose(flat)
+		_hl.position = Vector3(-_hx - 0.16, WAIST, 0.0)
+		_hr.position = Vector3(_hx + 0.16, WAIST, 0.0)
+		return false
+	t -= DOWN_LIE * sc
+	if face_up:                                          # over onto the front, about the body's length
+		var r := PI * _ease(t / (DOWN_ROLL * sc))
+		tumble_pose(flat)
+		var waist := Vector3(0.0, LIE_Y, 0.0)
+		var turn := Basis(Vector3.FORWARD, -r)
+		inner.transform = Transform3D(turn, waist - turn * waist) * inner.transform
+		_hl.position = Vector3(-_hx - 0.1, WAIST + 0.1, 0.0)
+		_hr.position = Vector3(_hx + 0.1, WAIST + 0.1, 0.0)
+		return false
+	if t < DOWN_PUSH * sc:                               # a push up on both hands
+		_rise_pose(lerpf(PI / 2.0, PUSHED, _ease(t / (DOWN_PUSH * sc))))
+		_hl.position = _hand_down(-1.0)
+		_hr.position = _hand_down(1.0)
+		return false
+	t -= DOWN_PUSH * sc
+	if t < DOWN_RISE * sc:                               # and up, the hands leaving the ground as they come up
+		var k := _ease(t / (DOWN_RISE * sc))
+		_rise_pose(lerpf(PUSHED, 0.0, k))
+		_hl.position = _hand_down(-1.0).lerp(Vector3(-_hx, 0.68, 0.0), minf(1.0, k * 1.6))
+		_hr.position = _hand_down(1.0).lerp(Vector3(_hx, 0.68, 0.0), minf(1.0, k * 1.6))
+		return false
+	stand_up()
+	return true
+
+## back on their feet as if nothing had happened
+func stand_up() -> void:
+	inner.transform = Transform3D.IDENTITY
+	fall_a = 0.0
+	fall_t = 0.0
+	dazed(false)
+	_hl.position = Vector3(-_hx, 0.68, 0.0)
+	_hr.position = Vector3(_hx, 0.68, 0.0)
+
+## Three little stars going round over the head while they lie there dazed (my idea 1, the user's yes).
+func dazed(on: bool) -> void:
+	if not on:
+		if _stars != null and _stars.visible:
+			_stars.visible = false
+		return
+	if _stars == null:
+		_stars = Node3D.new()
+		_stars.name = "stars"
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = _star_texture()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.alpha_scissor_threshold = 0.5
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var q := QuadMesh.new()
+		q.size = Vector2(0.27, 0.27)
+		q.material = mat
+		for k in range(3):
+			var s := MeshInstance3D.new()
+			s.mesh = q
+			s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_stars.add_child(s)
+		vis.add_child(_stars)
+	_stars.visible = true
+	var head: Vector3 = inner.transform * Vector3(0.0, 1.38, 0.0)
+	_stars.position = Vector3(head.x, head.y + 0.34, head.z)
+	var a0 := Time.get_ticks_msec() / 1000.0 * 4.2
+	for k in range(3):
+		var a := a0 + TAU * k / 3.0
+		(_stars.get_child(k) as Node3D).position = Vector3(cos(a) * 0.36, sin(a * 2.0 + k) * 0.05, sin(a) * 0.36)
+
+static func _star_texture() -> ImageTexture:
+	if _star_tex != null:
+		return _star_tex
+	var n := 32
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var pts := PackedVector2Array()
+	for k in range(10):
+		var a := -PI / 2.0 + PI * k / 5.0
+		var r := 15.0 if k % 2 == 0 else 6.5
+		pts.append(Vector2(16.0 + cos(a) * r, 16.5 + sin(a) * r))
+	var inner_pts := PackedVector2Array()
+	for k in range(10):
+		var a := -PI / 2.0 + PI * k / 5.0
+		var r := 11.0 if k % 2 == 0 else 4.4
+		inner_pts.append(Vector2(16.0 + cos(a) * r, 16.5 + sin(a) * r))
+	for y in range(n):
+		for x in range(n):
+			var q := Vector2(x + 0.5, y + 0.5)
+			if Geometry2D.is_point_in_polygon(q, inner_pts):
+				img.set_pixel(x, y, Color(1.0, 0.86, 0.2))
+			elif Geometry2D.is_point_in_polygon(q, pts):
+				img.set_pixel(x, y, Color(0.45, 0.3, 0.12))
+			else:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	_star_tex = ImageTexture.create_from_image(img)
+	return _star_tex

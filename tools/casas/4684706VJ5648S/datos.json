@@ -1,0 +1,145 @@
+{
+ "rc": "4684706VJ5648S",
+ "record": {
+  "address": "CL PEDRO GARCIA PANZANO 20 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Almacen-Estacionamiento.Uso Residencial",
+  "built_m2": "55",
+  "year": "2009",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "01",
+    "m2": "55"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4684706VJ5648S_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 54.8,
+   "ring": [
+    [
+     488.57,
+     746.03
+    ],
+    [
+     493.93,
+     747.97
+    ],
+    [
+     493.56,
+     748.97
+    ],
+    [
+     490.51,
+     757.05
+    ],
+    [
+     485.25,
+     755.14
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      488.57,
+      746.03
+     ],
+     "b": [
+      493.93,
+      747.97
+     ],
+     "len": 5.7,
+     "out": [
+      0.34,
+      -0.94
+     ],
+     "street": "Calle de Pedro García del Panzano",
+     "to_centre": 7.62
+    },
+    {
+     "a": [
+      493.93,
+      747.97
+     ],
+     "b": [
+      493.56,
+      748.97
+     ],
+     "len": 1.07,
+     "out": [
+      0.938,
+      0.347
+     ],
+     "street": "Calle de Pedro García del Panzano",
+     "to_centre": 4.77
+    },
+    {
+     "a": [
+      493.56,
+      748.97
+     ],
+     "b": [
+      490.51,
+      757.05
+     ],
+     "len": 8.64,
+     "out": [
+      0.936,
+      0.353
+     ],
+     "street": "Calle de Pedro García del Panzano",
+     "to_centre": 4.74
+    },
+    {
+     "a": [
+      490.51,
+      757.05
+     ],
+     "b": [
+      485.25,
+      755.14
+     ],
+     "len": 5.6,
+     "out": [
+      -0.341,
+      0.94
+     ],
+     "street": "Calle de Pedro García del Panzano",
+     "to_centre": 7.51
+    },
+    {
+     "a": [
+      485.25,
+      755.14
+     ],
+     "b": [
+      488.57,
+      746.03
+     ],
+     "len": 9.7,
+     "out": [
+      -0.94,
+      -0.342
+     ],
+     "street": "",
+     "to_centre": 10.39
+    }
+   ],
+   "ground": [
+    -18.83,
+    -18.8
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 476.25229504410595,
+  "z0": 737.0282464673105,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

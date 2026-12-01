@@ -118,6 +118,12 @@ var _panda_seed := -1             # deterministic per-car choice: bobblehead (0 
 var _panda_bobble := -1
 var _panda_lazo := false
 var _pitufo_siren_mat: StandardMaterial3D = null
+var _tun_eq: Array = []           # El Tunero's stereo: the equaliser bars (MeshInstance3D), up and down with the radio
+var _tun_neon: Array = []         # ...and its neon tubes' materials, glowing harder on the loud bits
+var _tun_level := 0.0             # how loud the radio is now, 0..1 (smoothed: quick up, slower down)
+var _tun_bus := -2                # the music's bus (-2: not looked up yet)
+static var _tun_dial_tex: ImageTexture
+static var _tun_pine_tex: ImageTexture
 var _edison_seed := -1            # deterministic per-car ambient LED color (0 neon green, 1 ice blue, 2 cyber purple)
 var _edison_led := 0
 var _yondir_seed := -1            # deterministic per-tractor charms: 50% San Isidro holy card, 25% Spanish roof keychain ribbon
@@ -393,6 +399,9 @@ func set_rosary(on: bool) -> void:
 	_bobble_ang = Vector2.ZERO
 	_bobble_vel = Vector2.ZERO
 	_pitufo_siren_mat = null
+	_tun_eq.clear()
+	_tun_neon.clear()
+	_tun_level = 0.0
 	_edison_led_mat = null
 	_edison_speed_lbl = null
 	_edison_gear_lbl = null
@@ -430,7 +439,7 @@ func set_rosary(on: bool) -> void:
 			var cn := rn0.find_child(cname, true, false)
 			if cn is Node3D:
 				(cn as Node3D).visible = true
-	if not on or inner == null or (kind != "z15" and kind != "kokas" and kind != "tractor" and kind != "julietta" and kind != "panda" and kind != "pitufo" and kind != "edison" and kind != "yondir" and kind != "cuatrolatas"):
+	if not on or inner == null or (kind != "z15" and kind != "kokas" and kind != "tractor" and kind != "julietta" and kind != "panda" and kind != "pitufo" and kind != "edison" and kind != "yondir" and kind != "cuatrolatas" and kind != "tunero"):
 		return
 	var size: float = float(model.get_meta("rider")) if model != null else RIDER
 	var rn: Node3D = _rider_nodes[0]
@@ -461,6 +470,10 @@ func set_rosary(on: bool) -> void:
 		return
 	if kind == "edison":
 		_build_edison_dash(eye_x, eye_y + 0.10, eye_z + 0.14)
+		_sync_fp_cockpit()
+		return
+	if kind == "tunero":
+		_build_tunero_dash(eye_x, eye_y, eye_z)
 		_sync_fp_cockpit()
 		return
 	if _ros_silver == null:
@@ -526,6 +539,7 @@ func set_rosary(on: bool) -> void:
 		_mirror_cam.near = 0.2
 		_mirror_cam.far = 90.0
 		_mirror_cam.current = true
+		_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_mirror_vp.add_child(_mirror_cam)
 		# RemoteTransform3D behind the rear doors keeps the rear camera synced at native game FPS with zero GDScript overhead
 		_mirror_anchor = RemoteTransform3D.new()
@@ -1627,6 +1641,7 @@ func _build_julietta_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		_mirror_cam.near = 0.2
 		_mirror_cam.far = 90.0
 		_mirror_cam.current = true
+		_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_mirror_vp.add_child(_mirror_cam)
 		_mirror_anchor = RemoteTransform3D.new()
 		_mirror_anchor.name = "MirrorCamAnchor"
@@ -1687,6 +1702,7 @@ void fragment() {
 		_side_mirror_cam.near = 0.2
 		_side_mirror_cam.far = 90.0
 		_side_mirror_cam.current = true
+		_side_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_side_mirror_vp.add_child(_side_mirror_cam)
 		_side_mirror_anchor = RemoteTransform3D.new()
 		_side_mirror_anchor.name = "SideMirrorCamAnchor"
@@ -2201,6 +2217,7 @@ func _build_panda_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		_mirror_cam.near = 0.2
 		_mirror_cam.far = 90.0
 		_mirror_cam.current = true
+		_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_mirror_vp.add_child(_mirror_cam)
 		_mirror_anchor = RemoteTransform3D.new()
 		_mirror_anchor.name = "MirrorCamAnchor"
@@ -2291,6 +2308,7 @@ func _build_panda_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		_side_mirror_cam.near = 0.2
 		_side_mirror_cam.far = 90.0
 		_side_mirror_cam.current = true
+		_side_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_side_mirror_vp.add_child(_side_mirror_cam)
 		_side_mirror_anchor = RemoteTransform3D.new()
 		_side_mirror_anchor.name = "SideMirrorCamAnchor"
@@ -2318,6 +2336,487 @@ func _build_panda_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		smq.rotation.y = PI + deg_to_rad(15.0)
 		smq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_dash_root.add_child(smq)
+
+## El Tunero's cockpit (the user, 30 Nov 2026: "El tunero no tiene interior ni retrovisores. Yo le pondría un equipo de
+## música exagerado y con neones y un colgante de pino del retrovisor"). Like every other car's, it is made only while you
+## drive it and seen only from the seat (_sync_fp_cockpit). A black dash with a strip of the car's own paint, a hooded pod
+## of two dials (the speedometer live), a small three-spoke wheel with your hands, a glowing gear knob; in the middle the
+## stereo, «ZAMBOMBA 4000 W» (made up), with its screen and ten bars that jump with the radio (_tunero_beat); speakers far
+## too big on the ends of the dash and in the doors, neon rings round them and neon tubes under the dash and along its
+## edge; the rearview mirror with a pine air freshener swinging from it (the rosary's pendulum: _rosary_piv, its twist on
+## _rosary_drop), and the left wing mirror alive on the model's own glass.
+const TUN_EQ_BARS := 10
+const TUN_NEON := [0xc23cff, 0x2ee6ff]           # violet and cyan
+
+func _build_tunero_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
+	if _hebro_chrome == null:
+		_hebro_chrome = StandardMaterial3D.new()
+		_hebro_chrome.albedo_color = Color(0.86, 0.88, 0.90)
+		_hebro_chrome.metallic = 0.86
+		_hebro_chrome.roughness = 0.20
+	if _ros_mirror == null:
+		_ros_mirror = StandardMaterial3D.new()
+		_ros_mirror.albedo_color = Color(0.36, 0.40, 0.46)
+		_ros_mirror.metallic = 0.42
+		_ros_mirror.roughness = 0.16
+	_dash_max_kmh = 160.0
+	_dash_root = Node3D.new()
+	_dash_root.name = "TuneroDashboard"
+	_dash_root.position = Vector3(0.0, eye_y - 0.21, eye_z + 0.44)
+	inner.add_child(_dash_root)
+	var m_dark := Parts.mat(0x141519)
+	var m_face := Parts.mat(0x22242a)
+	var m_trim := Parts.mat(paint)
+	var m_wheel := Parts.mat(0x1a1b1f)
+	var m_cone := Parts.mat(0x101013)
+	var neon: Array = []
+	for hx in TUN_NEON:
+		var nm := StandardMaterial3D.new()
+		nm.albedo_color = Color.hex(int(hx) << 8 | 0xff)
+		nm.emission_enabled = true
+		nm.emission = Color.hex(int(hx) << 8 | 0xff)
+		nm.emission_energy_multiplier = 1.4
+		nm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		neon.append(nm)
+		_tun_neon.append(nm)
+
+	# 1) the dash: its top, the face towards you, a strip of the car's own paint across it, and the neon under it and along its edge
+	_dash_root.add_child(_ros_part("box", m_dark, Vector3(0.0, 0.035, 0.17), Vector3(1.52, 0.07, 0.40)))
+	_dash_root.add_child(_ros_part("box", m_face, Vector3(0.0, -0.13, 0.0), Vector3(1.50, 0.30, 0.05)))
+	_dash_root.add_child(_ros_part("box", m_trim, Vector3(0.0, -0.032, -0.028), Vector3(1.50, 0.016, 0.010)))
+	var edge := _ros_part("cyl", neon[1], Vector3(0.0, 0.074, 0.35), Vector3(0.006, 1.46, 0.006))      # (along the foot of the windscreen)
+	edge.rotation.z = PI / 2.0
+	_dash_root.add_child(edge)
+	var under := _ros_part("cyl", neon[0], Vector3(0.0, -0.285, -0.035), Vector3(0.009, 1.44, 0.009))
+	under.rotation.z = PI / 2.0
+	_dash_root.add_child(under)
+
+	# 2) the pod of two dials over the wheel, the speedometer live (a needle as the other cars')
+	var pod := Node3D.new()
+	pod.name = "TuneroPod"
+	pod.position = Vector3(eye_x, 0.075, -0.075)             # (in front of the dash's face, sitting on its top)
+	_dash_root.add_child(pod)
+	pod.add_child(_ros_part("box", m_dark, Vector3(0.0, 0.066, 0.02), Vector3(0.32, 0.016, 0.12)))         # the hood
+	for sx: float in [1.0, -1.0]:
+		pod.add_child(_ros_part("box", m_dark, Vector3(sx * 0.158, 0.012, 0.02), Vector3(0.014, 0.11, 0.12)))
+	var dial_h := Node3D.new()
+	dial_h.position = Vector3(0.0, 0.004, 0.02)
+	dial_h.rotation.x = deg_to_rad(10.0)
+	pod.add_child(dial_h)
+	_dash_dial_mat = StandardMaterial3D.new()
+	_dash_dial_mat.albedo_texture = _build_tunero_dial_tex()
+	_dash_dial_mat.emission_enabled = true
+	_dash_dial_mat.emission_texture = _build_tunero_dial_tex()
+	_dash_dial_mat.emission_energy_multiplier = 0.6
+	var dqm := QuadMesh.new()
+	dqm.size = Vector2(0.28, 0.14)
+	var dquad := MeshInstance3D.new()
+	dquad.mesh = dqm
+	dquad.material_override = _dash_dial_mat
+	dquad.rotation.y = PI
+	dquad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dial_h.add_child(dquad)
+	_dash_needle = Node3D.new()
+	_dash_needle.name = "SpeedoNeedle"
+	# (the speedometer is the right-hand dial of the picture, its middle at 186 x 64 of 256 x 128; the quad is turned round)
+	_dash_needle.position = Vector3(-(186.0 / 256.0 - 0.5) * 0.28, 0.0, -0.004)
+	dial_h.add_child(_dash_needle)
+	var nmat := StandardMaterial3D.new()
+	nmat.albedo_color = Color(1.0, 0.22, 0.16)
+	nmat.emission_enabled = true
+	nmat.emission = Color(1.0, 0.22, 0.16)
+	nmat.emission_energy_multiplier = 0.9
+	_dash_needle.add_child(_ros_part("box", nmat, Vector3(0.0, 0.026, 0.0), Vector3(0.004, 0.052, 0.0025)))
+	var nhub := _ros_part("cyl", m_dark, Vector3(0.0, 0.0, -0.001), Vector3(0.008, 0.005, 0.008))
+	nhub.rotation.x = PI / 2.0
+	_dash_needle.add_child(nhub)
+	_dash_speed_ang = deg_to_rad(-125.0)
+	_dash_needle.rotation.z = _dash_speed_ang
+	_dash_lamp_mat = StandardMaterial3D.new()
+	_dash_lamp_mat.albedo_color = Color(0.14, 0.45, 0.20)
+	_dash_lamp_mat.emission_enabled = true
+	_dash_lamp_mat.emission = Color(0.24, 0.96, 0.36)
+	_dash_lamp_mat.emission_energy_multiplier = 0.0
+	dial_h.add_child(_ros_part("box", _dash_lamp_mat, Vector3(0.0, -0.05, -0.003), Vector3(0.012, 0.012, 0.003)))
+
+	# 3) the stereo in the middle: chrome frame, a cyan screen with its name, ten bars, two big knobs
+	var st := Node3D.new()
+	st.name = "TuneroStereo"
+	st.position = Vector3(0.0, -0.085, -0.03)
+	_dash_root.add_child(st)
+	st.add_child(_ros_part("box", _hebro_chrome, Vector3(0.0, 0.0, 0.006), Vector3(0.32, 0.13, 0.03)))
+	st.add_child(_ros_part("box", m_cone, Vector3(0.0, 0.0, -0.004), Vector3(0.30, 0.115, 0.02)))
+	var disp := StandardMaterial3D.new()
+	disp.albedo_color = Color(0.04, 0.10, 0.14)
+	disp.emission_enabled = true
+	disp.emission = Color(0.05, 0.42, 0.55)
+	disp.emission_energy_multiplier = 0.8
+	st.add_child(_ros_part("box", disp, Vector3(0.0, 0.012, -0.0145), Vector3(0.20, 0.075, 0.002)))
+	var brand := Label3D.new()
+	brand.text = "ZAMBOMBA 4000 W"
+	brand.pixel_size = 0.00042
+	brand.font_size = 48
+	brand.outline_size = 0
+	brand.modulate = Color(0.55, 1.0, 1.0)
+	brand.shaded = false
+	brand.double_sided = false
+	brand.no_depth_test = false
+	brand.position = Vector3(0.0, 0.036, -0.0165)
+	brand.rotation.y = PI
+	st.add_child(brand)
+	for i in range(TUN_EQ_BARS):
+		var bm := StandardMaterial3D.new()
+		var k := float(i) / float(TUN_EQ_BARS - 1)
+		var bc := Color(0.15, 1.0, 0.55).lerp(Color(1.0, 0.25, 0.85), k)
+		bm.albedo_color = bc
+		bm.emission_enabled = true
+		bm.emission = bc
+		bm.emission_energy_multiplier = 1.3
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var bar := _ros_part("box", bm, Vector3(-0.0855 + i * 0.019, -0.02, -0.0165), Vector3(0.013, 0.004, 0.002))
+		bar.set_meta("base", -0.022)
+		st.add_child(bar)
+		_tun_eq.append(bar)
+	for sx: float in [1.0, -1.0]:
+		var knob := _ros_part("cyl", _hebro_chrome, Vector3(sx * 0.128, 0.0, -0.022), Vector3(0.024, 0.018, 0.024))
+		knob.rotation.x = PI / 2.0
+		st.add_child(knob)
+		var ring := _tun_ring(neon[1], 0.026, 0.004)
+		ring.position = Vector3(sx * 0.128, 0.0, -0.0145)
+		ring.rotation.x = PI / 2.0
+		st.add_child(ring)
+
+	# 4) speakers far too big: on both ends of the dash, and in both doors, each in its neon ring
+	for spot in [[Vector3(0.6, 0.1, 0.06), Vector3(deg_to_rad(-62.0), 0.0, 0.0), 0.062],
+			[Vector3(-0.6, 0.1, 0.06), Vector3(deg_to_rad(-62.0), 0.0, 0.0), 0.062],
+			[Vector3(0.78, -0.24, -0.36), Vector3(0.0, 0.0, PI / 2.0), 0.13],
+			[Vector3(-0.78, -0.24, -0.36), Vector3(0.0, 0.0, -PI / 2.0), 0.13]]:
+		var sp := Node3D.new()
+		sp.position = spot[0]
+		sp.rotation = spot[1]
+		_dash_root.add_child(sp)
+		var r: float = spot[2]
+		sp.add_child(_ros_part("cyl", m_dark, Vector3.ZERO, Vector3(r * 1.12, 0.04, r * 1.12)))      # the box
+		sp.add_child(_ros_part("cone", m_cone, Vector3(0.0, 0.02, 0.0), Vector3(r * 0.95, 0.03, r * 0.95)))
+		sp.add_child(_ros_part("ball", _hebro_chrome, Vector3(0.0, 0.03, 0.0), Vector3(r * 0.28, r * 0.14, r * 0.28)))   # the dust cap
+		var sring := _tun_ring(neon[0], r * 1.06, r * 0.12)
+		sring.position = Vector3(0.0, 0.021, 0.0)
+		sp.add_child(sring)
+	for sx: float in [1.0, -1.0]:                # the door cards the door speakers sit in (the inside of the paint, else)
+		_dash_root.add_child(_ros_part("box", m_face, Vector3(sx * 0.8, -0.2, -0.38), Vector3(0.02, 0.36, 0.86)))
+		var dn := _ros_part("cyl", neon[1], Vector3(sx * 0.788, -0.03, -0.38), Vector3(0.006, 0.84, 0.006))
+		dn.rotation.x = PI / 2.0
+		_dash_root.add_child(dn)
+
+	# 5) the gear stick, a glowing ball on top
+	var stick := _ros_part("cyl", _hebro_chrome, Vector3(0.0, -0.25, -0.17), Vector3(0.008, 0.2, 0.008))
+	stick.rotation.x = -0.18
+	_dash_root.add_child(stick)
+	_dash_root.add_child(_ros_part("ball", neon[0], Vector3(0.0, -0.15, -0.19), Vector3(0.026, 0.026, 0.026)))
+
+	# 6) a small three-spoke wheel, a red mark at the top, and your hands on it
+	var col_mount := Node3D.new()
+	col_mount.position = Vector3(eye_x, -0.030, -0.142)
+	col_mount.rotation.x = deg_to_rad(18.0)
+	_dash_root.add_child(col_mount)
+	var col_cyl := _ros_part("cyl", m_dark, Vector3(0.0, 0.0, 0.072), Vector3(0.028, 0.145, 0.028))
+	col_cyl.rotation.x = PI / 2.0
+	col_mount.add_child(col_cyl)
+	_dash_wheel = Node3D.new()
+	_dash_wheel.name = "TuneroWheel"
+	col_mount.add_child(_dash_wheel)
+	var rim_mesh := TorusMesh.new()
+	rim_mesh.inner_radius = 0.118
+	rim_mesh.outer_radius = 0.138
+	rim_mesh.rings = 28
+	rim_mesh.ring_segments = 10
+	var rim := MeshInstance3D.new()
+	rim.mesh = rim_mesh
+	rim.material_override = m_wheel
+	rim.rotation.x = PI / 2.0
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dash_wheel.add_child(rim)
+	_dash_wheel.add_child(_ros_part("box", Parts.mat(0xd8261e), Vector3(0.0, 0.128, -0.002), Vector3(0.022, 0.022, 0.024)))
+	for ang: float in [PI / 2.0, -PI / 2.0, PI]:
+		var spoke := _ros_part("box", _hebro_chrome, Vector3(sin(ang) * 0.064, cos(ang) * 0.064, 0.003), Vector3(0.024, 0.11, 0.012))
+		spoke.rotation.z = -ang
+		_dash_wheel.add_child(spoke)
+	var hub := _ros_part("cyl", m_wheel, Vector3(0.0, 0.0, -0.006), Vector3(0.05, 0.03, 0.05))
+	hub.rotation.x = PI / 2.0
+	_dash_wheel.add_child(hub)
+	var skin_hex: int = int(riders[0].get("skin", 0xf6c9a0))
+	var m_skin := Parts.mat(skin_hex)
+	var grip_r := 0.128
+	var grip_ang := deg_to_rad(60.0)
+	for sgn: float in [1.0, -1.0]:
+		var hand := Node3D.new()
+		hand.name = "WheelHandL" if sgn > 0.0 else "WheelHandR"
+		hand.position = Vector3(sgn * grip_r * sin(grip_ang), grip_r * cos(grip_ang), -0.006)
+		hand.rotation.z = sgn * grip_ang
+		hand.add_child(_ros_part("ball", m_skin, Vector3.ZERO, Vector3(0.025, 0.033, 0.023)))
+		var thumb := _ros_part("ball", m_skin, Vector3(-0.012 * sgn, 0.026, -0.007), Vector3(0.011, 0.017, 0.011))
+		thumb.rotation.z = sgn * 0.25
+		hand.add_child(thumb)
+		_dash_wheel.add_child(hand)
+
+	# 7) the rearview mirror, live, and the pine hanging from it
+	_rosary_root = Node3D.new()
+	_rosary_root.name = "TuneroMirror"
+	_rosary_root.position = Vector3(0.02, eye_y + 0.15, eye_z + 0.31)
+	inner.add_child(_rosary_root)
+	var mstalk := _ros_part("cyl", m_dark, Vector3(0.0, 0.030, 0.012), Vector3(0.007, 0.060, 0.007))
+	mstalk.rotation.x = -0.30
+	_rosary_root.add_child(mstalk)
+	_rosary_root.add_child(_ros_part("box", m_dark, Vector3.ZERO, Vector3(0.19, 0.05, 0.018)))
+	var rglass: StandardMaterial3D = _ros_mirror
+	if DisplayServer.get_name() != "headless":
+		_mirror_vp = _tun_viewport("MirrorViewport", Vector2i(192, 48))
+		_rosary_root.add_child(_mirror_vp)
+		_mirror_cam = _tun_mirror_cam("MirrorCamera", 26.0)
+		_mirror_vp.add_child(_mirror_cam)
+		_mirror_anchor = RemoteTransform3D.new()
+		_mirror_anchor.name = "MirrorCamAnchor"
+		_mirror_anchor.position = Vector3(0.0, 1.2, -2.0)
+		_mirror_anchor.rotation.x = deg_to_rad(-3.0)
+		_mirror_anchor.update_scale = false
+		inner.add_child(_mirror_anchor)
+		_mirror_anchor.remote_path = _mirror_cam.get_path()
+		_mirror_anchor.force_update_cache()
+		rglass = _tun_glass(_mirror_vp)
+	var rq := MeshInstance3D.new()
+	var rqm := QuadMesh.new()
+	rqm.size = Vector2(0.176, 0.040)
+	rq.mesh = rqm
+	rq.material_override = rglass
+	rq.position = Vector3(0.0, 0.0, -0.010)
+	rq.rotation.y = PI
+	rq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rosary_root.add_child(rq)
+	_rosary_piv = Node3D.new()
+	_rosary_piv.name = "PinePivot"
+	_rosary_piv.position = Vector3(0.0, -0.022, 0.004)
+	_rosary_root.add_child(_rosary_piv)
+	var thread := _ros_part("cyl", Parts.mat(0xf2efe4), Vector3(0.0, -0.03, 0.0), Vector3(0.0018, 0.06, 0.0018))
+	_rosary_piv.add_child(thread)
+	_rosary_drop = Node3D.new()
+	_rosary_drop.name = "Pine"
+	_rosary_drop.position = Vector3(0.0, -0.06, 0.0)
+	_rosary_piv.add_child(_rosary_drop)
+	var pm := StandardMaterial3D.new()
+	pm.albedo_texture = _build_tunero_pine_tex()
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	pm.alpha_scissor_threshold = 0.5
+	pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	pm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	pm.roughness = 0.9
+	var pq := MeshInstance3D.new()
+	var pqm := QuadMesh.new()
+	pqm.size = Vector2(0.062, 0.093)
+	pq.mesh = pqm
+	pq.material_override = pm
+	pq.position = Vector3(0.0, -0.0465, 0.0)
+	pq.rotation.y = PI
+	pq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rosary_drop.add_child(pq)
+
+	# 8) the left wing mirror, live, on the model's own glass (its "Glass_Mirror" part, the half on the left: +x)
+	var gl := _tun_wing_glass()
+	if gl.size.x > 0.01 and DisplayServer.get_name() != "headless":
+		_side_mirror_vp = _tun_viewport("SideMirrorViewport", Vector2i(96, 64))
+		_rosary_root.add_child(_side_mirror_vp)
+		_side_mirror_cam = _tun_mirror_cam("SideMirrorCamera", 38.0)
+		_side_mirror_vp.add_child(_side_mirror_cam)
+		var c: Vector3 = gl.get_center()
+		_side_mirror_anchor = RemoteTransform3D.new()
+		_side_mirror_anchor.name = "SideMirrorCamAnchor"
+		_side_mirror_anchor.position = Vector3(c.x, c.y, c.z + 0.03)
+		_side_mirror_anchor.rotation = Vector3(deg_to_rad(-3.0), deg_to_rad(-8.0), 0.0)
+		_side_mirror_anchor.update_scale = false
+		inner.add_child(_side_mirror_anchor)
+		_side_mirror_anchor.remote_path = _side_mirror_cam.get_path()
+		_side_mirror_anchor.force_update_cache()
+		var sq := MeshInstance3D.new()
+		sq.name = "LeftSideMirrorGlass"
+		var sqm := QuadMesh.new()
+		sqm.size = Vector2(maxf(0.04, gl.size.x - 0.01), maxf(0.03, gl.size.y - 0.008))
+		sq.mesh = sqm
+		sq.material_override = _tun_glass(_side_mirror_vp)
+		sq.position = Vector3(c.x, c.y, gl.position.z - 0.004) - _dash_root.position
+		sq.rotation.y = PI
+		sq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_dash_root.add_child(sq)
+
+## a neon ring round a speaker or a knob: lying flat (its axis up, as a cylinder's), `r` across the middle of the tube
+func _tun_ring(mat: Material, r: float, tube: float) -> MeshInstance3D:
+	var tm := TorusMesh.new()
+	tm.inner_radius = r - tube / 2.0
+	tm.outer_radius = r + tube / 2.0
+	tm.rings = 24
+	tm.ring_segments = 6
+	var mi := MeshInstance3D.new()
+	mi.mesh = tm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+func _tun_viewport(nm: String, sz: Vector2i) -> SubViewport:
+	var vp := SubViewport.new()
+	vp.name = nm
+	vp.size = sz
+	vp.world_3d = get_world_3d()
+	vp.positional_shadow_atlas_size = 0
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_debanding = false
+	vp.transparent_bg = false
+	vp.audio_listener_enable_2d = false
+	vp.audio_listener_enable_3d = false
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _fp_hide_head else SubViewport.UPDATE_DISABLED
+	return vp
+
+func _tun_mirror_cam(nm: String, fov: float) -> Camera3D:
+	var cam := Camera3D.new()
+	cam.name = nm
+	cam.fov = fov
+	cam.near = 0.2
+	cam.far = 90.0
+	cam.current = true
+	return cam
+
+func _tun_glass(vp: SubViewport) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = vp.get_texture()
+	m.albedo_color = Color(0.92, 0.96, 1.0)
+	m.uv1_scale = Vector3(-1.0, 1.0, 1.0)
+	m.uv1_offset = Vector3(1.0, 0.0, 0.0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	return m
+
+## the left half of the model's mirror glass, in the car's own space (inner), or an empty box
+func _tun_wing_glass() -> AABB:
+	if model == null or not is_instance_valid(model):
+		return AABB()
+	var bmi := model.find_child("body", true, false) as MeshInstance3D
+	if bmi == null or bmi.mesh == null:
+		return AABB()
+	var xf: Transform3D = inner.global_transform.affine_inverse() * bmi.global_transform
+	for si in range(bmi.mesh.get_surface_count()):
+		var mat = bmi.mesh.surface_get_material(si)
+		if mat == null or String(mat.resource_name) != "Glass_Mirror":
+			continue
+		var pts: PackedVector3Array = bmi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+		var box := AABB()
+		var first := true
+		for v in pts:
+			var w: Vector3 = xf * v
+			if w.x <= 0.0:
+				continue
+			if first:
+				box = AABB(w, Vector3.ZERO)
+				first = false
+			else:
+				box = box.expand(w)
+		return box
+	return AABB()
+
+## the stereo with the radio: its bars and its neon (forced: a loudness to show, for the tests)
+func _tunero_beat(dt: float, forced := -1.0) -> void:
+	var lvl := 0.0
+	if forced >= 0.0:
+		lvl = forced
+	elif Ambience.station > 0:
+		if _tun_bus == -2:
+			_tun_bus = AudioServer.get_bus_index("Music")
+		if _tun_bus >= 0:
+			var db := maxf(AudioServer.get_bus_peak_volume_left_db(_tun_bus, 0), AudioServer.get_bus_peak_volume_right_db(_tun_bus, 0))
+			lvl = clampf((db + 42.0) / 36.0, 0.0, 1.0)
+	_tun_level = lerpf(_tun_level, lvl, 1.0 - exp(-(22.0 if lvl > _tun_level else 5.0) * dt))
+	for i in range(_tun_eq.size()):
+		var bar = _tun_eq[i]
+		if not is_instance_valid(bar):
+			continue
+		var wob := 0.55 + 0.45 * sin(_ros_t * (5.0 + i * 1.7) + i * 1.3)
+		var h := 0.004 + 0.046 * clampf(_tun_level * wob, 0.0, 1.0)
+		bar.scale.y = h
+		bar.position.y = float(bar.get_meta("base")) + h / 2.0
+	for nm in _tun_neon:
+		(nm as StandardMaterial3D).emission_energy_multiplier = 0.9 + 1.8 * _tun_level
+
+## the two dials: a rev counter on the left (a red end) and the speedometer on the right (0..160), on carbon, blue rings
+static func _build_tunero_dial_tex() -> ImageTexture:
+	if _tun_dial_tex != null:
+		return _tun_dial_tex
+	var w := 256
+	var h := 128
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in range(h):
+		for x in range(w):
+			var weave := ((x / 4) + (y / 4)) % 2 == 0
+			img.set_pixel(x, y, Color(0.07, 0.07, 0.08) if weave else Color(0.10, 0.10, 0.11))
+	for dial in [[70.0, 64.0, 8, 6], [186.0, 64.0, 16, 14]]:
+		var cx: float = dial[0]
+		var cy: float = dial[1]
+		var steps: int = dial[2]
+		var red_from: int = dial[3]
+		var rad := 56.0
+		for yy in range(h):
+			for xx in range(w):
+				var d := Vector2(xx - cx, yy - cy).length()
+				if d < rad - 4.0:
+					img.set_pixel(xx, yy, Color(0.03, 0.03, 0.035))
+				elif d < rad:
+					img.set_pixel(xx, yy, Color(0.15, 0.55, 1.0))
+		for stp in range(steps + 1):
+			var frac := float(stp) / float(steps)
+			var ang := deg_to_rad(lerpf(-125.0, 125.0, frac))
+			var major := stp % 2 == 0
+			var r_in := rad - (16.0 if major else 11.0)
+			var r_out := rad - 6.0
+			var tcol := Color(1.0, 0.25, 0.2) if stp >= red_from else Color(0.95, 0.97, 1.0)
+			for k in range(14):
+				var rr := lerpf(r_in, r_out, float(k) / 13.0)
+				var gx := int(round(cx + sin(ang) * rr))
+				var gy := int(round(cy - cos(ang) * rr))
+				for o in range(-1, 2 if major else 1):
+					if gx + o >= 0 and gx + o < w and gy >= 0 and gy < h:
+						img.set_pixel(gx + o, gy, tcol)
+	_tun_dial_tex = ImageTexture.create_from_image(img)
+	return _tun_dial_tex
+
+## a pine-tree air freshener: green, three tiers and a trunk, a dark edge, a white band with a red stripe, and a hole for the thread
+static func _build_tunero_pine_tex() -> ImageTexture:
+	if _tun_pine_tex != null:
+		return _tun_pine_tex
+	var w := 40
+	var h := 60
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var inside := func(x: int, y: int) -> bool:
+		if y >= 50 and y < 58:
+			return absi(x - 20) <= 3                      # the trunk
+		for tier in [[4, 22, 9], [16, 36, 14], [28, 50, 19]]:     # [top, bottom, half width at the bottom]
+			if y >= tier[0] and y < tier[1]:
+				var k := float(y - tier[0]) / float(tier[1] - tier[0])
+				if absf(x - 19.5) <= 2.0 + k * float(tier[2]):
+					return true
+		return false
+	for y in range(h):
+		for x in range(w):
+			if not inside.call(x, y):
+				continue
+			var edge: bool = not inside.call(x - 1, y) or not inside.call(x + 1, y) or not inside.call(x, y - 1) or not inside.call(x, y + 1)
+			var col := Color(0.10, 0.36, 0.14) if edge else Color(0.16, 0.62, 0.24)
+			if y >= 50:
+				col = Color(0.36, 0.24, 0.12)
+			elif y >= 36 and y < 41:
+				col = Color(0.96, 0.95, 0.90) if y != 38 else Color(0.85, 0.16, 0.14)
+			img.set_pixel(x, y, col)
+	for y in range(5, 8):                                      # the hole at the top, where the thread goes through
+		for x in range(19, 21):
+			img.set_pixel(x, y, Color(0, 0, 0, 0))
+	_tun_pine_tex = ImageTexture.create_from_image(img)
+	return _tun_pine_tex
 
 ## Converts ONLY the opaque black windscreen and front side-door window triangles of `sk/edison.glb` into real smoky
 ## dark-tinted automotive glass while in 1st-person (leaving A-pillars, roofline, wing mirrors & exterior paint intact;
@@ -2932,6 +3431,7 @@ func _build_edison_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		_mirror_cam.near = 0.2
 		_mirror_cam.far = 90.0
 		_mirror_cam.current = true
+		_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_mirror_vp.add_child(_mirror_cam)
 		_mirror_anchor = RemoteTransform3D.new()
 		_mirror_anchor.name = "MirrorCamAnchor"
@@ -2992,6 +3492,7 @@ void fragment() {
 		_side_mirror_cam.near = 0.2
 		_side_mirror_cam.far = 90.0
 		_side_mirror_cam.current = true
+		_side_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_side_mirror_vp.add_child(_side_mirror_cam)
 		_side_mirror_anchor = RemoteTransform3D.new()
 		_side_mirror_anchor.name = "SideMirrorCamAnchor"
@@ -4096,6 +4597,7 @@ func _build_r4_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		_mirror_cam.near = 0.2
 		_mirror_cam.far = 90.0
 		_mirror_cam.current = true
+		_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_mirror_vp.add_child(_mirror_cam)
 		_mirror_anchor = RemoteTransform3D.new()
 		_mirror_anchor.name = "MirrorCamAnchor"
@@ -4171,6 +4673,7 @@ func _build_r4_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 		_side_mirror_cam.near = 0.2
 		_side_mirror_cam.far = 90.0
 		_side_mirror_cam.current = true
+		_side_mirror_cam.cull_mask &= ~(1 << 19)      # (no sun rays in the mirrors: they are the screen's, luz.gd)
 		_side_mirror_vp.add_child(_side_mirror_cam)
 		_side_mirror_anchor = RemoteTransform3D.new()
 		_side_mirror_anchor.name = "SideMirrorCamAnchor"
@@ -4792,6 +5295,8 @@ func _step_rosary(dt: float) -> void:
 		_r4_shifter_roll = lerpf(_r4_shifter_roll, troll_sh, 1.0 - exp(-10.0 * sdt))
 		_r4_shifter_piv.position = _r4_shifter_base + Vector3(0.0, 0.0, _r4_shifter_z)
 		_r4_shifter_piv.rotation.z = _r4_shifter_roll
+	if not _tun_eq.is_empty():
+		_tunero_beat(sdt)
 	if _pitufo_siren_mat != null:
 		_pitufo_siren_mat.emission_energy_multiplier = (1.1 + 0.7 * sin(_ros_t * 10.0)) if lit else 0.55
 	if _hebro_oil_needle != null and is_instance_valid(_hebro_oil_needle):
@@ -5530,6 +6035,7 @@ func show_bottles(n: int) -> void:
 
 ## teleport: put the car on the road at pos, facing heading, standing still
 func place(pos: Vector2, heading: float) -> void:
+	_dip_t = 0.0
 	if dozing:
 		doze(false)
 	var up := MapData.normal(pos)                # standing on the slope, not level over it
@@ -5541,6 +6047,64 @@ func place(pos: Vector2, heading: float) -> void:
 	angular_velocity = Vector3.ZERO
 	air_time = 0.0
 	reset_physics_interpolation()
+
+# ---------------- down onto the drawn earth ----------------
+## The user, 1 Dec 2026: «El tunero parece que flota en tierra». Every car stands on the physics' ground, the level of
+## the asphalt; off the streets the town draws its earth, its fields and its tracks lower (MapData.drawn_depth: up to
+## 18 cm), and the car was seen that much over them. What is seen of it goes down by the least depth under its four
+## wheels (`dip`), little by little; its body, its springs, its jumps and everything that asks where it is stay as they
+## were. The model and the cockpit are under `inner`, which goes down; the tyres turn with their VehicleWheel3D, so the
+## first time a car goes down they are moved to a holder under `inner` that takes the wheel's place each physics tick
+## (the wheels' own transforms are set before this runs). Never on a circuit (arcade), and only near the camera.
+const DIP_EVERY := 0.25         # how often the ground under the wheels is looked at (seconds)
+const DIP_RATE := 0.6           # how fast it settles (metres a second)
+const DIP_NEAR := 140.0         # farther from the camera than this it is left as it is
+var dip := 0.0
+var _dip_want := 0.0
+var _dip_t := 0.0
+var _hubs: Array = []           # [VehicleWheel3D, the holder its tyre is drawn on]
+
+func _dip_tick(dt: float) -> void:
+	if arcade or inner == null:
+		return
+	_dip_t -= dt
+	if _dip_t <= 0.0:
+		_dip_t = DIP_EVERY * randf_range(0.8, 1.2)
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if cam != null and cam.global_position.distance_to(global_position) < DIP_NEAR:
+			var want := 1.0
+			for w in wheels:
+				want = minf(want, MapData.drawn_depth(Vector2(w.global_position.x, w.global_position.z)))
+			_dip_want = want if not wheels.is_empty() else 0.0
+	if dip != _dip_want:
+		dip = move_toward(dip, _dip_want, DIP_RATE * dt)
+		inner.position.y = -dip
+		if _hubs.is_empty() and dip > 0.0:
+			_make_hubs()
+	for pair in _hubs:
+		if is_instance_valid(pair[0]):
+			(pair[1] as Node3D).transform = (pair[0] as Node3D).transform
+
+func _make_hubs() -> void:
+	for w in wheels:
+		if not is_instance_valid(w) or (w as Node).get_child_count() == 0:
+			continue
+		var hub := Node3D.new()
+		hub.name = "rueda_" + String(w.name)
+		inner.add_child(hub)
+		hub.transform = (w as Node3D).transform
+		for ch in (w as Node).get_children():
+			(w as Node).remove_child(ch)
+			hub.add_child(ch)
+		hub.reset_physics_interpolation()
+		_hubs.append([w, hub])
+
+## the meshes a wheel is drawn with, wherever they are now (on the wheel, or on its holder once the car has gone down)
+func wheel_meshes(w: Node) -> Array:
+	for pair in _hubs:
+		if pair[0] == w:
+			return (pair[1] as Node).get_children()
+	return w.get_children()
 
 func set_speed(v: Vector2) -> void:
 	linear_velocity = Vector3(v.x, 0.0, v.y)
@@ -5736,6 +6300,7 @@ func drive(thr: float, steer: float, hand: bool, on_road: bool, dt: float) -> vo
 
 func _physics_process(dt: float) -> void:
 	awake_t = maxf(0.0, awake_t - dt)
+	_dip_tick(dt)
 	if (held and not arcade) or (arcade and freeze):
 		return
 	crash_cool -= dt

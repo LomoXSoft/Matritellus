@@ -135,6 +135,8 @@ static func add(world) -> void:
 				if t[0] == "cuba":
 					world.extra_ramps.append([p, atan2(face.x, face.y)])
 					skips += 1
+				elif _kept_clear(world, p):          # (ground a hand-built place keeps clear: world.sin_muebles -- the porch of real_grados.gd, which a bench of the Calle Real fell into once the bake opened it; Pretil, 1 Dec 2026)
+					print("DETALLE SKIPPED %s %s s=%.1f at (%.1f, %.1f)" % [name, t[0], s, p.x, p.y])
 				else:
 					world.extra_props.append([t[0], p, atan2(face.x, face.y), t[1]])
 					placed += 1
@@ -146,6 +148,13 @@ static func _to_wall(c: Vector2, n: Vector2, gap: float) -> float:
 	while d < 9.0 and MapData.room_at(c + n * (d + 0.25)) >= gap:
 		d += 0.25
 	return d
+
+## is this spot on ground a hand-built place keeps clear of furniture (world.sin_muebles)?
+static func _kept_clear(world, p: Vector2) -> bool:
+	for r in world.get("sin_muebles") if world.get("sin_muebles") != null else []:
+		if r is Rect2 and (r as Rect2).has_point(p):
+			return true
+	return false
 
 ## the point `s` metres along a line, and the way the line runs there
 static func _along(line: Array, s: float) -> Array:

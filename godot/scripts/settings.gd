@@ -6,6 +6,9 @@ const FPS_CAPS := [0, 30, 60, 120, 144]         # 0 = no limit
 
 var path := "user://matritellus_settings.json"
 var testing := false
+## a new install: no settings saved yet (the game asks for its language first, before it looks for a newer version:
+## the user, 1 Dec 2026). The self-test pretends one with --idioma.
+var fresh := false
 var ticks_flag := 0                              # (--fisica=N) the ticks a second whatever the settings say
 var steps_flag := 0                              # (--pasos=N) and the most of them in one frame
 var intro_seen := false                          # so going back to the main menu does not replay the studio logo
@@ -13,7 +16,7 @@ var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8
 	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1,
 	"dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "filtro": 0, "dev": false,
 	"r9_camera": false, "r9_fx": false, "r9_rumble": true,
-	"bright": 6, "warm": "", "fisica": 0, "medidor": false, "gente": 1}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
+	"bright": 6, "warm": "", "fisica": 0, "medidor": false, "gente": 1, "luz": 2}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
 
 ## The graphics options (game.gd, apply_graphics, does what they say). The defaults are the game as it always was.
 ##   window     0 in a window · 1 full screen (borderless) · 2 full screen, exclusive
@@ -43,6 +46,9 @@ var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8
 ##   medidor    the meter in a corner (medidor.gd): frames, ticks, milliseconds, the parts that took longest
 ##   gente      the neighbours a long way off: 1 as always (hidden past 185 m, a quarter as often past 55 m) ·
 ##              0 fewer (past 120 m and 35 m): the processor's share of Muy baja
+## (and, the user, 1 Dec 2026, "La luz del juego la encuentro algo plana" -- luz.gd:)
+##   luz        0 the light as it always was · 1 more depth (palette, two-tone shade, haze; Muy baja and Baja) ·
+##              2 that and sun rays, warmer lamps (Media and up). A phone stays at 1 at most.
 const BRIGHT := [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1]
 const SCALES := [50, 67, 75, 85, 100]
 const DRAW := [0.6, 1.0, 1.6, 0.0]               # (0: no limit)
@@ -50,14 +56,14 @@ const FOV := [45, 90]
 ## Ready-made sets: Low, Medium, High (the game as it always was, but for the sun's shadows), Ultra. The user, 16 Nov 2026:
 ## "Alto a 100 m, Muy Alto a 140 m" -- High draws the sun's shadows to 100 m (they cost a frame a fifth of its time at
 ## 140 m in 2K), Ultra to 140 m.
-const GRAPHICS := ["shadows", "textures", "draw", "fx", "aa", "ssao", "glow", "scale", "traffic", "dynres", "upscale", "lod", "occlusion", "silent", "gente"]
+const GRAPHICS := ["shadows", "textures", "draw", "fx", "aa", "ssao", "glow", "scale", "traffic", "dynres", "upscale", "lod", "occlusion", "silent", "gente", "luz"]
 ## (Muy baja, first since 30 Nov 2026: no shadows, no smoothing, the 3D at half and the far neighbours fewer)
 const PRESETS := [
-	{"shadows": 0, "textures": 1, "draw": 0, "fx": 0, "aa": 0, "ssao": false, "glow": false, "scale": 0, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 0},
-	{"shadows": 1, "textures": 1, "draw": 0, "fx": 1, "aa": 0, "ssao": false, "glow": false, "scale": 2, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1},
-	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 1, "ssao": false, "glow": true, "scale": 4, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1},
-	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1},
-	{"shadows": 3, "textures": 2, "draw": 2, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": false, "occlusion": true, "silent": false, "gente": 1},
+	{"shadows": 0, "textures": 1, "draw": 0, "fx": 0, "aa": 0, "ssao": false, "glow": false, "scale": 0, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 0, "luz": 1},
+	{"shadows": 1, "textures": 1, "draw": 0, "fx": 1, "aa": 0, "ssao": false, "glow": false, "scale": 2, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 1},
+	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 1, "ssao": false, "glow": true, "scale": 4, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
+	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
+	{"shadows": 3, "textures": 2, "draw": 2, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": false, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
 ]
 
 const LOW := 1                                  # (where Low and High are in PRESETS)
@@ -95,6 +101,7 @@ func nudge(key: String, by: int, lo: int, hi: int) -> void:
 
 func _ready() -> void:
 	testing = OS.get_cmdline_user_args().has("--selftest")
+	fresh = OS.get_cmdline_user_args().has("--idioma") if testing else not FileAccess.file_exists(path)
 	for bus in ["Music", "SFX"]:
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
@@ -116,9 +123,12 @@ func _ready() -> void:
 	if not testing and FileAccess.file_exists(path):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if d is Dictionary:
+			fresh = bool(d.get("fresh", false))  # (saved by the installer's own run, --preparar: still nobody has chosen)
 			for k in data:
 				if d.has(k):
 					data[k] = d[k]
+			if not d.has("luz"):                 # (saved before there was the choice: as its set would have it)
+				data["luz"] = 1 if int(data["shadows"]) <= 1 else 2
 			if not d.has("window"):              # (settings saved before there were three kinds of window)
 				data["window"] = 1 if bool(d.get("fullscreen", false)) else 0
 			if preset() == -1 and int(data["shadows"]) == 3:      # (High as it was before 16 Nov 2026, shadows to 140 m: High still)
@@ -136,9 +146,12 @@ func save() -> void:
 	data["keys"] = Controls.keys
 	if testing:
 		return
+	var out := data.duplicate()
+	if fresh:
+		out["fresh"] = true                      # (the installer's run saves its shaders' key before anyone has played)
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify(data))
+		f.store_string(JSON.stringify(out))
 
 func step(key: String, by: int, count: int) -> void:
 	data[key] = (int(data[key]) + by + count) % count

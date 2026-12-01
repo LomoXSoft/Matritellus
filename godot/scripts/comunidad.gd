@@ -46,6 +46,8 @@ const PLACES := [
 	["molino", "Molino del Tío Gerardo", "Tío Gerardo's windmill"],
 	["calasanz", "Escuela infantil «S. José de Calasanz»", "«S. José de Calasanz» nursery school"],
 	["farmacia", "La farmacia de la Calle Real", "The chemist's on the Calle Real"],
+	["real_garra", "Droguería Garra", "The Garra hardware shop"],
+	["palma_estanco", "El estanco de la Palma", "The tobacconist's on the Palma"],
 	["caridad", "Ermita de la Caridad", "Hermitage of the Caridad"],
 	["santaana", "Convento de Santa Ana", "Convent of Santa Ana"],
 	["colegio", "El viejo colegio", "The old school"],
@@ -64,6 +66,8 @@ const PLACES := [
 	["real_chuches", "La Barruda, Mercería Juanete y Fotos Aguilar", "La Barruda, Mercería Juanete and Fotos Aguilar"],
 	["real_paso", "El Hato", "El Hato"],                       # (the draper's under the brick house; approved 30 Nov 2026)
 	["real_mirador", "Seguros Santamaría", "Seguros Santamaría"],      # (the insurance office of the glazed bays: the user's name, 30 Nov 2026)
+	["real_esquina", "BBUVA y Frutos Secos", "BBUVA and Frutos Secos"],      # (the bank on the Salvador's corner and the little shop beside it: the user's names, 30 Nov 2026)
+	["real_parroquia", "Acogida y Economato Parroquial, capilla de la Adoración Perpetua", "The parish shelter and food bank, Perpetual Adoration chapel"],      # (the white corner of the Salvador: approved 30 Nov 2026)
 	["mercamona", "Mercamona", "Mercamona"],
 	["masahorro", "MasAhorro", "MasAhorro"],
 	["maxiprecio", "MaxiPrecio", "MaxiPrecio"],
@@ -296,7 +300,7 @@ const KIN := [
 ## the lines of family on somebody's card
 func kin(id: String) -> Array:
 	var out: Array = []
-	var en := Loc.lang == "en"
+	var en := Loc.base() == "en"            # (the Japanese has no lines of its own here yet: the English)
 	for row in KIN:
 		var a: String = row[0]
 		var b: String = row[1]
@@ -316,7 +320,7 @@ func kin(id: String) -> Array:
 func _in_line(id: String) -> String:
 	var nm := name_of(id)
 	for art in ["El ", "La "]:
-		if nm.begins_with(art) and Loc.lang != "en":
+		if nm.begins_with(art) and Loc.base() != "en":
 			return art.to_lower() + nm.substr(3)
 	return nm
 
@@ -390,7 +394,7 @@ func place_node(field: String):
 	return n if n is Node3D and is_instance_valid(n) else null
 
 func place_name(row: Array) -> String:
-	return String(row[2] if Loc.lang == "en" else row[1])
+	return String(row[2] if Loc.base() == "en" else row[1])
 
 func place_open(field: String) -> bool:
 	return data()["places"].has(field)
@@ -458,7 +462,7 @@ func place_street(field: String) -> String:
 ## [label key, value as shown]
 func counters() -> Array:
 	var st: Dictionary = G.stats
-	var km := func(m: float) -> String: return ("%.1f km" % (m / 1000.0)).replace(".", "," if Loc.lang != "en" else ".")
+	var km := func(m: float) -> String: return ("%.1f km" % (m / 1000.0)).replace(".", "," if Loc.base() != "en" else ".")
 	var secs := int(float(st.get("com_secs", 0.0)))
 	var cuartos: Dictionary = st.get("cuartos", {}) if st.get("cuartos") is Dictionary else {}
 	var out: Array = [

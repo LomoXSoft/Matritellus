@@ -438,6 +438,17 @@ func _add_alcorques(bufs: Dictionary) -> void:
 			bufs[key] = PackedFloat32Array(bufs[key])
 
 ## the plants of each spot: one there, and maybe a few more round it where the ground is free too (they grow in clumps)
+## Green shrubs put in by hand where the photos have them and the dice would not (the user, 1 Dec 2026, of the farm on the
+## Camino Viejo de Tembleque: "algo de árboles y matojos de los que hay en las fotos"): [x, z, scale], drawn as the "mata"
+const HAND_MATAS := [
+	[15.1, -1730.3, 1.72], [15.3, -1728.2, 1.77], [15.6, -1725.2, 1.99], [15.5, -1723.1, 1.52], [15.3, -1720.1, 1.83], [15.1, -1716.9, 1.5],
+	[15.1, -1714.8, 1.9], [15.4, -1712.6, 1.48], [15.2, -1709.5, 1.45], [15.2, -1707.4, 1.44], [15.4, -1703.5, 1.52], [15.1, -1701.4, 1.83],
+	[15.3, -1698.5, 1.72], [15.0, -1695.1, 1.42], [15.3, -1692.8, 1.51], [14.8, -1689.7, 1.63], [15.1, -1687.6, 1.44], [14.9, -1685.4, 1.48],
+	[15.0, -1682.0, 1.56], [15.0, -1679.4, 1.45], [14.9, -1677.0, 1.5], [14.9, -1675.1, 1.51], [14.9, -1672.0, 1.88], [15.2, -1668.6, 1.86],
+	[14.8, -1666.8, 1.32], [18.2, -1772.6, 1.43], [18.0, -1768.7, 1.95], [17.7, -1766.4, 1.64], [17.5, -1764.0, 1.73], [17.3, -1762.7, 1.61],
+	[17.5, -1759.6, 1.46], [17.1, -1756.8, 1.59], [16.8, -1755.3, 1.88], [16.9, -1752.3, 1.62], [16.6, -1749.3, 1.71], [16.6, -1747.6, 1.48],
+	[16.1, -1744.1, 1.58], [16.0, -1741.1, 1.52],
+]
 func _plant(kept: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var bufs := {}              # Vector3i(square x, square z, kind) -> the MultiMesh buffer: 12 floats of transform, 4 of colour
 	var straw := [Color(1.0, 0.97, 0.9), Color(0.9, 0.84, 0.72), Color(0.82, 0.77, 0.7), Color(1.0, 0.9, 0.74)]
@@ -464,6 +475,19 @@ func _plant(kept: Array, rng: RandomNumberGenerator) -> Dictionary:
 				bufs[key] = []                    # (an Array while it grows: a packed one in a Dictionary is copied on every append)
 			var o := Vector3(at.x - (key.x + 0.5) * CELL, y, at.y - (key.y + 0.5) * CELL)
 			(bufs[key] as Array).append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, c.r, c.g, c.b, 1.0])
+	var hand_rng := RandomNumberGenerator.new()        # (their own dice: the shrubs left to chance stay where they were)
+	hand_rng.seed = 217
+	for hm in HAND_MATAS:
+		var at := Vector2(float(hm[0]), float(hm[1]))
+		var sc: float = hm[2]
+		var y: float = MapData.height(at) + ROAD_Y - 0.02
+		var b := Basis(Vector3.UP, hand_rng.randf() * TAU).scaled(Vector3(sc * hand_rng.randf_range(0.85, 1.2), sc, sc * hand_rng.randf_range(0.85, 1.2)))
+		var c: Color = greens[hand_rng.randi() % greens.size()] * hand_rng.randf_range(0.88, 1.05)
+		var key := Vector3i(floori(at.x / CELL), floori(at.y / CELL), 2)
+		if not bufs.has(key):
+			bufs[key] = []
+		var o := Vector3(at.x - (key.x + 0.5) * CELL, y, at.y - (key.y + 0.5) * CELL)
+		(bufs[key] as Array).append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, c.r, c.g, c.b, 1.0])
 	for key in bufs:
 		bufs[key] = PackedFloat32Array(bufs[key])
 	return bufs
@@ -503,7 +527,7 @@ func _show(bufs: Dictionary) -> void:
 ## Worked out once and kept (as world.gd keeps the ground's sheets): again only when the map, the places built by
 ## hand or VERSION change; the self-test uses the same (where they grow is no test's business, and it saves seconds a run).
 const CACHE := "user://matojos.cache"
-const VERSION := 4          # (2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026)
+const VERSION := 5          # (2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec)
 
 func _key() -> String:
 	var sig := 0.0

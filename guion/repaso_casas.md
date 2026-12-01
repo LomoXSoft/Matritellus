@@ -1714,3 +1714,187 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
   - el resto de la urbanización (sus caras a la calle interior y a las otras calles) lleva de momento las ventanas de la hilera;
   - el 1 no lleva sus balcones abombados ni los toldos; el 3, sin sus hojas pintadas;
   - el nombre pintado de la caseta no sale.
+
+## La Calle de Santa Lucía (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro.
+  - Norte: el 3 blanco, el 5 crema con balcón, el 7 en venta, el cuerpo de dos plantas del 9, el 11 blanco con ladrillo, el almacén ocre del 13, el 15 amarillo con su porche, el portón de chapa y la tapia del solar, el 17 largo con zócalo amarillo, el 21.
+  - Sur: el 4 de granito, el 6 de recercos azules, el 8 de ladrillo arriba, el 10 y el 14 de líneas pintadas, la tapia del 12, el 16 morado, el 18, el 20 de balcones, el 22 de ladrillo.
+  - Las caras a Santa Lucía de las cuatro esquinas (líneas `lado`).
+- **Diferente de la realidad:**
+  - el 10 y el 14 sin sus líneas blancas pintadas ni los rombos;
+  - el 15 sin la barandilla de su porche;
+  - la esquina del 2 con balcones rectos en lugar de abombados.
+
+## La Calle del Amarguillo, tramo norte–sur (30/11, APROBADA «Visto bueno y continuar»)
+
+- **Hecho:** del Paseo del Cristo a la esquina de la Calle Oasis, desde Street View 2024 y el Catastro.
+  - Este: la tapia ocre del 3, el 5, la casa baja del patio, el 9 de piedra y ladrillo, el chalé del 11, el 22 C.
+  - Oeste: el ladrillo del 2, el portón del 4, las tres plantas del 8, la tapia del portón azul, el chalé del 24 I, la tapia de paneles del 24 F, el 23 C, el 23 A en obra, la esquina del 26 A.
+- **Diferente de la realidad:**
+  - el 9 sin sus toldos rojos; el 8 sin los toldos de sus balcones;
+  - el 11 con la fachada en la línea de sus cocheras (su patio vallado, relleno);
+  - el chalé del 24 I con su porche como un hueco y una ventanita cuadrada en vez del ojo de buey; el 23 C sin la planta de arriba del centro; el 26 A sin su valla negra.
+- **Corregido el mismo día:** el 24 I, el 24 F, el 23 C, el 23 A y el 26 A estaban metidos hacia dentro, sobre el Catastro, y con fachadas cortas; ahora van en la acera, con su largo de verdad.
+- **Fuera:** las esquinas del Paseo del Cristo; el tramo este, que es la Calle Oasis.
+
+## La Calle de Don Juan de Austria (30/11, APROBADA «Visto bueno y siguiente»)
+
+- **Hecho:** de Lepanto a la Paz, desde Street View 2024, el Catastro y la foto aérea.
+  - Norte: el costado de Lepanto 11, el almacén del 1, la nave de ladrillo del 3, la tapia azul del 5, el 7, el anexo entre el 7 y el 9, el 9.
+  - Sur: el costado de Lepanto 13, el 4, el 6, la tapia rota, el 10, el 12, el 14, la tapia de bloques del 16, el almacén de Paz 57, la tapia de ladrillo del 18.
+  - La trasera de Batalla del Salado 10 (aprobada) a esta calle.
+- **Diferente de la realidad:**
+  - la nave del 3 con el tejado plano (en la foto, a dos aguas);
+  - el 14 con tres plantas (el Catastro; en la foto, dos);
+  - el 6 sin su planta de arriba volada; el 16 sin la higuera de detrás;
+  - los carteles, en sitio aproximado.
+
+## La Calle de San Fernando (30/11, APROBADA 30/11)
+
+- **Hecho:** de San Agustín al Ruiseñor, desde Street View 2019 y el Catastro.
+  - Norte: los adosados del 3 al 21, por parejas, cada uno con su cochera y su porche metido bajo el balcón.
+  - Sur: los adosados del 4 al 18, con cochera, puerta y balcón.
+  - Las caras a esta calle de las cuatro esquinas (aprobadas con San Agustín y el Ruiseñor).
+- **Diferente de la realidad:**
+  - en los porches solo sale la puerta del fondo, sin sus ventanas;
+  - sin toldos; los balcones cerrados (el 7, el 12, el 19) salen abiertos o de un color;
+  - el 19 sin sus ventanas en arco.
+
+## La Calle de Santa Teresa (30/11, APROBADA 30/11)
+
+- **Hecho:** de San Agustín al Ruiseñor, desde Street View 2024 y el Catastro.
+  - Norte: del 5 al 15, casas bajas viejas, una blanca, ladrillo rojo, ladrillo de ajedrez y la tapia del portón verde.
+  - Sur: del 4 al 16 con el 10 bis; revocos con pilastras rojas, la casa baja que se vende y tres de ladrillo claro.
+- **Diferente de la realidad:**
+  - el ladrillo de ajedrez del 13 sale liso;
+  - las líneas blancas del 8 salen solo como marcos de los huecos;
+  - el patio del 10 bis es un porche metido con verja baja.
+
+## La Calle de la Alegría (30/11, APROBADA 30/11)
+
+- **Hecho:** lo que quedaba suelto entre casas ya hechas, desde Street View 2024 y el Catastro (17 piezas).
+- **Diferente de la realidad:**
+  - las persianas de lamas blancas del 4 salen como una persiana lisa;
+  - el travertino del 8 sale como revoco rosado;
+  - la ferretería, sin sus rótulos pequeños (fontanería, pinturas);
+  - el 17, sin su escalera;
+  - la ruina de Santa Ana tiene tejado de teja, no de uralita, y sin las hierbas.
+
+
+## La Calle de Pedro García del Panzano (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro (12 piezas).
+- **Diferente de la realidad:**
+  - el 12 sin su porche de columnas, sin el balcón redondo y sin la balaustrada del jardín;
+  - el mirador de la esquina del 1 es un cajón liso;
+  - el zócalo de piedra del lavadero (el 3) es de un color liso;
+  - la tapia baja que hay al norte de Buenaventura Enguidaños 9 sube a dos plantas, como el resto de su frente en el Catastro.
+
+## La Calle de las Navas de Tolosa (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y las fotos del Catastro (9 piezas).
+- **Diferente de la realidad:**
+  - la peña, sin el nombre de su rótulo;
+  - el tejado de chapa del 10 sale como un alero plano;
+  - la esquina del 14 es recta, no redondeada bajo la terraza;
+  - en el 7, los desconchones son unos parches.
+
+## La Calle de la Niña (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y las fotos del Catastro (14 piezas).
+- **Diferente de la realidad:**
+  - la fisioterapia, sin el nombre de su rótulo ni la mano dibujada;
+  - el ladrillo a cuadros del 7 sale como ladrillo marrón liso;
+  - el 12, sin el mirador cerrado de arriba;
+  - el 5 es una caja de 10 m de fondo, porque no hay nada de él en el Catastro.
+
+## La Calle de la Pinta (30/11, APROBADA 30/11)
+
+- **Hecho:** la calle entera, desde Street View 2024 y las fotos del Catastro (18 piezas), y cuatro árboles detrás de la tapia de hormigón (dos redondos y dos cipreses).
+- **Diferente de la realidad:**
+  - las cocheras del 2 A y el 2 B, sin la balaustrada de su azotea; las casas de detrás, sin describir;
+  - el 13 es una caja de 9 m de fondo, porque el Catastro no le da edificio; su costado a la calle de arriba, sin describir;
+  - en el 11, las volutas pintadas sobre las ventanas no salen;
+  - en el 8, sin los tejadillos sobre las ventanas y la puerta;
+  - la piedra del 10 y del 11 B sale en paños, no repartida entre el ladrillo.
+
+## La Calle de José María Sevilla (30/11, aprobada 1/12)
+
+- **Hecho:** la calle entera, desde Street View 2024 y las fotos del Catastro (14 piezas), y la Calle de Don Antonio de la Osa, que faltaba en el mapa: va del Paseo de Cristo a Panzano.
+- **Diferente de la realidad:**
+  - el frontón de ladrillo entre los dos aleros del 15 no sale;
+  - los miradores del 16 son cajones lisos;
+  - el porche del 24, sin la barandilla delante ni los toldos;
+  - la obra junto al 16 (los puntales) queda como un hueco vacío.
+
+## La Calle del Olvido (1/12, aprobada 1/12)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro (20 piezas). La calle va 1,4-1,9 m más al oeste, para que las fachadas del este no queden en la calzada.
+- **Diferente de la realidad:**
+  - el porche del 7 (pilares de ladrillo, techo de madera y barandilla) queda plano;
+  - los paños blancos sobre el ladrillo del 7 y las piedras sueltas de Montera 3 no salen;
+  - la malla y el portón verde del solar del 22, y la malla de alambre en general, no salen; solo el murete y los postes;
+  - las traseras de San Agustín 12 B, 10 B y 10 D (aprobadas) siguen lisas: la ventana enmarcada en ladrillo y el portón tallado no salen.
+
+## La Calle de la Esperanza (1/12, aprobada 1/12)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro (24 piezas). Las tapias de las dos esquinas del Triunfo doblan la esquina.
+- **Diferente de la realidad:**
+  - la balaustrada sobre la cochera del 3 A no sale (azotea lisa);
+  - la verja sobre el murete del jardín del 3 A no sale;
+  - el pilar alto del portón claveteado queda a la altura de la tapia;
+  - las juntas de cal del tapial del 8 no salen: es un color liso;
+  - las traseras de Víctor Pradera 13, 15 y 17 (aprobadas) siguen como estaban: en la calle son grises, de dos plantas, con ventanas.
+
+## La Calle de la Prensa (1/12, aprobada 1/12)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro (17 piezas). El 5 va más atrás que en el Catastro, a ras de la tapia y de la plaza de toros.
+- **Diferente de la realidad:**
+  - el 5 va entero de dos plantas; su mitad sur es de una planta con azotea, y aquí solo queda una barandilla;
+  - la barandilla de la azotea sobre la tapia amarilla de Vista Alegre es una chapa de barras pegada a la tapia, 0,7 m más baja;
+  - la tapia de ladrillo del este: los dinteles van, los huecos tapiados no se distinguen;
+  - Bienvenida 2 queda para la Calle de Bienvenida.
+
+## La Calle de Bienvenida (1/12, APROBADA 1/12)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro (12 piezas). La calle va 2,3-2,55 m más al sur, por el medio de sus fachadas.
+- **Diferente de la realidad:**
+  - la cara de Prensa 5 (`pre_5`) a la Bienvenida es un costado liso; en la realidad es una casa más de la hilera, con sus rejas y sus dos arcos;
+  - la barandilla de la azotea del 9 y el porche del 7 no salen;
+  - la calle es más estrecha que la calzada del juego: las dos aceras quedan al borde del asfalto.
+
+## La Calle de Lepanto (1/12, APROBADA 1/12)
+
+- **Hecho:** lo que faltaba de la calle, desde Street View 2024 y el Catastro (10 piezas). El tramo norte va hasta 2,8 m más al este, por el medio de sus fachadas.
+- **Diferente de la realidad:**
+  - la casa de 2014 tras la tapia del 6 sale como una casa blanca corriente, no como el cubo de piedra y revoco blanco;
+  - el portón de chapa oxidada es un portón liso marrón;
+  - los paños de granito del 3 son rectángulos grises, no losas irregulares;
+  - la casa baja ocre de la esquina de Santa Ana sigue genérica (es parte de Santa Ana 88, aprobada).
+
+## La Calle del Porvenir (1/12, APROBADA)
+
+- **Hecho:** la calle entera, desde Street View 2024 y el Catastro (11 piezas). El lado sur son las traseras de Santa Ana, ya aprobadas.
+- **Diferente de la realidad:**
+  - el 1 B, un almacén 11 m detrás de su tapia blanca, sigue genérico;
+  - el respiradero gris del 11 sale como una ventanita blanca;
+  - el corral de Santa Ana 131 es una caseta con su puerta verde, sin la tapia de barro a los lados.
+
+## La Calle de la Virgen de África (1/12, APROBADA)
+
+- `vaf_4`, `vaf_10`, `vaf_12`, `vaf_14` (pares); `vaf_5`, `vaf_7`, `vaf_t1`, `vaf_9`, `vaf_t2`, `vaf_13` (impares). Los impares, en una línea 2,45 m al este del eje (`clear` 3,6).
+- Pendiente: la punta de `ang_24` a esta calle (ladrillo con ventana; es tapia de bloques); la cara de `piz_va8` a esta calle (lisa; es casa blanca y azul).
+
+## El Camino Viejo de Tembleque, la granja (1/12, APROBADA)
+
+- `cvt_217` (nave larga) y `cvt_217b` (nave del norte), la misma parcela con `reach` 3,0. Las naves del interior del corral siguen genéricas.
+- Tejado de uralita (línea `"uralita"`, nueva en casas.gd) en las dos naves. Delante tienen 20 árboles y 38 matas verdes, como en las fotos.
+
+## La Calle de la Soledad (1/12, APROBADA)
+
+- `sdd_sa74a` (esquina de Santa Ana 74 A, con `lado`), `sdd_4`, `sdd_x405` (pisos sin dirección), `sdd_sa72` (trasera de Santa Ana 72, uralita, `"only": 1`).
+
+## La Calle de Ortega y Gasset (1/12, APROBADA)
+
+- `oyg_eu153`, `oyg_6` (naves, foto del Catastro, `ciego`), `oyg_cv1` (Casa Vieja 1, Street View 2024).

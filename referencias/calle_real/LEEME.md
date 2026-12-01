@@ -658,6 +658,1046 @@ terreno (`_suelo` = terreno + 1,5 cm): sin escalón.
 «1. Visto bueno 2. Así de momento 3. Déjalo 4. Sin azafrán.» Es decir: aprobada; el local del extremo sur se queda cerrado **de momento**
 (así estaba en 2013; después hubo una tienda de móviles); el horario se queda; **sin azafrán** en este sitio.
 
+## Elemento 10: la esquina del banco, `salvador_10` (`godot/scripts/real_esquina.gd`)
+
+**APROBADA por Luis el 30/11/2026:** «1 visto bueno. BBUVA está bien. Sigue ahi, con ese nombre está bien. Vale ese horario. Que funcionen todos los cajeros que hagamos. Buen sitio para el azafrán».
+
+### Qué es
+
+La casa de tres plantas de la esquina de la Calle Real con la Calle del Salvador (Catastro 4191005VJ5649S), hecha a
+mano sobre su casa del mapa (`"salvador_10": ["obra"]`, `world.real_esquina`). Era una casa genérica de Texturas: su
+línea vieja está en las notas compartidas (`salvador_10_antes_de_pretil.md`). Toda la parcela es de Pretil: el frente
+de la Calle Real (14,8 m, de `PA (-86.77, 17.01)` a `PB (-85.75, 2.28)`), el chaflán, y los 21 m del Salvador hasta
+`PF (-108.62, 3.4)`, con su costado oeste a la vista.
+
+- **Calle Real, de sur a norte**: una **tienda pequeña de frutos secos** (ventana y puerta de madera, su cartel
+  «FRUTOS SECOS», un disco rojo «HELADOS», aire acondicionado; así estaba en Street View de 2013) y el **banco**:
+  sillares crema con zócalo más oscuro, banda azul marino arriba con el nombre en blanco, banderola, el **cajero** en
+  su nicho azul, dos escaparates con carteles (formas planas y una palabra: HIPOTECAS, PENSIONES; sin personas ni
+  lemas), una placa en el machón.
+- **Chaflán**: la puerta del banco, de aluminio oscuro y cristal.
+- **Salvador, de este a oeste**: el banco sigue 11,5 m, **62 cm por delante de la línea de los pisos** (Catastro lo da
+  como tira de una planta): tres escaparates (NÓMINA, SEGUROS, AHORRO), puerta de personal azul, aire acondicionado,
+  banderola, registro. Después, ya en la línea: el **portal de los pisos** (hierro negro y cristal entre machones de
+  ladrillo), un **muro gris** con dos rejillas y una **pintada de peña** (las fotos tienen grafiti ahí: el muro se
+  entrega a `props.gd` con `world.hand_tags`), la **cochera** blanca con su vado, y un machón blanco.
+- **Arriba**: dos pisos de ladrillo naranja con ventanas de aluminio crema y persianas, dos **miradores acristalados**
+  en la Calle Real que suben los dos pisos, una **torre de tres caras** sobre el chaflán y un mirador largo y poco
+  saliente sobre el portal. Tejado de teja en L, con faldones en los extremos (sin hastiales) y alero corrido.
+
+### Nombres y horarios (míos, confirmados por Luis)
+
+- El banco: constante `BANCO := "BBUVA"` (mío; Luis: «BBUVA está bien»). Letras lisas, ninguna marca real.
+- La tienda: `TIENDA := "FRUTOS SECOS"` (Luis: «Sigue ahi, con ese nombre está bien»).
+- Banco: lunes a viernes 8:30–14:30, igual que `bancosancho.gd` (`open_at`). Tienda: lunes a sábado 10–14 y 17–21,
+  domingo 11–14:30 (`shop_open_at`, `HOURS_T`; mío). Las dos funciones empiezan por `golismeo()`. Cerrados: persianas
+  grises bajadas (`BancoCerrado`, `TiendaCerrada`); el cajero se queda a la vista.
+- El cajero expone `cajero_spot`, `cajero_face`, `cajero_at` como `bancosancho.gd`. **Luis: «Que funcionen todos los cajeros que hagamos»**:
+  funciona desde el 30/11 a cualquier hora (Sistemas: `fondo_casa._atms()` encuentra todo sitio del mundo que tenga
+  `cajero_spot` y `cajero_face`). Regla para todo cajero nuevo: exponer esos valores y ya funciona solo.
+
+### Cómo está hecho
+
+- **Sin `porch` y sin horneado**: ninguna puerta se pisa, todas quedan dentro de `DEEP`.
+- **El chaflán de abajo va recto de `PB` a `PD`** (el mapa hace un escalón de 62 cm en `PC`): el sólido propio de la
+  casa rellena esa cuña (unos 0,7 m² de acera). Los pisos de arriba siguen el chaflán del Catastro (`PB`–`PC`), y
+  sobre la tira del banco hay una repisa de zinc.
+- **La calle del Salvador cae casi 1 m hacia el oeste** (relieve ×2,5): los pies de las puertas siguen al suelo
+  (`_hueco(..., tall)`), los pisos de arriba van a nivel. La cochera tiene un umbral en cuña en su jamba baja (a
+  sabiendas).
+- Ayudas nuevas que sirven para otras esquinas: `_paralela` (desplaza una línea de puntos con ingletes), `_cuerpo`
+  (un cuerpo saliente con sus tapas), `_torre` (mirador acristalado sobre cualquier planta), `_sillar` (sillares con
+  juntas que esquivan los huecos).
+
+### De dónde sale cada cosa
+
+Street View de marzo de 2013, la fotoesfera de marzo de 2019 y noviembre de 2024 (seguía siendo un banco), y
+`tools/casas/4191005VJ5649S/` (la foto del Catastro es la del lado del Salvador). La tienda de frutos secos solo se ve
+clara en 2013: **preguntar a Luis si sigue**.
+
+### Pruebas
+
+- `python tools/run_tests.py realesquina` → 6 de 6 (con el azafrán): hecha a mano (18 ventanas, 4 miradores, la línea en obra, las siete
+  esquinas del mapa), puertas y alféizares sobre su suelo, se andan las dos calles y hasta sus cinco puertas, el
+  cajero se alcanza y se mira, y los dos horarios con sus dos aspectos.
+- `zfight solo=real_esquina`: 0 exactos, 0 cercanos.
+- Sistemas (30/11): `cache_casas_check.py` bien con `salvador_10` en obra.
+
+### Archivos
+
+- `godot/scripts/real_esquina.gd` (LF). Enganches en `world.gd`, `selftest.gd` (`_real_esquina_checks`, modo
+  `--realesquina`) y la línea de `casas_calles.gd`.
+- Fotos del juego: `guion/fotos/calle_real/esquina_banco_hoja.jpg`.
+
+### Azafrán escondido (aprobado)
+
+Una flor en su maceta al pie del costado oeste, 6 m a la vuelta de la esquina de la cochera (`_azafran`,
+`saffron_spot`, id `real_esquina`, `hidden`). Ese lado da a un solar de tierra abierto en el mapa: desde delante de
+la casa no se ve, viniendo por el Salvador desde el oeste sí.
+
+### Para Sistemas
+
+Hecho por Sistemas el 30/11 (arreglos30b 10/10, comunidad 19/19): el cajero funciona; la Agenda tiene un solo sitio,
+`["real_esquina", "BBUVA y Frutos Secos"]`; sus pruebas de azafrán cuentan lo que haya en `game.flowers`.
+
+Aparte, para Texturas o el mapa: al oeste de la casa, entre `salvador_10` y `salvador_6`, el mapa deja un paso abierto;
+en las fotos es una parcela cerrada con una tapia y un portón viejo de madera.
+
+## Elemento 11: la esquina blanca de enfrente del banco, `salvador_7` (`godot/scripts/real_parroquia.gd`)
+
+**APROBADA por Luis el 30/11/2026:** «Visto bueno, así está bien. Sin azafrán. Si, primero cruce.» Se quedan los nombres, las letras de la capilla y los
+horarios; **sin azafrán**; el cruce va antes que la casa de ladrillo.
+
+### Qué es
+
+La esquina NORTE del cruce con la Calle del Salvador, lado oeste de la Calle Real (Catastro 4192009VJ5649S, partes 4 y
+1). Tres plantas de revoco BLANCO sobre un zócalo de mármol crema de 1,05 m con remate, como está hoy (fotoesferas de
+febrero y diciembre de 2020, Street View de noviembre de 2024; en 2013 era otra cosa, con el bajo de azulejo negro:
+manda lo de hoy). Frente del Salvador de 12,63 m (mira al sur) y lado de la Calle Real de 19,1 m (mira al este); esquina
+viva de 107°, sin chaflán.
+
+- **Salvador, de oeste a este:** dos ventanas con reja, la puerta de madera de dos hojas de la casa parroquial en su
+  marco de mármol con el rótulo encima, una ventana ancha con reja junto a la esquina, y la placa de azulejo de la calle.
+- **Calle Real, de la esquina hacia el norte:** placa de la calle, ventana grande con reja, puerta acristalada de
+  aluminio oscuro del despacho de acogida con su emblema en la pared, ventana con reja, puerta de madera acristalada
+  del economato con una pancarta al lado, ventana pequeña con reja, las letras de la capilla en la pared, una crucecita
+  y la puerta de madera acristalada de dos hojas de la capilla.
+- **Arriba:** dos cajones (miradores cerrados de obra) de revoco marrón que vuelan 0,5 m en los dos pisos: uno abraza
+  la esquina (4,3 m por el Salvador, 3,2 m por la Calle Real) y el otro está sobre la puerta del economato (x 8,0 a
+  11,2); cada cara larga con una ventana por piso. Entre ellos, ventanas sueltas de aluminio crema con persiana.
+- Tejado de teja a cuatro aguas en L (sin hastiales), alero corrido que dobla la esquina, azotea plana detrás.
+
+### Nombres y horarios (míos, confirmados por Luis: «así está bien»)
+
+- La organización benéfica real que tiene ahí su despacho es una entidad real: **ni su nombre ni su emblema** están en
+  el juego. Constantes: `ACOGIDA` + `DE_QUIEN` = «ACOGIDA PARROQUIAL», con un emblema inventado (una casita roja).
+- El economato: `ECONOMATO` + `DE_QUIEN` = «ECONOMATO PARROQUIAL». La pancarta de verdad lleva el nombre y el retrato
+  de una persona: aquí solo letras y una hogaza.
+- La capilla: `CAPILLA` = «ADORACIÓN PERPETUA», `ADVOCACION` = «VIRGEN DE FÁTIMA» (lo que dice su pared; las iglesias
+  del juego llevan sus nombres; a confirmar).
+- La puerta del Salvador: `CASA` = «CASA PARROQUIAL» (lo que es; sin nombre de nadie). Es una vivienda: sin horario.
+- Horarios (míos): despacho L–V 10–13; economato L–V 17–19:30 y sábado 10–13; capilla todos los días 8–22.
+  `place_open_at(which, day, hour)` con `"acogida"`, `"economato"`, `"capilla"` (empieza por `golismeo()`);
+  `open_at` = el economato. Abierto: el cristal de la puerta encendido (el despacho deja ver un mostrador y un aviso
+  pegado al cristal). Cerrado: el despacho con su persiana gris bajada; economato y capilla con las contraventanas de
+  madera cerradas tras el cristal. `looks[which] = [abierto, cerrado]`, `set_place`.
+
+### Cómo está hecho
+
+- Marco: origen en la esquina (`PS`), +x por la Calle Real hacia el norte, +z hacia la calle; y = 0 la calle ante la
+  puerta del despacho. El Salvador en su propio marco (`face(kw, ks)`). El suelo aquí es casi llano (−0,16 … +0,11
+  sobre el piso a lo largo de los dos frentes), pero todo lo del bajo se mide desde su propio suelo (`_alta`, `_hueco`).
+- Un solo `masonry` por frente, de −1,5 a la cornisa, con todos los huecos (bajo y pisos). Zócalo `_zocalo` (bandas
+  `_faja` que siguen la calle a tramos de 1,2 m, con su remate y las juntas de las losas); en la esquina se alarga
+  `proud * _mitre` para encontrarse con el del otro frente.
+- `_reja` (ventana del bajo: alféizar de mármol, aluminio blanco, persiana, barrotes negros en la boca del hueco),
+  `_ventana` (pisos), `_puerta_alu`, `_puerta_madera(r, hojas)`, `_porton` (con su marco de mármol hecho a mano:
+  `door_frame` de obra.gd mete 2 cm en el hueco y solapa con el dintel del hueco), `_placa`.
+- Cajones: `_cajon(o, back, wins, first)`: una tapa por debajo (`_tapa`) y cada cara con `face()` + `masonry` y sus
+  ventanas (no `_cuerpo`, que da caras ciegas). El alero (0,62) los cubre.
+- Lo que cambia con la hora va en nodos aparte por sitio (`_luna`, `_dentro`, `_cierres`, `_contras`, `_commit_to`).
+- Sin horneado: todas las puertas dentro del muro. Sólidos: prismas del contorno. Sin personajes, sin lámparas.
+- Traseras: `ring_walls` blancos (el costado norte asoma por encima de la casa siguiente, que es más baja).
+
+### Pruebas
+
+- `python tools/run_tests.py realparroquia` → 4 de 4: hecha a mano (22 ventanas arriba, 6 con reja abajo, 2 cajones),
+  de pie sobre la calle (4 puertas, 6 alféizares), se anda por las dos calles y hasta las cuatro puertas y la casa
+  para, los tres horarios y sus dos aspectos.
+- `zfight solo=real_parroquia`: 0 exactas, 0 cercanas (corregidos el marco de la puerta y un alféizar dentro del
+  zócalo).
+- Sistemas: `cache_casas_check.py` bien (mallas 3536 / 3492346937, casas 4096 / 716420952).
+- Ojo: la revisión de zfight solo mira lo que está visible en ese momento (de cada sitio, el aspecto abierto o el
+  cerrado). `realparroquia` 4/4 repetida al final, con todos los retoques y el mapa 2d5088ad (ya con `real_13`, que Texturas ha horneado con una linea provisional al final de casas_calles.gd).
+
+### Archivos
+
+`godot/scripts/real_parroquia.gd`; enganche en `world.gd` (`RealParroquiaS`, `real_parroquia`,
+`_build_real_parroquia`) y `selftest.gd` (`_real_parroquia_checks`, `--realparroquia`); `casas_calles.gd`:
+`salvador_7` en `["obra"]` (la línea vieja, en las notas compartidas `salvador_7_antes_de_pretil.md`). Hoja de fotos:
+`guion/fotos/calle_real/esquina_blanca_hoja.jpg`.
+
+### Respuestas de Luis (30/11)
+
+«Visto bueno, así está bien. Sin azafrán. Si, primero cruce.» → visto bueno; nombres, capilla y horarios como están; ningún azafrán
+aquí; el cruce con el Salvador es el elemento siguiente (12), antes de `real_13`.
+
+### Lo que NO es de este elemento
+
+- La casa SIGUIENTE al norte (ladrillo, dos plantas, persiana gris de cochera; partes 2 y 3 de la misma parcela) no
+  estaba en `houses` del mapa: sale la casa automática blanca de zócalo azul. Pedida a Texturas una entrada (`real_13`,
+  con horneado); será el elemento siguiente.
+- El cruce en sí (pavimento, mobiliario) no se ha tocado: el suelo es el del mapa.
+
+## Elemento 12: el cruce con la Calle del Salvador (`godot/scripts/real_cruce.gd`)
+
+Luis, 30/11/2026: «Si, primero cruce» (antes que la casa de ladrillo `real_13`). Enseñado el 30/11.
+**APROBADO por Luis el 30/11/2026:** «Visto bueno», a la pregunta «¿Das el visto bueno al cruce tal como está, con las
+tiras de acera?». Se quedan las tiras.
+
+### Qué se ve en las fotos (fotosfera de febrero de 2020 en medio del cruce, `viewpoint=39.469000,-3.534440`)
+
+- Los cuatro brazos (Calle Real al norte y al sur, Salvador al oeste y al este) son adoquín gris en el centro y
+  ladrillo rojizo pegado a las casas, todo a un nivel, con una hilera de adoquín claro entre los dos. En las cuatro
+  esquinas la hilera **hace curva**: el ladrillo de cada esquina es redondo (muy amplio en la noreste, más cerrado en
+  las otras).
+- Una tapa redonda de registro en medio del adoquín, con adoquines puestos en corona alrededor; una rejilla en el
+  adoquín del brazo este; tapas de hierro en el ladrillo de la esquina noroeste (una grande y una pequeña en cada
+  calle) y de la noreste (dos grandes y una pequeña); una rejilla y una tapa pequeña en el bordillo de la sureste.
+- Una papelera y un poste oscuro alto en la acera norte del Salvador, delante de la casa parroquial; una papelera en
+  la acera este de la Calle Real, algo al sur de la esquina. (El banco y la jardinera de más al norte, lado este, son
+  del lado este: después.)
+
+### Qué había en el juego y qué hace esto
+
+`empedrado.gd` (no es mío, no se toca) pone ladrillo de pared a pared y adoquín en el centro con medio ancho
+`clamp(clr - 1,1; 1,4; 2,3)` por nodo: en un cruce el `clr` es grande (3,8), así que el adoquín llegaba casi a las
+esquinas de las casas (27 cm de acera junto a la casa parroquial) y hacía esquinas vivas. `real_cruce.gd` pone
+**ladrillo ENCIMA de ese adoquín** (la misma textura, por los metros del mapa: sin costura) donde la calle real tiene
+acera:
+
+- las cuatro esquinas, redondeadas (radios: NE 2,4 m; SE, SO y NO 1,5 m), cada una con su hilera clara de 14 cm en
+  curva, al lado del ladrillo y a su misma altura (no apilada);
+- una tira a cada lado de cada brazo, de las casas a una calzada de adoquín de 2,8 m, hasta donde el adoquín de la
+  calle ya no es más ancho que eso: Calle Real norte 32,8 m (nodo 779, pasada `real_13`), sur 5,0 m (nodo 780),
+  Salvador oeste 12,4 m (nodo 454). El Salvador **este** es ancho en todo su largo (46 m): ahí la calzada solo se
+  abre de 3,2 m en el cruce al ancho propio de la calle a 13 m (no es del tramo peatonal de la Calle Real);
+- cada tira acaba hundiéndose en un metro hasta casi el ladrillo de la calle (misma textura: no se ve el final);
+- donde no hay casa que la pare (el tramo abierto del lado este de la Calle Real, entre `real_14` y `real_16`), la
+  tira llega a 5,3 m del eje: 5 cm antes del borde del ladrillo propio de la calle (5,35), para que no quede un
+  borde suyo en mitad de una acera.
+
+**Ojo con el alcance:** Luis pidió «el cruce», y esto rehace también la acera de 33 m de la Calle Real norte
+(delante de la esquina blanca ya aprobada, de `real_13` y de las casas del lado este), 12 m del Salvador oeste
+(delante del banco ya aprobado) y 5 m de la Calle Real sur. Es porque el adoquín llegaba a las paredes y una
+esquina redonda no tenía sitio; preguntado a Luis si se quedan las tiras o se recortan a las esquinas.
+
+Todo se lee del mapa al construir (`_read_arms`: el nodo de (-81,0; -1,7), sus cuatro brazos, `MapData.clr`; las
+casas para no meter ladrillo bajo ellas). Si el mapa cambia y no lo encuentra, no se construye (`world.real_cruce`
+queda en null y la prueba dice «not in this map»).
+
+### Alturas (sobre el terreno)
+
+Adoquín de la calle -0,5 cm y su ladrillo -1,5 (empedrado.gd). Mi ladrillo y mis hileras claras **+0,8 cm** (1,3 cm
+sobre el adoquín; el escalón no llega a los 2 cm que dibuja la tinta de pantalla). Hierro sobre el ladrillo +2,1 y
+sus paneles y ranuras +3,4. La tapa del centro y la rejilla del brazo este, sobre el adoquín, +0,8 y +2,1. Los
+finales de tira bajan de +0,8 a -1,0. Nada es sólido y nada da sombra.
+
+### Hierro y mobiliario
+
+- `manhole`: tapa redonda (r 0,34) con corona de 16 adoquines en dos grises. `grates`: la del brazo este y la del
+  bordillo de la esquina sureste. `covers`: 8 (NO: 2 en el Salvador y 2 en la Calle Real; NE: 3; SE: 1).
+- `furniture` (por `world.extra_props`, lo hace props.gd): papelera y bolardo oscuro (el «poste») en la acera norte
+  del Salvador, a 4,4 y 6,9 m de la esquina; papelera en la acera este de la Calle Real, 5,6 m al sur.
+- `world.sin_muebles`: bandas sobre las cuatro esquinas (11 m alrededor del nodo).
+- **Sin azafrán** (no hay rincón: es suelo de calle). No propongo ninguno.
+- Son **sustitutos**: las papeleras son las verdes del pueblo (props.gd), no las oscuras de la foto, y el «poste»
+  es un bolardo oscuro de banda roja (en la foto no se distingue qué es).
+- La flor de azafrán que sale en alguna foto junto a la rejilla es de las públicas, que game.gd reparte al azar
+  cada día: casualidad.
+- Las rayas claras que cruzan el ladrillo cada 2 m (a lo largo y a lo ancho) parecen la costura de la textura `ladrillo.png` (el
+  borde de su baldosa de 2 m); están en toda la calle, no son de este elemento.
+
+### Pruebas (30/11, mapa 9fbf87b1)
+
+- `realcruce` 4/4: se lee del mapa (N 32,8 · E 13,0 abriéndose · S 5,0 · O 12,4 m; 4 esquinas; 169 m² de ladrillo; 8
+  finales; 4 hileras); cada esquina deja sitio entre su hilera y las paredes (NE 0,97 · SE 1,76 · SO 1,52 · NO
+  1,24 m) y la calzada nunca es más ancha que el adoquín de la calle; hierro y mobiliario en su sitio (a 1,11 m como
+  poco de donde te paras ante una puerta de la casa parroquial o del banco); se cruza andando por las dos calles,
+  por la acera norte del Salvador junto a la papelera y el poste, y por el ladrillo de la esquina noreste.
+- `realparroquia` 4/4 después (anda a 1,7 m de sus fachadas, por donde está la papelera).
+- `zfight solo=real_cruce`: 0 exactos, 0 cercanos. Ojo: esa revisión solo mira las mallas del propio sitio, no las
+  láminas de la calle de debajo; lo de debajo se comprobó con cuentas (1,3 cm) y con fotos rasantes de las cuatro
+  esquinas.
+- Sistemas: avisado antes de enganchar. Pasó `aceras-suelos escribe` y su prueba (12/12): «0 new, 0 gone», el
+  cruce no añade nada a `aceras_suelos.json`. Motivo: bajo el ladrillo de una calle peatonal `MapData.sunk` ya da
+  0 (la calle tapa las cintas de acera del mapa). `realcruce` lo comprueba en doce puntos del ladrillo: nadie baja
+  (0,000 m).
+
+### Respuestas de Luis (30/11)
+
+«Visto bueno» al cruce tal como está, con las tiras de acera. No dijo nada de la hilera clara en los tramos
+rectos ni del Salvador este: **se quedan como están** (hilera solo en las curvas; el Salvador este estrechado solo en
+la boca) mientras no diga otra cosa.
+
+## Elemento 13: la casa de ladrillo, `real_13` (`godot/scripts/real_ladrillo.gd`)
+
+Luis, 30/11/2026: «Vamos a terminar este lado de la calle». Es la casa siguiente a la esquina blanca hacia el norte
+(Catastro 4192009VJ5649S, partes 2-3: la misma parcela que la esquina blanca). Era una línea provisional de Texturas.
+**Estado: APROBADA por Luis el 30/11/2026: «Visto bueno. Está cerrado. Sin azafrán.»**
+
+### Qué se ve en las fotos (coche de Google, noviembre de 2024)
+
+Panorámicas: `viewpoint=39.469240,-3.534360` («13 C. Real», justo delante), `39.469130,-3.534400` («14 C. Real», desde
+el sur) y `39.469310,-3.534330` («16 C. Real», desde el norte). No hay foto de Luis de esta casa.
+
+- Dos plantas de **ladrillo cara vista tostado claro** (no rojo), hasta el suelo, sin zócalo.
+- Abajo, **tres cierres metálicos grises** bajados, en marcos oscuros, **anchos y apaisados** (más anchos que altos),
+  cada uno más ancho que el anterior hacia el norte, entre **machones estrechos** de ladrillo (un ladrillo, ladrillo y
+  medio, dos). Sin puerta de vivienda, sin rótulo, sin nada abierto.
+- Arriba, **tres ventanas anchas**, cada una encima de su cierre, de carpintería oscura en tres hojas, con la persiana
+  oscura a media altura en la primera y casi bajada en las otras dos; el paño entre ventana y ventana está **pintado
+  de marrón**, así que las tres se leen como una banda. Alféizares claros.
+- Alero: losa de hormigón clara y teja encima. Es más baja que la esquina blanca (tres plantas).
+- Al norte empieza la droguería (`real_15`, de Texturas; su rótulo verde real no se copia).
+
+### Medidas (por ángulos sobre las panorámicas; todo en constantes arriba del guion)
+
+- Fachada: de (-78,37; -23,57) a (-76,22; -32,89), 9,57 m. **En línea con la esquina blanca y con `real_15`**, como
+  dibuja el Catastro. (El mapa de la línea provisional la tenía 30 cm adelantada: el horneado le hacía crecer el solar
+  hasta la línea del `o`/`u` provisional; al pasar a `["obra"]` el anillo volvió al del Catastro y la casa se movió con
+  él. El `o`/`u` del mapa sigue adelantado 0,6-1,2 m: no se usa.)
+- Cierres (`SHUTTERS`, desde el extremo sur): 0,24-2,60 · 3,01-5,57 · 6,05-9,13 (2,36 · 2,56 · 3,08 m de ancho;
+  machones de 0,24 · 0,41 · 0,48 · 0,44); cabeza a 2,32 m del suelo de enmedio (`SH_TOP`), todas a la misma altura;
+  cada pie sale de su propio suelo (la calle baja 44 cm hacia el norte a lo largo de la fachada).
+- Ventanas (`WINDOWS`): 0,44-2,53 · 3,08-5,50 · 6,12-9,08; alféizar a 4,28 m, cabeza a 5,45 m; paños marrones de
+  0,55 y 0,62 m entre ellas, ladrillo en los dos extremos.
+- **Corregido el 30/11 antes de enseñarla** (la primera medida daba tres cierres iguales de 2,15 x 2,62 m y machones
+  que crecían hasta 1,3 m: estaba mal). Los errores, para no repetirlos:
+  - Desde una panorámica oblicua, la arista que se ve de un hueco NO es la del muro: de lejos se ve la jamba (una tira
+    de ladrillo de 0,3 m de fondo) pegada al machón, y la chapa del cierre queda 0,2-0,3 m más adentro. El machón
+    parece más ancho y el hueco más estrecho. La arista buena es la del frente del machón.
+  - Lo de más de 60° respecto a la normal no se mide desde esa panorámica: cada mitad de la fachada, desde la
+    panorámica que la tiene cerca («13 C. Real» para el sur, «16 C. Real» para el norte), y las dos se casan con la
+    longitud del anillo (9,57 m; desde la «13» sola sale 9,52).
+  - El ladrillo es una regla: soga más llaga 25,5 cm, hilada 6,5 cm. Machón norte: 1,6-1,8 sogas.
+  - La altura de la cámara no se supone (había puesto 2,5 m): se mide con el pie del cierre, que se ve con
+    `pitch=-12`. Salen 2,24 m, y de ahí cabeza del cierre +0,10, alféizar +2,02, cabeza de ventana +3,1, coronación
+    +4,3 a +4,6 (la coronación se queda en 6,55).
+- Coronación 6,55 m (`TOP`); alero de 0,5 m; cumbrera 1,17 m por debajo de la coronación de la esquina blanca.
+- Cómo se midió: la «y» de la URL de Street View es el campo de visión VERTICAL (f = 225/tan(y/2) en una ventana de
+  800x450); con eso el rumbo de cada arista sale del píxel, y las medidas, de la cotangente contra la normal de la
+  fachada (rumbo 283). La cámara del coche pasa a solo 2,3 m de la pared.
+
+### Cómo está hecho
+
+- `real_13` pasa a `["obra"]` en casas_calles.gd (línea sustituida en su sitio; la vieja, en
+  `real_13_antes_de_pretil.md` de las notas compartidas y en el scratchpad).
+- Marco: origen en el extremo sur de la fachada, +x hacia el norte, +z hacia la calle.
+- Fachada en tres `masonry`: ladrillo hasta los alféizares (con los tres huecos de los cierres), la banda de las
+  ventanas (marrón entre ellas, ladrillo en los dos extremos; así las jambas salen marrones) y ladrillo encima.
+- Cierre: umbral de hormigón de 4 cm, marco oscuro, lamas grises, barra de abajo con su cerradura.
+- Resto del anillo: paredes lisas de revoco (`ring_walls`), postes en las esquinas entrantes, azotea plana detrás.
+- Tejado: una crujía de teja a lo largo de la fachada; al sur muere contra la pared más alta de la esquina blanca, al
+  norte va a cuatro aguas (sin hastiales: Luis, 30/11). Una mejilla bajo el alero sur para que no se vea por debajo.
+- Sólido: el prisma de su anillo. Sin suelo propio, sin luces, sin personajes, sin mobiliario.
+
+### Lectura mía, confirmada por Luis el 30/11 («Está cerrado»)
+
+- Tres locales cerrados sin rótulo: **no es un negocio**, así que no tiene nombre ni horario ni se entra.
+- Azafrán: **ninguno** (Luis, 30/11: «Sin azafrán»).
+
+### Pruebas (30/11, mapa con Santa Teresa, la Alegría y el Panzano ya horneadas)
+
+- `realladrillo` 3/3 (20:21, con los anchos corregidos): hecha a mano y su casa en `["obra"]`, 179 piezas, 3 cierres y
+  3 ventanas, el anillo del mapa conserva los dos extremos de la fachada; cada cierre arranca 3 cm sobre su suelo (la
+  calle baja 0,44 m a lo largo de la fachada), la fachada en línea con la esquina blanca (0,00 m) y la cumbrera 1,19 m
+  por debajo de su coronación; se pasa por la calle por delante y la casa para al que va contra cada cierre.
+  (En ese registro salen errores de guion de casas.gd, `_mat`/`_tool`/`build`: son de una casa de `_from_spec`, no de
+  esta; Sistemas y Texturas lo están mirando.)
+- `zfight solo=real_ladrillo` (20:23, con los anchos corregidos): 0 exactos, 0 cercanos.
+- Sistemas: `cache_casas_check.py` OK con `real_13` como obra (3584 mallas, 4145 casas, 0 sin resolver).
+- Texturas: avisado; de `real_13` no cuelga nada suyo.
+- Fotos: `guion/fotos/calle_real/ladrillo_13_hoja.jpg` (antes y ahora con la misma cámara, de frente, ventanas,
+  cierres, desde el norte, umbral y acera), rehecha a las 20:26 con los anchos corregidos.
+- El cruce (`real_cruce.gd`) lee el anillo de esta casa: al volver el anillo al del Catastro pone unos 0,3 m más de
+  ladrillo delante de ella; los «169 m²» de su prueba pueden haber cambiado (no he repetido `realcruce`; en la foto
+  «umbral y acera» el suelo llega a la pared).
+
+### Retoques tras verla en el juego
+
+- El ladrillo salía naranja: tono `Color(1.18, 1.25, 1.33)` sobre `brick_wall_003` (subir el azul quita el naranja).
+- El umbral salía de ladrillo (la jamba de abajo del hueco): ahora cada hueco baja hasta el pie del muro y lo rellena
+  un bloque de hormigón hasta la calle.
+- Anchos y alturas (ver «Medidas»): cierres apaisados y machones estrechos, ventanas con sus propias medidas
+  (`WINDOWS`) y en tres hojas, persianas a 0,55 · 0,75 · 0,88.
+
+### Archivos
+
+- `godot/scripts/real_ladrillo.gd`; world.gd (`RealLadrilloS`, `real_ladrillo`, `_build_real_ladrillo`); selftest.gd
+  (`_real_ladrillo_checks`, modo `--realladrillo`).
+- Scratchpad `real/`: `real_ladrillo_v1.gd`, `_v2.gd`, `prueba_ladrillo.gd.txt`, `enganche_ladrillo.py` (`quita`
+  desengancha y devuelve la línea vieja), `r13_antes.jpg` (la casa provisional, seis vistas).
+
+## Elemento 14: la droguería «Garra», `real_15` (`godot/scripts/real_garra.gd` y `real_garra_dentro.gd`)
+
+Luis, 30/11/2026: «Vamos ahora con la droguería que la llamaremos Garra» y, ya en marcha, «Que se pueda entrar.
+Tiene foto 360 del interior». **El nombre real de la tienda no se usa nunca** (ni su rotulación).
+
+**Estado: APROBADA por Luis el 30/11/2026**, con su rótulo, su horario, su interior (mostrador y carteles incluidos)
+y el azafrán. A mis seis preguntas (visto bueno, rótulo, horario, carteles y mostrador, azafrán, dependienta o venta)
+respondió: «1. Si 2. Si 3. Si 4. Si 5 si 6. Una dependienta con gafas y bata blanca. Que se llame Lucía Garra. Que te venda utensilios de droguería como si fuese dependienta militar de una tienda de armas.»
+**La dependienta Lucía Garra y su venta son de Sistemas** (avisado el 30/11 con esas palabras; le he ofrecido
+construir en el decorado el expositor que necesite cuando sepa qué artículos vende).
+**Lucía Garra, hecha por Sistemas el 30/11** (`lucia.gd`, prueba `lucia` 4/4): tras el mostrador (`clerk_spot`) con la
+tienda abierta, de paseo por `paseos.gd` con ella cerrada; en Golismeo siempre. Sin venta todavía (Luis: los objetos se
+meterán según vayan saliendo); diez charlas en tono de armería, fila de Agenda y ficha en relaciones, de Sistemas.
+
+### Qué es (Street View de noviembre de 2024 y la foto 360 del interior, de julio de 2022)
+
+- Casa de dos plantas entre la de ladrillo (`real_13`, al sur) y la alta de piedra y ladrillo (`real_17`, al norte).
+  Fachada de 6,16 m, de (-76,22; -32,89) a (-75,30; -38,98).
+- Abajo: dos machones chapados en piedra clara en los extremos; entre ellos, un escaparate a la calle a cada lado,
+  sobre zócalo de la misma piedra, y en medio un **hueco** de 3,2 m de ancho y 1,6 de fondo, acristalado por los dos
+  lados, con **cuatro puertas de cristal** en marcos blancos al fondo. Suelo marrón pulido.
+- Un **toldo** beis sobre todo el frente; encima, un **rótulo verde** largo con letras blancas; entre los dos balcones,
+  una **banderola** verde perpendicular a la pared (nombre arriba, y en vertical PERFUMERÍA por una cara y DROGUERÍA
+  por la otra, en amarillo pálido).
+- Arriba: revoco ocre, dos balconeras blancas con recercado de orejas y clave, balcones bajos de hierro negro,
+  cornisa con dentículos y teja. El tejado va a cuatro aguas por el sur y muere contra la casa alta por el norte
+  (sin hastiales).
+- Dentro (foto 360): autoservicio mucho mayor que la fachada. Suelo de baldosa gris clara, paredes amarillo pálido,
+  estantería crema todo alrededor bajo una **banda verde oscuro** con género encima, tiras amarillas de precios,
+  góndolas bajas en el centro con pilas de botes en las cabeceras, un **lucernario** (pozo en el techo con una banda
+  de ventanas) con dos lámparas colgantes, **dos columnas** redondas chapadas, carteles amarillos colgados con el
+  nombre de la sección («PRODUCTOS LIMPIEZA») y, hacia la entrada, la perfumería con mueble negro.
+
+### Cómo está hecho
+
+- `real_garra.gd` (kit `obra.gd`), sobre su casa del mapa; `real_15` pasa a `["obra"]` en `casas_calles.gd` (la línea
+  vieja de Texturas, en las notas compartidas: `real_15_antes_de_pretil.md`).
+- **El hueco se mira, no se pisa.** `world.gd` pone un muro de colisión por el contorno de cada manzana
+  (`MapData.outlines`, horneado) y ese contorno pasa por la línea de fachada: abrirlo exigiría tocar el horneado.
+  Como el del banco (`_hueco`). Sólidos: el anillo entero.
+- Se entra por la **flecha verde** delante de la boca (`entradas.gd`, bloque insertado en `shops()`): `door` está a
+  0,6 m de la fachada y la flecha queda un paso más afuera, fuera del toldo. Sistemas ha puesto `set_garra` en
+  `loc.gd` y su entrada en `SET_WORDS`.
+- El suelo del hueco cae con la calle (0,31 m de un extremo al otro de la boca: el relieve del juego va x2,5); cada
+  zócalo arranca de su suelo. El real es llano con dos peldaños en su lado norte.
+- Tras las puertas, un cuarto somero (0,9 m) con la banda verde y baldas de género: lo que se ve de la tienda desde
+  la calle. Se atenúa al cerrar (material `interior`).
+- **Horario (mío, confirmado por Luis el 30/11):** L-V 9:30-14:00 y 17:00-20:30, S 9:30-14:00, D cerrado (la ficha real solo deja ver
+  que abre a las 9:30). Abierto: toldo fuera, tienda encendida, cartel ABIERTO. Cerrado: toldo recogido en su cofre,
+  tienda a oscuras, CERRADO. En Modo Golismeo, siempre abierta.
+- Rótulos (lectura mía, confirmada por Luis el 30/11): «Droguería GARRA Perfumería» en el largo; banderola con GARRA y
+  PERFUMERÍA / DROGUERÍA en vertical.
+- Medidas (`const` del guion): machones 0,48 y 0,55; boca 1,35-4,55; cabeza del escaparate 2,55; toldo de 2,98 a
+  2,62 con 1,25 de vuelo (su borde más bajo queda 2,12 m sobre el punto más alto de la calle); rótulo 3,08-3,70;
+  suelo de balcones 4,25; cabeza de balconeras 6,05; coronación 7,10 (queda 0,20 m por debajo de la coronación de la
+  casa de ladrillo en el mundo: la calle baja).
+- `real_garra_dentro.gd`: decorado aparte en (2150, 200), a 206 m de cualquier calle y 450 m del decorado más cercano
+  (elegido con un barrido del mapa: calles, árboles, campos y los demás `INSIDE`). 12 x 13 m, techo a 3 m, lucernario
+  de 4 x 4 m que sube 1,9 m. Mostrador con caja junto a la puerta, a la derecha según entras, y detrás, en la pared
+  de la fachada, el mueble de la perfumería (**la posición del mostrador es lectura mía**: la foto no lo enseña).
+  12 tramos de estantería, unas 2200 cosas en las baldas (cajas y botes lisos, sin marca). Carteles: «PRODUCTOS
+  LIMPIEZA» (el real), «HOGAR Y MENAJE», «HIGIENE PERSONAL» y «PERFUMERÍA» (míos).
+  Deja `clerk_spot`/`clerk_h` (tras el mostrador) y `client_spot`/`client_h`. **Sin figura y sin venta** (personajes
+  y sistemas son de Luis y de Sistemas).
+- Azafrán: **puesto** (sí de Luis, 30/11). Flor escondida `"id": "garra"` en `game.flowers`, encima de la banda verde,
+  en el rincón del fondo a la izquierda, entre dos cajas de género (`_saffron`, `saffron_spot`); `_keep` deja libre
+  ese extremo del remate sin cambiar el resto del género. Se coge al pasar por debajo (a 0,82 m andando).
+  Foto: `guion/fotos/calle_real/garra_14_azafran.jpg`.
+
+### Pruebas (30/11)
+
+- `realgarra` 8/8 (22:33, con el azafrán; 7/7 a las 22:13): hecha a mano y su casa en `["obra"]`, 408 piezas; en la calle y unida a la casa de
+  ladrillo; la fachada para al que va contra ella en cinco sitios, el hueco también, y el sitio de la flecha se
+  alcanza; horario y toldo, y `dentro.open` con él; el interior es un decorado aparte, cerrado, con suelo a nivel y
+  con flecha; dentro se anda de la puerta al mostrador y el mostrador para; y **por la flecha, con `apartes.gd`
+  encendido como en el juego**: desde la calle el interior está oculto, en la flecha Acción te mete, el decorado
+  aparece con su suelo (0,000 m) y sus paredes, y la flecha de dentro te saca delante de la boca.
+  (A las 21:29 falló una vez «suelo a nivel»: coincidió con el `apartes.gd` nuevo de Sistemas, que oculta los
+  interiores cuando estás fuera; apagado en el self-test, a las 22:01 da 0,000 m.)
+- `zfight solo=real_garra` (escanea los dos guiones): 0 exactos. Antes de los retoques, 1,43 m2 exactos: paneles
+  «interior» a ras de postes y techo, forjado del balcón a ras del recercado, suelos de escaparate a ras del zócalo.
+- Fotos: `guion/fotos/calle_real/garra_14_hoja.jpg` (antes y ahora con la misma cámara, de cerca, el hueco, desde
+  el sur, cerrada de noche) y `garra_14_dentro_hoja.jpg` (seis vistas del interior).
+- Texturas: avisada; de `real_15` no cuelga nada suyo; horneó tres veces después y el anillo no se movió.
+  Sistemas: avisado (obra, flecha, `set_garra`); su `cache_casas_check.py` con `real_15` como obra: **CACHE CASAS OK** (22:20; 3613 mallas, 4180 casas). El decorado no pide `aceras-suelos escribe`.
+
+### Cabos sueltos de antes (no son de este elemento)
+
+- La rendija de `ring_walls` en `real_gris.gd`, sin mirar.
+- `realcruce` no se ha vuelto a pasar desde que el anillo de `real_13` se movió hacia atrás.
+
+### Lecciones
+
+- Un entrante en una fachada no se puede pisar sin rehornear: el muro de manzana va por el contorno. Mirarlo antes
+  de prometer un hueco transitable.
+- La foto 360 de Google tarda unos 30 s en afinarse en el panel; antes sale borrosa. Leerla con `fov` de 45.
+- Las cámaras de `vistas=` van a `MapData.height` + h, no al suelo del decorado: para un interior hay que sumar
+  `level - height` (se saca del `relief` de map.json; ver `real/vistas_dentro.txt` del borrador).
+- En un heredoc de Git Bash, `\\` se queda en una sola barra: un `\\n` dentro del texto de un parche acabó como salto de
+  línea real en un `.gd` (cadena partida, error de análisis durante un minuto). Los parches con barras, con Write.
+- La auditoría de z-fighting cuenta también caras coplanares que se dan la espalda: separar siempre 12 mm.
+
+### Archivos
+
+- `godot/scripts/real_garra.gd`, `godot/scripts/real_garra_dentro.gd`.
+- Inserciones: `world.gd` (`RealGarraS`, `real_garra`, `_build_real_garra`, paso de la lista), `selftest.gd`
+  (`_real_garra_checks`, modo `--realgarra`), `entradas.gd` (`shops()`), `casas_calles.gd` (línea de `real_15`).
+
+## Elemento 15: la casa alta del portón, `real_17` (`godot/scripts/real_porton.gd`)
+
+**Estado: APROBADA por Luis el 30/11/2026.** A mis cinco preguntas (visto bueno, azulejo, balcones, rampa, azafrán)
+respondió: «1. Visto bueno. 2. Trata de reproducir la imagen de la virgen que hay, adjunto foto. 3. Vale así. 4. así está bien. 5. Sin azafrán»
+Queda: balcones como están, rampa como está (solo dibujada), **sin azafrán**, y el azulejo rehecho según su foto.
+
+### Qué es (Street View de noviembre de 2024, borroso en el panel: vale para la composición, no para el detalle)
+
+- Casa de tres plantas (Catastro: 1969) entre la droguería «Garra» (`real_15`, al sur) y la casa de esquina con la
+  Palma (`real_19`, al norte). Fachada de 7,30 m, de (-75,30; -38,98) a (-74,34; -46,22). Más alta que sus dos vecinas.
+- Abajo: lajas irregulares de arenisca con llaga ancha y clara. Al sur, una puerta estrecha con cortina lisa verde
+  oliva; hacia el norte, un portón ancho de hierro negro y cristal esmerilado, de cuatro hojas dibujadas en
+  rectángulos. Encima, una repisa de hormigón claro de lado a lado.
+- Arriba, dos plantas de ladrillo fino y pálido, de llaga horizontal rehundida, en dos partes:
+  - al norte, una **torre** de ladrillo en la línea de fachada, con una ventana por planta (persiana blanca, una
+    barandilla baja de hierro negro sobre una repisa de ladrillo delante del pie) y, entre las dos, un **azulejo** en su marco de ladrillo, con un farol encima;
+  - al sur, la pared retranqueada 0,30 m y un **balcón corrido** por planta, con barandilla de hierro y una
+    balconera con persiana blanca; una losa de hormigón hace de visera sobre el de arriba.
+- Teja encima, a cuatro aguas (sin hastiales); las medianeras lisas asoman sobre los vecinos.
+
+### Cómo está hecho
+
+- `real_porton.gd` (kit `obra.gd`), con el molde de la casa de ladrillo (`real_ladrillo.gd`); `real_17` pasa a
+  `["obra"]` en `casas_calles.gd` (la línea vieja de Texturas, en las notas compartidas: `real_17_antes_de_pretil.md`).
+- La calle cae 0,54 m a lo largo del frente (relieve del juego x2,5). La puerta y el portón arrancan cada uno de su
+  suelo: la puerta, un escalón de 0,10 m; el portón, umbral a ras del punto más alto y una **rampa** de 0,5 m hasta
+  la calle (solo dibujada: sin colisión ni deck). Las cabezas van a nivel (2,62 y 2,75).
+- Medidas (`const`): puerta 0,95-2,05; portón 3,20-6,35; repisa a 3,15 (queda 2,92 m sobre la calle en su punto más
+  alto); la torre empieza en x = 4,20; plantas a 3,40 y 6,25; balcones con 0,75 de vuelo y barandilla de 0,95;
+  ventanas de la torre 1,70 x 1,60 con barandilla de 0,45 sobre repisa de 0,14 de vuelo; coronación 9,30 (0,77 m por encima de la cumbrera de
+  «Garra», cuyo tejado muere contra esta pared).
+- El **azulejo** (Luis, con una foto suya: «Trata de reproducir la imagen de la virgen que hay»): nueve baldosas
+  pintadas, 0,70 x 0,70 m, con nuestro propio dibujo de lo que enseña la foto: la Virgen de manto azul en una gloria
+  dorada entre nubes, un pastor arrodillado con su cayado, su perro y sus ovejas, una iglesia en un cerro, y cenefa
+  azul y amarilla. Lo pinta `tools/calle_real/azulejo.py` (formas planas con PIL, sin foto dentro) en
+  `godot/assets/calle_real/azulejo_porton.png` (512 x 512); `real_porton.gd` lo carga con `Parts.texture`.
+  Alrededor, un margen de barro liso y un **marco de ladrillo con dientes** por los cuatro lados (el mismo ladrillo de la pared); encima, un
+  **farol de hierro** colgado de su brazo (no da luz). La foto de Luis se queda fuera del proyecto.
+- Las **barandillas de las ventanas de la torre** (Luis, 30/11, con una captura nítida de la casa y las dos
+  rodeadas en rojo: «De la ventana, también son negras sus barandillas»): fuera la celosía blanca y azul que leí del Street View
+  borroso. Cada ventana lleva una repisa del ladrillo de la pared sobre una fila de dientes y, de pie en su borde,
+  una barandilla de pletina negra de 0,45 m dibujada en rectángulos (uno alto, uno corto enlazado a media altura, y
+  así seguido), con sus retornos a la pared. `_ventana` en `real_porton.gd` (`WRAIL`, `LEDGE`).
+- **Ajustada a esa captura (Luis, 1/12: «Si, ajustala»):**
+  - el bajo, de **lajas** de arenisca (antes mampostería) y las plantas altas de **ladrillo fino y pálido** con la
+    llaga horizontal rehundida (antes naranja y gordo). Ninguna textura de la biblioteca se parecía: las pinta
+    `tools/calle_real/texturas_porton.py` (numpy + PIL) en `godot/assets/calle_real/lajas_porton.png` (2,0 m),
+    `ladrillo_porton.png` (0,72 m: 3 ladrillos x 12 hiladas) y `sardinel_porton.png`. En `real_porton.gd`,
+    `_painted(path, metres)` hace el material (triplanar local como `Tex.mat`, con mipmaps generados al cargar);
+  - una hilada a **sardinel** al pie de la torre, sobre la repisa (`_sardinel`: caja + quad con sus UV);
+  - el **portón** dibujado en rectángulos: en cada hoja, dos rectángulos altos de pletina, uno más arriba que el
+    otro, enlazados abajo (fuera los rombos y los barrotes); el panel de hierro del pie baja a 0,30 m;
+  - la **cortina** de la puerta, lisa, verde oliva;
+  - una **cenefa de rectángulos** bajo el pasamanos de los dos balcones;
+  - un **toldo recogido** sobre cada balcón (`_toldo`: rollo y faldón a rayas crema y tostado, con ondas).
+  - **Sin hacer:** los sardineles sobre las ventanas (no caben: entre la ventana de abajo y la de arriba están
+    el azulejo, su marco y el farol); los machones de ladrillo del borde sur de los balcones; el portón sigue de
+    cuatro hojas iguales (en la captura parecen cinco paños desiguales, no lo distingo bien).
+- Materiales: texturas propias pintadas por código (arriba); la medianera, `painted_plaster_wall`.
+- Es una casa, no un negocio: sin rótulo, sin nombre, sin horario, sin interior, sin flecha. Sólidos: el anillo entero.
+- **Lecturas mías, no comprobadas** (Street View borroso): la pared de los balcones retranqueada 0,30 m con las losas
+  voladas 0,75 m (desde el norte parecían terrazas metidas, desde el sur balcones volados); la cortina de la puerta
+  (lo que leía la línea de Texturas); y el tejado de teja a cuatro aguas.
+- La **rampa** del portón es solo dibujo: llega a unos 0,3 m de alto en su extremo norte y quien pase pegado al portón
+  mete los pies en ella. **Luis, 30/11: «así está bien»: se queda como está.**
+  Sistemas (por los pies) prefiere: 1) umbral con escalón metido en el hueco, sin pisar la acera; 2) si Luis quiere
+  rampa, con un deck en pendiente y aviso para `aceras-suelos`; 3) acortarla no arregla nada. Manda lo que diga Luis.
+- Azafrán: **no** (Luis, 30/11: «Sin azafrán»).
+- El tejado se ha dejado de teja a cuatro aguas como lo tenía Texturas: la vista de satélite sale negra en el panel
+  y desde la calle no se ve.
+
+### Pruebas (30/11)
+
+- `realporton` tras ajustarla a la captura: REALPORTON OK, 3 de 3 (1/12, 00:15)
+- `zfight solo=real_porton` tras ajustarla: 0 exactos, 0,00 m2 cercanos (1/12, 00:17)
+- Fotos del ajuste (antes y ahora con la misma cámara): `guion/fotos/calle_real/porton_15_captura.jpg`.
+- `realporton` con las barandillas negras: REALPORTON OK, 3 de 3 (30/11, 23:45)
+- `zfight solo=real_porton` con las barandillas negras: 0 exactos, 0,00 m2 cercanos (30/11, 23:47)
+- Fotos de las barandillas: `guion/fotos/calle_real/porton_15_barandilla.jpg`.
+- `realporton` tras el azulejo nuevo: REALPORTON OK, 3 de 3 (30/11, 23:26; y otra vez a las 23:36 con el marco ya de ladrillo)
+- `zfight solo=real_porton` tras el azulejo nuevo: 0 exactos, 0,00 m2 cercanos (30/11, 23:27)
+- Antes, `realporton`: 3/3 a las 22:52 (hecha a mano y su casa en `["obra"]`, 423 piezas; en la calle, unida a «Garra» a 0,00 m y 0,77 m por encima de su cumbrera, repisa a 2,92 m; la fachada para en cinco sitios y se pasa andando por delante, junto a la rampa). Después se agrandaron las ventanas de la torre y se rehízo el azulejo por capas; tras ese retoque solo se pasó `zfight` (0 errores de script).
+- `zfight solo=real_porton`: 0 exactos y 0,00 m2 cercanos a las 22:59 (antes del retoque, 1,07 m2 exactos: los alféizares a ras del pie de su hueco, y tapas de cajas a ras de la azotea).
+- Fotos del azulejo nuevo: `guion/fotos/calle_real/porton_15_azulejo.jpg` (la hoja de abajo enseña el azulejo viejo).
+- Fotos: `guion/fotos/calle_real/porton_15_hoja.jpg` (antes y ahora con la misma cámara, desde el sur y el norte,
+  de cerca, hacia arriba, el azulejo, desde lo alto).
+- Texturas: avisada, adelante («Nada mío depende de él»); horneó la Pinta dos veces después y el anillo no se movió.
+  Sistemas: su `cache_casas_check.py` con `real_17` como obra da **OK** (3634 mallas, 4198 casas).
+
+### Archivos
+
+- `godot/scripts/real_porton.gd`, `tools/calle_real/azulejo.py`, `tools/calle_real/texturas_porton.py`,
+  `godot/assets/calle_real/` (`azulejo_porton.png`, `lajas_porton.png`, `ladrillo_porton.png`, `sardinel_porton.png`).
+- Inserciones: `world.gd` (`RealPortonS`, `real_porton`, `_build_real_porton`, paso de la lista), `selftest.gd`
+  (`_real_porton_checks`, modo `--realporton`), `casas_calles.gd` (línea de `real_17`).
+
+## Elemento 16: la casa de la esquina con la Palma, `real_19` (`godot/scripts/real_palma.gd`)
+
+**Estado: APROBADA por Luis el 1/12/2026.** Es la última del lado oeste. A mis cinco preguntas (visto bueno, ventanas
+bajas de la Palma, azafrán, macetón, la casa del portón ajustada) respondió: «1. Visto bueno. 2. Así está bien. 3. Sin azafrán. 4. Si, los Macetónes deberían estar en la calle, que se puedan atropeyar como los contenedores. 5. Así perfecto.»
+Queda: ventanas de la Palma como están, **sin azafrán**, y los macetones como mobiliario de calle que se pueda
+atropellar, igual que los contenedores (hace falta un tipo nuevo en `props.gd`, que es de Sistemas: pedido).
+La casa del portón ajustada a su captura (elemento 15) también queda aprobada: «Así perfecto».
+
+### Qué es (seis capturas de Street View de noviembre de 2024 que mandó Luis el 1/12; se quedan fuera del proyecto)
+
+- Dos plantas bajo azotea: revoco color arena despiezado en paneles entre bandas claras y lisas, zócalo de cemento
+  gris, cornisa moldurada corrida y peto encima.
+- Tres frentes: Calle Real (dos ventanas con reja abajo, dos con persiana y barandilla baja arriba), un chaflán corto
+  y Calle de la Palma (lo mismo, dos y dos).
+- En el chaflán, el portón de dos hojas de madera oscura labrada, con llamadores y tiradores de latón y un montante
+  con reja; encima, un mirador cerrado que vuela sobre su losa, más ancho que el chaflán, con ventana y barandilla
+  de hexágonos al frente y una ventanita estrecha con su barandilla en cada costado; sobre cada esquina del
+  mirador, un machón con pináculo, y otros dos machones con pináculo en los dos extremos del peto (junto a la
+  casa del portón y junto al estanco). Las persianas son beis claro; la del mirador, rosada.
+- Es una casa, no un negocio: sin rótulo, sin horario, sin número. No se entra. Sin personajes. Sin luces.
+
+### Cómo está hecho
+
+- Marco: origen en `PA` (el extremo norte de la casa del portón), +x a lo largo del frente de la Calle Real, +z
+  hacia fuera. `level` = la calle delante del chaflán + 0,12 (el umbral del portón, un escalón sobre ella).
+- **La calle cae 1,33 m alrededor de la casa** (relieve del juego): el zócalo tiene la coronación a nivel (0,70) y
+  por eso queda bajo en el extremo sur de la Calle Real (0,21 m) y alto al final de la Palma (1,5 m).
+- Paredes: `masonry` con `main` = banda clara y `other` = revoco arena; los paneles los da `_despiece` (corta en los
+  bordes de lo que se deja liso -huecos crecidos 0,16, banda de forjado, cornisa- y parte los tramos de más de
+  1,0 m de ancho o 1,15 m de alto; cada celda se encoge 0,035, así que las bandas miden 0,07).
+  Los dos materiales son `painted_plaster_wall` teñido (probé `white_rough_plaster` para el arena: manchaba).
+- **Lección: `masonry` con muchos paneles deja poros.** Une cada fila en tramos propios, así que dos filas
+  vecinas no comparten vértices y en cada esquina de panel se ve un punto de cielo (la pared es hueca). `zfight`
+  no lo ve. Arreglo en `_muro`: una segunda pared lisa 14 mm detrás (`masonry` sin paneles en un marco
+  desplazado, con los huecos crecidos 2 cm para que sus jambas no coincidan con las de delante).
+  La línea de puntos que queda sobre la banda de forjado es del trazo de contorno del juego, no un poro.
+- Molduras que doblan las esquinas a inglete: `_fuera` (línea desplazada) y `_franja` (tira con cara, tapa, fondo
+  y testas): zócalo (roto en el portón), banda de forjado (en el mirador es el canto de su losa, con un labio más
+  grueso), cornisa en dos escalones, albardilla del peto y su trasdós.
+- Mirador: frente paralelo al chaflán, 0,70 m fuera y 0,25 m más ancho por cada lado; costados perpendiculares
+  hasta las dos paredes (`_p1`, `_p2`). No lleva sólido (está por encima de las cabezas: 3,27 m libres).
+- Ventanas: `_hueco` (cristal, carpintería, persiana con lamas anchas), `_reja` (alféizar rojo fino y `grille`),
+  `_balconcillo` (alféizar moldurado sobre ménsula, más ancho que la ventana, y `_baranda` de hexágonos altos
+  entre barrotes, que es como se leen los óvalos de las capturas; las ventanitas del mirador, barrotes bajo una
+  cenefa de cuadritos).
+- Portón: `_porton` (escalón de piedra, marco, dos hojas con cuatro cuarterones cada una, latón, montante con
+  reja ante cristal oscuro).
+- Arriba: tapa plana a la altura de la cornisa sobre todo el anillo y, tras el peto, un faldón bajo de teja a lo
+  largo de los tres frentes (su cumbrera queda bajo la albardilla: desde la calle no se ve). **Lectura mía**: en
+  ninguna captura se ve qué hay detrás del peto.
+- Medianeras: `ring_walls` sobre el anillo entero, con postes en las esquinas entrantes. Sólidos: prismas convexos
+  del anillo, de -2 al peto.
+- Materiales propios: ninguno nuevo (todo de la biblioteca o colores planos).
+
+### Sin hacer o dudoso
+
+- El lado de la Palma queda resuelto con las capturas: dos lo tienen tapado por una furgoneta y las otras dos lo
+  enseñan. Son dos ventanas con reja abajo y dos con barandilla arriba, un machón en medio del peto y otro con
+  pináculo al final. El frente real mide unos 7,3 m y el del juego 9,7: las ventanas van repartidas en
+  proporción (a 3,4 y 7,2 m del chaflán).
+- **Las ventanas bajas de la Palma quedan altas** (alféizar a 1,49 y 1,73 m de su acera) porque el suelo de la
+  casa es uno y la calle cae: dicho a Luis, por si las quiere escalonadas.
+- Entre esta casa y el estanco (`palma_1`, de Texturas) hay una rendija por la que se ve el cielo: ya estaba
+  antes (se ve igual en las fotos de antes). No es mía; avisado a Texturas.
+- La placa del número (no hay números en el juego), la placa del nombre de la calle, las señales y el espejo
+  (los que ya había en esa esquina siguen ahí: no son míos).
+- **El macetón** (Luis, 1/12: «los Macetónes deberían estar en la calle, que se puedan atropeyar como los
+  contenedores»): Sistemas hizo el tipo `"maceton"` en `props.gd` (variantes 0 y 1) y `real_palma.gd` lo pone con
+  `W.extra_props.append(["maceton", spot(4.15, 1.0), 0.0, 0])`: a 1 m de la fachada de la Calle Real, entre sus
+  dos ventanas, donde está en la captura. Solo tengo prueba de ese; más, donde Luis diga.
+  `realpalma` tras ponerlo: REALPALMA OK, 3 de 3, 0 SCRIPT ERROR (1/12, 01:46)
+- Azafrán: Luis dijo que no («Sin azafrán»).
+
+### Pruebas (1/12)
+
+- `realpalma`: REALPALMA OK, 3 de 3, 0 SCRIPT ERROR (1/12, 01:02)
+- `zfight solo=real_palma`: 0 exactos, 0 cercanos (1/12, 01:05)
+- Fotos (antes / ahora / detalles): `guion/fotos/calle_real/esquina_palma_16.jpg`.
+- Texturas y Sistemas dieron el adelante antes de enganchar; avisados al enganchar. `cache_casas_check.py`
+  (Sistemas, 1/12, repetido con todo quieto, 01:09-01:12): OK con `real_19` en obra.
+
+### Archivos
+
+- `godot/scripts/real_palma.gd`; enganche en `world.gd` (`RealPalmaS`, `real_palma`, `_build_real_palma`),
+  `casas_calles.gd` (`real_19` -> `["obra"]`; la línea vieja, en las notas compartidas,
+  `real_19_antes_de_pretil.md`) y `selftest.gd` (`_real_palma_checks`, modo `--realpalma`).
+
+## El estanco de la Palma, `palma_1` (`godot/scripts/palma_estanco.gd`)
+
+**Estado: la fachada, APROBADA por Luis el 1/12/2026:** «Visto bueno así está bien, tan solo necesita la flecha y el interior, que vendan tabaco. NPC: La Estanquera, mediana edad, rubia rizada. Comentarios genéricos de dependienta de estanco de momento. Foto de Tomasa Malvora tachada (prohibido su paso) en la pared, que se vea bien.»
+Mi lectura de «así está bien» (no contestó una por una a mis ocho preguntas): quedan como están el horario, el
+tejado a cuatro aguas, sin farola y la franja bajo el vuelo sin tocar; el azafrán no tuvo un sí, así que no se
+pone. Lo que pide de más: flecha e interior (míos), la venta de tabaco y «La Estanquera» (de Sistemas) y la foto
+tachada de Tomasa Malvora en la pared (mía, dentro del decorado). No es de la Calle Real: es la casa siguiente a
+la de la esquina, ya en la Calle de la Palma. Luis lo pidió antes de pasar al lado este: «Antes de seguir con el otro lado de la calle real me gustaría tratar el Estanco (calle Palma 1), ya que la que tenemos actualmente no está muy bien.»
+Y al verlo en marcha: «En vez de "TABACOS" que ponga "ESTANCO"» (hecho: tablero y banderín dicen ESTANCO).
+
+### Qué es (tres capturas de Street View que mandó Luis el 1/12; se quedan fuera del proyecto)
+
+- Tres plantas de revoco blanco. **La planta baja está en línea con la pared de la casa de la esquina** y las dos
+  de arriba vuelan 0,59 m sobre la acera, salvo una tira de 0,6 m en cada extremo. El borde «de fachada» que da el
+  mapa (7,01 m) es ese vuelo, no la planta baja: la línea vieja de Texturas levantaba solo ese borde desde el suelo,
+  y por eso quedaba adelantada y con una rendija junto a `real_19`.
+- Arriba: dos ventanas anchas por planta, carpintería de madera ocre y persianas enrollables (las del primero
+  bajadas, las del segundo a medias); el alero de teja corre por lo alto del vuelo.
+- Abajo, a la izquierda (3,85 m): aplacado de piedra crema, la puerta de la tienda con su cortina de canutillos y
+  su montante, el escaparate, contraventanas de lamas de madera (plegadas a los lados cuando abre, cruzadas sobre
+  los dos huecos cuando cierra), un tablero marrón con ESTANCO encima y un banderín en el extremo de la casa de la
+  esquina. A la derecha, pared blanca: dos aparatos de aire bajo el vuelo, una rejilla, la puerta de la casa (madera
+  con clavos y montante), una caja de contador. Otro aparato en la tira izquierda, arriba.
+- **Negocio con horario** (`HOURS`, mío; Luis lo vio y dijo «así está bien»): lunes a viernes 9:00–14:00 y 17:00–20:30, sábados
+  9:00–14:00, domingos cerrado. Lo enseña con las contraventanas (`set_open`, `_process` como la droguería).
+  Siempre abierto en Modo Golismeo. Sin luces en la fachada. **Se entra** por la flecha verde ante la puerta de la
+  tienda (ver «El interior» más abajo).
+
+### Cómo está hecho
+
+- Marco: origen en `PA` (= el `PD` de `real_palma.gd`), +x por la línea de la planta baja hasta `PE`, +z hacia la
+  calle. `level` = la calle + 0,12. La calle ahí es llana.
+- El contorno de la planta baja es el anillo del mapa menos las dos esquinas del vuelo (`JA`, `JB`); el vuelo se
+  mide del propio anillo (`_j0`, `_j1`, `jet_out`). `fits` comprueba que el anillo sigue teniendo los seis puntos
+  (`PA`, `PE`, `JA`, `JB`, `NA`, `NB`): si un horneado los mueve, la prueba lo dice. Texturas lo sabe y no le pasa
+  `alinea.py` a `palma_1`.
+- Piedra: `masonry` con las losas como paneles (hiladas de 0,61 a matajunta, juntas de 12 mm) y la pared lisa de
+  detrás contra los poros (`_pared`, la lección del elemento 16).
+- Los dos aspectos de la tienda son dos nodos hijos (`_abierto`, `_cerrado`) hechos tras `_commit()` con
+  `_aparte`; el escaparate lleva un material propio que se enciende al abrir.
+- Rótulos: la palabra con `_text` y una marca mía (un rombo marrón sobre un cuadrado dorado: una hoja). **No es el
+  logotipo real de los estancos.**
+- Tejado: un faldón de teja a cuatro aguas con el alero sobre el vuelo y, detrás, tapa plana. **Lectura mía**: en
+  las capturas la medianera del lado de la casa de la esquina sube en pendiente con su teja; la regla de Luis del
+  30/11 (sin hastiales en pendiente si no los pide) lo deja para que lo pida. Preguntado.
+- Medianeras con `ring_walls` y postes en las esquinas entrantes; sólidos: prismas convexos del contorno de la planta
+  baja (sin las esquinas que caen en línea recta, que estorban al partir en convexos).
+
+### Lo que NO cambia: la franja bajo el vuelo sigue sin pisarse
+
+`world.gd` levanta al principio (`_buildings`) un muro de colisión alrededor de cada manzana con los contornos
+horneados (`MapData.outlines`), y el de esta manzana sigue la línea del vuelo. Un lugar hecho a mano no puede liberar
+suelo dentro de su anillo: se construye después. La colisión no cambia, **pero lo que se ve sí**: antes uno se
+paraba contra una pared que se veía (la casa vieja estaba levantada en esa línea); ahora se para en el aire, bajo
+el vuelo, a 0,64 m de la pared de la planta baja y de sus dos puertas. Liberar esa franja pide hornear de nuevo el
+contorno de la manzana (`tools/bake_godot.py`, «collision: outline of every block»). Preguntado a Luis; dicho a
+Sistemas y a Texturas; sin hacer.
+
+### El interior (`godot/scripts/palma_estanco_dentro.gd`), hecho el 1/12/2026; **APROBADO el 1/12/2026, sin azafrán**
+
+Luis, al verlo: «1. Visto bueno 2. Cartel perfecto 3. Sin azafrán 4. Vale, pero adelanta un poco la posición del tabaco, está justo encima de la estanquera y clippea el mostrador y su cara» (el 4 era seguir con el lado este de la Calle Real).
+**El tabaco, adelantado** (hecho, 04:06): `sale_spot` ya no está sobre el mostrador sino 0,3 m por delante de él y
+0,7 m a la derecha de quien compra (x = `COUNTER.position.x + 0.85`), a la altura del tablero. El paquete de
+`pickups.gd` flota a 1,02 m del suelo y mide 0,6 m de alto: sobre el mostrador (0,95 m) se metía en él y tapaba la
+cara de La Estanquera. `estanco --window`: ESTANCO OK 7 de 7 (04:06). Avisado a Sistemas. Foto:
+`guion/fotos/calle_real/estanco_tabaco.jpg`.
+
+Luis: «tan solo necesita la flecha y el interior, que vendan tabaco. NPC: La Estanquera, mediana edad, rubia rizada.
+Comentarios genéricos de dependienta de estanco de momento. Foto de Tomasa Malvora tachada (prohibido su paso) en la
+pared, que se vea bien.»
+
+- **Reparto** (como con Lucía Garra): el decorado, la flecha y el cartel con la foto son de Pretil; **«La Estanquera»
+  (`estanquera.gd`) y la venta de tabaco son de Sistemas** (hechas y enganchadas el 1/12; su aspecto lo enseña Sistemas).
+- **No hay foto del interior real: la sala es invención mía.** Decorado aparte, lejos del pueblo (`INSIDE` =
+  (-1900, 700), a 215 m de cualquier calle), 4,2 m de ancho × 6,6 m de fondo × 2,8 m de alto. Suelo de baldosa crema
+  y roja, paredes crema. La fachada por dentro, como por fuera: la puerta con su cortina de cuentas en medio y el
+  escaparate a la derecha según se entra. Al fondo, el mostrador de madera (caja, vitrina de mecheros, bandeja,
+  trampilla a la izquierda) y detrás la estantería de paquetes lisos bajo la banda «TABACO». A la izquierda, vitrina
+  de cajas de puros («PUROS»); a la derecha, cajonera con un tablero de postales lisas («SELLOS Y SOBRES»). Esas tres
+  palabras son mías. Sin marcas, sin logotipos, sin avisos sanitarios.
+- **El cartel**: en la pared del fondo, a la izquierda de la estantería y de cara a la puerta, una cartulina blanca de
+  0,94 × 1,36 m: «PROHIBIDO EL PASO» en rojo, la foto de Tomasa Malvora en un marco rojo con un aspa roja encima, y
+  «TOMASA MALVORA» debajo. La foto es una foto de carné de su propio aspecto (`tomasa.gd` `TOMASA_LOOK`, con
+  `portrait.gd`), tomada una vez al arrancar, como las de los marcadores del mapa (`_take_photo`, que no hace esperar
+  a `build()`); el visor cuelga del mundo y no del decorado (el decorado se guarda mientras estás fuera). Sin pantalla
+  (pruebas sin ventana) la cartulina se queda lisa. Si Sistemas cambia el aspecto de Tomasa, la foto cambia sola.
+- **Lo que da a los demás**: `door_out`, `out_spawn`, `out_h`, `in_door`, `in_spawn`, `open` (lo lleva `set_open` de
+  la fachada); para Sistemas `clerk_spot`/`clerk_h`, `client_spot`/`client_h` y `sale_spot` (Vector3, sobre el
+  mostrador). `HALF`, `D` y `TALL` son las medidas que lee la cámara de interiores (`entradas.gd room()`):
+  **no llamar `SHOP_W` a otra cosa** (lo hice con el escaparate y la cámara fallaba: ahora es `SHOP_WIN`).
+- **Por qué es tan honda**: `estanquera.gd` deja comprar a 2,25 m del paquete (`REACH`) y comprar va antes que salir.
+  Con la sala de 5,2 m, Acción sobre la flecha de salida compraba tabaco en vez de sacarte. Con 6,6 m y el mostrador
+  a 4,5 m, la flecha de salida y el paquete no se alcanzan (y al entrar no salta el «Comprar»).
+  **Ya no hace falta esa distancia** (Sistemas, 1/12): sobre la flecha de salida, salir gana a comprar
+  (`estanquera.can_buy` mira `entradas.exit_here()`).
+- **La Estanquera** (Sistemas, 1/12): Luis aprobó su aspecto («Me mola su aspecto») y decidió que el tabaco solo se
+  vende después del recado de Tomasa (antes no hay paquete en el mostrador y ella dice que espera el reparto porque
+  «una señora se ha llevao las cajetillas de medio pueblo»); en Modo Golismeo no se vende. `estanquera --window`
+  7 de 7 con el `sale_spot` adelantado (04:14). El decorado no cambia.
+- **La flecha de fuera**: el muro de manzana del mapa va por la línea del vuelo (0,64 m ante la pared), así que la
+  flecha no puede estar pegada a la puerta: está a 1,10 m de la pared, sobre la acera (`MapData.sunk` = -0,06), y
+  se sale a 1,25 m. `W.sin_muebles` despeja ese sitio de muebles y coches aparcados.
+- Enganche de segundo paso: `enganche_estanco2.py` (scratchpad `real/`): bloque en `entradas.gd shops()`, línea
+  `["palma_estanco", "dentro", "set_estanco"]` en `SET_WORDS`, función nueva `_palma_estanco_dentro_checks` en
+  `selftest.gd` (se llama tras `_palma_estanco_checks` en `--estanco`). `casas_calles.gd` no se toca.
+  Ojo: tras engancharlo se retocaron a mano el decorado (sala honda, `HALF`, solapes), la puerta de la flecha y el
+  texto de la prueba (`prueba_estanco_v2.py`, `_v3.py`): `quita` sigue valiendo, pero volver a enganchar con ese
+  script no reproduce el estado actual. Los originales al día: `real/palma_estanco_actual.gd`,
+  `real/palma_estanco_dentro_actual.gd`, `real/prueba_estanco_dentro.gd.txt`.
+- Margen justo: el borde de la zona de la flecha de salida queda a unos 2,34 m del paquete (`REACH` 2,25).
+  Desde el 1/12 (Sistemas) ya no depende de esa distancia: sobre la flecha de salida, Acción saca y no compra
+  (`estanquera.can_buy` mira `entradas.exit_here()`). `estanquera --window`: 6 de 6 con este interior (Sistemas).
+- En la cámara del juego, nada más entrar, el rótulo «PROHIBIDO EL PASO» queda cortado por arriba (se ve la foto
+  tachada y el nombre); a un par de pasos se ve entero. Luis: «Cartel perfecto».
+- Suelo nuevo del decorado (`MapData.decks`) en `INSIDE`: dicho a Sistemas por si toca `aceras-suelos`.
+- **Pruebas (1/12)**: `estanco --window`: ESTANCO OK, 7 de 7, 0 SCRIPT ERROR (03:00; en ventana, con la foto tomada), y otra vez sin ventana tras el retoque de solapes (03:08, 7 de 7).
+  `zfight solo=palma_estanco_dentro`: 0,00 m2 exactos (2 pares mínimos de 0,003 m2, de espaldas a la pared del fondo: no se ven), 0 cercanos (03:07).
+  Con `--window` la prueba hace además las fotos `godot/shots/estanco_*.png` (la flecha, la sala con la cámara del
+  juego y desde las esquinas, el cartel).
+- Fotos: `guion/fotos/calle_real/estanco_dentro.jpg`.
+- Azafrán: «Sin azafrán» (Luis, 1/12).
+
+### Sin hacer
+
+- La farola de brazo de la fachada (ofrecida a Luis), la placa del número, los cables.
+- Azafrán: propuesto a Luis (al pie de la puerta de la casa); no dijo que sí: sin poner.
+- Liberar la franja bajo el vuelo (pide hornear el contorno de la manzana); con ello la flecha podría arrimarse a la puerta.
+
+### Pruebas (1/12)
+
+- `estanco`: ESTANCO OK, 3 de 3, 0 SCRIPT ERROR (1/12, 02:16)
+- `zfight solo=palma_estanco`: 0 exactos, 0 cercanos (1/12, 02:18)
+- Fotos (antes / abierto / cerrado / tienda / puerta / desde la Calle Real / desde arriba / el macetón):
+  `guion/fotos/calle_real/estanco_palma.jpg`.
+- Sistemas dio el adelante antes de enganchar. A Texturas se le avisó antes, pero su mensaje estaba en cola y su
+  adelante («no veo ningún inconveniente», nada suyo depende de `palma_1`) llegó unos minutos después de
+  enganchar. `cache_casas_check.py` (Sistemas, 1/12, 02:23): OK con `palma_1` en obra; además reescribió `data/aceras_suelos.json`.
+
+### Archivos
+
+- `godot/scripts/palma_estanco.gd`; enganche en `world.gd` (`PalmaEstancoS`, `palma_estanco`,
+  `_build_palma_estanco`), `casas_calles.gd` (`palma_1` -> `["obra"]`; la línea vieja, en las notas compartidas,
+  `palma_1_antes_de_pretil.md`) y `selftest.gd` (`_palma_estanco_checks`, modo `--estanco`).
+
+## Elemento 17: la casa vieja ocre, `real_4` (`godot/scripts/real_ocre.gd`); la primera del lado ESTE
+
+Hecha el 1/12/2026; **APROBADA por Luis el 1/12 («Visto bueno, sin azafrán. Siguiente»)**. Luis: «Sí, empieza» (al lado este) y, al ver que yo la llamaba «la antigua
+perla» en la lista: «Creo que te estás confundiendo, la joya (la perla) ya está hecha, toca la casa vieja con un negocio
+debajo que tiene al lado» (era esa la que estaba haciendo: **«la antigua perla» es La Antigua Joya; esta es «la casa
+vieja»**). Mandó una captura nítida de su fachada (se queda fuera del proyecto).
+
+### Qué es
+
+Casa vieja de dos plantas al norte de La Antigua Joya, cara al oeste, 11,05 m de frente. Fuentes: la captura de Luis
+(Street View, marzo de 2013, desde el sur) y las panorámicas de marzo de 2013 «3 C. Real» (39.4683775, -3.5345051) y
+«4 C. Real» (39.4682861, -3.5345046). **En noviembre de 2024, vista desde el cruce con Teniente Infante, toda la
+fachada está envuelta en una malla negra** (obra o ruina): la he hecho como en 2013 y se lo pregunto a Luis.
+
+De norte a sur, abajo: pilar de granito oscuro (0–0,72) bajo un paño pintado de granate (0–1,05); el local, cerrado:
+un **zaguán retranqueado** 0,8 m (0,72–5,08: granito en su costado norte, suelo de pizarra; al fondo un panel gris
+con buzón, dos lunas con la persiana bajada y una puerta roja), un poste forrado de aluminio (5,08–5,58) y la luna
+grande a pie de calle (5,58–8,27) con el cartel naranja y cuatro hojas sueltas; encima, los tres tableros lisos de un
+rótulo que ya no está (1,05–8,1); pilastra de granito negro pulido (8,27–8,9) con un tablero rojo liso encima (en las
+fotos está emborronado: lo dejo sin letras); machón (8,9–9,32) y la puerta de la casa (9,32–10,56), de dos hojas de
+lamas, con una placa azul sin número encima y las dos cajas de contadores en el último machón. Moldura roja fina (a
+3,25) hasta el tablero rojo, y los cables de la calle por encima. Arriba, **tres balcones** (centros a 2,17 / 5,12 /
+8,07): huecos de 1,2 × 2,3 m con marco de piedra clara de 0,22, persianas marrones bajadas (la del sur, enrollada
+arriba, deja ver los cristales y los visillos), barandilla de hierro con greca bajo el pasamanos y aspas al pie.
+Revoco ocre manchado con desconchados claros (más al sur). Cornisa en dos escalones (7,6–7,9) y peto en paños con
+albardilla (hasta 8,53). Los dos vecinos son más altos (9,3 y 9,5): el tejado muere en ellos, sin hastiales.
+
+### Cómo se midió
+
+- A lo largo: homografía de una dimensión sobre la captura de Luis (tres balcones a igual distancia, la esquina de
+  ladrillo y el arranque de la Joya como extremos, 11,06 m de frente); las cosas de la planta baja, corrigiendo la
+  fuga de las verticales. Da los centros 2,17 / 5,12 / 8,07 (±0,3) y la planta baja de arriba (±0,15). Cuadra con
+  la panorámica «4» (la pilastra negra justo delante de la cámara, d ≈ 3,2 m).
+- El zaguán: su costado norte de granito se ve en la foto desde 0,4 hasta 2,17 m «aparentes», lo que da 0,77 m de
+  fondo; las lunas del fondo, corregidas de paralaje. La puerta roja se ve desde la panorámica del norte y en la de
+  Luis asoma un filo rojo junto al poste: está al fondo, junto al poste (su ancho, 0,78, es lo que queda).
+- Alturas: la cámara de 2013 a 2,55 m (comprobado con el forjado de La Antigua Joya, 3,35, que sale 3,26–3,3):
+  cabeza del local y de la puerta 2,4; moldura 3,25–3,37; suelo de balcones 3,65; cabeza de huecos 5,95; pie de
+  cornisa 7,6. ±0,2 m. (Mis primeras medidas, con la cámara a 2,24, salían 25 cm más bajas.)
+- **Cuatro balcones no: tres.** Una vista nítida desde «3 C. Real» (rumbo 112, 60 de campo) y la foto de Luis lo zanjan.
+
+### Qué es mío (no está en las fotos o no se copia)
+
+- Las palabras del cartel: **«LIQUIDACIÓN / POR CIERRE»** (el real dice otra cosa: no se copia). Negro sobre papel naranja,
+  dos tiras escalonadas, como el real.
+- El tablero rojo sin letras, la placa azul sin número, las hojas en blanco, el cartel verde oscuro liso de la luna.
+- El tejado tras el peto (una hilera baja de teja que no se ve desde la calle).
+- Sin negocio, sin nombre y sin horario (local cerrado en todas las fotos). No se entra. Sin personajes ni luces.
+
+### Cómo está hecho
+
+- Molde: `real_ladrillo.gd` (marco, contorno, `ring_walls`, postes de rincón, sólidos por prismas) con la coronación
+  de `real_palma.gd`. **Ojo al marco en el lado este: PA es el extremo NORTE y PB el sur** (+x hacia el sur, +z hacia
+  la calle, al oeste), para que `out = (-u.y, u.x)` mire a la calle.
+- Entrega: línea NUEVA `"real_4": ["obra"],` en `casas_calles.gd` tras la de `real_9` (como `real_1/3/5/7/9`: su ficha
+  es un diccionario en `casas.gd`, líneas 2998–3001, que se queda sin uso; copia en las notas compartidas,
+  `real_4_antes_de_pretil.md`).
+- Materiales: revoco `plastered_wall_04` teñido de ocre (sus nubes hacen de manchas); desconchados = manchas
+  irregulares (15 puntos, semilla fija) de la misma textura en crema, a 13 mm de la pared; los colores lisos por
+  hexadecimal salen chillones al sol de la tarde (rótulo, moldura, piedra): van como revocos texturizados
+  (`tablero`, `granate`, `rojo`, `piedra`).
+- Papeles sobre persianas: cada hoja arranca y acaba entre dos lamas (`s0` + múltiplos de 0,075) y su caja entra 1 cm
+  en la persiana: así no hay caras coplanares con las lamas.
+- Enganche: `enganche_ocre.py` (scratchpad `real/`; `quita` lo deshace; `script` solo vuelve a copiar el script
+  desde `real_ocre_actual.gd`). `world.gd`: `RealOcreS`, `var real_ocre`, `_build_real_ocre`, entrada «the old ochre
+  house of the Calle Real» tras el estanco. `selftest.gd`: `_real_ocre_checks`, modo `--realocre`.
+
+### Sin hacer o dudoso
+
+- **El zaguán se ve pero no se pisa**: el muro de manzana del mapa va por la línea de fachada (como la franja del
+  estanco). Liberarlo pide hornear el contorno de la manzana. Ofrecido a Luis.
+- El banco y la farola que hay delante en las fotos: ofrecidos a Luis como paso aparte; no contestó (dijo «Siguiente»): sin hacer.
+- La malla negra de 2024: se queda como en 2013 (la captura de Luis); aprobada así.
+- Observación sobre La Antigua Joya (aprobada, no se toca): en las fotos su balcón más al norte queda a unos 0,6 m
+  de esta casa; en el juego, a 2,3 m.
+- Azafrán: **sin azafrán** (Luis, 1/12).
+- El zaguán pisable (hornear): ofrecido; no contestó: se queda como está.
+
+### Pruebas (1/12)
+
+- `realocre`: REALOCRE OK, 3 de 3, 0 SCRIPT ERROR (05:09): hecha a mano (más de 700 piezas: 3 lunas, 2 puertas, 10
+  papeles, 3 balcones, 12 desconchados; `casas.gd` la deja; el contorno conserva los dos extremos); a pie de calle y
+  cara al oeste (umbral del local 0,20 m como mucho sobre la calle, que cae 0,22 m a lo largo de la fachada; escalón
+  de la puerta 0,05; unida a la Joya, 0,00 m; su albardilla 0,46 m bajo el alero de la Joya; 3 m libres bajo los
+  balcones); el frente para todo a lo largo, zaguán y puerta incluidos, y la calle se anda.
+- `zfight solo=real_ocre`: 0 pares exactos (0,00 m2); 5 cercanos (0,08 m2: el rollo de la persiana y los cables sobre la moldura), aceptados.
+- Fotos: `guion/fotos/calle_real/casa_ocre.jpg` y `casa_ocre_2.jpg`.
+
+### Archivos
+
+- `godot/scripts/real_ocre.gd`. Tocados con inserciones: `casas_calles.gd`, `world.gd`, `selftest.gd`. Avisados
+  Texturas (dio paso) y Sistemas, que pasó `cache_casas_check.py` con `real_4` de obra: CACHE CASAS OK (1/12).
+
+## Elemento 18: la casa de ladrillo con porche, `real_6` (`godot/scripts/real_grados.gd`): «50 Grados» y «Clara»
+
+Hecha el 1/12/2026; **APROBADA por Luis el 1/12 («Visto bueno»)**, sin azafrán. Luis: «Siguiente» y, con una foto de hoy de su mitad norte (se queda
+fuera del proyecto): «Las fotos están un poco desactualizadas, las dos tiendas que hay abajo son Clarel donde estaba el
+Schlecker (que llamaremos Clara) de productos de limpieza y supermercado varios. Y 40 Grados en la otra (que llamaremos
+50 Grados)». **Los nombres del juego son exactamente «Clara» y «50 Grados».**
+
+### Qué es
+
+Casa de tres plantas al norte de la casa vieja ocre, cara al oeste, 13,14 m de frente. Planta baja blanca con zócalo de
+granito gris: **dos machones** (2,85 m cada uno) y entre ellos un **porche** de 7,44 m, 2,4 m de fondo, cerrado a la
+calle con un murete de granito y una **verja de lanzas**, con cancela de dos hojas en el centro (5,75–7,39) y **dos
+columnas redondas blancas**. Dentro del porche, de norte a sur en su pared del fondo: el frente acristalado de 50
+Grados y una luna de escaparate, la **puerta de arco** de la casa (oscura, tras una reja) y la puerta de cristal de
+Clara. En el machón norte, el escaparate de 50 Grados con dos carteles de ofertas, su **rótulo blanco de letras
+oscuras** encima (sigue sobre el porche, como en la foto de Luis) y el aire acondicionado al lado; dos bajantes en la
+esquina norte. En el machón sur, el rótulo negro de Clara y una rejilla. Arriba, ladrillo visto anaranjado con
+moldura de piedra al arrancar, **cuatro balcones largos de esquinas redondeadas** (dos por planta, 4,5 m, cada uno con
+dos puertas de marco de piedra y persiana marrón), barandilla de hierro y canes bajo el vuelo. **Alero de madera** con
+canecillos y tejado de teja, a cuatro aguas en los dos extremos (sin hastiales).
+
+### Fuentes y medidas
+
+- La foto de hoy de Luis (mitad norte, casi de frente) manda sobre el Street View de 2013: el machón, el escaparate,
+  el rótulo, el aire acondicionado, la verja, la columna, la puerta de arco, la cancela abierta y el balcón salen de ella.
+- El lado de Clara no tiene vista de hoy (la única foto pública que encontré es su puerta corredera de cristal): está
+  hecho con la geometría de 2013 y **rótulo mío**. Dicho a Luis.
+- A lo largo: proporciones de la foto de Luis (machón ≈ 1,28 × la separación de puertas) sobre los 13,14 m del mapa:
+  machones de 2,85, puertas de balcón a 2,23 / 4,45 y sus simétricas 8,69 / 10,91. ±0,3 m. Las posiciones sacadas de
+  las panorámicas discrepaban entre sí 0,5–1,5 m: valen más las proporciones de una foto casi frontal.
+- Alturas (cámara de 2013 a 2,55 m): cabeza del porche 3,25; arranque del ladrillo 3,45; suelo de balcones 3,95 y
+  6,85; alero 9,6. ±0,2 m.
+- **La línea de fachada es `hd["o"]` + `hd["u"]`·`hd["len"]`** (PA = (-84,84, 60,32)), no el vértice del anillo, que en
+  el extremo norte queda 0,21 m detrás.
+
+### Qué es mío
+
+- **El rótulo de 50 Grados, como el real** (Luis, 1/12: «Si, hazlo así»): «50 grados» en minúsculas oscuras gruesas
+  y un punto amarillo de grado junto al número (el número es el del nombre de Luis); sin raya debajo. La placa
+  pequeña del porche, también en minúscula. (Antes: «50 GRADOS» en mayúsculas con una raya ámbar, mío.)
+- **El rótulo de Clara, por encargo de Luis** (1/12, con una foto de referencia de otra tienda de la cadena: «El cartel
+  de Clara (Clarel) se debería parecer más a esto»): tablero negro con «clara» en minúsculas blancas gruesas
+  (`Label3D` con contorno del mismo color) y, como marca, una **burbuja de jabón** mía (un aro blanco con un brillo:
+  tres discos, `_disco`), no la gota del logotipo real. Sin lema. Antes era un tablero turquesa con lema, mío.
+- Las palabras de los carteles: «MANTAS 3x2 / SÁBANAS -30%», «COJINES 3x2 / TOALLAS -15%», «LEJÍA 3x2».
+- **Horarios (míos, aceptados por Luis el 1/12: «Vale»)**: 50 Grados, lunes a sábado 10–14 y 17–20:30; Clara, lunes a sábado 9–14 y
+  16:30–20:30; domingos cerrado. En Modo Golismeo, abiertas siempre (`golismeo()`).
+- Cerradas: persianas bajadas (escaparate, frente y puerta) y el interior apagado. La cancela está plegada mientras
+  alguna de las dos esté abierta y echada cuando cierran las dos (y entonces para), **salvo si estás dentro del
+  porche: espera a que salgas** (`gate_kept`, `inside`).
+- Nada en los balcones (los carteles que había en 2013 son de marcas reales). Sin personajes. Las lámparas del porche
+  no dan sombra.
+
+### Cómo está hecho
+
+- Molde: `real_ocre.gd` (marco con PA en el extremo NORTE, +x al sur, +z a la calle; contorno con los dos vértices de
+  calle llevados a la línea de fachada; `ring_walls`; sólidos por prismas) y el patrón de horarios de
+  `real_chuches.gd` (`_node`, `_commit_to`, `_persiana`, `_within`, `set_open`, `_process`).
+- Entrega: línea NUEVA `"real_6": ["obra"],` en `casas_calles.gd` tras la de `real_4` (su ficha es un diccionario en
+  `casas.gd`, que se queda sin uso; copia en las notas compartidas, `real_6_antes_de_pretil.md`).
+- Enganche: `enganche_grados.py` (scratchpad `real/`; `quita` lo deshace; `script` solo vuelve a copiar
+  `real_grados_actual.gd`). `world.gd`: `RealGradosS`, `var real_grados`, `_build_real_grados`, entrada «the brick
+  house with the porch of the Calle Real» tras la casa ocre. `selftest.gd`: `_real_grados_checks`, modo `--realgrados`.
+- Solapes corregidos: remates que arrancan en el mismo plano que su zócalo (darles otro fondo), la caja de luz del
+  escaparate asomando al costado del porche, suelo del porche y muretes con el mismo plano de testa, albardillas tan
+  largas como su murete (sacarlas 13 mm).
+
+### Sin hacer o dudoso
+
+- Las tiendas no se entran (sin flecha; Luis no las pidió).
+- La farola de noche: `lights.gd` solo enciende los cristales del color de Parts `0xfff1c4` (Sistemas): el farol lleva ese
+  color, y su punto (desde el 1/12 en `world.lamp_bodies`) recibe una de las luces de verdad cuando el jugador está cerca.
+- Sistemas, tras el horneado del porche: CACHE CASAS OK; `aceras-suelos escribe` 8/8, comprobación 12/12.
+
+### Respuestas de Luis (1/12) y lo que se hizo
+
+«1. Si 2. Si, hazlo así 3. Vale 4. Si 5. Sin azafrán. Pon el macetón y la farola»
+
+1. «clara» en minúscula en el rótulo: sí.
+2. El rótulo de 50 Grados como el real (minúsculas gruesas, punto amarillo de grado): hecho.
+3. Los horarios: aceptados.
+4. **El porche se pisa**: línea en `tools/bake_godot.py` tras la de `real_9`:
+   `HOUSES['real_6']['porch'] = (2.85, 10.29, 2.4)` (desde el extremo norte del frente; = `PIER`, `_ln - PIER`,
+   `PD` del script: **si cambian, hay que volver a hornear**). Horneado por Pretil a las 11:43 avisando a Texturas
+   y a Sistemas, con copia del mapa: solo cambia el anillo de `real_6` (8 puntos, con la muesca) y el contorno de su
+   manzana (55 → 57 puntos); `real_4` y `real_8` idénticas. El script quita del contorno las cuatro esquinas de la
+   muesca (`cut`) y funciona con o sin ella. Suelo del porche: el terreno + 1,5 cm, sin escalón (como el portal
+   del banco); al fondo, un **peldaño de piedra** (sólido) bajo las tres puertas; umbral de la cancela a ras.
+   Sólidos: la casa con la muesca, el porche por encima de su techo, las dos verjas, las dos columnas, el peldaño
+   y la cancela echada (`_gate_solid`, se apaga con `set_deferred`).
+5. Sin azafrán.
+6. **El macetón** (`extra_props` «maceton», delante de la verja, a x 5,05, fuera de la cancela) y **la farola**
+   (`_farola`, hecha a mano: pie redondo, fuste de hierro oscuro, farol de cuatro cristales con sombrerete, a
+   x −0,35 y 0,55 m de la fachada, ya delante de `real_8`, como en la foto; sólido; desde el 1/12 rompible: `world.lamp_bodies`, ver «Las farolas de pie»).
+7. **El banco** de la foto: es el de `detalles.gd` («Calle Real», `bench` en s=500, a 0,6 m de la pared medido con
+   `MapData.room_at`). Con el porche abierto, la medida lo metía **dentro del porche**, tras la primera columna. Ahora
+   el porche es `world.sin_muebles`, `detalles.gd` se salta lo que cae en `sin_muebles` (`_kept_clear`, imprime
+   «DETALLE SKIPPED»; en todo el pueblo, solo ese banco) y `real_grados.gd` lo pone fuera por `extra_props`
+   («bench», x 3,0, 0,95 m fuera, mirando a la calle). La prueba lo comprueba (ningún banco dentro del porche).
+
+### Pruebas (1/12)
+
+- `realgrados`: REALGRADOS OK, **6 de 6**, 0 SCRIPT ERROR (12:23, tras el horneado): hecha a mano (unas 1390 piezas: 8 puertas en 4
+  balcones, 2 columnas, 46 lanzas, 2 rótulos, 3 carteles; `casas.gd` la deja; el contorno conserva los dos extremos);
+  a pie de calle y cara al oeste (unida a la casa ocre, 0,00 m; su alero 1,39 m sobre el peto de la ocre; zócalo al
+  menos 0,78 m sobre la calle; aire acondicionado a 2,43 m); horarios y aspecto abierto/cerrado; el frente para en
+  machones y verja (6 de 6) y la calle se anda; **el porche se pisa** (el mapa tiene la muesca; por la cancela
+  abierta, libre 2,35 m pasada la fachada; se entra andando; la cancela espera si estás dentro; echada, para a
+  0,02 m de la fachada).
+- `zfight solo=real_grados`: exacto 0,00 m² (0 pares); cerca 0,05 m² (8 pares a 7 mm: hierro contra una cara blanca a la altura de la cabeza de los huecos de la primera planta, sin identificar; no se ve en las fotos).
+- Fotos: `guion/fotos/calle_real/casa_grados.jpg`, `casa_grados_2.jpg` y `casa_grados_cerrada.jpg` (antes de las
+  respuestas); `casa_grados_3.jpg` (después: rótulo, farola, macetón, banco, el porche por dentro, de noche).
+
+### Archivos
+
+- `godot/scripts/real_grados.gd`. Tocados con inserciones: `casas_calles.gd`, `world.gd`, `selftest.gd`. Avisados
+  Texturas (dio paso; su horneado del Camino Viejo de Tembleque ya la coge como obra) y Sistemas: CACHE CASAS OK
+  con `real_6` en obra (1/12).
+
+## Las farolas de pie (`godot/scripts/farola_calle.gd`)
+
+Encargo de Luis (1/12/2026, por Sistemas): «Si, que añada farolas. Pero destructibles y que se apaguen al romperlas».
+**Estado: hechas el 1/12; Luis: «De farol mejor, encaja mejor con la estética, aunque no sean las reales» → las cuatro de farol (entra en la 0.3.0, con permiso de Sistemas). Los faroles
+de pared se quedan fijos («No, es prácticamente imposible llegar»). La Calle Real se para aquí: «Paramos de momento».**
+
+- **Rompibles**: cada farola es un `RigidBody3D` congelado con todas sus piezas, que pasa al pueblo por
+  `world.lamp_bodies` (no por `world.lamp_spots`): `game.gd` se la da a `props.gd` (un coche o un puñetazo la tira; al
+  día siguiente vuelve a estar de pie) y a `lights.gd` (de noche luce; tirada, se apagan la luz y el cristal).
+- **Dos clases** en el script (ahora solo se usa la de farol; la gris queda sin uso), como en las fotos:
+  - de **farol** (hierro oscuro, pie redondo, farol de cuatro cristales con sombrerete): la de 50 Grados, la de la foto
+    de Luis; la hace `real_grados.gd` (`_farola`).
+  - **gris de disco** (poste fino galvanizado, brazo corto arriba hacia la calle, lámpara redonda colgada con el cristal
+    debajo): Street View de noviembre de 2024 al norte del Salvador y de marzo de 2013 al sur.
+- **Dónde** (tabla `SPOTS` de `farola_calle.gd`, por la fachada de cada casa; todas en la acera ESTE, a 0,55 m de la
+  fachada; en el lado oeste no he visto ninguna, y entre z ≈ 22 y 60 y al norte de z ≈ −13 solo tengo capturas
+  borrosas: **no he visto** más, pero alguna podría faltar):
+  - `real_6`/`real_8`: la de farol, junto al machón norte de 50 Grados (z ≈ 60).
+  - `real_8`, a 1,5 m de su extremo sur (z ≈ 21,6): gris. Marzo 2013, «11 C. Real»; **la cabeza no se ve: supuesta**.
+  - `real_10`, a 0,6 m de su extremo norte (z ≈ 7,8), justo al sur del cruce del Salvador: gris. Marzo 2013, «12 C. Real».
+  - `real_14`, a 6,5 m de su extremo norte (z ≈ −12,4), junto al banco: gris. Noviembre 2024, «14 C. Real».
+  - Las panorámicas fallan hasta 3 m: las posiciones a lo largo son aproximadas.
+- En el cruce con Colón/Palma se ve otro poste alto en la esquina este: es del cruce, fuera del tramo; no lo he puesto.
+- Los faroles de brazo de las fachadas siguen siendo los de `lights.gd` (fijos, fuera del alcance): no se rompen.
+- Cada farola deja un cuadrado de 1,4 m sin muebles al azar (`world.sin_muebles`).
+- Se llama una vez: `real_grados.gd` → `FarolaS.calle_real(W)`, tras su propia farola. Al construir escribe una línea
+  `FAROLA <casa> ...` con la distancia al mueble de calle más cercano (la del cruce: 2,4 m de la papelera).
+- Pruebas (1/12): `farolas` OK, «4 given, 4 joined», 0 SCRIPT ERROR (14:25, tras unir el poste gris a su brazo); **con las cuatro de farol: `farolas` 4 dadas / 4 enganchadas (14:44) y `realgrados` 6 de 6 (14:45), 0 SCRIPT ERROR**; `realcruce` 4 de 4 (13:59); antes,
+  `realgrados` 6 de 6 con la de 50 Grados ya rompible (13:43, antes de poner las otras tres; las pruebas de después
+  construyen `real_grados.gd` entero sin errores). `DETALLE SKIPPED`: solo el banco s=500, como antes.
+- Fotos: `guion/fotos/calle_real/farolas.jpg`.
+
 ## Comprobado por Sistemas (30/11)
 
 - La Antigua Joya: `aceras-suelos escribe` (fuera los 3 cuadros de `tinf_11`, luego 12/12), `cache_casas_check.py` OK con
@@ -673,6 +1713,9 @@ terreno (`_suelo` = terreno + 1,5 cm): sin escalón.
 ## Nombres de Luis en este tramo
 
 - El banco de la esquina: **Ahorros Rurales**. El quiosco: de **la DOCE**. Su vendedor: **Rufiano El Cupones**.
+- El banco de la esquina con el Salvador (`salvador_10`): **«BBUVA»**, y su tienda **«FRUTOS SECOS»** (nombres míos que Luis dejó, 30/11).
+- La esquina blanca (`salvador_7`): **«ACOGIDA PARROQUIAL»**, **«ECONOMATO PARROQUIAL»**, **«CASA PARROQUIAL»** y la capilla **«ADORACIÓN PERPETUA / VIRGEN DE FÁTIMA»** (míos o de su pared; Luis los dejó, 30/11).
+- La droguería de `real_15`: **«Garra»** (Luis, 30/11: «la llamaremos Garra»). Nunca el nombre real.
 - La agencia de seguros de `real_9`: **«Seguros Santamaría»** (Luis, 30/11: «llámalo Seguros Santamaría»).
 - La cervecería de la esquina de enfrente (`tinf_11`): **«La Antigua Joya»** (Luis, 29/11: «La Antigua Joya en vez
   de La Antigua Perla»).
@@ -680,8 +1723,9 @@ terreno (`_suelo` = terreno + 1,5 cm): sin escalón.
 ## Lo que viene después
 
 Orden de Luis (30/11): terminar el lado OESTE hasta Colón y después el ESTE desde La Antigua Joya (`real_4`).
-Lado oeste, de sur a norte, lo que queda: `salvador_10` (el siguiente; es una casa genérica de Texturas con una banda azul «BANCO»; `real_9` está aprobada), el
-cruce de la Calle del Salvador (z ≈ −1,7), `salvador_7`, `real_15`, `real_17`, `real_19`, hasta Colón/Palma `(-70.1, -59.6)`.
+Lado oeste, de sur a norte, lo que queda: `salvador_10` está aprobada (elemento 10); después, el
+cruce de la Calle del Salvador (z ≈ −1,7), `salvador_7` (elemento 11, aprobado), el propio cruce (elemento 12, `real_cruce.gd`, aprobado el 30/11; sus tiras de ladrillo ya dejan la acera hecha delante de `real_13` y hasta el nodo de (-73,6; -33,7)), la casa de ladrillo siguiente (`real_13`, elemento 13, `real_ladrillo.gd`: aprobada el 30/11), la droguería «Garra» (`real_15`, elemento 14, `real_garra.gd`: aprobada el 30/11, con azafrán), la casa alta del portón (`real_17`, elemento 15, `real_porton.gd`: aprobada el 30/11, sin azafrán), la casa de la esquina con la Palma (`real_19`, elemento 16, `real_palma.gd`: aprobada el 1/12, sin azafrán): con ella se acaba el lado oeste. Antes del lado este, Luis quiere el estanco de la Palma 1 (`palma_1`): «Antes de seguir con el otro lado de la calle real me gustaría tratar el Estanco (calle Palma 1), ya que la que tenemos actualmente no está muy bien.» (hecho y enseñado el 1/12, `palma_estanco.gd`, sin aprobar: sección «El estanco de la Palma»). Después, el este desde `real_4`, hasta Colón/Palma `(-70.1, -59.6)`.
+Lado ESTE (desde el 1/12), de sur a norte: `real_4` (elemento 17, la casa vieja ocre, `real_ocre.gd`, aprobada el 1/12, sin azafrán); `real_6` (elemento 18, la casa de ladrillo con porche, `real_grados.gd`: «50 Grados» y «Clara», porche que se pisa, aprobada el 1/12, sin azafrán); después `real_8` (40,3 m), `real_10` (12,9 m), el cruce del Salvador y `real_14`…`real_20`.
 Las posiciones de las panorámicas a lo largo de la calle fallan hasta 3 m: colocar las cosas por lo que tienen
 encima y debajo, no por trigonometría.
 Sin mirar: si la casa gris (`real_gris.gd`) tiene la rendija de `ring_walls` en sus esquinas entrantes.

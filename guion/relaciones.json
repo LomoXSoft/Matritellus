@@ -816,6 +816,30 @@
    "role": "Cincuenta años, pelo negro y cara cansada: el vendedor de cupones del quiosco de «la DOCE». Te habla con desgana de la vida y del trabajo: treinta años vendiendo la suerte y a él no le ha tocado ni el reintegro; su mujer se fue con uno al que le tocó la primitiva y ahora vive con el gato.",
    "where": "Dentro del quiosco de la DOCE, delante del Ahorros Rurales de la Calle Real (esquina con Teniente Infante): de lunes a sábado de 9:30 a 14:00 y de 17:30 a 21:00. Se le habla desde el mostrador.",
    "notes": "Pedido por el usuario el 29/11/2026 a través de Pretil («Señor de 50 años, pelo negro, cara cansada, y vendedor de cupones. Te habla con desgana de la vida y del trabajo»). Quiosco de Pretil (real_banco.gd), figura de Sistemas (rufiano.gd). Sin misiones. El horario y el aspecto (rebeca gris, ojeras, barba de un día) son de Sistemas, pendientes de aprobar."
+  },
+  {
+   "id": "lucia",
+   "name": "Lucía Garra",
+   "foto": true,
+   "pos": [
+    4,
+    5
+   ],
+   "role": "La dependienta de la droguería «Garra», con gafas y bata blanca: te habla de escobas, fregonas, desatascadores y lejía como una dependienta militar de una tienda de armas. De momento no vende nada («inventario bloqueao, órdenes de arriba»). Tercera generación de la droguería: la abrió su abuelo y la llevó su padre cuarenta años.",
+   "where": "Tras el mostrador de la Droguería Garra, en la Calle Real (L–V 9:30–14 y 17–20:30, sábado 9:30–14). Con la tienda cerrada pasea por la Calle Real.",
+   "notes": "Pedida por el usuario el 30/11/2026 a través de Pretil («Una dependienta con gafas y bata blanca. Que se llame Lucía Garra. Que te venda utensilios de droguería como si fuese dependienta militar de una tienda de armas»); sin venta hasta que haya objetos que peguen. Tienda e interior de Pretil (real_garra.gd, real_garra_dentro.gd), figura de Sistemas (lucia.gd). El moño y la camiseta verde oliva bajo la bata son de Sistemas, pendientes de aprobar."
+  },
+  {
+   "id": "estanquera",
+   "name": "La Estanquera",
+   "foto": true,
+   "pos": [
+    5,
+    6
+   ],
+   "role": "La estanquera del estanco de la Calle de la Palma 1: mediana edad, rubia rizada. Vende tabaco (paquetes de tres pitillos a 6 €) después del recado de Tomasa; antes está sin existencias porque «una señora se ha llevao las cajetillas de medio pueblo», y habla de sellos, Bonoloto, mecheros y papel de liar. En la pared tiene la foto de Tomasa Malvora tachada: prohibido su paso.",
+   "where": "Tras el mostrador del estanco de la Palma (L–V 9–14 y 17–20:30, sábado 9–14). Con el estanco cerrado pasea cerca de su puerta.",
+   "notes": "Pedida por el usuario el 1/12/2026 a través de Pretil («NPC: La Estanquera, mediana edad, rubia rizada. Comentarios genéricos de dependienta de estanco de momento»). Estanco e interior de Pretil (palma_estanco.gd, palma_estanco_dentro.gd), figura y venta de Sistemas (estanquera.gd). Aspecto aprobado por el usuario («Me mola su aspecto», 1/12/2026)."
   }
  ],
  "links": [
@@ -1330,6 +1354,14 @@
    "label": "le fía cupones",
    "detail": "Rufiano: «El Rumano, el Vasile, viene tós los días a pedirme un cupón fiao. Dice que cuando le toque me invita a un brick. […] es más gafe que yo».",
    "source": "rufiano"
+  },
+  {
+   "a": "estanquera",
+   "b": "tomasa",
+   "kind": "trato",
+   "label": "prohibido su paso",
+   "detail": "La foto de Tomasa Malvora, tachada, en la pared del estanco: no la deja entrar.",
+   "source": "El usuario, 1/12/2026: «Foto de Tomasa Malvora tachada (prohibido su paso) en la pared, que se vea bien.»"
   }
  ],
  "cabos": [

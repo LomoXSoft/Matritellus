@@ -1,11 +1,20 @@
 extends Node
-## All game text. "es" is the original (Manchego Spanish); "en" is the translation.
+## All game text. "es" is the original (Manchego Spanish); "en" is the translation. "ja" (Japanese) lives apart, in
+## loc_ja.gd (guion/japanese_style.md): a key it does not have yet shows the English.
 ## A value is a String, an Array of lines (one dialogue) or an Array of Arrays (several dialogues to cycle).
 
-var lang := "es"
+var lang := "es":
+	set(v):
+		lang = v
+		if v == "ja":
+			_cjk_font()
+		elif cjk != null and TranslationServer.get_locale() == "ja":
+			TranslationServer.set_locale(OS.get_locale())
 var fem := false          # the player's gender: picks the second half of every {masculine|feminine} pair in the text
-var _names: RegEx = null
-var _forces = null
+var _names := {}             # (per language)
+var _forces := {}
+const LANGS := ["es", "en", "ja"]
+const JA_SRC = preload("res://scripts/loc_ja.gd")
 var _who := RegEx.create_from_string("\\[\\[([^\\[\\]|]*)\\|([^\\[\\]|]*)\\]\\]")
 var _pair := RegEx.create_from_string("\\{([^{}|]*)\\|([^{}|]*)\\}")
 
@@ -13,7 +22,22 @@ func t(key: String):
 	var e = TX.get(key)
 	if e == null:
 		return key
-	return _buttons(_gender(e[lang]))
+	return _buttons(_gender(raw(key)))
+
+## a key's text in the language being played, before genders and buttons: Japanese from loc_ja.gd, and the English
+## where it has none yet
+func raw(key: String):
+	var e = TX.get(key)
+	if e == null:
+		return null
+	if lang == "ja":
+		return JA_SRC.JA.get(key, e["en"])
+	return e[lang]
+
+## "es" or "en": for what depends on the language and has no Japanese of its own (number formats, key names,
+## English lists), the Japanese takes the English
+func base() -> String:
+	return "es" if lang == "es" else "en"
 
 ## button names are written in as late as this, so they follow whatever the player is holding (see Controls.glyph)
 func _buttons(v):
@@ -45,6 +69,11 @@ func speaker(v, fem_speaker: bool):
 const NAMES := ["Niño Negro Gordo de Pueblo", "Dolores Fuertes D'Varriga", "Tomasa Malvora", "Tomasa", "Don Luis", "Paca", "Loli", "Eusebio", "Maruja", "Venancio", "Gerardo", "Anselmo", "Torrezón",
 	"Kevin-José", "Eufrasia", "Julián", "Josefa", "Fonsi", "Alberto", "Ecoletas", "Henry", "Chiki", "Diurno", "Nocturno", "Dolores", "Feliciano", "Katakumba69",
 	"Luis", "alcalde", "Alcalde", "Pili", "Pescadera"]
+## NAMES as Japanese writes them (katakana: guion/japanese_style.md; Loli is ローリ, never ロリ)
+const NAMES_JA := ["ニーニョ・ネグロ・ゴルド・デ・プエブロ", "ドローレス・フエルテス・デ・バリガ", "トマサ・マルボラ", "トマサ", "ドン・ルイス", "パカ", "ローリ",
+	"エウセビオ", "マルハ", "ベナンシオ", "ヘラルド", "ドン・アンセルモ", "アンセルモ", "トレソン", "ケビン・ホセ", "エウフラシア", "フリアン", "ホセファ", "フォンシ",
+	"アルベルト", "エコレタス", "ヘンリー", "チキ", "ディウルノ", "ノクトゥルノ", "ドローレス", "フェリシアーノ", "Katakumba69", "ルイス", "町長",
+	"ピリ", "魚屋のおかみ"]
 const PLACES := {
 	"es": ["Galaxy Recress", "recreativos", "Recreativos", "Cocina de Henry", "Cocina del Henry", "V.I.P.", "Correa", "Mercamona", "Todopizza", "Tele Dürum",
 		"Kebab Deluxe", "Kebab Luis", "ShawarMadridejos", "Merkocarry", "MasAhorro", "Petril", "Plaza del Ayuntamiento", "Ayuntamiento", "ayuntamiento",
@@ -56,12 +85,19 @@ const PLACES := {
 		"Kebab Luis", "ShawarMadridejos", "Merkocarry", "MasAhorro", "Petril", "town hall", "Town Hall", "Cooperativa", "cooperative", "kiosk", "funeral home",
 		"Casa Grande", "Pizzería Toti", "Toti", "Universidad Comunal", "Papelería Rocas", "Banco Cantabria", "Copistería Sancho Panza", "copy shop",
 		"IES Valdeacero", "fairground", "market", "bullring", "windmill", "convent", "hermitage", "chapel", "church", "Civil Guard barracks",
-		"bridge", "pool", "Ahorros Rurales", "Arroyuelo grocer’s", "Arroyuelo grocer's", "Plaza del Ayuntamiento", "health centre", "cholesterol route", "Recress", "Cocina", "Magdalena"]}
+		"bridge", "pool", "Ahorros Rurales", "Arroyuelo grocer’s", "Arroyuelo grocer's", "Plaza del Ayuntamiento", "health centre", "cholesterol route", "Recress", "Cocina", "Magdalena"],
+	"ja": ["ギャラクシー・レクレス", "ゲーセン", "コシーナ・デ・ヘンリー", "ヘンリーの店", "V.I.P.", "コレア", "メルカモナ", "トドピザ", "テレ・デュルム",
+		"ケバブ・デラックス", "ケバブ・ルイス", "シャワルマドリデホス", "メルコキャリー", "マスアオロ", "ペトリル", "役場前広場", "役場", "農協", "キオスク",
+		"斎場", "葬儀屋", "カサ・グランデ", "ピッツェリア・トティ", "トティ", "町民大学", "ロカス文具店", "カンタブリア銀行", "コピー屋サンチョ・パンサ",
+		"コピー屋", "バルデアセロ高校", "祭り広場", "朝市", "闘牛場", "風車", "修道院", "礼拝堂", "教会", "治安警察の屯所", "三角帽の屯所", "橋", "プール",
+		"アオロス・ルラレス銀行", "アロユエロの雑貨屋", "市場", "診療所", "コレステロールの散歩道", "レクレス", "コシーナ", "マグダレーナ"]}
 const OBJECTS := {
 	"es": ["jamón asao", "jamón", "firmas", "firma", "carteles", "cartel", "menú", "palé del aceite", "aceite", "cajas", "móvil de la Josefa",
 		"teléfono de la Josefa", "teléfono a la Josefa", "móvil arreglao", "azafrán", "spray", "espray", "tabaco", "bacaladitos", "mascarillas", "mascarilla"],
 	"en": ["roast ham", "ham", "signatures", "signature", "posters", "poster", "menu", "pallet of oil", "oil", "boxes", "Josefa’s phone",
-		"Josefa's phone", "fixed phone", "saffron", "spray can", "spray", "tobacco", "cod bites", "masks", "mask"]}
+		"Josefa's phone", "fixed phone", "saffron", "spray can", "spray", "tobacco", "cod bites", "masks", "mask"],
+	"ja": ["焼きハモン", "ハモン", "署名", "ポスター", "メニュー", "オリーブ油のパレット", "オリーブ油", "箱", "ホセファのケータイ", "直したケータイ",
+		"サフラン", "スプレー缶", "スプレー", "タバコ", "タラのフライ", "マスク"]}
 ## Where a word of PLACES or OBJECTS means something else, that bit is left without colour (Worldbuilding, 17 Nov 2026):
 ## the boxer's dental bridge, the mayor's dog's pool, the ham of Paca's will, oil in a recipe, the town hall as the
 ## council and not the building, «¿me la firmas?» (to sign), Consuegra's market. The exact words of the texts, es and en.
@@ -82,10 +118,12 @@ const PLACE_A := "{{p"
 const PLACE_B := "p}}"
 
 ## a list of words as a RegEx: whole words, the longest first (so "Cocina de Henry" before "Henry"), none next to a mark
-static func _words_rx(words: Array) -> RegEx:
+static func _words_rx(words: Array, cjk := false) -> RegEx:
 	var sorted := words.duplicate()
 	sorted.sort_custom(func(a, b): return String(a).length() > String(b).length())
 	var alts: Array = sorted.map(func(w): return String(w).replace(".", "\\.").replace("'", "'"))
+	if cjk:                                  # (not inside a longer katakana word: ルイス in ケバブ・ルイス is the shop)
+		return RegEx.create_from_string("(?<![\\p{Katakana}ー・*#])(" + "|".join(alts) + ")(?![\\p{Katakana}ー*#])")
 	return RegEx.create_from_string("(?<![\\p{L}*#])(" + "|".join(alts) + ")(?![\\p{L}*#])")
 
 ## `t` with `rx`'s words put through `put` -- but only outside what is marked already (*...*, #...#)
@@ -125,8 +163,8 @@ func rich(text: String) -> String:
 		text = _hush.sub(text, HUSH_A + "$1" + HUSH_B, true)
 	# mission objects marked as if by hand; places put aside, so that no name inside one ("Cocina de Henry") goes red
 	if not _objects.has(lang):
-		_objects[lang] = _words_rx(OBJECTS.get(lang, OBJECTS["es"]))
-		_places[lang] = _words_rx(PLACES.get(lang, PLACES["es"]))
+		_objects[lang] = _words_rx(OBJECTS.get(lang, OBJECTS["es"]), lang == "ja")
+		_places[lang] = _words_rx(PLACES.get(lang, PLACES["es"]), lang == "ja")
 	text = _outside_marks(text, _objects[lang], func(rx: RegEx, s: String): return rx.sub(s, "*$1*", true))
 	var put_aside: Array = []
 	text = _outside_marks(text, _places[lang], func(rx: RegEx, s: String) -> String:
@@ -139,13 +177,16 @@ func rich(text: String) -> String:
 		return o + s.substr(a))
 	var t: String = _marks[0].sub(text, OBJ_A + "$1" + OBJ_B, true)
 	t = _marks[1].sub(t, AIM_A + "$1" + AIM_B, true)
-	if _names == null:
-		_names = RegEx.create_from_string("(?<![\\p{L}])(" + "|".join(NAMES) + ")(?![\\p{L}])")
-	var out := _names.sub(t.replace("[", "[lb]"), "[color=#c0392b]$1[/color]", true)
-	if _forces == null:
-		_forces = [RegEx.create_from_string("(?<![\\p{L}])((?:Los |los )?Pitufos?)(?![\\p{L}])"), RegEx.create_from_string("(?<![\\p{L}])((?:Los |los )?Tricornios?)(?![\\p{L}])")]
-	out = _forces[0].sub(out, "[color=#2f6bff]$1[/color]", true)
-	out = _forces[1].sub(out, "[color=#2f8f55]$1[/color]", true)
+	if not _names.has(lang):
+		if lang == "ja":
+			_names[lang] = _words_rx(NAMES_JA, true)
+			_forces[lang] = [RegEx.create_from_string("(ピトゥフォ)"), RegEx.create_from_string("(三角帽|トリコルニオ)")]
+		else:
+			_names[lang] = RegEx.create_from_string("(?<![\\p{L}])(" + "|".join(NAMES) + ")(?![\\p{L}])")
+			_forces[lang] = [RegEx.create_from_string("(?<![\\p{L}])((?:Los |los )?Pitufos?)(?![\\p{L}])"), RegEx.create_from_string("(?<![\\p{L}])((?:Los |los )?Tricornios?)(?![\\p{L}])")]
+	var out: String = _names[lang].sub(t.replace("[", "[lb]"), "[color=#c0392b]$1[/color]", true)
+	out = _forces[lang][0].sub(out, "[color=#2f6bff]$1[/color]", true)
+	out = _forces[lang][1].sub(out, "[color=#2f8f55]$1[/color]", true)
 	out = out.replace(OBJ_A, "[outline_size=7][outline_color=#14301a][color=#3fd25a]").replace(OBJ_B, "[/color][/outline_color][/outline_size]")
 	out = out.replace(ASIDE_A, "[font_size=21][color=#8f8478](").replace(ASIDE_B, ")[/color][/font_size]")
 	out = out.replace(HUSH_A, "[color=#8f8478]*").replace(HUSH_B, "*[/color]")
@@ -162,6 +203,24 @@ func _gender(v):
 			out.append(_gender(item))
 		return out
 	return v
+
+## Japanese needs a font with its characters: Noto Sans CJK (OFL, assets/fuentes) as the last fallback of the default
+## font, which every Label and draw_string goes back to; loaded the first time Japanese is chosen (it is 11 MB). The
+## locale tells the shaper to use the Japanese forms of the characters Chinese writes differently.
+const CJK_FONT := "res://assets/fuentes/NotoSansCJK-Regular.woff2"
+var cjk: Font = null
+func _cjk_font() -> void:
+	TranslationServer.set_locale("ja")
+	cjk_glyphs()
+
+## the Japanese letters for any text, without switching to Japanese (the language picker's 日本語)
+func cjk_glyphs() -> void:
+	if cjk != null:
+		return
+	cjk = load(CJK_FONT)
+	var f: Font = ThemeDB.fallback_font
+	if cjk != null and f != null and not f.fallbacks.has(cjk):
+		f.fallbacks = f.fallbacks + [cjk]
 
 func toggle() -> void:
 	lang = "en" if lang == "es" else "es"
@@ -378,6 +437,8 @@ const TX := {
 	"s_aa_v": {"es": ["No", "MSAA 2x", "MSAA 4x"], "en": ["Off", "MSAA 2x", "MSAA 4x"]},
 	"s_ssao": {"es": "Sombra en rincones (SSAO)", "en": "Ambient occlusion (SSAO)"},
 	"s_glow": {"es": "Resplandor", "en": "Glow"},
+	"s_luz": {"es": "Luz", "en": "Light"},
+	"s_luz_v": {"es": ["Plana", "Viva", "Viva y rayos"], "en": ["Flat", "Lively", "Lively with rays"]},
 	"s_scale": {"es": "Escala de render 3D", "en": "3D render scale"},
 	"t_press_any": {"es": "Pulsa cualquier botón pa empezar", "en": "Press any button to start"},
 	"t_press_touch": {"es": "Toca la pantalla pa empezar", "en": "Touch the screen to start"},
@@ -423,6 +484,7 @@ const TX := {
 	"s_lang": {"es": "Idioma", "en": "Language"},
 	"s_lang_es": {"es": "Manchego", "en": "Manchego"},
 	"s_lang_en": {"es": "English", "en": "English"},
+	"s_lang_ja": {"es": "日本語", "en": "日本語"},
 	"s_controls": {"es": "Controles", "en": "Controls"},
 	"s_yes": {"es": "Sí", "en": "On"},
 	"s_no": {"es": "No", "en": "Off"},
@@ -490,7 +552,7 @@ const TX := {
 			"Callejero: © colaboradores de OpenStreetMap, bajo licencia ODbL (openstreetmap.org/copyright).",
 			"Edificios: Dirección General del Catastro (España), cartografía INSPIRE. Datos modificaos pa el juego.",
 			"Ortofoto de referencia (PNOA) y relieve (MDT05 y, pa las sierras del horizonte, MDT200): cedidos por © Instituto Geográfico Nacional (CC BY 4.0). El relieve está exagerao, que si no no se nota.",
-			"Tipografía: Open Sans y Kaushan Script (licencia SIL Open Font).",
+			"Tipografía: Open Sans, Kaushan Script y Noto Sans CJK (licencia SIL Open Font).",
 			"Modelos 3D con licencia CC BY (Creative Commons Reconocimiento): «Bus», «Van», «Tractor» y «Convertible» de Poly by Google, y modelos de Yogoshimo 2.0 y Muhammad Reyhan (poly.pizza); los coches y tractores de 3DShinobi, tonielpro520, bhagathgoud, samaru, Ricy, Man City Fan, Carrozze DÄULARI, Yo.Ri y Duendek86, y las máquinas del Recress de DIWAD, Jamie Plowman, Ar3Designer y Lady Lion Studios (sketchfab.com); el puño americano, de Qubzy. Y de dominio público (CC0): Kenney, Quaternius, Kay Lousberg, Isa Lousberg, Majadroid, Iacox, Silverknot, CreativeTrio y Poly Haven.",
 			"Música, voces y sonidos: originales, generaos pa este juego.",
 			"El habla y las costumbres de Madridejos: José-María Moreno García (josemariamorenogarcia.es: «Mancheguismo», su glosario de palabras manchegas, las recetas y «Origen y significado de los apodos de Madridejos»), y el proyecto «Vientos del pueblo» del instituto de Madridejos («Ristra de palabras y frases populares»). Gracias.", "",
@@ -502,7 +564,7 @@ const TX := {
 			"Street map: © OpenStreetMap contributors, under the ODbL (openstreetmap.org/copyright).",
 			"Buildings: Dirección General del Catastro (Spain), INSPIRE cartography. Data modified for the game.",
 			"Reference aerial photo (PNOA) and relief (MDT05, and MDT200 for the mountains on the horizon): © Instituto Geográfico Nacional (CC BY 4.0). The relief is exaggerated, or you would never notice it.",
-			"Typefaces: Open Sans and Kaushan Script (SIL Open Font Licence).",
+			"Typefaces: Open Sans, Kaushan Script and Noto Sans CJK (SIL Open Font Licence).",
 			"3D models under CC BY (Creative Commons Attribution): “Bus”, “Van”, “Tractor” and “Convertible” by Poly by Google, and models by Yogoshimo 2.0 and Muhammad Reyhan (poly.pizza); the cars and tractors by 3DShinobi, tonielpro520, bhagathgoud, samaru, Ricy, Man City Fan, Carrozze DÄULARI, Yo.Ri and Duendek86, and the Recress’s machines by DIWAD, Jamie Plowman, Ar3Designer and Lady Lion Studios (sketchfab.com); the knuckleduster by Qubzy. And in the public domain (CC0): Kenney, Quaternius, Kay Lousberg, Isa Lousberg, Majadroid, Iacox, Silverknot, CreativeTrio and Poly Haven.",
 			"Music, voices and sound: original, generated for this game.",
 			"The speech and customs of Madridejos: José-María Moreno García (josemariamorenogarcia.es: «Mancheguismo», his glossary of Manchego words, the recipes and «Origen y significado de los apodos de Madridejos»), and the «Vientos del pueblo» project of the Madridejos secondary school («Ristra de palabras y frases populares»). Thank you.", "",
@@ -1284,6 +1346,8 @@ const TX := {
 	"set_campo": {"es": "en el campo de fútbol", "en": "at the football ground"},
 	"set_estacion": {"es": "en la estación de autobuses", "en": "at the bus station"},
 	"set_veterinario": {"es": "en la clínica veterinaria", "en": "at the vet's"},
+	"set_garra": {"es": "en la droguería Garra", "en": "at the Garra drugstore"},
+	"set_estanco": {"es": "en el estanco", "en": "at the tobacconist’s"},
 	"set_casa": {"es": "en tu casa", "en": "at your place"},
 	"ham_call": {
 		"es": ["¿Sí? Oye, {majo|maja}, que me rugen las tripas que paecen el Hebro. Hazme un favor.",
@@ -1863,6 +1927,71 @@ const TX := {
 			["Village fiestas are the last real thing left, mate.", "Brass band, dust, some bloke chunderin’ behind a trailer… No city club gives you that, not for any cash.", "Well, maybe if you pay, yeah. Still ain’t the same."],
 			["What comes after all this? Not after the club. After the whole lot.", "Reckon there’s nowt. Or a village fiesta that never packs up.", "Fingers crossed for number two. With litre bottles."],
 			["You played Metro 20XX, mate? One of the best video games I’ve ever tried."]]},
+	# La Estanquera (estanquera.gd; the user via Pretil, 1 Dec 2026): «La Estanquera, mediana edad, rubia rizada. Comentarios
+	# genéricos de dependienta de estanco de momento.»
+	"n_estanquera": {"es": "La Estanquera", "en": "La Estanquera"},
+	"estanquera": {
+		"es": [
+			["¿Qué te pongo? ¿Lo de siempre?", "Ah, que tú no eres de los de siempre. Pues mira: tabaco, sellos, Bonoloto y mecheros.", "Lo que no tengo es cambio de cincuenta, que ya te veo venir."],
+			["Sellos pa cartas tengo, pero ya no escribe nadie.", "Bueno, los que van a Correa, que esos le escriben hasta al alcalde."],
+			["La Bonoloto se sella hasta las nueve menos cuarto. Luego no me vengas con prisas.", "Y si te toca, aquí se viene a dejar propina, que la suerte te la'é dao yo."],
+			["Los mecheros, a euro. Los de dibujitos, a uno cincuenta.", "El del molino es el que más se lleva. Los de fuera, sobre tó."],
+			["Fumar mata, pone en el paquete. Y no fumar también, pero más tarde.", "Yo no fumo, ¿eh? Yo vendo. Que es mu distinto."],
+			["Aquí entra el pueblo entero: el que viene a por tabaco, el que viene a por la quiniela y el que viene a contarme su vida.", "Y yo escucho, que es gratis. El tabaco no."],
+			["¿Papel de liar? Tengo del fino y del gordo. Y boquillas.", "No me digas pa qué lo quieres, que no quiero saberlo."],
+			["Abro a las nueve, cierro a las dos y vuelvo a las cinco. Como Dios manda.", "Si me llamas a la persiana a las tres, te quedas sin tabaco y sin estanquera."],
+			["¿Recargas del móvil? Eso también. Y el bono del autobús, que en la estación no dan abasto."],
+			["Aquí no se fía, {majo|maja}. Lo pone en el cartel.", "Bueno, a algún vecino de toa la vida sí. Pero a ti no."]],
+		"en": [
+			["What'll it be? The usual?", "Oh, you're not one of the regulars. Well, look: tobacco, stamps, the lottery and lighters.", "What I haven't got is change for a fifty, I can see that coming a mile off."],
+			["I've stamps for letters, but nobody writes any more.", "Well, the ones who go to Correa, they'd write to the mayor himself."],
+			["Lottery slips get stamped till a quarter to nine. Don't come rushing in after that.", "And if you win, you come back here and leave a tip, mind: I'm the one who gave you the luck."],
+			["Lighters, a euro. The ones with pictures, one fifty.", "The windmill one sells best. To folk from out of town, mostly."],
+			["Smoking kills, it says on the pack. So does not smoking, only later.", "I don't smoke, mind. I sell. That's a different thing altogether."],
+			["The whole town comes through here: the ones after tobacco, the ones after the pools and the ones who come to tell me their life story.", "And I listen, that's free. The tobacco isn't."],
+			["Rolling papers? I've thin and thick. And filter tips.", "Don't tell me what you want them for, I'd rather not know."],
+			["I open at nine, shut at two and I'm back at five. As God intended.", "Knock on the shutter at three and you'll go without tobacco and without me."],
+			["Phone top-ups? Those too. And bus passes, they can't keep up at the station."],
+			["No credit here, love. It says so on the sign.", "Well, for the odd lifelong neighbour, aye. But not for you."]]},
+	# before Tomasa's errand is done (the user, 1 Dec 2026): no stock, a lady has taken half the town's packs
+	"estanquera_sin": {
+		"es": [
+			["Hoy no tengo tabaco, {majo|maja}. Ni una cajetilla.", "Estoy esperando a que me lo repartan. Una señora se ha llevao las cajetillas de medio pueblo y m'a dejao sin existencias.", "Sellos y Bonoloto sí te puedo dar. El tabaco, cuando venga el repartidor."],
+			["¿Tabaco? Ojalá. Estoy sin stock.", "Vino una señora y arrambló con tó: cajetillas, cartones, hasta el de liar.", "El repartidor dice que viene. Yo, mientras, aquí, mirando la estantería."],
+			["Si vienes a por tabaco, llegas tarde. Una señora se ha llevao las cajetillas de medio pueblo.", "Hasta que no me repartan, ná de ná. Vuelve otro día, a ver si hay suerte."]],
+		"en": [
+			["No tobacco today, love. Not a single pack.", "I'm waiting on a delivery. Some woman's cleared out the packs of half the town and left me with no stock.", "Stamps and lottery I can do. Tobacco when the delivery man turns up."],
+			["Tobacco? I wish. I'm out of stock.", "A woman came in and took the lot: packs, cartons, even the rolling stuff.", "The delivery man says he's coming. Meanwhile I'm stood here staring at the shelves."],
+			["If you're after tobacco, you're too late. Some woman's had off with the packs of half the town.", "Till they deliver, nothing doing. Come back another day, see if you're luckier."]]},
+	"estanquera_paid": {"es": ["Seis euros justos. Gracias.", "Ahí lo tiés. Y no te lo fumes tó de golpe.", "Gracias, {majo|maja}. Que te aproveche... o no."], "en": ["Six euros on the nose. Ta.", "There you go. Don't smoke the lot at once.", "Thanks, love. Enjoy... or don't."]},
+	"estanco_tag": {"es": "Tabaco", "en": "Tobacco"},      # (the tag over the pack on the counter: its name only, the user, 29 Nov 2026)
+	# Lucía Garra (lucia.gd; the user via Pretil, 30 Nov 2026): the drugstore Garra's assistant, glasses and a white
+	# coat, "que te venda utensilios de droguería como si fuese dependienta militar de una tienda de armas"; nothing
+	# to sell yet (the user: "Sus diálogos pueden seguir hablando de lo típico que se vende en una droguería").
+	"n_lucia": {"es": "Lucía Garra", "en": "Lucía Garra"},
+	"lucia": {
+		"es": [
+			["Bienvenido a Droguería Garra. Manos ande yo las vea.", "Aquí tenemos de tó: escobas, fregonas, desatascadores. Material de primera línea.", "Pero hoy no sale ná del mostrador. El género está en cuarentena hasta que me llegue el permiso del proveedor."],
+			["Esta es la Vileda Supra. Fibra de microfilamento, mango de aluminio anodizao, rosca de tres posiciones.", "Coge el polvo a cinco metros. Ni lo ve venir.", "Pa uso doméstico... o pa lo que haga falta."],
+			["¿Fregona? Te recomiendo la de tiras de algodón, cabezal de recambio rápido.", "Con el cubo de escurrido doble, en tres pasadas te limpias un pasillo de quince metros.", "Las de microfibra son pa los que no han visto una cocina de verdá en su vida."],
+			["El desatascador de ventosa. Caucho natural, mango de haya. Un solo tiro y no falla.", "Pa los atascos gordos tengo el de pistón, de émbolo de doble acción.", "Ese no se lo vendo a cualquiera. Hay que saber usarlo. Y tener estómago."],
+			["La lejía, calibre... digo, de cuarenta gramos de cloro activo por litro.", "Con la lejía no se juega. Y ni te se ocurra mezclarla con amoníaco, que sale una nube que te tumba.", "Guantes, ventana abierta y respeto. Mucho respeto."],
+			["¿Ves esa pared? Estropajos: de aluminio, de esponja y de los verdes.", "El verde pa diario. El de aluminio pa la artillería pesada: sartenes de migas con costra de tres días.", "Mi abuela se apañaba con el verde. Pero mi abuela era de otra pasta."],
+			["Aquí no hace falta licencia, pero el examen te lo hago igual.", "¿Sabes distinguir una bayeta de un paño de cocina? ¿No? Pues ya volverás, {majo|maja}.", "Que luego la gente se lleva el abrillantador pa fregar el váter y pasan desgracias."],
+			["El matamoscas de rejilla. Ligero, flexible, medio metro de alcance.", "En agosto, en esta calle, hace más falta que el abanico.", "Lo malo es que de momento no te lo puedo despachar. Inventario bloqueao. Órdenes de arriba."],
+			["Esta droguería la abrió mi abuelo. Mi padre la llevó cuarenta años. Y ahora estoy yo.", "Garra de nombre y de apellido. Aquí no se rinde nadie. Ni la cal del grifo."],
+			["Bolsas de basura de setenta litros, con autocierre.", "Aguantan peso sin rajarse. Probadas con melones del mercadillo.", "Vuelve cuando tenga el almacén abierto, que te preparo un lote de iniciación."]],
+		"en": [
+			["Welcome to Droguería Garra. Hands where I can see them.", "We stock the lot: brooms, mops, plungers. Front-line kit.", "Nothing leaves this counter today, mind. The stock's in quarantine till the supplier signs it off."],
+			["This is the Vileda Supra. Microfilament bristles, anodised aluminium shaft, three-position thread.", "Picks up dust at five metres. Never sees it coming.", "For household use... or whatever needs doing."],
+			["A mop? I'd go for the cotton strands, quick-change head.", "With the double-wringer bucket you'll clear a fifteen-metre hallway in three passes.", "Microfibre's for folk who've never seen a proper kitchen in their lives."],
+			["The suction plunger. Natural rubber, beech handle. One shot and it never misses.", "For the big blockages I've the piston model. Double action.", "I don't sell that one to just anybody. You need to know how to handle it. And a strong stomach."],
+			["The bleach, calibre... I mean, forty grams of active chlorine a litre.", "You don't mess about with bleach. And don't you dare mix it with ammonia, or you'll get a cloud that'll floor you.", "Gloves, window open and respect. Plenty of respect."],
+			["See that wall? Scourers: steel wool, sponge-backed and the green ones.", "Green for every day. Steel wool for the heavy artillery: migas pans with a three-day crust.", "My gran made do with the green. But they don't make them like my gran any more."],
+			["No licence needed in here, but I'll test you all the same.", "Can you tell a dishcloth from a tea towel? No? Then come back another day, love.", "Folk take the floor polish to scrub the loo and then there's trouble."],
+			["The mesh fly swatter. Light, flexible, half a metre of reach.", "On this street in August it's more use than a fan.", "Trouble is I can't sell you one just yet. Stock's locked down. Orders from above."],
+			["My grandad opened this shop. My dad ran it forty years. And now it's me.", "Garra by name and by nature. Nobody surrenders in here. Not even the limescale."],
+			["Bin bags, seventy litres, drawstring tie.", "Take the weight without splitting. Tested with melons from the market.", "Come back once the stockroom's open and I'll sort you a starter kit."]]},
 	# Rufiano El Cupones (rufiano.gd; the user via Pretil, 29 Nov 2026): fifty, the coupon seller of the kiosk of «la
 	# DOCE» on the Calle Real; "te habla con desgana de la vida y del trabajo".
 	"n_rufiano": {"es": "Rufiano El Cupones", "en": "Rufiano El Cupones"},
@@ -3053,6 +3182,9 @@ const TX := {
 	"ouch_duty": {
 		"es": ["¡Que voy andando, desgraciao!", "¡Me cago en la grúa y en tu calavera!", "¡Encima que pago la contribución!", "¡M'a atropellao la autoridad! ¡Que conste!", "¡Ya podías pitar, mamonazo!", "¡Esto lo sabe el alcalde mañana!", "¡Que llevo los huevos en la bolsa!", "Mira, ya no me duele la rodilla. Ahora me duele tó."],
 		"en": ["I’m on shank’s pony here, you utter mug!", "Sod that tow truck and the donkey you rode in on!", "I pay me blinking council tax as well!", "Mowed down by the council! Bear witness, folks!", "Could’ve given us a toot, you plum!", "Mayor’s hearing about this first thing tomorrow!", "Had a dozen eggs in that carrier bag!", "Funny that—me knee’s stopped aching. Everything else’s screaming though."]},
+	"risen": {
+		"es": ["¡Me cago en tu calavera, {zagal|zagala}!", "¡Mira ande vas, {cenutrio|cenutria}!", "¡Hijoputa! ¡Que casi me matas!", "¡Como te pille, te esmorro!", "¡Anda que no eres {cazurro|cazurra}! ¡Que iba por la acera!", "¡Me has dejao [[baldao|baldá]], malaje!", "¡Tú no tiés madre, {mamonazo|mamonaza}!", "¡Me cago en la leche que mamaste!", "¡Que te den por saco, {desgraciao|desgraciá}!", "¡Ya verás tú cuando se entere mi cuñao!"],
+		"en": ["Sod your skull, {lad|lass}!", "Watch where you’re going, you great lummox!", "You bastard! Nearly done me in!", "If I catch you, I’ll flatten your nose!", "Thick as two short planks, you are! I was on the pavement!", "You’ve left me knackered, you rotter!", "You’ve no mother, you pillock!", "Bugger the milk you were weaned on!", "Get stuffed, you wretch!", "Wait till me brother-in-law hears about this!"]},
 	"shove": {
 		"es": ["¡Eh! ¡Con tiento!", "Que voy andando. Despacio. Aposta.", "¡Pita como las personas!", "Corre el aire, criatura."],
 		"en": ["Oi! Easy on!", "Walking here. Nice and steady. On purpose.", "Give a proper toot like a human!", "Give us some elbow room, {lad|lass}."]},
@@ -4261,6 +4393,10 @@ const TX := {
 	"firma_no_vasile": {"es": "Vasile no firmar papeles. Último papel que firmar Vasile, despertar en Yugoslavia. Futu-i, no.", "en": "Vasile not sign papers. Last paper Vasile sign, he wake up in Yugoslavia. Futu-i, no."},
 	"firma_si_rufiano": {"es": "Venga, firmo. Total, pa lo que vale mi firma... Ni en el banco de al lao la quieren.", "en": "Go on, I’ll sign. Not that my signature’s worth much... Even the bank next door won’t take it."},
 	"firma_no_rufiano": {"es": "Ahora no, que estoy currando. Bueno, currando... sentao. Pero no.", "en": "Not now, I’m working. Well, working... sitting. But no."},
+	"firma_si_lucia": {"es": "Firmo. Con boli de tinta indeleble, que aquí no se borra ná.", "en": "I'll sign. Indelible ink, mind: nothing gets rubbed out round here."},
+	"firma_no_lucia": {"es": "Negativo. Yo no firmo ná que no haya leío tres veces.", "en": "Negative. I sign nothing I haven't read three times over."},
+	"firma_si_estanquera": {"es": "Venga, firmo. Que aquí firmo hasta los boletos de la Primitiva.", "en": "Go on, I'll sign. I sign lottery slips all day long."},
+	"firma_no_estanquera": {"es": "Ni hablar. Yo no firmo ná que no lleve el sello del Estado.", "en": "Not a chance. I sign nothing without the State's stamp on it."},
 	"firma_si_ezequiel": {"es": "Trae. He firmao cosas peores a las cinco de la mañana, y esta por lo menos la vía leer.", "en": "Stick it ’ere. Signed dodgier paperwork than this at five in the morning—least I’ll read this one first."},
 	"firma_no_ezequiel": {"es": "Yo detrás de la barra no firmo ná. La última vez acabé avalando un tractor.", "en": "Never sign owt behind this bar, mate. Last time I wound up guarantor on someone’s tractor."},
 	"firma_si_frank": {"es": "¡Un autógrafo de Frank Málaga pa el puente! Guárdalo, que cualquier día vale dinero.", "en": "Exclusive Frank Málaga autograph for the bridge! Frame it, mate—worth serious brass one day."},

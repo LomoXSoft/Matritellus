@@ -10,6 +10,7 @@ const Parts = preload("res://scripts/parts.gd")
 const POOL := 16               # real lights shared out among the nearest lanterns (32 until 17 Nov 2026: the night cost 8 ms more than the day)
 const CELL := 48.0
 const WARM := Color(1.0, 0.8, 0.5)
+const WARM2 := Color(1.0, 0.68, 0.38)      # (luz.gd level 2: warmer, like a sodium lamp or a bulb)
 
 var game
 var night := 0.0
@@ -19,6 +20,8 @@ var _pool: Array = []          # OmniLight3D
 var _shop: Array = []          # [OmniLight3D, energy when fully dark]
 var _glass: StandardMaterial3D
 var _t := 0.0
+var level := 0                 # the light's level (luz.gd)
+var _lamp_of := {}             # spot index -> [its body, its glass, standing]: a lamp that can be knocked down (world.lamp_bodies)
 
 func setup(game_) -> void:
 	game = game_
@@ -100,9 +103,38 @@ func _lanterns() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
-## a lamp post somebody else has built (the plaza): it joins the lanterns
-func add_lamp(p: Vector3) -> void:
+## a lamp post somebody else has built (the plaza): it joins the lanterns. With its body (props.gd has it as street
+## furniture) it is dark while it is knocked down, its glass too, and lit again once it is put back (the user, 1 Dec 2026:
+## "destructibles y que se apaguen al romperlas")
+func add_lamp(p: Vector3, body: Node3D = null, glass: Array = []) -> void:
 	_add_spot(p)
+	if body != null:
+		_lamp_of[spots.size() - 1] = [body, glass, true]
+
+## whether the lantern at spot i stands (one that cannot be knocked down always does)
+func standing(i: int) -> bool:
+	var e = _lamp_of.get(i)
+	if e == null:
+		return true
+	var b = e[0]
+	return is_instance_valid(b) and b.visible and (not (b is RigidBody3D) or b.freeze)
+
+## the glass of a lamp knocked down goes dark; put back, it is lit as before
+func _watch_broken() -> void:
+	for i in _lamp_of:
+		var e: Array = _lamp_of[i]
+		var up := standing(i)
+		if up == bool(e[2]):
+			continue
+		e[2] = up
+		for gm in e[1]:
+			if not is_instance_valid(gm):
+				continue
+			if up:
+				gm.material_override = gm.get_meta("lit_mat", null)
+			else:
+				gm.set_meta("lit_mat", gm.material_override)
+				gm.material_override = Parts.mat(0x55524a)
 
 ## a light that belongs to a place: a shop window, the garage door, a terraza
 func add_shop(p: Vector3, colour := WARM, reach := 13.0, energy := 2.2) -> void:
@@ -124,23 +156,30 @@ func add_shop(p: Vector3, colour := WARM, reach := 13.0, energy := 2.2) -> void:
 func set_night(n: float) -> void:
 	night = n
 	var on := smoothstep(0.12, 0.55, n)
-	_glass.emission_energy_multiplier = on * 3.2
+	var hot := level >= 2
+	_glass.emission = WARM2 if hot else WARM
+	_glass.emission_energy_multiplier = on * (4.6 if hot else 3.2)
 	Parts.mat(0xfff1c4).emission_enabled = on > 0.0              # the glass of the plaza's lamp posts
-	Parts.mat(0xfff1c4).emission = WARM
-	Parts.mat(0xfff1c4).emission_energy_multiplier = on * 3.0
+	Parts.mat(0xfff1c4).emission = WARM2 if hot else WARM
+	Parts.mat(0xfff1c4).emission_energy_multiplier = on * (4.2 if hot else 3.0)
 	for s in _shop:
 		(s[0] as OmniLight3D).visible = on > 0.01
-		(s[0] as OmniLight3D).light_energy = float(s[1]) * on
+		(s[0] as OmniLight3D).light_energy = float(s[1]) * on * (1.3 if hot else 1.0)
 	for l in _pool:
 		(l as OmniLight3D).visible = on > 0.01
-		(l as OmniLight3D).light_energy = 3.0 * on
+		(l as OmniLight3D).light_energy = (4.0 if hot else 3.0) * on
+		(l as OmniLight3D).light_color = WARM2 if hot else WARM
+		(l as OmniLight3D).omni_range = 18.5 if hot else 17.0
 
 ## now and then: move the real lights to the lanterns nearest to where you are
 func tick(dt: float, around: Vector2) -> void:
 	_t -= dt
-	if _t > 0.0 or night < 0.1:
+	if _t > 0.0:
 		return
 	_t = 0.4
+	_watch_broken()
+	if night < 0.1:
+		return
 	var near: Array = []
 	var cx := int(floor(around.x / CELL))
 	var cz := int(floor(around.y / CELL))
@@ -150,6 +189,8 @@ func tick(dt: float, around: Vector2) -> void:
 			if l == null:
 				continue
 			for i: int in l:
+				if not standing(i):
+					continue
 				var p: Vector3 = spots[i]
 				near.append([Vector2(p.x, p.z).distance_squared_to(around), i])
 	near.sort_custom(func(a, b): return a[0] < b[0])
@@ -170,3 +211,13 @@ func tick(dt: float, around: Vector2) -> void:
 		var l2: OmniLight3D = free.pop_back()
 		l2.position = spots[i]
 		l2.set_meta("spot", i)
+	for l3 in free:                              # (one left on a lamp knocked down goes out: far under the ground)
+		if not standing(int(l3.get_meta("spot", -1))):
+			l3.position = Vector3(0, -1000, 0)
+			l3.set_meta("spot", -1)
+
+## the light's level (luz.gd): 2 is warmer and stronger. (Shadows on the two nearest lanterns were tried, 1 Dec 2026:
+## five more milliseconds a frame at night on the user's card, for a cozy low-poly game not worth it: left out.)
+func set_level(lv: int) -> void:
+	level = lv
+	set_night(night)

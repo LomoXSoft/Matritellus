@@ -71,7 +71,7 @@ func _process(dt: float) -> void:
 		G.prof_sum = {}
 	var cap: bool = ticks >= float(Engine.max_physics_steps_per_frame) - 0.05
 	var game_ms: float = float(G.tick_us - _tick0) / 1000.0 / nt       # (game.gd's whole tick, on average)
-	var en: bool = Loc.lang == "en"
+	var en: bool = Loc.base() == "en"
 	var fmt: String = ("%d FPS · physics %d/s · %.1f ticks a frame%s\ngame %.1f ms a tick (worst %.1f) · drawing %.1f ms · GPU %.1f ms · %d draw calls\n%s" if en
 		else "%d FPS · física %d/s · %.1f pasos por fotograma%s\njuego %.1f ms por paso (peor %.1f) · dibujo %.1f ms · gráfica %.1f ms · %d llamadas\n%s")
 	label.text = (fmt % [

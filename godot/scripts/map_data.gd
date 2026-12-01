@@ -574,6 +574,149 @@ func _slab_clear(p: Vector2) -> float:
 	return clampf((best - SLAB_EDGE) / SUNK_RAMP, 0.0, 1.0)
 
 ## (`plain`: by the streets alone, without the houses' slabs or `floors` -- what the self-test asks to fill `floors`)
+## How far under the level everybody stands at the ground drawn at a spot lies (the user, 1 Dec 2026: «El tunero parece
+## que flota en tierra»). world.gd stacks its flat sheets under the asphalt, which is the physics' ground: pavements
+## 6 cm down, dirt tracks 9, grass, parks and water 12, vineyards and the earth and ploughed fields 15, the bare earth
+## 18. A car stands on the physics' ground, so off the streets it was seen that much over the earth; car.gd lowers what
+## is seen of it (never its body) by this. 0, as before, wherever it cannot be told that nothing else is drawn there:
+## on a street and its pavements, a footpath, a deck or a floor laid higher, a house's slabs, a square kept in
+## data/aceras_suelos.json, and anything a hand-built place or a zone lays near the ground (`built`, from the meshes
+## themselves); and if the town was not given to it (built_roots empty) or the houses' slabs are not known.
+const DRAWN_AREA := [0.12, 0.12, 0.15, 0.15, 0.15, 0.12]     # (world.gd _ground_areas: ROAD_Y + 0.06 / 0.03, by kind)
+const DRAWN_EARTH := 0.18                                    # (world.gd _terrain: at ROAD_Y)
+const DRAWN_TRACK := 0.09                                    # (world.gd: dirt tracks at ROAD_Y + 0.09)
+const BUILT_CELL := 2.0
+var built_roots: Array = []       # game.gd: the world and the zones, whose hand-built meshes keep a car off this
+var _built := {}                  # Vector2i(square of BUILT_CELL) -> true: something laid near the ground there
+var _built_n := -1                # how many children the roots had when it was worked out
+var _area_cells = null            # Vector2i(cell) -> Array of [kind, PackedVector2Array, Rect2]
+
+func built_refresh() -> void:
+	_built_check(true)
+
+## (kept by squares of DRAWN_CELL: the townspeople ask it as they walk; forgotten when the built squares are worked out again)
+const DRAWN_CELL := 0.5
+var _drawn_memo := {}
+
+func drawn_depth(p: Vector2) -> float:
+	if built_roots.is_empty() or floors_off or not _floors_ok or _slab_v.is_empty():
+		return 0.0
+	_built_check()
+	var key := Vector2i(floori(p.x / DRAWN_CELL), floori(p.y / DRAWN_CELL))
+	var got = _drawn_memo.get(key)
+	if got != null:
+		return got
+	if _drawn_memo.size() > 60000:
+		_drawn_memo.clear()
+	var d := _drawn_depth((Vector2(key) + Vector2(0.5, 0.5)) * DRAWN_CELL)
+	_drawn_memo[key] = d
+	return d
+
+func _drawn_depth(p: Vector2) -> float:
+	var h := height(p)
+	if absf(foot(p) - h) > 0.004:
+		return 0.0
+	if floors.has(Vector2i(floori(p.x / FLOOR_CELL), floori(p.y / FLOOR_CELL))):
+		return 0.0
+	if _slab_clear(p) < 1.0:
+		return 0.0
+	if _built.has(Vector2i(floori(p.x / BUILT_CELL), floori(p.y / BUILT_CELL))):
+		return 0.0
+	var depth := DRAWN_EARTH
+	var list = _seg_grid.get(Vector2i(_cell(p.x), _cell(p.y)))
+	if list != null:
+		for s: Seg in list:
+			var d := seg_point(s, p).distance_to(p) - s.hw
+			var k: int = int(s.road["k"])
+			if k == 0 and d < PAVEMENT_OUT / 2.0:
+				return 0.0
+			if k == 2 and d < 0.0:
+				return 0.0
+			if k == 1 and d < 0.0:
+				depth = DRAWN_TRACK
+	if depth == DRAWN_TRACK:
+		return depth
+	if _area_cells == null:
+		_area_index()
+	var cell = _area_cells.get(Vector2i(_cell(p.x), _cell(p.y)))
+	if cell != null:
+		for a in cell:
+			if (a[2] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, a[1]):
+				depth = minf(depth, float(DRAWN_AREA[int(a[0])]))
+	return depth
+
+func _area_index() -> void:
+	_area_cells = {}
+	for a in areas:
+		var ap: Array = a["p"]
+		if ap.size() < 6:
+			continue
+		var pts := PackedVector2Array()
+		for i in range(0, ap.size(), 2):
+			pts.append(Vector2(ap[i], ap[i + 1]))
+		var box := Rect2(pts[0], Vector2.ZERO)
+		for q in pts:
+			box = box.expand(q)
+		var k: int = clampi(int(a["k"]), 0, DRAWN_AREA.size() - 1)
+		_grid_add(_area_cells, box.position, box.end, [k, pts, box])
+
+## the squares where a hand-built place or a zone lays something near the ground (its meshes whose foot is within a
+## hand of it): worked out at the end of the loading (game.gd _boot_done), and again when a root has gained or lost a
+## child, but not more than once every BUILT_AGAIN seconds (it takes some 50 ms on the PC)
+const BUILT_AGAIN := 20.0
+var built_runs := 0               # how many times it has been worked out (the self-test)
+var _built_at := -1e9
+
+func _built_check(now := false) -> void:
+	var n := 0
+	for r in built_roots:
+		if is_instance_valid(r):
+			n += (r as Node).get_child_count()
+	if n == _built_n:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	if not now and _built_n >= 0 and t - _built_at < BUILT_AGAIN:
+		return
+	_built_at = t
+	_built_n = n
+	built_runs += 1
+	_drawn_memo.clear()
+	_built.clear()
+	var t0 := Time.get_ticks_usec()
+	for k in range(built_roots.size()):
+		var r = built_roots[k]
+		if not is_instance_valid(r):
+			continue
+		for c in (r as Node).get_children():
+			if c is MeshInstance3D:
+				if k > 0:                      # (the world's own are its sheets: those are what is measured here)
+					_built_mesh(c)
+				continue
+			if String(c.name).begins_with("lote_") or not (c is Node3D):
+				continue                       # (the houses: their slabs are known)
+			_built_add(c)
+	built_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+var built_ms := 0.0               # how long working the squares out took, the last time (the self-test's suelo-coche)
+
+func _built_add(n: Node) -> void:
+	for c in n.get_children():
+		if c is MeshInstance3D:
+			_built_mesh(c)
+		if c.get_child_count() > 0 and not (c is CharacterBody3D) and not (c is VehicleBody3D):
+			_built_add(c)
+
+func _built_mesh(mi: MeshInstance3D) -> void:
+	if mi.mesh == null:                  # (shown or not: a place's other look, a shop's set while you are outside it)
+		return
+	var bb: AABB = mi.global_transform * mi.mesh.get_aabb()
+	var mid := Vector2(bb.position.x + bb.size.x / 2.0, bb.position.z + bb.size.z / 2.0)
+	var rel := bb.position.y - height(mid)
+	if rel > -0.4 and rel < 0.3 and bb.size.x < 400.0 and bb.size.z < 400.0:
+		for i in range(floori((bb.position.x - 0.5) / BUILT_CELL), floori((bb.end.x + 0.5) / BUILT_CELL) + 1):
+			for j in range(floori((bb.position.z - 0.5) / BUILT_CELL), floori((bb.end.z + 0.5) / BUILT_CELL) + 1):
+				_built[Vector2i(i, j)] = true
+
 func sunk(p: Vector2, plain := false) -> float:
 	if _sk_cells == null:
 		_sunk_index()

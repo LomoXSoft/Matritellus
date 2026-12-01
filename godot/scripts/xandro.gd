@@ -845,7 +845,7 @@ func _clear_hud() -> void:
 func _update_hud(pos: int) -> void:
 	if _hud_pos == null or not is_instance_valid(_hud_pos):
 		return
-	var ord_sfx: String = "º" if Loc.lang == "es" else _en_ord(pos)
+	var ord_sfx: String = "º" if Loc.lang == "es" else ("位" if Loc.lang == "ja" else _en_ord(pos))
 	_hud_pos.text = "%d%s" % [pos, ord_sfx]
 	_hud_pos.add_theme_color_override("font_color", G.hud.GOLD if pos <= 3 else G.hud.CREAM)
 	var laps: int = int(_route.get("laps", 1))

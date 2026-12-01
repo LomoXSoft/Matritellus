@@ -1,0 +1,124 @@
+{
+ "rc": "4784308VJ5648S",
+ "record": {
+  "address": "CL JOSE MARIA SEVILLA 9 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Almacen-Estacionamiento.Uso Residencial",
+  "built_m2": "65",
+  "year": "2006",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "01",
+    "m2": "65"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4784308VJ5648S_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 64.6,
+   "ring": [
+    [
+     503.53,
+     679.98
+    ],
+    [
+     500.63,
+     687.82
+    ],
+    [
+     493.39,
+     685.09
+    ],
+    [
+     495.89,
+     677.47
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      503.53,
+      679.98
+     ],
+     "b": [
+      500.63,
+      687.82
+     ],
+     "len": 8.36,
+     "out": [
+      0.938,
+      0.347
+     ],
+     "street": "",
+     "to_centre": 20.13
+    },
+    {
+     "a": [
+      500.63,
+      687.82
+     ],
+     "b": [
+      493.39,
+      685.09
+     ],
+     "len": 7.74,
+     "out": [
+      -0.353,
+      0.936
+     ],
+     "street": "",
+     "to_centre": 14.51
+    },
+    {
+     "a": [
+      493.39,
+      685.09
+     ],
+     "b": [
+      495.89,
+      677.47
+     ],
+     "len": 8.02,
+     "out": [
+      -0.95,
+      -0.312
+     ],
+     "street": "Calle de Jose María Sevilla",
+     "to_centre": 10.47
+    },
+    {
+     "a": [
+      495.89,
+      677.47
+     ],
+     "b": [
+      503.53,
+      679.98
+     ],
+     "len": 8.04,
+     "out": [
+      0.312,
+      -0.95
+     ],
+     "street": "",
+     "to_centre": 14.32
+    }
+   ],
+   "ground": [
+    -18.63,
+    -18.46
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 484.3881719969831,
+  "z0": 668.4680814364497,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

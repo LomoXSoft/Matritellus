@@ -8,7 +8,9 @@ extends RefCounted
 ##     office: the house carries 10.000 € that have to be paid, like it or not, for it to be yours. (The user wrote
 ##     "tía Eusebia"; in the game the aunt who left you the house is la Eufrasia, so it is her.)
 ##   - It is paid at a cash machine, a bit at a time (the user's answer: "A plazos"): any cash machine, in front of a
-##     bank. So far there is one bank, the Banco Cantabria (bancosancho.gd: cajero_spot, cajero_face).
+##     bank. Every cash machine a place built by hand has works (the user, 30 Nov 2026: "Que funcionen todos los
+##     cajeros que hagamos"): any of the world's places with a cajero_spot and a cajero_face (bancosancho.gd,
+##     real_banco.gd, real_esquina.gd...), at any hour, as they are out on the street.
 ##   - Paid off, Edmundo Monedero, the branch manager -- "usurero tipo Tom Nook": always selling his new products and
 ##     his low-interest loans, with the truth slipping out under his breath -- rings at once to ask why you do not have
 ##     the house done up. Each step is voluntary and is contracted with him: the work is done by the next morning and
@@ -433,15 +435,23 @@ func _contract(n, k: int) -> void:
 	G.say(n.shown_name(), Loc.t("casa_edm_signed"), n.voice)
 
 # ---------------- the cash machine ----------------
+## every place of the world with a cash machine (looked for again now and then: the places are built with the world)
+var _atm_list: Array = []
+var _atm_t := -1000000
 func _atms() -> Array:
-	var out: Array = []
-	var bs = G.world.get("bancosancho") if G.get("world") != null else null
-	if bs != null and bs.get("cajero_spot") is Vector2:
-		out.append(bs)
-	var rb = G.world.get("real_banco") if G.get("world") != null else null      # (Ahorros Rurales of the Calle Real, Pretil's real_banco.gd)
-	if rb != null and rb.get("cajero_spot") is Vector2:
-		out.append(rb)
-	return out
+	if G.get("world") == null:
+		return []
+	var now := Time.get_ticks_msec()
+	if now - _atm_t > 10000 or (_atm_list.is_empty() and now - _atm_t > 1000):
+		_atm_t = now
+		_atm_list = []
+		for prop in G.world.get_property_list():
+			if int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+				continue
+			var v = G.world.get(prop["name"])
+			if typeof(v) == TYPE_OBJECT and is_instance_valid(v) and v.get("cajero_spot") is Vector2 and v.get("cajero_face") != null:
+				_atm_list.append(v)
+	return _atm_list.filter(func(b): return is_instance_valid(b))
 
 ## the cash machine you are standing at (null: none)
 func atm_near(pp: Vector2):

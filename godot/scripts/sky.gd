@@ -33,6 +33,18 @@ var game
 var night := 0.0               # 0 by day .. 1 in the dead of night
 var _clouds: MultiMeshInstance3D
 var _cloud_mat: StandardMaterial3D
+var _cloud_sh: ShaderMaterial    # (luz.gd level 1-2: the top and the belly each their own colour)
+var level := 0
+const CLOUD_SHADER := "
+shader_type spatial;
+render_mode unshaded, cull_back;
+uniform vec3 top_col = vec3(1.0);
+uniform vec3 belly_col = vec3(0.85);
+void fragment() {
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	ALBEDO = mix(belly_col, top_col, smoothstep(-0.55, 0.6, up));
+}
+"
 var _cloud_at: Array = []      # per cloud: [Vector3 centre (relative to the field), Array of [offset, scale]]
 var _wind := Vector3(5.5, 0, 2.0)
 var _cloud_wait := 0
@@ -221,6 +233,11 @@ func update(hour: float, top: Color, horizon: Color) -> void:
 	var lit := Color(1.0, 0.72, 0.52).lerp(horizon, 0.35)
 	var dark := Color(0.16, 0.18, 0.28)
 	_cloud_mat.albedo_color = day.lerp(lit, glow * 0.85).lerp(dark, night * 0.92)
+	if level > 0 and _cloud_sh != null:             # (luz.gd: white tops and grey-blue bellies by day, red bellies at sunset)
+		var top_c := Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.78, 0.62), glow * 0.8).lerp(dark, night * 0.9)
+		var belly_c := Color(0.8, 0.84, 0.92).lerp(top, 0.08).lerp(Color(0.96, 0.4, 0.26).lerp(horizon, 0.25), glow * 0.95).lerp(dark * 0.8, night * 0.92)
+		_cloud_sh.set_shader_parameter("top_col", Vector3(top_c.r, top_c.g, top_c.b))
+		_cloud_sh.set_shader_parameter("belly_col", Vector3(belly_c.r, belly_c.g, belly_c.b))
 	_stars.visible = night > 0.02
 	_star_mat.set_shader_parameter("night", night)
 	# the moon comes up in the east as the light goes, crosses, and goes down before sunrise
@@ -283,3 +300,14 @@ func tick(dt: float, cam: Vector3, around: Vector2) -> void:
 			(b["l"] as Node3D).rotation.z = -flap * 0.7
 			(b["r"] as Node3D).rotation.z = flap * 0.7
 			(b["node"] as Node3D).position.y += flap * 0.01
+
+## the light's level (luz.gd): 0 the clouds as they always were, flat; 1-2 with a lit top and a belly
+func set_level(lv: int) -> void:
+	level = lv
+	if lv > 0 and _cloud_sh == null:
+		var sh := Shader.new()
+		sh.code = CLOUD_SHADER
+		_cloud_sh = ShaderMaterial.new()
+		_cloud_sh.shader = sh
+	if _clouds != null:
+		_clouds.material_override = _cloud_sh if lv > 0 else _cloud_mat

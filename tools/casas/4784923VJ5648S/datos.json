@@ -1,0 +1,145 @@
+{
+ "rc": "4784923VJ5648S",
+ "record": {
+  "address": "CL PEDRO GARCIA PANZANO 3 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Almacen-Estacionamiento.Uso Residencial",
+  "built_m2": "149",
+  "year": "2018",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "01",
+    "m2": "149"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4784923VJ5648S_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 148.7,
+   "ring": [
+    [
+     544.47,
+     680.78
+    ],
+    [
+     541.03,
+     689.56
+    ],
+    [
+     526.39,
+     684.1
+    ],
+    [
+     529.79,
+     675.17
+    ],
+    [
+     538.98,
+     678.69
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      544.47,
+      680.78
+     ],
+     "b": [
+      541.03,
+      689.56
+     ],
+     "len": 9.43,
+     "out": [
+      0.931,
+      0.365
+     ],
+     "street": "",
+     "to_centre": 18.95
+    },
+    {
+     "a": [
+      541.03,
+      689.56
+     ],
+     "b": [
+      526.39,
+      684.1
+     ],
+     "len": 15.63,
+     "out": [
+      -0.349,
+      0.937
+     ],
+     "street": "",
+     "to_centre": 10.45
+    },
+    {
+     "a": [
+      526.39,
+      684.1
+     ],
+     "b": [
+      529.79,
+      675.17
+     ],
+     "len": 9.56,
+     "out": [
+      -0.935,
+      -0.356
+     ],
+     "street": "Calle de Pedro García del Panzano",
+     "to_centre": 2.62
+    },
+    {
+     "a": [
+      529.79,
+      675.17
+     ],
+     "b": [
+      538.98,
+      678.69
+     ],
+     "len": 9.84,
+     "out": [
+      0.358,
+      -0.934
+     ],
+     "street": "Calle de Pedro García del Panzano",
+     "to_centre": 7.53
+    },
+    {
+     "a": [
+      538.98,
+      678.69
+     ],
+     "b": [
+      544.47,
+      680.78
+     ],
+     "len": 5.87,
+     "out": [
+      0.356,
+      -0.935
+     ],
+     "street": "",
+     "to_centre": 15.63
+    }
+   ],
+   "ground": [
+    -18.84,
+    -18.7
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 517.3893956667642,
+  "z0": 666.1740882530117,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

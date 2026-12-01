@@ -18,13 +18,31 @@ const ENGINES := {"panda": "motor_mini", "cuatrolatas": "motor_mini", "pitufo": 
 ## (the Julietta had the Aston Martin's, but that recording is one car going past, revving up: looped, it sounded like
 ## an engine starting over and over, even flat out -- the user, 15 Nov 2026. A steady idle, pitched up, instead)
 const ENGINE_PITCH := {"julietta": 1.22, "cuatrolatas": 0.90}
-const HORNS := {"panda": ["claxon_coche_1", "claxon_coche_3", "claxon_coche_4"], "cuatrolatas": ["claxon_coche_1", "claxon_coche_3"], "pitufo": ["claxon_coche_2"], "z15": ["claxon_furgoneta_1", "claxon_autobus"], "kokas": ["claxon_coche_5", "claxon_furgoneta_1"],
+## (the Z15's and the Kokas's "claxon_furgoneta_1" is gone: it is mostly the street's noise, and pressed it sounded like
+## traffic going by with no horn in it -- the user, 1 Dec 2026)
+const HORNS := {"panda": ["claxon_coche_1", "claxon_coche_3", "claxon_coche_4"], "cuatrolatas": ["claxon_coche_1", "claxon_coche_3"], "pitufo": ["claxon_coche_2"], "z15": ["claxon_autobus", "claxon_pickup_1"], "kokas": ["claxon_coche_5", "claxon_coche_1"],
 	"tractor": ["claxon_tractor", "claxon_tractor_protesta_1"], "yondir": ["claxon_aire"], "tunero": ["claxon_coche_5", "claxon_coche_2"],
 	"edison": ["claxon_coche_5"], "julietta": ["claxon_coche_4"], "grua": ["claxon_pickup_1", "claxon_pickup_2", "claxon_pickup_3"], "tricornio": ["claxon_coche_3"]}
 const SCREECHES := ["frenazo_1", "frenazo_2", "frenazo_3", "frenazo_4", "frenazo_5"]
 var _samples := {}
 var _skid: AudioStreamPlayer
-var _horn_player: AudioStreamPlayer
+## Your own horn (the user, 1 Dec 2026: «No responde al botón exactamente, si le das varias veces seguidas ... se bloquea y
+## solo suena una o dos veces. Debería ser un claxon por pulsación, que se corte el anterior y empiece de nuevo. Más
+## realista»): each press starts it again on the other of two players while the last one fades out in a few hundredths
+## (no click), from where the horn itself starts in its recording (HORN_START: some had silence before it, and a quick
+## press sounded nothing); let go and it stops, once it has sounded HORN_MIN at least: a tap is a short toot.
+const HORN_START := {"claxon_coche_3": 0.62, "claxon_coche_5": 0.08, "claxon_tractor_protesta_1": 0.28, "claxon_pickup_1": 0.06, "claxon_pickup_2": 0.06, "claxon_pickup_3": 0.06}
+const HORN_MIN := 0.22          # seconds a press sounds at the least
+const HORN_FADE := 0.05
+var _horns: Array = []          # two AudioStreamPlayers, by turns
+var _horn_i := 0
+var _horn_from := 0.0           # where in its recording the one sounding started
+var _horn_at := 0               # when it was pressed (ms)
+var _horn_tw := {}              # player -> its fade
+var horn_starts := 0            # how many times your horn has been started (the self-test)
+var _horn_player: AudioStreamPlayer:      # the one sounding now
+	get:
+		return _horns[_horn_i] if not _horns.is_empty() else null
 
 ## one of the recordings, loaded once (null if it is not there)
 func sample(name: String, looped := false) -> AudioStream:
@@ -51,7 +69,7 @@ func _play(st: AudioStream, vol_db: float, pitch := 1.0) -> void:
 var _held: Array = []
 func hold(on: bool) -> void:
 	if on:
-		for p in [_engine, _skid, _horn_player, _screech] + _players:
+		for p in [_engine, _skid, _screech] + _horns + _players:
 			if p.playing and not p.stream_paused:
 				p.stream_paused = true
 				_held.append(p)
@@ -68,17 +86,61 @@ func held() -> bool:
 ## Returns false if it has no recording (the caller then beeps as before).
 func horn(kind: String, vol_db := -6.0) -> bool:
 	var names: Array = HORNS.get(kind, HORNS["panda"])
-	var st := sample(names.pick_random())
+	var name: String = names.pick_random()
+	var st := sample(name)
 	if st == null:
 		return false
+	var from: float = float(HORN_START.get(name, 0.0))
 	if vol_db > -10.0:                           # (your own horn: one at a time, a new press cuts the last one short)
-		_horn_player.stream = st
-		_horn_player.volume_db = vol_db
-		_horn_player.pitch_scale = randf_range(0.97, 1.03)
-		_horn_player.play()
+		var old: AudioStreamPlayer = _horns[_horn_i]
+		if old.playing:
+			_horn_fade(old, 0.0)
+		_horn_i = 1 - _horn_i
+		var p: AudioStreamPlayer = _horns[_horn_i]
+		_horn_kill(p)
+		p.stream = st
+		p.volume_db = vol_db
+		p.pitch_scale = randf_range(0.97, 1.03)
+		p.play(from)
+		_horn_from = from
+		_horn_at = Time.get_ticks_msec()
+		horn_starts += 1
 	else:
+		var q: AudioStreamPlayer = _players[_next]
 		_play(st, vol_db, randf_range(0.95, 1.05))
+		if from > 0.0:
+			q.seek(from)
 	return true
+
+## the horn let go: it stops (once it has sounded HORN_MIN)
+func horn_up() -> void:
+	if _horns.is_empty():
+		return
+	var p: AudioStreamPlayer = _horns[_horn_i]
+	if p.playing and not _horn_tw.has(p):
+		_horn_fade(p, maxf(0.0, HORN_MIN - (Time.get_ticks_msec() - _horn_at) / 1000.0))
+
+## how far into the horn the one sounding is (from where the horn starts in its recording)
+func horn_pos() -> float:
+	var p: AudioStreamPlayer = _horn_player
+	return p.get_playback_position() - _horn_from if p != null and p.playing else 0.0
+
+func _horn_kill(p: AudioStreamPlayer) -> void:
+	if _horn_tw.has(p):
+		(_horn_tw[p] as Tween).kill()
+		_horn_tw.erase(p)
+
+func _horn_fade(p: AudioStreamPlayer, after: float) -> void:
+	_horn_kill(p)
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	if after > 0.0:
+		tw.tween_interval(after)
+	tw.tween_property(p, "volume_db", -60.0, HORN_FADE)
+	tw.tween_callback(func():
+		p.stop()
+		_horn_tw.erase(p))
+	_horn_tw[p] = tw
 
 ## Tyres: `how` 0..1, how hard they are sliding now. A screech when a slide begins, and a squeal under it while it lasts.
 ## `speed` (m/s): under 3 km/h the car has stopped, and every tyre sound stops dead with it (a crash into a wall
@@ -128,8 +190,10 @@ func _ready() -> void:
 	_engine.play()
 	_skid = AudioStreamPlayer.new()
 	add_child(_skid)
-	_horn_player = AudioStreamPlayer.new()
-	add_child(_horn_player)
+	for i in range(2):
+		var hp := AudioStreamPlayer.new()
+		add_child(hp)
+		_horns.append(hp)
 	_screech = AudioStreamPlayer.new()
 	add_child(_screech)
 	_warm.call_deferred()

@@ -194,10 +194,36 @@ func build(world, d: Dictionary) -> Node3D:
 	_tools.clear()                                  # (the meshes are made: what they were made from goes. Kept, the town's houses held
 	return self                                     # 3.7 GB between them, and a phone closed the game while loading -- 16 Nov 2026)
 
+## The sheets of a uralita roof, made once: 1.6 m of roof each way (the roof's UVs are in those units), eight ribs
+## across it (u: along the eaves), the lap where one sheet lies over the next (v: down the slope), and the grime and
+## lichen of years run down it in streaks.
+static var _uralita: ImageTexture = null
+static func _uralita_tex() -> ImageTexture:
+	if _uralita != null:
+		return _uralita
+	const N := 256
+	var noise := FastNoiseLite.new()
+	noise.seed = 4407
+	noise.frequency = 0.02
+	var grime := noise.get_seamless_image(N, N)          # (seamless: the sheets repeat along the roof)
+	var img := Image.create(N, N, false, Image.FORMAT_RGB8)
+	var base := Color(0.72, 0.705, 0.66)
+	var dirt := Color(0.55, 0.53, 0.45)
+	for y in N:
+		var lap := 0.82 if y < 3 else (1.06 if y < 6 else 1.0)       # the edge of the sheet above, and the light on its lip
+		for x in N:
+			var rib := 0.5 + 0.5 * cos(float(x) / 32.0 * TAU)           # (the crest of a rib at x = 0, 32, 64...)
+			var g := grime.get_pixel(x, (y * 5) % N).r                   # (squeezed down the slope: streaks, not blots)
+			var c := base.lerp(dirt, clampf((g - 0.45) * 1.6, 0.0, 0.7))
+			img.set_pixel(x, y, c * ((0.8 + 0.28 * rib) * lap))
+	img.generate_mipmaps()
+	_uralita = ImageTexture.create_from_image(img)
+	return _uralita
+
 ## a place on the map, in the house's frame: x along the front, y out into the street
 ## What a house's building leaves in its own variables (not what it is given, nor what its meshes are made from):
 ## kept with the meshes for the houses that are nothing but their pieces, so that those need not be worked out again.
-const STATE_SKIP := ["W", "def", "_tools", "_fine", "_mats", "pieces", "_dry", "_fine_on", "replayed"]
+const STATE_SKIP := ["W", "def", "_tools", "_fine", "_mats", "pieces", "_dry", "_fine_on", "replayed", "_uralita"]
 var replayed := false       # not worked out this time: its meshes and what its building left came from the cache
 func _state() -> Dictionary:
 	var d := {}
@@ -299,6 +325,13 @@ func _tool(key):
 				tm.roughness = 1.0
 				tm.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m = tm
+			elif name == "uralita":         # a roof of corrugated fibre cement (the roof's own UVs: its ribs run down the slope)
+				var um := StandardMaterial3D.new()
+				um.albedo_texture = _uralita_tex()
+				um.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				um.roughness = 1.0
+				um.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m = um
 			else:
 				m = Parts.mat(int(key))
 			if kept != null:
@@ -940,6 +973,7 @@ var _hx0 := 0.0                 # ...the plot's ends there (x, in the house's fr
 var _hx1 := 0.0
 var _flank := false             # the side front being built is the house's longest to another street (its notices: lado=1)
 var _ring := PackedVector2Array()     # the outline of the piece of the plot whose walls are being built (_plain: its corners)
+var _roof_key := "tiles"        # what the sloping roof is laid in: "tiles", or "uralita" (the line "uralita")
 
 func _mat(spec):
 	if spec is int:
@@ -975,6 +1009,8 @@ static func _word(s: String):
 ## same way (positions along that wall from its left end as you face it; its notices, signs, awnings and lean-tos go on it). Without them that wall
 ## gets a plain row of the house's own windows; a floor written "lado wall=..." with nothing else is a blank wall.
 ## A line "ciego" makes every side to another street a blank wall (the ones the "lado" lines do not reach too).
+## A line "uralita" lays the roof in grey corrugated fibre cement instead of tiles (naves, farms, stores: the user,
+## 1 Dec 2026), with a plain grey edge for its eaves.
 ## A line "faldon <" / "faldon >" / "faldon <>" hips the roof at its left / right / both ends (as you face the front):
 ## it falls to that side too, and the wall there stops straight at the eaves instead of rising to a gable. For a
 ## corner whose side shows no gable to the other street (the user, 30 Nov 2026, of the Fray Petronillo Cobo: the
@@ -1004,6 +1040,9 @@ static func _unpack(a: Array) -> Dictionary:
 			continue
 		if line == "ciego":                     # every side to another street a blank wall (huts, sheds: Texturas, 23 Nov 2026)
 			spec["blind"] = true
+			continue
+		if line == "uralita":                   # a roof of corrugated fibre cement (Texturas, 1 Dec 2026)
+			spec["roof"] = "uralita"
 			continue
 		if line == "=":
 			spec[into].append(spec[into][-1])
@@ -1651,6 +1690,10 @@ func _eaves(L: float, zf: float, kind: String) -> float:
 			box(-0.05, top - 0.12, zf, L + 0.1, 0.12, 0.16, "brick_red")
 			box(-0.1, top, zf + 0.1, L + 0.2, 0.1, 0.14, 0xb0603e)
 			return zf + 0.24
+	if _roof_key == "uralita":                   # the sheets' edge: no course of tiles, a thin grey lip (and its shadow on the wall)
+		box(-0.08, top - 0.05, zf, L + 0.16, 0.06, 0.12, 0x8a877e)
+		box(-0.1, top + 0.08, zf + 0.22, L + 0.2, 0.05, 0.08, 0xa8a59a)
+		return zf + 0.3
 	box(-0.08, top - 0.05, zf, L + 0.16, 0.11, 0.2, 0xc9a07a)                     # a course of tiles on edge under the first row
 	box(-0.1, top + 0.06, zf + 0.18, L + 0.2, 0.09, 0.1, 0xb0603e)
 	return zf + 0.3
@@ -1683,7 +1726,7 @@ func _gable_top(L: float, zf: float, key) -> void:
 	var a0 := ya - 0.1 * s
 	var b0 := yb + 0.1 * s
 	quad(Vector3(-0.1, a0 - 0.02, zf + 0.14), Vector3(L + 0.1, b0 - 0.02, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, zf + 0.14), Vector3(-0.1, a0 + 0.12, zf + 0.14), 0xb0603e, Vector3(0, 0, 1))
-	quad(Vector3(-0.1, a0 + 0.12, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, -0.5), Vector3(-0.1, a0 + 0.12, -0.5), "tiles", Vector3(0, 1, 0),
+	quad(Vector3(-0.1, a0 + 0.12, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, zf + 0.14), Vector3(L + 0.1, b0 + 0.12, -0.5), Vector3(-0.1, a0 + 0.12, -0.5), _roof_key, Vector3(0, 1, 0),
 		[Vector2(-0.5, -0.1) / 1.6, Vector2(-0.5, L + 0.1) / 1.6, Vector2(zf + 0.14, L + 0.1) / 1.6, Vector2(zf + 0.14, -0.1) / 1.6])
 
 ## the pieces of the roof cut along the creases of its hips ("faldon"), so that each lies in one plane
@@ -1875,6 +1918,7 @@ func _from_spec(spec: Dictionary) -> void:
 	var L := length
 	var eaves := String(spec.get("eaves", "tiles"))
 	_flat_roof = eaves == "flat"
+	_roof_key = "uralita" if String(spec.get("roof", "")) == "uralita" else "tiles"
 	_gable = -1 if eaves == "pinon<" else (1 if eaves == "pinon>" else 0)
 	_rise = 0.22 * L if _gable != 0 else 0.0
 	_hip = int(spec.get("hip", 0)) if _gable == 0 else 0
@@ -1974,7 +2018,7 @@ func _from_spec(spec: Dictionary) -> void:
 						var q2: Vector2 = poly[idx2[t + k]]
 						v.append(Vector3(q2.x, _roof_at(q2.x, q2.y), q2.y))
 						uv.append((Vector2(q2.x, absf(q2.y - _rz)) if _gable == 0 else Vector2(q2.y, q2.x)) / 1.6)
-					tri(v[0], v[1], v[2], "tiles", Vector3(0.0, 1.0, 0.0), uv)
+					tri(v[0], v[1], v[2], _roof_key, Vector3(0.0, 1.0, 0.0), uv)
 	if _gable != 0:                                          # a roof that falls along the front: the front cut to its slope
 		_gable_top(L, zf, _mat(floors[-1].get("wall", spec.get("wall", 0xf2efe6))))
 	elif not _flat_roof:                                      # ...and out over the front wall to the edge of the eaves
@@ -2003,7 +2047,7 @@ func _from_spec(spec: Dictionary) -> void:
 				box(rn[0], top - 0.02, zf - 0.3, rn[1] - rn[0], y_fill - top + 0.02, 0.28, _mat(rn[2]))
 		var y_wall := _ey + (_ez + 0.1) * SLOPE
 		var run := (_ez + 0.1) / 1.6
-		quad(Vector3(-0.12, _ey, _ez), Vector3(L + 0.12, _ey, _ez), Vector3(L + 0.12, y_wall, -0.1), Vector3(-0.12, y_wall, -0.1), "tiles", Vector3(0.0, 1.0, 0.2),
+		quad(Vector3(-0.12, _ey, _ez), Vector3(L + 0.12, _ey, _ez), Vector3(L + 0.12, y_wall, -0.1), Vector3(-0.12, y_wall, -0.1), _roof_key, Vector3(0.0, 1.0, 0.2),
 			[Vector2(-0.12 / 1.6, run), Vector2((L + 0.12) / 1.6, run), Vector2((L + 0.12) / 1.6, 0.0), Vector2(-0.12 / 1.6, 0.0)])
 	else:                                                     # a flat roof: its parapet along the front
 		box(0.0, top - 0.3, zf - 0.25, L, 0.3, 0.25, side_key)

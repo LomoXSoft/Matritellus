@@ -99,7 +99,9 @@ print('one way (OpenStreetMap): %d stretches' % sum(1 for r in roads if r.get('o
 # 2026): the Calle Sueños, from the avenue west to the Humilladero, and the Calle Ilusión, the L from the Sueños south and
 # then east to the avenue. And the Calle de Santa Margarita, the row back to back with the Sueños, which the map's
 # source calls "Calle de la Virgen del Sagrario" (Catastro: CL SANTA MARGARITA; Google Maps: Calle Sta. Margarita).
-RENAME = [((-796.2, -377.4), (-908.5, -462.8), 'Calle de los Segadores'), ((-769.6, -418.3), (-860.1, -487.0), 'Calle de los Labradores'), ((-10.0, -660.0), (-122.0, -690.0), 'Calle Sueños'), ((-57.0, -672.0), (3.0, -612.0), 'Calle Ilusión'), ((-6.0, -707.0), (-104.0, -733.0), 'Calle de Santa Margarita')]
+# And the Calle Oasis, the eastern stretch (x 267..403, z 713..763), which the map's
+# source calls "Calle del Amarguillo" (Street View 2024, Catastro; the user, 1 December 2026: "Cámbiale el nombre"; Texturas).
+RENAME = [((-796.2, -377.4), (-908.5, -462.8), 'Calle de los Segadores'), ((-769.6, -418.3), (-860.1, -487.0), 'Calle de los Labradores'), ((-10.0, -660.0), (-122.0, -690.0), 'Calle Sueños'), ((-57.0, -672.0), (3.0, -612.0), 'Calle Ilusión'), ((-6.0, -707.0), (-104.0, -733.0), 'Calle de Santa Margarita'), ((266.6, 712.9), (403.2, 762.9), 'Calle Oasis')]
 for (ax, az), (bx, bz), name in RENAME:
     hit = [r for r in roads if min(math.dist(npts[r['p'][0]], (ax, az)) + math.dist(npts[r['p'][-1]], (bx, bz)), math.dist(npts[r['p'][0]], (bx, bz)) + math.dist(npts[r['p'][-1]], (ax, az))) < 8.0]
     for r in hit: r['n'] = name
@@ -114,7 +116,22 @@ print('streets spelt right: %d stretches' % sum(1 for r in roads if r.get('n') i
 # the street's own end points; a shared end only slides along the street it joins). The Calle Rollo, the dead-end lane
 # off the Calle del Rollo: drawn ~5 m east of itself, through the house at its mouth (orthophoto, Catastro, Street View;
 # Texturas, 23 November 2026). New middle points are numbered after every other, so no other street's numbers change.
-RESHAPE = [('Calle Rollo', (-510.0, 122.0), (-520.0, 86.0), [(-517.0, 124.0), (-518.0, 108.0), (-520.0, 95.0), (-523.0, 86.0), (-524.3, 79.0)])]
+# The Calle del Olvido: drawn 1.4 to 1.9 m east of the middle between its fronts (Catastro, Street View 2024: the east
+# fronts stood in its roadway), moved west at its three middle points and at its south end, slid along the Montera; its
+# north end on San Agustín stays (Texturas, 1 December 2026).
+# The Calle de Bienvenida: drawn along the fronts of its north side (Catastro: its houses' fronts on its centre line;
+# the 1990 row on its south side 4.6 to 5.1 m away; Street View 2024: a narrow street with a pavement each side),
+# moved 2.55 m south at the Prensa and 2.28 m at San Agustín, to the middle between its fronts; both its ends are
+# points in the middle of those streets, slid along them (Texturas, 1 December 2026).
+# The Calle de Lepanto north of the Batalla del Salado: drawn up to 2.8 m west of the middle between its fronts (Catastro:
+# the 4 1.5-2.1 m from its centre line, the 3 and the 5 5-6.6 m on the other side; Street View 2024: a narrow street with
+# a pavement each side), moved east at two new middle points; its ends, its crossings with the Paz's side street and the
+# Batalla del Salado, and its end on the Santa Ana (where the Alegría begins) stay. A point written ('at', x, z) is one
+# the street has already, kept as it is (Texturas, 1 December 2026).
+RESHAPE = [('Calle Rollo', (-510.0, 122.0), (-520.0, 86.0), [(-517.0, 124.0), (-518.0, 108.0), (-520.0, 95.0), (-523.0, 86.0), (-524.3, 79.0)]),
+           ('Calle del Olvido', (526.2, 339.3), (493.7, 461.4), [(526.2, 339.3), (520.53, 356.24), (509.11, 396.82), (500.85, 428.04), (491.95, 460.97)]),
+           ('Calle de Bienvenida', (461.4, 493.5), (536.3, 509.7), [(460.41, 495.89), (535.67, 511.9)]),
+           ('Calle de Lepanto', (615.5, 337.6), (646.1, 191.2), [('at', 615.5, 337.6), ('at', 622.6, 305.2), ('at', 629.8, 273.1), (640.1, 230.35), (645.03, 210.95), ('at', 646.1, 191.2)])]
 for name, a, b, pts in RESHAPE:
     for r in roads:
         if r['n'] != name or len(r['p']) < 2: continue
@@ -122,9 +139,14 @@ for name, a, b, pts in RESHAPE:
         if math.dist(npts[e0], a) < 4.0 and math.dist(npts[e1], b) < 4.0: na, nb = e0, e1
         elif math.dist(npts[e1], a) < 4.0 and math.dist(npts[e0], b) < 4.0: na, nb = e1, e0
         else: continue
-        npts[na], npts[nb] = pts[0], pts[-1]
+        if pts[0][0] != 'at': npts[na] = pts[0]
+        if pts[-1][0] != 'at': npts[nb] = pts[-1]
         mid = []
         for q in pts[1:-1]:
+            if q[0] == 'at':
+                i = min(range(len(npts)), key=lambda k: math.dist(npts[k], q[1:]))
+                assert math.dist(npts[i], q[1:]) < 1.0, ('no point of the map there', q)
+                mid.append(i); continue
             mid.append(len(npts)); npts.append(q)
         r['p'] = [na] + mid + [nb] if e0 == na else [nb] + mid[::-1] + [na]
         print('reshaped: %s through %d points' % (name, len(pts)))
@@ -146,7 +168,16 @@ EXTRA_WAYS = [{'h': 'service', 'n': '', 'from': (-79.2, -1063.9), 'pts': [(-70.0
               # 2026, of the two aisles a street map draws there: "Dibújalo"): on east from the head of the first
               # aisle, and down, slanting as that wall does, to the Calle Mariano Haro 8 m east of the first aisle's foot
               {'h': 'service', 'n': '', 'from': (4.41, -1045.31), 'pts': [(18.83, -1043.03), (10.48, -1012.71)],
-               'to_on': ('Calle Mariano Haro', (3.61, -988.49))}]
+               'to_on': ('Calle Mariano Haro', (3.61, -988.49))},
+              # the Calle de Don Antonio de la Osa, which the source has not got: straight from the Paseo de Cristo across
+              # the Calle de José María Sevilla (between its 12 and 16, and its 11 and 13) to the Calle de Pedro García
+              # del Panzano (between its 10 and 12), through the middle of the gaps between the houses; Street View 2024
+              # drove all of it (the user, 1 December 2026: "José María Sevilla 12 es la última casa antes de llegar a
+              # Don Antonio de la Osa, sin embargo en el juego hay tierra"; Texturas)
+              {'h': 'residential', 'n': 'Calle de Don Antonio de la Osa', 'from_on': ('Paseo de Cristo', (435.9, 677.3)),
+               'pts': [], 'to_on': ('Calle de Jose María Sevilla', (478.65, 694.1))},
+              {'h': 'residential', 'n': 'Calle de Don Antonio de la Osa', 'from': (478.65, 694.1),
+               'pts': [], 'to_on': ('Calle de Pedro García del Panzano', (514.35, 708.1))}]
 def _node_near(x, z):
     i = min(range(len(npts)), key=lambda k: math.dist(npts[k], (x, z)))
     assert math.dist(npts[i], (x, z)) < 1.0, ('no point of the map there', x, z, npts[i])
@@ -860,6 +891,7 @@ HOUSES = {
     'alemania_m11': {'rc': '4393123VJ5649S', 'floors': 2, 'front': ((32.61, -175.24), (26.01, -158.13)), 'h': 6.4},
 }
 HOUSES['real_9']['porch'] = (15.0, 17.35, 2.2)      # (Pretil, 30 Nov 2026: the open lobby of the bank branch at the north end of its front, walked into from the Calle Real: real_mirador.gd L0, L1, RD)
+HOUSES['real_6']['porch'] = (2.85, 10.29, 2.4)      # (Pretil, 1 Dec 2026: the porch of the brick house with the shops "50 Grados" and "Clara", walked into through its gate from the Calle Real: real_grados.gd PIER, _ln - PIER, PD; the user: "4. Si")
 # Whole streets come from tools/casas/calles.json, written by tools/house_street.py out of what house_data.py gathered
 # (the same fields: reference, storeys, the two ends of the front, the height of the walls).
 _calles = os.path.join(HERE, 'casas', 'calles.json')
@@ -1670,6 +1702,16 @@ trees = [t for t in trees if not cuevas_zone.contains(Point(t[0], t[1]))]       
 # (Street View 2024: red barriers and one young tree, which requejo.gd plants; Pretil, 23 November 2026)
 NO_TREES = [(-430.7, 173.8), (-417.7, 173.9)]
 trees = [t for t in trees if not any(abs(t[0] - x) < 0.6 and abs(t[1] - z) < 0.6 for x, z in NO_TREES)]
+# single trees the map has not got, standing in a yard behind a wall where Street View 2024 has them: [x, z, kind]
+# (kinds as above). The yard behind the concrete wall of the Calle de la Pinta (pin_3t): a leafy tree to the south,
+# two dark cypresses to the north (Texturas, 30 November 2026)
+YARD_TREES = [[694.0, -93.0, 0], [691.5, -97.5, 0], [695.2, -102.6, 2], [692.0, -104.0, 2]]
+# the row of young trees along the farm's naves on the Camino Viejo de Tembleque (Street View 2024; the user, 1 Dec 2026)
+FARM_TREES = [[15.0, -1728.8, 0], [15.0, -1724.7, 0], [14.9, -1719.4, 0], [14.6, -1714.2, 0], [14.7, -1708.8, 0], [14.8, -1703.2, 0], [14.5, -1699.0, 0],
+              [14.8, -1693.4, 0], [14.4, -1687.8, 0], [14.7, -1682.1, 0], [14.6, -1677.9, 0], [14.6, -1671.7, 0], [14.4, -1667.1, 0], [17.8, -1771.2, 0],
+              [17.4, -1765.9, 0], [16.9, -1760.5, 0], [16.3, -1755.9, 0], [16.2, -1751.5, 0], [15.6, -1745.8, 0], [15.7, -1740.6, 0]]
+trees += [list(t) for t in YARD_TREES]
+trees += [list(t) for t in FARM_TREES]
 print('the Petril: %d of the town\'s trees taken out of it' % (_n_trees - len(trees)))
 
 pois = []

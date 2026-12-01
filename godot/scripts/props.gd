@@ -171,6 +171,25 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 					var mouth := Parts.part("cyl", 0xf08a1c, Vector3(sx, 1.2, 0.5), Vector3(0.16, 0.04, 0.16))
 					mouth.rotation.x = PI / 2.0
 					b.add_child(mouth)
+		"maceton":        # the big planters of the pedestrian Calle Real (the user, 1 Dec 2026, via Pretil: «los Macetónes deberían
+							# estar en la calle, que se puedan atropeyar como los contenedores»): a low dark bowl ~0.9 m across, a green
+							# shrub on it; variant 1: a shrub a shade darker and rounder
+			size = Vector3(0.95, 1.15, 0.95)
+			b.mass = 90.0                        # (full of earth: heavier than a container, it still goes over)
+			heat = 4.0
+			rad = 0.6
+			b.add_child(Parts.part("cyl", 0x232220, Vector3(0, 0.04, 0), Vector3(0.27, 0.08, 0.27)))          # its foot
+			var bowl := Parts.part("body", 0x2b2a28, Vector3(0, 0.3, 0), Vector3(1.02, 0.59, 1.02))          # the bowl: the body's cone upside down, wide end up
+			bowl.rotation.x = PI
+			b.add_child(bowl)
+			b.add_child(Parts.part("cyl", 0x323130, Vector3(0, 0.52, 0), Vector3(0.465, 0.06, 0.465)))      # its lip
+			b.add_child(Parts.part("cyl", 0x4a3424, Vector3(0, 0.535, 0), Vector3(0.42, 0.04, 0.42)))       # the earth in it
+			var leaf: int = [0x4f7f34, 0x3d6a2c][variant % 2]
+			var leaf2: int = [0x5f9140, 0x4a7a35][variant % 2]
+			b.add_child(Parts.part("ball", leaf, Vector3(0, 0.84, 0), Vector3(0.34, 0.3 if variant % 2 == 0 else 0.34, 0.34)))
+			for k in range(5):
+				var ang := k * TAU / 5.0 + 0.4
+				b.add_child(Parts.part("ball", leaf2 if k % 2 == 0 else leaf, Vector3(cos(ang) * 0.24, 0.72 + (k % 2) * 0.08, sin(ang) * 0.24), Vector3(0.2, 0.18, 0.2)))
 		"bollard":        # 0 yellow, 1 dark iron
 			size = Vector3(0.16, 0.85, 0.16)
 			b.mass = 12.0
@@ -1073,10 +1092,9 @@ func _skip(p: Vector2, heading: float) -> void:
 
 ## A tipping trailer left "conveniently" parked at the kerb: the bed is tipped up, the tailgate is down on the road
 ## and the front board went missing years ago. Drive up the back of it and off the top.
-func _trailer(p: Vector2, heading: float) -> StaticBody3D:
+func _trailer(p: Vector2, heading: float, hh := 1.5) -> StaticBody3D:      # (hh: how high its bed is tipped at the front)
 	var w := 3.0
 	var l := 7.5
-	var hh := 1.5
 	var pts := PackedVector3Array([Vector3(-w / 2, 0, -l / 2), Vector3(w / 2, 0, -l / 2), Vector3(-w / 2, 0, l / 2), Vector3(w / 2, 0, l / 2), Vector3(-w / 2, hh, l / 2), Vector3(w / 2, hh, l / 2)])
 	var body := StaticBody3D.new()
 	body.collision_layer = 1

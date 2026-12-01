@@ -31,6 +31,7 @@ var wtries := 0                # times in a row it has got stuck on this walk
 var wspeed := 1.3
 var beat := {}               # a walker who keeps to one street: its road nodes (game._walker_plan)
 var away := false            # riding in the player's car
+var aparte = null            # the set off the map they stand in (apartes.gd), null in the town
 var _label: Label3D
 var _bark_t := 0.0
 
@@ -63,3 +64,51 @@ func tick_bark(dt: float) -> void:
 		_bark_t -= dt
 		if _bark_t <= 0.0:
 			_label.visible = false
+
+# ================= knocked over: the flight and the landing (the poses: chara.gd) =================
+# The user, 30 Nov 2026: "Quedaría más natural si fueses sobre su cintura y botasen un poco" -- the flight turns about
+# the waist and the game's npc tick (game.gd) bounces them; then down_tick takes them through lying there, rolling
+# over, the push up and up.
+
+## in the air: turning about the waist, arms up and out
+func fly_tick(dt: float) -> void:
+	fall_a = wrapf(fall_a + spin * dt, -PI, PI)
+	tumble_pose(fall_a)
+	if vis.rotation != Vector3.ZERO:
+		vis.rotation = Vector3.ZERO
+	_hl.position = Vector3(-_hx - 0.12, 1.12, 0.12)
+	_hr.position = Vector3(_hx + 0.12, 1.12, 0.12)
+
+## Landed and not going up again: down, face up or face down, whichever they were nearer.
+func lie_down() -> void:
+	state = "down"
+	fall_t = 0.0
+	_fall_from = wrapf(fall_a, -PI, PI)
+	fall_up = _fall_from < 0.0
+	spin = 0.0
+
+## Put straight on the ground (pulled out of a car, say), and they get up from there as after a fall.
+func floor_now(face_up := true) -> void:
+	state = "down"
+	fall_up = face_up
+	fall_a = -PI / 2.0 if face_up else PI / 2.0
+	_fall_from = fall_a
+	fall_t = DOWN_SETTLE
+	y = 0.0
+	vy = 0.0
+	vel = Vector2.ZERO
+	spin = 0.0
+	tumble_pose(fall_a)
+
+## One step on the ground. Returns true once they are back on their feet.
+func down_tick(dt: float) -> bool:
+	fall_t += dt
+	if fall_up and fall_t >= DOWN_LIE + DOWN_ROLL:      # rolled right over: face down the other way round
+		h = wrapf(h + PI, -PI, PI)
+		rotation.y = h
+		reset_physics_interpolation()
+		fall_up = false
+		fall_t -= DOWN_ROLL
+		_rise_pose(PI / 2.0)
+		inner.reset_physics_interpolation()
+	return fall_pose(fall_t, fall_up, _fall_from)

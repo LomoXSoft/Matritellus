@@ -29,7 +29,7 @@ const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "ma
 	"alberto", "chiki", "vip", "henry", "luis", "alcalde", "katakumba",
 	"alcaldesa", "nino_negro", "diurno", "nocturno", "feliciano",
 	"tomasa", "edmundo", "javi", "marciano", "maxi", "manuela", "koke", "fatima", "pili", "ezequiel", "frank", "foski", "pochi",
-	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo", "solteron", "divorciado", "vasile", "rufiano"]
+	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo", "solteron", "divorciado", "vasile", "rufiano", "lucia", "estanquera"]
 const DOG := "res://assets/veterinario/cocker.glb"       # Rodolfo's figure: the clinic's cocker (Pretil's model), standing on all fours
 const DOG_K := 0.34
 const THUMB := Vector2i(96, 120)        # the photo of each one on the Agenda's page

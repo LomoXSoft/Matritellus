@@ -41,6 +41,7 @@ const PaseosS = preload("res://scripts/paseos.gd")
 const MapaVistasS = preload("res://scripts/mapa_vistas.gd")
 const ComunidadS = preload("res://scripts/comunidad.gd")
 const AceiteSaltosS = preload("res://scripts/aceite_saltos.gd")
+const ApartesS = preload("res://scripts/apartes.gd")
 const RutaS = preload("res://scripts/ruta.gd")
 const PerrosS = preload("res://scripts/perros.gd")
 const RondasS = preload("res://scripts/rondas.gd")
@@ -60,6 +61,7 @@ const GarageS = preload("res://scripts/garage.gd")
 const PuenteS = preload("res://scripts/puente.gd")
 const PasarelaS = preload("res://scripts/pasarela.gd")
 const SkyS = preload("res://scripts/sky.gd")
+const LuzS = preload("res://scripts/luz.gd")
 const SierrasS = preload("res://scripts/sierras.gd")
 const LightsS = preload("res://scripts/lights.gd")
 const MenuS = preload("res://scripts/menu.gd")
@@ -79,6 +81,8 @@ const FondoCasaS = preload("res://scripts/fondo_casa.gd")
 const TrabajosS = preload("res://scripts/trabajos.gd")
 const JaviS = preload("res://scripts/javi.gd")
 const MaxiS = preload("res://scripts/maxi.gd")
+const LuciaS = preload("res://scripts/lucia.gd")
+const EstanqueraS = preload("res://scripts/estanquera.gd")
 const ManuelaS = preload("res://scripts/manuela.gd")
 const FatimaS = preload("res://scripts/fatima.gd")
 const TaquillaS = preload("res://scripts/taquilla.gd")
@@ -213,6 +217,33 @@ const NIGHT_AT := 21.5
 var autopilot = null            # the Edison driving itself: its entry in traffic.gd, or null
 var _auto_t := 0.0
 var cam_fixed = null            # [where from, looking at]: the camera stays put (while the shutter is down)
+## The stick on foot under a camera of its own (the user, 1 Dec 2026: «La cámara fija cuando entras a un sitio sigue
+## manteniendo los controles como si la cámara no hubiese cambiado ... un poco contraintuitivo»). Inside a place
+## (entradas.camera: high in a corner, on the slant) and before the shutter (cam_fixed) up, down and the sides are the
+## screen's: the way that camera looks, flat. Taken when you push the stick and kept while you hold it the same way
+## (`_walk_yaw`), so that the camera sliding after you does not bend your path; taken again when you let go or turn it
+## round more than 60 degrees. Everywhere else the walk follows cam_yaw, as before.
+var view_fixed := false         # the last frame's camera was one of those (_update_camera)
+var _walk_yaw := 0.0
+var _walk_in := Vector2.ZERO
+
+## which way is up the screen on the ground where you stand (a yaw as cam_yaw's: forward is (sin, cos)): the floor a
+## little above your feet on the screen, from your feet (with a camera high up and on the slant, the way it looks is not
+## that: off the middle of the picture the lines on the floor lean); else the way the camera looks, flat
+func view_yaw() -> float:
+	var feet: Vector3 = player.global_position
+	if not cam.is_position_behind(feet):
+		var s: Vector2 = cam.unproject_position(feet) + Vector2(0.0, -48.0)
+		var hit = Plane(Vector3.UP, feet.y).intersects_ray(cam.project_ray_origin(s), cam.project_ray_normal(s))
+		if hit != null:
+			var g := Vector2((hit as Vector3).x - feet.x, (hit as Vector3).z - feet.z)
+			if g.length() > 0.01:
+				return atan2(g.x, g.y)
+	var b: Basis = cam.global_transform.basis
+	var f := Vector2(-b.z.x, -b.z.z)
+	if f.length() < 0.25:                    # (looking nearly straight down: the top of the screen)
+		f = Vector2(b.y.x, b.y.z)
+	return atan2(f.x, f.y) if f.length() > 0.001 else cam_yaw
 const SCENE_REACH := 450.0       # how far from a scene's camera its people are kept drawn and moving (the NPC tick)
 var scene_cast := 0              # how many of them that frame (the self-test)
 var guide_door := false         # the guide leads to a shop's door, the person inside it (_guide_target: the maps draw a door)
@@ -243,6 +274,7 @@ var vasile                      # Vasile Ciobanu, "El Rumano", round the old cen
 var rufiano                     # Rufiano El Cupones, in the coupon kiosk of the Calle Real (rufiano.gd, in real_banco.gd's kiosk)
 var mapa_vistas = MapaVistasS.new()      # the big map's two views: misiones, vecinos (mapa_vistas.gd)
 var aceite_saltos = AceiteSaltosS.new()      # the oil run's trailers and bins on the Arroyuelo Alto (aceite_saltos.gd)
+var apartes = ApartesS.new()                 # the sets off the map, there only while you are in them (apartes.gd)
 var comunidad = ComunidadS.new()        # the guide in the pause menu: neighbours, places, counters (comunidad.gd)
 var paseos = PaseosS.new()      # the unique NPCs out for a walk when nothing keeps them at a spot, shop people with their shop shut (paseos.gd)
 var feliciano                   # Feliciano, at every roast ham riot, by the Poor Clares' convent the rest of the week (feliciano.gd)
@@ -288,6 +320,7 @@ var _fly_i := -1
 var _fly_t := 0.0
 var _fly_shots: Array = []
 var outline: MeshInstance3D
+var luz_fx                      # the light's level: 0 as it always was, 1 more depth, 2 sun rays and warmer lamps (luz.gd)
 var look_sel: Array = Creator.defaults()
 var story_i := 0
 var creator_row := 0
@@ -385,6 +418,8 @@ var tenis                       # Solterón and Futuro Divorciado playing tennis
 var escenas                     # little scenes with a camera of their own: fades, shots, a talk over them (escenas.gd)
 var rescate                     # "Estoy atascado" on the pause menu: 112, the helicopter, the health centre (rescate.gd)
 var maxi                        # Maxi, the clerk of the MaxiPrecio: its clothes at 20 € into your wardrobe (maxi.gd)
+var lucia                       # Lucía Garra, the drugstore Garra's assistant on the Calle Real (lucia.gd)
+var estanquera                  # La Estanquera of the Calle de la Palma, and her tobacco (estanquera.gd)
 var manuela                     # Manuela Moreno, the clerk of the Pisacastaña: its shoes at 20 € (manuela.gd)
 var fatima                      # Fátima Corsa, the optician of the Óptica Corsa: its glasses at 20 € (fatima.gd)
 var taquilla                    # the ticket seller at the bus station's window, a placeholder (taquilla.gd)
@@ -556,6 +591,22 @@ func _ready() -> void:
 	actualiza = ActualizaS.new()
 	add_child(actualiza)
 	actualiza.setup(self)
+	# A new install: its language first, on a screen of its own, before anything else is said (the user, 1 Dec 2026:
+	# "antes de siquiera detectar la nueva versión, ver si es una instalación nueva y pedir seleccionar idioma")
+	if Settings.fresh and not is_trailer and not preparing:
+		raya.visible = false
+		bar.visible = false
+		doing.visible = false
+		loading.visible = false
+		await _pick_language()
+		loading.visible = true
+		chores = (Loc.t("loading_chores") as Array).duplicate()
+		chores.shuffle()
+		doing.text = String(chores[0])
+		loading.text = Loc.t("loading")
+		raya.visible = true
+		bar.visible = true
+		doing.visible = true
 	if not testing and not is_trailer and not preparing:      # (never while the installer prepares the town: it would ask to install itself)
 		raya.visible = false
 		bar.visible = false
@@ -778,6 +829,22 @@ func apply_graphics() -> void:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		vp.scaling_3d_scale = clampf(FiltrosS.LINES / maxf(1.0, float(get_window().size.y)), 0.25, 1.0)
 		env.fog_density = maxf(env.fog_density, 0.0016)          # (a little closer, as then)
+	# the light (luz.gd, the user, 1 Dec 2026): 0 as it always was, 1 more depth for every machine, 2 sun rays and warmer
+	# lamps (Media and up; a phone 1 at most). The self-test keeps 0, the pictures it is compared with, unless --luz=N.
+	if luz_fx != null:
+		var lv: int = clampi(int(d.get("luz", 2)), 0, 2)
+		if Settings.testing:
+			lv = 0
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--luz="):
+					lv = clampi(int(arg.substr(6)), 0, 2)
+		if OS.has_feature("mobile"):
+			lv = mini(lv, 1)
+		luz_fx.fog_base = env.fog_density
+		luz_fx.silent = bool(d.get("silent", false))
+		luz_fx._was_on = true                     # (the fog and the glow set afresh either way)
+		luz_fx.set_level(lv)
+		_apply_sky()
 
 ## Dynamic resolution (the user, 14 November 2026): once a second, if the frames are falling short of what they
 ## should be (the cap, or the screen's own rate with vsync, or 60), the 3D is drawn a step smaller; with room to
@@ -884,6 +951,7 @@ func _boot_done() -> void:
 		print("preparar: houses' cache %s, %d MB" % [world.lotes.cache_state, int(world.lotes.cache_bytes / 1048576)])
 		get_tree().quit(0 if not String(world.lotes.cache_state).begins_with("broken") else 2)
 		return
+	MapData.built_refresh()                      # (what hand-built places lay near the ground, for the cars on the earth: behind the loading screen)
 	apply_graphics()
 	_boot_stats = stats.duplicate(true)          # (what the town's building left in them: _leave_game puts it back)
 	_boot_unlocked = unlocked.duplicate(true)
@@ -958,6 +1026,46 @@ func _first_page() -> String:
 	return "main"
 
 ## the active menu: the pre-boot update gate on _boot if open, otherwise the normal main/pause menu
+## The language picker of a new install (_boot): the three, each in its own words, the system's own chosen to start
+## with (Spanish for the languages of Spain). Settings saved on choosing, so it is never asked again.
+var lang_picked := ""            # (the self-test: what was chosen, and from what)
+var lang_offer: Array = []
+func _pick_language() -> void:
+	Loc.cjk_glyphs()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var os_lang := OS.get_locale_language()
+	var first: String = "es" if os_lang in ["es", "ca", "gl", "eu", "ast"] else ("ja" if os_lang == "ja" else "en")
+	_boot_menu = MenuS.new()
+	_boot_menu.builder = _menu_page
+	_boot.add_child(_boot_menu)
+	_boot_continue = false
+	_boot_menu.open("lang_pick")
+	_boot_menu.sel = Loc.LANGS.find(first)
+	_boot_menu.rebuild()
+	if Touch.on:
+		Touch._context_tick()
+	if Settings.testing:                         # (the self-test: a look, then English chosen as a player would)
+		for k in range(8):
+			await get_tree().process_frame
+		if DisplayServer.get_name() != "headless":      # (no frame is drawn there to take)
+			await RenderingServer.frame_post_draw
+			var dir := ProjectSettings.globalize_path("res://../logs")
+			get_viewport().get_texture().get_image().save_png(dir + "/idioma_eleccion.png")
+		lang_offer = [first, _boot_menu.sel, _boot_menu._items.map(func(it): return String(it.get("text", "")))]
+		_boot_menu._items[1]["do"].call()
+	while not _boot_continue:
+		await get_tree().process_frame
+	_boot_menu.queue_free()
+	_boot_menu = null
+	if Touch.on:
+		Touch._context_tick()
+
+func _lang_chosen(to: String) -> void:
+	lang_picked = to
+	Settings.fresh = false                       # (before it is saved: so it is never asked again)
+	_set_lang(to)
+	_boot_continue = true
+
 func _active_menu():
 	return _boot_menu if (_boot_menu != null and is_instance_valid(_boot_menu)) else menu
 
@@ -1063,6 +1171,9 @@ func _setup_sky() -> void:
 	outline.extra_cull_margin = 16384.0
 	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cam.add_child(outline)
+	luz_fx = LuzS.new()
+	add_child(luz_fx)
+	luz_fx.setup(self)
 
 func apply_moment(m: String, _instant := true) -> void:
 	set_time(CLOCK_HOURS[m])
@@ -1111,6 +1222,11 @@ func _apply_sky() -> void:
 	env.ambient_light_color = hor.lerp(top, 0.25).lerp(Color.WHITE, lerpf(0.35, 0.72, day))
 	env.ambient_light_energy = lerpf(a[5], b[5], t)
 	env.fog_light_color = hor
+	if luz_fx != null:                           # level 1-2: their own palette, shade in two tones, haze (luz.gd); 0 and indoors: as above
+		var th: Array = luz_fx.apply(clock, day)
+		if th.size() == 2:
+			top = th[0]
+			hor = th[1]
 	world.set_clock(clock)
 	moment = moment_of(clock)
 	# overhead: clouds change colour, the moon and the stars come out; down here the lamps come on
@@ -1145,8 +1261,15 @@ func _setup_lights() -> void:
 	lights = LightsS.new()
 	add_child(lights)
 	lights.setup(self)
+	if luz_fx != null:
+		lights.set_level(luz_fx.level)
 	for p in world.lamp_spots:
 		lights.add_lamp(p)
+	for e in world.lamp_bodies:                  # (the ones that can be knocked down: dark while they are, world.gd)
+		var lb: RigidBody3D = e["body"]
+		if props != null:
+			props.adopt(lb, Vector2(lb.global_position.x, lb.global_position.z), "farola", float(e.get("rad", 0.45)), float(e.get("heat", 5.0)))
+		lights.add_lamp(e["at"], lb, e.get("glass", []))
 	var front := func(at: Vector2, tall: float) -> Vector3:
 		return MapData.at(at, tall)
 	lights.add_shop(front.call(vip.out_spawn, 2.4), Color(0.85, 0.92, 1.0), 12.0, 2.4)          # V.I.P.: cold shop-window light
@@ -1966,6 +2089,7 @@ func _setup_places_and_actors() -> void:
 	mapa_vistas.setup(self)
 	comunidad.setup(self)
 	aceite_saltos.setup(self)
+	apartes.setup(self)
 	vasile = VasileS.new()
 	vasile.setup(self)
 	await _boot_breath()
@@ -2085,6 +2209,7 @@ func _setup_places_and_actors() -> void:
 	zonas = ZonasS.new()
 	add_child(zonas)
 	zonas.setup(self)
+	MapData.built_roots = [world, zonas]      # (cars on the drawn earth: MapData.drawn_depth)
 	await _boot_breath()
 	recress = RecressS.new()
 	add_child(recress)
@@ -2125,6 +2250,10 @@ func _setup_places_and_actors() -> void:
 	await _boot_breath()
 	maxi = MaxiS.new()
 	maxi.setup(self)
+	lucia = LuciaS.new()
+	lucia.setup(self)
+	estanquera = EstanqueraS.new()
+	estanquera.setup(self)
 	await _boot_breath()
 	manuela = ManuelaS.new()
 	manuela.setup(self)
@@ -2344,6 +2473,12 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("m_credits"), "do": _goto.bind("credits")})
 			items.append({"text": Loc.t("m_quit"), "do": _quit_app})
 			return {"title": "", "sub": Loc.t("m_place"), "crest": true, "items": items, "foot": Loc.t("m_foot")}      # (no name on its plaque: it has just faded in and out over the town, the user, 14 Nov 2026)
+		"lang_pick":                             # a new install: which language (_pick_language)
+			var names := {"es": "Español (manchego)", "en": "English", "ja": "日本語"}
+			for code in Loc.LANGS:
+				items.append({"text": names.get(code, code), "do": _lang_chosen.bind(code)})
+			return {"title": "Idioma · Language · 言語", "items": items, "foot": "",
+				"back": func(): _lang_chosen(Loc.LANGS[clampi(_active_menu().sel, 0, Loc.LANGS.size() - 1)])}     # (back: the one it is on)
 		"update":                                # a newer version is out (actualiza.gd)
 			var sub_txt: String = Loc.t("upd_sub") % [actualiza.latest, actualiza.mine]
 			if actualiza.asset_size > 0:
@@ -2432,6 +2567,7 @@ func _menu_page(id: String) -> Dictionary:
 			items.append(row.call("s_aa", pick.call("aa", "s_aa_v"), "aa", 3))
 			items.append(flip.call("s_ssao", "ssao"))
 			items.append(flip.call("s_glow", "glow"))
+			items.append(row.call("s_luz", pick.call("luz", "s_luz_v"), "luz", 3))
 			items.append(row.call("s_scale", "%d %%" % Settings.SCALES[int(d["scale"])], "scale", Settings.SCALES.size()))
 			items.append(flip.call("s_dynres", "dynres"))
 			var ups: int = mini(int(d["upscale"]), Settings.upscalers() - 1)
@@ -2460,8 +2596,10 @@ func _menu_page(id: String) -> Dictionary:
 			return {"title": Loc.t("s_sound").to_upper(), "items": items, "back": "settings", "foot": Loc.t("m_foot_set")}
 		"gameplay":
 			var d: Dictionary = Settings.data
-			var other_lang := "en" if d["lang"] == "es" else "es"
-			items.append({"text": Loc.t("s_lang"), "value": Loc.t("s_lang_" + String(d["lang"])), "left": _set_lang.bind(other_lang), "right": _set_lang.bind(other_lang)})
+			var li: int = maxi(0, Loc.LANGS.find(String(d["lang"])))    # (es → en → ja, round and round)
+			var nl: int = Loc.LANGS.size()
+			items.append({"text": Loc.t("s_lang"), "value": Loc.t("s_lang_" + String(d["lang"])),
+				"left": _set_lang.bind(Loc.LANGS[(li - 1 + nl) % nl]), "right": _set_lang.bind(Loc.LANGS[(li + 1) % nl])})
 			items.append({"text": Loc.t("s_fov"), "value": "%d°" % int(d["fov"]),
 				"left": Settings.nudge.bind("fov", -5, Settings.FOV[0], Settings.FOV[1]), "right": Settings.nudge.bind("fov", 5, Settings.FOV[0], Settings.FOV[1])})
 			items.append({"text": Loc.t("s_controls"), "do": _goto.bind("controls")})
@@ -2828,6 +2966,10 @@ func _map_zoom(by: float) -> void:
 		mm.pan = Vector2.ZERO                    # (all of it on the screen again: in the middle)
 	mm.queue_redraw()
 
+## the stick (and WASD) moves the map now: zoomed in, or moving the cross
+func map_pans() -> bool:
+	return hud.bigmap.zoom > 1.001 or map_marking
+
 func _map_nav(dt: float) -> void:
 	var mm = hud.bigmap
 	var move := Input.get_vector("left", "right", "forward", "back", 0.25)
@@ -2836,7 +2978,7 @@ func _map_nav(dt: float) -> void:
 	var zoom_by := -stick.y * dt * 2.2 - drag.y * 0.006
 	if absf(zoom_by) > 0.0001:
 		_map_zoom(exp(zoom_by))
-	if move.length() > 0.05 and (mm.zoom > 1.001 or map_marking):
+	if move.length() > 0.05 and map_pans():
 		var half := Vector2(MapData.xmax - MapData.xmin, MapData.zmax - MapData.zmin) / 2.0
 		mm.pan = (mm.pan + move * dt * 900.0 / mm.zoom).clamp(-half, half)
 		mm.queue_redraw()
@@ -5641,46 +5783,63 @@ func on_earth(q: Vector2) -> bool:
 		return false
 	return MapData.road_edge_dist(q) > 2.6 and MapData.sunk(q) <= 0.0
 
+func _dust_make() -> void:
+	if not _dust.is_empty():
+		return
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh.radial_segments = 6
+	mesh.rings = 3
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	mesh.material = m
+	for k in range(4):                           # (two for the feet at a run, two for somebody landing: bigger)
+		var e := CPUParticles3D.new()
+		e.mesh = mesh
+		e.amount = 6 if k < 2 else 12
+		e.lifetime = 0.7
+		e.one_shot = true
+		e.explosiveness = 0.9
+		e.local_coords = false
+		e.direction = Vector3(0, 1, 0)
+		e.spread = 70.0
+		e.gravity = Vector3(0, 0.4, 0)
+		e.initial_velocity_min = 0.5
+		e.initial_velocity_max = 1.1 if k < 2 else 1.9
+		e.scale_amount_min = 0.12
+		e.scale_amount_max = 0.22 if k < 2 else 0.42
+		var swell := Curve.new()
+		swell.add_point(Vector2(0.0, 0.4))
+		swell.add_point(Vector2(1.0, 1.0))
+		e.scale_amount_curve = swell
+		var fade := Gradient.new()
+		fade.set_color(0, Color(0.74, 0.56, 0.38, 0.55))
+		fade.set_color(1, Color(0.74, 0.56, 0.38, 0.0))
+		e.color_ramp = fade
+		e.emitting = false
+		add_child(e)
+		_dust.append(e)
+
+## Somebody knocked over hitting the ground, on bare earth: a puff of dust (my idea 2, the user's yes, 30 Nov 2026).
+## Only near enough to be seen.
+var land_puffs := 0                     # (how many have gone up: the self-test)
+func land_dust(q: Vector2, hard := true) -> void:
+	if q.distance_squared_to(MapData.sunk_eye) > 70.0 * 70.0 or not on_earth(q):
+		return
+	_dust_make()
+	var e: CPUParticles3D = _dust[2 + land_puffs % 2]
+	e.amount = 12 if hard else 7
+	e.global_position = Vector3(q.x, MapData.foot(q) + 0.05, q.y)
+	e.restart()
+	land_puffs += 1
+
 func _run_dust(foot: int) -> void:
 	if not on_earth(player.p):
 		return
-	if _dust.is_empty():
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.5
-		mesh.height = 1.0
-		mesh.radial_segments = 6
-		mesh.rings = 3
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = true
-		mesh.material = m
-		for k in range(2):
-			var e := CPUParticles3D.new()
-			e.mesh = mesh
-			e.amount = 6
-			e.lifetime = 0.7
-			e.one_shot = true
-			e.explosiveness = 0.9
-			e.local_coords = false
-			e.direction = Vector3(0, 1, 0)
-			e.spread = 70.0
-			e.gravity = Vector3(0, 0.4, 0)
-			e.initial_velocity_min = 0.5
-			e.initial_velocity_max = 1.1
-			e.scale_amount_min = 0.12
-			e.scale_amount_max = 0.22
-			var swell := Curve.new()
-			swell.add_point(Vector2(0.0, 0.4))
-			swell.add_point(Vector2(1.0, 1.0))
-			e.scale_amount_curve = swell
-			var fade := Gradient.new()
-			fade.set_color(0, Color(0.74, 0.56, 0.38, 0.55))
-			fade.set_color(1, Color(0.74, 0.56, 0.38, 0.0))
-			e.color_ramp = fade
-			e.emitting = false
-			add_child(e)
-			_dust.append(e)
+	_dust_make()
 	var e: CPUParticles3D = _dust[0 if foot < 0 else 1]
 	var side := Vector2(cos(player.h), -sin(player.h)) * 0.12 * float(foot)
 	var at: Vector2 = player.p + Vector2(sin(player.h), cos(player.h)) * 0.25 + side
@@ -6536,6 +6695,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			set_map_view(map_view + (1 if e.is_action_pressed("m_right") else -1))
 			return
 		var step := -1 if e.is_action_pressed("m_up", true) else (1 if e.is_action_pressed("m_down", true) else 0)
+		# (the stick's own steps -- InputEventAction, from controls.gd -- while it is moving the map, zoomed in: the map's,
+		# not the list's; the D-pad still goes up and down the list. The user, 30 Nov 2026: "el joystick izquierdo en mando
+		# mueve el mapa y cambia la 'seguir misión' a la vez cuando usas arriba o abajo")
+		if step != 0 and e is InputEventAction and map_pans():
+			return
 		if step != 0 and not mm.missions.is_empty():     # (the row lit is the one followed: no Aceptar needed)
 			mm.map_sel = posmod(mm.map_sel + step, mm.missions.size())
 			Sfx.beep(520.0, 0.03, 1, -20.0)
@@ -6584,6 +6748,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		interact()
 	elif e.is_action_pressed("horn") and in_car != null:
 		honk()
+	elif e.is_action_released("horn"):
+		Sfx.horn_up()                            # (let go: the horn stops, once it has sounded a moment: sfx.gd)
 	elif e.is_action_pressed("handbrake") and in_car == null and not e.is_echo() and (phase == "play" or phase == "free") and not indoors_busy():
 		if player.hop():
 			Sfx.beep(330.0, 0.07, 1, -20.0, 520.0)
@@ -6624,6 +6790,8 @@ func interact() -> void:
 		perros.buy()
 	elif vasile != null and vasile.can_buy():          # a pack of Don Sifón at the shops (vasile.gd)
 		vasile.buy()
+	elif estanquera != null and estanquera.can_buy():  # tobacco at the estanco of the Palma (estanquera.gd)
+		estanquera.buy()
 	elif perros != null and perros.rodolfo_near():      # Rodolfo, the clinic's cocker: hello, a biscuit (perros.gd)
 		perros.rodolfo_act()
 	elif recress.shop_near(player.p) != null:
@@ -6700,9 +6868,9 @@ func _steal(e: Dictionary) -> void:
 	var driver = spawn_neighbour(_free_side(c), false, c.riders[0])
 	c.seat({})
 	driver.state = "down"
-	driver.t = 2.8
-	driver.inner.rotation.x = -PI / 2.0
-	driver.inner.position.y = 0.35
+	driver.floor_now(true)
+	driver.fall_t -= 1.0                       # (a moment longer on the ground than after a fall)
+	driver.t = driver.down_for() + 1.0
 	driver.sync()
 	driver.bark(Loc.speaker(Loc.t("robbed").pick_random(), driver.voice.ends_with("_f")), 3.5)
 	police.add_heat(75.0)
@@ -6795,6 +6963,18 @@ func _bat_swing() -> void:
 	player.swing_bat()
 	Sfx.noise(0.2, -17.0)                        # (the whoosh)
 	get_tree().create_timer(BAT_LANDS).timeout.connect(_bat_lands)
+
+## Up again after a fall (my idea 3, the user's yes, 30 Nov 2026): with you near, half of them turn round and give
+## you a mouthful; the rest put a hand to the small of the back (chara.gd rub_t).
+func _after_fall(n) -> void:
+	if n.voice == "goat":
+		return
+	if n.p.distance_to(player.p) < 22.0 and randf() < 0.5:
+		var to: Vector2 = player.p - n.p
+		n.h = atan2(to.x, to.y)
+		n.bark(Loc.speaker(Loc.t("risen").pick_random(), n.voice.ends_with("_f")), 3.2)
+	else:
+		n.rub_t = n.RUB_FOR
 
 func _hit_line(kind: String, n) -> String:
 	var key := "hit_both"
@@ -6952,6 +7132,7 @@ func _tick_game(delta: float) -> void:
 	if phase == "trailer":
 		return
 	var dt := minf(delta, 0.05)
+	apartes.tick(dt)                 # (every phase: a scene or a picture may put you or the camera in a set)
 	_prof_t = Time.get_ticks_usec()
 	hud.tally_pin("pause", paused and menu.visible)       # (the money, the saffron and the P.C. over the pause menu: hud.gd)
 	if world.lotes != null and world.lotes.fine_stream:     # (a phone: the houses' small pieces near the camera only, lotes.gd)
@@ -7166,7 +7347,13 @@ func _tick_game(delta: float) -> void:
 	else:
 		cam_yaw += cl * 2.2 * dt
 		var move_in := Vector2.ZERO if frozen else Input.get_vector("left", "right", "back", "forward", 0.25)
-		var f := Vector2(sin(cam_yaw), cos(cam_yaw))
+		var walk_yaw := cam_yaw
+		if view_fixed:                           # a camera of its own: the screen's up, down and sides (see view_fixed)
+			if move_in.length() < 0.2 or _walk_in.dot(move_in.normalized()) < 0.5:
+				_walk_yaw = view_yaw()
+				_walk_in = move_in.normalized() if move_in.length() >= 0.2 else Vector2.ZERO
+			walk_yaw = _walk_yaw
+		var f := Vector2(sin(walk_yaw), cos(walk_yaw))
 		var mv := f * move_in.y + Vector2(-f.y, f.x) * move_in.x      # (-f.y, f.x) is screen-right
 		var moving := mv.length() > 0.0
 		if moving:
@@ -7267,6 +7454,10 @@ func _tick_game(delta: float) -> void:
 		javi.tick(dt)
 	if maxi != null:
 		maxi.tick(dt)
+	if lucia != null:
+		lucia.tick(dt)
+	if estanquera != null:
+		estanquera.tick(dt)
 	if manuela != null:
 		manuela.tick(dt)
 	if fatima != null:
@@ -7484,7 +7675,11 @@ func _tick_game(delta: float) -> void:
 	if buy_vino:
 		pr = vasile.buy_prompt()
 		about = null
-	var by_rodolfo: bool = not frozen and in_car == null and not buy_tab and not buy_vet and not buy_vino and perros != null and perros.rodolfo_near()
+	var buy_est: bool = not frozen and in_car == null and not buy_tab and not buy_vet and not buy_vino and estanquera != null and estanquera.can_buy()
+	if buy_est:
+		pr = estanquera.buy_prompt()
+		about = null
+	var by_rodolfo: bool = not frozen and in_car == null and not buy_tab and not buy_vet and not buy_vino and not buy_est and perros != null and perros.rodolfo_near()
 	if by_rodolfo:
 		pr = perros.rodolfo_prompt()
 		about = null
@@ -7515,6 +7710,9 @@ func _tick_game(delta: float) -> void:
 			under = false
 		elif buy_vino:
 			spot = vasile.buy_spot()
+			under = false
+		elif buy_est:
+			spot = estanquera.buy_spot()
 			under = false
 		elif by_rodolfo and perros.rodolfo_head() != null:
 			spot = perros.rodolfo_head()
@@ -8055,6 +8253,10 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 			if n.visible:
 				n.visible = false
 			continue
+		if n.aparte != null and not bool(n.aparte["shown"]):      # (in a set off the map that you are not in: away, and still; apartes.gd)
+			if n.visible:
+				n.visible = false
+			continue
 		if not n.visible:
 			n.visible = true
 		var far: bool = d2 > npc_far_d2 and n.state != "fly" and n.state != "down" and not pinned
@@ -8068,31 +8270,31 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		var limbs: bool = shown and (not mid or (i + _npc_tick) % 3 == 0)
 		var adt: float = ndt * (3.0 if mid else 1.0)
 		var bob: bool = d2 < 15.0 * 15.0
-		if n.state == "fly":
+		if n.state == "fly":                     # (turning about the waist, and a bounce or two: npc.gd, the user, 30 Nov 2026)
 			n.vy -= 22.0 * ndt
 			n.y += n.vy * ndt
-			n.inner.rotation.x += n.spin * ndt
+			n.fly_tick(ndt)
 			if n.shove(n.vel * ndt):          # bounced off a wall
 				n.vel *= -0.3
 			if n.y <= 0.0 and n.vy < 0.0:
 				n.y = 0.0
-				if n.vy < -6.0:
-					n.vy *= -0.35
-					n.vel *= 0.5
+				land_dust(n.p, n.vy < -3.0)
+				if n.vy < -3.0:
+					n.vy *= -0.4
+					n.vel *= 0.55
+					n.spin *= 0.6
 					Sfx.noise(0.08, -20.0)
 				else:
-					n.state = "down"
-					n.t = 2.6
-					n.inner.rotation.x = -PI / 2.0
-					n.inner.position.y = 0.35
+					n.lie_down()
+					n.t = n.down_for(n.fall_up)
 		elif n.state == "kebab" or n.state == "busy":
 			pass
-		elif n.state == "down":
+		elif n.state == "down":                  # (on the ground, then rolled over, a push up on the hands, and up: npc.gd)
 			n.t -= ndt
-			if n.t <= 0.0:
+			if n.down_tick(ndt):
 				n.state = "idle"
 				n.t = 1.0
-				n.inner.rotation.x = 0.0
+				_after_fall(n)
 				n.wpts = []                 # walkers work out a new route from wherever they landed
 				n.wa = -1
 				n.wb = -1
@@ -8520,6 +8722,7 @@ func _pick_cine_spot(c) -> Vector3:
 	return Vector3(fb2.x, MapData.height(fb2) + 3.2, fb2.y)
 
 func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
+	view_fixed = cam_fixed != null
 	if cam_fixed != null:                        # standing outside, watching the shutter
 		cam.near = 0.3
 		cam_pos = cam_pos.lerp(cam_fixed[0], 1.0 - exp(-3.5 * dt))
@@ -8559,6 +8762,7 @@ func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
 		first_person = false
 		player.vis.visible = true
 	if entradas.camera(dt, pp):
+		view_fixed = true
 		cam.near = 0.3
 		shake = maxf(0.0, shake - dt * 2.2)
 		comida.tilt(cam)

@@ -41,10 +41,12 @@ func people(view: int) -> Array:
 		return String(a.shown_name()).naturalnocasecmp_to(String(b.shown_name())) < 0)
 	return out
 
-## the name shown for them: "???" until you have talked to them (the user, 30 Nov 2026: "Sale una silueta"); only
-## the Comunidad's own (the cashier, the ticket seller... as they were)
+## the name shown for them: "???" until you have talked to them (the user, 30 Nov 2026: "Sale una silueta"); everybody
+## with a name, not only the Agenda's own (the user, 30 Nov 2026: "en el selector del mapa de vecinos salen la de la
+## copistería, la de la taquilla y la Pescadera con su foto aunque no las conozco todavía"). Talking to any of them in
+## person meets them (comunidad.gd said / talked / talk_over), the same as the Agenda's.
 func shaded(n) -> bool:
-	return G.comunidad.in_guide(String(n.id)) and not G.comunidad.met(String(n.id))
+	return not G.comunidad.met(String(n.id))
 
 func label(n) -> String:
 	return "???" if shaded(n) else String(n.shown_name())

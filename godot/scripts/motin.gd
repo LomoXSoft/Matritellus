@@ -223,12 +223,10 @@ func pose(pl) -> void:
 		_bat.visible = pl.bat_t <= 0.0               # (while the swing's bat goes round, the one you hold is that one)
 	if raising:
 		pl._hr.position = Vector3(0.42, 1.72, 0.12)
-	if stage == "fight" and floor_t > 0.0:
-		var k := clampf((FLOORED - floor_t) / 0.3, 0.0, 1.0) * clampf(floor_t / 0.3, 0.0, 1.0)
-		pl.inner.rotation.x = -k * PI / 2.0
-		pl.inner.position.y = 0.35 * k
-	elif stage == "fight":
-		pl.inner.rotation.x = 0.0
+	if stage == "fight" and floor_t > 0.0:      # (down on your face and up again the way the townspeople go, all of it in FLOORED: chara.gd; my idea 4, the user's yes, 30 Nov 2026)
+		pl.fall_pose(FLOORED - floor_t, false, 0.0, FLOORED / pl.down_for(false))
+	elif stage == "fight" and pl.inner.basis != Basis.IDENTITY:
+		pl.stand_up()
 
 # ---------------- the scene ----------------
 func _cut(from: Vector3, at: Vector3, fov := 55.0) -> void:
@@ -403,6 +401,7 @@ func face_bars(camera: Camera3D) -> void:
 func _floor_you() -> void:
 	_reset_swing()
 	floor_t = FLOORED
+	G.land_dust(G.player.p)
 	G.shake = 0.5
 	Sfx.noise(0.25, -8.0)
 	Sfx.beep(300.0, 0.3, 2, -10.0, -200.0)
