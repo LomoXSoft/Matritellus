@@ -1464,8 +1464,9 @@ func radio_card(st: Dictionary) -> void:
 		_radio_tween.tween_method(_radio_at, float(from), float(RADIO_IN), 0.25).set_ease(Tween.EASE_IN)
 		_radio_tween.tween_property(radio_box, "modulate:a", 0.0, 0.05)
 		return
-	var song: Array = Ambience.playing(st)
 	var number: int = Ambience.stations.find(st) + 1
+	Ambience.settle(number)                       # (its song may have ended while you were elsewhere: name the next one)
+	var song: Array = Ambience.playing(st)
 	if song[1] == "":                             # nothing with a name playing: the station's own, then
 		radio_box.tune(st.get("logo"), String(st.get("name", "")), "", number, Ambience.stations.size())
 	else:

@@ -53,6 +53,7 @@ func hold(on: bool) -> void:
 			if is_instance_valid(p):
 				p.stream_paused = false
 		_held.clear()
+		_anchor()                                # (the station waited with the song: it goes on from there, not from the clock)
 
 # ---------------- the car radio ----------------
 ## where the station folders are: beside the game's own program if it has been exported, otherwise in the project
@@ -139,8 +140,27 @@ func _file_stream(path: String, loop: bool) -> AudioStream:
 ## its tune began; tuning in plays it from where it would have got to by now. If it would have ended meanwhile, the
 ## next one, as far into it as the time left over (one step only: a tune is a few minutes, and walking the whole list
 ## would mean loading every file).
+## The station you are listening to keeps time by what you have heard of it: the pause holds its song where it is (and
+## a phone put away, or a long hitch, can too) while the clock goes on, and then it would jump on, or to another song,
+## the next time you tuned in (the user, 2 Dec 2026: "si doy la vuelta a la radio y vuelvo a empezar de repente suena
+## otra canción distinta"). So on leaving it, and after a pause, it is set by where its song really is.
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
+
+func _anchor() -> void:
+	if not _track.begins_with("radio_"):
+		return
+	var n := int(_track.substr(6))
+	var p: AudioStreamPlayer = _players[_active]
+	if n < 1 or n > stations.size() or p.stream == null or not (p.playing or p.stream_paused):
+		return
+	if p.stream == _radio_stream(n):
+		stations[n - 1]["since"] = _now() - p.get_playback_position()
+
+## a station brought up to date before saying what it is playing (tuned back in after its song ended: the next one)
+func settle(n: int) -> void:
+	if n >= 1 and n <= stations.size():
+		_radio_live(n)
 
 ## [the stream station n is on, how many seconds into it it is by now]
 func _radio_live(n: int) -> Array:
@@ -258,15 +278,16 @@ func music(track: String, db := -10.0) -> void:
 		if track != "":
 			_players[_active].volume_db = lerpf(_players[_active].volume_db, db, 0.05)
 		return
+	_anchor()                                    # (leaving a station: it goes on from where you left it)
 	_track = track
 	var old: AudioStreamPlayer = _players[_active]
 	_fades[_active] = _fade_out(old, _fades[_active])
 	_active = 1 - _active
+	if track == "":                              # (switched off: the other player may still be fading out the station before;
+		return                                   #  let it finish, or it goes on playing quietly)
 	if _fades[_active] != null:                  # (this one may still be fading out from a moment ago: get out of the car
 		_fades[_active].kill()                   # and straight back in, and that fade would stop the radio just put on)
 		_fades[_active] = null
-	if track == "":
-		return
 	var p: AudioStreamPlayer = _players[_active]
 	var from := 0.0
 	if track.begins_with("radio_"):                # (a station: from wherever it has got to)

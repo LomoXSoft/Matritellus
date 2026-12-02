@@ -18787,6 +18787,51 @@ func _radio_live_checks() -> void:
 	var later: float = _radio_pos(A)
 	_check(st["tracks"].size() == 1 or (int(st["i"]) == i0 + 1 and later > 25.0),
 		"left until its song is over, the station is on the next one, already %.0f s in" % later)
+	# the pause holds the song where it is while the clock goes on (here, as after a long pause: the song over by the
+	# clock); then the dial turned all the way round (every station, off) and back to the first: the same song, from
+	# where it was left plus the time the round took (the user, 2 Dec 2026: "si doy la vuelta a la radio y vuelvo a
+	# empezar de repente suena otra canción distinta")
+	await _frames(30)
+	A.hold(true)
+	await _frames(20)
+	st["since"] = float(st["since"]) - 400.0
+	A.hold(false)
+	await _frames(5)
+	var i1: int = int(st["i"])
+	var p1: float = _radio_pos(A)
+	var t1 := Time.get_ticks_msec()
+	for k in range(A.stations.size() + 1):
+		g.hud.radio_card(A.next_station())
+		await _frames(12)
+	await _frames(5)
+	var round_s: float = (Time.get_ticks_msec() - t1) / 1000.0
+	var p2: float = _radio_pos(A)
+	var who: Array = []
+	for pl in A._players:
+		who.append("%s %s %.0f dB at %.1f" % [str(pl.stream), pl.playing, pl.volume_db, pl.get_playback_position()])
+	print("  radio round: station %d, song %d -> %d, %.1f s -> %.1f s in %.1f s | %s" % [A.station, i1, int(st["i"]), p1, p2, round_s, " / ".join(who)])
+	_check(A.station == 1 and int(st["i"]) == i1 and absf(p2 - (p1 + round_s)) < 1.5,
+		"after a pause, the dial turned all the way round and back: the same song (%d, %d), as far on as the round took (%.1f s, then %.1f s after %.1f s)" % [i1, int(st["i"]), p1, p2, round_s])
+	# off the station until its song is over by the clock, and back: the next one plays, and the card says that one
+	g.hud.radio_card(A.next_station())
+	await _frames(12)
+	st["since"] = A._now() - A._radio_stream(1).get_length() - 30.0
+	for k in range(A.stations.size()):
+		g.hud.radio_card(A.next_station())
+		await _frames(3)
+	await _frames(5)
+	var card_ok: bool = A.station == 1 and _radio_pos(A) > 25.0 and g.hud.radio_box.what == A.playing(st)[1] and g.hud.radio_box.what != ""
+	_check(card_ok, "back on a station whose song ended meanwhile: the next one, %.0f s in, and the card names it (%s / %s)" % [_radio_pos(A), g.hud.radio_box.what, A.playing(st)[1]])
+	# switched off quickly while the station before is still fading: nothing goes on playing
+	A.station = A.stations.size() - 1
+	g.hud.radio_card(A.next_station())
+	await _frames(2)
+	g.hud.radio_card(A.next_station())
+	var t_off := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t_off < 1500:
+		await _frames(5)
+	_check(A.station == 0 and A._players.all(func(pl): return not pl.playing or pl.volume_db < -59.0),
+		"switched off quickly, the station before goes quiet too")
 	g.in_car.set_speed(Vector2.ZERO)
 	g._exit_car()
 
