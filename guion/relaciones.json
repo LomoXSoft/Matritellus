@@ -840,6 +840,18 @@
    "role": "La estanquera del estanco de la Calle de la Palma 1: mediana edad, rubia rizada. Vende tabaco (paquetes de tres pitillos a 6 €) después del recado de Tomasa; antes está sin existencias porque «una señora se ha llevao las cajetillas de medio pueblo», y habla de sellos, Bonoloto, mecheros y papel de liar. En la pared tiene la foto de Tomasa Malvora tachada: prohibido su paso.",
    "where": "Tras el mostrador del estanco de la Palma (L–V 9–14 y 17–20:30, sábado 9–14). Con el estanco cerrado pasea cerca de su puerta.",
    "notes": "Pedida por el usuario el 1/12/2026 a través de Pretil («NPC: La Estanquera, mediana edad, rubia rizada. Comentarios genéricos de dependienta de estanco de momento»). Estanco e interior de Pretil (palma_estanco.gd, palma_estanco_dentro.gd), figura y venta de Sistemas (estanquera.gd). Aspecto aprobado por el usuario («Me mola su aspecto», 1/12/2026)."
+  },
+  {
+   "id": "edut",
+   "name": "Eduț Chelulb",
+   "foto": true,
+   "pos": [
+    2,
+    6
+   ],
+   "role": "Hace de rumano: habla como Vasile pero en primera persona, dice que el pueblo está muerto y es un asco, que Rumanía le da mil vueltas y que allí en mayo suben las cabras a la montaña. Sus padres se divorciaron, «no lo suelo mencionar, no me afecta», y en la charla siguiente lo saca dos veces. Con el 100 % de confianza confiesa que es de Madridejos, de la calle del Socorro: se casó con una rumana, se fue a vivir allí y se cambió el nombre; Madridejos es mucho mejor y a nadie le gusta lo de las cabras.",
+   "where": "Calle del Socorro y Urbanización El Cerro, arriba y abajo, a cualquier hora (está de vacaciones).",
+   "notes": "Personaje del usuario, 2/12/2026, con foto de referencia. Sin misiones. Su aspecto (cabeza rapada, barba poblada, camisa de lino beis con las gafas de sol colgadas, reloj negro) es de Sistemas, sin aprobar."
   }
  ],
  "links": [
@@ -1374,6 +1386,7 @@
   "Los dos hijos de la Pili (treinta años, siguen en casa) y la Laura la mamporrera, que se murió ayer, hija de José Julián el mamporrero, solo se nombran.",
   "Xandro aparece cuando acabas el primer turno del taxi de Koke, pero ninguno de los dos nombra al otro: no se sabe qué trato tienen. Tampoco dice quién le ha dado tu número.",
   "Los González de la Ruz, los de la almazara, solo se nombran (el Ecoletas culpa a sus humos de que los viejos «estén cayendo como moscas»).",
-  "Los dueños de bares de Madridejos (la Rize y los que vengan) no quieren a Vasile: bebe mucho y paga poco, y en la Rize lo echaron por sacar su brick. Cuando haya dueños con nombre, enlazarlos con él."
+  "Los dueños de bares de Madridejos (la Rize y los que vengan) no quieren a Vasile: bebe mucho y paga poco, y en la Rize lo echaron por sacar su brick. Cuando haya dueños con nombre, enlazarlos con él.",
+  "La mujer rumana de Eduț y sus padres (divorciados, cada uno en su casa; las migas las hace la madre) solo se nombran."
  ]
 }

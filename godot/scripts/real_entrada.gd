@@ -31,6 +31,7 @@ const BASE := 0.045                       # the brick, over the ground
 const STEP := 0.013                       # each layer over the one under it (the setts and the chequers 1, the pale rows and the iron 2, the kerb 3)
 const WIDE := 1.7                         # the chequered pavement, from the wall to the kerb's edge
 const KERB_W := 0.16
+const LANE := 1.4                         # half the lane of setts down the street before the trumpet (real_cruce.gd: MINE)
 const TILES_FROM := 1.2                   # the chequers begin this far along the beer hall's front; brick before
 const KERB: Array = [Vector2(-94.0, 101.55), Vector2(-92.0, 101.25), Vector2(-90.6, 100.85), Vector2(-89.0, 100.5)]     # the kerb's line between the bank's corner and the beer hall's pavement (the cars' side is 0.25 to 0.6 m beyond it)
 const WEST_FLARE := [98.9, 1.0, 2.1]      # the west row of pale setts: where it leaves the straight (z), how far west and how far south it goes on
@@ -169,8 +170,14 @@ func _outline() -> void:
 		area += (paved[i].x * b.y - b.x * paved[i].y) / 2.0
 	area = absf(area)
 
-## the middle of the Calle Real's setts and how far they reach to each side at a z of the map, as empedrado.gd lays them
-func _setts_at(z: float) -> Vector2:
+## the middle of the Calle Real's setts and how far they reach to each side at a z of the map: the narrow lane the
+## crossing's strips leave all down the street (real_cruce.gd MINE, since 2 December 2026: the photos have it so to
+## the trumpet), or with `own` as empedrado.gd lays them
+func _setts_at(z: float, own := false) -> Vector2:
+	var s := _own_setts_at(z)
+	return s if own else Vector2(s.x, minf(s.y, LANE))
+
+func _own_setts_at(z: float) -> Vector2:
 	for r in MapData.roads:
 		if int(r["k"]) != 2 or String(r.get("n", "")) != "Calle Real":
 			continue
@@ -196,9 +203,10 @@ func _row(side: float, flare: Array) -> Array:
 		edge.append(Vector2(s.x + side * s.y, z))
 		z += 0.3
 	var s0 := _setts_at(float(flare[0]))
+	var out: float = float(flare[1]) + _setts_at(float(flare[0]), true).y - s0.y     # (out to the same spot at the kerb as when the trumpet began at the street's own width)
 	for k in range(9):
 		var f := k / 8.0
-		edge.append(Vector2(s0.x + side * (s0.y + float(flare[1]) * f * f), float(flare[0]) + float(flare[2]) * f))
+		edge.append(Vector2(s0.x + side * (s0.y + out * f * f), float(flare[0]) + float(flare[2]) * f))
 	var inner := PackedVector2Array()
 	for i in range(edge.size()):
 		var d: Vector2 = (edge[mini(i + 1, edge.size() - 1)] - edge[maxi(i - 1, 0)]).normalized()

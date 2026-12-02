@@ -211,7 +211,7 @@ func _begin() -> void:
 		show())
 
 func _ask_mask(o) -> void:
-	var who: String = Loc.t("generic_names")[int(o.display_name)] if String(o.display_name).is_valid_int() else o.shown_name()
+	var who: String = G.generic_name(o)
 	var fem := _fem(o)
 	if o.has_meta("eco_asked"):
 		G.say(who, [Loc.speaker(Loc.t("eco_mask_again").pick_random(), fem)], o.voice)

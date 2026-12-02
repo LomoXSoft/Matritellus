@@ -235,7 +235,11 @@ func step() -> bool:
 			_try_tree(cell, space)
 			if Time.get_ticks_usec() > stop:
 				return true
+		_track_walls(space)
 		_avenue_trees(space)
+		for ht in HAND_TREES:
+			trees.append((ht as Array).duplicate())
+			_take(Vector2(float(ht[0]), float(ht[1])))
 		var bufs := _plant(_kept, _rng)
 		_add_alcorques(bufs)
 		_show(bufs)
@@ -246,6 +250,44 @@ func step() -> bool:
 		if OS.get_cmdline_user_args().has("--timing"):
 			print("dry plants: %d at %d spots (%d candidates), %d trees (%d avenue), in %d ms" % [count, _kept.size(), _tried, trees.size(), avenue_trees, Time.get_ticks_msec() - _t0])
 	return false
+
+## Weeds at the foot of the walls along the dirt tracks (k 1), where casas.gd lays no slabs (the user, 2 Dec 2026:
+## "que sean de tierra y con alguna mala hierba"): every TRACK_STEP along each track, on each side, a try at a spot
+## between its edge and a wall less than 2.5 m away, on the same terms as any other spot (bare ground, a ray down).
+const TRACK_STEP := 3.0
+
+func _track_walls(space: PhysicsDirectSpaceState3D) -> void:
+	for r in MapData.roads:
+		if int(r["k"]) != 1:
+			continue
+		var pts: PackedInt32Array = r["p"]
+		var hw: float = float(r["w"]) * 0.5
+		for i in range(pts.size() - 1):
+			var a: Vector2 = MapData.nodes[pts[i]]
+			var b: Vector2 = MapData.nodes[pts[i + 1]]
+			var L := a.distance_to(b)
+			if L < 0.5:
+				continue
+			var u := (b - a) / L
+			var nrm := Vector2(-u.y, u.x)
+			var s := _rng.randf() * TRACK_STEP
+			while s < L:
+				for side in [-1.0, 1.0]:
+					var off := hw + _rng.randf_range(0.5, 2.2)
+					var p: Vector2 = a + u * (s + _rng.randf_range(-0.8, 0.8)) + nrm * (side * off)
+					if not _close.get(_gk(p.x, p.y), false) or _rng.randf() >= 0.55:
+						continue
+					var room: float = MapData.room_at(p)
+					if room < 0.3 or room > 2.5 or _ground_ok(p) <= 0.0:
+						continue
+					_tried += 1
+					var h: float = MapData.height(p)
+					_q.from = Vector3(p.x, h + 40.0, p.y)
+					_q.to = Vector3(p.x, h - 1.0, p.y)
+					var hit := space.intersect_ray(_q)
+					if not hit.is_empty() and absf(float(hit["position"].y) - h) < 0.05 and float(hit["normal"].y) > 0.85:
+						_kept.append(p)
+				s += TRACK_STEP
 
 ## a tree in this square of GRID, maybe: one try at a spot, where the noise lets trees grow (in stands, with open
 ## earth between), on open bare earth only (not a field), off the streets and walls, its crown clear of every street,
@@ -448,7 +490,14 @@ const HAND_MATAS := [
 	[14.8, -1666.8, 1.32], [18.2, -1772.6, 1.43], [18.0, -1768.7, 1.95], [17.7, -1766.4, 1.64], [17.5, -1764.0, 1.73], [17.3, -1762.7, 1.61],
 	[17.5, -1759.6, 1.46], [17.1, -1756.8, 1.59], [16.8, -1755.3, 1.88], [16.9, -1752.3, 1.62], [16.6, -1749.3, 1.71], [16.6, -1747.6, 1.48],
 	[16.1, -1744.1, 1.58], [16.0, -1741.1, 1.52],
+	# Monjas 22's weedy yard (the user, 2 Dec 2026: «malas hierbas»; casas.gd _mon_22n): along its walls and over it, and one
+	# in front of the hidden saffron in the nook between the sheds' fronts
+	[-442.6, -32.7, 0.7], [-441.4, -32.2, 0.55], [-440.9, -31.9, 1.35], [-441.5, -32.7, 1.1], [-438.6, -31.0, 0.8], [-436.6, -30.1, 0.6], [-433.9, -29.2, 0.75],
+	[-432.7, -28.3, 0.5], [-444.5, -29.6, 0.6], [-441.5, -28.6, 0.45], [-435.7, -27.8, 0.5], [-443.4, -31.0, 0.65],
 ]
+## Trees put in by hand: [x, z, kind, size, turn] (kinds as in world.gd: 1 the olive). A small olive in Monjas 22's yard
+## (the user, 2 Dec 2026: «un pequeño árbol»; casas.gd _mon_22n)
+const HAND_TREES := [[-438.0, -29.0, 1, 0.6, 0.8]]
 func _plant(kept: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var bufs := {}              # Vector3i(square x, square z, kind) -> the MultiMesh buffer: 12 floats of transform, 4 of colour
 	var straw := [Color(1.0, 0.97, 0.9), Color(0.9, 0.84, 0.72), Color(0.82, 0.77, 0.7), Color(1.0, 0.9, 0.74)]
@@ -527,7 +576,7 @@ func _show(bufs: Dictionary) -> void:
 ## Worked out once and kept (as world.gd keeps the ground's sheets): again only when the map, the places built by
 ## hand or VERSION change; the self-test uses the same (where they grow is no test's business, and it saves seconds a run).
 const CACHE := "user://matojos.cache"
-const VERSION := 5          # (2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec)
+const VERSION := 10         # (2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
 
 func _key() -> String:
 	var sig := 0.0

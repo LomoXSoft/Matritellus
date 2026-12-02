@@ -80,6 +80,7 @@ var _knocks := 0
 var _said: Label3D
 var _said_t := 0.0
 var _was_muted := false
+var _vec_said := false           # (a neighbour in the back: their own word on the way, said)
 
 func setup(game) -> void:
 	G = game
@@ -348,6 +349,8 @@ func _cls_of(dist: float) -> int:
 
 ## neighbours waving, up to WAITING: out walking, grown-ups, 30 to 260 m off
 func _fill_waiting() -> void:
+	for w in _waiting.filter(func(w): return not (is_instance_valid(w["n"]) and not w["n"].away and w["n"].visible)):
+		_release(w)                              # (gone from sight: their ring away, a neighbour let go)
 	_waiting = _waiting.filter(func(w): return is_instance_valid(w["n"]) and not w["n"].away and w["n"].visible)
 	var from: Vector2 = G.in_car.p if G.in_car != null else G.player.p
 	var have: Array = _waiting.map(func(w): return w["n"])
@@ -361,6 +364,7 @@ func _fill_waiting() -> void:
 		if d > 30.0 and d < 260.0:
 			pool.append([d, o])
 	pool.sort_custom(func(a, b): return a[0] < b[0])
+	_vecino_waiting(from)
 	var k := 0
 	while _waiting.size() < WAITING and k < pool.size():
 		var o = pool[k][1]
@@ -370,6 +374,28 @@ func _fill_waiting() -> void:
 		o.state = "idle"
 		o.home = o.p
 		_waiting.append({"n": o, "cls": cls, "ring": _ring(o, CLASSES[cls][0])})
+
+## one of the neighbours without a mission of their own (trabajos.gd VECINOS) hails you too, when one is out walking
+## near enough and a fare for them would still give P.C. today: never more than one waiting. They wait where they are
+## ("busy": trabajos.hold) and, let out, go back to where they were once nobody sees them (trabajos.let_go).
+func _vecino_waiting(from: Vector2) -> void:
+	if _waiting.size() >= WAITING or _waiting.any(func(w): return G.trabajos.vecino(w["n"])) or G.trabajos.vecino(_rider):
+		return
+	var best = null
+	var bd := 1e9
+	for id in G.trabajos.VECINOS:
+		var o = G.named.get(id)
+		if not G.trabajos.free_for_job(o) or G.trabajos.pc_for(id) <= 0:
+			continue
+		var d: float = (o.p as Vector2).distance_to(from)
+		if d > 30.0 and d < 260.0 and d < bd:
+			bd = d
+			best = o
+	if best == null:
+		return
+	G.trabajos.hold(best)
+	var cls: int = randi() % 3
+	_waiting.append({"n": best, "cls": cls, "ring": _ring(best, CLASSES[cls][0])})
 
 func _ring(o, hex: int) -> MeshInstance3D:
 	var t := TorusMesh.new()
@@ -395,7 +421,9 @@ func _release(w: Dictionary) -> void:
 	if is_instance_valid(w["ring"]):
 		w["ring"].queue_free()
 	var o = w["n"]
-	if is_instance_valid(o) and o != _rider:
+	if G.trabajos.vecino(o) and o != _rider:
+		G.trabajos.let_go(o)
+	elif is_instance_valid(o) and o != _rider:
 		o.still = false
 
 func _nearest_waiting(from: Vector2):
@@ -478,7 +506,11 @@ func _pick_up(w: Dictionary) -> void:
 	_chat_t = 2.0
 	_slow_t = 0.0
 	_knocks = c.knocks
-	_say(G.trabajos._with_street([Loc.speaker(Loc.t("kokas_to").pick_random(), _fem(_rider))], to)[0], 4.0)
+	_vec_said = false
+	var to_line: String = Loc.speaker(Loc.t("kokas_to").pick_random(), _fem(_rider))
+	if G.trabajos.vecino(_rider) and Loc.TX.has("vecino_taxi_" + String(_rider.id)):
+		to_line = Loc.speaker(Loc.t("vecino_taxi_" + String(_rider.id))[0], _fem(_rider))
+	_say(G.trabajos._with_street([to_line], to)[0], 4.0)
 	Sfx.beep(660.0, 0.06, 2, -16.0)
 	run_show()
 
@@ -496,6 +528,13 @@ func _drop_off() -> void:
 	var pay: Array = fare_pay(float(G.side["dist"]), frac)
 	var rate: String = Loc.t("kokas_rate")[0 if frac > 0.5 else (1 if frac > 0.2 else 2)]
 	var fem: bool = _fem(_rider)
+	var thanks: String = Loc.speaker(Loc.t("kokas_thanks").pick_random(), fem)
+	var pc := 0
+	if G.trabajos.vecino(_rider):                    # (one of the neighbours: P.C., trust, their own thanks)
+		pc = G.trabajos.pc_vecino(String(_rider.id), frac > 0.5)
+		if G.folk.knows(String(_rider.id)) and pc > 0:
+			G.folk.add(String(_rider.id), G.trabajos.VECINO_TRUST)
+		thanks = G.trabajos.flat(G.trabajos.vecino_line(_rider, "vecino_gracias", "kokas_thanks"))
 	_let_out(true)
 	var total: int = int(pay[0]) + int(pay[1])
 	G.trabajos._earn("kokas", total)
@@ -503,8 +542,9 @@ func _drop_off() -> void:
 	var plus_t: float = bonus(int(G.side["fares"]))
 	G.side["fares"] = int(G.side["fares"]) + 1
 	G.side["t"] = float(G.side["t"]) + plus_t
-	G.hud.toast(Loc.t("t_kokas_fare") % [rate, G.trabajos._eur(total), G.trabajos._eur(int(pay[0])), G.trabajos._eur(int(pay[1])), int(plus_t)], 4.5)
-	_say(Loc.speaker(Loc.t("kokas_thanks").pick_random(), fem), 3.0)
+	G.hud.toast(Loc.t("t_kokas_fare") % [rate, G.trabajos._eur(total), G.trabajos._eur(int(pay[0])), G.trabajos._eur(int(pay[1])), int(plus_t)]
+		+ (Loc.t("t_faena_pc") % pc if pc > 0 else ""), 4.5)
+	_say(thanks, 3.0)
 	Sfx.jingle([880, 1175, 1568], 0.06)
 	_next()
 
@@ -535,9 +575,12 @@ func _let_out(paid: bool) -> void:
 	_rider.away = false
 	_rider.visible = true
 	_rider.p = at
-	_rider.home = at
-	_rider.still = false
-	_rider.state = "idle"
+	if G.trabajos.vecino(_rider):                    # (one of the neighbours: a moment there, then back where they were)
+		G.trabajos.let_go(_rider)
+	else:
+		_rider.home = at
+		_rider.still = false
+		_rider.state = "idle"
 	_rider.sync()
 	if not paid:
 		_rider.bark(Loc.speaker(Loc.t("kokas_angry").pick_random(), _fem(_rider)), 3.0)
@@ -557,6 +600,10 @@ func _passenger_talk(dt: float, c) -> void:
 	if _chat_t > 0.0 or _said_t > 0.5:
 		return
 	_chat_t = randf_range(5.0, 7.5)
+	if not _vec_said and G.trabajos.vecino(_rider) and Loc.TX.has("vecino_taxi_" + String(_rider.id)):
+		_vec_said = true                             # (one of the neighbours: their own word, once)
+		_say(Loc.speaker(Loc.t("vecino_taxi_" + String(_rider.id))[1], _fem(_rider)), 3.5)
+		return
 	var key: String
 	if v > FAST and randf() < 0.7:
 		key = "kokas_fast"
@@ -676,5 +723,6 @@ func run_show() -> void:
 	else:
 		var ft: float = maxf(0.0, float(G.side["ft"]))
 		var line: String = G.trabajos._with_street([Loc.t("obj_kokas_viaje")], G.side["to"])[0]
-		G.hud.set_objective(G._tag(), line % ["%d:%02d" % [int(ft) / 60, int(ft) % 60], cash] + tally)
+		var pc: String = G.trabajos.pc_tag(String(_rider.id)) if G.trabajos.vecino(_rider) else ""
+		G.hud.set_objective(G._tag(), line % ["%d:%02d" % [int(ft) / 60, int(ft) % 60], cash] + pc + tally)
 		G.set_target(G.side["to"], true)

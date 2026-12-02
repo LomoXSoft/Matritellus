@@ -132,11 +132,30 @@ print('streets spelt right: %d stretches' % sum(1 for r in roads if r.get('n') i
 # Ciencias"): drawn 2.4 to 4.3 m south-west of the middle between its fronts (Catastro: its 2007 rows' south fronts
 # 0.2-2.5 m from its centre line, the north ones 7.7-8.8 m; Street View 2024: a street with a pavement each side), both
 # its ends slid north-east along the streets they are points of (Texturas, 1 December 2026).
+# The Calle de Manuel de Falla: drawn 1.7 m south of the middle between its fronts at the Fray Petronillo Cobo and 2.7 m
+# north of it at the Maestro Guerrero (Catastro: the south side's fronts; the IGN aerial: the north row of 1983, which
+# Catastro's file has no parts for; Street View 2024), so that the row's east houses stood in its roadway; both its ends
+# slid along the streets they are points of, which run straight through them (Texturas, 2 December 2026).
 RESHAPE = [('Calle Rollo', (-510.0, 122.0), (-520.0, 86.0), [(-517.0, 124.0), (-518.0, 108.0), (-520.0, 95.0), (-523.0, 86.0), (-524.3, 79.0)]),
            ('Calle del Olvido', (526.2, 339.3), (493.7, 461.4), [(526.2, 339.3), (520.53, 356.24), (509.11, 396.82), (500.85, 428.04), (491.95, 460.97)]),
            ('Calle de Bienvenida', (461.4, 493.5), (536.3, 509.7), [(460.41, 495.89), (535.67, 511.9)]),
            ('Calle de Lepanto', (615.5, 337.6), (646.1, 191.2), [('at', 615.5, 337.6), ('at', 622.6, 305.2), ('at', 629.8, 273.1), (640.1, 230.35), (645.03, 210.95), ('at', 646.1, 191.2)]),
-           ('Calle de Garcilaso de la Vega', (-684.3, -19.0), (-740.3, -66.6), [(-681.66, -22.39), (-738.84, -68.51)])]
+           ('Calle de Garcilaso de la Vega', (-684.3, -19.0), (-740.3, -66.6), [(-681.66, -22.39), (-738.84, -68.51)]),
+           ('Calle de Manuel de Falla', (635.9, -204.8), (695.5, -214.4), [(635.72, -206.92), (696.42, -210.9)]),
+# The Carril de Vista Alegre: the map's source traced it along the block wall on its north side (1.1 m from it at its bends);
+# the gravel runs from the wall to ~6 m out (the aerial of 5084001; Street View 2013): its middle redrawn 2.1 m off the wall, its
+# ends and its junction with the Calle de Don Eduardo Sanchez kept (Texturas, 2 December 2026).
+           ('Carril de Vista Alegre', (773.1, 809.9), (527.0, 642.6), [('at', 773.1, 809.9), (757.4, 797.01), (732.0, 785.55), (675.98, 760.29), (612.91, 719.52), ('at', 565.5, 678.3), ('at', 554.6, 670.4), ('at', 535.7, 652.5), ('at', 527.0, 642.6)]),
+# The Calle de Miguel Hernández (the map's "Herández"): the map's source drew it along its east kerb (Catastro's no. 11
+# 0.4 m from its centre line); the aerial and Street View 2024 put its middle 1.5-2.5 m west of that between the
+# Rafael Alberti and the Vista Alegre: redrawn through three middle points, its two ends kept (Texturas, 2 December 2026).
+           ('Calle de Miguel Herández', (744.7, 612.5), (731.7, 689.9), [('at', 744.7, 612.5), (742.8, 625.0), (736.3, 650.0), (732.8, 670.0), ('at', 731.7, 689.9)]),
+# The Calle de Rafael Alberti between the Calle de Federico García Lorca and the Miguel Hernández: drawn along the fronts
+# of its south side (Catastro's no. 2 of the Miguel Hernández 2.5 m from its centre line, so in its roadway); the IGN
+# aerial: its north kerb at z 601.4 at x 720 and 604.6 at x 735, a road of 5.5-6 m. Its middle moved 3.5 m north and its
+# corner with the Miguel Hernández (the end of both streets) 3.8 m north-west; its end at the García Lorca kept
+# (Texturas, 2 December 2026).
+           ('Calle de Rafael Alberti', (744.7, 612.5), (662.1, 591.9), [(743.3, 609.0), (720.0, 603.7), ('at', 700.0, 601.9), ('at', 662.1, 591.9)])]
 for name, a, b, pts in RESHAPE:
     for r in roads:
         if r['n'] != name or len(r['p']) < 2: continue
@@ -249,6 +268,32 @@ for name, at0, at1 in PAVED_SPANS:
         for piece in keep[1:]:
             roads.append(dict(r, p=piece))
 roads[:] = [r for r in roads if len(r['p']) > 1]
+# Tracks in the map's source that are asphalt with pavements in Street View 2024 (Texturas, 2 December 2026; the user:
+# "Si están asfaltadas deberíamos asfaltarlas"): the Calle de Don Pedro de Castilla's stretch, the Calle de Consuegra
+# east of the Camino de las Aspas, the Camino Hondo and the town end of the Aspas. A stretch whose middle lies within a
+# metre of these lines becomes a street (k 0, residential) at its own width (4 m: wider, it would run into the fronts
+# of co_14 and the Camino Hondo's houses, 2-2.5 m from its middle); a track only partly paved is cut where it changes.
+ASPHALT_TRACKS = [LineString(l) for l in [
+    [(-612.5, 64.3), (-630.0, 50.2), (-674.4, 17.9), (-701.9, 3.6), (-733.6, -13.5), (-766.8, -31.3)],
+    [(-197.8, -605.0), (-218.1, -607.9), (-251.7, -612.0), (-274.5, -612.9), (-285.1, -612.2), (-298.7, -609.5), (-317.9, -604.2), (-358.9, -597.3), (-385.0, -594.9)],
+    [(-537.6, -596.2), (-616.2, -602.9)],
+    [(481.4, -196.9), (478.7, -212.7), (468.5, -236.9), (439.5, -278.1), (418.7, -307.5), (395.2, -336.3), (367.1, -368.8), (334.4, -400.9), (319.6, -412.3), (295.2, -421.9), (258.8, -430.2), (226.6, -433.0)],
+    [(-616.2, -602.9), (-574.3, -566.7), (-531.5, -523.7)]]]
+_paved_n = 0
+for r in [r for r in roads if r['k'] == 1]:
+    flags = [any(l.distance(Point((npts[a][0] + npts[b][0]) / 2, (npts[a][1] + npts[b][1]) / 2)) < 1.0 for l in ASPHALT_TRACKS) for a, b in zip(r['p'], r['p'][1:])]
+    if not any(flags): continue
+    runs, start = [], 0
+    for i in range(1, len(flags) + 1):
+        if i == len(flags) or flags[i] != flags[start]:
+            runs.append((flags[start], r['p'][start:i + 1])); start = i
+    first, orig = True, dict(r)
+    for paved, piece in runs:
+        q = dict(orig, p=piece, k=0, h='residential') if paved else dict(orig, p=piece)
+        if first: r.clear(); r.update(q); first = False
+        else: roads.append(q)
+        _paved_n += paved
+print('tracks that are asphalt: %d stretches' % _paved_n)
 # ...and lanes paved in grey concrete pavers from wall to wall: the narrow west end of the Calle de Santo Domingo, past
 # its crossroads by no. 14 (Street View, November 2024). Cars do use it, but it is too narrow for the game's traffic
 # (the user, 15 November 2026: "Ponle adoquín" and then "Aunque en la realidad circulen coches puede ser un problema
@@ -299,7 +344,13 @@ if TRAVESIA:
 # Santa Ana (Street View, November 2024; the user, 15 November 2026: "La calle está empedrada pero no es peatonal").
 # The stretch stays a car street (k 0: traffic, parked cars, the same corridor, no house moves); "paved": 3 has
 # empedrado.gd lay the brick and the setts over its pavements and its asphalt.
-PAVED_STREETS = [('Calle de las Monjas', (-488.4, -81.3), (-523.5, 36.4))]    # the street, the node where its paving ends, and the end it is paved to
+# The Calle de Cervantes, from its mouth on the Salvador to a little before the crossroads with Teniente Infante (Pretil for
+# the user, 2 December 2026, with four pictures of Street View, November 2024: «En calle Cervantes se extiende hasta poco antes de
+# llegar a Teniente Infantes»): the setts, with a zebra crossing of pale pieces, end some 8 m short of the crossroads' node,
+# where a node is put in for the paving to stop (Texturas).
+_node_on('Calle de Cervantes', 4.4, 81.5)
+PAVED_STREETS = [('Calle de las Monjas', (-488.4, -81.3), (-523.5, 36.4)),    # the street, the node where its paving ends, and the end it is paved to
+                 ('Calle de Cervantes', (4.4, 81.5), (-36.1, 9.5))]
 for name, at, end in PAVED_STREETS:
     for r in [r for r in roads if r['n'] == name and r['k'] == 0 and not r.get('paved')]:
         ps = [npts[i] for i in r['p']]

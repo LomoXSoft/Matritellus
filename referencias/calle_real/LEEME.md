@@ -2083,8 +2083,227 @@ marzo de 2013). **Estado: APROBADO el 2/12, con el postigo entornado.** Luis: «
   **árbol viejo** de tronco torcido y tres ramas (5,5 m, al fondo, a mano en el propio solar: no entra en los árboles del
   pueblo). El **azafrán escondido de `real_esquina`** pasa al centro del corral (`SAFFRON_ALONG` 8,5 y `SAFFRON_OFF` 4,2 en
   `real_esquina.gd`; antes al pie del costado del banco). `salvsolar` 4 de 4, `realesquina` 6 de 6, `zfight` 0 m².
-  Fotos: `guion/fotos/calle_real/salvador_solar_huerto.jpg`.
+  Fotos: `guion/fotos/calle_real/salvador_solar_huerto.jpg`. **Luis, 2/12: «Vale»** (aprobado así).
 - **Para Sistemas**: nada de caché (no cambia ninguna casa del mapa).
+
+## Elemento 29: las tiras de acera hasta el final de la zona peatonal (`godot/scripts/real_cruce.gd`, `real_entrada.gd`)
+
+Luis, 2/12: «Alarga las tiras de acera hasta donde salga en las fotos de maps. La idea es hacer a mano toda la zona peatonal, si queda alguna casa hay que ponerse con ella».
+
+- Fotos (Street View): «20 C. Real» nov 2024 (norte, hasta el cruce de Colón y La Palma), «8 C. Real» nov 2024 y «2 C. Real» mar 2013 (sur, hasta la trompeta del Teniente Infante), «6 C. Salvador» y «4 C. Salvador» mar 2013 (oeste, hasta el paso de cebra donde sigue el asfalto), «13 C. Salvador» y «19 C. Salvador» nov 2024 (este, pasada la boca de Cervantes, hasta la plaza del final). En todas el mismo carril estrecho de adoquín gris con su borde claro y ladrillo hasta las casas.
+- En el juego `empedrado.gd` abre el adoquín hasta 4,6 m donde la calle es ancha (el final norte, los últimos 20 m del sur, los últimos 30 m del Salvador oeste y todo el Salvador este). `real_cruce.gd` ya no se para en el primer nodo estrecho: sigue cada calle hasta su fin (`_next_road` cruza el corte del mapa en la boca de Cervantes), carril `MINE` 1,4 a cada lado; el Salvador este, de `MOUTH` 1,6 a `MINE` en 13 m. Al sur para `SHY` 0,5 m antes de `real_entrada.NORTH` y su final se hunde bajo la rampa de aquella.
+- El ladrillo se corta donde empieza el asfalto de las calles con coches (`_read_asphalt`: octógonos en los nodos y bandas entre ellos, como `world.gd _ribbon`, a la altura del suelo, debajo de esto). Por eso en la boca de Cervantes queda el círculo de asfalto que ya había en medio del carril.
+- `real_entrada.gd`: `_setts_at` da el carril estrecho (`LANE` 1,4); la trompeta suma lo que falta para acabar en los mismos puntos del bordillo. La tapa redonda del oeste (98,2) queda ahora en el ladrillo.
+- Esquinas: SW y WN idénticas; NE 0,97 → 1,24 m de paso y ES 1,76 → 1,91 (el carril este ya no se abre). Tapas y rejillas siguen en su sitio.
+- `realcruce` 4 de 4 (N 59,0, E 95,0, S 99,3, W 59,3 m; 1081 m²), `realentrada` 5 de 5, `zfight solo=real_cruce.gd` 0 m². Foto: `guion/fotos/calle_real/tiras_hasta_el_final.jpg`.
+- Luis (2/12), con la foto de la boca de Cervantes: «Falta esta zona con acera empedrada no?». `world.gd` empieza el asfalto de Cervantes en un nodo del centro del Salvador (un octógono de 2,5 m sobre el carril). Ahora `_mid_street` reconoce esos nodos (en el centro de una de nuestras calles y lejos de su final): sobre ese asfalto van el adoquín del carril (`_mouth_setts`, material «adoquin» con los mismos metros que `empedrado.gd`) y el ladrillo, hasta la línea de casas (clr del nodo + `EDGE` 0,3). Más allá queda el asfalto de Cervantes. Foto: `guion/fotos/calle_real/cervantes_boca.jpg`. `realcruce` 4 de 4, `zfight` 0 m².
+- Luis (2/12), con cuatro fotos de noviembre de 2024: «En calle Cervantes se extiende hasta poco antes de llegar a Teniente Infantes». Texturas la horneó como la Calle de las Monjas: `PAVED_STREETS` ('Calle de Cervantes', (4.4, 81.5), (-36.1, 9.5)), con un nodo nuevo en (4.5, 81.4) al paso de cebra; paved 3, sigue con coches. `real_cruce.gd` no recorta su ladrillo por una calle empedrada; en su boca pone el adoquín del carril del Salvador sobre el asfalto y el ladrillo de Cervantes, y el carril de Cervantes (1 cm más alto) entra en el del Salvador. Foto: `guion/fotos/calle_real/cervantes_empedrada.jpg`. `realcruce` 4 de 4, `zfight` 0 m².
+- Luis (2/12): «Tienen como líneas de otro color cruzando no? Eso no está en las originales». Eran las texturas: `tools/empedrado_tex.py` dejaba una franja de junta en un borde de cada baldosa de 2 m. Corregido y rehechas las tres (ver PROJECT_STATE). Foto: `guion/fotos/calle_real/empedrado_sin_rayas.jpg`.
+- Sistemas (2/12) rehizo `godot/data/aceras_suelos.json` por las tiras (18 suelos a otra altura, 4 cuadros que faltaban): `aceras-suelos` 12 de 12.
+- **APROBADO por Luis el 2/12**: «Así tiene mucha mejor pinta. Visto bueno» (tiras, boca y Calle de Cervantes, texturas sin rayas). Las filas claras siguen solo en las esquinas.
+- Casas sin hacer a mano en la zona peatonal: salvador_1, 4, 6, 11, 13, 15, 17, 19, 21 (¿23?) y las fachadas al Salvador de cervantes_1 y cervantes_2.
+
+## Elemento 30: las casas 4 y 6 de la Calle del Salvador, `salvador_4` y `salvador_6` (`godot/scripts/salv_cuatro.gd`, `salv_bar.gd`)
+
+Luis, 2/12/2026: «Vamos con 4 y 6», con diez fotos suyas de Street View de **marzo de 2013** («4 C. Salvador» y «6 C.
+Salvador»). Acera sur, entre la casa alta de la esquina con Cajal y el solar tapiado (elemento 28).
+**Estado: APROBADAS por Luis el 2/12 («Visto bueno»).**
+
+- **Las dos**: sus líneas de Texturas en `casas_calles.gd` cambian por `["obra"]` (las viejas, en las notas compartidas:
+  `salvador_4_antes_de_pretil.md`, `salvador_6_antes_de_pretil.md`). Sin horneado. Cada una con su marco: origen en el
+  extremo este de su fachada (el `o` del mapa), +x hacia el oeste. La calle baja 1,2 m de la esquina del solar a la de
+  Cajal: cada puerta arranca de la calle que tiene debajo; pisos, balcones y aleros a nivel.
+- **Casa 4** (`salv_cuatro.gd`, dos plantas): abajo, **plaqueta de gres** marrón rojizo moteado de 20 cm (textura
+  pintada por código: `tools/calle_real/texturas_salv46.py` → `gres_salv4.png`) con un **zócalo de tres bandas**,
+  verde, raya blanca y rojo; de este a oeste, el **hueco de la tienda** con dos **persianas crema** bajadas en su marco y
+  poste de mármol, bajo una **banda roja** con el nombre del súper, «**SIMPAR**» (de Luis: «En vez de SPAR diremos
+  SIMPAR»), y su chapa blanca con un aro verde y un arbolito; una **ventana con
+  reja blanca** y la persiana bajada; la **puerta de casa** de dos hojas de cuarterones barnizados, marco y escalón de
+  mármol. Arriba, la **losa** chapada de gres por toda la fachada: al este un **balcón de barandilla blanca** de barrotes
+  con platillos, delante de una pared de plaqueta roja anaranjada, una puerta de balcón con su persiana y un farolillo; al
+  oeste la **galería de aluminio blanco** (panel ondulado abajo, cuatro ventanas con sus lamas). Alero de tejas que sale
+  hasta cubrir el balcón, sobre un **sofito de hormigón** oscuro; faldón a la calle, plano detrás.
+- **Casa 6** (`salv_bar.gd`, tres plantas, **el café-bar**): abajo ladrillo **crema**; de este a oeste, una **verja de
+  tijera** de hierro gris verdoso delante de un portal oscuro; el **portal del bar**, hondo (1,25 m), forrado de
+  travertino, **tres escalones** a la puerta de marcos verdes, carteles en su costado; un **toldo naranja** con su
+  festón sobre la puerta y la verja; el **rótulo** largo, crema a salmón, «**Onis Café**» en verde de letra de rotulista
+  (de Luis: «En vez de Rollings diremos Onis»); el **ventanal** de marcos verdes, esmerilado abajo, en su marco de
+  travertino; el **escudo** en su palomilla de hierro, de canto a la calle, «CAFÉ ONIS BAR» por las dos caras; junto a
+  la verja, el cartelito negro de otro bar, «BAR DE COPAS · el eslabón» (de Luis: «En vez El Escalón diremos El
+  Eslabón»); los
+  **contadores**; la **puerta de los pisos** con su **cortina de rayas** de colores, marco y escalón de mármol. En la
+  calle, **dos barricas** de mesa y **dos mesas altas** redondas de metal (cada una con su sólido). Arriba, ladrillo
+  **naranja**: al oeste un **cuerpo volado** de 0,5 m con un ventanal por planta (poste oscuro en medio, persiana casi
+  bajada, vierteaguas blanco, sardinel debajo); al este un **balcón por planta** de antepecho macizo de ladrillo con
+  albardilla blanca (el de abajo con su barandilla negra fina encima), puerta con persiana y el **aparato del aire**.
+  Alero sobre sofito blanco, faldón de tejas a la calle, **chimenea** detrás.
+- **Horario del bar** (mío): todos los días de 8:00 a 15:30 y de 18:00 a 24:00 (luz cálida tras el cristal de arriba
+  del ventanal y el de la puerta; cerrado, cristal oscuro). En el Modo Golismeo, siempre abierto.
+- **Fuera de la foto / míos**: el dibujo de la chapa del súper, el horario, cuánto baja cada persiana, el gres pintado, las
+  barricas iguales.
+- **Pruebas** (2/12): `salv46` 3 de 3; `zfight solo=salv_cuatro.gd` y `solo=salv_bar.gd`: 0 m² (arreglados el alero,
+  los escalones, los vierteaguas y los costados de la galería).
+- **Fotos**: `guion/fotos/calle_real/salvador_4_6.jpg`.
+- **Azafrán**: ninguno (Luis, 2/12: «Sin azafrán»).
+- **Sistemas** (2/12): `cache_casas_check.py` CACHE CASAS OK (el pueblo sale igual con la caché apagada, escrita y leída).
+
+## Elemento 31: la casa de la esquina del Salvador con la Zaragoza, `salvador_1` (`godot/scripts/salv_esquina.gd`), y la cochera del hueco
+
+Luis, 2/12/2026: «Seguimos» (tras las casas 4 y 6): la última casa del brazo oeste, acera norte, entre la Calle de
+Zaragoza y la casa vieja vacía (elemento 27, `salvador_3`). Luego, con una captura suya de Street View de 2024 («2 C.
+Zaragoza»): «Creo que falta esto en ese hueco que hay» (la cochera de al lado de la puerta del corral).
+**Estado: APROBADA el 2/12** (Luis: «Por lo demás visto bueno»).
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `salvador_1_antes_de_pretil.md`). Sin horneado. Marco: origen en la esquina (el `o` del mapa), +x hacia el este por
+  el Salvador; la fachada de la Zaragoza con su propio marco (del extremo norte a la esquina, +z al oeste). La esquina
+  no es recta (unos 77°).
+- **El volumen** (la parcela del mapa es mucho más que la casa): la casa alta, tres plantas, 4,3 m de fondo junto a la
+  Zaragoza y 7,2 m desde el metro 5 hacia el este (hasta el patio de luces; azotea detrás del caballete, con su
+  pretil); en la Zaragoza, detrás de ella, un **edificio de dos plantas de ladrillo naranja** (una ventanita, el
+  contador) y la **tapia del corral** del mismo ladrillo con su **portón de tablas marrones** y su machón; el resto de
+  la parcela (detrás de la casa vieja y del edificio de ladrillo), bajo, a 3 m.
+- **La casa alta**: revoco blanco; cada ventana en un **marco de ladrillo amarillo en adaraja**, con dintel y alféizar
+  de ladrillo; una **banda de ladrillo** sobre el bajo y otra bajo las ventanas de la segunda planta; persianas claras
+  bajadas a medias, aluminio blanco, un **aparato del aire** en cada fachada. **Alero de madera** con canecillos,
+  tablazón y tabica; **faldón de tejas al Salvador, con limatesa en la esquina** que vuelve a la Zaragoza (nada de
+  piñón a la calle); al este, el hastial contra la casa vieja. Placas de las calles en la esquina («CALLE DEL
+  SALVADOR», «CALLE DE ZARAGOZA»).
+- **El bajo**, de granito pulido rosado: en el Salvador, desde la esquina, la **puerta de cristal de la inmobiliaria** y
+  su **escaparate de anuncios** (hojas blancas con su foto de colores, sin letras ni caras) bajo un rótulo oscuro
+  «INMOBILIARIA»; el **escaparate de la joyería** con sus baldas de oro y plata y su **puerta de cristal**, bajo el
+  rótulo blanco «**JOYERÍA - RELOJERÍA**»; todo ello bajo un **toldo granate largo** de festón sobre **tres postes
+  blancos** en la calle (cada uno con su sólido). Luego el **portal de los pisos**: dos hojas barnizadas de cuarterones,
+  montante de cristal con barrotes, marco y escalón de mármol, y su **cancela de hierro abierta**, una hoja a cada lado
+  contra la pared. En la Zaragoza, el otro escaparate de la inmobiliaria con su rótulo.
+- **Los nombres** (de Luis, 2/12): «**Sergi Gestión** en vez de Serfi Gestión», en la franja azul al pie de los dos
+  escaparates de la inmobiliaria («Sergi» en blanco, «Gestión» en naranja, como en la foto), con su rótulo «INMOBILIARIA»;
+  «El de la joyería está bien así»: solo «JOYERÍA - RELOJERÍA», sin nombre propio.
+- **La cochera del hueco** (de Luis): en el mapa no hay casa entre la puerta del corral y la casa de la Zaragoza de al
+  lado (`zaragoza_8`): un hueco de 3,7 m de frente. Va en el mismo `salv_esquina.gd`, con la parcela puesta a mano
+  (`GZ_PLOT`, los puntos de las dos vecinas): dos plantas de ladrillo naranja, la **cochera abierta** (2,15 m de ancho,
+  2,6 de hondo, encalada por dentro, suelo de hormigón; se entra andando o en coche), una banda de hormigón encima, un
+  **tejadillo de uralita** a la calle con sus ondas y una bajante en el machón; detrás, un cobertizo bajo hasta el fondo.
+- **La señal de dirección prohibida** junto al portón ya la pone `detalles.gd` (las cosas de la Calle de Zaragoza, a
+  8 m): no se duplica. (En el `detalles.gd` es la variante 0, el disco rojo; la foto de 2024 tiene la barra blanca:
+  eso es de Sistemas.)
+- **Fuera de la foto / míos**: los fondos de las partes de atrás, las alturas (desde las puertas), cuánto baja cada
+  persiana, las hojas del escaparate, las joyas, la cochera por dentro.
+- **Pruebas** (2/12): `salv1` salv1 3 de 3; `zfight solo=salv_esquina.gd`: 0 m² (arreglados la bajante del aire contra
+  la banda y el suelo de la cochera).
+- **Fotos**: `guion/fotos/calle_real/salvador_1.jpg`.
+- **Azafrán**: ninguno (Luis, 2/12: «Visto bueno sin azafrán»).
+- **Sistemas** (2/12): `cache_casas_check.py` con `salvador_1` en `["obra"]`: CACHE CASAS OK. Tiene apuntada la cochera
+  hecha a mano; la señal de la Zaragoza a 8 m ya es la de dirección prohibida
+  (variante 3; Luis: «Solo esa barra»).
+
+## Elemento 32: la casa 11 de la Calle del Salvador, la del «SUPER BAZAR», `salvador_11` (`godot/scripts/salv_bazar.gd`), con su edificio de la Calle de Colón
+
+Luis, 2/12/2026: «Siguiente» (tras la casa de la esquina con la Zaragoza). Brazo este, acera norte, entre la casa
+baja del oeste y la casa blanca 13 (`salvador_13`). La parcela del mapa llega por detrás hasta la **Calle de Colón**:
+allí el mismo bazar tiene su puerta de atrás, en un edificio del mismo estilo que hace esquina redonda con el
+**Callejón del Parto**. Van los dos.
+**Estado: APROBADA el 2/12** (Luis: «Ponle modo abierto/cerrado al super bazar en horario comercial, sin azafrán. Por lo
+demás visto bueno»). **Sin azafrán.**
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `salvador_11_antes_de_pretil.md`). Sin horneado. Marco: origen en el extremo oeste de la fachada del Salvador (el `o`
+  del mapa), +x hacia el este. **Ojo**: el `len` del mapa (17,73) se queda 24 cm corto de la esquina de la parcela
+  (17,97, el `o` de la casa 13): el script toma el final de la parcela. Las piezas de la parcela se eligen por sus
+  puntos (no por su orden): la de la fachada, la de Colón y un bloque pequeño en medio (bajo, 3,5 m: no se ve desde
+  ninguna calle).
+- **Salvador**: tres plantas de revoco terracota sobre un bajo de **arenisca**: **pilastras acanaladas** con capitel bajo
+  un **entablamento** corrido; de oeste a este, el **portal de los pisos** bajo un **arco rebajado con clave** (zaguán
+  de mármol, las dos **cancelas de hierro abiertas** contra los lados, los buzones, la puerta de madera al fondo); el
+  primer escaparate del bazar con su rótulo naranja; el **arco del bazar**: la puerta abierta a los géneros, un machón
+  acanalado, un escaparate estrecho y el **montante de cristal**; el **escaparate largo** con la placa negra
+  «PAPELERÍA / CALZADOS» y «**SUPER BAZAR**» en grande. Arriba, cinco ejes por planta (balcón, ventana, balcón, ventana,
+  balcón): **marcos de arenisca con orejetas**, ventanas con alféizar sobre dos ménsulas, **balcones de losa moldurada**
+  con barandilla negra; aluminio blanco y persianas blancas a medias; imposta bajo la segunda planta; **cornisa de
+  piedra**; faldón de tejas a la calle. El **poste de madera** del teléfono al oeste con sus cables (con su sólido), la
+  caja blanca y el mazo de cables por la fachada; un **banco** y una **papelera** en la calle al este (`extra_props`).
+- **Colón** (con su propio marco en cada fachada): el mismo revoco, una **banda de arenisca** sobre el bajo y otra bajo la
+  segunda planta; desde la esquina, la **puerta de la esquina**, el **escaparate de atrás del bazar** tras una
+  persiana gris con «SUPER BAZAR» desvaído, una puerta gris, la **puerta de cristal bajo un arco** con dos pilastras,
+  el otro escaparate tras su persiana («HIPER BAZAR»), una ventana pequeña y, al final, la **cochera marrón** (con su
+  placa de vado) bajo el balcón; arriba, **balcones redondos** que abrazan la esquina en las dos plantas (dos puertas
+  en cada una), tres ventanas y un balcón por planta en Colón; en el Parto, la **cochera blanca** y una ventana por
+  planta; el costado oeste, sobre la tapia gris del vecino, en revoco;
+  **alero ancho sobre tablazón oscura** por todas sus fachadas. El chaflán del mapa es asimétrico: la esquina redonda
+  es tangente a las dos fachadas (empieza en el chaflán por Colón).
+- **Fuera de la foto / míos**: los fondos, el zaguán por dentro, los géneros de los escaparates, cuánto baja cada
+  persiana, las alturas de las plantas de Colón, el bloque del medio, dónde cae cada hueco de Colón (de fotos de lado).
+- **Horario** (`HOURS`, `open_at`, `set_open`): lunes a sábado 9:30–14:00 y 17:00–21:00, domingo 10:00–14:00 (míos); siempre abierto en Modo Golismeo. Cerrado, bajan
+  cuatro persianas grises en el Salvador (la puerta y el ventanuco del arco, los dos escaparates bajo sus rótulos; nodo
+  «Cerrado»). Las de Colón siguen siempre bajadas, como en Street View. No se entra (es decorado).
+- **Al oeste**: la parcela siguiente del Salvador es un bloque gris sin casa en el mapa (sin id); no lo he tocado.
+- **El nombre**: «SUPER BAZAR» es genérico y va tal cual; si Luis quiere otro, se cambia.
+- **Pruebas** (2/12): `salv11` 3 de 3 (2146 piezas, 37 huecos, 10 balcones); `zfight solo=salv_bazar.gd`: 0 m².
+- **Fotos**: `guion/fotos/calle_real/salvador_11.jpg`.
+- **Ya no pendiente** (Luis, 2/12: visto bueno, sin azafrán; el nombre se queda): antes se propuso el azafrán en el suelo, al pie del poste de madera del extremo oeste, en la calle.
+- **Sistemas** (2/12): `cache_casas_check.py` bien con `salvador_11` en `["obra"]`.
+- **La acera de Colón**, a mano en `salv_bazar.gd` (`_acera_colon`): `casas.gd` sólo pone acera en la fachada principal,
+  y la Colón del mapa mide 7,5 m con su eje a 3,2 m de la fachada, pero el asfalto se dibuja más estrecho
+  (`MapData.fitted_hw`, unos 1,9 m), así que queda en torno a un metro hasta la pared. La acera (baldosa clara +
+  bordillo, como la de `casas.gd`) va de la pared al borde del asfalto dibujado, por Colón y la esquina, donde hay sitio
+  (14,4 m). No está en la hoja de aceras de `lotes.gd` (los pies no bajan a ella: va 3 cm sobre el suelo) y los coches
+  la siguen tomando por calle. Texturas no estrecha la Colón en el horneado: se lo propone a Luis aparte.
+
+## Elemento 33: la casa 13 de la Calle del Salvador, `salvador_13` (`godot/scripts/salv_trece.gd`)
+
+Luis, 2/12/2026: «Sigue con la 13». Brazo este, acera norte, entre la casa del Super Bazar (`salvador_11`) y la 15.
+**Estado: APROBADA por Luis el 2/12 («Visto bueno. Sin azafrán»). Sin azafrán.**
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `salvador_13_antes_de_pretil.md`). Sin horneado. Marco: origen en el extremo oeste de la fachada (el `o` del mapa), +x
+  hacia el este. Una sola pieza; el `len` del mapa (7,37) coincide con la parcela.
+- Tres plantas. **Bajo de ladrillo caravista claro** hasta el primer piso; de oeste a este: dos tubos blancos por la
+  esquina, el **local metido en el ladrillo** (unos 45 cm) con su carpintería de madera marrón: puerta estrecha con
+  montante y un paño ancho **empapelado por dentro** (el local está vacío), un machón con la **trampilla del contador**
+  forrada de ladrillo y otra pequeña al pie, y la **puerta de la casa en su porche** (unos 65 cm): dos hojas negras de
+  cuarterones bajo un montante oscuro, escalón de mármol blanco, aldaba dorada. Una placa de alarma blanca con banda
+  roja (sin nombre), el mazo de cables a lo largo del ladrillo y la caja blanca.
+- Arriba, **revoco blanco**: en el primer piso **dos balcones** sobre losa blanca con remate de baldosa, barandilla de
+  hierro negro de barrotes con panza; las puertas en **recercado de ladrillo marrón** (la del oeste tras la persiana de
+  madera bajada del todo; la del este acristalada, persiana subida). En el segundo, **dos ventanas** con el mismo
+  recercado y alféizar de ladrillo (la del oeste bajada, la del este a medias). **Cornisa de ladrillo** en tres hiladas
+  voladas, **canalón gris**, faldón de tejas a la calle y la **bajante** en el extremo este.
+- **Fuera de la foto / míos**: los fondos del local y del porche (medidos a ojo de dos fotos de lado), cuánto baja cada
+  persiana, las hiladas de la cornisa, el tejado (desde la calle no se ve).
+- **Cartel «CASA COMPLETO»** (Luis, 2/12, con su foto: «Falta el banderín y el cartel de casa completo»): tabla roja
+  colgada en banderola de una escuadra de hierro en el último machón del bazar (lado oeste), con las letras por las dos
+  caras. El banderín de fiestas de la boca de la Calle de Cervantes es la pancarta común (ver «Las pancartas de
+  fiestas», abajo). Los dos tubos blancos de la esquina van sobre el machón de la casa 11, como en la foto.
+- **No puesto**: el número de la casa.
+- **Sin horario**: el local está vacío y empapelado; no abre ni cierra.
+- **Pruebas** (2/12): `salv13` 3 de 3 (6 huecos, 2 balcones; el cartel; las pancartas); `zfight solo=salv_trece.gd`
+  y `solo=pancarta.gd`: 0 m².
+- **Fotos**: `guion/fotos/calle_real/salvador_13.jpg` (rehecha con el cartel y la pancarta) y `pancartas.jpg`.
+- **Azafrán**: ninguno (Luis, 2/12).
+- **Sistemas** (2/12): `cache_casas_check.py` bien con `salvador_13` en `["obra"]`.
+
+## Las pancartas de fiestas (`godot/scripts/pancarta.gd`, `godot/data/pancarta.json`)
+
+Luis, 2/12/2026, sobre el banderín de la boca de la Calle de Cervantes: «Yo pondría el de jornadas del azafrán que ya
+tenemos y lo dejamos como editable. Y así cuando hagamos eventos modificamos todos los carteles a la vez con solo un
+cambio». Y luego: «tenemos otro en la calle santa ana».
+
+- **Una sola pancarta para todas**: la tela naranja de «JORNADAS DEL AZAFRÁN / MADRIDEJOS · LA MANCHA» que ya estaba en
+  la estación de autobuses. Lo que dice cada línea, su color y el color de la tela están en `godot/data/pancarta.json`
+  (`lineas`, `tela`): **se cambia ahí una vez y cambian todas**, la de la estación incluida (`estacion.gd` lee de ahí).
+- **Para un evento, en el juego**: `Pancarta.cambiar(["LÍNEA 1", "LÍNEA 2"])` (en `pancarta.gd`) reescribe a la vez
+  todas las que hay colgadas; volver con las de `pancarta.json`: `Pancarta.cambiar([Pancarta.linea(0), Pancarta.linea(1)])`.
+- **Dónde cuelgan**: los `sitios` de `pancarta.json`; cada uno, de `a` a `b` (puntos del mapa), `ancho` de la tela,
+  `alto` de su borde de abajo sobre la calle, `anclas` (altura de la cuerda de arriba en cada lado) y `postes` (si un
+  lado cuelga de un poste de hierro en la acera en vez de una pared). Una pancarta más = una entrada más.
+  1. **Calle del Salvador, boca de la Calle de Cervantes**: de la esquina de `cervantes_2` a la fachada de la casa 13.
+  2. **Calle de Santa Ana**, pasado el bar del cartel de cerveza (acera sur): de un **poste de hierro** en la acera sur a
+     la fachada de `stana_43`, enfrente; medida de dos fotos de Street View (nov. 2024) desde los dos lados.
+- En la foto real las dos dicen otra cosa (un nombre de jornadas de tapas): van con la nuestra, como pidió Luis.
+- **Prueba**: dentro de `salv13` (dos colgadas, un poste, todas dicen lo de `pancarta.json`, y `cambiar` llega a todas,
+  las de la estación también). `zfight solo=pancarta.gd`: 0 m².
+- **Fotos**: `guion/fotos/calle_real/pancartas.jpg`.
+- **Estado**: APROBADAS por Luis el 2/12, con la casa 13.
 
 ## Comprobado por Sistemas (30/11)
 

@@ -1983,3 +1983,74 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
   - las vallas y cancelas de madera de algunos patios (el 2 y el 4) no salen;
   - el cuerpo del extremo este (pieza 49) queda genérico.
 - **En las hojas:** las paredes blancas de zócalo azul a los lados de los patios son la cámara de prueba, que corta los tramos y deja ver las paredes de dentro de las habitaciones de atrás; en el juego no se ven.
+
+## La Calle de los Ángeles, lo genérico que quedaba (2/12, APROBADA 2/12)
+
+- **Las tapias del oeste:** las casetas de detrás no se ven; la barandilla blanca y la de hierro de encima de dos tapias no salen.
+- **La trasera del 59:** su tapia sigue hasta la casa de al lado sobre el patio (arreglo tras la hoja); la vuelta de 3 m por la calle de atrás sigue genérica.
+- **Sigue sin hacer:** la tapia de ladrillo al sur del 26 C.
+
+## La Calle Oasis, entera (2/12, APROBADA 2/12)
+
+- **Hecho:** los once adosados de ladrillo en pares espejo: la cochera adelantada hasta la acera con la terraza de barandilla de hierro encima, y la casa metida detrás de su patio, con murete de piedra y reja. También el testero ciego de la casa de la esquina de la avenida.
+- **Sigue sin hacer:** las cancelas de los patios; el canto crema de las terrazas (en la realidad, ladrillo con remate de madera).
+
+## La Calle de Benito Pérez Galdós, entera (2/12, APROBADA 2/12)
+
+- **Hecho:** el 1, 3, 7 y 9, que no tenían piezas en el Catastro; el 5 de tres plantas; la tapia del jardín del 11, cerrada también por el lado del solar. Enfrente, el costado de la nave de la Avenida de Europa y su nave blanca del norte.
+- **Sigue sin hacer:** el portón azul de reja de la nave; el patio norte de la nave; la casa de la esquina, 1,5 m por delante de la línea.
+
+## La Calle de Manuel de Falla, entera (2/12, APROBADA 2/12)
+
+- **Hecho:** la hilera de seis adosados de ladrillo de los impares, que no estaban en el juego; en los pares, la casa rosa del mirador, la de ladrillo y su ala baja con balaustrada, el cuartito y la tapia del transformador. Además, la calle se ha puesto en su sitio.
+- **Sigue sin hacer:** la fachada del 2 por esta calle (sale de costado); lo que hay pasado el 11; la señal del transformador.
+
+## La Calle de Pedro Salinas, entera (2/12, APROBADA 2/12)
+
+- **Hecho:** los solares sin edificar se quedan como tierra. En el tramo de la avenida: la nave sin terminar, la tapia de la puerta verde, la trasera baja de una casa de Rosalía de Castro y el costado del bloque de pisos; enfrente, la tapia del patio, la nave del portón oxidado, el cobertizo, la casa amarilla y el murete azul.
+- **Sigue sin hacer:** el costado este del bloque (sale ciego); la valla de malla; el árbol del patio.
+
+## La Calle de Federico García Lorca, entera (2/12, APROBADA 2/12)
+
+- **Hecho:** las tapias de paneles y la nave del 6; el 8; la hilera de adosadas de ladrillo naranja del 10 al 18, con sus garajes a la acera y los patios con murete y barandilla. Enfrente, la nave de chapa, la casa a medio hacer, la nave de paneles y la tapia larga, unida a la de Vista Alegre en la esquina y a la misma altura.
+- **Sigue sin hacer:** los solares del 1 al 5; los árboles detrás de las tapias; las cancelas de los patios; la teja sobre los garajes de en medio.
+
+## La finca de la Calle del Socorro 10 (2/12, APROBADA 2/12)
+
+- **Hecho:** el solar grande de la esquina con el Cristo del Humilladero, cercado con su tapia de bloque gris de pilastras y albardilla roja por el Socorro, el Humilladero y el lado del parque; los nueve contenedores junto a la tapia del Socorro.
+- **Sigue sin hacer:** el árbol que asoma por dentro; el lado de las naves; un contenedor de ropa propio (sale uno verde normal).
+
+## El Carril de Vista Alegre (2/12, APROBADO 2/12)
+
+- **Hecho:** la tapia larga de bloque gris con sus pintadas por todo el lado norte, la nave abierta con sus pilares de ladrillo y la nave larga de los ventanucos; el carril, de grava hasta la tapia.
+- **Sigue sin hacer:** la tapia al oeste del cruce; el talud de tierra; las columnas oscuras del bloque; la nave larga queda alta en su punta oeste; el hastial alto de su extremo este.
+
+## El Camino de las Aspas (2/12, APROBADO 2/12)
+
+- **Hecho:** al final del pueblo, la casa de aplacado beige, la de ladrillo con balcones y el almacén gris; la tapia blanca de pizarra y teja, seguida hasta la esquina y a un solo nivel. En el campo: la nave de ladrillo y su corral con portón de chapa, las tapias de bloque con la caseta de la puerta vieja y el almacén del revoco gastado.
+- **Sigue sin hacer:** la acera que sale delante de las tapias del campo; otras tapias de corrales; la valla de malla del 6; la pizarra queda alta en la punta baja de la tapia blanca.
+
+## La Calle de Miguel Hernández (2/12, APROBADA 2/12)
+
+- **Hecho:** la calle por su centro y la Rafael Alberti en su sitio; el 2 salmón entero en su esquina, el 4 de ladrillo con balcones, el 6 con su hueco ocre y su portón, el 8 de ladrillo rojo, el 9 de ladrillo visto y la nave crema del 11.
+- **Sigue sin hacer:** la chimenea del 8; el ojo de buey redondo y la balaustrada corrida del 2; la puerta en arco del 4; las tapias del fondo de los solares.
+
+## Restos de Ugena y de los Pajaritos (2/12, APROBADO 2/12)
+
+- **Hecho:** la tapia alta beige del almacén de Monjas 116 con sus contenedores; las traseras de los dos almacenes de Reyes Católicos en los Pajaritos.
+- **Sigue sin hacer:** el contenedor naranja pequeño; la placa y los cables del 19; la teja del 17 más gris.
+
+## Sin baldosa junto a los caminos de tierra (2/12, APROBADO 2/12)
+
+- **Hecho:** delante de las tapias y naves que dan a caminos de tierra ya no sale acera de baldosa: tierra hasta el pie, con alguna mata.
+- **Sigue sin hacer:** casi no salen matas junto a las tapias que no están en Catastro.
+
+## Las calles asfaltadas que el mapa tenía como camino (2/12, APROBADO 2/12)
+
+- **Hecho:** Don Pedro de Castilla, Consuegra este y su tramo hasta las Aspas, el Camino Hondo y el extremo de las Aspas se conducen como calle.
+- **Sigue sin hacer:** el triángulo de tierra en la esquina de las Aspas con Consuegra.
+
+## Restos de la Calle de las Monjas y el corral de Monjas 22 (2/12, APROBADO 2/12)
+
+- **Hecho:** la 63 ocre de balcones, la 65 estrecha, la cochera de San Isidro 45, la 10 del ramal y el almacén amarillo de la 30. Los huecos cerrados: el frente bajo de la 61, la tapia de ladrillo y portón verde de la 74, la tapia gris, la nave de chapa y la casa beige de la 22. El corral de la 22 con sus naves cerradas de ladrillo, suelo verdoso, matas, un olivo pequeño y un azafrán escondido.
+- **Sigue sin hacer:** el corral de adobe de Nalda 12 al final del ramal; el dintel de hormigón del portón verde; el portón de la tapia gris, más a la izquierda en la foto.

@@ -35,6 +35,181 @@ var _dwell := 0.0
 var _out_t := 0.0
 var _beat_t := 0.0
 
+# ---------------- the neighbours without a mission of their own ----------------
+## The user, 2 Dec 2026: "un modo de ganar P.C. con personajes sin misión es que estén dentro de los objetivos de los
+## trabajos (jamón, pollo, taxi, ...) y además de pagarte te puedan dar +X P.C. por un trabajo que les hagas al día como
+## máximo". So: Henry's and Javi's orders go to them now and then, one of them may hail Koke's taxi (koke.gd), and a
+## load may be for one of them instead of a house. A job done for one gives +1 P.C., +2 done perfectly (the chicken still
+## hot, the order or the load in the first half of its time, the fare with more than half the time to spare); once a
+## day each, PC_DIA a day in all, none in Golismeo. They like you better for it too (VECINO_TRUST, not 2), and thank you
+## in their own words (Loc "vecino_gracias_<id>"; in the taxi "vecino_taxi_<id>": where to, and a word on the way).
+## (The +5 goes with the day's P.C. only: after it, an order for them is +2 as for anybody.)
+const VECINOS := ["vasile", "edut", "foski", "pochi", "rufiano", "dolores", "genaro", "anselmo", "ramirez", "feliciano",
+	"solteron", "divorciado"]
+const PC_DIA := 3
+const VECINO_TRUST := 5
+
+var _vuelta := {}               # id: {p, home, t}: a neighbour a job keeps still (t < 0) or has let go (t: seconds since)
+var _vuelta_t := 0.0
+
+## today's account: {dia, ids (those who gave already), n (P.C. given)}
+func _pc_today() -> Dictionary:
+	var d = G.stats.get("pc_vecinos")
+	if not (d is Dictionary) or int(d.get("dia", -1)) != int(G.day_n):
+		d = {"dia": int(G.day_n), "ids": [], "n": 0}
+	return d
+
+## how many P.C. a job for `id` could still give today (0: none)
+func pc_left(id: String) -> int:
+	if G.chavisca or not (id in VECINOS):
+		return 0
+	var d := _pc_today()
+	if id in d["ids"]:
+		return 0
+	return clampi(PC_DIA - int(d["n"]), 0, 2)
+
+## what the objective promises: the plain +1 (the second, for doing it perfectly, is a surprise)
+func pc_for(id: String) -> int:
+	return mini(1, pc_left(id))
+
+## the job for them is done: 1 P.C., 2 if `perfect`, no more than today's left; what was given
+func pc_vecino(id: String, perfect: bool) -> int:
+	var k: int = mini(2 if perfect else 1, pc_left(id))
+	if k <= 0:
+		return 0
+	var d := _pc_today()
+	(d["ids"] as Array).append(id)
+	d["n"] = int(d["n"]) + k
+	G.stats["pc_vecinos"] = d
+	G.add_pc(k, true)                            # (before Alberto's explanation, kept on account)
+	return k
+
+## " · +1 P.C." for the objective, or nothing
+func pc_tag(id: String) -> String:
+	var k := pc_for(id)
+	return Loc.t("obj_pc_tag") % k if k > 0 else ""
+
+func vecino(n) -> bool:
+	return n != null and is_instance_valid(n) and String(n.id) in VECINOS
+
+## their thanks for a job, in their own words (or `plain`, the job's own, when they have none)
+func vecino_line(n, key: String, plain: String):       # (a String, or an Array of bubbles for say(): flat() for a bark)
+	var k: String = key + "_" + String(n.id)
+	var fem: bool = String(n.voice).ends_with("_f")
+	if Loc.TX.has(k):
+		return Loc.speaker(Loc.t(k).pick_random(), fem)
+	return Loc.speaker(Loc.t(plain).pick_random(), fem)
+
+## one line out of a String or an Array of bubbles (a bark, a single label)
+static func flat(v) -> String:
+	return " ".join(PackedStringArray(v)) if v is Array else String(v)
+
+## keep them where they are, for a job: a fare waiting, a load waited for (npc state "busy": paseos.gd, rondas.gd and the
+## cars leave them be)
+func hold(n) -> void:
+	var id := String(n.id)
+	if not _vuelta.has(id):
+		G.paseos.untether(n)                     # (out on a stroll: their home is a stop on it; untethered, their post)
+		_vuelta[id] = {"p": n.p, "home": n.home, "still": n.still, "t": -1.0}
+	_vuelta[id]["t"] = -1.0
+	n.state = "busy"
+	n.still = true
+
+## done with them: they stand a moment where they are, and are back where they were once nobody sees them (or, seen
+## all along, they get on with their day from there after a minute and a half)
+func let_go(n) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	var id := String(n.id)
+	if not _vuelta.has(id):
+		if n.state == "busy":
+			n.state = "idle"
+		return
+	if n.state == "fly" or n.state == "down":    # (sent flying while they waited: their own spot back, and up they get)
+		_give_back(id, n)
+		return
+	_vuelta[id]["t"] = 0.0
+	n.state = "busy"
+
+## their home and stillness as they were (not where they stand), and out of the list
+func _give_back(id: String, n) -> void:
+	var v: Dictionary = _vuelta[id]
+	n.home = v["home"]
+	n.still = bool(v["still"])
+	_vuelta.erase(id)
+
+## free for a job: not pinned by their own script (Rufiano in his kiosk's hours, Vasile asleep or on his way to bed);
+## `seen`: drawn too (near you: the taxi's fares), as far-off people are not drawn (a load across town)
+func free_for_job(n, seen := true) -> bool:
+	if n == null or not is_instance_valid(n) or n.away or (seen and not n.visible) or not (n.state in ["idle", "walk"]):
+		return false
+	match String(n.id):
+		"rufiano":
+			return G.rufiano == null or not G.rufiano.is_open()
+		"vasile":
+			return G.vasile == null or not (G.vasile.asleep or float(G.vasile._going) > 0.0)
+	return true
+
+func _vuelta_tick(dt: float) -> void:
+	if _vuelta.is_empty():
+		return
+	_vuelta_t -= dt
+	var look := _vuelta_t <= 0.0
+	if look:
+		_vuelta_t = 0.5
+	for id in _vuelta.keys():
+		var v: Dictionary = _vuelta[id]
+		var n = G.named.get(id)
+		if n == null or not is_instance_valid(n):
+			_vuelta.erase(id)
+			continue
+		if float(v["t"]) < 0.0:
+			continue
+		v["t"] = float(v["t"]) + dt
+		if n.state != "busy" and not n.away:     # (somebody else has them now: a fall, the riot)
+			_give_back(id, n)
+			continue
+		if not look or float(v["t"]) < 4.0 or n.away:
+			continue
+		if not G.sees(n.p) and not G.sees(v["p"]):
+			n.p = v["p"]
+		elif float(v["t"]) < 90.0:
+			continue
+		n.state = "idle"
+		_give_back(id, n)
+		n.wpts = []
+		n.wa = -1
+		n.wb = -1
+		n.sync()
+
+## one of them for a load, now and then: known, out in town, `rmin`-`rmax` from `from`, by a street a car can take
+func _reparto_vecino(from: Vector2, rmin: float, rmax: float):
+	if G.chavisca or randf() > 0.5:
+		return null
+	var cands: Array = []
+	for id in G.folk.ids():
+		if pc_for(String(id)) <= 0 or not G.named.has(id):
+			continue
+		var n = G.named[id]
+		if not free_for_job(n, false):
+			continue
+		var p: Vector2 = n.p
+		if p.x < MapData.xmin or p.x > MapData.xmax or p.y < MapData.zmin or p.y > MapData.zmax:
+			continue
+		var d := p.distance_to(from)
+		if d < rmin or d > rmax:
+			continue
+		var r: Dictionary = MapData.nearest_road(p)
+		if r.get("seg") == null or not MapData.drivable(r["seg"]) or (r["p"] as Vector2).distance_to(p) > 6.0:
+			continue
+		cands.append(n)
+	return cands.pick_random() if not cands.is_empty() else null
+
+## the load's neighbour, if it had one: let go
+func _free_vecino() -> void:
+	if active() and G.side.has("vecino"):
+		let_go(G.named.get(String(G.side["vecino"])))
+
 func setup(game) -> void:
 	G = game
 	giver = G._make_npc("faenas", GIVER_LOOK.duplicate(), "adult_m", _giver_spot())
@@ -144,8 +319,16 @@ func _begin(k: String, extra: Dictionary) -> void:
 func _start_reparto(n) -> void:
 	var from := _pickup_spot()
 	var to := _house_spot(from, 250.0, 800.0)
+	var extra := {"stage": "carga", "from": from}
+	var vec = _reparto_vecino(from, 250.0, 800.0)
+	if vec != null:                              # (for one of the neighbours: they wait where they are)
+		to = vec.p
+		hold(vec)
+		extra["vecino"] = String(vec.id)
+	extra["to"] = to
+	extra["dist"] = from.distance_to(to)
 	G.say(n.shown_name(), _with_street(Loc.t("faenas_reparto"), from), n.voice)
-	_begin("reparto", {"stage": "carga", "from": from, "to": to, "dist": from.distance_to(to)})
+	_begin("reparto", extra)
 
 func _pickup_spot() -> Vector2:
 	var pp: Vector2 = G.player.p
@@ -354,6 +537,9 @@ func _order_for(henry):
 			continue                                 # (in a set apart: inside a shop)
 		if p.distance_to(_door_of(henry) if G.indoors else henry.p) > 60.0:
 			cands.append(n)
+	var vec: Array = cands.filter(func(o): return pc_for(String(o.id)) > 0)
+	if not vec.is_empty() and randf() < 0.5:     # (one of the neighbours without a mission, half the time: P.C.)
+		return vec.pick_random()
 	return cands.pick_random() if not cands.is_empty() else null
 
 func _pedido_done(n) -> void:
@@ -361,17 +547,24 @@ func _pedido_done(n) -> void:
 	var pay: int = clampi(int(round((40.0 + float(G.side.get("dist", 0.0)) * 0.12) * (0.6 + 0.4 * frac) / 5.0)) * 5, 30, 150)
 	var k: String = kind()
 	var thanks := "pedido_gracias"
+	var perfect: bool = frac >= 0.5
 	if k == "pollo":                             # hot: all of it; lukewarm: half; cold: a third
 		var band := pollo_band()
 		var full: int = clampi(int(round((40.0 + float(G.side.get("dist", 0.0)) * 0.12) / 5.0)) * 5, 30, 150)
 		pay = full if band == "caliente" else maxi(10, int(round(full / (2.0 if band == "templao" else 3.0) / 5.0)) * 5)
 		thanks = "pollo_gracias" if band == "caliente" else "pollo_" + band
-	G.folk.add(n.id, 2)
-	G.say(n.shown_name(), Loc.speaker(Loc.t(thanks).pick_random(), n.voice.ends_with("_f")), n.voice)
-	_paid(pay, Loc.t("faena_done_" + k) % n.shown_name())
+		perfect = band == "caliente"
+	var vec := vecino(n)
+	var pc: int = pc_vecino(String(n.id), perfect) if vec else 0
+	G.folk.add(n.id, VECINO_TRUST if pc > 0 else 2)          # (+5 with the day's P.C.: not an afternoon of orders to 100)
+	var line = vecino_line(n, "vecino_gracias", thanks) if vec and thanks != "pollo_templao" and thanks != "pollo_frio" \
+		else Loc.speaker(Loc.t(thanks).pick_random(), n.voice.ends_with("_f"))
+	G.say(n.shown_name(), line, n.voice)
+	_paid(pay, Loc.t("faena_done_" + k) % n.shown_name(), pc)
 
 # ---------------- every tick ----------------
 func tick(dt: float, pp: Vector2) -> void:
+	_vuelta_tick(dt)
 	if not active():
 		_timer(false)
 		return
@@ -398,7 +591,14 @@ func tick(dt: float, pp: Vector2) -> void:
 					var frac: float = clampf(float(G.side["t"]) / float(G.side["t0"]), 0.0, 1.0)
 					var whole: float = clampf(float(c.hp) / maxf(1.0, float(G.side.get("hp0", c.hp))), 0.0, 1.0)
 					var pay: int = clampi(int(round((200.0 + float(G.side["dist"]) * 0.3) * (0.55 + 0.45 * frac) * (0.5 + 0.5 * whole) / 10.0)) * 10, 100, 600)
-					_paid(pay, Loc.t("faena_done_reparto"))
+					var pc := 0
+					var who = G.named.get(String(G.side.get("vecino", "")))
+					if vecino(who):                  # (one of the neighbours: their thanks over their head, and P.C.)
+						pc = pc_vecino(String(who.id), frac >= 0.5)
+						G.folk.add(who.id, VECINO_TRUST if pc > 0 else 2)
+						who.bark(flat(vecino_line(who, "vecino_gracias", "pedido_gracias")), 4.0)
+						let_go(who)
+					_paid(pay, Loc.t("faena_done_reparto") if who == null else Loc.t("faena_done_vecino") % who.shown_name(), pc)
 				elif c == null and pp.distance_to(G.side["to"]) < 8.0:
 					_onfoot()
 				elif float(G.side["t"]) <= 0.0:
@@ -460,17 +660,18 @@ func _earn(k: String, pay: int) -> void:
 	G.money += pay
 	G._refresh_counts()
 
-func _paid(pay: int, what: String) -> void:
+func _paid(pay: int, what: String, pc := 0) -> void:
 	_earn(kind(), pay)
 	G.side = null
 	_timer(false)
 	G.set_target(null, false)
 	G.hud.stamp(Loc.t("stamp_done"))
-	G.hud.toast(Loc.t("t_faena_paid") % [what, _eur(pay)], 5.0)
+	G.hud.toast(Loc.t("t_faena_paid") % [what, _eur(pay)] + (Loc.t("t_faena_pc") % pc if pc > 0 else ""), 5.0)
 	Sfx.jingle([523, 659, 784, 1047], 0.12)
 	G._show_step()
 
 func _fail(key: String) -> void:
+	_free_vecino()
 	if G.pickups != null:
 		G.pickups.remove_tag("orden")
 	G.side = null
@@ -493,6 +694,7 @@ func abort() -> void:
 	if kind() == "jornal":
 		for i in range(int(G.side.get("tot", FIELD_N))):
 			G.pickups.remove_tag("jornal_%d" % i)
+	_free_vecino()
 	G.pickups.remove_tag("orden")
 	G.side = null
 	_timer(false)
@@ -509,7 +711,11 @@ func show() -> void:
 				G.hud.set_objective(G._tag(), Loc.t("obj_reparto_carga"))
 				G.set_target(G.side["from"], true)
 			else:
-				G.hud.set_objective(G._tag(), _with_street([Loc.t("obj_reparto_entrega")], G.side["to"])[0])
+				var who = G.named.get(String(G.side.get("vecino", "")))
+				if who != null:                      # (for one of the neighbours)
+					G.hud.set_objective(G._tag(), _with_street([Loc.t("obj_reparto_vecino") % who.shown_name()], G.side["to"])[0] + pc_tag(String(who.id)))
+				else:
+					G.hud.set_objective(G._tag(), _with_street([Loc.t("obj_reparto_entrega")], G.side["to"])[0])
 				G.set_target(G.side["to"], true)
 		"kokas":
 			G.koke.run_show()
@@ -529,7 +735,7 @@ func show() -> void:
 				var it = _order_item()
 				G.set_target(it["p"] if it != null else null, false)
 				return
-			G.hud.set_objective(G._tag(), Loc.t("obj_" + kind()) % G.entradas.name_where(who))      # (and in which shop: entradas.gd)
+			G.hud.set_objective(G._tag(), Loc.t("obj_" + kind()) % G.entradas.name_where(who) + (pc_tag(String(who.id)) if who != null else ""))      # (and in which shop: entradas.gd; P.C. for one of the neighbours)
 			G.set_target(who.p if who != null else null, false)
 
 func _order_item():

@@ -25,13 +25,18 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
+import urllib.request
 import wave
 from pathlib import Path
 
@@ -176,6 +181,170 @@ def pan_mono(mono: np.ndarray, pan: float) -> np.ndarray:
     out[:, 0] = mono * np.cos(angle)
     out[:, 1] = mono * np.sin(angle)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Gemini 2.5 Flash Multi-Speaker TTS (native expressive Spanish dialogue)
+# ---------------------------------------------------------------------------
+
+GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts"
+GEMINI_TTS_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_TTS_MODEL}:generateContent"
+
+MOOD_HINTS = {
+    "susurro":    "Bajan la voz en tono cómplice y de secreto al soltar el chisme.",
+    "indignada":  "Se indignan y se pican con mucha gracia y temperamento manchego.",
+    "risa":       "Hablan entre risas naturales, guasa y complicidad.",
+    "emocionada": "Hablan con mucha energía, entusiasmo y ritmo vivo de radio matinal.",
+    "sorpresa":   "Reaccionan con asombro espontáneo y exagerado de pueblo.",
+}
+
+
+def group_into_scenes(lineas: list[dict], max_turns: int = 6, compact: bool = False) -> list[dict]:
+    """Group consecutive lines into cohesive multi-speaker scenes aligned with SFX cues.
+    When compact=True, splits each episode into just 2 blocks around the mid-show bumper
+    (2 API calls per episode) while preserving opening, mid-show and closing SFX cues.
+    """
+    items = [raw if isinstance(raw, dict) else {"s": raw[0], "t": raw[1], "m": raw[2], "gap": raw[3]} for raw in lineas]
+    if compact:
+        split_i = next((i for i, l in enumerate(items) if l.get("sfx_pre") == "bumper"), len(items) // 2)
+        part_a, part_b = items[:split_i], items[split_i:]
+        open_sfx = next((l.get("sfx_pre") for l in part_a[:3] if l.get("sfx_pre") not in (None, "bumper")), None)
+        mid_sfx = next((l.get("sfx_post") for l in reversed(part_a[-4:]) if l.get("sfx_post")), None)
+        end_sfx = next((l.get("sfx_post") for l in reversed(part_b[-4:]) if l.get("sfx_post")), None)
+        return [
+            {"turns": part_a, "sfx_pre": open_sfx, "sfx_post": mid_sfx, "gap": 200},
+            {"turns": part_b, "sfx_pre": "bumper", "sfx_post": end_sfx, "gap": 180},
+        ]
+
+    scenes: list[dict] = []
+    cur: list[dict] = []
+
+    def flush(sfx_post: str | None = None, gap: int = 160) -> None:
+        nonlocal cur
+        if not cur:
+            return
+        sfx_pre = cur[0].get("sfx_pre")
+        scenes.append({"turns": cur, "sfx_pre": sfx_pre, "sfx_post": sfx_post, "gap": gap})
+        cur = []
+
+    for item in items:
+        if item.get("sfx_pre") and cur:
+            flush(sfx_post=None, gap=140)
+        cur.append(item)
+        if item.get("sfx_post"):
+            flush(sfx_post=item["sfx_post"], gap=max(90, int(item.get("gap", 140))))
+        elif len(cur) >= max_turns:
+            flush(sfx_post=None, gap=130)
+    flush(sfx_post=None, gap=180)
+    return scenes
+
+
+def build_gemini_scene_prompt(turns: list[dict], voces: dict) -> str:
+    moods_seen = []
+    for t in turns:
+        m = t.get("m", "normal")
+        if m in MOOD_HINTS and MOOD_HINTS[m] not in moods_seen:
+            moods_seen.append(MOOD_HINTS[m])
+    extra = " ".join(moods_seen[:2])
+    header = (
+        "Actúa e interpreta esta conversación de radio local española («Radio Patio», en Madridejos, Toledo) "
+        "con acento castellano de España peninsular auténtico (distinguiendo claramente la zeta y la ce, "
+        "NUNCA acento latinoamericano ni tono de robot leyendo).\n"
+        "Personajes:\n"
+        "- Wences: hombre campechano de Madridejos, voz cálida y socarrona, humor seco, risas espontáneas.\n"
+        "- La Justi: mujer viva, salada y expresiva de Consuegra, rápida al hablar, picándose con cariño con Wences.\n"
+        "Ritmo ágil de tertulia de radio real, respiraciones naturales, pausas cómicas, énfasis vivo en las exclamaciones. "
+        f"{extra}\n"
+        "Lee ÚNICAMENTE las frases de diálogo que siguen (sin leer los nombres de los personajes):\n\n"
+    )
+    lines = []
+    for t in turns:
+        spk_name = voces[t["s"]].get("speaker", "Wences" if t["s"] == "W" else "La Justi")
+        lines.append(f"{spk_name}: {tts_clean(t['t'])}")
+    return header + "\n".join(lines)
+
+
+def decode_pcm24k_to_44k_mono(pcm_bytes: bytes) -> np.ndarray:
+    """Resample Gemini's 24 kHz s16le mono PCM to 44.1 kHz float32 mono."""
+    cmd = [
+        "ffmpeg", "-v", "error",
+        "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0",
+        "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "1", "-ar", str(SR),
+        "pipe:1",
+    ]
+    res = subprocess.run(cmd, input=pcm_bytes, check=True, capture_output=True)
+    return np.frombuffer(res.stdout, dtype=np.float32).copy()
+
+
+def synth_gemini_scene(
+    prompt: str,
+    wences_voice: str,
+    justi_voice: str,
+    api_keys: list[str],
+    key_state: dict,
+    cache_dir: Path,
+    use_cache: bool,
+) -> tuple[bytes, bool]:
+    key = hashlib.sha1(f"g1|{GEMINI_TTS_MODEL}|{wences_voice}|{justi_voice}|{prompt}".encode("utf-8")).hexdigest()[:16]
+    pcm_path = cache_dir / f"{key}.pcm"
+    if use_cache and pcm_path.exists() and pcm_path.stat().st_size > 2048:
+        return pcm_path.read_bytes(), True
+
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {
+                "multiSpeakerVoiceConfig": {
+                    "speakerVoiceConfigs": [
+                        {"speaker": "Wences", "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": wences_voice}}},
+                        {"speaker": "La Justi", "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": justi_voice}}},
+                    ]
+                }
+            },
+        },
+    }
+    payload = json.dumps(body).encode("utf-8")
+    last_err: Exception | None = None
+    max_attempts = max(8, len(api_keys) * 4)
+    for attempt in range(max_attempts):
+        idx = key_state.get("idx", 0)
+        if idx >= len(api_keys):
+            break
+        cur_key = api_keys[idx]
+        req = urllib.request.Request(
+            GEMINI_TTS_URL,
+            data=payload,
+            headers={"Content-Type": "application/json", "x-goog-api-key": cur_key},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            parts = data["candidates"][0]["content"]["parts"]
+            b64 = next(p["inlineData"]["data"] for p in parts if "inlineData" in p)
+            pcm = base64.b64decode(b64)
+            if len(pcm) > 2048:
+                pcm_path.write_bytes(pcm)
+                return pcm, False
+        except urllib.error.HTTPError as e:
+            err_body = e.read().decode("utf-8", "replace")[:500]
+            last_err = RuntimeError(f"HTTP {e.code}: {err_body}")
+            low = err_body.lower()
+            if e.code in (402, 403) or (e.code == 429 and ("perday" in low or "per day" in low or "depleted" in low or "limit: 10" in low)):
+                key_state["idx"] = idx + 1
+                if key_state["idx"] < len(api_keys):
+                    print(f"       (clave #{idx + 1} agotada con HTTP {e.code}, pasando a clave #{key_state['idx'] + 1}/{len(api_keys)}...)", flush=True)
+                    time.sleep(1.5)
+                    continue
+                raise last_err
+            wait = 14.0 + (attempt % 4) * 10.0 if e.code == 429 else 3.0 + (attempt % 3) * 2.0
+            print(f"       (reintento tras HTTP {e.code}, esperando {wait:.0f}s...)", flush=True)
+            time.sleep(wait)
+        except Exception as exc:
+            last_err = exc
+            time.sleep(3.0 + (attempt % 3) * 2.0)
+    raise RuntimeError(f"Gemini TTS failed: {last_err}")
 
 
 # ---------------------------------------------------------------------------
@@ -824,29 +993,78 @@ async def build_programme(
     sem: asyncio.Semaphore,
     music_loops: dict[str, np.ndarray],
     sfx_lib: dict[str, np.ndarray],
+    engine: str = "gemini",
+    api_keys: list[str] | None = None,
+    key_state: dict | None = None,
+    wences_voice: str | None = None,
+    justi_voice: str | None = None,
+    wav_dir: Path | None = None,
+    compact: bool = False,
 ) -> tuple[Path, float, int]:
-    tasks = []
-    turn_specs = []
-    for raw in prog["lineas"]:
-        if isinstance(raw, dict):
-            spk, text, mood, gap = raw["s"], raw["t"], raw.get("m", "normal"), raw.get("gap", 140)
-            sfx_pre, sfx_post = raw.get("sfx_pre"), raw.get("sfx_post")
-        else:
-            spk, text, mood, gap = raw
-            sfx_pre, sfx_post = None, None
-        vcfg = voces[spk]
-        rate, pitch, gain_db = format_prosody(vcfg["rate"], mood)
-        tasks.append(synth_line(sem, text, vcfg["voice"], rate, pitch, cache_dir, use_cache))
-        turn_specs.append({"pan": vcfg["pan"], "gain_db": gain_db, "gap": gap, "sfx_pre": sfx_pre, "sfx_post": sfx_post})
-
-    mp3_paths = await asyncio.gather(*tasks)
-
     turns: list[dict] = []
-    for mp3_path, spec in zip(mp3_paths, turn_specs):
-        mono = trim_silence(decode_audio_mono(mp3_path))
-        mono = level_voice(mono, target_rms=0.16, gain_db=spec["gain_db"])
-        spec["stereo"] = pan_mono(mono, spec["pan"])
-        turns.append(spec)
+    if engine == "wav":
+        assert wav_dir is not None
+        pid = prog["id"]
+        part_a = wav_dir / f"{pid}a.wav"
+        part_b = wav_dir / f"{pid}b.wav"
+        whole = wav_dir / f"{pid}.wav"
+        opening_sfx = next((l.get("sfx_pre") for l in prog["lineas"][:3] if isinstance(l, dict) and l.get("sfx_pre") not in (None, "bumper")), None)
+        mid_sfx = next((l.get("sfx_post") for l in prog["lineas"][:10] if isinstance(l, dict) and l.get("sfx_post")), None)
+        end_sfx = next((l.get("sfx_post") for l in reversed(prog["lineas"][-4:]) if isinstance(l, dict) and l.get("sfx_post")), None)
+        if part_a.exists() and part_b.exists():
+            for idx, (wp, s_pre, s_post, gap) in enumerate([
+                (part_a, opening_sfx, mid_sfx, 200),
+                (part_b, "bumper", end_sfx, 180),
+            ]):
+                mono = trim_silence(decode_audio_mono(wp), threshold=0.007)
+                mono = level_voice(mono, target_rms=0.165, gain_db=0.0)
+                turns.append({"stereo": pan_mono(mono, 0.0), "gap": gap, "sfx_pre": s_pre, "sfx_post": s_post})
+        elif whole.exists():
+            mono = trim_silence(decode_audio_mono(whole), threshold=0.007)
+            mono = level_voice(mono, target_rms=0.165, gain_db=0.0)
+            turns.append({"stereo": pan_mono(mono, 0.0), "gap": 180, "sfx_pre": opening_sfx, "sfx_post": end_sfx})
+        else:
+            raise FileNotFoundError(f"No se encontró {part_a.name}+{part_b.name} ni {whole.name} en {wav_dir}")
+    elif engine == "gemini":
+        wv = wences_voice or voces["W"].get("gemini_voice", "Algenib")
+        jv = justi_voice or voces["M"].get("gemini_voice", "Aoede")
+        scenes = group_into_scenes(prog["lineas"], max_turns=6, compact=compact)
+        for idx, sc in enumerate(scenes, 1):
+            prompt = build_gemini_scene_prompt(sc["turns"], voces)
+            print(f"     · escena {idx}/{len(scenes)} ({len(sc['turns'])} líneas, {wv}/{jv})...", flush=True)
+            pcm, from_cache = synth_gemini_scene(prompt, wv, jv, api_keys or [], key_state if key_state is not None else {}, cache_dir, use_cache)
+            mono = trim_silence(decode_pcm24k_to_44k_mono(pcm), threshold=0.007)
+            mono = level_voice(mono, target_rms=0.165, gain_db=0.0)
+            turns.append({
+                "stereo": pan_mono(mono, 0.0),
+                "gap": sc["gap"],
+                "sfx_pre": sc["sfx_pre"],
+                "sfx_post": sc["sfx_post"],
+            })
+            if not from_cache:
+                time.sleep(3.5)
+    else:
+        tasks = []
+        turn_specs = []
+        for raw in prog["lineas"]:
+            if isinstance(raw, dict):
+                spk, text, mood, gap = raw["s"], raw["t"], raw.get("m", "normal"), raw.get("gap", 140)
+                sfx_pre, sfx_post = raw.get("sfx_pre"), raw.get("sfx_post")
+            else:
+                spk, text, mood, gap = raw
+                sfx_pre, sfx_post = None, None
+            vcfg = voces[spk]
+            rate, pitch, gain_db = format_prosody(vcfg["rate"], mood)
+            tasks.append(synth_line(sem, text, vcfg["voice"], rate, pitch, cache_dir, use_cache))
+            turn_specs.append({"pan": vcfg["pan"], "gain_db": gain_db, "gap": gap, "sfx_pre": sfx_pre, "sfx_post": sfx_post})
+
+        mp3_paths = await asyncio.gather(*tasks)
+
+        for mp3_path, spec in zip(mp3_paths, turn_specs):
+            mono = trim_silence(decode_audio_mono(mp3_path))
+            mono = level_voice(mono, target_rms=0.16, gain_db=spec["gain_db"])
+            spec["stereo"] = pan_mono(mono, spec["pan"])
+            turns.append(spec)
 
     groove = prog.get("groove", "patio")
     if groove not in music_loops:
@@ -867,11 +1085,30 @@ async def build_programme(
     return ogg_path, dur_s, ogg_path.stat().st_size
 
 
-async def run(only: set[str] | None, use_cache: bool, mp3_ids: set[str]) -> None:
+async def run(
+    only: set[str] | None,
+    use_cache: bool,
+    mp3_ids: set[str],
+    engine: str,
+    wences_voice: str | None,
+    justi_voice: str | None,
+    wav_dir: Path | None = None,
+    compact: bool = False,
+) -> None:
     data = json.loads(SCRIPT_JSON.read_text(encoding="utf-8"))
     em = data["emisora"]
     out_dir = RADIO_ROOT / em["carpeta"]
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    raw_keys = os.environ.get("GEMINI_API_KEYS", "") or os.environ.get("GEMINI_API_KEY", "")
+    api_keys = [k.strip() for k in re.split(r"[\s,;]+", raw_keys) if k.strip()]
+    key_state = {"idx": 0}
+    if wav_dir is not None:
+        engine = "wav"
+    elif engine == "auto":
+        engine = "gemini" if api_keys else "edge"
+    if engine == "gemini" and not api_keys:
+        raise SystemExit("Falta GEMINI_API_KEY o GEMINI_API_KEYS en el entorno para usar --engine gemini (o usa --engine edge o --wav-dir).")
 
     # 1. emisora.json
     card_path = out_dir / "emisora.json"
@@ -889,7 +1126,8 @@ async def run(only: set[str] | None, use_cache: bool, mp3_ids: set[str]) -> None
             make_radio_logos.draw(station_num)
 
     # 3. Prepare SFX library & music grooves
-    cache_dir = Path(tempfile.gettempdir()) / "matritellus_radio_patio_cache"
+    cache_name = "matritellus_radio_patio_gemini_cache" if engine == "gemini" else "matritellus_radio_patio_cache"
+    cache_dir = Path(tempfile.gettempdir()) / cache_name
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     sfx_lib = build_sfx_library()
@@ -907,12 +1145,13 @@ async def run(only: set[str] | None, use_cache: bool, mp3_ids: set[str]) -> None
     total_bytes = 0
     for prog in programas:
         print(
-            f"[{prog['id']}] Generando ({prog.get('groove', 'patio')}): {prog['titulo']} "
+            f"[{prog['id']}] Generando [{engine}] ({prog.get('groove', 'patio')}): {prog['titulo']} "
             f"({len(prog['lineas'])} intervenciones)...",
             flush=True,
         )
         ogg_path, dur_s, size = await build_programme(
-            prog, em["voces"], out_dir, cache_dir, use_cache, sem, music_loops, sfx_lib
+            prog, em["voces"], out_dir, cache_dir, use_cache, sem, music_loops, sfx_lib,
+            engine=engine, api_keys=api_keys, key_state=key_state, wences_voice=wences_voice, justi_voice=justi_voice, wav_dir=wav_dir, compact=compact,
         )
         total_dur += dur_s
         total_bytes += size
@@ -922,20 +1161,26 @@ async def run(only: set[str] | None, use_cache: bool, mp3_ids: set[str]) -> None
             print(f"     -> MP3 preview: {mp3_path.relative_to(ROOT)}", flush=True)
 
     print(
-        f"\nRadio Patio lista en {out_dir.relative_to(ROOT)}: "
+        f"\nRadio Patio lista en {out_dir.relative_to(ROOT)} (motor={engine}): "
         f"{len(programas)} programas, {total_dur / 60:.1f} min, {total_bytes / (1024 * 1024):.2f} MB"
     )
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Genera la emisora Radio Patio con Microsoft Edge TTS, música y SFX.")
+    ap = argparse.ArgumentParser(description="Genera Radio Patio con Gemini 2.5 Flash TTS o Edge TTS, música y SFX.")
+    ap.add_argument("--engine", choices=["auto", "gemini", "edge", "wav"], default="auto", help="Motor TTS (gemini, edge o wav)")
+    ap.add_argument("--wav-dir", help="Carpeta con archivos 02a.wav+02b.wav (o 02.wav) descargados de Google AI Studio")
+    ap.add_argument("--wences-voice", help="Voz prebuilt de Gemini para Wences (ej. Algenib, Charon, Puck, Orus)")
+    ap.add_argument("--justi-voice", help="Voz prebuilt de Gemini para La Justi (ej. Aoede, Kore, Sulafat, Leda)")
     ap.add_argument("--only", nargs="+", help="IDs de programas a regenerar (ej. --only 01 06)")
     ap.add_argument("--mp3", nargs="*", default=[], help="IDs de programas para exportar también en MP3 en dist/")
-    ap.add_argument("--no-cache", action="store_true", help="Ignora la caché local de líneas TTS")
+    ap.add_argument("--compact", action="store_true", help="Solo 2 bloques por programa en Gemini (2 llamadas por programa)")
+    ap.add_argument("--no-cache", action="store_true", help="Ignora la caché local de audio")
     args = ap.parse_args()
     only = set(args.only) if args.only else None
     mp3_ids = set(args.mp3) if args.mp3 else set()
-    asyncio.run(run(only, use_cache=not args.no_cache, mp3_ids=mp3_ids))
+    wav_dir = Path(args.wav_dir) if args.wav_dir else None
+    asyncio.run(run(only, use_cache=not args.no_cache, mp3_ids=mp3_ids, engine=args.engine, wences_voice=args.wences_voice, justi_voice=args.justi_voice, wav_dir=wav_dir, compact=args.compact))
 
 
 if __name__ == "__main__":

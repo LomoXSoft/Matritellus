@@ -6,14 +6,18 @@
     "voces": {
       "W": {
         "nombre": "Wenceslao Carreño (Wences)",
+        "speaker": "Wences",
         "voice": "es-ES-AlvaroNeural",
+        "gemini_voice": "Algenib",
         "rate": "+4%",
         "pitch": "+0Hz",
         "pan": -0.18
       },
       "M": {
         "nombre": "María Justina de la Llave (La Justi)",
+        "speaker": "La Justi",
         "voice": "es-ES-ElviraNeural",
+        "gemini_voice": "Aoede",
         "rate": "+7%",
         "pitch": "+0Hz",
         "pan": 0.18

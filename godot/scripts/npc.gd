@@ -8,6 +8,7 @@ func _init() -> void:
 
 var name_key := ""           # Loc key, or "" to use display_name
 var display_name := ""
+var name_i := -1               # an anonymous neighbour's name in Loc "nombres_<voice>" (game.gd generic_name)
 var look_data := {}             # the look it was made with (portraits)
 var lines_key := ""          # Loc key holding several dialogues to cycle through
 var voice := "adult_m"       # a profile from Sfx.VOICES

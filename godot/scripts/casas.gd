@@ -1882,6 +1882,9 @@ func _acera(L: float) -> void:
 		var d: float = MapData.road_edge_dist(at) + 0.3
 		if _in_old_bed(at):                 # (the bed the old bridge crosses, and its raised pavements, are puente.gd's to pave)
 			d = 0.0
+		elif MapData.road_hit != null and int(MapData.road_hit.road["k"]) == 1:
+			d = 0.0                         # (a dirt track: bare earth to the wall's foot, where the weeds grow -- matojos.gd)
+			# (the tracks that are asphalt are streets since the bake: ASPHALT_TRACKS in tools/bake_godot.py)
 		xs.append(x)
 		deep.append(d if d > 0.5 and d < 11.0 else 0.0)
 	for i in range(n):
@@ -2781,6 +2784,70 @@ func _mon_10() -> void:
 				MapData._grid_add(MapData._wall_grid, p1.min(p2), p1.max(p2), [p1, p2])
 	_acera(la)
 	_xf = Transform3D.IDENTITY
+
+## Monjas 22's yard, east of its front house (the user, 2 Dec 2026, of Street View 2013's open plot: «tres paredes de
+## ladrillo metidas dentro de la finca que cierran las fachadas, pondría suelo más tirando a verdáceo, malas hierbas, un
+## pequeño árbol y un azafrán oculto»). This house is the sheds at the back of the yard, their fronts closed in brick; it also lays the yard's
+## greenish earth (in squares of half a metre, on the ground as it rises and falls) and, in the nook between the two
+## sheds' fronts, a saffron flower (hidden: Sistemas keeps count of these). Its weeds are in matojos.gd HAND_MATAS
+## and its small olive in matojos.gd HAND_TREES. On the map, like the arch's yard above.
+const MON22_PATIO := [Vector2(-446.1, -27.3), Vector2(-443.5, -33.5), Vector2(-443.3, -34.0), Vector2(-439.7, -32.9),
+	Vector2(-440.2, -31.3), Vector2(-435.2, -29.8), Vector2(-431.5, -28.7), Vector2(-432.3, -26.6)]
+const MON22_AZAFRAN := Vector2(-440.6, -32.4)
+var mon22_saffron := Vector2.ZERO                # where its flower is (on the map), for the self-test
+
+func _mon_22n() -> void:
+	_from_spec(_unpack(Short.HOUSES[id]))
+	_xf = Transform3D.IDENTITY
+	var yard := PackedVector2Array()
+	for p: Vector2 in MON22_PATIO:
+		yard.append(_local(p))
+	var lo: Vector2 = yard[0]
+	var hi: Vector2 = yard[0]
+	for q in yard:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cell := 0.5
+	var n := 0
+	var x := lo.x
+	while x < hi.x:
+		var z := lo.y
+		while z < hi.y:
+			if Geometry2D.is_point_in_polygon(Vector2(x + cell / 2.0, z + cell / 2.0), yard):
+				var a := _ground(x, z, 0.07)
+				var b := _ground(x + cell, z, 0.07)
+				var c := _ground(x + cell, z + cell, 0.07)
+				var d := _ground(x, z + cell, 0.07)
+				for v: Vector3 in [a, b, c, a, c, d]:
+					st.set_normal(Vector3.UP)
+					st.add_vertex(v)
+				n += 1
+			z += cell
+		x += cell
+	if n > 0 and W != null:
+		var earth := MeshInstance3D.new()
+		earth.mesh = st.commit()
+		var m: StandardMaterial3D = W._tmat(0xa6aa72, "grass", 3.0)      # (the town's grass, dulled toward the earth: weedy, not a lawn)
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		earth.material_override = m
+		earth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(earth)
+	# --- the flower, in the nook behind the weed there ---
+	var sp := _local(MON22_AZAFRAN)
+	var gs: float = _ground(sp.x, sp.y, 0.0).y + 0.07
+	var flower := Node3D.new()
+	flower.add_child(Parts.part("cyl", 0x5f9c4a, Vector3(0, 0.3, 0), Vector3(0.03, 0.6, 0.03)))
+	for k in range(5):
+		flower.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(k * 1.257) * 0.12, 0.66, sin(k * 1.257) * 0.12), Vector3(0.11, 0.2, 0.11)))
+	flower.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
+	flower.position = Vector3(sp.x, gs, sp.y)
+	add_child(flower)
+	mon22_saffron = MON22_AZAFRAN
+	var game = W.get_parent() if W != null else null           # (the game: the world is its child)
+	if game != null and game.get("flowers") != null:
+		(game.flowers as Array).append({"node": flower, "p": mon22_saffron, "id": "corral_monjas", "hidden": true})
 
 ## one leaf of the arch's iron gate, open: flat against the yard side of the arch's jamb at `hx`, out 1.4 m into the yard
 func _arco_leaf(hx: float, gy: float) -> void:

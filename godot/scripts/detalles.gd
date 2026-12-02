@@ -67,7 +67,7 @@ const STREETS := {
 	"Calle de Zaragoza": {          # from the square northwards
 		"line": [Vector2(-148.4, 0.7), Vector2(-142.3, -23.1), Vector2(-133.1, -51.5), Vector2(-110.4, -99.1), Vector2(-96.6, -140.7), Vector2(-83.3, -177.0), Vector2(-77.7, -193.7), Vector2(-61.6, -231.7), Vector2(-30.3, -300.3)],
 		"things": [
-			["sign", 0, 8.0, 8.0, 1.0, 1, -0.45, "road"],                 # no way into the side street, at the square
+			["sign", 3, 8.0, 8.0, 1.0, 1, -0.45, "road"],                 # no way into the side street, at the square (no entry, the white bar: Street View 2024, 2 Dec 2026)
 			["sign", 0, 70.0, 70.0, 1.0, -1, -0.45, "along"],
 			["noparking", 1, 156.0, 156.0, 1.0, -1, -0.45, "along"],
 			["cuba", 0, 282.0, 282.0, 1.0, 1, 2.3, "back"],               # a skip of rubble by the old yard gate
@@ -102,6 +102,29 @@ const STREETS := {
 			["noparking", 1, 89.0, 89.0, 1.0, 1, -0.45, "along"],         # both sides at the corner, with their plates
 			["noparking", 1, 89.0, 89.0, 1.0, -1, -0.45, "along"],
 			["stop", 0, 162.0, 162.0, 1.0, 1, -0.45, "along"],            # STOP where it comes out on the Arroyuelo
+		],
+	},
+	"Calle del Socorro": {          # (Texturas, 2 Dec 2026, from the user's Street View pictures of November 2024) by the
+		# wall of the big plot of the 10, from the Calle del Cristo del Humilladero eastwards, in the roadway against the
+		# kerb: a big green one (for clothes), two for glass, three yellow, two blue and one more
+		"line": [Vector2(-92.0, -572.7), Vector2(-151.5, -592.4)],
+		"things": [
+			["container", 0, 38.8, 38.8, 1.0, 1, 3.1, "road"],
+			["container", 2, 40.2, 41.6, 1.4, 1, 3.1, "road"],
+			["container", 1, 43.0, 45.8, 1.4, 1, 3.1, "road"],
+			["container", 0, 47.2, 48.6, 1.4, 1, 3.1, "road"],
+			["container", 3, 50.0, 50.0, 1.0, 1, 3.1, "road"],
+		],
+	},
+	"Calle de Manuel Álvarez de Ugena": {      # (Texturas, 2 Dec 2026, Street View 2024) against the tall wall of Monjas 116,
+		# in the roadway by the kerb, west to east: organic, clothes (green), packaging (yellow), glass (green), paper (blue)
+		"line": [Vector2(-559.9, -695.5), Vector2(-469.7, -659.2)],
+		"things": [
+			["container", 0, 4.2, 4.2, 1.0, 1, 3.1, "road"],
+			["container", 3, 6.9, 6.9, 1.0, 1, 3.1, "road"],
+			["container", 1, 10.1, 10.1, 1.0, 1, 3.1, "road"],
+			["container", 3, 13.3, 13.3, 1.0, 1, 3.1, "road"],
+			["container", 2, 15.5, 15.5, 1.0, 1, 3.1, "road"],
 		],
 	},
 }

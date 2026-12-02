@@ -1,0 +1,166 @@
+{
+ "rc": "4985117VJ5648N",
+ "record": {
+  "address": "CL FEDERICO GARCIA LORCA 7 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Almacen-Estacionamiento.Uso Residencial",
+  "built_m2": "161",
+  "year": "2018",
+  "units": [
+   {
+    "use": "ALMACEN",
+    "floor": "00",
+    "door": "01",
+    "m2": "161"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4985117VJ5648N_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 160.4,
+   "ring": [
+    [
+     718.52,
+     626.16
+    ],
+    [
+     701.14,
+     622.45
+    ],
+    [
+     703.17,
+     613.56
+    ],
+    [
+     703.83,
+     613.71
+    ],
+    [
+     719.05,
+     617.07
+    ],
+    [
+     720.42,
+     617.37
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      718.52,
+      626.16
+     ],
+     "b": [
+      701.14,
+      622.45
+     ],
+     "len": 17.77,
+     "out": [
+      -0.209,
+      0.978
+     ],
+     "street": "",
+     "to_centre": 14.04
+    },
+    {
+     "a": [
+      701.14,
+      622.45
+     ],
+     "b": [
+      703.17,
+      613.56
+     ],
+     "len": 9.12,
+     "out": [
+      -0.975,
+      -0.223
+     ],
+     "street": "Calle de Federico García Lorca",
+     "to_centre": 5.46
+    },
+    {
+     "a": [
+      703.17,
+      613.56
+     ],
+     "b": [
+      703.83,
+      613.71
+     ],
+     "len": 0.68,
+     "out": [
+      0.222,
+      -0.975
+     ],
+     "street": "Calle de Federico García Lorca",
+     "to_centre": 6.1
+    },
+    {
+     "a": [
+      703.83,
+      613.71
+     ],
+     "b": [
+      719.05,
+      617.07
+     ],
+     "len": 15.59,
+     "out": [
+      0.216,
+      -0.976
+     ],
+     "street": "Calle de Rafael Alberti",
+     "to_centre": 10.49
+    },
+    {
+     "a": [
+      719.05,
+      617.07
+     ],
+     "b": [
+      720.42,
+      617.37
+     ],
+     "len": 1.4,
+     "out": [
+      0.214,
+      -0.977
+     ],
+     "street": "Calle de Rafael Alberti",
+     "to_centre": 10.35
+    },
+    {
+     "a": [
+      720.42,
+      617.37
+     ],
+     "b": [
+      718.52,
+      626.16
+     ],
+     "len": 8.99,
+     "out": [
+      0.977,
+      0.211
+     ],
+     "street": "",
+     "to_centre": 14.84
+    }
+   ],
+   "ground": [
+    -17.18,
+    -16.75
+   ]
+  }
+ ],
+ "aerial": {
+  "x0": 692.1380825681297,
+  "z0": 604.5634944637766,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
+}

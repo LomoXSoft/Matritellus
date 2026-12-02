@@ -14,27 +14,39 @@ rnd = random.Random(15)
 def stones(w_px, h_px, base, spread, joint, jw, offset_rows=True, name='x', grey=False):
     im = Image.new('RGB', (N, N), joint)
     d = ImageDraw.Draw(im)
-    rows = N // h_px
+    # The rows and the stones of each row fill the tile exactly, an even number of rows when they are staggered, so the
+    # 2 m tile repeats with no seam (Pretil, 2 Dec 2026; the user: «Tienen como líneas de otro color cruzando no? Eso no
+    # está en las originales»: N // h_px rows left a band of joint 18 px deep along one edge -- a dark line across the
+    # setts and a pale one across the brick every 2 m -- and the last stone of a row overlapped the first).
+    rows = max(2, round(N / h_px))
+    if offset_rows and rows % 2:
+        rows += 1
+    h = N / rows
     for r in range(rows):
-        y0 = r * h_px
-        off = (w_px // 2) * (r % 2) if offset_rows else 0
-        x = -off
-        while x < N:
-            w = w_px + rnd.randint(-2, 2)
+        y0 = r * h
+        y1 = (r + 1) * h
+        n = max(1, round(N / w_px))
+        wide = N / n
+        off = wide / 2.0 * (r % 2) if offset_rows else 0.0
+        cuts = [k * wide + (rnd.uniform(-2, 2) if 0 < k < n else 0.0) for k in range(n + 1)]
+        for k in range(n):
             t = rnd.uniform(-spread, spread)
             c = tuple(max(0, min(255, int(base[i] + t + rnd.uniform(-6, 6)))) for i in range(3))
-            for xx in (x, x + N):                 # (wraps round so the tile repeats without a seam)
-                d.rounded_rectangle([xx + jw, y0 + jw, xx + w - jw, y0 + h_px - jw], radius=max(2, jw), fill=c)
-            for xx in (x - N,):
-                d.rounded_rectangle([xx + jw, y0 + jw, xx + w - jw, y0 + h_px - jw], radius=max(2, jw), fill=c)
-            x += w
+            x0 = cuts[k] - off
+            x1 = cuts[k + 1] - off
+            for s in (-N, 0, N):                  # (wraps round so the tile repeats without a seam)
+                d.rounded_rectangle([x0 + s + jw, y0 + jw, x1 + s - jw, y1 - jw], radius=max(2, jw), fill=c)
     px = im.load()
     for y in range(N):                            # a little grain on every stone
         for x in range(N):
             r, g, b = px[x, y]
             n = rnd.randint(-7, 7)
             px[x, y] = (max(0, min(255, r + n)), max(0, min(255, g + n)), max(0, min(255, b + n)))
-    im = im.filter(ImageFilter.SMOOTH)
+    big = Image.new('RGB', (3 * N, 3 * N))       # (smoothed as tiled, so its edges blur into the next tile's, not into themselves)
+    for i in range(3):
+        for j in range(3):
+            big.paste(im, (i * N, j * N))
+    im = big.filter(ImageFilter.SMOOTH).crop((N, N, 2 * N, 2 * N))
     if grey:                                      # (concrete has no colour of its own: the grain stays, the tints go)
         im = im.convert('L').convert('RGB')
     im.save(os.path.join(OUT, name))

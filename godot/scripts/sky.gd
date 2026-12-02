@@ -53,6 +53,13 @@ var _stars: MultiMeshInstance3D
 var _star_mat: ShaderMaterial
 var _moon: Node3D
 var _moon_mat: StandardMaterial3D
+var _sea_mat: StandardMaterial3D
+## The moon is only seen at night (the user, 2 Dec 2026: «añade una luna al cielo que solo se vea de noche»): it fades in
+## as the night comes (night MOON_IN..MOON_FULL) and out at dawn; before, it was up and pale from 19.30 in full daylight.
+const MOON_IN := 0.12
+const MOON_FULL := 0.45
+var moon_fixed := Vector3.ZERO  # a direction to keep the moon at instead of its round of the sky (the trailer, cine.gd)
+var _moon_up := false           # up in the sky (it still lights the night from there while it fades in: game.gd)
 var _flocks: Array = []        # each: {node, birds: [{node, l, r, phase}], centre, angle, radius, height, speed}
 var _bird_mat: StandardMaterial3D
 
@@ -150,6 +157,7 @@ func _make_moon() -> void:
 	_moon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_moon_mat.albedo_color = Color(1.0, 0.97, 0.86)
 	_moon_mat.disable_fog = true
+	_moon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var disc := MeshInstance3D.new()
 	var ball := SphereMesh.new()
 	ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 24; ball.rings = 12
@@ -163,6 +171,8 @@ func _make_moon() -> void:
 	sea.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sea.albedo_color = Color(0.82, 0.8, 0.72)
 	sea.disable_fog = true
+	sea.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_sea_mat = sea
 	for q in [[Vector3(-0.3, 0.25, 0.0), 0.26], [Vector3(0.22, -0.1, 0.0), 0.2], [Vector3(-0.05, -0.42, 0.0), 0.14], [Vector3(0.38, 0.36, 0.0), 0.1]]:
 		var spot := MeshInstance3D.new()
 		spot.mesh = ball
@@ -248,19 +258,26 @@ func update(hour: float, top: Color, horizon: Color) -> void:
 		up = (hour + 4.5) / 11.5
 	else:
 		up = -1.0
-	_moon.visible = up >= 0.0
-	if up >= 0.0:
+	var shown := smoothstep(MOON_IN, MOON_FULL, night)            # only at night: it fades in with the dark
+	if moon_fixed != Vector3.ZERO:
+		up = maxf(up, 0.0)
+	_moon_up = up >= 0.0
+	_moon.visible = _moon_up and shown > 0.0
+	if _moon_up:
 		var el := deg_to_rad(sin(up * PI) * 58.0 - 3.0)
 		var az := deg_to_rad(lerpf(95.0, 265.0, up))
-		_moon.set_meta("dir", Vector3(cos(el) * sin(az), sin(el), -cos(el) * cos(az)))
-		var pale := smoothstep(0.0, 0.5, night)                     # washed out while there is still daylight
-		_moon_mat.albedo_color = Color(0.86, 0.9, 0.96).lerp(Color(1.0, 0.97, 0.86), pale) * lerpf(0.82, 1.0, pale)
+		_moon.set_meta("dir", moon_fixed.normalized() if moon_fixed != Vector3.ZERO else Vector3(cos(el) * sin(az), sin(el), -cos(el) * cos(az)))
+		var pale := smoothstep(0.0, 0.5, night)                     # washed out while there is still some light
+		var c := Color(0.86, 0.9, 0.96).lerp(Color(1.0, 0.97, 0.86), pale) * lerpf(0.82, 1.0, pale)
+		c.a = shown
+		_moon_mat.albedo_color = c
+		_sea_mat.albedo_color = Color(0.82, 0.8, 0.72, shown)
 	for f in _flocks:
 		f["node"].visible = night < 0.55
 
 ## where the moon is in the sky right now (a direction), or Vector3.ZERO if it is not up
 func moon_dir() -> Vector3:
-	return _moon.get_meta("dir", Vector3.ZERO) if _moon.visible else Vector3.ZERO
+	return _moon.get_meta("dir", Vector3.ZERO) if _moon_up else Vector3.ZERO
 
 # ---------------- every frame ----------------
 func tick(dt: float, cam: Vector3, around: Vector2) -> void:

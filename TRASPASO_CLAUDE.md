@@ -3732,6 +3732,83 @@ Luis: «1. Visto bueno 2. Se queda 3. Así está bien 4. Azafrán en el paso».
   tapia (`_corral()`); dentro, musgo, matas y un árbol viejo (`_huerto()`), y el azafrán de `real_esquina` en el centro
   (`SAFFRON_ALONG`/`SAFFRON_OFF` en `real_esquina.gd`): `salvsolar` 4 de 4, `realesquina` 6 de 6, `zfight` 0 m².
 
+### 2/12 (Pretil): tiras de acera hasta el final de la zona peatonal
+
+- `real_cruce.gd` sigue la Calle Real y el Salvador hasta sus fines (carril de adoquín de 2,8 m, ladrillo hasta las casas, cortado en el asfalto de las calles con coches); `real_entrada.gd` empieza su trompeta en el carril estrecho. Maestros y copias de antes en el scratchpad de Pretil (`real_cruce_actual.gd`, `*_antes_tiras.gd`, `enganche_tiras.py quita` lo deshace). Detalle en `referencias/calle_real/LEEME.md`, elemento 29. Después: boca de Cervantes, Calle de Cervantes empedrada (bake de Texturas) y texturas del empedrado sin rayas (`tools/empedrado_tex.py`). APROBADO por Luis el 2/12.
+
+### 2/12 · Pretil (Claude): las casas 4 y 6 de la Calle del Salvador (`salvador_4`, `salvador_6`, elemento 30)
+
+- Luis: «Vamos con 4 y 6», con sus fotos de Street View de 2013.
+- `godot/scripts/salv_cuatro.gd` y `salv_bar.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia las dos líneas por
+  `["obra"]` (las viejas en las notas compartidas, `salvador_4_antes_de_pretil.md` y `salvador_6_antes_de_pretil.md`).
+  Enganchadas en `world.gd` (`salv_cuatro`, `salv_bar`, `_build_salv46` después del solar) y en `selftest.gd` (`--salv46`).
+- Textura nueva: `godot/assets/calle_real/gres_salv4.png` y `rotulo_salv6.png` (`tools/calle_real/texturas_salv46.py`).
+- El bar tiene horario mío (8–15:30 y 18–24, siempre abierto en Golismeo). Nombres de Luis: «SIMPAR», «Onis»,
+  «el eslabón». Barricas y mesas altas con sólido propio (no son props).
+- Pruebas: `salv46` 3 de 3, `zfight` 0 m² en las dos. Fotos: `guion/fotos/calle_real/salvador_4_6.jpg`.
+- APROBADAS por Luis el 2/12 («Visto bueno»). `cache_casas_check.py` OK (Sistemas). Sin azafrán (Luis).
+
+### 2/12 · Pretil (Claude): la casa de la esquina del Salvador con la Zaragoza (`salvador_1`, elemento 31)
+
+- Luis: «Seguimos»; y con una captura suya: «Creo que falta esto en ese hueco que hay» (la cochera de la Zaragoza).
+- `godot/scripts/salv_esquina.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia su línea por `["obra"]` (la vieja en
+  las notas compartidas, `salvador_1_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_esquina`, `_build_salv1`
+  después de `_build_salv46`) y en `selftest.gd` (`--salv1`).
+- La parcela del mapa es mucho mayor que la casa: casa alta de tres plantas, edificio de ladrillo de dos y el resto bajo
+  (3 m). La cochera ocupa un hueco sin casa del mapa (entre `salvador_1` y `zaragoza_8`): su parcela va a mano en el
+  script (`GZ_PLOT`). Si Texturas o Sistemas ponen ahí una casa, hay que quitar la cochera de `salv_esquina.gd`.
+- La señal de prohibido de la Zaragoza es de `detalles.gd` (no la duplico).
+- Pruebas: `salv1 3 de 3`, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_1.jpg`.
+- APROBADA por Luis (2/12). Nombre suyo: «Sergi Gestión» (la inmobiliaria); la joyería sin nombre propio. Sin azafrán.
+  `cache_casas_check.py` de Sistemas: OK.
+
+### 2/12 · Pretil (Claude): la casa 11 de la Calle del Salvador (`salvador_11`, elemento 32) y su edificio de Colón
+
+- Luis: «Siguiente».
+- `godot/scripts/salv_bazar.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia su línea por `["obra"]` (la vieja en
+  las notas compartidas, `salvador_11_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_bazar`, `_build_salv11`
+  después de `_build_salv1`) y en `selftest.gd` (`--salv11`).
+- La parcela tiene tres piezas: la fachada del Salvador, un edificio en la Calle de Colón (esquina redonda con el Callejón
+  del Parto) y un bloque en medio. El script las elige por sus puntos, no por su orden (la de Colón es la primera).
+  El `len` del mapa se queda 24 cm corto de la esquina de la parcela: el script usa la parcela.
+- Banco y papelera en `world.extra_props`; el poste de madera con su sólido propio.
+- Colón, de la esquina al oeste: puerta de la esquina, escaparate «SUPER BAZAR», puerta gris, puerta de cristal bajo
+  arco, escaparate «HIPER BAZAR», ventana pequeña, cochera marrón; el costado oeste en revoco. El alero se corta a lo
+  largo de los costados (`_end_in`) para no pisar a los vecinos. El bloque de en medio, bajo (3,5 m).
+- Pruebas: `salv11 3 de 3`, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_11.jpg`.
+- APROBADA por Luis el 2/12, sin azafrán. `cache_casas_check.py` bien (Sistemas).
+- Horario: `HOURS`/`open_at`/`set_open` y `_process` como salv_bar.gd; cerrado, el nodo «Cerrado» con cuatro persianas
+  grises en el Salvador. Prueba `salv11` 4 de 4.
+- Acera de Colón a mano (`_acera_colon`): de la pared al borde del asfalto tal como se dibuja (`road_edge_dist` +
+  `hw - MapData.fitted_hw`, como cuartel.gd). No está en la hoja de aceras de `lotes.gd`.
+
+### 2/12 · Pretil (Claude): la casa 13 de la Calle del Salvador (`salvador_13`, elemento 33)
+
+- Luis: «Sigue con la 13».
+- `godot/scripts/salv_trece.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia su línea por `["obra"]` (la vieja en
+  las notas compartidas, `salvador_13_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_trece`, `_build_salv13`
+  después de `_build_salv11`) y en `selftest.gd` (`--salv13`).
+- El local y el porche van más hondos que el `DEEP` de obra.gd: `_hueco` les pone lados y techo hasta su fondo.
+- Pruebas: `salv13` 2 de 2, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_13.jpg`.
+- Pendiente de Luis: visto bueno, banderín rojo con nombre de comercio (no puesto), azafrán. Para Sistemas:
+  `cache_casas_check.py`.
+
+### 2/12 · Pretil (Claude): pancartas de fiestas comunes y el cartel «CASA COMPLETO»
+
+- Luis: «Yo pondría el de jornadas del azafrán que ya tenemos y lo dejamos como editable [...] modificamos todos
+  los carteles a la vez con solo un cambio»; «tenemos otro en la calle santa ana».
+- `godot/data/pancarta.json`: las dos líneas, sus colores, la tela y los `sitios` donde cuelgan. `godot/scripts/pancarta.gd`
+  (obra.gd): estáticos `linea(i)`, `color(i)`, `tela()` (un material para todas), `apunta(label, i)` y `cambiar([...])`;
+  cuelga cada sitio con cuerdas de pared a pared o de un poste de hierro (`postes`). `estacion.gd` lee de ahí su texto
+  y su tela. `world.gd`: `PancartaS`, `pancartas`, `_build_pancartas` (después de `_build_salv13`).
+- `salv_trece.gd`: cartel rojo «CASA COMPLETO» en el último machón del bazar; los tubos sobre el machón de la casa 11.
+- Pruebas: `salv13` 3 de 3; `zfight` 0 m² en `salv_trece.gd` y `pancarta.gd`. Fotos: `guion/fotos/calle_real/pancartas.jpg`.
+
+### 2/12 · Pretil (Claude): la casa 13 del Salvador y las pancartas, APROBADAS
+
+- Luis: «Visto bueno. Sin azafrán». `salvador_13` (elemento 33), su cartel «CASA COMPLETO» y las pancartas de fiestas
+  quedan aprobados; la casa 13 sin azafrán.
+
 ## Cómo mantener el registro
 
 Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio, los archivos principales, la prueba ejecutada y su resultado, y cualquier decisión o pendiente que Claude necesite conocer. Si el comportamiento cambia de cara al jugador, incluir cómo reproducirlo en el juego. Indicar las comprobaciones que queden pendientes y anotar el hash si se crea un commit.
@@ -5896,6 +5973,202 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - Dos horneados más (mapa 1bd34c1a); fuera de `fpc_*` lo mismo de antes. Pruebas: casas OK por grupos; `cache_casas_check.py` OK a la tercera (la primera, -0,0 en `_hx0`; la segunda, `medidor.gd` de Sistemas a medio editar). Huellas: mallas 3404 / 1292686996, casas 3921 / 671988370.
 - Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### Restos de la Calle de las Monjas y el corral de Monjas 22 (2/12, Claude · Texturas; APROBADO 2/12)
+
+Escrito con `side-session-notes/.../monjas_restos/write.py`, `fix1.py` (tres frentes del revés), `write2.py` (los huecos) y `write3.py` (el corral). Notas en su `LEEME.md`.
+
+- **Piezas:** `mon_63`, `mon_65`, `sis_45g`, `mon_10s`, `mon_30n`; los huecos `mon_61`, `mon_74`, `mon_24a`, `mon_30e` (rc None) y `mon_22` (parte 3 de 3892741); `mon_22n` (partes 1 y 2), naves con fachada de ladrillo cerrada.
+- **`casas.gd` `_mon_22n`:** suelo del corral (malla en cuadros de 0,5 m, `W._tmat(0xa6aa72, "grass", 3.0)`) y el azafrán escondido «corral_monjas» (lo pidió el usuario). Sistemas: las casas con función propia no se guardan en la caché, así que el gancho corre en cada carga.
+- **`matojos.gd`:** 12 matas en HAND_MATAS; `HAND_TREES` (un olivo pequeño) se añade a `trees` antes de `_plant`; VERSION 10.
+- **Lecciones:** el horneado tira las piezas de menos de 5 m² (una tapia de 0,4 m de fondo no sale); la prueba `casas` pide al menos 12 cajas por casa (a una tapia lisa hay que darle zócalo o remiendos); mirar si la finca tiene partes de Catastro que el juego pinta como casa genérica antes de poner tapias delante.
+- **Sin hacer:** el corral de adobe de Nalda 12; el dintel de hormigón del portón verde; el portón de la tapia gris, que en la foto está más a la izquierda.
+
+### Las calles asfaltadas que el mapa tenía como camino (2/12, Claude · Texturas; APROBADO 2/12)
+
+- **`tools/bake_godot.py` `ASPHALT_TRACKS`:** parte los caminos k1 en tramos y pasa a k 0 los que caen a menos de 1 m de la lista. Arreglo: copiar `orig = dict(r)` antes de cambiar `r`, o el resto de tierra de Consuegra oeste salía asfaltado.
+- **`casas.gd`:** fuera `PAVED_TRACKS`; queda solo «k1 → sin baldosa».
+- **No estrechar calles** (el usuario, 2/12): empeora el tráfico. Una acera de un sitio hecho a mano sobre el ancho nominal se pone con `d += road_hit.hw - fitted_hw(road_hit)`.
+
+### Sin baldosa junto a los caminos de tierra (2/12, Claude · Texturas; APROBADO 2/12)
+
+Lo propuse yo y el usuario dijo: «Me gusta la idea de que sean de tierra y con alguna mala hierba los que no tengan acera». Notas en `side-session-notes/.../acera_caminos/LEEME.md`.
+
+- **`casas.gd` `_acera`:** si `MapData.road_hit` es k 1, no hay baldosa en ese punto. El nombre "acera" y el bordillo de 0,22 m (contrato con Sistemas) no cambian.
+- **`matojos.gd` `_track_walls`:** cada 3 m de cada camino k1, a cada lado, un intento de mata entre el borde y una pared a menos de 2,5 m (`room_at`). Subir la probabilidad en la rejilla normal no se notaba (un punto cada ~41 m²). VERSION 9.
+- **`aceras_suelos.json`:** se quedaba viejo al quitar baldosas (faltaban 41 casillas, sobraban 136): reescrito con `aceras-suelos escribe`; después `aceras-suelos` OK 12/12.
+- **31 casas sin baldosa**, lista en las notas. Caché OK (Sistemas: 3914 mallas, una menos).
+- **Sin hacer:** las tapias rc None no están en los contornos del mapa, así que `room_at` no las ve y apenas crecen matas junto a ellas.
+
+### Restos de Ugena y de los Pajaritos: 3 piezas (2/12, Claude · Texturas; APROBADO 2/12)
+
+Escrito con `side-session-notes/.../restos_sur/write.py` y `fix1..3.py`. Los restos se buscan con `scratchpad/faltan2.py` (paredes genéricas paralelas a una calle a menos de 7,5 m, sin casa a mano delante).
+
+- **`ugena_116`** (3798101): la tapia beige de 28 m a la Calle de Manuel Álvarez de Ugena, costado ciego; cinco contenedores en `detalles.gd` (entrada nueva de esa calle).
+- **`paj_rc19`** (4699014) y **`paj_rc17`** (4496203): las traseras de dos almacenes de Reyes Católicos a los Pajaritos. El primer horneado las llevaba del revés: rumbo h → dx = sin h, dz = -cos h; el sur es z mayor.
+- **Quedan:** Monjas 42 m, Molino 38, Suspiro 36, Buen Suceso 36, Travesía del Cristo 36 (Arcos es de Pretil).
+### La Calle de Miguel Hernández: 9 piezas y dos calles redibujadas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrito con `side-session-notes/.../mhern/write.py` y `fix1.py`..`fix4.py`, a partir de Street View 2024, Catastro y la ortofoto (`tools/ign/mhern.jpg`, `ralb.jpg`).
+
+- **Calles (RESHAPE en `tools/bake_godot.py`, tras el Carril):** Miguel Hernández por su centro, extremos `'at'`; Rafael Alberti entre García Lorca y Miguel Hernández ~3,5 m al norte, su esquina (nodo de las dos) a (743.3, 609.0). Va después de la de Miguel Hernández, porque mueve el nodo que aquella guarda.
+- **El 2 (4985102):** tenía 8 partes en Catastro; la 7 (la esquina, dos plantas) salía genérica blanca delante de mi pieza. `mh_2` rc con `only` 2 y `reach` 3 (partes 7 y 8), `mh_2a` (parte 2, tres plantas, `strip` 1 quita la tira 6), `mh_2b` (partes 1 y 4).
+- **Resto:** `mh_4`, `mh_6` (parte 2, un cuarto de 4 m) + `mh_6p` (tapia del patio, rc None, `deep` 1,1: con 0,6 bajaba de 5 m² y se caía), `mh_8`, `mh_9` (rc None, `deep` 12), `mh_11` (`shift` [2.3, 0]).
+- **Lección:** mirar todas las partes de Catastro de una parcela (`datos.json`), no solo las que lista `house_data.py` en sus primeras líneas.
+- **Sin hacer:** la chimenea del 8; el ojo de buey y la balaustrada del 2; la puerta en arco del 4; la casita blanca de la Rafael Alberti al oeste del 2.
+
+### El Camino de las Aspas: 12 piezas (2/12, Claude · Texturas; APROBADO 2/12)
+
+Escrito con `side-session-notes/.../aspas/write.py`, a partir de Street View 2024 en el pueblo y 2013 en el campo, Catastro y la ortofoto (`tools/ign/aspas_n.jpg`, `aspas_e.jpg`). Las correcciones van en `fix1.py` (saca las `asp_*`), `fix2.py` y `fix3.py`.
+
+- **Casas:** `asp_5`, `asp_1b` y `asp_3`.
+- **Tapia de Monjas 121:** `asp_m121` (only 1, reach 1) y `asp_m121a` (rc None, 39 m). Va a un solo nivel por petición del usuario; `asp_m121` sube 1,06 m (h 3,66, zócalo 1,86).
+- **Campo:**
+  - `asp_4` y `asp_4t` (tapia del corral).
+  - `asp_w101`, `asp_w102` y `asp_wc` (bloque gris).
+  - `asp_wch` (caseta).
+  - `asp_9`, sobre 3498239: la nave genérica estaba detrás del muñón, y con su rc desaparece.
+- **Lecciones:**
+  - Una entrada con rc necesita `h` (si falta, KeyError en el horneado).
+  - Las piezas de menos de 5 m² se caen: con `deep` 0,4 una tapia de 12 m se cae; usar 0,6.
+  - La prueba casas pide al menos 12 cajas por casa; cada parche cuenta una.
+- **Sin hacer:**
+  - La acera de baldosa delante de tapias junto a caminos de tierra (cambio en `casas.gd` para todo el mapa; pregunta abierta al usuario).
+  - Otras tapias de corrales y la valla del 6.
+  - La pizarra alta en la punta baja de la tapia blanca.
+
+### El Carril de Vista Alegre: 9 piezas y el carril redibujado (2/12, Claude · Texturas; APROBADO 2/12)
+
+Escrito con `side-session-notes/.../carril_va/write.py` (y `fix1.py`, que saca las entradas y el RESHAPE para reescribirlas), a partir de Street View de marzo de 2013, Catastro (5084001VJ5658S) y la ortofoto de su carpeta.
+
+- **El carril:** RESHAPE nuevo al final de la lista en `tools/bake_godot.py`. El mapa lo llevaba pegado a la tapia; ahora va a 2,1 m, con el borde contra ella: `casas.gd` pone acera donde el borde de la calzada queda a 0,5-11 m de una fachada, y en el carril real la grava llega a la tapia. Extremos y cruce con Don Eduardo Sánchez con `'at'`.
+- **Tapia:** bloque gris, 2,2 m, rc None, `deep` 0,5, pintadas de peña: `cva_a1..3`, `cva_b1..3`, `cva_c`. Empieza 4 m después del cruce (allí el carril queda a 1,1 m).
+- **Naves de 5084001:** `cva_6` (parte 6, nave abierta: pilares de ladrillo y uralita) y `cva_7` (parte 7, nave larga, `flat`): con faldones, la parte honda en L levantaba un hastial enorme.
+- **Sin hacer:**
+  - La tapia al oeste del cruce y el talud.
+  - Las columnas de la foto son hileras de huecos oscuros.
+  - `cva_7` toma un solo nivel de suelo para toda la parte: alta en su punta oeste.
+
+### La finca de la Calle del Socorro 10: 11 piezas y 9 contenedores (2/12, Claude · Texturas; APROBADA 2/12)
+
+Aviso de Luis a través de Sistemas: «aquí debería haber una finca enorme rodeada de un muro de ladrillos de cemento y varios contenedores». Escrita con `side-session-notes/.../socorro/write.py`, a partir de las dos fotos de Street View de Luis y la ortofoto del IGN (`tools/ign/soc10.jpg`).
+
+- **Tapia:** de bloque gris, 2,6 m, con pilastras beige cada ~4 m y albardilla roja; sin rc, `deep` 0,5.
+  - `sof_s1..3`: por el Socorro.
+  - `sof_h1..5`: por el Humilladero; en cinco tramos porque el suelo baja 2 m y con tres salían saltos de 1 m.
+  - `sof_n1..3`: el lado del parque.
+- **Pie de la tapia:** sin zócalo; las pilastras y las hiladas bajan por el pie (de -1,4 m) para que donde baja el suelo no asome una franja lisa.
+- **Contenedores:** `detalles.gd` STREETS, «Calle del Socorro», `side` +1, `off` 3,1 desde el eje (en la calzada, contra el bordillo).
+- **Sin hacer:**
+  - El árbol de dentro.
+  - El lado este.
+  - Un contenedor de ropa propio.
+
+### La Calle de Federico García Lorca, entera: 20 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../lorca/write.py` (y `fix1.py`, `fix2.py`), de Street View 2024, el Catastro y la ortofoto del IGN.
+
+- **Oeste,** en el marco de su línea de acera (o = (689.4, 629.0), u = (-0.1733, 0.9849), d hacia dentro):
+  - `fgl_2`, `fgl_4`: tapias de paneles, sin rc, `deep` 0,7 (con 0,5 no llegaban a 5 m²).
+  - `fgl_6`: la nave tras paneles; sin rc (el Catastro no trae partes).
+  - `fgl_8` (4885705): su fachada va en la línea de la acera; con la planta baja como escalón levantaba un plano de ladrillo inclinado. Lleva `cuts` en su costado sur para que se vea sobre el garaje del 10.
+  - `fgl_10`..`fgl_18` (4885706..710): las adosadas, con la fachada a 2,5 m, el patio como `ter` de planta baja con barandilla y los garajes como escalones. El 10 y el 18 llevan `clear` 3,0 y su garaje aparte (`fgl_10g`, `fgl_18g`, sin rc, 3 m): si no, el garaje, de altura entera en el contorno, tapaba el costado del vecino.
+  - `fgl_10t`, `_14t`, `_18t`: los muretes de 0,8 m de los patios, de dos en dos para pasar de 5 m².
+- **Este:**
+  - `fgl_7` (4985117): la nave de chapa.
+  - `fgl_9`: la casa a medio hacer; sin rc.
+  - `fgl_15` (4985113): la nave de paneles.
+  - `fgl_17`, `fgl_17s`: la tapia de paneles hasta Vista Alegre.
+  - El solar 11–13 queda abierto, como en la foto.
+- **Paneles:** `panels()` en `write.py`: pilastras de hierro cada ~4,8 m y ranuras cada 0,8 m; nunca un parche sobre un hueco ni dos parches pisándose.
+- **Corrección del usuario** («Esta esquina debería estar unida y al mismo nivel de altura»):
+  - `fgl_17` partida en dos para que el tramo sur tome su nivel.
+  - `vta_pan1` (Vista Alegre, aprobada 30/11) empieza ahora en la esquina (690.2, 688.17).
+  - Las dos coronaciones, a -15,95.
+- **Sin hacer:**
+  - Los solares 1–5.
+  - Los árboles tras las tapias.
+  - Las cancelas de los patios.
+  - La teja sobre los garajes intermedios.
+  - El escalón de 0,44 m a media tapia del 17.
+
+### La Calle de Pedro Salinas, entera: 9 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../salinas/write.py`, de Street View 2024, el Catastro y la ortofoto del IGN.
+
+- **Solares:** de la García Lorca al 11, las dos aceras están sin edificar (el Catastro: «suelos sin edificar», del 3 al 9 y del 4 al 8).
+- **Norte:**
+  - `psa_11` (4985919): la nave de ladrillo sin terminar.
+  - `psa_11v`: la tapia de la puerta verde; sin rc, `deep` 1,5 para pasar de 5 m².
+  - `psa_r24` (4985921, `only` 1, `reach` 1,5): la trasera de Rosalía de Castro 24.
+  - `psa_e3` (4985922, `floors` 3): el costado del bloque de la Av. de Europa 3.
+- **Sur, sin rc salvo la nave,** en la línea del frente de la nave del Catastro, que es también la de la tapia en la ortofoto:
+  - `psa_p10`: la tapia del patio.
+  - `psa_e1` (4985923): la nave.
+  - `psa_e1g`: el cobertizo.
+  - `psa_am`: la casa amarilla.
+  - `psa_azul`: el murete azul.
+- **Horneado y pruebas:** solo entran las 9 claves nuevas; veterinario, sorpasso y aceras iguales. Prueba `casas`: la 1.ª, «too little» en `psa_r24` y `psa_azul`; tras añadir manchas, OK. Hojas `guion/fotos/tanda34/psa_1` y `psa_2`.
+- **Sin hacer:**
+  - El costado este del bloque: da al aparcamiento, no a una calle, así que sale ciego. En la realidad tiene ventanas, balcones y la puerta de lamas pintada.
+  - La valla de malla del murete azul.
+  - El árbol del patio.
+
+### La Calle de Manuel de Falla, entera: 11 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../falla/write.py`, de Street View 2024, el Catastro y la ortofoto del IGN.
+
+- **Impares** (`mfa_1`, `3`, `5`, `7`, `9`, `11`): una hilera de adosados de 1983 que el fichero del Catastro no trae (las fichas existen), así que el juego tenía suelo pelado. Van sin rc, 7,33 m cada uno, en la línea que da la ortofoto: el borde del pretil de las terrazas, movido 0,7 m al norte según la diferencia entre la ortofoto y los frentes del Catastro de la otra acera.
+  - Planta baja: cochera, puerta y tres ventanas con rejas, más un tejadillo.
+  - Arriba: dos ventanas sobre la cochera, un murete blanco (`parche`) y una barandilla (`ter`) sobre el resto.
+  - El 9, reformado: blanco con `paño` gris.
+- **Pares:**
+  - `mfa_4` (4994503): `fill` en el entrante del Catastro.
+  - `mfa_6` (4994504, `floors` 2).
+  - `mfa_6b` (4994504, `only` 1): el ala baja; su balaustrada es una "planta" de 1,05 m con huecos de `parche` grises.
+  - `mfa_6d` (4994505).
+  - `mfa_t` (4994506): la tapia y el portón del transformador. Lleva `ciego`; un `parche` encima de una puerta la tapa: no hay que ponerlo.
+- **La calle, en `RESHAPE`:** la fuente la tenía hasta 2,7 m al norte del centro entre fachadas en Maestro Guerrero y 1,7 m al sur en Fray Petronillo. Los dos extremos se deslizan a lo largo de esas calles, que pasan rectas por ellos.
+- **Horneado y pruebas:** solo entran las 11 claves nuevas; veterinario, sorpasso y aceras iguales. Prueba `casas solo=mfa_`: OK. Hojas `guion/fotos/tanda34/mfa_1` y `mfa_2`.
+- **Sin hacer:**
+  - La fachada real del 2 por Falla: `fpc_mf2`, aprobada, tiene el frente en Fray Petronillo; podría llevar líneas `lado`.
+  - Lo que hay pasado el 11, hasta Maestro Guerrero.
+  - La señal amarilla del transformador.
+
+### La Calle de Benito Pérez Galdós, entera: 10 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../galdos/write.py`, de Street View 2024, el Catastro y la ortofoto del IGN.
+
+- **Sin piezas en el Catastro:** el fichero que lee el horneado no trae partes del 1, 3, 7 ni 9 (las fichas existen), así que el juego tenía suelo pelado. Van como piezas sin rc (`gal_1`, `gal_3`, `gal_7`, `gal_9`), con el frente en la línea del 5 y del 11 y los anchos de Street View. `gal_1` arranca en la esquina de `clavel_121` (en el primer horneado se le montaba encima).
+- **Con rc:** `gal_5` (4993505, tres plantas, balcón corrido) y `gal_11` (4993502, la tapia blanca del jardín, `fill` sobre el césped).
+- **`gal_11n`** (tras la hoja, «Falta cerrar este muro»): la tapia norte del jardín hacia el solar vacío, sin rc. Su frente mira hacia el jardín: mirando al solar, `_acera` de casas.gd pavimentaba la tierra.
+- **Enfrente**, la nave de la Av. de Europa 67 (5093001): `gal_eu67` (costado alto, `ciego`), `gal_eu67b` (`only` 1, `reach` 1,5, `clear` 1,8: el Catastro la da 1,6 m adelantada) y `gal_eu67n` (nave blanca con canto azul, sin Catastro).
+- **Horneado y pruebas:** aprobadas tocadas solo en marcas de medianera (`clavel_121`, `maria_8`, `maria_18`); veterinario, sorpasso y aceras iguales. Pruebas `casas`: la 1.ª pidió más piezas en `gal_eu67b` (manchas), luego OK. Hojas `guion/fotos/tanda34/gal_1..4`.
+- **Sin hacer:** el portón azul de reja delante de la seccional, el patio norte de la nave, `clavel_121` 1,5 m por delante de la línea.
+- **Aparte, para Pretil:** la Calle de Cervantes, empedrada y con coches (`PAVED_STREETS` en `bake_godot.py`, nodo nuevo con `_node_on` en (4.5, 81.4)).
+
+### La Calle Oasis, entera: 18 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../oasis/write.py`, de Street View 2024, el Catastro y la ortofoto del IGN.
+
+- **Las casas** `oas_8`…`oas_28`: adosados en pares espejo, cada uno con su rc. El frente de `house_street` era solo la pared de la casa al lado de la cochera (4,4 m). Aquí va a lo ancho de toda la parcela (7,7 m), con `floors` 1 para que la cochera de una planta entre en la misma entrada.
+- **La cochera**, 3,6 m por delante del frente: casas.gd la construye sola como escalón (`_step`, las piezas del solar por delante de la línea del frente), con el `gar` de la planta baja en su cara. La terraza de encima es un `ter` de 3,6 m en la planta alta.
+- **El patio:** un `ter` de 3,3 m en la planta baja (su losa queda en el suelo; la barandilla, sobre el murete). Las barandillas se apartan 6–15 cm de la cochera y de la del vecino.
+- **Los muretes** `oas_8t`, `12t`, `16t`, `20t`, `24t`, `28t`: piezas sin rc de piedra (0,6 × 0,6 m), en la línea de las cocheras, una por cada par de patios (una sola mediría menos de 5 m² y el horneado la tiraría). La del 28 sigue sobre los 4 m sin Catastro hasta la casa de la esquina.
+- **`oas_4c`:** el testero ciego de la casa de la esquina de la avenida.
+- **Ladrillo:** `brick_rose`; `brick_salmon` salía demasiado naranja en la primera prueba.
+- **Horneado y pruebas:** solo entran las 18 claves nuevas; veterinario, sorpasso y aceras iguales. Pruebas `casas solo=oas_`: OK las dos. Hojas `guion/fotos/tanda34/oas_1` y `oas_2`.
+- **Sin hacer:** las cancelas de hierro; el canto de las terrazas sale crema (genérico de casas.gd; en la realidad, ladrillo con remate de madera oscura).
+
+### La Calle de los Ángeles, lo genérico que quedaba: 6 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../angeles3/write.py`, de Street View 2024/2026, el Catastro y la ortofoto del IGN.
+
+- **Parcelas pasantes:** las seis tienen su casa descrita en otra calle (`dpc_26`, `gar_c11`, `gar_c10`, `flo_47`, `flo_53`, `flo_59`, con `floors` 2). Las entradas nuevas llevan `"only": 1` y `reach` (1 m al oeste, 3 m al este): solo toman las piezas de una planta junto a los Ángeles.
+- **Oeste:** `ang_d26`, `ang_c11`, `ang_c10`, las tapias de los jardines (2,4–2,8 m). Llevan manchas de revoco: con una tapia lisa la prueba `casas` pide al menos 12 piezas por casa (`casa.boxes`).
+- **Este:** `ang_f47`, `ang_f53`, `ang_f59`, las traseras bajas del Florido.
+- **Arreglo tras la hoja** (el usuario: «¿Porqué hay un hueco aquí si no hay ninguno en la realidad?»): entre `ang_f59` y `ang_13` había 3,8 m de frente sin pieza del Catastro (un patio), y se veía el patio abierto con la pieza genérica de detrás. El frente de `ang_f59` sigue ahora hasta el arranque de `ang_13` (7,65 m), con `"fill": [[3.85, 7.65, 0.6]]` a mano en `calles.json`. Rehorneado: solo cambia `ang_f59`. Hoja `guion/fotos/tanda34/ang3_2`.
+- **Horneado y pruebas:** `ang_21` solo cambia una marca de medianera (la pared que da a `ang_f47`) y 1 cm de suelo; veterinario, sorpasso y aceras iguales. Prueba `casas solo=ang_d26,ang_c1,ang_f`: CASAS OK, 0 fallos. Hoja `guion/fotos/tanda34/ang3_1`.
 
 ### La Calle de Úrsula Mayorga, acera norte: 12 entradas (2/12, Claude · Texturas; APROBADA 2/12)
 

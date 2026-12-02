@@ -43,6 +43,7 @@ const BRICK := 3.3                  # the top of the brick (the cream sheet goes
 const DOWN := -2.4                  # the walls go down to here
 const BAY := 5.76                   # from column to column along the sides
 const DentroS = preload("res://scripts/estacion_dentro.gd")
+const Pancarta = preload("res://scripts/pancarta.gd")      # the fair banners' one text (data/pancarta.json)
 const BUS := "res://assets/estacion/bus.glb"        # the coaches' model
 const BUS_S := 0.052                # ...and its size in the game: 8.2 m long, 2.34 wide, 2.54 tall
 const COACHES := [[1, "SUMAR", 0x1b3a7a, 0xe8792a, ""], [3, "BOLSA", 0xf4f4f0, 0xf2c230, "res://assets/estacion/bus_bolsa.png"]]     # which bay, its name, the letters' colour, its stripe's, its paint (none: the model's own white)
@@ -126,11 +127,8 @@ func _material(key) -> Material:
 			fm.emission = Color(1.0, 0.96, 0.86)
 			fm.emission_energy_multiplier = 1.5
 			m = fm
-		"pancarta":
-			var bm := StandardMaterial3D.new()
-			bm.albedo_color = Color(0.93, 0.56, 0.16)
-			bm.roughness = 0.9
-			m = bm
+		"pancarta":         # the fair's banner: its cloth is every banner's (pancarta.gd, data/pancarta.json)
+			m = Pancarta.tela()
 		_:
 			return super(key)
 	_mats[key] = m
@@ -796,10 +794,12 @@ func _porch() -> void:
 	box(ua + 0.25, by, porch_far + 0.19, ub - ua - 0.5, 1.25, 0.02, "pancarta")
 	for u in [ua + 0.25, ub - 0.27]:
 		box(u, by + 1.25, porch_far + 0.195, 0.02, PH - 0.7 - by - 1.25, 0.01, 0x3a3a3a)
-	var t1 := _text("JORNADAS DEL AZAFRÁN", Vector3(um, by + 0.74, porch_far + 0.218), 96, 0x6a2c8e, 0.0042)
+	var t1 := _text(Pancarta.linea(0), Vector3(um, by + 0.74, porch_far + 0.218), 96, Pancarta.color(0), 0.0042)
 	t1.double_sided = false
-	var t2 := _text("MADRIDEJOS · LA MANCHA", Vector3(um, by + 0.3, porch_far + 0.218), 48, 0x5a2410, 0.0042)
+	var t2 := _text(Pancarta.linea(1), Vector3(um, by + 0.3, porch_far + 0.218), 48, Pancarta.color(1), 0.0042)
 	t2.double_sided = false
+	Pancarta.apunta(t1, 0)                              # (its words are every banner's: data/pancarta.json)
+	Pancarta.apunta(t2, 1)
 
 # ---------------- the bar's terrace, closed in ----------------
 func _terrace() -> void:

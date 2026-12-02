@@ -36,6 +36,7 @@ const MotinS = preload("res://scripts/motin.gd")
 const FelicianoS = preload("res://scripts/feliciano.gd")
 const FoskiS = preload("res://scripts/foski.gd")
 const PochiS = preload("res://scripts/pochi.gd")
+const EdutS = preload("res://scripts/edut.gd")
 const VasileS = preload("res://scripts/vasile.gd")
 const RufianoS = preload("res://scripts/rufiano.gd")
 const PaseosS = preload("res://scripts/paseos.gd")
@@ -271,6 +272,7 @@ var _arrow_beat := 0.0          # the phase of the guide arrow's bob, run on its
 var motin                       # the roast ham riot outside La Cocina de Henry, and the minigame it is (motin.gd)
 var foski                       # Foski, up and down the Calle del Florido (foski.gd)
 var pochi                       # El Pochi, his cousin, round the same streets (pochi.gd)
+var edut                        # Eduț Chelulb, "the Romanian" of the Calle del Socorro and El Cerro (edut.gd)
 var vasile                      # Vasile Ciobanu, "El Rumano", round the old centre, asleep on a bench at night (vasile.gd)
 var rufiano                     # Rufiano El Cupones, in the coupon kiosk of the Calle Real (rufiano.gd, in real_banco.gd's kiosk)
 var mapa_vistas = MapaVistasS.new()      # the big map's two views: misiones, vecinos (mapa_vistas.gd)
@@ -1426,10 +1428,15 @@ func _neighbour_look(voice: String) -> Dictionary:
 		else:
 			o["glasses"] = [1, 2, 2, 5, 5, 6, 7].pick_random()
 	match voice:
-		"kid":
+		"kid":                                   # a zagal or a zagala, half and half (the user, 2 Dec 2026: "No es lo mismo un zagal que una zagala"): "nina" in the look, for the name (generic_name)
 			o["scale"] = randf_range(0.6, 0.74)
-			o["hat"] = ["", "", "", "cap", "beisbol", "beisbol_atras"].pick_random()
-			o["hair_style"] = [0, 0, 3, 5, 6, 7, 7, 11, 36, 36, 37, 38, 38, 39, 39, 41, 42, 42, 43, 44, 45].pick_random()
+			o["nina"] = randf() < 0.5
+			if o["nina"]:                        # long hair, a ponytail, pigtails, a bob, plaits, buns (chara.gd: 2, 5, 7, 9, 12; 16 two buns, 21 high ponytail, 22 long plait, 24 bob, 25 low pigtails)
+				o["hat"] = ["", "", "", "", "diadema"].pick_random()
+				o["hair_style"] = [2, 5, 5, 7, 7, 9, 12, 16, 21, 22, 24, 25].pick_random()
+			else:
+				o["hat"] = ["", "", "", "cap", "beisbol", "beisbol_atras"].pick_random()
+				o["hair_style"] = [0, 0, 3, 6, 11, 36, 36, 37, 38, 38, 39, 39, 41, 42, 42, 43, 44, 45].pick_random()
 			o["top"] = [0, 19, 4, 4, 5, 12, 18].pick_random()
 			o["shoe_type"] = [0, 0, 5, 5].pick_random()
 			o["shoes"] = [0x1b1b1f, 0xf8f8f8, 0xb23a3a, 0x3b5fa8, 0x3f7d4a].pick_random()
@@ -1580,6 +1587,31 @@ func officer_look(kind: String) -> Dictionary:
 		"hat_color": 0x2456b8,
 		"voice_i": 0,
 	}
+
+## An anonymous neighbour's name (the user, 2 Dec 2026: "Necesitamos más nombres para NPC aleatorios, se repiten
+## enseguida. Que sean manchegos/de pueblo/clásico mote rural"): one of Loc "nombres_<voice>" (the old kinds of
+## "generic_names" and the town's nicknames), dealt out of a shuffled deck so nobody shares one until the deck runs out;
+## kept as an index (npc.name_i), so it follows the language. The mourners (luto.gd) keep theirs; somebody known, their own.
+var _name_deck := {}            # Loc key: indices still to deal
+func generic_name(n) -> String:
+	if n.id != "" or not String(n.display_name).is_valid_int():
+		return n.shown_name()
+	var kind := int(n.display_name)
+	var key: String = "nombres_" + String(n.voice)
+	if n.voice == "kid" and bool(n.look_data.get("nina", false)):
+		key = "nombres_kid_f"                    # (a zagala)
+	if kind < 0 or kind >= NEIGHBOUR_VOICES.size() or not Loc.TX.has(key):
+		var old: Array = Loc.t("generic_names")
+		return String(old[kind]) if kind >= 0 and kind < old.size() else n.shown_name()
+	var pool: Array = Loc.t(key)
+	if n.name_i < 0 or n.name_i >= pool.size():
+		var deck: Array = _name_deck.get(key, [])
+		if deck.is_empty():
+			deck = range(pool.size())
+			deck.shuffle()
+		n.name_i = int(deck.pop_back())
+		_name_deck[key] = deck
+	return String(pool[n.name_i])
 
 ## (with `look`: that very person -- the driver of a car, getting out of it)
 func spawn_neighbour(p: Vector2, still := false, look: Dictionary = {}):
@@ -1821,7 +1853,7 @@ func _firmas_late() -> void:
 ## You ask somebody to sign. Those at the demonstration signed long ago and say so; anybody else answers once, yes
 ## or no as the plan has it, in their own words if they are somebody and from the common stock if they are not.
 func _ask_signature(n) -> void:
-	var who: String = n.shown_name() if n.id != "" else Loc.t("generic_names")[int(n.display_name)]
+	var who: String = generic_name(n)
 	var fem: bool = n.voice.ends_with("_f")
 	if n.id == "alberto" or n.id == "chiki":
 		say(who, Loc.t("firma_" + n.id), n.voice)
@@ -2096,6 +2128,8 @@ func _setup_places_and_actors() -> void:
 	await _boot_breath()
 	pochi = PochiS.new()
 	pochi.setup(self)
+	edut = EdutS.new()
+	edut.setup(self)
 	await _boot_breath()
 	paseos.setup(self)
 	mapa_vistas.setup(self)
@@ -5504,7 +5538,7 @@ func _speaker(who: String):
 	for n in named.values():
 		if n.shown_name() == who:
 			return n
-	if near_npc != null and is_instance_valid(near_npc) and near_npc.id == "" and Loc.t("generic_names")[int(near_npc.display_name)] == who:
+	if near_npc != null and is_instance_valid(near_npc) and near_npc.id == "" and generic_name(near_npc) == who:
 		return near_npc
 	return null
 
@@ -5622,6 +5656,8 @@ func talk_to(n, chat_only := false) -> void:
 			return
 		if not chat_only and vasile != null and vasile.talk(n):      # (and Vasile's brick of wine)
 			return
+		if edut != null and edut.talk(n):         # (and Eduț's talks in turn, the truth at 100 of trust: edut.gd)
+			return
 		_chat(n, {})
 		return
 	if s.get("type", "") == "sign" and firmas != null:
@@ -5706,6 +5742,8 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	if vasile != null and not chat_only and (phase == "play" or phase == "free") and vasile.talk(n):      # (vasile.gd: who he is, his brick of wine)
 		return
+	if edut != null and (phase == "play" or phase == "free") and edut.talk(n):     # (edut.gd: his talks in turn, the truth at 100 of trust)
+		return
 	if javi != null and (phase == "play" or phase == "free") and javi.talk(n):      # (javi.gd: Javi himself, and Josefa telling you about him)
 		return
 	if trabajos != null and (phase == "play" or phase == "free") and trabajos.talk(n):      # (trabajos.gd: El de las faenas, Henry's orders, handing one over)
@@ -5720,7 +5758,7 @@ func talk_to(n, chat_only := false) -> void:
 
 ## what they say when there is nothing else to it: their own lines (a step's, a mission's after it) or the common stock
 func _chat(n, s: Dictionary) -> void:
-	var who: String = n.shown_name() if n.id != "" else Loc.t("generic_names")[int(n.display_name)]
+	var who: String = generic_name(n)
 	var key: String = n.lines_key
 	match n.id:
 		"paca": key = "paca_coop" if s.get("id", "") in ["loli", "load"] else ("paca_kiosk" if s.get("type", "") == "deliver" else "paca_idle")
@@ -6470,12 +6508,23 @@ func _knock_heat(hit: Array, dt: float) -> void:
 		police.add_heat(float(hit[2]) + 9.0 * int(hit[1]))
 		_knock_grace = KNOCK_GRACE
 
+## whether the road MapData.road_edge_dist last found (road_hit) is a dirt track: kind 1 in the map (the tracks Street
+## View shows asphalted are kind 0 there). Cars keep 90 % of their top speed on it (car.gd top_share).
+func _dirt_hit() -> bool:
+	var s = MapData.road_hit
+	return s != null and int(s.road["k"]) == 1
+
+## whether the spot p is on a dirt track (the same as the car is told)
+func on_dirt(p: Vector2) -> bool:
+	return MapData.road_edge_dist(p) < 1.6 and _dirt_hit()
+
 func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 	if xandro != null and xandro.countdown_hold(c, thr):
 		c.drive(0.0, steer, true, true, dt)
 		return
 	if autopilot == null:                        # (on autopilot the car is driven from traffic.gd, like the neighbours')
-		c.drive(thr, steer, hand, MapData.road_edge_dist(c.p) < 1.6, dt)
+		var on_road: bool = MapData.road_edge_dist(c.p) < 1.6
+		c.drive(thr, steer, hand, on_road, dt, on_road and _dirt_hit())
 	# street furniture and trees give way (and the neighbours notice)
 	var hit: Array = props.sweep(c)
 	_knock_heat(hit, dt)

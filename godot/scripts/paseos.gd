@@ -53,7 +53,7 @@ const TETHER_R := 10.0
 const NEAR_YOU := 6.0
 const STAY_POST := [10.0, 25.0]             # seconds at their spot between outings
 const STAY_OUT := [4.0, 9.0]                # seconds at each stop
-const NO_TETHER := ["vasile", "pochi", "foski", "dolores", "goat"]
+const NO_TETHER := ["vasile", "pochi", "foski", "edut", "dolores", "goat"]
 ## the breaks: [from, to] hour windows; a quarter of an hour in them, drawn by name and day; to a bar within BAR_R m
 const BREAKS := [[10.75, 11.75], [17.0, 18.0]]
 const BAR_R := 120.0
@@ -65,7 +65,7 @@ const CORRO_PAIR := 300.0                   # seconds before the same two stop a
 const CORRO_EACH := 90.0                    # ...and before either stops with anybody
 const CORRO_GAP := 2.8                      # seconds between their lines
 const NO_CORRO := ["pochi", "goat"]         # (El Pochi's talks are the user's own)
-const OWN_CORRO := {"vasile": "vasile_corrillo", "chino": "chino_corrillo", "alcalde": "alcalde_corrillo"}
+const OWN_CORRO := {"vasile": "vasile_corrillo", "edut": "edut_corrillo", "chino": "chino_corrillo", "alcalde": "alcalde_corrillo"}
 
 var G
 var on := true

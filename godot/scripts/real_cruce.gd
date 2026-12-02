@@ -23,13 +23,25 @@ extends "res://scripts/obra.gd"
 ## Nothing here is solid and nothing casts a shadow: it is floor. The bins and the post are the town's own street
 ## furniture (world.extra_props: props.gd), which a car knocks down. No saffron is hidden here.
 ## APPROVED by the user on 30 November 2026 ("Visto bueno"), as shown: with its strips of pavement along the streets.
+## The strips run on to the ends of the pedestrian streets (the user, 2 December 2026: «Alarga las tiras de acera
+## hasta donde salga en las fotos de maps»): Street View of November 2024 and March 2013 has the same narrow lane of
+## grey setts between the two pavements of brick all the way -- the Calle Real north to its crossroads with Colón and
+## La Palma, south to the mouth on the Teniente Infante (where real_entrada.gd's floor takes over), the Salvador west
+## to where the street goes on as asphalt, east past the mouth of the Calle de Cervantes to the end of the paving. So
+## the lane is MINE wide from the crossing to the ends (the east arm narrows from MOUTH to it over its first SHORT
+## metres), the strips stop where the asphalt of a street cars drive begins (world.gd lays it at the ground, under
+## this), and each one sinks at its far end as before.
+
+const Entrada = preload("res://scripts/real_entrada.gd")
 
 const AT := Vector2(-81.0, -1.7)          # the crossing's node on the map
 const NAMES: Array = ["N", "E", "S", "W"]
 const MINE := 1.4                         # half the lane of setts this leaves (the least the streets' own floor ever lays)
 const MOUTH := 1.6                        # ...and at the crossing, on a street whose own setts never come down to that
 const REACH := 40.0                       # how far out a street is followed for the node where its own setts come down to MINE
-const SHORT := 13.0                       # how far a street that has none is paved, its lane opening to the street's own
+const SHORT := 13.0                       # how far out a street that has none narrows its lane from MOUTH to MINE
+const EDGE := 0.3                         # a side street's asphalt shows from this far past the line of our houses on its side (its mouth's node's clearance)
+const SHY := 0.5                         # how far short of the floor of the Calle Real's mouth (real_entrada.gd) its strips end, so that they sink under that floor's ramp
 const CAP := 1.0                          # over this far past its end a strip sinks from TOP to LOW
 const BEND := 1.2                         # ...which begins this much further on at most, where the street bends at that end (the two are cut along the bend)
 const FAR := 5.3                          # how far to each side of a street's middle its strips reach where no house stops them: 5 cm short of the edge of the street's own brick (empedrado.gd: 5.35), so that no edge of this shows in the middle of a pavement
@@ -60,13 +72,17 @@ var rooms: Array = []                     # at each corner, the least room betwe
 var slack := 99.0                         # the least by which its lane is narrower than the street's own setts (never under zero: no brick is missing)
 var area := 0.0
 var _walls: Array = []                    # the outlines of the houses round it, TUCK in from their walls
+var _asphalt: Array = []                  # ...and of the asphalt of the streets cars drive that meet its streets (world.gd's own shape)
+var cut_by_asphalt := 0                   # how many of those outlines took something off its brick
+var _mouths: Array = []                   # ...but for the asphalt of a side street's mouth in the middle of ours, which this covers
+var mouth_setts := 0.0                    # m2 of setts it lays over such a mouth
 
 func _material(key) -> Material:
 	if _mats.has(key):
 		return _mats[key]
-	if key is String and String(key) == "ladrillo":      # the streets' own brick (empedrado.gd), by the map's own metres: it goes on with no seam
+	if key is String and (String(key) == "ladrillo" or String(key) == "adoquin"):      # the streets' own brick and setts (empedrado.gd), by the map's own metres: they go on with no seam
 		var pm := StandardMaterial3D.new()
-		pm.albedo_texture = load("res://assets/empedrado/ladrillo.png")
+		pm.albedo_texture = load("res://assets/empedrado/%s.png" % String(key))
 		pm.uv1_triplanar = true
 		pm.uv1_world_triplanar = true
 		pm.uv1_scale = Vector3.ONE / 2.0
@@ -92,8 +108,10 @@ func build(world) -> bool:
 	transform = Transform3D(Basis.IDENTITY, Vector3(AT.x, level, AT.y))
 	W.add_child(self)
 	_read_walls()
+	_read_asphalt()
 	_lane()
 	_brick()
+	_mouth_setts()
 	_pale_rows()
 	_iron()
 	_furniture()
@@ -128,6 +146,18 @@ func _read_arms() -> bool:
 					var q: Vector2 = MapData.nodes[p[j]]
 					chain.append([q, clampf(float(MapData.clr[p[j]]) - 1.1, 1.4, 2.3)])      # (empedrado.gd's own rule for the setts)
 					j += way
+				var was: Dictionary = r                   # (on into the next stretch of the same pedestrian street, if the map cuts it at a node: the Salvador at the mouth of the Cervantes)
+				for _k in range(6):
+					var on_road: Array = _next_road(was, chain[chain.size() - 1][0])
+					if on_road.is_empty():
+						break
+					var r2: Dictionary = on_road[0]
+					var p2: PackedInt32Array = r2["p"]
+					var j2: int = int(on_road[1]) + int(on_road[2])
+					while j2 >= 0 and j2 < p2.size():
+						chain.append([MapData.nodes[p2[j2]], clampf(float(MapData.clr[p2[j2]]) - 1.1, 1.4, 2.3)])
+						j2 += int(on_road[2])
+					was = r2
 				var d: Vector2 = ((chain[1][0] as Vector2) - (chain[0][0] as Vector2)).normalized()
 				var tag: String = ("N" if d.y < 0.0 else "S") if absf(d.y) > absf(d.x) else ("E" if d.x > 0.0 else "W")
 				if by_name.has(tag):
@@ -138,6 +168,21 @@ func _read_arms() -> bool:
 			return false
 		arms.append(_arm(tag, by_name[tag]))
 	return true
+
+## another stretch of a pedestrian street that begins or ends where `road` does, at `at`: [it, the index of that end,
+## which way its nodes go on from there], or [] if there is none
+func _next_road(road: Dictionary, at: Vector2) -> Array:
+	for r in MapData.roads:
+		if is_same(r, road) or int(r["k"]) != 2 or float(r["w"]) < 7.0 or int(r.get("paved", 0)) != 1:
+			continue
+		var p: PackedInt32Array = r["p"]
+		if p.size() < 2:
+			continue
+		if (MapData.nodes[p[0]] as Vector2).distance_to(at) < 0.3:
+			return [r, 0, 1]
+		if (MapData.nodes[p[p.size() - 1]] as Vector2).distance_to(at) < 0.3:
+			return [r, p.size() - 1, -1]
+	return []
 
 ## along a run of nodes: [where, which way, half the street's own setts] at `d` metres from the crossing
 func _along(chain: Array, d: float) -> Array:
@@ -155,24 +200,27 @@ func _along(chain: Array, d: float) -> Array:
 ## One street out of the crossing: its middle line as far as this paves it (`main`: the index of that end), a metre
 ## more for the sinking end and a little beyond; `half`: half the lane of setts left at each of those points; `own`:
 ## half the street's own setts there.
+## Since 2 December 2026 every street runs to its end (or to SHY short of the Calle Real's mouth); `clean`: its own
+## setts come down to MINE within REACH of the crossing (its lane is MINE from the crossing on), or not (MOUTH there,
+## narrowing to MINE over SHORT metres: the Salvador east).
 func _arm(tag: String, chain: Array) -> Dictionary:
-	var long := -1.0
 	var run := 0.0
 	var stops: Array = []
+	var clean := false
 	for i in range(1, chain.size()):
 		run += (chain[i][0] as Vector2).distance_to(chain[i - 1][0])
-		if run > REACH:
-			break
 		stops.append(run)
-		if float(chain[i][1]) <= MINE + 0.02:
-			long = run
-			break
-	var clean := long > 0.0
-	if not clean:
-		long = SHORT
+		if run <= REACH and float(chain[i][1]) <= MINE + 0.02:
+			clean = true
+	var long := run
+	var mouth := _short_of_mouth(chain)
+	if mouth > 0.0:
+		long = minf(long, mouth)
 	var ds: Array = [0.0]
+	if not clean:
+		ds.append(SHORT)
 	for s: float in stops:
-		if s < long - 0.05:
+		if s > float(ds[ds.size() - 1]) + 0.05 and s < long - 0.05:
 			ds.append(s)
 	ds.append(long)
 	ds.append(long + CAP + BEND)
@@ -180,19 +228,33 @@ func _arm(tag: String, chain: Array) -> Dictionary:
 	var pts := PackedVector2Array()
 	var half: Array = []
 	var own: Array = []
-	var end_own: float = float(_along(chain, long)[2])
 	for d: float in ds:
 		var here: Array = _along(chain, d)
 		pts.append(here[0])
 		var theirs: float = here[2]
-		var h := theirs
-		if d <= long + 0.001:
-			h = MINE if clean else lerpf(MOUTH, end_own, d / long)
+		var h: float = MINE if clean else lerpf(MOUTH, MINE, clampf(d / SHORT, 0.0, 1.0))      # (its sinking end too: the lane goes on as narrow as the photos have it)
 		h = minf(h, theirs)
 		half.append(h)
 		own.append(theirs)
 		slack = minf(slack, theirs - h)
 	return {"name": tag, "pts": pts, "half": half, "own": own, "main": ds.size() - 3, "long": long, "clean": clean}
+
+## how far along a run of nodes it comes to SHY short of the floor of the Calle Real's mouth on the Teniente Infante
+## (real_entrada.gd, from its z NORTH southwards), or -1 if the run does not end there or that place is not built
+func _short_of_mouth(chain: Array) -> float:
+	if W == null or W.get("real_entrada") == null:
+		return -1.0
+	if (chain[chain.size() - 1][0] as Vector2).distance_to(Entrada.MID) > 8.0:
+		return -1.0
+	var z := Entrada.NORTH - SHY
+	var run := 0.0
+	for i in range(chain.size() - 1):
+		var a: Vector2 = chain[i][0]
+		var b: Vector2 = chain[i + 1][0]
+		if (a.y - z) * (b.y - z) <= 0.0 and absf(b.y - a.y) > 0.001:
+			return run + a.distance_to(b) * (z - a.y) / (b.y - a.y)
+		run += a.distance_to(b)
+	return -1.0
 
 ## the line `off` to one side of a run of points (side 1: to the right of the way they go, seen on the map; -1: to
 ## the left), mitred at its bends; `off`: one number, or one for each point
@@ -263,14 +325,14 @@ func _read_walls() -> void:
 	for hd in MapData.houses:
 		for pc in hd["pieces"]:
 			var raw: Array = pc["ring"]
-			if raw.size() < 6 or Vector2(float(raw[0]), float(raw[1])).distance_to(AT) > 110.0:
+			if raw.size() < 6 or Vector2(float(raw[0]), float(raw[1])).distance_to(AT) > 190.0:
 				continue
 			var ring := PackedVector2Array()
 			var near := false
 			for i in range(0, raw.size() - 1, 2):
 				var q := Vector2(float(raw[i]), float(raw[i + 1]))
 				ring.append(q)
-				near = near or q.distance_to(AT) < REACH + 8.0
+				near = near or q.distance_to(AT) < REACH + 8.0 or _by_arms(q, FAR + 3.0)
 			if not near:
 				continue
 			if ring[0].distance_to(ring[ring.size() - 1]) < 0.01:
@@ -290,6 +352,147 @@ func _read_walls() -> void:
 			if not kept:
 				_walls.append(ring)
 
+## is a spot of the map within `m` of the middle line of any of its four streets, as far as they are laid?
+func _by_arms(q: Vector2, m: float) -> bool:
+	for arm: Dictionary in arms:
+		var pts: PackedVector2Array = arm["pts"]
+		for i in range(pts.size() - 1):
+			if q.distance_to(Geometry2D.get_closest_point_to_segment(q, pts[i], pts[i + 1])) < m:
+				return true
+	return false
+
+## The asphalt of every street cars drive that comes near its streets, as world.gd lays it (_ribbon, fitted between
+## the facades: an octagon at each node and a band between them), at the ground, under this: so its brick stops at
+## the asphalt's edge, where the photos have a crossing or the street going on for cars.
+func _read_asphalt() -> void:
+	for r in MapData.roads:
+		if int(r["k"]) != 0:
+			continue
+		var p: PackedInt32Array = r["p"]
+		var hws: Array = []
+		var near := false
+		for i in range(p.size()):
+			hws.append(minf(float(r["w"]) / 2.0, maxf(1.8, float(MapData.clr[p[i]]) - 0.5)))
+			if i + 1 < p.size():
+				var a: Vector2 = MapData.nodes[p[i]]
+				var b: Vector2 = MapData.nodes[p[i + 1]]
+				for arm: Dictionary in arms:
+					var pts: PackedVector2Array = arm["pts"]
+					for j in range(pts.size() - 1):
+						var cc: PackedVector2Array = Geometry2D.get_closest_points_between_segments(a, b, pts[j], pts[j + 1])
+						near = near or cc[0].distance_to(cc[1]) < FAR + 4.5
+		if not near:
+			continue
+		var mouth: Array = []                         # (the nodes of this street that lie in the middle of one of ours, short of its end: the mouth of a side street)
+		var beyond := PackedVector2Array()            # ...and past the line of our street's houses on its side, where its asphalt is left to show
+		for i in range(p.size()):
+			var q: Vector2 = MapData.nodes[p[i]]
+			var at_mouth := _mid_street(q)
+			mouth.append(at_mouth)
+			if at_mouth:
+				var nb: Vector2 = MapData.nodes[p[i + 1 if i + 1 < p.size() else i - 1]]
+				var u := _way_at(q)
+				var n := Vector2(-u.y, u.x)
+				if n.dot(nb - q) < 0.0:
+					n = -n
+				var e := float(MapData.clr[p[i]]) + EDGE
+				beyond = _ccw(PackedVector2Array([q + n * e - u * 14.0, q + n * e + u * 14.0, q + n * (e + 30.0) + u * 14.0, q + n * (e + 30.0) - u * 14.0]))
+		var whole_road: Array = []
+		for i in range(p.size()):
+			var a: Vector2 = MapData.nodes[p[i]]
+			var h0: float = hws[i]
+			var oct := PackedVector2Array()
+			for k in range(8):
+				oct.append(a + Vector2(cos(k * PI / 4.0), sin(k * PI / 4.0)) * h0)
+			whole_road.append(_ccw(oct))
+			if i + 1 == p.size():
+				break
+			var b: Vector2 = MapData.nodes[p[i + 1]]
+			if a.distance_to(b) < 0.01:
+				continue
+			var n := Vector2(-(b - a).y, (b - a).x).normalized()
+			var h1: float = hws[i + 1]
+			whole_road.append(_ccw(PackedVector2Array([a + n * h0, a - n * h0, b - n * h1, b + n * h1])))
+		if int(r.get("paved", 0)) != 0:                   # a street cars drive that empedrado.gd paves like ours (the bake's PAVED_STREETS: the Calle de Cervantes since 2 December 2026): its own brick and setts go over its asphalt, so nothing of it stops ours; at its mouth in our street, our lane's setts go over its asphalt and its brick, and its own lane (1 cm up) runs into ours
+			if beyond.is_empty():
+				continue
+			for i in range(p.size() - 1):
+				var a: Vector2 = MapData.nodes[p[i]]
+				var b: Vector2 = MapData.nodes[p[i + 1]]
+				if a.distance_to(b) < 0.01:
+					continue
+				var n := Vector2(-(b - a).y, (b - a).x).normalized()
+				var wide := (float(r["w"]) + 3.2) / 2.0
+				whole_road.append(_ccw(PackedVector2Array([a + n * wide, a - n * wide, b - n * wide, b + n * wide])))
+			for poly: PackedVector2Array in whole_road:
+				if _box_of(poly).intersects(_box_of(beyond).grow(16.0)):
+					_mouths.append(poly)
+			continue
+		if beyond.is_empty():
+			_asphalt.append_array(whole_road)
+			continue
+		for poly: PackedVector2Array in whole_road:       # a side street with its mouth on ours: ours goes on over its asphalt as far as our houses' line
+			if not _box_of(poly).intersects(_box_of(beyond).grow(16.0)):
+				_asphalt.append(poly)
+				continue
+			_mouths.append(poly)
+			for part: PackedVector2Array in Geometry2D.intersect_polygons(poly, beyond):
+				if part.size() >= 3 and not Geometry2D.is_polygon_clockwise(part):
+					_asphalt.append(part)
+
+## which way the middle line of its street nearest a spot goes there
+func _way_at(q: Vector2) -> Vector2:
+	var best := INF
+	var way := Vector2.RIGHT
+	for arm: Dictionary in arms:
+		var pts: PackedVector2Array = arm["pts"]
+		for i in range(pts.size() - 1):
+			var c := Geometry2D.get_closest_point_to_segment(q, pts[i], pts[i + 1])
+			if q.distance_to(c) < best and pts[i].distance_to(pts[i + 1]) > 0.01:
+				best = q.distance_to(c)
+				way = (pts[i + 1] - pts[i]).normalized()
+	return way
+
+## does a spot lie on the middle line of one of its streets (within 0.3 m), short of the end where the street stops?
+## There world.gd starts a side street's asphalt in the middle of ours (the Calle de Cervantes on the Salvador): the
+## photos have our setts and brick going on across its mouth, and its asphalt only beyond.
+func _mid_street(q: Vector2) -> bool:
+	for arm: Dictionary in arms:
+		var pts: PackedVector2Array = arm["pts"]
+		var run := 0.0
+		for i in range(pts.size() - 1):
+			var c := Geometry2D.get_closest_point_to_segment(q, pts[i], pts[i + 1])
+			if q.distance_to(c) < 0.3:
+				var d := run + pts[i].distance_to(c)
+				return d > 2.0 and d < float(arm["long"]) - 2.0
+			run += pts[i].distance_to(pts[i + 1])
+	return false
+
+## Over the asphalt of a side street's mouth: the lane's own setts where the lane crosses it (the brick beside them is
+## laid with the rest), at the brick's height, by the same metres of the map as the street's own (no seam).
+func _mouth_setts() -> void:
+	var done: Array = []
+	for poly: PackedVector2Array in _mouths:
+		var parts: Array = [poly]
+		for prev: PackedVector2Array in done:             # (each spot once: the octagon and the band overlap)
+			var next: Array = []
+			for part: PackedVector2Array in parts:
+				for c: PackedVector2Array in Geometry2D.clip_polygons(part, prev):
+					if c.size() >= 3 and not Geometry2D.is_polygon_clockwise(c):
+						next.append(c)
+			parts = next
+		done.append(poly)
+		for part: PackedVector2Array in parts:
+			_lay_mouth(part)
+
+func _lay_mouth(part: PackedVector2Array) -> void:
+	if true:
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(part, lane):
+			if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece) or _area(piece) < 0.02:
+				continue
+			_put(piece, "adoquin", TOP)
+			mouth_setts += _area(piece)
+
 func _area(p: PackedVector2Array) -> float:
 	var a := 0.0
 	for i in range(p.size()):
@@ -297,19 +500,25 @@ func _area(p: PackedVector2Array) -> float:
 		a += (p[i].x * b.y - b.x * p[i].y) / 2.0
 	return absf(a)
 
-## what of an outline is not under a house
+## what of an outline is not under a house, nor on the asphalt of a street cars drive
 func _outside(poly: PackedVector2Array) -> Array:
 	var parts: Array = [_ccw(poly)]
 	var box := _box_of(poly).grow(0.5)
-	for ring: PackedVector2Array in _walls:
+	for ring: PackedVector2Array in _walls + _asphalt:
 		if not box.intersects(_box_of(ring)):
 			continue
 		var next: Array = []
+		var had := 0.0
+		var kept := 0.0
 		for part: PackedVector2Array in parts:
+			had += _area(part)
 			for piece: PackedVector2Array in Geometry2D.clip_polygons(part, ring):
 				if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece) and _area(piece) > 0.02:
 					next.append(piece)
+					kept += _area(piece)
 		parts = next
+		if had - kept > 0.05 and _asphalt.has(ring):
+			cut_by_asphalt += 1
 	return parts
 
 ## the strip between two lines, from one of their points to another
