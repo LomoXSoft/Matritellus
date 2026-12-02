@@ -3615,6 +3615,122 @@ Luis: «1. Visto bueno 2. Se queda 3. Así está bien 4. Azafrán en el paso».
 - Pruebas: `farolas` «4 given, 4 joined», `realcruce` 4 de 4, `realgrados` 6 de 6; 0 SCRIPT ERROR.
 - Luis: «De farol mejor, encaja mejor con la estética, aunque no sean las reales» → las cuatro de farol (KIND_LANTERN en `SPOTS`). Faroles de pared fijos. Calle Real parada («Paramos de momento»).
 
+### 1/12 · Pretil (Claude): el bloque largo de la Calle Real (`real_largo.gd`, casa `real_8`)
+
+- Luis: «Heladería. Abogado. Joyería (Que en vez de José Damián pondremos en ese estilo "Joyería"). Pared Blanca. Notario».
+- `tools/bake_godot.py`: `'reach': 10` en `real_8` (propuesta de Texturas).
+  - Se queda solo la pieza de la Calle Real; las de detrás (Cervantes y dentro de la manzana) son partes genéricas.
+  - Texturas las tiene apuntadas.
+  - `casas_calles.gd`: `"real_8": ["obra"]`.
+- `godot/scripts/real_largo.gd` (nuevo, LF):
+  - la pieza que tiene los dos extremos del frente;
+  - tablas `BAYS` (planta baja), `UPPER` (ladrillo o revoco), `BALCONIES` y `SHOPS` (nombre y horario de cada negocio);
+  - `set_hour(day, hour)` baja y sube las persianas;
+  - `open_at(key, day, hour)`, que empieza por `golismeo()`.
+- `world.gd` y `selftest.gd`: solo líneas insertadas (`_build_real_largo`, modo `reallargo`).
+- `farola_calle.gd`: `real_8` a 3,85 m y otra nueva a 21,5 m.
+- Pruebas: `reallargo` 4 de 4, `farolas` 5 de 5, 0 SCRIPT ERROR. Sistemas: caché OK y `aceras-suelos` 12/12.
+- APROBADO por Luis el 1/12: «1. Si. 2. Sin azafrán. 3 y 4. Así está bien de momento, Visto bueno». Horarios aceptados, sin azafrán; TELÉFONOS, ORTOPEDIA y la pared blanca se quedan así de momento.
+
+### 1/12 · Pretil (Claude): la casa blanca de la Calle Real (`real_blanca.gd`, casa `real_10`)
+
+- Luis: «La casa blanca» (elemento 20 del tramo peatonal, lado este).
+- `godot/scripts/real_blanca.gd` (nuevo, LF): revoco blanco, zócalo de ladrillo, dos ventanas con reja y crestería, la
+  puerta, tres balcones, alero de canecillos; banco y papelera en `world.extra_props`. Vivienda: sin horario.
+- Sin horneado (una sola pieza). `casas_calles.gd`: `"real_10": ["obra"]`.
+- `world.gd` y `selftest.gd`: solo líneas insertadas (`_build_real_blanca`, modo `realblanca`).
+- Pruebas: `realblanca` 4 de 4, 0 SCRIPT ERROR; `zfight solo=real_blanca.gd` 0,03 m².
+- APROBADA (Luis: «Visto bueno, sin azafrán»).
+
+### 1/12 · Pretil (Claude): la esquina de ladrillo del Salvador (`real_salvador.gd`, casa `salvador_12`)
+
+- Luis: «creo que es la tienda de chuches de la esquina» (elemento 21 del tramo peatonal de la Calle Real, esquina este del cruce con el Salvador).
+- `godot/scripts/real_salvador.gd` (nuevo, LF): la casa entera (una sola pieza del mapa): barbería, zapatería cerrada y
+  empapelada, portal hundido, puerta con reja de tijera, tienda de chuches en el chaflán; dos plantas de ladrillo que
+  vuelan 0,5 m, mirador curvo, tejado que dobla la esquina con limatesas.
+  - Horarios con `set_hour(day, hour)`, `shop_open_at`, `barber_open_at` (empiezan por `golismeo()`).
+- `casas_calles.gd`: la línea de Texturas de `salvador_12` cambiada por `["obra"]` (la vieja en las notas compartidas).
+- `world.gd` y `selftest.gd`: solo líneas insertadas (`_build_real_salvador`, modo `realsalvador`).
+- Pruebas: `realsalvador` 3 de 3; `zfight solo=real_salvador.gd` 0,48 m².
+- Sistemas: `cache_casas_check.py` OK (3748 mallas unidas).
+- Rehecha el 1/12 con la captura de 2013 de Luis («El cartel de helados clippea con el aire acondicionado, además de que no están en la fachada correcta»): puerta, ventana (reja de escamas, cristal
+  transparente), placa, banderola «HELADOS» y aire en la Calle Real; chaflán liso; interior con chuches y nevera roja;
+  planta baja a 3,6 m. `gacha_at`/`gacha_dir` para la máquina de gacha de Sistemas. `real_cruce.gd`: la papelera de la
+  acera este pasa de 5,6 a 8,9 m. Pruebas: `realsalvador` 4 de 4, `zfight` 0,34 m².
+- Luis: «"Chuches de la esquina" para la agenda. Me valen esos horarios. Sin azafrán». Sistemas: `["real_salvador", "Chuches de la esquina", "The corner sweet shop"]` en `comunidad.gd` y la gacha en `gacha_sitios.gd`.
+- APROBADA el 1/12 (Luis: «Sí, sigue»).
+
+### 1/12 · Pretil (Claude): la casona de la esquina de la Calle Real y el Salvador (`real_14`, elemento 22)
+
+- `godot/scripts/real_casona.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia `real_14` por `["obra"]` (la línea
+  vieja en las notas compartidas, `real_14_antes_de_pretil.md`). Enganchada en `world.gd` (`real_casona`,
+  `_build_real_casona`) y en `selftest.gd` (`--realcasona`).
+- Tres plantas de revoco blanco sobre piedra gris, rejas con crestería, balcones de forja, en el chaflán un balcón
+  cerrado de cristal y un mirador crema con toldo de rayas, tejado en L con limatesas, medianera este con ladrillo.
+- Pruebas: `realcasona` 2 de 2, `zfight solo=real_casona.gd` 0,29 m² exactos (cantos del mirador y del zócalo). Fotos: `guion/fotos/calle_real/casona.jpg`.
+- APROBADA por Luis el 1/12 («Visto bueno»), sin azafrán. Sistemas: `cache_casas_check.py` bien (1/12).
+
+### 1/12 · Pretil (Claude): la tapia de los corrales de la Calle Real 14 A y 14 B (elemento 23)
+
+- Luis: «Te ibas a saltar la fachada que hay entre la real 14 y real 16. De esas singularidades que tienen los pueblos, no sé a cual de las casas pertenece». El Catastro: dos parcelas de suelo sin edificar (4292709 y 4292710VJ5649S).
+- `godot/scripts/real_corral.gd` (obra.gd), sin casa del mapa ni horneado: va de la esquina de `real_16` a la de
+  `real_14`. Enganchada en `world.gd` (`real_corral`, `_build_real_corral`, después de la casona: lee su altura de cables)
+  y en `selftest.gd` (`--realcorral`).
+- Pruebas: `realcorral` 2 de 2, `zfight solo=real_corral.gd` 0,08 m². Fotos: `guion/fotos/calle_real/corral.jpg`.
+- APROBADA por Luis el 1/12 («Visto bueno»), sin azafrán. Avisados Texturas (el hueco es de Pretil) y Sistemas (solar cerrado).
+
+### 1/12 · Pretil (Claude): la casa ocre de los recercados marrones de la Calle Real (`real_16`, elemento 24)
+
+- `godot/scripts/real_marcos.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia `real_16` por `["obra"]` (la línea
+  vieja en las notas compartidas, `real_16_antes_de_pretil.md`). Enganchada en `world.gd` (`real_marcos`, después de
+  `real_corral`: lee su altura de cables) y en `selftest.gd` (`--realmarcos`).
+- Macetón delante (`world.extra_props`, «maceton») y una farola más en `farola_calle.gd` (`real_16`, 11,75 m).
+- Pruebas: `realmarcos` 2 de 2, `farolas` bien, `zfight` 1,17 m² (caras de atrás contra la pared).
+  Fotos: `guion/fotos/calle_real/marcos.jpg`.
+- APROBADA por Luis el 1/12, sin azafrán. Sistemas: `cache_casas_check.py` bien (1/12).
+
+### 2/12 · Pretil (Claude): la Pastelería Dany de la Calle Real (`real_18`, elemento 25)
+
+- Luis: «Si, vamos con 18, la pastelería Andy (que llamaremos pastelería Dany)». `godot/scripts/real_dany.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia `real_18` por
+  `["obra"]` (la línea vieja, con sus plantas «lado» de Colón, en las notas compartidas: `real_18_antes_de_pretil.md`).
+  Hace las dos fachadas de la L: Calle Real y Calle de Colón (su propio marco, `_colon()`). Enganchada en `world.gd`
+  (`real_dany`, después de `real_marcos`: toma su alero) y en `selftest.gd` (`--realdany`).
+- Horario mío en `HOURS` (L-S 9-14 y 17-20:30, D 9-14:30), `open_at` empieza por `golismeo()`.
+- Dos «maceton» variante 2 delante (pedida a Sistemas: maceta blanca con arbolito).
+- Pruebas: `realdany` 3 de 3, `zfight` 0,24 m². Fotos: `guion/fotos/calle_real/dany.jpg`.
+- APROBADA por Luis el 2/12: horario aceptado, sin azafrán, va en la Agenda (línea de `comunidad.gd` pedida a Sistemas).
+  Para Sistemas: `cache_casas_check.py`.
+
+### 2/12 · Pretil (Claude): la torre de ladrillo de la esquina de la Calle Real con Colón (`real_20`, elemento 26)
+
+- `godot/scripts/real_torre.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia `real_20` por `["obra"]` (la línea
+  vieja en las notas compartidas, `real_20_antes_de_pretil.md`). Hace sus dos fachadas (Calle de Colón en su propio
+  marco, `_colon()`) y el remate plano. Enganchada en `world.gd` (`real_torre`, después de `real_dany`: mira su alero)
+  y en `selftest.gd` (`--realtorre`).
+- Una farola más en `farola_calle.gd` (`real_20`, 4,7 m); en `world.extra_props` la señal («sign» 3, dirección prohibida) y una jardinera
+  («maceton» 0).
+- Pruebas: `realtorre` 3 de 3, `farolas` bien, `zfight` 0 m². Fotos: `guion/fotos/calle_real/torre.jpg`.
+- APROBADA por Luis el 2/12, sin azafrán. Caché bien (Sistemas).
+
+### 2/12 · Pretil (Claude): la casa vieja de la Calle del Salvador (`salvador_3`, elemento 27)
+
+- Empieza el tramo peatonal de la Calle del Salvador (Luis: «hacer su parte peatonal también»).
+- `godot/scripts/salv_vieja.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia `salvador_3` por `["obra"]` (la
+  línea vieja en las notas compartidas, `salvador_3_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_vieja`,
+  después de `real_torre`) y en `selftest.gd` (`--salvvieja`).
+- Una farola más en `farola_calle.gd` (`salvador_3`, 3,9 m); en `world.extra_props` una maceta («maceton» 0).
+- Pruebas: `salvvieja` 3 de 3, `zfight` 0 m² exactos. Fotos: `guion/fotos/calle_real/salvador_vieja.jpg`.
+- APROBADA por Luis el 2/12, sin azafrán; caché OK (Sistemas).
+
+### 2/12 · Pretil (Claude): el solar tapiado de la Calle del Salvador, «VIVA LOS KINTOS» (elemento 28)
+
+- `godot/scripts/salv_solar.gd` (obra.gd), sin casa del mapa ni horneado: `world.salv_solar` entre `salvador_10` y
+  `salvador_6` (después de `salv_vieja`); `selftest.gd`: `--salvsolar` y cuatro líneas en `_real_esquina_checks`
+  (el azafrán escondido de la esquina queda dentro del solar: se entra por el postigo, que está entornado).
+- Pruebas: `salvsolar` 2 de 2, `realesquina` 6 de 6, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_solar.jpg`.
+- APROBADO por Luis el 2/12: postigo entornado. Después, a petición suya, el corral cerrado por sus cuatro lados con
+  tapia (`_corral()`): `salvsolar` 3 de 3, `realesquina` 6 de 6, `zfight` 0 m².
+
 ## Cómo mantener el registro
 
 Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio, los archivos principales, la prueba ejecutada y su resultado, y cualquier decisión o pendiente que Claude necesite conocer. Si el comportamiento cambia de cara al jugador, incluir cómo reproducirlo en el juego. Indicar las comprobaciones que queden pendientes y anotar el hash si se crea un commit.
@@ -5779,6 +5895,169 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - Dos horneados más (mapa 1bd34c1a); fuera de `fpc_*` lo mismo de antes. Pruebas: casas OK por grupos; `cache_casas_check.py` OK a la tercera (la primera, -0,0 en `_hx0`; la segunda, `medidor.gd` de Sistemas a medio editar). Huellas: mallas 3404 / 1292686996, casas 3921 / 671988370.
 - Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### La Calle de Úrsula Mayorga, acera norte: 12 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../ursula2/write.py`, de Street View 2024, el Catastro y la ortofoto del IGN. El 30/11 se dio la calle por entera, pero solo se hizo la acera sur: la fila del norte seguía genérica.
+
+- **Una parcela para toda la fila (3799101, 19 propiedades, 97 piezas).** `house_of` da cada pieza a la PRIMERA entrada cuyo frente queda a menos de `reach`; en una fila seguida la casa de al lado toca el extremo de tu frente (distancia 0), así que una entrada por casa se robarían las piezas. Por eso:
+  - **Tramos** `ur2_a`…`ur2_f`: uno por cada tramo seguido en la calle (16 m), `floors` 1, `reach` 1,8 (la franja de una planta y el cuerpo de dos plantas de justo detrás). Cada casa es un `paño` de su color.
+  - **Patios** `ur2_r0`…`ur2_r5`: los entrantes de 5,2 m entre tramos, con las cocheras 5,5 m atrás, `reach` 0,3, escritos DESPUÉS de los tramos. `ur2_r0` con `floors` 2, para no coger la pieza 48 (el anexo de una planta de la esquina).
+  - Las habitaciones de atrás (piezas a más de 1,8 m del frente) y el 49 del extremo este siguen genéricas.
+- **Tramo:** cuerpo bajo (ventanal con reja y persiana, `teja` a 2,9 m), la parte de dos plantas (ventana), el porche bajo la planta de arriba (`gar k=void`), otro cuerpo bajo. Altura 6,0.
+- **Comprobado:** prueba en seco del reparto (`scratchpad/urs2/dry.py`) y las piezas horneadas sobre la ortofoto (`baked.py`). Veterinario, sorpasso y aceras iguales; ninguna otra casa cambia. Prueba `casas solo=ur2_`: CASAS OK, 0 fallos. Hojas `guion/fotos/tanda34/ur2_1` y `ur2_2`.
+
+### La Bajada del Florido, punta este: 4 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../bajada_florido2/write.py`, de Street View 2024, el Catastro y la ortofoto del IGN.
+
+- **Sur:** `bf2_39` (rc 3693002) y `bf2_41` (rc 3693001), `floors` 1 y `reach` 3: las partes de una planta de Florido 39 y 41 a la Bajada (sus cuerpos de dos plantas son `flo_39` y `flo_41`).
+- **Norte:** `bf2_14` (3694311, dos plantas de ladrillo rojo) en la línea de `bfl_16`, con `clear` 1,2; `bf2_12` (3694310), tapia crema sobre zócalo granate: un solo frente recto hasta la esquina del Florido con `"fill": [[0.3, 12.57, 3.3]]` (sus dos piezas del Catastro, con un hueco entre ellas y la del este metida, daban dos fachadas; corrección del usuario).
+- **Pendiente:** la casa baja al este de la fachada de Colón de `real_18` (aviso de Pretil, 2/12): no hay Street View de 2024 en ese tramo de Colón.
+- **Horneado y pruebas:** veterinario, sorpasso y aceras iguales; ninguna otra casa cambia. Prueba `casas solo=bf2_`: CASAS OK (4 de 4, 91 s; repetida tras oscurecer el zócalo granate). Hoja `guion/fotos/tanda34/bf2_1`.
+
+### La Calle de Covadonga, lo que quedaba del lado sur: 5 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../covadonga2/write.py`, de Street View 2024/2025, el Catastro y la ortofoto del IGN.
+
+- **Constitución 100:** `cvd_1b` (rc 4395201, `floors` 1, `reach` 3), sus partes de una planta en Covadonga, al este de la casa de la esquina; la barandilla de la azotea no sale.
+- **Reyes Católicos 3 (4395203):** `cvd_3w` (`floors` 2) la parte de dos plantas; `cvd_3b` (sin Catastro) el muro de ladrillo nuevo; `cvd_3` (`floors` 1, `reach` 1) la nave larga, cuyo frente es la tapia ciega con caballete de teja, y la fachada vieja de su punta oeste; `cvd_3x` (`reach` 2, va detrás de `cvd_3`) la misma tapia en sus dos piezas de la curva. Las de dentro de la parcela siguen genéricas.
+- **Horneado y pruebas:** `cov_6` solo cambia marcas de medianera; veterinario, sorpasso y aceras iguales. Prueba `casas solo=cvd_`: CASAS OK (4 de 4, 84 s). Hoja `guion/fotos/tanda34/cvd_1`.
+
+### Bajada del Rollo y traseras del Florido: 10 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../bajada_rollo/write.py`, de Street View 2024/2026, el Catastro y la ortofoto del IGN.
+
+- **El 4 de la Bajada del Rollo, derribado:** `brl_4v` (rc 3692302, `floors` 1) toma todas sus piezas y su `porch` `[-20, 35, 40]` las corta enteras (en `bake_godot.py` el porch se resta al asignar la pieza y `fill` se añade después): solo queda la franja `fill` de 0,6 m de la valla, con `"grow": 0`. `brl_4f`, la valla del Florido (sin Catastro) en la línea de `flo_22` y `flo_br6`. El costado norte de `flo_br6` (aprobada) deja de ser medianera y se dibuja.
+- **Bajada del Rollo:** `brl_22`, la tira de una planta del 22 (la barandilla de la azotea y el piñón alto del extremo sur no salen); `brl_6`, la casa parda de dos plantas.
+- **Florido (traseras):** `brl_f16`, `brl_f8`, `brl_f6a`, `brl_f4a` en las piezas de una planta junto a la calle (`reach` 3, las de dentro siguen genéricas); `brl_f10`, la nave gris del hueco sin Catastro entre el 16 y el 20 (3 m de fondo). Las fachadas de Street View caen 1–2 m corridas respecto a las parcelas (las marcas de mark.py); cada casa va en su parcela.
+- **Monjas:** `brl_m28`, la casa de 2006.
+- **Horneado y pruebas:** veterinario, sorpasso y aceras iguales. Prueba `casas solo=brl_`: CASAS OK (4 de 4, 122 s). Hojas `guion/fotos/tanda34/brl_1` y `brl_2`.
+
+### La Calle del Callejón Pando, lo que quedaba: 6 entradas (2/12, Claude · Texturas; APROBADA 2/12)
+
+Escrita con `side-session-notes/.../calle_pando/write.py`, de Street View de octubre de 2019 (lo más nuevo en el Callejón) y el Catastro.
+
+- **Parcelas pasantes de la Cruz:** `pnd_13` (4490006) y `pnd_17` (4490007), sin entrada hasta ahora; dan de frente al Callejón (a la Cruz solo asoman unos metros por dentro de la manzana, sin fachada).
+- **Traseras de la Cruz:** `pnd_c7` (el cuerpo de una planta del 7, con `reach` 3), `pnd_c29` (las piezas de dos plantas del 29: `cruz_29` toma solo las de tres), `pnd_c31` y `pnd_c35` (las de una planta: `cruz_31` y `cruz_35` toman las de dos; el 35 se ve de dos plantas en la foto y lleva 6,2 m).
+- **La tapia del 33** (el usuario, 2/12: «Aquí falta un muro de ladrillo»): `pnd_t33`, tapia suelta de ladrillo rojo de 2,3 m entre la trasera del 35 y la del 31, donde el Catastro no tiene edificio (`calle_pando/write2.py`, horneado aparte, prueba OK, hoja `pnd_2`).
+- **Sin tocar:** el centro de salud (4590037, hecho a mano), la Casa de la Cultura y su arco, el resto de la trasera del 7 (es de `cruz_7`, que la dibuja con sus ventanas).
+- **Horneado y pruebas:** veterinario, sorpasso y aceras iguales; `cruz_29` (aprobada) cambia su base de −1,38 a −1,36. Prueba `casas solo=pnd_` OK. Hoja `guion/fotos/tanda34/pnd_1`.
+
+### La Calle de los Ángeles, sus restos: 9 entradas (1/12, Claude · Texturas; APROBADA 1/12)
+
+Escrita con `side-session-notes/.../calle_angeles4/write.py`, de Street View 2024, las fotos del Catastro y la ortofoto del IGN.
+
+- **18, 20, 22 (lado oeste):** `ang4_22` ladrillo naranja, dos ventanas tapiadas con revoco gris, el portón verde y dos huecos oscuros arriba; `ang4_20` crema sobre azulejo naranja, puerta en un recerco grande de piedra parda moteada, dos rejas, puerta con cortina blanca, tres ventanas con barandilla verde, líneas blancas y esquinas dentadas; `ang4_18` la misma crema sobre azulejo gris, puerta verde, puerta blanca, reja y dos ventanas con persiana parda.
+- **27 (lado este):** `ang4_27`, chalé de ladrillo pardo de 2007 con recercos blancos, aleros hondos y terraza arriba; `ang4_27v`, su valla en la acera (22 m, sin Catastro): murete de hormigón manchado, malla con cañizo (y malla verde al norte), cancela parda, una puerta y el armario de contadores.
+- **26 A, B, C:** el Catastro dibuja la hilera 4–5 m más atrás de lo que enseñan la ortofoto (tejados) y Street View (un patio de 2 m hasta la acera). Sus frentes van en una sola línea paralela a la calle a 8 m de su eje, cada casa su tramo (`calle_angeles4/fix26.py`), con `"fill": [[0, largo, 5.8]]` (el horneado solo crece hasta 3 m: `FRONT_REACH`). Escalonados como en el Catastro, el horneado daba por medianera todo el costado del 26 A y no dibujaba el trozo que asomaba: una rendija de lado a lado. Blancas sobre zócalo de ladrillo claro, recercos de ladrillo, reja y puerta abajo, dos ventanas con persiana arriba, bajantes pardas. `ang4_26v`: el murete de los tres patios en la acera, de una pieza (tres trozos de 2,8 m quedaban por debajo de los 5 m² del horneado y se caían), con las cancelas pintadas (la del 26 A, roja).
+- **Horneado y pruebas:** veterinario, sorpasso y aceras iguales. Prueba `casas solo=ang4_` OK (y `solo=ang4_26` tras enderezar la hilera). Hojas `guion/fotos/tanda34/ang4_1`, `ang4_2`.
+
+### Avenida de la Constitución, tramo norte: 24 entradas (1/12, Claude · Texturas; APROBADA 1/12)
+
+Escritas con `side-session-notes/.../calle_constitucion_norte/write.py` (frentes de `scratchpad/con/calles_dry.json`), de Street View 2024.
+
+- **Fuera:** 146 y 148 (dentro del marco de `coop.gd`; el horneado ya las quita) y 125 (la nave verde: `WALL_CUTS` de `bake_godot.py` corta su pared en (32.2, -1009.9), el arreglo de Pretil aprobado el 28/11; si se describe, la parte deja de ser genérica y el horno se para). Para hacerla haría falta pasar ese corte a un `cuts` en su entrada, con Pretil.
+- **Partidas por plantas:** el horno da cada parte a la primera entrada que acepta sus plantas (`floors`/`only` son número de plantas, no de parte). `cons_142h` (dos plantas) va antes que `cons_142` (una, `reach` 5, el trozo norte) y `cons_142s` (una, el sur); `cons_140h` antes que `cons_140`. Las tapias de los patios son tapias sueltas (`cons_142t` con su portón, `cons_140t`).
+- **Piezas:** `cons_140t` y `cons_133d` se quedaban por debajo de 12 piezas; llevan pilares y montantes.
+- **Hojas:** `guion/fotos/tanda34/cons_1..4`.
+
+### La Calle de Garcilaso de la Vega: 13 entradas y la calle movida (1/12, Claude · Texturas; APROBADA 1/12)
+
+Escrita con `side-session-notes/.../calle_garcilaso/write.py`, de Street View 2024 y el Catastro (que la llama «Las Ciencias»).
+
+- **La calle:** el tramo entre el otro tramo de Garcilaso (nodo 1324) y la Calle de los Ángeles (nodo 1500) iba 2,4 m (oeste) a 4,3 m (este) hacia el sur del medio entre fachadas; las del sur quedaban a 0,2–2,5 m del eje, dentro de la calzada. RESHAPE en `tools/bake_godot.py`: sus dos extremos se deslizan hacia el noreste por las calles de las que son puntos (los otros tramos no cambian de trazado). Ahora todas las fachadas quedan fuera (la más justa, el 1 y el 105, a 0,24 m del borde).
+- **`dpc_x14` (aprobada):** con la calle movida, la calzada ya no le recorta la planta del Catastro: gana 24 m² hacia Garcilaso.
+- **`dpc_x14`, corregida:** Corrección del usuario («La de la esquina no se supone que es blanca?»): `dpc_x14` no da su fachada a Don Pedro: es una hilera de cuatro casas (el 12 blanco, el 10 blanco con remates azules, el 8 crema, el 6 melocotón) que da al otro tramo de Garcilaso, con escaleras, recercos y pilastras de ladrillo y cocheras medio enterradas; su testero a Don Pedro es blanco sobre plaqueta, con los armarios de contadores y el balcón largo (líneas `lado`). Frente movido en calles.json al muro de 25,75 m del Catastro; tercer horneado: solo cambia ella, planta igual; prueba `casas solo=dpc_x14` OK; hoja `gar_3`.
+- **Pares (norte):** `gar_c2`, `_c4` (la blanca, puerta con cortina y cochera oscura), `_c6`, `_c8`, `_c10`: revoco ocre, reja con copete, puerta y cochera en un recerco de piedra gris moteada, tres balcones de hierro; pilastras claras entre casas, alero de teja sobre canecillos.
+- **Impares (sur):** `gar_c1`, `_c3`, `_c5` (cortina en la puerta), `_c7`, `_c9`, `_c11` (cochera seccional blanca): cochera, puerta y reja; balcón, ventanuco y balcón.
+- **El otro tramo:** `gar_105`, dos casas en espejo, blanca y salmón con recercos salmón, tres plantas sobre cocheras medio enterradas, escaleras, balcones (uno con malla verde); `gar_611`, hilera de cinco iguales en blanca, piedra parda, naranja, blanca y salmón (solo su pieza de tres plantas; las de una siguen genéricas).
+- **Horneado y pruebas:** Prueba `casas solo=gar_,dpc_x14`: CASAS OK (0 fallos), 111 s. Hojas `guion/fotos/tanda34/gar_1`, `gar_2`.
+
+### El Camino de Toledo, cuarta tanda: 10 entradas y 12 más (1/12, Claude · Texturas; APROBADA 1/12)
+
+Escrita con `side-session-notes/.../calle_ctol4/write.py`.
+
+- **Casas pasantes:** el 54 (rc 3696304) y el 58 (rc 3696301) tienen fachada a San Blas / Cipreses y otra al Camino de Toledo. `house_of` daba todas sus piezas de una planta a `sblas_t54` y `cip_t58` (aprobadas), así que el Camino veía su fachada de la otra calle. Ahora `sblas_t54` lleva `reach` 10 y `cip_t58` `reach` 8 (solo su lado), y `ctol_54` (`reach` 8) y `ctol_58` (`reach` 5) toman las piezas del Camino. El 50 (rc 3696307): su parte baja del Camino era genérica; `ctol_50` con `only` 1 y `reach` 8 (la pieza de dentro sin calle sigue genérica).
+  - `ctol_50`: revoco tostado en sillares pálidos, rejas a los lados de una puerta de madera (en la foto, el tejado medio hundido y vallas de obra).
+  - `ctol_54`: salmón sobre zócalo de piedra gris, dos rejas, puerta clara con escalón, aire acondicionado.
+  - `ctol_58`: casita salmón sobre zócalo gris, reja y puerta blanca.
+- **La salida del oeste** (más allá de x −821 solo hay Street View de 2013; descritas con las fotos del Catastro y la ortofoto): `ctol_e231` cobertizo de ladrillo con puerta verde (sin foto propia), `ctol_e175` cobertizo de revoco pardo con dos rejas, `ctol_r105` casa crema con puerta en arco tras reja y balaustrada, `ctol_v106` tapia crema larga con portón oscuro bajo tejaroz y machón de ladrillo, `ctol_r104` casa de tres plantas (arcos con reja y portón de tablas abajo, recercos de piedra, galería con balcón acristalado bajo alero de canecillos), `ctol_r103` nave de ladrillo con portón claro (sin foto), `ctol_r102` tapia de ladrillo con puerta azul.
+- **Horneado y pruebas:** un horneado; nuevas las diez, `sblas_t54` y `cip_t58` con anillos distintos (pierden su lado del Camino), `sblas_t48`, `ctol_52`, `ctol_56` mismas piezas recolocadas; veterinario, sorpasso y aceras iguales. casas solo=ctol_ OK (0 fallos), con fotos. Hoja `guion/fotos/tanda34/ctol_10`.
+- **Segunda parte, tras «Faltan varias fachadas y construcciones que salen en el google maps, aunque no estuviesen ya construidas»:** el 41 y el 43 en cuatro tiras (`ctol_41`, `_41b`, `_43b`, `_43`; el Catastro solo les daba 4 m de calle cada una) y el 47 (`ctol_47`), de Street View 2024; las tapias de paneles de hormigón antes del 41 (`ctol_t39a`, `_t39b`); en el oeste, de Street View 2013 (no hay de 2024) y la ortofoto PNOA: tapia de bloques (`ctol_tb`), `ctol_e231` corregida a tapia de bloques, la nave de ladrillo con portón verde (`ctol_e3`), la casa nueva del cruce del fondo (`ctol_m1`, que en 2013 aún no estaba: su frente, la tapia de ladrillo con portón gris) y las dos tapias largas de ladrillo (`ctol_tw1`, `_tw2`). Las tapias van con `deep` 0,6: con 0,3 el horneado las simplifica y no salen. Otro horneado: solo las doce nuevas; veterinario, sorpasso y aceras iguales; casas solo=ctol_ OK. Hojas `ctol_13`, `ctol_14` y la ortofoto con letras `ctol_12`.
+
+### El Camino de Toledo, tercera tanda: 10 piezas (1/12, Claude · Texturas; APROBADA 1/12)
+
+Del 34 y el 27 hacia la salida del oeste. Las piezas siguen con `ctol_*` y se escriben con `side-session-notes/.../calle_ctol3/write.py`, de Street View 2024 y el Catastro.
+
+- **Pares (norte, del 34 hacia fuera):**
+  - `ctol_34` (2015): revoco salmón, cochera parda abajo, porche de dos arcos subiendo unos escalones, reja; tres ventanitas arriba.
+  - `ctol_34b` (2015): crema sobre mampostería, puerta con cortina entre rejas; arriba ladrillo con tres balcones.
+  - `ctol_36` (1999): tres plantas bajo un alero plano hondo, blanco abajo con puerta de madera y cochera blanca, ladrillo arriba con dos balcones corridos.
+  - `ctol_38` (1900): una planta blanca sobre zócalo rojo, ladrillo alrededor de la puerta y las rejas.
+  - `ctol_40` (1968): crema sobre zócalo salmón, recercos salmón, un balcón entre dos ventanas.
+  - `ctol_52` (1950): una planta de revoco amarillo sobre baldosa roja en rombos.
+  - `ctol_56` (1920): almacén viejo blanco con reja y portón de chapa gris, uralita, `ciego`.
+- **Impares (sur):**
+  - `ctol_27` (2005): nave de paneles de hormigón, uralita, una pintada de peña.
+  - `ctol_vp27`: el costado de Virgen de la Paloma 27, una tapia rota de tapial (con más parches: la prueba pide 12 piezas por casa).
+  - `ctol_vp29`: el costado de Virgen de la Paloma 29, almacén de ladrillo con portón verde de chapa, ventanucos con reja y un parche de revoco blanco, uralita.
+- **Sin hacer:** el 41, el 43 y el 47 (casas nuevas detrás de tapias blancas; el Catastro les da solo 3,6–4 m de frente a la calle, y la casa saldría mal puesta), y el 50 (corregido en la cuarta tanda: el 54 y el 58 no eran genéricos, salían con la fachada de San Blas y de Cipreses de sus casas pasantes; el 50 sí).
+- **Horneado y pruebas:** un horneado; solo salen las diez nuevas (veterinario, sorpasso y aceras iguales). casas solo=ctol_ OK después del arreglo de `ctol_vp27`. Hojas `guion/fotos/tanda34/ctol_8` y `ctol_9`.
+
+### La Calle de la Noria: 1 pieza (1/12, Claude · Texturas; APROBADA 1/12)
+
+Su último frente genérico: `nor_v7`, escrita con `side-session-notes/.../calle_noria/write.py`, de Street View 2024.
+
+- **`nor_v7` (1985):** el almacén de una planta de Viñas 7 (4386001VJ5648N, parte 1), 21 m a la Noria. Es una tapia larga de ladrillo rojo basto sobre zócalo de hormigón gris, sin huecos, con tejado de uralita, una pintada de peña y `ciego`.
+  - La esquina de dos plantas de la misma parcela es `vin_7` (aprobada). Esta entrada lleva `"only": 1` y no la cambia, como `sdd_sa72` con Santa Ana 72.
+- **No tocado:** MasAhorro (`masahorro.gd`), la tienda del norte de la calle.
+- **Horneado y pruebas:** un horneado; solo sale `nor_v7` (veterinario, sorpasso y aceras iguales). casas solo=nor_ OK. Hoja `guion/fotos/tanda34/nor_1`.
+
+### El Extrarradio Valdezarza: 8 piezas (1/12, Claude · Texturas; APROBADA 1/12)
+
+Toda la calle era genérica; el Catastro la llama Calle Valdezarza. Piezas `vdz_*` (el prefijo `vald_` es de Valdespino), escritas con `side-session-notes/.../calle_valdezarza/write.py`, de Street View 2024. Los patios de delante, con sus tapias y cancelas, no se ponen, como en las hileras de Valdespino y las Viñas.
+
+- **Sur (pares, hilera de 1993, del oeste al este):** casas blancas y melocotón alternas, con arcos de ladrillo en ventanas y puertas, una cochera cada una y dos logias en arco con barandilla arriba.
+  - `vdz_8`: blanca, toldo de rayas, logias cerradas con revoco gris.
+  - `vdz_6`: melocotón, logias abiertas.
+  - `vdz_4`: blanca, porche cerrado en gris, logias cerradas con cristal marrón.
+  - `vdz_2`: melocotón, la punta de la hilera, con un cuerpo bajo de revoco gris.
+- **Norte (impares, 1995, del este al oeste):** blancas con zócalo rojo, arcos de ladrillo, cocheras rojas, logias con barandilla.
+  - `vdz_s12`: el costado de Camino de las Sierras 12, ciego arriba. Está 3,2 m más adelante que la hilera; así está en Street View (la hilera tiene patio delante).
+  - `vdz_3` (logias cerradas con cristal marrón), `vdz_5`, `vdz_7`.
+- **Diferente de la realidad:** el cuerpo bajo con cancela negra entre el 3 y Sierras 12 no sale.
+- **Horneado y pruebas:** un horneado; además de las ocho nuevas solo cambia `vald_7` (aprobada), en las marcas de sus lados, con los mismos contornos. Veterinario, sorpasso y aceras iguales. casas solo=vdz_ OK. Hojas `guion/fotos/tanda34/vdz_1` y `vdz_2`.
+
+### La Carretera de Madridejos a Villacañas: 5 piezas y la tapia (1/12, Claude · Texturas; APROBADA 1/12)
+
+Lo que quedaba genérico es el lado sur. Piezas `vlc_*`, escritas con `side-session-notes/.../calle_villacanas/write.py`, de Street View 2024. Todas llevan `ciego`.
+
+- **No tocado:** la almazara (`almazara.gd`), Talleres Xandro (el 12, cortado por `garage.gd`) y la gasolinera del 18 (sin edificio).
+- **Del pueblo hacia fuera:**
+  - `vlc_2` (2006): almacén de revoco gris, dos portones de chapa gris y una puertecilla con rejas.
+  - `vlc_6` (1981): nave larga de ladrillo rojo sobre zócalo gris, ventanas corridas de marco oscuro, dos portones de chapa marrón, tejado de uralita.
+  - `vlc_10` (2006): la punta de una nave de ladrillo, con un portón marrón.
+  - `vlc_16` (2012): una tienda de repuestos y ferretería: frente crema alto, cristal casi de punta a punta y el rótulo REPUESTOS Y FERRETERÍA (sin el nombre real).
+  - `vlc_rc20` (2012): Reyes Católicos 20 por su cara a la carretera: paneles de hormigón claro y escaparates con rejilla.
+- **Diferente de la realidad:**
+  - los portones del 2 salen como tablas claras;
+  - las letras del rótulo del 16 salen pequeñas.
+- **La tapia del 10** (Luis, 1/12: «Pon la tapia que falta»): `vlc_tapia`, sin rc, con `write2.py`. Blanca sobre zócalo azul, 2,6 m de alto y 10,5 m desde el 10 hacia el este, hasta antes del frente de Xandro. Lleva juntas casi invisibles y una placa: la prueba pide al menos 12 piezas por casa. Otro horneado, solo sale ella; casas solo=vlc_ OK. Hoja `guion/fotos/tanda34/vlc_2`.
+- **Horneado y pruebas:** un horneado, sin cambiar ninguna otra casa (veterinario, sorpasso y aceras iguales). casas solo=vlc_ OK, y otra vez tras corregir las ventanas del 6 y el cristal del 16 (solo cambió la descripción, sin horneado nuevo). Hoja `guion/fotos/tanda34/vlc_1`.
+
+### La Calle de Don Eduardo Sánchez: 5 piezas (1/12, Claude · Texturas; APROBADA 1/12)
+
+Toda la calle era genérica. Piezas `eds_*` (el prefijo `des_` es de la Calle del Descanso), escritas con `side-session-notes/.../calle_eduardo/write.py`, de Street View 2024 y el Catastro.
+
+- **Este (del norte al sur):**
+  - `eds_1` (2006): un almacén tras una tapia larga de ladrillo rojo bajo albardilla de teja, con una ventanita de rejas. Lleva `ciego`; su otra cara da al Carril de Vista Alegre.
+  - `eds_13` (2010): ladrillo rosa bajo canecillos, portón de pino, puerta tras cancela, ventana de rejas; arriba un balcón y dos ventanas con barandilla.
+  - `eds_15` (2009): ladrillo rosa con cornisa de dientes sobre zócalo de piedra: portón en arco, ventana en arco con reja, porche en arco con cancela baja; arriba un balcón bajo tejadillo y una galería acristalada.
+- **Oeste (del sur al norte):**
+  - `eds_18` (2005): mampostería con marcos de ladrillo rosa, portón de madera claveteado, dos balcones.
+  - `eds_16` (2006): ladrillo rosa con marcos de piedra clara, tres balcones sobre repisas de piedra.
+- **Horneado y pruebas:** un horneado, sin cambiar ninguna otra casa (veterinario, sorpasso y aceras iguales). casas solo=eds_ OK. Hoja `guion/fotos/tanda34/eds_1`.
 
 ### La Calle de Ortega y Gasset: 3 piezas (1/12, Claude · Texturas; APROBADA 1/12)
 

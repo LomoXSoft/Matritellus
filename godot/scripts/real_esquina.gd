@@ -844,6 +844,8 @@ func _torre(o: Array, back: Array, wd0: Vector2, wd1: Vector2, first: int) -> vo
 ## A saffron flower in a little pot of clay at the foot of the west side of the house, round the corner from the
 ## garage, where the Calle del Salvador does not see it (the user, 30 November 2026: "Buen sitio para el azafrán").
 ## The flower is the game's to take away; the pot stays.
+const SAFFRON_ALONG := 8.5          # (the user, 2 Dec 2026: «el azafrán oculto más centrado»: in the middle of the walled
+const SAFFRON_OFF := 4.2            # yard west of the house, salv_solar.gd; until then 6 m along and 0.4 m off its side)
 func _azafran(outline: Array) -> void:
 	home()
 	var n := outline.size()
@@ -858,7 +860,7 @@ func _azafran(outline: Array) -> void:
 	var off := Vector2(-along.y, along.x)
 	if off.dot(kf - kb) < 0.0:
 		off = -off
-	var at: Vector2 = kf + along * 6.0 + off * 0.4
+	var at: Vector2 = kf + along * SAFFRON_ALONG + off * SAFFRON_OFF
 	var g: float = ground(at.x, at.y) + 0.02
 	drum(Vector3(at.x, g, at.y), 0.1, 0.14, 0.16, 0xb0623a, 10)
 	drum(Vector3(at.x, g + 0.15, at.y), 0.12, 0.12, 0.012, 0x5a3a26, 10)

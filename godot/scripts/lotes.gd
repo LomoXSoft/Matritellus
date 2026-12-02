@@ -60,7 +60,7 @@ var stats := {}                   # (--timing) kind of material -> [meshes, tria
 ## fits, `dry` is true: the houses still make their nodes, signs and cloth, and say which materials they use, but
 ## draw no pieces (casas.gd), and each square's meshes are read when its last house is built. With none, the meshes
 ## are made as ever and written as they are made. The self-test builds the real thing (world.gd) unless told
-## `--cache-casas`; phones keep none for now (some 300 MB of their storage: to be tried on one first).
+## `--cache-casas`; phones keep it too since 1 Dec 2026 (tools/cache_casas_check.py --window --movil).
 const CACHE := "user://casas.cache"
 const CACHE_MARK := "MATRITELLUS-CASAS-1"
 const CACHE_SCRIPTS := ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_data"]
@@ -100,7 +100,9 @@ static func cache_key() -> String:
 	parts.append(str(Tex._picks))
 	if not OS.has_feature("editor"):              # (and the game's own files: a rebuilt game is another game)
 		var exe := OS.get_executable_path()
-		parts.append("%d:%d" % [FileAccess.get_modified_time(exe), FileAccess.get_modified_time(exe.get_basename() + ".pck")])
+		if exe != "" and FileAccess.file_exists(exe):
+			parts.append("%d:%d" % [FileAccess.get_modified_time(exe), FileAccess.get_modified_time(exe.get_basename() + ".pck")])
+		# (Android: no game file beside a .pck to date; the version and the compiled scripts above tell one package from another)
 	return "|".join(parts)
 
 ## before the houses are built: is there a cache for this town as it is? If not, one is begun
@@ -181,6 +183,8 @@ func _place(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int) -> voi
 		Parts._range(mi, FINE_FAR)                # (the draw distance option goes for it as for the town's other small things)
 	mi.name = "lote_%s_%s" % [cell.replace(":", "_"), str(gk).replace("@", "_")]
 	mi.rotation.y = turn
+	if packed and colour:                         # (a phone: the plain colours' pieces -- sills, bars, frames -- cast no shadow;
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the walls do. The shadows were a third of its frame)
 	world.add_child(mi)
 	made += 1
 	if str(gk).get_slice("@", 0) == "acera":           # (the houses' own pavements: nobody's figure is set down on them, MapData.sunk)
@@ -438,10 +442,13 @@ func flush(cell: String) -> void:
 			st.generate_tangents()
 			mi.mesh = st.commit()
 		else:
-			var am := ArrayMesh.new()
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
-				Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if packed and cell.begins_with("s:") else 0)
-			mi.mesh = am
+			var flags: int = Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if packed and cell.begins_with("s:") else 0
+			if packed and not (gk is String and gk == "colf"):
+				mi.mesh = _lean(arrays, flags)
+			else:
+				var am := ArrayMesh.new()
+				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+				mi.mesh = am
 		_place(cell, mi, gk, g.turn, g.v.size() / 3)
 		if _out != null:
 			_keep(cell, mi, gk, g.turn, g.v.size() / 3)
@@ -485,6 +492,20 @@ func _fine_put(e: Dictionary) -> void:
 	e["s"] = null
 	(e["mi"] as MeshInstance3D).mesh = am
 	fine_on += 1
+
+## (a phone) a square's mesh indexed -- each corner kept once for the faces that share it: some 40 % fewer corners, in
+## memory and for the graphics card to work out -- and with lighter versions of itself for far off, which the engine
+## picks by how much a step of them would show on screen (game.gd: mesh_lod_threshold). A wall square of 66 000
+## triangles has versions of 18 000, 6 500 and 2 900. (The user, 1 Dec 2026, of the phone's cuts: «Aplicalos».) Done
+## once: the cache keeps the result. Not the small pieces (colf), drawn only near: they would add half the time.
+func _lean(arrays: Array, flags: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arrays)
+	st.index()
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, null, "", flags)
+	im.generate_lods(25.0, 60.0, [])
+	return im.get_mesh()
 
 ## the camera is at `eye`: the small pieces near it onto the card, those far off let go of
 func stream(eye: Vector3, now := false) -> void:

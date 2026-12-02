@@ -94,6 +94,16 @@ const RealPalmaS = preload("res://scripts/real_palma.gd")
 const PalmaEstancoS = preload("res://scripts/palma_estanco.gd")
 const RealOcreS = preload("res://scripts/real_ocre.gd")
 const RealGradosS = preload("res://scripts/real_grados.gd")
+const RealLargoS = preload("res://scripts/real_largo.gd")
+const RealBlancaS = preload("res://scripts/real_blanca.gd")
+const RealSalvadorS = preload("res://scripts/real_salvador.gd")
+const RealCasonaS = preload("res://scripts/real_casona.gd")
+const RealCorralS = preload("res://scripts/real_corral.gd")
+const RealMarcosS = preload("res://scripts/real_marcos.gd")
+const RealDanyS = preload("res://scripts/real_dany.gd")
+const RealTorreS = preload("res://scripts/real_torre.gd")
+const SalvViejaS = preload("res://scripts/salv_vieja.gd")
+const SalvSolarS = preload("res://scripts/salv_solar.gd")
 const Detalles = preload("res://scripts/detalles.gd")
 const Toro = preload("res://scripts/toro.gd")
 const Empedrado = preload("res://scripts/empedrado.gd")
@@ -137,9 +147,14 @@ void fragment() {
 		uv.x = 0.02;                            // ...as plain skirting (the left edge of every facade is blank wall), not stretched doors
 	}
 	vec3 wall = texture(tex, uv).rgb * COLOR.rgb;
-	// each window (left or right half of a repeat, on each floor) makes up its own mind about staying up
-	vec2 pane = vec2(floor(UV.x * 2.0), floor(fl)) + UV2.y * 91.7;
-	float who = fract(sin(dot(pane, vec2(12.9898, 78.233))) * 43758.5453);
+	// each window (left or right half of a repeat, on each floor) makes up its own mind about staying up. Whole numbers
+	// only, and a hash of whole numbers: the old fract(sin(...) * 43758) turned the last bit of a number interpolated
+	// across the wall into a different answer pixel by pixel, and a window came out lit in dots (the user, 1 Dec 2026).
+	// UV2.y is put in the middle of one of 4096 steps (world.gd), so its step is the same all over the wall.
+	uvec3 k = uvec3(uint(max(floor(UV.x * 2.0), 0.0)), uint(max(floor(fl), 0.0)), uint(floor(UV2.y * 4096.0)));
+	uint hsh = (k.x * 73856093u) ^ (k.y * 19349663u) ^ (k.z * 83492791u);
+	hsh ^= hsh >> 16u; hsh *= 0x7feb352du; hsh ^= hsh >> 15u; hsh *= 0x846ca68bu; hsh ^= hsh >> 16u;
+	float who = float(hsh & 65535u) / 65535.0;
 	float lit = step(1.0 - awake, who) * texture(glass, uv).r * night;
 	vec3 lamp = mix(vec3(1.0, 0.74, 0.38), vec3(1.0, 0.86, 0.6), fract(who * 7.0));
 	ALBEDO = mix(wall, lamp * 0.4, lit * 0.85);
@@ -235,6 +250,16 @@ var real_palma                  # the corner house of the pedestrian Calle Real 
 var palma_estanco               # the tobacconist's of the Calle de la Palma: its shop front and shutters, the floors that stand out (palma_estanco.gd)
 var real_ocre                   # the old ochre house of the pedestrian Calle Real, east side, next to La Antigua Joya: a shut shop, three balconies (real_ocre.gd)
 var real_grados                 # the brick house with the porch of the pedestrian Calle Real, east side: the shops 50 Grados and Clara (real_grados.gd)
+var real_largo                  # the long new block of the pedestrian Calle Real, east side: six businesses and two portals (real_largo.gd)
+var real_blanca                 # the white house of the pedestrian Calle Real, east side (real_blanca.gd)
+var real_salvador               # the brick corner of the pedestrian Calle Real and the Salvador, east side (real_salvador.gd)
+var real_casona                 # the big old house on the north-east corner of the Calle Real and the Salvador (real_casona.gd)
+var real_corral                 # the yard walls of the Calle Real 14 A and 14 B, between the big old house and the ochre house (real_corral.gd)
+var real_marcos                 # the ochre house of the brown frames on the Calle Real, north of the yard walls (real_marcos.gd)
+var real_dany                   # the pastry shop «Pastelería Dany» on the Calle Real and the Calle de Colón (real_dany.gd)
+var real_torre                  # the brick tower on the corner of the Calle Real and the Calle de Colón (real_torre.gd)
+var salv_vieja                  # the old empty house of the pedestrian Calle del Salvador (salv_vieja.gd)
+var salv_solar                  # the walled plot of the pedestrian Calle del Salvador, «VIVA LOS KINTOS» (salv_solar.gd)
 var estacion_parque             # the park behind the bus station, between the Calle del Cristo and the Travesía del Cristo, laid by hand over the map's ground: no rebake (estacion_parque.gd)
 var camponuevo                  # the football ground north of it, "el campo nuevo", built by hand; the one you walk in is a set of its own by the green arrow at its gate (camponuevo.gd, camponuevo_dentro.gd)
 var vivero                      # the Vivero de Empresas of the Avenida de la Reina Sofía, built by hand on its house of the map; its inside a set by the green arrow (vivero.gd, vivero_dentro.gd)
@@ -263,7 +288,7 @@ func build() -> void:
 ## opens, so that the window goes on answering (and showing the studio's logo) instead of freezing until it is all up.
 func build_steps() -> Array:
 	return [["bodies", _build_begin], ["ground", _ground_timed], ["buildings", _buildings], ["houses", _houses], ["trees", _trees], ["windmill", _windmill],
-		["cooperative", _build_coop], ["plaza", _build_plaza], ["church", _build_church], ["health centre", _build_salud], ["the Petril", _build_petril], ["the old bullring", _build_toros], ["the nursery school", _build_calasanz], ["the pharmacy's row", _build_farmacia], ["the hermitage of the Caridad", _build_caridad], ["the convent of Santa Ana", _build_santaana], ["the old school", _build_colegio], ["the Tricornios' barracks", _build_cuartel], ["the people's university and the stationer's", _build_comunal], ["the Plazuela del Toledano", _build_toledano], ["Kebab Deluxe", _build_kebabdeluxe], ["the Tricornios' roundabout", _build_rotonda], ["the IES Valdeacero", _build_ies], ["the MasAhorro", _build_masahorro], ["the Noche", _build_noche], ["the bank and the copy shop", _build_bancosancho], ["the Merkocarry", _build_merkocarry], ["the post office", _build_correos], ["the fairground", _build_ferial],["the supermarket", _build_mercamona], ["the pizza house", _build_todopizza], ["the kebab house of Santa Ana", _build_teledurum], ["the grocer's at the point", _build_chinos], ["the pizzeria Toti", _build_toti], ["the corner house of the Salvador", _build_salvador2], ["the Casa Grande's block", _build_cultura], ["the hermitage of San Sebastián", _build_sebastian], ["the hermitage of San Cristóbal", _build_cristobal], ["the house of Matías Pérez", _build_matias], ["the house of the Camino de Toledo", _build_ctol20], ["the hermitage of the Cristo del Prado", _build_cristoprado], ["the old people's home of the Cristo", _build_residencia], ["the park of the Paseo del Cristo", _build_paseo], ["the Silo del Tío Anaranjao", _build_silo], ["the house you inherit", _build_casa_fuera], ["the oil mill", _build_almazara], ["the roast chicken shop", _build_asador], ["the Cafetería Rize", _build_rize], ["the dance hall of the old road", _build_cuevas], ["the Travesía del Clavel", _build_travesia], ["Seguros Sopiss", _build_sopiss], ["the dental clinic", _build_clinica], ["the white house of Santa Ana", _build_stana2], ["the house with the bay window", _build_mirador], ["the house north of the Salvador", _build_beige], ["the shop MaxiPrecio", _build_maxiprecio], ["the shop Tetoqa", _build_tetoqa], ["the shop Pisacastaña", _build_pisacastana], ["the optician Óptica Corsa", _build_optica], ["the signs at the north entrance", _build_entrada], ["the roundabout at the north entrance", _build_rotonda_norte], ["the cemetery", _build_cementerio], ["the Plaza de Jesús Requejo", _build_requejo], ["the crossroads' traffic lights", _build_cruce], ["the Colegio Público", _build_colegiopub], ["the Taller Lápiz and Dulces San Paquito", _build_lapiz], ["the Burger Pizzería Miguel Ángel", _build_miguelangel], ["the Vivero de Empresas", _build_vivero], ["the Polideportivo Municipal", _build_polideportivo], ["the football ground", _build_camponuevo], ["the bus station", _build_estacion], ["the veterinary clinic", _build_veterinario], ["the park behind the bus station", _build_estacion_parque], ["the bus station's roundabout", _build_rotonda_estacion], ["the pizzeria Los Sorpasso", _build_sorpasso], ["the water tower", _build_torre_agua], ["the bank's corner of the Calle Real", _build_real_banco], ["the way into the Calle Real", _build_real_entrada], ["the beer hall La Antigua Joya", _build_real_joya], ["the sweet shop's house of the Calle Real", _build_real_chuches], ["the bar of the Calle Real", _build_real_bar], ["the grey house of the Calle Real", _build_real_gris], ["the brick house of the Calle Real", _build_real_paso], ["the house of the glazed bays of the Calle Real", _build_real_mirador], ["the bank's corner of the Calle Real", _build_real_esquina], ["the white corner of the Calle Real", _build_real_parroquia], ["the crossing of the Calle Real with the Salvador", _build_real_cruce], ["the brick house of the Calle Real", _build_real_ladrillo], ["the drugstore Garra of the Calle Real", _build_real_garra], ["the tall house of the Calle Real", _build_real_porton], ["the corner house of the Calle Real with the Palma", _build_real_palma], ["the tobacconist's of the Calle de la Palma", _build_palma_estanco], ["the old ochre house of the Calle Real", _build_real_ocre], ["the brick house with the porch of the Calle Real", _build_real_grados], ["details", _build_details], ["dry plants", _build_matojos], ["bounds", _bounds]]
+		["cooperative", _build_coop], ["plaza", _build_plaza], ["church", _build_church], ["health centre", _build_salud], ["the Petril", _build_petril], ["the old bullring", _build_toros], ["the nursery school", _build_calasanz], ["the pharmacy's row", _build_farmacia], ["the hermitage of the Caridad", _build_caridad], ["the convent of Santa Ana", _build_santaana], ["the old school", _build_colegio], ["the Tricornios' barracks", _build_cuartel], ["the people's university and the stationer's", _build_comunal], ["the Plazuela del Toledano", _build_toledano], ["Kebab Deluxe", _build_kebabdeluxe], ["the Tricornios' roundabout", _build_rotonda], ["the IES Valdeacero", _build_ies], ["the MasAhorro", _build_masahorro], ["the Noche", _build_noche], ["the bank and the copy shop", _build_bancosancho], ["the Merkocarry", _build_merkocarry], ["the post office", _build_correos], ["the fairground", _build_ferial],["the supermarket", _build_mercamona], ["the pizza house", _build_todopizza], ["the kebab house of Santa Ana", _build_teledurum], ["the grocer's at the point", _build_chinos], ["the pizzeria Toti", _build_toti], ["the corner house of the Salvador", _build_salvador2], ["the Casa Grande's block", _build_cultura], ["the hermitage of San Sebastián", _build_sebastian], ["the hermitage of San Cristóbal", _build_cristobal], ["the house of Matías Pérez", _build_matias], ["the house of the Camino de Toledo", _build_ctol20], ["the hermitage of the Cristo del Prado", _build_cristoprado], ["the old people's home of the Cristo", _build_residencia], ["the park of the Paseo del Cristo", _build_paseo], ["the Silo del Tío Anaranjao", _build_silo], ["the house you inherit", _build_casa_fuera], ["the oil mill", _build_almazara], ["the roast chicken shop", _build_asador], ["the Cafetería Rize", _build_rize], ["the dance hall of the old road", _build_cuevas], ["the Travesía del Clavel", _build_travesia], ["Seguros Sopiss", _build_sopiss], ["the dental clinic", _build_clinica], ["the white house of Santa Ana", _build_stana2], ["the house with the bay window", _build_mirador], ["the house north of the Salvador", _build_beige], ["the shop MaxiPrecio", _build_maxiprecio], ["the shop Tetoqa", _build_tetoqa], ["the shop Pisacastaña", _build_pisacastana], ["the optician Óptica Corsa", _build_optica], ["the signs at the north entrance", _build_entrada], ["the roundabout at the north entrance", _build_rotonda_norte], ["the cemetery", _build_cementerio], ["the Plaza de Jesús Requejo", _build_requejo], ["the crossroads' traffic lights", _build_cruce], ["the Colegio Público", _build_colegiopub], ["the Taller Lápiz and Dulces San Paquito", _build_lapiz], ["the Burger Pizzería Miguel Ángel", _build_miguelangel], ["the Vivero de Empresas", _build_vivero], ["the Polideportivo Municipal", _build_polideportivo], ["the football ground", _build_camponuevo], ["the bus station", _build_estacion], ["the veterinary clinic", _build_veterinario], ["the park behind the bus station", _build_estacion_parque], ["the bus station's roundabout", _build_rotonda_estacion], ["the pizzeria Los Sorpasso", _build_sorpasso], ["the water tower", _build_torre_agua], ["the bank's corner of the Calle Real", _build_real_banco], ["the way into the Calle Real", _build_real_entrada], ["the beer hall La Antigua Joya", _build_real_joya], ["the sweet shop's house of the Calle Real", _build_real_chuches], ["the bar of the Calle Real", _build_real_bar], ["the grey house of the Calle Real", _build_real_gris], ["the brick house of the Calle Real", _build_real_paso], ["the house of the glazed bays of the Calle Real", _build_real_mirador], ["the bank's corner of the Calle Real", _build_real_esquina], ["the white corner of the Calle Real", _build_real_parroquia], ["the crossing of the Calle Real with the Salvador", _build_real_cruce], ["the brick house of the Calle Real", _build_real_ladrillo], ["the drugstore Garra of the Calle Real", _build_real_garra], ["the tall house of the Calle Real", _build_real_porton], ["the corner house of the Calle Real with the Palma", _build_real_palma], ["the tobacconist's of the Calle de la Palma", _build_palma_estanco], ["the old ochre house of the Calle Real", _build_real_ocre], ["the brick house with the porch of the Calle Real", _build_real_grados], ["the long block of the Calle Real", _build_real_largo], ["the white house of the Calle Real", _build_real_blanca], ["the brick corner of the Salvador", _build_real_salvador], ["the big old house of the Calle Real", _build_real_casona], ["the yard walls of the Calle Real", _build_real_corral], ["the ochre house of the Calle Real", _build_real_marcos], ["the pastry shop of the Calle Real", _build_real_dany], ["the brick tower of the Calle Real", _build_real_torre], ["the old house of the Calle del Salvador", _build_salv_vieja], ["the walled plot of the Calle del Salvador", _build_salv_solar], ["details", _build_details], ["dry plants", _build_matojos], ["bounds", _bounds]]
 
 func _build_begin() -> void:
 	audit = OS.get_cmdline_user_args().has("--selftest")
@@ -643,6 +668,70 @@ func _build_real_grados() -> void:
 			real_grados = RealGradosS.new()
 			real_grados.build(self, hd)
 			return
+
+func _build_real_largo() -> void:
+	for hd in MapData.houses:        # (the long new block of the pedestrian Calle Real: real_largo.gd, on its house of the map)
+		if String(hd["id"]) == RealLargoS.HOUSE:
+			real_largo = RealLargoS.new()
+			real_largo.build(self, hd)
+			return
+
+func _build_real_blanca() -> void:
+	for hd in MapData.houses:        # (the white house of the pedestrian Calle Real: real_blanca.gd, on its house of the map)
+		if String(hd["id"]) == RealBlancaS.HOUSE:
+			real_blanca = RealBlancaS.new()
+			real_blanca.build(self, hd)
+			return
+
+func _build_real_salvador() -> void:
+	for hd in MapData.houses:        # (the brick corner of the Calle Real and the Salvador: real_salvador.gd, on its house of the map)
+		if String(hd["id"]) == RealSalvadorS.HOUSE:
+			real_salvador = RealSalvadorS.new()
+			real_salvador.build(self, hd)
+			return
+
+func _build_real_casona() -> void:
+	for hd in MapData.houses:        # (the big old house on the corner of the Calle Real and the Salvador: real_casona.gd, on its house of the map)
+		if String(hd["id"]) == RealCasonaS.HOUSE:
+			real_casona = RealCasonaS.new()
+			real_casona.build(self, hd)
+			return
+
+func _build_real_corral() -> void:
+	real_corral = RealCorralS.new()        # (the yard walls of the Calle Real between real_14 and real_16: real_corral.gd, no house of the map)
+	real_corral.build(self)
+
+func _build_real_marcos() -> void:
+	for hd in MapData.houses:        # (the ochre house of the brown frames on the Calle Real: real_marcos.gd, on its house of the map)
+		if String(hd["id"]) == RealMarcosS.HOUSE:
+			real_marcos = RealMarcosS.new()
+			real_marcos.build(self, hd)
+			return
+
+func _build_real_dany() -> void:
+	for hd in MapData.houses:        # (the pastry shop of the Calle Real: real_dany.gd, on its house of the map)
+		if String(hd["id"]) == RealDanyS.HOUSE:
+			real_dany = RealDanyS.new()
+			real_dany.build(self, hd)
+			return
+
+func _build_real_torre() -> void:
+	for hd in MapData.houses:        # (the brick tower of the Calle Real: real_torre.gd, on its house of the map)
+		if String(hd["id"]) == RealTorreS.HOUSE:
+			real_torre = RealTorreS.new()
+			real_torre.build(self, hd)
+			return
+
+func _build_salv_vieja() -> void:
+	for hd in MapData.houses:        # (the old house of the Calle del Salvador: salv_vieja.gd, on its house of the map)
+		if String(hd["id"]) == SalvViejaS.HOUSE:
+			salv_vieja = SalvViejaS.new()
+			salv_vieja.build(self, hd)
+			return
+
+func _build_salv_solar() -> void:
+	salv_solar = SalvSolarS.new()        # (the walled plot of the Calle del Salvador: salv_solar.gd, between two houses of the map)
+	salv_solar.build(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
@@ -1642,7 +1731,7 @@ func _buildings() -> void:
 							audit_walls["deep"] = gh - base; audit_walls["deep_at"] = at
 			uvs[b] = Vector2(0, floors * (top - f1) / h); uvs[b + 1] = Vector2(u1, floors * (top - f2) / h); uvs[b + 2] = Vector2(u1, 0); uvs[b + 3] = Vector2(0, 0)
 			for k in range(4):
-				norms[b + k] = n; cols[b + k] = c; uv2[b + k] = Vector2(floors, fposmod(x1 * 0.37 + z1 * 0.73, 1.0))
+				norms[b + k] = n; cols[b + k] = c; uv2[b + k] = Vector2(floors, (floorf(fposmod(x1 * 0.37 + z1 * 0.73, 1.0) * 4096.0) + 0.5) / 4096.0)
 			var q := i * 6
 			idx[q] = b; idx[q + 1] = b + 1; idx[q + 2] = b + 2; idx[q + 3] = b; idx[q + 4] = b + 2; idx[q + 5] = b + 3
 		var arr := []
@@ -1738,8 +1827,9 @@ func _buildings() -> void:
 	MapData.floors_off = lotes == null
 	if lotes != null:                               # (the last house of each square: when it is built, its square is made)
 		lotes.plan(MapData.houses)
-		# kept from one run to the next (lotes.gd): not in the self-test, which builds the real thing, nor on a phone yet
-		lotes.cache_begin(not args.has("--sin-cache-casas") and (args.has("--cache-casas") or (not audit and not OS.has_feature("mobile"))))
+		# kept from one run to the next (lotes.gd): not in the self-test, which builds the real thing; on phones too since
+		# 1 Dec 2026 (the user: «Guardar las casas en caché también en el móvil», some 30 s of each boot there)
+		lotes.cache_begin(not args.has("--sin-cache-casas") and (args.has("--cache-casas") or not audit))
 
 ## (--timing --mundo-huella) Every mesh made in code in the whole game, by where it hangs in the scene, into
 ## user://mundo_huella.txt: to tell whether a change to HOW things are built left them as they were (compare the
@@ -2130,33 +2220,57 @@ func _tree_add(x: float, z: float, k: int, s: float, ang: float) -> void:
 		"xf_t": Transform3D(Basis.from_scale(Vector3(0.28, th + 0.4, 0.28)), Vector3(x, gy + th / 2.0 - 0.2, z)),
 		"xf_l": Transform3D(rot * Basis.from_scale(cr[2]), Vector3(x, gy + cr[1], z))})
 
-## (again) the MultiMeshes all the trees are drawn with: one for the trunks, one for the crowns of each kind
+## (again) the MultiMeshes all the trees are drawn with: one for the trunks, one for the crowns of each kind. On a phone
+## (and with --mallas-movil) one of each for every TREE_CELL square, drawn no further than TREE_FAR: the town's ~4800
+## trees, out to the fields 3 km off, were some 5 ms of a mid-range phone's frame (the user, 1 Dec 2026: «Aplicalos»).
+## Each tree keeps which MultiMesh and which place in it are its trunk ("tm", "ti") and its crown ("lm", "leaf_i").
+const TREE_CELL := 128.0
+const TREE_FAR := 350.0
 func _tree_meshes() -> void:
 	for mi in _tree_mis:
 		mi.queue_free()
 	_tree_mis.clear()
-	var trunks := []
-	var leaves := [[], [], [], []]
+	var chunked := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--mallas-movil")
+	var trunks := {}                              # square -> [transform, colour] of each trunk
+	var leaves := {}                              # square -> [[...] for each kind]
 	var gone := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0.0, -50.0, 0.0))
 	for t in tree_info:
 		var k: int = t["kind"]
-		t["leaf_i"] = leaves[k].size()
-		trunks.append([gone if t["down"] else t["xf_t"], Color.WHITE])
-		leaves[k].append([gone if t["down"] else t["xf_l"], Color.WHITE])
+		var sq: Vector2i = Vector2i((t["p"] / TREE_CELL).floor()) if chunked else Vector2i.ZERO
+		if not trunks.has(sq):
+			trunks[sq] = []
+			leaves[sq] = [[], [], [], []]
+		t["sq"] = sq
+		t["ti"] = trunks[sq].size()
+		t["leaf_i"] = leaves[sq][k].size()
+		trunks[sq].append([gone if t["down"] else t["xf_t"], Color.WHITE])
+		leaves[sq][k].append([gone if t["down"] else t["xf_l"], Color.WHITE])
 	var n := get_child_count()
-	_trunk_mm = _multimesh(Parts.mesh("cyl"), Parts.mat(0x7a5536), trunks)
-	for k in range(4):
-		_leaf_mm[k] = _multimesh(Parts.mesh("cone") if k == 2 else Parts.mesh("ball"), _tmat(TREE_COL[k], "leaf", 1.6), leaves[k])
+	var mms := {}
+	for sq in trunks:
+		mms[sq] = [_multimesh(Parts.mesh("cyl"), Parts.mat(0x7a5536), trunks[sq]), [null, null, null, null]]
+		for k in range(4):
+			mms[sq][1][k] = _multimesh(Parts.mesh("cone") if k == 2 else Parts.mesh("ball"), _tmat(TREE_COL[k], "leaf", 1.6), leaves[sq][k])
 	for i in range(n, get_child_count()):
-		_tree_mis.append(get_child(i))
+		var mi := get_child(i)
+		_tree_mis.append(mi)
+		if chunked:
+			(mi as GeometryInstance3D).visibility_range_end = TREE_FAR
+			(mi as GeometryInstance3D).visibility_range_end_margin = 20.0
+	for t in tree_info:
+		t["tm"] = mms[t["sq"]][0]
+		t["lm"] = mms[t["sq"]][1][t["kind"]]
+	_trunk_mm = mms[Vector2i.ZERO][0] if mms.has(Vector2i.ZERO) and not chunked else null
+	for k in range(4):
+		_leaf_mm[k] = mms[Vector2i.ZERO][1][k] if mms.has(Vector2i.ZERO) and not chunked else null
 
 ## removes a standing tree (visual + collider) and returns its record so the caller can spawn the falling one
 func fell_tree(i: int) -> Dictionary:
 	var t: Dictionary = tree_info[i]
 	t["down"] = true
 	var gone := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(t["p"].x, -50.0, t["p"].y))
-	_trunk_mm.set_instance_transform(i, gone)
-	_leaf_mm[t["kind"]].set_instance_transform(t["leaf_i"], gone)
+	(t["tm"] as MultiMesh).set_instance_transform(int(t["ti"]), gone)
+	(t["lm"] as MultiMesh).set_instance_transform(int(t["leaf_i"]), gone)
 	t["shape"].set_deferred("disabled", true)
 	return t
 
@@ -2166,8 +2280,8 @@ func unfell_tree(i: int) -> void:
 	if not t["down"]:
 		return
 	t["down"] = false
-	_trunk_mm.set_instance_transform(i, t["xf_t"])
-	_leaf_mm[t["kind"]].set_instance_transform(t["leaf_i"], t["xf_l"])
+	(t["tm"] as MultiMesh).set_instance_transform(int(t["ti"]), t["xf_t"])
+	(t["lm"] as MultiMesh).set_instance_transform(int(t["leaf_i"]), t["xf_l"])
 	t["shape"].set_deferred("disabled", false)
 
 # ---------------- the windmill ----------------

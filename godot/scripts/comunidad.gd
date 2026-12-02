@@ -64,6 +64,8 @@ const PLACES := [
 	["real_joya", "La Antigua Joya", "La Antigua Joya"],
 	["real_bar", "La Bondiguilla", "La Bondiguilla"],
 	["real_chuches", "La Barruda, Mercería Juanete y Fotos Aguilar", "La Barruda, Mercería Juanete and Fotos Aguilar"],
+	["real_salvador", "Chuches de la esquina", "The corner sweet shop"],      # (the barber's and sweet shop on the Salvador's corner: the user's name, 1 Dec 2026)
+	["real_dany", "Pastelería Dany", "Dany’s pastry shop"],      # (real_18, Pretil's real_dany.gd: approved by the user, 2 Dec 2026)
 	["real_paso", "El Hato", "El Hato"],                       # (the draper's under the brick house; approved 30 Nov 2026)
 	["real_mirador", "Seguros Santamaría", "Seguros Santamaría"],      # (the insurance office of the glazed bays: the user's name, 30 Nov 2026)
 	["real_esquina", "BBUVA y Frutos Secos", "BBUVA and Frutos Secos"],      # (the bank on the Salvador's corner and the little shop beside it: the user's names, 30 Nov 2026)

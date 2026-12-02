@@ -116,6 +116,12 @@ llenarse. (Lo va contando Luis; los negocios llevan nombre cambiado, como todos.
   críos (los muertos bajo el arenero, el esqueleto de la reja), dos de mayores (allí se enterraba; el abuelo bajo la clase
   de los de seis años) y una de vecinos (los huesos a capazos en las obras), en `generic_kid`, `generic_old` y `generic`.
 
+- **Los Kintos** (Luis, 2-12-2026): los **kintos** (o quintos) son la generación que cumple 18 años ese año; quien
+  nació en 2000 fue kinto en 2018. Viene de la **quinta**, la gente de una misma edad: «Ese es de mi quinta», «Felipe
+  es de tu quinta, ¿no?» (se oye mucho). Las pintadas de «VIVA LOS KINTOS» con el año salen por las tapias: en el juego,
+  la del solar tapiado de la Calle del Salvador, con «1990» al lado (`salv_solar.gd`). Da para que los vecinos se
+  pregunten de qué quinta son, y para los mayores acordándose de su año de kintos.
+
 - **Gentilicios** (Luis, 23-11-2026):
 
   | Pueblo | Formal | De andar por casa | Burlón |

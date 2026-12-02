@@ -524,6 +524,23 @@ const TX := {
 	"k_map": {"es": "Mapa", "en": "Map"},
 	"k_inventory": {"es": "Mochila / Inventario", "en": "Bag / Inventory"},
 	"k_pause": {"es": "Pausa", "en": "Pause"},
+	"tch_ok": {"es": "Aceptar", "en": "OK"},
+	"tch_back": {"es": "Volver", "en": "Back"},
+	"tch_go_on": {"es": "Seguir", "en": "Go on"},
+	"tch_select": {"es": "Seleccionar", "en": "Select"},
+	"tch_close": {"es": "Cerrar", "en": "Close"},
+	"tch_accel": {"es": "Acelerar", "en": "Accelerate"},
+	"tch_brake": {"es": "Freno", "en": "Brake"},
+	"tch_reverse": {"es": "Atrás", "en": "Reverse"},
+	"tch_get_out": {"es": "Bajar", "en": "Get out"},
+	"tch_horn": {"es": "Claxon", "en": "Horn"},
+	"tch_turbo": {"es": "Turbo", "en": "Turbo"},
+	"tch_pilot": {"es": "Piloto", "en": "Autopilot"},
+	"tch_camera": {"es": "Cámara", "en": "Camera"},
+	"tch_radio": {"es": "Radio", "en": "Radio"},
+	"tch_jump": {"es": "Saltar", "en": "Jump"},
+	"tch_bag": {"es": "Mochila", "en": "Bag"},
+	"tch_map": {"es": "Mapa", "en": "Map"},
 	"k_reset": {"es": "Dejarlo como venía", "en": "Restore defaults"},
 	"k_pad": {"es": "Mando: palanca izq. moverse · palanca dcha. cámara · RT/LT acelerar y frenar · A hablar/subir · X golpe · B saltar / freno de mano · RB correr · cruceta dcha. radio · Start pausa · Back mapa",
 		"en": "Gamepad: left stick move · right stick camera · RT/LT accelerate and brake · A talk/get in · X hit · B jump / handbrake · RB run · d-pad right radio · Start pause · Back map"},
@@ -1761,7 +1778,19 @@ const TX := {
 	"obj_home": {"es": "Vuelve a tu casa, la de la difunta, en el extrarradio.", "en": "Go back to your house — the late great-aunt’s — on the edge of town."},
 	"obj_sleep": {"es": "A la cama, que mañana hay faena.", "en": "Bedtime. Tomorrow there’s work to do."},
 	"obj_chavisca": {"es": "Modo Golismeo: date un garbeo por el pueblo y charla con quien quieras.", "en": "Golismeo mode: wander round the town and chat with whoever you like."},
+	"obj_espera": {"es": "Estate al teléfono, que te van a llamar. Mientras, mira el mapa o la Agenda: hay más gente en el pueblo que te necesita.", "en": "Keep an ear on the phone: someone’s about to ring. Meanwhile, check the map or the Agenda: more people in town need you."},      # (the story waiting for its next call: game.gd _story_waits)
 	"obj_free": {"es": "Hay más gente en el pueblo que te necesita. Mira el mapa o la Agenda, o date un garbeo.", "en": "More people in town need you. Check the map or the Agenda, or just go for a wander."},
+	"reg_herencia": {"es": "Hacienda somos todos", "en": "We’re All the Taxman"},      # (the missions' register: data/misiones.json)
+	"reg_vizum": {"es": "A falta de pan...", "en": "Beggars Can’t Be Choosers"},      # (the missions' register: data/misiones.json)
+	"reg_cacas": {"es": "Las mierdas de perro", "en": "The dog muck"},      # (the missions' register: data/misiones.json)
+	"reg_recress_juegos": {"es": "Las máquinas del Recress", "en": "The Recress machines"},      # (the missions' register: data/misiones.json)
+	"reg_carreras": {"es": "Las Carreras Callejeras", "en": "The Street Races"},      # (the missions' register: data/misiones.json)
+	"reg_ropa": {"es": "Las tiendas de ropa", "en": "The clothes shops"},      # (the missions' register: data/misiones.json)
+	"reg_venta_azafran": {"es": "Vender azafrán", "en": "Selling saffron"},      # (the missions' register: data/misiones.json)
+	"reg_pitillos": {"es": "Los pitillos", "en": "The fags"},      # (the missions' register: data/misiones.json)
+	"reg_cartas": {"es": "Cartas desde Correa", "en": "Letters from Correa"},      # (the missions' register: data/misiones.json)
+	"reg_gacha": {"es": "Las máquinas de bolas", "en": "The gumball machines"},      # (the missions' register: data/misiones.json)
+	"reg_javi": {"es": "Los pollos de Javi", "en": "Javi’s chickens"},      # (the missions' register: data/misiones.json)
 
 	# ---------- hud bits ----------
 	"saffron": {"es": "Azafrán", "en": "Saffron"},

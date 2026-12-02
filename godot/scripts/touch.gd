@@ -85,13 +85,12 @@ func blocks_tap(p: Vector2) -> bool:
 	return _on_button(p) or (_dpad_mode() and p.distance_to(_dpad_centre()) <= DPAD_HIT_R)
 
 func _wanted() -> Array:
-	var es: bool = Loc.lang == "es"
 	var g = _game()
 	if g == null or g.get("phase") == null:
 		return []
 	var menu = _active_menu(g)
 	if menu != null:
-		return [["Aceptar" if es else "OK", "m_accept", "big"], ["Volver" if es else "Back", "m_back", ""]]
+		return [[Loc.t("tch_ok"), "m_accept", "big"], [Loc.t("tch_back"), "m_back", ""]]
 	if not g.get("_booted"):
 		return []                                 # the loading screen: nothing to press yet
 	var phase: String = g.phase
@@ -101,14 +100,14 @@ func _wanted() -> Array:
 			# a tap anywhere still skips the logo: intro.gd)
 			return []
 		"ending":
-			return [["Seguir" if es else "Go on", "m_accept", "big"]]
+			return [[Loc.t("tch_go_on"), "m_accept", "big"]]
 		"creator", "armario":
 			# none of ours: the creator's panel has its own buttons (Siguiente on Lustre; Volver and Así me quedo on
 			# Pintas: hud.gd), and a finger presses them. One of ours over the same spot took a single tap twice.
 			# The wardrobe at home is the same panel (hud.show_wardrobe), with Volver and Me lo pongo.
 			return []
 		"prologue", "flyover", "cutscene", "failed", "end":
-			return [["Seguir" if es else "Go on", "interact", "big"]]
+			return [[Loc.t("tch_go_on"), "interact", "big"]]
 		"rally":
 			return g.rally.touch_buttons()
 		"boxing":
@@ -130,35 +129,35 @@ func _wanted() -> Array:
 		# the big map: a finger takes a row of the list, or the stick on the left goes up and down it and Seleccionar
 		# takes the one picked (the user, 28 Nov 2026: «En android no se puede seleccionar misión activa en el mapa. No
 		# hay botón de seleccionar»)
-		return [["Seleccionar" if es else "Select", "m_accept", "big"], ["Cerrar" if es else "Close", "map", "top"]]
+		return [[Loc.t("tch_select"), "m_accept", "big"], [Loc.t("tch_close"), "map", "top"]]
 	if g.get("_ask") != null or (g.get("cartas") != null and g.cartas.writing) or (g.get("padron") != null and g.padron.active):
 		return []                                 # answering somebody: a finger takes an answer in the bubble itself (game.gd ask)
 	if g.get("dlg") != null:
-		return [["Seguir" if es else "Go on", "interact", "big"]]
+		return [[Loc.t("tch_go_on"), "interact", "big"]]
 	var out: Array = []
 	var prompt: String = _prompt_words(g)
 	if g.get("in_car") != null:
 		# At the wheel (the user, 14 November 2026): a pedal to go, the big one; the other a brake that, once the car has
 		# stopped, is reverse (the game's own "back" does just that: it says which it is now); and the stick only steers.
 		var c = g.in_car
-		out.append(["Acelerar" if es else "Accelerate", "forward", "big"])
+		out.append([Loc.t("tch_accel"), "forward", "big"])
 		var moving_on: bool = c.forward_speed() > 0.8
-		out.append([("Freno" if es else "Brake") if moving_on else ("Atrás" if es else "Reverse"), "back", ""])
-		out.append([prompt if prompt != "" else ("Bajar" if es else "Get out"), "interact", ""])
-		out.append(["Claxon" if es else "Horn", "horn", ""])
+		out.append([(Loc.t("tch_brake")) if moving_on else (Loc.t("tch_reverse")), "back", ""])
+		out.append([prompt if prompt != "" else (Loc.t("tch_get_out")), "interact", ""])
+		out.append([Loc.t("tch_horn"), "horn", ""])
 		if c.spec.has("turbo"):
-			out.append(["Turbo", "run", ""])
+			out.append([Loc.t("tch_turbo"), "run", ""])
 		elif g.has_method("_has_autopilot") and g._has_autopilot(c):
-			out.append(["Piloto" if es else "Autopilot", "run", ""])
-		out.append(["Cámara" if es else "Camera", "cam_mode", "top"])
-		out.append(["Radio", "radio", "top"])
+			out.append([Loc.t("tch_pilot"), "run", ""])
+		out.append([Loc.t("tch_camera"), "cam_mode", "top"])
+		out.append([Loc.t("tch_radio"), "radio", "top"])
 	else:
 		if prompt != "":
 			out.append([prompt, "interact", "big"])
-		out.append(["Saltar" if es else "Jump", "handbrake", ""])
+		out.append([Loc.t("tch_jump"), "handbrake", ""])
 		out.append([Loc.t("motin_hit"), "punch", ""])
-		out.append(["Mochila" if es else "Bag", "inventory", "top"])
-	out.append(["Mapa" if es else "Map", "map", "top"])
+		out.append([Loc.t("tch_bag"), "inventory", "top"])
+	out.append([Loc.t("tch_map"), "map", "top"])
 	out.append(["II", "pause", "top"])
 	return out
 
@@ -304,6 +303,26 @@ func is_gas_locked() -> bool:
 	return _gas_lock
 
 # ---------------- pressing ----------------
+## Android's Back (the gesture, or the key) no longer quits the game (project.godot quit_on_go_back=false; the user,
+## 1 Dec 2026: «Que Atrás abra la pausa en vez de cerrar el juego»): it is an Escape, as on the PC, which opens the
+## pause in town, closes the map and goes back a step in a menu. (The Escape counts as a keyboard: the pad's names
+## come back right after it, as a finger on the screen is named as a pad.)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+
+func go_back() -> void:
+	for down in [true, false]:
+		var k := InputEventKey.new()
+		k.keycode = KEY_ESCAPE
+		k.physical_keycode = KEY_ESCAPE
+		k.pressed = down
+		Input.parse_input_event(k)
+	await get_tree().process_frame
+	if on and not Controls.pad:
+		Controls.pad = true
+		Controls.device_changed.emit()
+
 func _send(action: String, down: bool) -> void:
 	if action == "":
 		return

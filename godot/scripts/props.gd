@@ -129,12 +129,14 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 			size = Vector3(0.3, 2.6, 0.3)
 			b.mass = 15.0
 			b.add_child(Parts.part("cyl", 0x9aa0a6, Vector3(0, 1.2, 0), Vector3(0.045, 2.4, 0.045)))
-			var face: int = [0xd23b2e, 0xf4f4f0, 0x2f6bff][variant]
-			var rim: int = [0xf4f4f0, 0xd23b2e, 0xd23b2e][variant]
-			for layer in [[rim, 0.36, 0.0], [face, 0.28, 0.02]]:
+			var face: int = [0xd23b2e, 0xf4f4f0, 0x2f6bff, 0xd23b2e][variant]
+			var rim: int = [0xf4f4f0, 0xd23b2e, 0xd23b2e, 0xf4f4f0][variant]
+			for layer in [[rim, 0.36, 0.0], [face, 0.33 if variant == 3 else 0.28, 0.02]]:
 				var disc := Parts.part("cyl", layer[0], Vector3(0, 2.25, 0.04 + layer[2]), Vector3(layer[1], 0.03, layer[1]))
 				disc.rotation.x = PI / 2.0
 				b.add_child(disc)
+			if variant == 3:                          # (no entry: the white bar across the red -- Pretil, 2 Dec 2026, real_torre.gd's corner)
+				b.add_child(Parts.part("box", 0xf4f4f0, Vector3(0, 2.25, 0.085), Vector3(0.46, 0.11, 0.02)))
 		"bench":
 			size = Vector3(1.7, 0.85, 0.55)
 			b.mass = 45.0
@@ -173,23 +175,36 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 					b.add_child(mouth)
 		"maceton":        # the big planters of the pedestrian Calle Real (the user, 1 Dec 2026, via Pretil: «los Macetónes deberían
 							# estar en la calle, que se puedan atropeyar como los contenedores»): a low dark bowl ~0.9 m across, a green
-							# shrub on it; variant 1: a shrub a shade darker and rounder
-			size = Vector3(0.95, 1.15, 0.95)
-			b.mass = 90.0                        # (full of earth: heavier than a container, it still goes over)
-			heat = 4.0
-			rad = 0.6
-			b.add_child(Parts.part("cyl", 0x232220, Vector3(0, 0.04, 0), Vector3(0.27, 0.08, 0.27)))          # its foot
-			var bowl := Parts.part("body", 0x2b2a28, Vector3(0, 0.3, 0), Vector3(1.02, 0.59, 1.02))          # the bowl: the body's cone upside down, wide end up
-			bowl.rotation.x = PI
-			b.add_child(bowl)
-			b.add_child(Parts.part("cyl", 0x323130, Vector3(0, 0.52, 0), Vector3(0.465, 0.06, 0.465)))      # its lip
-			b.add_child(Parts.part("cyl", 0x4a3424, Vector3(0, 0.535, 0), Vector3(0.42, 0.04, 0.42)))       # the earth in it
-			var leaf: int = [0x4f7f34, 0x3d6a2c][variant % 2]
-			var leaf2: int = [0x5f9140, 0x4a7a35][variant % 2]
-			b.add_child(Parts.part("ball", leaf, Vector3(0, 0.84, 0), Vector3(0.34, 0.3 if variant % 2 == 0 else 0.34, 0.34)))
-			for k in range(5):
-				var ang := k * TAU / 5.0 + 0.4
-				b.add_child(Parts.part("ball", leaf2 if k % 2 == 0 else leaf, Vector3(cos(ang) * 0.24, 0.72 + (k % 2) * 0.08, sin(ang) * 0.24), Vector3(0.2, 0.18, 0.2)))
+							# shrub on it; variant 1: a shrub a shade darker and rounder; variant 2 (Pretil, 2 Dec 2026, for the Pastelería
+							# Dany's door, from the user's photo): a round WHITE pot ~0.45 m across and 0.4 high, a little tree in it
+			if variant == 2:
+				size = Vector3(0.5, 1.45, 0.5)
+				b.mass = 35.0
+				heat = 3.0
+				rad = 0.35
+				b.add_child(Parts.part("cyl", 0xf2f1ec, Vector3(0, 0.2, 0), Vector3(0.225, 0.4, 0.225)))         # the pot
+				b.add_child(Parts.part("cyl", 0xfafaf6, Vector3(0, 0.39, 0), Vector3(0.24, 0.04, 0.24)))         # its rim
+				b.add_child(Parts.part("cyl", 0x4a3424, Vector3(0, 0.405, 0), Vector3(0.2, 0.02, 0.2)))          # the earth
+				b.add_child(Parts.part("cyl", 0x6a4a30, Vector3(0, 0.7, 0), Vector3(0.025, 0.6, 0.025)))         # the thin trunk
+				b.add_child(Parts.part("ball", 0x4f8a36, Vector3(0, 1.2, 0), Vector3(0.25, 0.24, 0.25)))         # the round crown
+				b.add_child(Parts.part("ball", 0x5f9a42, Vector3(0.08, 1.27, 0.06), Vector3(0.15, 0.13, 0.15)))
+			else:
+				size = Vector3(0.95, 1.15, 0.95)
+				b.mass = 90.0                        # (full of earth: heavier than a container, it still goes over)
+				heat = 4.0
+				rad = 0.6
+				b.add_child(Parts.part("cyl", 0x232220, Vector3(0, 0.04, 0), Vector3(0.27, 0.08, 0.27)))          # its foot
+				var bowl := Parts.part("body", 0x2b2a28, Vector3(0, 0.3, 0), Vector3(1.02, 0.59, 1.02))          # the bowl: the body's cone upside down, wide end up
+				bowl.rotation.x = PI
+				b.add_child(bowl)
+				b.add_child(Parts.part("cyl", 0x323130, Vector3(0, 0.52, 0), Vector3(0.465, 0.06, 0.465)))      # its lip
+				b.add_child(Parts.part("cyl", 0x4a3424, Vector3(0, 0.535, 0), Vector3(0.42, 0.04, 0.42)))       # the earth in it
+				var leaf: int = [0x4f7f34, 0x3d6a2c][variant % 2]
+				var leaf2: int = [0x5f9140, 0x4a7a35][variant % 2]
+				b.add_child(Parts.part("ball", leaf, Vector3(0, 0.84, 0), Vector3(0.34, 0.3 if variant % 2 == 0 else 0.34, 0.34)))
+				for k in range(5):
+					var ang := k * TAU / 5.0 + 0.4
+					b.add_child(Parts.part("ball", leaf2 if k % 2 == 0 else leaf, Vector3(cos(ang) * 0.24, 0.72 + (k % 2) * 0.08, sin(ang) * 0.24), Vector3(0.2, 0.18, 0.2)))
 		"bollard":        # 0 yellow, 1 dark iron
 			size = Vector3(0.16, 0.85, 0.16)
 			b.mass = 12.0

@@ -1981,7 +1981,7 @@ func _todopizza_checks() -> void:
 func _gacha_sitios_checks(pictures := false) -> void:
 	var GA = g.gacha
 	var GS = preload("res://scripts/gacha_sitios.gd")
-	var want: Array = ["veterinario", "todopizza", "estacion", "kebab", "plaza", "correos", "ferial", "realbanco"]      # (realbanco: the gap past the bank on the Calle Real, 30 Nov 2026)
+	var want: Array = ["veterinario", "todopizza", "estacion", "kebab", "plaza", "correos", "ferial", "realbanco", "realsalvador"]      # (realbanco: the gap past the bank on the Calle Real, 30 Nov 2026; realsalvador: before the corner sweet shop, 1 Dec)
 	var missing: Array = want.filter(func(k): return not GS.placed.has(k))
 	var hues := {}
 	for k in GS.placed:
@@ -6564,9 +6564,13 @@ func _real_esquina_checks() -> void:
 	g.player.p = re.PF + up * 1.7 + west * 1.6
 	g.player.sync()
 	await _frames(3)
+	var plot = g.world.get("salv_solar")      # (the walled plot west of it, salv_solar.gd: in by its wicket, left ajar)
+	if plot != null:
+		for wp in plot.way_in:
+			await _walk_at(wp, 8.0)
 	var saf_reach: float = await _walk_at(re.saffron_spot, 14.0)
 	var round_it: float = -((re.saffron_spot - re.PF) as Vector2).dot(up)
-	_check(saf and saf_up > 0.0 and saf_up < 0.4 and saf_reach < 1.0 and round_it > 1.5, "a saffron flower is hidden at the foot of its west side (%s, %.2f m over the ground, %.2f m round the corner from the Calle del Salvador), and you get to it from the street (%.2f m from it)" % [saf, saf_up, round_it, saf_reach])
+	_check(saf and saf_up > 0.0 and saf_up < 0.4 and saf_reach < 1.0 and round_it > 1.5, "a saffron flower is hidden in the walled yard west of it (%s, %.2f m over the ground, %.2f m round the corner from the Calle del Salvador), and you get to it from the street (%.2f m from it)" % [saf, saf_up, round_it, saf_reach])
 	# the hours of the bank and of the shop, and their two looks
 	var golis: bool = re.golismeo()
 	var hours: bool = golis or (re.open_at(0, 11.0) and not re.open_at(0, 8.0) and not re.open_at(0, 15.0) and re.open_at(4, 14.0) and not re.open_at(5, 11.0) and not re.open_at(6, 11.0))
@@ -7718,6 +7722,470 @@ func _real_grados_checks() -> void:
 					if lq.y < 0.0 and lq.y > -float(rg.PD):
 						in_porch += 1
 	_check(in_porch == 0, "no bench stands inside its porch (%d)" % in_porch)
+
+## The long new block of the pedestrian Calle Real, east side (real_largo.gd; the user, 1 December 2026: «Heladería.
+## Abogado. Joyería (Que en vez de José Damián pondremos en ese estilo "Joyería"). Pared Blanca. Notario»): its piece of
+## house real_8 on the Calle Real built by hand: a tall ground floor of stone with six businesses and two portals,
+## two floors of balconies, a cornice and tiles. It stands on the street between real_10 and the brick house of
+## 50 Grados; its businesses keep hours and shut they show it.
+func _real_largo_checks() -> void:
+	var rl = g.world.get("real_largo")
+	if rl == null:
+		print("  the long block of the Calle Real: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("real_8", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n_pieces: int = rl.pieces
+	var n_open: int = rl.openings
+	var n_bal: int = rl.balconies
+	var n_signs: int = rl.signs
+	var n_shops: int = rl.shops_built
+	var fits: bool = rl.fits
+	var piece: int = rl.piece
+	_check(n_pieces > 300 and n_open == 28 and n_bal == 28 and n_signs == 6 and n_shops == 6 and handed and fits and piece >= 0, "the long block of the Calle Real is built by hand (%d pieces: %d balcony doors on %d balconies, %d boards, %d businesses with an inside; casas_calles.gd hands it over: %s; its piece on the street is the map's piece %d, and the outline still has the two ends of its front: %s)" % [n_pieces, n_open, n_bal, n_signs, n_shops, str(handed), piece, str(fits)])
+	# it stands on the street, faces west, its two ends are its neighbours' ends; the street hardly falls along it
+	var grs: Array = rl.grounds
+	var slope := ""
+	var lo := 9.0
+	var hi := -9.0
+	for v in grs:
+		slope += " %.2f" % float(v)
+		lo = minf(lo, float(v))
+		hi = maxf(hi, float(v))
+	var out: Vector2 = rl.out_of
+	var pb: Vector2 = rl.spot(rl._ln, 0.0)
+	var joint := 9.0
+	var rg = g.world.get("real_grados")
+	if rg != null:
+		var its_pa: Vector2 = rg.PA
+		joint = pb.distance_to(its_pa)
+	var ridge: float = rl.ridge_y
+	var top: float = rl.TOP
+	_check(out.x < -0.9 and absf(lo) < 0.12 and absf(hi) < 0.12 and joint < 0.06 and ridge > top, "it stands on the street and faces west (the street along it, over its floor:%s); its south end is the 50 Grados house's north end (%.2f m apart); its ridge %.2f m over its floor, its wall %.2f" % [slope, joint, ridge, top])
+	# its businesses keep hours (not in Modo Golismeo here): the jewellery's real ones, the rest proposed; shut, their
+	# shutters are down
+	var hours_ok: bool = rl.open_at("joyeria", 3, 18.0) and not rl.open_at("joyeria", 0, 18.0) and rl.open_at("joyeria", 5, 11.0) and not rl.open_at("joyeria", 6, 11.0) \
+		and rl.open_at("heladeria", 6, 20.0) and not rl.open_at("heladeria", 0, 15.5) and rl.open_at("notaria", 0, 10.0) and not rl.open_at("notaria", 5, 10.0) \
+		and rl.open_at("telefonos", 5, 11.0) and not rl.open_at("telefonos", 5, 18.0) and rl.open_at("abogado", 1, 18.0) and rl.open_at("ortopedia", 2, 10.0)
+	var shut: Dictionary = rl.get("_shut")
+	var looks_ok := false
+	if shut != null and shut.size() == 6:
+		rl.set_process(false)
+		rl.set_hour(6, 3.0)
+		var all_shut: bool = (shut["joyeria"] as Node3D).visible and (shut["telefonos"] as Node3D).visible and (shut["heladeria"] as Node3D).visible
+		rl.set_hour(3, 18.0)
+		var some_open: bool = not (shut["joyeria"] as Node3D).visible and not (shut["heladeria"] as Node3D).visible and (shut["notaria"] as Node3D).visible == false
+		looks_ok = all_shut and some_open
+		rl.set_process(true)
+	_check(hours_ok and looks_ok, "its businesses keep hours (the Joyería open on Thursday afternoon and shut on Monday's, the Heladería open on Sunday evening, the Notaría shut on Saturday...: %s) and shut they show it: %s" % [str(hours_ok), str(looks_ok)])
+	# the street lamps before it are street furniture (farola_calle.gd's SPOTS on real_8): two of them
+	var lamps := 0
+	for e in g.world.lamp_bodies:
+		var at: Vector3 = e["at"]
+		var q: Vector2 = rl._here(Vector2(at.x, at.z))
+		if q.x > -0.5 and q.x < rl._ln - 0.6 and q.y > 0.0 and q.y < 1.5:
+			lamps += 1
+	_check(lamps == 2, "two street lamps stand before it, on the pavement (%d)" % lamps)
+
+## The white house of the pedestrian Calle Real, east side (real_blanca.gd; the user, 1 December 2026: «La casa
+## blanca»): house real_10 built by hand: white render on a brick foot, two windows behind crested grilles and the door
+## below, three balconies above, wooden eaves. It stands between the corner house of the Salvador and the long block.
+func _real_blanca_checks() -> void:
+	var rb = g.world.get("real_blanca")
+	if rb == null:
+		print("  the white house of the Calle Real: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("real_10", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n_pieces: int = rb.pieces
+	var n_open: int = rb.openings
+	var n_bal: int = rb.balconies
+	var n_gr: int = rb.grilles
+	var fits: bool = rb.fits
+	_check(n_pieces > 100 and n_open == 6 and n_bal == 3 and n_gr == 2 and handed and fits, "the white house of the Calle Real is built by hand (%d pieces: %d openings, %d balconies, %d grilles; casas_calles.gd hands it over: %s; the outline still has the two ends of its front: %s)" % [n_pieces, n_open, n_bal, n_gr, str(handed), str(fits)])
+	var grs: Array = rb.grounds
+	var slope := ""
+	var lo := 9.0
+	var hi := -9.0
+	for v in grs:
+		slope += " %.2f" % float(v)
+		lo = minf(lo, float(v))
+		hi = maxf(hi, float(v))
+	var out: Vector2 = rb.out_of
+	var pb: Vector2 = rb.spot(rb._ln, 0.0)
+	var joint := 9.0
+	var rl = g.world.get("real_largo")
+	if rl != null:
+		joint = pb.distance_to(rl.spot(0.0, 0.0))
+	var ridge: float = rb.ridge_y
+	var top: float = rb.TOP
+	_check(out.x < -0.9 and absf(lo) < 0.12 and absf(hi) < 0.12 and joint < 0.06 and ridge > top, "it stands on the street and faces west (the street along it, over its floor:%s); its south end is the long block's north end (%.2f m apart); its ridge %.2f m over its floor, its wall %.2f" % [slope, joint, ridge, top])
+	# the bench and the bin before it are street furniture (world.extra_props), or one already stood there
+	var near: Array = rb.props_near
+	var bench := 0
+	var bins := 0
+	for e in g.world.extra_props:
+		var q: Vector2 = rb._here(e[1])
+		if q.x > -0.5 and q.x < rb._ln + 0.5 and q.y > 0.0 and q.y < 2.5:
+			if String(e[0]) == "bench":
+				bench += 1
+			elif String(e[0]) == "bin":
+				bins += 1
+	_check(bench == 1 and bins <= 2, "a bench stands before it and no more than two bins (%d benches, %d bins; the nearest other furniture %.1f m from the bench, %.1f from the bin)" % [bench, bins, float(near[0]), float(near[1])])
+	# one street lamp before it, at its north end (farola_calle.gd's SPOTS)
+	var lamps := 0
+	for e in g.world.lamp_bodies:
+		var at: Vector3 = e["at"]
+		var q2: Vector2 = rb._here(Vector2(at.x, at.z))
+		if q2.x > -0.5 and q2.x < rb._ln + 0.3 and q2.y > 0.0 and q2.y < 1.5:
+			lamps += 1
+	_check(lamps == 1, "one street lamp stands before it, on the pavement (%d)" % lamps)
+
+## The brick corner of the pedestrian Calle Real with the Calle del Salvador, east side (real_salvador.gd; the user,
+## 1 December 2026: «creo que es la tienda de chuches de la esquina»): house salvador_12 built by hand: the barber's,
+## the shut shoe shop, two doors and the sweet shop below; two floors of brick standing out over the street, the bay
+## round the chamfer. Its sweet shop and its barber keep hours.
+func _real_salvador_checks() -> void:
+	var rs = g.world.get("real_salvador")
+	if rs == null:
+		print("  the brick corner of the Salvador: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("salvador_12", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n_pieces: int = rs.pieces
+	var n_win: int = rs.windows
+	var n_bays: int = rs.bays
+	var n_gr: int = rs.grilles
+	var n_shops: int = rs.shops
+	var fits: bool = rs.fits
+	_check(n_pieces > 300 and n_win == 13 and n_bays == 1 and n_gr == 4 and n_shops == 2 and handed and fits, "the brick corner of the Salvador is built by hand (%d pieces: %d windows above, %d bay, %d folding grilles, %d businesses; casas_calles.gd hands it over: %s; the outline still has the four corners of its fronts: %s)" % [n_pieces, n_win, n_bays, n_gr, n_shops, str(handed), str(fits)])
+	var grs: Array = rs.grounds
+	var slope := ""
+	var lo := 9.0
+	var hi := -9.0
+	for v in grs:
+		slope += " %.2f" % float(v)
+		lo = minf(lo, float(v))
+		hi = maxf(hi, float(v))
+	var feet_ok := true
+	for f in rs.feet:
+		if absf(float(f) - 0.03) > 0.02:
+			feet_ok = false
+	var out: Vector2 = rs.out_of
+	var joint := 9.0
+	var rb = g.world.get("real_blanca")
+	if rb != null:
+		var pr: Vector2 = rs.P_R
+		joint = pr.distance_to(rb.spot(0.0, 0.0))
+	var ridge: float = rs.ridge_y
+	var top: float = rs.TOP
+	_check(out.y < -0.9 and lo > -0.8 and hi < 0.8 and feet_ok and joint < 0.06 and ridge > top, "it faces north on to the Salvador (the street along its fronts, over its floor:%s; door feet on the street: %s); its Calle Real end is the white house's north end (%.2f m apart); its ridge %.2f m over its floor, its wall %.2f" % [slope, str(feet_ok), joint, ridge, top])
+	var hours_ok: bool = rs.shop_open_at(0, 12.0) and not rs.shop_open_at(0, 15.0) and rs.shop_open_at(6, 12.0) and not rs.shop_open_at(6, 18.0) \
+		and rs.barber_open_at(5, 12.0) and not rs.barber_open_at(5, 17.0) and not rs.barber_open_at(6, 12.0) and rs.barber_open_at(2, 18.0)
+	rs.set_process(false)
+	rs.set_hour(6, 18.0)
+	var shut_ok: bool = not rs._t_open.visible and rs._t_shut.visible and not rs._b_open.visible and rs._b_shut.visible
+	rs.set_hour(2, 12.0)
+	var open_ok: bool = rs._t_open.visible and not rs._t_shut.visible and rs._b_open.visible and not rs._b_shut.visible
+	rs.set_process(true)
+	_check(hours_ok and shut_ok and open_ok, "its sweet shop and its barber keep hours (%s) and shut they show it (shut: %s, open: %s)" % [str(hours_ok), str(shut_ok), str(open_ok)])
+	var clear: bool = rs.signs_clear
+	var ga: Vector2 = rs.gacha_at
+	var gdir: Vector2 = rs.gacha_dir
+	var gmap: Vector2 = rs.spot(ga.x, ga.y)
+	var mdir: Vector2 = rs.spot(ga.x + gdir.x, ga.y + gdir.y) - gmap
+	_check(clear and gdir.length() > 0.9 and mdir.x < -0.9 and gmap.x < -81.2 and gmap.x > -82.2, "on the Calle Real its plate, its ice-cream flag, its air conditioner and its door's marble do not touch (%s); a gumball machine can stand before its window at %s looking %s (gacha_sitios.gd: spot Vector2(%.3f, %.3f), face Vector2(%.3f, %.3f))" % [str(clear), str(gmap), str(mdir), ga.x, ga.y, gdir.x, gdir.y])
+
+## The big old house on the north-east corner of the pedestrian Calle Real with the Calle del Salvador (real_casona.gd;
+## the user, 1 December 2026: «Sí, sigue»): house real_14 built by hand: three tall floors of white render on grey
+## stone, crested grilles below, wrought-iron balconies, a glazed balcony and a closed bay round the chamfer.
+func _real_casona_checks() -> void:
+	var rc = g.world.get("real_casona")
+	if rc == null:
+		print("  the big old house of the Calle Real: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("real_14", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n_pieces: int = rc.pieces
+	var n_open: int = rc.openings
+	var n_bal: int = rc.balconies
+	var n_gr: int = rc.grilles
+	var n_bays: int = rc.bays
+	var fits: bool = rc.fits
+	_check(n_pieces > 300 and n_open == 18 and n_bal == 8 and n_gr == 5 and n_bays == 2 and handed and fits, "the big old house of the Calle Real is built by hand (%d pieces: %d openings, %d balconies, %d crested grilles, %d corner bays; casas_calles.gd hands it over: %s; the outline still has the four corners of its fronts: %s)" % [n_pieces, n_open, n_bal, n_gr, n_bays, str(handed), str(fits)])
+	var slope := ""
+	var lo := 9.0
+	var hi := -9.0
+	for v in rc.grounds:
+		slope += " %.2f" % float(v)
+		lo = minf(lo, float(v))
+		hi = maxf(hi, float(v))
+	var feet_ok := true
+	for f in rc.feet:
+		if absf(float(f) - 0.03) > 0.02:
+			feet_ok = false
+	var out: Vector2 = rc.out_of
+	var ridge: float = rc.ridge_y
+	var top: float = rc.TOP
+	_check(out.x < -0.9 and lo > -0.8 and hi < 0.8 and feet_ok and ridge > top, "it faces west on to the Calle Real (the street along its fronts, over its floor:%s; its door's foot on the street: %s); its ridge %.2f m over its floor, its wall %.2f" % [slope, str(feet_ok), ridge, top])
+
+## The yard walls of the Calle Real between the big old house of the corner and the ochre house (real_corral.gd; the
+## user, 1 December 2026: «Te ibas a saltar la fachada que hay entre la real 14 y real 16»): Calle Real 14 A and 14 B,
+## a white wall with two great studded gates and a narrow door, closing the open ground of the block from the street.
+func _real_corral_checks() -> void:
+	var rk = g.world.get("real_corral")
+	if rk == null:
+		print("  the yard walls of the Calle Real: not in this map")
+		return
+	var n_pieces: int = rk.pieces
+	var n_open: int = rk.openings
+	var n_leaves: int = rk.leaves
+	var n_wick: int = rk.wickets
+	var fits: bool = rk.fits
+	_check(n_pieces > 100 and n_open == 3 and n_leaves == 5 and n_wick == 2 and fits, "the yard walls of the Calle Real are built by hand (%d pieces: %d openings, %d leaves, %d wickets; its ends on the corners of the big house and the ochre house: %s)" % [n_pieces, n_open, n_leaves, n_wick, str(fits)])
+	var slope := ""
+	var ok := true
+	for v in rk.grounds:
+		slope += " %.2f" % float(v)
+		if absf(float(v)) > 0.8:
+			ok = false
+	var feet := ""
+	for f in rk.feet:
+		feet += " %.2f" % float(f)
+		if absf(float(f)) > 0.8:
+			ok = false
+	var out: Vector2 = rk.out_of
+	var hit: Dictionary = g.world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(rk.to_global(Vector3(5.0, 1.2, 1.5)), rk.to_global(Vector3(5.0, 1.2, -1.5))))
+	_check(out.x < -0.9 and ok and not hit.is_empty(), "it faces west on to the Calle Real (the street before it, over its floor:%s; its openings' feet:%s); a walker cannot go through it into the yard: %s" % [slope, feet, str(not hit.is_empty())])
+
+## The ochre house of the brown frames on the pedestrian Calle Real (real_marcos.gd; the user, 1 December 2026: «Sí,
+## sigue»): house real_16 built by hand: two floors of ochre render on a brown foot fallen in patches, brown frames
+## with a pointed head, two barred windows, two doors, a balcony and two windows with a low rail of rings.
+func _real_marcos_checks() -> void:
+	var rm = g.world.get("real_marcos")
+	if rm == null:
+		print("  the ochre house of the Calle Real: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("real_16", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n_pieces: int = rm.pieces
+	var n_open: int = rm.openings
+	var n_bal: int = rm.balconies
+	var n_gr: int = rm.grilles
+	var n_rails: int = rm.rails
+	var fits: bool = rm.fits
+	_check(n_pieces > 300 and n_open == 7 and n_bal == 1 and n_gr == 2 and n_rails == 2 and handed and fits, "the ochre house of the Calle Real is built by hand (%d pieces: %d openings, %d balcony, %d grilles, %d low rails; casas_calles.gd hands it over: %s; its front's two ends on the map: %s)" % [n_pieces, n_open, n_bal, n_gr, n_rails, str(handed), str(fits)])
+	var slope := ""
+	var ok := true
+	for v in rm.grounds:
+		slope += " %.2f" % float(v)
+		if absf(float(v)) > 0.8:
+			ok = false
+	var feet := ""
+	for f in rm.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < 0.05 or float(f) > 0.25:
+			ok = false
+	var pot := false
+	for e in g.world.extra_props:
+		if String(e[0]) == "maceton" and (e[1] as Vector2).distance_to(rm.pot_at) < 0.05:
+			pot = true
+	var out: Vector2 = rm.out_of
+	var ridge: float = rm.ridge_y
+	var top: float = rm.TOP
+	_check(out.x < -0.9 and ok and pot and ridge > top, "it faces west on to the Calle Real (the street along its front, over its floor:%s; its doors' sills over the street:%s); the planter before it: %s; its ridge %.2f m over its floor, its wall %.2f" % [slope, feet, str(pot), ridge, top])
+
+## The pastry shop «Pastelería Dany» on the pedestrian Calle Real (real_dany.gd; the user, 1 December 2026: «Si, vamos
+## con 18, la pastelería Andy (que llamaremos pastelería Dany)»): house real_18 built by hand, an L with a shop front on
+## the Calle Real and a long whitewashed front with blue openings on the Calle de Colón.
+func _real_dany_checks() -> void:
+	var rd = g.world.get("real_dany")
+	if rd == null:
+		print("  the pastry shop of the Calle Real: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("real_18", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n_pieces: int = rd.pieces
+	var n_open: int = rd.openings
+	var n_bal: int = rd.balconies
+	var n_gr: int = rd.grilles
+	var n_signs: int = rd.signs
+	var fits: bool = rd.fits
+	_check(n_pieces > 400 and n_open == 15 and n_bal == 2 and n_gr == 2 and n_signs == 1 and handed and fits, "the pastry shop of the Calle Real is built by hand (%d pieces: %d openings, %d balconies, %d grilles, %d sign; casas_calles.gd hands it over: %s; its four street corners on the map: %s)" % [n_pieces, n_open, n_bal, n_gr, n_signs, str(handed), str(fits)])
+	var ok := true
+	var slope := ""
+	for v in rd.grounds_r:
+		slope += " %.2f" % float(v)
+	var slope_c := ""
+	for v in rd.grounds_c:
+		slope_c += " %.2f" % float(v)
+	var feet := ""
+	for f in rd.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < 0.05 or float(f) > 0.45:
+			ok = false
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var hit_r: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(rd.to_global(Vector3(1.0, 1.5, 2.0)), rd.to_global(Vector3(1.0, 1.5, -1.0))))
+	var oc: Vector2 = rd.out_colon
+	var mid: Vector2 = (rd.J + rd.E) / 2.0
+	var y: float = MapData.height(mid) + 1.6
+	var hit_c: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(mid.x + oc.x * 2.0, y, mid.y + oc.y * 2.0), Vector3(mid.x - oc.x * 1.0, y, mid.y - oc.y * 1.0)))
+	var out: Vector2 = rd.out_of
+	_check(out.x < -0.9 and oc.y < -0.6 and not rd.colon_inward and ok and not hit_r.is_empty() and not hit_c.is_empty(), "it faces west on to the Calle Real and north-east on to the Calle de Colón (the Calle Real under its front, over its floor:%s; the Calle de Colón:%s; its doors' feet over the street:%s); a walker cannot go through either front: %s, %s" % [slope, slope_c, feet, str(not hit_r.is_empty()), str(not hit_c.is_empty())])
+	var pots := 0
+	for e in g.world.extra_props:
+		for p: Vector2 in rd.pots:
+			if String(e[0]) == "maceton" and (e[1] as Vector2).distance_to(p) < 0.05:
+				pots += 1
+	var hours_ok: bool = rd.open_at(0, 10.0) and not rd.open_at(0, 15.0) and rd.open_at(5, 18.0) and rd.open_at(6, 10.0) and not rd.open_at(6, 18.0)
+	rd.set_open(false)
+	var shut: bool = not rd._open.visible and rd._shut.visible
+	rd.set_open(true)
+	var lit: bool = rd._open.visible and not rd._shut.visible
+	var top: float = rd.top_r
+	var ridge: float = rd.ridge_y
+	_check(pots == 2 and hours_ok and shut and lit and ridge > top, "its two potted trees in the street: %d; its hours (Mon-Sat 9-14 and 17-20:30, Sun 9-14:30): %s; shut and open: %s, %s; eaves %.2f m over its floor (real_16's), ridge %.2f, the east bay's eaves %.2f" % [pots, str(hours_ok), str(shut), str(lit), top, ridge, float(rd.top_e)])
+
+## The brick tower on the corner of the pedestrian Calle Real and the Calle de Colón (real_torre.gd; the user, 2 December
+## 2026: «Sí, sigue»): house real_20 built by hand, two fronts of bare brick, a flat top over the pastry shop's roofs.
+func _real_torre_checks() -> void:
+	var rt = g.world.get("real_torre")
+	if rt == null:
+		print("  the brick tower of the Calle Real: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("real_20", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n_pieces: int = rt.pieces
+	var n_open: int = rt.openings
+	var n_gr: int = rt.grilles
+	var fits: bool = rt.fits
+	_check(n_pieces > 150 and n_open == 9 and n_gr == 1 and handed and fits, "the brick tower of the Calle Real is built by hand (%d pieces: %d openings, %d grille; casas_calles.gd hands it over: %s; its three street corners on the map: %s)" % [n_pieces, n_open, n_gr, str(handed), str(fits)])
+	var ok := true
+	var slope := ""
+	for v in rt.grounds_r:
+		slope += " %.2f" % float(v)
+	var slope_c := ""
+	for v in rt.grounds_c:
+		slope_c += " %.2f" % float(v)
+	var feet := ""
+	for f in rt.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < 0.05 or float(f) > 0.45:
+			ok = false
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var hit_r: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(rt.to_global(Vector3(2.4, 1.5, 2.0)), rt.to_global(Vector3(2.4, 1.5, -1.0))))
+	var oc: Vector2 = rt.out_colon
+	var ce: Vector2 = rt.CORNER_TO
+	var cw: Vector2 = Vector2(rt.global_position.x, rt.global_position.z)
+	var mid: Vector2 = (ce + cw) / 2.0
+	var y: float = MapData.height(mid) + 1.6
+	var hit_c: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(mid.x + oc.x * 2.0, y, mid.y + oc.y * 2.0), Vector3(mid.x - oc.x * 1.0, y, mid.y - oc.y * 1.0)))
+	var out: Vector2 = rt.out_of
+	_check(out.x < -0.9 and oc.y < -0.6 and not rt.colon_inward and ok and not hit_r.is_empty() and not hit_c.is_empty(), "it faces west on to the Calle Real and north on to the Calle de Colón (the Calle Real under its front, over its floor:%s; the Calle de Colón:%s; its doors' steps:%s); a walker cannot go through either front: %s, %s" % [slope, slope_c, feet, str(not hit_r.is_empty()), str(not hit_c.is_empty())])
+	var props_ok := 0
+	for e in g.world.extra_props:
+		if String(e[0]) == "maceton" and (e[1] as Vector2).distance_to(rt.planter) < 0.05:
+			props_ok += 1
+		if String(e[0]) == "sign" and (e[1] as Vector2).distance_to(rt.sign_post) < 0.05:
+			props_ok += 1
+	var lamp := false
+	for s in preload("res://scripts/farola_calle.gd").SPOTS:
+		if String(s[0]) == "real_20":
+			lamp = true
+	var over: float = rt.over_dany
+	_check(props_ok == 2 and lamp and over > 1.5 and over < 4.5, "its planter and its no-entry sign in the street: %d of 2; its lamp in farola_calle.gd: %s; its coping %.2f m over its floor, %.2f m over the pastry shop's eaves" % [props_ok, str(lamp), float(rt.top_y), over])
+
+## The old empty house of the pedestrian Calle del Salvador (salv_vieja.gd; the user, 2 December 2026: «hacer su parte
+## peatonal también»): house salvador_3 built by hand, five openings below, five balconies above, a range of tiles.
+func _salv_vieja_checks() -> void:
+	var sv = g.world.get("salv_vieja")
+	if sv == null:
+		print("  the old house of the Calle del Salvador: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("salvador_3", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n_pieces: int = sv.pieces
+	var n_open: int = sv.openings
+	var n_bal: int = sv.balconies
+	var fits: bool = sv.fits
+	_check(n_pieces > 150 and n_open == 9 and n_bal == 5 and handed and fits, "the old house of the Calle del Salvador is built by hand (%d pieces: %d openings, %d balconies; casas_calles.gd hands it over: %s; its two street corners on the map: %s)" % [n_pieces, n_open, n_bal, str(handed), str(fits)])
+	var ok := true
+	var slope := ""
+	for v in sv.grounds:
+		slope += " %.2f" % float(v)
+	var feet := ""
+	for f in sv.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < 0.0 or float(f) > 0.3:
+			ok = false
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(sv.to_global(Vector3(9.6, 1.5, 2.0)), sv.to_global(Vector3(9.6, 1.5, -1.0))))
+	var out: Vector2 = sv.out_of
+	_check(out.y > 0.9 and ok and not hit.is_empty(), "it faces south on to the Calle del Salvador (the street under its front, over its floor:%s; its doors' feet over the street:%s); a walker cannot go through its front: %s" % [slope, feet, str(not hit.is_empty())])
+	var props_ok := 0
+	for e in g.world.extra_props:
+		if String(e[0]) == "maceton" and (e[1] as Vector2).distance_to(sv.planter) < 0.05:
+			props_ok += 1
+	var lamp := false
+	for s in preload("res://scripts/farola_calle.gd").SPOTS:
+		if String(s[0]) == "salvador_3":
+			lamp = true
+	_check(props_ok == 1 and lamp and sv.top_y > 8.5 and sv.top_y < 9.6, "its planter in the street: %d of 1; its lamp in farola_calle.gd: %s; its roof from %.2f m (eaves) to %.2f m over its floor" % [props_ok, str(lamp), float(sv.EAVE_Y), float(sv.top_y)])
+
+## The walled plot of the pedestrian Calle del Salvador (salv_solar.gd; the user, 2 December 2026: «Ponte con el solar
+## tapiado. Incluye el graffiti que pone "Viva los Kintos"»): its cart gate, two pillars and its wall with the paint.
+func _salv_solar_checks() -> void:
+	var so = g.world.get("salv_solar")
+	if so == null:
+		print("  the walled plot of the Calle del Salvador: not in this map")
+		return
+	var n_pieces: int = so.pieces
+	var fits: bool = so.fits
+	var words: Array = so.words
+	_check(n_pieces > 100 and fits and words.has("VIVA LOS") and words.has("KINTOS") and words.size() == 5, "the walled plot of the Calle del Salvador is built by hand (%d pieces; between the bank's corner and the bar's house on the map: %s; its paint: %s)" % [n_pieces, str(fits), ", ".join(PackedStringArray(words))])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var hit_g: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(so.to_global(Vector3(2.5, 1.5, 2.0)), so.to_global(Vector3(2.5, 1.5, -1.0))))
+	var hit_w: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(so.to_global(Vector3(7.0, 1.5, 2.0)), so.to_global(Vector3(7.0, 1.5, -1.0))))
+	var out: Vector2 = so.out_of
+	var slope := ""
+	for v in so.grounds:
+		slope += " %.2f" % float(v)
+	_check(out.y < -0.9 and not hit_g.is_empty() and not hit_w.is_empty(), "it faces north on to the Calle del Salvador (the street under it, over its floor:%s); a walker cannot go through the gate (%s) nor the wall (%s)" % [slope, str(not hit_g.is_empty()), str(not hit_w.is_empty())])
+	# the yard shut all round (the user, 2 Dec 2026: «cuatro paredes alrededor»): from its middle, every way out is walled
+	var yp: Array = so.yard_pts
+	var c3: Vector3 = so.to_global(Vector3((yp[0].x + yp[1].x + yp[2].x + yp[3].x) / 4.0, so.yard_hi + 1.4, (yp[0].y + yp[1].y + yp[2].y + yp[3].y) / 4.0))
+	var shut := 0
+	var far := 0.0
+	for k in range(16):
+		var dir := Vector3(cos(TAU * k / 16.0), 0.0, sin(TAU * k / 16.0))
+		var h: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(c3, c3 + dir * 30.0))
+		if not h.is_empty():
+			shut += 1
+			far = maxf(far, (h["position"] as Vector3).distance_to(c3))
+	_check(so.yard_walls == 3 and shut == 16, "its yard is walled all round: %d walls besides the front, %d of 16 ways out from its middle blocked (the farthest wall %.1f m off); the walls %.2f m over the floor, the yard's highest ground %.2f" % [so.yard_walls, shut, far, float(so.yard_top), float(so.yard_hi)])
+	# inside it (the user, 2 Dec 2026: «mala hierba, suelo tirando a verde musgo y algún árbol viejo», «el azafrán oculto más centrado»)
+	var re = g.world.get("real_esquina")
+	var saf: Vector2 = re.saffron_spot if re != null else Vector2.ZERO
+	var tf: Vector2 = so.tree_foot
+	var corners := PackedVector2Array([so.A, so.C_EAST, so.C_WEST, so.B])
+	var mid_y: Vector2 = (so.A + so.C_EAST + so.C_WEST + so.B) / 4.0
+	_check(so.moss_tris > 60 and so.weeds == so.WEEDS and Geometry2D.is_point_in_polygon(tf, corners) and Geometry2D.is_point_in_polygon(saf, corners) and saf.distance_to(mid_y) < 2.0 and saf.distance_to(tf) > 2.0, "inside the yard: moss (%d triangles), %d tufts of weeds, an old tree (%.1f m high) and the bank's saffron %.1f m from the yard's middle, %.1f m from the tree" % [so.moss_tris, so.weeds, so.tree_top - MapData.height(tf) + so.level, saf.distance_to(mid_y), saf.distance_to(tf)])
+	# what stands in the yard behind it, now shut (for the record)
+	var inside: Array = []
+	var stack: Array = [g.world]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n is Node3D and n != so and not so.is_ancestor_of(n):
+			var p: Vector3 = (n as Node3D).global_position
+			var q: Vector3 = so.to_local(p)
+			if q.x > 0.3 and q.x < so.ln - 0.3 and q.z < -0.4 and q.z > -14.0 and p.distance_to(so.global_position) > 0.5:
+				inside.append("%s %s" % [n.name, str(Vector2(p.x, p.z).snapped(Vector2(0.1, 0.1)))])
+	print("  in the yard behind it: %d — %s" % [inside.size(), "; ".join(PackedStringArray(inside.slice(0, 12)))])
+	for f in g.flowers:
+		if (f["p"] as Vector2).distance_to(Vector2(so.global_position.x, so.global_position.z)) < 15.0:
+			print("  a saffron flower near it: %s %s hidden=%s" % [str(f["p"]), String(f.get("id", "")), str(f.get("hidden", false))])
 
 ## The water tower south-west of the town ("la torre del depósito del agua": torreagua.gd; the user, 29 November 2026):
 ## built by hand at its real place, past the map's south edge as the Osborne bull; it stands on the plain there and is solid.
@@ -11761,7 +12229,8 @@ func _relief_checks() -> void:
 	# (2500 since 28 Nov 2026, with 2670: the Calle de San Blas and half the San Juan de Dios built by hand, and the bus station)
 	# (1600 since 30 Nov 2026, with 1873: Magallanes, the Camino de Toledo, San Agustín, the Calle Real...)
 	# (1100 since 1 Dec 2026, with 1230: the same streets of Texturas')
-	_check(aw["fronts"] > 1100 and aw["odd"] < aw["fronts"] * 0.01 and aw["high"] < 4.0 and aw["deep"] < 0.8,
+	# (900 since 2 Dec 2026, with 1027: Pretil's Calle Real and Calle del Salvador by hand)
+	_check(aw["fronts"] > 900 and aw["odd"] < aw["fronts"] * 0.01 and aw["high"] < 4.0 and aw["deep"] < 0.8,
 		"houses meet their street: of %d fronts, %d (%.1f %%) have the floor over 1.6 m above the pavement or 0.4 m under it; the worst are %.1f m above (at %.0f, %.0f) and %.1f m under (at %.0f, %.0f)"
 		% [aw["fronts"], aw["odd"], 100.0 * aw["odd"] / maxf(1.0, aw["fronts"]), aw["high"], aw["high_at"].x, aw["high_at"].y, aw["deep"], aw["deep_at"].x, aw["deep_at"].y])
 	# --- a level terrace under everything built by hand
@@ -18516,7 +18985,7 @@ func _japones_checks() -> void:
 const HABLA_FINA := ["alcalde", "alcalde_", "carta_bien_alcalde", "carta_mal_alcalde", "aj_m_", "aj_c_", "aj_unlocked",
 	"obj_", "s_", "tk_you_", "day_name_", "title_sub", "credits", "pad_plaque", "rec_bet_title", "carta_para", "t_stopfirst",
 	"food_sold_henry", "aj_q_no", "chino_", "firma_si_chino", "firma_no_chino", "vasile", "vasile_", "firma_si_vasile", "firma_no_vasile",
-	"inv_n_galletas_perro", "vet_tag_buy", "p_buy_galletas", "t_galletas_buy"]
+	"inv_n_galletas_perro", "vet_tag_buy", "p_buy_galletas", "t_galletas_buy", "reg_herencia"]      # (reg_herencia: the user's title, «Hacienda somos todos», the tax office's own slogan)
 
 
 ## Who speaks as the old do («entoavía»): the old ones' pools and the named old neighbours (their voice is old_m/old_f
@@ -19588,6 +20057,19 @@ func _dev_side_checks() -> void:
 					g._hang_up()
 			elif id == "obras":
 				ok = g.fondo_casa.next_step() == 1 and g.entradas.enter_here() != null
+			elif id == "vizum":                  # (Josefa rings with it at once)
+				ok = g.phone_call != null
+				if g.phone_call != null:
+					g._hang_up()
+			elif id == "javi":                   # (behind his counter with an order: you at the shop's arrow)
+				ok = g.javi.n in g.marcas.givers() and g.entradas.enter_here() != null
+				if not ok:
+					why.append("javi: giver %s, door %s" % [str(g.javi.n in g.marcas.givers()), str(g.entradas.enter_here() != null)])
+			elif id == "azafran" or id == "cacas":    # (beside the nearest one)
+				var near = g._dev_nearest(id)
+				ok = near != null and g.player.p.distance_to(near) < 3.0
+				if not ok:
+					why.append("%s: %s" % [id, "none" if near == null else "%.1f m" % g.player.p.distance_to(near)])
 			if not ok:
 				bad.append(id)
 	_check(bad.is_empty(), "every jump leaves you at its start, beside whoever gives it with the green arrow over them (not so: %s %s)" % [str(bad), "; ".join(why)])
@@ -24637,7 +25119,7 @@ func _casa_checks() -> void:
 	await _curro_tour_checks()
 	await _frames(45)
 	var visit_leaf: Array = g._story_visit()             # (or the story's next visit, Koke's and the rest since 27 Nov: they come before the town's leaf)
-	_check(not at_end or g.hud.obj_text.text == Loc.t("obj_free") or (not visit_leaf.is_empty() and g.hud.obj_text.text == String(visit_leaf[0])), "the debt told, the leaf is the town's again: the inheritance goes on in the background (%s)" % g.hud.obj_text.text)
+	_check(not at_end or g.hud.obj_text.text in [Loc.t("obj_free"), Loc.t("obj_espera")] or (not visit_leaf.is_empty() and g.hud.obj_text.text == String(visit_leaf[0])), "the debt told, the leaf is the town's again: the inheritance goes on in the background (%s)" % g.hud.obj_text.text)
 	# the cash machine, a bit at a time
 	g.player.p = B.cajero_spot
 	await _frames(4)
@@ -27163,6 +27645,13 @@ func _run() -> void:
 		print("COMUNIDAD %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--registro"):      # the missions' register (data/misiones.json, registro.gd) against the game: prueba_registro.gd
+		g.menu.close()
+		await _frames(20)
+		await load("res://scripts/prueba_registro.gd").new().run(self)
+		print("REGISTRO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--mapavistas"):    # the big map's three views: normal, encargos, vecinos (mapa_vistas.gd)
 		g.menu.close()
 		await _frames(20)
@@ -28490,6 +28979,106 @@ func _run() -> void:
 		await _frames(6)
 		await _real_grados_checks()
 		print("REALGRADOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--reallargo"):      # just the long new block of the pedestrian Calle Real (real_largo.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _real_largo_checks()
+		print("REALLARGO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--realblanca"):      # just the white house of the pedestrian Calle Real (real_blanca.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _real_blanca_checks()
+		print("REALBLANCA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--realsalvador"):      # just the brick corner of the Calle Real and the Salvador (real_salvador.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _real_salvador_checks()
+		print("REALSALVADOR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--realcasona"):      # just the big old house on the corner of the Calle Real and the Salvador (real_casona.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _real_casona_checks()
+		print("REALCASONA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--realcorral"):      # just the yard walls of the Calle Real 14 A and 14 B (real_corral.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _real_corral_checks()
+		print("REALCORRAL %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--realmarcos"):      # just the ochre house of the brown frames on the Calle Real (real_marcos.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _real_marcos_checks()
+		print("REALMARCOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--realdany"):      # just the pastry shop of the Calle Real (real_dany.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _real_dany_checks()
+		print("REALDANY %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--realtorre"):      # just the brick tower of the Calle Real (real_torre.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _real_torre_checks()
+		print("REALTORRE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salvvieja"):      # just the old house of the Calle del Salvador (salv_vieja.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salv_vieja_checks()
+		print("SALVVIEJA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salvsolar"):      # just the walled plot of the Calle del Salvador (salv_solar.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salv_solar_checks()
+		print("SALVSOLAR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--torreagua"):      # just the water tower past the south edge (torreagua.gd)
@@ -32260,6 +32849,195 @@ func _run() -> void:
 				print("aparca %s done" % at)
 			get_tree().quit(0)
 			return
+	if OS.get_cmdline_user_args().has("--gpu-opciones"):     # each graphics option at its most, one at a time from Baja: the GPU's milliseconds
+		# (the user, 1 Dec 2026: «cambiar algunos filtrados crashean el juego»; High's first frames lost a phone's
+		# graphics card: Vulkan "device lost", the game gone.) Each line is printed before the option is put on, so if
+		# the card is lost the log's last line names it. Run on the phone: MATRI_ARGS="--selftest --gpu-opciones".
+		var vp: RID = g.get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		var real_apply := func() -> void:          # (as a game on a phone has it: full screen, the 3D scaled to the resolution)
+			Settings.testing = false
+			Settings.apply()
+			Settings.testing = true
+		var low: Dictionary = Settings.PRESETS[Settings.LOW].duplicate()
+		for key in low:
+			Settings.data[key] = low[key]
+		Settings.data["window"] = 1
+		Settings.data["filtro"] = 0
+		real_apply.call()
+		g.menu.close()
+		g.set_time(11.0)
+		g.set_rain(false, 1e9)
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		var measure := func(frames: int) -> Array:
+			await _frames(15)
+			var gpu := 0.0
+			var worst := 0.0
+			for i in range(frames):
+				await get_tree().process_frame
+				var ms: float = RenderingServer.viewport_get_measured_render_time_gpu(vp)
+				gpu += ms
+				worst = maxf(worst, ms)
+			return [gpu / frames, worst]
+		var base: Array = await measure.call(40)
+		print("GPU-OPCIONES Baja: gpu %.1f ms (worst %.1f)" % [base[0], base[1]])
+		var tries := [["fx", 2], ["textures", 2], ["glow", true], ["draw", 1], ["draw", 2], ["scale", 4], ["aa", 1], ["shadows", 2],
+			["luz", 2], ["filtro", 1], ["filtro", 2], ["filtro", 3], ["aa", 2], ["shadows", 3], ["ssao", true], ["lod", false]]
+		for pr in tries:
+			print("GPU-OPCIONES probando %s = %s ..." % [pr[0], str(pr[1])])
+			var was = Settings.data[pr[0]]
+			Settings.data[pr[0]] = pr[1]
+			real_apply.call()
+			var r: Array = await measure.call(40)
+			print("GPU-OPCIONES %s = %s: gpu %.1f ms (%+.1f), worst %.1f ms" % [pr[0], str(pr[1]), r[0], r[0] - base[0], r[1]])
+			Settings.data[pr[0]] = was
+			real_apply.call()
+		for q in range(Settings.PRESETS.size()):
+			print("GPU-OPCIONES probando el conjunto %d ..." % q)
+			for key in Settings.PRESETS[q]:
+				Settings.data[key] = Settings.PRESETS[q][key]
+			real_apply.call()
+			var r: Array = await measure.call(40)
+			print("GPU-OPCIONES conjunto %d: gpu %.1f ms, worst %.1f ms" % [q, r[0], r[1]])
+		print("GPU-OPCIONES OK")
+		get_tree().quit(0)
+		return
+	if OS.get_cmdline_user_args().has("--gpu-partes"):     # what each part of the town costs the graphics card (Sistemas, 1 Dec 2026)
+		# (the user, 1 Dec 2026: «el framerate es muy bajo incluso con todo al minimo» on a mid-low phone, GPU-bound.) Run on
+		# the phone itself (tools/make_apk.py with MATRI_PRUEBA=1 MATRI_ARGS="--selftest --gpu-partes"): the scene's
+		# triangles counted by part, then each of the heaviest parts hidden in turn, and the GPU's milliseconds without it.
+		# --calidad=N: the graphics set (0 Muy baja .. 4; Baja by default, as a phone starts).
+		var q := Settings.LOW
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--calidad="):
+				q = int(arg.substr(10))
+		for key in Settings.GRAPHICS:
+			Settings.data[key] = Settings.PRESETS[q][key]
+		Settings.data["window"] = 1                    # (as a game on a phone has it: full screen, the 3D scaled to the resolution)
+		Settings.testing = false
+		Settings.apply()
+		Settings.testing = true
+		g.menu.close()
+		g.set_time(11.0)
+		g.set_rain(false, 1e9)
+		var vp: RID = g.get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		var tris_of := func(m: Mesh) -> int:
+			var t := 0
+			if m is ArrayMesh:
+				for s in range(m.get_surface_count()):
+					var il: int = m.surface_get_array_index_len(s)
+					t += (il if il > 0 else m.surface_get_array_len(s)) / 3
+			elif m is PrimitiveMesh:
+				t += m.get_faces().size() / 3
+			return t
+		var lote_rx := RegEx.create_from_string("^lote_[sb]_-?\\d+_-?\\d+_(.*)$")
+		var label := func(top: Node) -> String:        # (a node with no name of its own: its script, or its mesh's, or its size)
+			if not String(top.name).begins_with("@"):
+				return String(top.name).left(40)
+			var s = top.get_script()
+			if s != null:
+				return top.get_class() + ":" + String(s.resource_path).get_file()
+			var m: Mesh = null
+			if top is MeshInstance3D:
+				m = top.mesh
+			elif top is MultiMeshInstance3D and top.multimesh != null:
+				m = top.multimesh.mesh
+			var mat = top.get("material_override")
+			var what := ""
+			if m != null and m.resource_name != "":
+				what = m.resource_name
+			elif mat != null and mat is ShaderMaterial and mat.shader != null:
+				what = "shader " + String(mat.shader.resource_path).get_file() if mat.shader.resource_path != "" else "shader %d" % mat.shader.code.length()
+			if top is VisualInstance3D:
+				var bx: AABB = top.get_aabb()
+				what += " %dx%dx%d m at (%d, %d)" % [bx.size.x, bx.size.y, bx.size.z, top.global_position.x, top.global_position.z]
+			return (top.get_class() + " " + what).left(60)
+		var group_of := func(n: Node) -> String:      # the part a node belongs to: a kind of the houses' meshes, or a node of the world's, or of the game's
+			var top: Node = n
+			while top.get_parent() != null and top.get_parent() != g.world and top.get_parent() != g:
+				top = top.get_parent()
+			if top.get_parent() == g.world:
+				var m := lote_rx.search(String(top.name))
+				if m != null:
+					var k: String = m.get_string(1)
+					return "casas:" + ("r" if k.begins_with("r") and k.substr(1, 1).is_valid_int() else k if k in ["col", "colf"] else "paredes")
+				return "world:" + label.call(top)
+			return "game:" + label.call(top)
+		var census := {}                               # part -> [triangles, nodes, the top nodes to hide]
+		var stack: Array = [g]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			for c in n.get_children():
+				stack.append(c)
+			var t := 0
+			if n is MeshInstance3D and n.mesh != null:
+				t = tris_of.call(n.mesh)
+			elif n is MultiMeshInstance3D and n.multimesh != null and n.multimesh.mesh != null:
+				var cnt: int = n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count
+				t = cnt * tris_of.call(n.multimesh.mesh)
+			else:
+				continue
+			var key: String = group_of.call(n)
+			if not census.has(key):
+				census[key] = [0, 0, {}]
+			census[key][0] += t
+			census[key][1] += 1
+			var top: Node = n
+			while top.get_parent() != g.world and top.get_parent() != g and top.get_parent() != null:
+				top = top.get_parent()
+			census[key][2][top] = true
+		var keys: Array = census.keys()
+		keys.sort_custom(func(a, b): return census[a][0] > census[b][0])
+		var total := 0
+		for k in keys:
+			total += census[k][0]
+		print("GPU-PARTES calidad %d: %d triangles in %d parts" % [q, total, keys.size()])
+		for k in keys.slice(0, 30):
+			print("GPU-PARTES tris %-46s %9d  (%d meshes)" % [k, census[k][0], census[k][1]])
+		var measure := func(frames: int) -> Array:
+			await _frames(12)
+			var gpu := 0.0
+			var prim := 0
+			var dc := 0
+			for i in range(frames):
+				await get_tree().process_frame
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+				prim += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+				dc += RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			return [gpu / frames, prim / frames, dc / frames]
+		var heavy: Array = keys.slice(0, 16)
+		for k in ["casas:col", "casas:colf", "casas:r", "casas:paredes"]:
+			if census.has(k) and not heavy.has(k):
+				heavy.append(k)
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		var held := [null]                             # (the high view: the camera held there just before each drawing, whatever the game set)
+		var hold := func() -> void:
+			if held[0] != null:
+				g.cam.global_transform = held[0]
+		RenderingServer.frame_pre_draw.connect(hold)
+		for view in ["calle", "alto"]:
+			if view == "alto":                     # (over the town, as the title's camera is: the whole of it in sight)
+				var at: Vector3 = g.cam.global_position
+				held[0] = Transform3D(Basis(), at + Vector3(90, 80, 90)).looking_at(at + Vector3(-60, 0, -60), Vector3.UP)
+			await _frames(30)
+			var base: Array = await measure.call(45)
+			print("GPU-PARTES %s todo: gpu %.1f ms  %d prims  %d draws" % [view, base[0], base[1], base[2]])
+			for k in heavy:
+				var hidden: Array = []
+				for top in census[k][2]:
+					if top is Node3D and top.visible and not (top == g.cam or top == g.world):
+						top.visible = false
+						hidden.append(top)
+				var r: Array = await measure.call(45)
+				for top in hidden:
+					top.visible = true
+				print("GPU-PARTES %s sin %-46s gpu %5.1f ms (%+5.1f)  prims %9d (%+d)  draws %4d (%+d)" % [view, k, r[0], r[0] - base[0], r[1], r[1] - base[1], r[2], r[2] - base[2]])
+		print("GPU-PARTES OK")
+		get_tree().quit(0)
+		return
 	if OS.get_cmdline_user_args().has("--tactil"):       # the touch-screen controls: pressed by pretend fingers, and photographed
 		shots = true
 		var k: float = float(get_window().size.y) / g.get_viewport().get_visible_rect().size.y     # (a finger lands on the window; the controls are laid out in the game's own frame)
@@ -32352,6 +33130,28 @@ func _run() -> void:
 		var foot_labels: Array = Touch._buttons.filter(func(bt): return (bt["node"] as TouchScreenButton).visible).map(func(bt): return bt["label"])
 		_check(walked > 1.5 and turned > 0.05 and jumped and foot_labels.has("Saltar") and foot_labels.has("Golpe"),
 			"on foot the stick walks (%.1f m), a drag on the right turns the camera (%.2f rad) and the Saltar button jumps (%s) -- buttons: %s" % [walked, turned, jumped, str(foot_labels)])
+		# Android's Back (the user, 1 Dec 2026: «Que Atrás abra la pausa en vez de cerrar el juego»): it no longer quits,
+		# opens the pause in town, and a second Back goes back out of it; the buttons keep their words, not keys
+		Touch.go_back()
+		await _frames(6)
+		var back_paused: bool = g.paused and g.menu.visible
+		Touch.go_back()
+		await _frames(6)
+		var back_out: bool = not g.paused and not g.menu.visible
+		var quits: bool = ProjectSettings.get_setting("application/config/quit_on_go_back", true)
+		_check(back_paused and back_out and not quits and Controls.pad,
+			"Android's Back opens the pause (%s) and closes it again (%s), never quits the game (quit_on_go_back %s), and the buttons stay named as a pad's (%s)" % [back_paused, back_out, quits, Controls.pad])
+		g.phase = "free"
+		# the buttons' words in each language (the user, 1 Dec 2026: «Jump», «Map», «Bag» in a Japanese game)
+		var words := {}
+		for lg in ["en", "ja", "es"]:
+			Loc.lang = lg
+			Touch._context = ""
+			Touch._context_tick()
+			words[lg] = Touch._buttons.filter(func(bt): return (bt["node"] as TouchScreenButton).visible).map(func(bt): return bt["label"])
+		_check(words["ja"].has("ジャンプ") and words["ja"].has("カバン") and words["ja"].has("地図") and not words["ja"].has("Jump")
+			and words["en"].has("Jump") and words["en"].has("Bag") and words["es"].has("Saltar"),
+			"the touch buttons say their words in the language played: %s" % str(words))
 		await press.call("map", 4)
 		await _frames(4)
 		var mapped: bool = g.map_open
@@ -35400,7 +36200,8 @@ func _run() -> void:
 	for it in log:
 		if String(it["text"]).contains(Loc.t("log_done")):
 			done_n += 1
-	_check(done_n == 3 and log.any(func(it): return String(it["text"]).contains(Loc.t("log_now"))) and Loc.t("m_log") == "Misiones", "Misiones (the old Agenda): its first page lists three missions done and one in progress")
+	# (four since 2 Dec 2026: the bridge unlocked is done, not "in progress" for ever; what follows it, ??? until it comes)
+	_check(done_n == 4 and not log.any(func(it): return String(it["text"]).contains(Loc.t("log_now"))) and log.any(func(it): return String(it["text"]) == "???") and Loc.t("m_log") == "Misiones", "Misiones (the old Agenda): its first page lists the four missions done, the bridge the last, and what comes after as ??? (%d done: %s)" % [done_n, " | ".join(log.map(func(it): return String(it.get("text", ""))))])
 	log[0]["right"].call()
 	_check(g.menu.page == "log_side", "turning the page: side missions")
 	g._menu_page("log_side")["items"][0]["right"].call()

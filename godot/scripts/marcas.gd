@@ -7,6 +7,7 @@ extends Node3D
 ## come back (the mayor, waiting for the money). Which those are is worked out every half second (givers()).
 
 const Portrait = preload("res://scripts/portrait.gd")
+const RegistroS = preload("res://scripts/registro.gd")
 const FAR := 30.0
 const NEAR := 10.0
 const PHOTO := 96               # pixels of the photo, before it goes into its circle
@@ -34,80 +35,19 @@ func givers() -> Array:
 	if not s.is_empty() and s.get("type", "") == "talk" and G._is_offer(s) and (G._step_flag == "" or G._step_flag == "declined") and G.named.has(s["npc"]):
 		out.append(G.named[s["npc"]])
 	var free_hands: bool = G.side == null and not G.in_mission() and G.comida.faint == null
-	# Josefa's errands
-	if free_hands and not G.stats.has("menu_done") and G.negocio("informatica") and G.named.has("josefa"):
-		out.append(G.named["josefa"])
-	# Don Luis
-	if G.named.has("luis") and G.negocio("restaurantes") and not G.sabotaje.done():
-		if G.sabotaje.stage in ["retry", "back"] or (G.sabotaje.stage == "" and free_hands and G.paseos.on_duty("luis")):      # (his errand offered only with the kebab open)
-			out.append(G.named["luis"])
-	# whoever the errand under way has you go and see: to talk to, to be given something, to hand something over. The
-	# green arrow is for that, on foot; the column of light (green too since 16 Nov 2026) for what is done with the car
+	# whoever the story's step under way has you go and see: to talk to, to be given something, to hand something over.
+	# The green arrow is for that, on foot; the column of light (green too since 16 Nov 2026) for what is done with the car
 	if not s.is_empty() and s.get("type", "") == "talk" and G.named.has(s["npc"]) and not (G.named[s["npc"]] in out):
 		out.append(G.named[s["npc"]])
-	if G.side != null and G.side.get("id", "") in ["menu", "ham"]:
-		var stage: String = String(G.side.get("stage", ""))
-		var who = G.named.get("henry") if stage == "fetch" else (null if stage == "bat" else G.named.get(String(G.side.get("who", ""))))
-		if who != null and not (who in out):
-			out.append(who)
-	# the Civismo line (recress.gd)
-	if G.get("recress") != null:
-		for n in G.recress.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# El Cuartos at the campo nuevo, while there is a match to bet on (apuestas.gd): picked on the map, never the arrow's own
-	if G.get("apuestas") != null:
-		for n in G.apuestas.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# (ajedrez) the mayor again, after the Recress: his chess (ajedrez_humano.gd)
-	if G.get("ajedrez") != null:
-		for n in G.ajedrez.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# Tomasa Malvora (tomasa.gd): waiting outside los chinos del Arroyuelo while open
-	if G.get("tomasa") != null:
-		for n in G.tomasa.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# La Pili (pili.gd): up and down the Arroyuelo with her errand, or waiting for her fish by the Magdalena
-	if G.get("pili") != null:
-		for n in G.pili.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# La Chiki, her walls still to be shown to you (pintadas.gd)
-	if G.get("pintadas") != null:
-		for n in G.pintadas.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# Koke el Kokas, while the day's taxi run is there for you (koke.gd)
-	if G.get("koke") != null:
-		for n in G.koke.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# Xandro, while his street race mission or daily race is available (xandro.gd)
-	if G.get("xandro") != null:
-		for n in G.xandro.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# El Ecoletas, once Xandro's first race is won, and when the masks are handed out (eco.gd)
-	if G.get("eco") != null:
-		for n in G.eco.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# Javi, with an order of chicken on a Tuesday or a Sunday (javi.gd)
-	if G.get("javi") != null:
-		for n in G.javi.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# jobs (trabajos.gd): El de las faenas, Henry on any day but Thursday, the fare waving you down, whoever an order is for
-	if G.get("trabajos") != null:
-		for n in G.trabajos.givers(free_hands):
-			if n != null and not (n in out):
-				out.append(n)
-	# the "de fondo" lines (fondo_casa.gd): Tia Paca when she has rung you, Edmundo Monedero when he has a step to sell
-	if G.get("fondo_casa") != null:
-		for n in G.fondo_casa.givers():
+	# everyone else, in the order the register gives them ("marca" in data/misiones.json; the user, 2 Dec 2026: a single
+	# register): Josefa's errands and the Thursday ham (game.gd's own givers), Don Luis (sabotaje.gd), the Recress, El
+	# Cuartos (on the map, never the arrow's own), the mayor's chess, Tomasa, La Pili, La Chiki, Koke, Xandro, El
+	# Ecoletas, Javi, the jobs, and last the "de fondo" lines (Tia Paca, Edmundo Monedero)
+	for x in RegistroS.marcadores():
+		var who = G if x == "game" else G.get(x)
+		if who == null or not who.has_method("givers"):
+			continue
+		for n in who.givers(free_hands):
 			if n != null and not (n in out):
 				out.append(n)
 	return out.filter(func(n): return n != null and is_instance_valid(n))

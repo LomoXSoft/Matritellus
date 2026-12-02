@@ -3,6 +3,8 @@ one building it and writing the cache, one reading it, and the three must leave 
 
     python tools/cache_casas_check.py            headless (about 4 minutes)
     python tools/cache_casas_check.py --window   with the real renderer, for honest timings
+    python tools/cache_casas_check.py --window --movil   the phone's way (--mallas-movil: packed meshes, small pieces
+                                                  kept off the card), since phones keep the cache too (1 Dec 2026)
 
 Each boot prints (world.gd, --lotes-huella) a fingerprint of every merged mesh (name, turn, material, every byte), one
 of what every house was left with (its own variables, how many children) and how many things the houses left with
@@ -62,13 +64,13 @@ def godot_running() -> bool:
     return "godot" in out.lower()
 
 
-def boot(flag: str, log: Path, window: bool) -> str:
+def boot(flag: str, log: Path, window: bool, movil: bool = False) -> str:
     while godot_running():
         time.sleep(10)
     cmd = [GODOT] + ([] if window else ["--headless"]) + ["--path", str(ROOT / "godot")]
     if window:
         cmd += ["--rendering-method", "mobile", "--resolution", "1280x720"]
-    cmd += ["--", "--selftest", "--palabros", "--timing", "--lotes-huella", flag]
+    cmd += ["--", "--selftest", "--palabros", "--timing", "--lotes-huella", flag] + (["--mallas-movil"] if movil else [])
     with open(log, "w", encoding="utf-8", errors="replace") as f:
         subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=900)
     return log.read_text(encoding="utf-8", errors="replace")
@@ -76,11 +78,12 @@ def boot(flag: str, log: Path, window: bool) -> str:
 
 def main() -> int:
     window = "--window" in sys.argv
+    movil = "--movil" in sys.argv
     logs = ROOT / "logs"
     logs.mkdir(exist_ok=True)
     got = []
     for name, flag in RUNS:
-        text = boot(flag, logs / f"cache_casas_check_{name}.log", window)
+        text = boot(flag, logs / f"cache_casas_check_{name}.log", window, movil)
         lines = {w: next((ln.strip() for ln in text.splitlines() if w in ln), "") for w in WANT}
         state = re.search(r"their cache: ([a-z]+)[^,]*, (\d+) MB, (\d+) ms, (\d+) houses not worked out", text)
         houses = re.search(r"boot: houses\s+(\d+) ms", text)

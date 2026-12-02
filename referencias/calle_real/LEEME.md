@@ -1684,7 +1684,7 @@ de pared se quedan fijos («No, es prácticamente imposible llegar»). La Calle 
   fachada; en el lado oeste no he visto ninguna, y entre z ≈ 22 y 60 y al norte de z ≈ −13 solo tengo capturas
   borrosas: **no he visto** más, pero alguna podría faltar):
   - `real_6`/`real_8`: la de farol, junto al machón norte de 50 Grados (z ≈ 60).
-  - `real_8`, a 1,5 m de su extremo sur (z ≈ 21,6): gris. Marzo 2013, «11 C. Real»; **la cabeza no se ve: supuesta**.
+  - `real_8`, a 3,85 m de su extremo norte (entre TELÉFONOS y ORTOPEDIA; z crece hacia el sur), y otra a 21,5 m, delante de la pilastra del bajante (desde el 1/12, con el elemento 19; antes una sola a 1,5 m, gris). Marzo 2013 y la foto de la joyería de noviembre de 2026.
   - `real_10`, a 0,6 m de su extremo norte (z ≈ 7,8), justo al sur del cruce del Salvador: gris. Marzo 2013, «12 C. Real».
   - `real_14`, a 6,5 m de su extremo norte (z ≈ −12,4), junto al banco: gris. Noviembre 2024, «14 C. Real».
   - Las panorámicas fallan hasta 3 m: las posiciones a lo largo son aproximadas.
@@ -1693,10 +1693,391 @@ de pared se quedan fijos («No, es prácticamente imposible llegar»). La Calle 
 - Cada farola deja un cuadrado de 1,4 m sin muebles al azar (`world.sin_muebles`).
 - Se llama una vez: `real_grados.gd` → `FarolaS.calle_real(W)`, tras su propia farola. Al construir escribe una línea
   `FAROLA <casa> ...` con la distancia al mueble de calle más cercano (la del cruce: 2,4 m de la papelera).
-- Pruebas (1/12): `farolas` OK, «4 given, 4 joined», 0 SCRIPT ERROR (14:25, tras unir el poste gris a su brazo); **con las cuatro de farol: `farolas` 4 dadas / 4 enganchadas (14:44) y `realgrados` 6 de 6 (14:45), 0 SCRIPT ERROR**; `realcruce` 4 de 4 (13:59); antes,
+- Pruebas (1/12): `farolas` OK, «4 given, 4 joined», 0 SCRIPT ERROR (14:25, tras unir el poste gris a su brazo); **con las cuatro de farol: `farolas` 4 dadas / 4 enganchadas (14:44) y `realgrados` 6 de 6 (14:45), 0 SCRIPT ERROR**; con la quinta (elemento 19, 17:49): 5 dadas / 5 enganchadas; `realcruce` 4 de 4 (13:59); antes,
   `realgrados` 6 de 6 con la de 50 Grados ya rompible (13:43, antes de poner las otras tres; las pruebas de después
   construyen `real_grados.gd` entero sin errores). `DETALLE SKIPPED`: solo el banco s=500, como antes.
 - Fotos: `guion/fotos/calle_real/farolas.jpg`.
+
+## Elemento 19: el bloque largo nuevo, `real_8` (`godot/scripts/real_largo.gd`)
+
+Luis, 1/12/2026, con tres fotos: «Heladería. Abogado. Joyería (Que en vez de José Damián pondremos en ese estilo "Joyería"). Pared Blanca. Notario».
+**Estado: APROBADO el 1/12** (Luis: «1. Si. 2. Sin azafrán. 3 y 4. Así está bien de momento, Visto bueno»): horarios aceptados, sin azafrán, TELÉFONOS y ORTOPEDIA se quedan, la pared blanca tal cual (sin pintada) de momento.
+
+- **Horneado**: `'reach': 10` en la entrada `real_8` de `tools/bake_godot.py` (lo propuso Texturas). `real_8` se queda
+  solo con su pieza de la Calle Real; las otras tres (una da a la calle de Cervantes, las otras dos están dentro de la
+  manzana) pasan a partes genéricas. Texturas las describirá cuando pase por esa calle. Diff del mapa: solo `real_8`
+  (de 4 piezas a 1) y las marcas de los lados de `cervantes_2`; lo demás es el bamboleo de 0,1 m de cada horneado.
+  Luego `"real_8": ["obra"]` en `casas_calles.gd`. Sistemas: `cache_casas_check` OK, `aceras-suelos` 12/12.
+- **Alturas** medidas en las vistas de Street View inclinadas hacia arriba: bajo con entreplanta hasta 4,5 m, faja de
+  piedra hasta 4,9, balcones a 4,9 y 7,7, alero a 10,45 (0,85 m por encima de los 9,6 del mapa, a propósito).
+- **Planta baja** (metros desde el extremo norte), sillar claro entre negocios:
+  - 0,45–3,97 TELÉFONOS: chapado oscuro, letras naranjas;
+  - 3,97–9,63 ORTOPEDIA: chapado marrón, rótulo azul;
+
+  Estos dos son los nombres de Texturas; Luis no los nombró.
+  - 9,63–12,23: portal 2;
+  - 12,23–13,10: puerta de cristal de la Notaría, con su placa;
+  - 13,10–15,81: paño de ladrillo con ventanal;
+  - 15,81–18,35: machón, el menos seguro (±0,8 m);
+  - 18,35–21,00: la **pared blanca**, con banda de ladrillo, cuatro rendijas arriba y puerta metálica, blanca como
+    dijo Luis;
+  - 21,00–22,02: pilastra con bajante y rejilla;
+  - 22,02–26,75: **Joyería** como está hoy (foto de noviembre de 2026):
+    - negra, con dos escaparates y la puerta;
+    - lamas encima;
+    - «Joyería» en letra de rótulo dorada, con un diamante mío sin iniciales;
+    - flores rosas colgando;
+  - 26,75–27,92: machón;
+  - 27,92–30,30: portal 1;
+  - 30,30–33,77: el **Abogado**, de madera marrón;
+  - 34,18–39,94: la **Heladería**, oscura, con mesas y sillas rojas dentro y un cartel mío de una copa de helado
+    (sin personas).
+- **Arriba**: catorce balcones por planta, con losa marrón, barandilla de hierro negro y persianas. El paño alterna
+  ladrillo y revoco blanco. Cuatro balcones son supuestos, porque no se ven en ninguna vista (`BALCONIES`).
+- **Horarios** (`SHOPS`). Los de la Joyería son los reales; los demás, propuestos:
+  - TELÉFONOS: L–V 10–14 y 17–20:30, S 10–14;
+  - ORTOPEDIA: L–V 9:30–13:30 y 17–20, S 10–13:30;
+  - Notaría: L–V 9–14, y el jueves también 16:30–19;
+  - Joyería: L–S 10:30–14, y el jueves también 17:30–20:30;
+  - Abogado: L–J 9:30–14 y 17–19:30, V 9:30–14;
+  - Heladería: todos los días 12–14:30 y 16:30–23, y el viernes y el sábado hasta las 23:30.
+
+  Cerrados, bajan la persiana (la Notaría y el Abogado solo se apagan). En Modo Golismeo están siempre abiertos.
+- **Farolas**: la de `real_8` pasa a 3,85 m (entre TELÉFONOS y ORTOPEDIA) y hay otra nueva a 21,5 m, delante de la
+  pilastra del bajante; las dos son de farol (`farola_calle.gd`, `SPOTS`). Prueba `farolas`: 5 dadas, 5 enganchadas.
+- **Muebles de calle** (`world.extra_props`, como en la foto de Luis del portal 2): un banco delante del ventanal del paño de ladrillo (14,3 m) y una papelera junto al machón del portal 2 (9,3 m).
+- **Pruebas** (1/12): `reallargo` 4 de 4, 0 SCRIPT ERROR; `zfight solo=real_largo.gd`: exacto 7,18 → 0,26 m² (losas de los balcones metidas en el muro, cajas de persiana, cortinas del Abogado).
+- **Fotos**: `guion/fotos/calle_real/largo.jpg`.
+- **Pendiente de Luis**:
+  - el visto bueno;
+  - los horarios;
+  - el azafrán (propuesto: detrás de la rejilla de la pilastra del bajante);
+  - si TELÉFONOS y ORTOPEDIA se quedan con esos nombres;
+  - la pintada de la pared blanca (en 2013 tenía una; no la he puesto).
+
+## Elemento 20: la casa blanca, `real_10` (`godot/scripts/real_blanca.gd`)
+
+Luis, 1/12/2026, eligiéndola antes que la tienda de chuches de la esquina: «La casa blanca».
+**Estado: APROBADA el 1/12** (Luis: «Visto bueno, sin azafrán»).
+
+- **Fuentes**: Street View de marzo de 2013 (una vista oblicua de toda la fachada desde la esquina del Salvador y una
+  frontal de su extremo sur), la panorámica de diciembre de 2020 desde el cruce y la foto del catastro
+  (`tools/casas/4291703VJ5649S/fachada.jpg`; 1992, dos plantas). Medidas en la vista oblicua, con la cámara a unos
+  3,7 m de la pared: los huecos, a ±0,2 m.
+- **Sin horneado**: `real_10` es una sola pieza. `"real_10": ["obra"]` en `casas_calles.gd`; la descripción de Texturas
+  se queda en `casas.gd`, copiada en las notas compartidas (`real_10_antes_de_pretil.md`).
+- **Fachada** (metros desde el extremo norte; 12,88 m): revoco blanco sobre un zócalo de ladrillo rojo de 0,85 m,
+  alero de tablas sobre canecillos de madera vistos y una hilera de teja a lo largo del frente; las dos medianeras
+  son más altas (la casa de la esquina, 9,3 m; el bloque largo, 10,45 m), así que no se ven sus testeros. Pared a
+  6,3 m, cumbrera a 7,2.
+  - **Abajo**: 4,1–5,1 ventana con reja; 6,72–7,78 la puerta de dos hojas de madera rojiza con cuarterones, su
+    escalón y su llamador; 9,85–11,05 la ventana grande con reja. Las rejas salen de la pared con su jaula y llevan
+    encima una crestería de volutas con un pincho en medio (el dibujo de las volutas es mío). Marcos y dinteles de
+    madera marrón, persianas marrones a media altura.
+  - **Arriba**: tres balcones sobre los tres huecos (el del sur, el más ancho), con puerta en marco de madera, losa
+    fina y barandilla de hierro con una banda de anillas cerca del pie.
+  - Bajante marrón en el extremo sur.
+- Es una **vivienda**: sin negocio ni horario.
+- **Mobiliario** (`world.extra_props`, como en 2013): un banco delante de la ventana norte y una papelera pasada la
+  puerta (solo si no hay ya otra a menos de 1,5 m: la de `real_cruce.gd` queda a 10 m). La farola de su extremo norte
+  ya estaba (`farola_calle.gd`, a 0,6 m).
+- **Pruebas** (1/12): `realblanca` 4 de 4, 0 SCRIPT ERROR; `zfight solo=real_blanca.gd`: 0,03 m² exactos (caras de
+  atrás que no se ven).
+- **Fotos**: `guion/fotos/calle_real/blanca.jpg`.
+- **Azafrán**: ninguno (Luis).
+
+## Elemento 21: la esquina de ladrillo del Salvador, `salvador_12` (`godot/scripts/real_salvador.gd`)
+
+Luis, 1/12/2026: «creo que es la tienda de chuches de la esquina» («Sí, sigue» después de la casa blanca).
+**Estado: APROBADA el 1/12 (Luis: «Sí, sigue»), sin azafrán.**
+
+- **Qué es**: la casa de tres plantas de la esquina este del cruce con la calle del Salvador (Catastro 4291701VJ5649S).
+  Es una sola pieza del mapa, así que es entera de Pretil: 19,9 m por el Salvador (mira al norte), el chaflán (2,4 m)
+  y 3,7 m por la Calle Real hasta la casa blanca. Sin horneado; la línea de Texturas en `casas_calles.gd` se cambia por
+  `"salvador_12": ["obra"]` (la vieja, en las notas compartidas: `salvador_12_antes_de_pretil.md`).
+- **Planta baja, por el Salvador de este a oeste**: la **barbería** (escaparate y puerta tras su reja de tijera, el
+  poste de rayas blanco, rojo y azul); la **zapatería** de granito negro, cerrada y empapelada como está hoy, con su
+  cartel descolorido (solo la palabra CALZADOS) y un papel rojo «SE ALQUILA»; el **portal de los pisos** hundido en
+  piedra gris; luego revoco gris sobre zócalo oscuro: una puerta de madera tras reja de tijera en marco de mármol
+  blanco, el aire acondicionado con su tubo, una ventana con reja.
+- **Chaflán**: liso, revoco gris sobre su zócalo (rehecho el 1/12 con la captura de 2013 de Luis: «El cartel de helados clippea con el aire acondicionado, además de que no están en la fachada correcta»).
+- **Calle Real** (medido en esa captura, desde el chaflán): la **puerta de la tienda de chuches** (0,36–1,31, en
+  mármol blanco: dos hojas de madera y cristal; abierta, la izquierda girada hacia dentro y la reja plegada; cerrada,
+  reja de tijera), la **ventana** (1,9–3,3, alféizar a 0,55) con **reja de escamas** y cristal que deja ver dentro
+  (cerrada: persiana gris), la **placa verde «CALLE REAL»** sobre el mármol, una **banderola blanca y azul
+  «HELADOS»** (genérica, sin marca) colgada de su brazo de hierro y el **aire acondicionado** sobre la ventana, todo
+  bajo el vuelo y sin tocarse (la prueba lo mira).
+- **Dentro** (se ve por la puerta y la ventana): estantes de chuches al fondo, bolsas en la pared izquierda, un
+  mostrador con tarros, la **nevera roja de refrescos** detrás de la ventana (sin marca) y un tubo de luz. Abierta
+  brilla; cerrada queda a oscuras.
+- **Máquina de gacha** delante de la ventana (lo pidió Luis): la pone Sistemas en `gacha_sitios.gd`; el sitio lo da
+  la prueba (`gacha_at`, `gacha_dir` en `real_salvador.gd`). La papelera de `real_cruce.gd` que estaba ahí pasa a
+  8,9 m de la esquina, pasada la farola.
+- La planta baja sube a 3,6 m (antes 3,3; el vuelo, más alto como en la foto); la segunda planta a 6,42.
+- **Arriba**: dos plantas de ladrillo naranja que **vuelan medio metro** sobre la calle por los tres frentes, con su
+  faldón de ladrillo y la cara de abajo blanca. Ventanas con persiana blanca y marco de ladrillo más oscuro, un balcón
+  hundido en la primera planta del Salvador, balconeras con barandilla de hierro en la Calle Real, y en el chaflán un
+  **mirador curvo**: la primera planta cerrada (antepecho de ladrillo y banda de cristal con persianas), la segunda
+  abierta con barandilla curva. Tejado de teja en un faldón que dobla la esquina, con limatesas en los dos extremos
+  (sin hastiales).
+- **El Salvador sube hacia el este** unos 0,5 m: las puertas siguen al suelo; los pisos van a nivel.
+- **Horarios** (míos): chuches L–S 10:30–14 y 17–21, D 11–14:30; barbería L–V 9:30–13:30 y 16:30–20, S 9:30–14.
+  Empiezan por `golismeo()`. La zapatería está cerrada siempre (así está hoy).
+- **Fuentes**: Street View de noviembre de 2024 (tres sitios del Salvador), marzo de 2013 (la esquina), las
+  fotoesferas de diciembre de 2020 desde el cruce y la foto del Catastro. Medido a ±0,3 m.
+- **Pruebas** (1/12, rehecha): `realsalvador` 4 de 4; `zfight solo=real_salvador.gd`: 0,34 m² exactos (caras de atrás
+  del lado del Salvador).
+- **Fotos**: `guion/fotos/calle_real/salvador.jpg` (de día, a última hora con la tienda abierta y de noche cerrada).
+- **Respuestas de Luis** (1/12): «"Chuches de la esquina" para la agenda. Me valen esos horarios. Sin azafrán». Nombre en la Agenda: «Chuches de la esquina» (pedido a
+  Sistemas en `comunidad.gd`); los horarios se quedan; sin azafrán.
+- **Sistemas (1/12)**: `cache_casas_check.py` bien con `real_10` y `salvador_12` (3748 mallas unidas).
+
+## Elemento 22: la casona de la esquina, `real_14` (`godot/scripts/real_casona.gd`)
+
+Luis, 1/12/2026: «Sí, sigue» (después de la esquina de ladrillo del Salvador).
+**Estado: APROBADA el 1/12 (Luis: «Visto bueno»), sin azafrán.**
+
+- **Qué es**: la casa grande de tres plantas de la esquina noreste de la Calle Real con el Salvador (Catastro
+  4292708VJ5649S). Una sola pieza del mapa, entera de Pretil: 13,4 m por la Calle Real (mira al oeste), un chaflán
+  de 2,6 m y 10,5 m por el Salvador (mira al sur). Sin horneado; la línea de Texturas en `casas_calles.gd` se cambia
+  por `"real_14": ["obra"]` (la vieja, en las notas compartidas: `real_14_antes_de_pretil.md`).
+- **Cómo es**: revoco blanco sobre un zócalo de piedra gris (0,9 m), todo de hierro forjado. Alturas leídas de la
+  ventana del chaflán (2,0 m): primera planta a 4,0, segunda a 6,95, alero a 9,5.
+- **Calle Real**, desde el norte: el **portalón** de dos hojas de madera; dos ventanas grandes tras **rejas con
+  crestería de volutas** (la farola de 6,5 m las sitúa); arriba tres balcones en la primera planta, uno pequeño y uno
+  largo con dos balconeras en la segunda.
+- **Chaflán**: ventana grande tras su reja con crestería; en la primera planta un **balcón cerrado de cristal** tras
+  su baranda de volutas; en la segunda un **mirador cerrado de paneles crema** con persianas beis bajo un **toldo de
+  rayas verdes y blancas**; los dos doblan un poco la esquina hacia cada frente.
+- **Salvador**: dos ventanas estrechas con reja (y ventanucos a 1,6 m en las dos plantas), un balcón sobre cada una
+  y un balcón largo sobre las dos en la segunda.
+- Imposta sobre la planta baja con los **cables** del pueblo, cornisa escalonada, tejado de teja en L con limatesas
+  en los dos extremos (sin hastiales), y la **medianera del este** con el ladrillo a la vista donde se cayó el revoco
+  (sucio se queda sucio). Al este el mapa tiene hoy un solar.
+- Vivienda: sin negocio, sin horarios.
+- **Fuentes**: la foto del Catastro (frente de la Calle Real), las fotoesferas de febrero de 2020 desde el cruce
+  (chaflán y Salvador), la de marzo de 2019 desde el norte (las volutas), Street View de noviembre de 2024 desde el
+  este del Salvador (ese frente y la medianera). Míos: lo bajada que está cada persiana y el dibujo de las volutas.
+- **Pruebas** (1/12): `realcasona` 2 de 2 (3519 piezas: 18 huecos, 8 balcones, 5 rejas con crestería, 2 cuerpos de
+  esquina; la calle bajo sus frentes entre +0,15 y −0,19; cumbrera a 10,38); `zfight solo=real_casona.gd`: 0,29 m² exactos (cantos del mirador y del zócalo).
+- **Fotos**: `guion/fotos/calle_real/casona.jpg`.
+- **Respuestas de Luis** (1/12): «Visto bueno»; «Sin azafrán».
+- **Sistemas (1/12)**: `cache_casas_check.py` bien con `real_14` a mano (3807 mallas unidas, 4415 casas).
+
+## Elemento 23: la tapia de los corrales, Calle Real 14 A y 14 B (`godot/scripts/real_corral.gd`)
+
+Luis, 1/12/2026, con tres capturas de Street View (noviembre de 2024): «Te ibas a saltar la fachada que hay entre la real 14 y real 16. De esas singularidades que tienen los pueblos, no sé a cual de las casas pertenece».
+**Estado: APROBADA el 1/12 (Luis: «Visto bueno»), sin azafrán.**
+
+- **De quién es** (Catastro, preguntando por puntos): no es de ninguna de las dos casas. Son **dos parcelas de suelo
+  sin edificar**: «Calle Real 14 A» (4292709VJ5649S, los unos 7,3 m del sur, junto a la casona: la puerta pequeña y
+  la portada más alta) y «14 B» (4292710VJ5649S, los unos 4,3 m del norte, junto a la casa ocre: la otra portada). El
+  corte entre las dos es aproximado (±0,7 m). El mapa no tenía nada ahí: el hueco daba al solar abierto de la manzana.
+- **Cómo es**: una tapia de una planta, de revoco blanco (como la casona) sobre un zócalo gris de 0,75 m, un poco
+  **retranqueada** (0,35 m) respecto a las dos casas, con una **albardilla de tejas viejas** a dos aguas (3,45 m la
+  pared, 3,82 la cumbrera). Por ella siguen los **cables** que vienen de la fachada de la casona.
+- **De norte a sur** (medido en la captura de frente, 154,6 px por metro): la **portada de 14 B** (0,61–3,44 m,
+  2,55 m de alta), la **portada de 14 A** (5,45–8,14 m, 2,9 m) y la **puerta pequeña** (10,06–10,74 m, 2,24 m). Las
+  portadas: dos hojas de tablas viejas en espiga entre filas de clavos, la parte de abajo de tablas derechas, y un
+  **postigo** en la hoja del sur. La puerta pequeña, de **cuarterones de punta de diamante**. Todo cerrado; no se entra.
+- El zócalo gris de la casona dobla su esquina en el trozo que deja ver el retranqueo.
+- Colisión en toda la tapia (la prueba tira un rayo); por detrás, revoco y las tablas traseras de las hojas.
+- **Fuentes**: las tres capturas de Luis (de frente, desde el sur por la puerta de la casona y desde el norte por la
+  casa ocre) y el Catastro. Míos: el retranqueo, el grueso de la tapia y la sección de la albardilla.
+- **Pruebas** (1/12): `realcorral` 2 de 2 (664 piezas: 3 huecos, 5 hojas, 2 postigos; sus dos extremos en las esquinas
+  de las casas del mapa); `zfight solo=real_corral.gd`: 0,08 m² exactos (caras de atrás de las juntas, dentro de las
+  hojas).
+- **Fotos**: `guion/fotos/calle_real/corral.jpg`.
+- **Muebles**: el banco que ya había delante de la puerta de la casona se queda (en las capturas está ahí mismo, entre
+  la casona y la puerta pequeña). El macetón de la captura del norte no lo pongo: `props.gd` no tiene macetones.
+- **Respuestas de Luis** (1/12): «Visto bueno. Sin azafrán».
+- **Para Texturas**: el hueco entre `real_14` y `real_16` es ahora de Pretil (que `alinea.py` ni el horneado metan una
+  casa ahí). **Sistemas (1/12)**: nada suyo (paseos, rondas, gacha, muebles) pasaba por el hueco; de acuerdo.
+
+## Elemento 24: la casa ocre de los recercados marrones, `real_16` (`godot/scripts/real_marcos.gd`)
+
+Luis, 1/12/2026: «Sí, sigue» (después de la tapia de los corrales).
+**Estado: APROBADA el 1/12 (Luis: «Visto bueno, sin azafrán»).**
+
+- **Qué es**: la casa de dos plantas al norte de la tapia de los corrales (Catastro 4292703VJ5649S, «Calle Real 16»,
+  de 1900). Una sola pieza del mapa, entera de Pretil: 11,3 m por la Calle Real. Sin horneado; la línea de Texturas en
+  `casas_calles.gd` se cambia por `"real_16": ["obra"]` (la vieja, en las notas compartidas: `real_16_antes_de_pretil.md`).
+- **Cómo es**: revoco ocre sobre un zócalo marrón chocolate que se ha caído a trozos hasta el mortero gris (sucio se
+  queda sucio), y cada hueco con un **recercado de pintura marrón** cuya cabeza sube en una punta suave.
+- **Planta baja**, de norte a sur: ventana con **reja de barrotes y una banda de anillas** (0,53–1,92), la rejilla
+  de ventilación, el **buzón verde**, la **puerta de la casa** de dos hojas oscuras con cuarterones sobre su escalón de
+  mármol (3,56–4,90), otra ventana con reja (6,36–7,57), un **parche de revoco más nuevo**, la placa del contador y, al
+  sur, una **puerta clara de metal y cristal tras barrotes**, metida en el muro sobre su propio escalón (9,14–10,24).
+  Las ventanas bajan hasta el zócalo, como en la foto.
+- **Arriba**: una ventana ancha con **antepecho de anillas**, el **balcón** (losa fina y barandilla con banda de
+  anillas) y otra ventana ancha con antepecho; persianas grises a medio bajar.
+- **Tejado**: banda marrón bajo el alero, una crujía de tejas que en su extremo sur baja en **limatesa** sobre la tapia
+  (sin hastial) con alero también por ese lado; plano por detrás. Los **cables** suben desde la tapia por el extremo
+  sur y siguen hacia el norte bajo la banda.
+- El zócalo marrón dobla la esquina sur en el trozo que deja ver el retranqueo de la tapia.
+- **Calle**: el **macetón** delante de la segunda ventana (`props.gd`, se puede atropellar) y una **farola de farol**
+  en `farola_calle.gd` junto al extremo sur, delante de la tapia de 14 B (en Street View es una farola alta; de farol
+  por lo que pidió Luis para toda la calle).
+- Medido en Street View de noviembre de 2024 de frente (un plano en ángulo recto con la vista: una sola escala, 63,7 px
+  por metro, ±0,1 m), la misma vista inclinada (el alero), la foto del Catastro y las capturas de Luis de la tapia.
+  Vivienda: sin negocio, sin horarios. Míos: lo bajada que está cada persiana, las anillas, la forma de los desconchones.
+- **Pruebas** (1/12): `realmarcos` 2 de 2 (921 piezas: 7 huecos, 1 balcón, 2 rejas, 2 antepechos; la calle bajo su
+  frente entre −0,28 y +0,24; cumbrera a 6,81); `farolas` bien; `zfight solo=real_marcos.gd`: 1,17 m² exactos, todo
+  caras de atrás contra la pared (medido antes del último retoque, que sacó la rejilla de dentro del zócalo).
+- **Fotos**: `guion/fotos/calle_real/marcos.jpg`.
+- **Respuestas de Luis** (1/12): «Visto bueno, sin azafrán».
+- **Sistemas (1/12)**: `cache_casas_check.py` bien con `real_16` a mano (3817 mallas unidas, 4424 casas).
+
+## Elemento 25: la Pastelería Dany, `real_18` (`godot/scripts/real_dany.gd`)
+
+Luis, 1/12/2026, con su foto de la tienda: «Si, vamos con 18, la pastelería Andy (que llamaremos pastelería Dany)».
+**Estado: APROBADA el 2/12 (Luis: «visto bueno», horario «Vale», «sin azafrán», Agenda «Si»).**
+
+- **Qué es**: la casa de la pastelería (Catastro 4292702VJ5649S, tres inmuebles). En el mapa es una **L**: 7,19 m de
+  frente a la Calle Real, entre la torre de ladrillo de la esquina (`real_20`) y la casa ocre (`real_16`), y por detrás
+  de la torre sale a la **Calle de Colón** con 14,88 m de fachada propia. Una sola pieza del mapa, entera de Pretil, con
+  sus dos fachadas: la línea de Texturas en `casas_calles.gd` (que tenía dos plantas «lado» para Colón) se cambia por
+  `"real_18": ["obra"]` (la vieja, en las notas compartidas: `real_18_antes_de_pretil.md`). Sin horneado.
+- **Calle Real** (la foto de Luis y Street View de frente, 50,9 px por metro): revoco blanco; abajo la tienda bajo un
+  **rótulo frambuesa de cabeza en arco** con «Pastelería Dany» en letra de pincel blanca, «Elaboramos Dulces» debajo y
+  dos gorros de cocinero en redondeles blancos; dos escaparates sobre murete de ladrillo naranja y la puerta de cristal
+  subida en dos escalones, con cantos azules; al sur la **puerta estrecha de la casa** en su marco azul con remate
+  escalonado, la cortina de rayas, el buzón negro y el escalón de baldosa roja. Arriba, dos ventanas de jambas azules
+  con las persianas marrones bajadas del todo. Bajantes, cajas y el cable bajo el alero.
+- **Calle de Colón** (dos panorámicas de Street View de frente, con la escala sacada de los 14,88 m de la fachada del
+  mapa y del Catastro, ±0,3 m): encalada sobre un **zócalo de ladrillo en espiga** con una hilera de azulejitos, y
+  cada hueco pintado de **azul añil** por dentro. Desde el este: el **portón viejo de madera** (fila de cristalitos,
+  dos hojas de tablas en rombos con clavos, postigo), la **puerta de madera** con **balcón de macetas** encima, la caja
+  blanca, el **ojo de buey**, una ventana con **contraventana azul**, dos ventanas tras **rejas llenas de macetas**,
+  otra más ancha con persiana marrón, el extractor junto a la torre. El **tramo del este** (sobre el portón) es medio
+  metro más alto, con su propio balcón de macetas, una **chimenea azul** y limatesa en su extremo (sin hastial); una
+  farola de farol en su brazo de hierro.
+- **Alturas**: el alero de la Calle Real es el de `real_16` (su crujía de tejas sigue en esta), y el de Colón el mismo;
+  las ventanas de arriba se miden desde el alero hacia abajo y las de abajo desde la calle (el relieve del juego, x2,5,
+  hace que Colón suba más de un metro de oeste a este).
+- **Tienda**: dentro, tras el cristal, tartas en gradas en el escaparate de la izquierda, la nevera de tartas en el de
+  la derecha y el mostrador al fondo (solo dulces, sin figuras). Encendida cuando abre y oscura cuando cierra; no se entra.
+  **Horario (mío, a confirmar)**: de lunes a sábado de 9 a 14 y de 17 a 20:30, domingos de 9 a 14:30; en el Modo
+  Golismeo, siempre abierta.
+- **Calle**: los dos **arbolitos en maceta** delante de la tienda van como «maceton» de `props.gd` (se pueden
+  atropellar) con la variante 2, que he pedido a Sistemas: maceta redonda blanca con arbolito; mientras, sale el
+  macetón de siempre. La farola alta de la foto está delante de `real_20`: va con ese elemento.
+- **Pruebas** (2/12): `realdany` 3 de 3 (1085 piezas: 15 huecos, 2 balcones, 2 rejas, 1 rótulo; sus cuatro esquinas de
+  calle en el mapa; un rayo no atraviesa ninguna de las dos fachadas; horario y abierta/cerrada); `zfight
+  solo=real_dany.gd`: 0,24 m² exactos (bordes pequeños: la losa del balcón con el hueco, el visillo con el marco).
+- **Fotos**: `guion/fotos/calle_real/dany.jpg`.
+- **Luis, 2/12**: visto bueno; el horario, «Vale»; «sin azafrán»; en la Agenda, «Si» (la línea, pedida a Sistemas).
+- **Sistemas** (2/12): `cache_casas_check.py` bien; la variante 2 del macetón hecha (maceta blanca con arbolito) y la
+  línea de la Agenda puesta. **Para
+  Texturas**: al este de la fachada de Colón hay una casa baja que el mapa no tiene (no es de este elemento).
+
+## Elemento 26: la torre de ladrillo de la esquina con la Calle de Colón, `real_20` (`godot/scripts/real_torre.gd`)
+
+Luis, 2/12/2026: «Sí, sigue» (después de la Pastelería Dany).
+**Estado: APROBADA el 2/12, sin azafrán.**
+
+- **Qué es**: la torre estrecha de la esquina (Catastro 4292701VJ5649S, de 1988; en Street View, la planta baja y dos pisos encima).
+  Una sola pieza del mapa, entera de Pretil, con sus dos fachadas: 4,88 m a la Calle Real y 6,05 m a la Calle de Colón.
+  La línea de Texturas en `casas_calles.gd` se cambia por `"real_20": ["obra"]` (la vieja, en las notas compartidas:
+  `real_20_antes_de_pretil.md`). Sin horneado.
+- **Cómo es**: ladrillo visto marrón claro sobre un zócalo de piedra gris; arriba plana, con un remate fino de hormigón
+  blanco (sin tejas ni hastial). Las dos paredes que asoman por encima de los tejados de la pastelería, de revoco crema.
+- **Calle Real**: una **repisa de hormigón** blanco corrida sobre la planta baja; abajo una ventana ancha tras una **reja
+  de barrotes** con la persiana gris bajada, y la **puerta de madera** de la casa con un papel pegado, sobre un escalón
+  blanco. Arriba, una ventana por planta (marcos blancos, persianas blancas a medio bajar).
+- **Calle de Colón**: la **puerta barnizada de cuarterones** (hoja ancha y hoja estrecha) con su montante de cristal, en
+  un marco estrecho de piedra gris con una hilada de ladrillo a sardinel encima; las **cajas de contadores** (dos grises
+  arriba, las blancas abajo), un **tubo blanco** y un **cable negro** por la pared, el zócalo de piedra gris desde la
+  puerta hasta la esquina con su rejilla; arriba, **dos ventanas por planta** (la del este del primer piso, abierta, con
+  su visillo).
+- **Calle**: la **farola de farol** de su extremo sur (`farola_calle.gd`, fila `real_20`; en Street View es la farola
+  alta que está donde empieza la pastelería, situada cruzando dos panorámicas), la **señal de prohibido** en su poste de
+  la esquina y una **jardinera** con su mata delante de la fachada de la Calle Real (`props.gd`, «sign» y «maceton»: se
+  pueden atropellar). La señal es la de dirección prohibida, con su barra blanca (variante 3, de Sistemas).
+- Medido en Street View de noviembre de 2024: «20 C. Real» de frente (53 px por metro), «2 C. Colón» de frente (81 px
+  por metro, la misma panorámica girada e inclinada para las plantas de arriba) y «1 C. Palma» desde el noroeste (toda la
+  torre, la repisa, la farola y la señal). El círculo naranja que se ve junto a la esquina es la marca de un sitio de
+  Google, no un letrero. Míos: lo bajada que está cada persiana, el papel de la puerta.
+- **Vivienda y almacén**: sin negocio, sin horarios.
+- **Pruebas** (2/12): `realtorre` 3 de 3 (249 piezas: 9 huecos, 1 reja; sus tres esquinas de calle en el mapa; un rayo
+  no atraviesa ninguna de las dos fachadas; jardinera, señal y farola; el remate 2,52 m por encima del alero de la
+  pastelería); `farolas` bien; `zfight solo=real_torre.gd`: 0 m² exactos.
+- **Fotos**: `guion/fotos/calle_real/torre.jpg`.
+- **Luis** (2/12): «Visto bueno, sin azafrán».
+- **Sistemas** (2/12): `cache_casas_check.py` bien, con `real_18` y `real_20`. Hizo la variante 3 de «sign» (dirección
+  prohibida, con la barra blanca), que es la que lleva la torre.
+
+## Elemento 27: la casa vieja de la Calle del Salvador, `salvador_3` (`godot/scripts/salv_vieja.gd`)
+
+Luis, 2/12/2026: «Podríamos ahora a volver al cruce que tiene con calle Salvador y hacer su parte peatonal también, para
+que quede todo el tramo hecho a mano». **Primera casa del tramo peatonal de la Calle del Salvador** (de la Calle de
+Ramón y Cajal al cruce con la Calle Real y hasta su final al este).
+**Estado: APROBADA el 2/12, sin azafrán.**
+
+- **Qué es**: la casa vacía de dos plantas de la acera norte, entre la de la esquina con Cajal (`salvador_1`) y la óptica
+  (`salvador_5`, `optica.gd`). Solo la crujía de la calle (4 m de fondo; detrás, un corral con matojos). La línea de
+  Texturas en `casas_calles.gd` se cambia por `"salvador_3": ["obra"]` (la vieja, en las notas compartidas:
+  `salvador_3_antes_de_pretil.md`). Sin horneado.
+- **Abajo** (encalado, zócalo gris sucio), de oeste a este: un hueco ancho con **persiana roja** de lamas, la **puerta
+  vieja** de dos hojas con clavos en su marco de piedra clara, una **puerta tapiada** de ladrillo rojo, la **puerta de
+  cristal** de madera marrón sobre su escalón y la **cochera** de tablas marrones.
+- **Arriba**: revoco beis gastado, caído a trozos hasta el **ladrillo encalado** (el relieve del ladrillo, sin su color);
+  **cinco balcones** encima de los cinco huecos de abajo, con su losa fina y su barandilla de hierro con rizos; cuatro
+  con **persiana de madera** (cada una bajada a su altura) y el cuarto acristalado. Dos **cables negros** por la fachada.
+  Cornisa de ladrillo con su hilada de dientes de sierra y un faldón de tejas que cae a la calle (los dos vecinos son
+  más altos: sin limatesas).
+- **Calle**: una **farola de farol** delante, entre los dos primeros balcones (`farola_calle.gd`, fila `salvador_3`; en
+  las fotos es un báculo con lámpara redonda) y una **maceta** oscura junto a la puerta tapiada (`props.gd` «maceton»).
+- **La cuesta**: la calle sube 1,7 m a lo largo de la fachada (hacia el este). Cada puerta de abajo arranca de la calle
+  que tiene debajo; los balcones y el alero van a nivel, como en la casa de verdad.
+- Medido en Street View de **marzo de 2013** (es la única que hay de esta fachada): «6 C. Salvador» y «3 C. Salvador»,
+  de frente y giradas a lo largo; qué es cada hueco y su orden. Dónde va cada uno: uno debajo de cada balcón, los cinco
+  repartidos por los 19,43 m del mapa (la misma lectura de Texturas). Alturas de «6 C. Salvador» inclinada: cabeza de la
+  persiana 2,45 m, losas de los balcones 3,6 m, alero 7,7 m. Míos: los trozos caídos del revoco, lo bajada que está cada
+  persiana, los clavos, el cristal. Lo naranja del toldo de la foto es de la terraza del bar de enfrente: no va.
+- **Vacía**: sin negocio, sin horarios.
+- **Ojo**: la versión de Texturas de esta casa (23/11) estaba aprobada por Luis. Texturas (2/12): sus notas decían «Street View
+  2024» pero no hay panorámica de 2024 de esta fachada; todas las cercanas son de marzo de 2013.
+- **Pruebas** (2/12): `salvvieja` 3 de 3 (956 piezas: 9 huecos, 5 balcones; sus dos esquinas de calle en el mapa; un
+  rayo no atraviesa la fachada; maceta y farola); `zfight solo=salv_vieja.gd`: 0 m² exactos.
+- **Fotos**: `guion/fotos/calle_real/salvador_vieja.jpg`.
+- **Luis** (2/12): «Visto bueno. Sin azafrán». Siguiente: el solar tapiado de la acera sur, con la pintada «VIVA LOS KINTOS».
+- **Preguntas a Luis** para el resto del Salvador: el solar tapiado de la acera sur (entre `salvador_10` y `salvador_6`),
+  si entran las dos casas de esquina de la Calle de Cervantes (`cervantes_1`, `cervantes_2`) y si se alargan las tiras
+  de acera de `real_cruce`.
+- **Sistemas** (2/12): `cache_casas_check.py` OK con `salvador_3`.
+
+## Elemento 28: el solar tapiado de la Calle del Salvador, «VIVA LOS KINTOS» (`godot/scripts/salv_solar.gd`)
+
+Luis, 2/12/2026: «Ponte con el solar tapiado. Incluye el graffiti que pone "Viva los Kintos"» (con dos capturas suyas de
+marzo de 2013). **Estado: APROBADO el 2/12, con el postigo entornado.** Luis: «Visto bueno. Buena idea lo de dejarlo abierto para ir a por el azafrán. Pero yo pondría cuatro paredes alrededor como la fachada para que el jugador no se salga del mapa "jugable"».
+
+- **Qué es**: el corral de la acera sur entre la esquina del banco (`salvador_10`, `real_esquina.gd`) y la casa del bar
+  (`salvador_6`). En el mapa no hay casa: era un hueco abierto de tierra. Sin línea en `casas_calles.gd`, sin horneado;
+  `world.salv_solar` (lo construye entre la esquina `(-108.62, 3.4)` del anillo de `salvador_10` y el `o` de `salvador_6`).
+- **Cómo es** (de este a oeste, 9,31 m): un **pilar** ancho de ladrillo encalado; el **portón** de dos hojas de tablas
+  grises con clavos, bajo una viga oscura, con la **chapa de prohibido aparcar** en la hoja izquierda y un **postigo** en
+  la derecha; un pilar estrecho; la **tapia** de ladrillo encalado de 4 m, con el ladrillo rojo al aire abajo donde se
+  ha caído la cal. Las **pintadas**: «VIVA LOS / KINTOS» en negro, «1990» en rojo, «Pipe» y «Rafa» en gris viejo
+  (Label3D con la Kaushan Script, sombreadas, solo por delante). La chapa azul con el número no va (sin números).
+- **El postigo, entornado hacia dentro**: dentro del solar, al pie del costado oeste de la esquina del banco, está el
+  **azafrán escondido de `real_esquina`** (aprobado el 30/11). Con todo cerrado no se podría coger, así que el postigo
+  queda abierto 72° y se entra por él. La prueba `realesquina` entra ahora por el postigo si está el solar
+  (`salv_solar.way_in`; cuatro líneas en `_real_esquina_checks`, en `real/selftest_realesquina_parche.txt`).
+- Medido en Street View de marzo de 2013, «3 C. Salvador» girada al sur (las capturas de Luis): 9,35 m de esquina a
+  esquina; pilar 0,8 m, portón 3,5 × 3,77 m, pilar 0,64 m, tapia 4,4 m y 4 m de alta; dónde va cada pintada. Míos: las
+  tablas, los clavos, el marco del postigo.
+- **Pruebas** (2/12): `salvsolar` 2 de 2 (188 piezas; entre sus dos casas del mapa; sus cinco pintadas; no se atraviesa ni
+  el portón ni la tapia); `realesquina` 6 de 6 (el azafrán, por el postigo); `zfight solo=salv_solar.gd`: 0 m² exactos.
+- **Fotos**: `guion/fotos/calle_real/salvador_solar.jpg`.
+- **Luis** (2/12): aprobado, el postigo entornado; el corral, cerrado por sus cuatro lados con tapia como la de la fachada.
+- **El corral cerrado** (hecho el 2/12, `_corral()`): tres tapias encaladas más, por dentro de las casas de al lado (de 3 a
+  15 cm de su línea), por el costado oeste del banco hasta su esquina de atrás `(-110.73, 17.95)`, de ahí a la esquina de
+  atrás de la casa del bar `(-119.18, 21.32)` y por su costado este hasta la calle; un pilar en cada esquina de atrás. Tan
+  altas como la fachada (un centímetro menos; el suelo de dentro sube hasta 0,99 m). La parte de atrás de la fachada,
+  encalada también. `salvsolar` 3 de 3 (16 de 16 salidas tapiadas desde el centro), `realesquina` 6 de 6, `zfight` 0 m².
+  Fotos: `guion/fotos/calle_real/salvador_solar_corral.jpg`.
+- **Para Sistemas**: nada de caché (no cambia ninguna casa del mapa).
 
 ## Comprobado por Sistemas (30/11)
 
@@ -1725,7 +2106,7 @@ de pared se quedan fijos («No, es prácticamente imposible llegar»). La Calle 
 Orden de Luis (30/11): terminar el lado OESTE hasta Colón y después el ESTE desde La Antigua Joya (`real_4`).
 Lado oeste, de sur a norte, lo que queda: `salvador_10` está aprobada (elemento 10); después, el
 cruce de la Calle del Salvador (z ≈ −1,7), `salvador_7` (elemento 11, aprobado), el propio cruce (elemento 12, `real_cruce.gd`, aprobado el 30/11; sus tiras de ladrillo ya dejan la acera hecha delante de `real_13` y hasta el nodo de (-73,6; -33,7)), la casa de ladrillo siguiente (`real_13`, elemento 13, `real_ladrillo.gd`: aprobada el 30/11), la droguería «Garra» (`real_15`, elemento 14, `real_garra.gd`: aprobada el 30/11, con azafrán), la casa alta del portón (`real_17`, elemento 15, `real_porton.gd`: aprobada el 30/11, sin azafrán), la casa de la esquina con la Palma (`real_19`, elemento 16, `real_palma.gd`: aprobada el 1/12, sin azafrán): con ella se acaba el lado oeste. Antes del lado este, Luis quiere el estanco de la Palma 1 (`palma_1`): «Antes de seguir con el otro lado de la calle real me gustaría tratar el Estanco (calle Palma 1), ya que la que tenemos actualmente no está muy bien.» (hecho y enseñado el 1/12, `palma_estanco.gd`, sin aprobar: sección «El estanco de la Palma»). Después, el este desde `real_4`, hasta Colón/Palma `(-70.1, -59.6)`.
-Lado ESTE (desde el 1/12), de sur a norte: `real_4` (elemento 17, la casa vieja ocre, `real_ocre.gd`, aprobada el 1/12, sin azafrán); `real_6` (elemento 18, la casa de ladrillo con porche, `real_grados.gd`: «50 Grados» y «Clara», porche que se pisa, aprobada el 1/12, sin azafrán); después `real_8` (40,3 m), `real_10` (12,9 m), el cruce del Salvador y `real_14`…`real_20`.
+Lado ESTE (desde el 1/12), de sur a norte: `real_4` (elemento 17, la casa vieja ocre, `real_ocre.gd`, aprobada el 1/12, sin azafrán); `real_6` (elemento 18, la casa de ladrillo con porche, `real_grados.gd`: «50 Grados» y «Clara», porche que se pisa, aprobada el 1/12, sin azafrán); `real_8` (elemento 19, el bloque largo nuevo, `real_largo.gd`: TELÉFONOS, ORTOPEDIA, Notaría, pared blanca, Joyería, Abogado y Heladería; aprobado el 1/12, sin azafrán); `real_10` (elemento 20, la casa blanca, `real_blanca.gd`: dos rejas con crestería, tres balcones, alero de canecillos; aprobada el 1/12, sin azafrán); después el cruce del Salvador: `salvador_12` (elemento 21, la esquina de ladrillo, `real_salvador.gd`: barbería, zapatería cerrada, «Chuches de la esquina», mirador curvo; APROBADA el 1/12, sin azafrán); `real_14` (elemento 22, la casona de la esquina, `real_casona.gd`: rejas con crestería, balcones de forja, balcón cerrado y mirador crema con toldo en el chaflán; APROBADA el 1/12, sin azafrán); la tapia de los corrales de Real 14 A y 14 B (elemento 23, `real_corral.gd`: dos portadas de clavos y una puerta de puntas de diamante; APROBADA el 1/12, sin azafrán); `real_16` (elemento 24, la casa ocre de los recercados marrones, `real_marcos.gd`: rejas con anillas, balcón, macetón y farola; APROBADA el 1/12, sin azafrán); `real_18` (elemento 25, la Pastelería Dany, `real_dany.gd`: rótulo frambuesa, escaparates y, por detrás, su fachada encalada de la Calle de Colón con los huecos azules; APROBADA el 2/12, sin azafrán); `real_20` (elemento 26, la torre de ladrillo de la esquina con Colón, `real_torre.gd`: repisa de hormigón, reja, puerta barnizada en Colón, farola, señal y jardinera; APROBADA el 2/12, sin azafrán).
 Las posiciones de las panorámicas a lo largo de la calle fallan hasta 3 m: colocar las cosas por lo que tienen
 encima y debajo, no por trigonometría.
 Sin mirar: si la casa gris (`real_gris.gd`) tiene la rendija de `ring_walls` en sus esquinas entrantes.

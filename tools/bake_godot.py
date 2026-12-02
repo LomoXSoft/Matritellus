@@ -128,10 +128,15 @@ print('streets spelt right: %d stretches' % sum(1 for r in roads if r.get('n') i
 # a pavement each side), moved east at two new middle points; its ends, its crossings with the Paz's side street and the
 # Batalla del Salado, and its end on the Santa Ana (where the Alegría begins) stay. A point written ('at', x, z) is one
 # the street has already, kept as it is (Texturas, 1 December 2026).
+# The Calle de Garcilaso de la Vega between the Garcilaso's other stretch and the Calle de los Ángeles (Catastro's "Las
+# Ciencias"): drawn 2.4 to 4.3 m south-west of the middle between its fronts (Catastro: its 2007 rows' south fronts
+# 0.2-2.5 m from its centre line, the north ones 7.7-8.8 m; Street View 2024: a street with a pavement each side), both
+# its ends slid north-east along the streets they are points of (Texturas, 1 December 2026).
 RESHAPE = [('Calle Rollo', (-510.0, 122.0), (-520.0, 86.0), [(-517.0, 124.0), (-518.0, 108.0), (-520.0, 95.0), (-523.0, 86.0), (-524.3, 79.0)]),
            ('Calle del Olvido', (526.2, 339.3), (493.7, 461.4), [(526.2, 339.3), (520.53, 356.24), (509.11, 396.82), (500.85, 428.04), (491.95, 460.97)]),
            ('Calle de Bienvenida', (461.4, 493.5), (536.3, 509.7), [(460.41, 495.89), (535.67, 511.9)]),
-           ('Calle de Lepanto', (615.5, 337.6), (646.1, 191.2), [('at', 615.5, 337.6), ('at', 622.6, 305.2), ('at', 629.8, 273.1), (640.1, 230.35), (645.03, 210.95), ('at', 646.1, 191.2)])]
+           ('Calle de Lepanto', (615.5, 337.6), (646.1, 191.2), [('at', 615.5, 337.6), ('at', 622.6, 305.2), ('at', 629.8, 273.1), (640.1, 230.35), (645.03, 210.95), ('at', 646.1, 191.2)]),
+           ('Calle de Garcilaso de la Vega', (-684.3, -19.0), (-740.3, -66.6), [(-681.66, -22.39), (-738.84, -68.51)])]
 for name, a, b, pts in RESHAPE:
     for r in roads:
         if r['n'] != name or len(r['p']) < 2: continue
@@ -874,7 +879,7 @@ HOUSES = {
     'real_9': {'rc': '4191006VJ5649S', 'floors': 3, 'front': ((-88.00, 34.86), (-86.77, 17.01)), 'h': 9.3},
     'real_4': {'rc': '4291715VJ5649S', 'floors': 2, 'front': ((-84.93, 73.46), (-84.87, 84.52)), 'h': 7.0},
     'real_6': {'rc': '4291716VJ5649S', 'floors': 3, 'front': ((-84.84, 60.32), (-84.93, 73.46)), 'h': 9.5},
-    'real_8': {'rc': '4291717VJ5649S', 'floors': 3, 'front': ((-82.04, 20.10), (-84.84, 60.32)), 'h': 9.6},
+    'real_8': {'rc': '4291717VJ5649S', 'floors': 3, 'front': ((-82.04, 20.10), (-84.84, 60.32)), 'h': 9.6, 'reach': 10},      # (Pretil, 1 Dec 2026: only its piece on the Calle Real is real_8, built by hand in real_largo.gd; the blocks behind, on the Calle de Cervantes and inside, are ordinary parts)
     'real_10': {'rc': '4291703VJ5649S', 'floors': 2, 'front': ((-81.13, 7.25), (-82.04, 20.10)), 'h': 6.4},
     # ...and the even side (their left is up the street)
     'alemania_bloque': {'rc': '4394001VJ5649S', 'floors': 4, 'front': ((75.46, -290.96), (68.38, -267.75)), 'h': 12.4},

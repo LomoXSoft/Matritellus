@@ -9,7 +9,7 @@ extends RefCounted
 ##              of today, before the house of 50 Grados: real_grados.gd makes that one itself);
 ##   DISC    -- a slim pale-grey post with a short arm at the top and a round flat lamp hanging from it (Street View:
 ##              November 2024 north of the Calle del Salvador, March 2013 south of it).
-## All four are LANTERNs (the user, 1 Dec 2026: «De farol mejor, encaja mejor con la estética, aunque no sean las
+## All of them are LANTERNs (the user, 1 Dec 2026: «De farol mejor, encaja mejor con la estética, aunque no sean las
 ## reales»); DISC stays here, unused. Where the others stand: SPOTS, by the house front each one stands before (the street views put a camera up to 3 m
 ## out, so a lamp is fixed against its house, not by latitude). All on the east pavement; the west side has none.
 
@@ -27,9 +27,13 @@ enum { KIND_LANTERN, KIND_DISC }
 
 ## [house of the map, metres along its front from its first point (hd.o), metres out from the front, kind, what shows it]
 const SPOTS := [
-	["real_8", 1.5, 0.55, KIND_LANTERN, "March 2013, «11 C. Real»: by the south end of the long house, ~3 m from the camera (head not seen: supposed)"],
+	["real_8", 3.85, 0.55, KIND_LANTERN, "March 2013, «11 C. Real»: at the line between TELÉFONOS and ORTOPEDIA (measured on the long house's bays)"],
+	["real_8", 21.5, 0.55, KIND_LANTERN, "March 2013 and the jewellery's photo of November 2026: before the pilaster with the downpipe, north of the Joyería"],
 	["real_10", 0.6, 0.55, KIND_LANTERN, "March 2013, «12 C. Real»: at the north end of the white house, just south of the Salvador crossing"],
 	["real_14", 6.5, 0.55, KIND_LANTERN, "November 2024, «14 C. Real»: before the middle of the house north of the crossing"],
+	["real_16", 11.75, 0.55, KIND_LANTERN, "November 2024, «16 C. Real» and the user's capture from the north: by the south end of the ochre house, before the yard wall of 14 B"],
+	["real_20", 4.7, 0.55, KIND_LANTERN, "November 2024, «20 C. Real» and «1 C. Palma», worked together: at the south end of the brick tower on the corner of the Calle de Colón, where the pastry shop begins"],
+	["salvador_3", 3.9, 0.55, KIND_LANTERN, "March 2013, «6 C. Salvador» and «3 C. Salvador»: before the old empty house, between its first two balconies (a pole with a round lamp in the photos; a lantern, as the user wants)"],
 ]
 
 static var made := 0

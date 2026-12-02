@@ -63,22 +63,13 @@ const STEPS := [
 	{"id": "tbc", "type": "tbc", "obj": "obj_free"},
 ]
 
-## The kinds of mission there are (the user's scheme, 13 November 2026):
-##   main        the story: one chain, STEPS above. 5 Puntos Cívicos each, from Alberto's on.
-##   side        each neighbour's own line of errands, one after another: LINES below. 3 P.C. each.
-##   minigames   1 P.C. the first time you win each on a given day.
-##   jobs        ("Trabajos") recurring, money only. None written yet.
-## Side lines: who gives them, what opens the line, and its missions in order (each is built in game.gd or a script of
-## its own; `opens`: the kind of business that finishing it unlocks).
-const LINES := {
-	"josefa": {"needs": "the main mission of her phone (step josefa_back)", "missions": [{"id": "menu", "title": "josefa_menu_title", "done": "menu_done", "opens": "restaurantes"}]},
-	"luis": {"needs": "restaurantes", "missions": [{"id": "luis", "title": "luis_title", "done": "luis_done"}]},
-	# the Civismo line, Alberto's: it opens with the bridge (the first was the bridge itself, in the story)
-	"alberto": {"needs": "the bridge unlocked (step puente)", "missions": [{"id": "recress", "title": "rec_title", "done": "recress.gd: stats.recress.stage == hecho"}]},
-}
+## The kinds of mission there are (the user's scheme, 13 November 2026), and every one of them with who gives it, what
+## it needs and where it stands: the register, data/misiones.json (registro.gd; since 2 Dec 2026 it takes over the
+## tables of side lines and of the story after the chain that were here). Side errands pay 3 Puntos Cívicos, the
+## story 5, a minigame 1 the first win of the day; jobs ("Trabajos", trabajos.gd) pay money only.
+
 ## The kinds of business you get to know, and who is in each so far
 const BUSINESSES := {"informatica": "neg_informatica", "restaurantes": "neg_restaurantes"}
-const SIDE := []
 
 ## minigames, unlocked as the story goes. levels: who you face at each level (more to come)
 const MINIGAMES := {
@@ -95,15 +86,6 @@ const MINIGAMES := {
 	"apuestas": {"title": "mg_apuestas", "unlock": "mg_apuestas_unlock", "bets": true, "levels": [{"npc": "cuartos"}]},
 }
 
-## The story after the chain above (the user, 28 Nov 2026: Koke's first run, then Xandro's first race, then El Ecoletas):
-## missions of scripts of their own, each opened by the one before, here for the Agenda's log. opens / done: the stats
-## keys that say it has come to you / that it is done (game.gd _after_state).
-const AFTER := [
-	{"id": "koke", "title": "koke_story_title", "opens": "koke", "done": "koke_ok"},
-	{"id": "xandro", "title": "xandro_story_title", "opens": "xandro_called", "done": "xandro_won"},
-	{"id": "eco", "title": "eco_title", "opens": "eco_seen", "done": "eco_done"},
-]
-
 static func index_of(id: String) -> int:
 	for i in range(STEPS.size()):
 		if STEPS[i]["id"] == id:
@@ -115,6 +97,8 @@ static func main_missions() -> Array:
 	var out: Array = []
 	for i in range(STEPS.size()):
 		var s: Dictionary = STEPS[i]
+		if s["type"] == "tbc":                   # (what follows the chain is not the last mission's: the bridge is done when
+			break                               # it is unlocked, not "under way" for ever -- 2 Dec 2026)
 		if s.has("card"):
 			if not out.is_empty() and out[-1]["last"] < 0:
 				out[-1]["last"] = i - 1
@@ -123,5 +107,5 @@ static func main_missions() -> Array:
 			elif not out.is_empty() and out[-1]["last"] < 0:
 				out[-1]["last"] = i - 1
 	if not out.is_empty() and out[-1]["last"] < 0:
-		out[-1]["last"] = STEPS.size() - 1
+		out[-1]["last"] = (index_of("tbc") if index_of("tbc") >= 0 else STEPS.size()) - 1
 	return out

@@ -21,6 +21,7 @@ const KebabS = preload("res://scripts/kebab.gd")
 const ClientesS = preload("res://scripts/clientes.gd")
 const ComidaS = preload("res://scripts/comida.gd")
 const SabotajeS = preload("res://scripts/sabotaje.gd")
+const RegistroS = preload("res://scripts/registro.gd")
 const PintadasS = preload("res://scripts/pintadas.gd")
 const GachaS = preload("res://scripts/gacha.gd")
 const GachaSitiosS = preload("res://scripts/gacha_sitios.gd")
@@ -678,8 +679,9 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("res://shots/carga.png")
 		if timing:                                   # (with what memory it holds by then: a phone runs out where a PC does not)
-			print("boot: %-14s %5d ms   memory %5.0f MB   video %5.0f MB" % [st[0], Time.get_ticks_msec() - t0,
-				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+			print("boot: %-14s %5d ms   memory %5.0f MB   video %5.0f MB%s" % [st[0], Time.get_ticks_msec() - t0,
+				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+				proc_mem()])
 		_boot_gap()
 		await get_tree().process_frame
 		_win_t = Time.get_ticks_msec()
@@ -769,10 +771,12 @@ func apply_graphics() -> void:
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][int(d["aa"])]
 	var scale: float = Settings.SCALES[int(d["scale"])] / 100.0
-	if (int(d["window"]) != 0 or Settings.gamescope()) and not Settings.testing:       # full screen: the resolution chosen is what the 3D is drawn at
+	# full screen: the resolution chosen is what the 3D is drawn at (a phone is always full screen, whatever "window"
+	# says: windowed, the 3D went at the screen's own 2800 px and High lost a phone's graphics card, 1 Dec 2026)
+	if (int(d["window"]) != 0 or Settings.gamescope() or OS.has_feature("mobile")) and not Settings.testing:
 		var tall := maxf(1.0, float(DisplayServer.screen_get_size().y))
 		scale *= minf(1.0, float((Settings.RESOLUTIONS[int(d["res"])] as Vector2i).y) / tall)
-	var ups: int = mini(int(d["upscale"]), Settings.upscalers() - 1)       # (a phone: FSR 1 at most)
+	var ups: int = mini(int(d["upscale"]), Settings.upscalers() - 1)       # (a phone: bilinear alone)
 	var dyn: bool = bool(d["dynres"])
 	_base_scale = scale
 	if not dyn:
@@ -793,6 +797,9 @@ func apply_graphics() -> void:
 	if sh > 0:
 		sun.directional_shadow_max_distance = [0.0, 60.0, 100.0, 140.0][sh]
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if sh == 1 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		if sh == 1 and OS.has_feature("mobile"):    # (a phone at Low: one split, 40 m -- the town drawn once more for the
+			sun.directional_shadow_max_distance = 40.0       # shadows, not twice to 60 m: they were a third of its frame; 1 Dec 2026)
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		RenderingServer.directional_shadow_atlas_set_size([1024, 1024, 2048, 4096][sh], true)
 	cam.fov = float(d["fov"])
 	var draw: float = Settings.DRAW[int(d["draw"])]
@@ -1162,7 +1169,11 @@ func _setup_sky() -> void:
 	quad.size = Vector2(2, 2)
 	quad.flip_faces = true
 	var osh := Shader.new()
-	osh.code = OUTLINE_SHADER
+	# (Forward+ only: a phone's renderer has no normal buffer, and the shader failed there and drew nothing -- not
+	# even made there since 1 Dec 2026, Sistemas, so it costs no compile at boot nor a full-screen pass)
+	var inked := RenderingServer.get_current_rendering_method() == "forward_plus"
+	if inked:
+		osh.code = OUTLINE_SHADER
 	var omat := ShaderMaterial.new()
 	omat.shader = osh
 	outline = MeshInstance3D.new()
@@ -1170,6 +1181,7 @@ func _setup_sky() -> void:
 	outline.material_override = omat
 	outline.extra_cull_margin = 16384.0
 	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	outline.visible = inked
 	cam.add_child(outline)
 	luz_fx = LuzS.new()
 	add_child(luz_fx)
@@ -2571,8 +2583,9 @@ func _menu_page(id: String) -> Dictionary:
 			items.append(row.call("s_scale", "%d %%" % Settings.SCALES[int(d["scale"])], "scale", Settings.SCALES.size()))
 			items.append(flip.call("s_dynres", "dynres"))
 			var ups: int = mini(int(d["upscale"]), Settings.upscalers() - 1)
-			items.append({"text": Loc.t("s_upscale"), "value": (Loc.t("s_upscale_v") as Array)[ups], "size": 19,
-				"left": _step_upscale.bind(-1), "right": _step_upscale.bind(1)})
+			if Settings.upscalers() > 1:                  # (a phone has bilinear alone: no row to turn)
+				items.append({"text": Loc.t("s_upscale"), "value": (Loc.t("s_upscale_v") as Array)[ups], "size": 19,
+					"left": _step_upscale.bind(-1), "right": _step_upscale.bind(1)})
 			items.append(flip.call("s_lod", "lod"))
 			items.append(flip.call("s_occlusion", "occlusion"))
 			items.append(flip.call("s_silent", "silent"))
@@ -3141,11 +3154,29 @@ func _dev_jump(first: int) -> void:
 ## The developer's page lists every mission, not only the story's: [section, [[id, title key], ...]]
 const DEV_OTHERS := [
 	["dev_sec_side", [["menu", "josefa_menu_title"], ["luis", "luis_title"], ["jueves", "ham_title"], ["chiki", "chiki_title"],
-		["recress", "rec_title"], ["ajedrez", "aj_title"], ["tomasa", "tomasa_title"], ["pili", "pili_title"]]],
-	["dev_sec_after", [["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
-	["dev_sec_bg", [["casa", "casa_title"], ["obras", "dev_obras"]]],
+		["recress", "rec_title"], ["ajedrez", "aj_title"], ["tomasa", "tomasa_title"], ["pili", "pili_title"], ["javi", "reg_javi"]]],
+	["dev_sec_after", [["vizum", "reg_vizum"], ["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
+	["dev_sec_bg", [["casa", "casa_title"], ["obras", "dev_obras"], ["azafran", "log_saffron_title"], ["cacas", "reg_cacas"]]],      # (every entry of the register has its jump: data/misiones.json "dev", tools/misiones.py checks it)
 	["dev_sec_jobs", [["faenas", "n_faenas"], ["pedido", "faena_title_pedido"]]],
 ]
+
+## Who has Josefa's errands for you (marcas.gd asks it, in the register's order: data/misiones.json "menu", script
+## "game"): Josefa, while her menu is to be had; while hers or the Thursday ham is under way, whoever it has you see
+## (Henry for the ham, then whoever it is for)
+func givers(free_hands: bool) -> Array:
+	var out: Array = []
+	if free_hands and not stats.has("menu_done") and negocio("informatica") and named.has("josefa"):
+		out.append(named["josefa"])
+	if side != null and side.get("id", "") in ["menu", "ham"]:
+		var stage: String = String(side.get("stage", ""))
+		var who = named.get("henry") if stage == "fetch" else (null if stage == "bat" else named.get(String(side.get("who", ""))))
+		if who != null:
+			out.append(who)
+	return out
+
+## the stats of the story after the bridge (Koke, Xandro, El Ecoletas), cleared before a jump into it
+const DEV_AFTER_KEYS := ["koke", "koke_ok", "koke_done_h", "koke_dia", "xandro_intro", "xandro_called", "xandro_paid", "xandro_won", "xandro_dia",
+	"eco_seen", "eco_called", "eco_met", "eco_on", "eco_masks", "eco_done", "cuartos"]
 
 ## Straight to a mission off the story: the story done (free roam after the bridge), whatever that mission needs
 ## opened and not yet done, the time it wants, and you beside whoever gives it. Saved as it is, like a jump in the story.
@@ -3206,9 +3237,32 @@ func _dev_side(id: String) -> void:
 		"obras":
 			stats["casa"] = {"st": "propia", "debe": 0, "estado": 0, "obra": -1, "obra_dia": -1, "offered": true}
 			hour = 10.0
+		"vizum":                                 # (the debt told and how to earn: Josefa rings with the Vizum as soon as you are in)
+			for k in DEV_AFTER_KEYS + ["vizum", "vizum_h"]:
+				stats.erase(k)
+			stats["curro"] = true
+			stats["casa"] = {"st": "deuda", "debe": fondo_casa.DEBT, "estado": 0, "obra": -1, "obra_dia": -1}
+		"javi":                                  # (known, on a Tuesday, his shop open: an order of chicken behind his counter)
+			stats["menu_done"] = true
+			stats["javi"] = int(day_n)
+			folk.meet("javi")
+			who = "javi"
+			hour = 13.0
+		"azafran":                               # (beside the nearest saffron of the streets)
+			pass
+		"cacas":                                 # (El Ecoletas's masks done and his bags given: the day's dog muck out)
+			for k in DEV_AFTER_KEYS + ["cacas_dia", "cacas_hoy"]:
+				stats.erase(k)
+			for k in ["koke_ok", "xandro_called", "xandro_intro", "xandro_won", "eco_called", "eco_met", "eco_done", "bolsas"]:
+				stats[k] = true
+			stats["menu_done"] = true
+			stats["vizum"] = int(day_n)
+			stats["koke"] = int(day_n)
+			stats["koke_done_h"] = llamadas.now() - 5.0
+			stats["eco_seen"] = llamadas.now() - 3.0
+			unlocked["kokas"] = maxi(1, int(unlocked.get("kokas", 0)))
 		"koke", "xandro", "eco", "cuartos":     # (after the bridge, one after the other: Josefa's Vizum, Koke's call, his taxi, Xandro's race, the Ecoletas)
-			for k in ["koke", "koke_ok", "koke_done_h", "koke_dia", "xandro_intro", "xandro_called", "xandro_paid", "xandro_won", "xandro_dia",
-					"eco_seen", "eco_called", "eco_met", "eco_on", "eco_masks", "eco_done", "cuartos"]:
+			for k in DEV_AFTER_KEYS:
 				stats.erase(k)
 			stats["menu_done"] = true
 			stats["vizum"] = int(day_n)
@@ -3242,6 +3296,7 @@ func _dev_side(id: String) -> void:
 		"pedido":
 			stats["menu_done"] = true
 			who = "henry"
+			hour = 13.0                                      # (his orders only with the kitchen open, 12:30-16:30: paseos.gd)
 	stats["recress"] = rec
 	weekday = day
 	set_time(hour)
@@ -3256,6 +3311,15 @@ func _dev_side(id: String) -> void:
 		var bs = world.get("bancosancho")
 		if bs != null:
 			spot = entradas.spot(bs.banco, false) if bs.get("banco") != null else bs.bank_door
+	elif id == "javi" and world.get("asador") != null and world.asador.get("dentro") != null:      # (Javi behind his counter, inside: you at the shop's arrow)
+		spot = entradas.spot(world.asador.dentro, false)
+		if javi != null:
+			javi.tick(1.0)                           # (in behind his counter now, not at his next half-second)
+	elif id == "azafran" or id == "cacas":
+		var near = _dev_nearest(id)
+		if near != null:
+			var off2: Vector2 = (_pavement(near) - near)
+			spot = near + (off2.normalized() * 1.4 if off2.length() > 0.3 else Vector2(1.4, 0.0))
 	elif who != "" and named.has(who):
 		var n = named[who]
 		var off: Vector2 = (_pavement(n.p) - n.p)
@@ -3268,7 +3332,26 @@ func _dev_side(id: String) -> void:
 	cam_pos = MapData.at(spot - Vector2(sin(player.h), cos(player.h)) * 4.0, 2.2)
 	if id == "jueves":
 		_weekly_call()                           # (it rings now)
+	if id == "vizum" and fondo_casa != null:
+		fondo_casa.ring_vizum()                  # (it rings now)
 	hud.toast(Loc.t("dev_side_done") % Loc.t(_dev_title(id)), 3.0)
+
+## (the developer's jumps) the nearest saffron of the streets, or dog muck, to the house: where it is, or null
+func _dev_nearest(id: String):
+	var at: Array = []
+	if id == "cacas" and cacas != null:
+		if cacas.list.is_empty():
+			cacas.spread()
+		at = cacas.list.map(func(c): return c["p"])
+	elif id == "azafran":
+		if flowers.filter(func(f): return not f.get("hidden", false)).is_empty():
+			_spread_saffron()
+		at = flowers.filter(func(f): return not f.get("hidden", false)).map(func(f): return f["p"])
+	var best = null
+	for p in at:
+		if best == null or (p as Vector2).distance_to(home_spot) < (best as Vector2).distance_to(home_spot):
+			best = p
+	return best
 
 func _dev_title(id: String) -> String:
 	for group in DEV_OTHERS:
@@ -3276,6 +3359,21 @@ func _dev_title(id: String) -> String:
 			if e[0] == id:
 				return e[1]
 	return id
+
+## (--timing) a release build counts no memory of its own (MEMORY_STATIC is 0 there): on Linux and Android the
+## process's own figures, from /proc/self/status: what it has in RAM (rss) and what the phone put out to swap
+static func proc_mem() -> String:
+	if Performance.get_monitor(Performance.MEMORY_STATIC) > 0.0 or OS.get_name() not in ["Android", "Linux"]:
+		return ""
+	var out: Array = []                           # (read by cat: Android's FileAccess will not open /proc)
+	if OS.execute("cat", ["/proc/%d/status" % OS.get_process_id()], out) != 0 or out.is_empty():
+		return ""
+	var got := {}
+	for line in String(out[0]).split("\n"):
+		for k in ["VmRSS", "VmSwap", "RssAnon", "RssFile"]:
+			if line.begins_with(k + ":"):
+				got[k] = int(line.split(":")[1].strip_edges().split(" ")[0]) / 1024
+	return "   rss %d MB (anon %d, files %d)   swap %d MB" % [got.get("VmRSS", 0), got.get("RssAnon", 0), got.get("RssFile", 0), got.get("VmSwap", 0)]
 
 func _open_pause() -> void:
 	_bug_note = ""
@@ -5171,12 +5269,12 @@ func _minigame_items() -> Array:
 			items.append(_plain(Loc.t("log_opened") % Loc.t(info["unlock"]), 13))
 	return items
 
-## where one of the story's missions after the chain stands (Missions.AFTER): "done", "now" or "" (not come to you yet)
-func _after_state(m: Dictionary) -> String:
-	var has := func(k: String) -> bool: return stats.has(k) and not (stats[k] is bool and not stats[k])
-	if has.call(String(m["done"])) or (m["id"] == "koke" and koke != null and koke.passed()):
-		return "done"
-	return "now" if has.call(String(m["opens"])) else ""
+## the missions' register (registro.gd, data/misiones.json): where each mission stands, for the Agenda
+var _registro = null
+func registro():
+	if _registro == null:
+		_registro = RegistroS.new(self)
+	return _registro
 
 func _agenda_page(id: String) -> Dictionary:
 	var n: int = MISIONES.find(id)
@@ -5184,64 +5282,47 @@ func _agenda_page(id: String) -> Dictionary:
 	var items: Array = [{"text": Loc.t("log_page") % [n + 1, MISIONES.size()], "value": Loc.t(titles[n]), "size": 20,
 		"left": _goto.bind(MISIONES[(n + MISIONES.size() - 1) % MISIONES.size()]), "right": _goto.bind(MISIONES[(n + 1) % MISIONES.size()])}]
 	match n:
-		0:
-			for m in Missions.main_missions():
-				if si > m["last"]:
-					items.append(_plain("%s  ·  %s" % [Loc.t(m["title"]), Loc.t("log_done")], 17))
-				elif si >= m["first"]:
-					items.append(_plain("%s  ·  %s" % [Loc.t(m["title"]), Loc.t("log_now")], 17))
-					if steps[si].has("obj"):
-						items.append(_plain("      " + Loc.t(steps[si]["obj"]), 14))
+		0:                                           # the story: the chain's missions as ever, then the rest of the register's (registro.gd)
+			for m in RegistroS.de_tipo("historia"):
+				if m.has("cadena"):
+					var mm = RegistroS._chain(String(m["cadena"]))
+					if mm == null:
+						continue
+					if si > mm["last"]:
+						items.append(_plain("%s  ·  %s" % [Loc.t(mm["title"]), Loc.t("log_done")], 17))
+					elif si >= mm["first"]:
+						items.append(_plain("%s  ·  %s" % [Loc.t(mm["title"]), Loc.t("log_now")], 17))
+						if steps[si].has("obj"):
+							items.append(_plain("      " + Loc.t(steps[si]["obj"]), 14))
+					else:
+						items.append(_plain("???", 17))
 				else:
-					items.append(_plain("???", 17))
-			var open_after: bool = si >= Missions.index_of("tbc")      # (the story after the chain: Missions.AFTER)
-			for m in Missions.AFTER:
-				var st: String = _after_state(m) if open_after else ""
-				items.append(_plain("%s  ·  %s" % [Loc.t(m["title"]), Loc.t("log_done" if st == "done" else "log_now")] if st != "" else "???", 17))
-				open_after = st == "done"
-		1:
-			if negocio("informatica") and phase != "free" or stats.has("menu_seen") or stats.has("menu_done"):      # Josefa's line
-				items.append(_plain("%s  ·  %s" % [Loc.t("josefa_menu_title"), Loc.t("log_done") if stats.has("menu_done") else (Loc.t("log_now") if side != null and side["id"] == "menu" else Loc.t("log_josefa_open"))], 17))
-			if negocio("restaurantes") or stats.has("luis_seen") or sabotaje.done():      # Don Luis's
-				items.append(_plain("%s  ·  %s" % [Loc.t(SabotajeS.TITLE), Loc.t("log_done") if sabotaje.done() else (Loc.t("log_now") if sabotaje.active() else Loc.t("log_luis_open"))], 17))
-			if stats.has("puente"):                  # Alberto's (the Civismo line)
-				var rs: String = recress.stage()
-				items.append(_plain("%s  ·  %s" % [Loc.t("rec_title"), Loc.t("log_done") if recress.done() else (Loc.t("log_now") if recress.active() else (Loc.t("log_rec_money") if rs == "dinero" else Loc.t("log_rec_open")))], 17))
-			if ajedrez.available() or ajedrez.done():     # (ajedrez) the mayor's, after the Recress
-				items.append(_plain("%s  ·  %s" % [Loc.t(AjedrezS.TITLE), Loc.t("log_done") if ajedrez.done() else Loc.t("log_aj_open")], 17))
-			if stats.has("ham_seen"):
-				items.append(_plain("%s  ·  %s" % [Loc.t("ham_title"), Loc.t("log_now") if side != null and side["id"] == "ham" else Loc.t("log_ham") % int(stats.get("ham_done", 0))], 17))
-			elif items.size() == 1:
-				items.append(_plain(Loc.t("log_none"), 15))
-			if trabajos != null and (trabajos.earned() > 0 or trabajos.active()):     # the jobs (trabajos.gd)
-				items.append(_plain("%s  ·  %s" % [Loc.t("log_trabajos"), Loc.t("log_now") if trabajos.active() else Loc.t("log_trabajos_cash") % trabajos._eur(trabajos.earned())], 17))
-			if negocio("restaurantes"):
-				items.append(_plain(Loc.t("log_thu"), 14))
-			var known: Array = Missions.BUSINESSES.keys().filter(func(b): return negocio(b)).map(func(b): return Loc.t(Missions.BUSINESSES[b]))
-			if not known.is_empty():
-				items.append(_plain(Loc.t("log_negocios") % " · ".join(known), 14))
-			if pc_on():
-				items.append(_plain(Loc.t("log_pc") % pc, 14))
-		2:                                           # "de fondo": what runs alongside the game all the time (the user, 21 Nov 2026)
+					var st: String = registro().estado(m)
+					items.append(_plain("%s  ·  %s" % [Loc.t(String(m["titulo"])), Loc.t("log_done" if st == "hecha" else "log_now")] if st != "" else "???", 17))
+		1, 2:                                        # the errands; and "de fondo": what runs alongside the game all the time (the user, 21 Nov 2026)
+			var tipos: Array = ["encargo", "trabajo"] if n == 1 else ["fondo"]
 			var any := false
-			var line: Array = fondo_casa.agenda() if fondo_casa != null else []
-			if not line.is_empty():                  # the house (fondo_casa.gd)
-				items.append(_plain("%s  ·  %s" % [line[0], line[1]], 17))
-				any = true
-			if pintadas.unlocked():                  # La Chiki's walls
-				var mine: int = props.tags.filter(func(t): return int(t["owner"]) == int(look_sel[11])).size()
-				items.append(_plain("%s  ·  %s" % [Loc.t("chiki_title"), Loc.t("log_done") if pintadas.done() else Loc.t("log_chiki_walls") % [mine, props.tags.size()]], 17))
-				any = true
-			var hid: Array = hidden_saffron()
-			if saffron > 0 or hid[1] > 0:            # the saffron, and how much of what is hidden
-				var txt: String = Loc.t("log_saffron") % int(stats.get("azafran_cogido", saffron))
-				if hid[1] > 0:
-					txt += "  ·  " + Loc.t("log_saffron_hidden") % [hid[0], hid[1]]
-				items.append(_plain("%s  ·  %s" % [Loc.t("log_saffron_title"), txt], 17))
-				any = true
-			if not any:
-				items.append(_plain(Loc.t("log_bg_none"), 15))
-			items.append(_plain(Loc.t("log_bg_how"), 12))
+			for m in RegistroS.todas():
+				if not (String(m["tipo"]) in tipos) or m.get("sinagenda", false):
+					continue
+				var line: Array = registro().linea(m)
+				if not line.is_empty():
+					items.append(_plain("%s  ·  %s" % [line[0], line[1]], 17))
+					any = true
+			if n == 1:
+				if not any:
+					items.append(_plain(Loc.t("log_none"), 15))
+				if negocio("restaurantes"):
+					items.append(_plain(Loc.t("log_thu"), 14))
+				var known: Array = Missions.BUSINESSES.keys().filter(func(b): return negocio(b)).map(func(b): return Loc.t(Missions.BUSINESSES[b]))
+				if not known.is_empty():
+					items.append(_plain(Loc.t("log_negocios") % " · ".join(known), 14))
+				if pc_on():
+					items.append(_plain(Loc.t("log_pc") % pc, 14))
+			else:
+				if not any:
+					items.append(_plain(Loc.t("log_bg_none"), 15))
+				items.append(_plain(Loc.t("log_bg_how"), 12))
 		3:
 			items.append_array(_minigame_items())
 	items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
@@ -7909,7 +7990,7 @@ func in_mission() -> bool:
 			return si > m["first"]
 	return false
 
-## The story after the main chain (Missions.AFTER) when its next step is to go and see somebody: ["Ve a ver a ...",
+## The story after the main chain (Koke, Xandro, El Ecoletas: data/misiones.json) when its next step is to go and see somebody: ["Ve a ver a ...",
 ## where they are]; once they have rung you, for those who ring (Koke and Xandro: their call is what opens it; El
 ## Ecoletas rings if you have not been to him two hours after he turns up, or you have found him first). The user, 28
 ## Nov 2026: "que salga el objetivo 've a ver a...' cuando el próximo objetivo de historia sea ver a alguien. Pero solo
@@ -7927,6 +8008,17 @@ func _story_visit() -> Array:
 		var off: bool = not eco.unlocked() or bool(stats.get("eco_on", false)) or eco.n == null or not is_instance_valid(eco.n)
 		return [] if off or not rung_e else [Loc.t("obj_ver_eco"), eco.n.p]
 	return []
+
+## The story is not over, and nobody is there to go and see yet: its next step is a call still to come (after the bridge:
+## Josefa's Vizum, Koke's taxi, Xandro's race, El Ecoletas; each rings by itself). The sheet said "Hay más gente en el
+## pueblo que te necesita" there as if the story were done (the user, 2 Dec 2026, second pass of the register).
+func _story_waits() -> bool:
+	if si < Missions.index_of("tbc"):
+		return false
+	for m in RegistroS.de_tipo("historia"):
+		if not registro().hecha(m):
+			return true
+	return false
 
 ## the main story has started up again: whatever else you were doing is dropped
 func _side_drop() -> void:
@@ -8037,7 +8129,8 @@ func _show_step() -> void:
 		set_target(named["paca"].p if casa_leaf != "" and fondo_casa.stage() == "paca" and named.has("paca") else null, false)
 		if casa_leaf != "" and fondo_casa.stage() == "paca" and named.has("paca"):
 			target_follow = named["paca"]        # (the target goes with her as the rounds take her home: _process)
-		hud.set_objective(_tag(), Loc.t("obj_chavisca") if chavisca else (casa_leaf if casa_leaf != "" else Loc.t("obj_free")))
+		var waits: bool = casa_leaf == "" and side == null and not chavisca and _story_waits()      # (a call still to come: "estate al teléfono")
+		hud.set_objective(_tag(), Loc.t("obj_chavisca") if chavisca else (casa_leaf if casa_leaf != "" else Loc.t("obj_espera" if waits else "obj_free")))
 		return
 	if s.has("obj"):
 		hud.set_objective(_tag(), Loc.t(s["obj"]))

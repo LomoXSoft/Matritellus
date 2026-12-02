@@ -27,8 +27,8 @@ var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8
 ##   scale      the 3D drawn at SCALES[scale] % of the screen and scaled up      traffic    0 light · 1 normal
 ## (asked for by the user on 14 November 2026:)
 ##   dynres     the 3D drawn smaller of itself while the frames drop, and back up when there is room (game.gd _dynres)
-##   upscale    how the 3D drawn small is brought up to the screen: 0 bilinear · 1 FSR 1 · 2 FSR 2 (not on a phone,
-##              whose renderer has no FSR 2: there it stays at FSR 1)
+##   upscale    how the 3D drawn small is brought up to the screen: 0 bilinear · 1 FSR 1 · 2 FSR 2 (only bilinear on a
+##              phone, whose renderer has no FSR at all: Godot warns and draws bilinear; the row is hidden there, 1 Dec 2026)
 ##   lod        far things simplified: the engine's levels of detail, and small details drawn less far
 ##   occlusion  what is hidden behind the houses is not drawn (the walls of the town stand in front of it)
 ##   silent     "Modo Silent Hill": a street or two drawn, in a thick fog -- for the humblest machines
@@ -69,9 +69,9 @@ const PRESETS := [
 const LOW := 1                                  # (where Low and High are in PRESETS)
 const HIGH := 3
 
-## the ways of scaling the 3D up there are here (a phone's renderer has no FSR 2)
+## the ways of scaling the 3D up there are here (FSR 1 and 2 are Forward+ only: a phone's renderer has bilinear alone)
 func upscalers() -> int:
-	return 2 if OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() != "forward_plus" else 3
+	return 1 if OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() != "forward_plus" else 3
 
 ## which of the ready-made sets the options now are (-1: none of them, set by hand)
 func preset() -> int:
@@ -109,7 +109,8 @@ func _ready() -> void:
 	for p in Sfx.get_children():
 		if p is AudioStreamPlayer:
 			p.bus = "SFX"
-	if OS.has_feature("mobile") and not FileAccess.file_exists(path):      # a phone, the first time: Low (the game asks a lot of one as it is)
+	if OS.has_feature("mobile") and (testing or not FileAccess.file_exists(path)):      # a phone, the first time: Low (the game asks a lot of one as it is)
+		# (and the self-test on a phone too, since 1 Dec 2026: High's first frames hung a mid-range phone's graphics card)
 		for key in GRAPHICS:
 			data[key] = PRESETS[LOW][key]
 		data["window"] = 1
@@ -120,7 +121,7 @@ func _ready() -> void:
 			ticks_flag = int(arg.substr(9))
 		if arg.begins_with("--pasos="):
 			steps_flag = int(arg.substr(8))
-	if not testing and FileAccess.file_exists(path):
+	if (not testing or OS.get_cmdline_user_args().has("--ajustes-jugador")) and FileAccess.file_exists(path):      # (--ajustes-jugador: a test with the player's own graphics settings; it saves none)
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if d is Dictionary:
 			fresh = bool(d.get("fresh", false))  # (saved by the installer's own run, --preparar: still nobody has chosen)

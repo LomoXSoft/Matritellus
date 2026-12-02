@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registro de misiones</title>
+<style>
+:root{--historia:#f4c27a;--encargo:#9cc9f0;--fondo:#b9e0a5;--trabajo:#e6e6e6;--juego:#d8b4f0;--sistema:#f0d8b4;--bg:#fbf8f2;--fg:#222}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif;margin:0;padding:16px}
+h1{font-size:22px;margin:0 0 4px} p{margin:4px 0 12px;color:#555}
+.graf{overflow-x:auto;background:#fff;border:1px solid #ddd;border-radius:8px;padding:8px}
+table{border-collapse:collapse;width:100%;margin-top:16px;font-size:14px} td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}
+tr.historia td:first-child{border-left:6px solid var(--historia)}tr.encargo td:first-child{border-left:6px solid var(--encargo)}tr.fondo td:first-child{border-left:6px solid var(--fondo)}tr.trabajo td:first-child{border-left:6px solid var(--trabajo)}tr.juego td:first-child{border-left:6px solid var(--juego)}tr.sistema td:first-child{border-left:6px solid var(--sistema)}
+</style></head><body>
+<h1>Registro de misiones</h1>
+<p>Generado por <code>tools/misiones.py</code> desde <code>godot/data/misiones.json</code>: no lo edites a mano. Una flecha va de lo que hace falta a lo que abre. Colores: historia, encargo, de fondo, trabajo, juego, sistema.</p>
+<div class="graf"><pre class="mermaid">
+flowchart LR
+  classDef historia fill:var(--historia),stroke:#333,color:#111
+  classDef encargo fill:var(--encargo),stroke:#333,color:#111
+  classDef fondo fill:var(--fondo),stroke:#333,color:#111
+  classDef trabajo fill:var(--trabajo),stroke:#333,color:#111
+  classDef juego fill:var(--juego),stroke:#333,color:#111
+  classDef sistema fill:var(--sistema),stroke:#333,color:#111
+  aceite[&quot;La crisis del aceite&quot;]:::historia
+  velatorio[&quot;El velatorio&quot;]:::historia
+  movil[&quot;El móvil de la Josefa&quot;]:::historia
+  puente[&quot;El puente de Arroyuelo Medio&quot;]:::historia
+  herencia[&quot;Hacienda somos todos&quot;]:::historia
+  vizum[&quot;A falta de pan...&quot;]:::historia
+  koke[&quot;El nuevo piloto del Kokas&quot;]:::historia
+  xandro[&quot;La primera carrera del Xandro&quot;]:::historia
+  eco[&quot;Mascarillas pa los abuelos&quot;]:::historia
+  menu[&quot;El menú de la Josefa&quot;]:::encargo
+  luis[&quot;En el amor y en kebab&quot;]:::encargo
+  recress[&quot;Un torneo en los Galaxy Recress&quot;]:::encargo
+  ajedrez[&quot;Partidas en la cabeza&quot;]:::encargo
+  jamon[&quot;El jamón de los jueves&quot;]:::encargo
+  tomasa[&quot;Un paquete pa la Tomasa&quot;]:::encargo
+  pili[&quot;Los bacaladitos de la Pili&quot;]:::encargo
+  javi[&quot;Los pollos de Javi&quot;]:::encargo
+  trabajos[&quot;Trabajos (El de las faenas, en la plaza; Henry, menos los jueves)&quot;]:::trabajo
+  casa[&quot;La herencia de la Eufrasia&quot;]:::fondo
+  pintadas[&quot;Las pintadas de las peñas&quot;]:::fondo
+  azafran[&quot;El azafrán&quot;]:::fondo
+  cacas[&quot;Las mierdas de perro&quot;]:::fondo
+  box[&quot;Combate de boxeo&quot;]:::juego
+  rina[&quot;Recoger el jamón asao&quot;]:::juego
+  ajedrez_humano[&quot;Ajedrez humano&quot;]:::juego
+  recress_juegos[&quot;Las máquinas del Recress&quot;]:::juego
+  taxi[&quot;El taxi del Kokas&quot;]:::juego
+  carreras[&quot;Las Carreras Callejeras&quot;]:::juego
+  apuestas[&quot;Las apuestas de El Cuartos&quot;]:::juego
+  ropa[&quot;Las tiendas de ropa&quot;]:::sistema
+  venta_azafran[&quot;Vender azafrán&quot;]:::sistema
+  pitillos[&quot;Los pitillos&quot;]:::sistema
+  cartas[&quot;Cartas desde Correa&quot;]:::sistema
+  gacha[&quot;Las máquinas de bolas&quot;]:::sistema
+  aceite --&gt; velatorio
+  velatorio --&gt; movil
+  movil --&gt; puente
+  puente --&gt; herencia
+  herencia --&gt; vizum
+  vizum --&gt; koke
+  koke --&gt; xandro
+  xandro --&gt; eco
+  movil --&gt; menu
+  menu --&gt; luis
+  puente --&gt; recress
+  recress --&gt; ajedrez
+  menu --&gt; jamon
+  herencia --&gt; pili
+  menu --&gt; javi
+  herencia --&gt; trabajos
+  herencia --&gt; casa
+  puente --&gt; pintadas
+  eco --&gt; cacas
+  movil --&gt; box
+  menu --&gt; rina
+  ajedrez --&gt; ajedrez_humano
+  recress --&gt; recress_juegos
+  koke --&gt; taxi
+  xandro --&gt; carreras
+  koke --&gt; apuestas
+  vizum --&gt; ropa
+  herencia --&gt; venta_azafran
+  tomasa --&gt; pitillos
+</pre></div>
+<table><tr><th>Misión</th><th>Tipo</th><th>La da</th><th>Necesita</th><th>Cuándo</th><th>Premio</th></tr>
+<tr class='historia'><td>La crisis del aceite</td><td>historia</td><td>Tía Paca</td><td>—</td><td>al empezar la partida</td><td>5 € por botella, +10 confianza (Paca)</td></tr>
+<tr class='historia'><td>El velatorio</td><td>historia</td><td>Maruja</td><td>La crisis del aceite</td><td>al acabar el aceite</td><td>20 €, +10 confianza (Maruja)</td></tr>
+<tr class='historia'><td>El móvil de la Josefa</td><td>historia</td><td>Tía Paca (llamada)</td><td>El velatorio</td><td>a la mañana siguiente</td><td>+2500 y −2485 € (las pesetas), +10 confianza (Josefa); abre el negocio informática</td></tr>
+<tr class='historia'><td>El puente de Arroyuelo Medio</td><td>historia</td><td>Alberto</td><td>El móvil de la Josefa</td><td>al volver con Josefa</td><td>10 €; empiezan los Puntos Cívicos</td></tr>
+<tr class='historia'><td>Hacienda somos todos</td><td>historia</td><td>Tía Paca (llamada)</td><td>El puente de Arroyuelo Medio</td><td>15 min de juego después del puente: la Paca te cuenta la deuda y cómo ganar dinero</td><td>la deuda de la casa (10.000 €); abre los trabajos y la venta de azafrán</td></tr>
+<tr class='historia'><td>A falta de pan...</td><td>historia</td><td>Josefa (llamada)</td><td>Hacienda somos todos</td><td>lejos de la Paca tras la charla del curro</td><td>20 € pa ropa decente; abre las tiendas de ropa</td></tr>
+<tr class='historia'><td>El nuevo piloto del Kokas</td><td>historia</td><td>Koke el Kokas (llamada)</td><td>A falta de pan...</td><td>1 h de juego después del Vizum</td><td>+5 PC; el taxi pasa a minijuego</td></tr>
+<tr class='historia'><td>La primera carrera del Xandro</td><td>historia</td><td>Xandro</td><td>El nuevo piloto del Kokas</td><td>al pasar el taxi; llama a las 4 h</td><td>+5 PC con el podio; carreras diarias</td></tr>
+<tr class='historia'><td>Mascarillas pa los abuelos</td><td>historia</td><td>El Ecoletas</td><td>La primera carrera del Xandro</td><td>al hacer podio con Xandro; llama a las 2 h</td><td>+10 PC y las bolsas</td></tr>
+<tr class='encargo'><td>El menú de la Josefa</td><td>encargo</td><td>Josefa</td><td>El móvil de la Josefa</td><td>con el negocio informática</td><td>20 €, +10 confianza, 3 PC; abre los restaurantes</td></tr>
+<tr class='encargo'><td>En el amor y en kebab</td><td>encargo</td><td>Don Luis</td><td>El menú de la Josefa</td><td>con los restaurantes, con el kebab abierto</td><td>30 €, +10 confianza, 3 PC y un kebab</td></tr>
+<tr class='encargo'><td>Un torneo en los Galaxy Recress</td><td>encargo</td><td>Alberto</td><td>El puente de Arroyuelo Medio</td><td>con el puente abierto, o te llama 12 h después</td><td>200 €, 3 PC; abre el Recress y sus juegos</td></tr>
+<tr class='encargo'><td>Partidas en la cabeza</td><td>encargo</td><td>el alcalde</td><td>Un torneo en los Galaxy Recress</td><td>después del torneo</td><td>+5 confianza o nada; abre el ajedrez humano</td></tr>
+<tr class='encargo'><td>El jamón de los jueves</td><td>encargo</td><td>un vecino conocido (llamada)</td><td>El menú de la Josefa</td><td>los jueves de 8 a 12</td><td>20 €, +10 confianza, 3 PC</td></tr>
+<tr class='encargo'><td>Un paquete pa la Tomasa</td><td>encargo</td><td>Tomasa Malvora</td><td>—</td><td>con los chinos abiertos, desde el principio</td><td>10 €, +10 confianza, 3 PC y 3 pitillos</td></tr>
+<tr class='encargo'><td>Los bacaladitos de la Pili</td><td>encargo</td><td>La Pili</td><td>Hacienda somos todos</td><td>después de la herencia, de 8 a 22</td><td>50 € y 30 PC</td></tr>
+<tr class='encargo'><td>Los pollos de Javi</td><td>encargo</td><td>Javi</td><td>El menú de la Josefa</td><td>martes y domingos</td><td>30–150 € y +2 confianza</td></tr>
+<tr class='fondo'><td>La herencia de la Eufrasia</td><td>fondo</td><td>Edmundo Monedero</td><td>Hacienda somos todos</td><td>pagada la deuda, una obra tras otra</td><td>la casa y sus obras</td></tr>
+<tr class='fondo'><td>Las pintadas de las peñas</td><td>fondo</td><td>Chiki</td><td>El puente de Arroyuelo Medio</td><td>al volver con Alberto con las firmas</td><td>+50 confianza, 3 PC</td></tr>
+<tr class='fondo'><td>El azafrán</td><td>fondo</td><td>el pueblo</td><td>—</td><td>siempre</td><td>6 € la rosa; 50 € en las tiendas de azafrán</td></tr>
+<tr class='fondo'><td>Las mierdas de perro</td><td>fondo</td><td>El Ecoletas</td><td>Mascarillas pa los abuelos</td><td>con las bolsas, cada día</td><td>+1 PC cada una</td></tr>
+<tr class='trabajo'><td>Trabajos (El de las faenas, en la plaza; Henry, menos los jueves)</td><td>trabajo</td><td>El de las faenas, Henry</td><td>Hacienda somos todos</td><td>siempre (Henry, menos los jueves)</td><td>solo dinero</td></tr>
+<tr class='juego'><td>Combate de boxeo</td><td>juego</td><td>Fonsi</td><td>El móvil de la Josefa</td><td>en el V.I.P. y la Agenda</td><td>1 PC la primera del día</td></tr>
+<tr class='juego'><td>Recoger el jamón asao</td><td>juego</td><td>Henry</td><td>El menú de la Josefa</td><td>jueves en la Cocina de Henry</td><td>1 PC la primera del día</td></tr>
+<tr class='juego'><td>Ajedrez humano</td><td>juego</td><td>el alcalde</td><td>Partidas en la cabeza</td><td>en la plaza</td><td>4/6/8/12 PC por victoria</td></tr>
+<tr class='juego'><td>Las máquinas del Recress</td><td>juego</td><td>el Recress</td><td>Un torneo en los Galaxy Recress</td><td>Recress abierto 15:00–02:00</td><td>Tokken 9, RALLY 9, Hit The VIP, el reto a Katakumba69</td></tr>
+<tr class='juego'><td>El taxi del Kokas</td><td>juego</td><td>Koke el Kokas</td><td>El nuevo piloto del Kokas</td><td>una vez al día</td><td>lo que cobres</td></tr>
+<tr class='juego'><td>Las Carreras Callejeras</td><td>juego</td><td>Xandro</td><td>La primera carrera del Xandro</td><td>una carrera al día, de noche</td><td>500 / 200 / 100 €</td></tr>
+<tr class='juego'><td>Las apuestas de El Cuartos</td><td>juego</td><td>Julianito El Cuartos</td><td>El nuevo piloto del Kokas</td><td>campo nuevo 10:00–23:00, un partido al día</td><td>cuota por población, hasta 500 €</td></tr>
+<tr class='sistema'><td>Las tiendas de ropa</td><td>sistema</td><td>las tiendas de ropa</td><td>A falta de pan...</td><td>tras el Vizum</td><td>ropa</td></tr>
+<tr class='sistema'><td>Vender azafrán</td><td>sistema</td><td>las tiendas de azafrán</td><td>Hacienda somos todos</td><td>tras la charla del curro</td><td>50 € la rosa</td></tr>
+<tr class='sistema'><td>Los pitillos</td><td>sistema</td><td>los chinos del Arroyuelo</td><td>Un paquete pa la Tomasa</td><td>3 por 6 €</td><td>pasan 6 horas</td></tr>
+<tr class='sistema'><td>Cartas desde Correa</td><td>sistema</td><td>Correa</td><td>—</td><td>de lunes a viernes de 8 a 20</td><td>confianza al día siguiente</td></tr>
+<tr class='sistema'><td>Las máquinas de bolas</td><td>sistema</td><td>las máquinas de bolas</td><td>—</td><td>siempre</td><td>las figuras de los vecinos</td></tr>
+</table>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+const cs = getComputedStyle(document.documentElement);
+document.querySelectorAll('pre.mermaid').forEach(p => { p.textContent = p.textContent.replace(/var\(--([a-z]+)\)/g, (_, k) => cs.getPropertyValue('--' + k).trim()); });
+mermaid.initialize({startOnLoad: true, theme: 'base', flowchart: {useMaxWidth: false}});
+</script>
+</body></html>

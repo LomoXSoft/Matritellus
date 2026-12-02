@@ -190,8 +190,9 @@ func tick(dt: float) -> void:
 	_place_edmundo()
 	var d := data()
 	var free: bool = G.side == null and not G.in_mission()      # (a background line never rings in the middle of an errand or a mission)
-	if leaf() != _leaf_was and G.dlg == null and G.phone_call == null:      # (the stage changes inside a call or a talk: the leaf, after it)
-		_leaf_was = leaf()
+	var now_leaf: String = leaf() + ("|espera" if G._story_waits() else "")      # (and the story's wait for a call: game.gd _story_waits)
+	if now_leaf != _leaf_was and G.dlg == null and G.phone_call == null:      # (the stage changes inside a call or a talk: the leaf, after it)
+		_leaf_was = now_leaf
 		G.leaf_refresh()
 	if not ocio_quiet:
 		_ocio(free)
@@ -211,8 +212,7 @@ func tick(dt: float) -> void:
 		var paca = G.named.get("paca")
 		var here: Vector2 = G.player.p if G.in_car == null else G.in_car.p
 		if paca != null and here.distance_to(paca.p) > VIZUM_AWAY:
-			_vizum_rung = true
-			G.llamadas.ring({"npc": "josefa", "lines": "josefa_vizum_call", "plain": true, "valid": func(): return not G.stats.has("vizum"), "after": _vizum})
+			ring_vizum()
 	if pending_work() >= 0 and int(G.day_n) > int(d.get("obra_dia", -1)) and float(G.clock) >= 7.0:
 		d["estado"] = pending_work()
 		d["obra"] = -1
@@ -266,7 +266,8 @@ func _place_edmundo() -> void:
 		edmundo.visible = false
 
 # ---------------- who has something for you ----------------
-func givers() -> Array:
+## (free_hands is not used: the same call as every other script's, for marcas.gd's loop over the register)
+func givers(_free_hands := true) -> Array:
 	var out: Array = []
 	if stage() == "paca" and G.named.has("paca"):
 		out.append(G.named["paca"])
@@ -385,6 +386,11 @@ func _tour_tick() -> void:
 		G.cam_fixed = [Vector3(eye.x, floor_y + 1.85, eye.y), Vector3(at.x, floor_y + 1.25, at.y)]
 		G.cam_pos = G.cam_fixed[0]                # (a cut to it: the town between is not to be flown through)
 		G.cam_look = G.cam_fixed[1]
+
+## Josefa rings with the Vizum (above, once you are away from Tía Paca; or now, from the developer's jump: game.gd _dev_side)
+func ring_vizum() -> void:
+	_vizum_rung = true
+	G.llamadas.ring({"npc": "josefa", "lines": "josefa_vizum_call", "plain": true, "valid": func(): return not G.stats.has("vizum"), "after": _vizum})
 
 ## Josefa's Vizum, hung up: 20 € in, and the clothes shops open to you
 func _vizum() -> void:

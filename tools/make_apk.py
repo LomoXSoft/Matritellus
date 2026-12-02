@@ -21,12 +21,21 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 AND = pathlib.Path('C:/Users/luis_/Fable/tools/android')
 GODOT = 'C:/Users/luis_/Fable/tools/godot/Godot_v4.7.2-stable_win64_console.exe'
 BT = AND / 'sdk' / 'build-tools' / '37.0.0'
-OUT = ROOT / 'dist' / 'Matritellus.apk'
+# MATRI_PRUEBA=1: a test package for a phone on the desk (Sistemas, 1 Dec 2026), not for a release: it starts with --timing and
+# writes the game's own log to its external folder, which adb can read (/sdcard/Android/data/<package>/files/godot.log).
+PRUEBA = os.environ.get('MATRI_PRUEBA') == '1'
+# MATRI_DEPURAR=1 (with MATRI_PRUEBA=1): Godot's debug template, which counts its own memory (MEMORY_STATIC is 0 in a
+# release build): to tell the game's memory from the graphics driver's on a phone. Slower; never for a release.
+DEPURAR = PRUEBA and os.environ.get('MATRI_DEPURAR') == '1'
+OUT = ROOT / 'dist' / ('Matritellus-depurar.apk' if DEPURAR else 'Matritellus-prueba.apk' if PRUEBA else 'Matritellus.apk')
+LOG_PATH = '/storage/emulated/0/Android/data/com.lomoxgames.matritellus/files/godot.log'
 env = dict(os.environ)
 env['JAVA_HOME'] = str(AND / 'jdk-17.0.21+9')
 env['GODOT_ANDROID_KEYSTORE_RELEASE_PATH'] = str(AND / 'matritellus-release.keystore')
 env['GODOT_ANDROID_KEYSTORE_RELEASE_USER'] = 'matritellus'
 env['GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD'] = (AND / 'keystore_pass.txt').read_text().strip()
+for _k in ('PATH', 'USER', 'PASSWORD'):                # (the debug template signs with the same key: the phone keeps its data)
+    env['GODOT_ANDROID_KEYSTORE_DEBUG_' + _k] = env['GODOT_ANDROID_KEYSTORE_RELEASE_' + _k]
 
 PROJECT = ROOT / 'godot' / 'project.godot'
 PRESETS = ROOT / 'godot' / 'export_presets.cfg'
@@ -69,7 +78,26 @@ OUT.parent.mkdir(exist_ok=True)
 sys.path.insert(0, str(ROOT / 'tools'))
 import android_copia                                 # (after the version is written: the copy takes it from godot/)
 COPY = android_copia.prepare()
-r = subprocess.run([GODOT, '--headless', '--path', str(COPY), '--export-release', 'Android', str(OUT)], env=env, capture_output=True, text=True, encoding='utf8', errors='replace')
+_kept = {}
+if PRUEBA:                                           # (only in the copy, and put back right after the export)
+    LOGGING = ('\n\n[debug]\n\nfile_logging/enable_file_logging=true\nfile_logging/enable_file_logging.pc=true\n'
+               'file_logging/log_path="%s"\n' % LOG_PATH)
+    # (MATRI_ARGS: more of the game's own arguments, e.g. "--selftest --gpu-partes" to run a self-test mode on the phone)
+    ARGS = 'command_line/extra_args="-- --timing%s"' % ((' ' + os.environ['MATRI_ARGS']) if os.environ.get('MATRI_ARGS') else '')
+    def _presets(t: str) -> str:
+        if re.search(r'^command_line/extra_args=', t, re.M):
+            return re.sub(r'^command_line/extra_args=.*$', ARGS, t, count=1, flags=re.M)
+        return t.replace('[preset.1.options]\n', '[preset.1.options]\n\n' + ARGS + '\n', 1)
+    def _project(t: str) -> str:                     # (every line written out at once: a phone kills a game without warning)
+        assert '[application]\n' in t
+        return t.replace('[application]\n', '[application]\n\nrun/flush_stdout_on_print=true\n', 1).rstrip('\n') + LOGGING
+    for name, change in (('project.godot', _project), ('export_presets.cfg', _presets)):
+        f = COPY / name
+        _kept[f] = f.read_text(encoding='utf8')
+        f.write_text(change(_kept[f]), encoding='utf8', newline='\n')
+r = subprocess.run([GODOT, '--headless', '--path', str(COPY), '--export-debug' if DEPURAR else '--export-release', 'Android', str(OUT)], env=env, capture_output=True, text=True, encoding='utf8', errors='replace')
+for f, t in _kept.items():
+    f.write_text(t, encoding='utf8', newline='\n')
 if r.returncode != 0 or not OUT.exists():
     print(r.stdout[-3000:], r.stderr[-3000:]); sys.exit('export failed')
 

@@ -1628,7 +1628,7 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 ## La Calle de Úrsula Mayorga (30/11, APROBADA: «Visto bueno y siguiente»)
 
-- **Hecho:** la calle entera, desde Street View 2024 y el Catastro. Es una urbanización de 1995-96.
+- **Hecho:** la acera sur entera (la norte se quedó sin hacer; hecha el 2/12, `ur2_*`), desde Street View 2024 y el Catastro. Es una urbanización de 1995-96.
   - 22 adosados de dos plantas por parejas en espejo: un porche de una planta bajo un tejadillo (puerta y ventana con reja) y la cochera al lado. Las cocheras de dos vecinos van juntas. Cada casa con su color: ocre, crema, blanco con marcos azules, amarillo, terracota, salmón, rojo con ladrillo en los huecos.
   - El 7 lleva dos viviendas abajo (dos puertas y dos ventanas en el porche), como en el Catastro.
   - La esquina del 5: la tapia larga melocotón con su puerta gris, y en su costado al otro tramo una cochera marrón.
@@ -1898,3 +1898,88 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 ## La Calle de Ortega y Gasset (1/12, APROBADA)
 
 - `oyg_eu153`, `oyg_6` (naves, foto del Catastro, `ciego`), `oyg_cv1` (Casa Vieja 1, Street View 2024).
+
+## La Calle de Don Eduardo Sánchez (1/12, APROBADA)
+
+- `eds_1` (almacén, `ciego`), `eds_13`, `eds_15` (impares); `eds_18`, `eds_16` (pares).
+
+## La Carretera de Madridejos a Villacañas (1/12, APROBADA)
+
+- `vlc_2`, `vlc_6` (uralita), `vlc_10`, `vlc_16` (tienda), `vlc_rc20` (trasera de Reyes Católicos 20); todas `ciego`.
+- `vlc_tapia` (sin rc): la tapia blanca con zócalo azul al este del 10, hasta Xandro.
+- Pendiente (de Pretil, 1/12): las tres piezas de detrás de real_8 (rc 4291717VJ5649S, x −58…−30, z 19…36), genéricas desde que Pretil le puso `'reach': 10`; sobre todo la de la Calle de Cervantes. Hacerlas al pasar por esa calle.
+
+## El Extrarradio Valdezarza (1/12, APROBADA)
+
+- Pares: `vdz_8`, `vdz_6`, `vdz_4`, `vdz_2`; impares: `vdz_s12` (costado de Sierras 12), `vdz_3`, `vdz_5`, `vdz_7`. Sin los patios de delante.
+- Pendiente: el cuerpo bajo con cancela negra entre el 3 y Sierras 12.
+
+## La Calle de la Noria (1/12, APROBADA)
+
+- `nor_v7`: el almacén de una planta de Viñas 7 (`"only": 1`; `vin_7` sigue igual), uralita, `ciego`.
+
+## El Camino de Toledo, tercera tanda: pares del 34 al 56, impares 27 y costados de Virgen de la Paloma 27 y 29 (1/12, APROBADA)
+
+- `ctol_34`, `ctol_34b`, `ctol_36`, `ctol_38`, `ctol_40`, `ctol_52`, `ctol_56`; `ctol_27`, `ctol_vp27`, `ctol_vp29`.
+- **Sin hacer:** el 41, el 43 y el 47 (casas nuevas tras tapias blancas, 4 m de frente en el Catastro); el 50 (corregido en la cuarta tanda: el 54 y el 58 no eran genéricos, salían con la fachada de San Blas y de Cipreses de sus casas pasantes; el 50 sí).
+- **Hojas:** `fotos/tanda34/ctol_8` y `ctol_9`.
+
+## El Camino de Toledo, cuarta tanda: las caras del 50, 54 y 58 y la salida del oeste (1/12, APROBADA)
+
+- `ctol_50`, `ctol_54`, `ctol_58`: la cara al Camino de tres casas pasantes. `sblas_t54` y `cip_t58` (aprobadas) llevan `reach` y ya no dibujan su fachada en el Camino.
+- Oeste, de fotos del Catastro (no hay Street View de 2024): `ctol_e231`, `ctol_e175`, `ctol_r105`, `ctol_v106`, `ctol_r104`, `ctol_r103`, `ctol_r102`.
+- Hojas `guion/fotos/tanda34/ctol_10`, `ctol_11`.
+- Segunda parte (lo que sale en Google Maps y faltaba): `ctol_41`, `_41b`, `_43b`, `_43`, `ctol_47`, tapias `ctol_t39a`, `_t39b`, `ctol_tb`, `ctol_tw1`, `_tw2`, nave `ctol_e3`, casa `ctol_m1`; `ctol_e231` corregida. Hojas `ctol_12` (ortofoto con letras), `ctol_13`, `ctol_14`.
+
+## La Calle de Garcilaso de la Vega (1/12, APROBADA)
+
+- **La calle movida:** el tramo entre su otro tramo y la Calle de los Ángeles va ahora por el medio entre fachadas (antes, hasta 4,3 m hacia el sur, sobre las fachadas del sur).
+- **Las hileras de 2007:** todas iguales en el juego salvo el color del 4 y detalles (cortinas, cochera seccional); las rejas con copete y las pilastras salen simplificadas.
+- **`gar_105`, `gar_611`:** las vallas de hierro y los muretes de delante, y las escaleras, no salen (solo un parche claro donde está la escalera).
+- **`dpc_x14`:** aprobada; gana 24 m² de su planta al quitarle la calle de encima.
+- **`dpc_x14`, corregida (blanca):** su fachada va ahora al otro tramo de Garcilaso (las cuatro casas de escalera); el testero blanco a Don Pedro lleva el zócalo de plaqueta, pero los armarios de contadores quedan tapados por él y la escalera de cada casa sale solo como un parche claro.
+
+## Avenida de la Constitución, tramo norte (1/12, APROBADA)
+
+- **Sin hacer:** la nave verde 125 (genérica por el corte de Pretil en su pared), la 146 y la 148 (cooperativa a mano).
+- **Simplificado:** los tejados caídos y los dientes de sierra de la 144 no salen (la tapia sí); los porches y las escaleras de la urbanización nueva no salen; la casa del 124 lleva dos plantas aunque el Catastro diga una.
+
+## La Calle de los Ángeles, restos (1/12, APROBADA)
+
+- **26 A/B/C:** su fachada va 4–5,5 m por delante del Catastro, como en la ortofoto, y en línea recta (sin el escalón de 1,2 m entre casas); las barandillas y cancelas de hierro de los patios no salen (pintadas en el murete), ni las escaleras a la puerta ni los cuerpos bajos blancos de los dos extremos.
+- **Sin hacer:** la tapia de ladrillo al sur del 26 C (no se ve dónde acaba).
+- **27:** la planta baja del chalé no se ve tras la valla: sus huecos son a ojo; las palmeras son las del mapa.
+
+## La Calle del Callejón Pando, lo que quedaba (2/12, APROBADA)
+
+- **Fotos de 2019:** por el Callejón no ha pasado el coche de Google después; lo que haya cambiado desde entonces no sale.
+- **El 31:** el cuartito de la planta de arriba al este no sale (es de `cruz_31`).
+- **La tapia del 33:** añadida a petición del usuario; la farola de delante es la del mapa, si la hay.
+- **El 13:** el tapial viejo y la tapia blanca de delante van como un paño de color, no como dos cuerpos.
+
+## Bajada del Rollo y traseras del Florido (2/12, APROBADA 2/12)
+
+- **El 4:** derribado; el solar va vacío, la valla de malla pintada sobre un muro (no se ve a través). El costado norte de `flo_br6` y el sur de `flo_22` dan ahora al solar con sus colores, no con el revoco viejo de Street View.
+- **El 22:** sin la barandilla de la azotea ni el piñón alto con ventana del extremo sur.
+- **Florido:** las casas reales caen 1–2 m corridas respecto a las parcelas del Catastro; la blanca del 20 es más alta que su vecina y la nave gris (sin Catastro) tiene solo 3 m de fondo.
+
+## La Calle de Covadonga, restos (2/12, APROBADA 2/12)
+
+- **Reyes Católicos 3:** la fachada vieja del oeste es más alta que la tapia en Street View; aquí van a la misma altura. Detrás del muro de ladrillo nuevo no se ve el patio.
+- **Constitución 100:** sin la barandilla de la azotea.
+- **La parte de dos plantas:** el ladrillo nuevo de su punta este sube toda la planta baja; el muro real es más bajo y la pared blanca de arriba está metida.
+
+## La Bajada del Florido, punta este (2/12, APROBADA 2/12)
+
+- **El 12:** las casas blancas de detrás de la tapia no salen; la tapia va recta hasta la esquina, rellena por detrás (`fill`), aunque el Catastro tiene un hueco.
+- **El 41:** su reja pequeña cae en la parte de dos plantas de `flo_41` y puede no verse.
+
+## La Calle de Úrsula Mayorga, acera norte (2/12, APROBADA 2/12)
+
+- **Hecho:** la fila de adosados del norte, que el 30/11 se quedó genérica: seis tramos en la calle y los seis patios de las cocheras entre ellos.
+- **Diferente de la realidad:**
+  - los cuerpos bajos de la calle (una planta, con tejadillo) suben a la altura de la parte de dos plantas: su tejadillo va pintado a 2,9 m y encima sigue la pared;
+  - el tejado de la parte de dos plantas cae hacia un lado en la realidad; aquí va recto (`tiles`) a todo el tramo;
+  - las vallas y cancelas de madera de algunos patios (el 2 y el 4) no salen;
+  - el cuerpo del extremo este (pieza 49) queda genérico.
+- **En las hojas:** las paredes blancas de zócalo azul a los lados de los patios son la cámara de prueba, que corta los tramos y deja ver las paredes de dentro de las habitaciones de atrás; en el juego no se ven.

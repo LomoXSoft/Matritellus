@@ -261,5 +261,11 @@
     18.02
    ]
   }
- ]
+ ],
+ "aerial": {
+  "x0": 127.07418652700545,
+  "z0": -436.043626459052,
+  "mpp": 0.08,
+  "credit": "PNOA, (c) Instituto Geografico Nacional, CC BY 4.0"
+ }
 }

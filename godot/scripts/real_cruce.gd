@@ -9,7 +9,7 @@ extends "res://scripts/obra.gd"
 ##     Salvador's east arm; iron covers in the brick of the north-west corner (a big one and a small one on either
 ##     street) and of the north-east one (two big, one small); a grate and a small cover at the south-east kerb;
 ##   - a litter bin and a tall dark post at the kerb of the Salvador's north pavement, before the parish house; a
-##     litter bin on the east pavement of the Calle Real, a little south of the corner.
+##     litter bin on the east pavement of the Calle Real, south of the corner past the sweet shop's window.
 ## In the game the streets' own floor (empedrado.gd) is brick from wall to wall and setts in the middle as wide as the
 ## map's clearance allows, which at a crossing is nearly the whole street: the setts reached the houses' corners,
 ## square. This lays brick OVER those setts, 1.3 cm above them, wherever the real street has pavement: the four
@@ -454,7 +454,7 @@ func _furniture() -> void:
 	var post := _by_kerb(wn, false, 6.9, 0.28)            # ...and a tall dark post
 	_stand("bollard", post[0], post[1], 1)
 	var es: Dictionary = corners[1]
-	var bin_s := _by_kerb(es, true, 5.6, 0.3)             # the Calle Real's east pavement, a little south of the corner
+	var bin_s := _by_kerb(es, true, 8.9, 0.3)             # the Calle Real's east pavement, past the sweet shop's window and the lamp (moved from 5.6 m on 1 Dec: the user wants a gumball machine before that window)
 	_stand("bin", bin_s[0], bin_s[1], 0)
 
 ## is a spot of the map pavement here: neither in the lane of setts nor under a house?

@@ -98,6 +98,15 @@ func setup(game) -> void:
 	G = game
 	K = game.kebab
 
+## Don Luis, when he has his errand for you (marcas.gd asks, in the register's order: data/misiones.json "luis"):
+## offered only with the kebab open and your hands free; after a try that went wrong, whatever the hour
+func givers(free_hands: bool) -> Array:
+	if G == null or not G.named.has("luis") or not G.negocio("restaurantes") or done():
+		return []
+	if stage in ["retry", "back"] or (stage == "" and free_hands and G.paseos.on_duty("luis")):
+		return [G.named["luis"]]
+	return []
+
 func done() -> bool:
 	return G.stats.has("luis_done")
 
