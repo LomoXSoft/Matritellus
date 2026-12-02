@@ -3729,7 +3729,8 @@ Luis: «1. Visto bueno 2. Se queda 3. Así está bien 4. Azafrán en el paso».
   (el azafrán escondido de la esquina queda dentro del solar: se entra por el postigo, que está entornado).
 - Pruebas: `salvsolar` 2 de 2, `realesquina` 6 de 6, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_solar.jpg`.
 - APROBADO por Luis el 2/12: postigo entornado. Después, a petición suya, el corral cerrado por sus cuatro lados con
-  tapia (`_corral()`): `salvsolar` 3 de 3, `realesquina` 6 de 6, `zfight` 0 m².
+  tapia (`_corral()`); dentro, musgo, matas y un árbol viejo (`_huerto()`), y el azafrán de `real_esquina` en el centro
+  (`SAFFRON_ALONG`/`SAFFRON_OFF` en `real_esquina.gd`): `salvsolar` 4 de 4, `realesquina` 6 de 6, `zfight` 0 m².
 
 ## Cómo mantener el registro
 

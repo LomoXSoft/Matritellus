@@ -2077,6 +2077,13 @@ marzo de 2013). **Estado: APROBADO el 2/12, con el postigo entornado.** Luis: «
   altas como la fachada (un centímetro menos; el suelo de dentro sube hasta 0,99 m). La parte de atrás de la fachada,
   encalada también. `salvsolar` 3 de 3 (16 de 16 salidas tapiadas desde el centro), `realesquina` 6 de 6, `zfight` 0 m².
   Fotos: `guion/fotos/calle_real/salvador_solar_corral.jpg`.
+- **Dentro del corral** (Luis, 2/12: «El corral así cerrado está perfecto. Falta algo de mala hierva, suelo tirando a
+  verde musgo y algún árbol viejo. Y el azafrán oculto más centrado»; `_huerto()`): suelo de **musgo** (una lámina 5 cm
+  sobre la tierra, de tapia a tapia), **46 matas** de mala hierba (más junto a las tapias, alguna con un cardo seco) y un
+  **árbol viejo** de tronco torcido y tres ramas (5,5 m, al fondo, a mano en el propio solar: no entra en los árboles del
+  pueblo). El **azafrán escondido de `real_esquina`** pasa al centro del corral (`SAFFRON_ALONG` 8,5 y `SAFFRON_OFF` 4,2 en
+  `real_esquina.gd`; antes al pie del costado del banco). `salvsolar` 4 de 4, `realesquina` 6 de 6, `zfight` 0 m².
+  Fotos: `guion/fotos/calle_real/salvador_solar_huerto.jpg`.
 - **Para Sistemas**: nada de caché (no cambia ninguna casa del mapa).
 
 ## Comprobado por Sistemas (30/11)
