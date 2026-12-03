@@ -8706,6 +8706,133 @@ func _salvlabor_checks() -> void:
 	var room: float = MapData.room_at(notch)
 	_check(told and room < 2.0, "the map knows the whole plot is shut (the notch of its outline included): %s; the notch's middle %.2f m from a wall" % [str(told), room])
 
+## House 13 of the Calle del Teniente Infante with the churros bar «El Recado» and the brick house beside it, tinf_13
+## (tinf_trece.gd; the user, 3 December 2026: «Subiendo la calle teniente infante. Con las casas y negocios de los dos
+## lados»): built by hand, its front shut to walkers, the bar's hours with its two shutters.
+func _tinftrece_checks() -> void:
+	var st = g.world.get("tinf_trece")
+	if st == null:
+		print("  house 13 of the Teniente Infante: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("tinf_13", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	_check(int(st.pieces) > 300 and int(st.openings) == 12 and int(st.balconies) == 6 and handed and st.fits, "house 13 of the Teniente Infante is built by hand (%d pieces, %d openings of 12, %d balconies of 6; casas_calles.gd hands it over: %s; the map's ring as expected: %s)" % [int(st.pieces), int(st.openings), int(st.balconies), str(handed), str(st.fits)])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var said := ""
+	var all_ok := true
+	var m: Vector2 = st.faces["frente"][0]
+	var ov: Vector2 = st.faces["frente"][1]
+	for t in [-0.4, 0.0, 0.4]:
+		var p: Vector2 = m + Vector2(-ov.y, ov.x) * (t * 17.0)
+		var y: float = MapData.height(p + ov * 0.5) + 1.5
+		var hit := not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x + ov.x * 2.0, y, p.y + ov.y * 2.0), Vector3(p.x - ov.x, y, p.y - ov.y))).is_empty()
+		said += " %s" % ("shut" if hit else "OPEN")
+		if not hit:
+			all_ok = false
+	var feet := ""
+	for f in st.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < -0.02 or float(f) > 0.3:
+			all_ok = false
+	_check(all_ok and ov.y > 0.9, "a walker cannot go into it from the street:%s (out %.2f,%.2f); its doors' feet over the street:%s" % [said, ov.x, ov.y, feet])
+	var hours_ok: bool = st.open_at(0, 8.0) and not st.open_at(0, 15.0) and st.open_at(3, 20.0) and not st.open_at(6, 2.0)
+	st.set_open(false)
+	var shut_ok: bool = st._shut.visible and not st._open.visible
+	st.set_open(true)
+	shut_ok = shut_ok and not st._shut.visible and st._open.visible and int(st.shutters) == 2
+	_check(hours_ok and shut_ok, "the bar «%s» keeps its hours (%s) and its two shutters come down when it shuts (%s)" % [st.BAR_NAME, str(hours_ok), str(shut_ok)])
+	var listed := false
+	for tz in g.world.extra_terrazas:
+		if (tz[0] as Vector2).distance_to(st.terrace_mid) < 0.1:
+			listed = true
+	var deep: float = st.terrace_deep
+	_check(int(st.tables) == 4 and int(st.parasols) == 2 and deep >= 1.3 and deep <= 2.4 and listed, "the bar's terrace on the carriageway (the user, 3 Dec 2026: «Ponlas»): %d tables of 4, %d parasols of 2, %.2f m out (1.3 to 2.4; the street gives %.2f), handed to props.gd: %s" % [int(st.tables), int(st.parasols), deep, float(st.terrace_room), str(listed)])
+
+## The walled plot of the Calle del Teniente Infante beside the casino (tinf_solar.gd; the user, 3 December 2026: «Nos
+## hemos dejado aquí algo? Está vacío»): its brick wall shuts it to the street, the corner house's party walls round it
+## whitewashed and marked, a back wall, the yard's floor, weeds and six trees («Podemos poner arboles dentro»).
+func _tinfsolar_checks() -> void:
+	var st = g.world.get("tinf_solar")
+	if st == null:
+		print("  the walled plot of the Teniente Infante: not in this map")
+		return
+	_check(st.fits and int(st.skins) >= 7 and int(st.marks) >= 2 and st.back_wall and int(st.trees) == 6 and int(st.weeds) >= 40 and int(st.moss_tris) > 50, "the walled plot of the Teniente Infante (its two neighbours' corners where expected: %s; %d party walls whitewashed, %d old outlines, back wall %s, %d trees, %d weeds, %d floor triangles)" % [str(st.fits), int(st.skins), int(st.marks), str(st.back_wall), int(st.trees), int(st.weeds), int(st.moss_tris)])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var said := ""
+	var all_ok := true
+	var a: Vector2 = st.A
+	var u: Vector2 = (st.B - st.A).normalized()
+	var ov: Vector2 = st.out_of
+	for t in [0.15, 0.38, 0.6, 0.85]:
+		var p: Vector2 = a + u * (st.ln * t)
+		var y: float = MapData.height(p + ov * 0.5) + 1.2
+		var hit := not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x + ov.x * 0.8, y, p.y + ov.y * 0.8), Vector3(p.x - ov.x * 0.8, y, p.y - ov.y * 0.8))).is_empty()
+		said += " %s" % ("shut" if hit else "OPEN")
+		if not hit:
+			all_ok = false
+	_check(all_ok and ov.y < -0.9, "a walker cannot go into the plot from the street:%s (out %.2f,%.2f)" % [said, ov.x, ov.y])
+
+## House 14 of the Calle del Teniente Infante, the social club's casino and the gateway beside it, tinf_14
+## (tinf_catorce.gd; the user, 3 December 2026: «Subiendo la calle teniente infante. Con las casas y negocios de los dos
+## lados de la calle hasta el salvador»): built by hand, shut to walkers, the casino's hours with its shutter, its
+## terrace past the kerb handed to props.gd.
+## The barber's pole on house 15 of the Teniente Infante (tinf_poste.gd; the user, 3 Dec 2026: «me gustaría añadir el
+## rotativo tricolor funcional a la pared de la barbería»): on the front, out to the street, turning only while open.
+func _tinfposte_checks() -> void:
+	var st = g.world.get("tinf_poste")
+	if st == null:
+		print("  the barber's pole of the Teniente Infante: not in this map")
+		return
+	var off: float = (st.axis - Vector2(-52.53, 93.43)).dot(st.wall_out)
+	_check(st.fits and int(st.pieces) >= 8 and off > 0.1 and off < 0.3 and st.wall_out.y > 0.9, "the barber's pole hangs on the front of tin_15 (%d pieces, its axis %.2f m off the wall, out %.2f,%.2f)" % [int(st.pieces), off, st.wall_out.x, st.wall_out.y])
+	var hours_ok: bool = st.open_at(1, 10.0) and not st.open_at(1, 15.0) and st.open_at(4, 19.0) and not st.open_at(5, 18.0) and not st.open_at(6, 11.0)
+	st.set_open(true)
+	var t0: float = st.turn
+	st.spin(0.5)
+	var turns: bool = absf(float(st.turn) - t0) > 0.1 and absf(float(st.stripes.uv1_offset.x) - float(st.turn)) < 0.001
+	st.set_open(false)
+	var dark: bool = float(st.stripes.emission_energy_multiplier) == 0.0 and not st.spinning
+	st.set_open(true)
+	_check(hours_ok and turns and dark, "the pole keeps the barber's hours (%s), its stripes turn while open (%s) and stop dark when shut (%s)" % [str(hours_ok), str(turns), str(dark)])
+
+func _tinfcatorce_checks() -> void:
+	var st = g.world.get("tinf_catorce")
+	if st == null:
+		print("  house 14 of the Teniente Infante: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("tinf_14", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	_check(int(st.pieces) > 300 and int(st.openings) == 8 and int(st.balconies) == 1 and int(st.murals) == 2 and handed and st.fits, "house 14 of the Teniente Infante is built by hand (%d pieces, %d openings of 8, %d balcony of 1, %d murals of 2; casas_calles.gd hands it over: %s; the map's ring as expected: %s)" % [int(st.pieces), int(st.openings), int(st.balconies), int(st.murals), str(handed), str(st.fits)])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var said := ""
+	var all_ok := true
+	var m: Vector2 = st.faces["frente"][0]
+	var ov: Vector2 = st.faces["frente"][1]
+	for t in [-0.4, 0.0, 0.4]:
+		var p: Vector2 = m + Vector2(-ov.y, ov.x) * (t * 15.0)
+		var y: float = MapData.height(p + ov * 0.5) + 1.5
+		var hit := not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x + ov.x * 0.6, y, p.y + ov.y * 0.6), Vector3(p.x - ov.x, y, p.y - ov.y))).is_empty()
+		said += " %s" % ("shut" if hit else "OPEN")
+		if not hit:
+			all_ok = false
+	var feet := ""
+	for f in st.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < -0.02 or float(f) > 0.3:
+			all_ok = false
+	_check(all_ok and ov.y < -0.9, "a walker cannot go into it from the street:%s (out %.2f,%.2f); its doors' feet over the street:%s" % [said, ov.x, ov.y, feet])
+	var hours_ok: bool = st.open_at(0, 9.0) and not st.open_at(0, 16.0) and st.open_at(5, 23.5) and not st.open_at(6, 3.0)
+	st.set_open(false)
+	var shut_ok: bool = st._shut.visible and not st._open.visible
+	st.set_open(true)
+	shut_ok = shut_ok and not st._shut.visible and st._open.visible and int(st.shutters) == 1
+	_check(hours_ok and shut_ok, "«%s» keeps its hours (%s) and its shutter comes down when it shuts (%s)" % [st.BAR_NAME, str(hours_ok), str(shut_ok)])
+	var listed := false
+	for tz in g.world.extra_terrazas:
+		if (tz[0] as Vector2).distance_to(st.terrace_mid) < 0.1:
+			listed = true
+	_check(int(st.tables) == 6 and int(st.parasols) == 2 and float(st.terrace_kerb) >= 0.6 and float(st.terrace_kerb) <= 3.0 and listed, "the casino's terrace past the kerb: %d tables of 6, %d parasols of 2, the kerb %.2f m out (the map gives %.2f), its fence %.2f m out, handed to props.gd: %s" % [int(st.tables), int(st.parasols), float(st.terrace_kerb), float(st.terrace_room), float(st.terrace_deep), str(listed)])
+
 ## The corner block of the Calle del Salvador and the Calle de Cervantes, south side, cervantes_2 (salv_cervantes.gd; the
 ## pedestrian stretch, the user: «La idea es hacer a mano toda la zona peatonal»): built by hand, its three fronts shut to
 ## walkers, the insurance office's and the clothes shop's hours with their shutters.
@@ -17323,6 +17450,260 @@ func _vecinos_malla_checks() -> void:
 		_check(off <= 30, "look %d (hat %s, top %d%s%s): merged %d pieces, were %d (%.1f ms to make, %.1f in pieces): at worst %d pixels of %d differ (%.2f)" % [k, lk.get("hat", "-"), int(lk.get("top", 0)), ", trolley" if lk.get("carro", false) else "", ", smoking" if lk.get("smoke", false) else "", counts[1], counts[0], us[1] / 1000.0, us[0] / 1000.0, off, 480 * 360, worst])
 		k += 1
 	vp.queue_free()
+
+## The churros bar's terrace on the carriageway of the Teniente Infante (tinf_trece.gd; Pretil, 3 Dec 2026: «that cars
+## and walkers' paths along that edge keep 1.3 m off the north wall there»): the street has no pavement on that side,
+## and the neighbours strolling it walked 0.2-0.5 m off the wall, through the tables. Now their line bends round it
+## (MapData.sin_paso, walk_line), the spot a neighbour is put back on the street is never in it (game.gd _pavement), and
+## a car getting by something in its lane does not swerve into it (traffic.gd). Checked: the lines both ways, a
+## neighbour walking past, the spot, and the cars' lane and swerve.
+func _sinpaso_checks() -> void:
+	var T = g.world.get("tinf_trece")
+	if T == null:
+		print("  the churros bar: not in this map")
+		return
+	var pa: Vector2 = T.PA
+	var ua: Vector2 = (T.PB - T.PA).normalized()
+	var na := Vector2(-ua.y, ua.x)
+	var en := func(x: float, z: float) -> Vector2: return pa + ua * x + na * z      # (the front's own frame: x along it from PA, z out from the wall)
+	var deep: float = T.terrace_deep
+	var poly := PackedVector2Array([en.call(4.4, 0.0), en.call(12.8, 0.0), en.call(12.8, deep + 0.1), en.call(4.4, deep + 0.1)])
+	var before: int = MapData.sin_paso.size()
+	var mine := false                      # (tinf_trece.gd hands over this very polygon)
+	for pg: PackedVector2Array in MapData.sin_paso:
+		if pg.size() == poly.size() and range(poly.size()).all(func(i): return pg[i].distance_to(poly[i]) < 0.05):
+			mine = true
+	_check(before >= 3 and mine, "El Recado's and El Casino's terraces and the plot's wall are on the list of ground nobody walks: %d polygons from the places (tinf_trece, tinf_catorce, tinf_solar), El Recado's as measured here: %s" % [before, mine])
+	# how far a spot is from the ground nobody walks (less than 0: on it)
+	var paso_d := func(p: Vector2) -> float:
+		var best := INF
+		for pg: PackedVector2Array in MapData.sin_paso:
+			if Geometry2D.is_point_in_polygon(p, pg):
+				return -1.0
+			for i in range(pg.size()):
+				best = minf(best, Geometry2D.get_closest_point_to_segment(p, pg[i], pg[(i + 1) % pg.size()]).distance_to(p))
+		return best
+	var need: float = deep + 0.1 + MapData.WALK_CLEAR - 0.05
+	# the lines a strolling neighbour takes along the Teniente Infante past the bar, both ways, on that side
+	MapData.road_edge_dist(en.call(8.5, 0.5))
+	var s0 = MapData.road_hit
+	var a: int = s0.na if s0 != null else -1
+	var b: int = s0.nb if s0 != null else -1
+	var s = s0
+	_check(s != null, "the stretch of the Teniente Infante before the bar: nodes %d - %d" % [a, b])
+	if s == null:
+		return
+	var worst_line := INF
+	var was_line := INF
+	var say := ""
+	for dirn in [[a, b], [b, a]]:
+		var from: Vector2 = MapData.nodes[dirn[0]]
+		var to: Vector2 = MapData.nodes[dirn[1]]
+		var u := (to - from).normalized()
+		var length := from.distance_to(to)
+		var room: float = minf(float(MapData.clr[dirn[0]]), float(MapData.clr[dirn[1]]))
+		var side: float = 1.0 if (en.call(8.5, 0.0) - from).dot(Vector2(-u.y, u.x)) > 0.0 else -1.0
+		var off: float = clampf(MapData.fitted_hw(s) + 0.9, 0.9, maxf(0.9, room - 0.55)) * side
+		var inset := minf(4.6, length * 0.3)
+		var line: Array = MapData.walk_line(from, to, off, inset)
+		var raw: Array = [from + u * inset + Vector2(-u.y, u.x) * off, to - u * inset + Vector2(-u.y, u.x) * off]
+		for pair in [[line, true], [raw, false]]:
+			var pts: Array = pair[0]
+			var low := INF
+			for i in range(pts.size() - 1):
+				for k in range(41):
+					var p: Vector2 = (pts[i] as Vector2).lerp(pts[i + 1], k / 40.0)
+					var x := (p - pa).dot(ua)
+					if x > 4.4 - 0.5 and x < 12.8 + 0.5:
+						low = minf(low, (p - pa).dot(na))
+			if pair[1]:
+				worst_line = minf(worst_line, low)
+			else:
+				was_line = minf(was_line, low)
+		say += " %d->%d: %d points" % [dirn[0], dirn[1], line.size()]
+	_check(worst_line >= need, "a neighbour's line along that side of the street keeps %.2f m off the bar's wall past the terrace (needs %.2f; it was %.2f m, through the tables);%s" % [worst_line, need, was_line, say])
+	var line_low := INF
+	var raw_low := INF
+	var lines_say := ""
+	for dirn in [[a, b], [b, a]]:
+		var from: Vector2 = MapData.nodes[dirn[0]]
+		var to: Vector2 = MapData.nodes[dirn[1]]
+		var u := (to - from).normalized()
+		var length := from.distance_to(to)
+		var room: float = minf(float(MapData.clr[dirn[0]]), float(MapData.clr[dirn[1]]))
+		for side: float in [1.0, -1.0]:
+			var off: float = clampf(MapData.fitted_hw(s) + 0.9, 0.9, maxf(0.9, room - 0.55)) * side
+			var inset := minf(4.6, length * 0.3)
+			var line: Array = MapData.walk_line(from, to, off, inset)
+			var raw: Array = [from + u * inset + Vector2(-u.y, u.x) * off, to - u * inset + Vector2(-u.y, u.x) * off]
+			for pair in [[line, true], [raw, false]]:
+				var pts: Array = pair[0]
+				for i in range(pts.size() - 1):
+					for k in range(81):
+						var dd: float = paso_d.call((pts[i] as Vector2).lerp(pts[i + 1], k / 80.0))
+						if pair[1]:
+							line_low = minf(line_low, dd)
+						else:
+							raw_low = minf(raw_low, dd)
+			lines_say += " %d->%d %s: %d points;" % [dirn[0], dirn[1], "left" if side < 0.0 else "right", line.size()]
+	_check(line_low >= MapData.WALK_CLEAR - 0.05, "every line a neighbour takes along that stretch, both ways and both sides, keeps %.2f m off both terraces and the plot's wall (they were %s);%s" % [line_low, "on them" if raw_low < 0.0 else "%.2f m off" % raw_low, lines_say])
+	# one walking it, at three times the pace
+	var n = null
+	for c in g.npcs:
+		if c != g.player and is_instance_valid(c) and c.walker and c.beat.is_empty() and c.state != "talk":
+			n = c
+			break
+	_check(n != null, "a strolling neighbour to walk it")
+	if n != null:
+		var from: Vector2 = MapData.nodes[b]
+		var to: Vector2 = MapData.nodes[a]
+		var u := (to - from).normalized()
+		var side: float = 1.0 if (en.call(8.5, 0.0) - from).dot(Vector2(-u.y, u.x)) > 0.0 else -1.0
+		var room: float = minf(float(MapData.clr[b]), float(MapData.clr[a]))
+		var off: float = clampf(MapData.fitted_hw(s) + 0.9, 0.9, maxf(0.9, room - 0.55)) * side
+		g.player.p = en.call(8.5, 9.5)
+		g.player.global_position = MapData.at(g.player.p, 0.0)
+		n.wside = side
+		n.wa = b
+		n.wb = a
+		n.wpts = MapData.walk_line(from, to, off, minf(4.6, from.distance_to(to) * 0.3))
+		n.wi = 0
+		n.p = n.wpts[0]
+		# (from just before the terrace: further back a bench or a bin of props.gd may stand in the way, and a
+		# neighbour who bumps into one turns round -- as anywhere in town, nothing to do with the terrace)
+		var sgx: float = signf((to - from).dot(ua))
+		for i in range(n.wpts.size() - 1):
+			var x0: float = ((n.wpts[i] as Vector2) - pa).dot(ua) * sgx
+			var x1: float = ((n.wpts[i + 1] as Vector2) - pa).dot(ua) * sgx
+			var want: float = (0.0 if sgx > 0.0 else 17.2) * sgx
+			if x0 <= want and x1 > want:
+				n.p = (n.wpts[i] as Vector2).lerp(n.wpts[i + 1], (want - x0) / maxf(0.01, x1 - x0))
+				n.wi = i + 1
+		var keep: float = n.wspeed
+		n.wspeed = 3.0
+		var low := INF
+		var passed := false
+		var said_stuck := false
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 30000:
+			await _frames(1)
+			var x: float = (n.p - pa).dot(ua)
+			if float(n.wstuck) > 0.4 and not said_stuck:
+				said_stuck = true
+				var qs := PhysicsShapeQueryParameters3D.new()
+				var sph := SphereShape3D.new()
+				sph.radius = 0.6
+				qs.shape = sph
+				qs.transform = Transform3D(Basis(), MapData.at(n.p, 0.9))
+				qs.collision_mask = 0xFFFFFFFF
+				for hit in g.world.get_world_3d().direct_space_state.intersect_shape(qs, 16):
+					var co = hit["collider"]
+					if co != n:
+						print("    (the neighbour bumped into %s at %s)" % [str(co.get_path()) if co is Node else str(co), str(co.global_position) if co is Node3D else ""])
+			if x > 4.4 - 0.3 and x < 12.8 + 0.3:
+				low = minf(low, (n.p - pa).dot(na))
+			if (x - 8.6) * signf((to - from).dot(ua)) > 8.0:
+				passed = true
+				break
+			if n.wa != b:
+				break
+		n.wspeed = keep
+		var xe: float = (n.p - pa).dot(ua)
+		var ze: float = (n.p - pa).dot(na)
+		_check(passed and low >= need - 0.3, "a neighbour walks past the bar on that side: %s, at the nearest %.2f m off the wall (the terrace comes out %.2f) [ended at x %.1f z %.1f, point %d of %d, stretch %d-%d, state %s, %.1f s]" % ["past it" if passed else "never got past", low, deep, xe, ze, int(n.wi), n.wpts.size(), int(n.wa), int(n.wb), str(n.state), (Time.get_ticks_msec() - t0) / 1000.0])
+	var n2 = null
+	for c in g.npcs:
+		if c != g.player and c != n and is_instance_valid(c) and c.walker and c.beat.is_empty() and c.state != "talk":
+			n2 = c
+			break
+	if n2 != null:
+		var ia: int = a if (MapData.nodes[a] as Vector2).x > (MapData.nodes[b] as Vector2).x else b      # (the east end: walking west)
+		var ib: int = b if ia == a else a
+		var from: Vector2 = MapData.nodes[ia]
+		var to: Vector2 = MapData.nodes[ib]
+		var u := (to - from).normalized()
+		var length := from.distance_to(to)
+		var side: float = 1.0 if (Vector2(-55.0, 104.4) - from).dot(Vector2(-u.y, u.x)) > 0.0 else -1.0
+		var room: float = minf(float(MapData.clr[ia]), float(MapData.clr[ib]))
+		var off: float = clampf(MapData.fitted_hw(s) + 0.9, 0.9, maxf(0.9, room - 0.55)) * side
+		g.player.p = Vector2(-60.0, 96.0)
+		g.player.global_position = MapData.at(g.player.p, 0.0)
+		n2.wside = side
+		n2.wa = ia
+		n2.wb = ib
+		n2.wpts = MapData.walk_line(from, to, off, minf(4.6, length * 0.3))
+		n2.wi = 0
+		n2.p = n2.wpts[0]
+		var t_end: float = (Vector2(-76.5, 105.4) - from).dot(u)
+		var keep2: float = n2.wspeed
+		n2.wspeed = 3.0
+		var low2 := INF
+		var passed2 := false
+		var t2 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t2 < 30000:
+			await _frames(1)
+			low2 = minf(low2, paso_d.call(n2.p))
+			if (n2.p - from).dot(u) > t_end:
+				passed2 = true
+				break
+			if n2.wa != ia:
+				break
+		n2.wspeed = keep2
+		_check(passed2 and low2 >= 0.25, "a neighbour walks the south side west past El Casino's terrace and the plot's wall: %s, at the nearest %.2f m off them [ended %.1f m along of %.1f, point %d of %d, %.1f s]" % ["past them" if passed2 else "never got past", low2, (n2.p - from).dot(u), t_end, int(n2.wi), n2.wpts.size(), (Time.get_ticks_msec() - t2) / 1000.0])
+	# the spot a neighbour is put back on the street, from the middle of the terrace
+	var spot: Vector2 = g._pavement(en.call(8.5, deep * 0.5))
+	_check((spot - pa).dot(na) >= need, "a neighbour put back on the street from the terrace lands %.2f m off the wall" % (spot - pa).dot(na))
+	# the cars: their lane, and getting by something in it
+	var from_c: Vector2 = MapData.nodes[a]
+	var to_c: Vector2 = MapData.nodes[b]
+	var sd := 1.0
+	for dirn in [[a, b], [b, a]]:
+		if g.traffic.one_way_ok(dirn[0], dirn[1]):
+			from_c = MapData.nodes[dirn[0]]
+			to_c = MapData.nodes[dirn[1]]
+			break
+	var uc := (to_c - from_c).normalized()
+	sd = 1.0 if (en.call(8.5, 0.0) - from_c).dot(Vector2(-uc.y, uc.x)) > 0.0 else -1.0
+	var hw: float = MapData.fitted_hw(s)
+	var lane := clampf(hw * 0.3, 0.6, 1.25)
+	var widest := 0.0
+	for k in CarS.SPECS:
+		widest = maxf(widest, float(CarS.SPECS[k]["wid"]))
+	var mid_x: float = (en.call(8.5, 0.0) - from_c).dot(uc)
+	var edge_q: float = absf((en.call(8.5, deep + 0.1) - from_c).dot(Vector2(-uc.y, uc.x)))
+	var lane_gap: float = edge_q - (lane * sd + widest / 2.0)       # (they keep right: towards the wall if it is on their right)
+	var cuts_swerve: Array = MapData.paso_cuts(from_c, to_c, sd, absf(lane + widest / 2.0 + 0.45 + 0.9) + widest / 2.0 + 0.3)
+	var cuts_other: Array = MapData.paso_cuts(from_c, to_c, -sd, 3.9 + widest / 2.0 + 0.3)
+	var far_q := INF                                     # (El Casino's terrace and the plot's wall, on the other side)
+	for cut in cuts_other:
+		far_q = minf(far_q, float(cut[2]))
+	var far_gap: float = far_q - (widest / 2.0 - lane * sd)
+	_check(lane_gap > 0.3 and far_gap > 0.3 and cuts_swerve.size() == 1 and cuts_other.size() == 2 and float(cuts_swerve[0][0]) < mid_x and float(cuts_swerve[0][1]) > mid_x, "cars keep their lane %.2f m clear of El Recado's terrace and %.2f m of what is on the other side (the widest, %.2f m), and getting by something they swerve into none of it (%d cut that side, %d the other)" % [lane_gap, far_gap, widest, cuts_swerve.size(), cuts_other.size()])
+	# El Recado's terrace closes with the bar (props.gd _terrace_owner; Pretil, 3 Dec 2026)
+	var rt = null
+	for t in g.props.terrazas:
+		if t.get("owner") == T:
+			rt = t
+	var shut_h := -1.0
+	var open_h := -1.0
+	for h in range(24):
+		if shut_h < 0.0 and not T.open_at(int(g.weekday), h + 0.5):
+			shut_h = h + 0.5
+		if open_h < 0.0 and T.open_at(int(g.weekday), h + 0.5):
+			open_h = h + 0.5
+	var cam_was: Vector3 = g.cam.global_position
+	g.cam.global_position = cam_was + Vector3(0.0, 2000.0, 0.0)     # (G.sees: nobody looking, so they may go)
+	var gone := true
+	var back := true
+	if rt != null and shut_h >= 0.0 and open_h >= 0.0:
+		g.set_time(shut_h)
+		g.paseos._terraces()
+		gone = rt["folk"].all(func(n): return n.away and not n.visible)
+		g.set_time(open_h)
+		g.paseos._terraces()
+		back = rt["folk"].all(func(n): return not n.away and n.visible)
+	g.cam.global_position = cam_was
+	_check(rt != null and shut_h >= 0.0 and open_h >= 0.0 and gone and back, "El Recado's terrace goes with the bar: its own (%s), %d at its tables; shut at %.1f h nobody there (%s), open at %.1f h they are back (%s)" % [rt != null, rt["folk"].size() if rt != null else 0, shut_h, gone, open_h, back])
 
 ## A driver in traffic as one mesh (Parts.merge_under) looks just as the one of ~55 pieces did: each make drawn in a
 ## world of its own, the same person in the seat both ways, the two pictures compared pixel by pixel.
@@ -29312,6 +29693,16 @@ func _run() -> void:
 		print("VECINOS-MALLA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--sinpaso"):     # nobody walks or swerves into the churros bar's terrace (3 Dec 2026)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.phase = "free"
+		g.set_time(12.5)
+		await _frames(20)
+		await _sinpaso_checks()
+		print("SINPASO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--conductor"):     # the drivers in traffic as one mesh each (3 Dec 2026)
 		g.menu.close()
 		g.phase = "free"
@@ -31139,6 +31530,42 @@ func _run() -> void:
 		print("SALVLABOR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--tinfsolar"):      # just the walled plot of the Teniente Infante (tinf_solar.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _tinfsolar_checks()
+		print("TINFSOLAR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+	if OS.get_cmdline_user_args().has("--tinfposte"):      # just the barber's pole of the Teniente Infante (tinf_poste.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _tinfposte_checks()
+		print("TINFPOSTE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+	if OS.get_cmdline_user_args().has("--tinfcatorce"):      # just house 14 of the Teniente Infante, the casino (tinf_catorce.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _tinfcatorce_checks()
+		print("TINFCATORCE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+	if OS.get_cmdline_user_args().has("--tinftrece"):      # just house 13 of the Teniente Infante and the churros bar (tinf_trece.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _tinftrece_checks()
+		print("TINFTRECE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
 	if OS.get_cmdline_user_args().has("--salvcervantes"):      # just the corner block of the Salvador and the Cervantes (salv_cervantes.gd)
 		g.menu.close()
 		g.hud.play_ui.visible = false

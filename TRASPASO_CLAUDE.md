@@ -3905,6 +3905,25 @@ Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio,
 
 Para cambios del juego, seguir las normas de [PROJECT_STATE.md](PROJECT_STATE.md) y ejecutar `python tools/run_tests.py <modo>` desde este repositorio para el modo afectado. Anotar aquí los resultados nuevos y enlazar a la documentación específica de la tarea cuando exista.
 
+### Pretil, 3/12/2026: Calle del Teniente Infante, casa 13 y el bar «El Recado» (tinf_trece.gd)
+
+- Luis: «Podríamos continuar con la continuación después de la antigua perla. Subiendo la calle teniente infante. Con las casas y negocios de los dos lados de la calle hasta el salvador». Notas del tramo en `referencias/teniente_infante/LEEME.md` (inventario de las dos aceras).
+- Nuevo `godot/scripts/tinf_trece.gd` sobre `tinf_13` (`["obra"]` en casas_calles.gd; la línea vieja en las notas compartidas, `tinf_13_antes_de_pretil.md`): casa 13, el bar con churrería y cafetería («El Recado», nombre de Luis por el real «El Pecado», letra serif rosa pálido con borde ciruela), el bajo de ladrillo; horario 7–13:30 y 17:30–23, dos persianas.
+- Terraza en la calzada (Luis: «Ponlas»): 1,30 m de fondo, barandilla con choques, dos sombrillas plegadas, 4 mesas por props.gd (`world.extra_terrazas`), zona en `world.sin_muebles`. Avisado Sistemas por el tráfico de esa orilla.
+- Pruebas: `tinftrece` 11/11; zfight exacto 0,002 m². Fotos: `guion/fotos/teniente_infante/tinf13_terraza.jpg`. Sistemas (3/12): CACHE CASAS OK. APROBADA por Luis (3/12: «Visto bueno»); azafrán propuesto sin respuesta, no puesto.
+
+### Pretil, 3/12/2026: Teniente Infante, el casino (tinf_catorce.gd) y el solar tapiado (tinf_solar.gd)
+
+- `tinf_14` a mano (`["obra"]`; la línea vieja en `tinf_14_antes_de_pretil.md`): el casino blanco y azul de la «SOCIEDAD RECREATIVA CULTURAL» (así, sin nombre: Luis), portalón, murales míos, pizarra con la frase de Sancho, horario 8–15:30 y 17–24, persiana, terraza estrecha en el aparcamiento (0,7–1,9 m de la pared, una fila de 6 mesas: Luis). `tinfcatorce` 11/11.
+- Nuevo `tinf_solar.gd` (Luis: «Nos hemos dejado aquí algo? Está vacío»): el solar entre el casino y `sfran_b001b`, sin casa del mapa. Tapia de ladrillo, puerta de chapa, 6 árboles (Luis) y matas, piel encalada sobre las paredes de sfran_b001b que dan al solar (no toco su línea). `tinfsolar` 2/2.
+- Ganchos en world.gd: `_build_tinfcatorce`, `_build_tinfsolar`. Notas en `referencias/teniente_infante/LEEME.md`. APROBADOS por Luis (3/12); sin azafrán (sin respuesta). Pendiente: el chequeo de caché de Sistemas.
+
+### Poste de la barbería en la casa 15 del Teniente Infante (3/12, Claude · Pretil)
+
+- Luis quiere dejar `tin_15` genérica y añadir solo «el rotativo tricolor funcional a la pared de la barbería».
+- `godot/scripts/tinf_poste.gd` (obra), gancho `_build_tinfposte` en world.gd: poste en el pilar al este de la persiana azul. Gira (uv1_offset de la textura de franjas) e ilumina mientras la barbería abre (L-V 9:30-14 y 16:30-20:30, S 9:30-14; Golismeo siempre); cerrado se para y se apaga. No gira a más de 60 m de la cámara.
+- Prueba: `python tools/run_tests.py tinfposte`. Notas: `referencias/teniente_infante/LEEME.md` §4.
+
 ### Calles de la Parra, del Descanso y de la Pastora: 26 casas (22/11, Claude · Texturas)
 
 22 de noviembre de 2026, Texturas (Claude). El usuario retomó las calles («Seguimos»).
@@ -6063,6 +6082,31 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - Dos horneados más (mapa 1bd34c1a); fuera de `fpc_*` lo mismo de antes. Pruebas: casas OK por grupos; `cache_casas_check.py` OK a la tercera (la primera, -0,0 en `_hx0`; la segunda, `medidor.gd` de Sistemas a medio editar). Huellas: mallas 3404 / 1292686996, casas 3921 / 671988370.
 - Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### Restos a 350–365 m: Rosa de Santa María, Travesía de Valencia, Plaza del Toledano y Santa Ana (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../restos_360/write.py` y `fix_stana57.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `rsm_705` (3993705, only 1, reach 1.5; frente [E, W], mirando al norte);
+  - `tvalencia_409` (4592409, floors 2);
+  - `toledano_11` (3993715, floors 2, en línea con `toledano_9` y `toledano_13`);
+  - `stana_57`: `floors` 4 → 3 en `calles.json` (la descripción no cambia).
+- **Comprobación nueva:** la plantilla `scratchpad/write_tpl.py` (y los `write.py` desde esta tanda) dice «BACKWARDS» y no escribe si el frente no mira a la calle más cercana.
+- **Pruebas:** horneado de las 13:45; `stana_57` cambia de forma; `fbr_v3` solo cambia una marca de arista; `casas` OK; caché OK (4685 casas, 3959 mallas, 51 pintadas).
+- **Siguen en la lista de `faltan_cerca.py`:** Delicias (219, −297, 14,5 m), Plaza del Toledano (−367, −59), Avenida de la Constitución (68, −368), Extremadura (59, 374), Arroyuelo Bajo, la Flor, Toledo… Y lo que se dejó: Paseo de Sancho Álvarez, Travesía de Portugal y los restos de Pretil.
+
+### Restos a 335–345 m: Rosa de Santa María, San Isidro, Delicias y San José (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../oeste2_restos/write.py` y `fix1.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `rsm_009` (3994009, only 1, reach 1.5);
+  - `sanisidro_108` (3994108, floors 1, reach 1.5: sus partes de 1 y 2 plantas junto al frente; h 6.4, dos plantas en la descripción);
+  - `delicias_604` (4395604, floors 2; frente [E, W], mirando al norte, como `delicias_p10`);
+  - `sanjose_021` (3992021, only 1, reach 1.5, con una línea `lado`).
+- **Error mío, corregido:** escribí el frente de `delicias_604` al revés, mirando al corral. La comprobación en seco solo mira la distancia a la calle, no hacia dónde mira el frente: comprobar que la normal apunta a la calle (o que la foto del juego sale desde la calzada).
+- **Pruebas:** horneados de las 12:54 y las 13:08; solo cambian las marcas de arista de `santo_11`, `delicias_p10` y `constitucion_75`; `casas` OK; caché OK (4682 casas, 3957 mallas, 51 pintadas).
 
 ### Restos al norte (2): Portugal, Travesía de las Viñas y Travesía de las Cruces (3/12, Claude · Texturas; APROBADO 3/12)
 

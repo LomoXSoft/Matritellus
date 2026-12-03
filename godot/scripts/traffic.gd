@@ -589,6 +589,12 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 			for cand in [lo - half - 0.45, hi + half + 0.45]:
 				if absf(cand) > bound:
 					continue
+				var walled := false                    # (nor into a terrace on the street: MapData.sin_paso)
+				for cut in MapData.paso_cuts(from, to, signf(cand), absf(cand) + half + 0.3):
+					if cut[1] > along - nose - 1.0 and cut[0] < along + 26.0:
+						walled = true
+				if walled:
+					continue
 				var clear := true
 				for st in standing:
 					if st[1] + st[2] > cand - half - 0.15 and st[1] - st[2] < cand + half + 0.15:

@@ -1428,8 +1428,7 @@ func _walker_plan(n) -> void:
 	var room: float = minf(float(MapData.clr[a]), float(MapData.clr[b]))
 	var off: float = clampf(MapData.fitted_hw(s) + 0.9, 0.9, maxf(0.9, room - 0.55)) * n.wside
 	var inset := minf(4.6, length * 0.3)
-	var perp := Vector2(-u.y, u.x)
-	n.wpts = [from + u * inset + perp * off, to - u * inset + perp * off]
+	n.wpts = MapData.walk_line(from, to, off, inset)     # (round a terrace on the street: MapData.sin_paso)
 	n.wi = 0
 
 ## a look that matches a standard voice: grey hair for the old, buns and long hair for the women, small for kids
@@ -8330,11 +8329,11 @@ func _pavement(pos: Vector2) -> Vector2:
 		var on: Vector2 = MapData.seg_point(sg, pos)
 		var sd := 1.0 if (pos - on).dot(_perp(su)) >= 0.0 else -1.0
 		var room: float = minf(float(MapData.clr[sg.na]), float(MapData.clr[sg.nb]))
-		return on + _perp(su) * minf(sg.hw + 1.1, maxf(1.0, room - 0.7)) * sd
+		return MapData.off_paso(on + _perp(su) * minf(sg.hw + 1.1, maxf(1.0, room - 0.7)) * sd, on)
 	var r := MapData.nearest_road(pos, true)
 	var u: Vector2 = r["u"]
 	var side := 1.0 if (pos - r["p"]).dot(_perp(u)) >= 0.0 else -1.0
-	return r["p"] + _perp(u) * minf(r["seg"].hw + 1.1, maxf(1.0, MapData.side_room(r) - 0.7)) * side
+	return MapData.off_paso(r["p"] + _perp(u) * minf(r["seg"].hw + 1.1, maxf(1.0, MapData.side_room(r) - 0.7)) * side, r["p"])
 
 ## The streets around you are never empty: a neighbour out for a walk who has been left far behind turns up again
 ## a couple of streets away from wherever you are now. Returns how many were moved.

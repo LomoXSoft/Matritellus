@@ -518,8 +518,7 @@ func _plan(d: Dictionary) -> void:
 	var room: float = minf(float(MapData.clr[a]), float(MapData.clr[b]))
 	var off: float = clampf(MapData.fitted_hw(s) + 0.9, 0.9, maxf(0.9, room - 0.55)) * float(d["wside"])
 	var inset := minf(4.6, length * 0.3)
-	var perp := Vector2(-u.y, u.x)
-	d["wpts"] = [from + u * inset + perp * off, to - u * inset + perp * off]
+	d["wpts"] = MapData.walk_line(from, to, off, inset)     # (round a terrace on the street: MapData.sin_paso)
 	d["wi"] = 0
 
 ## closest dog within reach (on foot, upright and awake)

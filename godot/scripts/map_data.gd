@@ -823,6 +823,111 @@ func _nearest_road_scan(p: Vector2, any_road := false) -> Dictionary:
 			bd = d; best = s; bp = q
 	return {"p": bp, "u": (best.b - best.a).normalized(), "seg": best}
 
+## Ground a hand-built place takes at the edge of a street, where people would walk: a bar's terrace on the
+## carriageway (tinf_trece.gd, Pretil and the user's «Ponlas», 3 Dec 2026). Polygons on the map. Strolling neighbours,
+## dogs and customers bend their line round it and keep WALK_CLEAR off it (walk_line); a car getting by something in
+## its lane does not swerve into it (traffic.gd). One place, one call (keep_walk_clear); a second call with the same
+## polygon -- the town built again -- adds nothing.
+var sin_paso: Array = []
+const WALK_CLEAR := 0.5
+const WALK_WALL := 0.6                # (walk_line, on a stretch with ground of sin_paso: this far off the fronts)
+
+func keep_walk_clear(poly: PackedVector2Array) -> void:
+	for q in sin_paso:
+		if q == poly:
+			return
+	sin_paso.append(poly)
+
+## the ground of sin_paso along the stretch from -> to, on the side `sg` of its middle (+1: Vector2(-u.y, u.x)), whose
+## nearest edge comes within `reach` of the middle: [along from, along to, that edge], in metres from `from`
+func paso_cuts(from: Vector2, to: Vector2, sg: float, reach: float) -> Array:
+	var out: Array = []
+	if sin_paso.is_empty():
+		return out
+	var d := to - from
+	var length := d.length()
+	if length < 0.01:
+		return out
+	var u := d / length
+	var perp := Vector2(-u.y, u.x) * sg
+	for poly: PackedVector2Array in sin_paso:
+		var ta := INF
+		var tb := -INF
+		var qa := INF
+		var qb := -INF
+		for v in poly:
+			var r := v - from
+			ta = minf(ta, r.dot(u))
+			tb = maxf(tb, r.dot(u))
+			qa = minf(qa, r.dot(perp))
+			qb = maxf(qb, r.dot(perp))
+		if tb < -2.0 or ta > length + 2.0 or qb <= 0.0 or qa >= reach:
+			continue
+		out.append([ta, tb, qa])
+	return out
+
+## a walker's line along the stretch from -> to, `off` metres to one side of its middle (less than 0: the other side),
+## cut `inset` short of each end: the two ends, or more points where it bends round ground of sin_paso
+func walk_line(from: Vector2, to: Vector2, off: float, inset: float) -> Array:
+	var d := to - from
+	var length := maxf(d.length(), 0.01)
+	var u := d / length
+	var perp := Vector2(-u.y, u.x)
+	var sg := 1.0 if off >= 0.0 else -1.0
+	var cuts := paso_cuts(from, to, sg, absf(off) + WALK_CLEAR)
+	if cuts.is_empty():
+		return [from + u * inset + perp * off, to - u * inset + perp * off]
+	# (on such a stretch the line also keeps WALK_WALL off the fronts all along it: the nodes' room is not the room
+	# between them -- by the churros bar the line ran 0.15 m off house 13, and a neighbour stuck there never got by)
+	var base := absf(off)
+	var wt := inset
+	while wt <= length - inset:
+		var r := room_at(from + u * wt + perp * off)
+		if r < WALK_WALL:
+			base = minf(base, absf(off) - (WALK_WALL - r))
+		wt += 1.0
+	base = maxf(0.3, base)
+	var ts: Array = [inset, length - inset]
+	for c in cuts:
+		for t: float in [c[0] - 2.0, c[0] - WALK_CLEAR, c[1] + WALK_CLEAR, c[1] + 2.0]:
+			if t > inset and t < length - inset:
+				ts.append(t)
+	ts.sort()
+	var pts: Array = []
+	for tt: float in ts:
+		var o := base
+		for c in cuts:
+			if tt >= c[0] - WALK_CLEAR - 0.01 and tt <= c[1] + WALK_CLEAR + 0.01:
+				o = minf(o, maxf(0.3, c[2] - WALK_CLEAR))
+		pts.append(from + u * tt + perp * o * sg)
+	return pts
+
+## a spot out of the ground of sin_paso (and WALK_CLEAR off it): `p` itself, or moved towards `toward` until it is
+func off_paso(p: Vector2, toward: Vector2) -> Vector2:
+	if sin_paso.is_empty():
+		return p
+	var dir := toward - p
+	if dir.length() < 0.01:
+		return p
+	dir = dir.normalized()
+	var q := p
+	for k in range(60):
+		var inside := false
+		for poly: PackedVector2Array in sin_paso:
+			if Geometry2D.is_point_in_polygon(q, poly):
+				inside = true
+				break
+			for i in range(poly.size()):
+				if Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()]).distance_to(q) < WALK_CLEAR:
+					inside = true
+					break
+			if inside:
+				break
+		if not inside:
+			return q
+		q += dir * 0.25
+	return q
+
 ## how far from the centre line something can stand/park at this road spot without touching a building
 func side_room(r: Dictionary) -> float:
 	return room_at(r["p"])

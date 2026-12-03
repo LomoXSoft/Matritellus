@@ -124,8 +124,7 @@ func _way_in(n) -> Array:
 		var room: float = minf(float(MapData.clr[nodes[i]]), float(MapData.clr[nodes[i + 1]]))
 		var off: float = clampf(MapData.fitted_hw(s) + 0.9, 0.9, maxf(0.9, room - 0.55)) * n.wside
 		var inset := minf(4.6, length * 0.3)
-		var perp := Vector2(-u.y, u.x)
-		for q in [from + u * inset + perp * off, to - u * inset + perp * off]:
+		for q in MapData.walk_line(from, to, off, inset):     # (round a terrace on the street: MapData.sin_paso)
 			if i > 0 or (q - n.p).dot(u) > 0.0:      # (not back to a corner they have already passed)
 				out.append(K.local(q))
 	return out

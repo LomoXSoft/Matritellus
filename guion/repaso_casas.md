@@ -2124,3 +2124,13 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** la casa ocre de dos plantas de Portugal, con la reja de rizos y la puerta con cortina; la tapia crema bajo uralita con el portón marrón de la Travesía de las Viñas; la cochera gris del portón verde de la Travesía de las Cruces.
 - **Sigue sin hacer:** el hueco de 1 m entre la tapia de las Viñas y la casa de ladrillo del norte (en la realidad, un machón crema).
+
+## Restos a 335–345 m: Rosa de Santa María, San Isidro, Delicias y San José (3/12, APROBADO 3/12)
+
+- **Hecho:** la portada del portón verde de la Rosa de Santa María; la casa salmón de San Isidro; la casa ocre estrecha de las Delicias (ya mirando a la calle, tras la corrección del usuario); la casa blanca de una planta de San José.
+- **Sigue sin hacer:** el trozo de pared entre `sanisidro_4` y la casa nueva de San Isidro sale gris claro y en la realidad es salmón.
+
+## Restos a 350–365 m: Rosa de Santa María, Travesía de Valencia, Plaza del Toledano y Santa Ana (3/12, APROBADO 3/12)
+
+- **Hecho:** la tapia de tapial de la Rosa de Santa María; la casa melocotón con porche en arco de la Travesía de Valencia; la casa de ladrillo de la Plaza del Toledano; el cuerpo de tres plantas de la casa de la tienda de Santa Ana, que salía como pared genérica.
+- **Sigue sin hacer:** el ladrillo de la casa del Toledano, más naranja que en la realidad; la tapia de la Rosa, algo más baja que en la foto.

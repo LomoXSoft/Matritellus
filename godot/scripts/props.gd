@@ -995,7 +995,7 @@ func _make_terraza_as(c: Vector2, u: Vector2, lay: Dictionary, rng: RandomNumber
 
 ## the hand-built bar a terrace is asked for by, if it keeps hours (its terrace_mid is that spot, it has open_at)
 func _terrace_owner(c: Vector2):
-	for key in ["real_joya", "toti"]:
+	for key in ["real_joya", "toti", "tinf_trece", "tinf_catorce"]:      # (tinf_trece: El Recado; tinf_catorce: El Casino across the street; Pretil 3 Dec 2026)
 		var pl = world.get(key)
 		if pl != null and pl.has_method("open_at") and pl.get("terrace_mid") != null and (pl.terrace_mid as Vector2).distance_to(c) < 0.05:
 			return pl
