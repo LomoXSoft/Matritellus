@@ -2282,6 +2282,174 @@ Luis, 2/12/2026: «Sigue con la 13». Brazo este, acera norte, entre la casa del
 - **Azafrán**: ninguno (Luis, 2/12).
 - **Sistemas** (2/12): `cache_casas_check.py` bien con `salvador_13` en `["obra"]`.
 
+## Elemento 34: la casa 15 de la Calle del Salvador, `salvador_15` (`godot/scripts/salv_quince.gd`)
+
+Luis, 2/12/2026: «Sigue con la 15». Brazo este, acera norte, en la **esquina del Callejón del Parto** (sus dos fachadas).
+**Estado: APROBADA por Luis el 2/12 («Muy buen trabajo. Visto bueno»).**
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `salvador_15_antes_de_pretil.md`). Sin horneado. Marco: origen en el extremo oeste de la fachada del Salvador, +x
+  hacia el este; la del callejón va de la esquina hacia el norte (16 m según el mapa).
+- Tres plantas. **Bajo enfoscado en crema** sobre un **zócalo de mampostería**; las dos plantas de arriba de **ladrillo
+  caravista naranja**, que **vuelan unos 22 cm** sobre las dos calles encima de una hilada de ladrillo a sardinel.
+- **Al Salvador**: la puerta de la casa en un paño de ladrillo al oeste (negra, la parte de arriba acristalada tras
+  hierro, escalón de mármol), dos ventanas con **reja negra** y la persiana marrón bajada, la **placa «Calle Salvador»**
+  junto a la esquina. Arriba, en cada planta un **balcón largo** en los dos tercios del oeste con **barandilla de
+  aluminio blanco**, cerrado al este por una **celosía de ladrillo**; detrás, puertas blancas con persiana; en el primero
+  un **toldo de rayas** echado, en el segundo el toldo recogido. Al este, una ventana (primero) y un balcón estrecho
+  (segundo).
+- **Al Callejón del Parto**: tres ventanas con reja abajo; cuatro ventanas por planta arriba, las del segundo con
+  **recercado blanco** y clave; la bajante al final, al norte.
+- **Azotea** detrás de un peto de ladrillo con albardilla blanca; encima, por la vista de satélite, **ocho placas
+  solares** y un **casetón** blanco de la escalera.
+- **Acera del Callejón del Parto**, a mano junto a la pared (14 m): el asfalto dibujado llega a 0,4–0,8 m de ella, como
+  en la Calle de Colón de la casa 11; la calle no se estrecha.
+- **Farola** en la esquina (en las fotos, un brazo desde la esquina): un farol de `farola_calle.gd`, como quiere Luis.
+- **Fuera de la foto / míos**: las medidas a ojo, las puertas de los balcones (oscuras en las fotos), cuánto baja cada
+  persiana, dónde va el casetón, la bajante.
+- **No puesto**: el número de la casa.
+- **Pruebas** (2/12): `salv15` 3 de 3 (20 huecos, 3 balcones, 2 celosías; no se entra por ninguna de las dos calles; la
+  acera del callejón, las placas, la farola);
+  `zfight solo=salv_quince.gd`: 0 m².
+- **Fotos**: `guion/fotos/calle_real/salvador_15.jpg`.
+- **Azafrán**: ninguno (Luis, 2/12: «Sin azafrán»).
+- **Sistemas** (2/12): `cache_casas_check.py` bien con `salvador_15` en `["obra"]`; `aceras-suelos escribe` hecho (12/12).
+
+## Elemento 35: la casa 17 de la Calle del Salvador, `salvador_17` (`godot/scripts/salv_diecisiete.gd`)
+
+Luis, 2/12/2026: «Sin azafrán. Empieza la 17». Brazo este, acera norte, en la **otra esquina del Callejón del Parto**
+(enfrente de la 15, al este del callejón; sus dos fachadas).
+**Estado: APROBADA** (Luis, 2/12: «Visto bueno. Sin azafrán»).
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `salvador_17_antes_de_pretil.md`). Sin horneado. Marco: origen en la esquina (extremo oeste de la fachada del
+  Salvador), +x hacia el este; la del callejón va de la esquina hacia el norte (10,76 m según el mapa).
+- Dos plantas de **enfoscado salmón claro despiezado en sillares** (líneas finas), zócalo de **plaqueta de piedra** con
+  remate blanco, **pilastras blancas** en las esquinas.
+- **Dos cuerpos al Salvador**: el de la esquina, más bajo (3,96 m de frente), con un **faldón de teja que cae al
+  callejón**, rematado en limatesa sobre el Salvador, alero de **bolas de cerámica blanca**; el del este más alto, con cornisa
+  blanca y **peto** con albardilla (azotea detrás).
+- **Al Salvador**: caja del contador; puerta de madera con escalón; ventana con reja; arriba **tres balcones** de hierro
+  (el de la esquina liso, los dos del este de barrotes panzudos) con **macetas** (16) y persianas ocres.
+- **Al Callejón del Parto**: imposta blanca entre plantas; tres ventanas con reja abajo, tres arriba.
+- **Acera del callejón** a mano junto a la pared (en la foto hay acera de ~0,8 m; el asfalto dibujado queda a 0,4–0,8 m:
+  una tira pareja de ~0,55 m con bordillo, como la de la 15 enfrente; el mapa no se toca, pero al norte el bordillo
+  pisa el asfalto dibujado hasta ~0,18 m).
+- **Fuera de la foto / míos**: las medidas a ojo, la azotea del cuerpo este, cuánto baja cada persiana.
+- **No puesto**: el número de la casa.
+- **Pruebas** (2/12): `salv17` 3 de 3 (11 huecos, 3 balcones, 16 macetas; no se entra por ninguna calle; la acera);
+  `zfight solo=salv_diecisiete.gd`: 0 m².
+- **Fotos**: `guion/fotos/calle_real/salvador_17.jpg`.
+- **Azafrán**: ninguno (Luis).
+- **Comprobado por Sistemas** (2/12): CACHE CASAS OK; `aceras-suelos escribe` hecho (12/12).
+
+## Elemento 36: la casa 19 de la Calle del Salvador, `salvador_19` (`godot/scripts/salv_diecinueve.gd`)
+
+Luis, 2/12/2026: «Siguiente» (tras la 17). Brazo este, acera norte, **entre la 17 y la 21** (sigue siendo tramo
+peatonal; la calle deja de serlo un poco más al este).
+**Estado: APROBADA** (Luis, 2/12: «Visto bueno. Sin azafrán. Siguiente»).
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `salvador_19_antes_de_pretil.md`). Sin horneado.
+- **La parcela llega a la Calle de Colón**: el mapa le da un segundo trozo allí (7,38 m de fachada), y en el Street View
+  («12 C. Colón») es una casa vieja con los mismos carteles de SE VENDE de la misma inmobiliaria: la misma finca. Como
+  `["obra"]` le quita a casas.gd los dos trozos, la hago también, sobre su propio suelo (0,98 m más alto que el del
+  Salvador).
+- **Al Salvador**: dos plantas de enfoscado blanco roto cálido, viejo; zócalo más gris con manchas de humedad; alero de
+  dos hiladas de teja vieja en voladizo y un faldón de teja que cae a la calle (4,5 m de fondo, cumbrera a 6,95 m);
+  detrás, azotea más baja. Abajo, la puerta con una **cortina de tiras grises y blancas** y escalón, la ventana con
+  **reja tupida** junto a la bajante del extremo este; **señal de dirección prohibida** en una ménsula encima, mirando a
+  los coches que suben por el este. Arriba, dos ventanas altas y hondas con recercado liso, **persianas verdes de
+  lamas** bajadas del todo, una **barandilla baja** de hierro en cada una con un cartel **SE VENDE** colgado. Cables
+  por la fachada.
+- **A Colón**: casa más vieja y baja, enfoscado desconchado sobre un **zócalo de cemento oscuro**, **puerta vieja de
+  tablas** de dos hojas, ventana con reja (con cartel), dos ventanas arriba con persiana blanca y barandilla baja (cartel
+  en la del oeste), alero de teja; tejado a un agua hacia Colón.
+- **Acera de Colón** a mano junto a la pared (casas.gd no dibuja nada de una casa hecha a mano): el asfalto dibujado
+  queda a ~0,5 m; una tira pareja de ~0,55 m con bordillo, como la de la 17 (el bordillo pisa el asfalto unos 8 cm;
+  la calle no se estrecha). En el Street View hay acera ahí.
+- **Carteles**: banda roja «SE VENDE», «TEL.» y un garabato donde va el número (sin teléfono ni inmobiliaria, como los de
+  casas.gd).
+- **Fuera de la foto / míos**: las medidas a ojo, el fondo del faldón y las azoteas de detrás (satélite poco claro), las
+  traseras.
+- **No puesto**: los números de las casas.
+- **Pruebas** (2/12): `salv19` 3 de 3 (8 huecos, 4 carteles, el trozo de Colón hecho, no se entra por ninguna de las dos
+  calles, cumbrera 6,95, acera de Colón 7,4 m);
+  `zfight solo=salv_diecinueve.gd`: 0 m².
+- **Fotos**: `guion/fotos/calle_real/salvador_19.jpg`.
+- **Azafrán**: ninguno (Luis).
+- **Comprobado por Sistemas** (2/12): CACHE CASAS OK; `aceras-suelos escribe` hecho (12/12).
+
+## Elemento 37: la casa 21 de la Calle del Salvador, `salvador_21` (`godot/scripts/salv_veintiuno.gd`)
+
+Luis, 2/12/2026: «Visto bueno. Sin azafrán. Siguiente» (tras la 19). Brazo este, acera norte, **entre la 19 y la 23**:
+la última casa del tramo peatonal por este lado (la calle pasa a ser de coches justo al este de ella).
+**Estado: APROBADA** (Luis, 3/12: «Visto bueno, sin azafrán»).
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `salvador_21_antes_de_pretil.md`). Sin horneado. Un solo trozo en el mapa.
+- Street View «21 C. Salvador» (noviembre de 2024).
+- **Planta baja**: enfoscado crema sobre un **zócalo de losas de granito gris**, con caja de contador y rejillas. De
+  oeste a este: ventana con reja, **puerta de hierro** con su cancela, un **porche hondo** (1,2 m) con **cancela de
+  hierro en arco** y rizos, suelo de baldosa, la puerta de madera de la casa al fondo con escalón y **dos macetas**, y
+  dos ventanas anchas con reja. Persianas blancas bajadas a medias, alféizares claros.
+- **Planta alta de ladrillo naranja en vuelo** (0,5 m sobre la calle): una banda de ladrillo a sardinel al pie, su
+  techo por debajo y los **cables** colgados de gancho en gancho. Dos ventanas con persiana blanca y alféizar de ladrillo
+  a sardinel, y la **puerta del balcón** con un balcón corrido y su barandilla; encima del balcón el **antepecho sale
+  más** (un cuerpo de ladrillo con su banda). Cornisa a sardinel, albardilla y **barandilla de hierro** sobre el
+  antepecho.
+- **Azotea** con **toldo de chapa gris** sobre postes de acero (arriba a 9,25 m).
+- **Farola**: una de farol en el extremo oeste, en `farola_calle.gd`, a 1 m de la fachada para que el farol no se meta
+  en el ladrillo volado (en las fotos va en un brazo del ladrillo; de farol, como quiere Luis).
+- **Sin acera a mano**: la calle es peatonal hasta aquí.
+- **Fuera de la foto / míos**: las medidas a ojo, el fondo de la azotea y del toldo, las traseras.
+- **No puesto**: los números de las casas.
+- **Pruebas** (2/12): `salv21` 2 de 2 (1034 piezas, 8 huecos, 1 balcón, la farola, pies del porche y la puerta a 0,00,
+  no se entra, toldo a 9,25 m); `zfight solo=salv_veintiuno.gd`: 0 m² (arreglados el alféizar sobre el granito, el del
+  balcón, el escalón del porche y las traseras de la cornisa y del cuerpo saliente).
+- **Fotos**: `guion/fotos/calle_real/salvador_21.jpg`.
+- **Azafrán**: ninguno (Luis).
+- **Comprobado por Sistemas** (3/12): CACHE CASAS OK.
+
+## Elemento 38: la manzana de la casa de labor del Salvador y la Calle de Cervantes, `cervantes_1` (`godot/scripts/salv_labor.gd`)
+
+Luis, 3/12/2026: «Si» (seguir con la zona peatonal tras la 21). Acera sur del brazo este del Salvador, entre la boca de
+la Calle de Cervantes y el pasaje de la iglesia. `cervantes_1` del mapa es **la manzana entera** (28 × 27 m, tres
+fachadas a la calle), no solo su lado al Salvador.
+**Estado: APROBADA** (Luis, 3/12: «Visto bueno, sin azafrán»).
+- **Azafrán**: ninguno (Luis).
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `cervantes_1_antes_de_pretil.md`). Sin horneado.
+- Street View de noviembre de 2024: «21», «19», «17», «15» y «13 C. Salvador», «6» y «8 C. Cervantes»; satélite.
+- **Casa de labor de aparejo toledano** (ladrillo claro, entre ante y tostado (en el juego sale algo más rosado que en la foto), con cajones de mampostería blanca con llaga blanca,
+  zócalo de mampostería, banda clara en el piso de arriba, cornisa de ladrillo dentado, teja árabe), de dos plantas,
+  **en U alrededor de un patio**:
+  - **al Salvador**, en la esquina del pasaje (9,6 m): dos ventanas con reja, la puerta tras una **cancela de hierro
+    con rizos**, otra ventana con reja; cuatro ventanas arriba con persiana marrón;
+  - **al pasaje de la iglesia** (23,5 m): seis ventanas con reja y una puerta; siete ventanas arriba;
+  - **a la Calle de Cervantes** (21,2 m, desde 7 m de la esquina): el **portón de chapa marrón** con su puerta
+    pequeña, la caja del contador, ventanas con **rejas panzudas**, dos puertas; arriba una ventana y **seis
+    balcones** con barandilla de hierro.
+- **El resto del Salvador** (17 m): una **tapia alta encalada** (4,1 m) con zócalo rojo; es la espalda de un
+  **cobertizo** cuyo tejado cae al patio.
+- **La esquina con Cervantes**: tapias bajas encaladas con caballete de teja y un **cobertizo** cuyo hastial asoma
+  sobre la tapia de Cervantes. El contorno del mapa tiene ahí una muesca; en las fotos el muro va recto, así que va
+  recto y la muesca queda dentro del patio (la prueba comprueba que no se entra por ahí). Como el mapa la daba por
+  calle, el script le pasa a `MapData.outlines` el contorno entero del solar (`_tell_map`, como `bancosancho.gd`),
+  para que no caigan ahí cacas, la ruta de los paseantes ni el azafrán público (Sistemas, 3/12).
+- **Sin acera a mano**: el Salvador es peatonal y Cervantes está empedrada de fachada a fachada. La franja clara que
+  se veía antes al pie era el zócalo `plinth=0.5:e6dcc8` de la línea de Texturas, no una acera; `aceras_suelos.json`
+  no tiene cuadros en el solar y `aceras-suelos` da 12 de 12.
+- **Fuera de la foto / míos**: las medidas a ojo (contra puertas y plantas), el fondo de las alas (6 m), los tejados
+  (el satélite solo enseña una L de teja alrededor de un patio), cuántos huecos hay al pasaje, el patio.
+- **No puesto**: los números, el espejo convexo y las señales de la esquina de Cervantes.
+- **Pruebas** (3/12): `salvlabor` 3 de 3 (2458 piezas, 38 huecos, 6 balcones; suelo en las esquinas entre −0,07 y
+  0,07; cerrada por el Salvador, el pasaje, Cervantes, la esquina y la muesca; el mapa sabe que el solar entero está
+  cerrado); `zfight solo=salv_labor.gd`: 0 m²; `aceras-suelos` 12 de 12.
+- **Fotos**: `guion/fotos/calle_real/salvador_labor.jpg`.
+- **Comprobado por Sistemas** (3/12): CACHE CASAS OK con `cervantes_1` en obra.
+
 ## Las pancartas de fiestas (`godot/scripts/pancarta.gd`, `godot/data/pancarta.json`)
 
 Luis, 2/12/2026, sobre el banderín de la boca de la Calle de Cervantes: «Yo pondría el de jornadas del azafrán que ya

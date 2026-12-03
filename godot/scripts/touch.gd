@@ -157,6 +157,7 @@ func _wanted() -> Array:
 		out.append([Loc.t("tch_jump"), "handbrake", ""])
 		out.append([Loc.t("motin_hit"), "punch", ""])
 		out.append([Loc.t("tch_bag"), "inventory", "top"])
+		out.append([Loc.t("tch_camera"), "cam_mode", "top"])       # (behind you, or through your own eyes)
 	out.append([Loc.t("tch_map"), "map", "top"])
 	out.append(["II", "pause", "top"])
 	return out

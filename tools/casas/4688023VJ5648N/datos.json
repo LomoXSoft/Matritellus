@@ -1,0 +1,124 @@
+{
+ "rc": "4688023VJ5648N",
+ "record": {
+  "address": "TR CRISTO 13 45710 MADRIDEJOS (TOLEDO)",
+  "use": "Almacen-Estacionamiento.Uso Residencial",
+  "built_m2": "141",
+  "year": "",
+  "units": [
+   {
+    "use": "AGRARIO",
+    "floor": "-1",
+    "door": "01",
+    "m2": "122"
+   },
+   {
+    "use": "AGRARIO",
+    "floor": "00",
+    "door": "01",
+    "m2": "19"
+   }
+  ],
+  "properties": 1
+ },
+ "parts": [
+  {
+   "id": "4688023VJ5648N_part1",
+   "floors": 1,
+   "below": 0,
+   "area": 18.8,
+   "ring": [
+    [
+     395.3,
+     458.62
+    ],
+    [
+     393.82,
+     462.64
+    ],
+    [
+     389.69,
+     461.12
+    ],
+    [
+     391.16,
+     457.13
+    ]
+   ],
+   "walls": [
+    {
+     "a": [
+      395.3,
+      458.62
+     ],
+     "b": [
+      393.82,
+      462.64
+     ],
+     "len": 4.28,
+     "out": [
+      0.938,
+      0.345
+     ],
+     "street": "Travesía del Cristo",
+     "to_centre": 4.85
+    },
+    {
+     "a": [
+      393.82,
+      462.64
+     ],
+     "b": [
+      389.69,
+      461.12
+     ],
+     "len": 4.4,
+     "out": [
+      -0.345,
+      0.938
+     ],
+     "street": "Travesía del Cristo",
+     "to_centre": 2.75
+    },
+    {
+     "a": [
+      389.69,
+      461.12
+     ],
+     "b": [
+      391.16,
+      457.13
+     ],
+     "len": 4.25,
+     "out": [
+      -0.938,
+      -0.346
+     ],
+     "street": "Travesía del Cristo",
+     "to_centre": 4.91
+    },
+    {
+     "a": [
+      391.16,
+      457.13
+     ],
+     "b": [
+      395.3,
+      458.62
+     ],
+     "len": 4.4,
+     "out": [
+      0.339,
+      -0.941
+     ],
+     "street": "",
+     "to_centre": 7.01
+    }
+   ],
+   "ground": [
+    -11.46,
+    -11.04
+   ]
+  }
+ ]
+}

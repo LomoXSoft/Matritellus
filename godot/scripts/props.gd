@@ -267,27 +267,45 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 					b.add_child(Parts.part("cyl", 0x8a8f94, Vector3(-0.75 + k * 0.5, 0.38, sz), Vector3(0.025, 0.76, 0.025)))
 				b.add_child(Parts.part("box", 0x8a8f94, Vector3(-0.75 + k * 0.5, 0.76, 0), Vector3(0.05, 0.05, 0.45)))
 			b.add_child(Parts.part("box", 0x8a8f94, Vector3(0, 0.03, 0), Vector3(1.9, 0.05, 0.06)))
-		"valla":          # a yellow works fence; variant 1: with the plate of the firm on it (blank)
-			size = Vector3(2.5, 1.05, 0.35)
-			b.mass = 14.0
+		"valla":          # a yellow works fence; variant 1: with the plate of the firm on it (blank); variant 2: green (below)
 			heat = 3.0
 			rad = 0.25
-			half = 1.25                          # (along its length: a car brushing past a metre off went through it)
-			# Its shape, as it is: the panel of bars, a few centimetres thick, and the two feet that stick out at the bottom.
-			# One box round it all was as deep as the feet all the way up, and a punch counted from far off (the user,
-			# 17 Nov 2026: "Las hit-boxes de la vallas amarillas son enormes, puedes golpearlas desde muy lejos").
-			shapes = [[Vector3(2.5, 1.0, 0.07), Vector3(0.0, 0.55, 0.0)], [Vector3(0.07, 0.07, 0.6), Vector3(-1.05, 0.035, 0.0)],
-				[Vector3(0.07, 0.07, 0.6), Vector3(1.05, 0.035, 0.0)]]
 			thin = 0.06
-			for y in [0.25, 1.0]:
-				b.add_child(Parts.part("box", 0xe9b21c, Vector3(0, y, 0), Vector3(2.5, 0.05, 0.05)))
-			for k in range(11):
-				b.add_child(Parts.part("box", 0xe9b21c, Vector3(-1.23 + k * 0.246, 0.62, 0), Vector3(0.035 if k % 10 != 0 else 0.05, 0.75 if k % 10 != 0 else 1.0, 0.035)))
-			for sx in [-1.05, 1.05]:
-				b.add_child(Parts.part("box", 0xe9b21c, Vector3(sx, 0.03, 0), Vector3(0.05, 0.05, 0.6)))
-			if variant == 1:
-				b.add_child(Parts.part("box", 0xf4f4f0, Vector3(0, 0.75, 0.03), Vector3(0.6, 0.3, 0.02)))
-				b.add_child(Parts.part("box", 0x2f63b5, Vector3(0, 0.84, 0.045), Vector3(0.6, 0.08, 0.01)))
+			if variant == 2:                     # a builder's fence panel of green mesh under a green screen, shutting the mouth of an
+				# alley (Silos del Toledillo, between the 44 and the 40 bis; the user, 2 Dec 2026: «Aquí solo hay una valla verde que
+				# protege de entrar al callejón [...] la valla verde un objeto que se pueda golpear/tirar al suelo»): taller and wider
+				# than the yellow one, on two concrete feet. A hidden saffron lies behind it (casas.gd _sto_40b).
+				size = Vector3(2.8, 1.85, 0.35)
+				b.mass = 22.0
+				half = 1.4
+				shapes = [[Vector3(2.8, 1.8, 0.07), Vector3(0.0, 0.95, 0.0)], [Vector3(0.16, 0.12, 0.6), Vector3(-1.2, 0.06, 0.0)],
+					[Vector3(0.16, 0.12, 0.6), Vector3(1.2, 0.06, 0.0)]]
+				for y in [0.1, 1.82]:
+					b.add_child(Parts.part("box", 0x2f6b3a, Vector3(0, y, 0), Vector3(2.8, 0.045, 0.045)))
+				for sx in [-1.38, 1.38]:
+					b.add_child(Parts.part("box", 0x2f6b3a, Vector3(sx, 0.95, 0), Vector3(0.045, 1.8, 0.045)))
+				for sd in [-1.0, 1.0]:                 # the screen, on either face of the mesh
+					b.add_child(Parts.part("box", 0x3e7a4e, Vector3(0, 0.96, sd * 0.012), Vector3(2.7, 1.66, 0.01)))
+				for sx in [-1.2, 1.2]:
+					b.add_child(Parts.part("box", 0x8a8a86, Vector3(sx, 0.06, 0), Vector3(0.16, 0.12, 0.6)))
+			else:
+				size = Vector3(2.5, 1.05, 0.35)
+				b.mass = 14.0
+				half = 1.25                          # (along its length: a car brushing past a metre off went through it)
+				# Its shape, as it is: the panel of bars, a few centimetres thick, and the two feet that stick out at the bottom.
+				# One box round it all was as deep as the feet all the way up, and a punch counted from far off (the user,
+				# 17 Nov 2026: "Las hit-boxes de la vallas amarillas son enormes, puedes golpearlas desde muy lejos").
+				shapes = [[Vector3(2.5, 1.0, 0.07), Vector3(0.0, 0.55, 0.0)], [Vector3(0.07, 0.07, 0.6), Vector3(-1.05, 0.035, 0.0)],
+					[Vector3(0.07, 0.07, 0.6), Vector3(1.05, 0.035, 0.0)]]
+				for y in [0.25, 1.0]:
+					b.add_child(Parts.part("box", 0xe9b21c, Vector3(0, y, 0), Vector3(2.5, 0.05, 0.05)))
+				for k in range(11):
+					b.add_child(Parts.part("box", 0xe9b21c, Vector3(-1.23 + k * 0.246, 0.62, 0), Vector3(0.035 if k % 10 != 0 else 0.05, 0.75 if k % 10 != 0 else 1.0, 0.035)))
+				for sx in [-1.05, 1.05]:
+					b.add_child(Parts.part("box", 0xe9b21c, Vector3(sx, 0.03, 0), Vector3(0.05, 0.05, 0.6)))
+				if variant == 1:
+					b.add_child(Parts.part("box", 0xf4f4f0, Vector3(0, 0.75, 0.03), Vector3(0.6, 0.3, 0.02)))
+					b.add_child(Parts.part("box", 0x2f63b5, Vector3(0, 0.84, 0.045), Vector3(0.6, 0.08, 0.01)))
 		"espejo":         # the round mirror of a blind corner, on its post
 			size = Vector3(0.7, 2.9, 0.25)
 			b.mass = 16.0

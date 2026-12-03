@@ -99,6 +99,8 @@ var fade: ColorRect
 var flash: ColorRect
 var title_name: TextureRect           # the title screen's name, and its "press any button"
 var title_press: Label
+var fp_line: RichTextLabel      # through your own eyes, still: how to leave it, breathing slowly (game.gd _fp_ui)
+var _fp_tw: Tween
 var _title_tw: Tween
 var _press_tw: Tween
 var phone_slot: MarginContainer
@@ -200,6 +202,14 @@ func _ready() -> void:
 	play_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	play_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(play_ui)
+	fp_line = _rich(22, Color("fff6e0"))
+	fp_line.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.03, 0.9))
+	fp_line.add_theme_constant_override("outline_size", 8)
+	fp_line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	fp_line.offset_top = -92
+	fp_line.offset_bottom = -52
+	fp_line.visible = false
+	root.add_child(fp_line)
 	fx = Bits.ScreenFx.new()               # (first: everything else is drawn over it)
 	play_ui.add_child(fx)
 
@@ -1000,6 +1010,28 @@ func title_press_in(touch: bool) -> void:
 		_press_tw.tween_property(title_press, "modulate:a", 0.45, 1.1).set_trans(Tween.TRANS_SINE)
 		_press_tw.tween_property(title_press, "modulate:a", 1.0, 1.1).set_trans(Tween.TRANS_SINE))
 
+## through your own eyes, standing still: the way out at the foot, coming in and breathing slowly; or gone
+func fp_hint(on: bool, text := "") -> void:
+	if not on:
+		if fp_line.visible:
+			if _fp_tw != null:
+				_fp_tw.kill()
+			fp_line.visible = false
+		return
+	rt(fp_line, "[center]%s[/center]" % text)
+	if fp_line.visible:
+		return
+	fp_line.visible = true
+	fp_line.modulate.a = 0.0
+	if _fp_tw != null:
+		_fp_tw.kill()
+	_fp_tw = create_tween()
+	_fp_tw.tween_property(fp_line, "modulate:a", 0.95, 1.4).set_trans(Tween.TRANS_SINE)
+	_fp_tw.tween_callback(func():
+		_fp_tw = create_tween().set_loops()
+		_fp_tw.tween_property(fp_line, "modulate:a", 0.25, 1.8).set_trans(Tween.TRANS_SINE)
+		_fp_tw.tween_property(fp_line, "modulate:a", 0.95, 1.8).set_trans(Tween.TRANS_SINE))
+
 ## both go
 func title_out(secs := 0.6) -> void:
 	for t in [_title_tw, _press_tw]:
@@ -1337,7 +1369,7 @@ func refresh_car_hints() -> void:
 			ch.queue_free()
 	if _car_idle_foot:                           # on foot (the user, 28 Nov 2026: standing still shows them, as in a car)
 		for item in [[["left"] if Controls.pad else ["forward", "left", "back", "right"], Loc.t("foot_ctrl_walk")], [["run"], Loc.t("foot_ctrl_run")],
-				[["handbrake"], Loc.t("foot_ctrl_jump")], [["interact"], Loc.t("foot_ctrl_use")]]:
+				[["handbrake"], Loc.t("foot_ctrl_jump")], [["interact"], Loc.t("foot_ctrl_use")], [["cam_mode"], Loc.t("car_ctrl_cam")]]:
 			_car_hints_row1.add_child(_car_hint_chip(item[0], item[1]))
 		for item in [[["punch"], Loc.t("foot_ctrl_punch")], [["inventory"], Loc.t("foot_ctrl_bag")], [["map"], Loc.t("foot_ctrl_map")], [["pause"], Loc.t("foot_ctrl_pause")]]:
 			_car_hints_row2.add_child(_car_hint_chip(item[0], item[1]))

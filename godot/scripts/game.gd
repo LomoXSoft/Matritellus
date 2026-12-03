@@ -434,6 +434,28 @@ var fumar                       # a pitillo: six hours up in smoke, looking at t
 var car_cam := 0
 var _fp_yaw := 0.0
 var _fp_pitch := 0.0
+## On foot through your own eyes (the user, 2 Dec 2026: «Se podría añadir primera persona como cambio de cámara en modo
+## peatón también? ... para el que le guste, puede ser muy inmersiva»): the camera key (V, the pad's left on the cross,
+## the phone's Cámara) swaps it with the camera behind you, and it is remembered (Settings "foot_cam"). The look is
+## cam_yaw and _fp_pitch; your body is drawn only in its shadow (_fp_body). Talks, the riot, a fall or a faint, inside
+## a place and the standby shots go back to seeing you (foot_fp()).
+var foot_cam := 0
+var _fp_drawn := false          # (this frame's camera was through your eyes)
+var _fp_hidden := false         # (your body is drawn only in its shadow)
+var _fp_eye_y := 0.0
+## Through your own eyes there is no HUD and no arrow (the user, 2 Dec 2026: «Yo quitaría la interfaz en primera
+## persona y no mostraría la flecha de dirección en post de la inmersión (no está pensado como modo de juego
+## principal)»), and no standby shots: still for FP_HINT_SECS, a line at the foot breathes slowly, «Pulsa [botón] para
+## salir del modo primera persona» («quiero que sea un modo que usen para andar de chill por el mapa»).
+const FP_HINT_SECS := 5.0
+var _fp_ui_off := false         # (the HUD put away for it)
+var _fp_still := 0.0
+var _fp_moving := false         # (this frame's walk: you were going somewhere)
+## the sway of the walk through your own eyes (the user, 2 Dec 2026: «añadir un leve movimiento de cámara al moverse,
+## como si estuvieses andando»): two dips a stride, the head a little from side to side and a touch of roll, more when
+## running; it fades in and out as you start and stop
+var _fp_step := 0.0             # the stride's phase (radians: a whole turn is two steps)
+var _fp_sway := 0.0             # 0 standing .. 1 walking
 var _cine_pos := Vector3.ZERO
 var _cine_t := 0.0
 var _cine_style := 0
@@ -1703,7 +1725,11 @@ func _make_npc(id: String, look: Dictionary, voice: String, at: Vector2):
 	n.id = id
 	n.voice = voice
 	n.collision_layer = 0          # nothing bumps into villagers physically; cars send them flying in code
-	n.collision_mask = 1 | 8
+	# The street furniture too (the yellow works fences...), and a ball round the head as wide as the head and its hat:
+	# the body's capsule is narrower than they are, and they went into fences and put their heads into the fronts of the
+	# houses (the user, 3 Dec 2026: «lo vecinos clippean mucho en objetos y si se acercan a fachadas»).
+	n.collision_mask = 1 | 8 | 16
+	n.head_ball()
 	n.p = at
 	n.home = n.p
 	n.h = randf() * TAU
@@ -2041,6 +2067,7 @@ func _setup_places_and_actors() -> void:
 	places["coop_yard"] = yard
 
 	player = Chara.new()
+	foot_cam = clampi(int(Settings.data.get("foot_cam", 0)), 0, 1)       # (through your own eyes on foot, if you left it so)
 	player.set_down = true               # (out in the street: on a pavement the figure goes down to it, chara.gd _sink)
 	add_child(player)
 	player.setup(Creator.look(look_sel))
@@ -3065,7 +3092,7 @@ func _standby_calm() -> bool:
 func _foot_idle_tick(dt: float, moving: bool, frozen: bool) -> void:
 	_look_idle += dt
 	var still: bool = standby_on and not moving and not frozen and not hud_hidden and (phase == "play" or phase == "free") and phone_call == null \
-		and not indoors and _ask == null and comida.faint == null and not motin.busy() and player.on_car == null and _look_idle > 0.3 \
+		and not indoors and _ask == null and comida.faint == null and not motin.busy() and player.on_car == null and _look_idle > 0.3 and not foot_fp() \
 		and not Input.is_action_pressed("handbrake") and not Input.is_action_pressed("punch") and _standby_calm()
 	if still:
 		_car_idle_t += dt
@@ -6713,6 +6740,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			if in_car != null and car_cam == 1 and not air_cine:
 				_fp_yaw = clampf(_fp_yaw - e.relative.x * 0.0035, -1.25, 1.25)
 				_fp_pitch = clampf(_fp_pitch - e.relative.y * 0.003, -0.35, 0.45)
+			elif foot_fp():                      # (through your own eyes: you turn, and look up and down)
+				cam_yaw -= e.relative.x * 0.0035
+				_fp_pitch = clampf(_fp_pitch - e.relative.y * 0.003, -1.2, 1.1)
 			else:
 				# free look: the mouse orbits the camera in any direction
 				cam_yaw -= e.relative.x * 0.004
@@ -6800,6 +6830,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("cam_mode") and in_car != null and not map_open and dlg == null and not cine_lock and (phase == "play" or phase == "free"):
 		cycle_car_cam()
+		return
+	if e.is_action_pressed("cam_mode") and in_car == null and not indoors and not map_open and dlg == null and not cine_lock and (phase == "play" or phase == "free"):
+		set_foot_cam(1 - foot_cam, true)
 		return
 	if e.is_action_pressed("inventory") and in_car == null and not map_open and dlg == null and not cine_lock and not motin.busy() and (phase == "play" or phase == "free"):
 		inventario.toggle()
@@ -7420,6 +7453,9 @@ func _tick_game(delta: float) -> void:
 		if in_car != null and car_cam == 1 and not air_cine:
 			_fp_yaw = clampf(_fp_yaw - swipe.x * Touch.LOOK_PER_PX * 0.85, -1.25, 1.25)
 			_fp_pitch = clampf(_fp_pitch - swipe.y * Touch.LOOK_PER_PX * 0.7, -0.35, 0.45)
+		elif foot_fp():
+			cam_yaw -= swipe.x * Touch.LOOK_PER_PX * 0.85
+			_fp_pitch = clampf(_fp_pitch - swipe.y * Touch.LOOK_PER_PX * 0.7, -1.2, 1.1)
 		else:
 			cam_yaw -= swipe.x * Touch.LOOK_PER_PX
 			cam_pitch = clampf(cam_pitch + swipe.y * Touch.LOOK_PER_PX * 0.8, -0.3, 1.5)
@@ -7429,6 +7465,9 @@ func _tick_game(delta: float) -> void:
 		if in_car != null and car_cam == 1 and not air_cine:
 			_fp_yaw = clampf(_fp_yaw - stick.x * 2.4 * dt, -1.25, 1.25)
 			_fp_pitch = clampf(_fp_pitch - stick.y * 1.5 * dt, -0.35, 0.45)
+		elif foot_fp():
+			cam_yaw -= stick.x * 2.6 * dt
+			_fp_pitch = clampf(_fp_pitch - stick.y * 1.6 * dt, -1.2, 1.1)
 		else:
 			cam_yaw -= stick.x * 2.8 * dt
 			cam_pitch = clampf(cam_pitch + stick.y * 1.8 * dt, -0.3, 1.5)
@@ -7523,6 +7562,7 @@ func _tick_game(delta: float) -> void:
 		ph = player.h
 		player.sync()
 		player.anim(moving, dt, speed)
+		_fp_moving = moving
 		if player.step_foot != 0:
 			_run_dust(player.step_foot)
 		_foot_idle_tick(dt, moving, frozen)      # (standing still: standby, as in a car)
@@ -7687,7 +7727,7 @@ func _tick_game(delta: float) -> void:
 		select_mission("none")
 		hud.toast(Loc.t("t_pin_there"), 3.0)
 		guide = null
-	arrow.visible = guide != null and (phase == "play" or side != null or track_pick.begins_with("giver:") or track_pick == "pin") and not indoors and dlg == null and not cine_lock and not hud_hidden and not _car_idle_on      # (not while somebody is talking, nor in a scene, nor when deselected on map, nor when HUD hidden / parked idle)
+	arrow.visible = guide != null and (phase == "play" or side != null or track_pick.begins_with("giver:") or track_pick == "pin") and not indoors and dlg == null and not cine_lock and not hud_hidden and not _car_idle_on and not foot_fp()      # (not while somebody is talking, nor in a scene, nor when deselected on map, nor when HUD hidden / parked idle)
 	if guide != null:
 		# Straight at the place itself, walls or no walls: the minimap already shows the streets (the user, 15 November
 		# 2026; it used to point down the next street of the route, nose up to the sky)
@@ -7719,6 +7759,8 @@ func _tick_game(delta: float) -> void:
 		escenas.tick(real_dt)                    # (after everybody has moved: its camera, and who stands where it says)
 	_update_air_cine(real_dt)
 	_update_camera(real_dt if (air_cine or car_cam == 2) else dt, pp, speed, cl)
+	_fp_body(_fp_drawn)
+	_fp_ui(_fp_drawn, dt)
 	_mark("camera")
 
 	# --- HUD ---
@@ -8446,8 +8488,14 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 			var d_p: float = pp.distance_to(n.p)
 			if n.still and n.p.distance_to(n.home) > 0.6:      # mission people walk back to their spot
 				var back: Vector2 = (n.home - n.p).normalized()
+				var was_at: Vector2 = n.p
 				_step(n, back, 1.6, far, ndt)
 				n.h = lerp_angle(n.h, atan2(back.x, back.y), 1.0 - exp(-8.0 * ndt))
+				n.wstuck = n.wstuck + ndt if n.p.distance_to(was_at) < 1.6 * ndt * 0.3 else 0.0
+				if n.wstuck > 1.5:            # (their spot is closer to a wall or a counter than the head lets them walk: put there)
+					n.wstuck = 0.0
+					n.p = n.home
+					n.reset_physics_interpolation()
 				if limbs:
 					n.anim(true, adt, 0.0, bob)
 			elif n.still or (dlg != null and dlg.get("from") == n):      # those with a place to keep, and whoever you are talking to, stand
@@ -8499,10 +8547,17 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 				if dv.length() < 0.3 or n.t <= 0.0:
 					n.state = "idle"
 					n.t = randf_range(1.5, 5.0)
-				else:
+					n.wstuck = 0.0
+				elif not far:              # (far off, moved with nothing to stop them, they ended up inside the houses: they wait)
 					var dir := dv.normalized()
+					var was_at: Vector2 = n.p
 					_step(n, dir, 1.3, far, ndt)
 					n.h = lerp_angle(n.h, atan2(dir.x, dir.y), 1.0 - exp(-8.0 * ndt))
+					n.wstuck = n.wstuck + ndt if n.p.distance_to(was_at) < 1.3 * ndt * 0.3 else 0.0
+					if n.wstuck > 0.5:     # up against something: off somewhere else, not stood looking at it
+						n.wstuck = 0.0
+						n.tgt = _potter_goal(n, true)
+						n.t = 6.0
 				if limbs:
 					n.anim(true, adt, 0.0, bob)
 			else:
@@ -8512,12 +8567,45 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 				if n.t <= 0.0:
 					n.state = "walk"
 					n.t = 6.0
-					n.tgt = n.home + Vector2.from_angle(randf() * TAU) * randf_range(2.0, 9.0)
+					n.wstuck = 0.0
+					n.tgt = _potter_goal(n)
 		# Whoever you go by turns their head to look at you, and goes on with what they were doing: nobody stops in the
 		# street (or in the middle of the road) to stare. The head turns as far as a neck does; the body is its own affair.
 		if shown and not mid and n.voice != "goat":
 			n.look_at_spot(pp if d2 < 81.0 and (n.state == "idle" or n.state == "walk") else null, ndt)
 		n.sync()
+
+## Where a neighbour pottering about one spot goes next: a few steps from it, with nothing in the way there and for a
+## metre past it (they walked straight at walls and stood facing them a good while; the user, 3 Dec 2026: «los NPCs
+## muchas veces caminan directos a paredes y se quedan de cara a ellos un buen rato»). `turn`: they have just walked
+## into something; failing all else they go back the way they came.
+const POTTER_MASK := 1 | 8 | 16
+func _potter_goal(n, turn := false) -> Vector2:
+	var space := get_world_3d().direct_space_state
+	var from := Vector3(n.p.x, MapData.foot(n.p) + 1.0, n.p.y)
+	var best := Vector2.INF
+	var best_d := 0.0
+	for k in range(6):
+		var q: Vector2 = n.home + Vector2.from_angle(randf() * TAU) * randf_range(2.0, 9.0)
+		var way: Vector2 = q - n.p
+		var d: float = way.length()
+		if d < 1.0:
+			continue
+		var u: Vector2 = way / d
+		var to := Vector3(q.x + u.x, MapData.foot(q) + 1.0, q.y + u.y)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, POTTER_MASK))
+		if hit.is_empty():
+			return q
+		var free: float = from.distance_to(hit["position"]) - 1.4       # (stopping short of it, the head clear)
+		if free > best_d:
+			best_d = free
+			best = n.p + u * free
+	if best_d >= 1.5:
+		return best
+	var back: Vector2 = Vector2(-sin(n.h), -cos(n.h)) if turn else (n.home - n.p)
+	if back.length() < 0.1:
+		back = Vector2.from_angle(randf() * TAU)
+	return n.p + back.normalized() * 1.5
 
 ## one step for a neighbour: properly, sliding along walls, or (far away) just moved
 func _step(n, dir: Vector2, speed: float, far: bool, ndt: float) -> void:
@@ -8659,6 +8747,73 @@ func _ghost_lens(on: bool) -> void:
 const CINE_MAX_DIST := 36.0             # GTA cinematic cam jumps if car gets further than this
 const CINE_MIN_TIME := 5.0              # ...or at least 5 seconds have elapsed on the current shot
 const AIR_SLOW_SCALE := 0.38            # slow-motion factor during airborne car jumps
+
+## on foot: 0 behind you, 1 through your own eyes (see foot_cam)
+func set_foot_cam(mode: int, notify := false) -> void:
+	foot_cam = posmod(mode, 2)
+	_fp_pitch = 0.0
+	if foot_cam == 1 and player != null:
+		cam_yaw = player.h                       # (looking the way you face)
+		_fp_eye_y = -1000.0
+	if notify:
+		Settings.data["foot_cam"] = foot_cam
+		Settings.save()
+		Sfx.beep(720.0 + foot_cam * 120.0, 0.04, 1, -18.0)
+		if not hud_hidden:
+			hud.toast(Loc.t("cam_mode_%d" % foot_cam), 2.0)
+
+## through your own eyes right now: on foot, outside, and nothing that wants you seen
+func foot_fp() -> bool:
+	return foot_cam == 1 and in_car == null and not indoors and player != null and not motin.fighting() \
+		and not motin.floored() and comida.faint == null and phone_call == null and _ask == null
+
+## through your own eyes: the HUD and the objective's marks away, and the line at the foot once you stand still
+func _fp_ui(on: bool, dt: float) -> void:
+	if on:
+		if not _fp_ui_off:
+			_fp_ui_off = true
+			beacon.visible = false
+		if hud.play_ui.visible:                  # (kept away: other things put it back as they finish)
+			hud.play_ui.visible = false
+		var calm: bool = _look_idle > 0.3 and not _fp_moving and not paused and not menu.visible and not map_open \
+			and dlg == null and (phase == "play" or phase == "free") and not Input.is_action_pressed("handbrake")
+		_fp_still = (_fp_still + dt) if calm else 0.0
+		hud.fp_hint(_fp_still >= FP_HINT_SECS, Loc.t("fp_salir"))
+		return
+	_fp_still = 0.0
+	hud.fp_hint(false)
+	if _fp_ui_off:
+		_fp_ui_off = false
+		if not hud_hidden:
+			if phase in ["play", "free", "talking", "boxing"]:
+				hud.play_ui.visible = true
+			beacon.visible = track_pick == "auto" and target != null and _raw_beacon
+
+## your body drawn only in its shadow (through your own eyes), or back as it was
+func _fp_body(hide: bool) -> void:
+	if hide == _fp_hidden or player == null:
+		return
+	_fp_hidden = hide
+	_fp_shadow_only(player.vis, hide)
+
+func _fp_shadow_only(n: Node, on: bool) -> void:
+	for c in n.get_children():
+		if c is GeometryInstance3D:
+			if on:
+				c.set_meta("fp_cs", c.cast_shadow)
+				if c.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				else:
+					c.visible = false
+					c.set_meta("fp_hid", true)
+			else:
+				if c.has_meta("fp_cs"):
+					c.cast_shadow = c.get_meta("fp_cs")
+					c.remove_meta("fp_cs")
+				if c.has_meta("fp_hid"):
+					c.visible = true
+					c.remove_meta("fp_hid")
+		_fp_shadow_only(c, on)
 
 func cycle_car_cam() -> void:
 	set_car_cam((car_cam + 1) % 3, true)
@@ -8864,6 +9019,7 @@ func _pick_cine_spot(c) -> Vector3:
 	return Vector3(fb2.x, MapData.height(fb2) + 3.2, fb2.y)
 
 func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
+	_fp_drawn = false
 	view_fixed = cam_fixed != null
 	if cam_fixed != null:                        # standing outside, watching the shutter
 		cam.near = 0.3
@@ -8971,6 +9127,32 @@ func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
 		cam.position = cam_pos + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * (shake * 0.25)
 		if cam.position.distance_to(cam_look) > 0.1:
 			cam.look_at(cam_look)
+		comida.tilt(cam)
+		return
+	# --- On foot through your own eyes (foot_cam 1) ---
+	if foot_fp():
+		_fp_drawn = true
+		cam.near = 0.05
+		var head: Vector3 = player.vis.global_transform * Vector3(0.0, 1.42, 0.0)      # (the head at rest: the sway is ours, below)
+		var fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw))
+		var eye: Vector3 = head + fwd * 0.14       # (the eyes, a little before the middle of the head)
+		_fp_eye_y = eye.y if absf(_fp_eye_y - eye.y) > 0.8 else lerpf(_fp_eye_y, eye.y, 1.0 - exp(-16.0 * dt))      # (kerbs and steps, softened)
+		eye.y = _fp_eye_y
+		var walking: bool = _fp_moving and speed > 0.5 and player._hop <= 0.0 and player._drop <= 0.0     # (not in the air; is_on_floor never says yes here: walk() puts the feet down itself)
+		_fp_sway = lerpf(_fp_sway, 1.0 if walking else 0.0, 1.0 - exp(-(7.0 if walking else 4.0) * dt))
+		if walking:
+			_fp_step = fmod(_fp_step + dt * speed * 1.2, TAU * 64.0)
+		elif _fp_sway < 0.02:
+			_fp_step = 0.0
+		var amp: float = _fp_sway * clampf(speed / 5.2, 0.6, 1.45) if walking else _fp_sway
+		var side := Vector3(fwd.z, 0.0, -fwd.x)
+		eye += Vector3.UP * (-absf(sin(_fp_step)) * 0.06 + 0.03) * amp + side * sin(_fp_step) * 0.026 * amp
+		var b := (Basis(Vector3.UP, cam_yaw + PI) * Basis(Vector3.RIGHT, _fp_pitch + sin(_fp_step * 2.0) * 0.006 * amp)
+			* Basis(Vector3.FORWARD, sin(_fp_step) * 0.014 * amp)).orthonormalized()
+		shake = maxf(0.0, shake - dt * 2.2)
+		cam.global_transform = Transform3D(b, eye + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * (shake * 0.08))
+		cam_pos = eye
+		cam_look = eye - b.z * 8.0
 		comida.tilt(cam)
 		return
 	# --- Default Mode 0: Third-person orbit camera ---

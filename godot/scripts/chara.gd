@@ -183,6 +183,36 @@ func setup(o: Dictionary) -> void:
 	add_child(vis)
 	set_look(o)
 
+## For a neighbour (game.gd _make_npc): a ball round the head and whatever is on it, as wide as they are, so that it
+## stops at a wall or a fence with the body (the capsule is narrower than a head with a hat: they put their heads into
+## the fronts of the houses; the user, 3 Dec 2026). Measured from the figure as it is made, before it turns.
+var head_r := 0.0
+func head_ball() -> void:
+	var inv := global_transform.affine_inverse()
+	var box := AABB()
+	var any := false
+	var todo: Array = [neck]
+	while not todo.is_empty():
+		var n: Node = todo.pop_back()
+		if n is VisualInstance3D:
+			var b: AABB = (inv * (n as VisualInstance3D).global_transform) * (n as VisualInstance3D).get_aabb()
+			box = box.merge(b) if any else b
+			any = true
+		for c in n.get_children():
+			todo.append(c)
+	if not any:
+		return
+	var r: float = clampf(maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)), 0.0, 0.6)
+	if r <= 0.4:                      # (no wider than the body: the capsule does)
+		return
+	head_r = r
+	var cs := CollisionShape3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = r
+	cs.shape = ball
+	cs.position.y = box.get_center().y
+	add_child(cs)
+
 ## The same person as a figure only, sitting: for a seat in a car (car.gd). Nothing of what walks or is bumped into
 ## comes with it -- the figure is handed over on its own, and this node is then thrown away. Their legs are not
 ## shown (they are under the dashboard); they lean back into the seat, and the head stays upright, looking at the
@@ -2843,8 +2873,12 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 	if not vis.rotation.is_equal_approx(tilt):
 		vis.rotation = tilt
 	var squash := rk * pow(1.0 - absf(s), 3.0) if moving else 0.0      # landing: a little down and out
-	var sq := Vector3(1.0 + squash * 0.04, 1.0 - squash * 0.06, 1.0 + squash * 0.04)
-	if squash < 0.01:
+	# Standing, they breathe: a little taller and broader from the feet up, and down again, the soles where they are
+	# (the user, 2 Dec 2026: «solo parece que flotan arriba y abajo (levitando un poco separando los pies del suelo)»;
+	# it was the whole body going up and down 1.5 cm, feet and all)
+	var breath: float = sin(Time.get_ticks_msec() / 420.0 + _off) if bob and not moving else 0.0
+	var sq := Vector3(1.0 + squash * 0.04 + breath * 0.007, 1.0 - squash * 0.06 + breath * 0.013, 1.0 + squash * 0.04 + breath * 0.007)
+	if squash < 0.01 and breath == 0.0:
 		sq = Vector3.ONE
 	if not inner.scale.is_equal_approx(sq):
 		inner.scale = sq
@@ -2875,7 +2909,7 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		bat_pose(1.0 - bat_t / BAT_SWING, _bat)
 		_bat.visible = bat_t > 0.0
 		hr = _hr.position              # (the swing has put the hand where it goes)
-	var iy := lerpf(absf(cos(_walk)) * 0.07, 0.11 * pow(absf(s), 1.5), rk) if moving else (sin(Time.get_ticks_msec() / 420.0 + _off) * 0.015 if bob else 0.0)      # (a run: up off the ground between strides)
+	var iy := lerpf(absf(cos(_walk)) * 0.07, 0.11 * pow(absf(s), 1.5), rk) if moving else 0.0      # (a run: up off the ground between strides; standing, the breath above is a stretch, not a lift)
 	if _drop > 0.0 and _hop <= 0.0:
 		_drop_v += 22.0 * dt
 		_drop = maxf(0.0, _drop - _drop_v * dt)
@@ -2902,7 +2936,7 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		_hl.position = hl
 	if not _hr.position.is_equal_approx(hr):
 		_hr.position = hr
-	if absf(inner.position.y - iy) > 0.00001:   # (the standing bob moves less than a millimetre a frame: still written)
+	if absf(inner.position.y - iy) > 0.00001:
 		inner.position.y = iy
 	if _carro != null:                           # (the trolley's wheels stay on the ground under the bob)
 		_carro.position.y = 0.085 - iy

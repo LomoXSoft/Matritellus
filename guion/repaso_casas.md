@@ -2054,3 +2054,43 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** la 63 ocre de balcones, la 65 estrecha, la cochera de San Isidro 45, la 10 del ramal y el almacén amarillo de la 30. Los huecos cerrados: el frente bajo de la 61, la tapia de ladrillo y portón verde de la 74, la tapia gris, la nave de chapa y la casa beige de la 22. El corral de la 22 con sus naves cerradas de ladrillo, suelo verdoso, matas, un olivo pequeño y un azafrán escondido.
 - **Sigue sin hacer:** el corral de adobe de Nalda 12 al final del ramal; el dintel de hormigón del portón verde; el portón de la tapia gris, más a la izquierda en la foto.
+
+## Restos de la Calle del Molino (2/12, APROBADO 2/12)
+
+- **Hecho:** las traseras que dan a la calle: el corral de Virgen de Gracia 8 (tapia blanca de zócalo azul y puerta claveteada), la casa estrecha del portón ocre de Virgen de Gracia 12, y de Granada 33 la tira blanca, el portón verde del corral y la tapia gris larga. También la trasera de Granada 39, con portón de madera y dos plantas grises.
+- **Sigue sin hacer:** el tramo bajo con cobertizo de la esquina de Virgen de Gracia 8; las dos alturas de la tapia de Granada 33.
+
+## Restos del Suspiro y de la Travesía del Cristo (2/12, APROBADO 2/12)
+
+- **Hecho:** en el Suspiro, las dos casas de ladrillo rosado, la casa de ventanas de arco y la nave baja de la esquina de Magallanes. En la Travesía, la casa estrecha, la de ladrillo claro con cochera, la baja crema, el cobertizo del jardincillo y la casa nueva del fondo. Además, la casa baja beige y la tapia gris de bloque que dobla la esquina y sube por el Suspiro.
+- **Sigue sin hacer:** las ventanas de medio punto salen rectas; al cobertizo le faltan la verja y el cartel; de la Travesía solo hay fotos de 2013.
+
+## Restos de la Calle de Silos del Toledillo (2/12, APROBADO 2/12)
+
+- **Hecho:** la tapia encalada de la esquina con la Paz, por las dos calles; el 44 gris con ladrillo; el callejón abierto, con la valla verde que se tira y un azafrán escondido detrás; el 40 bis con frontoncillos verdes; el 40 ya en línea, sin fachada doble; el ala baja del 58 y el 56 de pilastras marrones; la trasera de Magallanes 14 y la tapia de adobe con portón; al sur, las naves grises y la trasera ocre del 2.
+- **Sigue sin hacer:** el arco del portón de adobe sale recto; el trozo de 1 planta del patio del 44 sigue genérico; la placa con el nombre de la calle en la esquina.
+
+## Restos de la Calle del Buen Suceso (2/12, APROBADO 2/12)
+
+- **Hecho:** el costado salmón de Romero 24 con su cochera gris; las traseras de Clavel 23 (melocotón) y 25 (gris, con cochera galvanizada); el testero estrecho de Concordia 9; la nave de ladrillo hueco bajo uralita y su finca, cerrada de ladrillo por la calle, la esquina, la calle lateral y el fondo.
+- **Sigue sin hacer:** la uralita de la nave sale con alero, cuando en la realidad asoma por detrás del muro.
+
+## Restos del Greco, Carlos V y Velázquez (3/12, APROBADO 3/12)
+
+- **Hecho:** las dos casas del medio de cada acera en las tres calles cortas entre el Ruiseñor y el Zurbarán (doce casas de una planta de 1967): la azul lila, la ocre con puerta de mármol, la blanca sobre baldosa, la de la puerta verde y las de sardinel de ladrillo.
+- **Sigue sin hacer:** las ventanas y la cancela en arco salen rectas; la teja nueva roja sale como teja vieja.
+
+## Restos de la Calle de los Arcos (3/12, APROBADO 3/12)
+
+- **Hecho:** el edificio viejo de piedra al norte de `arcos_53`, con verdugadas de ladrillo, arcos y cornisa dentada; queda pendiente de que Pretil lo haga a mano, por petición del usuario. También el costado de la esquina con la Rosa del Salvador.
+- **Sigue sin hacer:** la cara sur del edificio de piedra; `arcos_35` no se parece a la foto.
+
+## Restos de la Calle de las Cruces (3/12, APROBADO 3/12)
+
+- **Hecho:** el 6 y el 21, que estaban sin hacer, y además el 13 (de 1930, con su cochera de madera) y el 14 (mostaza con fajas rojas). El 8 ya no se mete en la parcela del 6.
+- **Sigue sin hacer:** el 14 sale algo más amarillo que en la foto.
+
+## Restos del centro: calles de Madrid y Roma (3/12, APROBADO 3/12)
+
+- **Hecho:** el costado crema de la casa de la esquina con la Constitución a la Calle de Madrid; la puerta vieja bajo tejadillo entre dos casas de ladrillo de Madrid; la tapia con portón de la Calle de Roma.
+- **Sigue sin hacer:** el costado crema sale más amarillo que en la foto; las paredes sueltas de la zona de Pretil (Cervantes junto a la plaza, Colón, el Salvador).

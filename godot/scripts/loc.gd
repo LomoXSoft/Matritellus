@@ -3423,6 +3423,7 @@ const TX := {
 	"log_gacha_how": {"es": "Bolas a %d € en la máquina del Tele Dürum (y en las que vayan saliendo por el pueblo). En cada bola, un vecino en figurita. Los que te faltan, en negro.", "en": "Balls at %d € from the machine at the Tele Dürum (and any others that turn up in town). In each one, a neighbour as a little figure. The ones you’re missing are in black."},
 	# Driving camera modes (3rd person, 1st person, GTA cinematic)
 	"cam_mode_0": {"es": "Cámara: Tercera persona", "en": "Camera: Third person"},
+	"fp_salir": {"es": "Pulsa <cam_mode> pa salir del modo primera persona", "en": "Press <cam_mode> to leave first-person mode"},
 	"cam_mode_1": {"es": "Cámara: Primera persona", "en": "Camera: First person"},
 	"cam_mode_2": {"es": "Cámara: Cinemática", "en": "Camera: Cinematic"},
 	# Tomasa Malvora & Los chinos del Arroyuelo

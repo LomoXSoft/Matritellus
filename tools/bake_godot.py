@@ -473,6 +473,7 @@ def plaza_keeps_clear(x, z):
 CHURCH = {'o': (3.5, 69.07), 'u': (0.9876, 0.157), 'len': 58.5, 'wid': 27.4, 'tower': (-1.5, 5.5, -28.35, -22.65)}
 church = {}
 church_zone = None
+SACRISTY_TWIN = Polygon([(12.89, 36.2), (6.79, 35.06), (7.69, 30.25), (13.79, 31.39)]).buffer(0.5)   # a generic hut that doubled the sacristy of iglesia.gd
 church_poly = None
 for w in ways:
     if 'Divino Salvador' in w.get('tags', {}).get('name', '') and w.get('tags', {}).get('building') and len(w['nodes']) > 3:
@@ -997,6 +998,7 @@ def add_part(g, bid, floors, look=None, hand=None):
     if th_zone is not None and th_zone.contains(c): return      # the town hall is modelled by hand
     if plaza_zone is not None and plaza_zone.contains(c): return      # ...and so is all that stands in its square (Catastro has the fountain as a round building)
     if church_zone is not None and church_zone.contains(c): return      # ...and the parish church
+    if SACRISTY_TWIN.contains(c): return                         # ...and the brick hut north-west of the sacristy, a twin of iglesia.gd's (user, 3 Dec)
     if coop_keeps_clear(c.x, c.y): return                        # ...and so is the cooperative
     if bid == SALUD_RC: return                                   # ...and the health centre
     if bid == MOLINO_RC: return                                  # ...and the windmill with its yard

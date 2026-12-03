@@ -2849,6 +2849,34 @@ func _mon_22n() -> void:
 	if game != null and game.get("flowers") != null:
 		(game.flowers as Array).append({"node": flower, "p": mon22_saffron, "id": "corral_monjas", "hidden": true})
 
+## The 40 bis of the Calle de Silos del Toledillo (Texturas, 2 Dec 2026): its own spec, as any house; and the alley at its
+## north side, between it and the 44. The user, 2 Dec 2026, on sheet sto_1 (D): «Aquí solo hay una valla verde que protege
+## de entrar al callejón. Yo lo dejaría hueco y la valla verde un objeto que se pueda golpear/tirar al suelo. Así podemos
+## esconder un azafrán detrás». So the alley is left open, its mouth shut by a green builder's fence that is street
+## furniture (props.gd "valla" 2: a car or a fist knocks it down), and a saffron lies in the alley behind it (hidden:
+## Sistemas keeps count of these). Both are set from the house's front: o is its north end, at the alley's mouth.
+var sto40b_saffron := Vector2.ZERO               # where its flower is (on the map), for the self-test
+
+func _sto_40b() -> void:
+	_from_spec(_unpack(Short.HOUSES[id]))
+	_xf = Transform3D.IDENTITY
+	var fence: Vector2 = o - u * 1.5 - out * 0.4                 # (the mouth is 3 m wide, up to the 44)
+	if W != null and W.get("extra_props") != null:
+		W.extra_props.append(["valla", fence, atan2(out.x, out.y), 2])
+	sto40b_saffron = o - u * 1.6 - out * 2.6
+	var sp := _local(sto40b_saffron)
+	var gs: float = _ground(sp.x, sp.y, 0.0).y + 0.07
+	var flower := Node3D.new()
+	flower.add_child(Parts.part("cyl", 0x5f9c4a, Vector3(0, 0.3, 0), Vector3(0.03, 0.6, 0.03)))
+	for k in range(5):
+		flower.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(k * 1.257) * 0.12, 0.66, sin(k * 1.257) * 0.12), Vector3(0.11, 0.2, 0.11)))
+	flower.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
+	flower.position = Vector3(sp.x, gs, sp.y)
+	add_child(flower)
+	var game = W.get_parent() if W != null else null           # (the game: the world is its child)
+	if game != null and game.get("flowers") != null:
+		(game.flowers as Array).append({"node": flower, "p": sto40b_saffron, "id": "callejon_toledillo", "hidden": true})
+
 ## one leaf of the arch's iron gate, open: flat against the yard side of the arch's jamb at `hx`, out 1.4 m into the yard
 func _arco_leaf(hx: float, gy: float) -> void:
 	var z0 := -0.4

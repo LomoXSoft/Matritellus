@@ -3809,6 +3809,74 @@ Luis: «1. Visto bueno 2. Se queda 3. Así está bien 4. Azafrán en el paso».
 - Luis: «Visto bueno. Sin azafrán». `salvador_13` (elemento 33), su cartel «CASA COMPLETO» y las pancartas de fiestas
   quedan aprobados; la casa 13 sin azafrán.
 
+### 2/12 · Pretil (Claude): la casa 15 de la Calle del Salvador (`salvador_15`, elemento 34)
+
+- Luis: «Sigue con la 15».
+- `godot/scripts/salv_quince.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia su línea por `["obra"]` (la vieja en
+  las notas compartidas, `salvador_15_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_quince`, `_build_salv15`
+  después de `_build_salv13`) y en `selftest.gd` (`--salv15`).
+- Hace esquina: las dos fachadas (Salvador y Callejón del Parto) a mano; las plantas de ladrillo vuelan 22 cm sobre las
+  dos calles (`VUELO`), su esquina `_k` es el cruce de las dos líneas desplazadas.
+- Azotea con placas y casetón (satélite); acera a mano en el Callejón del Parto (`_acera_parto`, como `_acera_colon`);
+  farol de la esquina en `farola_calle.gd` (SPOTS).
+- Pruebas: `salv15` 3 de 3, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_15.jpg`.
+- Pendiente de Luis: visto bueno, azafrán. Para Sistemas: `cache_casas_check.py` y `aceras-suelos escribe`.
+
+### 2/12 · Pretil (Claude): la casa 15 del Salvador, APROBADA
+
+- Luis: «Muy buen trabajo. Visto bueno». El azafrán (bajante del Callejón del Parto) sigue sin respuesta.
+
+### 2/12 · Pretil (Claude): la casa 17 de la Calle del Salvador (`salvador_17`, elemento 35)
+
+- Luis: «Sin azafrán. Empieza la 17».
+- `godot/scripts/salv_diecisiete.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia su línea por `["obra"]` (la
+  vieja en las notas compartidas, `salvador_17_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_diecisiete`,
+  `_build_salv17` después de `_build_salv15`) y en `selftest.gd` (`--salv17`).
+- Esquina este del Callejón del Parto: dos fachadas a mano; el cuerpo de la esquina con faldón de teja al callejón y
+  limatesa al Salvador (`_tejados`, la azotea = el anillo menos la franja, `Geometry2D.clip_polygons`); acera del
+  callejón a mano (`_acera_parto`, como la de la 15).
+- Pruebas: `salv17` 3 de 3, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_17.jpg`.
+- Luis: «Visto bueno. Sin azafrán» (APROBADA). Sistemas: CACHE CASAS OK, `aceras-suelos escribe` hecho.
+
+### 2/12 · Pretil (Claude): la casa 19 de la Calle del Salvador (`salvador_19`, elemento 36)
+
+- Luis: «Siguiente».
+- `godot/scripts/salv_diecinueve.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia su línea por `["obra"]` (la
+  vieja en las notas compartidas, `salvador_19_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_diecinueve`,
+  `_build_salv19` después de `_build_salv17`) y en `selftest.gd` (`--salv19`).
+- La casa tiene dos trozos en el mapa: el del Salvador y uno en la Calle de Colón (la misma finca). `["obra"]` quita
+  los dos a casas.gd, así que el script hace los dos (`_colon`: su fachada es el lado más cerca de una calle «Col…»).
+- Acera de Colón a mano (`_acera_colon`, tira pareja de ~0,55 m).
+- Pruebas: `salv19` 3 de 3, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_19.jpg`.
+- Luis: «Visto bueno. Sin azafrán. Siguiente» (APROBADA). Sistemas: CACHE CASAS OK; `aceras-suelos escribe` pedido.
+
+### 2/12 · Pretil (Claude): la casa 21 de la Calle del Salvador (`salvador_21`, elemento 37)
+
+- Luis: «Visto bueno. Sin azafrán. Siguiente» (tras la 19).
+- `godot/scripts/salv_veintiuno.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia su línea por `["obra"]` (la
+  vieja en las notas compartidas, `salvador_21_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_veintiuno`,
+  `_build_salv21` después de `_build_salv19`) y en `selftest.gd` (`--salv21`). Farola de farol nueva en
+  `farola_calle.gd` (SPOTS, `salvador_21`).
+- Planta baja crema con zócalo de granito, porche hondo con cancela en arco; planta alta de ladrillo en vuelo (0,5 m)
+  con balcón; azotea con toldo de chapa. Sin acera a mano (tramo peatonal).
+- Pruebas: `salv21` 2 de 2, `zfight` 0 m². Fotos: `guion/fotos/calle_real/salvador_21.jpg`.
+- Luis: «Visto bueno, sin azafrán» (APROBADA). Sistemas (3/12): CACHE CASAS OK.
+
+### 3/12 · Pretil (Claude): la manzana de la casa de labor del Salvador y Cervantes (`cervantes_1`, elemento 38)
+
+- Luis: «Si» (seguir con la zona peatonal).
+- `godot/scripts/salv_labor.gd` (obra.gd), sin horneado: `casas_calles.gd` cambia su línea por `["obra"]` (la vieja en
+  las notas compartidas, `cervantes_1_antes_de_pretil.md`). Enganchada en `world.gd` (`salv_labor`, `_build_salvlabor`
+  después de `_build_salv21`) y en `selftest.gd` (`--salvlabor`).
+- La manzana entera: casa de aparejo toledano en U (alas al Salvador, al pasaje de la iglesia y a Cervantes; tejados
+  a inglete en la esquina NE), patio, tapia alta con cobertizo al Salvador, tapias bajas y cobertizo en la esquina de
+  Cervantes (la muesca del mapa queda dentro del patio). Paños de mampostería que rellenan cada tramo libre entre huecos
+  (`_cajas`). Sin acera a mano. `_tell_map` le pasa a MapData el contorno entero del solar (la muesca cerrada).
+- Pruebas: `salvlabor` 3 de 3, `zfight` 0 m², `aceras-suelos` 12 de 12. Fotos: `guion/fotos/calle_real/salvador_labor.jpg`.
+- Sistemas (3/12): CACHE CASAS OK. APROBADA por Luis (3/12: «Visto bueno, sin azafrán»).
+- En cola (Texturas, 3/12, de parte de Luis): el edificio viejo de piedra de 1900 de la Calle de los Arcos
+  (`arcos_133a`, `arcos_133b`), con notas y fotos en las notas compartidas de Texturas (`arcos_restos/`).
+
 ## Cómo mantener el registro
 
 Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio, los archivos principales, la prueba ejecutada y su resultado, y cualquier decisión o pendiente que Claude necesite conocer. Si el comportamiento cambia de cara al jugador, incluir cómo reproducirlo en el juego. Indicar las comprobaciones que queden pendientes y anotar el hash si se crea un commit.
@@ -5973,6 +6041,83 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - Dos horneados más (mapa 1bd34c1a); fuera de `fpc_*` lo mismo de antes. Pruebas: casas OK por grupos; `cache_casas_check.py` OK a la tercera (la primera, -0,0 en `_hx0`; la segunda, `medidor.gd` de Sistemas a medio editar). Huellas: mallas 3404 / 1292686996, casas 3921 / 671988370.
 - Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### Restos del centro: calles de Madrid y Roma (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../centro_restos/write.py` y `fix1.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `madrid_117` (4393117, floors 1, only 1, h 6,2, con dos plantas descritas como `real_43`);
+  - `madrid_603` (4393603, only 1);
+  - `roma_608` (4492608, only 1).
+- **El taller del Palo** es el garaje «df» de `garage.gd`. Su fachada tapa las paredes genéricas, y `palo_616`/`palo_615` se quitaron. `scratchpad/faltan2.py` se salta ahora lo que hay detrás de los `garages` de `map.json`.
+- **Dejado a Pretil:** Cervantes junto a la plaza (4291717), el costado de `real_22` en Colón, y `salvador_24` y `salvador_31`.
+- **Caché:** OK (Sistemas), 4650 casas.
+
+### Restos de la Calle de las Cruces (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../cruces_restos/write.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:** `cruces_6` (4188004), `cruces_14` (4188007), `cruces_13` (4289021) y `cruces_21` (4289017), todas de 2 plantas.
+- **`cruces_8` (aprobada) editada:** su frente pasaba 2,2 m sobre la parcela del 6 y ahora acaba donde empieza el 6. El portón pasa de .4 a .55 para quedarse en su sitio; la ventana, de .85 a .88.
+- **Caché:** OK (Sistemas), 4647 casas.
+- **Visto de paso:** `cruces_14` sale algo más amarillo que en la foto, que tira a naranja.
+
+### Restos de la Calle de los Arcos (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../arcos_restos/write.py`; `fix1.py` corrige `arcos_rsa1` (solo la descripción, sin hornear). Las notas están en su `LEEME.md`.
+
+- **Piezas:** `arcos_133a` (4487133, only 1) y `arcos_133b` (4487133, 2 plantas, una sola planta alta de 5,4 m), con `"dientes"` de alero, huecos `arc` y verdugadas de ladrillo cortadas en cada hueco. `arcos_rsa1` (4489036, la parcela en L de `rsa_1`).
+- **El usuario, 3/12:** «mandamos el edificio viejo de piedra de 1900 que hay al norte de arcos_53 a Pretil para que lo haga él». Se lo mandé a Pretil con las fotos, la parcela y las claves; las suyas mandan sobre las mías.
+- **Sin hacer:** la cara sur del edificio de piedra, en la esquina, sigue genérica; `arcos_35` (aprobado) no se parece a la foto.
+
+### Restos del Greco, Carlos V y Velázquez (2–3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../colonia_restos/write.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:** `gre_n1` (4987507), `gre_n2` (4987506), `gre_s1` (4986102), `gre_s2` (4986103), `cv5_n1` (4987307), `cv5_n2` (4987306), `cv5_s1` (4987502), `cv5_s2` (4987503), `vel_n1` (4986107), `vel_n2` (4986106), `vel_s1` (4986702) y `vel_s2` (4986703). Todas llevan `only 1` y `reach 1,5`; algunas parcelas tienen partes de 2 plantas al fondo.
+- **Cómo:** `faltan2.py` daba cuatro paredes de unos 8 m en cada una de las tres calles. Para cada pared, una foto de Street View dirigida a su centro desde el panorama más cercano (rumbo = atan2(dx, −dz)), además de fotos de frente de cada acera. Así se sabe qué fachada es cuál.
+- **Caché:** OK (Sistemas), 4640 casas.
+- **Sin hacer:** los arcos salen rectos; la teja nueva roja de `gre_s1` sale como la vieja.
+
+### Restos de la Calle del Buen Suceso (2/12, Claude · Texturas; APROBADO 2/12)
+
+Escrito con `side-session-notes/.../bsuceso_restos/write.py`. Después van `fix1.py` (la nave, que no llegaba a 12 piezas), `fix2.py` (uralita y las tres tapias), `fix3.py` (el fondo de las tapias) y `fix4.py`/`fix5.py` (la corrección del usuario). Las notas están en su `LEEME.md`.
+
+- **Piezas:** `bs_rom24` (4594318, only 1), `bs_cl23` (4594050, only 1), `bs_cl25` (4594049, only 1), `bs_cc9` (4694102, 2 plantas) y `bs_nave` (4796022VJ5649N, sufijo distinto, only 1, línea "uralita").
+- **La finca de la nave (rc None, ladrillo hueco):** `bs_tapia`, `bs_tapia_r` (deep 0,95), `bs_tapia_n`, `bs_tapia_f` (la tapia del fondo, a z −350, sin calle) y `bs_tapia_c` (3,4 m, deep 1,5, contra la esquina de la nave). Lo pidió el usuario en la hoja bsu_2 G: «Creo que la finca está rodeada de ladrillo, no con ese hueco ahí».
+- **Lección:** el horneado tira una caja rc None de menos de 5 m². A 0,4 m de fondo una tapia de 9 m no sale, y el horneado no avisa: hay que mirar las nuevas en `mdiff.py`.
+- **Caché:** OK (Sistemas) con todas, 4628 casas.
+- **Sin hacer:** la uralita de la nave sale con alero; en la realidad asoma por detrás del muro.
+
+### Restos de la Calle de Silos del Toledillo (2/12, Claude · Texturas; APROBADO 2/12)
+
+Escrito con `side-session-notes/.../toledillo_restos/write.py`. Después van `redo.py` (de `b=` a `s=`), `fix1.py` (fuera `sto_44g`) y `fix2.py` (el frente del 40). Las notas están en su `LEEME.md`.
+
+- **Piezas:** `sto_tapia` y `paz_tapia` (rc None, deep 0,6), `sto_44` (4788057), `sto_40b` (4788063, sin ficha), `mag_14b` (4789604, only 1), `sto_39t` (rc None), `sto_58b` (4789001, only 1), `sto_56` (4789017, only 1), `sto_2g` (rc None, deep 6) y `sto_2b` (4788019, only 1).
+- **El callejón entre el 44 y el 40 bis:** queda abierto. Lleva una valla verde, que es mobiliario: `props.gd` "valla" variante 2, 2,8 × 1,85 m, y se tira de un golpe o con el coche. La pone `casas.gd` `_sto_40b()` en `W.extra_props`, a partir de `o`, `u` y `out` del 40 bis. Detrás hay un azafrán escondido, «callejon_toledillo». Con ese gancho `sto_40b` pasa a ser casa con función propia y no va a la caché.
+- **Línea de la calle:** entre la Paz y el 40, la línea de la calle del mapa queda a 0,4–1,3 m de las casas del lado este. El horneado recorta las parcelas a 2,37 m, así que los frentes van en esa línea recortada. `sto_40` (aprobado) estaba 1,1 m dentro de la calzada y daba fachada doble; ahora va en la línea del 40 bis.
+- **Lección:** en los huecos, `b=` es el color de la persiana y no el del recerco; el recerco es `s=` (con `sb=` para el ancho).
+- **Sin hacer:** el arco del portón de adobe sale recto; el trozo de 1 planta del patio del 44 sigue genérico.
+
+### Restos del Suspiro y de la Travesía del Cristo (2/12, Claude · Texturas; APROBADO 2/12)
+
+Escrito con `side-session-notes/.../suspiro_restos/write.py` (9 claves) y `write2.py` (la corrección del usuario). Las notas están en su `LEEME.md`.
+
+- **Piezas:** `sus_c35` (4688706), `sus_c45` (4688712), `sus_cxb` (4688714), `sus_mag5` (4790408VJ5649S, sufijo distinto), `tcr_5` (4688031), `tcr_7` (4688030), `tcr_9` (4688029), `tcr_pozo` (4688023) y `tcr_fin` (4687002). Casi todas llevan `only 1` y un `reach` corto.
+- **`tcr_fin`:** el frente va en la cara norte. La cara este queda pegada a `sto_3`.
+- **Sin Catastro (rc None):** `tcr_3` (la casa baja, deep 6), `tcr_tapia` y `sus_tapia` (tapia de bloque, deep 0,6, con hiladas de remiendos de 0,02 m cada 0,2 m). La esquina está en (335,6; 439,29), fuera de la calzada nominal de la Travesía.
+- **Lección:** los ladrillos claros (brick_pale, brick_salmon) siguen saliendo anaranjados al sol. brick_rose y brick_buff son los que más se acercan al ladrillo pálido de las fotos.
+- **Sin hacer:** las ventanas de medio punto de `sus_cxb` salen rectas. Al cobertizo `tcr_pozo` le faltan la verja y el cartel. La Travesía solo tiene fotos de 2013.
+
+### Restos de la Calle del Molino (2/12, Claude · Texturas; APROBADO 2/12)
+
+Escrito con `side-session-notes/.../molino_restos/write.py`; notas en su `LEEME.md`.
+
+- **Piezas:** las traseras que dan a esta calle de cuatro fincas de otras calles: `mol_vg8` (4589005, parte 4), `mol_vg12` (4589007, parte 4), `mol_g33w` (4489316, parte 4), `mol_g33b` (4489316, partes 5 y 2) y `mol_g39` (4489319, parte 1). Todas con `only 1` y un `reach` corto, para no quitarle partes a la casa de la otra calle.
+- **`mol_g33p`** (rc None): el hueco sin parcela entre dos partes de Granada 33, que es el portón del corral.
+- **Lección:** dos claves del mismo rc y número de plantas sobre partes alineadas se separan con `reach` de 1 m, porque `house_of` mide hasta el segmento del frente, no hasta la recta. Si una cara de la parte queda fuera del frente, la casa le pone ventanas; se quitan alargando el frente.
+- **Sin hacer:** el tramo bajo con cobertizo de Virgen de Gracia 8; las dos alturas de la tapia de Granada 33.
 
 ### Restos de la Calle de las Monjas y el corral de Monjas 22 (2/12, Claude · Texturas; APROBADO 2/12)
 

@@ -34,6 +34,8 @@ const SPOTS := [
 	["real_16", 11.75, 0.55, KIND_LANTERN, "November 2024, «16 C. Real» and the user's capture from the north: by the south end of the ochre house, before the yard wall of 14 B"],
 	["real_20", 4.7, 0.55, KIND_LANTERN, "November 2024, «20 C. Real» and «1 C. Palma», worked together: at the south end of the brick tower on the corner of the Calle de Colón, where the pastry shop begins"],
 	["salvador_3", 3.9, 0.55, KIND_LANTERN, "March 2013, «6 C. Salvador» and «3 C. Salvador»: before the old empty house, between its first two balconies (a pole with a round lamp in the photos; a lantern, as the user wants)"],
+	["salvador_15", 8.15, 0.55, KIND_LANTERN, "November 2024, «15» and «17 C. Salvador»: by the corner of the Callejón del Parto (on an arm from the corner in the photos; a lantern, as the user wants)"],
+	["salvador_21", 0.5, 1.0, KIND_LANTERN, "November 2024, «21 C. Salvador»: at the west end of house 21 (on an arm from its brick floor in the photos; a lantern, as the user wants), 1 m out so that its lantern clears the brick floor standing out 0.5 m over the street"],
 ]
 
 static var made := 0

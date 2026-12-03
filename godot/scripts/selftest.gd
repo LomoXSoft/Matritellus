@@ -8386,6 +8386,204 @@ func _salv13_checks() -> void:
 	Pan.cambiar(keep)
 	_check(st.letrero and hung == 2 and int(pc.postes_puestos) == 1 and said and all_n >= 10 and changed == all_n, "the red «CASA COMPLETO» sign hangs at the west end: %s; banners hung across the streets: %d (saying data/pancarta.json's «%s»: %s); banner lines in the game, the bus station's too: %d, all changed at once by Pancarta.cambiar(): %d" % [str(st.letrero), hung, Pan.linea(0), str(said), all_n, changed])
 
+## House 15 of the Calle del Salvador, on the corner of the Callejón del Parto (salv_quince.gd; the user, 2 December 2026:
+## «Sigue con la 15»): built by hand, its two fronts, the brick floors out over both streets.
+func _salv15_checks() -> void:
+	var st = g.world.get("salv_quince")
+	if st == null:
+		print("  house 15 of the Calle del Salvador: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("salvador_15", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n: int = st.pieces
+	var o: int = st.openings
+	var b: int = st.balconies
+	var c: int = st.celosias
+	var pl: float = st.plen
+	_check(n > 400 and o == 20 and b == 3 and c == 2 and handed and st.fits and pl > 14.0 and pl < 18.0, "house 15 of the Calle del Salvador is built by hand (%d pieces, %d openings of 20, %d balconies of 3, %d lattices of 2; casas_calles.gd hands it over: %s; its front's ends on the map: %s; the alley front %.2f m)" % [n, o, b, c, str(handed), str(st.fits), pl])
+	var ok := true
+	var feet := ""
+	for f in st.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < -0.02 or float(f) > 0.3:
+			ok = false
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var walls := 0
+	var hy: float = float(st.ground(3.6, 0.4)) + 1.5
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(st.to_global(Vector3(3.6, hy, 2.0)), st.to_global(Vector3(3.6, hy, -1.0)))).is_empty():
+		walls += 1
+	var pb: Vector2 = st._pb
+	var dp: Vector2 = st._dp
+	var np: Vector2 = st._np
+	var po: Vector2 = pb + dp * 5.0 + np * 2.0
+	var pi: Vector2 = pb + dp * 5.0 - np * 1.0
+	var hy2: float = float(st.ground(po.x, po.y)) + 1.5
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(st.to_global(Vector3(po.x, hy2, po.y)), st.to_global(Vector3(pi.x, hy2, pi.y)))).is_empty():
+		walls += 1
+	var ov: Vector2 = st.out_of
+	var t: float = st.top_y
+	_check(ov.y > 0.9 and np.x > 0.9 and ok and walls == 2 and absf(t - 9.3) < 0.01, "it faces south on to the Calle del Salvador (%.2f) and east on to the alley (%.2f); the door's foot over the street:%s; a walker cannot go into it from either street: %d of 2; the parapet %.2f m over the floor" % [ov.y, np.x, feet, walls, t])
+	# the alley front: where the drawn asphalt comes up to the wall a pavement is laid; how the ground falls along it;
+	# the panels on the roof; its lamp on the corner
+	var al := ""
+	var g0: float = 99.0
+	var g1: float = -99.0
+	for e in st.alley:
+		al += " %.1f:%.2f" % [float(e[0]), float(e[1])]
+		g0 = minf(g0, float(e[2]))
+		g1 = maxf(g1, float(e[2]))
+	var lamp := false
+	for s in preload("res://scripts/farola_calle.gd").SPOTS:
+		if String(s[0]) == "salvador_15":
+			lamp = true
+	_check(st.alley.size() > 10 and g1 - g0 < 0.6 and int(st.placas) == 8 and lamp, "the alley front: the asphalt from the wall (s:m)%s; its pavement laid %.1f m; its ground from %.2f to %.2f m; %d solar panels of 8 on the roof; its lamp in farola_calle.gd: %s" % [al, float(st.paved), g0, g1, int(st.placas), str(lamp)])
+
+## House 17 of the Calle del Salvador, on the corner of the Callejón del Parto across from house 15 (salv_diecisiete.gd;
+## the user, 2 December 2026: «Empieza la 17»): built by hand, its two fronts, the corner body's hipped range.
+func _salv17_checks() -> void:
+	var st = g.world.get("salv_diecisiete")
+	if st == null:
+		print("  house 17 of the Calle del Salvador: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("salvador_17", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n: int = st.pieces
+	var o: int = st.openings
+	var b: int = st.balconies
+	var pl: float = st.plen
+	_check(n > 300 and o == 11 and b == 3 and int(st.pots) == 16 and handed and st.fits and pl > 9.5 and pl < 12.0, "house 17 of the Calle del Salvador is built by hand (%d pieces, %d openings of 11, %d balconies of 3, %d pots of 16; casas_calles.gd hands it over: %s; its front's ends on the map: %s; the alley front %.2f m)" % [n, o, b, int(st.pots), str(handed), str(st.fits), pl])
+	var ok := true
+	var feet := ""
+	for f in st.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < -0.02 or float(f) > 0.3:
+			ok = false
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var walls := 0
+	var hy: float = float(st.ground(3.0, 0.4)) + 1.5
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(st.to_global(Vector3(3.0, hy, 2.0)), st.to_global(Vector3(3.0, hy, -1.0)))).is_empty():
+		walls += 1
+	var dp: Vector2 = st._dp
+	var np: Vector2 = st._np
+	var po: Vector2 = dp * 4.0 - np * 2.0
+	var pi: Vector2 = dp * 4.0 + np * 1.0
+	var hy2: float = float(st.ground(po.x, po.y)) + 1.5
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create(st.to_global(Vector3(po.x, hy2, po.y)), st.to_global(Vector3(pi.x, hy2, pi.y)))).is_empty():
+		walls += 1
+	var ov: Vector2 = st.out_of
+	var wx: float = st.wx
+	_check(ov.y > 0.9 and np.x > 0.9 and ok and walls == 2 and wx > 3.5 and wx < 4.4 and st.top_y > 6.9 and st.top_y < 7.2, "it faces south on to the Calle del Salvador (%.2f) and west on to the alley (%.2f); the door's foot over the street:%s; a walker cannot go into it from either street: %d of 2; the corner body %.2f m wide on the street; the top %.2f m over the floor" % [ov.y, -np.x, feet, walls, wx, float(st.top_y)])
+	# the alley front: where the drawn asphalt comes up to the wall a pavement is laid; how the ground falls along it
+	var al := ""
+	var g0: float = 99.0
+	var g1: float = -99.0
+	for e in st.alley:
+		al += " %.1f:%.2f" % [float(e[0]), float(e[1])]
+		g0 = minf(g0, float(e[2]))
+		g1 = maxf(g1, float(e[2]))
+	_check(st.alley.size() > 8 and g1 - g0 < 0.8 and float(st.paved) > 9.5, "the alley front: the asphalt from the wall (s:m)%s; its pavement laid %.1f m; its ground from %.2f to %.2f m" % [al, float(st.paved), g0, g1])
+
+## House 19 of the Calle del Salvador, between 17 and 21, with its second piece on the Calle de Colón (salv_diecinueve.gd;
+## the user, 2 December 2026: «Siguiente»): built by hand, its two fronts, the tiled range, the for-sale boards.
+func _salv19_checks() -> void:
+	var st = g.world.get("salv_diecinueve")
+	if st == null:
+		print("  house 19 of the Calle del Salvador: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("salvador_19", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n: int = st.pieces
+	var o: int = st.openings
+	_check(n > 200 and o == 8 and int(st.boards) == 4 and handed and st.fits and st.colon, "house 19 of the Calle del Salvador is built by hand (%d pieces, %d openings of 8, %d for-sale boards of 4; casas_calles.gd hands it over: %s; its Salvador front in the map's pieces: %s; its Colón piece built: %s, that front %.2f m, its ground %.2f m under the Salvador's)" % [n, o, int(st.boards), str(handed), str(st.fits), str(st.colon), float(st.c_len), float(st.c_drop)])
+	var ok := true
+	var feet := ""
+	for f in st.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < -0.02 or float(f) > 0.3:
+			ok = false
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var hy: float = float(st.ground(3.0, 0.4)) + 1.5
+	var wall := not space.intersect_ray(PhysicsRayQueryParameters3D.create(st.to_global(Vector3(3.0, hy, 2.0)), st.to_global(Vector3(3.0, hy, -1.0)))).is_empty()
+	var ov: Vector2 = st.out_of
+	_check(ov.y > 0.9 and ok and wall and absf(float(st.ridge_y) - 6.95) < 0.01, "it faces south on to the Calle del Salvador (%.2f); the doors' feet over the street:%s; a walker cannot go into it: %s; its ridge %.2f m over the floor" % [ov.y, feet, str(wall), float(st.ridge_y)])
+	# the Colón front: a walker cannot go in; where the drawn asphalt leaves room a pavement is laid
+	var cm: Vector2 = (st._ca + st._cb) / 2.0
+	var cn: Vector2 = st._cn
+	var cy: float = float(st.ground(cm.x + cn.x * 0.4, cm.y + cn.y * 0.4)) + 1.5
+	var po: Vector2 = cm + cn * 2.0
+	var pi: Vector2 = cm - cn * 1.0
+	var cwall := not space.intersect_ray(PhysicsRayQueryParameters3D.create(st.to_global(Vector3(po.x, cy, po.y)), st.to_global(Vector3(pi.x, cy, pi.y)))).is_empty()
+	var al := ""
+	for e in st.calle:
+		al += " %.1f:%.2f" % [float(e[0]), float(e[1])]
+	_check(cwall and st.calle.size() > 6 and float(st.paved) > 6.5, "the Colón front: a walker cannot go in: %s; the asphalt from the wall (s:m)%s; its pavement laid %.1f m" % [str(cwall), al, float(st.paved)])
+
+## House 21 of the Calle del Salvador, between 19 and 23 (salv_veintiuno.gd; the user, 2 December 2026: «Siguiente»):
+## built by hand, the brick floor standing out over the street, the porch, the roof terrace's awning, its lamp.
+func _salv21_checks() -> void:
+	var st = g.world.get("salv_veintiuno")
+	if st == null:
+		print("  house 21 of the Calle del Salvador: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("salvador_21", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n: int = st.pieces
+	var o: int = st.openings
+	var lamp := false
+	for s in preload("res://scripts/farola_calle.gd").SPOTS:
+		if String(s[0]) == "salvador_21":
+			lamp = true
+	_check(n > 300 and o == 8 and int(st.balconies) == 1 and handed and st.fits and lamp, "house 21 of the Calle del Salvador is built by hand (%d pieces, %d openings of 8, %d balcony of 1; casas_calles.gd hands it over: %s; its front in the map's one piece: %s; its lamp in farola_calle.gd: %s)" % [n, o, int(st.balconies), str(handed), str(st.fits), str(lamp)])
+	var ok := true
+	var feet := ""
+	for f in st.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < -0.02 or float(f) > 0.3:
+			ok = false
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var hy: float = float(st.ground(6.5, 0.4)) + 1.5
+	var wall := not space.intersect_ray(PhysicsRayQueryParameters3D.create(st.to_global(Vector3(6.5, hy, 2.0)), st.to_global(Vector3(6.5, hy, -1.0)))).is_empty()
+	var ov: Vector2 = st.out_of
+	_check(ov.y > 0.9 and ok and wall and absf(float(st.top_y) - 9.25) < 0.01, "it faces south on to the Calle del Salvador (%.2f); the door's and the porch's feet over the street:%s; a walker cannot go into it: %s; the awning's top %.2f m over the floor" % [ov.y, feet, str(wall), float(st.top_y)])
+
+## The farmhouse block of the Salvador and the Cervantes, cervantes_1 (salv_labor.gd; the user, 3 December 2026: «Si»,
+## the pedestrian stretch): built by hand, its three street fronts, the corner's walls, closed to walkers on every side.
+func _salvlabor_checks() -> void:
+	var st = g.world.get("salv_labor")
+	if st == null:
+		print("  the farmhouse block of the Salvador: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("cervantes_1", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n: int = st.pieces
+	var o: int = st.openings
+	var gs := ""
+	for v in st.grounds:
+		gs += " %.2f" % float(v)
+	_check(n > 1500 and o == 38 and int(st.balconies) == 6 and handed and st.fits, "the farmhouse block of the Salvador is built by hand (%d pieces, %d openings of 38, %d balconies of 6; casas_calles.gd hands it over: %s; the map's ring as expected: %s; the ground at its corners:%s)" % [n, o, int(st.balconies), str(handed), str(st.fits), gs])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var all_ok := true
+	var said := ""
+	for k in ["salvador", "pasaje", "cervantes", "esquina", "muesca"]:
+		if not st.faces.has(k):
+			all_ok = false
+			said += " %s: none" % k
+			continue
+		var m: Vector2 = st.faces[k][0]
+		var ov: Vector2 = st.faces[k][1]
+		var y: float = float(st.ground(m.x + ov.x * 0.5, m.y + ov.y * 0.5)) + 1.5
+		var a: Vector3 = st.to_global(Vector3(m.x + ov.x * 2.0, y, m.y + ov.y * 2.0))
+		var b: Vector3 = st.to_global(Vector3(m.x - ov.x * 1.0, y, m.y - ov.y * 1.0))
+		var hit := not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b)).is_empty()
+		said += " %s: %s (out %.2f,%.2f)" % [k, "shut" if hit else "OPEN", ov.x, ov.y]
+		if not hit:
+			all_ok = false
+	_check(all_ok, "a walker cannot go into it from any side:%s" % said)
+	var told: bool = MapData.outlines.has(st.outline) and st.outline.size() == 6
+	var notch := (Vector2(-25.54, 24.63) + Vector2(-19.89, 21.10) + Vector2(-27.14, 19.21)) / 3.0
+	var room: float = MapData.room_at(notch)
+	_check(told and room < 2.0, "the map knows the whole plot is shut (the notch of its outline included): %s; the notch's middle %.2f m from a wall" % [str(told), room])
+
 ## The water tower south-west of the town ("la torre del depósito del agua": torreagua.gd; the user, 29 November 2026):
 ## built by hand at its real place, past the map's south edge as the Osborne bull; it stands on the plain there and is solid.
 func _torreagua_checks() -> void:
@@ -10806,12 +11004,12 @@ func _ajedrez_checks() -> void:
 	var dogs: Array = AJ.figs.values().filter(func(f): return f["chara"] == null)
 	var idle_dogs: bool = dogs.size() == 4 and dogs.all(func(f): return f["ap"] != null and f["ap"].current_animation == "Idle")
 	var kids: Array = AJ.figs.values().filter(func(f): return f["kind"] == M.P)
-	var bob0: float = kids[0]["chara"].inner.position.y          # (the lowest and highest over 60 frames: two samples 9 frames
+	var bob0: float = kids[0]["chara"].inner.scale.y          # (the lowest and highest over 60 frames: two samples 9 frames
 	var bob1: float = bob0                                       # apart could both fall near the top of the bob, 0.0002 apart;
 	for k in range(150):                                         # 20 frames saw 0.0004 of it in a full run, 17 Nov 2026; 60 saw
 		# 0.0005, just short, in the full run of 23 Nov: a whole breath, 150)
 		await get_tree().process_frame
-		var y: float = kids[0]["chara"].inner.position.y
+		var y: float = kids[0]["chara"].inner.scale.y          # (breathing: a stretch from the feet since 2 Dec 2026)
 		bob0 = minf(bob0, y)
 		bob1 = maxf(bob1, y)
 	var whites: Array = AJ.figs.values().filter(func(f): return f["c"] == 0 and f["chara"] != null)
@@ -12429,7 +12627,8 @@ func _relief_checks() -> void:
 	# (1600 since 30 Nov 2026, with 1873: Magallanes, the Camino de Toledo, San Agustín, the Calle Real...)
 	# (1100 since 1 Dec 2026, with 1230: the same streets of Texturas')
 	# (900 since 2 Dec 2026, with 1027: Pretil's Calle Real and Calle del Salvador by hand)
-	_check(aw["fronts"] > 900 and aw["odd"] < aw["fronts"] * 0.01 and aw["high"] < 4.0 and aw["deep"] < 0.8,
+	# (700 since 3 Dec 2026, with 824: Pretil's Salvador 15-21 and the farmhouse, Texturas' batches)
+	_check(aw["fronts"] > 700 and aw["odd"] < aw["fronts"] * 0.01 and aw["high"] < 4.0 and aw["deep"] < 0.8,
 		"houses meet their street: of %d fronts, %d (%.1f %%) have the floor over 1.6 m above the pavement or 0.4 m under it; the worst are %.1f m above (at %.0f, %.0f) and %.1f m under (at %.0f, %.0f)"
 		% [aw["fronts"], aw["odd"], 100.0 * aw["odd"] / maxf(1.0, aw["fronts"]), aw["high"], aw["high_at"].x, aw["high_at"].y, aw["deep"], aw["deep_at"].x, aw["deep_at"].y])
 	# --- a level terrace under everything built by hand
@@ -16724,6 +16923,293 @@ func _cerca_checks() -> void:
 	_check(bad == 0, "the grid's nearest street is the full search's everywhere (%d differ, e.g. at %s)" % [bad, bad_at])
 	_check(t_grid * 5 < t_scan, "the grid is at least five times quicker (%d ms against %d ms)" % [t_grid / 1000, t_scan / 1000])
 
+## standing, they breathe from the feet up: the head goes up and down, the soles do not (the user, 2 Dec 2026)
+func _respira_checks() -> void:
+	if g.in_car != null:
+		g.in_car.set_speed(Vector2.ZERO)
+		g._exit_car()
+	g.player.p = g._start["p"]
+	await _frames(40)
+	var who: Array = [g.player]
+	for n in g.npcs:
+		if who.size() >= 4:
+			break
+		if not n.away and n.visible and n.state == "idle" and n.global_position.distance_to(g.player.global_position) < 25.0:
+			who.append(n)
+	var feet := {}
+	var heads := {}
+	for ch in who:
+		feet[ch] = [99.0, -99.0]
+		heads[ch] = [99.0, -99.0]
+	for k in range(170):
+		await get_tree().process_frame
+		for ch in who:
+			if not is_instance_valid(ch):
+				continue
+			var base: float = ch.global_position.y
+			var fy: float = ch._fl.global_position.y - base
+			var hy: float = (ch.inner.global_transform * Vector3(0.0, 1.38, 0.0)).y - base
+			feet[ch] = [minf(feet[ch][0], fy), maxf(feet[ch][1], fy)]
+			heads[ch] = [minf(heads[ch][0], hy), maxf(heads[ch][1], hy)]
+	var worst_feet := 0.0
+	var least_head := 9.0
+	var each := PackedStringArray()
+	for ch in who:
+		if not is_instance_valid(ch):
+			continue
+		worst_feet = maxf(worst_feet, feet[ch][1] - feet[ch][0])
+		least_head = minf(least_head, heads[ch][1] - heads[ch][0])
+		each.append("%s %.3f/%.4f" % [ch.name, heads[ch][1] - heads[ch][0], feet[ch][1] - feet[ch][0]])
+	print("  ..    ", ", ".join(each))
+	_check(who.size() >= 2 and worst_feet < 0.005 and least_head > 0.01,
+		"standing, %d of them breathe: the head goes up and down %.3f m or more, the feet stay on the ground (%.4f m at most)" % [who.size(), least_head, worst_feet])
+
+## Neighbours against walls and furniture (the user, 3 Dec 2026: «lo vecinos clippean mucho en objetos y si se acercan a
+## fachadas»): a ball round the head, the furniture in their mask, and nobody far off walking into the houses.
+func _choques_checks() -> void:
+	if g.in_car != null:
+		g.in_car.set_speed(Vector2.ZERO)
+		g._exit_car()
+	g.player.p = g._start["p"]
+	await _frames(40)
+	var balls := 0
+	var widest := 0.0
+	var masked := 0
+	for n in g.npcs:
+		if n.head_r > 0.0:
+			balls += 1
+			widest = maxf(widest, n.head_r)
+		if n.collision_mask & 16:
+			masked += 1
+	_check(masked == g.npcs.size() and balls > 0, "every neighbour bumps into street furniture (%d of %d), and %d with a head wider than the body have a ball round it (up to %.2f m)" % [masked, g.npcs.size(), balls, widest])
+	var hist := {}
+	for n in g.npcs:
+		var k: String = "%.2f" % snappedf(n.head_r, 0.05)
+		hist[k] = int(hist.get(k, 0)) + 1
+	print("  ..    head balls: ", hist)
+	# walkers still get along: by the nearest of them
+	var near_w = null
+	for n in g.npcs:
+		if n.walker and not n.away and n.aparte == null and (near_w == null or n.p.distance_to(g.player.p) < near_w.p.distance_to(g.player.p)):
+			near_w = n
+	if near_w != null:
+		g.player.p = near_w.p + Vector2(3.0, 0.0)
+		await _frames(60)
+	var walkers := {}
+	for n in g.npcs:
+		if n.walker and not n.away and n.visible and n.p.distance_to(g.player.p) < 45.0:
+			walkers[n] = n.p
+	await _frames(240)
+	var went := 0
+	for n in walkers:
+		if is_instance_valid(n) and n.p.distance_to(walkers[n]) > 1.2:
+			went += 1
+	_check(walkers.size() == 0 or went * 10 >= walkers.size() * 7, "and those strolling the pavements still get along (%d of %d went on more than 1.2 m in 4 s)" % [went, walkers.size()])
+	# one of them, the widest head about, made to walk into the front of a house
+	var who = null
+	for n in g.npcs:
+		if n.id == "" and not n.walker and not n.still and not n.away and n.aparte == null and n.state in ["idle", "walk"] and (who == null or n.head_r > who.head_r):
+			who = n
+	var space: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+	var wall := {}
+	var r: Dictionary = MapData.nearest_road(g.player.p)
+	var u: Vector2 = r["u"]
+	for side in [1.0, -1.0]:
+		for along in [0.0, 6.0, -6.0, 12.0, -12.0]:
+			var at: Vector2 = r["p"] + u * along
+			var y: float = MapData.height(at) + 1.4
+			var away: Vector2 = Vector2(-u.y, u.x) * side
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, y, at.y), Vector3(at.x + away.x * 16.0, y, at.y + away.y * 16.0), 1))
+			if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.3:
+				wall = hit
+				break
+		if not wall.is_empty():
+			break
+	_check(who != null and not wall.is_empty(), "a neighbour (%s, head %.2f m) and a house front by the street to walk into" % [who.name if who != null else "-", who.head_r if who != null else 0.0])
+	if who == null or wall.is_empty():
+		return
+	var wn: Vector3 = wall["normal"]
+	var nrm := Vector2(wn.x, wn.z).normalized()
+	var face := Vector2(wall["position"].x, wall["position"].z)
+	g.player.p = face + nrm * 6.0
+	who.p = face + nrm * 2.0
+	who.tgt = face - nrm * 3.0
+	who.state = "walk"
+	who.t = 6.0
+	who.sync()
+	var gap := 99.0
+	var first_goal: Vector2 = who.tgt
+	var turned := false
+	for k in range(150):
+		await _frames(1)
+		if who.tgt == first_goal:          # (still making for the wall: once it turns, round the corner is no wall's business)
+			gap = minf(gap, (who.p - face).dot(nrm))
+		else:
+			turned = true
+	var reach: float = maxf(who.head_r, 0.38)
+	_check(gap > reach - 0.06, "walked into the front of a house, it stops with its head out of it (%.2f m from the wall at the nearest, the head %.2f m wide)" % [gap, reach])
+	var facing: float = Vector2(sin(who.h), cos(who.h)).dot(-nrm)
+	var off: float = (who.p - face).dot(nrm)
+	_check(turned and (facing < 0.7 or off > 1.6), "and it does not stay looking at the wall: it goes off elsewhere (turned %s, %s, %.2f m from it, facing it %.2f)" % [turned, who.state, off, facing])
+	# where they potter to next: a free spot, with nothing in the way, by a wall
+	who.home = face + nrm * 1.2
+	who.p = who.home
+	who.sync()
+	await _frames(2)
+	var clear := 0
+	var space2: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+	for k in range(40):
+		var q: Vector2 = g._potter_goal(who)
+		var a := Vector3(who.p.x, MapData.foot(who.p) + 1.0, who.p.y)
+		var b := Vector3(q.x, MapData.foot(q) + 1.0, q.y)
+		if space2.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, g.POTTER_MASK)).is_empty():
+			clear += 1
+	_check(clear == 40, "a neighbour pottering by a wall picks where to go with nothing in the way (%d of 40)" % clear)
+	# and into a fence (street furniture, layer 16)
+	var fence := StaticBody3D.new()
+	fence.collision_layer = 16
+	fence.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(3.0, 1.0, 0.1)
+	cs.shape = bx
+	fence.add_child(cs)
+	g.add_child(fence)
+	var at2: Vector2 = face + nrm * 4.0
+	var tan := Vector2(-nrm.y, nrm.x)
+	fence.global_transform = Transform3D(Basis(Vector3.UP, atan2(nrm.x, nrm.y)), Vector3(at2.x, MapData.height(at2) + 0.5, at2.y))
+	who.p = at2 + nrm * 2.0
+	who.tgt = at2 - nrm * 2.0
+	who.state = "walk"
+	who.t = 6.0
+	who.sync()
+	await _frames(150)
+	var past: float = (who.p - at2).dot(nrm)
+	fence.queue_free()
+	_check(past > 0.3, "and walked at a works fence it stays on its side (%.2f m from it)" % past)
+	# far off, a neighbour pottering about does not walk (with nothing to stop it, into the houses)
+	var keep: float = g.npc_far_d2
+	g.npc_far_d2 = 0.01           # (everybody counts as far off: from you and from the camera's eye)
+	who.p = face + nrm * 3.0
+	who.tgt = face - nrm * 3.0
+	who.state = "walk"
+	who.t = 6.0
+	who.sync()
+	var p0: Vector2 = who.p
+	var trail := PackedStringArray()
+	for k in range(60):
+		await _frames(1)
+		if k < 12:
+			trail.append("%s %.3f/%.3f" % [who.state, (who.p - p0).dot(-nrm), who.p.distance_to(p0)])
+	print("  ..    far: ", ", ".join(trail))
+	g.npc_far_d2 = keep
+	_check(who.p.distance_to(p0) < 0.05, "and far off it does not walk (%.2f m)" % who.p.distance_to(p0))
+	if shots:
+		who.p = face + nrm * 3.0
+		who.tgt = face - nrm * 3.0
+		who.state = "walk"
+		who.t = 6.0
+		who.sync()
+		g.player.p = face + nrm * 5.5 + tan * 2.5
+		var look: Vector2 = (face + nrm * 0.6) - g.player.p
+		g.player.h = atan2(look.x, look.y)
+		g.cam_yaw = g.player.h
+		await _frames(150)
+		await _frames(30)
+		await _shot("choques_fachada")
+
+## on foot through your own eyes (game.gd foot_cam; the user, 2 Dec 2026)
+func _primera_checks(pictures := false) -> void:
+	var was: int = g.foot_cam
+	if g.in_car != null:
+		g.in_car.set_speed(Vector2.ZERO)
+		g._exit_car()
+	g.set_time(11.5)
+	g.player.p = g._start["p"]
+	g.set_foot_cam(0)
+	await _frames(40)
+	var third_far: float = g.cam.global_position.distance_to(g.player.global_position)
+	g.set_foot_cam(1)
+	await _frames(30)
+	var head: Vector3 = g.player.vis.global_transform * (g.player.inner.transform * Vector3(0.0, 1.42, 0.0))
+	var at_eyes: bool = g.cam.global_position.distance_to(head) < 0.35
+	var shadow_only := true
+	var n_geo := 0
+	for c in g.player.vis.find_children("*", "GeometryInstance3D", true, false):
+		n_geo += 1
+		if c.visible and c.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			shadow_only = false
+	_check(third_far > 3.0 and at_eyes and shadow_only and n_geo > 0 and g.foot_fp(),
+		"the camera key on foot puts the camera in your eyes (%.2f m from your head, was %.1f m behind) and your body is drawn only in its shadow (%d pieces)" % [g.cam.global_position.distance_to(head), third_far, n_geo])
+	var ui_off: bool = not g.hud.play_ui.visible and not g.arrow.visible
+	g._look_idle = 1.0
+	g._fp_still = g.FP_HINT_SECS - 0.2
+	await _frames(30)
+	var hint_on: bool = g.hud.fp_line.visible and g.hud.fp_line.text.contains("primera persona") and not g._car_idle_on
+	_check(ui_off and hint_on, "through your own eyes no HUD and no arrow (%s, %s), and still for %d s a line at the foot says how to leave it (%s): %s" % [not g.hud.play_ui.visible, not g.arrow.visible, int(g.FP_HINT_SECS), g.hud.fp_line.visible, g.hud.fp_line.text.left(80)])
+	if pictures:
+		await _frames(90)
+		await _shot("primera_dia")
+	var yaw: float = g.cam_yaw
+	var p0: Vector2 = g.player.p
+	Input.action_press("forward")
+	var ys: Array = []
+	var swayed := 0.0
+	for k in range(45):
+		await _frames(1)
+		if k > 15:
+			ys.append(g.cam.global_position.y - g.player.global_position.y)
+			swayed = maxf(swayed, g._fp_sway)
+	var hint_gone: bool = not g.hud.fp_line.visible
+	Input.action_release("forward")
+	await _frames(5)
+	var mv: Vector2 = g.player.p - p0
+	var look: Vector3 = -g.cam.global_transform.basis.z
+	var fwd := Vector2(sin(yaw), cos(yaw))
+	_check(mv.length() > 0.5 and mv.normalized().dot(fwd) > 0.9 and Vector2(look.x, look.z).normalized().dot(fwd) > 0.95,
+		"forward walks the way you look (%.1f m, %.2f along the look)" % [mv.length(), mv.normalized().dot(fwd) if mv.length() > 0.01 else 0.0])
+	_check(hint_gone, "and walking puts the line at the foot away")
+	await _frames(60)
+	var still_ys: Array = []
+	for k in range(20):
+		await _frames(1)
+		still_ys.append(g.cam.global_position.y - g.player.global_position.y)
+	var sway: float = ys.max() - ys.min()
+	var rest: float = still_ys.max() - still_ys.min()
+	_check(sway > 0.02 and sway < 0.14 and rest < 0.005 and swayed > 0.5, "walking, the eyes sway a little, as a walk does (%.3f m up and down, the step's sway at %.2f), and stand still when you stop (%.4f m)" % [sway, swayed, rest])
+	g._fp_pitch = 0.7
+	await _frames(5)
+	var up: float = (-g.cam.global_transform.basis.z).y
+	g._fp_pitch = -0.7
+	await _frames(5)
+	var down: float = (-g.cam.global_transform.basis.z).y
+	g._fp_pitch = 0.0
+	_check(up > 0.5 and down < -0.5, "and you look up and down (%.2f, %.2f)" % [up, down])
+	if pictures:
+		g.set_time(19.6)
+		await _frames(30)
+		await _shot("primera_tarde")
+		g.set_time(11.5)
+		var rd: Dictionary = MapData.nearest_road(g._start["p"])      # (down the middle of the street)
+		g.player.p = rd["p"]
+		g.cam_yaw = atan2(rd["u"].x, rd["u"].y)
+		await _frames(30)
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots/primera_paso"))
+		Input.action_press("forward")
+		for k in range(150):                     # (a little film of the walk: shots/primera_paso)
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("res://shots/primera_paso/%03d.jpg" % k, 0.85)
+		Input.action_release("forward")
+	g.set_foot_cam(0)
+	await _frames(40)
+	var back := true
+	for c in g.player.vis.find_children("*", "GeometryInstance3D", true, false):
+		if c.has_meta("fp_cs") or c.has_meta("fp_hid"):
+			back = false
+	_check(back and not g.foot_fp() and g.cam.global_position.distance_to(g.player.global_position) > 3.0 and g.hud.play_ui.visible and not g.hud.fp_line.visible,
+		"and the key again puts it behind you, your body and the HUD as before")
+	g.set_foot_cam(was)
+
 func _standby_checks(pictures := false) -> void:
 	var CarS = preload("res://scripts/car.gd")
 	var was_on: bool = g.standby_on
@@ -16748,7 +17234,7 @@ func _standby_checks(pictures := false) -> void:
 	var before_ok: bool = g._car_idle_t > 0.2 and not g._car_idle_on and g.hud.map_slot.modulate.a > 0.9
 	g._car_idle_t = g.FOOT_IDLE_SECS - 0.1
 	await _frames(55)
-	var card_ok: bool = g._car_idle_on and g.hud.car_hints_slot.visible and g.hud._car_hints_title.text == Loc.t("foot_ctrl_title") 		and g.hud._car_hints_row1.get_child_count() == 4 and g.hud._car_hints_row2.get_child_count() == 4 and g.hud.map_slot.modulate.a < 0.05 and not g.arrow.visible
+	var card_ok: bool = g._car_idle_on and g.hud.car_hints_slot.visible and g.hud._car_hints_title.text == Loc.t("foot_ctrl_title") 		and g.hud._car_hints_row1.get_child_count() == 5 and g.hud._car_hints_row2.get_child_count() == 4 and g.hud.map_slot.modulate.a < 0.05 and not g.arrow.visible
 	_check(before_ok and card_ok, "stand still on foot for %d s and, as in a car, the HUD fades and a card of what you do on foot comes up (%d+%d)" % [int(g.FOOT_IDLE_SECS), g.hud._car_hints_row1.get_child_count(), g.hud._car_hints_row2.get_child_count()])
 	var shot0: Array = g._idle_shot.duplicate()
 	var want0: Vector3 = (shot0[0] as Vector3).lerp(shot0[1], smoothstep(0.0, 1.0, g._idle_shot_t / g.IDLE_CUT)) if not shot0.is_empty() else Vector3.ZERO
@@ -18041,7 +18527,7 @@ func _arreglos30b_checks() -> void:
 		back = minf(back, ch.vis.rotation.x)
 	for k in range(60):
 		ch.anim(false, dt, 0.0)
-	var still: bool = ch.vis.rotation == Vector3.ZERO and ch.inner.scale == Vector3.ONE and ch.run_k == 0.0
+	var still: bool = ch.vis.rotation == Vector3.ZERO and ch.inner.scale.distance_to(Vector3.ONE) < 0.02 and ch.inner.position.y == 0.0 and ch.run_k == 0.0      # (standing: only the breath)
 	var walk_lean := 0.0
 	for k in range(90):
 		ch.anim(true, dt, 3.0)
@@ -28155,6 +28641,34 @@ func _run() -> void:
 		print("GACHA-SITIOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--respira"):       # standing, breathing without floating (2 Dec 2026)
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await _respira_checks()
+		print("RESPIRA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--choques"):       # neighbours against walls and furniture (3 Dec 2026)
+		g.menu.close()
+		g.phase = "free"
+		g.set_time(12.5)
+		shots = OS.get_cmdline_user_args().has("--window")
+		await _frames(20)
+		await _choques_checks()
+		print("CHOQUES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--primera"):       # on foot through your own eyes (2 Dec 2026)
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		shots = OS.get_cmdline_user_args().has("--window")
+		await _frames(20)
+		await _primera_checks(shots)
+		print("PRIMERA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--standby"):       # standing still on foot or in a car: the card and the standby camera (28 Nov 2026)
 		g.menu.close()
 		g.phase = "free"
@@ -29892,6 +30406,56 @@ func _run() -> void:
 		await _frames(6)
 		await _salv13_checks()
 		print("SALV13 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salv15"):      # just house 15 of the Calle del Salvador (salv_quince.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salv15_checks()
+		print("SALV15 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salv17"):      # just house 17 of the Calle del Salvador (salv_diecisiete.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salv17_checks()
+		print("SALV17 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salv19"):      # just house 19 of the Calle del Salvador (salv_diecinueve.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salv19_checks()
+		print("SALV19 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salv21"):      # just house 21 of the Calle del Salvador (salv_veintiuno.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salv21_checks()
+		print("SALV21 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salvlabor"):      # just the farmhouse block of the Salvador (salv_labor.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salvlabor_checks()
+		print("SALVLABOR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--torreagua"):      # just the water tower past the south edge (torreagua.gd)
