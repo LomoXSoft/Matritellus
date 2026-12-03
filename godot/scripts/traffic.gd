@@ -23,6 +23,28 @@ const RAILS_FROM := 110.0
 const RAILS_HIDDEN := 70.0
 const RAILS_BACK := 60.0
 var rails := true               # (the self-test's --perfil turns it off to compare)
+var probe_no_tick := false      # (--perfil --motor: the traffic's tick not run at all, the cars left where they are)
+var probe_rail_still := false   # (--perfil --motor: the cars along their lane worked out but not moved)
+var probe_us := {}              # (--perfil --motor: microseconds spent in each part of the tick, summed)
+## The optimisation pass of 3 Dec 2026 (the user: «el juego ahora corre fatal en mi PC»; --perfil --motor in the Plaza: the
+## traffic's tick 0.9 ms, 60 times a second, for ten cars all going along their lanes far off): what there is to run
+## into is only gathered once a car is actually driven this tick, the neighbours in it only within OBS_REACH of you,
+## and a car along its lane out of the picture is moved about fifteen times a second (in bigger steps), not every
+## tick. `lean` false is the tick as it was, for the self-test to compare.
+var lean := true
+const OBS_REACH := RAILS_FROM + 40.0
+const RAIL_UNSEEN_STEP := 0.066
+var probe_on := false          # (set by --perfil --motor: only then is the tick timed in parts)
+var _pk := ""
+var _pt := 0
+func _probe_to(k: String) -> void:
+	if not probe_on:
+		return
+	var now := Time.get_ticks_usec()
+	if _pk != "":
+		probe_us[_pk] = float(probe_us.get(_pk, 0.0)) + (now - _pt)
+	_pk = k
+	_pt = now
 const MAX_CARS := 10            # (14 until 17 Nov 2026: each car driving costs about half a millisecond a frame; the user, measured: "Baja y vuelve a medir")
 const CRUISE := 9.0
 const STUCK_FOR := 30.0        # seconds getting nowhere before the driver gives up and rings for the tow truck
@@ -55,7 +77,7 @@ func prewarm() -> void:
 		var c = CarS.new()
 		game.add_child(c)
 		c.setup(kind, 0, Vector2(0, -5000), 0.0)
-		c.seat(game.driver_look())
+		c.seat(game.driver_look(), 0, true)       # (their driver as one mesh: car.gd flatten)
 		_put_away(c)
 	# One each of those never put back in the pool (Los Pitufos on their beat, three spawns in ten; the Tricornios; the
 	# tow truck): built once here, kept out of sight, so that the first of each out on the road is not built from
@@ -64,7 +86,7 @@ func prewarm() -> void:
 		var c = CarS.new()
 		game.add_child(c)
 		c.setup(kind, 0, Vector2(0, -5000), 0.0)
-		c.seat(game.officer_look(kind) if (kind == "pitufo" or kind == "tricornio") else game.driver_look())
+		c.seat(game.officer_look(kind) if (kind == "pitufo" or kind == "tricornio") else game.driver_look(), 0, true)
 		c.visible = false
 		c.set_speed(Vector2.ZERO)
 		c.place(Vector2(-6000.0 - (_pool.size() + _warm.size()) * 12.0, -6100.0), 0.0)
@@ -80,6 +102,7 @@ func _rails(e: Dictionary, c, cp: Vector2, far: float, dt: float) -> bool:
 			_off_rails(e, c)
 		return false
 	var seen: bool = game.cam != null and game.cam.is_position_in_frustum(Vector3(cp.x, c.global_position.y + 1.0, cp.y))
+	e["rail_seen"] = seen
 	var want: bool
 	if on:
 		want = not (far < RAILS_BACK or (seen and far < RAILS_FROM - 20.0))
@@ -152,6 +175,8 @@ func _rail_move(e: Dictionary, c, cp: Vector2, dt: float) -> void:
 	var up := MapData.normal(pos)
 	var fwd := Vector3(u.x, 0.0, u.y)
 	fwd = (fwd - up * fwd.dot(up)).normalized()
+	if probe_rail_still:
+		return
 	c.global_transform = Transform3D(Basis(up.cross(fwd), up, fwd), MapData.at(pos, 0.12))
 
 ## A car out of use: invisible, out of the physics, and out of the town altogether (left where it was, it was an
@@ -247,7 +272,7 @@ func add(kind: String, hex: int, a: int, b: int) -> Dictionary:
 		c = CarS.new()
 		game.add_child(c)
 		c.setup(kind, hex, MapData.nodes[a] + Vector2(-u.y, u.x) * 1.0, atan2(u.x, u.y))
-		c.seat(game.officer_look(kind) if (kind == "pitufo" or kind == "tricornio") else game.driver_look())
+		c.seat(game.officer_look(kind) if (kind == "pitufo" or kind == "tricornio") else game.driver_look(), 0, true)
 	var e := {"car": c, "a": a, "b": b, "wait": 0.0, "honk": 0.0, "lat": 1.0, "stuck": 0.0, "rev": 0.0, "rs": 1.0, "tries": 0}
 	list.append(e)
 	return e
@@ -348,9 +373,8 @@ func _add_vehicle(c, owner = null, vel = null) -> void:
 ## (The user's 2K at 30-odd fps, 16 Nov 2026: working out every parked car's two circles, every tick, was most of what
 ## the traffic cost. Those asleep -- `freeze`, nowhere near you -- and the trailers do not move: they are worked out
 ## twice a second. One woken in between is counted as moving as well, which does no harm.)
-func _gather() -> void:
-	_still_t -= 1
-	if _still_t <= 0:
+func _gather(pp: Vector2) -> void:
+	if _still_t <= 0:                          # (counted down every tick in tick(), gathered or not)
 		_still_t = 30
 		_obs.clear()
 		for o in game.cars:
@@ -377,8 +401,9 @@ func _gather() -> void:
 		_add_vehicle(job["car"], truck if pulling else null, truck.vel if pulling else null)
 	if game.in_car == null:
 		_obs.append([game.player.p, 0.7, Vector2.ZERO, PERSON, game.player])      # (you: the one person a car on a job still brakes for)
+	var reach2: float = OBS_REACH * OBS_REACH if lean else INF
 	for n in game.npcs:
-		if n.visible and not n.away:
+		if n.visible and not n.away and (n.p as Vector2).distance_squared_to(pp) < reach2:
 			_obs.append([n.p, 0.6, Vector2.ZERO, PERSON, null])
 
 func _index() -> void:
@@ -424,18 +449,35 @@ func _turn_round(e: Dictionary) -> void:
 	e["stuck"] = 0.0
 
 func tick(dt: float, pp: Vector2, frozen: bool) -> void:
+	if probe_no_tick:
+		return
 	_spawn_t -= dt
 	if list.size() < max_cars and _spawn_t <= 0.0:
 		_spawn_t = 0.7
 		_spawn(pp)
 	if list.is_empty():
 		return
-	_gather()
-	_index()
+	probe_us["ticks"] = float(probe_us.get("ticks", 0.0)) + 1.0
+	var gathered := false
+	_still_t -= 1                                  # (the cars standing still are looked at again every 30 ticks, as before
+	if not lean:                                   # 3 Dec 2026, though nothing is gathered on a tick with no car driven)
+		_probe_to("gather")
+		_gather(pp)
+		_probe_to("index")
+		_index()
+		gathered = true
+	var tick_dt := dt
 	for e in list.duplicate():
+		dt = tick_dt
+		if lean and e.has("rail") and not e.get("rail_seen", true):      # (along its lane out of the picture: in bigger steps)
+			e["rail_acc"] = float(e.get("rail_acc", 0.0)) + dt
+			if e["rail_acc"] < RAIL_UNSEEN_STEP:
+				continue
+			dt = e["rail_acc"]
+		e["rail_acc"] = 0.0
+		_probe_to("rail cars" if e.has("rail") else "cars driven")
 		var c = e["car"]
 		var cp: Vector2 = c.p
-		var around := _around(cp)
 		var far := cp.distance_to(pp)
 		var working: bool = e.has("job")              # a tow truck on a call: tow.gd decides when it goes
 		var auto: bool = e.get("auto", false)          # the player's car on autopilot: never scrapped, never towed
@@ -497,6 +539,14 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 			continue
 		if _rails(e, c, cp, far, dt):
 			continue
+		if not gathered:                              # (the first car driven this tick: now what there is to run into)
+			_probe_to("gather")
+			_gather(pp)
+			_probe_to("index")
+			_index()
+			gathered = true
+			_probe_to("cars driven")
+		var around := _around(cp)
 		var s = MapData.seg_between(e["a"], e["b"])
 		var hw: float = MapData.fitted_hw(s)
 		var half: float = c.spec["wid"] / 2.0
@@ -677,3 +727,4 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 			e["stuck"] = maxf(0.0, float(e.get("stuck", 0.0)) - dt)
 			if speed > 4.0:
 				e["tries"] = 0
+	_probe_to("")

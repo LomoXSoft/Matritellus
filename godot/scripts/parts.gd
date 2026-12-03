@@ -188,4 +188,189 @@ static func holo_beacon(col: Color, rad: float, tall: float, rot_speed := 1.1) -
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
+## The pieces under `holder` that never move against it, as a mesh or a few (one for each way of being drawn: casting
+## a shadow or not, as far off as thin() left it), a surface for each material, instead of a node each. The optimisation pass of 3 Dec 2026 (the user: «Vamos
+## con el trafico», then «Sigue con los vecinos»): what a car or a neighbour cost was mostly how many pieces moved with
+## it each tick (and the engine smoothed each one between ticks): --perfil --motor coches, by turns. The same triangles
+## and materials, so it looks the same (--conductor, --vecinos-malla: pixel by pixel). Not merged: what moves or shows
+## and hides on its own (`stop`, and everything under it), what is hidden now, what is not a plain mesh (smoke, a
+## see-through or half-transparent piece). The merged pieces go; one that held something kept leaves a plain node
+## in its place to hold it. Returns how many pieces were merged (0: fewer than two, nothing done).
+static var probe_us := {}       # (--vecinos-malla: where the time goes)
+static func merge_under(holder: Node3D, stop: Array = []) -> int:
+	var t0 := Time.get_ticks_usec()
+	var groups := {}
+	var order: Array = []
+	var merged: Array = []
+	var todo: Array = [[holder, Transform3D.IDENTITY]]
+	while not todo.is_empty():
+		var it: Array = todo.pop_back()
+		for c in (it[0] as Node).get_children():
+			if not (c is Node3D) or stop.has(c) or not (c as Node3D).visible:
+				continue
+			var cx: Transform3D = (it[1] as Transform3D) * (c as Node3D).transform
+			if c is MeshInstance3D and _flat_ok(c):
+				merged.append([c, cx])
+			elif c is VisualInstance3D:
+				continue
+			todo.append([c, cx])
+	if merged.size() < 2:
+		return 0
+	var t1 := Time.get_ticks_usec()
+	for m in merged:
+		_flat_add(groups, order, m[0], m[1])
+	var t2 := Time.get_ticks_usec()
+	var meshes := {}                            # how it is drawn -> ArrayMesh
+	for key in order:
+		var gr: Array = groups[key]
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = gr[0]
+		arr[Mesh.ARRAY_NORMAL] = gr[1]
+		if gr[5]:
+			arr[Mesh.ARRAY_TEX_UV] = gr[2]
+		if gr[6]:
+			arr[Mesh.ARRAY_COLOR] = gr[3]
+		arr[Mesh.ARRAY_INDEX] = gr[4]
+		var how: Array = key.slice(1)
+		if not meshes.has(how):
+			meshes[how] = ArrayMesh.new()
+		var am: ArrayMesh = meshes[how]
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		am.surface_set_material(am.get_surface_count() - 1, key[0])
+	for how in meshes:
+		var mi := MeshInstance3D.new()
+		mi.name = "merged"
+		mi.mesh = meshes[how]
+		mi.cast_shadow = how[0]
+		mi.visibility_range_end = how[1]
+		mi.visibility_range_end_margin = how[2]
+		mi.visibility_range_fade_mode = how[3]
+		if how[4] > 0.0:
+			mi.set_meta("far0", how[4])
+		holder.add_child(mi)
+	for k in range(merged.size() - 1, -1, -1):  # (the ones further down first)
+		var c: MeshInstance3D = merged[k][0]
+		var up: Node = c.get_parent()
+		up.remove_child(c)
+		if c.get_child_count() > 0:              # (something kept under it: a plain node in its place holds it)
+			var keep := Node3D.new()
+			keep.transform = c.transform
+			for k2 in c.get_children():
+				c.remove_child(k2)
+				keep.add_child(k2)
+			up.add_child(keep)
+			keep.name = c.name
+		c.free()
+	var t3 := Time.get_ticks_usec()
+	probe_us["walk"] = int(probe_us.get("walk", 0)) + t1 - t0
+	probe_us["add"] = int(probe_us.get("add", 0)) + t2 - t1
+	probe_us["build"] = int(probe_us.get("build", 0)) + t3 - t2
+	return merged.size()
 
+static func _flat_ok(mi: MeshInstance3D) -> bool:
+	if mi.mesh == null or mi.material_overlay != null or mi.transparency > 0.0 or mi.skin != null:
+		return false
+	if mi.mesh is ArrayMesh:
+		for s in range(mi.mesh.get_surface_count()):
+			if (mi.mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				return false
+	elif not (mi.mesh is PrimitiveMesh):
+		return false
+	for s in range(mi.mesh.get_surface_count()):
+		var m := _flat_mat(mi, s)
+		if m is BaseMaterial3D and ((m as BaseMaterial3D).normal_enabled or (m as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or (m as BaseMaterial3D).uv1_triplanar):
+			return false
+		if m != null and not (m is BaseMaterial3D):
+			return false
+	return true
+
+static func _flat_mat(mi: MeshInstance3D, s: int) -> Material:
+	if mi.material_override != null:
+		return mi.material_override
+	if mi.get_surface_override_material(s) != null:
+		return mi.get_surface_override_material(s)
+	return mi.mesh.surface_get_material(s)
+
+static var _flat_arrays := {}
+static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: Transform3D) -> void:
+	var how := [mi.cast_shadow, mi.visibility_range_end, mi.visibility_range_end_margin, mi.visibility_range_fade_mode, float(mi.get_meta("far0", 0.0))]
+	var nxf := Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO)      # (normals: not stretched with the piece; their length does not matter)
+	var flip := xf.basis.determinant() < 0.0
+	for s in range(mi.mesh.get_surface_count()):
+		var mat := _flat_mat(mi, s)
+		var key := [mat] + how                   # (drawn the same way: a shadow or none, as far off)
+		if not groups.has(key):
+			groups[key] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array(), false, false]
+			order.append(key)
+		var gr: Array = groups[key]
+		# (read back from the graphics card once for each mesh: the town's 254 neighbours read 1586 meshes, 162 of
+		# them different -- shared spheres, boxes, brows, clothes. Kept to a few hundred: never more than that)
+		var ck := [mi.mesh, s]
+		if not _flat_arrays.has(ck):
+			if _flat_arrays.size() >= 600:
+				_flat_arrays.clear()
+			_flat_arrays[ck] = mi.mesh.surface_get_arrays(s)
+		var a: Array = _flat_arrays[ck]
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var n: int = vs.size()
+		var ns = a[Mesh.ARRAY_NORMAL]
+		var uv = a[Mesh.ARRAY_TEX_UV]
+		var col = a[Mesh.ARRAY_COLOR]
+		var idx = a[Mesh.ARRAY_INDEX]
+		# (taken out of the group while they grow, so that they grow where they are and are not copied each time)
+		var pv: PackedVector3Array = gr[0]
+		var pn: PackedVector3Array = gr[1]
+		var pu: PackedVector2Array = gr[2]
+		var pc: PackedColorArray = gr[3]
+		var pi: PackedInt32Array = gr[4]
+		gr[0] = null
+		gr[1] = null
+		gr[2] = null
+		gr[3] = null
+		gr[4] = null
+		var base: int = pv.size()
+		pv.append_array(xf * vs)
+		if ns != null and (ns as PackedVector3Array).size() == n:
+			pn.append_array(nxf * (ns as PackedVector3Array))
+		else:
+			var up := PackedVector3Array()
+			up.resize(n)
+			up.fill(Vector3.UP)
+			pn.append_array(up)
+		if uv != null and (uv as PackedVector2Array).size() == n:
+			pu.append_array(uv)
+			gr[5] = true
+		else:
+			pu.resize(base + n)
+		if col != null and (col as PackedColorArray).size() == n:
+			pc.append_array(col)
+			gr[6] = true
+		else:
+			var white := PackedColorArray()
+			white.resize(n)
+			white.fill(Color.WHITE)
+			pc.append_array(white)
+		var ix: PackedInt32Array
+		if idx == null or (idx as PackedInt32Array).is_empty():
+			ix = PackedInt32Array(range(n))
+		else:
+			ix = idx
+		var at: int = pi.size()
+		pi.append_array(ix)
+		var m: int = ix.size() - ix.size() % 3
+		if flip:
+			for i in range(0, m, 3):
+				pi[at + i] = base + ix[i]
+				pi[at + i + 1] = base + ix[i + 2]
+				pi[at + i + 2] = base + ix[i + 1]
+		elif base > 0:
+			for i in range(m):
+				pi[at + i] += base
+		if m < ix.size():
+			pi.resize(at + m)
+		gr[0] = pv
+		gr[1] = pn
+		gr[2] = pu
+		gr[3] = pc
+		gr[4] = pi

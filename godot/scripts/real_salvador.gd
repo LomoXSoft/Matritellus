@@ -4,7 +4,7 @@ extends "res://scripts/obra.gd"
 ## de chuches de la esquina»). Element 21 of the street. A house of three floors: its long front looks north on to the
 ## Salvador (19.9 m), a chamfer, and 3.7 m on the Calle Real up to the white house (real_blanca.gd).
 ##
-## Below, from the east end of the Salvador: a barber's behind its folding grille, with his striped pole; the shoe
+## Below, from the east end of the Salvador: a barber's behind its folding grille, with his striped PELUQUERÍA sign; the shoe
 ## shop of black granite, shut and papered as it is today, its faded board (only the word CALZADOS); the flats' door in
 ## a recess of grey stone; then grey render on a dark foot: a door behind a folding grille in a frame of white marble,
 ## an air conditioner, a barred window; the chamfer blank; on the Calle Real the sweet shop's door and its window,
@@ -92,6 +92,7 @@ var doors: Array = []                     # each: [where you stand before it, wh
 var windows := 0                          # the windows and French windows of the floors above
 var bays := 0
 var grilles := 0                          # the folding grilles
+var pelu_signs := 0                       # the barber's PELUQUERÍA sign
 var shops := 0                            # the businesses with an inside (the barber's, the sweet shop)
 var feet: Array = []                      # how far each door's foot is from the ground before it
 var grounds: Array = []                   # how high the street is along its fronts, over its floor
@@ -363,7 +364,7 @@ func _salvador_bajo() -> void:
 	box(bx + 0.06, barber.position.y + 0.05, -0.33, bw - 0.12, barber.size.y - 0.2, 0.004, 0x2a2c30)
 	_tijera(Rect2(barber.position.x + 0.02, barber.position.y, barber.size.x - 0.04, barber.size.y - 0.02), -0.06)
 	_commit_to(_b_shut)
-	_poste(POLE, 1.55 + _g(POLE, 0.4))
+	_peluqueria(POLE, _g(POLE, 0.4))
 	shops += 1
 	# the shoe shop, shut for years: its glass papered over, a grille across its door, its faded board
 	for r: Rect2 in [w1, w2]:
@@ -417,13 +418,58 @@ func _salvador_bajo() -> void:
 	grille(ws, 0.08, NEGRO)
 	home()
 
-## the barber's pole: a little glass drum striped white, red and blue, in its brackets
-func _poste(x: float, y: float) -> void:
-	box(x - 0.05, y + 0.72, 0.0, 0.1, 0.06, 0.18, NEGRO)
-	box(x - 0.05, y - 0.06, 0.0, 0.1, 0.06, 0.18, NEGRO)
-	var cols := [0xf4f4f0, 0xc8302a, 0xf4f4f0, 0x2a4f9a]
-	for k in range(12):
-		drum(Vector3(x, y + k * 0.06, 0.14), 0.07, 0.07, 0.06, cols[k % 4], 10)
+## the barber's sign (the user, 3 Dec 2026, with the capture of November 2024: «añade el cartel de Peluquería donde toca»):
+## a blade standing out from the pier at x, its top under the fascia, the barber's red, white and blue stripes down
+## both edges and PELUQUERÍA down a white band between them, on both faces; two iron arms to the wall and a white cap
+func _peluqueria(x: float, g: float) -> void:
+	var y0 := g + 2.05
+	var y1 := g + 3.17
+	var z0 := 0.07
+	var z1 := 0.39
+	var h := y1 - y0
+	box(x - 0.012, y0, z0, 0.024, h, z1 - z0, 0xf4f4f0)
+	box(x - 0.03, y1, z0 - 0.01, 0.06, 0.04, z1 - z0 + 0.02, 0xe8e8e4)
+	box(x - 0.03, y0 - 0.03, z0 - 0.01, 0.06, 0.03, z1 - z0 + 0.02, 0xe8e8e4)
+	for yy: float in [y1 - 0.12, y0 + 0.1]:
+		box(x - 0.012, yy, 0.0, 0.024, 0.024, z0 + 0.01, NEGRO)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _pelu_tex()
+	mat.roughness = 0.6
+	var mid := Vector3(x, (y0 + y1) / 2.0, (z0 + z1) / 2.0)
+	for side: float in [1.0, -1.0]:
+		var q := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(z1 - z0, h)
+		q.mesh = qm
+		q.material_override = mat
+		var bq := Basis(Vector3(0, 0, -side), Vector3.UP, Vector3(side, 0, 0))
+		q.transform = _xf * Transform3D(bq, mid + Vector3(side * 0.0185, 0, 0))
+		add_child(q)
+		var l := _text("PELUQUERÍA", Vector3.ZERO, 40, 0x111214, 0.003)
+		l.double_sided = false
+		var bl := Basis(Vector3(0, -1, 0), Vector3(0, 0, -side), Vector3(side, 0, 0))
+		l.transform = _xf * Transform3D(bl, mid + Vector3(side * 0.023, 0, 0))
+	pelu_signs += 1
+
+## the sign's face: red, white and blue stripes slanting down its two edges, a white band between them, a thin dark rim
+static var _pelu_img: ImageTexture = null
+static func _pelu_tex() -> ImageTexture:
+	if _pelu_img == null:
+		var w := 72
+		var h := 252
+		var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+		var cols := [Color(0.96, 0.96, 0.94), Color(0.8, 0.16, 0.15), Color(0.96, 0.96, 0.94), Color(0.15, 0.3, 0.62)]
+		for y in range(h):
+			for x in range(w):
+				var c: Color = cols[int(floor(float(x + y) / 7.0)) % 4]
+				if x >= 20 and x < w - 20:
+					c = Color(0.97, 0.97, 0.95)
+				if x < 2 or x >= w - 2 or y < 2 or y >= h - 2:
+					c = Color(0.25, 0.25, 0.27)
+				img.set_pixel(x, y, c)
+		img.generate_mipmaps()
+		_pelu_img = ImageTexture.create_from_image(img)
+	return _pelu_img
 
 ## a roller blind part way down inside an opening
 func _persiana(r: Rect2, drop: float, col := BLIND, col_d := BLIND_D) -> void:

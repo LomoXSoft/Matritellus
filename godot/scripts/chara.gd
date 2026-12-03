@@ -65,6 +65,36 @@ var _vel_s := 0.0               # the speed, smoothed (a start from standing is 
 var _push_t := 0.0
 var _brake_t := 0.0
 var _off := randf() * 6.0
+## the figure's own clock, in game time (dt), for the breath, and the rubbed back (the stars of a daze keep _star_t): the wall clock
+## ran them a dozen times too fast in the trailer, recorded far slower than it plays (the user, 3 Dec 2026: «parecía
+## que "botaban" o respiraban fuerte»)
+var _clock := 0.0
+var _star_t := 0.0
+## Fading in and out far off instead of popping (the user, 3 Dec 2026: «Si voy conduciendo en una carretera larga y recta
+## de repente aparecen 10/15 NPCs de la nada en frente mío»): game.gd hides a neighbour past its distance (185 m, 120
+## with fewer people) and they came on whole at that line. Every piece is drawn no further than FADE_BAND short of
+## it, fading out over FADE_BAND (Godot's visibility range, from the camera), so by the line they are already gone and
+## coming nearer they grow in. 0: no cap (in a scene's picture, kept drawn as far as the scene's camera reaches).
+## The pieces the graphics options draw only so far (Parts.thin: eyes 32 m, a head 60, a body 110... times the
+## "Distancia de dibujo") fade too at their own distance, over an eighth of it, instead of popping on 4 m past it.
+const FADE_BAND := 20.0
+var fade_cap := -1.0
+func fade_far(d: float) -> void:
+	if fade_cap == d:
+		return
+	fade_cap = d
+	Parts.retune(vis)                            # (back to the ranges the graphics options give the small pieces)
+	for gi in vis.find_children("*", "GeometryInstance3D", true, false):
+		var gm := gi as GeometryInstance3D
+		var base: float = gm.visibility_range_end if gm.has_meta("far0") else 0.0      # (0: drawn from any distance)
+		var end := base
+		var band := maxf(4.0, base * 0.125)
+		if d > 0.0 and (base == 0.0 or base > d - FADE_BAND):
+			end = maxf(1.0, d - FADE_BAND)
+			band = FADE_BAND
+		gm.visibility_range_end = end
+		gm.visibility_range_end_margin = band if end > 0.0 else 0.0
+		gm.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF if end > 0.0 else GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 var size := 1.0
 var guard := false         # fists up in front of the face (boxing)
 var phone := false         # holding a phone to the ear
@@ -351,6 +381,17 @@ func _hibiscus(ang: float, at_y: float, petal: int, leaf: int) -> void:
 	cm.rotation = Vector3(sl, ang, 0)
 
 ## (re)builds the visible character; safe to call again when the look changes (character creation)
+## A neighbour's figure (game.gd _make_npc sets it before setup): the pieces that never move against the part they are
+## on -- the body and the clothes, the head and what is on it, each foot, the eyes open and the eyes shut -- merged into
+## a mesh or two each (Parts.merge_under). The optimisation pass of 3 Dec 2026 (the user: «Sigue con los vecinos»):
+## ~50 pieces each, all moved every tick. Not yours (the creator and the fitting room change one piece at a time).
+var merge_ok := false
+func _merge_pieces() -> void:
+	var stop: Array = [neck, _fl, _fr, _hl, _hr, _phone, _bat, _carro, _eyes_open, _eyes_closed, _stars]
+	for h in [inner, neck, _fl, _fr, _eyes_open, _eyes_closed]:
+		if h != null:
+			Parts.merge_under(h, stop)
+
 func set_look(o: Dictionary) -> void:
 	look = o
 	if inner != null:
@@ -514,6 +555,8 @@ func set_look(o: Dictionary) -> void:
 	if bool(o.get("carro", false)):
 		_carrito(int(o.get("carro_color", 0xb8202a)), String(o.get("carro_dibujo", "")))
 	Parts.thin(vis)                              # (eyes, buttons and earrings are not drawn from across the square)
+	if merge_ok and not track_layers:            # (after thin: what is drawn alike goes together)
+		_merge_pieces()
 
 ## The Manchegan shopping trolley (the user, 25 Nov 2026: "quiero que lleven un carro de compra manchego los NPCs
 ## ancianos", with a photo): a tartan bag on a metal frame, a black flap over its top, two wheels, the handle in the right
@@ -2824,6 +2867,7 @@ func shove(delta_pos: Vector2) -> bool:
 ## under that part off to be placed again, and a body is fifty pieces (the user's 2K at 30-odd fps, 16 Nov 2026).
 ## `bob`: the little rise and fall of somebody standing about (nobody sees it from more than a few metres off).
 func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
+	_clock += dt
 	var was_c := cos(_walk)
 	var sp := speed if moving else 0.0
 	if run_k > 0.5 and sp < 2.0 and _brake_t <= 0.0:      # pulled up short from a run (not from a stroll)
@@ -2876,7 +2920,7 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 	# Standing, they breathe: a little taller and broader from the feet up, and down again, the soles where they are
 	# (the user, 2 Dec 2026: «solo parece que flotan arriba y abajo (levitando un poco separando los pies del suelo)»;
 	# it was the whole body going up and down 1.5 cm, feet and all)
-	var breath: float = sin(Time.get_ticks_msec() / 420.0 + _off) if bob and not moving else 0.0
+	var breath: float = sin(_clock * 1000.0 / 420.0 + _off) if bob and not moving else 0.0
 	var sq := Vector3(1.0 + squash * 0.04 + breath * 0.007, 1.0 - squash * 0.06 + breath * 0.013, 1.0 + squash * 0.04 + breath * 0.007)
 	if squash < 0.01 and breath == 0.0:
 		sq = Vector3.ONE
@@ -2896,7 +2940,7 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		hr = hand_at
 	if rub_t > 0.0:                    # up again after a fall: a hand to the small of the back, rubbing it
 		rub_t = maxf(0.0, rub_t - dt)
-		hr = Vector3(_hx * 0.5, 0.6 + sin(Time.get_ticks_msec() / 90.0) * 0.06, -0.34)
+		hr = Vector3(_hx * 0.5, 0.6 + sin(_clock * 1000.0 / 90.0) * 0.06, -0.34)
 	if _phone.visible != phone:
 		_phone.visible = phone
 	if punch > 0.0:                    # right hand shoots forward and back
@@ -3157,7 +3201,8 @@ func dazed(on: bool) -> void:
 	_stars.visible = true
 	var head: Vector3 = inner.transform * Vector3(0.0, 1.38, 0.0)
 	_stars.position = Vector3(head.x, head.y + 0.34, head.z)
-	var a0 := Time.get_ticks_msec() / 1000.0 * 4.2
+	_star_t += get_process_delta_time()      # (game time too, its own: lying down there may be no anim())
+	var a0 := _star_t * 4.2
 	for k in range(3):
 		var a := a0 + TAU * k / 3.0
 		(_stars.get_child(k) as Node3D).position = Vector3(cos(a) * 0.36, sin(a * 2.0 + k) * 0.05, sin(a) * 0.36)

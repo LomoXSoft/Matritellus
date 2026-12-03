@@ -682,6 +682,127 @@ func _perfil(label: String) -> void:
 		", ".join(parts.slice(0, 6 if not label.begins_with("as the game is") else 30).map(func(k): return "%s %.2f" % [k, sums[k] / n]))])
 	g.prof = null
 
+## Frames a second with and without one thing, by turns (a second each, eight times over), so that cars coming into
+## the picture and going out of it fall on both alike
+var _ab_cars: Array = []
+var _ab_out: Array = []
+func _ab(label: String, what: String, rounds := 8, both := "") -> void:
+	if both != "":
+		_ab_set(both, true)
+	var a := 0.0
+	var b := 0.0
+	var diffs: Array = []
+	for r in range(rounds):
+		var got := {}
+		for on in ([false, true] if r % 2 == 0 else [true, false]):
+			_ab_set(what, on)
+			await _frames(12)
+			var t0 := Time.get_ticks_usec()
+			var f0 := Engine.get_frames_drawn()
+			while Time.get_ticks_usec() - t0 < 1000000:
+				await get_tree().process_frame
+			got[on] = (Engine.get_frames_drawn() - f0) / ((Time.get_ticks_usec() - t0) / 1e6)
+		_ab_set(what, false)
+		a += got[false]
+		b += got[true]
+		diffs.append(got[true] - got[false])
+	a /= rounds
+	b /= rounds
+	var mean := b - a
+	var sd := 0.0
+	for d in diffs:
+		sd += (d - mean) * (d - mean)
+	sd = sqrt(sd / maxf(1.0, rounds - 1)) / sqrt(rounds)
+	if both != "":
+		_ab_set(both, false)
+	print("perfil ab: %-46s %6.1f -> %6.1f fps  (%+5.1f +- %.1f)" % [label, a, b, mean, sd])
+
+func _ab_set(what: String, on: bool) -> void:
+	if on:                                      # (traffic puts cars away and brings others: the ones there now)
+		_ab_cars.clear()
+		for e in g.traffic.list:
+			if is_instance_valid(e["car"]) and (what != "rail_ccd" and what != "rail_wheels" and what != "rail_shapes" or e.has("rail")):
+				_ab_cars.append(e["car"])
+	_ab_cars = _ab_cars.filter(func(x): return is_instance_valid(x))
+	match what:
+		"rail_ccd":
+			for cc in _ab_cars:
+				cc.continuous_cd = not on
+		"rail_shapes":
+			for cc in _ab_cars:
+				for cs in cc.find_children("*", "CollisionShape3D", false, false):
+					cs.disabled = on
+		"rail_layer":
+			for cc in _ab_cars:
+				cc.collision_layer = 0 if on else 2
+				cc.collision_mask = 0 if on else (1 | 2 | 8 | 32)
+		"no_tick":
+			g.traffic.probe_no_tick = on
+		"rail_still":
+			g.traffic.probe_rail_still = on
+		"pieces":
+			for cc in _ab_cars:
+				if not (cc.riders[0] as Dictionary).is_empty():
+					cc.seat(cc.riders[0], 0, not on)
+		"npc_pieces":
+			for nb in g.npcs:
+				if nb != g.player and is_instance_valid(nb) and nb.merge_ok == on:
+					nb.merge_ok = not on
+					nb.set_look(nb.look)
+					nb.fade_cap = -1.0
+		"npc_interp":
+			for nb in g.npcs:
+				if nb != g.player and is_instance_valid(nb):
+					nb.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if on else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+		"gone":
+			g.traffic.probe_no_tick = on
+			for cc in _ab_cars:
+				cc.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+				cc.visible = not on
+		"hidden":
+			for cc in _ab_cars:
+				cc.visible = not on
+		"interp":
+			for cc in _ab_cars:
+				cc.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if on else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+		"interp_all":
+			get_tree().physics_interpolation = not on
+		"drivers", "bottles", "rail_wheels":
+			if on and _ab_out.is_empty():
+				for cc in _ab_cars:
+					var nodes: Array = cc._rider_nodes if what == "drivers" else (cc.wheels if what == "rail_wheels" else ([cc.bottles[0].get_parent()] if not cc.bottles.is_empty() else []))
+					for rn in nodes:
+						if rn != null and is_instance_valid(rn) and rn.get_parent() != null:
+							_ab_out.append([rn, rn.get_parent()])
+							rn.get_parent().remove_child(rn)
+			elif not on:
+				for o in _ab_out:
+					if is_instance_valid(o[0]) and o[0].get_parent() == null and is_instance_valid(o[1]):
+						o[1].add_child(o[0])
+				_ab_out.clear()
+
+func _coches_ab() -> void:
+	_ab_cars.clear()
+	for e in g.traffic.list:
+		if is_instance_valid(e["car"]):
+			_ab_cars.append(e["car"])
+	var in_rider := 0
+	var in_model := 0
+	var all := 0
+	for cc in _ab_cars:
+		all += cc.find_children("*", "VisualInstance3D", true, false).size()
+		if cc.model != null:
+			in_model += cc.model.find_children("*", "VisualInstance3D", true, false).size()
+		for rn in cc._rider_nodes:
+			if rn != null:
+				in_rider += rn.find_children("*", "VisualInstance3D", true, false).size()
+	print("perfil ab: %d cars in traffic: %d things drawn in them, %d of them their drivers, %d their bodywork" % [_ab_cars.size(), all, in_rider, in_model])
+	await _ab("their drivers in pieces, as before 3 Dec", "pieces", 16)
+	await _ab("their drivers taken out", "drivers", 8)
+	await _ab("along their lane, not moved", "rail_still")
+	await _ab("traffic cars not drawn", "hidden")
+	await _ab("traffic cars gone altogether (no tick, out of it all)", "gone")
+
 ## The user, 17 Nov 2026 (on a Steam Machine): "te pones en cualquier punto del pueblo y mueves las cámara 360°: habrá
 ## zonas con muchos fps pero otras caerán a los 30 y pocos". At spots across the town, sixteen ways round, each
 ## timed: frames a second, the GPU's and the render CPU's time, draw calls, triangles, objects. Then the worst way
@@ -7857,8 +7978,9 @@ func _real_salvador_checks() -> void:
 	var n_bays: int = rs.bays
 	var n_gr: int = rs.grilles
 	var n_shops: int = rs.shops
+	var n_pelu: int = rs.pelu_signs
 	var fits: bool = rs.fits
-	_check(n_pieces > 300 and n_win == 13 and n_bays == 1 and n_gr == 4 and n_shops == 2 and handed and fits, "the brick corner of the Salvador is built by hand (%d pieces: %d windows above, %d bay, %d folding grilles, %d businesses; casas_calles.gd hands it over: %s; the outline still has the four corners of its fronts: %s)" % [n_pieces, n_win, n_bays, n_gr, n_shops, str(handed), str(fits)])
+	_check(n_pieces > 300 and n_win == 13 and n_bays == 1 and n_gr == 4 and n_shops == 2 and n_pelu == 1 and handed and fits, "the brick corner of the Salvador is built by hand (%d pieces: %d windows above, %d bay, %d folding grilles, %d businesses, %d PELUQUERÍA sign; casas_calles.gd hands it over: %s; the outline still has the four corners of its fronts: %s)" % [n_pieces, n_win, n_bays, n_gr, n_shops, n_pelu, str(handed), str(fits)])
 	var grs: Array = rs.grounds
 	var slope := ""
 	var lo := 9.0
@@ -8583,6 +8705,136 @@ func _salvlabor_checks() -> void:
 	var notch := (Vector2(-25.54, 24.63) + Vector2(-19.89, 21.10) + Vector2(-27.14, 19.21)) / 3.0
 	var room: float = MapData.room_at(notch)
 	_check(told and room < 2.0, "the map knows the whole plot is shut (the notch of its outline included): %s; the notch's middle %.2f m from a wall" % [str(told), room])
+
+## The corner block of the Calle del Salvador and the Calle de Cervantes, south side, cervantes_2 (salv_cervantes.gd; the
+## pedestrian stretch, the user: «La idea es hacer a mano toda la zona peatonal»): built by hand, its three fronts shut to
+## walkers, the insurance office's and the clothes shop's hours with their shutters.
+func _salvcervantes_checks() -> void:
+	var st = g.world.get("salv_cervantes")
+	if st == null:
+		print("  the corner block of the Salvador and the Cervantes: not in this map")
+		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("cervantes_2", [])
+	var handed: bool = line is Array and line.size() >= 1 and String(line[0]) == "obra"
+	var n: int = st.pieces
+	var o: int = st.openings
+	_check(n > 300 and o == 28 and int(st.balconies) == 6 and int(st.bays) == 2 and int(st.mannequins) == 3 and handed and st.fits, "the corner block of the Salvador and the Cervantes is built by hand (%d pieces, %d openings of 28, %d balconies of 6, %d glazed bays of 2, %d mannequins of 3; casas_calles.gd hands it over: %s; the map's ring as expected: %s)" % [n, o, int(st.balconies), int(st.bays), int(st.mannequins), str(handed), str(st.fits)])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var all_ok := true
+	var said := ""
+	for k in ["cervantes", "seguros", "salvador"]:
+		if not st.faces.has(k):
+			all_ok = false
+			said += " %s: none" % k
+			continue
+		var m: Vector2 = st.faces[k][0]
+		var ov: Vector2 = st.faces[k][1]
+		var y: float = MapData.height(m + ov * 0.5) + 1.5
+		var a := Vector3(m.x + ov.x * 2.0, y, m.y + ov.y * 2.0)
+		var b := Vector3(m.x - ov.x * 1.0, y, m.y - ov.y * 1.0)
+		var hit := not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b)).is_empty()
+		said += " %s: %s (out %.2f,%.2f)" % [k, "shut" if hit else "OPEN", ov.x, ov.y]
+		if not hit:
+			all_ok = false
+	var feet_ok := true
+	var feet := ""
+	for f in st.feet:
+		feet += " %.2f" % float(f)
+		if float(f) < -0.02 or float(f) > 0.3:
+			feet_ok = false
+	_check(all_ok and feet_ok and st.faces.has("salvador") and (st.faces["salvador"][1] as Vector2).y < -0.9, "a walker cannot go into it from any street:%s; its doors' feet over the street:%s" % [said, feet])
+	var hours_ok: bool = st.open_at(0, 11.0) and not st.open_at(0, 15.0) and not st.open_at(6, 11.0) and st.open_at(5, 11.0) and st.open_at(0, 10.0, "seguros") and st.open_at(1, 17.0, "seguros") and not st.open_at(4, 17.0, "seguros") and not st.open_at(5, 10.0, "seguros")
+	st.set_open(false)
+	st.set_open(false, "seguros")
+	var shut_ok: bool = st._shut.visible and st._shut2.visible
+	st.set_open(true)
+	st.set_open(true, "seguros")
+	shut_ok = shut_ok and not st._shut.visible and not st._shut2.visible and int(st.shutters) == 2
+	_check(hours_ok and shut_ok, "the clothes shop and «Seguros Santamaría» keep their hours (%s) and their shutters come down when they shut (%s)" % [str(hours_ok), str(shut_ok)])
+
+## The brick between the Calle del Salvador and the parish church, with the three stone posts at the passage's mouth
+## (salv_atrio.gd; the user, 3 December 2026: «me faltan los tres monolitos de piedra ... y el suelo empedrado»).
+func _salvatrio_checks() -> void:
+	var st = g.world.get("salv_atrio")
+	if st == null:
+		print("  the brick by the parish church: not in this map")
+		return
+	_check(st.fits and st.paved > 200.0 and st.paved < 320.0 and st.stones.size() == 3, "the brick by the parish church is laid (%.1f m², the church, the street and the block where they should be: %s; %d posts of 3)" % [st.paved, str(st.fits), st.stones.size()])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var said := ""
+	var all_ok := true
+	for k in range(st.stones.size()):
+		var at: Vector2 = st.stones[k]
+		var y: float = MapData.height(at) + (0.8 if k == 1 else 0.2)
+		var hit := not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x - 1.0, y, at.y), Vector3(at.x + 1.0, y, at.y))).is_empty()
+		var street := MapData.road_edge_dist(at)
+		said += " %d: %s, %.1f m from a street;" % [k, "solid" if hit else "NOT SOLID", street]
+		if not hit or street < 0.5:
+			all_ok = false
+	var gap := 99.0
+	for k in range(st.stones.size() - 1):
+		gap = minf(gap, (st.stones[k] as Vector2).distance_to(st.stones[k + 1]) - 0.34)
+	_check(all_ok and gap >= 0.6, "the three posts stand, solid, out of the street, with room to walk between them (%.2f m):%s" % [gap, said])
+	var sy: float = MapData.height(st.sign_at) + 1.2
+	var post := not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(st.sign_at.x - 0.5, sy, st.sign_at.y), Vector3(st.sign_at.x + 0.5, sy, st.sign_at.y))).is_empty()
+	var props_in := 0
+	for p: Vector2 in st.pots:
+		for e in g.world.extra_props:
+			if String(e[0]) == "maceton" and (e[1] as Vector2).distance_to(p) < 0.01:
+				props_in += 1
+	_check(st.bays == 2 and post and st.pots.size() == 3 and props_in == 3 and MapData.road_edge_dist(st.sign_at) > 0.5, "the two bays for the disabled are painted (%d), their sign stands solid (%s, %.1f m from a street), the three planters are the street's (%d of %d among world.extra_props)" % [st.bays, str(post), MapData.road_edge_dist(st.sign_at), props_in, st.pots.size()])
+	var hut := Vector2(10.3, 33.2)       # (where the generic hut the bake drew stood: Texturas took it out, 3 Dec 2026)
+	var inside := false
+	for ring in MapData.outlines:
+		if Geometry2D.is_point_in_polygon(hut, ring):
+			inside = true
+	_check(not inside and MapData.room_at(hut) > 2.0, "no second hut by the sacristy: the brick's middle is in no outline, %.2f m from a wall" % MapData.room_at(hut))
+	var saf := false
+	for f in g.flowers:
+		if String(f.get("id", "")) == "salv_atrio" and bool(f.get("hidden", false)) and (f["p"] as Vector2).distance_to(st.saffron_spot) < 0.01:
+			saf = true
+	_check(saf and (st.saffron_spot as Vector2).distance_to(st.stones[0]) < 0.01, "its hidden saffron is on top of the low post on the block's side: %s" % str(saf))
+
+## The old stone building of the Calle de los Arcos, arcos_53, arcos_133a and arcos_133b (arcos_piedra.gd; the user, 3 December
+## 2026: «Edificio de piedra y ahora volvemos»): built by hand, shut on its faces, its pavement out to the asphalt as drawn.
+func _arcospiedra_checks() -> void:
+	var st = g.world.get("arcos_piedra")
+	if st == null:
+		print("  the stone building of the Arcos: not in this map")
+		return
+	var hs = preload("res://scripts/casas_calles.gd").HOUSES
+	var handed := true
+	for id in ["arcos_53", "arcos_133a", "arcos_133b"]:
+		var line = hs.get(id, [])
+		if not (line is Array and line.size() == 1 and String(line[0]) == "obra"):
+			handed = false
+	_check(st.fits and handed and int(st.openings) == 21 and int(st.pieces) > 500, "the stone building of the Arcos is built by hand (%d pieces, %d openings of 21; casas_calles.gd hands its three plots over: %s; the map's rings as expected: %s; cornices %.2f and %.2f m over its ground)" % [int(st.pieces), int(st.openings), str(handed), str(st.fits), float(st.EAVE_A), float(st.EAVE_B)])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var all_ok := true
+	var said := ""
+	for k in ["arcos", "gris", "plaza", "este", "fleming", "este53"]:
+		if not st.faces.has(k):
+			all_ok = false
+			said += " %s: none" % k
+			continue
+		var m: Vector2 = st.faces[k][0]
+		var ov: Vector2 = st.faces[k][1]
+		var y: float = float(st.ground(m.x + ov.x * 0.5, m.y + ov.y * 0.5)) + 1.5
+		var a: Vector3 = st.to_global(Vector3(m.x + ov.x * 2.0, y, m.y + ov.y * 2.0))
+		var b: Vector3 = st.to_global(Vector3(m.x - ov.x * 1.0, y, m.y - ov.y * 1.0))
+		var hit := not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b)).is_empty()
+		said += " %s: %s" % [k, "shut" if hit else "OPEN"]
+		if not hit:
+			all_ok = false
+	_check(all_ok, "a walker cannot go into it from the Arcos, the square, Fleming or the east:%s" % said)
+	var worst := 99.0
+	for kb: Vector2 in st.kerbs:
+		var d: float = MapData.road_edge_dist(kb)
+		if MapData.road_hit != null:
+			d += MapData.road_hit.hw - MapData.fitted_hw(MapData.road_hit)
+		worst = minf(worst, d)
+	_check(int(st.banner_lines) == 2 and String(preload("res://scripts/pancarta.gd").linea(0)) != "", "the pipe frame holds the fair banner, its two lines the banners' own (%d)" % int(st.banner_lines))
+	_check(float(st.paved) > 30.0 and worst > -0.1, "its pavement on the Arcos and Fleming is laid (%.1f m of front) out to the asphalt as drawn, never over it (the kerb's outer edge at worst %.2f m from it)" % [float(st.paved), worst])
 
 ## The water tower south-west of the town ("la torre del depósito del agua": torreagua.gd; the user, 29 November 2026):
 ## built by hand at its real place, past the map's south edge as the Osborne bull; it stands on the plain there and is solid.
@@ -16966,6 +17218,273 @@ func _respira_checks() -> void:
 
 ## Neighbours against walls and furniture (the user, 3 Dec 2026: «lo vecinos clippean mucho en objetos y si se acercan a
 ## fachadas»): a ball round the head, the furniture in their mask, and nobody far off walking into the houses.
+## A picture of what is in a world of its own: a SubViewport with the sky, a sun and a camera
+func _own_world(sz := Vector2i(480, 360)) -> Array:
+	var vp := SubViewport.new()
+	vp.size = sz
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color(0.55, 0.7, 0.85)
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.6, 0.6, 0.6)
+	vp.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.9, 0.7, 0.0)
+	sun.shadow_enabled = true
+	vp.add_child(sun)
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	vp.add_child(cam)
+	cam.current = true
+	return [vp, cam]
+
+## how many pixels of two pictures differ (by more than 0.04 in a channel), and the worst difference
+func _img_diff(a: Image, b: Image) -> Array:
+	var off := 0
+	var worst := 0.0
+	for y in range(a.get_height()):
+		for x in range(a.get_width()):
+			var p: Color = a.get_pixel(x, y)
+			var q: Color = b.get_pixel(x, y)
+			var d: float = maxf(absf(p.r - q.r), maxf(absf(p.g - q.g), absf(p.b - q.b)))
+			worst = maxf(worst, d)
+			if d > 0.04:
+				off += 1
+	return [off, worst]
+
+## The neighbours' pieces merged into a mesh or two for each part that moves (chara.gd _merge_pieces, the user: «Sigue
+## con los vecinos»): every neighbour in the town has them so, and each of a dozen looks from the town -- hats,
+## glasses, trolleys, cigarettes, kerchiefs, shawls -- is drawn in pieces and merged, whole and close to the face, eyes
+## open and shut, and the pictures compared pixel by pixel.
+func _vecinos_malla_checks() -> void:
+	var all := 0
+	var merged := 0
+	var pcs := 0
+	var looks: Array = []
+	var seen := {}
+	for n in g.npcs:
+		if n == g.player or not is_instance_valid(n):
+			continue
+		all += 1
+		if n.vis.find_child("merged", true, false) != null:
+			merged += 1
+		pcs += n.vis.find_children("*", "VisualInstance3D", true, false).size()
+		var lk: Dictionary = n.look_data if n.look_data is Dictionary else {}
+		var tag := "%s|%s|%s|%s|%s|%s" % [lk.get("hat", ""), int(lk.get("glasses", 0)) > 0, lk.get("carro", false), lk.get("smoke", false), int(lk.get("panuelo", 0)), int(lk.get("top", 0))]
+		if lk.has("shirt") and not seen.has(tag) and looks.size() < 12:
+			seen[tag] = true
+			looks.append(lk)
+	var pu: Dictionary = preload("res://scripts/parts.gd").probe_us
+	print("vecinos-malla: merging the town's neighbours, ms: walk %.0f, add %.0f, build %.0f" % [pu.get("walk", 0) / 1000.0, pu.get("add", 0) / 1000.0, pu.get("build", 0) / 1000.0])
+	_check(all > 0 and merged >= all - 2, "the neighbours have their pieces merged: %d of %d, %.1f pieces each" % [merged, all, float(pcs) / maxf(1.0, all)])
+	var w: Array = _own_world()
+	var vp: SubViewport = w[0]
+	var cam: Camera3D = w[1]
+	var Ch = preload("res://scripts/chara.gd")
+	var k := 0
+	for lk in looks:
+		var shots: Array = [[], []]
+		var counts: Array = [0, 0]
+		var us: Array = [0, 0]
+		for m in [0, 1]:
+			var c = Ch.new()
+			c.merge_ok = m == 1
+			vp.add_child(c)
+			var t0 := Time.get_ticks_usec()
+			c.setup(lk)
+			us[m] = Time.get_ticks_usec() - t0
+			await _frames(6)
+			counts[m] = c.vis.find_children("*", "VisualInstance3D", true, false).size()
+			for pz in c.find_children("*", "CPUParticles3D", true, false):
+				pz.visible = false              # (a cigarette's smoke is not the same from one frame to the next)
+			var sz: float = c.size
+			for view in [[Vector3(1.4, 1.3, 3.4), Vector3(0, 0.9, 0)], [Vector3(0.5, 1.45, 1.25), Vector3(0, 1.35, 0)]]:
+				for shut in [0.0, 1.0]:
+					c.set_blink(shut)
+					cam.global_position = (view[0] as Vector3) * sz
+					cam.look_at((view[1] as Vector3) * sz, Vector3.UP)
+					await _frames(6)
+					shots[m].append(vp.get_texture().get_image())
+			c.queue_free()
+			await _frames(2)
+		var off := 0
+		var worst := 0.0
+		for s in range(shots[0].size()):
+			var d: Array = _img_diff(shots[0][s], shots[1][s])
+			off = maxi(off, d[0])
+			worst = maxf(worst, d[1])
+			if d[0] > 30:
+				shots[0][s].save_png(ProjectSettings.globalize_path("res://") + "../logs/vecinos_malla_%d_%d_antes.png" % [k, s])
+				shots[1][s].save_png(ProjectSettings.globalize_path("res://") + "../logs/vecinos_malla_%d_%d_despues.png" % [k, s])
+		_check(off <= 30, "look %d (hat %s, top %d%s%s): merged %d pieces, were %d (%.1f ms to make, %.1f in pieces): at worst %d pixels of %d differ (%.2f)" % [k, lk.get("hat", "-"), int(lk.get("top", 0)), ", trolley" if lk.get("carro", false) else "", ", smoking" if lk.get("smoke", false) else "", counts[1], counts[0], us[1] / 1000.0, us[0] / 1000.0, off, 480 * 360, worst])
+		k += 1
+	vp.queue_free()
+
+## A driver in traffic as one mesh (Parts.merge_under) looks just as the one of ~55 pieces did: each make drawn in a
+## world of its own, the same person in the seat both ways, the two pictures compared pixel by pixel.
+func _conductor_checks() -> void:
+	for k in range(90):
+		if g.traffic.list.size() >= 4:
+			break
+		await _frames(10)
+	var flat := 0
+	var pieces := 0
+	var cars := 0
+	for e in g.traffic.list:
+		var c = e["car"]
+		if not is_instance_valid(c) or c._rider_nodes[0] == null:
+			continue
+		cars += 1
+		if c._rider_nodes[0].find_child("merged", true, false) != null:
+			flat += 1
+		pieces = maxi(pieces, c._rider_nodes[0].find_children("*", "VisualInstance3D", true, false).size())
+	_check(cars > 0 and flat == cars and pieces <= 12, "the drivers in traffic are a few meshes each (one for each way of being drawn, as far off): %d of %d, at most %d pieces" % [flat, cars, pieces])
+	var vp := SubViewport.new()
+	vp.size = Vector2i(480, 360)
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color(0.55, 0.7, 0.85)
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color(0.6, 0.6, 0.6)
+	vp.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.9, 0.7, 0.0)
+	sun.shadow_enabled = true
+	vp.add_child(sun)
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	vp.add_child(cam)
+	cam.current = true
+	for kind in ["z15", "panda", "cuatrolatas", "tractor", "julietta", "tricornio"]:
+		var c = CarS.new()
+		vp.add_child(c)
+		c.setup(kind, 0, Vector2.ZERO, 0.0)
+		c.freeze = true
+		var o: Dictionary = g.officer_look(kind) if kind == "tricornio" else g.driver_look()
+		var tp := Time.get_ticks_usec()
+		c.seat(o)
+		var us_plain := Time.get_ticks_usec() - tp
+		var rn: Node3D = c._rider_nodes[0]
+		for pz in c.find_children("*", "CPUParticles3D", true, false):
+			pz.visible = false             # (a cigarette's smoke is not the same from one frame to the next)
+		var head: Vector3 = rn.global_position + c.global_transform.basis.y * 1.1
+		cam.global_position = head + c.global_transform.basis * Vector3(-2.4, 0.9, 2.2)
+		cam.look_at(head - c.global_transform.basis.y * 0.25, Vector3.UP)
+		await _frames(4)
+		var before: Image = vp.get_texture().get_image()
+		var n0: int = rn.find_children("*", "VisualInstance3D", true, false).size()
+		var t0 := Time.get_ticks_usec()
+		c.seat(o, 0, true)
+		var us := Time.get_ticks_usec() - t0
+		var n1: int = c._rider_nodes[0].find_children("*", "VisualInstance3D", true, false).size()
+		for pz in c.find_children("*", "CPUParticles3D", true, false):
+			pz.visible = false
+		await _frames(4)
+		var after: Image = vp.get_texture().get_image()
+		var off := 0
+		var worst := 0.0
+		for y in range(after.get_height()):
+			for x in range(after.get_width()):
+				var a: Color = before.get_pixel(x, y)
+				var b: Color = after.get_pixel(x, y)
+				var d: float = maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b)))
+				worst = maxf(worst, d)
+				if d > 0.04:
+					off += 1
+		before.save_png(ProjectSettings.globalize_path("res://") + "../logs/conductor_%s_antes.png" % kind)
+		after.save_png(ProjectSettings.globalize_path("res://") + "../logs/conductor_%s_despues.png" % kind)
+		_check(off <= 30, "%s: the driver as one mesh (%d pieces, were %d; %.1f ms to make, %.1f as pieces) looks the same: %d pixels of %d differ (worst %.2f)" % [kind, n1, n0, us / 1000.0, us_plain / 1000.0, off, after.get_width() * after.get_height(), worst])
+		c.queue_free()
+		await _frames(2)
+	vp.queue_free()
+
+## the biggest mesh of a figure (the body) and its smallest
+func _fade_pieces(n) -> Array:
+	var big: GeometryInstance3D = null
+	var small: GeometryInstance3D = null
+	var bs := -1.0
+	var ss := 1e9
+	for mi in n.vis.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).mesh == null:
+			continue
+		var sz: float = ((mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()).size.length()      # (unit pieces, scaled)
+		if sz > bs:
+			bs = sz
+			big = mi
+		if sz < ss:
+			ss = sz
+			small = mi
+	return [big, small]
+
+## the user, 3 Dec 2026: «Si voy conduciendo en una carretera larga y recta de repente aparecen 10/15 NPCs de la nada
+## en frente mío» -- they fade in short of the line where they are hidden (chara.gd fade_far)
+func _desvanece_checks() -> void:
+	var hide: float = sqrt(g.npc_hide_d2)
+	var capped := 0
+	var shown := 0
+	for n in g.npcs:
+		if n.away:
+			continue
+		shown += 1
+		if is_equal_approx(n.fade_cap, hide):
+			capped += 1
+	_check(capped >= shown - 2, "the neighbours fade out short of where they are hidden (%.0f m): %d of %d" % [hide, capped, shown])
+	var n = null
+	for c in g.npcs:
+		if not c.away and c.id == "" and is_equal_approx(c.fade_cap, hide) and c.p.distance_to(g.player.p) > 8.0:
+			n = c
+			break
+	if n == null:
+		_check(false, "an anonymous neighbour to look at")
+		return
+	var pcs: Array = _fade_pieces(n)
+	var body: GeometryInstance3D = pcs[0]
+	var tiny: GeometryInstance3D = pcs[1]
+	_check(body.visibility_range_end > 0.0 and body.visibility_range_end <= hide - n.FADE_BAND + 0.01 and body.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF and body.visibility_range_end_margin > 1.0,
+			"the body is drawn to %.0f m and fades out over %.0f m after that (it was drawn whole up to %.0f m and popped on)" % [body.visibility_range_end, body.visibility_range_end_margin, hide])
+	_check(tiny.visibility_range_end > 0.0 and tiny.visibility_range_end < hide - n.FADE_BAND and tiny.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF and tiny.visibility_range_end_margin >= 4.0,
+			"the smallest piece keeps its own shorter distance (%.0f m) and fades there too, over %.0f m" % [tiny.visibility_range_end, tiny.visibility_range_end_margin])
+	# in a scene's picture (a side mission's scene, the neighbour in front of its camera) there is no cap: the scene's
+	# camera reaches far
+	var was_at: Vector2 = n.p
+	var cf: Vector3 = -g.cam.global_transform.basis.z
+	g.cine_lock = true
+	var spot := Vector2(g.cam.global_position.x, g.cam.global_position.z) + Vector2(cf.x, cf.z).normalized() * 12.0
+	for dd in range(8, 60, 2):                  # (the nearest spot ahead the camera sees at a figure's height)
+		var s2 := Vector2(g.cam.global_position.x, g.cam.global_position.z) + Vector2(cf.x, cf.z).normalized() * float(dd)
+		if g.cam.is_position_in_frustum(Vector3(s2.x, MapData.height(s2) + 1.0, s2.y)) and s2.distance_to(g.player.p) > 6.0:
+			spot = s2
+			break
+	for k in range(6):
+		n.p = spot
+		await _frames(1)
+	var body_scene: float = body.visibility_range_end
+	var ec: Camera3D = get_viewport().get_camera_3d()
+	print("  ..    scene: cam is g.cam %s, in frustum %s, scene_cast %d, far_skip %s, d to eye %.1f" % [str(ec == g.cam), str(ec.is_position_in_frustum(Vector3(n.p.x, MapData.height(n.p) + 1.0, n.p.y))), g.scene_cast, str(n.far_skip), n.p.distance_to(MapData.sunk_eye)])
+	_check(n.fade_cap == 0.0 and (body_scene == 0.0 or body.has_meta("far0")), "in a scene they are drawn as far as the scene's camera reaches (cap %.0f, body to %.0f m)" % [n.fade_cap, body_scene])
+	g.cine_lock = false
+	n.p = was_at
+	await _frames(12)
+	_check(is_equal_approx(n.fade_cap, hide), "and out of it they fade far off again (cap %.0f)" % n.fade_cap)
+	# fewer people (Muy baja): hidden sooner, faded sooner
+	var keep: int = int(Settings.data.get("gente", 1))
+	Settings.data["gente"] = 0
+	g.apply_graphics()
+	await _frames(12)
+	_check(is_equal_approx(n.fade_cap, sqrt(g.npc_hide_d2)) and absf(sqrt(g.npc_hide_d2) - 120.0) < 0.5 and body.visibility_range_end > 0.0 and body.visibility_range_end <= 120.0 - n.FADE_BAND + 0.01,
+			"with fewer people far off they fade short of 120 m (cap %.0f, body to %.0f m)" % [n.fade_cap, body.visibility_range_end])
+	Settings.data["gente"] = keep
+	g.apply_graphics()
+	await _frames(12)
+
 func _choques_checks() -> void:
 	if g.in_car != null:
 		g.in_car.set_speed(Vector2.ZERO)
@@ -27931,8 +28450,69 @@ func _run() -> void:
 			get_tree().quit(0)
 			return
 		if OS.get_cmdline_user_args().has("--motor"):      # (--perfil --motor: the engine's own work, what the game's tick costs it; 30 Nov 2026)
+			# every other script's own _process / _physics_process, called by hand twenty times with no time passing: what
+			# each costs a frame (3 Dec 2026, the optimisation pass), grouped by script
+			var by_script := {}
+			var own_skip := {g: true, g.hud: true, self: true}
+			for nd in get_tree().root.find_children("*", "", true, false):
+				var sc = nd.get_script()
+				if sc == null or own_skip.has(nd):
+					continue
+				var fns: Array = []
+				if nd.is_processing() and nd.has_method("_process"):
+					fns.append("_process")
+				if nd.is_physics_processing() and nd.has_method("_physics_process"):
+					fns.append("_physics_process")
+				if fns.is_empty():
+					continue
+				var t0 := Time.get_ticks_usec()
+				for k in range(20):
+					for fn in fns:
+						nd.call(fn, 0.0)
+				var us := (Time.get_ticks_usec() - t0) / 20.0
+				var key: String = "%s %s" % [String(sc.resource_path).get_file(), "+".join(fns)]
+				var cur: Array = by_script.get(key, [0, 0.0])
+				by_script[key] = [cur[0] + 1, cur[1] + us]
+			var rows: Array = []
+			for key in by_script:
+				rows.append([key, by_script[key][0], by_script[key][1]])
+			rows.sort_custom(func(a, b): return a[2] > b[2])
+			var total := 0.0
+			for r in rows:
+				total += r[2]
+			print("perfil: other scripts' own process, %.0f us a frame in all (%d scripts):" % [total, rows.size()])
+			for r in rows.slice(0, 30):
+				print("perfil:    %7.1f us  %3d x %s" % [r[2], r[1], r[0]])
+			g.traffic.probe_on = true
+			for lean in [true, false, true]:
+				g.traffic.lean = lean
+				g.traffic.probe_us = {}
+				await _frames(180)
+				var pu: Dictionary = g.traffic.probe_us
+				var tks: float = maxf(1.0, float(pu.get("ticks", 1.0)))
+				print("perfil: traffic tick%s, us a tick: gather %.0f, index %.0f, rail cars %.0f, cars driven %.0f (%d ticks, %d in traffic, %d along their lane)" % [" (lean)" if lean else " (as before 3 Dec)", float(pu.get("gather", 0.0)) / tks, float(pu.get("index", 0.0)) / tks, float(pu.get("rail cars", 0.0)) / tks, float(pu.get("cars driven", 0.0)) / tks, tks, g.traffic.list.size(), g.traffic.on_rails()])
+			if OS.get_cmdline_user_args().has("--solo-scripts"):
+				get_tree().quit(0)
+				return
+			if OS.get_cmdline_user_args().has("--vecinos-ab"):     # (3 Dec 2026: the neighbours' pieces merged or not, by turns)
+				await _ab("neighbours in pieces, as before 3 Dec", "npc_pieces", 12)
+				await _ab("neighbours not interpolated", "npc_interp", 8)
+				get_tree().quit(0)
+				return
+			if OS.get_cmdline_user_args().has("--coches"):     # (3 Dec 2026: what the cars in traffic cost, each thing by turns)
+				await _coches_ab()
+				get_tree().quit(0)
+				return
 			for rep in range(2):
 				await _perfil("as the game is (%d)" % rep)
+				g.traffic.lean = false
+				await _perfil("traffic's tick as before 3 Dec (%d)" % rep)
+				g.traffic.lean = true
+				g.lean_npcs = false
+				for nb in g.npcs:
+					nb.far_skip = false
+				await _perfil("neighbours' tick as before 3 Dec (%d)" % rep)
+				g.lean_npcs = true
 				get_tree().physics_interpolation = false
 				await _perfil("no physics interpolation (%d)" % rep)
 				get_tree().physics_interpolation = true
@@ -27959,6 +28539,80 @@ func _run() -> void:
 				await _perfil("neighbours past 30 m not moved (%d)" % rep)
 				g.npc_hide_d2 = keep_hide
 				g.npc_far_d2 = keep_far
+				g.probe_far_still = true
+				await _perfil("far neighbours' steps worked out, not taken (%d)" % rep)
+				g.probe_far_still = false
+				g.traffic.probe_rail_still = true
+				await _perfil("cars along their lane worked out, not moved (%d)" % rep)
+				g.traffic.probe_rail_still = false
+				g.traffic.probe_no_tick = true
+				await _perfil("traffic's tick skipped, cars left (%d)" % rep)
+				g.traffic.probe_no_tick = false
+				# what each car in traffic costs by being there (3 Dec 2026: without the ten of them the Plaza ran 90 -> 133 fps
+				# though their tick was by then 0.1 ms)
+				var tcars: Array = []
+				for e in g.traffic.list:
+					if is_instance_valid(e["car"]):
+						tcars.append(e["car"])
+				for cc in tcars:
+					cc.visible = false
+				await _perfil("traffic cars not drawn (%d of them) (%d)" % [tcars.size(), rep])
+				for cc in tcars:
+					cc.visible = true
+				var outs: Array = []
+				for cc in tcars:
+					for rn in cc._rider_nodes:
+						if rn != null and is_instance_valid(rn) and rn.get_parent() != null:
+							outs.append([rn, rn.get_parent()])
+							rn.get_parent().remove_child(rn)
+				await _perfil("their drivers taken out (%d) (%d)" % [outs.size(), rep])
+				for o in outs:
+					o[1].add_child(o[0])
+				var pts: Array = []
+				for cc in tcars:
+					for pp2 in cc.find_children("*", "CPUParticles3D", true, false):
+						pts.append([pp2, pp2.emitting, pp2.visible])
+						pp2.emitting = false
+						pp2.visible = false
+				await _perfil("their smoke particles off (%d, %d of them emitting) (%d)" % [pts.size(), pts.filter(func(x): return x[1]).size(), rep])
+				for x in pts:
+					x[0].emitting = x[1]
+					x[0].visible = x[2]
+				var shapes: Array = []
+				for cc in tcars:
+					for cs in cc.find_children("*", "CollisionShape3D", true, false):
+						if not cs.disabled:
+							shapes.append(cs)
+							cs.disabled = true
+				await _perfil("their collision shapes off (%d) (%d)" % [shapes.size(), rep])
+				for cs in shapes:
+					cs.disabled = false
+				var ckinds := {}
+				for cc in tcars:
+					for nd in cc.find_children("*", "", true, false):
+						ckinds[nd.get_class()] = int(ckinds.get(nd.get_class(), 0)) + 1
+				if rep == 0:
+					print("perfil: what the cars in traffic are made of: ", ckinds)
+				var stopped: Array = []          # (every other script's own _process / _physics_process: the hand-built places, lights...)
+				var skip := {g: true, g.hud: true, g.player: true}
+				if _probes is Node:
+					skip[_probes] = true          # (the meter itself)
+				for nb in g.npcs:
+					skip[nb] = true
+				for cc in g.cars:
+					skip[cc] = true
+				for nd in get_tree().root.find_children("*", "", true, false):
+					if nd.get_script() == null or skip.has(nd) or nd == self:
+						continue
+					if nd.is_processing() or nd.is_physics_processing():
+						stopped.append([nd, nd.is_processing(), nd.is_physics_processing()])
+						nd.set_process(false)
+						nd.set_physics_process(false)
+				await _perfil("other scripts' own process off (%d of them) (%d)" % [stopped.size(), rep])
+				for st in stopped:
+					if is_instance_valid(st[0]):
+						st[0].set_process(st[1])
+						st[0].set_physics_process(st[2])
 				g._booted = false
 				await _perfil("game tick off (%d)" % rep)
 				g._booted = true
@@ -28647,6 +29301,33 @@ func _run() -> void:
 		await _frames(20)
 		await _respira_checks()
 		print("RESPIRA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--vecinos-malla"):     # the neighbours' pieces merged (3 Dec 2026)
+		g.menu.close()
+		g.phase = "free"
+		g.set_time(12.5)
+		await _frames(40)
+		await _vecinos_malla_checks()
+		print("VECINOS-MALLA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--conductor"):     # the drivers in traffic as one mesh each (3 Dec 2026)
+		g.menu.close()
+		g.phase = "free"
+		g.set_time(12.5)
+		await _frames(40)
+		await _conductor_checks()
+		print("CONDUCTOR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--desvanece"):     # neighbours fading in far off instead of popping on (3 Dec 2026)
+		g.menu.close()
+		g.phase = "free"
+		g.set_time(12.5)
+		await _frames(40)
+		await _desvanece_checks()
+		print("DESVANECE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--choques"):       # neighbours against walls and furniture (3 Dec 2026)
@@ -30456,6 +31137,36 @@ func _run() -> void:
 		await _frames(6)
 		await _salvlabor_checks()
 		print("SALVLABOR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salvcervantes"):      # just the corner block of the Salvador and the Cervantes (salv_cervantes.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salvcervantes_checks()
+		print("SALVCERVANTES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salvatrio"):      # just the brick by the parish church (salv_atrio.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _salvatrio_checks()
+		print("SALVATRIO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--arcospiedra"):      # just the old stone building of the Arcos (arcos_piedra.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _arcospiedra_checks()
+		print("ARCOSPIEDRA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--torreagua"):      # just the water tower past the south edge (torreagua.gd)

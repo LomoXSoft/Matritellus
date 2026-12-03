@@ -488,6 +488,13 @@ static func smooth(node: Node, on: bool) -> void:
 var medidor                     # the meter in a corner (medidor.gd), made the first time the graphics are set
 var npc_hide_d2 := 185.0 * 185.0 # neighbours past this (squared, from you or the camera) hidden and not moved: settings' "gente"
 var npc_far_d2 := 55.0 * 55.0    # and past this moved a quarter as often
+var probe_far_still := false    # (--perfil --motor: the far neighbours' steps worked out but not taken)
+## (the optimisation pass of 3 Dec 2026) a neighbour far off or hidden is looked at only on the ticks it would be moved
+## on anyway (one in four), not every tick to find out it is still far; false: as before, for the self-test to compare
+var lean_npcs := true
+## (the same pass) a neighbour's pieces merged into a mesh or two for each part that moves (chara.gd _merge_pieces);
+## false: in pieces, as before, for the self-test to compare
+var merge_npcs := true
 var prof = null                 # for hunting hitches (selftest --tirones): {part: the most milliseconds it took in one tick since last asked}
 var prof_sum = null             # for the meter (medidor.gd): {part: all its milliseconds since last asked}
 var _prof_t := 0
@@ -845,6 +852,8 @@ func apply_graphics() -> void:
 		Parts.fx = fx
 		Parts.detail = near_k
 		Parts.retune(self)
+		for n in npcs:
+			n.fade_cap = -1.0                    # (their fading far off put back on by the next tick: chara.gd fade_far)
 	if traffic != null:
 		traffic.max_cars = TrafficS.MAX_CARS if int(d["traffic"]) == 1 else 6      # (light: 6; it was 8 of 14 until 17 Nov 2026)
 	# the screen filter (filtros.gd): the 90s console draws the 3D small, LINES rows, with no smoothing of edges
@@ -1719,6 +1728,7 @@ func _add_npc(id: String, look: Dictionary, voice: String, pos: Vector2, shift :
 
 func _make_npc(id: String, look: Dictionary, voice: String, at: Vector2):
 	var n = NpcS.new()
+	n.merge_ok = merge_npcs                      # (their pieces merged: chara.gd _merge_pieces)
 	add_child(n)
 	n.setup(look)
 	n.look_data = look
@@ -8420,11 +8430,14 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 	# their own -- who turns the head to you goes by it -- only what is hidden and how often they move does not.
 	var scene_on: bool = cine_lock or phase == "cutscene" or phase == "flyover"
 	scene_cast = 0
+	var fade_at := sqrt(npc_hide_d2)
 	for i in range(npcs.size()):
 		var n = npcs[i]
 		if n.away:
 			continue
 		n.tick_bark(dt)
+		if n.far_skip and (i + _npc_tick) % 4 != 0:
+			continue
 		# (from you, or from the camera when it is nearer: in a scene you may be parked in a set 2 km off while the camera
 		# films somebody in the town, the mayor and his wife outside the Recress, who were hidden; a tester, 28 Nov 2026)
 		var d2: float = minf(n.p.distance_squared_to(pp), n.p.distance_squared_to(MapData.sunk_eye))
@@ -8432,6 +8445,10 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 				and n.p.distance_squared_to(MapData.sunk_eye) < SCENE_REACH * SCENE_REACH and eye_cam.is_position_in_frustum(Vector3(n.p.x, MapData.height(n.p) + 1.0, n.p.y))))
 		if pinned:                               # (in the scene's picture: drawn, every frame, arms and legs too)
 			scene_cast += 1
+		n.far_skip = lean_npcs and not pinned and d2 > npc_far_d2 and n.state != "fly" and n.state != "down"
+		var cap: float = 0.0 if pinned else fade_at      # (fading in far off, not popping on: chara.gd fade_far)
+		if n.fade_cap != cap:
+			n.fade_far(cap)
 		smooth(n, pinned or d2 < SMOOTH_NPC * SMOOTH_NPC)
 		if d2 > npc_hide_d2 and n.state != "fly" and not pinned:
 			if n.visible:
@@ -8610,7 +8627,8 @@ func _potter_goal(n, turn := false) -> Vector2:
 ## one step for a neighbour: properly, sliding along walls, or (far away) just moved
 func _step(n, dir: Vector2, speed: float, far: bool, ndt: float) -> void:
 	if far:
-		n.p = n.p + dir * speed * ndt
+		if not probe_far_still:
+			n.p = n.p + dir * speed * ndt
 	else:
 		n.walk(dir, speed)
 

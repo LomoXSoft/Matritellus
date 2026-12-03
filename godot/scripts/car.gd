@@ -249,7 +249,10 @@ func _p(part_kind: String, hex: int, pos: Vector3, scl: Vector3) -> MeshInstance
 
 ## Somebody in a seat (0 at the wheel, 1 beside the driver): the person themselves, sitting (see rider).
 ## `o` is a look as chara.gd takes it; {} empties the seat.
-func seat(o: Dictionary, place := 0) -> void:
+## `flat`: the person as one mesh (Parts.merge_under), for a driver in traffic nobody gets into (traffic.gd): ten
+## cars were ~750 pieces, 565 of them their drivers, all moved each tick (the optimisation pass of 3 Dec 2026).
+## Not for one you can sit at the wheel of in first person (car.gd hides the head and the hands by name).
+func seat(o: Dictionary, place := 0, flat := false) -> void:
 	if _rider_nodes[place] != null:
 		_rider_nodes[place].queue_free()
 		_rider_nodes[place] = null
@@ -260,6 +263,8 @@ func seat(o: Dictionary, place := 0) -> void:
 	var sill: float = float(spec["wheel"]) + 0.15 + float(spec["body"])
 	var mid: bool = spec.get("tractor", false)
 	var n := rider(o, place == 0, float(model.get_meta("rider")) if model != null else RIDER)
+	if flat:
+		Parts.merge_under(n)
 	n.position = Vector3(0.0 if mid else wid * (0.23 if place == 0 else -0.23), sill - (0.38 if float(spec["cab"]) >= 0.6 else 0.5), float(spec["cab_z"]) + float(spec["cab_len"]) * 0.08)
 	if model != null:               # the seat the model has
 		var at: Vector3 = model.get_meta("seat")

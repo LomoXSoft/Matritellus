@@ -44,6 +44,15 @@ const CARS := 14                  # cars about the town for the background, on t
 const CARS_NEAR := 7              # of which at most this many within 150 m of the camera
 const CAR_KINDS := ["panda", "panda", "panda", "panda", "cuatrolatas", "cuatrolatas", "z15", "z15", "z15", "edison", "tractor"]
 var _car_t := 0.0
+## For 0.3.3 (the user, 3 Dec 2026: «que aparezca algún coche al final cuando se enfoca la parte no peatonal de la calle
+## real (y coches de fondo si es no peatonal)»): cars put on the Calle Real past the crossroads where the walk ends (it
+## is one way, towards the crossroads, and on into La Palma) and on the Calle de Colón, at set moments, so that they
+## come up the street towards the crane as it looks down it and turn off in front of it as it rises. [shot second,
+## the node it starts from, the next one along, the make]; each waits, a moment at most, until the camera does not see
+## where it is put.
+const SCRIPTED := [[26.0, 771, 772, ""], [31.0, 771, 772, "panda"], [36.0, 851, 852, ""], [38.0, 771, 772, "z15"], [45.0, 771, 772, ""], [48.0, 851, 852, ""]]
+var _sent: Array = []             # [the traffic entry, its SCRIPTED row]
+var _next_scripted := 0
 var version := ""                 # the end card's: the next one after the project's (--version=X.Y.Z says another)
 
 var g
@@ -109,10 +118,16 @@ func _ready() -> void:
 ## (paseos.start_corrillo) as the crane comes up to them
 func _populate() -> void:
 	var beat := {}
+	var drive := {}                           # (the crossroads at the walk's end is the cars': nobody's beat goes on to it,
+	for r in MapData.roads:                   # or they stood in it to turn round and the cars of the end waited for them)
+		if int(r["k"]) != 2:
+			for i in r["p"]:
+				drive[int(i)] = true
 	for r in MapData.roads:
 		if String(r.get("n", "")) == "Calle Real" and int(r["k"]) == 2:
 			for i in r["p"]:
-				beat[int(i)] = true
+				if not drive.has(int(i)):
+					beat[int(i)] = true
 	var pool: Array = []
 	for n in g.npcs:
 		if is_instance_valid(n) and n.id == "" and not n.away and not n.still and n.aparte == null and (n.state == "idle" or n.state == "walk"):
@@ -270,6 +285,45 @@ func _cars(cam2: Vector2, dt: float) -> void:
 		T.add(CAR_KINDS.pick_random(), 0, a, b)
 		return
 
+## two neighbours' words on top of each other in the picture (a pair having a word, 0.3.2's trailer at 34 s): only the
+## nearer one's shown
+func _one_bubble_at_a_time(said: Array) -> void:
+	if said.size() < 2:
+		return
+	var k: float = get_viewport().get_visible_rect().size.y / 720.0
+	var eye: Vector3 = g.cam.global_position
+	said.sort_custom(func(a, b): return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
+	var kept: Array = []
+	for l in said:
+		if g.cam.is_position_behind(l.global_position):
+			continue
+		var s: Vector2 = g.cam.unproject_position(l.global_position)
+		var clash := false
+		for q in kept:
+			if absf(s.y - q.y) < 70.0 * k and absf(s.x - q.x) < 330.0 * k:
+				clash = true
+				break
+		if clash:
+			l.visible = false
+		else:
+			kept.append(s)
+
+## the cars of SCRIPTED, each at its moment (or a little after, once where it goes is out of the camera's sight)
+func _scripted_cars() -> void:
+	var T = g.traffic
+	if T == null:
+		return
+	while _next_scripted < SCRIPTED.size() and t >= float(SCRIPTED[_next_scripted][0]):
+		var row: Array = SCRIPTED[_next_scripted]
+		var at: Vector2 = MapData.nodes[int(row[1])]
+		if g.sees(at) and t < float(row[0]) + 4.0:
+			return
+		if T.list.any(func(e): return is_instance_valid(e["car"]) and e["car"].p.distance_to(at) < 12.0):
+			return                            # (the one before has not got out of the way yet)
+		var kind: String = String(row[3]) if String(row[3]) != "" else CAR_KINDS.pick_random()
+		_sent.append([T.add(kind, 0, int(row[1]), int(row[2])), row])
+		_next_scripted += 1
+
 ## the neighbours near the camera kept out of the lamp posts, the pots, the benches and the walls: each pushed out of
 ## what it stands in, and a little on along it, so that a walker goes round a post instead of through it
 func _unclip() -> void:
@@ -333,9 +387,13 @@ func _process(delta: float) -> void:
 				m.visible = false
 	g.set_time(_hour(t))
 	g.set_hud_hidden(true)
+	var said: Array = []
 	for n in g.npcs:                          # (words said right under the camera: not shown)
 		if is_instance_valid(n) and n._label != null and n._label.visible and n._label.global_position.distance_to(g.cam.global_position) < BUBBLE_NEAR:
 			n._label.visible = false
+		elif is_instance_valid(n) and n._label != null and n._label.visible:
+			said.append(n._label)
+	_one_bubble_at_a_time(said)
 	g.player.vis.visible = false
 	# along the street: slow off the mark, a steady walk, slowing as the crane goes up
 	var v := (TO - FROM) / (RISE - 3.0)       # (metres a second in the steady part)
@@ -385,6 +443,7 @@ func _process(delta: float) -> void:
 	g.player.p = _at(maxf(0.0, d - 4.0))
 	g.player.sync()
 	_cars(pos2, delta)
+	_scripted_cars()
 	_unclip()
 	# the end card
 	var c := clampf((t - CARD) / 3.0, 0.0, 1.0)
@@ -439,6 +498,14 @@ func _foto() -> void:
 			if is_instance_valid(e["car"]) and e["car"].p.distance_to(g.player.p) < 150.0:
 				cars += 1
 	print("CINE foto t=%.1f clock %.2f, %d people within 35 m, %d cars within 150 m (%d in all)" % [t, g.clock, near, cars, g.traffic.list.size() if g.traffic != null else 0])
+	var cross: Vector2 = MapData.nodes[778]
+	var sent := PackedStringArray()
+	for s in _sent:
+		var e: Dictionary = s[0]
+		if is_instance_valid(e.get("car")):
+			var c = e["car"]
+			sent.append("%s %.0f m from the crossroads (%s, %.0f m from the camera)" % [c.kind, c.p.distance_to(cross), "seen" if g.sees(c.p) else "unseen", c.p.distance_to(Vector2(g.cam.global_position.x, g.cam.global_position.z))])
+	print("CINE   street cars: ", ", ".join(sent))
 	var L = g.lights
 	var lamps := 0
 	for sp in L.spots:

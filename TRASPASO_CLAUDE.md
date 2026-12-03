@@ -2,6 +2,13 @@
 
 Este documento recoge el trabajo hecho con Codex en `X:\MatritellusGPT` mientras la sesión de Claude está en pausa. El desarrollo durante esta etapa se hará exclusivamente en esta carpeta.
 
+## Pretil, 3/12: cervantes_2 a mano (salv_cervantes.gd)
+
+- Último solar de la zona peatonal: la esquina sur del Salvador con Cervantes. Línea de casas_calles.gd `["obra"]` (la vieja en las notas compartidas, `cervantes_2_antes_de_pretil.md`); enganches en world.gd (`SalvCervantesS`, `_build_salvcervantes`) y selftest.gd (`--salvcervantes`).
+- La pancarta del sitio 1 de pancarta.json se ata ahora a la esquina de las plantas voladas: a = (−40,81; 12,05), anclas 5,9/5,2.
+- obra.gd ya tiene IRON: un script derivado que declare su propio IRON rompe el preload de world.gd, y `--check-only` no lo avisa. Aquí se llama HIERRO.
+- Detalle completo: referencias/calle_real/LEEME.md, elemento 40. Estado: APROBADA el 3/12, sin azafrán. La tienda se llama «Modas Aldonza» (nombre inventado); la barbería de real_salvador.gd lleva la banderola PELUQUERÍA.
+
 ## Punto de partida
 
 - El commit que apuntaba `HEAD` al abrir el registro era `92d852e` (`Matritellus 0.0.17`). Los trabajos anteriores y las tareas pendientes están descritos en [PROJECT_STATE.md](PROJECT_STATE.md). La organización del repo y las instrucciones para jugar y publicar están en [README.md](README.md).
@@ -3877,6 +3884,21 @@ Luis: «1. Visto bueno 2. Se queda 3. Así está bien 4. Azafrán en el paso».
 - En cola (Texturas, 3/12, de parte de Luis): el edificio viejo de piedra de 1900 de la Calle de los Arcos
   (`arcos_133a`, `arcos_133b`), con notas y fotos en las notas compartidas de Texturas (`arcos_restos/`).
 
+### Pretil, 3/12/2026: el empedrado entre el Salvador y la iglesia (salv_atrio.gd)
+
+- Nuevo `godot/scripts/salv_atrio.gd` (elemento 39 de referencias/calle_real/LEEME.md): ladrillo de empedrado.gd entre la Calle del Salvador, la iglesia, la sacristía, la torre y la manzana de cervantes_1; los tres monolitos en la boca del pasaje; dos plazas de discapacitados pintadas, la señal P y tres macetones de props.gd. Medido del marco de la iglesia, del eje de la calle y del contorno de la manzana. Enganches en world.gd y selftest.gd (`salvatrio`). Sin map.json ni casas_calles.gd.
+- Antes, Texturas quitó del horneado la caseta genérica junto a la sacristía (SACRISTY_TWIN en bake_godot.py).
+- Pruebas: `salvatrio` 4/4; zfight 0. APROBADO por Luis (3/12), con azafrán escondido encima del monolito pequeño del lado de la manzana ("id" salv_atrio; `salvatrio` 5/5). Sistemas (3/12): `aceras-suelos escribe` 8/8, `aceras-suelos` 12/12.
+
+### Pretil, 3/12/2026: el edificio viejo de piedra de la Calle de los Arcos (arcos_piedra.gd)
+
+- Nuevo `godot/scripts/arcos_piedra.gd` sobre `arcos_133a` y `arcos_133b` (las dos `["obra"]` en `casas_calles.gd`; las líneas viejas de Texturas, en sus notas compartidas `<id>_antes_de_pretil.md`). Enganchado en `world.gd` (`_build_arcospiedra`) y en `selftest.gd` (`--arcospiedra`). Referencia propia: `referencias/arcos_piedra/LEEME.md` (no es un elemento de la Calle Real).
+- Mampostería entre verdugadas de ladrillo, ventanales en arco con reja, puerta tapiada, bastidor de tubo oxidado, fachada a la plaza con el gran arco de descarga, crujías de teja en L con limas y el centro de uralita, acera propia en los Arcos hasta el asfalto dibujado.
+- Pruebas: `arcospiedra` 3/3; zfight 0,066 m² que no se ve (relleno de la cornisa de obra.gd hacia dentro del muro). Sistemas (3/12): CACHE CASAS OK (4659 casas), `aceras-suelos escribe` 8/8. Pendiente: visto bueno de Luis y azafrán (propuesto en el hueco de la puerta tapiada).
+- Luis (3/12) pidió también la parte gris: `arcos_53` (Catastro 4487101) es `["obra"]` y va en el mismo script (fachada seguida hasta la Calle Dr. Fleming, costado de revoco a Fleming, una planta con el centro de uralita, bloque de dos plantas detrás); y que el bastidor de tubo lleve la pancarta editable (`pancarta.gd`). `arcospiedra` 4/4, zfight 0,067 m² oculto. Sistemas (3/12): CACHE CASAS OK con arcos_53 (4663 casas) y `aceras-suelos escribe` 8/8 con la acera nueva (54,2 m).
+- Luis (3/12) pidió la pancarta como lona: el bastidor sale a 0,78 m (no corta el alero), escuadras a la pared en los cuatro montantes y tornapuntas al tejado; lona en malla abombada con pliegues y borde recogido entre 26 ojales atados al tubo, dobladillo, trama propia; alfa 0,97 (0,93 contra el cielo se veía como 0,8) con prepaso para la sombra. `arcospiedra` 4/4, zfight sin cambios (0,067 m² oculto). Sin cambio de acera ni de casas_calles.
+- **APROBADO** (Luis, 3/12: «Perfecto así. Sin azafrán»): el edificio entero (133a, 133b, 53) con la lona. Sin azafrán.
+
 ## Cómo mantener el registro
 
 Añadir una entrada por tarea con la fecha, el motivo y el resultado del cambio, los archivos principales, la prueba ejecutada y su resultado, y cualquier decisión o pendiente que Claude necesite conocer. Si el comportamiento cambia de cara al jugador, incluir cómo reproducirlo en el juego. Indicar las comprobaciones que queden pendientes y anotar el hash si se crea un commit.
@@ -6041,6 +6063,80 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - Dos horneados más (mapa 1bd34c1a); fuera de `fpc_*` lo mismo de antes. Pruebas: casas OK por grupos; `cache_casas_check.py` OK a la tercera (la primera, -0,0 en `_hx0`; la segunda, `medidor.gd` de Sistemas a medio editar). Huellas: mallas 3404 / 1292686996, casas 3921 / 671988370.
 - Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### Restos al norte (2): Portugal, Travesía de las Viñas y Travesía de las Cruces (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../norte2_restos/write.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `portugal_432` (4289432, floors 2, alero `brackets`; frente 0,12 m atrás del Catastro, a 2,13 m de la calle);
+  - `tvi_003` (4188003, only 1, reach 1.5, `"ciego"`, `"uralita"`);
+  - `trc_002` (4288002, only 1, reach 1.5, `"ciego"`).
+- **Pruebas:** horneado de las 10:31; solo cambian las marcas de arista de `portugal_45` y `trc_3` (y la base de `trc_3`, 1 cm); `casas` OK; caché OK (4678 casas, 3957 mallas, 51 pintadas).
+- **Sin hacer:** el hueco de 1 m del Catastro entre `tvi_003` y la casa de ladrillo del norte (4188001), que en la realidad es un machón crema.
+
+### Restos de Zaragoza (calle y travesía), la Alameda, el Arroyuelo Medio y la Calle del Santo (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../zaragoza_restos/write.py` y `fix1.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `trzar_601` (4295601, only 1, reach 1.5, con una línea `lado` a la Calle de Zaragoza);
+  - `trzar_010` (4295010, only 1, reach 1.5);
+  - `alameda_101` (4194101, floors 2, con líneas `lado`);
+  - `arroyuelo_101` (4194101, only 1; el horneado lo pone al nivel del puente viejo);
+  - `santo_023` (4093023, only 1, `pintada`).
+- **Relleno sin Catastro (rc None):**
+  - `trzar_011h` (deep 2.4) tapa la muesca de `real_67`;
+  - `santo_023b` (deep 0.8; con 0.4 se quedaba en menos de 5 m² y `add_part` la tiraba) sigue la tapia hasta `santo_10`.
+- **Pruebas:** horneados de las 09:17 y las 09:24; solo cambian las marcas de arista de `alameda_13` y `real_67`; `casas` OK; caché OK de las cinco (4673 casas, 3958 mallas, 50 pintadas). Las dos de relleno, caché OK con la tanda siguiente (4678 casas, 3957 mallas, 51 pintadas).
+
+### Restos al sur del centro: Travesía y Calle de Alemania, Alameda y Clavel (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../sur_restos/write.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `tralemania_010` (4394010, floors 2, con dos líneas `lado` a la Calle de Alemania);
+  - `tralemania_301a` (4294301, only 1, reach 1.5);
+  - `tralemania_301b` (4294301, only 2, reach 1.5; `real_62` sigue cogiendo solo las partes de 3 plantas);
+  - `alameda_608` (4295608, only 1, reach 1.5);
+  - `clavel_604` (4494604, only 1).
+- **Pruebas:** horneado de las 07:59 (`tralemania_13` solo cambia la marca de una arista); `casas` OK; caché OK (4668 casas, 3955 mallas, 1464 contornos).
+
+### Restos al oeste del centro: Zaragoza, Toledo y Ramón y Cajal (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../oeste_restos/write.py`, más un cambio a mano en el arco de `zaragoza_006` (`c=5a3420` en vez de `bd=`). Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `zaragoza_006` (4192006, only 1, reach 1.5; `arc` de ladrillo);
+  - `toledo_008` (4193008, only 1, reach 1.5);
+  - `cajal_028` (4190028, only 1, reach 1.5; `teja` y `cartel vado`).
+- **Pruebas:** horneado de las 05:21 con `changed []`; `casas` OK; caché OK (4663 casas, 3951 mallas, 1464 contornos).
+- **Dejado:** el Paseo de Sancho Álvarez (4191017, sin Street View a menos de 20 m).
+
+### Restos al norte (Portugal, Avenida de Castilla, Virgen de Gracia, Santa Ana) y la tapia de San Rafael (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../norte_restos/write.py` y `este_restos/fix2.py`. Las notas están en sus `LEEME.md`.
+
+- **Piezas nuevas:**
+  - `portugal_204` (4289204, only 1);
+  - `castilla_206` (4289206, floors 2);
+  - `vgracia_701` (4490701, only 1, `"ciego"`);
+  - `stana_059` (4591059, floors 3, `fly=0.4` arriba);
+  - `rafael_001b` (4393001, only 1, reach 1.5, `fill` en el corral abierto, `"ciego"`): la tapia de `rafael_001` sigue hasta la esquina.
+- **Editada (ya aprobada):** `constitucion_42` lleva dos líneas `lado` ciegas a San Rafael.
+- **Pruebas:** horneados del norte (04:54) y de San Rafael (05:11), los dos con `changed []`; `casas` OK; caché del norte OK (4659 casas, 3953 mallas). Caché de San Rafael OK (4660 casas, 3953 mallas, 1464 contornos).
+
+### Restos al este del centro: Valencia, Luna, Fray Benito Romero y San Rafael (3/12, Claude · Texturas; APROBADO 3/12)
+
+Escrito con `side-session-notes/.../este_restos/write.py` y `fix1.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `valencia_006` (4691006, only 1);
+  - `valencia_413` (4592413, only 1; frente a Valencia y una línea `lado` a la Luna);
+  - `fbr_005` (4492005, floors 3, con 3 plantas descritas);
+  - `rafael_001` (4393001, only 1, `"ciego"`);
+  - `rafael_605` (4494605, only 1, con `cartel vado`).
+- **Pruebas:** `rafael_001` vuelto a probar tras `fix1.py`: CASAS OK, con el costado liso. Caché OK (Sistemas): 4655 casas, 3955 mallas, 1464 contornos.
 
 ### Restos del centro: calles de Madrid y Roma (3/12, Claude · Texturas; APROBADO 3/12)
 

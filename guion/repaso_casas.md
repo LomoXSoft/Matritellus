@@ -2094,3 +2094,33 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** el costado crema de la casa de la esquina con la Constitución a la Calle de Madrid; la puerta vieja bajo tejadillo entre dos casas de ladrillo de Madrid; la tapia con portón de la Calle de Roma.
 - **Sigue sin hacer:** el costado crema sale más amarillo que en la foto; las paredes sueltas de la zona de Pretil (Cervantes junto a la plaza, Colón, el Salvador).
+
+## Restos al este del centro: Valencia, Luna, Fray Benito Romero y San Rafael (3/12, APROBADO 3/12)
+
+- **Hecho:** la casa blanca baja de Valencia; la esquina vieja de Valencia con la Luna y su portón; la casa nueva de Fray Benito Romero; la tapia ocre y la cochera galvanizada de San Rafael.
+- **Sigue sin hacer:** en la esquina de la Luna, la casa sale al ras de la tapia, cuando en la foto queda detrás.
+
+## Restos al norte: Portugal, Avenida de Castilla, Virgen de Gracia y Santa Ana; la tapia de San Rafael (3/12, APROBADO 3/12)
+
+- **Hecho:** el almacén de ladrillo de Portugal; la casa salmón de la Avenida de Castilla; la tapia blanca de corral de la Virgen de Gracia; la casa de ladrillo de tres plantas de Santa Ana. En San Rafael, la tapia ocre sigue hasta la esquina con su puerta verde, y el costado de `constitucion_42` es ciego, como en la foto.
+- **Sigue sin hacer:** nada visto en estas hojas.
+
+## Restos al oeste del centro: Zaragoza, Toledo y Ramón y Cajal (3/12, APROBADO 3/12)
+
+- **Hecho:** la portada de ladrillo con arco y portón de madera de Zaragoza; el almacén gris con puerta de tablas de Toledo; la cochera beige con portón de chapa de Ramón y Cajal.
+- **Sigue sin hacer:** la pared del Paseo de Sancho Álvarez, porque no hay Street View cerca.
+
+## Restos al sur del centro: Travesía y Calle de Alemania, Alameda y Clavel (3/12, APROBADO 3/12)
+
+- **Hecho:** la casa de la esquina de la Travesía con la Calle de Alemania; el almacén gris y la casa trasera de la Travesía; la tapia blanca con portón de la Alameda; la casa blanca del Clavel.
+- **Sigue sin hacer:** en la casa del Clavel, el zócalo de losas rojizas (sale de piedra gris) y la escalerita de hierro de la puerta.
+
+## Restos de Zaragoza (calle y travesía), la Alameda, el Arroyuelo Medio y la Calle del Santo (3/12, APROBADO 3/12)
+
+- **Hecho:** la tapia de la esquina de Zaragoza con su portón y el cartel de «se vende»; la tapia crema de la Travesía; la casita gris de la Alameda y su cuerpo bajo; la tapia de ladrillo pintada del Santo. Tapados los dos huecos que señaló el usuario: la pared de la Travesía sigue sin entrante y la tapia del Santo llega hasta la casa de al lado.
+- **Sigue sin hacer:** el hastial (tejado a dos aguas) de la casita gris de la Alameda; en el juego sale con alero recto.
+
+## Restos al norte (2): Portugal, Travesía de las Viñas y Travesía de las Cruces (3/12, APROBADO 3/12)
+
+- **Hecho:** la casa ocre de dos plantas de Portugal, con la reja de rizos y la puerta con cortina; la tapia crema bajo uralita con el portón marrón de la Travesía de las Viñas; la cochera gris del portón verde de la Travesía de las Cruces.
+- **Sigue sin hacer:** el hueco de 1 m entre la tapia de las Viñas y la casa de ladrillo del norte (en la realidad, un machón crema).

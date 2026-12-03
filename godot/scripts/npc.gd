@@ -27,6 +27,7 @@ var wb := -1                 # ...and the one they are heading for
 var wside := 1.0             # which pavement (relative to their direction of travel)
 var wpts: Array = []
 var wi := 0
+var far_skip := false        # far off or hidden when last looked at: game.gd's tick only looks again every fourth tick
 var wstuck := 0.0
 var wtries := 0                # times in a row it has got stuck on this walk
 var wspeed := 1.3

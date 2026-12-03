@@ -1831,6 +1831,12 @@ Luis, 1/12/2026: «creo que es la tienda de chuches de la esquina» («Sí, sigu
 - **Respuestas de Luis** (1/12): «"Chuches de la esquina" para la agenda. Me valen esos horarios. Sin azafrán». Nombre en la Agenda: «Chuches de la esquina» (pedido a
   Sistemas en `comunidad.gd`); los horarios se quedan; sin azafrán.
 - **Sistemas (1/12)**: `cache_casas_check.py` bien con `real_10` y `salvador_12` (3748 mallas unidas).
+- **El cartel de PELUQUERÍA** (Luis, 3/12, con una captura de noviembre de 2024: «añade el cartel de Peluquería donde
+  toca»): en lugar del poste de rayas, una **banderola** en el machón entre la barbería y la zapatería
+  (`_peluqueria`, x 2,8): sale 0,07–0,39 m de la pared, de 2,05 a 3,17 m sobre el suelo, rayas rojas, blancas y azules
+  en diagonal por los dos cantos (textura propia, `_pelu_tex`) y «PELUQUERÍA» de arriba abajo en negro por la banda
+  blanca, por las dos caras; dos brazos de hierro y remates blancos. `realsalvador` 4 de 4 (lo cuenta: `pelu_signs`);
+  zfight sin cambios (0,34 m²). Fotos: `guion/fotos/calle_real/salvador_peluqueria_aldonza.jpg`.
 
 ## Elemento 22: la casona de la esquina, `real_14` (`godot/scripts/real_casona.gd`)
 
@@ -2450,6 +2456,58 @@ fachadas a la calle), no solo su lado al Salvador.
 - **Fotos**: `guion/fotos/calle_real/salvador_labor.jpg`.
 - **Comprobado por Sistemas** (3/12): CACHE CASAS OK con `cervantes_1` en obra.
 
+## Elemento 39: el empedrado entre el Salvador y la iglesia, los tres monolitos, las plazas de discapacitados
+
+- **Pedido**: Luis, 3/12/2026, con nueve capturas de Street View (nov. 2024, «21 C. Salvador»): «En el circulo rojo me faltan los tres monolitos de piedra (uno parecido a un faro y dos parecidos a bancos) y el suelo empedrado»; luego: «Para después del release. Tenemos ya jardineras, se pueden reutilizar ahí. Y digo si a la señal y las plazas pintadas».
+- **Script**: `godot/scripts/salv_atrio.gd` (sin casa del mapa, sin rehorneado). Enganches: `world.gd` (`SalvAtrioS`, `salv_atrio`, `_build_salvatrio` tras la manzana de cervantes_1) y `selftest.gd` (`--salvatrio`, `_salvatrio_checks`).
+- **Medidas** (de los datos, no a ojo): el marco de la iglesia (`MapData.church`: o, u, torre; sacristía de iglesia.gd, x 5,5..12,6, z -D-6..-D), el eje de la Calle del Salvador (sus nodos), el contorno de la manzana (salv_labor.gd). Suelo: unos 258 m² de ladrillo rojizo (el de empedrado.gd, en la rejilla del mundo, sin costura) desde 5,2 m del eje de la calle (15 cm sobre su suelo, bajando a él en 0,9 m) hasta el muro norte, la sacristía, la torre y el empedrado de la plazuela oeste (15 cm sobre su borde, z -23,85 del marco de la iglesia); al este, hasta la línea del muro este de la sacristía.
+- **Monolitos**: en la boca del pasaje, de la esquina de la manzana (P5) a la de la torre, al 24, 50 y 76 %: el alto tipo faro (pie, fuste, collarín, cuello, remate en punta, ~1,1 m) en medio, dos bajos tipo taburete (~0,3 m) a los lados; 0,68 m de paso entre ellos; sólidos.
+- **Plazas**: dos de 2,5 × 5 m frente a la fachada (a 2,2 m de la pared), adoquín gris (adoquin_gris.png), líneas blancas, cuadrado azul con la silla (minusvalido.png del MasAhorro). En la isleta entre ellas, un macetón (props.gd "maceton" 1, en lugar de la palmera en su caja) y la señal P con la silla, mirando a la calle. Dos macetones redondos (variante 0) a lo largo de la pared. Los macetones se pueden atropellar (world.extra_props).
+- **Fuera**: los contenedores; el suelo al este de la sacristía (los aparcamientos de iglesia.gd).
+- **Pruebas**: `salvatrio` 4/4 (257,7 m², monolitos sólidos y fuera de la calle, plazas, señal y tres macetones, sin segunda caseta); `zfight solo=salv_atrio.gd` exact 0. Foto: `guion/fotos/calle_real/salvador_atrio.jpg`.
+- **Estado: APROBADA** (Luis, 3/12: «Visto bueno, azafrán encima de uno de los monolitos pequeños»).
+- **Azafrán** (escondido, una vez por partida, `"id": "salv_atrio"`): encima del monolito pequeño del lado de la manzana (`saffron_spot`, a 0,335 m sobre el ladrillo); lo comprueba `salvatrio` (5/5).
+- Sistemas (3/12): `aceras-suelos escribe` 8/8 (godot/data/aceras_suelos.json, una línea) y `aceras-suelos` 12/12.
+
+## Elemento 40: el bloque de la esquina del Salvador y la Calle de Cervantes, `cervantes_2` (`godot/scripts/salv_cervantes.gd`)
+
+Luis: «La idea es hacer a mano toda la zona peatonal, si queda alguna casa hay que ponerse con ella». Era la última
+casa del tramo: la esquina sur del Salvador con Cervantes, enfrente de la casa de labor (elemento 38).
+**Estado: APROBADA** (Luis, 3/12: «Visto bueno, sin azafrán»).
+- **Azafrán**: ninguno (Luis).
+
+- Su línea de Texturas en `casas_calles.gd` cambia por `["obra"]` (la vieja, en las notas compartidas:
+  `cervantes_2_antes_de_pretil.md`). Sin horneado.
+- Street View de noviembre de 2024 (panorámicas en x −52,5 z 5,4; boca de Cervantes x −32,8 z 10; oeste x −62,9 z 2,9;
+  Cervantes sur x −30,5 z 21,1). Vecina al oeste: `salvador_12` (la de ladrillo con la peluquería, `real_salvador.gd`).
+- **Bloque de pisos de 1981**, tres plantas: el bajo chapado de **losas grandes de granito gris** (textura propia,
+  `_losas_tex`), las dos plantas de arriba de **revoco blanco volando** sobre las dos calles (0,3 m a Cervantes, 0,6 m
+  al Salvador), azotea, remate marrón.
+  - **A Cervantes**: puerta de cochera blanca con **pavés** encima, la cancela de hierro del portal, la placa de la calle.
+  - **En la esquina y por el Salvador**: la aseguradora **«Seguros Santamaría»** (la de Santa Lucía de la foto; el nombre
+    de Luis, como en `real_9`) con su rótulo azul, tres escaparates de oficina (dos con cartel) y su **puerta azul** con
+    la escalera detrás; la **tienda de ropa** con su puerta de cristal y dos escaparates de **cristal que se ve**
+    (el material `cristal` de `real_salvador.gd`) con **tres maniquíes** (`maniqui.gd`); sobre el primero, la **placa
+    con su nombre, «Modas Aldonza»** (Luis, 3/12: «Invéntate el nombre»; mío: Aldonza Lorenzo, la moza a la que Don
+    Quijote llamó Dulcinea; en la foto pone «MG»), apoyada en la cabeza del escaparate y hasta el pie del voladizo; la
+    cancela del segundo portal al oeste con un aire acondicionado encima.
+  - **Arriba**: balconeras de aluminio blanco con persiana beige, **balcones corridos** de hierro negro (el de la esquina
+    dobla con una cuña de losa), ventanas, y al oeste **dos miradores** de aluminio blanco; dos aires acondicionados en
+    el balcón del primero.
+- **Horarios** (`open_at(day, hour, "tienda"|"seguros")`, con `golismeo()` primero, y su cierre que baja):
+  - tienda: lunes a viernes 10–13:30 y 17–20:30, sábado 10–14;
+  - seguros: lunes a jueves 9–14 y 16:30–19, viernes 9–14.
+- **La pancarta de la boca de Cervantes** (sitio 1 de `pancarta.json`): su extremo de esta casa pasa de la esquina del
+  bajo (−40,68; 12,84) a la esquina de las plantas voladas (−40,81; 12,05), y sus anclas de 5,6/5,2 a **5,9/5,2 m**:
+  el cáncamo queda en la pared entre el balcón del primero (barandilla a ~4,45) y la losa del segundo (~6,19), y las
+  cuerdas pasan por encima de la barandilla.
+- **Fuera de la foto / míos**: las medidas a ojo, los horarios, los carteles de los escaparates de la oficina.
+- **Pruebas** (3/12): `salvcervantes` 3 de 3 (1161 piezas, 28 huecos, 6 balcones, 2 miradores, 3 maniquíes; cerrada
+  por las tres calles; los pies de las puertas entre 0,00 y 0,03; horarios y cierres); `zfight solo=salv_cervantes.gd`:
+  exacto 0,25 m² (lo que queda es oscuro y escondido: dentro de los escaparates y el fondo del portal).
+- **Fotos**: `guion/fotos/calle_real/salvador_cervantes.jpg`.
+- **Comprobado por Sistemas** (3/12): CACHE CASAS OK con `cervantes_2` en obra (4678 casas).
+
 ## Las pancartas de fiestas (`godot/scripts/pancarta.gd`, `godot/data/pancarta.json`)
 
 Luis, 2/12/2026, sobre el banderín de la boca de la Calle de Cervantes: «Yo pondría el de jornadas del azafrán que ya
@@ -2491,6 +2549,7 @@ cambio». Y luego: «tenemos otro en la calle santa ana».
 - El banco de la esquina con el Salvador (`salvador_10`): **«BBUVA»**, y su tienda **«FRUTOS SECOS»** (nombres míos que Luis dejó, 30/11).
 - La esquina blanca (`salvador_7`): **«ACOGIDA PARROQUIAL»**, **«ECONOMATO PARROQUIAL»**, **«CASA PARROQUIAL»** y la capilla **«ADORACIÓN PERPETUA / VIRGEN DE FÁTIMA»** (míos o de su pared; Luis los dejó, 30/11).
 - La droguería de `real_15`: **«Garra»** (Luis, 30/11: «la llamaremos Garra»). Nunca el nombre real.
+- La tienda de ropa de `cervantes_2`: **«Modas Aldonza»** (Luis, 3/12: «Invéntate el nombre»; el nombre es mío).
 - La agencia de seguros de `real_9`: **«Seguros Santamaría»** (Luis, 30/11: «llámalo Seguros Santamaría»).
 - La cervecería de la esquina de enfrente (`tinf_11`): **«La Antigua Joya»** (Luis, 29/11: «La Antigua Joya en vez
   de La Antigua Perla»).
