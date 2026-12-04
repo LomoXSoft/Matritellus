@@ -197,6 +197,7 @@ var _coop_editing_char := false
 var _coop_editing_slot := 1
 var _coop_char_slot := 2
 var _coop_after_char := ""
+var _coop_pending_arg := ""
 var _coop_split_total := 0
 var _coop_split_devs: Array = []
 var _home_pavement := Vector2.ZERO      # (where a Modo Chavisca game puts you: in front of your door)
@@ -1079,16 +1080,29 @@ func _boot_done() -> void:
 ## screen, "press any button"; pressed, the name fades out, and only then the main menu fades in.
 const TITLE_NAME_AT := 0.6                   # seconds after the town is there, the name begins to come in
 const TITLE_PRESS_AT := 2.6                  # seconds after that, the line at the foot
+var _title_seq_tw: Tween = null
+
+func _cancel_title_seq(reset_hud := true) -> void:
+	if _title_seq_tw != null:
+		_title_seq_tw.kill()
+		_title_seq_tw = null
+	if reset_hud and hud != null:
+		hud.title_reset()
+
 func _after_intro() -> void:
 	Settings.intro_seen = true
+	_cancel_title_seq(true)
 	phase = "title_in"
 	_title_pan = 0.0
 	hud.fade.modulate.a = 1.0
-	hud.title_reset()
 	var tw := create_tween()
+	_title_seq_tw = tw
 	tw.tween_property(hud.fade, "modulate:a", 0.0, 1.5)
 	tw.tween_interval(TITLE_NAME_AT)
-	tw.tween_callback(hud.title_name_in)
+	tw.tween_callback(func():
+		if phase != "title_in":
+			return
+		hud.title_name_in())
 	tw.tween_interval(TITLE_PRESS_AT)
 	tw.tween_callback(func():
 		if phase != "title_in":
@@ -1099,6 +1113,7 @@ func _after_intro() -> void:
 
 ## any button pressed over the name: it goes, and the menu comes
 func _title_go() -> void:
+	_cancel_title_seq(false)
 	phase = "title_out"
 	Sfx.beep(196.0, 0.5, 1, -12.0)
 	hud.title_out()
@@ -1879,7 +1894,8 @@ func _protest_tick(dt: float, pp: Vector2) -> void:
 		if (not protesters.is_empty() or bridge.dressing != null) and pp.distance_to(bridge.p) > 140.0 and not sees(bridge.p, 400.0):
 			for n in protesters:
 				npcs.erase(n)
-				n.queue_free()
+				if is_instance_valid(n):
+					n.queue_free()
 			protesters.clear()
 			bridge.dress(false)
 		return
@@ -2891,8 +2907,8 @@ func _menu_page(id: String) -> Dictionary:
 				hsub = Loc.t("coop_connecting")
 			elif coop_mgr.status == "error" and coop_mgr.status_msg != "":
 				hsub = coop_mgr.status_msg
-			items.append({"text": Loc.t("coop_host_relay"), "do": _coop_host_relay})
-			items.append({"text": Loc.t("coop_host_lan"), "do": _coop_host_lan})
+			items.append({"text": Loc.t("coop_host_relay"), "do": _coop_host_relay_flow})
+			items.append({"text": Loc.t("coop_host_lan"), "do": _coop_host_lan_flow})
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind("coop")})
 			return {"title": Loc.t("coop_create_t"), "sub": hsub, "items": items, "back": "coop", "foot": Loc.t("m_foot")}
 		"coop_join":
@@ -3060,19 +3076,50 @@ func _coop_cycle_house(step: int) -> void:
 	nc["casa_estado"] = clampi(int(nc.get("casa_estado", 5)) + step, 0, 5)
 	coop_mgr.apply_cfg(nc, true)
 
+func _coop_return_to_menu(page: String) -> void:
+	_leave_game()
+	_cancel_title_seq(true)
+	phase = "title"
+	_title_pan = 0.0
+	hud.fade.modulate.a = 0.0
+	menu.open(page)
+
 func _coop_enter_create() -> void:
 	_coop_split_total = 0
 	_coop_split_devs = []
-	_coop_after_char = "coop_host"
-	_coop_edit_character(1)
+	_coop_after_char = ""
+	_coop_pending_arg = ""
+	if coop_mgr != null and coop_mgr.status == "error":
+		coop_mgr.status = ""
+		coop_mgr.status_msg = ""
+	menu.open("coop_host")
 
 func _coop_enter_join() -> void:
 	_coop_split_total = 0
 	_coop_split_devs = []
-	_coop_after_char = "coop_join"
+	_coop_after_char = ""
+	_coop_pending_arg = ""
+	if coop_mgr != null and coop_mgr.status == "error":
+		coop_mgr.status = ""
+		coop_mgr.status_msg = ""
+	menu.open("coop_join")
+
+func _coop_host_relay_flow() -> void:
+	_coop_split_total = 0
+	_coop_split_devs = []
+	_coop_pending_arg = ""
+	_coop_after_char = "__host_relay__"
+	_coop_edit_character(1)
+
+func _coop_host_lan_flow() -> void:
+	_coop_split_total = 0
+	_coop_split_devs = []
+	_coop_pending_arg = ""
+	_coop_after_char = "__host_lan__"
 	_coop_edit_character(1)
 
 func _coop_open_local_lobby() -> void:
+	_cancel_title_seq(true)
 	menu.close()
 	coop_lobby.open(Controls.last_input_dev, _coop_lobby_start, _coop_lobby_cancel)
 
@@ -3081,29 +3128,43 @@ func _coop_lobby_start(devs: Array) -> void:
 		coop_mgr.split_players = clampi(devs.size(), 2, 4)
 	_coop_split_devs = devs.duplicate()
 	_coop_split_total = devs.size()
+	_coop_pending_arg = ""
 	_coop_after_char = "__split_launch__"
 	_coop_edit_character(1)
 
 func _coop_lobby_cancel() -> void:
 	_coop_split_total = 0
 	_coop_split_devs = []
+	_coop_pending_arg = ""
 	menu.open("coop")
 
 func _coop_cancel_creator() -> void:
-	_coop_editing_char = false
+	var prev_after := _coop_after_char
 	var was_split := _coop_split_total > 1
+	_coop_editing_char = false
 	_coop_split_total = 0
 	_coop_split_devs = []
 	_coop_editing_slot = 1
 	_coop_after_char = ""
+	_coop_pending_arg = ""
 	hud.hide_creator()
 	_hide_easel()
-	_leave_game()
-	_after_intro()
 	if was_split:
+		_leave_game()
+		_cancel_title_seq(true)
+		phase = "title"
+		_title_pan = 0.0
+		hud.fade.modulate.a = 0.0
 		_coop_open_local_lobby()
-	else:
-		menu.open("coop")
+		return
+	var back_page := "coop"
+	if prev_after in ["__host_relay__", "__host_lan__"]:
+		back_page = "coop_host"
+	elif prev_after == "__join_code__":
+		back_page = "coop_join"
+	elif prev_after == "__join_direct__":
+		back_page = "coop_lan"
+	_coop_return_to_menu(back_page)
 
 func _coop_host_relay() -> void:
 	coop_mgr.host_relay(coop_mgr.relay_url, _coop_start_world)
@@ -3118,10 +3179,25 @@ func _coop_join_code() -> void:
 	coop_ui.open(Loc.t("coop_join_t"), Loc.t("coop_code_hint"), coop_mgr.last_code, 8, true, func(code: String):
 		if code == "":
 			return
-		coop_mgr.join_relay(coop_mgr.relay_url, code, _coop_start_world)
-		menu.rebuild())
+		_coop_split_total = 0
+		_coop_split_devs = []
+		_coop_pending_arg = code
+		_coop_after_char = "__join_code__"
+		_coop_edit_character(1))
+
+func _coop_join_code_now(code: String) -> void:
+	coop_mgr.join_relay(coop_mgr.relay_url, code, _coop_start_world)
+	menu.rebuild()
 
 func _coop_join_direct(addr: String) -> void:
+	coop_mgr.stop_lan_scan()
+	_coop_split_total = 0
+	_coop_split_devs = []
+	_coop_pending_arg = addr
+	_coop_after_char = "__join_direct__"
+	_coop_edit_character(1)
+
+func _coop_join_direct_now(addr: String) -> void:
 	coop_mgr.stop_lan_scan()
 	coop_mgr.join_direct(addr, _coop_start_world)
 	menu.rebuild()
@@ -3160,6 +3236,7 @@ func _coop_start_split(assigned_devs: Array = []) -> void:
 	hud.set_objective(_tag(), _coop_obj_text())
 
 func _coop_edit_character(slot := 1) -> void:
+	_cancel_title_seq(true)
 	_coop_editing_char = true
 	_coop_editing_slot = slot
 	menu.close()
@@ -3185,6 +3262,7 @@ func _coop_obj_text() -> String:
 	return Loc.t("obj_coop_mode")
 
 func _coop_start_world() -> void:
+	_cancel_title_seq(true)
 	coop = true
 	chavisca = true
 	coop_mgr.active = true
@@ -3447,9 +3525,10 @@ func _set_map(open: bool) -> void:
 	if open:                                     # (the shops' marks at once: the map's tick may not run while it is open)
 		hud.bigmap.saffron_shops = azafran.marks() if azafran != null else []
 		hud.bigmap.clothes_shops = tiendas_ropa.marks() if tiendas_ropa != null else []
-	if not coop:
+	if not _coop_live_net():
 		_hold_world(open)
 	if open:
+		Controls.menu_stick_on = true
 		_map_mouse_was = Input.mouse_mode
 		if not Touch.on:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -3894,13 +3973,17 @@ static func proc_mem() -> String:
 				got[k] = int(line.split(":")[1].strip_edges().split(" ")[0]) / 1024
 	return "   rss %d MB (anon %d, files %d)   swap %d MB" % [got.get("VmRSS", 0), got.get("RssAnon", 0), got.get("RssFile", 0), got.get("VmSwap", 0)]
 
+func _coop_live_net() -> bool:
+	return coop and coop_mgr != null and coop_mgr.connected
+
 func _open_pause() -> void:
 	_bug_note = ""
 	_pause_shot = null                          # the frame before the menu: a bug report's picture (informe.gd). Not on a
 	if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":      # phone (it could not be reached there) nor headless
 		_pause_shot = get_viewport().get_texture().get_image()
 	paused = true
-	if not coop:
+	Controls.menu_stick_on = true
+	if not _coop_live_net():
 		_hold_world(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menu.open("pause")
@@ -3908,7 +3991,7 @@ func _open_pause() -> void:
 func _close_pause() -> void:
 	paused = false
 	_pause_shot = null
-	if not coop:
+	if not _coop_live_net():
 		_hold_world(false)
 	menu.close()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -4051,6 +4134,9 @@ func _leave_game() -> void:
 	_tags_done = false                           # (the walls go back to their peñas for the next game: start_game)
 	_step_flag = ""
 	si = -1
+	save_si = 0
+	_protest_over = false
+	firmas = null
 	set_rain(false, 1e9)
 	set_time(9.0)
 	hud.quiet()
@@ -4108,15 +4194,24 @@ func _slot_label(i: int) -> String:
 
 ## the step a save resumes from. Saves from before the missions were one chain counted steps per day: map those.
 func _saved_step(d: Dictionary) -> int:
+	var step := 0
 	if not d.has("day"):
-		return clampi(int(d["si"]), 0, steps.size() - 1)
-	var old: int = int(d["si"])
-	var id := "paca"
-	if int(d["day"]) == 0:
-		id = "paca" if old < 3 else ("maruja" if old < 5 else "home")
+		step = clampi(int(d["si"]), 0, steps.size() - 1)
 	else:
-		id = "call" if old < 4 else "alberto"
-	return Missions.index_of(id)
+		var old: int = int(d["si"])
+		var id := "paca"
+		if int(d["day"]) == 0:
+			id = "paca" if old < 3 else ("maruja" if old < 5 else "home")
+		else:
+			id = "call" if old < 4 else "alberto"
+		step = Missions.index_of(id)
+	var st = d.get("stats")
+	if st is Dictionary:
+		if st.has("puente") and step <= Missions.index_of("puente"):
+			step = Missions.index_of("tbc")
+		elif st.has("pc_on") and step <= Missions.index_of("alberto_back"):
+			step = Missions.index_of("puente")
+	return step
 
 ## writes the current slot; step is where a Continue would pick up (the start of a mission)
 func _save(step: int) -> void:
@@ -4185,6 +4280,7 @@ func _story_next() -> void:
 		_start_creator()
 
 func _start_creator() -> void:
+	_cancel_title_seq(true)
 	phase = "creator"
 	stats.erase("nombre")                        # (a new game: nobody on the Padrón yet, and no name over the door)
 	padron.plaque()
@@ -4420,20 +4516,36 @@ func _finish_creator() -> void:
 			if _coop_after_char == "__split_launch__" and slot_done < _coop_split_total:
 				_coop_edit_character(slot_done + 1)
 				return
+			var after := _coop_after_char
+			var arg := _coop_pending_arg
 			_coop_editing_char = false
 			_coop_editing_slot = 1
-			if _coop_after_char == "__split_launch__":
+			_coop_after_char = ""
+			_coop_pending_arg = ""
+			if after == "__split_launch__":
 				var devs := _coop_split_devs.duplicate()
 				_coop_split_total = 0
-				_coop_after_char = ""
 				_coop_start_split(devs)
 				return
-			var next_page := _coop_after_char if _coop_after_char != "" else ("coop_split" if slot_done >= 2 else "coop")
 			_coop_split_total = 0
-			_coop_after_char = ""
-			_leave_game()
-			_after_intro()
-			menu.open(next_page)
+			if after == "__host_relay__":
+				_coop_return_to_menu("coop_host")
+				_coop_host_relay()
+				return
+			if after == "__host_lan__":
+				_coop_return_to_menu("coop_host")
+				_coop_host_lan()
+				return
+			if after == "__join_code__":
+				_coop_return_to_menu("coop_join")
+				_coop_join_code_now(arg)
+				return
+			if after == "__join_direct__":
+				_coop_return_to_menu("coop_lan")
+				_coop_join_direct_now(arg)
+				return
+			var next_page := after if after != "" else ("coop_split" if slot_done >= 2 else "coop")
+			_coop_return_to_menu(next_page)
 			return
 		if chavisca:
 			_start_chavisca_flyover()
@@ -4787,6 +4899,7 @@ func clock_text() -> String:
 	return "%02d:%02d" % [mins / 60, mins % 60]
 
 func start_game(from_step := 0) -> void:
+	_cancel_title_seq(true)
 	hud.ov_logo.visible = false
 	hud.bare = chavisca and not coop             # (no calendar, slate or minimap in the Modo Chavisca; Co-op keeps minimap & clock)
 	if chavisca:
@@ -4831,6 +4944,13 @@ func start_game(from_step := 0) -> void:
 	hud.fade.modulate.a = 0.0
 	phase = "play"
 	indoors = false
+	firmas = null
+	_protest_over = from_step > _idx("alberto_back")
+	if bridge != null:
+		if from_step > _idx("alberto_back") and stats.has("obra_fuera"):
+			bridge.set_works(false)
+		elif from_step <= _idx("alberto_back") and not chavisca and bridge.auto:
+			bridge.set_works(true)
 	bridge.close_off(not stats.has("puente") and not chavisca)    # (fenced off until you unlock it; open in the Modo Chavisca)
 	if fiesta != null:
 		fiesta.begin()                           # (the Sala Cavernas: restored if this game paid for it, and always in the Modo Chavisca)
@@ -4881,10 +5001,14 @@ func set_target(p, with_beacon: bool) -> void:
 func begin_step(i: int) -> void:
 	si = i
 	var s: Dictionary = steps[si]
+	if s["type"] == "unlock" and stats.has("puente"):
+		if i + 1 < steps.size():
+			begin_step(i + 1)
+		return
 	target_npc = null
 	_step_flag = ""
 	_forget_call(String(s.get("npc", "")), "step")
-	if s.has("card") or i == 0:      # the start of each mission is a save point (and what the pause menu's Save writes)
+	if s.has("card") or i == 0 or s["type"] in ["unlock", "tbc"]:      # the start of each mission, after handing in signatures, and post-bridge free roam are save points (and what the pause menu's Save writes)
 		_save(i)
 	if s.has("card") and not _is_offer(s):       # (a mission that is offered shows its card when you take it: _accept)
 		hud.show_card(Loc.t(s["card"]), "")          # (the day is on the calendar leaf in the corner, and nowhere else)
@@ -7910,11 +8034,11 @@ func _tick_game(delta: float) -> void:
 	if map_open:
 		_reset_car_idle()
 		_map_nav(dt)
-		if not coop:
+		if not _coop_live_net():
 			return
 	if paused:
 		_reset_car_idle()
-		if not coop:
+		if not _coop_live_net():
 			return
 	time += dt
 	world.mill_blades.rotation.z += dt * 0.6

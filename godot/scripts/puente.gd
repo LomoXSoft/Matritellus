@@ -74,7 +74,6 @@ var _pav: Array = []            # Vector2(z, height from the deck's level): the 
 var _floor_decks: Array = []
 var _works_node: Node3D
 var _works_solids := Vector2i.ZERO
-var _done_h := -1.0
 
 func _material(key) -> Material:
 	if _mats.has(key):
@@ -669,14 +668,13 @@ func _words(s: String, at: Vector3, turn: float, px: int, hex: int, pixel: float
 	_works_node.add_child(l)
 
 # ---------------- when the works go ----------------
-## The works are there from the start. Once the signatures have been handed in, they leave the first morning after
-## it, as soon as the player is far away and not looking (the user, 15 November 2026). A game begun again has them back.
+## The works are there from the start. Once the signatures have been handed in, they leave as soon as the player is
+## far away and not looking. A game begun again has them back.
 func _process(_dt: float) -> void:
 	if not auto or _game == null or _works_node == null:
 		return
 	var g = _game
 	if g.si <= g._idx("alberto_back"):           # (before the signatures are in -- a new game, or a jump back to an earlier step -- they are there)
-		_done_h = -1.0
 		g.stats.erase("obra_fuera")
 		g.stats.erase("obra_h")
 		if not works:
@@ -688,12 +686,7 @@ func _process(_dt: float) -> void:
 		return
 	if not works:
 		return
-	if _done_h < 0.0:
-		_done_h = float(g.stats.get("obra_h", g._now_h()))
-		g.stats["obra_h"] = _done_h
-	var dawn: float = floor(_done_h / 24.0) * 24.0 + float(g.DAWN_AT)
-	if dawn <= _done_h:
-		dawn += 24.0
-	if g._now_h() >= dawn and g.player.p.distance_to(p) > 140.0 and not g.sees(p, 400.0):
+	var pp: Vector2 = g.in_car.p if g.in_car != null else g.player.p
+	if pp.distance_to(p) > 140.0 and not g.sees(p, 400.0):
 		set_works(false)
 		g.stats["obra_fuera"] = true

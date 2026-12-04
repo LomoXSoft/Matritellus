@@ -11766,29 +11766,23 @@ func _arroyuelo_checks(walk := false) -> void:
 		var down: float = g.player.global_position.y - MapData.height(g.player.p)
 		_check(left < 0.6 and absf(on_pav) < 0.12 and left2 < 0.6 and absf(on_far) < 0.12 and left3 < 0.7 and absf(down) < 0.2,
 			"on foot: up the steps to the pavement (%.1f m short, %.2f m off its level), across the bridge to the corner (%.1f short, %.2f off) and down its steps to the Calle de Matías Pérez (%.1f short, %.2f over the ground)" % [left, on_pav, left2, on_far, left3, down])
-		# the works leave by themselves: the first morning after the signatures are in, with the player far away and not looking
+		# the works leave by themselves once the signatures are in, as soon as the player is far away and not looking
 		var si_was: int = g.si
 		var stats_was: Dictionary = g.stats.duplicate()
 		b.set_works(true)
 		b.auto = true
 		g.si = g._idx("alberto_back") + 1
 		g.stats.erase("obra_fuera")
-		g.stats["obra_h"] = g._now_h() - 0.2
-		g.player.p = b.spot(0.0, -400.0)
-		await _frames(6)
-		var waits: bool = b.works                     # (far away, but it is not yet the morning after)
-		g.stats["obra_h"] = g._now_h() - 30.0
-		b._done_h = -1.0
 		g.player.p = b.spot(2.0, 20.0)
 		await _frames(6)
-		var seen: bool = b.works                      # (the morning after, but the player is standing there)
+		var seen: bool = b.works                      # (the signatures are in, but the player is standing there)
 		g.player.p = b.spot(0.0, -400.0)
 		await _frames(6)
 		var left_alone: bool = not b.works and g.stats.has("obra_fuera")
 		g.si = g._idx("alberto")
 		await _frames(6)
 		var again: bool = b.works and not g.stats.has("obra_fuera")
-		_check(waits and seen and left_alone and again, "the works wait until the first morning after the signatures are handed in, do not go while the player is there, are gone once the player is far away and not looking, and are back in a game begun again")
+		_check(seen and left_alone and again, "the works do not go while the player is there, are gone as soon as the player is far away and not looking, and are back in a game begun again")
 		g.si = si_was
 		g.stats = stats_was
 		g.player.p = back
@@ -28355,6 +28349,139 @@ func _vehicle_exit_checks() -> void:
 		_vehicle_exit_event(button, false)
 	_check(other != null and g.in_car == other, "after speaking at the bridge a fresh A takes the wheel of another car")
 
+func _puente_save_checks() -> void:
+	g.menu.close()
+	g.slot = 2
+	var path: String = g._slot_path(2)
+	var had_prev: bool = FileAccess.file_exists(path)
+	var prev_bytes: PackedByteArray = FileAccess.get_file_as_bytes(path) if had_prev else PackedByteArray()
+	g._end_cutscene()
+	await _frames(15)
+	if g.in_car != null:
+		g.in_car.set_speed(Vector2.ZERO)
+		g._exit_car()
+	var b = g.bridge
+	g.pc = 0
+	for k in ["puente", "pc_on", "pc_owed", "obra_fuera", "obra_h", "puente_h"]:
+		g.stats.erase(k)
+	b.auto = true
+	b.set_works(true)
+	b.close_off(true)
+	g.phase = "play"
+
+	# 1. Handing in signatures advances save_si & saves at "puente"; reload resumes at "puente".
+	g.begin_step(g._idx("alberto_back"))
+	var alberto = g.named["alberto"]
+	g.player.p = alberto.p + Vector2(1.3, 0.8)
+	g.player.sync()
+	await _frames(3)
+	g.talk_to(alberto)
+	await _skip_dialog(false)
+	await _skip_dialog(false)
+	_check(g.si == g._idx("puente") and g.save_si == g._idx("puente"), "puente save: handing in signatures sets step and save_si to puente (%d/%d vs %d)" % [g.si, g.save_si, g._idx("puente")])
+	g._pause_save()
+	var saved_p = g._load_slot(2)
+	_check(saved_p != null and int(saved_p.get("si", -1)) == g._idx("puente"), "puente save: manual save writes si = puente")
+	g._leave_game()
+	await _frames(4)
+	_check(not g._protest_over and g.firmas == null and g.save_si == 0, "puente save: _leave_game resets protest, signatures and save_si")
+	g._continue(2)
+	await _frames(6)
+	_check(g.si == g._idx("puente") and g.bridge.closed() and g._protest_over, "puente save: Continue after firmas resumes at puente with closed fence (si=%d)" % g.si)
+
+	# 2. Unlocking the bridge advances save_si to "tbc"; save & reload stays at "tbc" with bridge open.
+	if g.in_car != null:
+		g.in_car.set_speed(Vector2.ZERO)
+		g._exit_car()
+	g.player.p = b.p + b.across * b.open * (b.half + 1.6)
+	g.player.sync()
+	await _frames(4)
+	g.interact()
+	await _frames(6)
+	_check(g.si == g._idx("tbc") and g.save_si == g._idx("tbc") and g.stats.has("puente") and not b.closed(), "puente save: unlocking bridge advances to tbc and updates save_si")
+	g._pause_save()
+	var saved_tbc = g._load_slot(2)
+	_check(saved_tbc != null and int(saved_tbc.get("si", -1)) == g._idx("tbc"), "puente save: manual save after unlock writes si = tbc")
+	g._leave_game()
+	await _frames(4)
+	g._continue(2)
+	await _frames(6)
+	_check(g.si == g._idx("tbc") and not b.closed() and g.stats.has("puente"), "puente save: Continue after unlock resumes at tbc with bridge open (si=%d)" % g.si)
+
+	# 3. Auto-recovery of legacy broken saves stuck at "alberto".
+	var legacy_tbc: Dictionary = saved_tbc.duplicate(true)
+	legacy_tbc["si"] = g._idx("alberto")
+	var st_tbc: Dictionary = legacy_tbc.get("stats", {})
+	st_tbc["pc_on"] = true
+	st_tbc["puente"] = true
+	st_tbc["obra_fuera"] = true
+	legacy_tbc["stats"] = st_tbc
+	var wf := FileAccess.open(path, FileAccess.WRITE)
+	if wf != null:
+		wf.store_string(JSON.stringify(legacy_tbc))
+		wf.close()
+	var d_tbc = g._load_slot(2)
+	_check(d_tbc != null and g._saved_step(d_tbc) == g._idx("tbc"), "puente save: legacy save with stats.puente recovers to tbc")
+	g._leave_game()
+	await _frames(4)
+	g._continue(2)
+	await _frames(6)
+	_check(g.si == g._idx("tbc") and not b.closed() and not b.works, "puente save: continuing legacy unlocked save keeps bridge open and works gone")
+
+	var legacy_puente: Dictionary = saved_p.duplicate(true)
+	legacy_puente["si"] = g._idx("alberto")
+	var st_puente: Dictionary = legacy_puente.get("stats", {})
+	st_puente.erase("puente")
+	st_puente["pc_on"] = true
+	legacy_puente["stats"] = st_puente
+	wf = FileAccess.open(path, FileAccess.WRITE)
+	if wf != null:
+		wf.store_string(JSON.stringify(legacy_puente))
+		wf.close()
+	var d_puente = g._load_slot(2)
+	_check(d_puente != null and g._saved_step(d_puente) == g._idx("puente"), "puente save: legacy save with pc_on recovers to puente")
+	g._leave_game()
+	await _frames(4)
+	g._continue(2)
+	await _frames(6)
+	_check(g.si == g._idx("puente") and b.closed(), "puente save: continuing legacy post-firmas save resumes at puente")
+
+	# 4. Softlock guard: begin_step("puente") with stats.puente already set skips to "tbc".
+	g.stats["puente"] = true
+	g.begin_step(g._idx("puente"))
+	_check(g.si == g._idx("tbc"), "puente save: begin_step(puente) with stats.puente skips to tbc")
+
+	# 5. Works removal waits while player is nearby, leaves once far (>140 m) and not looking, and resets on new game.
+	if g.in_car != null:
+		g.in_car.set_speed(Vector2.ZERO)
+		g._exit_car()
+	b.set_works(true)
+	b.auto = true
+	g.si = g._idx("alberto_back") + 1
+	g.stats.erase("obra_fuera")
+	g.player.p = b.spot(2.0, 20.0)
+	g.player.sync()
+	await _frames(6)
+	var seen: bool = b.works
+	g.player.p = b.spot(0.0, -400.0)
+	g.player.sync()
+	await _frames(6)
+	var left_alone: bool = not b.works and g.stats.has("obra_fuera")
+	g.si = g._idx("alberto")
+	await _frames(6)
+	var again: bool = b.works and not g.stats.has("obra_fuera")
+	_check(seen and left_alone and again, "puente save: works stay while nearby, leave once far/unseen, and return on new game")
+
+	g._leave_game()
+	if had_prev:
+		var rf := FileAccess.open(path, FileAccess.WRITE)
+		if rf != null:
+			rf.store_buffer(prev_bytes)
+			rf.close()
+	elif FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
 func _run() -> void:
 	await _frames(10)
 	if OS.get_cmdline_user_args().has("--hitvip"):
@@ -28558,6 +28685,11 @@ func _run() -> void:
 		await _frames(20)
 		_palabros_checks()
 		print("PALABROS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--puente-save"):   # Bridge/Alberto save, reload, legacy recovery, and works regression checks
+		await _puente_save_checks()
+		print("PUENTE_SAVE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--coop-net"):      # Co-op mode: unlocks, room settings, non-blocking pause, WebSocket loopback, Chess 1v1, Xandro race
@@ -39287,14 +39419,17 @@ func _coop_checks() -> void:
 	await _frames(2)
 	_check(g.menu.page == "coop_cfg", "coop: coop_cfg page opens")
 
-	# Forced character+name creator on Create & Join + desktop mouse/keyboard/pad creator check
+	# Creator AFTER room-type selection + title overlay suppression + desktop creator check
 	var was_touch := Touch.on
 	if was_touch:
 		Touch._show(false)
 	g.coop_mgr.profile_customized = true
 	g._coop_enter_create()
+	await _frames(2)
+	_check(g.menu.visible and g.menu.page == "coop_host" and g.phase != "creator", "coop: Create opens room-type menu BEFORE creator")
+	g._coop_host_relay_flow()
 	await _frames(3)
-	_check(g._coop_editing_char and g._coop_after_char == "coop_host" and g.phase == "creator", "coop: Create always opens character creator even with existing profile")
+	_check(g._coop_editing_char and g._coop_after_char == "__host_relay__" and g.phase == "creator" and g._title_seq_tw == null and g.hud.title_name.modulate.a < 0.01 and g.hud.title_press.modulate.a < 0.01, "coop: picking host room type launches creator without intro title overlay")
 	var r0: Dictionary = g.hud.creator_rows[0]
 	var mf_ok: bool = (r0["btn_prev"] as Button).mouse_filter == Control.MOUSE_FILTER_STOP and (r0["btn_next"] as Button).mouse_filter == Control.MOUSE_FILTER_STOP and (r0["btn_row"] as Button).mouse_filter == Control.MOUSE_FILTER_STOP and (r0["btn_val"] as Button).mouse_filter == Control.MOUSE_FILTER_STOP and (g.hud.creator_tab_boxes[1][2] as Button).mouse_filter == Control.MOUSE_FILTER_STOP
 	_check(mf_ok, "creator: desktop rows, arrows, value, and tab buttons accept mouse clicks")
@@ -39316,33 +39451,30 @@ func _coop_checks() -> void:
 	g._unhandled_input(ev_pad_r)
 	await _frames(1)
 	_check(hair_after_d != hair0 and g.creator_row == 5 and int(g.look_sel[opt4]) != Creator.defaults()[opt4], "creator: keyboard D, mouse value click, and gamepad D-pad all modify look_sel")
-	g._coop_editing_char = false
-	g._coop_after_char = ""
-	g.hud.hide_creator()
-	g._hide_easel()
-	g.phase = "title"
-	if g.named.has("paca"):
-		g.named["paca"].visible = true
+	g._coop_cancel_creator()
+	await _frames(4)
+	_check(g.phase == "title" and g.menu.visible and g.menu.page == "coop_host" and g._title_seq_tw == null and g.hud.title_name.modulate.a < 0.01 and g.hud.title_press.modulate.a < 0.01, "coop: canceling creator returns to coop_host with intro title hidden")
+
 	g._coop_enter_join()
 	await _frames(2)
-	_check(g._coop_editing_char and g._coop_after_char == "coop_join" and g.phase == "creator", "coop: Join always opens character creator")
-	g._coop_editing_char = false
-	g._coop_after_char = ""
-	g.hud.hide_creator()
-	g._hide_easel()
-	g.phase = "title"
-	if g.named.has("paca"):
-		g.named["paca"].visible = true
+	_check(g.menu.visible and g.menu.page == "coop_join" and g.phase != "creator", "coop: Join opens join menu BEFORE creator")
+	g._coop_join_direct("127.0.0.1")
+	await _frames(2)
+	_check(g._coop_editing_char and g._coop_after_char == "__join_direct__" and g.phase == "creator", "coop: selecting LAN/IP opens character creator")
+	g._coop_cancel_creator()
+	await _frames(3)
+	_check(g.phase == "title" and g.menu.visible and g.menu.page == "coop_lan" and g.hud.title_name.modulate.a < 0.01, "coop: canceling join creator returns to coop_lan cleanly")
 	if was_touch:
 		Touch._show(true)
 
-	# Local lobby press-any-button-to-join flow check
+	# Local lobby press-any-button-to-join & TV scale check
 	Controls.last_input_dev = 99
 	g.menu.open("coop")
 	await _frames(2)
 	g._coop_open_local_lobby()
-	await _frames(2)
+	await _frames(3)
 	_check(g.coop_lobby != null and g.coop_lobby.active and g.coop_lobby.joined_devs == [99], "coop lobby: opens with P1 on triggering device (kb=99)")
+	_check(g.coop_lobby.size.x >= 1000.0 and g.coop_lobby._center.scale.x >= 0.95, "coop lobby: full-rect backdrop and large TV scale (%.1f, scale=%.2f)" % [g.coop_lobby.size.x, g.coop_lobby._center.scale.x])
 	_check(g.coop_lobby.try_join_device(0) and g.coop_lobby.try_join_device(1) and g.coop_lobby.leave_device(1), "coop lobby: extra controllers join and leave cleanly")
 	g.coop_lobby.start_match()
 	await _frames(2)
@@ -39351,18 +39483,16 @@ func _coop_checks() -> void:
 	g._coop_split_total = 0
 	g._coop_split_devs = []
 	g._coop_after_char = ""
+	g._coop_pending_arg = ""
 	g.hud.hide_creator()
 	g._hide_easel()
-	g.phase = "title"
-	if g.named.has("paca"):
-		g.named["paca"].visible = true
-	g.menu.open("coop")
+	g._coop_return_to_menu("coop")
 	await _frames(2)
 
 	var port: int = g.coop_mgr.host_direct(0, g._coop_start_world)
 	_check(port > 0, "coop: host_direct binds port (%d)" % port)
 	await _frames(10)
-	_check(g.coop and g.chavisca and not g.hud.bare, "coop: flags active and HUD shows minimap/clock")
+	_check(g.coop and g.chavisca and not g.hud.bare and g.hud.title_name.modulate.a < 0.01 and g.hud.title_press.modulate.a < 0.01, "coop: flags active, HUD shows minimap/clock, intro title hidden")
 	_check(g.coop_mgr.connected and g.coop_mgr.is_host, "coop: host connected")
 	_check(g.coop_mgr.room_code != "" and g.hud.obj_text.text.contains(g.coop_mgr.room_code), "coop: mission tracker shows room code")
 
@@ -39574,7 +39704,44 @@ func _coop_checks() -> void:
 		g.coop_local.p2.p = prev_p2p
 		g.coop_local.p2.sync()
 	g.hud.set_prompt("")
-	_check(Controls.split_mode and g.coop_mgr.map_marks().size() >= 1 and g.hud.obj_text.text.contains(Loc.t("coop_split_badge") % 2), "coop split: controls split, minimap tracks P2, objective shows 2P badge")
+	_check(Controls.split_mode and not Controls.menu_stick_on and g.stick_speed(1.0) == 9.0 and g.coop_mgr.map_marks().size() >= 1 and g.hud.obj_text.text.contains(Loc.t("coop_split_badge") % 2), "coop split: controls split, menu-stick repeat paused, full stick hits sprint 9.0, minimap & badge OK")
+	var clk_sp: float = g.clock
+	g._open_pause()
+	await _frames(6)
+	_check(g.paused and CarS.held and g.clock == clk_sp and Controls.menu_stick_on, "coop split: pause freezes world, physics, clock, and enables menu navigation")
+	g._close_pause()
+	await _frames(4)
+	_check(not g.paused and not CarS.held and not Controls.menu_stick_on, "coop split: unpause resumes world and pauses menu-stick repeat")
+	if g.xandro != null:
+		g.xandro.request_coop_race(0)
+		await _frames(4)
+		var p2_rc = g.coop_local.slots[0].get("car")
+		_check(g.xandro.running() and g.xandro._coop_human_cars.size() == 2 and p2_rc == g.xandro._coop_human_cars.get(2) and g.xandro.countdown_hold(p2_rc, 1.0), "coop split race: P2 joins Xandro race in own car and holds on countdown")
+		g.xandro.abort(true)
+		await _frames(4)
+		_check(not g.xandro.running() and g.coop_local.slots[0].get("car") == null, "coop split race: cleanup exits P2 from race car")
+	if g.ajedrez != null and g.ajedrez._plaza() != null:
+		g.ajedrez.start_local_pvp(0, 2)
+		await _frames(3)
+		_check(g.ajedrez.active and g.ajedrez.local_pvp and not g.coop_local._layer.visible and not g.get_viewport().disable_3d, "coop split chess: local 1v1 hides split overlay for full-screen board")
+		var ev_y := InputEventJoypadButton.new()
+		ev_y.button_index = JOY_BUTTON_Y
+		ev_y.pressed = true
+		ev_y.device = 0
+		g.ajedrez.input(ev_y)
+		await _frames(2)
+		_check(g.ajedrez.view == 1, "coop split chess: Y button switches board camera view")
+		var lm_w: PackedInt32Array = g.ajedrez.eng.legal_from(0x14)
+		g.ajedrez.play(lm_w[0])
+		await _frames(45)
+		var lm_b: PackedInt32Array = g.ajedrez.eng.legal_from(0x64)
+		g.ajedrez.pick(0x64)
+		g.ajedrez.pick(g.ajedrez.eng.move_to(lm_b[0]))
+		await _frames(45)
+		_check(g.ajedrez.eng.side == 0, "coop split chess: P1 whites and P2 blacks alternate locally")
+		g.ajedrez.leave()
+		await _frames(3)
+		_check(not g.ajedrez.active and not g.ajedrez.local_pvp and g.coop_local._layer.visible and g.get_viewport().disable_3d, "coop split chess: leaving restores split-screen viewports")
 	var f2 := Vector2(sin(g.player.h), cos(g.player.h))
 	g.coop_local.p2.p = g.player.p + f2 * 1.3
 	g.coop_local.p2.sync()
@@ -39582,7 +39749,7 @@ func _coop_checks() -> void:
 	_check(hit_p2 and g.coop_local.p2.knock_state == "fly", "coop split: friendly fire bat launches P2")
 	g._quit_to_menu()
 	await _frames(4)
-	_check(not g.coop and not g.coop_local.active and not Controls.split_mode and not g.get_viewport().disable_3d and not g.hud._split_hud, "coop split: clean exit restores single viewport, HUD, and controls")
+	_check(not g.coop and not g.coop_local.active and not Controls.split_mode and Controls.menu_stick_on and not g.get_viewport().disable_3d and not g.hud._split_hud, "coop split: clean exit restores single viewport, HUD, and controls")
 
 	# Reverse assignment check: P1 on pad 0, P2 on keyboard 99
 	g._coop_start_split([0, 99])

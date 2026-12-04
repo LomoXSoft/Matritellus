@@ -29,8 +29,14 @@ const STICK_EVERY := 0.13
 var _stick_dir := ""
 var _stick_t := 0.0
 var _stick_dev := 0
+var menu_stick_on := true
 
 func _stick(e: InputEventJoypadMotion) -> void:
+	if split_mode and not menu_stick_on:
+		if _stick_dir != "":
+			_send(_stick_dir, false)
+			_stick_dir = ""
+		return
 	if e.axis != JOY_AXIS_LEFT_X and e.axis != JOY_AXIS_LEFT_Y:
 		return
 	var v := Vector2(Input.get_joy_axis(e.device, JOY_AXIS_LEFT_X), Input.get_joy_axis(e.device, JOY_AXIS_LEFT_Y))
@@ -368,6 +374,7 @@ func set_split_mode(on: bool, count := 2, assigned_devs: Array = []) -> void:
 	else:
 		split_assigned_devs = []
 		split_count = 2
+		menu_stick_on = true
 	refresh_split_devices()
 	build()
 

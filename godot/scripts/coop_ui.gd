@@ -30,7 +30,7 @@ var _lift := 0.0
 
 func setup(game) -> void:
 	G = game
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	resized.connect(_fit)
@@ -42,6 +42,7 @@ func open(title: String, hint: String, initial: String, max_len: int, uppercase:
 	_on_cancel = on_cancel
 	if not is_inside_tree() and G != null and G.hud != null:
 		G.hud.root.add_child(self)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	move_to_front()
 	for c in get_children():
 		c.queue_free()
@@ -50,6 +51,7 @@ func open(title: String, hint: String, initial: String, max_len: int, uppercase:
 	visible = true
 	_lift = 0.0
 	_fit()
+	_fit.call_deferred()
 	_focus_edit.call_deferred()
 
 func close() -> void:
@@ -73,7 +75,7 @@ func _focus_edit() -> void:
 func _fit() -> void:
 	if _center == null or _col == null or not is_inside_tree():
 		return
-	var room: Vector2 = size if size.x > 0.0 else get_viewport_rect().size
+	var room: Vector2 = size if (size.x > 10.0 and size.y > 10.0) else get_viewport_rect().size
 	var need: Vector2 = _col.get_combined_minimum_size()
 	var k: float = minf(1.0, minf(room.x * 0.94 / maxf(1.0, need.x), room.y * 0.94 / maxf(1.0, need.y)))
 	_center.scale = Vector2(k, k)
@@ -104,7 +106,7 @@ func _box(bg: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 func _build(title: String, hint: String, initial: String) -> void:
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.62)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
 	var center := CenterContainer.new()

@@ -27,7 +27,7 @@ var _back_btn: Button
 
 func setup(game) -> void:
 	G = game
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	resized.connect(_fit)
@@ -39,6 +39,7 @@ func open(p1_dev: int, on_start: Callable, on_cancel := Callable()) -> void:
 	_open_msec = Time.get_ticks_msec()
 	if not is_inside_tree() and G != null and G.hud != null:
 		G.hud.root.add_child(self)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	move_to_front()
 	for c in get_children():
 		c.queue_free()
@@ -50,6 +51,7 @@ func open(p1_dev: int, on_start: Callable, on_cancel := Callable()) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh()
 	_fit()
+	_fit.call_deferred()
 
 func close() -> void:
 	if not active:
@@ -95,9 +97,9 @@ func _cancel() -> void:
 func _fit() -> void:
 	if _center == null or _col == null or not is_inside_tree():
 		return
-	var room: Vector2 = size if size.x > 0.0 else get_viewport_rect().size
+	var room: Vector2 = size if (size.x > 10.0 and size.y > 10.0) else get_viewport_rect().size
 	var need: Vector2 = _col.get_combined_minimum_size()
-	var k: float = minf(1.0, minf(room.x * 0.94 / maxf(1.0, need.x), room.y * 0.94 / maxf(1.0, need.y)))
+	var k: float = minf(1.0, minf(room.x * 0.94 / maxf(1.0, need.x), room.y * 0.92 / maxf(1.0, need.y)))
 	_center.scale = Vector2(k, k)
 	_center.size = room / k
 	_center.position = Vector2.ZERO
@@ -115,8 +117,8 @@ func _btn(txt: String, on_press: Callable, primary := false) -> Button:
 	b.text = txt
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(260 if primary else 150, 50)
-	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(300 if primary else 180, 58)
+	b.add_theme_font_size_override("font_size", 24)
 	b.add_theme_color_override("font_color", Color.WHITE if primary else MenuS.INK)
 	b.add_theme_color_override("font_hover_color", Color.WHITE if primary else MenuS.ANIL)
 	b.add_theme_color_override("font_disabled_color", Color(0.55, 0.52, 0.48))
@@ -131,37 +133,38 @@ func _btn(txt: String, on_press: Callable, primary := false) -> Button:
 func _build() -> void:
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.62)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
 	_center = CenterContainer.new()
 	add_child(_center)
 
 	_col = VBoxContainer.new()
-	_col.add_theme_constant_override("separation", 12)
+	_col.add_theme_constant_override("separation", 14)
+	_col.minimum_size_changed.connect(_fit)
 	_center.add_child(_col)
 
 	var sheet := PanelContainer.new()
-	var sb := _box(MenuS.LIME, MenuS.INK, 3, 8)
-	sb.content_margin_left = 28
-	sb.content_margin_right = 28
-	sb.content_margin_top = 20
-	sb.content_margin_bottom = 20
+	var sb := _box(MenuS.LIME, MenuS.INK, 3, 10)
+	sb.content_margin_left = 32
+	sb.content_margin_right = 32
+	sb.content_margin_top = 22
+	sb.content_margin_bottom = 22
 	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 12
+	sb.shadow_size = 14
 	sheet.add_theme_stylebox_override("panel", sb)
-	sheet.custom_minimum_size = Vector2(820, 0)
+	sheet.custom_minimum_size = Vector2(1040, 0)
 	_col.add_child(sheet)
 
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 14)
 	sheet.add_child(v)
 
 	var title := Label.new()
 	title.text = Loc.t("coop_split_t")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font", MenuS.paint_font())
-	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_font_size_override("font_size", 46)
 	title.add_theme_color_override("font_color", MenuS.INK)
 	v.add_child(title)
 
@@ -169,8 +172,8 @@ func _build() -> void:
 	_sub_lbl.text = Loc.t("coop_lobby_sub")
 	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sub_lbl.custom_minimum_size = Vector2(740, 0)
-	_sub_lbl.add_theme_font_size_override("font_size", 18)
+	_sub_lbl.custom_minimum_size = Vector2(960, 0)
+	_sub_lbl.add_theme_font_size_override("font_size", 21)
 	_sub_lbl.add_theme_color_override("font_color", MenuS.MUTED)
 	v.add_child(_sub_lbl)
 
@@ -179,57 +182,57 @@ func _build() -> void:
 		warn.text = Loc.t("coop_split_android_warn")
 		warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		warn.custom_minimum_size = Vector2(740, 0)
-		warn.add_theme_font_size_override("font_size", 15)
+		warn.custom_minimum_size = Vector2(960, 0)
+		warn.add_theme_font_size_override("font_size", 17)
 		warn.add_theme_color_override("font_color", MenuS.ALMAGRE)
 		v.add_child(warn)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 16)
 	v.add_child(grid)
 
 	var colors: Array = CoopNetS.PEER_COLORS
 	for i in range(4):
 		var col_p: Color = colors[i % colors.size()]
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(365, 132)
-		var csb := _box(Color("efe9da"), MenuS.INK, 2, 6)
-		csb.content_margin_left = 14
-		csb.content_margin_right = 14
-		csb.content_margin_top = 10
-		csb.content_margin_bottom = 10
+		card.custom_minimum_size = Vector2(478, 158)
+		var csb := _box(Color("efe9da"), MenuS.INK, 2, 8)
+		csb.content_margin_left = 16
+		csb.content_margin_right = 16
+		csb.content_margin_top = 12
+		csb.content_margin_bottom = 12
 		card.add_theme_stylebox_override("panel", csb)
 		grid.add_child(card)
 
 		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 6)
+		cv.add_theme_constant_override("separation", 8)
 		card.add_child(cv)
 
 		var top := HBoxContainer.new()
-		top.add_theme_constant_override("separation", 8)
+		top.add_theme_constant_override("separation", 10)
 		cv.add_child(top)
 
 		var pill := Label.new()
 		pill.text = "J%d" % (i + 1)
-		pill.add_theme_font_size_override("font_size", 18)
+		pill.add_theme_font_size_override("font_size", 22)
 		pill.add_theme_color_override("font_color", Color("fff6e0"))
-		var psb := _box(col_p, MenuS.INK, 2, 4)
-		psb.content_margin_left = 8; psb.content_margin_right = 8
-		psb.content_margin_top = 1; psb.content_margin_bottom = 2
+		var psb := _box(col_p, MenuS.INK, 2, 5)
+		psb.content_margin_left = 10; psb.content_margin_right = 10
+		psb.content_margin_top = 2; psb.content_margin_bottom = 3
 		pill.add_theme_stylebox_override("normal", psb)
 		top.add_child(pill)
 
 		var dev_lbl := Label.new()
 		dev_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dev_lbl.clip_text = true
-		dev_lbl.add_theme_font_size_override("font_size", 18)
+		dev_lbl.add_theme_font_size_override("font_size", 21)
 		dev_lbl.add_theme_color_override("font_color", MenuS.INK)
 		top.add_child(dev_lbl)
 
 		var state_lbl := Label.new()
-		state_lbl.add_theme_font_size_override("font_size", 15)
+		state_lbl.add_theme_font_size_override("font_size", 18)
 		top.add_child(state_lbl)
 
 		var body := RichTextLabel.new()
@@ -237,9 +240,10 @@ func _build() -> void:
 		body.fit_content = true
 		body.scroll_active = false
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.custom_minimum_size = Vector2(436, 0)
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		body.add_theme_font_size_override("normal_font_size", 18)
+		body.add_theme_font_size_override("normal_font_size", 21)
 		body.add_theme_color_override("default_color", MenuS.INK)
 		cv.add_child(body)
 
@@ -273,8 +277,8 @@ func _refresh() -> void:
 			dev_lbl.text = Controls.device_label(dev)
 			state_lbl.text = Loc.t("coop_lobby_ready")
 			state_lbl.add_theme_color_override("font_color", Color("2b7a38"))
-			var icons := Controls.fill_for("<interact>  <punch>  <handbrake>", dev, false, 24)
-			var leave := ("\n[font_size=13][color=#7a6a58]%s[/color][/font_size]" % Loc.t("coop_lobby_leave_hint")) if i >= 1 else ""
+			var icons := Controls.fill_for("<interact>  <punch>  <handbrake>", dev, false, 30)
+			var leave := ("\n[font_size=15][color=#7a6a58]%s[/color][/font_size]" % Loc.t("coop_lobby_leave_hint")) if i >= 1 else ""
 			body.text = icons + leave
 		else:
 			csb.bg_color = Color("e8e2d3")
@@ -284,13 +288,14 @@ func _refresh() -> void:
 			state_lbl.text = ""
 			var msg := String(Loc.t("coop_lobby_press"))
 			if i == 1 and has_kb and not has_kb2:
-				msg += "\n[font_size=13][color=#7a6a58]%s[/color][/font_size]" % Loc.t("coop_lobby_press_kb")
+				msg += "\n[font_size=15][color=#7a6a58]%s[/color][/font_size]" % Loc.t("coop_lobby_press_kb")
 			body.text = "[color=#7a6a58]%s[/color]" % msg
 	if _sub_lbl != null:
 		_sub_lbl.text = Loc.t("coop_lobby_sub") if can_start else Loc.t("coop_lobby_need2")
 	if _start_btn != null:
 		_start_btn.disabled = not can_start
 		_start_btn.text = Loc.t("coop_lobby_start") % count
+	_fit.call_deferred()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not active:

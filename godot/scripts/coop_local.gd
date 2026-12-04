@@ -127,6 +127,10 @@ func start(count := 2, assigned_devs: Array = []) -> void:
 			"prev_bat": false,
 			"prev_jump": false,
 			"prev_horn": false,
+			"q_interact": false,
+			"q_bat": false,
+			"q_jump": false,
+			"q_horn": false,
 		})
 
 	p2 = slots[0]["chara"] if not slots.is_empty() else null
@@ -290,7 +294,8 @@ func _update_vp_sizes() -> void:
 	var vis: Vector2 = root_vp.get_visible_rect().size
 	if vis.x < 1.0 or vis.y < 1.0:
 		return
-	var scale_xy := Vector2(root_vp.size) / vis
+	var max_k := minf(1.0, 1080.0 / maxf(1.0, float(root_vp.size.y)))
+	var scale_xy := (Vector2(root_vp.size) * max_k) / vis
 	for entry in _vp_rects:
 		var vp: SubViewport = entry.get("vp")
 		var tr: TextureRect = entry.get("rect")
@@ -496,7 +501,7 @@ func _build_viewports() -> void:
 func _sync_one_vp(vp: SubViewport, root_vp: Viewport, sc: float) -> void:
 	if vp == null or not is_instance_valid(vp):
 		return
-	vp.msaa_3d = root_vp.msaa_3d
+	vp.msaa_3d = Viewport.MSAA_DISABLED if (player_count >= 3 and sc < 0.85) else mini(root_vp.msaa_3d, Viewport.MSAA_2X)
 	vp.screen_space_aa = root_vp.screen_space_aa
 	vp.use_taa = root_vp.use_taa
 	vp.scaling_3d_mode = root_vp.scaling_3d_mode
@@ -673,13 +678,15 @@ func _read_slot_input(idx: int) -> Dictionary:
 	var look := Vector2.ZERO
 
 	if dev >= 0:
-		mv.x = Input.get_joy_axis(dev, JOY_AXIS_LEFT_X)
-		mv.y = -Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)
-		if mv.length() < 0.22:
+		mv = Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), -Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y))
+		var raw_len := mv.length()
+		if raw_len < 0.20:
 			mv = Vector2.ZERO
+		else:
+			mv = mv.normalized() * clampf((raw_len - 0.20) / 0.68, 0.0, 1.0)
 		accel = Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_RIGHT)
 		brake = Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT)
-		run = Input.is_joy_button_pressed(dev, JOY_BUTTON_RIGHT_SHOULDER)
+		run = Input.is_joy_button_pressed(dev, JOY_BUTTON_RIGHT_SHOULDER) or Input.is_joy_button_pressed(dev, JOY_BUTTON_LEFT_STICK)
 		interact = Input.is_joy_button_pressed(dev, JOY_BUTTON_A)
 		bat = Input.is_joy_button_pressed(dev, JOY_BUTTON_X)
 		jump = Input.is_joy_button_pressed(dev, JOY_BUTTON_B)
@@ -688,7 +695,7 @@ func _read_slot_input(idx: int) -> Dictionary:
 	elif dev == -1:
 		mv.x = float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT))
 		mv.y = float(Input.is_physical_key_pressed(KEY_UP)) - float(Input.is_physical_key_pressed(KEY_DOWN))
-		run = Input.is_physical_key_pressed(KEY_U) or Input.is_physical_key_pressed(KEY_KP_0)
+		run = Input.is_physical_key_pressed(KEY_U) or Input.is_physical_key_pressed(KEY_KP_0) or Input.is_physical_key_pressed(KEY_SHIFT)
 		interact = Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER) or Input.is_physical_key_pressed(KEY_O)
 		bat = Input.is_physical_key_pressed(KEY_K) or Input.is_physical_key_pressed(KEY_BACKSPACE) or Input.is_physical_key_pressed(KEY_KP_1)
 		jump = Input.is_physical_key_pressed(KEY_L) or Input.is_physical_key_pressed(KEY_KP_PERIOD)
@@ -717,6 +724,111 @@ func _read_slot_input(idx: int) -> Dictionary:
 		"look": look,
 	}
 
+func _input(e: InputEvent) -> void:
+	if not active or G == null:
+		return
+	var is_pad: bool = (e is InputEventJoypadButton) and (e as InputEventJoypadButton).pressed
+	var is_key: bool = (e is InputEventKey) and (e as InputEventKey).pressed and not (e as InputEventKey).echo
+	if not is_pad and not is_key:
+		return
+	var jb := e as InputEventJoypadButton if is_pad else null
+	var jk := e as InputEventKey if is_key else null
+	for s in slots:
+		var dev: int = _slot_pad(int(s["idx"]))
+		if jb != null and dev >= 0 and dev < 90 and jb.device == dev:
+			if jb.button_index == JOY_BUTTON_A:
+				s["q_interact"] = true
+			elif jb.button_index == JOY_BUTTON_X:
+				s["q_bat"] = true
+			elif jb.button_index == JOY_BUTTON_B:
+				s["q_jump"] = true
+			elif jb.button_index == JOY_BUTTON_Y:
+				s["q_horn"] = true
+		elif jk != null and dev == -1:
+			var kc: int = jk.physical_keycode
+			if kc in [KEY_ENTER, KEY_KP_ENTER, KEY_O]:
+				s["q_interact"] = true
+			elif kc in [KEY_K, KEY_BACKSPACE, KEY_KP_1]:
+				s["q_bat"] = true
+			elif kc in [KEY_L, KEY_KP_PERIOD]:
+				s["q_jump"] = true
+			elif kc in [KEY_J, KEY_KP_2]:
+				s["q_horn"] = true
+		elif jk != null and dev == 99:
+			var kc2: int = jk.physical_keycode
+			if kc2 == int(Controls.keys["interact"]):
+				s["q_interact"] = true
+			elif kc2 in [KEY_F, KEY_C]:
+				s["q_bat"] = true
+			elif kc2 == int(Controls.keys["handbrake"]):
+				s["q_jump"] = true
+			elif kc2 == int(Controls.keys["horn"]):
+				s["q_horn"] = true
+
+func set_board_overlay(hide_split: bool) -> void:
+	if not active or G == null:
+		return
+	if _layer != null and is_instance_valid(_layer):
+		_layer.visible = not hide_split
+	if G.get_viewport() != null:
+		G.get_viewport().disable_3d = not hide_split
+	if hide_split:
+		Controls.menu_stick_on = true
+
+func exit_all_vehicles() -> void:
+	if not active:
+		return
+	for s in slots:
+		var sc = s.get("car")
+		if sc != null and is_instance_valid(sc):
+			sc.set_speed(Vector2.ZERO)
+		if sc != null:
+			_exit_car(s)
+		if s.get("passenger") != null:
+			_exit_passenger(s)
+
+func eject_from_car(c) -> void:
+	if not active or c == null:
+		return
+	for s in slots:
+		if s.get("car") == c:
+			if is_instance_valid(c):
+				c.set_speed(Vector2.ZERO)
+			_exit_car(s)
+		if s.get("passenger") == c:
+			_exit_passenger(s)
+
+func force_enter_car(s: Dictionary, c) -> void:
+	if not active or c == null or not is_instance_valid(c):
+		return
+	_enter_car(s, c)
+	var yaw: float = c.h
+	s["cam_yaw"] = yaw
+	s["cam_pitch"] = 0.25
+	s["look_idle"] = 2.0
+	var pp: Vector2 = c.p
+	var dist := 9.0
+	var height := maxf(0.45, 1.6 + dist * sin(0.25))
+	var flat: float = dist * cos(0.25)
+	var gy: float = c.global_position.y
+	var cpos := Vector3(pp.x - sin(yaw) * flat, gy + height, pp.y - cos(yaw) * flat)
+	var clook := Vector3(pp.x, gy + 1.4, pp.y)
+	s["cam_pos"] = cpos
+	s["cam_look"] = clook
+	var cam: Camera3D = s.get("cam")
+	if cam != null and is_instance_valid(cam):
+		cam.position = cpos
+		cam.look_at(clook)
+		cam.reset_physics_interpolation()
+
+func _process(_delta: float) -> void:
+	if not active or G == null or _cam1 == null or G.cam == null:
+		return
+	_cam1.global_transform = G.cam.global_transform
+	_cam1.fov = G.cam.fov
+	_cam1.near = G.cam.near
+	_cam1.far = G.cam.far
+
 func tick(dt: float) -> void:
 	if not active or G == null:
 		return
@@ -728,6 +840,7 @@ func tick(dt: float) -> void:
 		_cam1.far = G.cam.far
 	var show_ui: bool = G.hud != null and G.hud.play_ui.visible and not G.hud.bare and not G.hud_hidden and not G.map_open and G.dlg == null and G._ask == null and not G.paused and not G.menu.visible
 	var frozen: bool = G.paused or G.menu.visible or G.dlg != null or G._ask != null or G.map_open or G.phase == "failed" or G.phase == "ending" or G.phase == "end"
+	Controls.menu_stick_on = frozen
 	if G.hud != null:
 		G.hud.prompt_bounds = cell_rect_px(1)
 	if _p1_ui != null:
@@ -786,14 +899,18 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 	var jump_now: bool = bool(inp.get("jump", false))
 	var horn_now: bool = bool(inp.get("horn", false))
 
-	var interact_pressed: bool = interact_now and not bool(s["prev_interact"])
-	var bat_pressed: bool = bat_now and not bool(s["prev_bat"])
-	var jump_pressed: bool = jump_now and not bool(s["prev_jump"])
-	var horn_pressed: bool = horn_now and not bool(s["prev_horn"])
+	var interact_pressed: bool = (interact_now and not bool(s["prev_interact"])) or (not frozen and bool(s["q_interact"]))
+	var bat_pressed: bool = (bat_now and not bool(s["prev_bat"])) or (not frozen and bool(s["q_bat"]))
+	var jump_pressed: bool = (jump_now and not bool(s["prev_jump"])) or (not frozen and bool(s["q_jump"]))
+	var horn_pressed: bool = (horn_now and not bool(s["prev_horn"])) or (not frozen and bool(s["q_horn"]))
 	s["prev_interact"] = interact_now
 	s["prev_bat"] = bat_now
 	s["prev_jump"] = jump_now
 	s["prev_horn"] = horn_now
+	s["q_interact"] = false
+	s["q_bat"] = false
+	s["q_jump"] = false
+	s["q_horn"] = false
 
 	var look: Vector2 = inp.get("look", Vector2.ZERO)
 	var cam_turn: float = float(inp.get("cam_turn", 0.0))
@@ -844,7 +961,7 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 		if horn_pressed:
 			Sfx.horn_down(sc.kind)
 			get_tree().create_timer(0.18).timeout.connect(Sfx.horn_up)
-		if interact_pressed:
+		if interact_pressed and not (G.xandro != null and G.xandro.running() and G.side.get("stage", "") == "countdown"):
 			_exit_car(s)
 	elif sp != null:
 		ch.p = sp.p
@@ -860,9 +977,13 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 		var f := Vector2(sin(cyaw), cos(cyaw))
 		var world_mv := f * mv.y + Vector2(-f.y, f.x) * mv.x
 		var moving := world_mv.length() > 0.05
+		var tilt := minf(1.0, mv.length())
 		var spd := 0.0
 		if moving:
-			spd = 9.0 if bool(inp.get("run", false)) else 5.2
+			if dev >= 0 and dev < 90:
+				spd = 9.0 if bool(inp.get("run", false)) else G.stick_speed(tilt)
+			else:
+				spd = 9.0 if bool(inp.get("run", false)) else 5.2
 			world_mv = world_mv.normalized()
 			ch.h = lerp_angle(ch.h, atan2(world_mv.x, world_mv.y), 1.0 - exp(-14.0 * dt))
 		ch.walk(world_mv, spd)
@@ -1017,6 +1138,9 @@ func _exit_passenger(s: Dictionary) -> void:
 	Sfx.beep(140.0, 0.08)
 
 func _drive_slot_car(s: Dictionary, c, dt: float, thr: float, steer: float, hand: bool) -> void:
+	if G.xandro != null and G.xandro.countdown_hold(c, thr):
+		c.drive(0.0, 0.0, true, true, dt)
+		return
 	var on_road: bool = MapData.road_edge_dist(c.p) < 1.6
 	c.drive(thr, steer, hand, on_road, dt, on_road and G._dirt_hit())
 	G._turbo(c, dt)

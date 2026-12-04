@@ -79,6 +79,8 @@ var _thread: Thread
 var _think_e = null
 var _game_id := 0
 var pvp := false
+var local_pvp := false
+var local_opp_slot := 2
 var opp_id := 0
 var opp_name := ""
 var pvp_match_id := 0
@@ -520,13 +522,21 @@ func offer() -> void:
 		return
 	board_i = maxi(0, board_at(G.player.p))
 	_before = G.phase
-	if bool(G.get("coop")) and G.get("coop_mgr") != null and (not G.coop_mgr.peers.is_empty() or not pending_invite.is_empty()):
+	var has_peers: bool = bool(G.get("coop")) and G.get("coop_mgr") != null and (not G.coop_mgr.peers.is_empty() or not pending_invite.is_empty())
+	var has_local: bool = bool(G.get("coop")) and G.get("coop_local") != null and G.coop_local.active and not G.coop_local.slots.is_empty()
+	if has_peers or has_local:
 		var opts: Array = []
-		if not pending_invite.is_empty() and G.coop_mgr.peers.has(int(pending_invite.get("from", 0))):
-			opts.append([Loc.t("aj_pvp_accept") % String(pending_invite["name"]), func(): _back_phase(); accept_pvp_invite()])
-		for pid in G.coop_mgr.peers:
-			var nm := String(G.coop_mgr.peers[pid]["name"])
-			opts.append([Loc.t("aj_pvp_challenge") % nm, func(): _back_phase(); send_pvp_invite(int(pid), board_i)])
+		if has_peers:
+			if not pending_invite.is_empty() and G.coop_mgr.peers.has(int(pending_invite.get("from", 0))):
+				opts.append([Loc.t("aj_pvp_accept") % String(pending_invite["name"]), func(): _back_phase(); accept_pvp_invite()])
+			for pid in G.coop_mgr.peers:
+				var nm := String(G.coop_mgr.peers[pid]["name"])
+				opts.append([Loc.t("aj_pvp_challenge") % nm, func(): _back_phase(); send_pvp_invite(int(pid), board_i)])
+		if has_local:
+			for sl in G.coop_local.slots:
+				var snum: int = int(sl["slot"])
+				var lnm := "J%d · %s" % [snum, String(G.coop_mgr.local_name(snum))]
+				opts.append([Loc.t("aj_pvp_challenge") % lnm, func(): _back_phase(); start_local_pvp(board_i, snum)])
 		opts.append([Loc.t("aj_pvp_vs_mayor"), _offer_mayor])
 		opts.append([Loc.t("aj_later"), _back_phase])
 		G._choice = {"title": Loc.t(GAME).to_upper(), "options": opts}
@@ -603,8 +613,19 @@ func on_coop_peer_left(pid: int, nm: String) -> void:
 		leave()
 		G.hud.toast(Loc.t("aj_pvp_left") % nm, 4.0)
 
+func start_local_pvp(b: int, opp_slot := 2) -> void:
+	pvp = true
+	local_pvp = true
+	local_opp_slot = opp_slot
+	opp_id = 0
+	var p2nm := String(G.coop_mgr.local_name(opp_slot)) if G.get("coop_mgr") != null else ("J%d" % opp_slot)
+	opp_name = "J%d · %s" % [opp_slot, p2nm]
+	pvp_match_id = 0
+	start(0, 0, b, "", true)
+
 func start_pvp(side: int, b: int, peer_id: int, peer_name: String, match_id: int) -> void:
 	pvp = true
+	local_pvp = false
 	opp_id = peer_id
 	opp_name = peer_name
 	pvp_match_id = match_id
@@ -654,9 +675,11 @@ func start(lv: int, side: int, b: int, fen := "", is_pvp := false) -> void:
 		return
 	pvp = is_pvp
 	if not pvp:
+		local_pvp = false
 		opp_id = 0
 		opp_name = ""
 		pvp_match_id = 0
+	Controls.menu_stick_on = true
 	level = clampi(lv, 0, Motor.LEVELS.size() - 1)
 	mine = side
 	board_i = clampi(b, 0, BOARDS.size() - 1)
@@ -703,6 +726,8 @@ func start(lv: int, side: int, b: int, fen := "", is_pvp := false) -> void:
 		figs[s] = _figure(pc & 7, side_c, s, true, side_c != mine)
 	_make_panel()
 	_set_view(0, true)
+	if G.get("coop_local") != null and G.coop_local.active:
+		G.coop_local.set_board_overlay(true)
 	if not pvp:
 		_comment("aj_c_hello_%d" % level)
 	_refresh()
@@ -717,9 +742,10 @@ func _near_board(p: Vector2, pad: float) -> bool:
 
 ## the end of it (won, lost, a draw, left for later or given up)
 func leave() -> void:
-	if pvp and result == "" and opp_id > 0 and G.get("coop_mgr") != null:
+	if pvp and not local_pvp and result == "" and opp_id > 0 and G.get("coop_mgr") != null:
 		G.coop_mgr.send_event("chess_resign", {"match_id": pvp_match_id}, opp_id)
 	pvp = false
+	local_pvp = false
 	opp_id = 0
 	opp_name = ""
 	pvp_match_id = 0
@@ -746,6 +772,8 @@ func leave() -> void:
 	G.cam.fov = 55.0
 	var p: Vector2 = G.player.p
 	G.cam_pos = Vector3(p.x, MapData.foot(p) + 3.0, p.y - 3.0)
+	if G.get("coop_local") != null and G.coop_local.active:
+		G.coop_local.set_board_overlay(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	G._refresh_counts()
 	G._save(G.save_si)
@@ -769,16 +797,50 @@ func save_for_later() -> void:
 	leave()
 
 func resign() -> void:
+	if local_pvp:
+		_over("lost" if eng.side == 0 else "won")
+		return
 	if pvp and result == "" and opp_id > 0 and G.get("coop_mgr") != null:
 		G.coop_mgr.send_event("chess_resign", {"match_id": pvp_match_id}, opp_id)
 	_over("lost")
 
 # ================= playing =================
+func _local_turn_allowed(e: InputEvent) -> bool:
+	if not local_pvp:
+		return true
+	if e is InputEventMouse or e is InputEventScreenTouch:
+		return true
+	var want_dev: int = Controls.split_p1_pad if eng.side == 0 else -1
+	if eng.side != 0:
+		var idx := local_opp_slot - 2
+		if idx >= 0 and idx < Controls.split_extra_pads.size():
+			want_dev = int(Controls.split_extra_pads[idx])
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion or e is InputEventAction:
+		if want_dev < 0 or want_dev >= 90:
+			return false
+		var dev_evt := -1
+		if e is InputEventJoypadButton:
+			dev_evt = (e as InputEventJoypadButton).device
+		elif e is InputEventJoypadMotion:
+			dev_evt = (e as InputEventJoypadMotion).device
+		elif e is InputEventAction:
+			dev_evt = (e as InputEventAction).device
+		return dev_evt == want_dev
+	if e is InputEventKey:
+		var kc: int = (e as InputEventKey).physical_keycode
+		if want_dev == -1:
+			return kc in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_O]
+		if want_dev == 99:
+			return kc in [int(Controls.keys["forward"]), int(Controls.keys["back"]), int(Controls.keys["left"]), int(Controls.keys["right"]), int(Controls.keys["interact"]), KEY_SPACE]
+		return false
+	return true
+
 func input(e: InputEvent) -> void:
 	if not active:
 		return
 	if result != "":
 		if _end_t <= 0.0 and (e.is_action_pressed("interact") or e.is_action_pressed("m_accept") or e.is_action_pressed("m_back") or e.is_action_pressed("pause")
+				or (e is InputEventJoypadButton and (e as InputEventJoypadButton).pressed and (e as InputEventJoypadButton).button_index == JOY_BUTTON_A)
 				or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed)):
 			leave()
 		return
@@ -787,8 +849,11 @@ func input(e: InputEvent) -> void:
 		return
 	# the next view: Y on a pad (the d-pad is for moving now; its right was the radio's button), H or R on a keyboard
 	# (the user, 17 Nov 2026: "el ajedrez debería usar la cruceta para moverse, para cambiar de vista podríamos usar Y")
-	if e.is_action_pressed("horn") or (e is InputEventKey and e.is_action_pressed("radio")):
+	var joy_view: bool = (e is InputEventJoypadButton) and (e as InputEventJoypadButton).pressed and (e as InputEventJoypadButton).button_index == JOY_BUTTON_Y
+	if e.is_action_pressed("horn") or (e is InputEventKey and e.is_action_pressed("radio")) or joy_view:
 		_set_view((view + 1) % VIEWS)
+		return
+	if local_pvp and not _local_turn_allowed(e):
 		return
 	if e.is_action_pressed("m_back"):
 		sel = -1
@@ -825,12 +890,25 @@ func input(e: InputEvent) -> void:
 		step.x = -1
 	elif (keyed and e.is_action_pressed("right", true)) or e.is_action_pressed("m_right", true):
 		step.x = 1
+	elif keyed and local_pvp:
+		var jk := e as InputEventKey
+		if jk.pressed:
+			if jk.physical_keycode == KEY_UP:
+				step.y = 1
+			elif jk.physical_keycode == KEY_DOWN:
+				step.y = -1
+			elif jk.physical_keycode == KEY_LEFT:
+				step.x = -1
+			elif jk.physical_keycode == KEY_RIGHT:
+				step.x = 1
 	if step != Vector2i.ZERO:
 		cursor = Vector2i(clampi(cursor.x + step.x, 0, 7), clampi(cursor.y + step.y, 0, 7))
 		Sfx.beep(660.0, 0.02, 1, -24.0)
 		_refresh()
 		return
-	if e.is_action_pressed("interact") or e.is_action_pressed("m_accept") or e.is_action_pressed("punch"):
+	var joy_pick: bool = (e is InputEventJoypadButton) and (e as InputEventJoypadButton).pressed and (e as InputEventJoypadButton).button_index == JOY_BUTTON_A
+	var key_o_pick: bool = local_pvp and (e is InputEventKey) and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).physical_keycode == KEY_O
+	if e.is_action_pressed("interact") or e.is_action_pressed("m_accept") or e.is_action_pressed("punch") or joy_pick or key_o_pick:
 		pick(_view_sq(cursor))
 
 func touch_buttons() -> Array:
@@ -858,8 +936,9 @@ func _cell_at(at: Vector2):
 
 ## a square chosen: pick up one of yours, or put the one in your hand down there
 func pick(s: int) -> void:
-	if result != "" or eng.side != mine or thinking or _busy > 0.0:
+	if result != "" or (not local_pvp and eng.side != mine) or thinking or _busy > 0.0:
 		return
+	var turn_side: int = eng.side if local_pvp else mine
 	var pc: int = eng.board[s]
 	if sel >= 0 and s in _targets:
 		var options: Array = []
@@ -872,7 +951,7 @@ func pick(s: int) -> void:
 		elif not options.is_empty():
 			play(options[0])
 		return
-	if pc != 0 and (pc & Motor.BLACK) == mine:
+	if pc != 0 and (pc & Motor.BLACK) == turn_side:
 		var ms: PackedInt32Array = eng.legal_from(s)
 		if ms.is_empty():
 			Sfx.beep(220.0, 0.08, 1, -18.0)
@@ -1001,9 +1080,13 @@ func _over(how: String) -> void:
 			if not pvp:
 				_comment("aj_c_lose")
 		"lost":
-			Sfx.sad_trombone()
-			if not pvp:
-				_comment("aj_c_win")
+			if local_pvp:
+				G.hud.stamp(Loc.t("aj_stamp"))
+				Sfx.jingle([523, 659, 784, 1047, 1319], 0.11)
+			else:
+				Sfx.sad_trombone()
+				if not pvp:
+					_comment("aj_c_win")
 		_:
 			Sfx.jingle([523, 523], 0.15)
 			if not pvp:
@@ -1249,16 +1332,25 @@ func _refresh() -> void:
 	var turn := ""
 	match result:
 		"won":
-			turn = Loc.t("aj_pvp_won") if pvp else (Loc.t("aj_won") % PC[level])
+			if local_pvp and G.get("coop_mgr") != null:
+				turn = "%s — %s" % [G.coop_mgr.profile_name, Loc.t("aj_pvp_won")]
+			else:
+				turn = Loc.t("aj_pvp_won") if pvp else (Loc.t("aj_won") % PC[level])
 		"lost":
-			turn = Loc.t("aj_lost")
+			if local_pvp:
+				turn = "%s — %s" % [opp_name, Loc.t("aj_pvp_won")]
+			else:
+				turn = Loc.t("aj_lost")
 		"draw":
 			turn = Loc.t("aj_draw")
 		_:
 			if _busy > 0.0:
 				turn = "…"
 			else:
-				if pvp:
+				if local_pvp and G.get("coop_mgr") != null:
+					var active_nm: String = G.coop_mgr.profile_name if eng.side == 0 else opp_name
+					turn = "%s · %s" % [active_nm, Loc.t("aj_whites" if eng.side == 0 else "aj_greys")]
+				elif pvp:
 					turn = (Loc.t("aj_pvp_wait") % opp_name) if eng.side != mine else (Loc.t("aj_your_turn") % Loc.t("aj_whites" if mine == 0 else "aj_greys"))
 				else:
 					turn = Loc.t("aj_thinking") if eng.side != mine else (Loc.t("aj_your_turn") % Loc.t("aj_whites" if mine == 0 else "aj_greys"))
