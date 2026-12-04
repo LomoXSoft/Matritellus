@@ -18,7 +18,15 @@ var _layer: CanvasLayer = null
 var _root_ctl: Control = null
 var _vp1: SubViewport = null
 var _cam1: Camera3D = null
+var _rect1: TextureRect = null
 var _vp2: SubViewport = null   # Backwards-compatible reference to slot 2 SubViewport
+var _vp_rects: Array = []      # [{"vp": SubViewport, "rect": TextureRect}]
+
+var _p1_ui: Control = null
+var _p1_badge: Label = null
+var _p1_speed: Label = null
+var _p1_hint: RichTextLabel = null
+var _p1_hint_text := ""
 
 func setup(game) -> void:
 	G = game
@@ -36,13 +44,13 @@ func devices_summary(count := 2) -> String:
 		return Loc.t("coop_split_pads_all") % n
 	return Loc.t("coop_split_pads_multi") % [n, pads.size(), n - 1]
 
-func start(count := 2) -> void:
+func start(count := 2, assigned_devs: Array = []) -> void:
 	stop()
 	if G == null or G.player == null:
 		return
-	player_count = clampi(count, 2, 4)
+	player_count = clampi(assigned_devs.size() if not assigned_devs.is_empty() else count, 2, 4)
 	active = true
-	Controls.set_split_mode(true, player_count)
+	Controls.set_split_mode(true, player_count, assigned_devs)
 
 	var base_p: Vector2 = G.player.p
 	var base_h: float = G.player.h
@@ -98,11 +106,16 @@ func start(count := 2) -> void:
 			"passenger": null,
 			"vp": null,
 			"cam": null,
+			"rect": null,
 			"ui": null,
 			"badge": null,
 			"speed": null,
 			"prompt": null,
+			"prompt_box": null,
+			"prompt_rt": null,
+			"prompt_text": "",
 			"hint": null,
+			"hint_text": "",
 			"cam_yaw": yaw,
 			"cam_pitch": 0.28,
 			"cam_pos": cam_pos,
@@ -129,10 +142,15 @@ func start(count := 2) -> void:
 
 	if G.get_viewport() != null:
 		G.get_viewport().disable_3d = true
+	if G.hud != null:
+		G.hud.set_split_hud(true, player_count)
+		G.hud.prompt_bounds = cell_rect_px(1)
 
 func stop() -> void:
 	var was := active
 	active = false
+	if G != null and G.get_viewport() != null and G.get_viewport().size_changed.is_connected(_update_vp_sizes):
+		G.get_viewport().size_changed.disconnect(_update_vp_sizes)
 	for s in slots:
 		var sc = s.get("car")
 		if sc != null and is_instance_valid(sc):
@@ -161,24 +179,39 @@ func stop() -> void:
 	_root_ctl = null
 	_vp1 = null
 	_cam1 = null
+	_rect1 = null
 	_vp2 = null
+	_vp_rects = []
+	_p1_ui = null
+	_p1_badge = null
+	_p1_speed = null
+	_p1_hint = null
+	_p1_hint_text = ""
+	if G != null and G.hud != null:
+		G.hud.set_split_hud(false)
 	if G != null and G.get_viewport() != null:
 		G.get_viewport().disable_3d = false
 	if was or Controls.split_mode:
 		Controls.set_split_mode(false)
 
 func _make_vp_cell(w3d: World3D, fov: float, audio_on: bool) -> Dictionary:
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
-	svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new()
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 	var vp := SubViewport.new()
+	vp.size = Vector2i(320, 320)
 	vp.world_3d = w3d
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.audio_listener_enable_3d = audio_on
-	svc.add_child(vp)
+	tr.add_child(vp)
+	tr.texture = vp.get_texture()
+	tr.resized.connect(_update_vp_sizes)
+	_vp_rects.append({"vp": vp, "rect": tr})
 
 	var cam := Camera3D.new()
 	cam.fov = fov
@@ -186,7 +219,7 @@ func _make_vp_cell(w3d: World3D, fov: float, audio_on: bool) -> Dictionary:
 	cam.far = 1600.0
 	vp.add_child(cam)
 	cam.make_current()
-	return {"svc": svc, "vp": vp, "cam": cam}
+	return {"rect": tr, "vp": vp, "cam": cam}
 
 func _h_div() -> ColorRect:
 	var div := ColorRect.new()
@@ -204,16 +237,135 @@ func _v_div() -> ColorRect:
 
 func _slot_rect(slot_num: int) -> Rect2:
 	if player_count == 2:
-		return Rect2(0.5, 0.0, 0.5, 1.0)
+		return Rect2(0.0, 0.0, 0.5, 1.0) if slot_num == 1 else Rect2(0.5, 0.0, 0.5, 1.0)
 	if player_count == 3:
+		if slot_num == 1:
+			return Rect2(0.0, 0.0, 0.5, 0.5)
 		if slot_num == 2:
 			return Rect2(0.5, 0.0, 0.5, 0.5)
 		return Rect2(0.0, 0.5, 1.0, 0.5)
+	if slot_num == 1:
+		return Rect2(0.0, 0.0, 0.5, 0.5)
 	if slot_num == 2:
 		return Rect2(0.5, 0.0, 0.5, 0.5)
 	if slot_num == 3:
 		return Rect2(0.0, 0.5, 0.5, 0.5)
 	return Rect2(0.5, 0.5, 0.5, 0.5)
+
+func _cell_info(slot_num: int) -> Dictionary:
+	if slot_num == 1:
+		return {"vp": _vp1, "cam": _cam1, "rect": _rect1}
+	var idx := slot_num - 2
+	if idx >= 0 and idx < slots.size():
+		return slots[idx]
+	return {}
+
+func cell_rect_px(slot_num: int) -> Rect2:
+	var info := _cell_info(slot_num)
+	var tr: TextureRect = info.get("rect")
+	if tr != null and is_instance_valid(tr) and tr.size.x >= 2.0 and tr.size.y >= 2.0:
+		return tr.get_global_rect()
+	var r := _slot_rect(slot_num)
+	var vis: Vector2 = G.get_viewport().get_visible_rect().size if (G != null and G.get_viewport() != null) else Vector2(1280.0, 720.0)
+	return Rect2(r.position * vis, r.size * vis)
+
+func project_in_cell(slot_num: int, world_pos: Vector3):
+	var info := _cell_info(slot_num)
+	var cam: Camera3D = info.get("cam")
+	var vp: SubViewport = info.get("vp")
+	if cam == null or not is_instance_valid(cam) or vp == null or not is_instance_valid(vp):
+		return null
+	if cam.is_position_behind(world_pos):
+		return null
+	var cell := cell_rect_px(slot_num)
+	if cell.size.x < 1.0 or cell.size.y < 1.0 or vp.size.x < 1 or vp.size.y < 1:
+		return null
+	var uv: Vector2 = cam.unproject_position(world_pos) / Vector2(vp.size)
+	return cell.position + Vector2(uv.x * cell.size.x, uv.y * cell.size.y)
+
+func _update_vp_sizes() -> void:
+	if not active or G == null or G.get_viewport() == null:
+		return
+	var root_vp: Viewport = G.get_viewport()
+	var vis: Vector2 = root_vp.get_visible_rect().size
+	if vis.x < 1.0 or vis.y < 1.0:
+		return
+	var scale_xy := Vector2(root_vp.size) / vis
+	for entry in _vp_rects:
+		var vp: SubViewport = entry.get("vp")
+		var tr: TextureRect = entry.get("rect")
+		if vp == null or not is_instance_valid(vp) or tr == null or not is_instance_valid(tr):
+			continue
+		if tr.size.x < 2.0 or tr.size.y < 2.0:
+			continue
+		var want := Vector2i(maxi(64, roundi(tr.size.x * scale_xy.x)), maxi(64, roundi(tr.size.y * scale_xy.y)))
+		if vp.size != want:
+			vp.size = want
+
+func _make_hint_rt(compact: bool) -> RichTextLabel:
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.scroll_active = false
+	rt.autowrap_mode = TextServer.AUTOWRAP_OFF
+	rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rt.anchor_left = 0.0
+	rt.anchor_right = 1.0
+	rt.anchor_top = 1.0
+	rt.anchor_bottom = 1.0
+	rt.offset_top = -32.0 if compact else -36.0
+	rt.offset_bottom = -4.0 if compact else -6.0
+	rt.add_theme_font_size_override("normal_font_size", 13 if compact else 15)
+	rt.add_theme_color_override("default_color", Color(1, 0.96, 0.88, 0.92))
+	rt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	rt.add_theme_constant_override("outline_size", 3 if compact else 4)
+	return rt
+
+func _make_badge_lbl(text: String, col: Color, compact: bool, top_right := false) -> Label:
+	var badge := Label.new()
+	badge.text = text
+	if top_right:
+		badge.anchor_left = 1.0
+		badge.anchor_right = 1.0
+		badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		badge.offset_left = -220.0
+		badge.offset_right = -14.0 if compact else -18.0
+		badge.offset_top = 10.0 if compact else 14.0
+		badge.offset_bottom = 38.0 if compact else 44.0
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	else:
+		badge.position = Vector2(14.0 if compact else 18.0, 10.0 if compact else 14.0)
+	badge.add_theme_font_size_override("font_size", 15 if compact else 18)
+	badge.add_theme_color_override("font_color", Color("fff6e0"))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.border_color = MenuS.INK
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 8 if compact else 10
+	sb.content_margin_right = 8 if compact else 10
+	sb.content_margin_top = 2 if compact else 3
+	sb.content_margin_bottom = 3 if compact else 4
+	badge.add_theme_stylebox_override("normal", sb)
+	return badge
+
+func _make_speed_lbl(compact: bool) -> Label:
+	var spd_lbl := Label.new()
+	spd_lbl.anchor_left = 1.0
+	spd_lbl.anchor_right = 1.0
+	spd_lbl.anchor_top = 1.0
+	spd_lbl.anchor_bottom = 1.0
+	spd_lbl.offset_left = -180.0
+	spd_lbl.offset_right = -14.0
+	spd_lbl.offset_top = -68.0 if compact else -78.0
+	spd_lbl.offset_bottom = -34.0 if compact else -40.0
+	spd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	spd_lbl.add_theme_font_size_override("font_size", 20 if compact else 24)
+	spd_lbl.add_theme_color_override("font_color", Color("fff6e0"))
+	spd_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	spd_lbl.add_theme_constant_override("outline_size", 4 if compact else 5)
+	spd_lbl.visible = false
+	return spd_lbl
 
 func _build_viewports() -> void:
 	_layer = CanvasLayer.new()
@@ -225,17 +377,20 @@ func _build_viewports() -> void:
 	_root_ctl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_root_ctl)
 
+	_vp_rects = []
 	var w3d: World3D = G.get_viewport().find_world_3d()
 	var fov := float(Settings.data.get("fov", 55.0))
 	var c1 := _make_vp_cell(w3d, fov, true)
 	_vp1 = c1["vp"]
 	_cam1 = c1["cam"]
+	_rect1 = c1["rect"]
 
 	var cells: Array = []
 	for s in slots:
 		var cell := _make_vp_cell(w3d, fov, false)
 		s["vp"] = cell["vp"]
 		s["cam"] = cell["cam"]
+		s["rect"] = cell["rect"]
 		cells.append(cell)
 	_vp2 = slots[0]["vp"] if not slots.is_empty() else null
 
@@ -245,9 +400,9 @@ func _build_viewports() -> void:
 		hbox.add_theme_constant_override("separation", 0)
 		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_root_ctl.add_child(hbox)
-		hbox.add_child(c1["svc"])
+		hbox.add_child(c1["rect"])
 		hbox.add_child(_h_div())
-		hbox.add_child(cells[0]["svc"])
+		hbox.add_child(cells[0]["rect"])
 	else:
 		var vbox := VBoxContainer.new()
 		vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -261,14 +416,14 @@ func _build_viewports() -> void:
 		top_row.add_theme_constant_override("separation", 0)
 		top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(top_row)
-		top_row.add_child(c1["svc"])
+		top_row.add_child(c1["rect"])
 		top_row.add_child(_h_div())
-		top_row.add_child(cells[0]["svc"])
+		top_row.add_child(cells[0]["rect"])
 
 		vbox.add_child(_v_div())
 
 		if player_count == 3:
-			vbox.add_child(cells[1]["svc"])
+			vbox.add_child(cells[1]["rect"])
 		else:
 			var bot_row := HBoxContainer.new()
 			bot_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -276,11 +431,31 @@ func _build_viewports() -> void:
 			bot_row.add_theme_constant_override("separation", 0)
 			bot_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vbox.add_child(bot_row)
-			bot_row.add_child(cells[1]["svc"])
+			bot_row.add_child(cells[1]["rect"])
 			bot_row.add_child(_h_div())
-			bot_row.add_child(cells[2]["svc"])
+			bot_row.add_child(cells[2]["rect"])
+
+	if G.get_viewport() != null and not G.get_viewport().size_changed.is_connected(_update_vp_sizes):
+		G.get_viewport().size_changed.connect(_update_vp_sizes)
 
 	var compact := player_count >= 3
+	var r1: Rect2 = _slot_rect(1)
+	_p1_ui = Control.new()
+	_p1_ui.anchor_left = r1.position.x
+	_p1_ui.anchor_top = r1.position.y
+	_p1_ui.anchor_right = r1.end.x
+	_p1_ui.anchor_bottom = r1.end.y
+	_p1_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root_ctl.add_child(_p1_ui)
+
+	var colors: Array = G.coop_mgr.PEER_COLORS if G.coop_mgr != null else [Color("e8553d")]
+	_p1_badge = _make_badge_lbl("J1 · %s" % String(G.coop_mgr.profile_name), colors[0], compact, true)
+	_p1_ui.add_child(_p1_badge)
+	_p1_speed = _make_speed_lbl(compact)
+	_p1_ui.add_child(_p1_speed)
+	_p1_hint = _make_hint_rt(compact)
+	_p1_ui.add_child(_p1_hint)
+
 	for s in slots:
 		var slot_num: int = int(s["slot"])
 		var r: Rect2 = _slot_rect(slot_num)
@@ -292,89 +467,56 @@ func _build_viewports() -> void:
 		ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_root_ctl.add_child(ui)
 
-		var badge := Label.new()
-		badge.text = "J%d · %s" % [slot_num, String(G.coop_mgr.local_name(slot_num))]
-		badge.position = Vector2(14.0 if compact else 18.0, 10.0 if compact else 14.0)
-		badge.add_theme_font_size_override("font_size", 15 if compact else 18)
-		badge.add_theme_color_override("font_color", Color("fff6e0"))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = s["color"]
-		sb.border_color = MenuS.INK
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(4)
-		sb.content_margin_left = 8 if compact else 10
-		sb.content_margin_right = 8 if compact else 10
-		sb.content_margin_top = 2 if compact else 3
-		sb.content_margin_bottom = 3 if compact else 4
-		badge.add_theme_stylebox_override("normal", sb)
+		var badge := _make_badge_lbl("J%d · %s" % [slot_num, String(G.coop_mgr.local_name(slot_num))], s["color"], compact, false)
 		ui.add_child(badge)
 
-		var spd_lbl := Label.new()
-		spd_lbl.anchor_left = 1.0
-		spd_lbl.anchor_right = 1.0
-		spd_lbl.anchor_top = 1.0
-		spd_lbl.anchor_bottom = 1.0
-		spd_lbl.offset_left = -180.0
-		spd_lbl.offset_right = -14.0
-		spd_lbl.offset_top = -66.0 if compact else -76.0
-		spd_lbl.offset_bottom = -32.0 if compact else -38.0
-		spd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		spd_lbl.add_theme_font_size_override("font_size", 20 if compact else 24)
-		spd_lbl.add_theme_color_override("font_color", Color("fff6e0"))
-		spd_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-		spd_lbl.add_theme_constant_override("outline_size", 4 if compact else 5)
-		spd_lbl.visible = false
+		var spd_lbl := _make_speed_lbl(compact)
 		ui.add_child(spd_lbl)
 
-		var prompt := Label.new()
-		prompt.anchor_left = 0.0
-		prompt.anchor_right = 1.0
-		prompt.anchor_top = 1.0
-		prompt.anchor_bottom = 1.0
-		prompt.offset_top = -72.0 if compact else -84.0
-		prompt.offset_bottom = -40.0 if compact else -48.0
-		prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		prompt.add_theme_font_size_override("font_size", 17 if compact else 20)
-		prompt.add_theme_color_override("font_color", Color("fff6e0"))
-		prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-		prompt.add_theme_constant_override("outline_size", 4 if compact else 5)
-		prompt.visible = false
-		ui.add_child(prompt)
+		var pb: Dictionary = G.hud.make_prompt_bubble()
+		var pbox: PanelContainer = pb["panel"]
+		var prt: RichTextLabel = pb["label"]
+		ui.add_child(pbox)
 
-		var hint := Label.new()
-		hint.anchor_left = 0.0
-		hint.anchor_right = 1.0
-		hint.anchor_top = 1.0
-		hint.anchor_bottom = 1.0
-		hint.offset_top = -30.0 if compact else -34.0
-		hint.offset_bottom = -6.0 if compact else -8.0
-		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hint.add_theme_font_size_override("font_size", 12 if compact else 14)
-		hint.add_theme_color_override("font_color", Color(1, 0.96, 0.88, 0.85))
-		hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
-		hint.add_theme_constant_override("outline_size", 3 if compact else 4)
+		var hint := _make_hint_rt(compact)
 		ui.add_child(hint)
 
 		s["ui"] = ui
 		s["badge"] = badge
 		s["speed"] = spd_lbl
-		s["prompt"] = prompt
+		s["prompt"] = pbox
+		s["prompt_box"] = pbox
+		s["prompt_rt"] = prt
+		s["prompt_text"] = ""
 		s["hint"] = hint
+		s["hint_text"] = ""
+
+	_update_vp_sizes.call_deferred()
+
+func _sync_one_vp(vp: SubViewport, root_vp: Viewport, sc: float) -> void:
+	if vp == null or not is_instance_valid(vp):
+		return
+	vp.msaa_3d = root_vp.msaa_3d
+	vp.screen_space_aa = root_vp.screen_space_aa
+	vp.use_taa = root_vp.use_taa
+	vp.scaling_3d_mode = root_vp.scaling_3d_mode
+	vp.scaling_3d_scale = sc
+	vp.fsr_sharpness = root_vp.fsr_sharpness
+	vp.mesh_lod_threshold = root_vp.mesh_lod_threshold
+	vp.texture_mipmap_bias = root_vp.texture_mipmap_bias
+	vp.use_occlusion_culling = root_vp.use_occlusion_culling
 
 func sync_viewport_settings() -> void:
 	if G == null or G.get_viewport() == null:
 		return
 	var root_vp: Viewport = G.get_viewport()
-	var scale_cap: float = 0.65 if OS.get_name() == "Android" else 0.75
-	var sc: float = root_vp.scaling_3d_scale if player_count < 3 else minf(root_vp.scaling_3d_scale, scale_cap)
-	if _vp1 != null and is_instance_valid(_vp1):
-		_vp1.msaa_3d = root_vp.msaa_3d
-		_vp1.scaling_3d_scale = sc
+	var sc: float = root_vp.scaling_3d_scale
+	if OS.get_name() == "Android" and player_count >= 3:
+		sc = minf(sc, 0.85)
+	_sync_one_vp(_vp1, root_vp, sc)
 	for s in slots:
-		var vp: SubViewport = s.get("vp")
-		if vp != null and is_instance_valid(vp):
-			vp.msaa_3d = root_vp.msaa_3d
-			vp.scaling_3d_scale = sc
+		_sync_one_vp(s.get("vp"), root_vp, sc)
+	_update_vp_sizes()
 
 func has_driver(c) -> bool:
 	if not active or c == null:
@@ -552,6 +694,15 @@ func _read_slot_input(idx: int) -> Dictionary:
 		jump = Input.is_physical_key_pressed(KEY_L) or Input.is_physical_key_pressed(KEY_KP_PERIOD)
 		horn = Input.is_physical_key_pressed(KEY_J) or Input.is_physical_key_pressed(KEY_KP_2)
 		cam_turn = (float(Input.is_physical_key_pressed(KEY_COMMA)) + float(Input.is_physical_key_pressed(KEY_KP_4))) - (float(Input.is_physical_key_pressed(KEY_PERIOD)) + float(Input.is_physical_key_pressed(KEY_KP_6)))
+	elif dev == 99:
+		mv.x = float(Input.is_physical_key_pressed(Controls.keys["right"])) - float(Input.is_physical_key_pressed(Controls.keys["left"]))
+		mv.y = float(Input.is_physical_key_pressed(Controls.keys["forward"])) - float(Input.is_physical_key_pressed(Controls.keys["back"]))
+		run = Input.is_physical_key_pressed(Controls.keys["run"])
+		interact = Input.is_physical_key_pressed(Controls.keys["interact"])
+		bat = Input.is_physical_key_pressed(KEY_F) or Input.is_physical_key_pressed(KEY_C)
+		jump = Input.is_physical_key_pressed(Controls.keys["handbrake"])
+		horn = Input.is_physical_key_pressed(Controls.keys["horn"])
+		cam_turn = float(Input.is_physical_key_pressed(KEY_LEFT)) - float(Input.is_physical_key_pressed(KEY_RIGHT))
 
 	return {
 		"mv": mv,
@@ -569,6 +720,7 @@ func _read_slot_input(idx: int) -> Dictionary:
 func tick(dt: float) -> void:
 	if not active or G == null:
 		return
+	_update_vp_sizes()
 	if _cam1 != null and G.cam != null:
 		_cam1.global_transform = G.cam.global_transform
 		_cam1.fov = G.cam.fov
@@ -576,6 +728,23 @@ func tick(dt: float) -> void:
 		_cam1.far = G.cam.far
 	var show_ui: bool = G.hud != null and G.hud.play_ui.visible and not G.hud.bare and not G.hud_hidden and not G.map_open and G.dlg == null and G._ask == null and not G.paused and not G.menu.visible
 	var frozen: bool = G.paused or G.menu.visible or G.dlg != null or G._ask != null or G.map_open or G.phase == "failed" or G.phase == "ending" or G.phase == "end"
+	if G.hud != null:
+		G.hud.prompt_bounds = cell_rect_px(1)
+	if _p1_ui != null:
+		_p1_ui.visible = show_ui
+		if show_ui:
+			var p1_veh = G.in_car if G.in_car != null else G.coop_mgr.riding_as_passenger
+			if _p1_speed != null:
+				_p1_speed.visible = p1_veh != null and is_instance_valid(p1_veh)
+				if _p1_speed.visible:
+					_p1_speed.text = "%d km/h" % int(round(p1_veh.vel.length() * 3.6))
+			if _p1_hint != null:
+				var p1d: int = Controls.split_p1_pad
+				var key_id: String = "coop_p1_hint_pad" if (p1d >= 0 and p1d < 90) else "coop_p1_hint_kb"
+				var formatted := Controls.fill_for(Loc.t(key_id), p1d, false, 18)
+				if formatted != _p1_hint_text:
+					_p1_hint_text = formatted
+					_p1_hint.text = formatted
 
 	for s in slots:
 		_tick_slot(s, dt, show_ui, frozen)
@@ -591,14 +760,21 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 	var ui: Control = s.get("ui")
 	if ui != null:
 		ui.visible = show_ui
-		var hint: Label = s.get("hint")
+		var hint: RichTextLabel = s.get("hint")
 		if hint != null:
-			if dev >= 0:
-				hint.text = (Loc.t("coop_p2_hint_pad") if slot_num == 2 else (Loc.t("coop_px_hint_pad") % slot_num))
+			var htxt := ""
+			if dev >= 0 and dev < 90:
+				var k_pad := "coop_p2_hint_pad" if slot_num == 2 else "coop_px_hint_pad"
+				htxt = Controls.fill_for(Loc.t(k_pad), dev, false, 18)
+			elif dev == 99:
+				htxt = Controls.fill_for(Loc.t("coop_px_hint_kb_full"), 99, false, 18)
 			elif dev == -1:
-				hint.text = Loc.t("coop_p2_hint_kb")
+				htxt = Controls.fill_for(Loc.t("coop_p2_hint_kb"), -1, false, 18)
 			else:
-				hint.text = Loc.t("coop_split_need_pad") % slot_num
+				htxt = String(Loc.t("coop_split_need_pad") % slot_num)
+			if htxt != String(s.get("hint_text", "")):
+				s["hint_text"] = htxt
+				hint.text = htxt
 
 	if float(s["bat_cool"]) > 0.0:
 		s["bat_cool"] = maxf(0.0, float(s["bat_cool"]) - dt)
@@ -644,7 +820,7 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 		sp = null
 
 	var spd_lbl: Label = s.get("speed")
-	var prompt: Label = s.get("prompt")
+	var pbox: Control = s.get("prompt_box")
 
 	if frozen:
 		pass
@@ -652,8 +828,8 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 		ch.knock_tick(dt, G.land_dust)
 		if spd_lbl != null:
 			spd_lbl.visible = false
-		if prompt != null:
-			prompt.visible = false
+		if pbox != null:
+			pbox.visible = false
 	elif sc != null:
 		var thr: float = clampf(mv.y + float(inp.get("accel", 0.0)) - float(inp.get("brake", 0.0)), -1.0, 1.0)
 		var steer: float = -mv.x + cam_turn * 0.6
@@ -917,34 +1093,54 @@ func _slot_bat_lands(idx: int) -> void:
 
 func _update_slot_hud(s: Dictionary, spd: float) -> void:
 	var spd_lbl: Label = s.get("speed")
-	var prompt: Label = s.get("prompt")
-	if spd_lbl == null or prompt == null:
+	var pbox: PanelContainer = s.get("prompt_box")
+	var prt: RichTextLabel = s.get("prompt_rt")
+	var ui: Control = s.get("ui")
+	if spd_lbl == null or pbox == null or prt == null or ui == null:
 		return
+	var slot_num: int = int(s["slot"])
+	var dev: int = _slot_pad(int(s["idx"]))
 	var ch = s.get("chara")
 	var in_veh: bool = s.get("car") != null or s.get("passenger") != null
 	spd_lbl.visible = in_veh
+	var raw_pr := ""
+	var target_car = null
 	if in_veh:
 		spd_lbl.text = "%d km/h" % int(round(spd * 3.6))
-		prompt.visible = false
 	elif ch != null and is_instance_valid(ch) and not ch.is_knocked():
-		var nc = _find_car(ch.p)
-		if nc != null:
-			if nc == G.in_car or has_driver(nc):
-				if (nc.riders[1] as Dictionary).is_empty() and not has_passenger(nc) and G.coop_mgr.riding_as_passenger != nc:
-					prompt.visible = true
-					prompt.text = Loc.t("coop_p2_ride")
-				else:
-					prompt.visible = false
-			elif nc.flipped():
-				prompt.visible = true
-				prompt.text = Loc.t("coop_p2_flip")
+		target_car = _find_car(ch.p)
+		if target_car != null:
+			if target_car == G.in_car or has_driver(target_car):
+				if (target_car.riders[1] as Dictionary).is_empty() and not has_passenger(target_car) and G.coop_mgr.riding_as_passenger != target_car:
+					raw_pr = String(Loc.t("coop_p2_ride"))
+			elif target_car.flipped():
+				raw_pr = String(Loc.t("coop_p2_flip"))
 			else:
-				prompt.visible = true
-				prompt.text = Loc.t("coop_p2_drive") % String(nc.spec.get("name", ""))
-		else:
-			prompt.visible = false
+				raw_pr = String(Loc.t("coop_p2_drive") % String(target_car.spec.get("name", "")))
+	if raw_pr == "":
+		pbox.visible = false
+		return
+	var was_vis := pbox.visible
+	var formatted := Controls.fill_for("<interact> " + raw_pr, dev, false, 20)
+	if formatted != String(s.get("prompt_text", "")):
+		s["prompt_text"] = formatted
+		prt.text = formatted
+		pbox.reset_size()
+	pbox.visible = true
+	var bsz: Vector2 = pbox.size
+	var usz: Vector2 = ui.size
+	if usz.x < 10.0 or usz.y < 10.0:
+		usz = cell_rect_px(slot_num).size
+	var gp = project_in_cell(slot_num, target_car.global_position + Vector3(0.0, 2.1, 0.0)) if target_car != null else null
+	var want: Vector2
+	if gp is Vector2:
+		var lp: Vector2 = (gp as Vector2) - ui.global_position
+		want = lp + Vector2(-bsz.x * 0.5, -bsz.y - 4.0)
 	else:
-		prompt.visible = false
+		want = Vector2(usz.x * 0.5 - bsz.x * 0.5, usz.y - bsz.y - 68.0)
+	want.x = clampf(want.x, 8.0, maxf(8.0, usz.x - bsz.x - 8.0))
+	want.y = clampf(want.y, 8.0, maxf(8.0, usz.y - bsz.y - 40.0))
+	pbox.position = want if not was_vis else pbox.position.lerp(want, 0.35)
 
 func _update_slot_cam(s: Dictionary, dt: float) -> void:
 	var cam: Camera3D = s.get("cam")

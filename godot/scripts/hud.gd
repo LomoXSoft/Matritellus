@@ -27,6 +27,9 @@ var minimap: Control
 var bigmap: Control
 var prompt_slot: Control
 var prompt: RichTextLabel
+var prompt_bounds: Rect2 = Rect2()
+var _split_hud := false
+var _split_count := 2
 var toast_slot: Control
 var toast_label: RichTextLabel
 var limit_slot: Control                # out of town: the count-down to turn back (limite.gd)
@@ -353,15 +356,10 @@ func _ready() -> void:
 	# (a small tag that hangs by whoever or whatever it is about: over a neighbour's head, under your own car; the paper
 	# white of the speech bubbles since 30 Nov 2026 -- the user: «siguen con ese bocadillo color amarillo IA que no me
 	# gusta. Lo haremos del mismo color que los bocadillos de texto, tirando más a blanco»; it was a brass tag)
-	var pp := PanelContainer.new()
-	var tag: StyleBoxTexture = _skin("pill")     # (the bubble itself is rounder than the tag is tall: it came out cut and pointed)
-	pp.add_theme_stylebox_override("panel", tag)
-	pp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	prompt = _rich(15, INK)
-	pp.add_child(prompt)
-	play_ui.add_child(pp)
-	prompt_slot = pp
-	prompt_slot.visible = false
+	var pb := make_prompt_bubble()
+	prompt = pb["label"]
+	prompt_slot = pb["panel"]
+	play_ui.add_child(prompt_slot)
 	var top := _skinned("bubble")                 # (what the game tells you: the bubbles' paper white too, ink on it -- it was fired clay)
 	toast_label = _rich(21, INK)
 	top.add_child(toast_label)
@@ -1281,8 +1279,19 @@ func _process(dt: float) -> void:
 	# While somebody is talking, or a scene is playing between its black bars, the map and the errand are of no use and
 	# only take up room: off the screen they go, to the left, and back when it is over.
 	for slot in [obj_slot, tally_slot, map_slot]:
-		if slot.visible == bare:
-			slot.visible = not bare
+		var hide_split: bool = _split_hud and (slot == tally_slot or (slot == map_slot and _split_count >= 3))
+		var want_vis: bool = (not bare) and (not hide_split)
+		if slot.visible != want_vis:
+			slot.visible = want_vis
+	if _split_hud:
+		if speed_slot.visible:
+			speed_slot.visible = false
+		if street_slot.visible:
+			street_slot.visible = false
+		if radio_slot.visible:
+			radio_slot.visible = false
+		if car_hints_slot != null and car_hints_slot.visible:
+			car_hints_slot.visible = false
 	var away: bool = box_slot.visible or dlg_slot.visible or bar_top.offset_bottom > 1.0
 	var was := stowed
 	stowed = move_toward(stowed, 1.0 if away else 0.0, dt * 3.5)
@@ -1333,7 +1342,7 @@ func _process(dt: float) -> void:
 	var idle_rate := 2.2 if _car_idle_on else 6.0
 	var prev_fade := _car_idle_fade
 	_car_idle_fade = move_toward(_car_idle_fade, want_idle, dt * idle_rate)
-	var show_hints: bool = (not Touch.on) and _car_idle_fade > 0.01 and play_ui.visible and not bigmap.visible and not dlg_slot.visible and not overlay.visible and bar_top.offset_bottom <= 1.0
+	var show_hints: bool = (not _split_hud) and (not Touch.on) and _car_idle_fade > 0.01 and play_ui.visible and not bigmap.visible and not dlg_slot.visible and not overlay.visible and bar_top.offset_bottom <= 1.0
 	if _car_idle_fade != prev_fade:
 		var hud_a := 1.0 - _car_idle_fade
 		for n in _hud_fade_nodes:
@@ -1517,6 +1526,35 @@ func _radio_at(y: float) -> void:
 	radio_slot.add_theme_constant_override("margin_bottom", int(y))
 	street_slot.add_theme_constant_override("margin_bottom", maxi(16, int(y) + int(radio_box.SIZE.y) + 10))
 
+func make_prompt_bubble() -> Dictionary:
+	var pp := PanelContainer.new()
+	var tag: StyleBoxTexture = _skin("pill")
+	pp.add_theme_stylebox_override("panel", tag)
+	pp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pp.visible = false
+	var lbl := _rich(15, INK)
+	pp.add_child(lbl)
+	return {"panel": pp, "label": lbl}
+
+func set_split_hud(on: bool, count := 2) -> void:
+	_split_hud = on
+	_split_count = clampi(count, 2, 4)
+	if on:
+		speed_slot.visible = false
+		street_slot.visible = false
+		tally_slot.visible = false
+		radio_slot.visible = false
+		if car_hints_slot != null:
+			car_hints_slot.visible = false
+		if _split_count >= 3:
+			map_slot.visible = false
+	else:
+		prompt_bounds = Rect2()
+		street_slot.visible = true
+		radio_slot.visible = true
+		tally_slot.visible = not bare
+		map_slot.visible = not bare
+
 ## `at`: where on the screen the thing it is about is (null: nowhere in particular, so bottom centre);
 ## `below`: hang under that spot (your own feet, your own car) instead of over it (somebody's head)
 func set_prompt(text: String, at = null, below := false) -> void:
@@ -1528,17 +1566,18 @@ func set_prompt(text: String, at = null, below := false) -> void:
 		prompt_slot.reset_size()
 	if text == "":
 		return
-	var screen: Vector2 = root.size
+	var bounds := prompt_bounds if (prompt_bounds.size.x > 1.0 and prompt_bounds.size.y > 1.0) else Rect2(Vector2.ZERO, root.size)
 	var size: Vector2 = prompt_slot.size
 	var want: Vector2
 	if at == null:
-		want = Vector2(screen.x / 2.0 - size.x / 2.0, screen.y - 150.0)
+		want = Vector2(bounds.position.x + bounds.size.x * 0.5 - size.x * 0.5, bounds.end.y - (95.0 if _split_hud else 150.0))
 	elif below:
-		want = (at as Vector2) + Vector2(-size.x / 2.0, 30.0)
+		want = (at as Vector2) + Vector2(-size.x * 0.5, 30.0)
 	else:
-		want = (at as Vector2) + Vector2(-size.x / 2.0, -size.y - 4.0)
-	want.x = clampf(want.x, 10.0, screen.x - size.x - 10.0)
-	want.y = clampf(want.y, 10.0, screen.y - size.y - 60.0)
+		want = (at as Vector2) + Vector2(-size.x * 0.5, -size.y - 4.0)
+	var bot_pad := 42.0 if _split_hud else 60.0
+	want.x = clampf(want.x, bounds.position.x + 8.0, maxf(bounds.position.x + 8.0, bounds.end.x - size.x - 8.0))
+	want.y = clampf(want.y, bounds.position.y + 8.0, maxf(bounds.position.y + 8.0, bounds.end.y - size.y - bot_pad))
 	prompt_slot.position = want if not was else prompt_slot.position.lerp(want, 0.35)      # it follows without trembling
 
 func show_card(title: String, sub: String) -> void:
@@ -1637,9 +1676,10 @@ func show_creator(title: String, rows: Array, tabs: Array = [], tab := 0, at := 
 		lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		box.add_child(lab)
-		var tap := Button.new()                  # (a touch screen has neither shoulder buttons nor Tab: there a finger turns the page)
+		var tap := Button.new()                  # (shoulder buttons, Tab, click or finger turns the page)
 		tap.flat = true
 		tap.focus_mode = Control.FOCUS_NONE
+		tap.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		for state in ["normal", "hover", "pressed", "focus"]:
 			tap.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		var page := creator_tab_boxes.size()
@@ -1650,7 +1690,7 @@ func show_creator(title: String, rows: Array, tabs: Array = [], tab := 0, at := 
 	creator_tabs.visible = not tabs.is_empty()
 	for i in range(mini(creator_tab_boxes.size(), tabs.size())):
 		var here := i == tab
-		(creator_tab_boxes[i][2] as Button).mouse_filter = Control.MOUSE_FILTER_STOP if Touch.on else Control.MOUSE_FILTER_IGNORE      # (with a mouse, the user wants only the keys and buttons)
+		(creator_tab_boxes[i][2] as Button).mouse_filter = Control.MOUSE_FILTER_STOP
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color.BLACK if here else Color.WHITE
 		sb.set_corner_radius_all(10)
@@ -1694,8 +1734,8 @@ func show_creator(title: String, rows: Array, tabs: Array = [], tab := 0, at := 
 		var off: bool = row.get("off", false)          # (nothing to change there: no arrows, the letters as black as the rest)
 		(r["lt"] as Label).modulate.a = 0.0 if off else 1.0
 		(r["gt"] as Label).modulate.a = 0.0 if off else 1.0
-		var row_hit := Control.MOUSE_FILTER_STOP if Touch.on else Control.MOUSE_FILTER_IGNORE
-		var arr_hit := Control.MOUSE_FILTER_STOP if (Touch.on and not off) else Control.MOUSE_FILTER_IGNORE
+		var row_hit := Control.MOUSE_FILTER_STOP
+		var arr_hit := Control.MOUSE_FILTER_IGNORE if off else Control.MOUSE_FILTER_STOP
 		(r["btn_row"] as Button).mouse_filter = row_hit
 		(r["btn_val"] as Button).mouse_filter = row_hit
 		(r["btn_prev"] as Button).mouse_filter = arr_hit
@@ -1727,6 +1767,7 @@ func _touch_hit_btn(what: String) -> Button:
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.set_anchors_preset(Control.PRESET_FULL_RECT)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for state in ["normal", "hover", "pressed", "focus"]:
@@ -1738,6 +1779,7 @@ func _creator_more_btn(up: bool) -> Button:
 	var b := Button.new()
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.custom_minimum_size = Vector2(0, 20)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for state in ["normal", "hover", "pressed", "focus"]:
@@ -1807,7 +1849,7 @@ func _creator_row(idx: int) -> PanelContainer:
 	gt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var btn_row := _touch_hit_btn("row_%d" % idx)
-	var btn_val := _touch_hit_btn("row_%d" % idx)
+	var btn_val := _touch_hit_btn("row_val_%d" % idx)
 	var btn_prev := _touch_hit_btn("row_prev_%d" % idx)
 	var btn_next := _touch_hit_btn("row_next_%d" % idx)
 	btn_prev.offset_left = -8; btn_prev.offset_right = 8

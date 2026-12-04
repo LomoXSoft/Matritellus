@@ -33,12 +33,14 @@ var _stick_dev := 0
 func _stick(e: InputEventJoypadMotion) -> void:
 	if e.axis != JOY_AXIS_LEFT_X and e.axis != JOY_AXIS_LEFT_Y:
 		return
-	_stick_dev = e.device
 	var v := Vector2(Input.get_joy_axis(e.device, JOY_AXIS_LEFT_X), Input.get_joy_axis(e.device, JOY_AXIS_LEFT_Y))
 	if e.axis == JOY_AXIS_LEFT_X:
 		v.x = e.axis_value
 	else:
 		v.y = e.axis_value
+	if _stick_dir != "" and e.device != _stick_dev and v.length() < STICK_ON:
+		return
+	_stick_dev = e.device
 	var dir := _stick_dir
 	if v.length() < STICK_OFF:
 		dir = ""
@@ -71,24 +73,37 @@ func _process(delta: float) -> void:
 		_stick_t = STICK_EVERY
 		_send(_stick_dir, true)                  # (another step, as a key held down repeats)
 
+var last_input_dev := 99   # 99 = keyboard+mouse, >= 0 = joypad device index
+
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadMotion:
 		_stick(e)
+	var is_pad_btn: bool = e is InputEventJoypadButton and e.pressed
+	var is_pad_axis: bool = e is InputEventJoypadMotion and absf(e.axis_value) > 0.5
+	var is_kb_mouse: bool = (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed)
+	if is_kb_mouse:
+		last_input_dev = 99
+	elif is_pad_btn or is_pad_axis:
+		last_input_dev = e.device
 	var now := pad
-	if (e is InputEventJoypadButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5) or e is InputEventScreenTouch or e is InputEventAction:
-		now = true                          # (the buttons drawn on a touch screen are named as a pad's)
-	elif (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed):
-		now = false
+	if split_mode:
+		if split_p1_pad == 99:
+			if is_kb_mouse:
+				now = false
+			elif e is InputEventScreenTouch:
+				now = true
+		elif split_p1_pad >= 0 and split_p1_pad < 90:
+			now = true
+	else:
+		if is_pad_btn or is_pad_axis or e is InputEventScreenTouch or e is InputEventAction:
+			now = true                          # (the buttons drawn on a touch screen are named as a pad's)
+		elif is_kb_mouse:
+			now = false
 	if now != pad:
 		pad = now
 		device_changed.emit()
 
-## what the button for this action is called on whatever is in the player's hands
-func glyph(action: String) -> String:
-	if Touch.on:                            # (on a touch screen the button itself says what it does: no pad letters)
-		return ""
-	if pad and PAD_NAMES.has(action):
-		return PAD_NAMES[action]
+func _kb_glyph(action: String) -> String:
 	match action:
 		"ok":
 			return "INTRO" if Loc.lang == "es" else "ENTER"
@@ -100,6 +115,43 @@ func glyph(action: String) -> String:
 	if name == "Shift" and Loc.lang == "es":
 		name = "Mayús"
 	return name
+
+func _split_kb_glyph(action: String) -> String:
+	match action:
+		"interact", "ok":
+			return "INTRO" if Loc.lang == "es" else "ENTER"
+		"punch":
+			return "K"
+		"handbrake":
+			return "L"
+		"run":
+			return "U"
+		"horn":
+			return "J"
+		"forward":
+			return "↑"
+		"back":
+			return "↓"
+		"left":
+			return "←"
+		"right":
+			return "→"
+	return _kb_glyph(action)
+
+func glyph_for(action: String, dev: int) -> String:
+	if dev >= 0 and dev < 90:
+		return PAD_NAMES[action] if PAD_NAMES.has(action) else action
+	if dev == -1:
+		return _split_kb_glyph(action)
+	return _kb_glyph(action)
+
+## what the button for this action is called on whatever is in the player's hands
+func glyph(action: String) -> String:
+	if Touch.on:                            # (on a touch screen the button itself says what it does: no pad letters)
+		return ""
+	if pad and PAD_NAMES.has(action):
+		return PAD_NAMES[action]
+	return _kb_glyph(action)
 
 ## The pictures of the buttons (tools/make_botones.py): a key of the keyboard, the mouse, or a pad's button, whichever
 ## is in the player's hands (the user, 13 November 2026: icons, not the names written out). A PlayStation pad gets its
@@ -113,22 +165,70 @@ const PS_ICONS := {"a": "cross", "b": "circle", "x": "square", "y": "triangle", 
 	"back": "share", "start": "options"}
 const ICON_H := 26                       # how tall they are drawn in a line of text of the usual size (18)
 
-func playstation() -> bool:
-	var name := Input.get_joy_name(0).to_lower()
+func playstation_dev(dev := 0) -> bool:
+	if dev < 0 or dev >= 90:
+		return false
+	var name := Input.get_joy_name(dev).to_lower()
 	return name.contains("playstation") or name.contains("dualsense") or name.contains("dualshock") or name.contains("ps4") or name.contains("ps5") or name.contains("sony")
 
-## the picture of the button for an action, on whatever is in the player's hands ("" if there is none: the name is
-## written out then, as before)
-func icon(action: String) -> String:
-	if Touch.on:
+func playstation() -> bool:
+	var dev: int = split_p1_pad if (split_mode and split_p1_pad >= 0 and split_p1_pad < 90) else 0
+	return playstation_dev(dev)
+
+func device_label(dev: int) -> String:
+	if dev == 99:
+		return Loc.t("coop_lobby_dev_kb")
+	if dev == -1:
+		return Loc.t("coop_lobby_dev_kb2")
+	var jn := Input.get_joy_name(dev).strip_edges()
+	if jn != "":
+		if jn.length() > 22:
+			jn = jn.substr(0, 21) + "…"
+		return "%s (%s)" % [Loc.t("coop_lobby_dev_pad") % (dev + 1), jn]
+	return Loc.t("coop_lobby_dev_pad") % (dev + 1)
+
+func _kb_icon_path(key: String) -> String:
+	if key == "":
 		return ""
-	if pad:
-		var b: String = PAD_ICONS.get(action, "")
-		if b == "":
-			return ""
-		if playstation() and PS_ICONS.has(b):
-			return ICONS + "ps_" + PS_ICONS[b] + ".png"
-		return ICONS + "xb_" + b + ".png"
+	for path in [ICONS + "kb_" + key + ".png", ICONS + "kb_" + key + "_" + Loc.base() + ".png"]:
+		if ResourceLoader.exists(path):
+			return path
+	return ""
+
+func _pad_icon_path(action: String, dev := 0) -> String:
+	var b: String = PAD_ICONS.get(action, "")
+	if b == "":
+		return ""
+	if playstation_dev(dev) and PS_ICONS.has(b):
+		return ICONS + "ps_" + PS_ICONS[b] + ".png"
+	return ICONS + "xb_" + b + ".png"
+
+func icon_for(action: String, dev: int) -> String:
+	if dev >= 0 and dev < 90:
+		return _pad_icon_path(action, dev)
+	if dev == -1:
+		var skey := ""
+		match action:
+			"interact", "ok":
+				skey = "Enter"
+			"punch":
+				skey = "K"
+			"handbrake":
+				skey = "L"
+			"run":
+				skey = "U"
+			"horn":
+				skey = "J"
+			"forward":
+				skey = "Up"
+			"back":
+				skey = "Down"
+			"left":
+				skey = "Left"
+			"right":
+				skey = "Right"
+		if skey != "":
+			return _kb_icon_path(skey)
 	var key := ""
 	match action:
 		"ok":
@@ -145,7 +245,7 @@ func icon(action: String) -> String:
 			key = "Tab"
 		"random":
 			key = "R"
-		"col_prev":                           # (a clothes shop's fitting room: the colour of what you try on)
+		"col_prev":
 			key = "Z"
 		"col_next":
 			key = "X"
@@ -164,17 +264,37 @@ func icon(action: String) -> String:
 		_:
 			if keys.has(action):
 				key = OS.get_keycode_string(keys[action])
-	if key == "":
+	return _kb_icon_path(key)
+
+## the picture of the button for an action, on whatever is in the player's hands ("" if there is none: the name is
+## written out then, as before)
+func icon(action: String) -> String:
+	if Touch.on:
 		return ""
-	for path in [ICONS + "kb_" + key + ".png", ICONS + "kb_" + key + "_" + Loc.base() + ".png"]:
-		if ResourceLoader.exists(path):
-			return path
-	return ""
+	if pad:
+		var dev: int = split_p1_pad if (split_mode and split_p1_pad >= 0 and split_p1_pad < 90) else 0
+		return _pad_icon_path(action, dev)
+	return icon_for(action, 99)
+
+func icon_bb_for(action: String, dev: int, h := ICON_H) -> String:
+	var path := icon_for(action, dev)
+	return "[img height=%d]%s[/img]" % [h, path] if path != "" else glyph_for(action, dev)
 
 ## the button as a picture in a line of rich text, `h` pixels tall (or its name, if there is no picture)
 func icon_bb(action: String, h := ICON_H) -> String:
 	var path := icon(action)
 	return "[img height=%d]%s[/img]" % [h, path] if path != "" else glyph(action)
+
+func fill_for(text: String, dev: int, plain := false, h := ICON_H) -> String:
+	if not text.contains("<"):
+		return text
+	if _token == null:
+		_token = RegEx.create_from_string("<([a-z_]+)>")
+	var out := text
+	for m in _token.search_all(text):
+		var a := m.get_string(1)
+		out = out.replace(m.get_string(0), glyph_for(a, dev) if plain else icon_bb_for(a, dev, h))
+	return out
 
 ## writes the buttons into a text: "<interact> Hablar" becomes the picture of E, or of (A), then "Hablar". For rich
 ## text (RichTextLabel with bbcode on); `plain` writes the names out instead, for a plain Label.
@@ -194,14 +314,32 @@ func fill(text: String, plain := false) -> String:
 var split_mode := false
 var split_count := 2
 var split_p1_pad := -1   # -1 = any pad (normal); 0..N = specific pad for P1; 99 = keyboard+mouse only for P1
-var split_p2_pad := -1   # -1 = keyboard arrows for P2; 0..N = specific pad for P2; -2 = unassigned
+var split_p2_pad := -1   # -1 = keyboard arrows for P2; 0..N = specific pad for P2; 99 = full WASD kb; -2 = unassigned
 var split_extra_pads: Array = []   # [slot2_dev, slot3_dev, slot4_dev]
+var split_assigned_devs: Array = []
+
+func _sync_split_pad_flag() -> void:
+	if not split_mode:
+		return
+	var want_pad := split_p1_pad >= 0 and split_p1_pad < 90
+	if pad != want_pad:
+		pad = want_pad
+		device_changed.emit()
 
 func refresh_split_devices() -> void:
 	if not split_mode:
 		split_p1_pad = -1
 		split_p2_pad = -1
 		split_extra_pads = []
+		return
+	if not split_assigned_devs.is_empty():
+		split_count = clampi(split_assigned_devs.size(), 2, 4)
+		split_p1_pad = int(split_assigned_devs[0])
+		split_extra_pads = []
+		for i in range(1, split_count):
+			split_extra_pads.append(int(split_assigned_devs[i]))
+		split_p2_pad = int(split_extra_pads[0]) if not split_extra_pads.is_empty() else -1
+		_sync_split_pad_flag()
 		return
 	var pads := Input.get_connected_joypads()
 	var extra_n := maxi(1, split_count - 1)
@@ -220,16 +358,22 @@ func refresh_split_devices() -> void:
 		for _i in range(1, extra_n):
 			split_extra_pads.append(-2)
 	split_p2_pad = int(split_extra_pads[0]) if not split_extra_pads.is_empty() else -1
+	_sync_split_pad_flag()
 
-func set_split_mode(on: bool, count := 2) -> void:
+func set_split_mode(on: bool, count := 2, assigned_devs: Array = []) -> void:
 	split_mode = on
-	split_count = clampi(count, 2, 4) if on else 2
+	if on:
+		split_assigned_devs = assigned_devs.duplicate()
+		split_count = clampi(assigned_devs.size() if not assigned_devs.is_empty() else count, 2, 4)
+	else:
+		split_assigned_devs = []
+		split_count = 2
 	refresh_split_devices()
 	build()
 
 func _ready() -> void:
 	Input.joy_connection_changed.connect(func(_id: int, _conn: bool):
-		if split_mode:
+		if split_mode and split_assigned_devs.is_empty():
 			refresh_split_devices()
 			build())
 	build()
@@ -259,13 +403,24 @@ func _bind(action: String, events: Array) -> void:
 	for e in events:
 		InputMap.action_add_event(action, e)
 
+func _split_events(kb_events: Array, pad_events: Array, p1_pad_only: bool, p1_kb_only: bool) -> Array:
+	if p1_pad_only:
+		return pad_events
+	if p1_kb_only:
+		return kb_events
+	var out: Array = kb_events.duplicate()
+	out.append_array(pad_events)
+	return out
+
 ## (re)creates every action from the current key bindings
 func build() -> void:
 	var p1d := split_p1_pad if split_mode else -1
+	var p1_pad_only: bool = split_mode and p1d >= 0 and p1d < 90
+	var p1_kb_only: bool = split_mode and p1d == 99
 	# --- in the world ---
 	if split_mode:
-		_bind("forward", [_key(keys["forward"]), _axis(JOY_AXIS_LEFT_Y, -1.0, p1d)])
-		_bind("back", [_key(keys["back"]), _axis(JOY_AXIS_LEFT_Y, 1.0, p1d)])
+		_bind("forward", _split_events([_key(keys["forward"])], [_axis(JOY_AXIS_LEFT_Y, -1.0, p1d)], p1_pad_only, p1_kb_only))
+		_bind("back", _split_events([_key(keys["back"])], [_axis(JOY_AXIS_LEFT_Y, 1.0, p1d)], p1_pad_only, p1_kb_only))
 		_bind("cam_left", [])
 		_bind("cam_right", [])
 	else:
@@ -273,28 +428,28 @@ func build() -> void:
 		_bind("back", [_key(keys["back"]), _key(KEY_DOWN), _axis(JOY_AXIS_LEFT_Y, 1.0, p1d)])
 		_bind("cam_left", [_key(KEY_LEFT)])
 		_bind("cam_right", [_key(KEY_RIGHT)])
-	_bind("left", [_key(keys["left"]), _axis(JOY_AXIS_LEFT_X, -1.0, p1d)])
-	_bind("right", [_key(keys["right"]), _axis(JOY_AXIS_LEFT_X, 1.0, p1d)])
-	_bind("accel", [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, p1d)])               # triggers drive the car
-	_bind("brake", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, p1d)])
-	_bind("interact", [_key(keys["interact"]), _pad(JOY_BUTTON_A, p1d)])
+	_bind("left", _split_events([_key(keys["left"])], [_axis(JOY_AXIS_LEFT_X, -1.0, p1d)], p1_pad_only, p1_kb_only))
+	_bind("right", _split_events([_key(keys["right"])], [_axis(JOY_AXIS_LEFT_X, 1.0, p1d)], p1_pad_only, p1_kb_only))
+	_bind("accel", _split_events([], [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, p1d)], p1_pad_only, p1_kb_only))               # triggers drive the car
+	_bind("brake", _split_events([], [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, p1d)], p1_pad_only, p1_kb_only))
+	_bind("interact", _split_events([_key(keys["interact"])], [_pad(JOY_BUTTON_A, p1d)], p1_pad_only, p1_kb_only))
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
-	_bind("punch", [click, _pad(JOY_BUTTON_X, p1d)])
+	_bind("punch", _split_events([click], [_pad(JOY_BUTTON_X, p1d)], p1_pad_only, p1_kb_only))
 	var other_click := InputEventMouseButton.new()
 	other_click.button_index = MOUSE_BUTTON_RIGHT
-	_bind("box_punch_other", [other_click, _key(keys["box_punch_other"]), _pad(JOY_BUTTON_Y, p1d)])
-	_bind("box_low", [_key(keys["box_low"]), _pad(JOY_BUTTON_LEFT_SHOULDER, p1d)])
+	_bind("box_punch_other", _split_events([other_click, _key(keys["box_punch_other"])], [_pad(JOY_BUTTON_Y, p1d)], p1_pad_only, p1_kb_only))
+	_bind("box_low", _split_events([_key(keys["box_low"])], [_pad(JOY_BUTTON_LEFT_SHOULDER, p1d)], p1_pad_only, p1_kb_only))
 	_bind("box_low_toggle", [])               # finger switches height, keyboard/pad hold their modifier
 	_bind("box_guard", [])                    # independent of the back action released by the touch stick
-	_bind("run", [_key(keys["run"]), _pad(JOY_BUTTON_RIGHT_SHOULDER, p1d)])
-	_bind("handbrake", [_key(keys["handbrake"]), _pad(JOY_BUTTON_B, p1d)])
-	_bind("horn", [_key(keys["horn"]), _pad(JOY_BUTTON_Y, p1d)])
-	_bind("radio", [_key(keys["radio"]), _pad(JOY_BUTTON_DPAD_RIGHT, p1d)])
-	_bind("cam_mode", [_key(keys["cam_mode"]), _pad(JOY_BUTTON_DPAD_LEFT, p1d), _pad(JOY_BUTTON_RIGHT_STICK, p1d)])
-	_bind("map", [_key(keys["map"]), _key(KEY_TAB), _pad(JOY_BUTTON_BACK, p1d)])
-	_bind("inventory", [_key(keys["inventory"]), _pad(JOY_BUTTON_Y, p1d)])
-	_bind("pause", [_key(keys["pause"]), _key(KEY_ESCAPE), _pad(JOY_BUTTON_START, p1d)])
+	_bind("run", _split_events([_key(keys["run"])], [_pad(JOY_BUTTON_RIGHT_SHOULDER, p1d)], p1_pad_only, p1_kb_only))
+	_bind("handbrake", _split_events([_key(keys["handbrake"])], [_pad(JOY_BUTTON_B, p1d)], p1_pad_only, p1_kb_only))
+	_bind("horn", _split_events([_key(keys["horn"])], [_pad(JOY_BUTTON_Y, p1d)], p1_pad_only, p1_kb_only))
+	_bind("radio", _split_events([_key(keys["radio"])], [_pad(JOY_BUTTON_DPAD_RIGHT, p1d)], p1_pad_only, p1_kb_only))
+	_bind("cam_mode", _split_events([_key(keys["cam_mode"])], [_pad(JOY_BUTTON_DPAD_LEFT, p1d), _pad(JOY_BUTTON_RIGHT_STICK, p1d)], p1_pad_only, p1_kb_only))
+	_bind("map", _split_events([_key(keys["map"]), _key(KEY_TAB)], [_pad(JOY_BUTTON_BACK, p1d)], p1_pad_only, p1_kb_only))
+	_bind("inventory", _split_events([_key(keys["inventory"])], [_pad(JOY_BUTTON_Y, p1d)], p1_pad_only, p1_kb_only))
+	_bind("pause", [_key(KEY_ESCAPE), _pad(JOY_BUTTON_START, p1d)] if p1_pad_only else _split_events([_key(keys["pause"]), _key(KEY_ESCAPE)], [_pad(JOY_BUTTON_START, p1d)], false, p1_kb_only))
 	# --- in menus (fixed) ---
 	# (the stick is not bound to these: it comes as steps, see _stick below)
 	_bind("m_up", [_key(KEY_UP), _key(KEY_W), _pad(JOY_BUTTON_DPAD_UP)])

@@ -106,6 +106,7 @@ const FumarS = preload("res://scripts/fumar.gd")
 const CoopNetS = preload("res://scripts/coop_net.gd")
 const CoopLocalS = preload("res://scripts/coop_local.gd")
 const CoopUiS = preload("res://scripts/coop_ui.gd")
+const CoopLobbyS = preload("res://scripts/coop_lobby.gd")
 
 ## A whole day lasts 48 minutes of play: two minutes an hour. The day of the week moves on at midnight.
 const DAY_SECONDS := 48.0 * 60.0
@@ -191,10 +192,13 @@ var coop := false
 var coop_mgr = null
 var coop_local = null
 var coop_ui = null
+var coop_lobby = null
 var _coop_editing_char := false
 var _coop_editing_slot := 1
 var _coop_char_slot := 2
 var _coop_after_char := ""
+var _coop_split_total := 0
+var _coop_split_devs: Array = []
 var _home_pavement := Vector2.ZERO      # (where a Modo Chavisca game puts you: in front of your door)
 
 func police_off() -> bool:
@@ -944,6 +948,8 @@ func _dynres() -> void:
 		_dyn_k = minf(1.0, _dyn_k + 0.04)
 	if _dyn_k != was:
 		get_viewport().scaling_3d_scale = clampf(_base_scale * _dyn_k, 0.5, 1.0)
+		if coop_local != null and coop_local.active:
+			coop_local.sync_viewport_settings()
 
 ## Occlusion culling (the user, 14 November 2026): the town's walls, each a little inside itself, stand in for what
 ## hides what -- whatever is behind a row of houses (people, cars, trees, the houses' own pieces) is not drawn.
@@ -1016,6 +1022,9 @@ func _boot_rest() -> void:
 	coop_ui = CoopUiS.new()
 	hud.root.add_child(coop_ui)
 	coop_ui.setup(self)
+	coop_lobby = CoopLobbyS.new()
+	hud.root.add_child(coop_lobby)
+	coop_lobby.setup(self)
 	inventario = InventarioS.new()
 	hud.root.add_child(inventario)
 	inventario.setup(self)
@@ -2846,15 +2855,14 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("m_quit"), "do": _goto.bind("quit_confirm")})
 			return {"title": Loc.t("m_pause"), "sub": _bug_note, "items": items, "back": _close_pause, "foot": Loc.t("m_foot")}
 		"coop":
-			var csub := "%s: %s" % [Loc.t("coop_you"), coop_mgr.profile_name]
+			var csub := ""
 			if coop_mgr.status == "connecting":
 				csub = Loc.t("coop_connecting")
 			elif coop_mgr.status == "error" and coop_mgr.status_msg != "":
 				csub = coop_mgr.status_msg
 			items.append({"text": Loc.t("coop_create_btn"), "do": _coop_enter_create})
 			items.append({"text": Loc.t("coop_join_btn"), "do": _coop_enter_join})
-			items.append({"text": Loc.t("coop_split_btn"), "do": _goto.bind("coop_split")})
-			items.append({"text": Loc.t("coop_char_btn") % coop_mgr.profile_name, "do": _goto.bind("coop_char")})
+			items.append({"text": Loc.t("coop_split_btn"), "do": _coop_open_local_lobby})
 			items.append({"text": Loc.t("m_settings"), "do": _goto.bind("coop_settings")})
 			items.append(back)
 			return {"title": Loc.t("menu_coop_t"), "sub": csub, "items": items, "back": "main", "foot": Loc.t("m_foot")}
@@ -3053,18 +3061,49 @@ func _coop_cycle_house(step: int) -> void:
 	coop_mgr.apply_cfg(nc, true)
 
 func _coop_enter_create() -> void:
-	if not coop_mgr.profile_customized:
-		_coop_after_char = "coop_host"
-		_coop_edit_character()
-		return
-	_goto("coop_host")
+	_coop_split_total = 0
+	_coop_split_devs = []
+	_coop_after_char = "coop_host"
+	_coop_edit_character(1)
 
 func _coop_enter_join() -> void:
-	if not coop_mgr.profile_customized:
-		_coop_after_char = "coop_join"
-		_coop_edit_character()
-		return
-	_goto("coop_join")
+	_coop_split_total = 0
+	_coop_split_devs = []
+	_coop_after_char = "coop_join"
+	_coop_edit_character(1)
+
+func _coop_open_local_lobby() -> void:
+	menu.close()
+	coop_lobby.open(Controls.last_input_dev, _coop_lobby_start, _coop_lobby_cancel)
+
+func _coop_lobby_start(devs: Array) -> void:
+	if coop_mgr != null:
+		coop_mgr.split_players = clampi(devs.size(), 2, 4)
+	_coop_split_devs = devs.duplicate()
+	_coop_split_total = devs.size()
+	_coop_after_char = "__split_launch__"
+	_coop_edit_character(1)
+
+func _coop_lobby_cancel() -> void:
+	_coop_split_total = 0
+	_coop_split_devs = []
+	menu.open("coop")
+
+func _coop_cancel_creator() -> void:
+	_coop_editing_char = false
+	var was_split := _coop_split_total > 1
+	_coop_split_total = 0
+	_coop_split_devs = []
+	_coop_editing_slot = 1
+	_coop_after_char = ""
+	hud.hide_creator()
+	_hide_easel()
+	_leave_game()
+	_after_intro()
+	if was_split:
+		_coop_open_local_lobby()
+	else:
+		menu.open("coop")
 
 func _coop_host_relay() -> void:
 	coop_mgr.host_relay(coop_mgr.relay_url, _coop_start_world)
@@ -3109,16 +3148,15 @@ func _coop_reset_relay() -> void:
 		hud.toast(Loc.t("coop_relay_reset_ok"), 2.5, true)
 	menu.rebuild()
 
-func _coop_start_split() -> void:
-	if not coop_mgr.profile_customized:
-		_coop_after_char = "coop_split"
-		_coop_edit_character(1)
-		return
+func _coop_start_split(assigned_devs: Array = []) -> void:
 	coop_mgr.disconnect_net()
 	coop_mgr.is_host = true
+	var use_devs: Array = assigned_devs if not assigned_devs.is_empty() else _coop_split_devs
+	var cnt: int = clampi(use_devs.size() if not use_devs.is_empty() else coop_mgr.split_players, 2, 4)
+	coop_mgr.split_players = cnt
 	_coop_start_world()
 	if coop_local != null:
-		coop_local.start(coop_mgr.split_players)
+		coop_local.start(cnt, use_devs)
 	hud.set_objective(_tag(), _coop_obj_text())
 
 func _coop_edit_character(slot := 1) -> void:
@@ -3935,6 +3973,8 @@ func _leave_game() -> void:
 	paused = false
 	_pause_shot = null
 	_bug_note = ""
+	if coop_lobby != null and coop_lobby.active:
+		coop_lobby.close()
 	if coop_local != null and coop_local.active:
 		coop_local.stop()
 	if player != null:
@@ -4151,6 +4191,12 @@ func _start_creator() -> void:
 	set_time(9.0)                                # (the light the story starts in: Monday morning, as the first mission will be)
 	creator_row = 1
 	creator_tab = 0
+	_creator_first = 0
+	var fo := get_viewport().gui_get_focus_owner()
+	if fo != null:
+		fo.release_focus()
+	if not Touch.on:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	create_tween().tween_property(hud.fade, "modulate:a", 0.0, 0.8)
 	named["paca"].visible = false
 	_refresh_creator()
@@ -4262,7 +4308,8 @@ func _refresh_creator() -> void:
 		shown.append({"name": names[i], "value": "—" if off else String(values[i][look_sel[i]]), "colour": Creator.swatch(i, look_sel[i]), "off": off})
 	var more_up: int = _creator_first
 	var more_dn: int = maxi(0, rows.size() - (_creator_first + room))
-	hud.show_creator(Loc.t("c_title"), shown, Loc.t("c_tabs"), creator_tab, creator_row - 1 - _creator_first, more_up, more_dn)
+	var cr_title: String = ("%s · J%d/%d" % [Loc.t("c_title"), _coop_editing_slot, _coop_split_total]) if (_coop_editing_char and _coop_split_total > 1) else String(Loc.t("c_title"))
+	hud.show_creator(cr_title, shown, Loc.t("c_tabs"), creator_tab, creator_row - 1 - _creator_first, more_up, more_dn)
 
 ## In the creator, the easel with the peña's graffiti (the user, 16 November 2026: "El grafiti debe salir también durante
 ## el selector de personaje. Quizás en un cuadro en un caballete al lado del personaje"): a step behind you and to the
@@ -4331,15 +4378,18 @@ func _creator_input(what: String) -> void:
 			else:
 				_finish_creator()
 				return
-		"back":                                  # Pintas: back to Lustre
+		"back":                                  # Pintas: back to Lustre (or cancel back to co-op menu on Lustre)
 			if creator_tab == 0:
+				if _coop_editing_char:
+					_coop_cancel_creator()
 				return
 			creator_tab = 0
 			creator_row = clampi(creator_row, 1, Creator.TABS[0].size())
 		_:
-			if what.begins_with("row_prev_") or what.begins_with("row_next_"):
-				var next := what.begins_with("row_next_")
-				var target := _creator_first + int(what.substr(9)) + 1
+			if what.begins_with("row_prev_") or what.begins_with("row_next_") or what.begins_with("row_val_"):
+				var next := what.begins_with("row_next_") or what.begins_with("row_val_")
+				var prefix_len := 8 if what.begins_with("row_val_") else 9
+				var target := _creator_first + int(what.substr(prefix_len)) + 1
 				if target < 1 or target > n:
 					return
 				creator_row = target
@@ -4365,12 +4415,22 @@ func _finish_creator() -> void:
 	money = 0; saffron = 0; bumped = 0; retries = 0; pc = 0
 	padron.open(func():                          # (the town hall puts you on its roll first: your name. padron.gd)
 		if _coop_editing_char:
+			var slot_done := _coop_editing_slot
+			coop_mgr.set_local_profile(slot_done, String(stats.get("nombre", coop_mgr.local_name(slot_done))).substr(0, 16), look_sel.duplicate())
+			if _coop_after_char == "__split_launch__" and slot_done < _coop_split_total:
+				_coop_edit_character(slot_done + 1)
+				return
 			_coop_editing_char = false
-			var slot := _coop_editing_slot
 			_coop_editing_slot = 1
-			var next_page := _coop_after_char if _coop_after_char != "" else ("coop_split" if slot >= 2 else "coop")
+			if _coop_after_char == "__split_launch__":
+				var devs := _coop_split_devs.duplicate()
+				_coop_split_total = 0
+				_coop_after_char = ""
+				_coop_start_split(devs)
+				return
+			var next_page := _coop_after_char if _coop_after_char != "" else ("coop_split" if slot_done >= 2 else "coop")
+			_coop_split_total = 0
 			_coop_after_char = ""
-			coop_mgr.set_local_profile(slot, String(stats.get("nombre", coop_mgr.local_name(slot))).substr(0, 16), look_sel.duplicate())
 			_leave_game()
 			_after_intro()
 			menu.open(next_page)
@@ -7212,11 +7272,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
 			if map_open:
 				_map_zoom(1.18)
+			elif phase == "creator":
+				_creator_input("scroll_up")
 			else:
 				cam_zoom = maxf(0.55, cam_zoom - 0.08)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			if map_open:
 				_map_zoom(1.0 / 1.18)
+			elif phase == "creator":
+				_creator_input("scroll_down")
 			else:
 				cam_zoom = minf(1.7, cam_zoom + 0.08)
 	elif e is InputEventMouseMotion:
@@ -7251,6 +7315,13 @@ func _unhandled_input(e: InputEvent) -> void:
 				if e.is_action_pressed("m_" + dir, true):
 					_creator_input(dir)
 					return
+			if e is InputEventKey:
+				if e.is_action_pressed("left", true):
+					_creator_input("left")
+					return
+				elif e.is_action_pressed("right", true):
+					_creator_input("right")
+					return
 			if e.is_action_pressed("radio") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_Y):
 				_creator_input("random")
 			elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_TAB:
@@ -7278,6 +7349,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			for dir in ["up", "down", "left", "right"]:
 				if e.is_action_pressed("m_" + dir, true):
 					_armario_input(dir)
+					return
+			if e is InputEventKey:
+				if e.is_action_pressed("left", true):
+					_armario_input("left")
+					return
+				elif e.is_action_pressed("right", true):
+					_armario_input("right")
 					return
 			if e.is_action_pressed("m_accept") or e.is_action_pressed("interact"):
 				_armario_input("accept")
@@ -7997,7 +8075,7 @@ func _tick_game(delta: float) -> void:
 		_autopilot_tick(dt, iy != 0.0 or ix != 0.0 or Input.is_action_pressed("handbrake"))
 		_drive_car(c, dt, iy, -ix + cl, frozen or mending != null or Input.is_action_pressed("handbrake"))
 		_turbo(c, dt)
-		hud.speed_slot.visible = car_cam == 0     # the dial only with the camera behind the car: not from the driver's seat (the dashboard has its own) nor with the cinematic one (the user, 29 Nov 2026)
+		hud.speed_slot.visible = (car_cam == 0) and not hud._split_hud     # the dial only with the camera behind the car: not from the driver's seat (the dashboard has its own) nor with the cinematic one (the user, 29 Nov 2026)
 		player.p = c.p
 		ph = c.h
 		speed = c.vel.length()
@@ -8426,7 +8504,10 @@ func _tick_game(delta: float) -> void:
 			spot = about.global_position + Vector3(0, 1.35, 0)
 		else:
 			spot = about.global_position + Vector3(0, 2.1, 0)
-		if not cam.is_position_behind(spot):
+		if coop_local != null and coop_local.active:
+			hud.prompt_bounds = coop_local.cell_rect_px(1)
+			hang = coop_local.project_in_cell(1, spot)
+		elif not cam.is_position_behind(spot):
 			hang = cam.unproject_position(spot)
 	hud.set_prompt(pr.replace("((", "(").replace("))", ")"), hang, under)      # (a pad's button already comes in brackets: "(A)")
 	hud.set_heat(police.heat, police.chasing, time, police.elite)

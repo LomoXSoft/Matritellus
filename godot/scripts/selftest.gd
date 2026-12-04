@@ -29606,6 +29606,23 @@ func _run() -> void:
 		await _frames(90)
 		add_child(cine)
 		return
+	if OS.get_cmdline_user_args().has("--trailer-coop"):
+		g.menu.close()
+		g.chavisca = true
+		g.raining = false
+		g.phase = "free"
+		var top_c: Dictionary = Settings.PRESETS[Settings.PRESETS.size() - 1]
+		for key in top_c:
+			Settings.data[key] = top_c[key]
+		g.apply_graphics()
+		var tc = load("res://scripts/trailer_coop.gd").new()
+		tc.g = g
+		g.player.p = Vector2(0.0, 20.0)
+		g.player.sync()
+		g.set_time(19.2)
+		await _frames(60)
+		add_child(tc)
+		return
 	if OS.get_cmdline_user_args().has("--camara-fija"):   # the stick under a shop's own camera: the screen's up and sides (the user, 1 Dec 2026)
 		g.menu.close()
 		g.phase = "free"
@@ -39270,10 +39287,35 @@ func _coop_checks() -> void:
 	await _frames(2)
 	_check(g.menu.page == "coop_cfg", "coop: coop_cfg page opens")
 
-	g.coop_mgr.profile_customized = false
+	# Forced character+name creator on Create & Join + desktop mouse/keyboard/pad creator check
+	var was_touch := Touch.on
+	if was_touch:
+		Touch._show(false)
+	g.coop_mgr.profile_customized = true
 	g._coop_enter_create()
-	await _frames(2)
-	_check(g._coop_editing_char and g._coop_after_char == "coop_host" and g.phase == "creator", "coop: uncustomized profile triggers creator before host")
+	await _frames(3)
+	_check(g._coop_editing_char and g._coop_after_char == "coop_host" and g.phase == "creator", "coop: Create always opens character creator even with existing profile")
+	var r0: Dictionary = g.hud.creator_rows[0]
+	var mf_ok: bool = (r0["btn_prev"] as Button).mouse_filter == Control.MOUSE_FILTER_STOP and (r0["btn_next"] as Button).mouse_filter == Control.MOUSE_FILTER_STOP and (r0["btn_row"] as Button).mouse_filter == Control.MOUSE_FILTER_STOP and (r0["btn_val"] as Button).mouse_filter == Control.MOUSE_FILTER_STOP and (g.hud.creator_tab_boxes[1][2] as Button).mouse_filter == Control.MOUSE_FILTER_STOP
+	_check(mf_ok, "creator: desktop rows, arrows, value, and tab buttons accept mouse clicks")
+	var hair_opt: int = Creator.TABS[0][g.creator_row - 1]
+	var hair0: int = int(g.look_sel[hair_opt])
+	var ev_d := InputEventKey.new()
+	ev_d.physical_keycode = Controls.keys["right"]
+	ev_d.pressed = true
+	g._unhandled_input(ev_d)
+	await _frames(1)
+	var hair_after_d: int = int(g.look_sel[hair_opt])
+	g.hud.creator_pick.emit("row_val_4")
+	await _frames(1)
+	var opt4: int = Creator.TABS[0][4]
+	var ev_pad_r := InputEventJoypadButton.new()
+	ev_pad_r.button_index = JOY_BUTTON_DPAD_RIGHT
+	ev_pad_r.pressed = true
+	ev_pad_r.device = 0
+	g._unhandled_input(ev_pad_r)
+	await _frames(1)
+	_check(hair_after_d != hair0 and g.creator_row == 5 and int(g.look_sel[opt4]) != Creator.defaults()[opt4], "creator: keyboard D, mouse value click, and gamepad D-pad all modify look_sel")
 	g._coop_editing_char = false
 	g._coop_after_char = ""
 	g.hud.hide_creator()
@@ -39281,7 +39323,39 @@ func _coop_checks() -> void:
 	g.phase = "title"
 	if g.named.has("paca"):
 		g.named["paca"].visible = true
-	g.coop_mgr.profile_customized = true
+	g._coop_enter_join()
+	await _frames(2)
+	_check(g._coop_editing_char and g._coop_after_char == "coop_join" and g.phase == "creator", "coop: Join always opens character creator")
+	g._coop_editing_char = false
+	g._coop_after_char = ""
+	g.hud.hide_creator()
+	g._hide_easel()
+	g.phase = "title"
+	if g.named.has("paca"):
+		g.named["paca"].visible = true
+	if was_touch:
+		Touch._show(true)
+
+	# Local lobby press-any-button-to-join flow check
+	Controls.last_input_dev = 99
+	g.menu.open("coop")
+	await _frames(2)
+	g._coop_open_local_lobby()
+	await _frames(2)
+	_check(g.coop_lobby != null and g.coop_lobby.active and g.coop_lobby.joined_devs == [99], "coop lobby: opens with P1 on triggering device (kb=99)")
+	_check(g.coop_lobby.try_join_device(0) and g.coop_lobby.try_join_device(1) and g.coop_lobby.leave_device(1), "coop lobby: extra controllers join and leave cleanly")
+	g.coop_lobby.start_match()
+	await _frames(2)
+	_check(not g.coop_lobby.active and g._coop_editing_char and g._coop_after_char == "__split_launch__" and g._coop_split_total == 2 and g._coop_split_devs == [99, 0] and g.phase == "creator", "coop lobby: starting launches J1..J2 creator chain with bound devices")
+	g._coop_editing_char = false
+	g._coop_split_total = 0
+	g._coop_split_devs = []
+	g._coop_after_char = ""
+	g.hud.hide_creator()
+	g._hide_easel()
+	g.phase = "title"
+	if g.named.has("paca"):
+		g.named["paca"].visible = true
 	g.menu.open("coop")
 	await _frames(2)
 
@@ -39469,12 +39543,37 @@ func _coop_checks() -> void:
 	await _frames(4)
 	_check(not g.coop and not g.chavisca and not g.coop_mgr.active and not g.coop_mgr.car_by_id.has("dyn_2_99"), "coop: clean exit back to main menu")
 
-	# Local split-screen test (2P + 4P)
+	# Local split-screen test (2P + 4P, native resolution, device isolation & per-cell prompts)
 	g.coop_mgr.split_players = 2
-	g._coop_start_split()
+	g._coop_start_split([99, 0])
 	await _frames(6)
 	_check(g.coop and g.coop_local.active and g.coop_local.p2 != null and is_instance_valid(g.coop_local.p2), "coop split: local 2-player session started")
 	_check(g.coop_local._vp1 != null and g.coop_local._vp2 != null and g.coop_local._vp1.world_3d == g.coop_local._vp2.world_3d, "coop split: left and right SubViewports share World3D")
+	var r1_px: Rect2 = g.coop_local.cell_rect_px(1)
+	var r2_px: Rect2 = g.coop_local.cell_rect_px(2)
+	var scale_xy: Vector2 = Vector2(g.get_viewport().size) / g.get_viewport().get_visible_rect().size.max(Vector2.ONE)
+	_check(g.coop_local._vp1.size.x >= roundi(r1_px.size.x * scale_xy.x) - 2 and g.coop_local._vp1.scaling_3d_scale == g.get_viewport().scaling_3d_scale, "coop split: native physical-pixel SubViewport resolution without 0.75 cap (%s vs rect %.0fx%.0f)" % [str(g.coop_local._vp1.size), r1_px.size.x, r1_px.size.y])
+	var ev_j2_pad := InputEventJoypadButton.new()
+	ev_j2_pad.button_index = JOY_BUTTON_A
+	ev_j2_pad.pressed = true
+	ev_j2_pad.device = 0
+	Controls._input(ev_j2_pad)
+	_check(not Controls.pad and Controls.fill_for("<interact>", 99).contains("kb_") and (Controls.fill_for("<interact>", 0).contains("xb_") or Controls.fill_for("<interact>", 0).contains("ps_")), "coop split: J2 gamepad input does not hijack P1 keyboard prompt glyphs")
+	g.hud.set_prompt("Test P1", Vector2(r1_px.end.x + 200.0, r1_px.end.y - 10.0), false)
+	await _frames(2)
+	var p1_pr_end_x: float = g.hud.prompt_slot.position.x + g.hud.prompt_slot.size.x
+	_check(p1_pr_end_x <= r1_px.end.x + 1.0, "coop split: P1 prompt bubble stays inside J1 cell (%.1f <= %.1f)" % [p1_pr_end_x, r1_px.end.x])
+	if not g.cars.is_empty():
+		var c0_test = g.cars[0]
+		var prev_p2p: Vector2 = g.coop_local.p2.p
+		g.coop_local.p2.p = c0_test.p + Vector2(1.4, 0.0)
+		g.coop_local.p2.sync()
+		await _frames(3)
+		var p2_box: Control = g.coop_local.slots[0]["prompt_box"]
+		_check(p2_box.visible and r2_px.encloses(p2_box.get_global_rect().grow(-1.0)), "coop split: P2 car prompt appears inside J2 cell cleanly")
+		g.coop_local.p2.p = prev_p2p
+		g.coop_local.p2.sync()
+	g.hud.set_prompt("")
 	_check(Controls.split_mode and g.coop_mgr.map_marks().size() >= 1 and g.hud.obj_text.text.contains(Loc.t("coop_split_badge") % 2), "coop split: controls split, minimap tracks P2, objective shows 2P badge")
 	var f2 := Vector2(sin(g.player.h), cos(g.player.h))
 	g.coop_local.p2.p = g.player.p + f2 * 1.3
@@ -39483,7 +39582,17 @@ func _coop_checks() -> void:
 	_check(hit_p2 and g.coop_local.p2.knock_state == "fly", "coop split: friendly fire bat launches P2")
 	g._quit_to_menu()
 	await _frames(4)
-	_check(not g.coop and not g.coop_local.active and not Controls.split_mode and not g.get_viewport().disable_3d, "coop split: clean exit restores single viewport and controls")
+	_check(not g.coop and not g.coop_local.active and not Controls.split_mode and not g.get_viewport().disable_3d and not g.hud._split_hud, "coop split: clean exit restores single viewport, HUD, and controls")
+
+	# Reverse assignment check: P1 on pad 0, P2 on keyboard 99
+	g._coop_start_split([0, 99])
+	await _frames(4)
+	var k_w := InputEventKey.new()
+	k_w.physical_keycode = Controls.keys["forward"]
+	k_w.pressed = true
+	_check(Controls.pad and not InputMap.event_is_action(k_w, "forward"), "coop split: when P1 uses gamepad and P2 uses keyboard, P1 keeps pad glyphs and ignores WASD")
+	g._quit_to_menu()
+	await _frames(4)
 
 	# 4-player split-screen test
 	g.coop_mgr.split_players = 4
