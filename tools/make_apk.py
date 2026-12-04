@@ -15,7 +15,7 @@
    assets/assets.sparsepck (Godot 4.7's sparse bundle PCK index) so res://radio works natively on Android;
 3. the package is aligned and signed again, and the signature and radio index are checked.
 """
-import hashlib, json, os, pathlib, re, struct, subprocess, sys, zipfile
+import hashlib, json, os, pathlib, re, struct, subprocess, sys, zipfile, zlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 AND = pathlib.Path('C:/Users/luis_/Fable/tools/android')
@@ -95,6 +95,15 @@ if PRUEBA:                                           # (only in the copy, and pu
         f = COPY / name
         _kept[f] = f.read_text(encoding='utf8')
         f.write_text(change(_kept[f]), encoding='utf8', newline='\n')
+else:
+    ep = COPY / 'export_presets.cfg'
+    orig_ep = ep.read_text(encoding='utf8')
+    head_ep, sep_ep, rest_ep = orig_ep.partition('name="Android"')
+    if sep_ep:
+        new_rest_ep = re.sub(r'^exclude_filter="([^"]*)"', lambda m: 'exclude_filter="%s, scripts/selftest.gd"' % m.group(1) if m.group(1) else 'exclude_filter="scripts/selftest.gd"', rest_ep, count=1, flags=re.M)
+        if new_rest_ep != rest_ep:
+            _kept[ep] = orig_ep
+            ep.write_text(head_ep + sep_ep + new_rest_ep, encoding='utf8', newline='\n')
 r = subprocess.run([GODOT, '--headless', '--path', str(COPY), '--export-debug' if DEPURAR else '--export-release', 'Android', str(OUT)], env=env, capture_output=True, text=True, encoding='utf8', errors='replace')
 for f, t in _kept.items():
     f.write_text(t, encoding='utf8', newline='\n')
@@ -154,7 +163,7 @@ for p in sorted(radio.rglob('*')):
 manifest_bytes = _radio_manifest(radio)
 radio_entries.append(('radio/index.json', manifest_bytes, zipfile.ZIP_DEFLATED))
 
-with zipfile.ZipFile(OUT) as zin, zipfile.ZipFile(tmp, 'w') as zout:
+with zipfile.ZipFile(OUT) as zin, zipfile.ZipFile(tmp, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zout:
     sparse_found = False
     for it in zin.infolist():
         if it.filename.startswith('META-INF/'):
@@ -163,7 +172,13 @@ with zipfile.ZipFile(OUT) as zin, zipfile.ZipFile(tmp, 'w') as zout:
         if it.filename == 'assets/assets.sparsepck':
             raw = _patch_sparsepck(raw, [(rel, content) for rel, content, _ in radio_entries])
             sparse_found = True
-        zout.writestr(it, raw, compress_type=it.compress_type)
+        ctype = it.compress_type
+        if it.filename.startswith('assets/.godot/imported/') and it.filename.endswith('.ctex') and ctype == zipfile.ZIP_STORED:
+            if len(zlib.compress(raw, 6)) < len(raw) * 0.92:
+                ctype = zipfile.ZIP_DEFLATED
+        zi = zipfile.ZipInfo(it.filename, date_time=it.date_time)
+        zi.external_attr = it.external_attr
+        zout.writestr(zi, raw, compress_type=ctype)
     assert sparse_found, 'assets/assets.sparsepck not found in exported APK'
     for rel, content, ctype in radio_entries:
         zout.writestr('assets/' + rel, content, compress_type=ctype)
@@ -171,7 +186,7 @@ n = len(radio_entries)
 aligned = OUT.with_name('_aligned.apk')
 subprocess.run([str(BT / 'zipalign.exe'), '-f', '-p', '4', str(tmp), str(aligned)], check=True)
 signer = str(BT / 'apksigner.bat')
-subprocess.run([signer, 'sign', '--ks', str(AND / 'matritellus-release.keystore'), '--ks-key-alias', 'matritellus',
+subprocess.run([signer, 'sign', '--v1-signing-enabled', 'false', '--ks', str(AND / 'matritellus-release.keystore'), '--ks-key-alias', 'matritellus',
                 '--ks-pass', 'file:' + str(AND / 'keystore_pass.txt'), '--out', str(OUT), str(aligned)], env=env, check=True, shell=True)
 subprocess.run([signer, 'verify', str(OUT)], env=env, check=True, shell=True)
 # Verify every station and track from index.json is both in the APK and registered in assets.sparsepck

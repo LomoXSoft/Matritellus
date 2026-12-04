@@ -73,6 +73,8 @@ func _game():
 func _active_menu(g):
 	if g == null:
 		return null
+	if g.get("coop_ui") != null and g.coop_ui.active:
+		return null
 	var bm = g.get("_boot_menu")
 	if bm != null and is_instance_valid(bm) and bm.visible:
 		return bm
@@ -87,6 +89,8 @@ func blocks_tap(p: Vector2) -> bool:
 func _wanted() -> Array:
 	var g = _game()
 	if g == null or g.get("phase") == null:
+		return []
+	if g.get("coop_ui") != null and g.coop_ui.active:
 		return []
 	var menu = _active_menu(g)
 	if menu != null:
@@ -242,6 +246,8 @@ func _dpad_mode() -> bool:
 		return false
 	var g = _game()
 	if g == null:
+		return false
+	if g.get("coop_ui") != null and g.coop_ui.active:
 		return false
 	if _active_menu(g) != null:
 		return true
@@ -476,6 +482,8 @@ func _input(e: InputEvent) -> void:
 ## creator_spot): "panel", "turn" or ""
 func _creator_spot(p: Vector2) -> String:
 	var g = _game()
+	if g != null and g.get("coop_ui") != null and g.coop_ui.active:
+		return "panel"
 	if g != null and g.get("cartas") != null and (g.cartas.writing or (g.get("padron") != null and g.padron.active and g.phase != "creator")):
 		return "panel"                            # (a letter being written at Correa: the whole screen is its sheet, cartas.gd)
 	if g != null and g.get("_ask") != null and g.get("hud") != null and g.hud.answers_spot(p):

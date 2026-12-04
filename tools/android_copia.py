@@ -58,7 +58,7 @@ def _mirror() -> None:
 
 
 def _flip() -> tuple:
-    """the copy's lossless 3D textures to VRAM compressed; returns (flipped now, compressed in all)"""
+    """the copy's lossless 3D textures to VRAM compressed (ETC2, Android only); returns (flipped now, compressed in all)"""
     flipped = total = 0
     for imp in COPY.rglob('*.import'):
         rel = imp.relative_to(COPY).as_posix()
@@ -69,7 +69,7 @@ def _flip() -> tuple:
             continue
         if _side(imp.with_suffix('')) < MIN_SIDE:          # (left as godot/ has it: robocopy has just put it back)
             continue
-        new = text.replace('compress/mode=0', 'compress/mode=2')
+        new = re.sub(r'^compress/mode=(?:0|3|4)$', 'compress/mode=2', text, flags=re.M)
         if imp.name == 'normal.jpg.import' and rel.startswith('assets/texturas/'):
             new = re.sub(r'^compress/normal_map=\d', 'compress/normal_map=1', new, flags=re.M)
         if 'compress/mode=2' in new:

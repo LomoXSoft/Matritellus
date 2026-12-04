@@ -30,7 +30,7 @@ func setup(game) -> void:
 	G = game
 
 func unlocked() -> bool:
-	return G != null and G.stats.has("vizum")
+	return G != null and (G.stats.has("vizum") or bool(G.get("coop")))
 
 ## is this place (a set's dentro) one of them, and shut to you yet?
 func shut(place) -> bool:

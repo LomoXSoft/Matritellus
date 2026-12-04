@@ -62,7 +62,8 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 func _start(pp: Vector2) -> void:
 	warning = false
 	left = WARN
-	if G.police.muted or G.chavisca:              # (the Modo Chavisca: no chase; the Thursday ham run: they are all at lunch, even for this)
+	var off: bool = G.police_off() if G.has_method("police_off") else G.chavisca
+	if G.police.muted or off:              # (the Modo Chavisca / Co-op police off: no chase; the Thursday ham run: they are all at lunch, even for this)
 		return
 	hunting = true
 	added = 0

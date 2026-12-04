@@ -191,7 +191,47 @@ func fill(text: String, plain := false) -> String:
 		out = out.replace("() ", "").replace("()", "").replace("  ", " ").strip_edges()
 	return out
 
+var split_mode := false
+var split_count := 2
+var split_p1_pad := -1   # -1 = any pad (normal); 0..N = specific pad for P1; 99 = keyboard+mouse only for P1
+var split_p2_pad := -1   # -1 = keyboard arrows for P2; 0..N = specific pad for P2; -2 = unassigned
+var split_extra_pads: Array = []   # [slot2_dev, slot3_dev, slot4_dev]
+
+func refresh_split_devices() -> void:
+	if not split_mode:
+		split_p1_pad = -1
+		split_p2_pad = -1
+		split_extra_pads = []
+		return
+	var pads := Input.get_connected_joypads()
+	var extra_n := maxi(1, split_count - 1)
+	split_extra_pads = []
+	if pads.size() >= split_count:
+		split_p1_pad = int(pads[0])
+		for i in range(extra_n):
+			split_extra_pads.append(int(pads[i + 1]))
+	elif pads.size() > 0:
+		split_p1_pad = 99
+		for i in range(extra_n):
+			split_extra_pads.append(int(pads[i]) if i < pads.size() else -2)
+	else:
+		split_p1_pad = 99
+		split_extra_pads.append(-1)
+		for _i in range(1, extra_n):
+			split_extra_pads.append(-2)
+	split_p2_pad = int(split_extra_pads[0]) if not split_extra_pads.is_empty() else -1
+
+func set_split_mode(on: bool, count := 2) -> void:
+	split_mode = on
+	split_count = clampi(count, 2, 4) if on else 2
+	refresh_split_devices()
+	build()
+
 func _ready() -> void:
+	Input.joy_connection_changed.connect(func(_id: int, _conn: bool):
+		if split_mode:
+			refresh_split_devices()
+			build())
 	build()
 
 func _key(code: int) -> InputEventKey:
@@ -199,15 +239,17 @@ func _key(code: int) -> InputEventKey:
 	e.physical_keycode = code
 	return e
 
-func _pad(button: int) -> InputEventJoypadButton:
+func _pad(button: int, dev := -1) -> InputEventJoypadButton:
 	var e := InputEventJoypadButton.new()
 	e.button_index = button
+	e.device = dev
 	return e
 
-func _axis(axis: int, dir: float) -> InputEventJoypadMotion:
+func _axis(axis: int, dir: float, dev := -1) -> InputEventJoypadMotion:
 	var e := InputEventJoypadMotion.new()
 	e.axis = axis
 	e.axis_value = dir
+	e.device = dev
 	return e
 
 func _bind(action: String, events: Array) -> void:
@@ -219,33 +261,40 @@ func _bind(action: String, events: Array) -> void:
 
 ## (re)creates every action from the current key bindings
 func build() -> void:
+	var p1d := split_p1_pad if split_mode else -1
 	# --- in the world ---
-	_bind("forward", [_key(keys["forward"]), _key(KEY_UP), _axis(JOY_AXIS_LEFT_Y, -1.0)])
-	_bind("back", [_key(keys["back"]), _key(KEY_DOWN), _axis(JOY_AXIS_LEFT_Y, 1.0)])
-	_bind("left", [_key(keys["left"]), _axis(JOY_AXIS_LEFT_X, -1.0)])
-	_bind("right", [_key(keys["right"]), _axis(JOY_AXIS_LEFT_X, 1.0)])
-	_bind("accel", [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)])               # triggers drive the car
-	_bind("brake", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)])
-	_bind("cam_left", [_key(KEY_LEFT)])
-	_bind("cam_right", [_key(KEY_RIGHT)])
-	_bind("interact", [_key(keys["interact"]), _pad(JOY_BUTTON_A)])
+	if split_mode:
+		_bind("forward", [_key(keys["forward"]), _axis(JOY_AXIS_LEFT_Y, -1.0, p1d)])
+		_bind("back", [_key(keys["back"]), _axis(JOY_AXIS_LEFT_Y, 1.0, p1d)])
+		_bind("cam_left", [])
+		_bind("cam_right", [])
+	else:
+		_bind("forward", [_key(keys["forward"]), _key(KEY_UP), _axis(JOY_AXIS_LEFT_Y, -1.0, p1d)])
+		_bind("back", [_key(keys["back"]), _key(KEY_DOWN), _axis(JOY_AXIS_LEFT_Y, 1.0, p1d)])
+		_bind("cam_left", [_key(KEY_LEFT)])
+		_bind("cam_right", [_key(KEY_RIGHT)])
+	_bind("left", [_key(keys["left"]), _axis(JOY_AXIS_LEFT_X, -1.0, p1d)])
+	_bind("right", [_key(keys["right"]), _axis(JOY_AXIS_LEFT_X, 1.0, p1d)])
+	_bind("accel", [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0, p1d)])               # triggers drive the car
+	_bind("brake", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0, p1d)])
+	_bind("interact", [_key(keys["interact"]), _pad(JOY_BUTTON_A, p1d)])
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
-	_bind("punch", [click, _pad(JOY_BUTTON_X)])
+	_bind("punch", [click, _pad(JOY_BUTTON_X, p1d)])
 	var other_click := InputEventMouseButton.new()
 	other_click.button_index = MOUSE_BUTTON_RIGHT
-	_bind("box_punch_other", [other_click, _key(keys["box_punch_other"]), _pad(JOY_BUTTON_Y)])
-	_bind("box_low", [_key(keys["box_low"]), _pad(JOY_BUTTON_LEFT_SHOULDER)])
+	_bind("box_punch_other", [other_click, _key(keys["box_punch_other"]), _pad(JOY_BUTTON_Y, p1d)])
+	_bind("box_low", [_key(keys["box_low"]), _pad(JOY_BUTTON_LEFT_SHOULDER, p1d)])
 	_bind("box_low_toggle", [])               # finger switches height, keyboard/pad hold their modifier
 	_bind("box_guard", [])                    # independent of the back action released by the touch stick
-	_bind("run", [_key(keys["run"]), _pad(JOY_BUTTON_RIGHT_SHOULDER)])
-	_bind("handbrake", [_key(keys["handbrake"]), _pad(JOY_BUTTON_B)])
-	_bind("horn", [_key(keys["horn"]), _pad(JOY_BUTTON_Y)])
-	_bind("radio", [_key(keys["radio"]), _pad(JOY_BUTTON_DPAD_RIGHT)])
-	_bind("cam_mode", [_key(keys["cam_mode"]), _pad(JOY_BUTTON_DPAD_LEFT), _pad(JOY_BUTTON_RIGHT_STICK)])
-	_bind("map", [_key(keys["map"]), _key(KEY_TAB), _pad(JOY_BUTTON_BACK)])
-	_bind("inventory", [_key(keys["inventory"]), _pad(JOY_BUTTON_Y)])
-	_bind("pause", [_key(keys["pause"]), _key(KEY_ESCAPE), _pad(JOY_BUTTON_START)])
+	_bind("run", [_key(keys["run"]), _pad(JOY_BUTTON_RIGHT_SHOULDER, p1d)])
+	_bind("handbrake", [_key(keys["handbrake"]), _pad(JOY_BUTTON_B, p1d)])
+	_bind("horn", [_key(keys["horn"]), _pad(JOY_BUTTON_Y, p1d)])
+	_bind("radio", [_key(keys["radio"]), _pad(JOY_BUTTON_DPAD_RIGHT, p1d)])
+	_bind("cam_mode", [_key(keys["cam_mode"]), _pad(JOY_BUTTON_DPAD_LEFT, p1d), _pad(JOY_BUTTON_RIGHT_STICK, p1d)])
+	_bind("map", [_key(keys["map"]), _key(KEY_TAB), _pad(JOY_BUTTON_BACK, p1d)])
+	_bind("inventory", [_key(keys["inventory"]), _pad(JOY_BUTTON_Y, p1d)])
+	_bind("pause", [_key(keys["pause"]), _key(KEY_ESCAPE), _pad(JOY_BUTTON_START, p1d)])
 	# --- in menus (fixed) ---
 	# (the stick is not bound to these: it comes as steps, see _stick below)
 	_bind("m_up", [_key(KEY_UP), _key(KEY_W), _pad(JOY_BUTTON_DPAD_UP)])
@@ -285,8 +334,14 @@ func load_keys(saved) -> void:
 				keys[a] = code
 	build()
 
+func look_stick_dev(dev: int) -> Vector2:
+	if dev < 0 or dev >= 90:
+		return Vector2.ZERO
+	var v := Vector2(Input.get_joy_axis(dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(dev, JOY_AXIS_RIGHT_Y))
+	return v if v.length() > 0.2 else Vector2.ZERO
+
 ## the right stick, for looking around (x = right, y = down), with a dead zone
 func look_stick() -> Vector2:
-	var v := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	var v := look_stick_dev(split_p1_pad) if split_mode else Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	v += Touch.look                         # (a finger dragged on the right of a touch screen: touch.gd)
 	return v if v.length() > 0.2 else Vector2.ZERO

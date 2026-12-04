@@ -196,6 +196,34 @@ func where_words(p: Vector2) -> String:
 			return Loc.t(e[2])
 	return ""
 
+## canonical set id for a place inside a set ("" outside)
+func set_id_of(place) -> String:
+	if place == null:
+		return ""
+	for e in SET_WORDS:
+		var owner = G if e[0] == "" else (G.recress if e[0] == "recress" else (G.world.get(e[0]) if G.world != null else null))
+		if owner == null:
+			continue
+		var it = owner.get(e[1])
+		if it != null and (it == place or (it.get("azotea") != null and it.azotea == place)):
+			return String(e[2])
+	return ""
+
+## exterior door position in town for a given set_id (used to show co-op peers who are indoors on the map)
+func door_of_set_id(sid: String, fallback: Vector2) -> Vector2:
+	if sid == "":
+		return fallback
+	for e in SET_WORDS:
+		if String(e[2]) != sid:
+			continue
+		var owner = G if e[0] == "" else (G.recress if e[0] == "recress" else (G.world.get(e[0]) if G.world != null else null))
+		if owner == null:
+			continue
+		var it = owner.get(e[1])
+		if it != null and it.get("door_out") is Vector2:
+			return it.door_out
+	return fallback
+
 ## a name with where they are after it: "Edmundo Monedero (en el banco)"
 func name_where(n) -> String:
 	if n == null:

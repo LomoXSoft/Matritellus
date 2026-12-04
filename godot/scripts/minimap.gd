@@ -22,6 +22,7 @@ var saffron_shops: Array = [] # the saffron sellers, once Tía Paca has told you
 var clothes_shops: Array = [] # the clothes, accessories and shoe shops, once Josefa's Vizum has opened them: [{p, kind}] (tiendas_ropa.gd)
 var race_route := PackedVector2Array() # street race circuit / sprint polyline (xandro.gd)
 var race_cars: Array = []     # street race rival dots: [[Vector2 pos, Color col], ...] (xandro.gd)
+var coop_players: Array = []  # co-op peer dots: [{p, name, color, indoors}, ...] (coop.gd)
 var blink := false
 var missions: Array = []     # selectable missions on the big map: [{id, label, p}, ...]
 var tracked_id := "auto"
@@ -420,6 +421,31 @@ func _draw() -> void:
 			draw_arc(mid, 15.0, 0.0, TAU, 32, Color("2fb84a"), 2.5, true)
 		draw_line(mid - Vector2(cl, 0), mid + Vector2(cl, 0), Color("4a3424"), 2.0)
 		draw_line(mid - Vector2(0, cl), mid + Vector2(0, cl), Color("4a3424"), 2.0)
+	if not coop_players.is_empty():
+		var turn_cp := (spin - PI) if (round and not full) else 0.0
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var cfont: Font = ThemeDB.fallback_font
+		for cp in coop_players:
+			var dp: Vector2 = ((cp["p"] as Vector2) - c) * k
+			if not full:
+				var edge_cp := sz.x / 2.0 - (24.0 if round else 12.0)
+				if dp.length() > edge_cp:
+					dp = dp.normalized() * edge_cp
+			var at_cp := mid + dp.rotated(turn_cp) if not full else dp + mid
+			var pr_cp := 7.5 if full else 6.0
+			draw_circle(at_cp, pr_cp + 2.0, Color("1a1612"))
+			draw_circle(at_cp, pr_cp, cp["color"])
+			if bool(cp.get("indoors", false)):
+				draw_circle(at_cp, pr_cp * 0.45, Color.WHITE)
+			if full:
+				var cnm := String(cp.get("name", ""))
+				if cnm != "":
+					var cnw: float = cfont.get_string_size(cnm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+					var cnpos := at_cp + Vector2(-cnw / 2.0, pr_cp + 15.0)
+					draw_string_outline(cfont, cnpos, cnm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color("f8f2e2"))
+					draw_string(cfont, cnpos, cnm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("2a221c"))
+		if round and not full:
+			draw_set_transform(mid, spin - PI, Vector2.ONE)
 	var pp := (center - c) * k + half
 	var arrow := PackedVector2Array()
 	for v in [Vector2(0, -10), Vector2(7, 8), Vector2(0, 4), Vector2(-7, 8)]:

@@ -161,7 +161,7 @@ func now_h() -> float:
 	return float(G.day_n) * 24.0 + float(G.clock)
 
 func called() -> bool:
-	return G.stats.has("koke")
+	return G.stats.has("koke") or bool(G.get("coop"))
 
 ## the seconds a fare left where they asked puts on the shift's clock, by how many you had left before it
 static func bonus(done_before: int) -> float:
@@ -170,15 +170,17 @@ static func bonus(done_before: int) -> float:
 ## the story run done (a game saved before 28 Nov 2026 with a shift done, koke_done_h, or Xandro's call already counts
 ## it as done)
 func passed() -> bool:
-	return G.stats.has("koke_ok") or G.stats.has("koke_done_h") or bool(G.stats.get("xandro_called", false)) or bool(G.stats.get("xandro_intro", false)) \
+	return bool(G.get("coop")) or G.stats.has("koke_ok") or G.stats.has("koke_done_h") or bool(G.stats.get("xandro_called", false)) or bool(G.stats.get("xandro_intro", false)) \
 		or bool(G.stats.get("xandro_won", false))
 
 ## the run under way is the story mission
 func story() -> bool:
 	return running() and bool(G.side.get("story", false))
 
-## can the day's run be started now? (the story run as often as it takes; after that, once a day)
+## can the day's run be started now? (the story run as often as it takes; after that, once a day; always in Co-op)
 func available() -> bool:
+	if bool(G.get("coop")):
+		return not running()
 	return called() and (not passed() or int(G.stats.get("koke_dia", -1)) != int(G.day_n)) and not running()
 
 func running() -> bool:
@@ -304,7 +306,7 @@ func refuses(c) -> bool:
 	if not called():
 		_bark_koke(Loc.t("koke_mine").pick_random())
 		return true
-	if passed() and int(G.stats.get("koke_dia", -1)) == int(G.day_n):
+	if passed() and int(G.stats.get("koke_dia", -1)) == int(G.day_n) and not bool(G.get("coop")):
 		_bark_koke(Loc.t("koke_tomorrow").pick_random())
 		return true
 	if not G.trabajos._free():
@@ -323,7 +325,7 @@ func entered(c) -> void:
 	if c != car or not available():
 		return
 	var first: bool = not passed()
-	if not first:
+	if not first and not bool(G.get("coop")):
 		G.stats["koke_dia"] = int(G.day_n)       # (the story run is not: until it is passed, as many tries as it takes)
 	G.side = {"id": "trabajo", "kind": "kokas", "stage": "cliente", "t": START, "t0": START, "cash": 0, "fares": 0, "story": first}
 	_was_muted = G.police.muted

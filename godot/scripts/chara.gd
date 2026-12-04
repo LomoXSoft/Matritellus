@@ -3233,3 +3233,94 @@ static func _star_texture() -> ImageTexture:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
 	_star_tex = ImageTexture.create_from_image(img)
 	return _star_tex
+
+# ================= knocked over: shared player physics & animation (NPC-style) =================
+var knock_state := ""            # "" | "fly" | "down"
+var knock_vel := Vector2.ZERO
+var knock_vy := 0.0
+var knock_spin := 0.0
+var knock_t := 0.0
+var knock_cool := 0.0
+
+func is_knocked() -> bool:
+	return knock_state != ""
+
+func knock_launch(vel2: Vector2, vy0: float, spin0: float) -> void:
+	knock_state = "fly"
+	knock_vel = vel2
+	knock_vy = vy0
+	knock_spin = spin0
+	fall_a = 0.0
+	fall_t = 0.0
+	_fall_from = 0.0
+	fall_up = true
+	rub_t = 0.0
+	if vel2.length() > 0.1:
+		h = atan2(-vel2.x, -vel2.y)
+
+func knock_clear() -> void:
+	var was := is_knocked() or fall_t > 0.0 or fall_a != 0.0
+	knock_state = ""
+	knock_vel = Vector2.ZERO
+	knock_vy = 0.0
+	knock_spin = 0.0
+	knock_t = 0.0
+	knock_cool = 0.0
+	y = 0.0
+	if was:
+		stand_up()
+		sync()
+
+func knock_tick(dt: float, on_land := Callable()) -> bool:
+	if knock_cool > 0.0:
+		knock_cool = maxf(0.0, knock_cool - dt)
+	if knock_state == "fly":
+		knock_vy -= 22.0 * dt
+		y += knock_vy * dt
+		fall_a = wrapf(fall_a + knock_spin * dt, -PI, PI)
+		tumble_pose(fall_a)
+		if vis.rotation != Vector3.ZERO:
+			vis.rotation = Vector3.ZERO
+		_hl.position = Vector3(-_hx - 0.12, 1.12, 0.12)
+		_hr.position = Vector3(_hx + 0.12, 1.12, 0.12)
+		if shove(knock_vel * dt):
+			knock_vel *= -0.3
+		if y <= 0.0 and knock_vy < 0.0:
+			y = 0.0
+			var hard := knock_vy < -3.0
+			if on_land.is_valid():
+				on_land.call(p, hard)
+			if hard:
+				knock_vy *= -0.4
+				knock_vel *= 0.55
+				knock_spin *= 0.6
+				Sfx.noise(0.08, -20.0)
+			else:
+				knock_state = "down"
+				fall_t = 0.0
+				_fall_from = wrapf(fall_a, -PI, PI)
+				fall_up = _fall_from < 0.0
+				knock_spin = 0.0
+				knock_t = down_for(fall_up)
+		sync()
+		return true
+	if knock_state == "down":
+		fall_t += dt
+		knock_t -= dt
+		if fall_up and fall_t >= DOWN_LIE + DOWN_ROLL:
+			h = wrapf(h + PI, -PI, PI)
+			rotation.y = h
+			reset_physics_interpolation()
+			fall_up = false
+			fall_t -= DOWN_ROLL
+			_rise_pose(PI / 2.0)
+			inner.reset_physics_interpolation()
+		if fall_pose(fall_t, fall_up, _fall_from):
+			knock_state = ""
+			knock_cool = 0.6
+			rub_t = RUB_FOR
+			sync()
+			return false
+		sync()
+		return true
+	return false

@@ -161,6 +161,8 @@ static func payout(bet: Dictionary) -> int:
 
 ## a match to bet on, now
 func open_now() -> bool:
+	if bool(G.get("coop")):
+		return true
 	return futbol.playing_hour() and now_h() >= float(data().get("next", -1.0))
 
 func givers(free_hands: bool) -> Array:
@@ -222,12 +224,13 @@ func _talk_him() -> void:
 		lines = (Loc.t("cuartos_intro") as Array).duplicate()
 		d["met"] = true
 		G.folk.meet("cuartos")
-	if not futbol.playing_hour():
-		G.say(name, lines + [Loc.t("cuartos_noche").pick_random()], n.voice)
-		return
-	if now_h() < float(d.get("next", -1.0)):
-		G.say(name, lines + [Loc.t("cuartos_manana") % [rival(), maxi(1, ceili(float(d["next"]) - now_h()))]], n.voice)
-		return
+	if not bool(G.get("coop")):
+		if not futbol.playing_hour():
+			G.say(name, lines + [Loc.t("cuartos_noche").pick_random()], n.voice)
+			return
+		if now_h() < float(d.get("next", -1.0)):
+			G.say(name, lines + [Loc.t("cuartos_manana") % [rival(), maxi(1, ceili(float(d["next"]) - now_h()))]], n.voice)
+			return
 	if G.side != null or G.in_mission() or not futbol.on:
 		G.say(name, lines + [Loc.t("cuartos_liao").pick_random()], n.voice)
 		return
@@ -292,7 +295,8 @@ func _bet(team: int, amount: int) -> void:
 	G._refresh_counts()
 	d["bet"] = {"team": team, "amount": amount, "x": x, "win": (team == 0) == home_wins, "rival": r, "goals": goals}
 	d["n"] = int(d.get("n", 0)) + 1
-	d["next"] = now_h() + EVERY_H
+	if not bool(G.get("coop")):
+		d["next"] = now_h() + EVERY_H
 	playing = true
 	Sfx.beep(523.0, 0.06, 1, -16.0)
 	G.say(n.shown_name(), [Loc.t("cuartos_hecho") % [eur(amount), team_name(team), xs(x)], Loc.t("cuartos_secreto").pick_random()], n.voice, func():

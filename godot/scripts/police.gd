@@ -38,7 +38,8 @@ func setup(game_) -> void:
 ## `full`: not halved by a mission under way (a car of theirs stolen: the user, 30 Nov 2026, "robar el coche de los
 ## tricornios pasa a dar 100% de heat level")
 func add_heat(amount: float, full := false) -> void:
-	if muted or game.get("dev_no_heat") or game.get("chavisca"):         # (developer mode, and the Modo Chavisca: no police)
+	var off: bool = game.police_off() if game.has_method("police_off") else bool(game.get("chavisca"))
+	if muted or game.get("dev_no_heat") or off:         # (developer mode, Modo Chavisca, or Co-op with police off)
 		return
 	if not full:
 		amount *= game.heat_scale()              # (half, with a mission under way)

@@ -103,6 +103,9 @@ const SopissGenteS = preload("res://scripts/sopiss_gente.gd")
 const AzafranS = preload("res://scripts/azafran.gd")
 const SemaforosS = preload("res://scripts/semaforos.gd")
 const FumarS = preload("res://scripts/fumar.gd")
+const CoopNetS = preload("res://scripts/coop_net.gd")
+const CoopLocalS = preload("res://scripts/coop_local.gd")
+const CoopUiS = preload("res://scripts/coop_ui.gd")
 
 ## A whole day lasts 48 minutes of play: two minutes an hour. The day of the week moves on at midnight.
 const DAY_SECONDS := 48.0 * 60.0
@@ -184,7 +187,35 @@ var save_prefix := "user://matritellus_save_"     # three slots: ..._1.json, ...
 ## The Modo Chavisca (the user, 23 Nov 2026: "Un modo con sus guardados aparte sin misiones, sin heat level, sin azafrán.
 ## Solo dar vueltas por el pueblo y hablar con los NPCs"): chosen on the main menu, its saves apart (_slot_path).
 var chavisca := false
+var coop := false
+var coop_mgr = null
+var coop_local = null
+var coop_ui = null
+var _coop_editing_char := false
+var _coop_editing_slot := 1
+var _coop_char_slot := 2
+var _coop_after_char := ""
 var _home_pavement := Vector2.ZERO      # (where a Modo Chavisca game puts you: in front of your door)
+
+func police_off() -> bool:
+	if coop and coop_mgr != null:
+		return not bool(coop_mgr.cfg.get("police", false))
+	return chavisca
+
+func _coop_knocked(vel2: Vector2, vy0 := 3.4, spin0 := 6.5, kind := "bat") -> void:
+	if in_car != null or player == null or player.is_knocked() or player.knock_cool > 0.0:
+		return
+	player.knock_launch(vel2, vy0, spin0)
+	if hud != null:
+		hud.toast(Loc.t("coop_ouch"), 2.0)
+	if kind == "car":
+		Sfx.noise(0.15, -14.0)
+		Sfx.beep(500.0, 0.25, 2, -12.0, 500.0)
+		shake = maxf(shake, 0.35)
+	else:
+		Sfx.beep(140.0, 0.14, 2, -6.0, -70.0)
+		Sfx.noise(0.12, -9.0)
+		shake = maxf(shake, 0.25)
 var clock := 9.0                # the hour of the day, 0..24
 var weekday := 0                # 0 = Monday … 6 = Sunday
 var unlocked := {}              # minigames you can play from the log: {"box": levels open}
@@ -885,6 +916,8 @@ func apply_graphics() -> void:
 		luz_fx._was_on = true                     # (the fog and the glow set afresh either way)
 		luz_fx.set_level(lv)
 		_apply_sky()
+	if coop_local != null and coop_local.active:
+		coop_local.sync_viewport_settings()
 
 ## Dynamic resolution (the user, 14 November 2026): once a second, if the frames are falling short of what they
 ## should be (the cap, or the screen's own rate with vsync, or 60), the 3D is drawn a step smaller; with room to
@@ -974,6 +1007,15 @@ func _boot_rest() -> void:
 	set_time(9.0)
 	menu = MenuS.new()
 	hud.root.add_child(menu)
+	coop_mgr = CoopNetS.new()
+	add_child(coop_mgr)
+	coop_mgr.setup(self)
+	coop_local = CoopLocalS.new()
+	add_child(coop_local)
+	coop_local.setup(self)
+	coop_ui = CoopUiS.new()
+	hud.root.add_child(coop_ui)
+	coop_ui.setup(self)
 	inventario = InventarioS.new()
 	hud.root.add_child(inventario)
 	inventario.setup(self)
@@ -1006,6 +1048,8 @@ func _boot_done() -> void:
 		return
 	if testing:
 		save_prefix = "user://selftest_save_"         # never touch the real saves
+		if coop_mgr != null:
+			coop_mgr.ephemeral_profile = true
 		phase = "title"
 		menu.open("main")
 		add_child(load("res://scripts/selftest.gd").new())
@@ -1330,6 +1374,13 @@ func _setup_lights() -> void:
 
 ## time goes by: two minutes an hour
 func _advance_clock(dt: float) -> void:
+	if coop and coop_mgr != null and int(coop_mgr.cfg.get("clock_speed", 1)) == 0:
+		_sky_t -= dt
+		if _sky_t <= 0.0:
+			_sky_t = 0.25
+			_apply_sky()
+			hud.obj_tag.text = _tag()
+		return
 	if saffron_day >= 0 and day_n != saffron_day:
 		_spread_saffron()                        # (a new day: the streets' saffron somewhere else)
 	clock += dt * 24.0 / DAY_SECONDS
@@ -2511,7 +2562,7 @@ func _set_lang(to: String) -> void:
 	Settings.apply()
 	Settings.save()
 	if si >= 0 and si < steps.size() and steps[si].has("obj") and phase != "title":
-		hud.set_objective(_tag(), Loc.t("obj_chavisca" if chavisca else steps[si]["obj"]))
+		hud.set_objective(_tag(), _coop_obj_text() if coop else Loc.t("obj_chavisca" if chavisca else steps[si]["obj"]))
 		_refresh_counts()
 
 ## the next (or previous) way of scaling the 3D up, of those there are here
@@ -2550,6 +2601,7 @@ func _menu_page(id: String) -> Dictionary:
 					items.append({"text": Loc.t("menu_update") % actualiza.latest, "do": _goto.bind("update")})
 			items.append({"text": Loc.t("menu_story"), "do": _open_mode.bind(false)})
 			items.append({"text": Loc.t("menu_chavisca"), "do": _open_mode.bind(true)})
+			items.append({"text": Loc.t("menu_coop"), "do": _goto.bind("coop")})
 			items.append({"text": Loc.t("m_settings"), "do": _open_settings.bind("main")})
 			items.append({"text": Loc.t("m_howto"), "do": _goto.bind("howto")})
 			items.append({"text": Loc.t("m_credits"), "do": _goto.bind("credits")})
@@ -2753,6 +2805,31 @@ func _menu_page(id: String) -> Dictionary:
 			return {"title": Loc.t("m_minigames").to_upper(), "items": items, "back": "pause", "foot": Loc.t("m_foot")}
 		"pause":
 			items.append({"text": Loc.t("m_resume"), "do": _close_pause})
+			if coop:
+				var is_split: bool = coop_local != null and coop_local.active
+				items.append({"text": Loc.t("m_minigames"), "do": _goto.bind("minijuegos")})
+				if not is_split:
+					var p_cnt: int = 1 + (coop_mgr.peers.size() if coop_mgr != null else 0)
+					items.append({"text": Loc.t("coop_players_btn") % [p_cnt, CoopNetS.MAX_PEERS], "do": _goto.bind("coop_players")})
+					items.append({"text": Loc.t("coop_chat_btn"), "do": _goto.bind("coop_chat")})
+				items.append({"text": Loc.t("coop_cfg_btn"), "do": _goto.bind("coop_cfg")})
+				if comunidad.has_agenda():
+					items.append({"text": Loc.t("m_comunidad"), "do": _goto.bind("com_folk")})
+				items.append({"text": Loc.t("m_settings"), "do": _open_settings.bind("pause")})
+				if Settings.data.get("dev", false):
+					items.append({"text": Loc.t("m_dev"), "do": _goto.bind("dev")})
+				if rescate != null and rescate.can():
+					items.append({"text": Loc.t("m_stuck"), "do": _stuck})
+				items.append({"text": Loc.t("m_bug"), "do": report_bug})
+				items.append({"text": Loc.t("coop_leave"), "do": _goto.bind("quit_confirm")})
+				var csub := ""
+				if is_split:
+					csub = Loc.t("coop_split_badge")
+				elif coop_mgr != null:
+					csub = "%s: %s" % [Loc.t("coop_room_code"), coop_mgr.room_code if coop_mgr.room_code != "" else Loc.t("coop_offline")]
+				if _bug_note != "":
+					csub = _bug_note if csub == "" else (csub + "  ·  " + _bug_note)
+				return {"title": Loc.t("m_pause"), "sub": csub, "items": items, "back": _close_pause, "foot": Loc.t("m_foot")}
 			if chavisca:                         # (no Agenda in the Modo Chavisca: its minigames, on a page of their own)
 				items.append({"text": Loc.t("m_minigames"), "do": _goto.bind("minijuegos")})
 			else:
@@ -2768,6 +2845,171 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("m_bug"), "do": report_bug})
 			items.append({"text": Loc.t("m_quit"), "do": _goto.bind("quit_confirm")})
 			return {"title": Loc.t("m_pause"), "sub": _bug_note, "items": items, "back": _close_pause, "foot": Loc.t("m_foot")}
+		"coop":
+			var csub := "%s: %s" % [Loc.t("coop_you"), coop_mgr.profile_name]
+			if coop_mgr.status == "connecting":
+				csub = Loc.t("coop_connecting")
+			elif coop_mgr.status == "error" and coop_mgr.status_msg != "":
+				csub = coop_mgr.status_msg
+			items.append({"text": Loc.t("coop_create_btn"), "do": _coop_enter_create})
+			items.append({"text": Loc.t("coop_join_btn"), "do": _coop_enter_join})
+			items.append({"text": Loc.t("coop_split_btn"), "do": _goto.bind("coop_split")})
+			items.append({"text": Loc.t("coop_char_btn") % coop_mgr.profile_name, "do": _goto.bind("coop_char")})
+			items.append({"text": Loc.t("m_settings"), "do": _goto.bind("coop_settings")})
+			items.append(back)
+			return {"title": Loc.t("menu_coop_t"), "sub": csub, "items": items, "back": "main", "foot": Loc.t("m_foot")}
+		"coop_split":
+			var sp_n: int = coop_mgr.split_players
+			if OS.get_name() == "Android":
+				items.append(_plain(Loc.t("coop_split_android_warn"), 16))
+			items.append({"text": Loc.t("coop_split_start") % sp_n, "do": _coop_start_split})
+			items.append({"text": Loc.t("coop_split_count") % sp_n, "do": func():
+				coop_mgr.split_players = 2 if coop_mgr.split_players >= 4 else (coop_mgr.split_players + 1)
+				coop_mgr.save_profile()
+				menu.rebuild()})
+			items.append({"text": Loc.t("coop_p1_char_btn") % coop_mgr.profile_name, "do": _goto.bind("coop_char")})
+			for s in range(2, sp_n + 1):
+				var lbl: String = (Loc.t("coop_p2_char_btn") % coop_mgr.local_name(2)) if s == 2 else (Loc.t("coop_px_char_btn") % [s, coop_mgr.local_name(s)])
+				items.append({"text": lbl, "do": (func(slot_i: int):
+					_coop_char_slot = slot_i
+					_goto("coop_char_p2" if slot_i == 2 else "coop_char_local")).bind(s)})
+			items.append({"text": Loc.t("coop_cfg_btn"), "do": _goto.bind("coop_cfg")})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("coop")})
+			var sp_sub: String = coop_local.devices_summary(sp_n) if coop_local != null else ""
+			return {"title": Loc.t("coop_split_t"), "sub": sp_sub, "items": items, "back": "coop", "foot": Loc.t("m_foot")}
+		"coop_host":
+			var hsub: String = Loc.t("coop_create_sub")
+			if coop_mgr.status == "connecting":
+				hsub = Loc.t("coop_connecting")
+			elif coop_mgr.status == "error" and coop_mgr.status_msg != "":
+				hsub = coop_mgr.status_msg
+			items.append({"text": Loc.t("coop_host_relay"), "do": _coop_host_relay})
+			items.append({"text": Loc.t("coop_host_lan"), "do": _coop_host_lan})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("coop")})
+			return {"title": Loc.t("coop_create_t"), "sub": hsub, "items": items, "back": "coop", "foot": Loc.t("m_foot")}
+		"coop_join":
+			var jsub: String = Loc.t("coop_join_sub")
+			if coop_mgr.status == "connecting":
+				jsub = Loc.t("coop_connecting")
+			elif coop_mgr.status == "error" and coop_mgr.status_msg != "":
+				jsub = coop_mgr.status_msg
+			items.append({"text": Loc.t("coop_join_code"), "do": _coop_join_code})
+			items.append({"text": Loc.t("coop_join_lan"), "do": func():
+				coop_mgr.start_lan_scan()
+				_goto("coop_lan")})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("coop")})
+			return {"title": Loc.t("coop_join_t"), "sub": jsub, "items": items, "back": "coop", "foot": Loc.t("m_foot")}
+		"coop_lan":
+			var found: Array = coop_mgr.scan_lan_rooms()
+			if found.is_empty():
+				items.append(_plain(Loc.t("coop_lan_none"), 18))
+			else:
+				for rm in found:
+					var lbl := "%s (%s · %d/%d)" % [rm["name"], rm["addr"], rm["players"], rm["max"]]
+					items.append({"text": lbl, "do": _coop_join_direct.bind(rm["addr"])})
+			items.append({"text": Loc.t("coop_refresh"), "do": func(): menu.rebuild()})
+			items.append({"text": Loc.t("coop_direct_ip"), "do": _coop_join_ip_prompt})
+			items.append({"text": Loc.t("m_back"), "do": func():
+				coop_mgr.stop_lan_scan()
+				_goto("coop_join")})
+			var lan_sub: String = Loc.t("coop_lan_sub")
+			if coop_mgr.status == "connecting":
+				lan_sub = Loc.t("coop_connecting")
+			elif coop_mgr.status == "error" and coop_mgr.status_msg != "":
+				lan_sub = coop_mgr.status_msg
+			return {"title": Loc.t("coop_join_lan").to_upper(), "sub": lan_sub, "items": items, "back": func():
+				coop_mgr.stop_lan_scan()
+				_goto("coop_join"), "foot": Loc.t("m_foot")}
+		"coop_char":
+			items.append({"text": Loc.t("coop_char_edit"), "do": func():
+				_coop_after_char = "coop"
+				_coop_edit_character(1)})
+			var imports: Array = coop_mgr.import_slots()
+			for imp in imports:
+				items.append({"text": Loc.t("coop_char_import") % imp["label"], "do": _coop_import_char.bind(imp, 1)})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("coop")})
+			return {"title": Loc.t("coop_char_t"), "sub": "%s: %s" % [Loc.t("coop_you"), coop_mgr.profile_name], "items": items, "back": "coop", "foot": Loc.t("m_foot")}
+		"coop_char_p2", "coop_char_local":
+			if id == "coop_char_p2":
+				_coop_char_slot = 2
+			var edit_slot: int = clampi(_coop_char_slot, 2, 4)
+			items.append({"text": Loc.t("coop_char_edit"), "do": func():
+				_coop_after_char = "coop_split"
+				_coop_edit_character(edit_slot)})
+			var imports2: Array = coop_mgr.import_slots()
+			for imp2 in imports2:
+				items.append({"text": Loc.t("coop_char_import") % imp2["label"], "do": _coop_import_char.bind(imp2, edit_slot)})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("coop_split")})
+			var c_title: String = Loc.t("coop_char_p2_t") if edit_slot == 2 else (Loc.t("coop_char_px_t") % edit_slot)
+			return {"title": c_title, "sub": "%s: %s" % [Loc.t("coop_you"), coop_mgr.local_name(edit_slot)], "items": items, "back": "coop_split", "foot": Loc.t("m_foot")}
+		"coop_settings":
+			items.append({"text": Loc.t("coop_cfg_btn"), "do": _goto.bind("coop_cfg")})
+			items.append({"text": Loc.t("coop_relay_btn"), "do": _coop_edit_relay})
+			items.append({"text": Loc.t("coop_relay_reset_btn"), "do": _coop_reset_relay})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("coop")})
+			return {"title": Loc.t("coop_settings_t"), "sub": "Relay: %s" % coop_mgr.relay_url, "items": items, "back": "coop", "foot": Loc.t("m_foot")}
+		"coop_cfg":
+			var can_edit: bool = (not coop) or (coop_local != null and coop_local.active) or (coop_mgr != null and coop_mgr.is_host)
+			var c: Dictionary = coop_mgr.cfg
+			var hr_vals := [9.5, 13.0, 17.5, 22.5]
+			var hr_names := ["coop_hr_0", "coop_hr_1", "coop_hr_2", "coop_hr_3"]
+			var cur_hr := 0
+			var best_hd := INF
+			for hi in range(hr_vals.size()):
+				var d := absf(float(c.get("hour", 10.0)) - float(hr_vals[hi]))
+				if d < best_hd:
+					best_hd = d
+					cur_hr = hi
+			if can_edit:
+				items.append({"text": Loc.t("coop_cfg_police"), "value": Loc.t("s_on" if bool(c.get("police", false)) else "s_off"),
+					"left": func(): _coop_toggle_cfg("police"), "right": func(): _coop_toggle_cfg("police")})
+				items.append({"text": Loc.t("coop_cfg_ff"), "value": Loc.t("s_on" if bool(c.get("friendly_fire", true)) else "s_off"),
+					"left": func(): _coop_toggle_cfg("friendly_fire"), "right": func(): _coop_toggle_cfg("friendly_fire")})
+				items.append({"text": Loc.t("coop_cfg_clock"), "value": Loc.t("coop_clk_run" if int(c.get("clock_speed", 1)) == 1 else "coop_clk_stop"),
+					"left": func(): _coop_cycle_clock(), "right": func(): _coop_cycle_clock()})
+				items.append({"text": Loc.t("coop_cfg_hour"), "value": Loc.t(hr_names[cur_hr]),
+					"left": func(): _coop_cycle_hour(hr_vals, -1), "right": func(): _coop_cycle_hour(hr_vals, 1)})
+				items.append({"text": Loc.t("coop_cfg_rain"), "value": Loc.t("s_on" if bool(c.get("rain", false)) else "s_off"),
+					"left": func(): _coop_toggle_cfg("rain"), "right": func(): _coop_toggle_cfg("rain")})
+				items.append({"text": Loc.t("coop_cfg_house"), "value": "%d / 5" % int(c.get("casa_estado", 5)),
+					"left": func(): _coop_cycle_house(-1), "right": func(): _coop_cycle_house(1)})
+				items.append({"text": Loc.t("coop_cfg_money"), "value": Loc.t("s_on" if bool(c.get("free_money", true)) else "s_off"),
+					"left": func(): _coop_toggle_cfg("free_money"), "right": func(): _coop_toggle_cfg("free_money")})
+			else:
+				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_police"), Loc.t("s_on" if bool(c.get("police", false)) else "s_off")], 20))
+				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_ff"), Loc.t("s_on" if bool(c.get("friendly_fire", true)) else "s_off")], 20))
+				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_clock"), Loc.t("coop_clk_run" if int(c.get("clock_speed", 1)) == 1 else "coop_clk_stop")], 20))
+				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_hour"), Loc.t(hr_names[cur_hr])], 20))
+				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_rain"), Loc.t("s_on" if bool(c.get("rain", false)) else "s_off")], 20))
+				items.append(_plain("%s: %d / 5" % [Loc.t("coop_cfg_house"), int(c.get("casa_estado", 5))], 20))
+				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_money"), Loc.t("s_on" if bool(c.get("free_money", true)) else "s_off")], 20))
+			var cfg_back := "pause" if coop else "coop_settings"
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind(cfg_back)})
+			return {"title": Loc.t("coop_cfg_t"), "sub": Loc.t("coop_cfg_host_only" if not can_edit else "coop_cfg_sub"), "items": items, "back": cfg_back, "foot": Loc.t("m_foot")}
+		"coop_players":
+			items.append(_plain("%s (%s)" % [coop_mgr.profile_name, Loc.t("coop_you")], 20))
+			if coop_mgr.peers.is_empty():
+				items.append(_plain(Loc.t("coop_no_peers"), 17))
+			else:
+				for pid in coop_mgr.peers:
+					var pd: Dictionary = coop_mgr.peers[pid]
+					var where_lbl := ""
+					var pset := String(pd.get("set", ""))
+					if pset != "":
+						where_lbl = " (" + Loc.t(pset) + ")"
+					items.append({"text": "%s%s — %s" % [pd["name"], where_lbl, Loc.t("coop_track_peer")], "do": func():
+						select_mission("coop:" + str(pid), false)
+						_close_pause()})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
+			return {"title": Loc.t("coop_players_t"), "sub": "%s: %s" % [Loc.t("coop_room_code"), coop_mgr.room_code], "items": items, "back": "pause", "foot": Loc.t("m_foot")}
+		"coop_chat":
+			for ck in CoopNetS.CHAT_KEYS:
+				var line := String(Loc.t(ck))
+				items.append({"text": line, "do": func():
+					coop_mgr.send_chat(line)
+					_close_pause()})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
+			return {"title": Loc.t("coop_chat_t"), "items": items, "back": "pause", "foot": Loc.t("m_foot")}
 		"quit_confirm":                          # (going on first, the main menu next, quitting last: the user, 28 Nov 2026, "Volver al menú principal cierra el juego" -- the rows overlap, and the one over it was "Salir del juego")
 			items.append({"text": Loc.t("m_quit_stay"), "do": _goto.bind("pause")})
 			items.append({"text": Loc.t("m_quit_menu"), "do": _quit_to_menu})
@@ -2782,6 +3024,159 @@ func _open_mode(free: bool) -> void:
 
 func _mode_page() -> String:
 	return "chavisca" if chavisca else "story"
+
+func _coop_toggle_cfg(key: String) -> void:
+	var nc: Dictionary = coop_mgr.cfg.duplicate()
+	nc[key] = not bool(nc.get(key, false))
+	coop_mgr.apply_cfg(nc, true)
+
+func _coop_cycle_clock() -> void:
+	var nc: Dictionary = coop_mgr.cfg.duplicate()
+	nc["clock_speed"] = 0 if int(nc.get("clock_speed", 1)) == 1 else 1
+	coop_mgr.apply_cfg(nc, true)
+
+func _coop_cycle_hour(vals: Array, step: int) -> void:
+	var cur := float(coop_mgr.cfg.get("hour", 10.0))
+	var best := 0
+	var bd := INF
+	for i in range(vals.size()):
+		var d := absf(cur - float(vals[i]))
+		if d < bd:
+			bd = d
+			best = i
+	var nxt: float = float(vals[posmod(best + step, vals.size())])
+	coop_mgr.apply_hour_now(nxt)
+
+func _coop_cycle_house(step: int) -> void:
+	var nc: Dictionary = coop_mgr.cfg.duplicate()
+	nc["casa_estado"] = clampi(int(nc.get("casa_estado", 5)) + step, 0, 5)
+	coop_mgr.apply_cfg(nc, true)
+
+func _coop_enter_create() -> void:
+	if not coop_mgr.profile_customized:
+		_coop_after_char = "coop_host"
+		_coop_edit_character()
+		return
+	_goto("coop_host")
+
+func _coop_enter_join() -> void:
+	if not coop_mgr.profile_customized:
+		_coop_after_char = "coop_join"
+		_coop_edit_character()
+		return
+	_goto("coop_join")
+
+func _coop_host_relay() -> void:
+	coop_mgr.host_relay(coop_mgr.relay_url, _coop_start_world)
+	menu.rebuild()
+
+func _coop_host_lan() -> void:
+	var p: int = coop_mgr.host_direct(CoopNetS.DEFAULT_PORT, _coop_start_world)
+	if p < 0:
+		menu.rebuild()
+
+func _coop_join_code() -> void:
+	coop_ui.open(Loc.t("coop_join_t"), Loc.t("coop_code_hint"), coop_mgr.last_code, 8, true, func(code: String):
+		if code == "":
+			return
+		coop_mgr.join_relay(coop_mgr.relay_url, code, _coop_start_world)
+		menu.rebuild())
+
+func _coop_join_direct(addr: String) -> void:
+	coop_mgr.stop_lan_scan()
+	coop_mgr.join_direct(addr, _coop_start_world)
+	menu.rebuild()
+
+func _coop_join_ip_prompt() -> void:
+	coop_ui.open(Loc.t("coop_direct_ip"), Loc.t("coop_ip_hint"), coop_mgr.direct_ip, 64, false, func(addr: String):
+		if addr == "":
+			return
+		_coop_join_direct(addr))
+
+func _coop_edit_relay() -> void:
+	coop_ui.open(Loc.t("coop_relay_btn"), Loc.t("coop_relay_hint"), coop_mgr.relay_url, 128, false, func(url: String):
+		if url.strip_edges() == "":
+			_coop_reset_relay()
+			return
+		coop_mgr.relay_url = CoopNetS._normalize_ws_url(url)
+		coop_mgr.save_profile()
+		menu.rebuild())
+
+func _coop_reset_relay() -> void:
+	coop_mgr.relay_url = CoopNetS.DEFAULT_RELAY_URL
+	coop_mgr.save_profile()
+	if hud != null:
+		hud.toast(Loc.t("coop_relay_reset_ok"), 2.5, true)
+	menu.rebuild()
+
+func _coop_start_split() -> void:
+	if not coop_mgr.profile_customized:
+		_coop_after_char = "coop_split"
+		_coop_edit_character(1)
+		return
+	coop_mgr.disconnect_net()
+	coop_mgr.is_host = true
+	_coop_start_world()
+	if coop_local != null:
+		coop_local.start(coop_mgr.split_players)
+	hud.set_objective(_tag(), _coop_obj_text())
+
+func _coop_edit_character(slot := 1) -> void:
+	_coop_editing_char = true
+	_coop_editing_slot = slot
+	menu.close()
+	hud.ov_logo.visible = false
+	hud.hide_overlay()
+	hud.fade.modulate.a = 0.0
+	look_sel = coop_mgr.local_look_sel(slot)
+	_apply_look()
+	_start_creator()
+
+func _coop_import_char(slot_info: Dictionary, slot := 1) -> void:
+	var nm := String(slot_info["name"]).substr(0, 16)
+	var lk: Array = (slot_info["look"] as Array).duplicate()
+	coop_mgr.set_local_profile(slot, nm, lk)
+	hud.toast(Loc.t("coop_char_imported") % coop_mgr.local_name(slot), 3.0, true)
+	menu.open("coop_split" if slot >= 2 else "coop")
+
+func _coop_obj_text() -> String:
+	if coop_local != null and coop_local.active:
+		return "%s\n%s" % [(Loc.t("coop_split_badge") % coop_local.player_count), Loc.t("obj_coop_mode")]
+	if coop_mgr != null and coop_mgr.room_code != "":
+		return "%s: %s\n%s" % [Loc.t("coop_room_code"), coop_mgr.room_code, Loc.t("obj_coop_mode")]
+	return Loc.t("obj_coop_mode")
+
+func _coop_start_world() -> void:
+	coop = true
+	chavisca = true
+	coop_mgr.active = true
+	menu.close()
+	hud.ov_logo.visible = false
+	hud.hide_overlay()
+	weekday = 0
+	unlocked = {}
+	stats = {}
+	stats["nombre"] = coop_mgr.profile_name
+	look_sel = coop_mgr.profile_look_sel.duplicate()
+	_apply_look()
+	padron.plaque()
+	stats["armario"] = Creator.wardrobe_from(look_sel)
+	day_n = 0
+	folk.reset()
+	comunidad.fresh(false)
+	recalls = []
+	comida.reset()
+	set_time(float(coop_mgr.cfg.get("hour", 10.0)))
+	start_game(_idx("tbc"))
+	coop_mgr.register_cars()
+	coop_mgr.apply_cfg(coop_mgr.cfg, false)
+	coop_mgr.ensure_peer_avatars()
+	if coop_mgr.is_host:
+		coop_mgr.send_env(true)
+	if coop_mgr.room_code != "":
+		hud.toast(Loc.t("coop_room_ready") % coop_mgr.room_code, 5.0)
+	else:
+		hud.toast(Loc.t("coop_room_joined"), 4.0)
 
 func _menu_new() -> void:
 	for i in range(3):
@@ -2844,6 +3239,15 @@ func _guide_target():
 			guide_door = rn != nb.p
 			return rn
 		track_pick = "auto"
+	if track_pick.begins_with("coop:") and coop and coop_mgr != null:
+		var cpid := int(track_pick.substr(5))
+		if coop_mgr.peers.has(cpid):
+			var pd: Dictionary = coop_mgr.peers[cpid]
+			var pset := String(pd.get("set", ""))
+			var cp: Vector2 = pd["p"] if pset == coop_mgr.my_set_id() else coop_mgr.set_pos_of(pset, pd["p"])
+			guide_door = pset != "" and pset != coop_mgr.my_set_id()
+			return cp
+		track_pick = "auto"
 	var r = _reach(target)
 	guide_door = target != null and r != target
 	return r
@@ -2872,6 +3276,12 @@ func _map_missions() -> Array:
 			out.append({"id": "giver:" + n.id, "label": n.shown_name(), "p": np})
 	if map_pin != null:
 		out.append({"id": "pin", "label": Loc.t("map_pin"), "p": map_pin})
+	if coop and coop_mgr != null:
+		for pid in coop_mgr.peers:
+			var pd: Dictionary = coop_mgr.peers[pid]
+			var pset := String(pd.get("set", ""))
+			var cp: Vector2 = pd["p"] if pset == coop_mgr.my_set_id() else coop_mgr.set_pos_of(pset, pd["p"])
+			out.append({"id": "coop:" + str(pid), "label": String(pd["name"]), "p": cp})
 	out.append({"id": "pin_here", "label": Loc.t("map_pin_here"), "p": null})
 	return out
 
@@ -2999,13 +3409,14 @@ func _set_map(open: bool) -> void:
 	if open:                                     # (the shops' marks at once: the map's tick may not run while it is open)
 		hud.bigmap.saffron_shops = azafran.marks() if azafran != null else []
 		hud.bigmap.clothes_shops = tiendas_ropa.marks() if tiendas_ropa != null else []
-	_hold_world(open)
+	if not coop:
+		_hold_world(open)
 	if open:
 		_map_mouse_was = Input.mouse_mode
 		if not Touch.on:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		var mm = hud.bigmap
-		for key in ["center", "heading", "target", "cars", "cops", "repairs", "ramps", "givers", "blink", "spray", "race_route", "race_cars"]:
+		for key in ["center", "heading", "target", "cars", "cops", "repairs", "ramps", "givers", "blink", "spray", "race_route", "race_cars", "coop_players"]:
 			mm.set(key, hud.minimap.get(key))
 		mm.target = _guide_target()
 		mm.target_door = guide_door
@@ -3451,14 +3862,16 @@ func _open_pause() -> void:
 	if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":      # phone (it could not be reached there) nor headless
 		_pause_shot = get_viewport().get_texture().get_image()
 	paused = true
-	_hold_world(true)
+	if not coop:
+		_hold_world(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	menu.open("pause")
 
 func _close_pause() -> void:
 	paused = false
 	_pause_shot = null
-	_hold_world(false)
+	if not coop:
+		_hold_world(false)
 	menu.close()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -3522,6 +3935,14 @@ func _leave_game() -> void:
 	paused = false
 	_pause_shot = null
 	_bug_note = ""
+	if coop_local != null and coop_local.active:
+		coop_local.stop()
+	if player != null:
+		player.knock_clear()
+	if coop_mgr != null and coop_mgr.active:
+		coop_mgr.leave_room()
+	coop = false
+	chavisca = false
 	_hold_world(false)
 	menu.close()
 	hud.fade.modulate.a = 1.0
@@ -3659,6 +4080,8 @@ func _saved_step(d: Dictionary) -> int:
 
 ## writes the current slot; step is where a Continue would pick up (the start of a mission)
 func _save(step: int) -> void:
+	if coop:
+		return
 	save_si = step
 	var data := {"day_n": day_n, "folk": folk.data, "weekday": weekday, "clock": clock, "unlocked": unlocked, "stats": stats, "si": step, "look": look_sel, "money": money, "saffron": saffron, "bumped": bumped, "retries": retries,
 		"delivered": delivered, "delivery_time": delivery_time, "meals": [comida.day, comida.meals], "pc": pc, "chavisca": chavisca}
@@ -3747,10 +4170,13 @@ func set_rain(on: bool, for_seconds := 240.0) -> void:
 ## A shower now and then: one time in four that the weather thinks again, for two to five minutes. While it rains
 ## the drops come down round the camera and the steel bridge of the Arroyuelo Medio is let down across the street.
 func _weather_tick(dt: float) -> void:
-	_rain_left -= dt
-	if _rain_left <= 0.0:
-		raining = false                          # (no showers of its own for now: the user asked for the rain to be taken out. set_rain still makes it rain)
-		_rain_left = randf_range(120.0, 300.0)
+	if coop and coop_mgr != null:
+		raining = bool(coop_mgr.cfg.get("rain", raining))
+	else:
+		_rain_left -= dt
+		if _rain_left <= 0.0:
+			raining = false                          # (no showers of its own for now: the user asked for the rain to be taken out. set_rain still makes it rain)
+			_rain_left = randf_range(120.0, 300.0)
 	rain = move_toward(rain, 1.0 if raining else 0.0, dt / 5.0)
 	if _rain_fx == null:
 		_rain_fx = CPUParticles3D.new()
@@ -3938,6 +4364,17 @@ func _finish_creator() -> void:
 	_hide_easel()
 	money = 0; saffron = 0; bumped = 0; retries = 0; pc = 0
 	padron.open(func():                          # (the town hall puts you on its roll first: your name. padron.gd)
+		if _coop_editing_char:
+			_coop_editing_char = false
+			var slot := _coop_editing_slot
+			_coop_editing_slot = 1
+			var next_page := _coop_after_char if _coop_after_char != "" else ("coop_split" if slot >= 2 else "coop")
+			_coop_after_char = ""
+			coop_mgr.set_local_profile(slot, String(stats.get("nombre", coop_mgr.local_name(slot))).substr(0, 16), look_sel.duplicate())
+			_leave_game()
+			_after_intro()
+			menu.open(next_page)
+			return
 		if chavisca:
 			_start_chavisca_flyover()
 			return
@@ -3949,12 +4386,18 @@ func _finish_creator() -> void:
 ## chess mission done
 func _chavisca_unlock() -> void:
 	for mg in Missions.MINIGAMES:
-		if int(unlocked.get(mg, 0)) < 1 and not Missions.MINIGAMES[mg].get("run", false):      # (Koke's taxi: he never rings here)
+		if int(unlocked.get(mg, 0)) < 1 and (coop or not Missions.MINIGAMES[mg].get("run", false)):      # (Koke's taxi: open in Co-op, never rings in Golismeo)
 			unlocked[mg] = 1
 	if String((stats.get("recress", {}) as Dictionary).get("stage", "")) != "hecho":
 		stats["recress"] = {"stage": "hecho", "posters": []}
 	if not stats.has("ajedrez"):
 		stats["ajedrez"] = day_n
+	if coop:
+		stats["koke_ok"] = true
+		stats["xandro_won"] = true
+		stats["vizum"] = true
+		if coop_mgr != null and bool(coop_mgr.cfg.get("free_money", true)):
+			money = maxi(money, 9999)
 
 ## The Modo Chavisca's opening (the user, 23 Nov 2026: "una nueva cinemática introductoria para el modo Chavisca. Que
 ## hable de que hoy parece un día tranquilo. De que deberías ir a tomar el fresco, hablar con los vecinos. Que se
@@ -4285,7 +4728,7 @@ func clock_text() -> String:
 
 func start_game(from_step := 0) -> void:
 	hud.ov_logo.visible = false
-	hud.bare = chavisca                          # (no calendar, slate or minimap in the Modo Chavisca)
+	hud.bare = chavisca and not coop             # (no calendar, slate or minimap in the Modo Chavisca; Co-op keeps minimap & clock)
 	if chavisca:
 		_chavisca_unlock()
 	if not _tags_done:
@@ -4386,7 +4829,7 @@ func begin_step(i: int) -> void:
 	if s.has("card") and not _is_offer(s):       # (a mission that is offered shows its card when you take it: _accept)
 		hud.show_card(Loc.t(s["card"]), "")          # (the day is on the calendar leaf in the corner, and nowhere else)
 	if s.has("obj"):
-		hud.set_objective(_tag(), Loc.t("obj_chavisca" if chavisca else s["obj"]))
+		hud.set_objective(_tag(), _coop_obj_text() if coop else Loc.t("obj_chavisca" if chavisca else s["obj"]))
 	match s["type"]:
 		"talk":
 			target_npc = named[s["npc"]]
@@ -5337,6 +5780,8 @@ func _minigame_items() -> Array:
 		items.append(_plain(Loc.t("log_best") % [int(stats.get(mg + "_wins", 0)), int(stats.get(mg + "_fights", 0)), int(stats.get(mg + "_best", 0))], 15))
 		if not chavisca:
 			items.append(_plain(Loc.t("log_opened") % Loc.t(info["unlock"]), 13))
+	if coop and xandro != null:
+		items.append({"text": Loc.t("xandro_coop_menu"), "do": _play_minigame.bind("xandro", 0), "size": 19})
 	return items
 
 ## the missions' register (registro.gd, data/misiones.json): where each mission stands, for the Agenda
@@ -5491,11 +5936,17 @@ func _play_minigame(id: String, _level: int) -> void:
 	if paused:
 		_close_pause()
 	menu.close()
-	if not (id in ["box", "jamon", "ajedrez", "kokas", "apuestas"]) or dlg != null or not (phase == "play" or phase == "free" or phase == "talking") or steps[si]["type"] == "deliver" or in_mission() or side != null \
+	if not (id in ["box", "jamon", "ajedrez", "kokas", "apuestas", "xandro"]) or dlg != null or not (phase == "play" or phase == "free" or phase == "talking") or steps[si]["type"] == "deliver" or in_mission() or side != null \
 			or motin.busy() or comida.faint != null:
 		hud.toast(Loc.t("log_not_now"), 3.0)
 		if phase == "talking":
 			phase = "play"
+		return
+	if id == "xandro":
+		if phase == "talking":
+			phase = "play" if steps[si]["type"] != "tbc" else "free"
+		if xandro != null:
+			xandro.open_coop_menu()
 		return
 	if id == "apuestas":                         # (El Cuartos: where he is, and the arrow to him if there is a match to bet on)
 		if phase == "talking":
@@ -6097,6 +6548,8 @@ static func cop_car(c) -> bool:
 	return c != null and COP_DRIVEN_HP.has(c.kind)
 
 func _enter_car(c) -> void:
+	if player != null:
+		player.knock_clear()
 	_reset_car_idle()
 	if cop_car(c) and float(c.spec["hp"]) > float(COP_DRIVEN_HP[c.kind]):
 		var was: float = clampf(c.hp / float(c.spec["hp"]), 0.0, 1.0)
@@ -6135,6 +6588,8 @@ func _enter_car(c) -> void:
 	if koke != null:
 		koke.entered(c)                          # (Koke's yellow taxi: the day's run starts as you sit in it, koke.gd)
 	_first_drive(c)
+	if coop and coop_mgr != null:
+		coop_mgr._send_state_now()
 
 ## The first time you drive each make, a line about it (the user, 25 Nov 2026). Stats "conducidos": the makes driven.
 func _first_drive(c) -> void:
@@ -6169,7 +6624,9 @@ func _exit_car() -> void:
 	cam.near = 0.3
 	cam.fov = float(Settings.data["fov"])
 	c.seat({})
-	if not c.riders[1].is_empty():               # whoever came with you gets out too, on the other side
+	if coop and coop_local != null and coop_local.active:
+		coop_local.exit_passengers_of(c)
+	if not c.riders[1].is_empty() and not (coop and coop_mgr != null and coop_mgr.car_has_remote_passenger(c)):               # whoever came with you gets out too, on the other side
 		c.seat({}, 1)
 		if phase == "play" and si < steps.size() and steps[si].has("passenger"):
 			var with_you = named[steps[si]["passenger"]]
@@ -6191,6 +6648,8 @@ func _exit_car() -> void:
 	_show_bottles()
 	_vehicle_context_changed()
 	Sfx.beep(140.0, 0.08)
+	if coop and coop_mgr != null:
+		coop_mgr._send_state_now()
 
 func _crash(c, impact: float) -> void:
 	shake = minf(1.0, impact / 14.0)
@@ -6403,6 +6862,8 @@ func honk() -> void:
 	if in_car == null or _horn_cool > 0.0:
 		return
 	_horn_cool = 0.06                            # (press it again and it starts again: sfx.gd horn cuts the last one short)
+	if coop and coop_mgr != null:
+		coop_mgr.send_horn(in_car)
 	var deep: bool = in_car.spec.get("tractor", false) or in_car.kind == "grua"
 	if not Sfx.horn(in_car.kind):                # (each make its own recorded horn; the old beeps only if there is none)
 		Sfx.beep(300.0 if deep else 415.0, 0.34, 0, -11.0)
@@ -6525,7 +6986,7 @@ func _turbo(c, dt: float) -> void:
 	if _turbo_look <= 0.0:
 		_turbo_look = 0.2
 		for e in traffic.list:
-			if e["car"].kind == "pitufo" and not police.muted and not chavisca and police._can_see(e["car"], c.p):
+			if e["car"].kind == "pitufo" and not police.muted and not police_off() and police._can_see(e["car"], c.p):
 				traffic.list.erase(e)
 				police.spotted(e["car"], c.p)
 				break
@@ -6645,6 +7106,22 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 				n.p = q + nv.normalized() * (c.r + 0.55)
 				if v > 1.0 and not n.is_barking():
 					n.bark(Loc.t("shove").pick_random(), 1.8)
+	if coop and coop_mgr != null and bool(coop_mgr.cfg.get("friendly_fire", true)) and not indoors:
+		var local_set := String(coop_mgr.my_set_id())
+		for o in [c.off, -c.off]:
+			var q: Vector2 = c.p + Vector2(sin(c.h), cos(c.h)) * o
+			for pid in coop_mgr.peers:
+				var pd: Dictionary = coop_mgr.peers[pid]
+				if String(pd.get("set", "")) != local_set or int(pd.get("seat", -1)) >= 0:
+					continue
+				var pv: Vector2 = (pd["p"] as Vector2) - q
+				if pv.length_squared() <= (c.r + 0.5) * (c.r + 0.5) and v > 4.5:
+					coop_mgr.send_player_hit(int(pid), c.vel * 0.9 + pv, 5.0 + v * 0.35, randf_range(6.0, 14.0) * (1.0 if randf() < 0.5 else -1.0), "car")
+					shake = maxf(shake, 0.3)
+					Sfx.noise(0.15, -14.0)
+					Sfx.beep(500.0, 0.25, 2, -12.0, 500.0)
+		if coop_local != null and coop_local.active:
+			coop_local.check_car_hits(c, v, 1)
 	if perros != null:
 		perros.check_car(c, true)
 
@@ -6954,6 +7431,8 @@ func interact() -> void:
 		zonas.go()
 	elif in_car != null:
 		_exit_car()
+	elif coop and coop_mgr != null and coop_mgr.riding_as_passenger != null:
+		coop_mgr.exit_passenger()
 	elif sabotaje.can_act():
 		sabotaje.act()
 	elif tomasa != null and tomasa.can_buy():
@@ -7010,6 +7489,8 @@ func interact() -> void:
 	elif near_car != null:
 		if comida.faint != null:
 			hud.toast(Loc.t("t_faint_car"), 2.5)
+		elif coop and coop_mgr != null and coop_mgr.car_has_remote_driver(near_car):
+			coop_mgr.enter_passenger(near_car)
 		elif near_steal != null:
 			_steal(near_steal)
 		elif near_car.flipped():
@@ -7126,13 +7607,15 @@ const BAT_LANDS := 0.4                           # seconds into the swing that i
 ## (the user, 21 Nov 2026: "El golpe con bate estará disponible desde que lo recoges del suelo": from when you pick it
 ## up at Josefa's, not only once her errand is done)
 func has_bat() -> bool:
-	return stats.has("bate") or bool(stats.get("menu_done", false))
+	return coop or stats.has("bate") or bool(stats.get("menu_done", false))
 
 func _bat_swing() -> void:
 	if _punch_cool > 0.0:
 		return
 	_punch_cool = 0.8
 	player.swing_bat()
+	if coop and coop_mgr != null:
+		coop_mgr.send_bat_swing()
 	Sfx.noise(0.2, -17.0)                        # (the whoosh)
 	get_tree().create_timer(BAT_LANDS).timeout.connect(_bat_lands)
 
@@ -7193,6 +7676,19 @@ func _bat_lands() -> void:
 		if c.p.distance_to(at) < c.off + 1.5:
 			c.apply_central_impulse(Vector3(dir.x, 0.15, dir.y) * c.mass * 0.8)
 			Sfx.beep(90.0, 0.18, 2, -6.0, -25.0)
+	if coop and coop_mgr != null and bool(coop_mgr.cfg.get("friendly_fire", true)):
+		for pid in coop_mgr.peers:
+			var pd: Dictionary = coop_mgr.peers[pid]
+			if String(pd.get("set", "")) != coop_mgr.my_set_id() or int(pd.get("seat", -1)) >= 0:
+				continue
+			var p_to: Vector2 = (pd["p"] as Vector2) - player.p
+			if p_to.length() <= BAT_REACH and p_to.length() >= 0.01 and p_to.normalized().dot(dir) >= 0.25:
+				coop_mgr.send_player_hit(int(pid), dir * 3.2 + p_to.normalized() * 1.2, 3.4, randf_range(5.0, 8.0) * (1.0 if randf() < 0.5 else -1.0), "bat")
+				Sfx.beep(140.0, 0.12, 2, -6.0, -70.0)
+				shake = 0.2
+		if coop_local != null and coop_local.active:
+			if coop_local.hit_from_bat(player.p, dir, 1):
+				shake = maxf(shake, 0.2)
 
 const CAR_FIRST := 3.0                           # metres: a car this close is got into, whoever is standing by
 func _find_interaction() -> void:
@@ -7304,6 +7800,8 @@ func _tick_game(delta: float) -> void:
 	if phase == "trailer":
 		return
 	var dt := minf(delta, 0.05)
+	if coop_mgr != null and (coop or coop_mgr.is_busy()):
+		coop_mgr.tick(dt)
 	apartes.tick(dt)                 # (every phase: a scene or a picture may put you or the camera in a set)
 	_prof_t = Time.get_ticks_usec()
 	hud.tally_pin("pause", paused and menu.visible)       # (the money, the saffron and the P.C. over the pause menu: hud.gd)
@@ -7334,10 +7832,12 @@ func _tick_game(delta: float) -> void:
 	if map_open:
 		_reset_car_idle()
 		_map_nav(dt)
-		return
+		if not coop:
+			return
 	if paused:
 		_reset_car_idle()
-		return
+		if not coop:
+			return
 	time += dt
 	world.mill_blades.rotation.z += dt * 0.6
 	if phase in ["title", "intro", "title_in", "press", "title_out"]:
@@ -7426,13 +7926,13 @@ func _tick_game(delta: float) -> void:
 		cam.look_at(cam_look)
 		cam_yaw = atan2(bd.x, bd.y)
 		return
-	var frozen: bool = dlg != null or _ask != null or (cartas != null and cartas.writing) or (padron != null and padron.active) or (inventario != null and inventario.open) or phase == "failed" or phase == "ending" or phase == "end" or menu.visible or comida.blackout or cine_lock
+	var frozen: bool = dlg != null or _ask != null or (cartas != null and cartas.writing) or (padron != null and padron.active) or (inventario != null and inventario.open) or phase == "failed" or phase == "ending" or phase == "end" or menu.visible or paused or map_open or (player != null and player.is_knocked()) or comida.blackout or cine_lock
 	_mark("start of the tick")
 	comida.tick(dt)
 	if phase == "play" or phase == "free" or phase == "talking":
 		_advance_clock(dt)
 	_mark("food and clock")
-	world.coop.gate_open = (phase == "play" or phase == "talking" or phase == "failed") and steps[si].get("gate", false)
+	world.coop.gate_open = coop or ((phase == "play" or phase == "talking" or phase == "failed") and steps[si].get("gate", false))
 	world.coop.tick(dt)
 	if phone_call != null and not phone_call["on"] and not frozen:      # how long they will put up with you not answering
 		if phone_call.has("left"):
@@ -7519,8 +8019,22 @@ func _tick_game(delta: float) -> void:
 				hud.set_car_idle(true, c.spec.has("turbo"), _has_autopilot(c))
 		else:
 			_reset_car_idle()
+	elif coop and coop_mgr != null and coop_mgr.riding_as_passenger != null:
+		var rc = coop_mgr.riding_as_passenger
+		if not is_instance_valid(rc):
+			coop_mgr.exit_passenger()
+		else:
+			player.p = rc.p
+			ph = rc.h
+			speed = rc.vel.length()
+			if _look_idle > 1.2:
+				cam_yaw = lerp_angle(cam_yaw, rc.h, 1.0 - exp(-4.0 * dt))
+			_look_idle += dt
 	elif escenas != null and escenas.walks_you():      # a scene walking you somewhere (escenas.gd): its legs, not yours
 		escenas.lead(dt)
+		ph = player.h
+	elif player.is_knocked():
+		player.knock_tick(dt, land_dust)
 		ph = player.h
 	else:
 		cam_yaw += cl * 2.2 * dt
@@ -7768,6 +8282,8 @@ func _tick_game(delta: float) -> void:
 		escenas.tick(real_dt)                    # (after everybody has moved: its camera, and who stands where it says)
 	_update_air_cine(real_dt)
 	_update_camera(real_dt if (air_cine or car_cam == 2) else dt, pp, speed, cl)
+	if coop and coop_local != null and coop_local.active:
+		coop_local.tick(dt)
 	_fp_body(_fp_drawn)
 	_fp_ui(_fp_drawn, dt)
 	_mark("camera")
@@ -7791,6 +8307,8 @@ func _tick_game(delta: float) -> void:
 				for gar in garages:              # at the door with a dented or wanted car: they do not work in the street
 					if pp.distance_to(gar.mouth) < 16.0 and not gar.holds(pp, 0.0):
 						pr = Loc.t("p_garage_in")
+		elif coop and coop_mgr != null and coop_mgr.riding_as_passenger != null:
+			pr = Loc.t("coop_exit_car")
 		elif zonas.here() != null:               # (zonas) before a zone's gate on foot
 			pr = zonas.prompt()
 		elif recress.shop_near(pp) != null:
@@ -7822,7 +8340,9 @@ func _tick_game(delta: float) -> void:
 		elif near_dog != null:
 			pr = Loc.t("p_feed") if (perros != null and perros.can_feed(near_dog)) else Loc.t("p_pet")
 		elif near_car != null:
-			if near_steal != null or (near_car == cuartel_coche.car and near_car != null):      # (theirs, at their door: that is stealing)
+			if coop and coop_mgr != null and coop_mgr.car_has_remote_driver(near_car):
+				pr = Loc.t("coop_ride_along")
+			elif near_steal != null or (near_car == cuartel_coche.car and near_car != null):      # (theirs, at their door: that is stealing)
 				pr = Loc.t("p_steal")
 			else:
 				pr = Loc.t("p_push") % (near_car.pushes + 1) if near_car.flipped() else Loc.t("p_drive")
@@ -7943,6 +8463,7 @@ func _tick_game(delta: float) -> void:
 		mm.spray = pintadas.hinted()
 		mm.saffron_shops = azafran.marks() if azafran != null else []
 		mm.clothes_shops = tiendas_ropa.marks() if tiendas_ropa != null else []
+		mm.coop_players = coop_mgr.map_marks() if (coop and coop_mgr != null) else []
 		mm.blink = int(time * 5.0) % 2 == 0
 		if map_open and map_view > 0:            # (their faces: the photos come a few at a time)
 			mm.people = mapa_vistas.marks(map_view)
@@ -8230,7 +8751,7 @@ func _show_step() -> void:
 		if casa_leaf != "" and fondo_casa.stage() == "paca" and named.has("paca"):
 			target_follow = named["paca"]        # (the target goes with her as the rounds take her home: _process)
 		var waits: bool = casa_leaf == "" and side == null and not chavisca and _story_waits()      # (a call still to come: "estate al teléfono")
-		hud.set_objective(_tag(), Loc.t("obj_chavisca") if chavisca else (casa_leaf if casa_leaf != "" else Loc.t("obj_espera" if waits else "obj_free")))
+		hud.set_objective(_tag(), _coop_obj_text() if coop else (Loc.t("obj_chavisca") if chavisca else (casa_leaf if casa_leaf != "" else Loc.t("obj_espera" if waits else "obj_free"))))
 		return
 	if s.has("obj"):
 		hud.set_objective(_tag(), Loc.t(s["obj"]))
@@ -8635,6 +9156,13 @@ func _step(n, dir: Vector2, speed: float, far: bool, ndt: float) -> void:
 ## costs four wheels' worth of work sixty times a second.
 func _doze_cars(pp: Vector2) -> void:
 	for c in cars:
+		if coop and coop_mgr != null and (coop_mgr.is_car_remote_controlled(c) or coop_mgr.riding_as_passenger == c):
+			continue
+		if coop and coop_local != null and coop_local.active and coop_local.owns_car(c):
+			if c.dozing:
+				c.doze(false)
+			smooth(c, true)
+			continue
 		if c == in_car:
 			if c.dozing:
 				c.doze(false)
@@ -8650,7 +9178,11 @@ func _doze_cars(pp: Vector2) -> void:
 
 ## how high whoever the camera follows is standing: the car you drive, or your own feet
 func _feet_y() -> float:
-	return in_car.global_position.y if in_car != null else player.global_position.y
+	if in_car != null:
+		return in_car.global_position.y
+	if coop and coop_mgr != null and coop_mgr.riding_as_passenger != null and is_instance_valid(coop_mgr.riding_as_passenger):
+		return coop_mgr.riding_as_passenger.global_position.y
+	return player.global_position.y
 
 ## how much of the way back to its ideal spot the camera can go before a building blocks the view (0..1)
 func _clear_to(pp: Vector2, yaw: float, dist: float, height: float) -> float:
@@ -8781,7 +9313,7 @@ func set_foot_cam(mode: int, notify := false) -> void:
 
 ## through your own eyes right now: on foot, outside, and nothing that wants you seen
 func foot_fp() -> bool:
-	return foot_cam == 1 and in_car == null and not indoors and player != null and not motin.fighting() \
+	return foot_cam == 1 and in_car == null and not (coop and coop_mgr != null and coop_mgr.riding_as_passenger != null) and not indoors and player != null and not player.is_knocked() and not motin.fighting() \
 		and not motin.floored() and comida.faint == null and phone_call == null and _ask == null
 
 ## through your own eyes: the HUD and the objective's marks away, and the line at the foot once you stand still
@@ -9174,9 +9706,10 @@ func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
 		return
 	# --- Default Mode 0: Third-person orbit camera ---
 	cam.near = 0.3
+	var cam_car = in_car if in_car != null else (coop_mgr.riding_as_passenger if (coop and coop_mgr != null and coop_mgr.riding_as_passenger != null and is_instance_valid(coop_mgr.riding_as_passenger)) else null)
 	if in_car != null:
 		in_car.set_driver_head_visible(true)
-	var dist := ((10.5 + speed * 0.12) if in_car != null else (4.4 if indoors else 7.5)) * cam_zoom
+	var dist := ((10.5 + speed * 0.12) if cam_car != null else (4.4 if indoors else 7.5)) * cam_zoom
 	var flat := dist * cos(cam_pitch)
 	var height := maxf(0.45, 1.6 + dist * sin(cam_pitch))
 	# if a building is in the way, slide in along the same line rather than jumping somewhere else
@@ -9186,7 +9719,7 @@ func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
 	var want := Vector3(pp.x - sin(cam_yaw) * flat * pull, gy + 1.6 + (height - 1.6) * pull, pp.y - cos(cam_yaw) * flat * pull)
 	if not indoors:                              # never under the hill behind you
 		want.y = maxf(want.y, MapData.height(Vector2(want.x, want.z)) + 0.5)
-	cam_pos = cam_pos.lerp(want, 1.0 - exp(-(9.0 if in_car != null else 7.0) * dt))
+	cam_pos = cam_pos.lerp(want, 1.0 - exp(-(9.0 if cam_car != null else 7.0) * dt))
 	cam_look = cam_look.lerp(Vector3(pp.x, gy + 1.6, pp.y), 1.0 - exp(-14.0 * dt))
 	shake = maxf(0.0, shake - dt * 2.2)
 	cam.position = cam_pos + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * shake

@@ -78,6 +78,11 @@ var _ai_move := 0
 var _thread: Thread
 var _think_e = null
 var _game_id := 0
+var pvp := false
+var opp_id := 0
+var opp_name := ""
+var pvp_match_id := 0
+var pending_invite: Dictionary = {}
 var _end_t := 0.0
 var _was := {}
 var _hidden: Array = []
@@ -508,13 +513,29 @@ func _rel(root: Node3D, n: Node3D) -> Transform3D:
 	return t
 
 # ================= in and out =================
-## pressed on a board: a game left half way, or the level and the side
+## pressed on a board: a game left half way, or the level and the side (or 1v1 PvP in Co-op)
 func offer() -> void:
 	if not _free():
 		G.hud.toast(Loc.t("log_not_now"), 3.0)
 		return
 	board_i = maxi(0, board_at(G.player.p))
 	_before = G.phase
+	if bool(G.get("coop")) and G.get("coop_mgr") != null and (not G.coop_mgr.peers.is_empty() or not pending_invite.is_empty()):
+		var opts: Array = []
+		if not pending_invite.is_empty() and G.coop_mgr.peers.has(int(pending_invite.get("from", 0))):
+			opts.append([Loc.t("aj_pvp_accept") % String(pending_invite["name"]), func(): _back_phase(); accept_pvp_invite()])
+		for pid in G.coop_mgr.peers:
+			var nm := String(G.coop_mgr.peers[pid]["name"])
+			opts.append([Loc.t("aj_pvp_challenge") % nm, func(): _back_phase(); send_pvp_invite(int(pid), board_i)])
+		opts.append([Loc.t("aj_pvp_vs_mayor"), _offer_mayor])
+		opts.append([Loc.t("aj_later"), _back_phase])
+		G._choice = {"title": Loc.t(GAME).to_upper(), "options": opts}
+		G.phase = "talking"
+		G.menu.open("choice")
+		return
+	_offer_mayor()
+
+func _offer_mayor() -> void:
 	var saved = G.stats.get("ajedrez_partida")
 	if saved is Dictionary:
 		G._choice = {"title": Loc.t(GAME).to_upper(), "options": [
@@ -526,6 +547,68 @@ func offer() -> void:
 		return
 	G.phase = "talking"
 	G.menu.open("choice")
+
+func send_pvp_invite(target_id: int, b := 0) -> void:
+	if not bool(G.get("coop")) or G.get("coop_mgr") == null or not G.coop_mgr.peers.has(target_id):
+		return
+	G.coop_mgr.send_event("chess_invite", {"board": clampi(b, 0, BOARDS.size() - 1), "name": G.coop_mgr.profile_name}, target_id)
+	G.hud.toast(Loc.t("aj_pvp_sent") % String(G.coop_mgr.peers[target_id]["name"]), 4.0)
+
+func accept_pvp_invite() -> void:
+	if pending_invite.is_empty() or not bool(G.get("coop")) or G.get("coop_mgr") == null:
+		return
+	var from_id := int(pending_invite.get("from", 0))
+	var b := int(pending_invite.get("board", 0))
+	pending_invite.clear()
+	if not G.coop_mgr.peers.has(from_id):
+		G.hud.toast(Loc.t("aj_pvp_left") % "", 3.0)
+		return
+	G.coop_mgr.send_event("chess_accept", {"board": b}, from_id)
+
+func on_coop_event(ev: String, from_id: int, d: Dictionary) -> void:
+	if not bool(G.get("coop")) or G.get("coop_mgr") == null:
+		return
+	match ev:
+		"chess_invite":
+			var nm := String(d.get("name", G.coop_mgr.peers.get(from_id, {}).get("name", "?")))
+			pending_invite = {"from": from_id, "name": nm, "board": int(d.get("board", 0))}
+			G.hud.toast(Loc.t("aj_pvp_got_invite") % nm, 6.0)
+		"chess_accept":
+			if active or not G.coop_mgr.peers.has(from_id):
+				return
+			var b := clampi(int(d.get("board", board_i)), 0, BOARDS.size() - 1)
+			var mid := (randi() & 0x7fffffff) + 1
+			var nm := String(G.coop_mgr.peers[from_id].get("name", "?"))
+			G.coop_mgr.send_event("chess_start", {"match_id": mid, "side": Motor.BLACK, "board": b, "name": G.coop_mgr.profile_name}, from_id)
+			start_pvp(0, b, from_id, nm, mid)
+		"chess_start":
+			if active:
+				leave()
+			start_pvp(int(d.get("side", Motor.BLACK)), int(d.get("board", 0)), from_id, String(d.get("name", "?")), int(d.get("match_id", 0)))
+		"chess_move":
+			if active and pvp and from_id == opp_id and int(d.get("match_id", 0)) == pvp_match_id:
+				play(int(d.get("m", 0)), true)
+		"chess_resign":
+			if active and pvp and from_id == opp_id and int(d.get("match_id", 0)) == pvp_match_id and result == "":
+				_over("won")
+
+func on_coop_peer_left(pid: int, nm: String) -> void:
+	if not pending_invite.is_empty() and int(pending_invite.get("from", 0)) == pid:
+		pending_invite.clear()
+	if active and pvp and opp_id == pid:
+		pvp = false
+		opp_id = 0
+		opp_name = ""
+		pvp_match_id = 0
+		leave()
+		G.hud.toast(Loc.t("aj_pvp_left") % nm, 4.0)
+
+func start_pvp(side: int, b: int, peer_id: int, peer_name: String, match_id: int) -> void:
+	pvp = true
+	opp_id = peer_id
+	opp_name = peer_name
+	pvp_match_id = match_id
+	start(0, side, b, "", true)
 
 func _back_phase() -> void:
 	G.phase = _before if _before in ["play", "free"] else "free"
@@ -566,9 +649,14 @@ func _stand_spot() -> Vector2:
 	return Vector2(w.x, w.z)
 
 ## a game: at level `lv` (0..3), you with white (0) or black (8), on board `b`; from a position left half way (fen)
-func start(lv: int, side: int, b: int, fen := "") -> void:
+func start(lv: int, side: int, b: int, fen := "", is_pvp := false) -> void:
 	if _plaza() == null:
 		return
+	pvp = is_pvp
+	if not pvp:
+		opp_id = 0
+		opp_name = ""
+		pvp_match_id = 0
 	level = clampi(lv, 0, Motor.LEVELS.size() - 1)
 	mine = side
 	board_i = clampi(b, 0, BOARDS.size() - 1)
@@ -615,9 +703,10 @@ func start(lv: int, side: int, b: int, fen := "") -> void:
 		figs[s] = _figure(pc & 7, side_c, s, true, side_c != mine)
 	_make_panel()
 	_set_view(0, true)
-	_comment("aj_c_hello_%d" % level)
+	if not pvp:
+		_comment("aj_c_hello_%d" % level)
 	_refresh()
-	if eng.side != mine:
+	if not pvp and eng.side != mine:
 		_think()
 
 func _near_board(p: Vector2, pad: float) -> bool:
@@ -628,6 +717,12 @@ func _near_board(p: Vector2, pad: float) -> bool:
 
 ## the end of it (won, lost, a draw, left for later or given up)
 func leave() -> void:
+	if pvp and result == "" and opp_id > 0 and G.get("coop_mgr") != null:
+		G.coop_mgr.send_event("chess_resign", {"match_id": pvp_match_id}, opp_id)
+	pvp = false
+	opp_id = 0
+	opp_name = ""
+	pvp_match_id = 0
 	_stop_thinking()
 	active = false
 	for f in figs.values():
@@ -674,6 +769,8 @@ func save_for_later() -> void:
 	leave()
 
 func resign() -> void:
+	if pvp and result == "" and opp_id > 0 and G.get("coop_mgr") != null:
+		G.coop_mgr.send_event("chess_resign", {"match_id": pvp_match_id}, opp_id)
 	_over("lost")
 
 # ================= playing =================
@@ -797,11 +894,15 @@ func _promote(options: Array) -> void:
 	G.menu.open("choice")
 
 func _menu() -> void:
-	G._choice = {"title": Loc.t(GAME).to_upper(), "options": [[Loc.t("aj_go_on"), func(): pass], [Loc.t("aj_save"), save_for_later], [Loc.t("aj_resign"), resign]]}
+	var opts: Array = [[Loc.t("aj_go_on"), func(): pass]]
+	if not pvp:
+		opts.append([Loc.t("aj_save"), save_for_later])
+	opts.append([Loc.t("aj_resign"), resign])
+	G._choice = {"title": Loc.t(GAME).to_upper(), "options": opts}
 	G.menu.open("choice")
 
 ## a move (yours or his) made on the board, and walked by the pieces
-func play(m: int) -> void:
+func play(m: int, from_net := false) -> void:
 	var fr := Motor.move_from(m)
 	var to := Motor.move_to(m)
 	var pr := Motor.move_promo(m)
@@ -815,6 +916,8 @@ func play(m: int) -> void:
 	var victim_kind: int = eng.board[victim_sq] & 7
 	if not eng.make(m):
 		return
+	if pvp and not from_net and opp_id > 0 and G.get("coop_mgr") != null:
+		G.coop_mgr.send_event("chess_move", {"match_id": pvp_match_id, "m": m}, opp_id)
 	if who == 0:
 		moves_said.append("%d. %s" % [eng.full - (0 if eng.side == Motor.BLACK else 1), san])
 	else:
@@ -840,14 +943,15 @@ func play(m: int) -> void:
 	_targets = PackedInt32Array()
 	Sfx.beep(330.0 if victim == null else 196.0, 0.05, 1, -16.0, 120.0)
 	# what the mayor has to say about it
-	if eng.in_check():
-		_comment("aj_c_check" if who != mine else "aj_c_checked")
-	elif victim != null and who != mine:
-		_comment("aj_c_take")
-	elif victim != null and victim_kind == Motor.Q:
-		_comment("aj_c_lost_queen")
-	elif victim != null and victim_kind == Motor.R:
-		_comment("aj_c_lost_rook")
+	if not pvp:
+		if eng.in_check():
+			_comment("aj_c_check" if who != mine else "aj_c_checked")
+		elif victim != null and who != mine:
+			_comment("aj_c_take")
+		elif victim != null and victim_kind == Motor.Q:
+			_comment("aj_c_lost_queen")
+		elif victim != null and victim_kind == Motor.R:
+			_comment("aj_c_lost_rook")
 	_queue.append(_after)
 	_refresh()
 
@@ -867,7 +971,8 @@ func _after() -> void:
 	if result != "" or not active:
 		return
 	var st: String = eng.status()
-	G.stats["ajedrez_partida"] = {"fen": eng.fen(), "lv": level, "mine": mine, "board": board_i}
+	if not pvp:
+		G.stats["ajedrez_partida"] = {"fen": eng.fen(), "lv": level, "mine": mine, "board": board_i}
 	if st == "mate":
 		_over("won" if eng.side != mine else "lost")
 		return
@@ -875,29 +980,34 @@ func _after() -> void:
 		_over("draw")
 		return
 	_refresh()
-	if eng.side != mine:
+	if not pvp and eng.side != mine:
 		_think()
 
 func _over(how: String) -> void:
 	result = how
 	_stop_thinking()
-	G.stats.erase("ajedrez_partida")
-	G.stats["ajedrez_fights"] = int(G.stats.get("ajedrez_fights", 0)) + 1
+	if not pvp:
+		G.stats.erase("ajedrez_partida")
+		G.stats["ajedrez_fights"] = int(G.stats.get("ajedrez_fights", 0)) + 1
 	G.hud.play_ui.visible = true                 # (the stamp and the slate with the Puntos Cívicos are in it)
 	match how:
 		"won":
-			G.stats["ajedrez_wins"] = int(G.stats.get("ajedrez_wins", 0)) + 1
-			G.stats["ajedrez_best"] = maxi(int(G.stats.get("ajedrez_best", 0)), PC[level])
-			G.add_pc(PC[level])
+			if not pvp:
+				G.stats["ajedrez_wins"] = int(G.stats.get("ajedrez_wins", 0)) + 1
+				G.stats["ajedrez_best"] = maxi(int(G.stats.get("ajedrez_best", 0)), PC[level])
+				G.add_pc(PC[level])
 			G.hud.stamp(Loc.t("aj_stamp"))
 			Sfx.jingle([523, 659, 784, 1047, 1319], 0.11)
-			_comment("aj_c_lose")
+			if not pvp:
+				_comment("aj_c_lose")
 		"lost":
 			Sfx.sad_trombone()
-			_comment("aj_c_win")
+			if not pvp:
+				_comment("aj_c_win")
 		_:
 			Sfx.jingle([523, 523], 0.15)
-			_comment("aj_c_draw")
+			if not pvp:
+				_comment("aj_c_draw")
 	_end_t = 1.2
 	_refresh()
 
@@ -1132,11 +1242,14 @@ func _refresh() -> void:
 	_draw_marks()
 	if _l_title == null or not is_instance_valid(_l_title):
 		return
-	G.hud.rt(_l_title, "[b]%s[/b] · %s" % [Loc.t(GAME), Loc.t(LEVEL_NAMES[level])])
+	if pvp and G.get("coop_mgr") != null:
+		G.hud.rt(_l_title, "[b]%s[/b] · %s vs %s" % [Loc.t(GAME), G.coop_mgr.profile_name, opp_name])
+	else:
+		G.hud.rt(_l_title, "[b]%s[/b] · %s" % [Loc.t(GAME), Loc.t(LEVEL_NAMES[level])])
 	var turn := ""
 	match result:
 		"won":
-			turn = Loc.t("aj_won") % PC[level]
+			turn = Loc.t("aj_pvp_won") if pvp else (Loc.t("aj_won") % PC[level])
 		"lost":
 			turn = Loc.t("aj_lost")
 		"draw":
@@ -1145,13 +1258,16 @@ func _refresh() -> void:
 			if _busy > 0.0:
 				turn = "…"
 			else:
-				turn = Loc.t("aj_thinking") if eng.side != mine else Loc.t("aj_your_turn") % Loc.t("aj_whites" if mine == 0 else "aj_greys")
+				if pvp:
+					turn = (Loc.t("aj_pvp_wait") % opp_name) if eng.side != mine else (Loc.t("aj_your_turn") % Loc.t("aj_whites" if mine == 0 else "aj_greys"))
+				else:
+					turn = Loc.t("aj_thinking") if eng.side != mine else (Loc.t("aj_your_turn") % Loc.t("aj_whites" if mine == 0 else "aj_greys"))
 			if eng.in_check():
 				turn += "  " + Loc.t("aj_check")
 	G.hud.rt(_l_turn, turn)
 	var last: Array = moves_said.slice(maxi(0, moves_said.size() - 6))
 	G.hud.rt(_l_moves, "  ".join(last) if not last.is_empty() else Loc.t("aj_no_moves"))
-	G.hud.rt(_l_said, ("%s: «%s»" % [Loc.t("n_alcalde"), said]) if said != "" else "")
+	G.hud.rt(_l_said, "" if pvp else (("%s: «%s»" % [Loc.t("n_alcalde"), said]) if said != "" else ""))
 	G.hud.rt(_l_keys, Controls.fill(Loc.t("aj_keys_end") if result != "" else Loc.t("aj_keys")))
 
 # ---------------- the marks on the squares ----------------

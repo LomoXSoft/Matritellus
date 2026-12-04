@@ -85,6 +85,16 @@ var _hud_lap: Label
 var _hud_time: Label
 var _hud_banner: Label
 var _minimap_t := 0.0
+# Co-op multiplayer race state
+var _coop_race := false
+var _coop_race_id := 0
+var _coop_humans: Array = []
+var _coop_human_cars: Dictionary = {}   # peer_id -> Car
+var _coop_prog: Dictionary = {}         # peer_id -> float progress
+var _coop_finishes: Dictionary = {}     # peer_id -> {name, time, pos}
+var _coop_ai_targets: Array = []        # [[pos3, rot3, progress], ...]
+var _coop_ai_tx := 0.0
+var _coop_prog_tx := 0.0
 
 func setup(game) -> void:
 	G = game
@@ -140,7 +150,11 @@ func now_h() -> float:
 	return float(G.day_n) * 24.0 + float(G.clock)
 
 func unlocked() -> bool:
-	if G == null or G.chavisca:
+	if G == null:
+		return false
+	if bool(G.get("coop")):
+		return true
+	if G.chavisca:
 		return false
 	return G.stats.has("koke_ok") or G.stats.has("koke_done_h") or called() or met()      # (Koke's story run passed: koke.gd; koke_done_h, a game saved before 28 Nov 2026)
 
@@ -151,9 +165,13 @@ func called() -> bool:
 	return bool(G.stats.get("xandro_called", false))
 
 func mission_won() -> bool:
+	if bool(G.get("coop")):
+		return true
 	return bool(G.stats.get("xandro_won", false))
 
 func available() -> bool:
+	if bool(G.get("coop")):
+		return unlocked() and not running()
 	return unlocked() and not running() and (not mission_won() or int(G.stats.get("xandro_dia", -1)) != int(G.day_n))
 
 func running() -> bool:
@@ -243,6 +261,8 @@ func find_player_seta():
 	return best
 
 func entry_fee() -> int:
+	if bool(G.get("coop")) and G.get("coop_mgr") != null and bool(G.coop_mgr.cfg.get("free_money", true)):
+		return 0
 	if not mission_won() and bool(G.stats.get("xandro_paid", false)):
 		return 0
 	return ENTRY_FEE
@@ -259,6 +279,9 @@ func talk(who) -> bool:
 		return false
 	if running():
 		G.say(who.shown_name(), Loc.t("xandro_busy"), who.voice)
+		return true
+	if bool(G.get("coop")):
+		open_coop_menu()
 		return true
 	if mission_won() and int(G.stats.get("xandro_dia", -1)) == int(G.day_n):
 		var pool: Array = Loc.t("xandro_done_today")
@@ -868,6 +891,13 @@ func _update_minimap(with_route := false) -> void:
 		var c = r["car"]
 		if is_instance_valid(c):
 			rcars.append([c.p, Color.hex((int(r["col"]) << 8) | 0xff)])
+	if _coop_race:
+		for pid in _coop_human_cars:
+			if int(pid) == (G.coop_mgr.my_id if G.get("coop_mgr") != null else 0):
+				continue
+			var hc = _coop_human_cars[pid]
+			if hc != null and is_instance_valid(hc):
+				rcars.append([hc.p, Color("38d64d")])
 	G.hud.minimap.race_cars = rcars
 	G.hud.bigmap.race_cars = rcars
 	if with_route:
@@ -898,6 +928,11 @@ func _compute_pos() -> int:
 	for r in _rivals:
 		if float(r.get("progress", -1.0)) > my_prog:
 			pos += 1
+	if _coop_race:
+		var my_pid: int = G.coop_mgr.my_id if G.get("coop_mgr") != null else 0
+		for pid in _coop_prog:
+			if int(pid) != my_pid and float(_coop_prog[pid]) > my_prog:
+				pos += 1
 	return pos
 
 func _drive_ai(r: Dictionary, dt: float) -> void:
@@ -1054,15 +1089,44 @@ func run_tick(dt: float, _pp: Vector2) -> void:
 	if G.in_car != _player_car or _player_car == null or not is_instance_valid(_player_car):
 		_out_t += dt
 		if _out_t > OUT_OF_CAR:
-			_finish(8, true)
+			if _coop_race:
+				_finish_coop(8, true)
+			else:
+				_finish(8, true)
 			return
 	else:
 		_out_t = 0.0
 
-	# Drive 7 AI rivals & cameo tractor
-	for r in _rivals:
-		_drive_ai(r, dt)
-	_drive_tractor(dt)
+	if _coop_race:
+		var is_race_host: bool = G.get("coop_mgr") == null or G.coop_mgr.is_host or not G.coop_mgr.connected
+		if is_race_host:
+			for r in _rivals:
+				_drive_ai(r, dt)
+			_drive_tractor(dt)
+			_coop_ai_tx += dt
+			if _coop_ai_tx >= 0.066 and G.get("coop_mgr") != null and G.coop_mgr.connected:
+				_coop_ai_tx = 0.0
+				var ai_arr: Array = []
+				for r in _rivals:
+					var rc = r["car"]
+					if is_instance_valid(rc):
+						ai_arr.append([
+							snappedf(rc.global_position.x, 0.01), snappedf(rc.global_position.y, 0.01), snappedf(rc.global_position.z, 0.01),
+							snappedf(rc.global_rotation.x, 0.002), snappedf(rc.global_rotation.y, 0.002), snappedf(rc.global_rotation.z, 0.002),
+							snappedf(float(r.get("progress", 0.0)), 0.1),
+						])
+				G.coop_mgr.send_event("race_ai", {"id": _coop_race_id, "r": ai_arr})
+		else:
+			_interp_coop_ai(dt)
+		_coop_prog_tx += dt
+		if _coop_prog_tx >= 0.2 and G.get("coop_mgr") != null and G.coop_mgr.connected:
+			_coop_prog_tx = 0.0
+			G.coop_mgr.send_event("race_prog", {"id": _coop_race_id, "p": snappedf(_player_progress(), 0.1)})
+	else:
+		# Drive 7 AI rivals & cameo tractor
+		for r in _rivals:
+			_drive_ai(r, dt)
+		_drive_tractor(dt)
 
 	# Checkpoint progression
 	if _player_car != null and is_instance_valid(_player_car) and _cp_i < _checkpoints.size():
@@ -1070,7 +1134,10 @@ func run_tick(dt: float, _pp: Vector2) -> void:
 			_cp_i += 1
 			if _cp_i >= _checkpoints.size():
 				var pos_done := _compute_pos()
-				_finish(pos_done, false)
+				if _coop_race:
+					_finish_coop(pos_done, false)
+				else:
+					_finish(pos_done, false)
 				return
 			Sfx.beep(988.0, 0.06, 1, -14.0)
 			var per_lap: int = maxi(1, (_route.get("base_cps", []) as Array).size())
@@ -1326,14 +1393,303 @@ func _cleanup_race() -> void:
 			G._exit_car()
 		_tractor.queue_free()
 	_tractor = null
+	for pid in _coop_human_cars:
+		var hc = _coop_human_cars[pid]
+		if hc != null and is_instance_valid(hc):
+			if G.in_car == hc:
+				G._exit_car()
+			if G.cars.has(hc):
+				G.cars.erase(hc)
+			hc.queue_free()
+	_coop_human_cars.clear()
+	_coop_ai_targets.clear()
+	_coop_prog.clear()
+	_coop_humans.clear()
+	if G.get("coop_mgr") != null:
+		G.coop_mgr.unregister_cars_prefix("race_")
+	_coop_race = false
 	_player_car = null
+
+# ---------------- Co-op Multiplayer Races ----------------
+
+func open_coop_menu() -> void:
+	if not bool(G.get("coop")) or running():
+		G.hud.toast(Loc.t("log_not_now"), 3.0)
+		return
+	var prev: String = G.phase if G.phase in ["play", "free"] else "free"
+	var opts: Array = []
+	for i in range(ROUTES.size()):
+		var rname := String(Loc.t(String(ROUTES[i]["name_key"])))
+		opts.append([Loc.t("xandro_coop_route") % rname, func():
+			G.phase = prev
+			request_coop_race(i)])
+	opts.append([Loc.t("aj_later"), func(): G.phase = prev])
+	G._choice = {"title": Loc.t("xandro_coop_title"), "options": opts}
+	G.phase = "talking"
+	G.menu.open("choice")
+
+func request_coop_race(r_idx: int) -> void:
+	if not bool(G.get("coop")) or G.get("coop_mgr") == null:
+		return
+	var cm = G.coop_mgr
+	if not cm.connected:
+		begin_coop_race((randi() & 0x7fffffff) + 1, r_idx, [1])
+		return
+	if cm.is_host:
+		var humans: Array = [cm.my_id]
+		for pid in cm.peers:
+			humans.append(int(pid))
+		humans.sort()
+		var rid := (randi() & 0x7fffffff) + 1
+		cm.send_event("race_start", {"id": rid, "route": r_idx, "humans": humans})
+		begin_coop_race(rid, r_idx, humans)
+	else:
+		cm.send_event("race_req", {"route": r_idx}, 1)
+		G.hud.toast(Loc.t("xandro_coop_req_sent"), 3.5)
+
+func on_coop_event(ev: String, from_id: int, d: Dictionary) -> void:
+	if not bool(G.get("coop")) or G.get("coop_mgr") == null:
+		return
+	var cm = G.coop_mgr
+	match ev:
+		"race_req":
+			if cm.is_host and not running():
+				request_coop_race(clampi(int(d.get("route", 0)), 0, ROUTES.size() - 1))
+		"race_start":
+			var humans: Array = []
+			for h_id in (d.get("humans", []) as Array):
+				humans.append(int(h_id))
+			if humans.is_empty():
+				humans = [cm.my_id]
+			begin_coop_race(int(d.get("id", 1)), clampi(int(d.get("route", 0)), 0, ROUTES.size() - 1), humans)
+		"race_ai":
+			if _coop_race and not cm.is_host and int(d.get("id", 0)) == _coop_race_id:
+				var arr: Array = d.get("r", [])
+				_coop_ai_targets = arr
+				for i in range(mini(arr.size(), _rivals.size())):
+					var row: Array = arr[i]
+					if row.size() >= 7:
+						_rivals[i]["progress"] = float(row[6])
+		"race_prog":
+			if _coop_race and int(d.get("id", 0)) == _coop_race_id:
+				_coop_prog[from_id] = float(d.get("p", -1.0))
+		"race_done":
+			if _coop_race and int(d.get("id", 0)) == _coop_race_id:
+				var nm := String(cm.peers.get(from_id, {}).get("name", "Vecino %d" % from_id))
+				var tm := float(d.get("t", 0.0))
+				_coop_finishes[from_id] = {"name": nm, "time": tm}
+				if cm.is_host:
+					_check_coop_all_done()
+		"race_result":
+			if int(d.get("id", 0)) == _coop_race_id:
+				var msg := String(d.get("msg", ""))
+				if msg != "":
+					G.hud.toast(msg, 6.0)
+
+func on_coop_peer_left(pid: int) -> void:
+	if not _coop_race:
+		return
+	_coop_prog.erase(pid)
+	var hc = _coop_human_cars.get(pid)
+	if hc != null and is_instance_valid(hc):
+		if G.cars.has(hc):
+			G.cars.erase(hc)
+		hc.queue_free()
+	_coop_human_cars.erase(pid)
+
+func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
+	abort(true)
+	if G.in_car != null:
+		G._exit_car()
+	if G.get("coop_mgr") != null and G.coop_mgr.riding_as_passenger != null:
+		G.coop_mgr.exit_passenger()
+	_coop_race = true
+	_coop_race_id = race_id
+	_coop_humans = humans.duplicate()
+	_coop_prog.clear()
+	_coop_finishes.clear()
+	_coop_ai_targets.clear()
+	_coop_ai_tx = 0.0
+	_coop_prog_tx = 0.0
+
+	_route = get_route(r_idx)
+	var laps: int = int(_route["laps"])
+	var pts: PackedVector2Array = _route["pts"]
+	var n_pts := pts.size()
+	_checkpoints.clear()
+	_cp_path_idx.clear()
+	for lap in range(laps):
+		for j in range((_route["base_cps"] as Array).size()):
+			_checkpoints.append(_route["base_cps"][j])
+			_cp_path_idx.append(int(_route["base_cp_idx"][j]) + lap * (n_pts - 1))
+	_cp_i = 0
+	_out_t = 0.0
+	_cd_t = COUNTDOWN_S
+	_cd_last = 4
+	_revving = false
+	_race_t = 0.0
+
+	_was_muted = G.police.muted
+	G.police.muted = true
+	_was_max_cars = G.traffic.max_cars
+	G.traffic.max_cars = 3
+
+	var rightv := Vector2(-_start_u.y, _start_u.x)
+	var colors := CAR_COLORS.duplicate()
+	var grid_slots: Array = []
+	for slot_i in range(8):
+		var row := slot_i / 2
+		var col_sg := -1.0 if (slot_i % 2) == 0 else 1.0
+		var pos: Vector2 = _start_proj - _start_u * (6.0 + float(row) * 6.5) + rightv * col_sg * 1.75
+		grid_slots.append(pos)
+
+	var cm = G.get("coop_mgr")
+	var my_pid: int = cm.my_id if (cm != null and cm.connected) else 1
+	var my_slot := maxi(0, _coop_humans.find(my_pid))
+	var night_now: bool = G.clock < 7.0 or G.clock >= 20.5
+
+	_coop_human_cars.clear()
+	for hi in range(mini(_coop_humans.size(), 8)):
+		var pid: int = int(_coop_humans[hi])
+		var hc = CarS.new()
+		G.add_child(hc)
+		hc.setup("panda", int(colors[hi % colors.size()]), grid_slots[hi], _start_h)
+		hc.unbreakable = true
+		hc.repair()
+		hc.set_speed(Vector2.ZERO)
+		hc.set_lights(night_now, true)
+		G.cars.append(hc)
+		_coop_human_cars[pid] = hc
+		_coop_prog[pid] = 0.0
+		if cm != null:
+			cm.register_car_id("race_%d_%d" % [race_id, pid], hc)
+
+	_loan_car = null
+	_player_car = _coop_human_cars.get(my_pid)
+	if _player_car != null and G.in_car != _player_car:
+		G._enter_car(_player_car)
+
+	var is_race_host: bool = cm == null or cm.is_host or not cm.connected
+	_rivals.clear()
+	for slot_ai in range(_coop_humans.size(), 8):
+		var ai_i := slot_ai - _coop_humans.size()
+		var rc = CarS.new()
+		G.add_child(rc)
+		rc.setup("panda", int(colors[slot_ai % colors.size()]), grid_slots[slot_ai], _start_h)
+		var r_voice: String = "adult_m" if ai_i % 2 == 0 else "adult_f"
+		var r_look: Dictionary = G._neighbour_look(r_voice)
+		rc.seat(r_look, 0)
+		rc.unbreakable = true
+		rc.repair()
+		rc.set_speed(Vector2.ZERO)
+		rc.set_lights(night_now, true)
+		if not is_race_host:
+			rc.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+			rc.freeze = true
+			rc.set_physics_process(false)
+		_rivals.append({
+			"car": rc,
+			"col": int(colors[slot_ai % colors.size()]),
+			"pace": float(AI_PACES[ai_i % AI_PACES.size()]),
+			"lane": -1.75 if (slot_ai % 2) == 0 else 1.75,
+			"wp": 1,
+			"lap": 0,
+			"stuck_t": 0.0,
+			"stuck_p": grid_slots[slot_ai],
+			"progress": 0.0,
+			"look": r_look,
+			"voice": r_voice,
+		})
+
+	if is_race_host:
+		_spawn_tractor_cameo(pts)
+
+	_make_beacons()
+	_update_beacons()
+	_make_hud()
+	_update_minimap(true)
+
+	G.side = {
+		"id": "trabajo",
+		"kind": "xandro",
+		"stage": "countdown",
+		"t": 0.0,
+		"route": r_idx,
+		"rented": true,
+		"pos": my_slot + 1,
+		"laps": laps,
+		"coop": true,
+	}
+	G.hud.show_card(Loc.t("xandro_coop_title"), Loc.t(String(_route["name_key"])))
+	run_show()
+
+func _interp_coop_ai(dt: float) -> void:
+	var k := 1.0 - exp(-15.0 * dt)
+	for i in range(mini(_coop_ai_targets.size(), _rivals.size())):
+		var row: Array = _coop_ai_targets[i]
+		if row.size() < 7:
+			continue
+		var rc = _rivals[i]["car"]
+		if rc == null or not is_instance_valid(rc):
+			continue
+		var tgt_pos := Vector3(float(row[0]), float(row[1]), float(row[2]))
+		var tgt_rot := Vector3(float(row[3]), float(row[4]), float(row[5]))
+		rc.global_position = rc.global_position.lerp(tgt_pos, k)
+		var qc := Quaternion.from_euler(rc.global_rotation)
+		var qt := Quaternion.from_euler(tgt_rot)
+		rc.global_rotation = qc.slerp(qt, k).get_euler()
+		rc.p = Vector2(rc.global_position.x, rc.global_position.z)
+		rc.h = rc.global_rotation.y
+
+func _finish_coop(pos: int, abandoned: bool) -> void:
+	var cm = G.get("coop_mgr")
+	var my_pid: int = cm.my_id if (cm != null and cm.connected) else 1
+	var my_nm: String = cm.profile_name if cm != null else "Jugador"
+	var rid := _coop_race_id
+	var tm := _race_t
+	var pcar = _player_car
+	if pcar != null and is_instance_valid(pcar):
+		pcar.set_speed(Vector2.ZERO)
+	if G.in_car != null:
+		G._exit_car()
+	if not abandoned and cm != null and cm.connected:
+		_coop_finishes[my_pid] = {"name": my_nm, "time": tm}
+		cm.send_event("race_done", {"id": rid, "t": snappedf(tm, 0.1)})
+	_cleanup_race()
+	var stand_spot: Vector2 = (n.p + gar_out * 2.2) if (n != null and is_instance_valid(n)) else _start_proj
+	if G.player != null:
+		G.player.p = stand_spot
+		G.player.sync()
+	G._show_step()
+	if abandoned:
+		G.hud.toast(Loc.t("t_xandro_aborted"), 4.0)
+		Sfx.beep(196.0, 0.4, 2, -12.0)
+	else:
+		G.hud.toast(Loc.t("xandro_coop_finish") % [pos, tm], 5.5)
+		if pos <= 3:
+			Sfx.jingle([523, 659, 784, 1047], 0.09)
+		else:
+			Sfx.beep(330.0, 0.3, 1, -12.0)
+		if cm != null and cm.is_host:
+			_check_coop_all_done()
+
+func _check_coop_all_done() -> void:
+	if _coop_finishes.is_empty() or G.get("coop_mgr") == null:
+		return
+	var rows: Array = _coop_finishes.values()
+	rows.sort_custom(func(a, b): return float(a["time"]) < float(b["time"]))
+	var parts: Array = []
+	for i in range(rows.size()):
+		parts.append("%d.º %s (%.1fs)" % [i + 1, String(rows[i]["name"]), float(rows[i]["time"])])
+	var msg := " · ".join(parts)
+	G.coop_mgr.send_event("race_result", {"id": _coop_race_id, "msg": msg})
 
 func abort(silent := false) -> void:
 	if G.escenas != null and G.escenas.on and (running() or not _x_was.is_empty()):
 		G.escenas.end()                          # (a game loaded in the middle of his rules or the podium)
 		G.hud.fade.modulate.a = 0.0
 	_xandro_home()
-	if not running() and _rivals.is_empty() and _loan_car == null and _tractor == null:
+	if not running() and _rivals.is_empty() and _coop_human_cars.is_empty() and _loan_car == null and _tractor == null:
 		return
 	var pcar = _player_car
 	var had_loan := (_loan_car != null and is_instance_valid(_loan_car))

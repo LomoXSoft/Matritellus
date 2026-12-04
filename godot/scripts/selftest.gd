@@ -28560,6 +28560,32 @@ func _run() -> void:
 		print("PALABROS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--coop-net"):      # Co-op mode: unlocks, room settings, non-blocking pause, WebSocket loopback, Chess 1v1, Xandro race
+		await _coop_checks()
+		print("COOP %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--coop-live"):     # Two-instance live co-op end-to-end test over WebSocket relay (--role=host|client --relay=... --sync-file=...)
+		var live_role := ""
+		var live_relay := "wss://matritellus-coop-relay.matritellus.workers.dev"
+		var live_sync := ""
+		var live_code := ""
+		var live_direct := ""
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--role="):
+				live_role = arg.substr(7)
+			elif arg.begins_with("--relay="):
+				live_relay = arg.substr(8)
+			elif arg.begins_with("--sync-file="):
+				live_sync = arg.substr(12)
+			elif arg.begins_with("--code="):
+				live_code = arg.substr(7)
+			elif arg.begins_with("--direct="):
+				live_direct = arg.substr(9)
+		await _coop_live_checks(live_role, live_relay, live_sync, live_code, live_direct)
+		print("COOP_LIVE_%s %s (%d failed)" % [live_role.to_upper(), "OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--emisoras"):      # just the radio stations playing on in the background
 		g.menu.close()
 		g.phase = "free"
@@ -38267,8 +38293,8 @@ func _run() -> void:
 	g.menu.open("main")
 	var main_items: Array = g._menu_page("main")["items"].map(func(it): return it["text"])
 	var story_items: Array = g._menu_page("story")["items"].map(func(it): return it["text"])
-	_check(g.menu.visible and main_items == [Loc.t("menu_story"), Loc.t("menu_chavisca"), Loc.t("m_settings"), Loc.t("m_howto"), Loc.t("m_credits"), Loc.t("m_quit")]
-		and story_items == [Loc.t("menu_new"), Loc.t("m_back")], "main menu: Modo Historia (New game; no Continue without a save), Modo Chavisca, Settings, How to play, Credits, Quit")
+	_check(g.menu.visible and main_items == [Loc.t("menu_story"), Loc.t("menu_chavisca"), Loc.t("menu_coop"), Loc.t("m_settings"), Loc.t("m_howto"), Loc.t("m_credits"), Loc.t("m_quit")]
+		and story_items == [Loc.t("menu_new"), Loc.t("m_back")], "main menu: Modo Historia (New game; no Continue without a save), Modo Chavisca, Modo Cooperativo, Settings, How to play, Credits, Quit")
 	await _shot("0_menu")
 	g.menu.open("settings")
 	var before_res: int = Settings.data["res"]
@@ -39206,3 +39232,498 @@ func _zfight_scan_obra(ob: Node3D) -> Dictionary:
 		"near_pairs": near_pairs,
 		"clusters": clusters,
 	}
+
+func _coop_checks() -> void:
+	print("-- coop checks --")
+	g.menu.open("main")
+	await _frames(4)
+	var main_page: Dictionary = g._menu_page("main")
+	var has_coop_btn := false
+	for it in main_page.get("items", []):
+		if String(it.get("text", "")) == Loc.t("menu_coop"):
+			has_coop_btn = true
+			break
+	_check(has_coop_btn, "coop: main menu has Modo Cooperativo")
+	g.menu.open("coop")
+	await _frames(2)
+	_check(g.menu.page == "coop", "coop: coop menu page opens")
+	g.menu.open("coop_host")
+	await _frames(2)
+	_check(g.menu.page == "coop_host", "coop: coop_host page opens")
+	g.menu.open("coop_join")
+	await _frames(2)
+	_check(g.menu.page == "coop_join", "coop: coop_join page opens")
+	g.menu.open("coop_settings")
+	await _frames(2)
+	_check(g.menu.page == "coop_settings", "coop: coop_settings page opens")
+	g.coop_mgr.relay_url = "wss://ejemplo.invalid"
+	g._coop_reset_relay()
+	await _frames(1)
+	_check(g.coop_mgr.relay_url == g.CoopNetS.DEFAULT_RELAY_URL, "coop: relay reset restores DEFAULT_RELAY_URL")
+	g.menu.open("coop_split")
+	await _frames(2)
+	_check(g.menu.page == "coop_split", "coop: coop_split page opens")
+	g.menu.open("coop_char_p2")
+	await _frames(2)
+	_check(g.menu.page == "coop_char_p2", "coop: coop_char_p2 page opens")
+	g.menu.open("coop_cfg")
+	await _frames(2)
+	_check(g.menu.page == "coop_cfg", "coop: coop_cfg page opens")
+
+	g.coop_mgr.profile_customized = false
+	g._coop_enter_create()
+	await _frames(2)
+	_check(g._coop_editing_char and g._coop_after_char == "coop_host" and g.phase == "creator", "coop: uncustomized profile triggers creator before host")
+	g._coop_editing_char = false
+	g._coop_after_char = ""
+	g.hud.hide_creator()
+	g._hide_easel()
+	g.phase = "title"
+	if g.named.has("paca"):
+		g.named["paca"].visible = true
+	g.coop_mgr.profile_customized = true
+	g.menu.open("coop")
+	await _frames(2)
+
+	var port: int = g.coop_mgr.host_direct(0, g._coop_start_world)
+	_check(port > 0, "coop: host_direct binds port (%d)" % port)
+	await _frames(10)
+	_check(g.coop and g.chavisca and not g.hud.bare, "coop: flags active and HUD shows minimap/clock")
+	_check(g.coop_mgr.connected and g.coop_mgr.is_host, "coop: host connected")
+	_check(g.coop_mgr.room_code != "" and g.hud.obj_text.text.contains(g.coop_mgr.room_code), "coop: mission tracker shows room code")
+
+	# Total unlocks check
+	_check(g.tiendas_ropa.unlocked(), "coop: clothes/accessories/shoes/optician shops unlocked")
+	_check(g.world.coop.gate_open, "coop: cooperative gate open")
+	_check(not g.bridge.closed(), "coop: bridge unlocked")
+	_check(g.recress.done(), "coop: Galaxy Recress open")
+	_check(g.has_bat(), "coop: bat available")
+	_check(g.xandro.available(), "coop: Xandro races available")
+	_check(g.koke.available(), "coop: Koke taxi available")
+	_check(g.apuestas.unlocked() and g.apuestas.open_now(), "coop: football bets open")
+	if g.world.get("toros") != null:
+		_check(g.world.toros.restored, "coop: bullring restored")
+	if g.world.get("cuevas") != null:
+		_check(g.world.cuevas.restored, "coop: Sala Cavernas restored")
+	if g.get("casa") != null:
+		_check(g.casa.state == 5, "coop: home house starts at state 5")
+
+	# Room settings check
+	_check(g.police_off(), "coop: police initially off")
+	var cfg_on: Dictionary = g.coop_mgr.cfg.duplicate()
+	cfg_on["police"] = true
+	cfg_on["rain"] = true
+	cfg_on["casa_estado"] = 2
+	cfg_on["friendly_fire"] = true
+	g.coop_mgr.apply_cfg(cfg_on, false)
+	await _frames(4)
+	_check(not g.police_off(), "coop: police toggled on via room settings")
+	_check(g.raining, "coop: rain toggled on via room settings")
+	if g.get("casa") != null:
+		_check(g.casa.state == 2, "coop: house state updated live to 2")
+	cfg_on["police"] = false
+	cfg_on["rain"] = false
+	cfg_on["casa_estado"] = 5
+	g.coop_mgr.apply_cfg(cfg_on, false)
+	await _frames(4)
+
+	# Non-blocking pause check
+	var clk_before: float = g.clock
+	g._open_pause()
+	await _frames(10)
+	_check(g.paused and not CarS.held and g.clock > clk_before, "coop: pause does not freeze physics/world")
+	g._close_pause()
+	await _frames(4)
+
+	# Real WebSocket loopback client check
+	var ws := WebSocketPeer.new()
+	var err := ws.connect_to_url("ws://127.0.0.1:%d" % port)
+	_check(err == OK, "coop: loopback WebSocket client connects")
+	var joined_ok := false
+	var sent_hello := false
+	for _i in range(90):
+		ws.poll()
+		if ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+			if not sent_hello:
+				sent_hello = true
+				ws.send_text(JSON.stringify({"t": "join", "code": "DIRECT", "ver": "test", "name": "PacoTest", "look": g.coop_mgr.my_look()}))
+			while ws.get_available_packet_count() > 0:
+				var pkt = JSON.parse_string(ws.get_packet().get_string_from_utf8())
+				if pkt is Dictionary and String(pkt.get("t", "")) == "joined":
+					joined_ok = true
+		if joined_ok and g.coop_mgr.peers.size() == 1:
+			break
+		await _frames(2)
+	_check(joined_ok and g.coop_mgr.peers.size() == 1, "coop: WebSocket handshake and peer avatar created")
+
+	if g.coop_mgr.peers.has(2):
+		ws.send_text(JSON.stringify({"t": "msg", "to": 0, "ev": "state", "d": {
+			"p": [12.0, -8.0], "y": 0.0, "h": 1.2, "spd": 5.0, "mv": true, "car": "", "seat": -1, "set": ""
+		}}))
+		ws.send_text(JSON.stringify({"t": "msg", "to": 0, "ev": "chat", "d": {"txt": "¡Enga!"}}))
+		for _i in range(25):
+			ws.poll()
+			if (g.coop_mgr.peers[2]["target_p"] as Vector2).distance_to(Vector2(12.0, -8.0)) < 0.1:
+				break
+			await _frames(2)
+		_check((g.coop_mgr.peers[2]["target_p"] as Vector2).distance_to(Vector2(12.0, -8.0)) < 0.1, "coop: peer position synced over WebSocket")
+
+		# Co-pilot test on car c_0
+		var c0 = g.coop_mgr.car_by_id.get("c_0")
+		if c0 != null:
+			var cp3: Vector3 = c0.global_position
+			ws.send_text(JSON.stringify({"t": "msg", "to": 0, "ev": "state", "d": {
+				"p": [c0.p.x, c0.p.y], "y": 0.0, "h": c0.h, "spd": 0.0, "mv": false, "car": "c_0", "seat": 0, "set": "",
+				"car_tf": [cp3.x, cp3.y, cp3.z, c0.global_rotation.x, c0.global_rotation.y, c0.global_rotation.z, 0.0, 0.0, false, false]
+			}}))
+			for _i in range(25):
+				ws.poll()
+				if g.coop_mgr.car_has_remote_driver(c0):
+					break
+				await _frames(2)
+			_check(g.coop_mgr.car_has_remote_driver(c0), "coop: remote driver recognized on car c_0")
+			_check(g.coop_mgr.enter_passenger(c0) and g.coop_mgr.riding_as_passenger == c0, "coop: local player enters as co-pilot")
+			g.coop_mgr.exit_passenger()
+			_check(g.coop_mgr.riding_as_passenger == null, "coop: local player exits co-pilot cleanly")
+			# Release c_0 from peer 2
+			ws.send_text(JSON.stringify({"t": "msg", "to": 0, "ev": "state", "d": {
+				"p": [12.0, -8.0], "y": 0.0, "h": 0.0, "spd": 0.0, "mv": false, "car": "", "seat": -1, "set": ""
+			}}))
+			await _frames(10)
+
+		# Dynamic remote vehicle sync test (e.g. random car / tractor / traffic)
+		var dp: Vector2 = MapData.nearest_road(Vector2(18.0, -12.0))["p"]
+		var dy: float = MapData.height(dp)
+		ws.send_text(JSON.stringify({"t": "msg", "to": 0, "ev": "state", "d": {
+			"p": [dp.x, dp.y], "y": 0.0, "h": 0.5, "spd": 4.0, "mv": false, "car": "dyn_2_99", "seat": 0, "set": "",
+			"car_kind": "tractor", "car_paint": 0x3f8fd0,
+			"car_tf": [dp.x, dy, dp.y, 0.0, 0.5, 0.0, 0.0, 0.0, false, false]
+		}}))
+		var dyn_c = null
+		for _i in range(25):
+			ws.poll()
+			dyn_c = g.coop_mgr.car_by_id.get("dyn_2_99")
+			if dyn_c != null and is_instance_valid(dyn_c):
+				break
+			await _frames(2)
+		_check(dyn_c != null and is_instance_valid(dyn_c) and dyn_c.kind == "tractor" and g.coop_mgr.car_has_remote_driver(dyn_c), "coop: dynamic remote vehicle synced and spawned locally")
+		ws.send_text(JSON.stringify({"t": "msg", "to": 0, "ev": "state", "d": {
+			"p": [12.0, -8.0], "y": 0.0, "h": 0.0, "spd": 0.0, "mv": false, "car": "", "seat": -1, "set": ""
+		}}))
+		await _frames(6)
+
+		# Chess 1v1 PvP test
+		if g.ajedrez != null and g.ajedrez._plaza() != null:
+			g.ajedrez.start_pvp(0, 0, 2, "PacoTest", 777)
+			await _frames(4)
+			_check(g.ajedrez.active and g.ajedrez.pvp and not g.ajedrez.thinking, "coop chess: 1v1 match starts without AI")
+			var w_moves: PackedInt32Array = g.ajedrez.eng.legal_from(0x14)
+			_check(not w_moves.is_empty(), "coop chess: white has legal e2 moves")
+			g.ajedrez.play(w_moves[0])
+			await _frames(45)
+			_check(g.ajedrez.eng.side == 8 and not g.ajedrez.thinking, "coop chess: after white move, waits for peer 2")
+			var b_moves: PackedInt32Array = g.ajedrez.eng.legal_from(0x64)
+			_check(not b_moves.is_empty(), "coop chess: black has legal e7 moves")
+			g.ajedrez.on_coop_event("chess_move", 2, {"match_id": 777, "m": b_moves[0]})
+			await _frames(45)
+			_check(g.ajedrez.eng.side == 0, "coop chess: peer 2 move applied, white's turn again")
+			g.ajedrez.leave()
+			await _frames(4)
+			_check(not g.ajedrez.active and not g.ajedrez.pvp, "coop chess: leaves cleanly")
+
+		# Xandro multiplayer race test
+		if g.xandro != null:
+			g.xandro.begin_coop_race(42, 0, [1, 2])
+			await _frames(6)
+			_check(g.xandro.running() and g.xandro._coop_race and g.xandro._rivals.size() == 6, "coop race: grid created with 2 humans + 6 AI")
+			g.xandro.on_coop_event("race_prog", 2, {"id": 42, "p": 99999.0})
+			_check(g.xandro._compute_pos() >= 2, "coop race: ranking accounts for remote human progress")
+			g.xandro.abort(true)
+			await _frames(4)
+			_check(not g.xandro.running() and g.xandro._coop_human_cars.is_empty(), "coop race: aborted and cleaned up")
+
+	ws.close(1000, "done")
+	await _frames(4)
+
+	# Friendly fire knockdown animation (fly -> bounce -> down with stars -> roll/rise -> rub back)
+	g._coop_knocked(Vector2(4.0, 0.0), 4.0, 8.0, "car")
+	_check(g.player.knock_state == "fly", "coop ff: player launched into fly knockdown state")
+	var saw_down := false
+	for _i in range(180):
+		await _frames(2)
+		if g.player.knock_state == "down":
+			saw_down = true
+			break
+	var saw_recovered := false
+	if saw_down:
+		for _i in range(360):
+			await _frames(2)
+			if g.player.knock_state == "":
+				saw_recovered = true
+				break
+	_check(saw_down and saw_recovered and g.player.rub_t > 0.0, "coop ff: player completed NPC-style fall, stars, rise, and back rub")
+	g.player.knock_clear()
+	g.player.rub_t = 0.0
+
+	g._quit_to_menu()
+	await _frames(4)
+	_check(not g.coop and not g.chavisca and not g.coop_mgr.active and not g.coop_mgr.car_by_id.has("dyn_2_99"), "coop: clean exit back to main menu")
+
+	# Local split-screen test (2P + 4P)
+	g.coop_mgr.split_players = 2
+	g._coop_start_split()
+	await _frames(6)
+	_check(g.coop and g.coop_local.active and g.coop_local.p2 != null and is_instance_valid(g.coop_local.p2), "coop split: local 2-player session started")
+	_check(g.coop_local._vp1 != null and g.coop_local._vp2 != null and g.coop_local._vp1.world_3d == g.coop_local._vp2.world_3d, "coop split: left and right SubViewports share World3D")
+	_check(Controls.split_mode and g.coop_mgr.map_marks().size() >= 1 and g.hud.obj_text.text.contains(Loc.t("coop_split_badge") % 2), "coop split: controls split, minimap tracks P2, objective shows 2P badge")
+	var f2 := Vector2(sin(g.player.h), cos(g.player.h))
+	g.coop_local.p2.p = g.player.p + f2 * 1.3
+	g.coop_local.p2.sync()
+	var hit_p2: bool = g.coop_local.hit_p2_from_bat(g.player.p, f2)
+	_check(hit_p2 and g.coop_local.p2.knock_state == "fly", "coop split: friendly fire bat launches P2")
+	g._quit_to_menu()
+	await _frames(4)
+	_check(not g.coop and not g.coop_local.active and not Controls.split_mode and not g.get_viewport().disable_3d, "coop split: clean exit restores single viewport and controls")
+
+	# 4-player split-screen test
+	g.coop_mgr.split_players = 4
+	g._coop_start_split()
+	await _frames(6)
+	var all_vp_ok: bool = g.coop_local._vp1 != null and g.coop_local.slots.size() == 3
+	if all_vp_ok:
+		var w3d_ref: World3D = g.coop_local._vp1.world_3d
+		for sl in g.coop_local.slots:
+			var svp: SubViewport = sl.get("vp")
+			if svp == null or svp.world_3d != w3d_ref:
+				all_vp_ok = false
+				break
+	_check(g.coop and g.coop_local.active and g.coop_local.player_count == 4 and all_vp_ok, "coop split 4P: all 4 SubViewports share World3D")
+	_check(Controls.split_mode and Controls.split_count == 4 and g.coop_mgr.map_marks().size() == 3 and g.hud.obj_text.text.contains(Loc.t("coop_split_badge") % 4), "coop split 4P: 4-player controls, minimap marks (3 extra), and 4P objective badge")
+	var j4_slot: Dictionary = g.coop_local.slots[2]
+	var j4_ch = j4_slot.get("chara")
+	var f4 := Vector2(sin(g.player.h), cos(g.player.h))
+	j4_ch.p = g.player.p + f4 * 1.3
+	j4_ch.sync()
+	var hit_j4: bool = g.coop_local.hit_from_bat(g.player.p, f4, 1)
+	_check(hit_j4 and j4_ch.knock_state == "fly", "coop split 4P: friendly fire bat launches J4")
+	g.coop_mgr.split_players = 2
+	g._quit_to_menu()
+	await _frames(4)
+	_check(not g.coop and not g.coop_local.active and not Controls.split_mode and not g.get_viewport().disable_3d, "coop split 4P: clean exit restores single viewport and controls")
+
+
+func _coop_live_wait(max_frames: int, cond: Callable) -> bool:
+	for _i in range(0, max_frames, 2):
+		if cond.call():
+			return true
+		await _frames(2)
+	return bool(cond.call())
+
+
+func _coop_live_checks(role: String, relay_url: String, sync_file: String, direct_code := "", direct_addr := "") -> void:
+	print("-- coop-live (%s -> %s) --" % [role, direct_addr if direct_addr != "" else relay_url])
+	_check(role in ["host", "client"] and (sync_file != "" or direct_code != "" or direct_addr != ""), "coop-live: valid CLI arguments (%s)" % role)
+	if not (role in ["host", "client"]) or (sync_file == "" and direct_code == "" and direct_addr == ""):
+		return
+
+	var host_pt: Vector2 = MapData.nearest_road(Vector2(25.0, -15.0))["p"]
+	var client_pt: Vector2 = MapData.nearest_road(Vector2(-35.0, 20.0))["p"]
+
+	if role == "host":
+		g.coop_mgr.profile_name = "HostMatri"
+		if direct_addr != "":
+			g.coop_mgr.host_direct(maxi(1, int(direct_addr)), g._coop_start_world)
+		else:
+			g.coop_mgr.relay_url = relay_url
+			g.coop_mgr.host_relay(relay_url, g._coop_start_world)
+
+		var hosted_ok: bool = await _coop_live_wait(900, func():
+			return g.coop and g.coop_mgr.connected and (direct_addr != "" or g.coop_mgr.room_code.length() == 4))
+		_check(hosted_ok, "coop-live host: ready (%s)" % g.coop_mgr.room_code)
+		if not hosted_ok:
+			return
+
+		if sync_file != "":
+			var tmp_path := sync_file + ".tmp"
+			var wf := FileAccess.open(tmp_path, FileAccess.WRITE)
+			_check(wf != null, "coop-live host: wrote room code sync file")
+			if wf != null:
+				wf.store_string(JSON.stringify({"code": g.coop_mgr.room_code}))
+				wf.close()
+				DirAccess.rename_absolute(tmp_path, sync_file)
+
+		var client_joined: bool = await _coop_live_wait(3600, func():
+			return g.coop_mgr.peers.has(2) and g.coop_mgr.peers[2].get("chara") != null)
+		_check(client_joined, "coop-live host: client peer 2 joined over relay and spawned avatar")
+		if not client_joined:
+			return
+		_check(String(g.coop_mgr.peers[2].get("name", "")) == "ClientMatri", "coop-live host: peer 2 name is ClientMatri")
+
+		# Move host, broadcast room settings and chat, then wait for client's synced position (acts as handshake barrier)
+		g.player.p = host_pt
+		g.player.sync()
+		var cfg_new: Dictionary = g.coop_mgr.cfg.duplicate()
+		cfg_new["police"] = true
+		cfg_new["rain"] = true
+		cfg_new["casa_estado"] = 3
+		cfg_new["friendly_fire"] = true
+		g.coop_mgr.apply_cfg(cfg_new, true)
+		g.coop_mgr.send_chat("¡Buenas desde el Host!")
+
+		var client_pos_ok: bool = await _coop_live_wait(900, func():
+			return g.coop_mgr.peers.has(2) and (g.coop_mgr.peers[2]["target_p"] as Vector2).distance_to(client_pt) < 3.0)
+		_check(client_pos_ok, "coop-live host: client position synced over relay")
+
+		# Co-pilot over relay
+		var c0 = g.coop_mgr.car_by_id.get("c_0")
+		_check(c0 != null, "coop-live host: shared car c_0 present")
+		if c0 != null:
+			g._enter_car(c0)
+			_check(g.in_car == c0, "coop-live host: entered c_0 as driver")
+			var pax_entered: bool = await _coop_live_wait(600, func():
+				return int((g.coop_mgr.car_owners.get("c_0", {}) as Dictionary).get("passenger", 0)) == 2)
+			_check(pax_entered, "coop-live host: saw client enter c_0 as co-pilot")
+			var pax_exited: bool = await _coop_live_wait(600, func():
+				return int((g.coop_mgr.car_owners.get("c_0", {}) as Dictionary).get("passenger", 0)) == 0)
+			_check(pax_exited, "coop-live host: saw client exit co-pilot")
+			if g.in_car == c0:
+				g._exit_car()
+			await _frames(10)
+
+		# Chess 1v1 over relay
+		if g.ajedrez != null and g.ajedrez._plaza() != null:
+			g.ajedrez.send_pvp_invite(2, 0)
+			var chess_started: bool = await _coop_live_wait(900, func():
+				return g.ajedrez.active and g.ajedrez.pvp)
+			_check(chess_started and g.ajedrez.mine == 0, "coop-live host: Chess 1v1 started as White")
+			if chess_started:
+				var wm: PackedInt32Array = g.ajedrez.eng.legal_from(0x14)
+				_check(not wm.is_empty(), "coop-live host: white e2 legal moves available")
+				g.ajedrez.play(wm[0])
+				var black_replied: bool = await _coop_live_wait(900, func():
+					return g.ajedrez.eng.side == 0 and g.ajedrez.eng.board[0x64] == 0)
+				_check(black_replied, "coop-live host: received client Black move over relay")
+				await _frames(10)
+				g.ajedrez.leave()
+				await _frames(10)
+
+		# Xandro multiplayer race over relay
+		if g.xandro != null:
+			await _frames(45)
+			g.xandro.request_coop_race(0)
+			await _frames(10)
+			_check(g.xandro.running() and g.xandro._coop_race and g.xandro._rivals.size() == 6, "coop-live host: Xandro co-op race started")
+			var got_prog: bool = await _coop_live_wait(900, func():
+				return not is_zero_approx(float(g.xandro._coop_prog.get(2, 0.0))))
+			_check(got_prog, "coop-live host: received client race progress over relay")
+			await _coop_live_wait(600, func():
+				return FileAccess.file_exists(sync_file + ".done") if sync_file != "" else (not g.coop_mgr.peers.has(2)))
+			g.xandro.abort(true)
+			await _frames(10)
+		else:
+			await _coop_live_wait(600, func():
+				return FileAccess.file_exists(sync_file + ".done") if sync_file != "" else (not g.coop_mgr.peers.has(2)))
+		g._quit_to_menu()
+		await _frames(4)
+		_check(not g.coop and not g.coop_mgr.active, "coop-live host: clean exit back to main menu")
+
+	else:
+		g.coop_mgr.profile_name = "ClientMatri"
+		if direct_addr != "":
+			g.coop_mgr.join_direct(direct_addr, g._coop_start_world)
+		else:
+			var code := direct_code.strip_edges().to_upper()
+			if code == "":
+				var got_code: bool = await _coop_live_wait(3600, func():
+					if not FileAccess.file_exists(sync_file):
+						return false
+					var raw := FileAccess.get_file_as_string(sync_file)
+					var obj = JSON.parse_string(raw)
+					return obj is Dictionary and String(obj.get("code", "")).length() == 4)
+				_check(got_code, "coop-live client: received room code from host")
+				if not got_code:
+					return
+				var code_obj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(sync_file))
+				code = String(code_obj.get("code", ""))
+			g.coop_mgr.relay_url = relay_url
+			g.coop_mgr.join_relay(relay_url, code, g._coop_start_world)
+
+		var joined_ok: bool = await _coop_live_wait(900, func():
+			return g.coop and g.coop_mgr.connected and g.coop_mgr.peers.has(1) and g.coop_mgr.peers[1].get("chara") != null)
+		_check(joined_ok, "coop-live client: joined room %s and spawned host avatar" % g.coop_mgr.room_code)
+		if not joined_ok:
+			return
+		_check(String(g.coop_mgr.peers[1].get("name", "")) == "HostMatri", "coop-live client: host peer name is HostMatri")
+
+		var synced_world: bool = await _coop_live_wait(900, func():
+			if not g.coop_mgr.peers.has(1):
+				return false
+			var pd: Dictionary = g.coop_mgr.peers[1]
+			var pos_ok: bool = (pd["target_p"] as Vector2).distance_to(host_pt) < 3.0
+			var cfg_ok: bool = (not g.police_off()) and bool(g.raining) and (g.get("casa") == null or g.casa.state == 3) and bool(g.coop_mgr.cfg.get("friendly_fire", false))
+			var chat_ok: bool = float(pd.get("chat_t", 0.0)) > 0.0
+			return pos_ok and cfg_ok and chat_ok)
+		_check(synced_world, "coop-live client: synced host position, room settings, and chat over relay")
+
+		# Now move client to client_pt so host knows client verified everything
+		g.player.p = client_pt
+		g.player.sync()
+
+		# Co-pilot over relay
+		var c0 = g.coop_mgr.car_by_id.get("c_0")
+		_check(c0 != null, "coop-live client: shared car c_0 present")
+		if c0 != null:
+			var saw_driver: bool = await _coop_live_wait(900, func():
+				return g.coop_mgr.car_has_remote_driver(c0))
+			_check(saw_driver, "coop-live client: recognized host driving c_0")
+			var entered_pax: bool = g.coop_mgr.enter_passenger(c0)
+			_check(entered_pax and g.coop_mgr.riding_as_passenger == c0, "coop-live client: entered c_0 as co-pilot")
+			await _frames(30)
+			g.coop_mgr.exit_passenger()
+			_check(g.coop_mgr.riding_as_passenger == null, "coop-live client: exited co-pilot cleanly")
+			await _frames(20)
+
+		# Chess 1v1 over relay
+		if g.ajedrez != null and g.ajedrez._plaza() != null:
+			var got_invite: bool = await _coop_live_wait(900, func():
+				return not g.ajedrez.pending_invite.is_empty())
+			_check(got_invite, "coop-live client: received Chess 1v1 invite over relay")
+			if got_invite:
+				g.ajedrez.accept_pvp_invite()
+				var chess_started: bool = await _coop_live_wait(900, func():
+					return g.ajedrez.active and g.ajedrez.pvp)
+				_check(chess_started and g.ajedrez.mine == 8, "coop-live client: Chess 1v1 started as Black")
+				if chess_started:
+					var got_white: bool = await _coop_live_wait(900, func():
+						return g.ajedrez.eng.side == 8 and g.ajedrez._busy <= 0.0)
+					_check(got_white, "coop-live client: received host White move over relay")
+					var bm: PackedInt32Array = g.ajedrez.eng.legal_from(0x64)
+					_check(not bm.is_empty(), "coop-live client: black e7 legal moves available")
+					g.ajedrez.play(bm[0])
+					var got_resign: bool = await _coop_live_wait(900, func():
+						return g.ajedrez.result == "won")
+					_check(got_resign, "coop-live client: host leave/resign synced over relay")
+					g.ajedrez.leave()
+					await _frames(4)
+
+		# Xandro multiplayer race over relay
+		if g.xandro != null:
+			var race_started: bool = await _coop_live_wait(1200, func():
+				return g.xandro.running() and g.xandro._coop_race)
+			_check(race_started and g.xandro._rivals.size() == 6 and g.xandro._coop_human_cars.has(1), "coop-live client: joined host Xandro co-op race")
+			if race_started:
+				var got_ai: bool = await _coop_live_wait(900, func():
+					return not g.xandro._coop_ai_targets.is_empty())
+				_check(got_ai, "coop-live client: received host AI car sync (race_ai)")
+				await _frames(30)
+				g.xandro.abort(true)
+				await _frames(4)
+
+		if sync_file != "":
+			var df := FileAccess.open(sync_file + ".done", FileAccess.WRITE)
+			if df != null:
+				df.store_string("ok")
+				df.close()
+		g._quit_to_menu()
+		await _frames(4)
+		_check(not g.coop and not g.coop_mgr.active, "coop-live client: clean exit back to main menu")
