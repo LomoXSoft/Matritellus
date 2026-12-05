@@ -146,6 +146,8 @@ func build(world, d: Dictionary) -> Node3D:
 			_adosado(String(Short.ADOSADOS[id]))
 		elif Short.ROSAS.has(id):
 			_rosa(Short.ROSAS[id] as Array)
+		elif Short.CIERRES.has(id):
+			_cierre(Short.CIERRES[id] as Array)
 		elif Short.HILERA21.has(id):
 			_hilera21(String(Short.HILERA21[id]))
 		elif SPECS.has(id):
@@ -332,6 +334,10 @@ func _tool(key):
 				um.roughness = 1.0
 				um.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m = um
+			elif name == "cesped":          # a garden's lawn (_cierre: the user, 5 Dec 2026, «algo más tipo césped»)
+				m = W._tmat(0x8cc45e, "grass", 3.0)
+			elif name == "solado":          # paving by a garden's fence, off the street (_cierre): not one of the pavements MapData reads back
+				m = W._tmat(0xdcd5c8, "pavement", 2.0)
 			else:
 				m = Parts.mat(int(key))
 			if kept != null:
@@ -1018,6 +1024,11 @@ static func _word(s: String):
 ## A line that begins "quiebro " is a floor of the wall that carries the front on past a bend of the street (a street
 ## side that starts at an end of the front and runs on along it), written like a "lado" line, from its left end as you
 ## face it. For a house whose "lado" lines belong to a longer wall on another street (sanisidro_34, 25 Nov 2026).
+## A line that begins "costado <x>,<z> " is a floor of a wall that gives on to no street (on a garden, a yard, seen over
+## its fence), written like a "lado" line: <x>,<z> is a point near the middle of that wall in the house's own frame (x
+## along the front from its left end, z out from it, so behind the front is below 0). That wall is built as a front of
+## its own then, its places from its left end as you face it, with no street pavement laid along it. For the end house of
+## the Calle de las Viñas on its corner garden (the user, 5 Dec 2026: «La esquina es muy distinta»).
 static func _unpack(a: Array) -> Dictionary:
 	var spec := {"eaves": String(a[0]), "floors": []}
 	var usual := {"win": [1.1, 1.0, 1.2], "bal": [1.1, 2.2], "door": [1.1, 2.3], "gar": [2.8, 2.6], "shop": [3.0, 2.6], "arc": [1.6, 0.1, 2.4]}
@@ -1034,6 +1045,15 @@ static func _unpack(a: Array) -> Dictionary:
 			line = line.substr(8).strip_edges()
 			if not spec.has("turn"):
 				spec["turn"] = []
+		if line.begins_with("costado "):           # a floor of one wall off the street, on a garden or a yard (see the docs)
+			var at_w := line.substr(8).strip_edges().get_slice(" ", 0)
+			into = "costado " + at_w
+			line = line.substr(8).strip_edges().substr(at_w.length()).strip_edges()
+			if not spec.has(into):
+				spec[into] = []
+				if not spec.has("costados"):
+					spec["costados"] = []
+				spec["costados"].append(into)
 		if line.begins_with("faldon "):          # the roof hipped at an end (see the docs)
 			var hw := line.substr(7).strip_edges()
 			spec["hip"] = (1 if hw.contains("<") else 0) + (2 if hw.contains(">") else 0)
@@ -1766,6 +1786,17 @@ func _on_front(p: Vector2, tol: float) -> bool:
 ## beyond them: the stretch in front of the front is the front, and drawn a second time as a wall of its own it walls
 ## up the doors and windows (the plot is often a little wider than the front taken for it). The pieces left are marked
 ## (a fifth value), so that one that ends within a hand's breadth of the front is still drawn.
+## the "costado" lines of the spec whose point lies on the wall from a to b (within 0.6 m), or ""
+func _costado(a: Vector2, b: Vector2, spec: Dictionary) -> String:
+	for key in spec.get("costados", []):
+		var xz := String(key).substr(8).split(",")
+		if xz.size() != 2:
+			continue
+		var q := Vector2(xz[0].to_float(), xz[1].to_float())
+		if Geometry2D.get_closest_point_to_segment(q, a, b).distance_to(q) < 0.6:
+			return String(key)
+	return ""
+
 func _edges(pc: Dictionary, tol: float) -> Array:
 	var res: Array = []
 	for e in pc["edges"]:
@@ -1979,23 +2010,27 @@ func _from_spec(spec: Dictionary) -> void:
 				elif not e[2]:
 					_plain(a, b, nrm, -1.4, _mat(floors[0].get("wall", spec.get("wall", 0xf2efe6))), gh)
 				continue
+			var own := _costado(a, b, spec)                   # (a wall off the street with floors of its own: "costado" lines)
 			if e[2]:                                          # a neighbour as tall stands against it: only what shows above
 				_plain(a, b, nrm, top - 0.02, side_key)
-			elif e[3] and ln >= 3.0:                          # it gives on to another street: a front of its own
+			elif (e[3] or own != "") and ln >= 3.0:           # it gives on to another street: a front of its own
 				_xf = Transform3D(Basis(Vector3(-d.x, 0.0, -d.y), Vector3.UP, Vector3(nrm.x, 0.0, nrm.y)), Vector3(b.x, 0.0, b.y))
 				# (the front carried on past a bend of the street: what its "quiebro" lines say, in the place of the "lado" ones)
 				var bend: bool = spec.has("turn") and absf(b.x - a.x) > 0.9 * ln and (_on_front(a, tol) or _on_front(b, tol))
 				var keep = spec.get("flank")
 				if bend:
 					spec["flank"] = spec["turn"]
-				_flank = bend or ln >= flank - 0.001
+				if own != "":
+					spec["flank"] = spec[own]
+				_flank = bend or own != "" or ln >= flank - 0.001
 				_facade(ln, spec, true)
 				_flank = false
-				if bend and keep == null:
+				if (bend or own != "") and keep == null:
 					spec.erase("flank")
-				elif bend:
+				elif bend or own != "":
 					spec["flank"] = keep
-				_acera(ln)
+				if own == "":                                 # (no street along a garden's wall: no pavement)
+					_acera(ln)
 				if not _flat_roof:
 					box(-0.05, top - 0.05, 0.0, ln + 0.1, 0.11, 0.14, 0xc9a07a)
 				_xf = Transform3D.IDENTITY
@@ -2158,6 +2193,121 @@ func _adosado(side: String) -> void:
 		box(gate0 + 0.1 + k * 0.15, 0.1, -0.19, 0.04, 1.0, 0.04, 0xe8e4d8)
 	box(gate0, 1.06, -0.2, 1.0, 0.05, 0.05, 0xe8e4d8)
 	_acera(W)
+
+## A front garden's fence on the plot line at the pavement, the house standing back behind its garden (the terraced
+## houses of the Calle de las Viñas, their fronts 6 m back). The user, 5 Dec 2026: «se supone que todas las casas están
+## a la misma distancia de la carretera pero luego cambia la entrada (unas tienen cochera cubierta, otras jardinillo,
+## otras bancos, casi todas vallas, ...)». Its key (rc null, casas_calles.gd CIERRES) has the plot line for its front;
+## `p` is its stretches from the left end as you face it, in metres: [from, to, kind, {...}], a pillar at each end of
+## each. Kinds: "valla" a low wall with an iron railing on it, "seto" the same with a hedge behind, "lamas" a low wall
+## with brown slats on it, "muro" a wall of pale stone panels, "puerta" a wooden door in it, "verja" an iron gate,
+## "porton" a double iron gate for a car (sheet below, bars above), "porche" an iron gate under a tiled roof on brick
+## pillars. In {...}: "b" the low wall's colour (or the wall's, or a masonry), "c" the iron's (the door's, the slats'), "p"
+## the pillars' (a colour or a masonry), "v" the hedge's, "vh" its height, "d" how deep a porch's roof goes in, "h" ivy
+## grown in an arch over a gate, "sin0" / "sin1" no pillar at its start / end (where another fence's pillar turns the corner).
+## Two kinds draw no fence but the ground (the user, 5 Dec 2026: «El suelo de los jardines lo cambiaría a algo más tipo
+## césped»): "cesped" the garden's lawn behind the fence, from "z" in to "d" in; "solado" paving in front of it out to "d",
+## kept off the street's own pavement.
+func _cierre(p: Array) -> void:
+	var L: float = length
+	var posts := {}                     # x -> [height, what]
+	for s in p:
+		var x0: float = float(s[0])
+		var x1: float = float(s[1])
+		var kind := String(s[2])
+		var o: Dictionary = s[3] if s.size() > 3 else {}
+		if kind == "cesped" or kind == "solado":
+			_suelo(x0, x1, kind, float(o.get("d", 5.0)), float(o.get("z", 0.3)))
+			continue
+		var w := x1 - x0
+		var iron: int = int(o.get("c", 0x6e2422))
+		var low = String(o["b"]) if o.get("b") is String else "r%d" % int(o.get("b", 0x8e2f2c))
+		var ph := 1.8
+		match kind:
+			"valla", "seto":
+				box(x0, FOOT, -0.25, w, 0.55 - FOOT, 0.25, low)
+				box(x0, 0.55, -0.27, w, 0.04, 0.29, 0xe8e2d4)                       # its coping
+				_verja(x0 + 0.05, x1 - 0.05, 0.59, 1.0, -0.14, iron)
+				if kind == "seto":
+					box(x0 + 0.1, 0.0, -0.95, w - 0.2, float(o.get("vh", 1.85)), 0.68, "r%d" % int(o.get("v", 0x3f5f2e)))
+			"lamas":
+				box(x0, FOOT, -0.25, w, 0.6 - FOOT, 0.25, low)
+				for k in range(7):
+					box(x0, 0.64 + k * 0.155, -0.17, w, 0.12, 0.05, int(o.get("c", 0x7a5636)))
+			"muro":
+				box(x0, FOOT, -0.3, w, 1.65 - FOOT, 0.3, "r%d" % int(o.get("b", 0xe6dcc6)))
+				box(x0 - 0.02, 1.65, -0.32, w + 0.04, 0.06, 0.34, 0xd6ccb4)          # its coping
+				for k in range(1, 4):                                                # the joints of its panels
+					box(x0, k * 0.5 - 0.0075, 0.0, w, 0.015, 0.004, 0xc9bda4)
+				var n := maxi(1, int(round(w / 1.0)))
+				for k in range(1, n):
+					box(x0 + k * w / n - 0.0075, 0.0, 0.0, 0.015, 1.65, 0.004, 0xc9bda4)
+				ph = 1.75
+			"puerta":
+				box(x0, FOOT, -0.3, w, 0.04 - FOOT, 0.3, 0xb8b0a0)                  # its step
+				box(x0, 0.04, -0.2, w, 2.0, 0.06, int(o.get("c", 0x6a4a30)))        # the door
+				box(x0, 2.04, -0.32, w, 0.16, 0.34, "r%d" % int(o.get("b", 0xe6dcc6)))   # the lintel
+				box(x0 + w - 0.2, 0.95, -0.15, 0.03, 0.14, 0.04, 0x2a2622)            # its handle
+				ph = 2.2
+			"verja":
+				box(x0, FOOT, -0.22, w, 0.05 - FOOT, 0.22, 0xb8b0a0)
+				_verja(x0 + 0.03, x1 - 0.03, 0.05, 1.75, -0.13, iron)
+				if o.has("h"):                  # ivy grown over it in an arch (the corner of the Viñas, Street View 2024)
+					var iv := "r%d" % int(o.get("v", 0x3a5a2a))
+					box(x0 - 0.35, 0.55, -0.75, 0.33, 1.9, 0.5, iv)
+					box(x1 + 0.02, 0.55, -0.75, 0.33, 1.9, 0.5, iv)
+					box(x0 - 0.35, 2.0, -0.75, w + 0.7, 0.5, 0.5, iv)
+			"porton":
+				box(x0, FOOT, -0.22, w, 0.05 - FOOT, 0.22, 0xb8b0a0)
+				box(x0 + 0.03, 0.08, -0.14, w - 0.06, 0.85, 0.025, iron)              # sheet below...
+				_verja(x0 + 0.03, x1 - 0.03, 0.05, 1.8, -0.13, iron)                  # ...bars above
+				box(x0 + w / 2.0 - 0.03, 0.05, -0.15, 0.06, 1.8, 0.05, iron)           # where its two leaves meet
+			"porche":
+				box(x0, FOOT, -0.22, w, 0.05 - FOOT, 0.22, 0xb8b0a0)
+				_verja(x0 + 0.03, x1 - 0.03, 0.05, 1.9, -0.13, iron)
+				ph = 2.55
+		if kind == "porche" or (s.size() > 3 and o.has("roof")):
+			var dp: float = float(o.get("d", 2.2))
+			quad(Vector3(x0 - 0.2, 2.55, 0.3), Vector3(x1 + 0.2, 2.55, 0.3), Vector3(x1 + 0.2, 2.8, -dp), Vector3(x0 - 0.2, 2.8, -dp), "tiles", Vector3(0, 0.97, 0.12),
+				[Vector2(x0 - 0.2, dp + 0.3) / 1.6, Vector2(x1 + 0.2, dp + 0.3) / 1.6, Vector2(x1 + 0.2, 0) / 1.6, Vector2(x0 - 0.2, 0) / 1.6])
+			box(x0 - 0.2, 2.47, -dp, w + 0.4, 0.06, dp + 0.3, 0x8a5a3a)           # its underside of boards
+			box(x0 - 0.2, 2.35, 0.1, w + 0.4, 0.12, 0.14, 0xe8e2d4)                # the white edge along its front
+		for ei in range(2):
+			if o.get("sin%d" % ei, false):
+				continue
+			var k := snappedf(x0 if ei == 0 else x1, 0.01)
+			if not posts.has(k) or float(posts[k][0]) < ph:
+				posts[k] = [ph, o.get("p", 0xf2efe6)]
+	for k in posts:                     # the pillars: at each end of each stretch, inside the plot's own line
+		var x: float = clampf(float(k), 0.17, L - 0.17)
+		var what = posts[k][1]
+		box(x - 0.17, FOOT, -0.36, 0.34, float(posts[k][0]) - FOOT, 0.4, ("r%d" % int(what)) if (what is int or what is float) else String(what))
+		box(x - 0.2, float(posts[k][0]), -0.39, 0.4, 0.05, 0.46, 0xe8e2d4)       # its cap
+
+## a garden's ground (_cierre): its lawn behind the fence ("cesped", from z0 in to deep in) or paving in front of it
+## ("solado", out to deep, but never onto the street's own pavement: MapData.PAVEMENT_OUT), over the ground a metre at a time
+func _suelo(x0: float, x1: float, kind: String, deep: float, z0: float) -> void:
+	var n := maxi(1, int(ceil((x1 - x0) / 1.0)))
+	for i in range(n):
+		var xa := x0 + (x1 - x0) * i / n
+		var xb := x0 + (x1 - x0) * (i + 1) / n
+		if kind == "cesped":
+			quad(_ground(xa, -z0, 0.08), _ground(xb, -z0, 0.08), _ground(xb, -deep, 0.08), _ground(xa, -deep, 0.08), kind, Vector3.UP)
+			continue
+		var da := minf(deep, MapData.road_edge_dist(_on_map(xa, 0.0)) - MapData.PAVEMENT_OUT / 2.0 - 0.05)
+		var db := minf(deep, MapData.road_edge_dist(_on_map(xb, 0.0)) - MapData.PAVEMENT_OUT / 2.0 - 0.05)
+		if da < 0.4 or db < 0.4:
+			continue
+		quad(_ground(xa, 0.02, 0.03), _ground(xb, 0.02, 0.03), _ground(xb, db - 0.15, 0.03), _ground(xa, da - 0.15, 0.03), kind, Vector3.UP)
+		quad(_ground(xa, da - 0.15, 0.05), _ground(xb, db - 0.15, 0.05), _ground(xb, db, 0.05), _ground(xa, da, 0.05), 0xb9b4a8, Vector3.UP)      # its kerb
+
+## an iron railing or gate along the front from x0 to x1: uprights every 12 cm between a bar at its foot and one on top
+func _verja(x0: float, x1: float, y: float, h: float, z: float, c: int) -> void:
+	var n := maxi(2, int(round((x1 - x0) / 0.12)))
+	for i in range(n + 1):
+		box(x0 + (x1 - x0 - 0.02) * i / n, y, z, 0.02, h, 0.02, c)
+	box(x0, y, z - 0.01, x1 - x0, 0.04, 0.04, c)
+	box(x0, y + h - 0.04, z - 0.01, x1 - x0, 0.04, 0.04, c)
 
 ## One of the ochre terraced houses of 1999-2000 in the Calle de la Rosa de Santa María (Catastro's "CL ROSA"), after
 ## Catastro's parts, its photos and Street View 2024, built the way the Segadores ones are (_adosado). Its front, `length`

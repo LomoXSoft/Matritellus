@@ -28,7 +28,7 @@ const TINTS := [0xe8322a, 0xf2c230, 0x2a82d8, 0x3aa84a, 0xf07a22, 0xe85aa8, 0x8a
 const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "maruja", "venancio", "dolores", "genaro", "kevin",
 	"alberto", "chiki", "vip", "henry", "luis", "alcalde", "katakumba",
 	"alcaldesa", "nino_negro", "diurno", "nocturno", "feliciano",
-	"tomasa", "edmundo", "javi", "marciano", "maxi", "manuela", "koke", "fatima", "pili", "ezequiel", "frank", "foski", "pochi",
+	"tomasa", "edmundo", "javi", "marciano", "maxi", "manuela", "koke", "fatima", "dalia", "pili", "ezequiel", "frank", "foski", "pochi",
 	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo", "solteron", "divorciado", "vasile", "rufiano", "lucia", "estanquera", "edut"]
 const DOG := "res://assets/veterinario/cocker.glb"       # Rodolfo's figure: the clinic's cocker (Pretil's model), standing on all fours
 const DOG_K := 0.34

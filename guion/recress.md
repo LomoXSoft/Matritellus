@@ -15,7 +15,7 @@
 >    «político»; al final reconoce que no hay dinero: el único modo es que lo pongas tú; si no lo tienes, te espera
 >    ahí. El dinero se recupera x2 al terminar. Pagado, te manda a la copistería a por carteles; él irá llamando a gente.
 > 2. La copistería (NPC genérico en la puerta, de momento): el alcalde ya ha llamado; raro que paguen por adelantado,
->    pero no se queja; te da los carteles (x5); ella es más de ver Nerflis; te recomienda cinco comercios. Los objetos
+>    pero no se queja; te da los carteles (x10); ella es más de ver Nerflis; te recomienda diez comercios. Los objetos
 >    de misión salen en verde con contorno en las conversaciones y los objetivos en rojo con contorno negro.
 > 3. Pegado el último cartel, Alberto te llama: hay muchísima gente. Fundido, gente en las puertas y un cartel del
 >    torneo a cada lado. Alberto te saluda; el alcalde ha llamado a gente y pegado carteles. Dentro (transporte como la
@@ -59,7 +59,7 @@ Y además, en el mismo mensaje:
     a verle.
   - El alcalde: discurso de político; sin dinero, la misión queda en pausa (el resto del pueblo, tuyo) y él te espera
     con su marca en el mapa.
-  - La copistería: Calle Teniente Infante (Catastro 4190004VJ5649S); te da cinco carteles. Sirven para cualquier comercio:
+  - La copistería: Calle Teniente Infante (Catastro 4190004VJ5649S); te da diez carteles. Sirven para cualquier comercio:
     los del mapa (supermercados, farmacias, librerías, bares, la peluquería, talleres), los del juego (V.I.P., Henry,
     el kebab, el quiosco) y las tiendas con rótulo de las casas hechas a mano. E delante de la fachada y se pega.
   - El torneo, la final, el reto (negarse una vez trae la de la madre), la partida (E en la máquina: Tokken 9 de verdad, `guion/tokken9.md`), el final

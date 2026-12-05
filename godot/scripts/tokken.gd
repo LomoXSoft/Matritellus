@@ -39,6 +39,12 @@ const BUFFER := 12               # frames a button pressed too soon is remembere
 const CANCEL_STARTUP := 8        # a strong blow out of a quick one that landed comes out this fast
 const CHAIN_SCALE := 0.85        # each blow of a combo hurts this much of the one before
 const ROSTER := ["cleopatra", "napoleon", "samurai", "dracula", "monstruo", "raptor"]
+## (film()) frames of fighting before the one who is to lose can go down (until then their bar cannot fall below a
+## floor that sinks to nothing); before their guard comes down and the winner hits harder; and before the knockout
+## comes whatever happens (with the 88 frames of "Asalto final", a round of fifteen to twenty-five seconds)
+const FILM_MIN := 60 * 14
+const FILM_PUSH := 60 * 17
+const FILM_END := 60 * 23
 
 ## what every blow of a kind is like, unless the fighter's own says otherwise. startup / active / recover: frames
 ## before it can hit, while it can, and after; reach: from the middle of whoever throws it; lunge: how far it carries
@@ -191,6 +197,10 @@ var paused := false
 var hold := false                # (the tests: everything stands still for a picture)
 var won := false
 var test_inp = null              # (the tests play for you: {dir, up, light, heavy, special})
+var filming := false             # (film(): the machine plays both sides, on the Recress's big screen)
+var film_win: Fighter = null     # (and this one wins it)
+var film_t := 0                  # frames of fighting in it
+var _film_ko: Callable           # (called once, at the knockout)
 var _done: Callable
 var _phase_was := ""
 var _acc := 0.0
@@ -241,6 +251,8 @@ func start(o: Dictionary, done: Callable) -> void:
 	paused = false
 	mute = false
 	test_inp = null
+	filming = false
+	film_win = null
 	_phase_was = G.phase
 	_mouse_was = Input.mouse_mode
 	G.phase = "tokken"
@@ -254,7 +266,60 @@ func start(o: Dictionary, done: Callable) -> void:
 	_to("select")
 	_snd("coin")
 
+## (recress.gd) The final of the tournament as a film on the hall's big screen: only its last round, the machine's own
+## players on both sides, and the one o["win"] names ("a" or "b") wins it, whatever happens. o: {a, a_tag, a_ai, b,
+## b_tag, b_ai, win, stage, seed}. `ko` is called once, at the knockout, with whether that one won (always, unless
+## something is wrong). Whoever holds it puts it under a SubViewport and ticks it: the phase, the mouse and the town's
+## 3D are left alone, it makes no sound (the hall is the noise), and it stays on its last picture until it is freed.
+func film(o: Dictionary, ko: Callable) -> void:
+	_load()
+	opts = o
+	filming = true
+	_film_ko = ko
+	active = true
+	visible = true
+	paused = false
+	mute = false
+	test_inp = null
+	rng.seed = int(o.get("seed", 9))              # (the same fight every time)
+	a = _make(String(o["a"]), String(o["a_tag"]), false, String(o["a_ai"]))
+	b = _make(String(o["b"]), String(o["b_tag"]), false, String(o["b_ai"]))
+	if a.id == b.id:
+		b.tint = Color(0.72, 0.86, 1.3)
+	stage_n = int(o.get("stage", 0))
+	if stage_n == 0:
+		stage_n = int(b.d["stage"])
+	a.wins = TO_WIN - 1                           # (a round each: the banner says "Asalto final")
+	b.wins = TO_WIN - 1
+	film_win = b if String(o.get("win", "a")) == "b" else a
+	film_t = 0
+	round_n = TO_WIN * 2 - 1
+	_begin_round()
+
+## (the film) the round goes the way it is meant to: after a while the loser stops covering up and the winner hits
+## harder (_connect), and in the end down they go anyway
+func _film_tick() -> void:
+	film_t += 1
+	var loser: Fighter = b if film_win == a else a
+	if film_t == FILM_PUSH:
+		loser.ai["p"] = AI["novato"]
+	if film_t >= FILM_END and loser.hp > 0.0:
+		force_ko()
+
+## (the film) down goes the one who is to lose, now
+func force_ko() -> void:
+	if not filming or film_win == null or not (mode == "intro" or mode == "fight"):
+		return
+	_to("fight")
+	var loser: Fighter = b if film_win == a else a
+	loser.hp = 0.0
+	loser.flash = 6
+	_add_fx("spark", loser.x, loser.y + loser.tall * 0.62, film_win.face, 1.5, 9)
+	_check_ko()
+
 func _finish() -> void:
+	if filming:                                   # (the film is never over: it is freed)
+		return
 	active = false
 	visible = false
 	G.get_viewport().disable_3d = false
@@ -411,6 +476,8 @@ func _frame() -> void:
 			elif mode_t >= 88:
 				_to("fight")
 		"fight":
+			if filming:
+				_film_tick()
 			_sim()
 			if mode == "fight":
 				clock_t += 1
@@ -435,7 +502,11 @@ func _frame() -> void:
 				if a.wins >= TO_WIN or b.wins >= TO_WIN:
 					won = a.wins > b.wins
 					_to("end")
-					_banner(Loc.t("tk_you_win") if won else Loc.t("tk_you_lose"), 400, a.name if won else b.name)
+					if filming:                       # (the film: who won it, by name; nobody here is "you")
+						var w: Fighter = a if won else b
+						_banner(String(Loc.t("tk_wins")) % w.tag, 400, w.name)
+					else:
+						_banner(Loc.t("tk_you_win") if won else Loc.t("tk_you_lose"), 400, a.name if won else b.name)
 					_snd("win" if won else "lose")
 				else:
 					if round_winner != null:
@@ -443,7 +514,7 @@ func _frame() -> void:
 					_begin_round()
 		"end":
 			_sim()
-			if mode_t > 170 or (_pressed["ok"] and mode_t > 50):
+			if not filming and (mode_t > 170 or (_pressed["ok"] and mode_t > 50)):
 				_finish()
 	for k in _pressed:
 		_pressed[k] = false
@@ -872,6 +943,14 @@ func _connect(f: Fighter, o: Fighter, m: Dictionary, dirn: int, shot) -> void:
 	var dmg: float = float(m["dmg"]) * float(f.d["power"]) / float(o.d["tough"]) * pow(CHAIN_SCALE, o.chain)
 	if mode != "fight":
 		dmg = 0.0
+	if filming and film_win != null:              # (the film: the one meant to win takes less and never goes down; the
+		if o == film_win:                         # other cannot go down too soon, and late on is hit harder)
+			dmg = minf(dmg * 0.55, maxf(0.0, o.hp - 1.0))
+		else:
+			if film_t >= FILM_PUSH:
+				dmg *= 1.8
+			if film_t < FILM_MIN:
+				dmg = minf(dmg, maxf(0.0, o.hp - lerpf(55.0, 1.0, float(film_t) / float(FILM_MIN))))
 	o.hp = maxf(0.0, o.hp - dmg)
 	o.took += dmg
 	o.chain += 1
@@ -946,6 +1025,9 @@ func _check_ko() -> void:
 	shake = 12.0
 	_banner(Loc.t("tk_ko"), 150, "", 1)
 	_snd("ko")
+	if filming and _film_ko.is_valid():           # (the film's holder: the knockout, now)
+		_film_ko.call_deferred(round_winner == film_win)
+		_film_ko = Callable()
 
 func _time_up() -> void:
 	round_winner = null if absf(a.hp - b.hp) < 0.01 else (a if a.hp > b.hp else b)
@@ -1216,7 +1298,7 @@ func _banner(text, frames: int, sub = "", size := 0) -> void:
 	set_meta("banner_size", size)
 
 func _snd(k: String) -> void:
-	if mute:
+	if mute or filming:
 		return
 	match k:
 		"coin":
@@ -1311,7 +1393,8 @@ func _pose(f: Fighter) -> int:
 func _draw_screen() -> void:
 	if not active:
 		return
-	_view = screen.size
+	if screen.size.y >= 1.0:                      # (a SubViewport's film: not before it has its size)
+		_view = screen.size
 	screen.draw_rect(Rect2(Vector2.ZERO, _view), Color.BLACK)
 	match mode:
 		"select":
@@ -1483,7 +1566,7 @@ func _draw_fight() -> void:
 	_draw_hud()
 	if banner_t > 0:
 		_draw_banner()
-	if not Touch.on and (mode == "intro" or (mode == "fight" and round_n == 1 and clock > 90)):
+	if not Touch.on and not filming and (mode == "intro" or (mode == "fight" and round_n == 1 and clock > 90)):
 		var ui := _view.y / 720.0
 		_text("← → " + String(Loc.t("tk_h_move")) + "   ↑ " + String(Loc.t("tk_h_jump")) + "   " + String(Loc.t("tk_h_block")), Vector2(_view.x / 2.0, _view.y - 82.0 * ui), 2.0, Color(1, 1, 1, 0.92), 1)
 		_hint_row([["punch", Loc.t("tk_h_light")], ["interact", Loc.t("tk_h_heavy")], ["handbrake", Loc.t("tk_h_special")]], _view.y - 56.0 * ui, 2.0)

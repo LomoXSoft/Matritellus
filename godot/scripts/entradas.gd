@@ -23,6 +23,7 @@ const FAR := 40.0                       # it is not drawn from further off than 
 const OUT := 1.1                        # how far before the door the arrow stands
 const GREEN := Color(0.22, 0.84, 0.3)
 const ARROW_ALPHA := 0.8                # how solid the arrow is (a little see-through: the user, 16 Nov 2026)
+const SHUT_NEAR := STEP * 2.5           # this near the spot before a shut door, the prompt line says so (shut_text)
 
 var G
 var _marks := {}                        # [place, "out"|"in"] key -> Node3D (the arrow and its ring)
@@ -31,6 +32,8 @@ var _spin := 0.0
 var _was_in := false                    # were you indoors last time
 var _enter = null                       # the place whose way in you are standing on (game.gd: "Entrar" on the button)
 var _exit = null                        # the place whose way out you are standing on (game.gd: "Salir" on the button)
+var _shut = null                        # the shut place whose door you are standing at (game.gd: "Cerrao..." on the prompt line)
+var _shut_for_good := false             # ...shut for the story, not for its hours: no "vuelve más tarde"
 var _mat: StandardMaterial3D
 var _ink: StandardMaterial3D
 var _ring_mat: StandardMaterial3D
@@ -107,6 +110,9 @@ func shops() -> Array:
 	var op = G.world.get("optica") if G.world != null else null
 	if op != null and op.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(op.dentro)):   # the optician "Óptica Corsa" of the Calle del Salvador (its set: optica_dentro.gd; shut to you until Josefa's Vizum: tiendas_ropa.gd)
 		out.append(op.dentro)
+	var tio = G.world.get("tinf_optica") if G.world != null else null
+	if tio != null and tio.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(tio.dentro)):   # the optician "Óptica Calia" of the Teniente Infante, Pretil's (its set: calia_dentro.gd; Dalia behind the counter, dalia.gd; shut like the Corsa until Josefa's Vizum)
+		out.append(tio.dentro)
 	var cvs = G.world.get("cuevas") if G.world != null else null
 	if cvs != null and cvs.get("dentro") != null:  # the «Sala Cavernas KAE» of the old road, once restored and only at night (its set: cuevas_dentro.gd)
 		out.append(cvs.dentro)
@@ -153,7 +159,7 @@ func way_to(p: Vector2) -> Vector2:
 ## the set a place off the map is in (null: a place in the town)
 func set_at(p: Vector2):
 	var sets: Array = shops()
-	for k in ["maxiprecio", "tetoqa", "pisacastana", "optica"]:      # (shops() leaves out the clothes shops still shut to you)
+	for k in ["maxiprecio", "tetoqa", "pisacastana", "optica", "tinf_optica"]:      # (shops() leaves out the clothes shops still shut to you)
 		var w = G.world.get(k) if G.world != null else null
 		if w != null and w.get("dentro") != null and not (w.dentro in sets):
 			sets.append(w.dentro)
@@ -176,7 +182,7 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["bancosancho", "banco", "set_banco"], ["correos", "tienda", "set_correa"], ["merkocarry", "tienda", "set_merkocarry"],
 	["merkocarry", "trasera", "set_merkocarry"], ["ferial", "aseos", "set_aseos"], ["silo", "dentro", "set_silo"],
 	["asador", "dentro", "set_asador"], ["maxiprecio", "dentro", "set_maxiprecio"], ["tetoqa", "dentro", "set_tetoqa"],
-	["pisacastana", "dentro", "set_pisacastana"], ["optica", "dentro", "set_optica"], ["cuevas", "dentro", "set_cuevas"],
+	["pisacastana", "dentro", "set_pisacastana"], ["optica", "dentro", "set_optica"], ["tinf_optica", "dentro", "set_calia"], ["cuevas", "dentro", "set_cuevas"],
 	["vivero", "dentro", "set_vivero"], ["polideportivo", "dentro", "set_poli"], ["camponuevo", "dentro", "set_campo"], ["camponuevo", "camino", "set_campo"],
 	["estacion", "dentro", "set_estacion"], ["veterinario", "dentro", "set_veterinario"], ["real_garra", "dentro", "set_garra"],
 	["palma_estanco", "dentro", "set_estanco"],
@@ -243,6 +249,38 @@ static func open(place) -> bool:
 	var o = place.get("open")
 	return not (o is bool) or bool(o)
 
+## Shut, and with a word for it at its door (the user, 5 Dec 2026: «Cuando te acercas a la puerta de un negocio cerrado
+## que salga un mensaje diciendo "Cerrao. Vuelve más tarde"»): a bool `open` that is false (the V.I.P.'s is how far its
+## door has swung: it has no hours). Not the door from La Kueva up to its roof: that one is on the roof, and shut
+## whenever you are not up there.
+func _says_shut(place) -> bool:
+	var o = place.get("open")
+	if not (o is bool) or bool(o):
+		return false
+	var cvs = G.world.get("cuevas") if G.world != null else null
+	var cvd = cvs.get("dentro") if cvs != null else null
+	return not (cvd != null and cvd.get("azotea") != null and cvd.azotea == place)
+
+## shut for the story rather than for the hour, and no coming back later will open it today: the Galaxy Recress until
+## the tournament (and done up and shut after it), the Sala Cavernas while it is worn
+func _shut_for_story(place) -> bool:
+	if G.get("recress") != null and G.recress.get("sala") == place:
+		return true
+	var cvs = G.world.get("cuevas") if G.world != null else null
+	if cvs != null and cvs.get("dentro") == place and not bool(cvs.get("restored")):
+		return true
+	return false
+
+## at the door of a shut place, on foot (the place; null if not): game.gd puts shut_text() on the prompt line
+func shut_here():
+	return _shut if _shut != null and not G.indoors else null
+
+## what the prompt line says there: "Cerrao. Vuelve más tarde", or just "Cerrao" where coming back later is no use
+func shut_text() -> String:
+	if shut_here() == null:
+		return ""
+	return Loc.t("p_cerrao_solo" if _shut_for_good else "p_cerrao")
+
 ## a set that keeps you in for now (its `hold_in`, if it has one): no arrow out, no "Salir" -- the Recress while the
 ## mayor waits for you at the machine (the user, 17 November 2026: "Quitaría la flecha de salida hasta que termine la misión")
 static func held(place) -> bool:
@@ -301,7 +339,13 @@ func tick(dt: float) -> void:
 		or (G.get("recress") != null and bool(G.recress.get("cine")))
 	_enter = null
 	_exit = null
+	_shut = null
+	_shut_for_good = false
+	var by_door: bool = on_foot and not scene and not G.indoors      # (where a shut door has its word: SHUT_NEAR, on foot)
 	for place in shops():
+		if by_door and _shut == null and _says_shut(place) and pp.distance_to(spot(place, false)) < SHUT_NEAR:
+			_shut = place
+			_shut_for_good = _shut_for_story(place)
 		for inside in [false, true]:
 			var key: Array = [place, inside]
 			var m := _mark(key)
@@ -324,6 +368,14 @@ func tick(dt: float) -> void:
 			else:                                        # the way in: stand on it and press the action button (same as going out)
 				if on_foot and not scene and pp.distance_to(at) < STEP * 1.35:
 					_enter = place
+	if by_door and _shut == null and G.get("tiendas_ropa") != null:      # the clothes shops still shut to you (not in shops())
+		for k in G.tiendas_ropa.SHOPS:
+			var w = G.world.get(k) if G.world != null else null
+			var d = w.get("dentro") if w != null else null
+			if d != null and G.tiendas_ropa.shut(d) and pp.distance_to(spot(d, false)) < SHUT_NEAR:
+				_shut = d
+				_shut_for_good = true
+				break
 
 ## standing on the way in to a set (its arrow outside): the place, for the button's "Entrar"; null if not
 func enter_here():

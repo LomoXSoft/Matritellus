@@ -49,6 +49,8 @@ uniform float big = 0.0;            // the screen over the final: it stays on th
 uniform float ko = 0.0;             // 1: the round is over (a white flash fading)
 uniform bool boxing_demo = false;
 uniform float aspect = 1.0;         // the screen's width over its height (the fights are square: black either side)
+uniform sampler2D live : source_color, filter_linear;   // the big screen: a match being played (recress.gd's film of the final)
+uniform float live_on = 0.0;
 void fragment() {
 	float t = TIME + offset;
 	float row = big > 0.5 ? fight : mod(fight + floor(t / 12.0), rows);   // one fight, then the next
@@ -57,6 +59,9 @@ void fragment() {
 	float inside = step(0.0, uv.x) * step(uv.x, 1.0);
 	uv = clamp(uv, vec2(0.004), vec2(0.996));                              // (not into the edge of the next frame)
 	vec3 c = texture(fights, vec2((frame + uv.x) / 8.0, (row + uv.y) / rows)).rgb * inside;
+	if (live_on > 0.5) {
+		c = texture(live, UV).rgb;        // (16:9, as the screen: all of it)
+	}
 	c = mix(c, vec3(1.0), clamp(ko, 0.0, 1.0) * 0.8);
 	if (boxing_demo) {
 		// Ring ropes and the two glove colours from Fonsi's fight, on a pixel grid.
@@ -1025,6 +1030,14 @@ func confetti_on() -> bool:
 ## the big screen over the final: a white flash as the round ends (0..1, fading)
 func knock_out(k: float) -> void:
 	big_screen.set_shader_parameter("ko", k)
+
+## the big screen showing a match as it is played (recress.gd's film of the final: a SubViewport's texture), or, with
+## null, its own fight again
+func live_screen(tex: Texture2D) -> void:
+	if big_screen == null:
+		return
+	big_screen.set_shader_parameter("live", tex)
+	big_screen.set_shader_parameter("live_on", 1.0 if tex != null else 0.0)
 
 # ---------------- helpers (as vipshop.gd's) ----------------
 func _box(parent: Node3D, hex: int, pos: Vector3, size: Vector3, solid := false) -> MeshInstance3D:

@@ -110,7 +110,7 @@ func tick(dt: float) -> void:
 		G.llamadas.ring({"npc": "ecoletas", "lines": "eco_call", "plain": true, "free_hands": true, "valid": func(): return not met(), "after": _called})
 	# the errand taken and not finished, with the slot free again (a game loaded, or the story had it dropped): on it goes
 	if bool(G.stats.get("eco_on", false)) and not done() and G.side == null and calm and not G.in_mission():
-		G.side = {"id": "eco", "stage": "back" if masks() >= NEED else "masks"}
+		G.side = {"id": "eco", "stage": "back" if masks() >= NEED else "masks", "who": "ecoletas"}
 		G._show_step()
 		show()                                   # (after it: in the free phase _show_step writes only the day's leaf)
 	if active() and String(G.side["stage"]) == "masks":
@@ -143,6 +143,7 @@ func show() -> void:
 	if String(G.side["stage"]) == "back":
 		G.hud.set_objective(G._tag(), Loc.t("obj_eco_back"))
 		G.set_target(n.p, false)
+		G.target_follow = n                      # (the arrow keeps on him wherever he is: it was left where he stood at the last mask; the user, 5 Dec 2026)
 		return
 	G.hud.set_objective(G._tag(), Loc.t("obj_eco_masks") % [masks(), NEED])
 	var best = null
@@ -204,7 +205,7 @@ func _talk_him() -> void:
 func _begin() -> void:
 	G.stats["eco_on"] = true
 	G.say(n.shown_name(), Loc.t("eco_go"), n.voice, func():
-		G.side = {"id": "eco", "stage": "back" if masks() >= NEED else "masks"}
+		G.side = {"id": "eco", "stage": "back" if masks() >= NEED else "masks", "who": "ecoletas"}      # ("who": the rounds keep him at his spot meanwhile)
 		G.hud.show_card(Loc.t(TITLE), "")
 		Sfx.jingle([392, 523, 659, 784])
 		G._show_step()

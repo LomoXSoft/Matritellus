@@ -3924,7 +3924,23 @@ Para cambios del juego, seguir las normas de [PROJECT_STATE.md](PROJECT_STATE.md
 - En casas_calles.gd, el local oeste pasa a `gar .145 2.5 2.6 k=hueco` y el escaparate de al lado a `shop .31 2.0`. La línea vieja está en las notas compartidas, `tin_15_antes_de_pretil.md`.
 - `godot/scripts/tinf_barberia.gd` (obra), con el gancho `_build_tinfbarberia` en world.gd, rellena el hueco: cristalera negra con los precios, interior iluminado, cartel BARBERIA con el sello «Los Primos» (inventado), ocho pósters dibujados y el poste, que gira con uv1_offset y no gira a más de 60 m de la cámara. Cerrada, baja la persiana azul y se apagan el cartel y el poste. Horario: L-V 9:30-14 y 16:30-20:30, S 9:30-14.
 - Sustituye a `tinf_poste.gd`, que está borrado.
+- APROBADA por Luis el 5/12 («Visto bueno, sin azafrán»). Sin azafrán.
 - Prueba: `python tools/run_tests.py tinfbarberia`. Notas: `referencias/teniente_infante/LEEME.md` §4.
+
+### Casa 16 del Teniente Infante, a mano (5/12, Claude · Pretil)
+
+- Luis: «Hacerla a mano, le faltan muchos detalles». `tin_16` pasa a `["obra"]` en casas_calles.gd (la vieja en las notas compartidas, `tin_16_antes_de_pretil.md`).
+- `godot/scripts/tinf_dieciseis.gd` (obra), gancho `_build_tinfdieciseis` en world.gd: portalón bajo al este con portón, guardacantones y celosía; casa simétrica con puerta en granito, rejas de forja, cinco balcones, frontones curvos, cornisa ocre y pretil con onda sobre la puerta; farol que se enciende de noche; tres árboles en la acera (sólidos, `keep_walk_clear`).
+- Prueba: `python tools/run_tests.py tinfdieciseis`. Notas: `referencias/teniente_infante/LEEME.md` §5. APROBADA por Luis el 5/12, sin azafrán.
+
+### Esquina de la óptica del Teniente Infante, a mano (5/12, Claude · Pretil)
+
+- `godot/scripts/tinf_optica.gd` está sobre cerv_b709 (casas_calles.gd: ["obra"]). Gancho `_build_tinfoptica` en world.gd; prueba `tinfoptica` en selftest.gd.
+- Tiendas: «Óptica Calia» (nombre de Luis), «El Roble» y «Las Agujas» (nombres míos). Cada una tiene `open_at(tienda, día, hora)`, con golismeo() primero, y `set_open`, que cambia el nodo abierto por el cerrado.
+- Los balcones van en el marco del mapa (`_offset`, con inglete).
+- La marquesina de Cervantes vuela sobre la calzada porque la acera del mapa es estrecha.
+- Interior: `calia_dentro.gd` (hereda optica_dentro.gd, cuyas constantes son ahora vars), en (-500,-1550). Azafrán "calia" bajo la mesita del probador. Dalia en `dalia.gd`; Sistemas la engancha (frases en dalia_loc.txt de las notas compartidas).
+- Detalles en `referencias/teniente_infante/LEEME.md` §9. Pendiente del visto bueno.
 
 ### Calles de la Parra, del Descanso y de la Pastora: 26 casas (22/11, Claude · Texturas)
 
@@ -6084,6 +6100,76 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - Dos horneados más (mapa 1bd34c1a); fuera de `fpc_*` lo mismo de antes. Pruebas: casas OK por grupos; `cache_casas_check.py` OK a la tercera (la primera, -0,0 en `_hx0`; la segunda, `medidor.gd` de Sistemas a medio editar). Huellas: mallas 3404 / 1292686996, casas 3921 / 671988370.
 - Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### Granada 27 por la Calle del Molino, a paño con la 29 (5/12, Claude · Texturas; APROBADO 5/12)
+
+Corrección del usuario en la hoja de Granada 33: «Buen trabajo, pero une mejor estas fachadas». Script: `side-session-notes/.../molino_restos/fix_g27.py`; notas en el `LEEME.md` de esa carpeta.
+
+- **Qué fallaba:** `mol_g27` (aprobada el 2/12) salía crema y 0,5 m más adelante que `mol_g29`, con un hueco en el alero.
+- **Qué es en el Street View de 2024:** blanca y a paño con la 29.
+- **Qué se cambió:**
+  - Su esquina este es ahora la oeste de `mol_g29`; la oeste sigue compartida con `mol_g25`.
+  - Aspecto: blanca sobre zócalo marrón, tres ventanas con reja y tres paños de lamas de madera arriba.
+  - `h` 6,4, como la 29.
+- **Pruebas:** horneado: solo cambia `mol_g27` (mismo anillo). `casas solo=mol_g27,mol_g29` OK. Caché OK (Sistemas).
+- **Sin hacer:** la planta de las lamas está retranqueada en la foto; casas.gd no tiene retranqueos.
+
+### Restos a 480–492 m: Travesía del Santo, Juan XXIII, Sevilla y la esquina del Cristo (5/12, Claude · Texturas; APROBADO 5/12)
+
+Escrito con `side-session-notes/.../restos_480/write.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `trsanto_b005` (4097005, only 1, reach 1.5, `"uralita"`): la pared del almacén viejo;
+  - `jx_b401` (4793401, reach 1.5): una tapia con puerta;
+  - `jx_b027` (4693027, only 1, reach 1.5): una planta con portón seccional;
+  - `jx_t026` (rc None, deep 0.8): una tapia encalada;
+  - `sev_b020` (4488020, 2 plantas);
+  - `cri_b023` (4588023, 2 plantas, con `lado` hacia Sevilla).
+- **Pruebas:** dos horneados del 5/12 (el segundo corrige el ventanuco de `trsanto_b005`); `casas` OK; caché OK (Sistemas), 4719 casas.
+- **Siguen en la lista de `faltan_cerca.py`:** las Viñas (−427, 226), la Calle Nueva (183, −451), Mirasierra (−407, 275), el Arroyuelo Medio (−247, −426), la Paz (386, 309)…
+
+### Restos a 450–477 m: los Huertos, Doctor Fleming, San Cristóbal y la Paz (5/12, Claude · Texturas; APROBADO 5/12)
+
+Escrito con `side-session-notes/.../restos_450/write.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `huertos_b802` (4195802, reach 1.5): una tapia;
+  - `fle_b106` (4487106, 2 plantas, con dos líneas `lado`);
+  - `scr_b501` (4791501, only 1, reach 1.5): una tapia con puerta;
+  - `paz_b009` (4689009, 2 plantas).
+- **Apartado:** el cobertizo de las Monjas (−450, −19). Solo tiene fotos de 2013, y no casan con el Catastro.
+- **Pruebas:** horneado del 5/12 a las 09:1x (`paz_3` mueve 0,15 m una esquina compartida); `casas` OK; caché pedida a Sistemas.
+- **Siguen en la lista de `faltan_cerca.py`:** la Travesía del Santo (−212, −431), Juan XXIII (472, −93), las Viñas (−427, 226), Sevilla (299, 380), la Calle Nueva (183, −451), el Cristo (314, 373)…
+
+### Restos a 426–442 m: Reyes Católicos, Tembleque, el Cristo y la Rosa del Salvador (5/12, Claude · Texturas; APROBADO 5/12)
+
+Escrito con `side-session-notes/.../restos_430/write.py` y `tapia.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `reyes_b203` (4395203, reach 1.5, h 5.0) y `reyes_t3` (rc None, deep 0.6, 36 m);
+  - `tembleque_b018` (3994018, reach 1.5, con `"uralita"`);
+  - `cristo_b020` (4590020, floors 2, only 2);
+  - `rsa_b019` (4489019, reach 1.5).
+- **Lección:** al lado de un resto puede quedar un solar pelado donde en la realidad hay una tapia; conviene mirarlo en la foto antes de mandar la hoja (lo que el usuario señaló en el cubo de la Virgen de Gracia).
+- **Pruebas:** horneados del 5/12 (08:3x y 08:40); `casas` OK; caché OK de Sistemas (4709 casas, 1460 contornos).
+- **Siguen en la lista de `faltan_cerca.py`:** las Monjas (−448, −19), los Huertos (−193, −407), Doctor Fleming (213, 397), San Cristóbal (471, 66), la Paz (367, 304)…
+
+### Restos a 405–421 m: Rosa del Salvador, Virgen de Gracia, Arroyuelo Medio y el Santo (5/12, Claude · Texturas; APROBADO 5/12)
+
+Escrito con `side-session-notes/.../restos_410/write.py`, `fix_b808.py` y `huecos.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `rsa_b015` (4489015, floors 1, reach 1.5, h 6.0) y `rsa_b016` (4489016);
+  - `vgracia_b206` (4589206, only 1, reach 1.5);
+  - `vgracia_t1` y `vgracia_t2` (rc None): los dos lados del cubo, que el usuario señaló vacíos;
+  - `arroyuelo_b808` (4195808, reach 1.5): el frente es la pared larga en ángulo, y la corta va como `lado`;
+  - `santo_b601` (4296601, reach 1.5).
+- **Lecciones:**
+  - El horneado tira las piezas de menos de 5 m² (`add_part`): una tapia de 3 m con `deep 0.6` no sale.
+  - El material `stone` es mampostería oscura; un aplacado claro se hace con color y parches de llagas.
+  - Una pared en ángulo que se aparta de la calle no cuenta como pared que da a ella, así que su `lado` se pierde: hay que hacerla frente.
+- **Pruebas:** horneados del 5/12 (01:50, 01:55 y 04:0x); `casas` OK; caché OK de Sistemas (4704 casas, 1461 contornos).
+- **Siguen en la lista de `faltan_cerca.py`:** Reyes Católicos oeste (189, −382), Tembleque (−366, −230), el Cristo (398, 186), Rosa del Salvador (289, 335), las Monjas, los Huertos, Doctor Fleming…
 
 ### Restos a 389–405 m: la Flor, Toledo y Argentina (5/12, Claude · Texturas; APROBADO 5/12)
 

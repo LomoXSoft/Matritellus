@@ -61,6 +61,9 @@ var rival := "Consuegra"
 var _hls: Array = []                         # the highlights still to come
 var _on_end = null
 var _dip := false                            # (black between two highlights)
+var _goals := [0, 0]                         # the result of the match filmed (skip() goes straight to it)
+var _gen := 0                                # (a highlight's black from before a skip does not set it up after it)
+var _skip_hint: RichTextLabel = null
 var _cam_mode := ""
 var _cam_arg = null
 var _cam_gv := 48.0
@@ -300,6 +303,7 @@ func clear() -> void:
 	if _board != null and is_instance_valid(_board):
 		_board.queue_free()
 	_board = null
+	_hint(false)
 	_beats = []
 	_beat = null
 	_fly = null
@@ -880,7 +884,9 @@ func play_film(rival_name: String, goals: Array, then: Callable) -> void:
 	film = true
 	_on_end = then
 	score = [0, 0]
+	_goals = [int(goals[0]), int(goals[1])]
 	_hls = _plan(goals)
+	_hint(true)
 	G.escenas.hold()
 	G.escenas.play([], null)                     # (bars down, hands off; the camera is this script's: no shots)
 	minute = 0
@@ -923,8 +929,9 @@ func _next_hl() -> void:
 	_dip = true
 	_beats = []
 	_beat = null
+	var gen := _gen
 	G.escenas.fade(1.0, 0.25, func():
-		if not film:
+		if not film or gen != _gen:
 			return
 		_setup_hl(h)
 		_dip = false
@@ -989,7 +996,59 @@ func _final() -> void:
 	_beats = [{"k": "wait", "dur": 3.6}, {"k": "do", "f": _film_over}]
 	_beat = null
 
+## Straight to the result (the user, 5 Dec 2026: "Hace falta un botón para saltarse la cinemática de los partidos de
+## fútbol e ir directamente al resultado"): the action button, on a pad, keys or a finger; the final whistle and the
+## scoreboard as they come at the end, then El Cuartos and his money as ever. True if it did something.
+func skip() -> bool:
+	if not film or _dip:
+		return false
+	_gen += 1
+	if _hls.is_empty() and minute >= 90:         # (the final whistle already: on to El Cuartos)
+		_film_over()
+		return true
+	_hls = []
+	_beats = []
+	_beat = null
+	_fly = null
+	holder = null
+	_dip = true
+	G.escenas.fade(1.0, 0.25, func():
+		if not film:
+			return
+		_dip = false
+		score = _goals.duplicate()
+		_calm_party()
+		_place_all()
+		_final()
+		G.escenas.fade(0.0, 0.3))
+	return true
+
+func _hint(on: bool) -> void:
+	if on and (_skip_hint == null or not is_instance_valid(_skip_hint)) and G.hud != null:
+		_skip_hint = RichTextLabel.new()
+		_skip_hint.bbcode_enabled = true
+		_skip_hint.fit_content = true
+		_skip_hint.scroll_active = false
+		_skip_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_skip_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_skip_hint.add_theme_font_override("normal_font", MenuS.paint_font())
+		_skip_hint.add_theme_font_size_override("normal_font_size", 22)
+		_skip_hint.add_theme_color_override("default_color", Color("f4efe2"))
+		_skip_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		_skip_hint.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_skip_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_skip_hint.offset_right = -36.0
+		_skip_hint.offset_bottom = -110.0
+		G.hud.play_ui.add_child(_skip_hint)
+	if _skip_hint != null and is_instance_valid(_skip_hint):
+		_skip_hint.text = Loc.t("futbol_skip")
+		_skip_hint.visible = on and not Touch.on     # (on a phone: the button itself says it)
+		if not on:
+			_skip_hint.queue_free()
+			_skip_hint = null
+
 func _film_over() -> void:
+	_hint(false)
 	_dip = true
 	G.escenas.fade(1.0, 0.6, func():
 		_calm_party()

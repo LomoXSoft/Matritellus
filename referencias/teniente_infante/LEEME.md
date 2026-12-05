@@ -46,4 +46,54 @@ El tramo va de La Antigua Joya (`real_joya.gd`, ya hecha) hasta la calle del Sal
   - en el pilar este, el poste: gira e ilumina mientras abre.
 - Cerrada: baja la persiana azul (la de Street View), el poste se para y el cartel se apaga. Horario mío: L-V 9:30-14 y 16:30-20:30, sábado 9:30-14.
 - Lo que he dejado fuera: los teléfonos y la marca de la alarma.
-- Pruebas: `tinfbarberia` 4/4 (incluye que el poste gira solo en horario y se para con la persiana bajada fuera de él); zfight exacto 0. Fotos: `guion/fotos/teniente_infante/tin15_barberia.jpg`. Va en los instaladores rehechos de la 0.4.0 (Sistemas, 5/12; `aceras_suelos.json` regenerado por su suelo). Pendiente de visto bueno.
+- Pruebas: `tinfbarberia` 4/4 (incluye que el poste gira solo en horario y se para con la persiana bajada fuera de él); zfight exacto 0. Fotos: `guion/fotos/teniente_infante/tin15_barberia.jpg`. Va en los instaladores rehechos de la 0.4.0 (Sistemas, 5/12; `aceras_suelos.json` regenerado por su suelo). APROBADA por Luis el 5/12 («Visto bueno, sin azafrán»): sin azafrán.
+
+## 5. La casa 16, la casa larga crema (`tinf_dieciseis.gd`)
+
+- Luis, 5/12, al ver la genérica: «Hacerla a mano, le faltan muchos detalles». Línea `"tin_16": ["obra"]` en casas_calles.gd (la vieja en las notas compartidas, `tin_16_antes_de_pretil.md`; Texturas avisado, horneado de las 08:40 con ella dentro). Gancho en world.gd (`_build_tinfdieciseis`).
+- Medidas de Street View (noviembre de 2024, cuatro sitios): los vanos por los ángulos a que se ven (la casa es simétrica respecto a la puerta, vanos cada 4,3 m, puerta a 16,67 m de la punta este), las alturas por los ángulos desde la cámara del coche (banda del primer piso a 3,2 m, cornisa a 6,8 m, pretil hasta 7,85 m y su onda 0,55 m más sobre la puerta).
+- Portalón (los 4,7 m del este, junto al Noche, más bajo): arco con portón de madera de dos hojas con postigo y placa de VADO sin número, dos guardacantones de piedra, ventanita con celosía de madera, alero de teja, bajante.
+- Casa: zócalo ocre, puerta de dos hojas con cuarterones en recerco de granito gris, cuatro ventanas con rejas de forja (anillos), pilastras ocres en las puntas, banda ocre con línea blanca, cinco balcones en losa gris con barandilla de forja, frontones curvos con rosetón en las cuatro ventanas de los lados y remate recto en la del centro, cornisa ocre escalonada, pretil crema con albardilla ocre y la onda sobre la puerta. Farol de pared que se enciende de noche (sin sombras, sin luz: solo la bombilla brilla). Tejado plano detrás del pretil; el portalón con su faldón de teja.
+- Tres árboles recortados en la acera (alcorque, tronco, copa de bolas que sale hacia la calle, no hacia la pared), sólidos, con `keep_walk_clear`. Quitado: el cartel de la inmobiliaria y las placas junto a la puerta.
+- Pruebas: `tinfdieciseis` 4/4; zfight exacto 0 (`tinf_catorce` al lado: 0,079 m², como estaba). Fotos: `guion/fotos/teniente_infante/tin16_mano.jpg` (desde los mismos sitios que Street View).
+- Sistemas (5/12): caché OK (4709 casas); `aceras_suelos.json` regenerado y `aceras-suelos` 12/12.
+- APROBADA por Luis el 5/12 («Visto bueno, sin azafrán»): sin azafrán.
+
+## 6. tin_x11, el bloque de la caja de ahorros: se queda genérico
+
+- Luis, 5/12, al ver la genérica: «Dejarlo así, no es un edificio relevante». Sin cambios. Fotos: `guion/fotos/teniente_infante/tinx11_generica.jpg`.
+
+## 7. tin_x10, el bloque de los balcones de azulejo: se queda genérico
+
+- Luis, 5/12, al ver la genérica: «No está muy mal. Pasamos al siguiente». Sin cambios. Fotos: `guion/fotos/teniente_infante/tinx10_generica.jpg`.
+
+## 8. tin_x6, la casa vieja tostada entre el Noche y la farmacia: se queda genérica
+
+- Luis, 5/12: «Dejarla así». Fotos: `guion/fotos/teniente_infante/tinx6_generica.jpg` (con la esquina de enfrente, cerv_b709, abajo a la derecha).
+- Lado norte: entre tin_x10 y la calle Cervantes no hay hueco. Es el costado de `cerv_b709` por el Teniente Infante (12,6 m más el chaflán), con la óptica en la planta baja; la genérica es un bloque liso de ladrillo.
+
+## 9. cerv_b709, la esquina de la óptica (Teniente Infante con Cervantes): a mano en `tinf_optica.gd`
+
+- Luis, 5/12: «Si hazla a mano. En vez de Opticalia Innova la llamaremos Óptica Calia».
+- Bloque de bajo y cuatro plantas, todo de azulejo marrón con bandas crema bajo las ventanas. Tiene tres tandas de balcones de madera: la esquina (Teniente, chaflán y Cervantes), el oeste del Teniente y el norte de Cervantes. Toldos de rayas en la primera planta y alero hondo.
+- Planta baja de piedra crema:
+  - Teniente Infante: cochera, portal y dos escaparates de la óptica.
+  - Chaflán: el escaparate grande.
+  - Cervantes, bajo una marquesina con techo de listones y focos: la óptica, la tienda de ropa «El Roble» (nombre mío; en la foto es una marca), la relojería «Las Agujas» (nombre mío) con la rejilla encima, un segundo portal y un ventanuco con reja.
+- Horarios (míos), con cierre y persiana gris:
+  - óptica y relojería: L–V 9:30–13:30 y 17–20:30, S 10–13:30;
+  - El Roble: L–S 10–14 y 17–21.
+- Detrás del cristal hay un cuarto iluminado; el del chaflán es corto para no cruzarse con los de las dos calles.
+- La marquesina sale 1,1 m, como en Street View. La acera del mapa es estrecha y vuela 0,76 m sobre la calzada a 2,85 m de altura; la prueba mide esa altura libre.
+- `casas_calles.gd`: "cerv_b709": ["obra"]. La línea vieja está en las notas compartidas, en `cerv_b709_antes_de_pretil.md`.
+- Prueba `tinfoptica` 10/10 y zfight exacto 0 (28.911 triángulos). Fotos: `guion/fotos/teniente_infante/optica_mano.jpg`. Pendiente del visto bueno.
+- Luis, 5/12 (respuestas): «1. Esos mismos» (El Roble y Las Agujas), «2. Azafrán dentro», «3. Que se pueda entrar y vendan gafas. La dependienta se llamará Dalia, lleva bata blanca y gafas y pelo negro lacio, se queja del cartel del a entrada que debería ser Óptica Dalia pero la cargaron al imprimirlo y es más barato cambiarse legalmente el nombre que el letrero de la puerta. Si vuelves a hablar con ella días después pasará a llamarse Calia (Antes Dalia) y te dirá que resolvió el problema de los nombres del cartel», «4. Cuando esté todo pasamos a la farmacia».
+- Interior:
+  - `calia_dentro.gd` hereda el decorado de la Corsa (`optica_dentro.gd`, que ahora lleva vars spot0/tint/wall_tint/dir/saffron_id) y lo pone en (-500, -1550), en azul marino.
+  - Sus dibujos salen de `tools/optica/calia.py`, en `assets/calia/`.
+  - La flecha está ante la puerta blanca del Teniente Infante. La acera es estrecha: puerta a 0,1 m y salida a 0,7 m.
+- Azafrán escondido: en el suelo, bajo la mesita redonda del probador, junto a su pie (id "calia"). Leí «Azafrán dentro» como «sí, y dentro de la tienda».
+- Dalia:
+  - `dalia.gd`, como fatima.gd: 20 € el par y sin regalo.
+  - El primer día se queja del cartel. Otro día cuenta lo del registro (stats `dalia_calia`) y pasa a llamarse «Calia (antes Dalia)».
+  - Sus frases están en `dalia_loc.txt`, en las notas compartidas. Sistemas engancha game.gd, loc, gacha, paseos, Agenda, relaciones y registros; la tienda queda cerrada hasta el Vizum de Josefa, como la Corsa.

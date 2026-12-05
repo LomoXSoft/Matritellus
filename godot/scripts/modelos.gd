@@ -558,6 +558,15 @@ static func make_from(table: Dictionary, kind: String, spec: Dictionary, paint: 
 			"pitufo":
 				root.add_child(Parts.part("box", 0xf4f4f0, Vector3(0, size.y * 0.43, -size.z * 0.05), Vector3(size.x + 0.03, size.y * 0.2, size.z * 0.4)))
 				_extras(root, "tricornio", size)
+			"cuatrolatas":  # the Renol's underside (the user, 5 Dec 2026: "no tiene suelo y se ve el interior del coche cuando saltas
+				# en una rampa"): the model's floor plate (x ±0.67, z ±1.70, y 0.245-0.281 in the model) stops short of the
+				# sills (±0.72) and of the bumpers (z ±1.84, about ±0.67 wide past z 1.70), and from below one saw up into the
+				# cab. Two dark slabs just under it, in the model's own measures (it is off-centre in x: grow and shift as the
+				# body): full width between the wheels, and the plate's width out to the bumpers (the tyres left clear).
+				for b in [[0.728, -0.80, 0.88, 0.214, 0.242], [0.664, -1.835, 1.835, 0.207, 0.236]]:      # [half width, z from, z to, y from, y to]
+					var lo := Vector3(-float(b[0]), float(b[3]), float(b[1])) * grow + shift
+					var hi := Vector3(float(b[0]), float(b[4]), float(b[2])) * grow + shift
+					root.add_child(Parts.part("box", 0x1c1d20, (lo + hi) / 2.0, hi - lo))
 			"kokas":        # Koke el Kokas's taxi: flames, the TAXI sign, the wing (koke_marcas.gd)
 				preload("res://scripts/koke_marcas.gd").dress(root, size, top_at(kind, root, size.z * 0.0, size.z * 0.2), top_at(kind, root, -size.z * 0.5, -size.z * 0.38))
 			"grua":         # the flat bed, with a lip along each side and a stop at the back

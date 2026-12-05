@@ -284,7 +284,7 @@ func add(kind: String, hex: int, a: int, b: int) -> Dictionary:
 ## They are put about the town at random, and now and then one is left where nothing bigger fits past -- the truck
 ## and the lorry sat behind one for minutes (found by the Pretil session, 15 November 2026).
 func _clear_parked(car) -> void:
-	if car == null or not is_instance_valid(car) or not game.cars.has(car) or car == game.in_car or car == game.paca_car or car.running:
+	if car == null or not is_instance_valid(car) or not game.cars.has(car) or car == game.in_car or car == game.paca_car or car.running or car.has_meta("keep"):      # ("keep": there on purpose, aceite_saltos.gd's tractors)
 		return
 	if game.sees(car.p):
 		return
@@ -302,6 +302,10 @@ static func closed_key(a: int, b: int) -> int:
 
 func is_closed(a: int, b: int) -> bool:
 	return not closed.is_empty() and closed.has(closed_key(a, b))
+
+## Cars driven by somebody else that the town's must see all the same (xandro.gd's rivals and its tractor, which are not
+## in game.cars): set and cleared by whoever drives them.
+var extra: Array = []
 
 ## The town's one-way streets, as the map's source has them (OpenStreetMap's "oneway", kept by the bake: the user,
 ## 16 November 2026, instead of putting the traffic right street by street), roundabouts and the motorway's two
@@ -402,6 +406,9 @@ func _gather(pp: Vector2) -> void:
 		_add_vehicle(e["car"], null, Vector2(sin(e["car"].h), cos(e["car"].h)) if e.get("at_light", false) else null)
 	for e in game.police.cops:
 		_add_vehicle(e["car"])
+	for o in extra:
+		if is_instance_valid(o):
+			_add_vehicle(o)
 	for job in game.tow.jobs:                # broken down, or on the hook (then it belongs to the truck pulling it)
 		if not is_instance_valid(job["car"]):
 			continue                             # (taken away by something else: tow.gd lets the job go on its next tick)
@@ -546,7 +553,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 				if o == e["a"] and opts.size() > 1:
 					continue
 				var s2 = MapData.seg_between(e["b"], o)
-				if s2 == null or not MapData.drivable(s2) or quiet(s2) or not one_way_ok(e["b"], o):
+				if s2 == null or not MapData.drivable(s2) or quiet(s2) or not one_way_ok(e["b"], o) or is_closed(e["b"], o):      # (nor into a street closed to them)
 					continue
 				var score: float = (MapData.nodes[o] - to).normalized().dot(u) + randf() * 1.2
 				if score > best_score:

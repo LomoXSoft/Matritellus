@@ -8,7 +8,7 @@ extends Node
 ##      the idea comes to him -- a star over his head -- the Galaxy Recress! A Tokken 9 tournament.
 ##   1  The mayor, at the town hall door: a lot of words saying nothing, and no money. Unless you put it up (you get it
 ##      back twice over at the end). Without it he waits for you there, and the rest of the town is yours meanwhile.
-##   2  The girl at the copy shop has the posters ready: five, for five shops. Any shop front will do.
+##   2  The girl at the copy shop has the posters ready: ten, for ten shops. Any shop front will do.
 ##   3  The last one up, Alberto rings: the Recress is packed. The tournament, the final (the mayor wins it), his
 ##      challenge, double or nothing; you play him (the Tokken 9 game itself is still to be made: you sit down, press
 ##      the button and win), and win. That night, outside, his wife. The Recress is open from then on.
@@ -17,11 +17,12 @@ extends Node
 
 const Sala = preload("res://scripts/recress_sala.gd")
 const CasasS = preload("res://scripts/casas.gd")
+const TokkenS = preload("res://scripts/tokken.gd")
 const TITLE := "rec_title"
 const COST := 100                # what the mayor wants from you (the user's figure, 14 November 2026: 100 € in, 200 € back)
 const PRIZE := 1                 # the tournament's prize gives it back to you...
 const BET := 2                   # ...and beating him at double or nothing doubles it
-const POSTERS := 5
+const POSTERS := 10              # (the user, 5 Dec 2026: "Ahora hay muchos negocios y 5 se hacen rápidos")
 const CALL_AFTER_H := 12.0       # game hours after the bridge until Alberto rings, if you have not been to see him
 const COPY_SHOP := Vector2(-112.3, 111.2)        # Calle Teniente Infante (Catastro 4190004VJ5649S): its glass door (Street View 2024; the girl stands inside when the shop is a set: bancosancho.gd)
 const POSTER_REACH := 2.4
@@ -54,6 +55,14 @@ var _music_db := -14.0
 var _remind_t := 0.0
 var _poster_t := 0.0
 var _poster_shop_id := ""
+var _film = null                 # tokken.gd playing the final by itself, on the hall's big screen (_film_start)
+var _film_vp: SubViewport = null
+var _film_ko := false            # (it has reached its knockout)
+var film_winner := ""            # (the tests) who won the film of the final: "alcalde", "katakumba"
+var _reel: Array = []            # the cuts that go round while it is played: [seconds, from, at, fov, npc or null, shout]
+var _reel_i := -1
+var _reel_t := 0.0
+var _reel_round := 0
 
 func setup(game) -> void:
 	G = game
@@ -75,6 +84,8 @@ func load_state() -> void:
 	if not G.stats.has("recress"):
 		G.stats["recress"] = {"stage": "", "posters": []}
 	st = G.stats["recress"]
+	_reel.clear()
+	_film_stop()
 	if st["stage"] in ["llamada", "torneo", "reto", "final"]:
 		st["stage"] = "llamada"                  # (a tournament half seen starts again from Alberto's call)
 		_offered = false
@@ -477,6 +488,9 @@ func tick(dt: float, pp: Vector2) -> void:
 	_tick_walkers(dt)
 	if cine:
 		_tick_beats(dt)
+		_tick_reel(dt)
+	if _film != null:
+		_film.tick(dt)
 	_keep_hours()
 	sala.hold_in = stage() == "reto"             # no way out while the mayor waits for you at the machine (entradas.gd)
 	if G.phase != "play" and G.phase != "free":
@@ -530,6 +544,8 @@ func _end_scene() -> void:
 	G.cam.fov = 55.0
 	G.hud.cine(false)
 	_pan = null
+	_reel.clear()
+	_film_stop()
 
 ## The cars in front of the Recress (parked and traffic alike) are not drawn while a scene is on in its street: one left
 ## at the door or rolling down the street stood in the middle of the crowd, or clipped through the mayor and his wife.
@@ -572,13 +588,41 @@ func _clear_front(on: bool) -> void:
 			n.visible = false
 			_npcs_hid.append(n)
 
-## a camera place over the shoulder of one, onto the other: [from, at]
+## a camera place over the shoulder of one, onto the other: [from, at]. The side asked for if nothing stands between it
+## and the other one, else the other side; failing both, wherever G.scene_shot finds the view clear (the user, 5 Dec
+## 2026: "la cámara está detrás de un muro y no se ve el objetivo")
 func _two_shot(a, b, flip := false) -> Array:
 	var pa: Vector2 = a.p
 	var pb: Vector2 = b.p
-	var dir := (pb - pa).normalized()
-	var right := Vector2(-dir.y, dir.x) * (-1.0 if flip else 1.0)
-	return [MapData.at(pa - dir * 0.9 + right * 1.5, 1.65), MapData.at(pa + dir * 1.1, 1.25)]
+	var dir: Vector2 = (pb - pa).normalized()
+	var at: Vector3 = MapData.at(pa + dir * 1.1, 1.25)
+	var face: Vector3 = MapData.at(pb, 1.45)
+	var space = G.get_world_3d().direct_space_state
+	var best: Vector3 = at
+	var best_k := -1.0
+	for side in ([-1.0, 1.0] if flip else [1.0, -1.0]):
+		var right: Vector2 = Vector2(-dir.y, dir.x) * float(side)
+		var from: Vector3 = MapData.at(pa - dir * 0.9 + right * 1.5, 1.65)
+		var k: float = minf(float(G._shot_clear(space, at, from)), float(G._shot_clear(space, face, from)))
+		if k >= 0.99:
+			return [from, at]
+		if k > best_k:
+			best_k = k
+			best = from
+	var s: Array = G.scene_shot(at, best, best)
+	return [s[0], at]
+
+## `want` if nothing stands between it and `at` (houses, walls, the hall's machines), else where G.scene_shot finds a
+## clear view round `at`
+func _clear_from(at: Vector3, want: Vector3) -> Vector3:
+	return _clear_pan(at, want, want)[0]
+
+## the same for a glide from `a` to `b` looking at `at`: [from_a, from_b]
+func _clear_pan(at: Vector3, a: Vector3, b: Vector3) -> Array:
+	var space = G.get_world_3d().direct_space_state
+	if float(G._shot_clear(space, at, a)) >= 0.99 and float(G._shot_clear(space, at, b)) >= 0.99:
+		return [a, b]
+	return G.scene_shot(at, a, b)
 
 func _eye(p: Vector2, lift: float) -> Vector3:
 	return Vector3(p.x, MapData.foot(p) + lift, p.y)
@@ -624,6 +668,8 @@ func _next() -> void:
 			_beat_t = -1.0                       # (it moves on when the talking is over)
 		"wait":
 			pass
+		"until":                                 # [until, at most these seconds, Callable]: on when it says so (_tick_beats)
+			pass
 		"do":                                    # (what comes after it comes on the next tick, from _tick_beats: moving
 			(b[2] as Callable).call()            # on from here as well made it go on twice when talking had just ended)
 		"star":
@@ -643,8 +689,79 @@ func _tick_beats(dt: float) -> void:
 	if _beat < 0 or _beat >= _beats.size() or _beat_t < 0.0:
 		return
 	_beat_t -= dt
-	if _beat_t <= 0.0:
+	var b: Array = _beats[_beat]
+	if _beat_t <= 0.0 or (String(b[0]) == "until" and (b[2] as Callable).call()):
 		_next()
+
+## the cuts that go round while the final is played (_reel), until the beats clear them: each shout only the first time
+func _reel_play(reel: Array) -> void:
+	_reel = reel
+	_reel_i = -1
+	_reel_t = 0.0
+	_reel_round = 0
+
+func _tick_reel(dt: float) -> void:
+	if _reel.is_empty():
+		return
+	_reel_t -= dt
+	if _reel_t > 0.0:
+		return
+	for _k in range(_reel.size()):
+		_reel_i = (_reel_i + 1) % _reel.size()
+		if _reel_i == 0:
+			_reel_round += 1
+		var r: Array = _reel[_reel_i]
+		if r[4] != null and _reel_round > 1:
+			continue
+		_pan = null
+		_cut(r[1], r[2], float(r[3]))
+		_reel_t = float(r[0])
+		if r[4] != null and is_instance_valid(r[4]):
+			r[4].bark(String(r[5]), float(r[0]) + 1.0)
+		return
+
+## The final, played for real on the hall's big screen (the user, 5 Dec 2026: "una pelea de verdad scripteada en la que
+## gane el alcalde, solo la última ronda, queda mejor que un gif que se repite"): a Tokken 9 of its own (not G.tokken,
+## which you play him on afterwards) under a SubViewport, the mayor's Monster against Katakumba69's Dracula, the
+## machine on both sides; the mayor wins it (tokken.gd film()).
+func _film_start() -> void:
+	_film_stop()
+	_film_ko = false
+	film_winner = ""
+	_film_vp = SubViewport.new()
+	_film_vp.size = Vector2i(640, 360)
+	_film_vp.disable_3d = true
+	_film_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	sala.add_child(_film_vp)
+	_film = TokkenS.new()
+	_film_vp.add_child(_film)
+	_film.setup(G)
+	# (the mayor on the right, as on his stool seen from the audience, and as when you play him)
+	_film.film({"a": "dracula", "a_tag": "Katakumba69", "a_ai": "jugador", "b": "monstruo", "b_tag": "DoomAssasin78", "b_ai": "katakumba",
+		"win": "b", "seed": 78}, _film_over)
+	sala.live_screen(_film_vp.get_texture())
+
+## the knockout on the big screen: the round over (forced, if the film has not got there by itself in 35 s)
+func _film_knock_out() -> void:
+	_reel.clear()
+	if _film != null and not _film_ko:
+		_film.force_ko()
+	sala.knock_out(1.0)
+	G.create_tween().tween_method(sala.knock_out, 1.0, 0.0, 1.2)
+	Sfx.noise(0.4, -8.0)
+
+func _film_over(won: bool) -> void:
+	_film_ko = true
+	film_winner = "alcalde" if won else "katakumba"
+
+## (no film on the big screen: its own fight again)
+func _film_stop() -> void:
+	if sala != null:
+		sala.live_screen(null)
+	if _film_vp != null and is_instance_valid(_film_vp):
+		_film_vp.queue_free()
+	_film_vp = null
+	_film = null
 
 # ---------------- the star over a head ----------------
 ## An idea strikes somebody: a star pops up over their head, with a ding (the user asked for "the thing Animal
@@ -676,6 +793,7 @@ func _tick_star(dt: float) -> void:
 func _walk(n, to: Vector2, speed := 1.6, then = null) -> void:
 	if "state" in n:                             # (a neighbour: the town stops moving them about; you have no such thing)
 		n.state = "busy"
+		n.scene_idle = false                     # (no breathing on the spot while walking: back on when there: _tick_walkers)
 	_walkers = _walkers.filter(func(w): return w[0] != n)
 	_walkers.append([n, to, speed, then])
 
@@ -689,6 +807,8 @@ func _tick_walkers(dt: float) -> void:
 		var d: Vector2 = to - n.p
 		if d.length() < 0.25:
 			n.anim(false, dt, 0.0)
+			if "state" in n and n.state == "busy":
+				n.scene_idle = true                  # (standing in the scene: a little life, chara.gd idle_tick)
 			_walkers.erase(w)
 			if w[3] != null:
 				(w[3] as Callable).call()
@@ -739,8 +859,17 @@ func _at_the_door() -> void:
 	_keep_place(alberto)
 	_place(alberto, sala.shutter(3.4) + along * 2.6, arrive)
 	G.set_time(maxf(G.clock, 18.5) if G.clock < 21.0 else G.clock)       # (the tournament is of an evening)
-	var crowd_view := [MapData.at(sala.shutter(12.0) - along * 6.0, 4.5), Vector3(door.x, sala.base + 1.6, door.y)]
-	var near_door := [MapData.at(sala.shutter(6.5) + along * 3.0, 1.7), Vector3(door.x, sala.base + 1.5, door.y)]
+	# (every camera place checked for a clear view of what it shows: the far side of the street is somebody's house)
+	var door_at: Vector3 = Vector3(door.x, sala.base + 1.55, door.y)
+	var glide: Array = _clear_pan(door_at, MapData.at(sala.shutter(12.0) - along * 6.0, 4.5), MapData.at(sala.shutter(6.5) + along * 3.0, 1.7))
+	var crowd_view := [glide[0], Vector3(door.x, sala.base + 1.6, door.y)]
+	var near_door := [glide[1], Vector3(door.x, sala.base + 1.5, door.y)]
+	var hey_at: Vector3 = MapData.at(sala.shutter(2.0) + along * 1.0, 1.4)
+	var hey_from: Vector3 = _clear_from(hey_at, MapData.at(sala.shutter(6.5) + along * 10.0, 1.7))
+	var door_talk_at: Vector3 = MapData.at(sala.shutter(3.2) + along * 3.8, 1.3)
+	var door_talk: Vector3 = _clear_from(door_talk_at, MapData.at(sala.shutter(8.0) + along * 5.6, 1.7))
+	var going_in_at: Vector3 = Vector3(door.x, sala.base + 1.4, door.y)
+	var going_in: Vector3 = _clear_from(going_in_at, MapData.at(sala.shutter(9.0) - along * 1.0, 2.2))
 	_beats = [
 		["do", 0.0, func(): G.create_tween().tween_property(G.hud.fade, "modulate:a", 0.0, 1.0)],
 		["pan", 0.1, crowd_view[0], crowd_view[1], near_door[0], near_door[1], 5.5, 52.0],
@@ -748,10 +877,10 @@ func _at_the_door() -> void:
 		["do", 0.0, func():
 			_walk(G.player, sala.shutter(4.0) + along * 6.0, 2.2)
 			_walk(alberto, sala.shutter(4.0) + along * 4.6, 1.6)],
-		["cut", 0.1, MapData.at(sala.shutter(6.5) + along * 10.0, 1.7), MapData.at(sala.shutter(2.0) + along * 1.0, 1.4), 44.0],
+		["cut", 0.1, hey_from, hey_at, 44.0],
 		["bark", 1.4, alberto, Loc.t("alberto_rec_hey")],
 		["wait", 2.6],
-		["say", alberto, Loc.t("alberto_rec_door"), MapData.at(sala.shutter(8.0) + along * 5.6, 1.7), MapData.at(sala.shutter(3.2) + along * 3.8, 1.3), 40.0],
+		["say", alberto, Loc.t("alberto_rec_door"), door_talk, door_talk_at, 40.0],
 		["do", 0.0, func():
 			var two := _two_shot(G.player, alberto)
 			_cut(two[0], two[1], 44.0)],
@@ -759,7 +888,7 @@ func _at_the_door() -> void:
 		["do", 0.0, func():
 			_walk(G.player, sala.shutter(0.8), 1.8)
 			_walk(alberto, sala.shutter(0.9) + along * 0.8, 1.8)],
-		["cut", 2.6, MapData.at(sala.shutter(9.0) - along * 1.0, 2.2), Vector3(door.x, sala.base + 1.4, door.y), 44.0],
+		["cut", 2.6, going_in, going_in_at, 44.0],
 		["fade", 0.6, 1.0],
 		["wait", 0.7],
 		["do", 0.0, _inside],
@@ -773,6 +902,7 @@ func _gather_crowd() -> void:
 		var at: Vector2 = sala.shutter(1.6 + (i % 4) * 0.9) + sala.u * (float(i / 4) * 1.1 - 2.4 + randf_range(-0.3, 0.3))
 		var n = G.spawn_neighbour(at, true)
 		n.state = "busy"
+		n.scene_idle = true                      # (still, but breathing: chara.gd idle_tick)
 		var d: Vector2 = sala.shutter(0.0) - at
 		n.h = atan2(d.x, d.y) + randf_range(-0.6, 0.6)
 		n.sync()
@@ -790,6 +920,7 @@ var _inside_people := {}          # role -> npc
 var _players_at := {}             # cabinet -> whoever is playing at it
 
 func _hall_people() -> void:
+	_film_stop()
 	_clear_crowd()
 	for k in _inside_people.keys():
 		var n = _inside_people[k]
@@ -806,6 +937,7 @@ func _hall_people() -> void:
 		var at: Vector2 = sala.crowd_spots[i]
 		var n = G.spawn_neighbour(at, true)
 		n.state = "busy"
+		n.scene_idle = true
 		_place(n, at, sala.machine + Vector2(0, 2.0))
 		crowd.append(n)
 	_players_at.clear()
@@ -815,6 +947,7 @@ func _hall_people() -> void:
 		var c: Array = sala.cabinets[i]
 		var n = G.spawn_neighbour(c[0], true)
 		n.state = "busy"
+		n.scene_idle = true
 		n.p = c[0]
 		n.h = float(c[1])
 		n.global_position.y = MapData.foot(c[0])
@@ -828,24 +961,29 @@ func _hall_people() -> void:
 		old.queue_free()
 	var kata = G._make_npc("katakumba", LOOKS["katakumba"].duplicate(), "adult_m", hall + Vector2(2.4, Sala.D - 3.9))
 	kata.state = "busy"
+	kata.scene_idle = true
 	_place(kata, hall + Vector2(2.4, Sala.D - 3.9), sala.machine)
 	_inside_people["katakumba"] = kata
 	var com = G._make_npc("comentarista", LOOKS["comentarista"].duplicate(), "adult_m", sala.mic)
 	com.state = "busy"
+	com.scene_idle = true
 	_place(com, sala.mic, sala.mic + Vector2(1.0, 0.0))
 	_inside_people["comentarista"] = com
 	var mum = G._make_npc("madre_alcalde", LOOKS["madre_alcalde"].duplicate(), "old_f", mum_at)
 	mum.state = "busy"
+	mum.scene_idle = true
 	_place(mum, mum_at, sala.machine)
 	_inside_people["madre"] = mum
 	crowd.append(mum)
 	var mayor = G.named["alcalde"]
 	_keep_place(mayor)
 	mayor.state = "busy"
+	mayor.scene_idle = true
 	_place(mayor, hall + Vector2(-2.4, Sala.D - 3.9), sala.machine)
 	_inside_people["alcalde"] = mayor
 	var alberto = G.named["alberto"]
 	_keep_place(alberto)
+	alberto.scene_idle = true                   # (busy since he walked you in: _walk)
 	_inside_people["alberto"] = alberto
 
 ## A camera in front of somebody's face, as [from, at]. The heads here are big (a metre across), so `dist` is from the
@@ -922,16 +1060,31 @@ func _inside() -> void:
 		["bark", 2.4, crowd[20], talk[1]],
 		["wait", 3.2],
 	]
-	for i in range(4):                            # somebody at a machine along the walls, side on, and the fight on its screen
-		var k: int = [0, 3, 4, 7][i]
-		var c: Array = sala.cabinets[k]
-		var at: Vector2 = c[0]
-		var f := Vector2(sin(float(c[1])), cos(float(c[1])))
-		var l := Vector2(f.y, -f.x)
-		var scr: Vector3 = _eye(at + f * 0.62, 1.48)
-		_beats.append(["pan", 0.1, _eye(at - f * 0.1 + l * 1.75, 1.66), scr, _eye(at - f * 0.2 + l * 1.45, 1.6), scr, 2.6, 36.0])
-		_beats.append(["bark", 2.0, _players_at.get(k, crowd[0]), talk[(i + 2) % talk.size()]])
-		_beats.append(["wait", 2.6])
+	# Two of the machines along the walls, each from its own side (the user, 5 Dec 2026: four shots side on, all alike,
+	# "parece que se repite varias veces"). Cabinet 0 (left wall): from behind and above the player's shoulder onto the
+	# fight on its screen. Cabinet 3 (right wall): from beside the machine, by the empty one next to it, back at the
+	# player's face. Not cabinet 7: that one is Hit The VIP. Every place checked for a clear view (_clear_pan).
+	var c0: Array = sala.cabinets[0]
+	var p0: Vector2 = c0[0]
+	var f0 := Vector2(sin(float(c0[1])), cos(float(c0[1])))
+	var l0 := Vector2(f0.y, -f0.x)                # (towards cabinet 2, nobody at it)
+	var scr0: Vector3 = _eye(p0 + f0 * 0.62, 1.48)
+	var over: Array = _clear_pan(scr0, _eye(p0 - f0 * 1.2 + l0 * 1.7, 2.5), _eye(p0 - f0 * 0.8 + l0 * 1.3, 2.2))
+	_beats.append(["pan", 0.1, over[0], scr0, over[1], scr0, 3.0, 40.0])
+	_beats.append(["bark", 0.6, _players_at.get(0, crowd[0]), talk[2 % talk.size()]])
+	_beats.append(["wait", 2.4])
+	var c3: Array = sala.cabinets[3]
+	var p3: Vector2 = c3[0]
+	var f3 := Vector2(sin(float(c3[1])), cos(float(c3[1])))
+	var l3 := Vector2(f3.y, -f3.x)                # (-l3: towards cabinet 5, nobody at it)
+	var player3 = _players_at.get(3, crowd[0])
+	var ld3 = player3.get("look_data")
+	var tall3: float = float(ld3.get("scale", 1.0)) if ld3 is Dictionary else 1.0
+	var face3: Vector3 = _eye(p3, 1.45 * tall3)
+	var back: Array = _clear_pan(face3, _eye(p3 + f3 * 1.05 - l3 * 1.35, 1.3), _eye(p3 + f3 * 0.95 - l3 * 1.15, 1.38))
+	_beats.append(["pan", 0.1, back[0], face3, back[1], face3, 3.0, 38.0])
+	_beats.append(["bark", 0.6, player3, talk[3 % talk.size()]])
+	_beats.append(["wait", 2.4])
 	_beats.append_array([
 		["say", com, Loc.t("com_rec_final"), com_shot[0], com_shot[1], 40.0],
 		["do", 0.0, func(): _walk(kata, sala.stage_other, 1.4, _turn.bind(kata, PI))],
@@ -954,21 +1107,28 @@ func _inside() -> void:
 			_walk(kata, sala.seat_other, 1.2, _turn.bind(kata, 0.0))],
 		["say", com, Loc.t("com_rec_go"), _eye(hall + Vector2(-5.5, 10.5), 2.6), _eye(hall + Vector2(0.0, Sala.D - 1.5), 1.4), 46.0],
 	])
-	# the fight: faces, the screen, the audience; the mayor wins it
-	for i in range(4):
-		var fs: Array = mayor_play if i % 2 == 0 else kata_play
-		_beats.append(["cut", 0.9, fs[0], fs[1], 26.0])
-		_beats.append(["cut", 0.8, screen[0], screen[1], 34.0])
+	# The fight: its last round played for real on the big screen (_film_start: the mayor wins it), and the camera going
+	# round the screen, the two faces at the machine and two shouts from the audience (_reel) until the knockout; at most
+	# 35 s, and then down Katakumba goes anyway.
+	var reel: Array = [
+		[3.2, screen[0], screen[1], 34.0, null, ""],
+		[1.0, mayor_play[0], mayor_play[1], 26.0, null, ""],
+		[3.0, screen[0], screen[1], 34.0, null, ""],
+		[1.0, kata_play[0], kata_play[1], 26.0, null, ""],
+		[2.2, shout_a[0], shout_a[1], 40.0, crowd[3], Loc.t("rec_fight")[0]],
+		[3.4, screen[0], screen[1], 34.0, null, ""],
+		[1.0, mayor_play[0], mayor_play[1], 26.0, null, ""],
+		[2.4, shout_b[0], shout_b[1], 40.0, crowd[5], Loc.t("rec_fight")[1]],
+		[3.0, screen[0], screen[1], 34.0, null, ""],
+		[1.0, kata_play[0], kata_play[1], 26.0, null, ""],
+	]
 	_beats.append_array([
-		["cut", 0.1, shout_a[0], shout_a[1], 40.0],
-		["bark", 2.2, crowd[3], Loc.t("rec_fight")[0]],
-		["cut", 0.1, shout_b[0], shout_b[1], 40.0],
-		["bark", 2.4, crowd[5], Loc.t("rec_fight")[1]],
 		["do", 0.0, func():
-			sala.knock_out(1.0)
-			G.create_tween().tween_method(sala.knock_out, 1.0, 0.0, 1.2)
-			Sfx.noise(0.4, -8.0)],
-		["cut", 1.2, screen[0], screen[1], 34.0],
+			_film_start()
+			_reel_play(reel)],
+		["until", 35.0, func(): return _film_ko],
+		["do", 0.0, _film_knock_out],
+		["cut", 2.6, screen[0], screen[1], 34.0],     # (Katakumba goes down in slow motion)
 		["say", com, Loc.t("com_rec_mayor_wins"), com_shot[0], com_shot[1], 40.0],
 		["do", 0.0, func():
 			sala.confetti()
@@ -976,6 +1136,7 @@ func _inside() -> void:
 		["pan", 0.1, _eye(hall + Vector2(0.0, 3.0), 3.0), _eye(hall + Vector2(0.0, 12.0), 2.0), _eye(hall + Vector2(0.0, 6.5), 2.4), _eye(hall + Vector2(0.0, 13.0), 2.0), 4.0, 56.0],
 		["wait", 4.0],
 		["do", 0.0, func():                     # he comes out in front of everybody, and you are standing there
+			_film_stop()                        # (the big screen back to its own fight, out of the picture)
 			_place(mayor, sala.duel_him, sala.duel_you)
 			_place(G.player, sala.duel_you, sala.duel_him)
 			_all_look(mid)],
@@ -1117,6 +1278,7 @@ func _night() -> void:
 	var her: Vector2 = sala.shutter(2.6) + sala.u * 3.0
 	var wife = G._make_npc("alcaldesa", LOOKS["alcaldesa"].duplicate(), "adult_f", her)
 	wife.state = "busy"
+	wife.scene_idle = true
 	_inside_people["alcaldesa"] = wife
 	_place(mayor, door, sala.shutter(5.0))
 	_place(wife, her, door)
@@ -1176,6 +1338,7 @@ func _finished() -> void:
 			if n.has_meta("back"):
 				n.remove_meta("back")
 			n.state = "idle"
+			n.scene_idle = false
 		elif n.id != "katakumba":                 # (Katakumba69 lives at the Recress now)
 			G.npcs.erase(n)
 			G.named.erase(n.id)

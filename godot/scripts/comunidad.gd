@@ -33,6 +33,17 @@ const TALK_NEAR := 8.0           # in a scene: the one talking stands this near 
 const SEE := 35.0                # a "???" this near, on the screen: their hint
 const CHECK := 0.4               # seconds between looks round (the hints, the places)
 const STEP_MAX := 6.0            # a step longer than this between two frames is a jump (a door, the rescue, the arrest...), not a walk
+## A place is found close to its door (the user, 5 Dec 2026: «Reduciría la zona que activa que has descubierto un lugar,
+## solo conduciendo recto en algunas calles "descubres" 4 o 5 sitios del tirón sin ni siquiera saber cuáles son»):
+## within clampf(its size * NEAR_K, NEAR_MIN, NEAR_MAX) + NEAR_ADD metres (10 to 24) of its door, or of its middle if it
+## has none; on foot or in a car going slower than SLOW; and with it on the screen. The scenery past the edge (REACH)
+## from as far as before, on the screen too, at any speed.
+const NEAR_K := 0.4
+const NEAR_MIN := 4.0
+const NEAR_MAX := 18.0
+const NEAR_ADD := 6.0
+const SLOW := 3.0                # m/s (about 11 km/h)
+const NOTE_STALE := 3000         # ms: a "place found" still waiting its turn after this long is dropped (not shown late)
 
 ## the places of the guide: [the world's field (world.gd), Spanish, English]. Only the hand-built places with a name
 ## of their own: not the plain houses, the traffic lights or the signs.
@@ -87,6 +98,7 @@ const PLACES := [
 	["tetoqa", "Tetoqa", "Tetoqa"],
 	["pisacastana", "Pisacastaña", "Pisacastaña"],
 	["optica", "Óptica Corsa", "Óptica Corsa"],
+	["tinf_optica", "Óptica Calia", "Óptica Calia"],
 	["lapiz", "Taller Lápiz y Dulces San Paquito", "Taller Lápiz and Dulces San Paquito"],
 	["sopiss", "Seguros Sopiss", "Seguros Sopiss"],
 	["clinica", "Clínica Dental", "The dentist's"],
@@ -129,6 +141,7 @@ var _broken := -1                # props.broken_count last seen
 var _last = null                 # where you were the frame before (Vector2), for the kilometres
 var _t := 0.0
 var _boxes := {}                 # place field -> [centre (Vector2), radius] (measured once, one a look, as they come)
+var _spots := {}                 # place field -> [where it is found from (Vector2), how near, seen only (REACH)] (trigger)
 var _queue: Array = []           # (the place fields still to measure)
 var _notes: Array = []           # notices waiting for the one on screen to go (hud.gd has one slot: never over another)
 
@@ -200,18 +213,24 @@ func female(id: String) -> bool:
 static func in_guide(id: String) -> bool:
 	return GachaS.FIGURES.has(id)
 
-## a notice, after whatever is on screen now
-func note(text: String, chime := false) -> void:
-	_notes.append([text, chime])
+## a notice, after whatever is on screen now (`stale`: one that is no news if it waits long -- a place found -- is
+## dropped after NOTE_STALE rather than shown late)
+func note(text: String, chime := false, stale := false) -> void:
+	_notes.append([text, chime, Time.get_ticks_msec() if stale else -1])
 	_show_note()
 
 func _show_note() -> void:
 	if _notes.is_empty() or G.hud == null or float(G.hud._toast_t) > 0.0:
 		return
-	var nt: Array = _notes.pop_front()
-	G.hud.toast(String(nt[0]), 4.0)
-	if nt[1]:
-		Sfx.jingle([523, 659, 784], 0.1)
+	var now := Time.get_ticks_msec()
+	while not _notes.is_empty():
+		var nt: Array = _notes.pop_front()
+		if nt.size() > 2 and int(nt[2]) >= 0 and now - int(nt[2]) > NOTE_STALE:
+			continue
+		G.hud.toast(String(nt[0]), 4.0)
+		if nt[1]:
+			Sfx.jingle([523, 659, 784], 0.1)
+		return
 
 func name_of(id: String) -> String:
 	if GachaS.FIGURES.has(id):
@@ -437,23 +456,67 @@ func box(field: String):
 	_boxes[field] = [Vector2(c.x, c.z), r + float(REACH.get(field, 0.0))]
 	return _boxes[field]
 
-## passing by: within its size and twenty metres more, it is found
-func _pass_by(p: Vector2) -> void:
+## [where a place is found from, how near you must be, seen only]: its door (or gate) on the map if it has one by it,
+## else the middle of its box; scenery past the edge (REACH) its middle and its long reach
+func trigger(field: String):
+	if _spots.has(field):
+		return _spots[field]
+	var bx = box(field)
+	if bx == null:
+		return null
+	var c: Vector2 = bx[0]
+	if REACH.has(field):
+		_spots[field] = [c, float(bx[1]), true]
+		return _spots[field]
+	var r: float = float(bx[1])
+	var at := c
+	var node = place_node(field)
+	if node != null:
+		for k in ["door", "door_out", "gate"]:
+			var d = node.get(k)
+			# (a Vector2 that has been set, by the place: not a gate that is a body, nor one never put anywhere)
+			if d is Vector2 and d != Vector2.ZERO and (d as Vector2).distance_to(c) < r + 30.0:
+				at = d
+				break
+	var near := clampf(r * NEAR_K, NEAR_MIN, NEAR_MAX) + NEAR_ADD
+	if at == c:                                  # (no door: from the middle of a big place the street may lie further off
+		near = minf(maxf(near, MapData.road_edge_dist(c) + 4.0), r + 20.0)      # than that -- it reaches the street at least)
+	_spots[field] = [at, near, false]
+	return _spots[field]
+
+## a point on the screen (the camera in use: a scene's, the shop's...)
+func _in_sight(at: Vector2, up: float) -> bool:
+	var vc: Camera3D = G.get_viewport().get_camera_3d()
+	if vc == null:
+		return false
+	var w := Vector3(at.x, MapData.height(at) + up, at.y)
+	return not vc.is_position_behind(w) and G.get_viewport().get_visible_rect().has_point(vc.unproject_position(w))
+
+## passing by: near its door, slowly, with it before your eyes, it is found (`speed`: how fast you go, m/s; -1 as you go)
+func _pass_by(p: Vector2, speed := -1.0) -> void:
 	if _queue.is_empty() and _boxes.size() < places().size():
 		for row in places():
 			if not _boxes.has(row[0]):
 				_queue.append(row[0])
 	if not _queue.is_empty():
 		box(_queue.pop_front())                  # (one measured a look: no stall)
+	if speed < 0.0:
+		speed = (G.in_car.vel as Vector2).length() if G.in_car != null else 0.0
 	var pl: Dictionary = data()["places"]
 	for row in places():
 		var f: String = row[0]
 		if pl.has(f) or not _boxes.has(f):
 			continue
-		var bx: Array = _boxes[f]
-		if p.distance_to(bx[0]) < float(bx[1]) + 20.0:
-			pl[f] = true
-			note(Loc.t("com_place_found") % place_name(row))
+		var tg = trigger(f)
+		if tg == null or p.distance_to(tg[0]) >= float(tg[1]):
+			continue
+		var far: bool = tg[2]
+		if not far and speed >= SLOW:
+			continue                             # (driving by: not seen, not found)
+		if not _in_sight(tg[0], 10.0 if far else 2.0):
+			continue
+		pl[f] = true
+		note(Loc.t("com_place_found") % place_name(row), false, true)
 
 ## the street a place is on
 func place_street(field: String) -> String:

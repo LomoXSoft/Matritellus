@@ -64,7 +64,11 @@ var step_foot := 0              # this frame a foot came down at a run: -1 left,
 var _vel_s := 0.0               # the speed, smoothed (a start from standing is told by it)
 var _push_t := 0.0
 var _brake_t := 0.0
-var _off := randf() * 6.0
+var _off := randf() * TAU
+var _rate := randf_range(0.85, 1.2)     # (each one breathes at their own pace: in a scene they all went in and out together; the user, 5 Dec 2026)
+var run_from := RUN_FROM        # where this figure's run starts to show, and is all there (npc.gd: lower, people run
+var run_full := RUN_FULL        # at the speeds they really go; the user, 5 Dec 2026: "Los NPCs no tienen animación de correr")
+var scene_idle := false         # held in a pose by a scene ("busy"), and still alive: breath, blinks, a shift of weight (idle_tick)
 ## the figure's own clock, in game time (dt), for the breath, and the rubbed back (the stars of a daze keep _star_t): the wall clock
 ## ran them a dozen times too fast in the trailer, recorded far slower than it plays (the user, 3 Dec 2026: «parecía
 ## que "botaban" o respiraban fuerte»)
@@ -2873,10 +2877,10 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 	if run_k > 0.5 and sp < 2.0 and _brake_t <= 0.0:      # pulled up short from a run (not from a stroll)
 		_brake_t = BRAKE_FOR
 		_push_t = 0.0
-	if sp >= RUN_FROM and _vel_s < 1.0 and _push_t <= 0.0:      # off from standing into a run
+	if sp >= run_from and _vel_s < 1.0 and _push_t <= 0.0:      # off from standing into a run
 		_push_t = PUSH_FOR
 	_vel_s = lerpf(_vel_s, sp, 1.0 - exp(-5.0 * dt))
-	run_k = move_toward(run_k, clampf((sp - RUN_FROM) / (RUN_FULL - RUN_FROM), 0.0, 1.0), dt * (7.0 if _brake_t > 0.0 else 3.2))
+	run_k = move_toward(run_k, clampf((sp - run_from) / (run_full - run_from), 0.0, 1.0), dt * (7.0 if _brake_t > 0.0 else 3.2))
 	var surge := 0.0
 	if _push_t > 0.0:
 		_push_t = maxf(0.0, _push_t - dt)
@@ -2920,7 +2924,7 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 	# Standing, they breathe: a little taller and broader from the feet up, and down again, the soles where they are
 	# (the user, 2 Dec 2026: «solo parece que flotan arriba y abajo (levitando un poco separando los pies del suelo)»;
 	# it was the whole body going up and down 1.5 cm, feet and all)
-	var breath: float = sin(_clock * 1000.0 / 420.0 + _off) if bob and not moving else 0.0
+	var breath: float = sin(_clock * 1000.0 / 420.0 * _rate + _off) if bob and not moving else 0.0
 	var sq := Vector3(1.0 + squash * 0.04 + breath * 0.007, 1.0 - squash * 0.06 + breath * 0.013, 1.0 + squash * 0.04 + breath * 0.007)
 	if squash < 0.01 and breath == 0.0:
 		sq = Vector3.ONE
@@ -2984,6 +2988,23 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		inner.position.y = iy
 	if _carro != null:                           # (the trolley's wheels stay on the ground under the bob)
 		_carro.position.y = 0.085 - iy
+	_blink_tick(dt)
+
+## Held in a pose by a scene (state "busy", scene_idle): alive all the same, without touching the feet or the hands it
+## was posed with -- the breath, the blinks, a slow shift of weight, and a punch thrown in a cheer (the user, 5 Dec 2026:
+## "En las cinemáticas dejaría la animación de idle de los NPCs, queda muy estático si no, y que lleven distintos tiempos")
+func idle_tick(dt: float) -> void:
+	_clock += dt
+	var breath: float = sin(_clock * 1000.0 / 420.0 * _rate + _off)
+	var sq := Vector3(1.0 + breath * 0.007, 1.0 + breath * 0.013, 1.0 + breath * 0.007)
+	if not inner.scale.is_equal_approx(sq):
+		inner.scale = sq
+	if absf(inner.rotation.x) < 0.01 and absf(inner.rotation.z) < 0.06:      # (standing up: a slow sway from foot to foot)
+		inner.rotation.z = sin(_clock * 0.8 * _rate + _off * 1.7) * 0.022
+	if punch > 0.0:
+		punch = maxf(0.0, punch - dt)
+		var k := sin((1.0 - punch / 0.28) * PI)
+		_hr.position = Vector3(_hx, 0.68 + k * 0.3, 0.15 + k * 0.6) if punch > 0.0 else Vector3(_hx, 0.68, 0.0)
 	_blink_tick(dt)
 
 ## Ring colours keep the fists visible against these big heads and the crowd.

@@ -459,6 +459,22 @@ func _atms() -> Array:
 				_atm_list.append(v)
 	return _atm_list.filter(func(b): return is_instance_valid(b))
 
+## La herencia de la Eufrasia as the mission you follow (the big map's list): while something is owed, the arrow goes to
+## the nearest cash machine (the user, 5 Dec 2026)
+func trackable() -> bool:
+	return owed() > 0
+
+func nearest_atm(pp: Vector2):
+	var best = null
+	var bd := INF
+	for b in _atms():
+		var q: Vector2 = b.cajero_spot
+		var d := pp.distance_squared_to(q)
+		if d < bd:
+			bd = d
+			best = q
+	return best
+
 ## the cash machine you are standing at (null: none)
 func atm_near(pp: Vector2):
 	if G.indoors or G.in_car != null:

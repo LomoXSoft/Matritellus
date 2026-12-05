@@ -43,6 +43,13 @@ const TEAL := 0x0a7060
 const FRAMES := [0x1f1f22, 0x7a4a2a, 0xc8384a, 0x3a5a9a, 0xd8b84a, 0x2f2f36, 0x8a5a3a, 0xb8bcc0, 0x5a8a6a, 0x9a2a3a, 0x1a1a1c, 0xe8a0b0, 0x6a3a7a, 0xc0a060, 0x58b8c8, 0xf2f0ea]
 const OLD := [0x6a3a1e, 0xc8a050, 0x3a2418, 0x9a6a3a, 0xd8b84a, 0x1f1f22, 0x8a4a2a]      # the vintage frames: tortoiseshell, gold, horn
 
+## (5 Dec 2026: the same set serves the Óptica Calia of the Teniente Infante, calia_dentro.gd, which sets these before
+## build(): where it stands, its colour, its pictures, its saffron's id)
+var spot0 := INSIDE
+var tint := TEAL
+var wall_tint := Color(0.1, 0.46, 0.4)
+var dir := DIR
+var saffron_id := "optica"
 var door_out: Vector2
 var out_spawn: Vector2
 var out_h := 0.0
@@ -88,7 +95,7 @@ func _material(key) -> Material:
 		"pared":
 			m = _lit(Color(0.97, 0.97, 0.96), 0.3)
 		"verde":            # the wall behind the counter: the board's teal
-			m = _lit(Color(0.1, 0.46, 0.4), 0.3)
+			m = _lit(wall_tint, 0.3)
 		"techo":
 			m = _lit(Color(0.96, 0.96, 0.95), 0.32)
 		"calle":            # the street's light at the door and the windows
@@ -119,7 +126,7 @@ func _material(key) -> Material:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"mural", "horario", "optotipo", "novedades", "vintage", "placa":
 			m = StandardMaterial3D.new()
-			m.albedo_texture = load(DIR + String(key) + ".png")
+			m.albedo_texture = load(dir + String(key) + ".png")
 			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			m.roughness = 0.9
 			m.emission_enabled = true
@@ -158,20 +165,20 @@ func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	var top := -1e9
 	for dx in range(-int(HALF) - 2, int(HALF) + 3):
 		for dz in range(-2, int(D) + 3):
-			top = maxf(top, MapData.height(INSIDE + Vector2(dx, dz)))
+			top = maxf(top, MapData.height(spot0 + Vector2(dx, dz)))
 	level = top + 0.03
-	var ring := PackedVector2Array([INSIDE + Vector2(-HALF - 0.6, -0.6), INSIDE + Vector2(HALF + 0.6, -0.6), INSIDE + Vector2(HALF + 0.6, D + 0.6), INSIDE + Vector2(-HALF - 0.6, D + 0.6)])
-	MapData.decks.append({"o": INSIDE + Vector2(0.0, D / 2.0), "poly": ring, "r2": (HALF + 2.0) * (HALF + 2.0) + (D / 2.0 + 2.0) * (D / 2.0 + 2.0), "top": level})
-	transform = Transform3D(Basis.IDENTITY, Vector3(INSIDE.x, level, INSIDE.y))
+	var ring := PackedVector2Array([spot0 + Vector2(-HALF - 0.6, -0.6), spot0 + Vector2(HALF + 0.6, -0.6), spot0 + Vector2(HALF + 0.6, D + 0.6), spot0 + Vector2(-HALF - 0.6, D + 0.6)])
+	MapData.decks.append({"o": spot0 + Vector2(0.0, D / 2.0), "poly": ring, "r2": (HALF + 2.0) * (HALF + 2.0) + (D / 2.0 + 2.0) * (D / 2.0 + 2.0), "top": level})
+	transform = Transform3D(Basis.IDENTITY, Vector3(spot0.x, level, spot0.y))
 	W.add_child(self)
-	in_door = INSIDE + Vector2(0.0, 0.45)
-	in_spawn = INSIDE + Vector2(0.0, 1.4)
-	clerk_spot = INSIDE + Vector2((-HALF + COUNTER.position.x) / 2.0, COUNTER.position.y + COUNTER.size.y / 2.0)
+	in_door = spot0 + Vector2(0.0, 0.45)
+	in_spawn = spot0 + Vector2(0.0, 1.4)
+	clerk_spot = spot0 + Vector2((-HALF + COUNTER.position.x) / 2.0, COUNTER.position.y + COUNTER.size.y / 2.0)
 	clerk_h = PI / 2.0                              # (looking across the counter, at the room: +x)
-	client_spot = INSIDE + Vector2(COUNTER.end.x + 0.6, COUNTER.position.y + COUNTER.size.y / 2.0)
+	client_spot = spot0 + Vector2(COUNTER.end.x + 0.6, COUNTER.position.y + COUNTER.size.y / 2.0)
 	client_h = -PI / 2.0
-	probador_spot = INSIDE + Vector2(-HALF + 0.75, (MIRROR_Z.x + MIRROR_Z.y) / 2.0)
-	chair_spot = INSIDE + Vector2(-0.9, 7.8)
+	probador_spot = spot0 + Vector2(-HALF + 0.75, (MIRROR_Z.x + MIRROR_Z.y) / 2.0)
+	chair_spot = spot0 + Vector2(-0.9, 7.8)
 	_shell()
 	_counter()
 	_novedades()
@@ -273,7 +280,7 @@ func _counter() -> void:
 	var z1 := COUNTER.end.y
 	box(x0, 0.0, z0, x1 - x0, 0.95, z1 - z0, 0xf4f4f0)
 	box(x0 - 0.03, 0.95, z0 - 0.03, x1 - x0 + 0.06, 0.04, z1 - z0 + 0.06, 0xf8f8f6)
-	box(x1 - 0.01, 0.12, z0 + 0.1, 0.012, 0.7, z1 - z0 - 0.2, TEAL)                                 # its teal front
+	box(x1 - 0.01, 0.12, z0 + 0.1, 0.012, 0.7, z1 - z0 - 0.2, tint)                                 # its teal front
 	_put(Vector3(x0 + 0.35, 0.99, z0 + 0.7), PI / 2.0)                              # the till: its drawer, its screen towards you
 	box(-0.22, 0.0, -0.2, 0.44, 0.1, 0.4, 0x2a2a2e)
 	box(-0.2, 0.1, -0.12, 0.4, 0.06, 0.24, 0x3a3a3e)
@@ -303,7 +310,7 @@ func _counter() -> void:
 				drum(Vector3(-HALF + 0.1, y + 0.185, z + 0.05), 0.012, 0.01, 0.04, 0x0a7060, 8)
 			else:                                                                      # (glasses cases, a stack)
 				for s in range(2 + k % 2):
-					box(-HALF + 0.03, y + 0.025 + s * 0.045, z, 0.16, 0.044, 0.09, [0x1f1f22, TEAL, 0x7a4a2a, 0xc8384a][(k + s) % 4])
+					box(-HALF + 0.03, y + 0.025 + s * 0.045, z, 0.16, 0.044, 0.09, [0x1f1f22, tint, 0x7a4a2a, 0xc8384a][(k + s) % 4])
 			z += 0.16
 			k += 1
 	pieces += 1                                                                        # her diploma, in a black frame
@@ -397,7 +404,7 @@ func _sun_tower(at: Vector2) -> void:
 		var yaw := face_ * PI / 2.0
 		_put(Vector3(at.x, 0.0, at.y), yaw)
 		for s in [-1.0, 1.0]:
-			box(s * 0.045 - 0.03, 1.84, 0.141, 0.06, 0.05, 0.004, TEAL)
+			box(s * 0.045 - 0.03, 1.84, 0.141, 0.06, 0.05, 0.004, tint)
 		for row in range(7):
 			var y := 0.35 + row * 0.19
 			box(-0.13, y, 0.1, 0.26, 0.012, 0.06, 0xd8dce0)
@@ -456,7 +463,7 @@ func _try_on() -> void:
 		_gafas(-0.09 + k * 0.09, 0.02, -0.05 + (k % 2) * 0.08, _colour(k), false)
 	home()
 	props += 2
-	drum(Vector3(t.x + 0.55, 0.0, t.y + 0.1), 0.17, 0.17, 0.48, TEAL, 14)          # its stool
+	drum(Vector3(t.x + 0.55, 0.0, t.y + 0.1), 0.17, 0.17, 0.48, tint, 14)          # its stool
 	drum(Vector3(t.x + 0.55, 0.48, t.y + 0.1), 0.19, 0.19, 0.04, 0x1f1f22, 14)
 	solid(Vector3(t.x, 0.4, t.y), Vector3(0.8, 0.8, 0.8))
 
@@ -480,7 +487,7 @@ func _partition() -> void:
 ## phoropter before the chair's head, a stool, the desk at the back with the box of trial lenses, the machine that
 ## reads your eyes and a screen.
 func _eyes_room() -> void:
-	var c := Vector3(chair_spot.x - INSIDE.x, 0.0, chair_spot.y - INSIDE.y)
+	var c := Vector3(chair_spot.x - spot0.x, 0.0, chair_spot.y - spot0.y)
 	_put(c, PI / 2.0)                                                                 # the chair, facing +x (its front: +z here)
 	drum(Vector3(0, 0, 0), 0.3, 0.3, 0.05, 0x3a3a3e, 14)
 	bar(Vector3(0, 0.05, 0), Vector3(0, 0.42, 0), 0.12, 0.12, 0x5a5a5e)
@@ -567,10 +574,10 @@ func _saffron(at: Vector3) -> void:
 	flower.position = at
 	flower.scale = Vector3.ONE * 0.55                   # (small: it has to fit the slit)
 	add_child(flower)
-	saffron_spot = INSIDE + Vector2(at.x, at.z)
+	saffron_spot = spot0 + Vector2(at.x, at.z)
 	var game = W.get_parent()                           # (the game: the world is its child)
 	if game != null and game.get("flowers") != null:
-		(game.flowers as Array).append({"node": flower, "p": saffron_spot, "id": "optica", "hidden": true})      # (hidden: Sistemas keeps count of these)
+		(game.flowers as Array).append({"node": flower, "p": saffron_spot, "id": saffron_id, "hidden": true})      # (hidden: Sistemas keeps count of these)
 
 ## a ring in the frame being built, its axis along z (its middle at c): radius r0 inside, r1 outside, hw half its depth
 func _ring_z(c: Vector3, r0: float, r1: float, hw: float, key, n := 16) -> void:

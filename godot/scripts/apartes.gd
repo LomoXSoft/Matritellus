@@ -48,7 +48,7 @@ func _roots() -> Array:
 	if G.entradas == null:
 		return out
 	var places: Array = G.entradas.shops()
-	for k in ["maxiprecio", "tetoqa", "pisacastana", "optica"]:      # (shops() leaves out the clothes shops still shut to you)
+	for k in ["maxiprecio", "tetoqa", "pisacastana", "optica", "tinf_optica"]:      # (shops() leaves out the clothes shops still shut to you)
 		var w = G.world.get(k) if G.world != null else null
 		if w != null and w.get("dentro") != null:
 			places.append(w.dentro)

@@ -56,6 +56,8 @@ func start(count := 2, assigned_devs: Array = []) -> void:
 		return
 	player_count = clampi(assigned_devs.size() if not assigned_devs.is_empty() else count, 2, 4)
 	active = true
+	Settings.split_30 = true          # (the game's tick at 30 a second while the screen is split: Settings.apply_ticks)
+	Settings.apply_ticks()
 	Controls.set_split_mode(true, player_count, assigned_devs)
 
 	var base_p: Vector2 = G.player.p
@@ -161,6 +163,9 @@ func start(count := 2, assigned_devs: Array = []) -> void:
 func stop() -> void:
 	var was := active
 	active = false
+	if Settings.split_30:
+		Settings.split_30 = false
+		Settings.apply_ticks()
 	if G != null and G.get_viewport() != null and G.get_viewport().size_changed.is_connected(_update_vp_sizes):
 		G.get_viewport().size_changed.disconnect(_update_vp_sizes)
 	for s in slots:

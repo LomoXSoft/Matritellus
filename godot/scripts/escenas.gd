@@ -85,10 +85,28 @@ func _begin(shots: Array) -> void:
 	if G.hud._card_tween != null:                # (nor a mission's card still up)
 		G.hud._card_tween.kill()
 	G.hud.card_box.modulate.a = 0.0
-	_shots = shots
+	_shots = _clear_shots(shots)
 	_talk = null
 	_done = null
 	_cut(0)
+
+## every shot whose camera has a wall between it and what it shows is moved to where it sees it (G.scene_shot: turned
+## round it, higher, nearer); outdoors only (the user, 5 Dec 2026: "la cámara está detrás de un muro y no se ve el objetivo")
+func _clear_shots(shots: Array) -> Array:
+	if G.indoors or not G.is_inside_tree():
+		return shots
+	var space: PhysicsDirectSpaceState3D = G.get_world_3d().direct_space_state
+	var out: Array = []
+	for s in shots:
+		if s is Array and s.size() >= 5 and s[0] is Vector3 and s[1] is Vector3 and s[2] is Vector3 and s[3] is Vector3 				and (G._shot_clear(space, s[2], s[0]) < 0.97 or G._shot_clear(space, s[3], s[1]) < 0.97):
+			var p: Array = G.scene_shot(s[2], s[0], s[1])
+			var t: Array = s.duplicate()
+			t[0] = p[0]
+			t[1] = p[1]
+			out.append(t)
+		else:
+			out.append(s)
+	return out
 
 func _cut(i: int) -> void:
 	if _shots.is_empty():

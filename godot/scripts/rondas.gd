@@ -38,6 +38,7 @@ const PATROL := {"ramirez": 220.0}
 const NIGHT_FROM := 22.0
 const NIGHT_TO := 8.0
 const BARRIO := ["paca", "josefa", "maruja", "alberto", "chiki", "ramirez", "koke", "faenas", "ecoletas"]
+const WALK_NEAR := 120.0                  # nearer you than this, someone off somewhere walks there instead of being put there unseen
 const AFTER_PROTEST := ["alberto", "chiki"]      # (at the bridge until their demonstration is over)
 const EVERY := 3.0              # seconds between looks
 const STAY := [150.0, 300.0]    # seconds at one place before trying another
@@ -144,6 +145,8 @@ func wanted(n) -> bool:
 		return true
 	if id in AFTER_PROTEST and not G._protest_over:
 		return true
+	if id == "chiki" and G.pintadas != null and not G.pintadas.unlocked():      # (on the bridge until she has shown you the walls: she went off when the works began and popped back on the bridge; the user, 5 Dec 2026)
+		return true
 	if id == "josefa" and not G.negocio("informatica"):
 		return true
 	if id == "alcalde":
@@ -219,6 +222,19 @@ func tick(dt: float) -> void:
 				elif G.paseos.strolling(n):
 					G.paseos.walk_to(n, home)        # (seen out on their walk: home along the streets, not from thin air)
 			continue
+		var pend: Dictionary = _at.get(id, {})
+		if bool(pend.get("walk", false)):            # on their way there on foot (_move, near you): there once near it
+			var pk: String = String(pend["kind"])
+			if n.p.distance_to(pend["p"]) <= 25.0 or not n.walker:
+				if _move(n, pend["p"], pk == "home" and bool(base[id][1])):
+					G.paseos.settle(n)
+					if pk == "home":
+						_at.erase(id)
+					else:
+						pend.erase("walk")
+						if STROLL.has(pk) and G.paseos.on:
+							G.paseos.stroll(n, pend["p"], float(STROLL[pk]))
+			continue
 		var want := where(who[id])
 		if want != "home" and cementerio(id):
 			want = "cementerio"
@@ -249,6 +265,8 @@ func tick(dt: float) -> void:
 		if not _move(n, to, want == "home" and bool(base[id][1])):
 			if want == "home" and G.paseos.strolling(n):
 				G.paseos.walk_to(n, home)            # (seen out on their walk at nightfall: home along the streets)
+			elif n.walker and n.beat.is_empty() and not n.wpts.is_empty() and (n.wpts[n.wpts.size() - 1] as Vector2).distance_to(to) < 1.5:
+				_at[id] = {"kind": want, "p": to, "until": INF if want == "home" else G.time + randf_range(STAY[0], STAY[1]), "walk": true}
 			continue
 		G.paseos.settle(n)
 		if want == "home":
@@ -294,6 +312,11 @@ func home_all() -> void:
 ## off to `to`: from far off only where nobody sees them go or arrive; near, they walk there. True once it is done.
 func _move(n, to: Vector2, stand: bool, now := false) -> bool:
 	var far: bool = n.p.distance_to(to) > 25.0
+	if far and not now and n.p.distance_to(G.player.p) < WALK_NEAR and G.paseos.on 			and n.state != "busy" and n.state != "kebab" and n.state != "fly" and n.state != "down":
+		if not (n.walker and not n.wpts.is_empty() and (n.wpts[n.wpts.size() - 1] as Vector2).distance_to(to) < 1.5):
+			n.still = false                  # (near you they walk there along the streets, seen or not: from behind your back they
+			G.paseos.walk_to(n, to)          # vanished and appeared; the user, 5 Dec 2026, of La Chiki)
+		return false
 	if far and not now and (G.sees(n.p) or G.sees(to)):
 		return false
 	if far:

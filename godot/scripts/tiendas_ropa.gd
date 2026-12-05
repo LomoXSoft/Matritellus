@@ -22,6 +22,7 @@ const SHOPS := {
 	"tetoqa": "complementos",
 	"pisacastana": "zapatos",
 	"optica": "gafas",
+	"tinf_optica": "gafas",          # (the Óptica Calia, Pretil's: shut like the Corsa until Josefa's Vizum)
 }
 
 var G

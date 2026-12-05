@@ -658,7 +658,7 @@ Los tonos de madera clara `b8904a` y `a8803a` salen amarillos en el juego. Hay q
   - En el Teniente Infante, el local del bloque de la caja rural ha cambiado de nombre (va como «AHORROS RURALES»); el bloque de al lado tiene dos locales cerrados y un cartel de «se alquila».
   - El portón de Juan Carlos I 15 D es ahora gris azulado (era verde).
 - **`tin_x10`:** los frentes de sus balcones son de azulejo turquesa; aquí salen como terrazas con barandilla y toldo turquesa.
-- **`tin_16`:** la casa larga de 1950 lleva los recercos ocres moldurados como marcos lisos.
+- **`tin_16`:** la casa larga de 1950 llevaba los recercos ocres moldurados como marcos lisos. Desde el 5/12 la hace Pretil a mano (`tinf_dieciseis.gd`, `["obra"]`); la línea vieja está en `side-session-notes/.../tin_16_antes_de_pretil.md`.
 - **`acm_ar28`:** el costado de Arcos 28 tiene en el Catastro un ventanal en arco que en 2024 no se ve; va sin él, con bandas blancas y las pintadas de su zócalo.
 - **Sin hacer:** Castilla-La Mancha 14, la casa estrecha salmón del fondo de una placita: el Catastro le da esa placita al bloque de 2019 de la esquina (`castilla_16`), que en el juego la tapa.
 
@@ -2144,3 +2144,28 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** la casa gris de dos plantas de la Flor; el portal en arco de los pisos de Toledo, con sus tres plantas; la casa blanca de una planta con portón de Argentina y su tapia.
 - **Sigue sin hacer:** el ladrillo del portal de Toledo sale más tostado que en la foto.
+
+## Restos a 405–421 m: Rosa del Salvador, Virgen de Gracia, Arroyuelo Medio y el Santo (5/12, APROBADO 5/12)
+
+- **Hecho:** la casa crema de dos plantas y la tapia de portón rojizo de la Rosa del Salvador; el cubo blanco nuevo de la Virgen de Gracia y, a sus lados (lo que señaló el usuario), la tapia vieja con portón crema y la malla de obra con el muro de aplacado claro; la nave gris larga del Arroyuelo Medio con su portón verde; el portón de madera del Santo.
+- **Sigue sin hacer:** el cuerpo de dos plantas detrás del cubo y la casa de ladrillo con balcones a su izquierda salen genéricos; el portón verde de la nave puede estar un metro corrido.
+
+## Restos a 426–442 m: Reyes Católicos, Tembleque, el Cristo y la Rosa del Salvador (5/12, APROBADO 5/12)
+
+- **Hecho:** la pared ciega del almacén viejo de Reyes Católicos y la tapia larga con portón verde que sigue hasta la casa blanca; la planta amarilla con portón marrón de Tembleque; el bajo de escaparates del bloque de la esquina del Cristo con Argentina; la planta crema con portón gris de la Rosa del Salvador.
+- **Sigue sin hacer:** el hastial alto de detrás de la planta de Tembleque.
+
+## Restos a 450–477 m: los Huertos, Doctor Fleming, San Cristóbal y la Paz (5/12, APROBADO 5/12)
+
+- **Hecho:** la tapia vieja de los Huertos; la casa de esquina beige de Doctor Fleming con su costado; la tapia tostada con puerta de madera de San Cristóbal; la casa salmón y blanca de la Paz.
+- **Sigue sin hacer:** el cobertizo blanco de las Monjas (solo hay fotos de 2013); el costado de `cri_23` hacia la Paz, con ventanas azules sueltas.
+
+## Granada 27 por la Calle del Molino, a paño con la 29 (5/12, APROBADO 5/12)
+
+- **Hecho:** la trasera de Granada 27, blanca y a paño con la de la cochera marrón, con rejas abajo y lamas de madera arriba; ya no queda hueco en el alero.
+- **Sigue sin hacer:** el retranqueo de la planta de las lamas.
+
+## Restos a 480–492 m: Travesía del Santo, Juan XXIII, Sevilla y la esquina del Cristo (5/12, APROBADO 5/12)
+
+- **Hecho:** la pared gris del almacén viejo de la Travesía del Santo; la tapia crema, la planta beige del portón seccional y la tapia encalada de Juan XXIII; la casa salmón y de ladrillo de Sevilla; la casa rosa de la esquina del Cristo con Sevilla, con su costado.
+- **Sigue sin hacer:** la pintada de la pared de al lado del almacén; el costado de `cri_23` hacia la Paz.

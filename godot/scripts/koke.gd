@@ -9,10 +9,11 @@ extends RefCounted
 ##   - the moment you get in the run starts: one clock for the whole shift, START seconds, and an arrow to the first
 ##     fare. Neighbours stand waving with a ring at their feet whose colour says how far they are going: red near,
 ##     yellow further, green across town;
-##   - stop by one and they get in and say where; each fare has its own clock too. Dropped where they asked, they pay
-##     a base by the distance plus a bonus for the time to spare, which shrinks the longer you take (rated: fast,
-##     normal, slow), and the shift's clock gets more seconds: BONUSES for the first three, BONUS for each after. If a fare's own clock runs out they get out
-##     without paying;
+##   - stop by one and they get in and say where. Dropped where they asked, they pay a base by the distance plus a
+##     bonus for the time to spare, which shrinks the longer you take (rated: fast, normal, slow), and the shift's clock
+##     gets more seconds: BONUSES for the first three, BONUS for each after. Each fare's own time is kept out of sight,
+##     only for that bonus and the rating: the one clock on the screen is the shift's, and nobody gets out on the way
+##     (the user, 5 Dec 2026: "yo quitaría el del cliente y dejaría solo el global");
 ##   - the shift's clock at nothing, the run is over (what you earned is yours as you went);
 ##   - the van cannot be broken while it lasts, and Los Pitufos and Los Tricornios leave you be ("a Koke le dejan en
 ##     paz porque les pasa hierba");
@@ -226,9 +227,44 @@ func radio_flip():
 	Ambience.station = trak if Ambience.station == koka else koka
 	return Ambience.stations[Ambience.station - 1]
 
+# ---------------- the arrow over the yellow one ----------------
+## Only the yellow Z15 starts the run, and the others of the fleet look much the same: while the day's run is there for
+## you, the green arrow of whoever has a mission (marcas.gd) turns over it, bigger and seen from further (the user, 5 Dec
+## 2026: "solo se activa con la Z15 amarilla, que se marque con una flecha o algo, ya que te puedes subir a otra y
+## rayarte porque no empieza la misión").
+const ARROW_FAR := 70.0          # seen from this far, fully from ARROW_NEAR
+const ARROW_NEAR := 45.0
+const ARROW_UP := 3.1            # its tip over the car's foot (the TAXI sign on the roof under it)
+var _arrow: MeshInstance3D = null
+var _arrow_on := false           # (worked out once a second, in tick)
+var _arrow_spin := 0.0
+
+func _car_arrow(dt: float) -> void:
+	var on: bool = _arrow_on and car != null and is_instance_valid(car) and G.in_car != car and G.dlg == null and not G.cine_lock \
+		and (G.phase == "play" or G.phase == "free")
+	if not on:
+		if _arrow != null and is_instance_valid(_arrow):
+			_arrow.visible = false
+		return
+	if _arrow == null or not is_instance_valid(_arrow):
+		if G.get("marcas") == null:
+			return
+		_arrow = G.marcas._new_arrow()          # (a child of marcas.gd's, but not in its list: placed here)
+		_arrow.scale = Vector3.ONE * 1.6
+	var you: Vector2 = G.in_car.p if G.in_car != null else G.player.p
+	var k := clampf((ARROW_FAR - car.p.distance_to(you)) / (ARROW_FAR - ARROW_NEAR), 0.0, 1.0)
+	_arrow.visible = k > 0.01
+	if not _arrow.visible:
+		return
+	_arrow_spin += dt * 2.2
+	_arrow.global_position = car.global_position + Vector3(0.0, ARROW_UP + sin(_arrow_spin * 1.3) * 0.1, 0.0)
+	_arrow.rotation = Vector3(0.0, _arrow_spin, 0.0)
+	(_arrow.material_override as StandardMaterial3D).albedo_color.a = k
+
 # ---------------- his call ----------------
 func tick(dt: float) -> void:
 	_radio_tick()
+	_car_arrow(dt)
 	if _said != null and is_instance_valid(_said):
 		_said_t -= dt
 		if _said_t <= 0.0:
@@ -250,6 +286,7 @@ func tick(dt: float) -> void:
 		if now_h() >= float(G.stats["vizum_h"]) + CALL_AFTER_H:
 			_rung = true
 			G.llamadas.ring({"npc": "koke", "lines": "koke_call", "plain": true, "free_hands": true, "valid": func(): return not called(), "after": _hired})
+	_arrow_on = not G.chavisca and available() and G.trabajos != null and G.trabajos._free()      # (available: not under way)
 	if not running():
 		_bring_back()
 
@@ -262,9 +299,15 @@ func _hired() -> void:
 	Sfx.jingle([392, 523, 659, 784], 0.08)
 	G._show_step()                               # ("Ve a ver a Koke el Kokas": game.gd _story_visit)
 
-## the yellow one, left somewhere after a run: back by the fleet, once nobody sees it go
+## the yellow one, left somewhere after a run: back by the fleet, once nobody sees it go -- and only from far off (the
+## user, 5 Dec 2026: "la activé con un coche del Kokas al lado, y cuando me giré había desaparecido": unseen was not
+## enough, you had only turned round). In split screen, far from every player.
+const BACK_FAR := 120.0
 func _bring_back() -> void:
 	if car == null or not is_instance_valid(car) or G.in_car == car:
+		return
+	var you: Vector2 = G.in_car.p if G.in_car != null else G.player.p
+	if car.p.distance_to(you) < BACK_FAR or (not G.others.is_empty() and G.others_d2(car.p) < BACK_FAR * BACK_FAR):
 		return
 	if car.p.distance_to(spot) > 12.0 and not G.sees(car.p) and not G.sees(spot):
 		_put(car, spot)
@@ -275,6 +318,7 @@ func talk(who) -> bool:
 	if who == null or who.id != "koke":
 		return false
 	var lines: Array
+	var briefed := false
 	if not called():
 		lines = [Loc.t("koke_stranger").pick_random()]
 	elif running():
@@ -282,6 +326,7 @@ func talk(who) -> bool:
 	elif available() and not passed() and not G.stats.has("koke_brief"):
 		G.stats["koke_brief"] = true             # (the first time face to face: how it goes; the call only asks you over)
 		lines = Loc.t("koke_brief")
+		briefed = true
 	elif available():
 		lines = Loc.t("koke_hello")
 	elif passed() and int(G.stats.get("koke_dia", -1)) == int(G.day_n):
@@ -291,6 +336,8 @@ func talk(who) -> bool:
 		lines = pool[_chat_i % pool.size()]
 		_chat_i += 1
 	G.say(who.shown_name(), lines, who.voice)
+	if briefed and G.side == null:
+		G._show_step()                           # (his rules heard: the story's arrow from him to the yellow one, game.gd _story_visit)
 	return true
 
 ## for the marks (marcas.gd): Koke, while the day's run is there for you
@@ -469,12 +516,10 @@ func run_tick(dt: float, pp: Vector2) -> void:
 			_obj_t = 0.5
 			run_show()
 	else:
-		G.side["ft"] = float(G.side["ft"]) - dt
+		G.side["ft"] = float(G.side["ft"]) - dt         # (the fare's own time: only for the bonus and the rating, _drop_off)
 		_passenger_talk(dt, c)
 		if _stay(stopped and pp.distance_to(G.side["to"]) < 9.0, dt):
 			_drop_off()
-		elif float(G.side["ft"]) <= 0.0:
-			_jump_out()
 		elif _obj_t <= 0.0:
 			_obj_t = 0.5
 			run_show()
@@ -548,14 +593,6 @@ func _drop_off() -> void:
 		+ (Loc.t("t_faena_pc") % pc if pc > 0 else ""), 4.5)
 	_say(thanks, 3.0)
 	Sfx.jingle([880, 1175, 1568], 0.06)
-	_next()
-
-func _jump_out() -> void:
-	var fem: bool = _fem(_rider)
-	_let_out(false)
-	G.hud.toast(Loc.t("t_kokas_jump"), 4.0)
-	_say(Loc.speaker(Loc.t("kokas_angry").pick_random(), fem), 3.0)
-	Sfx.beep(196.0, 0.3, 2, -12.0)
 	_next()
 
 func _next() -> void:
@@ -723,8 +760,7 @@ func run_show() -> void:
 		G.hud.set_objective(G._tag(), (Loc.t("obj_kokas_cliente") % cash if G.in_car != null else Loc.t("obj_kokas_coche")) + tally)
 		G.set_target(w["n"].p if w != null else null, false)
 	else:
-		var ft: float = maxf(0.0, float(G.side["ft"]))
-		var line: String = G.trabajos._with_street([Loc.t("obj_kokas_viaje")], G.side["to"])[0]
+		var line: String = G.trabajos._with_street([Loc.t("obj_kokas_viaje")], G.side["to"])[0]      # (no clock of the fare's own: only the shift's, trabajos._timer)
 		var pc: String = G.trabajos.pc_tag(String(_rider.id)) if G.trabajos.vecino(_rider) else ""
-		G.hud.set_objective(G._tag(), line % ["%d:%02d" % [int(ft) / 60, int(ft) % 60], cash] + pc + tally)
+		G.hud.set_objective(G._tag(), line % [cash] + pc + tally)
 		G.set_target(G.side["to"], true)

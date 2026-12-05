@@ -646,8 +646,9 @@ func _fight_tick(dt: float, pp: Vector2) -> void:
 		var dir := to / maxf(d, 0.01)
 		n.h = lerp_angle(n.h, atan2(dir.x, dir.y), 1.0 - exp(-10.0 * dt))
 		if d > 1.3:
-			n.walk(dir, 5.2 if n.p.distance_to(centre()) > RING else 3.1)
-			n.anim(true, dt, 0.0)
+			var rs: float = 5.2 if n.p.distance_to(centre()) > RING else 3.1
+			n.walk(dir, rs)
+			n.anim(true, dt, rs)                 # (running at them, not walking with the feet sliding)
 		else:
 			n.anim(false, dt, 0.0)
 			f["cool"] -= dt

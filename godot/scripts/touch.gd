@@ -136,6 +136,8 @@ func _wanted() -> Array:
 		return [[Loc.t("tch_select"), "m_accept", "big"], [Loc.t("tch_close"), "map", "top"]]
 	if g.get("_ask") != null or (g.get("cartas") != null and g.cartas.writing) or (g.get("padron") != null and g.padron.active):
 		return []                                 # answering somebody: a finger takes an answer in the bubble itself (game.gd ask)
+	if g.get("apuestas") != null and g.apuestas.futbol != null and g.apuestas.futbol.film:
+		return [[Loc.t("tch_skip"), "interact", "big"]]      # (a match being filmed: straight to the result)
 	if g.get("dlg") != null:
 		return [[Loc.t("tch_go_on"), "interact", "big"]]
 	var out: Array = []

@@ -4,6 +4,8 @@ extends "res://scripts/chara.gd"
 var id := ""
 
 func _init() -> void:
+	run_from = 2.6                       # (townspeople run at the speeds they really go: a riot at 5 m/s walked, feet sliding)
+	run_full = 4.6
 	set_down = true          # (out in the street: on a pavement their figure goes down to it, chara.gd _sink)
 
 var name_key := ""           # Loc key, or "" to use display_name

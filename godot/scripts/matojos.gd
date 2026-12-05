@@ -494,10 +494,14 @@ const HAND_MATAS := [
 	# in front of the hidden saffron in the nook between the sheds' fronts
 	[-442.6, -32.7, 0.7], [-441.4, -32.2, 0.55], [-440.9, -31.9, 1.35], [-441.5, -32.7, 1.1], [-438.6, -31.0, 0.8], [-436.6, -30.1, 0.6], [-433.9, -29.2, 0.75],
 	[-432.7, -28.3, 0.5], [-444.5, -29.6, 0.6], [-441.5, -28.6, 0.45], [-435.7, -27.8, 0.5], [-443.4, -31.0, 0.65],
+	# the gardens of the Calle de las Viñas and their corner on the Camino de las Sierras (the user, 5 Dec 2026: «pondría algún
+	# árbol y arbusto (donde los hubiese)», Street View 2024): an oleander, a shrub, roses, the bushes at the corner trees' feet
+	[-435.9, 222.4, 2.2], [-436.9, 222.2, 2.0], [-436.8, 223.2, 1.8], [-408.9, 238.1, 1.5], [-401.3, 241.5, 0.8], [-402.3, 240.9, 0.8], [-403.2, 240.5, 0.7], [-388.2, 263.6, 1.1], [-386.0, 259.8, 1.2], [-382.7, 254.0, 1.2], [-387.2, 261.7, 0.6], [-396.3, 279.2, 1.4],
 ]
 ## Trees put in by hand: [x, z, kind, size, turn] (kinds as in world.gd: 1 the olive). A small olive in Monjas 22's yard
 ## (the user, 2 Dec 2026: «un pequeño árbol»; casas.gd _mon_22n)
-const HAND_TREES := [[-438.0, -29.0, 1, 0.6, 0.8]]
+const HAND_TREES := [[-438.0, -29.0, 1, 0.6, 0.8],
+	[-434.9, 224.1, 3, 0.45, 0.3], [-438.3, 222.8, 2, 1.25, 1.1], [-388.7, 263.6, 0, 0.8, 0.5], [-386.5, 259.7, 0, 0.8, 2.0], [-383.3, 254.0, 0, 0.85, 4.1], [-396.1, 277.7, 0, 0.8, 1.3]]      # (the Viñas, 5 Dec 2026: a fan palm as a bare trunk under a small crown -- kind 3 --, a cedar, the corner's round trees)
 func _plant(kept: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var bufs := {}              # Vector3i(square x, square z, kind) -> the MultiMesh buffer: 12 floats of transform, 4 of colour
 	var straw := [Color(1.0, 0.97, 0.9), Color(0.9, 0.84, 0.72), Color(0.82, 0.77, 0.7), Color(1.0, 0.9, 0.74)]
@@ -576,7 +580,7 @@ func _show(bufs: Dictionary) -> void:
 ## Worked out once and kept (as world.gd keeps the ground's sheets): again only when the map, the places built by
 ## hand or VERSION change; the self-test uses the same (where they grow is no test's business, and it saves seconds a run).
 const CACHE := "user://matojos.cache"
-const VERSION := 10         # (2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
+const VERSION := 12         # (11, 12: the Viñas gardens, 5 Dec 2026; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
 
 func _key() -> String:
 	var sig := 0.0

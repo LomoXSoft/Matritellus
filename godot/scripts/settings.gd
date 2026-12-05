@@ -11,6 +11,10 @@ var testing := false
 var fresh := false
 var ticks_flag := 0                              # (--fisica=N) the ticks a second whatever the settings say
 var steps_flag := 0                              # (--pasos=N) and the most of them in one frame
+## the split screen (coop_local.gd start/stop) runs the game's tick at 30 a second, as the phone does: each view draws the
+## town again, the frames come slower, and at 60 a second the ticks piled up three a frame (the user, 5 Dec 2026: "en la
+## pantalla partida lógica a 30Hz"). --fisica=N still wins.
+var split_30 := false
 var intro_seen := false                          # so going back to the main menu does not replay the studio logo
 var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8, "music": 7, "sfx": 8, "lang": "es", "keys": {},
 	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1,
@@ -164,6 +168,13 @@ func toggle(key: String) -> void:
 	apply()
 	save()
 
+## the game's ticks a second and the most of them in a frame: the fisica setting, the split screen, --fisica / --pasos
+func apply_ticks() -> void:
+	var hz: int = ticks_flag if ticks_flag > 0 else (30 if int(data.get("fisica", 0)) == 1 or split_30 else 60)
+	if Engine.physics_ticks_per_second != hz:
+		Engine.physics_ticks_per_second = hz
+	Engine.max_physics_steps_per_frame = steps_flag if steps_flag > 0 else (2 if hz <= 30 else 8)
+
 func apply() -> void:
 	Loc.lang = String(data["lang"])
 	for pair in [["Master", "master"], ["Music", "music"], ["SFX", "sfx"]]:
@@ -172,10 +183,7 @@ func apply() -> void:
 		AudioServer.set_bus_mute(i, v <= 0.0)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
 	Engine.max_fps = FPS_CAPS[int(data["fps"])]
-	var hz: int = ticks_flag if ticks_flag > 0 else (30 if int(data.get("fisica", 0)) == 1 else 60)
-	if Engine.physics_ticks_per_second != hz:
-		Engine.physics_ticks_per_second = hz
-	Engine.max_physics_steps_per_frame = steps_flag if steps_flag > 0 else (2 if hz <= 30 else 8)
+	apply_ticks()
 	data["fullscreen"] = int(data["window"]) != 0
 	var game = get_tree().current_scene if get_tree() != null else null
 	if game != null and game.has_method("apply_graphics"):

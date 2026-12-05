@@ -87,6 +87,7 @@ const LuciaS = preload("res://scripts/lucia.gd")
 const EstanqueraS = preload("res://scripts/estanquera.gd")
 const ManuelaS = preload("res://scripts/manuela.gd")
 const FatimaS = preload("res://scripts/fatima.gd")
+const DaliaS = preload("res://scripts/dalia.gd")
 const TaquillaS = preload("res://scripts/taquilla.gd")
 const RopaIcon = preload("res://scripts/ropa_icono.gd")
 const TiendasRopaS = preload("res://scripts/tiendas_ropa.gd")
@@ -461,6 +462,7 @@ var lucia                       # Lucía Garra, the drugstore Garra's assistant 
 var estanquera                  # La Estanquera of the Calle de la Palma, and her tobacco (estanquera.gd)
 var manuela                     # Manuela Moreno, the clerk of the Pisacastaña: its shoes at 20 € (manuela.gd)
 var fatima                      # Fátima Corsa, the optician of the Óptica Corsa: its glasses at 20 € (fatima.gd)
+var dalia                       # Dalia (Calia, later), the optician of the Óptica Calia on the Teniente Infante (dalia.gd, Pretil's set)
 var taquilla                    # the ticket seller at the bus station's window, a placeholder (taquilla.gd)
 var javi                        # Javi of the Asador de pollos: his roast-chicken orders on Tuesdays and Sundays (javi.gd)
 var trabajos                    # paid work, over and over: El de las faenas on the square, and Henry's orders (trabajos.gd)
@@ -1423,6 +1425,80 @@ func _advance_clock(dt: float) -> void:
 func _perp(u: Vector2) -> Vector2:
 	return Vector2(-u.y, u.x)
 
+## a parked car's make, in the town's mix: the village runs on Pandas, Z15s and tractors
+static func _park_make() -> String:
+	var roll := randf()
+	if roll >= 0.22 and roll < 0.36:
+		return "cuatrolatas"
+	if roll >= 0.36 and roll < 0.63:
+		return "z15"
+	if roll >= 0.63 and roll < 0.77:
+		return "tractor"
+	if roll >= 0.77 and roll < 0.84:
+		return "yondir"
+	if roll >= 0.84 and roll < 0.89:
+		return "tunero"
+	if roll >= 0.89 and roll < 0.96:
+		return "edison"
+	if roll >= 0.96:
+		return "julietta"
+	return "panda"
+
+## Parked cars where you are (the user, 5 Dec 2026: "tuve que hacer la misión casi entera andando porque no encontré
+## ningún coche aparcado"): those of the load were all there would ever be, and every one taken or towed was gone for
+## good. With fewer than PARK_NEAR within PARK_R of you, one more is parked out of sight 70-150 m off; past
+## PARK_EXTRA_MAX of these, the furthest one nobody sees is taken away for it.
+const PARK_NEAR := 6
+const PARK_R := 160.0
+const PARK_EXTRA_MAX := 24
+var _park_t := 4.0
+var _park_extra: Array = []
+func _park_topup(pp: Vector2) -> void:
+	if indoors or not (phase == "play" or phase == "free") or cine_lock or coop:      # (co-op: the cars are shared as they were made)
+		return
+	var near := 0
+	for c in cars:
+		if is_instance_valid(c) and c != in_car and c.p.distance_squared_to(pp) < PARK_R * PARK_R:
+			near += 1
+			if near >= PARK_NEAR:
+				return
+	_park_extra = _park_extra.filter(func(c): return is_instance_valid(c) and cars.has(c))
+	if _park_extra.size() >= PARK_EXTRA_MAX:
+		var old = null
+		var od := 300.0 * 300.0
+		for c in _park_extra:
+			var d2: float = c.p.distance_squared_to(pp)
+			if c != in_car and not c.running and d2 > od and not sees(c.p):
+				od = d2
+				old = c
+		if old == null:
+			return
+		cars.erase(old)
+		_park_extra.erase(old)
+		old.queue_free()
+	for k in range(6):
+		var ang := randf() * TAU
+		var r := MapData.nearest_road(pp + Vector2(cos(ang), sin(ang)) * randf_range(70.0, 150.0))
+		if r.is_empty() or not MapData.drivable(r["seg"]):
+			continue
+		var at: Vector2 = r["p"]
+		if at.distance_to(pp) < 60.0 or sees(at) or at.distance_to(PuenteS.AT) < 50.0:
+			continue
+		if cars.any(func(c): return is_instance_valid(c) and c.p.distance_to(at) < 9.0):
+			continue
+		if MapData.garages.any(func(d): return Vector2(d["m"][0], d["m"][1]).distance_to(at) < 20.0):
+			continue
+		if world.sin_muebles.any(func(q): return q is Rect2 and (q as Rect2).has_point(at)):
+			continue
+		var nc = _park_near(at, 0.0, _park_make(), 0)
+		if nc != null:
+			if sees(nc.p):                       # (it ended up in view after all: not out of thin air)
+				cars.erase(nc)
+				nc.queue_free()
+				continue
+			_park_extra.append(nc)
+			return
+
 func _park_near(pos: Vector2, shift: float, kind: String, hex: int):
 	var r := MapData.nearest_road(pos)
 	var u: Vector2 = r["u"]
@@ -1836,9 +1912,9 @@ func _setup_bridge() -> void:
 	var here: Dictionary = MapData.nearest_road(bridge.spot(0.0, -5.0))
 	places["bridge"] = here
 	var alberto = _make_npc("alberto", {"pendant": 5, "top": 3, "shirt": 0xb23a3a, "hair": 0x111111, "hair_style": 15, "barba3": 1, "face": 0, "brows": 1, "hat": "cap", "hat_color": 0x1f8a55, "emblem": 0xf2c230},
-		"adult_m", bridge.spot(bridge.open * (bridge.kerb() - 0.25), -5.2))
+		"adult_m", bridge.spot(bridge.open * (bridge.hw + 1.45), -3.6))      # (behind his table of signatures, facing the bed: the user, 5 Dec 2026, "da la misión desde el suelo y clippeado, en vez de al lado de la mesa"; he was 0.5 m from the pavement's edge)
 	alberto.still = true
-	alberto.h = atan2(-bridge.u.x, -bridge.u.y)
+	alberto.h = atan2(-bridge.across.x * bridge.open, -bridge.across.y * bridge.open)
 	alberto.sync()
 	# La Chiki: long dark hair, clear round glasses, hoops, a black leather jacket over whatever she had on. On the
 	# bridge itself, leaning on nothing, looking at her nails.
@@ -2191,23 +2267,7 @@ func _setup_places_and_actors() -> void:
 			continue
 		if world.sin_muebles.any(func(r): return r is Rect2 and (r as Rect2).has_point(at)):      # nor in a hand-built car park (world.sin_muebles: its own cars in its bays)
 			continue
-		var roll := randf()
-		var make := "panda"
-		if roll >= 0.22 and roll < 0.36:
-			make = "cuatrolatas"
-		elif roll >= 0.36 and roll < 0.63:
-			make = "z15"
-		elif roll >= 0.63 and roll < 0.77:
-			make = "tractor"
-		elif roll >= 0.77 and roll < 0.84:
-			make = "yondir"
-		elif roll >= 0.84 and roll < 0.89:
-			make = "tunero"
-		elif roll >= 0.89 and roll < 0.96:
-			make = "edison"
-		elif roll >= 0.96:
-			make = "julietta"
-		_park_near(at, 2.0, make, 0)
+		_park_near(at, 2.0, _park_make(), 0)
 
 	var paca = _add_npc("paca", {"glasses": 2, "top": 7, "earrings": 5, "shirt": 0x7b5ea7, "hair": 0xd9d9de, "hat": "bun", "scale": 0.92}, "old_f", player.p)
 	paca.p = player.p + su * 3.5
@@ -2418,6 +2478,8 @@ func _setup_places_and_actors() -> void:
 	await _boot_breath()
 	fatima = FatimaS.new()
 	fatima.setup(self)
+	dalia = DaliaS.new()
+	dalia.setup(self)
 	await _boot_breath()
 	taquilla = TaquillaS.new()
 	taquilla.setup(self)
@@ -3375,6 +3437,13 @@ func _guide_target():
 			guide_door = pset != "" and pset != coop_mgr.my_set_id()
 			return cp
 		track_pick = "auto"
+	if track_pick == "casa":                      # (La herencia de la Eufrasia: the nearest cash machine, as you go)
+		var atm = fondo_casa.nearest_atm(player.p if in_car == null else in_car.p) if fondo_casa != null and fondo_casa.trackable() else null
+		if atm != null:
+			var ra = _reach(atm)
+			guide_door = ra != atm
+			return ra
+		track_pick = "auto"
 	var r = _reach(target)
 	guide_door = target != null and r != target
 	return r
@@ -3385,6 +3454,10 @@ func _reach(p):
 	if p == null or indoors or entradas == null:
 		return p
 	return entradas.way_to(p)
+
+func _follow_casa() -> void:
+	select_mission("casa", false)
+	hud.toast(Loc.t("t_casa_follow"), 3.0)
 
 func _map_missions() -> Array:
 	if map_view > 0:                             # (the Vecinos view: its people, mapa_vistas.gd)
@@ -3401,6 +3474,10 @@ func _map_missions() -> Array:
 		for n in marcas.givers():
 			var np: Vector2 = vip.door_out if n.id == "vip" and vip != null else _reach(n.p)
 			out.append({"id": "giver:" + n.id, "label": n.shown_name(), "p": np})
+	if fondo_casa != null and fondo_casa.trackable():
+		var atm = fondo_casa.nearest_atm(player.p if in_car == null else in_car.p)
+		if atm != null:
+			out.append({"id": "casa", "label": Loc.t("casa_title"), "p": _reach(atm)})
 	if map_pin != null:
 		out.append({"id": "pin", "label": Loc.t("map_pin"), "p": map_pin})
 	if coop and coop_mgr != null:
@@ -4816,9 +4893,25 @@ func _talk_camera() -> bool:
 				best = free + near_now
 				_talk_side = sd
 				_talk_room = free
-	var room: float = maxf(_talk_room, 0.4)
+				_talk_room_to = free
+		_talk_check = 0.3
+	_talk_check -= get_process_delta_time()
+	if _talk_check <= 0.0:                       # (looked at again as the talk goes on: someone walking, or the first look
+		_talk_check = 0.3                        # wrong; a wall now in the way: the other side, or nearer)
+		var mine: float = _talk_free(mid, right, dir, k, _talk_side)
+		if mine < 0.35:
+			var other: float = _talk_free(mid, right, dir, k, -_talk_side)
+			if other > mine + 0.25:
+				_talk_side = -_talk_side
+				mine = other
+				_talk_t = 0.0
+				_talk_from = cam.position
+				_talk_look0 = cam_look
+		_talk_room_to = mine
+	_talk_room = move_toward(_talk_room, _talk_room_to, get_process_delta_time() * 3.0)      # (in and out smoothly, not in jumps)
+	var room: float = maxf(_talk_room, 0.15)     # (was 0.4 at least: that put it behind the wall it had found)
 	var out: Vector2 = (right * _talk_side * TALK_SIDE - dir * TALK_BACK) * k * room
-	var gy: float = MapData.foot(a)
+	var gy: float = maxf(MapData.foot(a), MapData.foot(b))      # (the higher of the two: from the street below a pavement the shot looked up at a wall)
 	var from := Vector3(mid.x + out.x, gy + TALK_AIM + (TALK_UP - TALK_AIM) * k * room, mid.y + out.y)
 	if room < 0.98:                               # (a wall behind it: nearer, and the view opened by as much)
 		_talk_fov = minf(TALK_FOV_MAX, rad_to_deg(2.0 * atan(tan(deg_to_rad(base_fov * 0.5)) / room)))
@@ -6017,7 +6110,10 @@ func _agenda_page(id: String) -> Dictionary:
 					continue
 				var line: Array = registro().linea(m)
 				if not line.is_empty():
-					items.append(_plain("%s  ·  %s" % [line[0], line[1]], 17))
+					if String(m["id"]) == "casa" and fondo_casa != null and fondo_casa.trackable():      # (to follow: the arrow to the nearest cash machine; the user, 5 Dec 2026)
+						items.append({"text": "%s  ·  %s" % [line[0], line[1]], "do": _follow_casa})
+					else:
+						items.append(_plain("%s  ·  %s" % [line[0], line[1]], 17))
 					any = true
 			if n == 1:
 				if not any:
@@ -6409,6 +6505,8 @@ func talk_to(n, chat_only := false) -> void:
 	if manuela != null and (phase == "play" or phase == "free") and manuela.talk(n):      # (manuela.gd: the Pisacastaña's clerk)
 		return
 	if fatima != null and (phase == "play" or phase == "free") and fatima.talk(n):        # (fatima.gd: the Óptica Corsa's optician)
+		return
+	if dalia != null and (phase == "play" or phase == "free") and dalia.talk(n):          # (dalia.gd: the Óptica Calia's optician)
 		return
 	if taquilla != null and (phase == "play" or phase == "free") and taquilla.talk(n):    # (taquilla.gd: the bus station's ticket seller)
 		return
@@ -7636,6 +7734,8 @@ func in_cutscene() -> bool:
 func interact() -> void:
 	if motin.busy():                             # (nothing else to do until it is over)
 		return
+	if apuestas != null and apuestas.futbol != null and apuestas.futbol.film and apuestas.futbol.skip():
+		return                                   # (a match being filmed: straight to the result)
 	if in_cutscene():                            # (the user, 30 Nov 2026: "hay que bloquear el botón de acción durante las
 		return                                   #  cinemáticas, puedo hablar con personajes que tengo cerca mientras duran")
 	if phone_call != null and not phone_call["on"]:
@@ -8369,6 +8469,8 @@ func _tick_game(delta: float) -> void:
 		manuela.tick(dt)
 	if fatima != null:
 		fatima.tick(dt)
+	if dalia != null:
+		dalia.tick(dt)
 	if taquilla != null:
 		taquilla.tick(dt)
 	if koke != null:
@@ -8464,7 +8566,7 @@ func _tick_game(delta: float) -> void:
 		select_mission("none")
 		hud.toast(Loc.t("t_pin_there"), 3.0)
 		guide = null
-	arrow.visible = guide != null and (phase == "play" or side != null or track_pick.begins_with("giver:") or track_pick == "pin") and not indoors and dlg == null and not cine_lock and not hud_hidden and not _car_idle_on and not foot_fp()      # (not while somebody is talking, nor in a scene, nor when deselected on map, nor when HUD hidden / parked idle)
+	arrow.visible = guide != null and (phase == "play" or side != null or track_pick.begins_with("giver:") or track_pick == "pin" or track_pick == "casa") and not indoors and dlg == null and not cine_lock and not hud_hidden and not _car_idle_on and not foot_fp()      # (not while somebody is talking, nor in a scene, nor when deselected on map, nor when HUD hidden / parked idle)
 	if guide != null:
 		# Straight at the place itself, walls or no walls: the minimap already shows the streets (the user, 15 November
 		# 2026; it used to point down the next street of the route, nose up to the sky)
@@ -8545,6 +8647,8 @@ func _tick_game(delta: float) -> void:
 			pr = Loc.t("p_salir")
 		elif entradas.enter_here() != null:
 			pr = Loc.t("p_entrar")
+		elif entradas.shut_here() != null:     # (entradas) at the door of a shut shop: "Cerrao. Vuelve más tarde"
+			pr = entradas.shut_text()
 		elif _can_dress():
 			pr = Loc.t("p_armario")
 		elif ajedrez.on_board(pp):               # (ajedrez) on the square's chessboard: a game
@@ -8565,7 +8669,7 @@ func _tick_game(delta: float) -> void:
 		elif _can_nap():
 			pr = Loc.t("p_nap") if _nap_ready() else Loc.t("p_nap_wait") % _nap_when()
 	var about = null                             # who or what the prompt is about: a neighbour, a car... or nobody but you
-	if not frozen and in_car == null and gacha.near(pp) == null and not ajedrez.on_board(pp) and entradas.enter_here() == null and entradas.exit_here() == null:     # (at a door or gumball machine or chessboard, prompt is about that)
+	if not frozen and in_car == null and gacha.near(pp) == null and not ajedrez.on_board(pp) and entradas.enter_here() == null and entradas.exit_here() == null and entradas.shut_here() == null:     # (at a door or gumball machine or chessboard, prompt is about that)
 		if near_npc != null:
 			about = near_npc
 		elif near_dog != null:
@@ -8690,6 +8794,10 @@ func _tick_game(delta: float) -> void:
 	if _doze_t <= 0.0:
 		_doze_t = 0.5
 		_doze_cars(pp)
+	_park_t -= dt
+	if _park_t <= 0.0:
+		_park_t = 3.0
+		_park_topup(pp)
 	Sfx.engine(in_car != null, speed, absf(iy), String(in_car.spec.get("sound", "car")) if in_car != null else "car", in_car.kind if in_car != null else "")
 	_mark("dozing cars, engine")
 	_punch_cool -= dt
@@ -8843,6 +8951,8 @@ func _story_visit() -> Array:
 	if chavisca or si < Missions.index_of("tbc"):
 		return []
 	if koke != null and not koke.passed():
+		if koke.called() and stats.has("koke_brief") and koke.car != null and is_instance_valid(koke.car) and in_car != koke.car:      # (his rules heard: to the yellow Z15 itself, the only one that starts the run; the user, 5 Dec 2026. The third: the target goes with it)
+			return [Loc.t("obj_koke_coche"), koke.car.p, koke.car]
 		return [Loc.t("obj_ver_koke"), koke.n.p] if koke.called() and koke.n != null and is_instance_valid(koke.n) else []
 	if xandro != null and not xandro.mission_won():
 		var rung_x: bool = bool(stats.get("xandro_called", false)) or bool(stats.get("xandro_intro", false))      # (rung, or met already)
@@ -8968,6 +9078,8 @@ func _show_step() -> void:
 		var visit: Array = _story_visit() if casa_leaf == "" and side == null else []
 		if not visit.is_empty():                 # the story's next step is to go and see somebody: who, and the arrow to them
 			set_target(visit[1], false)
+			if visit.size() > 2:
+				target_follow = visit[2]         # (Koke's yellow Z15, wherever it is: _story_visit)
 			hud.set_objective(_tag(), visit[0])
 			return
 		set_target(named["paca"].p if casa_leaf != "" and fondo_casa.stage() == "paca" and named.has("paca") else null, false)
@@ -9256,7 +9368,7 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		var mid: bool = d2 > 30.0 * 30.0 and not pinned
 		var limbs: bool = shown and (not mid or (i + _npc_tick) % 3 == 0)
 		var adt: float = ndt * (3.0 if mid else 1.0)
-		var bob: bool = d2 < 15.0 * 15.0
+		var bob: bool = d2 < 15.0 * 15.0 or cine_lock      # (in a scene the camera may be anywhere: everyone breathes)
 		if n.state == "fly":                     # (turning about the waist, and a bounce or two: npc.gd, the user, 30 Nov 2026)
 			n.vy -= 22.0 * ndt
 			n.y += n.vy * ndt
@@ -9275,7 +9387,8 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 					n.lie_down()
 					n.t = n.down_for(n.fall_up)
 		elif n.state == "kebab" or n.state == "busy":
-			pass
+			if n.scene_idle and limbs:          # (posed by a scene, and alive: chara.gd idle_tick)
+				n.idle_tick(adt)
 		elif n.state == "down":                  # (on the ground, then rolled over, a push up on the hands, and up: npc.gd)
 			n.t -= ndt
 			if n.down_tick(ndt):
@@ -9289,7 +9402,12 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 					n.home = n.p
 		else:
 			var d_p: float = pp.distance_to(n.p)
-			if n.still and n.p.distance_to(n.home) > 0.6:      # mission people walk back to their spot
+			var talking: bool = (dlg != null and dlg.get("from") == n) or (_ask != null and _ask.get("from") == n)
+			if talking:                          # (whoever you are talking to stands and faces you, even mid-walk or away from their spot: the user, 5 Dec 2026; the walk carries on afterwards)
+				n.h = lerp_angle(n.h, atan2(pp.x - n.p.x, pp.y - n.p.y), 1.0 - exp(-6.0 * ndt))
+				if limbs:
+					n.anim(false, adt, 0.0, bob)
+			elif n.still and n.p.distance_to(n.home) > 0.6:      # mission people walk back to their spot
 				var back: Vector2 = (n.home - n.p).normalized()
 				var was_at: Vector2 = n.p
 				_step(n, back, 1.6, far, ndt)
@@ -9456,6 +9574,13 @@ func _feet_y() -> float:
 	return player.global_position.y
 
 ## how much of the way back to its ideal spot the camera can go before a building blocks the view (0..1)
+var _talk_check := 0.0
+var _talk_room_to := 1.0
+## how much of the way out to the talk camera's place on side `sd` is clear (as at the start of a talk)
+func _talk_free(mid: Vector2, right: Vector2, dir: Vector2, k: float, sd: float) -> float:
+	var off: Vector2 = (right * sd * TALK_SIDE - dir * TALK_BACK) * k
+	return _clear_to(mid, atan2(-off.x, -off.y), off.length(), TALK_UP * k)
+
 func _clear_to(pp: Vector2, yaw: float, dist: float, height: float) -> float:
 	var gy := _feet_y()
 	var from := Vector3(pp.x, gy + 1.6, pp.y)
