@@ -21,11 +21,11 @@ const BADGE := "BARBERÍA\nLOS PRIMOS"      # (made-up name)
 const HOLE_AT := 0.145            # the hole casas_calles.gd leaves: its middle along the front (as a share of it)...
 const HOLE_W := 2.5               # ...how wide...
 const HOLE_H := 2.6               # ...how high
-const BOX_H := 0.24               # the shutter's box at the top of the hole
+const BOX_H := 0.36               # the shutter's box at the top of the hole (the board covers its upper part: the balcony's slab of the generic floor above is at 2.88)
 const SET := 0.26                 # how far back the glass stands
 const ROOM := 2.6                 # how deep the shop is behind it
 const POLE_X := 3.85              # the pole: along the front...
-const FOOT := 1.68                # ...its foot over the pavement...
+const FOOT := 1.6                 # ...its foot over the pavement...
 const TALL := 0.72                # ...how tall, caps and all...
 const OUT := 0.17                 # ...its axis off the wall
 const SPEED := 0.45               # turns a second
@@ -140,7 +140,7 @@ func _hueco() -> void:
 	box(x0 - 0.02, -0.4, -SET - 0.02, 0.04, HOLE_H + 0.4, SET + 0.02, "marmol")
 	box(x1 - 0.02, -0.4, -SET - 0.02, 0.04, HOLE_H + 0.4, SET + 0.02, "marmol")
 	box(x0 - 0.03, -0.4, -SET - 0.05, HOLE_W + 0.06, 0.41, SET + 0.065, 0xb4b0aa)          # the step, grey
-	box(x0, HOLE_H - BOX_H, -SET + 0.02, HOLE_W, BOX_H, SET - 0.03, 0x232325)                # the shutter's box
+	box(x0 + 0.02, HOLE_H - BOX_H, -SET + 0.02, HOLE_W - 0.04, BOX_H - 0.03, SET - 0.03, 0x232325)      # the shutter's box
 	box(x0, HOLE_H - 0.02, -SET - 0.02, HOLE_W, 0.04, SET + 0.01, 0x232325)                  # (its top, closing the hole)
 
 ## the black aluminium front: fixed pane, narrow leaf, the door, fixed pane; one sheet of glass behind
@@ -218,9 +218,11 @@ func _precios() -> void:
 		var r := 0.2 if i < 3 else 0.15
 		_disco(Vector3(p.x, p.y, z), r, 0xc8242a)                  # the red ring...
 		_disco(Vector3(p.x, p.y, z + 0.002), r - 0.018, 0x141414)  # ...the black disc
-		var w := _text(PRICES[i][0], Vector3(p.x, p.y + r * 0.42, z + 0.004), 32, 0xf4f4f0, 0.0034 * r / 0.2)
+		var word: String = PRICES[i][0]
+		var wp := minf(0.0024 * r / 0.2, 1.35 * r / (word.length() * 32.0 * 0.62))      # (the word inside the ring, however long)
+		var w := _text(word, Vector3(p.x, p.y + r * 0.45, z + 0.004), 32, 0xf4f4f0, wp)
 		w.double_sided = false
-		var v := _text(PRICES[i][1], Vector3(p.x, p.y - r * 0.15, z + 0.004), 64, 0xf4f4f0, 0.0042 * r / 0.2)
+		var v := _text(PRICES[i][1], Vector3(p.x, p.y - r * 0.18, z + 0.004), 64, 0xf4f4f0, 0.0036 * r / 0.2)
 		v.double_sided = false
 		prices += 1
 
@@ -228,8 +230,8 @@ func _precios() -> void:
 func _tablero() -> void:
 	var a := x0 - 0.38
 	var b := x1 + 0.4
-	var y0 := HOLE_H + 0.03
-	var y1 := HOLE_H + 0.5
+	var y0 := HOLE_H - 0.22
+	var y1 := HOLE_H + 0.25
 	box(a, y0, 0.0, b - a, y1 - y0, 0.12, "tablero")
 	box(a, y0 - 0.03, 0.0, b - a, 0.03, 0.14, 0x3a3a3c)            # its edge below
 	var font := SystemFont.new()
@@ -248,7 +250,7 @@ func _tablero() -> void:
 	_disco(c + Vector3(0, 0, 0.002), 0.185, 0xf6f6f4)
 	_disco(c + Vector3(0, 0, 0.004), 0.155, 0x2a2a2c)
 	_disco(c + Vector3(0, 0, 0.006), 0.148, 0xf6f6f4)
-	var bl := _text(BADGE, c + Vector3(0, 0, 0.009), 24, 0x2a2a2c, 0.0035)
+	var bl := _text(BADGE, c + Vector3(0, 0, 0.009), 24, 0x2a2a2c, 0.0022)
 	bl.double_sided = false
 	pieces += 3
 
@@ -265,9 +267,9 @@ func _pilar_oeste() -> void:
 	quad(Vector3(a, y0, z + 0.002), Vector3(b, y0, z + 0.002), Vector3(b, y1, z + 0.002), Vector3(a, y1, z + 0.002), "posters", Vector3(0, 0, 1),
 		[Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
 	posters = 8
-	box(b - 0.3, y1 + 0.08, z, 0.22, 0.16, 0.006, 0xf2d64a)                    # the alarm's sticker, yellow...
-	box(b - 0.29, y1 + 0.09, z + 0.004, 0.2, 0.06, 0.003, 0xf6f6f2)
-	var s := _text("CONECTADA\nA CENTRAL", Vector3(b - 0.19, y1 + 0.19, z + 0.008), 16, 0x1c1c1e, 0.0035)
+	box(a + 0.02, y1 + 0.08, z, 0.22, 0.16, 0.006, 0xf2d64a)                    # the alarm's sticker, yellow...
+	box(a + 0.03, y1 + 0.09, z + 0.004, 0.2, 0.06, 0.003, 0xf6f6f2)
+	var s := _text("CONECTADA\nA CENTRAL", Vector3(a + 0.13, y1 + 0.2, z + 0.008), 16, 0x1c1c1e, 0.0016)
 	s.double_sided = false
 	pieces += 3
 
@@ -383,12 +385,12 @@ func _franjas() -> Image:
 func _persiana() -> void:
 	var z := -0.08
 	var top := HOLE_H - BOX_H
-	box(x0 + 0.02, 0.0, z, HOLE_W - 0.04, top, 0.02, AZUL_P)
+	box(x0 + 0.05, 0.0, z, HOLE_W - 0.1, top, 0.02, AZUL_P)
 	var y := 0.12
 	while y < top - 0.05:
-		box(x0 + 0.02, y, z + 0.02, HOLE_W - 0.04, 0.012, 0.004, AZUL_D)
+		box(x0 + 0.05, y, z + 0.02, HOLE_W - 0.1, 0.012, 0.004, AZUL_D)
 		y += 0.11
-	box(x0 + 0.02, 0.0, z + 0.02, HOLE_W - 0.04, 0.06, 0.01, 0x3a3c40)          # its bottom bar
+	box(x0 + 0.05, 0.0, z + 0.02, HOLE_W - 0.1, 0.06, 0.01, 0x3a3c40)          # its bottom bar
 	for gx: float in [x0 + 0.02, x1 - 0.06]:
 		box(gx, 0.0, z - 0.02, 0.04, top, 0.06, 0x6a6c70)                       # the guides
 	pieces += 2

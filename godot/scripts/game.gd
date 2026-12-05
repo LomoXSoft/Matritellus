@@ -2995,8 +2995,6 @@ func _menu_page(id: String) -> Dictionary:
 					"left": func(): _coop_cycle_hour(hr_vals, -1), "right": func(): _coop_cycle_hour(hr_vals, 1)})
 				items.append({"text": Loc.t("coop_cfg_rain"), "value": Loc.t("s_on" if bool(c.get("rain", false)) else "s_off"),
 					"left": func(): _coop_toggle_cfg("rain"), "right": func(): _coop_toggle_cfg("rain")})
-				items.append({"text": Loc.t("coop_cfg_house"), "value": "%d / 5" % int(c.get("casa_estado", 5)),
-					"left": func(): _coop_cycle_house(-1), "right": func(): _coop_cycle_house(1)})
 				items.append({"text": Loc.t("coop_cfg_money"), "value": Loc.t("s_on" if bool(c.get("free_money", true)) else "s_off"),
 					"left": func(): _coop_toggle_cfg("free_money"), "right": func(): _coop_toggle_cfg("free_money")})
 			else:
@@ -3005,7 +3003,6 @@ func _menu_page(id: String) -> Dictionary:
 				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_clock"), Loc.t("coop_clk_run" if int(c.get("clock_speed", 1)) == 1 else "coop_clk_stop")], 20))
 				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_hour"), Loc.t(hr_names[cur_hr])], 20))
 				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_rain"), Loc.t("s_on" if bool(c.get("rain", false)) else "s_off")], 20))
-				items.append(_plain("%s: %d / 5" % [Loc.t("coop_cfg_house"), int(c.get("casa_estado", 5))], 20))
 				items.append(_plain("%s: %s" % [Loc.t("coop_cfg_money"), Loc.t("s_on" if bool(c.get("free_money", true)) else "s_off")], 20))
 			var cfg_back := "pause" if coop else "coop_settings"
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind(cfg_back)})
@@ -3030,7 +3027,7 @@ func _menu_page(id: String) -> Dictionary:
 			for ck in CoopNetS.CHAT_KEYS:
 				var line := String(Loc.t(ck))
 				items.append({"text": line, "do": func():
-					coop_mgr.send_chat(line)
+					coop_mgr.send_chat(ck)                 # (the key: each game says it in its own language)
 					_close_pause()})
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
 			return {"title": Loc.t("coop_chat_t"), "items": items, "back": "pause", "foot": Loc.t("m_foot")}
@@ -3071,10 +3068,19 @@ func _coop_cycle_hour(vals: Array, step: int) -> void:
 	var nxt: float = float(vals[posmod(best + step, vals.size())])
 	coop_mgr.apply_hour_now(nxt)
 
-func _coop_cycle_house(step: int) -> void:
-	var nc: Dictionary = coop_mgr.cfg.duplicate()
-	nc["casa_estado"] = clampi(int(nc.get("casa_estado", 5)) + step, 0, 5)
-	coop_mgr.apply_cfg(nc, true)
+## Co-op: where each player starts, spread along the pavement of your street instead of all on one spot (the user,
+## 5 Dec 2026: «quitamos el ajuste de Alemania 5, que los jugadores spawneen en distintos puntos de la calle»):
+## 0 is in front of your door, then COOP_SPREAD m one way, as far the other, twice as far one way...
+const COOP_SPREAD := 9.0
+func coop_street_spot(k: int) -> Vector2:
+	if k <= 0:
+		return _home_pavement
+	var r := MapData.nearest_road(_home_pavement, true)
+	if r.is_empty():
+		return _home_pavement
+	var u: Vector2 = r["u"]
+	var off: float = COOP_SPREAD * float((k + 1) >> 1) * (1.0 if k % 2 == 1 else -1.0)
+	return _pavement(_home_pavement + u * off)
 
 func _coop_return_to_menu(page: String) -> void:
 	_leave_game()
@@ -3284,8 +3290,13 @@ func _coop_start_world() -> void:
 	comida.reset()
 	set_time(float(coop_mgr.cfg.get("hour", 10.0)))
 	start_game(_idx("tbc"))
+	if coop_mgr.my_id > 1:                   # (online: each one who joins on their own spot of the street; the host at the door)
+		player.p = coop_street_spot(((coop_mgr.my_id - 2) % 7) + 1)
+		player.sync()
+		player.reset_physics_interpolation()
 	coop_mgr.register_cars()
 	coop_mgr.apply_cfg(coop_mgr.cfg, false)
+	coop_mgr.apply_house_state(5)            # (the house always as it ends up: no setting for it any more)
 	coop_mgr.ensure_peer_avatars()
 	if coop_mgr.is_host:
 		coop_mgr.send_env(true)
@@ -8002,6 +8013,7 @@ func _tick_game(delta: float) -> void:
 	if phase == "trailer":
 		return
 	var dt := minf(delta, 0.05)
+	_refresh_others()
 	if coop_mgr != null and (coop or coop_mgr.is_busy()):
 		coop_mgr.tick(dt)
 	apartes.tick(dt)                 # (every phase: a scene or a picture may put you or the camera in a set)
@@ -8750,6 +8762,12 @@ func _on_device() -> void:
 ## can the camera see this spot right now? (in frame, not too far, nothing built in the way)
 func sees(p: Vector2, reach := 240.0) -> bool:
 	var at := MapData.at(p, 1.2)
+	if not other_cams.is_empty():                # (split screen: any cell's camera, each with its own frustum)
+		for c in other_cams:
+			if c.global_position.distance_to(at) <= reach and c.is_position_in_frustum(at) \
+					and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c.global_position, at, 1)).is_empty():
+				return true
+		return false
 	if cam.global_position.distance_to(at) > reach or not cam.is_position_in_frustum(at):
 		return false
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(cam.global_position, at, 1)).is_empty()
@@ -9068,11 +9086,14 @@ func _keep_crowd_near(pp: Vector2, at_most := 1) -> int:
 	for n in npcs:
 		if n.id != "" or not n.walker or n.away or n.still or (n.state != "idle" and n.state != "walk") or not n.beat.is_empty():
 			continue                             # (one who keeps to a street keeps to it: the walkers of the ruta del colesterol, ruta.gd)
-		if n.p.distance_squared_to(pp) < 210.0 * 210.0:
+		if n.p.distance_squared_to(pp) < 210.0 * 210.0 or others_d2(n.p) < 210.0 * 210.0:
 			continue
-		var spot = MapData.random_node_near(pp, 95.0, 180.0)
+		var centre: Vector2 = pp if others.is_empty() else ([pp] + others)[randi() % (others.size() + 1)]      # (round whichever player)
+		var spot = MapData.random_node_near(centre, 95.0, 180.0)
 		if spot == null:
 			return moved
+		if (spot as Vector2).distance_squared_to(pp) < 95.0 * 95.0 or others_d2(spot as Vector2) < 95.0 * 95.0:
+			continue                             # (not under another player's nose)
 		n.p = _pavement((spot as Vector2) + Vector2(randf() - 0.5, randf() - 0.5) * 8.0)
 		n.home = n.p
 		n.wpts = []
@@ -9112,6 +9133,43 @@ func _keep_apart(pp: Vector2) -> void:
 			else:
 				a.shove(-push * 0.5)
 				b.shove(push * 0.5)
+
+## The other players on this screen (local split-screen, players 2..4) and the cameras of every cell: refreshed once a
+## tick, empty when you play alone, so it costs nothing then. The town was alive only round player 1 -- neighbours hidden
+## or moved in jumps, walkers whisked off, parked cars asleep, "nobody is looking" -- whatever player 2 was in front
+## of (the review of 0.4.0, 5 Dec 2026; the user: «poneos con los demás avisos»).
+var others: Array = []
+var other_cams: Array = []
+func _refresh_others() -> void:
+	if others.is_empty() and other_cams.is_empty() and not (coop and coop_local != null and coop_local.active):
+		return
+	others.clear()
+	other_cams.clear()
+	if not (coop and coop_local != null and coop_local.active):
+		return
+	if coop_local._cam1 != null and is_instance_valid(coop_local._cam1):
+		other_cams.append(coop_local._cam1)
+	for s in coop_local.slots:
+		var q: Vector2 = coop_local._slot_pos(s)
+		if q != Vector2.ZERO:                    # (a slot with nobody in it)
+			others.append(q)
+		var sc = s.get("cam")
+		if sc != null and is_instance_valid(sc):
+			other_cams.append(sc)
+
+## the nearest of the other players to this spot, squared (INF alone)
+func others_d2(p: Vector2) -> float:
+	var best := INF
+	for q in others:
+		best = minf(best, p.distance_squared_to(q))
+	return best
+
+## is this in the picture of any cell of the split screen?
+func in_other_view(at: Vector3) -> bool:
+	for c in other_cams:
+		if c.is_position_in_frustum(at):
+			return true
+	return false
 
 func _update_npcs(dt: float, pp: Vector2) -> void:
 	_apart_t -= 1
@@ -9166,6 +9224,8 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		# (from you, or from the camera when it is nearer: in a scene you may be parked in a set 2 km off while the camera
 		# films somebody in the town, the mayor and his wife outside the Recress, who were hidden; a tester, 28 Nov 2026)
 		var d2: float = minf(n.p.distance_squared_to(pp), n.p.distance_squared_to(MapData.sunk_eye))
+		if not others.is_empty():                # (or from another player on this screen)
+			d2 = minf(d2, others_d2(n.p))
 		var pinned: bool = d2 > 25.0 and ((talk_npc != null and (n == talk_npc or n == _talk_with)) or (scene_on and eye_cam != null
 				and n.p.distance_squared_to(MapData.sunk_eye) < SCENE_REACH * SCENE_REACH and eye_cam.is_position_in_frustum(Vector3(n.p.x, MapData.height(n.p) + 1.0, n.p.y))))
 		if pinned:                               # (in the scene's picture: drawn, every frame, arms and legs too)
@@ -9191,7 +9251,8 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		var ndt: float = dt * 4.0 if far else dt
 		# How much of them moves (the user's 2K at 30-odd fps, 16 Nov 2026): arms, legs and head only for those in the
 		# picture (or right by you); past 30 m one tick in three, in bigger steps; the standing bob only within 15 m.
-		var shown: bool = not far and (pinned or d2 < 64.0 or cam.is_position_in_frustum(Vector3(n.p.x, n.global_position.y + 1.0, n.p.y)))
+		var shown: bool = not far and (pinned or d2 < 64.0 or cam.is_position_in_frustum(Vector3(n.p.x, n.global_position.y + 1.0, n.p.y))
+				or (not other_cams.is_empty() and in_other_view(Vector3(n.p.x, n.global_position.y + 1.0, n.p.y))))
 		var mid: bool = d2 > 30.0 * 30.0 and not pinned
 		var limbs: bool = shown and (not mid or (i + _npc_tick) % 3 == 0)
 		var adt: float = ndt * (3.0 if mid else 1.0)
@@ -9344,6 +9405,11 @@ func _potter_goal(n, turn := false) -> Vector2:
 			best = n.p + u * free
 	if best_d >= 1.5:
 		return best
+	for k in range(6):                       # (home is past a wall -- a house front between: somewhere free round where it
+		var u2 := Vector2.from_angle(randf() * TAU)          # stands, not "home" into the wall, 5 Dec 2026, `choques`)
+		var q2: Vector2 = n.p + u2 * randf_range(2.0, 5.0)
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, Vector3(q2.x + u2.x, MapData.foot(q2) + 1.0, q2.y + u2.y), POTTER_MASK)).is_empty():
+			return q2
 	var back: Vector2 = Vector2(-sin(n.h), -cos(n.h)) if turn else (n.home - n.p)
 	if back.length() < 0.1:
 		back = Vector2.from_angle(randf() * TAU)
@@ -9373,7 +9439,7 @@ func _doze_cars(pp: Vector2) -> void:
 				c.doze(false)
 			smooth(c, true)
 			continue
-		var d2: float = c.p.distance_squared_to(pp)
+		var d2: float = minf(c.p.distance_squared_to(pp), others_d2(c.p))      # (or from another player on this screen)
 		smooth(c, minf(d2, c.p.distance_squared_to(MapData.sunk_eye)) < SMOOTH_CAR * SMOOTH_CAR)
 		if c.dozing:
 			if d2 < 62.0 * 62.0:

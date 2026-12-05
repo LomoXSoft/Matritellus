@@ -717,7 +717,183 @@ func _ab(label: String, what: String, rounds := 8, both := "") -> void:
 		_ab_set(both, false)
 	print("perfil ab: %-46s %6.1f -> %6.1f fps  (%+5.1f +- %.1f)" % [label, a, b, mean, sd])
 
+## The split screen of 0.4.0 (coop_local.gd: a SubViewport for each player, the town drawn once for each): what the
+## other players' views cost, two players and four, by turns at the same spot (Optimización, 5 Dec 2026)
+func _split_ab() -> void:
+	for devs: Array in [[99, 0], [99, 0, 1, 2]]:
+		g._coop_start_split(devs)
+		await _frames(240)
+		var t0 := Time.get_ticks_usec()
+		var f0 := Engine.get_frames_drawn()
+		while Time.get_ticks_usec() - t0 < 3000000:
+			await get_tree().process_frame
+		var vs: Array = []
+		for e in g.coop_local._vp_rects:
+			vs.append("%dx%d" % [(e["vp"] as SubViewport).size.x, (e["vp"] as SubViewport).size.y])
+		print("perfil split: %d players, %.1f fps over 3 s; views %s, root 3D off: %s" % [devs.size(), (Engine.get_frames_drawn() - f0) / ((Time.get_ticks_usec() - t0) / 1e6), ", ".join(vs), g.get_viewport().disable_3d])
+		# each view's own render time (cpu, gpu) and what is drawn in a frame, over 90 frames
+		var rids: Array = []
+		for e in g.coop_local._vp_rects:
+			var rid: RID = (e["vp"] as SubViewport).get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(rid, true)
+			rids.append(rid)
+		await _frames(10)
+		var cpu_v: Array = []
+		var gpu_v: Array = []
+		cpu_v.resize(rids.size())
+		gpu_v.resize(rids.size())
+		cpu_v.fill(0.0)
+		gpu_v.fill(0.0)
+		var prims := 0.0
+		var draws := 0.0
+		var setup := 0.0
+		var proc := 0.0
+		for f in range(90):
+			await get_tree().process_frame
+			for i in range(rids.size()):
+				cpu_v[i] += RenderingServer.viewport_get_measured_render_time_cpu(rids[i]) / 90.0
+				gpu_v[i] += RenderingServer.viewport_get_measured_render_time_gpu(rids[i]) / 90.0
+			prims += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 90.0
+			setup += RenderingServer.get_frame_setup_time_cpu() / 90.0
+			proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0 / 90.0
+			draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) / 90.0
+		var per: Array = []
+		for i in range(rids.size()):
+			per.append("view %d cpu %.2f gpu %.2f ms" % [i + 1, cpu_v[i], gpu_v[i]])
+		print("perfil split: %d players, %s; %.0f draws, %.2f Mtris a frame in all; frame setup on the cpu %.2f ms, process %.2f ms" % [devs.size(), ", ".join(per), draws, prims / 1e6, setup, proc])
+		await _ab("%d players: the others' views not drawn" % devs.size(), "split_others", 8)
+		await _ab("%d players: no shadows in the views" % devs.size(), "split_shadows", 6)
+		print("perfil split: vsync mode %d, screen %.0f Hz, max fps %d" % [DisplayServer.window_get_vsync_mode(), DisplayServer.screen_get_refresh_rate(), Engine.max_fps])
+		var ev: Environment = g.env
+		print("perfil split: environment ssao %s ssil %s glow %s ssr %s sdfgi %s volumetric fog %s fog %s; msaa %d, scale %.2f, taa %s, ssaa %d" % [ev.ssao_enabled, ev.ssil_enabled, ev.glow_enabled, ev.ssr_enabled, ev.sdfgi_enabled, ev.volumetric_fog_enabled, ev.fog_enabled, (g.coop_local._vp1 as SubViewport).msaa_3d, (g.coop_local._vp1 as SubViewport).scaling_3d_scale, (g.coop_local._vp1 as SubViewport).use_taa, (g.coop_local._vp1 as SubViewport).screen_space_aa])
+		await _perfil("split, %d players" % devs.size())
+
+## coop_local.tick with four players, each piece called on its own many times over (us a call), to see what of it to cut
+func _split_parts() -> void:
+	var cl = g.coop_local
+	g._coop_start_split([99, 0, 1, 2])
+	await _frames(240)
+	var reps := 400
+	var t := 0
+	var say: Array = ["%d neighbours, %d cars, %d in traffic" % [g.npcs.size(), g.cars.size(), g.traffic.list.size() if g.traffic != null else 0]]
+	t = Time.get_ticks_usec()
+	for i in range(reps):
+		cl.tick(0.0)
+	say.append("the whole tick %.0f" % ((Time.get_ticks_usec() - t) / float(reps)))
+	t = Time.get_ticks_usec()
+	for i in range(reps):
+		cl._update_vp_sizes()
+	say.append("view sizes %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+	t = Time.get_ticks_usec()
+	for i in range(reps):
+		Controls.fill_for(Loc.t("coop_p1_hint_kb"), 99, false, 18)
+	say.append("player 1's hint %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+	print("perfil split parts: " + ", ".join(say))
+	g.get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/split_4.png"))
+	for sl in cl.slots:
+		var c2 = sl.get("chara")
+		if c2 == null or not is_instance_valid(c2):
+			continue
+		var pp2: Vector2 = cl._slot_pos(sl)
+		var y2: float = c2.global_position.y
+		print("perfil split parts: slot %d at %s, feet %.2f (player 1's %.2f); camera pull from player 1's height %.2f, from its own %.2f; camera at %s looking %s" % [int(sl["slot"]), pp2, y2, g._feet_y(), g._clear_to(pp2, float(sl["cam_yaw"]), 5.2 * cos(float(sl["cam_pitch"])), maxf(0.45, 1.6 + 5.2 * sin(float(sl["cam_pitch"])))), cl._clear_from(pp2, y2, float(sl["cam_yaw"]), 5.2 * cos(float(sl["cam_pitch"])), maxf(0.45, 1.6 + 5.2 * sin(float(sl["cam_pitch"])))), (sl["cam"] as Camera3D).global_position, -(sl["cam"] as Camera3D).global_transform.basis.z])
+	for sl in cl.slots:
+		var ch = sl.get("chara")
+		if ch == null or not is_instance_valid(ch):
+			continue
+		var dev: int = cl._slot_pad(int(sl["idx"]))
+		var row: Array = []
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			cl._tick_slot(sl, 0.0, true, false)
+		row.append("all of it %.0f" % ((Time.get_ticks_usec() - t) / float(reps)))
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			Controls.fill_for(Loc.t("coop_px_hint_pad"), dev, false, 18)
+		row.append("hint %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			cl._read_slot_input(int(sl["idx"]))
+		row.append("input %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			var pp: Vector2 = ch.p
+			for n in g.npcs:
+				if n.away or n.state == "fly":
+					continue
+				var dv2: Vector2 = pp - n.p
+				var d3: float = dv2.length()
+				if d3 < 0.85 and d3 > 0.0:
+					pp = n.p + dv2 / d3 * 0.85
+		row.append("pushed by neighbours %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			cl._find_car(ch.p)
+		row.append("nearest car %.1f (twice a tick)" % ((Time.get_ticks_usec() - t) / float(reps)))
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			ch.sync()
+			ch.anim(false, 0.0, 0.0)
+		row.append("figure sync+anim %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			cl._update_slot_hud(sl, 0.0)
+		row.append("hud %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			g._clear_to(cl._slot_pos(sl), float(sl["cam_yaw"]), 5.2, 1.6)
+		row.append("camera ray %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+		t = Time.get_ticks_usec()
+		for i in range(reps):
+			cl._update_slot_cam(sl, 0.0)
+		row.append("camera %.1f" % ((Time.get_ticks_usec() - t) / float(reps)))
+		print("perfil split parts: slot %d (dev %d), us a call: %s" % [int(sl["slot"]), dev, ", ".join(row)])
+
 func _ab_set(what: String, on: bool) -> void:
+	if what == "split_others":
+		for sl in g.coop_local.slots:
+			(sl["vp"] as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+		return
+	if what == "split_fx":
+		var ev: Environment = g.env
+		if not has_meta("_fx"):
+			set_meta("_fx", [ev.ssao_enabled, ev.ssil_enabled, ev.glow_enabled, ev.ssr_enabled, ev.sdfgi_enabled, ev.volumetric_fog_enabled])
+		var was: Array = get_meta("_fx")
+		ev.ssao_enabled = was[0] and not on
+		ev.ssil_enabled = was[1] and not on
+		ev.glow_enabled = was[2] and not on
+		ev.ssr_enabled = was[3] and not on
+		ev.sdfgi_enabled = was[4] and not on
+		ev.volumetric_fog_enabled = was[5] and not on
+		return
+	if what == "split_msaa":
+		for e in g.coop_local._vp_rects:
+			(e["vp"] as SubViewport).msaa_3d = Viewport.MSAA_DISABLED if on else mini(g.get_viewport().msaa_3d, Viewport.MSAA_2X)
+		return
+	if what == "split_vsync":
+		if not has_meta("_vs"):
+			set_meta("_vs", DisplayServer.window_get_vsync_mode())
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if on else int(get_meta("_vs")))
+		return
+	if what == "split_draw":
+		var want: float = 0.6 if on else Settings.DRAW[int(Settings.data["draw"])]
+		if PartsS.draw != want:
+			PartsS.draw = want
+			PartsS.retune(g)
+		return
+	if what == "split_30":
+		Engine.physics_ticks_per_second = 30 if on else 60
+		return
+	if what == "split_occl":
+		for e in g.coop_local._vp_rects:
+			(e["vp"] as SubViewport).use_occlusion_culling = (not on) and g.get_viewport().use_occlusion_culling
+		return
+	if what == "split_shadows":
+		for lt in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+			if not lt.has_meta("_ab_sh"):
+				lt.set_meta("_ab_sh", (lt as DirectionalLight3D).shadow_enabled)
+			(lt as DirectionalLight3D).shadow_enabled = false if on else bool(lt.get_meta("_ab_sh"))
+		return
 	if on:                                      # (traffic puts cars away and brings others: the ones there now)
 		_ab_cars.clear()
 		for e in g.traffic.list:
@@ -8776,24 +8952,52 @@ func _tinfsolar_checks() -> void:
 ## (tinf_catorce.gd; the user, 3 December 2026: «Subiendo la calle teniente infante. Con las casas y negocios de los dos
 ## lados de la calle hasta el salvador»): built by hand, shut to walkers, the casino's hours with its shutter, its
 ## terrace past the kerb handed to props.gd.
-## The barber's pole on house 15 of the Teniente Infante (tinf_poste.gd; the user, 3 Dec 2026: «me gustaría añadir el
-## rotativo tricolor funcional a la pared de la barbería»): on the front, out to the street, turning only while open.
-func _tinfposte_checks() -> void:
-	var st = g.world.get("tinf_poste")
+## The barber's shop of house 15 of the Teniente Infante (tinf_barberia.gd; the user, 3 Dec 2026: «quería decir que
+## usases la foto de la barbería como referencia Y ADEMAS que el rotativo fuese funcional»): built in the generic house's
+## hole, shut to walkers, its pole on the front turning only while open, its shutter down when shut.
+func _tinfbarberia_checks() -> void:
+	var st = g.world.get("tinf_barberia")
 	if st == null:
-		print("  the barber's pole of the Teniente Infante: not in this map")
+		print("  the barber's shop of the Teniente Infante: not in this map")
 		return
+	var line = preload("res://scripts/casas_calles.gd").HOUSES.get("tin_15", [])
+	var handed: bool = line is Array and line.size() >= 2 and String(line[1]).contains("k=hueco")
+	_check(st.fits and handed and int(st.pieces) > 30 and int(st.posters) == 8 and int(st.prices) == 6 and int(st.letters) == 8 and int(st.chairs) == 2, "the barber's shop of house 15 is built in the generic house's hole (%d pieces, %d posters of 8, %d prices of 6, %d letters of 8, %d chairs of 2; casas_calles.gd leaves the hole: %s; the front as expected: %s)" % [int(st.pieces), int(st.posters), int(st.prices), int(st.letters), int(st.chairs), str(handed), str(st.fits)])
 	var off: float = (st.axis - Vector2(-52.53, 93.43)).dot(st.wall_out)
-	_check(st.fits and int(st.pieces) >= 8 and off > 0.1 and off < 0.3 and st.wall_out.y > 0.9, "the barber's pole hangs on the front of tin_15 (%d pieces, its axis %.2f m off the wall, out %.2f,%.2f)" % [int(st.pieces), off, st.wall_out.x, st.wall_out.y])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var m: Vector2 = st.door_mid
+	var ov: Vector2 = st.wall_out
+	var y: float = MapData.height(m + ov * 0.8) + 1.2
+	var shut_to_walkers := not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(m.x + ov.x * 0.8, y, m.y + ov.y * 0.8), Vector3(m.x - ov.x * 0.5, y, m.y - ov.y * 0.5))).is_empty()
+	_check(off > 0.1 and off < 0.3 and ov.y > 0.9 and shut_to_walkers, "the pole hangs on the front (its axis %.2f m off the wall, out %.2f,%.2f) and a walker cannot go through the shop's glass: %s" % [off, ov.x, ov.y, str(shut_to_walkers)])
 	var hours_ok: bool = st.open_at(1, 10.0) and not st.open_at(1, 15.0) and st.open_at(4, 19.0) and not st.open_at(5, 18.0) and not st.open_at(6, 11.0)
 	st.set_open(true)
 	var t0: float = st.turn
 	st.spin(0.5)
-	var turns: bool = absf(float(st.turn) - t0) > 0.1 and absf(float(st.stripes.uv1_offset.x) - float(st.turn)) < 0.001
+	var turns: bool = absf(float(st.turn) - t0) > 0.1 and absf(float(st.stripes.uv1_offset.x) - float(st.turn)) < 0.001 and not st._shut.visible
 	st.set_open(false)
-	var dark: bool = float(st.stripes.emission_energy_multiplier) == 0.0 and not st.spinning
+	var shut: bool = float(st.stripes.emission_energy_multiplier) == 0.0 and not st.shop_open and st._shut.visible and float(st.board_mat.emission_energy_multiplier) == 0.0
 	st.set_open(true)
-	_check(hours_ok and turns and dark, "the pole keeps the barber's hours (%s), its stripes turn while open (%s) and stop dark when shut (%s)" % [str(hours_ok), str(turns), str(dark)])
+	_check(hours_ok and turns and shut, "the barber's keeps its hours (%s), the pole turns while open (%s), shut: the shutter down, the pole and the board dark (%s)" % [str(hours_ok), str(turns), str(shut)])
+	# and by itself, as the game runs: in the hours it turns with nobody calling it, out of them it holds still and shuts
+	var keep_day: int = g.weekday
+	var keep_clock: float = g.clock
+	g.player.p = m + ov * 4.0
+	g.player.sync()
+	g.weekday = 1
+	g.clock = 11.0
+	await _frames(20)
+	var ta: float = st.turn
+	await _frames(20)
+	var live_turns: bool = absf(float(st.turn) - ta) > 0.001 and st.shop_open and not st._shut.visible
+	g.clock = 15.0
+	await _frames(6)
+	var tb: float = st.turn
+	await _frames(20)
+	var live_shut: bool = absf(float(st.turn) - tb) < 0.0001 and not st.shop_open and st._shut.visible
+	g.weekday = keep_day
+	g.clock = keep_clock
+	_check(live_turns and live_shut, "in the game the pole turns by itself at 11:00 on a Tuesday (%s) and stops with the shutter down at 15:00 (%s)" % [str(live_turns), str(live_shut)])
 
 func _tinfcatorce_checks() -> void:
 	var st = g.world.get("tinf_catorce")
@@ -17445,6 +17649,107 @@ func _vecinos_malla_checks() -> void:
 		k += 1
 	vp.queue_free()
 
+## Local split screen with player 2 some 400 m from player 1 (the review of 0.4.0, 5 Dec 2026): the neighbours by
+## player 2 are shown and moved properly, not whisked off; the parked cars there are awake; what player 2's camera has
+## in front of it counts as seen; and the traffic lives round player 2 too. Alone, none of it costs anything.
+func _coop_lejos_checks() -> void:
+	_check(g.others.is_empty() and g.other_cams.is_empty(), "alone, there is nobody else to keep the town alive for (%d spots, %d cameras)" % [g.others.size(), g.other_cams.size()])
+	g.coop_mgr.split_players = 2
+	g._coop_start_split([99, 0])
+	await _frames(30)
+	_check(g.coop and g.coop_local.active and g.coop_local.p2 != null, "split screen started with two players")
+	if not (g.coop and g.coop_local.active and g.coop_local.p2 != null):
+		return
+	var start_gap: float = g.coop_local.p2.p.distance_to(g.player.p)
+	var start_kerb: float = MapData.road_edge_dist(g.coop_local.p2.p)
+	_check(start_gap > 6.0 and start_gap < 14.0 and start_kerb < 4.0, "player 2 starts on another spot of the street, not on top of player 1 (%.1f m from them, %.1f m from the kerb)" % [start_gap, start_kerb])
+	var p1: Vector2 = g.player.p
+	# a neighbour pottering about some 350-550 m off, and player 2 put by them
+	var who = null
+	for n in g.npcs:
+		if n.id == "" and not n.walker and not n.away and n.aparte == null and n.beat.is_empty():
+			var d: float = n.p.distance_to(p1)
+			if d > 350.0 and d < 550.0 and (who == null or absf(d - 420.0) < absf(who.p.distance_to(p1) - 420.0)):
+				who = n
+	_check(who != null, "a neighbour 350-550 m from player 1 to stand player 2 by")
+	if who == null:
+		return
+	var p2 = g.coop_local.p2
+	p2.p = g._pavement(who.p + Vector2(4.0, 0.0))
+	p2.sync()
+	p2.reset_physics_interpolation()
+	await _frames(20)
+	g._refresh_others()
+	_check(g.others.size() == 1 and (g.others[0] as Vector2).distance_to(p2.p) < 1.0 and g.other_cams.size() >= 2, "player 2 counts: %d spots (%.0f m from player 1), %d cameras" % [g.others.size(), p2.p.distance_to(p1), g.other_cams.size()])
+	# walkers near player 2 now: none of them whisked off in the next seconds
+	var near_w := {}
+	for n in g.npcs:
+		if n.walker and not n.away and n.p.distance_to(p2.p) < 150.0:
+			near_w[n] = n.p
+	var jumped := 0
+	var last := near_w.duplicate()
+	for _k in range(240):
+		await _frames(1)
+		for n in near_w:
+			if is_instance_valid(n) and (n.p as Vector2).distance_to(last[n]) > 15.0:
+				jumped += 1
+			last[n] = n.p
+	_check(who.visible and not who.far_skip, "the neighbour by player 2 is shown and moved every tick (visible %s, quarter steps %s, %.0f m from player 1)" % [who.visible, who.far_skip, who.p.distance_to(p1)])
+	var shown := 0
+	var near_all := 0
+	for n in g.npcs:
+		if not n.away and n.p.distance_to(p2.p) < 40.0:
+			near_all += 1
+			if n.visible and not n.far_skip:
+				shown += 1
+	_check(near_all == 0 or shown == near_all, "every neighbour within 40 m of player 2 is shown and moved properly (%d of %d)" % [shown, near_all])
+	_check(jumped == 0, "nobody strolling near player 2 is whisked off to player 1 (%d jumps of over 15 m among %d walkers)" % [jumped, near_w.size()])
+	var cars_near := 0
+	var awake := 0
+	for c in g.cars:
+		if is_instance_valid(c) and c.visible and c.p.distance_to(p2.p) < 45.0:
+			cars_near += 1
+			if not c.dozing:
+				awake += 1
+	_check(cars_near == awake, "the parked cars by player 2 are awake (%d of %d)" % [awake, cars_near])
+	var cam2: Camera3D = g.coop_local.slots[0].get("cam")
+	var seen_at := -1.0                         # (the nearest of a few spots straight ahead not behind a wall)
+	if cam2 != null:
+		var f: Vector3 = -cam2.global_transform.basis.z
+		for dd in [3.0, 5.0, 7.0, 10.0, 14.0]:
+			if g.sees(Vector2(cam2.global_position.x, cam2.global_position.z) + Vector2(f.x, f.z).normalized() * dd):
+				seen_at = dd
+				break
+	_check(seen_at > 0.0, "what player 2's camera has in front of it counts as seen (%.0f m ahead)" % seen_at)
+	# the traffic: driven round player 2 too (cars come round either player and go when far from both), and player 2
+	# on foot is someone the cars brake for
+	var tr_near := 0
+	var tr_new := 0
+	var seen_cars := {}
+	for e in g.traffic.list:
+		seen_cars[e["car"]] = true
+	for _k in range(20):
+		await _frames(60)
+		for e in g.traffic.list:
+			if not seen_cars.has(e["car"]):
+				seen_cars[e["car"]] = true
+				if is_instance_valid(e["car"]) and (e["car"].p as Vector2).distance_to(p2.p) < (e["car"].p as Vector2).distance_to(g.player.p):
+					tr_new += 1
+	for e in g.traffic.list:
+		if is_instance_valid(e["car"]) and (e["car"].p as Vector2).distance_to(p2.p) < 230.0:
+			tr_near += 1
+	_check(tr_near > 0 and tr_new > 0, "the traffic lives round player 2 too: %d of %d cars within 230 m of them, %d new ones came nearer them than player 1" % [tr_near, g.traffic.list.size(), tr_new])
+	var braked_for := false
+	g.traffic._gather(g.player.p)               # (gathered only on a tick a car is driven off its rails: here, at once)
+	for o in g.traffic._obs:
+		if o[3] == g.traffic.PERSON and o[4] == p2:
+			braked_for = true
+	_check(braked_for, "player 2 on foot is among what the cars look out for")
+	g._quit_to_menu()
+	await _frames(6)
+	g._refresh_others()
+	_check(g.others.is_empty() and g.other_cams.is_empty(), "back alone: the list is empty again")
+
 ## The churros bar's terrace on the carriageway of the Teniente Infante (tinf_trece.gd; Pretil, 3 Dec 2026: «that cars
 ## and walkers' paths along that edge keep 1.3 m off the north wall there»): the street has no pavement on that side,
 ## and the neighbours strolling it walked 0.2-0.5 m off the wall, through the tables. Now their line bends round it
@@ -17965,7 +18270,7 @@ func _choques_checks() -> void:
 	fence.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var bx := BoxShape3D.new()
-	bx.size = Vector3(3.0, 1.0, 0.1)
+	bx.size = Vector3(6.0, 1.0, 0.1)
 	cs.shape = bx
 	fence.add_child(cs)
 	g.add_child(fence)
@@ -17977,10 +18282,19 @@ func _choques_checks() -> void:
 	who.state = "walk"
 	who.t = 6.0
 	who.sync()
-	await _frames(150)
-	var past: float = (who.p - at2).dot(nrm)
+	# (through it, never: stopped on its side; going round an end afterwards, off to potter somewhere else, is fine --
+	# with a 3 m fence that is how this failed on 5 Dec 2026, -0.14 and -0.46 m "past" it, never through it)
+	var past := INF
+	var through := false
+	for _k in range(150):
+		await _frames(1)
+		var pz: float = (who.p - at2).dot(nrm)
+		if absf((who.p - at2).dot(tan)) < 3.0 - 0.3:
+			past = minf(past, pz)
+			if pz < 0.0:
+				through = true
 	fence.queue_free()
-	_check(past > 0.3, "and walked at a works fence it stays on its side (%.2f m from it)" % past)
+	_check(not through and past > 0.3, "and walked at a works fence it stays on its side (%.2f m from it at the nearest, within its length)" % past)
 	# far off, a neighbour pottering about does not walk (with nothing to stop it, into the houses)
 	var keep: float = g.npc_far_d2
 	g.npc_far_d2 = 0.01           # (everybody counts as far off: from you and from the camera's eye)
@@ -28465,12 +28779,16 @@ func _puente_save_checks() -> void:
 	var seen: bool = b.works
 	g.player.p = b.spot(0.0, -400.0)
 	g.player.sync()
+	g.stats["obra_h"] = g._now_h()                     # (the signatures just in: the works wait for the next morning)
 	await _frames(6)
-	var left_alone: bool = not b.works and g.stats.has("obra_fuera")
+	var waits: bool = b.works and not g.stats.has("obra_fuera")
+	g.stats["obra_h"] = g._now_h() - 24.0              # (a day later: the morning has come)
+	await _frames(6)
+	var left_alone: bool = waits and not b.works and g.stats.has("obra_fuera")
 	g.si = g._idx("alberto")
 	await _frames(6)
 	var again: bool = b.works and not g.stats.has("obra_fuera")
-	_check(seen and left_alone and again, "puente save: works stay while nearby, leave once far/unseen, and return on new game")
+	_check(seen and left_alone and again, "puente save: works stay while nearby and until the next morning, leave once far/unseen, and return on new game (waited: %s)" % str(waits))
 
 	g._leave_game()
 	if had_prev:
@@ -29038,6 +29356,34 @@ func _run() -> void:
 				await _ab("neighbours not interpolated", "npc_interp", 8)
 				get_tree().quit(0)
 				return
+			if OS.get_cmdline_user_args().has("--split-foto"):     # (5 Dec 2026, Optimización: the four views as the bench sees them)
+				g._coop_start_split([99, 0, 1, 2])
+				await _frames(240)
+				var tag: String = "old" if not g.coop_local.has_method("_clear_from") else "new"
+				g.get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/split_4_%s.png" % tag))
+				print("perfil split foto (%s): player 1 at %s, feet %.2f, in a car %s" % [tag, g.player.p, g._feet_y(), g.in_car != null])
+				for sl in g.coop_local.slots:
+					var c3 = sl.get("chara")
+					var pp3: Vector2 = g.coop_local._slot_pos(sl)
+					var yw: float = float(sl["cam_yaw"])
+					var pt: float = float(sl["cam_pitch"])
+					var fl: float = 5.2 * cos(pt)
+					var hh: float = maxf(0.45, 1.6 + 5.2 * sin(pt))
+					var y3: float = c3.global_position.y
+					var fr := Vector3(pp3.x, y3 + 1.6, pp3.y)
+					var to3 := Vector3(pp3.x - sin(yw) * fl, y3 + hh, pp3.y - cos(yw) * fl)
+					var hit3: Dictionary = g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(fr, to3, 1))
+					print("perfil split foto (%s): slot %d at %s feet %.2f, pull from player 1's height %.2f, ray from its own hits %s; camera at %s" % [tag, int(sl["slot"]), pp3, y3, g._clear_to(pp3, yw, fl, hh), (str(hit3["collider"]) + " at " + str(hit3["position"])) if not hit3.is_empty() else "nothing", (sl["cam"] as Camera3D).global_position])
+				get_tree().quit(0)
+				return
+			if OS.get_cmdline_user_args().has("--split-partes"):     # (5 Dec 2026, Optimización: the split screen's own tick, piece by piece)
+				await _split_parts()
+				get_tree().quit(0)
+				return
+			if OS.get_cmdline_user_args().has("--split"):     # (5 Dec 2026, Optimización: what the split screen of 0.4.0 costs)
+				await _split_ab()
+				get_tree().quit(0)
+				return
 			if OS.get_cmdline_user_args().has("--coches"):     # (3 Dec 2026: what the cars in traffic cost, each thing by turns)
 				await _coches_ab()
 				get_tree().quit(0)
@@ -29125,8 +29471,10 @@ func _run() -> void:
 							cs.disabled = true
 				await _perfil("their collision shapes off (%d) (%d)" % [shapes.size(), rep])
 				for cs in shapes:
-					cs.disabled = false
+					if is_instance_valid(cs):      # (traffic may have put a car away meanwhile)
+						cs.disabled = false
 				var ckinds := {}
+				tcars = tcars.filter(func(cc): return is_instance_valid(cc))
 				for cc in tcars:
 					for nd in cc.find_children("*", "", true, false):
 						ckinds[nd.get_class()] = int(ckinds.get(nd.get_class(), 0)) + 1
@@ -29866,6 +30214,12 @@ func _run() -> void:
 		await _frames(40)
 		await _vecinos_malla_checks()
 		print("VECINOS-MALLA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--coop-lejos"):     # split screen: the town alive round player 2 far from player 1 (5 Dec 2026)
+		await _frames(20)
+		await _coop_lejos_checks()
+		print("COOP-LEJOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--sinpaso"):     # nobody walks or swerves into the churros bar's terrace (3 Dec 2026)
@@ -31714,14 +32068,14 @@ func _run() -> void:
 		await _tinfsolar_checks()
 		print("TINFSOLAR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
-	if OS.get_cmdline_user_args().has("--tinfposte"):      # just the barber's pole of the Teniente Infante (tinf_poste.gd)
+	if OS.get_cmdline_user_args().has("--tinfbarberia"):      # just the barber's shop of the Teniente Infante (tinf_barberia.gd)
 		g.menu.close()
 		g.hud.play_ui.visible = false
 		g.player.visible = true
 		g.phase = "free"
 		await _frames(6)
-		await _tinfposte_checks()
-		print("TINFPOSTE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		await _tinfbarberia_checks()
+		print("TINFBARBERIA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 	if OS.get_cmdline_user_args().has("--tinfcatorce"):      # just house 14 of the Teniente Infante, the casino (tinf_catorce.gd)
 		g.menu.close()
@@ -38877,7 +39231,8 @@ func _run() -> void:
 		"no to-be-continued screen any more (the user, 21 Nov 2026), and no \"go for a wander\" either: the leaf says the phone is about to ring, the inheritance comes next (25 Nov 2026)")
 	await _shot("d1_end")
 	var saved: Dictionary = g._load_slot(g.slot)
-	_check(int(saved["si"]) == g._idx("alberto") and int(saved["weekday"]) == g.weekday and saved.has("clock") and int(saved["unlocked"]["box"]) == 1, "the save keeps the mission, the day of the week, the hour and what is unlocked")
+	# (since 0.4.0 the free roam after the bridge is a save point too: the save is at that step, or at Alberto's before it)
+	_check(int(saved["si"]) >= g._idx("alberto") and int(saved["si"]) <= g.si and int(saved["weekday"]) == g.weekday and saved.has("clock") and int(saved["unlocked"]["box"]) == 1, "the save keeps the mission, the day of the week, the hour and what is unlocked (step %d: Alberto's %d, now %d)" % [int(saved["si"]), g._idx("alberto"), g.si])
 	g._free_roam()
 	_check(g.phase == "free", "after it the town is yours to roam")
 	# the Agenda in the pause menu: four pages
@@ -39517,17 +39872,13 @@ func _coop_checks() -> void:
 	var cfg_on: Dictionary = g.coop_mgr.cfg.duplicate()
 	cfg_on["police"] = true
 	cfg_on["rain"] = true
-	cfg_on["casa_estado"] = 2
 	cfg_on["friendly_fire"] = true
 	g.coop_mgr.apply_cfg(cfg_on, false)
 	await _frames(4)
 	_check(not g.police_off(), "coop: police toggled on via room settings")
 	_check(g.raining, "coop: rain toggled on via room settings")
-	if g.get("casa") != null:
-		_check(g.casa.state == 2, "coop: house state updated live to 2")
 	cfg_on["police"] = false
 	cfg_on["rain"] = false
-	cfg_on["casa_estado"] = 5
 	g.coop_mgr.apply_cfg(cfg_on, false)
 	await _frames(4)
 
@@ -39571,6 +39922,17 @@ func _coop_checks() -> void:
 				break
 			await _frames(2)
 		_check((g.coop_mgr.peers[2]["target_p"] as Vector2).distance_to(Vector2(12.0, -8.0)) < 0.1, "coop: peer position synced over WebSocket")
+		# a quick-chat line comes as its key, and this game says it in its own language (Worldbuilding, 5 Dec 2026)
+		ws.send_text(JSON.stringify({"t": "msg", "to": 0, "ev": "chat", "d": {"k": "coop_chat_2"}}))
+		var said := false
+		for _i in range(25):
+			ws.poll()
+			var lb = g.coop_mgr.peers[2].get("label")
+			if lb != null and is_instance_valid(lb) and String(lb.text).contains(String(Loc.t("coop_chat_2"))):
+				said = true
+				break
+			await _frames(2)
+		_check(said, "coop: a quick-chat line comes as its key and is said in this game's language (%s)" % Loc.t("coop_chat_2"))
 
 		# Co-pilot test on car c_0
 		var c0 = g.coop_mgr.car_by_id.get("c_0")
@@ -39841,7 +40203,6 @@ func _coop_live_checks(role: String, relay_url: String, sync_file: String, direc
 		var cfg_new: Dictionary = g.coop_mgr.cfg.duplicate()
 		cfg_new["police"] = true
 		cfg_new["rain"] = true
-		cfg_new["casa_estado"] = 3
 		cfg_new["friendly_fire"] = true
 		g.coop_mgr.apply_cfg(cfg_new, true)
 		g.coop_mgr.send_chat("¡Buenas desde el Host!")
@@ -39930,13 +40291,15 @@ func _coop_live_checks(role: String, relay_url: String, sync_file: String, direc
 		if not joined_ok:
 			return
 		_check(String(g.coop_mgr.peers[1].get("name", "")) == "HostMatri", "coop-live client: host peer name is HostMatri")
+		var join_gap: float = g.player.p.distance_to(g._home_pavement)
+		_check(g.coop_mgr.my_id == 2 and join_gap > 6.0 and join_gap < 14.0, "coop-live client: started on its own spot of the street, %.1f m from the door's (id %d)" % [join_gap, g.coop_mgr.my_id])
 
 		var synced_world: bool = await _coop_live_wait(900, func():
 			if not g.coop_mgr.peers.has(1):
 				return false
 			var pd: Dictionary = g.coop_mgr.peers[1]
 			var pos_ok: bool = (pd["target_p"] as Vector2).distance_to(host_pt) < 3.0
-			var cfg_ok: bool = (not g.police_off()) and bool(g.raining) and (g.get("casa") == null or g.casa.state == 3) and bool(g.coop_mgr.cfg.get("friendly_fire", false))
+			var cfg_ok: bool = (not g.police_off()) and bool(g.raining) and (g.get("casa") == null or g.casa.state == 5) and bool(g.coop_mgr.cfg.get("friendly_fire", false))
 			var chat_ok: bool = float(pd.get("chat_t", 0.0)) > 0.0
 			return pos_ok and cfg_ok and chat_ok)
 		_check(synced_world, "coop-live client: synced host position, room settings, and chat over relay")

@@ -2134,3 +2134,13 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** la tapia de tapial de la Rosa de Santa María; la casa melocotón con porche en arco de la Travesía de Valencia; la casa de ladrillo de la Plaza del Toledano; el cuerpo de tres plantas de la casa de la tienda de Santa Ana, que salía como pared genérica.
 - **Sigue sin hacer:** el ladrillo de la casa del Toledano, más naranja que en la realidad; la tapia de la Rosa, algo más baja que en la foto.
+
+## Restos a 365–395 m: Delicias, Plaza del Toledano, Arroyuelo Bajo y la tapia de Reyes Católicos (5/12, APROBADO 5/12)
+
+- **Hecho:** la casa de ladrillo y piedra de las Delicias; la casa vieja de enfoscado terroso de la Plaza del Toledano; la tapia gris con portón marrón y la nave crema del Arroyuelo Bajo; la tapia enjalbegada larga que va de la casa de las Delicias a Reyes Católicos, sube por la avenida y gira en la esquina norte (lo que señaló el usuario).
+- **Sigue sin hacer:** el trozo gris con portón azul entre la tapia y la nave del Arroyuelo Bajo; el costado alto de la casa de las Delicias, que en la realidad es blanco.
+
+## Restos a 389–405 m: la Flor, Toledo y Argentina (5/12, APROBADO 5/12)
+
+- **Hecho:** la casa gris de dos plantas de la Flor; el portal en arco de los pisos de Toledo, con sus tres plantas; la casa blanca de una planta con portón de Argentina y su tapia.
+- **Sigue sin hacer:** el ladrillo del portal de Toledo sale más tostado que en la foto.

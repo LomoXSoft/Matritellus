@@ -26,7 +26,6 @@ const DEFAULT_CFG := {
 	"clock_speed": 1,
 	"hour": 10.0,
 	"rain": false,
-	"casa_estado": 5,
 	"free_money": true,
 }
 
@@ -242,8 +241,6 @@ func _clean_cfg(src: Dictionary) -> Dictionary:
 		out["hour"] = clampf(float(src["hour"]), 0.0, 23.99)
 	if src.has("rain"):
 		out["rain"] = bool(src["rain"])
-	if src.has("casa_estado"):
-		out["casa_estado"] = clampi(int(src["casa_estado"]), 0, 5)
 	if src.has("free_money"):
 		out["free_money"] = bool(src["free_money"])
 	return out
@@ -830,7 +827,6 @@ func apply_cfg(new_cfg: Dictionary, broadcast := true) -> void:
 			G.police.reset()
 		if bool(cfg["free_money"]):
 			G.money = maxi(G.money, 9999)
-		_apply_house_state(int(cfg["casa_estado"]))
 		if G.hud != null:
 			G._refresh_counts()
 		if not is_host:
@@ -848,7 +844,7 @@ func apply_hour_now(h: float) -> void:
 			send_env(true)
 			broadcast_cfg()
 
-func _apply_house_state(st: int) -> void:
+func apply_house_state(st: int) -> void:
 	if G == null:
 		return
 	var e := clampi(st, 0, 5)
@@ -1281,12 +1277,16 @@ func send_bat_hit(target_peer_id: int, dir: Vector2) -> void:
 	var sp := randf_range(5.0, 8.0) * (1.0 if randf() < 0.5 else -1.0)
 	send_player_hit(target_peer_id, dir * 4.4, 3.4, sp, "bat")
 
+## A quick-chat line: one of CHAT_KEYS goes as the key, and each game says it in its own language (a player in Spanish
+## got a Japanese line as squares, the CJK font only loads in ja: Worldbuilding, 5 Dec 2026). Anything else goes as
+## it is (and so it is read: older games, the tests).
 func send_chat(text: String) -> void:
 	if not connected or not active or G == null or G.player == null:
 		return
+	var keyed: bool = text in CHAT_KEYS
 	if G.hud != null:
-		G.hud.toast("%s: %s" % [profile_name, text], 3.0)
-	send_event("chat", {"txt": text})
+		G.hud.toast("%s: %s" % [profile_name, Loc.t(text) if keyed else text], 3.0)
+	send_event("chat", {"k": text} if keyed else {"txt": text})
 
 func send_horn(c) -> void:
 	if not connected or not active:
@@ -1313,7 +1313,8 @@ func _on_msg(from_id: int, ev: String, d) -> void:
 			if bool(cfg.get("friendly_fire", true)) and G != null and G.in_car == null and riding_as_passenger == null:
 				G._coop_knocked(Vector2(float(d.get("vx", 3.0)), float(d.get("vz", 0.0))), float(d.get("vy", 3.4)), float(d.get("sp", 6.5)), String(d.get("k", "bat")))
 		"chat":
-			var txt := String(d.get("txt", "")).substr(0, 80)
+			var ck := String(d.get("k", ""))
+			var txt := String(Loc.t(ck)) if ck in CHAT_KEYS else String(d.get("txt", "")).substr(0, 80)
 			if txt != "" and peers.has(from_id):
 				var pd: Dictionary = peers[from_id]
 				if pd.get("label") != null and is_instance_valid(pd["label"]):

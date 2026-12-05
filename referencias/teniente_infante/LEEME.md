@@ -34,8 +34,16 @@ El tramo va de La Antigua Joya (`real_joya.gd`, ya hecha) hasta la calle del Sal
 - Sin casa del mapa: script propio con gancho `_build_tinfsolar`. Del lado del solar, piel encalada a 3 cm de las paredes de sfran_b001b (no toco su línea), una tapia de fondo, suelo verde, 52 matas y 6 árboles de varios tamaños (Luis: «Podemos poner arboles dentro, para que no quede tan feo»). El costado oeste del casino ahora es blanco con ladrillo asomando (`_costado` en tinf_catorce.gd).
 - Pruebas: `tinfsolar` 2/2; zfight exacto 0,03 m². APROBADOS casino y solar por Luis (3/12: «Visto bueno»); azafrán propuesto sin respuesta, no puesto. Fotos: `guion/fotos/teniente_infante/tinf_solar.jpg`.
 
-## 4. La casa 15 y el poste de la barbería (`tinf_poste.gd`)
+## 4. La casa 15 y la barbería con su poste (`tinf_barberia.gd`)
 
-- Luis, 3/12, con una foto actual de la barbería: «Esto es lo que hay en la 15 ahora. Bastante genérico, lo podemos dejar así. Pero me gustaría añadir el rotativo tricolor funcional a la pared de la barbería». `tin_15` se queda con la línea genérica de Texturas (no la toco).
-- `tinf_poste.gd` (gancho `_build_tinfposte`, sin cambio en casas_calles): en el pilar al este de la persiana azul (el local oeste, junto al ladrillo de la 13), a 3,2 m del extremo oeste, de 1,95 a 2,67 m: placa y brazos cromados, copas arriba y abajo, manga de cristal y tambor de franjas rojo-blanco-azul-blanco. Abierto: gira (desplaza la textura, se para a más de 60 m de la cámara) y se ilumina; cerrado: quieto y apagado. Horario mío: L-V 9:30-14 y 16:30-20:30, sábado 9:30-14.
-- Prueba `tinfposte` 2/2. Fotos: `guion/fotos/teniente_infante/tin15_poste.jpg`. Pendiente de visto bueno.
+- Luis, 3/12, con una foto actual de la barbería: «Bastante genérico, lo podemos dejar así. Pero me gustaría añadir el rotativo tricolor funcional a la pared de la barbería»; y el 5/12: «quería decir que usases la foto de la barbería como referencia Y ADEMAS que el rotativo fuese funcional». La casa sigue siendo la genérica de Texturas. En su línea solo cambia el local oeste, que pasa a ser un hueco: `gar .145 2.5 2.6 k=hueco`; el escaparate de al lado pasa a `shop .31 2.0` para dejar pilar al poste. La línea vieja está en las notas compartidas, `tin_15_antes_de_pretil.md`. Comprobación de caché de Sistemas: OK.
+- `tinf_barberia.gd` (gancho `_build_tinfbarberia`; sustituye al primer `tinf_poste.gd`, que he borrado) rellena el hueco:
+  - el frente: lados de losa rosada, peldaño gris, cristalera de aluminio negro (fijo, hoja estrecha, puerta con tirador largo y fijo) y un solid en el cristal;
+  - los precios en círculos negros con aro rojo: CORTE 9 €, BARBA 5 €, LAVAR 2 €, NIÑOS 7 €, JUBILADOS 7 € y MECHAS 30 €;
+  - dentro, iluminado: suelo de cuadros, espejo con repisa y dos sillones;
+  - encima, el cartel blanco «B A R B E R I A», bajado sobre la parte alta del hueco porque el balcón genérico de arriba está a 2,88 m, con un sello redondo «BARBERÍA / LOS PRIMOS» (nombre inventado);
+  - en el pilar oeste, ocho pósters de cortes (dibujo mío, no las fotos) y la pegatina «CONECTADA A CENTRAL», sin marca;
+  - en el pilar este, el poste: gira e ilumina mientras abre.
+- Cerrada: baja la persiana azul (la de Street View), el poste se para y el cartel se apaga. Horario mío: L-V 9:30-14 y 16:30-20:30, sábado 9:30-14.
+- Lo que he dejado fuera: los teléfonos y la marca de la alarma.
+- Pruebas: `tinfbarberia` 4/4 (incluye que el poste gira solo en horario y se para con la persiana bajada fuera de él); zfight exacto 0. Fotos: `guion/fotos/teniente_infante/tin15_barberia.jpg`. Va en los instaladores rehechos de la 0.4.0 (Sistemas, 5/12; `aceras_suelos.json` regenerado por su suelo). Pendiente de visto bueno.

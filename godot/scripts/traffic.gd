@@ -102,6 +102,8 @@ func _rails(e: Dictionary, c, cp: Vector2, far: float, dt: float) -> bool:
 			_off_rails(e, c)
 		return false
 	var seen: bool = game.cam != null and game.cam.is_position_in_frustum(Vector3(cp.x, c.global_position.y + 1.0, cp.y))
+	if not seen and not game.other_cams.is_empty():      # (split screen: in any player's picture)
+		seen = game.in_other_view(Vector3(cp.x, c.global_position.y + 1.0, cp.y))
 	e["rail_seen"] = seen
 	var want: bool
 	if on:
@@ -324,9 +326,16 @@ func quiet(s) -> bool:
 	return s != null and game.si <= 0 and String(s.road["n"]) == QUIET_STREET
 
 func _spawn(pp: Vector2) -> void:
-	var spot = MapData.random_node_near(pp, 120.0, 210.0)
+	var centre := pp
+	if not game.others.is_empty():          # (split screen, 5 Dec 2026: round any of the players on this screen...)
+		var k: int = randi() % (game.others.size() + 1)
+		if k > 0:
+			centre = game.others[k - 1]
+	var spot = MapData.random_node_near(centre, 120.0, 210.0)
 	if spot == null:
 		return
+	if not game.others.is_empty() and ((spot as Vector2).distance_squared_to(pp) < 120.0 * 120.0 or game.others_d2(spot as Vector2) < 120.0 * 120.0):
+		return                              # (...but never out of nowhere in front of another of them)
 	var a := MapData.nearest_node(spot)
 	var opts := MapData.neighbours(a).filter(func(o): return one_way_ok(a, o))
 	if opts.is_empty():
@@ -401,10 +410,20 @@ func _gather(pp: Vector2) -> void:
 		_add_vehicle(job["car"], truck if pulling else null, truck.vel if pulling else null)
 	if game.in_car == null:
 		_obs.append([game.player.p, 0.7, Vector2.ZERO, PERSON, game.player])      # (you: the one person a car on a job still brakes for)
+	var multi: bool = not game.others.is_empty()
+	if multi:                                # (split screen: players 2..4 on foot are braked for as you are)
+		for sl in game.coop_local.slots:
+			var ch = sl.get("chara")
+			if ch != null and is_instance_valid(ch) and sl.get("car") == null and sl.get("passenger") == null:
+				_obs.append([ch.p, 0.7, Vector2.ZERO, PERSON, ch])
 	var reach2: float = OBS_REACH * OBS_REACH if lean else INF
 	for n in game.npcs:
-		if n.visible and not n.away and (n.p as Vector2).distance_squared_to(pp) < reach2:
-			_obs.append([n.p, 0.6, Vector2.ZERO, PERSON, null])
+		if n.visible and not n.away:
+			var d2: float = (n.p as Vector2).distance_squared_to(pp)
+			if multi:                            # (or near another player: still one pass)
+				d2 = minf(d2, game.others_d2(n.p))
+			if d2 < reach2:
+				_obs.append([n.p, 0.6, Vector2.ZERO, PERSON, null])
 
 func _index() -> void:
 	_cells.clear()
@@ -479,6 +498,8 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var c = e["car"]
 		var cp: Vector2 = c.p
 		var far := cp.distance_to(pp)
+		if not game.others.is_empty():               # (split screen: from the nearest player)
+			far = minf(far, sqrt(game.others_d2(cp)))
 		var working: bool = e.has("job")              # a tow truck on a call: tow.gd decides when it goes
 		var auto: bool = e.get("auto", false)          # the player's car on autopilot: never scrapped, never towed
 		if not auto and (far > 330.0 or (not working and ((e["wait"] > 16.0 and far > 40.0) or (c.flipped() and far > 60.0) or (e["tries"] >= 4 and far > 55.0) or (is_closed(e["a"], e["b"]) and not game.sees(cp))))):

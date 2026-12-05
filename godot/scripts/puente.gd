@@ -668,8 +668,10 @@ func _words(s: String, at: Vector3, turn: float, px: int, hex: int, pixel: float
 	_works_node.add_child(l)
 
 # ---------------- when the works go ----------------
-## The works are there from the start. Once the signatures have been handed in, they leave as soon as the player is
-## far away and not looking. A game begun again has them back.
+## The works are there from the start. Once the signatures have been handed in, they leave the first morning after
+## it, as soon as the player (on foot or in a car) is far away and not looking (the user, 15 November 2026; 0.4.0 had
+## dropped the wait for the morning, put back 5 Dec). A game begun again has them back. When the signatures went in
+## is kept in stats["obra_h"] (read from there each time: nothing of an earlier game is held here).
 func _process(_dt: float) -> void:
 	if not auto or _game == null or _works_node == null:
 		return
@@ -685,6 +687,14 @@ func _process(_dt: float) -> void:
 			set_works(false)
 		return
 	if not works:
+		return
+	if not g.stats.has("obra_h"):
+		g.stats["obra_h"] = g._now_h()
+	var done_h := float(g.stats["obra_h"])
+	var dawn: float = floor(done_h / 24.0) * 24.0 + float(g.DAWN_AT)
+	if dawn <= done_h:
+		dawn += 24.0
+	if g._now_h() < dawn:
 		return
 	var pp: Vector2 = g.in_car.p if g.in_car != null else g.player.p
 	if pp.distance_to(p) > 140.0 and not g.sees(p, 400.0):

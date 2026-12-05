@@ -3918,11 +3918,13 @@ Para cambios del juego, seguir las normas de [PROJECT_STATE.md](PROJECT_STATE.md
 - Nuevo `tinf_solar.gd` (Luis: «Nos hemos dejado aquí algo? Está vacío»): el solar entre el casino y `sfran_b001b`, sin casa del mapa. Tapia de ladrillo, puerta de chapa, 6 árboles (Luis) y matas, piel encalada sobre las paredes de sfran_b001b que dan al solar (no toco su línea). `tinfsolar` 2/2.
 - Ganchos en world.gd: `_build_tinfcatorce`, `_build_tinfsolar`. Notas en `referencias/teniente_infante/LEEME.md`. APROBADOS por Luis (3/12); sin azafrán (sin respuesta). Pendiente: el chequeo de caché de Sistemas.
 
-### Poste de la barbería en la casa 15 del Teniente Infante (3/12, Claude · Pretil)
+### Barbería de la casa 15 del Teniente Infante (3-5/12, Claude · Pretil)
 
-- Luis quiere dejar `tin_15` genérica y añadir solo «el rotativo tricolor funcional a la pared de la barbería».
-- `godot/scripts/tinf_poste.gd` (obra), gancho `_build_tinfposte` en world.gd: poste en el pilar al este de la persiana azul. Gira (uv1_offset de la textura de franjas) e ilumina mientras la barbería abre (L-V 9:30-14 y 16:30-20:30, S 9:30-14; Golismeo siempre); cerrado se para y se apaga. No gira a más de 60 m de la cámara.
-- Prueba: `python tools/run_tests.py tinfposte`. Notas: `referencias/teniente_infante/LEEME.md` §4.
+- Luis quiere la barbería hecha a partir de su foto y con el poste tricolor funcionando. El resto de `tin_15` sigue genérico.
+- En casas_calles.gd, el local oeste pasa a `gar .145 2.5 2.6 k=hueco` y el escaparate de al lado a `shop .31 2.0`. La línea vieja está en las notas compartidas, `tin_15_antes_de_pretil.md`.
+- `godot/scripts/tinf_barberia.gd` (obra), con el gancho `_build_tinfbarberia` en world.gd, rellena el hueco: cristalera negra con los precios, interior iluminado, cartel BARBERIA con el sello «Los Primos» (inventado), ocho pósters dibujados y el poste, que gira con uv1_offset y no gira a más de 60 m de la cámara. Cerrada, baja la persiana azul y se apagan el cartel y el poste. Horario: L-V 9:30-14 y 16:30-20:30, S 9:30-14.
+- Sustituye a `tinf_poste.gd`, que está borrado.
+- Prueba: `python tools/run_tests.py tinfbarberia`. Notas: `referencias/teniente_infante/LEEME.md` §4.
 
 ### Calles de la Parra, del Descanso y de la Pastora: 26 casas (22/11, Claude · Texturas)
 
@@ -6083,6 +6085,32 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
 - Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
 
+### Restos a 389–405 m: la Flor, Toledo y Argentina (5/12, Claude · Texturas; APROBADO 5/12)
+
+Escrito con `side-session-notes/.../restos_400/write.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `flor_b103` (4691103, floors 2, only 2): el cuerpo de dos plantas de la parcela de `valencia_41`, que da a la Flor;
+  - `toledo_b103` (3994103, only 1, reach 1.5, h 9.0): tres plantas sobre un arco de paso, aunque el Catastro dé una;
+  - `argentina_b023` (4690023, only 1) y `argentina_b023t` (rc None, deep 0.6).
+- **Lección:** una parcela que atraviesa la manzana puede tener otra cara a otra calle con menos plantas; la clave de la calle principal (`floors 3`) no la coge, así que hace falta una clave aparte con `only`.
+- **Pruebas:** horneado del 5/12 a las 01:18 (`toledo_31` solo cambia una marca de arista); `casas` OK con `tin_15`; caché pedida a Sistemas (4697 casas).
+- **Siguen en la lista de `faltan_cerca.py`:** Rosa del Salvador (246, 322), Virgen de Gracia (327, 241), Arroyuelo Medio (−190, −363), el Santo (−97, −410), Reyes Católicos oeste (189, −382), Tembleque, el Cristo…
+
+### Restos a 365–395 m: Delicias, Plaza del Toledano, Arroyuelo Bajo y la tapia de Reyes Católicos (3–5/12, Claude · Texturas; APROBADO 5/12)
+
+Escrito con `side-session-notes/.../restos_375/write.py`, `tapia.py` y `tapia2.py`. Las notas están en su `LEEME.md`.
+
+- **Piezas:**
+  - `delicias_711` (4495711, floors 2), `toledano_741` (3993741, floors 2), `abj_502` (3989502, only 1, reach 1.5) y `abj_504` (3989504, only 1, reach 1.5, uralita);
+  - tapias sin Catastro (`rc None`, `deep 0.6`): `delicias_711t1`, `delicias_711t2` (5,4 m del eje de las Delicias), `reyes_t1` (8 m del eje de Reyes Católicos, pie de piedra 0,3 m, portón) y `reyes_t2` (giro al este hasta la casa de ladrillo de 4495702).
+- **Lecciones:**
+  - La prueba `casas` pide 12 piezas por casa como mínimo (`casa.boxes < 12` en selftest.gd): una tapia lisa necesita los parches enterrados de `foot()`.
+  - `reyes_t2` da a una callejuela que no está en el mapa del juego, así que no mira a ninguna calle: `tapia2.py` se salta la comprobación BACKWARDS para esa clave (`OK_BACK`).
+  - Un pie de piedra alto en una tapia larga se ve aún más alto donde baja el terreno: mejor 0,3 m.
+- **Pruebas:** horneados del 3/12 a las 14:29, 14:40 y 14:44, y del 5/12 a las 00:48 y 01:02; `casas` OK; caché OK (4693 casas, 3963 mallas, 51 pintadas, 1463 contornos).
+- **Quedan sin hacer:** el trozo gris de 3,8 m con portón azul entre `abj_502` y `abj_504`; el hastial de `delicias_711` es blanco en la realidad y sale de ladrillo; la parcela 4395221 de la Constitución; la pared de Extremadura, que es el costado de `arcos_50`.
+
 ### Restos a 350–365 m: Rosa de Santa María, Travesía de Valencia, Plaza del Toledano y Santa Ana (3/12, Claude · Texturas; APROBADO 3/12)
 
 Escrito con `side-session-notes/.../restos_360/write.py` y `fix_stana57.py`. Las notas están en su `LEEME.md`.
@@ -6943,3 +6971,11 @@ Luis: «mover a el Cuartos al principio de la grada en vez de tan al final, más
 - **Traducción:** las 4.539 líneas (1.854 claves) en ocho tandas, cada una pasada por `ja_merge.py`; nombres unificados después. Lo que se decidió por el camino está al final de `guion/japanese_style.md` («Settled while translating»). `NAMES_JA` lleva también ドン・アンセルモ.
 - **Prueba:** `japones shots`: 7/7 (capturas `godot/shots/ja_*.png`: パカおばさん, 月曜日, 日本語 en la fila de idioma). Copiados a `dist/_android`: loc.gd, loc_ja.gd, selftest.gd y la letra.
 - **Nuevas claves** que otras sesiones añadan a loc.gd salen en inglés hasta que alguien las traduzca: `python tools/ja_merge.py tanda.json`. Sin commit.
+
+### Repaso de la 0.4.0 (Antigravity) en lo mío y arreglos de textos (5/12, Claude · Worldbuilding)
+
+- **Luis:** «Parad de momento lo que estáis haciendo y poneos al día… Repasad lo vuestro y reportad cualquier posible error». Después: «Yes, fix the texts».
+- **Lo mío sigue entero:** M'a, Guasap, las palabras nuevas, el japonés, la letra, la fila de idioma y la Radio Patio no se tocaron en la 0.4.0. `japones shots` 7/7.
+- **Arreglado:** «para» → «pa» en `coop_lobby_press`, `coop_lobby_press_kb` y `coop_lobby_leave_hint`, que hacían fallar `palabros`. En japonés: los 9 títulos `reg_*` del Registro que entraron el 2/12 sin traducir. También el japonés del cooperativo hecho por Antigravity: Pitufos ピトゥフォ en vez de ポリ, «Pitufos y Tricornios» ピトゥフォと三角帽 en vez de «persecuciones policiales», y 町 en vez de 村 en `obj_coop_mode`. Ahora están las 4.990 líneas en japonés. Copiados `loc.gd` y `loc_ja.gd` a `dist/_android`.
+- **Para Sistemas / el cooperativo (no tocado):** el chat rápido manda la frase ya traducida (`coop_net.send_chat` y la pantalla `coop_chat` de game.gd). Debería mandar la clave y que cada juego la traduzca; si no, quien juega en español ve el japonés como cuadraditos, porque la letra CJK solo se carga en ja.
+- **Para Luis (sin decidir):** `coop_cfg_house` enseña «Alemania 5 (cá la tía)», calle y número. Menor: «Servidor relay restablecío por defecto» suena raro. Sin commit.

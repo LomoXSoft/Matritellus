@@ -27,6 +27,12 @@ var _p1_badge: Label = null
 var _p1_speed: Label = null
 var _p1_hint: RichTextLabel = null
 var _p1_hint_text := ""
+## (Optimización, 5 Dec 2026) the tick's own count: the hints are written out again every HINT_EVERY ticks, not each one
+## (Controls.fill_for is ~80 us a call), and each player's list of neighbours close by is made again every NEAR_EVERY
+var _ticks := 0
+const HINT_EVERY := 30
+const NEAR_EVERY := 15
+const NEAR_R := 12.0          # metres: nobody closes 12 m on a player in NEAR_EVERY ticks
 
 func setup(game) -> void:
 	G = game
@@ -69,7 +75,9 @@ func start(count := 2, assigned_devs: Array = []) -> void:
 		ch.collision_mask = G.ON_FOOT_MASK
 		ch.car_floor = G.car_floor_at
 		ch.set_down = true
-		var spawn_p: Vector2 = base_p + (offsets[idx] as Vector2)
+		var spawn_p: Vector2 = G.coop_street_spot(idx + 1)      # (along the street, not in a huddle: the user, 5 Dec 2026)
+		if spawn_p == Vector2.ZERO:
+			spawn_p = base_p + (offsets[idx] as Vector2)
 		if MapData.has_method("clamp_world"):
 			spawn_p = MapData.clamp_world(spawn_p)
 		ch.p = spawn_p
@@ -832,6 +840,7 @@ func _process(_delta: float) -> void:
 func tick(dt: float) -> void:
 	if not active or G == null:
 		return
+	_ticks += 1
 	_update_vp_sizes()
 	if _cam1 != null and G.cam != null:
 		_cam1.global_transform = G.cam.global_transform
@@ -851,7 +860,7 @@ func tick(dt: float) -> void:
 				_p1_speed.visible = p1_veh != null and is_instance_valid(p1_veh)
 				if _p1_speed.visible:
 					_p1_speed.text = "%d km/h" % int(round(p1_veh.vel.length() * 3.6))
-			if _p1_hint != null:
+			if _p1_hint != null and (_p1_hint_text == "" or _ticks % HINT_EVERY == 0):
 				var p1d: int = Controls.split_p1_pad
 				var key_id: String = "coop_p1_hint_pad" if (p1d >= 0 and p1d < 90) else "coop_p1_hint_kb"
 				var formatted := Controls.fill_for(Loc.t(key_id), p1d, false, 18)
@@ -874,7 +883,7 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 	if ui != null:
 		ui.visible = show_ui
 		var hint: RichTextLabel = s.get("hint")
-		if hint != null:
+		if hint != null and (String(s.get("hint_text", "")) == "" or (_ticks + slot_num) % HINT_EVERY == 0):
 			var htxt := ""
 			if dev >= 0 and dev < 90:
 				var k_pad := "coop_p2_hint_pad" if slot_num == 2 else "coop_px_hint_pad"
@@ -938,6 +947,7 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 
 	var spd_lbl: Label = s.get("speed")
 	var pbox: Control = s.get("prompt_box")
+	var seen: Array = []           # the car near the player on foot, found once a tick for both the key and the hud
 
 	if frozen:
 		pass
@@ -996,8 +1006,16 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 			ch.swing_bat()
 			Sfx.noise(0.2, -17.0)
 			get_tree().create_timer(G.BAT_LANDS).timeout.connect(_slot_bat_lands.bind(idx))
-		for n in G.npcs:
-			if n.away or n.state == "fly":
+		var near: Array = s.get("near_npcs", [])
+		if near.is_empty() or (_ticks + slot_num) % NEAR_EVERY == 0:
+			near = []
+			for n in G.npcs:
+				if is_instance_valid(n) and n.p.distance_squared_to(ch.p) < NEAR_R * NEAR_R:
+					near.append(n)
+			near.append(null)          # (never empty, so the list is not made again next tick when nobody is about)
+			s["near_npcs"] = near
+		for n in near:
+			if n == null or not is_instance_valid(n) or n.away or n.state == "fly":
 				continue
 			var dv2: Vector2 = ch.p - n.p
 			var d3: float = dv2.length()
@@ -1022,6 +1040,7 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 		ch.anim(moving, dt, spd)
 
 		var near_car = _find_car(ch.p)
+		seen = [near_car]
 		if near_car != null and interact_pressed:
 			if near_car == G.in_car or has_driver(near_car):
 				if (near_car.riders[1] as Dictionary).is_empty() and not has_passenger(near_car) and G.coop_mgr.riding_as_passenger != near_car:
@@ -1032,7 +1051,7 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 			else:
 				_enter_car(s, near_car)
 
-	_update_slot_hud(s, target_car_spd)
+	_update_slot_hud(s, target_car_spd, seen)
 	_update_slot_cam(s, dt)
 
 func _find_car(at: Vector2):
@@ -1215,7 +1234,7 @@ func _slot_bat_lands(idx: int) -> void:
 	if hit_from_bat(ch.p, dir, int(s["slot"])):
 		s["shake"] = 0.2
 
-func _update_slot_hud(s: Dictionary, spd: float) -> void:
+func _update_slot_hud(s: Dictionary, spd: float, seen: Array = []) -> void:
 	var spd_lbl: Label = s.get("speed")
 	var pbox: PanelContainer = s.get("prompt_box")
 	var prt: RichTextLabel = s.get("prompt_rt")
@@ -1232,7 +1251,9 @@ func _update_slot_hud(s: Dictionary, spd: float) -> void:
 	if in_veh:
 		spd_lbl.text = "%d km/h" % int(round(spd * 3.6))
 	elif ch != null and is_instance_valid(ch) and not ch.is_knocked():
-		target_car = _find_car(ch.p)
+		target_car = seen[0] if not seen.is_empty() else _find_car(ch.p)
+		if target_car != null and not is_instance_valid(target_car):
+			target_car = null
 		if target_car != null:
 			if target_car == G.in_car or has_driver(target_car):
 				if (target_car.riders[1] as Dictionary).is_empty() and not has_passenger(target_car) and G.coop_mgr.riding_as_passenger != target_car:
@@ -1266,6 +1287,15 @@ func _update_slot_hud(s: Dictionary, spd: float) -> void:
 	want.y = clampf(want.y, 8.0, maxf(8.0, usz.y - bsz.y - 40.0))
 	pbox.position = want if not was_vis else pbox.position.lerp(want, 0.35)
 
+## game.gd _clear_to, but from this player's own height (that one starts at player 1's feet, wherever they are)
+func _clear_from(pp: Vector2, gy: float, yaw: float, dist: float, height: float) -> float:
+	var from := Vector3(pp.x, gy + 1.6, pp.y)
+	var to := Vector3(pp.x - sin(yaw) * dist, gy + height, pp.y - cos(yaw) * dist)
+	var hit: Dictionary = G.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+	if hit.is_empty():
+		return 1.0
+	return clampf((from.distance_to(hit["position"]) - 0.7) / from.distance_to(to), 0.0, 1.0)
+
 func _update_slot_cam(s: Dictionary, dt: float) -> void:
 	var cam: Camera3D = s.get("cam")
 	var ch = s.get("chara")
@@ -1279,7 +1309,7 @@ func _update_slot_cam(s: Dictionary, dt: float) -> void:
 	var height := maxf(0.45, 1.6 + dist * sin(pitch))
 	var flat: float = dist * cos(pitch)
 	var gy: float = c.global_position.y if (c != null and is_instance_valid(c)) else ch.global_position.y
-	var pull: float = G._clear_to(pp, yaw, flat, height)
+	var pull: float = _clear_from(pp, gy, yaw, flat, height)
 	var want := Vector3(pp.x - sin(yaw) * flat * pull, gy + 1.6 + (height - 1.6) * pull, pp.y - cos(yaw) * flat * pull)
 	if want.y < MapData.height(Vector2(want.x, want.z)) + 0.5:
 		want.y = MapData.height(Vector2(want.x, want.z)) + 0.5
