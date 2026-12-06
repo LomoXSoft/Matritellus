@@ -265,12 +265,7 @@ func open_at(hour: float) -> bool:
 
 ## what has been built since the last commit becomes meshes under `node`: a part that can be shown and hidden
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## The two faces of it. Shut: every shutter down. Open: the shutters rolled up into their boxes, the two glass leaves
 ## swung in, lamps lit on the ceiling and over the door, the fire glowing behind the spit; and the spit itself.

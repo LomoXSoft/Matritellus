@@ -106,6 +106,8 @@ def assemble():
     if os.path.isdir(GAME):
         shutil.rmtree(GAME)
     os.makedirs(GAME)
+    import caches_envio, pathlib                         # (the ground and the dry plants made, inside the package: envio.gd)
+    caches_envio.make(pathlib.Path(ROOT) / 'godot', False)
     run([GODOT, '--headless', '--path', os.path.join(ROOT, 'godot'), '--export-release', 'Linux', os.path.join(GAME, 'Matritellus.x86_64')])
     for need in ('Matritellus.x86_64', 'Matritellus.pck'):
         if not os.path.exists(os.path.join(GAME, need)):

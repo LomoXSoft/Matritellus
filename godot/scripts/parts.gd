@@ -39,6 +39,10 @@ static func mesh(kind: String) -> Mesh:
 			var t2 := TorusMesh.new(); t2.inner_radius = 0.87; t2.outer_radius = 1.0; t2.rings = 18; t2.ring_segments = 5; m = t2
 		"cyl":
 			var c3 := CylinderMesh.new(); c3.top_radius = 1.0; c3.bottom_radius = 1.0; c3.height = 1.0; c3.radial_segments = 14; c3.rings = 1; m = c3
+		"olive":        # an olive's crown, lumpy and open in the middle, in the "ball"'s frame (campo.gd; load, not preload: it preloads this)
+			m = load("res://scripts/campo.gd").olive_crown()
+		"olive_fruit":  # its olives, drawn with the crown's own transform (campo.gd; world.gd's trees with fruit)
+			m = load("res://scripts/campo.gd").olive_fruit()
 		_:
 			m = BoxMesh.new()
 	_meshes[kind] = m

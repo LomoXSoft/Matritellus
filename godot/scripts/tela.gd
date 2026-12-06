@@ -49,7 +49,11 @@ void vertex() {
 	off += pushed * mix(0.75, 0.45, flag);
 	off.y += length(pushed) * 0.18 * free;
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(off, 0.0)).xyz;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	tint = COLOR.rgb;                                            // (Matritellus Lite's renderer: colours as they are seen, lotes.gd lin)
+#else
 	tint = pow(COLOR.rgb, vec3(2.2));                            // (the colours are given as painted, not as light)
+#endif
 	shade = COLOR.a * (1.0 - 0.1 * abs(move) / max(swing, 0.01));
 	pat = UV2;
 	motif = CUSTOM0;
@@ -62,7 +66,11 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 	vec3 c = tint;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ink = motif.rgb;
+#else
 	vec3 ink = pow(motif.rgb, vec3(2.2));
+#endif
 	if (motif.a > 0.5 && motif.a < 1.5) {                        // flowers, scattered: five petals and a pale heart
 		vec2 g = pat / 0.13;
 		g.x += 0.5 * mod(floor(g.y), 2.0);

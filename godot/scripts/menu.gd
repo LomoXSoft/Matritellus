@@ -42,6 +42,35 @@ static func paint_font() -> Font:
 		_paint = f
 	return _paint
 
+## "Lite" on a corner of the game's name or crest (Matritellus Lite, settings.gd lite; the user, 5 Dec 2026: "Ponle un
+## Lite también en la esquina del logo en la introducción y en el menú"): the painted word in almagre, a little askew,
+## at the bottom right of the picture as it is drawn (not of its box: the picture keeps its shape inside it)
+static func lite_badge(pic: TextureRect, font_size: int, at := Vector2(0.7, 0.5)) -> Label:      # (at: how much of the word goes back over the corner)
+	var l := Label.new()
+	l.text = "Lite"
+	l.add_theme_font_override("font", paint_font())
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", ALMAGRE)
+	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_constant_override("outline_size", maxi(4, font_size / 6))
+	l.rotation = deg_to_rad(-9.0)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.add_child(l)
+	var place := func() -> void:
+		if pic.texture == null:
+			return
+		var ts: Vector2 = pic.texture.get_size()
+		var k := minf(pic.size.x / ts.x, pic.size.y / ts.y)
+		var drawn := ts * k
+		var corner := (pic.size - drawn) / 2.0 + drawn
+		var ls := l.get_combined_minimum_size()
+		l.size = ls
+		l.pivot_offset = ls / 2.0
+		l.position = corner - ls * at
+	pic.resized.connect(place)
+	place.call()
+	return l
+
 ## the painted letters with less room above and below them: its lines are tall, and the graphics page has 24 rows
 static func dense_font() -> Font:
 	if _dense == null:
@@ -98,6 +127,8 @@ func _ready() -> void:
 	_crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_crest.custom_minimum_size = Vector2(96, 96)
 	_box.add_child(_crest)
+	if Settings.lite:
+		lite_badge(_crest, 30, Vector2(0.15, 0.9))      # (beside the crest, clear of the line under it)
 	_sub = _rich(20, INK)
 	_sub.add_theme_stylebox_override("normal", _plaque(Color("efe9da"), 2))
 	_sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

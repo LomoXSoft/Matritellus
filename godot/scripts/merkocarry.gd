@@ -356,12 +356,7 @@ func _sheet(ln: float, y0: float, y1: float, proud := 0.04) -> void:
 func _commit_to(list: Array) -> void:
 	var node := Node3D.new()
 	add_child(node)
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 	list.append(node)
 
 ## a point on the Suspiro's line (t metres south of the shop's corner on it), on the Cristo's (s south of the corner

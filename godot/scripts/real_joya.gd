@@ -152,12 +152,7 @@ func build(world, hd: Dictionary) -> void:
 	add_child(_out)
 	_toldo(true)
 	home()
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		_out.add_child(mi)
-	_tools.clear()
+	_commit_merged(_out)
 	for part in Geometry2D.decompose_polygon_in_convex(PackedVector2Array(ring)):
 		var pts: Array = []
 		for q: Vector2 in part:

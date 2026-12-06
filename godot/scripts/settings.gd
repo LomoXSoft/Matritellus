@@ -6,6 +6,12 @@ const FPS_CAPS := [0, 30, 60, 120, 144]         # 0 = no limit
 
 var path := "user://matritellus_settings.json"
 var testing := false
+## Matritellus Lite (the user, 5 Dec 2026: "Vamos a probar a añadir una versión Lite con los puntos 1 a 4", and then "Si a
+## todos"): a package of its own for the humblest phones (tools/android_copia.py, the export feature "lite": the
+## Compatibility renderer, the textures at half), or --lite to try it on a computer. Its graphics are Muy baja, always
+## (game.gd shows no rows for them), with a fog at 170 m and fewer neighbours (game.gd), and its settings go to a file of
+## their own, so a computer's --lite never touches the game's.
+var lite: bool = OS.has_feature("lite") or OS.get_cmdline_user_args().has("--lite")
 ## a new install: no settings saved yet (the game asks for its language first, before it looks for a newer version:
 ## the user, 1 Dec 2026). The self-test pretends one with --idioma.
 var fresh := false
@@ -104,6 +110,8 @@ func nudge(key: String, by: int, lo: int, hi: int) -> void:
 	save()
 
 func _ready() -> void:
+	if lite:
+		path = "user://matritellus_settings_lite.json"
 	testing = OS.get_cmdline_user_args().has("--selftest")
 	fresh = OS.get_cmdline_user_args().has("--idioma") if testing else not FileAccess.file_exists(path)
 	for bus in ["Music", "SFX"]:
@@ -140,6 +148,9 @@ func _ready() -> void:
 				data["shadows"] = 2
 				if preset() != HIGH:
 					data["shadows"] = 3
+	if lite:                                    # (Muy baja, whatever was saved)
+		for key in GRAPHICS:
+			data[key] = PRESETS[0][key]
 	Controls.load_keys(data["keys"])
 	apply()
 

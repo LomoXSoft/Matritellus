@@ -106,15 +106,142 @@ func _tool(key) -> SurfaceTool:
 
 ## everything built so far becomes meshes: one for each material
 func _commit() -> void:
+	_commit_merged(self)
+
+## The plain colours together (the user, 5 Dec 2026: "Adelante", to "¿Junto los colores lisos de los edificios hechos a
+## mano?"; Optimización). A plain colour is a material key of its own, so a place of ninety colours was ninety meshes and
+## ninety draw calls -- looking at the town from its edge, the places' far pieces cost a fifth of the frame. Now the
+## whole-number keys whose material is a plain colour (no picture, nothing see-through, no glow: _finish) go into ONE
+## mesh for each finish, with each colour in the corners of its own pieces: the picture is the same, the calls far
+## fewer. They are kept apart by size as Parts.thin would have kept them (FAR_TIERS: what was not drawn from far away
+## still is not, and the smallest cast no shadow), and only within one node (a look that comes and goes keeps its own).
+## Every place's own copy of the old loop calls this now. --colores-sueltos: as before, to compare.
+static var merge_plain := not OS.get_cmdline_user_args().has("--colores-sueltos")
+const FAR_TIERS := [[0.3, 32.0], [0.7, 60.0], [1.6, 110.0], [4.0, 220.0]]      # (Parts.thin's: longest under x -> drawn to y m)
+static var _fin := {}                # material -> its finish, "" if it is not a plain colour (Parts.mat gives the same material for a colour)
+static var _fin_mats := {}           # finish -> the one material of the merged meshes: the same, white, the colour from the corners
+
+static var t_commit := 0                 # (µs spent in _commit_merged over the boot; printed with --obra-tiempos)
+static var n_commit_v := 0
+static var _timing_commit := OS.get_cmdline_user_args().has("--obra-tiempos")
+func _commit_merged(node: Node) -> void:
+	var t0 := Time.get_ticks_usec()
+	_commit_merged_do(node)
+	t_commit += Time.get_ticks_usec() - t0
+	if _timing_commit:
+		print("obra commit: %-28s %6d us  (all %6d ms, %d corners merged)" % [String(node.name).left(28), Time.get_ticks_usec() - t0, t_commit / 1000, n_commit_v])
+
+func _commit_merged_do(node: Node) -> void:
+	var groups := {}                 # finish + size -> [[arrays, colour], ...]
 	for key in _tools:
-		var mi := MeshInstance3D.new()
 		var st: SurfaceTool = _tools[key]
 		if key is String and (key as String).begins_with("tiles"):
 			st.generate_tangents()
+		var m: Material = _material(key)
+		if merge_plain and key is int:
+			var fin := _finish(m)
+			if fin != "":
+				var arrs: Array = st.commit_to_arrays()
+				var vs = arrs[Mesh.ARRAY_VERTEX]
+				if vs is PackedVector3Array and (vs as PackedVector3Array).size() >= 3 and arrs[Mesh.ARRAY_INDEX] == null and arrs[Mesh.ARRAY_NORMAL] is PackedVector3Array:
+					var gk := "%s|%d" % [fin, _tier(vs)]
+					if not groups.has(gk):
+						groups[gk] = []
+					(groups[gk] as Array).append([arrs, (m as StandardMaterial3D).albedo_color, m])
+					continue
+		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		mi.material_override = _material(key)
-		add_child(mi)
+		mi.material_override = m
+		node.add_child(mi)
 	_tools.clear()
+	for gk in groups:
+		var list: Array = groups[gk]
+		var mi := MeshInstance3D.new()
+		if list.size() == 1:                     # (a colour alone in its finish: as it always was)
+			var one := ArrayMesh.new()
+			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, list[0][0])
+			mi.mesh = one
+			mi.material_override = list[0][2]
+			node.add_child(mi)
+			continue
+		var verts := PackedVector3Array()
+		var norms := PackedVector3Array()
+		var cols := PackedColorArray()
+		for e in list:
+			var vs: PackedVector3Array = e[0][Mesh.ARRAY_VERTEX]
+			verts.append_array(vs)
+			n_commit_v += vs.size()
+			norms.append_array(e[0][Mesh.ARRAY_NORMAL])
+			var part := PackedColorArray()        # (filled natively: a GDScript loop over every corner cost ~1 s of the load)
+			part.resize(vs.size())
+			part.fill(e[1])
+			cols.append_array(part)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = norms
+		arrays[Mesh.ARRAY_COLOR] = cols
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mi.mesh = mesh
+		var fin: String = String(gk).get_slice("|", 0)
+		if not _fin_mats.has(fin):
+			var mm := (list[0][2] as StandardMaterial3D).duplicate() as StandardMaterial3D
+			mm.albedo_color = Color.WHITE
+			mm.vertex_color_use_as_albedo = true
+			mm.vertex_color_is_srgb = true
+			_fin_mats[fin] = mm
+		mi.material_override = _fin_mats[fin]
+		var tier := int(String(gk).get_slice("|", 1))
+		if tier < FAR_TIERS.size() and not OS.get_cmdline_user_args().has("--todo"):
+			Parts._range(mi, FAR_TIERS[tier][1])
+			if tier <= 1:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(mi)
+
+## which of Parts.thin's sizes a mesh is (FAR_TIERS; past the last, drawn from any distance), from up to 64 of its corners
+static func _tier(vs: PackedVector3Array) -> int:
+	var lo: Vector3 = vs[0]
+	var hi: Vector3 = vs[0]
+	var step := maxi(1, vs.size() / 64)
+	for i in range(0, vs.size(), step):
+		lo = lo.min(vs[i])
+		hi = hi.max(vs[i])
+	var size := hi - lo
+	var longest := maxf(size.x, maxf(size.y, size.z))
+	for t in range(FAR_TIERS.size()):
+		if longest < FAR_TIERS[t][0]:
+			return t
+	return FAR_TIERS.size()
+
+## a plain colour's finish: every setting of the material but its colour, or "" if it is not one (a picture, something
+## see-through, a glow, a second pass, colours of its own)
+static func _finish(m) -> String:
+	if not (m is StandardMaterial3D):
+		return ""
+	var id: int = (m as Object).get_instance_id()
+	if _fin.has(id):
+		return _fin[id]
+	var sm := m as StandardMaterial3D
+	var out := ""
+	if sm.albedo_color.a >= 0.999 and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not sm.emission_enabled 			and not sm.vertex_color_use_as_albedo and sm.next_pass == null:
+		var bits := PackedStringArray()
+		var plain := true
+		for p in sm.get_property_list():
+			if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE):
+				continue
+			var nm: String = p["name"]
+			if nm == "albedo_color" or nm.begins_with("resource_") or nm == "script":
+				continue
+			var v = sm.get(nm)
+			if v is Object:
+				plain = false                    # (a picture of some kind)
+				break
+			bits.append("%s=%s" % [nm, v])
+		if plain:
+			out = ";".join(bits).md5_text()
+	_fin[id] = out
+	return out
 
 ## (26 Nov 2026, the loading: no lists made on the way. The normal given once holds for the three corners.)
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, uvs = null) -> void:

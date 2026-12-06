@@ -355,12 +355,7 @@ func _grille() -> void:
 func _commit_to(list: Array) -> void:
 	var node := Node3D.new()
 	add_child(node)
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 	list.append(node)
 
 ## its inside, a set apart (the user: "e interiores"): in by the green arrow before the way in, while it is open

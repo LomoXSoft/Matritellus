@@ -242,14 +242,7 @@ func build(world) -> void:
 		_yard(fine)
 		_back(fine)
 		_pavement(fine)
-		for key in _tools:
-			var mi := MeshInstance3D.new()
-			var tool: SurfaceTool = _tools[key]
-			if key is String and (key as String).begins_with("tiles"):
-				tool.generate_tangents()
-			mi.mesh = tool.commit()
-			mi.material_override = _material(key)
-			_into.add_child(mi)
+		_commit_merged(_into)
 		_tools = {}
 		_grow()
 		if fine:
@@ -892,12 +885,7 @@ func _door_states() -> void:
 			lamp.shadow_enabled = false
 			node.add_child(lamp)
 			_door_open = node
-		for key in _tools:
-			var mi := MeshInstance3D.new()
-			mi.mesh = (_tools[key] as SurfaceTool).commit()
-			mi.material_override = _material(key)
-			node.add_child(mi)
-		_tools = {}
+		_commit_merged(node)
 
 # ---------------- the coloured slats, the sign, the lamps, the hoarding on the roof ----------------
 func _slats(fine: bool) -> void:

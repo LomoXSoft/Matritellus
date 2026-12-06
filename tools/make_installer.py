@@ -39,6 +39,8 @@ def assemble():
     if os.path.isdir(GAME):
         shutil.rmtree(GAME)
     os.makedirs(GAME)
+    import caches_envio, pathlib                         # (the ground and the dry plants made, inside the package: envio.gd)
+    caches_envio.make(pathlib.Path(ROOT) / 'godot', False)
     run([GODOT_CONSOLE, '--headless', '--path', os.path.join(ROOT, 'godot'), '--export-pack', 'Windows Desktop', os.path.join(GAME, 'Matritellus.pck')])
     shutil.copy2(TEMPLATE if os.path.exists(TEMPLATE) else GODOT, os.path.join(GAME, 'Matritellus.exe'))
     shutil.copy2(os.path.join(ROOT, 'godot', 'icon.ico'), os.path.join(GAME, 'Matritellus.ico'))

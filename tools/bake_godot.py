@@ -390,6 +390,20 @@ for r in roads:
         r.pop('ow', None)
         _closed += 1
 print('the fairground: %d roads closed to traffic' % _closed)
+# Dirt tracks the map's source has not got, added last of all so that no street or point of the map before them moves
+# (missions, races and aceras_suelos keep indices; Sistemas, 6 December 2026): each from a point the map already has
+# (within a metre), then free points. The user, 6 December 2026: "añade caminos de tierra donde veas que faltan"
+# (Texturas, from the orthophoto PNOA and Street View 2024):
+#  - along the foot of the field east of the Camino de las Sierras, between the wheat and the almonds, from the Camino
+#    past the south end of the industrial naves.
+LATE_TRACKS = [{'from': (-457.2, 391.2), 'pts': [(-440.0, 393.8), (-420.0, 398.4), (-400.0, 403.0), (-382.0, 408.6), (-365.0, 415.5), (-345.0, 423.0)]}]
+for e in LATE_TRACKS:
+    run = [_node_near(*e['from'])]
+    for q in e['pts']:
+        npts.append(q); run.append(len(npts) - 1)
+    if 'to' in e: run.append(_node_near(*e['to']))
+    roads.append({'w': WIDTH['track'], 'k': KIND['track'], 'h': 'track', 'n': '', 'p': run})
+print('dirt tracks added by hand: %d, %.0f m' % (len(LATE_TRACKS), sum(math.dist(npts[a], npts[b]) for r in roads[len(roads) - len(LATE_TRACKS):] for a, b in zip(r['p'], r['p'][1:]))))
 ferial_park = Polygon([(176, 476), (156, 530), (210, 549), (230, 496)]).buffer(1.0)      # the park north of it, by the Paseo del Cristo: the map plants no trees there (ferial.gd plants its own)
 def poly_of(w): return [proj(onodes[i]['lat'], onodes[i]['lon']) for i in w['nodes']]
 
@@ -1700,6 +1714,7 @@ for w in ways:
 
 # ====================== land use + trees ======================
 areas, trees = [], []   # area kinds: 0 park 1 pitch 2 vineyard 3 orchard 4 farmland 5 water; tree kinds: 0 round 1 olive 2 cypress
+_old_dice = []          # the olives of the old 11 m grid: still thrown (and shuffled) so the dice of everything after come out as before
 def tree_ok(x, z, road_margin):
     if plaza_keeps_clear(x, z) or coop_keeps_clear(x, z, 4.0): return False
     d, r = road_dist(x, z)
@@ -1725,11 +1740,38 @@ for w in ways:
             z = z0
             while z < z1:
                 px, pz = x + random.uniform(-2.5, 2.5), z + random.uniform(-2.5, 2.5)
-                if g.contains(Point(px, pz)) and tree_ok(px, pz, 3): trees.append([r1(px), r1(pz), 0 if k == 0 else 1])
+                if g.contains(Point(px, pz)) and tree_ok(px, pz, 3): (trees if k == 0 else _old_dice).append([r1(px), r1(pz), 0 if k == 0 else 1])
                 z += step
             x += step
-olives = [t for t in trees if t[2] == 1]; others = [t for t in trees if t[2] != 1]
-random.shuffle(olives); trees = others + olives[:2600]
+random.shuffle(_old_dice)
+# The olives stand on each grove's own planting grid, read off the aerial photo (tools/campo/rejillas.py ->
+# godot/data/campo.json: o + i*b1 + j*b2 in metres). The user, 6 Dec 2026: «Los olivares y las viñas tienen las
+# plantaciones en cuadrículas ... perfectamente perpendiculares y paralelas, entre un terreno y otro solo cambia la
+# inclinación de esta cuadrícula». Every orchard (k 3), and the vineyards the photo shows are olives (k 2, "olivo").
+# Each olive carries its plot's fruit (0/1) as a fourth number: world.gd hangs olives on those (campo.gd's olive_fruit).
+# No dice are thrown here: the random stream after this point is the one it always was.
+_campo = json.load(open(os.path.join(HERE, '..', 'godot', 'data', 'campo.json'), encoding='utf-8'))['parcelas']
+_by_k = {2: [], 3: []}
+for _ai, _a in enumerate(areas):
+    if _a['k'] in _by_k: _by_k[_a['k']].append(_ai)
+_grid_olives = []
+for _pc in _campo:
+    if _pc['planta'] != 'olivo': continue
+    _a = areas[_by_k[_pc['k']][_pc['i']]]
+    _ring = [(_a['p'][q], _a['p'][q + 1]) for q in range(0, len(_a['p']), 2)]
+    g = Polygon(_ring).buffer(0)
+    assert g.buffer(1.0).contains(Point(*_pc['c'])), ('campo.json does not fit the map', _pc['k'], _pc['i'])
+    (ox, oz), (ax, az), (bx, bz) = _pc['o'], _pc['b1'], _pc['b2']
+    det = ax * bz - az * bx
+    ij = [(((px - ox) * bz - (pz - oz) * bx) / det, ((pz - oz) * ax - (px - ox) * az) / det) for px, pz in _ring]
+    i0, i1 = math.floor(min(u for u, _ in ij)), math.ceil(max(u for u, _ in ij))
+    j0, j1 = math.floor(min(v for _, v in ij)), math.ceil(max(v for _, v in ij))
+    for i in range(i0, i1 + 1):
+        for j in range(j0, j1 + 1):
+            px, pz = ox + i * ax + j * bx, oz + i * az + j * bz
+            if g.contains(Point(px, pz)) and tree_ok(px, pz, 3): _grid_olives.append([r1(px), r1(pz), 1, int(_pc['fruto'])])
+print('olives on their groves\' grids: %d (the old 11 m grid had %d, of which 2600 were kept)' % (len(_grid_olives), len(_old_dice)))
+trees = trees + _grid_olives
 for _ in range(2500):   # a few street trees where a street is wide enough to have them
     x, z = random.uniform(-1000, 1000), random.uniform(-1100, 1300)
     d, r = road_dist(x, z)

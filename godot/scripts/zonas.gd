@@ -517,6 +517,7 @@ func _scrub(z: Dictionary) -> void:
 	mat.roughness = 1.0
 	var holder := Node3D.new()
 	holder.name = "zona_%s_matas" % z["id"]
+	holder.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # (Optimización, 6 Dec 2026: each MultiMeshInstance3D under interpolation costs ~0.1 ms to enter the tree, ~1.2 ms on phones; the scrub never moves)
 	add_child(holder)
 	for key in bufs:
 		var kk: Vector3i = key

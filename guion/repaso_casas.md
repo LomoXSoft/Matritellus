@@ -2169,3 +2169,68 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** la pared gris del almacén viejo de la Travesía del Santo; la tapia crema, la planta beige del portón seccional y la tapia encalada de Juan XXIII; la casa salmón y de ladrillo de Sevilla; la casa rosa de la esquina del Cristo con Sevilla, con su costado.
 - **Sigue sin hacer:** la pintada de la pared de al lado del almacén; el costado de `cri_23` hacia la Paz.
+
+## Restos a 483–497 m, los jardines de las Viñas y su esquina con el Camino de las Sierras (5/12, APROBADO 5/12)
+
+- **Hecho:** la cochera del 53, la casa blanca de la esquina de Mirasierra, la tapia larga de la Calle Nueva, la tapia beige y los portones del Arroyuelo Medio, la tapia salmón y el almacén gris de la Paz con sus trozos que faltaban; las vallas, cocheras, césped, árboles y matas de los jardines de las Viñas; la esquina con el seto que dobla, los costados con sus huecos y los árboles redondos.
+- **Sigue sin hacer:** la cuneta del arroyuelo junto a la carretera, con sus puentecillos (siguiente lote); la valla de Mirasierra por su fachada; el alero de uralita de `paz_b007`; la albardilla gris de `nue_b205`.
+
+## La cuneta del Camino de las Sierras, de la esquina de las Viñas al final del camino (5/12, APROBADO 5/12)
+
+- **Hecho:** la cuneta de hormigón junto a los jardines de la esquina y de Mirasierra, con la explanada del garaje rojo sobre el tubo y sus barandillas rojas; y al sur de Mirasierra, por todo el lado oeste del camino, metida en tubo con barandilla en cada calle que la cruza.
+- **Sigue sin hacer:** las naves y cobertizos junto al camino que no trae el Catastro, con sus losas de entrada (siguiente lote); la valla de malla con cipreses del final; el porche de la nave del campo; la cuneta es poco honda y queda tras la cinta de acera.
+
+## Las naves del Camino de las Sierras, entre Mirasierra y el Extrarradio Valdezarza (5/12, APROBADO 5/12)
+
+- **Hecho:** la tapia de bloque gris con pilares y remate de ladrillo y sus portones verde, oscuro y gris; el cobertizo del ventanuco con tejado de uralita; una losa de hormigón sobre la cuneta ante cada portón; tierra hasta la calzada, sin acera.
+- **Sigue sin hacer:** las juntas verticales del bloque; el alero de uralita sobre el portón verde.
+
+## Al sur del Extrarradio Valdezarza: la nave, el campo, el camino de grava, las naves rojas y el mural (5/12, APROBADO 5/12)
+
+- **Hecho:** la nave del Camino de las Sierras (bloque crema, puerta roja en marco de ladrillo, uralita) en su sitio de la ortofoto; delante la jardinera, la explanada y el bordillo; el campo con malla, portón de tubo, cipreses y seto; el camino de grava con su malla; por la calle de al lado la tapia de paneles con pie azul y pilastras, el portón marrón, las naves bajo chapa roja, el bloque alto, la nave de las placas, las dos de atrás, la cancela de malla y la tapia del mural con un unicornio nuestro (sin las letras de la pared real) y una pintada.
+- **Sigue sin hacer:** la tapia al oeste del mural hasta la Calle de las Terradas, con su portón oscuro; la marquesina sobre el portón marrón; los dos piñones del tejado real de la nave; los cipreses salen más anchos que los reales.
+
+## Al oeste del mural hasta la Calle de las Terradas, y el cierre por detrás de los patios (5/12, APROBADO 5/12)
+
+- **Hecho:** la tapia del mural más larga; la plancha de chapa ondulada y el portón de malla oxidada; la tapia beige con postes oxidados y portón gris con barrotes; la tapia baja blanca y la caseta de la puerta granate; detrás, la nave blanca, la de ladrillo y la tapia oeste del patio; el fondo de los patios cerrado con malla, la malla entre las dos fincas y 28 árboles (los grandes del patio, chopos, la fila de la linde, frutales).
+- **Sigue sin hacer:** la calle hormigonada al oeste de las Terradas; los postes y pinchos por encima de las tapias; las filas tupidas de árboles de los bordes del patio; el tipo de valla del fondo es una suposición.
+
+## La fila de 1995 del lado norte de la calle 450, enfrente de las naves rojas (5/12, APROBADO 5/12)
+
+- **Hecho:** las cuatro casas adosadas, genéricas hasta ahora: la gris del portón seccional blanco, la blanca de los balaustres, la de los arcos con el toldo negro y la del final con el portón verde, más adelantada.
+- **Sigue sin hacer:** los patios de delante; el costado este de la última y las dos casas de detrás; el lado sur de la casa de la esquina oeste.
+
+## La cara de la manzana 37889 al Camino de las Sierras (5/12, APROBADO 5/12)
+
+- **Hecho:** las tapias de los jardines a lo largo del Camino (valla verde sobre pie melocotón, tapia blanca con portón gris de cochera, tramo sobre piedra, valla sobre pie rojo) y la del jardín por la calle de las naves; las dos casas de detrás, genéricas hasta ahora; el costado este de la casa del portón verde; cuatro pinos y un árbol pequeño en la orilla.
+- **Sigue sin hacer:** los jardines salen más hondos que los reales; el anexo blanco de techo plano; la fachada al Camino de la casa de la esquina con la Valdezarza.
+
+## Las dos caras: la casa de la esquina oeste y la de la esquina con la Valdezarza (5/12, APROBADO 5/12)
+
+- **Hecho:** la cara sur de la casa de la esquina oeste a la calle de las naves (arco con persiana, puerta doble, ventanal en arco y galería acristalada, sin piñón) y la cara al Camino de la casa de la esquina con la Valdezarza (tres arcos abajo, ventana en arco y arco grande acristalado arriba, sin piñón).
+- **Sigue sin hacer:** el panel ocre bajo el cristal del arco grande; la valla del jardín delantero hacia la Valdezarza; el toldo recogido de la ventana baja.
+
+## Costados a otra calle de cinco casas de Valdehierro y Valdespino (5/12, APROBADO 5/12)
+
+- **Hecho:** los costados de las dos casas de la esquina de la Valdezarza, el de la casa de la esquina con la calle de las naves y los de las dos casas de la esquina con Mirasierra, con sus galerías, arcos, toldos y cocheras, y el tejado vertiendo a esa calle.
+- **Sigue sin hacer:** los patios y tapias de delante (el muro de bloque gris, las vallas rojas); la planta alta retranqueada con terraza de la casa de Mirasierra.
+
+## Costados de dos casas de la Reina Sofía y Jesús y María (5/12, APROBADO 5/12)
+
+- **Hecho:** el costado de la casa de tres plantas a la Reina Sofía (rejas y puerta de reja abajo, cuatro ventanas por planta arriba) y la tapia larga por Jesús y María, ciega salvo dos rejas.
+- **Sigue sin hacer:** el bloque de pisos de la Calle de las Viñas con la Reina Sofía pasa a Pretil, a petición del usuario; la tapia baja con barandillas verdes del Camino de Consuegra.
+
+## Olivares y viñas en cuadrícula, con fruto (6/12, BIEN DE MOMENTO)
+
+- **Hecho:** cada olivar y cada viña con la cuadrícula de su foto aérea (su paso y su inclinación); cepas con racimos verdes y olivos con aceitunas negras en todas las parcelas; rayas del suelo de la viña bajo las hileras.
+- **Sigue sin hacer:** verlo en el juego (el usuario); quizás el tipo de suelo de cada parcela.
+
+## Las naves industriales del sur del Camino de las Sierras y su camino de tierra (6/12, APROBADO)
+
+- **Hecho:** la nave blanca larga y las naves de chapa gris entre postes sobre zócalo blanco, con tejado de uralita; la tienda de ferretería y maquinaria en su cara a la calle; un camino de tierra por el pie del campo al sur de las naves.
+- **Sigue sin hacer:** el resto de la finca industrial (3988002, 003, 004, 014, 4089030); el pretil del puente y las casillas del campo (tanda C); las naves del arroyo (tanda D–E).
+
+## Piñones a otra calle en las esquinas (6/12, pendiente)
+
+- **Hecho:** nueve esquinas con alero a la otra calle llevan faldón en vez del piñón (las de costado más largo, cotejadas con Street View), y la casa de granito y ladrillo de las Terradas muestra sus dos huecos con balcón en el costado. Desde la calle apenas se nota.
+- **Sigue sin hacer:** el resto de esquinas con piñón a otra calle (unas 370), apuntadas como tarea pendiente por el usuario; el color del ladrillo de la casa de las Terradas.

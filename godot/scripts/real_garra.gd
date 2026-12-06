@@ -218,12 +218,7 @@ func build(world, hd: Dictionary) -> void:
 	add_child(_out)
 	_toldo(true)
 	home()
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		_out.add_child(mi)
-	_tools.clear()
+	_commit_merged(_out)
 	# what stops you: the whole house (the map's wall round the block runs along its front, so the recess is looked
 	# into and not walked into)
 	for part in Geometry2D.decompose_polygon_in_convex(PackedVector2Array(outline)):

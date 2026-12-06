@@ -683,12 +683,7 @@ func open_at(day: int, hour: float) -> bool:
 
 ## what has been built since the last commit becomes meshes under `node`: a part that can be shown and hidden
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## The two faces of the shop front. Shut: its second door leaf shut and, before both, the shutter of grey slats down
 ## over the whole front, two posters stuck on it askew, and the awning rolled up. Open: that leaf swung in, the awning

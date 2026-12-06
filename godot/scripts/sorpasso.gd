@@ -263,12 +263,7 @@ func _tree() -> void:
 
 # ---------------- open and shut ----------------
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 func _chair(at: Vector3, turn: float, col: int) -> void:
 	var keep := _xf

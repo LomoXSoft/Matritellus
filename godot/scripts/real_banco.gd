@@ -203,12 +203,7 @@ func build(world, hd: Dictionary) -> void:
 		sy += 0.09
 	box(DOOR0 - 0.03, 0.0, sz + 0.02, DOOR1 - DOOR0 + 0.06, 0.05, 0.02, 0x5c5e62)
 	home()
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		_shut.add_child(mi)
-	_tools.clear()
+	_commit_merged(_shut)
 	for part in Geometry2D.decompose_polygon_in_convex(PackedVector2Array(ring)):
 		var pts: Array = []
 		for q: Vector2 in part:

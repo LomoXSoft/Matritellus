@@ -987,12 +987,7 @@ func _build_shut() -> void:
 	var gy_shut := _g(C1, T1, 10.0)
 	_persiana(Rect2(13.5 + 0.012, gy_shut + 0.05, 1.0 - 0.024, 2.03), -DEEP + 0.19)
 	home()
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		_shut.add_child(mi)
-	_tools.clear()
+	_commit_merged(_shut)
 	set_open(open_at(0, 12.0))
 
 ## a roller shutter down over r of the wall being built, its face at z

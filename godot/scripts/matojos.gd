@@ -43,6 +43,10 @@ static func start(w) -> Node3D:
 	var m = load("res://scripts/matojos.gd").new()
 	m.name = "Matojos"
 	m.world = w
+	# They never move: with the project's physics interpolation on, each of the ~6000 squares cost ~0.1 ms to add on
+	# Vulkan (Forward+/Mobile; not on GL Compatibility), 0.6 s on a computer and 7 s on a phone (6 Dec 2026). Off here,
+	# for every square under this node; what is drawn is the same.
+	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	w.add_child(m)
 	return m
 
@@ -497,11 +501,14 @@ const HAND_MATAS := [
 	# the gardens of the Calle de las Viñas and their corner on the Camino de las Sierras (the user, 5 Dec 2026: «pondría algún
 	# árbol y arbusto (donde los hubiese)», Street View 2024): an oleander, a shrub, roses, the bushes at the corner trees' feet
 	[-435.9, 222.4, 2.2], [-436.9, 222.2, 2.0], [-436.8, 223.2, 1.8], [-408.9, 238.1, 1.5], [-401.3, 241.5, 0.8], [-402.3, 240.9, 0.8], [-403.2, 240.5, 0.7], [-388.2, 263.6, 1.1], [-386.0, 259.8, 1.2], [-382.7, 254.0, 1.2], [-387.2, 261.7, 0.6], [-396.3, 279.2, 1.4],
+	# the green hedge behind the mesh of the field on the Camino de las Sierras south of the nave (Street View 2024)
+	[-500.02, 440.96, 2.30], [-499.68, 439.92, 2.55], [-498.85, 439.22, 2.80], [-498.51, 438.18, 2.42], [-497.67, 437.47, 2.67], [-497.34, 436.43, 2.30], [-496.50, 435.73, 2.55], [-496.17, 434.69, 2.80], [-495.33, 433.99, 2.42], [-494.99, 432.95, 2.67], [-494.16, 432.25, 2.30], [-493.82, 431.21, 2.55], [-492.99, 430.50, 2.80], [-492.65, 429.46, 2.42], [-491.81, 428.76, 2.67], [-491.48, 427.72, 2.30], [-490.64, 427.02, 2.55], [-490.30, 425.98, 2.80], [-489.47, 425.28, 2.42], [-489.13, 424.24, 2.67], [-488.30, 423.53, 2.30], [-487.96, 422.49, 2.55], [-487.12, 421.79, 2.80], [-486.79, 420.75, 2.42], [-485.95, 420.05, 2.67], [-485.62, 419.01, 2.30], [-484.78, 418.31, 2.55], [-484.44, 417.27, 2.80], [-483.61, 416.56, 2.42], [-480.09, 411.34, 2.67], [-479.75, 410.30, 2.30], [-478.92, 409.59, 2.55], [-478.58, 408.56, 2.80], [-477.75, 407.85, 2.42], [-477.41, 406.81, 2.67], [-476.57, 406.11, 2.30], [-476.24, 405.07, 2.55], [-475.40, 404.37, 2.80], [-475.07, 403.33, 2.42], [-474.23, 402.62, 2.67], [-473.89, 401.59, 2.30], [-473.06, 400.88, 2.55], [-472.72, 399.84, 2.80], [-471.89, 399.14, 2.42], [-471.55, 398.10, 2.67], [-470.71, 397.40, 2.30], [-470.38, 396.36, 2.55], [-469.54, 395.66, 2.80], [-469.20, 394.62, 2.42], [-468.37, 393.91, 2.67], [-468.03, 392.87, 2.30], [-467.20, 392.17, 2.55], [-466.86, 391.13, 2.80],
 ]
 ## Trees put in by hand: [x, z, kind, size, turn] (kinds as in world.gd: 1 the olive). A small olive in Monjas 22's yard
 ## (the user, 2 Dec 2026: «un pequeño árbol»; casas.gd _mon_22n)
 const HAND_TREES := [[-438.0, -29.0, 1, 0.6, 0.8],
-	[-434.9, 224.1, 3, 0.45, 0.3], [-438.3, 222.8, 2, 1.25, 1.1], [-388.7, 263.6, 0, 0.8, 0.5], [-386.5, 259.7, 0, 0.8, 2.0], [-383.3, 254.0, 0, 0.85, 4.1], [-396.1, 277.7, 0, 0.8, 1.3]]      # (the Viñas, 5 Dec 2026: a fan palm as a bare trunk under a small crown -- kind 3 --, a cedar, the corner's round trees)
+	[-434.9, 224.1, 3, 0.45, 0.3], [-438.3, 222.8, 2, 1.25, 1.1], [-388.7, 263.6, 0, 0.8, 0.5], [-386.5, 259.7, 0, 0.8, 2.0], [-383.3, 254.0, 0, 0.85, 4.1], [-396.1, 277.7, 0, 0.8, 1.3],
+	[-505.32, 448.48, 2, 0.80, 0.0], [-502.64, 444.50, 2, 0.90, 0.0], [-501.05, 442.13, 2, 0.95, 0.0], [-499.07, 439.19, 2, 1.10, 0.0], [-497.84, 437.36, 2, 1.00, 0.0], [-496.05, 434.71, 2, 1.20, 0.0], [-493.15, 430.39, 2, 1.15, 0.0], [-490.14, 425.91, 2, 1.20, 0.0], [-487.18, 421.51, 2, 1.15, 0.0], [-484.28, 417.20, 2, 1.20, 0.0], [-479.70, 410.40, 2, 1.05, 0.0], [-476.18, 405.17, 2, 1.15, 0.0], [-473.06, 400.52, 2, 1.10, 0.0], [-469.76, 395.63, 2, 1.20, 0.0], [-468.14, 393.22, 2, 0.85, 0.0], [-460.94, 381.38, 0, 0.9, 0.7], [-458.29, 375.71, 0, 0.95, 2.9], [-452.02, 362.26, 0, 0.95, 4.4], [-575.38, 323.39, 0, 1.30, 0.4], [-572.43, 327.77, 0, 1.10, 2.2], [-577.08, 317.62, 0, 1.00, 4.0], [-561.48, 309.20, 2, 1.15, 0.0], [-563.45, 309.12, 2, 1.20, 0.0], [-565.33, 309.07, 2, 1.25, 0.0], [-566.85, 302.72, 0, 0.80, 1.1], [-534.56, 321.53, 0, 0.85, 0.0], [-537.69, 327.79, 0, 0.90, 1.3], [-540.82, 334.06, 0, 0.85, 2.6], [-543.95, 340.32, 0, 0.90, 3.9], [-547.08, 346.58, 0, 0.85, 5.2], [-527.46, 323.41, 0, 0.80, 0.9], [-526.56, 328.32, 0, 0.70, 3.3], [-527.90, 342.19, 0, 0.55, 0.0], [-522.53, 344.87, 0, 0.60, 0.7], [-517.17, 347.55, 0, 0.65, 1.4], [-511.80, 350.23, 0, 0.55, 2.1], [-506.44, 352.91, 0, 0.60, 2.8], [-501.07, 355.59, 0, 0.65, 3.5], [-495.71, 358.27, 0, 0.55, 4.2], [-527.67, 348.45, 0, 0.60, 0.0], [-522.31, 351.13, 0, 0.65, 0.7], [-516.94, 353.81, 0, 0.55, 1.4], [-511.58, 356.49, 0, 0.60, 2.1], [-506.21, 359.17, 0, 0.65, 2.8], [-500.85, 361.85, 0, 0.55, 3.5], [-495.48, 364.53, 0, 0.60, 4.2], [-440.57, 346.14, 3, 0.80, 0.3], [-434.83, 337.35, 3, 0.90, 1.7], [-429.64, 329.39, 3, 0.85, 3.1], [-425.27, 322.69, 3, 0.80, 4.4], [-427.12, 326.26, 0, 0.55, 0.8]]      # (the stone pines on the Camino de las Sierras' verge by block 37889, 5 Dec 2026: kind 3) (the yards west of the Camino de las Sierras' naves, 5 Dec 2026) (the cypresses of the field and the nave's round trees on the Camino de las Sierras, 5 Dec 2026: kind 2) (the Viñas, 5 Dec 2026: a fan palm as a bare trunk under a small crown -- kind 3 --, a cedar, the corner's round trees)
 func _plant(kept: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var bufs := {}              # Vector3i(square x, square z, kind) -> the MultiMesh buffer: 12 floats of transform, 4 of colour
 	var straw := [Color(1.0, 0.97, 0.9), Color(0.9, 0.84, 0.72), Color(0.82, 0.77, 0.7), Color(1.0, 0.9, 0.74)]
@@ -556,14 +563,20 @@ func _show(bufs: Dictionary) -> void:
 	mat.roughness = 1.0
 	count = 0
 	avenue_trees = 0
+	var timing := OS.get_cmdline_user_args().has("--timing")
+	var tw := [0, 0, 0, 0, 0]               # (--timing: usec in making the MultiMesh, its buffer, the node, add_child, the range)
+	var n := 0
 	for key in bufs:
 		var buf: PackedFloat32Array = bufs[key]
+		var u0 := Time.get_ticks_usec()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.mesh = meshes[key.z]
 		mm.instance_count = buf.size() / 16
+		var u1 := Time.get_ticks_usec()
 		mm.buffer = buf
+		var u2 := Time.get_ticks_usec()
 		if key.z == 3:
 			avenue_trees += mm.instance_count
 		else:
@@ -573,14 +586,22 @@ func _show(bufs: Dictionary) -> void:
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = Vector3((key.x + 0.5) * CELL, 0.0, (key.y + 0.5) * CELL)
+		var u3 := Time.get_ticks_usec()
 		add_child(mi)
+		var u4 := Time.get_ticks_usec()
 		Parts._range(mi, 220.0 if key.z == 3 else FAR)
+		if timing:
+			var u5 := Time.get_ticks_usec()
+			tw[0] += u1 - u0; tw[1] += u2 - u1; tw[2] += u3 - u2; tw[3] += u4 - u3; tw[4] += u5 - u4
+			n += 1
+			if n == bufs.size():
+				print("dry plants: %d squares shown: making %d ms, buffers %d, nodes %d, add_child %d, range %d" % [n, tw[0] / 1000, tw[1] / 1000, tw[2] / 1000, tw[3] / 1000, tw[4] / 1000])
 
 # ---------------- kept from one time to the next ----------------
 ## Worked out once and kept (as world.gd keeps the ground's sheets): again only when the map, the places built by
 ## hand or VERSION change; the self-test uses the same (where they grow is no test's business, and it saves seconds a run).
 const CACHE := "user://matojos.cache"
-const VERSION := 12         # (11, 12: the Viñas gardens, 5 Dec 2026; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
+const VERSION := 18         # (11, 12: the Viñas gardens, 13-17: the Camino de las Sierras, 5 Dec 2026, 18: its first dirt track by hand, 6 Dec; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
 
 func _key() -> String:
 	var sig := 0.0
@@ -589,10 +610,18 @@ func _key() -> String:
 		sig += r.position.x * 0.37 + r.position.y * 0.11 + r.size.x + r.size.y * 3.0
 	return "%d|%s|%d|%.1f" % [VERSION, FileAccess.get_md5("res://data/map.json"), _places.size(), sig]
 
+const Envio = preload("res://scripts/envio.gd")      # (the package may bring it made: envio.gd)
 func _load() -> Dictionary:
-	if not FileAccess.file_exists(CACHE):
+	var kept := _read()
+	if kept.is_empty() and Envio.fetch("matojos.cache"):
+		kept = _read()
+	return kept
+
+func _read() -> Dictionary:
+	var path := Envio.user_path("matojos.cache")
+	if not FileAccess.file_exists(path):
 		return {}
-	var f := FileAccess.open_compressed(CACHE, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return {}
 	var kept = f.get_var()
@@ -601,7 +630,7 @@ func _load() -> Dictionary:
 	return {}
 
 func _save(bufs: Dictionary) -> void:
-	var f := FileAccess.open_compressed(CACHE, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	var f := FileAccess.open_compressed(Envio.user_path("matojos.cache"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f != null:
 		f.store_var({"key": _key(), "bufs": bufs, "trees": trees})
 

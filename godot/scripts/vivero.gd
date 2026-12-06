@@ -582,12 +582,7 @@ func _states() -> void:
 
 ## what has been built since the last commit becomes meshes under `node`: a part that can be shown and hidden
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## its solids: the house round its outline. (The map's wall round the block runs along the front: the porch is seen
 ## through the gate and the lattice, not walked into; the way in is the arrow before the gate, into vivero_dentro.gd.)

@@ -229,12 +229,7 @@ func _aparte(label: String) -> Node3D:
 	var nd := Node3D.new()
 	nd.name = label
 	add_child(nd)
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		nd.add_child(mi)
-	_tools.clear()
+	_commit_merged(nd)
 	return nd
 
 ## whether it is open then (day: 0 Monday ... 6 Sunday). Hours of mine, for the user to confirm.

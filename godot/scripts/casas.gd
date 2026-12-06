@@ -334,10 +334,21 @@ func _tool(key):
 				um.roughness = 1.0
 				um.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m = um
+			elif name.begins_with("chapa_"):     # the same sheets painted a colour ("chapa <colour>": its grey is 0.72, so lifted back)
+				var cm := StandardMaterial3D.new()
+				var pc := Parts.col(name.substr(6).hex_to_int())
+				cm.albedo_color = Color(minf(pc.r / 0.72, 1.0), minf(pc.g / 0.72, 1.0), minf(pc.b / 0.72, 1.0))
+				cm.albedo_texture = _uralita_tex()
+				cm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				cm.roughness = 1.0
+				cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m = cm
 			elif name == "cesped":          # a garden's lawn (_cierre: the user, 5 Dec 2026, «algo más tipo césped»)
 				m = W._tmat(0x8cc45e, "grass", 3.0)
 			elif name == "solado":          # paving by a garden's fence, off the street (_cierre): not one of the pavements MapData reads back
 				m = W._tmat(0xdcd5c8, "pavement", 2.0)
+			elif name == "grava":           # a gravel lane (_cierre: the Camino de las Sierras, 5 Dec 2026)
+				m = W._tmat(0xc2b6a0, "earth", 1.5)
 			else:
 				m = Parts.mat(int(key))
 			if kept != null:
@@ -1015,8 +1026,12 @@ static func _word(s: String):
 ## same way (positions along that wall from its left end as you face it; its notices, signs, awnings and lean-tos go on it). Without them that wall
 ## gets a plain row of the house's own windows; a floor written "lado wall=..." with nothing else is a blank wall.
 ## A line "ciego" makes every side to another street a blank wall (the ones the "lado" lines do not reach too).
+## A line "tierra" lays no pavement before its walls: bare earth to the road, as on a country road with its ditch (the
+## yards of the Camino de las Sierras, the user, 5 Dec 2026).
 ## A line "uralita" lays the roof in grey corrugated fibre cement instead of tiles (naves, farms, stores: the user,
 ## 1 Dec 2026), with a plain grey edge for its eaves.
+## A line "chapa <colour>" lays it in corrugated sheet painted that colour (the red sheds of the Camino de las Sierras,
+## 5 Dec 2026), with an edge of the same colour.
 ## A line "faldon <" / "faldon >" / "faldon <>" hips the roof at its left / right / both ends (as you face the front):
 ## it falls to that side too, and the wall there stops straight at the eaves instead of rising to a gable. For a
 ## corner whose side shows no gable to the other street (the user, 30 Nov 2026, of the Fray Petronillo Cobo: the
@@ -1061,8 +1076,14 @@ static func _unpack(a: Array) -> Dictionary:
 		if line == "ciego":                     # every side to another street a blank wall (huts, sheds: Texturas, 23 Nov 2026)
 			spec["blind"] = true
 			continue
+		if line == "tierra":                    # no pavement before it: bare earth to the road (see the docs)
+			spec["tierra"] = true
+			continue
 		if line == "uralita":                   # a roof of corrugated fibre cement (Texturas, 1 Dec 2026)
 			spec["roof"] = "uralita"
+			continue
+		if line.begins_with("chapa ") and line.substr(6).strip_edges().is_valid_hex_number():    # a roof of painted sheet (5 Dec 2026)
+			spec["roof"] = "chapa_" + line.substr(6).strip_edges()
 			continue
 		if line == "=":
 			spec[into].append(spec[into][-1])
@@ -1710,9 +1731,10 @@ func _eaves(L: float, zf: float, kind: String) -> float:
 			box(-0.05, top - 0.12, zf, L + 0.1, 0.12, 0.16, "brick_red")
 			box(-0.1, top, zf + 0.1, L + 0.2, 0.1, 0.14, 0xb0603e)
 			return zf + 0.24
-	if _roof_key == "uralita":                   # the sheets' edge: no course of tiles, a thin grey lip (and its shadow on the wall)
-		box(-0.08, top - 0.05, zf, L + 0.16, 0.06, 0.12, 0x8a877e)
-		box(-0.1, top + 0.08, zf + 0.22, L + 0.2, 0.05, 0.08, 0xa8a59a)
+	if _roof_key == "uralita" or _roof_key.begins_with("chapa_"):     # the sheets' edge: no course of tiles, a thin lip (and its shadow on the wall)
+		var painted := _roof_key.substr(6).hex_to_int() if _roof_key != "uralita" else -1
+		box(-0.08, top - 0.05, zf, L + 0.16, 0.06, 0.12, 0x8a877e if painted < 0 else _dark(painted, 0.3))
+		box(-0.1, top + 0.08, zf + 0.22, L + 0.2, 0.05, 0.08, 0xa8a59a if painted < 0 else painted)
 		return zf + 0.3
 	box(-0.08, top - 0.05, zf, L + 0.16, 0.11, 0.2, 0xc9a07a)                     # a course of tiles on edge under the first row
 	box(-0.1, top + 0.06, zf + 0.18, L + 0.2, 0.09, 0.1, 0xb0603e)
@@ -1952,7 +1974,8 @@ func _from_spec(spec: Dictionary) -> void:
 	var L := length
 	var eaves := String(spec.get("eaves", "tiles"))
 	_flat_roof = eaves == "flat"
-	_roof_key = "uralita" if String(spec.get("roof", "")) == "uralita" else "tiles"
+	var roof_in := String(spec.get("roof", ""))
+	_roof_key = roof_in if (roof_in == "uralita" or roof_in.begins_with("chapa_")) else "tiles"
 	_gable = -1 if eaves == "pinon<" else (1 if eaves == "pinon>" else 0)
 	_rise = 0.22 * L if _gable != 0 else 0.0
 	_hip = int(spec.get("hip", 0)) if _gable == 0 else 0
@@ -1965,7 +1988,8 @@ func _from_spec(spec: Dictionary) -> void:
 	_hx0 += 0.0                                  # (a -0.0 made +0.0: the cache keeps only what differs from 0.0, and -0.0 does not)
 	_hx1 += 0.0
 	var zf := _facade(L, spec)
-	_acera(L)
+	if not spec.get("tierra", false):
+		_acera(L)
 	_ez = _eaves(L, zf, eaves)
 	_ey = top + 0.26
 	var tol: float = spec.get("tol", 0.6)
@@ -2029,7 +2053,7 @@ func _from_spec(spec: Dictionary) -> void:
 					spec.erase("flank")
 				elif bend or own != "":
 					spec["flank"] = keep
-				if own == "":                                 # (no street along a garden's wall: no pavement)
+				if own == "" and not spec.get("tierra", false):      # (no street along a garden's wall: no pavement)
 					_acera(ln)
 				if not _flat_roof:
 					box(-0.05, top - 0.05, 0.0, ln + 0.1, 0.11, 0.14, 0xc9a07a)
@@ -2206,8 +2230,13 @@ func _adosado(side: String) -> void:
 ## the pillars' (a colour or a masonry), "v" the hedge's, "vh" its height, "d" how deep a porch's roof goes in, "h" ivy
 ## grown in an arch over a gate, "sin0" / "sin1" no pillar at its start / end (where another fence's pillar turns the corner).
 ## Two kinds draw no fence but the ground (the user, 5 Dec 2026: «El suelo de los jardines lo cambiaría a algo más tipo
-## césped»): "cesped" the garden's lawn behind the fence, from "z" in to "d" in; "solado" paving in front of it out to "d",
-## kept off the street's own pavement.
+## césped»): "cesped" the garden's lawn behind the fence, from "z" in to "d" in; "solado" paving in front of it from "z" out
+## to "d", "y" over the ground, kept off the street's own pavement. And by the Camino de las Sierras: "cuneta" a concrete
+## ditch out in front ("o" its near edge, "w" its width, "f" its floor, "e0"/"e1" its ends: 1 a wall, 2 a culvert's
+## mouth, "auto" into a pipe under every street that crosses it, with a red railing over each mouth), "losa" a slab of
+## concrete over it from "za" to "zb" (the way in to a gate), "malla" a fence of galvanised wire mesh on posts ("h" its
+## height, "g" 1 a gate of tube in it), "murete" a plain concrete wall ("h", "t" its thickness: a planter's, a kerb), "grava" a lane's gravel laid
+## like "solado" (from "z" out to "d"), "baranda" a railing of red tubes from (from, "za") to (to, "zb"), along the fence or across it.
 func _cierre(p: Array) -> void:
 	var L: float = length
 	var posts := {}                     # x -> [height, what]
@@ -2216,8 +2245,23 @@ func _cierre(p: Array) -> void:
 		var x1: float = float(s[1])
 		var kind := String(s[2])
 		var o: Dictionary = s[3] if s.size() > 3 else {}
-		if kind == "cesped" or kind == "solado":
-			_suelo(x0, x1, kind, float(o.get("d", 5.0)), float(o.get("z", 0.3)))
+		if kind == "cesped" or kind == "solado" or kind == "grava":
+			_suelo(x0, x1, kind, o)
+			continue
+		if kind == "cuneta":
+			_cuneta(x0, x1, o)
+			continue
+		if kind == "losa":
+			_losa(x0, x1, float(o.get("za", -1.0)), float(o.get("zb", 2.0)))
+			continue
+		if kind == "baranda":
+			_baranda(x0, float(o.get("za", 0.0)), x1, float(o.get("zb", o.get("za", 0.0))), int(o.get("c", 0xb0302a)))
+			continue
+		if kind == "malla":
+			_malla(x0, x1, o)
+			continue
+		if kind == "murete":
+			box(x0, FOOT, -float(o.get("t", 0.25)), x1 - x0, float(o.get("h", 0.8)) - FOOT, float(o.get("t", 0.25)), int(o.get("c", 0xb9b3a7)))
 			continue
 		var w := x1 - x0
 		var iron: int = int(o.get("c", 0x6e2422))
@@ -2286,7 +2330,10 @@ func _cierre(p: Array) -> void:
 
 ## a garden's ground (_cierre): its lawn behind the fence ("cesped", from z0 in to deep in) or paving in front of it
 ## ("solado", out to deep, but never onto the street's own pavement: MapData.PAVEMENT_OUT), over the ground a metre at a time
-func _suelo(x0: float, x1: float, kind: String, deep: float, z0: float) -> void:
+func _suelo(x0: float, x1: float, kind: String, o: Dictionary) -> void:
+	var deep := float(o.get("d", 5.0))
+	var z0 := float(o.get("z", 0.3 if kind == "cesped" else 0.02))
+	var lift := float(o.get("y", 0.03))
 	var n := maxi(1, int(ceil((x1 - x0) / 1.0)))
 	for i in range(n):
 		var xa := x0 + (x1 - x0) * i / n
@@ -2294,12 +2341,122 @@ func _suelo(x0: float, x1: float, kind: String, deep: float, z0: float) -> void:
 		if kind == "cesped":
 			quad(_ground(xa, -z0, 0.08), _ground(xb, -z0, 0.08), _ground(xb, -deep, 0.08), _ground(xa, -deep, 0.08), kind, Vector3.UP)
 			continue
-		var da := minf(deep, MapData.road_edge_dist(_on_map(xa, 0.0)) - MapData.PAVEMENT_OUT / 2.0 - 0.05)
-		var db := minf(deep, MapData.road_edge_dist(_on_map(xb, 0.0)) - MapData.PAVEMENT_OUT / 2.0 - 0.05)
-		if da < 0.4 or db < 0.4:
+		var da := _hasta(xa, z0, deep)
+		var db := _hasta(xb, z0, deep)
+		if da < z0 + 0.4 or db < z0 + 0.4:
 			continue
-		quad(_ground(xa, 0.02, 0.03), _ground(xb, 0.02, 0.03), _ground(xb, db - 0.15, 0.03), _ground(xa, da - 0.15, 0.03), kind, Vector3.UP)
-		quad(_ground(xa, da - 0.15, 0.05), _ground(xb, db - 0.15, 0.05), _ground(xb, db, 0.05), _ground(xa, da, 0.05), 0xb9b4a8, Vector3.UP)      # its kerb
+		quad(_ground(xa, z0, lift), _ground(xb, z0, lift), _ground(xb, db - 0.15, lift), _ground(xa, da - 0.15, lift), kind, Vector3.UP)
+		quad(_ground(xa, da - 0.15, lift + 0.02), _ground(xb, db - 0.15, lift + 0.02), _ground(xb, db, lift + 0.02), _ground(xa, da, lift + 0.02), 0xb9b4a8, Vector3.UP)      # its kerb
+
+## how far out from the fence, at x, paving from z0 may go (to "deep" at most) before it meets the pavement of any street,
+## the one ahead or one at its side (a garden's side fence on the Camino de las Sierras has the Calle de las Viñas beside)
+func _hasta(x: float, z0: float, deep: float) -> float:
+	var keep := MapData.PAVEMENT_OUT / 2.0 - 0.03      # (a little under the street's pavement, which lies lower: no earth between)
+	var z := z0
+	for k in range(24):                 # (the distance to a street's edge never changes faster than one walks: step by it)
+		var step := MapData.road_edge_dist(_on_map(x, z)) - keep
+		if step < 0.02 or z >= deep:
+			break
+		z += step
+	return minf(z, deep)
+
+## A concrete ditch out in front of the fence, from x0 to x1 (_cierre "cuneta"): sloping sides from a concrete edge to a
+## narrow floor. The ground cannot be dug from here (the earth is one sheet, world.gd ROAD_Y under the ground, and the
+## houses have no bodies), so its floor lies just over the earth: some 0.2 m down, to be seen, not walked in.
+func _cuneta(x0: float, x1: float, o: Dictionary) -> void:
+	var z0 := float(o.get("o", 2.2))
+	var z1 := z0 + float(o.get("w", 1.3))
+	var f := float(o.get("f", -0.14))
+	var top := 0.04
+	var s0 := z0 + 0.12                 # where its sides start down...
+	var s1 := z1 - 0.12
+	var f0 := s0 + 0.22                 # ...and where they meet its floor
+	var f1 := s1 - 0.22
+	var n := maxi(1, int(ceil((x1 - x0) / 1.0)))
+	var auto := int(o.get("auto", 0)) != 0   # ("auto": it goes into a pipe wherever another street's pavement crosses it)
+	var keep := MapData.PAVEMENT_OUT / 2.0 + 0.05
+	var open: Array[bool] = []
+	for i in range(n):
+		var xm := x0 + (x1 - x0) * (i + 0.5) / n
+		open.append(not auto or (MapData.road_edge_dist(_on_map(xm, z0 - 0.3)) >= keep and MapData.road_edge_dist(_on_map(xm, z1)) >= keep))
+	for i in range(n):
+		if not open[i]:
+			continue
+		boxes += 5                              # (its pieces count as a house's for the self-test: a ditch's key has nothing else)
+		var xa := x0 + (x1 - x0) * i / n
+		var xb := x0 + (x1 - x0) * (i + 1) / n
+		quad(_ground(xa, f0, f), _ground(xb, f0, f), _ground(xb, f1, f), _ground(xa, f1, f), 0x8a867c, Vector3.UP)                 # its floor, stained by the water
+		quad(_ground(xa, s0, top), _ground(xb, s0, top), _ground(xb, f0, f), _ground(xa, f0, f), 0xb0aa9e, Vector3(0.0, 0.6, 0.8))     # the side by the fence
+		quad(_ground(xa, f1, f), _ground(xb, f1, f), _ground(xb, s1, top), _ground(xa, s1, top), 0xb0aa9e, Vector3(0.0, 0.6, -0.8))    # the side by the road
+		quad(_ground(xa, z0, top), _ground(xb, z0, top), _ground(xb, s0, top), _ground(xa, s0, top), 0xc8c2b4, Vector3.UP)          # its edges
+		quad(_ground(xa, s1, top), _ground(xb, s1, top), _ground(xb, z1, top), _ground(xa, z1, top), 0xc8c2b4, Vector3.UP)
+		for e in range(2):                      # its ends: the key's own, or where a street crosses it
+			var x := xa if e == 0 else xb
+			var nx := 1.0 if e == 0 else -1.0   # (facing into the ditch)
+			var k := 0
+			if e == 0 and i == 0:
+				k = int(o.get("e0", 0))
+			elif e == 1 and i == n - 1:
+				k = int(o.get("e1", 0))
+			elif not open[i - 1 if e == 0 else i + 1]:
+				k = 3
+			if k == 0:
+				continue
+			quad(_ground(x, s0, top), _ground(x, s1, top), _ground(x, f1, f), _ground(x, f0, f), 0xb0aa9e, Vector3(nx, 0.0, 0.0))
+			if k >= 2:                          # the mouth of the culvert it runs on in
+				var xm := x + nx * 0.01
+				quad(_ground(xm, f0 + 0.04, f + 0.01), _ground(xm, f1 - 0.04, f + 0.01), _ground(xm, f1 - 0.04, top - 0.03), _ground(xm, f0 + 0.04, top - 0.03), 0x2a2622, Vector3(nx, 0.0, 0.0))
+			if k == 3:                          # and over it, by the street, a red railing across
+				_baranda(x - nx * 0.1, z0 - 0.1, x - nx * 0.1, z1 + 0.1, 0xb0302a)
+
+## a fence of galvanised wire mesh from x0 to x1 (_cierre "malla"): posts at most 2.5 m apart, the mesh as fine wires
+## 30 cm apart up and 60 cm along (finer read as a white grid from the road); "g" 1 a gate of tube with its own frame (the fields of the Camino de las Sierras)
+func _malla(x0: float, x1: float, o: Dictionary) -> void:
+	var h := float(o.get("h", 1.6))
+	var w := x1 - x0
+	var gate := int(o.get("g", 0)) != 0
+	var c := 0x8f9497
+	var n := maxi(1, int(ceil(w / 2.5)))
+	for i in range(n + 1):
+		if gate and i > 0 and i < n:
+			continue
+		box(x0 + w * i / n - 0.025, FOOT, -0.06, 0.05, h + 0.05 - FOOT, 0.05, c)
+	if gate:
+		box(x0 + w / 2.0 - 0.02, 0.05, -0.05, 0.04, h - 0.05, 0.04, 0xb4b8ba)        # where its two leaves meet
+		for y in [0.08, h - 0.04]:
+			box(x0, y, -0.05, w, 0.04, 0.04, 0xb4b8ba)
+	for k in range(int(h / 0.3) + 1):
+		box(x0, 0.06 + k * 0.3, -0.04, w, 0.01, 0.01, 0x767b7d)
+	for i in range(1, int(w / 0.6)):
+		box(x0 + i * w / int(w / 0.6), 0.06, -0.04, 0.01, h - 0.08, 0.01, 0x767b7d)
+
+## a slab of concrete laid over the ditch from x0 to x1, from za to zb out (a gate's way in from the road): its top
+## follows the ground 8 cm over it, its edges go down to the earth
+func _losa(x0: float, x1: float, za: float, zb: float) -> void:
+	var c := 0x9f9a90
+	var top := 0.08
+	var down := -0.2
+	var n := maxi(1, int(ceil((zb - za) / 1.0)))
+	for i in range(n):
+		var a := za + (zb - za) * i / n
+		var b := za + (zb - za) * (i + 1) / n
+		quad(_ground(x0, a, top), _ground(x1, a, top), _ground(x1, b, top), _ground(x0, b, top), c, Vector3.UP)
+		quad(_ground(x0, a, down), _ground(x0, a, top), _ground(x0, b, top), _ground(x0, b, down), c, Vector3(-1.0, 0.0, 0.0))
+		quad(_ground(x1, a, top), _ground(x1, a, down), _ground(x1, b, down), _ground(x1, b, top), c, Vector3(1.0, 0.0, 0.0))
+	quad(_ground(x0, zb, down), _ground(x1, zb, down), _ground(x1, zb, top), _ground(x0, zb, top), 0x8c877e, Vector3(0.0, 0.0, 1.0))
+
+## a railing of red tubes on posts from (xa, za) to (xb, zb) in the frame, along the fence (za == zb) or across it (xa == xb)
+func _baranda(xa: float, za: float, xb: float, zb: float, c: int) -> void:
+	var L := Vector2(xb - xa, zb - za).length()
+	var n := maxi(1, int(ceil(L / 1.6)))
+	var g: float = _ground((xa + xb) / 2.0, (za + zb) / 2.0, 0.0).y
+	for i in range(n + 1):
+		box(lerpf(xa, xb, float(i) / n) - 0.025, g, lerpf(za, zb, float(i) / n) - 0.025, 0.05, 1.0, 0.05, c)
+	for h in [0.45, 0.9]:
+		if absf(xb - xa) >= absf(zb - za):
+			box(minf(xa, xb), g + h, za - 0.03, absf(xb - xa), 0.05, 0.06, c)
+		else:
+			box(xa - 0.03, g + h, minf(za, zb), 0.06, 0.05, absf(zb - za), c)
 
 ## an iron railing or gate along the front from x0 to x1: uprights every 12 cm between a bar at its foot and one on top
 func _verja(x0: float, x1: float, y: float, h: float, z: float, c: int) -> void:

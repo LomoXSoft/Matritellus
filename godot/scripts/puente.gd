@@ -546,12 +546,7 @@ func _build_works() -> void:
 	if kit != null:
 		kit.free()
 	home()
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		_works_node.add_child(mi)
-	_tools = {}
+	_commit_merged(_works_node)
 	_works_solids = Vector2i(first, _solids().get_child_count())
 	works = true
 

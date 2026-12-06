@@ -231,6 +231,12 @@ var _crowd_t := 0.0
 var _apart_t := 0
 var _npc_tick := 0
 var _doze_t := 0.0
+## (--timing) a line every 5 s while playing: where you are and the most 2D items drawn in one frame since the last line
+## (the Lite's crash on a phone, 6 Dec 2026: the GL 2D renderer starts a second buffer past 16384 items in a frame)
+var _beat_on: bool = OS.get_cmdline_user_args().has("--timing")
+var _beat_t := 5.0
+var _beat_max := 0
+var _beat_calls := 0
 var _map_tick := 0
 var tow                         # breakdowns and the tow truck (tow.gd)
 var folk                        # the neighbours you know and how far they trust you (folk.gd)
@@ -837,6 +843,9 @@ func apply_graphics() -> void:
 	var few: bool = int(d.get("gente", 1)) == 0  # (Muy baja: the neighbours a long way off hidden and moved in jumps sooner)
 	npc_hide_d2 = (120.0 if few else 185.0) ** 2
 	npc_far_d2 = (35.0 if few else 55.0) ** 2
+	if Settings.lite:                            # (Matritellus Lite: hidden inside its fog, and in jumps sooner still)
+		npc_hide_d2 = 100.0 ** 2
+		npc_far_d2 = 30.0 ** 2
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][int(d["aa"])]
 	var scale: float = Settings.SCALES[int(d["scale"])] / 100.0
@@ -883,6 +892,16 @@ func apply_graphics() -> void:
 		cam.far = 170.0                      # to hide where it stops
 		env.fog_density = 0.022
 		env.fog_sky_affect = 1.0
+	elif Settings.lite:                          # Matritellus Lite (settings.gd lite): the town drawn to 175 m, a fog from
+		cam.far = 175.0                          # 90 m that is whole at 170, and the hills away (beyond it all)
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_depth_begin = 90.0
+		env.fog_depth_end = 170.0
+		env.fog_depth_curve = 1.0
+		env.fog_density = 1.0
+		env.fog_sky_affect = 1.0
+		if sierras != null:
+			sierras.visible = false
 	var fx: float = [0.0, 0.4, 1.0][int(d["fx"])]
 	var near_k: float = Parts.LOD_NEAR if bool(d["lod"]) else 1.0
 	if draw != Parts.draw or fx != Parts.fx or near_k != Parts.detail:
@@ -919,7 +938,7 @@ func apply_graphics() -> void:
 		if OS.has_feature("mobile"):
 			lv = mini(lv, 1)
 		luz_fx.fog_base = env.fog_density
-		luz_fx.silent = bool(d.get("silent", false))
+		luz_fx.silent = bool(d.get("silent", false)) or Settings.lite      # (Lite: its depth fog kept as it is, as the Silent Hill's)
 		luz_fx._was_on = true                     # (the fog and the glow set afresh either way)
 		luz_fx.set_level(lv)
 		_apply_sky()
@@ -1535,6 +1554,7 @@ func _park_near(pos: Vector2, shift: float, kind: String, hex: int):
 	return c
 
 ## the standard kinds of anonymous neighbour: index into Loc "generic_names" -> voice profile
+const NEIGHBOURS_LITE := 48     # (Matritellus Lite: half of them; settings.gd lite)
 const NEIGHBOURS := 96          # anonymous neighbours in all; the ones out walking keep turning up wherever you are
 const NEIGHBOUR_VOICES := ["adult_m", "adult_m", "old_m", "old_f", "adult_m", "old_m", "adult_f", "adult_f", "old_f", "kid"]
 ## Weighted street mix (indices into NEIGHBOUR_VOICES, 24 slots dividing 96 evenly): 50 % elderly (25 % old_m, 25 % old_f),
@@ -2556,7 +2576,7 @@ func _setup_places_and_actors() -> void:
 
 	# anonymous neighbours, each with one of the standard voices and a look to match
 	var walk := MapData.segs.filter(func(s): return (s.road["h"] == "residential" or s.road["h"] == "tertiary") and (s.a + Vector2(50, 0)).length() < 850.0)
-	for i in range(NEIGHBOURS):
+	for i in range(NEIGHBOURS_LITE if Settings.lite else NEIGHBOURS):
 		var kind: int = NEIGHBOUR_MIX[i % NEIGHBOUR_MIX.size()]
 		var n = _add_npc("", _neighbour_look(NEIGHBOUR_VOICES[kind]), NEIGHBOUR_VOICES[kind], walk.pick_random().a, randf_range(-4.0, 4.0))
 		n.lines_key = "generic"
@@ -2768,8 +2788,11 @@ func _menu_page(id: String) -> Dictionary:
 				return {"text": Loc.t(label), "value": Loc.t("s_yes") if d[key] else Loc.t("s_no"), "size": 19, "left": Settings.toggle.bind(key), "right": Settings.toggle.bind(key)}
 			if not adv:
 				var now: int = Settings.preset()
-				items.append({"text": Loc.t("s_preset"), "value": (Loc.t("s_presets") as Array)[now] if now >= 0 else Loc.t("s_custom"), "size": 26,
-					"left": Settings.step_preset.bind(-1), "right": Settings.step_preset.bind(1)})
+				if Settings.lite:                  # (Matritellus Lite: Muy baja, always -- nothing to turn)
+					items.append({"text": Loc.t("s_preset"), "value": "Lite", "size": 26})
+				else:
+					items.append({"text": Loc.t("s_preset"), "value": (Loc.t("s_presets") as Array)[now] if now >= 0 else Loc.t("s_custom"), "size": 26,
+						"left": Settings.step_preset.bind(-1), "right": Settings.step_preset.bind(1)})
 				items.append(row.call("s_res", "%d × %d" % [res.x, res.y], "res", Settings.RESOLUTIONS.size()))
 				items.append(row.call("s_screen", pick.call("window", "s_windows"), "window", 3))
 				items.append(row.call("s_bright", "%d %%" % roundi(Settings.BRIGHT[int(d.get("bright", 6))] * 100.0), "bright", Settings.BRIGHT.size()))
@@ -2779,6 +2802,13 @@ func _menu_page(id: String) -> Dictionary:
 				items.append({"text": Loc.t("s_advanced"), "do": _goto.bind("graphics_adv")})
 				items.append({"text": Loc.t("m_back"), "do": _goto.bind("settings")})
 				return {"title": Loc.t("s_graphics").to_upper(), "items": items, "back": "settings", "foot": Loc.t("m_foot_set")}
+			if Settings.lite:                      # (Matritellus Lite: only what is not the graphics' own, which stay Muy baja)
+				items.append(flip.call("s_vsync", "vsync"))
+				items.append(row.call("s_fps", Loc.t("s_nolimit") if cap == 0 else str(cap), "fps", Settings.FPS_CAPS.size()))
+				items.append(row.call("s_fisica", pick.call("fisica", "s_fisica_v"), "fisica", 2))
+				items.append(flip.call("s_medidor", "medidor"))
+				items.append({"text": Loc.t("m_back"), "do": _goto.bind("graphics"), "size": 21})
+				return {"title": Loc.t("s_advanced").to_upper(), "items": items, "back": "graphics", "foot": Loc.t("m_foot_set")}
 			items.append(flip.call("s_vsync", "vsync"))
 			items.append(row.call("s_fps", Loc.t("s_nolimit") if cap == 0 else str(cap), "fps", Settings.FPS_CAPS.size()))
 			items.append(row.call("s_shadows", pick.call("shadows", "s_shadow_v"), "shadows", 4))
@@ -8160,9 +8190,12 @@ func _tick_game(delta: float) -> void:
 		var k := smoothstep(0.0, 1.0, _title_pan)       # glide in from high and far to the slow orbit
 		var c0: Vector2 = _title_center
 		var a := time * 0.12
-		var radius := lerpf(430.0, 120.0, k)
+		# (Matritellus Lite: much closer, inside its fog, which starts at 90 m -- the user, 5 Dec 2026: "se podría hacer
+		# más zoom? Que un poco feo ver tanta niebla nada más abrir el juego")
+		var radius := lerpf(170.0, 52.0, k) if Settings.lite else lerpf(430.0, 120.0, k)
 		var gy0: float = MapData.height(c0)
-		cam.position = Vector3(c0.x + sin(a) * radius, gy0 + lerpf(230.0, 55.0, k), c0.y + cos(a) * radius)
+		var up := lerpf(90.0, 24.0, k) if Settings.lite else lerpf(230.0, 55.0, k)
+		cam.position = Vector3(c0.x + sin(a) * radius, gy0 + up, c0.y + cos(a) * radius)
 		cam.look_at(Vector3(c0.x, gy0 + lerpf(30.0, 6.0, k), c0.y))
 		return
 	if phase == "flyover":
@@ -8790,6 +8823,18 @@ func _tick_game(delta: float) -> void:
 			mm.people = mapa_vistas.marks(map_view)
 		mm.queue_redraw()
 	_mark("hud and map")
+	if _beat_on and _booted:
+		var vp := get_viewport()
+		var items := vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_OBJECTS_IN_FRAME)
+		if items > _beat_max:
+			_beat_max = items
+			_beat_calls = vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		_beat_t -= dt
+		if _beat_t <= 0.0:
+			_beat_t = 5.0
+			print("latido: %.0f s, at (%.0f, %.0f), 2D items in a frame up to %d (%d draw calls), video %d MB, %d fps" % [Time.get_ticks_msec() / 1000.0, map_p.x, map_p.y,
+				_beat_max, _beat_calls, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576, Engine.get_frames_per_second()])
+			_beat_max = 0
 	_doze_t -= dt
 	if _doze_t <= 0.0:
 		_doze_t = 0.5

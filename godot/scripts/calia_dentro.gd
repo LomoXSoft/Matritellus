@@ -7,8 +7,8 @@ extends "res://scripts/optica_dentro.gd"
 ## one behind the counter: clerk_spot, probador_spot... (Dalia is Sistemas's to make, as Fátima is).
 ##
 ## The hidden saffron (the user, 5 Dec 2026: «Azafrán dentro»): not behind the eye chart as at the Corsa's, but on the
-## floor under the little round table where you try glasses on, by its foot, a little of its purple showing under the
-## top ("id": "calia").
+## floor between the little round table where you try glasses on and the wall, behind the table as you come in, a
+## little of its purple showing past its top ("id": "calia").
 
 const CALIA_AT := Vector2(-500.0, -1550.0)      # where the set is: 236 m from the nearest street, 308 m from the nearest
                                                 # tree of the map, 367 m from the nearest other set (the Vivero's)
@@ -22,4 +22,4 @@ func _init() -> void:
 
 ## (the eye room asks for it behind its chart: here it goes under the try-on table instead)
 func _saffron(_at: Vector3) -> void:
-	super(Vector3(-2.52, 0.0, 6.08))
+	super(Vector3(-2.86, 0.0, 6.32))

@@ -374,6 +374,27 @@ func _index_decks() -> void:
 				arr.append(i)
 				_deck_cells[key] = arr
 
+## whether a deck holds the spot (the same search as foot())
+func on_deck(p: Vector2) -> bool:
+	if decks.is_empty():
+		return false
+	if not is_same(decks, _deck_list) or decks.size() != _deck_n:
+		_index_decks()
+	var cell = _deck_cells.get(Vector2i(floori(p.x / DECK_CELL), floori(p.y / DECK_CELL)))
+	if cell == null:
+		return false
+	for i in (cell as PackedInt32Array):
+		var d: Dictionary = decks[i]
+		var rel: Vector2 = p - (d["o"] as Vector2)
+		if d.has("poly"):
+			if rel.length_squared() < float(d["r2"]) and Geometry2D.is_point_in_polygon(p, d["poly"]):
+				return true
+			continue
+		var ax: Vector2 = d["ax"]
+		if absf(rel.dot(ax)) < float(d["half"]) and absf(rel.dot(Vector2(-ax.y, ax.x))) < float(d["wide"]):
+			return true
+	return false
+
 func foot(p: Vector2) -> float:
 	var h := height(p)
 	if decks.is_empty():
@@ -742,6 +763,8 @@ func sunk(p: Vector2, plain := false) -> float:
 	var k := minf(1.0, minf(off, inside) / SUNK_RAMP)
 	if not plain:
 		if floors_off or not _floors_ok or _slab_v.is_empty() or floors.has(Vector2i(floori(p.x / FLOOR_CELL), floori(p.y / FLOOR_CELL))):
+			return 0.0
+		if on_deck(p):           # (a deck laid over the pavement's sheet -- Pretil's strip by the mural, 5 Dec 2026 --: foot() stands people on it)
 			return 0.0
 		k = minf(k, _slab_clear(p))
 	return -PAVEMENT_DOWN * k

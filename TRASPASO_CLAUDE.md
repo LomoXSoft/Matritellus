@@ -3940,7 +3940,55 @@ Para cambios del juego, seguir las normas de [PROJECT_STATE.md](PROJECT_STATE.md
 - Los balcones van en el marco del mapa (`_offset`, con inglete).
 - La marquesina de Cervantes vuela sobre la calzada porque la acera del mapa es estrecha.
 - Interior: `calia_dentro.gd` (hereda optica_dentro.gd, cuyas constantes son ahora vars), en (-500,-1550). Azafrán "calia" bajo la mesita del probador. Dalia en `dalia.gd`; Sistemas la engancha (frases en dalia_loc.txt de las notas compartidas).
-- Detalles en `referencias/teniente_infante/LEEME.md` §9. Pendiente del visto bueno.
+- Detalles en `referencias/teniente_infante/LEEME.md` §9. APROBADA el 5/12, con su azafrán.
+
+### Esquina de la farmacia del Teniente Infante, a mano (5/12, Claude · Pretil)
+
+- `godot/scripts/tinf_farmacia.gd` está sobre castilla_b007 (casas_calles.gd: ["obra"]). Gancho `_build_tinffarmacia` en world.gd (`world.tinf_farmacia`); prueba `tinffarmacia` en selftest.gd.
+- Las plantas se construyen sobre su propia línea, OUT (0,45 m) delante de la del mapa, con inglete en la esquina; la avenida va 12 mm más alta (KAV) para que nada coincida en un plano en la esquina.
+- Una sola tienda: `open_at(día, hora)` con golismeo() primero y `set_open(on)`, que cambia lit_node (cuartos iluminados, cruces encendidas) por shut_node (persianas, cruces apagadas).
+- El cartel solo dice «farmacia». Sin interior.
+- Detalles en `referencias/teniente_infante/LEEME.md` §10. APROBADA el 5/12, sin azafrán.
+
+### Muro del mural de la esquina del Teniente Infante, a mano (5/12, Claude · Pretil)
+
+- `godot/scripts/tinf_mural.gd`: sin casa del mapa (solar entre tinf_c18 y castilla_b038). Gancho `_build_tinfmural` en world.gd, tras la farmacia. Prueba `tinfmural`.
+- Dibujos: `tools/tinf_mural/mural.py` → `godot/assets/tinf_mural/` (ti, av, panel, flor, roto, senal). Figuras de vecinos posando: modo `mural-figuras` de selftest.gd (`_mural_escenas`), copiadas a `tools/tinf_mural/figuras/`. Tras cambiar un dibujo: `Godot --headless --path godot --import`.
+- El cartel vertical de las Jornadas apunta sus dos Label3D con `Pancarta.apunta()`: cambia con todas las pancartas.
+- Acera nueva (franja de 1 m, 5 cm sobre el asfalto, no sólida) desde tinf_c18 por el muro y el chaflán; portalón con la hoja sur entreabierta (sólidos por hoja) y azafrán escondido "mural" dentro del solar. APROBADO (Luis, 5/12).
+
+### Casa 18 del Teniente Infante, a mano (5/12, Claude · Pretil)
+
+- `godot/scripts/tinf_c18.gd` sobre la casa `tinf_c18` del mapa; `casas_calles.gd` la deja en ["obra"] (la línea vieja: notas compartidas, `tinf_c18_antes_de_pretil.md`). Gancho `_build_tinfc18` en world.gd.
+- Cortina de rayas en la puerta, escaparate de aluminio de tres paños, balcón de forja, cable y cajas de la luz, farola LED (solo brilla su panel de noche), tejado a cuatro aguas con bocas de teja (sin piñón inclinado, por la norma), lado de ladrillo visto al solar del mural.
+- Prueba `tinfc18`, zfight 0. APROBADA el 5/12 («Visto bueno y siguiente. Sin azafrán»): a cuatro aguas, sin azafrán.
+
+### Parque infantil de la Calle de las Viñas, a mano (5/12, Claude · Pretil)
+
+- `godot/scripts/vinas_parque.gd`, enfrente del MasAhorro: la zona de juegos del este, junto a la esquina con los Arcos (la de la foto de Luis). Gancho `_build_vinasparque` en world.gd. No hay casa del mapa ni rehorneado.
+- Va sobre el césped del mapa (área k=0). Los suelos son decks por faceta del relieve. Tala 2 árboles del mapa dentro del recinto.
+- Añade la tapia del patio y la nave de detrás (no estaban en el mapa), al norte del césped, entre x 89,6 y 118.
+- Prueba `vinasparque`, zfight 0. Notas en `referencias/vinas_parque/LEEME.md`. APROBADO el 5/12, sin azafrán; Luis pide niños (horario de los parques) y la zona del oeste.
+
+- 5/12, después del visto bueno: zona del oeste (tapia baja con mural nuestro delante de arcos_52, caucho, columpio, cúpula, estructura grande con tobogán de tubo, parterre, palmeras, cipreses, bancos, farolas; suelo recortado de la calzada de las Viñas) y 10 niños (5 por zona, horario de plaza.gd, meta "crio", sonido). Prueba 15/15, zfight 0. APROBADO 5/12 («Visto bueno»), sin azafrán. Detalles en referencias/vinas_parque/LEEME.md.
+
+### Casa 20 del Teniente Infante, a mano (5/12, Claude · Pretil)
+
+- `godot/scripts/tinf_c20.gd` sobre la casa `tinf_c20` del mapa; `casas_calles.gd` la deja en ["obra"] (la línea vieja: notas compartidas, `tinf_c20_antes_de_pretil.md`). Gancho `_build_tinfc20` en world.gd, tras la casa 18.
+- El anillo se corta en el escalón (8,05 m desde la punta este): el ala baja (alero 4,5) y la casa (alero 6,3), cada una con sus muros y sólidos. Los huecos están en una tabla de constantes al principio del script.
+- Portón negro claveteado, poste fijo con prohibido aparcar, flecha al oeste y espejo, recercos y líneas gris verdosas, farola LED, tejado a cuatro aguas.
+- Prueba `tinfc20` 11/11, zfight 0. APROBADA el 5/12 («Visto bueno»), sin azafrán.
+
+### Bloque de pisos de las Viñas con el Requejo (vin_x2), a mano (6/12, Claude · Pretil)
+
+- Texturas lo pasó con la frase de Luis sobre vin_17: «Visto bueno a todo menos al bloque de pisos, creo que es bastante complejo y debería tratarlo Pretil».
+- `godot/scripts/vin_x2.gd` sobre la casa `vin_x2` del mapa; `casas_calles.gd` la deja en ["obra"] (la línea vieja: notas compartidas, `vin_x2_antes_de_pretil.md`). Gancho `_build_vinx2` en world.gd, tras el parque infantil.
+- La línea de muros es la del Catastro: el anillo del mapa al sur es la fachada y los volados (0,7 m) salen fuera; las tablas de módulos (S_MODS, W_MODS, SE_MODS, E_MODS, CS_MODS, CW_MODS) dicen qué va en cada tramo (volado, plano, portal, patio).
+- Escalonado en cuatro tramos (Luis, 6/12: «Escalona. Sin azafrán»; el real tiene un solo alero, pero el relieve del juego es x2,5): norte del Requejo +0,6 m, esquina 0, centro de las Viñas −0,9, extremo este −1,8. Cortes por juntas de módulos, de fachada a patio (constantes KN, K1, K2; `floor_at(q)`). `face()` y `home()` están redefinidas para ponerse en el suelo del tramo (`_off`); `_prism` y `portal_feet` lo suman a mano.
+- Los portales tienen el umbral en el suelo de su tramo y una escalinata entre muretes que sale de la fachada hasta la línea de los patios (4, 4, 7 y 7 tabicas). Cada escalón del tejado lo cierra una tira de ladrillo de alero a alero (`_escalon`).
+- Patios entre la fachada y la calle, con hondo por tramo según la acera que queda (mínimo 0,8 m de acera; junto a la rotonda SE, estrechos o ninguno, y la puerta de cristal pasa a ventana con reja). Sólidos y `keep_walk_clear` en cada patio.
+- Tejado: envolvente inferior de faldones (dos bandas convexas de la L partidas por la limatesa y la limahoya, el anexo norte aparte), `roof_at(q)` para las pruebas. Ladrillo `brick_wall_003` teñido beige (1.1, 1.36, 1.6), comprobado con Street View.
+- Prueba `vinx2` 14/14 (suelo 0,31 a 1,64 m sobre la calle), zfight 0. APROBADO el 6/12 («Visto bueno, sin azafrán»). Luis para aquí de momento; después, tinf_c22 y la esquina del Salvador.
 
 ### Calles de la Parra, del Descanso y de la Pastora: 26 casas (22/11, Claude · Texturas)
 
@@ -6100,6 +6148,122 @@ Luis: «Oculta la agenda en este modo. Y crea una nueva cinemática introductori
   - Dos horneados más (mapa 1bd34c1a); fuera de `fpc_*` lo mismo de antes. Pruebas: casas OK por grupos; `cache_casas_check.py` OK a la tercera (la primera, -0,0 en `_hx0`; la segunda, `medidor.gd` de Sistemas a medio editar). Huellas: mallas 3404 / 1292686996, casas 3921 / 671988370.
 - Hojas `guion/fotos/tanda34/fpc_1..4`. APROBADA 30/11 («Visto bueno y siguiente»). Sin commit.
 - **ctol_22, su borde este (lo pidió el usuario a través de Pretil).** Mirado en el juego con siete vistas (`vistas=` de `run_tests.py`; fotos `godot/shots/vista_c22a..g.png`): por encima del garaje `ctol_20g` y junto al patio de `ctol20.gd` el costado sale de ladrillo, sin hueco. No hace falta medianera; Pretil, avisado.
+
+### Olivares y viñas en cuadrícula, con fruto (6/12, Claude · Texturas; BIEN DE MOMENTO 6/12)
+
+Usuario: «Así de momento bien. Luego veré in-game que aspecto tiene». Notas: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `campo_rejillas.md`).
+
+- `tools/campo/rejillas.py` → `godot/data/campo.json`: rejilla por parcela leída de la ortofoto IGN (FFT, reserva: rectángulo mínimo de la linde); `FIX` a mano tras repasar las 172; fruto=1 en todas («Todas con fruto»).
+- `godot/scripts/campo.gd`: olive_crown, olive_fruit (40 puntos medio hundidos, nada por debajo), vine_mesh(v, fruit); cepas solo en k2 «cepa», en o + i·b1 + j·b2; sin uvas en el móvil; fuera en Lite y gente==0.
+- Sistemas: olivos del horneado en la rejilla (13.010; los demás árboles, idénticos), MultiMesh de aceitunas, UV de viña por parcela, k2 olivo/nada de tierra.
+- Pendiente: que el usuario lo vea en el juego; «quizás el tipo de suelo» por parcela, apuntado.
+
+### Las naves industriales del sur del Camino de las Sierras (A–B) y el primer camino de tierra (6/12, Claude · Texturas; APROBADO 6/12 («Vin_20 visto bueno»))
+
+Aprobado por el usuario: «Vin_20 visto bueno» (hoja vin_20). Notas y script: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `ind.py`).
+
+- **`sie_ind`** (rc 3988013VJ5638N, una casa a mano con todas las partes de esa rc): frente gris con nave blanca hasta W 0.5175, nueve `parche ... k=chapa` entre postes; `uralita`, `faldon <>`, `ciego`, `tierra`; la tienda en `costado 0,-8.6` (shop y sign FERRETERÍA_Y_MAQUINARIA).
+- **Caminos de tierra a mano:** `LATE_TRACKS` en bake_godot.py, justo antes de `ferial_park = Polygon(`: cada entrada empieza en un nodo existente (`_node_near`) y añade nodos y la carretera AL FINAL (en EXTRA_WAYS movía índices). Primer camino: de (-457.2,391.2) a (-345,423).
+- matojos.gd VERSION 18, en godot/ y en dist/_android y dist/_android_lite.
+- Pruebas: mdiff limpio (carreteras 664→665, viejas iguales, nodos viejos idénticos); `casas solo=sie_ind` OK; caché OK (Sistemas: 4775 casas, huella 3480843250). Sin commit.
+
+### Costados de jym_b405 y jym_rs45; el bloque vin_x2 a Pretil (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Visto bueno a todo menos al bloque de pisos, creo que es bastante complejo y debería tratarlo Pretil» (hoja vin_17). Notas y script: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `lados2.py`).
+
+- **`jym_b405`:** dos líneas `lado` más una tercera para la segunda planta, y `faldon >`. **`jym_rs45`:** dos líneas `lado`, sin faldón.
+- **`vin_x2`:** mis líneas del testero oeste se quitaron y la spec vuelve a la aprobada. El bloque lo lleva Pretil, que tiene el aviso y las notas en `side-session-notes/.../bloque_vin_x2/LEEME.md`. No tocar `vin_x2`.
+- **Lección:** en una punta oblicua a la fachada, `faldon` no la cubre entera y se ve medio piñón.
+- **`lados_sin.py`:** ahora deja fuera las paredes que ya tienen su `costado` y las que no tienen calle delante.
+- Pruebas: `casas solo=` OK, también tras quitar lo de vin_x2. Caché OK (Sistemas, huella 1362137111; esa pasada aún llevaba vin_x2 cambiado). Sin commit.
+
+### Costados de cinco casas aprobadas: vald_9, vald_7, vald_22, valdespino_5, valdespino_3 (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Visto bueno y siguiente» (hoja vin_16). Notas y script: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `lados.py`).
+
+- **Cada casa:** dos líneas `lado` (su costado más largo a otra calle, desde su punta izquierda mirándolo) y `faldon` en la punta de la fachada que da a esa calle.
+- **Buscador:** `scratchpad/lados_sin.py x z [n]` lista, por distancia, las casas descritas cuyo costado a otra calle sale aún con la fila de ventanas de relleno.
+- **Medir en fotos oblicuas:** proyectar las dos esquinas del costado con la posición del pano (fov 90, f 512 px), desplazar para que una esquina visible caiga en su píxel y despejar t para cada hueco. Los panos fallan ±2 m; de cerca, cruzar dos fotos.
+- `vald_22`: su fachada aprobada repite la composición de este costado; quizá se describió desde aquí.
+- Pruebas: `casas solo=` OK; vistas `l_*`. Sin horneado, sin commit.
+
+### Las dos caras de vald_11 y vdz_s12 (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Visto bueno y siguiente» (hoja vin_15). Notas y script: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `caras.py`).
+
+- **`vald_11`:** dos líneas `lado` (su cara sur a la calle 450, la más larga a otra calle) y `faldon >`.
+- **`vdz_s12`:** dos líneas `lado` (su cara este al Camino) y `faldon <`. En la foto s2, la pared blanca grande es su fachada norte; la cara este es el trozo de la izquierda.
+- **Lección:** `parche` no se pinta en costados ni lados (`if not side` en casas.gd); el panel ocre bajo el arco acristalado queda fuera.
+- Pruebas: `casas solo=vald_11,vdz_s12` OK; caché OK (Sistemas: 4774 casas, huella 11359295, mallas 2829356233). Sin horneado, sin commit.
+
+### La cara de la manzana 37889 al Camino de las Sierras (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Visto bueno y siguiente» (hoja vin_14). Notas y script: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `este.py`).
+
+- **Vallas:** `sie_jard_e` y `sie_jard_s`, solo CIERRES (`valla`, `verja`, `muro`, `porton`, pie `stone`). La línea va a 4 m detrás de la de la cuneta `sie_c2`; las esquinas, en las líneas de fachada de `sie_fila4` y `vdz_s12` prolongadas.
+- **Casas:** `sie_este1`/`sie_este2` (rc 3788907/906, floors 2, h 6.2, `tierra`); `sie_fila4` con `costado 11.06,-3.4` (dos líneas, planta baja y alta).
+- **Árboles:** pinos tipo 3 a 0,8–0,9 (a más de 1,1 sus copas tapan las fachadas); matojos.gd VERSION 17 (Optimización, avisada).
+- **Lección:** una clave solo de CIERRES de 8,8 × 0,5 m queda bajo los 5 m² y el horneado la tira: `deep` 0,6.
+- Pruebas: mdiff limpio; veterinario, sorpasso y aceras True; `casas` OK; caché OK (Sistemas: 4774 casas, huella 3677903539). Sin commit.
+
+### La fila de 1995 del lado norte de la calle 450 (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «ViSto bueno y siguiente» (hoja vin_13). Notas y scripts: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `norte.py`, `norte2.py`).
+
+- **`sie_fila1..4`** (rc 3788911, 910, 909, 908; floors 2, h 6.2): frentes de los muros genéricos del horneado, de oeste a este (miran al sur). `sie_fila4` va 2,2 m adelantada, como en Street View.
+- Galerías metidas: `arc ... 0.05 2.5 sq=1 d=1.0 bal=iron|white bd=<puerta> c=b8b4ac` (del suelo al techo, fondo blanco en sombra); con el `c` por defecto el fondo sale marrón oscuro y parecen contraventanas.
+- Pruebas: mdiff limpio; veterinario, sorpasso y aceras True; `casas` OK; caché OK (Sistemas: 4770 casas, huella 875421595). Sin commit.
+
+### Al oeste del mural hasta la Calle de las Terradas, y el cierre por detrás de los patios (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Visto bueno y siguiente» (hojas vin_11 y vin_12). Notas y scripts: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `sur4.py`, `sur5.py`).
+
+- **Sin Catastro, por la calle 450** (mismo marco que `sur2.py`: «a» desde el extremo oeste de la tapia azul, fachadas a 5,85 m del eje): `sie_mural` alargada a −38,4, `sie_porton_o`, `sie_tapia_o`, `sie_tapia_b`, `sie_caseta`. Detrás, solo de la ortofoto: `sie_blanca`, `sie_ladrillo`, `sie_patio_w` (solo CIERRES, `muro`).
+- **Cierre por detrás** («cerrar por detrás las naves para que no queden abiertas»): `sie_fondo_e`, `sie_fondo_o` (CIERRES `malla` de 2 m en la línea de `sie_carril` prolongada: 46,8 m del eje en a −11,8, 49,4 m en a −80,8) y `sie_linde` (malla entre fincas en a −11,8). 28 árboles en `HAND_TREES` (matojos.gd VERSION 15; Optimización avisada, sus `_load`/`_read`/`_save` intactos).
+- La calle 450 del juego acaba en la Calle de las Terradas (a −61,8); más al oeste las tapias van con `tierra`. Alargar la calle es cosa del mapa de Sistemas.
+- Pruebas: mdiff limpio; veterinario, sorpasso y aceras True; `casas` OK; caché OK (Sistemas: 4766 casas, huella 2301928239; mallas 3978, 4050491471). Sin commit.
+
+### Al sur del Extrarradio Valdezarza: la nave, el campo, el camino de grava, las naves rojas y el mural (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Está bien. Visto bueno» (hojas vin_8, vin_9 y vin_10). Notas y scripts: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `sur.py`, `sur2.py`, `sur3.py`, `sur3b.py`, `sur3c.py`).
+
+- **`sie_nave`** (rc 3688601VJ5638N): el Catastro la pone 9,6 m al sureste; `"shift": [3.12, -7.11]` en calles.json la lleva a la ortofoto, 1,8 m más al sur para no pisar la acera de la calle 450 (que no se estrecha).
+- **Sin Catastro, por la calle 450** (fachadas a 5,85 m del eje; «a» en metros desde el extremo oeste de la tapia azul): `sie_rojo`, `sie_alto`, `sie_rojo_w`, `sie_solar`, `sie_gris`, `sie_rojo_t`, `sie_cancela` (solo CIERRES), `sie_mural`. Una clave de menos de 12 cajas no pasa la prueba de casas (`boxes < 12`): por eso `sie_rojo_o` se unió a `sie_rojo_w`, y las naves de atrás llevan puerta y ventanas.
+- **El mural:** el unicornio es un dibujo nuestro rasterizado a 6 cm y unido en rectángulos de un color que no se solapan (230 `parche`); las juntas de la tapia solo donde el dibujo deja pared. Las letras de la pared real son datos de contacto: ni en el juego ni en las hojas (la foto va tapada).
+- **`casas.gd`:** `_cierre` con `malla` (`"g":1` cancela, `"h"` alto), `murete` y `grava`; línea `chapa <hex>`: `_roof_key = "chapa_<hex>"`, material con `_uralita_tex()` y el color dividido por 0,72, borde de alero del mismo color. Sistemas, avisado.
+- Pruebas: horneados con mdiff limpio; veterinario, sorpasso y aceras True; `alinea` a paño; `casas` OK; caché OK (Sistemas: 4756 casas, huella 608208327; mallas 3976, 2718061966). Sin commit.
+
+### Las naves del Camino de las Sierras (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Visto bueno y al sur» (hoja vin_7). Notas y script: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `naves.py`).
+
+- **Claves rc None sin Catastro:** `sie_n1` (la tapia de los tres portones, 27 m, frente a 11,4 m del eje del camino, medido por la altura de la cámara de Street View y foco 512 px) y `sie_n0` (el cobertizo). La acera de Mirasierra del juego cae 2 m al sur de la real: el tramo norte va 3 m más corto.
+- **`casas.gd`:** `tierra` (sin `_acera()` en el frente ni en sus lados a calle; el nombre «acera» y el bordillo de 0,22 son contrato con MapData, no cambian); `losa` en `_cierre` (`_losa(x0, x1, za, zb)`, cara de arriba a +0,08 siguiendo el suelo); `boxes += 5` por metro abierto en `_cuneta`.
+- **Vistas:** el `fov` de las vistas es vertical; para casar con una foto de 90° horizontales en 1280×720, 59.
+- Pruebas: horneado con mdiff limpio; veterinario, sorpasso y aceras True; `casas` OK; caché OK (Sistemas: 4746 casas, huella 774923757; mallas 3975, 514605996; aceras-suelos 8/8 y 12/12; pies-casas con un fallo ajeno, pre_t3 0,06 m). Sin commit.
+
+### La cuneta del Camino de las Sierras (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Visto bueno y vamos con las naves del camino» (hoja vin_6; la vin_5 la había pedido él mismo: «faltaría los sumideros al lado de la carretera»). Notas y scripts: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `cuneta.py`, `cuneta2.py`).
+
+- **`casas.gd` `_cierre`:** `cuneta` (`o` borde, `w` ancho, `f` fondo, `e0`/`e1` 1 pared o 2 boca de tubo, `auto` corta por trozos de 1 m donde otra calle la cruza y pone boca y barandilla) y `baranda` (de (desde, `za`) a (hasta, `zb`)). `_suelo(x0, x1, kind, o)`: `solado` con `z` (desde) e `y` (altura); `_hasta()` avanza la losa hasta 3 cm bajo la cinta de acera de cualquier calle.
+- **Poco honda y solo visual:** la tierra es una lámina a ROAD_Y y casas.gd no hace cuerpos; Pretil avisa de que MapData.height no la ve (los pies quedan sobre el fondo).
+- **Claves:** `vin_cs2e` y `mir_b008e` (franja, cuneta, losas, explanada sobre el tubo, barandillas); `sie_c1..5` rc None por tramo recto de la carretera 95 del mapa (sin nombre), frente a 6,95 m del eje; `sie_c3` deep 0,6 (con menos de 5 m² el horneado la tira).
+- Pruebas: horneado con mdiff limpio; veterinario, sorpasso y aceras True; `casas` OK; caché OK de vin_5 y de vin_6 (Sistemas, 4744 casas, huella 3725566081). Sin commit.
+
+### Las Viñas: restos 483–497, sus jardines y la esquina con el Camino de las Sierras (5/12, Claude · Texturas; APROBADO 5/12)
+
+Aprobado por el usuario: «Así está bien. Visto bueno». Notas y scripts: `side-session-notes/.../restos_483`, `vinas_jardines`, `vinas_esquina` (cada uno con su `LEEME.md` y su `write.py`).
+
+- **Restos 483–497:** `vin_b002`, `mir_b008`, `nue_b205`, `arr_b012`, `paz_b701`, `paz_b007`; tras «Faltan trozos de fachadas aquí», `arr_t010`, `paz_t702`, `paz_t718` y una línea `lado` en `paz_b701`.
+- **Jardines:** `casas.gd` `_cierre(p)` y `_verja()`, despachados por `Short.CIERRES` (`casas_calles.gd`); cada tramo es `[desde, hasta, tipo, {opciones}]`. Claves rc None `vin_*c` en la línea de la parcela, a 6,17 m de las fachadas, y `vin_t049` (la cochera del 49).
+- **Esquina («La esquina es muy distinta»):**
+  - El horneado solo da fachada a paredes a menos de w/2 + 5 m de la calzada. Para las de un jardín, línea nueva `costado <x>,<z> <planta>` (`_costado()`), con un punto del centro de la pared en el marco de la casa y sin acera.
+  - Costados de `vin_cs2` (pared este, cuerpo trasero con portón rojo y balcón) y de `mir_b008`; `faldon <` en `vin_cs2`.
+  - Vallas `vin_cs2e` (con cancela y hiedra, opción `h`) y `mir_b008e` (lamas sobre `brick_orange`). `vin_cs2c` acaba a 0,8 m de la esquina, para que no se solapen.
+  - Tipos de suelo en `_cierre`: `cesped` (+0,08) y `solado` (fuera de la cinta de acera de la calle, MapData.PAVEMENT_OUT/2), con materiales propios en `_tool`.
+  - matojos.gd VERSION 12: cedro, palmera (tipo 3, no hay palmera), los árboles redondos de la esquina y matas.
+- Pruebas: horneados con mdiff limpio; veterinario, sorpasso y aceras True; `casas` OK; caché OK (Sistemas, 4739 casas, huella 506115959). Sin commit.
 
 ### Granada 27 por la Calle del Molino, a paño con la 29 (5/12, Claude · Texturas; APROBADO 5/12)
 

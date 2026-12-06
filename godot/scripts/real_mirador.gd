@@ -247,12 +247,7 @@ func _node(called: String) -> Node3D:
 
 ## what has been built since the last commit, into a node of its own (a look that comes and goes)
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 func _at(p: Vector2, q: Vector2) -> bool:
 	return p.distance_to(q) < 0.35

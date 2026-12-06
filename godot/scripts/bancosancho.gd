@@ -632,12 +632,7 @@ func _room(x0: float, x1: float, back: float, key) -> void:
 		x += 2.5
 
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## whether that shop is open on that day of the week (0 Monday ... 6 Sunday) at that hour (provisional hours)
 func open_at(shop: String, day: int, hour: float) -> bool:

@@ -582,12 +582,7 @@ func _states() -> void:
 
 ## what has been built since the last commit becomes meshes under `node`: a part that can be shown and hidden
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## its solids: the house behind the porch's screen, the front either side of the bay (the porch and the ramp are floors).
 ## The map's wall round the block (world.gd, MapData.outlines) runs along the front, so the porch is seen through the

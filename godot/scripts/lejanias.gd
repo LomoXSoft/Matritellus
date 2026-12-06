@@ -126,7 +126,7 @@ func tick(_dt: float) -> void:
 		return
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var here := false
-	if cam != null and G != null and G.zonas != null and not bool(Settings.data.get("silent", false)):
+	if cam != null and G != null and G.zonas != null and not bool(Settings.data.get("silent", false)) and not Settings.lite:      # (nor in Lite: its fog at 170 m)
 		var zz = G.zonas.zone_at(Vector2(cam.global_position.x, cam.global_position.z))
 		here = zz != null and String((zz as Dictionary)["id"]) == String(zone["id"])
 	if here != shown:

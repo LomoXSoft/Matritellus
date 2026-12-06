@@ -120,7 +120,13 @@ const TinfBarberiaS = preload("res://scripts/tinf_barberia.gd")
 const TinfCatorceS = preload("res://scripts/tinf_catorce.gd")
 const TinfSolarS = preload("res://scripts/tinf_solar.gd")
 const TinfDieciseisS = preload("res://scripts/tinf_dieciseis.gd")
+const TinfC18S = preload("res://scripts/tinf_c18.gd")
+const TinfC20S = preload("res://scripts/tinf_c20.gd")
 const TinfOpticaS = preload("res://scripts/tinf_optica.gd")
+const TinfFarmaciaS = preload("res://scripts/tinf_farmacia.gd")
+const TinfMuralS = preload("res://scripts/tinf_mural.gd")
+const VinasParqueS = preload("res://scripts/vinas_parque.gd")
+const VinX2S = preload("res://scripts/vin_x2.gd")
 const SalvAtrioS = preload("res://scripts/salv_atrio.gd")
 const ArcosPiedraS = preload("res://scripts/arcos_piedra.gd")
 const PancartaS = preload("res://scripts/pancarta.gd")
@@ -128,6 +134,7 @@ const Detalles = preload("res://scripts/detalles.gd")
 const Toro = preload("res://scripts/toro.gd")
 const Empedrado = preload("res://scripts/empedrado.gd")
 const Matojos = preload("res://scripts/matojos.gd")
+const Campo = preload("res://scripts/campo.gd")
 const Fachadas = preload("res://scripts/fachadas.gd")
 const CasasS = preload("res://scripts/casas.gd")
 const LotesS = preload("res://scripts/lotes.gd")
@@ -295,7 +302,13 @@ var tinf_barberia              # the barber's shop and its pole on house 15 of t
 var tinf_catorce               # house 14 of the Calle del Teniente Infante, the social club's casino, tinf_14 (tinf_catorce.gd)
 var tinf_solar                 # the walled plot of the Calle del Teniente Infante beside the casino (tinf_solar.gd)
 var tinf_dieciseis             # house 16 of the Calle del Teniente Infante, the long cream house with its gateway, tin_16 (tinf_dieciseis.gd)
+var tinf_c18                   # house 18 of the Calle del Teniente Infante, by the mural's plot, tinf_c18 (tinf_c18.gd)
+var tinf_c20                   # house 20 of the Calle del Teniente Infante, the long one with the black gate, tinf_c20 (tinf_c20.gd)
 var tinf_optica
+var tinf_farmacia
+var tinf_mural                 # the walled corner of the Teniente Infante and the avenue, painted (tinf_mural.gd)
+var vinas_parque               # the playground of the Calle de las Viñas, across from the MasAhorro (vinas_parque.gd)
+var vin_x2                     # the block of flats on the corner of the Viñas and the Requejo, vin_x2 (vin_x2.gd)
 var salv_cervantes             # the corner block of the Salvador and the Cervantes, south side, cervantes_2 (salv_cervantes.gd)
 var salv_atrio                 # the brick between the Calle del Salvador and the parish church, and its three stone posts (salv_atrio.gd)
 var arcos_piedra               # the old stone building of the Calle de los Arcos, arcos_133a + arcos_133b (arcos_piedra.gd)
@@ -328,7 +341,7 @@ func build() -> void:
 ## opens, so that the window goes on answering (and showing the studio's logo) instead of freezing until it is all up.
 func build_steps() -> Array:
 	return [["bodies", _build_begin], ["ground", _ground_timed], ["buildings", _buildings], ["houses", _houses], ["trees", _trees], ["windmill", _windmill],
-		["cooperative", _build_coop], ["plaza", _build_plaza], ["church", _build_church], ["health centre", _build_salud], ["the Petril", _build_petril], ["the old bullring", _build_toros], ["the nursery school", _build_calasanz], ["the pharmacy's row", _build_farmacia], ["the hermitage of the Caridad", _build_caridad], ["the convent of Santa Ana", _build_santaana], ["the old school", _build_colegio], ["the Tricornios' barracks", _build_cuartel], ["the people's university and the stationer's", _build_comunal], ["the Plazuela del Toledano", _build_toledano], ["Kebab Deluxe", _build_kebabdeluxe], ["the Tricornios' roundabout", _build_rotonda], ["the IES Valdeacero", _build_ies], ["the MasAhorro", _build_masahorro], ["the Noche", _build_noche], ["the bank and the copy shop", _build_bancosancho], ["the Merkocarry", _build_merkocarry], ["the post office", _build_correos], ["the fairground", _build_ferial],["the supermarket", _build_mercamona], ["the pizza house", _build_todopizza], ["the kebab house of Santa Ana", _build_teledurum], ["the grocer's at the point", _build_chinos], ["the pizzeria Toti", _build_toti], ["the corner house of the Salvador", _build_salvador2], ["the Casa Grande's block", _build_cultura], ["the hermitage of San Sebastián", _build_sebastian], ["the hermitage of San Cristóbal", _build_cristobal], ["the house of Matías Pérez", _build_matias], ["the house of the Camino de Toledo", _build_ctol20], ["the hermitage of the Cristo del Prado", _build_cristoprado], ["the old people's home of the Cristo", _build_residencia], ["the park of the Paseo del Cristo", _build_paseo], ["the Silo del Tío Anaranjao", _build_silo], ["the house you inherit", _build_casa_fuera], ["the oil mill", _build_almazara], ["the roast chicken shop", _build_asador], ["the Cafetería Rize", _build_rize], ["the dance hall of the old road", _build_cuevas], ["the Travesía del Clavel", _build_travesia], ["Seguros Sopiss", _build_sopiss], ["the dental clinic", _build_clinica], ["the white house of Santa Ana", _build_stana2], ["the house with the bay window", _build_mirador], ["the house north of the Salvador", _build_beige], ["the shop MaxiPrecio", _build_maxiprecio], ["the shop Tetoqa", _build_tetoqa], ["the shop Pisacastaña", _build_pisacastana], ["the optician Óptica Corsa", _build_optica], ["the signs at the north entrance", _build_entrada], ["the roundabout at the north entrance", _build_rotonda_norte], ["the cemetery", _build_cementerio], ["the Plaza de Jesús Requejo", _build_requejo], ["the crossroads' traffic lights", _build_cruce], ["the Colegio Público", _build_colegiopub], ["the Taller Lápiz and Dulces San Paquito", _build_lapiz], ["the Burger Pizzería Miguel Ángel", _build_miguelangel], ["the Vivero de Empresas", _build_vivero], ["the Polideportivo Municipal", _build_polideportivo], ["the football ground", _build_camponuevo], ["the bus station", _build_estacion], ["the veterinary clinic", _build_veterinario], ["the park behind the bus station", _build_estacion_parque], ["the bus station's roundabout", _build_rotonda_estacion], ["the pizzeria Los Sorpasso", _build_sorpasso], ["the water tower", _build_torre_agua], ["the bank's corner of the Calle Real", _build_real_banco], ["the way into the Calle Real", _build_real_entrada], ["the beer hall La Antigua Joya", _build_real_joya], ["the sweet shop's house of the Calle Real", _build_real_chuches], ["the bar of the Calle Real", _build_real_bar], ["the grey house of the Calle Real", _build_real_gris], ["the brick house of the Calle Real", _build_real_paso], ["the house of the glazed bays of the Calle Real", _build_real_mirador], ["the bank's corner of the Calle Real", _build_real_esquina], ["the white corner of the Calle Real", _build_real_parroquia], ["the crossing of the Calle Real with the Salvador", _build_real_cruce], ["the brick house of the Calle Real", _build_real_ladrillo], ["the drugstore Garra of the Calle Real", _build_real_garra], ["the tall house of the Calle Real", _build_real_porton], ["the corner house of the Calle Real with the Palma", _build_real_palma], ["the tobacconist's of the Calle de la Palma", _build_palma_estanco], ["the old ochre house of the Calle Real", _build_real_ocre], ["the brick house with the porch of the Calle Real", _build_real_grados], ["the long block of the Calle Real", _build_real_largo], ["the white house of the Calle Real", _build_real_blanca], ["the brick corner of the Salvador", _build_real_salvador], ["the big old house of the Calle Real", _build_real_casona], ["the yard walls of the Calle Real", _build_real_corral], ["the ochre house of the Calle Real", _build_real_marcos], ["the pastry shop of the Calle Real", _build_real_dany], ["the brick tower of the Calle Real", _build_real_torre], ["the old house of the Calle del Salvador", _build_salv_vieja], ["the walled plot of the Calle del Salvador", _build_salv_solar], ["houses 4 and 6 of the Calle del Salvador", _build_salv46], ["the corner house of the Calle del Salvador", _build_salv1], ["the Super Bazar's house of the Calle del Salvador", _build_salv11], ["house 13 of the Calle del Salvador", _build_salv13], ["house 15 of the Calle del Salvador", _build_salv15], ["house 17 of the Calle del Salvador", _build_salv17], ["house 19 of the Calle del Salvador", _build_salv19], ["house 21 of the Calle del Salvador", _build_salv21], ["the farmhouse block of the Salvador", _build_salvlabor], ["the corner block of the Salvador and the Cervantes", _build_salvcervantes], ["house 13 of the Teniente Infante", _build_tinftrece], ["house 14 of the Teniente Infante", _build_tinfcatorce], ["the walled plot of the Teniente Infante", _build_tinfsolar], ["the barber's shop of the Teniente Infante", _build_tinfbarberia], ["house 16 of the Teniente Infante", _build_tinfdieciseis], ["the optician's corner of the Teniente Infante", _build_tinfoptica], ["the brick by the parish church", _build_salvatrio], ["the old stone building of the Arcos", _build_arcospiedra], ["the fair banners", _build_pancartas], ["details", _build_details], ["dry plants", _build_matojos], ["bounds", _bounds]]
+		["cooperative", _build_coop], ["plaza", _build_plaza], ["church", _build_church], ["health centre", _build_salud], ["the Petril", _build_petril], ["the old bullring", _build_toros], ["the nursery school", _build_calasanz], ["the pharmacy's row", _build_farmacia], ["the hermitage of the Caridad", _build_caridad], ["the convent of Santa Ana", _build_santaana], ["the old school", _build_colegio], ["the Tricornios' barracks", _build_cuartel], ["the people's university and the stationer's", _build_comunal], ["the Plazuela del Toledano", _build_toledano], ["Kebab Deluxe", _build_kebabdeluxe], ["the Tricornios' roundabout", _build_rotonda], ["the IES Valdeacero", _build_ies], ["the MasAhorro", _build_masahorro], ["the Noche", _build_noche], ["the bank and the copy shop", _build_bancosancho], ["the Merkocarry", _build_merkocarry], ["the post office", _build_correos], ["the fairground", _build_ferial],["the supermarket", _build_mercamona], ["the pizza house", _build_todopizza], ["the kebab house of Santa Ana", _build_teledurum], ["the grocer's at the point", _build_chinos], ["the pizzeria Toti", _build_toti], ["the corner house of the Salvador", _build_salvador2], ["the Casa Grande's block", _build_cultura], ["the hermitage of San Sebastián", _build_sebastian], ["the hermitage of San Cristóbal", _build_cristobal], ["the house of Matías Pérez", _build_matias], ["the house of the Camino de Toledo", _build_ctol20], ["the hermitage of the Cristo del Prado", _build_cristoprado], ["the old people's home of the Cristo", _build_residencia], ["the park of the Paseo del Cristo", _build_paseo], ["the Silo del Tío Anaranjao", _build_silo], ["the house you inherit", _build_casa_fuera], ["the oil mill", _build_almazara], ["the roast chicken shop", _build_asador], ["the Cafetería Rize", _build_rize], ["the dance hall of the old road", _build_cuevas], ["the Travesía del Clavel", _build_travesia], ["Seguros Sopiss", _build_sopiss], ["the dental clinic", _build_clinica], ["the white house of Santa Ana", _build_stana2], ["the house with the bay window", _build_mirador], ["the house north of the Salvador", _build_beige], ["the shop MaxiPrecio", _build_maxiprecio], ["the shop Tetoqa", _build_tetoqa], ["the shop Pisacastaña", _build_pisacastana], ["the optician Óptica Corsa", _build_optica], ["the signs at the north entrance", _build_entrada], ["the roundabout at the north entrance", _build_rotonda_norte], ["the cemetery", _build_cementerio], ["the Plaza de Jesús Requejo", _build_requejo], ["the crossroads' traffic lights", _build_cruce], ["the Colegio Público", _build_colegiopub], ["the Taller Lápiz and Dulces San Paquito", _build_lapiz], ["the Burger Pizzería Miguel Ángel", _build_miguelangel], ["the Vivero de Empresas", _build_vivero], ["the Polideportivo Municipal", _build_polideportivo], ["the football ground", _build_camponuevo], ["the bus station", _build_estacion], ["the veterinary clinic", _build_veterinario], ["the park behind the bus station", _build_estacion_parque], ["the bus station's roundabout", _build_rotonda_estacion], ["the pizzeria Los Sorpasso", _build_sorpasso], ["the water tower", _build_torre_agua], ["the bank's corner of the Calle Real", _build_real_banco], ["the way into the Calle Real", _build_real_entrada], ["the beer hall La Antigua Joya", _build_real_joya], ["the sweet shop's house of the Calle Real", _build_real_chuches], ["the bar of the Calle Real", _build_real_bar], ["the grey house of the Calle Real", _build_real_gris], ["the brick house of the Calle Real", _build_real_paso], ["the house of the glazed bays of the Calle Real", _build_real_mirador], ["the bank's corner of the Calle Real", _build_real_esquina], ["the white corner of the Calle Real", _build_real_parroquia], ["the crossing of the Calle Real with the Salvador", _build_real_cruce], ["the brick house of the Calle Real", _build_real_ladrillo], ["the drugstore Garra of the Calle Real", _build_real_garra], ["the tall house of the Calle Real", _build_real_porton], ["the corner house of the Calle Real with the Palma", _build_real_palma], ["the tobacconist's of the Calle de la Palma", _build_palma_estanco], ["the old ochre house of the Calle Real", _build_real_ocre], ["the brick house with the porch of the Calle Real", _build_real_grados], ["the long block of the Calle Real", _build_real_largo], ["the white house of the Calle Real", _build_real_blanca], ["the brick corner of the Salvador", _build_real_salvador], ["the big old house of the Calle Real", _build_real_casona], ["the yard walls of the Calle Real", _build_real_corral], ["the ochre house of the Calle Real", _build_real_marcos], ["the pastry shop of the Calle Real", _build_real_dany], ["the brick tower of the Calle Real", _build_real_torre], ["the old house of the Calle del Salvador", _build_salv_vieja], ["the walled plot of the Calle del Salvador", _build_salv_solar], ["houses 4 and 6 of the Calle del Salvador", _build_salv46], ["the corner house of the Calle del Salvador", _build_salv1], ["the Super Bazar's house of the Calle del Salvador", _build_salv11], ["house 13 of the Calle del Salvador", _build_salv13], ["house 15 of the Calle del Salvador", _build_salv15], ["house 17 of the Calle del Salvador", _build_salv17], ["house 19 of the Calle del Salvador", _build_salv19], ["house 21 of the Calle del Salvador", _build_salv21], ["the farmhouse block of the Salvador", _build_salvlabor], ["the corner block of the Salvador and the Cervantes", _build_salvcervantes], ["house 13 of the Teniente Infante", _build_tinftrece], ["house 14 of the Teniente Infante", _build_tinfcatorce], ["the walled plot of the Teniente Infante", _build_tinfsolar], ["the barber's shop of the Teniente Infante", _build_tinfbarberia], ["house 16 of the Teniente Infante", _build_tinfdieciseis], ["the optician's corner of the Teniente Infante", _build_tinfoptica], ["the chemist's corner of the Teniente Infante", _build_tinffarmacia], ["the mural corner of the Teniente Infante", _build_tinfmural], ["house 18 of the Teniente Infante", _build_tinfc18], ["house 20 of the Teniente Infante", _build_tinfc20], ["the playground of the Calle de las Viñas", _build_vinasparque], ["the block of flats of the Viñas", _build_vinx2], ["the brick by the parish church", _build_salvatrio], ["the old stone building of the Arcos", _build_arcospiedra], ["the fair banners", _build_pancartas], ["details", _build_details], ["dry plants", _build_matojos], ["vines", _build_campo], ["bounds", _bounds]]
 
 func _build_begin() -> void:
 	audit = OS.get_cmdline_user_args().has("--selftest")
@@ -860,15 +873,47 @@ func _build_tinfoptica() -> void:
 			tinf_optica = TinfOpticaS.new()
 			tinf_optica.build(self, hd)
 
+func _build_tinffarmacia() -> void:
+	for hd in MapData.houses:        # (the corner block of the Teniente Infante with the Av. de Castilla-La Mancha, the chemist's: tinf_farmacia.gd, on castilla_b007)
+		if String(hd["id"]) == TinfFarmaciaS.HOUSE:
+			tinf_farmacia = TinfFarmaciaS.new()
+			tinf_farmacia.build(self, hd)
+
 func _build_tinfdieciseis() -> void:
 	for hd in MapData.houses:        # (house 16 of the Calle del Teniente Infante, the long cream house, south side: tinf_dieciseis.gd, on tin_16)
 		if String(hd["id"]) == TinfDieciseisS.HOUSE:
 			tinf_dieciseis = TinfDieciseisS.new()
 			tinf_dieciseis.build(self, hd)
 
+func _build_tinfc18() -> void:
+	for hd in MapData.houses:        # (house 18 of the Calle del Teniente Infante, by the mural's plot: tinf_c18.gd, on tinf_c18)
+		if String(hd["id"]) == TinfC18S.HOUSE:
+			tinf_c18 = TinfC18S.new()
+			tinf_c18.build(self, hd)
+
+func _build_tinfc20() -> void:
+	for hd in MapData.houses:        # (house 20 of the Calle del Teniente Infante, the long one with the black gate: tinf_c20.gd, on tinf_c20)
+		if String(hd["id"]) == TinfC20S.HOUSE:
+			tinf_c20 = TinfC20S.new()
+			tinf_c20.build(self, hd)
+
 func _build_tinfsolar() -> void:   # (the walled plot between the casino and the corner of the San Francisco: tinf_solar.gd, no house of the map)
 	tinf_solar = TinfSolarS.new()
 	tinf_solar.build(self)
+
+func _build_vinx2() -> void:
+	for hd in MapData.houses:        # (the block of flats on the corner of the Calle de las Viñas and the Requejo: vin_x2.gd, on vin_x2)
+		if String(hd["id"]) == VinX2S.HOUSE:
+			vin_x2 = VinX2S.new()
+			vin_x2.build(self, hd)
+
+func _build_vinasparque() -> void:   # (the playground across from the MasAhorro, on the map's lawn: vinas_parque.gd, no house of the map)
+	vinas_parque = VinasParqueS.new()
+	vinas_parque.build(self)
+
+func _build_tinfmural() -> void:   # (the painted wall round the yard at the corner of the Teniente Infante and the avenue: tinf_mural.gd, no house of the map)
+	tinf_mural = TinfMuralS.new()
+	tinf_mural.build(self)
 
 func _build_salvatrio() -> void:   # (the brick by the parish church and its three stone posts: salv_atrio.gd, after the farmhouse block, whose outline it follows)
 	salv_atrio = SalvAtrioS.new()
@@ -1096,6 +1141,13 @@ func _build_matojos() -> bool:
 		matojos = Matojos.start(self)
 	return matojos.step()
 
+## the vines on the vineyards (campo.gd, Texturas, 6 Dec 2026): only the node here; it builds the squares near the
+## camera in its own _process and drops the far ones (none on Lite nor on "Muy baja")
+var campo
+func _build_campo() -> void:
+	if campo == null and not OS.get_cmdline_user_args().has("--sin-campo"):     # (without them: to compare what they cost)
+		campo = Campo.start(self)
+
 func _build_details() -> void:
 	Detalles.add(self)              # the small things of each street, from the street photos
 	Toro.add(self)                  # the Osborne bull on the A-4, past the south edge (toro.gd)
@@ -1295,6 +1347,7 @@ func _flat(verts: PackedVector3Array, idx: PackedInt32Array, hex: int, y: float,
 # Cutting every street and field to the ground takes a few seconds, and the answer only changes when the map does: so
 # it is kept from one run to the next in user://ground.cache, under the fingerprint of the map it was made for.
 const CACHE := "user://ground.cache"
+const Envio = preload("res://scripts/envio.gd")      # (the package may bring it made: envio.gd)
 var _sheets: Array = []          # [how many indices went in, how many vertices, lift, vertices out, normals out] per sheet, in order
 var _sheet_i := 0
 var _sheets_new := false
@@ -1306,18 +1359,27 @@ func _load_sheets() -> void:
 	_sheets = []
 	_sheet_i = 0
 	_sheets_new = false
-	if audit or not FileAccess.file_exists(CACHE):            # (the self-test always measures the real thing)
+	if audit:            # (the self-test always measures the real thing)
 		return
-	var f := FileAccess.open_compressed(CACHE, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	_sheets = _read_sheets()
+	if _sheets.is_empty() and Envio.fetch("ground.cache"):
+		_sheets = _read_sheets()
+
+func _read_sheets() -> Array:
+	var path := Envio.user_path("ground.cache")
+	if not FileAccess.file_exists(path):
+		return []
+	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
-		return
+		return []
 	var kept = f.get_var()
 	if kept is Dictionary and kept.get("key", "") == _cache_key():
-		_sheets = kept.get("sheets", [])
+		return kept.get("sheets", [])
+	return []
 
 func _save_sheets() -> void:
 	if _sheets_new and not audit:
-		var f := FileAccess.open_compressed(CACHE, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		var f := FileAccess.open_compressed(Envio.user_path("ground.cache"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 		if f != null:
 			f.store_var({"key": _cache_key(), "sheets": _sheets})
 	_sheets.clear()
@@ -1483,19 +1545,33 @@ func _ground_list() -> Array:
 		["lane marks", _lane_marks], ["zebras", _zebras], ["cache saved", _save_sheets]])
 	return jobs
 
-## the fields of one kind (grass, park, vineyard, earth, furrows, water), in one sheet
+## the fields of one kind (grass, park, vineyard, earth, furrows, water), in one sheet. The vineyards campo.json knows
+## (tools/campo/rejillas.py) are drawn apart, each with its rows along its own planting grid (_vine_rows); the ones the
+## aerial photo shows are olive trees or bare ground go with the earth (kind 3).
 func _ground_areas(k: int) -> void:
 	var area_col := [0x9ccf6e, 0x74b98c, 0xb3bd62, 0xc99c66, 0xc39266, 0x6fc3e0]      # (bare and ploughed fields in the earth's browns since 21 Nov 2026)
 	if true:
 		var v := PackedVector3Array()
 		var idx := PackedInt32Array()
+		var plots := _vine_plots()
+		var rows := []                                 # [outline, plot] of each vineyard laid along its own grid
+		var i2 := -1
 		for a in MapData.areas:
-			if int(a["k"]) != k:
+			var ak := int(a["k"])
+			var e = null
+			if ak == 2:
+				i2 += 1
+				e = plots[i2]
+			if ak != k and not (k == 3 and e != null and str(e.get("planta", "cepa")) != "cepa"):
 				continue
 			var pts := PackedVector2Array()
 			var ap: Array = a["p"]
 			for i in range(0, ap.size(), 2):
 				pts.append(Vector2(ap[i], ap[i + 1]))
+			if k == 2 and e != null:
+				if str(e.get("planta", "cepa")) == "cepa":
+					rows.append([pts, e])
+				continue
 			var tri := Geometry2D.triangulate_polygon(pts)
 			var base := v.size()
 			for q in pts:
@@ -1504,7 +1580,86 @@ func _ground_areas(k: int) -> void:
 				idx.append(base + t)
 		var area_tex: String = ["grass", "grass", "rows", "tierra", "furrow", ""][k]
 		var tint: int = 0xffffff if k == 2 else area_col[k]            # the vineyard texture brings its own colours
-		_flat(v, idx, tint, ROAD_Y + (0.06 if (k < 2 or k == 5) else 0.03), null, area_tex, [3.0, 3.0, 7.0, 8.0, 5.0, 2.0][k])
+		_flat(v, idx, tint, ROAD_Y + (0.06 if (k < 2 or k == 5) else 0.03), null, area_tex, [3.0, 3.0, 21.0, 8.0, 5.0, 2.0][k])      # (vineyards campo.json has not got: one green row every 2.625 m)
+		if not rows.is_empty():
+			_vine_rows(rows, ROAD_Y + 0.03)
+
+## campo.json's plot for each vineyard (k 2) of the map, in the map's order; null where it has none or it does not fit
+var _k2_plots = null
+func _vine_plots() -> Array:
+	if _k2_plots != null:
+		return _k2_plots
+	_k2_plots = []
+	var by_i := {}
+	var f := FileAccess.open("res://data/campo.json", FileAccess.READ)
+	if f != null:
+		for e in (JSON.parse_string(f.get_as_text()) as Dictionary).get("parcelas", []):
+			if int(e["k"]) == 2:
+				by_i[int(e["i"])] = e
+	var i := -1
+	for a in MapData.areas:
+		if int(a["k"]) != 2:
+			continue
+		i += 1
+		var e = by_i.get(i)
+		if e != null:
+			var pts := PackedVector2Array()
+			var ap: Array = a["p"]
+			for j in range(0, ap.size(), 2):
+				pts.append(Vector2(ap[j], ap[j + 1]))
+			if not Geometry2D.is_point_in_polygon(Vector2(e["c"][0], e["c"][1]), pts):
+				e = null
+		_k2_plots.append(e)
+	return _k2_plots
+
+## The vineyards' rows along each plot's own planting grid (the user, 6 Dec 2026: «Los olivares y las viñas tienen las
+## plantaciones en cuadrículas ... entre un terreno y otro solo cambia la inclinación de esta cuadrícula»): each plot
+## laid on the relief as any other field, the "rows" texture turned and stretched so that its green rows run along b2
+## through o + i·b1, under campo.gd's stocks. All of them in one sheet: the turn is in each vertex's uv.
+func _vine_rows(plots: Array, lift: float) -> void:
+	var V := PackedVector3Array()
+	var N := PackedVector3Array()
+	var U := PackedVector2Array()
+	for pe in plots:
+		var pts: PackedVector2Array = pe[0]
+		var e: Dictionary = pe[1]
+		var tri := Geometry2D.triangulate_polygon(pts)
+		if tri.is_empty():
+			continue
+		var v := PackedVector3Array()
+		for q in pts:
+			v.append(Vector3(q.x, 0, q.y))
+		var laid := _laid_sheet(v, tri, lift)
+		if (laid[0] as PackedVector3Array).is_empty():
+			continue
+		var o := Vector2(e["o"][0], e["o"][1])
+		var b1 := Vector2(e["b1"][0], e["b1"][1])
+		var b2 := Vector2(e["b2"][0], e["b2"][1])
+		for p in (laid[0] as PackedVector3Array):
+			var r := Vector2(p.x, p.z) - o
+			# (the texture: 8 green rows a tile across its v, each at its darkest a quarter of the way through)
+			U.append(Vector2(r.dot(b2) / b2.length_squared() / 8.0, (r.dot(b1) / b1.length_squared() + 0.25) / 8.0))
+		V.append_array(laid[0])
+		N.append_array(laid[1])
+	if V.is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_NORMAL] = N
+	arr[Mesh.ARRAY_TEX_UV] = U
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _tex("rows")
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 ## The ground itself: the relief as one sheet of earth, and the same triangles as the thing everybody stands on.
 func _terrain() -> void:
@@ -2283,7 +2438,7 @@ func _brick_blocks() -> void:
 		front.add_child(Parts.part("box", 0xe9e6dd, Vector3(sx, 0.9, 0.08), Vector3(0.06, 1.75, 0.03)))
 	front.add_child(Parts.part("box", 0x26408f, Vector3(0, 2.75, 0.07), Vector3(0.3, 0.2, 0.02)))            # the number plate
 
-func _multimesh(mesh: Mesh, material: Material, list: Array) -> MultiMesh:
+func _multimesh(mesh: Mesh, material: Material, list: Array, parent: Node = null) -> MultiMesh:
 	if list.is_empty():
 		return null
 	var mm := MultiMesh.new()
@@ -2297,7 +2452,7 @@ func _multimesh(mesh: Mesh, material: Material, list: Array) -> MultiMesh:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = material
-	add_child(mi)
+	(parent if parent != null else self).add_child(mi)
 	return mm
 
 # ---------------- trees ----------------
@@ -2326,7 +2481,7 @@ func _trees() -> void:
 			randf_range(0.8, 1.25)
 			randf()
 			continue
-		_tree_add(t[0], t[1], int(t[2]), randf_range(0.8, 1.25), randf() * TAU)
+		_tree_add(t[0], t[1], int(t[2]), randf_range(0.8, 1.25), randf() * TAU, t.size() > 3 and int(t[3]) == 1)
 	_trees_body_back(at)
 	var t1 := Time.get_ticks_msec()
 	_tree_meshes()
@@ -2349,12 +2504,12 @@ static func trunk_h(k: int) -> float:
 static func crown(k: int, s: float) -> Array:
 	match k:
 		0: return ["ball", 2.2 + 1.9 * s, Vector3(2.2, 2.1, 2.2) * s]
-		1: return ["ball", 1.2 + 1.2 * s, Vector3(2.0, 1.35, 2.0) * s]
+		1: return ["olive", 1.2 + 1.2 * s, Vector3(2.0, 1.35, 2.0) * s]           # (campo.gd's olive crown, turned at random per tree)
 		2: return ["cone", 0.6 + 3.6 * s, Vector3(1.1, 7.2 * s, 1.1)]
 	return ["ball", 4.0 + 0.75 * s, Vector3(4.2, 1.7, 4.2) * s]          # the umbrella pine: a broad flat crown high on a bare trunk
 
 var _trunk_shape: CylinderShape3D
-func _tree_add(x: float, z: float, k: int, s: float, ang: float) -> void:
+func _tree_add(x: float, z: float, k: int, s: float, ang: float, fruit := false) -> void:
 	if _trunk_shape == null:
 		_trunk_shape = CylinderShape3D.new()
 		_trunk_shape.radius = 0.4
@@ -2367,23 +2522,36 @@ func _tree_add(x: float, z: float, k: int, s: float, ang: float) -> void:
 	cs.shape = _trunk_shape
 	cs.position = Vector3(x, gy + 2.0, z)
 	tree_body.add_child(cs)
-	tree_info.append({"p": Vector2(x, z), "kind": k, "s": s, "leaf_i": -1, "shape": cs, "down": false,
+	tree_info.append({"p": Vector2(x, z), "kind": k, "s": s, "leaf_i": -1, "shape": cs, "down": false, "fruit": fruit and k == 1,
 		"xf_t": Transform3D(Basis.from_scale(Vector3(0.28, th + 0.4, 0.28)), Vector3(x, gy + th / 2.0 - 0.2, z)),
 		"xf_l": Transform3D(rot * Basis.from_scale(cr[2]), Vector3(x, gy + cr[1], z))})
 
 ## (again) the MultiMeshes all the trees are drawn with: one for the trunks, one for the crowns of each kind. On a phone
 ## (and with --mallas-movil) one of each for every TREE_CELL square, drawn no further than TREE_FAR: the town's ~4800
 ## trees, out to the fields 3 km off, were some 5 ms of a mid-range phone's frame (the user, 1 Dec 2026: «Aplicalos»).
-## Each tree keeps which MultiMesh and which place in it are its trunk ("tm", "ti") and its crown ("lm", "leaf_i").
+## Each tree keeps which MultiMesh and which place in it are its trunk ("tm", "ti") and its crown ("lm", "leaf_i"), and
+## an olive with fruit its olives ("fm", "fi": campo.gd's olive_fruit, drawn with the crown's own transform).
+## Since the olives stand on their groves' grids (6 Dec 2026, ~14,000 of them) the squares are used on a PC too, so
+## that what is out of sight is not drawn; only a phone stops drawing them at TREE_FAR.
 const TREE_CELL := 128.0
 const TREE_FAR := 350.0
+const FRUIT_FAR := 120.0
+var _fruit_mat: StandardMaterial3D
+var _tree_root: Node3D
 func _tree_meshes() -> void:
+	if _tree_root == null:      # (the trees' MultiMeshes hang from a node that is never interpolated: they never move, and an
+		_tree_root = Node3D.new()  # interpolated MultiMeshInstance3D costs ~1 ms a square to put in on a phone: Optimización, 6 Dec 2026)
+		_tree_root.name = "Arboles"
+		_tree_root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_tree_root)
 	for mi in _tree_mis:
 		mi.queue_free()
 	_tree_mis.clear()
-	var chunked := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--mallas-movil")
+	var far := OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--mallas-movil")
+	var chunked := true
 	var trunks := {}                              # square -> [transform, colour] of each trunk
 	var leaves := {}                              # square -> [[...] for each kind]
+	var fruits := {}                              # square -> [transform, colour] of each olive tree's fruit
 	var gone := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0.0, -50.0, 0.0))
 	for t in tree_info:
 		var k: int = t["kind"]
@@ -2396,21 +2564,43 @@ func _tree_meshes() -> void:
 		t["leaf_i"] = leaves[sq][k].size()
 		trunks[sq].append([gone if t["down"] else t["xf_t"], Color.WHITE])
 		leaves[sq][k].append([gone if t["down"] else t["xf_l"], Color.WHITE])
-	var n := get_child_count()
+		t["fi"] = -1
+		if t.get("fruit", false) and not Settings.lite:      # (Matritellus Lite: no olives on the trees, as no grapes on the vines)
+			if not fruits.has(sq):
+				fruits[sq] = []
+			t["fi"] = fruits[sq].size()
+			fruits[sq].append([gone if t["down"] else t["xf_l"], Color.WHITE])
+	if not fruits.is_empty() and _fruit_mat == null:
+		_fruit_mat = StandardMaterial3D.new()
+		_fruit_mat.vertex_color_use_as_albedo = true
+		_fruit_mat.vertex_color_is_srgb = true
+		_fruit_mat.roughness = 0.6
+	var n := _tree_root.get_child_count()
 	var mms := {}
 	for sq in trunks:
-		mms[sq] = [_multimesh(Parts.mesh("cyl"), Parts.mat(0x7a5536), trunks[sq]), [null, null, null, null]]
+		mms[sq] = [_multimesh(Parts.mesh("cyl"), Parts.mat(0x7a5536), trunks[sq], _tree_root), [null, null, null, null]]
 		for k in range(4):
-			mms[sq][1][k] = _multimesh(Parts.mesh("cone") if k == 2 else Parts.mesh("ball"), _tmat(TREE_COL[k], "leaf", 1.6), leaves[sq][k])
-	for i in range(n, get_child_count()):
-		var mi := get_child(i)
+			mms[sq][1][k] = _multimesh(Parts.mesh(crown(k, 1.0)[0]), _tmat(TREE_COL[k], "leaf", 1.6), leaves[sq][k], _tree_root)
+	for i in range(n, _tree_root.get_child_count()):
+		var mi := _tree_root.get_child(i)
 		_tree_mis.append(mi)
-		if chunked:
+		if far:
 			(mi as GeometryInstance3D).visibility_range_end = TREE_FAR
 			(mi as GeometryInstance3D).visibility_range_end_margin = 20.0
+	var fms := {}
+	n = _tree_root.get_child_count()
+	for sq in fruits:
+		fms[sq] = _multimesh(Parts.mesh("olive_fruit"), _fruit_mat, fruits[sq], _tree_root)
+	for i in range(n, _tree_root.get_child_count()):
+		var mi := _tree_root.get_child(i) as GeometryInstance3D
+		_tree_mis.append(mi)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = FRUIT_FAR * (0.5 if far else 1.0)      # (on a phone: half as far)
+		mi.visibility_range_end_margin = 10.0
 	for t in tree_info:
 		t["tm"] = mms[t["sq"]][0]
 		t["lm"] = mms[t["sq"]][1][t["kind"]]
+		t["fm"] = fms.get(t["sq"]) if int(t["fi"]) >= 0 else null
 	_trunk_mm = mms[Vector2i.ZERO][0] if mms.has(Vector2i.ZERO) and not chunked else null
 	for k in range(4):
 		_leaf_mm[k] = mms[Vector2i.ZERO][1][k] if mms.has(Vector2i.ZERO) and not chunked else null
@@ -2422,6 +2612,8 @@ func fell_tree(i: int) -> Dictionary:
 	var gone := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(t["p"].x, -50.0, t["p"].y))
 	(t["tm"] as MultiMesh).set_instance_transform(int(t["ti"]), gone)
 	(t["lm"] as MultiMesh).set_instance_transform(int(t["leaf_i"]), gone)
+	if t.get("fm") != null:
+		(t["fm"] as MultiMesh).set_instance_transform(int(t["fi"]), gone)
 	t["shape"].set_deferred("disabled", true)
 	return t
 
@@ -2433,6 +2625,8 @@ func unfell_tree(i: int) -> void:
 	t["down"] = false
 	(t["tm"] as MultiMesh).set_instance_transform(int(t["ti"]), t["xf_t"])
 	(t["lm"] as MultiMesh).set_instance_transform(int(t["leaf_i"]), t["xf_l"])
+	if t.get("fm") != null:
+		(t["fm"] as MultiMesh).set_instance_transform(int(t["fi"]), t["xf_l"])
 	t["shape"].set_deferred("disabled", false)
 
 # ---------------- the windmill ----------------

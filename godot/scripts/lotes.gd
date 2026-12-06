@@ -64,6 +64,14 @@ var stats := {}                   # (--timing) kind of material -> [meshes, tria
 const CACHE := "user://casas.cache"
 const CACHE_MARK := "MATRITELLUS-CASAS-1"
 const CACHE_SCRIPTS := ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_data"]
+## The package may bring it made (envio.gd; Android, 5 Dec 2026): tools/caches_envio.py runs the game with `--preparar
+## --cache-envio`, which builds the houses afresh and writes them to user://casas_envio.cache under ship_key() instead
+## of cache_key() (an exported game's scripts are compiled, the editor's are not: their fingerprints never meet). A game
+## whose own cache does not fit copies the shipped one in once, and reads either fingerprint from then on.
+const Envio = preload("res://scripts/envio.gd")
+static var envio_out: bool = OS.get_cmdline_user_args().has("--cache-envio")
+static func cache_path() -> String:
+	return "user://casas_envio.cache" if envio_out else Envio.user_path("casas.cache")
 var dry := false                  # the meshes come from the cache
 var mat_keep := {}                # a house's material key -> its material, made once for the town (casas.gd _tool)
 var cache_state := "off"          # "off", "read", "writing", "written", or "broken: ..." (--timing, the self-test)
@@ -91,6 +99,8 @@ func house(id: String):
 	return h
 
 static func cache_key() -> String:
+	if envio_out:
+		return ship_key()
 	var parts: Array = [CACHE_MARK, str(ProjectSettings.get_setting("application/config/version", "")), str(Engine.get_version_info().get("string", "")),
 		RenderingServer.get_current_rendering_method(), FileAccess.get_md5("res://data/map.json"), str(CELL), str(CELL_BIG), "packed" if packed else "plain"]
 	for s in CACHE_SCRIPTS:                       # (an exported game has them compiled: .gdc)
@@ -105,16 +115,41 @@ static func cache_key() -> String:
 		# (Android: no game file beside a .pck to date; the version and the compiled scripts above tell one package from another)
 	return "|".join(parts)
 
+## the shipped cache's fingerprint: the package's mark (envio.gd) and what a game can tell of itself ("" with no mark)
+static func ship_key() -> String:
+	if Envio.sello() == "":
+		return ""
+	Tex.pick("render")
+	return "|".join([CACHE_MARK, "envio", Envio.sello(), str(ProjectSettings.get_setting("application/config/version", "")),
+		str(Engine.get_version_info().get("string", "")), RenderingServer.get_current_rendering_method(),
+		FileAccess.get_md5("res://data/map.json"), str(CELL), str(CELL_BIG), "packed" if packed else "plain", str(Tex._picks)])
+
 ## before the houses are built: is there a cache for this town as it is? If not, one is begun
 func cache_begin(use: bool) -> void:
 	if not use:
 		return
 	var t0 := Time.get_ticks_usec()
 	var key := cache_key()
-	var f := FileAccess.open(CACHE, FileAccess.READ)
+	if not envio_out:                             # (making the package's: always built afresh)
+		var keys: Array = [key]
+		var sk := ship_key()
+		if sk != "":
+			keys.append(sk)
+		_open_cache(keys)
+		if not dry and Envio.fetch("casas.cache"):
+			_open_cache(keys)
+	if not dry:
+		_out = FileAccess.open(cache_path() + ".tmp", FileAccess.WRITE)
+		if _out != null:
+			_out.store_var({"key": key})
+			cache_state = "writing"
+	t_cache += Time.get_ticks_usec() - t0
+
+func _open_cache(keys: Array) -> void:
+	var f := FileAccess.open(cache_path(), FileAccess.READ)
 	if f != null and f.get_length() > 32:
 		var head = f.get_var()
-		if head is Dictionary and String(head.get("key", "")) == key:
+		if head is Dictionary and String(head.get("key", "")) in keys:
 			f.seek(f.get_length() - 8)
 			var at := f.get_64()
 			if at > 0 and at < f.get_length() - 8:
@@ -127,12 +162,6 @@ func cache_begin(use: bool) -> void:
 					cache_bytes = f.get_length()
 					dry = true
 					cache_state = "read"
-	if not dry:
-		_out = FileAccess.open(CACHE + ".tmp", FileAccess.WRITE)
-		if _out != null:
-			_out.store_var({"key": key})
-			cache_state = "writing"
-	t_cache += Time.get_ticks_usec() - t0
 
 ## a mesh just made, into the cache as the graphics card has it
 func _keep(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int) -> void:
@@ -338,7 +367,11 @@ varying vec3 uv1_power_normal;
 varying vec3 tint;
 
 vec3 lin(vec3 c) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return c;      // (Matritellus Lite: the Compatibility renderer lights the colours as they are seen and never turns them back at the end: as a texture, as they are; 5 Dec 2026)
+#else
 	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+#endif
 }
 
 vec4 triplanar_texture(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_pos) {
@@ -561,7 +594,7 @@ func flush_all() -> void:
 			_in = null
 		if cache_state.begins_with("broken"):     # (never again from this one: the next run builds the town and keeps it anew)
 			push_warning("The houses' cache is " + cache_state)
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(CACHE))
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(cache_path()))
 	elif _out != null:
 		var t0 := Time.get_ticks_usec()
 		var at := _out.get_position()
@@ -572,11 +605,12 @@ func flush_all() -> void:
 		_out.close()
 		_out = null
 		var d := DirAccess.open("user://")
+		var name := cache_path().get_file()
 		if d != null and not whole:
-			d.remove(CACHE.get_file() + ".tmp")
+			d.remove(name + ".tmp")
 			cache_state = "broken: could not be written whole"
 		elif d != null:
-			if d.file_exists(CACHE.get_file()):
-				d.remove(CACHE.get_file())
-			cache_state = "written" if d.rename(CACHE.get_file() + ".tmp", CACHE.get_file()) == OK else "broken: could not be put in its place"
+			if d.file_exists(name):
+				d.remove(name)
+			cache_state = "written" if d.rename(name + ".tmp", name) == OK else "broken: could not be put in its place"
 		t_cache += Time.get_ticks_usec() - t0

@@ -178,11 +178,7 @@ func _tree(at: Vector2, tall := 2.2, head := 1.5) -> void:
 
 ## what has been built since `keep` was set aside becomes meshes of `into`, and building goes on as before
 func _commit_into(into: Node3D, keep: Dictionary) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		into.add_child(mi)
+	_commit_merged(into)
 	_tools = keep
 
 # ---------------- the ground ----------------

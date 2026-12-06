@@ -322,12 +322,7 @@ func _node(called: String) -> Node3D:
 
 ## what has been built since the last commit, into a node of its own (a look that comes and goes)
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## a frame of four members round a rectangle, on the plane z (its face `d` in front of it), each `t` wide
 func _marco(r: Rect2, z: float, t: float, d: float, key) -> void:

@@ -807,12 +807,7 @@ func _door_leaf(x0: float, x1: float, z: float) -> void:
 
 ## what has been built since the last commit becomes meshes under `node`: a part that can be shown and hidden
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## its solids: the workshop, the blue bay, the nave, the pier and the house with the store (the walks and the ramps are
 ## floors: _deck; the parapets and the pole their own)

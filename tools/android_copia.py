@@ -2,6 +2,14 @@ r"""The project as the Android package is made from it: a copy of godot/ in dist
 imported "VRAM compressed" (ETC2 on a phone) instead of lossless.
 
     python tools/android_copia.py          make or bring up to date the copy, and import it (make_apk.py calls it)
+    python tools/android_copia.py --lite   the same for Matritellus Lite, in dist/_android_lite/godot (MATRI_LITE=1 make_apk.py)
+
+Matritellus Lite (the user, 5 Dec 2026: "Vamos a probar a añadir una versión Lite con los puntos 1 a 4", "Si a todos"),
+for the humblest phones, is a copy of its own, made as this one and then: its 3D textures at half their size on each side
+(process/size_limit: a quarter of the memory again), the Compatibility renderer (OpenGL ES 3) in its project.godot, and
+in its Android preset the feature "lite" (settings.gd: graphics at Muy baja always, fog at 170 m, fewer neighbours), a
+package name of its own (com.lomoxgames.matritellus.lite: it installs beside the game, with its own saves) and the name
+"Matritellus Lite". The normal package and godot/ are not touched.
 
 Why (Sistemas, 28 Nov 2026; the user: "Bajar la memoria de vídeo en el móvil [...] solo para android. Steam Machine
 ejecuta el juego bastante bien"): every texture of the game is imported lossless, so a graphics card keeps it as it
@@ -28,24 +36,33 @@ import os, pathlib, re, shutil, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'godot'
 COPY = ROOT / 'dist' / '_android' / 'godot'
+COPY_LITE = ROOT / 'dist' / '_android_lite' / 'godot'
+LITE_PACKAGE = 'com.lomoxgames.matritellus.lite'
 GODOT = 'C:/Users/luis_/Fable/tools/godot/Godot_v4.7.2-stable_win64_console.exe'
 MIN_SIDE = 128
 
 
-def _side(src: pathlib.Path) -> int:
-    """the picture's shorter side in pixels (0 if it cannot be read)"""
+def _sides(src: pathlib.Path) -> tuple:
+    """the picture's shorter and longer sides in pixels ((0, 0) if it cannot be read)"""
     try:
         from PIL import Image
         with Image.open(src) as im:
-            return min(im.size)
+            return min(im.size), max(im.size)
     except Exception:
-        return 0
+        return 0, 0
 
 
-def _mirror() -> None:
+def _side(src: pathlib.Path) -> int:
+    return _sides(src)[0]
+
+
+def _mirror(COPY: pathlib.Path) -> None:
     COPY.mkdir(parents=True, exist_ok=True)
-    if not (COPY / '.godot').exists() and (SRC / '.godot').exists():
-        shutil.copytree(SRC / '.godot', COPY / '.godot')           # (the first time: the imports already made)
+    first = ROOT / 'dist' / '_android' / 'godot' / '.godot'        # (Lite: the Android copy's, already compressed)
+    if not (first.exists() and COPY != first.parent):
+        first = SRC / '.godot'
+    if not (COPY / '.godot').exists() and first.exists():
+        shutil.copytree(first, COPY / '.godot')                     # (the first time: the imports already made)
     # /MIR: the same files (and gone the ones gone); /XD: not the pictures, not the cache, not data (a junction)
     r = subprocess.run(['robocopy', str(SRC), str(COPY), '/MIR', '/XD', str(SRC / 'shots'), str(SRC / '.godot'), str(SRC / 'data'),
                         str(COPY / '.godot'), str(COPY / 'data'), '/XJ', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/R:2', '/W:1'],
@@ -57,8 +74,9 @@ def _mirror() -> None:
         subprocess.run(['cmd', '/c', 'mklink', '/J', str(data), str(SRC / 'data')], check=True, capture_output=True)
 
 
-def _flip() -> tuple:
-    """the copy's lossless 3D textures to VRAM compressed (ETC2, Android only); returns (flipped now, compressed in all)"""
+def _flip(COPY: pathlib.Path, lite: bool = False) -> tuple:
+    """the copy's lossless 3D textures to VRAM compressed (ETC2, Android only), and in Lite at half size; returns
+    (flipped now, compressed in all)"""
     flipped = total = 0
     for imp in COPY.rglob('*.import'):
         rel = imp.relative_to(COPY).as_posix()
@@ -67,9 +85,17 @@ def _flip() -> tuple:
         text = imp.read_text(encoding='utf8')
         if 'importer="texture"' not in text or 'mipmaps/generate=true' not in text:
             continue
-        if _side(imp.with_suffix('')) < MIN_SIDE:          # (left as godot/ has it: robocopy has just put it back)
+        short, long_ = _sides(imp.with_suffix(''))
+        if short < MIN_SIDE:                                # (left as godot/ has it: robocopy has just put it back)
             continue
         new = re.sub(r'^compress/mode=(?:0|3|4)$', 'compress/mode=2', text, flags=re.M)
+        if lite:                                            # (half on each side, never under MIN_SIDE on the shorter)
+            limit = max(long_ // 2, (long_ * MIN_SIDE + short - 1) // short)
+            if limit < long_:
+                if re.search(r'^process/size_limit=', new, re.M):
+                    new = re.sub(r'^process/size_limit=\d+$', 'process/size_limit=%d' % limit, new, count=1, flags=re.M)
+                else:
+                    new = new.replace('[params]\n', '[params]\n\nprocess/size_limit=%d\n' % limit, 1)
         if imp.name == 'normal.jpg.import' and rel.startswith('assets/texturas/'):
             new = re.sub(r'^compress/normal_map=\d', 'compress/normal_map=1', new, flags=re.M)
         if 'compress/mode=2' in new:
@@ -80,16 +106,38 @@ def _flip() -> tuple:
     return flipped, total
 
 
-def prepare() -> pathlib.Path:
-    _mirror()
-    flipped, total = _flip()
+def _lite(COPY: pathlib.Path) -> None:
+    """the Lite copy's project and Android preset (robocopy has just put back godot/'s own)"""
+    p = COPY / 'project.godot'
+    t = p.read_text(encoding='utf8')
+    assert '[rendering]\n' in t and 'renderer/rendering_method' not in t
+    t = t.replace('[rendering]\n', '[rendering]\n\nrenderer/rendering_method="gl_compatibility"\nrenderer/rendering_method.mobile="gl_compatibility"\n', 1)
+    p.write_text(t, encoding='utf8', newline='\n')
+    p = COPY / 'export_presets.cfg'
+    t = p.read_text(encoding='utf8')
+    head, sep, rest = t.partition('name="Android"')
+    assert sep
+    nxt = rest.find('\n[preset.', rest.find('[preset.1.options]') + 1)
+    body, tail = (rest, '') if nxt < 0 else (rest[:nxt], rest[nxt:])
+    for key, val in (('custom_features', '"lite"'), ('package/unique_name', '"%s"' % LITE_PACKAGE), ('package/name', '"Matritellus Lite"')):
+        body, n = re.subn(r'^%s=.*$' % re.escape(key), '%s=%s' % (key, val), body, count=1, flags=re.M)
+        assert n == 1, key
+    p.write_text(head + sep + body + tail, encoding='utf8', newline='\n')
+
+
+def prepare(lite: bool = False) -> pathlib.Path:
+    COPY = COPY_LITE if lite else globals()['COPY']
+    _mirror(COPY)
+    if lite:
+        _lite(COPY)
+    flipped, total = _flip(COPY, lite)
     r = subprocess.run([GODOT, '--headless', '--path', str(COPY), '--import'], capture_output=True, text=True, encoding='utf8', errors='replace')
     if r.returncode != 0:
         print(r.stdout[-3000:], r.stderr[-3000:])
         sys.exit('the Android copy could not be imported')
-    print('android copy: %s, %d textures compressed (%d rewritten now)' % (COPY, total, flipped))
+    print('android copy%s: %s, %d textures compressed%s (%d rewritten now)' % (' (Lite)' if lite else '', COPY, total, ' and halved' if lite else '', flipped))
     return COPY
 
 
 if __name__ == '__main__':
-    prepare()
+    prepare('--lite' in sys.argv[1:])

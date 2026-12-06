@@ -181,12 +181,7 @@ func _tiled(x0: float, x1: float, y0: float, y1: float, z: float, key, step := 0
 
 ## what has been built since the last commit becomes meshes under `node`: a part that can be shown and hidden
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 # ---------------- the front ----------------
 func _front() -> void:

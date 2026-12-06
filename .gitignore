@@ -25,3 +25,8 @@ tools/claude_chat.ps1
 godot/scripts/audit_clip.gd
 godot/scripts/audit_clip.gd.uid
 godot/scripts/xandro.gd.uid
+# the caches a package brings made (tools/caches_envio.py, made again for each package)
+godot/envio/
+# Texturas' aerial photos and review pictures of the planting grids (tools/campo/rejillas.py fetches/makes them again)
+tools/campo/ign/
+tools/campo/ver_*.jpg

@@ -612,6 +612,8 @@ func _ready() -> void:
 	title_name.anchor_top = 0.2; title_name.anchor_bottom = 0.42
 	title_name.modulate.a = 0.0
 	root.add_child(title_name)
+	if Settings.lite:                            # (Matritellus Lite: the word on the name's corner, menu.gd)
+		preload("res://scripts/menu.gd").lite_badge(title_name, 64)
 	title_press = _label(28, Color("fff6e0"))
 	title_press.add_theme_color_override("font_outline_color", Color(0.12, 0.07, 0.03, 0.9))
 	title_press.add_theme_constant_override("outline_size", 10)

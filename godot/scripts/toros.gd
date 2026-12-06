@@ -95,12 +95,7 @@ func build(world) -> void:
 		else:
 			_wasteland()
 		home()
-		for key in _tools:
-			var mi := MeshInstance3D.new()
-			mi.mesh = (_tools[key] as SurfaceTool).commit()
-			mi.material_override = _material(key)
-			node.add_child(mi)
-		_tools = {}
+		_commit_merged(node)
 		_state[st] = {"node": node, "first": first, "last": _solids().get_child_count()}
 	_tell_map()
 	set_restored(OS.get_cmdline_user_args().has("--toros-restaurada"))

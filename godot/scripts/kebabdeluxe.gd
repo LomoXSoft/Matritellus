@@ -362,12 +362,7 @@ func _street() -> void:
 # ---------------- open and shut ----------------
 ## what has been built since the last commit becomes meshes under `node`: a part that can be shown and hidden
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## the right leaf of the door: shut in its frame, or swung in against the bay, as in the user's photo
 func _states() -> void:

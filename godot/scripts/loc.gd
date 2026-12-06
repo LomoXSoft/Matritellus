@@ -3656,7 +3656,7 @@ const TX := {
 		"es": [["Calia, ya oficial. Hasta el del banco me lo ha cambiao. El del banco tardó más que el registro, eso sí."],
 			["Lo bueno de llamarte como el letrero es que ya no tengo que explicar ná. Lo malo es que ahora lo explico al revés."],
 			["Ponte unas y mírate al espejo... Mira, si yo me he cambiao el nombre, tú bien puedes cambiarte de gafas."],
-			["Ya me han dicho que si se equivocan otra vez en algún cartel, me cambio de oficio. Que no, que de aquí no me mueve nadie."]],
+			["Ya m'an dicho que si se equivocan otra vez en algún cartel, me cambio de oficio. Que no, que de aquí no me mueve nadie."]],
 		"en": [["Calia, official now. Even the bank changed it. Took the bank longer than the registry, mind."],
 			["Upside of being named like the sign: no more explaining. Downside: now I explain it backwards."],
 			["Try a pair on and have a look in the mirror... If I can change me name, you can change your specs."],

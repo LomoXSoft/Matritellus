@@ -292,7 +292,9 @@ func build(world, hd: Dictionary) -> void:
 	var nf := Vector2(-dti.y, dti.x)
 	var at := SW + dti * door_x
 	dentro = DentroS.new()
-	dentro.build(world, at - nf * 0.2, at + nf * 0.7, atan2(nf.x, nf.y))      # (the pavement is under a metre: the door spot in the doorway, so the arrow, 1.1 m past it, stands 0.9 m out; you come out 0.7 m out)
+	# (the pavement is under a metre: the door spot 0.3 m out at the door's east side, you come out 0.7 m out at its west
+	# side, so the arrow, 1.1 m from the one towards the other, stands before the door 0.7 m out, all on the pavement)
+	dentro.build(world, at + nf * 0.3 + dti * 0.55, at + nf * 0.7 - dti * 0.5, atan2(nf.x, nf.y))
 	for s in shops:
 		set_open(s, true)
 	for part in Geometry2D.decompose_polygon_in_convex(PackedVector2Array(_lid)):
@@ -774,9 +776,4 @@ func _process(_delta: float) -> void:
 
 ## what has been built since the last commit, into a node of its own (a look that comes and goes)
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)

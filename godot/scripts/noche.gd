@@ -513,12 +513,7 @@ func _states() -> void:
 	_commit_to(_shut)
 
 func _commit_to(node: Node3D) -> void:
-	for key in _tools:
-		var mi := MeshInstance3D.new()
-		mi.mesh = (_tools[key] as SurfaceTool).commit()
-		mi.material_override = _material(key)
-		node.add_child(mi)
-	_tools.clear()
+	_commit_merged(node)
 
 ## whether it is open on that day of the week (0 Monday ... 6 Sunday) at that hour
 func open_at(day: int, hour: float) -> bool:
