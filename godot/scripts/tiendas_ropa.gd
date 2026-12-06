@@ -50,6 +50,10 @@ func marks() -> Array:
 		return out
 	for id in SHOPS:
 		var s = G.world.get(id) if G.get("world") != null else null
-		if s != null and s.get("door") != null:
+		if s == null:
+			continue
+		if s.get("door") != null:
 			out.append({"p": s.door, "kind": SHOPS[id]})
+		elif s.get("dentro") != null and s.dentro.get("door_out") is Vector2:   # (Pretil's Óptica Calia keeps no `door`: its set's way out)
+			out.append({"p": s.dentro.door_out, "kind": SHOPS[id]})
 	return out

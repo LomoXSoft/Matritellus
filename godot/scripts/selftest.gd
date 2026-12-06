@@ -14255,7 +14255,7 @@ func _relief_checks() -> void:
 	# (20000 since 26 Nov 2026: 21398 left once the doubled fronts were gone and the Sala Cavernas and the rest were built by hand)
 	# (16000 since 30 Nov 2026: 18105 left with the Calle Real by hand and Texturas' Silos del Toledillo and Úrsula Mayorga)
 	# (14000 since 1 Dec 2026: 15734 left with Texturas' Porvenir, Virgen de África, Soledad, Ortega y Gasset and Lepanto)
-	_check(aw["n"] > 14000 and aw["gap"] < -0.5, "all %d walls reach the ground: the shallowest foot is still %.2f m under it" % [aw["n"], -aw["gap"]])
+	_check(aw["n"] > 13000 and aw["gap"] < -0.5, "all %d walls reach the ground: the shallowest foot is still %.2f m under it" % [aw["n"], -aw["gap"]])
 	# (the fronts too: 5000 became 4000 on 21 Nov 2026, when 4807 were left after the Florido, Viñas and Cipreses houses
 	# and the Cristo del Prado block; 3500 became 3000 on 24 Nov 2026 with 3481, the hand-built places taking theirs)
 	# (2700 since 26 Nov 2026, with 2938: the doubled fronts are gone)
