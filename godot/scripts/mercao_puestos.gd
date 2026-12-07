@@ -158,6 +158,7 @@ const VANS := {
 }
 const VAN_MIX := ["furgoneta", "caja", "furgoneta", "camion", "caja", "plataforma", "furgoneta", "ranchera", "caja", "camion"]
 const VAN_SHORT := ["furgoneta", "ranchera"]      # (inside the bend the backs come together: no room for a long one)
+const VAN_PAIR := ["furgoneta", "caja", "furgoneta", "plataforma", "caja", "ranchera", "furgoneta"]      # (behind one of a pair, beside its partner's: not the longest)
 const VAN_PAINT := [0x2f5fb8, 0xb23a3a, 0x3f7d4a, 0xd8d4c8, 0x4a4f57]      # (the pick-ups and the flat lorries are not all white)
 
 static var _van_meshes := {}        # kind + paint -> [its one mesh, what it measures]
@@ -258,7 +259,8 @@ static func van_mesh(kind: String, paint: int) -> Array:
 
 func _van(s: Dictionary, rng: RandomNumberGenerator) -> void:
 	var inside: bool = String(s.get("fila", "")) == "Sd"
-	var pool: Array = VAN_SHORT if inside else VAN_MIX
+	var jn: float = float(s.get("junto", 0.0))       # (one of a pair: the side its partner is at, mercao.gd _pair_up)
+	var pool: Array = VAN_SHORT if inside else (VAN_PAIR if jn != 0.0 else VAN_MIX)
 	var kind: String = String(s.get("furgo", pool[rng.randi() % pool.size()]))
 	var spec: Array = VANS[kind]
 	var wd: float = float(spec[1])
@@ -269,6 +271,9 @@ func _van(s: Dictionary, rng: RandomNumberGenerator) -> void:
 	var back: float = -float(s["d"]) - 0.75 - wd / 2.0      # its middle, behind the stall
 	var x0: float = 0.0 if inside else rng.randf_range(-0.4, 0.4)
 	var flip := 1.0 if rng.randf() < 0.5 else -1.0     # (nose to one side or the other)
+	if jn != 0.0:                                      # (out towards the stall's free end, clear of its partner's van, its back doors and their boxes that way)
+		x0 = -jn * maxf(0.0, ln / 2.0 + 0.3 - (float(s["w"]) + float(s.get("raja", 0.0))) / 2.0)
+		flip = jn
 	var at: Vector2 = spot_of(s, x0, back)
 	_vans.append([kind, paint, Transform3D(Basis(Vector3.UP, float(s["ang"]) + flip * PI / 2.0), Vector3(at.x, MapData.height(at), at.y))])
 	van_kinds[kind] = true
@@ -372,7 +377,10 @@ func _clutter(s: Dictionary, rng: RandomNumberGenerator, i: int) -> void:
 				_crate_stack(Vector3(bx + 0.3, 0.0, rng.randf_range(-0.62, -0.42)), rng, rng.randi_range(1, 2))
 			else:
 				box(bx, 0.0, rng.randf_range(-0.85, -0.5), 0.5, rng.randf_range(0.28, 0.4), 0.4, CARD)
+	var jn: float = float(s.get("junto", 0.0))                # (one of a pair: what lies about it at its free end, the way between the two tables clear for whoever keeps both)
 	var side := -1.0 if rng.randf() < 0.5 else 1.0           # a stack at one side, behind the front legs
+	if jn != 0.0:
+		side = -jn
 	var sx: float = side * (2.55 if trailer else hw + 0.45)
 	var sz: float = rng.randf_range(-2.3, -1.1)
 	var sy: float = _rise(s, sx, sz)
@@ -389,11 +397,11 @@ func _clutter(s: Dictionary, rng: RandomNumberGenerator, i: int) -> void:
 		if rng.randf() < 0.5:
 			box(sx - 0.26, sy, sz + 0.34, 0.52, 0.36, 0.44, CARD)
 	_solid_here(Vector3(sx, 0.5, sz + 0.12), Vector3(0.66, 1.0, 0.85))
-	if rng.randf() < 0.45:                                    # the sack truck, at the other side
+	if rng.randf() < 0.45 and jn == 0.0:                      # the sack truck, at the other side
 		var tx: float = -side * (hw + 0.5)
 		var tz: float = rng.randf_range(-2.2, -1.4)
 		_sack_truck(Vector3(tx, _rise(s, tx, tz), tz))
-	var cx: float = -side * (hw + 0.38)                       # the stall's own rubbish, at a front corner
+	var cx: float = (side if jn != 0.0 else -side) * (hw + 0.38)      # the stall's own rubbish, at a front corner
 	var cy: float = _rise(s, cx, 0.2)
 	if rng.randf() < 0.5:
 		drum(Vector3(cx, cy, 0.2), 0.2, 0.26, 0.38, DARK, 10)
@@ -404,7 +412,8 @@ func _clutter(s: Dictionary, rng: RandomNumberGenerator, i: int) -> void:
 		ball(Vector3(cx + 0.1, cy + 0.36, 0.14), 0.1, [0x3a6ab0, 0xc23b2e, 0xe2b93b][rng.randi() % 3], 0.7, 6, 4)
 	if i % 3 == 1 and not trailer:                            # one of the market's bins, in the gap to the next stall
 		var bz: float = rng.randf_range(-0.9, -0.3)
-		_wheelie(Vector3(hw + 1.55, _rise(s, hw + 1.55, bz), bz), rng)
+		var wx: float = (hw + 1.55) * (-1.0 if jn > 0.0 else 1.0)
+		_wheelie(Vector3(wx, _rise(s, wx, bz), bz), rng)
 
 # ---------------- behind the stalls ----------------
 ## The motorhomes, the pallets and the boxes on the ground behind the vans, the lorry on the middle street, and the
@@ -419,7 +428,7 @@ const AWNING := [0x2f6fb5, 0xc44a3a, 0x3f8a55, 0xe2b93b, 0xd8d4c8]
 const BUTANO := 0xe8762a
 const PALLET_WOOD := [0xb89466, 0xa9895e, 0xc4a070, 0x9a8468]
 const TRUCK_RED := 0xc23b2e
-const WASH_EVERY := 4               # a washing line at one gap between stalls in so many
+const WASH_EVERY := 3               # a washing line at one stall in so many, to the next of its row (four until the pairs: fewer gaps between stalls now)
 
 var back_n := 0                     # how many things stand behind the stalls in this layer (the self-test)
 var lines_n := 0                    # how many washing lines
@@ -699,7 +708,8 @@ func _washing(a: Vector3, b: Vector3, rng: RandomNumberGenerator) -> void:
 	_xf = keep
 	lines_n += 1
 
-## Washing lines between stalls: from a stall's back post to the nearest back post of the next stall of its row, at
+## Washing lines between stalls: from a stall's back post to the nearest back post of the next stall of its row (not
+## of the one it is a pair with: they stand together), at
 ## one gap in WASH_EVERY, behind where they sell (the user: "algún cable uniendo dos puestos con ropa tendida").
 func _washing_lines(puestos: Array) -> void:
 	var done := {}
@@ -716,7 +726,7 @@ func _washing_lines(puestos: Array) -> void:
 		var to := Vector3.ZERO
 		var other := ""
 		for o: Dictionary in puestos:
-			if String(o["id"]) == String(s["id"]) or String(o.get("fila", "")) != String(s.get("fila", "")) or TRAILERS.has(String(o["kind"])) or String(o.get("roof", "")) == "malla" or done.has(String(o["id"])):
+			if String(o["id"]) == String(s["id"]) or String(o["id"]) == String(s.get("pareja", "")) or String(o.get("fila", "")) != String(s.get("fila", "")) or TRAILERS.has(String(o["kind"])) or String(o.get("roof", "")) == "malla" or done.has(String(o["id"])):
 				continue
 			var theirs := xf_of(o)
 			var ohw: float = float(o["w"]) / 2.0
@@ -730,7 +740,7 @@ func _washing_lines(puestos: Array) -> void:
 						from = p0
 						to = p1
 						other = String(o["id"])
-		if best < 1.8 or best > 6.8:
+		if best < 1.8 or best > 7.8:
 			continue
 		done[String(s["id"])] = true
 		done[other] = true

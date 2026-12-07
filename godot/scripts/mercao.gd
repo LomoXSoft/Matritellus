@@ -49,83 +49,93 @@ const MIDDLE := [Vector2(156.0, 603.0), Vector2(116.0, 707.0)]      # the middle
 const PATH_HALF := 3.75                       # half a street's width
 const FRONT := 3.35                           # a stall's table front, from the street's middle
 const FIRST := 9.0                            # the first stall, metres down the street
-const STEP := 8.0
 const CLEAR := 2.3                            # no tree, lamp or post nearer a stall's middle than this
 const W := 4.2
 const D := 3.0
+const GAP := 6.0                              # from a stall, or a pair of them, to the next of its row
+const PAIR_SLIT := 0.34                       # between the two stalls of a pair: side by side, their tarps a hand apart
+const PAIR_STEP := W + PAIR_SLIT              # ...so from the middle of one to the middle of the other
+const PAIR_VAN := 0.6                         # how far out towards its free end the van of a pair's stall stands, more or less (mercao_puestos.gd _van)
+const PITCH := 6.0                            # Vasile's and the tobacco man's pitches: this far past the middle of the last stall of their rows
+const STREET_TRIES := 40                      # a stall or a pair looking for its place down its street: this many steps on from where the last one left room...
+const STREET_STEP := 0.6                      # ...of this (a pair wants some ten metres clear of lamps and trees: found, not stood on one)
 ## The ring's south bend, between the two side streets' south ends (the map's own corners of it), where the middle
 ## street comes out into it: stalls there too, both sides ("que también haya puestos en la parte curva de la calle
 ## exterior", 7 Dec 2026), on from where each side street's rows end.
 const BEND := [Vector2(102.1, 676.5), Vector2(100.5, 687.5), Vector2(102.8, 696.0), Vector2(106.5, 700.8), Vector2(112.7, 705.8), Vector2(116.2, 707.4),
 	Vector2(123.3, 709.0), Vector2(129.3, 707.2), Vector2(137.6, 703.7), Vector2(142.4, 700.3), Vector2(145.7, 693.9)]
-const BEND_PITCH := 4.0                       # its outer row starts this far past Vasile's pitch, its inner one stops this short of the tobacco man's
-const BEND_APART := 8.0                       # its outer stalls' fronts this far from the next of their side...
+const BEND_PITCH := 2.0                       # its outer row starts this much farther on than the street's row would (Vasile's pitch in that gap), its inner one stops this short (the tobacco man's)
+const BEND_APART := W + GAP                   # its outer stalls' fronts this far from the next of their side that is not their pair...
 const BEND_BACKS := 7.0                       # ...and its inner stalls' backs, which is where those come closest
+const BEND_VANS := 1.6                        # ...and inside it, the vans of two neighbours, lengthwise behind them, no nearer one another than this
 const MOUTH := 6.6                            # nothing of a stall nearer the middle street's line than this, where it comes out into the bend
 
 ## The stalls: `kind` what it has (mercao_puestos.gd), `tarp` its colour, `van` its van's (null: none, a trailer),
 ## `who` who sells there ("manchego", "manchega", "moro", "mora", "gitano", "gitana"), `calle` the street ("E" or "W")
 ## and `lado` its side of it ("e" east, "o" west); they stand down each side in the order they are in here. Clothes
-## and the like down the east street, food and the house down the west one.
+## and the like down the east street, food and the house down the west one (the order of each row is also what makes
+## its pairs fall in the stretches clear of lamps and trees: move one and look at the self-test's «left out»). `como`: a second stall of goods the market
+## has already, whose words and prices it shares; it comes right after its first here and stands beside it, the two a
+## pair that one seller keeps (units, below). Round the bend ("S": "f" its outer side, "d" its inner one) the rows go
+## on from where the side streets' end.
 const STALLS := [
 	# the east street, its east side
 	{"id": "churros", "kind": "churros", "who": "manchega", "calle": "E", "lado": "e", "van": null},
-	{"id": "ropa_m", "kind": "ropa_m", "who": "gitana", "calle": "E", "lado": "e", "tarp": "rojo", "back": true, "van": 0xf1f1ee},
 	{"id": "bragas", "kind": "bragas", "who": "gitana", "calle": "E", "lado": "e", "tarp": "blanco", "back": true, "van": 0xf1f1ee},
 	{"id": "gafas", "kind": "gafas", "who": "moro", "calle": "E", "lado": "e", "tarp": "blanco", "van": 0xf1f1ee},
-	{"id": "bisuteria", "kind": "bisuteria", "who": "mora", "calle": "E", "lado": "e", "tarp": "azul", "van": 0xe9e6dc},
-	{"id": "merceria", "kind": "merceria", "who": "manchego", "calle": "E", "lado": "e", "tarp": "blanco", "van": 0xf1f1ee},
-	{"id": "telas", "kind": "telas", "who": "mora", "calle": "E", "lado": "e", "tarp": "amarillo", "van": 0xd8d4c8},
+	{"id": "ropa_m", "kind": "ropa_m", "who": "gitana", "calle": "E", "lado": "e", "tarp": "rojo", "back": true, "van": 0xf1f1ee},
+	{"id": "ropa_m_2", "kind": "ropa_m", "como": "ropa_m", "who": "gitana", "calle": "E", "lado": "e", "tarp": "azul", "back": true, "van": 0xf1f1ee},
 	{"id": "ropa_nino", "kind": "ropa_nino", "who": "gitana", "calle": "E", "lado": "e", "tarp": "verde", "back": true, "van": 0xf1f1ee},
+	{"id": "ropa_nino_2", "kind": "ropa_nino", "como": "ropa_nino", "who": "gitana", "calle": "E", "lado": "e", "tarp": "amarillo", "back": true, "van": 0xf1f1ee},
+	{"id": "merceria", "kind": "merceria", "who": "manchego", "calle": "E", "lado": "e", "tarp": "blanco", "van": 0xf1f1ee},
 	# ...and its west side
 	{"id": "helados", "kind": "helados", "who": "manchego", "calle": "E", "lado": "o", "van": null},
 	{"id": "ropa_h", "kind": "ropa_h", "who": "gitano", "calle": "E", "lado": "o", "tarp": "azul", "back": true, "van": 0xf1f1ee},
+	{"id": "ropa_h_2", "kind": "ropa_h", "como": "ropa_h", "who": "gitano", "calle": "E", "lado": "o", "tarp": "rojo", "back": true, "van": 0x9aa0a8},
 	{"id": "zapatos", "kind": "zapatos", "who": "gitano", "calle": "E", "lado": "o", "tarp": "verde", "van": 0xd8d4c8},
-	{"id": "cinturones", "kind": "cinturones", "who": "gitano", "calle": "E", "lado": "o", "tarp": "azul", "van": 0x9aa0a8},
+	{"id": "zapatos_2", "kind": "zapatos", "como": "zapatos", "who": "gitano", "calle": "E", "lado": "o", "tarp": "blanco", "van": 0xd8d4c8},
 	{"id": "alfombras", "kind": "alfombras", "who": "moro", "calle": "E", "lado": "o", "tarp": "amarillo", "van": 0xf1f1ee},
 	{"id": "calcetines", "kind": "calcetines", "who": "gitano", "calle": "E", "lado": "o", "tarp": "blanco", "van": 0xe9e6dc},
-	{"id": "mantas", "kind": "mantas", "who": "gitano", "calle": "E", "lado": "o", "tarp": "rojo", "van": 0xf1f1ee},
-	{"id": "menaje", "kind": "menaje", "who": "manchego", "calle": "E", "lado": "o", "tarp": "verde", "van": 0x9aa0a8},
+	{"id": "calcetines_2", "kind": "calcetines", "como": "calcetines", "who": "gitano", "calle": "E", "lado": "o", "tarp": "amarillo", "van": 0xf1f1ee},
 	# the west street, its east side
 	{"id": "bocadillos", "kind": "bocadillos", "who": "manchega", "calle": "W", "lado": "e", "van": null},
 	{"id": "fruta", "kind": "fruta", "who": "manchego", "calle": "W", "lado": "e", "tarp": "verde", "van": 0xf1f1ee},
+	{"id": "fruta_2", "kind": "fruta", "como": "fruta", "who": "manchego", "calle": "W", "lado": "e", "tarp": "azul", "van": 0xe9e6dc},
 	{"id": "verdura", "kind": "verdura", "who": "manchega", "calle": "W", "lado": "e", "tarp": "verde", "van": 0xe9e6dc},
+	{"id": "verdura_2", "kind": "verdura", "como": "verdura", "who": "manchega", "calle": "W", "lado": "e", "tarp": "blanco", "van": 0xd8d4c8},
 	{"id": "bacalao", "kind": "bacalao", "who": "manchego", "calle": "W", "lado": "e", "tarp": "blanco", "van": 0xf1f1ee},
 	{"id": "quesos", "kind": "quesos", "who": "manchego", "calle": "W", "lado": "e", "tarp": "amarillo", "van": 0xd8d4c8},
-	{"id": "frutos_secos", "kind": "frutos_secos", "who": "manchega", "calle": "W", "lado": "e", "tarp": "rojo", "van": 0xf1f1ee},
-	{"id": "especias", "kind": "especias", "who": "moro", "calle": "W", "lado": "e", "tarp": "azul", "van": 0xe9e6dc},
-	{"id": "flores", "kind": "flores", "who": "manchega", "calle": "W", "lado": "e", "tarp": "verde", "van": 0xf1f1ee},
+	{"id": "quesos_2", "kind": "quesos", "como": "quesos", "who": "manchego", "calle": "W", "lado": "e", "tarp": "blanco", "van": 0xd8d4c8},
 	# ...and its west side
 	{"id": "pollos", "kind": "pollos", "who": "manchego", "calle": "W", "lado": "o", "van": null},
 	{"id": "melones", "kind": "melones", "who": "manchega", "calle": "W", "lado": "o", "tarp": "verde", "van": 0xf1f1ee},
-	{"id": "dulces", "kind": "dulces", "who": "manchega", "calle": "W", "lado": "o", "tarp": "blanco", "van": 0xe9e6dc},
+	{"id": "melones_2", "kind": "melones", "como": "melones", "who": "manchega", "calle": "W", "lado": "o", "tarp": "amarillo", "van": 0xf1f1ee},
 	{"id": "vino", "kind": "vino", "who": "manchego", "calle": "W", "lado": "o", "tarp": "verde", "van": 0xf1f1ee},
+	{"id": "dulces", "kind": "dulces", "who": "manchega", "calle": "W", "lado": "o", "tarp": "blanco", "van": 0xe9e6dc},
+	{"id": "dulces_2", "kind": "dulces", "como": "dulces", "who": "manchega", "calle": "W", "lado": "o", "tarp": "azul", "van": 0xe9e6dc},
 	{"id": "aceitunas", "kind": "aceitunas", "who": "manchego", "calle": "W", "lado": "o", "tarp": "azul", "van": 0xd8d4c8},
-	{"id": "animales", "kind": "animales", "who": "manchega", "calle": "W", "lado": "o", "tarp": "verde", "van": 0xd8d4c8},
-	{"id": "juguetes", "kind": "juguetes", "who": "gitano", "calle": "W", "lado": "o", "tarp": "amarillo", "van": 0xf1f1ee},
-	{"id": "bolsos", "kind": "bolsos", "who": "mora", "calle": "W", "lado": "o", "tarp": "rojo", "van": 0x9aa0a8},
-	# round the bend, its outer side, from the west street's south end to the east street's (second stalls of goods
-	# the market has already: `como`, whose words and prices they share)
-	{"id": "fruta_2", "kind": "fruta", "como": "fruta", "who": "manchego", "calle": "S", "lado": "f", "tarp": "azul", "van": 0xe9e6dc},
-	{"id": "aceitunas_2", "kind": "aceitunas", "como": "aceitunas", "who": "manchego", "calle": "S", "lado": "f", "tarp": "verde", "van": 0xf1f1ee},
-	{"id": "verdura_2", "kind": "verdura", "como": "verdura", "who": "manchega", "calle": "S", "lado": "f", "tarp": "blanco", "van": 0xd8d4c8},
-	{"id": "frutos_secos_2", "kind": "frutos_secos", "como": "frutos_secos", "who": "manchega", "calle": "S", "lado": "f", "tarp": "amarillo", "van": 0xf1f1ee},
-	{"id": "flores_2", "kind": "flores", "como": "flores", "who": "manchega", "calle": "S", "lado": "f", "tarp": "rojo", "van": 0x9aa0a8},
-	{"id": "menaje_2", "kind": "menaje", "como": "menaje", "who": "manchego", "calle": "S", "lado": "f", "tarp": "azul", "van": 0xf1f1ee},
+	{"id": "aceitunas_2", "kind": "aceitunas", "como": "aceitunas", "who": "manchego", "calle": "W", "lado": "o", "tarp": "verde", "van": 0xf1f1ee},
+	# round the bend, its outer side, from the west street's south end to the east street's
+	{"id": "juguetes", "kind": "juguetes", "who": "gitano", "calle": "S", "lado": "f", "tarp": "amarillo", "van": 0xf1f1ee},
 	{"id": "juguetes_2", "kind": "juguetes", "como": "juguetes", "who": "gitano", "calle": "S", "lado": "f", "tarp": "rojo", "van": 0xe9e6dc},
+	{"id": "bolsos", "kind": "bolsos", "who": "mora", "calle": "S", "lado": "f", "tarp": "rojo", "van": 0x9aa0a8},
 	{"id": "bolsos_2", "kind": "bolsos", "como": "bolsos", "who": "mora", "calle": "S", "lado": "f", "tarp": "verde", "van": 0xf1f1ee},
-	{"id": "zapatos_2", "kind": "zapatos", "como": "zapatos", "who": "gitano", "calle": "S", "lado": "f", "tarp": "blanco", "van": 0xd8d4c8},
-	{"id": "ropa_m_2", "kind": "ropa_m", "como": "ropa_m", "who": "gitana", "calle": "S", "lado": "f", "tarp": "azul", "back": true, "van": 0xf1f1ee},
-	{"id": "ropa_h_2", "kind": "ropa_h", "como": "ropa_h", "who": "gitano", "calle": "S", "lado": "f", "tarp": "rojo", "back": true, "van": 0x9aa0a8},
-	{"id": "calcetines_2", "kind": "calcetines", "como": "calcetines", "who": "gitano", "calle": "S", "lado": "f", "tarp": "amarillo", "van": 0xf1f1ee},
+	{"id": "flores", "kind": "flores", "who": "manchega", "calle": "S", "lado": "f", "tarp": "verde", "van": 0xf1f1ee},
+	{"id": "flores_2", "kind": "flores", "como": "flores", "who": "manchega", "calle": "S", "lado": "f", "tarp": "rojo", "van": 0x9aa0a8},
+	{"id": "menaje", "kind": "menaje", "who": "manchego", "calle": "S", "lado": "f", "tarp": "verde", "van": 0x9aa0a8},
+	{"id": "menaje_2", "kind": "menaje", "como": "menaje", "who": "manchego", "calle": "S", "lado": "f", "tarp": "azul", "van": 0xf1f1ee},
+	{"id": "telas", "kind": "telas", "who": "mora", "calle": "S", "lado": "f", "tarp": "amarillo", "van": 0xd8d4c8},
+	{"id": "telas_2", "kind": "telas", "como": "telas", "who": "mora", "calle": "S", "lado": "f", "tarp": "verde", "van": 0xf1f1ee},
+	{"id": "bisuteria", "kind": "bisuteria", "who": "mora", "calle": "S", "lado": "f", "tarp": "azul", "van": 0xe9e6dc},
 	# ...and its inner side, either side of where the middle street comes out
-	{"id": "melones_2", "kind": "melones", "como": "melones", "who": "manchega", "calle": "S", "lado": "d", "tarp": "amarillo", "van": 0xf1f1ee},
-	{"id": "quesos_2", "kind": "quesos", "como": "quesos", "who": "manchego", "calle": "S", "lado": "d", "tarp": "blanco", "van": 0xd8d4c8},
+	{"id": "frutos_secos", "kind": "frutos_secos", "who": "manchega", "calle": "S", "lado": "d", "tarp": "rojo", "van": 0xf1f1ee},
+	{"id": "frutos_secos_2", "kind": "frutos_secos", "como": "frutos_secos", "who": "manchega", "calle": "S", "lado": "d", "tarp": "amarillo", "van": 0xf1f1ee},
+	{"id": "especias", "kind": "especias", "who": "moro", "calle": "S", "lado": "d", "tarp": "azul", "van": 0xe9e6dc},
 	{"id": "especias_2", "kind": "especias", "como": "especias", "who": "moro", "calle": "S", "lado": "d", "tarp": "rojo", "van": 0xf1f1ee},
-	{"id": "dulces_2", "kind": "dulces", "como": "dulces", "who": "manchega", "calle": "S", "lado": "d", "tarp": "azul", "van": 0xe9e6dc},
-	{"id": "telas_2", "kind": "telas", "como": "telas", "who": "mora", "calle": "S", "lado": "d", "tarp": "verde", "van": 0xf1f1ee},
+	{"id": "animales", "kind": "animales", "who": "manchega", "calle": "S", "lado": "d", "tarp": "verde", "van": 0xd8d4c8},
+	{"id": "cinturones", "kind": "cinturones", "who": "gitano", "calle": "S", "lado": "d", "tarp": "azul", "van": 0x9aa0a8},
 	{"id": "cinturones_2", "kind": "cinturones", "como": "cinturones", "who": "gitano", "calle": "S", "lado": "d", "tarp": "rojo", "van": 0x9aa0a8},
-	{"id": "ropa_nino_2", "kind": "ropa_nino", "como": "ropa_nino", "who": "gitana", "calle": "S", "lado": "d", "tarp": "amarillo", "back": true, "van": 0xf1f1ee},
+	{"id": "mantas", "kind": "mantas", "who": "gitano", "calle": "S", "lado": "d", "tarp": "rojo", "van": 0xf1f1ee},
 ]
 
 var G
@@ -213,12 +223,11 @@ func _place() -> void:
 		return
 	var obstacles := _obstacles()
 	var next := {}                                # street + side -> how far down it that row has got
-	for def: Dictionary in STALLS:
-		if String(def["calle"]) != "S":
-			_on_street(def.duplicate(), next, obstacles)
-	for def: Dictionary in STALLS:                # (round the bend, once the side streets' rows are down)
-		if String(def["calle"]) == "S":
-			_on_bend(def.duplicate(), next, obstacles)
+	var all: Array = units()
+	for u: Array in all:
+		if String(u[0]["calle"]) != "S":
+			_on_street(u, next, obstacles)
+	_round_bend(all.filter(func(u): return String(u[0]["calle"]) == "S"), next, obstacles)      # (once the side streets' rows are down)
 	_lane = Vector2(INF, -INF)
 	for s: Dictionary in stalls:                  # (how far round the ring each stands: the shoppers' way)
 		s["s"] = ring_s(s["p"])
@@ -229,16 +238,17 @@ func _place() -> void:
 	var west := Vector2(-(e[1] as Vector2).y, (e[1] as Vector2).x)
 	if west.x > 0.0:
 		west = -west
-	tout_spot = (e[0] as Vector2) + (e[1] as Vector2) * minf(float(next.get("Eo", FIRST)) - 2.0, float(e[2]) - 4.0) + west * (PATH_HALF + 1.0)
+	tout_spot = (e[0] as Vector2) + (e[1] as Vector2) * minf(float(next.get("Eo", FIRST + W + GAP)) - W - GAP + PITCH, float(e[2]) - 4.0) + west * (PATH_HALF + 1.0)
 	var w := street("W")                          # Vasile's pitch: past the last stall of the west street's west row, facing the street
 	var wout := Vector2(-(w[1] as Vector2).y, (w[1] as Vector2).x)
 	if wout.x > 0.0:
 		wout = -wout
-	vasile_spot = (w[0] as Vector2) + (w[1] as Vector2) * minf(float(next.get("Wo", FIRST)) - 2.0, float(w[2]) - 4.0) + wout * (PATH_HALF + 1.0)
+	vasile_spot = (w[0] as Vector2) + (w[1] as Vector2) * minf(float(next.get("Wo", FIRST + W + GAP)) - W - GAP + PITCH, float(w[2]) - 4.0) + wout * (PATH_HALF + 1.0)
 	saffron_spot = (w[0] as Vector2) + (w[1] as Vector2) * SAFFRON_AT - wout * (PATH_HALF + 1.0)      # the saffron buyer: at the west street's mouth, in the line of its east row, before the first stall
 	_saffron_h = atan2(wout.x, wout.y)
 	_vasile_h = atan2(-wout.x, -wout.y)
 	_back_lot(obstacles)
+	_bin_spots(obstacles)
 
 # ---------------- behind the stalls ----------------
 ## What stands on the ground behind the vans, all round the outside of the ring and between the west street and the
@@ -270,7 +280,7 @@ func _back_free(p: Vector2, r: float, obstacles: Array, segs: Array) -> bool:
 		if Geometry2D.get_closest_point_to_segment(p, sg.a, sg.b).distance_to(p) < float(sg.hw) + r + 1.0:
 			return false
 	for s: Dictionary in stalls:
-		if Puestos.spot_of(s, 0.0, -D - 1.9).distance_to(p) < r + 3.9 or Puestos.spot_of(s, 0.0, -D / 2.0).distance_to(p) < r + 5.0:
+		if van_spot(s).distance_to(p) < r + 3.9 or Puestos.spot_of(s, 0.0, -D / 2.0).distance_to(p) < r + 5.0:
 			return false
 	for e: Dictionary in back:
 		if (e["p"] as Vector2).distance_to(p) < r + float(e["r"]) + 0.8:
@@ -346,31 +356,74 @@ func _back_lot(obstacles: Array) -> void:
 			var along: Vector2 = at[1]
 			back.append({"i": back.size(), "kind": kind, "p": p, "ang": atan2(along.x, along.y) + rng.randf_range(-0.5, 0.5), "r": r, "zona": "dentro" if inside else "fuera"})
 
-## a stall at the next free place of its side of its street: clear of what stands there, and its van too
-func _on_street(s: Dictionary, next: Dictionary, obstacles: Array) -> void:
-	var st := street(String(s["calle"]))
+## The stalls in the order they stand, as the units they are put down by: one on its own, or the two of a pair, a
+## second stall (`como`) with the first it comes right after in STALLS, on its side of its street (the user, 7 Dec
+## 2026, to lighten the market, of the 19 kinds of goods it has two stalls of: the two side by side and one seller
+## for both, like one long stall; its 51 stalls and their tables stay, its sellers go from 52 to 33).
+static func units() -> Array:
+	var out: Array = []
+	for def: Dictionary in STALLS:
+		var last: Array = out[-1] if not out.is_empty() else []
+		if def.has("como") and last.size() == 1 and String(last[0]["id"]) == String(def["como"]) and String(last[0]["calle"]) == String(def["calle"]) and String(last[0]["lado"]) == String(def["lado"]):
+			last.append(def.duplicate())
+		else:
+			out.append([def.duplicate()])
+	return out
+
+func _stand(s: Dictionary, row: String, p: Vector2, out: Vector2) -> void:
+	s["w"] = W
+	s["d"] = D
+	s["fila"] = row
+	s["p"] = p
+	s["ang"] = atan2(-out.x, -out.y)              # facing the street
+
+## the two of a pair know each other: `pareja` the other's id, `junto` the side of its own frame the other stands at
+## (1.0 its seller's left, -1.0 the right) and `raja` the slit between them (mercao_puestos.gd: what lies about a
+## stall, and its van, keep to its free end)
+func _pair_up(u: Array) -> void:
+	if u.size() != 2:
+		return
+	for i in range(2):
+		var s: Dictionary = u[i]
+		var o: Dictionary = u[1 - i]
+		s["pareja"] = String(o["id"])
+		s["junto"] = 1.0 if ((o["p"] as Vector2) - (s["p"] as Vector2)).dot(Puestos.spot_of(s, 1.0, 0.0) - (s["p"] as Vector2)) > 0.0 else -1.0
+		s["raja"] = PAIR_SLIT
+
+## where a stall's van stands, more or less: behind it, a pair's out towards its free end
+static func van_spot(s: Dictionary) -> Vector2:
+	return Puestos.spot_of(s, -float(s.get("junto", 0.0)) * PAIR_VAN, -D - 1.9)
+
+## a stall clear of what stands at the fairground, and its van too
+func _clear(s: Dictionary, obstacles: Array) -> bool:
+	var mid: Vector2 = Puestos.spot_of(s, 0.0, -D / 2.0)
+	var van: Vector2 = van_spot(s)
+	var has_van: bool = s.get("van") != null
+	return not obstacles.any(func(q): return q.distance_to(mid) < CLEAR + 0.6 or (has_van and q.distance_to(van) < CLEAR + 0.4))
+
+## a stall, or a pair, at the next free place of its side of its street: clear of what stands there, and its van too
+func _on_street(u: Array, next: Dictionary, obstacles: Array) -> void:
+	var first: Dictionary = u[0]
+	var st := street(String(first["calle"]))
 	var a: Vector2 = st[0]
 	var dir: Vector2 = st[1]
-	var side: String = String(s["lado"])
-	var row: String = String(s["calle"]) + side
+	var side: String = String(first["lado"])
+	var row: String = String(first["calle"]) + side
 	var out: Vector2 = Vector2(-dir.y, dir.x)     # from the street's middle to this side
 	if (out.x < 0.0) == (side == "e"):
 		out = -out
 	var t: float = float(next.get(row, FIRST))
-	s["w"] = W
-	s["d"] = D
-	s["fila"] = row
-	s["ang"] = atan2(-out.x, -out.y)              # facing the street
-	for _try in range(10):
-		s["p"] = a + dir * t + out * FRONT
-		var mid: Vector2 = Puestos.spot_of(s, 0.0, -D / 2.0)
-		var van: Vector2 = Puestos.spot_of(s, 0.0, -D - 1.9)
-		if not obstacles.any(func(q): return q.distance_to(mid) < CLEAR + 0.6 or (s.get("van") != null and q.distance_to(van) < CLEAR + 0.4)):
+	var reach: float = float(u.size() - 1) * PAIR_STEP      # (from the middle of its first stall to that of its last)
+	for _try in range(STREET_TRIES):
+		for i in range(u.size()):
+			_stand(u[i], row, a + dir * (t + float(i) * PAIR_STEP) + out * FRONT, out)
+		_pair_up(u)
+		if u.all(func(s): return _clear(s, obstacles)):
 			break
-		t += 1.2
-	next[row] = t + STEP
-	if t < float(st[2]) - 4.0:
-		stalls.append(s)
+		t += STREET_STEP
+	next[row] = t + reach + W + GAP
+	if t + reach < float(st[2]) - 4.0:
+		stalls.append_array(u)
 
 ## the ring's corners, from the west street's north end round the bend to the east street's
 static func ring() -> Array:
@@ -419,48 +472,91 @@ static func ring_s(p: Vector2) -> float:
 		run += a.distance_to(b)
 	return out
 
-## a stall of the bend at the next free place of its side: on from where the side street's row of that side ended,
-## clear of what stands there, of the middle street's mouth, and of the stalls already down
-func _on_bend(s: Dictionary, next: Dictionary, obstacles: Array) -> void:
-	var outer: bool = String(s["lado"]) == "f"
+## The bend's two rows, on from where the side streets' rows end: each put down as tight as its rules allow, and the
+## room then left at its end shared out among its gaps, as much of it as still lets every stall in.
+var bend_room := {}                           # row -> metres left past its last stall, as it stands (the self-test)
+
+func _round_bend(us: Array, next: Dictionary, obstacles: Array) -> void:
+	var base: int = stalls.size()
+	var want := 0
+	var count := {"Sf": 0, "Sd": 0}
+	for u: Array in us:
+		want += u.size()
+		count["Sf" if String(u[0]["lado"]) == "f" else "Sd"] += 1
+	var room: Dictionary = _bend_rows(us, next.duplicate(), obstacles, {})
+	if stalls.size() - base < want:
+		return                                    # (not all of them in even so: as they are -- the self-test says which are left out)
+	for share in [1.0, 0.8, 0.6, 0.4, 0.2]:
+		stalls.resize(base)
+		var extra := {}
+		for row in count:
+			extra[row] = float(share) * maxf(0.0, float(room.get(row, 0.0))) / float(maxi(1, int(count[row])))
+		_bend_rows(us, next.duplicate(), obstacles, extra)
+		if stalls.size() - base == want:
+			return
+	stalls.resize(base)
+	_bend_rows(us, next.duplicate(), obstacles, {})
+
+func _bend_rows(us: Array, next: Dictionary, obstacles: Array, extra: Dictionary) -> Dictionary:
+	bend_room = {}
+	for u: Array in us:
+		_on_bend(u, next, obstacles, float(extra.get("Sf" if String(u[0]["lado"]) == "f" else "Sd", 0.0)))
+	return bend_room
+
+## a stall of the bend, or a pair (in a line, as one), at the next free place of its side: on from where the side
+## street's row of that side ended, clear of what stands there, of the middle street's mouth, and of the stalls
+## already down (`more`: that much farther from them than its rules say)
+func _on_bend(u: Array, next: Dictionary, obstacles: Array, more: float) -> void:
+	var outer: bool = String(u[0]["lado"]) == "f"
 	var row: String = "Sf" if outer else "Sd"
 	var from: float = float(next.get(row, float(next.get("Wo" if outer else "We", FIRST)) + (BEND_PITCH if outer else 0.0)))
 	var to: float = ring_len() - float(next.get("Ee" if outer else "Eo", FIRST)) - (0.0 if outer else BEND_PITCH)
-	s["w"] = W
-	s["d"] = D
-	s["fila"] = row
-	var t := from
-	while t <= to:
+	var half: float = float(u.size() - 1) * PAIR_STEP / 2.0
+	var t := from + half                          # (its middle)
+	while t + half <= to:
 		var at := ring_at(t)
 		var out: Vector2 = (at[2] as Vector2) * (1.0 if outer else -1.0)
-		s["p"] = (at[0] as Vector2) + out * FRONT
-		s["ang"] = atan2(-out.x, -out.y)              # facing the street
-		if _bend_free(s, outer, obstacles):
-			stalls.append(s)
+		for i in range(u.size()):
+			_stand(u[i], row, (at[0] as Vector2) + (at[1] as Vector2) * (float(i) * PAIR_STEP - half) + out * FRONT, out)
+		_pair_up(u)
+		if u.all(func(s): return _bend_free(s, outer, obstacles, more)):
+			stalls.append_array(u)
+			bend_room[row] = to - t - half
 			break
 		t += 0.6
-	next[row] = t + 1.0
+	next[row] = t + half + 1.0
 
-func _bend_free(s: Dictionary, outer: bool, obstacles: Array) -> bool:
+func _bend_free(s: Dictionary, outer: bool, obstacles: Array, more := 0.0) -> bool:
 	var mid: Vector2 = Puestos.spot_of(s, 0.0, -D / 2.0)
 	var back: Vector2 = Puestos.spot_of(s, 0.0, -D)
-	var van: Vector2 = Puestos.spot_of(s, 0.0, -D - 1.9)
+	var van: Vector2 = van_spot(s)
 	var has_van: bool = s.get("van") != null
-	if obstacles.any(func(q): return q.distance_to(mid) < CLEAR + 0.6 or (has_van and q.distance_to(van) < CLEAR + 0.4)):
+	if not _clear(s, obstacles):
 		return false
 	for q: Vector2 in ([mid, back, van] if has_van else [mid, back]):
 		if Geometry2D.get_closest_point_to_segment(q, MIDDLE[0], MIDDLE[1]).distance_to(q) < MOUTH:
 			return false
 	var rows: Array = ["Wo", "Ee", "Sf"] if outer else ["We", "Eo", "Sd"]
-	for o: Dictionary in stalls:
+	var mine: Array = _van_line(s)
+	for o: Dictionary in stalls:                  # (its pair is not among them yet: the two go down together)
 		if Puestos.spot_of(o, 0.0, -D / 2.0).distance_to(mid) < 5.6:
 			return false
 		if rows.has(String(o.get("fila", ""))):
-			if outer and (o["p"] as Vector2).distance_to(s["p"]) < BEND_APART:
+			if outer and (o["p"] as Vector2).distance_to(s["p"]) < BEND_APART + more:
 				return false
-			if not outer and Puestos.spot_of(o, 0.0, -D).distance_to(back) < BEND_BACKS:
+			if not outer and Puestos.spot_of(o, 0.0, -D).distance_to(back) < BEND_BACKS + more:
 				return false
+			if not outer and has_van and o.get("van") != null:
+				var theirs: Array = _van_line(o)
+				var near: PackedVector2Array = Geometry2D.get_closest_points_between_segments(mine[0], mine[1], theirs[0], theirs[1])
+				if near[0].distance_to(near[1]) < BEND_VANS:
+					return false
 	return true
+
+## a stall's van as a line, end to end of it, lengthwise behind the stall (the short ones of inside the bend)
+static func _van_line(s: Dictionary) -> Array:
+	var x: float = -float(s.get("junto", 0.0)) * PAIR_VAN
+	return [Puestos.spot_of(s, x - 2.6, -D - 1.9), Puestos.spot_of(s, x + 2.6, -D - 1.9)]
 
 func stall(id: String) -> Dictionary:
 	for s: Dictionary in stalls:
@@ -479,6 +575,87 @@ func bounds() -> Array:
 	for s: Dictionary in stalls:
 		r = maxf(r, mid.distance_to(s["p"]))
 	return [mid, r]
+
+# ---------------- the town's containers ----------------
+## Three of the town's big kerb containers brought for the day (the user, 7 Dec 2026, of the pairs' pictures: «Pondría
+## dos o tres contenedores de los que ya tenemos»): props.gd's own "container", knocked over like any other, in the
+## widest gaps left between two stalls of a row -- where a lamp or a tree made a pair stand further on --, a street
+## (or the bend) one at most, in the line of the tables and facing the street. There while anything of the market is,
+## its litter too. Each: {p, ang, variant, fila}.
+const BINS := [0, 2, 1]                       # beige with a green lid, blue (the cardboard), yellow
+const BIN_GAP := 8.0                          # the clear span between two stalls' frames it wants, at least
+const BIN_ENDS := 3.2                         # ...and this far from either frame: clear of what lies about a stall's end
+const BIN_BACK := 1.0                         # behind the stalls' front line: off the street
+var bins: Array = []
+var _bin_nodes: Array = []
+
+func _bin_spots(obstacles: Array) -> void:
+	bins.clear()
+	var gaps: Array = []
+	for i in range(stalls.size() - 1):
+		var a: Dictionary = stalls[i]
+		var b: Dictionary = stalls[i + 1]
+		if String(a["fila"]) != String(b["fila"]) or String(a.get("pareja", "")) == String(b["id"]):
+			continue
+		var span: float = absf(float(b["s"]) - float(a["s"])) - W
+		if span >= BIN_GAP:
+			gaps.append([span, a, b])
+	gaps.sort_custom(func(x, y): return float(x[0]) > float(y[0]))
+	var used := {}
+	for gp in gaps:
+		if bins.size() >= BINS.size():
+			break
+		var a: Dictionary = gp[1]
+		var row: String = String(a["fila"])
+		if used.has(row.left(1)):
+			continue
+		var sa: float = float(a["s"])
+		var sb: float = float(gp[2]["s"])
+		var at0 := ring_at(sa)
+		var side: float = 1.0 if ((a["p"] as Vector2) - (at0[0] as Vector2)).dot(at0[2]) > 0.0 else -1.0
+		var room: float = float(gp[0]) / 2.0 - BIN_ENDS
+		for off in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]:
+			if absf(float(off)) > room:
+				continue
+			var at := ring_at((sa + sb) / 2.0 + float(off))
+			var out: Vector2 = (at[2] as Vector2) * side
+			var p: Vector2 = (at[0] as Vector2) + out * (FRONT + BIN_BACK)
+			if _bin_free(p, row, obstacles):
+				bins.append({"p": p, "ang": atan2(-out.x, -out.y), "variant": int(BINS[bins.size()]), "fila": row})
+				used[row.left(1)] = true
+				break
+
+func _bin_free(p: Vector2, row: String, obstacles: Array) -> bool:
+	if obstacles.any(func(q): return q.distance_to(p) < 1.7):
+		return false
+	if row == "Sd" and Geometry2D.get_closest_point_to_segment(p, MIDDLE[0], MIDDLE[1]).distance_to(p) < PATH_HALF + 2.0:
+		return false                              # (inside the bend: not in the middle street's mouth)
+	for q in [vasile_spot, tout_spot, saffron_spot]:
+		if (q as Vector2).distance_to(p) < 3.0:
+			return false
+	for e: Dictionary in back:
+		if (e["p"] as Vector2).distance_to(p) < float(e["r"]) + 1.6:
+			return false
+	for s: Dictionary in stalls:
+		if Puestos.spot_of(s, 0.0, -D / 2.0).distance_to(p) < W / 2.0 + 2.6 or van_spot(s).distance_to(p) < 3.6:
+			return false
+	return true
+
+## the containers stood there, or taken away (props.gd keeps them: knocked over and put back like the town's)
+func _bins_sync(there: bool) -> void:
+	_bin_nodes = _bin_nodes.filter(func(b): return is_instance_valid(b))
+	if there == (not _bin_nodes.is_empty()) or G.get("props") == null or G.props == null:
+		return
+	if there:
+		for e: Dictionary in bins:
+			var b = G.props._prop("container", e["p"], float(e["ang"]), int(e["variant"]))
+			b.set_meta("mercao_bin", true)
+			_bin_nodes.append(b)
+	else:
+		for b in _bin_nodes:
+			G.props.forget(b)
+			b.queue_free()
+		_bin_nodes.clear()
 
 # ---------------- up and down ----------------
 func _layer(key: String):
@@ -541,6 +718,7 @@ func sync(force := false) -> void:
 					_apply(_want())
 					_fading = false
 					G.escenas.fade(0.0, 0.45))
+	_bins_sync(not shown.is_empty())              # (the town's containers: with the first of it, gone with the last)
 	var dark: bool = G.get("sky_fx") != null and G.sky_fx != null and float(G.sky_fx.night) > DARK
 	var bulbs: bool = dark and shown.has("armazon")
 	if bulbs != lit:
@@ -560,6 +738,7 @@ func _apply(want: Array) -> void:
 			layers[key].set_on(false)
 	shown = want.duplicate()
 	_stare = 0.0
+	_bins_sync(not shown.is_empty())              # (the town's containers under the same fade as the stalls)
 	_staff(want.has("furgos"))
 	_saffron_sync(true)                           # (with them, whoever is looking: the fade that brings or takes the stalls covers him too)
 
@@ -584,12 +763,14 @@ func tick(dt: float) -> void:
 	_signs()
 	sync()
 	_cries(EVERY)
+	_tend()
 	bragas.tick()
 	recao.tick()
 	_radio_tick()
 
 # ================= the sellers =================
-## One at each stall, nobody of the town's: anonymous, as the user had it ("Me parece bien": «El de la fruta», «La de
+## One at each stall, and one for the two of a pair (units, above: `ids` both stalls', and they go to the one you
+## stand before, _tend), nobody of the town's: anonymous, as the user had it ("Me parece bien": «El de la fruta», «La de
 ## las bragas»), with the same face every Tuesday. They are there from the vans' coming to their going; they cry
 ## their goods and sell only while the market is open.
 
@@ -631,7 +812,7 @@ const VOICES := {"manchego": "old_m", "manchega": "old_f", "moro": "adult_m", "m
 const CRY := [2.5, 5.5]          # seconds between one cry and the next, while you are near
 const CRY_NEAR := 30.0
 
-var people: Array = []           # {n, id, who}: the sellers
+var people: Array = []           # {n, id, txt, who, and the one of a pair ids: its two stalls}: the sellers
 var tout_spot := Vector2.ZERO    # where the one with the tobacco «de estraperlo» stands, past the last stall
 var _cry := 3.0
 var _chat := {}
@@ -645,12 +826,82 @@ static func group(who: String) -> String:
 
 func _make_people() -> void:
 	for s: Dictionary in stalls:
-		var at: Vector2 = Puestos.spot_of(s, -2.75, 0.3) if Puestos.TRAILERS.has(String(s["kind"])) else Puestos.spot_of(s, 0.7, -1.5)      # (beside the trailer, or behind the table)
+		if s.has("pareja") and s.has("como"):
+			continue                              # (the second of a pair: its first one's seller keeps both)
 		var txt := String(s.get("como", s["id"]))    # (whose words: a second stall of the same goods says the first one's)
-		people.append({"n": _seller(String(s["id"]), String(s["who"]), at, float(s["ang"]), txt), "id": String(s["id"]), "txt": txt, "who": String(s["who"])})
+		var at := seller_spot(s)
+		if s.has("pareja"):                       # (of a pair: between its two tables until somebody stands before one, _tend)
+			at = (at + seller_spot(stall(String(s["pareja"])))) / 2.0
+		var e := {"n": _seller(String(s["id"]), String(s["who"]), at, float(s["ang"]), txt), "id": String(s["id"]), "txt": txt, "who": String(s["who"])}
+		if s.has("pareja"):
+			e["ids"] = [String(s["id"]), String(s["pareja"])]
+		people.append(e)
 	if tout_spot != Vector2.ZERO:
 		var dir: Vector2 = street("E")[1]
 		people.append({"n": _seller("estraperlo", "gitano", tout_spot, atan2(-dir.x, -dir.y)), "id": "estraperlo", "txt": "estraperlo", "who": "gitano"})
+
+## where a stall's seller stands: beside the trailer, or behind the table (one of a pair's, a step towards the other)
+static func seller_spot(s: Dictionary) -> Vector2:
+	if Puestos.TRAILERS.has(String(s["kind"])):
+		return Puestos.spot_of(s, -2.75, 0.3)
+	return Puestos.spot_of(s, float(s["junto"]) * 0.4 if s.has("junto") else 0.7, -1.5)
+
+## you, stood before a stall's table (no deeper into the street than `deep`)
+func _before(s: Dictionary, pp: Vector2, deep: float) -> bool:
+	var v: Vector3 = Puestos.xf_of(s).affine_inverse() * Vector3(pp.x, MapData.height(s["p"]), pp.y)
+	return absf(v.x) < float(s["w"]) / 2.0 + 0.3 and v.z > -0.3 and v.z < deep
+
+## The seller of a pair keeps both its stalls, «un solo vendedor entre ambos»: they wait between the two tables and
+## go behind the table of the one you stand before (their `home`: game.gd walks whoever keeps a place back to it), and
+## that one is then the stall they sell at (try_on); with you before neither, back between the two. Turned back to the
+## street when you are gone and not looking.
+const TEND_NEAR := 12.0
+
+## where the seller of a pair waits: between its two tables, behind the slit
+func pair_rest(e: Dictionary) -> Vector2:
+	return (seller_spot(stall(String(e["ids"][0]))) + seller_spot(stall(String(e["ids"][1])))) / 2.0
+
+func _tend() -> void:
+	if not on() or G.indoors or G.get("player") == null or G.player == null:
+		return
+	var pp: Vector2 = G.player.p
+	for e in people:
+		if not e.has("ids"):
+			continue
+		var n = e["n"]
+		if not is_instance_valid(n) or n.away:
+			continue
+		if (G.dlg != null and G.dlg.get("from") == n) or (G._ask != null and G._ask.get("from") == n):
+			continue
+		var d: float = (n.p as Vector2).distance_to(pp)
+		var at: Vector2 = pair_rest(e)
+		var before := ""
+		if d <= TEND_NEAR:
+			for id in e["ids"]:
+				var s: Dictionary = stall(String(id))
+				if not s.is_empty() and _before(s, pp, 2.6):
+					at = seller_spot(s)
+					before = String(id)
+					break
+		if at.distance_to(n.home) > 0.3:
+			n.home = at
+		if before != "":
+			n.set_meta("mercao_puesto", before)
+		if d > TEND_NEAR:
+			var own: Dictionary = stall(String(n.get_meta("mercao_puesto", e["id"])))
+			if not own.is_empty() and (n.p as Vector2).distance_to(n.home) < 0.3 and absf(angle_difference(n.h, float(own["ang"]))) > 0.2 and not G.sees(n.p):
+				n.h = float(own["ang"])
+
+## at their stall: where they stand, or one of a pair anywhere behind its two tables
+func at_post(e: Dictionary) -> bool:
+	var n = e["n"]
+	if not is_instance_valid(n):
+		return false
+	if not e.has("ids"):
+		return (n.p as Vector2).distance_to(n.home) <= 0.3
+	var a: Vector2 = seller_spot(stall(String(e["ids"][0])))
+	var b: Vector2 = seller_spot(stall(String(e["ids"][1])))
+	return Geometry2D.get_closest_point_to_segment(n.p, a, b).distance_to(n.p) <= 0.5
 
 func _seller(id: String, who: String, at: Vector2, h: float, txt := ""):
 	if txt == "":
@@ -697,9 +948,9 @@ func _seller(id: String, who: String, at: Vector2, h: float, txt := ""):
 	n.sync()
 	return n
 
-func seller(id: String):
+func seller(id: String):                      # (of either stall of a pair: the one who keeps both)
 	for e in people:
-		if String(e["id"]) == id:
+		if String(e["id"]) == id or (e.get("ids", []) as Array).has(id):
 			return e["n"]
 	return null
 
@@ -1047,14 +1298,12 @@ func prefer(n):
 	var pp: Vector2 = G.player.p
 	for e in people:
 		var who = e["n"]
-		if not is_instance_valid(who) or who.away:
+		if not is_instance_valid(who) or who.away or (who.p as Vector2).distance_to(pp) >= SELLER_REACH:
 			continue
-		var s: Dictionary = stall(String(e["id"]))
-		if s.is_empty() or (s["p"] as Vector2).distance_squared_to(pp) > 36.0:
-			continue
-		var v: Vector3 = Puestos.xf_of(s).affine_inverse() * Vector3(pp.x, MapData.height(s["p"]), pp.y)
-		if absf(v.x) < float(s["w"]) / 2.0 + 0.3 and v.z > -0.3 and v.z < 1.9 and (who.p as Vector2).distance_to(pp) < SELLER_REACH:
-			return who
+		for id in e.get("ids", [e["id"]]):          # (either stall of a pair: its seller comes to the one you stand before, _tend)
+			var s: Dictionary = stall(String(id))
+			if not s.is_empty() and (s["p"] as Vector2).distance_squared_to(pp) <= 36.0 and _before(s, pp, 1.9):
+				return who
 	if saffron_man != null and is_instance_valid(saffron_man) and not saffron_man.away and (saffron_man.p as Vector2).distance_to(pp) < SAFFRON_REACH:
 		return saffron_man                        # (the saffron buyer before a shopper going by him)
 	return n

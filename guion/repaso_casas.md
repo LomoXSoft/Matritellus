@@ -2284,3 +2284,13 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** la casa de ladrillo de dos plantas; la casa vieja ocre con su tapial; el almacén encalado; la tapia crema larga; las tres naves de ladrillo y bloque; la nave del portón verde con sus dos tapias; la caseta de la ventana enrejada; el almacén de la puerta corredera; los dos lados cortos de la nave de la esquina; la grava del hostal hasta la carretera.
 - **Sigue sin hacer:** dos naves (y algo la caseta de la ventana enrejada) salen sobre un zócalo alto; la tapia crema queda metida donde la pone Catastro; el almacén de la puerta corredera es aproximado (un árbol lo tapa); una casa metida que no se ve y algunas partes traseras.
+
+## Calle de las Monjas: los retoques pendientes y Monjas 23 (7/12, APROBADO: «Si no hay casa, visto bueno y siguiente»)
+
+- **Hecho:** el rótulo de la carnicería de la 73; la 72 beige grisácea; la planta baja ocre de la 75; la 77 de ladrillo claro con portón, puerta bajo arco y ventanas en arco; la 81 hecha de frente; el zócalo terracota de la 94; el piso volado de ladrillo de la 99; el dintel de hormigón del portón verde; el portón de la tapia gris en su punta; la 21 como la casa vieja de la portada de piedra; la 23, la fachada estrecha junto al convento.
+- **Sigue sin hacer:** los marcos de ladrillo de la 75; la portada y el escudo de la 21 se distinguen poco; el corral de Nalda 12 queda genérico (la foto es de 2013 y hoy está techado); las tres cajitas planas de detrás.
+
+## Restos del sur: Constitución, Victor Pradera y Triunfo (7/12, APROBADO: «Visto bueno y siguiente»)
+
+- **Hecho:** la casa estrecha crema de la Av. de la Constitución y la tapia de paneles y chapa de al lado; la casa blanca del portón en arco de Victor Pradera, a ras del cuartel; el solar en obras de enfrente con su valla de malla; el muro de bloques del Triunfo con su portón verde y el portón gris de la nave; la casa estrecha beige del «se vende».
+- **Sigue sin hacer:** una casa del Triunfo sin Street View cerca; los solares de la Calle de la Estrella; la nave verde de la Av. de la Constitución; la casa del «se vende» parece más ancha en la foto; la vecina amarilla tiene en realidad revoco de rombos; las paredes de los lados del solar salen lisas.

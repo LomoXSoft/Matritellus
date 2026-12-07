@@ -845,6 +845,33 @@ residencia = {'o': [312.0, 465.0]}
 _residencia_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'residencia.gd')
 if not (cristoprado and os.path.exists(_residencia_gd) and 'const READY := true' in open(_residencia_gd, encoding='utf-8').read()):      # (not built yet: the home stays as Catastro's block)
     RESIDENCIA_RC, residencia, residencia_built = None, {}, []
+# Pedroprix, the petrol station of the Carretera Antigua (godot/scripts/pedroprix.gd; the user, 6 December 2026; Pretil's
+# notes pedroprix/): Catastro's parts of its parcel are not raised -- pedroprix.gd builds the canopy and the shop, and
+# the car wash where it really stands, against the sports hall (Catastro's part 3 is open forecourt). No block_list
+# entry (the service road keeps its width), no relief or road change.
+PEDROPRIX_RC = '5087002VJ5658N'
+_pedroprix_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'pedroprix.gd')
+if not (os.path.exists(_pedroprix_gd) and 'const READY := true' in open(_pedroprix_gd, encoding='utf-8').read()):      # (not built yet: Catastro's parts stay)
+    PEDROPRIX_RC = None
+# The Tanatorio of the Carretera Antigua (godot/scripts/tanatorio.gd; the user, 7 December 2026; Pretil's notes
+# tanatorio_coop/): Catastro's building is not raised -- tanatorio.gd builds it, its two-storey office «Acceso a salones»
+# (not in Catastro) and the forecourt. Its rings go in block_list so the back street (road 406) keeps its fitted width.
+TANATORIO_RC = '4898006VJ5649N'
+tanatorio_built = [Polygon([(587.4, -627.5), (569.4, -620.1), (568.8, -622.3), (562.0, -650.9), (573.5, -656.4), (575.4, -652.4), (579.1, -654.1), (588.3, -635.1), (584.6, -633.4)]),
+                   Polygon([(587.26, -632.39), (593.27, -617.02), (603.51, -621.03), (597.51, -636.4)])]
+_tanatorio_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'tanatorio.gd')
+if not (os.path.exists(_tanatorio_gd) and 'const READY := true' in open(_tanatorio_gd, encoding='utf-8').read()):      # (not built yet: Catastro's building stays)
+    TANATORIO_RC, tanatorio_built = None, []
+# ...and the farmers' co-op beside it with its petrol station (godot/scripts/labradores.gd; same day): the block, the
+# canopies, the car wash and the hut are not raised; labradores.gd builds them and the shed (not in Catastro).
+LABRADORES_RC = '4898004VJ5649N'
+labradores_built = [Polygon([(567.2, -607.3), (569.4, -620.1), (587.4, -627.5), (589.0, -628.2), (592.2, -619.8), (593.2, -617.2), (581.55, -612.79)]),
+                    Polygon([(600.1, -616.0), (605.9, -616.0), (610.0, -602.6), (604.2, -600.6)]),
+                    Polygon([(574.15, -565.04), (580.61, -569.4), (584.45, -564.2), (578.2, -559.59)]),
+                    Polygon([(611.75, -585.7), (609.65, -589.54), (614.25, -591.64), (615.73, -587.86)])]
+_labradores_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'labradores.gd')
+if not (os.path.exists(_labradores_gd) and 'const READY := true' in open(_labradores_gd, encoding='utf-8').read()):      # (not built yet: Catastro's parts stay)
+    LABRADORES_RC, labradores_built = None, []
 # The cooperative on the Avenida de la Constitución is hand-built as well (godot/scripts/coop.gd), from street photos.
 # Its frame: the origin is on the centre line of the avenue at the south end of the compound, u runs north along
 # the avenue and the compound lies to the east of it. Catastro parts and generic trees are kept out of that rectangle.
@@ -1032,6 +1059,9 @@ def add_part(g, bid, floors, look=None, hand=None):
     if bid == CRISTOBAL_RC: return                               # ...and the little hermitage of San Cristóbal
     if bid == POLIDEPORTIVO_RC: return                           # ...and the town's sports hall
     if bid == ESTACION_RC: return                                # ...and the bus station
+    if bid == PEDROPRIX_RC: return                               # ...and Pedroprix, the petrol station of the Carretera Antigua
+    if bid == TANATORIO_RC: return                               # ...and the Tanatorio of the Carretera Antigua
+    if bid == LABRADORES_RC: return                              # ...and the farmers' co-op beside it
     if bid == VET_RC: return                                     # ...and the veterinary clinic of the Arroyuelo Medio
     if bid == SORPASSO_RC: return                                # ...and the pizzeria of the Paseo del Cristo
     if bid == ALMAZARA_RC: return                                # ...and the oil mill of the road to Villacañas
@@ -1359,7 +1389,7 @@ print('slopes (%%): median %.1f, 90%% under %.1f, 99%% under %.1f, steepest %.1f
 # no wall to its yard, 18 m of it open, its roof seen from below, because a lean-to stands against the east half of
 # that side (the user, 28 November 2026: "arreglado el fallo viejo de la nave"). At each of these points the wall
 # of the generic building that passes through it is cut in two, and each half is then asked on its own (Pretil).
-WALL_CUTS = [(32.2, -1009.9)]
+WALL_CUTS = []      # (the one cut at (32.2, -1009.9), the green nave of the Av. de la Constitución, is now its key's "cuts": cons_125, 7 Dec 2026)
 for _q in WALL_CUTS:
     _cut = 0
     for p in parts:
@@ -1703,6 +1733,8 @@ if cuevas: block_list.extend(cuevas_built)          # (the dance hall of the old
 if travesia: block_list.extend(travesia_built)      # (the west row of the Travesía del Clavel and the white house on the Clavel, likewise)
 if cristoprado: block_list.append(cristoprado_built)    # (the hermitage of the Cristo del Prado, likewise)
 if residencia: block_list.extend(residencia_built)    # (and the old people's home beside it)
+block_list.extend(tanatorio_built)    # (the Tanatorio of the Carretera Antigua and its office: the back street keeps its width)
+block_list.extend(labradores_built)    # (and the co-op beside it)
 block_tree = STRtree(block_list)
 def building_dist(x, z):
     i = block_tree.nearest(Point(x, z)); return block_list[i].distance(Point(x, z))

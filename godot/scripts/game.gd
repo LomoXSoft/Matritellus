@@ -2161,10 +2161,12 @@ func firmas_done() -> void:
 const SAFFRON_N := 40
 const SAFFRON_AWAY := 15.0
 var saffron_day := -1           # the day the public ones were last spread
+var _saffron_at: Array = []     # where they were laid that day, the picked ones too (taken out of flowers, but still to be kept away from)
 
 func _spread_saffron() -> void:          # (in the Modo Chavisca: the old ones taken away, no new ones)
 	saffron_day = day_n
-	var before: Array = []
+	var before: Array = _saffron_at.duplicate()
+	_saffron_at.clear()
 	for i in range(flowers.size() - 1, -1, -1):
 		if flowers[i].get("hidden", false):
 			continue
@@ -2195,6 +2197,7 @@ func _spread_saffron() -> void:          # (in the Modo Chavisca: the old ones t
 		if pickups != null:
 			pickups.dress(g)
 		flowers.append({"node": g, "p": fp})
+		_saffron_at.append(fp)
 		made += 1
 
 func _dress_flowers() -> void:

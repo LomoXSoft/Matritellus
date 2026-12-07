@@ -9859,6 +9859,196 @@ func _hostal_checks() -> void:
 	var slab_off: float = MapData.foot(sp) - (MapData.height(sp) + float(sw[1].SLAB_UP))
 	_check(float(sw[1].paved) > 60.0 and absf(slab_off) < 0.01, "the Santa Ana's pavement is laid up to the wall's foot (%.0f m2) and walked on its top (%.3f m off)" % [float(sw[1].paved), slab_off])
 
+func _pedroprix_checks() -> void:
+	var ps: Array = g.world.get("pedroprix") if g.world.get("pedroprix") != null else []
+	var byk := {}
+	for p in ps:
+		if bool(p.fits):
+			byk[String(p.what)] = p
+	_check(byk.size() == 4, "Pedroprix, the petrol station of the Carretera Antigua, is built by hand (its pieces: %s)" % str(byk.keys()))
+	if byk.size() < 4:
+		return
+	var c = byk["marquesina"]
+	var generic: bool = bool(c.generic_shop)
+	print("  pedroprix: the map's own box of the shop still there (not rebaked yet): %s" % str(generic))
+	_check(int(c.columns) == 4 and int(c.pumps) == 2, "its canopy stands on %d columns over %d pump islands" % [int(c.columns), int(c.pumps)])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	# the canopy's top, the shop's (once the map leaves it to us), the car wash's, the totem's
+	var tops := ""
+	var tops_ok := true
+	var want: Array = [["canopy", c, Vector2(7.0, 8.0), 6.1]]
+	if not generic:
+		want.append(["shop", c, Vector2(-2.3, 7.7), 3.7])
+	want.append(["car wash", byk["lavado"], Vector2(8.0, -3.0), 4.2])
+	want.append(["totem", byk["totem"], Vector2(0.0, 0.0), 7.6])
+	for q: Array in want:
+		var pc = q[1]
+		var at: Vector2 = pc.spot(float(q[2].x), float(q[2].y))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, float(pc.level) + 30.0, at.y), Vector3(at.x, float(pc.level) - 3.0, at.y)))
+		var got: float = -9.0 if hit.is_empty() else float(hit.position.y) - float(pc.level)
+		tops += " %s %.2f (%.2f);" % [q[0], got, float(q[3])]
+		tops_ok = tops_ok and absf(got - float(q[3])) < 0.08
+	_check(tops_ok, "its pieces stand as high as they should (found, wanted):%s" % tops)
+	# nothing of it on the asphalt: the columns, the islands' corners, the token machine, the car wash's front, the totem
+	var worst := 99.0
+	var worst_at := Vector2.ZERO
+	for k: String in ["marquesina", "lavado", "totem"]:
+		for f: Vector2 in byk[k].feet:
+			var nr: Dictionary = MapData.nearest_road(f)
+			if nr.is_empty():
+				continue
+			var off: float = f.distance_to(nr["p"]) - MapData.fitted_hw(nr["seg"])
+			if off < worst:
+				worst = off
+				worst_at = f
+	_check(worst > 0.5, "none of it stands on the asphalt (%.2f m off at the closest, at %s)" % [worst, str(worst_at)])
+	var tf: Vector2 = byk["totem"].TOTEM
+	var tr: Dictionary = MapData.nearest_road(tf)
+	var t_off: float = 99.0 if tr.is_empty() else tf.distance_to(tr["p"]) - MapData.fitted_hw(tr["seg"])
+	_check(t_off > MapData.PAVEMENT_OUT / 2.0 + 1.0, "the totem stands back from the road, off its pavement's strip (%.2f m from the asphalt)" % t_off)
+	# solid: across a column, a pump, the totem, the car wash's front
+	var solid_s := ""
+	var all_solid := true
+	var probes: Array = [["a column", c, Vector2(4.6, 3.4), Vector2(1.5, 0.0)], ["a pump", c, Vector2(9.6, 7.9), Vector2(1.5, 0.0)], ["the totem", byk["totem"], Vector2(0.0, 0.0), Vector2(0.0, 1.5)], ["the car wash", byk["lavado"], Vector2(6.0, -1.0), Vector2(0.0, 2.0)]]
+	for q: Array in probes:          # (each ray from outside, across the piece in its own frame)
+		var pc = q[1]
+		var m: Vector2 = pc.spot(float(q[2].x), float(q[2].y))
+		var a: Vector2 = pc.spot(float(q[2].x + q[3].x), float(q[2].y + q[3].y))
+		var b: Vector2 = pc.spot(float(q[2].x - q[3].x), float(q[2].y - q[3].y))
+		var y: float = MapData.height(m) + 1.0
+		var hit := not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y))).is_empty()
+		solid_s += " %s %s;" % [q[0], str(hit)]
+		all_solid = all_solid and hit
+	_check(all_solid, "its pieces cannot be walked through:%s" % solid_s)
+	var e = byk["explanada"]
+	_check(float(e.paved) > 900.0 and e.pieces_kept.size() >= 3 and float(e.kerbed) > 4.0, "the forecourt's concrete is laid from the hall to the road (%.0f m2 in %d pieces, %.1f m2 of kerb by the main road)" % [float(e.paved), e.pieces_kept.size(), float(e.kerbed)])
+	var under := 0
+	for pc: PackedVector2Array in e.pieces_kept:
+		for i in range(pc.size()):
+			var q: Vector2 = pc[i].lerp(pc[(i + 1) % pc.size()], 0.5)
+			var nr: Dictionary = MapData.nearest_road(q)
+			if not nr.is_empty() and q.distance_to(nr["p"]) < MapData.fitted_hw(nr["seg"]) - 0.05:
+				under += 1
+	_check(under == 0, "none of the concrete lies on the asphalt (%d edges' middles in it)" % under)
+	var fp := Vector2(860.0, 292.0)
+	print("  pedroprix: a foot on the forecourt at %s: %.3f over the ground (the concrete %.3f)" % [str(fp), MapData.foot(fp) - MapData.height(fp), float(e.LIFT)])
+	var lv = byk["lavado"]
+	var sr: float = await _saffron_reach("pedroprix", lv.saffron_spot, lv.spot(10.5, 3.0))
+	_check(lv.saffron_spot != Vector2.ZERO and sr < 1.2, "a saffron flower is hidden behind the car wash's token machine, and you walk up to it (%.2f m from it)" % sr)
+
+func _parcel_feet(ps: Array) -> Array:          # [the closest any foot of these pieces comes to the asphalt, where]
+	var worst := 99.0
+	var worst_at := Vector2.ZERO
+	for pc in ps:
+		for f: Vector2 in pc.feet:
+			var nr: Dictionary = MapData.nearest_road(f)
+			if nr.is_empty():
+				continue
+			var off: float = f.distance_to(nr["p"]) - MapData.fitted_hw(nr["seg"])
+			if off < worst:
+				worst = off
+				worst_at = f
+	return [worst, worst_at]
+
+func _parcel_top(space: PhysicsDirectSpaceState3D, at: Vector2) -> float:     # how high the first thing straight down at a spot stands over the ground
+	var gy: float = MapData.height(at)
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x, gy + 40.0, at.y), Vector3(at.x, gy - 3.0, at.y)))
+	return -9.0 if hit.is_empty() else float(hit.position.y) - gy
+
+func _parcel_wall(space: PhysicsDirectSpaceState3D, a: Vector2, b: Vector2) -> bool:   # a ray a metre up from a to b meets something
+	var y: float = maxf(MapData.height(a), MapData.height(b)) + 1.0
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y))).is_empty()
+
+func _tanatorio_checks() -> void:
+	var ps: Array = g.world.get("tanatorio") if g.world.get("tanatorio") != null else []
+	var byk := {}
+	for p in ps:
+		if bool(p.fits):
+			byk[String(p.what)] = p
+	_check(byk.size() == 3, "the Tanatorio of the Carretera Antigua is built by hand (its pieces: %s)" % str(byk.keys()))
+	if byk.size() < 3:
+		return
+	var c = byk["cuerpo"]
+	var o = byk["oficina"]
+	var e = byk["explanada"]
+	print("  tanatorio: %d windows, %d doors, %.0f m of walls, %.1f m2 of garden; the office %d windows, %d doors; %.0f m of yard walls" % [int(c.windows), int(c.doors), float(c.walls_m), float(c.garden), int(o.windows), int(o.doors), float(e.walls_m)])
+	_check(int(c.windows) >= 14 and int(c.doors) >= 4 and float(c.garden) > 30.0, "its body has its windows, doors and front garden (%d, %d, %.1f m2)" % [int(c.windows), int(c.doors), float(c.garden)])
+	_check(int(o.windows) >= 5 and int(o.doors) >= 1, "its office «Acceso a salones» has its shop windows, windows and door (%d, %d)" % [int(o.windows), int(o.doors)])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var tops := ""
+	var tops_ok := true
+	for q: Array in [["body", Vector2(575.0, -631.0), 4.0, 6.0], ["hall", c.HALL, 6.6, 7.6], ["wing", c._wing_spot(10.0, -2.5), 3.0, 4.6], ["office", (c.OF0 + c.OB1) * 0.5, 6.0, 8.5]]:
+		var got: float = _parcel_top(space, q[1])
+		tops += " %s %.2f;" % [q[0], got]
+		tops_ok = tops_ok and got > float(q[2]) and got < float(q[3])
+	_check(tops_ok, "its roofs stand as high as they should:%s" % tops)
+	var ft: Array = _parcel_feet(ps)
+	_check(float(ft[0]) > 0.5, "none of it stands on the asphalt (%.2f m off at the closest, at %s)" % [float(ft[0]), str(ft[1])])
+	var solid_s := ""
+	var all_solid := true
+	for q: Array in [["the back wall", Vector2(559.0, -636.0), Vector2(568.0, -638.0)], ["the front", Vector2(590.0, -645.0), Vector2(578.0, -640.0)], ["the office", Vector2(606.0, -628.0), Vector2(596.0, -627.0)]]:
+		var hit: bool = _parcel_wall(space, q[1], q[2])
+		solid_s += " %s %s;" % [q[0], str(hit)]
+		all_solid = all_solid and hit
+	_check(all_solid, "its walls cannot be walked through:%s" % solid_s)
+	_check(float(e.paved) > 600.0 and float(e.walls_m) > 30.0, "its forecourt and car park are laid and walled (%.0f m2, %.0f m of walls)" % [float(e.paved), float(e.walls_m)])
+	var nb: Dictionary = MapData.nearest_road(Vector2(565.3, -626.6))
+	var hw: float = 9.0 if nb.is_empty() else MapData.fitted_hw(nb["seg"])
+	_check(hw < 2.3, "the back street keeps its narrow width behind it (%.2f m half-width)" % hw)
+	var fp := Vector2(593.0, -650.0)
+	print("  tanatorio: a foot on the forecourt at %s: %.3f over the ground (the concrete %.3f)" % [str(fp), MapData.foot(fp) - MapData.height(fp), float(e.LIFT)])
+
+func _labradores_checks() -> void:
+	var ps: Array = g.world.get("labradores") if g.world.get("labradores") != null else []
+	var byk := {}
+	for p in ps:
+		if bool(p.fits):
+			byk[String(p.what)] = p
+	_check(byk.size() == 7, "the co-op of the Carretera Antigua is built by hand (its pieces: %s)" % str(byk.keys()))
+	if byk.size() < 7:
+		return
+	var pumps := 0
+	var cols := 0
+	for k: String in ["marquesina_a", "marquesina_b"]:
+		pumps += int(byk[k].pumps)
+		cols += int(byk[k].columns)
+	var b = byk["bloque"]
+	var y = byk["patio"]
+	print("  labradores: %d pumps, %d columns, %d solar panels, %.0f m of fence, %.0f m2 of yard" % [pumps, cols, int(b.panels), float(y.fence_m), float(y.paved)])
+	_check(pumps >= 4 and cols >= 4, "its two canopies stand on their columns over the pumps (%d, %d)" % [cols, pumps])
+	_check(int(b.panels) >= 10, "the block's roof carries its solar panels (%d)" % int(b.panels))
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var tops := ""
+	var tops_ok := true
+	for k: String in ["marquesina_a", "marquesina_b"]:
+		for q: Array in byk[k].canopy_tops:
+			var got: float = _parcel_top(space, q[0])
+			tops += " %s %.2f (%.2f);" % [k, got, float(q[1])]
+			tops_ok = tops_ok and absf(got - float(q[1])) < 0.25
+	var bt: float = _parcel_top(space, Vector2(578.0, -614.0))
+	tops += " block %.2f;" % bt
+	tops_ok = tops_ok and bt > 5.8 and bt < 8.2
+	for q: Array in [["car wash", byk["lavado"].spot(3.9, 3.4), 2.6, 5.5], ["hut", byk["caseta"].spot(2.5, 2.2), 2.2, 4.0]]:
+		var got: float = _parcel_top(space, q[1])
+		tops += " %s %.2f;" % [q[0], got]
+		tops_ok = tops_ok and got > float(q[2]) and got < float(q[3])
+	_check(tops_ok, "its roofs stand as high as they should (found, wanted):%s" % tops)
+	var ft: Array = _parcel_feet(ps)
+	_check(float(ft[0]) > 0.5, "none of it stands on the asphalt (%.2f m off at the closest, at %s)" % [float(ft[0]), str(ft[1])])
+	var solid_s := ""
+	var all_solid := true
+	for q: Array in [["the block", Vector2(576.0, -604.0), Vector2(578.0, -616.0)], ["the back fence", Vector2(556.0, -575.0), Vector2(566.0, -572.0)], ["the lane fence", Vector2(619.06, -589.67), Vector2(616.5, -588.55)], ["the shed", byk["cobertizo"].spot(8.0, 1.0), byk["cobertizo"].spot(8.0, -1.0)]]:
+		var hit: bool = _parcel_wall(space, q[1], q[2])
+		solid_s += " %s %s;" % [q[0], str(hit)]
+		all_solid = all_solid and hit
+	_check(all_solid, "its walls and fences cannot be walked through:%s" % solid_s)
+	_check(float(y.paved) > 2000.0 and float(y.fence_m) > 100.0, "its yard is paved and fenced (%.0f m2, %.0f m of fence)" % [float(y.paved), float(y.fence_m)])
+	var fp := Vector2(590.0, -592.0)
+	print("  labradores: a foot in the yard at %s: %.3f over the ground (the paving %.3f)" % [str(fp), MapData.foot(fp) - MapData.height(fp), float(y.LIFT)])
+	var sh = byk["cobertizo"]
+	var sr: float = await _saffron_reach("labradores", sh.saffron_spot, sh.spot(4.75, -5.2))
+	_check(sh.saffron_spot != Vector2.ZERO and sr < 1.2, "a saffron flower is hidden between the sacks in its shed, and you walk up to it from the yard (%.2f m from it)" % sr)
+
 func _plasticos_checks() -> void:
 	var ps: Array = g.world.get("plasticos") if g.world.get("plasticos") != null else []
 	var cc = preload("res://scripts/casas_calles.gd").HOUSES
@@ -15402,6 +15592,9 @@ func _mayhem_checks() -> void:
 		g.traffic._off_rails(victim_e, stolen)
 	victim_e["halt"] = true                 # (stopped beside you: it waits there)
 	stolen.set_speed(Vector2.ZERO)
+	for n in g.npcs:                        # (a neighbour walking by would be talked to instead, and the talk left open stops the traffic of the checks after: 7 Dec 2026)
+		if n.p.distance_to(g.player.p) < 6.0:
+			n.p += clear_spot["u"] * 60.0
 	await _frames(6)
 	_check(g.near_steal != null and g.near_car == stolen, "a neighbour's car stopped beside you can be stolen (npc %s, car %s, its distance %.1f, speed %.1f, list %d; %s)" % [str(g.near_npc.id if g.near_npc != null else "-"), str(g.near_car.kind if g.near_car != null else "-"), stolen.p.distance_to(g.player.p), stolen.vel.length(), g.traffic.list.size(), _why_still()])
 	var people_before: int = g.npcs.size()
@@ -19328,6 +19521,39 @@ func _img_diff(a: Image, b: Image) -> Array:
 ## con los vecinos»): every neighbour in the town has them so, and each of a dozen looks from the town -- hats,
 ## glasses, trolleys, cigarettes, kerchiefs, shawls -- is drawn in pieces and merged, whole and close to the face, eyes
 ## open and shut, and the pictures compared pixel by pixel.
+## What Parts's caches hold once the town's neighbours are merged (7 Dec 2026, Optimización: the phone's 0.4.2 took 74 MB
+## more than 0.4.1 at load). Their bytes counted, then the memory before and after emptying them.
+func _vecinos_malla_mem() -> void:
+	var P = preload("res://scripts/parts.gd")
+	var bk := 0
+	for v in P._baked.values():
+		bk += (v as PackedColorArray).size() * 16
+	var fa := 0
+	var meshes := {}
+	for k in P._flat_arrays.keys():
+		meshes[k[0]] = true
+		for arr in P._flat_arrays[k]:
+			if arr is PackedVector3Array: fa += arr.size() * 12
+			elif arr is PackedVector2Array: fa += arr.size() * 8
+			elif arr is PackedColorArray: fa += arr.size() * 16
+			elif arr is PackedInt32Array or arr is PackedFloat32Array: fa += arr.size() * 4
+			elif arr is PackedByteArray: fa += arr.size()
+	for k in P._baked.keys():
+		meshes[k[0]] = true
+	var st0 := OS.get_static_memory_usage()
+	var vm0: float = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
+	var ob0: float = Performance.get_monitor(Performance.OBJECT_COUNT)
+	print("vecinos-malla: mem caches: _baked %d entries %.1f MB, _flat_arrays %d entries %.1f MB, %d meshes held by their keys, _paint_of %d, _paint_fin %d" % [P._baked.size(), bk / 1048576.0, P._flat_arrays.size(), fa / 1048576.0, meshes.size(), P._paint_of.size(), P._paint_fin.size()])
+	meshes.clear()
+	P._baked.clear()
+	P._flat_arrays.clear()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var st1 := OS.get_static_memory_usage()
+	var vm1: float = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
+	var ob1: float = Performance.get_monitor(Performance.OBJECT_COUNT)
+	print("vecinos-malla: mem emptied: static %.1f -> %.1f MB (%.1f), video %.1f -> %.1f MB (%.1f), objects %d -> %d" % [st0 / 1048576.0, st1 / 1048576.0, (st1 - st0) / 1048576.0, vm0 / 1048576.0, vm1 / 1048576.0, (vm1 - vm0) / 1048576.0, ob0, ob1])
+
 func _vecinos_malla_checks() -> void:
 	var all := 0
 	var merged := 0
@@ -19349,6 +19575,7 @@ func _vecinos_malla_checks() -> void:
 	var pu: Dictionary = preload("res://scripts/parts.gd").probe_us
 	print("vecinos-malla: merging the town's neighbours, ms: walk %.0f, add %.0f, build %.0f" % [pu.get("walk", 0) / 1000.0, pu.get("add", 0) / 1000.0, pu.get("build", 0) / 1000.0])
 	print("vecinos-malla: colours into the corners (Parts.merge_colours %s): %.0f ms, %d worked out" % [preload("res://scripts/parts.gd").merge_colours, pu.get("bake", 0) / 1000.0, pu.get("bake_miss", 0)])
+	await _vecinos_malla_mem()
 	_check(all > 0 and merged >= all - 2, "the neighbours have their pieces merged: %d of %d, %.1f pieces each" % [merged, all, float(pcs) / maxf(1.0, all)])
 	var w: Array = _own_world()
 	var vp: SubViewport = w[0]
@@ -29753,13 +29980,21 @@ func _mercao_checks() -> void:
 	var dropped: Array = M.STALLS.filter(func(s): return not ids.has(String(s["id"]))).map(func(s): return String(s["id"]))
 	var mouth_free: bool = bend.all(func(s): return Geometry2D.get_closest_point_to_segment(M.Puestos.spot_of(s, 0.0, -M.D / 2.0), M.MIDDLE[0], M.MIDDLE[1]).distance_to(M.Puestos.spot_of(s, 0.0, -M.D / 2.0)) >= M.MOUTH)
 	var pitch_free: bool = [M.vasile_spot, M.tout_spot].all(func(q): return M.stalls.all(func(s): return M.Puestos.spot_of(s, 0.0, -M.D / 2.0).distance_to(q) > 3.6))
-	var same_txt: bool = bend.all(func(s): return s.has("como") and String(M.stall(String(s["como"])).get("who", "")) == String(s["who"]) and Loc.raw("mercao_habla_" + String(s["id"])) == null)
+	var seconds: Array = M.stalls.filter(func(s): return s.has("como"))
+	var same_txt: bool = seconds.all(func(s): return String(M.stall(String(s["como"])).get("who", "")) == String(s["who"]) and Loc.raw("mercao_habla_" + String(s["id"])) == null)
+	# (each beside its first, the two a pair: in a line, a slit between them, the same row)
+	var paired: bool = seconds.size() == 19
+	for s2 in seconds:
+		var s1: Dictionary = M.stall(String(s2["como"]))
+		if s1.is_empty() or String(s2.get("pareja", "")) != String(s1["id"]) or String(s1.get("pareja", "")) != String(s2["id"]) or String(s1["fila"]) != String(s2["fila"]) \
+				or absf((s1["p"] as Vector2).distance_to(s2["p"]) - float(M.PAIR_STEP)) > 0.02 or absf(angle_difference(float(s1["ang"]), float(s2["ang"]))) > 0.001 or float(s1.get("junto", 0.0)) != -float(s2.get("junto", 0.0)) or float(s1.get("junto", 0.0)) == 0.0:
+			paired = false
 	var bend_in: Array = bend.filter(func(s): return String(s["lado"]) == "d")
 	var mid_free: bool = M.stalls.all(func(s): return String(s["calle"]) == "S" or Geometry2D.get_closest_point_to_segment(s["p"], M.MIDDLE[0], M.MIDDLE[1]).distance_to(s["p"]) > 12.0) \
 		and not M.stalls.any(func(s): return String(s.get("roof", "")) == "malla" or Geometry2D.is_point_in_polygon(s["p"], g.world.ferial.plaza))
 	var cars_in: Array = g.cars.filter(func(c): return is_instance_valid(c) and M.stalls.any(func(s): return (c.p as Vector2).distance_to(M.Puestos.spot_of(s, 0.0, -M.D / 2.0)) < 4.0))
-	_check(M.stalls.size() == M.STALLS.size() and apart > 4.4 and blocked.is_empty() and mid_free and mouth_free and pitch_free and same_txt and plaza_n == east_n and bend.size() >= 12 and bend_in.size() >= 4 and cars_in.is_empty(),
-		"its %d stalls stand down both sides of the fairground's two side streets (%d in the west one, %d in the east one) and round the bend (%d, %d of them inside it; left out: %s), second stalls of goods it has, with the first one's words (%s); the middle street, its mouth (%s) and the square's blue frames left alone, Vasile's and the tobacco man's pitches too (%s); none nearer another than %.1f m, none on a tree, a lamp or a post %s, no car parked where one stands (%d)" % [M.stalls.size(), plaza_n, east_n, bend.size(), bend_in.size(), str(dropped), same_txt, mouth_free, pitch_free, apart, str(blocked), cars_in.size()])
+	_check(M.stalls.size() == M.STALLS.size() and apart > 4.4 and blocked.is_empty() and mid_free and mouth_free and pitch_free and same_txt and paired and plaza_n == east_n and bend.size() >= 12 and bend_in.size() >= 4 and cars_in.is_empty(),
+		"its %d stalls stand down both sides of the fairground's two side streets (%d in the west one, %d in the east one) and round the bend (%d, %d of them inside it; left out: %s), its %d second stalls of goods it has each beside its first, the two as one long stall (%s), with the first one's words (%s; room left round the bend %s); the middle street, its mouth (%s) and the square's blue frames left alone, Vasile's and the tobacco man's pitches too (%s); none nearer another than %.1f m, none on a tree, a lamp or a post %s, no car parked where one stands (%d)" % [M.stalls.size(), plaza_n, east_n, bend.size(), bend_in.size(), str(dropped), seconds.size(), paired, same_txt, str(M.bend_room), mouth_free, pitch_free, apart, str(blocked), cars_in.size()])
 	var saved := {"wd": g.weekday, "clock": g.clock, "p": g.player.p, "phase": g.phase}
 	g.phase = "free"
 	g.menu.close()
@@ -29829,6 +30064,29 @@ func _mercao_checks() -> void:
 		and van_kinds.has("autocaravana") and van_kinds.has("camion_grande") and wash_n >= 6 and hung_n >= wash_n * 3,
 		"behind the stalls: %d motorhomes, %d heaps of pallets and boxes %s (%d of it all between the west street and the middle one), a lorry on the middle street clear of Koke's taxis (%d), nothing of it on the stalls, the vans, the streets, a tree, a lamp or a pitch %s; washing on %d lines (%d things hung) between stalls and at the motorhomes" % [
 			campers.size(), heaps.size(), str(heap_kinds), back_in, lorries.size(), str(back_bad), wash_n, hung_n])
+	# ---- the town's containers brought for the day (the user, 7 Dec 2026: «Pondría dos o tres contenedores de los que ya tenemos»)
+	var cn_made: int = M._bin_nodes.filter(func(b): return is_instance_valid(b) and String(b.get_meta("kind", "")) == "container").size()
+	var cn_bad: Array = []
+	var cn_streets := {}
+	for cn in M.bins:
+		var cn_p: Vector2 = cn["p"]
+		cn_streets[String(cn["fila"]).left(1)] = true
+		var cn_stall := INF
+		for cn_s in M.stalls:
+			cn_stall = minf(cn_stall, M.Puestos.spot_of(cn_s, 0.0, -M.D / 2.0).distance_to(cn_p))
+		var cn_post: bool = obstacles.any(func(q): return q.distance_to(cn_p) < 1.5)
+		var cn_back: bool = M.back.any(func(e): return (e["p"] as Vector2).distance_to(cn_p) < float(e["r"]) + 1.0)
+		var cn_ring: float = (M.ring_at(M.ring_s(cn_p))[0] as Vector2).distance_to(cn_p)
+		var cn_car: bool = g.cars.any(func(c): return is_instance_valid(c) and (c.p as Vector2).distance_to(cn_p) < 3.0)
+		var cn_pitch: bool = [M.vasile_spot, M.tout_spot, M.saffron_spot].any(func(q): return q.distance_to(cn_p) < 3.0)
+		if cn_stall < M.W / 2.0 + 2.4 or cn_post or cn_back or cn_ring < M.PATH_HALF + 0.5 or cn_ring > M.FRONT + 2.2 or cn_car or cn_pitch:
+			cn_bad.append([cn["fila"], snappedf(cn_stall, 0.1), cn_post, cn_back, snappedf(cn_ring, 0.1), cn_car, cn_pitch])
+	M._bins_sync(false)
+	var cn_gone: bool = M._bin_nodes.is_empty()
+	M._bins_sync(true)
+	_check(M.bins.size() >= 2 and M.bins.size() <= 3 and cn_made == M.bins.size() and cn_streets.size() == M.bins.size() and cn_bad.is_empty() and cn_gone and M._bin_nodes.size() == M.bins.size(),
+		"%d of the town's big containers brought for the day (%d stood there), in the widest gaps between stalls of %s, a street one at most, in the line of the tables and on nothing %s; taken away with the market (%s) and back (%d)" % [
+			M.bins.size(), cn_made, str(M.bins.map(func(e): return String(e["fila"]))), str(cn_bad), cn_gone, M._bin_nodes.size()])
 	_check(M.open() and M.on() and E.open_now().has(M) and E.covers(M.stalls[4]["p"]) and not E.covers(Vector2(-600.0, -600.0)) and int(M.layers["genero"].labels) >= 12 and pieces > 1500 and vans_ok and dressed,
 		"open at noon on a Tuesday: the Events know it and where it is; %d pieces, %d cards written by hand; a van or a lorry of the kit behind every stall that has one (%d of %s: %s); boxes, crates and bins about the stalls and scraps on the ground while it sells (%d and %d pieces: %s)" % [pieces, int(M.layers["genero"].labels) if M.layers.has("genero") else 0, vans_have, str(van_kinds), vans_ok, clutter_n, scraps_n, dressed])
 	# ---- the sellers: who they are, their cries, what they say out of hours, what they sell and for how much
@@ -29841,7 +30099,7 @@ func _mercao_checks() -> void:
 	for e in M.people:
 		var id: String = e.get("txt", e["id"])
 		var sn = e["n"]
-		if sn == null or sn.away or (not sn.visible and (sn.p as Vector2).distance_to(g.player.p) <= M.SELLER_FAR) or sn.shown_name() == sn.name_key or sn.shown_name() == "" or sn.p.distance_to(sn.home) > 0.3:
+		if sn == null or sn.away or (not sn.visible and (sn.p as Vector2).distance_to(g.player.p) <= M.SELLER_FAR) or sn.shown_name() == sn.name_key or sn.shown_name() == "" or not M.at_post(e):
 			named = false
 		var cries = Loc.t("mercao_grito_" + id)
 		var chats = Loc.t("mercao_habla_" + id)
@@ -29853,8 +30111,41 @@ func _mercao_checks() -> void:
 				texts = false
 	var fruit = M.seller("fruta")
 	var tout = M.seller("estraperlo")
-	_check(M.people.size() == M.stalls.size() + 1 and named and texts and fruit != null and tout != null and fruit.shown_name() == Loc.t("n_mercao_fruta"),
-		"a seller at each of the %d stalls and the one with the tobacco past the last of them, nobody of the town's («%s», «%s»), each with cries and talk of their own" % [M.stalls.size(), fruit.shown_name() if fruit != null else "?", tout.shown_name() if tout != null else "?"])
+	_check(M.people.size() == M.units().size() + 1 and M.people.size() - 1 == M.stalls.size() - seconds.size() and named and texts and fruit != null and tout != null and fruit.shown_name() == Loc.t("n_mercao_fruta"),
+		"a seller at each stall, one for the two of a pair (%d stalls, %d sellers), and the one with the tobacco past the last of them, nobody of the town's («%s», «%s»), each with cries and talk of their own" % [M.stalls.size(), M.people.size() - 1, fruit.shown_name() if fruit != null else "?", tout.shown_name() if tout != null else "?"])
+	# the two stalls of a pair are one seller's (the user, 7 Dec 2026): the same one asked for at either, who comes
+	# behind the table of the one you stand before and is then within a word of you, and goes back with you
+	var pr_one = M.seller("menaje")
+	var pr_s1: Dictionary = M.stall("menaje")
+	var pr_s2: Dictionary = M.stall("menaje_2")
+	var pr_same: bool = pr_one != null and M.seller("menaje_2") == pr_one and M.people.all(func(e): return not M.stall(String(e["id"])).has("como")) \
+		and M.STALLS.filter(func(s): return s.has("como")).all(func(s): return M.seller(String(s["id"])) != null and M.seller(String(s["id"])) == M.seller(String(s["como"])))
+	var pr_log: Array = []
+	var pr_ok := [false, false]
+	if pr_one != null and not pr_s1.is_empty() and not pr_s2.is_empty():
+		for pr_i in range(2):
+			var pr_s: Dictionary = [pr_s2, pr_s1][pr_i]
+			g.player.p = M.Puestos.spot_of(pr_s, 0.0, 1.3)
+			g.player.sync()
+			M._tend()
+			var pr_sent: bool = (pr_one.home as Vector2).distance_to(M.seller_spot(pr_s)) < 0.05 and String(pr_one.get_meta("mercao_puesto", "")) == String(pr_s["id"])
+			for pr_w in range(10):
+				if (pr_one.p as Vector2).distance_to(pr_one.home) < 0.65:
+					break
+				await _frames(15)
+			var pr_reach: float = (pr_one.p as Vector2).distance_to(g.player.p)
+			pr_ok[pr_i] = pr_sent and (pr_one.p as Vector2).distance_to(pr_one.home) < 0.65 and pr_reach < 3.2 and M.at_post(M.people.filter(func(e): return e["n"] == pr_one)[0])
+			pr_log.append("%s: sent %s, %.1f m from their place, %.1f m from you" % [pr_s["id"], pr_sent, (pr_one.p as Vector2).distance_to(pr_one.home), pr_reach])
+	var pr_rest := false                                  # (...and with you before neither, back between the two)
+	if pr_one != null and not pr_s1.is_empty():
+		var pr_e: Dictionary = M.people.filter(func(e): return e["n"] == pr_one)[0]
+		g.player.p = M.Puestos.spot_of(pr_s1, -float(pr_s1["junto"]) * 6.0, 4.5)
+		g.player.sync()
+		M._tend()
+		var pr_mid: Vector2 = M.pair_rest(pr_e)
+		pr_rest = (pr_one.home as Vector2).distance_to(pr_mid) < 0.05 and pr_mid.distance_to(((pr_s1["p"] as Vector2) + (pr_s2["p"] as Vector2)) / 2.0) < 1.6 and M.at_post(pr_e)
+		pr_log.append("away from both: sent between the two %s (%.1f m from the middle of the pair's front)" % [pr_rest, pr_mid.distance_to(((pr_s1["p"] as Vector2) + (pr_s2["p"] as Vector2)) / 2.0)])
+	_check(pr_same and pr_ok[0] and pr_ok[1] and pr_rest, "the two stalls of a pair are one seller's: the same one at either, who comes behind the table of the one you stand before and waits between the two (%s)" % [" | ".join(pr_log)])
 	g.player.p = M.stalls[6]["p"] + Vector2(0.0, 0.5)
 	g.player.sync()
 	M._cry = 0.0
@@ -30121,11 +30412,16 @@ func _mercao_checks() -> void:
 	p_shopper.state = "idle"
 	var target_was = g.target_npc
 	g.target_npc = null
+	var p_seller_was: Vector2 = p_seller.p
+	M._tend()                                         # (the fruit is one of a pair: its seller comes from between the two tables to the one you stand before)
+	var p_came: bool = (p_seller.home as Vector2).distance_to(M.seller_spot(p_stall)) < 0.05
+	p_seller.p = p_seller.home                        # (walked there)
 	g._find_interaction()
-	var p_at_stall: bool = M.prefer(p_shopper) == p_seller and E.prefer(p_shopper) == p_seller and g.near_npc == p_seller and M.prefer(p_other) == p_other
-	g.player.p = M.Puestos.spot_of(p_stall, -0.6, 5.5)
-	p_shopper.p = M.Puestos.spot_of(p_stall, -1.3, 5.0)
+	var p_at_stall: bool = p_came and M.prefer(p_shopper) == p_seller and E.prefer(p_shopper) == p_seller and g.near_npc == p_seller and M.prefer(p_other) == p_other
+	g.player.p = M.Puestos.spot_of(p_stall, -0.6, M.FRONT)      # (the middle of the street: before no stall, this one or the one across)
+	p_shopper.p = M.Puestos.spot_of(p_stall, -1.3, M.FRONT - 0.4)
 	var p_in_way: bool = M.prefer(p_shopper) == p_shopper
+	p_seller.p = p_seller_was
 	g.target_npc = target_was
 	p_shopper.p = p_keep
 	g.player.p = p_was
@@ -30874,7 +31170,7 @@ func _mercao_checks() -> void:
 		M.sync(true)
 		g.stats["recao_elegido"] = int(g.day_n)
 		g.stats["recao_quien"] = md_a
-		g.stats["recao_cosa"] = "m_sarten"               # (the pans: a stall on the east street and a second one round the bend)
+		g.stats["recao_cosa"] = "m_sarten"               # (the pans: the two stalls of a pair round the bend, one seller's)
 		var md_home: bool = not M.calls(md_a) and M.calls(md_b)      # (the one who rings does not go to the stalls; the rest do)
 		Md._rung_day = -1
 		var md_money: int = g.money
@@ -30894,12 +31190,9 @@ func _mercao_checks() -> void:
 			await _frames(6)
 		var md_pan: Array = Md.sellers()
 		var md_on: bool = md_rang and md_said.contains("Vizum") and md_said.contains(String(Loc.t("recao_cosa_m_sarten"))) and md_said.contains("10") and not md_said.contains("{") and g.money == md_money + 10 \
-			and Md.stage() == "buy" and Md.active() and int(g.stats.get("recao_hasta", -1)) == int(g.day_n) + 2 and md_pan.size() == 2
-		var md_seller := func(md_sid: String):
-			for mdp in M.people:
-				if String(mdp["id"]) == md_sid:
-					return mdp["n"]
-			return null
+			and Md.stage() == "buy" and Md.active() and int(g.stats.get("recao_hasta", -1)) == int(g.day_n) + 2 and md_pan.size() == 1 and md_pan[0] == M.seller("menaje") and md_pan[0] == M.seller("menaje_2")
+		var md_seller := func(md_sid: String):      # (of either stall of a pair: the one who keeps both)
+			return M.seller(md_sid)
 		var md_stand := func(md_sid: String) -> void:
 			g.player.p = M.Puestos.spot_of(M.stall(md_sid), 0.0, 1.3)
 			g.player.sync()
@@ -31343,6 +31636,20 @@ func _mercao_checks() -> void:
 			var to: Vector2 = M.Puestos.spot_of(s, 0.0, -1.0)
 			g.cam_fixed = [Vector3(from.x, MapData.height(from) + 2.1, from.y), Vector3(to.x, MapData.height(to) + 1.2, to.y)]
 			await _shot("mercao_" + id)
+		var pr_shot: Dictionary = M.stall("fruta")       # (a pair: its two stalls side by side from the street, and their two vans from behind)
+		if pr_shot.has("junto"):
+			var pr_x: float = float(pr_shot["junto"]) * float(M.PAIR_STEP) / 2.0
+			for pr_row in [["mercao_pareja", pr_x + 6.5, 5.6, -1.0, 2.5], ["mercao_pareja_atras", pr_x - 4.0, -15.0, -4.0, 3.4]]:
+				var pr_from: Vector2 = M.Puestos.spot_of(pr_shot, float(pr_row[1]), float(pr_row[2]))
+				var pr_to: Vector2 = M.Puestos.spot_of(pr_shot, pr_x, float(pr_row[3]))
+				g.cam_fixed = [Vector3(pr_from.x, MapData.height(pr_from) + float(pr_row[4]), pr_from.y), Vector3(pr_to.x, MapData.height(pr_to) + 1.1, pr_to.y)]
+				await _shot(String(pr_row[0]))
+		for cn_i in range(M.bins.size()):                 # (the town's containers brought for the day, each from the street)
+			var cn_e: Dictionary = M.bins[cn_i]
+			var cn_st := Vector2(sin(float(cn_e["ang"])), cos(float(cn_e["ang"])))
+			var cn_from: Vector2 = (cn_e["p"] as Vector2) + cn_st * (M.FRONT + M.BIN_BACK) + Vector2(cn_st.y, -cn_st.x) * 4.5      # (from the middle of the street, a little along it)
+			g.cam_fixed = [Vector3(cn_from.x, MapData.height(cn_from) + 2.0, cn_from.y), Vector3(cn_e["p"].x, MapData.height(cn_e["p"]) + 0.8, cn_e["p"].y)]
+			await _shot("mercao_contenedor_%d" % (cn_i + 1))
 		var back_shots := {}                              # (behind the stalls: one of each kind, the lorry, a washing line)
 		for e in M.back:
 			if not back_shots.has(String(e["kind"]) + str(e.get("toldo", ""))):
@@ -36827,6 +37134,48 @@ func _run() -> void:
 		await _frames(6)
 		await _hostal_checks()
 		print("HOSTAL %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+	if OS.get_cmdline_user_args().has("--pedroprix"):      # just Pedroprix, the petrol station of the Carretera Antigua (pedroprix.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _pedroprix_checks()
+		print("PEDROPRIX %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+	if OS.get_cmdline_user_args().has("--tanatorio"):      # just the Tanatorio of the Carretera Antigua (tanatorio.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _tanatorio_checks()
+		print("TANATORIO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+	if OS.get_cmdline_user_args().has("--san_isidro"):      # the picture of San Isidro for the co-op (san_isidro.gd -> its PNG)
+		var SI = load("res://scripts/san_isidro.gd")
+		var vp := SubViewport.new()
+		vp.size = SI.SIZE
+		vp.own_world_3d = true
+		vp.msaa_3d = Viewport.MSAA_4X
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(vp)
+		vp.add_child(SI.new())
+		await _frames(12)
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/labradores"))
+		var img: Image = vp.get_texture().get_image()
+		var err := img.save_png(SI.OUT)
+		print("SAN ISIDRO %dx%d -> %s (%d)" % [img.get_width(), img.get_height(), SI.OUT, err])
+		get_tree().quit(0)
+	if OS.get_cmdline_user_args().has("--labradores"):      # just the co-op beside it, with its petrol station (labradores.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _labradores_checks()
+		print("LABRADORES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 	if OS.get_cmdline_user_args().has("--pancartas"):      # just the fair banners' market look (pancarta.gd)
 		g.menu.close()

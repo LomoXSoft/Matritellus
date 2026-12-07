@@ -4001,6 +4001,30 @@ Para cambios del juego, seguir las normas de [PROJECT_STATE.md](PROJECT_STATE.md
 - Tejado a cuatro aguas (envolvente inferior de los planos de cada lado, vuelo de 0,4 m solo a las tres calles); remates en inglete en las dos esquinas del chaflán. Sin número de casa. Las señales y el espejo junto al portón son de detalles.gd y tinf_c20.gd.
 - Prueba `tinfc22`; zfight solo=tinf_c22.gd. Pendiente de que Luis lo vea.
 
+### El Tanatorio y la gasolinera de la Comunidad de Labradores, Carretera Antigua: tanatorio.gd y labradores.gd (7/12, Claude · Pretil)
+
+- Luis, 6/12: «Tanatorio y Gasolinera para Pretil»; luego «Si, sigue después con ambos»; el nombre: «Comunidad de labradores está bien, no es marca registrada ni organización con ánimo de lucro»; «el azafrán solo en la comunidad»; y «Me faltan las imágenes de san isidro labrador. Podemos hacerla a nuestro estilo con nuestros personajes NPC, como los carteles de películas o las estatuas».
+- Catastro 4898006 (tanatorio) y 4898004 (cooperativa). Rehorneado con `TANATORIO_RC` y `LABRADORES_RC` en bake_godot.py (puerta READY, `return` en add_part y sus anillos en `block_list`: la calle de atrás, carretera 406, sigue a 1,9 m de media anchura en (565.3,−626.6)). Ensayo en seco antes y diff a Sistemas (OK): solo cambian las partes de las dos fincas.
+- `parcela.gd` (sobre obra.gd): el kit común sacado de pedroprix.gd (marco, muros con zócalo, ventanas con persiana, tejado de banda, asfalto del mapa, vallas).
+- `tanatorio.gd`: cuerpo (P1 de Catastro, tejado de banda de teja con azotea y el salón alto), ala delantera con jardín, ciprés, verja y banco, cochera; la oficina de dos plantas «Acceso a salones» (no está en Catastro; la placa la hace del tanatorio); explanada de hormigón, carril de servicio, tapias del aparcamiento norte, letrero «TANATORIO». Sin azafrán.
+- `labradores.gd`: bloque de ladrillo con placas solares, cobertizo (no está en Catastro), marquesinas A (blanca, con el nombre) y B (azul, donde la ortofoto), lavado, caseta, patio vallado con pancarta y cartel de cámaras. Azafrán entre los sacos del cobertizo (`saffron_spot`, id "labradores").
+- San Isidro: `san_isidro.gd` es la escena del cuadro (una figura de chara.gd arrodillada, capa verde azulada, aureola, rayo de luz; el ángel arando con dos bueyes); `--selftest --san_isidro --window` escribe `godot/assets/labradores/san_isidro.png` (luego `--import`). Va a la izquierda del nombre en las dos caras rotuladas de la marquesina A, con la línea pequeña de la foto («ISIDRO EL LABRADOR, NACE EN MADRID…»), y al extremo izquierdo de la pancarta.
+- Pruebas: `tanatorio` 15/15, `labradores` 15/15, `aceras-suelos` 12/12, zfight solo de las dos (queda 0,004 m² exacto en el piñón este del bloque). Pasada completa de Sistemas 1332/1332 antes del nombre y el cuadro. Notas en side-session-notes/.../tanatorio_coop/. Sin commit.
+
+### Pedroprix, la gasolinera de la Carretera Antigua: pedroprix.gd (7/12, Claude · Pretil)
+
+- Luis, 6/12: «El Petroprix déjaselo a Pretil, la gasolinera pasará a llamarse Pedroprix». Catastro 5087002; encargo y fotos en side-session-notes/.../pedroprix/.
+- **Piezas** (`levantar()` cuelga cuatro nodos, cada uno girado a lo suyo, para que matojos.gd solo se aparte de su caja):
+  - `marquesina`: marco en la esquina NO de la parte 1, (853.51,304.83), u (0.98588,0.16764), 14,02 × 15,87 m; techo a 5,0 m, frontal de 1,1 m gris claro con franja oscura 1 cm por fuera; «Pedroprix» rojo solo en la cara norte, al este; luces cuadradas; columnas 0,72 m en (4,6/9,6 ; 3,4/12,45) sobre dos islas (u 4,6 y 9,6, v 2,5–13,35) con surtidor, papelera y poste de papel. La tienda (parte 2) al oeste: u −4,63..0, v 1,65..13,86, 3,7 m, banda roja, frente acristalado con «TIENDA». Si el mapa aún tiene la caja genérica (`_generic_here`), la tienda no se hace.
+  - `lavado`: frente de (855.0,290.6) a (860.9,275.7), fondo −6,25 (dentro de ats_pab), 4,2 m; tablero oscuro con «LAVADO» al sur, dos huecos con rejas y visera, máquina azul, cancela de barrotes al norte.
+  - `totem`: (877.0,282.6), atravesado a la carretera (caras N y S), 7,6 m: Pedroprix, Diésel 1.299, Gasolina 95 1.399, 24 HORAS, franja oscura sin marcas de tarjetas, ABIERTO; arbusto al sur; `sin_muebles` 4 × 4 m.
+  - `explanada`: `FORE` menos las cápsulas del asfalto ajustado (vía de servicio 595/596 y la carretera), la tienda y el lavado; tres trozos (SEEDS), el del norte de la entrada solo al sur de z 276 (el parterre de árboles queda); hormigón a +0,015 (las aceras de casas.gd van a 0,03/0,05 y la explanada de ats_nave a 0,04), bordillo a +0,10 en los 0,28 m junto a la carretera; palmera en (872.6,313.2).
+- **Rehorneado** (visto bueno de Texturas y Sistemas): 9 líneas en tools/bake_godot.py (`PEDROPRIX_RC`, puerta `READY`, `if bid == PEDROPRIX_RC: return` en add_part). Ensayo en seco idéntico byte a byte. Salen 2 azoteas, 7 paredes y el contorno de la tienda; ats_pab pierde el trozo de la parte 3; 8 manzanas lejanas mueven vértices de colisión ≤ 0,35 m (simplify), aceptado por Sistemas. `aceras_suelos.json` reescrito (+1330 casillas); `aceras-suelos` 12/12.
+- **Prueba `pedroprix`** (15/15): piezas, columnas y surtidores, alturas por rayos (marquesina 6,1, tienda 3,7, lavado 4,2, tótem 7,6), nada sobre el asfalto (2,76 m), tótem fuera de la cinta de acera, sólidos, hormigón ≥ 900 m² (1429) y nada sobre el asfalto. zfight solo=pedroprix.gd exact 0.
+- El aro azul de reparación (props.gd, POI fuel) sigue en la vía de servicio junto al lavado: moverlo bajo la marquesina es cosa de Luis/Sistemas.
+- Hoja: godot/shots/hoja_pedroprix.jpg.
+- **APROBADO por Luis (7/12)**: «Visto bueno y al azafrán». Azafrán en maceta detrás de la máquina azul del lavado, antes de la cancela (`_azafran`, id `pedroprix`, hidden); la prueba `pedroprix` comprueba que se llega andando.
+
 ### El viejo hostal de la Carretera Antigua: hostal.gd (7/12, Claude · Pretil)
 
 - Luis: «El de la chimenea para Pretil»; «Visto bueno, vamos con el hostal, que no es que se llame CAMAS, es que ofrecía camas para dormir». No llamarlo «hostal CAMAS».
@@ -6233,6 +6257,30 @@ Usuario: «Así de momento bien. Luego veré in-game que aspecto tiene». Notas:
 - `godot/scripts/campo.gd`: olive_crown, olive_fruit (40 puntos medio hundidos, nada por debajo), vine_mesh(v, fruit); cepas solo en k2 «cepa», en o + i·b1 + j·b2; sin uvas en el móvil; fuera en Lite y gente==0.
 - Sistemas: olivos del horneado en la rejilla (13.010; los demás árboles, idénticos), MultiMesh de aceitunas, UV de viña por parcela, k2 olivo/nada de tierra.
 - Pendiente: que el usuario lo vea en el juego; «quizás el tipo de suelo» por parcela, apuntado.
+
+### Restos del sur: Constitución 94 y 92, Victor Pradera 4 y el solar de 5/7, Triunfo 18, Constitución 36 (7/12, Claude · Texturas; APROBADO 7/12 («Visto bueno y siguiente»))
+
+Hojas restos_sur_a/b y restos_sur_vp4. Scripts: `side-session-notes/.../restos_sur/r1.py`, `r2.py` (copias *.antes_*); vp_4 retrasada a mano en calles.json (copia calles.json.antes_r3).
+
+- Claves: `cons_94`, `cons_92`, `vp_4`, `vp_5`, `vp_7`, `vp_solar` (CIERRES), `tri_18`, `cons_36`.
+- `cons_94`: rc 4395221 con reach 12 (las partes 3 y 4, al otro lado, siguen genéricas). `cons_92`: rc None, deep 0,4, termina en constitucion_90.
+- `vp_4`: front [[102.73,-543.80],[93.80,-542.33]] y "clear": 4.0, a ras de la fachada norte del bloque NE de cuartel.gd (la tira de 1 planta del Catastro la adelantaba 3,07 m).
+- Solar de Victor Pradera 5/7: `vp_5`/`vp_7` (4397111/4397110) son cajas planas de tierra de h 0,4 con terrones (parches) para pasar las 12 cajas; Sistemas pidió no usar ["obra"] (es la marca de entrega a Pretil). `vp_solar`: CIERRES "malla" h 2,0, rc None, deep 0,5 (con 0,3 la franja desaparecía en el bake: simplify(0,3) y área < 5).
+- `tri_18`: rc 4699017 con "fill" [[0, 10.3, 8.4]] para la nave que no está en Catastro; el front acaba a 10,3 m, donde empieza la parte 2 genérica de 4699030; el fill no pisa la parte 3 de 4699016.
+- Fuera: Triunfo 35, Calle de la Estrella, Constitución 125 (WALL_CUTS de Pretil: pasarlo a "cuts" en la clave y dejar WALL_CUTS = [] en el mismo bake; avisar a Sistemas).
+- Sin hacer: Constitución 36 más ancha en la foto que sus 2,7 m; revoco de rombos de constitucion_38; medianeras del solar lisas.
+- Pruebas: tres bakes limpios (casas 4877 -> 4885), `casas solo=` OK de todas.
+
+### Calle de las Monjas: los retoques pendientes, Monjas 21 y la nueva mon_23 (7/12, Claude · Texturas; APROBADO 7/12 («Si no hay casa, visto bueno y siguiente»))
+
+Hojas mon_5a/b. Scripts: `side-session-notes/.../monjas_retoques/r1.py`, `r2.py` (copias *.antes_r1, *.antes_r2).
+
+- Claves: `monjas_72`, `monjas_73`, `monjas_75`, `monjas_77`, `monjas_81`, `monjas_94`, `monjas_99`, `mon_74`, `mon_24a`, `monjas_21` y la nueva `mon_23`. Solo cambian sus líneas en casas_calles.gd; en calles.json, `mon_23` nueva (rc 3792802VJ5639S only 2, frente de (-503.11,-30.1) a (-501.64,-33.61)) y `reach` 10 en `rol_m23` (cogía todas las partes de 3792802 y la 2 no salía).
+- `monjas_21` estaba hecha con la foto de Catastro de 1973 (blanca, portón gris); la placa 21 está en la casa vieja de la portada de piedra (Street View 2024).
+- `mon_74`: el dintel es un parche bajo la coronación (el de antes quedaba por encima del muro y no se veía). `monjas_94`: zócalo a85a3a liso, como las otras casas de azulejo de rombos.
+- Nalda 12 parte 5 sigue genérica: la ortofoto reciente la muestra techada, de una planta, como Catastro; el Street View de 2013 está viejo.
+- Sin hacer: los marcos de ladrillo de la planta baja de la 75; la portada y el escudo de la 21 contrastan poco; las tres cajitas planas (roofs_flat 396, 404, 409).
+- Pruebas: horneado 1 sin cambios en map.json; horneado 2: houses +1, rol_m23 de 3 partes a 1, roofs_gable +1, 2 contornos. `casas solo=` OK; comprobación completa de Sistemas OK (4877 casas).
 
 ### La Carretera de Madridejos a Turleque: 12 claves tur_*, costados de cip_m100 y grava del hostal (7/12, Claude · Texturas; APROBADO 7/12 («Visto bueno»))
 
