@@ -798,8 +798,9 @@ func _porch() -> void:
 	t1.double_sided = false
 	var t2 := _text(Pancarta.linea(1), Vector3(um, by + 0.3, porch_far + 0.218), 48, Pancarta.color(1), 0.0042)
 	t2.double_sided = false
-	Pancarta.apunta(t1, 0)                              # (its words are every banner's: data/pancarta.json)
-	Pancarta.apunta(t2, 1)
+	Pancarta.apunta(t1, 0, ub - ua - 0.74)                              # (its words are every banner's: data/pancarta.json)
+	Pancarta.apunta(t2, 1, ub - ua - 0.74)
+	Pancarta.frutas_esquinas(self, _xf, ua + 0.25, ub - 0.25, by, porch_far + 0.214, Pancarta.media_linea2(48, 0.0042))     # (the market's fruit, Tuesdays)
 
 # ---------------- the bar's terrace, closed in ----------------
 func _terrace() -> void:

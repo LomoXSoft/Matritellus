@@ -133,7 +133,7 @@ func gift_due() -> bool:
 func try_on() -> void:
 	var f: Array = fitting()
 	var kind := {"opt": GLASSES, "col": -1, "skip": SKIP, "title": "arm_shop_title_gafas",
-		"poor": "fatima_poor", "bought": "fatima_bought", "have": "arm_have_gafas", "have_btn": "arm_have_btn_gafas"}
+		"poor": "fatima_poor", "bought": "fatima_bought", "bye": "fatima_bye", "have": "arm_have_gafas", "have_btn": "arm_have_btn_gafas"}
 	if gift_due():
 		kind["free"] = {"stat": GIFT, "then": PRICE, "line": "fatima_gift"}
 	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, 0 if gift_due() else PRICE, n, kind)

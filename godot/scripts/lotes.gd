@@ -216,7 +216,7 @@ func _place(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int) -> voi
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the walls do. The shadows were a third of its frame)
 	world.add_child(mi)
 	made += 1
-	if str(gk).get_slice("@", 0) == "acera":           # (the houses' own pavements: nobody's figure is set down on them, MapData.sunk)
+	if str(gk).get_slice("@", 0) in ["acera", "asfalto", "solado", "grava"]:      # (the houses' own pavements, and what their forecourts and ways in are laid in (casas.gd explanada, vado, CIERRES solado/grava): nobody's figure is set down on them, MapData.sunk)
 		MapData.slabs_add(mi.mesh, Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO))
 	var base_key: String = str(gk).get_slice("@", 0)
 	var kind: String = base_key if colour else (base_key.left(1) if base_key.substr(1).is_valid_int() else base_key)

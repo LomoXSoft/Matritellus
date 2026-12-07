@@ -3990,6 +3990,82 @@ Para cambios del juego, seguir las normas de [PROJECT_STATE.md](PROJECT_STATE.md
 - Tejado: envolvente inferior de faldones (dos bandas convexas de la L partidas por la limatesa y la limahoya, el anexo norte aparte), `roof_at(q)` para las pruebas. Ladrillo `brick_wall_003` teñido beige (1.1, 1.36, 1.6), comprobado con Street View.
 - Prueba `vinx2` 14/14 (suelo 0,31 a 1,64 m sobre la calle), zfight 0. APROBADO el 6/12 («Visto bueno, sin azafrán»). Luis para aquí de momento; después, tinf_c22 y la esquina del Salvador.
 
+### Teniente Infante 22, la esquina con la Calle Cervantes: tinf_c22.gd, «Tatuajes Veneno» (6/12, Claude · Pretil)
+
+**Rehecha con la foto de Luis (6/12, tarde)** (guion/fotos/teniente_infante/tinf_c22_foto_usuario.jpg, y Street View «7 C. Cervantes» para los balcones): el escaparate de la Cervantes con «tatuajes / piercings / dilataciones» grabado y baldas detrás (`_vitrina`, material «vidrio» transparente); la puerta del chaflán en dos hojas bajo montante con persianilla y las contraventanas de madera abiertas; rótulo en una línea (cada palabra a su ancho de la gota); balcones de esquina en escuadra a la esquina que harían las dos calles (`_balcon_esquina`: FL1 sobre losa ocre de 0,38 m = tejadillo; FL2 losa fina); panel de chapa clara con hojas oscuras al pie de las barandillas, barrotes marrón oscuro; banda ocre de 0,4 m bajo el primer piso; zócalo arenoso (stone_tile_wall) de 0,8 m con los alféizares encima (SILL 0,85, HEAD 2,42); farolillo del portal pegado a la pared; tejado sin B1 (5 faldones) y medianeras hasta el pie del tejado.
+**Interior** `tinf_c22_dentro.gd` (set en INSIDE (2150, 1150)): camilla con respaldo alzado, carrito, taburete, flexo; mostrador negro con vitrina de pendientes, libro de diseños y caja; tintas en balda; hojas de diseños enmarcadas (16); «TATUAJES VENENO» en luz verde al fondo; espejo, banco, planta; la ventana de la Cervantes con las baldas vistas por detrás. Campos para Sistemas (Kiko el Tatus): kiko_spot/kiko_h, client_spot/client_h, chair_spot (Vector3)/chair_h, counter_front/counter_h, sale_spot, furniture, open. Horario mío en tinf_c22.gd HOURS (L-V 10:30-14 y 17-20:30, S 10:30-14). La flecha, la Agenda y Kiko son de Sistemas. Prueba `tinfc22` 15/15 (sitios libres de muebles, miradas, horario); zfight exact 0 en las dos.
+
+- Luis, tras ver la genérica: «A mano. Llámalo tatuajes veneno». `godot/scripts/tinf_c22.gd` sobre la casa `tinf_c22` del mapa; `casas_calles.gd` la deja en ["obra"] (la línea vieja: notas compartidas, `tinf_c22_antes_de_pretil.md`). Gancho `_build_tinfc22` en world.gd, tras `_build_tinfc20`. La calleja del este es la Calle Cervantes del juego (Google llama Cervantes también al tramo del Teniente Infante).
+- Street View nov 2024 («7 C. Cervantes» en la esquina, «20 C. Cervantes» por delante, «48 C. Cervantes» desde el este). Bloque crema de tres plantas con el chaflán del mapa (1,75 m) en todas las plantas. Abajo: la tienda de tatuajes en el chaflán (puerta de cristal con diseños, hojas de madera recogidas, rótulo blanco «TATUAJES VENENO» con una gota verde: el nombre y el emblema son del juego, el real lleva otro nombre y una calavera), su escaparate por el Teniente Infante, el portal hondo (0,85 m) con cancela baja de cabeza redonda y cortina, y una ventana con reja por la Cervantes; zócalo de losas de piedra clara. Arriba: puertas balconeras con persianas marrones en balconcillos de barrotes negros con faldón de chapa marrón con hojas caladas; en el chaflán un balcón mayor por planta (el de abajo hace de marquesina de la tienda); bandas ocres bajo los antepechos de cada planta y bajo el alero.
+- Columnas del frente según la línea genérica de Texturas (sacada de la foto del Catastro); alturas por proporciones. Mío: la parte baja de detrás (una planta, azotea), la medida exacta de cada hueco, los diseños del escaparate (rosa, serpiente, puñal, golondrina, ancla; sin personas).
+- Tejado a cuatro aguas (envolvente inferior de los planos de cada lado, vuelo de 0,4 m solo a las tres calles); remates en inglete en las dos esquinas del chaflán. Sin número de casa. Las señales y el espejo junto al portón son de detalles.gd y tinf_c20.gd.
+- Prueba `tinfc22`; zfight solo=tinf_c22.gd. Pendiente de que Luis lo vea.
+
+### El viejo hostal de la Carretera Antigua: hostal.gd (7/12, Claude · Pretil)
+
+- Luis: «El de la chimenea para Pretil»; «Visto bueno, vamos con el hostal, que no es que se llame CAMAS, es que ofrecía camas para dormir». No llamarlo «hostal CAMAS».
+- Claves ate_10 (Catastro 5090010 partes 1-3) y ate_10c (el porche) en ["obra"]; copia del antes en side-session-notes/ate_10_antes_de_pretil.md. Texturas quitó ate_10c de CIERRES y puso la grava delante como ate_10g (no es mía).
+- Medidas calibradas con sv2024_frente (cámara 2,6 m, comprobada con un coche): la fachada está en la línea del Catastro, 9,3 m hasta la albardilla, antepechos a 5,6 m; un cuerpo bajo de 1,9 m delante (4,83 m, tejadillo de chapa gris); el porche de chapa oxidada va de 3,8 m contra el cuerpo bajo hasta 2,8 m en la tapia. Chimenea en la parte 1 (863.84, 191.56), corona a 18,45 m, nido encima.
+- Prueba `hostal` (7 de 7): 20 huecos, «CAMAS», umbrales, alturas por rayos (bloque, trasera, cuerpo bajo, chimenea), porche cerrado por la cancela, el extremo sur a ate_11, la malla y su vuelta a ate_09; tapia fuera del asfalto.
+- Invenciones (de las fotos solo en parte): el interior del porche, las ventanas de los costados y de atrás, la pérgola del norte simplificada.
+- **APROBADO por Luis (7/12)**: «Visto bueno al hostal pero faltaría el muro de ladrillo que lo rodea (en rojo, ubicación aproximada)». La línea roja de su foto desde arriba es la tapia del solar de Santa Ana 137 (Catastro 5090002), no algo del hostal.
+- La tapia: `godot/scripts/tapia_solar.gd` (obra.gd), creada desde hostal.gd (`solar = load(...).levantar(W)`; sin gancho en world.gd). Cada tramo es un sitio propio girado a lo largo de él: matojos.gd salta la caja de cada sitio hecho a mano, y una caja sin girar vaciaría medio solar de matojos.
+  - Tramo 0: Máximo García de la Torre, de la esquina de mgt_2 (803,0; 187,35) a la esquina (803,2; 205,82), 18,5 m. Tramo 1: Calle de Santa Ana, de la esquina a la casita ale_sa137 (850,95; 212,73), 48,2 m. Línea sacada de la ortofoto (tools/casas/5090002VJ5659S/aerea_plano.png).
+  - ale_sa137 se queda como está (casas.gd la sigue haciendo: son los almacenes de dentro). No poner ["obra"]: quitaría sus piezas.
+  - Como las fotos del usuario (hostal_camas/solar_usuario_1..3): paños de bloque arenoso, banda de ladrillo a 0,55–0,78, banda y remate arriba (2,115 m), pilastras de ladrillo cada ~3,5 m, puerta verde de chapa (s 6,1–9,1) entre pilares con remate escalonado, ladrillo viejo roto (s 9,6–13,8) con la pintada de peña «costrola».
+  - Baldosa desde la tapia hasta 0,6 m del asfalto (medida en línea recta hacia la calle), 5,6 cm bajo el suelo como la acera del pueblo, con decks inclinados para los pies (MapData.decks).
+  - **Tapia APROBADA por Luis (7/12)**: «Visto bueno».
+  - Prueba `hostal` 17/17 (+ la tapia: dos tramos y la puerta, cerrada en seis rayos, fuera del asfalto, baldosa pisada encima). zfight solo=tapia_solar.gd exact 0 (near 4–8 mm dentro de las pilastras).
+- Cartel del mercao (7/12, Luis: «con que ponga martes mejor, y que tenga colores completamente distintos para llamar la atención, te paso la que suelen usar de verdad»): pancarta.gd `cambiar(lineas, mercado)`, `aspecto()`, `es_mercado()`: tela gris, letras azul marino en negrita (Arial Black) con borde blanco, líneas encogidas a su tela (`apunta(l, i, ancho)`), frutas dibujadas por mí (tools/pancarta/frutas.py → assets/pancarta/frutas.png; el cartel real lleva el escudo del pueblo y no se usa) en las esquinas de abajo, lejos de la segunda línea (`media_linea2`). La lona de los Arcos y sus dobladillos (`tela_mas`), la flor del cartel de la esquina se esconde (`oculta`). Texto y martes: mercao.gd de Eventos. Prueba `pancartas` y flag `pancartas-mercao` para vistas.
+
+### Plásticos Gaspar, Calle de las Viñas (acera sur): plasticos.gd (6/12, Claude · Pretil)
+
+- Luis, por Texturas: «esa nave es de Plásticos [...], mejor esa parte que la refine Petril [...] la llamaremos Plásticos Gaspar»; luego, a Pretil: «Primero Plásticos Gaspar». Fuentes: las tres capturas de Luis (Street View abril 2021) y Street View 2025/2026 en guion/fotos/plasticos_gaspar/ (las de Luis llevan el nombre real y el teléfono: no se copian al juego), ortofoto y partes del Catastro (tools/casas/3988003VJ5638N, 3988014VJ5638N).
+- Un solo script, tres instancias: `build(world, what)` con what = "casa" (vin_43), "oficina" (sie_pl_of), "nave" (sie_pl_p). casas_calles.gd deja las tres en ["obra"] (líneas viejas en las notas compartidas, `<clave>_antes_de_pretil.md`). Gancho `_build_plasticos` en world.gd tras `_build_tinfc22`; `world.plasticos` es el Array de las que caben.
+- Casa: ladrillo rosado (brick_rose, como MASONRY de casas.gd), zócalo de piedra con respiraderos, rejas en recercados de piedra, puerta de hierro, portón de tablas del garaje, cornisa dentada, tejado bajo a cuatro aguas; dos torrecillas (la alta con arcos gemelos a la calle y chimenea, la baja con ojo de buey) y la cancela de barrotes con «PLÁSTICOS GASPAR» calado arriba, desde la esquina este (7,5 m, cerrada).
+- Oficina: blanca de dos plantas, rejas abajo, el nombre en rojo en la franja de arriba, azotea. Nave: panel blanco con el hastial a la calle (los hastiales salen así en las capturas: excepción a «sin piñones», está en la foto), portón grande abierto al interior oscuro con pilas, puerta blanca pequeña, nervios, lucernarios.
+- Siguen de Texturas: sie_pl_o, sie_pl_e, sie_pl_y (naves de atrás, no se ven desde la calle) y el patio solado `sie_pl_patio` (matojos PAVED_YARDS). El muro de tapial y el poste de contadores son de vin_41; el cartel azul, la farola, los contenedores y los coches tampoco son míos.
+- Mío, sin foto que lo fije: qué torre es la alta, alturas, la trasera de la casa, las ventanas del costado este.
+- Prueba `plasticos` 12/12; zfight solo=plasticos.gd exact 0 en las tres. Pendiente de que Luis lo vea (y de la respuesta del azafrán). Comprobación completa de Sistemas con el patio horneado: OK (caché 4814 casas, huella 1793720171; 4024 mallas, huella 1031935464; aceras 0 celdas distintas; pies-casas solo el pre_t3 de siempre). La boca abierta entre el extremo de la cancela y el tapial de vin_41 está así en Street View 2026. APROBADO el 6/12 («Visto bueno pero arregla esas tres cosas»), arreglado después: la acera desde la pared de la casa y la cancela hasta el bordillo, en `_acera()` de plasticos.gd (como casas.gd, que no la pone ante las casas a mano; prueba: `paved` > 15 m²), y Texturas abrió los huecos del murete ante las dos puertas de la nave y soló la cuña y la franja entre la casa y la oficina (sie_pl_patio, matojos PAVED_YARDS, VERSION 25). Azafrán (Luis, 6/12: «Sí, donde propones»): id «gaspar», en la ranura entre la pila alta y la baja, en la boca del portón de la nave (las pilas se adelantaron a z −1,35..−0,35: el bloque de colisión del mapa no deja entrar por el portón, así que la flor queda a mano desde fuera, a menos de 1,26 m); y en Tatuajes Veneno id «tatus», en el cajón entreabierto de la caja (tinf_c22_dentro.gd). Pruebas `plasticos` 14/14 y `tinfc22` 16/16 (las dos llegan andando a la flor, `_saffron_reach` de selftest.gd); zfight exact 0. Texturas quitó del bake la colisión de las claves planas (FLAT_HANDS), que hacía pared ante la nave. Sin commit.
+
+### Muro del solar de enfrente de Calasanz: palo_muro.gd (6/12, Claude · Pretil)
+
+- Luis: «Para la siguiente versión, antes de seguir con lo que estamos, podrías hacer el muro de ladrillo de enfrente de calasanz». Solar del 2 de la Calle del Palo, esquina Arroyuelo Medio; el mapa no tiene casa ahí (el bloque de ladrillo alto de dentro es el edificio a medio hacer y se queda).
+- `godot/scripts/palo_muro.gd` (obra.gd, nodo en el origen, level 0), gancho `_build_palomuro` en world.gd tras vin_x2. Puntos: P8 = esquina de palo_8 (-99.34,-183.59), KC = esquina mía (-124.62,-209.55), T4 = esquina de toledo_4 (-141.9,-180.9); `fits` exige P8 y T4 en los anillos.
+- Palo: chapa negra 0–5,45 m (puerta y panel fijo sobre poyete), pilar a 5,65, 8 paños de ladrillo de 2,15 m + albardilla 0,11, pilastras 0,36 salientes 6 cm. Arroyuelo: 8 paños de zócalo 0,75 / enlucido hasta 1,7 / banda hasta 2,0, pie de cada paño = su lado alto − 0,08, escalonados en las pilastras; el último acaba contra toledo_4 con la albardilla 3 cm corta. Pilar de esquina = envolvente convexa de ambos extremos.
+- Acera propia (receta `_acera` de vin_x2 + abanico en la esquina), 2,45 m en lo más estrecho sin contar las plazas.
+- Añadido el 6/12 a petición de Luis: en el Arroyuelo, de BAY_X0 = 16 m (pasados los contenedores de detalles.gd) a 0,6 m del final, menos donde aterrizan los pasos de cebra que pinta world.gd (`_runs` copia la regla de `_zebras`: a 4,6 m de cada cruce; quedan los tramos 16–22 y 26–31,3 m, 3 plazas), `_acera(…, runs)` deja 1,8 m de acera + bordillo 0,22 y asfalto a +0,01 que pasa 30 cm sobre el borde de la calzada (1 cm sobre su asfalto, sin costura), rayas cada 2,5 m (4,5 m de largo) a +0,025 y bordillos de cierre; 5 arbolitos (fuera de los pasos) (`_arbolito`: alcorque de bordillo con tierra 2,5 cm sobre la acera, tronco y copa redonda) en TREES; `_farola()`: FarolaS.make de farol en el Palo a 2,4 m de la esquina y `["paso", …]` en extra_props en la bisectriz de la esquina, mirando afuera.
+- Pintadas: paños 2 y 5 del Palo en `W.hand_tags` (room 1,65 para que el logo cuadrado no pase de la albardilla). Luis decidió que las de las fotos vayan aparte: props.gd pinta todos los hand_tags (Sistemas cambió la prueba a painted == 2).
+- Prueba `palomuro` 15/15 (lo anterior + plazas fuera de la calzada y ni plazas ni árboles en los pasos de cebra, 5 árboles, farola entre las lámparas, señal en extra_props, nada más en las plazas); zfight exact 0 (near 1,2 m2: capas de la chapa a 3,5–7 mm, a propósito). Fuera de alcance: postes, edificio a medio hacer. Sin azafrán hasta que Luis diga.
+
+### La isleta del Arroyuelo Medio: palo_isleta.gd (6/12, Claude · Pretil)
+
+- **APROBADO por Luis (6/12)**, junto con el muro, las plazas, los arbolitos, la farola y la señal.
+- Luis, sobre la hoja del muro (círculo rojo): «poner la isleta de tráfico que falta». Es el triángulo entre la rama sur del Arroyuelo Medio (A1 → C), su rama noroeste (C → B) y la calle de enlace de un sentido (A1 → B); en el mapa era tierra con la cinta de acera. En la realidad (Street View desde la esquina, foto aérea del IGN `tools/ign/calasanz_wmts.jpg`) es asfalto con una isleta pintada, cebreada, con bolardos, una jardinera y un STOP. Texturas no tenía nada planeado ahí.
+- `godot/scripts/palo_isleta.gd` (obra.gd, nodo en el origen), gancho `_build_paloisleta` en world.gd justo tras `_build_palomuro`. La isleta = `Geometry2D.offset_polygon` de las líneas medias (MID, de map.json) a −3,75 (las tres calles tienen 7,5 m): ~115 m2. Asfalto sobre el mismo polígono a −3,2 (pasa 0,55 m sobre el borde de las calzadas, 1 cm por encima de su asfalto, sin costura) a +0,01, en celdas de 1 m recortadas (`_lay`); borde blanco 0,15–0,27 m dentro y cebreado en V hacia la punta (franjas de 0,3 cada 1,3 m) a +0,03.
+- En extra_props (props.gd los hace derribables): `maceton` 1 en (−136, −216,5), `bollard` 2 (verde con bandas blancas, como en la foto; variante de Sistemas) en la punta y cada 3 m por los dos lados (8), `stop` mirando al oeste en el extremo ancho. `world.sin_muebles` con el rectángulo de la isleta; Sistemas hizo que _try_terraza de props.gd respete bare(), así que no cae ninguna terraza aleatoria encima.
+- Prueba `paloisleta` 11/11 (área, asfalto ≥ isleta, pintura y franjas, isleta entre calles y fuera de casas, muebles en extra_props, dentro y a ≥ 0,3 m de la calzada); zfight exact 0. Sin azafrán hasta que Luis diga.
+
+### Solar vallado de la Calle Real: real_valla.gd (6/12, Claude · Pretil)
+
+- **La valla, APROBADA por Luis (6/12).**
+- Luis: «hay dos terrenos subiendo la calle real en los que no aparece ninguna casa, uno que hace esquina con la calle del palo y otra en la otra acera un poco más arriba». Los huecos del mapa: oeste de la Real entre real_43 y el cruce con el Palo (s 108,6–141,4 desde (−1.6,−274.9)), y este entre real_44 y real_38 (s 106,7–123,7).
+- Este (B): en Street View (nov 2024, «42/40/43 C. Real») es un solar de hierbajos con valla de chapa galvanizada ondulada de ~2,3 m, en línea con las fachadas. `godot/scripts/real_valla.gd` (obra.gd, nodo en el origen), gancho `_build_real_valla` en world.gd tras `_build_paloisleta`. `fits` exige las esquinas A44 (−40.96,−176.14) de real_44 y B38 (−44.97,−159.61) de real_38 y ninguna casa del mapa dentro.
+- Paños de RIB 0,1 m (perfil trapecial de 2,2 cm, dos caras a 4 mm), cada uno sobre el suelo alto de sus extremos, alternando dos tonos; 11 postes y 2 travesaños por dentro; hierbajos sembrados (seed 4401) a los dos lados.
+- Ojo: aquí la calzada de world.gd está ajustada entre fachadas (`fitted_hw`) y llega casi a ellas; `_edge()` mide contra ese borde, no contra `road_edge_dist` (que usa los 7,5 m del mapa). La acera propia sale de 0,5 m en lo más estrecho (real_44 tampoco tiene). La cinta de acera del mundo (7,5 + 3,2 m, sin ajustar) se metía 3,3 m tras la valla: `_dentro()` la tapa con `W._earth_mat()` a −0,02, recortada al solar entre los costados de las vecinas.
+- Prueba `realvalla` 12/12 (piezas, altura 2,30–2,40 m, acera, rayos cerrados, fuera del asfalto ajustado, tierra dentro); zfight exact 0. Sin azafrán hasta que Luis diga.
+- Oeste (A): en la realidad hay casas corrientes (la de la esquina de dos plantas con balcones que dobla al Palo; por el Palo una blanca baja). Luis: «Hazla a mano»: hecho en `real_palo.gd` (abajo); Texturas no pone anillos ahí.
+
+### Esquina NO de la Real con el Palo: real_palo.gd (6/12, Claude · Pretil) — APROBADA por Luis (6/12), sin azafrán
+
+- Luis, con una captura del juego: «la de la esquina parece que falta en el juego», y luego «Hazla a mano». Sin casa del mapa ni horneado: `godot/scripts/real_palo.gd` (obra.gd, nodo en el origen, cada fachada en su `face()`), gancho `_build_real_palo` en world.gd tras `_build_real_valla`. `fits`: las 7 esquinas de real_43 (A43, A43_FAR, S43, T43) y palo_3 (P3, P3_FAR, Q3) donde se esperan y ninguna casa del mapa dentro.
+- Street View (nov 2024; las posiciones de las panorámicas engañan unos metros: proyectar cada vista sobre el mapa antes de sacar huecos). La casa de dos balcones y cortina de rayas que se ve desde «9 C. Palo» es real_37 (esquina SO), no esta.
+- La esquina K (−53.61,−153.27) sale del cruce de las líneas de fachadas de real_43 y palo_3 (ángulo agudo de 59°). Reparto según Street View («40 C. Real» mirando a 225° y 330°): la casa beis ocupa toda la Real desde la punta hasta el hueco (21,76 m: cuatro balcones de reja verde, puerta con cortina y contador, un hueco ancho con persiana de madera, ventanas con reja, alero de tejas); la crema da solo al Palo (14,1 m, ciega sus últimos 8 m hasta la punta); las dos parcelas se parten en diagonal desde la punta (medianera por la bisectriz hasta `back`, a 8 m de las dos calles). Hueco tapiado de 1,6 m junto a real_43 (muro de ladrillo de 2,6 m, medianera vieja de la beis encima, tierra y hierbajos), confirmado en la vista a 330°. Casa blanca baja de 4,6 m Palo abajo hasta palo_3.
+- Pendiente fuerte del Palo (2,4 m en 18,8 m con el relieve ×2,5): cada casa con su suelo (el alto de su fachada); huecos de planta baja sobre el suelo de delante de cada uno; los de arriba y los balcones a la altura de la planta de su casa (una sola línea por casa, con la imposta debajo); muros desde lo más bajo −0,6. La beis y la crema con la misma altura de muros (un solo tejado).
+- Tejado `_tejados()`/`_tejado(foots, planes, y0)`: la envolvente inferior de planos (faldón a cada calle, vuelta atrás, limatesa en la punta, faldón en el extremo del hueco y en la medianera con la blanca; sin hastiales), puesta sobre dos contornos convexos que comparten la diagonal, cada uno con sus propios planos (con todos juntos la vuelta del Palo hundía la casa beis); faldones de 2,35 m y azotea plana detrás; cumbreras donde se cruzan dos planos, salvo dos vueltas. Remates en inglete en la punta (`_kt` = cot(θ/2)): zócalos, imposta y alero de tejas.
+- Aceras propias por calle (`_edge_on` con la calzada ajustada de esa calle: la Real aquí tiene `fitted_hw` 2,0, así que su acera sale de 2,57 m; el Palo 1,49 m) y la cuña delante de la punta hasta donde se cruzan los bordillos (9,9 m²). `sin_muebles` en el primer metro y medio de dentro de cada fachada; `keep_walk_clear` de los cuatro contornos.
+- Suelos 3,34 / 3,34 / 1,42 m; muros hasta 9,34 / 9,34 / 5,02 m. Prueba `realpalo` (con balcones en una línea); zfight exact 0. Fotos: `godot/shots/hoja_real_palo.jpg`. Sin azafrán hasta que Luis diga. Sistemas (6/12): CACHE CASAS OK, aceras-suelos 8/8 y 12/12 (aceras_suelos.json cambia solo en esta esquina), pies-casas solo el viejo pre_t3. La llave de matojos cambia al haber una obra nueva.
+
 ### Calles de la Parra, del Descanso y de la Pastora: 26 casas (22/11, Claude · Texturas)
 
 22 de noviembre de 2026, Texturas (Claude). El usuario retomó las calles («Seguimos»).
@@ -6158,6 +6234,126 @@ Usuario: «Así de momento bien. Luego veré in-game que aspecto tiene». Notas:
 - Sistemas: olivos del horneado en la rejilla (13.010; los demás árboles, idénticos), MultiMesh de aceitunas, UV de viña por parcela, k2 olivo/nada de tierra.
 - Pendiente: que el usuario lo vea en el juego; «quizás el tipo de suelo» por parcela, apuntado.
 
+### La Carretera de Madridejos a Turleque: 12 claves tur_*, costados de cip_m100 y grava del hostal (7/12, Claude · Texturas; APROBADO 7/12 («Visto bueno»))
+
+Hojas vin_38_turleque_a/b/c. Scripts: `side-session-notes/.../turleque/tur1.py`, `tur1b.py`, `tur1c.py`, `tur1d.py` (copias *.antes_*).
+
+- Claves: `tur_8106`, `tur_7803`, `tur_7802`, `tur_7801`, `tur_5407`, `tur_5406`, `tur_5405`, `tur_0956`, `tur_0956n`, `tur_0956s`, `tur_0902`, `tur_0912`. `tur_7802`, `tur_0956n` y `tur_0956s` son rc None en la línea de la carretera (los Street View de frente mostraban esa línea, no los edificios metidos de Catastro; 3897804 se quitó).
+- `tur_0956n`/`tur_0956s`: las tapias a los dos lados de la nave del portón verde, medidas en la ortofoto `tools/ign/tur09` (desplazada +2,2 m en z respecto a Catastro) y Street View 2024-11.
+- `cip_m100`: dos líneas `costado x,z` (no `lado`, que solo va a la pared más larga).
+- `ate_10g`: CIERRES grava de 15,6 m con d 20 hasta la carretera; casas.gd `_suelo` suma `boxes += 5` para que una clave de solo suelo pase la prueba.
+- matojos.gd VERSION 29: PAVED_YARDS del hostal [884,185,900,201] y del solado ante tur_7801 [-528.5,-576,-518.5,-564]; copiado a los dos dist.
+- Sin hacer: zócalo alto en tur_5405/5406 (y algo tur_0902): el suelo va a la cota más alta y los portones parecen ventanas; tur_7801 metida como en Catastro; tur_0912 aproximada.
+- Pruebas: bake limpio, `casas solo=` OK, comprobación completa de Sistemas OK (antes de las dos tapias, que pasan `casas solo=`).
+
+### Lo último de la Carretera Antigua, tanda ae8 (6/12, Claude · Texturas; APROBADO 6/12 («Visto bueno»))
+
+Hoja vin_37. Scripts: `side-session-notes/.../antigua_este/ae8.py` y la segunda pasada de `explanada_casas.py` (copias *.antes_ae8, *.antes_explanada2).
+
+- `atq_913`/`atq_913b` (5293913): casetas de ladrillo con portón verde y blanca baja en el campo del este. `atr_9005` (4699005): caseta estrecha de adobe entre atr_9006 y atr_9004, tapada desde la carretera.
+- `atq_076`: «explanada solado 0 1 9». `explanada <tipo> [de a [hondo]]`: el 4.º valor limita la profundidad cuando el frente no mira a la calle.
+- `explanada_casas.py` se puede volver a pasar: no duplica líneas, reescribe PAVED_RINGS y sube VERSION (ahora 27).
+- Sistemas: lotes.gd manda «acera», «asfalto», «solado» y «grava» a MapData.slabs_add; si se añade otra clave de suelo bajo sobre la acera, decírselo.
+- A Pretil: las gasolineras 4697038 (lavado) y 4800011 (`.../gasolineras_antigua/`), el colegio Santa Ana 5087001 (`.../colegio_santa_ana/`).
+- La Carretera Antigua queda hecha por Texturas. Sin hacer: cajas de detrás que no se ven (4800002, 4800008), el bar con terraza de 0 plantas (4800006), la oficina sin parcela de la maquinaria agrícola.
+- Pruebas: bake_ae8 limpio, `casas solo=` OK, comprobación completa de Sistemas OK (4863 casas).
+
+### La Carretera Antigua, tramo sur lejano: 20 claves atq_*, explanadas, vados y pendiente de tejado (6/12, Claude · Texturas; APROBADO 6/12 («Mucho mejor. Seguimos»))
+
+Hojas vin_33, vin_34, vin_35, vin_36. Scripts en `side-session-notes/.../antigua_este/`: `ae6.py`, `ae7.py`, `explanada_patch.py`, `explanada_casas.py` (copias *.antes_ae6/ae7/explanada).
+
+- Claves: `atq_087`, `atq_087s`, `atq_084`, `atq_083`, `atq_004`, `atq_927`, `atq_911`, `atq_009`, `atq_b1`–`atq_b5`, `atq_081`, `atq_002`, `atq_076`, `atq_305`, `atq_305b`, `atq_901`, `atq_902`. Las naves de la maquinaria agrícola (4702305) van donde Catastro, ~6 m al sur de la ortofoto; la oficina de ladrillo de al lado no tiene parcela y no está.
+- casas.gd `pend <subida/m>` (0,1–0,8; por defecto SLOPE 0,27): `_slope` en vez de SLOPE en `_from_spec`. Los tejados largos de tejas llevan `pend 0.45`.
+- casas.gd `explanada <asfalto|grava|solado> [de a [hondo]]`: `_explanada` pone suelo a 0,04 m desde el pie de la fachada hasta `_hasta` (la acera de la calle), metro a metro, solo donde la carretera está a más de 11 m (donde no, ya está `_acera`). Sin bordillo. `hondo` limita la profundidad (60 si no se da): el patio de tractores de `atq_305`/`atq_305b` va con 15 porque las naves no dan a la carretera.
+- casas.gd `vado <de> <a>`: en ese tramo `_acera` pone asfalto sin bordillo. Material `asfalto` = 0x77727a "asphalt". No hay colisión de bordillos (Sistemas): es solo cómo se ve.
+- matojos.gd VERSION 26: `PAVED_RINGS`, anillos escritos por `explanada_casas.py` desde calles.json; entran en `_blocks`, así no salen hierbas ni árboles de la avenida. Copiado a `dist/_android` y `dist/_android_play`. Si se cambia el frente de una de esas claves, hay que regenerarlos.
+- bake_godot.py `FLAT_HANDS`: una clave sin rc de menos de 0,3 m de alto no es bloque de colisión.
+- A Pretil (gasolineras y tanatorios): 4602002 + 4602020 y 4402072, encargo en `side-session-notes/.../gasolinera_sur/`.
+- Pruebas: horneado limpio (logs/bake_ae7.log), `casas solo=` OK, 13 vistas. Comprobación completa de Sistemas en marcha.
+
+### La Carretera Antigua: tramo sur, tramo norte y rotonda norte, 28 claves ats/atn/atr (6/12, Claude · Texturas; VISTO BUENO 6/12 («Aquí falla un poco la forma de la fachada y faltan macetas delante, por lo demás visto bueno de momento. Tanatorio y Gasolinera para Pretil»; la mueblería corregida, APROBADA 6/12 («Visto bueno»)))
+
+Visto bueno del usuario (hojas vin_30, vin_31, vin_32). Notas y scripts: `side-session-notes/.../antigua_este/LEEME.md`, `ae3.py`, `ae4.py`, `ae5.py` (copias *.antes_ae3/ae4/ae5).
+
+- El pabellón del colegio y el lavadero no están en Catastro donde están: cajas rc None medidas en la ortofoto. La caja del supermercado va 5-7 m delante de su parcela de Catastro.
+- Pedroprix (5087002), el Tanatorio (4898006) y la gasolinera de la cooperativa (4898004) son de Pretil: sin claves mías. Encargos en `side-session-notes/.../pedroprix/` y `.../tanatorio_coop/`. El `PARTS_GONE` que puse en bake_godot.py para el lavadero falso de Catastro se quitó: lo decide Pretil.
+- casas.gd: `frontis <de> <a> <alto> [steps=2] [c=albardilla]` (antepecho escalonado sobre la última planta, solo en el frente; los escalones bajos son solo hombros para que no se pisen caras) y `maceta <en>[,<en>…] [d=] [v=]` (añade `maceton` a `W.extra_props`, solo en el frente). props.gd `maceton` variante 3: jardinera de tablas azul. Copia en `antigua_este/casas.gd.antes_frontis`.
+- `brick_pale` sale naranja en las vistas: la fontanería va con `wall=e4cfa8`. Una nave con tejado de tejas donde la foto es plana: `flat`.
+- Una casa con menos de 12 piezas no pasa `casas`: a `ats_sup2` se le pusieron puerta y ventana.
+- Patio de Plásticos Gaspar (Pretil), segunda vez: otro tramo de solado [22.8, 34.0] d 9 por la línea de la oficina y PAVED_YARDS hasta x −316 (matojos VERSION 25).
+- Pruebas: horneado limpio de 28 casas, `casas solo=` OK, vistas sin errores (hoja vin_30b para la mueblería), comprobación completa de Sistemas OK (4842 casas).
+
+### El lado este de la Carretera Antigua este, 5292706–5289001 (6/12, Claude · Texturas; APROBADO 6/12 («Visto bueno, muy buena pinta»))
+
+Aprobado por el usuario (hoja vin_29). Notas y script: `side-session-notes/.../antigua_este/LEEME.md` y `ae2.py` (copias *.antes_ae2).
+
+- Frentes a la carretera con la casa al este: a = extremo norte. Mercamona (5187001/2) y la Sala Cavernas (5187003) son de mano: no tocados.
+- `only` hace falta cuando una clave de más plantas va detrás: `ate_e3` (floors 2) se comía la torre de 3 plantas hasta darle only 2.
+- La tienda de la esquina (5289001) da a la carretera por su cara oeste (medido cruzando rumbos); `ate_e5` con reach 4 coge solo la parte 3.
+- Una casa con menos de 12 piezas no pasa `casas` («too little of»): a la caja rosa se le puso una puerta de servicio.
+- Patio de Plásticos Gaspar (Pretil): matojos.gd `PAVED_YARDS` + VERSION 23; `sie_pl_patio` rc None con solado y murete en 12 tramos. add_part tira bloques de menos de 5 m², y una caja bajo otro bloque se recorta hasta desaparecer: la línea va 0,6 m delante de la nave y el solado empieza en z −0.6.
+- Pruebas: horneados limpios, `casas solo=` OK, vistas sin errores, comprobación completa de Sistemas OK.
+
+### La fila oeste de la Carretera Antigua este, 5090004–5090012 (6/12, Claude · Texturas; APROBADO 6/12 («Muy buena pinta. El de la chimenea para Pretil»))
+
+Aprobado por el usuario (hoja vin_28). Notas y script: `side-session-notes/.../antigua_este/LEEME.md` y `ae.py` (copias *.antes_ae).
+
+- Prioridad del usuario: lo que se ve desde las carreteras principales primero (memoria matritellus-carreteras-primero).
+- Frentes en la carretera, x ≈ 883, con la casa al oeste: a = extremo sur, b = extremo norte.
+- 5090004 en dos claves por plantas: `ate_04` (floors 2), y `ate_04n` (floors 1, partes 3), ordenadas en ese orden.
+- El concesionario tapa parte de 5090006: el panel blanco llega a z ≈ 120 (medido cruzando rumbos de dos panos). `ate_06` lleva `paño 0 .587` rojo y la cristalera al final.
+- `nb=1` en `bal` quita el balcón; no ponerlo cuando se ven balcones.
+- `ate_10c` va en CIERRES con valla + `roof`/`d`. casas.gd `_cierre`: un tramo con tejado sube los pilares a 2.55.
+- El hostal (5090010: `ate_10`, `ate_10c`) y su chimenea con nido de cigüeña (la parte 1 tiene «0 plantas») pasan a Pretil, a petición del usuario. El encargo está en `side-session-notes/.../hostal_camas/`.
+- Pruebas: horneado limpio, `casas solo=` OK y vistas sin errores. Falta la comprobación completa de Sistemas.
+
+### La finca industrial de detrás de la ferretería, 3988002 y 3988003 (6/12, Claude · Texturas; APROBADO 6/12)
+
+Aprobado por el usuario: «Visto bueno pero esa nave es de Plásticos Baltasar, que consta de varias naves y una casa de ladrillo, mejor esa parte que la refine Petril… la llamaremos Plásticos Gaspar» (hoja vin_27). Notas y script: `side-session-notes/.../vinas_esquina/LEEME.md` y `fi.py`; encargo para Pretil en `.../plasticos_gaspar/LEEME.md`.
+
+- Lo que quedaba de la finca eran 3988002 y 3988003. 3988004, 3988014 y 4089030 ya estaban hechas (vin_41, vin_43 y vin_22a).
+- `sie_n2`: frente en el costado oeste, en el callejón, con juntas; `costado 0,-9.7` con portón seccional azul y puerta; chapa c8cccc.
+- 3988003 entre varias claves: house_of da cada parte a la primera clave que la acepta, por orden, `only` (plantas) y `reach` (distancia al frente). Orden: `sie_pl_of` (only 2), `sie_pl_y` (reach 15, partes 4 y 8), `sie_pl_p` (rc None deep 21: la parte 1 tiene 0 plantas y el horneado no la carga), `sie_pl_o` (reach 3, partes 3 y 9) y `sie_pl_e` (reach 12, partes 5, 2 y 7).
+- Patios: un bloque más bajo que la nave vecina no tapa su pared (`hidden` solo si el vecino es al menos igual de alto), así que `sie_pl_y` mide 2,4 m y las paredes de las naves siguen saliendo. casas.gd `_sie_pl_y` hace las `_tapia` del contorno exterior y un portón de dos hojas.
+- Plásticos Gaspar (3988003 + vin_43) lo refina Pretil a mano, a petición del usuario; el rótulo dirá «Plásticos Gaspar».
+- Pruebas: horneado limpio (4788→4794), `casas solo=` OK, vistas sin errores.
+
+### Malas hierbas en todo el campo, de cerca y de lejos (6/12, Claude · Texturas; APROBADO 6/12 («Me gusta. Visto bueno»))
+
+Aprobado por el usuario: «Me gusta. Visto bueno» (hojas vin_25 y vin_26). Lo pedido: «Más en todo el campo»; luego, sobre los consejos de Optimización, «la primera para el color de lejos y la segunda solo en el PC y en móviles medios». Notas: `side-session-notes/.../vinas_esquina/LEEME.md`.
+
+- **hierba_cerca.gd** (nuevo): MultiMeshInstance3D hijo de matojos, top_level, interpolación OFF, sin sombras.
+  - Bloques de 8 m, con 2 intentos por metro (`_r.seed = hash(Vector3i(gx, gz, 6131))`) y ruido simplex de semilla 77 a 1/16. Usa `_m._ground_ok` y reparte la mitad en sembrados y huertos.
+  - RADIUS 44/30, MAX 9000/4500, BUDGET 2500/1500 µs cortado por filas (`_row`), FAST 8,3 m/s (no calcula bloques nuevos), JUMP_NEAR 20/12, KEEP 1500 (el recorte solo guarda los bloques ya hechos: el mayhem lo pilló).
+  - `_off()`: Lite, gente 0 o móvil con fx < 2. Print «hierba cerca: …» solo en builds de depuración.
+- **matojos.gd**: `_near_layer()` después de los dos `_show`, salvo con --preparar. VERSION sigue en 22. Copiado a las tres dist.
+- **world.gd `_earth_mat`** (con el sí de Sistemas): `global uniform float hierba_suelo`, registrado una vez con Engine meta (global_shader_parameter_get_list solo va en el editor) y con valor 0 en Lite o con gente 0.
+  - En el sombreador: `g = grit/37 .b − 0,95 + big·0,5`, `smoothstep(−0,21, −0,11)`, mezcla hacia el lineal (0,40, 0,36, 0,15) con peso 0,35–0,9.
+  - hierba_cerca.gd lo pone a 0 o 1 al cambiar el ajuste.
+  - camponuevo.gd y real_valla.gd (de Pretil) usan `_earth_mat` y lo heredan.
+- **Pruebas**: vistas hc_* y hs_* sin errores. Sistemas: caché OK, aceras 8/8 y 12/12, finos mallas-movil 2/2, mayhem 0 SCRIPT ERROR (76 ok) tras el arreglo.
+- **Sin hacer**: medir en el móvil; el world.gd de dist/_android y _android_play va por detrás de main (Sistemas y Optimización lo copian al empaquetar).
+
+### Tanda D–E: las naves al sur del arroyo, con árboles y hierbajos (6/12, Claude · Texturas; APROBADO 6/12 («Creo que sin las manchas verdes, solo con lo demás que has puesto queda bien»))
+
+Aprobado por el usuario: «Creo que sin las manchas verdes, solo con lo demás que has puesto queda bien» (hojas vin_23 y vin_24). Notas y script: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `de.py`).
+
+- Casas (HOUSES tras `sie_ladrillo`): `sie_nave_d` (45088A08400002), `sie_nave_e` (45088A08400075), `sie_casa_e` (45088A08400074); rc None de la ortofoto: `sie_nave_eb` (front [-438,658.6]→[-451.6,700.6], deep 7,8) y `sie_caseta_e` (deep 7,3). Las rc rústicas van con sus 14 caracteres (45088A084000NN).
+- Trampas: `plinth=0` sin «:color» rompe `_mat` (float → String) y tira errores en cada arranque; la prueba casas exige ≥ 12 bloques (paredes lisas: añadir juntas con `parche`).
+- casas.gd `_pretil`: tramos de ≤ 1,25 m (antes 2,5).
+- matojos.gd VERSION 22: HAND_TREES +6; HIERBAJOS +5 anillos (0,78) con tercer valor `false` = sin manchas verdes (`patches` en `_hierbajos`, el azar se consume igual). Copiado a dist/_android, _android_lite, _android_play.
+- Pruebas: rebake limpio; `casas solo=` OK; vistas sin SCRIPT ERROR; caché OK (Sistemas: 4788 casas, huella 4285320532; mallas 4002, 773186159; 56 tags, 1477 contornos; aceras-suelos 8/8 y 12/12; pies-casas solo pre_t3). Sin commit.
+
+### Tanda C: el puente del Arroyuelo y las casillas del erial, con árboles y suelo verde (6/12, Claude · Texturas; APROBADO 6/12 («Tiene mejor pinta, podemos seguir»))
+
+Aprobado por el usuario: «Tiene mejor pinta, podemos seguir» (hojas vin_21 y vin_22). Notas: `side-session-notes/.../vinas_esquina/LEEME.md`.
+
+- **Puente** (carretera 92): eje del mapa N = (−501,4; 456,9), d = (−0,5567; 0,8307); P(s, lat) = N + s·d + lat·n, a lat ±4,35. Oeste: piedra 4,5–20, hierro 20–39,5, piedra 39,5–49. Este: piedra 4,5–19, hierro 19–42,3, ala de piedra abierta hasta (s 45,9, lat 9). Entradas rc None `sie_pu_wn/wi/ws/en/ei/es` (h 1, deep 0,5; ws 0,6 y es 0,9 para pasar los 5 m² del horneado) con CIERRES `pretil` / `barandal` en casas_calles.gd.
+- **casas.gd**: `_pretil` (mampostería por tramos de ≤ 2,5 m siguiendo el suelo, albardilla, pilares; sin0/sin1 quitan un pilar), `_barandal`, `_tapia(a, b, h, holes, rng, solid, rough, T)` (tapia rota; huecos [desde, hasta, alféizar, dintel]), `_sie_casilla()`, `_sie_corral()` (al suroeste de la casilla).
+- **matojos.gd VERSION 20** (copiado a dist/_android, _android_lite, _android_play): HAND_TREES +12; `OLIVAR_TC` [x, z, tamaño, giro] ×218 → árboles tipo 1 con t[5]=true (fruto; `world.add_trees` lo lee desde el 6/12, Sistemas); `HIERBAJOS` (anillos con densidad) y `_hierbajos()`: manchas `_verde_mesh()` tipo 4, hierbas tipo 0, matas tipo 2; colores de instancia en LINEAL; alcance 220 m para tipos ≥ 3.
+- Lección: si se cambia el aspecto de matojos sin subir VERSION, la caché vieja se queda y no se ve nada.
+- Pruebas: vistas sin SCRIPT ERROR; caché OK (Sistemas); arranque sin errores tras el fruto (Sistemas). Sin commit.
+
 ### Las naves industriales del sur del Camino de las Sierras (A–B) y el primer camino de tierra (6/12, Claude · Texturas; APROBADO 6/12 («Vin_20 visto bueno»))
 
 Aprobado por el usuario: «Vin_20 visto bueno» (hoja vin_20). Notas y script: `side-session-notes/.../vinas_esquina` (`LEEME.md`, `ind.py`).
@@ -7229,3 +7425,87 @@ Luis: «mover a el Cuartos al principio de la grada en vez de tan al final, más
 - **Arreglado:** «para» → «pa» en `coop_lobby_press`, `coop_lobby_press_kb` y `coop_lobby_leave_hint`, que hacían fallar `palabros`. En japonés: los 9 títulos `reg_*` del Registro que entraron el 2/12 sin traducir. También el japonés del cooperativo hecho por Antigravity: Pitufos ピトゥフォ en vez de ポリ, «Pitufos y Tricornios» ピトゥフォと三角帽 en vez de «persecuciones policiales», y 町 en vez de 村 en `obj_coop_mode`. Ahora están las 4.990 líneas en japonés. Copiados `loc.gd` y `loc_ja.gd` a `dist/_android`.
 - **Para Sistemas / el cooperativo (no tocado):** el chat rápido manda la frase ya traducida (`coop_net.send_chat` y la pantalla `coop_chat` de game.gd). Debería mandar la clave y que cada juego la traduzca; si no, quien juega en español ve el japonés como cuadraditos, porque la letra CJK solo se carga en ja.
 - **Para Luis (sin decidir):** `coop_cfg_house` enseña «Alemania 5 (cá la tía)», calle y número. Menor: «Servidor relay restablecío por defecto» suena raro. Sin commit.
+
+### Portugués alentejano: base y muestra (6/12, Claude · Worldbuilding)
+
+- **Luis:** «Quiero una traducción a portugués también… ¿qué podríamos usar para simular nuestro "manchegismo"?». Le propuse el caipira de Brasil o el alentejano de Portugal; eligió: «Vamos con el alentejano».
+- **Guía:** `guion/portuguese_style.md`, con las mismas cinco voces que el inglés y el japonés. Viejos: alentejano fuerte (atão, nã, inda = entoavía, vossemecê, gerundio). Calle: jerga de Lisboa (bué, gajo, guito, bófia). Adultos: un toque alentejano. Críos. Alcalde: *presidente da Câmara*. Los Pitufos son *os Estrumpfes* (los Pitufos en Portugal) y los Tricornios, *os Tricórnios*. Nombres y comidas, en español.
+- **Montaje:** como el japonés. Textos en `godot/scripts/loc_pt.gd` (lo que no tiene portugués sale en inglés); fusión con `python tools/pt_merge.py tanda.json`, que comprueba forma, %-formatos, botones, tokens y los pares de género del español, y que no haya ¡ ¿ ni Pitufos. En loc.gd: LANGS con "pt", PT_SRC, NAMES_PT, PLACES/OBJECTS "pt", s_lang_pt y Loc.comma() (coma decimal en es y pt). game.gd: selector del primer arranque (y un sistema en portugués arranca en pt). xandro.gd: ordinal «º». apuestas.gd y comunidad.gd: Loc.comma(). selftest.gd: modo `portugues` (+ `shots`: pt_titulo, pt_dialogo, pt_ajustes).
+- **Base:** 276 claves, 761 líneas (las mismas que la base del japonés y los menús nuevos), en tres tandas paralelas. Para Luis: `guion/portugues_muestra.md`, con cada frase vuelta al español y las decisiones (Estrumpfes, presidente da Câmara, ¡APAÑAO! = «AVIADO!», presunto, el TGV por el AVE).
+- **Falta:** el resto (≈4.360 líneas); los parentescos y lugares de comunidad.gd (salen en inglés); la revisión de alguien de Portugal. Sin commit.
+
+### Portugués alentejano: el juego entero (6/12, Claude · Worldbuilding)
+
+- **Luis**, sobre la muestra: «Me gusta mucho como suena». Lo tomé como luz verde para traducir todo el juego.
+- **Traducción:** las 5.122 líneas (2.120 claves), en ocho tandas paralelas. Cada tanda pasó `pt_merge.py --dry` y comprobó que coloreaba las mismas palabras que el español en cada línea. Después, un repaso de coherencia: todo «Pontos Cívicos», «Estrumpfes», «Tricórnios», ni un ¡¿, nada brasileño. Lo que se fijó por el camino está al final de `guion/portuguese_style.md` («Settled while translating»).
+- **Kiko y la KAE:** al fijar Luis los precios, entraron en japonés (y el japonés vuelve a estar completo, 5.122 de 5.122) y en portugués.
+- **Arreglo:** `paseos.address()` quitaba «El»/«La» de las etiquetas al saludar, pero no el «O»/«A» portugués («Boas, A Josefa»). Ahora los quita en pt (paseos.gd, en sitio).
+- **Prueba:** `portugues shots` 6/6. Copiados a `dist/_android`: loc_pt.gd, loc_ja.gd, paseos.gd. Sin commit.
+- **Falta:** la revisión de alguien de Portugal; los parentescos y lugares de comunidad.gd siguen en inglés en pt y en ja.
+
+### Agenda en portugués y japonés: sitios y parentescos (6/12, Claude · Worldbuilding)
+
+- **Luis:** «Adelante» a traducir los nombres de la Agenda, que salían en inglés en pt y ja.
+- **comunidad.gd** (avisado Sistemas): las 80 filas de PLACES y PLACES_GAME llevan ahora `[id, es, en, pt, ja]`; las 12 de KIN, `[es, en, pt, ja]`. `place_name()` y `kin()` eligen la columna según el idioma, y si falta usan el inglés. `_in_line()` en pt quita el artículo del nombre («Irmão da %s» + «Chiki»), porque la frase portuguesa ya lo lleva. Los nombres propios se dejan en español (Plaza del Ayuntamiento, El Petril).
+- **Prueba nueva** en `_portugues_checks`: todas las filas tienen las dos columnas, y la iglesia sale «Igreja paroquial» / «教区教会».
+- Copiados a `dist/_android`: comunidad.gd, selftest.gd. Sin commit.
+- **Pruebas:** `portugues` 7/7, `japones` 7/7, `comunidad` 19/19. La fila de Sistemas (tinf_c22) también lleva pt y ja.
+- **Menú de desarrollo «Ir a día y hora»** (las 7 claves dev_dia* de Sistemas): traducidas a pt y ja; los dos idiomas vuelven a estar completos, con 5.129 de 5.129 líneas (merge --check). Sin Godot: Sistemas estaba con la comprobación de casas.
+
+### Un solo El/La en los nombres de vecinos (6/12, Claude · Worldbuilding)
+
+- **Luis:** «Los nombres solo pueden tener un sólo El/La para no ser redundante… Sería o sólo "La Susana" o "Susana La Farmacéutica"».
+- **loc.gd** (avisado Sistemas): en las seis listas `nombres_*` (es) se quita el artículo del principio cuando el mote ya lleva el suyo. Son 145 nombres: «El Ramón el Chapuzas» pasa a «Ramón el Chapuzas», «La Tía Petra la Cotilla» a «Tía Petra la Cotilla» y «El Hugo el Velas» a «Hugo el Velas». Los de un solo artículo («La Tía Herminia Lenguafina», «El Adrián Chapoteo») se quedan. Revisados también los personajes con nombre y el portugués: ninguno tenía dos artículos. El inglés y el japonés no llevan artículo.
+- **Prueba:** `_nombres_checks` comprueba ahora que ningún nombre lleva dos El/La.
+- Copiados a `dist/_android`: loc.gd, selftest.gd. Sin commit.
+
+### Italiano ciociaro: la base y la muestra (6/12, Claude · Worldbuilding)
+
+- **Luis:** «¿Cómo podríamos hacer lo mismo para el italiano?». Le ofrecí ciociaro (el campo al sur de Roma) o pugliese, y eligió: «Ciociaro suena perfecto para nuestro proyecto».
+- **Nuevo:**
+  - `guion/italian_style.md`: cinco capas de voz; Zi' por Tía/Tío; i Puffi; i Tricorni; il sindaco; il Comune; SISTEMATO!; Frecciarossa por AVE; un artículo por nombre.
+  - `tools/it_merge.py`: copia de pt_merge.
+  - `godot/scripts/loc_it.gd`: 353 claves, 838 líneas, la misma base que la muestra del portugués, en cuatro tandas paralelas.
+  - `guion/italiano_muestra.md`: con la vuelta al español, enviada a Luis.
+- **En los archivos compartidos** (avisado Sistemas):
+  - loc.gd: LANGS «it», IT_SRC, raw, comma, NAMES_IT, PLACES/OBJECTS «it», colores de Puffi/Tricorni y la clave s_lang_it, también en pt y ja.
+  - game.gd: el idioma del sistema y el selector «Lingua».
+  - xandro.gd: el ordinal º.
+  - selftest.gd: `--italiano` y `_italiano_checks`.
+- **Pruebas:** `nombres` OK (un solo El/La); `italiano shots` 7/7 (it_titulo, it_dialogo, it_ajustes).
+- Copiados a `dist/_android`: loc*.gd, game.gd, xandro.gd, selftest.gd. Sin commit.
+- **Falta:**
+  - el resto del juego;
+  - las listas nombres_* y la columna «it» de la Agenda (comunidad.gd);
+  - ojo: loc.gd tiene ya 5.287 líneas, con unas 157 nuevas de otra sesión, y pt y ja no las tienen.
+- **Policía en italiano** (Luis: «Pizzardoni y Tricorni»): los Pitufos (Policía Local) pasan a **i Pizzardoni**, el mote romano de los guardias municipales, por la *pizzarda*, el sombrero que llevaban. Los Tricornios siguen siendo i Tricorni. Cambiados: los 4 textos de loc_it.gd, el color en loc.gd, la frase de prueba en selftest.gd, it_merge.py (ahora rechaza «Puffi»), la guía y la muestra. `italiano` 7/7. Copiados a dist/_android.
+
+### Italiano: el juego entero (6/12, Claude · Worldbuilding)
+
+- **Luis:** «Sí, el juego entero».
+- **Traducción:** las 1.862 claves que faltaban (4.455 líneas), en nueve tandas paralelas con una lista de palabras fijas para todas: Pizzardoni, Tricorni, Punti Civici, Daje, prosciutto, la naja, bruscolini, la regla del «nun» y un artículo por nombre. Se hizo un repaso de coherencia entre tandas: ni un «Puffi», y «Laura la Mamporrera» con un solo artículo.
+- **Resultado:** loc_it.gd tiene 2.215 claves, 5.293 de 5.425 líneas.
+- **Agenda** (comunidad.gd): sexta columna «it» en los 80 sitios («Chiesa parrocchiale», «Mulino di Zi' Gerardo») y quinta en las 12 líneas de familia («Fratello di %s»); place_name y kin eligen «it»; en italiano _in_line quita el artículo. Check nuevo en `_italiano_checks`.
+- **Pruebas:** `italiano shots` 8/8, `portugues` 7/7, `comunidad` 19/19.
+- Copiados a dist/_android: loc_it.gd, comunidad.gd, selftest.gd. Sin commit.
+- **Falta:** las 62 claves mercao_* (El Mercao', de la sesión Eventos, en curso) en pt, ja e it, cuando Eventos las cierre; la revisión de alguien de Italia.
+
+### El Mercao' en portugués, japonés e italiano: tanda A (7/12, Claude · Worldbuilding)
+
+- **Origen:** la lista de claves que mandó Eventos tras el «Procede con lo "Sin Hacer"» de Luis. La tanda A (153 claves que ya existían entonces y son estables) más los cinco títulos arm_shop_title_mercao_*.
+- **Traducción:** pt y ja, las 154 claves (unas 330 líneas); it, las 67 que faltaban y 9 cuya versión en español había cambiado desde la traducción italiana (mercao_no_fumas, mercao_habla_fruta/verdura/ropa_m/zapatos/vino, mercao_grito_ropa_m, mercao_montando_manchego, mercao_adios_manchego).
+- **Voces:** los vendedores moros hablan una versión rota del idioma («sinhor/sinhora», «{signore|signora}», 「{シャチョサン|オクサン}」), los gitanos «primo/prima» («{cugino|cugina}», 「{兄弟|姉さん}」), y Vasile en infinitivos. El sabor «pitufo» de los helados queda como «O de Estrumpfe» en pt, ピトゥフォ味 en ja y «Quello azzurro» en it, porque it_merge rechaza cualquier «puff». {dias} de Feliciano intacto.
+- **Resultado:** loc_pt/ja/it.gd con 2.282 claves cada uno, 5.460 de 5.555 líneas.
+- **Pruebas:** `portugues` 7/7, `japones` 7/7, `italiano` 8/8. Copiados a dist/_android. Sin commit.
+- **Falta (tanda B, Luis aún no la ha leído):** los 38 «<id>_mercao», vasile_mercao_habla/vendido, com_eventos, com_eventos_how, ev_ahora, ev_hoy, ev_mercao_cuando/donde/que y mercao_radio_hoy/manana. Hasta entonces salen en inglés en los tres idiomas.
+- **Tanda B** (mismo día, con el «Visto bueno a tus propuestas» de Luis): 49 claves, 95 líneas, en pt/ja/it. Son los 38 «<id>_mercao» en la voz de cada personaje, Vasile, la página de eventos de la Agenda y la radio. El cartel de Dalia (dalia_mercao) se colorea en español como objeto de misión por error; en pt/ja/it va sin color («letreiro», 看板, «cartello») y se lo he dicho a Eventos (SIN_COLOR).
+- **Resultado:** loc_pt/ja/it.gd con 2.331 claves y 5.555 de 5.555 líneas: los tres idiomas, completos. `portugues` 7/7, `japones` 7/7, `italiano` 8/8. Copiados a dist/_android. Sin commit.
+- **Colores** (después de que Eventos los quitara en español con SIN_COLOR a las 01:31): SIN_COLOR es una sola lista para todos los idiomas, así que en vez de añadir frases he reescrito los textos para que no lleven palabras de OBJECTS/PLACES. El tabaco de estraperlo pasa a «cigarros» (pt), 煙草 (ja) y «bionde» (it); el aceite de los churros, a «óleo» (pt) y «ojo» (it, ciociaro); los dulces de convento, a «de freiras / 尼さん / de le monache». Claves: mercao_habla_churros, mercao_habla_estraperlo, mercao_grito_estraperlo, mercao_gente, n_mercao_estraperlo, mercao_grito_dulces. Comprobado con el script de colores del scratchpad (mercao/colors.py); sin Godot. Copiados a dist/_android.
+- **Tanda C** (con el «Sí, valen» de Luis que me pasó Eventos y su «Tradúcelas ya»): 28 claves, 51 líneas, en pt/ja/it. Son el encargo «Las bragas de la Josefa» (bragas.gd), las 14 «<id>_mercao» de quien no tenía y mercao_pregon. El pregonero queda como «O Pregoeiro» / 町の触れ役 / «Il Banditore». Las bragas de vieja son «cuecas de velha», おばあちゃんパンツ y «mutandoni da vecchia».
+- **arranque_seguro** (de Sistemas): traducido con los nombres de menú de cada idioma («Muito baixa», Definições > Gráficos; 「とても低い」, 設定 > グラフィック; «Molto bassa», Impostazioni > Grafica).
+- **Resultado:** 2.360 claves y 5.607 de 5.607 líneas por idioma. `portugues` 7/7, `japones` 7/7, `italiano` 8/8. Copiados a dist/_android. Sin commit.
+- **Créditos** (a petición de Luis, vía Sistemas): al final de credits, tras una línea en blanco, «© 2026 LomoXSoft. Todos os direitos reservados.» / «… All rights reserved.» (ja, como es costumbre en los juegos japoneses) / «… Tutti i diritti riservati.» 5.609 de 5.609 líneas. Copiado a dist/_android; solo se comprobó con la herramienta de unir textos, sin Godot.
+- **«Cómo jugar» con su nueva forma** (de Sistemas): howto pasa a ser 4 líneas «Encabezado: texto» («O básico / O carro / Os Estrumpfes / Coisas para ir procurando», 「基本／車／ピトゥフォ／探しておくもの」, «Le basi / La macchina / I Pizzardoni / Cose da cercare»). También van howto_controls, howto_dev_kb, howto_dev_pad, howto_touch y las etiquetas de los 13 controles de howto_keys (con las <teclas> copiadas del inglés). 5.650 de 5.650 líneas por idioma. Copiado a dist/_android. Después Sistemas amplió `creditos` a pt/ja/it (las 4 partes, las 13 filas de la tabla y ninguna línea encima de otra): 11/11, y la foto creditos_6_comojugar_ja.png se ve bien.
+- **Nota:** en ja, «el ferial» a secas sale con color como 祭り広場 aunque en español no lo lleva, pero el inglés hace lo mismo («fairground»), así que lo he dejado así.
+ - **El recao del martes** (de Eventos, con el «Visto bueno pero pasa a llamarse el recao» de Luis): 48 claves, 72 líneas, en pt/ja/it, desde recao_title hasta inv_d_m_bolso, más recao_call/thanks/bronca, que son frases de reserva. «O recado de terça», 「火曜日のおつかい」, «La commissione del martedì». recao.gd solo baja el artículo del nombre en español. En pt la etiqueta lleva el artículo en mayúscula («A Josefa») y en it no lleva artículo («Sindaco»), así que en los toasts, en el objetivo y en recao_q_manchego el {quien}/%s va al principio de la frase («%s mandou-te um Vizum…», «%s ti ha mandato…»). {puesto} nunca va tras una preposición que se contraiga en pt (no «por o dos cintos»). Las cosas: pt colorau/cravos/mala/fecho éclair; it paprika/garofani/tovaglia cerata. Colores: «mercao» con color en español = mercado/市場/mercato; «El Mercao'» sin color, como en las tandas de antes. Aún no están traducidas las <id>_recao/_ok/_mal de los 47 vecinos ni mercao_vender*, porque esperan el sí de Luis. Respeté el cambio de Sistemas (flecha «verde» en howto[0] y paca_coop). Resultado: 2.413 claves y 5.722 de 6.056 líneas por idioma; las 334 que faltan son esas pendientes. `portugues` 7/7, `japones` 7/7, `italiano` 8/8. Copiados a dist/_android. Sin commit.
+ - **El recao de cada vecino y vender en los puestos** (Luis dio el sí, según Eventos): las <id>_recao/_ok/_mal de los 47 vecinos, mercao_vender/mercao_vende/mercao_q_vender_* y n_azafran_5 («Vendedor de açafrão 5», 「サフラン買い取り屋 5」, «Venditore di zafferano 5»), en pt/ja/it. Lo hicieron seis agentes, dos por idioma, con el brief scratchpad/mercao/BRIEF_D.md; cada uno tenía de referencia la etiqueta del vecino y su <id>_mercao ya traducidos. Reglas que se siguieron: nada concuerda en género con {cosa}; en pt, {puesto} nunca va tras de/em/a/por; {Puesto} va donde el inglés lo lleva, porque el merge compara los marcadores en minúscula. El alcalde trata de usted y habla castellano correcto; Genaro habla como el tío Gerardo. Dos retoques míos: Don Luis ja 「ケバブの肉を回してて」, y Eduț pt «ir a mercadinho» (él dice «mercado» sin color). «チキン» no colorea a «チキ»: en ja, el nombre no casa dentro de una palabra katakana más larga (_words_rx). Diferencias de color que se quedan así: «presidente da Câmara», «El Mercao'», y el «cartel» de Dalia, que en ja/it sale sin color. Resultado: 2.560 claves y 6.057 de 6.057 líneas por idioma; los tres idiomas, completos. `portugues` 7/7, `japones` 7/7, `italiano` 8/8. Copiados a dist/_android. Sin commit.

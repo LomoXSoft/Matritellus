@@ -1,0 +1,37 @@
+{
+  "_como": "Anuncios de El Pregonero (voz aparte de Radio Patio). Se generan con: python tools/make_pregonero.py (necesita GEMINI_API_KEY o GEMINI_API_KEYS en el entorno). Salen en godot/radio/eventos/<evento>/.",
+  "voz": {
+    "nombre": "El Pregonero",
+    "gemini_voice": "Charon",
+    "estilo": "Lee esto como el pregonero oficial de un pueblo de La Mancha (Madridejos, Toledo): un hombre maduro, de voz grave, seria, solemne y formal, que proyecta la voz con autoridad, como un pregón público de los de toda la vida, con ritmo ágil y firme (alrededor de 16 segundos en total, sin pausas largas ni arrastrar las palabras). Acento castellano de España peninsular, manchego y auténtico, distinguiendo claramente la zeta y la ce; nunca acento latinoamericano. Mantiene siempre la seriedad, aunque lo que anuncie sea gracioso. Lee solo el texto del pregón."
+  },
+  "duracion_objetivo": [
+    15.0,
+    20.0
+  ],
+  "eventos": {
+    "mercao": {
+      "descripcion": "Los martes, todo el día: el Mercao del recinto ferial abierto para todo el pueblo.",
+      "variantes": [
+        "¡Se hace saber! Que hoy, martes, y durante tó el día, el Mercao estará abierto pa tó el pueblo de Madridejos. Con sus pollos asaos, sus bragas a un euro, sus cinturones de olor raro... y sus camisas de viejo.",
+        "Atención, vecinos de Madridejos. De orden del alcalde, hoy martes abre el Mercao tó el día pa tó el pueblo: pollos asaos, bragas a un euro, cinturones de olor raro y camisas de viejo.",
+        "¡Atención! Hoy martes, el Mercao estará abierto tó el día pa tó el pueblo de Madridejos. Encontrarán pollos asaos, bragas a un euro, cinturones de olor raro y camisas de viejo. ¡He dicho!",
+        "¡Se hace saber a tó el pueblo de Madridejos! Hoy, martes, y durante tó el día, hay Mercao. Sus pollos asaos, sus bragas a un euro, sus cinturones de olor raro, y sus camisas de viejo. ¡Acudan!"
+      ]
+    },
+    "feria": {
+      "descripcion": "Toda la semana: la Feria de Madridejos en el recinto ferial, con atracciones, comida, cata, botellón autorizado en el anfiteatro, bingo y actividades por el pueblo.",
+      "duracion_objetivo": [
+        27.0,
+        33.0
+      ],
+      "estilo": "Lee esto como el pregonero oficial de un pueblo de La Mancha (Madridejos, Toledo): un hombre maduro, de voz grave, seria, solemne y formal, que proyecta la voz con autoridad, como un pregón público de los de toda la vida, con ritmo ágil y firme (alrededor de 28 segundos en total, sin pausas largas ni arrastrar las palabras). Acento castellano de España peninsular, manchego y auténtico, distinguiendo claramente la zeta y la ce; nunca acento latinoamericano. Mantiene siempre la seriedad, aunque lo que anuncie sea gracioso. Lee solo el texto del pregón.",
+      "variantes": [
+        "¡Se hace saber! Toa esta semana hay Feria en el recinto ferial de Madridejos: toro loco, la olla, tren de la bruja, coches de choque y simulador 9D. Pa comer: bocapizzas, hamburguesas, patatas fritas, carne asá y churros con chocolate. Habrá cata tradicional de pan con picao de tomate y aceite, botellón autorizao en el anfiteatro, bingo y coches locos entre peñas junto a San Sebastián.",
+        "Atención, vecinos. De orden del alcalde, el recinto ferial de Madridejos abre toa la semana por la Feria del Cristo del Prado. Habrá coches de choque, toro loco, la olla y simulador 9D; bocapizzas, carne asá, patatas fritas y churros con chocolate. También cata de pan con picao de tomate y aceite, botellón autorizao en el anfiteatro, pasacalles de peñas, pólvora y coches locos al lao de la ermita de San Sebastián.",
+        "¡Atención! Llega la Feria de Madridejos, toa la semana en el recinto ferial. Suban al tren de la bruja, la olla y el toro loco; coman hamburguesas, patatas fritas, bocapizzas o churros con chocolate. Habrá gigantes y cabezudos, la tradicional cata de pan con picao de tomate y aceite, orquestas, el bingo, botellón autorizao en el anfiteatro y carrera de coches locos entre peñas en San Sebastián. ¡He dicho!",
+        "¡Se hace saber a tó Madridejos! Toa la semana el recinto ferial abre por la Feria: coches de choque, tren de la bruja, toro loco y simulador 9D; carne asá, bocapizzas, patatas fritas, hamburguesas y churros con chocolate. Además, cata tradicional de pan con picao de tomate y aceite, concurso de gachas, carrozas, el bingo, botellón autorizao en el anfiteatro y coches locos entre peñas al lao de la ermita de San Sebastián."
+      ]
+    }
+  }
+}

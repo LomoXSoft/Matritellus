@@ -106,6 +106,7 @@ func tick(dt: float) -> void:
 		n.home = at
 		n.h = float(d.clerk_h)
 		n.sync()
+		n.reset_physics_interpolation()             # (from here, not a glide from where she was last seen: as paseos.gd does)
 	elif not open() and not (G.indoors and G.inside_of == d) and not G.paseos.take(n, G.paseos.door_of(d)) and not n.away:
 		n.away = true
 		n.visible = false
@@ -144,5 +145,5 @@ func _offer(who) -> void:
 func try_on() -> void:
 	var f: Array = fitting()
 	var kind := {"opt": GLASSES, "col": -1, "skip": SKIP, "title": "arm_shop_title_calia",
-		"poor": "dalia_poor", "bought": "dalia_bought", "have": "arm_have_gafas", "have_btn": "arm_have_btn_gafas"}
+		"poor": "dalia_poor", "bought": "dalia_bought", "bye": "dalia_bye", "have": "arm_have_gafas", "have_btn": "arm_have_btn_gafas"}
 	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, PRICE, n, kind)

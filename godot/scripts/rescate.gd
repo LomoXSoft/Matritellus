@@ -33,7 +33,7 @@ var _from := Vector2.ZERO       # where the shadow comes from, and where it stop
 var _to := Vector2.ZERO
 var _feet := 0.0                # the world height of your feet (or the car's floor)
 var _dropped := false           # a side job was left half done
-const KEEP := ["recress", "eco", "pili"]      # the errands that are not against the clock: kept through a rescue
+const KEEP := ["recress", "eco", "pili", "bragas"]      # the errands that are not against the clock: kept through a rescue
 var speed := 1.0                # (the tests' quick runs: more)
 
 func setup(game) -> void:

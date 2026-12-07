@@ -31,4 +31,9 @@ La canción de entrada (la de la pantalla de título) sale al azar de las que di
 junto a estas carpetas: un trozo del nombre de cada canción, una por línea. Están puestas las de banda sin letra; para
 añadir o quitar alguna basta con editarlo con el Bloc de notas.
 
+La carpeta eventos guarda los avisos hablados de los Eventos, que suenan por encima de la emisora que esté puesta:
+eventos/mercao/mercao_1.ogg, mercao_2.ogg... (el Pregonero: tools/make_pregonero.py y guion/pregonero.json). El martes,
+la primera vez que suena la radio en un coche, se oye uno al azar, y no se repite ninguno hasta haberlos oído todos.
+Para añadir más basta con seguir la numeración (mercao_5.ogg...), sin saltos.
+
 No hace falta tocar nada más: ni el código ni el editor de Godot.

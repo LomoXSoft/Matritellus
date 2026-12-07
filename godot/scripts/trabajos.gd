@@ -267,8 +267,8 @@ func givers(free_hands: bool) -> Array:
 	if free_hands and henry_can() and G.named.has("henry"):
 		out.append(G.named["henry"])
 	if active():
-		if kind() in ["pedido", "pollo"] and G.side["stage"] == "pedido" and G.named.has(String(G.side.get("who", ""))):
-			out.append(G.named[String(G.side["who"])])
+		if kind() in ["pedido", "pollo"] and G.side["stage"] == "pedido" and _who() != null:
+			out.append(_who())
 	return out
 
 # ---------------- talking ----------------
@@ -282,7 +282,7 @@ func talk(n) -> bool:
 
 ## the order handed over by talking to whoever it is for (game.gd talk_to asks this first of all)
 func hand_over(n) -> bool:
-	if n != null and active() and kind() in ["pedido", "pollo"] and G.side["stage"] == "pedido" and n.id == String(G.side.get("who", "")):
+	if n != null and active() and kind() in ["pedido", "pollo"] and G.side["stage"] == "pedido" and n == _who():
 		_pedido_done(n)
 		return true
 	return false
@@ -473,7 +473,7 @@ func order_offer(n, k: String, lines_key: String) -> void:
 ## The order on the counter, to be picked up (the user, 21 Nov 2026: "no se activará el temporizador hasta que recojas
 ## el objeto 3D de la misión, que aparecerá cerca del NPC en cuestión pero no encima del jugador"): a roast ham at
 ## Henry's, a roast chicken at Javi's. Taken, the clock starts.
-func _spawn_order(giver, k: String) -> void:
+func _spawn_order(giver, k: String, label := "") -> void:
 	if G.pickups == null:
 		return
 	var at: Vector2 = giver.p
@@ -483,7 +483,7 @@ func _spawn_order(giver, k: String) -> void:
 	else:
 		var to_you: Vector2 = (G.player.p - giver.p).normalized() if G.player.p.distance_to(giver.p) > 0.3 else Vector2(0, 1)
 		at = giver.p + to_you.rotated(0.9) * 1.3
-	G.pickups.spawn("pollo" if k == "pollo" else "jamon", at, {"tag": "orden", "indoors": inside, "label": Loc.t("inv_n_pollo" if k == "pollo" else "inv_n_jamon"),
+	G.pickups.spawn("pollo" if k == "pollo" else "jamon", at, {"tag": "orden", "indoors": inside, "label": Loc.t(label if label != "" else ("inv_n_pollo" if k == "pollo" else "inv_n_jamon")),
 		"on_take": _order_taken})
 
 func _order_taken() -> void:
@@ -543,6 +543,9 @@ func _order_for(henry):
 	return cands.pick_random() if not cands.is_empty() else null
 
 func _pedido_done(n) -> void:
+	if String(G.side.get("who", "")) == MEDIO:
+		_medio_done(n)
+		return
 	var frac: float = clampf(float(G.side.get("t", 0.0)) / maxf(1.0, float(G.side.get("t0", 1.0))), 0.0, 1.0)
 	var pay: int = clampi(int(round((40.0 + float(G.side.get("dist", 0.0)) * 0.12) * (0.6 + 0.4 * frac) / 5.0)) * 5, 30, 150)
 	var k: String = kind()
@@ -565,6 +568,7 @@ func _pedido_done(n) -> void:
 # ---------------- every tick ----------------
 func tick(dt: float, pp: Vector2) -> void:
 	_vuelta_tick(dt)
+	_medio_tick(dt)
 	if not active():
 		_timer(false)
 		return
@@ -622,13 +626,13 @@ func tick(dt: float, pp: Vector2) -> void:
 				if float(G.side["t"]) <= 0.0:
 					_jornal_end()
 		"pedido", "pollo":
-			if G.side["stage"] == "recoger":     # (the clock starts once you have picked it up)
+			if G.side["stage"] in ["recoger", "pagando"]:     # (the clock starts once you have picked it up; "pagando": the half chicken's customer thinking it over)
 				return
 			G.side["t"] = float(G.side["t"]) - dt
 			if kind() == "pollo":
 				G.side["t"] = maxf(0.0, float(G.side["t"]))      # (cold stays cold: still taken, for a third)
 			_timer(true)
-			var who = G.named.get(String(G.side["who"]))
+			var who = _who()
 			if who != null and c == null and _stay(pp.distance_to(who.p) < 2.6, dt):
 				_pedido_done(who)
 			elif float(G.side["t"]) <= 0.0 and kind() != "pollo":
@@ -672,6 +676,7 @@ func _paid(pay: int, what: String, pc := 0) -> void:
 
 func _fail(key: String) -> void:
 	_free_vecino()
+	_medio_free()
 	if G.pickups != null:
 		G.pickups.remove_tag("orden")
 	G.side = null
@@ -695,6 +700,7 @@ func abort() -> void:
 		for i in range(int(G.side.get("tot", FIELD_N))):
 			G.pickups.remove_tag("jornal_%d" % i)
 	_free_vecino()
+	_medio_free()
 	G.pickups.remove_tag("orden")
 	G.side = null
 	_timer(false)
@@ -729,14 +735,114 @@ func show() -> void:
 				G.hud.set_objective(G._tag(), Loc.t("obj_jornal_coger") % FIELD_N)
 				G.set_target(null, false)
 		"pedido", "pollo":
-			var who = G.named.get(String(G.side["who"]))
+			var who = _who()
 			if st == "recoger":
 				G.hud.set_objective(G._tag(), Loc.t("obj_recoger_" + kind()))
 				var it = _order_item()
 				G.set_target(it["p"] if it != null else null, false)
 				return
-			G.hud.set_objective(G._tag(), Loc.t("obj_" + kind()) % G.entradas.name_where(who) + (pc_tag(String(who.id)) if who != null else ""))      # (and in which shop: entradas.gd; P.C. for one of the neighbours)
+			if String(G.side.get("who", "")) == MEDIO:
+				G.hud.set_objective(G._tag(), Loc.t("obj_medio"))
+			else:
+				G.hud.set_objective(G._tag(), Loc.t("obj_" + kind()) % G.entradas.name_where(who) + (pc_tag(String(who.id)) if who != null else ""))      # (and in which shop: entradas.gd; P.C. for one of the neighbours)
 			G.set_target(who.p if who != null else null, false)
+
+# ---------------- Javi's first order: half a chicken to the door of the Sala Cavernas KAE ----------------
+## The user, 6 Dec 2026: Javi's first order introduces him (who he is, what he does) and sends you with «medio pollo» to
+## the door of the Sala KAE: he thinks they rang the wrong number, but work is work (in the town's slang half a chicken
+## is something else; the joke is that the one who rang is so drunk he really did order half a roast chicken). The
+## customer is surprised, it was not what he expected, two bubbles of dots, «¿Sabes qué? Que tengo bastante hambre, así
+## que me vale», and he pays all the same. Once done (stats.javi_medio), Javi's orders are the usual ones.
+const MEDIO := "kae"            # (G.side.who for it: the drunk is not one of G.named but `client`)
+const MEDIO_SPOT := Vector2(29.1, 2.6)      # (cuevas.P: by the hall's doors, out of them; fiesta.gd's smokers stand there at night)
+var client = null               # the drunk at the door (npc.gd), while the order is on and until you are far off
+var _medio_h := 0.0
+var _medio_t := 0.0
+
+func medio_due() -> bool:
+	return not G.stats.has("javi_medio") and G.get("world") != null and G.world.get("cuevas") != null
+
+## who an order is for: somebody you know (G.named), or the drunk at the KAE's door
+func _who():
+	if not active():
+		return null
+	var id := String(G.side.get("who", ""))
+	if id == MEDIO:
+		return client if client != null and is_instance_valid(client) else null
+	return G.named.get(id)
+
+func medio_offer(n) -> void:
+	var sala = G.world.cuevas
+	var at: Vector2 = sala.P(MEDIO_SPOT.x, MEDIO_SPOT.y)
+	var out: Vector2 = sala.P(MEDIO_SPOT.x, MEDIO_SPOT.y + 1.0) - at
+	var prev: String = G.phase
+	G.say(n.shown_name(), Loc.t("javi_medio"), n.voice, func():
+		G.ask(n, n.shown_name(), Loc.t("javi_medio_q"), [
+			[Loc.t("javi_pollo_yes"), func():
+				G.phase = prev
+				var from: Vector2 = _door_of(n) if G.indoors else n.p      # (from a set apart: from its door in town)
+				var dist: float = at.distance_to(from)
+				var t0 := dist / 5.0 + 60.0
+				_medio_client(at, atan2(out.x, out.y))
+				_begin("pollo", {"stage": "recoger", "who": MEDIO, "dist": dist, "t": t0, "t0": t0})
+				_spawn_order(n, "pollo", "inv_n_medio")],
+			[Loc.t("javi_pollo_no"), func():
+				G.phase = prev
+				G.say(n.shown_name(), Loc.t("javi_medio_later"), n.voice)],
+		]))
+
+func _medio_client(at: Vector2, h: float) -> void:
+	_medio_free()
+	var look: Dictionary = G._neighbour_look("adult_m")
+	look.erase("carro")                          # (nobody brings the shopping trolley to the hall's door)
+	look.erase("mandil")
+	look["toquilla"] = -1
+	var n = G._make_npc("", look, "adult_m", at)
+	n.name_key = "n_kae_borracho"
+	n.display_name = MEDIO                       # (not a number: not one of the neighbours' made-up names, game.gd generic_name)
+	n.lines_key = "kae_borracho"
+	n.line_i = randi() % 8
+	n.still = true
+	n.home = at
+	n.h = h
+	n.sync()
+	client = n
+	_medio_h = h
+	_medio_t = 0.0
+
+func _medio_free() -> void:
+	if client != null and is_instance_valid(client):
+		G.npcs.erase(client)
+		client.queue_free()
+	client = null
+
+## he sways on his feet; once the order is over he stays to eat it, until you are far off
+func _medio_tick(dt: float) -> void:
+	if client == null:
+		return
+	if not is_instance_valid(client):
+		client = null
+		return
+	var mine: bool = active() and String(G.side.get("who", "")) == MEDIO
+	if not mine and G.player.p.distance_to(client.p) > 70.0:
+		_medio_free()
+		return
+	if client.state != "idle" or G.talk_npc == client or (G.dlg != null and G.dlg.get("from") == client):
+		return
+	_medio_t += dt
+	client.h = _medio_h + sin(_medio_t * 0.9) * 0.35
+	client.inner.rotation.z = sin(_medio_t * 1.3) * 0.08
+	client.sync()
+
+func _medio_done(n) -> void:
+	var pay: int = clampi(int(round((40.0 + float(G.side.get("dist", 0.0)) * 0.12) / 5.0)) * 5, 30, 150)      # (all of it, hot or cold: he pays all the same)
+	G.side["stage"] = "pagando"
+	_timer(false)
+	G.set_target(null, false)
+	G.stats["javi_medio"] = int(G.day_n)
+	G.say(n.shown_name(), Loc.speaker(Loc.t("kae_medio"), false), n.voice, func():
+		if active() and String(G.side.get("who", "")) == MEDIO:
+			_paid(pay, Loc.t("faena_done_medio")))
 
 func _order_item():
 	for it in G.pickups.items:

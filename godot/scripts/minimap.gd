@@ -115,6 +115,15 @@ func _shop_icon(at: Vector2, r: float, kind: String) -> void:
 			draw_arc(at + Vector2(0.0, 0.08) * r, r * 0.1, PI * 1.15, PI * 1.85, 6, INK, w * 0.8, true)      # the bridge
 			draw_line(at + Vector2(-0.52, 0.02) * r, at + Vector2(-0.66, -0.1) * r, INK, w * 0.8, true)      # the arms
 			draw_line(at + Vector2(0.52, 0.02) * r, at + Vector2(0.66, -0.1) * r, INK, w * 0.8, true)
+		"mercao":                                        # El Mercao' while it is there (eventos.gd): a stall's awning on the coin
+			_coin(at, r)
+			var wl := maxf(1.4, r * 0.14)
+			_glyph(at, r, [Vector2(-0.44, -0.5), Vector2(0.44, -0.5), Vector2(0.64, -0.12), Vector2(-0.64, -0.12)])
+			for sx in [-0.43, 0.0, 0.43]:
+				draw_circle(at + Vector2(sx, -0.12) * r, r * 0.2, INK)
+			for sx in [-0.5, 0.5]:
+				draw_line(at + Vector2(sx, -0.1) * r, at + Vector2(sx, 0.56) * r, INK, wl, true)
+			draw_line(at + Vector2(-0.6, 0.3) * r, at + Vector2(0.6, 0.3) * r, INK, wl * 1.2, true)
 		_:
 			_peseta(at, r)
 

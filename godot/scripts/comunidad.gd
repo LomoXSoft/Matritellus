@@ -4,7 +4,7 @@ extends RefCounted
 ## mucha gente, sitios y mucho lío y los árboles genealógicos se enredan demasiado en pueblo. Desde el inventario usar
 ## la Agenda te abrirá este menú"): a key item in the bag (inventario.gd), and an entry in the pause menu once you have
 ## it (stats["agenda"]: from Tía Paca at the end of the opening, in the Golismeo from the start, an old game on loading).
-## Its pages: Vecinos, Ubicaciones, the figures' Colección, the Radio, Miscelánea (game.gd AGENDA). Each neighbour's
+## Its pages: Vecinos, Ubicaciones, the figures' Colección, the Radio, Eventos (eventos.gd), Miscelánea (game.gd AGENDA). Each neighbour's
 ## card has their family too, among the people you have met (KIN, from guion/relaciones.json).
 ##
 ## Written first as "la Comunidad": the guide to the town in the pause menu (the user, 30 Nov 2026: "Habrá una nueva sección en el menú
@@ -48,90 +48,91 @@ const NOTE_STALE := 3000         # ms: a "place found" still waiting its turn af
 ## the places of the guide: [the world's field (world.gd), Spanish, English]. Only the hand-built places with a name
 ## of their own: not the plain houses, the traffic lights or the signs.
 const PLACES := [
-	["plaza", "Plaza del Ayuntamiento", "Town Hall Square"],
-	["church", "Iglesia parroquial", "Parish church"],
-	["petril", "El Petril", "El Petril"],
-	["coop", "La Cooperativa", "The co-op"],
-	["salud", "Centro de Salud", "Health centre"],
-	["toros", "Plaza de toros vieja", "The old bullring"],
-	["molino", "Molino del Tío Gerardo", "Tío Gerardo's windmill"],
-	["calasanz", "Escuela infantil «S. José de Calasanz»", "«S. José de Calasanz» nursery school"],
-	["farmacia", "La farmacia de la Calle Real", "The chemist's on the Calle Real"],
-	["real_garra", "Droguería Garra", "The Garra hardware shop"],
-	["palma_estanco", "El estanco de la Palma", "The tobacconist's on the Palma"],
-	["caridad", "Ermita de la Caridad", "Hermitage of the Caridad"],
-	["santaana", "Convento de Santa Ana", "Convent of Santa Ana"],
-	["colegio", "El viejo colegio", "The old school"],
-	["colegiopub", "Colegio Público", "The state school"],
-	["ies", "IES Valdeacero", "IES Valdeacero"],
-	["cuartel", "Cuartel de los Tricornios", "The Tricornios' barracks"],
-	["rotonda", "Rotonda de los Tricornios", "The Tricornios' roundabout"],
-	["comunal", "Universidad Comunal y Papelería Rocas", "Universidad Comunal and Papelería Rocas"],
-	["toledano", "Plazuela del Toledano", "Plazuela del Toledano"],
-	["cultura", "Casa Grande, biblioteca y escuela de música", "Casa Grande, library and music school"],
-	["correos", "Correa", "Correa"],
-	["bancosancho", "Banco Cantabria y Copistería Sancho Panza", "Banco Cantabria and Copistería Sancho Panza"],
-	["real_banco", "Ahorros Rurales y el kiosco de los cupones", "Ahorros Rurales and the coupon kiosk"],
-	["real_joya", "La Antigua Joya", "La Antigua Joya"],
-	["real_bar", "La Bondiguilla", "La Bondiguilla"],
-	["real_chuches", "La Barruda, Mercería Juanete y Fotos Aguilar", "La Barruda, Mercería Juanete and Fotos Aguilar"],
-	["real_salvador", "Chuches de la esquina", "The corner sweet shop"],      # (the barber's and sweet shop on the Salvador's corner: the user's name, 1 Dec 2026)
-	["real_dany", "Pastelería Dany", "Dany’s pastry shop"],      # (real_18, Pretil's real_dany.gd: approved by the user, 2 Dec 2026)
-	["real_paso", "El Hato", "El Hato"],                       # (the draper's under the brick house; approved 30 Nov 2026)
-	["real_mirador", "Seguros Santamaría", "Seguros Santamaría"],      # (the insurance office of the glazed bays: the user's name, 30 Nov 2026)
-	["real_esquina", "BBUVA y Frutos Secos", "BBUVA and Frutos Secos"],      # (the bank on the Salvador's corner and the little shop beside it: the user's names, 30 Nov 2026)
-	["real_parroquia", "Acogida y Economato Parroquial, capilla de la Adoración Perpetua", "The parish shelter and food bank, Perpetual Adoration chapel"],      # (the white corner of the Salvador: approved 30 Nov 2026)
-	["mercamona", "Mercamona", "Mercamona"],
-	["masahorro", "MasAhorro", "MasAhorro"],
-	["maxiprecio", "MaxiPrecio", "MaxiPrecio"],
-	["merkocarry", "Merkocarry", "Merkocarry"],
-	["noche", "Noche", "Noche"],
-	["chinos", "Los chinos del Arroyuelo", "The Arroyuelo's Chinese shop"],
-	["todopizza", "Todopizza", "Todopizza"],
-	["teledurum", "Tele Dürum", "Tele Dürum"],
-	["kebabdeluxe", "Kebab Deluxe", "Kebab Deluxe"],
-	["toti", "Pizzería Toti", "Pizzería Toti"],
-	["miguelangel", "Burger Pizzería Miguel Ángel", "Burger Pizzería Miguel Ángel"],
-	["asador", "Pollos Asados Javi", "Pollos Asados Javi"],
-	["rize", "Cafetería Rize", "Cafetería Rize"],
-	["sorpasso", "Los Sorpasso", "Los Sorpasso"],
-	["tetoqa", "Tetoqa", "Tetoqa"],
-	["pisacastana", "Pisacastaña", "Pisacastaña"],
-	["optica", "Óptica Corsa", "Óptica Corsa"],
-	["tinf_optica", "Óptica Calia", "Óptica Calia"],
-	["lapiz", "Taller Lápiz y Dulces San Paquito", "Taller Lápiz and Dulces San Paquito"],
-	["sopiss", "Seguros Sopiss", "Seguros Sopiss"],
-	["clinica", "Clínica Dental", "The dentist's"],
-	["veterinario", "Clínica Veterinaria Matritellus", "Matritellus Vet Clinic"],
-	["cuevas", "Sala Cavernas KAE", "Sala Cavernas KAE"],
-	["almazara", "Almazara González de la Ruz", "González de la Ruz oil mill"],
-	["silo", "Silo del Tío Anaranjao", "Tío Anaranjao's silo"],
-	["vivero", "Vivero de Empresas", "Business incubator"],
-	["sebastian", "Ermita de San Sebastián", "Hermitage of San Sebastián"],
-	["cristobal", "Ermita de San Cristóbal", "Hermitage of San Cristóbal"],
-	["cristoprado", "Ermita del Cristo del Prado", "Hermitage of the Cristo del Prado"],
-	["residencia", "La Residencia", "The old people's home"],
-	["paseo", "Parque del Paseo del Cristo", "Paseo del Cristo park"],
-	["requejo", "Cruz Verde y parque del Requejo", "Cruz Verde and the Requejo park"],
-	["travesia", "Travesía del Clavel", "Travesía del Clavel"],
-	["ferial", "Recinto ferial y mercadillo", "Fairground and market"],
-	["polideportivo", "Polideportivo Municipal", "Sports centre"],
-	["camponuevo", "Campo nuevo de fútbol", "The new football ground"],
-	["estacion", "Estación de autobuses", "Bus station"],
-	["rotonda_estacion", "Rotonda de la estación", "The station roundabout"],
-	["rotonda_norte", "Rotonda de la entrada norte", "The north entrance roundabout"],
-	["entrada", "Los carteles de la entrada", "The signs at the way in"],
-	["cementerio", "Cementerio", "Cemetery"],
-	["torre_agua", "Torre del depósito del agua", "The water tower"],
+	["plaza", "Plaza del Ayuntamiento", "Town Hall Square", "Plaza del Ayuntamiento", "役場前広場", "Plaza del Ayuntamiento"],
+	["church", "Iglesia parroquial", "Parish church", "Igreja paroquial", "教区教会", "Chiesa parrocchiale"],
+	["petril", "El Petril", "El Petril", "El Petril", "ペトリル", "El Petril"],
+	["coop", "La Cooperativa", "The co-op", "A Cooperativa", "農協", "La Cooperativa"],
+	["salud", "Centro de Salud", "Health centre", "Centro de Saúde", "診療所", "Ambulatorio"],
+	["toros", "Plaza de toros vieja", "The old bullring", "Praça de touros velha", "古い闘牛場", "Vecchia arena dei tori"],
+	["molino", "Molino del Tío Gerardo", "Tío Gerardo's windmill", "Moinho do Tio Gerardo", "ヘラルドおじさんの風車", "Mulino di Zi' Gerardo"],
+	["calasanz", "Escuela infantil «S. José de Calasanz»", "«S. José de Calasanz» nursery school", "Escola infantil «S. José de Calasanz»", "「S・ホセ・デ・カラサンス」保育園", "Asilo «S. José de Calasanz»"],
+	["farmacia", "La farmacia de la Calle Real", "The chemist's on the Calle Real", "A farmácia da Calle Real", "レアル通りの薬局", "La farmacia della Calle Real"],
+	["real_garra", "Droguería Garra", "The Garra hardware shop", "Drogaria Garra", "ガラ雑貨店", "Mesticheria Garra"],
+	["palma_estanco", "El estanco de la Palma", "The tobacconist's on the Palma", "A tabacaria da Palma", "パルマ通りの煙草屋", "La tabaccheria della Palma"],
+	["caridad", "Ermita de la Caridad", "Hermitage of the Caridad", "Ermida da Caridad", "カリダの礼拝堂", "Eremo della Caridad"],
+	["santaana", "Convento de Santa Ana", "Convent of Santa Ana", "Convento de Santa Ana", "サンタ・アナ修道院", "Convento di Santa Ana"],
+	["colegio", "El viejo colegio", "The old school", "A escola velha", "古い学校", "La vecchia scuola"],
+	["colegiopub", "Colegio Público", "The state school", "Escola pública", "公立小学校", "Scuola pubblica"],
+	["ies", "IES Valdeacero", "IES Valdeacero", "IES Valdeacero", "バルデアセロ高校", "IES Valdeacero"],
+	["cuartel", "Cuartel de los Tricornios", "The Tricornios' barracks", "Quartel dos Tricórnios", "三角帽の屯所", "Caserma dei Tricorni"],
+	["rotonda", "Rotonda de los Tricornios", "The Tricornios' roundabout", "Rotunda dos Tricórnios", "三角帽のロータリー", "Rotonda dei Tricorni"],
+	["comunal", "Universidad Comunal y Papelería Rocas", "Universidad Comunal and Papelería Rocas", "Universidad Comunal e Papelería Rocas", "町民大学とロカス文具店", "Universidad Comunal e Papelería Rocas"],
+	["toledano", "Plazuela del Toledano", "Plazuela del Toledano", "Plazuela del Toledano", "トレダノ小広場", "Plazuela del Toledano"],
+	["cultura", "Casa Grande, biblioteca y escuela de música", "Casa Grande, library and music school", "Casa Grande, biblioteca e escola de música", "カサ・グランデ（図書館と音楽学校）", "Casa Grande, biblioteca e scuola di musica"],
+	["correos", "Correa", "Correa", "Correa", "コレア", "Correa"],
+	["bancosancho", "Banco Cantabria y Copistería Sancho Panza", "Banco Cantabria and Copistería Sancho Panza", "Banco Cantabria e Copistería Sancho Panza", "カンタブリア銀行とコピー屋サンチョ・パンサ", "Banco Cantabria e Copistería Sancho Panza"],
+	["real_banco", "Ahorros Rurales y el kiosco de los cupones", "Ahorros Rurales and the coupon kiosk", "Ahorros Rurales e o quiosque das cautelas", "アオロス・ルラレス銀行と宝くじ売り場", "Ahorros Rurales e il chiosco della lotteria"],
+	["real_joya", "La Antigua Joya", "La Antigua Joya", "La Antigua Joya", "ラ・アンティグア・ホヤ", "La Antigua Joya"],
+	["real_bar", "La Bondiguilla", "La Bondiguilla", "La Bondiguilla", "ラ・ボンディギーリャ", "La Bondiguilla"],
+	["real_chuches", "La Barruda, Mercería Juanete y Fotos Aguilar", "La Barruda, Mercería Juanete and Fotos Aguilar", "La Barruda, Mercería Juanete e Fotos Aguilar", "ラ・バルーダ、フアネテ手芸店、アギラル写真館", "La Barruda, Mercería Juanete e Fotos Aguilar"],
+	["real_salvador", "Chuches de la esquina", "The corner sweet shop", "A loja de gulodices da esquina", "角の駄菓子屋", "Il negozio di caramelle all'angolo"],      # (the barber's and sweet shop on the Salvador's corner: the user's name, 1 Dec 2026)
+	["real_dany", "Pastelería Dany", "Dany’s pastry shop", "Pastelaria Dany", "ダニのケーキ屋", "Pasticceria Dany"],      # (real_18, Pretil's real_dany.gd: approved by the user, 2 Dec 2026)
+	["real_paso", "El Hato", "El Hato", "El Hato", "エル・アト", "El Hato"],                       # (the draper's under the brick house; approved 30 Nov 2026)
+	["real_mirador", "Seguros Santamaría", "Seguros Santamaría", "Seguros Santamaría", "サンタマリア保険", "Seguros Santamaría"],      # (the insurance office of the glazed bays: the user's name, 30 Nov 2026)
+	["real_esquina", "BBUVA y Frutos Secos", "BBUVA and Frutos Secos", "BBUVA e Frutos Secos", "BBUVAとナッツ屋", "BBUVA e Frutos Secos"],      # (the bank on the Salvador's corner and the little shop beside it: the user's names, 30 Nov 2026)
+	["real_parroquia", "Acogida y Economato Parroquial, capilla de la Adoración Perpetua", "The parish shelter and food bank, Perpetual Adoration chapel", "Acolhimento e Economato Paroquial, capela da Adoração Perpétua", "教区の救護所と食料配給所、永久礼拝の礼拝堂", "Accoglienza ed Economato Parrocchiale, cappella dell'Adorazione Perpetua"],      # (the white corner of the Salvador: approved 30 Nov 2026)
+	["mercamona", "Mercamona", "Mercamona", "Mercamona", "メルカモナ", "Mercamona"],
+	["masahorro", "MasAhorro", "MasAhorro", "MasAhorro", "マスアオロ", "MasAhorro"],
+	["maxiprecio", "MaxiPrecio", "MaxiPrecio", "MaxiPrecio", "マキシプレシオ", "MaxiPrecio"],
+	["merkocarry", "Merkocarry", "Merkocarry", "Merkocarry", "メルコキャリー", "Merkocarry"],
+	["noche", "Noche", "Noche", "Noche", "ノチェ", "Noche"],
+	["chinos", "Los chinos del Arroyuelo", "The Arroyuelo's Chinese shop", "O chinês do Arroyuelo", "アロユエロの雑貨屋", "I cinesi dell'Arroyuelo"],
+	["todopizza", "Todopizza", "Todopizza", "Todopizza", "トドピザ", "Todopizza"],
+	["teledurum", "Tele Dürum", "Tele Dürum", "Tele Dürum", "テレ・デュルム", "Tele Dürum"],
+	["kebabdeluxe", "Kebab Deluxe", "Kebab Deluxe", "Kebab Deluxe", "ケバブ・デラックス", "Kebab Deluxe"],
+	["toti", "Pizzería Toti", "Pizzería Toti", "Pizzería Toti", "ピッツェリア・トティ", "Pizzería Toti"],
+	["miguelangel", "Burger Pizzería Miguel Ángel", "Burger Pizzería Miguel Ángel", "Burger Pizzería Miguel Ángel", "バーガー・ピッツェリア・ミゲル・アンヘル", "Burger Pizzería Miguel Ángel"],
+	["asador", "Pollos Asados Javi", "Pollos Asados Javi", "Pollos Asados Javi", "ハビのローストチキン", "Pollos Asados Javi"],
+	["rize", "Cafetería Rize", "Cafetería Rize", "Cafetería Rize", "カフェ・リゼ", "Cafetería Rize"],
+	["sorpasso", "Los Sorpasso", "Los Sorpasso", "Los Sorpasso", "ロス・ソルパッソ", "Los Sorpasso"],
+	["tetoqa", "Tetoqa", "Tetoqa", "Tetoqa", "テトカ", "Tetoqa"],
+	["pisacastana", "Pisacastaña", "Pisacastaña", "Pisacastaña", "ピサカスターニャ", "Pisacastaña"],
+	["optica", "Óptica Corsa", "Óptica Corsa", "Óptica Corsa", "コルサ眼鏡店", "Óptica Corsa"],
+	["tinf_optica", "Óptica Calia", "Óptica Calia", "Óptica Calia", "カリア眼鏡店", "Óptica Calia"],
+	["tinf_c22", "Tatuajes Veneno", "Tatuajes Veneno", "Tatuajes Veneno", "タトゥアヘス・ベネノ", "Tatuajes Veneno"],
+	["lapiz", "Taller Lápiz y Dulces San Paquito", "Taller Lápiz and Dulces San Paquito", "Taller Lápiz e Dulces San Paquito", "ラピス工房とサン・パキート菓子店", "Taller Lápiz e Dulces San Paquito"],
+	["sopiss", "Seguros Sopiss", "Seguros Sopiss", "Seguros Sopiss", "ソピス保険", "Seguros Sopiss"],
+	["clinica", "Clínica Dental", "The dentist's", "Clínica Dentária", "歯医者", "Studio dentistico"],
+	["veterinario", "Clínica Veterinaria Matritellus", "Matritellus Vet Clinic", "Clínica Veterinária Matritellus", "マトリテルス動物病院", "Clinica Veterinaria Matritellus"],
+	["cuevas", "Sala Cavernas KAE", "Sala Cavernas KAE", "Sala Cavernas KAE", "サラ・カベルナスKAE", "Sala Cavernas KAE"],
+	["almazara", "Almazara González de la Ruz", "González de la Ruz oil mill", "Lagar González de la Ruz", "ゴンサレス・デ・ラ・ルス搾油所", "Frantoio González de la Ruz"],
+	["silo", "Silo del Tío Anaranjao", "Tío Anaranjao's silo", "Silo do Tio Anaranjao", "アナランハオおじさんのサイロ", "Silo di Zi' Anaranjao"],
+	["vivero", "Vivero de Empresas", "Business incubator", "Viveiro de Empresas", "起業支援センター", "Incubatore d'impresa"],
+	["sebastian", "Ermita de San Sebastián", "Hermitage of San Sebastián", "Ermida de San Sebastián", "サン・セバスティアン礼拝堂", "Eremo di San Sebastián"],
+	["cristobal", "Ermita de San Cristóbal", "Hermitage of San Cristóbal", "Ermida de San Cristóbal", "サン・クリストバル礼拝堂", "Eremo di San Cristóbal"],
+	["cristoprado", "Ermita del Cristo del Prado", "Hermitage of the Cristo del Prado", "Ermida do Cristo del Prado", "クリスト・デル・プラド礼拝堂", "Eremo del Cristo del Prado"],
+	["residencia", "La Residencia", "The old people's home", "O lar de idosos", "老人ホーム", "La casa di riposo"],
+	["paseo", "Parque del Paseo del Cristo", "Paseo del Cristo park", "Parque do Paseo del Cristo", "パセオ・デル・クリスト公園", "Parco del Paseo del Cristo"],
+	["requejo", "Cruz Verde y parque del Requejo", "Cruz Verde and the Requejo park", "Cruz Verde e parque do Requejo", "クルス・ベルデとレケホ公園", "Cruz Verde e parco del Requejo"],
+	["travesia", "Travesía del Clavel", "Travesía del Clavel", "Travesía del Clavel", "クラベル横丁", "Travesía del Clavel"],
+	["ferial", "Recinto ferial y mercadillo", "Fairground and market", "Recinto da feira e mercado", "祭り広場と青空市", "Recinto della fiera e mercato"],
+	["polideportivo", "Polideportivo Municipal", "Sports centre", "Pavilhão Municipal", "町営体育館", "Palazzetto dello sport"],
+	["camponuevo", "Campo nuevo de fútbol", "The new football ground", "O campo de futebol novo", "新しいサッカー場", "Il nuovo campo da calcio"],
+	["estacion", "Estación de autobuses", "Bus station", "Estação de autocarros", "バスターミナル", "Stazione degli autobus"],
+	["rotonda_estacion", "Rotonda de la estación", "The station roundabout", "Rotunda da estação", "バスターミナルのロータリー", "Rotonda della stazione"],
+	["rotonda_norte", "Rotonda de la entrada norte", "The north entrance roundabout", "Rotunda da entrada norte", "北口のロータリー", "Rotonda dell'ingresso nord"],
+	["entrada", "Los carteles de la entrada", "The signs at the way in", "As placas da entrada", "町の入口の看板", "I cartelli all'ingresso"],
+	["cementerio", "Cementerio", "Cemetery", "Cemitério", "墓地", "Cimitero"],
+	["torre_agua", "Torre del depósito del agua", "The water tower", "Torre do depósito da água", "給水塔", "La torre dell'acqua"],
 ]
 ## found from further off: scenery past the map's edge, seen rather than walked to
 const REACH := {"torre_agua": 450.0, "toro": 450.0}
 ## places outside the world node (game.gd fields), same rows
 const PLACES_GAME := [
-	["bridge", "Puente viejo del Arroyuelo Medio", "The old bridge over the Arroyuelo Medio"],
-	["vip", "V.I.P.", "V.I.P."],
-	["recress", "Galaxy Recress", "Galaxy Recress"],           # (its front on the street: recress.gd sala)
-	["toro", "El toro de la A-4", "The bull on the A-4"],      # (past the south edge, seen from the town: toro.gd WHERE)
+	["bridge", "Puente viejo del Arroyuelo Medio", "The old bridge over the Arroyuelo Medio", "Ponte velha do Arroyuelo Medio", "アロユエロ・メディオの古い橋", "Ponte vecchio dell'Arroyuelo Medio"],
+	["vip", "V.I.P.", "V.I.P.", "V.I.P.", "V.I.P.", "V.I.P."],
+	["recress", "Galaxy Recress", "Galaxy Recress", "Galaxy Recress", "ギャラクシー・レクレス", "Galaxy Recress"],           # (its front on the street: recress.gd sala)
+	["toro", "El toro de la A-4", "The bull on the A-4", "O touro da A-4", "A-4号線の牛", "Il toro della A-4"],      # (past the south edge, seen from the town: toro.gd WHERE)
 ]
 
 var G
@@ -300,46 +301,52 @@ func add(key: String, by := 1) -> void:
 	G.stats[key] = int(G.stats.get(key, 0)) + by
 
 # ---------------- the family ----------------
-## [a, b, a's line, b's line] (Spanish, English): what each one's card says of the other, shown once you have met both;
+## [a, b, a's line, b's line] (Spanish, English, Portuguese, Japanese): what each one's card says of the other, shown once you have met both;
 ## b "" = somebody who is not in the town (or you), shown on a's card as soon as you have met them. From the
 ## relationship tree's family links (guion/relaciones.json): add a row when a link is added there.
 const KIN := [
-	["luis", "chiki", ["Hermano de %s", "%s's brother"], ["Hermana de %s", "%s's sister"]],
-	["alcalde", "alcaldesa", ["Casado con %s, treinta años ya", "Married thirty years to %s"], ["Casada con %s, treinta años ya", "Married thirty years to %s"]],
-	["foski", "pochi", ["Primo de %s", "%s's cousin"], ["Primo de %s", "%s's cousin"]],
-	["alberto", "josefa", ["Sobrino de una prima segunda de %s", "Nephew of a second cousin of %s"], ["Una prima segunda suya es tía de %s", "A second cousin of hers is %s's aunt"]],
-	["paca", "", ["Tu tía: prima segunda de tu madre, «o algo»", "Your aunt: your mother's second cousin, «or summat»"]],
-	["eusebio", "", ["Tu primo, dice Tía Paca (de qué grado, ni ella lo sabe)", "Your cousin, says Tía Paca (how far removed, not even she knows)"]],
-	["alcalde", "", ["Su madre aún va a verle a los torneos", "His mother still goes to watch him at the tournaments"]],
-	["henry", "", ["La receta es de su madre", "The recipe is his mother's"]],
-	["tomasa", "", ["Sus hijos le vigilan el dinero pa que no lo gaste en vicios", "Her children keep an eye on her money so she won't spend it on vices"]],
-	["kevin", "", ["Su abuelo dice que el azafrán vale más que él", "His grandad says saffron is worth more than he is"]],
-	["vip", "", ["Tiene una hija o un hijo en edad de casar, y tierras", "Has a daughter or a son of marrying age, and land"]],
-	["luis", "", ["Descendiente, no se sabe cómo, de Nazario", "A descendant, nobody knows quite how, of Nazario"]],
+	["luis", "chiki", ["Hermano de %s", "%s's brother", "Irmão da %s", "%sのきょうだい", "Fratello di %s"], ["Hermana de %s", "%s's sister", "Irmã de %s", "%sのきょうだい", "Sorella di %s"]],
+	["alcalde", "alcaldesa", ["Casado con %s, treinta años ya", "Married thirty years to %s", "Casado com a %s, há trinta anos já", "%sと結婚して、もう三十年", "Sposato con %s, da trent'anni ormai"], ["Casada con %s, treinta años ya", "Married thirty years to %s", "Casada com o %s, há trinta anos já", "%sと結婚して、もう三十年", "Sposata con %s, da trent'anni ormai"]],
+	["foski", "pochi", ["Primo de %s", "%s's cousin", "Primo do %s", "%sのいとこ", "Cugino di %s"], ["Primo de %s", "%s's cousin", "Primo do %s", "%sのいとこ", "Cugino di %s"]],
+	["alberto", "josefa", ["Sobrino de una prima segunda de %s", "Nephew of a second cousin of %s", "Sobrinho de uma prima em segundo grau da %s", "%sのはとこの甥", "Nipote di una cugina di secondo grado di %s"], ["Una prima segunda suya es tía de %s", "A second cousin of hers is %s's aunt", "Uma prima em segundo grau dela é tia do %s", "はとこの一人が%sのおば", "Una sua cugina di secondo grado è zia di %s"]],
+	["paca", "", ["Tu tía: prima segunda de tu madre, «o algo»", "Your aunt: your mother's second cousin, «or summat»", "A tua tia: prima em segundo grau da tua mãe, «ou coisa que o valha»", "あんたのおば：母ちゃんのはとこ、「かなんか」", "Tua zia: cugina di secondo grado di tua madre, «o quarcosa der genere»"]],
+	["eusebio", "", ["Tu primo, dice Tía Paca (de qué grado, ni ella lo sabe)", "Your cousin, says Tía Paca (how far removed, not even she knows)", "O teu primo, diz a Tia Paca (de que grau, nem ela sabe)", "あんたのいとこだって、パカおばさんが言う（何親等かは本人も知らねえ）", "Tuo cugino, dice Zi' Paca (di che grado, nemmeno lei lo sa)"]],
+	["alcalde", "", ["Su madre aún va a verle a los torneos", "His mother still goes to watch him at the tournaments", "A mãe dele ainda o vai ver aos torneios", "母親がいまだに大会を見に来る", "Sua madre va ancora a vederlo ai tornei"]],
+	["henry", "", ["La receta es de su madre", "The recipe is his mother's", "A receita é da mãe dele", "レシピは母親のもの", "La ricetta è di sua madre"]],
+	["tomasa", "", ["Sus hijos le vigilan el dinero pa que no lo gaste en vicios", "Her children keep an eye on her money so she won't spend it on vices", "Os filhos vigiam-lhe o dinheiro pra nã o gastar em vícios", "悪い遊びに使わねえよう、子どもたちが金を見張ってる", "I figli le controllano i soldi perché non li spenda in vizi"]],
+	["kevin", "", ["Su abuelo dice que el azafrán vale más que él", "His grandad says saffron is worth more than he is", "O avô diz que o açafrão vale mais do que ele", "じいちゃんいわく、サフランのほうが本人より値打ちがある", "Suo nonno dice che lo zafferano vale più di lui"]],
+	["vip", "", ["Tiene una hija o un hijo en edad de casar, y tierras", "Has a daughter or a son of marrying age, and land", "Tem uma filha ou um filho em idade de casar, e terras", "年頃の娘か息子と、土地がある", "Ha una figlia o un figlio in età da marito, e terreni"]],
+	["luis", "", ["Descendiente, no se sabe cómo, de Nazario", "A descendant, nobody knows quite how, of Nazario", "Descendente, não se sabe bem como, de Nazario", "どういうわけか、ナサリオの子孫", "Discendente, non si sa come, di Nazario"]],
 ]
 
 ## the lines of family on somebody's card
 func kin(id: String) -> Array:
 	var out: Array = []
-	var en := Loc.base() == "en"            # (the Japanese has no lines of its own here yet: the English)
+	var col: int = {"es": 0, "pt": 2, "ja": 3, "it": 4}.get(Loc.lang, 1)      # (a language with no column of its own: the English)
+	var pick := func(l: Array) -> String: return String(l[col] if l.size() > col else l[1])
 	for row in KIN:
 		var a: String = row[0]
 		var b: String = row[1]
 		if b == "":
 			if a == id:
-				out.append(String(row[2][1 if en else 0]))
+				out.append(pick.call(row[2]))
 			continue
 		if not (met(a) and met(b)):
 			continue
 		if a == id:
-			out.append(String(row[2][1 if en else 0]) % _in_line(b))
+			out.append(pick.call(row[2]) % _in_line(b))
 		elif b == id:
-			out.append(String(row[3][1 if en else 0]) % _in_line(a))
+			out.append(pick.call(row[3]) % _in_line(a))
 	return out
 
 ## a name inside a sentence: "el Pochi", "la mujer del alcalde" (the article in small letters, as one says it)
 func _in_line(id: String) -> String:
 	var nm := name_of(id)
+	if Loc.lang == "pt" or Loc.lang == "it":   # (the Portuguese lines carry the article themselves: «Irmão da %s»; the Italian none)
+		for art in ["El ", "La ", "O ", "A "]:
+			if nm.begins_with(art):
+				return nm.substr(art.length())
+		return nm
 	for art in ["El ", "La "]:
 		if nm.begins_with(art) and Loc.base() != "en":
 			return art.to_lower() + nm.substr(3)
@@ -415,7 +422,8 @@ func place_node(field: String):
 	return n if n is Node3D and is_instance_valid(n) else null
 
 func place_name(row: Array) -> String:
-	return String(row[2] if Loc.base() == "en" else row[1])
+	var i: int = {"es": 1, "pt": 3, "ja": 4, "it": 5}.get(Loc.lang, 2)        # [id, es, en, pt, ja, it]; the English where a row has no more
+	return String(row[i] if row.size() > i else row[2])
 
 func place_open(field: String) -> bool:
 	return data()["places"].has(field)
@@ -527,7 +535,7 @@ func place_street(field: String) -> String:
 ## [label key, value as shown]
 func counters() -> Array:
 	var st: Dictionary = G.stats
-	var km := func(m: float) -> String: return ("%.1f km" % (m / 1000.0)).replace(".", "," if Loc.base() != "en" else ".")
+	var km := func(m: float) -> String: return ("%.1f km" % (m / 1000.0)).replace(".", "," if Loc.comma() else ".")
 	var secs := int(float(st.get("com_secs", 0.0)))
 	var cuartos: Dictionary = st.get("cuartos", {}) if st.get("cuartos") is Dictionary else {}
 	var out: Array = [

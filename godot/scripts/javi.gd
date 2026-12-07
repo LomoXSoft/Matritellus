@@ -104,7 +104,10 @@ func talk(who) -> bool:
 	if can_unlock() and not known():
 		_meet()
 	if has_order():
-		G.trabajos.order_offer(who, "pollo", "javi_pollo")
+		if G.trabajos.medio_due():                # (his first: he tells you who he is, and the half chicken for the KAE's door)
+			G.trabajos.medio_offer(who)
+		else:
+			G.trabajos.order_offer(who, "pollo", "javi_pollo")
 		return true
 	var pool: Array = Loc.t("javi_chat" if known() else "javi_hello")
 	var lines: Array = pool[_chat_i % pool.size()]

@@ -108,6 +108,8 @@ var _top := 0
 var _win := 0                   # (0: the whole page at once)
 var _win_rows: Array = []       # [first row shown, rows shown, rows in all], for the slider
 var _prog_lab: Label
+var _scroll: ScrollContainer = null   # a page's long text that scrolls (the credits: _scroll_text)
+var _scroll_y := 0.0                  # where it was, kept over a rebuild of the same page
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)      # anchors AND offsets, or the control stays 0 x 0 in the corner
@@ -189,6 +191,7 @@ func open(id: String) -> void:
 	page = id
 	sel = -1
 	_top = 0
+	_scroll_y = 0.0
 	visible = true
 	rebuild()
 
@@ -211,7 +214,10 @@ func rebuild() -> void:
 	_cover = p.get("cover", COVER)
 	_rich_text(_foot, p.get("foot", ""))
 	_dress_heads()
-	var big_rows := _skin == "" and _items.all(func(it): return it.get("plain", false) or int(it.get("size", 26)) >= 24)
+	# (big rows overlap a little; never where a plain line wraps onto a second line, which then lay over the next: the
+	# credits and the how-to, 7 Dec 2026)
+	var big_rows := _skin == "" and _items.all(func(it): return it.get("plain", false) or int(it.get("size", 26)) >= 24) \
+		and not _items.any(func(it): return it.get("plain", false) and String(it.get("text", "")).length() > 60)
 	_list.add_theme_constant_override("separation", -8 if big_rows else 3)
 	if sel < 0 or sel >= _items.size() or (_items[sel].get("plain", false) or _items[sel].has("meter") or _items[sel].has("progress")):
 		sel = 0
@@ -219,6 +225,7 @@ func rebuild() -> void:
 			sel += 1
 	_prog_bar = null
 	_prog_lab = null
+	_scroll = null
 	for c in _list.get_children():
 		c.free()
 	_win = int(p.get("window", 0))
@@ -235,6 +242,9 @@ func rebuild() -> void:
 	for i in range(first, last):
 		var it: Dictionary = _items[i]
 		var plain: bool = it.get("plain", false)
+		if it.has("scroll"):                     # a long text read by scrolling (the credits)
+			_list.add_child(_scroll_text(it))
+			continue
 		if it.has("progress"):                   # an in-place progress bar and its status line (updater)
 			_list.add_child(_progress_row(it))
 			continue
@@ -316,6 +326,116 @@ func rebuild() -> void:
 		_list.add_child(_more_row(1, _items.size() - last))
 	queue_redraw()
 	_redraw_when_laid_out()
+
+## A long text in a box of its own height that scrolls (the user, 7 Dec 2026, of the credits: "una letra más grande y
+## una distribución más legible y organizada estaría mejor, hacemos un scroll y ya está"). A line "Heading: the rest"
+## goes as a heading over its text (unless "heads" is false: the how-to), any other line on its own, a blank one leaves
+## a gap; the lines carry the pictures of buttons (Controls.fill: a pad player's how-to); the wheel, the stick, the keys
+## and a finger move it (_unhandled_input), and a rebuild of the page leaves it where it was.
+func _scroll_text(it: Dictionary) -> Control:
+	var wide := int(it.get("width", 800))
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.custom_minimum_size = Vector2(wide, int(it.get("height", 390)))
+	sc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var bar := sc.get_v_scroll_bar()
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.48, 0.42, 0.35, 0.22)
+	track.set_corner_radius_all(4)
+	track.content_margin_left = 5
+	track.content_margin_right = 5
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color("7a6a58")
+	grab.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("scroll", track)
+	for k in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(k, grab)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 2)
+	sc.add_child(col)
+	var w := wide - 36                          # (clear of the bar)
+	for line in it["scroll"]:
+		if line is Dictionary:                     # a heading of its own (and a line under it), or a table of two columns
+			if line.has("head"):
+				var hd := _text(24, INK)
+				hd.text = String(line["head"])
+				col.add_child(hd)
+				if line.has("sub"):
+					var sub := _text(16, Color("7a6a58"))
+					sub.text = String(line["sub"])
+					col.add_child(sub)
+			elif line.has("table"):            # the buttons right-aligned on the left, what they do on the right
+				var grid := GridContainer.new()
+				grid.columns = 2
+				grid.add_theme_constant_override("h_separation", 18)
+				grid.add_theme_constant_override("v_separation", 8)
+				grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				for row in line["table"]:
+					var key := _rich(19, INK)
+					key.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+					key.custom_minimum_size = Vector2(220, 0)
+					key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+					_rich_text(key, String(row[0]))
+					var what := _text(19, Color("5a4a3a"))
+					what.text = String(row[1])
+					what.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+					what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					what.custom_minimum_size = Vector2(w - 260, 0)
+					what.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+					grid.add_child(key)
+					grid.add_child(what)
+				col.add_child(grid)
+			var air := Control.new()
+			air.custom_minimum_size = Vector2(0, 8)
+			col.add_child(air)
+			continue
+		var s := String(line)
+		if s.strip_edges() == "":
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, 22)
+			col.add_child(gap)
+			continue
+		var cut := -1
+		var sep_n := 0
+		for sep in [": ", "："]:
+			var k := s.find(sep)
+			if k > 0 and k <= 90 and (cut < 0 or k < cut):
+				cut = k
+				sep_n = sep.length()
+		if not it.get("heads", true):
+			cut = -1
+		if cut > 0:
+			var head := _text(22, INK)
+			head.text = s.left(cut)
+			head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			head.custom_minimum_size = Vector2(w, 0)
+			col.add_child(head)
+			s = s.substr(cut + sep_n).strip_edges()
+		var body := _rich(19 if cut > 0 else 21, Color("5a4a3a") if cut > 0 else INK)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.custom_minimum_size = Vector2(w, 0)
+		_rich_text(body, s)
+		col.add_child(body)
+		var after := Control.new()                # (air between one and the next)
+		after.custom_minimum_size = Vector2(0, 12)
+		col.add_child(after)
+	_scroll = sc
+	var restore := [_scroll_y]
+	bar.changed.connect(func():
+		if restore[0] > 0.0 and bar.max_value - bar.page >= restore[0] - 1.0:
+			bar.value = restore[0]
+			restore[0] = 0.0)
+	bar.value_changed.connect(func(v: float):
+		if restore[0] == 0.0:
+			_scroll_y = v)
+	return sc
+
+## the long text moved by `px` (down if more than 0)
+func scroll_by(px: float) -> void:
+	if _scroll != null and is_instance_valid(_scroll):
+		_scroll.scroll_vertical = int(_scroll.scroll_vertical + px)
+		_scroll_y = _scroll.scroll_vertical
 
 ## the line over or under a long page's rows: how many more there are that way (blank when none); a tap moves a row
 func _more_row(way: int, more: int) -> Label:
@@ -810,6 +930,18 @@ func _unhandled_input(e: InputEvent) -> void:
 				Sfx.beep(520.0, 0.04, 1, -18.0)
 				rebuild()
 		return
+	if _scroll != null and is_instance_valid(_scroll):      # (a page with a long text: up and down move it, not the rows)
+		var by := 0.0
+		if e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			by = -70.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 70.0
+		elif e.is_action_pressed("m_up", true):
+			by = -60.0
+		elif e.is_action_pressed("m_down", true):
+			by = 60.0
+		if by != 0.0:
+			scroll_by(by)
+			get_viewport().set_input_as_handled()
+			return
 	if not _win_rows.is_empty() and e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 		_move(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		get_viewport().set_input_as_handled()

@@ -126,4 +126,4 @@ func _offer(who) -> void:
 func try_on() -> void:
 	var f: Array = fitting()
 	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, PRICE, n, {"opt": SHOE, "col": SHOE_COLOUR, "title": "arm_shop_title_zapatos",
-		"poor": "manuela_poor", "bought": "manuela_bought", "have": "arm_have_zapatos", "have_btn": "arm_have_btn_zapatos"})
+		"poor": "manuela_poor", "bought": "manuela_bought", "bye": "manuela_bye", "have": "arm_have_zapatos", "have_btn": "arm_have_btn_zapatos"})

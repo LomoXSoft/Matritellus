@@ -75,6 +75,9 @@ func tick(dt: float) -> void:
 		n.visible = false
 	elif open() and not n.away and n.state == "idle" and not G.paseos.out(n) and n.p.distance_to(_clerk_spot()) > 0.6 and not G.sees(n.p):
 		_place()                                     # (sent off somehow: back behind her counter where nobody sees it)
+	elif open() and not n.away and n.state == "idle" and not G.paseos.out(n) and absf(n.global_position.y - MapData.foot(n.p)) > 0.25:
+		_place()                                     # (stood under the shop's floor, which is a metre over the ground there: the user,
+		                                             #  6 Dec 2026, «me la he encontrado varias veces clippeada en el suelo de su tienda»)
 
 func _place() -> void:
 	var d = _inside()
@@ -85,4 +88,6 @@ func _place() -> void:
 	n.p = at
 	n.home = at
 	n.h = float(d.clerk_h) if d != null and d.get("clerk_h") != null else n.h
+	n.y = 0.0
 	n.sync()
+	n.reset_physics_interpolation()                 # (from here, not a glide from where she was last seen: as paseos.gd does)

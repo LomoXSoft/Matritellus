@@ -54,6 +54,7 @@ const COLORS := {
 	"galletas_perro": Color(1.0, 0.72, 0.24),
 	"bacaladitos": Color(0.45, 0.82, 1.0),
 	"vino": Color(0.86, 0.26, 0.42),
+	"bragas": Color(1.0, 0.62, 0.80),
 }
 
 var G
@@ -352,6 +353,16 @@ func _build_mesh(kind: String) -> Node3D:
 			holder.add_child(Parts.part("box", 0x26262b, Vector3(0.0, -0.10, 0.068), Vector3(0.20, 0.06, 0.008)))
 			holder.add_child(Parts.part("cyl", 0xf4f2ec, Vector3(0.07, 0.27, 0.0), Vector3(0.022, 0.16, 0.022)))
 			holder.add_child(Parts.part("cyl", 0xd99b4a, Vector3(0.07, 0.36, 0.0), Vector3(0.023, 0.05, 0.023)))
+		"bragas":
+			# Josefa's knickers (bragas.gd): big, flesh-coloured, a white band at the waist with a little pink bow, lace at the legs
+			holder.add_child(Parts.part("box", 0xe9d2b8, Vector3(0.0, 0.03, 0.0), Vector3(0.46, 0.20, 0.075)))
+			holder.add_child(Parts.part("box", 0xe9d2b8, Vector3(0.0, -0.11, 0.0), Vector3(0.30, 0.10, 0.07)))
+			holder.add_child(Parts.part("box", 0xe9d2b8, Vector3(0.0, -0.19, 0.0), Vector3(0.15, 0.08, 0.065)))
+			holder.add_child(Parts.part("box", 0xf6efe4, Vector3(0.0, 0.15, 0.0), Vector3(0.48, 0.05, 0.085)))
+			for sx in [-1.0, 1.0]:
+				holder.add_child(Parts.part("box", 0xf6efe4, Vector3(0.19 * sx, -0.085, 0.0), Vector3(0.09, 0.03, 0.082)))
+				holder.add_child(Parts.part("box", 0xd9728a, Vector3(0.028 * sx, 0.15, 0.047), Vector3(0.045, 0.034, 0.012)))
+			holder.add_child(Parts.part("box", 0xb8506a, Vector3(0.0, 0.15, 0.05), Vector3(0.018, 0.022, 0.012)))
 		"galletas_perro":
 			# Kraft dog-treat box with a big golden bone biscuit peeking out in front
 			holder.add_child(Parts.part("box", 0x2c7a5b, Vector3(0.0, -0.02, -0.04), Vector3(0.32, 0.38, 0.14)))

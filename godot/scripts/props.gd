@@ -188,6 +188,19 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 				b.add_child(Parts.part("cyl", 0x6a4a30, Vector3(0, 0.7, 0), Vector3(0.025, 0.6, 0.025)))         # the thin trunk
 				b.add_child(Parts.part("ball", 0x4f8a36, Vector3(0, 1.2, 0), Vector3(0.25, 0.24, 0.25)))         # the round crown
 				b.add_child(Parts.part("ball", 0x5f9a42, Vector3(0.08, 1.27, 0.06), Vector3(0.15, 0.13, 0.15)))
+			elif variant == 3:                     # (Texturas, 6 Dec 2026, the user on the furniture hall of the Carretera Antigua: «faltan macetas
+											# delante»): a planter of boards painted pale blue, ~0.9 x 0.55 m and 0.42 high, a little round conifer in it
+				size = Vector3(0.9, 1.05, 0.55)
+				b.mass = 45.0
+				heat = 3.0
+				rad = 0.5
+				b.add_child(Parts.part("box", 0x6a9cc4, Vector3(0, 0.21, 0), Vector3(0.9, 0.42, 0.55)))           # the box
+				for by in [0.13, 0.27]:                                                                         # the gaps between its boards
+					b.add_child(Parts.part("box", 0x4f7fa6, Vector3(0, by, 0), Vector3(0.91, 0.015, 0.56)))
+				b.add_child(Parts.part("box", 0x7aaccf, Vector3(0, 0.425, 0), Vector3(0.94, 0.03, 0.59)))        # its rim
+				b.add_child(Parts.part("box", 0x4a3424, Vector3(0, 0.43, 0), Vector3(0.82, 0.02, 0.47)))         # the earth
+				b.add_child(Parts.part("ball", 0x3f6a30, Vector3(0, 0.66, 0), Vector3(0.24, 0.26, 0.24)))         # the conifer
+				b.add_child(Parts.part("ball", 0x4a7a38, Vector3(0, 0.86, 0), Vector3(0.16, 0.2, 0.16)))
 			else:
 				size = Vector3(0.95, 1.15, 0.95)
 				b.mass = 90.0                        # (full of earth: heavier than a container, it still goes over)
@@ -205,13 +218,19 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 				for k in range(5):
 					var ang := k * TAU / 5.0 + 0.4
 					b.add_child(Parts.part("ball", leaf2 if k % 2 == 0 else leaf, Vector3(cos(ang) * 0.24, 0.72 + (k % 2) * 0.08, sin(ang) * 0.24), Vector3(0.2, 0.18, 0.2)))
-		"bollard":        # 0 yellow, 1 dark iron
+		"bollard":        # 0 yellow, 1 dark iron, 2 the green traffic island post with white bands (Pretil's Arroyuelo Medio, 6 Dec 2026)
 			size = Vector3(0.16, 0.85, 0.16)
 			b.mass = 12.0
 			heat = 2.0
 			rad = 0.35
-			b.add_child(Parts.part("cyl", [0xe6b422, 0x33363b][variant % 2], Vector3(0, 0.42, 0), Vector3(0.055, 0.84, 0.055)))
-			b.add_child(Parts.part("cyl", [0xc99a18, 0xb5202a][variant % 2], Vector3(0, 0.7, 0), Vector3(0.06, 0.08, 0.06)))
+			if variant == 2:
+				b.add_child(Parts.part("cyl", 0x2f7d4a, Vector3(0, 0.4, 0), Vector3(0.06, 0.8, 0.06)))
+				for band_y in [0.52, 0.68]:
+					b.add_child(Parts.part("cyl", 0xf2f2ee, Vector3(0, band_y, 0), Vector3(0.064, 0.07, 0.064)))
+				b.add_child(Parts.part("ball", 0x2f7d4a, Vector3(0, 0.8, 0), Vector3(0.12, 0.06, 0.12)))
+			else:
+				b.add_child(Parts.part("cyl", [0xe6b422, 0x33363b][variant % 2], Vector3(0, 0.42, 0), Vector3(0.055, 0.84, 0.055)))
+				b.add_child(Parts.part("cyl", [0xc99a18, 0xb5202a][variant % 2], Vector3(0, 0.7, 0), Vector3(0.06, 0.08, 0.06)))
 		"psign":          # the blue square of a car park; variant 1: with the plate of a bay for the disabled under it
 			size = Vector3(0.5, 2.7, 0.2)
 			b.mass = 15.0
@@ -714,8 +733,10 @@ func _try_terraza(s, rng: RandomNumberGenerator, spacing: float) -> bool:
 		var fits := true
 		for along in [-3.6, 0.0, 3.6]:
 			for across in [-1.3, 1.3]:
-				if MapData.room_at(c + u * along + n * across) < 0.9:
-					fits = false
+				if MapData.room_at(c + u * along + n * across) < 0.9 or bare(c + u * along + n * across):
+					fits = false                                     # (nor on a spot kept bare: world.sin_muebles, Pretil's islands)
+		if bare(c):
+			fits = false
 		if not fits:
 			continue
 		_make_terraza(c, u, n, rng)
@@ -724,9 +745,13 @@ func _try_terraza(s, rng: RandomNumberGenerator, spacing: float) -> bool:
 
 # ================= peña graffiti =================
 ## Each peña's logo sprayed on walls that face a street (Luis's logos, tools/make_penas.py): ten of each, spread over
-## the town and not out at its edges (the user, 13 November 2026). The paint is old: nine tenths opaque, a little faded
+## the town and not out at its edges (the user, 13 November 2026). The walls the photos of a house built by hand show
+## painted (world.hand_tags) go apart, all of them, dealt round the peñas (the user, 6 Dec 2026: «Las de las fotos que
+## vayan aparte»); then up to ten more of each on the map's plain fronts, but never closer than TAG_GAP to another
+## (since the houses are built by hand there are few of those fronts left: the same number for every peña). The paint is old: nine tenths opaque, a little faded
 ## and flaking, as if it had been there for years. Paint over another peña's and your own goes on in its place, fresh.
 const TAGS_EACH := 10
+const TAG_GAP := 45.0                    # metres between a spread tag and any other (the photos' walls may be closer)
 const TAG_REACH := 650.0                 # metres from the middle of the town, at most
 const TOWN := preload("res://scripts/limite.gd").CENTRE      # the middle of the town (where its buildings average out)
 const TAG_H := 1.7                       # how tall a logo is painted (less, if the wall is short)
@@ -848,9 +873,7 @@ func _place_tags() -> void:
 	nearest.fill(1e12)
 	var cur := rng.randi() % cands.size()
 	var picked: Array = []
-	for ht in world.hand_tags:               # where the photos of a house built by hand show graffiti: those walls first
-		if picked.size() >= TAGS_EACH * Creator.PENAS.size():
-			break
+	for ht in world.hand_tags:               # where the photos of a house built by hand show graffiti: all of them, first
 		picked.append(ht)
 		for j in range(cands.size()):
 			nearest[j] = minf(nearest[j], (cands[j][0] as Vector2).distance_squared_to(ht[0]))
@@ -860,7 +883,10 @@ func _place_tags() -> void:
 			if nearest[j] > far:
 				far = nearest[j]
 				cur = j
-	while picked.size() < TAGS_EACH * Creator.PENAS.size():
+	var by_hand := picked.size()
+	while picked.size() < by_hand + TAGS_EACH * Creator.PENAS.size():
+		if by_hand > 0 and nearest[cur] < TAG_GAP * TAG_GAP:
+			break                                                        # (no plain front left far enough from the rest)
 		picked.append(cands[cur])
 		var here: Vector2 = cands[cur][0]
 		var best := -1.0
@@ -875,8 +901,9 @@ func _place_tags() -> void:
 		if nxt < 0 or best < 25.0:
 			break
 		cur = nxt
-	for k in range(picked.size()):
-		tags.append(_make_tag(picked[k], k % Creator.PENAS.size(), rng))
+	picked.resize(by_hand + (picked.size() - by_hand) / Creator.PENAS.size() * Creator.PENAS.size())   # (as many for every peña)
+	for k in range(picked.size()):           # (the photos' walls dealt round, then the spread ones round again)
+		tags.append(_make_tag(picked[k], (k if k < by_hand else k - by_hand) % Creator.PENAS.size(), rng))
 
 func _make_tag(cand: Array, owner: int, rng: RandomNumberGenerator) -> Dictionary:
 	var mid: Vector2 = cand[0]

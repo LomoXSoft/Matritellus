@@ -254,6 +254,37 @@ func release(n) -> void:
 	if n != null and _out.has(String(n.id)):
 		_end(n)
 
+# ---------------- out with their shop shut, at an event (eventos.gd keepers_sync) ----------------
+## those out for a walk now, and not on their way back because a mission of yours wants them
+func out_ids() -> Array:
+	return _out.keys().filter(func(id): return not _fetch.has(id))
+
+## where their walk goes round: their shop's door
+func walk_spot(n) -> Vector2:
+	return _out[String(n.id)]["near"] if out(n) else n.p
+
+## off their walk to stand about a spot (an event's). Put there: only where nobody sees it (eventos.gd asks first).
+## back(), fetch() and release() find them there as anywhere.
+func stand_at(n, spot: Vector2) -> void:
+	if not out(n):
+		return
+	settle(n)
+	n.home = spot
+	n.still = false
+	n.state = "idle"
+	_put(n, spot)
+
+## and back to their walk round their shop
+func walk_again(n) -> void:
+	if not out(n):
+		return
+	var s: Dictionary = _out[String(n.id)]
+	n.home = s["home"]
+	n.state = "idle"
+	_put(n, s["near"])
+	if not stroll(n, s["near"], SHOP_R):
+		n.still = false
+
 func _end(n) -> void:
 	var s: Dictionary = _out[String(n.id)]
 	_out.erase(String(n.id))
@@ -763,7 +794,10 @@ static func address(name: String) -> String:
 	var cut := s.find(" (")
 	if cut > 0:
 		s = s.left(cut)
-	for art in ["El ", "La ", "The "]:
+	var arts := ["El ", "La ", "The "]
+	if Loc.lang == "pt":                          # (the Portuguese name tags: «A Josefa», «O Alberto»)
+		arts += ["O ", "A "]
+	for art in arts:
 		if s.begins_with(art) and s.length() > art.length():
 			s = s.substr(art.length())
 			break

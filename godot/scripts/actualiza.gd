@@ -77,9 +77,14 @@ func progress_text() -> String:
 		return Loc.t("upd_dl_prog_u") % int(dl_bytes / 1048576)
 	return ""
 
-## ask GitHub, once
+## ask GitHub, once. Never in the Google Play build (the feature "play", tools/android_copia.py --play): Play's policy bars
+## an app from updating itself by any way but Play's own, so there the game does not even ask (the user, 6 Dec 2026:
+## «Quitamos la auto-actualización en la versión de google play»).
 func check() -> void:
 	if state != "idle":
+		return
+	if OS.has_feature("play") and platform_override == "":
+		state = "same"
 		return
 	state = "asking"
 	_http = HTTPRequest.new()

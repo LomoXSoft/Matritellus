@@ -113,6 +113,9 @@ func shops() -> Array:
 	var tio = G.world.get("tinf_optica") if G.world != null else null
 	if tio != null and tio.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(tio.dentro)):   # the optician "Óptica Calia" of the Teniente Infante, Pretil's (its set: calia_dentro.gd; Dalia behind the counter, dalia.gd; shut like the Corsa until Josefa's Vizum)
 		out.append(tio.dentro)
+	var tv = G.world.get("tinf_c22") if G.world != null else null
+	if tv != null and tv.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(tv.dentro)):   # the tattoo shop «Tatuajes Veneno» of the Teniente Infante, Pretil's (its set: tinf_c22_dentro.gd; Kiko el Tatus, kiko.gd; shut like the opticians until Josefa's Vizum)
+		out.append(tv.dentro)
 	var cvs = G.world.get("cuevas") if G.world != null else null
 	if cvs != null and cvs.get("dentro") != null:  # the «Sala Cavernas KAE» of the old road, once restored and only at night (its set: cuevas_dentro.gd)
 		out.append(cvs.dentro)
@@ -182,7 +185,7 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["bancosancho", "banco", "set_banco"], ["correos", "tienda", "set_correa"], ["merkocarry", "tienda", "set_merkocarry"],
 	["merkocarry", "trasera", "set_merkocarry"], ["ferial", "aseos", "set_aseos"], ["silo", "dentro", "set_silo"],
 	["asador", "dentro", "set_asador"], ["maxiprecio", "dentro", "set_maxiprecio"], ["tetoqa", "dentro", "set_tetoqa"],
-	["pisacastana", "dentro", "set_pisacastana"], ["optica", "dentro", "set_optica"], ["tinf_optica", "dentro", "set_calia"], ["cuevas", "dentro", "set_cuevas"],
+	["pisacastana", "dentro", "set_pisacastana"], ["optica", "dentro", "set_optica"], ["tinf_optica", "dentro", "set_calia"], ["tinf_c22", "dentro", "set_tatus"], ["cuevas", "dentro", "set_cuevas"],
 	["vivero", "dentro", "set_vivero"], ["polideportivo", "dentro", "set_poli"], ["camponuevo", "dentro", "set_campo"], ["camponuevo", "camino", "set_campo"],
 	["estacion", "dentro", "set_estacion"], ["veterinario", "dentro", "set_veterinario"], ["real_garra", "dentro", "set_garra"],
 	["palma_estanco", "dentro", "set_estanco"],

@@ -77,8 +77,10 @@ const TomasaS = preload("res://scripts/tomasa.gd")
 const PiliS = preload("res://scripts/pili.gd")
 const LutoS = preload("res://scripts/luto.gd")
 const FiestaS = preload("res://scripts/fiesta.gd")
+const EventosS = preload("res://scripts/eventos.gd")
 const ArreglosS = preload("res://scripts/arreglos.gd")
 const ActualizaS = preload("res://scripts/actualiza.gd")
+const AnunciosS = preload("res://scripts/anuncios.gd")
 const FondoCasaS = preload("res://scripts/fondo_casa.gd")
 const TrabajosS = preload("res://scripts/trabajos.gd")
 const JaviS = preload("res://scripts/javi.gd")
@@ -88,6 +90,7 @@ const EstanqueraS = preload("res://scripts/estanquera.gd")
 const ManuelaS = preload("res://scripts/manuela.gd")
 const FatimaS = preload("res://scripts/fatima.gd")
 const DaliaS = preload("res://scripts/dalia.gd")
+const KikoS = preload("res://scripts/kiko.gd")
 const TaquillaS = preload("res://scripts/taquilla.gd")
 const RopaIcon = preload("res://scripts/ropa_icono.gd")
 const TiendasRopaS = preload("res://scripts/tiendas_ropa.gd")
@@ -448,8 +451,10 @@ var tomasa                      # Tomasa Malvora & los chinos del Arroyuelo shop
 var pili                        # La Pili, her bacaladitos and La Pescadera at the Merkocarry (pili.gd)
 var luto                        # the old people in mourning going round the cemetery (luto.gd)
 var fiesta                      # the night crowd of the Sala Cavernas KAE, at its door and inside (fiesta.gd)
+var eventos                     # the Events: special situations that change the game for a while (eventos.gd; the first, El Mercao': mercao.gd)
 var arreglos                    # places restored with Puntos Cívicos before their doors: the old bullring (arreglos.gd)
 var actualiza                   # is there a newer version out? asked when the game is opened (actualiza.gd)
+var anuncios                    # the Google Play version's ads, only when asked for, and its ad-free purchase (anuncios.gd)
 var marciano                    # Marciano, across from the café: the eighties and the ruta del bacalao (marciano.gd)
 var sopiss_gente                # the people inside Seguros Sopiss, seen and heard through the glass (sopiss_gente.gd)
 var azafran                     # the four saffron sellers at the real saffron shops' doors (azafran.gd)
@@ -469,6 +474,7 @@ var estanquera                  # La Estanquera of the Calle de la Palma, and he
 var manuela                     # Manuela Moreno, the clerk of the Pisacastaña: its shoes at 20 € (manuela.gd)
 var fatima                      # Fátima Corsa, the optician of the Óptica Corsa: its glasses at 20 € (fatima.gd)
 var dalia                       # Dalia (Calia, later), the optician of the Óptica Calia on the Teniente Infante (dalia.gd, Pretil's set)
+var kiko                        # Kiko el Tatus, the tattooist of Tatuajes Veneno on the Teniente Infante (kiko.gd, Pretil's set)
 var taquilla                    # the ticket seller at the bus station's window, a placeholder (taquilla.gd)
 var javi                        # Javi of the Asador de pollos: his roast-chicken orders on Tuesdays and Sundays (javi.gd)
 var trabajos                    # paid work, over and over: El de las faenas on the square, and Henry's orders (trabajos.gd)
@@ -667,6 +673,9 @@ func _ready() -> void:
 	actualiza = ActualizaS.new()
 	add_child(actualiza)
 	actualiza.setup(self)
+	anuncios = AnunciosS.new()                 # (nothing at all but in the Google Play package: anuncios.gd)
+	add_child(anuncios)
+	anuncios.setup(self)
 	# A new install: its language first, on a screen of its own, before anything else is said (the user, 1 Dec 2026:
 	# "antes de siquiera detectar la nueva versión, ver si es una instalación nueva y pedir seleccionar idioma")
 	if Settings.fresh and not is_trailer and not preparing:
@@ -715,6 +724,7 @@ func _ready() -> void:
 		doing.visible = true
 		loading.visible = true
 		loading.text = Loc.t("loading")
+	Settings.boot_mark(true)                    # (the safe start: taken away a while after the title is up, settings.gd)
 	var steps_todo: Array = [["sky", _setup_sky], ["world", func():
 		world = WorldS.new()
 		add_child(world)]]
@@ -1061,11 +1071,13 @@ func _boot_rest() -> void:
 func _boot_done() -> void:
 	preload("res://scripts/texturas.gd").remember()          # (which photographs this start needed: the next one reads them ahead)
 	if preparing:                                # the installer's run: the town built once, its caches written, and away
+		Settings.boot_mark(false)
 		print("preparar: houses' cache %s, %d MB" % [world.lotes.cache_state, int(world.lotes.cache_bytes / 1048576)])
 		get_tree().quit(0 if not String(world.lotes.cache_state).begins_with("broken") else 2)
 		return
 	MapData.built_refresh()                      # (what hand-built places lay near the ground, for the cars on the earth: behind the loading screen)
 	apply_graphics()
+	get_tree().create_timer(BOOT_SAFE_AFTER).timeout.connect(func(): Settings.boot_mark(false))      # (the town drawn a while: it went well)
 	_boot_stats = stats.duplicate(true)          # (what the town's building left in them: _leave_game puts it back)
 	_boot_unlocked = unlocked.duplicate(true)
 	var testing := OS.get_cmdline_user_args().has("--selftest")
@@ -1110,8 +1122,18 @@ func _cancel_title_seq(reset_hud := true) -> void:
 	if reset_hud and hud != null:
 		hud.title_reset()
 
+const BOOT_SAFE_AFTER := 12.0                # seconds of the town drawn after the loading before the safe start's mark goes
+
+## the window closed by hand: not a start that died (the safe start, settings.gd)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Settings.boot_mark(false)
+
 func _after_intro() -> void:
 	Settings.intro_seen = true
+	if Settings.safe_boot:                       # (the last start died loading: this one is in Muy baja, and says so)
+		Settings.safe_boot = false
+		hud.toast(Loc.t("arranque_seguro"), 9.0)
 	_cancel_title_seq(true)
 	phase = "title_in"
 	_title_pan = 0.0
@@ -1163,7 +1185,7 @@ func _pick_language() -> void:
 	Loc.cjk_glyphs()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var os_lang := OS.get_locale_language()
-	var first: String = "es" if os_lang in ["es", "ca", "gl", "eu", "ast"] else ("ja" if os_lang == "ja" else "en")
+	var first: String = "es" if os_lang in ["es", "ca", "gl", "eu", "ast"] else (os_lang if os_lang in ["ja", "pt", "it"] else "en")
 	_boot_menu = MenuS.new()
 	_boot_menu.builder = _menu_page
 	_boot.add_child(_boot_menu)
@@ -2458,6 +2480,8 @@ func _setup_places_and_actors() -> void:
 	await _boot_breath()
 	fiesta = FiestaS.new()                       # (the party hall's night crowd; the rounds send the unique ones there too)
 	fiesta.setup(self)
+	eventos = EventosS.new()                     # (the Events and their clock: El Mercao' on Tuesdays; eventos.gd)
+	eventos.setup(self)
 	await _boot_breath()
 	arreglos = ArreglosS.new()
 	arreglos.setup(self)
@@ -2500,6 +2524,8 @@ func _setup_places_and_actors() -> void:
 	fatima.setup(self)
 	dalia = DaliaS.new()
 	dalia.setup(self)
+	kiko = KikoS.new()
+	kiko.setup(self)
 	await _boot_breath()
 	taquilla = TaquillaS.new()
 	taquilla.setup(self)
@@ -2690,6 +2716,21 @@ func _reset_keys() -> void:
 	Controls.reset()
 	Settings.save()
 
+## the same picture of a button once, not once for each way it goes (a pad's stick stands for all four directions)
+func _one_each(bb: String) -> String:
+	var re := RegEx.create_from_string("\\[img[^\\]]*\\][^\\[]*\\[/img\\]")
+	var seen := {}
+	var out := ""
+	var at := 0
+	for m in re.search_all(bb):
+		var s := m.get_string()
+		if not seen.has(s):
+			out += bb.substr(at, m.get_start() - at) + s
+			seen[s] = true
+		at = m.get_end()
+	out += bb.substr(at)
+	return out.strip_edges()
+
 func _plain(text: String, size := 17) -> Dictionary:
 	return {"text": text, "plain": true, "size": size}
 
@@ -2715,10 +2756,10 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("m_quit"), "do": _quit_app})
 			return {"title": "", "sub": Loc.t("m_place"), "crest": true, "items": items, "foot": Loc.t("m_foot")}      # (no name on its plaque: it has just faded in and out over the town, the user, 14 Nov 2026)
 		"lang_pick":                             # a new install: which language (_pick_language)
-			var names := {"es": "Español (manchego)", "en": "English", "ja": "日本語"}
+			var names := {"es": "Español (manchego)", "en": "English", "ja": "日本語", "pt": "Português (alentejano)", "it": "Italiano (ciociaro)"}
 			for code in Loc.LANGS:
 				items.append({"text": names.get(code, code), "do": _lang_chosen.bind(code)})
-			return {"title": "Idioma · Language · 言語", "items": items, "foot": "",
+			return {"title": "Idioma · Language · Língua · Lingua · 言語", "items": items, "foot": "",
 				"back": func(): _lang_chosen(Loc.LANGS[clampi(_active_menu().sel, 0, Loc.LANGS.size() - 1)])}     # (back: the one it is on)
 		"update":                                # a newer version is out (actualiza.gd)
 			var sub_txt: String = Loc.t("upd_sub") % [actualiza.latest, actualiza.mine]
@@ -2869,9 +2910,16 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("dev_heat"), "value": yes.call(not dev_no_heat), "left": _dev_heat, "right": _dev_heat, "size": 21})
 			items.append({"text": Loc.t("dev_trust"), "value": yes.call(dev_trust), "left": _dev_trust_toggle, "right": _dev_trust_toggle, "size": 21})
 			items.append({"text": Loc.t("dev_hour"), "do": _dev_hour, "size": 21})
+			items.append({"text": Loc.t("dev_dia"), "do": _dev_go_open, "size": 21})
 			items.append({"text": Loc.t("dev_mission"), "do": _goto.bind("dev_missions"), "size": 21})
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause"), "size": 21})
 			return {"title": Loc.t("m_dev").to_upper(), "items": items, "back": "pause", "foot": Loc.t("m_foot")}
+		"dev_dia":                                   # «Ir a día y hora»: the weekday, the hour, and go (dev_go)
+			items.append({"text": Loc.t("dev_dia_dia"), "value": _dev_go_day_text(), "left": _dev_go_step_wd.bind(-1), "right": _dev_go_step_wd.bind(1), "size": 21})
+			items.append({"text": Loc.t("dev_dia_hora"), "value": "%02d:00" % dev_go_h, "left": _dev_go_step_h.bind(-1), "right": _dev_go_step_h.bind(1), "size": 21})
+			items.append({"text": Loc.t("dev_dia_ir"), "do": dev_go, "size": 21})
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("dev"), "size": 21})
+			return {"title": Loc.t("dev_dia").to_upper(), "items": items, "back": "dev", "foot": Loc.t("m_foot")}
 		"dev_missions":
 			items.append(_plain(Loc.t("dev_sec_main"), 15))
 			for m in Missions.main_missions():
@@ -2889,17 +2937,31 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind("gameplay"), "size": 22})
 			items.append(_plain(Loc.t("k_pad"), 14))
 			return {"title": Loc.t("k_title"), "sub": Loc.t("k_sub"), "items": items, "back": "gameplay", "foot": ""}
-		"howto":
-			for line in Loc.t("howto"):
-				var text: String = line
-				for a in Controls.REBINDABLE:
-					text = text.replace("<" + a + ">", Controls.key_name(a))
-				items.append(_plain(text, 16))
+		"howto":                                  # (the user, 7 Dec 2026: "ahora mismo solo hay botones y texto tirados por ahí")
+			# what the game is about, then the controls as rows -- the button on the left, what it does on the right, for
+			# whatever is in the player's hands -- then the car, the Pitufos and what to look for, each under its heading
+			var lines: Array = []
+			var parts: Array = Loc.t("howto")
+			if parts.size() > 0:
+				lines.append(parts[0])
+			lines.append("")
+			if Touch.on:
+				lines.append({"head": Loc.t("howto_controls")})
+				lines.append(Loc.t("howto_touch"))
+			else:
+				lines.append({"head": Loc.t("howto_controls"), "sub": Loc.t("howto_dev_pad" if Controls.pad else "howto_dev_kb")})
+				var rows: Array = []
+				for r in Loc.t("howto_keys"):
+					rows.append([_one_each(String(r[1] if Controls.pad else r[0])), String(r[3] if Controls.pad and r.size() > 3 else r[2])])      # (a 4th text: the pad's own words)
+				lines.append({"table": rows})
+			for k in range(1, parts.size()):
+				lines.append("")
+				lines.append(parts[k])
+			items.append({"scroll": lines, "plain": true, "width": 820, "height": 470})      # (in a box that scrolls, as the credits: menu.gd _scroll_text)
 			items.append(back)
 			return {"title": Loc.t("howto_title"), "items": items, "back": "main"}
-		"credits":
-			for line in Loc.t("credits"):
-				items.append(_plain(line, 16))
+		"credits":                                # (one box that scrolls, headings over their text: menu.gd _scroll_text)
+			items.append({"scroll": Loc.t("credits"), "plain": true, "width": 800, "height": 390})
 			items.append(back)
 			return {"title": Loc.t("credits_title"), "crest": true, "items": items, "back": "main"}
 		"choice":
@@ -2912,7 +2974,7 @@ func _menu_page(id: String) -> Dictionary:
 			return {"title": _choice.get("title", ""), "items": items, "foot": Loc.t("m_foot")}
 		"log", "log_side", "log_bg", "log_games":
 			return _agenda_page(id)
-		"com_folk", "com_places", "log_gacha", "log_radio", "com_misc":
+		"com_folk", "com_places", "log_gacha", "log_radio", "com_eventos", "com_misc":
 			return _comunidad_page(id)
 		"log_folk":                              # (the Agenda's old neighbours' page: in the Comunidad since 30 Nov 2026)
 			return _comunidad_page("com_folk")
@@ -2932,6 +2994,8 @@ func _menu_page(id: String) -> Dictionary:
 				items.append({"text": Loc.t("coop_cfg_btn"), "do": _goto.bind("coop_cfg")})
 				if comunidad.has_agenda():
 					items.append({"text": Loc.t("m_comunidad"), "do": _goto.bind("com_folk")})
+				for a in (anuncios.items() if anuncios != null else []):      # (an ad only when asked for: anuncios.gd)
+					items.append({"text": a[0], "do": a[1]})
 				items.append({"text": Loc.t("m_settings"), "do": _open_settings.bind("pause")})
 				if Settings.data.get("dev", false):
 					items.append({"text": Loc.t("m_dev"), "do": _goto.bind("dev")})
@@ -2954,6 +3018,8 @@ func _menu_page(id: String) -> Dictionary:
 			if comunidad.has_agenda():               # (Tía Paca's, from the first talk; in the Golismeo from the start: comunidad.gd)
 				items.append({"text": Loc.t("m_comunidad"), "do": _goto.bind("com_folk")})
 			items.append({"text": Loc.t("m_save"), "do": _pause_save})
+			for a in (anuncios.items() if anuncios != null else []):          # (an ad only when asked for: anuncios.gd)
+				items.append({"text": a[0], "do": a[1]})
 			items.append({"text": Loc.t("m_settings"), "do": _open_settings.bind("pause")})
 			if Settings.data.get("dev", false):
 				items.append({"text": Loc.t("m_dev"), "do": _goto.bind("dev")})
@@ -3642,7 +3708,7 @@ func _set_map(open: bool) -> void:
 		hud.bigmap.marking = false
 	if open:                                     # (the shops' marks at once: the map's tick may not run while it is open)
 		hud.bigmap.saffron_shops = azafran.marks() if azafran != null else []
-		hud.bigmap.clothes_shops = tiendas_ropa.marks() if tiendas_ropa != null else []
+		hud.bigmap.clothes_shops = (tiendas_ropa.marks() if tiendas_ropa != null else []) + (eventos.marks() if eventos != null else [])
 	if not _coop_live_net():
 		_hold_world(open)
 	if open:
@@ -3861,6 +3927,135 @@ func _dev_trust_toggle() -> void:
 func _dev_hour() -> void:
 	set_time(fmod(clock + 3.0, 24.0))
 
+## «Ir a día y hora» (the user, 6 Dec 2026: «En modo desarrollo necesito un "ir a día" que además haga fundido a negro
+## para "no ver nada" y que pueda cargarse todo lo que se carga cuando no miras»; «Tengo que poder poner dia y hora»).
+## A weekday and an hour are picked on the developer's page "dev_dia", always forward (the same weekday at an hour
+## already gone is next week's). The screen goes black, the days go by one after another (the kebab's tables, the
+## saffron and whatever counts days see each), the clock is put at that hour, and while it is black you see nothing:
+## sees() says no to everything (dev_blind) and the camera looks up at the sky (cam_fixed), so whatever waits for you
+## to look away -- the neighbours back at their posts, the parked cars, what was knocked down, the kids in the yards --
+## is done in those DEV_GO_BLACK seconds. Some of it also waits for you to be away (the kids in the yards, the
+## neighbours' walks near you): so in the dark you are taken to the known place furthest from you (DEV_GO_FAR or more;
+## in your car if you are in one; not from indoors), and brought back after it (the user, 6 Dec 2026: «aprovechamos el
+## fundido a negro para transportar al jugador bien lejos ... y luego le traemos de vuelta antes de regresar del
+## negro»). Back home, DEV_GO_SETTLE seconds more in the dark, still unseen, so that the traffic and the people that
+## went with your going away fill the streets round you again. Then the clock at that hour again, the camera where it
+## was, and the picture back.
+const DEV_GO_BLACK := 3.0        # seconds the town goes on in the dark, you far away
+const DEV_GO_SETTLE := 2.0       # ...and back where you were, still in the dark
+const DEV_GO_FAR := 400.0        # how far away at the least
+var _dev_go_home: Array = []     # [where you stood] or [where your car was, its heading]
+var dev_blind := false           # nobody is seen (sees() is false): the dark of «Ir a día y hora»
+var dev_go_wd := 0               # the page's choice: the weekday (0 Monday)...
+var dev_go_h := 8                # ...and the hour
+var dev_going := false           # it is going on (black)
+var _dev_go_cam: Array = []
+
+func _dev_go_open() -> void:
+	dev_go_wd = weekday
+	dev_go_h = (int(floor(clock)) + 1) % 24
+	_goto("dev_dia")
+
+## how many days on that choice is (0: later today)
+func dev_go_days() -> int:
+	var d := posmod(dev_go_wd - weekday, 7)
+	if d == 0 and float(dev_go_h) <= clock:
+		d = 7
+	return d
+
+func _dev_go_step_wd(by: int) -> void:
+	dev_go_wd = posmod(dev_go_wd + by, 7)
+
+func _dev_go_step_h(by: int) -> void:
+	dev_go_h = posmod(dev_go_h + by, 24)
+
+func _dev_go_day_text() -> String:
+	var d := dev_go_days()
+	var when: String = Loc.t("dev_dia_hoy") if d == 0 else (Loc.t("dev_dia_manana") if d == 1 else Loc.t("dev_dia_en") % d)
+	return "%s · %s" % [Loc.t("wd_%d" % dev_go_wd), when]
+
+func dev_go() -> void:
+	if dev_going:
+		return
+	var days := dev_go_days()
+	var h := float(dev_go_h)
+	_close_pause()
+	if in_car != null:
+		_reset_car_idle()
+		in_car.set_speed(Vector2.ZERO)
+	dev_going = true
+	cine_lock = true
+	var tw := create_tween()
+	tw.tween_property(hud.fade, "modulate:a", 1.0, 0.6)
+	tw.tween_callback(_dev_go_dark.bind(days, h))
+	tw.tween_interval(DEV_GO_BLACK)
+	tw.tween_callback(_dev_go_return)
+	tw.tween_interval(DEV_GO_SETTLE)
+	tw.tween_callback(_dev_go_light.bind(h))
+	tw.tween_property(hud.fade, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(func(): dev_going = false)
+
+func _dev_go_dark(days: int, h: float) -> void:
+	dev_blind = true
+	_dev_go_cam = [cam_pos, cam_look]
+	cam_fixed = [cam_pos, cam_pos + Vector3(0.05, 60.0, 0.0)]      # (straight up: nothing of the town in the picture)
+	cam_look = cam_fixed[1]
+	for _d in range(days):
+		weekday = (weekday + 1) % 7
+		day_n += 1
+		if kebab != null:
+			kebab.seat_day(day_n)
+	set_time(h)
+	police.reset()
+	if props != null:
+		props.mend(false)                        # (what was knocked down on an earlier day: up again, unseen)
+	hud.obj_tag.text = _tag()
+	_dev_go_home = []
+	var far := _dev_go_far()
+	if far != Vector2.INF:
+		if in_car != null:
+			_dev_go_home = [in_car.p, in_car.h]
+			in_car.set_speed(Vector2.ZERO)
+			in_car.place(far, in_car.h)
+		else:
+			_dev_go_home = [player.p]
+			player.p = far
+			player.sync()
+
+## the known place furthest from you, on its pavement (Vector2.INF: none DEV_GO_FAR off, or you are indoors)
+func _dev_go_far() -> Vector2:
+	if indoors:
+		return Vector2.INF
+	var here: Vector2 = in_car.p if in_car != null else player.p
+	var best := Vector2.INF
+	var bd := DEV_GO_FAR
+	for k in places:
+		var q = (places[k] as Dictionary).get("p")
+		if q is Vector2 and (q as Vector2).distance_to(here) > bd:
+			bd = (q as Vector2).distance_to(here)
+			best = q
+	return best if best == Vector2.INF else _pavement(best)
+
+## back where you were, still in the dark
+func _dev_go_return() -> void:
+	if _dev_go_home.size() == 2 and in_car != null:
+		in_car.set_speed(Vector2.ZERO)
+		in_car.place(_dev_go_home[0], _dev_go_home[1])
+	elif _dev_go_home.size() == 1:
+		player.p = _dev_go_home[0]
+		player.sync()
+	_dev_go_home = []
+
+func _dev_go_light(h: float) -> void:
+	set_time(h)                                  # (on the hour, as asked)
+	cam_fixed = null
+	if _dev_go_cam.size() == 2:
+		cam_pos = _dev_go_cam[0]
+		cam_look = _dev_go_cam[1]
+	dev_blind = false
+	cine_lock = false
+	hud.obj_tag.text = _tag()
+
 ## straight to the start of a mission of the story (from the developer's page)
 func _dev_jump(first: int) -> void:
 	_close_pause()
@@ -3870,7 +4065,7 @@ func _dev_jump(first: int) -> void:
 ## The developer's page lists every mission, not only the story's: [section, [[id, title key], ...]]
 const DEV_OTHERS := [
 	["dev_sec_side", [["menu", "josefa_menu_title"], ["luis", "luis_title"], ["jueves", "ham_title"], ["chiki", "chiki_title"],
-		["recress", "rec_title"], ["ajedrez", "aj_title"], ["tomasa", "tomasa_title"], ["pili", "pili_title"], ["javi", "reg_javi"]]],
+		["recress", "rec_title"], ["ajedrez", "aj_title"], ["tomasa", "tomasa_title"], ["pili", "pili_title"], ["javi", "reg_javi"], ["bragas", "bragas_title"], ["recao", "recao_title"]]],
 	["dev_sec_after", [["vizum", "reg_vizum"], ["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
 	["dev_sec_bg", [["casa", "casa_title"], ["obras", "dev_obras"], ["azafran", "log_saffron_title"], ["cacas", "reg_cacas"]]],      # (every entry of the register has its jump: data/misiones.json "dev", tools/misiones.py checks it)
 	["dev_sec_jobs", [["faenas", "n_faenas"], ["pedido", "faena_title_pedido"]]],
@@ -3964,6 +4159,30 @@ func _dev_side(id: String) -> void:
 			folk.meet("javi")
 			who = "javi"
 			hour = 13.0
+		"bragas":                                # (Josefa's Vizum long had, Koke's call heard: a Tuesday at nine with El Mercao' selling, and she rings; bragas.gd)
+			for k in ["bragas", "bragas_pagado", "bragas_dia", "bragas_done"]:
+				stats.erase(k)
+			stats["menu_done"] = true
+			stats["vizum"] = int(day_n)
+			stats["vizum_h"] = 0.0
+			stats["koke"] = int(day_n)
+			folk.meet("koke")
+			who = "josefa"
+			hour = 9.0
+		"recao":                                # (Josefa's knickers done last week: a Tuesday at nine with El Mercao' selling, and a neighbour rings; recao.gd)
+			for k in ["recao", "recao_quien", "recao_cosa", "recao_elegido", "recao_dia", "recao_hasta", "recao_hecho", "recao_bronca", "recao_bronca_cosa"]:
+				stats.erase(k)
+			stats["menu_done"] = true
+			stats["vizum"] = int(day_n)
+			stats["vizum_h"] = 0.0
+			stats["koke"] = int(day_n)
+			folk.meet("koke")
+			folk.meet("josefa")
+			stats["bragas"] = "done"
+			stats["bragas_pagado"] = true
+			stats["bragas_done"] = int(day_n) - 7
+			who = "josefa"
+			hour = 9.0
 		"azafran":                               # (beside the nearest saffron of the streets)
 			pass
 		"cacas":                                 # (El Ecoletas's masks done and his bags given: the day's dog muck out)
@@ -4278,6 +4497,7 @@ func _drop_car() -> void:
 	hud.speed_slot.visible = false
 
 func _quit_app() -> void:
+	Settings.boot_mark(false)
 	_hold_world(false)
 	get_tree().quit()
 
@@ -5077,6 +5297,8 @@ func start_game(from_step := 0) -> void:
 	hud.play_ui.visible = not hud_hidden
 	hud.fade.modulate.a = 0.0
 	phase = "play"
+	if anuncios != null:
+		anuncios.daily()                         # (the ad-free version: its euros of the day, the first game played each day)
 	indoors = false
 	firmas = null
 	_protest_over = from_step > _idx("alberto_back")
@@ -5086,6 +5308,8 @@ func start_game(from_step := 0) -> void:
 		elif from_step <= _idx("alberto_back") and not chavisca and bridge.auto:
 			bridge.set_works(true)
 	bridge.close_off(not stats.has("puente") and not chavisca)    # (fenced off until you unlock it; open in the Modo Chavisca)
+	if eventos != null:
+		eventos.begin()                          # (the Events as this hour has them: the Tuesday market up or not)
 	if fiesta != null:
 		fiesta.begin()                           # (the Sala Cavernas: restored if this game paid for it, and always in the Modo Chavisca)
 	if arreglos != null:
@@ -5787,6 +6011,7 @@ func _col_off() -> bool:
 	return _sc() < 0 or Creator.not_used(look_sel, _sc())
 
 const GLASSES := 12              # the creator's option for glasses (Creator.OPTIONS "glasses"): the opticians' (fatima.gd)
+const EARRINGS := 13             # ...and for earrings: Kiko el Tatus's (kiko.gd)
 
 ## the garments a shop has: every one the creator offers (the peña's T-shirt only at home; no going barefoot)
 func ropa_for_sale() -> Array:
@@ -5806,7 +6031,9 @@ func open_shop_ropa(spot: Vector2, face: float, side: Vector2, price: int, who, 
 		"opt": int(kind.get("opt", ROPA)), "col": int(kind.get("col", ROPA_COLOUR)), "title": String(kind.get("title", "arm_shop_title")),
 		"poor": String(kind.get("poor", "maxi_poor")), "bought_line": String(kind.get("bought", "maxi_bought")),
 		"have": String(kind.get("have", "arm_have")), "have_btn": String(kind.get("have_btn", "arm_have_btn")), "skip": kind.get("skip", []),
-		"free": kind.get("free")}      # (a first one given: {stat, then, line}; Fátima's first pair)
+		"bye": String(kind.get("bye", "maxi_bye")),      # (the keeper's goodbye as you leave: each shop its own)
+		"free": kind.get("free"),      # (a first one given: {stat, then, line}; Fátima's first pair)
+		"tatu": bool(kind.get("tatu", false)), "wear": bool(kind.get("wear", false))}      # (a tattoo: on you, not in the wardrobe; worn out of the shop: kiko.gd)
 	_armario_back = phase if phase != "talking" else "play"
 	phase = "armario"
 	_armario_was = look_sel.duplicate()
@@ -5824,6 +6051,8 @@ func open_shop_ropa(spot: Vector2, face: float, side: Vector2, price: int, who, 
 ## is this garment yours, in the colour you have on now? (the user, 23 Nov 2026: "así solo compras la del color que
 ## quieres": you buy it in that colour, and the colour goes into your wardrobe with it)
 func _shop_owns(g: int) -> bool:
+	if shop_ropa != null and bool(shop_ropa.get("tatu", false)):      # (a tattoo: the one you have on)
+		return g == int(_armario_was[_so()])
 	var own: Dictionary = armario_owned()
 	var sel := look_sel.duplicate()
 	sel[_so()] = g
@@ -5906,7 +6135,7 @@ func _draw_ropa_icons() -> void:
 	for b in range(0, todo.size(), batch):
 		var vps: Array = []
 		for t in todo.slice(b, b + batch):
-			var vp: SubViewport = RopaIcon.viewport(t[2], Vector2i(224, 224), _so() != ROPA and _so() != GLASSES, _so() == GLASSES)      # (shoes: your feet; glasses: your face)
+			var vp: SubViewport = RopaIcon.viewport(t[2], Vector2i(224, 224), not (_so() in [ROPA, GLASSES, EARRINGS, Creator.TATU_CARA, Creator.TATU_MANOS, Creator.PIERCING]), _so() in [GLASSES, EARRINGS, Creator.TATU_CARA, Creator.PIERCING])      # (shoes: your feet; glasses, earrings, a face tattoo: your face; the hands: the waist)
 			add_child(vp)
 			vps.append([vp, t])
 		for k in range(4):
@@ -5941,6 +6170,18 @@ func _shop_buy() -> void:
 		return
 	money -= price
 	_refresh_counts()
+	if bool(shop_ropa.get("tatu", false)):       # (a tattoo: on you from now on, not in the wardrobe: Kiko el Tatus, kiko.gd)
+		_armario_was[_so()] = sel
+		stats["tatuajes"] = int(stats.get("tatuajes", 0)) + 1
+		shop_ropa["bought"] = int(shop_ropa["bought"]) + 1
+		Sfx.jingle([659, 784, 988], 0.07)
+		hud.toast(Loc.t("t_tatu_hecho") % String(Loc.t("c_values")[_so()][sel]), 3.5)
+		if who != null and is_instance_valid(who):
+			who.bark(Loc.t(String(shop_ropa["bought_line"])).pick_random(), 3.5)
+		_refresh_armario()
+		return
+	if bool(shop_ropa.get("wear", false)):       # (earrings at Kiko's: to your wardrobe, and on you out of the shop)
+		_armario_was[_so()] = sel
 	if not have.has(sel):
 		have.append(sel)
 	own[str(_so())] = have
@@ -6057,7 +6298,7 @@ func _close_armario(keep: bool) -> void:
 	if keep or (shop != null and int(shop["bought"]) > 0):
 		_save(save_si)                           # (what you have on is kept; what you bought, too)
 	if shop != null and shop["who"] != null and is_instance_valid(shop["who"]):
-		shop["who"].bark(Loc.t("maxi_bye").pick_random(), 3.5)
+		shop["who"].bark(Loc.t(String(shop.get("bye", "maxi_bye"))).pick_random(), 3.5)
 
 func _stat_lines() -> Array:
 	return ["%s:  %d" % [Loc.t("st_bumped"), bumped], "%s:  %d" % [Loc.t("st_saffron"), int(stats.get("azafran_cogido", saffron))], "%s:  %d" % [Loc.t("st_retries"), retries],
@@ -6166,9 +6407,9 @@ func _agenda_page(id: String) -> Dictionary:
 
 # ---------- the Agenda (comunidad.gd; "la Comunidad" until the user renamed it, 30 Nov 2026): a key item Tía Paca gives
 # you, in the notebook: Vecinos, Ubicaciones, Colección, Radio, Miscelánea ----------
-const AGENDA := ["com_folk", "com_places", "log_gacha", "log_radio", "com_misc"]
+const AGENDA := ["com_folk", "com_places", "log_gacha", "log_radio", "com_eventos", "com_misc"]
 const COMUNIDAD := AGENDA
-const AGENDA_TABS := [Color("3b5fa8"), Color("d9643a"), Color("c94f7c"), Color("8a4fb8"), Color("5aa84f")]
+const AGENDA_TABS := [Color("3b5fa8"), Color("d9643a"), Color("c94f7c"), Color("8a4fb8"), Color("d1a531"), Color("5aa84f")]
 
 ## the Agenda, from the bag (inventario.gd, "Usar"): the pause menu on its first page
 func open_agenda() -> void:
@@ -6213,6 +6454,12 @@ func _comunidad_page(id: String) -> Dictionary:
 				items.append({"text": st["name"], "logo": st["logo"], "sub": st["about"], "plain": true, "on": Ambience.station == k + 1, "on_text": Loc.t("log_radio_on"),
 					"songs": "  ·  ".join(tunes) if not tunes.is_empty() else Loc.t("log_radio_none")})
 			items.append(_plain(Loc.t("log_radio_how") % Controls.glyph("radio"), 12))
+		"com_eventos":                               # the Events: when each comes round, where, and whether it is on now (eventos.gd)
+			items.append(_plain(Loc.t("com_eventos_how"), 15))
+			for row in (eventos.agenda() if eventos != null else []):
+				var mark: String = {"now": "ev_ahora", "today": "ev_hoy"}.get(String(row["state"]), "")
+				items.append({"card": true, "text": String(row["name"]) + ("  ·  " + Loc.t(mark) if mark != "" else ""), "locked": false, "pic": false,
+					"lines": row["lines"], "left": turn_l, "right": turn_r})
 		"com_misc":                                  # the counters
 			var pairs: Array = []
 			for c in comunidad.counters():
@@ -6450,6 +6697,8 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	if trabajos != null and trabajos.hand_over(n):    # (an order of Henry's or Javi's, for them: before anything of their own)
 		return
+	if eventos != null and not chavisca and not chat_only and (phase == "play" or phase == "free") and eventos.hand_over(n):      # (and what an event's errand sent you for: the market's recao, recao.gd)
+		return
 	if sopiss_gente != null and sopiss_gente.talk(n):     # (through the glass of the insurance office: an answer from inside)
 		return
 	if azafran != null and azafran.talk(n):          # (a saffron seller: what you have on you, sold)
@@ -6457,6 +6706,8 @@ func talk_to(n, chat_only := false) -> void:
 	player.h = face + PI
 	var s: Dictionary = steps[si] if phase == "play" and si >= 0 else {}
 	if chavisca:                                 # (the Modo Chavisca: only their talk; no errands, offers, sales, letters)
+		if _event_word(n, chat_only):                # (an event's day: their word about it first, once; eventos.gd)
+			return
 		if n.id == "vip" and not chat_only and vip != null and int(unlocked.get("box", 0)) > 0:
 			_vip_spar()                          # (but Fonsi's ring: every minigame is open here)
 			return
@@ -6504,6 +6755,8 @@ func talk_to(n, chat_only := false) -> void:
 			return
 	if n.id == "alcalde" and not chat_only and (phase == "play" or phase == "free") and ajedrez.talk(n):      # (ajedrez) after the Recress, his chess
 		return
+	if _event_word(n, chat_only):                    # (an event's day: those with a script of their own say their word about it first, once; eventos.gd)
+		return
 	if n.id in ["alberto", "alcalde", "copista", "katakumba"] and not chat_only and (phase == "play" or phase == "free") and recress.talk(n):
 		return
 	if n.id == "repartidor":
@@ -6511,9 +6764,11 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	if n.id in CartasS.CLERKS and not chat_only and (phase == "play" or phase == "free") and cartas.talk(n):      # Correa's clerks: talk, send a letter, leave
 		return
-	if n.id == "dolores" and folk.trust("dolores") >= 100 and not stats.has("dolores_delanno") and (phase == "play" or phase == "free"):
+	if n.id == "dolores" and folk.trust("dolores") >= 100 and not stats.has("dolores_delanno") and (phase == "play" or phase == "free") and not (eventos != null and eventos.guest_at("dolores")):      # (not at an event: there, only what she says of it)
 		stats["dolores_delanno"] = int(day_n)    # at a hundred of trust, once: where her surname came from (the user, 16 Nov 2026)
 		say(n.shown_name(), Loc.t("dolores_delanno"), n.voice)
+		return
+	if eventos != null and not chat_only and (phase == "play" or phase == "free") and eventos.side_talk(n):      # (an event's errand handed over: Josefa's knickers from El Mercao', bragas.gd)
 		return
 	if n.id == "josefa" and not chat_only and (phase == "play" or phase == "free") and _josefa_job(n):
 		return
@@ -6524,6 +6779,8 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	if n.id in FOOD_SELLERS and eats and not chat_only and (phase == "play" or phase == "free"):
 		_food_offer(n)
+		return
+	if eventos != null and (phase == "play" or phase == "free") and eventos.guest_talk(n, chat_only):      # (at an event, what they say there and nothing of their own street: eventos.gd)
 		return
 	if n.id == "feliciano" and feliciano != null:   # (his Thursday, how far off it is, or the convent's bell: feliciano.gd)
 		feliciano.talk(n)
@@ -6537,6 +6794,10 @@ func talk_to(n, chat_only := false) -> void:
 	if fatima != null and (phase == "play" or phase == "free") and fatima.talk(n):        # (fatima.gd: the Óptica Corsa's optician)
 		return
 	if dalia != null and (phase == "play" or phase == "free") and dalia.talk(n):          # (dalia.gd: the Óptica Calia's optician)
+		return
+	if kiko != null and (phase == "play" or phase == "free") and kiko.talk(n):            # (kiko.gd: Tatuajes Veneno's tattooist)
+		return
+	if eventos != null and (phase == "play" or phase == "free") and eventos.talk(n):      # (eventos.gd: somebody of an event, El Mercao's sellers)
 		return
 	if taquilla != null and (phase == "play" or phase == "free") and taquilla.talk(n):    # (taquilla.gd: the bus station's ticket seller)
 		return
@@ -6566,6 +6827,17 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	_chat(n, s)
 
+## On an event's day those with a script of their own, or who never go to it, say their word about it once, and then
+## what they always say: the talk starts again when it is said (eventos.gd word_of). Not in the middle of a mission.
+func _event_word(n, chat_only: bool) -> bool:
+	if eventos == null or not (phase == "play" or phase == "free") or in_mission():
+		return false
+	var word: Array = eventos.word_of(n)
+	if word.is_empty():
+		return false
+	say(n.shown_name(), word, n.voice, func(): talk_to(n, chat_only))
+	return true
+
 ## what they say when there is nothing else to it: their own lines (a step's, a mission's after it) or the common stock
 func _chat(n, s: Dictionary) -> void:
 	var who: String = generic_name(n)
@@ -6585,6 +6857,10 @@ func _chat(n, s: Dictionary) -> void:
 	if n.has_meta("protest"):
 		key = "protest_" + String(n.get_meta("protest"))
 	var said = Loc.t(key)
+	var at_event: Array = eventos.line_of(n) if eventos != null and not n.has_meta("protest") else []
+	if not at_event.is_empty():                        # (standing at an event: their word about it, every other talk; eventos.gd)
+		said = at_event
+		key = "evento"
 	if n.id == "pochi" and pochi != null and not pochi.extra.is_empty():
 		said = said + pochi.extra                      # (the user's own talks for him: pochi.OWN)
 	if key == "generic":
@@ -6595,8 +6871,14 @@ func _chat(n, s: Dictionary) -> void:
 			said = Loc.t("generic_old") + Loc.t(old_sex_key) + said + Loc.t(sex_key)
 		else:
 			said = Loc.t(sex_key) + said
+	if key == "generic" and eventos != null:
+		said = eventos.gossip(said, n)                 # (an event that is on or coming: eventos.gd)
 	if key == "generic" or key == "generic_kid":
 		said = chismes.talk(said, n)                   # (what they say about the missions you have finished: chismes.gd)
+	if said is String:                                 # (one loose line, as an event's word can be: one dialogue of one line)
+		said = [said]
+	if (said as Array).is_empty():
+		return
 	var data = Loc.speaker(said, n.voice.ends_with("_f"))      # men talk about their wives, women about their husbands
 	if data[0] is Array:      # several dialogues: cycle through them, skipping lines heard recently
 		if (key == "generic" or key == "generic_kid") and data.size() > 1:
@@ -7179,6 +7461,9 @@ func _autopilot_tick(dt: float, hands: bool) -> void:
 func _song_changed(st: Dictionary) -> void:
 	if in_car != null and not police.chasing and (phase == "play" or phase == "free"):
 		hud.radio_card(st)
+		var note: String = eventos.radio_note() if eventos != null else ""      # (an event today or tomorrow: once a day, eventos.gd)
+		if note != "":
+			hud.toast(note, 6.0)
 
 ## The horn. At a garage it is how you say "mend it": you have seen the price, and it is only charged now.
 func honk() -> void:
@@ -7780,6 +8065,8 @@ func interact() -> void:
 		sabotaje.act()
 	elif tomasa != null and tomasa.can_buy():
 		tomasa.buy()
+	elif eventos != null and eventos.can_buy():       # something an event sells on the spot (Josefa's knickers at El Mercao': bragas.gd)
+		eventos.buy()
 	elif perros != null and perros.can_buy():
 		perros.buy()
 	elif vasile != null and vasile.can_buy():          # a pack of Don Sifón at the shops (vasile.gd)
@@ -8053,6 +8340,8 @@ func _find_interaction() -> void:
 			bd = d; near_npc = n
 	if target_npc != null and target_npc.p.distance_squared_to(player.p) < 4.5 * 4.5:
 		near_npc = target_npc           # the quest giver wins ties
+	if near_npc != null and near_npc != target_npc and eventos != null:
+		near_npc = eventos.prefer(near_npc)      # (a shopper beside you at a market stall: its seller; eventos.gd prefer)
 	if near_npc != null and near_npc != target_npc:
 		# a car right beside you wins over a neighbour to talk to: with somebody close by you could not get in at all
 		# (the user, 15 November 2026). Not over the one the story wants you to talk to.
@@ -8486,6 +8775,8 @@ func _tick_game(delta: float) -> void:
 		luto.tick(dt)
 	if fiesta != null:
 		fiesta.tick(dt)
+	if eventos != null:
+		eventos.tick(dt)
 	if fondo_casa != null:
 		fondo_casa.tick(dt)
 	if trabajos != null:
@@ -8504,6 +8795,8 @@ func _tick_game(delta: float) -> void:
 		fatima.tick(dt)
 	if dalia != null:
 		dalia.tick(dt)
+	if kiko != null:
+		kiko.tick(dt)
 	if taquilla != null:
 		taquilla.tick(dt)
 	if koke != null:
@@ -8719,6 +9012,10 @@ func _tick_game(delta: float) -> void:
 	if buy_tab:
 		pr = tomasa.buy_prompt()
 		about = null
+	var buy_ev: bool = not frozen and in_car == null and not buy_tab and eventos != null and eventos.can_buy()      # (an event's thing for sale: eventos.gd)
+	if buy_ev:
+		pr = eventos.buy_prompt()
+		about = null
 	var buy_vet: bool = not frozen and in_car == null and not buy_tab and perros != null and perros.can_buy()
 	if buy_vet:
 		pr = perros.buy_prompt()
@@ -8756,6 +9053,9 @@ func _tick_game(delta: float) -> void:
 		var spot: Vector3
 		if buy_tab:
 			spot = tomasa.buy_spot()
+			under = false
+		elif buy_ev:
+			spot = eventos.buy_spot()
 			under = false
 		elif buy_vet:
 			spot = perros.buy_spot()
@@ -8816,7 +9116,7 @@ func _tick_game(delta: float) -> void:
 		mm.ramps = props.ramps.map(func(e): return e["p"])
 		mm.spray = pintadas.hinted()
 		mm.saffron_shops = azafran.marks() if azafran != null else []
-		mm.clothes_shops = tiendas_ropa.marks() if tiendas_ropa != null else []
+		mm.clothes_shops = (tiendas_ropa.marks() if tiendas_ropa != null else []) + (eventos.marks() if eventos != null else [])      # (and an event that is on: eventos.gd)
 		mm.coop_players = coop_mgr.map_marks() if (coop and coop_mgr != null) else []
 		mm.blink = int(time * 5.0) % 2 == 0
 		if map_open and map_view > 0:            # (their faces: the photos come a few at a time)
@@ -8831,9 +9131,10 @@ func _tick_game(delta: float) -> void:
 			_beat_calls = vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 		_beat_t -= dt
 		if _beat_t <= 0.0:
-			_beat_t = 5.0
-			print("latido: %.0f s, at (%.0f, %.0f), 2D items in a frame up to %d (%d draw calls), video %d MB, %d fps" % [Time.get_ticks_msec() / 1000.0, map_p.x, map_p.y,
-				_beat_max, _beat_calls, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576, Engine.get_frames_per_second()])
+			_beat_t = 1.0                        # (each second: the last line before a crash says what the screen had on it)
+			print("latido: %.0f s, at (%.0f, %.0f), 2D items in a frame up to %d (%d draw calls), video %d MB, %d fps | %s %.2f h, car %s, menu %s, standby %s, route %d, stick %d look %d" % [Time.get_ticks_msec() / 1000.0, map_p.x, map_p.y,
+				_beat_max, _beat_calls, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576, Engine.get_frames_per_second(),
+				phase, clock, in_car != null, menu.visible, _car_idle_on, MapData.route_pts.size(), Touch._stick_id, Touch._look_id])
 			_beat_max = 0
 	_doze_t -= dt
 	if _doze_t <= 0.0:
@@ -8914,6 +9215,8 @@ func _on_device() -> void:
 
 ## can the camera see this spot right now? (in frame, not too far, nothing built in the way)
 func sees(p: Vector2, reach := 240.0) -> bool:
+	if dev_blind:                                # (the dark of «Ir a día y hora»: nothing is seen)
+		return false
 	var at := MapData.at(p, 1.2)
 	if not other_cams.is_empty():                # (split screen: any cell's camera, each with its own frustum)
 		for c in other_cams:
@@ -9030,6 +9333,8 @@ func _side_drop() -> void:
 	if side["id"] == "tomasa":
 		tomasa.abort()
 		return
+	if eventos != null and eventos.side_drop(String(side["id"])):      # (an event's errand: Josefa's knickers, bragas.gd)
+		return
 	if side["id"] == "pili":
 		pili.abort()
 		return
@@ -9084,6 +9389,8 @@ func _side_show() -> void:
 		return
 	if side["id"] == "tomasa":
 		tomasa.show()
+		return
+	if eventos != null and eventos.side_show(String(side["id"])):      # (an event's errand: Josefa's knickers, bragas.gd)
 		return
 	if side["id"] == "pili":
 		pili.show()
@@ -9154,7 +9461,7 @@ func side_bump() -> void:
 	pass
 
 func _side_tick(dt: float, pp: Vector2) -> void:
-	if side["id"] == "luis" or side["id"] == "recress" or side["id"] == "tomasa" or side["id"] == "pili" or side["id"] == "trabajo" or side["id"] == "eco":
+	if side["id"] == "luis" or side["id"] == "recress" or side["id"] == "tomasa" or side["id"] == "pili" or side["id"] == "trabajo" or side["id"] == "eco" or side["id"] == "bragas" or side["id"] == "recao":
 		return
 	if side["stage"] == "bat":                   # (nothing at Henry's until you have the bat: _bat_taken)
 		return
@@ -9264,32 +9571,50 @@ func _keep_crowd_near(pp: Vector2, at_most := 1) -> int:
 			break
 	return moved
 
+## Pieces fade out far off only in Forward+: the Mobile and Compatibility renderers draw them whole up to the end of
+## their range and then not at all. So a reach of a neighbour's own (npc.gd fade_own) is kept only where it fades:
+## on a phone the market's sellers would pop off at 50 m, which the user did not want (Optimización, 7 Dec 2026).
+var fade_works: bool = RenderingServer.get_current_rendering_method() == "forward_plus"
+var apart_shoves := 0                    # (how many pairs were eased apart: the self-test's count, --npcprof)
 ## People do not walk through each other: any two standing in the same spot are eased apart (those who have a
 ## place to be, like the ones the story needs, stay put and the other steps aside).
 func _keep_apart(pp: Vector2) -> void:
-	var near: Array = []
+	# (each one is put in a square of 0.78 m and looks only in its own and the eight round it: two nearer than that are
+	# always there. It was everyone against everyone within 55 m, 2.5 ms a time with the Tuesday market at the bend at
+	# noon; Optimización, 7 Dec 2026)
+	var cells := {}
 	for n in npcs:
-		if n.visible and not n.away and (n.state == "idle" or n.state == "walk") and n.p.distance_squared_to(pp) < 55.0 * 55.0:
-			near.append(n)
-	for i in range(near.size()):
-		var a = near[i]
-		for k in range(i + 1, near.size()):
-			var b = near[k]
-			var gap: Vector2 = b.p - a.p
-			var d2 := gap.length_squared()
-			if d2 > 0.6084 or d2 < 0.0001:       # 0.78 m apart is enough
-				continue
-			var d := sqrt(d2)
-			var push: Vector2 = gap / d * (0.78 - d)
-			if a.still and b.still:
-				continue
-			if a.still:
-				b.shove(push)
-			elif b.still:
-				a.shove(-push)
-			else:
-				a.shove(-push * 0.5)
-				b.shove(push * 0.5)
+		if not (n.visible and not n.away and (n.state == "idle" or n.state == "walk") and n.p.distance_squared_to(pp) < 55.0 * 55.0):
+			continue
+		var c: int = floori(n.p.x / 0.78) * 8192 + floori(n.p.y / 0.78)      # (far off two squares may share a number: that only brings one more to look at, never one less)
+		for dc in [-8193, -8192, -8191, -1, 0, 1, 8191, 8192, 8193]:
+			var round_c = cells.get(c + dc)
+			if round_c != null:
+				for a in round_c:
+					_part(a, n)
+		var own = cells.get(c)
+		if own == null:
+			cells[c] = [n]
+		else:
+			own.append(n)
+
+func _part(a, b) -> void:
+	if a.still and b.still:
+		return
+	var gap: Vector2 = b.p - a.p
+	var d2 := gap.length_squared()
+	if d2 > 0.6084 or d2 < 0.0001:       # 0.78 m apart is enough
+		return
+	var d := sqrt(d2)
+	var push: Vector2 = gap / d * (0.78 - d)
+	apart_shoves += 1
+	if a.still:
+		b.shove(push)
+	elif b.still:
+		a.shove(-push)
+	else:
+		a.shove(-push * 0.5)
+		b.shove(push * 0.5)
 
 ## The other players on this screen (local split-screen, players 2..4) and the cameras of every cell: refreshed once a
 ## tick, empty when you play alone, so it costs nothing then. The town was alive only round player 1 -- neighbours hidden
@@ -9388,11 +9713,12 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		if pinned:                               # (in the scene's picture: drawn, every frame, arms and legs too)
 			scene_cast += 1
 		n.far_skip = lean_npcs and not pinned and d2 > npc_far_d2 and n.state != "fly" and n.state != "down"
-		var cap: float = 0.0 if pinned else fade_at      # (fading in far off, not popping on: chara.gd fade_far)
+		var own: float = n.fade_own if fade_works else 0.0      # (a reach of its own: the market's sellers, npc.gd)
+		var cap: float = 0.0 if pinned else (own if own > 0.0 else fade_at)      # (fading in far off, not popping on: chara.gd fade_far)
 		if n.fade_cap != cap:
 			n.fade_far(cap)
 		smooth(n, pinned or d2 < SMOOTH_NPC * SMOOTH_NPC)
-		if d2 > npc_hide_d2 and n.state != "fly" and not pinned:
+		if (d2 > npc_hide_d2 or (own > 0.0 and d2 > own * own)) and n.state != "fly" and not pinned:
 			if n.visible:
 				n.visible = false
 			continue

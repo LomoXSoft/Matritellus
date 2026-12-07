@@ -403,6 +403,8 @@ func _carteles() -> void:
 			l1.double_sided = false
 			Pancarta.apunta(l0, 0)
 			Pancarta.apunta(l1, 1)
+			Pancarta.oculta(_material("flor") as BaseMaterial3D, self)        # (Tuesdays the market's fruit in the saffron's place)
+			Pancarta.frutas(self, _xf * Transform3D(Basis(), Vector3(cx, fy + fs / 2.0, 0.026)), minf(pw - 0.12, fs * 1.8))
 			words = [l0, l1]
 		else:
 			quad(Vector3(x0, y0, 0.012), Vector3(x1, y0, 0.012), Vector3(x1, y1, 0.012), Vector3(x0, y1, 0.012), "roto", Vector3(0, 0, 1), uv)

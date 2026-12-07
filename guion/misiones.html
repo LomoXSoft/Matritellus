@@ -244,6 +244,27 @@ code { font-family: var(--mono); font-size: 13px; }
       <li>Te pide que te eches uno con ella. Digas sí o no, te lo fumas: la cámara sube al cielo y pasan 6 horas. Luego te da tres.</li></ol>
       <div class="chips"><a class="chip" href="#pitillos">Abre: pitillos en los chinos, 3 por 6 €</a></div>
     </article>
+    <article class="card sec" id="m-bragas">
+      <span class="tag">Encargo · evento El Mercao'</span>
+      <h3>Las bragas de la Josefa</h3>
+      <dl><dt>La da</dt><dd><span class="p">La Josefa</span>, por teléfono</dd>
+      <dt>Cuándo</dt><dd>Un martes de 8 a 12, con El Mercao' vendiendo en el <span class="l">recinto ferial</span>, a partir de 2 h después de su Vizum. Si el mercao recoge antes de que las compres, te vuelve a llamar el martes siguiente</dd>
+      <dt>Premio</dt><dd>3 P.C. y +10 de confianza</dd></dl>
+      <ol><li>Te llama y te hace un Vizum de 1 €.</li>
+      <li>Ve al puesto de las bragas del Mercao': delante gira el objeto <span class="o">Bragas de vieja</span>. Cómpralas (1 €).</li>
+      <li>Llévaselas a <span class="p">la Josefa</span>. Te cuenta que todos los martes hay mercao en el recinto ferial y que nunca sabes lo que puedes encontrarte.</li></ol>
+      <div class="chips"><a class="chip" href="#m-recao">Abre: El recao del martes</a></div>
+    </article>
+    <article class="card sec" id="m-recao">
+      <span class="tag">Encargo · evento El Mercao' · se repite</span>
+      <h3>El recao del martes</h3>
+      <dl><dt>La da</dt><dd>Un vecino de la Agenda de los que conoces por nombre, por teléfono (cada semana uno distinto, cada cual con su manera de hablar)</dd>
+      <dt>Cuándo</dt><dd>Todos los martes de 9 a 13, con El Mercao' vendiendo, desde el martes siguiente al de las bragas. Tienes hasta el miércoles por la noche</dd>
+      <dt>Premio</dt><dd>3 P.C. y +10 de confianza. Si llega el jueves sin entregarlo: −5 de confianza y una llamada de enfado</dd></dl>
+      <ol><li>Te llama, te pide una cosa del mercao y te hace un Vizum por lo que vale (de 2 a 20 €).</li>
+      <li>Habla con el vendedor del puesto de ese género: «Comprar (N €)». La cosa va a la mochila, con los objetos que se pueden tirar.</li>
+      <li>Llévasela al vecino antes del jueves. Ese martes no va al mercao hasta que la tiene.</li></ol>
+    </article>
     <article class="card sec" id="m-pili">
       <span class="tag">Secundaria · tras la herencia</span>
       <h3>Los bacaladitos de la Pili</h3>
@@ -383,6 +404,8 @@ code { font-family: var(--mono); font-size: 13px; }
       'ajm([' + L('Ajedrez humano', 'minijuego, 4 niveles') + ']):::mini',
       'tomasa[' + L('Un paquete pa la Tomasa', 'Tomasa Malvora') + ']:::sec',
       'pili[' + L('Los bacaladitos de la Pili', 'La Pili') + ']:::sec',
+      'bragas[' + L('Las bragas de la Josefa', 'Josefa · un martes de mercao') + ']:::sec',
+      'recao[' + L('El recao del martes', 'un vecino conocido · cada martes') + ']:::sec',
       'casa[' + L('La herencia de la Eufrasia', 'Paca · «Hacienda somos todos»') + ']:::fondo',
       'obras[' + L('Obras de la casa', 'Edmundo Monedero · de fondo') + ']:::fondo',
       'faenas([' + L('Trabajos', 'El de las faenas, en la plaza') + ']):::des',
@@ -424,6 +447,8 @@ code { font-family: var(--mono); font-size: 13px; }
       'faenas -.->|"el dinero"| casa',
       'casa ==>|"la charla del curro; a 60 m de la Paca te llama la Josefa"| vizum',
       'vizum ==>|"1 h después te llama Koke"| koke',
+      'vizum -.->|"un martes de mercao, de 8 a 12"| bragas',
+      'bragas -.->|"desde el martes siguiente, de 9 a 13"| recao',
       'koke --> kokasmg',
       'koke -->|"Koke te llama"| cuartos',
       'kokasmg -.->|"el dinero"| casa',
@@ -442,7 +467,7 @@ code { font-family: var(--mono); font-size: 13px; }
     ].join('\n');
   }
   var CARD = { aceite: 'm-aceite', velatorio: 'm-velatorio', noche: 'm-noche', movil: 'm-movil', puente: 'm-puente', vizum: 'm-vizum',
-    menu: 'm-menu', luis: 'm-luis', jueves: 'm-jueves', chiki: 'm-chiki', recress: 'm-recress', ajedrez: 'm-ajedrez', tomasa: 'm-tomasa', pili: 'm-pili', casa: 'm-casa', obras: 'm-casa', faenas: 'm-faenas', koke: 'm-koke', kokasmg: 'mini', xandro: 'm-xandro', carreras: 'm-xandro', eco: 'm-eco', cacas: 'm-eco', cuartos: 'm-cuartos', pedidos: 'm-pedidos', javi: 'm-javi',
+    menu: 'm-menu', luis: 'm-luis', jueves: 'm-jueves', chiki: 'm-chiki', recress: 'm-recress', ajedrez: 'm-ajedrez', tomasa: 'm-tomasa', pili: 'm-pili', bragas: 'm-bragas', recao: 'm-recao', casa: 'm-casa', obras: 'm-casa', faenas: 'm-faenas', koke: 'm-koke', kokasmg: 'mini', xandro: 'm-xandro', carreras: 'm-xandro', eco: 'm-eco', cacas: 'm-eco', cuartos: 'm-cuartos', pedidos: 'm-pedidos', javi: 'm-javi',
     box: 'mini', jamon: 'mini', tokken: 'mini', rally: 'mini', hit: 'mini', ajm: 'mini', sala: 'mini', inf: 'm-menu', rest: 'm-luis', pc: 'm-puente' };
   function go(id) {
     var el = document.getElementById(id);

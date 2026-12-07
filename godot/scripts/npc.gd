@@ -21,6 +21,10 @@ var vy := 0.0
 var vel := Vector2.ZERO
 var spin := 0.0
 var home := Vector2.ZERO
+## (> 0) its own reach, instead of the town's: whole up to 20 m short of it, fading over those 20 m (chara.gd fade_far),
+## hidden and not ticked past it (game.gd _update_npcs). The Tuesday market's sellers, 70 (mercao.gd; Optimización and
+## Eventos, 7 Dec 2026, the user: «déjalo en 50 metros, no me gustaría que los vendedores hiciesen pop»)
+var fade_own := 0.0
 var tgt := Vector2.ZERO
 var still := false           # mission people stay put
 var walker := false          # strolls the pavements instead of pottering about one spot

@@ -146,7 +146,7 @@ func team_name(t: int) -> String:
 
 func xs(x: float) -> String:
 	var s := "x%.2f" % x
-	return s.replace(".", ",") if Loc.lang == "es" else s
+	return s.replace(".", ",") if Loc.comma() else s
 
 static func eur(v: int) -> String:
 	var s := str(absi(v))

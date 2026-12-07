@@ -262,8 +262,9 @@ func _gate(z: Dictionary, side: String, p: Vector2, out: Vector2, words: String)
 	low.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dia.add_child(low)
 	root.add_child(dia)
-	var body := StaticBody3D.new()                           # the posts, and the curtain as a wall
+	var body := StaticBody3D.new()                           # the posts, and the curtain as a wall (only while you may not cross: _tick_cross)
 	root.add_child(body)
+	var wall: CollisionShape3D = null
 	for b in [[Vector3(-POST, TALL / 2.0, 0.0), Vector3(0.7, TALL + 1.0, 0.7)], [Vector3(POST, TALL / 2.0, 0.0), Vector3(0.7, TALL + 1.0, 0.7)],
 			[Vector3(0.0, TALL / 2.0, 0.0), Vector3(POST * 2.0, TALL + 1.0, 0.3)]]:
 		var cs := CollisionShape3D.new()
@@ -272,7 +273,8 @@ func _gate(z: Dictionary, side: String, p: Vector2, out: Vector2, words: String)
 		cs.shape = bs
 		cs.position = b[0]
 		body.add_child(cs)
-	return {"zone": z, "side": side, "p": p, "out": out, "node": root}
+		wall = cs
+	return {"zone": z, "side": side, "p": p, "out": out, "node": root, "wall": wall, "was": 0.0}
 
 ## The road on from the map's end to the far end of the zone: drawn over the plain (it is the same road), with its
 ## white edge lines. Only to look at between the gates (there is no getting on to it); in the zone it is the road.
@@ -612,6 +614,7 @@ func tick(dt: float) -> void:
 	if G == null or G.player == null:
 		return
 	_tick_wind(dt)
+	_tick_cross()
 	var pp: Vector2 = G.player.p
 	var car = G.in_car
 	for g in gates:
@@ -674,7 +677,40 @@ func _tick_wind(dt: float) -> void:
 			_wind.pitch_scale = randf_range(0.85, 1.1)
 			_wind.play()
 
-## the gate you are before, for the button (null if none, or not now)
+## The user, 6 Dec 2026: «Si vas conduciendo a toda velocidad en dirección al cementerio puedes estropear el coche al
+## estamparte con la puerta. Propongo quitarle la física y hacer que cruzarla te lleve directamente al cementerio (lo
+## mismo en dirección contraria)». The curtain is solid only while you may not cross (the police after you, a run
+## against the clock...: _blocked, or a talk, a scene, the menu); else going through it, on foot or at full speed in
+## a car, takes you through to the other gate, the car keeping its speed. The button still works, stopped before it.
+func _can_cross() -> bool:
+	if G._door_cool > 0.0 or not (G.phase == "play" or G.phase == "free") or G.dlg != null or G.cine_lock or G.menu.visible or G.indoors:
+		return false
+	return _blocked() == ""
+
+func _tick_cross() -> void:
+	var pp: Vector2 = G.player.p
+	var open := false
+	var asked := false
+	for g in gates:
+		var rel: Vector2 = pp - (g["p"] as Vector2)
+		var ahead: float = -rel.dot(g["out"])               # > 0 before it, on the side you come from; < 0 past it
+		var across: float = absf(rel.dot(Vector2(-(g["out"] as Vector2).y, (g["out"] as Vector2).x)))
+		var was: float = g["was"]
+		g["was"] = ahead
+		if rel.length() > 60.0:
+			if g["wall"] != null and (g["wall"] as CollisionShape3D).disabled:
+				(g["wall"] as CollisionShape3D).disabled = false
+			continue
+		if not asked:
+			open = _can_cross()
+			asked = true
+		if g["wall"] != null and (g["wall"] as CollisionShape3D).disabled != open:
+			(g["wall"] as CollisionShape3D).disabled = open           # (open: no wall)
+		if open and was > 0.0 and ahead <= 0.0 and was < 6.0 and across < POST - 0.3:
+			_cross(g)
+			return
+
+## the button pressed before a gate: to the other one, on foot or car and all
 func here():
 	if _here == null or G._door_cool > 0.0:
 		return null
@@ -726,6 +762,11 @@ func go() -> bool:
 	if why != "":
 		G.hud.toast(Loc.t(why), 2.4)
 		return false
+	_cross(g)
+	return true
+
+## to the other gate of a zone, on foot or car and all; a car keeps the speed it had, on along the way out
+func _cross(g: Dictionary) -> void:
 	var other: Dictionary = _other(g)
 	var away: Vector2 = -(other["out"] as Vector2)           # you come out facing away from the other gate
 	var to: Vector2 = (other["p"] as Vector2) + away * ARRIVE
@@ -735,7 +776,11 @@ func go() -> bool:
 	Sfx.jingle([880, 1175, 1568], 0.12)
 	var car = G.in_car
 	if car != null:
+		var lv: Vector3 = car.linear_velocity
+		var speed := Vector2(lv.x, lv.z).length()
 		car.place(to, h)
+		if speed > SLOW:
+			car.set_speed(Vector2(sin(h), cos(h)) * speed)
 		G.player.p = to
 		G.player.h = h
 		G.player.sync()
@@ -748,7 +793,8 @@ func go() -> bool:
 	G.cam_look = MapData.at(to, 1.6)
 	G.pull = 0.3
 	_here = null
-	return true
+	for o in gates:                                          # (where you come out you are past nothing yet)
+		o["was"] = 0.0
 
 func _other(g: Dictionary) -> Dictionary:
 	for o in gates:

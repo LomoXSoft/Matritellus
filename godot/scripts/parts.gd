@@ -218,8 +218,8 @@ static func merge_under(holder: Node3D, stop: Array = []) -> int:
 			elif c is VisualInstance3D:
 				continue
 			todo.append([c, cx])
-	if merged.size() < 2:
-		return 0
+	if merged.size() < 2 and not (merge_colours and merged.size() == 1 and (merged[0][0] as MeshInstance3D).mesh.get_surface_count() > 1):
+		return 0                                 # (one piece alone is worth it only for its colours: a shoe of three, merge_colours)
 	var t1 := Time.get_ticks_usec()
 	for m in merged:
 		_flat_add(groups, order, m[0], m[1])
@@ -289,6 +289,86 @@ static func _flat_ok(mi: MeshInstance3D) -> bool:
 			return false
 	return true
 
+## The plain colours of a figure together (the user, 7 Dec 2026: «Si, juntalas», to joining the pieces of each figure;
+## Optimización). merge_under made a surface for each material, and a neighbour's plain colours -- skin, shirt, trousers,
+## the clothes' second and third colours, shoes -- are a material each: a seller at the Tuesday market was 13 pieces and
+## 26 surfaces, 26 draw calls, and the market's 96 figures cost 60 against 83 fps at its bend. Now a plain colour
+## (Parts.mat or Chara._vc: no picture, nothing see-through, no glow of its own) goes into the corners, and all of one
+## finish share one white material that takes its colour from them, as obra.gd's places do since 5 Dec. The colour is
+## worked out as the engine did (the material's, to linear, times the corners' own if it used them) and kept in the
+## corners as sRGB, so 8 bits a channel lose nothing that shows. Hair, prints, tartan and the like keep their own.
+## --partes-sueltas: a surface for each colour, as before, to compare.
+static var merge_colours := not OS.get_cmdline_user_args().has("--partes-sueltas")
+static var _paint_of := {}              # material's id -> its finish's material, or null if it is not a plain colour
+static var _paint_fin := {}             # finish -> its material: white, the colour from the corners
+static var _baked := {}                 # [mesh, surface, colour] -> the corners' colours (shared pieces, shared colours)
+
+static func _paint_mat(m) -> Material:
+	if not (m is StandardMaterial3D):
+		return null
+	var id: int = (m as Object).get_instance_id()
+	if _paint_of.has(id):
+		return _paint_of[id]
+	var sm := m as StandardMaterial3D
+	var out: Material = null
+	if sm.albedo_color.a >= 0.999 and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and sm.next_pass == null:
+		var bits := PackedStringArray()
+		var plain := true
+		for p in sm.get_property_list():
+			if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE):
+				continue
+			var nm: String = p["name"]
+			if nm == "albedo_color" or nm == "vertex_color_use_as_albedo" or nm == "vertex_color_is_srgb" or nm.begins_with("resource_") or nm == "script":
+				continue
+			var v = sm.get(nm)
+			if v is Object:
+				plain = false                    # (a picture of some kind)
+				break
+			bits.append("%s=%s" % [nm, v])
+		if plain:
+			var fin := ";".join(bits)
+			if not _paint_fin.has(fin):
+				var fm := sm.duplicate() as StandardMaterial3D
+				fm.albedo_color = Color.WHITE
+				fm.vertex_color_use_as_albedo = true
+				fm.vertex_color_is_srgb = true
+				_paint_fin[fin] = fm
+			out = _paint_fin[fin]
+	_paint_of[id] = out
+	return out
+
+static func _baked_colours(ck: Array, col, n: int, tint: Color) -> PackedColorArray:
+	var key := [ck[0], ck[1], tint]
+	if _baked.has(key):
+		return _baked[key]
+	if _baked.size() >= 1500:
+		_baked.clear()
+	var tb := Time.get_ticks_usec()
+	probe_us["bake_miss"] = int(probe_us.get("bake_miss", 0)) + 1
+	var out := _bake_do(col, n, tint)
+	probe_us["bake"] = int(probe_us.get("bake", 0)) + Time.get_ticks_usec() - tb
+	_baked[key] = out
+	return out
+
+static func _bake_do(col, n: int, tint: Color) -> PackedColorArray:
+	var out := PackedColorArray()
+	out.resize(n)
+	var flat := tint.linear_to_srgb()
+	if col == null or (col as PackedColorArray).size() != n:
+		out.fill(flat)
+	else:
+		var white := PackedColorArray()          # (the corners all white, as most pieces' are: filled natively)
+		white.resize(n)
+		white.fill(Color.WHITE)
+		if col == white:
+			out.fill(flat)
+		else:
+			var cs: PackedColorArray = col
+			for i in range(n):
+				var c: Color = cs[i]
+				out[i] = Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a).linear_to_srgb()
+	return out
+
 static func _flat_mat(mi: MeshInstance3D, s: int) -> Material:
 	if mi.material_override != null:
 		return mi.material_override
@@ -303,6 +383,21 @@ static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: 
 	var flip := xf.basis.determinant() < 0.0
 	for s in range(mi.mesh.get_surface_count()):
 		var mat := _flat_mat(mi, s)
+		var tint := Color.WHITE                  # (a plain colour put into the corners: its finish's one material instead)
+		var vc_in := false
+		var baked := false
+		if merge_colours:
+			var fm = _paint_mat(mat)
+			if fm != null:
+				var sm := mat as StandardMaterial3D
+				tint = sm.albedo_color.srgb_to_linear()
+				vc_in = sm.vertex_color_use_as_albedo
+				if vc_in and sm.vertex_color_is_srgb:
+					vc_in = false                    # (none of the figures' are; kept apart below if one ever is)
+					fm = null
+				if fm != null:
+					mat = fm
+					baked = true
 		var key := [mat] + how                   # (drawn the same way: a shadow or none, as far off)
 		if not groups.has(key):
 			groups[key] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array(), false, false]
@@ -347,7 +442,10 @@ static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: 
 			gr[5] = true
 		else:
 			pu.resize(base + n)
-		if col != null and (col as PackedColorArray).size() == n:
+		if baked:
+			pc.append_array(_baked_colours(ck, col if vc_in else null, n, tint))
+			gr[6] = true
+		elif col != null and (col as PackedColorArray).size() == n:
 			pc.append_array(col)
 			gr[6] = true
 		else:
@@ -361,18 +459,22 @@ static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: 
 		else:
 			ix = idx
 		var at: int = pi.size()
-		pi.append_array(ix)
 		var m: int = ix.size() - ix.size() % 3
 		if flip:
+			pi.resize(at + m)
 			for i in range(0, m, 3):
 				pi[at + i] = base + ix[i]
 				pi[at + i + 1] = base + ix[i + 2]
 				pi[at + i + 2] = base + ix[i + 1]
 		elif base > 0:
-			for i in range(m):
-				pi[at + i] += base
-		if m < ix.size():
-			pi.resize(at + m)
+			if m < ix.size():
+				ix = ix.slice(0, m)
+			for v in ix:                         # (straight down the source, each one appended moved on: the quickest way GDScript has)
+				pi.append(v + base)
+		else:
+			pi.append_array(ix)
+			if m < ix.size():
+				pi.resize(at + m)
 		gr[0] = pv
 		gr[1] = pn
 		gr[2] = pu

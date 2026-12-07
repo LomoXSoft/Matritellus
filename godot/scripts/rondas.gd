@@ -238,6 +238,8 @@ func tick(dt: float) -> void:
 		var want := where(who[id])
 		if want != "home" and cementerio(id):
 			want = "cementerio"
+		if _event_calls(id, who[id], want):
+			want = "evento"
 		var night: bool = float(G.clock) >= NIGHT_FROM or float(G.clock) < NIGHT_TO
 		if want == "home" and who[id] != "kid" and (id in BARRIO or night) and G.paseos.on and G.paseos.hours():
 			want = "barrio"                      # (by day: about their own street, not stood at the door)
@@ -280,12 +282,27 @@ func tick(dt: float) -> void:
 ## (fiesta.gd; the user, 25 Nov 2026: "y únicos, con la misma posibilidad que los demás locales según NPC"): one more
 ## place among them, no likelier than any other.
 func _spots(kind: String) -> Array:
+	if kind == "evento":
+		return G.eventos.unique_spots() if G.get("eventos") != null and G.eventos != null else []
 	var out: Array = zones.get(kind, [])
 	if kind == "pub" and G.get("fiesta") != null and G.fiesta != null:
 		var hall: Array = G.fiesta.unique_spots()
 		if not hall.is_empty():
 			out = out + [hall.pick_random()]
 	return out
+
+## An event in full swing calls whoever is free (eventos.gd; the user, 6 Dec 2026: "todos los NPCs únicos que no tengan
+## que estar en otra posición (trabajando, misiones), estarán participando en el Evento"). Missions come first as ever
+## (wanted()); and not the child at school or in bed, nor those whose "home" is their post in its hours (the mayor's
+## office, the church, the mill, the tanatorio: those not in BARRIO, by day).
+func _event_calls(id: String, kind: String, want: String) -> bool:
+	if G.get("eventos") == null or G.eventos == null:
+		return false
+	if want == "home":
+		var night: bool = float(G.clock) >= NIGHT_FROM or float(G.clock) < NIGHT_TO
+		if kind == "kid" or not (id in BARRIO or night):
+			return false
+	return G.eventos.calls(id)
 
 ## at the party hall, and its night is over: off they go
 func _party_over(now: Dictionary) -> bool:

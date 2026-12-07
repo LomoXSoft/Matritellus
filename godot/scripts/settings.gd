@@ -22,6 +22,14 @@ var steps_flag := 0                              # (--pasos=N) and the most of t
 ## pantalla partida lógica a 30Hz"). --fisica=N still wins.
 var split_30 := false
 var intro_seen := false                          # so going back to the main menu does not replay the studio logo
+## Safe start (the user, 7 Dec 2026, after two players on Windows saw the game close as its loading ended: "Hago el
+## arranque seguro y lo de la gráfica integrada"): a mark is left in user:// while the town is built and first drawn
+## (game.gd), and taken away once the title has been up a while or the window is closed. Still there at the next
+## start: that one died on the way, so this one starts in Muy baja and says so (game.gd _after_intro). And while nobody
+## has chosen, a graphics chip built into the processor starts in Baja, as a phone does.
+const BOOT_MARK := "user://arranque_en_curso.txt"
+var safe_boot := false                           # (this start was put in Muy baja because the last one died)
+var boot_test := ""                              # (the self-test's own mark, so the real one is never touched)
 var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8, "music": 7, "sfx": 8, "lang": "es", "keys": {},
 	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1,
 	"dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "filtro": 0, "dev": false,
@@ -103,6 +111,35 @@ func step_preset(by: int) -> void:
 	apply()
 	save()
 
+## the graphics a start begins with: Muy baja if the last start died loading (`died`), Baja if nobody has chosen yet
+## and the graphics chip is the processor's own (`adapter`: RenderingDevice.DeviceType, -1 to ask); true if changed
+func first_and_safe(died: bool, nobody_chose: bool, adapter := -1) -> bool:
+	if adapter < 0:
+		adapter = RenderingServer.get_video_adapter_type()
+	var want := -1
+	if died and preset() != 0:
+		want = 0
+	elif not died and nobody_chose and not OS.has_feature("mobile") and adapter == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU and (preset() > LOW or preset() == -1):
+		want = LOW
+	if want < 0:
+		return false
+	for key in GRAPHICS:
+		data[key] = PRESETS[want][key]
+	safe_boot = died
+	return true
+
+## the safe start's mark: left while the town is built and first drawn, taken away when that went well
+func boot_mark(on: bool) -> void:
+	if testing and boot_test == "":
+		return
+	var p := boot_test if boot_test != "" else BOOT_MARK
+	if on:
+		var f := FileAccess.open(p, FileAccess.WRITE)
+		if f != null:
+			f.store_string(Time.get_datetime_string_from_system())
+	elif FileAccess.file_exists(p):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
 ## a number that goes up and down between two ends (the field of view), `by` at a time
 func nudge(key: String, by: int, lo: int, hi: int) -> void:
 	data[key] = clampi(int(data[key]) + by, lo, hi)
@@ -148,6 +185,8 @@ func _ready() -> void:
 				data["shadows"] = 2
 				if preset() != HIGH:
 					data["shadows"] = 3
+	if not testing and first_and_safe(FileAccess.file_exists(BOOT_MARK), fresh):
+		save()
 	if lite:                                    # (Muy baja, whatever was saved)
 		for key in GRAPHICS:
 			data[key] = PRESETS[0][key]

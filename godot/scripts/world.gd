@@ -122,11 +122,18 @@ const TinfSolarS = preload("res://scripts/tinf_solar.gd")
 const TinfDieciseisS = preload("res://scripts/tinf_dieciseis.gd")
 const TinfC18S = preload("res://scripts/tinf_c18.gd")
 const TinfC20S = preload("res://scripts/tinf_c20.gd")
+const TinfC22S = preload("res://scripts/tinf_c22.gd")
+const PlasticosS = preload("res://scripts/plasticos.gd")
+const HostalS = preload("res://scripts/hostal.gd")
 const TinfOpticaS = preload("res://scripts/tinf_optica.gd")
 const TinfFarmaciaS = preload("res://scripts/tinf_farmacia.gd")
 const TinfMuralS = preload("res://scripts/tinf_mural.gd")
 const VinasParqueS = preload("res://scripts/vinas_parque.gd")
 const VinX2S = preload("res://scripts/vin_x2.gd")
+const PaloMuroS = preload("res://scripts/palo_muro.gd")
+const PaloIsletaS = preload("res://scripts/palo_isleta.gd")
+const RealVallaS = preload("res://scripts/real_valla.gd")
+const RealPaloS = preload("res://scripts/real_palo.gd")
 const SalvAtrioS = preload("res://scripts/salv_atrio.gd")
 const ArcosPiedraS = preload("res://scripts/arcos_piedra.gd")
 const PancartaS = preload("res://scripts/pancarta.gd")
@@ -304,11 +311,18 @@ var tinf_solar                 # the walled plot of the Calle del Teniente Infan
 var tinf_dieciseis             # house 16 of the Calle del Teniente Infante, the long cream house with its gateway, tin_16 (tinf_dieciseis.gd)
 var tinf_c18                   # house 18 of the Calle del Teniente Infante, by the mural's plot, tinf_c18 (tinf_c18.gd)
 var tinf_c20                   # house 20 of the Calle del Teniente Infante, the long one with the black gate, tinf_c20 (tinf_c20.gd)
+var hostal                     # the old hostal of the Carretera Antigua with its chimney and porch (hostal.gd)
+var plasticos: Array = []      # «Plásticos Gaspar» of the Viñas: its house, office and nave (plasticos.gd)
+var tinf_c22                   # house 22 of the Calle del Teniente Infante, the corner with the tattoo shop, tinf_c22 (tinf_c22.gd)
 var tinf_optica
 var tinf_farmacia
 var tinf_mural                 # the walled corner of the Teniente Infante and the avenue, painted (tinf_mural.gd)
 var vinas_parque               # the playground of the Calle de las Viñas, across from the MasAhorro (vinas_parque.gd)
 var vin_x2                     # the block of flats on the corner of the Viñas and the Requejo, vin_x2 (vin_x2.gd)
+var palo_muro                  # the wall of the empty plot across the Calle del Palo from the nursery school (palo_muro.gd)
+var palo_isleta                # the traffic island painted across the Arroyuelo Medio from it (palo_isleta.gd)
+var real_valla                 # the sheet-metal fence of the empty plot on the Calle Real between real_44 and real_38 (real_valla.gd)
+var real_palo                  # the houses of the corner of the Calle Real and the Calle del Palo, west side (real_palo.gd)
 var salv_cervantes             # the corner block of the Salvador and the Cervantes, south side, cervantes_2 (salv_cervantes.gd)
 var salv_atrio                 # the brick between the Calle del Salvador and the parish church, and its three stone posts (salv_atrio.gd)
 var arcos_piedra               # the old stone building of the Calle de los Arcos, arcos_133a + arcos_133b (arcos_piedra.gd)
@@ -341,7 +355,7 @@ func build() -> void:
 ## opens, so that the window goes on answering (and showing the studio's logo) instead of freezing until it is all up.
 func build_steps() -> Array:
 	return [["bodies", _build_begin], ["ground", _ground_timed], ["buildings", _buildings], ["houses", _houses], ["trees", _trees], ["windmill", _windmill],
-		["cooperative", _build_coop], ["plaza", _build_plaza], ["church", _build_church], ["health centre", _build_salud], ["the Petril", _build_petril], ["the old bullring", _build_toros], ["the nursery school", _build_calasanz], ["the pharmacy's row", _build_farmacia], ["the hermitage of the Caridad", _build_caridad], ["the convent of Santa Ana", _build_santaana], ["the old school", _build_colegio], ["the Tricornios' barracks", _build_cuartel], ["the people's university and the stationer's", _build_comunal], ["the Plazuela del Toledano", _build_toledano], ["Kebab Deluxe", _build_kebabdeluxe], ["the Tricornios' roundabout", _build_rotonda], ["the IES Valdeacero", _build_ies], ["the MasAhorro", _build_masahorro], ["the Noche", _build_noche], ["the bank and the copy shop", _build_bancosancho], ["the Merkocarry", _build_merkocarry], ["the post office", _build_correos], ["the fairground", _build_ferial],["the supermarket", _build_mercamona], ["the pizza house", _build_todopizza], ["the kebab house of Santa Ana", _build_teledurum], ["the grocer's at the point", _build_chinos], ["the pizzeria Toti", _build_toti], ["the corner house of the Salvador", _build_salvador2], ["the Casa Grande's block", _build_cultura], ["the hermitage of San Sebastián", _build_sebastian], ["the hermitage of San Cristóbal", _build_cristobal], ["the house of Matías Pérez", _build_matias], ["the house of the Camino de Toledo", _build_ctol20], ["the hermitage of the Cristo del Prado", _build_cristoprado], ["the old people's home of the Cristo", _build_residencia], ["the park of the Paseo del Cristo", _build_paseo], ["the Silo del Tío Anaranjao", _build_silo], ["the house you inherit", _build_casa_fuera], ["the oil mill", _build_almazara], ["the roast chicken shop", _build_asador], ["the Cafetería Rize", _build_rize], ["the dance hall of the old road", _build_cuevas], ["the Travesía del Clavel", _build_travesia], ["Seguros Sopiss", _build_sopiss], ["the dental clinic", _build_clinica], ["the white house of Santa Ana", _build_stana2], ["the house with the bay window", _build_mirador], ["the house north of the Salvador", _build_beige], ["the shop MaxiPrecio", _build_maxiprecio], ["the shop Tetoqa", _build_tetoqa], ["the shop Pisacastaña", _build_pisacastana], ["the optician Óptica Corsa", _build_optica], ["the signs at the north entrance", _build_entrada], ["the roundabout at the north entrance", _build_rotonda_norte], ["the cemetery", _build_cementerio], ["the Plaza de Jesús Requejo", _build_requejo], ["the crossroads' traffic lights", _build_cruce], ["the Colegio Público", _build_colegiopub], ["the Taller Lápiz and Dulces San Paquito", _build_lapiz], ["the Burger Pizzería Miguel Ángel", _build_miguelangel], ["the Vivero de Empresas", _build_vivero], ["the Polideportivo Municipal", _build_polideportivo], ["the football ground", _build_camponuevo], ["the bus station", _build_estacion], ["the veterinary clinic", _build_veterinario], ["the park behind the bus station", _build_estacion_parque], ["the bus station's roundabout", _build_rotonda_estacion], ["the pizzeria Los Sorpasso", _build_sorpasso], ["the water tower", _build_torre_agua], ["the bank's corner of the Calle Real", _build_real_banco], ["the way into the Calle Real", _build_real_entrada], ["the beer hall La Antigua Joya", _build_real_joya], ["the sweet shop's house of the Calle Real", _build_real_chuches], ["the bar of the Calle Real", _build_real_bar], ["the grey house of the Calle Real", _build_real_gris], ["the brick house of the Calle Real", _build_real_paso], ["the house of the glazed bays of the Calle Real", _build_real_mirador], ["the bank's corner of the Calle Real", _build_real_esquina], ["the white corner of the Calle Real", _build_real_parroquia], ["the crossing of the Calle Real with the Salvador", _build_real_cruce], ["the brick house of the Calle Real", _build_real_ladrillo], ["the drugstore Garra of the Calle Real", _build_real_garra], ["the tall house of the Calle Real", _build_real_porton], ["the corner house of the Calle Real with the Palma", _build_real_palma], ["the tobacconist's of the Calle de la Palma", _build_palma_estanco], ["the old ochre house of the Calle Real", _build_real_ocre], ["the brick house with the porch of the Calle Real", _build_real_grados], ["the long block of the Calle Real", _build_real_largo], ["the white house of the Calle Real", _build_real_blanca], ["the brick corner of the Salvador", _build_real_salvador], ["the big old house of the Calle Real", _build_real_casona], ["the yard walls of the Calle Real", _build_real_corral], ["the ochre house of the Calle Real", _build_real_marcos], ["the pastry shop of the Calle Real", _build_real_dany], ["the brick tower of the Calle Real", _build_real_torre], ["the old house of the Calle del Salvador", _build_salv_vieja], ["the walled plot of the Calle del Salvador", _build_salv_solar], ["houses 4 and 6 of the Calle del Salvador", _build_salv46], ["the corner house of the Calle del Salvador", _build_salv1], ["the Super Bazar's house of the Calle del Salvador", _build_salv11], ["house 13 of the Calle del Salvador", _build_salv13], ["house 15 of the Calle del Salvador", _build_salv15], ["house 17 of the Calle del Salvador", _build_salv17], ["house 19 of the Calle del Salvador", _build_salv19], ["house 21 of the Calle del Salvador", _build_salv21], ["the farmhouse block of the Salvador", _build_salvlabor], ["the corner block of the Salvador and the Cervantes", _build_salvcervantes], ["house 13 of the Teniente Infante", _build_tinftrece], ["house 14 of the Teniente Infante", _build_tinfcatorce], ["the walled plot of the Teniente Infante", _build_tinfsolar], ["the barber's shop of the Teniente Infante", _build_tinfbarberia], ["house 16 of the Teniente Infante", _build_tinfdieciseis], ["the optician's corner of the Teniente Infante", _build_tinfoptica], ["the chemist's corner of the Teniente Infante", _build_tinffarmacia], ["the mural corner of the Teniente Infante", _build_tinfmural], ["house 18 of the Teniente Infante", _build_tinfc18], ["house 20 of the Teniente Infante", _build_tinfc20], ["the playground of the Calle de las Viñas", _build_vinasparque], ["the block of flats of the Viñas", _build_vinx2], ["the brick by the parish church", _build_salvatrio], ["the old stone building of the Arcos", _build_arcospiedra], ["the fair banners", _build_pancartas], ["details", _build_details], ["dry plants", _build_matojos], ["vines", _build_campo], ["bounds", _bounds]]
+		["cooperative", _build_coop], ["plaza", _build_plaza], ["church", _build_church], ["health centre", _build_salud], ["the Petril", _build_petril], ["the old bullring", _build_toros], ["the nursery school", _build_calasanz], ["the pharmacy's row", _build_farmacia], ["the hermitage of the Caridad", _build_caridad], ["the convent of Santa Ana", _build_santaana], ["the old school", _build_colegio], ["the Tricornios' barracks", _build_cuartel], ["the people's university and the stationer's", _build_comunal], ["the Plazuela del Toledano", _build_toledano], ["Kebab Deluxe", _build_kebabdeluxe], ["the Tricornios' roundabout", _build_rotonda], ["the IES Valdeacero", _build_ies], ["the MasAhorro", _build_masahorro], ["the Noche", _build_noche], ["the bank and the copy shop", _build_bancosancho], ["the Merkocarry", _build_merkocarry], ["the post office", _build_correos], ["the fairground", _build_ferial],["the supermarket", _build_mercamona], ["the pizza house", _build_todopizza], ["the kebab house of Santa Ana", _build_teledurum], ["the grocer's at the point", _build_chinos], ["the pizzeria Toti", _build_toti], ["the corner house of the Salvador", _build_salvador2], ["the Casa Grande's block", _build_cultura], ["the hermitage of San Sebastián", _build_sebastian], ["the hermitage of San Cristóbal", _build_cristobal], ["the house of Matías Pérez", _build_matias], ["the house of the Camino de Toledo", _build_ctol20], ["the hermitage of the Cristo del Prado", _build_cristoprado], ["the old people's home of the Cristo", _build_residencia], ["the park of the Paseo del Cristo", _build_paseo], ["the Silo del Tío Anaranjao", _build_silo], ["the house you inherit", _build_casa_fuera], ["the oil mill", _build_almazara], ["the roast chicken shop", _build_asador], ["the Cafetería Rize", _build_rize], ["the dance hall of the old road", _build_cuevas], ["the Travesía del Clavel", _build_travesia], ["Seguros Sopiss", _build_sopiss], ["the dental clinic", _build_clinica], ["the white house of Santa Ana", _build_stana2], ["the house with the bay window", _build_mirador], ["the house north of the Salvador", _build_beige], ["the shop MaxiPrecio", _build_maxiprecio], ["the shop Tetoqa", _build_tetoqa], ["the shop Pisacastaña", _build_pisacastana], ["the optician Óptica Corsa", _build_optica], ["the signs at the north entrance", _build_entrada], ["the roundabout at the north entrance", _build_rotonda_norte], ["the cemetery", _build_cementerio], ["the Plaza de Jesús Requejo", _build_requejo], ["the crossroads' traffic lights", _build_cruce], ["the Colegio Público", _build_colegiopub], ["the Taller Lápiz and Dulces San Paquito", _build_lapiz], ["the Burger Pizzería Miguel Ángel", _build_miguelangel], ["the Vivero de Empresas", _build_vivero], ["the Polideportivo Municipal", _build_polideportivo], ["the football ground", _build_camponuevo], ["the bus station", _build_estacion], ["the veterinary clinic", _build_veterinario], ["the park behind the bus station", _build_estacion_parque], ["the bus station's roundabout", _build_rotonda_estacion], ["the pizzeria Los Sorpasso", _build_sorpasso], ["the water tower", _build_torre_agua], ["the bank's corner of the Calle Real", _build_real_banco], ["the way into the Calle Real", _build_real_entrada], ["the beer hall La Antigua Joya", _build_real_joya], ["the sweet shop's house of the Calle Real", _build_real_chuches], ["the bar of the Calle Real", _build_real_bar], ["the grey house of the Calle Real", _build_real_gris], ["the brick house of the Calle Real", _build_real_paso], ["the house of the glazed bays of the Calle Real", _build_real_mirador], ["the bank's corner of the Calle Real", _build_real_esquina], ["the white corner of the Calle Real", _build_real_parroquia], ["the crossing of the Calle Real with the Salvador", _build_real_cruce], ["the brick house of the Calle Real", _build_real_ladrillo], ["the drugstore Garra of the Calle Real", _build_real_garra], ["the tall house of the Calle Real", _build_real_porton], ["the corner house of the Calle Real with the Palma", _build_real_palma], ["the tobacconist's of the Calle de la Palma", _build_palma_estanco], ["the old ochre house of the Calle Real", _build_real_ocre], ["the brick house with the porch of the Calle Real", _build_real_grados], ["the long block of the Calle Real", _build_real_largo], ["the white house of the Calle Real", _build_real_blanca], ["the brick corner of the Salvador", _build_real_salvador], ["the big old house of the Calle Real", _build_real_casona], ["the yard walls of the Calle Real", _build_real_corral], ["the ochre house of the Calle Real", _build_real_marcos], ["the pastry shop of the Calle Real", _build_real_dany], ["the brick tower of the Calle Real", _build_real_torre], ["the old house of the Calle del Salvador", _build_salv_vieja], ["the walled plot of the Calle del Salvador", _build_salv_solar], ["houses 4 and 6 of the Calle del Salvador", _build_salv46], ["the corner house of the Calle del Salvador", _build_salv1], ["the Super Bazar's house of the Calle del Salvador", _build_salv11], ["house 13 of the Calle del Salvador", _build_salv13], ["house 15 of the Calle del Salvador", _build_salv15], ["house 17 of the Calle del Salvador", _build_salv17], ["house 19 of the Calle del Salvador", _build_salv19], ["house 21 of the Calle del Salvador", _build_salv21], ["the farmhouse block of the Salvador", _build_salvlabor], ["the corner block of the Salvador and the Cervantes", _build_salvcervantes], ["house 13 of the Teniente Infante", _build_tinftrece], ["house 14 of the Teniente Infante", _build_tinfcatorce], ["the walled plot of the Teniente Infante", _build_tinfsolar], ["the barber's shop of the Teniente Infante", _build_tinfbarberia], ["house 16 of the Teniente Infante", _build_tinfdieciseis], ["the optician's corner of the Teniente Infante", _build_tinfoptica], ["the chemist's corner of the Teniente Infante", _build_tinffarmacia], ["the mural corner of the Teniente Infante", _build_tinfmural], ["house 18 of the Teniente Infante", _build_tinfc18], ["house 20 of the Teniente Infante", _build_tinfc20], ["house 22 of the Teniente Infante", _build_tinfc22], ["the plastics works of the Viñas", _build_plasticos], ["the old hostal of the Carretera Antigua", _build_hostal], ["the playground of the Calle de las Viñas", _build_vinasparque], ["the block of flats of the Viñas", _build_vinx2], ["the wall across from the nursery school", _build_palomuro], ["the traffic island of the Arroyuelo Medio", _build_paloisleta], ["the fenced plot of the Calle Real", _build_real_valla], ["the corner of the Calle Real and the Palo", _build_real_palo], ["the brick by the parish church", _build_salvatrio], ["the old stone building of the Arcos", _build_arcospiedra], ["the fair banners", _build_pancartas], ["details", _build_details], ["dry plants", _build_matojos], ["vines", _build_campo], ["bounds", _bounds]]
 
 func _build_begin() -> void:
 	audit = OS.get_cmdline_user_args().has("--selftest")
@@ -897,9 +911,44 @@ func _build_tinfc20() -> void:
 			tinf_c20 = TinfC20S.new()
 			tinf_c20.build(self, hd)
 
+func _build_tinfc22() -> void:
+	for hd in MapData.houses:        # (house 22 of the Calle del Teniente Infante, the corner with the tattoo shop: tinf_c22.gd, on tinf_c22)
+		if String(hd["id"]) == TinfC22S.HOUSE:
+			tinf_c22 = TinfC22S.new()
+			tinf_c22.build(self, hd)
+
+func _build_plasticos() -> void:  # (Plásticos Gaspar: the house vin_43, the office sie_pl_of and the nave sie_pl_p, by hand: plasticos.gd)
+	for what: String in ["casa", "oficina", "nave"]:
+		var p = PlasticosS.new()
+		p.build(self, what)
+		if p.fits:
+			plasticos.append(p)
+
+func _build_hostal() -> void:  # (the old hostal, ate_10 and its porch ate_10c, by hand: hostal.gd)
+	var h = HostalS.new()
+	h.build(self)
+	if h.fits:
+		hostal = h
+
 func _build_tinfsolar() -> void:   # (the walled plot between the casino and the corner of the San Francisco: tinf_solar.gd, no house of the map)
 	tinf_solar = TinfSolarS.new()
 	tinf_solar.build(self)
+
+func _build_real_palo() -> void:   # (the houses of the Real's corner with the Palo, west side: no house of the map there, built by hand: real_palo.gd)
+	real_palo = RealPaloS.new()
+	real_palo.build(self)
+
+func _build_real_valla() -> void:   # (the empty plot on the Calle Real up from the Palo, shut by corrugated sheet; no house of the map: real_valla.gd)
+	real_valla = RealVallaS.new()
+	real_valla.build(self)
+
+func _build_paloisleta() -> void:   # (the triangle between the Arroyuelo Medio's branches and the link road: asphalt and a painted island, palo_isleta.gd)
+	palo_isleta = PaloIsletaS.new()
+	palo_isleta.build(self)
+
+func _build_palomuro() -> void:   # (the empty plot across the Calle del Palo from the nursery school, round the corner of the Arroyuelo Medio: palo_muro.gd, no house of the map)
+	palo_muro = PaloMuroS.new()
+	palo_muro.build(self)
 
 func _build_vinx2() -> void:
 	for hd in MapData.houses:        # (the block of flats on the corner of the Calle de las Viñas and the Requejo: vin_x2.gd, on vin_x2)
@@ -1264,13 +1313,21 @@ func _tex(kind: String) -> ImageTexture:
 const EARTH := 0xc4905c
 ## The ground's own material: the "tierra" texture at two sizes laid over each other (5 m and 61 m, with a third at 23 m)
 ## so that its repeat does not show over a whole empty lot, as a single 9 m one did. Matt, and seen from below too.
+## Dry grass in patches over it (the user, 6 Dec 2026: «Más en todo el campo», the colour from afar; their bulk close
+## by is hierba_cerca.gd): one more read at 37 m with the 61 m one; the global "hierba_suelo" (0 or 1) puts it off at
+## Muy baja and on the Lite, set by hierba_cerca.gd when the setting changes.
 func _earth_mat() -> ShaderMaterial:
+	if not Engine.has_meta(&"hierba_suelo"):           # (added once a run; the engine's own list is for the editor only)
+		var off: bool = Settings.lite or int(Settings.data.get("gente", 1)) == 0      # (right from the start even without hierba_cerca.gd)
+		RenderingServer.global_shader_parameter_add(&"hierba_suelo", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0 if off else 1.0)
+		Engine.set_meta(&"hierba_suelo", true)
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D grit : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 tint : source_color;
+global uniform float hierba_suelo;
 varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1280,7 +1337,14 @@ void fragment() {
 	float big = texture(grit, wp.xz / 61.0 + vec2(0.31, 0.17)).r - 0.95;
 	float mid = texture(grit, wp.xz / 23.0 + vec2(0.71, 0.53)).g - 0.95;
 	vec3 warm = vec3(1.0 - big * 0.25, 1.0, 1.0 + big * 0.5);        // the darker patches redder, the paler yellower
-	ALBEDO = tint.rgb * a * warm * (1.0 + big * 1.5) * (1.0 + mid * 0.6);
+	vec3 col = tint.rgb * a * warm * (1.0 + big * 1.5) * (1.0 + mid * 0.6);
+	if (hierba_suelo > 0.0) {
+		float g = texture(grit, wp.xz / 37.0 + vec2(0.13, 0.89)).b - 0.95 + big * 0.5;
+		float seca = smoothstep(-0.21, -0.11, g) * hierba_suelo;      // dry grass in patches, thinner at their edges
+		vec3 straw = vec3(0.40, 0.36, 0.15) * a * (1.0 + mid * 0.6);    // (linear: a straw olive, about #aaa06a)
+		col = mix(col, straw, seca * clamp(0.6 + (a.g - 0.85) * 3.0, 0.35, 0.9));
+	}
+	ALBEDO = col;
 	ROUGHNESS = 1.0;
 }
 """
@@ -2489,10 +2553,11 @@ func _trees() -> void:
 		print("trees: %d of the map's, standing in %d ms, their meshes %d ms" % [MapData.trees.size(), t1 - t0, Time.get_ticks_msec() - t1])
 
 ## the trees the bare ground grows (matojos.gd, once it has placed them): [x, z, kind, size, turn] each
+## [x, z, kind, size, turn] and, for an olive with fruit, a sixth true (matojos.gd's OLIVAR_TC: «Todas con fruto»)
 func add_trees(list: Array) -> void:
 	var at := _trees_body_out()
 	for t in list:
-		_tree_add(t[0], t[1], int(t[2]), t[3], t[4])
+		_tree_add(t[0], t[1], int(t[2]), t[3], t[4], t.size() > 5 and bool(t[5]))
 	_trees_body_back(at)
 	_tree_meshes()
 

@@ -7,7 +7,7 @@ El tramo va de La Antigua Joya (`real_joya.gd`, ya hecha) hasta la calle del Sal
 ## Inventario (de oeste a este)
 
 - **Norte:** tinf_11 (la Joya, hecha) · **tinf_13 (hecha, abajo)** · tin_15 (ménsulas) · tin_x11 y tin_x10 (planas) · de −12,5 a 2,4 sin aclarar · cerv_b709 (esquina) · después el recinto de la iglesia (no es mío).
-- **Sur:** tinf_14 (la asociación azul y blanca) · tin_16 (cornisa, 28,6 m) · noche (de otra sesión, x −19 a −11, no tocar) · tin_x6 · castilla_b007 (esquina) · tinf_c18 · tinf_c20 · tinf_c22 (esquina con el Salvador).
+- **Sur:** tinf_14 (la asociación azul y blanca) · tin_16 (cornisa, 28,6 m) · noche (de otra sesión, x −19 a −11, no tocar) · tin_x6 · castilla_b007 (esquina) · tinf_c18 · tinf_c20 · tinf_c22 (esquina con la Calle Cervantes: a mano en `tinf_c22.gd`, la tienda «Tatuajes Veneno», 6/12).
 
 ## 1. tinf_13: casa 13, bar «El Recado» y la casa de ladrillo (`tinf_trece.gd`)
 

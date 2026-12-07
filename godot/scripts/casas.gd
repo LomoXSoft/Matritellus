@@ -347,6 +347,8 @@ func _tool(key):
 				m = W._tmat(0x8cc45e, "grass", 3.0)
 			elif name == "solado":          # paving by a garden's fence, off the street (_cierre): not one of the pavements MapData reads back
 				m = W._tmat(0xdcd5c8, "pavement", 2.0)
+			elif name == "asfalto":         # a forecourt or a way in laid in the roadway's own asphalt ("explanada", "vado": 6 Dec 2026)
+				m = W._tmat(0x77727a, "asphalt", 3.0)
 			elif name == "grava":           # a gravel lane (_cierre: the Camino de las Sierras, 5 Dec 2026)
 				m = W._tmat(0xc2b6a0, "earth", 1.5)
 			else:
@@ -983,6 +985,7 @@ var _rz := -6.0                 # where the ridge is (z, in the house's frame)
 var _ey := 0.0                  # the roof at the edge of the eaves...
 var _ez := 0.3                  # ...and where that edge is
 var _flat_roof := false
+var _slope := SLOPE              # the pitch of this house's roof: SLOPE, or what its line "pend <rise per metre>" says
 var _gable := 0                 # eaves "pinon<" / "pinon>": the roof falls along the front (-1 high at its left end, 1 at its right)
 var _rise := 0.0                # ...and how much higher it stands at its high end
 var _hip := 0                   # "faldon": the roof hipped at its left end (1), its right end (2) or both (3)...
@@ -1028,6 +1031,12 @@ static func _word(s: String):
 ## A line "ciego" makes every side to another street a blank wall (the ones the "lado" lines do not reach too).
 ## A line "tierra" lays no pavement before its walls: bare earth to the road, as on a country road with its ditch (the
 ## yards of the Camino de las Sierras, the user, 5 Dec 2026).
+## A line "explanada <asfalto|grava|solado> [from to [depth]]" (depth: at most so far out, 60 m if not given) lays a forecourt from the foot of the front out to the street's own
+## pavement wherever the house's pavement does not reach (a front more than 11 m from the road), with no kerb: the way in
+## for a car to a nave or a shop set back from the road (the Carretera Antigua, the user, 6 Dec 2026). A line
+## "vado <from> <to>" lays the house's own pavement in asphalt there, with no kerb, before a garage door.
+## A line "pend <rise per metre>" pitches its roof steeper than the town's 0.27 (0.1-0.8; 0.45 an old tiled roof seen from
+## the road, the Carretera Antigua, 6 Dec 2026).
 ## A line "uralita" lays the roof in grey corrugated fibre cement instead of tiles (naves, farms, stores: the user,
 ## 1 Dec 2026), with a plain grey edge for its eaves.
 ## A line "chapa <colour>" lays it in corrugated sheet painted that colour (the red sheds of the Camino de las Sierras,
@@ -1078,6 +1087,22 @@ static func _unpack(a: Array) -> Dictionary:
 			continue
 		if line == "tierra":                    # no pavement before it: bare earth to the road (see the docs)
 			spec["tierra"] = true
+			continue
+		if line.begins_with("explanada"):      # a forecourt out to the street (see the docs)
+			var ew := line.split(" ", false)
+			if not spec.has("explanadas"):
+				spec["explanadas"] = []
+			spec["explanadas"].append([String(ew[1]) if ew.size() > 1 else "asfalto", String(ew[2]).to_float() if ew.size() > 3 else 0.0, String(ew[3]).to_float() if ew.size() > 3 else 1.0, String(ew[4]).to_float() if ew.size() > 4 else 60.0])
+			continue
+		if line.begins_with("vado "):           # the house's own pavement laid in asphalt with no kerb, from to (see the docs)
+			var vw := line.split(" ", false)
+			if vw.size() > 2:
+				if not spec.has("vados"):
+					spec["vados"] = []
+				spec["vados"].append([String(vw[1]).to_float(), String(vw[2]).to_float()])
+			continue
+		if line.begins_with("pend ") and line.substr(5).strip_edges().is_valid_float():    # a steeper (or flatter) roof than the town's 0.27 (Texturas, 6 Dec 2026:
+			spec["pend"] = clampf(line.substr(5).strip_edges().to_float(), 0.1, 0.8)    # the long old tiled buildings of the Carretera Antigua «salen planos desde la calle»)
 			continue
 		if line == "uralita":                   # a roof of corrugated fibre cement (Texturas, 1 Dec 2026)
 			spec["roof"] = "uralita"
@@ -1157,6 +1182,15 @@ static func _unpack(a: Array) -> Dictionary:
 					if not f.has("stairs"):
 						f["stairs"] = []
 					f["stairs"].append([String(words[0]).to_float(), String(words[1]).to_float(), float(o.get("w", 0.9)), int(o.get("c", 0x24221f))])
+				"frontis":                        # a shaped parapet over the top floor, stepping up to the middle: frontis <from> <to> <h> [steps=2] [c=its coping]
+					if not f.has("frontis"):
+						f["frontis"] = []
+					f["frontis"].append([String(words[0]).to_float(), String(words[1]).to_float(), String(words[2]).to_float() if words.size() > 2 else 1.2, int(o.get("steps", 2)), o.get("c", "brick_red")])
+				"maceta":                         # planters on the pavement before the front: maceta <at>[,<at>...] [d=how far out] [v=props.gd maceton variant]
+					if not f.has("macetas"):
+						f["macetas"] = []
+					for at in String(words[0]).split(","):
+						f["macetas"].append([at.to_float(), float(o.get("d", 0.9)), int(o.get("v", 3))])
 				"ter":
 					var tr: Array = [String(words[0]).to_float(), String(words[1]).to_float(), String(words[2]).to_float(), -1 if String(words[3]) == "-1" else String(words[3]).hex_to_int()]
 					if words.size() > 4:
@@ -1602,6 +1636,29 @@ func _facade(L: float, spec: Dictionary, side := false) -> float:
 				box(tx0, ty - drop - 0.04, fly, tx1 - tx0, 0.03, td - 0.04, 0x8a4a32)             # its underside, seen from the pavement
 			for es in deco.get("stairs", []):          # an outside stair, from this floor up to the one above
 				_stair(float(es[0]) * L, float(es[1]) * L, y, h, fly, float(es[2]), int(es[3]), key)
+			for mc in deco.get("macetas", []):        # planters on the pavement: street furniture of props.gd, a car knocks them over
+				if not side and W != null and W.get("extra_props") != null:
+					W.extra_props.append(["maceton", spot(float(mc[0]) * L, fly + float(mc[1])), atan2(out.x, out.y), int(mc[2])])
+			if i == n - 1 and not side:
+				for fr in deco.get("frontis", []):       # (Texturas, 6 Dec 2026, the furniture hall of the Carretera Antigua: «falla un poco la forma
+					var fx0: float = float(fr[0]) * L    # de la fachada»): the wall goes on above the roof in steps up to the middle, each with its coping
+					var fx1: float = float(fr[1]) * L
+					var fh: float = fr[2]
+					var ns: int = maxi(1, int(fr[3]))
+					var fy: float = y + h + 0.08
+					var inset: float = (fx1 - fx0) * 0.5 / (ns + 0.5)
+					var cop = _mat(fr[4])
+					for k in range(ns):
+						var hk: float = fh * (k + 1) / ns
+						var a0: float = fx0 + inset * k
+						var b0: float = fx1 - inset * k
+						if k == ns - 1:                  # the top step: the whole middle
+							box(a0, fy, fly - 0.25, b0 - a0, hk, 0.25, key)
+							box(a0 - 0.03, fy + hk, fly - 0.28, b0 - a0 + 0.06, 0.08, 0.34, cop)
+						else:                            # a lower step: only its two shoulders, so no faces lie one on another
+							for sx in [a0, b0 - inset]:
+								box(sx, fy, fly - 0.25, inset, hk, 0.25, key)
+								box(sx - (0.03 if sx == a0 else 0.0), fy + hk, fly - 0.28, inset + 0.03, 0.08, 0.34, cop)
 		if not side or _flank:
 			for nt in f.get("plates", []):           # the notices people put up: for sale, a garage way, no parking
 				if (nt.size() > 6 and int(nt[6]) == 1) == side:     # (lado=1: on the long side to another street, not on the front)
@@ -1744,17 +1801,17 @@ func _roof_y(z: float) -> float:
 	if _flat_roof:
 		return top - 0.3
 	if z >= _rz:
-		return _ey + (_ez - z) * SLOPE
-	return maxf(top + 0.12, _ey + (_ez - _rz) * SLOPE - (_rz - z) * SLOPE)
+		return _ey + (_ez - z) * _slope
+	return maxf(top + 0.12, _ey + (_ez - _rz) * _slope - (_rz - z) * _slope)
 
 ## the roof over a point of the frame (x along the front, z out from it): _roof_y unless it falls along the front
 func _roof_at(x: float, z: float) -> float:
 	if _gable == 0:
 		var y := _roof_y(z)
 		if _hip & 1:
-			y = minf(y, top + 0.12 + SLOPE * (x - _hx0))
+			y = minf(y, top + 0.12 + _slope * (x - _hx0))
 		if _hip & 2:
-			y = minf(y, top + 0.12 + SLOPE * (_hx1 - x))
+			y = minf(y, top + 0.12 + _slope * (_hx1 - x))
 		return y
 	var f := clampf(x / length, 0.0, 1.0)
 	return top + 0.12 + _rise * (f if _gable > 0 else 1.0 - f)
@@ -1791,8 +1848,8 @@ func _hip_split(polys: Array) -> Array:
 				continue
 			var s := 1.0 if end == 1 else -1.0
 			var e0 := _hx0 if end == 1 else _hx1
-			var xa := e0 + s * (_roof_y(za) - top - 0.12) / SLOPE       # (where the hip meets the main slope, at each end of the piece)
-			var xb := e0 + s * (_roof_y(zb) - top - 0.12) / SLOPE
+			var xa := e0 + s * (_roof_y(za) - top - 0.12) / _slope       # (where the hip meets the main slope, at each end of the piece)
+			var xb := e0 + s * (_roof_y(zb) - top - 0.12) / _slope
 			var k := (xb - xa) / (zb - za)
 			var far := e0 - s * 500.0
 			var half := PackedVector2Array([Vector2(xa - k * 1.0, za - 1.0), Vector2(xb + k * 1.0, zb + 1.0), Vector2(far, zb + 1.0), Vector2(far, za - 1.0)])
@@ -1924,7 +1981,7 @@ func _acera_tool() -> void:
 			_tools["acera"] = Acc.new()
 		_mats["acera"] = W._tmat(0xdcd5c8, "pavement", 2.0)
 
-func _acera(L: float) -> void:
+func _acera(L: float, vados: Array = []) -> void:
 	_acera_tool()
 	var n := maxi(1, int(ceil(L / 2.0)))
 	var xs: Array = []
@@ -1947,8 +2004,35 @@ func _acera(L: float) -> void:
 		var b := _ground(xs[i + 1], -0.02, 0.03)
 		var c := _ground(xs[i + 1], deep[i + 1] - 0.2, 0.03)
 		var d2 := _ground(xs[i], deep[i] - 0.2, 0.03)
+		var xm: float = (xs[i] + xs[i + 1]) / 2.0
+		var vado := false
+		for v in vados:                      # (a way in for a car: asphalt and no kerb)
+			if xm > float(v[0]) * L and xm < float(v[1]) * L:
+				vado = true
+		if vado:
+			quad(a, b, _ground(xs[i + 1], deep[i + 1] + 0.02, 0.03), _ground(xs[i], deep[i] + 0.02, 0.03), "asfalto", Vector3.UP)
+			pavement += 1
+			continue
 		quad(a, b, c, d2, "acera", Vector3.UP)
 		quad(_ground(xs[i], deep[i] - 0.2, 0.05), _ground(xs[i + 1], deep[i + 1] - 0.2, 0.05), _ground(xs[i + 1], deep[i + 1] + 0.02, 0.05), _ground(xs[i], deep[i] + 0.02, 0.05), 0xb9b4a8, Vector3.UP)       # the kerb
+		pavement += 1
+
+## a forecourt before a front set back from the road ("explanada"): from the foot of the wall out to the street's own
+## pavement (_hasta), a metre at a time, wherever the house's own pavement (_acera, under 11 m) does not lie; no kerb
+func _explanada(L: float, x0: float, x1: float, kind: String, hondo: float = 60.0) -> void:
+	var key := kind if (kind == "grava" or kind == "solado") else "asfalto"
+	var n := maxi(1, int(ceil((x1 - x0) / 1.0)))
+	for i in range(n):
+		var xa := x0 + (x1 - x0) * i / n
+		var xb := x0 + (x1 - x0) * (i + 1) / n
+		var dm: float = MapData.road_edge_dist(_on_map((xa + xb) / 2.0, 0.3)) + 0.3
+		if dm > 0.5 and dm < 11.0:
+			continue                         # (the house's own pavement is there)
+		var da := _hasta(xa, 0.0, hondo)
+		var db := _hasta(xb, 0.0, hondo)
+		if da < 1.0 or db < 1.0:
+			continue
+		quad(_ground(xa, -0.02, 0.04), _ground(xb, -0.02, 0.04), _ground(xb, db, 0.04), _ground(xa, da, 0.04), key, Vector3.UP)
 		pavement += 1
 
 ## whether a spot is in the stretch of the Arroyuelo Medio that is still the bed of the stream, wall to wall (puente.gd)
@@ -1974,6 +2058,7 @@ func _from_spec(spec: Dictionary) -> void:
 	var L := length
 	var eaves := String(spec.get("eaves", "tiles"))
 	_flat_roof = eaves == "flat"
+	_slope = float(spec.get("pend", SLOPE))
 	var roof_in := String(spec.get("roof", ""))
 	_roof_key = roof_in if (roof_in == "uralita" or roof_in.begins_with("chapa_")) else "tiles"
 	_gable = -1 if eaves == "pinon<" else (1 if eaves == "pinon>" else 0)
@@ -1989,7 +2074,9 @@ func _from_spec(spec: Dictionary) -> void:
 	_hx1 += 0.0
 	var zf := _facade(L, spec)
 	if not spec.get("tierra", false):
-		_acera(L)
+		_acera(L, spec.get("vados", []))
+	for ex in spec.get("explanadas", []):
+		_explanada(L, float(ex[1]) * L, float(ex[2]) * L, String(ex[0]), float(ex[3]))
 	_ez = _eaves(L, zf, eaves)
 	_ey = top + 0.26
 	var tol: float = spec.get("tol", 0.6)
@@ -2087,7 +2174,7 @@ func _from_spec(spec: Dictionary) -> void:
 		# The front wall stops at `top` and the roof starts higher (0.34 m over it at the front with plain tiles): what the
 		# eaves did not cover was a slit under them, the house's inside seen through it and the street beyond (Santa
 		# Ana, zfighting_repaso.md 5). The wall of the top floor goes on up to the roof, 2 cm behind the eaves' face.
-		var y_fill := _ey + (_ez - zf) * SLOPE - 0.03
+		var y_fill := _ey + (_ez - zf) * _slope - 0.03
 		if y_fill > top + 0.02:
 			var fl: Dictionary = floors[-1]
 			var runs: Array = [[0.0, L, fl.get("wall", spec.get("wall", 0xf2efe6))]]      # (a paño of the top floor goes on up in its own render)
@@ -2107,7 +2194,7 @@ func _from_spec(spec: Dictionary) -> void:
 				runs = rest
 			for rn in runs:
 				box(rn[0], top - 0.02, zf - 0.3, rn[1] - rn[0], y_fill - top + 0.02, 0.28, _mat(rn[2]))
-		var y_wall := _ey + (_ez + 0.1) * SLOPE
+		var y_wall := _ey + (_ez + 0.1) * _slope
 		var run := (_ez + 0.1) / 1.6
 		quad(Vector3(-0.12, _ey, _ez), Vector3(L + 0.12, _ey, _ez), Vector3(L + 0.12, y_wall, -0.1), Vector3(-0.12, y_wall, -0.1), _roof_key, Vector3(0.0, 1.0, 0.2),
 			[Vector2(-0.12 / 1.6, run), Vector2((L + 0.12) / 1.6, run), Vector2((L + 0.12) / 1.6, 0.0), Vector2(-0.12 / 1.6, 0.0)])
@@ -2263,6 +2350,12 @@ func _cierre(p: Array) -> void:
 		if kind == "murete":
 			box(x0, FOOT, -float(o.get("t", 0.25)), x1 - x0, float(o.get("h", 0.8)) - FOOT, float(o.get("t", 0.25)), int(o.get("c", 0xb9b3a7)))
 			continue
+		if kind == "pretil":
+			_pretil(x0, x1, o)
+			continue
+		if kind == "barandal":
+			_barandal(x0, x1, o)
+			continue
 		var w := x1 - x0
 		var iron: int = int(o.get("c", 0x6e2422))
 		var low = String(o["b"]) if o.get("b") is String else "r%d" % int(o.get("b", 0x8e2f2c))
@@ -2311,6 +2404,7 @@ func _cierre(p: Array) -> void:
 				_verja(x0 + 0.03, x1 - 0.03, 0.05, 1.9, -0.13, iron)
 				ph = 2.55
 		if kind == "porche" or (s.size() > 3 and o.has("roof")):
+			ph = maxf(ph, 2.55)                 # (the pillars go up to the roof they carry: the inn's porch on the Carretera Antigua, 6 Dec 2026)
 			var dp: float = float(o.get("d", 2.2))
 			quad(Vector3(x0 - 0.2, 2.55, 0.3), Vector3(x1 + 0.2, 2.55, 0.3), Vector3(x1 + 0.2, 2.8, -dp), Vector3(x0 - 0.2, 2.8, -dp), "tiles", Vector3(0, 0.97, 0.12),
 				[Vector2(x0 - 0.2, dp + 0.3) / 1.6, Vector2(x1 + 0.2, dp + 0.3) / 1.6, Vector2(x1 + 0.2, 0) / 1.6, Vector2(x0 - 0.2, 0) / 1.6])
@@ -2347,6 +2441,7 @@ func _suelo(x0: float, x1: float, kind: String, o: Dictionary) -> void:
 			continue
 		quad(_ground(xa, z0, lift), _ground(xb, z0, lift), _ground(xb, db - 0.15, lift), _ground(xa, da - 0.15, lift), kind, Vector3.UP)
 		quad(_ground(xa, da - 0.15, lift + 0.02), _ground(xb, db - 0.15, lift + 0.02), _ground(xb, db, lift + 0.02), _ground(xa, da, lift + 0.02), 0xb9b4a8, Vector3.UP)      # its kerb
+		boxes += 5                              # (its pieces count as a house's for the self-test: a gravel lane's key has nothing else, ate_10g)
 
 ## how far out from the fence, at x, paving from z0 may go (to "deep" at most) before it meets the pavement of any street,
 ## the one ahead or one at its side (a garden's side fence on the Camino de las Sierras has the Calle de las Viñas beside)
@@ -2465,6 +2560,219 @@ func _verja(x0: float, x1: float, y: float, h: float, z: float, c: int) -> void:
 		box(x0 + (x1 - x0 - 0.02) * i / n, y, z, 0.02, h, 0.02, c)
 	box(x0, y, z - 0.01, x1 - x0, 0.04, 0.04, c)
 	box(x0, y + h - 0.04, z - 0.01, x1 - x0, 0.04, 0.04, c)
+
+## The bridge of the Camino de las Sierras over the stream (Street View, November 2024; the user, 6 Dec 2026: «Sí,
+## tanda C»): at each end, on both sides, a parapet of grey-ochre rubble some 0.75 m high under a coping of pale dressed
+## stone that stands out over both its faces, a square pillar of dressed stone at each end (_cierre "pretil"; "sin0" /
+## "sin1" leave out that end's pillar). Its face to the road is the key's own line; it follows the ground a stretch at a time.
+func _pretil(x0: float, x1: float, o: Dictionary) -> void:
+	var T := 0.45
+	var H := float(o.get("h", 0.75))
+	var P := 0.52                                # (the pillars' side)
+	var xs := x0 + (0.0 if o.get("sin0", false) else P)
+	var xe := x1 - (0.0 if o.get("sin1", false) else P)
+	var n := maxi(1, int(ceil((xe - xs) / 1.25)))       # (a stretch of 1.25 m at most: it follows the ground)
+	for i in range(n):
+		var xa := xs + (xe - xs) * i / n
+		var xb := xs + (xe - xs) * (i + 1) / n
+		var g: float = _ground((xa + xb) / 2.0, -T / 2.0, 0.0).y
+		box(xa, FOOT, -T, xb - xa, g + H - FOOT, T, "stone")
+		box(xa, g + H, -T - 0.06, xb - xa, 0.12, T + 0.12, 0xc9c5b9)          # its coping
+	for e in range(2):
+		if o.get("sin%d" % e, false):
+			continue
+		var x := x0 if e == 0 else x1 - P
+		var g: float = _ground(x + P / 2.0, -T / 2.0, 0.0).y
+		box(x, FOOT, -T - 0.04, P, g + 1.02 - FOOT, T + 0.08, 0xc4bfb2)
+		box(x - 0.03, g + 1.02, -T - 0.07, P + 0.06, 0.09, T + 0.14, 0xcfcbc0)   # its cap
+
+## ...and between them, over the stream bed, railings of dark brown iron on a concrete kerb (_cierre "barandal"): a post
+## every two metres or so, bars 16 cm apart, and along the top under the handrail a band of crossed bars, the loops of
+## the photo. "c" its colour.
+func _barandal(x0: float, x1: float, o: Dictionary) -> void:
+	var c: int = int(o.get("c", 0x3b2a22))
+	var n := maxi(1, int(ceil((x1 - x0) / 2.0)))
+	var k := 0.0
+	for i in range(n):
+		var xa := x0 + (x1 - x0) * i / n
+		var xb := x0 + (x1 - x0) * (i + 1) / n
+		var w := xb - xa
+		k = _ground((xa + xb) / 2.0, -0.12, 0.0).y + 0.16          # (the kerb's top)
+		box(xa, FOOT, -0.4, w, k - FOOT, 0.52, 0xbab5a9)            # the kerb
+		box(xa, k, -0.2, 0.06, 0.99, 0.06, c)                       # the post
+		box(xa, k + 0.1, -0.185, w, 0.035, 0.03, c)                 # the rail at the foot of the bars,
+		box(xa, k + 0.78, -0.185, w, 0.03, 0.03, c)                 # the one under the band,
+		box(xa, k + 0.95, -0.195, w, 0.04, 0.05, c)                 # the handrail
+		var m := maxi(2, int(round(w / 0.16)))
+		for j in range(1, m):
+			box(xa + w * j / m - 0.01, k + 0.13, -0.18, 0.02, 0.82, 0.02, c)
+		for j in range(m):                       # the band: in each gap a pair of bars crossed, seen from either side
+			var ba := xa + w * j / m + 0.02
+			var bb := xa + w * (j + 1) / m - 0.02
+			for p in [[Vector2(ba, k + 0.81), Vector2(bb, k + 0.95)], [Vector2(ba, k + 0.95), Vector2(bb, k + 0.81)]]:
+				var d: Vector2 = (p[1] - p[0]).normalized()
+				var q := Vector2(-d.y, d.x) * 0.01
+				for z in [-0.16, -0.18]:
+					var nz := Vector3(0, 0, 1) if z > -0.17 else Vector3(0, 0, -1)
+					quad(Vector3(p[0].x - q.x, p[0].y - q.y, z), Vector3(p[1].x - q.x, p[1].y - q.y, z), Vector3(p[1].x + q.x, p[1].y + q.y, z), Vector3(p[0].x + q.x, p[0].y + q.y, z), c, nz)
+	box(x1 - 0.06, k, -0.2, 0.06, 0.99, 0.06, c)                     # the last post
+
+## A wall of the roofless field huts by the stream (sie_casilla, sie_corral): from a to b in the house's frame (its middle
+## line), T thick, h high and, if "rough", broken along its top; render gone dirty white over a band of earth-stained
+## foot; holes [from, to, sill, top] along it (sill 0: a doorway); "solid" also makes it a wall to walk into (MapData.outlines).
+func _tapia(a: Vector2, b: Vector2, h: float, holes: Array, rng: RandomNumberGenerator, solid := true, rough := true, T := 0.25) -> void:
+	var L := a.distance_to(b)
+	var d := (b - a) / L
+	_xf = Transform3D(Basis(Vector3(d.x, 0.0, d.y), Vector3.UP, Vector3(-d.y, 0.0, d.x)), Vector3(a.x, 0.0, a.y))
+	var wall := "r%d" % 0xe0dbcf
+	var foot := "r%d" % 0xb7aa92
+	var cuts: Array[float] = [0.0, L]
+	for hl in holes:
+		cuts.append(clampf(float(hl[0]), 0.0, L))
+		cuts.append(clampf(float(hl[1]), 0.0, L))
+	cuts.sort()
+	for i in range(cuts.size() - 1):
+		var p := cuts[i]
+		var q := cuts[i + 1]
+		if q - p < 0.02:
+			continue
+		var hole: Array = []
+		for hl in holes:
+			if p >= float(hl[0]) - 0.01 and q <= float(hl[1]) + 0.01:
+				hole = hl
+		var m := maxi(1, int(ceil((q - p) / 0.8)))
+		for j in range(m):
+			var xa := p + (q - p) * j / m
+			var xb := p + (q - p) * (j + 1) / m
+			var g: float = _ground((xa + xb) / 2.0, 0.0, 0.0).y
+			var ht := h - (rng.randf_range(0.06, 0.3) if rough and rng.randf() < 0.22 else 0.0)     # (its top, broken here and there)
+			if hole.is_empty():
+				box(xa, FOOT, -T / 2.0, xb - xa, g + ht - FOOT, T, wall)
+				box(xa, FOOT, -T / 2.0 - 0.015, xb - xa, g + 0.4 - FOOT, T + 0.03, foot)
+				continue
+			var sill := float(hole[2])
+			var tp := float(hole[3])
+			if sill > 0.0:
+				box(xa, FOOT, -T / 2.0, xb - xa, g + sill - FOOT, T, wall)
+				box(xa, FOOT, -T / 2.0 - 0.015, xb - xa, g + minf(0.4, sill - 0.05) - FOOT, T + 0.03, foot)
+			ht = maxf(ht, tp + 0.3)
+			box(xa, g + tp, -T / 2.0, xb - xa, ht - tp, T, wall)
+	if solid:
+		var ol := PackedVector2Array([_on_map(0.0, -T / 2.0), _on_map(L, -T / 2.0), _on_map(L, T / 2.0), _on_map(0.0, T / 2.0)])
+		MapData.outlines.append(ol)
+		if not MapData._wall_grid.is_empty():
+			for k in range(ol.size()):
+				var p1: Vector2 = ol[k]
+				var p2: Vector2 = ol[(k + 1) % ol.size()]
+				MapData._grid_add(MapData._wall_grid, p1.min(p2), p1.max(p2), [p1, p2])
+	_xf = Transform3D.IDENTITY
+
+## The roofless hut in the waste ground east of the bridge (IGN orthophoto and Street View, November 2024; the user, 6
+## Dec 2026: «Sí, tanda C»): its front the west face, 5.6 m (north to south), 7.6 deep. Two rooms under walls of 2.7 m
+## to the north, a lower lean-to of two more to the south; a brown door in the west face with a peña's tag beside it
+## (props.gd). Some twelve metres east, a bare slab of concrete where another stood (drawn from here: it has no key of
+## its own, nothing on it to walk into).
+func _sie_casilla() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var T := 0.25
+	var t := T / 2.0
+	var D := 7.6
+	var hi := 2.7
+	var lo := 1.9
+	# the main block, x 0..3.8: the west and east walls own the corners, the others run between them
+	_tapia(Vector2(-t, -t), Vector2(3.8 + t, -t), hi, [[0.85, 1.75, 0.0, 2.05], [3.0, 3.5, 1.1, 1.85]], rng, false)   # the west face: the door, a window
+	_tapia(Vector2(-t, -D + t), Vector2(3.8 + t, -D + t), hi, [[1.2, 2.0, 1.1, 1.8]], rng, false)                  # the east wall
+	_tapia(Vector2(t, -T), Vector2(t, -D + T), hi, [[1.75, 2.55, 1.0, 1.8]], rng, false)                          # the north wall
+	_tapia(Vector2(3.8, -T), Vector2(3.8, -D + T), hi, [[4.4, 5.2, 0.0, 2.0]], rng, false)                         # between it and the lean-to
+	_tapia(Vector2(T, -4.0), Vector2(3.8 - t, -4.0), hi - 0.2, [[1.3, 2.1, 0.0, 2.0]], rng, false)                # between its two rooms
+	# the lean-to, x 3.8..5.6, from 0.8 to 6.0 in
+	_tapia(Vector2(3.8 + t, -0.8), Vector2(5.6 - t, -0.8), lo, [], rng, false)
+	_tapia(Vector2(3.8 + t, -6.0), Vector2(5.6 - t, -6.0), lo, [], rng, false)
+	_tapia(Vector2(5.6 - t, -0.8 - t), Vector2(5.6 - t, -6.0 + t), lo, [[1.0, 1.6, 0.9, 1.5], [3.1, 3.9, 0.0, 1.75]], rng, false)
+	_tapia(Vector2(3.8 + t, -3.2), Vector2(5.6 - T, -3.2), lo - 0.15, [], rng, false)
+	# the door, brown, shut, in the west face
+	var g: float = _ground(1.3, 0.0, 0.0).y
+	box(0.87, g, -0.07, 0.86, 2.0, 0.05, "w%d" % 0x6a3f26)
+	if W != null and "hand_tags" in W:
+		W.hand_tags.append([spot(2.35, 0.02), out, 1.0, base + g])
+	# the slab: its corners on the map
+	var c: Array[Vector2] = [_local(Vector2(-428.6, 508.2)), _local(Vector2(-425.9, 510.0)), _local(Vector2(-424.6, 506.9)), _local(Vector2(-427.3, 505.0))]
+	var mid := (c[0] + c[2]) / 2.0
+	var gs: float = _ground(mid.x, mid.y, 0.0).y + 0.16
+	quad(Vector3(c[0].x, gs, c[0].y), Vector3(c[1].x, gs, c[1].y), Vector3(c[2].x, gs, c[2].y), Vector3(c[3].x, gs, c[3].y), 0xb4aea2, Vector3.UP)
+	for k in range(4):
+		var p: Vector2 = c[k]
+		var q: Vector2 = c[(k + 1) % 4]
+		var nm := Vector2(q.y - p.y, p.x - q.x).normalized()
+		if nm.dot((p + q) / 2.0 - mid) < 0.0:
+			nm = -nm
+		quad(Vector3(p.x, FOOT, p.y), Vector3(q.x, FOOT, q.y), Vector3(q.x, gs, q.y), Vector3(p.x, gs, p.y), 0x9f998d, Vector3(nm.x, 0.0, nm.y))
+
+## The roofless pen some twenty metres south-west of it (IGN orthophoto, Street View November 2024): four walls on a crooked square, its
+## front the south-west one (9 m, the key's line) with two window holes and, at its west end, a little cell under a
+## slab of concrete; the north-west wall lower with one hole; the other two fallen to stumps with gaps.
+func _sie_corral() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var T := 0.25
+	var t := T / 2.0
+	var L: float = length
+	var Nc := _local(Vector2(-455.2, 519.4))
+	var E := _local(Vector2(-449.3, 522.6))
+	var xw := Nc.x * 1.9 / -Nc.y                 # (where the north-west wall is 1.9 m in)
+	_tapia(Vector2(0.0, -t), Vector2(3.4 + t, -t), 2.4, [], rng, false, false)                                   # the front: by the cell,
+	_tapia(Vector2(3.4 + t, -t), Vector2(L, -t), 2.3, [[1.1, 2.0, 0.95, 1.75], [3.3, 4.1, 0.95, 1.75]], rng, false)   # then on with its two holes
+	_tapia(Nc.normalized() * 0.3, Nc, 1.8, [[3.0, 3.8, 0.8, 1.5]], rng)                                           # the north-west wall
+	var dne := (E - Nc).normalized()
+	_tapia(Nc + dne * 0.2, Nc + dne * 2.0, 0.9, [], rng)                                                         # the north-east one, fallen
+	_tapia(Nc + dne * 3.2, E, 0.6, [], rng)
+	var Si := Vector2(L - t, -T)
+	var des := (Si - E).normalized()
+	_tapia(E + des * 0.2, E + des * 1.5, 0.8, [], rng)                                                           # the south-east one
+	_tapia(E + des * 2.8, Si, 0.55, [], rng)
+	# the cell at the west end, 3.4 m along the front and 1.9 in, its way in from the pen on its east side
+	_tapia(Vector2(xw + 0.15, -1.9), Vector2(3.4, -1.9), 2.4, [], rng, true, false)
+	_tapia(Vector2(3.4, -T), Vector2(3.4, -1.9 - t), 2.4, [[0.45, 1.25, 0.0, 2.0]], rng, true, false)
+	var g: float = _ground(1.7, -1.0, 0.0).y + 2.54                  # (its top: it lies on the walls of 2.4)
+	var sl := [Vector3(0.0, g, 0.08), Vector3(3.6, g, 0.08), Vector3(3.6, g, -2.08), Vector3(xw - 0.05, g, -2.08)]
+	var c := 0xc9c4b8
+	quad(sl[0], sl[1], sl[2], sl[3], c, Vector3.UP)                                                              # the slab over it
+	var dn := Vector3(0.0, 0.14, 0.0)
+	quad(sl[0] - dn, sl[1] - dn, sl[2] - dn, sl[3] - dn, c, Vector3.DOWN)
+	for k in range(4):
+		var p: Vector3 = sl[k]
+		var q: Vector3 = sl[(k + 1) % 4]
+		var nm := Vector3(q.z - p.z, 0.0, p.x - q.x).normalized()
+		if nm.dot((p + q) / 2.0 - Vector3(1.8, g, -1.0)) < 0.0:
+			nm = -nm
+		quad(p - dn, q - dn, q, p, 0xb8b3a7, nm)
+
+## The two bare yards at the back of Catastro 3988003, the old naves behind the office on the Calle de las Viñas (parts 4
+## and 8: no roof in the IGN orthophoto, earth and stacked pallets; the user, 6 Dec 2026: «Sigue con la finca»): a block
+## wall round them where they give on to the field and the lane, the naves' own walls on their north side; a grey
+## sheet gate on the field. Their key claims both parts (2.4 m: lower than the naves, whose walls stay drawn).
+func _sie_pl_y() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var ring := [Vector2(-327.1, 373.4), Vector2(-330.5, 384.9), Vector2(-312.8, 390.1), Vector2(-311.3, 384.9),
+		Vector2(-307.4, 386.1), Vector2(-312.8, 404.2), Vector2(-281.5, 413.6), Vector2(-273.3, 389.5), Vector2(-289.3, 384.4)]
+	for k in range(ring.size() - 1):
+		var a := _local(ring[k])
+		var b := _local(ring[k + 1])
+		var holes: Array = []
+		if k == 5:
+			holes = [[12.0, 17.0, 0.0, 2.2]]               # (the gate on the field, its leaves drawn below)
+		_tapia(a, b, 2.4, holes, rng, true, false, 0.22)
+	var a5 := _local(ring[5])
+	var d := (_local(ring[6]) - a5).normalized()
+	_xf = Transform3D(Basis(Vector3(d.x, 0.0, d.y), Vector3.UP, Vector3(-d.y, 0.0, d.x)), Vector3(a5.x, 0.0, a5.y))
+	for x in [12.05, 14.55]:
+		var g: float = _ground(x + 1.2, 0.0, 0.0).y
+		box(x, FOOT, -0.04, 2.4, g + 2.2 - FOOT, 0.08, "r%d" % 0x7c8286)
+		for r in range(1, 6):
+			box(x + 0.02, g + r * 0.37, 0.04, 2.36, 0.04, 0.02, "r%d" % 0x6a7074)
+	_xf = Transform3D.IDENTITY
 
 ## One of the ochre terraced houses of 1999-2000 in the Calle de la Rosa de Santa María (Catastro's "CL ROSA"), after
 ## Catastro's parts, its photos and Street View 2024, built the way the Segadores ones are (_adosado). Its front, `length`

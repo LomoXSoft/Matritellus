@@ -28,6 +28,9 @@ const FIX_COST := 30                  # Puntos Cívicos to have the hall restore
 const FIX_REACH := 4.5                # how near its boarded doors you pay for it
 const FIX_KEY := "cavernas"           # in the game's stats (and so in its save) once paid
 const EVERY := 0.5
+var _town_nodes: Array = []            # the street corners a walk of its own may begin at (_town_spot)
+var _town_found := false
+const TOWN_R := 320.0                 # how far from the Plaza del Ayuntamiento the walks of its own begin, the hall shut
 const SMOKERS := [2, 3]               # how many at the door
 const DANCERS := 10                   # at most: as many as the set has room for
 const DRINKERS := 3                   # ...and at the bar
@@ -231,11 +234,16 @@ func _worker(id: String, look: Dictionary, at: Vector2):
 	n.visible = false
 	return n
 
-## at their posts, looking at the room, or gone home
-func _staff_in(here: bool) -> void:
+## at their posts, looking at the room, or gone home. One of them about the town (paseos.gd) is left to his walk: with
+## the hall shut that is where he should be, and the night begun he gets to his post once you are not looking at him
+## (`late`, from tick: only those still out).
+func _staff_in(here: bool, late := false) -> void:
 	for pair in [[ezequiel, "bar_spot", "bar_h"], [frank, "dj_spot", "dj_h"]]:
 		var n = pair[0]
 		if n == null or not is_instance_valid(n):
+			continue
+		var walking: bool = G.paseos.out(n)
+		if (late and not walking) or (walking and (not here or G.sees(n.p))):
 			continue
 		if here:
 			G.paseos.release(n)
@@ -392,10 +400,31 @@ func tick(dt: float) -> void:
 	sync()
 	if on and angelus != null and is_instance_valid(angelus) and G.paseos.out(angelus):
 		G.paseos.back(angelus)                   # (his night on: back to La Kueva, unseen)
-	if not on and sala != null and sala.get("restored") == true:      # (the hall shut on an off night: the barman and the DJ out for a walk round it by day, paseos.gd)
+	if on and not _seen() and [ezequiel, frank].any(func(s): return s != null and is_instance_valid(s) and G.paseos.out(s)):
+		_staff_in(true, true)                    # (the night began with one of them in your sight about the town: to his post now)
+	# the hall shut, by day and on its off nights: its own are about the town like everybody else (the user, 7 Dec 2026:
+	# «Podríamos hacer que los únicos de la Sala Cavernas diesen vueltas por el pueblo cuando Cavernas no está abierta. Y
+	# así participan en la vida del pueblo también. Aparte de Cavernas»): each walk begins in a street of the town's
+	# middle (paseos.gd: put there unseen, then the streets round it, the events, the corrillos). With the hall worn or
+	# restored: the user, the same day, asked whether they should walk before it is restored too, said yes (worn it never
+	# opens, so they are about every day).
+	if not on and sala != null:
 		for w in [ezequiel, frank, angelus]:
-			if w != null and is_instance_valid(w):
-				G.paseos.take(w, (door_spots()[0] as Vector2) if not door_spots().is_empty() else Vector2.ZERO, w != angelus)
+			if w != null and is_instance_valid(w) and not G.paseos.out(w):
+				G.paseos.take(w, _town_spot(), w != angelus)
+
+## where a walk of theirs begins: a street within TOWN_R of the Plaza del Ayuntamiento, another one each time (the
+## hall's door if the town has no such street)
+func _town_spot() -> Vector2:
+	if not _town_found:                              # (the corners, found once: this is asked at every look while they are in)
+		_town_found = true
+		var w = G.get("world")
+		var mid: Vector2 = G.paseos.door_of(w.get("plaza")) if w != null else Vector2.ZERO
+		if mid != Vector2.ZERO:
+			_town_nodes = G.paseos.beat_near(mid, TOWN_R).keys()
+	if _town_nodes.size() < 2:
+		return (door_spots()[0] as Vector2) if not door_spots().is_empty() else Vector2.ZERO
+	return MapData.nodes[_town_nodes.pick_random()]
 
 ## the night's people in or out, when nobody is looking (`force`: now, looking or not -- the self-test)
 func sync(force := false) -> void:

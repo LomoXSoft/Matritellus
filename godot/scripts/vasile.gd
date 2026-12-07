@@ -103,6 +103,17 @@ func _grow() -> void:
 		if k >= 0:
 			n.beat[k] = true
 
+## for eventos.gd, which takes him to an event and brings him back: his beat anew, where he is put back, and the
+## hours he is not to be called (his bench)
+func street() -> Dictionary:
+	return beat()
+
+func start() -> Vector2:
+	return G._pavement(MapData.poi("Iglesia del Divino Salvador") + Vector2(-25.0, 10.0))
+
+func event_busy() -> bool:
+	return asleep or _going > 0.0 or _sleep_hour()
+
 ## every place of his reached (the self-test)
 func grown() -> bool:
 	return _todo.is_empty()
@@ -136,6 +147,8 @@ func tick(dt: float) -> void:
 	_wine_shown()
 	if n.state == "fly" or n.state == "down":
 		return
+	if G.get("eventos") != null and G.eventos != null and G.eventos.guest_at("vasile"):
+		return                                   # (at an event, by his box of wine: eventos.gd has him until it lets him go)
 	if _sleep_hour():
 		if asleep and bool(G.raining) and _bed.has("seat"):      # rain on his bench: off to a doorway
 			_wake(false)

@@ -1670,7 +1670,10 @@ for p in parts:
         roofs_flat.append([r2(p['base'] + p['h']), p['roofc'] if p['style'] not in (4, 6) else 5] + [r2(v) for xy in list(g.exterior.coords)[:-1] for v in xy])
 
 # ---- collision: outline of every block, as seen from the street ----
-blocks = unary_union([p.buffer(0.05) for p in polys])
+# (a described "house" that is only paving, under 0.3 m high, is no block to walk into: the yard of Plásticos Gaspar,
+# sie_pl_patio, stopped the player before the nave's gate -- Pretil, 6 Dec 2026)
+FLAT_HANDS = {k for k, v in HOUSES.items() if v.get('rc') is None and float(v.get('h', 9.0)) < 0.3}
+blocks = unary_union([p['poly'].buffer(0.05) for p in parts if p.get('hand') not in FLAT_HANDS])
 blocks = [g for g in (blocks.geoms if blocks.geom_type == 'MultiPolygon' else [blocks])]
 blocks.append(salud_poly)      # (the health centre, hand-built too)
 if church_poly is not None: blocks.append(church_poly)      # (its walls are built by hand; it is still a block to bump into and to draw on the map)

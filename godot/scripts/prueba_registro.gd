@@ -71,8 +71,8 @@ func run(test) -> void:
 		"the day's sheet after the bridge: «estate al teléfono» while a call of the story is to come, the town at large once it is all done (%s)" % str(sheets))
 	# the arrows and the map: marcas.gd asks the scripts in the register's order, El Cuartos after the Recress (never the arrow's own)
 	var order: Array = g.RegistroS.marcadores()
-	T._check(order == ["game", "sabotaje", "recress", "apuestas", "ajedrez", "tomasa", "pili", "pintadas", "koke", "xandro", "eco", "javi", "trabajos", "fondo_casa"],
-		"marcas.gd's order comes from the register: Josefa's errands and the ham, Don Luis, then as it was by hand (%s)" % str(order))
+	T._check(order == ["game", "sabotaje", "recress", "apuestas", "ajedrez", "tomasa", "pili", "pintadas", "koke", "xandro", "eco", "javi", "trabajos", "fondo_casa", "eventos"],
+		"marcas.gd's order comes from the register: Josefa's errands and the ham, Don Luis, then as it was by hand, and last the events' errands (Josefa's knickers at El Mercao') (%s)" % str(order))
 	var who: Array = g.marcas.givers()
 	T._check(who.all(func(n): return n != null and is_instance_valid(n)), "marcas.gd's givers() through the register: %d with something for you, none gone" % who.size())
 	# the errands' page: Josefa's line done, the Thursday ham with its count (no other mode reads these two)

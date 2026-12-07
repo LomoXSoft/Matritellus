@@ -36,12 +36,15 @@ const OPTIONS := [
 	{"key": "estampado", "values": [0, 1, 2, 3]},       # the print on a dress: plain, little flowers, polka dots, checks
 	{"key": "toquilla", "values": [-1, 0x1b1b1f, 0x6a2433, 0x4a3a5e, 0x2b3352, 0x7a7d80, 0xe6dfcf, 0xb08a4a, 0x8a5a3a, 0x3f5e45]},      # a crocheted shawl (25 Nov 2026): none, black, wine, plum, navy, grey, cream, mustard, brown, green
 	{"key": "mandil", "values": [-1, 0x2f5fb8, 0xd23b3b, 0xe87aa8, 0x2f9a4a, 0x26262b, 0x6a4fb0]},      # a gingham apron: none, blue, red, pink, green, black, purple
+	{"key": "tatu_cara", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8]},       # a tattoo on the face (6 Dec 2026, chara.gd _tatu_cara): changed later at Tatuajes Veneno
+	{"key": "tatu_manos", "values": [0, 1, 2, 3, 4, 5, 6]},           # ...and on the hands, with rings (chara.gd _tatu_manos)
+	{"key": "piercing", "values": [0, 1, 2, 3, 4]},                   # in the eyebrow: silver or gold, a hoop or a bar (chara.gd _piercing; in the wardrobe, as earrings)
 ]
 
 ## The choices come on two pages: Lustre (what you were born with, more or less) and Pintas (what you have put on).
 const TABS := [
 	[9, 11, 16, 3, 4, 10, 24, 8, 23, 7, 25, 19, 5, 6, 26],
-	[0, 1, 15, 2, 21, 22, 27, 28, 29, 17, 18, 12, 13, 14],
+	[0, 1, 15, 2, 21, 22, 27, 28, 29, 17, 18, 12, 13, 32, 14, 30, 31],
 ]
 ## Options that are not in the creator: only the wardrobe at home has them (the user, 16 November 2026: "El armario solo
 ## tendrá el lustre que selecciona el jugador en el creador de personaje + el pañuelo de la peña")
@@ -66,9 +69,9 @@ static func skipped(option: int, index: int) -> bool:
 	return wardrobe_only(option, index) or (RETIRED.has(option) and OPTIONS[option]["values"][index] in RETIRED[option])
 
 ## the wardrobe's rows: the creator's Pintas, and the neckerchief
-const WARDROBE := [0, 1, 15, 2, 28, 29, 17, 18, 12, 13, 14, 20]
+const WARDROBE := [0, 1, 15, 2, 28, 29, 17, 18, 12, 13, 32, 14, 20]
 ## for each option of the wardrobe that can be taken off, the value that is "nothing"
-const NOTHING := {0: 3, 12: 0, 13: 0, 14: 0, 17: 4, 20: 0, 28: 0, 29: 0}
+const NOTHING := {0: 3, 12: 0, 13: 0, 14: 0, 17: 4, 20: 0, 28: 0, 29: 0, 32: 0}
 
 ## What the wardrobe has to begin with: what you put on in the creator, each with taking it off where that can be
 ## done, and the neckerchief of your peña. option (as text, for the save) -> the values you have.
@@ -164,7 +167,7 @@ static func defaults() -> Array:
 static func random() -> Array:
 	var out: Array = []
 	for i in range(OPTIONS.size()):
-		var pick: int = 0 if i in WARDROBE_ONLY else randi() % OPTIONS[i]["values"].size()      # (the creator's own choices only)
+		var pick: int = 0 if i in WARDROBE_ONLY or (i in RARE and randf() < 0.7) else randi() % OPTIONS[i]["values"].size()      # (the creator's own choices only; a tattoo, now and then)
 		out.append(0 if skipped(i, pick) else pick)
 	return out
 
@@ -182,6 +185,13 @@ static func random_tab(sel: Array, tab: int) -> Array:
 			tries += 1
 		out[opt] = pick
 	return out
+
+## the tattoos' options (the face, the hands): not in the wardrobe, they are on you; Kiko el Tatus changes them
+const TATU_CARA := 30
+const TATU_MANOS := 31
+const TATTOOS := [TATU_CARA, TATU_MANOS]
+const PIERCING := 32            # the eyebrow's piercing: Kiko's too, but in the wardrobe (as earrings)
+const RARE := [TATU_CARA, TATU_MANOS, PIERCING]      # (Aleatorio: none of them, most of the time)
 
 ## fixes up a loaded/short selection so it is always valid
 static func clean(sel) -> Array:

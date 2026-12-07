@@ -2230,7 +2230,57 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 - **Hecho:** la nave blanca larga y las naves de chapa gris entre postes sobre zócalo blanco, con tejado de uralita; la tienda de ferretería y maquinaria en su cara a la calle; un camino de tierra por el pie del campo al sur de las naves.
 - **Sigue sin hacer:** el resto de la finca industrial (3988002, 003, 004, 014, 4089030); el pretil del puente y las casillas del campo (tanda C); las naves del arroyo (tanda D–E).
 
+## El puente del arroyo en el Camino de las Sierras y las casillas del campo (6/12, APROBADO)
+
+- **Hecho:** los pretiles de piedra y las barandas de hierro del puente; la casilla en ruinas y el corral de tapial del erial; árboles junto al arroyo, el olivar detrás de las casillas con aceitunas, y el suelo verde con hierbajos y matas en las orillas y el erial.
+- **Sigue sin hacer:** el arcén de grava de la carretera del puente; las naves de ladrillo del arroyo (tanda D–E); el resto de la finca industrial.
+
+## Las naves al sur del arroyo en el Camino de las Sierras (6/12, APROBADO)
+
+- **Hecho:** la nave de ladrillo con su portón verde, la nave larga de ladrillo con respiraderos, la nave blanca que faltaba a su lado, la casa blanca de teja y la caseta junto a la carretera; árboles sueltos y hierbajos con matas alrededor, sin manchas verdes.
+- **Sigue sin hacer:** el colgadizo al este de la primera nave; el anexo de la casa blanca; la caseta junto al camino del arroyo, que los árboles tapan en las fotos.
+
 ## Piñones a otra calle en las esquinas (6/12, pendiente)
 
 - **Hecho:** nueve esquinas con alero a la otra calle llevan faldón en vez del piñón (las de costado más largo, cotejadas con Street View), y la casa de granito y ladrillo de las Terradas muestra sus dos huecos con balcón en el costado. Desde la calle apenas se nota.
 - **Sigue sin hacer:** el resto de esquinas con piñón a otra calle (unas 370), apuntadas como tarea pendiente por el usuario; el color del ladrillo de la casa de las Terradas.
+
+## Malas hierbas en todo el campo, de cerca y de lejos (6/12, APROBADO)
+
+- **Hecho:** matas de hierba seca alrededor de la cámara en todo el campo abierto (en el PC y en los móviles medios), más ralas en sembrados y olivares; manchas de hierba pajiza en el suelo para verlas de lejos; las dos se quitan en Lite y Muy baja.
+- **Sigue sin hacer:** medirlo en un móvil de verdad; el resto de la finca industrial.
+
+## La finca industrial de detrás de la ferretería de la Calle de las Viñas (6/12, APROBADO)
+
+- **Hecho:** la nave blanca de panel junto al callejón, con su portón azul; la oficina blanca de dos plantas con rótulo; las naves viejas de revoco y las de panel blanco; el cobertizo abierto; los dos patios sin techo con tapia y portón al campo.
+- **Sigue sin hacer:** Plásticos Gaspar (las naves de 3988003 y la casa de ladrillo) lo refina Pretil a mano; las placas solares de los tejados; el callejón y los patios de hormigón.
+
+## La fila oeste de la Carretera Antigua en la entrada este (6/12, APROBADO)
+
+- **Hecho:** la casa de ladrillo con balcones y sus almacenes grises; el concesionario de panel blanco y cristal con su taller rojo; la casa de ladrillo naranja de tres plantas y la casa crema de ventanas en arco; las casitas viejas encaladas de puertas verdes; el antiguo hostal «CAMAS» con su porche; el bloque blanco de la esquina y la casita de detrás.
+- **Sigue sin hacer:** el hostal y su chimenea con nido de cigüeña los hace Pretil a mano; los porches abiertos de las casitas viejas; la explanada de delante; el otro lado de la carretera.
+
+## El lado este de la Carretera Antigua en la entrada este (6/12, APROBADO)
+
+- **Hecho:** la caja rosa del restaurante y la casa ocre de detrás de su jardín; el bar de carretera viejo con su anexo, su torre de ladrillo y la valla de malla; la tienda de ladrillo de la esquina y las naves blancas de detrás. El patio de Plásticos Gaspar, solado y sin matojos.
+- **Sigue sin hacer:** la marquesina metálica del bar; la lona verde de la malla; el jardín y el aparcamiento.
+
+## La Carretera Antigua: tramo sur, tramo norte y rotonda norte (6/12, APROBADO; la mueblería corregida, «Visto bueno»)
+
+- **Hecho:** el pabellón del colegio con su franja roja y el lavadero; la tienda de la gasolinera; la cafetería y su nave; la tienda acristalada; el supermercado y su oficina; la mueblería de frontón escalonado con sus jardineras; la casa blanca de bajo gris; la nave gris de puertas rojas, la nave de ladrillo, la fábrica de muebles, el salón de banquetes con su casa vieja y su nave, el concesionario de furgonetas; en la rotonda norte el taller, los neumáticos, las naves viejas, los recambios, la tapería, la fontanería y las naves blanca y rosa.
+- **Sigue sin hacer:** Pedroprix, el Tanatorio y la gasolinera de la cooperativa los hace Pretil a mano; las explanadas y aparcamientos; la terraza de la cafetería; el portón gris.
+
+## La Carretera Antigua, tramo sur lejano, explanadas y tejados (6/12, APROBADO: «Mucho mejor. Seguimos»)
+
+- **Hecho:** el edificio largo encalado y la tienda de muebles; la casa baja de zócalo de piedra; la nave de frontón escalonado; la nave azul de bloque; la fábrica de remolques; la casita de ladrillo tras el pino; las 5 adosadas de ladrillo del patio interior; el almacén y la casa baja de detrás; la nave gris de dos portones; las naves de la maquinaria agrícola con su patio de tractores; la nave de bloque de la esquina y la de saneamientos del cruce sur. Explanadas de asfalto (grava en la tienda de muebles, losas en la mueblería) delante de 34 naves y tiendas, y vados en dos naves, para llegar en coche. Tejados largos con más pendiente.
+- **Sigue sin hacer:** la gasolinera sur, su cafetería y el segundo tanatorio los hace Pretil; la oficina de ladrillo junto a la maquinaria (sin parcela); el cemento delante de la nave gris de dos portones; una cuña de tierra entre los vados de una nave.
+
+## Lo último de la Carretera Antigua (6/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** las casetas de ladrillo y blanca del campo del este; la caseta estrecha de adobe tras la nave de neumáticos; losas delante de la nave gris de dos portones.
+- **Sigue sin hacer:** las gasolineras del lavado y de la esquina sur y el colegio Santa Ana los hace Pretil; dos naves de detrás que no se ven (cajas); el bar con terraza (0 plantas en Catastro); la oficina de ladrillo de la maquinaria (sin parcela).
+
+## La Carretera de Madridejos a Turleque (7/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** la casa de ladrillo de dos plantas; la casa vieja ocre con su tapial; el almacén encalado; la tapia crema larga; las tres naves de ladrillo y bloque; la nave del portón verde con sus dos tapias; la caseta de la ventana enrejada; el almacén de la puerta corredera; los dos lados cortos de la nave de la esquina; la grava del hostal hasta la carretera.
+- **Sigue sin hacer:** dos naves (y algo la caseta de la ventana enrejada) salen sobre un zócalo alto; la tapia crema queda metida donde la pone Catastro; el almacén de la puerta corredera es aproximado (un árbol lo tapa); una casa metida que no se ve y algunas partes traseras.

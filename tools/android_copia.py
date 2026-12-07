@@ -3,6 +3,13 @@ imported "VRAM compressed" (ETC2 on a phone) instead of lossless.
 
     python tools/android_copia.py          make or bring up to date the copy, and import it (make_apk.py calls it)
     python tools/android_copia.py --lite   the same for Matritellus Lite, in dist/_android_lite/godot (MATRI_LITE=1 make_apk.py)
+    python tools/android_copia.py --play   the same for Google Play, in dist/_android_play/godot (make_aab.py)
+
+The Google Play copy (PublicarGooglePlay, 6 Dec 2026) is the Android copy as it is, the same package name and textures,
+and then in its Android preset: the feature "play" (actualiza.gd does not ask GitHub: Play bars an app from updating
+itself by any other way; the user: «Quitamos la auto-actualización en la versión de google play») and Godot's Gradle
+build making an Android App Bundle (.aab), which Play takes instead of an APK. Its android/ folder (Godot's Gradle
+template, put there by make_aab.py's export) is kept across mirrors.
 
 Matritellus Lite (the user, 5 Dec 2026: "Vamos a probar a añadir una versión Lite con los puntos 1 a 4", "Si a todos"),
 for the humblest phones, is a copy of its own, made as this one and then: its 3D textures at half their size on each side
@@ -37,6 +44,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'godot'
 COPY = ROOT / 'dist' / '_android' / 'godot'
 COPY_LITE = ROOT / 'dist' / '_android_lite' / 'godot'
+COPY_PLAY = ROOT / 'dist' / '_android_play' / 'godot'
 LITE_PACKAGE = 'com.lomoxgames.matritellus.lite'
 GODOT = 'C:/Users/luis_/Fable/tools/godot/Godot_v4.7.2-stable_win64_console.exe'
 MIN_SIDE = 128
@@ -65,7 +73,7 @@ def _mirror(COPY: pathlib.Path) -> None:
         shutil.copytree(first, COPY / '.godot')                     # (the first time: the imports already made)
     # /MIR: the same files (and gone the ones gone); /XD: not the pictures, not the cache, not data (a junction)
     r = subprocess.run(['robocopy', str(SRC), str(COPY), '/MIR', '/XD', str(SRC / 'shots'), str(SRC / '.godot'), str(SRC / 'data'),
-                        str(COPY / '.godot'), str(COPY / 'data'), '/XJ', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/R:2', '/W:1'],
+                        str(COPY / '.godot'), str(COPY / 'data'), str(COPY / 'android'), '/XJ', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/R:2', '/W:1'],
                        capture_output=True, text=True)
     if r.returncode >= 8:                                           # (robocopy: 0-7 are kinds of success)
         sys.exit('robocopy failed (%d): %s' % (r.returncode, r.stdout[-2000:]))
@@ -125,19 +133,45 @@ def _lite(COPY: pathlib.Path) -> None:
     p.write_text(head + sep + body + tail, encoding='utf8', newline='\n')
 
 
-def prepare(lite: bool = False) -> pathlib.Path:
-    COPY = COPY_LITE if lite else globals()['COPY']
+def _play(COPY: pathlib.Path) -> None:
+    """the Google Play copy's Android preset: the feature "play" and the Gradle build of an .aab"""
+    p = COPY / 'export_presets.cfg'
+    t = p.read_text(encoding='utf8')
+    head, sep, rest = t.partition('name="Android"')
+    assert sep
+    nxt = rest.find('\n[preset.', rest.find('[preset.1.options]') + 1)
+    body, tail = (rest, '') if nxt < 0 else (rest[:nxt], rest[nxt:])
+    for key, val in (('custom_features', '"play"'), ('gradle_build/use_gradle_build', 'true'), ('gradle_build/export_format', '1')):
+        body, n = re.subn(r'^%s=.*$' % re.escape(key), '%s=%s' % (key, val), body, count=1, flags=re.M)
+        assert n == 1, key
+    p.write_text(head + sep + body + tail, encoding='utf8', newline='\n')
+    # the two Android plugins of anuncios.gd, in this copy only (tools/play_addons: godot-sdk-integrations' AdMob 7.0 and
+    # Google Play Billing 3.3.0, MIT; robocopy has just taken addons/ away, godot/ has none): their export plugins put
+    # their .aar, their Maven dependencies and AdMob's application id (AdmobPlugin/android_export.cfg) into the bundle
+    shutil.copytree(ROOT / 'tools' / 'play_addons', COPY / 'addons', dirs_exist_ok=True)
+    p = COPY / 'project.godot'
+    t = p.read_text(encoding='utf8')
+    assert '[editor_plugins]' not in t
+    t = t.rstrip('\n') + ('\n\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/AdmobPlugin/plugin.cfg", '
+                          '"res://addons/GodotGooglePlayBilling/plugin.cfg")\n')
+    p.write_text(t, encoding='utf8', newline='\n')
+
+
+def prepare(lite: bool = False, play: bool = False) -> pathlib.Path:
+    COPY = COPY_LITE if lite else COPY_PLAY if play else globals()['COPY']
     _mirror(COPY)
     if lite:
         _lite(COPY)
+    if play:
+        _play(COPY)
     flipped, total = _flip(COPY, lite)
     r = subprocess.run([GODOT, '--headless', '--path', str(COPY), '--import'], capture_output=True, text=True, encoding='utf8', errors='replace')
     if r.returncode != 0:
         print(r.stdout[-3000:], r.stderr[-3000:])
         sys.exit('the Android copy could not be imported')
-    print('android copy%s: %s, %d textures compressed%s (%d rewritten now)' % (' (Lite)' if lite else '', COPY, total, ' and halved' if lite else '', flipped))
+    print('android copy%s: %s, %d textures compressed%s (%d rewritten now)' % (' (Lite)' if lite else ' (Google Play)' if play else '', COPY, total, ' and halved' if lite else '', flipped))
     return COPY
 
 
 if __name__ == '__main__':
-    prepare('--lite' in sys.argv[1:])
+    prepare('--lite' in sys.argv[1:], '--play' in sys.argv[1:])

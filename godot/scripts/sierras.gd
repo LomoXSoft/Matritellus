@@ -23,8 +23,15 @@ uniform vec3 col_near : source_color;
 uniform vec3 col_mid : source_color;
 uniform vec3 col_far : source_color;
 uniform vec3 haze : source_color;
+uniform vec3 field : source_color;   // the plain's own colour, close by (paint)
 varying float v_band;
 varying float v_rise;
+varying float v_at;                // this point's own rise over the eye
+varying float v_low;               // its foot's
+varying float v_plain;             // how high the plain alone reaches in this column (the land cut to PLAIN over the foot)
+
+// metres over the band's foot that still count as the plain (La Mancha's rolls a few tens; a sierra stands hundreds)
+const float PLAIN = 35.0;
 
 float land(vec2 p) {
 	vec2 uv = (p - rect.xy) / rect.zw;
@@ -42,20 +49,25 @@ void vertex() {
 	float e = land(eye.xz) + above;
 	// the foot of every band: the land 2.5 km out, a touch under it
 	float d = 2500.0;
-	float low = (land(eye.xz + dir * d) - d * d * 6.83e-8 - e) * k / d - 0.003;
-	float rise = low;
-	if (UV.y > 0.5) {
-		float d0 = band == 0 ? 2500.0 : (band == 1 ? 9000.0 : 25000.0);
-		float d1 = band == 0 ? 9000.0 : (band == 1 ? 25000.0 : 48000.0);
-		rise = low + 0.0004;
-		for (int i = 0; i < 64; i++) {
-			d = d0 * pow(d1 / d0, (float(i) + 0.5) / 64.0);
-			// (the earth's curve, less a little for the air's bending: 0.87 / 2R)
-			rise = max(rise, (land(eye.xz + dir * d) - d * d * 6.83e-8 - e) * k / d);
-		}
+	float foot = land(eye.xz + dir * d);
+	float low = (foot - d * d * 6.83e-8 - e) * k / d - 0.003;
+	float d0 = band == 0 ? 2500.0 : (band == 1 ? 9000.0 : 25000.0);
+	float d1 = band == 0 ? 9000.0 : (band == 1 ? 25000.0 : 48000.0);
+	float top = low + 0.0004;
+	float plain = low;
+	for (int i = 0; i < 64; i++) {
+		d = d0 * pow(d1 / d0, (float(i) + 0.5) / 64.0);
+		float h = land(eye.xz + dir * d);
+		float bend = d * d * 6.83e-8;      // (the earth's curve, less a little for the air's bending: 0.87 / 2R)
+		top = max(top, (h - bend - e) * k / d);
+		plain = max(plain, (min(h, foot + PLAIN) - bend - e) * k / d);
 	}
+	float rise = UV.y > 0.5 ? top : low;
 	v_band = float(band);
 	v_rise = rise - low;
+	v_at = rise;
+	v_low = low;
+	v_plain = plain;
 	vec3 at = eye + vec3(dir.x, rise, dir.y) * 1000.0;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
 	// right at the far end of the depth (it runs backwards: 0 is the farthest), the nearest band a hair in front
@@ -64,8 +76,15 @@ void vertex() {
 
 void fragment() {
 	vec3 c = v_band < 0.5 ? col_near : (v_band < 1.5 ? col_mid : col_far);
-	// paler at its foot, where there is more air in between
-	ALBEDO = mix(haze, c, clamp(v_rise / 0.012, 0.25, 1.0));
+	// over the plain: paler at its foot, where there is more air in between
+	vec3 hill = mix(haze, c, clamp((v_at - v_plain) / 0.012, 0.25, 1.0));
+	// Up to where the plain alone would reach it is the plain, not a hill (the user, 7 Dec 2026, on the title's view
+	// from the air: «una franja oscura y plana delante de las montañas»): the fields, the colour of the town's own
+	// outskirts near, hazier band by band out to the horizon.
+	float tt = clamp((v_at - v_low) / max(v_plain - v_low, 1e-5), 0.0, 1.0);
+	float air = v_band < 0.5 ? 0.12 + 0.38 * tt : (v_band < 1.5 ? 0.5 + 0.3 * tt : 0.8 + 0.2 * tt);
+	vec3 fields = mix(field, haze, air);
+	ALBEDO = mix(fields, hill, smoothstep(v_plain - 0.0006, v_plain + 0.0018, v_at));
 }
 "
 
@@ -239,6 +258,7 @@ func paint(top: Color, hor: Color, night: float) -> void:
 	var rock := Color(0.30, 0.34, 0.42).lerp(Color(0.05, 0.06, 0.10), night)
 	var haze := hor.lerp(top, 0.15)
 	_mat.set_shader_parameter("haze", haze)
+	_mat.set_shader_parameter("field", Color(0.66, 0.58, 0.45).lerp(Color(0.04, 0.045, 0.06), night).lerp(haze, 0.3))      # (as the outskirts' ground, in the fog; the shader hazes it further out)
 	if _hito_mat != null:
 		_hito_mat.set_shader_parameter("haze", haze)
 		_hito_mat.set_shader_parameter("night", night)

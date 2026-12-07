@@ -864,6 +864,18 @@
    "role": "La dependienta de la Óptica Calia, con bata blanca, gafas y pelo negro lacio. El letrero tenía que decir Óptica Dalia, pero lo imprimieron mal y le salía más barato cambiarse legalmente el nombre que el cartel. Si vuelves días después ya es «Calia (antes Dalia)» y te cuenta que lo resolvió. Vende gafas a 20 €, derechas a tu armario.",
    "where": "Tras el mostrador de la Óptica Calia, en la calle del Teniente Infante, con el horario de la tienda.",
    "notes": "Pedida por el usuario el 5/12/2026 (por Pretil), que la definió entera. Tienda, interior y textos de Pretil; ganchos en game.gd."
+  },
+  {
+   "id": "kiko",
+   "name": "Kiko el Tatus",
+   "foto": false,
+   "pos": [
+    9,
+    9
+   ],
+   "role": "El tatuador de Tatuajes Veneno: moño rubio oscuro, barba, gafas de pasta, dilataciones negras, camisa de cuadros, el tribal alrededor del ojo y tribal y anillos en las manos. Habla etéreo, como si tatuar fuese un concepto astral por encima del umbral humano (la cara, las manos, las orejas y la ceja son «portales»). Te cambia el tatuaje de la cara (50 €) y el de las manos (40 €), y te vende pendientes y piercings de ceja (20 €).",
+   "where": "En Tatuajes Veneno, calle del Teniente Infante 22, esquina con la Cervantes, con el horario de la tienda.",
+   "notes": "Pedido por el usuario el 6/12/2026, que lo definió (aspecto y forma de hablar). Tienda e interior de Pretil; Kiko, los tatuajes y sus textos de Sistemas. Precios de Sistemas, sin aprobar."
   }
  ],
  "links": [
@@ -1394,6 +1406,14 @@
    "label": "te vende gafas",
    "detail": "Todas las gafas a 20 €, como en la Corsa. Cerrada hasta el Vizum de la Josefa, igual que la Corsa.",
    "source": "dalia_q"
+  },
+  {
+   "a": "tu",
+   "b": "kiko",
+   "kind": "negocio",
+   "label": "te tatúa",
+   "detail": "Tatuajes de cara y manos, pendientes y piercings de ceja. Cerrada hasta el Vizum de la Josefa, como las ópticas.",
+   "source": "kiko_q"
   }
  ],
  "cabos": [

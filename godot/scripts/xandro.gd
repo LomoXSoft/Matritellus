@@ -204,7 +204,13 @@ func running() -> bool:
 func current_route_idx() -> int:
 	if not mission_won():
 		return 0
-	return posmod(int(G.stats.get("xandro_route", 0)), ROUTES.size())
+	var i: int = posmod(int(G.stats.get("xandro_route", 0)), ROUTES.size())
+	if G.get("eventos") != null and G.eventos != null:      # (an event on a route's way -- El Mercao' at the fairground, all Tuesday: the next one)
+		for _k in range(ROUTES.size()):
+			if not G.eventos.blocks(String(ROUTES[i]["id"])):
+				break
+			i = (i + 1) % ROUTES.size()
+	return i
 
 func place_npc() -> void:
 	if n == null or not is_instance_valid(n):
@@ -1087,7 +1093,7 @@ func _clear_hud() -> void:
 func _update_hud(pos: int) -> void:
 	if _hud_pos == null or not is_instance_valid(_hud_pos):
 		return
-	var ord_sfx: String = "º" if Loc.lang == "es" else ("位" if Loc.lang == "ja" else _en_ord(pos))
+	var ord_sfx: String = "º" if Loc.lang in ["es", "pt", "it"] else ("位" if Loc.lang == "ja" else _en_ord(pos))
 	_hud_pos.text = "%d%s" % [pos, ord_sfx]
 	_hud_pos.add_theme_color_override("font_color", G.hud.GOLD if pos <= 3 else G.hud.CREAM)
 	var laps: int = int(_route.get("laps", 1))

@@ -61,6 +61,8 @@ func tick(dt: float) -> void:
 	_t = EVERY
 	if G.motin != null and G.motin.has(n):           # (in the riot, or getting up after it: the riot has him)
 		return
+	if G.get("eventos") != null and G.eventos != null and G.eventos.guest_at("feliciano"):
+		return                                   # (at an event: eventos.gd has him until it lets him go)
 	if waiting():
 		var door: Vector2 = G.motin._spot(1) if G.motin != null else n.home
 		if n.p.distance_to(door) > 2.0:

@@ -25,6 +25,10 @@ const CLEAR := 0.3             # how far off the ground a walker is carried over
 ##   brow_color  the eyebrows' own colour (-1: the hair's)      nose  0 none · 1 a pink button · 2 a button
 ##   estampado   the print on a dress: 0 plain · 1 little flowers · 2 polka dots · 3 checks
 ##   toquilla    a crocheted shawl over the shoulders, its colour (-1: none)    mandil  a gingham apron, its colour (-1: none)
+##   tatu_cara   a tattoo on the face: 0 none · 1 teardrop · 2 three dots · 3 star · 4 tribal · 5 cobweb · 6 cross · 7 heart
+##               · 8 scratches        tatu_manos  on the hands: 0 none · 1 ink · 2 silver rings · 3 gold rings · 4 tribal and
+##               rings · 5 knuckle dots · 6 ink and a ring (6 Dec 2026: _tatu_cara, _tatu_manos)
+##   piercing    in the left eyebrow: 0 none · 1 silver hoop · 2 gold hoop · 3 silver bar · 4 gold bar (_piercing)
 
 const Parts = preload("res://scripts/parts.gd")
 const Brand = preload("res://scripts/brand.gd")
@@ -447,6 +451,8 @@ func set_look(o: Dictionary) -> void:
 	var lashes: int = o.get("lashes", 0)
 	var eh := _eyes(eyes, eye_c, lashes, skin)
 	for sx in [-1.0, 1.0]:
+		if sx < 0.0 and int(o.get("tatu_cara", 0)) == 4:
+			continue                                 # (the tribal covers that cheek)
 		_acc("ball", 0xf59a8c, Vector3(sx * 0.3, 1.27, 0.37), Vector3(0.09, 0.06, 0.04))
 	_nose(int(o.get("nose", 0)), skin)
 	var brows: int = o.get("brows", 3)
@@ -458,6 +464,8 @@ func set_look(o: Dictionary) -> void:
 		_tag_since("beard", _ti, _tn)
 	if int(o.get("barba3", 0)) == 1 and int(o.get("face", 0)) != 5:      # (three days' beard: an option of its own, with any beard or none)
 		_barba3(hair_c)
+	_tatu_cara(int(o.get("tatu_cara", 0)))
+	_piercing(int(o.get("piercing", 0)))
 	var ankle: int = o.get("socks", skin)            # (socks under sandals or slides: the foot shows in their colour)
 	var shod: int = int(o.get("shoe_type", FIRST_CALZADO))     # (neighbours who say nothing of it: the new trainers, as the user asked on 16 Nov 2026)
 	var fx: float = 0.17 * lerpf(1.0, _girth, 0.55)
@@ -469,6 +477,7 @@ func set_look(o: Dictionary) -> void:
 	_hr.name = "hand_r"
 	for n in [_fl, _fr, _hl, _hr]:
 		inner.add_child(n)
+	_tatu_manos(int(o.get("tatu_manos", 0)))
 	_phone = Parts.part("box", 0x1b1b1f, Vector3(0.54, 1.4, 0.1), Vector3(0.05, 0.24, 0.13))
 	_phone.visible = false
 	inner.add_child(_phone)
@@ -2579,6 +2588,165 @@ func _glasses(kind: int, col := -1) -> void:
 		_acc("ring_thin", 0x5a4636, Vector3(0, ey + 0.015, 0.0), Vector3.ONE * 0.524)
 
 # ---------------- earrings ----------------
+# ---------------- tattoos (the user, 6 Dec 2026: «Estaría bien añadir un sistema de tatuajes, lo añadimos al creador de
+# personajes y si quieres cambiártelo puedas ir a Tatuajes Veneno. Necesitamos varios tatuajes (sobre todo en cara y
+# cosas para las manos)») ----------------
+const TINTA := 0x1d2433                 # the ink: black going blue under the skin
+const PLATA := 0xd8dde2
+const ORO := 0xe6b422
+static var _tatu_meshes := {}
+
+## a stroke of ink on the head: `pts` are [dx, dy] in degrees round the bearing `b0` and elevation `e0` (dx towards the
+## figure's left, +x; dy up), `w0` its half-width at the start and `w1` at the end, in metres (or each point's own, as a
+## third number: [dx, dy, w])
+static func _ink(st: SurfaceTool, b0: float, e0: float, pts: Array, w0: float, w1 := -1.0, closed := false) -> void:
+	if w1 < 0.0:
+		w1 = w0
+	var ps: Array = []
+	var rx: Array = []
+	var ry: Array = []
+	var n := pts.size()
+	for i in range(n):
+		var e: float = e0 + float(pts[i][1])
+		ps.append(_head_pt(b0 + deg_to_rad(float(pts[i][0])) / cos(deg_to_rad(e)), e, 0.504))
+		rx.append(float(pts[i][2]) if (pts[i] as Array).size() > 2 else lerpf(w0, w1, float(i) / maxf(1.0, float(n - 1))))      # (a third number: that point's own half-width)
+		ry.append(0.0035)
+	_add_face_tube(st, ps, rx, ry, closed, 6)
+
+## a dot of ink, `r` across
+static func _ink_dot(st: SurfaceTool, b0: float, e0: float, x: float, y: float, r: float) -> void:
+	_ink(st, b0, e0, [[x - 0.25, y], [x + 0.25, y]], r)
+
+## a ring of `n` points round [x, y], `rx` by `ry` degrees (`wob`: every other point that much further in)
+static func _ink_loop(x: float, y: float, rx: float, ry: float, n: int, wob := 1.0, turn := 0.0) -> Array:
+	var out: Array = []
+	for k in range(n):
+		var a: float = turn + TAU * float(k) / float(n)
+		var f: float = wob if k % 2 == 1 else 1.0
+		out.append([x + sin(a) * rx * f, y + cos(a) * ry * f])
+	return out
+
+static func _tatu_cara_mesh(kind: int) -> ArrayMesh:
+	if _tatu_meshes.has(kind):
+		return _tatu_meshes[kind]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match kind:
+		1:      # a teardrop under the right eye
+			var b0 := -0.36
+			var e0 := -10.0
+			_ink(st, b0, e0, [[0.0, 3.2], [1.1, 0.6], [1.4, -0.7], [0.9, -1.9], [0.0, -2.3], [-0.9, -1.9], [-1.4, -0.7], [-1.1, 0.6]], 0.0042, -1.0, true)
+			_ink(st, b0, e0, [[0.0, 1.6], [0.6, -0.3], [0.0, -1.2], [-0.6, -0.3]], 0.005, -1.0, true)
+		2:      # three dots by the outer corner of the right eye
+			for d in [[0.0, 1.7], [-1.5, -0.9], [1.5, -0.9]]:
+				_ink_dot(st, -0.66, 0.0, d[0] * 1.3, d[1] * 1.3, 0.0105)
+		3:      # a star on the left cheekbone
+			_ink(st, 0.6, -5.0, _ink_loop(0.0, 0.0, 4.4, 4.4, 10, 0.42), 0.0042, -1.0, true)
+		4:      # the tribal round the right eye (Kiko el Tatus's; the user's picture, 6 Dec 2026: «Algo así»): two hooked
+			# swirls, one over the end of the brow curling down the temple, one under the eye curling on the cheekbone,
+			# each a thin point towards the nose, thick in the middle, and spikes back towards the ear
+			var b0 := -0.62
+			var e0 := 6.0
+			_ink(st, b0, e0, [[8.0, 18.0, 0.002], [5.0, 20.0, 0.006], [1.0, 21.5, 0.011], [-3.0, 21.0, 0.015], [-7.0, 18.5, 0.018], [-9.5, 14.5, 0.018],
+				[-10.0, 10.0, 0.016], [-8.5, 6.5, 0.013], [-5.5, 5.5, 0.01], [-3.5, 7.5, 0.007], [-4.5, 10.0, 0.005], [-6.5, 10.0, 0.002]], 0.0)
+			_ink(st, b0, e0, [[-6.0, 19.5, 0.009], [-10.0, 23.0, 0.005], [-14.0, 24.0, 0.001]], 0.0)
+			_ink(st, b0, e0, [[-10.0, 13.0, 0.008], [-13.5, 12.5, 0.004], [-16.0, 10.0, 0.001]], 0.0)
+			_ink(st, b0, e0, [[7.0, -11.0, 0.002], [3.0, -12.0, 0.006], [-1.0, -13.5, 0.011], [-5.0, -16.0, 0.016], [-7.5, -20.0, 0.017], [-7.0, -24.5, 0.015],
+				[-4.0, -26.5, 0.012], [-1.0, -25.0, 0.009], [-1.0, -22.0, 0.006], [-3.0, -21.0, 0.004], [-4.5, -22.5, 0.002]], 0.0)
+			_ink(st, b0, e0, [[-5.5, -15.0, 0.009], [-9.5, -12.0, 0.005], [-13.0, -11.5, 0.001]], 0.0)
+			_ink(st, b0, e0, [[-6.0, -25.0, 0.008], [-2.0, -29.0, 0.004], [1.0, -29.5, 0.001]], 0.0)
+		5:      # a cobweb on the left temple
+			var b0 := 1.02
+			var e0 := 12.0
+			for k in range(6):
+				var a: float = TAU * float(k) / 6.0 + 0.3
+				_ink(st, b0, e0, [[0.0, 0.0], [sin(a) * 7.5, cos(a) * 7.5]], 0.0028)
+			for rr in [3.0, 5.8]:
+				var ring: Array = []
+				for k in range(12):
+					var a2: float = TAU * float(k) / 12.0 + 0.3
+					var f: float = 1.0 if k % 2 == 0 else 0.86
+					ring.append([sin(a2) * rr * f, cos(a2) * rr * f])
+				_ink(st, b0, e0, ring, 0.0024, -1.0, true)
+		6:      # a little cross on the left cheekbone, under the eye
+			_ink(st, 0.42, -10.0, [[0.0, 2.6], [0.0, -2.6]], 0.0045)
+			_ink(st, 0.42, -10.0, [[-1.5, 0.9], [1.5, 0.9]], 0.0045)
+		7:      # a heart under the right eye
+			var pts: Array = []
+			for k in range(18):
+				var t: float = TAU * float(k) / 18.0
+				pts.append([0.18 * 16.0 * pow(sin(t), 3.0), 0.18 * (13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t))])
+			_ink(st, -0.48, -11.0, pts, 0.0042, -1.0, true)
+		8:      # three scratches down the left cheek
+			for i in range(3):
+				var x0: float = -3.0 + i * 2.5
+				_ink(st, 0.74, -6.0, [[x0, 4.8], [x0 + 1.2, 0.0], [x0 + 2.4, -4.8]], 0.0025, 0.0065)
+	_tatu_meshes[kind] = st.commit()
+	return _tatu_meshes[kind]
+
+func _tatu_cara(kind: int) -> void:
+	if kind <= 0 or kind > 8:
+		return
+	_beard_mesh_on(_tatu_cara_mesh(kind), TINTA)
+
+## a mark on a hand (a hand is a ball of radius one in its own measures): lying on it at `dir`, `scl` its size there (its
+## third, how much it stands off the skin); a ring lies flat on the skin
+func _hand_mark(hand: Node3D, dir: Vector3, scl: Vector3, hex: int, kind := "ball") -> void:
+	var d := dir.normalized()
+	var m := Parts.part(kind, hex, d * (0.99 if kind == "ball" else 1.0), Vector3.ONE)
+	var up := Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT
+	var turn := Basis(Vector3.RIGHT, PI / 2.0) if kind.begins_with("ring") else Basis()
+	m.basis = Basis.looking_at(d, up) * turn * Basis.from_scale(scl)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hand.add_child(m)
+
+func _tatu_manos(kind: int) -> void:
+	if kind <= 0 or kind > 6:
+		return
+	for hand in [_hl, _hr]:
+		if hand == null:
+			continue
+		var sx: float = signf(hand.position.x)
+		var dot := Vector3(0.16, 0.16, 0.06)
+		if kind == 1 or kind == 6:      # ink here and there on the backs (as Foski's)
+			for d in [Vector3(sx * 0.75, 0.6, 0.25), Vector3(sx * 0.9, 0.05, 0.42), Vector3(sx * 0.62, 0.3, -0.72), Vector3(sx * 0.3, 0.9, -0.3), Vector3(sx * 0.95, -0.3, -0.1)]:
+				_hand_mark(hand, d, dot, TINTA)
+		if kind == 2 or kind == 3 or kind == 4:      # rings on the knuckles
+			for d in [Vector3(sx * 0.35, -0.25, 0.9), Vector3(sx * 0.62, -0.05, 0.78), Vector3(sx * 0.08, -0.45, 0.88)]:
+				_hand_mark(hand, d, Vector3.ONE * 0.2, ORO if kind == 3 else PLATA, "ring")
+		if kind == 4:                   # a band of tribal round the outside, with its spikes
+			var a := Vector3(sx * 0.8, 0.55, -0.25).normalized()
+			var b := Vector3(sx * 0.55, -0.2, 0.8).normalized()
+			for i in range(8):
+				var t: float = float(i) / 7.0
+				var s: float = lerpf(0.2, 0.1, t)
+				_hand_mark(hand, a.slerp(b, t), Vector3(s, s, 0.06), TINTA)
+			for spike in [[0.3, Vector3(0, 0.5, 0)], [0.65, Vector3(0, -0.5, 0)]]:
+				var at: Vector3 = a.slerp(b, float(spike[0]))
+				for j in range(1, 3):
+					_hand_mark(hand, (at + (spike[1] as Vector3) * 0.25 * j).normalized(), Vector3.ONE * (0.12 - 0.03 * j) * Vector3(1, 1, 0.5), TINTA)
+		if kind == 5:                   # a dot on each knuckle
+			for i in range(4):
+				_hand_mark(hand, Vector3(sx * (0.12 + 0.2 * i), -0.3, 0.94), Vector3(0.1, 0.1, 0.05), TINTA)
+		if kind == 6 and sx > 0.0:      # ...and one ring
+			_hand_mark(hand, Vector3(sx * 0.35, -0.25, 0.9), Vector3.ONE * 0.2, PLATA, "ring")
+
+## a piercing through the outer end of the left eyebrow (the user, 6 Dec 2026: «piercing en las cejas en plata y oro
+## también, de aro y de punto»): a hoop through its lower edge, or a bar with a ball above and below it
+func _piercing(kind: int) -> void:
+	if kind <= 0 or kind > 4:
+		return
+	var metal: int = PLATA if kind % 2 == 1 else ORO
+	const B := 0.47
+	if kind <= 2:
+		var hoop := _acc("ring", metal, _head_pt(B, 18.8, 0.514), Vector3.ONE * 0.026)
+		var t := Vector3(cos(B), 0.0, -sin(B))      # (along the brow: the hoop's axis, so it stands out of the skin)
+		var nrm := (_head_pt(B, 18.8, 1.0) - Vector3(0.0, 1.38, 0.0)).normalized()
+		hoop.basis = Basis(nrm.cross(t).normalized(), t, nrm).orthonormalized() * Basis.from_scale(Vector3.ONE * 0.026)
+	else:
+		_acc("ball", metal, _head_pt(B, 25.0, 0.508), Vector3.ONE * 0.017)      # (a bit bigger: the silver one got lost on light skin)
+		_acc("ball", metal, _head_pt(B, 17.0, 0.508), Vector3.ONE * 0.017)
+
 func _earrings(kind: int) -> void:
 	if kind <= 0:
 		return

@@ -28,6 +28,8 @@ const HEAR := 9.0
 var G
 var sellers: Array = []          # npc.gd, in the order above
 var spots: Array = []            # where they stand (Vector2)
+var guests: Array = []           # buyers somebody else puts somewhere for a while (the market's fifth, mercao.gd): the same deal, the
+                                 # same count and a circle on the map while they are in it; meta "azafran_x": how many times PRICE they pay
 var _t := 0.0
 
 func setup(game) -> void:
@@ -91,7 +93,15 @@ func nearest(p: Vector2):
 
 ## for the map: a saffron circle at each, once they are there
 func marks() -> Array:
-	return spots if unlocked() else []
+	if not unlocked():
+		return []
+	if guests.is_empty():
+		return spots
+	var out: Array = spots.duplicate()
+	for n in guests:
+		if is_instance_valid(n) and not n.away:
+			out.append(n.p)
+	return out
 
 func talk(n) -> bool:
 	if n == null or not n.has_meta("azafran"):
@@ -100,7 +110,7 @@ func talk(n) -> bool:
 	if have <= 0:
 		G.say(n.shown_name(), Loc.t("azafran_nada").pick_random(), n.voice)
 		return true
-	var pay: int = have * PRICE
+	var pay: int = have * PRICE * int(n.get_meta("azafran_x", 1))      # (the market's buyer pays twice: mercao.gd)
 	G.saffron = 0
 	G.money += pay
 	G.stats["azafran_vendido"] = int(G.stats.get("azafran_vendido", 0)) + pay
@@ -121,6 +131,6 @@ func tick(dt: float, pp: Vector2) -> void:
 	_t = 6.0
 	if not unlocked():
 		return
-	for n in sellers:                                # now and then a call to whoever goes by
+	for n in sellers + guests:                       # now and then a call to whoever goes by
 		if is_instance_valid(n) and not n.away and n.p.distance_to(pp) < HEAR and G.dlg == null and randf() < 0.35:
 			n.bark(Loc.t("azafran_pregon").pick_random(), 3.0)

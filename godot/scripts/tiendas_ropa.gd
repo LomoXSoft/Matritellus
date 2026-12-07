@@ -23,6 +23,7 @@ const SHOPS := {
 	"pisacastana": "zapatos",
 	"optica": "gafas",
 	"tinf_optica": "gafas",          # (the Óptica Calia, Pretil's: shut like the Corsa until Josefa's Vizum)
+	"tinf_c22": "complementos",      # (Tatuajes Veneno, Pretil's: tattoos and earrings, Kiko el Tatus; kiko.gd)
 }
 
 var G

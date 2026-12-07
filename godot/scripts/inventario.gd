@@ -257,6 +257,10 @@ func key_items() -> Array:
 			"qty": 1,
 			"key": true,
 		})
+	# what an event's errand has put in your pockets (Josefa's knickers from El Mercao': bragas.gd, through eventos.gd)
+	if G.get("eventos") != null and G.eventos != null:
+		for row in G.eventos.carried():
+			out.append(row)
 	# Tobacco pack for Tomasa Malvora
 	if G.get("tomasa") != null and G.tomasa.has_tobacco():
 		out.append({
@@ -598,6 +602,13 @@ func _draw_icon(kind: String, c: Vector2, r: float) -> void:
 				draw_rect(Rect2(o + Vector2(-7, -6), Vector2(14, 17)), Color("3f7f3a") if k > 0 else Color("5aa84f"))
 				draw_rect(Rect2(o + Vector2(-7, -6), Vector2(14, 17)), INK, false, 1.6)
 			draw_line(c + Vector2(-8, 4), c + Vector2(-3, 4), Color("e8f3d8"), 2.0)
+		"bragas":                                # Josefa's knickers from El Mercao' (bragas.gd)
+			var kn := PackedVector2Array([c + Vector2(-13, -8), c + Vector2(13, -8), c + Vector2(12, 2), c + Vector2(4, 11), c + Vector2(-4, 11), c + Vector2(-12, 2)])
+			draw_colored_polygon(kn, Color("e9d2b8"))
+			draw_polyline(kn + PackedVector2Array([kn[0]]), INK, 1.8)
+			draw_rect(Rect2(c + Vector2(-13, -12), Vector2(26, 5)), Color("f6efe4"))
+			draw_rect(Rect2(c + Vector2(-13, -12), Vector2(26, 5)), INK, false, 1.4)
+			draw_circle(c + Vector2(0, -9.5), 2.4, Color("d9728a"))
 		"tabaco":
 			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 26)), Color("f4f2ec"))
 			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 10)), Color("c82420"))

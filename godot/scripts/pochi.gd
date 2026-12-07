@@ -8,7 +8,9 @@ extends RefCounted
 ##   Where: the Calle del Florido and its Bajada, at any hour, like his cousin Foski (foski.gd) but at his own pace and
 ##   starting from one end. No missions yet. While the Calasanz has its children out in the yard (school days, 10 to
 ##   13: ninos.gd), up and down the Calle del Palo in front of it (the user, 28 Nov 2026: "Si, pónselo"); he moves
-##   from one to the other while nobody sees him or where he goes, as his T-shirt changes.
+##   from one to the other while nobody sees him or where he goes, as his T-shirt changes. Not while an Event of the
+##   town calls him (the Tuesday market: eventos.gd GUESTS): then he is there like the rest, his hours by the school
+##   put aside (by_school(); the user, 7 Dec 2026).
 ##   Looks: big, fair, his hair cropped to nothing, three days' beard, black rectangular glasses, a dark wristband. A
 ##   T-shirt of another colour each day with a cartoon face on it (chibi(): big eyes, hair in points; made up here, it
 ##   is nobody's character).
@@ -44,7 +46,7 @@ var at_school := false          # walking the Calle del Palo by the Calasanz jus
 
 func setup(game) -> void:
 	G = game
-	at_school = school_hours() and not school_beat().is_empty()
+	at_school = by_school()
 	var beat := school_beat() if at_school else street()
 	n = G._make_npc("pochi", LOOK.duplicate(), "adult_m", school_start() if at_school else start())
 	n.still = false
@@ -102,6 +104,14 @@ func start() -> Vector2:
 func school_hours() -> bool:
 	return int(G.weekday) < 5 and G.clock >= Ninos.OUT_FROM and G.clock < Ninos.OUT_TO
 
+## his hour to be by the school, as things stand: not while an Event of the town calls him (the user, 7 Dec 2026:
+## "que Pochi esté los martes en el Mercao' también, al ser un evento y no dar él misión ni trabajar sus horarios
+## cambian, como todos los NPCs"; eventos.gd takes him there and brings him back)
+func by_school() -> bool:
+	if G.get("eventos") != null and G.eventos != null and G.eventos.calls("pochi"):
+		return false
+	return school_hours() and not school_beat().is_empty()
+
 ## the road nodes of the Calle del Palo near the school
 func school_beat() -> Dictionary:
 	var out := {}
@@ -122,7 +132,9 @@ func school_start() -> Vector2:
 
 ## from his streets to the school's or back, when the hour says so and nobody sees him go nor arrive
 func _move_on() -> void:
-	var want: bool = school_hours() and not school_beat().is_empty()
+	if G.get("eventos") != null and G.eventos != null and G.eventos.guest_at("pochi"):
+		return                                   # (at an Event: eventos.gd has him until it lets him go)
+	var want: bool = by_school()
 	if want == at_school or n.away or (n.state != "idle" and n.state != "walk") or G.talk_npc == n:
 		return
 	if G.sees(n.p) or G.sees(school_start() if want else start()):

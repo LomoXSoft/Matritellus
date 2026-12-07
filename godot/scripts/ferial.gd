@@ -79,6 +79,10 @@ var center := Vector2.ZERO          # the fountain's
 var island_r := 0.0
 var basin_r := 0.0
 var posts := 0                      # the market's frames
+var frame_grid := {}                # their posts: Vector2i(i across, j along) -> the post on the map (Eventos: the market's stalls)
+var frame_along := Vector2.ZERO     # the rows' two ways, unit vectors on the map
+var frame_across := Vector2.ZERO
+var frame_tall := 0.0               # the beams' height over the ground
 var lamps: Array = []
 var plaza: PackedVector2Array
 var walk_ends: Array = []           # the park's walk of setts: its two ends (the self-test)
@@ -854,6 +858,10 @@ func _frames() -> void:
 			var p := o + across * (i * 5.0) + along * (j * 4.4)
 			if Geometry2D.is_point_in_polygon(p, inner):
 				grid[Vector2i(i, j)] = p
+	frame_grid = grid
+	frame_along = along
+	frame_across = across
+	frame_tall = tall
 	for key: Vector2i in grid:
 		var p: Vector2 = grid[key]
 		var g := _g(p)

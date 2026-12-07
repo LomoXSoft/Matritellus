@@ -44,7 +44,7 @@ func _ready() -> void:
 var _held: Array = []
 func hold(on: bool) -> void:
 	if on:
-		for p in _players + [_crickets, _murmur] + _shots:
+		for p in _players + [_crickets, _murmur, _spot] + _shots:
 			if p != null and p.playing and not p.stream_paused:
 				p.stream_paused = true
 				_held.append(p)
@@ -134,6 +134,56 @@ func _file_stream(path: String, loop: bool) -> AudioStream:
 	elif s is AudioStreamOggVorbis or s is AudioStreamMP3:
 		s.loop = loop
 	return s
+
+# ---------------- an event's word over the radio ----------------
+## Spoken notices of the Events, over whatever station is on (the user, 7 Dec 2026): the clips are in
+## radio/eventos/<event>/<event>_1.ogg, _2.ogg... (the town crier's: tools/make_pregonero.py, guion/pregonero.json).
+## While one plays, the station's tune drops under it, and comes back when it is over. It is cut if the radio goes
+## off (out of the car, the dial turned to nothing, a chase); turning to another station does not cut it. Who plays
+## them and when is the event's own business (mercao.gd).
+const SPOT_UNDER := -18.0        # how far the tune drops while a notice is read (dB)
+var _spot: AudioStreamPlayer = null
+var _duck := 0.0
+
+## an event's clips, in order (by name, not by listing the folder: inside the Android package nothing can be listed)
+func spots(id: String) -> Array:
+	var out: Array = []
+	var dir := radio_root().path_join("eventos").path_join(id)
+	var n := 1
+	while FileAccess.file_exists(dir.path_join("%s_%d.ogg" % [id, n])):
+		out.append(dir.path_join("%s_%d.ogg" % [id, n]))
+		n += 1
+	return out
+
+func spot_on() -> bool:
+	return _spot != null and (_spot.playing or _spot.stream_paused)
+
+## reads a notice over the station that is on; false if the radio is not on, or the clip is not there
+func play_spot(path: String, db := -8.0) -> bool:
+	if not _track.begins_with("radio_"):
+		return false
+	var s := _file_stream(path, false)
+	if s == null:
+		return false
+	if _spot == null:
+		_spot = AudioStreamPlayer.new()
+		_spot.bus = "Music"
+		_spot.finished.connect(_spot_over)
+		add_child(_spot)
+	_spot.stream = s
+	_spot.volume_db = db
+	_spot.stream_paused = false
+	_spot.play()
+	_duck = SPOT_UNDER
+	return true
+
+func stop_spot() -> void:
+	if _spot != null:
+		_spot.stop()
+	_duck = 0.0
+
+func _spot_over() -> void:
+	_duck = 0.0
 
 ## The stations are on the air all the time, whether you listen or not (the user, 13 November 2026: tune in and the
 ## song is usually half way through; get out of the car and back in and it has gone on meanwhile). Each keeps when
@@ -276,8 +326,10 @@ func _stream(name: String, loop: bool) -> AudioStream:
 func music(track: String, db := -10.0) -> void:
 	if track == _track:
 		if track != "":
-			_players[_active].volume_db = lerpf(_players[_active].volume_db, db, 0.05)
+			_players[_active].volume_db = lerpf(_players[_active].volume_db, db + _duck, 0.05)      # (under an event's notice while it is read)
 		return
+	if _duck != 0.0 and not track.begins_with("radio_"):      # (the radio off in the middle of a notice: cut)
+		stop_spot()
 	_anchor()                                    # (leaving a station: it goes on from where you left it)
 	_track = track
 	var old: AudioStreamPlayer = _players[_active]
@@ -302,7 +354,7 @@ func music(track: String, db := -10.0) -> void:
 	p.stream_paused = false
 	p.play(from)
 	_fades[_active] = create_tween()
-	_fades[_active].tween_property(p, "volume_db", db, 0.9)
+	_fades[_active].tween_property(p, "volume_db", db + _duck, 0.9)
 
 var _fades: Array = [null, null]       # the fade going on on each music player, if any
 

@@ -871,14 +871,23 @@ func _tubos() -> void:
 	var mid := (x0 + x1) / 2.0
 	var hl := cy1 - cy0
 	for i in range(2):
-		var vl := 0.6 if i == 0 else 0.33          # (just clear of the cloth where it bellies out most)
-		var at := Vector3(mid, cy0 + hl * vl, _lona_p(cx0, cx1, cy0, cy1, zc, 0.5, vl).z + 0.02)
+		var vl := 0.6 if i == 0 else 0.33          # (clear of the cloth where it bellies out most: the big line's letters
+		# reach down to its middle and its folds, so 5 cm out -- Eventos, 7/12: «la primera línea se ve medio comida por la lona»)
+		var at := Vector3(mid, cy0 + hl * vl, _lona_p(cx0, cx1, cy0, cy1, zc, 0.5, 0.5).z + (0.05 if i == 0 else 0.03))
 		var l := _text(Pancarta.linea(i), at, 96 if i == 0 else 64, Pancarta.color(i), 0.0044)
 		l.double_sided = false
 		l.render_priority = 2
 		l.outline_render_priority = 1
-		Pancarta.apunta(l, i)
+		Pancarta.apunta(l, i, cx1 - cx0 - 0.3)
 		banner_lines += 1
+	# the market's fruit in its foot's corners, Tuesdays (pancarta.gd); its canvas and hems follow the banners' look
+	var fz := -INF
+	for fu: float in [0.06, 0.12, 0.2, 0.8, 0.88, 0.94]:
+		for fv: float in [0.06, 0.15, 0.3]:
+			fz = maxf(fz, _lona_p(cx0, cx1, cy0, cy1, zc, fu, fv).z)
+	Pancarta.frutas_esquinas(self, _xf, cx0 + 0.1, cx1 - 0.1, cy0 + 0.06, fz + 0.03, Pancarta.media_linea2(64, 0.0044))
+	Pancarta.tela_mas(_material("lona") as BaseMaterial3D, self)
+	Pancarta.tela_mas(_material("lona_dobladillo") as BaseMaterial3D, self, 0.82)
 	home()
 
 ## a point of the canvas, u across and v up it: bellied out in the middle, ridges pulled from each tie that die out
