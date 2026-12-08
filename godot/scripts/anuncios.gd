@@ -34,9 +34,9 @@ const PC_DAILY := 3               # each day in the ad-free version
 const PIC_AD := "res://assets/premium/anuncio.png"
 const PIC_HONOR := "res://assets/premium/honor.png"
 const PRODUCT := "sin_anuncios"                  # the in-app product's id in Play Console (one-time, 0,99 €)
-## The AdMob ad unit of the rewarded ad. Empty: Google's test ads (and the test app id in the plugin's
-## android_export.cfg) until the user's AdMob account has its own; the ids are not secret (every APK carries them).
-const REWARDED_ID := ""
+## The AdMob ad unit of the rewarded ad: the user's own since 8 Dec 2026 (empty would be Google's test ads); its app id
+## is in the plugin's android_export.cfg. The ids are not secret (every APK carries them).
+const REWARDED_ID := "ca-app-pub-6730042324498397/2132824720"
 const ADMOB := "res://addons/AdmobPlugin/Admob.gd"
 const BILLING := "res://addons/GodotGooglePlayBilling/BillingClient.gd"
 const INAPP := 0                                 # (BillingClient.ProductType.INAPP)
