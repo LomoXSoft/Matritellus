@@ -97,6 +97,11 @@ def run_once(modes: list, window: bool, timeout: float) -> int:
         result = "PARSE ERROR: stopped at once"
     elif not result:
         result = "NO RESULT (timeout after %.0f s, or the run stopped)" % took
+    elif " OK (" in result and errors:
+        # (the game said OK but broke on the way: "CASAS OK" with 0 checks and script errors, Texturas, 8 Dec 2026)
+        result = "NOT OK, %d script error%s: %s" % (len(errors), "" if len(errors) == 1 else "s", result)
+    elif " OK (" in result and oks == 0:
+        result = "NO CHECKS RAN (pictures only?): " + result
     print("%s  |  %d ok, %d failed  |  %.0f s  |  %s" % (result, oks, len(fails), took, os.path.relpath(log_path, ROOT)))
     for f in fails:
         print("  " + f[:400])

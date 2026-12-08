@@ -933,6 +933,19 @@ gaseur_built = [Polygon([(585.06, -820.83), (578.3, -828.27), (582.7, -832.25), 
 _gaseur_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'gasolinera_europa.gd')
 if not (os.path.exists(_gaseur_gd) and 'const READY := true' in open(_gaseur_gd, encoding='utf-8').read()):      # (not built yet: Catastro's part stays)
     GASEUR_RC, gaseur_built = None, []
+# The public school of Santa Ana by the Calle del Ruiseñor (godot/scripts/cpsana.gd; the user, 6 December 2026: «Si,
+# Santa Ana para Pretil»; 8 December: «Si, ves con el colegio»; Pretil's notes colegio_santa_ana/): its three raised
+# parts (Catastro's 1, 2 and 4) are not raised -- cpsana.gd builds them, its yard and its fences. Their rings go in
+# block_list as the map's own blocks had them (simplified, 5 cm out), so the streets round it keep their fitted widths.
+CPSANA_RC = '5087001VJ5658N'
+cpsana_built = [Polygon(orient(Polygon(r).simplify(0.25), 1.0).exterior).buffer(0.05) for r in (
+    [(770.09, 378.64), (771.47, 375.87), (773.06, 372.61), (769.32, 370.82), (772.28, 364.68), (780.97, 368.85), (793.5, 374.84), (787.63, 387.03), (781.11, 383.91)],
+    [(787.52, 318.23), (781.06, 315.14), (790.66, 295.2), (802.66, 300.94), (794.86, 317.16), (789.32, 314.51)],
+    [(780.59, 326.15), (781.25, 326.48), (782.69, 323.65), (788.87, 326.76), (780.74, 342.81), (773.35, 357.43), (773.12, 357.87), (772.27, 357.44),
+     (766.73, 354.65), (768.08, 351.99), (762.4, 349.14), (761.05, 351.79), (753.78, 348.13), (769.76, 316.5), (776.6, 319.93), (774.9, 323.29)])]
+_cpsana_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'cpsana.gd')
+if not (os.path.exists(_cpsana_gd) and 'const READY := true' in open(_cpsana_gd, encoding='utf-8').read()):      # (not built yet: Catastro's parts stay)
+    CPSANA_RC, cpsana_built = None, []
 # The cooperative on the Avenida de la Constitución is hand-built as well (godot/scripts/coop.gd), from street photos.
 # Its frame: the origin is on the centre line of the avenue at the south end of the compound, u runs north along
 # the avenue and the compound lies to the east of it. Catastro parts and generic trees are kept out of that rectangle.
@@ -1133,6 +1146,7 @@ def add_part(g, bid, floors, look=None, hand=None):
     if bid == TANSUR_RC: return                                  # ...and the second funeral home
     if bid == GASLAV_RC: return                                  # ...the car wash's petrol station on the Carretera de Villacañas
     if bid == GASEUR_RC: return                                  # ...and the petrol station by the roundabout
+    if bid == CPSANA_RC: return                                  # ...and the public school of Santa Ana
     if bid == VET_RC: return                                     # ...and the veterinary clinic of the Arroyuelo Medio
     if bid == SORPASSO_RC: return                                # ...and the pizzeria of the Paseo del Cristo
     if bid == ALMAZARA_RC: return                                # ...and the oil mill of the road to Villacañas
@@ -1811,6 +1825,7 @@ block_list.extend(cafebar_built)    # (its cafe-bar)
 block_list.extend(tansur_built)    # (and the second funeral home)
 block_list.extend(gaslav_built)    # (the car wash's petrol station)
 block_list.extend(gaseur_built)    # (and the one by the roundabout)
+block_list.extend(cpsana_built)    # (the public school of Santa Ana)
 block_tree = STRtree(block_list)
 def building_dist(x, z):
     i = block_tree.nearest(Point(x, z)); return block_list[i].distance(Point(x, z))

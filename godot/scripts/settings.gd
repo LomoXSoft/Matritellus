@@ -12,6 +12,35 @@ var testing := false
 ## (game.gd shows no rows for them), with a fog at 170 m and fewer neighbours (game.gd), and its settings go to a file of
 ## their own, so a computer's --lite never touches the game's.
 var lite: bool = OS.has_feature("lite") or OS.get_cmdline_user_args().has("--lite")
+## A phone's Muy baja goes further than a computer's (the user, 8 Dec 2026: "Sigue yendo muy lento en móviles de
+## media-baja gama", and "1 y 2" to Optimización's proposals): what the Lite did, on the game's own renderer -- the town
+## drawn to 175 m in a fog, the hills away, half the anonymous neighbours (from the next start), and the 3D LEAN_TALL
+## pixels tall whatever the screen. Muy baja is told by its far neighbours ("gente" 0). --movil-ligero: on a computer.
+var lean_flag: bool = OS.get_cmdline_user_args().has("--movil-ligero")
+const LEAN_TALL := 540.0
+func lean() -> bool:
+	return lite or ((OS.has_feature("mobile") or lean_flag) and int(data.get("gente", 1)) == 0)
+## The set a phone starts in (the same day): Muy baja or Baja -- none higher, as before -- from its graphics chip's
+## name and its memory. 6 GB or less goes in Muy baja whatever its chip: the game took 3.1-3.3 GB on the user's 7.5 GB
+## phone, most of it swapped out. Unknown chips go by the memory alone. The graphics page says which it was.
+var phone_pick := -1
+static func phone_tier(gpu: String, ram_gb: float) -> int:
+	if ram_gb > 0.0 and ram_gb < 6.5:
+		return 0
+	var m := RegEx.create_from_string("(adreno|mali|immortalis|xclipse)\\D*?(\\d+)").search(gpu.to_lower())
+	if m == null:
+		return 1 if ram_gb >= 7.0 else 0
+	var n := int(m.get_string(2))
+	match m.get_string(1):
+		"adreno":                                # (610-644 and 710-722 the cheaper ones; 650/660, 730 on and the 8xx,
+			return 1 if (n >= 650 and n < 700) or n >= 730 else 0       # the user's 810 among them, Baja)
+		"mali":                                  # (G31-G68 and G610/G615 the cheaper ones; G76-G78, G710 on, Baja)
+			return 1 if (n >= 76 and n < 100) or n >= 710 else 0
+	return 1                                     # (Immortalis, Xclipse: the dearer phones' chips)
+
+static func phone_ram_gb() -> float:
+	var p = OS.get_memory_info().get("physical", -1)
+	return float(p) / 1073741824.0 if int(p) > 0 else -1.0
 ## a new install: no settings saved yet (the game asks for its language first, before it looks for a newer version:
 ## the user, 1 Dec 2026). The self-test pretends one with --idioma.
 var fresh := false
@@ -34,7 +63,7 @@ var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8
 	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1,
 	"dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "filtro": 0, "dev": false,
 	"r9_camera": false, "r9_fx": false, "r9_rumble": true,
-	"bright": 6, "warm": "", "fisica": 0, "medidor": false, "gente": 1, "luz": 2}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
+	"bright": 6, "warm": "", "fisica": 0, "medidor": false, "gente": 1, "luz": 2, "aviso_lento": false, "movil_v": 0}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
 
 ## The graphics options (game.gd, apply_graphics, does what they say). The defaults are the game as it always was.
 ##   window     0 in a window · 1 full screen (borderless) · 2 full screen, exclusive
@@ -158,11 +187,16 @@ func _ready() -> void:
 	for p in Sfx.get_children():
 		if p is AudioStreamPlayer:
 			p.bus = "SFX"
+	if OS.has_feature("mobile"):
+		phone_pick = phone_tier(RenderingServer.get_video_adapter_name(), phone_ram_gb())
 	if OS.has_feature("mobile") and (testing or not FileAccess.file_exists(path)):      # a phone, the first time: Low (the game asks a lot of one as it is)
 		# (and the self-test on a phone too, since 1 Dec 2026: High's first frames hung a mid-range phone's graphics card)
 		for key in GRAPHICS:
-			data[key] = PRESETS[LOW][key]
+			data[key] = PRESETS[LOW if testing else phone_pick][key]      # (8 Dec 2026: Muy baja on the cheaper ones)
 		data["window"] = 1
+		if not testing:
+			data["fps"] = 1                      # (30 frames at most: steadier, and a phone that heats less slows less)
+			data["movil_v"] = 1
 	if OS.has_feature("mobile"):                 # (and 30 ticks a second, also where the settings were saved before there was the choice)
 		data["fisica"] = 1
 	for arg in OS.get_cmdline_user_args():      # (--fisica=N, --pasos=N: the ticks a second and most in a frame, to measure what a phone keeps up with)
@@ -185,7 +219,16 @@ func _ready() -> void:
 				data["shadows"] = 2
 				if preset() != HIGH:
 					data["shadows"] = 3
-	if not testing and first_and_safe(FileAccess.file_exists(BOOT_MARK), fresh):
+	var moved := false
+	if OS.has_feature("mobile") and not testing and int(data.get("movil_v", 0)) < 1:      # (a phone set up before 8 Dec 2026:
+		if preset() == LOW:                      # still at the Baja it was given, its own set now; 30 frames at most)
+			for key in GRAPHICS:
+				data[key] = PRESETS[phone_pick][key]
+		if int(data["fps"]) == 0:
+			data["fps"] = 1
+		data["movil_v"] = 1
+		moved = true
+	if not testing and (first_and_safe(FileAccess.file_exists(BOOT_MARK), fresh) or moved):
 		save()
 	if lite:                                    # (Muy baja, whatever was saved)
 		for key in GRAPHICS:

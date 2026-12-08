@@ -291,11 +291,17 @@ func _lay_map(wpoly: PackedVector2Array, lift: float, key) -> float:
 					if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
 						continue
 					var idx := Geometry2D.triangulate_polygon(piece)
-					if idx.is_empty():
-						for part: PackedVector2Array in Geometry2D.decompose_polygon_in_convex(piece):
-							for t in range(1, part.size() - 1):
-								tri(_on(part[0], lift), _on(part[t], lift), _on(part[t + 1], lift), key, Vector3.UP)
-								laid += absf((part[t] - part[0]).cross(part[t + 1] - part[0])) / 2.0
+					if idx.is_empty():                         # (a piece that will not triangulate, a sliver touching itself: Delaunay over its
+						var dl := Geometry2D.triangulate_delaunay(piece)   # corners, keeping the triangles whose middle is inside it --
+						for t in range(0, dl.size(), 3):                   # decompose_polygon_in_convex failed on these and left holes)
+							var p0: Vector2 = piece[dl[t]]
+							var p1: Vector2 = piece[dl[t + 1]]
+							var p2: Vector2 = piece[dl[t + 2]]
+							var ar := absf((p1 - p0).cross(p2 - p0)) / 2.0
+							if ar < 0.0001 or not Geometry2D.is_point_in_polygon((p0 + p1 + p2) / 3.0, piece):
+								continue
+							tri(_on(p0, lift), _on(p1, lift), _on(p2, lift), key, Vector3.UP)
+							laid += ar
 						continue
 					for t in range(0, idx.size(), 3):
 						tri(_on(piece[idx[t]], lift), _on(piece[idx[t + 1]], lift), _on(piece[idx[t + 2]], lift), key, Vector3.UP)

@@ -856,7 +856,7 @@ func apply_graphics() -> void:
 	var few: bool = int(d.get("gente", 1)) == 0  # (Muy baja: the neighbours a long way off hidden and moved in jumps sooner)
 	npc_hide_d2 = (120.0 if few else 185.0) ** 2
 	npc_far_d2 = (35.0 if few else 55.0) ** 2
-	if Settings.lite:                            # (Matritellus Lite: hidden inside its fog, and in jumps sooner still)
+	if Settings.lean():                          # (Matritellus Lite, a phone's Muy baja: hidden inside its fog, and in jumps sooner still)
 		npc_hide_d2 = 100.0 ** 2
 		npc_far_d2 = 30.0 ** 2
 	var vp := get_viewport()
@@ -869,12 +869,14 @@ func apply_graphics() -> void:
 		scale *= minf(1.0, float((Settings.RESOLUTIONS[int(d["res"])] as Vector2i).y) / tall)
 	var ups: int = mini(int(d["upscale"]), Settings.upscalers() - 1)       # (a phone: bilinear alone)
 	var dyn: bool = bool(d["dynres"])
+	if Settings.lean():                          # (a phone's Muy baja: the 3D Settings.LEAN_TALL pixels tall, whatever the screen)
+		scale = minf(1.0, Settings.LEAN_TALL / maxf(1.0, float(get_window().size.y)))
 	_base_scale = scale
 	if not dyn:
 		_dyn_k = 1.0
 	vp.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][ups] \
 		if (scale < 0.99 or dyn or ups == 2) else Viewport.SCALING_3D_MODE_BILINEAR       # (FSR 2 also smooths the edges at full size)
-	vp.scaling_3d_scale = clampf(scale * _dyn_k, 0.5, 1.0)
+	vp.scaling_3d_scale = clampf(scale * _dyn_k, 0.25 if Settings.lean() else 0.5, 1.0)
 	vp.mesh_lod_threshold = 2.5 if bool(d["lod"]) else 0.0      # (0: every mesh at its fullest, however far)
 	vp.use_occlusion_culling = bool(d["occlusion"])
 	if bool(d["occlusion"]):
@@ -905,7 +907,7 @@ func apply_graphics() -> void:
 		cam.far = 170.0                      # to hide where it stops
 		env.fog_density = 0.022
 		env.fog_sky_affect = 1.0
-	elif Settings.lite:                          # Matritellus Lite (settings.gd lite): the town drawn to 175 m, a fog from
+	elif Settings.lean():                        # Matritellus Lite, a phone's Muy baja (settings.gd lean): the town drawn to 175 m, a fog from
 		cam.far = 175.0                          # 90 m that is whole at 170, and the hills away (beyond it all)
 		env.fog_mode = Environment.FOG_MODE_DEPTH
 		env.fog_depth_begin = 90.0
@@ -951,7 +953,7 @@ func apply_graphics() -> void:
 		if OS.has_feature("mobile"):
 			lv = mini(lv, 1)
 		luz_fx.fog_base = env.fog_density
-		luz_fx.silent = bool(d.get("silent", false)) or Settings.lite      # (Lite: its depth fog kept as it is, as the Silent Hill's)
+		luz_fx.silent = bool(d.get("silent", false)) or Settings.lean()      # (Lite: its depth fog kept as it is, as the Silent Hill's)
 		luz_fx._was_on = true                     # (the fog and the glow set afresh either way)
 		luz_fx.set_level(lv)
 		_apply_sky()
@@ -982,7 +984,7 @@ func _dynres() -> void:
 	elif fps >= want * 0.98:
 		_dyn_k = minf(1.0, _dyn_k + 0.04)
 	if _dyn_k != was:
-		get_viewport().scaling_3d_scale = clampf(_base_scale * _dyn_k, 0.5, 1.0)
+		get_viewport().scaling_3d_scale = clampf(_base_scale * _dyn_k, 0.25 if Settings.lean() else 0.5, 1.0)
 		if coop_local != null and coop_local.active:
 			coop_local.sync_viewport_settings()
 
@@ -2611,7 +2613,7 @@ func _setup_places_and_actors() -> void:
 
 	# anonymous neighbours, each with one of the standard voices and a look to match
 	var walk := MapData.segs.filter(func(s): return (s.road["h"] == "residential" or s.road["h"] == "tertiary") and (s.a + Vector2(50, 0)).length() < 850.0)
-	for i in range(NEIGHBOURS_LITE if Settings.lite else NEIGHBOURS):
+	for i in range(NEIGHBOURS_LITE if Settings.lean() else NEIGHBOURS):
 		var kind: int = NEIGHBOUR_MIX[i % NEIGHBOUR_MIX.size()]
 		var n = _add_npc("", _neighbour_look(NEIGHBOUR_VOICES[kind]), NEIGHBOUR_VOICES[kind], walk.pick_random().a, randf_range(-4.0, 4.0))
 		n.lines_key = "generic"
@@ -2849,6 +2851,8 @@ func _menu_page(id: String) -> Dictionary:
 				items.append(row.call("s_filtro", pick.call("filtro", "s_filtro_v"), "filtro", 4))
 				for it in items:
 					it["size"] = 26                  # (five rows: the big painted letters, like the other pages)
+				if Settings.phone_pick >= 0:       # (a phone: the set its chip and memory call for, settings.gd phone_tier)
+					items.append({"text": Loc.t("s_recomendado") % (Loc.t("s_presets") as Array)[Settings.phone_pick], "size": 19})
 				items.append({"text": Loc.t("s_advanced"), "do": _goto.bind("graphics_adv")})
 				items.append({"text": Loc.t("m_back"), "do": _goto.bind("settings")})
 				return {"title": Loc.t("s_graphics").to_upper(), "items": items, "back": "settings", "foot": Loc.t("m_foot_set")}
@@ -5649,6 +5653,58 @@ func ask(n, who: String, line: String, options: Array) -> void:
 			if _ask != null:
 				_ask["sel"] = k
 				hud.set_answer(k))
+
+## A phone that goes slow (the user, 8 Dec 2026: "1 y 2", Optimización's proposals): its frames counted over twenty
+## seconds of play at a time, after the first ten (the shaders being made), for its first five minutes in a start;
+## under SLOW_FPS, the game asks once -- on foot, nothing else going on -- whether to go to Muy baja. Never again after
+## it asked (Settings "aviso_lento"), nor once in Muy baja. --aviso-lento: on a computer too.
+const SLOW_FPS := 24.0
+var _slow := {"wait": 10.0, "t0": -1, "f0": 0, "spent": 0.0, "done": false, "due": -1.0}
+func _slow_check(dt: float) -> void:
+	if _slow["done"] or not (OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--aviso-lento")) or Settings.testing:
+		return
+	if Settings.preset() == 0 or bool(Settings.data.get("aviso_lento", false)):
+		_slow["done"] = true
+		return
+	if phase != "play" or paused or menu.visible:
+		_slow["t0"] = -1
+		return
+	if float(_slow["due"]) >= 0.0:               # (slow: asked once on foot, with nothing else on the screen)
+		if in_car == null and dlg == null and _ask == null:
+			_slow_ask(float(_slow["due"]))
+		return
+	if float(_slow["wait"]) > 0.0:
+		_slow["wait"] = float(_slow["wait"]) - dt
+		return
+	var now := Time.get_ticks_msec()
+	if int(_slow["t0"]) < 0:
+		_slow["t0"] = now
+		_slow["f0"] = Engine.get_frames_drawn()
+		return
+	var secs: float = (now - int(_slow["t0"])) / 1000.0
+	if secs < 20.0:
+		return
+	var fps: float = float(Engine.get_frames_drawn() - int(_slow["f0"])) / secs
+	_slow["spent"] = float(_slow["spent"]) + secs
+	_slow["t0"] = -1
+	if fps < SLOW_FPS:
+		_slow["due"] = fps
+	elif float(_slow["spent"]) >= 300.0:
+		_slow["done"] = true
+
+func _slow_ask(fps: float) -> void:
+	_slow["done"] = true
+	Settings.data["aviso_lento"] = true
+	Settings.save()
+	ask(null, "", Loc.t("movil_lento") % roundi(fps), [[Loc.t("movil_lento_si"), _slow_yes], [Loc.t("movil_lento_no"), func(): phase = "play"]])
+
+func _slow_yes() -> void:
+	phase = "play"
+	for key in Settings.GRAPHICS:
+		Settings.data[key] = Settings.PRESETS[0][key]
+	Settings.apply()
+	Settings.save()
+	hud.toast(Loc.t("movil_lento_hecho"), 9.0)
 
 func _ask_move(by: int) -> void:
 	var opts: Array = _ask["options"]
@@ -8463,6 +8519,7 @@ func _tick_game(delta: float) -> void:
 	if phase == "trailer":
 		return
 	var dt := minf(delta, 0.05)
+	_slow_check(dt)
 	_refresh_others()
 	if coop_mgr != null and (coop or coop_mgr.is_busy()):
 		coop_mgr.tick(dt)
@@ -8512,9 +8569,9 @@ func _tick_game(delta: float) -> void:
 		var a := time * 0.12
 		# (Matritellus Lite: much closer, inside its fog, which starts at 90 m -- the user, 5 Dec 2026: "se podría hacer
 		# más zoom? Que un poco feo ver tanta niebla nada más abrir el juego")
-		var radius := lerpf(170.0, 52.0, k) if Settings.lite else lerpf(430.0, 120.0, k)
+		var radius := lerpf(170.0, 52.0, k) if Settings.lean() else lerpf(430.0, 120.0, k)
 		var gy0: float = MapData.height(c0)
-		var up := lerpf(90.0, 24.0, k) if Settings.lite else lerpf(230.0, 55.0, k)
+		var up := lerpf(90.0, 24.0, k) if Settings.lean() else lerpf(230.0, 55.0, k)
 		cam.position = Vector3(c0.x + sin(a) * radius, gy0 + up, c0.y + cos(a) * radius)
 		cam.look_at(Vector3(c0.x, gy0 + lerpf(30.0, 6.0, k), c0.y))
 		return

@@ -28,6 +28,11 @@ la Tía Paca, la Pili, Tomasa); la ruta del colesterol, los chismes, los avisos 
 coche tirao». Para todos los que hablan manchego (el alcalde no); la prueba `palabros` lo vigila, y Radio Patio lo
 lee «ma» / «man» (`tts_clean` en `tools/make_radio_patio.py`).
 
+**«Sus», no «os»** (Luis, 8-12-2026: «Sus creéis que sois mu listos», «para todos menos niños»): «sus vais», «sus lo
+firmo», «si sus paran». Para todos los que hablan manchego menos los críos (`generic_kid`, `crio_grito`, Kevin-José
+y el Niño Negro Gordo de Pueblo), que dicen «os»; el alcalde tampoco. La prueba `palabros` lo vigila (`HABLA_NINOS`
+en `selftest.gd`).
+
 **Guasap**, no «WhatsApp»: la marca no sale en el juego; en «es» se escribe «Guasap» (Luis, 28-11-2026: «Cámbialo a Guasap»), y en «en» se dice «group chat».
 
 Y dos más (Luis, 12-11-2026):

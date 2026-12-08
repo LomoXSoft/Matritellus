@@ -10218,6 +10218,54 @@ func _precios_checks(what: String, tb, want: int) -> void:
 	_check(n == want and in_range and today_ok and all_in and seen.size() >= 20 and steady and next_ok,
 		"%s: %d prices (want %d), today's between 1.19 and 1.99 (%s, %s: %s), over 60 days %d different prices all in range (%s), the next day shows its own (%s)" % [what, n, want, in_range, today_ok, (tb.labels[0][0] as Label3D).text if n > 0 else "-", seen.size(), all_in, next_ok])
 
+## The public school of Santa Ana (cpsana.gd; the user, 8 Dec 2026: «Si, ves con el colegio»): its four pieces, how
+## high its roofs stand, its yard laid (sand, concrete, the court), its railing and walls solid, the gate before the way
+## in open, the name over it, the two flags, nothing on the asphalt and the streets round it as wide as before
+func _cpsana_checks() -> void:
+	var byk := _pieces_of("cpsana")
+	_check(byk.size() == 4, "the public school of Santa Ana is built by hand (its pieces: %s)" % str(byk.keys()))
+	if byk.size() < 4:
+		return
+	var e = byk["edificio"]
+	var a = byk["alas"]
+	var p = byk["patio"]
+	var v = byk["vallas"]
+	print("  cpsana: %d windows, %d trees, %d benches, %.0f m2 of concrete, %.0f m2 of sand, %.0f m2 of court, %.0f m of railing, %.0f m of wall" % [int(e.windows) + int(a.windows), int(p.trees), int(p.benches), float(p.paved), float(p.sand), float(p.court_m2), float(v.rail_m), float(v.wall_m)])
+	_check(int(e.windows) >= 40 and int(a.windows) >= 15, "its main block and its wings have their windows (%d, %d)" % [int(e.windows), int(a.windows)])
+	_check(float(p.paved) > 2600.0 and float(p.sand) > 2800.0 and float(p.court_m2) > 600.0, "its yard is laid: concrete, the north yard's sand, the court (%.0f, %.0f, %.0f m2)" % [float(p.paved), float(p.sand), float(p.court_m2)])
+	_check(int(p.trees) >= 18 and int(p.benches) == 6, "its trees and benches are in the yard (%d, %d)" % [int(p.trees), int(p.benches)])
+	_check(float(v.rail_m) > 220.0 and float(v.wall_m) > 70.0, "the railing runs along its three streets and the walls along its neighbours (%.0f m, %.0f m)" % [float(v.rail_m), float(v.wall_m)])
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var tops := ""
+	var tops_ok := true
+	for q: Array in [["main block", e.spot(3.5, 18.0), 6.8, 8.8], ["north wing", a.spot(15.95, -19.5), 3.2, 4.2], ["south wing", a.spot(37.75, 48.5), 3.2, 4.2], ["annex", a.spot(52.7, 47.75), 3.2, 4.8], ["porch", a.spot(0.0, -24.0), 2.5, 3.6]]:
+		var got: float = _parcel_top(space, q[1])
+		tops += " %s %.2f;" % [q[0], got]
+		tops_ok = tops_ok and got > float(q[2]) and got < float(q[3])
+	_check(tops_ok, "its roofs stand as high as they should:%s" % tops)
+	var ft: Array = _parcel_feet(byk.values())
+	_check(float(ft[0]) > 0.5, "none of it stands on the asphalt (%.2f m off at the closest, at %s)" % [float(ft[0]), str(ft[1])])
+	var solid_s := ""
+	var all_solid := true
+	for q: Array in [["the railing on the Ruiseñor", e.spot(-12.5, 30.0), e.spot(-8.5, 30.0)], ["the railing on Santa Ana", e.spot(5.0, -100.5), e.spot(5.0, -93.0)],
+			["the wall to the neighbours", e.spot(56.5, 20.0), e.spot(59.5, 20.0)], ["the main block", e.spot(-1.0, 25.0), e.spot(2.0, 25.0)]]:
+		var hit: bool = _parcel_wall(space, q[1], q[2])
+		solid_s += " %s %s;" % [q[0], str(hit)]
+		all_solid = all_solid and hit
+	_check(all_solid, "its railing, walls and buildings cannot be walked through:%s" % solid_s)
+	_check(v.gate_spot != Vector2.ZERO and not _parcel_wall(space, e.spot(-13.0, 13.5), e.spot(-2.5, 13.5)), "the gate before the way in is open: you walk in from the Ruiseñor to the door")
+	var nm = e.find_child("NombreColegio", true, false)
+	var sg = e.find_child("SiglasColegio", true, false)
+	_check(nm != null and sg != null and String(nm.text) == "Santona" and String(sg.text) == "C.P." and (e.flags as Array).size() == 3, "the balcony over the way in says «C.P. Santona» and its three flags hang over it (%s %s, %d)" % [str(sg.text) if sg != null else "-", str(nm.text) if nm != null else "-", (e.flags as Array).size()])
+	var widths := ""
+	var wide_ok := true
+	for q: Array in [["the Ruiseñor", e.spot(-16.0, 10.0), 3.7], ["the little south street", e.spot(0.0, 57.0), 2.2], ["Santa Ana", e.spot(5.0, -103.5), 4.4]]:
+		var rd: Dictionary = MapData.nearest_road(q[1])
+		var hw: float = 0.0 if rd.is_empty() else MapData.fitted_hw(rd["seg"])
+		widths += " %s %.2f;" % [q[0], hw]
+		wide_ok = wide_ok and hw >= float(q[2])
+	_check(wide_ok, "the streets round it keep their widths (half-widths):%s" % widths)
+
 func _gasolinera_europa_checks() -> void:
 	var byk := _pieces_of("gasolinera_europa")
 	_check(byk.size() == 3, "the petrol station by the roundabout is built by hand (its pieces: %s)" % str(byk.keys()))
@@ -23094,7 +23142,8 @@ func _palabros_checks() -> void:
 		"cerquillo": "(?<!\\pL)(?<!el )bordillos?(?!\\pL)",
 		"ná": "(?<!\\pL)na(?![\\pL'’])",
 		"sentío": "(?<!\\pL)sentido(?!\\pL)",
-		"m'a/m'an": "(?<!\\pL)me han?(?!\\pL)"}     # («M'an dicho que eres rápido»: the user, 28 Nov 2026)
+		"m'a/m'an": "(?<!\\pL)me han?(?!\\pL)",     # («M'an dicho que eres rápido»: the user, 28 Nov 2026)
+		"sus": "(?<!\\pL)os(?!\\pL)"}     # («Sus creéis que sois mu listos», for all but the children: the user, 8 Dec 2026)
 	for r in reglas:
 		reglas[r] = RegEx.create_from_string(reglas[r])
 	var quoted := RegEx.create_from_string("«[^»]*»")
@@ -23106,7 +23155,10 @@ func _palabros_checks() -> void:
 		if es == null or _habla_fina(String(k)):
 			continue
 		var text := quoted.sub(str(es).to_lower(), "", true)
+		var nino := _habla_nina(String(k))
 		for r in reglas:
+			if r == "sus" and nino:
+				continue
 			var m: RegExMatch = reglas[r].search(text)
 			if m != null:
 				broken.append("%s «%s» (%s)" % [k, m.get_string(), r])
@@ -23424,6 +23476,13 @@ const HABLA_FINA := ["alcalde", "alcalde_", "carta_bien_alcalde", "carta_mal_alc
 ## in game.gd); a key is theirs if it is the name or begins with it and "_".
 const HABLA_VIEJA := ["generic_old", "whisper_old", "ouch_old", "luto_", "dolores", "genaro", "josefa", "madre_alcalde",
 	"paca", "pili", "tomasa"]
+
+## Who speaks as the children do: they keep «os» where everyone else says «sus» (the user, 8 Dec 2026: «para todos menos
+## niños»); a key is theirs if it is the name or begins with it and "_".
+const HABLA_NINOS := ["generic_kid", "crio_grito", "kevin", "nino_negro"]
+
+func _habla_nina(k: String) -> bool:
+	return HABLA_NINOS.any(func(p: String) -> bool: return k == p or k.begins_with(p + "_"))
 
 func _habla_vieja(k: String) -> bool:
 	return HABLA_VIEJA.any(func(p: String) -> bool: return k == p or k.begins_with(p if p.ends_with("_") else p + "_"))
@@ -32751,6 +32810,85 @@ func _creditos_checks() -> void:
 ## The safe start (the user, 7 Dec 2026, two players on Windows whose game closed as the loading ended): a start whose
 ## last one died loading goes in Muy baja and says so on the title; while nobody has chosen, a built-in graphics chip
 ## starts in Baja; the mark comes and goes in its own file.
+## A phone's first set from its chip and memory, the lighter Muy baja of a phone (Settings.lean: the Lite's fog and
+## people, the 3D LEAN_TALL pixels tall) and the question to a slow phone (the user, 8 Dec 2026: "1 y 2").
+func _movil_ajuste_checks() -> void:
+	var S = Settings
+	var was: Dictionary = S.data.duplicate(true)
+	var flag_was: bool = S.lean_flag
+	var table := [["Adreno (TM) 610", 3.7, 0], ["Adreno (TM) 619", 7.5, 0], ["Adreno (TM) 720", 7.5, 0], ["Adreno (TM) 810", 7.5, 1],
+		["Adreno (TM) 660", 7.5, 1], ["Adreno (TM) 740", 11.2, 1], ["Adreno (TM) 740", 5.6, 0], ["Mali-G52 MC2", 3.8, 0],
+		["Mali-G57 MC2", 7.4, 0], ["Mali-G615 MC2", 7.4, 0], ["Mali-G78 MP20", 7.4, 1], ["Mali-G710 MC10", 7.4, 1],
+		["Immortalis-G715 MC11", 11.0, 1], ["Samsung Xclipse 920", 7.4, 1], ["PowerVR Rogue GE8320", 2.8, 0], ["", 7.4, 1], ["", 5.5, 0], ["Mali-G57", -1.0, 0]]
+	var wrong := []
+	for t in table:
+		if S.phone_tier(t[0], t[1]) != t[2]:
+			wrong.append("%s %.1f GB -> %d" % [t[0], t[1], S.phone_tier(t[0], t[1])])
+	_check(wrong.is_empty(), "a phone's first set from its chip and memory: %d cases, wrong: %s" % [table.size(), ", ".join(wrong)])
+	_check(S.phone_ram_gb() > 1.0, "this machine's memory read: %.1f GB" % S.phone_ram_gb())
+	# the lighter Muy baja (a phone, or --movil-ligero)
+	S.lean_flag = true
+	for key in S.GRAPHICS:
+		S.data[key] = S.PRESETS[0][key]
+	S.apply()
+	await _frames(3)
+	var want: float = minf(1.0, S.LEAN_TALL / float(get_window().size.y))
+	var sc: float = get_viewport().scaling_3d_scale
+	_check(S.lean() and is_equal_approx(g.cam.far, 175.0) and g.env.fog_mode == Environment.FOG_MODE_DEPTH and sc <= want + 0.01 and sc >= minf(want, 0.25) - 0.01,
+		"Muy baja on a phone: drawn to %.0f m in a fog, the 3D at %.2f (%.0f px of %d, wanted %.0f)" % [g.cam.far, sc, sc * get_window().size.y, get_window().size.y, S.LEAN_TALL])
+	_check(sqrt(g.npc_hide_d2) <= 100.5, "and the far neighbours hidden inside the fog: %.0f m" % sqrt(g.npc_hide_d2))
+	if OS.get_cmdline_user_args().has("--window"):
+		g.phase = "title"
+		await _frames(60)
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/movil_ligero_titulo.png"))
+		g.menu.close()
+		g.phase = "play"
+		g.hud.play_ui.visible = true
+		await _frames(90)
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/movil_ligero_calle.png"))
+		S.lean_flag = false
+		S.apply()
+		await _frames(90)
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/movil_normal_calle.png"))
+		S.lean_flag = true
+	S.data["gente"] = 1
+	S.apply()
+	await _frames(3)
+	_check(not S.lean() and g.cam.far > 175.0, "Muy baja with its far neighbours put back by hand: the town drawn whole again (%.0f m)" % g.cam.far)
+	S.lean_flag = false
+	for key in S.GRAPHICS:
+		S.data[key] = S.PRESETS[0][key]
+	S.apply()
+	await _frames(3)
+	_check(not S.lean() and g.cam.far > 175.0, "a computer's Muy baja: no fog (%.0f m)" % g.cam.far)
+	# the question to a slow phone
+	for key in S.GRAPHICS:
+		S.data[key] = S.PRESETS[S.LOW][key]
+	S.data["aviso_lento"] = false
+	S.apply()
+	g.menu.close()
+	g.phase = "play"
+	g._slow_ask(17.0)
+	await _frames(3)
+	var asked: bool = g._ask != null and g.phase == "talking" and String(g.hud.dlg_text.text).contains("17")
+	_check(asked, "a slow phone is asked once: «%s»" % String(g.hud.dlg_text.text).left(90))
+	_check(bool(S.data["aviso_lento"]), "and it is not asked again")
+	if asked:
+		g._ask_pick(0)
+		await _frames(3)
+		_check(S.preset() == 0 and g.phase == "play" and g.hud.toast_slot.visible, "«Sí»: Muy baja (%d), and it says so" % S.preset())
+	for key in S.GRAPHICS:
+		S.data[key] = S.PRESETS[S.LOW][key]
+	g._slow_ask(12.0)
+	await _frames(3)
+	if g._ask != null:
+		g._ask_pick(1)
+		await _frames(3)
+	_check(S.preset() == S.LOW and g.phase == "play", "«No»: left as it was (%d)" % S.preset())
+	S.lean_flag = flag_was
+	S.data = was
+	S.apply()
+
 func _arranque_checks() -> void:
 	var S = Settings
 	var was: Dictionary = S.data.duplicate(true)
@@ -37983,6 +38121,15 @@ func _run() -> void:
 		await _frames(6)
 		await _autolavado_checks()
 		print("AUTOLAVADO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+	if OS.get_cmdline_user_args().has("--cpsana"):      # just the public school of Santa Ana (cpsana.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _cpsana_checks()
+		print("CPSANA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 	if OS.get_cmdline_user_args().has("--gasolinera_europa"):      # just the petrol station by the roundabout (gasolinera_europa.gd)
 		g.menu.close()
@@ -44393,6 +44540,12 @@ func _run() -> void:
 		g.cam_fixed = null
 		_check(n_shots == 4 and g.sierras.visible, "four pictures towards the castle, the mountains shown")
 		print("SIERRAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--movil-ajuste"):    # a phone's first set, its lighter Muy baja, the slow-phone question (8 Dec 2026)
+		await _frames(20)
+		await _movil_ajuste_checks()
+		print("MOVIL-AJUSTE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--arranque"):    # the safe start and the first graphics on a built-in chip (7 Dec 2026)

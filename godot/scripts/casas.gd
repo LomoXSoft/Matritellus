@@ -1125,7 +1125,9 @@ static func _unpack(a: Array) -> Dictionary:
 				"wall", "band":
 					f[key] = _word(val)
 				"plinth":
-					f["plinth"] = [val.get_slice(":", 0).to_float(), _word(val.get_slice(":", 1))]
+					if val.get_slice(":", 0).to_float() > 0.0 and val.contains(":"):
+						f["plinth"] = [val.get_slice(":", 0).to_float(), _word(val.get_slice(":", 1))]
+					# (else "plinth=0" on a floor: no skirting -- it used to give a null material and stop the whole build; 8 Dec 2026)
 				"fly", "h":
 					f[key] = val.to_float()
 		for s in range(1, segs.size()):

@@ -295,7 +295,7 @@ func _counter() -> void:
 	box(-0.22, 0.0, -0.2, 0.44, 0.1, 0.4, 0x2a2a2e)
 	box(-0.2, 0.1, -0.12, 0.4, 0.06, 0.24, 0x3a3a3e)
 	box(-0.17, 0.103, 0.13, 0.34, 0.22, 0.03, 0x1a1a1c)               # (low, on the base behind the drawer: not before the face of whoever is behind, seen from the talk camera)
-	box(-0.15, 0.123, 0.16, 0.3, 0.18, 0.002, 0x4a7ab0)
+	box(-0.15, 0.123, 0.16, 0.3, 0.18, 0.004, 0x4a7ab0)
 	home()
 	box(x0 + 0.55, 0.99, z0 + 0.9, 0.08, 0.04, 0.16, 0x2a2a2e)                      # the card machine
 	box(x0 + 0.56, 1.03, z0 + 0.92, 0.06, 0.012, 0.08, 0x4a7ab0)

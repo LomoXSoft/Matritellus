@@ -2299,3 +2299,8 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** la nave verde junto al Polideportivo, crema abajo y chapa verde arriba, con su tejado de chapa. Ahora es un taller como los otros: la portada verde sube, entras con el coche, tocas el claxon y te lo arreglan dentro. Letrero TALLER MECÁNICO y explanada de hormigón delante.
 - **Sigue sin hacer:** la portada queda unos 3 m más al sur que la de verdad (si no, se comía la pared del patio); desde arriba, la chapa de encima del taller se ve algo más clara.
+
+## Restos del noreste: Montera, Ruiseñor, Paseo del Cristo, Goya y La Osa (8/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** siete casas que quedaban sin hacer: la nave gris y la casa de ladrillo naranja de la Montera, la tapia con el portón verde del Ruiseñor, el edificio blanco y azul del Paseo del Cristo con su costado y su portón, las dos casas bajas de la Calle de Goya y la casa naranja de la Calle de la Osa.
+- **Sigue sin hacer:** el tejadillo de hierro del Paseo del Cristo es más sencillo que el de verdad (una barra y unas escuadras).
