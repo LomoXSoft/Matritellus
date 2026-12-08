@@ -872,6 +872,34 @@ labradores_built = [Polygon([(567.2, -607.3), (569.4, -620.1), (587.4, -627.5), 
 _labradores_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'labradores.gd')
 if not (os.path.exists(_labradores_gd) and 'const READY := true' in open(_labradores_gd, encoding='utf-8').read()):      # (not built yet: Catastro's parts stay)
     LABRADORES_RC, labradores_built = None, []
+# The south petrol station of the Carretera Antigua (godot/scripts/gasolinera.gd; the user, 7 December 2026: «Si, vamos
+# con eso»; Pretil's notes gasolinera_sur/): the shop, the canopy and the back rooms are not raised -- gasolinera.gd
+# builds them and the car wash (not in Catastro). Its rings go in block_list so road 569 under the canopy keeps its width.
+GASOLINERA_RC = '4602002VJ5740S'
+gasolinera_built = [Polygon([(390.85, -1054.92), (386.38, -1066.88), (389.29, -1068.14), (391.39, -1069.04), (396.44, -1057.33), (394.21, -1056.37)]),
+                    Polygon([(389.29, -1068.14), (388.95, -1068.89), (405.08, -1075.82), (413.7, -1055.87), (399.68, -1049.85), (397.43, -1055.06), (396.44, -1057.33), (391.39, -1069.04)]),
+                    Polygon([(399.68, -1049.85), (400.16, -1048.73), (394.14, -1046.15), (391.41, -1052.48), (391.72, -1052.61), (395.19, -1054.1), (397.43, -1055.06)]),
+                    Polygon([(395.19, -1054.1), (394.21, -1056.37), (396.44, -1057.33), (397.43, -1055.06)])]
+_gasolinera_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'gasolinera.gd')
+if not (os.path.exists(_gasolinera_gd) and 'const READY := true' in open(_gasolinera_gd, encoding='utf-8').read()):      # (not built yet: Catastro's parts stay)
+    GASOLINERA_RC, gasolinera_built = None, []
+# ...its cafe-bar on the Martín Descalzo corner (godot/scripts/cafebar.gd; same day): the bar, its annexes and the solar
+# carport are not raised; cafebar.gd builds them, the big porch (Catastro's part 1, no floors) and the gantry sign.
+CAFEBAR_RC = '4602020VJ5740S'
+cafebar_built = [Polygon([(362.32, -1068.29), (361.12, -1070.69), (357.25, -1077.73), (360.67, -1079.63), (365.56, -1069.91)]),
+                 Polygon([(365.56, -1069.91), (360.67, -1079.63), (373.32, -1085.95), (378.21, -1076.21), (374.27, -1074.25), (365.8, -1070.01)]),
+                 Polygon([(374.27, -1074.25), (376.19, -1070.42), (367.72, -1066.19), (365.8, -1070.01)]),
+                 Polygon([(392.55, -1020.07), (381.14, -1041.94), (386.89, -1045.54), (398.54, -1023.19)])]
+_cafebar_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'cafebar.gd')
+if not (os.path.exists(_cafebar_gd) and 'const READY := true' in open(_cafebar_gd, encoding='utf-8').read()):      # (not built yet: Catastro's parts stay)
+    CAFEBAR_RC, cafebar_built = None, []
+# ...and the second funeral home at the road's south end (godot/scripts/tanatorio_sur.gd; same day): not raised;
+# tanatorio_sur.gd builds it, its garden and car park, and the neighbour's steel silos behind it (not in Catastro).
+TANSUR_RC = '4402072VJ5740S'
+tansur_built = [Polygon([(331.55, -1176.74), (332.32, -1179.42), (309.16, -1185.18), (314.36, -1204.15), (338.85, -1198.7), (336.73, -1188.95), (343.23, -1187.97), (340.47, -1175.43)])]
+_tansur_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'tanatorio_sur.gd')
+if not (os.path.exists(_tansur_gd) and 'const READY := true' in open(_tansur_gd, encoding='utf-8').read()):      # (not built yet: Catastro's building stays)
+    TANSUR_RC, tansur_built = None, []
 # The cooperative on the Avenida de la Constitución is hand-built as well (godot/scripts/coop.gd), from street photos.
 # Its frame: the origin is on the centre line of the avenue at the south end of the compound, u runs north along
 # the avenue and the compound lies to the east of it. Catastro parts and generic trees are kept out of that rectangle.
@@ -904,6 +932,11 @@ GARAGES = [
     {'id': 'errejota', 'a': (248.44, -506.1), 'b': (260.92, -524.97), 'street': (275.0, -518.0), 'door': 0.0, 'w': 8.4, 'd': 12.0},
     {'id': 'xandro', 'a': (373.21, -594.13), 'b': (391.87, -610.94), 'street': (360.0, -615.0), 'door': 7.2, 'w': 8.4, 'd': 12.0},
     {'id': 'df', 'a': (72.42, -45.29), 'b': (90.73, -38.89), 'street': (82.0, -36.0), 'door': 1.6, 'w': 8.4, 'd': 11.0, 'strip': 1.6},
+    # the green nave of the Av. de la Constitucion by the Polideportivo (house key cons_125: a is the south end of its
+    # wall on the avenue, b the north one), a workshop now (the user, 7 Dec 2026: "eso ahora es un taller, asi haria que
+    # se abriese la portada y se pudiese reparar el coche"). The real gate is at the north end; the bay is kept 1 m off
+    # the north wall (it runs slanting in, and Pretil wants it whole from the yard), so the doorway is 3 m south of it.
+    {'id': 'nave', 'a': (53.23, -988.08), 'b': (60.15, -1006.32), 'street': (75.0, -1000.0), 'door': 3.5, 'w': 6.0, 'd': 9.0},
 ]
 garages, garage_bays, garage_mouths = [], [], []
 for gd in GARAGES:
@@ -1062,6 +1095,9 @@ def add_part(g, bid, floors, look=None, hand=None):
     if bid == PEDROPRIX_RC: return                               # ...and Pedroprix, the petrol station of the Carretera Antigua
     if bid == TANATORIO_RC: return                               # ...and the Tanatorio of the Carretera Antigua
     if bid == LABRADORES_RC: return                              # ...and the farmers' co-op beside it
+    if bid == GASOLINERA_RC: return                              # ...and the south petrol station of the Carretera Antigua
+    if bid == CAFEBAR_RC: return                                 # ...its cafe-bar on the Martín Descalzo corner
+    if bid == TANSUR_RC: return                                  # ...and the second funeral home
     if bid == VET_RC: return                                     # ...and the veterinary clinic of the Arroyuelo Medio
     if bid == SORPASSO_RC: return                                # ...and the pizzeria of the Paseo del Cristo
     if bid == ALMAZARA_RC: return                                # ...and the oil mill of the road to Villacañas
@@ -1735,6 +1771,9 @@ if cristoprado: block_list.append(cristoprado_built)    # (the hermitage of the 
 if residencia: block_list.extend(residencia_built)    # (and the old people's home beside it)
 block_list.extend(tanatorio_built)    # (the Tanatorio of the Carretera Antigua and its office: the back street keeps its width)
 block_list.extend(labradores_built)    # (and the co-op beside it)
+block_list.extend(gasolinera_built)    # (the south petrol station: road 569 under its canopy keeps its width)
+block_list.extend(cafebar_built)    # (its cafe-bar)
+block_list.extend(tansur_built)    # (and the second funeral home)
 block_tree = STRtree(block_list)
 def building_dist(x, z):
     i = block_tree.nearest(Point(x, z)); return block_list[i].distance(Point(x, z))

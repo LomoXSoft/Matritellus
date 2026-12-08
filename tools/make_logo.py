@@ -52,7 +52,7 @@ for row in range(5):                                        # stone courses
     for k in range(6):
         x = 214 + k * 52 + (26 if row % 2 else 0)
         if 214 < x < 478:
-            f.line([P(x, y), P(x, y + 40)], fill=(200, 180, 140, 255), width=4 * S)
+            f.line([P(x, y), P(x, min(y + 40, 638))], fill=(200, 180, 140, 255), width=4 * S)      # (not below the wall)
 f.pieslice([P(306, 510), P(386, 590)], 180, 360, fill=INK)  # arched gate
 fr(306, 550, 386, 640, INK)
 fr(244, 470, 266, 512, INK); fr(426, 470, 448, 512, INK)    # arrow slits
@@ -105,7 +105,38 @@ if font:
 
 out = img.resize((1024, 1024), Image.LANCZOS)
 os.makedirs(os.path.join(HERE, '..', 'godot', 'assets'), exist_ok=True)
-out.save(os.path.join(HERE, '..', 'godot', 'assets', 'logo.png'))
-out.resize((512, 512), Image.LANCZOS).save(os.path.join(HERE, '..', 'godot', 'icon.png'))
-out.save(os.path.join(HERE, '..', 'godot', 'icon.ico'), sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+if '--solo-icono' not in os.sys.argv:
+    out.save(os.path.join(HERE, '..', 'godot', 'assets', 'logo.png'))
+
+# --- the app's icon (Windows, Linux, Android): not the whole crest, whose ribbon left a gap under it and the shield off
+# centre, but a close-up of the castle and the palm, out to the edges (the user, 8 Dec 2026: «centrar el logo en el
+# icono de android y pc ... deja un hueco abajo y sale descentrado. Un solo zoom del castillo y el arbol valdría») ---
+# The castle and the palm each in the middle of its half, and the gold line between them down the middle (the user,
+# 8 Dec 2026: «pondría la linea divisora en medio y el castillo más centrado en su mitad»): each cut out of the field and
+# put back at a quarter of the width from either side, at the height it had.
+ICON_Y = 477                 # the middle of the picture, top to bottom, in the crest's units
+CASTLE = (205, 365, 485, 648, 346)     # the castle's box in the field, and its middle
+PALM = (560, 215, 900, 650, 730)       # the palm's box (the fronds 584-876), and its middle
+def icon_make(size, seen):
+    # `size`: how much of the crest's units the square takes; `seen`: how much of it is seen (Android shows its middle)
+    y0 = ICON_Y - size / 2
+    c = Image.new('RGBA', (int(size * S), int(size * S)), TERRA)
+    cd = ImageDraw.Draw(c)
+    def Q(x, y): return (int(x * S), int(y * S))
+    cd.rectangle([Q(size / 2, 0), Q(size, size)], fill=SKY)
+    cd.rectangle([Q(size / 2, 610 - y0), Q(size, size)], fill=GRASS)
+    for (x0, y_0, x1, y1, mid), at in [(CASTLE, size / 2 - seen / 4), (PALM, size / 2 + seen / 4)]:
+        piece = field.crop((x0 * S, y_0 * S, x1 * S, y1 * S))
+        c.paste(piece, Q(at - (mid - x0), y_0 - y0), piece)
+    cd.line([Q(size / 2, 0), Q(size / 2, size)], fill=GOLD, width=10 * S)
+    return c.resize((1024, 1024), Image.LANCZOS)
+icon = icon_make(790, 790)
+icon.resize((512, 512), Image.LANCZOS).save(os.path.join(HERE, '..', 'godot', 'icon.png'))
+icon.save(os.path.join(HERE, '..', 'godot', 'icon.ico'), sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
+# Android's launchers show only the middle two thirds of a 432 px square, and cut their own shape out of it (a circle,
+# a squircle...): the same picture further out, so that the castle and the palm fill that middle and a round one does
+# not cut them; the halves' colours behind it
+android = icon_make(1250, 1250 * 2 / 3).resize((432, 432), Image.LANCZOS)
+android.save(os.path.join(HERE, '..', 'godot', 'icon_android_fg.png'))
+android.save(os.path.join(HERE, '..', 'godot', 'icon_android_bg.png'))
 print('logo written')

@@ -144,13 +144,16 @@ var _cands_n := -1          # (worked out again when the world or the game has m
 ## out of the world as you drive, and the whole list made again each time was 20-30 ms); the gone ones are passed over
 ## where they are looked at (late_places).
 var changes := 0
+## Only a place that may be one counts (Optimización, 8 Dec 2026): a lot's piece streamed in or out costs nothing.
 func _child_in(c: Node) -> void:
-	changes += 1
-	if _cands_n >= 0:
-		_consider(c)
+	if _cands_n < 0 or _consider(c):             # (the list not made yet: made when it is next asked for)
+		changes += 1
 
-func _child_out(_c: Node) -> void:
-	changes += 1
+func _child_out(c: Node) -> void:
+	var i := _cands.find(c)
+	if i >= 0:
+		_cands.remove_at(i)
+		changes += 1
 
 func _candidates() -> Array:
 	if _cands_n >= 0:                            # (the game's own sets, the V.I.P.'s and the Recress's, are there from its start)
@@ -164,10 +167,10 @@ func _candidates() -> Array:
 		_consider(c)
 	return _cands
 
-func _consider(c: Node) -> void:
+func _consider(c: Node) -> bool:
 	var sc = c.get_script()
 	if sc == null or not (c is Node3D):
-		return
+		return false
 	var kind = _cand_script.get(sc)
 	if kind == null:                             # (worked out once a script: the townsfolk share theirs)
 		var at = (sc as Script).get_script_constant_map().get("INSIDE")
@@ -175,6 +178,8 @@ func _consider(c: Node) -> void:
 		_cand_script[sc] = kind
 	if kind and not _cands.has(c):
 		_cands.append(c)
+		return true
+	return false
 
 ## `around`: the camera, out among the sets: those within 150 m are measured again (built on since, perhaps)
 func late_places(around := Vector2.INF) -> Array:

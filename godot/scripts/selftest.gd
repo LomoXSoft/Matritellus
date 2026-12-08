@@ -29810,22 +29810,16 @@ func _hierba_dentro_checks() -> void:
 		var t0 := Time.get_ticks_usec()
 		h._m.late_places(pp)
 		var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
-		var extra := Node3D.new()                   # (and a piece of a lot streamed in, as on a phone driving: only it looked at)
+		var c0: int = h._m.changes                  # (and a piece of a lot streamed in and out, as on a phone driving: nothing to look for)
+		var extra := Node3D.new()
 		g.world.add_child(extra)
-		var t1 := Time.get_ticks_usec()
-		h._m.late_places(pp)
-		var ms1: float = (Time.get_ticks_usec() - t1) / 1000.0
+		var c1: int = h._m.changes
 		extra.free()
-		var t3 := Time.get_ticks_usec()
-		h._m._candidates()
-		print("  candidates after a piece out: %.2f ms (%d of them)" % [(Time.get_ticks_usec() - t3) / 1000.0, h._m._cands.size()])
-		var t2 := Time.get_ticks_usec()
-		h._m.late_places(pp)
-		var ms2: float = (Time.get_ticks_usec() - t2) / 1000.0
-		found.append("%s %d (of %d; the sets measured again in %.1f ms; a piece in %.2f ms, out %.2f ms)" % [e[0], near, h.count, ms, ms1, ms2])
+		var c2: int = h._m.changes
+		found.append("%s %d (of %d; the sets measured again in %.1f ms; a lot's piece in and out: %d changes)" % [e[0], near, h.count, ms, (c1 - c0) + (c2 - c1)])
 		g._use_door(false, e[1])
 		await _frames(10)
-	_check(sets.size() >= 2 and found.all(func(t): return String(t).split(" ")[1] == "0") and false not in found.map(func(t): return float(String(t).get_slice("again in ", 1).split(" ")[0]) < 15.0 and float(String(t).get_slice("piece in ", 1).split(" ")[0]) < 1.0 and float(String(t).get_slice(" out ", 1).split(" ")[0]) < 1.0), "no weeds on the floors of the sets (%s)" % ", ".join(found))
+	_check(sets.size() >= 2 and found.all(func(t): return String(t).split(" ")[1] == "0") and false not in found.map(func(t): return float(String(t).get_slice("again in ", 1).split(" ")[0]) < 15.0 and String(t).contains("in and out: 0 changes")), "no weeds on the floors of the sets (%s)" % ", ".join(found))
 
 ## Josefa's errand of the menu (the roast ham from Henry's), handed over to her on a Wednesday night: the thanks, the stamp,
 ## the Puntos and the restaurants, and after all that the HUD is on the screen again (the user, 8 Dec 2026: «Ha

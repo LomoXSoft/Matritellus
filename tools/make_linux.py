@@ -113,7 +113,7 @@ def assemble():
         if not os.path.exists(os.path.join(GAME, need)):
             sys.exit('export left no ' + need)
     from PIL import Image
-    Image.open(os.path.join(ROOT, 'godot', 'assets', 'logo.png')).convert('RGBA').resize((256, 256), Image.LANCZOS).save(os.path.join(GAME, 'icon.png'))
+    Image.open(os.path.join(ROOT, 'godot', 'icon.png')).convert('RGBA').resize((256, 256), Image.LANCZOS)      # (the app's icon, not the crest: make_logo.py).save(os.path.join(GAME, 'icon.png'))
     radio = os.path.join(ROOT, 'godot', 'radio')
     os.makedirs(os.path.join(GAME, 'radio'))
     for extra in ('LEEME.txt', 'entrada.txt'):
