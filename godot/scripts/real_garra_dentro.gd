@@ -432,12 +432,12 @@ func _counter() -> void:
 	box(x0, 0.0, z0, x1 - x0, 0.92, z1 - z0, CREAM)
 	box(x0 - 0.03, 0.92, z0 - 0.03, x1 - x0 + 0.06, 0.04, z1 - z0 + 0.06, STRIP)
 	box(x0 + 0.1, 0.12, z1 - 0.02, x1 - x0 - 0.2, 0.68, 0.034, GREEN)                 # its green front
-	_put(Vector3(x0 + 0.55, 0.96, z0 + 0.3), PI)                                    # the till: its screen towards whoever is behind
+	_put(Vector3(x0 + 0.4, 0.96, z0 + 0.3), PI)                                     # the till: its screen towards whoever is behind
 	box(-0.22, 0.0, -0.2, 0.44, 0.1, 0.4, 0x2a2a2e)
 	box(-0.2, 0.1, -0.12, 0.4, 0.06, 0.24, 0x3a3a3e)
-	bar(Vector3(0, 0.16, 0.05), Vector3(0, 0.42, 0.12), 0.04, 0.04, 0x2a2a2e)
-	box(-0.17, 0.38, 0.1, 0.34, 0.24, 0.03, 0x1a1a1c)
-	box(-0.15, 0.4, 0.125, 0.3, 0.2, 0.017, 0x4a7ab0)
+	bar(Vector3(0, 0.16, 0.05), Vector3(0, 0.27, 0.12), 0.04, 0.04, 0x2a2a2e)
+	box(-0.17, 0.23, 0.1, 0.34, 0.24, 0.03, 0x1a1a1c)                 # (low: not before the face of whoever is behind, seen from the talk camera)
+	box(-0.15, 0.25, 0.125, 0.3, 0.2, 0.017, 0x4a7ab0)
 	home()
 	box(x0 + 1.15, 0.96, z0 + 0.4, 0.08, 0.04, 0.16, 0x2a2a2e)                      # the card machine
 	box(x0 + 1.16, 1.0, z0 + 0.42, 0.06, 0.012, 0.08, 0x4a7ab0)

@@ -62,6 +62,7 @@ var r := 1.0             # rough radius, for bumping villagers and street furnit
 var off := 1.0           # nose/tail offset of those bump circles
 var crash_cool := 0.0
 var hp := 100.0          # bodywork: 0 = it will not move again until repaired
+var fuel := 1.0          # the tank, 0..1: full on every car; only the one you drive spends it (gasolina.gd)
 var unbreakable := false # takes no damage at all (Koke's taxi while its run lasts: koke.gd); the knocks are still counted
 var knocks := 0          # how many times it has been hurt (or would have been, if unbreakable)
 var inner: Node3D

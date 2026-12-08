@@ -13,6 +13,10 @@ extends Node3D
 ##                eaves, balconies upstairs, a stone arch and the office on the left, signs with a tyre and "df".
 ##   errejota     Errejota Taller, Avenida de los Reyes Católicos (the Villacañas road): a yellow and black gabled
 ##                front with big lettering, a showroom window on the left and the doorway in the middle.
+##   nave         the green nave of the Avenida de la Constitución by the Polideportivo (house key cons_125 draws the
+##                rest of it): cream below, pale green ribbed sheet above, a big green gate with its little door and a
+##                row of panes along the top, a board saying TALLER MECÁNICO over the windows. A workshop now (the user,
+##                7 December 2026).
 
 const Parts = preload("res://scripts/parts.gd")
 
@@ -20,6 +24,8 @@ const LOOKS := {
 	"valdeacero": {"tall": 4.0, "door_w": 3.6, "door_h": 3.0, "wall": 0xf4f2ec, "inside": 0xc9c6bc, "shutter": 0x8d949c},
 	"errejota": {"tall": 5.5, "door_w": 4.8, "door_h": 4.1, "wall": 0xf2c200, "inside": 0xc4c1b8, "shutter": 0x2a2c30},
 	"df": {"tall": 6.9, "door_w": 5.0, "door_h": 3.1, "wall": 0xe9a968, "inside": 0xd2cfc6, "shutter": 0x8d949c, "ceil": 3.7, "roof": 0xb9552f},
+	"nave": {"tall": 7.0, "door_w": 5.0, "door_h": 4.4, "wall": 0xa4b49a, "inside": 0xc4c1b8, "shutter": 0x2e6a4a, "roof": 0x9aa89a,
+		"pitch": [8.15, 0.93, 7.12]},      # (the house's roof over the bay, as casas.gd lays it for cons_125: its back slope comes down from 8.15 m at the bay's left side to its flat at 7.12, 0.93 m right of the middle)
 	"xandro": {"tall": 6.8, "door_w": 4.8, "door_h": 4.0, "wall": 0x2b2d33, "inside": 0xc4c1b8, "shutter": 0x9aa0a8},
 }
 const THICK := 0.22            # the bay's own walls
@@ -130,9 +136,25 @@ func build(def: Dictionary) -> void:
 		_front_xandro(float(def["left"]), float(def["right"]))
 	elif id == "df":
 		_front_df(float(def["left"]), float(def["right"]))
+	elif id == "nave":
+		_front_nave(float(def["left"]))
 	else:
 		_front_valdeacero()
 	_forecourt(float(def["left"]), float(def["right"]))
+	# its floor lies on the ground: a car on it is not to be lowered to the drawn earth under it (MapData.drawn_depth,
+	# car.gd _dip_tick: up to 18 cm, and the tyres were seen sunk in the bay's floor). Told as a slab, as the houses'
+	# pavements are (made one of MapData.built_roots, the squares were worked out once more after the loading)
+	var at := func(x: float, z: float) -> Vector3:
+		var q := mouth + right * x + out * z
+		return Vector3(q.x, 0.0, q.y)
+	var hw := w / 2.0
+	var corners: Array = [at.call(-hw, 1.3), at.call(hw, 1.3), at.call(hw, -d), at.call(-hw, -d)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in [0, 1, 2, 0, 2, 3]:
+		st.add_vertex(corners[k])
+	MapData.slabs_add(st.commit(), Transform3D.IDENTITY)
+	MapData._drawn_memo.clear()
 
 # ---------------- the bay ----------------
 func _bay(look: Dictionary) -> void:
@@ -151,15 +173,17 @@ func _bay(look: Dictionary) -> void:
 	_solid(look.get("roof", 0x6c7178), Vector3(0, tall - 0.1, -(d + THICK - 0.02) / 2.0), Vector3(w, 0.2, d - THICK + 0.02))     # the roof
 	if top < tall:                                                                                                 # the floor of upstairs
 		_box(_f, 0x6c7178, Vector3(0, top + 0.1, -d / 2.0), Vector3(w - THICK, 0.2, d - THICK))
-	# the floor: smooth concrete, an oil stain or two, yellow lines where the car goes
-	_box(_f, 0x9a9b98, Vector3(0, 0.02, -d / 2.0 + 0.1), Vector3(w - THICK * 2.0, 0.04, d - 0.2))
-	_box(_f, 0x9a9b98, Vector3(0, 0.02, 0.6), Vector3(door_w, 0.04, 1.4))                    # the ramp of the doorway
+	# the floor: smooth concrete, an oil stain or two, yellow lines where the car goes. Its top is a few millimetres
+	# over the ground the cars stand on (the physics' level): it stood 4 cm over it and the tyres were seen sunk in it
+	# (the user, 8 Dec 2026: «parece que las ruedas del coche se hunden un poco»)
+	_box(_f, 0x9a9b98, Vector3(0, -0.015, -d / 2.0 + 0.1), Vector3(w - THICK * 2.0, 0.04, d - 0.2))
+	_box(_f, 0x9a9b98, Vector3(0, -0.015, 0.6), Vector3(door_w, 0.04, 1.4))                  # the ramp of the doorway
 	var bay_len := d - 3.4
 	for sx in [-1.0, 1.0]:
-		_box(_f, 0xe6b422, Vector3(sx * 1.55, 0.045, -d * 0.55), Vector3(0.12, 0.01, bay_len))
-	_box(_f, 0xe6b422, Vector3(0, 0.045, -d * 0.55 - bay_len / 2.0), Vector3(3.22, 0.01, 0.12))
-	_box(_f, 0x4f4f4c, Vector3(0.35, 0.045, -d * 0.5), Vector3(0.9, 0.008, 1.3))
-	_box(_f, 0x5c5b57, Vector3(-0.5, 0.045, -d * 0.68), Vector3(0.5, 0.008, 0.6))
+		_box(_f, 0xe6b422, Vector3(sx * 1.55, 0.01, -d * 0.55), Vector3(0.12, 0.01, bay_len))
+	_box(_f, 0xe6b422, Vector3(0, 0.01, -d * 0.55 - bay_len / 2.0), Vector3(3.22, 0.01, 0.12))
+	_box(_f, 0x4f4f4c, Vector3(0.35, 0.009, -d * 0.5), Vector3(0.9, 0.008, 1.3))
+	_box(_f, 0x5c5b57, Vector3(-0.5, 0.009, -d * 0.68), Vector3(0.5, 0.008, 0.6))
 	# strip lights, and the light they give (the sun does not get in here)
 	var n := maxi(2, int(d / 3.5))
 	for k in range(n):
@@ -258,6 +282,69 @@ func _front_valdeacero() -> void:
 		_box(_f, 0xdfe6f2, Vector3(-2.3, 2.7 - k * 0.16, z + 0.02), Vector3(0.26, 0.04, 0.01))
 	_box(_f, 0x1b1b1f, Vector3(-2.3, 1.42, z + 0.05), Vector3(0.24, 0.3, 0.1))
 	_box(_f, 0xe6e3da, Vector3(2.4, 1.6, z), Vector3(0.42, 0.42, 0.04))
+
+## the green nave (its walls either side are the house's, cons_125 in casas_calles.gd: only the strips of the bay's own
+## front, the gate's panes and little door, and the board are drawn here)
+func _front_nave(left: float) -> void:
+	var hw := w / 2.0
+	var z := 0.03
+	var cream := 0xe6dcc4
+	var rib := 0x8e9e86
+	for sx in [-1.0, 1.0]:                          # the cream foot either side of the doorway, 3 m as on the house
+		_box(_f, cream, Vector3(sx * (hw + door_w / 2.0) / 2.0, 1.5, z), Vector3(hw - door_w / 2.0, 3.0, 0.03))
+	var x := -hw + 0.15                             # the ribs of the sheet above
+	while x < hw:
+		var low := door_h if absf(x) < door_w / 2.0 else 3.0
+		_box(_f, rib, Vector3(x, (low + tall) / 2.0, z + 0.01), Vector3(0.05, tall - low, 0.02))
+		x += 0.3
+	# the house's roof goes on over the bay (the bake cuts the bay out of it): the end of its slope on the front, the
+	# sheet over the bay, its edge
+	var pitch: Array = LOOKS["nave"]["pitch"]
+	var y0: float = pitch[0]
+	var xm: float = pitch[1]
+	var y1: float = pitch[2]
+	var green: int = LOOKS["nave"]["wall"]
+	_gable(_f, green, Vector3(-hw, tall, z), Vector3(-hw, y0, z), Vector3(xm, y1, z))
+	_gable(_f, green, Vector3(-hw, tall, z), Vector3(xm, y1, z), Vector3(xm, tall, z))
+	_box(_f, green, Vector3((xm + hw) / 2.0, (tall + y1) / 2.0, z), Vector3(hw - xm, y1 - tall + 0.02, 0.03))
+	var sheet: int = LOOKS["nave"]["roof"]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var back := -d - 0.3
+	var front := 0.35
+	for q in [[Vector3(-hw - 0.05, y0 + 0.04, front), Vector3(xm, y1 + 0.04, front), Vector3(xm, y1 + 0.04, back), Vector3(-hw - 0.05, y0 + 0.04, back)],
+			[Vector3(xm, y1 + 0.04, front), Vector3(hw + 0.05, y1 + 0.04, front), Vector3(hw + 0.05, y1 + 0.04, back), Vector3(xm, y1 + 0.04, back)]]:
+		var nrm: Vector3 = (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+		if nrm.y < 0.0:
+			nrm = -nrm
+		st.set_normal(nrm)
+		for k in [0, 2, 1, 0, 3, 2]:
+			st.add_vertex(q[k])
+		st.set_normal(-nrm)
+		for k in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(q[k] - Vector3(0, 0.03, 0))
+	var roof_mi := MeshInstance3D.new()
+	roof_mi.mesh = st.commit()
+	roof_mi.material_override = Parts.mat(Parts.col(sheet).darkened(0.1).to_html(false).hex_to_int())      # (the house's sheets have ribs that shade them)
+	_f.add_child(roof_mi)
+	var rake := _box(_f, Parts.col(sheet).darkened(0.3).to_html(false).hex_to_int(), Vector3((xm - hw) / 2.0, (y0 + y1) / 2.0 + 0.06, front - 0.1),
+		Vector3(Vector2(xm + hw, y0 - y1).length(), 0.08, 0.1))
+	rake.rotation.z = -atan2(y0 - y1, xm + hw)
+	# the gate: a row of panes along its top, and the little door for people at its right
+	var dark := Parts.col(0x2e6a4a).darkened(0.3).to_html(false).hex_to_int()
+	_box(_roller, 0xb4c2c6, Vector3(0, -0.42, 0.05), Vector3(door_w - 0.3, 0.46, 0.015))
+	for k in range(9):
+		_box(_roller, dark, Vector3(-door_w / 2.0 + 0.15 + k * (door_w - 0.3) / 8.0, -0.42, 0.06), Vector3(0.05, 0.5, 0.012))
+	var wx := door_w / 2.0 - 1.0
+	for e in [[wx - 0.45, -door_h + 1.05, 0.04, 2.1], [wx + 0.45, -door_h + 1.05, 0.04, 2.1]]:
+		_box(_roller, dark, Vector3(e[0], e[1], 0.055), Vector3(e[2], e[3], 0.012))
+	_box(_roller, dark, Vector3(wx, -door_h + 2.1, 0.055), Vector3(0.94, 0.04, 0.012))
+	_box(_roller, 0x1b1b1f, Vector3(wx - 0.3, -door_h + 1.05, 0.065), Vector3(0.05, 0.16, 0.03))
+	# the board over the windows, high on the green: what they do there, nobody's name
+	var bx := -minf(left - 1.5, 7.6) / 2.0 - 0.6
+	var bw := minf(left - 2.5, 6.0)
+	_box(_f, 0xf4f4f0, Vector3(bx, 5.1, z + 0.05), Vector3(bw, 0.9, 0.06))
+	_text(_f, "TALLER MECÁNICO", Vector3(bx, 5.1, z + 0.09), 150, 0x2a3a5a)
 
 func _front_errejota(left: float, right_: float) -> void:
 	var yellow := 0xf2c200
@@ -465,6 +552,10 @@ func _chequered(foot: Vector3, wide: float, high: float) -> void:
 ## concrete in front, as far as the road, so the doorway is not a step up from a pavement
 func _forecourt(left: float, right_: float) -> void:
 	if id == "df":                                    # a narrow street in town: just the dropped kerb
+		return
+	if id == "nave":                                  # the concrete apron all along the avenue front, as in the photos
+		_box(_f, 0xa3a39e, Vector3((right_ - left) / 2.0, -0.022, 3.0), Vector3(left + right_ + 0.4, 0.04, 6.0))
+		_box(_f, 0x6a6a66, Vector3(-left + 4.0, -0.0, 2.2), Vector3(0.6, 0.01, 0.6))     # a drain
 		return
 	if id == "valdeacero":
 		var tile := StandardMaterial3D.new()             # the chequered pavement of the Paseo del Cristo

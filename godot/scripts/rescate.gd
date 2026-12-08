@@ -34,6 +34,10 @@ var _to := Vector2.ZERO
 var _feet := 0.0                # the world height of your feet (or the car's floor)
 var _dropped := false           # a side job was left half done
 const KEEP := ["recress", "eco", "pili", "bragas"]      # the errands that are not against the clock: kept through a rescue
+## the rescue's bill (the economy's review, the user, 8 Dec 2026: «el rescate costará 50€ Pero como es una mecánica para
+## desatascarte dentro del juego si no tienes suficiente te deja a 0€ y se rien de ti por tieso (pobre) al rescatarte»)
+const PRICE := 50
+var _tieso := false             # not enough on you: they take what there is and laugh at you
 var speed := 1.0                # (the tests' quick runs: more)
 
 func setup(game) -> void:
@@ -176,7 +180,8 @@ func _set_rope(end_h: float) -> void:
 
 func _shout() -> void:
 	_go("shout")
-	G.say(Loc.t("resc_crew"), Loc.t("resc_grab"), "adult_m", func():
+	_tieso = int(G.money) < PRICE
+	G.say(Loc.t("resc_crew"), Loc.t("resc_grab_tieso" if _tieso else "resc_grab"), "adult_m", func():
 		if not _alive():
 			return
 		_go("lift")
@@ -200,7 +205,11 @@ func _land() -> void:
 		G._side_drop()
 	G.faint_wake("-")
 	_bring_car()
-	G.hud.toast(Loc.t("t_rescate") + ((" " + Loc.t("t_rescate_side")) if _dropped else ""), 7.0)
+	var paid: int = mini(maxi(int(G.money), 0), PRICE)
+	G.money = int(G.money) - paid
+	G._refresh_counts()
+	var bill: String = Loc.t("t_rescate_tieso") if _tieso else Loc.t("t_rescate_pago") % paid
+	G.hud.toast(Loc.t("t_rescate") + " " + bill + ((" " + Loc.t("t_rescate_side")) if _dropped else ""), 7.0)
 	Sfx.jingle([392, 523, 659], 0.14)
 	on = false
 	stage = ""

@@ -460,3 +460,15 @@ func _suelo() -> void:
 	for p: PackedVector2Array in _minus([ccw(world_pts)], cutters):
 		paved += _lay_map(p, LIFT, "hormigon")
 		_no_furniture(p)
+
+## Where a car stops to fill its tank at this station's pumps (Sistemas's tank, 0.4.3; the user, 8 Dec 2026: «un cilindro
+## de objetivo... más pequeño y al lado de los surtidores»): one {"p": the stopped car's middle on the map, beside an
+## island, "key": the precios.gd key of the station's unleaded 95} per island. Only the piece that built the pumps
+## answers; the others give none. Sistemas's props.gd puts the small cylinder there.
+func surtidores() -> Array:
+	if not parts_built.has("marquesina") or pumps == 0:
+		return []
+	var out: Array = []
+	for pz: float in PUMPS:                                          # (west of the island, off the service lane that runs east of it)
+		out.append({"p": _w(Vector2(ISLE_X - 0.65 - 1.25, pz)), "key": "llana_sp95"})
+	return out

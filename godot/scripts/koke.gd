@@ -47,6 +47,7 @@ const BONUS := 30.0             # ...and more for each fare left where they aske
 const BONUSES := [60.0, 50.0, 40.0]     # the first, the second, the third (the user, 28 Nov 2026: "el primer cliente +60 segundos, segundo +50, tercero +40 y los demás +30")
 const NEED := 3                 # fares the first shift needs to pass (the story mission)
 const STORY_PC := 5             # what passing it is worth (a main mission's)
+const STORY_PAY := 150          # ... and in euros, besides the fares
 const WAITING := 4              # fares waving at a time
 const CLASSES := [              # [colour, metres from where they get in: min, max]
 	[0xe8402a, 150.0, 320.0],
@@ -713,6 +714,8 @@ func run_over() -> void:
 		G.hud.toast(Loc.t("t_kokas_none"), 5.0)
 	if was_story:                                # the story mission done: its Puntos, his call, and the minigame
 		G.add_pc(STORY_PC, true)
+		G.money += STORY_PAY                     # (and his thanks in money: the economy's review, 8 Dec 2026)
+		G._refresh_counts()
 		G.folk.add("koke", 10)
 		G.get_tree().create_timer(5.0).timeout.connect(_story_after)
 	G._show_step()

@@ -83,6 +83,7 @@ const ActualizaS = preload("res://scripts/actualiza.gd")
 const AnunciosS = preload("res://scripts/anuncios.gd")
 const FondoCasaS = preload("res://scripts/fondo_casa.gd")
 const TrabajosS = preload("res://scripts/trabajos.gd")
+const GasolinaS = preload("res://scripts/gasolina.gd")
 const JaviS = preload("res://scripts/javi.gd")
 const MaxiS = preload("res://scripts/maxi.gd")
 const LuciaS = preload("res://scripts/lucia.gd")
@@ -155,11 +156,12 @@ void fragment() {
 }
 "
 
-const REPAIR_MAX := 25          # a wreck costs this much to mend; less damage, less money
+const REPAIR_MAX := 150         # a wreck costs this much to mend; less damage, less money (25 until the economy's review,
+                                # the user, 8 Dec 2026, «Vale a todo»)
 
-## what a garage charges for this car: the percentage of damage divided by four (0 to 25 euros)
+## what a garage charges for this car: one and a half euros a point of damage, rounded to five (0 to 150 euros)
 static func repair_price(c) -> int:
-	return clampi(roundi((1.0 - float(c.hp) / float(c.spec["hp"])) * 100.0 / 4.0), 0, REPAIR_MAX)
+	return clampi(roundi((1.0 - float(c.hp) / float(c.spec["hp"])) * 100.0 * 1.5 / 5.0) * 5, 0, REPAIR_MAX)
 const ON_FOOT_MASK := 1 | 2 | 8 | 16 | 32      # world, cars, trees, street furniture, debris
 
 ## The light through the day, as key frames: [hour, sun colour, sun energy, sky top, horizon, ambient].
@@ -478,6 +480,7 @@ var kiko                        # Kiko el Tatus, the tattooist of Tatuajes Venen
 var taquilla                    # the ticket seller at the bus station's window, a placeholder (taquilla.gd)
 var javi                        # Javi of the Asador de pollos: his roast-chicken orders on Tuesdays and Sundays (javi.gd)
 var trabajos                    # paid work, over and over: El de las faenas on the square, and Henry's orders (trabajos.gd)
+var gasolina                    # the fuel tank and filling it at the pumps (gasolina.gd)
 var fondo_casa                  # the house you inherit, a "de fondo" line: the tax debt, the cash machine, Edmundo Monedero (fondo_casa.gd)
 var fumar                       # a pitillo: six hours up in smoke, looking at the sky (fumar.gd)
 # Driving camera modes: 0 = third person, 1 = first person (driver POV), 2 = GTA cinematic
@@ -2158,7 +2161,7 @@ func firmas_done() -> void:
 ##   - the public ones are SAFFRON_N about the pavements and the residential streets. Each new day of the game
 ##     (day_n: at midnight, waking up, or a game loaded) all of them are spread again, those nobody picked too, and
 ##     somewhere else (SAFFRON_AWAY m or more from yesterday's).
-const SAFFRON_N := 40
+const SAFFRON_N := 20            # (40 until 8 Dec 2026: the economy's review, «Vale a todo»)
 const SAFFRON_AWAY := 15.0
 var saffron_day := -1           # the day the public ones were last spread
 var _saffron_at: Array = []     # where they were laid that day, the picked ones too (taken out of flowers, but still to be kept away from)
@@ -2509,6 +2512,9 @@ func _setup_places_and_actors() -> void:
 	await _boot_breath()
 	trabajos = TrabajosS.new()
 	trabajos.setup(self)
+	gasolina = GasolinaS.new()
+	gasolina.setup(self)
+	add_child(gasolina)
 	await _boot_breath()
 	javi = JaviS.new()
 	javi.setup(self)
@@ -2909,6 +2915,8 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("dev_hud"), "value": yes.call(dev_hud_key), "left": _dev_hud_key, "right": _dev_hud_key, "size": 21})
 			items.append({"text": Loc.t("dev_money"), "do": _dev_money, "size": 21})
 			items.append({"text": Loc.t("dev_pc"), "do": _dev_pc, "size": 21})
+			if anuncios != null and anuncios.on():      # (the phone's ads of today, three again: anuncios.gd)
+				items.append({"text": Loc.t("dev_ads_reset"), "do": anuncios.dev_reset, "size": 21})
 			items.append({"text": Loc.t("dev_minigames"), "do": _dev_minigames, "size": 21})
 			items.append({"text": Loc.t("dev_heat"), "value": yes.call(not dev_no_heat), "left": _dev_heat, "right": _dev_heat, "size": 21})
 			items.append({"text": Loc.t("dev_trust"), "value": yes.call(dev_trust), "left": _dev_trust_toggle, "right": _dev_trust_toggle, "size": 21})
@@ -2981,6 +2989,11 @@ func _menu_page(id: String) -> Dictionary:
 			return _comunidad_page(id)
 		"log_folk":                              # (the Agenda's old neighbours' page: in the Comunidad since 30 Nov 2026)
 			return _comunidad_page("com_folk")
+		"premium":                              # the ads and the ad-free version, in a window of their own (anuncios.gd)
+			if anuncios != null and anuncios.on():
+				return anuncios.page()
+			items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
+			return {"title": "", "items": items, "back": "pause", "foot": Loc.t("m_foot")}
 		"minijuegos":
 			items.append_array(_minigame_items())
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind("pause")})
@@ -2997,8 +3010,9 @@ func _menu_page(id: String) -> Dictionary:
 				items.append({"text": Loc.t("coop_cfg_btn"), "do": _goto.bind("coop_cfg")})
 				if comunidad.has_agenda():
 					items.append({"text": Loc.t("m_comunidad"), "do": _goto.bind("com_folk")})
-				for a in (anuncios.items() if anuncios != null else []):      # (an ad only when asked for: anuncios.gd)
-					items.append({"text": a[0], "do": a[1]})
+				var prem_c: Dictionary = anuncios.pause_item() if anuncios != null else {}      # («Premium»: anuncios.gd)
+				if not prem_c.is_empty():
+					items.append(prem_c)
 				items.append({"text": Loc.t("m_settings"), "do": _open_settings.bind("pause")})
 				if Settings.data.get("dev", false):
 					items.append({"text": Loc.t("m_dev"), "do": _goto.bind("dev")})
@@ -3021,8 +3035,9 @@ func _menu_page(id: String) -> Dictionary:
 			if comunidad.has_agenda():               # (Tía Paca's, from the first talk; in the Golismeo from the start: comunidad.gd)
 				items.append({"text": Loc.t("m_comunidad"), "do": _goto.bind("com_folk")})
 			items.append({"text": Loc.t("m_save"), "do": _pause_save})
-			for a in (anuncios.items() if anuncios != null else []):          # (an ad only when asked for: anuncios.gd)
-				items.append({"text": a[0], "do": a[1]})
+			var prem: Dictionary = anuncios.pause_item() if anuncios != null else {}          # («Premium»: anuncios.gd)
+			if not prem.is_empty():
+				items.append(prem)
 			items.append({"text": Loc.t("m_settings"), "do": _open_settings.bind("pause")})
 			if Settings.data.get("dev", false):
 				items.append({"text": Loc.t("m_dev"), "do": _goto.bind("dev")})
@@ -6729,6 +6744,8 @@ func talk_to(n, chat_only := false) -> void:
 		var own: String = n.lines_key
 		if Loc.t(own) is String:
 			n.lines_key = "paseo_cerrao" if paseos.keeper(n) else "generic"      # (no talk of their own: "tengo cerrao", or a neighbour's)
+		elif Loc.t(own + "_calle") is Array:
+			n.lines_key = own + "_calle"           # (a talk of their own for the street: the Sala Cavernas's three, Loc "<id>_calle")
 		_chat(n, {})
 		n.lines_key = own
 		return
@@ -7282,10 +7299,14 @@ func _damage(c, amount: float) -> void:
 		hud.toast(Loc.t("t_broken"), 4.0)
 		Sfx.beep(160.0, 0.7, 3, -8.0, -100.0)
 
-## caught by Los Pitufos: half your money gone, back to the last control point
+## caught by Los Pitufos: a tenth of your money gone (50 at least, 1000 at most, never more than you have), back to the last
+## control point (half under 200 and a flat 100 above until the economy's review, the user, 8 Dec 2026, «Vale a todo»)
+static func fine_for(m: int) -> int:
+	return mini(maxi(m, 0), clampi(roundi(m * 0.1), 50, 1000))
+
 func busted() -> void:
 	_stop_air_cine(true)
-	var lost := (money - money / 2) if money < 200 else 100          # half of what you carry, or a flat hundred once you carry 200
+	var lost := fine_for(money)
 	money -= lost
 	_refresh_counts()
 	var was_elite: bool = police.elite
@@ -7485,6 +7506,8 @@ func honk() -> void:
 			if to.length() < 9.0 and to.normalized().dot(Vector2(sin(in_car.h), cos(in_car.h))) > 0.6:
 				n.bark(Loc.t("honked").pick_random(), 2.2)
 				break
+	if gasolina != null and gasolina.honk(in_car):           # (at a pump: the horn fills the tank, gasolina.gd)
+		return
 	if at_garage and mending == null and _can_garage(in_car, at_shop):
 		var cost := mini(money, _service_price(in_car))
 		_just_mended_shop = at_shop
@@ -7574,6 +7597,7 @@ func _turbo(c, dt: float) -> void:
 	hud.gauge.key_show = (c.spec.has("turbo") and not c.burnt and not c.boosting and c.nitro > 0.2) or (_has_autopilot(c) and autopilot == null and not police.chasing)
 	hud.gauge.key_hot = c.spec.has("turbo") and c.nitro >= 0.999
 	hud.gauge.auto = 0 if autopilot == null else (1 if target != null else 2)
+	hud.gauge.fuel = c.fuel if gasolina != null and gasolina.spends(c) else -1.0
 	if c.spec.has("turbo"):
 		hud.gauge.nitro = c.nitro
 		hud.gauge.boost = c.boosting
@@ -7632,6 +7656,8 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 		return
 	if autopilot == null:                        # (on autopilot the car is driven from traffic.gd, like the neighbours')
 		var on_road: bool = MapData.road_edge_dist(c.p) < 1.6
+		if gasolina != null:                     # (an empty tank: no push; gasolina.gd)
+			thr = gasolina.drive(c, thr, dt)
 		c.drive(thr, steer, hand, on_road, dt, on_road and _dirt_hit())
 	# street furniture and trees give way (and the neighbours notice)
 	var hit: Array = props.sweep(c)
@@ -7667,6 +7693,8 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 			if not flowers[i].get("gone", false) and flowers[i]["p"].distance_squared_to(c.p) < CAR_FLOWER_R * CAR_FLOWER_R:
 				_take_flower(i)
 				break
+	if gasolina != null:                         # the pump the car is stopped at (gasolina.gd)
+		gasolina.check(c)
 	# taller / gasolinera
 	var shop = props.repair_at(c, dt)
 	if shop == null:
@@ -8945,6 +8973,8 @@ func _tick_game(delta: float) -> void:
 				_reset_car_idle()
 			if mending != null:
 				pr = Loc.t("p_mending")
+			elif gasolina != null and gasolina.at != null:
+				pr = gasolina.prompt(in_car)
 			elif at_garage:
 				var sp := _service_price(in_car)
 				pr = Loc.t("p_repair") % sp if money >= sp else Loc.t("p_repair_tab") % [sp, money]

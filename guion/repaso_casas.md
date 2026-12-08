@@ -2294,3 +2294,8 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** la casa estrecha crema de la Av. de la Constitución y la tapia de paneles y chapa de al lado; la casa blanca del portón en arco de Victor Pradera, a ras del cuartel; el solar en obras de enfrente con su valla de malla; el muro de bloques del Triunfo con su portón verde y el portón gris de la nave; la casa estrecha beige del «se vende».
 - **Sigue sin hacer:** una casa del Triunfo sin Street View cerca; los solares de la Calle de la Estrella; la nave verde de la Av. de la Constitución; la casa del «se vende» parece más ancha en la foto; la vecina amarilla tiene en realidad revoco de rombos; las paredes de los lados del solar salen lisas.
+
+## La nave verde de la Av. de la Constitución, ahora taller (8/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** la nave verde junto al Polideportivo, crema abajo y chapa verde arriba, con su tejado de chapa. Ahora es un taller como los otros: la portada verde sube, entras con el coche, tocas el claxon y te lo arreglan dentro. Letrero TALLER MECÁNICO y explanada de hormigón delante.
+- **Sigue sin hacer:** la portada queda unos 3 m más al sur que la de verdad (si no, se comía la pared del patio); desde arriba, la chapa de encima del taller se ve algo más clara.

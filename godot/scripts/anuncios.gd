@@ -2,23 +2,37 @@ extends Node
 ## Ads, the Google Play way, and never in your face (the user, 6 Dec 2026: «Iremos mejor con el sistema gratis + anuncios»,
 ## «no quiero que sea invasivo», «150 y 500, ni para ti ni para mi. 0,99€ versión sin anuncios»):
 ##
-## - an ad is only ever seen when you ask for it: "Ver un anuncio" on the pause page, worth REWARD euros, PER_DAY times a
-##   day (the phone's own date, not the town's clock; per phone, not per saved game, so that switching games does not
-##   give more);
-## - the ad-free version, bought once in Google Play (PRODUCT, 0,99 €): the ads' line is gone and, the first time you
-##   play each day, DAILY euros are yours.
+## - an ad is only ever seen when you ask for it, worth REWARD euros and PC_AD P.C., PER_DAY times a day (the phone's
+##   own date, not the town's clock; per phone, not per saved game, so that switching games does not give more);
+## - the ad-free version, bought once in Google Play (PRODUCT, 0,99 €), the «Vecino de honor»: no ads, and the first
+##   time you play each day DAILY euros and PC_DAILY P.C. are yours, and a plaque of gold by your door (casa_fuera.gd).
+## - Both behind one line of the pause page, «Premium», in gold with a gleam going over it and the ads left today on a
+##   little disc, which opens a window of its own: a card with a picture for each, side by side, and the ads' privacy
+##   small under them (the user, 8 Dec 2026: "añadiría una nueva opción, quizás con brillo animado [...] que ponga algo
+##   así como "Premium" y ya dentro de esta todas las opciones de los anuncios, con ventana propia, imagenes coloridas";
+##   of the proposal, «me gustan todas tus propuestas»). The pictures: tools/premium_dibujos.gd.
+## - Never in the Modo Golismeo, where money is good for nothing («Los anuncios solo deberían salir en el modo historia o
+##   multijugador»).
 ##
-## Only in the Google Play package: the feature "play" (tools/android_copia.py --play), whose copy of the project carries
-## the two Android plugins in addons/ (AdMob, godot-sdk-integrations/godot-admob 7.0; Google Play Billing 3.3.0). On a PC,
-## in the GitHub APK or without the plugins nothing here does anything and the pause page has no line of it. The plugins'
-## own scripts are loaded by path, never named, so that a project without them still parses.
+## Only on Android with the two plugins in addons/ (AdMob, godot-sdk-integrations/godot-admob 7.0; Google Play Billing
+## 3.3.0), which tools/android_copia.py puts into its copies of the project: the Google Play package (the feature "play")
+## and, since 0.4.3, the GitHub APK too (the user, 8 Dec 2026, «No me importa retrasar la release un poco»; the same
+## package and key, so a purchase made in one is found by the other). On a PC or without the plugins nothing here does
+## anything and the pause page has no line of it. The plugins' own scripts are loaded by path, never named, so that a
+## project without them still parses.
 ##
 ## The European consent (UMP) is asked for once, when the ads are set up at boot, if the phone is where it is needed;
-## "Privacidad de los anuncios" on the pause page asks again.
+## "Privacidad de los anuncios" in the Premium window asks again.
 
 const REWARD := 150
 const PER_DAY := 3
 const DAILY := 500
+## P.C. too (the user, 8 Dec 2026, asked for 3 an ad and 10 a day; told that a side mission is 3 and the neighbours'
+## jobs 3 a day at most, and offered 1 and 3, «me gustan todas tus propuestas»)
+const PC_AD := 1                  # for each ad watched
+const PC_DAILY := 3               # each day in the ad-free version
+const PIC_AD := "res://assets/premium/anuncio.png"
+const PIC_HONOR := "res://assets/premium/honor.png"
 const PRODUCT := "sin_anuncios"                  # the in-app product's id in Play Console (one-time, 0,99 €)
 ## The AdMob ad unit of the rewarded ad. Empty: Google's test ads (and the test app id in the plugin's
 ## android_export.cfg) until the user's AdMob account has its own; the ids are not secret (every APK carries them).
@@ -40,13 +54,17 @@ var ad_ready := false                               # a rewarded ad is loaded an
 var consent_asked := false                       # the phone is where the consent form is needed (for the privacy line)
 var _admob: Node
 var _billing: Node
-var _earned := false
+var _showing := false                            # an ad is on the screen: from watch() until it is closed
+var _paid := false                               # ...and it has been paid, once, however often the plugin says so
 var _retry := 0.0
+var pick := 0                                    # the card picked in the Premium window
+var _pics := {}
 
 
 func setup(game) -> void:
 	G = game
 	_load()
+	call_deferred("honor_plaque")              # (the world is built by then)
 	if not on():
 		return
 	if fake:
@@ -76,9 +94,9 @@ func setup(game) -> void:
 		_billing.call("start_connection")
 
 
-## the Google Play package with its plugins (or a self-test)
+## an Android package with its plugins, Google Play's or GitHub's (or a self-test)
 func on() -> bool:
-	return fake or (OS.has_feature("play") and (Engine.has_singleton("AdmobPlugin") or Engine.has_singleton("GodotGooglePlayBilling")))
+	return fake or (OS.has_feature("android") and (Engine.has_singleton("AdmobPlugin") or Engine.has_singleton("GodotGooglePlayBilling")))
 
 
 static func today() -> String:
@@ -89,34 +107,119 @@ func left() -> int:
 	return PER_DAY - (seen if day == today() else 0)
 
 
-## the pause page's lines: [text, Callable] each
-func items() -> Array:
-	var out := []
-	if not on():
-		return out
-	if not premium:
-		if left() > 0 and (_admob != null or fake):
-			out.append([Loc.t("ad_watch") % [REWARD, left()], watch])
-		if _billing != null or fake:
-			out.append([Loc.t("ad_buy") % [price if price != "" else "0,99 €", DAILY], buy])
-	if consent_asked and _admob != null:
-		out.append([Loc.t("ad_privacy"), privacy])
-	return out
+## the pause page's line: «Premium», gleaming, with the ads left today on its disc ({} where there is none)
+func pause_item() -> Dictionary:
+	if not on() or golismeo():
+		return {}
+	var n := left() if not premium and (_admob != null or fake) else 0
+	return {"text": Loc.t("ad_premium"), "do": _open, "shine": true, "badge": str(n) if n > 0 else ""}
+
+
+func _open() -> void:
+	pick = 0
+	if G != null and G.has_method("_goto"):
+		G._goto("premium")
+
+
+func _pic(path: String) -> Texture2D:
+	if not _pics.has(path):
+		_pics[path] = preload("res://scripts/parts.gd").texture(path)
+	return _pics[path]
+
+
+## the Premium window (menu.gd's "duo"): the ad's card and the ad-free version's, or that one alone once it is yours
+func cards() -> Array:
+	var honor := {"tex": _pic(PIC_HONOR), "bg": Color("faeeda"), "gold": true, "btn_col": Color("b8860b"),
+		"lines": [Loc.t("ad_honor_1"), Loc.t("ad_honor_2") % [DAILY, PC_DAILY]]}
+	if premium:
+		honor["title"] = Loc.t("ad_honor_yes")
+		honor["lines"].append(Loc.t("ad_today_got") if daily_day == today() else Loc.t("ad_today_next"))
+		honor["lines"].append(Loc.t("ad_plaque"))
+		honor["btn"] = Loc.t("ad_honor_thanks")
+		honor["off"] = true
+		return [honor]
+	honor["title"] = Loc.t("ad_honor")
+	honor["lines"].append(Loc.t("ad_honor_3"))
+	honor["btn"] = Loc.t("ad_honor_btn") % (price if price != "" else "0,99 €")
+	var n := left()
+	var pips := []
+	for k in range(PER_DAY):
+		pips.append(k < n)
+	var ad := {"tex": _pic(PIC_AD), "bg": Color("dceaf7"), "title": Loc.t("ad_card_title"),
+		"lines": [Loc.t("ad_card_gain") % [REWARD, PC_AD]], "pips": pips,
+		"pips_text": Loc.t("ad_card_left") % n if n > 0 else Loc.t("ad_card_none") % PER_DAY,
+		"btn": Loc.t("ad_card_btn"), "off": n <= 0}
+	return [ad, honor]
+
+
+func page() -> Dictionary:
+	var items := []
+	var cs := cards()
+	pick = clampi(pick, 0, cs.size() - 1)
+	items.append({"duo": cs, "pick": pick, "pick_at": func(k): pick = clampi(k, 0, cs.size() - 1),
+		"left": func(): pick = maxi(pick - 1, 0), "right": func(): pick = mini(pick + 1, cs.size() - 1), "do": _press})
+	if consent_asked and (_admob != null or fake):
+		items.append({"text": Loc.t("ad_privacy"), "do": privacy, "size": 20})
+	items.append({"text": Loc.t("m_back"), "do": func(): G._goto("pause")})
+	return {"title": Loc.t("ad_premium").to_upper(), "sub": Loc.t("ad_sub"), "items": items, "back": "pause",
+		"foot": Loc.t("m_foot")}
+
+
+## accept on the window's cards: the picked one's button
+func _press() -> void:
+	if premium:
+		return
+	if pick == 0:
+		watch()
+	else:
+		buy()
+
+
+## no ads in the Modo Golismeo: its money is good for nothing there (the user, 8 Dec 2026: «Los anuncios solo deberían
+## salir en el modo historia o multijugador»)
+func golismeo() -> bool:
+	return G != null and bool(G.get("chavisca"))
 
 
 func watch() -> void:
-	if left() <= 0 or premium:
+	if left() <= 0 or premium or golismeo() or _showing:
 		return
 	if fake:
-		_earned = true
+		_showing = true
+		_paid = false
+		_on_earned()
 		_on_closed()
 		return
 	if not ad_ready or _admob == null:
+		_log("watch: none loaded yet")
 		_toast(Loc.t("ad_none"))
 		_load_ad()
 		return
-	_earned = false
+	_showing = true
+	_paid = false
+	_log("watch: showing one (seen %d, money %d)" % [seen, G.money if G != null else -1])
 	_admob.call("show_rewarded_ad")
+
+
+## the developer's page (game.gd "dev"): today's ads again, to try them once more on a phone
+func dev_reset() -> void:
+	day = today()
+	seen = 0
+	_save()
+	_rebuild()
+	_load_ad()
+
+
+## the money on the HUD's slate: it only changes when told (G._refresh_counts), and the euros of an ad were there but
+## the slate went on saying 0 € (seen on LDPlayer, 8 Dec 2026: the user's «no me ha dado nada»)
+func _counts() -> void:
+	if G != null and G.has_method("_refresh_counts"):
+		G._refresh_counts()
+
+
+## a line in the log of a test build (godot.log on the phone: MATRI_PRUEBA)
+func _log(msg: String) -> void:
+	print("[anuncios] ", msg)
 
 
 func buy() -> void:
@@ -145,9 +248,12 @@ func daily() -> void:
 	if not premium or daily_day == today() or G == null or G.get("chavisca"):
 		return
 	daily_day = today()
+	honor_plaque()
 	G.money += DAILY
+	G.add_pc(PC_DAILY, true)                 # (before Alberto's explanation of the P.C., kept on account)
+	_counts()
 	_save()
-	_toast(Loc.t("ad_daily") % DAILY)
+	_toast(Loc.t("ad_daily") % [DAILY, PC_DAILY])
 
 
 func _process(dt: float) -> void:
@@ -192,39 +298,54 @@ func _load_ad() -> void:
 
 
 func _on_loaded(_info = null, _resp = null) -> void:
+	_log("loaded")
 	ad_ready = true
 
 
 func _on_load_failed(_info = null, _err = null) -> void:
+	_log("failed to load")
 	ad_ready = false
 	_retry = 60.0                                # (a minute, and again)
 
 
+## paid the moment Google says the ad was earned (its own advice), not when it is closed; once for each ad shown
+## (the user, 8 Dec 2026, on the phone: «Antes de verlo marcaba 2. Pero después de ver un solo anuncio ha bajado dos
+## veces. Y no me ha dado nada»)
 func _on_earned(_info = null, _reward = null) -> void:
-	_earned = true
+	_log("earned (showing %s, paid %s, seen %d)" % [_showing, _paid, seen])
+	if not _showing or _paid or left() <= 0:
+		return
+	_paid = true
+	if day != today():
+		day = today()
+		seen = 0
+	seen += 1
+	_save()
+	if G != null:
+		G.money += REWARD
+		G.add_pc(PC_AD, true)
+		_counts()
+		_log("paid: money %d, seen %d" % [G.money, seen])
 
 
 func _on_show_failed(_info = null, _err = null) -> void:
+	_log("failed to show")
+	_showing = false
+	_paid = false
 	ad_ready = false
 	_toast(Loc.t("ad_none"))
 	_load_ad()
 
 
 func _on_closed(_info = null) -> void:
+	_log("closed (showing %s, paid %s, money %d)" % [_showing, _paid, G.money if G != null else -1])
 	if not fake:
 		ad_ready = false
-	if _earned and left() > 0:
-		if day != today():
-			day = today()
-			seen = 0
-		seen += 1
-		_save()
-		if G != null:
-			G.money += REWARD
-			_toast(Loc.t("ad_thanks") % REWARD)
-	_earned = false
-	if G != null and G.get("menu") != null and G.menu.visible and G.menu.page == "pause":
-		G.menu.rebuild()
+	if _showing and _paid:
+		_toast(Loc.t("ad_thanks") % [REWARD, PC_AD])         # (now that the game is on the screen again)
+	_showing = false
+	_paid = false
+	_rebuild()
 	if left() > 0:
 		_load_ad()
 
@@ -260,11 +381,11 @@ func _got_premium() -> void:
 	ad_ready = false
 	_save()
 	if first:
-		_toast(Loc.t("ad_bought") % DAILY)
+		_toast(Loc.t("ad_bought") % [DAILY, PC_DAILY])
 		if G != null and G.get("phase") == "play":
 			daily()
-		if G != null and G.get("menu") != null and G.menu.visible and G.menu.page == "pause":
-			G.menu.rebuild()
+		honor_plaque()
+		_rebuild()
 
 
 # --- kept on the phone ---------------------------------------------------------------------------------------------
@@ -291,3 +412,21 @@ func _save() -> void:
 func _toast(text: String) -> void:
 	if G != null and G.get("hud") != null:
 		G.hud.toast(text, 3.0, G.menu != null and G.menu.visible)
+
+
+## the open menu again, if it is the pause page or the Premium window (an ad watched, the version bought)
+func _rebuild() -> void:
+	if G == null:
+		return
+	var m = G._active_menu() if G.has_method("_active_menu") else G.get("menu")
+	if m != null and m.visible and (m.page == "pause" or m.page == "premium"):
+		m.rebuild()
+
+
+## the plaque of the «Vecino de honor» by your door (casa_fuera.gd), when the version is yours
+func honor_plaque() -> void:
+	if G == null or G.get("world") == null:
+		return
+	var cf = G.world.get("casa_fuera")
+	if cf != null and cf.has_method("honor"):
+		cf.honor(premium)

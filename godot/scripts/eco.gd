@@ -25,6 +25,7 @@ const LOOK := {"top": 12, "shirt": 0xa38c5e, "shirt2": 0xcdb88c, "skin": 0xe2b08
 const CALL_AFTER_H := 2.0       # game hours from his turning up to his ring, if you have not been
 const NEED := 15                # masks to hand out
 const PC := 10                  # what it is worth
+const PAY := 200                # ... and in euros
 const ALONG := 12.0             # where he stands: metres along the town hall's front from its middle (by the noticeboard)...
 const OUT := 2.0                # ...and out into the square
 const TITLE := "eco_title"
@@ -312,6 +313,8 @@ func _reward() -> void:
 		G.folk.add("ecoletas", 10)
 		G.stats["bolsas"] = true                  # his reusable bags, a key item: with them the dog muck can be picked up (cacas.gd)
 		G.add_pc(PC, true)
+		G.money += PAY                           # (the economy's review, the user, 8 Dec 2026, «Vale a todo»)
+		G._refresh_counts()
 		G.hud.stamp(Loc.t("stamp_done"))
 		Sfx.jingle([523, 659, 784, 1047], 0.12)
 		G._mission_done()

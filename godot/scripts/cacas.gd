@@ -10,6 +10,7 @@ extends RefCounted
 
 const Parts = preload("res://scripts/parts.gd")
 const N := 18
+const PC_DIA := 5               # the P.C. a day's muck gives at most (18 until 8 Dec 2026)
 const AWAY := 15.0              # metres from yesterday's at least
 const PICK := 1.0               # walk this close and it is taken
 const SEEN := 55.0              # drawn this far from the camera
@@ -176,7 +177,8 @@ func _take(i: int) -> void:
 	list.remove_at(i)
 	G.stats["cacas"] = int(G.stats.get("cacas", 0)) + 1
 	G.stats["cacas_hoy"] = int(G.stats.get("cacas_hoy", 0)) + 1
-	G.add_pc(1, true)
+	if int(G.stats["cacas_hoy"]) <= PC_DIA:      # (P.C. for the day's first PC_DIA only: the economy's review, 8 Dec 2026)
+		G.add_pc(1, true)
 	G.hud.toast(Loc.t("t_caca").pick_random(), 2.4)
 	Sfx.noise(0.12, -16.0)
 	Sfx.jingle([523, 659], 0.06)

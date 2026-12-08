@@ -318,15 +318,14 @@ func _counter() -> void:
 	box(x0, 0.0, z0, x1 - x0, 0.95, z1 - z0, 0xf4f4f0)
 	box(x0 - 0.03, 0.95, z0 - 0.03, x1 - x0 + 0.06, 0.04, z1 - z0 + 0.06, 0xf8f8f6)
 	box(x1 - 0.01, 0.12, z0 + 0.1, 0.012, 0.7, z1 - z0 - 0.2, PINK)                                          # its pink front
-	_put(Vector3(x0 + 0.35, 0.99, z0 + 0.8), PI / 2.0)                              # the till: its drawer, its screen towards you
+	_put(Vector3(x0 + 0.35, 0.99, z0 + 1.35), PI / 2.0)                             # the till: its drawer, its screen towards you (off the talk camera's line to whoever serves)
 	box(-0.22, 0.0, -0.2, 0.44, 0.1, 0.4, 0x2a2a2e)
 	box(-0.2, 0.1, -0.12, 0.4, 0.06, 0.24, 0x3a3a3e)
-	bar(Vector3(0, 0.16, 0.05), Vector3(0, 0.42, 0.12), 0.04, 0.04, 0x2a2a2e)
-	box(-0.17, 0.38, 0.1, 0.34, 0.24, 0.03, 0x1a1a1c)
-	box(-0.15, 0.4, 0.13, 0.3, 0.2, 0.002, 0x4a7ab0)
+	box(-0.17, 0.103, 0.13, 0.34, 0.22, 0.03, 0x1a1a1c)               # (low, on the base behind the drawer: not before the face of whoever is behind, seen from the talk camera)
+	box(-0.15, 0.123, 0.16, 0.3, 0.18, 0.002, 0x4a7ab0)
 	home()
-	box(x0 + 0.55, 0.99, z0 + 1.35, 0.08, 0.04, 0.16, 0x2a2a2e)                     # the card machine
-	box(x0 + 0.56, 1.03, z0 + 1.37, 0.06, 0.012, 0.08, 0x4a7ab0)
+	box(x0 + 0.55, 0.99, z0 + 0.8, 0.08, 0.04, 0.16, 0x2a2a2e)                      # the card machine
+	box(x0 + 0.56, 1.03, z0 + 0.82, 0.06, 0.012, 0.08, 0x4a7ab0)
 	drum(Vector3(x0 + 0.62, 0.99, z0 + 0.3), 0.07, 0.07, 0.14, 0xc8dce0, 10)       # a jar of hair clips
 	for k in range(5):
 		box(x0 + 0.58 + (k % 2) * 0.04, 1.08 + k * 0.012, z0 + 0.26 + (k % 3) * 0.03, 0.04, 0.012, 0.02, _colour())

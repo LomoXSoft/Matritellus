@@ -41,10 +41,10 @@ const STEPS := [
 	{"id": "paca", "type": "talk", "npc": "paca", "lines": "paca_intro", "obj": "obj_paca", "card": "m1", "toast": "t_takecar"},
 	{"id": "loli", "type": "talk", "npc": "loli", "lines": "loli_load", "obj": "obj_coop", "then": "coop_open"},
 	{"id": "load", "type": "goto", "place": "coop_yard", "obj": "obj_load", "gate": true},
-	{"id": "deliver", "type": "deliver", "place": "kiosk", "obj": "obj_kiosk", "time": 150.0, "npc": "eusebio", "done": true, "gate": true, "thanks": "paca"},
+	{"id": "deliver", "type": "deliver", "place": "kiosk", "obj": "obj_kiosk", "time": 150.0, "npc": "eusebio", "done": true, "pay": 50, "gate": true, "thanks": "paca"},
 	# --- El velatorio ---
 	{"id": "maruja", "type": "talk", "npc": "maruja", "lines": "maruja_m2", "obj": "obj_maruja", "card": "m2"},
-	{"id": "wake", "type": "goto", "place": "tanatorio", "obj": "obj_tanatorio", "passenger": "maruja", "npc": "venancio", "lines": "venancio_m2", "done": true, "pay": 20, "thanks": "maruja"},
+	{"id": "wake", "type": "goto", "place": "tanatorio", "obj": "obj_tanatorio", "passenger": "maruja", "npc": "venancio", "lines": "venancio_m2", "done": true, "pay": 75, "thanks": "maruja"},
 	# --- home and bed ---
 	{"id": "home", "type": "goto", "place": "home", "obj": "obj_home", "card": "m3", "log": false},
 	{"id": "sleep", "type": "sleep", "npc": "paca", "lines": "paca_night"},
@@ -59,7 +59,7 @@ const STEPS := [
 	{"id": "alberto", "type": "talk", "npc": "alberto", "lines": "alberto_bridge", "obj": "obj_bridge", "card": "d1_m2"},
 	{"id": "firmas", "type": "sign", "need": 5},          # (each one asked: 30 % they sign, game.gd firma_chance)
 	{"id": "alberto_back", "type": "talk", "npc": "alberto", "lines": "alberto_firmas", "obj": "obj_firmas_back", "then": "firmas_done", "thanks": "alberto"},
-	{"id": "puente", "type": "unlock", "obj": "obj_puente", "cost": 10, "done": true, "pc": 0},
+	{"id": "puente", "type": "unlock", "obj": "obj_puente", "cost": 10, "done": true, "pc": 0, "pay": 100},
 	{"id": "tbc", "type": "tbc", "obj": "obj_free"},
 ]
 

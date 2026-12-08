@@ -103,6 +103,8 @@ func marks() -> Array:
 			out.append(n.p)
 	return out
 
+const MERCAO_MAX := 10                              # flowers the market's buyer takes in a market day (one a week)
+
 func talk(n) -> bool:
 	if n == null or not n.has_meta("azafran"):
 		return false
@@ -110,8 +112,19 @@ func talk(n) -> bool:
 	if have <= 0:
 		G.say(n.shown_name(), Loc.t("azafran_nada").pick_random(), n.voice)
 		return true
-	var pay: int = have * PRICE * int(n.get_meta("azafran_x", 1))      # (the market's buyer pays twice: mercao.gd)
-	G.saffron = 0
+	var x := int(n.get_meta("azafran_x", 1))
+	var sold := have
+	if x > 1:                                        # (the market's buyer pays twice but takes MERCAO_MAX a market day: the
+		var d = G.stats.get("azafran_mercao", [])    # economy's review, the user, 8 Dec 2026, «Vale a todo»)
+		var ya: int = int(d[1]) if d is Array and d.size() == 2 and int(d[0]) == int(G.day_n) else 0
+		sold = mini(have, MERCAO_MAX - ya)
+		if sold <= 0:
+			G.say(n.shown_name(), Loc.t("azafran_lleno"), n.voice)
+			return true
+		G.stats["azafran_mercao"] = [int(G.day_n), ya + sold]
+	var pay: int = sold * PRICE * x                  # (the market's buyer pays twice: mercao.gd)
+	have = sold
+	G.saffron = int(G.saffron) - sold
 	G.money += pay
 	G.stats["azafran_vendido"] = int(G.stats.get("azafran_vendido", 0)) + pay
 	G._refresh_counts()

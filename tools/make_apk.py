@@ -15,6 +15,9 @@
    assets/radio/..., together with a radio/index.json manifest, and every injected file is registered in
    assets/assets.sparsepck (Godot 4.7's sparse bundle PCK index) so res://radio works natively on Android;
 3. the package is aligned and signed again, and the signature and radio index are checked.
+
+Since 0.4.3 the APK has the ads (anuncios.gd) as the Google Play bundle has them: the Android copy is built with Gradle
+and the two plugins of tools/play_addons (android_copia.py _gradle; Lite is not), into an APK, without the feature "play".
 """
 import hashlib, json, os, pathlib, re, struct, subprocess, sys, zipfile, zlib
 
@@ -38,6 +41,9 @@ env['JAVA_HOME'] = str(AND / 'jdk-17.0.21+9')
 env['GODOT_ANDROID_KEYSTORE_RELEASE_PATH'] = str(AND / 'matritellus-release.keystore')
 env['GODOT_ANDROID_KEYSTORE_RELEASE_USER'] = 'matritellus'
 env['GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD'] = (AND / 'keystore_pass.txt').read_text().strip()
+env['ANDROID_HOME'] = env['ANDROID_SDK_ROOT'] = str(AND / 'sdk')
+# no Gradle daemon: one left behind keeps Godot's output pipe open and the export never returns (make_aab.py, 6 Dec 2026)
+env['GRADLE_OPTS'] = (env.get('GRADLE_OPTS', '') + ' -Dorg.gradle.daemon=false').strip()
 for _k in ('PATH', 'USER', 'PASSWORD'):                # (the debug template signs with the same key: the phone keeps its data)
     env['GODOT_ANDROID_KEYSTORE_DEBUG_' + _k] = env['GODOT_ANDROID_KEYSTORE_RELEASE_' + _k]
 
@@ -110,7 +116,10 @@ else:
         if new_rest_ep != rest_ep:
             _kept[ep] = orig_ep
             ep.write_text(head_ep + sep_ep + new_rest_ep, encoding='utf8', newline='\n')
-r = subprocess.run([GODOT, '--headless', '--path', str(COPY), '--export-debug' if DEPURAR else '--export-release', 'Android', str(OUT)], env=env, capture_output=True, text=True, encoding='utf8', errors='replace')
+_args = [GODOT, '--headless', '--path', str(COPY)]
+if not LITE and not (COPY / 'android' / 'build').is_dir():     # (the Gradle template, the first time: kept across mirrors)
+    _args.append('--install-android-build-template')
+r = subprocess.run(_args + ['--export-debug' if DEPURAR else '--export-release', 'Android', str(OUT)], env=env, capture_output=True, text=True, encoding='utf8', errors='replace')
 for f, t in _kept.items():
     f.write_text(t, encoding='utf8', newline='\n')
 if r.returncode != 0 or not OUT.exists():

@@ -69,6 +69,7 @@ const ISIDRO_TXT := "ISIDRO EL LABRADOR, NACE EN MADRID ALLÁ POR EL AÑO 1082, 
 
 var parts_built: Array = []         # (self-test)
 var pumps := 0
+var fill_spot := Vector2.ZERO          # (a canopy: where a car stops to fill up, beside its island; surtidores())
 var columns := 0
 var panels := 0
 var fence_m := 0.0
@@ -454,6 +455,11 @@ func _marquesina(size: Vector2, under: float, fascia: float, board: int, letters
 		columns += 1
 	for px_: float in pumps_x:
 		_surtidor(px_, iz, ih)
+	if pumps > 0:                          # (level with the middle of its pumps, 1.25 m off the island's side)
+		var fx := 0.0
+		for qx: float in pumps_x:
+			fx += qx / pumps_x.size()
+		fill_spot = spot(fx, iz - 0.65 - 1.25)
 	drum(Vector3(x0 + 0.55, ih, iz), 0.2, 0.22, 0.75, 0x3d5d3a, 10)            # a bin at the island's end
 	solid(Vector3(lx / 2.0, under + fascia / 2.0, lz / 2.0), Vector3(lx, fascia, lz))
 	canopy_tops.append([spot(lx / 2.0, lz / 2.0), top])
@@ -644,3 +650,12 @@ func _pancarta() -> void:
 	box(-0.8, y0 + 0.42, 0.0, 0.52, 0.3, 0.012, WHITE)                    # a camera, drawn (clear of the words)
 	box(-0.48, y0 + 0.47, 0.012, 0.15, 0.19, 0.008, 0x1f8a3c)
 	home()
+
+## Where a car stops to fill its tank at this station's pumps (Sistemas's tank, 0.4.3; the user, 8 Dec 2026: «un cilindro
+## de objetivo... más pequeño y al lado de los surtidores»): one {"p": the stopped car's middle on the map, beside the
+## island, "key": the precios.gd key of the co-op's unleaded 95} for each canopy; the other pieces give none. Sistemas's
+## props.gd puts the small cylinder there.
+func surtidores() -> Array:
+	if pumps == 0 or fill_spot == Vector2.ZERO:
+		return []
+	return [{"p": fill_spot, "key": "labradores_sp95"}]

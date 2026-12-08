@@ -18,6 +18,7 @@ var state := -1
 var fronts: Array = []              # the six, in order
 var door := Vector2.ZERO            # before its street door, on the map
 var pieces := 0                     # of the six together (the self-test)
+var plaque: Node3D = null           # the «Vecino de honor» plaque, when the ad-free version is yours (honor)
 
 func build(world, hd: Dictionary) -> void:
 	W = world
@@ -49,6 +50,74 @@ func set_state(n: int) -> void:
 		if not W.lamp_spots.has(p):
 			W.lamp_spots.append(p)
 	state = n
+
+## The plaque of the «Vecino de honor» (the ad-free version of the Google Play package, anuncios.gd; the user, 8 Dec
+## 2026, of the proposal «una placa dorada de "Vecino de honor" en la fachada de tu casa»: «me gustan todas tus
+## propuestas»): a plate of brass on a dark board, screwed to the wall right of the street door, between its white
+## surround and the window, under the lantern -- clear of everything in every state (the window on the left comes
+## with state 3). Only seen; it gives nothing.
+func honor(on: bool) -> void:
+	if not on:
+		if plaque != null:
+			plaque.visible = false
+		return
+	if plaque == null:
+		if fronts.is_empty():
+			return
+		plaque = Node3D.new()
+		W.add_child(plaque)
+		plaque.transform = fronts[0].transform
+		var x := FachadaS.DOOR.end.x + 0.48                 # (2.64 the door's end, 0.16 its surround; the window at 3.4)
+		var board := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.4, 0.3, 0.02)
+		board.mesh = bm
+		var dark := StandardMaterial3D.new()
+		dark.albedo_color = Color("3a2418")
+		board.material_override = dark
+		board.position = Vector3(x, 1.6, 0.01)
+		plaque.add_child(board)
+		var plate := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.36, 0.26, 0.012)
+		plate.mesh = pm
+		var brass := StandardMaterial3D.new()
+		brass.albedo_color = Color("e2b43a")
+		brass.metallic = 0.75
+		brass.roughness = 0.3
+		plate.material_override = brass
+		plate.position = Vector3(x, 1.6, 0.026)
+		plaque.add_child(plate)
+		var words := Label3D.new()
+		words.text = Loc.t("ad_plaque_text")
+		words.modulate = Color("4a3208")
+		words.outline_size = 0
+		words.font_size = 48
+		var font: Font = words.font if words.font != null else ThemeDB.fallback_font
+		var wide := 1.0
+		for ln in words.text.split("
+"):
+			wide = maxf(wide, font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, words.font_size).x)
+		words.pixel_size = minf(0.0021, 0.3 / wide)              # (its widest line inside the plate)
+		words.shaded = false
+		words.double_sided = false
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		words.position = Vector3(x, 1.6, 0.034)
+		plaque.add_child(words)
+		for sx in [-0.15, 0.15]:                            # its four screws
+			for sy in [-0.1, 0.1]:
+				var sc := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.008
+				cm.bottom_radius = 0.008
+				cm.height = 0.006
+				cm.radial_segments = 8
+				sc.mesh = cm
+				sc.material_override = brass
+				sc.rotation_degrees.x = 90.0
+				sc.position = Vector3(x + sx, 1.6 + sy, 0.034)
+				plaque.add_child(sc)
+	plaque.visible = true
 
 ## the openings of the front as it stands now, for whoever needs them (casa_dentro.gd): [[Rect2 (x along the front from
 ## its left end as seen from the street, y from the pavement), "door" | "win" | "gate" | "garage"], ...]

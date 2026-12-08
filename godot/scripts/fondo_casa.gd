@@ -26,7 +26,8 @@ extends RefCounted
 ## was contracted}
 
 const DEBT := 10000
-const STEP := 10000             # each step costs this much more than the one before (the tax debt counts as the first)
+const STEP := 5000              # the upgrades: 10.000, 15.000, 20.000, 25.000, 30.000 (20.000 to 60.000 until the economy's
+                                # review, the user, 8 Dec 2026, «Vale a todo»)
 const TOP := 5
 const CALL_AFTER_H := 0.25      # game hours after the bridge is unlocked before Tía Paca rings (two until 25 Nov 2026; the user that day: "dándole media hora in-game, en vez de dos", then "vamos a reducirlo a 15 minutos in-game")
 const EDM_CALL_H := 0.25        # ...and after a debt is paid off before Edmundo does
@@ -56,7 +57,7 @@ var _tour_line := -1
 
 # What she shows with each line of "casa_curro" (the user, 23 Nov 2026: "pasará a citarte las maneras de ganar dinero
 # con paneos de cámara"): "paca" is the two of you, over the shoulder; the others, the camera goes to look at them.
-const VIZUM := 20               # euros, for some decent clothes
+const VIZUM := 60               # euros, for some decent clothes (20 until the economy's review, 8 Dec 2026)
 const CURRO_SHOTS := ["paca", "paca", "azafran", "henry", "javi", "faenas", "paca", "paca"]
 
 func setup(game) -> void:
@@ -87,7 +88,7 @@ func pending_work() -> int:
 
 ## what step `k` costs (the tax debt is the dearest-but-one's little brother: 10.000, then 20.000 for the first...)
 static func cost(k: int) -> int:
-	return DEBT + STEP * k
+	return STEP * (k + 1)
 
 ## the next step Edmundo can sell you (-1: none just now)
 func next_step() -> int:

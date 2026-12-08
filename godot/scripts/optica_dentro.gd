@@ -281,15 +281,14 @@ func _counter() -> void:
 	box(x0, 0.0, z0, x1 - x0, 0.95, z1 - z0, 0xf4f4f0)
 	box(x0 - 0.03, 0.95, z0 - 0.03, x1 - x0 + 0.06, 0.04, z1 - z0 + 0.06, 0xf8f8f6)
 	box(x1 - 0.01, 0.12, z0 + 0.1, 0.012, 0.7, z1 - z0 - 0.2, tint)                                 # its teal front
-	_put(Vector3(x0 + 0.35, 0.99, z0 + 0.7), PI / 2.0)                              # the till: its drawer, its screen towards you
+	_put(Vector3(x0 + 0.35, 0.99, z0 + 1.3), PI / 2.0)                              # the till: its drawer, its screen towards you (past her, off the talk camera's line to her face)
 	box(-0.22, 0.0, -0.2, 0.44, 0.1, 0.4, 0x2a2a2e)
 	box(-0.2, 0.1, -0.12, 0.4, 0.06, 0.24, 0x3a3a3e)
-	bar(Vector3(0, 0.16, 0.05), Vector3(0, 0.42, 0.12), 0.04, 0.04, 0x2a2a2e)
-	box(-0.17, 0.38, 0.1, 0.34, 0.24, 0.03, 0x1a1a1c)
-	box(-0.15, 0.4, 0.13, 0.3, 0.2, 0.002, 0x4a7ab0)
+	box(-0.17, 0.103, 0.13, 0.34, 0.22, 0.03, 0x1a1a1c)               # (low, on the base behind the drawer: not before the face of whoever is behind, seen from the talk camera)
+	box(-0.15, 0.123, 0.16, 0.3, 0.18, 0.002, 0x4a7ab0)
 	home()
-	box(x0 + 0.55, 0.99, z0 + 1.3, 0.08, 0.04, 0.16, 0x2a2a2e)                      # the card machine
-	box(x0 + 0.56, 1.03, z0 + 1.32, 0.06, 0.012, 0.08, 0x4a7ab0)
+	box(x0 + 0.55, 0.99, z0 + 0.7, 0.08, 0.04, 0.16, 0x2a2a2e)                      # the card machine
+	box(x0 + 0.56, 1.03, z0 + 0.72, 0.06, 0.012, 0.08, 0x4a7ab0)
 	box(x0 + 0.4, 0.99, z0 + 1.65, 0.3, 0.03, 0.22, 0xe8e4dc)                       # a tray of cloths, folded
 	for k in range(3):
 		box(x0 + 0.43, 1.02 + k * 0.012, z0 + 1.68 + k * 0.02, 0.24, 0.012, 0.14, [0x58b8c8, 0xe8a0b0, 0xd8b84a][k])

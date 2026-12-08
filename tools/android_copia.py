@@ -5,6 +5,10 @@ imported "VRAM compressed" (ETC2 on a phone) instead of lossless.
     python tools/android_copia.py --lite   the same for Matritellus Lite, in dist/_android_lite/godot (MATRI_LITE=1 make_apk.py)
     python tools/android_copia.py --play   the same for Google Play, in dist/_android_play/godot (make_aab.py)
 
+The GitHub APK has the ads too, since 0.4.3 (the user, 8 Dec 2026: ads in the GitHub APK "from the version after 0.4.1";
+«No me importa retrasar la release un poco»): the Android copy gets the two plugins of anuncios.gd and is built with
+Gradle as well, into an APK (export_format 0), without the feature "play" (it keeps asking GitHub for new versions).
+
 The Google Play copy (PublicarGooglePlay, 6 Dec 2026) is the Android copy as it is, the same package name and textures,
 and then in its Android preset: the feature "play" (actualiza.gd does not ask GitHub: Play bars an app from updating
 itself by any other way; the user: «Quitamos la auto-actualización en la versión de google play») and Godot's Gradle
@@ -133,19 +137,23 @@ def _lite(COPY: pathlib.Path) -> None:
     p.write_text(head + sep + body + tail, encoding='utf8', newline='\n')
 
 
-def _play(COPY: pathlib.Path) -> None:
-    """the Google Play copy's Android preset: the feature "play" and the Gradle build of an .aab"""
+def _gradle(COPY: pathlib.Path, play: bool) -> None:
+    """the copy's Android preset built with Gradle and with anuncios.gd's two plugins: an .aab with the feature "play"
+    (Google Play), or an APK as it is (GitHub)"""
     p = COPY / 'export_presets.cfg'
     t = p.read_text(encoding='utf8')
     head, sep, rest = t.partition('name="Android"')
     assert sep
     nxt = rest.find('\n[preset.', rest.find('[preset.1.options]') + 1)
     body, tail = (rest, '') if nxt < 0 else (rest[:nxt], rest[nxt:])
-    for key, val in (('custom_features', '"play"'), ('gradle_build/use_gradle_build', 'true'), ('gradle_build/export_format', '1')):
+    keys = [('gradle_build/use_gradle_build', 'true'), ('gradle_build/export_format', '1' if play else '0')]
+    if play:
+        keys.insert(0, ('custom_features', '"play"'))
+    for key, val in keys:
         body, n = re.subn(r'^%s=.*$' % re.escape(key), '%s=%s' % (key, val), body, count=1, flags=re.M)
         assert n == 1, key
     p.write_text(head + sep + body + tail, encoding='utf8', newline='\n')
-    # the two Android plugins of anuncios.gd, in this copy only (tools/play_addons: godot-sdk-integrations' AdMob 7.0 and
+    # the two Android plugins of anuncios.gd, in these copies only, never godot/ nor Lite (tools/play_addons: godot-sdk-integrations' AdMob 7.0 and
     # Google Play Billing 3.3.0, MIT; robocopy has just taken addons/ away, godot/ has none): their export plugins put
     # their .aar, their Maven dependencies and AdMob's application id (AdmobPlugin/android_export.cfg) into the bundle
     shutil.copytree(ROOT / 'tools' / 'play_addons', COPY / 'addons', dirs_exist_ok=True)
@@ -162,8 +170,8 @@ def prepare(lite: bool = False, play: bool = False) -> pathlib.Path:
     _mirror(COPY)
     if lite:
         _lite(COPY)
-    if play:
-        _play(COPY)
+    else:                                                   # (Google Play and the GitHub APK: Gradle and the ads' plugins)
+        _gradle(COPY, play)
     flipped, total = _flip(COPY, lite)
     r = subprocess.run([GODOT, '--headless', '--path', str(COPY), '--import'], capture_output=True, text=True, encoding='utf8', errors='replace')
     if r.returncode != 0:

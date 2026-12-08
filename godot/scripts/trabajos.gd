@@ -24,7 +24,11 @@ const GIVER_LOOK := {
 	"hat": "cap", "hat_color": 0x2c3e50, "scale": 1.0, "build": 1.12,
 }
 const FIELD_N := 30
-const FIELD_PAY := 25
+const FIELD_PAY := 12            # (25 until 8 Dec 2026: the economy's review, «Vale a todo»)
+## a day's jobs (the economy's review, the user, 8 Dec 2026, «Vale a todo»): the first DIA_LLENO of a game day are paid in
+## full, the next ones half, and after DIA_TOPE there is no more work that day (the giver, Henry and Javi say so)
+const DIA_LLENO := 4
+const DIA_TOPE := 7
 const FIELD_ALL := 50
 const FIELD_TIME := 150.0
 const STOP_SPEED := 3.0
@@ -259,6 +263,15 @@ func _henry_day() -> bool:
 func _free() -> bool:
 	return G.side == null and not G.in_mission() and G.comida.faint == null
 
+## the jobs paid today (G.stats "curros_dia": [day_n, how many])
+func hechos_hoy() -> int:
+	var d = G.stats.get("curros_dia", [])
+	return int(d[1]) if d is Array and d.size() == 2 and int(d[0]) == int(G.day_n) else 0
+
+## whether there is still work today
+func hay_faena() -> bool:
+	return hechos_hoy() < DIA_TOPE
+
 # ---------------- who has something for you ----------------
 func givers(free_hands: bool) -> Array:
 	var out: Array = []
@@ -289,7 +302,7 @@ func hand_over(n) -> bool:
 
 ## Henry's counter (game.gd _food_offer) has "Un pedido pa llevar" among its answers when he has one for you
 func henry_can() -> bool:
-	return unlocked() and _henry_day() and _free() and G.negocio("restaurantes") and G.paseos.on_duty("henry")      # (and only with his kitchen open: "Fuera de horario no hay trabajos")      # (his counter opens once Josefa has sent you to the restaurants, his orders once Tía Paca has told you of them)
+	return unlocked() and _henry_day() and _free() and hay_faena() and G.negocio("restaurantes") and G.paseos.on_duty("henry")      # (and only with his kitchen open: "Fuera de horario no hay trabajos")      # (his counter opens once Josefa has sent you to the restaurants, his orders once Tía Paca has told you of them)
 
 func _giver_talk(n) -> void:
 	if active():
@@ -297,6 +310,9 @@ func _giver_talk(n) -> void:
 		return
 	if not _free():
 		G.say(n.shown_name(), Loc.t("faenas_busy"), n.voice)
+		return
+	if not hay_faena():
+		G.say(n.shown_name(), Loc.t("faenas_no_hay"), n.voice)
 		return
 	var prev: String = G.phase
 	G.say(n.shown_name(), Loc.t("faenas_hello").pick_random(), n.voice, func():
@@ -450,7 +466,7 @@ func henry_offer(n) -> void:
 ## An order to take to somebody you know: Henry's ("pedido", any day but Thursday) or Javi's roast chicken ("pollo",
 ## Tuesdays and Sundays: javi.gd). `lines` is the Loc prefix of what the one who gives it says.
 func order_offer(n, k: String, lines_key: String) -> void:
-	var who = _order_for(n)
+	var who = _order_for(n) if hay_faena() else null
 	if who == null:
 		G.say(n.shown_name(), Loc.t(lines_key + "_none"), n.voice)
 		return
@@ -594,7 +610,7 @@ func tick(dt: float, pp: Vector2) -> void:
 				if _stay(c != null and stopped and pp.distance_to(G.side["to"]) < 8.0, dt):
 					var frac: float = clampf(float(G.side["t"]) / float(G.side["t0"]), 0.0, 1.0)
 					var whole: float = clampf(float(c.hp) / maxf(1.0, float(G.side.get("hp0", c.hp))), 0.0, 1.0)
-					var pay: int = clampi(int(round((200.0 + float(G.side["dist"]) * 0.3) * (0.55 + 0.45 * frac) * (0.5 + 0.5 * whole) / 10.0)) * 10, 100, 600)
+					var pay: int = clampi(int(round((100.0 + float(G.side["dist"]) * 0.15) * (0.55 + 0.45 * frac) * (0.5 + 0.5 * whole) / 10.0)) * 10, 60, 300)      # (100–600 until 8 Dec 2026)
 					var pc := 0
 					var who = G.named.get(String(G.side.get("vecino", "")))
 					if vecino(who):                  # (one of the neighbours: their thanks over their head, and P.C.)
@@ -665,12 +681,17 @@ func _earn(k: String, pay: int) -> void:
 	G._refresh_counts()
 
 func _paid(pay: int, what: String, pc := 0) -> void:
+	var n_hoy := hechos_hoy()
+	var mitad := n_hoy >= DIA_LLENO
+	if mitad:                                    # (past the day's first jobs: half)
+		pay = maxi(5, int(round(pay * 0.5 / 5.0)) * 5)
+	G.stats["curros_dia"] = [int(G.day_n), n_hoy + 1]
 	_earn(kind(), pay)
 	G.side = null
 	_timer(false)
 	G.set_target(null, false)
 	G.hud.stamp(Loc.t("stamp_done"))
-	G.hud.toast(Loc.t("t_faena_paid") % [what, _eur(pay)] + (Loc.t("t_faena_pc") % pc if pc > 0 else ""), 5.0)
+	G.hud.toast(Loc.t("t_faena_paid") % [what, _eur(pay)] + (Loc.t("t_faena_pc") % pc if pc > 0 else "") + (Loc.t("t_faena_mitad") if mitad else ""), 5.0)
 	Sfx.jingle([523, 659, 784, 1047], 0.12)
 	G._show_step()
 

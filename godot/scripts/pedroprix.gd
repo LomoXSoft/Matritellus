@@ -76,6 +76,7 @@ var kerbed := 0.0
 var feet: Array = []                # where the islands, columns, totem and car wash stand on the map (self-test: off the asphalt)
 var cover := PackedVector2Array()   # the forecourt's pieces' outlines... (self-test)
 var pieces_kept: Array = []
+var tablero = null                  # its two prices, a new pair each day (precios.gd; the user, 8 Dec 2026: «Que el precio de la gasolina varíe aleatoriamente cada día entre 1.19 y 1.99»)
 var saffron_spot := Vector2.ZERO    # the hidden saffron (the user, 7 Dec 2026: «Visto bueno y al azafrán»), on the map
 
 ## builds the station's pieces on the world; [] if the map is not the expected one
@@ -429,6 +430,10 @@ func _totem() -> void:
 	var g := _low([Vector2(-1.0, -0.3), Vector2(1.0, 0.3), Vector2(-1.0, 0.3), Vector2(1.0, -0.3)])
 	box(-1.0, g, -0.32, 2.0, 0.1 - g, 0.64, 0xa8a5a0)                     # its concrete foot
 	box(-T_W / 2.0, 0.1, -T_D / 2.0, T_W, T_H - 0.1, T_D, 0xd5262b)
+	if tablero == null:
+		tablero = load("res://scripts/precios.gd").new()
+		tablero.game = W.get_parent()
+		add_child(tablero)
 	box(-T_W / 2.0 - 0.02, 0.6, -T_D / 2.0 - 0.02, T_W + 0.04, 0.85, T_D + 0.04, 0xc8212a)     # the «ABIERTO» box, a hair wider
 	box(-T_W / 2.0 - 0.01, T_H, -T_D / 2.0 - 0.01, T_W + 0.02, 0.05, T_D + 0.02, 0xb51f26)
 	for s: float in [1.0, -1.0]:
@@ -439,13 +444,13 @@ func _totem() -> void:
 		_sign("Diésel", Vector3(-0.2, 6.735, z + 0.004), 56, 0x1d1d1d, 0.0034)
 		_plate_x(0.48, 0.78, 6.58, 6.89, z + 0.003, 0xe9c21b)
 		_plate(5.62, 6.47, z, "led")
-		_sign("1.299", Vector3(0.0, 6.045, z + 0.004), 120, 0x46ff6e, 0.0052, false, _cifras())
+		tablero.add(_sign("1.000", Vector3(0.0, 6.045, z + 0.004), 120, 0x46ff6e, 0.0052, false, _cifras()), "pedroprix_diesel")
 		_plate(5.04, 5.41, z, WHITE)
 		_sign("Gasolina", Vector3(-0.2, 5.225, z + 0.004), 56, 0x1d1d1d, 0.0034)
 		_plate_x(0.48, 0.78, 5.07, 5.38, z + 0.003, 0x3fae3a)
 		_sign("95", Vector3(0.63, 5.225, z + 0.007), 48, WHITE, 0.0034)
 		_plate(4.1, 4.95, z, "led")
-		_sign("1.399", Vector3(0.0, 4.525, z + 0.004), 120, 0x46ff6e, 0.0052, false, _cifras())
+		tablero.add(_sign("1.000", Vector3(0.0, 4.525, z + 0.004), 120, 0x46ff6e, 0.0052, false, _cifras()), "pedroprix_sp95")
 		_sign("24", Vector3(-0.42, 3.62, z + 0.004), 96, WHITE, 0.0042)
 		_sign("HORAS", Vector3(0.28, 3.62, z + 0.004), 48, WHITE, 0.0034)
 		_plate(2.95, 3.2, z, 0x3a3a3c)
@@ -653,3 +658,15 @@ func _palm(p: Vector2, tall: float) -> void:
 	ball(top, 0.55, 0x6a5a3a, 0.8, 8, 4)
 	solid(o + Vector3(0, 1.2, 0), Vector3(1.0, 2.4, 1.0))
 	feet.append(p)
+
+## Where a car stops to fill its tank at this station's pumps (Sistemas's tank, 0.4.3; the user, 8 Dec 2026: «un cilindro
+## de objetivo... más pequeño y al lado de los surtidores»): one {"p": the stopped car's middle on the map, beside an
+## island, "key": the precios.gd key of the station's unleaded 95} per island. Only the piece that built the pumps
+## answers; the others give none. Sistemas's props.gd puts the small cylinder there.
+func surtidores() -> Array:
+	if pumps == 0:
+		return []
+	var sv := (ISLAND_V0 + ISLAND_V1) / 2.0                         # (level with the pumps)
+	var su0 := float(ISLAND_U[0]) - ISLAND_W / 2.0 - 1.25           # (beside the first island, on the shop's side)...
+	var su1 := (float(ISLAND_U[0]) + float(ISLAND_U[1])) / 2.0      # (...and between the two)
+	return [{"p": CO + CU * su0 + CV * sv, "key": "pedroprix_sp95"}, {"p": CO + CU * su1 + CV * sv, "key": "pedroprix_sp95"}]

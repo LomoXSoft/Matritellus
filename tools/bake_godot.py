@@ -156,6 +156,23 @@ RESHAPE = [('Calle Rollo', (-510.0, 122.0), (-520.0, 86.0), [(-517.0, 124.0), (-
 # corner with the Miguel Hernández (the end of both streets) 3.8 m north-west; its end at the García Lorca kept
 # (Texturas, 2 December 2026).
            ('Calle de Rafael Alberti', (744.7, 612.5), (662.1, 591.9), [(743.3, 609.0), (720.0, 603.7), ('at', 700.0, 601.9), ('at', 662.1, 591.9)])]
+# The car wash's petrol station on the Carretera de Villacañas (godot/scripts/autolavado.gd; Pretil, 8 December 2026):
+# the map's source draws its one-way service lane through the shop and the car wash's north end. Once autolavado.gd
+# builds them, the lane is a short loop on the forecourt in front of them, its two ends (points of the Carretera de
+# Villacañas) kept. (Not DROP_WAYS: the streets after it keep their numbers.)
+_autolavado_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'autolavado.gd')
+READY_LAVADO = os.path.exists(_autolavado_gd) and 'const READY := true' in open(_autolavado_gd, encoding='utf-8').read()
+# Its own two middle points are moved there and its other two left unused, so that no point of the map is numbered
+# anew (a new one would shift the numbers of every point made after it).
+if READY_LAVADO:
+    for r in roads:
+        if r['n'] != '' or len(r['p']) != 6:
+            continue
+        if math.dist(npts[r['p'][0]], (479.1, -699.0)) < 4.0 and math.dist(npts[r['p'][-1]], (488.8, -707.6)) < 4.0:
+            npts[r['p'][1]] = (487.6, -694.6)
+            npts[r['p'][2]] = (492.0, -698.0)
+            r['p'] = [r['p'][0], r['p'][1], r['p'][2], r['p'][-1]]
+            print('reshaped: the lane of the car wash station through 4 points')
 for name, a, b, pts in RESHAPE:
     for r in roads:
         if r['n'] != name or len(r['p']) < 2: continue
@@ -900,6 +917,22 @@ tansur_built = [Polygon([(331.55, -1176.74), (332.32, -1179.42), (309.16, -1185.
 _tansur_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'tanatorio_sur.gd')
 if not (os.path.exists(_tansur_gd) and 'const READY := true' in open(_tansur_gd, encoding='utf-8').read()):      # (not built yet: Catastro's building stays)
     TANSUR_RC, tansur_built = None, []
+# The car wash's petrol station on the Carretera de Villacañas (godot/scripts/autolavado.gd; the user, 8 December 2026:
+# «Vamos con ellas»; Pretil's notes gasolineras_antigua/): the shop, the car wash and the vacuum shelter are not
+# raised -- autolavado.gd builds them and the pumps' canopy (Catastro's part 1, no floors). Its rings go in block_list.
+GASLAV_RC = '4697038VJ5649N'
+gaslav_built = [Polygon([(496.0, -682.64), (486.88, -684.5), (487.84, -688.97), (492.75, -688.01), (492.87, -687.98), (497.58, -685.49)]),
+                Polygon([(497.58, -685.49), (492.87, -687.98), (492.75, -688.01), (499.89, -701.34), (504.63, -698.96)]),
+                Polygon([(512.06, -703.78), (515.98, -702.98), (510.46, -679.69), (506.54, -680.49)])]
+if not READY_LAVADO:                      # (not built yet: Catastro's parts stay; RESHAPE above has its lane)
+    GASLAV_RC, gaslav_built = None, []
+# ...and the petrol station by the roundabout of the Carretera Antigua (godot/scripts/gasolinera_europa.gd; same day):
+# its shop is not raised; gasolinera_europa.gd builds it, the canopy (part 1, no floors) and the mast.
+GASEUR_RC = '4800011VJ5740S'
+gaseur_built = [Polygon([(585.06, -820.83), (578.3, -828.27), (582.7, -832.25), (589.48, -824.78)])]
+_gaseur_gd = os.path.join(HERE, '..', 'godot', 'scripts', 'gasolinera_europa.gd')
+if not (os.path.exists(_gaseur_gd) and 'const READY := true' in open(_gaseur_gd, encoding='utf-8').read()):      # (not built yet: Catastro's part stays)
+    GASEUR_RC, gaseur_built = None, []
 # The cooperative on the Avenida de la Constitución is hand-built as well (godot/scripts/coop.gd), from street photos.
 # Its frame: the origin is on the centre line of the avenue at the south end of the compound, u runs north along
 # the avenue and the compound lies to the east of it. Catastro parts and generic trees are kept out of that rectangle.
@@ -1098,6 +1131,8 @@ def add_part(g, bid, floors, look=None, hand=None):
     if bid == GASOLINERA_RC: return                              # ...and the south petrol station of the Carretera Antigua
     if bid == CAFEBAR_RC: return                                 # ...its cafe-bar on the Martín Descalzo corner
     if bid == TANSUR_RC: return                                  # ...and the second funeral home
+    if bid == GASLAV_RC: return                                  # ...the car wash's petrol station on the Carretera de Villacañas
+    if bid == GASEUR_RC: return                                  # ...and the petrol station by the roundabout
     if bid == VET_RC: return                                     # ...and the veterinary clinic of the Arroyuelo Medio
     if bid == SORPASSO_RC: return                                # ...and the pizzeria of the Paseo del Cristo
     if bid == ALMAZARA_RC: return                                # ...and the oil mill of the road to Villacañas
@@ -1774,6 +1809,8 @@ block_list.extend(labradores_built)    # (and the co-op beside it)
 block_list.extend(gasolinera_built)    # (the south petrol station: road 569 under its canopy keeps its width)
 block_list.extend(cafebar_built)    # (its cafe-bar)
 block_list.extend(tansur_built)    # (and the second funeral home)
+block_list.extend(gaslav_built)    # (the car wash's petrol station)
+block_list.extend(gaseur_built)    # (and the one by the roundabout)
 block_tree = STRtree(block_list)
 def building_dist(x, z):
     i = block_tree.nearest(Point(x, z)); return block_list[i].distance(Point(x, z))

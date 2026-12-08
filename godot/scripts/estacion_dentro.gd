@@ -299,9 +299,9 @@ func _office() -> void:
 		if n == 1:
 			box(x0 + 0.05, SILL + 0.14, PART + 0.06, WIN_W - 0.1, WIN_TOP - SILL - 0.19, 0.012, "vidrio")
 			box(x0 + 0.05, SILL + 0.12, PART + 0.055, WIN_W - 0.1, 0.02, 0.022, ALU)             # (the slot's upper lip)
-			box(c - 0.09, 1.55, PART + 0.05, 0.18, 0.18, 0.03, ALU)                              # the grille to speak through
+			box(c - 0.09, 1.22, PART + 0.05, 0.18, 0.18, 0.03, ALU)                              # the grille to speak through (low: the seller's face clear over it)
 			for k in range(3):
-				box(c - 0.06, 1.585 + k * 0.045, PART + 0.045, 0.12, 0.015, 0.006, 0x2a2c2e)
+				box(c - 0.06, 1.255 + k * 0.045, PART + 0.045, 0.12, 0.015, 0.006, 0x2a2c2e)
 			# behind the glass: the till and the roll of tickets on the shelf, a lamp
 			box(c + 0.22, SILL, PART + 0.3, 0.34, 0.12, 0.3, 0x2f3236)
 			box(c + 0.25, SILL + 0.12, PART + 0.42, 0.28, 0.16, 0.04, 0x1a1c1e)

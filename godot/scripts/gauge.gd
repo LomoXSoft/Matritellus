@@ -19,6 +19,7 @@ var style := "classic"
 var title := ""
 var hp := 1.0             # bodywork, 0..1
 var nitro := -1.0         # 0..1, or -1 if the car has none
+var fuel := -1.0          # the tank, 0..1, or -1 where none is spent (gasolina.gd)
 var boost := false        # the nitro is burning right now
 var burnt := false        # it burnt out: no use until it has filled a good way again
 var key := ""             # the key for this car's trick (nitro, autopilot): shown beside the dial while it can be used
@@ -207,6 +208,25 @@ func _draw() -> void:
 			_draw_tractor(c, r)
 		_:
 			_draw_classic(c, r, style == "patrol")
+	if fuel >= 0.0:
+		_fuel(Vector2(W / 2.0 + r + 14.0, c.y + 14.0))
+
+## the tank: a little upright bar beside the dial, a pump drawn under it, red and blinking when it is nearly dry
+func _fuel(at: Vector2) -> void:
+	var h := 64.0
+	var box := Rect2(at.x - 5.0, at.y - h, 10.0, h)
+	draw_rect(Rect2(box.position + Vector2(1.5, 2.0), box.size), Color(0, 0, 0, 0.28))
+	draw_rect(box, Color("26221e"))
+	var low := fuel < 0.15
+	var col := Color("5aa84f") if fuel > 0.4 else (Color("e8a23a") if not low else Color("e23b3b"))
+	if not (low and int(_t * 3.0) % 2 == 1):
+		var fh := (h - 4.0) * clampf(fuel, 0.0, 1.0)
+		draw_rect(Rect2(box.position.x + 2.0, box.end.y - 2.0 - fh, 6.0, fh), col)
+	draw_rect(box, Color("8a8f96"), false, 1.5)
+	var pump := Rect2(at.x - 6.0, at.y + 5.0, 9.0, 12.0)          # the pump: body, window, hose
+	draw_rect(pump, Color("fff6e0"))
+	draw_rect(Rect2(pump.position + Vector2(2.0, 2.0), Vector2(5.0, 3.5)), Color("26221e"))
+	draw_line(Vector2(pump.end.x, pump.position.y + 3.0), Vector2(pump.end.x + 3.0, pump.end.y - 1.0), Color("fff6e0"), 2.0, true)
 
 ## the key to press, as a key: sticking out to the left of the dashboard, its right edge at `at`
 func _keycap(at: Vector2) -> void:

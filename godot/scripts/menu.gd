@@ -11,6 +11,10 @@ extends Control
 ##   {"text": String, "do": Callable}                                  an option
 ##   {"text": String, "value": String, "left": Callable, "right": Callable}   a setting changed with left / right
 ##   {"text": String, "plain": true}                                   a line of text (not selectable)
+##   {"text", "do", "shine": true, "badge": String}                    an option in gold with a gleam going over it
+##                                                                     and a little gold disc with a number (Premium)
+##   {"duo": [card...], "pick": int, "pick_at": Callable, "do", "left", "right"}   cards side by side, one
+##                                                                     of them picked (_duo)
 
 const Portrait = preload("res://scripts/portrait.gd")
 const INK := Color("2a221c")
@@ -282,6 +286,9 @@ func rebuild() -> void:
 		if it.has("grid"):                       # the figures out of the gumball machines: a photo and a name each, in rows
 			_list.add_child(_figure_grid(it))
 			continue
+		if it.has("duo"):                        # cards side by side, one picked (the Premium window: anuncios.gd)
+			_list.add_child(_duo(it, i))
+			continue
 		if it.has("card"):                       # the Comunidad: a neighbour's card, or a place's
 			_list.add_child(_card(it, i))
 			continue
@@ -319,6 +326,8 @@ func rebuild() -> void:
 		else:
 			l.set_meta("menu_i", i)
 			l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			if it.get("shine", false):
+				_gleam(l, String(it.get("badge", "")))
 			if i == sel:
 				_mark(l)
 		_list.add_child(l)
@@ -774,6 +783,172 @@ func _redraw_when_laid_out() -> void:
 		await get_tree().process_frame
 		queue_redraw()
 
+## The Premium option (anuncios.gd; the user, 8 Dec 2026: "una nueva opción, quizás con brillo animado para que
+## destaque sobre las demás"): its letters in gold, a band of light going over them every three seconds, and a little
+## gold disc at its shoulder with the ads left today. The band is worked out where the letters are drawn (the
+## shader's vertex: the label's own pixels), so it goes over the letters only, leaning and grown or not.
+const GLEAM := "
+shader_type canvas_item;
+uniform float width = 300.0;
+varying vec2 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	float sweep = fract(TIME / 3.0) * 3.0 - 0.4;
+	float x = (lp.x + lp.y * 0.35) / width;
+	float band = smoothstep(0.16, 0.0, abs(x - sweep));
+	COLOR.rgb = mix(COLOR.rgb, vec3(1.0, 0.96, 0.72), band * 0.9);
+}
+"
+static var _gleam_sh: Shader
+const GOLD := Color("b8860b")
+
+func _gleam(l: Label, badge: String) -> void:
+	if _gleam_sh == null:
+		_gleam_sh = Shader.new()
+		_gleam_sh.code = GLEAM
+	var m := ShaderMaterial.new()
+	m.shader = _gleam_sh
+	l.material = m
+	l.add_theme_color_override("font_color", GOLD)
+	l.add_theme_color_override("font_outline_color", Color("fff1c2"))
+	l.add_theme_constant_override("outline_size", 3)
+	var fit := func() -> void: m.set_shader_parameter("width", maxf(60.0, l.size.x))
+	l.resized.connect(fit)
+	fit.call()
+	if badge == "":
+		return
+	var disc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("e6b422")
+	sb.border_color = Color("7a5a10")
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 7; sb.content_margin_right = 7; sb.content_margin_top = 0; sb.content_margin_bottom = 1
+	disc.add_theme_stylebox_override("panel", sb)
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var n := _text(17, Color("412402"))
+	n.text = badge
+	disc.add_child(n)
+	l.add_child(disc)
+	var place := func() -> void: disc.position = Vector2(l.size.x - 10.0, -2.0)
+	l.resized.connect(place)
+	place.call()
+
+## {"duo": [card, card], "pick", "pick_at", "do", "left", "right"}: cards side by side, the picked one on its plaque
+## while the row is chosen (left and right pick, accept does what it says). A card:
+##   {"tex", "bg" (behind the picture), "title", "lines": [...], "pips": [bool...], "pips_text", "btn", "btn_col",
+##    "off" (its button greyed: nothing to do there now), "gold" (a border of gold)}
+func _duo(it: Dictionary, i: int) -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 22)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var cards: Array = it["duo"]
+	for k in range(cards.size()):
+		var c: Dictionary = cards[k]
+		var picked: bool = i == sel and k == int(it.get("pick", 0))
+		var card := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("f3e2b3") if picked else Color("fbf7ea")
+		sb.border_color = ALMAGRE if picked else (Color("e6b422") if c.get("gold", false) else Color("b9ad96"))
+		sb.set_border_width_all(4 if picked else 2)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 10; sb.content_margin_bottom = 12
+		card.add_theme_stylebox_override("panel", sb)
+		card.custom_minimum_size = Vector2(330, 0)
+		card.set_meta("duo_k", k)
+		if picked:
+			card.rotation = LEAN * 0.5
+			card.resized.connect(func(): card.pivot_offset = card.size * 0.5)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		card.add_child(col)
+		var frame := PanelContainer.new()
+		var fb := StyleBoxFlat.new()
+		fb.bg_color = c.get("bg", Color("efe6cf"))
+		fb.set_corner_radius_all(6)
+		frame.add_theme_stylebox_override("panel", fb)
+		var pic := TextureRect.new()
+		pic.texture = c.get("tex")
+		pic.custom_minimum_size = Vector2(300, 150)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		frame.add_child(pic)
+		col.add_child(frame)
+		var head := _text(30, ANIL if picked else INK)
+		head.add_theme_font_override("font", paint_font())
+		head.text = String(c.get("title", ""))
+		col.add_child(head)
+		for line in c.get("lines", []):
+			var l := _text(16, Color("5a4a3a"))
+			l.text = String(line)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size = Vector2(300, 0)
+			col.add_child(l)
+		if c.has("pips"):
+			var pips := HBoxContainer.new()
+			pips.alignment = BoxContainer.ALIGNMENT_CENTER
+			pips.add_theme_constant_override("separation", 8)
+			for on in c["pips"]:
+				var p := Panel.new()
+				var pb := StyleBoxFlat.new()
+				pb.bg_color = Color("e6b422") if on else Color("d8d0bf")
+				pb.border_color = Color("7a5a10") if on else Color("b9ad96")
+				pb.set_border_width_all(2)
+				pb.set_corner_radius_all(9)
+				p.add_theme_stylebox_override("panel", pb)
+				p.custom_minimum_size = Vector2(18, 18)
+				pips.add_child(p)
+			col.add_child(pips)
+			var pt := _text(14, Color("7a6a58"))
+			pt.text = String(c.get("pips_text", ""))
+			col.add_child(pt)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 4)
+		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(gap)
+		var btn := PanelContainer.new()
+		var bb := StyleBoxFlat.new()
+		var off: bool = c.get("off", false)
+		bb.bg_color = Color("b9ad96") if off else c.get("btn_col", ANIL)
+		bb.border_color = INK
+		bb.set_border_width_all(2 if picked and not off else 0)
+		bb.set_corner_radius_all(8)
+		bb.content_margin_top = 5; bb.content_margin_bottom = 6
+		btn.add_theme_stylebox_override("panel", bb)
+		var bl := _text(19, Color("fffaf0"))
+		bl.text = String(c.get("btn", ""))
+		btn.add_child(bl)
+		col.add_child(btn)
+		row.add_child(card)
+	var box := VBoxContainer.new()                      # (and room under it: the rows below are big ones, drawn closer)
+	box.add_child(row)
+	var under := Control.new()
+	under.custom_minimum_size = Vector2(0, 14)
+	box.add_child(under)
+	box.set_meta("menu_i", i)
+	# none of it takes the pointer: a Panel(Container) stops a click or a finger by itself, and the tap on a card never
+	# reached _unhandled_input (the user, 8 Dec 2026, on the phone: «Deberían valer las dos maneras»)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for n in box.find_children("*", "Control", true, false):
+		(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return box
+
+## the page's containers laid out now, top down: a rebuild in this same frame (the pointer coming back after a finger
+## changes the hints at the foot) leaves its new rows heaped at their row's corner until the end of the frame, and a
+## click would be measured against that heap (it missed the right card of the Premium window)
+func _settle() -> void:
+	for c in find_children("*", "Container", true, false):
+		if (c as Control).is_visible_in_tree():
+			c.notification(Container.NOTIFICATION_SORT_CHILDREN)
+
+## which card of the duo row is under `pos` (-1: none)
+func _duo_at(pos: Vector2) -> int:
+	for c in _list.find_children("*", "PanelContainer", true, false):
+		if c.has_meta("duo_k") and (c as Control).get_global_rect().has_point(pos):
+			return int(c.get_meta("duo_k"))
+	return -1
+
 ## A band of light sliding across the bar, and a faint sparkle: gold that catches the sun.
 const SHINE := "
 shader_type canvas_item;
@@ -925,6 +1100,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			var hi := _row_at(e.position)
+			if hi >= 0 and hi < _items.size() and _items[hi].has("duo"):
+				var k := _duo_at(e.position)
+				if k >= 0 and (k != int(_items[hi].get("pick", 0)) or hi != sel):
+					sel = hi
+					_items[hi]["pick_at"].call(k)
+					Sfx.beep(520.0, 0.04, 1, -18.0)
+					rebuild()
+				return
 			if hi >= 0 and hi != sel:
 				sel = hi
 				Sfx.beep(520.0, 0.04, 1, -18.0)
@@ -958,10 +1141,15 @@ func _unhandled_input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 	if tap_pos.x >= 0.0:
+		_settle()
 		var ci := _row_at(tap_pos)
 		if ci >= 0 and ci < _items.size():
 			sel = ci
 			var it_c: Dictionary = _items[sel]
+			if it_c.has("duo"):                    # (the card under the finger, then what it does)
+				var k := _duo_at(tap_pos)
+				if k >= 0:
+					it_c["pick_at"].call(k)
 			if it_c.has("do"):
 				Sfx.beep(700.0, 0.06, 1, -16.0)
 				it_c["do"].call()

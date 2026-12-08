@@ -130,13 +130,16 @@ func pop_of(town: String) -> int:
 func first_match() -> bool:
 	return int(data().get("n", 0)) == 0
 
+const HOUSE := 0.9              # what the bets pay, against fair odds
+
 ## p: Madridejos wins; x0: what a bet on Madridejos pays (stake and all), x1: on the visitors
 static func odds_for(home: int, away: int, first: bool) -> Dictionary:
 	if first:
 		return {"p": 0.5, "x0": 1.5, "x1": 1.5}
 	var h := float(maxi(1, home))
 	var a := float(maxi(1, away))
-	return {"p": h / (h + a), "x0": snappedf(1.0 + a / h, 0.01), "x1": snappedf(1.0 + h / a, 0.01)}
+	# a tenth under fair odds: the house wins in the long run (the economy's review, the user, 8 Dec 2026, «Vale a todo»)
+	return {"p": h / (h + a), "x0": maxf(1.01, snappedf(HOUSE * (1.0 + a / h), 0.01)), "x1": maxf(1.01, snappedf(HOUSE * (1.0 + h / a), 0.01))}
 
 func odds() -> Dictionary:
 	return odds_for(home_pop, pop_of(rival()), first_match())

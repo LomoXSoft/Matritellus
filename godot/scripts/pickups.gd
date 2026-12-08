@@ -135,8 +135,9 @@ func _decor(root: Node3D, col: Color) -> ShaderMaterial:
 
 func _finish_spawn(kind: String, pos: Vector2, opts: Dictionary, tag: String, root: Node3D, spin: Node3D, hmat: ShaderMaterial) -> Dictionary:
 	var caption: String = String(opts.get("caption", ""))
+	var lbl: Label3D = null
 	if caption != "":
-		var lbl := Label3D.new()
+		lbl = Label3D.new()
 		lbl.text = caption
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lbl.font_size = 54
@@ -158,6 +159,7 @@ func _finish_spawn(kind: String, pos: Vector2, opts: Dictionary, tag: String, ro
 		"node": root,
 		"spin": spin,
 		"halo_mat": hmat,
+		"cap": lbl,
 		"label": String(opts.get("label", _default_label(kind))),
 		"on_take": opts.get("on_take", Callable()),
 		"auto": bool(opts.get("auto", true)),
@@ -434,10 +436,16 @@ func _collect(it: Dictionary) -> void:
 
 func tick(dt: float, pp: Vector2) -> void:
 	_t += dt
+	# the big sale tags («Don Sifón», «Comprar…») are not shown while you talk to someone: in MaxiPrecio's talk shot
+	# Vasile's tag floated before Maxi's face (Pretil's picture, 8 Dec 2026)
+	var talking: bool = (G.dlg != null or G._ask != null) and (G.talk_npc != null or (G.entradas != null and G.entradas.talk_cam))
 	for it in items.duplicate():
 		if not is_instance_valid(it["node"]):
 			items.erase(it)
 			continue
+		var cap = it.get("cap")
+		if cap != null and is_instance_valid(cap) and cap.visible == talking:
+			cap.visible = not talking
 		it["age"] = float(it["age"]) + dt
 		var spin: Node3D = it["spin"]
 		spin.rotation.y += dt * 2.5

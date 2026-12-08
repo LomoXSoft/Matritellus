@@ -32,6 +32,8 @@ const HALF := 5.0
 const CELL := 1.25
 const TOP := 0.045               # the squares' top, over the square's floor
 const PC := [4, 6, 8, 12]        # Puntos Cívicos for beating him at each level (the user, 16 November 2026)
+var _pc_now := true             # whether the game just won gave its P.C. (only the first win of the day at each level does:
+                                # the economy's review, the user, 8 Dec 2026, «Vale a todo»)
 const LEVEL_NAMES := ["aj_lv_0", "aj_lv_1", "aj_lv_2", "aj_lv_3"]
 const MIN_THINK := 1.1           # seconds he takes at least (he is looking out of the window)
 ## who the pieces are (the user: tall people the bishops, short ones the rooks, children the pawns, dogs the knights,
@@ -1073,8 +1075,13 @@ func _over(how: String) -> void:
 		"won":
 			if not pvp:
 				G.stats["ajedrez_wins"] = int(G.stats.get("ajedrez_wins", 0)) + 1
-				G.stats["ajedrez_best"] = maxi(int(G.stats.get("ajedrez_best", 0)), PC[level])
-				G.add_pc(PC[level])
+				var hoy: Dictionary = G.stats.get("ajedrez_pc_dia", {})
+				_pc_now = int(hoy.get(str(level), -1)) != int(G.day_n)
+				if _pc_now:
+					hoy[str(level)] = int(G.day_n)
+					G.stats["ajedrez_pc_dia"] = hoy
+					G.stats["ajedrez_best"] = maxi(int(G.stats.get("ajedrez_best", 0)), PC[level])
+					G.add_pc(PC[level])
 			G.hud.stamp(Loc.t("aj_stamp"))
 			Sfx.jingle([523, 659, 784, 1047, 1319], 0.11)
 			if not pvp:
@@ -1335,7 +1342,7 @@ func _refresh() -> void:
 			if local_pvp and G.get("coop_mgr") != null:
 				turn = "%s — %s" % [G.coop_mgr.profile_name, Loc.t("aj_pvp_won")]
 			else:
-				turn = Loc.t("aj_pvp_won") if pvp else (Loc.t("aj_won") % PC[level])
+				turn = Loc.t("aj_pvp_won") if pvp else (Loc.t("aj_won") % PC[level] if _pc_now else Loc.t("aj_won_hoy"))
 		"lost":
 			if local_pvp:
 				turn = "%s — %s" % [opp_name, Loc.t("aj_pvp_won")]
