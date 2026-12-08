@@ -42,6 +42,18 @@ var _speed := 0.0
 var _dry := -1.0               # what the ground's "hierba_suelo" was last set to
 var _max := MAX_PC
 var count := 0
+var _late: Array = []          # matojos.gd late_places: the sets and places built once the weeds were worked out
+var _late_near: Array = []     # ...those round the camera (the ones a tuft is tried against)
+var _kids := -1                # how many children the world had when they were last looked for
+var _late_t := 0.0             # (seconds since the sets were last measured, out among them)
+var _jumped := false          # (the camera has just jumped: into a set, perhaps; they are looked for again)
+
+func _late_sig() -> float:
+	var sig := 0.0
+	for e in _late:
+		var r: Rect2 = e[2]
+		sig += r.position.x * 0.37 + r.position.y * 0.11 + r.size.x + r.size.y * 3.0
+	return sig
 
 static func start(m) -> Node:
 	var h = load("res://scripts/hierba_cerca.gd").new()
@@ -111,8 +123,15 @@ func _process(dt: float) -> void:
 	else:
 		_speed = lerpf(_speed, Vector2(p.x - _last.x, p.z - _last.z).length() / dt, 0.15)
 	_last = p
+	_late_t += dt
+	if _late_t > 2.0 and Vector2(p.x, p.z).length() > 900.0 and k == _at:      # (out at a set: it may be built on after you came in, the Cavernas's hall)
+		_late_t = 0.0
+		_kids = -1
+		_jumped = false
+		_plan(Vector2(p.x, p.z))
 	if k != _at:
 		_at = k
+		_jumped = jump
 		_plan(Vector2(p.x, p.z))
 		if jump and _missing > 0:
 			var t0 := Time.get_ticks_usec()
@@ -154,6 +173,18 @@ func _process(dt: float) -> void:
 
 ## the blocks within reach, nearest first; those not worked out yet are counted
 func _plan(c: Vector2) -> void:
+	var kids: int = _m.changes                 # (counted as they come and go: matojos.gd)
+	if kids != _kids or _jumped:              # (a set built since, or built on, and on every jump: no weeds on its floor, those worked out there before forgotten)
+		_kids = kids
+		var was := _late_sig()
+		_late = _m.late_places(c)
+		if _late_sig() != was:
+			for b in _done.keys():
+				var r := Rect2(Vector2(b.x, b.y) * BLOCK, Vector2(BLOCK, BLOCK))
+				if _late.any(func(e): return (e[2] as Rect2).intersects(r)):
+					_done.erase(b)
+	var reach := Rect2(c - Vector2.ONE * (_radius + BLOCK * 2.0), Vector2.ONE * (_radius + BLOCK * 2.0) * 2.0)
+	_late_near = _late.filter(func(e): return (e[2] as Rect2).intersects(reach))
 	var n := int(ceil(_radius / BLOCK))
 	var list: Array = []
 	for bx in range(_at.x - n, _at.x + n + 1):
@@ -216,6 +247,11 @@ func _tuft(out: Array, at: Vector2, straw: Array, green: Array) -> void:
 		thick *= 0.5                         # (the ploughed fields and the orchards' earth: barer than matojos.gd has them)
 	if thick <= 0.0 or roll >= dens * thick:
 		return
+	for pl in _late_near:                   # (inside a set or a place built since: a shop's, the house's, the Cavernas)
+		if (pl[2] as Rect2).has_point(at):
+			var l: Vector3 = (pl[0] as Transform3D) * Vector3(at.x, 0.0, at.y)
+			if (pl[1] as Rect2).has_point(Vector2(l.x, l.z)):
+				return
 	var s := _r.randf_range(0.4, 0.85)
 	var turn := _r.randf() * TAU
 	var bs := Basis(Vector3.UP, turn).scaled(Vector3(s * _r.randf_range(0.85, 1.25), s * _r.randf_range(0.8, 1.2), s * _r.randf_range(0.85, 1.25)))

@@ -337,6 +337,7 @@ func _move(n, to: Vector2, stand: bool, now := false) -> bool:
 	if far and not now and (G.sees(n.p) or G.sees(to)):
 		return false
 	if far:
+		n.on_feet()                      # (knocked over where they were: up again where they go, npc.gd)
 		n.p = to
 		n.global_position = MapData.at(to, MapData.foot(to) - MapData.height(to))
 		n.state = "idle"

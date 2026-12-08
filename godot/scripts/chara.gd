@@ -37,6 +37,10 @@ var p: Vector2:
 	get:
 		return Vector2(global_position.x, global_position.z)
 	set(v):
+		if Vector2(global_position.x, global_position.z).distance_squared_to(v) > 25.0:
+			_sunk = 0.0            # (put somewhere else at once: what they were sunk to there is not this floor's; the user,
+			_sunk_want = 0.0       #  7 Dec 2026, of the optician back from her walk: «Fátima si estaba hundida, como si sus
+			_sunk_p = Vector2.INF  #  pies atravesasen el suelo». Worked out again here, or when they are next near enough)
 		global_position = Vector3(v.x, MapData.foot(v), v.y)
 var h := 0.0
 var y := 0.0               # visual lift (being thrown through the air)

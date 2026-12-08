@@ -302,6 +302,7 @@ func _end(n) -> void:
 	_put(n, s["p"])
 
 func _put(n, to: Vector2) -> void:
+	n.on_feet()
 	n.p = to
 	n.global_position = MapData.at(to, MapData.foot(to) - MapData.height(to))
 	n.reset_physics_interpolation()

@@ -346,19 +346,12 @@ func givers(free_hands: bool) -> Array:
 		return [n]
 	return []
 
-## getting into the yellow one: not his unless the run is yours today (game.gd, before _enter_car)
-func refuses(c) -> bool:
-	if c == null or c != car or running():
-		return false
-	if not called():
-		_bark_koke(Loc.t("koke_mine").pick_random())
-		return true
-	if passed() and int(G.stats.get("koke_dia", -1)) == int(G.day_n) and not bool(G.get("coop")):
-		_bark_koke(Loc.t("koke_tomorrow").pick_random())
-		return true
-	if not G.trabajos._free():
-		G.hud.toast(Loc.t("t_koke_busy"), 3.0)
-		return true
+## getting into the yellow one (game.gd, before _enter_car): never refused since 7 Dec 2026 (the user: «Me gustaría que te
+## pudieras subir a las furgonetas del Kokas y conducirlas sin tener que hablar con él, lo único que no activarían misión y
+## serían rompibles y llamarían la atención de la policía como los vehículos normales"). With the day's run there for you
+## and your hands free it starts it, as always (entered); otherwise it is a car like any other: no run, it can be broken,
+## and the police see what you do with it. Left about, it goes back by the fleet when nobody sees (_bring_back).
+func refuses(_c) -> bool:
 	return false
 
 func _bark_koke(line: String) -> void:
@@ -369,7 +362,7 @@ func _bark_koke(line: String) -> void:
 
 ## you are in a car (game.gd _enter_car): the yellow one, and the run is there for you -- off it goes
 func entered(c) -> void:
-	if c != car or not available():
+	if c != car or not available() or not G.trabajos._free():      # (on another job or mission: just a car to drive)
 		return
 	var first: bool = not passed()
 	if not first and not bool(G.get("coop")):

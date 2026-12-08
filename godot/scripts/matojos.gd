@@ -43,6 +43,8 @@ static func start(w) -> Node3D:
 	var m = load("res://scripts/matojos.gd").new()
 	m.name = "Matojos"
 	m.world = w
+	w.child_entered_tree.connect(m._child_in)      # (the world's children counted as they come and go: asking it how many it has
+	w.child_exiting_tree.connect(m._child_out)     #  after one went makes Godot list them all again, 3 ms on a computer)
 	# They never move: with the project's physics interpolation on, each of the ~6000 squares cost ~0.1 ms to add on
 	# Vulkan (Forward+/Mobile; not on GL Compatibility), 0.6 s on a computer and 7 s on a phone (6 Dec 2026). Off here,
 	# for every square under this node; what is drawn is the same.
@@ -54,6 +56,7 @@ static func start(w) -> Node3D:
 var _blocks := {}           # Vector2i cell -> [ring...] (the blocks of houses)
 var _areas := {}            # Vector2i cell -> [[ring, kind]...]
 var _places: Array = []     # [inverse transform, local Rect2 grown a metre] of each place built by hand
+var _indexed := {}          # instance id -> true: the places built by hand already in _places (late_places: the rest)
 const GRID := 32.0
 
 func _gk(x: float, z: float) -> Vector2i:
@@ -105,19 +108,105 @@ func _index() -> void:
 func _index_places() -> void:
 	for c in world.get_children():
 		if c is Node3D and _hand_built(c):
-			var place := c as Node3D
-			var inv := place.global_transform.affine_inverse()
-			var box := AABB()
-			var first := true
-			for mi in place.find_children("*", "MeshInstance3D", true, false):
-				var m := mi as MeshInstance3D
-				if m.mesh == null:
-					continue
-				var b: AABB = (inv * m.global_transform) * m.mesh.get_aabb()
-				box = b if first else box.merge(b)
-				first = false
-			if not first:
-				_places.append([inv, Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(1.0)])
+			var r = _place_rect(c)
+			if r != null:            # (one with nothing built in it yet, the Sala Cavernas's inside: late_places, once it has)
+				_indexed[c.get_instance_id()] = true
+				_places.append(r)
+
+## [inverse transform, local Rect2 grown a metre] of a place built by hand, from its meshes (null: none yet)
+func _place_rect(place: Node3D):
+	var inv := place.global_transform.affine_inverse()
+	var box := AABB()
+	var first := true
+	for mi in place.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var b: AABB = (inv * m.global_transform) * m.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if first:
+		return null
+	return [inv, Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(1.0)]
+
+## The places built by hand that came after the weeds were worked out -- the insides of the house, the shops and the
+## Sala Cavernas, sets built away from the town once the world is up -- for hierba_cerca.gd, so that no weed grows on
+## their floors (the user, 7 Dec 2026: «Hay matojos dentro de la casa y de algunos negocios», «Matojos en Cavernas»).
+## The V.I.P.'s and the Recress's sets are not built by hand (vipshop.gd, recress_sala.gd: the game's): a square of
+## SET_HALF m round their INSIDE. Each: [inverse transform, local Rect2, Rect2 in the world round it].
+const SET_HALF := 30.0
+var _late_seen := {}        # instance id -> its rects (places with nothing built in them yet are looked at again)
+var _cands: Array = []      # the nodes that may be such places: built by hand, or a set of the game's with an INSIDE far off
+var _cand_script := {}      # script -> whether its nodes are such
+var _cands_n := -1          # (worked out again when the world or the game has more or fewer children)
+## Each child that comes into the world or goes out of it (hierba_cerca.gd looks for new places when this changes). Only
+## what came is looked at, not the whole list again (Optimización, 8 Dec 2026: on a phone the lots' pieces stream in and
+## out of the world as you drive, and the whole list made again each time was 20-30 ms); the gone ones are passed over
+## where they are looked at (late_places).
+var changes := 0
+func _child_in(c: Node) -> void:
+	changes += 1
+	if _cands_n >= 0:
+		_consider(c)
+
+func _child_out(_c: Node) -> void:
+	changes += 1
+
+func _candidates() -> Array:
+	if _cands_n >= 0:                            # (the game's own sets, the V.I.P.'s and the Recress's, are there from its start)
+		return _cands
+	_cands_n = 0
+	_cands = []
+	var nodes: Array = world.get_children()
+	if world.get_parent() != null:
+		nodes += world.get_parent().get_children()
+	for c in nodes:
+		_consider(c)
+	return _cands
+
+func _consider(c: Node) -> void:
+	var sc = c.get_script()
+	if sc == null or not (c is Node3D):
+		return
+	var kind = _cand_script.get(sc)
+	if kind == null:                             # (worked out once a script: the townsfolk share theirs)
+		var at = (sc as Script).get_script_constant_map().get("INSIDE")
+		kind = _hand_built(c) or (at is Vector2 and (at as Vector2).length() > 900.0)      # (a set away from the town, not a spot in one)
+		_cand_script[sc] = kind
+	if kind and not _cands.has(c):
+		_cands.append(c)
+
+## `around`: the camera, out among the sets: those within 150 m are measured again (built on since, perhaps)
+func late_places(around := Vector2.INF) -> Array:
+	var out: Array = []
+	for c in _candidates():
+		if not is_instance_valid(c) or not c.is_inside_tree():
+			continue
+		var id: int = c.get_instance_id()
+		var gp := Vector2((c as Node3D).global_position.x, (c as Node3D).global_position.z)
+		var far: bool = gp.length() > 900.0
+		if _indexed.has(id) and not far:            # (a set away from the town may get more of itself later: the Cavernas's inside once restored)
+			continue
+		var r = _late_seen.get(id)
+		if r == null or (far and around != Vector2.INF and gp.distance_to(around) < 150.0):
+			if _hand_built(c):
+				r = _place_rect(c)
+			else:
+				var at: Vector2 = (c.get_script() as Script).get_script_constant_map()["INSIDE"]
+				r = [Transform3D.IDENTITY, Rect2(at - Vector2(SET_HALF, SET_HALF), Vector2(SET_HALF, SET_HALF) * 2.0)]
+			if r == null:
+				continue
+			_late_seen[id] = r
+		var lr: Rect2 = r[1]
+		var tr: Transform3D = (r[0] as Transform3D).affine_inverse()
+		var wr := Rect2()
+		var k := 0
+		for q in [lr.position, lr.position + Vector2(lr.size.x, 0.0), lr.end, lr.position + Vector2(0.0, lr.size.y)]:
+			var g3: Vector3 = tr * Vector3(q.x, 0.0, q.y)
+			wr = Rect2(Vector2(g3.x, g3.z), Vector2.ZERO) if k == 0 else wr.expand(Vector2(g3.x, g3.z))
+			k += 1
+		out.append([r[0], lr, wr])
+	return out
 
 ## a place built by hand: its script is obra.gd's (or the Petril's, which obra.gd came from) or descends from it
 func _hand_built(n: Node) -> bool:

@@ -75,6 +75,9 @@ func tick(dt: float) -> void:
 	_t = 0.5
 	if n == null or not is_instance_valid(n):
 		return
+	if _out_of_shot and G.phase != "armario":      # (the trying on over: back in sight)
+		_out_of_shot = false
+		n.visible = not n.away
 	var d = _inside()
 	if open() and (n.away or G.paseos.back(n)):      # (back from a walk with the shop shut: paseos.gd)
 		n.away = false
@@ -124,6 +127,9 @@ func _offer(who) -> void:
 	])
 
 ## to the chair: `what` "cara", "manos", "orejas" or "ceja" (the eyebrow's piercing: the user, 6 Dec 2026)
+## While you try them on he is out of the picture (the user, 8 Dec 2026: «El Tatus sale delante mientras me pruebo tatuajes y
+## no se ve bien»): you stand right before him, so the fitting room's camera had him in front of you; back when it closes.
+var _out_of_shot := false
 func try_on(what: String) -> void:
 	var f: Array = fitting()
 	var kind := {"col": -1, "poor": "kiko_poor", "bought": "kiko_bought", "bye": "kiko_bye", "title": "arm_shop_title_" + what}
@@ -137,3 +143,6 @@ func try_on(what: String) -> void:
 		_:
 			kind.merge({"opt": EARRINGS, "wear": true, "have": "arm_have_pendientes", "have_btn": "arm_have_btn_pendientes"})
 	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, int(PRICES[what]), n, kind)
+	if G.phase == "armario" and n != null and is_instance_valid(n):      # (you stand before him: he would be between the camera and you)
+		_out_of_shot = true
+		n.visible = false

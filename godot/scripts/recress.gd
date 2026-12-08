@@ -288,13 +288,18 @@ func talk(n) -> bool:
 				return true
 		"alcalde":
 			if stage() in ["alcalde", "dinero"]:
+				if G.side != null and not active():  # (another of yours under way, El Ecoletas's masks: paying now would put it out; his
+					G.hud.toast(Loc.t("log_not_now"), 3.5)      #  usual talk meanwhile)
+					return false
 				_mayor(n)
 				return true
 			if stage() in ["copisteria", "carteles", "llamada"]:
 				G.say(n.shown_name(), Loc.t("alcalde_rec_wait"), n.voice)
 				return true
 			if done():
-				G.say(n.shown_name(), Loc.t("alcalde_after"), n.voice)
+				# (one of his lines: Loc has a list of them, and the whole list was no line at all -- it left you stood there
+				# with nothing said; the user, 8 Dec 2026: «el juego se queda softlocked, no puedo moverme, ni hablar con él»)
+				G.say(n.shown_name(), (Loc.t("alcalde_after") as Array).pick_random(), n.voice)
 				return true
 		"copista":
 			if stage() == "copisteria":

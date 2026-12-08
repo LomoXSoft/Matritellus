@@ -25,14 +25,15 @@ static var old_look := false    # build the cars of boxes that these were before
 ## contra una pared" (the user, 17 Nov 2026). Held, a car gives itself nothing.
 static var held := false
 
+## (the Z15s and the tractor a quarter harder since 7 Dec 2026, the user: «Z15 y Tractores un 25% más de puntos de vida, deberían ser más duros»: 140 -> 175, 320 -> 400)
 const SPECS := {
 	"panda": {"name": "Seta Panda", "max": 25.0, "acc": 6.5, "turn": 0.55, "mass": 850.0, "hp": 100.0, "len": 3.5, "wid": 1.75, "body": 0.8, "cab": 0.72, "cab_len": 2.3, "cab_z": -0.4, "wheel": 0.36,
 		"colors": [0x6fb7e6, 0xe6c229, 0xf4f4f0, 0x8d99ae, 0xf3e2b3, 0x3b5fa8, 0xef7f1a, 0x8a6a48, 0xef8fa9, 0x26262b]},
 	"cuatrolatas": {"name": "Renol 4L", "offroad": 0.88, "max": 22.0, "acc": 6.5, "turn": 0.55, "mass": 850.0, "hp": 100.0, "len": 3.65, "wid": 1.65, "body": 0.72, "cab": 0.62, "cab_len": 2.1, "cab_z": -0.45, "wheel": 0.35,
 		"smoke": 1.5, "colors": [0xf2f0e6, 0xe8a818, 0xc82220, 0xc4683c, 0xc9b478, 0x6aa6d4, 0x5c7c48]},
-	"z15": {"name": "Z15", "offroad": 0.9, "dirt": 1.0, "max": 24.4, "acc": 5.2, "turn": 0.5, "mass": 1150.0, "hp": 140.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
+	"z15": {"name": "Z15", "offroad": 0.9, "dirt": 1.0, "max": 24.4, "acc": 5.2, "turn": 0.5, "mass": 1150.0, "hp": 175.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
 		"smoke": 2.4, "colors": [0xf4f4f0, 0xc9ced3, 0x1f1f24]},
-	"tractor": {"name": "Súper Hebro 555", "max": 11.0, "acc": 4.5, "turn": 0.6, "mass": 2800.0, "hp": 320.0, "len": 3.5, "wid": 1.9, "body": 0.9, "cab": 0.0, "cab_len": 1.25, "cab_z": -0.75, "wheel": 0.5, "offroad": 1.0,
+	"tractor": {"name": "Súper Hebro 555", "max": 11.0, "acc": 4.5, "turn": 0.6, "mass": 2800.0, "hp": 400.0, "len": 3.5, "wid": 1.9, "body": 0.9, "cab": 0.0, "cab_len": 1.25, "cab_z": -0.75, "wheel": 0.5, "offroad": 1.0,
 		"custom": true, "tractor": true, "rear": 1.7, "hub": 0xe8dfc0, "sound": "diesel", "smoke": 3.0, "rack_z": 0.7, "colors": [0x3f8fd0, 0xc8281e], "pipe": Vector3(0.28, 2.6, 1.0)},
 	"yondir": {"name": "Yondir", "max": 16.0, "acc": 6.0, "turn": 0.55, "mass": 4200.0, "hp": 520.0, "len": 4.6, "wid": 2.3, "body": 1.0, "cab": 1.3, "cab_len": 1.6, "cab_z": -0.6, "wheel": 0.62, "offroad": 1.0,
 		"custom": true, "tractor": true, "rear": 1.45, "hub": 0xf2c81e, "sound": "diesel", "smoke": 2.2, "colors": [0x2f8a3a], "pipe": Vector3(0.72, 3.4, 0.35)},
@@ -43,7 +44,7 @@ const SPECS := {
 		"custom": true, "hub": 0xd8dde2, "smoke": 1.2, "rack_z": -1.7, "colors": [0xd42027, 0x39e639], "turbo": {"max": 1.45, "acc": 1.9}},
 	"grua": {"name": "Grúa El Enganche", "max": 17.0, "acc": 5.0, "turn": 0.6, "mass": 3200.0, "hp": 400.0, "len": 6.0, "wid": 2.1, "body": 0.85, "cab": 0.9, "cab_len": 1.7, "cab_z": 0.85, "wheel": 0.44,
 		"custom": true, "hub": 0xd8dde2, "sound": "diesel", "smoke": 1.8, "rack_z": -1.6, "colors": [0xf4f4f0]},
-	"kokas": {"name": "Z15 del Kokas", "offroad": 0.9, "dirt": 1.0, "max": 27.0, "acc": 7.0, "turn": 0.54, "mass": 1150.0, "hp": 140.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
+	"kokas": {"name": "Z15 del Kokas", "offroad": 0.9, "dirt": 1.0, "max": 27.0, "acc": 7.0, "turn": 0.54, "mass": 1150.0, "hp": 175.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
 		"smoke": 2.4, "colors": [0xf2c81e, 0x1f1f24, 0x3b5fa8], "turbo": {"max": 1.4, "acc": 1.8}},       # Koke el Kokas's taxis (koke.gd): tuned Z15s with nitro, the yellow one his run's
 	"tricornio": {"name": "Nisán Patrulla de los Tricornios", "max": 36.0, "acc": 11.5, "turn": 0.64, "mass": 1400.0, "hp": 9999.0, "len": 4.3, "wid": 1.85, "body": 0.9, "cab": 0.78, "cab_len": 2.5, "cab_z": -0.35, "wheel": 0.42,
 		"offroad": 0.9, "colors": [0xf4f4f0]},

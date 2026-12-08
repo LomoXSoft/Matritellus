@@ -373,6 +373,7 @@ func _unseen(from: Vector2, to: Vector2) -> bool:
 	return from.distance_to(G.player.p) > GUEST_FAR and not G.sees(from) and not G.sees(to)
 
 func _guest_put(n, to: Vector2) -> void:
+	n.on_feet()                              # (knocked over where they were: up again where they go, npc.gd)
 	n.p = to
 	n.global_position = MapData.at(to, MapData.foot(to) - MapData.height(to))
 	n.state = "idle"

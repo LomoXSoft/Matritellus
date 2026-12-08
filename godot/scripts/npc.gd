@@ -87,6 +87,22 @@ func fly_tick(dt: float) -> void:
 	_hl.position = Vector3(-_hx - 0.12, 1.12, 0.12)
 	_hr.position = Vector3(_hx + 0.12, 1.12, 0.12)
 
+## Put somewhere else at once, where nobody sees (paseos.gd, rondas.gd, eventos.gd): on their feet, whatever they were
+## at -- in the air, on the ground or halfway up from it. A shopkeeper knocked over on a walk with the shop shut went back
+## to the counter still bent over on the floor, and stood there so ever after (the user, 7 Dec 2026, of the optician:
+## «Algunos dependientes (como la de la óptica) salen medio atrapados bajo el suelo», «Fátima si estaba hundida, como si
+## sus pies atravesasen el suelo»): unseen there, nobody's tick got them up.
+func on_feet() -> void:
+	if state == "fly" or state == "down":
+		state = "idle"
+	y = 0.0
+	vy = 0.0
+	vel = Vector2.ZERO
+	spin = 0.0
+	if vis.rotation != Vector3.ZERO:
+		vis.rotation = Vector3.ZERO
+	stand_up()
+
 ## Landed and not going up again: down, face up or face down, whichever they were nearer.
 func lie_down() -> void:
 	state = "down"
