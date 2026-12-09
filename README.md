@@ -9,16 +9,20 @@ Repositorio: https://github.com/LomoXSoft/Matritellus
 Matritellus va a salir en Google Play y necesita gente que lo pruebe 14 días seguidos (Google lo exige antes de publicarlo).
 
 1. Únete al grupo con la cuenta de Google de tu móvil: https://groups.google.com/g/matritellus-testers
-2. Cuando esté lista la prueba, abre el enlace de Google Play que pondremos aquí y pulsa «Unirse».
-3. Instálalo desde Play y no lo desinstales en 14 días. Tu partida de la versión de GitHub se conserva: Play la actualiza encima.
+2. Abre https://play.google.com/apps/testing/com.lomoxgames.matritellus con esa misma cuenta y pulsa «Convertirse en tester»; luego instálalo desde https://play.google.com/store/apps/details?id=com.lomoxgames.matritellus
+3. No lo desinstales en 14 días. Tu partida de la versión de GitHub se conserva: Play la actualiza encima.
+
+Durante la prueba, actualiza desde Play, no con el APK de GitHub.
 
 ### Try it early on Google Play
 
 Matritellus is coming to Google Play and needs testers for 14 days in a row (Google requires it before release).
 
 1. Join the group with your phone's Google account: https://groups.google.com/g/matritellus-testers
-2. When the test is ready, open the Google Play link we'll put here and tap «Join».
-3. Install it from Play and keep it for 14 days. Your save from the GitHub version is kept: Play updates over it.
+2. Open https://play.google.com/apps/testing/com.lomoxgames.matritellus with that same account and tap «Become a tester»; then install it from https://play.google.com/store/apps/details?id=com.lomoxgames.matritellus
+3. Keep it installed for 14 days. Your save from the GitHub version is kept: Play updates over it.
+
+During the test, update from Play, not with the GitHub APK.
 
 ## Carpetas
 
