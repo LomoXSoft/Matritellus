@@ -1936,7 +1936,12 @@ YARD_TREES = [[694.0, -93.0, 0], [691.5, -97.5, 0], [695.2, -102.6, 2], [692.0, 
 FARM_TREES = [[15.0, -1728.8, 0], [15.0, -1724.7, 0], [14.9, -1719.4, 0], [14.6, -1714.2, 0], [14.7, -1708.8, 0], [14.8, -1703.2, 0], [14.5, -1699.0, 0],
               [14.8, -1693.4, 0], [14.4, -1687.8, 0], [14.7, -1682.1, 0], [14.6, -1677.9, 0], [14.6, -1671.7, 0], [14.4, -1667.1, 0], [17.8, -1771.2, 0],
               [17.4, -1765.9, 0], [16.9, -1760.5, 0], [16.3, -1755.9, 0], [16.2, -1751.5, 0], [15.6, -1745.8, 0], [15.7, -1740.6, 0]]
+# the wooded garden behind the walls of the Calle de la Estrella, south side: crowns read off the PNOA orthophoto
+# (the user, 9 Dec 2026: «Unos árboles por aquí quedarían bien, como en la ortofoto»)
+ESTRELLA_TREES = [[29.4, -693.9, 0], [37.2, -695.6, 0], [42.8, -691.7, 0], [51.7, -688.3, 0], [57.2, -686.1, 0], [63.9, -679.4, 0], [26.1, -683.9, 0],
+                  [31.7, -678.3, 0], [37.2, -681.7, 0], [23.9, -670.6, 0], [33.9, -666.1, 0], [41.7, -668.3, 0], [28.3, -662.8, 0], [70.6, -678.3, 0]]
 trees += [list(t) for t in YARD_TREES]
+trees += [list(t) for t in ESTRELLA_TREES]
 trees += [list(t) for t in FARM_TREES]
 print('the Petril: %d of the town\'s trees taken out of it' % (_n_trees - len(trees)))
 

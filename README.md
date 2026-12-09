@@ -2,7 +2,23 @@
 
 Juego de mundo abierto hecho en **Godot 4.7.2** sobre Madridejos (Toledo). Las calles y casas salen de datos reales (OSM, Catastro, IGN) y de fotos. Los textos van en manchego, con su traducción al inglés en `godot/scripts/loc.gd`.
 
-Repositorio privado: https://github.com/LomoXSoft/Matritellus
+Repositorio: https://github.com/LomoXSoft/Matritellus
+
+## Pruébalo antes en Google Play
+
+Matritellus va a salir en Google Play y necesita gente que lo pruebe 14 días seguidos (Google lo exige antes de publicarlo).
+
+1. Únete al grupo con la cuenta de Google de tu móvil: https://groups.google.com/g/matritellus-testers
+2. Cuando esté lista la prueba, abre el enlace de Google Play que pondremos aquí y pulsa «Unirse».
+3. Instálalo desde Play y no lo desinstales en 14 días. Tu partida de la versión de GitHub se conserva: Play la actualiza encima.
+
+### Try it early on Google Play
+
+Matritellus is coming to Google Play and needs testers for 14 days in a row (Google requires it before release).
+
+1. Join the group with your phone's Google account: https://groups.google.com/g/matritellus-testers
+2. When the test is ready, open the Google Play link we'll put here and tap «Join».
+3. Install it from Play and keep it for 14 days. Your save from the GitHub version is kept: Play updates over it.
 
 ## Carpetas
 

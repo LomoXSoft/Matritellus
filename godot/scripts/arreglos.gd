@@ -15,6 +15,9 @@ extends RefCounted
 const REACH := 4.5                    # how near the door you pay
 const PLACES := {
 	"toros": {"cost": 15, "key": "toros_arreglada", "prompt": "p_toros", "done": "t_toros_open", "flag": "--toros-restaurada"},
+	# the bus station and its park, abandoned until then (the user, 9 Dec 2026, through Pretil: «30 P.C. en la puerta», «como
+	# Sala Cavernas»): restored, its buses run (autobuses.gd) and the gumball machine at its door works again
+	"estacion": {"cost": 30, "key": "estacion", "prompt": "p_estacion", "done": "t_estacion_open", "flag": "--estacion-arreglada"},
 }
 
 var G
@@ -27,6 +30,8 @@ func place(id: String):
 	match id:
 		"toros":
 			return G.world.get("toros") if G.world != null else null
+		"estacion":
+			return G.world.get("estacion") if G.world != null else null
 	return null
 
 ## where you stand to pay for it, on the map
@@ -36,6 +41,8 @@ func spot(id: String) -> Vector2:
 		"toros":
 			var d: Vector2 = pl._p(float(pl.DOOR) + 2.57, float(pl.R) + 3.0)      # (before its door, outside)
 			return pl.spot(d.x, d.y)
+		"estacion":
+			return pl.fix_spot()                  # (its boarded main door: estacion.gd)
 	return Vector2.ZERO
 
 ## a game begins or is loaded: each place as that game has it
@@ -54,9 +61,13 @@ func here() -> String:
 		return ""
 	for id in PLACES:
 		var pl = place(id)
-		if pl != null and not pl.restored and G.player.p.distance_to(spot(id)) < REACH:
+		if pl != null and not pl.restored and G.player.p.distance_to(spot(id)) < REACH and _offered(id):
 			return id
 	return ""
+
+## the station only once Alberto's three are won over (plataforma.gd; the user, 9 Dec 2026)
+func _offered(id: String) -> bool:
+	return id != "estacion" or G.get("plataforma") == null or G.plataforma == null or G.plataforma.may_fix()
 
 func can_fix() -> bool:
 	return here() != ""
@@ -65,8 +76,8 @@ func prompt() -> String:
 	var id := here()
 	return "" if id == "" else Loc.t(PLACES[id]["prompt"]) % int(PLACES[id]["cost"])
 
-func fix() -> void:
-	var id := here()
+func fix(quiet := false, which := "") -> void:
+	var id := which if which != "" else here()
 	if id == "":
 		return
 	var cost: int = int(PLACES[id]["cost"])
@@ -78,6 +89,10 @@ func fix() -> void:
 	G.stats[PLACES[id]["key"]] = true
 	G._refresh_counts()
 	place(id).set_restored(true)
+	if id == "estacion" and G.get("plataforma") != null and G.plataforma != null:
+		G.plataforma.opened()                    # (Alberto's thanks, after the opening)
+	if quiet:                                    # (inauguracion.gd: its scene says the rest)
+		return
 	Sfx.noise(0.5, -12.0)
 	Sfx.jingle([523, 659, 784, 1047, 1319], 0.1)
 	G.shake = 0.25

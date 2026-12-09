@@ -753,9 +753,9 @@
     7,
     9
    ],
-   "role": "La vendedora de billetes de la estación de autobuses, tras la primera ventanilla. De momento solo te pregunta ande quieres viajar en bus y te dice que los han quitao tós: o conduces, o compartes coche, o te jodes.",
-   "where": "Tras la primera ventanilla de la estación de autobuses, que está siempre abierta.",
-   "notes": "Pedida por el usuario el 28/11/2026 como «placeholder hasta que se me ocurra algo»: sin nombre ni aspecto pulido (camisa azul de uniforme, de Sistemas). La estación y su interior los hace Pretil; ella es de Sistemas (taquilla.gd)."
+   "role": "La vendedora de billetes del turno de día (7:00–21:00) en la estación de autobuses: amable, bien hablada, simpática y abnegada. Te pregunta a qué destino quieres viajar y, como no hay líneas, lo siente mucho y te anima.",
+   "where": "Tras la primera ventanilla de la estación de autobuses, de 7:00 a 21:00 (la estación abre las 24 horas).",
+   "notes": "Pedida por el usuario el 28/11/2026 como «placeholder hasta que se me ocurra algo»: sin nombre ni aspecto pulido (camisa azul de uniforme, de Sistemas). La estación y su interior los hace Pretil; ella es de Sistemas (taquilla.gd). El 9/12/2026 el usuario pide dos taquilleras, como los Correa: ella de día, amable; sus antiguas palabras («o conduces, o compartes coche, o te jodes») pasan a la del turno de noche."
   },
   {
    "id": "rodolfo",
@@ -876,6 +876,30 @@
    "role": "El tatuador de Tatuajes Veneno: moño rubio oscuro, barba, gafas de pasta, dilataciones negras, camisa de cuadros, el tribal alrededor del ojo y tribal y anillos en las manos. Habla etéreo, como si tatuar fuese un concepto astral por encima del umbral humano (la cara, las manos, las orejas y la ceja son «portales»). Te cambia el tatuaje de la cara (50 €) y el de las manos (40 €), y te vende pendientes y piercings de ceja (20 €).",
    "where": "En Tatuajes Veneno, calle del Teniente Infante 22, esquina con la Cervantes, con el horario de la tienda.",
    "notes": "Pedido por el usuario el 6/12/2026, que lo definió (aspecto y forma de hablar). Tienda e interior de Pretil; Kiko, los tatuajes y sus textos de Sistemas. Precios de Sistemas, sin aprobar."
+  },
+  {
+   "id": "taquinoche",
+   "name": "La del turno de noche",
+   "foto": true,
+   "pos": [
+    8,
+    9
+   ],
+   "role": "La taquillera del turno de noche (21:00–7:00): una punkarra algo choni, sin respeto ninguno, que te habla como si te perdonara la vida y no para de quejarse del turno de noche porque no puede irse de fiesta.",
+   "where": "Tras la primera ventanilla de la estación de autobuses, de 21:00 a 7:00.",
+   "notes": "Pedida por el usuario el 9/12/2026 (como los Correa: una de día, otra de noche). Aspecto mío, sin visto bueno: coleta magenta, cazadora de cuero negra, aros, piercing, tatuajes en los nudillos y cadena dorada (taquilla.gd LOOK_NOCHE)."
+  },
+  {
+   "id": "juani",
+   "name": "Juani La Apariciones",
+   "foto": true,
+   "pos": [
+    9,
+    10
+   ],
+   "role": "Mujer de mediana edad, supersticiosa, con toquilla y una cruz al cuello; reza entre dientes. Cuenta que vio en el cementerio una aparición con barba entre los cipreses («podría ser Jesucristo») y quiere pruebas para que dejen de llamarla loca.",
+   "where": "Dando vueltas por los paseos del cementerio a todas horas, rezando.",
+   "notes": "Diseño del usuario, 9/12/2026: la misión que sigue a «La Estación No Se Cierra» (juani.gd). Te pregunta si crees en espíritus, te da su cámara de vídeo (objeto clave: primera persona con REC) y de noche (21:00–7:00) cazáis tres sombras (una vieja, un perro, el conserje). Al final aparece una figura blanca: gritáis y salís corriendo sin saber qué era (es el Tío Gerardo enharinado). Premio: +5 PC, +10 de confianza y la cámara. Aspecto mío, sin visto bueno."
   }
  ],
  "links": [
@@ -1414,6 +1438,46 @@
    "label": "te tatúa",
    "detail": "Tatuajes de cara y manos, pendientes y piercings de ceja. Cerrada hasta el Vizum de la Josefa, como las ópticas.",
    "source": "kiko_q"
+  },
+  {
+   "a": "tu",
+   "b": "taquinoche",
+   "kind": "negocio",
+   "label": "no hay billetes (de noche)",
+   "detail": "De noche, si no quieres nada, te suelta que han quitao los buses: o conduces, o compartes coche, o te jodes.",
+   "source": "taquillera_line"
+  },
+  {
+   "a": "taquillera",
+   "b": "taquinoche",
+   "kind": "trato",
+   "label": "relevo",
+   "detail": "Se reparten la ventanilla de la estación: una de día y otra de noche.",
+   "source": "taquilla.gd"
+  },
+  {
+   "a": "alberto",
+   "b": "juani",
+   "kind": "trato",
+   "label": "«no la mires a los ojos»",
+   "detail": "Al darte las gracias por la estación, el Alberto te habla de una mujer rara que da vueltas por el cementerio hablando sola.",
+   "source": "est_gracias"
+  },
+  {
+   "a": "tu",
+   "b": "juani",
+   "kind": "trato",
+   "label": "la cámara",
+   "detail": "Te da su cámara de vídeo para cazar la aparición del cementerio a medianoche.",
+   "source": "ju_cita"
+  },
+  {
+   "a": "juani",
+   "b": "genaro",
+   "kind": "trato",
+   "label": "el «fantasma»",
+   "detail": "La figura blanca que os hace salir corriendo es el Tío Gerardo, blanco de harina al salir del molino. Ellos no llegan a saberlo.",
+   "source": "ju_gerardo"
   }
  ],
  "cabos": [

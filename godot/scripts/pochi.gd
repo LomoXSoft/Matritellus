@@ -34,14 +34,12 @@ const TEES := [                 # the T-shirt, the drawing's hair, its eyes: one
 const EVERY := 5.0
 const NEAR := 6.0               # this near, he has something to call you
 const INSULT := [9.0, 16.0]     # seconds from one to the next
-const OWN := "res://data/x7k2m9q4.txt"        # the user's own talks for him: see own_lines() (named so as to say nothing, at his word)
 
 var G
 var n                           # himself (npc.gd)
 var _day := -1
 var _t := 0.0
 var _bark := 4.0
-var extra: Array = []           # the user's own talks, said in turn after the others (game.gd _chat)
 var at_school := false          # walking the Calle del Palo by the Calasanz just now
 
 func setup(game) -> void:
@@ -56,33 +54,6 @@ func setup(game) -> void:
 		n.wside = -1.0
 		n.wspeed = PACE
 	wear(int(G.day_n))
-	extra = own_lines()
-
-## The user's own talks for him (26 Nov 2026: "si no quieres/puedes escribirlos déjame recuadros de texto y los escribo
-## yo. Tu no los verás ni los escribirás"): the data file OWN, said as written, in turn with the rest. They are not
-## in Loc and are never loaded under the self-test, so that no test, log or picture shows them. Nobody but the user
-## opens or edits that file.
-func own_lines() -> Array:
-	if OS.get_cmdline_user_args().has("--selftest") or not FileAccess.file_exists(OWN):
-		return []
-	var f := FileAccess.open(OWN, FileAccess.READ)
-	return parse(f.get_as_text()) if f != null else []
-
-## A box starts at a line "[...]"; each line under it is a bubble of that talk; "#" lines and empty boxes are left out.
-static func parse(text: String) -> Array:
-	var out: Array = []
-	var talk: Array = []
-	for raw in text.split("\n"):
-		var line: String = String(raw).strip_edges()
-		if line.begins_with("["):
-			if not talk.is_empty():
-				out.append(talk)
-			talk = []
-		elif line != "" and not line.begins_with("#"):
-			talk.append(line)
-	if not talk.is_empty():
-		out.append(talk)
-	return out
 
 ## the road nodes of his streets (a walker's "beat")
 func street() -> Dictionary:

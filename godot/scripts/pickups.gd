@@ -434,30 +434,59 @@ func _collect(it: Dictionary) -> void:
 		tw.tween_property(nd, "scale", Vector3.ONE * 0.01, 0.12)
 		tw.tween_callback(nd.queue_free)
 
+const SPIN_NEAR := 60.0
+const FAR_EVERY := 4
+var _tick_n := 0
 func tick(dt: float, pp: Vector2) -> void:
 	_t += dt
 	# the big sale tags («Don Sifón», «Comprar…») are not shown while you talk to someone: in MaxiPrecio's talk shot
 	# Vasile's tag floated before Maxi's face (Pretil's picture, 8 Dec 2026)
 	var talking: bool = (G.dlg != null or G._ask != null) and (G.talk_npc != null or (G.entradas != null and G.entradas.talk_cam))
-	for it in items.duplicate():
+	# (the user, 9 Dec 2026: «Todo», Optimización: a pickup or a dressed piece further than SPIN_NEAR from the camera turns
+	# and bobs one tick in FAR_EVERY, by as much as it would have in them: the ~100 of them were 0.13 ms of a computer's
+	# tick, 0.5 of a phone's. Which are far is worked out every FAR_EVERY ticks.)
+	_tick_n += 1
+	var check: bool = _tick_n % FAR_EVERY == 0
+	var eye: Vector3 = G.cam.global_position if G.cam != null else Vector3.ZERO
+	var i := items.size()
+	while i > 0:
+		i -= 1
+		var it: Dictionary = items[i]
 		if not is_instance_valid(it["node"]):
-			items.erase(it)
+			items.remove_at(i)
 			continue
 		var cap = it.get("cap")
 		if cap != null and is_instance_valid(cap) and cap.visible == talking:
 			cap.visible = not talking
-		it["age"] = float(it["age"]) + dt
+		if check:
+			it["far"] = (it["node"] as Node3D).global_position.distance_squared_to(eye) > SPIN_NEAR * SPIN_NEAR
+		var step: float = dt
+		if it.get("far", false):
+			if (_tick_n + i) % FAR_EVERY != 0:
+				continue
+			step = dt * FAR_EVERY
+		it["age"] = float(it["age"]) + step
 		var spin: Node3D = it["spin"]
-		spin.rotation.y += dt * 2.5
+		spin.rotation.y += step * 2.5
 		spin.position.y = 1.02 + sin(_t * 3.0 + float(it["age"])) * 0.10
 		(it["halo_mat"] as ShaderMaterial).set_shader_parameter("pulse", _t * 4.5)
-	for f in _dressed.duplicate():
+	var j := _dressed.size()
+	while j > 0:
+		j -= 1
+		var f: Dictionary = _dressed[j]
 		if not is_instance_valid(f["root"]):
-			_dressed.erase(f)
+			_dressed.remove_at(j)
 			continue
 		if not (f["root"] as Node3D).visible:
 			continue
-		f["age"] = float(f["age"]) + dt
-		(f["spin"] as Node3D).rotation.y += dt * 2.5
+		if check:
+			f["far"] = (f["root"] as Node3D).global_position.distance_squared_to(eye) > SPIN_NEAR * SPIN_NEAR
+		var fstep: float = dt
+		if f.get("far", false):
+			if (_tick_n + j) % FAR_EVERY != 0:
+				continue
+			fstep = dt * FAR_EVERY
+		f["age"] = float(f["age"]) + fstep
+		(f["spin"] as Node3D).rotation.y += fstep * 2.5
 		(f["spin"] as Node3D).position.y = 0.42 + sin(_t * 3.0 + float(f["age"])) * 0.10
 		(f["halo_mat"] as ShaderMaterial).set_shader_parameter("pulse", _t * 4.5)

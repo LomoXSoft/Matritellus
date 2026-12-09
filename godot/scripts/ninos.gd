@@ -96,7 +96,7 @@ func _add_sound(sound_name: String, at: Vector3, pitch: float, out: Callable) ->
 ## each one up while its children are out and you are in the town, down otherwise; started at some point of the
 ## recording of its own, so two places are never heard in step
 func _hear(dt: float) -> void:
-	var in_world: bool = G.phase in ["play", "free", "talking", "failed", "flyover", "cutscene", "boxing", "ajedrez"] and not G.paused and not G.map_open
+	var in_world: bool = G.phase in ["play", "free", "talking", "failed", "flyover", "cutscene", "boxing", "ajedrez", "perchos"] and not G.paused and not G.map_open
 	for s in sounds:
 		var p: AudioStreamPlayer3D = s["p"]
 		var want: float = SOUND_DB if in_world and (s["out"] as Callable).call() and p.global_position.distance_to(G.player.global_position) < HEARD + 10.0 else -60.0

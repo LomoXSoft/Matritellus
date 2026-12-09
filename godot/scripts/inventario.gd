@@ -257,6 +257,16 @@ func key_items() -> Array:
 			"qty": 1,
 			"key": true,
 		})
+	# the Juani's video camera (juani.gd, camara.gd): used, through your own eyes with «REC»; used again, put away
+	if bool(G.stats.get("camara", false)):
+		out.append({
+			"id": "camara",
+			"icon": "camara",
+			"name": Loc.t("inv_n_camara"),
+			"desc": Loc.t("inv_d_camara"),
+			"qty": 1,
+			"key": true,
+		})
 	# what an event's errand has put in your pockets (Josefa's knickers from El Mercao': bragas.gd, through eventos.gd)
 	if G.get("eventos") != null and G.eventos != null:
 		for row in G.eventos.carried():
@@ -294,6 +304,9 @@ func use_selected() -> bool:
 			close()
 			G.open_agenda()
 			return true
+		if key != null and String(key["id"]) == "camara" and G.get("camara") != null and G.camara != null:
+			close()
+			return G.camara.toggle()
 		Sfx.beep(196.0, 0.08, 1, -16.0)
 		return false
 	var it = _selected_item()
@@ -595,6 +608,14 @@ func _draw_icon(kind: String, c: Vector2, r: float) -> void:
 			draw_line(c + Vector2(-15, 6), c + Vector2(-8, 2.5), Color("d99b4a"), 6.0, true)
 			draw_circle(c + Vector2(10, -6.5), 3.2, Color("ff5514"))
 			draw_arc(c + Vector2(12, -14), 4.0, PI * 0.5, PI * 1.6, 8, Color("b9b4ac"), 2.0)
+		"camara":                                 # a camcorder: its dark body, the lens to the front, the red light
+			draw_rect(Rect2(c + Vector2(-13, -8), Vector2(20, 16)), Color("2b2d33"))
+			draw_rect(Rect2(c + Vector2(-13, -8), Vector2(20, 16)), INK, false, 1.6)
+			draw_rect(Rect2(c + Vector2(7, -5), Vector2(7, 10)), Color("3e424b"))
+			draw_rect(Rect2(c + Vector2(7, -5), Vector2(7, 10)), INK, false, 1.4)
+			draw_circle(c + Vector2(14, 0), 3.6, Color("7fb0d8"))
+			draw_rect(Rect2(c + Vector2(-10, -13), Vector2(10, 5)), Color("3e424b"))
+			draw_circle(c + Vector2(-8, -3), 2.2, Color("e5372b"))
 		"bolsas":                                 # two green shopping bags, one behind the other, with their handles
 			for k in [1, -1]:
 				var o: Vector2 = c + Vector2(k * 5.5, 1.0 - k * 1.5)

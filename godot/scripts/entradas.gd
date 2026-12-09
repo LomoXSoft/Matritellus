@@ -331,6 +331,36 @@ func _mark(key: Array) -> Node3D:
 	return m
 
 ## every frame: where each arrow is and whether it shows; and if you have just stepped on one, in (or out) you go
+## Outdoors, only the places within NEAR_REACH are gone through each tick: the list made again every NEAR_EVERY s, on
+## going in or out, or on a jump (the user, 9 Dec 2026: «Todo», Optimización -- all ~40 places, twice each, every tick,
+## were 0.2 ms of a computer's tick and 0.8 of a phone's). Those left out have their arrows put away, as they would
+## have been: further than FAR, none shows. Indoors, all of them, as before.
+const NEAR_EVERY := 0.5
+const NEAR_REACH := FAR + 45.0                  # (FAR, and the way a fast car goes in NEAR_EVERY with room to spare)
+var _near: Array = []
+var _near_t := 0.0
+var _near_at := Vector2.INF
+func _places_now(dt: float, pp: Vector2, crossed: bool) -> Array:
+	if G.indoors:
+		_near_t = 0.0
+		return shops()
+	_near_t -= dt
+	if _near_t <= 0.0 or crossed or pp.distance_squared_to(_near_at) > 20.0 * 20.0:
+		_near_t = NEAR_EVERY
+		_near_at = pp
+		var keep: Array = []
+		for place in shops():
+			if pp.distance_to(spot(place, false)) < NEAR_REACH:
+				keep.append(place)
+			else:
+				for inside in [false, true]:
+					var key: Array = [place, inside]
+					if _marks.has(key):
+						(_marks[key] as Node3D).visible = false
+					_armed[key] = true
+		_near = keep
+	return _near
+
 func tick(dt: float) -> void:
 	_spin += dt
 	var pp: Vector2 = G.player.p
@@ -345,7 +375,7 @@ func tick(dt: float) -> void:
 	_shut = null
 	_shut_for_good = false
 	var by_door: bool = on_foot and not scene and not G.indoors      # (where a shut door has its word: SHUT_NEAR, on foot)
-	for place in shops():
+	for place in _places_now(dt, pp, crossed):
 		if by_door and _shut == null and _says_shut(place) and pp.distance_to(spot(place, false)) < SHUT_NEAR:
 			_shut = place
 			_shut_for_good = _shut_for_story(place)

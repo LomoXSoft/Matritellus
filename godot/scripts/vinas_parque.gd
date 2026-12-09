@@ -1617,7 +1617,7 @@ func _add_sound(z: Dictionary) -> void:
 	z["snd"] = p
 
 func _hear(dt: float) -> void:
-	var in_world: bool = _G.phase in ["play", "free", "talking", "failed", "flyover", "cutscene", "boxing", "ajedrez"] and not _G.paused and not _G.map_open
+	var in_world: bool = _G.phase in ["play", "free", "talking", "failed", "flyover", "cutscene", "boxing", "ajedrez", "perchos"] and not _G.paused and not _G.map_open
 	for z: Dictionary in plays:
 		var p: AudioStreamPlayer3D = z["snd"]
 		if p == null:

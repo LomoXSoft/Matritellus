@@ -308,7 +308,7 @@ func can_fix() -> bool:
 func fix_prompt() -> String:
 	return Loc.t("p_cavernas") % FIX_COST
 
-func fix() -> void:
+func fix(quiet := false) -> void:
 	if G.pc < FIX_COST:
 		G.hud.toast(Loc.t("t_puente_short") % [FIX_COST, G.pc], 4.0)
 		Sfx.beep(220.0, 0.2, 1, -12.0)
@@ -317,6 +317,8 @@ func fix() -> void:
 	G.stats[FIX_KEY] = true
 	G._refresh_counts()
 	restore(true)
+	if quiet:                                    # (inauguracion.gd: its scene says the rest)
+		return
 	Sfx.noise(0.5, -12.0)
 	Sfx.jingle([523, 659, 784, 1047, 1319], 0.1)
 	G.shake = 0.25

@@ -29,7 +29,7 @@ const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "ma
 	"alberto", "chiki", "vip", "henry", "luis", "alcalde", "katakumba",
 	"alcaldesa", "nino_negro", "diurno", "nocturno", "feliciano",
 	"tomasa", "edmundo", "javi", "marciano", "maxi", "manuela", "koke", "fatima", "dalia", "pili", "ezequiel", "frank", "foski", "pochi",
-	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo", "solteron", "divorciado", "vasile", "rufiano", "lucia", "estanquera", "edut", "kiko"]
+	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo", "solteron", "divorciado", "vasile", "rufiano", "lucia", "estanquera", "edut", "kiko", "felipe", "juani"]
 const DOG := "res://assets/veterinario/cocker.glb"       # Rodolfo's figure: the clinic's cocker (Pretil's model), standing on all fours
 const DOG_K := 0.34
 const THUMB := Vector2i(96, 120)        # the photo of each one on the Agenda's page
@@ -188,6 +188,9 @@ func near(p: Vector2):
 	return null
 
 func prompt() -> String:
+	var m = near(G.player.p) if G != null and G.player != null else null
+	if m != null and m.has_meta("rota") and bool(m.get_meta("rota")):
+		return Loc.t("p_gacha_rota")
 	return Loc.t("p_gacha") % PRICE if G.money >= PRICE else Loc.t("p_gacha_broke") % PRICE
 
 ## where you stand to use a machine: in front of it and a little to one side (`hand` +1 or -1: which side)
@@ -208,6 +211,10 @@ func view(m, hand := 1.0) -> Array:
 # ---------------- a euro in ----------------
 func play(m) -> void:
 	if busy() or m == null:
+		return
+	if m.has_meta("rota") and bool(m.get_meta("rota")):      # (the abandoned bus station's: autobuses.gd)
+		G.hud.toast(Loc.t("t_gacha_rota"), 3.0)
+		Sfx.beep(150.0, 0.2, 2, -14.0)
 		return
 	if G.money < PRICE:
 		G.hud.toast(Loc.t("t_gacha_broke"), 3.0)

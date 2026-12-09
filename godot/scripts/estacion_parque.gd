@@ -17,6 +17,12 @@ extends "res://scripts/obra.gd"
 ## the streets as the game lays them (each stretch a capsule of MapData.fitted_hw); the houses at its north-east
 ## corner are the map's own. One sheet of floor: every patch is cut out of the setts, none lies on another.
 ## Coordinates are the map's own (x east, z south); y = 0 the ground at A.
+##
+## Two states, as the station's (the user, 9 Dec 2026, asked whether the park goes with the abandoned station:
+## «También el parque»): abandoned, its lawns dry, weeds in the setts' joints and along the kerbs, litter, the white
+## seats stained and some broken, the bench missing slats, the board faded, the lamps dead and one knocked askew; set
+## restored with the station (estacion.gd set_restored), as it was laid first. The floor, the trees, the islet and the
+## bed are the same in both and laid once; the rest is built twice (nodes "nuevo" and "viejo"), its solids once.
 
 const A := Vector2(360.0, 468.0)
 const LIFT := 0.06
@@ -38,6 +44,15 @@ const PATH: Array = [Vector2(379.6, 462.9), Vector2(383.2, 460.6), Vector2(384.3
 	Vector2(385.2, 501.3), Vector2(386.6, 490.0), Vector2(384.0, 483.4), Vector2(380.6, 468.3)]       # (a metre past the park's east edge and into the streets: a cutter must not end on an edge of what it cuts)
 const TREES: Array = [Vector2(338.9, 472.6), Vector2(345.4, 471.2), Vector2(352.1, 470.2), Vector2(357.9, 470.8), Vector2(350.4, 461.1), Vector2(366.2, 474.6)]
 const SEATS: Array = [[Vector2(341.9, 472.2), -0.35], [Vector2(348.8, 470.7), -0.1], [Vector2(355.0, 470.3), 0.08], [Vector2(347.9, 459.0), 1.0], [Vector2(353.7, 462.4), 0.5], [Vector2(357.2, 460.2), 0.35], [Vector2(360.4, 461.6), 0.35]]
+## the perchos' run (the user, 9 Dec 2026, by Sistemas: «podremos desbloquear jugar a los perchos en el parque ...
+## cuando arreglemos la estación»; the Castilian way: a metal disc slid along tamped earth at the tángana, from the line
+## 18 m off): a straight strip of tamped earth 2.5 by 22 m across the middle of the square, between the seats and the
+## trees of the arc, clear of both by two metres; the line 2 m in from its west end, the tángana's square 18 m on
+const PERCHOS_MID := Vector2(356.0, 467.0)
+const PERCHOS_TURN := 0.2094              # (12 degrees from east, to the south)
+const PERCHOS_LONG := 22.0
+const PERCHOS_WIDE := 2.5
+const PERCHOS_THROW := 18.0
 const PEBBLE := 0xb9b4a8
 const POST := 0x8f969b
 
@@ -50,6 +65,15 @@ var floor_poly := PackedVector2Array()  # the park's ground, on the map
 var paved := 0.0                    # square metres of floor really laid, patches and all (the triangles' own area)
 var lost := 0.0                     # ...that would not be laid (a piece that would not be triangulated)
 var _caps: Array = []
+var perchos_raya := Vector2.ZERO    # where you throw from (the line's middle), on the map
+var perchos_tangana := Vector2.ZERO # where the tángana stands, 18 m on, on the map
+var perchos_ok := false             # the run can be played: only with the park restored (with the station)
+var restored := false
+var weeds := 0                      # abandoned: the tufts of weeds
+var litter := 0
+var _old := false                   # building the abandoned park
+var _into: Node3D = null            # the node of the state being built
+var _state := {}                    # "nuevo" / "viejo" -> its node
 
 func _material(key) -> Material:
 	if _mats.has(key):
@@ -78,6 +102,12 @@ func _material(key) -> Material:
 			m = W._tmat(0x55683f, "leaf", 1.0)
 		"palma":
 			m = W._tmat(0x6f9a3e, "leaf", 1.0)
+		"seca":             # dry grass, abandoned
+			m = W._tmat(0xa4925e, "leaf", 2.0)
+		"hierba":
+			m = W._tmat(0x748a44, "leaf", 1.0)
+		"batida":           # the perchos' run: tamped earth, smooth and pale
+			m = W._tmat(0xb39a74, "tierra", 2.5)
 		"foco":
 			var fm := StandardMaterial3D.new()
 			fm.albedo_color = Color(1.0, 0.98, 0.92)
@@ -98,12 +128,65 @@ func build(world) -> void:
 	_ground_plan()
 	_floors()
 	_islet()
-	_garden()
-	_trees_and_seats()
+	for i in range(TREES.size()):
+		_tree(TREES[i], 3.4 + 0.3 * (i % 3) + (1.2 if i == 4 else 0.0), 1.15 + (0.6 if i == 4 else 0.0))
 	_bed()
-	_lamps()
 	home()
 	_commit()
+	for st in ["nuevo", "viejo"]:
+		_old = st == "viejo"
+		_into = Node3D.new()
+		_into.name = st
+		add_child(_into)
+		_tools = {}
+		var keep := [seats, lamps.size(), yard.size()]
+		_garden()
+		for s in SEATS:
+			_seat(s[0], s[1])
+		_lamps()
+		_perchos_marks()
+		if _old:
+			_ruina()
+		home()
+		_commit_merged(_into)
+		_tools = {}
+		if _old:
+			seats = keep[0]
+			lamps.resize(keep[1])
+			yard.resize(keep[2])
+		_state[st] = _into
+	_old = false
+	_into = null
+	set_restored(OS.get_cmdline_user_args().has("--estacion-arreglada"))
+
+## abandoned or as it was laid first (with the station: estacion.gd set_restored calls this)
+func set_restored(on: bool) -> void:
+	restored = on
+	perchos_ok = on
+	for st in _state:
+		(_state[st] as Node3D).visible = (st == "nuevo") == on
+	for p in lamps:
+		if on and not W.lamp_spots.has(p):
+			W.lamp_spots.append(p)
+		elif not on:
+			W.lamp_spots.erase(p)
+
+## the two states share their solids: the abandoned one's are not made again
+func solid(mid: Vector3, size: Vector3, turn := 0.0) -> void:
+	if not _old:
+		super(mid, size, turn)
+
+## its words go with the state being built
+func _text(s: String, at: Vector3, px: int, hex: int, pixel := 0.004) -> Label3D:
+	var l := super(s, at, px, hex, pixel)
+	if _into != null:
+		remove_child(l)
+		_into.add_child(l)
+	return l
+
+## a number from 0 to 1 that a spot always gives (never the rng)
+static func _hash(x: float) -> float:
+	return fposmod(sin(x * 12.9898 + 78.233) * 43758.5453, 1.0)
 
 # ---------------- the frame ----------------
 func map_at(u: float, v: float) -> Vector2:
@@ -318,7 +401,7 @@ func _floors() -> void:
 		pits.append(_circle(t, 0.85))
 	# One sheet: the small patches first, each later one less all those before it (cut with the whole shapes, never
 	# with what of them was laid); the setts are what is left.
-	var patches: Array = [[PEBBLE, pits], ["rojo", reds], ["losa", [_circle(ROUND, 2.1, 20)]], ["mantillo", [_palm_bed()]], ["cesped", [_poly(LAWNS[0]), _poly(LAWNS[1])]],
+	var patches: Array = [["batida", [_perchos_strip()]], [PEBBLE, pits], ["rojo", reds], ["losa", [_circle(ROUND, 2.1, 20)]], ["mantillo", [_palm_bed()]], ["cesped", [_poly(LAWNS[0]), _poly(LAWNS[1])]],
 		["losa", [_poly(WHITE_ISLE)]], ["albero", [_poly(EARTH)]], ["mantillo", [_poly(BED)]], ["albero", [_poly(PATH)]], ["asfalto", [zone]]]
 	var taken: Array = []
 	for patch in patches:
@@ -348,6 +431,12 @@ func _floors() -> void:
 	for ring in [BED, EARTH, WHITE_ISLE]:
 		for i in range(ring.size()):
 			_kerb(ring[i], ring[(i + 1) % ring.size()], 0.07)
+	var run := _perchos_strip()                     # the perchos' run edged with a thin kerb
+	for i in range(run.size()):
+		_kerb(run[i], run[(i + 1) % run.size()], 0.05)
+	var d := Vector2(cos(PERCHOS_TURN), sin(PERCHOS_TURN))
+	perchos_raya = PERCHOS_MID - d * (PERCHOS_THROW / 2.0)
+	perchos_tangana = PERCHOS_MID + d * (PERCHOS_THROW / 2.0)
 	# the bays' lines, square to the arc
 	var total := 0.0
 	for i in range(ARC.size() - 1):
@@ -363,6 +452,30 @@ func _floors() -> void:
 			_lay_map(piece, LIFT + 0.012, 0xf2f0ea)
 		if k < n:
 			bays += 1
+
+## the perchos' run on the map
+func _perchos_strip() -> PackedVector2Array:
+	var d := Vector2(cos(PERCHOS_TURN), sin(PERCHOS_TURN))
+	var n := Vector2(-d.y, d.x) * (PERCHOS_WIDE / 2.0)
+	var h := d * (PERCHOS_LONG / 2.0)
+	return _poly([PERCHOS_MID - h - n, PERCHOS_MID + h - n, PERCHOS_MID + h + n, PERCHOS_MID - h + n])
+
+## its line, painted across it, and the tángana's little square (in each state: faded while abandoned)
+func _perchos_marks() -> void:
+	var d := Vector2(cos(PERCHOS_TURN), sin(PERCHOS_TURN))
+	var n := Vector2(-d.y, d.x)
+	var paint := 0xc9c3b4 if _old else 0xf2f0ea
+	var half := PERCHOS_WIDE / 2.0 - 0.1
+	var line := _poly([perchos_raya - d * 0.04 - n * half, perchos_raya + d * 0.04 - n * half, perchos_raya + d * 0.04 + n * half, perchos_raya - d * 0.04 + n * half])
+	for piece: PackedVector2Array in _and([line], floor_poly):
+		_lay_map(piece, LIFT + 0.012, paint)
+	for k in range(4):                              # (the square's four sides, 30 cm across)
+		var a: Vector2 = perchos_tangana + (d * 0.15 + n * 0.15).rotated(PI / 2.0 * k)
+		var b: Vector2 = perchos_tangana + (d * 0.15 + n * 0.15).rotated(PI / 2.0 * (k + 1))
+		var nn := (b - a).orthogonal().normalized() * 0.02
+		var side := _poly([a - nn, b - nn, b + nn, a + nn])
+		for piece: PackedVector2Array in _and([side], floor_poly):
+			_lay_map(piece, LIFT + 0.012 + 0.0035 * (k % 2), paint)
 
 ## a spot `s` metres along the arc, and the way out of the park there (to the loop)
 func _along(s: float) -> Array:
@@ -439,8 +552,15 @@ func _lying(p: Vector2, turn: float, long: float, wide: float, y0: float, h: flo
 	box(0.0, y0, -wide / 2.0, long, h, wide, key)
 	home()
 
-func _seat(p: Vector2, turn: float) -> void:        # a white concrete seat
-	_lying(p, turn, 2.0, 0.5, -0.1, 0.55, "blanco")
+func _seat(p: Vector2, turn: float) -> void:        # a white concrete seat (abandoned: stained, one in three broken in two)
+	if not _old:
+		_lying(p, turn, 2.0, 0.5, -0.1, 0.55, "blanco")
+	elif seats % 3 == 1:
+		var d := Vector2(cos(turn), sin(turn))
+		_lying(p - d * 0.52, turn, 0.96, 0.5, -0.1, 0.55, 0xa9a598)
+		_lying(p + d * 0.6, turn + 0.22, 0.8, 0.48, -0.1, 0.36, 0x9d998c)       # (the other half, cracked off and sunk)
+	else:
+		_lying(p, turn, 2.0, 0.5, -0.1, 0.55, 0xb0ac9f)
 	solid(_v3(p, 0.25), Vector3(2.0, 0.6, 0.5), -turn)
 	_mark(p)
 	seats += 1
@@ -455,6 +575,8 @@ func _garden() -> void:
 	var b := Vector2(335.7, 464.0)
 	var turn := 1.33
 	for i in range(4):
+		if _old and (i == 1 or i == 2):             # (abandoned: two slats gone)
+			continue
 		_lying(b + Vector2(0.11 * i - 0.17, 0.0).rotated(turn - PI / 2.0), turn, 1.7, 0.08, 0.42, 0.03, 0x3d3f42)
 	_lying(b + Vector2(-0.26, 0.0).rotated(turn - PI / 2.0), turn, 1.7, 0.035, 0.5, 0.36, 0x3d3f42)
 	for s in [-0.7, 0.7]:
@@ -476,12 +598,13 @@ func _garden() -> void:
 	var d := Vector2(cos(bt), sin(bt))
 	var a := to_uv(p) - d * 0.75
 	face(a, a + d * 1.5, _g(p))
-	box(0.0, 0.5, -0.03, 1.5, 1.5, 0.06, 0x1f5fae)
-	box(0.12, 0.72, 0.02, 1.26, 0.9, 0.025, 0xe9edf0)
-	box(0.12, 0.72, -0.045, 1.26, 0.9, 0.025, 0xe9edf0)
+	var blue := 0x5a7391 if _old else 0x1f5fae      # (abandoned: faded, its panels gone grey)
+	box(0.0, 0.5, -0.03, 1.5, 1.5, 0.06, blue)
+	box(0.12, 0.72, 0.02, 1.26, 0.9, 0.025, 0xb4b2aa if _old else 0xe9edf0)
+	box(0.12, 0.72, -0.045, 1.26, 0.9, 0.025, 0xb4b2aa if _old else 0xe9edf0)
 	for x in [0.06, 1.38]:
-		box(x, -0.2, -0.045, 0.06, 0.7, 0.09, 0x1f5fae)
-	var title := _text("MADRIDEJOS", Vector3(0.75, 1.78, 0.04), 44, 0xffffff, 0.003)
+		box(x, -0.2, -0.045, 0.06, 0.7, 0.09, blue)
+	var title := _text("MADRIDEJOS", Vector3(0.75, 1.78, 0.04), 44, 0xd8d6cf if _old else 0xffffff, 0.003)
 	title.double_sided = false
 	home()
 	solid(_v3(p, 1.0), Vector3(1.5, 2.0, 0.14), -bt)
@@ -527,14 +650,75 @@ func _bed() -> void:
 
 func _lamp(p: Vector2, tall: float) -> void:
 	var o := _v3(p)
+	if _old:                            # abandoned: dead, rusty; the one by the board knocked askew, its head gone
+		if p.distance_to(Vector2(346.4, 457.6)) < 0.5:
+			var top := o + Vector3(0.55, tall * 0.95, 0.3)
+			bar(o - Vector3(0, 0.2, 0), top, 0.12, 0.12, 0x6a5e54)
+		else:
+			drum(o - Vector3(0, 0.2, 0), 0.075, 0.05, tall + 0.2, 0x6a5e54, 8)
+			drum(o + Vector3(0, tall, 0), 0.34, 0.34, 0.07, 0x5d6266, 12)
+			drum(o + Vector3(0, tall - 0.012, 0), 0.25, 0.25, 0.012, 0x2a2b2c, 12)
+		_mark(p)
+		return
 	drum(o - Vector3(0, 0.2, 0), 0.075, 0.05, tall + 0.2, POST, 8)
 	drum(o + Vector3(0, tall, 0), 0.34, 0.34, 0.07, 0x7d848a, 12)
 	drum(o + Vector3(0, tall - 0.012, 0), 0.25, 0.25, 0.012, "foco", 12)
 	solid(o + Vector3(0, 1.2, 0), Vector3(0.2, 2.4, 0.2))
 	_mark(p)
 	var w: Vector3 = transform * (o + Vector3(0, tall - 0.4, 0))
-	W.lamp_spots.append(w)
-	lamps.append(w)
+	lamps.append(w)                     # (lit only restored: set_restored puts them in W.lamp_spots)
+
+## Abandoned: the lawns dried, weeds in the setts' joints and along the kerbs, litter round the seats
+func _ruina() -> void:
+	for lawn in LAWNS:
+		for p: PackedVector2Array in _and([floor_poly], _poly(lawn)):
+			_lay_map(p, LIFT + 0.01, "seca")
+	var box_r := Rect2(320.0, 440.0, 72.0, 64.0)
+	var spots: Array = []
+	for k in range(170):
+		spots.append(box_r.position + Vector2(_hash(k * 1.37) * box_r.size.x, _hash(k * 2.91 + 0.5) * box_r.size.y))
+	for ring in [BED, EARTH, WHITE_ISLE]:           # along the kerbs of the beds
+		for i in range(ring.size()):
+			var a: Vector2 = ring[i]
+			var b: Vector2 = ring[(i + 1) % ring.size()]
+			var n := int(a.distance_to(b) / 2.2)
+			for j in range(n):
+				spots.append(a.lerp(b, (j + _hash(a.x + j)) / maxf(1.0, n)) + (b - a).orthogonal().normalized() * 0.18)
+	for p: Vector2 in spots:
+		if not Geometry2D.is_point_in_polygon(p, floor_poly) or Geometry2D.is_point_in_polygon(p, _poly(PATH)):
+			continue
+		var clear := true
+		for t: Vector2 in TREES:
+			if p.distance_to(t) < 0.9:
+				clear = false
+		for s in SEATS:
+			if p.distance_to(s[0]) < 1.2:
+				clear = false
+		if p.distance_to(ROUND) < 2.2 or not clear:
+			continue
+		var hh := _hash(p.x * 7.1 + p.y * 3.3)
+		var o := _v3(p)
+		ball(o + Vector3(0, 0.03, 0), 0.12 + 0.18 * hh, "seca" if hh > 0.55 else "hierba", 0.5, 7, 4)
+		if hh > 0.5:
+			for s in range(3):
+				var a := TAU * s / 3.0 + hh * 5.0
+				bar(o, o + Vector3(cos(a) * 0.14, 0.3 + 0.3 * hh, sin(a) * 0.14), 0.012, 0.012, "seca")
+		weeds += 1
+	for k in range(18):                 # cans, bottles and papers by the seats and the trees
+		var near: Vector2 = (SEATS[k % SEATS.size()][0] as Vector2) if k % 2 == 0 else (TREES[k % TREES.size()] as Vector2)
+		var p: Vector2 = near + Vector2(1.0 + 0.8 * _hash(k * 3.1), 0.0).rotated(_hash(k * 5.3) * TAU)
+		if not Geometry2D.is_point_in_polygon(p, floor_poly):
+			continue
+		var o := _v3(p)
+		match k % 3:
+			0:
+				bar(o + Vector3(-0.06, 0.033, 0), o + Vector3(0.06, 0.033, 0.02), 0.066, 0.066, [0xb02a22, 0xc8ccd0, 0x2a5a9a][(k / 3) % 3])
+			1:
+				bar(o + Vector3(0, 0.04, 0), o + Vector3(0.22, 0.035, 0.08), 0.075, 0.075, 0x3a5a2a)
+			_:
+				box(o.x, o.y + 0.004, o.z, 0.22, 0.006, 0.3, 0xe8e4d8)
+		litter += 1
+
 
 func _lamps() -> void:
 	var total := 0.0

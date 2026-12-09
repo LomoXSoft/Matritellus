@@ -18,7 +18,10 @@ var lite: bool = OS.has_feature("lite") or OS.get_cmdline_user_args().has("--lit
 ## pixels tall whatever the screen. Muy baja is told by its far neighbours ("gente" 0). --movil-ligero: on a computer.
 var lean_flag: bool = OS.get_cmdline_user_args().has("--movil-ligero")
 const LEAN_TALL := 540.0
+var lean_force := -1                             # (a self-test's say: 0 never, 1 always; -1 as above)
 func lean() -> bool:
+	if lean_force >= 0:
+		return lean_force == 1
 	return lite or ((OS.has_feature("mobile") or lean_flag) and int(data.get("gente", 1)) == 0)
 ## The set a phone starts in (the same day): Muy baja or Baja -- none higher, as before -- from its graphics chip's
 ## name and its memory. 6 GB or less goes in Muy baja whatever its chip: the game took 3.1-3.3 GB on the user's 7.5 GB
@@ -40,7 +43,14 @@ static func phone_tier(gpu: String, ram_gb: float) -> int:
 
 static func phone_ram_gb() -> float:
 	var p = OS.get_memory_info().get("physical", -1)
-	return float(p) / 1073741824.0 if int(p) > 0 else -1.0
+	if int(p) > 0:
+		return float(p) / 1073741824.0
+	var f := FileAccess.open("/proc/meminfo", FileAccess.READ)      # (Android: Godot gives -1 there; its first line, MemTotal, in kB)
+	if f != null:
+		var line := f.get_buffer(256).get_string_from_utf8().get_slice("\n", 0)      # (read by bytes: a file of /proc has no length, and get_line stops at once)
+		if line.begins_with("MemTotal:"):
+			return float(line.trim_prefix("MemTotal:").strip_edges().get_slice(" ", 0)) / 1048576.0
+	return -1.0
 ## a new install: no settings saved yet (the game asks for its language first, before it looks for a newer version:
 ## the user, 1 Dec 2026). The self-test pretends one with --idioma.
 var fresh := false
@@ -63,7 +73,7 @@ var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8
 	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1,
 	"dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "filtro": 0, "dev": false,
 	"r9_camera": false, "r9_fx": false, "r9_rumble": true,
-	"bright": 6, "warm": "", "fisica": 0, "medidor": false, "gente": 1, "luz": 2, "aviso_lento": false, "movil_v": 0}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
+	"temblor": true, "bright": 6, "warm": "", "fisica": 0, "medidor": false, "gente": 1, "luz": 2, "aviso_lento": false, "movil_v": 0}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
 
 ## The graphics options (game.gd, apply_graphics, does what they say). The defaults are the game as it always was.
 ##   window     0 in a window · 1 full screen (borderless) · 2 full screen, exclusive
@@ -114,6 +124,15 @@ const PRESETS := [
 ]
 
 const LOW := 1                                  # (where Low and High are in PRESETS)
+## A phone's sets (the user, 9 Dec 2026: «Todo», to Optimización's proposals): Muy baja, Baja and Media -- Media and
+## Alta measured on the user's RMX5051 at 12-13 fps driving, the same both (its renderer has no SSAO, and their long
+## shadows and smoothing are what a phone cannot pay). Its Media: Baja's short shadows (40 m, one split, game.gd), no
+## smoothing nor glow, and the rest of a computer's Media: sharper textures, things drawn further, the 3D whole, all
+## the smoke and rain, the traffic as it is. --presets-movil: a phone's sets on a computer.
+const PHONE_MEDIA := {"shadows": 1, "textures": 2, "draw": 1, "fx": 2, "aa": 0, "ssao": false, "glow": false, "scale": 4, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 1}
+var phone_flag: bool = OS.get_cmdline_user_args().has("--presets-movil")
+func presets() -> Array:
+	return [PRESETS[0], PRESETS[1], PHONE_MEDIA] if OS.has_feature("mobile") or phone_flag else PRESETS
 const HIGH := 3
 
 ## the ways of scaling the 3D up there are here (FSR 1 and 2 are Forward+ only: a phone's renderer has bilinear alone)
@@ -122,10 +141,11 @@ func upscalers() -> int:
 
 ## which of the ready-made sets the options now are (-1: none of them, set by hand)
 func preset() -> int:
-	for k in range(PRESETS.size()):
+	var ps := presets()
+	for k in range(ps.size()):
 		var same := true
 		for key in GRAPHICS:
-			if data[key] != PRESETS[k][key]:
+			if data[key] != ps[k][key]:
 				same = false
 		if same:
 			return k
@@ -134,9 +154,11 @@ func preset() -> int:
 ## on to the next (or previous) ready-made set
 func step_preset(by: int) -> void:
 	var now := preset()
-	var k: int = (now + by + PRESETS.size()) % PRESETS.size() if now >= 0 else (HIGH if by > 0 else HIGH - 1)
+	var ps := presets()
+	var top: int = mini(HIGH, ps.size() - 1)
+	var k: int = (now + by + ps.size()) % ps.size() if now >= 0 else (top if by > 0 else top - 1)
 	for key in GRAPHICS:
-		data[key] = PRESETS[k][key]
+		data[key] = ps[k][key]
 	apply()
 	save()
 
@@ -187,8 +209,8 @@ func _ready() -> void:
 	for p in Sfx.get_children():
 		if p is AudioStreamPlayer:
 			p.bus = "SFX"
-	if OS.has_feature("mobile"):
-		phone_pick = phone_tier(RenderingServer.get_video_adapter_name(), phone_ram_gb())
+	if OS.has_feature("mobile"):              # every phone starts in Muy baja (the user, 9 Dec 2026: «Sí, todos»: on their mid-high
+		phone_pick = 0                           # RMX5051 it gave 40-47 fps; Baja 20 driving, a phone's Media 13.5; phone_tier is unused)
 	if OS.has_feature("mobile") and (testing or not FileAccess.file_exists(path)):      # a phone, the first time: Low (the game asks a lot of one as it is)
 		# (and the self-test on a phone too, since 1 Dec 2026: High's first frames hung a mid-range phone's graphics card)
 		for key in GRAPHICS:
@@ -196,7 +218,7 @@ func _ready() -> void:
 		data["window"] = 1
 		if not testing:
 			data["fps"] = 1                      # (30 frames at most: steadier, and a phone that heats less slows less)
-			data["movil_v"] = 1
+			data["movil_v"] = 2
 	if OS.has_feature("mobile"):                 # (and 30 ticks a second, also where the settings were saved before there was the choice)
 		data["fisica"] = 1
 	for arg in OS.get_cmdline_user_args():      # (--fisica=N, --pasos=N: the ticks a second and most in a frame, to measure what a phone keeps up with)
@@ -227,6 +249,17 @@ func _ready() -> void:
 		if int(data["fps"]) == 0:
 			data["fps"] = 1
 		data["movil_v"] = 1
+		moved = true
+	if OS.has_feature("mobile") and not testing and int(data.get("movil_v", 0)) < 2:      # (9 Dec 2026: a phone in a
+		for k in range(2, PRESETS.size()):       # computer's Media, Alta or Ultra goes to a phone's Media)
+			var same := true
+			for key in GRAPHICS:
+				if data[key] != PRESETS[k][key]:
+					same = false
+			if same:
+				for key in GRAPHICS:
+					data[key] = PHONE_MEDIA[key]
+		data["movil_v"] = 2
 		moved = true
 	if not testing and (first_and_safe(FileAccess.file_exists(BOOT_MARK), fresh) or moved):
 		save()

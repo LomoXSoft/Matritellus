@@ -479,9 +479,8 @@ func _keeper_calling(id: String, n):
 ## Spoken to while standing at an event in full swing, whoever has a name and a line of their own about it (Loc
 ## "<their id>_<the event's ID>": one dialogue) says it, the first time and every other time after, so that their own
 ## talk goes on (game.gd _chat: the rounds' people, the shopkeepers out of their hours, whoever's spot is there, and
-## Foski among the guests). Not NO_LINE: theirs is guest_talk() (Dolores, Feliciano, Vasile), word_of() (Eduț), or
-## nothing (El Pochi: his talks are the user's own).
-const NO_LINE := ["pochi", "dolores", "feliciano", "vasile", "edut"]
+## Foski and El Pochi among the guests). Not NO_LINE: theirs is guest_talk() (Dolores, Feliciano, Vasile) or word_of() (Eduț).
+const NO_LINE := ["dolores", "feliciano", "vasile", "edut"]
 var _lines_said := {}               # id -> how many talks at an event
 
 func line_of(n) -> Array:

@@ -500,9 +500,10 @@ func set_look(o: Dictionary) -> void:
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	match hat:
 		"beret":
-			var brt := _add("ball", 0x26262b, Vector3(0.04, 1.79, -0.01), Vector3(0.50, 0.145, 0.50))
+			var brt_c: int = hatc if bool(o.get("harina", false)) else 0x26262b      # (harina: all of him white with flour, the Juani's Tío Gerardo)
+			var brt := _add("ball", brt_c, Vector3(0.04, 1.79, -0.01), Vector3(0.50, 0.145, 0.50))
 			brt.rotation.z = -0.10
-			_add("ball", 0x26262b, Vector3(0.055, 1.935, -0.01), Vector3.ONE * 0.048)
+			_add("ball", brt_c, Vector3(0.055, 1.935, -0.01), Vector3.ONE * 0.048)
 		"bun":
 			_add("ball", hair_c, Vector3(0, 1.93, -0.12), Vector3.ONE * 0.2)
 		"tricorn":
@@ -875,8 +876,9 @@ func _clothes(top: int, shirt: int, skin: int) -> void:
 				_dot(0xe6b422, sx * 0.44, 0.8, 0.028)
 		6:      # shirt and braces
 			collar.call(_mix(shirt, 0xffffff, 0.45))
-			_band(0x3a3a40, 0.36, 0.22, 0.012)
-			var brace := 0x2a3b5c if sc.r > 0.6 and sc.g < 0.48 else 0xb23a3a
+			var floured: bool = bool(look.get("harina", false))
+			_band(0xdedad2 if floured else 0x3a3a40, 0.36, 0.22, 0.012)
+			var brace := 0xe6e3dc if floured else (0x2a3b5c if sc.r > 0.6 and sc.g < 0.48 else 0xb23a3a)
 			for sx in [-1.0, 1.0]:
 				_strip(brace, sx * 0.4, 0.46, 0.985, 0.055)
 				_strip(brace, PI + sx * 0.4, 0.46, 0.985, 0.055)

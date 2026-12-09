@@ -25,7 +25,7 @@ const STEP_NEWS := {"deliver": "aceite", "wake": "velatorio", "josefa_back": "mo
 ## (and not only missions: what you do with the dogs, perros.gd _count; those have one text for everyone,
 ## chisme_<id>, the user's, 25 Nov 2026)
 const NEWS := ["aceite", "velatorio", "movil", "firmas", "puente", "menu", "pintadas", "recress", "sabotaje", "ajedrez",
-	"perros_atropello", "perros_caricias"]
+	"perros_atropello", "perros_caricias", "arreglo_toros", "arreglo_estacion", "arreglo_cavernas", "juani"]
 
 var G
 

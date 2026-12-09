@@ -78,11 +78,24 @@ static var fx := 1.0
 const LOD_NEAR := 0.7
 static var detail := 1.0
 
+## The middling pieces, 4 to 40 m and under 12 m tall -- a house's own walls and roof, a car, a shed, a sign -- drawn to
+## 500 m (times the draw distance option), where before they were drawn as far as the camera sees (the user, 9 Dec 2026:
+## «aplicar los dos remedios a todas las versiones», Optimización's guion/estudio_recursos.md: looking down a long street,
+## half the draws gone). Not what is bigger (the ground, the roads, the merged blocks: measured from their middle, they
+## would go while you stand on them) nor taller (towers, the windmill, the silo, the bull: seen from afar on purpose).
+const MID_BIG := 40.0
+const MID_TALL := 12.0
+const MID_FAR := 500.0
+static var mid_on: bool = not OS.get_cmdline_user_args().has("--sin-medias")      # (--sin-medias: as before, to compare)
+
 static func _range(n: GeometryInstance3D, far: float) -> void:
 	n.set_meta("far0", far)
 	var k: float = detail if far <= 110.0 else 1.0
 	n.visibility_range_end = far * draw * k if draw > 0.0 else 0.0
 	n.visibility_range_end_margin = 4.0
+	if far >= MID_FAR:                           # (the middling pieces fade out over their last 40 m)
+		n.visibility_range_end_margin = 40.0
+		n.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 static func _puffs(p: CPUParticles3D) -> void:
 	if not p.has_meta("amount0"):
@@ -128,6 +141,8 @@ static func thin(root: Node, scale := Vector3.ONE) -> int:
 			far = 110.0
 		elif longest < 4.0:
 			far = 220.0
+		elif longest < MID_BIG and size.y < MID_TALL and mid_on:
+			far = MID_FAR
 		if far > 0.0:
 			_range(mi, far)
 			done += 1

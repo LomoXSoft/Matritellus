@@ -84,6 +84,9 @@ const AnunciosS = preload("res://scripts/anuncios.gd")
 const FondoCasaS = preload("res://scripts/fondo_casa.gd")
 const TrabajosS = preload("res://scripts/trabajos.gd")
 const GasolinaS = preload("res://scripts/gasolina.gd")
+const AutobusesS = preload("res://scripts/autobuses.gd")
+const PerchosS = preload("res://scripts/perchos.gd")
+const InaugS = preload("res://scripts/inauguracion.gd")
 const JaviS = preload("res://scripts/javi.gd")
 const MaxiS = preload("res://scripts/maxi.gd")
 const LuciaS = preload("res://scripts/lucia.gd")
@@ -98,6 +101,9 @@ const TiendasRopaS = preload("res://scripts/tiendas_ropa.gd")
 const KokeS = preload("res://scripts/koke.gd")
 const XandroS = preload("res://scripts/xandro.gd")
 const EcoS = preload("res://scripts/eco.gd")
+const PlataformaS = preload("res://scripts/plataforma.gd")
+const JuaniS = preload("res://scripts/juani.gd")
+const CamaraS = preload("res://scripts/camara.gd")
 const CacasS = preload("res://scripts/cacas.gd")
 const ApuestasS = preload("res://scripts/apuestas.gd")
 const TenisS = preload("res://scripts/tenis.gd")
@@ -465,6 +471,9 @@ var tiendas_ropa                # the clothes and accessories shops: shut to you
 var koke                        # Koke el Kokas: his call after the Vizum, his fleet on the fairground, the taxi run (koke.gd)
 var xandro                      # Xandro: street races from Talleres Xandro, unlocked after Koke (xandro.gd)
 var eco                         # El Ecoletas, under the town hall's arches after Xandro's first race: the masks (eco.gd)
+var plataforma                  # «La Estación No Se Cierra», Alberto's after El Ecoletas: the station's works (plataforma.gd)
+var juani                       # Juani La Apariciones and the apparition of the cemetery, after the station (juani.gd)
+var camara                      # the Juani's video camera, a key item: through your own eyes with «REC» (camara.gd)
 var cacas                       # the dog muck he has you pick up afterwards (cacas.gd)
 var apuestas                    # Julianito El Cuartos at the campo nuevo and his bets on the football, after Koke's call (apuestas.gd, futbol.gd)
 var tenis                       # Solterón and Futuro Divorciado playing tennis on a court of the campo nuevo (tenis.gd)
@@ -481,6 +490,9 @@ var taquilla                    # the ticket seller at the bus station's window,
 var javi                        # Javi of the Asador de pollos: his roast-chicken orders on Tuesdays and Sundays (javi.gd)
 var trabajos                    # paid work, over and over: El de las faenas on the square, and Henry's orders (trabajos.gd)
 var gasolina                    # the fuel tank and filling it at the pumps (gasolina.gd)
+var autobuses                   # the restored bus station's buses, and its broken gumball machine until then (autobuses.gd)
+var inaug                       # the places restored with P.C.: works sign, held button, their opening with the mayor (inauguracion.gd)
+var perchos                     # Felipe El Perchos and the perchos of the station's park: the phase "perchos" (perchos.gd)
 var fondo_casa                  # the house you inherit, a "de fondo" line: the tax debt, the cash machine, Edmundo Monedero (fondo_casa.gd)
 var fumar                       # a pitillo: six hours up in smoke, looking at the sky (fumar.gd)
 # Driving camera modes: 0 = third person, 1 = first person (driver POV), 2 = GTA cinematic
@@ -2517,6 +2529,15 @@ func _setup_places_and_actors() -> void:
 	gasolina = GasolinaS.new()
 	gasolina.setup(self)
 	add_child(gasolina)
+	autobuses = AutobusesS.new()
+	autobuses.setup(self)
+	add_child(autobuses)
+	perchos = PerchosS.new()
+	perchos.setup(self)
+	add_child(perchos)
+	inaug = InaugS.new()
+	inaug.setup(self)
+	add_child(inaug)
 	await _boot_breath()
 	javi = JaviS.new()
 	javi.setup(self)
@@ -2590,6 +2611,12 @@ func _setup_places_and_actors() -> void:
 	await _boot_breath()
 	eco = EcoS.new()
 	eco.setup(self)
+	plataforma = PlataformaS.new()
+	plataforma.setup(self)
+	camara = CamaraS.new()
+	camara.setup(self)
+	juani = JuaniS.new()
+	juani.setup(self)
 	await _boot_breath()
 	cacas = CacasS.new()
 	cacas.setup(self)
@@ -2908,6 +2935,8 @@ func _menu_page(id: String) -> Dictionary:
 				"left": _set_lang.bind(Loc.LANGS[(li - 1 + nl) % nl]), "right": _set_lang.bind(Loc.LANGS[(li + 1) % nl])})
 			items.append({"text": Loc.t("s_fov"), "value": "%d°" % int(d["fov"]),
 				"left": Settings.nudge.bind("fov", -5, Settings.FOV[0], Settings.FOV[1]), "right": Settings.nudge.bind("fov", 5, Settings.FOV[0], Settings.FOV[1])})
+			items.append({"text": Loc.t("s_temblor"), "value": Loc.t("s_yes") if d.get("temblor", true) else Loc.t("s_no"),
+				"left": Settings.toggle.bind("temblor"), "right": Settings.toggle.bind("temblor")})      # (the video camera's hand: camara.gd)
 			items.append({"text": Loc.t("s_controls"), "do": _goto.bind("controls")})
 			items.append({"text": Loc.t("s_dev"), "value": Loc.t("s_yes") if d.get("dev", false) else Loc.t("s_no"),
 				"left": Settings.toggle.bind("dev"), "right": Settings.toggle.bind("dev")})
@@ -3555,6 +3584,11 @@ func _guide_target():
 			guide_door = pset != "" and pset != coop_mgr.my_set_id()
 			return cp
 		track_pick = "auto"
+	if track_pick.begins_with("arreglo:") and inaug != null:      # (a place to restore with P.C., picked on the big map)
+		var aid := track_pick.substr(8)
+		if inaug.on_offer(aid):
+			return inaug.spot(aid)
+		track_pick = "auto"
 	if track_pick == "casa":                      # (La herencia de la Eufrasia: the nearest cash machine, as you go)
 		var atm = fondo_casa.nearest_atm(player.p if in_car == null else in_car.p) if fondo_casa != null and fondo_casa.trackable() else null
 		if atm != null:
@@ -3596,6 +3630,8 @@ func _map_missions() -> Array:
 		var atm = fondo_casa.nearest_atm(player.p if in_car == null else in_car.p)
 		if atm != null:
 			out.append({"id": "casa", "label": Loc.t("casa_title"), "p": _reach(atm)})
+	if inaug != null:                            # (the places waiting for their works, once the P.C. mean something: inauguracion.gd)
+		out.append_array(inaug.map_rows())
 	if map_pin != null:
 		out.append({"id": "pin", "label": Loc.t("map_pin"), "p": map_pin})
 	if coop and coop_mgr != null:
@@ -4088,7 +4124,7 @@ func _dev_jump(first: int) -> void:
 const DEV_OTHERS := [
 	["dev_sec_side", [["menu", "josefa_menu_title"], ["luis", "luis_title"], ["jueves", "ham_title"], ["chiki", "chiki_title"],
 		["recress", "rec_title"], ["ajedrez", "aj_title"], ["tomasa", "tomasa_title"], ["pili", "pili_title"], ["javi", "reg_javi"], ["bragas", "bragas_title"], ["recao", "recao_title"]]],
-	["dev_sec_after", [["vizum", "reg_vizum"], ["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
+	["dev_sec_after", [["vizum", "reg_vizum"], ["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["estacion", "est_title"], ["juani", "ju_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
 	["dev_sec_bg", [["casa", "casa_title"], ["obras", "dev_obras"], ["azafran", "log_saffron_title"], ["cacas", "reg_cacas"]]],      # (every entry of the register has its jump: data/misiones.json "dev", tools/misiones.py checks it)
 	["dev_sec_jobs", [["faenas", "n_faenas"], ["pedido", "faena_title_pedido"]]],
 ]
@@ -4109,7 +4145,9 @@ func givers(free_hands: bool) -> Array:
 
 ## the stats of the story after the bridge (Koke, Xandro, El Ecoletas), cleared before a jump into it
 const DEV_AFTER_KEYS := ["koke", "koke_ok", "koke_done_h", "koke_dia", "xandro_intro", "xandro_called", "xandro_paid", "xandro_won", "xandro_dia",
-	"eco_seen", "eco_called", "eco_met", "eco_on", "eco_masks", "eco_done", "cuartos"]
+	"eco_seen", "eco_called", "eco_met", "eco_on", "eco_masks", "eco_done", "cuartos",
+	"est_seen", "est_called", "est_met", "est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung", "est_listo", "est_open_h",
+	"est_done", "est_done_h", "est_koke", "ju_seen", "ju_met", "ju_cree", "ju_on", "camara", "ju_done", "ju_done_h", "ju_vistas"]
 
 ## Straight to a mission off the story: the story done (free roam after the bridge), whatever that mission needs
 ## opened and not yet done, the time it wants, and you beside whoever gives it. Saved as it is, like a jump in the story.
@@ -4218,7 +4256,7 @@ func _dev_side(id: String) -> void:
 			stats["koke_done_h"] = llamadas.now() - 5.0
 			stats["eco_seen"] = llamadas.now() - 3.0
 			unlocked["kokas"] = maxi(1, int(unlocked.get("kokas", 0)))
-		"koke", "xandro", "eco", "cuartos":     # (after the bridge, one after the other: Josefa's Vizum, Koke's call, his taxi, Xandro's race, the Ecoletas)
+		"koke", "xandro", "eco", "cuartos", "estacion", "juani":     # (after the bridge, one after the other: Josefa's Vizum, Koke's call, his taxi, Xandro's race, the Ecoletas)
 			for k in DEV_AFTER_KEYS:
 				stats.erase(k)
 			stats["menu_done"] = true
@@ -4243,6 +4281,28 @@ func _dev_side(id: String) -> void:
 				folk.meet("ecoletas")
 				who = "ecoletas"
 				hour = 11.0
+			if id == "estacion" or id == "juani":            # (El Ecoletas's masks done, Alberto's call heard: he waits at the station's door; plataforma.gd)
+				stats["xandro_intro"] = true
+				stats["xandro_won"] = true
+				stats["eco_seen"] = llamadas.now() - 30.0
+				stats["eco_called"] = true
+				stats["eco_met"] = true
+				stats["eco_done"] = true
+				stats["bolsas"] = true
+				stats.erase("estacion")
+				stats["est_seen"] = llamadas.now() - 3.0
+				stats["est_called"] = true
+				folk.meet("ecoletas")
+				folk.meet("alberto")
+				who = "alberto"
+				hour = 11.0
+			if id == "juani":                                # (the station opened and Alberto's thanks heard: the Juani at the cemetery, at night; juani.gd)
+				for k in ["est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung", "est_listo", "est_done", "est_koke"]:
+					stats[k] = true
+				stats["est_done_h"] = llamadas.now() - 10.0
+				stats["ju_seen"] = llamadas.now() - 6.0
+				who = "juani"
+				hour = 22.5
 			if id == "cuartos":                              # (Koke's word of him heard: the bets open, a match at noon)
 				unlocked["apuestas"] = maxi(1, int(unlocked.get("apuestas", 0)))
 				folk.meet("cuartos")
@@ -4272,6 +4332,12 @@ func _dev_side(id: String) -> void:
 		spot = entradas.spot(world.asador.dentro, false)
 		if javi != null:
 			javi.tick(1.0)                           # (in behind his counter now, not at his next half-second)
+	elif id == "juani" and juani != null and juani.n != null:      # (the Juani among the graves: you a step from her)
+		spot = juani.n.p + Vector2(1.4, 0.0)
+	elif id == "estacion" and plataforma != null and plataforma.alberto() != null:      # (Alberto at the station's boarded door: you before him)
+		plataforma._put_alberto(true)
+		var at_a: Array = plataforma.meet_spot()
+		spot = (at_a[0] as Vector2) + Vector2(sin(at_a[1]), cos(at_a[1])) * 1.6
 	elif id == "azafran" or id == "cacas":
 		var near = _dev_nearest(id)
 		if near != null:
@@ -5085,6 +5151,10 @@ func _end_cutscene() -> void:
 		xandro.restore()
 	if eco != null:
 		eco.restore()
+	if plataforma != null:
+		plataforma.restore()
+	if juani != null:
+		juani.restore()
 		cacas.day = -1                           # (laid again for the game loaded)
 	if apuestas != null:
 		apuestas.restore()
@@ -5107,6 +5177,7 @@ const TALK_UP := 2.6             # its height over the ground
 const TALK_AIM := 0.65           # the height it looks at, between the two (low: the two of you sit high in the picture)
 const TALK_FOV_MAX := 84.0       # how far the view opens when a wall keeps the camera near
 var _talk_fov := 0.0             # the view the talk's shot asks for while it lasts (0: the one in the settings)
+var cine_fov := 0.0              # a scene's own lens while it lasts (0: the settings'; the coach coming in, autobuses.gd)
 const TALK_EASE := 0.45          # seconds from the camera you had to this one
 ## People here are a metre across and you can walk up to 0.85 m from one: side on, one head would cover the other. So a
 ## talk begun nearer than TALK_APART opens with a step back from them, facing them, with the walk's own collisions (a
@@ -5250,6 +5321,12 @@ func _take_flower(i: int) -> void:
 	_refresh_counts()
 	Sfx.jingle([880, 1175], 0.07)
 
+## a flower that can be picked: shown where it is (one hidden in a state of a place, as under the rusty bus of the
+## abandoned bus station, Pretil's, is not there while the place is in its other state: its node out of the tree's view)
+func _flower_there(i: int) -> bool:
+	var nd = flowers[i].get("node")
+	return not is_instance_valid(nd) or (nd as Node3D).is_visible_in_tree()
+
 ## [found, all] of the saffron hidden in special places (flowers with "hidden": the silo's, Pretil's...)
 func hidden_saffron() -> Array:
 	var all: Array = flowers.filter(func(f): return f.get("hidden", false))
@@ -5303,6 +5380,10 @@ func start_game(from_step := 0) -> void:
 		xandro.restore()
 	if eco != null:
 		eco.restore()
+	if plataforma != null:
+		plataforma.restore()
+	if juani != null:
+		juani.restore()
 		cacas.day = -1                           # (laid again for the game loaded)
 	if apuestas != null:
 		apuestas.restore()
@@ -5336,6 +5417,8 @@ func start_game(from_step := 0) -> void:
 		fiesta.begin()                           # (the Sala Cavernas: restored if this game paid for it, and always in the Modo Chavisca)
 	if arreglos != null:
 		arreglos.begin()                         # (and the old bullring the same)
+	if inaug != null:
+		inaug.begin()                            # (their works signs, or the stones with your name: inauguracion.gd)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED        # the mouse looks around from here on
 	named["paca"].visible = true
 	_refresh_counts()
@@ -6778,6 +6861,10 @@ func talk_to(n, chat_only := false) -> void:
 	if azafran != null and azafran.talk(n):          # (a saffron seller: what you have on you, sold)
 		return
 	player.h = face + PI
+	if plataforma != null and not chat_only and (phase == "play" or phase == "free") and plataforma.talk(n):      # (plataforma.gd: Alberto at the station, and the three to win over)
+		return
+	if juani != null and not chat_only and (phase == "play" or phase == "free") and juani.talk(n):      # (juani.gd: her story, her favour, the night)
+		return
 	var s: Dictionary = steps[si] if phase == "play" and si >= 0 else {}
 	if chavisca:                                 # (the Modo Chavisca: only their talk; no errands, offers, sales, letters)
 		if _event_word(n, chat_only):                # (an event's day: their word about it first, once; eventos.gd)
@@ -6790,6 +6877,8 @@ func talk_to(n, chat_only := false) -> void:
 		if not chat_only and vasile != null and vasile.talk(n):      # (and Vasile's brick of wine)
 			return
 		if edut != null and edut.talk(n):         # (and Eduț's talks in turn, the truth at 100 of trust: edut.gd)
+			return
+		if not chat_only and perchos != null and perchos.talk(n):      # (and Felipe's perchos: perchos.gd)
 			return
 		_chat(n, {})
 		return
@@ -6877,6 +6966,8 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	if taquilla != null and (phase == "play" or phase == "free") and taquilla.talk(n):    # (taquilla.gd: the bus station's ticket seller)
 		return
+	if perchos != null and not chat_only and (phase == "play" or phase == "free") and perchos.talk(n):    # (perchos.gd: Felipe El Perchos, a game)
+		return
 	if koke != null and (phase == "play" or phase == "free") and koke.talk(n):      # (koke.gd: Koke el Kokas, by his taxis)
 		return
 	if xandro != null and (phase == "play" or phase == "free") and xandro.talk(n):  # (xandro.gd: street races at Talleres Xandro)
@@ -6937,8 +7028,6 @@ func _chat(n, s: Dictionary) -> void:
 	if not at_event.is_empty():                        # (standing at an event: their word about it, every other talk; eventos.gd)
 		said = at_event
 		key = "evento"
-	if n.id == "pochi" and pochi != null and not pochi.extra.is_empty():
-		said = said + pochi.extra                      # (the user's own talks for him: pochi.OWN)
 	if key == "generic":
 		var v: String = String(n.voice)
 		var sex_key := "generic_f" if v.ends_with("_f") else "generic_m"
@@ -7040,7 +7129,7 @@ func _bat_taken() -> void:
 func _can_unlock() -> bool:
 	return phase == "play" and si >= 0 and steps[si]["type"] == "unlock" and in_car == null and dlg == null and bridge.closed() and player.p.distance_to(bridge.p) < bridge.half + 3.5
 
-func _unlock_bridge() -> void:
+func _unlock_bridge(quiet := false) -> void:
 	var cost: int = int(steps[si].get("cost", 10))
 	if pc < cost:
 		hud.toast(Loc.t("t_puente_short") % [cost, pc], 4.0)
@@ -7051,6 +7140,8 @@ func _unlock_bridge() -> void:
 	stats["puente_h"] = llamadas.now()
 	_refresh_counts()
 	bridge.close_off(false)
+	if quiet:                                    # (its opening says the rest, and ends the step: inauguracion.gd)
+		return
 	Sfx.noise(0.5, -12.0)
 	Sfx.jingle([523, 659, 784, 1047, 1319], 0.1)
 	shake = 0.25
@@ -7746,7 +7837,7 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 	# en coche y pases por encima se recogan automáticamente")
 	if (phase == "play" or phase == "free") and dlg == null and not chavisca:
 		for i in range(flowers.size()):
-			if not flowers[i].get("gone", false) and flowers[i]["p"].distance_squared_to(c.p) < CAR_FLOWER_R * CAR_FLOWER_R:
+			if not flowers[i].get("gone", false) and _flower_there(i) and flowers[i]["p"].distance_squared_to(c.p) < CAR_FLOWER_R * CAR_FLOWER_R:
 				_take_flower(i)
 				break
 	if gasolina != null:                         # the pump the car is stopped at (gasolina.gd)
@@ -7900,6 +7991,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if phase == "ajedrez":                       # (ajedrez) a game of chess on the square: its own keys, mouse and fingers
 		ajedrez.input(e)
+		return
+	if phase == "perchos":                       # a game of perchos with Felipe: one button, and back (perchos.gd)
+		perchos.input(e)
 		return
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT:
@@ -8190,12 +8284,12 @@ func interact() -> void:
 		_open_armario()
 	elif ajedrez.on_board(player.p):             # (ajedrez) on one of the square's chessboards: a game
 		ajedrez.offer()
-	elif _can_unlock():
-		_unlock_bridge()
+	elif _can_unlock():                          # the old bridge, the Sala Cavernas, the bullring, the bus station: the button held a
+		inaug.press("puente")                    # second pays, and the place has its opening (inauguracion.gd)
 	elif fiesta != null and fiesta.can_fix():    # before the worn Sala Cavernas: have it restored with Puntos Cívicos (fiesta.gd)
-		fiesta.fix()
+		inaug.press("cavernas")
 	elif arreglos != null and arreglos.can_fix():      # ...or before the ruined bullring (arreglos.gd)
-		arreglos.fix()
+		inaug.press(arreglos.here())
 	elif near_npc != null:
 		talk_to(near_npc)
 	elif near_dog != null and perros != null:
@@ -8408,7 +8502,18 @@ func _bat_lands() -> void:
 				shake = maxf(shake, 0.2)
 
 const CAR_FIRST := 3.0                           # metres: a car this close is got into, whoever is standing by
+## (the user, 9 Dec 2026: «Todo», Optimización: on foot it went through the town's ~300 neighbours, its cars and the
+## painted tags every tick, 0.34 ms of a computer's and ~1.7 of a phone's.) Done one tick in FIND_EVERY (in three on
+## a phone): what it found the tick before is still what is near, a 60th of a second later. Done at once when you get
+## in or out of a car, or what it found is gone.
+const FIND_EVERY := 2
+var _find_n := 0
+var _find_car := false
 func _find_interaction() -> void:
+	_find_n += 1
+	if _find_n % (3 if OS.has_feature("mobile") else FIND_EVERY) != 0 and (in_car != null) == _find_car 			and (near_npc == null or is_instance_valid(near_npc)) and (near_car == null or is_instance_valid(near_car)) 			and (near_steal == null or is_instance_valid(near_steal.get("car"))):
+		return
+	_find_car = in_car != null
 	near_npc = null
 	near_dog = null
 	near_car = null
@@ -8499,12 +8604,13 @@ func _update_audio(dt: float) -> void:
 		var ear: Vector2 = player.p
 		for t in props.terrazas:
 			_terraza_d = minf(_terraza_d, (t["p"] as Vector2).distance_to(ear))
-	var in_world: bool = phase in ["play", "free", "talking", "failed", "flyover", "cutscene", "boxing", "ajedrez"] and not paused and not map_open
+	var in_world: bool = phase in ["play", "free", "talking", "failed", "flyover", "cutscene", "boxing", "ajedrez", "perchos"] and not paused and not map_open
 	Ambience.town(dt, moment, _terraza_d, in_world and not (zonas != null and zonas.hush()))      # (no crickets nor dogs there either)
 
 ## The game's tick, timed as a whole while something is timing it (the hitch log, the meter, selftest --tirones):
 ## tick_us adds up its microseconds, for those that read it.
 var tick_us := 0
+var _sky_dt := 0.0
 func _physics_process(delta: float) -> void:
 	if prof == null and prof_sum == null:
 		_tick_game(delta)
@@ -8536,14 +8642,17 @@ func _tick_game(delta: float) -> void:
 	if phase == "tokken":           # at a machine in the Recress: the town waits (nothing of it is drawn meanwhile)
 		tokken.tick(dt)
 		return
-	if phase == "ajedrez":          # (ajedrez) a game on the square's board: the town waits, drawn as it was (ajedrez_humano.gd runs itself)
+	if phase == "ajedrez" or phase == "perchos":          # (ajedrez) a game on the square's board, or of perchos (perchos.gd): the town waits, drawn as it was (each runs itself)
 		_advance_clock(dt)          # ...but not the clock: a game of chess is a long one, and can take a whole day (the user, 16 Nov 2026)
 		sky_fx.tick(dt, cam.global_position, player.p)
 		if lights != null:
 			lights.tick(dt, Vector2(cam.global_position.x, cam.global_position.z).lerp(player.p, 0.7))
 		return
 	_mark("audio")
-	sky_fx.tick(dt, cam.global_position, player.p)
+	_sky_dt += dt
+	if not OS.has_feature("mobile") or Engine.get_physics_frames() % 2 == 0:      # (a phone: the clouds and the birds one tick in two)
+		sky_fx.tick(_sky_dt, cam.global_position, player.p)
+		_sky_dt = 0.0
 	_mark("sky")
 	if lights != null:
 		lights.tick(dt, Vector2(cam.global_position.x, cam.global_position.z).lerp(player.p, 0.7))
@@ -8817,7 +8926,7 @@ func _tick_game(delta: float) -> void:
 		motin.pose(player)
 		near_flower = -1                         # (a saffron flower underfoot: taken just by walking over it, the one thing that is)
 		for i in range(flowers.size()):
-			if not flowers[i].get("gone", false) and flowers[i]["p"].distance_squared_to(player.p) < 1.6:
+			if not flowers[i].get("gone", false) and _flower_there(i) and flowers[i]["p"].distance_squared_to(player.p) < 1.6:
 				near_flower = i
 				break
 		if near_flower >= 0 and (phase == "play" or phase == "free") and dlg == null and _ask == null:
@@ -8847,7 +8956,7 @@ func _tick_game(delta: float) -> void:
 	_garages_tick(dt, pp)
 	_protest_tick(dt, pp)
 	_recall_tick(dt)
-	llamadas.tick(dlg == null and not menu.visible and (not indoors or (casa != null and inside_of == casa)) and not cine_lock and (phase == "play" or phase == "free") and comida.faint == null and not motin.busy())      # (at home the phone rings too: you wake up in your room, and Tía Paca rings)
+	llamadas.tick(dlg == null and not menu.visible and (not indoors or (casa != null and inside_of == casa)) and not cine_lock and (phase == "play" or phase == "free") and comida.faint == null and not motin.busy() and not (juani != null and juani.hunting()))      # (at home the phone rings too: you wake up in your room, and Tía Paca rings)
 	if cartas != null:
 		cartas.tick(dt)                          # (letters: the clerks' shifts, and the calls of the ones that have arrived)
 	_mark("garages, calls")
@@ -8893,6 +9002,12 @@ func _tick_game(delta: float) -> void:
 		xandro.tick(dt)
 	if eco != null:
 		eco.tick(dt)
+	if plataforma != null:
+		plataforma.tick(dt)
+	if juani != null:
+		juani.tick(dt)
+	if camara != null:
+		camara.tick(dt)
 	if apuestas != null:
 		apuestas.tick(dt)
 	if tenis != null:
@@ -9399,6 +9514,10 @@ func _story_visit() -> Array:
 		var rung_e: bool = bool(stats.get("eco_called", false)) or eco.met()
 		var off: bool = not eco.unlocked() or bool(stats.get("eco_on", false)) or eco.n == null or not is_instance_valid(eco.n)
 		return [] if off or not rung_e else [Loc.t("obj_ver_eco"), eco.n.p]
+	if plataforma != null and plataforma.unlocked() and not plataforma.done():      # (Alberto at the station's door; the P.C. to gather; its sign)
+		return plataforma.visit()
+	if juani != null and juani.unlocked() and not juani.done():      # (the Juani at the cemetery; at night, with her camera)
+		return juani.visit()
 	return []
 
 ## The story is not over, and nobody is there to go and see yet: its next step is a call still to come (after the bridge:
@@ -9433,6 +9552,12 @@ func _side_drop() -> void:
 		return
 	if side["id"] == "eco":
 		eco.abort()
+		return
+	if side["id"] == "estacion":
+		plataforma.abort()
+		return
+	if side["id"] == "juani":
+		juani.abort()
 		return
 	var what: String = side["id"]
 	side = null
@@ -9490,6 +9615,12 @@ func _side_show() -> void:
 		return
 	if side["id"] == "eco":
 		eco.show()
+		return
+	if side["id"] == "estacion":
+		plataforma.show()
+		return
+	if side["id"] == "juani":
+		juani.show()
 		return
 	var menu_job: bool = side["id"] == "menu"
 	if side["stage"] == "bat":                   # (Josefa's errand: the bat at her feet first)
@@ -9551,7 +9682,7 @@ func side_bump() -> void:
 	pass
 
 func _side_tick(dt: float, pp: Vector2) -> void:
-	if side["id"] == "luis" or side["id"] == "recress" or side["id"] == "tomasa" or side["id"] == "pili" or side["id"] == "trabajo" or side["id"] == "eco" or side["id"] == "bragas" or side["id"] == "recao":
+	if side["id"] == "luis" or side["id"] == "recress" or side["id"] == "tomasa" or side["id"] == "pili" or side["id"] == "trabajo" or side["id"] == "eco" or side["id"] == "bragas" or side["id"] == "recao" or side["id"] == "estacion" or side["id"] == "juani":
 		return
 	if side["stage"] == "bat":                   # (nothing at Henry's until you have the bat: _bat_taken)
 		return
@@ -10184,7 +10315,7 @@ func _fp_ui(on: bool, dt: float) -> void:
 		var calm: bool = _look_idle > 0.3 and not _fp_moving and not paused and not menu.visible and not map_open \
 			and dlg == null and (phase == "play" or phase == "free") and not Input.is_action_pressed("handbrake")
 		_fp_still = (_fp_still + dt) if calm else 0.0
-		hud.fp_hint(_fp_still >= FP_HINT_SECS, Loc.t("fp_salir"))
+		hud.fp_hint(_fp_still >= FP_HINT_SECS and not (camara != null and camara.on), Loc.t("fp_salir"))
 		return
 	_fp_still = 0.0
 	hud.fp_hint(false)
@@ -10289,7 +10420,7 @@ func _update_air_cine(real_dt: float) -> void:
 	else:
 		Engine.time_scale = want_scale
 	var base_fov: float = float(Settings.data.get("fov", 55.0))
-	var want_fov: float = base_fov - 8.0 if air_cine else (_talk_fov if _talk_fov > 0.0 else base_fov)
+	var want_fov: float = base_fov - 8.0 if air_cine else (_talk_fov if _talk_fov > 0.0 else (cine_fov if cine_fov > 0.0 else base_fov))
 	if absf(cam.fov - want_fov) > 0.05:
 		cam.fov = lerpf(cam.fov, want_fov, 1.0 - exp(-6.0 * real_dt))
 	else:
@@ -10555,6 +10686,8 @@ func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
 		eye += Vector3.UP * (-absf(sin(_fp_step)) * 0.06 + 0.03) * amp + side * sin(_fp_step) * 0.026 * amp
 		var b := (Basis(Vector3.UP, cam_yaw + PI) * Basis(Vector3.RIGHT, _fp_pitch + sin(_fp_step * 2.0) * 0.006 * amp)
 			* Basis(Vector3.FORWARD, sin(_fp_step) * 0.014 * amp)).orthonormalized()
+		if camara != null and camara.on:              # (the Juani's camera up: held in the hand, and the breath: camara.gd)
+			b = (b * camara.hand(dt, walking, speed)).orthonormalized()
 		shake = maxf(0.0, shake - dt * 2.2)
 		cam.global_transform = Transform3D(b, eye + Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * (shake * 0.08))
 		cam_pos = eye

@@ -6293,6 +6293,71 @@ Usuario: «Así de momento bien. Luego veré in-game que aspecto tiene». Notas:
 - Sistemas: olivos del horneado en la rejilla (13.010; los demás árboles, idénticos), MultiMesh de aceitunas, UV de viña por parcela, k2 olivo/nada de tierra.
 - Pendiente: que el usuario lo vea en el juego; «quizás el tipo de suelo» por parcela, apuntado.
 
+### Paseo del Cristo, tramo A: extremos de la hilera y acera norte de la calle de atrás (9/12, Claude · Texturas; APROBADO 9/12 («Visto bueno»))
+
+Hoja paseo_a1b.jpg. Scripts y copias: `side-session-notes/.../paseo_a/` (fines.py, fle10.py; *.antes_2 = después de A1).
+
+- Una clave junta sus partes en UNA pieza de UNA altura (hand_groups) y toma las partes con floors >= su floors: una casa de varias alturas va en varias claves con "only".
+- Un costado que el horneado marca como de calle (e[3]) sin líneas "lado" sale con el flanco por defecto (ladrillo): poner "lado".
+- Parcela profunda que baja hacia atrás: "reach" en la clave de la calle y otra clave para el bloque del fondo con su suelo (fle_10 / fle_10p).
+- Las vistas desde el punto del pano fallan donde el pano cae sobre la línea de las fachadas (calle estrecha): sacar la cámara al centro de la calle.
+- Sin hacer: el zócalo de azulejo de pcr_107 sale liso; del tramo A quedan A2 (4487122–131, junto a la Residencia), A3 (4386004/005) y A4 (4586001/002).
+
+### Paseo del Cristo, tramo A1: la hilera de 1982 y la caseta del parque (9/12, Claude · Texturas; APROBADO 9/12 («Visto bueno entonces»))
+
+Hoja paseo_a1.jpg. Scripts y copias: `side-session-notes/.../paseo_a/` (fila.py -> fila_geo.json -> fila_write.py, caseta.py, piloto.py; *.antes = antes del tramo A).
+
+- Casas en hilera con patio cubierto detrás: clave rc con el frente en el cuerpo (borde del Catastro que da al patio) + caja rc None en la línea de las tapias de la calle, entre las medianeras prolongadas; la cara opuesta (el parque) con líneas "costado".
+- Leer el orden de las casas en las fotos por los números que se ven (difuminados en la hoja).
+- fila_write.py borra solo pcr_110..121(t): no toca pcr_132 (la caseta).
+- Cuenta de fachadas genéricas: réplica en Python (walls estilo < 7, largo > 3, punto medio + n·2,5 a menos de 4 m del borde de una calle): 563.
+- Sin hacer: los pisos altos retranqueados salen lisos; la casa blanca de los arcos (109) sigue genérica; el hueco LANE_GAP de la valla de paseo.gd es de Pretil.
+
+### Anexos bajos detrás de casas aprobadas, batch 2 (9/12, Claude · Texturas; APROBADO 9/12 («Visto bueno»))
+
+Hojas anexos.jpg, anexos2.jpg, ruisenor3.jpg. Scripts y copias: `side-session-notes/.../anexos_este/` (write.py, fix1-3.py; *.antes = antes del batch, *.antes_2 y map.json.antes_3 = antes de las correcciones).
+
+- Un anexo = clave propia {rc de la hermana, "only": 1, "reach": m desde la línea del frente}; la hermana queda igual (comprobado con mdiff).
+- Comparar siempre desde el punto del pano (vistas sv_*: x,z,h 2.4, rumbo y fov del Street View): con vistas "a ojo" el usuario vio cuatro mal que no se notaban.
+- Proyectar las esquinas de la parcela en la foto (rumbo del pano, fov 90) dice dónde acaba cada casa del Catastro; donde la foto sigue con tapia y el Catastro no tiene nada, va una caja rc None (deep ≥ 5 / largo, si no el horneado la tira).
+- Casas aprobadas tocadas: bs_29 (dos "lado" blancos), rem_fp23 (sin garaje en su lado), paz_56 ("ciego").
+- selftest.gd: fronts > 500 (antes 600), con Sistemas.
+- Sin hacer: la balaustrada de la terraza de Santa Teresa (sag_ste1b); rafael_66b es la franja de 0,7 m de Catastro (en la realidad vuelan los pisos de arriba); las tejas de la tapia del Ruiseñor salen nuevas; los restos de 2,5–3,5 m de Granada, Travesía Portugal y El Cerro, y los de Colón, Cervantes y Sancho Álvarez (junto a lo de Pretil).
+
+### Calle de la Estrella: solares, tapias y el huerto (9/12, Claude · Texturas; APROBADO 9/12 («Visto bueno»))
+
+Hojas estrella.jpg y estrella_arboles.jpg. Scripts y copias: `side-session-notes/.../estrella/` (gen_est.py -> est_out.json -> apunta_est.py; *.antes = huecos aprobados sin la Estrella; bake_godot.py.antes; map.json.antes_arboles).
+
+- Marco de la calle a=(-5,-734) b=(98.4,-668.6). Las fotos de Street View de aquí caen ~4 m desplazadas a lo largo de la calle respecto al Catastro (hu/marca.py dibuja las esquinas en la foto); la ortofoto da la razón al Catastro.
+- Norte: est_2/est_3/est_4/est_5/est_8 en sus parcelas (est_5g con "only": 1, "reach": 2); est_1, est_4t, est_6t, est_7t con "rc" None (tapias de deep 0.8). est_6t-est_7t en una línea de t -5.4 a -7.6 hasta el porche de est_8 (ter 0..0.67).
+- Sur: est_s1..s4 con "rc" None a t 3.9 (el Catastro las pone a 2.7, dentro de la calzada de 7.5 m: no se estrecha la calle). est_s2 es la parte de 0 plantas de 4398802 (el horneado salta las de 0 plantas).
+- constitucion_132: línea "lado" (puerta azul a .34 desde el extremo este, pintada .08).
+- La prueba casas pide 12 piezas por casa: un muro liso no llega; los remiendos ("parche") cuentan.
+- ESTRELLA_TREES en bake_godot.py tras YARD_TREES (sin dados: no mueve nada más).
+- Sin hacer: la barandilla de la terraza sobre la cochera de est_5g; la valla baja del porche de est_2.
+
+### Huecos sin Catastro: Calle Mingoliva y manzana de Maestro Guerrero (9/12, Claude · Texturas; APROBADO 9/12 («Visto bueno»))
+
+Hoja huecos_sin_catastro.jpg. Scripts y copias: `side-session-notes/.../huecos/` (gen_huecos.py -> huecos_out.json -> apunta_claves.py; calles.json.antes, casas_calles.gd.antes, map.json.antes, bake1.log).
+
+- Búsqueda: ortofoto PNOA en cuadros de 500 m con las piezas del juego (cian) y las partes del Catastro (magenta) encima (scratchpad hu/gran.py). El Catastro es de agosto de 2026: lo que falta no está en él.
+- 37 claves con "rc": None (hand_groups: una caja de `deep` tras el frente): ming_1..20 (impares al este, pares al oeste; tramos s 4.5, 19, 30.4, 41.75, 53.1, 64.5, 75.9, 87.25, 98.6, 110, 122.5 por la línea de la calle; t ±3.9, deep 8.5), sol_24/26/28 y sol_32/34 (t 4.0 como sol_30, deep 9.5; sol_32 empieza en 33.5 porque la trasera de sol_30 es oblicua), tbr_n1..6 (deep 9.0) y tbr_s1..6 (7.33 m como mfa_, deep 8.2, espalda con espalda). El generador comprueba que ninguna caja pise una casa del mapa, la calzada (w/2 del eje) ni otra caja.
+- calles.json se escribe con newline='' (en Windows, open(..., "w") lo pasa a CRLF y el diff sale entero).
+- Horneado: entran las 37; de lo que había solo cambian las medianeras de sol_30 y un clr. Prueba casas OK. Pretil: tinfc7 13/13.
+- Don Pedro de Castilla: esqueleto de obra (tres plantas de pilares y forjados, planta baja de ladrillo con portones verdes, 2013 y ortofoto actual): a Pretil (el usuario). Fuera: casetas y casas sueltas de las afueras (sureste, villas del oeste).
+
+### Restos del oeste: Vega, Rollo, Virgen de África, Florido y Silos (8/12, Claude · Texturas; APROBADO 8/12 («Visto bueno»))
+
+Hoja oeste_restos.jpg (y oeste_silos_dos_pisos.jpg). Scripts y copias: `side-session-notes/.../restos_oe/` (oe1.py, *.antes_oe1/_oe2/_oe3, casas.gd.antes_plinth, map.json.antes*).
+
+- Nueve claves tras osa_2, todas partes de una planta de parcelas ya con clave: sap_17v, flo_x2v, mon_n21r, peso_9r, piz_x8b, vpa_x15b, monjas_95f, monjas_109s, monjas_b003s. Van con "only": 1 y "reach": 2 detrás de su hermana (house_of toma la primera clave que casa; reach mide de la fachada al polígono). Comprobado con un diff de map.json: las hermanas idénticas.
+- monjas_b003s: Catastro dice una planta, el usuario «Esta casa es de dos pisos en realidad»: h 6.0 en calles.json y dos líneas. Al subirla solo cambian las marcas de medianera de monjas_109, monjas_b003 y monjas_115.
+- flo_u11 (3795511) probado y quitado: su pared queda 3 m detrás de la tapia de flo_62. flo_62 gana el ventanuco con reja de la foto (win .3).
+- casas.gd ~1127: «plinth» de una planta con altura 0 o sin «:material» = sin zócalo (antes daba _mat(null) y paraba todas las casas; la prueba decía CASAS OK con 0 ok). Sistemas cambió run_tests.py para avisarlo.
+- Fuera: Travesía del Rollo (3690204 parte 2 y 3791020, esquina curva), la parte de atrás de flo_70, trozos de menos de 2 m.
+- Pruebas: `casas solo=` OK; vistas vista_oe_*; batería de Sistemas 1337/1337; commit 4d0cb79b (sin subir).
+- Sin hacer: veg_16 (aprobada antes) tiene portón de madera clara y en Street View 2024 se ve una puerta plateada ondulada; no la toqué.
+
 ### Restos del noreste: Montera, Ruiseñor, Paseo del Cristo, Goya y La Osa (8/12, Claude · Texturas; APROBADO 8/12 («Visto bueno»))
 
 Hoja noreste_restos.jpg. Scripts y copias: `side-session-notes/.../restos_ne/` (ne1.py, ne2.py, *.antes_ne1/_ne2, map.json.antes).
@@ -7615,3 +7680,29 @@ Luis: «mover a el Cuartos al principio de la grada en vez de tan al final, más
  - **El recao de cada vecino y vender en los puestos** (Luis dio el sí, según Eventos): las <id>_recao/_ok/_mal de los 47 vecinos, mercao_vender/mercao_vende/mercao_q_vender_* y n_azafran_5 («Vendedor de açafrão 5», 「サフラン買い取り屋 5」, «Venditore di zafferano 5»), en pt/ja/it. Lo hicieron seis agentes, dos por idioma, con el brief scratchpad/mercao/BRIEF_D.md; cada uno tenía de referencia la etiqueta del vecino y su <id>_mercao ya traducidos. Reglas que se siguieron: nada concuerda en género con {cosa}; en pt, {puesto} nunca va tras de/em/a/por; {Puesto} va donde el inglés lo lleva, porque el merge compara los marcadores en minúscula. El alcalde trata de usted y habla castellano correcto; Genaro habla como el tío Gerardo. Dos retoques míos: Don Luis ja 「ケバブの肉を回してて」, y Eduț pt «ir a mercadinho» (él dice «mercado» sin color). «チキン» no colorea a «チキ»: en ja, el nombre no casa dentro de una palabra katakana más larga (_words_rx). Diferencias de color que se quedan así: «presidente da Câmara», «El Mercao'», y el «cartel» de Dalia, que en ja/it sale sin color. Resultado: 2.560 claves y 6.057 de 6.057 líneas por idioma; los tres idiomas, completos. `portugues` 7/7, `japones` 7/7, `italiano` 8/8. Copiados a dist/_android. Sin commit.
  - **Ángelus, Ezequiel y Frank por la calle** (Eventos, 7/12; el usuario las aprobó tal cual): angelus_calle (16), ezequiel_calle (6) y frank_calle (6), en pt/ja/it, hechas por mí con scratchpad/mercao/calle.py. Cada uno conserva su voz de la sala (pt «mano»/«nã»/«brother», it romanesco con «zio», ja オレ/おめえ), y cada entrada de Ángelus sigue acabando en salida de tono. Ninguna da por hecha la hora: «¡Buenas, señora!» es «Boas, minha senhora!», 「どうも、おばちゃん！」 y «Salve, signo'!». Para que el color siga al es, cambié tres frases: ja 「羽根回してるあいつら」 (no 風車), ja 「吸うもん持ってる？」 (no タバコ) e it «ce mette er nome» (no «firma»). «nadie la firma» añadido a SIN_COLOR a petición de Eventos (no habla de las firmas del puente). Resultado: 2.563 claves y 6.128 de 6.128 líneas por idioma; `portugues` 7/7, `japones` 7/7, `italiano` 8/8. Copiados a dist/_android. Sin commit. Siete retoques del "en" en loc.gd, con el visto bueno de Eventos: «Word is I was sayin’ sorry» (el es dice «Dicen que»), «» → “” en tres frases, «for a bit of air: in there…», «That’s respect, that.», «Proper banger, mate.». Después, `japones` 7/7.
  - **«Sus», no «os»** (el usuario, 8/12: «Sus creéis que sois mu listos», «para todos menos niños»): las 12 «os» del es de loc.gd pasan a «sus» (resc_112 ×2, firma_si_luis, kebab_sirve, chisme_pintadas_bien, generic_old ×2, marciano_talk ×2, firma_si_javi, futbol_gol, xandro_brief); ninguna era de un crío. La regla está en guion/palabros.md, y `palabros` la vigila: regla "sus" en _palabros_checks, que se salta HABLA_NINOS (generic_kid, crio_grito, kevin, nino_negro), igual que HABLA_FINA (el alcalde). Script: scratchpad/sus/sus.py y st.py (CRLF intacto). `palabros` 3/3. loc.gd y selftest.gd copiados a dist/_android. Eventos ya escribe «sus». Sin commit.
+
+### Las dos casas viejas de la esquina del Teniente Infante con el Salvador: tinf_c7.gd (8/12, Claude · Pretil)
+
+- Luis: «Si, esas dos». `godot/scripts/tinf_c7.gd` hace las dos casas del mapa, `tinf_c7` (la esquina) y `tinf_c7b` (la larga al este), un nodo cada una (`build(world, hd)`), las dos al mismo nivel (sus aleros siguen de corrido). `casas_calles.gd` las deja en ["obra"] (las líneas viejas: notas compartidas, `tinf_c7_antes_de_pretil.md` y `tinf_c7b_antes_de_pretil.md`; avisado Texturas). Gancho `_build_tinfc7` en world.gd tras `_build_tinfc22`; variables `tinf_c7` y `tinf_c7b`.
+- Street View nov 2024 (la esquina desde el oeste del Teniente Infante, la esquina misma, los frentes desde el coche) y Catastro (4391003, 4391006: 1900, dos plantas; la parte de 0 plantas de la esquina es la acera). Revoco ocre-beige sobre zócalo gris de 0,9 m, cable negro por todas las fachadas, sin números ni placas ni el rótulo de la tienda de la esquina.
+- Al Salvador: dos ventanas pequeñas con persiana marrón y brazos blancos de toldo recogido, el balcón de forja con la maceta, la reja bajo un tejadillo de teja blanca, el contador, la cochera marrón. En el Teniente Infante la fachada va recta de la esquina a tinf_c7b (9/12, Luis: «Esta fachada no debería tener 3 niveles»; el mapa y el Catastro la escalonan dos veces: la casa se construye sobre RING_A[1..9], sin los escalones, y la acera del mapa cubre la cuña que queda delante): reja con el espejo de tráfico redondo en su poste (sólido) delante, otra reja, puerta de madera y el aparato del aire, la ventana ancha de reja abombada con macetas y el contador. tinf_c7b: puerta de madera con aplique, rejas, dos puertas con cortina de rayas, la ventana grande abombada con macetas, otra puerta al final; arriba, fila de ventanas con persiana a medio bajar.
+- Tejados en bandas de faldones (`_band`): aleros a 0,3 m, cumbrera a 1,3 m, pendiente 0,45; inglete en la esquina, cortados contra el bloque de ladrillo del norte y entre las dos casas; tinf_c7 es una sola banda (Salvador, esquina, Teniente Infante). Detrás, azotea gris.
+- Prueba `tinfc7` 13/13 (anillos, aberturas 13 y 16, puertas cerradas con el umbral en la acera, el lado del Salvador sólido, el espejo en la acera); zfight solo=tinf_c7.gd exact 0 (otra vez tras enderezar la fachada, 9/12). APROBADO 9/12 (Luis: «Visto bueno sin azafrán a ambas»): sin azafrán.
+
+### El esqueleto de obra abandonado de la Calle de Don Pedro de Castilla: dpc_esqueleto.gd (9/12, Claude · Pretil)
+
+- Luis a Texturas: «pasale Pedro Castilla a Pretil». Ni el Catastro ni el mapa tienen nada ahí (solar vacío); el contorno sale de la ortofoto PNOA (la losa de arriba con sus dos huecos) y del muro oeste de `flo_x3`, a 10 cm de él: WEST (-638.22, 40.8), SOUTH (-621.69, 50.75), NORTH (-630.49, 27.95), EAST (-613.95, 37.9); frente 19,3 m, fondo 15. No toca calles.json ni el horneado; nada en casas_calles.gd. Gancho `_build_esqueleto` en world.gd tras `_build_tinfc7`, variable `esqueleto`, `levantar(world)`.
+- Pilares de 0,30 en rejilla de 5 × 4, forjados (techos a 3,3 / 6,2 / 9,1 m sobre el nivel) con vigas descolgadas y nervios de viguetas por debajo, dos huecos (escalera de dos tramos con meseta entre cada planta, y un patinillo), esperas de hierro oxidado en lo alto de cada pilar, ocho puntales verdes en la primera planta abierta. Planta baja tapiada de ladrillo hueco (`brick_wall_003@1.7`, más pálido) por los cuatro lados, con respiraderos arriba; portón verde de dos hojas con hoja blanca en el segundo vano; contador acristalado sobre su peana de ladrillo. Sólido: el prisma del solar hasta el primer forjado.
+- Fuera: todas las pintadas (algunas con símbolos de odio) y el cartel de «se venden» con su teléfono.
+- Prueba `esqueleto` 10/10 (libre de casas, cuentas, portón cerrado y a ras del suelo, la planta baja te para en la línea del frente); zfight solo=dpc_esqueleto.gd exact 0. APROBADO 9/12 (Luis: «Visto bueno sin azafrán a ambas»): sin azafrán.
+
+### Estación de autobuses abandonada (9/12, Claude · Pretil)
+
+- Petición de Luis: «Haz una versión "abandonada" de la estación de autobuses, me gustaría que fuese otra zona desbloqueable del juego, como Sala Cavernas». Respuestas: 30 P.C. en la puerta; dentro tapiada; un autobús oxidado; el parque también. Después: «Además podremos desbloquear jugar a los perchos en el parque y viajar en los autobuses cuando arreglemos la estación» (pasado a Sistemas).
+- `estacion.gd`: `build()` pone el suelo (`_island`, `_grounds`) una vez y luego construye dos veces en nodos hijos `nuevo` y `viejo` (`_old`, `_into`); `solid()` no repite sólidos en `viejo` salvo los que van con `_own_solids` (autocares y el oxidado, guardados en `_shapes` y conmutados con `disabled`); `_text()` cuelga los rótulos del nodo del estado; los contadores (`columns`, `openings`, `yard`, `lamps`) se restauran tras `viejo`. Las farolas solo entran en `W.lamp_spots` arreglada. Claves `_k()` (`chapa_v`, `crema_v`…), `_pil()` (óxido), `_hash()` (nunca rng), `_ventana`, `_boards`, `_wreck` (pintura oxidada hecha en código sobre los cinco bloques de la paleta del modelo, sin PNG nuevo), `_ruin`, `_loose_ok`, `_pic` + `tag_<peña>`. `set_restored(on)` (también llama al del parque), `restored`, `fix_spot()`. Arg `--estacion-arreglada`.
+- `estacion_parque.gd`: igual en pequeño (suelo, árboles, isleta y parterre compartidos; bancos, jardín, farolas y `_ruina` por estado; césped seco a LIFT+0,01).
+- `selftest.gd`: `_estacion_checks()` pasa ahora por `_estacion_viejo_checks` (abandonada), la comprobación de arreglada, y `_estacion_checks_arreglada()` (las de siempre); deja el estado como estaba.
+- Pruebas: `estacion` 12/12, `estacion estacion-arreglada` 12/12, zfight 0 exactos en los dos estados. Fotos `godot/shots/vista_estab_*`.
+- De Sistemas: pago 30 P.C. (como fiesta.gd con Cavernas), perchos, viajes en bus, taquilla/tiendas/gacha/tráiler con la estación cerrada. Sin commit hasta entonces.
+- Añadidos (9/12, para Sistemas): pista de perchos en `estacion_parque.gd` (`PERCHOS_MID` (356, 467), 12°, 2,5 × 22 m, parche «batida» de la lámina del suelo con bordillo fino; `_perchos_marks` por estado; `perchos_raya`/`perchos_tangana` a 18 m, `perchos_ok` = `restored`). Marquesina de `colegio.gd` copiada en `cementerio.gd` `_bus_shelter` (u -22, v 111, en la acera al sur de la plaza; `bus_stop` 2,15 m delante, `bus_h` a la carretera, `shelter`). Comprobado en `_estacion_checks` y `_cementerio_checks`.
+- APROBADO 9/12 (Luis: «Visto bueno con azafrán»): azafrán escondido id `estacion_bus` bajo el autobús oxidado (`_wreck`, `wreck_saffron`), en el nodo `viejo`; solo se coge con la estación abandonada porque game.gd ya no recoge flores que no se ven (Sistemas). `estacion` 14/14.

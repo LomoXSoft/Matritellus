@@ -336,13 +336,22 @@ func _ready() -> void:
 	var plate := Control.new()
 	plate.custom_minimum_size = Vector2(MAP_SIZE, MAP_SIZE)
 	var disc = Bits.Disc.new()
+	var map_view := SubViewport.new()          # (the map drawn on its own and shown through the disc: hud_bits.gd Disc, 9 Dec 2026)
+	map_view.name = "MapaVista"
+	map_view.transparent_bg = true
+	map_view.disable_3d = true
+	map_view.size_2d_override_stretch = true
+	map_view.size = Vector2i(MAP_SIZE, MAP_SIZE)
+	map_view.size_2d_override = Vector2i(MAP_SIZE, MAP_SIZE)
+	disc.view = map_view
 	disc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	plate.add_child(disc)
+	disc.add_child(map_view)
 	minimap = Minimap.new()
 	minimap.round = true
 	minimap.radius = MAP_REACH
 	minimap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	disc.add_child(minimap)
+	map_view.add_child(minimap)
 	var rim = Bits.PlateRim.new()
 	rim.map = minimap
 	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -48,7 +48,9 @@ const WEST_B := 15.5               # ...brick before it, as before the house
 const CROSS0 := 61.0               # the square of slate where the path from the lane crosses to the Paseo
 const CROSS1 := 80.0
 const EAST0 := 139.0               # the slate round the calvario, to the hermitage's square
-const LANE_GAP := Vector2(61.0, 71.0)     # (no railing there: the square opens onto the lane)
+const LANE_GAP := Vector2(61.0, 71.0)     # (the square of slate meets the north side here: closed by the low wall and railing too -- the user,
+                                          # 9 Dec 2026, by Texturas: «Esta parte la has dejado abierta y creo que sigue siendo valla»; Street
+                                          # View: a rubble wall with a railing behind the little square, the lane shut at its end by a gate)
 const MOTIFS: Array = [9.0, 24.0, 39.0, 54.0, 87.0, 102.0, 117.0, 132.0, 147.0]      # the red squares on the walk
 
 # the trees: x, z, kind, how tall (their crowns on the orthophoto; kinds from Street View)
@@ -490,7 +492,7 @@ func _kerbs() -> void:
 
 # ---------------- the north side ----------------
 ## The white wall of the gardens with its coping of tiles; then a low wall of rubble with piers of brick and an iron
-## railing along the yards and the lane (none where a house stands on the park, none where the square meets the lane).
+## railing along the yards and the lane (none where a house stands on the park: it stops at the shed by the little square).
 func _north() -> void:
 	# the white wall
 	_wall_run(Vector2(WALL_S0, WALL_V), Vector2(WALL_S1, WALL_V), 2.55)
@@ -498,11 +500,18 @@ func _north() -> void:
 	var s := WALL_S1
 	var run0 := -1.0
 	while s <= S_E:
-		var ok: bool = _kind(s + 0.5) == "fence" and not (s + 0.5 >= LANE_GAP.x and s + 0.5 < LANE_GAP.y) and s + 1.0 <= s_end(vn(s + 1.0)) - 0.5
+		var ok: bool = _kind(s + 0.5) == "fence" and s + 1.0 <= s_end(vn(s + 1.0)) - 0.5 and MapData.room_at(spot(s + 0.5, vn(s + 0.5) - 0.17)) >= 0.25      # (not into a house of the map: the shed by the little square)
 		if ok and run0 < 0.0:
 			run0 = s
 		if (not ok or s + 1.0 > S_E) and run0 >= 0.0:
 			_railing(run0, s if not ok else s + 1.0)
+			if not ok and _kind(s + 0.5) == "house":          # (stopped by a house standing on the park: straight on to 25 cm short of its wall)
+				var v_last := vn(s)
+				var e := s
+				while e < s + 2.0 and MapData.room_at(spot(e + 0.05, v_last - 0.17)) >= 0.25:
+					e += 0.05
+				if e - s > 0.2:
+					_railing(s, e, v_last)
 			run0 = -1.0
 		s += 1.0
 
@@ -529,16 +538,17 @@ func _wall_run(a: Vector2, b: Vector2, tall: float) -> void:
 	yard.append(spot(b.x, b.y))
 
 ## the low wall of rubble with its piers and railing, from x s0 to s1 along the north edge
-func _railing(s0: float, s1: float) -> void:
-	if s1 - s0 < 1.5:
+func _railing(s0: float, s1: float, flat_v := 99.0) -> void:
+	var stub := flat_v < 90.0                       # (a straight stub on from a run's end, at that end's line: its first pier is the run's last)
+	if s1 - s0 < 1.5 and not stub:
 		return
 	var tall := 0.55
 	var rail := 0.95
 	var s := s0
 	while s < s1 - 0.01:
 		var e := minf(s + 1.0, s1)
-		var a := Vector2(s, vn(s))
-		var b := Vector2(e, vn(e))
+		var a := Vector2(s, _rv(s, flat_v))
+		var b := Vector2(e, _rv(e, flat_v))
 		var ga := ground(a.x, a.y)
 		var gb := ground(b.x, b.y)
 		for side in [0.0, -0.34]:
@@ -557,20 +567,24 @@ func _railing(s0: float, s1: float) -> void:
 		pieces += 1
 		s = e
 	# the piers of brick: at both ends and every five metres
-	var k := 0
-	var count := maxi(1, int(round((s1 - s0) / 5.0)))
+	var k := 1 if stub else 0
+	var count := 1 if stub else maxi(1, int(round((s1 - s0) / 5.0)))
 	while k <= count:
 		var x: float = lerpf(s0, s1, float(k) / count)
-		var z: float = vn(x) - 0.17
+		var z: float = _rv(x, flat_v) - 0.17
 		var g := ground(x, z)
-		cbox(Vector3(x, g + 0.55, z), Vector3(0.42, 1.7, 0.42), "ladrillo_muro")
+		cbox(Vector3(x, g + 0.55, z + 0.005), Vector3(0.42, 1.7, 0.43), "ladrillo_muro")      # (its face 5 mm before the coping's edge, not on it)
 		cbox(Vector3(x, g + 1.43, z), Vector3(0.5, 0.06, 0.5), "granito")
 		k += 1
-	var m := Vector2((s0 + s1) / 2.0, vn((s0 + s1) / 2.0) - 0.17)
-	var d := Vector2(s1, vn(s1)) - Vector2(s0, vn(s0))
+	var m := Vector2((s0 + s1) / 2.0, _rv((s0 + s1) / 2.0, flat_v) - 0.17)
+	var d := Vector2(s1, _rv(s1, flat_v)) - Vector2(s0, _rv(s0, flat_v))
 	solid(Vector3(m.x, ground(m.x, m.y) + 0.8, m.y), Vector3(d.length(), 1.6, 0.4), atan2(-d.y, d.x))
-	yard.append(spot(s0, vn(s0) - 0.17))
-	yard.append(spot(s1, vn(s1) - 0.17))
+	yard.append(spot(s0, _rv(s0, flat_v) - 0.17))
+	yard.append(spot(s1, _rv(s1, flat_v) - 0.17))
+
+## the north edge's line at s, or the stub's own
+func _rv(x: float, flat_v: float) -> float:
+	return flat_v if flat_v < 90.0 else vn(x)
 
 # ---------------- the west end ----------------
 ## The stone press before the house of the arches, its bed of box; the bed of cypresses with its low railing, the tall

@@ -98,6 +98,9 @@ func _wanted() -> Array:
 	if not g.get("_booted"):
 		return []                                 # the loading screen: nothing to press yet
 	var phase: String = g.phase
+	var ia = g.get("inaug")
+	if ia != null and ia.busy():
+		return ia.touch_buttons()                 # (a place's opening: Cortar while the ribbon waits, nothing else)
 	match phase:
 		"intro", "title_in", "press", "title_out", "title":
 			# the studio's logo and the title gliding in: no buttons until the main menu (the user, 13 November 2026;
@@ -121,6 +124,10 @@ func _wanted() -> Array:
 			# the arcade fighting game (tokken.gd) says its own buttons: Fuerte, Rápido, Poder, II; Elegir on the roster
 			var tk = g.get("tokken")
 			return tk.touch_buttons() if tk != null and tk.has_method("touch_buttons") else []
+		"perchos":
+			# a game of perchos with Felipe (perchos.gd): Tirar (or Otra), and Atrás
+			var pc = g.get("perchos")
+			return pc.touch_buttons() if pc != null else []
 		"ajedrez":
 			# (ajedrez) chess on the square: a finger picks the squares on the board itself; these are Vista, Soltar, II
 			var aj = g.get("ajedrez")
@@ -161,6 +168,9 @@ func _wanted() -> Array:
 		if prompt != "":
 			out.append([prompt, "interact", "big"])
 		out.append([Loc.t("tch_jump"), "handbrake", ""])
+		var cmr = g.get("camara")
+		if cmr != null and cmr.on:
+			out.append([Loc.t("tch_aguantar"), "box_low", ""])      # (the video camera up: hold the breath, camara.gd)
 		out.append([Loc.t("motin_hit"), "punch", ""])
 		out.append([Loc.t("tch_bag"), "inventory", "top"])
 		out.append([Loc.t("tch_camera"), "cam_mode", "top"])       # (behind you, or through your own eyes)

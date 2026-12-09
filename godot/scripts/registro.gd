@@ -192,6 +192,36 @@ func _detalle(m: Dictionary) -> Array:
 			if hid[1] > 0:
 				txt += "  ·  " + Loc.t("log_saffron_hidden") % [hid[0], hid[1]]
 			return [title, txt]
+		"estacion":
+			var P = G.plataforma
+			if P == null:
+				return []
+			match P.stage():
+				"", "wait":
+					return []
+				"done":
+					return [title, Loc.t("log_done")]
+				"meet":
+					return [title, Loc.t("log_est_meet")]
+				"pc":
+					return [title, Loc.t("log_est_pc") % [mini(int(G.pc), int(P.cost())), int(P.cost())]]
+			return [title, Loc.t("log_now")]
+		"juani":
+			var J = G.get("juani")
+			if J == null:
+				return []
+			match J.stage():
+				"":
+					return []
+				"done":
+					return [title, Loc.t("log_done")]
+				"meet":
+					return [title, Loc.t("log_ju_meet")]
+				"noche":
+					if J.hunting():
+						return [title, Loc.t("log_now")]
+					return [title, Loc.t("log_ju_noche")]
+			return [title, Loc.t("log_now")]
 	push_error("registro: detalle desconocido '%s'" % m["detalle"])
 	return []
 

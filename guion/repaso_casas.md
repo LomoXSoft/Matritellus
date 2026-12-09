@@ -2304,3 +2304,33 @@ Las calles hechas antes del 16/11 se compararon con menos cuidado que las últim
 
 - **Hecho:** siete casas que quedaban sin hacer: la nave gris y la casa de ladrillo naranja de la Montera, la tapia con el portón verde del Ruiseñor, el edificio blanco y azul del Paseo del Cristo con su costado y su portón, las dos casas bajas de la Calle de Goya y la casa naranja de la Calle de la Osa.
 - **Sigue sin hacer:** el tejadillo de hierro del Paseo del Cristo es más sencillo que el de verdad (una barra y unas escuadras).
+
+## Restos del oeste: Vega, Rollo, Virgen de África, Florido y Silos (8/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** nueve trozos bajos que seguían sin hacer: el ala color teja y la tapia de bloques de la Vega, la cochera gris y la tapia con puerta de la Calle Rollo, el portón viejo de madera y la esquina con zócalo de azulejo de la Virgen de África, la cochera del portón oscuro del Florido (y el ventanuco de la tapia gris de al lado) y las dos cocheras de ladrillo de Silos de la Magdalena, la segunda ya con sus dos pisos.
+- **Sigue sin hacer:** la esquina curva de la Travesía del Rollo; en la Vega, la casa de al lado tiene un portón de madera clara y en la foto es una puerta plateada.
+
+## Huecos sin Catastro: Calle Mingoliva y manzana de Maestro Guerrero (9/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** las casas que hay de verdad y el Catastro no tenía: las dos aceras de adosados de la Calle Mingoliva (veinte casas en parejas, salmón, una amarilla y una gris), la acera sur de la Calle del Sol junto a la del 30 y las dos aceras de Tomás Bretón (diecisiete casas de ladrillo rojo con tejadillo).
+- **Sigue sin hacer:** el esqueleto de obra de Don Pedro de Castilla (pasa a Pretil); las casetas y casas sueltas de las afueras.
+
+## Calle de la Estrella: solares, tapias y el huerto (9/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** la casa de ladrillo de los balcones y su garaje blanco, la tapia de la nave, el almacén gris, la tapia de la puerta y el portón verdes, la casa blanca con su cochera, las tapias de los portones azul claro y gris, la casa baja del porche; en la otra acera el portón verde, la nave de ladrillo, la tapia de bloques del portón rojo y la tapia blanca con tejas; el lado del almacén de la esquina con su puerta azul; y los árboles del huerto.
+- **Sigue sin hacer:** la barandilla de la terraza sobre la cochera de la casa blanca; la valla baja con barandilla delante de la casa de ladrillo.
+
+## Anexos bajos detrás de casas aprobadas (9/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** las partes bajas de detrás de once casas ya aprobadas, en Santa Ana, Rafael, Fray Petronillo, las Navas, la Paz, el Camino Hondo, Santa Teresa, San Juan de Dios, el Ruiseñor y Juan XXIII; y las tapias que faltaban junto a ellas: el portón azul y la tapia blanca con tejadillo del Camino Hondo, el tramo de la puerta oscura de Juan XXIII y la tapia baja con tejas viejas del Ruiseñor.
+- **Sigue sin hacer:** la balaustrada de la terraza de Santa Teresa; los pisos de arriba que vuelan sobre el anexo de la calle Rafael; las tejas viejas y grises de la tapia del Ruiseñor; los trocitos de anexo de Granada, la Travesía Portugal, El Cerro, Colón, Cervantes y Sancho Álvarez.
+
+## Paseo del Cristo junto al parque: la hilera y la caseta (9/12, APROBADO: «Visto bueno entonces»)
+
+- **Hecho:** las doce casas de la hilera junto al parque, cada una con su patio cubierto en la calle de atrás (cocheras, rejas, celosías, tejadillos y barandillas como en las fotos) y su cara al parque de dos plantas con balcón en sus colores; la caseta del parque, salmón con tres puertas y tejado de tejas.
+- **Sigue sin hacer:** los pisos altos de la calle de atrás salen lisos; la casa blanca de los arcos de la esquina; el tramo de reja delante de su jardín (lo arregla Pretil).
+
+## Paseo del Cristo: los extremos de la hilera y la calle de atrás (9/12, APROBADO: «Visto bueno»)
+
+- **Hecho:** la casa de la esquina de la calle de atrás con su costado blanco; la pared y el portón gris del fondo; la casa blanca de 2010 junto al parque; en la acera norte la tapia gris del portón azul claro, la tapia crema de la puerta verde y la casa blanca con ladrillo y balcones; el bloque blanco con franja de ladrillo que da al parque, ahora a ras del parque.
+- **Sigue sin hacer:** el zócalo de azulejo de la casa de la esquina sale liso; las casas junto a la Residencia y las de las dos esquinas del parque.

@@ -30,6 +30,8 @@ var _from: Array = []           # the point last passed, the same way
 var _shakes: Array = []         # [[figure, seconds left]]
 var _cheer: Array = []          # [[figure, phase, hops]]
 var _cheer_t := 0.0
+var lead_speed := LEAD_SPEED    # how fast it walks you now (a run, in the Juani's scene: juani.gd)
+var shake_amp := 0.0            # the camera shaking, held in the hand (metres)
 
 func setup(game) -> void:
 	G = game
@@ -132,6 +134,8 @@ func end() -> void:
 	_shakes = []
 	_cheer = []
 	_pins = []
+	lead_speed = LEAD_SPEED
+	shake_amp = 0.0
 	G.cam_fixed = null
 	G.cine_lock = false
 	G.hud.cine(false)
@@ -182,7 +186,7 @@ func lead(dt: float) -> void:
 	var nxt: Array = _path[0]
 	var to: Vector2 = nxt[0]
 	var d: Vector2 = to - pl.p
-	var stepn: float = LEAD_SPEED * dt
+	var stepn: float = lead_speed * dt
 	var y: float
 	if d.length() <= stepn:
 		pl.p = to
@@ -196,7 +200,7 @@ func lead(dt: float) -> void:
 		y = lerpf(_y_of(_from), _y_of(nxt), clampf(1.0 - pl.p.distance_to(to) / full, 0.0, 1.0))
 	pl.sync()
 	pl.global_position.y = y
-	pl.anim(not _path.is_empty(), dt, LEAD_SPEED)
+	pl.anim(not _path.is_empty(), dt, lead_speed)
 
 ## a head shaken no for `secs`
 func shake(fig, secs := 1.8) -> void:
@@ -223,6 +227,9 @@ func tick(dt: float) -> void:
 		var k: float = clampf(_t / dur, 0.0, 1.0)
 		var e: float = k * k * (3.0 - 2.0 * k)          # (eased in and out)
 		G.cam_fixed = [(s[0] as Vector3).lerp(s[1], e), (s[2] as Vector3).lerp(s[3], e)]
+		if shake_amp > 0.0:
+			var j := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake_amp
+			G.cam_fixed = [(G.cam_fixed[0] as Vector3) + j, (G.cam_fixed[1] as Vector3) + j * 2.5]
 		if _talk == null and _t >= dur:
 			if _i + 1 < _shots.size():
 				_cut(_i + 1)

@@ -314,16 +314,50 @@ class Icon extends Control:
 					draw_circle(c + Vector2(-6.0 - k * 1.6, -10.0 + sin(k * 2.1) * 3.0 - k * 0.5), 1.4 - k * 0.15, Color("f4f0e4"))
 
 ## A disc: whatever is put inside it only shows where the disc is (the minimap, on its plate).
+## With a `view` (the minimap, since 9 Dec 2026), what is inside is drawn in that SubViewport of its own, at the
+## screen's own pixels, and shown here as a disc: a polygon with its picture. Clipping it with clip_children made the
+## graphics card put the whole screen aside and take it back halfway through each frame -- on the user's phone, 3 to
+## 5 ms of its 20 (the user: «Todo», Optimización's proposals for phones). Without a view, clip_children, as before.
 class Disc extends Control:
+	var view: SubViewport
+	var _scale := 0.0
+	var _pts := PackedVector2Array()
+	var _uvs := PackedVector2Array()
+
 	func _init() -> void:
-		clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _ready() -> void:
-		resized.connect(queue_redraw)
+		if view == null:
+			clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		resized.connect(_fit)
+		set_process(view != null)
+
+	func _process(_dt: float) -> void:              # (the window's scale can change: the view keeps to its pixels)
+		var s: float = get_global_transform_with_canvas().get_scale().x
+		if absf(s - _scale) > 0.01:
+			_scale = s
+			_fit()
+
+	func _fit() -> void:
+		if view != null and size.x >= 1.0 and size.y >= 1.0:
+			view.size_2d_override = Vector2i(roundi(size.x), roundi(size.y))
+			view.size = Vector2i(ceili(size.x * maxf(_scale, 0.25)), ceili(size.y * maxf(_scale, 0.25)))
+			var c := size / 2.0
+			var r: float = minf(size.x, size.y) / 2.0 - 9.0
+			_pts.clear()
+			_uvs.clear()
+			for i in range(96):
+				var q: Vector2 = c + Vector2.from_angle(TAU * i / 96.0) * r
+				_pts.append(q)
+				_uvs.append(q / size)
+		queue_redraw()
 
 	func _draw() -> void:
-		draw_circle(size / 2.0, minf(size.x, size.y) / 2.0 - 9.0, Color.WHITE)
+		if view == null:
+			draw_circle(size / 2.0, minf(size.x, size.y) / 2.0 - 9.0, Color.WHITE)
+		elif _pts.size() >= 3:
+			draw_colored_polygon(_pts, Color.WHITE, _uvs, view.get_texture())
 
 ## The rim of the plate: white glaze, two cobalt lines and a row of dots as on Talavera ware, a chip out of it, and
 ## an N that goes round as you turn.

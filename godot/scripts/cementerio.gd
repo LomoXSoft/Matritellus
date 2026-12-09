@@ -74,6 +74,12 @@ const ISLE_OUT := 12.6                     # how far its round side bulges east 
 const PAVE_U := -24.6                      # where the pavers meet the road
 const PAVE_V0 := 58.0
 const PAVE_V1 := 108.0
+# the bus stop on the pavement south of the square (the user, 9 Dec 2026, by Sistemas: the old school's shelter, «la
+# blanca que pone La Mancha con el cartel de Roster Energy», «cerca de la puerta del cementerio mirando a la
+# carretera»): the middle of its back at (SHELTER_U, SHELTER_V), its front to the road
+const SHELTER_U := -22.0
+const SHELTER_V := 111.0
+const POSTER := "res://assets/chinos/poster_roster.png"         # (the user's poster, as on the old school's shelter: colegio.gd)
 const MARBLE := 0xe9e6df
 const GRANITE := 0x8e8c88
 const DARK := 0x3a3a3d
@@ -107,6 +113,9 @@ var _glow_mat: ShaderMaterial
 var _white_mm: MultiMesh                   # the whitewash on the trunks: one sleeve a tree...
 var _white: Array = []                     # ...[its index in the world's tree_info, its sleeve's Transform3D, shown]
 var _wait := 0.0
+var shelter := Vector2.ZERO                # the bus shelter, on the map (the middle of its back)
+var bus_stop := Vector2.ZERO               # where the bus leaves you: on the pavement before the shelter, on the map...
+var bus_h := 0.0                           # ...and which way you look when you get off (to the road)
 
 func _material(key) -> Material:
 	if _mats.has(key):
@@ -135,6 +144,11 @@ func _material(key) -> Material:
 			var tm: StandardMaterial3D = Tex.mat("roof_tiles", Color(0.62, 0.7, 0.8), true, 1.6)
 			tm.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m = tm
+		"cartel":             # the poster in the bus shelter: printed paper, bright in the shade too (colegio.gd's)
+			var pm := StandardMaterial3D.new()
+			pm.albedo_texture = Parts.texture(POSTER)
+			pm.roughness = 1.0
+			m = _glow(pm, 0.3)
 		"farol":              # the lamps' glass (lights.gd lights them at dusk: world.lamp_spots)
 			var fm := StandardMaterial3D.new()
 			fm.albedo_color = Color(0.98, 0.94, 0.8)
@@ -192,6 +206,7 @@ func build(world) -> bool:
 	_gatehouse()
 	_annex()
 	_square()
+	_bus_shelter()
 	_island()
 	_graves()
 	_pantheons()
@@ -584,6 +599,74 @@ func _square() -> void:
 	box(0.69, 0.05, 0.42, 0.02, 1.25, 0.01, 0x9a9a96)
 	home()
 	solid(Vector3(at.x, gy + 0.7, at.y), Vector3(0.5, 1.4, 1.4))
+
+## The bus shelter, the old school's own (colegio.gd _shelter, the same pieces and measures): white roof and fascia
+## with «La Mancha» in blue, blue posts, a white back with two notices and scribbles, the Roster poster askew, a blue
+## bench. Its back to the cemetery's side, its front to the road; where you get off before it (bus_stop, bus_h).
+func _bus_shelter() -> void:
+	var blue := 0x1f3f9a
+	var white := 0xf1f0ea
+	var at := P(SHELTER_U, SHELTER_V)
+	var out := (P(SHELTER_U - 1.0, SHELTER_V) - at).normalized()              # (to the road, in the frame)
+	var turn := atan2(out.x, out.y)
+	var b := Basis(Vector3.UP, turn)
+	var g := -99.0
+	for c in [Vector3(-2.0, 0, 0), Vector3(2.0, 0, 0), Vector3(-2.0, 0, 1.45), Vector3(2.0, 0, 1.45)]:
+		var q: Vector3 = b * c
+		g = maxf(g, MapData.height(NW + ex * (at.x + q.x) + ez * (at.y + q.z)) - level)
+	g += 0.06
+	var keep := _xf
+	_xf = keep * Transform3D(b, Vector3(at.x, g, at.y))
+	for x in [-1.97, 1.97]:
+		box(x - 0.04, -0.7, 1.37, 0.08, 3.1, 0.08, blue)                              # its posts: the two at the front, the two at the back
+		box(x - 0.035, -0.7, 0.0, 0.07, 3.0, 0.07, blue)
+	box(-2.2, 2.4, -0.15, 4.4, 0.07, 1.78, white)                                   # the roof and its fascia
+	box(-2.22, 2.18, 1.57, 4.44, 0.36, 0.06, white)
+	for x in [-2.22, 2.16]:
+		box(x, 2.18, -0.15, 0.06, 0.36, 1.72, white)
+	box(-2.22, 2.18, -0.15, 4.44, 0.36, 0.05, white)
+	var lm := _text("La Mancha", Vector3(0.0, 2.36, 1.635), 64, blue, 0.004)
+	lm.outline_size = 12
+	lm.outline_modulate = Parts.col(blue)
+	box(-1.93, 0.32, 0.02, 3.86, 1.84, 0.03, white)                                 # the back
+	box(-1.955, 0.32, 0.05, 0.03, 1.84, 0.78, white)                                # the screens at its ends
+	box(1.925, 0.32, 0.05, 0.03, 1.84, 0.42, white)
+	for y in [0.62, 1.02]:                          # the rails of the west screen
+		box(-2.0, y, 0.83, 0.05, 0.05, 0.55, blue)
+	box(-2.0, 0.62, 0.83, 0.05, 0.45, 0.05, blue)
+	box(-1.5, 1.72, 0.052, 0.2, 0.3, 0.004, 0xdfe6ee)                               # two notices stuck on it
+	box(-1.46, 1.84, 0.057, 0.12, 0.1, 0.003, 0x3a6ab0)
+	box(-0.82, 1.5, 0.052, 0.3, 0.42, 0.004, 0xe6dcd8)
+	box(-0.79, 1.68, 0.057, 0.24, 0.1, 0.003, 0xb8322e)
+	box(-0.79, 1.56, 0.057, 0.24, 0.05, 0.003, 0x4a4a52)
+	for q in [[-0.5, 1.2, -0.1, 1.32], [-0.1, 1.32, 0.2, 1.22], [-0.45, 1.08, 0.15, 1.12], [-1.3, 0.95, -0.9, 1.05], [-1.25, 0.82, -0.95, 0.8],
+			[1.2, 1.7, 1.55, 1.78], [1.25, 1.02, 1.6, 0.94], [0.15, 1.75, 0.4, 1.9], [0.4, 1.9, 0.55, 1.74], [-0.2, 0.7, 0.3, 0.74]]:      # what has been scribbled on it
+		bar(Vector3(q[0], q[1], 0.055), Vector3(q[2], q[3], 0.055), 0.004, 0.016, 0x7a808c)
+	if Parts.texture(POSTER) != null:               # the poster, stuck on the back askew with two bits of tape
+		var inner := _xf
+		_xf = inner * Transform3D(Basis(Vector3(0, 0, 1), 0.16), Vector3(0.8, 1.36, 0.058))
+		var pw := 0.46
+		var ph: float = pw * 414.0 / 314.0
+		quad(Vector3(-pw / 2.0, -ph / 2.0, 0), Vector3(pw / 2.0, -ph / 2.0, 0), Vector3(pw / 2.0, ph / 2.0, 0), Vector3(-pw / 2.0, ph / 2.0, 0), "cartel", Vector3(0, 0, 1),
+			[Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
+		for sx in [-1.0, 1.0]:
+			tbox(Transform3D(Basis(Vector3(0, 0, 1), sx * 0.6).scaled_local(Vector3(0.09, 0.028, 0.002)), Vector3(sx * (pw / 2.0 - 0.012), ph / 2.0 - 0.006, 0.002)), 0xe6dfc4)
+		_xf = inner
+	box(0.1, 0.42, 0.14, 1.75, 0.05, 0.36, blue)                                    # the bench, on its two legs
+	for x in [0.32, 1.6]:
+		box(x, -0.7, 0.28, 0.05, 1.12, 0.05, blue)
+	_xf = keep
+	solid(Vector3(at.x, g + 1.2, at.y), Vector3(4.0, 2.6, 0.14), turn)
+	var bench: Vector3 = b * Vector3(0.97, 0, 0.32)
+	solid(Vector3(at.x + bench.x, g + 0.25, at.y + bench.z), Vector3(1.8, 0.9, 0.4), turn)
+	for x in [-1.97, 1.97]:
+		var post: Vector3 = b * Vector3(x, 0, 1.41)
+		solid(Vector3(at.x + post.x, g + 1.2, at.y + post.z), Vector3(0.14, 2.6, 0.14))
+	shelter = NW + ex * at.x + ez * at.y
+	var stop := at + out * 2.15                     # (before its front posts, on the pavement, short of the road)
+	bus_stop = NW + ex * stop.x + ez * stop.y
+	var road := ex * out.x + ez * out.y             # (to the road, on the map)
+	bus_h = atan2(road.x, road.y)
 
 ## the outline of the island (u, v), `grow` metres bigger all round: straight along the road, round on the other side
 func _isle_outline(grow: float) -> Array:

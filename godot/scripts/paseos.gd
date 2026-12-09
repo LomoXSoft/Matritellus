@@ -64,7 +64,7 @@ const CORRO_NEAR := 70.0                    # only within this of you (nobody to
 const CORRO_PAIR := 300.0                   # seconds before the same two stop again
 const CORRO_EACH := 90.0                    # ...and before either stops with anybody
 const CORRO_GAP := 2.8                      # seconds between their lines
-const NO_CORRO := ["pochi", "goat"]         # (El Pochi's talks are the user's own)
+const NO_CORRO := ["goat"]                  # (El Pochi as well since the user, 9 Dec 2026: «Sin excepciones»)
 const OWN_CORRO := {"vasile": "vasile_corrillo", "edut": "edut_corrillo", "chino": "chino_corrillo", "alcalde": "alcalde_corrillo"}
 
 var G

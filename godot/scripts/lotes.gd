@@ -28,7 +28,10 @@ const CELL_BIG := 512.0           # the rest -- painted walls, brick, wood, each
 ## and its normal smaller, some a third less memory. Only the small squares (col, colf): the big ones would step by
 ## 8 mm, on painted and photo walls and on the pavements MapData reads back (slabs_add). `--mallas-movil` tries it on
 ## a computer. (In the cache's fingerprint: a cache of one kind is never read as the other.)
-static var packed: bool = OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--mallas-movil")
+## Since 9 Dec 2026 on a computer too (the user: «aplicar los dos remedios a todas las versiones», Optimización's
+## guion/estudio_recursos.md: the houses' meshes 1760 -> 830 MB on the card, 8.6 -> 5.8 ms of its frame looking down a
+## long street). `--mallas-pc`: a computer's meshes as they were, to compare.
+static var packed: bool = not OS.get_cmdline_user_args().has("--mallas-pc")
 ## ...and there, the small pieces (colf: bars, rods, knobs, drawn no further than FINE_FAR) kept on the graphics card
 ## only near the camera (Sistemas, 28 Nov 2026; the user: "Si, quitaselas cuando están lejos en android"). They were
 ## some 360 MB of it, 112 squares; packed in memory (zstd) they are 56. Each square's mesh is read back from the card
