@@ -124,6 +124,10 @@ func _wanted() -> Array:
 			# the arcade fighting game (tokken.gd) says its own buttons: Fuerte, Rápido, Poder, II; Elegir on the roster
 			var tk = g.get("tokken")
 			return tk.touch_buttons() if tk != null and tk.has_method("touch_buttons") else []
+		"ladrillazo":
+			# LADRILLAZO at the Recress (ladrillazo.gd): Girar, Soltar, ↺ and II; the stick on the left moves the piece
+			var lz = g.get("ladrillazo")
+			return lz.touch_buttons() if lz != null else []
 		"perchos":
 			# a game of perchos with Felipe (perchos.gd): Tirar (or Otra), and Atrás
 			var pc = g.get("perchos")

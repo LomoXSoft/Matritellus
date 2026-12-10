@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmn5om0gw86y8"
-path="res://.godot/imported/arm.jpg-7e531fec158f8e12ddc64e1ba4b709f5.ctex"
+path.s3tc="res://.godot/imported/arm.jpg-7e531fec158f8e12ddc64e1ba4b709f5.s3tc.ctex"
+path.etc2="res://.godot/imported/arm.jpg-7e531fec158f8e12ddc64e1ba4b709f5.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/texturas/white_rough_plaster/arm.jpg"
-dest_files=["res://.godot/imported/arm.jpg-7e531fec158f8e12ddc64e1ba4b709f5.ctex"]
+dest_files=["res://.godot/imported/arm.jpg-7e531fec158f8e12ddc64e1ba4b709f5.s3tc.ctex", "res://.godot/imported/arm.jpg-7e531fec158f8e12ddc64e1ba4b709f5.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -5,8 +5,13 @@ extends RefCounted
 ##   - If you don't visit him within 4 in-game hours after finishing Koke's job, he rings you on the phone.
 ##   - Entry fee: 100 €. Prizes: 1st 500 €, 2nd 200 €, 3rd 100 €. 8 Seta Panda cars of distinct colours, at night (auto
 ##     22:30). If you bring your own Seta Panda (< 25 m), 0 % commission; if Xandro lends you one, -10 % commission.
-##   - Mission mode (until you finish top 3 once): always "Circuito de las Rondas" (2 laps); free retries until podium.
-##   - Daily minigame afterwards: once per in-game day for 100 € (lose fee if 4th+), rotating between 3 Madridejos routes.
+##   - Mission mode (until you finish top 3 once): always "Circuito de las Rondas" (1 lap); free retries until podium.
+##   - Daily minigame afterwards: once per in-game day for 100 € (lose fee if 4th+), rotating between 6 Madridejos routes.
+##   - The routes (the user, 9 Dec 2026: «Algunas carreras de Xandro son demasiado rectas, planas y aburridas», and of the
+##     answer «De Xandro me gusta todo, impleméntalo»): bends through the old town and round the roundabouts, the real
+##     climbs and drops of the relief, a tipped trailer to jump on two of them, a dirt shortcut on the Molino's, the town's
+##     traffic left out on the Ferial's, a Tricornio posted on three (racing is not legal: seen, it is a chase), Xandro's
+##     crowd at the sharpest bends, flares at the line, and the slipstream behind any car for you and for the rivals.
 
 const Chara = preload("res://scripts/chara.gd")
 const CarS = preload("res://scripts/car.gd")
@@ -48,13 +53,55 @@ const CORNER_W := 14.0          # m either side of a point that a bend is measur
 const AHEAD := 26.0             # m ahead a rival looks for something in its way (more at speed)
 const MY_HALF := 0.95           # half a Panda's width, and a little
 
+const SLIP_REACH := 22.0        # m behind another car that its slipstream reaches
+const SLIP_HALF := 1.7          # ...m either side of its line
+const SLIP_MAX := 0.06          # the most it adds to top speed and pull, right behind it (you and the rivals alike)
+const A_LAT_DIRT := 0.72        # the grip on a farm track, as a share of A_LAT
+const CROWD_BENDS := 3          # bends with Xandro's crowd at them
+const CROWD_EACH := 4           # ...neighbours at each
+const GUARD_SIGHT := 48.0       # m a posted Tricornio sees you racing from (a clear line, police.gd _can_see)
+const PATROL_SIGHT := 60.0      # ...and the town's own patrol cars, on a route left open to traffic
+
+## Each route: the places it goes through, in order ("via"), each reached from the one before by the shortest way
+## (MapData's one-way streets kept, so the roundabouts go round the right way). A bare Vector2 is reached over the wide
+## asphalt (6.5 m and more, as before); [p, mode] over "n" any asphalt (the old town's narrow streets, the Camino Hondo),
+## "t" the farm tracks too, "p" the fairground's paths too, or "r" a point of its own, straight on from the one before
+## (a finish beside a place). "jump": a tipped trailer of Xandro's own put in the middle of the road for the race
+## (props.gd _trailer, taken away after), on the straight of wide asphalt nearest that spot -- the town's own are put
+## about at random each time the game starts. "closed": round to the line again (laps); "traffic": the town's cars left out on it (on the others its streets are
+## closed); "guard": a Tricornio posted along it (not in the story's race); "short": dirt shortcuts, {a, b, via}: from
+## the route's point nearest a to the one nearest b over the farm tracks through via, with no checkpoint between, so
+## each racer takes the way it likes. All by where they are, never by node: the map is baked again now and then.
 const ROUTES := [
-	{"id": "rondas", "name_key": "xandro_route_0", "laps": 1, "closed": true,          # (one lap: the first race, the story's -- the user, 28 Nov 2026: "Dos vueltas es demasiado")
-		"anchors": [Vector2(560.0, -350.0), Vector2(150.0, -250.0), Vector2(66.0, -526.0)]},
+	{"id": "rondas", "name_key": "xandro_route_0", "laps": 1, "closed": true, "guard": true,          # (one lap: the first race, the story's -- the user, 28 Nov 2026: "Dos vueltas es demasiado")
+		"via": [[Vector2(481.0, -197.0), "n"], Vector2(149.3, -227.1), Vector2(-20.0, -390.0), Vector2(32.0, -533.0),      # (its first stretch as it was, less the dead end it went up and back down; then up the Arroyuelo Alto, 19 m)
+			Vector2(14.9, -566.0), Vector2(65.0, -619.0)]},      # (round the Tricornios' roundabout and a half, by their barracks)
 	{"id": "avenidas", "name_key": "xandro_route_1", "laps": 1, "closed": true,
-		"anchors": [Vector2(740.0, 180.0), Vector2(140.0, 80.0), Vector2(66.0, -526.0)]},
-	{"id": "ferial", "name_key": "xandro_route_2", "laps": 1, "closed": false,
-		"anchors": [Vector2(850.0, 260.0), Vector2(350.0, 510.0), Vector2(185.0, 520.0)]},
+		"jump": Vector2(300.0, -120.0),
+		"via": [Vector2(744.5, -15.7), Vector2(474.0, -75.0), Vector2(96.0, -167.0), [Vector2(104.0, -112.0), "n"],
+			[Vector2(59.0, -123.0), "n"], [Vector2(-31.0, -207.0), "n"], Vector2(-97.0, -260.0), Vector2(-20.0, -390.0), Vector2(32.0, -533.0),      # (the Calle de Madrid through the old town; up the Arroyuelo Alto, 19 m)
+			Vector2(146.8, -556.5), Vector2(151.0, -459.0), Vector2(227.0, -433.0)]},
+	{"id": "ferial", "name_key": "xandro_route_2", "laps": 1, "closed": false, "traffic": true, "guard": true,
+		"via": [Vector2(883.0, 260.0), Vector2(857.0, 230.0), Vector2(498.0, 158.0), Vector2(113.0, 74.0), Vector2(130.0, 451.0),      # (round the roundabout of the old Madrid road; down the Calle de los Arcos)
+			Vector2(234.0, 493.0), Vector2(212.0, 555.0), Vector2(199.0, 595.0), Vector2(192.4, 615.4), [Vector2(178.2, 610.5), "p"],
+			[Vector2(166.4, 587.7), "p"], [Vector2(150.3, 592.8), "p"], [Vector2(156.2, 602.8), "p"], [Vector2(134.2, 660.3), "r"]]},      # (round the fountain at the fairground's gate, and on into it)
+	{"id": "molino", "name_key": "xandro_route_3", "laps": 1, "closed": false, "jump": Vector2(-400.0, -480.0),
+		"via": [Vector2(65.0, -619.0), Vector2(14.9, -566.0), Vector2(-7.0, -555.0), Vector2(-63.0, -473.0), Vector2(-166.0, -310.0),      # (down the Calle del Santo, 17 m)
+			Vector2(-186.0, -277.0), Vector2(-311.0, -364.0), Vector2(-278.0, -430.0), Vector2(-416.0, -489.0), Vector2(-524.0, -523.0),      # (up the Cipreses)
+			[Vector2(-538.0, -596.0), "n"], [Vector2(-616.0, -603.0), "n"], [Vector2(-722.0, -755.0), "t"], [Vector2(-595.0, -746.0), "t"],      # (the Camino de las Aspas)
+			Vector2(-591.0, -736.0), Vector2(-457.0, -715.0), [Vector2(-460.0, -653.0), "n"], [Vector2(-385.0, -595.0), "n"], [Vector2(-318.0, -604.0), "n"],
+			Vector2(-314.0, -625.0), [Vector2(-293.5, -735.0), "r"]],      # (and up the Dulcinea del Toboso to the mill)
+		"short": [{"a": Vector2(-457.0, -715.0), "b": Vector2(-314.0, -625.0), "via": [Vector2(-402.0, -734.0), Vector2(-339.0, -676.0)]}]},
+	{"id": "ermitas", "name_key": "xandro_route_4", "laps": 1, "closed": false, "guard": true,
+		"via": [Vector2(450.0, -983.0), Vector2(332.0, -922.0), Vector2(193.0, -825.0), Vector2(-17.0, -710.0),      # (San Cristóbal's)
+			Vector2(-104.0, -733.0), Vector2(-152.0, -592.0), Vector2(-183.0, -491.0), Vector2(-134.0, -470.0), Vector2(-146.0, -446.0),      # (down the Cristo del Humilladero; round San Sebastián's park)
+			Vector2(-102.0, -414.0), Vector2(-126.0, -378.0), Vector2(-166.0, -310.0), Vector2(-246.0, -192.0), Vector2(-347.0, -68.0),
+			Vector2(-488.0, -81.0), Vector2(-524.0, 36.0), Vector2(-578.0, 96.0), Vector2(-541.1, 130.8), [Vector2(-491.3, 115.2), "r"]]},      # (to the Caridad's)
+	{"id": "estacion", "name_key": "xandro_route_5", "laps": 1, "closed": false,
+		"via": [Vector2(474.0, -75.0), Vector2(113.0, 74.0), Vector2(320.0, 440.0), Vector2(343.0, 520.0),
+			Vector2(372.2, 556.3), Vector2(435.0, 596.0),      # (round the station's roundabout...)
+			Vector2(465.0, 602.0), Vector2(426.0, 578.0), Vector2(372.2, 556.3), Vector2(349.0, 601.0), Vector2(300.0, 725.0),
+			Vector2(291.0, 644.0), Vector2(337.0, 538.0)]},      # (...and every block round it, to the line on the straight back north)
 ]
 
 var G
@@ -69,6 +116,11 @@ var _start_u := Vector2(0.78, -0.62)
 var _start_h := 0.0
 var _road_adj: Dictionary = {}     # Cached wide asphalt graph (width >= 6.5 m)
 var _route_cache: Dictionary = {}  # route_idx -> built route Dictionary
+var _adj: Dictionary = {}          # mode ("n", "t", "p") -> its road graph, as _road_adj ("w")
+var _b_pts: Array = []             # (get_route's working lists: the points, their half widths, on a track, the junctions)
+var _b_hw: Array = []
+var _b_dirt: Array = []
+var _b_ids: Array = []
 
 var _t := 0.0
 var _rung := false
@@ -83,6 +135,20 @@ var _tractor_wp := 0
 var _route: Dictionary = {}        # Active route data
 var _checkpoints: Array = []       # Expanded per-lap checkpoints: Array[Vector2]
 var _cp_path_idx: Array = []       # Matching path index (with lap offset) per checkpoint
+var _cp_s: Array = []              # ...and how far round the race it is, in metres (progress, for the places)
+var _fx: Array = []                # what the race put about (flares, dust): freed with it
+var _flares: Array = []            # [light, phase] of each flare at the line
+var _crowd: Array = []             # Xandro's crowd at the bends: [figure, bend point, phase]
+var _guard = null                  # the Tricornio posted along the route (until it gives chase: then police.gd's)
+var _chased := false               # seen racing: a chase on (police.spotted)
+var _watch_t := 0.0
+var _slip: Dictionary = {}         # car -> how deep in another's slipstream it is (0..1)
+var _hud_slip: Label
+var _bump_t := 0.0
+var _p_boost0 := 1.0               # your car's speed_boost before the race (put back after)
+var _shortcut_told := false
+var _ramp = null                   # Xandro's own tipped trailer on the route (get_route "jump"), and its entry in props.ramps
+var _ramp_rec = null
 var _cp_i := 0
 var _out_t := 0.0
 var _cd_t := 0.0
@@ -97,6 +163,7 @@ var _closed_keys: Dictionary = {}  # ...and what we closed
 var _movers: Array = []            # this tick: what moves on the road (the racers first, _n_racers of them)
 var _n_racers := 0
 var _parked_at: Dictionary = {}    # route point index -> the parked cars on the stretch that ends there (race start)
+var _moved_away: Array = []        # parked cars taken off a narrow street of a closed route for the race (put back after)
 var _win := PackedFloat32Array()   # one rival's look ahead: [ahead, across, half width, speed along] per thing
 var _cp_cur: MeshInstance3D
 var _cp_next: MeshInstance3D
@@ -384,22 +451,56 @@ func _ensure_graph() -> void:
 		_road_adj[s.na].append([s.nb, d, s.hw])
 		_road_adj[s.nb].append([s.na, d, s.hw])
 
-func _nearest_graph_node(p: Vector2) -> int:
-	_ensure_graph()
+## the road graph a route's leg goes over: "w" the wide asphalt (_road_adj), "n" any asphalt a Panda fits down (4 m and
+## more), "t" and the farm tracks, "p" and the fairground's paths (pedestrian in the map, asphalt in the game: ferial.gd)
+func _graph(mode: String) -> Dictionary:
+	if mode == "w" or mode == "":
+		_ensure_graph()
+		return _road_adj
+	if _adj.has(mode):
+		return _adj[mode]
+	var g := {}
+	for s in MapData.segs:
+		var k: int = int(s.road["k"])
+		var h: String = String(s.road.get("h", ""))
+		if h.begins_with("motorway") or h in ["footway", "path", "cycleway", "steps"] or MapData._blocked.has(s):
+			continue
+		if k == 2 and not (mode == "p" and h == "pedestrian"):
+			continue
+		if k == 1 and mode == "n":
+			continue
+		if k != 2 and MapData.main_comp[s.na] == 0:
+			continue
+		if k == 0 and s.hw * 2.0 < 4.0:
+			continue
+		var d: float = s.a.distance_to(s.b)
+		if not g.has(s.na):
+			g[s.na] = []
+		if not g.has(s.nb):
+			g[s.nb] = []
+		g[s.na].append([s.nb, d, s.hw])
+		g[s.nb].append([s.na, d, s.hw])
+	_adj[mode] = g
+	return g
+
+func _nearest_graph_node(p: Vector2, mode := "w") -> int:
 	var best := -1
 	var bd := 1e12
-	for node_id in _road_adj:
+	for node_id in _graph(mode):
 		var d: float = (MapData.nodes[node_id] as Vector2).distance_squared_to(p)
 		if d < bd:
 			bd = d
 			best = int(node_id)
 	return best
 
-func _shortest_path(src: int, dst: int, forbid_a := -1, forbid_b := -1) -> Array:
+## the shortest way from junction src to dst over the graph of `mode` (not against a one-way street; never along the
+## stretch forbid_a-forbid_b)
+func _shortest_path(src: int, dst: int, forbid_a := -1, forbid_b := -1, mode := "w") -> Array:
 	if src < 0 or dst < 0:
 		return []
 	if src == dst:
 		return [src]
+	var adj: Dictionary = _graph(mode)
 	var dist := {src: 0.0}
 	var prev := {}
 	var heap: Array = [[0.0, src]]
@@ -428,9 +529,11 @@ func _shortest_path(src: int, dst: int, forbid_a := -1, forbid_b := -1) -> Array
 			continue
 		if u == dst:
 			break
-		for edge in _road_adj.get(u, []):
+		for edge in adj.get(u, []):
 			var v: int = int(edge[0])
 			if forbid_a >= 0 and ((u == forbid_a and v == forbid_b) or (u == forbid_b and v == forbid_a)):
+				continue
+			if MapData.one_way_says(u, v) == -1:
 				continue
 			var mul: float = 0.9 if float(edge[2]) >= 4.5 else 1.0
 			var nc: float = c + float(edge[1]) * mul
@@ -455,49 +558,194 @@ func _shortest_path(src: int, dst: int, forbid_a := -1, forbid_b := -1) -> Array
 	out.reverse()
 	return out
 
+## (get_route) a point on the route, unless it is on top of the last one
+func _b_add(q: Vector2, hw: float, dirt: int) -> void:
+	if not _b_pts.is_empty() and (_b_pts[-1] as Vector2).distance_to(q) <= 2.0:
+		return
+	_b_pts.append(q)
+	_b_hw.append(hw)
+	_b_dirt.append(dirt)
+
+## (get_route) the junctions of a way found, onto the route: each with the half width of the stretch that ends at it
+func _b_path(sub: Array, first_hw: float) -> void:
+	for idx in sub:
+		var i := int(idx)
+		var prev: int = int(_b_ids[-1]) if not _b_ids.is_empty() else -1
+		if prev == i:
+			continue
+		_b_ids.append(i)
+		var hw := first_hw
+		var dirt := 0                                # (the kind of way: 0 asphalt, 1 a farm track, 2 a path paved for the fair)
+		if prev >= 0:
+			var sq = MapData.seg_between(prev, i)
+			hw = MapData.fitted_hw(sq) if sq != null else 3.5
+			dirt = int(sq.road["k"]) if sq != null else 0
+		_b_add(MapData.nodes[i], hw, dirt)
+
 func get_route(r_idx: int) -> Dictionary:
 	r_idx = posmod(r_idx, ROUTES.size())
 	if _route_cache.has(r_idx):
 		return _route_cache[r_idx]
 	_ensure_graph()
 	var def: Dictionary = ROUTES[r_idx]
-	var anchors: Array = def["anchors"]
-	var node_chain: Array = [_start_ne]
-	for a in anchors:
-		node_chain.append(_nearest_graph_node(a as Vector2))
-	if bool(def["closed"]):
-		node_chain.append(_start_sw)
+	var closed: bool = bool(def["closed"])
 	var start_hw := 3.5
 	var s0 = MapData.seg_between(_start_sw, _start_ne) if _start_sw >= 0 and _start_ne >= 0 else null
 	if s0 != null:
 		start_hw = MapData.fitted_hw(s0)
-	var raw_pts: Array = [_start_proj]
-	var raw_hw: Array = [start_hw]               # (the half width of the stretch that ends at each point)
-	var ids := PackedInt32Array()                # the junctions it goes through, in order (_close_route)
-	for k in range(node_chain.size() - 1):
-		var sub := _shortest_path(int(node_chain[k]), int(node_chain[k + 1]), _start_ne if bool(def["closed"]) else -1, _start_sw if bool(def["closed"]) else -1)
-		for idx in sub:
-			if ids.is_empty() or ids[ids.size() - 1] != int(idx):
-				ids.append(int(idx))
-			var q: Vector2 = MapData.nodes[idx]
-			if raw_pts.is_empty() or (raw_pts[-1] as Vector2).distance_to(q) > 2.0:
-				raw_pts.append(q)
-				var hw_q := start_hw
-				if ids.size() >= 2:
-					var sq = MapData.seg_between(ids[ids.size() - 2], ids[ids.size() - 1])
-					hw_q = MapData.fitted_hw(sq) if sq != null else 3.5
-				raw_hw.append(hw_q)
-	if bool(def["closed"]):
-		if (raw_pts[-1] as Vector2).distance_to(_start_proj) > 4.0:
-			raw_pts.append(_start_proj)
-			raw_hw.append(start_hw)
-	# Subdivide long straight legs (~22 m max) for smooth AI lookahead and minimap display
+	_b_pts = [_start_proj]
+	_b_hw = [start_hw]
+	_b_dirt = [0]
+	_b_ids = []
+	var fa: int = _start_ne if closed else -1          # (a round route never goes back along the grid's own straight)
+	var fb: int = _start_sw if closed else -1
+	var cur: int = _start_ne
+	var snaps: Array = []                                # how far from each place asked for the junction it found is (-1: no way there)
+	_b_path([_start_ne], start_hw)
+	for v in def["via"]:
+		var p := Vector2.ZERO
+		var mode := "w"
+		if v is Array:
+			p = v[0]
+			mode = String(v[1])
+		else:
+			p = v
+		if mode == "r":
+			_b_add(p, float(_b_hw[-1]), int(_b_dirt[-1]))
+			cur = _nearest_graph_node(p, "n")
+			snaps.append(0.0)
+			continue
+		var dst := _nearest_graph_node(p, mode)
+		var first: bool = cur == _start_ne and _b_ids.size() <= 1      # (off the grid: never straight back down it, past the cars on it)
+		var sub := _shortest_path(cur, dst, _start_ne if first else fa, _start_sw if first else fb, mode)
+		if sub.is_empty():
+			push_warning("xandro: no way to %s on route %s" % [str(p), def["id"]])
+			snaps.append(-1.0)
+			continue
+		snaps.append((MapData.nodes[dst] as Vector2).distance_to(p))
+		_b_path(sub, start_hw)
+		cur = dst
+	if closed:
+		_b_path(_shortest_path(cur, _start_sw, fa, fb, "w"), start_hw)
+		if (_b_pts[-1] as Vector2).distance_to(_start_proj) > 4.0:
+			_b_pts.append(_start_proj)
+			_b_hw.append(start_hw)
+			_b_dirt.append(0)
+	var ids := PackedInt32Array(_b_ids)
+	var dn := _densify(_b_pts, _b_hw, _b_dirt)
+	var dense: Array = dn[0]
+	var dense_hw: PackedFloat32Array = dn[1]
+	var dense_dirt: PackedByteArray = dn[2]
+	var cum := _cum_of(dense)
+	var total: float = cum[cum.size() - 1]
+	var vlim := _vlim_of(dense, cum, dense_hw, dense_dirt)
+	var n_d := dense.size()
+	# the jump: where along it the trailer is; the rivals go square up it (no line of their own across the road there)
+	var lane := PackedFloat32Array()
+	lane.resize(n_d)
+	lane.fill(NAN)
+	# the dirt shortcuts
+	var shorts: Array = []
+	for sh in def.get("short", []):
+		var built := _build_short(sh, dense, cum, vlim)
+		if not built.is_empty():
+			shorts.append(built)
+	var jump := {}
+	var jump_i := -1
+	if def.has("jump"):
+		var best_d := 420.0
+		for k in range(2, n_d - 2):
+			var sk: float = cum[k]
+			if sk < 150.0 or sk > total - 120.0 or (dense[k] as Vector2).distance_to(def["jump"]) >= best_d:
+				continue
+			var cut := false                                 # (not on a stretch a shortcut cuts: everybody goes over it)
+			for sh3 in shorts:
+				if sk > cum[int(sh3["ia"])] - 40.0 and sk < cum[int(sh3["ib"])] + 30.0:
+					cut = true
+			if cut:
+				continue
+			var a0: Vector2 = _along(dense, cum, sk - 32.0)
+			var b0: Vector2 = _along(dense, cum, sk + 42.0)      # (room to come down and get it straight before the next corner)
+			var u0: Vector2 = ((dense[k] as Vector2) - a0).normalized()
+			if u0.dot((b0 - (dense[k] as Vector2)).normalized()) < 0.996:
+				continue
+			var wide := true
+			for k2 in range(n_d):
+				if cum[k2] > sk - 34.0 and cum[k2] < sk + 44.0 and (dense_hw[k2] < 3.4 or dense_dirt[k2] != 0):
+					wide = false
+			if not wide:
+				continue
+			best_d = (dense[k] as Vector2).distance_to(def["jump"])
+			jump_i = k
+		if jump_i >= 0:
+			var sj: float = cum[jump_i]
+			jump = {"p": dense[jump_i], "u": ((dense[jump_i] as Vector2) - _along(dense, cum, sj - 20.0)).normalized(), "s": sj}
+			for k in range(n_d):
+				if cum[k] > sj - 55.0 and cum[k] < sj + 18.0:
+					lane[k] = 0.0
+					vlim[k] = maxf(vlim[k], 17.0)                 # (and at a speed that gets them off it)
+	# Build evenly spaced checkpoints + key corner checkpoints along 1 lap (none inside a shortcut's stretch; one where
+	# you come down off the trailer)
+	var base_cps: Array = []
+	var base_cp_idx: Array = []
+	var last_cp_d := 0.0
+	var last_dir: Vector2 = _start_u
+	for k in range(2, n_d - 1):
+		var d_here: float = cum[k]
+		var seg_d: float = d_here - last_cp_d
+		var dir_here := ((dense[k] as Vector2) - (dense[k - 1] as Vector2)).normalized()
+		var turn := last_dir.dot(dir_here)
+		var in_short := false
+		for sh2 in shorts:
+			if k > int(sh2["ia"]) and k <= int(sh2["ib"]):
+				in_short = true
+		if in_short:
+			continue
+		var land: bool = jump_i >= 0 and k == jump_i + 1
+		if seg_d >= 115.0 or (seg_d >= 55.0 and turn < 0.72) or (land and seg_d >= 30.0):
+			base_cps.append(dense[k])
+			base_cp_idx.append(k)
+			last_cp_d = d_here
+			last_dir = dir_here
+	base_cps.append(dense[-1])
+	base_cp_idx.append(n_d - 1)
+	var data := {
+		"idx": r_idx,
+		"id": def["id"],
+		"name_key": def["name_key"],
+		"laps": int(def["laps"]),
+		"closed": closed,
+		"traffic": bool(def.get("traffic", false)),
+		"guard": bool(def.get("guard", false)),
+		"pts": PackedVector2Array(dense),
+		"cum": cum,
+		"lap_len": total,
+		"base_cps": base_cps,
+		"base_cp_idx": base_cp_idx,
+		"nodes": ids,
+		"hw": dense_hw,
+		"dirt": dense_dirt,
+		"lane": lane,
+		"vlim": vlim,
+		"jump": jump,
+		"short": shorts,
+		"snaps": snaps,
+	}
+	data["bends"] = _crowd_bends(data)
+	data["tractor_i"] = _tractor_spot(data)
+	_route_cache[r_idx] = data
+	return data
+
+## points no more than ~22 m apart (for the rivals' look ahead and the minimap), with their half widths and dirt
+static func _densify(raw_pts: Array, raw_hw: Array, raw_dirt: Array) -> Array:
 	var dense: Array = []
 	var dense_hw := PackedFloat32Array()
+	var dense_dirt := PackedByteArray()
 	for k in range(raw_pts.size()):
 		var a: Vector2 = raw_pts[k]
 		dense.append(a)
 		dense_hw.append(float(raw_hw[k]))
+		dense_dirt.append(int(raw_dirt[k]))
 		if k + 1 < raw_pts.size():
 			var b: Vector2 = raw_pts[k + 1]
 			var d: float = a.distance_to(b)
@@ -505,15 +753,22 @@ func get_route(r_idx: int) -> Dictionary:
 			for s in range(1, steps):
 				dense.append(a.lerp(b, float(s) / float(steps)))
 				dense_hw.append(float(raw_hw[k + 1]))
+				dense_dirt.append(int(raw_dirt[k + 1]))
+	return [dense, dense_hw, dense_dirt]
+
+static func _cum_of(pts: Array) -> PackedFloat32Array:
 	var cum := PackedFloat32Array([0.0])
 	var total := 0.0
-	for k in range(1, dense.size()):
-		total += (dense[k] as Vector2).distance_to(dense[k - 1] as Vector2)
+	for k in range(1, pts.size()):
+		total += (pts[k] as Vector2).distance_to(pts[k - 1] as Vector2)
 		cum.append(total)
-	# What each point lets a rival of skill 1.0 go at: a bend's speed by how sharp it is over CORNER_W either side
-	# (a corner of the streets as a curve of radius r: v = sqrt(A_LAT r)), then from the end backwards what braking at
-	# A_BRAKE allows before the bends to come (v² = vc² + 2 a d). (The points are 2 to 44 m apart: by metres, not by
-	# points.)
+	return cum
+
+## What each point lets a rival of skill 1.0 go at: a bend's speed by how sharp it is over CORNER_W either side (a corner
+## of the streets as a curve of radius r: v = sqrt(A_LAT r)) -- tighter in a narrow street, where there is no cutting it,
+## and with less grip on a farm track -- then from the end backwards what braking at A_BRAKE allows before the bends to
+## come (v² = vc² + 2 a d). (The points are 2 to 44 m apart: by metres, not by points.)
+func _vlim_of(dense: Array, cum: PackedFloat32Array, dense_hw: PackedFloat32Array, dense_dirt: PackedByteArray, end_v := 40.0) -> PackedFloat32Array:
 	var n_d := dense.size()
 	var vlim := PackedFloat32Array()
 	vlim.resize(n_d)
@@ -525,44 +780,125 @@ func get_route(r_idx: int) -> Dictionary:
 			if din.length() > 0.5 and dout.length() > 0.5:
 				var th: float = absf(din.angle_to(dout))
 				if th > 0.05:
-					v = sqrt(A_LAT * maxf(6.0, CORNER_W / tan(minf(th, 2.9) / 2.0)))
+					var room: float = clampf(0.62 + 0.07 * (dense_hw[k] * 2.0 - 4.0), 0.62, 1.0)
+					var a_lat: float = A_LAT * (A_LAT_DIRT if dense_dirt[k] == 1 else 1.0)
+					var rad: float = CORNER_W / tan(minf(th, 2.9) / 2.0)
+					if th > 1.3:                       # (a street corner, square or sharper: round it no wider than the street lets you)
+						rad = minf(rad, 2.4 * dense_hw[k])
+					v = sqrt(a_lat * maxf(6.0, rad) * room)
 		vlim[k] = minf(v, 40.0)
+	vlim[n_d - 1] = minf(vlim[n_d - 1], end_v)
 	for k in range(n_d - 2, -1, -1):
 		vlim[k] = minf(vlim[k], sqrt(vlim[k + 1] * vlim[k + 1] + 2.0 * A_BRAKE * (cum[k + 1] - cum[k])))
-	# Build evenly spaced checkpoints + key corner checkpoints along 1 lap
-	var base_cps: Array = []
-	var base_cp_idx: Array = []
-	var last_cp_d := 0.0
-	var last_dir: Vector2 = _start_u
-	for k in range(2, dense.size() - 1):
-		var d_here: float = cum[k]
-		var seg_d: float = d_here - last_cp_d
-		var dir_here := ((dense[k] as Vector2) - (dense[k - 1] as Vector2)).normalized()
-		var turn := last_dir.dot(dir_here)
-		if seg_d >= 115.0 or (seg_d >= 55.0 and turn < 0.72):
-			base_cps.append(dense[k])
-			base_cp_idx.append(k)
-			last_cp_d = d_here
-			last_dir = dir_here
-	base_cps.append(dense[-1])
-	base_cp_idx.append(dense.size() - 1)
-	var data := {
-		"idx": r_idx,
-		"id": def["id"],
-		"name_key": def["name_key"],
-		"laps": int(def["laps"]),
-		"closed": bool(def["closed"]),
-		"pts": PackedVector2Array(dense),
-		"cum": cum,
-		"lap_len": total,
-		"base_cps": base_cps,
-		"base_cp_idx": base_cp_idx,
-		"nodes": ids,
-		"hw": dense_hw,
-		"vlim": vlim,
-	}
-	_route_cache[r_idx] = data
-	return data
+	return vlim
+
+## A dirt shortcut: from the route's point nearest sh.a to the one nearest sh.b over the farm tracks through sh.via, as
+## a line of its own the rivals can follow ({ia, ib, pts, cum, hw, dirt, vlim, len}); {} if there is no way or it is
+## not shorter.
+func _build_short(sh: Dictionary, dense: Array, cum: PackedFloat32Array, vlim_main: PackedFloat32Array) -> Dictionary:
+	var ia := -1
+	var ib := -1
+	var bd := INF
+	for k in range(dense.size()):
+		var d: float = (dense[k] as Vector2).distance_to(sh["a"])
+		if d < bd:
+			bd = d
+			ia = k
+	bd = INF
+	for k in range(ia + 1, dense.size()):
+		var d: float = (dense[k] as Vector2).distance_to(sh["b"])
+		if d < bd:
+			bd = d
+			ib = k
+	if ia < 0 or ib <= ia + 1:
+		return {}
+	_b_pts = [dense[ia]]
+	_b_hw = [2.0]
+	_b_dirt = [1]
+	_b_ids = []
+	var cur := _nearest_graph_node(dense[ia], "t")
+	_b_ids.append(cur)
+	for q in sh["via"] + [dense[ib]]:
+		var dst := _nearest_graph_node(q, "t")
+		var sub := _shortest_path(cur, dst, -1, -1, "t")
+		if sub.is_empty():
+			return {}
+		_b_path(sub, 2.0)
+		cur = dst
+	_b_add(dense[ib], 2.0, 1)
+	var dn := _densify(_b_pts, _b_hw, _b_dirt)
+	var pts: Array = dn[0]
+	var c2 := _cum_of(pts)
+	var length: float = c2[c2.size() - 1]
+	if length >= cum[ib] - cum[ia]:
+		return {}
+	return {"ia": ia, "ib": ib, "pts": PackedVector2Array(pts), "cum": c2, "hw": dn[1], "dirt": dn[2],
+		"vlim": _vlim_of(pts, c2, dn[1], dn[2], vlim_main[ib]), "len": length, "lane": PackedFloat32Array()}
+
+## the sharpest bends (the slowest points), at least 250 m apart and not by the line: where Xandro's crowd stands.
+## [the bend's point, the way out of it (its outside), half width]
+func _crowd_bends(rd: Dictionary) -> Array:
+	var pts: PackedVector2Array = rd["pts"]
+	var cum: PackedFloat32Array = rd["cum"]
+	var vlim: PackedFloat32Array = rd["vlim"]
+	var order: Array = []
+	for k in range(1, pts.size() - 1):
+		if vlim[k] < 15.0 and vlim[k] <= vlim[k - 1] and vlim[k] <= vlim[k + 1] and cum[k] > 150.0 and cum[k] < cum[cum.size() - 1] - 60.0:
+			order.append(k)
+	order.sort_custom(func(a, b): return vlim[a] < vlim[b])
+	var out: Array = []
+	var used: Array = []
+	for k in order:
+		if out.size() >= CROWD_BENDS:
+			break
+		var far := true
+		for u in used:
+			if absf(cum[k] - cum[u]) < 250.0 or pts[k].distance_to(pts[u]) < 60.0:
+				far = false
+		var near_b: Dictionary = MapData.nearest_road(pts[k])
+		var sg_b = near_b.get("seg")
+		if sg_b == null or float(MapData.clr[sg_b.na if sg_b.a.distance_to(pts[k]) < sg_b.b.distance_to(pts[k]) else sg_b.nb]) < float(rd["hw"][k]) + 1.6:
+			far = false                                  # (a corner with room on its pavements for them)
+		if not far:
+			continue
+		var din: Vector2 = (pts[k] - pts[k - 1]).normalized()
+		var dout: Vector2 = (pts[k + 1] - pts[k]).normalized()
+		var left := Vector2(din.y, -din.x)
+		var outside: Vector2 = -left if din.cross(dout) < 0.0 else left      # (away from where it turns)
+		used.append(k)
+		out.append([pts[k], outside, float(rd["hw"][k])])
+	return out
+
+## where the tractor of the cameo goes: on the longest straight of wide asphalt between a quarter and four fifths of the
+## way (narrow streets and the farm tracks are no place for it), or at 58 % as it was
+func _tractor_spot(rd: Dictionary) -> int:
+	var pts: PackedVector2Array = rd["pts"]
+	var cum: PackedFloat32Array = rd["cum"]
+	var hw: PackedFloat32Array = rd["hw"]
+	var n_p := pts.size()
+	if n_p < 12:
+		return -1
+	var total: float = cum[n_p - 1]
+	var best := -1
+	var best_len := 0.0
+	var run_i := -1
+	for k in range(1, n_p - 1):
+		var ok: bool = hw[k] >= 3.4 and rd["dirt"][k] == 0 and cum[k] > total * 0.25 and cum[k] < total * 0.8 			and absf(cum[k] - float((rd["jump"] as Dictionary).get("s", -999.0))) > 90.0      # (not by the trailer)
+		if ok:
+			var din: Vector2 = (pts[k] - pts[k - 1]).normalized()
+			var dout: Vector2 = (pts[k + 1] - pts[k]).normalized()
+			ok = din.dot(dout) > 0.97
+		if ok:
+			if run_i < 0:
+				run_i = k
+			if cum[k] - cum[run_i] > best_len:
+				best_len = cum[k] - cum[run_i]
+				best = run_i
+		else:
+			run_i = -1
+	if best >= 0 and best_len > 80.0:
+		return clampi(best + 1, 2, n_p - 3)
+	return clampi(int(n_p * 0.58), 2, n_p - 3)
 
 ## the point `s` metres along a line of points whose running lengths are `cum`
 static func _along(pts: Array, cum: PackedFloat32Array, s: float) -> Vector2:
@@ -575,6 +911,17 @@ static func _along(pts: Array, cum: PackedFloat32Array, s: float) -> Vector2:
 	var t: float = (s - cum[i - 1]) / maxf(0.001, cum[i] - cum[i - 1])
 	return (pts[i - 1] as Vector2).lerp(pts[i], t)
 
+## the same on a packed line
+static func _along_p(pts: PackedVector2Array, cum: PackedFloat32Array, s: float) -> Vector2:
+	var n := cum.size()
+	if s <= 0.0:
+		return pts[0]
+	if s >= cum[n - 1]:
+		return pts[n - 1]
+	var i: int = clampi(cum.bsearch(s), 1, n - 1)
+	var t: float = (s - cum[i - 1]) / maxf(0.001, cum[i] - cum[i - 1])
+	return pts[i - 1].lerp(pts[i], t)
+
 # ---------------- The route closed, and what is on it ----------------
 ## The race's streets closed to the town's traffic while it lasts (traffic.gd closed: no car comes out on them or turns
 ## into them, and one left on them goes when nobody sees it), as the delivery lorry's are (sabotaje.gd _close_route), and
@@ -583,6 +930,15 @@ static func _along(pts: Array, cum: PackedFloat32Array, s: float) -> Vector2:
 func _close_route() -> void:
 	var T = G.traffic
 	if T == null:
+		return
+	if bool(_route.get("traffic", false)):           # (a route left open: the town's cars about as ever, and they see the racers)
+		var seen0: Array = []
+		for r in _rivals:
+			seen0.append(r["car"])
+		if _tractor != null:
+			seen0.append(_tractor)
+		T.extra = seen0
+		_find_parked()
 		return
 	var keys := {}
 	var ids: PackedInt32Array = _route.get("nodes", PackedInt32Array())
@@ -627,6 +983,13 @@ func _open_route() -> void:
 	T.extra = []
 	_parked_at.clear()
 	_movers.clear()
+	for c in _moved_away:                        # (their cars back where they were)
+		if is_instance_valid(c) and c.has_meta("xandro_moved"):
+			var was: Array = c.get_meta("xandro_moved")
+			c.visible = bool(was[0])
+			c.collision_layer = int(was[1])
+			c.remove_meta("xandro_moved")
+	_moved_away.clear()
 
 ## The cars parked on the route, by the stretch they are on (the one ending at point k): a rival only looks at those of
 ## the stretches just ahead of it. Worked out once, at the start (they do not move unless knocked).
@@ -663,6 +1026,17 @@ func _find_parked() -> void:
 							best = d2
 							at = j
 		if at >= 0:
+			# on a route closed for the race the neighbours have moved their cars off it (in the narrow streets there was no
+			# getting past them, and in the wide ones a pack of seven had no room either: the rivals stood behind them till
+			# they were put on past, 9 Dec 2026)
+			var hws_p: PackedFloat32Array = _route.get("hw", PackedFloat32Array())
+			if not bool(_route.get("traffic", false)) and at < hws_p.size() and sqrt(best) < hws_p[at] + 0.6 \
+					and not c.has_meta("xandro_moved") and c != G.in_car and String(c.kind) not in ["tricornio", "pitufo"]:
+				c.set_meta("xandro_moved", [c.visible, c.collision_layer])
+				c.visible = false
+				c.collision_layer = 0
+				_moved_away.append(c)
+				continue
 			if not _parked_at.has(at):
 				_parked_at[at] = []
 			_parked_at[at].append(c)
@@ -677,11 +1051,13 @@ func _gather_movers() -> void:
 		if hc != _player_car and is_instance_valid(hc):
 			_movers.append(hc)
 	for r in _rivals:
-		if is_instance_valid(r["car"]):
+		if is_instance_valid(r["car"]) and not r.has("parked"):      # (gone home: _park_finished)
 			_movers.append(r["car"])
 	_n_racers = _movers.size()
 	if _tractor != null and is_instance_valid(_tractor):
 		_movers.append(_tractor)
+	if _guard != null and is_instance_valid(_guard) and not _chased:
+		_movers.append(_guard)
 	for e in G.police.cops:
 		if is_instance_valid(e["car"]):
 			_movers.append(e["car"])
@@ -718,6 +1094,18 @@ func _lane_free(cand: float, upto: float, spd: float) -> bool:
 			return false
 	return true
 
+## Over the line, out of your sight, a rival goes off home: out of the way of the ones still to come (they stood where
+## they stopped, at the kerb or not, and the ones behind could not get to the line for them, 9 Dec 2026). Its place in
+## the race stays (progress), for the podium.
+func _park_finished(r: Dictionary) -> void:
+	var c = r["car"]
+	c.set_speed(Vector2.ZERO)
+	c.visible = false
+	c.collision_layer = 0
+	c.collision_mask = 0
+	c.doze(true)
+	r["parked"] = true
+
 ## a rival's own entry (both kinds of race)
 func _new_rival(rc, col: int, i: int, slot_pos: Vector2, look: Dictionary, voice: String, grid_lat: float) -> Dictionary:
 	rc.speed_boost = AI_BOOST
@@ -736,7 +1124,12 @@ func _new_rival(rc, col: int, i: int, slot_pos: Vector2, look: Dictionary, voice
 		"stuck_p": slot_pos,
 		"progress": 0.0,
 		"look": look,
+		"launch": float(i / 2) * 0.3,  # (off the line row by row, not the seven at once into the first corner)
 		"voice": voice,
+		"sh": null,                  # the dirt shortcut it is on, if any (the route's "short")
+		"sh_wp": 1,
+		"takes": i % 2 == 1,         # (three of the seven take the shortcuts, the others keep to the asphalt)
+		"done_sh": {},               # ...those it has been past already
 	}
 
 # ---------------- Race lifecycle ----------------
@@ -864,10 +1257,13 @@ func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 	var n_pts := pts.size()
 	_checkpoints.clear()
 	_cp_path_idx.clear()
+	_cp_s.clear()
+	var cum_r: PackedFloat32Array = _route["cum"]
 	for lap in range(laps):
 		for j in range((_route["base_cps"] as Array).size()):
 			_checkpoints.append(_route["base_cps"][j])
 			_cp_path_idx.append(int(_route["base_cp_idx"][j]) + lap * (n_pts - 1))
+			_cp_s.append(float(lap) * float(_route["lap_len"]) + cum_r[int(_route["base_cp_idx"][j])])
 	_cp_i = 0
 	_out_t = 0.0
 	_cd_t = COUNTDOWN_S
@@ -908,6 +1304,7 @@ func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 	_player_car.repair()
 	_player_car.set_speed(Vector2.ZERO)
 	_player_car.set_lights(true, true)
+	_p_boost0 = _player_car.speed_boost
 	if G.in_car != _player_car:
 		G._enter_car(_player_car)
 
@@ -929,6 +1326,7 @@ func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 	# Slow ITV-less tractor cameo along a straight stretch of the route
 	_spawn_tractor_cameo(pts)
 	_close_route()
+	_race_fx(true)
 
 	# 3D Checkpoint beacons & race HUD
 	_make_beacons()
@@ -953,7 +1351,9 @@ func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 func _spawn_tractor_cameo(pts: PackedVector2Array) -> void:
 	if pts.size() < 12:
 		return
-	var idx := int(pts.size() * 0.58)
+	var idx: int = int(_route.get("tractor_i", -1))       # (on a long straight of wide asphalt: get_route _tractor_spot)
+	if idx < 0:
+		idx = int(pts.size() * 0.58)
 	idx = clampi(idx, 2, pts.size() - 3)
 	var p: Vector2 = pts[idx]
 	var dir: Vector2 = (pts[idx + 1] - p).normalized()
@@ -1040,6 +1440,11 @@ func _make_hud() -> void:
 		lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_hud_lap)
 	vb.add_child(_hud_time)
+	_hud_slip = G.hud._label(15, Color("8fd4ff"))
+	_hud_slip.text = Loc.t("xandro_rebufo")
+	_hud_slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_slip.visible = false
+	vb.add_child(_hud_slip)
 	panel.add_child(vb)
 	panel.rotation = deg_to_rad(-1.2)
 	_hud_box = panel
@@ -1089,6 +1494,7 @@ func _clear_hud() -> void:
 	_hud_pos = null
 	_hud_lap = null
 	_hud_time = null
+	_hud_slip = null
 
 func _update_hud(pos: int) -> void:
 	if _hud_pos == null or not is_instance_valid(_hud_pos):
@@ -1147,10 +1553,9 @@ func _player_progress() -> float:
 		return -1.0
 	if _cp_i >= _checkpoints.size():
 		return 1e9
-	var target_idx: int = int(_cp_path_idx[_cp_i])
-	var cp_pos: Vector2 = _checkpoints[_cp_i]
+	var cp_pos: Vector2 = _checkpoints[_cp_i]      # (in metres round the race, as the rivals' progress: _drive_ai)
 	var next_d: float = _player_car.p.distance_to(cp_pos)
-	return float(target_idx) * 30.0 - next_d
+	return float(_cp_s[_cp_i]) - next_d
 
 func _compute_pos() -> int:
 	var my_prog := _player_progress()
@@ -1169,80 +1574,164 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	var c = r["car"]
 	if not is_instance_valid(c):
 		return
-	var pts: PackedVector2Array = _route["pts"]
-	var n_pts := pts.size()
 	var closed: bool = bool(_route["closed"])
 	var laps: int = int(_route["laps"])
-	var wp: int = int(r["wp"])
 	var lap: int = int(r["lap"])
+	# The line it follows: the route's, or a dirt shortcut's while it is on one (its own points, from the route's point
+	# ia to its point ib)
+	var sh = r.get("sh")
+	var P: Dictionary = _route if sh == null else sh
+	var pts: PackedVector2Array = P["pts"]
+	var cum: PackedFloat32Array = P["cum"]
+	var vlim: PackedFloat32Array = P["vlim"]
+	var hws: PackedFloat32Array = P["hw"]
+	var dirts: PackedByteArray = P["dirt"]
+	var lanes: PackedFloat32Array = P.get("lane", PackedFloat32Array())
+	var n_pts := pts.size()
+	var wp: int = int(r["wp"]) if sh == null else int(r["sh_wp"])
+	if r.has("parked"):                          # (over the line: gone home, _park_finished)
+		return
+	if _race_t < float(r.get("launch", 0.0)):
+		c.drive(0.0, 0.0, true, true, dt)
+		return
 	# Rescue if flipped or stuck > 3 s
 	if c.p.distance_to(r["stuck_p"]) < 1.2:
 		r["stuck_t"] = float(r["stuck_t"]) + dt
 	else:
 		r["stuck_t"] = 0.0
 		r["stuck_p"] = c.p
-	if c.flipped() or float(r["stuck_t"]) > 3.0:
-		var back_i := clampi(wp - 1, 0, n_pts - 2)
-		var past: float = float(r.get("blk_s", -1.0))      # (held up behind something standing with no side free -- you on the grid, a
-		if past >= 0.0 and not c.flipped():                  # broken-down car --: put past it, not back behind it again)
-			var cum0: PackedFloat32Array = _route["cum"]
-			for k in range(wp, n_pts - 1):
-				if cum0[k] > past + 8.0:
-					back_i = k
-					wp = k + 1
-					r["wp"] = wp
-					break
-			r["blk_s"] = -1.0
-		var b_dir := (pts[back_i + 1] - pts[back_i]).normalized()
+	if float(r.get("progress", 0.0)) > float(r.get("prog_best", -1.0)) + 3.0:
+		r["prog_best"] = float(r.get("progress", 0.0))
+		r["prog_t"] = 0.0
+	else:
+		r["prog_t"] = float(r.get("prog_t", 0.0)) + dt      # (rocking to and fro at a wall, backing off and in again: no further round)
+	if c.flipped() or float(r["stuck_t"]) > 4.5 or float(r["prog_t"]) > 8.0:
+		# put back on its line a little further on than it got (past a hairpin it could not get round, past what held it
+		# up with no side free -- you on the grid, a broken-down car --), square along the road, clear of the others
+		var s_at: float = float(r.get("s", cum[clampi(wp - 1, 0, n_pts - 1)])) + 6.0
+		var past: float = float(r.get("blk_s", -1.0))
+		if past >= 0.0 and not c.flipped():
+			s_at = maxf(s_at, past + 8.0)
+		r["blk_s"] = -1.0
+		var js: float = float((_route.get("jump", {}) as Dictionary).get("s", -999.0))
+		if sh == null and s_at > js - 8.0 and s_at < js + 8.0:
+			s_at = js + 12.0                         # (not on top of the trailer: past it)
+		s_at = minf(s_at, cum[n_pts - 1] - 1.0)
+		for _try in range(4):
+			var clear := true
+			var q0: Vector2 = _along_p(pts, cum, s_at)
+			for j2 in range(_n_racers):
+				var oc = _movers[j2]
+				if oc != c and is_instance_valid(oc) and (oc.p as Vector2).distance_to(q0) < 4.5:
+					clear = false
+			if clear or s_at >= cum[n_pts - 1] - 8.0:
+				break
+			s_at = minf(s_at + 7.0, cum[n_pts - 1] - 1.0)
+		var q: Vector2 = _along_p(pts, cum, s_at)
+		var b_dir: Vector2 = (_along_p(pts, cum, s_at + 3.0) - _along_p(pts, cum, s_at - 3.0)).normalized()
+		if b_dir.length_squared() < 0.5:
+			b_dir = Vector2(sin(c.h), cos(c.h))
+		var k_at: int = clampi(cum.bsearch(s_at), 1, n_pts - 1)
 		var rightv := Vector2(-b_dir.y, b_dir.x)
-		c.place(pts[back_i] + rightv * clampf(float(r["lane0"]), -1.8, 1.8), atan2(b_dir.x, b_dir.y))
-		r["lat"] = clampf(float(r["lane0"]), -1.8, 1.8)
+		var lat0: float = clampf(float(r["lane0"]), -1.8, 1.8) if hws[k_at] > 2.9 else 0.0
+		c.place(q + rightv * lat0, atan2(b_dir.x, b_dir.y))
+		r["lat"] = lat0
+		r["s"] = s_at
+		r["rescues"] = int(r.get("rescues", 0)) + 1
+		if r.has("resc_at"):                     # (the self-test's: where and why)
+			r["resc_at"].append("%s(%.0f,%.0f)%s" % ["F" if c.flipped() else ("B" if past >= 0.0 else "S"), c.p.x, c.p.y, "" if sh == null else "sh"])
 		c.set_speed(b_dir * 8.0)
 		r["stuck_t"] = 0.0
+		r["prog_t"] = 0.0
 		r["stuck_p"] = c.p
+		wp = k_at
+		if sh == null:
+			r["wp"] = wp
+		else:
+			r["sh_wp"] = wp
 		return
 
-	# Advance waypoint when reached, or gone past (a wide line round a corner left it behind them for good)
+	# Along the line: past a point once level with it (its stretch's end), or near it; then where it is, in metres
+	wp = clampi(wp, 1, n_pts - 1)
+	var fwd_c := Vector2(sin(c.h), cos(c.h))
 	while wp < n_pts - 1:
-		var seg_in: Vector2 = (pts[wp] - pts[wp - 1]).normalized() if wp > 0 else (pts[1] - pts[0]).normalized()
-		var d_wp: float = c.p.distance_to(pts[wp])
-		if d_wp < 16.0 or (d_wp < 40.0 and (c.p - pts[wp]).dot(seg_in) > 0.0):
+		var seg: Vector2 = pts[wp] - pts[wp - 1]
+		var sl: float = seg.length()
+		if sl < 0.01 or (c.p - pts[wp - 1]).dot(seg / sl) >= sl - 0.5 or c.p.distance_to(pts[wp]) < 3.0:
+			wp += 1
+			continue
+		# turned in early at a sharp corner (it aims round it): on the next stretch already, and going along it
+		var nxt: Vector2 = pts[wp + 1] - pts[wp]
+		var d_here: float = Geometry2D.get_closest_point_to_segment(c.p, pts[wp - 1], pts[wp]).distance_to(c.p)
+		var d_next: float = Geometry2D.get_closest_point_to_segment(c.p, pts[wp], pts[wp + 1]).distance_to(c.p)
+		if nxt.length_squared() > 0.01 and d_next < d_here and fwd_c.dot(nxt.normalized()) > 0.3:
 			wp += 1
 		else:
 			break
-	if wp >= n_pts - 1 and c.p.distance_to(pts[n_pts - 1]) < 16.0:
-		if closed and lap + 1 < laps:
-			lap += 1
-			wp = 1
-		else:
-			lap = laps
-	r["wp"] = wp
-	r["lap"] = lap
-	var target_pt: Vector2 = pts[mini(wp, n_pts - 1)]
-	r["progress"] = float(lap * (n_pts - 1) + wp) * 30.0 - c.p.distance_to(target_pt)
-
-	if lap >= laps:
-		c.drive(0.0, 0.0, true, true, dt)
-		return
-
-	# Where it is on the stretch it is driving (from point a_i to point b_i), and across the road
-	var a_i := maxi(0, wp - 1)
-	var b_i := mini(wp, n_pts - 1)
+	var a_i := wp - 1
+	var b_i := wp
 	var leg: Vector2 = pts[b_i] - pts[a_i]
 	var dir: Vector2 = leg.normalized() if leg.length_squared() > 0.01 else Vector2(sin(c.h), cos(c.h))
 	var perp := Vector2(-dir.y, dir.x)
-	var cum: PackedFloat32Array = _route["cum"]
-	var vlim: PackedFloat32Array = _route["vlim"]
-	var s_car: float = cum[a_i] + (c.p - pts[a_i]).dot(dir)
+	var s_car: float = clampf(cum[a_i] + (c.p - pts[a_i]).dot(dir), cum[a_i], cum[b_i])
+	r["s"] = s_car
+	var at_end: bool = wp >= n_pts - 1 and (c.p.distance_to(pts[n_pts - 1]) < 14.0 or s_car >= cum[n_pts - 1] - 1.0)
+	var main_n: int = (_route["pts"] as PackedVector2Array).size()
+	var main_cum: PackedFloat32Array = _route["cum"]
+	var lap_len: float = float(_route["lap_len"])
+	if sh != null:
+		if at_end:                               # off the shortcut: back on the route past its end
+			r["sh"] = null
+			r["done_sh"][int(sh["ia"])] = lap
+			r["wp"] = mini(int(sh["ib"]) + 1, main_n - 1)
+			r["progress"] = float(lap) * lap_len + main_cum[int(sh["ib"])]
+			return
+		r["sh_wp"] = wp
+	else:
+		if at_end:
+			if closed and lap + 1 < laps:
+				lap += 1
+				wp = 1
+				r["done_sh"] = {}
+			else:
+				lap = laps
+		# onto a shortcut, if it is one that takes them, at its start
+		if r["takes"] and lap < laps:
+			for s2 in _route.get("short", []):
+				var ia: int = int(s2["ia"])
+				if wp > ia and wp <= ia + 3 and int((r["done_sh"] as Dictionary).get(ia, -1)) != lap:
+					r["sh"] = s2
+					r["sh_wp"] = 1
+					break
+		r["wp"] = wp
+	r["lap"] = lap
+	var s_main: float = s_car
+	if sh != null:
+		var ia2: int = int(sh["ia"])
+		s_main = main_cum[ia2] + (main_cum[int(sh["ib"])] - main_cum[ia2]) * s_car / maxf(1.0, float(sh["len"]))
+	r["progress"] = float(lap) * lap_len + s_main
+
+	if lap >= laps:
+		if not r.has("fin_t"):
+			r["fin_t"] = _race_t
+		if _race_t - float(r["fin_t"]) < 1.2 or (_player_car != null and is_instance_valid(_player_car) and _player_car.p.distance_to(c.p) < 70.0):
+			c.drive(0.0, 0.0, true, true, dt)    # (over the line first, braking; and where you can see it)
+		else:
+			_park_finished(r)
+		return
+
 	var my_lat: float = (c.p - pts[a_i]).dot(perp)
-	var bound: float = maxf(0.3, float(_route["hw"][b_i]) - 1.05)      # (as far across as it may go, either way)
+	var hw_here: float = hws[b_i]
+	var bound: float = maxf(0.3, hw_here - 1.05)      # (as far across as it may go, either way)
+	var single: bool = bound < 1.0                     # (a lane barely a car wide: in single file, no going round)
 	var spd: float = c.forward_speed()
 	var skill: float = float(r["pace"])
+	var dirt: bool = dirts[b_i] == 1
 
 	# The catch-up: on its car's speed_boost. You far ahead, more (up to AI_BOOST_MAX); it far ahead of you, a little
-	# less (down to AI_BOOST_MIN), though not in the last stretch: there it races as it is.
+	# less (down to AI_BOOST_MIN), though not in the last stretch: there it races as it is. (Progress in metres.)
 	var my_prog := float(r["progress"])
-	var total_prog := float(laps * (n_pts - 1)) * 30.0
+	var total_prog := float(laps) * lap_len
 	var boost_to := AI_BOOST
 	if _player_car != null:
 		var gap: float = _player_progress() - my_prog
@@ -1251,19 +1740,18 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 		elif gap < -150.0 and my_prog < total_prog - 350.0:
 			boost_to = lerpf(AI_BOOST, AI_BOOST_MIN, clampf((-gap - 150.0) / 300.0, 0.0, 1.0))
 	r["boost"] = move_toward(float(r["boost"]), boost_to, 0.04 * dt)
-	var boost: float = r["boost"]
+	var boost: float = clampf(float(r["boost"]) * (1.0 + SLIP_MAX * float(_slip.get(c, 0.0))), AI_BOOST_MIN, AI_BOOST_MAX)      # (and a tow in another's slipstream)
 	c.speed_boost = boost
 
 	# The speed the road ahead allows: the bends' limits worked out with the route (get_route "vlim"), braking at
-	# A_BRAKE from here; each rival's grip by its skill. (The point it aims at may be past a bend it has not reached:
-	# from two points back.)
+	# A_BRAKE from here; each rival's grip by its skill.
 	var allow := 99.0
 	for k in range(maxi(0, wp - 2), mini(n_pts, b_i + 2)):
 		var d: float = cum[k] - s_car
 		if d < -1.0:
 			continue
 		allow = minf(allow, sqrt(vlim[k] * vlim[k] + 2.0 * A_BRAKE * maxf(0.0, d - 3.0)))
-	var want: float = minf(25.0 * boost * skill, allow * sqrt(skill) * (1.0 + (boost - AI_BOOST) * 0.5))
+	var want: float = minf(25.0 * boost * skill * (0.9 if dirt else 1.0), allow * sqrt(skill) * (1.0 + (boost - AI_BOOST) * 0.5))
 
 	# What is ahead: the other racers, the tractor, the police and any car of the town's still about (this tick's
 	# _movers), and the cars parked on the stretches just ahead (_parked_at)
@@ -1273,16 +1761,23 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	for o in _movers:
 		if o != c and is_instance_valid(o):
 			_see(o, c, a_pt, dir, perp, look)
-	for k in range(b_i, mini(n_pts, b_i + 3)):
-		var here = _parked_at.get(k)
-		if here != null:
-			for o in here:
-				if is_instance_valid(o):
-					_see(o, c, a_pt, dir, perp, look)
-	# its own line across the road, or the one it pulled out to for a while
+	if sh == null:
+		for k in range(b_i, mini(n_pts, b_i + 3)):
+			var here = _parked_at.get(k)
+			if here != null:
+				for o in here:
+					if is_instance_valid(o):
+						_see(o, c, a_pt, dir, perp, look)
+	# its own line across the road, or the one it pulled out to for a while; square up a trailer (lane 0) and in single
+	# file down a lane a car wide
 	r["dodge_t"] = maxf(0.0, float(r["dodge_t"]) - dt)
+	var fixed_lane: float = lanes[b_i] if b_i < lanes.size() else NAN
 	var target_lat: float = clampf(float(r["lane0"]), -bound, bound)
-	if float(r["dodge_t"]) > 0.0:
+	if single:
+		target_lat = 0.0
+	elif not is_nan(fixed_lane):
+		target_lat = fixed_lane
+	elif float(r["dodge_t"]) > 0.0:
 		target_lat = clampf(float(r["dodge"]), -bound, bound)
 	# the nearest thing slower than it in the line it is on or going to: round it on whichever side is free (nearer
 	# where it is), or behind it at its speed if neither is
@@ -1309,7 +1804,7 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 			pick = c_left
 		if absf(c_right) <= bound and _lane_free(c_right, blk_d, spd) and (pick == INF or absf(c_right - my_lat) < absf(pick - my_lat)):
 			pick = c_right
-		if pick != INF:
+		if pick != INF and is_nan(fixed_lane):
 			r["dodge"] = pick
 			r["dodge_t"] = 2.5
 			target_lat = pick
@@ -1320,10 +1815,13 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 		r["blk_s"] = -1.0
 	r["lat"] = move_toward(float(r["lat"]), target_lat, 3.0 * dt)
 
-	# Steering: at the point ahead, on its line across the road, and kept off a racer right beside it
-	var ahead_i := mini(wp + 1, n_pts - 1)
-	var fwd_seg: Vector2 = (pts[ahead_i] - pts[maxi(0, wp - 1)]).normalized()
-	var lane_pt: Vector2 = target_pt + Vector2(-fwd_seg.y, fwd_seg.x) * float(r["lat"])
+	# Steering: at a point a little ahead along the line (further at speed: round a roundabout's ring it no longer aims
+	# across the island at a point past it), on its line across the road, and kept off a racer right beside it (gently
+	# in a narrow street, or it is pushed into the fronts)
+	var look_s: float = s_car + clampf(3.0 + maxf(0.0, spd) * 0.4, 4.5, 15.0) * (0.7 if hw_here < 3.0 else 1.0)      # (nearer in a narrow street: no cutting the corners of its houses)
+	var aim_pt: Vector2 = _along_p(pts, cum, look_s)
+	var fwd_seg: Vector2 = (_along_p(pts, cum, look_s + 2.0) - _along_p(pts, cum, look_s - 2.0)).normalized()
+	var lane_pt: Vector2 = aim_pt + Vector2(-fwd_seg.y, fwd_seg.x) * float(r["lat"])
 	var avoid := Vector2.ZERO
 	for j in range(_n_racers):
 		var oc = _movers[j]
@@ -1332,6 +1830,8 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 			var dist := delta.length()
 			if dist > 0.1 and dist < 5.5:
 				avoid += delta / dist * (5.5 - dist) * 0.7
+	if single or not is_nan(fixed_lane):
+		avoid = dir * avoid.dot(dir) * 0.3 + perp * avoid.dot(perp) * 0.15
 	var aim: Vector2 = lane_pt + avoid
 	var to: Vector2 = aim - c.p
 	var fwd := Vector2(sin(c.h), cos(c.h))
@@ -1341,15 +1841,25 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 
 	# Throttle, a lift, or the footbrake (any negative throttle at speed is all of it, car.gd drive; the handbrake
 	# only to hold it still: it breaks the back loose)
+	# nose into a wall at a corner (it wants to go and does not move, with nothing in the way): back off a little,
+	# turning the other way, and try again -- before it has to be put back on the road
+	var rev_t: float = float(r.get("rev_t", 0.0))
+	if rev_t > 0.0:
+		r["rev_t"] = rev_t - dt
+		c.drive(-1.0, -signf(ang) if absf(ang) > 0.15 else 0.0, false, true, dt, dirt)
+		return
+	if want > 3.0 and absf(spd) < 0.6 and blk_d == INF and float(r["stuck_t"]) > 1.2 and float(r.get("rev_last", -99.0)) < _race_t - 2.5:
+		r["rev_t"] = 1.1
+		r["rev_last"] = _race_t
 	var thr := clampf((want - spd) * 0.45, -1.0, 1.0)
 	if thr > 0.0:
-		c.drive(thr, steer, false, true, dt)
+		c.drive(thr, steer, false, true, dt, dirt)
 	elif thr > -0.3:
-		c.drive(0.0, steer, false, true, dt)
+		c.drive(0.0, steer, false, true, dt, dirt)
 	elif spd > 1.0:
-		c.drive(-1.0, steer, false, true, dt)
+		c.drive(-1.0, steer, false, true, dt, dirt)
 	else:
-		c.drive(0.0, steer, true, true, dt)
+		c.drive(0.0, steer, true, true, dt, dirt)
 
 func _drive_tractor(dt: float) -> void:
 	if _tractor == null or not is_instance_valid(_tractor):
@@ -1357,8 +1867,21 @@ func _drive_tractor(dt: float) -> void:
 	var pts: PackedVector2Array = _route.get("pts", PackedVector2Array())
 	if pts.is_empty():
 		return
-	if _tractor_wp >= pts.size():
-		_tractor_wp = 1
+	# where the route goes down a narrow street or a farm track, or ends, it turns off: gone, unless you are near enough
+	# to see it go (then on it goes; it held everybody up in single file when it waited, 9 Dec 2026)
+	var hws0: PackedFloat32Array = _route.get("hw", PackedFloat32Array())
+	var dirt0: PackedByteArray = _route.get("dirt", PackedByteArray())
+	if _tractor_wp >= pts.size() or (_tractor_wp < hws0.size() and (hws0[_tractor_wp] < 3.0 or dirt0[_tractor_wp] != 0)):
+		var seen_by := false
+		for c in [_player_car] + _coop_human_cars.values():
+			if c != null and is_instance_valid(c) and (c.p as Vector2).distance_to(_tractor.p) < 70.0:
+				seen_by = true
+		if not seen_by:
+			_tractor.queue_free()
+			_tractor = null
+			return
+		if _tractor_wp >= pts.size():
+			_tractor_wp = pts.size() - 1
 	var target: Vector2 = pts[_tractor_wp]
 	if _tractor.p.distance_to(target) < 12.0:
 		_tractor_wp += 1
@@ -1404,9 +1927,17 @@ func run_tick(dt: float, _pp: Vector2) -> void:
 				if is_instance_valid(r["car"]):
 					r["car"].drive(0.0, 0.0, true, true, dt)
 			_update_hud(8)
+			_fx_tick(dt)
 			return
 
 	_race_t += dt
+	_fx_tick(dt)
+	# seen racing and caught (the Tricornios' arrest, game.gd busted): the race is lost there and then; shaken off, on
+	if _chased and not G.police.chasing:
+		_chased = false
+		if G.in_car != _player_car:
+			_finish(8, true)
+			return
 	if _hud_banner != null and is_instance_valid(_hud_banner) and _hud_banner.visible:
 		if _race_t > 1.25:
 			_hud_banner.visible = false
@@ -1414,6 +1945,9 @@ func run_tick(dt: float, _pp: Vector2) -> void:
 			_hud_banner.modulate.a = clampf(1.0 - (_race_t - 0.8) / 0.45, 0.0, 1.0)
 
 	# Check player stayed in race car
+	_slip_tick(dt)
+	if not _coop_race:
+		_watch_police(dt)
 	if G.in_car != _player_car or _player_car == null or not is_instance_valid(_player_car):
 		_out_t += dt
 		if _out_t > OUT_OF_CAR:
@@ -1473,7 +2007,7 @@ func run_tick(dt: float, _pp: Vector2) -> void:
 						Sfx.jingle([523, 659, 784, 1047], 0.08)
 						G.hud.toast("%s · %.1fs" % [lnm, _race_t], 4.0)
 					else:
-						_coop_prog[snum] = float(_cp_path_idx[lcp]) * 30.0 - lcar.p.distance_to(_checkpoints[lcp])
+						_coop_prog[snum] = float(_cp_s[lcp]) - lcar.p.distance_to(_checkpoints[lcp])
 	else:
 		# Drive 7 AI rivals & cameo tractor
 		_gather_movers()
@@ -1507,6 +2041,322 @@ func run_tick(dt: float, _pp: Vector2) -> void:
 		_minimap_t = 0.12
 		_update_minimap(false)
 
+# ---------------- What goes with a race: flares, the crowd, dust, the slipstream, the police ----------------
+## Set up with the grid (both kinds of race): the flares at the line, Xandro's crowd at the sharpest bends, a cloud of
+## dust behind each racer for the farm tracks, and (in your own race, not the story's) the Tricornio posted along it.
+func _race_fx(solo: bool) -> void:
+	_clear_fx()
+	_make_flares()
+	_make_crowd()
+	var jp: Dictionary = _route.get("jump", {})
+	if not jp.is_empty() and G.get("props") != null and G.props != null:
+		var ju: Vector2 = jp["u"]
+		_ramp = G.props._trailer(jp["p"], atan2(ju.x, ju.y))
+		_ramp_rec = G.props.ramps.back()
+	for c in [_player_car] + _rivals.map(func(r): return r["car"]) + _coop_human_cars.values():
+		if c != null and is_instance_valid(c) and not _slip.has(c):
+			_slip[c] = 0.0
+			var dust := _puffs(Color(0.66, 0.53, 0.38, 0.55), 26, 1.5, 1.6, 1.5, 0.5)
+			dust.position = Vector3(0.0, 0.25, -float(c.spec["len"]) * 0.45)
+			dust.direction = Vector3(0.0, 0.4, -1.0)
+			c.add_child(dust)
+			_fx.append(dust)
+			c.set_meta("xandro_dust", dust)
+	if solo and mission_won() and bool(_route.get("guard", false)) and not G.police_off():
+		_post_guard()
+
+## a cloud of soft puffs left where they were let go (car.gd _emitter's kind), off until told
+func _puffs(col: Color, amount: int, life: float, speed: float, puff: float, rise: float) -> CPUParticles3D:
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 8
+	sm.rings = 4
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	sm.material = m
+	var e := CPUParticles3D.new()
+	e.mesh = sm
+	e.amount = amount
+	e.lifetime = life
+	e.local_coords = false
+	e.spread = 22.0
+	e.gravity = Vector3(0.0, rise, 0.0)
+	e.initial_velocity_min = speed * 0.6
+	e.initial_velocity_max = speed * 1.3
+	e.scale_amount_min = puff * 0.6
+	e.scale_amount_max = puff * 1.2
+	var swell := Curve.new()
+	swell.add_point(Vector2(0.0, 0.35))
+	swell.add_point(Vector2(1.0, 1.0))
+	e.scale_amount_curve = swell
+	var fade := Gradient.new()
+	fade.set_color(0, col)
+	fade.set_color(1, Color(col.r, col.g, col.b, 0.0))
+	e.color_ramp = fade
+	e.emitting = false
+	Parts._puffs(e)                              # (as many as the graphics options allow)
+	return e
+
+## Two hand flares each side of the line, stuck in the ground: a red glare that flickers, and their smoke
+func _make_flares() -> void:
+	var rightv := Vector2(-_start_u.y, _start_u.x)
+	var hw: float = float((_route.get("hw", PackedFloat32Array([3.5])) as PackedFloat32Array)[0])
+	for side in [-1.0, 1.0]:
+		for k in range(2):
+			var at: Vector2 = _start_proj + _start_u * (1.5 - float(k) * 9.0) + rightv * side * (hw + 0.9)
+			var root := Node3D.new()
+			G.add_child(root)
+			root.global_position = MapData.at(at, 0.0)
+			root.add_child(Parts.part("cyl", 0xb8322a, Vector3(0.0, 0.18, 0.0), Vector3(0.05, 0.36, 0.05)))
+			var tip := Parts.part("ball", 0xffd0b0, Vector3(0.0, 0.4, 0.0), Vector3.ONE * 0.09)
+			var tm := StandardMaterial3D.new()
+			tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			tm.albedo_color = Color(1.0, 0.55, 0.45)
+			tip.material_override = tm
+			root.add_child(tip)
+			var smoke := _puffs(Color(0.95, 0.45, 0.42, 0.42), 18, 3.2, 0.5, 1.1, 0.9)
+			smoke.position = Vector3(0.0, 0.45, 0.0)
+			smoke.direction = Vector3(0.0, 1.0, 0.0)
+			smoke.spread = 30.0
+			root.add_child(smoke)
+			smoke.emitting = true
+			if k == 0:                           # (one light a side)
+				var lt := OmniLight3D.new()
+				lt.light_color = Color(1.0, 0.28, 0.18)
+				lt.omni_range = 9.0
+				lt.light_energy = 2.2
+				lt.shadow_enabled = false
+				lt.position = Vector3(0.0, 0.6, 0.0)
+				root.add_child(lt)
+				_flares.append([lt, randf() * TAU])
+			_fx.append(root)
+
+## Xandro's crowd: some neighbours on the pavement on the outside of the sharpest bends (get_route "bends"), facing the
+## road, who wave and jump as the cars go by
+func _make_crowd() -> void:
+	var voices := ["adult_m", "adult_f", "old_m", "kid", "adult_m", "adult_f", "old_f", "adult_m"]
+	var vi := 0
+	for b in _route.get("bends", []):
+		var bp: Vector2 = b[0]
+		var outside: Vector2 = b[1]
+		var hw: float = float(b[2])
+		var along := Vector2(-outside.y, outside.x)
+		for j in range(CROWD_EACH):
+			var at := Vector2.INF
+			var near: Dictionary = MapData.nearest_road(bp)
+			var sg = near.get("seg")
+			if sg == null:
+				break
+			var nd: Vector2 = sg.a if sg.a.distance_to(bp) < sg.b.distance_to(bp) else sg.b
+			var room: float = float(MapData.clr[sg.na if nd == sg.a else sg.nb])      # (free of houses that far round the junction)
+			for side in [1.0, -1.0]:                 # (the outside of the bend; if there is no room there, the inside)
+				for d in [hw + 1.0, hw + 0.6, hw + 1.8]:
+					var q: Vector2 = bp + outside * side * d + along * (float(j) - (CROWD_EACH - 1) * 0.5) * 0.95
+					if q.distance_to(nd) < room - 0.3 and MapData.road_edge_dist(q) >= 0.25:
+						at = q
+						break
+				if at != Vector2.INF:
+					break
+			if at == Vector2.INF:                    # (or on the pavement the town's walkers use there, game.gd _pavement)
+				var want: Vector2 = bp + outside * (hw + 1.0) + along * (float(j) - (CROWD_EACH - 1) * 0.5) * 0.95
+				var q2: Vector2 = G._pavement(want)
+				if q2.distance_to(want) <= 6.0 and MapData.road_edge_dist(q2) >= 0.15:
+					at = q2
+			if at == Vector2.INF:
+				continue
+			var voice: String = voices[vi % voices.size()]
+			vi += 1
+			var f = G._make_npc("", G._neighbour_look(voice), voice, at)
+			f.still = true
+			f.walker = false
+			var to: Vector2 = bp - at
+			f.h = atan2(to.x, to.y)
+			f.home = at
+			f.sync()
+			_crowd.append([f, bp, randf() * TAU])
+
+## The Tricornio posted along the route: parked at the kerb some way round it, lights off, waiting
+func _post_guard() -> void:
+	var pts: PackedVector2Array = _route["pts"]
+	var hws: PackedFloat32Array = _route["hw"]
+	var n_p := pts.size()
+	var k0 := clampi(int(n_p * 0.5), 2, n_p - 3)
+	var at_k := -1
+	for d in range(0, n_p / 3):
+		for k in [k0 + d, k0 - d]:
+			if at_k < 0 and k > 2 and k < n_p - 3 and hws[k] >= 3.4 and _route["dirt"][k] == 0:
+				var din: Vector2 = (pts[k] - pts[k - 1]).normalized()
+				var dout: Vector2 = (pts[k + 1] - pts[k]).normalized()
+				if din.dot(dout) > 0.98:
+					at_k = k
+	if at_k < 0:
+		return
+	var u: Vector2 = (pts[at_k + 1] - pts[at_k]).normalized()
+	var right := Vector2(-u.y, u.x)
+	var spot: Vector2 = pts[at_k] - right * (hws[at_k] - 1.15)
+	var c = CarS.new()
+	G.add_child(c)
+	c.setup("tricornio", 0x2456b8, spot, atan2(-u.x, -u.y))        # (facing the racers as they come)
+	c.seat(G.officer_look("tricornio"))
+	c.set_speed(Vector2.ZERO)
+	c.doze(true)                                 # (still till it sees you: no rolling down a slope)
+	_guard = c
+
+## Every quarter of a second: does a patrol car see you racing? The Tricornio posted along the route, and on a route
+## left open to traffic the town's own patrol cars too. Seen, it gives chase (police.gd, as with the turbo): the race is
+## not legal. Muted or not -- the race mutes the heat, not a car that saw you.
+func _watch_police(dt: float) -> void:
+	if _chased or _player_car == null or not is_instance_valid(_player_car) or G.police_off() or G.in_car != _player_car:
+		return
+	_watch_t -= dt
+	if _watch_t > 0.0:
+		return
+	_watch_t = 0.25
+	var pp: Vector2 = _player_car.p
+	if _guard != null and is_instance_valid(_guard) and _guard.p.distance_to(pp) < GUARD_SIGHT and G.police._can_see(_guard, pp, GUARD_SIGHT):
+		var gc = _guard
+		_guard = null
+		_set_chase(gc, "tricornio")
+		return
+	if bool(_route.get("traffic", false)) and G.traffic != null:
+		for e in G.traffic.list:
+			var kind: String = String(e["car"].kind)
+			if (kind == "pitufo" or kind == "tricornio") and (e["car"].p as Vector2).distance_to(pp) < PATROL_SIGHT and G.police._can_see(e["car"], pp, PATROL_SIGHT):
+				G.traffic.list.erase(e)
+				_set_chase(e["car"], kind)
+				return
+
+func _set_chase(c, kind: String) -> void:
+	_chased = true
+	c.doze(false)
+	G.police.spotted(c, _player_car.p)
+	if c.has_method("set_lights"):
+		c.set_lights(true, true)
+	G.hud.toast(Loc.t("t_xandro_tricornio" if kind == "tricornio" else "t_xandro_pitufo"), 4.5)
+
+## How deep each racer is in the slipstream of the one in front of it (_slip, 0..1): close behind it, in its line, both
+## at speed. The rivals take theirs in _drive_ai (speed_boost); yours goes on your car here.
+func _slip_tick(dt: float) -> void:
+	var cars: Array = []
+	if _player_car != null and is_instance_valid(_player_car):
+		cars.append(_player_car)
+	for r in _rivals:
+		if is_instance_valid(r["car"]) and not r.has("parked"):
+			cars.append(r["car"])
+	for hc in _coop_human_cars.values():
+		if hc != _player_car and is_instance_valid(hc):
+			cars.append(hc)
+	for c in cars:
+		var best := 0.0
+		var spd: float = c.forward_speed()
+		if spd > 11.0:
+			var f := Vector2(sin(c.h), cos(c.h))
+			var side := Vector2(-f.y, f.x)
+			for o in cars:
+				if o == c:
+					continue
+				var rel: Vector2 = o.p - c.p
+				var ahead: float = rel.dot(f)
+				if ahead < 2.5 or ahead > SLIP_REACH or absf(rel.dot(side)) > SLIP_HALF:
+					continue
+				if (o.vel as Vector2).dot(f) < 9.0:
+					continue
+				best = maxf(best, 1.0 - (ahead - 2.5) / (SLIP_REACH - 2.5) * 0.6)
+		_slip[c] = move_toward(float(_slip.get(c, 0.0)), best, dt * (2.5 if best > float(_slip.get(c, 0.0)) else 1.5))
+	if _player_car != null and is_instance_valid(_player_car):
+		var ps: float = float(_slip.get(_player_car, 0.0))
+		_player_car.speed_boost = _p_boost0 * (1.0 + SLIP_MAX * ps)
+		if _hud_slip != null and is_instance_valid(_hud_slip):
+			_hud_slip.visible = ps > 0.2
+			_hud_slip.modulate.a = clampf(ps * 1.6, 0.0, 1.0)
+
+## Each tick of the race (and the countdown): the flares flicker, the crowd cheers the cars past, the racers on a farm
+## track raise dust and are shaken about (your camera too)
+func _fx_tick(dt: float) -> void:
+	for fl in _flares:
+		var lt = fl[0]
+		if is_instance_valid(lt):
+			fl[1] = float(fl[1]) + dt * 23.0
+			lt.light_energy = 1.7 + 0.5 * sin(float(fl[1])) + 0.35 * sin(float(fl[1]) * 2.7 + 1.3)
+	var cars: Array = [_player_car] + _rivals.map(func(r): return r["car"])
+	for cr in _crowd:
+		var f = cr[0]
+		if not is_instance_valid(f):
+			continue
+		var near := false
+		for c in cars:
+			if c != null and is_instance_valid(c) and (c.p as Vector2).distance_squared_to(cr[1]) < 1600.0:
+				near = true
+				break
+		if near:
+			cr[2] = float(cr[2]) + dt * 6.0
+			f.hand_at = Vector3(0.42, 1.55 + absf(sin(float(cr[2]))) * 0.25, 0.12)
+			f.inner.rotation.z = sin(float(cr[2]) * 0.5) * 0.08
+			if sin(float(cr[2]) * 0.5) > 0.985:
+				f.hop()
+		elif f.hand_at != null:
+			f.hand_at = null
+			f.inner.rotation.z = 0.0
+	_bump_t -= dt
+	if _bump_t > 0.0:
+		return
+	_bump_t = 0.1
+	for c in cars + _coop_human_cars.values():
+		if c == null or not is_instance_valid(c) or not c.has_meta("xandro_dust"):
+			continue
+		var on_track: bool = G.on_dirt(c.p) and absf(c.forward_speed()) > 5.0 and not c.airborne()
+		var dust = c.get_meta("xandro_dust")
+		if is_instance_valid(dust):
+			dust.emitting = on_track
+		if on_track and randf() < 0.35:              # (the ruts: a jolt now and then)
+			c.apply_impulse(Vector3(0.0, c.mass * randf_range(0.25, 0.6), 0.0), Vector3(randf_range(-0.6, 0.6), 0.0, randf_range(-1.0, 1.0)))
+			if c == _player_car:
+				G.shake = maxf(G.shake, 0.12)
+		if on_track and c == _player_car and not _shortcut_told and _on_shortcut(c.p):
+			_shortcut_told = true
+			G.hud.toast(Loc.t("t_xandro_atajo"), 2.6)
+
+## is that spot on one of the route's dirt shortcuts?
+func _on_shortcut(p: Vector2) -> bool:
+	for sh in _route.get("short", []):
+		var spts: PackedVector2Array = sh["pts"]
+		for k in range(1, spts.size()):
+			if Geometry2D.get_closest_point_to_segment(p, spts[k - 1], spts[k]).distance_to(p) < 5.0:
+				return true
+	return false
+
+## what the race put about, gone (and your car's pull as it was)
+func _clear_fx() -> void:
+	for e in _fx:
+		if e != null and is_instance_valid(e):
+			e.queue_free()
+	_fx.clear()
+	_flares.clear()
+	for cr in _crowd:
+		var f = cr[0]
+		if is_instance_valid(f):
+			G.npcs.erase(f)
+			f.queue_free()
+	_crowd.clear()
+	for c in _slip.keys():
+		if c != null and is_instance_valid(c) and c.has_meta("xandro_dust"):
+			c.remove_meta("xandro_dust")
+	_slip.clear()
+	if _guard != null and is_instance_valid(_guard) and not G.police.cops.any(func(e): return e["car"] == _guard):
+		_guard.queue_free()
+	_guard = null
+	_shortcut_told = false
+	_watch_t = 0.0
+	if _ramp != null and is_instance_valid(_ramp):
+		_ramp.queue_free()
+	if _ramp_rec != null and G.get("props") != null and G.props != null:
+		G.props.ramps.erase(_ramp_rec)
+	_ramp = null
+	_ramp_rec = null
+
 func run_show() -> void:
 	if not running():
 		return
@@ -1532,6 +2382,7 @@ func _finish(pos: int, abandoned: bool) -> void:
 	if pcar != null and is_instance_valid(pcar):
 		pcar.set_speed(Vector2.ZERO)
 	if abandoned:
+		_chased = false                          # (out of the car with them after you: the chase goes on, the race is over)
 		_cleanup_race()
 		G.hud.toast(Loc.t("t_xandro_aborted"), 5.0)
 		Sfx.beep(196.0, 0.4, 2, -12.0)
@@ -1730,9 +2581,14 @@ func _cleanup_race() -> void:
 		G.hud.bigmap.race_route = PackedVector2Array()
 		G.hud.bigmap.race_cars = []
 	G.police.muted = _was_muted
+	if _chased:                                  # (over the line, or out of it, with them after you: they lose you in the crowd)
+		_chased = false
+		G.police.reset()
+	_clear_fx()
 	_open_route()                                # (the town's traffic back as it was)
 	if _player_car != null and is_instance_valid(_player_car):
 		_player_car.unbreakable = false
+		_player_car.speed_boost = _p_boost0
 	for r in _rivals:
 		var rc = r.get("car")
 		if rc != null and is_instance_valid(rc):
@@ -1882,10 +2738,13 @@ func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
 	var n_pts := pts.size()
 	_checkpoints.clear()
 	_cp_path_idx.clear()
+	_cp_s.clear()
+	var cum_r: PackedFloat32Array = _route["cum"]
 	for lap in range(laps):
 		for j in range((_route["base_cps"] as Array).size()):
 			_checkpoints.append(_route["base_cps"][j])
 			_cp_path_idx.append(int(_route["base_cp_idx"][j]) + lap * (n_pts - 1))
+			_cp_s.append(float(lap) * float(_route["lap_len"]) + cum_r[int(_route["base_cp_idx"][j])])
 	_cp_i = 0
 	_out_t = 0.0
 	_cd_t = COUNTDOWN_S
@@ -1928,6 +2787,7 @@ func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
 
 	_loan_car = null
 	_player_car = _coop_human_cars.get(my_pid)
+	_p_boost0 = 1.0
 	if _player_car != null and G.in_car != _player_car:
 		G._enter_car(_player_car)
 	if G.get("coop_local") != null and G.coop_local.active:
@@ -1962,6 +2822,7 @@ func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
 	if is_race_host:
 		_spawn_tractor_cameo(pts)
 	_close_route()                               # (on every machine: the town's traffic is each one's own)
+	_race_fx(false)
 
 	_make_beacons()
 	_update_beacons()

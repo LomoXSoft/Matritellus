@@ -15,14 +15,14 @@ const BISCUIT_ID := "galletas_perro"
 const BISCUIT_PRICE := 5
 const BISCUIT_PACK := 5
 const VET_BUY_REACH := 2.25
-## Real Madridejos veterinary clinic doors (spinning halo pickups outside until interiors are built):
-##   0: Centro Veterinario Valdehierro (Avda. de la Constitución, 88 — constitucion_88)
-## The Centro Veterinario Madridejos (Calle Arroyuelo Medio, 63), "Clínica Veterinaria Matritellus" in the game, sells
-## them inside since it has an inside (the user, 29 Nov 2026: "Que aparezcan las galletas para perro dentro"): before
-## the dispenser on its counter, world.veterinario.dentro.galletas (Pretil's veterinario_dentro.gd), bought only while
-## you are in that set. So with the clinic shut there are none there. (Its pavement spot, by the door, went: it was
-## 0.7 m from the green arrow in, and "Entrar" and "Comprar" would have shared the button.)
-const VET_SPOTS := [Vector2(74.9, -328.4)]
+## Where they are sold: inside both clinics, turning before their counters (the user, 29 Nov and 10 Dec 2026: "Que
+## aparezcan las galletas para perro dentro"; "las galletas girando en su hueco"), bought only while you are in that set:
+##   - the Centro Veterinario Madridejos (Calle Arroyuelo Medio, 63), "Clínica Veterinaria Matritellus" in the game:
+##     world.veterinario.dentro.galletas (Pretil's veterinario_dentro.gd);
+##   - the Centro Veterinario Valdehierro (Avda. de la Constitución, 88), "Valdeacero" in the game: world.vet2.dentro
+##     (vet2_dentro.gd). Its biscuits turned on its pavement until it had an inside.
+## So with a clinic shut there are none there.
+const VET_SPOTS := []
 
 ## the clinic's inside (null on a map without it)
 func _vet_inside():
@@ -32,6 +32,17 @@ func _vet_inside():
 	if vt == null:
 		return null
 	return vt.get("dentro")
+
+## both clinics' insides that sell them: the Matritellus first (Rodolfo's), then the Valdeacero's
+func _vet_sets() -> Array:
+	var out: Array = []
+	var a = _vet_inside()
+	if a != null:
+		out.append(a)
+	var v2 = G.world.get("vet2") if G != null and G.world != null else null
+	if v2 != null and v2.get("dentro") != null:
+		out.append(v2.dentro)
+	return out
 
 const BREEDS := {
 	"galgo": {
@@ -96,10 +107,10 @@ func spawn_vet_pickups() -> void:
 			"caption": Loc.t("vet_tag_buy"),
 			"label": Loc.t("inv_n_galletas_perro"),
 		})
-	var inside = _vet_inside()
-	if inside != null:
-		G.pickups.spawn(BISCUIT_ID, inside.galletas, {
-			"tag": "vet_galletas_dentro",
+	var sets := _vet_sets()
+	for k in range(sets.size()):
+		G.pickups.spawn(BISCUIT_ID, sets[k].galletas, {
+			"tag": "vet_galletas_dentro" if k == 0 else "vet_galletas_dentro%d" % (k + 1),
 			"auto": false,
 			"indoors": true,
 			"caption": Loc.t("vet_tag_buy"),
@@ -113,9 +124,11 @@ func _near_vet(pp: Vector2) -> int:
 	if G == null or G.in_car != null:
 		return -1
 	if G.indoors:
-		var inside = _vet_inside()
-		if inside != null and G.inside_of == inside and pp.distance_to(inside.galletas) < VET_BUY_REACH and not _at_rodolfo(pp):
-			return VET_SPOTS.size()
+		var sets := _vet_sets()
+		for k in range(sets.size()):
+			var inside = sets[k]
+			if G.inside_of == inside and pp.distance_to(inside.galletas) < VET_BUY_REACH and not (k == 0 and _at_rodolfo(pp)):
+				return VET_SPOTS.size() + k
 		return -1
 	for i in range(VET_SPOTS.size()):
 		if pp.distance_to(VET_SPOTS[i]) < VET_BUY_REACH:
@@ -131,7 +144,7 @@ func buy_spot() -> Vector3:
 	var idx := _near_vet(G.player.p) if G != null and G.player != null else -1
 	if idx < 0:
 		return Vector3.ZERO
-	var v: Vector2 = VET_SPOTS[idx] if idx < VET_SPOTS.size() else _vet_inside().galletas
+	var v: Vector2 = VET_SPOTS[idx] if idx < VET_SPOTS.size() else _vet_sets()[idx - VET_SPOTS.size()].galletas
 	return Vector3(v.x, MapData.foot(v) + 1.85, v.y)
 
 func buy_prompt() -> String:

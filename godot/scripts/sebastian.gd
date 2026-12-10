@@ -301,6 +301,7 @@ func _bench(at: Vector2, y: float, faces: Vector2) -> void:
 	for s in [-0.8, 0.74]:
 		box(s, 0.0, -0.27, 0.06, 0.92, 0.05, 0x2a2a2c)
 		box(s, 0.0, -0.22, 0.06, 0.42, 0.46, 0x2a2a2c)
+	seat(0.0, 0.45, -0.03, 0.8)
 	_xf = keep
 	solid(Vector3(at.x, y + 0.25, at.y), Vector3(1.8, 0.5, 0.5), atan2(-along.y, along.x))
 	yard.append(spot(at.x, at.y))

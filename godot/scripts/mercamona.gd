@@ -37,6 +37,9 @@ const GREEN := 0x1f9a55
 const MESH := 0x2f7a4a
 
 var door: Vector2               # in front of the shop's doors, on the map
+var tienda                      # its inside, a set apart (super_dentro.gd): the green arrow at its doors takes you in (the user, 10 Dec 2026)
+const SuperS = preload("res://scripts/super_dentro.gd")
+const SET_AT := Vector2(-500.0, -1500.0)     # where its set is: 222 m from any street, no tree within 100 m, 394 m from the nearest other set
 var gate: Vector2               # the car park's gate
 var yl := -3.2                  # the car park, under the shop's floor
 var un := 30.0                  # from where (along the shop) the car park runs in under it: north of that the ground is still coming down from the street
@@ -96,6 +99,10 @@ func build(world) -> void:
 	home()
 	_commit()
 	_build_shut()
+	var bz := transform.basis.z
+	tienda = SuperS.new()
+	tienda.build(world, "MERCAMONA", GREEN, SET_AT, spot(11.6, 0.25), spot(11.6, 2.4), atan2(bz.x, bz.z), 1211)
+	tienda.open = is_open
 	_tell_map()
 
 func _tell_map() -> void:
@@ -434,6 +441,8 @@ func open_at(day: int, hour: float) -> bool:
 
 func set_open(on: bool) -> void:
 	is_open = on
+	if tienda != null:
+		tienda.open = on
 	if _shut != null:
 		_shut.visible = not on
 

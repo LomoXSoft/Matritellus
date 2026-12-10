@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsusgdt70dexf"
-path="res://.godot/imported/arm.jpg-e2371531ac9ca13246248fd3a8e3defd.ctex"
+path.s3tc="res://.godot/imported/arm.jpg-e2371531ac9ca13246248fd3a8e3defd.s3tc.ctex"
+path.etc2="res://.godot/imported/arm.jpg-e2371531ac9ca13246248fd3a8e3defd.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/texturas/brick_wall_003/arm.jpg"
-dest_files=["res://.godot/imported/arm.jpg-e2371531ac9ca13246248fd3a8e3defd.ctex"]
+dest_files=["res://.godot/imported/arm.jpg-e2371531ac9ca13246248fd3a8e3defd.s3tc.ctex", "res://.godot/imported/arm.jpg-e2371531ac9ca13246248fd3a8e3defd.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -137,7 +137,7 @@ func normal_items() -> Array:
 			"name": Loc.t("inv_n_" + key_id) if Loc.TX.has("inv_n_" + key_id) else key_id,
 			"desc": Loc.t("inv_d_" + key_id) if Loc.TX.has("inv_d_" + key_id) else "",
 			"qty": qty,
-			"usable": key_id in ["kebab", "jamon_taper", "bocata", "galletas_perro"],
+			"usable": key_id in ["kebab", "jamon_taper", "bocata", "galletas_perro", "cafe"],
 			"droppable": true,
 		})
 	return out
@@ -291,6 +291,11 @@ func _refresh() -> void:
 	sel = clampi(sel, 0, SLOTS - 1)
 	queue_redraw()
 
+## an item's technical line, "(what it does)", or "" if it has none (Loc inv_t_<id>)
+static func tech_line(id: String) -> String:
+	var k := "inv_t_" + id
+	return "(%s)" % String(Loc.t(k)) if Loc.TX.has(k) else ""
+
 func _selected_item():
 	return _list_cache[sel] if sel >= 0 and sel < _list_cache.size() else null
 
@@ -316,6 +321,9 @@ func use_selected() -> bool:
 	if id == "pitillo":
 		close()
 		return G.fumar.use()
+	if id == "cafe" and G.get("mostrador") != null and G.mostrador != null:      # drunk: a quarter faster for a day (mostrador.gd)
+		close()
+		return G.mostrador.drink()
 	if id == "galletas_perro":
 		if G.perros != null:
 			var dog = G.perros.near(G.player.p, 4.5)
@@ -514,9 +522,16 @@ func _draw() -> void:
 	if chosen != null:
 		draw_string(font, info.position + Vector2(14.0, 24.0), String(chosen["name"]), HORIZONTAL_ALIGNMENT_LEFT, info.size.x - 190.0, 18, INK)
 		draw_string(font, info.position + Vector2(14.0, 46.0), String(chosen["desc"]), HORIZONTAL_ALIGNMENT_LEFT, info.size.x - 190.0, 13, SUB)
+		# what it does, in brackets under its description (the user, 10 Dec 2026: "Nombre Objeto + Descripción Lore +
+		# Descripción Técnica", e.g. "(+25% desplazamiento a pie durante 24 horas)")
+		var tech := tech_line(String(chosen.get("id", "")))
+		var below := 68.0
+		if tech != "":
+			draw_string(font, info.position + Vector2(14.0, 66.0), tech, HORIZONTAL_ALIGNMENT_LEFT, info.size.x - 190.0, 13, TAB_OBJ.darkened(0.25))
+			below = 86.0
 		if tab == 1:
 			var can_use: bool = bool(chosen.get("usable", false))
-			draw_string(font, info.position + Vector2(14.0, 68.0), Loc.t("inv_key_lock"), HORIZONTAL_ALIGNMENT_LEFT, info.size.x - (190.0 if can_use else 28.0), 13, TAB_KEY.darkened(0.15))
+			draw_string(font, info.position + Vector2(14.0, below), Loc.t("inv_key_lock"), HORIZONTAL_ALIGNMENT_LEFT, info.size.x - (190.0 if can_use else 28.0), 13, TAB_KEY.darkened(0.15))
 			if can_use:                          # (a key item you can use: the pitillo)
 				_use_rect = Rect2(info.end.x - 104.0, info.position.y + 18.0, 92.0, 34.0)
 				_round_box(_use_rect, TAB_OBJ, INK, 2.0, 10.0)
@@ -636,6 +651,11 @@ func _draw_icon(kind: String, c: Vector2, r: float) -> void:
 			draw_rect(Rect2(c + Vector2(-10, -3), Vector2(20, 3)), GOLD)
 			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 26)), INK, false, 1.8)
 			draw_line(c + Vector2(5, -12), c + Vector2(5, -18), Color("d99b4a"), 3.0)
+		"cafe":                                  # a takeaway coffee from the Rize, for Wenceslao El Multiusos (multiusos.gd)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -11), c + Vector2(9, -11), c + Vector2(6, 13), c + Vector2(-6, 13)]), Color("f4efe4"))
+			draw_rect(Rect2(c + Vector2(-8, -2), Vector2(16, 7)), Color("7a4a2a"))
+			draw_rect(Rect2(c + Vector2(-11, -15), Vector2(22, 5)), Color("3a2a20"))
+			draw_polyline(PackedVector2Array([c + Vector2(-9, -11), c + Vector2(9, -11), c + Vector2(6, 13), c + Vector2(-6, 13), c + Vector2(-9, -11)]), INK, 1.6)
 		"vino":                                  # Vasile's Don Sifón: three claret bricks with a cream band (vasile.gd)
 			for k in [-1, 0, 1]:
 				var bo: Vector2 = c + Vector2(k * 8.0, 1.0)

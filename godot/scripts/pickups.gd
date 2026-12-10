@@ -54,6 +54,7 @@ const COLORS := {
 	"galletas_perro": Color(1.0, 0.72, 0.24),
 	"bacaladitos": Color(0.45, 0.82, 1.0),
 	"vino": Color(0.86, 0.26, 0.42),
+	"cafe": Color(0.92, 0.66, 0.36),
 	"bragas": Color(1.0, 0.62, 0.80),
 }
 
@@ -355,6 +356,12 @@ func _build_mesh(kind: String) -> Node3D:
 			holder.add_child(Parts.part("box", 0x26262b, Vector3(0.0, -0.10, 0.068), Vector3(0.20, 0.06, 0.008)))
 			holder.add_child(Parts.part("cyl", 0xf4f2ec, Vector3(0.07, 0.27, 0.0), Vector3(0.022, 0.16, 0.022)))
 			holder.add_child(Parts.part("cyl", 0xd99b4a, Vector3(0.07, 0.36, 0.0), Vector3(0.023, 0.05, 0.023)))
+		"cafe":
+			# a takeaway coffee for Wenceslao El Multiusos (multiusos.gd): a white paper cup, a brown sleeve, a dark lid
+			holder.add_child(Parts.part("cyl", 0xf4efe4, Vector3(0.0, 0.0, 0.0), Vector3(0.2, 0.32, 0.2)))
+			holder.add_child(Parts.part("cyl", 0x8a5a34, Vector3(0.0, 0.0, 0.0), Vector3(0.212, 0.12, 0.212)))
+			holder.add_child(Parts.part("cyl", 0x3a2a20, Vector3(0.0, 0.175, 0.0), Vector3(0.225, 0.035, 0.225)))
+			holder.add_child(Parts.part("cyl", 0x3a2a20, Vector3(0.0, 0.2, 0.0), Vector3(0.12, 0.02, 0.12)))
 		"bragas":
 			# Josefa's knickers (bragas.gd): big, flesh-coloured, a white band at the waist with a little pink bow, lace at the legs
 			holder.add_child(Parts.part("box", 0xe9d2b8, Vector3(0.0, 0.03, 0.0), Vector3(0.46, 0.20, 0.075)))

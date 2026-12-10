@@ -680,6 +680,9 @@ func _bench(x: float, z: float, along_x: bool) -> void:
 	for s in [-0.68, 0.68]:
 		cbox(Vector3(x + (s if along_x else 0.0), 0.21, z + (0.0 if along_x else s)), Vector3(0.26, 0.42, 0.4) if along_x else Vector3(0.4, 0.42, 0.26), "granite")
 	solid(Vector3(x, 0.28, z), Vector3(size.x, 0.56, size.z))
+	var c := transform * Vector3(x, 0.56, z)                 # (somewhere to sit, asientos.gd: a slab with no back, either way)
+	var f := transform.basis * (Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0))
+	preload("res://scripts/asientos.gd").add(Vector2(c.x, c.z), c.y, Vector2(f.x, f.z), 0.85)
 	yard.append(spot(x, z))
 
 ## A strip of pavement along the foot of a wall (its line on the plan, the street on the left of whoever walks it),

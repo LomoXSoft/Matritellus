@@ -44,7 +44,7 @@ const STEPS := [
 	{"id": "deliver", "type": "deliver", "place": "kiosk", "obj": "obj_kiosk", "time": 150.0, "npc": "eusebio", "done": true, "pay": 50, "gate": true, "thanks": "paca"},
 	# --- El velatorio ---
 	{"id": "maruja", "type": "talk", "npc": "maruja", "lines": "maruja_m2", "obj": "obj_maruja", "card": "m2"},
-	{"id": "wake", "type": "goto", "place": "tanatorio", "obj": "obj_tanatorio", "passenger": "maruja", "npc": "venancio", "lines": "venancio_m2", "done": true, "pay": 75, "thanks": "maruja"},
+	{"id": "wake", "type": "goto", "place": "tanatorio_puerta", "obj": "obj_tanatorio", "passenger": "maruja", "npc": "venancio", "lines": "venancio_m2", "done": true, "pay": 75, "thanks": "maruja"},
 	# --- home and bed ---
 	{"id": "home", "type": "goto", "place": "home", "obj": "obj_home", "card": "m3", "log": false},
 	{"id": "sleep", "type": "sleep", "npc": "paca", "lines": "paca_night"},

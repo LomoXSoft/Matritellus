@@ -285,6 +285,7 @@ func _build() -> void:
 	_sign_btn.add_theme_font_size_override("font_size", 28)
 	last.add_child(_sign_btn)
 	under.add_child(last)
+	_wire_focus()
 	_hint = _text("", 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	under.add_child(_hint)
 	var over := CenterContainer.new()               # (the stamp over the sheet, in the middle of the screen)
@@ -295,6 +296,52 @@ func _build() -> void:
 	_stamp_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.add_child(_stamp_hold)
 	_stamp_hold.add_child(_stamp)
+
+## Where the cross of a pad goes from each key (the user, 9 Dec 2026: «Si estás sobre el botón Firmar, Espacio o Borrar y
+## le das a la derecha o izquierda, en vez de ir ahí la selección va hacia arriba ... Tampoco vuelve al lado izquierdo
+## del teclado al salirte del teclado por la derecha»): Godot's own guess by position went astray on the wide keys. Left
+## and right go along the row and round from one end to the other; up and down to the key of the next row whose middle
+## is nearest, the rows also going round (the top row's up is Espacio/Firmar, their down the top row).
+func _wire_focus() -> void:
+	var rows: Array = []
+	for row_k in _keys.get_children():
+		rows.append((row_k as Control).get_children())
+	rows.append([_space_btn, _sign_btn])
+	var mids: Array = []                               # (each key's middle along its row, from the row's own middle: all rows are centred)
+	for r in rows:
+		var gap := 14.0 if r.size() == 2 and r[0] == _space_btn else 6.0
+		var w := 0.0
+		for b in r:
+			w += (b as Control).custom_minimum_size.x
+		w += gap * (r.size() - 1)
+		var x := -w / 2.0
+		var m: Array = []
+		for b in r:
+			var bw: float = (b as Control).custom_minimum_size.x
+			m.append(x + bw / 2.0)
+			x += bw + gap
+		mids.append(m)
+	var nearest := func(ri: int, x: float) -> Control:
+		var best: Control = null
+		var bd := INF
+		for j in range((rows[ri] as Array).size()):
+			var d: float = absf(float(mids[ri][j]) - x)
+			if d < bd:
+				bd = d
+				best = rows[ri][j]
+		return best
+	var n := rows.size()
+	for i in range(n):
+		var r: Array = rows[i]
+		for j in range(r.size()):
+			var b: Control = r[j]
+			var x: float = mids[i][j]
+			b.focus_neighbor_left = b.get_path_to(r[(j - 1 + r.size()) % r.size()])
+			b.focus_neighbor_right = b.get_path_to(r[(j + 1) % r.size()])
+			b.focus_neighbor_top = b.get_path_to(nearest.call((i - 1 + n) % n, x))
+			b.focus_neighbor_bottom = b.get_path_to(nearest.call((i + 1) % n, x))
+			b.focus_previous = b.focus_neighbor_left
+			b.focus_next = b.focus_neighbor_right
 
 ## Stamp ink: patchy where the rubber did not take, specks of paper showing through, the whole a little see-through
 ## (the user: "al 90% ... con efecto grumo para que dé aspecto de sello"). The grain is fixed to the stamp itself.

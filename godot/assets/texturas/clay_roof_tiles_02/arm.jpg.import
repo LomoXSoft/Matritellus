@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b70n23k2qeobd"
-path="res://.godot/imported/arm.jpg-43d3022dce92003f4a6a8effb2161954.ctex"
+path.s3tc="res://.godot/imported/arm.jpg-43d3022dce92003f4a6a8effb2161954.s3tc.ctex"
+path.etc2="res://.godot/imported/arm.jpg-43d3022dce92003f4a6a8effb2161954.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/texturas/clay_roof_tiles_02/arm.jpg"
-dest_files=["res://.godot/imported/arm.jpg-43d3022dce92003f4a6a8effb2161954.ctex"]
+dest_files=["res://.godot/imported/arm.jpg-43d3022dce92003f4a6a8effb2161954.s3tc.ctex", "res://.godot/imported/arm.jpg-43d3022dce92003f4a6a8effb2161954.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

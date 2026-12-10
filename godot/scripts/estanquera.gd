@@ -7,7 +7,8 @@ extends RefCounted
 ##   - Behind the counter while the shop is open (its hours: palma_estanco.open_at, Monday to Friday 9-14 and 17-20:30,
 ##     Saturday 9-14; in the Modo Golismeo always); shut, out for a walk round its door, as every keeper (paseos.gd).
 ##   - Middle-aged, blonde mop of curls, a burgundy cardigan over a cream top, earrings.
-##   - Tobacco on the counter (sale_spot): a pack of three pitillos for 6 €, the same pack as at los chinos (fumar.gd
+##   - Tobacco, bought by talking to her since 10 Dec 2026 (mostrador.gd; sale_spot is the estanco's slot for a mission's
+##     thing): a pack of three pitillos for 6 €, the same pack as at los chinos (fumar.gd
 ##     give); its tag is its name only and its button «Comprar (6 €)» (the user, 29 Nov 2026). Only once Tomasa Malvora's
 ##     errand is done (the user, 1 Dec 2026: "Después de la misión de la Tomasa, antes que diga que está esperando a que le
 ##     repartan el tabaco, que hay una señora que se ha llevado las cajetillas de medio pueblo y están sin stock"):
@@ -20,8 +21,6 @@ const LOOK := {
 	"hat": "",
 }
 const PRICE := 6                # a pack of three pitillos, as at los chinos (tomasa.gd PRICE)
-const REACH := 2.25             # how near the pack on the counter you have to be to buy it (as at los chinos)
-const TAG := "estanco_tabaco"   # the pack's pickup tag (pickups.gd)
 
 var G
 var n                           # La Estanquera (npc.gd)
@@ -93,7 +92,6 @@ func tick(dt: float) -> void:
 		n.visible = false
 	elif open() and not n.away and n.state == "idle" and not G.paseos.out(n) and n.p.distance_to(_clerk_spot()) > 0.6 and not G.sees(n.p):
 		_place()                                     # (sent off somehow: back behind her counter where nobody sees it)
-	_keep_pack()
 
 func _place() -> void:
 	var d = _inside()
@@ -106,56 +104,4 @@ func _place() -> void:
 	n.h = float(d.clerk_h) if d != null and d.get("clerk_h") != null else n.h
 	n.sync()
 
-# ---------------- the tobacco on the counter ----------------
-## the pack lies on the counter while she is there to sell it (put back if anything cleared it away)
-func _keep_pack() -> void:
-	if G.pickups == null or _inside() == null:
-		return
-	var want: bool = stocked() and open() and not n.away and not G.paseos.out(n)
-	var have := false
-	for it in G.pickups.items:
-		have = have or String(it.get("tag", "")) == TAG
-	if want and not have:
-		var at := _sale()
-		var rec: Dictionary = G.pickups.spawn("tabaco", at, {"tag": TAG, "auto": false, "indoors": true,
-			"caption": Loc.t("estanco_tag"), "label": Loc.t("inv_n_pitillo")})
-		if rec.get("p") is Vector2 and (rec["p"] as Vector2).distance_to(at) > 0.01:      # (put out with you near, pickups.gd moves a thing 2.4 m off you: goods for sale stay where they are sold, the user, 1 Dec 2026)
-			rec["p"] = at
-			(rec["node"] as Node3D).position = Vector3(at.x, MapData.foot(at), at.y)
-	elif not want and have:
-		G.pickups.remove_tag(TAG)
-
-func can_buy() -> bool:
-	var d = _inside()
-	if d == null or n == null or not stocked() or not G.indoors or G.inside_of != d or not open() or n.away:
-		return false
-	if G.entradas.exit_here() != null:               # (on the arrow out, the button takes you out: Pretil, 1 Dec 2026)
-		return false
-	return G.player.p.distance_to(_sale()) < REACH
-
-func buy_spot() -> Vector3:
-	var d = _inside()
-	if d == null:
-		return Vector3.ZERO
-	if d.get("sale_spot") is Vector3:
-		return d.sale_spot + Vector3(0.0, 0.85, 0.0)
-	var v := _sale()
-	return Vector3(v.x, MapData.foot(v) + 1.85, v.y)
-
-func buy_prompt() -> String:
-	return Loc.t("p_buy_tobacco") % PRICE
-
-func buy() -> bool:
-	if not can_buy():
-		return false
-	if G.money < PRICE:
-		G.hud.toast(Loc.t("pitillos_no_money") % PRICE, 3.5)
-		Sfx.beep(196.0, 0.18, 1, -14.0)
-		return false
-	G.money -= PRICE
-	G._refresh_counts()
-	G.fumar.give(G.fumar.PACK)
-	G.hud.toast(Loc.t("t_pitillos") % G.fumar.PACK, 3.0)
-	Sfx.jingle([659, 784, 1047], 0.08)
-	n.bark(Loc.t("estanquera_paid").pick_random(), 3.6)
-	return true
+# (her tobacco: sold by talking to her, mostrador.gd; on the counter only while an errand wants it)

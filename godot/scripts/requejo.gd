@@ -931,6 +931,7 @@ func _bench(at: Vector2, along: Vector2) -> void:
 		box(s, 0.0, -0.27, 0.06, 0.9, 0.05, IRON_)
 		box(s, 0.0, -0.22, 0.06, 0.42, 0.46, IRON_)
 		box(s, 0.4, -0.22, 0.06, 0.05, 0.5, IRON_)
+	seat(0.0, 0.45, -0.03, 0.8)
 	home()
 	solid(Vector3(at.x, y + 0.25, at.y), Vector3(1.8, 0.5, 0.5), atan2(-along.y, along.x))
 	yard.append(at)

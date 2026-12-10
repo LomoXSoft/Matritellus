@@ -281,6 +281,7 @@ func _bench(at: Vector2, y: float, along: Vector2, iron := false) -> void:
 		box(-0.9, 0.38, -0.22, 1.8, 0.09, 0.44, "granito")
 		box(-0.8, 0.0, -0.18, 0.16, 0.38, 0.36, "granito")
 		box(0.64, 0.0, -0.18, 0.16, 0.38, 0.36, "granito")
+	seat(0.0, 0.45 if iron else 0.47, -0.03 if iron else 0.0, 0.8)
 	_xf = keep
 	solid(Vector3(at.x, y + 0.25, at.y), Vector3(1.8, 0.5, 0.45), atan2(-along.y, along.x))
 	yard.append(spot(at.x, at.y))

@@ -260,6 +260,10 @@ func head_ball() -> void:
 ## shown (they are under the dashboard); they lean back into the seat, and the head stays upright, looking at the
 ## road; hands on the wheel if they are driving, in the lap if they are not.
 const LEAN := 0.3               # how far back a sitter leans (radians)
+## Off a car's seat the feet show, against the front of the body at the seat's edge and a little up, toes raised, as a
+## small child sits (the user, 10 Dec 2026: «No se ven los pies cuando un personaje está sentado»; on the floor before
+## the seat they looked cut off: «parecen amputados, no se podrían colocar pegados al cuerpo y un poco levantados? Como
+## un niño pequeño?»). In a car they are hidden, as ever (they went through the floor of the smaller ones).
 func sit(o: Dictionary, driving: bool) -> Node3D:
 	var as_they_are: Dictionary = o
 	if not o.has("shirt") or o.has("carro"):
@@ -270,8 +274,12 @@ func sit(o: Dictionary, driving: bool) -> Node3D:
 	vis = Node3D.new()
 	add_child(vis)
 	set_look(as_they_are)
-	_fl.visible = false
-	_fr.visible = false
+	_fl.visible = not driving
+	_fr.visible = not driving
+	if not driving:
+		for f in [_fl, _fr]:
+			f.position = Vector3(f.position.x * 0.85, 0.27, 0.4)
+			f.rotation.x = -0.35
 	# everything from the neck down leans back about the hips; everything above goes with the neck, and stays upright
 	var torso := Node3D.new()
 	torso.name = "torso"
@@ -866,8 +874,8 @@ func _clothes(top: int, shirt: int, skin: int) -> void:
 			_band(0xf4f1e8, 0.955, 0.07)
 			for sx in [-1.0, 1.0]:
 				_strip(0xf4f1e8, sx * PI / 2.0, 0.28, 0.93, 0.075)
-		5:      # dungarees
-			var denim := 0x3b5f8f
+		5:      # dungarees (denim; or the second colour, if it has one: any colour the look asks for)
+			var denim: int = int(look.get("shirt2", -1)) if int(look.get("shirt2", -1)) >= 0 else 0x3b5f8f
 			_band(denim, 0.42, 0.34, 0.012)
 			_strip(denim, 0.0, 0.52, 0.84, 0.36 * _girth)
 			for sx in [-1.0, 1.0]:

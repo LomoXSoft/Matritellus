@@ -278,6 +278,12 @@ func _gate(z: Dictionary, side: String, p: Vector2, out: Vector2, words: String)
 
 ## The road on from the map's end to the far end of the zone: drawn over the plain (it is the same road), with its
 ## white edge lines. Only to look at between the gates (there is no getting on to it); in the zone it is the road.
+## how far over MapData.height the road's asphalt and its lines are laid: people stand at the height, so no more than a
+## sole's thickness (it was 2 and 3.5 cm, and the shoes went in: the user, 9 Dec 2026, by Sistemas); 5 mm over the town's
+## own asphalt where they meet at road_from (its top is the height, world.gd ROAD_Y), the lines 7 mm over it
+const ASPHALT_LIFT := 0.005
+const LINE_LIFT := 0.012
+
 func _road_on(z: Dictionary) -> void:
 	var a: Vector2 = z["road_from"]
 	var b: Vector2 = z["road_to"]
@@ -293,12 +299,12 @@ func _road_on(z: Dictionary) -> void:
 	for i in range(k):
 		var p0 := a.lerp(b, float(i) / k)
 		var p1 := a.lerp(b, float(i + 1) / k)
-		_strip(st, p0, p1, n, -hw, hw, 0.02, float(i) * L / k)
+		_strip(st, p0, p1, n, -hw, hw, ASPHALT_LIFT, float(i) * L / k)
 		for e in [-hw + 0.25, hw - 0.4]:                    # (the white lines along its edges)
-			_strip(lines, p0, p1, n, e, e + 0.15, 0.035, 0.0)
+			_strip(lines, p0, p1, n, e, e + 0.15, LINE_LIFT, 0.0)
 	var s := 0.0
 	while s + 3.5 < L:                                       # and the broken one down its middle: 3.5 m on, 9 off
-		_strip(lines, a + d * s, a + d * (s + 3.5), n, -0.06, 0.06, 0.035, 0.0)
+		_strip(lines, a + d * s, a + d * (s + 3.5), n, -0.06, 0.06, LINE_LIFT, 0.0)
 		s += 12.5
 	var mi := MeshInstance3D.new()
 	st.generate_normals()

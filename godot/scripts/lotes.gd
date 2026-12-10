@@ -32,6 +32,7 @@ const CELL_BIG := 512.0           # the rest -- painted walls, brick, wood, each
 ## guion/estudio_recursos.md: the houses' meshes 1760 -> 830 MB on the card, 8.6 -> 5.8 ms of its frame looking down a
 ## long street). `--mallas-pc`: a computer's meshes as they were, to compare.
 static var packed: bool = not OS.get_cmdline_user_args().has("--mallas-pc")
+static var plaster_small: bool = not OS.get_cmdline_user_args().has("--yeso-grande")      # (add: the painted plaster in CELL squares)
 ## ...and there, the small pieces (colf: bars, rods, knobs, drawn no further than FINE_FAR) kept on the graphics card
 ## only near the camera (Sistemas, 28 Nov 2026; the user: "Si, quitaselas cuando están lejos en android"). They were
 ## some 360 MB of it, 112 squares; packed in memory (zstd) they are 56. Each square's mesh is read back from the card
@@ -105,7 +106,7 @@ static func cache_key() -> String:
 	if envio_out:
 		return ship_key()
 	var parts: Array = [CACHE_MARK, str(ProjectSettings.get_setting("application/config/version", "")), str(Engine.get_version_info().get("string", "")),
-		RenderingServer.get_current_rendering_method(), FileAccess.get_md5("res://data/map.json"), str(CELL), str(CELL_BIG), "packed" if packed else "plain"]
+		RenderingServer.get_current_rendering_method(), FileAccess.get_md5("res://data/map.json"), str(CELL), str(CELL_BIG), "packed" if packed else "plain", "yeso%d" % (CELL if plaster_small else CELL_BIG)]
 	for s in CACHE_SCRIPTS:                       # (an exported game has them compiled: .gdc)
 		var p := "res://scripts/%s.gd" % s
 		parts.append(FileAccess.get_md5(p) + FileAccess.get_md5(p + "c"))
@@ -125,7 +126,7 @@ static func ship_key() -> String:
 	Tex.pick("render")
 	return "|".join([CACHE_MARK, "envio", Envio.sello(), str(ProjectSettings.get_setting("application/config/version", "")),
 		str(Engine.get_version_info().get("string", "")), RenderingServer.get_current_rendering_method(),
-		FileAccess.get_md5("res://data/map.json"), str(CELL), str(CELL_BIG), "packed" if packed else "plain", str(Tex._picks)])
+		FileAccess.get_md5("res://data/map.json"), str(CELL), str(CELL_BIG), "packed" if packed else "plain", "yeso%d" % (CELL if plaster_small else CELL_BIG), str(Tex._picks)])
 
 ## before the houses are built: is there a cache for this town as it is? If not, one is begun
 func cache_begin(use: bool) -> void:
@@ -279,7 +280,11 @@ func add(casa: Node3D, key, m: Material, acc, fine := false) -> void:
 		return
 	var plain: bool = key is int and m == Parts.mat(int(key))
 	var tinted := _tinted(key, m)                 # painted plaster or wood of any colour: one mesh, the colour in its corners
-	var cell: String = _ids(Vector2(casa.position.x, casa.position.z))[0 if plain else 1]
+	# (Optimización, 9 Dec 2026, the user: «Sí, trozos pequeños»: the painted plaster in the small squares too -- in a
+	# 512 m one the camera is always inside its box and its far versions never came in: 2.8 of the 6.35 M triangles
+	# looking down a long street. `--yeso-grande`: as before.)
+	var small: bool = plain or (plaster_small and tinted.size() > 0 and tinted[0] == "r")
+	var cell: String = _ids(Vector2(casa.position.x, casa.position.z))[0 if small else 1]
 	if not _cells.has(cell):
 		_cells[cell] = {}
 	var groups: Dictionary = _cells[cell]

@@ -22,7 +22,7 @@ const ENGINE_PITCH := {"julietta": 1.22, "cuatrolatas": 0.90}
 ## traffic going by with no horn in it -- the user, 1 Dec 2026)
 const HORNS := {"panda": ["claxon_coche_1", "claxon_coche_3", "claxon_coche_4"], "cuatrolatas": ["claxon_coche_1", "claxon_coche_3"], "pitufo": ["claxon_coche_2"], "z15": ["claxon_autobus", "claxon_pickup_1"], "kokas": ["claxon_coche_5", "claxon_coche_1"],
 	"tractor": ["claxon_tractor", "claxon_tractor_protesta_1"], "yondir": ["claxon_aire"], "tunero": ["claxon_coche_5", "claxon_coche_2"],
-	"edison": ["claxon_coche_5"], "julietta": ["claxon_coche_4"], "grua": ["claxon_pickup_1", "claxon_pickup_2", "claxon_pickup_3"], "tricornio": ["claxon_coche_3"]}
+	"edison": ["claxon_coche_5"], "julietta": ["claxon_coche_4"], "grua": ["claxon_pickup_1", "claxon_pickup_2", "claxon_pickup_3"], "tricornio": ["claxon_coche_3"], "fiambre": ["claxon_autobus"]}
 const SCREECHES := ["frenazo_1", "frenazo_2", "frenazo_3", "frenazo_4", "frenazo_5"]
 var _samples := {}
 var _skid: AudioStreamPlayer

@@ -86,6 +86,10 @@ static var detail := 1.0
 const MID_BIG := 40.0
 const MID_TALL := 12.0
 const MID_FAR := 500.0
+## ...nor any piece of what is seen from afar on purpose: a landmark's lower pieces (the windmill's sails, the church's
+## nave, the bullring's walls) went at 500 m while its tower stayed (Optimización's check, 9 Dec 2026, after 0.4.4)
+const LANDMARKS := ["iglesia.gd", "petril.gd", "molino.gd", "silo.gd", "toros.gd", "torreagua.gd", "toro.gd", "cementerio.gd",
+	"rotonda_norte.gd", "entrada.gd", "planta_solar.gd", "afueras.gd", "sierras.gd", "autovia.gd", "lejanias.gd"]
 static var mid_on: bool = not OS.get_cmdline_user_args().has("--sin-medias")      # (--sin-medias: as before, to compare)
 
 static func _range(n: GeometryInstance3D, far: float) -> void:
@@ -115,9 +119,11 @@ static func retune(root: Node) -> void:
 	for c in root.get_children():
 		retune(c)
 
-static func thin(root: Node, scale := Vector3.ONE) -> int:
+static func thin(root: Node, scale := Vector3.ONE, mid := true) -> int:
 	var done := 0
 	var here := scale
+	if mid and root.get_script() != null and (root.get_script() as Script).resource_path.get_file() in LANDMARKS:
+		mid = false
 	if root is Node3D:
 		here = scale * (root as Node3D).scale.abs()
 	if root is VehicleWheel3D:
@@ -141,7 +147,7 @@ static func thin(root: Node, scale := Vector3.ONE) -> int:
 			far = 110.0
 		elif longest < 4.0:
 			far = 220.0
-		elif longest < MID_BIG and size.y < MID_TALL and mid_on:
+		elif longest < MID_BIG and size.y < MID_TALL and mid_on and mid:
 			far = MID_FAR
 		if far > 0.0:
 			_range(mi, far)
@@ -149,7 +155,7 @@ static func thin(root: Node, scale := Vector3.ONE) -> int:
 		if longest < 0.7:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in root.get_children():
-		done += thin(c, here)
+		done += thin(c, here, mid)
 	return done
 
 ## Holographic mission / checkpoint beacon: rotating helical ribs, ascending scanlines, ground ring and smooth sky fade.

@@ -80,6 +80,14 @@ func golismeo() -> bool:
 	return game != null and bool(game.get("chavisca"))
 
 ## a spot in the Petril's own frame, as a place in the town
+## Somewhere to sit (asientos.gd): the middle of the seat at (x, y, z) of the frame being built (_xf), whoever sits on it
+## facing `face` of that frame (its +z if not given), `half` along it each way.
+func seat(x: float, y: float, z: float, half := 0.8, face := Vector3(0, 0, 1)) -> void:
+	var t := transform * _xf
+	var c := t * Vector3(x, y, z)
+	var f := t.basis * face
+	preload("res://scripts/asientos.gd").add(Vector2(c.x, c.z), c.y, Vector2(f.x, f.z), half)
+
 func spot(x: float, z: float) -> Vector2:
 	var p := transform * Vector3(x, 0, z)
 	return Vector2(p.x, p.z)

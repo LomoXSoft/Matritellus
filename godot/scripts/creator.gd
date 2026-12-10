@@ -167,9 +167,20 @@ static func defaults() -> Array:
 static func random() -> Array:
 	var out: Array = []
 	for i in range(OPTIONS.size()):
-		var pick: int = 0 if i in WARDROBE_ONLY or (i in RARE and randf() < 0.7) else randi() % OPTIONS[i]["values"].size()      # (the creator's own choices only; a tattoo, now and then)
+		var pick: int = 0 if i in WARDROBE_ONLY or (i in RARE and randf() < 0.7) else _random_pick(i)      # (the creator's own choices only; a tattoo, now and then)
 		out.append(0 if skipped(i, pick) else pick)
 	return out
+
+## Aleatorio, one option: any of its values; the shawl and the apron (the user, 9 Dec 2026: «El botón aleatorio siempre
+## activa mandil y toquilla, que deberían ser mucho menos frecuentes ... cada uno tenga un 20% de probabilidades de
+## activarse, y ahí ya el color aleatorio») only one time in five, and then in any of their colours
+const SOMETIMES := {"toquilla": 0.2, "mandil": 0.2}
+static func _random_pick(opt: int) -> int:
+	var count: int = OPTIONS[opt]["values"].size()
+	var key: String = String(OPTIONS[opt].get("key", ""))
+	if SOMETIMES.has(key) and count > 1:
+		return 0 if randf() >= float(SOMETIMES[key]) else 1 + randi() % (count - 1)
+	return randi() % count
 
 ## Randomises only the options on page `tab` (0 Lustre, 1 Pintas), keeping the other page intact.
 static func random_tab(sel: Array, tab: int) -> Array:
@@ -178,7 +189,7 @@ static func random_tab(sel: Array, tab: int) -> Array:
 		if opt in WARDROBE_ONLY:
 			continue
 		var count: int = OPTIONS[opt]["values"].size()
-		var pick: int = randi() % count
+		var pick: int = _random_pick(opt)
 		var tries := 0
 		while skipped(opt, pick) and tries < count:
 			pick = (pick + 1) % count

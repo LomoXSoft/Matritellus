@@ -28,7 +28,7 @@ const STAND := 0.95                   # ...and you, that far out from it
 const CROWD := 20                     # neighbours of no name at the opening (the user: «Añadiría más vecinos y más separados entre si»)
 const FAN_HALF := 1.13                # (radians: the crowd's fan reaches 65 degrees to each side of the way out)
 const KNOWN_MAX := 10                 # ...and in front of them, those with a name you have met (the user: «vecinos con nombre ... que has conocido al menos una vez»)
-const NO_KNOWN := ["goat", "alcalde"]      # (the mayor has his stand-in; El Pochi comes too: the user, 9 Dec 2026, «Que el Pochi pueda salir también en todo»)
+const NO_KNOWN := ["goat", "alcalde", "multiusos", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]      # (the mayor has his stand-in; El Pochi comes too: the user, 9 Dec 2026, «Que el Pochi pueda salir también en todo»)
 const QTE_T := 3.2                    # seconds of each go at the ribbon
 const LINGER := 1.5                   # game hours, at least, that the neighbours stay round it
 const IDS := ["puente", "toros", "estacion", "cavernas"]
@@ -466,6 +466,8 @@ func _put_people() -> void:
 	_mayor.home = _f["mayor"]
 	_mayor.state = "busy"
 	_mayor.sync()
+	if G.get("multiusos") != null and G.multiusos != null:     # (Wenceslao El Multiusos, painting by the door: multiusos.gd)
+		G.multiusos.opening(_f)
 	_crowd_at = rib
 	# those with a name you have met, in front (stand-ins with their look: the real ones stay where they are; one already
 	# within sight of the place is left out, not doubled)
@@ -718,6 +720,8 @@ func _after() -> void:
 		G.npcs.erase(_mayor)
 		_mayor.queue_free()
 	_mayor = null
+	if G.get("multiusos") != null and G.multiusos != null:
+		G.multiusos.opening_over()
 	G.escenas.calm(_known)
 	for k in _known:                              # (those with a name go back to their own lives in the black)
 		if is_instance_valid(k):

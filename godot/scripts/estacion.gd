@@ -1086,6 +1086,7 @@ func _bench(u: float, v: float) -> void:
 		box(u + s, g - 0.1, v - 0.22, 0.04, 0.515, 0.4, 0x4a3226 if _old else IRON)
 		box(u + s, g + 0.41, v - 0.29, 0.04, 0.48, 0.04, 0x4a3226 if _old else IRON)
 	solid(Vector3(u, g + 0.4, v - 0.05), Vector3(1.8, 0.8, 0.5))
+	seat(u, g + 0.455, v - 0.03, 0.85)
 	yard.append(map_at(u, v))
 
 func _lamp(u: float, v: float) -> void:

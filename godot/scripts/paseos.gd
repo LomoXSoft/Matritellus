@@ -53,7 +53,8 @@ const TETHER_R := 10.0
 const NEAR_YOU := 6.0
 const STAY_POST := [10.0, 25.0]             # seconds at their spot between outings
 const STAY_OUT := [4.0, 9.0]                # seconds at each stop
-const NO_TETHER := ["vasile", "pochi", "foski", "edut", "dolores", "goat"]
+const NO_TETHER := ["vasile", "pochi", "foski", "edut", "dolores", "goat", "multiusos",
+	"cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]      # (at their tills and doors: mostrador.gd)      # (multiusos: sweeping at shut doors, multiusos.gd)
 ## the breaks: [from, to] hour windows; a quarter of an hour in them, drawn by name and day; to a bar within BAR_R m
 const BREAKS := [[10.75, 11.75], [17.0, 18.0]]
 const BAR_R := 120.0
@@ -64,7 +65,7 @@ const CORRO_NEAR := 70.0                    # only within this of you (nobody to
 const CORRO_PAIR := 300.0                   # seconds before the same two stop again
 const CORRO_EACH := 90.0                    # ...and before either stops with anybody
 const CORRO_GAP := 2.8                      # seconds between their lines
-const NO_CORRO := ["goat"]                  # (El Pochi as well since the user, 9 Dec 2026: «Sin excepciones»)
+const NO_CORRO := ["goat", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]                  # (El Pochi as well since the user, 9 Dec 2026: «Sin excepciones»)
 const OWN_CORRO := {"vasile": "vasile_corrillo", "edut": "edut_corrillo", "chino": "chino_corrillo", "alcalde": "alcalde_corrillo"}
 
 var G
@@ -478,6 +479,24 @@ func _route(id: String, n, post: Vector2, h: float) -> Array:
 				var q: Vector2 = post + along * float(k)
 				if _clear(post, q):
 					out.append({"p": q, "look": q + Vector2(sin(h), cos(h)) * 10.0, "wave": true})
+		"venancio" when G.get("fiambre") != null and post.distance_to(G.fiambre.tan_door()[1]) < 1.0:
+			var F = G.fiambre
+			var door: Vector2 = F.tan_door()[2]
+			var bench: Vector2 = F.tan_at(F.TAN_BENCH)
+			var car = F.cars.get("tanatorio")
+			var outs: Vector2 = F.tan_out()
+			var stops: Array = [{"p": door, "look": door + outs * 10.0, "smoke": false}, {"p": bench, "look": bench + outs * 10.0, "smoke": true}]
+			if car != null and is_instance_valid(car):
+				var c := Vector2(car.global_position.x, car.global_position.z)
+				var side: Vector2 = F.tan_at(F.TAN_CAR - Vector2(1.7, 0.0))
+				if side.distance_to(c) < 3.0:
+					stops.append({"p": side, "look": c, "smoke": true})      # (a cigarette by the hearse, looking it over)
+			stops.shuffle()
+			for s: Dictionary in stops.slice(0, 2):
+				if s["p"].distance_to(post) < TETHER_R and _clear(post, s["p"]):
+					out.append(s)
+			if out.is_empty():
+				out.append({"p": post, "look": null, "smoke": true})
 		"venancio", "rufiano":                   # a cigarette a few steps off
 			var r: Dictionary = MapData.nearest_road(post, true)
 			var q: Vector2 = post

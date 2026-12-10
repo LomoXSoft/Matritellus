@@ -42,6 +42,8 @@ var fx                          # what speed, nitro and a wrecked car do to the 
 var heat_arc                    # how fed up the police are: an arc over the map (hud_bits.gd HeatArc)
 var obj_box: Control            # the objective, top left
 var obj_slot: Control           # ...and what holds it, and the map, in their corners: both slide off the left of the
+var cafe_tab: Control = null    # a coffee in you: the hours it has left, over the map (set_cafe, mostrador.gd)
+var cafe_label: Label
 var map_slot: Control           # screen while somebody is talking or a scene is playing, and back afterwards
 var stowed := 0.0               # 0 in their places .. 1 put away
 const STOW := 470               # how far to the left "away" is
@@ -360,6 +362,13 @@ func _ready() -> void:
 	heat_arc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	plate.add_child(heat_arc)
 	map_slot = _slot(play_ui, plate, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_END, 12)
+	cafe_tab = _panel(Color("f5ebd6f0"), 10, 2, INK)      # a coffee in you: how long it has left, over the map (mostrador.gd)
+	cafe_label = _label(15, INK)
+	cafe_tab.add_child(cafe_label)
+	cafe_tab.visible = false
+	cafe_tab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(cafe_tab)
+	cafe_tab.position = Vector2(MAP_SIZE * 0.62, -14.0)
 
 	# prompt, toast
 	# (a small tag that hangs by whoever or whatever it is about: over a neighbour's head, under your own car; the paper
@@ -1057,6 +1066,14 @@ func _label(font_size: int, color: Color) -> Label:
 	return l
 
 ## puts a widget in a full-screen margin wrapper so it hugs a corner/edge and resizes with its content
+## the coffee's tab over the map: the game's hours it has left (none: away)
+func set_cafe(hours: float) -> void:
+	if cafe_tab == null:
+		return
+	cafe_tab.visible = hours > 0.0 and not bare
+	if cafe_tab.visible:
+		cafe_label.text = Loc.t("hud_cafe") % ceili(hours)
+
 func _slot(parent: Control, w: Control, hflag: int, vflag: int, margin_bottom := 16, margin_top := 16) -> Control:
 	var m := MarginContainer.new()
 	m.set_anchors_preset(Control.PRESET_FULL_RECT)

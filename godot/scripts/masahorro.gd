@@ -61,6 +61,9 @@ const PAINT := 0xf0f0ea
 
 var door: Vector2                   # before its doors, on the map (the self-test, missions)
 var is_open := true
+var tienda                          # its inside, a set apart (super_dentro.gd): the green arrow at its way in takes you in (the user, 10 Dec 2026)
+const SuperS = preload("res://scripts/super_dentro.gd")
+const SET_AT := Vector2(-1050.0, 900.0)      # where its set is: 201 m from any street, no tree within 125 m, 600 m from the nearest other set
 var lamps: Array = []               # the car park's lamps, in the world
 var outline: PackedVector2Array     # the shop and its plant room, on the map
 var bays := 0                       # how many bays its car park has painted
@@ -218,6 +221,10 @@ func build(world) -> void:
 	_gate()
 	home()
 	_commit()
+	var bz := transform.basis.z
+	var mid: float = GL0 + 1.5 * (GL1 - GL0) / 9.0      # (the way in: the second bay of the glass, its automatic door)
+	tienda = SuperS.new()
+	tienda.build(world, NAME, 0xd6202a, SET_AT, spot(mid, SHOP + 0.2), spot(mid, 1.8), atan2(bz.x, bz.z), 1212)
 	_tell_map()
 	set_open(open_at(0, 12.0))
 
@@ -1053,6 +1060,8 @@ func settle_cars(G) -> void:
 ## open: the lights inside and under the canopy on; shut: dark
 func set_open(on: bool) -> void:
 	is_open = on
+	if tienda != null:
+		tienda.open = on
 	for q in [["luz", 1.6], ["sala", 0.16], ["suelo", 0.1], ["pantalla", 0.8]]:
 		if _mats.has(q[0]):
 			(_mats[q[0]] as StandardMaterial3D).emission_energy_multiplier = float(q[1]) if on else 0.0

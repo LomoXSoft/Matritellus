@@ -10,7 +10,15 @@ extends RefCounted
 ## set_map_view). In Vecinos the town is drawn bare (no shops, cars or Pitufos) under their faces, and the list on the
 ## left is theirs: picked, or their face clicked, the arrow takes you to them ("npc:<id>", game.gd _guide_target).
 
-const VIEWS := 2
+##   2 Minijuegos (the user, 9 Dec 2026: «una tercera pestaña que ponga Minijuegos estaría bien»): every game the
+##     register (data/misiones.json, tipo "juego") has open for you, at the place it is played, with the face of whoever
+##     runs it; picked, the arrow takes you there ("mg:<id>", game.gd _guide_target). Open but not on now (Henry's ham is
+##     a Thursday's, the races a night's) they are still listed: where to go is the same.
+const VIEWS := 3
+const GAMES := 2
+## who runs each game (their photo on the map) and where it is played, by the register's id
+const GAME_FACE := {"box": "vip", "riña": "henry", "ajedrez_humano": "alcalde", "recress_juegos": "katakumba", "taxi": "koke",
+	"carreras": "xandro", "apuestas": "cuartos"}
 const NOT_NEIGHBOURS := ["goat"]
 const PHOTOS_A_GO := 3          # new photos asked for at a time (a SubViewport each: marcas.gd photo), not 48 at once
 
@@ -60,11 +68,76 @@ func where(n) -> Vector2:
 func now_for_you(n) -> bool:
 	return G.marcas != null and n in G.marcas._list
 
+## the games open for you now, in the register's order: [{id, label, p}]
+func games() -> Array:
+	var out: Array = []
+	var reg = G.registro()
+	for m in reg.de_tipo("juego"):
+		var id := String(m["id"])
+		if G.chavisca and not bool(m.get("golismeo", true)):
+			continue
+		if not reg.ok(String(m.get("abierta", ""))):
+			continue
+		var p = game_place(id)
+		if p == null:
+			continue
+		p = G._reach(p)                          # (a place inside a set, off the town's plan: its door in the street)
+		out.append({"id": id, "label": Loc.t(String(m["titulo"])), "p": p})
+	return out
+
+## where a game open for you is played; null if it is not open (any more)
+func open_game(id: String):
+	for gm in games():
+		if String(gm["id"]) == id:
+			return gm["p"]
+	return null
+
+## where a game is played, on the town's plan (a shop's set: its door in the street): null if it is nowhere now
+func game_place(id: String):
+	match id:
+		"box":
+			return G.vip.door_out if G.get("vip") != null else null
+		"riña":
+			var h = G.places.get("henry")
+			return h["p"] if h != null else null
+		"ajedrez_humano":
+			var pz = G.ajedrez._plaza() if G.get("ajedrez") != null else null
+			if pz == null:
+				return null
+			var b: Vector2 = G.ajedrez.BOARDS[0]
+			var w: Vector3 = pz.to_global(Vector3(b.x, 0.0, b.y))
+			return Vector2(w.x, w.z)
+		"recress_juegos":
+			if G.get("recress") == null or G.recress.sala == null:
+				return null
+			return G.recress.sala.door_out
+		"taxi":
+			if G.get("koke") != null and G.koke.spot != Vector2.ZERO:
+				return G.koke.spot
+		"apuestas":
+			if G.get("apuestas") != null:
+				return G.apuestas.spot()
+	var n = G.named.get(String(GAME_FACE.get(id, "")))          # (anybody else: wherever they stand)
+	if n != null and is_instance_valid(n) and not bool(n.away):
+		return G._reach(n.p)
+	return null
+
 ## the faces on the big map: [where, photo (or null while it is taken), id, something for you now, name, not met yet
-## (drawn as a black shape: minimap.gd)]
+## (drawn as a black shape: minimap.gd)]; in Minijuegos the face is the game's own, the id "mg:<game>"
 func marks(view: int) -> Array:
 	var out: Array = []
 	var budget := PHOTOS_A_GO
+	if view == GAMES:
+		for gm in games():
+			var tex = null
+			var n = G.named.get(String(GAME_FACE.get(gm["id"], "")))
+			if n != null and is_instance_valid(n) and G.marcas != null:
+				tex = G.marcas.photos.get(String(n.id))
+				if tex == null and budget > 0 and not G.marcas._making.has(String(n.id)):
+					budget -= 1
+					tex = G.marcas.photo(n)
+			out.append([gm["p"], tex, "mg:" + String(gm["id"]), false, gm["label"], false])
+		return out
 	for n in people(view):
 		var tex = null
 		if G.marcas != null:
@@ -78,6 +151,10 @@ func marks(view: int) -> Array:
 ## the list on the left of the big map in Vecinos: none, then each of them
 func rows(view: int) -> Array:
 	var out: Array = [{"id": "none", "label": Loc.t("map_track_none"), "p": null}]
+	if view == GAMES:
+		for gm in games():
+			out.append({"id": "mg:" + String(gm["id"]), "label": gm["label"], "p": gm["p"]})
+		return out
 	for n in people(view):
 		out.append({"id": "npc:" + String(n.id), "label": label(n), "p": where(n)})
 	return out

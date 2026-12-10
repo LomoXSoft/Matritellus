@@ -12,7 +12,8 @@ extends RefCounted
 ##   destroy communism or bring him a brick of wine: either way it is the wine ("Mismamente"; communism: "El comunismo
 ##   caer en el 89, Vasile no enterarse, estar dormido en un pajar").
 ##   The wine: "Don Sifón" (the user's brand), a pack of bricks for 8 € at the supermarkets (Mercamona, MasAhorro,
-##   Merkocarry, Noche), the chinos and the MaxiPrecio (the user: "Maxi Precio también"), a spinning pack at each;
+##   Merkocarry, Noche) and the chinos, bought from whoever serves (mostrador.gd: since 10 Dec 2026 no spinning pack,
+##   «se comprarán hablando con el dependiente»; the MaxiPrecio, where "Maxi Precio también" had it, sells clothes);
 ##   it goes in your bag (inventory "vino") and is given by talking to him: the first of the day +10 of his trust,
 ##   another the same day he keeps without a point more; after a drink he sways and hiccups for a while.
 ##   Where: always on the move with nowhere to go, round the old centre and off to its parks and churches now and then
@@ -41,7 +42,6 @@ const ITEM := "vino"
 const TRUST := 10
 const DEEP_EVERY := 3          # one talk in three, something very deep (Loc "vasile_profundo")
 const DRUNK_FOR := 75.0          # seconds of swaying and hiccups after a brick
-const BUY_REACH := 1.6
 const Parts = preload("res://scripts/parts.gd")
 
 var G
@@ -54,7 +54,6 @@ var _going := 0.0               # walking to his bed: seconds on the way (0 = no
 var _zs: Array = []             # the Zs over him
 var _drunk := 0.0
 var _hic := 0.0
-var _wine_spawned := false
 
 func setup(game) -> void:
 	G = game
@@ -126,8 +125,6 @@ func tick(dt: float) -> void:
 		return
 	if not _todo.is_empty():
 		_grow()
-	if not _wine_spawned and G.pickups != null:
-		spawn_wine()
 	if asleep:
 		_pose()                                  # (a talk turns them to you, a knock sends them flying: back as he lay)
 		_zzz(dt)
@@ -143,8 +140,6 @@ func tick(dt: float) -> void:
 	if _t > 0.0:
 		return
 	_t = EVERY
-	_respawn_wine()
-	_wine_shown()
 	if n.state == "fly" or n.state == "down":
 		return
 	if G.get("eventos") != null and G.eventos != null and G.eventos.guest_at("vasile"):
@@ -317,102 +312,6 @@ func _sway(dt: float) -> void:
 	if _drunk <= 0.0:
 		n.inner.rotation.z = 0.0
 		n.wspeed = PACE
-
-## the shops that sell it: [tag, shop, where in it, indoors]
-func shops() -> Array:
-	var out: Array = []
-	var w = G.world
-	if w == null:
-		return out
-	if w.get("chinos") != null and w.chinos.get("tienda") != null:
-		out.append(["vino_chinos", w.chinos.tienda, w.chinos.tienda.counter_front + Vector2(1.4, 0.0), true, w.chinos])
-	if w.get("noche") != null and w.noche.get("tienda") != null:
-		out.append(["vino_noche", w.noche.tienda, w.noche.tienda.counter_front + Vector2(1.4, 0.0), true, w.noche])
-	if w.get("merkocarry") != null and w.merkocarry.get("tienda") != null:
-		out.append(["vino_merkocarry", w.merkocarry.tienda, w.merkocarry.tienda.counter_front + Vector2(1.5, 0.0), true, w.merkocarry])
-	if w.get("maxiprecio") != null and w.maxiprecio.get("dentro") != null:
-		out.append(["vino_maxiprecio", w.maxiprecio.dentro, w.maxiprecio.dentro.client_spot + Vector2(0.0, -1.2), true, w.maxiprecio])
-	if w.get("mercamona") != null:
-		out.append(["vino_mercamona", null, w.mercamona.door, false, w.mercamona])
-	if w.get("masahorro") != null:
-		out.append(["vino_masahorro", null, w.masahorro.door, false, w.masahorro])
-	return out
-
-func spawn_wine() -> void:
-	_wine_spawned = true
-	for s in shops():
-		_spawn_one(s)
-
-func _spawn_one(s: Array) -> void:
-	G.pickups.spawn(ITEM, s[2], {"tag": s[0], "auto": false, "indoors": s[3],
-		"caption": Loc.t("vino_tag"), "label": Loc.t("inv_n_vino")})
-
-## (a pack taken by something else -- the pickups' own clear-outs -- is put back)
-func _respawn_wine() -> void:
-	if G.pickups == null:
-		return
-	var have := {}
-	for it in G.pickups.items:
-		have[String(it.get("tag", ""))] = true
-	for s in shops():
-		if not have.has(s[0]):
-			_spawn_one(s)
-
-## the pack's marker only while its shop is open (Pretil's picture of the Mercamona shut at 7:30: «el marcador de
-## "Don Sifón" flota delante de la persiana echada»); the sale already waited for the hours (_near_shop)
-func _wine_shown() -> void:
-	if G.pickups == null:
-		return
-	var open := {}
-	for s in shops():
-		var shop = s[4]
-		open[String(s[0])] = not shop.has_method("open_at") or shop.open_at(int(G.weekday), float(G.clock))
-	for it in G.pickups.items:
-		var tag := String(it.get("tag", ""))
-		if open.has(tag) and is_instance_valid(it["node"]):
-			(it["node"] as Node3D).visible = bool(open[tag])
-
-## the shop's pack within reach of you, open (empty: none)
-func _near_shop() -> Array:
-	if G.player == null or G.in_car != null:
-		return []
-	for s in shops():
-		if bool(s[3]) != bool(G.indoors) or (s[3] and G.inside_of != s[1]):
-			continue
-		if G.player.p.distance_to(s[2]) >= BUY_REACH:
-			continue
-		var shop = s[4]
-		if shop.has_method("open_at") and not shop.open_at(int(G.weekday), float(G.clock)):
-			continue
-		return s
-	return []
-
-func can_buy() -> bool:
-	return not _near_shop().is_empty()
-
-func buy_spot() -> Vector3:
-	var s := _near_shop()
-	if s.is_empty():
-		return Vector3.ZERO
-	var v: Vector2 = s[2]
-	return Vector3(v.x, MapData.foot(v) + 1.85, v.y)
-
-func buy_prompt() -> String:
-	return Loc.t("p_buy_vino") % PRICE
-
-func buy() -> bool:
-	if not can_buy():
-		return false
-	if G.money < PRICE:
-		G.hud.toast(Loc.t("t_vino_no_money") % PRICE, 3.0)
-		Sfx.beep(196.0, 0.18, 1, -14.0)
-		return false
-	G.money -= PRICE
-	G._refresh_counts()
-	G.inventario.add_item(ITEM, 1)
-	G.hud.toast(Loc.t("t_vino_buy"), 2.8)
-	Sfx.jingle([523, 659, 784], 0.08)
-	return true
 
 func packs() -> int:
 	return int(G.stats.get("inv", {}).get(ITEM, 0))

@@ -182,6 +182,8 @@ func _process(_dt: float) -> void:
 
 ## where a stock of the vineyard may stand: off the roads and tracks, out of the blocks and away from the trees
 func _ok(p: Vector2) -> bool:
+	if _md.on_deck(p):                           # (nor on a floor laid over the fields: the shops' insides stand out among the
+		return false                             # vineyards, the user, 9 Dec 2026: «Hay vides dentro del chino?»)
 	var g := Vector2i(floori(p.x / GRID), floori(p.y / GRID))
 	for r in _blocks.get(g, []):
 		if Geometry2D.is_point_in_polygon(p, r):

@@ -64,6 +64,7 @@ const SK := {
 	"edison": {"glb": "sk/edison", "rack": [-0.06, 1.0], "hue": [[0xf0f0f0, OWN]], "pale": true, "seat": [0, 0.0, 0.86, 0.19], "rider": 0.56},      # (the head well under the roof. Its windows stay the black of the texture: cut out as tinted glass they looked horrible, the user, 14 Nov 2026 -- glass_near 0x000000, glass_tol 0.25, glass_above 0.56, tint 0.5 did it)
 	"julietta": {"glb": "sk/julietta", "rack": [-0.37, 0.62], "mats": {"AluShiny": OWN}, "hide_mats": ["green"], "seat": [0, -0.115, 1.13], "rider": 0.57, "open": true},     # (sitting up: head and shoulders over the seat's back, or from the camera behind you could not see who drove it: the user, 14 Nov 2026)
 	"grua": {"glb": "sk/grua", "rack": [-0.27, 0.48], "hue": [[0xe4b430, OWN]], "glass_near": 0x78849c, "seat": [0, 0.3, 0.76], "rider": 0.8},
+	"fiambre": {"glb": "sk/fiambre", "rack": [-0.19, 1.0], "mats": {"Carpaint": OWN}, "glass": ["Window"], "seat": [0, 0.062, 0.95, 0.216], "rider": 0.55},      # the Volsvaguen Fiambre (tools/blender/make_fiambre.py: ours, no credit owed)
 	"tricornio": {"glb": "sk/tricornio", "rack": [-0.14, 0.93], "hide_mats": ["pEGATINAS"], "glass_near": 0x0c4884, "seat": [0, 0.0, 0.88], "rider": 0.56},
 }
 

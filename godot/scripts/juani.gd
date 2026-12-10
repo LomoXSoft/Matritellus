@@ -36,11 +36,13 @@ const LEAK := 0.2                   # the meter lost a second out of it
 const REACH := 38.0                 # how far the camera's light reaches
 const SPEED := {"vieja": 0.55, "perro": 0.9, "conserje": 0.75}
 
-const LOOK := {"top": 1, "shirt": 0x3a2f45, "skin": 0xe6b48e, "hair": 0x2e2018, "hair_style": 1, "canas": 0, "brows": 0,
-	"eyes": 1, "face": 0, "earrings": 5, "pendant": 3, "toquilla": 0x2b2a30, "shoe_type": 0, "shoes": 0x1b1b1f,
-	"build": 1.06, "scale": 0.97, "hat": "", "glasses": 0, "lashes": 1}
-const CONSERJE := {"top": 5, "shirt": 0x2f4f7a, "skin": 0xd9a37c, "hair": 0x4a3a2c, "hair_style": 3, "face": 5, "brows": 1,
-	"hat": "cap", "hat_color": 0x55606b, "shoe_type": 1, "shoes": 0x3a2c20, "build": 1.12, "scale": 1.0}
+## her look (the user, 9 Dec 2026: «tipo beata, ojos verdes, chal, cadena con un crucifijo de plata, pelo largo y rubio,
+## gafas de gato azules y pestañas largas y uniceja»)
+const LOOK := {"top": 25, "shirt": 0x3a2f45, "skin": 0xe6b48e, "hair": 0xe0c070, "hair_style": 15, "canas": 0, "brows": 2,
+	"brow_color": 0x8a6a3a, "eyes": 1, "eye_color": 0x3f7d4a, "face": 0, "earrings": 5, "pendant": 3, "toquilla": 0x1b1b1f,
+	"shoe_type": 13, "shoes": 0x1b1b1f, "build": 1.06, "scale": 0.97, "hat": "", "glasses": 8, "glasses_color": 0x2f6bb5, "lashes": 2}
+## the caretaker is Wenceslao El Multiusos, broom and all (multiusos.gd)
+const CONSERJE: Dictionary = preload("res://scripts/multiusos.gd").LOOK
 
 var G
 var cm                              # world.cementerio
@@ -473,6 +475,9 @@ func _make_fig(kind: String, at: Vector2, h: float) -> void:
 			look = CONSERJE.duplicate()
 			voice = "adult_m"
 		var f = G._make_npc("", look, voice, at)
+		if kind == "conserje":
+			f._hr.add_child(preload("res://scripts/multiusos.gd").broom())
+			f.hand_at = Vector3(0.3, 0.86, 0.3)
 		f.still = true
 		f.walker = false
 		f.h = h

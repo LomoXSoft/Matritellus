@@ -74,6 +74,10 @@ func shops() -> Array:
 	var n = G.world.get("noche") if G.world != null else null
 	if n != null and n.get("tienda") != null:     # the Noche of the Calle del Teniente Infante (its set: noche_dentro.gd)
 		out.append(n.tienda)
+	for sid in ["mercamona", "masahorro"]:          # the two big supermarkets (their set: super_dentro.gd; the user, 10 Dec 2026)
+		var su = G.world.get(sid) if G.world != null else null
+		if su != null and su.get("tienda") != null:
+			out.append(su.tienda)
 	var ch = G.world.get("chinos") if G.world != null else null
 	if ch != null and ch.get("tienda") != null:   # los chinos del Arroyuelo (its set: chinos_dentro.gd)
 		out.append(ch.tienda)
@@ -130,6 +134,9 @@ func shops() -> Array:
 	var est = G.world.get("estacion") if G.world != null else null
 	if est != null and est.get("dentro") != null:  # the bus station, always open (its set: estacion_dentro.gd, the waiting room and the ticket window)
 		out.append(est.dentro)
+	var v2 = G.world.get("vet2") if G.world != null else null
+	if v2 != null and v2.get("dentro") != null:    # the other vet, of the Avenida de la Constitución, in its hours (its set: vet2_dentro.gd)
+		out.append(v2.dentro)
 	var vet = G.world.get("veterinario") if G.world != null else null
 	if vet != null and vet.get("dentro") != null:  # the Clínica Veterinaria Matritellus, in its hours (its set: veterinario_dentro.gd, the shop and the waiting room)
 		out.append(vet.dentro)

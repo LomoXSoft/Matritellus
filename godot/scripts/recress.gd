@@ -1419,7 +1419,7 @@ func _open_hall() -> void:
 	kata.still = true
 	_place(kata, kata_at, sala.duel_him)
 	kata.sync()
-	for i in [3, 4, 6]:
+	for i in [3, 4, 5]:                          # (not at 6: that is LADRILLAZO's, and somebody stood where you play it)
 		var c: Array = sala.cabinets[i]
 		var n = G.spawn_neighbour(c[0], true)
 		n.state = "busy"
@@ -1455,10 +1455,14 @@ func at_rally(p: Vector2) -> bool:
 func at_hit_vip(p: Vector2) -> bool:
 	return done() and G.indoors and G.inside_of == sala and sala.open and p.distance_to(sala.cabinets[sala.HIT_VIP][0]) < 1.2
 
+## LADRILLAZO, the falling-bricks machine (ladrillazo.gd): the last one on the left wall
+func at_ladrillazo(p: Vector2) -> bool:
+	return done() and G.indoors and G.inside_of == sala and sala.open and p.distance_to(sala.cabinets[sala.LADRILLAZO][0]) < 1.2
+
 func at_machine(p: Vector2) -> bool:
 	if not done() or not G.indoors or G.inside_of != sala:
 		return false
 	for i in range(sala.cabinets.size()):
-		if i != sala.HIT_VIP and p.distance_to(sala.cabinets[i][0]) < 1.2:
+		if i != sala.HIT_VIP and i != sala.LADRILLAZO and p.distance_to(sala.cabinets[i][0]) < 1.2:
 			return true
 	return p.distance_to(sala.seat_you) < 1.4

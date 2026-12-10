@@ -827,6 +827,7 @@ func _bench(at: Vector2, look: Vector2) -> void:
 		box(-0.9, 0.42, -0.24 + i * 0.09, 1.8, 0.03, 0.06, dark)
 	for y in [0.5, 0.9]:
 		box(-0.9, y, -0.29, 1.8, 0.035, 0.03, dark)
+	seat(0.0, 0.45, -0.03, 0.85)
 	for i in range(9):                                       # (the scrolls of its back: rings between the rails)
 		var x := -0.8 + i * 0.2
 		for j in range(6):

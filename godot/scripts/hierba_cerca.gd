@@ -17,7 +17,9 @@ const MAX_PHONE := 4500
 const KEEP := 1500             # blocks kept worked out (the farthest forgotten past that)
 const BUDGET_USEC := 2500      # worked out a frame, at most (cut a row of 1 m at a time, so no block is a hitch)
 const BUDGET_PHONE := 1500
-const FAST := 8.3              # m/s (30 km/h): faster than that (in a car) no new blocks are worked out, only kept
+const FAST := 8.3              # m/s (30 km/h): faster than that (in a car) the blocks ahead first, at half the budget a frame
+## (until 9 Dec 2026 none at all: the user, «Matojos: Se les ve hacer pop-up. A veces llego a una zona con el coche y
+## llegan segundos después» -- they were only worked out once the car slowed down)
 const JUMP_NEAR := 20.0       # after a jump, worked out at once within this (the rest a few a frame)
 const JUMP_NEAR_PHONE := 12.0
 const ROAD_Y := -0.18          # (world.gd's: the drawn ground lies this far under the physics one)
@@ -39,6 +41,7 @@ var _cur_i := 0
 var _cur_out: Array = []
 var _last := Vector3.INF       # the camera a frame ago, and how fast it goes (smoothed)
 var _speed := 0.0
+var _vel := Vector2.ZERO       # (which way: smoothed, as the speed)
 var _dry := -1.0               # what the ground's "hierba_suelo" was last set to
 var _max := MAX_PC
 var count := 0
@@ -120,8 +123,10 @@ func _process(dt: float) -> void:
 	var jump := absi(k.x - _at.x) > 3 or absi(k.y - _at.y) > 3      # (a jump: the game loaded, a rescue, a cut of the camera)
 	if jump or _last == Vector3.INF or dt <= 0.0:
 		_speed = 0.0
+		_vel = Vector2.ZERO
 	else:
 		_speed = lerpf(_speed, Vector2(p.x - _last.x, p.z - _last.z).length() / dt, 0.15)
+		_vel = _vel.lerp(Vector2(p.x - _last.x, p.z - _last.z) / dt, 0.15)
 	_last = p
 	_late_t += dt
 	if _late_t > 2.0 and Vector2(p.x, p.z).length() > 900.0 and k == _at:      # (out at a set: it may be built on after you came in, the Cavernas's hall)
@@ -146,8 +151,8 @@ func _process(dt: float) -> void:
 			_write()
 			if OS.is_debug_build():          # (the measure, for the tests; not in the exported game)
 				print("hierba cerca: %d blocks at once in %.1f ms, %d tufts so far (at most %d), %d blocks to go" % [n, (Time.get_ticks_usec() - t0) / 1000.0, count, _max, _missing])
-	if _missing > 0 and _speed < FAST:           # (in a car the ones it has are kept, and drop out by distance)
-		var stop := Time.get_ticks_usec() + _budget
+	if _missing > 0:                             # (in a car: those ahead first -- _plan --, at half the budget)
+		var stop := Time.get_ticks_usec() + (_budget if _speed < FAST else _budget / 2)
 		while _missing > 0 and Time.get_ticks_usec() < stop:
 			if _cur == null or _done.has(_cur) or not _want.has(_cur):
 				_cur = null
@@ -187,12 +192,15 @@ func _plan(c: Vector2) -> void:
 	_late_near = _late.filter(func(e): return (e[2] as Rect2).intersects(reach))
 	var n := int(ceil(_radius / BLOCK))
 	var list: Array = []
+	var ahead := c                             # (in a car: nearest to where it will be in a moment first)
+	if _speed >= FAST and _vel.length() > 0.1:
+		ahead = c + _vel.normalized() * minf(_speed * 1.2, _radius * 0.6)
 	for bx in range(_at.x - n, _at.x + n + 1):
 		for bz in range(_at.y - n, _at.y + n + 1):
 			var mid := Vector2((bx + 0.5) * BLOCK, (bz + 0.5) * BLOCK)
 			var d := mid.distance_to(c)
 			if d < _radius + BLOCK * 0.71:
-				list.append([d, Vector2i(bx, bz)])
+				list.append([mid.distance_to(ahead), Vector2i(bx, bz)])
 	list.sort_custom(func(a, b): return a[0] < b[0])
 	_want = list.map(func(e): return e[1])
 	_missing = _want.filter(func(b): return not _done.has(b)).size()

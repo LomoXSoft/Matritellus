@@ -27,6 +27,9 @@ const GachaS = preload("res://scripts/gacha.gd")
 const GachaSitiosS = preload("res://scripts/gacha_sitios.gd")
 const AcerasAltasS = preload("res://scripts/aceras_altas.gd")
 const CuartelCocheS = preload("res://scripts/cuartel_coche.gd")
+const FiambreS = preload("res://scripts/fiambre.gd")
+const MultiusosS = preload("res://scripts/multiusos.gd")
+const MostradorS = preload("res://scripts/mostrador.gd")
 const NinosS = preload("res://scripts/ninos.gd")
 const ChismesS = preload("res://scripts/chismes.gd")
 const PadronS = preload("res://scripts/padron.gd")
@@ -57,6 +60,7 @@ const ZonasS = preload("res://scripts/zonas.gd")
 const RecressS = preload("res://scripts/recress.gd")
 const RallyS = preload("res://scripts/rally.gd")
 const TokkenS = preload("res://scripts/tokken.gd")
+const LadrillazoS = preload("res://scripts/ladrillazo.gd")
 const AjedrezS = preload("res://scripts/ajedrez_humano.gd")
 const CalentarS = preload("res://scripts/calentar.gd")
 const GarageS = preload("res://scripts/garage.gd")
@@ -72,6 +76,7 @@ const VipShopS = preload("res://scripts/vipshop.gd")
 const CasaS = preload("res://scripts/casa_dentro.gd")
 const CaballeteS = preload("res://scripts/caballete.gd")
 const PickupsS = preload("res://scripts/pickups.gd")
+const Asientos = preload("res://scripts/asientos.gd")
 const InventarioS = preload("res://scripts/inventario.gd")
 const TomasaS = preload("res://scripts/tomasa.gd")
 const PiliS = preload("res://scripts/pili.gd")
@@ -343,6 +348,9 @@ var sabotaje                    # Don Luis's side mission: the delivery lorry an
 var pintadas                    # La Chiki's: the walls of the peñas (pintadas.gd)
 var gacha                       # the gumball machines and the figures that come out of them (gacha.gd)
 var cuartel_coche               # the Tricornios' car always parked at their barracks' door (cuartel_coche.gd)
+var fiambre                     # the Volsvaguen Fiambre, the hearse parked at the funeral homes and the cemetery (fiambre.gd)
+var multiusos                   # Venancio El Multiusos, sweeping at the doors of shut shops (multiusos.gd)
+var mostrador                   # buying from whoever serves, the shops' slot for a mission's thing, the coffee (mostrador.gd)
 var ninos                       # the little ones in the nursery yards, and every child at play shouting (ninos.gd)
 var chismes                     # what the town says about the missions you finish (chismes.gd)
 var cartas                      # letters sent from Correa, its two clerks, and the calls the day after (cartas.gd)
@@ -369,6 +377,8 @@ var _input_lock := 0.0
 var _terraza_d := 999.0
 var _terraza_t := 0.0
 var near_steal = null           # a traffic car close and slow enough to steal
+var seat_here := {}             # a free bench by you, on foot (asientos.gd near): somewhere to sit down
+var sitting := {}               # sat on it: {"p", "h", "y", "fig"} (sit_down / stand_up)
 var talk_npc = null             # who you are talking to (talk_to), while the talk lasts
 var _talk_with = null           # who the talk's shot is set up for (_talk_camera)
 var _talk_side := 1.0
@@ -535,6 +545,7 @@ var entradas                    # the green arrows into the small shops, and bac
 var zonas                       # the gates to the zones off the map (the cemetery), on foot or car and all (zonas.gd)
 var recress                     # "Un torneo en los Galaxy Recress", the Civismo line's second mission (recress.gd)
 var rally
+var ladrillazo                  # LADRILLAZO, the falling-bricks machine of the Recress (ladrillazo.gd): the phase "ladrillazo"
 var tokken                      # Tokken 9, the fighting game on the Recress's machines (tokken.gd): the phase "tokken" is its own
 var ajedrez                     # (ajedrez) the mayor's chess mission and the game on the square's boards (ajedrez_humano.gd): the phase "ajedrez"
 var inside_of = null            # which set you are inside when `indoors`: V.I.P. (vip) or the Recress (recress.sala)
@@ -1082,7 +1093,9 @@ func _boot_rest() -> void:
 		if phase == "creator":
 			_creator_input(what)
 		elif phase == "armario":
-			_armario_input(what))
+			_armario_input(what)
+		elif phase == "compra" and mostrador != null:      # (a clerk's window: mostrador.gd)
+			mostrador.input(what))
 	menu.builder = _menu_page
 
 func _boot_done() -> void:
@@ -2283,6 +2296,12 @@ func _setup_places_and_actors() -> void:
 	_start = _pick_home()
 	var su: Vector2 = _start["u"]
 	places = {"coop": MapData.nearest_road(coop), "kiosk": MapData.nearest_road(kiosk), "tanatorio": MapData.nearest_road(tanatorio), "home": _start}
+	# the wake's stop, its own place (the street one stays for the jobs and the rest): before the garden of the
+	# Tanatorio's main door (fiambre.gd)
+	places["tanatorio_puerta"] = places["tanatorio"].duplicate()
+	var tan_stop: Vector2 = FiambreS.tan_door()[0]
+	if tan_stop.distance_to(tanatorio) < 40.0:
+		places["tanatorio_puerta"]["p"] = tan_stop
 	var yard: Dictionary = places["coop"].duplicate()          # the pallet just inside the cooperative's gate
 	var cu := Vector2(MapData.coop["u"][0], MapData.coop["u"][1]) if not MapData.coop.is_empty() else Vector2(0, -1)
 	yard["p"] = MapData.coop_point(float(MapData.coop.get("gate", 114.0)), 17.5)
@@ -2347,7 +2366,14 @@ func _setup_places_and_actors() -> void:
 	var maruja = _add_npc("maruja", {"earrings": 2, "pendant": 4, "top": 1, "shirt": 0xef8fa9, "hair": 0xb5651d, "hat": "bun"}, "adult_f", plaza, 7.0)
 	maruja.still = true
 	await _boot_breath()
-	var ven = _add_npc("venancio", {"glasses": 4, "build": 0.86, "shirt": 0x2b2b33, "hair": 0x111111, "hat": "tophat", "skin": 0xeadfd6}, "undertaker", places["tanatorio"]["p"], 5.0)
+	# Venancio at the Tanatorio's main door, at the garden's way in, facing out (the user, 9 Dec 2026: «junto con
+	# Venancio dando vueltas por ahí»: his outings round the door, the bench and the hearse are in paseos.gd)
+	var ven_post: Vector2 = FiambreS.tan_door()[1]
+	var ven = _make_npc("venancio", {"glasses": 4, "build": 0.86, "shirt": 0x2b2b33, "hair": 0x111111, "hat": "tophat", "skin": 0xeadfd6}, "undertaker", ven_post) if ven_post.distance_to(tanatorio) < 40.0 \
+		else _add_npc("venancio", {"glasses": 4, "build": 0.86, "shirt": 0x2b2b33, "hair": 0x111111, "hat": "tophat", "skin": 0xeadfd6}, "undertaker", places["tanatorio"]["p"], 5.0)
+	if ven_post.distance_to(tanatorio) < 40.0:
+		var ven_out: Vector2 = FiambreS.tan_out()
+		ven.h = atan2(ven_out.x, ven_out.y)
 	ven.still = true
 	await _boot_breath()
 	_add_dolores()
@@ -2446,6 +2472,12 @@ func _setup_places_and_actors() -> void:
 	cuartel_coche = CuartelCocheS.new()
 	add_child(cuartel_coche)
 	cuartel_coche.setup(self)
+	fiambre = FiambreS.new()
+	add_child(fiambre)
+	fiambre.setup(self)
+	multiusos = MultiusosS.new()
+	add_child(multiusos)
+	multiusos.setup(self)
 	await _boot_breath()
 	ninos = NinosS.new()
 	add_child(ninos)
@@ -2548,6 +2580,9 @@ func _setup_places_and_actors() -> void:
 	lucia.setup(self)
 	estanquera = EstanqueraS.new()
 	estanquera.setup(self)
+	mostrador = MostradorS.new()                 # (after the chinos', the Merkocarry's and the estanco's people)
+	add_child(mostrador)
+	mostrador.setup(self)
 	await _boot_breath()
 	manuela = ManuelaS.new()
 	manuela.setup(self)
@@ -2590,6 +2625,9 @@ func _setup_places_and_actors() -> void:
 	tokken = TokkenS.new()
 	add_child(tokken)
 	tokken.setup(self)
+	ladrillazo = LadrillazoS.new()
+	add_child(ladrillazo)
+	ladrillazo.setup(self)
 	await _boot_breath()
 	ajedrez = AjedrezS.new()
 	add_child(ajedrez)
@@ -3568,6 +3606,11 @@ func _guide_target():
 			guide_door = r != n.p
 			return r
 		track_pick = "auto"
+	if track_pick.begins_with("mg:"):             # (a game picked in the Minijuegos view: where it is played)
+		var gp = mapa_vistas.open_game(track_pick.substr(3))
+		if gp != null:
+			return gp
+		track_pick = "auto"
 	if track_pick.begins_with("npc:"):            # (somebody picked in the Vecinos view: wherever they are now)
 		var nb = named.get(track_pick.substr(4))
 		if nb != null and is_instance_valid(nb) and not nb.away:
@@ -3675,6 +3718,9 @@ func select_mission(id: String, toggle := true, quiet := false) -> void:
 		MapData.clear_route()
 	else:
 		MapData.set_route_target(gt)
+		if map_open:                             # (the town is held while the map is open: the line at once, not on closing it --
+			MapData.update_route(hud.bigmap.center)      # the user, 9 Dec 2026: «hay que cerrarlo y volverlo a abrir para que se actualice»)
+		_route_t = 0.5
 	if hud != null:
 		hud.minimap.target = gt
 		hud.bigmap.target = gt
@@ -6988,6 +7034,8 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	if n.id in ["paca", "edmundo"] and fondo_casa != null and (phase == "play" or phase == "free") and fondo_casa.talk(n):
 		return
+	if mostrador != null and not chat_only and (phase == "play" or phase == "free") and mostrador.talk(n):      # (mostrador.gd: a clerk asks what it will be)
+		return
 	if n.id in ["tomasa", "chino"] and tomasa != null and (phase == "play" or phase == "free") and tomasa.talk(n):
 		return
 	if n.id in ["pili", "pescadera"] and pili != null and (phase == "play" or phase == "free") and pili.talk(n):
@@ -7019,6 +7067,11 @@ func _chat(n, s: Dictionary) -> void:
 		"alberto": key = "alberto_after" if _protest_over and not chavisca else "alberto_idle"
 		"chiki": key = "chiki_after" if _protest_over and not chavisca else "chiki_idle"
 		"vip": key = "vip_idle"
+		"multiusos":                                   # his errands, his strike, what he saw at night (multiusos.gd)
+			var own: Array = multiusos.talk() if multiusos != null else []
+			if not own.is_empty():
+				say(who, Loc.speaker(own, false), n.voice)
+				return
 	if key == "generic" and n.voice == "kid":
 		key = "generic_kid"
 	if n.has_meta("protest"):
@@ -7320,6 +7373,7 @@ static func cop_car(c) -> bool:
 	return c != null and COP_DRIVEN_HP.has(c.kind)
 
 func _enter_car(c) -> void:
+	stand_up()
 	if player != null:
 		player.knock_clear()
 	_reset_car_idle()
@@ -7332,6 +7386,8 @@ func _enter_car(c) -> void:
 	c.doze(false)
 	c.set_soap(true)                             # (it slides off walls it only grazes: car.gd _soap)
 	cuartel_coche.entered(c)                     # (the Tricornios' own, from their door: stealing it, as in _steal)
+	if fiambre != null:
+		fiambre.entered(c)                       # (a hearse from its spot: fiambre.gd)
 	c.seat(Creator.look(look_sel))               # you, at the wheel
 	c.set_driver_head_visible(car_cam != 1)
 	c.set_rosary(true)                           # silver rosary hanging from the Z15 mirror while you ride
@@ -7985,7 +8041,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.is_action_pressed("m_accept") or e.is_action_pressed("interact"):
 			_ask_pick(int(_ask["sel"]))
 		return
-	if phase == "rally":
+	if phase == "rally" or phase == "ladrillazo":      # (LADRILLAZO reads its own keys: ladrillazo._input)
 		return
 	if phase == "boxing":                        # the ring receives its controls before the HUD (boxing._input)
 		return
@@ -8061,6 +8117,16 @@ func _unhandled_input(e: InputEvent) -> void:
 				_creator_input("accept")
 			elif e.is_action_pressed("m_back"):
 				_creator_input("back")
+			return
+		"compra":                                # a clerk's window (mostrador.gd): the arrows through what they sell, accept buys
+			for dir in ["up", "down", "left", "right"]:
+				if e.is_action_pressed("m_" + dir, true):
+					mostrador.input(dir)
+					return
+			if e.is_action_pressed("m_accept") or e.is_action_pressed("interact"):
+				mostrador.input("accept")
+			elif e.is_action_pressed("m_back") or e.is_action_pressed("pause"):
+				mostrador.input("back")
 			return
 		"armario":                               # the wardrobe at home: up and down its rows, left and right through what you have
 			if shop_ropa != null:                # (a shop: the triggers, or Z / X, the colour of what you try on)
@@ -8186,7 +8252,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 			var gid: String = mm.giver_at(click_at)
 			if gid != "":
-				select_mission(gid if gid.begins_with("npc:") else "giver:" + gid, false)
+				select_mission(gid if gid.begins_with("npc:") or gid.begins_with("mg:") else "giver:" + gid, false)
 				return
 			var w = mm.world_at(click_at)        # anywhere else on the town: your marker there
 			if w != null:
@@ -8214,8 +8280,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("run") and _has_autopilot(in_car) and not e.is_echo() and (phase == "play" or phase == "free") and mending == null:
 		_toggle_autopilot()
 	elif e.is_action_pressed("radio") and in_car != null:
-		var flip = koke.radio_flip() if koke != null else null       # (Koke's cars: Koka y Ná or Traktor, koke.gd)
-		var tuned: Dictionary = flip if flip != null else Ambience.next_station()
+		var organ = fiambre.radio_press() if fiambre != null else null       # (the hearse: its organ, on or off: fiambre.gd)
+		var flip = koke.radio_flip() if koke != null and organ == null else null       # (Koke's cars: Koka y Ná or Traktor, koke.gd)
+		var tuned: Dictionary = organ if organ != null else (flip if flip != null else Ambience.next_station())
 		if not Ambience.song_changed.is_connected(_song_changed):
 			Ambience.song_changed.connect(_song_changed)
 		hud.radio_card(tuned)
@@ -8234,7 +8301,9 @@ func interact() -> void:
 		return                                   # (a match being filmed: straight to the result)
 	if in_cutscene():                            # (the user, 30 Nov 2026: "hay que bloquear el botón de acción durante las
 		return                                   #  cinemáticas, puedo hablar con personajes que tengo cerca mientras duran")
-	if phone_call != null and not phone_call["on"]:
+	if not sitting.is_empty():                   # on a bench: up first (asientos.gd)
+		stand_up()
+	elif phone_call != null and not phone_call["on"]:
 		_answer_call()
 	elif zonas.here() != null:                 # (zonas) before a zone's gate, on foot or stopped in a car: to the other gate
 		zonas.go()
@@ -8250,10 +8319,8 @@ func interact() -> void:
 		eventos.buy()
 	elif perros != null and perros.can_buy():
 		perros.buy()
-	elif vasile != null and vasile.can_buy():          # a pack of Don Sifón at the shops (vasile.gd)
-		vasile.buy()
-	elif estanquera != null and estanquera.can_buy():  # tobacco at the estanco of the Palma (estanquera.gd)
-		estanquera.buy()
+	elif mostrador != null and mostrador.can_take():   # a mission's thing in a shop's slot: bought there (mostrador.gd)
+		mostrador.take()
 	elif perros != null and perros.rodolfo_near():      # Rodolfo, the clinic's cocker: hello, a biscuit (perros.gd)
 		perros.rodolfo_act()
 	elif recress.shop_near(player.p) != null:
@@ -8264,6 +8331,8 @@ func interact() -> void:
 		_mg = {"p": player.p, "indoors": indoors, "phase": phase, "heading": player.h,
 			"yaw": cam_yaw, "eye": cam_pos, "look": cam_look}
 		_start_boxing(_minigame_over)
+	elif recress.at_ladrillazo(player.p):
+		ladrillazo.start()
 	elif recress.at_rally(player.p):
 		rally.start()
 	elif recress.at_machine(player.p):
@@ -8312,12 +8381,50 @@ func interact() -> void:
 			_enter_car(near_car)
 	elif near_tag != null:
 		_paint(near_tag)
+	elif not seat_here.is_empty() and (phase == "play" or phase == "free"):
+		sit_down(seat_here)
 	elif _can_nap():
 		if _nap_ready():
 			_go_to_sleep()
 		else:
 			hud.toast(Loc.t("t_nap_wait") % _nap_when(), 3.5)
 			Sfx.beep(196.0, 0.12, 1, -14.0)
+
+## Sit down on a bench (the user, 10 Dec 2026: «deberíamos dar al jugador la opción de sentarse también si tiene cerca un
+## banco/silla, aunque no valga para nada, queda guay»): your figure as it is, sat (chara.gd sit, its feet on the ground),
+## in place of the one that walks, facing the way the seat does. Up again with the button or as soon as you move.
+func sit_down(s: Dictionary) -> void:
+	if s.is_empty() or in_car != null or not sitting.is_empty():
+		return
+	var at: Vector2 = s["p"]
+	player.p = at
+	player.h = float(s["h"])
+	player.sync()
+	var up: float = float(s["y"]) - 0.38 - player.global_position.y
+	var who = Chara.new()
+	var fig: Node3D = who.sit(player.look, false)
+	who.free()
+	var hold := Node3D.new()
+	hold.name = "sentado"
+	hold.add_child(fig)
+	player.add_child(hold)
+	hold.position = Vector3(0.0, up, 0.0)
+	player.vis.visible = false
+	sitting = {"p": at, "h": float(s["h"]), "y": float(s["y"]), "fig": hold}
+	seat_here = {}
+
+func stand_up() -> void:
+	if sitting.is_empty():
+		return
+	var hold = sitting["fig"]
+	if is_instance_valid(hold):
+		hold.queue_free()
+	var h: float = float(sitting["h"])
+	sitting = {}
+	if player != null:
+		player.vis.visible = true
+		player.p = player.p + Vector2(sin(h), cos(h)) * 0.6      # (a step forward, off the seat)
+		player.sync()
 
 ## Take a car off a neighbour who is driving it: the driver ends up on the ground, anybody watching has
 ## something to say, and Los Pitufos take a very dim view (three quarters of the bar in one go).
@@ -8544,7 +8651,7 @@ func _find_interaction() -> void:
 	if near_npc == null:
 		bd = 16.0
 		for c in cars:
-			var d2: float = c.p.distance_squared_to(player.p)
+			var d2: float = minf(c.p.distance_squared_to(player.p), pow(car_gap(c, player.p) + 2.2, 2.0))      # (by its middle, or right by its body: car_gap)
 			if d2 < bd:
 				bd = d2; near_car = c
 	if near_npc == null and near_car == null:      # a neighbour's car, stopped or crawling, right beside you
@@ -8552,12 +8659,45 @@ func _find_interaction() -> void:
 			var tc = e["car"]
 			if sabotaje != null and sabotaje.is_lorry(tc):      # (Don Luis's delivery lorry: not to be taken, sabotaje.gd)
 				continue
-			if tc.p.distance_to(player.p) < 3.6 and tc.vel.length() < 5.0 and not tc.flipped():
+			if stealable(tc, player.p, tc.vel.length()) and not tc.flipped():
 				near_car = tc
 				near_steal = e
 				break
 	if near_npc == null and near_car == null:
-		near_tag = props.tag_near(player.p, look_sel[11]) if pintadas.unlocked() else null     # (seen, but not to be painted until La Chiki has told you)
+		near_tag = props.tag_near(player.p, look_sel[11]) if pintadas.unlocked() else null
+	seat_here = {}
+	if near_npc == null and near_car == null and near_tag == null and sitting.is_empty() and not indoors and (phase == "play" or phase == "free"):
+		seat_here = Asientos.near(player.p, self)     # (seen, but not to be painted until La Chiki has told you)
+
+## How far `at` is from a car's body (0: touching it), by its own outline (car.gd profile: [z0, z1, top, half width] along
+## it), not its middle. A tractor's middle is far from its back wheels: from behind it you could not get on (the user,
+## 10 Dec 2026: «Por detrás es muy difícil robar un tractor, tienes que poner muy cerca y/o por delante/al lado de él»).
+## A car of the traffic close and slow enough to take from where you stand: its body within reach on any side (by its
+## outline, car_gap: from behind a tractor as from its side), slowed down below 5 m/s -- a tractor, which never goes
+## much faster than you run, even on its way (the user, 10 Dec 2026, «Por detrás es muy difícil robar un tractor»).
+const STEAL_GAP := 2.5
+func stealable(c, at: Vector2, speed: float) -> bool:
+	var slow: float = 7.5 if bool(c.spec.get("tractor", false)) else 5.0
+	return speed < slow and (c.p.distance_to(at) < 3.6 or car_gap(c, at) < STEAL_GAP)
+
+func car_gap(c, at: Vector2) -> float:
+	var f := Vector2(sin(c.h), cos(c.h))
+	var d: Vector2 = at - c.p
+	var z := d.dot(f)
+	var x := absf(d.dot(Vector2(f.y, -f.x)))
+	var z0 := -float(c.spec.get("len", 4.0)) / 2.0
+	var z1 := -z0
+	var hw := float(c.spec.get("wid", 1.8)) / 2.0
+	var prof = c.get("profile")
+	if prof is Array and not (prof as Array).is_empty():
+		z0 = INF
+		z1 = -INF
+		hw = 0.0
+		for s in prof:
+			z0 = minf(z0, float(s[0]))
+			z1 = maxf(z1, float(s[1]))
+			hw = maxf(hw, float(s[3]))
+	return Vector2(maxf(0.0, x - hw), maxf(0.0, maxf(z0 - z, z - z1))).length()
 
 func _key(k: int) -> bool:
 	return Input.is_physical_key_pressed(k)
@@ -8584,7 +8724,10 @@ func _update_audio(dt: float) -> void:
 			if police.chasing:                      # the chase track drowns out the radio for as long as it lasts
 				track = "chase"; db = -8.0
 			elif in_car != null:
-				if Ambience.station > 0:
+				var organ = fiambre.music() if fiambre != null else null      # (the hearse plays organ only: fiambre.gd)
+				if organ != null:
+					track = organ; db = -14.0
+				elif Ambience.station > 0:
 					track = "radio_%d" % Ambience.station; db = -14.0
 			else:
 				track = "lofi"; db = -23.0          # on foot: there to keep you company, not to be listened to
@@ -8637,6 +8780,9 @@ func _tick_game(delta: float) -> void:
 		world.lotes.stream(vc.global_position if vc != null else cam.global_position)
 	if phase == "rally":
 		rally.tick(dt)
+		return
+	if phase == "ladrillazo":       # at LADRILLAZO in the Recress: the town waits, the clock too (ladrillazo.gd)
+		ladrillazo.tick(dt)
 		return
 	_update_audio(dt)
 	if phase == "tokken":           # at a machine in the Recress: the town waits (nothing of it is drawn meanwhile)
@@ -8881,11 +9027,18 @@ func _tick_game(delta: float) -> void:
 		var f := Vector2(sin(walk_yaw), cos(walk_yaw))
 		var mv := f * move_in.y + Vector2(-f.y, f.x) * move_in.x      # (-f.y, f.x) is screen-right
 		var moving := mv.length() > 0.0
+		if not sitting.is_empty():               # on a bench (asientos.gd): the stick or a key gets you up, nothing else moves you
+			if moving or not (phase == "play" or phase == "free" or phase == "talking"):
+				stand_up()
+			else:
+				mv = Vector2.ZERO
 		if moving:
 			if Controls.pad:                     # on a pad the stick says how fast: a little is a stroll, all the way is a run (no button)
 				speed = stick_speed(minf(1.0, mv.length()))
 			else:                                # (a key is all or nothing: there, running is its own key)
 				speed = 9.0 if Input.is_action_pressed("run") else 5.2
+			if mostrador != null:
+				speed *= mostrador.speed()       # (a coffee in you: a quarter faster for a day, mostrador.gd)
 			mv = mv.normalized()
 		var step_back := _talk_step(dt)          # a talk begun nose to nose: a step back from them (_talk_camera)
 		if step_back != Vector2.ZERO:
@@ -8903,13 +9056,17 @@ func _tick_game(delta: float) -> void:
 			moving = false
 		if moving and step_back == Vector2.ZERO:     # (the step back in a talk is taken facing them)
 			player.h = lerp_angle(player.h, atan2(mv.x, mv.y), 1.0 - exp(-14.0 * dt))
-		_ride_car()                              # standing on a car that moves: it carries you
-		player.walk(mv, speed)             # real collisions: slides along walls, cars and trees
-		_ride_keep()
+		if sitting.is_empty():
+			_ride_car()                          # standing on a car that moves: it carries you
+			player.walk(mv, speed)               # real collisions: slides along walls, cars and trees
+			_ride_keep()
+		else:
+			player.p = sitting["p"]
+			player.h = float(sitting["h"])
 		if Input.is_action_pressed("handbrake") and not frozen:
 			player.hop_more(dt)                  # (held: the jump goes higher)
 		for n in npcs:
-			if n.away or n.state == "fly":
+			if n.away or n.state == "fly" or not sitting.is_empty():
 				continue
 			var dv2: Vector2 = player.p - n.p
 			var d3 := dv2.length()
@@ -9156,12 +9313,16 @@ func _tick_game(delta: float) -> void:
 						pr = Loc.t("p_garage_in")
 		elif coop and coop_mgr != null and coop_mgr.riding_as_passenger != null:
 			pr = Loc.t("coop_exit_car")
+		elif not sitting.is_empty():             # sat on a bench: up
+			pr = Loc.t("p_levantarse")
 		elif zonas.here() != null:               # (zonas) before a zone's gate on foot
 			pr = zonas.prompt()
 		elif recress.shop_near(pp) != null:
 			pr = Loc.t("p_rec_poster")
 		elif recress.at_hit_vip(pp):
 			pr = Loc.t("p_hit_vip")
+		elif recress.at_ladrillazo(pp):
+			pr = Loc.t("p_ladrillazo")
 		elif recress.at_rally(pp):
 			pr = Loc.t("r9_play")
 		elif recress.can_play(pp) or recress.at_machine(pp):
@@ -9197,6 +9358,8 @@ func _tick_game(delta: float) -> void:
 				pr = Loc.t("p_push") % (near_car.pushes + 1) if near_car.flipped() else Loc.t("p_drive")
 		elif near_tag != null:
 			pr = Loc.t("p_paint")
+		elif not seat_here.is_empty():          # a bench by you: sit down (asientos.gd)
+			pr = Loc.t("p_sentarse")
 		elif _can_nap():
 			pr = Loc.t("p_nap") if _nap_ready() else Loc.t("p_nap_wait") % _nap_when()
 	var about = null                             # who or what the prompt is about: a neighbour, a car... or nobody but you
@@ -9225,15 +9388,11 @@ func _tick_game(delta: float) -> void:
 	if buy_vet:
 		pr = perros.buy_prompt()
 		about = null
-	var buy_vino: bool = not frozen and in_car == null and not buy_tab and not buy_vet and vasile != null and vasile.can_buy()
-	if buy_vino:
-		pr = vasile.buy_prompt()
+	var buy_mis: bool = not frozen and in_car == null and not buy_tab and not buy_vet and mostrador != null and mostrador.can_take()
+	if buy_mis:
+		pr = mostrador.take_prompt()
 		about = null
-	var buy_est: bool = not frozen and in_car == null and not buy_tab and not buy_vet and not buy_vino and estanquera != null and estanquera.can_buy()
-	if buy_est:
-		pr = estanquera.buy_prompt()
-		about = null
-	var by_rodolfo: bool = not frozen and in_car == null and not buy_tab and not buy_vet and not buy_vino and not buy_est and perros != null and perros.rodolfo_near()
+	var by_rodolfo: bool = not frozen and in_car == null and not buy_tab and not buy_vet and not buy_mis and perros != null and perros.rodolfo_near()
 	if by_rodolfo:
 		pr = perros.rodolfo_prompt()
 		about = null
@@ -9265,11 +9424,8 @@ func _tick_game(delta: float) -> void:
 		elif buy_vet:
 			spot = perros.buy_spot()
 			under = false
-		elif buy_vino:
-			spot = vasile.buy_spot()
-			under = false
-		elif buy_est:
-			spot = estanquera.buy_spot()
+		elif buy_mis:
+			spot = mostrador.take_spot()
 			under = false
 		elif by_rodolfo and perros.rodolfo_head() != null:
 			spot = perros.rodolfo_head()

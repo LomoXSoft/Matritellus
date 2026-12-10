@@ -142,7 +142,7 @@ func _ready() -> void:
 		piece("box",0x624b55,at(point(0,lane),3.2),Vector3(0.7,6.4,0.7))
 	var arch := at(point(0),6.25)
 	piece("box",0x2c3446,arch,Vector3(21,1.6,0.85))
-	_signboard("GALAXY   /   RALLY 9",arch+Vector3(0,0,-0.45),0.0,0.019,Color("ffcd55"))
+	_signboard("GALAXY   /   SUPER RACING HD",arch+Vector3(0,0,-0.45),0.0,0.019,Color("ffcd55"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 901
 	for i in range(38):

@@ -737,6 +737,44 @@ func _built_mesh(mi: MeshInstance3D) -> void:
 		for i in range(floori((bb.position.x - 0.5) / BUILT_CELL), floori((bb.end.x + 0.5) / BUILT_CELL) + 1):
 			for j in range(floori((bb.position.z - 0.5) / BUILT_CELL), floori((bb.end.z + 0.5) / BUILT_CELL) + 1):
 				_built[Vector2i(i, j)] = true
+	elif bb.size.y < BUILT_TALL:
+		_built_faces(mi)
+
+## A mesh too long, or laid over too much of the relief, for its box to say where it lies near the ground: its faces that
+## look up and lie near the ground, one by one (the user, 9 Dec 2026: «Los pies clippean tanto el asfalto de la carretera
+## como el suelo del recinto en el mapa del cementerio»: the zone's road is 1.1 km long, the cemetery's floors merged by
+## their material span 190 m of the relief and its walls, and the shoes went 18 cm down into both, as on the bare earth).
+## Kept by the mesh and where it stands: the squares are worked out again each time the roots change.
+const BUILT_TALL := 20.0          # (taller than this, it is not a floor: the far town's picture round a zone, 400 m)
+var _faces_memo := {}             # instance id -> [transform, Array of Vector2i]
+func _built_faces(mi: MeshInstance3D) -> void:
+	var id := mi.get_instance_id()
+	var xf: Transform3D = mi.global_transform
+	var got = _faces_memo.get(id)
+	if got == null or got[0] != xf:
+		var cells := {}
+		var f: PackedVector3Array = xf * mi.mesh.get_faces()
+		var i := 0
+		while i + 2 < f.size():
+			var a: Vector3 = f[i]
+			var b: Vector3 = f[i + 1]
+			var c: Vector3 = f[i + 2]
+			i += 3
+			var nrm := (b - a).cross(c - a)
+			var l2 := nrm.length_squared()
+			if l2 < 1e-8 or nrm.y * nrm.y < 0.81 * l2:
+				continue
+			var m2 := Vector2((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0)
+			var r := (a.y + b.y + c.y) / 3.0 - height(m2)
+			if r <= -0.4 or r >= 0.3:
+				continue
+			for ci in range(floori((minf(a.x, minf(b.x, c.x)) - 0.5) / BUILT_CELL), floori((maxf(a.x, maxf(b.x, c.x)) + 0.5) / BUILT_CELL) + 1):
+				for cj in range(floori((minf(a.z, minf(b.z, c.z)) - 0.5) / BUILT_CELL), floori((maxf(a.z, maxf(b.z, c.z)) + 0.5) / BUILT_CELL) + 1):
+					cells[Vector2i(ci, cj)] = true
+		got = [xf, cells.keys()]
+		_faces_memo[id] = got
+	for k in got[1]:
+		_built[k] = true
 
 func sunk(p: Vector2, plain := false) -> float:
 	if _sk_cells == null:

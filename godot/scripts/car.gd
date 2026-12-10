@@ -49,6 +49,7 @@ const SPECS := {
 	"tricornio": {"name": "Nisán Patrulla de los Tricornios", "max": 36.0, "acc": 11.5, "turn": 0.64, "mass": 1400.0, "hp": 9999.0, "len": 4.3, "wid": 1.85, "body": 0.9, "cab": 0.78, "cab_len": 2.5, "cab_z": -0.35, "wheel": 0.42,
 		"offroad": 0.9, "colors": [0xf4f4f0]},
 	"pitufo": {"name": "Seta Panda de los Pitufos", "max": 28.0, "acc": 8.0, "turn": 0.6, "mass": 900.0, "hp": 9999.0, "len": 3.5, "wid": 1.75, "body": 0.8, "cab": 0.72, "cab_len": 2.3, "cab_z": -0.4, "wheel": 0.36, "colors": [0x2456b8]},
+	"fiambre": {"name": "Volsvaguen Fiambre", "max": 24.0, "acc": 4.6, "turn": 0.46, "mass": 1900.0, "hp": 140.0, "len": 5.3, "wid": 1.85, "body": 0.7, "cab": 0.62, "cab_len": 3.4, "cab_z": -0.55, "wheel": 0.33, "smoke": 1.0, "colors": [0x16161a, 0x16161a, 0x16161a, 0xa7abb1]},      # the hearse (fiambre.gd): only parked at the funeral homes and the cemetery; heavy, slow to pull, a low top
 }
 
 static var _puff_mesh: SphereMesh

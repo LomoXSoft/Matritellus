@@ -169,26 +169,14 @@ func _spawn_tobacco() -> void:
 		"label": Loc.t("inv_n_tabaco"),
 	})
 
-## after her errand: packs of three on the same shelf
-func _spawn_pitillos() -> void:
-	var t = _tienda()
-	if t == null or G.pickups == null or G.fumar == null:
-		return
-	G.pickups.remove_tag("pitillos")
-	G.pickups.spawn("tabaco", t.tobacco_spot, {
-		"tag": "pitillos",
-		"auto": false,
-		"indoors": true,
-		"caption": Loc.t("pitillos_tag_buy"),
-		"label": Loc.t("inv_n_pitillo"),
-	})
+## (after her errand, packs of three: bought by talking to the chino, mostrador.gd, the user, 10 Dec 2026)
 
 func in_shop() -> bool:
 	var t = _tienda()
 	return t != null and G.indoors and G.inside_of == t
 
 func can_buy() -> bool:
-	if not in_shop() or not (stage() == "buy" or stage() == "done"):
+	if not in_shop() or stage() != "buy":
 		return false
 	var t = _tienda()
 	if t == null:
@@ -202,25 +190,10 @@ func buy_spot() -> Vector3:
 	return Vector3(t.tobacco_spot.x, MapData.foot(t.tobacco_spot) + 1.85, t.tobacco_spot.y)
 
 func buy_prompt() -> String:
-	if stage() == "done":
-		return Loc.t("p_buy_pitillos") % PRICE
 	return Loc.t("p_buy_tobacco") % PRICE
 
 func buy() -> void:
 	if not can_buy():
-		return
-	if stage() == "done":                       # a pack of three pitillos
-		if G.money < PRICE:
-			G.hud.toast(Loc.t("pitillos_no_money") % PRICE, 3.5)
-			Sfx.beep(196.0, 0.18, 1, -14.0)
-			return
-		G.money -= PRICE
-		G._refresh_counts()
-		G.fumar.give(G.fumar.PACK)
-		G.hud.toast(Loc.t("t_pitillos") % G.fumar.PACK, 3.0)
-		Sfx.jingle([659, 784, 1047], 0.08)
-		if keeper != null and is_instance_valid(keeper):
-			keeper.bark(Loc.t("chino_paid"), 3.6)
 		return
 	if G.money < PRICE:
 		G.hud.toast(Loc.t("tomasa_no_money") % PRICE, 3.5)
@@ -245,8 +218,6 @@ func tick(dt: float, _pp: Vector2) -> void:
 		if stage() == "buy":
 			_spawn_tobacco()
 			show()
-		elif stage() == "done":
-			_spawn_pitillos()
 	elif not inside_now and _was_in_shop and active():
 		show()
 	_was_in_shop = inside_now

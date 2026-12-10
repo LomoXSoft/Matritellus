@@ -25,7 +25,7 @@ Cuento llamadas de dibujo, triángulos y milisegundos de la gráfica. Los fps y 
     |---|---|
     | `colf` (rejas, barras, pomos) | 10,2 M |
     | `col` (colores lisos) | 3,8 M |
-    | `r` (tejados) | 3,5 M |
+    | `r` (yeso pintado) | 3,5 M |
     | ladrillos | 1,1 M |
 
   - 3.478 de las 4.180 no tienen distancia de corte: se dibujan hasta donde llega la cámara, 900–1.600 m.
@@ -129,3 +129,13 @@ No están medidos aquí: las pruebas construyen las casas sin la caché.
 - LDPlayer (Android, `--movil-conjuntos --conj-medias`), conduciendo: Baja 3.230 → 1.511 llamadas, dibujo del procesador 10,3 → 6,2 ms; Media 5.132 → 2.447, 14,5 → 8,0 ms. Los fps del emulador (7–14) los manda su procesador traducido (tick 13–17 ms), no sirven para comparar.
 - Caché de casas comprobada por Sistemas (PC y móvil, mismas huellas); batería completa 1371 ok.
 - Móvil (RMX5051), conduciendo, sin → con el corte: Baja 18,5–19,6 → 24,3 fps (3.270 → 1.530 llamadas, gráfica 44 → 36,5 ms); Media 13,4 → 17,5 fps (5.370 → 2.540, 59 → 46 ms); Muy baja ~40 fps igual (ya corta a 175 m). Plaza y calle, sin cambio.
+
+## Segunda vuelta (9 dic 2026, tarde)
+
+- **Monumentos fuera del corte de 4–40 m** (parts.gd `LANDMARKS`): en la 0.4.4 la iglesia, el Petril, el molino, la plaza de toros, el silo, el cementerio, la entrada, la rotonda norte y la torre del agua perdían sus piezas bajas a 500 m × distancia. Ahora su árbol entero queda fuera.
+- **Texturas de fotos comprimidas en el PC** (`tools/texturas_vram.py`; color BC7, normal como mapa de normales, arm BC1; Android sigue en ETC2): texturas en Alta 1.349 → 1.044 MB. Ladrillo y yeso de cerca, iguales.
+- **Yeso pintado en trozos de 128 m** (lotes.gd `plaster_small`, `--yeso-grande` = como antes): sus versiones de lejos ya entran.
+  - PC, coche parado mirando una calle larga: Baja 6,36 → 4,94 M de triángulos y 4,5 → 3,9 ms; Alta 8,93 → 7,28 M y 6,5 → 5,9 ms. Las llamadas suben poco (Baja +2 %, Alta +7 %). A pie en Baja: 2,09 → 1,40 M.
+  - Emulador, conduciendo con el corte: Baja 5,74 → 3,77 M de triángulos (1.511 → 1.398 llamadas); Media 7,20 → 5,08 M; Muy baja 1,88 → 1,49 M.
+  - Fotos de cerca y del fondo de la calle, idénticas. Caché de casas comprobada en el PC y en el móvil (se lee en 7,5 s). zfight y casas (solo=stana_8) OK.
+  - Móvil (RMX5051), conduciendo con el corte, esta mañana → ahora: Baja 24,3 → 24,5 fps (gráfica 36,5 → 34,0 ms, 4,98 Mtris); Media 17,5 → 19,0 fps (46 → 43,6 ms, 6,80 Mtris). Muy baja no llegó a medirse (se acabó la espera), y ahí no cambia: ya corta a 175 m. En el móvil manda el relleno de píxeles más que los triángulos.

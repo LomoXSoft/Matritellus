@@ -108,6 +108,8 @@ def _flip(COPY: pathlib.Path, lite: bool = False) -> tuple:
                     new = re.sub(r'^process/size_limit=\d+$', 'process/size_limit=%d' % limit, new, count=1, flags=re.M)
                 else:
                     new = new.replace('[params]\n', '[params]\n\nprocess/size_limit=%d\n' % limit, 1)
+        if rel.startswith('assets/texturas/'):              # (texturas_vram.py asks a computer for BC7 there: a phone keeps ETC2)
+            new = re.sub(r'^compress/high_quality=true$', 'compress/high_quality=false', new, flags=re.M)
         if imp.name == 'normal.jpg.import' and rel.startswith('assets/texturas/'):
             new = re.sub(r'^compress/normal_map=\d', 'compress/normal_map=1', new, flags=re.M)
         if 'compress/mode=2' in new:

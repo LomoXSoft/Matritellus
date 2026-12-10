@@ -28,8 +28,9 @@ var missions: Array = []     # selectable missions on the big map: [{id, label, 
 var tracked_id := "auto"
 var map_sel := 0
 var marking := false            # the big map: moving the cross to put your marker (game.gd _map_mark), the list let go
-var view := 0                # the big map's view: 0 misiones, 1 vecinos (mapa_vistas.gd; game.gd set_map_view)
-var people: Array = []       # in Vecinos: [where, photo or null, id, something for you now, name] (mapa_vistas.gd marks)
+const VIEWS := 3            # the big map's views (mapa_vistas.gd VIEWS)
+var view := 0                # the big map's view: 0 misiones, 1 vecinos, 2 minijuegos (mapa_vistas.gd; game.gd set_map_view)
+var people: Array = []       # in Vecinos and Minijuegos: [where, photo or null, track id, something for you now, name, not met] (mapa_vistas.gd marks)
 var _tab_rects: Array = []   # the views' tabs, Rect2 in local coordinates
 var _row_first := 0          # the first row of the list drawn (a long list scrolls with the one picked)
 var _row_rects: Array = []   # Rect2 in local coordinates for mouse/touch click
@@ -310,13 +311,13 @@ func _draw() -> void:
 			rline.append((q - c) * k + half)
 		draw_polyline(rline, Color(0.15, 0.1, 0.04, 0.65), 6.0, true)
 		draw_polyline(rline, Color("f5b922"), 3.4, true)
-	for q in (cars if not bare else []):
+	for q in (cars if not full else []):              # (the cars to take and the ramps: the corner map only, the user 9 Dec 2026)
 		if not full and q.distance_squared_to(c) > reach:
 			continue
 		draw_rect(Rect2((q - c) * k + half - Vector2(2, 2), Vector2(4, 4)), Color("7b5ea7"))
 	for q in (repairs if not bare else []):           # talleres / gasolineras
 		draw_rect(Rect2((q - c) * k + half - Vector2(4, 4), Vector2(8, 8)), Color("21b6d7"))
-	for q in (ramps if not bare else []):
+	for q in (ramps if not full else []):
 		var rp: Vector2 = (q - c) * k + half
 		draw_colored_polygon(PackedVector2Array([rp + Vector2(0, -5), rp + Vector2(5, 4), rp + Vector2(-5, 4)]), Color("f28c1e"))
 	for q in (spray if not bare else []):             # a wall La Chiki thinks she saw: a spray-paint blot
@@ -368,7 +369,9 @@ func _draw() -> void:
 			var pat: Vector2 = ((pv[0] as Vector2) - c) * k + mid
 			var pr := 13.0
 			var pid := String(pv[2])
-			var picked: bool = tracked_id == "npc:" + pid
+			if not pid.contains(":"):              # (a neighbour's own id; a game's comes as "mg:<id>")
+				pid = "npc:" + pid
+			var picked: bool = tracked_id == pid
 			draw_circle(pat, pr + (4.0 if picked else 1.5), Color("38d64d") if picked else Color("1a1612"))
 			if pv.size() > 5 and bool(pv[5]):    # not met yet: a black shape, head and shoulders, on grey (comunidad.gd)
 				draw_circle(pat, pr - 1.0, Color("9a9086"))
@@ -399,7 +402,7 @@ func _draw() -> void:
 				var npos := pat + Vector2(-nw / 2.0, pr + 15.0)
 				draw_string_outline(nfont, npos, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color("f8f2e2"))
 				draw_string(nfont, npos, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2a221c"))
-			_giver_hits.append([pat, pr + 6.0, "npc:" + pid])
+			_giver_hits.append([pat, pr + 6.0, pid])
 	if not givers.is_empty() and not bare:
 		var turn := (spin - PI) if (round and not full) else 0.0
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -541,7 +544,9 @@ func _tabs(sz: Vector2) -> void:
 	var hint := 0.0 if Touch.on else 34.0
 	var left_x := 14.0 + minf(310.0, sz.x * 0.36) + 14.0
 	var right_x := sz.x - (110.0 if Touch.on else 14.0)      # (clear of the phone's Cerrar button)
-	var total := tw * 2.0 + hint * 2.0
+	var tabs: int = VIEWS
+	tw = minf(tw, (right_x - left_x - hint * 2.0) / float(tabs))          # (three tabs: narrower where the screen is)
+	var total := tw * tabs + hint * 2.0
 	var x0 := maxf(left_x, (left_x + right_x) / 2.0 - total / 2.0)
 	var y0 := 14.0
 	var back := Rect2(x0, y0, total, th)
@@ -552,7 +557,7 @@ func _tabs(sz: Vector2) -> void:
 		var pad: bool = Controls.pad
 		draw_string(font, Vector2(x0 + 6.0, y0 + 20.0), "LT" if pad else "Z", HORIZONTAL_ALIGNMENT_CENTER, hint - 12.0, 13, Color("8a7a5e"))
 		draw_string(font, Vector2(x0 + total - hint + 6.0, y0 + 20.0), "RT" if pad else "X", HORIZONTAL_ALIGNMENT_CENTER, hint - 12.0, 13, Color("8a7a5e"))
-	for i in range(2):
+	for i in range(tabs):
 		var r := Rect2(x0 + hint + i * tw + 3.0, y0 + 3.0, tw - 6.0, th - 6.0)
 		_tab_rects.append(r)
 		var on := i == view

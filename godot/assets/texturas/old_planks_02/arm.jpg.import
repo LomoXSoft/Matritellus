@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0fj12bbr5drs"
-path="res://.godot/imported/arm.jpg-81d04b76485c25091b14a2352010e743.ctex"
+path.s3tc="res://.godot/imported/arm.jpg-81d04b76485c25091b14a2352010e743.s3tc.ctex"
+path.etc2="res://.godot/imported/arm.jpg-81d04b76485c25091b14a2352010e743.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/texturas/old_planks_02/arm.jpg"
-dest_files=["res://.godot/imported/arm.jpg-81d04b76485c25091b14a2352010e743.ctex"]
+dest_files=["res://.godot/imported/arm.jpg-81d04b76485c25091b14a2352010e743.s3tc.ctex", "res://.godot/imported/arm.jpg-81d04b76485c25091b14a2352010e743.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -521,6 +521,7 @@ func _bench(at: Vector2, look: Vector2) -> void:
 		box(s, 0.0, -0.3, 0.06, 0.035, 0.52, BLACK)
 		ball(Vector3(s + 0.03, 0.64, 0.23), 0.045, BLACK, 1.0, 6, 4)
 	box(-0.9, 0.4, -0.22, 1.8, 0.035, 0.44, 0x26262a)
+	seat(0.0, 0.435, 0.0, 0.85)
 	for y in [0.5, 0.88]:
 		box(-0.9, y, -0.29, 1.8, 0.035, 0.03, BLACK)
 	for i in range(-2, 12):                          # the lattice of its back: slim bars both ways, cut to the frame

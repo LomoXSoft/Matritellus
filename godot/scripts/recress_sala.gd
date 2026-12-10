@@ -29,6 +29,7 @@ const BIG_FIGHT := 2.0
 ## its screen is (its middle, its size, how far it leans back, in radians) and where its marquee is (middle, width; for
 ## the words TOKKEN 9 on it): measured on the models. The machines stand where the boxes that stop you are, as before.
 const HIT_VIP := 7  # Last cabinet on the wall with the basketball machine.
+const LADRILLAZO := 6  # Last cabinet on the left wall: LADRILLAZO, the falling-bricks game (ladrillazo.gd; the user, 9 Dec 2026).
 const MODELS := "res://assets/recreativas/"
 const MACHINES := {
 	"neon_negra": {"screen": [Vector3(0.0, 1.237, -0.016), Vector2(0.58, 0.39), 0.15], "marquee": [Vector3(0.0, 1.82, 0.282), 0.42]},
@@ -48,6 +49,7 @@ uniform float on = 1.0;
 uniform float big = 0.0;            // the screen over the final: it stays on the one fight, the one being played
 uniform float ko = 0.0;             // 1: the round is over (a white flash fading)
 uniform bool boxing_demo = false;
+uniform bool brick_demo = false;           // LADRILLAZO's cabinet (ladrillazo.gd)
 uniform float aspect = 1.0;         // the screen's width over its height (the fights are square: black either side)
 uniform sampler2D live : source_color, filter_linear;   // the big screen: a match being played (recress.gd's film of the final)
 uniform float live_on = 0.0;
@@ -75,6 +77,36 @@ void fragment() {
 		if (hand.x > -13.0 && hand.x < -4.0 && abs(hand.y - 2.0) < 4.0) { c = dye * 0.62; }
 		if (length(hand / vec2(9.0, 7.0)) < 1.0 || length((hand - vec2(-3.0, 5.0)) / vec2(5.0, 4.0)) < 1.0) {
 			c = dye * (hand.y < -3.0 ? 1.25 : 0.95);
+		}
+	}
+	if (brick_demo) {
+		// LADRILLAZO's own attract screen (ladrillazo.gd): an 11 x 18 site filling with brick, tile, adobe and azulejo,
+		// a piece coming down now and then, and the bottom row flashing before the site starts again
+		vec2 g = vec2((UV.x - 0.5) * aspect * 20.0 + 5.5, UV.y * 20.0 - 1.0);
+		vec2 id = floor(g);
+		vec2 f = fract(g);
+		c = mix(vec3(0.17, 0.30, 0.55), vec3(0.98, 0.70, 0.42), UV.y);
+		if (id.x >= 0.0 && id.x < 11.0 && id.y >= 0.0 && id.y < 18.0) {
+			c = vec3(0.10, 0.08, 0.10);
+			float cyc = mod(t, 12.0);
+			float up = 17.0 - id.y;
+			float h = 2.0 + floor(cyc / 3.0) + floor(fract(sin(id.x * 12.9898 + 4.1) * 43758.5453) * 3.0);
+			float drop = floor(t / 1.5);
+			float col = 1.0 + floor(fract(sin(drop * 7.31) * 43758.5453) * 8.0);
+			float fall = floor(fract(t / 1.5) * 13.0);
+			vec2 rel = id - vec2(col, fall);
+			bool piece = (rel.y == 0.0 && rel.x >= 0.0 && rel.x <= 2.0) || (rel.y == 1.0 && rel.x == 1.0);
+			if (up < h || piece) {
+				float m = piece ? mod(drop, 4.0) : floor(fract(sin(dot(id, vec2(7.13, 3.71))) * 43758.5453) * 4.0);
+				vec3 tile = vec3(0.66, 0.25, 0.15);
+				if (m == 1.0) { tile = vec3(0.84, 0.43, 0.19) * (0.75 + 0.35 * sin(3.14159 * fract(f.x * 2.0))); }
+				if (m == 2.0) { tile = vec3(0.78, 0.62, 0.40); }
+				if (m == 3.0) { tile = (abs(f.x - 0.5) + abs(f.y - 0.5) < 0.28) ? vec3(0.13, 0.32, 0.68) : vec3(0.94, 0.95, 0.97); }
+				if (m == 0.0 && abs(f.y - 0.5) < 0.06) { tile = vec3(0.80, 0.77, 0.70); }
+				if (f.x < 0.08 || f.y < 0.08) { tile = vec3(0.80, 0.77, 0.70); }
+				c = tile;
+				if (up < 1.0 && cyc > 11.2 && mod(floor(t * 10.0), 2.0) < 1.0) { c = vec3(1.0, 0.96, 0.85); }
+			}
 		}
 	}
 	float scan = 0.86 + 0.14 * sin(UV.y * 460.0);
@@ -812,7 +844,7 @@ func _hall_dress(r: Node3D) -> void:
 	r.add_child(dc)
 	var m := _screen(dc, Vector3(0.0, 1.32, 0.31), Vector2(0.9, 0.62), 0.0, 7.7)
 	m.set_shader_parameter("on", 1.0)
-	_text(dc, "RALLY 9", Vector3(0.0, 1.88, 0.31), 48, 0x111111)
+	_text(dc, "SUPER RACING HD", Vector3(0.0, 1.88, 0.31), 26, 0x111111)      # (was RALLY 9: the user, 9 Dec 2026)
 	var probe := ReflectionProbe.new()                                                 # (the floor shines with the neon)
 	probe.size = Vector3(W * 2.0, H, D)
 	probe.position = Vector3(0.0, H / 2.0, D / 2.0)
@@ -886,7 +918,7 @@ func _cabinet(r: Node3D, pos: Vector3, turn: float, k: int, rng: RandomNumberGen
 	if ResourceLoader.exists(MODELS + model + ".glb"):
 		for ch in c.get_children():
 			ch.queue_free()                      # (the box machine's body, art and neon: the model has its own)
-		_machine(c, model, rng, k == HIT_VIP)
+		_machine(c, model, rng, k == HIT_VIP, k == LADRILLAZO)
 		return
 	_box(c, 0x111114, Vector3(0, 0.98, 0.39), Vector3(wide - 0.06, 0.12, 0.12))          # the panel's lip
 	var panel := _box(c, 0x1a1a1e, Vector3(0, 1.02, 0.48), Vector3(wide - 0.04, 0.06, 0.36))
@@ -900,17 +932,20 @@ func _cabinet(r: Node3D, pos: Vector3, turn: float, k: int, rng: RandomNumberGen
 			c.add_child(btn)
 	var scr := _screen(c, Vector3(0, 1.48, 0.33), Vector2(wide - 0.22, 0.52), 0.0, rng.randf() * 30.0)
 	scr.set_shader_parameter("boxing_demo", k == HIT_VIP)
+	scr.set_shader_parameter("brick_demo", k == LADRILLAZO)
 	scr.set_shader_parameter("on", 1.0)
 	var marquee := _box(c, 0xffffff, Vector3(0, 1.98, 0.22), Vector3(wide, 0.28, 0.3))
 	marquee.material_override = _glow([0xff3df0, 0x3df2ff, 0xffd23f, 0x5dff7a][k % 4] if not final else 0xff4040, 1.1)
 	if k == HIT_VIP:
 		_lit_words(c, "Hit The VIP", Vector3(0, 1.98, 0.38), 0.08, wide - 0.06, 0x10182a, 0xffc637, -1, false)
+	elif k == LADRILLAZO:
+		_lit_words(c, "LADRILLAZO", Vector3(0, 1.98, 0.38), 0.08, wide - 0.06, 0xfff0c8, 0x3a1208, -1, false)
 	else:
 		_text(c, "TOKKEN 9" if (final or k % 3 != 1) else "TOKKEN 2", Vector3(0, 1.98, 0.38), 48, 0x111111)
 
 ## a bought-in machine in `c` (MACHINES): the model, the fights on its screen, TOKKEN 9 on its marquee. False if the
 ## model is not there (the box machine is built instead)
-func _machine(c: Node3D, name: String, rng: RandomNumberGenerator, boxing_demo := false) -> bool:
+func _machine(c: Node3D, name: String, rng: RandomNumberGenerator, boxing_demo := false, ladrillazo := false) -> bool:
 	var path: String = MODELS + name + ".glb"
 	if not ResourceLoader.exists(path):
 		return false
@@ -921,6 +956,7 @@ func _machine(c: Node3D, name: String, rng: RandomNumberGenerator, boxing_demo :
 	var scr := _screen(c, sc[0], sc[1], 0.0, rng.randf() * 30.0)
 	scr.set_shader_parameter("on", 1.0)
 	scr.set_shader_parameter("boxing_demo", boxing_demo)
+	scr.set_shader_parameter("brick_demo", ladrillazo)
 	(c.get_child(c.get_child_count() - 1) as Node3D).rotation.x = -float(sc[2])
 	if m.has("marquee"):
 		var mq: Array = m["marquee"]
@@ -932,6 +968,9 @@ func _machine(c: Node3D, name: String, rng: RandomNumberGenerator, boxing_demo :
 			_lit_words(c, "Hit The VIP", centre + Vector3(0, 0, 0.012), 0.073, 0.55, 0xffe59e, 0x10182a, -1, false)
 		else:
 			_lit_words(c, "TOKKEN 9", mq[0] + Vector3(0.0, 0.0, 0.016), 0.07, float(mq[1]), 0x10182a, 0x3df2ff, -1, false)
+	if ladrillazo:                               # (LADRILLAZO's own lit sign, brick red, standing on top of the machine)
+		_box(c, 0x8a2e1c, Vector3(0.0, 2.03, 0.1), Vector3(0.8, 0.26, 0.08)).material_override = _glow(0x8a2e1c, 0.55)
+		_lit_words(c, "LADRILLAZO", Vector3(0.0, 2.03, 0.145), 0.12, 0.72, 0xfff0c8, 0x3a1208, 0xff8a3d, false)
 	return true
 
 ## the machines that are only to look at (no box stops you at them; none is where a scene's camera or anybody stands):
