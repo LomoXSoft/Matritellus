@@ -15909,6 +15909,8 @@ func _autopilot_checks() -> void:
 		await get_tree().physics_frame
 		fastest = maxf(fastest, car.vel.length())
 	var strolled: float = car.p.distance_to(from)
+	if strolled <= 12.0:
+		_print_ahead(car, "autopilot stroll")
 	var mode: int = g.hud.gauge.auto
 	var on_then: bool = g.autopilot != null
 	Input.action_press("left")
@@ -17638,8 +17640,17 @@ func _sabotaje_checks(pictures := false) -> void:
 		await _shot("sab_2_arabe")
 	await _skip_dialog(false)
 	var lp: Vector2 = S.lorry["car"].p
+	var sab_aside := []                               # (whoever stands in the street ahead of it -- the unique ones walk the town round
+	var lf := Vector2(sin(S.lorry["car"].h), cos(S.lorry["car"].h))
+	for q in g.npcs:                                  #  the clock, paseos.gd: Maruja once, 10 Dec 2026 --: out of this check's way)
+		var qd: Vector2 = (q.p as Vector2) - lp
+		if not q.away and qd.length() < 40.0 and qd.dot(lf) > 0.0 and absf(qd.dot(Vector2(lf.y, -lf.x))) < 5.0:
+			sab_aside.append([q, q.p])
+			q.p = q.p + Vector2(300.0, 0.0)
 	_check(S.man == null and not (S.lorry["car"].riders[0] as Dictionary).is_empty(), "he gets in")
 	await _sab_until(["follow"], 6.0)
+	if S.lorry["car"].p.distance_to(lp) <= 4.0:
+		_print_ahead(S.lorry["car"], "lorry drive-off (stage %s)" % S.stage)
 	_check(S.stage == "follow" and not S.cine and not g.cine_lock and g.cam_fixed == null and S.lorry["car"].p.distance_to(lp) > 4.0, "and drives off; the scene ends and it is up to you (it has gone %.0f m)" % S.lorry["car"].p.distance_to(lp))
 	_check(is_equal_approx(g.heat_scale(), 0.5), "(with this mission under way too, Los Pitufos count at half)")
 	# his temper (the user, 28 Nov 2026: a meter and an invisible ring, wider round the lorry than round him on foot)
@@ -17836,6 +17847,9 @@ func _sabotaje_checks(pictures := false) -> void:
 	g.police.reset()
 	g.set_target(null, false)
 	g.player.p = was_p
+	for e in sab_aside:
+		if is_instance_valid(e[0]):
+			e[0].p = e[1]
 	g._show_step()
 
 ## Heads and bodies (chara.gd, look_at_spot): a neighbour out walking who goes past you turns their head to look and
@@ -24022,7 +24036,8 @@ const HABLA_FINA := ["alcalde", "alcalde_", "inaug_alcalde_", "inaug_queda_", "c
 	"obj_", "s_", "tk_you_", "day_name_", "title_sub", "credits", "pad_plaque", "rec_bet_title", "carta_para", "t_stopfirst",
 	"food_sold_henry", "aj_q_no", "chino_", "firma_si_chino", "firma_no_chino", "vasile", "vasile_", "firma_si_vasile", "firma_no_vasile", "edut", "edut_hola", "edut_corrillo", "edut_mercao", "firma_si_edut", "firma_no_edut", "vecino_gracias_vasile", "vecino_taxi_vasile", "vecino_gracias_edut", "vecino_taxi_edut", "edut_recao", "edut_recao_ok", "edut_recao_mal", "bus_q_taquillera", "bus_sin_taquillera", "taquillera_nada", "taquillera_mercao", "firma_si_taquillera", "firma_no_taquillera",
 	"mercao_grito_gafas", "mercao_habla_gafas", "mercao_grito_bisuteria", "mercao_habla_bisuteria", "mercao_grito_telas", "mercao_habla_telas", "mercao_grito_alfombras", "mercao_habla_alfombras", "mercao_grito_especias", "mercao_habla_especias", "mercao_grito_bolsos", "mercao_habla_bolsos", "mercao_montando_moro", "mercao_recogiendo_moro", "mercao_sin_vizum_moro", "mercao_pobre_moro", "recao_q_moro", "mercao_vendido_moro", "mercao_adios_moro", "mercao_hasta_moro", "mercao_q_armario_moro", "mercao_q_vender_moro",      # (El Mercao's Moroccan sellers, in their own Spanish: «siñiora», «todo barato»)
-	"inv_n_galletas_perro", "vet_tag_buy", "p_buy_galletas", "t_galletas_buy", "reg_herencia"]      # (reg_herencia: the user's title, «Hacienda somos todos», the tax office's own slogan)
+	"inv_n_galletas_perro", "vet_tag_buy", "p_buy_galletas", "t_galletas_buy", "reg_herencia",
+	"lz_", "venta_q_chino", "venta_nada", "fiambre_radio_about"]      # (the LADRILLAZO's screen, the chino's own Spanish, a menu's «Nada, gracias», the hearse radio's card)      # (reg_herencia: the user's title, «Hacienda somos todos», the tax office's own slogan)
 
 
 ## Who speaks as the old do («entoavía»): the old ones' pools and the named old neighbours (their voice is old_m/old_f
@@ -26149,6 +26164,13 @@ func _azafran_checks() -> void:
 	g.dialog_advance()
 	await _frames(6)
 	var moved: float = g.cam.global_position.distance_to(p0)
+	if moved >= 0.05:
+		var round_her := []
+		for q in g.npcs:
+			if q != paca and not q.away and (q.p as Vector2).distance_to(paca.p) < 7.0:
+				round_her.append("%s %.1f m %s" % [String(q.id) if String(q.id) != "" else String(q.voice), (q.p as Vector2).distance_to(paca.p), q.state])
+		print("  talk camera moved: side %.0f, room %.2f -> %.2f, cars near %d; round her: %s" % [g._talk_side, g._talk_room, g._talk_room_to,
+			g.cars.filter(func(c): return c.p.distance_to(paca.p) < 10.0).size() if g.get("cars") != null else -1, ", ".join(round_her)])
 	g.hud.set_dlg_name("")
 	var no_tab: bool = not g.hud.dlg_tag.visible
 	await _skip_dialog(false)
@@ -31994,8 +32016,16 @@ func _mercao_checks() -> void:
 	M._tend()                                         # (the fruit is one of a pair: its seller comes from between the two tables to the one you stand before)
 	var p_came: bool = (p_seller.home as Vector2).distance_to(M.seller_spot(p_stall)) < 0.05
 	p_seller.p = p_seller.home                        # (walked there)
+	g._find_n = -1                                    # (looked at now: it looks every FIND_EVERY frames otherwise)
 	g._find_interaction()
 	var p_at_stall: bool = p_came and M.prefer(p_shopper) == p_seller and E.prefer(p_shopper) == p_seller and g.near_npc == p_seller and M.prefer(p_other) == p_other
+	if not p_at_stall:
+		var round_me := []
+		for q in g.npcs:
+			if not q.away and (q.p as Vector2).distance_to(g.player.p) < 3.0:
+				round_me.append("%s %.1f m" % [String(q.id) if String(q.id) != "" else String(q.voice), (q.p as Vector2).distance_to(g.player.p)])
+		print("  mercao seller: came %s, M.prefer %s, E.prefer %s, near %s, other %s; round you: %s" % [p_came, M.prefer(p_shopper) == p_seller,
+			E.prefer(p_shopper) == p_seller, String(g.near_npc.id) + "/" + String(g.near_npc.voice) if g.near_npc != null else "none", M.prefer(p_other) == p_other, ", ".join(round_me)])
 	g.player.p = M.Puestos.spot_of(p_stall, -0.6, M.FRONT)      # (the middle of the street: before no stall, this one or the one across)
 	p_shopper.p = M.Puestos.spot_of(p_stall, -1.3, M.FRONT - 0.4)
 	var p_in_way: bool = M.prefer(p_shopper) == p_shopper
@@ -46238,6 +46268,14 @@ func _run() -> void:
 		print("MOSTRADOR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--interiores"):     # no tree, dry plant nor weed inside a set (10 Dec 2026)
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await _interiores_checks()
+		print("INTERIORES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--sentarse"):       # feet of whoever sits, you on a bench, a tractor from behind (10 Dec 2026)
 		g.menu.close()
 		g.phase = "free"
@@ -47385,7 +47423,7 @@ func _run() -> void:
 	g.in_car.set_speed(Vector2(sin(g.in_car.h), cos(g.in_car.h)) * 14.0)
 	await _frames(12)
 	_check(g.bumped >= 1 and victim.state != "idle", "hitting a neighbour sends them flying")
-	await _drive_to("tanatorio")
+	await _drive_to("tanatorio_puerta")                 # (the wake's stop, before the Tanatorio's garden: fiambre.gd, 9 Dec 2026)
 	_check(g.dlg != null and not g.named["maruja"].away, "Venancio speaks, Maruja gets out")
 	await _skip_dialog()
 	_check(_at("home"), "then home")
@@ -47792,6 +47830,7 @@ func _run() -> void:
 	await _pochi_checks()
 	await _informe_checks()
 	await _dentro_checks()
+	await _interiores_checks()
 	await _escena_checks()
 	await _ruta_checks()
 	await _mando_checks()
@@ -49412,6 +49451,82 @@ func _compra(good: String) -> bool:
 	Mo.input("back")
 	await _frames(2)
 	return g.phase != "compra"
+
+## (a car that will not move in the full run: who and what is just ahead of it)
+func _print_ahead(car, what: String) -> void:
+	var f := Vector2(sin(car.h), cos(car.h))
+	var seen := []
+	for q in g.npcs:
+		var d: Vector2 = (q.p as Vector2) - car.p
+		if not q.away and d.length() < 15.0 and d.dot(f) > 0.0:
+			seen.append("%s %.1f m (%s)" % [String(q.id) if String(q.id) != "" else String(q.voice), d.length(), q.state])
+	for c in g.cars:
+		var d2: Vector2 = (c.p as Vector2) - car.p
+		if c != car and d2.length() < 15.0 and d2.dot(f) > 0.0:
+			seen.append("car %s %.1f m" % [String(c.get("kind")), d2.length()])
+	print("  %s: at %s, vel %.1f, hp %.0f, ahead: %s; light %s" % [what, str(car.p), car.vel.length(), car.hp, ", ".join(seen),
+		str(g.semaforos.call("red_at", car.p) if g.get("semaforos") != null and g.semaforos.has_method("red_at") else "?")])
+
+## Every set built far off the map (a shop's inside, the house's, the Cavernas...) clear of what grows on the fields:
+## the user, 10 Dec 2026, after olive crowns showed through the Mercamona's first set, «repasa que los interiores no
+## tengan más arbustos/matojos/árboles». The map's trees and those matojos.gd plants are not taken off a set by
+## anything (only the dry plants and the weeds are: matojos.gd prune_far, hierba_cerca.gd), so a set must stand clear
+## of them -- within 4 m of its outline, for the crowns --; and each set must be among the places those two keep off.
+func _interiores_checks() -> void:
+	var M = g.world.matojos
+	var nodes: Array = g.world.get_children() + g.get_children()
+	var sets := []
+	for c in nodes:
+		if not (c is Node3D) or c.get_script() == null:
+			continue
+		var at = (c.get_script() as Script).get_script_constant_map().get("INSIDE", c.get("INSIDE"))
+		if at is Vector2 and (at as Vector2).length() > 900.0:
+			sets.append(c)
+	for c in nodes:                              # (the sets kept by a place: the supermarkets', the other vet's)
+		for k in ["tienda", "dentro"]:
+			var s = c.get(k) if c is Node and c.get_script() != null and k in c else null
+			if s is Node3D and not sets.has(s) and s.get("INSIDE") is Vector2 and (s.get("INSIDE") as Vector2).length() > 900.0:
+				sets.append(s)
+	if M != null:
+		M.prune_far()
+	var bad := []
+	var seen := 0
+	for c in sets:
+		var nm := String((c.get_script() as Script).resource_path.get_file().get_basename())
+		var r = M._place_rect(c) if M != null and M._hand_built(c) else null
+		var inv: Transform3D
+		var rect: Rect2
+		if r != null:
+			inv = r[0]
+			rect = r[1]
+		else:                                    # (a set of the game's: the square matojos.gd keeps off round its INSIDE)
+			var at: Vector2 = c.get("INSIDE") if c.get("INSIDE") is Vector2 else (c.get_script() as Script).get_script_constant_map()["INSIDE"]
+			inv = Transform3D.IDENTITY
+			rect = Rect2(at - Vector2(12, 4), Vector2(24, 34))
+		seen += 1
+		var big := rect.grow(3.0)
+		var trees := 0
+		for t in g.world.tree_info:
+			if t.get("down", false):
+				continue
+			var l: Vector3 = inv * Vector3((t["p"] as Vector2).x, 0.0, (t["p"] as Vector2).y)
+			if big.has_point(Vector2(l.x, l.z)):
+				trees += 1
+		var plants := 0
+		if M != null:
+			for key in M._far:
+				var buf: PackedFloat32Array = M._far[key][1]
+				var cx: float = (key.x + 0.5) * M.CELL
+				var cz: float = (key.y + 0.5) * M.CELL
+				for j in range(0, buf.size(), 16):
+					var l2: Vector3 = inv * Vector3(cx + buf[j + 3], 0.0, cz + buf[j + 11])
+					if rect.has_point(Vector2(l2.x, l2.z)):
+						plants += 1
+		var kept: bool = M == null or M._candidates().has(c) or M._indexed.has(c.get_instance_id())
+		if trees > 0 or plants > 0 or not kept:
+			bad.append("%s: %d trees, %d dry plants%s" % [nm, trees, plants, "" if kept else ", not kept off by the weeds"])
+	_check(seen >= 25 and bad.is_empty(), "the %d sets far off the map have no tree, dry plant nor weed inside%s" % [seen, (": " + "; ".join(bad)) if bad else ""])
+	await _frames(1)
 
 func _mostrador_checks() -> void:
 	var Mo = g.mostrador

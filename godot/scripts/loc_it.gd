@@ -1267,7 +1267,7 @@ const IT := {
 	"venta_gracias": ["Ecco qua.", "Tiè, pe' te. Bon pro."],
 	"venta_adios": ["Vabbè, a dopo.", "Va bene, guardà è gratis."],
 	"cajera_noche": [["Qua, a la cassa, a vedé passà tutto er paese.", "La mattina le nonne, er pomeriggio i regazzini pe' le caramelle."]],
-	"cajera_mercamona": [["Oggi m'è toccata la porta, dentro stanno a rifornì.", "Se te serve qualcosa, chiedi a me."]],
+	"cajera_mercamona": [["Oggi m'è toccata la cassa, gli altri stanno a rifornì.", "Se te serve qualcosa, chiedi a me."]],
 	"cajera_masahorro": [["Qua, a pijà aria, che dentro c'è 'na fila che nun ce credi.", "Quello che te serve, dimmelo."]],
 	"camarero_rize": [["Qua fori, ar fresco, a aspettà che passi quarcuno.", "Er caffè de qua è er mejo de la strada. Vabbè, è l'unico de la strada."]],
 	"camarero_onis": [["Fori se sta mejo che ar bancone.", "Dentro, co' la macchina, se more de callo."]],

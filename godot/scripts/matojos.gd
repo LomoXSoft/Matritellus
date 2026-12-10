@@ -45,6 +45,9 @@ static func start(w) -> Node3D:
 	m.world = w
 	w.child_entered_tree.connect(m._child_in)      # (the world's children counted as they come and go: asking it how many it has
 	w.child_exiting_tree.connect(m._child_out)     #  after one went makes Godot list them all again, 3 ms on a computer)
+	if w.get_parent() != null:                     # (and the game's: the V.I.P.'s and the Recress's sets come to it after the list was made)
+		w.get_parent().child_entered_tree.connect(m._child_in)
+		w.get_parent().child_exiting_tree.connect(m._child_out)
 	# They never move: with the project's physics interpolation on, each of the ~6000 squares cost ~0.1 ms to add on
 	# Vulkan (Forward+/Mobile; not on GL Compatibility), 0.6 s on a computer and 7 s on a phone (6 Dec 2026). Off here,
 	# for every square under this node; what is drawn is the same.
@@ -156,6 +159,8 @@ var _cands_n := -1          # (worked out again when the world or the game has m
 var changes := 0
 ## Only a place that may be one counts (Optimización, 8 Dec 2026): a lot's piece streamed in or out costs nothing.
 func _child_in(c: Node) -> void:
+	if c.get_parent() != world and c.get_parent() != world.get_parent():       # (only the world's and the game's own children)
+		return
 	if _cands_n < 0 or _consider(c):             # (the list not made yet: made when it is next asked for)
 		changes += 1
 
@@ -267,6 +272,41 @@ func _ground_ok(p: Vector2) -> float:
 	if MapData.floors.has(Vector2i(floori(p.x / MapData.FLOOR_CELL), floori(p.y / MapData.FLOOR_CELL))) or MapData.on_deck(p):
 		return 0.0
 	return thick
+
+## The trees off the sets far from the town (the user, 10 Dec 2026, after olive crowns showed through the Mercamona's
+## first set: «repasa que los interiores no tengan más arbustos/matojos/árboles»): the map's and those grown here stand
+## wherever they were worked out, so one inside a set's outline -- or within 3 m of it, for the crown -- is taken away,
+## as paseo.gd does with those on its paths (world.gd fell_tree: props.gd only stands up again those it felled itself).
+## Each set once, by its outline in the world.
+var _treed := {}                # Rect2 (a set's outline in the world) -> true: cleared
+func _clear_set_trees(late: Array) -> int:
+	var ti: Array = world.tree_info
+	if ti.is_empty() or not (ti[0] as Dictionary).has("tm") or not (ti[ti.size() - 1] as Dictionary).has("tm"):
+		return 0                                 # (their meshes not made yet)
+	var todo := []
+	for e in late:
+		var wr: Rect2 = e[2]
+		if wr.get_center().length() < 900.0 or _treed.has(wr):        # (a place in the town sees to its own trees)
+			continue
+		_treed[wr] = true
+		todo.append(e)
+	if todo.is_empty():
+		return 0
+	var n := 0
+	for i in range(ti.size()):
+		var t: Dictionary = ti[i]
+		if t["down"]:
+			continue
+		var p: Vector2 = t["p"]
+		for e in todo:
+			if not (e[2] as Rect2).grow(4.5).has_point(p):
+				continue
+			var l: Vector3 = (e[0] as Transform3D) * Vector3(p.x, 0.0, p.y)
+			if (e[1] as Rect2).grow(3.0).has_point(Vector2(l.x, l.z)):
+				world.fell_tree(i)
+				n += 1
+				break
+	return n
 
 # ---------------- placing them ----------------
 ## A slice of the work at a time, as a step of the world's build (world.gd): true while there is more to do. The first
@@ -832,6 +872,7 @@ func _process(dt: float) -> void:
 func prune_far() -> int:
 	var gone := 0
 	var late := late_places()
+	_clear_set_trees(late)
 	var decked := {}                             # (and off the decks laid since: a terrace, a shop's floor, the game's own)
 	MapData.on_deck(Vector2.ZERO)                # (its cells worked out, if the decks changed)
 	for dc in MapData._deck_cells:

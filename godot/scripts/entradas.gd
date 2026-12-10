@@ -195,7 +195,8 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["pisacastana", "dentro", "set_pisacastana"], ["optica", "dentro", "set_optica"], ["tinf_optica", "dentro", "set_calia"], ["tinf_c22", "dentro", "set_tatus"], ["cuevas", "dentro", "set_cuevas"],
 	["vivero", "dentro", "set_vivero"], ["polideportivo", "dentro", "set_poli"], ["camponuevo", "dentro", "set_campo"], ["camponuevo", "camino", "set_campo"],
 	["estacion", "dentro", "set_estacion"], ["veterinario", "dentro", "set_veterinario"], ["real_garra", "dentro", "set_garra"],
-	["palma_estanco", "dentro", "set_estanco"],
+	["palma_estanco", "dentro", "set_estanco"], ["mercamona", "tienda", "set_mercamona"], ["masahorro", "tienda", "set_masahorro"],
+	["vet2", "dentro", "set_vet2"],
 	["", "casa", "set_casa"]]
 
 ## "en el banco" for someone inside the bank's set; "" in the town, or in a set with no words yet

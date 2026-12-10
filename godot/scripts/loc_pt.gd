@@ -1267,7 +1267,7 @@ const PT := {
 	"venta_gracias": ["Aqui tens.", "Pronto, é pra ti. Bom proveito."],
 	"venta_adios": ["Atão até logo.", "Tá bem, olhar é de graça."],
 	"cajera_noche": [["Aqui na caixa, a ver passar a terra inteira.", "De manhã as avós, à tarde os miúdos atrás de gomas."]],
-	"cajera_mercamona": [["Hoje calhou-me a porta, lá dentro tão a repor.", "Se queres alguma coisa, pedes-me a mim."]],
+	"cajera_mercamona": [["Hoje calhou-me a caixa, os outros tão a repor.", "Se queres alguma coisa, pedes-me a mim."]],
 	"cajera_masahorro": [["Aqui, a apanhar ar, que lá dentro há uma fila que nem imaginas.", "O que precisares, diz-me."]],
 	"camarero_rize": [["Aqui fora, ao fresco, à espera que passe alguém.", "O café daqui é o melhor da rua. Bem, é o único da rua."]],
 	"camarero_onis": [["Cá fora tá-se melhor que ao balcão.", "Lá dentro, com a máquina, é um calor de morrer."]],
