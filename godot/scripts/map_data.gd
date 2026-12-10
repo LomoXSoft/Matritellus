@@ -753,24 +753,37 @@ func _built_faces(mi: MeshInstance3D) -> void:
 	var got = _faces_memo.get(id)
 	if got == null or got[0] != xf:
 		var cells := {}
-		var f: PackedVector3Array = xf * mi.mesh.get_faces()
-		var i := 0
-		while i + 2 < f.size():
-			var a: Vector3 = f[i]
-			var b: Vector3 = f[i + 1]
-			var c: Vector3 = f[i + 2]
-			i += 3
-			var nrm := (b - a).cross(c - a)
-			var l2 := nrm.length_squared()
-			if l2 < 1e-8 or nrm.y * nrm.y < 0.81 * l2:
+		var m: Mesh = mi.mesh
+		# Each surface's own vertices, read and let go: not Mesh.get_faces(), which keeps a copy of every triangle and a
+		# search tree inside the mesh for good (on a phone, 435 MB of the town's long meshes held at the first figure's
+		# placing: the system's keyboard took minutes to come up over the Padrón's sheet; the user, 10 Dec 2026)
+		for s in range(m.get_surface_count()):
+			if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
-			var m2 := Vector2((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0)
-			var r := (a.y + b.y + c.y) / 3.0 - height(m2)
-			if r <= -0.4 or r >= 0.3:
+			var arr: Array = m.surface_get_arrays(s)
+			if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
 				continue
-			for ci in range(floori((minf(a.x, minf(b.x, c.x)) - 0.5) / BUILT_CELL), floori((maxf(a.x, maxf(b.x, c.x)) + 0.5) / BUILT_CELL) + 1):
-				for cj in range(floori((minf(a.z, minf(b.z, c.z)) - 0.5) / BUILT_CELL), floori((maxf(a.z, maxf(b.z, c.z)) + 0.5) / BUILT_CELL) + 1):
-					cells[Vector2i(ci, cj)] = true
+			var v: PackedVector3Array = xf * (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var by_idx := not idx.is_empty()
+			var n: int = idx.size() if by_idx else v.size()
+			var i := 0
+			while i + 2 < n:
+				var a: Vector3 = v[idx[i]] if by_idx else v[i]
+				var b: Vector3 = v[idx[i + 1]] if by_idx else v[i + 1]
+				var c: Vector3 = v[idx[i + 2]] if by_idx else v[i + 2]
+				i += 3
+				var nrm := (b - a).cross(c - a)
+				var l2 := nrm.length_squared()
+				if l2 < 1e-8 or nrm.y * nrm.y < 0.81 * l2:
+					continue
+				var m2 := Vector2((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0)
+				var r := (a.y + b.y + c.y) / 3.0 - height(m2)
+				if r <= -0.4 or r >= 0.3:
+					continue
+				for ci in range(floori((minf(a.x, minf(b.x, c.x)) - 0.5) / BUILT_CELL), floori((maxf(a.x, maxf(b.x, c.x)) + 0.5) / BUILT_CELL) + 1):
+					for cj in range(floori((minf(a.z, minf(b.z, c.z)) - 0.5) / BUILT_CELL), floori((maxf(a.z, maxf(b.z, c.z)) + 0.5) / BUILT_CELL) + 1):
+						cells[Vector2i(ci, cj)] = true
 		got = [xf, cells.keys()]
 		_faces_memo[id] = got
 	for k in got[1]:
