@@ -148,6 +148,8 @@ func tick(_dt: float) -> void:
 		lit[i] = clampf(now[i] / maxf(noon, 0.01), 0.0, 1.15)
 	# (more haze than the picture's own when the game's is thicker: the Low draw distance)
 	var thick: float = maxf(0.0, env.fog_density - float(_noon.get("density", 0.0003)))
+	if env.fog_mode != Environment.FOG_MODE_EXPONENTIAL:
+		thick = 0.0006                 # (a depth fog's density is not a haze: the phone's 300 m, game.gd apply_graphics)
 	for m in _mats:
 		(m as ShaderMaterial).set_shader_parameter("lit", lit)
 		(m as ShaderMaterial).set_shader_parameter("night", smoothstep(0.15, 0.75, night))

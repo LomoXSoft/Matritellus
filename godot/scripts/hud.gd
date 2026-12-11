@@ -72,6 +72,8 @@ var _phone_who := ""
 var _phone_tween: Tween
 var stamp_box: Control          # the rubber stamp that comes down when an errand is done
 var fps_label: Label            # developer mode: the frames per second, in a corner
+var save_label: Label           # «Guardao», a moment, when the game saves itself (game.gd _autosave_tick)
+var _save_tween: Tween
 var stamp_text: Label
 var _stamp_tween: Tween
 var _stamp_wait := ""          # a stamp waiting for the screen to come back from black
@@ -641,6 +643,17 @@ func _ready() -> void:
 	title_press.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_press.modulate.a = 0.0
 	root.add_child(title_press)
+
+	save_label = _label(20, Color(1.0, 1.0, 1.0))     # the autosave's word, a moment in a corner (saved_mark)
+	save_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	save_label.add_theme_constant_override("outline_size", 6)
+	save_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	save_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	save_label.offset_left = -420.0; save_label.offset_right = -24.0
+	save_label.offset_top = 14.0; save_label.offset_bottom = 44.0
+	save_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	save_label.modulate.a = 0.0
+	root.add_child(save_label)
 
 	fps_label = _label(18, Color(0.6, 1.0, 0.6))
 	fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -1517,6 +1530,19 @@ func quiet() -> void:
 	card_box.modulate.a = 0.0
 
 ## low: at the foot of the screen, under the menu's wall, not on its title (a toast while the pause is up)
+## the autosave's mark: in, a second and a half, out; no sound, no card in the way
+func saved_mark(text: String) -> void:
+	if _save_tween != null:
+		_save_tween.kill()
+	save_label.text = text
+	var top: float = 96.0 if Touch.on else 14.0       # (on a phone, under the small round buttons along the top edge: touch.gd)
+	save_label.offset_top = top
+	save_label.offset_bottom = top + 30.0
+	_save_tween = create_tween()
+	_save_tween.tween_property(save_label, "modulate:a", 1.0, 0.25)
+	_save_tween.tween_interval(1.5)
+	_save_tween.tween_property(save_label, "modulate:a", 0.0, 0.5)
+
 func toast(text: String, dur := 3.0, low := false) -> void:
 	rt(toast_label, text)
 	toast_label.get_parent().size_flags_vertical = Control.SIZE_SHRINK_END if low else Control.SIZE_SHRINK_BEGIN

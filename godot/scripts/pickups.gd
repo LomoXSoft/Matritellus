@@ -14,6 +14,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
 uniform vec3 glow_color : source_color = vec3(1.0, 0.25, 0.22);
 uniform float pulse = 0.0;
+uniform bool by_time = false;     // (game.gd's lean_pickups: the beat from the shader's clock, not set on each halo every tick)
 void vertex() {
 	// Spherical billboard facing camera
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
@@ -35,7 +36,7 @@ void fragment() {
 	float outer = smoothstep(1.0, 0.78, r);
 	float ring = smoothstep(0.55, 0.80, r) * outer;
 	float core = smoothstep(0.85, 0.0, r) * 0.32;
-	float a = (ring * 0.72 + core) * (0.88 + 0.12 * sin(pulse));
+	float a = (ring * 0.72 + core) * (0.88 + 0.12 * sin(by_time ? TIME * 4.5 : pulse));
 	ALBEDO = glow_color * (1.2 + ring * 0.8);
 	ALPHA = clamp(a, 0.0, 0.92);
 }
@@ -109,6 +110,8 @@ func _decor(root: Node3D, col: Color) -> ShaderMaterial:
 	var hmat := ShaderMaterial.new()
 	hmat.shader = _halo_shader
 	hmat.set_shader_parameter("glow_color", col)
+	if G != null and bool(G.get("lean_pickups")):
+		hmat.set_shader_parameter("by_time", true)
 	halo.material_override = hmat
 	halo.position = Vector3(0.0, 1.02, 0.0)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -165,6 +168,7 @@ func _finish_spawn(kind: String, pos: Vector2, opts: Dictionary, tag: String, ro
 		"on_take": opts.get("on_take", Callable()),
 		"auto": bool(opts.get("auto", true)),
 		"age": 0.0,
+		"born": _t,                              # (when it was put down: near() lets it be taken 0.25 s on, turning or not)
 		"collected": false,
 	}
 	items.append(rec)
@@ -233,7 +237,7 @@ func near(pp: Vector2):
 	var best = null
 	var bd := REACH
 	for it in items:
-		if not bool(it.get("auto", true)) or it["collected"] or float(it["age"]) < 0.25:
+		if not bool(it.get("auto", true)) or it["collected"] or _t - float(it.get("born", -1e9)) < 0.25:      # (not its age: a far one stands still with lean_pickups, 11 Dec 2026)
 			continue
 		var d: float = (it["p"] as Vector2).distance_to(pp)
 		if d < bd:
@@ -444,6 +448,24 @@ func _collect(it: Dictionary) -> void:
 const SPIN_NEAR := 60.0
 const FAR_EVERY := 4
 var _tick_n := 0
+var _due: Array = [[], [], [], []]       # (lean_pickups) the items to turn on a tick, by the tick % FAR_EVERY
+var _was_talking := false
+var _due_dressed: Array = [[], [], [], []]
+
+func _spin_dressed(f: Dictionary, fstep: float) -> void:
+	f["age"] = float(f["age"]) + fstep
+	(f["spin"] as Node3D).rotation.y += fstep * 2.5
+	(f["spin"] as Node3D).position.y = 0.42 + sin(_t * 3.0 + float(f["age"])) * 0.10
+	if not bool(G.get("lean_pickups")):
+		(f["halo_mat"] as ShaderMaterial).set_shader_parameter("pulse", _t * 4.5)
+
+func _spin_it(it: Dictionary, step: float) -> void:
+	it["age"] = float(it["age"]) + step
+	var spin: Node3D = it["spin"]
+	spin.rotation.y += step * 2.5
+	spin.position.y = 1.02 + sin(_t * 3.0 + float(it["age"])) * 0.10
+	if not bool(G.get("lean_pickups")):
+		(it["halo_mat"] as ShaderMaterial).set_shader_parameter("pulse", _t * 4.5)
 func tick(dt: float, pp: Vector2) -> void:
 	_t += dt
 	# the big sale tags («Don Sifón», «Comprar…») are not shown while you talk to someone: in MaxiPrecio's talk shot
@@ -455,28 +477,49 @@ func tick(dt: float, pp: Vector2) -> void:
 	_tick_n += 1
 	var check: bool = _tick_n % FAR_EVERY == 0
 	var eye: Vector3 = G.cam.global_position if G.cam != null else Vector3.ZERO
-	var i := items.size()
-	while i > 0:
-		i -= 1
-		var it: Dictionary = items[i]
-		if not is_instance_valid(it["node"]):
-			items.remove_at(i)
-			continue
-		var cap = it.get("cap")
-		if cap != null and is_instance_valid(cap) and cap.visible == talking:
-			cap.visible = not talking
-		if check:
-			it["far"] = (it["node"] as Node3D).global_position.distance_squared_to(eye) > SPIN_NEAR * SPIN_NEAR
-		var step: float = dt
-		if it.get("far", false):
-			if (_tick_n + i) % FAR_EVERY != 0:
+	# (game.gd's lean_pickups: between the ticks that look at them all, only the near ones are gone through, from lists
+	# made on those ticks; the far ones stand still. Optimización, 11 Dec 2026)
+	var lean: bool = bool(G.get("lean_pickups"))
+	if talking != _was_talking:              # (the tags shown or hidden: all of them, this tick)
+		_was_talking = talking
+		check = true
+	if lean and not check:
+		for it in _due[_tick_n % FAR_EVERY]:
+			if is_instance_valid(it["node"]):
+				_spin_it(it, dt)
+	else:
+		if lean:
+			_due = [[], [], [], []]
+		var i := items.size()
+		while i > 0:
+			i -= 1
+			var it: Dictionary = items[i]
+			if not is_instance_valid(it["node"]):
+				items.remove_at(i)
 				continue
-			step = dt * FAR_EVERY
-		it["age"] = float(it["age"]) + step
-		var spin: Node3D = it["spin"]
-		spin.rotation.y += step * 2.5
-		spin.position.y = 1.02 + sin(_t * 3.0 + float(it["age"])) * 0.10
-		(it["halo_mat"] as ShaderMaterial).set_shader_parameter("pulse", _t * 4.5)
+			var cap = it.get("cap")
+			if cap != null and is_instance_valid(cap) and cap.visible == talking:
+				cap.visible = not talking
+			if check:
+				it["far"] = (it["node"] as Node3D).global_position.distance_squared_to(eye) > SPIN_NEAR * SPIN_NEAR
+			if lean:                             # (only the near ones turn: as with what is dressed, below)
+				if it.get("far", false):
+					continue
+				for q in range(FAR_EVERY):
+					(_due[q] as Array).append(it)
+			var step: float = dt
+			if it.get("far", false):
+				if (_tick_n + i) % FAR_EVERY != 0:
+					continue
+				step = dt * FAR_EVERY
+			_spin_it(it, step)
+	if lean and not check:                   # (the same with what is dressed: the ~100 flowers and the like)
+		for f in _due_dressed[_tick_n % FAR_EVERY]:
+			if is_instance_valid(f["root"]) and (f["root"] as Node3D).visible:
+				_spin_dressed(f, dt)
+		return
+	if lean:
+		_due_dressed = [[], [], [], []]
 	var j := _dressed.size()
 	while j > 0:
 		j -= 1
@@ -484,16 +527,18 @@ func tick(dt: float, pp: Vector2) -> void:
 		if not is_instance_valid(f["root"]):
 			_dressed.remove_at(j)
 			continue
-		if not (f["root"] as Node3D).visible:
-			continue
 		if check:
 			f["far"] = (f["root"] as Node3D).global_position.distance_squared_to(eye) > SPIN_NEAR * SPIN_NEAR
+		if lean:                                 # (a far one stands still: turning one in four ticks, the ~60 flowers of the
+			if f.get("far", false):              #  town still cost a phone 0.3 ms; at 60 m nobody sees it turn. Hidden
+				continue                         #  near ones are listed too: they may be shown before the next look)
+			for q in range(FAR_EVERY):
+				(_due_dressed[q] as Array).append(f)
+		if not (f["root"] as Node3D).visible:
+			continue
 		var fstep: float = dt
 		if f.get("far", false):
 			if (_tick_n + j) % FAR_EVERY != 0:
 				continue
 			fstep = dt * FAR_EVERY
-		f["age"] = float(f["age"]) + fstep
-		(f["spin"] as Node3D).rotation.y += fstep * 2.5
-		(f["spin"] as Node3D).position.y = 0.42 + sin(_t * 3.0 + float(f["age"])) * 0.10
-		(f["halo_mat"] as ShaderMaterial).set_shader_parameter("pulse", _t * 4.5)
+		_spin_dressed(f, fstep)

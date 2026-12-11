@@ -78,6 +78,7 @@ var pet_count := 0
 var feed_count := 0
 var hit_count := 0
 var _keep_t := 0.0
+var _lean_tick := 0
 var _vets_spawned := false
 var _hand_biscuit: Node3D = null
 static var _scenes := {}
@@ -878,7 +879,25 @@ func tick(dt: float) -> void:
 					d["state"] = "walk"
 					d["t"] = randf_range(6.0, 14.0)
 					_sync(d)
+	# (game.gd's lean_tick: a dog more than 60 m off, just walking or sniffing and with nothing over its head, is moved
+	# one tick in four with the time of the four; each dog on its own tick. Optimización, 11 Dec 2026)
+	var lean: bool = bool(G.get("lean_perros"))
+	_lean_tick += 1
+	var dt0 := dt
+	var k := -1
 	for d in list:
+		k += 1
+		dt = dt0
+		var waited: float = float(d.get("waited", 0.0))
+		var far_dog: bool = lean and (String(d["state"]) == "walk" or String(d["state"]) == "sniff") and float(d["label_t"]) <= 0.0
+		far_dog = far_dog and float(d["yip_t"]) <= 0.0 and float(d["heart_t"]) <= 0.0 and (d["p"] as Vector2).distance_squared_to(pp) > 3600.0
+		if far_dog:
+			if (k + _lean_tick) % 4 != 0:
+				d["waited"] = waited + dt0
+				continue
+		if waited > 0.0:
+			dt = dt0 + waited
+			d["waited"] = 0.0
 		if float(d["label_t"]) > 0.0:
 			d["label_t"] = float(d["label_t"]) - dt
 			if float(d["label_t"]) <= 0.0 and d["label"] != null:

@@ -6108,6 +6108,8 @@ const TX := {
 	"bus_sin_taquinoche": {"es": "¿%d € y no los llevas? Ni pa un billete, colega. Andando, que te vendrá bien.", "en": "%d € and you haven't got it? Not even for a ticket, mate. Walk it, do you good."},
 	"taquinoche_mercao": {"es": [["¿Mercao? Yo a estas horas debería estar en la cama, que salgo del turno de noche. Pero mira, aquí, comprando churros como una vieja.", "El turno de noche es una mierda, tía. Mis amigas de fiesta y yo vendiendo billetes al cementerio. Al cementerio."]], "en": [["Market? At this hour I should be in bed, I'm just off the night shift. But look, here I am, buying churros like an old dear.", "The night shift is shit, babe. My mates out partying and me selling tickets to the cemetery. To the cemetery."]]},
 	"s_temblor": {"es": "Temblor de cámara", "en": "Camera shake"},
+	"s_autoguardado": {"es": "Autoguardado", "en": "Autosave"},
+	"t_autosaved": {"es": "Guardao", "en": "Saved"},
 	"cam_aguantar": {"es": "%s Contener la respiración", "en": "%s Hold your breath"},
 	"tch_aguantar": {"es": "Aguantar", "en": "Hold breath"},
 	"murmullo_juani": {"es": "{Ese|Esa} es {el|la} que va con la Juani cazando fantasmas por el cementerio.", "en": "That's the {lad|lass} who goes ghost-hunting with Juani up the cemetery."},

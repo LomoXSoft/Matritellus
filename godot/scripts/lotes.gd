@@ -299,13 +299,13 @@ func add(casa: Node3D, key, m: Material, acc, fine := false) -> void:
 		gk = "%s@%d" % [str(key) if tinted.is_empty() else String(tinted[0]), roundi(turn / step)]
 	if dry:                                       # (its pieces are in the cache: only what they are drawn with is wanted of it)
 		if not plain and not _mats.has(gk):
-			_mats[gk] = m if tinted.is_empty() else _tint_mat(String(tinted[0]), m as StandardMaterial3D)
+			_mats[gk] = _photo_mat(m) if tinted.is_empty() else _tint_mat(String(tinted[0]), m as StandardMaterial3D)
 		return
 	if not groups.has(gk):
 		groups[gk] = Group.new()
 		groups[gk].turn = turn
 		if not plain and not _mats.has(gk):
-			_mats[gk] = m if tinted.is_empty() else _tint_mat(String(tinted[0]), m as StandardMaterial3D)
+			_mats[gk] = _photo_mat(m) if tinted.is_empty() else _tint_mat(String(tinted[0]), m as StandardMaterial3D)
 	var g: Group = groups[gk]
 	var xf: Transform3D = casa.transform
 	if local:
@@ -354,6 +354,7 @@ const TINT_SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 uniform float tint_k = 1.0;
+uniform vec3 base_col = vec3(1.0);       // (a photo material's own colour, for the meshes with no colour in their corners: _photo_mat)
 uniform vec3 glow_k = vec3(0.0);
 uniform float emission_energy = 0.0;
 uniform sampler2D texture_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -383,11 +384,27 @@ vec3 lin(vec3 c) {
 }
 
 vec4 triplanar_texture(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_pos) {
+#ifdef ONE_FACE
+	// (the face's own projection only: one read of the photo, not three. The weights are those of the triplanar
+	// mix -- on a flat wall one of them is all of it, so the picture is the same; the slopes are worked out from the
+	// position, which runs on across a corner, so a corner's pixels pick the right mipmap)
+	float zf = step(max(p_weights.x, p_weights.y), p_weights.z);
+	float yf = (1.0 - zf) * step(p_weights.x, p_weights.y);
+	float xf = 1.0 - zf - yf;
+	vec3 dx = dFdx(p_triplanar_pos);
+	vec3 dy = dFdy(p_triplanar_pos);
+	vec2 flip = vec2(-1.0, 1.0);
+	vec2 uv = p_triplanar_pos.xy * zf + p_triplanar_pos.xz * yf + p_triplanar_pos.zy * flip * xf;
+	vec2 gx = dx.xy * zf + dx.xz * yf + dx.zy * flip * xf;
+	vec2 gy = dy.xy * zf + dy.xz * yf + dy.zy * flip * xf;
+	return textureGrad(p_sampler, uv, gx, gy);
+#else
 	vec4 samp = vec4(0.0);
 	samp += texture(p_sampler, p_triplanar_pos.xy) * p_weights.z;
 	samp += texture(p_sampler, p_triplanar_pos.xz) * p_weights.y;
 	samp += texture(p_sampler, p_triplanar_pos.zy * vec2(-1.0, 1.0)) * p_weights.x;
 	return samp;
+#endif
 }
 
 void vertex() {
@@ -403,7 +420,7 @@ void vertex() {
 	uv1_triplanar_pos = VERTEX * uv1_scale;
 	uv1_power_normal /= dot(uv1_power_normal, vec3(1.0));
 	uv1_triplanar_pos *= vec3(1.0, -1.0, 1.0);
-	tint = COLOR.rgb;
+	tint = COLOR.rgb * base_col;
 }
 
 void fragment() {
@@ -428,10 +445,14 @@ void fragment() {
 }
 """
 static var _tint_shader: Shader
-func _tint_mat(kind: String, m: StandardMaterial3D) -> ShaderMaterial:
+static var one_face: bool = not OS.get_cmdline_user_args().has("--triplanar")
+static func _tint_mat(kind: String, m: StandardMaterial3D) -> ShaderMaterial:
 	if _tint_shader == null:
 		_tint_shader = Shader.new()
-		_tint_shader.code = TINT_SHADER
+		# (Optimización, 10 Dec 2026, plan step 1: the walls read their photos once, by the face they are on, not
+		# three times mixed -- the user's phone is held back by what each pixel costs. `--triplanar`: as before.)
+		_tint_shader.code = TINT_SHADER.replace("shader_type spatial;", "shader_type spatial;
+#define ONE_FACE") if one_face else TINT_SHADER
 	var sm := ShaderMaterial.new()
 	sm.shader = _tint_shader
 	sm.set_shader_parameter("texture_albedo", m.albedo_texture)
@@ -453,6 +474,55 @@ func _tint_mat(kind: String, m: StandardMaterial3D) -> ShaderMaterial:
 		sm.set_shader_parameter("tint_k", 1.15)
 		sm.set_shader_parameter("rim", m.rim if m.rim_enabled else 0.0)
 		sm.set_shader_parameter("rim_tint", m.rim_tint)
+	return sm
+
+## The other photo materials of the merged houses (brick, stone, tiles laid on by the house's axes: texturas.gd mat),
+## drawn by the same shader as the painted plaster, so that they too read their photo once a pixel (one_face; plan
+## step 1, Optimización, 10 Dec 2026). Only a material that shader draws the same is changed: local triplanar, opaque,
+## no glow, no vertex colour, nothing else on; any other is kept as it is. `--triplanar`: none changed.
+static var _photo_mats := {}
+static func _photo_mat(m: Material) -> Material:
+	if not one_face or not (m is StandardMaterial3D):
+		return m
+	var s := m as StandardMaterial3D
+	if (not s.uv1_triplanar
+			or s.uv1_world_triplanar
+			or s.albedo_texture == null
+			or s.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+			or s.emission_enabled
+			or s.vertex_color_use_as_albedo
+			or s.detail_enabled
+			or s.heightmap_enabled
+			or s.clearcoat_enabled
+			or s.anisotropy_enabled
+			or s.subsurf_scatter_enabled
+			or s.backlight_enabled
+			or s.refraction_enabled
+			or s.rim_enabled
+			or s.cull_mode != BaseMaterial3D.CULL_BACK
+			or s.shading_mode != BaseMaterial3D.SHADING_MODE_PER_PIXEL
+			or s.uv1_offset != Vector3.ZERO
+			or s.metallic > 0.0
+			or s.metallic_texture != null
+			or s.roughness_texture != null
+			or s.diffuse_mode != BaseMaterial3D.DIFFUSE_BURLEY
+			or s.specular_mode != BaseMaterial3D.SPECULAR_SCHLICK_GGX
+			or s.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED
+			or s.no_depth_test
+			or s.next_pass != null
+			or s.albedo_color.a < 1.0
+			or s.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			or not s.texture_repeat):
+		return m
+	if _photo_mats.has(s):
+		return _photo_mats[s]
+	var sm := _tint_mat("photo", s)
+	sm.set_shader_parameter("tint_k", 1.0)
+	sm.set_shader_parameter("base_col", Vector3(s.albedo_color.r, s.albedo_color.g, s.albedo_color.b))
+	sm.set_shader_parameter("rim", 0.0)
+	sm.set_shader_parameter("rim_tint", 0.0)
+	sm.set_shader_parameter("ao_channel", [Vector4(1, 0, 0, 0), Vector4(0, 1, 0, 0), Vector4(0, 0, 1, 0), Vector4(0, 0, 0, 1), Vector4(0.333, 0.333, 0.333, 0)][int(s.ao_texture_channel)])
+	_photo_mats[s] = sm
 	return sm
 
 ## the square's meshes, made; what they were made from, gone

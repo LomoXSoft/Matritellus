@@ -606,7 +606,31 @@ func _process(dt: float) -> void:
 	if _ctx_t <= 0.0:
 		_ctx_t = 0.12
 		_context_tick()
-	_pad.queue_redraw()
+	# (Optimización, 10 Dec 2026: drawn again only when something it shows has changed -- redrawn every frame, its
+	# smoothed circles and outlined words halved the frames of a phone's processor on foot)
+	var sig := _pad_state().hash()
+	if sig != _pad_sig or PAD_ALWAYS:
+		_pad_sig = sig
+		_pad.queue_redraw()
+
+var _pad_sig := 0
+static var PAD_ALWAYS: bool = OS.get_cmdline_user_args().has("--pad-siempre")      # (as before: every frame)
+
+## everything _draw_pad shows, as one array: when it changes, the pad is drawn again
+func _pad_state() -> Array:
+	var s: Array = [on, _stick_id, _stick_at, _stick, _dpad_mode(), _dpad_dir, _gas_idx(), _gas_lock, _gas_id, _gas_arm,
+		_gas_tapped_locked, _pad.size]
+	if s[4]:
+		s.append(_dpad_centre())
+	if _gas_id >= 0:
+		s.append(_gas_lock_pos())
+	for b in _buttons:
+		var tsb: TouchScreenButton = b["node"]
+		if tsb.visible:
+			s.append_array([b["centre"], b["r"], b["label"], b["big"], b["small"], tsb.is_pressed()])
+		else:
+			s.append(false)
+	return s
 
 func _draw_lock(c: Vector2, closed: bool, ink: Color) -> void:
 	var shackle := Vector2(c.x, c.y - 3.5)

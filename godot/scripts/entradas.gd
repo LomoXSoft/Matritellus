@@ -389,14 +389,23 @@ func tick(dt: float) -> void:
 			_shut_for_good = _shut_for_story(place)
 		for inside in [false, true]:
 			var key: Array = [place, inside]
-			var m := _mark(key)
-			var at: Vector2 = spot(place, inside)
 			var here: bool = G.indoors == inside and (not inside or G.inside_of == place or _same_set(G.inside_of, place))
-			var show: bool = here and ((inside and not held(place)) or (not inside and open(place) and pp.distance_to(at) < FAR))      # (shut while you are in: you can still get out)
-			m.visible = show and not scene
-			if not show:
+			if not here:                         # (the other side of the door: hidden if it was ever made, not made for it;
+				var was = _marks.get(key)        #  every way out of every shop near was made and looked at every tick.
+				if was != null:                  #  Optimización, 11 Dec 2026)
+					(was as Node3D).visible = false
 				_armed[key] = true
 				continue
+			var at: Vector2 = spot(place, inside)
+			var show: bool = (inside and not held(place)) or (not inside and open(place) and pp.distance_to(at) < FAR)      # (shut while you are in: you can still get out)
+			if not show:
+				var was = _marks.get(key)
+				if was != null:
+					(was as Node3D).visible = false
+				_armed[key] = true
+				continue
+			var m := _mark(key)
+			m.visible = not scene
 			m.global_position = Vector3(at.x, MapData.foot(at), at.y)      # (the sets stand on the ground where they are, off the map)
 			var arrow: Node3D = m.get_node("arrow")
 			arrow.scale = Vector3.ONE * (1.5 if inside else 2.2)          # (smaller and lower in a room: it is in the camera's way in there)
@@ -413,7 +422,7 @@ func tick(dt: float) -> void:
 		for k in G.tiendas_ropa.SHOPS:
 			var w = G.world.get(k) if G.world != null else null
 			var d = w.get("dentro") if w != null else null
-			if d != null and G.tiendas_ropa.shut(d) and pp.distance_to(spot(d, false)) < SHUT_NEAR:
+			if d != null and pp.distance_to(spot(d, false)) < SHUT_NEAR and G.tiendas_ropa.shut(d):      # (the distance first: shut() goes through every shop)
 				_shut = d
 				_shut_for_good = true
 				break

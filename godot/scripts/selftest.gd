@@ -999,6 +999,22 @@ func _giro_ab() -> void:
 		await _ab("%s: no shadows" % v[0], "gab_shadows", 6)
 
 func _ab_set(what: String, on: bool) -> void:
+	if what == "tick_entero":            # (Optimización, 11 Dec 2026, step 4: the tick's savings off, as before)
+		for k in ["lean_push", "lean_flores", "lean_vueltas", "lean_perros", "lean_pickups"]:
+			g.set(k, not on)
+		return
+	if what == "npc_near30":             # (Optimización, 11 Dec 2026, step 2: only the neighbours within 30 m moved or drawn)
+		g.npc_hide_d2 = 30.0 * 30.0 if on else float(get_meta("keep_hide", g.npc_hide_d2))
+		return
+	if what == "npc_far30":              # (the neighbours from 30 m on moved in jumps, with no physics, as in Muy baja)
+		g.npc_far_d2 = 30.0 * 30.0 if on else float(get_meta("keep_far", g.npc_far_d2))
+		return
+	if what == "npc_far_still":
+		g.probe_far_still = on
+		return
+	if what == "traffic_none":
+		g.traffic.probe_no_tick = on
+		return
 	if what == "gab_tick":
 		g._booted = not on
 		return
@@ -1744,13 +1760,91 @@ func _duty_checks() -> void:
 	t2.place(seg.a + u * 4.0 + rightv * lane, atan2(u.x, u.y))
 	g.player.p = seg.a + u * 30.0 + rightv * lane
 	var you_flew := false
-	for i in range(8 * 60):
+	for i in range(5 * 60):                     # (within traffic.FED_UP: after that it goes at you as any car does)
 		await get_tree().physics_frame
 		g.player.p = seg.a + u * 30.0 + rightv * lane
 		you_flew = you_flew or t2.p.distance_to(seg.a) > 30.5
 	_check(not you_flew and t2.p.distance_to(g.player.p) < 12.0, "but it does stop for you (%.1f m short)" % t2.p.distance_to(g.player.p))
 	g.traffic.clear()
 	g.player.p = seg.a + u * 30.0 + rightv * (MapData.fitted_hw(seg) + 3.0)
+	# A car of the town's traffic brakes for somebody stood in the road, but not for ever: after traffic.FED_UP s it
+	# goes, and runs them over (the user, 10 Dec 2026: «si tanto el vecino como el jugador no se mueve en 6 segundos, yo
+	# lo haría atropellar, más gracioso»); not your doing. Whoever it may not run over (in a scene, here) it drives round,
+	# or turns back if there is no room (the full self-test, 10 Dec 2026: one stood 53 s in the Calle Mariano Haro).
+	var heat3: float = g.police.heat
+	var bumped3: int = g.bumped
+	var r1: Dictionary = await _barge_run(seg, u, rightv, lane, "neighbour")
+	_check(r1["braked"] > 5.0 and r1["hit"] and g.bumped == bumped3 and g.police.heat == heat3,
+		"a car of the town's traffic waits for a neighbour stood in the road, %.1f s, and then goes and runs them over (%s; not on you: heat %.0f -> %.0f)" % [r1["braked"], r1["said"], heat3, g.police.heat])
+	g.cine_lock = true
+	var r2: Dictionary = await _barge_run(seg, u, rightv, lane, "neighbour")
+	g.cine_lock = false
+	_check(r2["braked"] > 2.5 and (r2["past"] or r2["back"]) and not r2["hit"] and r2["closest"] > 0.3,
+		"in a scene it does not: it drives round them (or turns back) instead of waiting for ever: waited %.1f s, %s, %s (street %.1f m wide; at the closest %.2f m between the body and them)" % [r2["braked"], "went past" if r2["past"] else ("turned back" if r2["back"] else "still there"), "the neighbour knocked over" if r2["hit"] else "nobody touched", MapData.fitted_hw(seg) * 2.0, r2["closest"]])
+	var over: int = g.run_over
+	var r3: Dictionary = await _barge_run(seg, u, rightv, lane, "you")
+	_check(r3["braked"] > 5.0 and r3["hit"] and g.run_over == over + 1 and r3["up"] and g.police.heat == heat3,
+		"and you too, stood in the road: it waits %.1f s, then down you go (%s), and you get up again (%s)" % [r3["braked"], "run over" if r3["hit"] else "not touched", "up" if r3["up"] else "still down"])
+	g.player.p = seg.a + u * 30.0 + rightv * (MapData.fitted_hw(seg) + 3.0)
+	g.player.sync()
+
+## one car of the town's traffic sent down `seg` at somebody stood in its lane 20 m on (who: "neighbour" or "you"): how
+## long it stood braked, whether they were run over, how close it came, whether it went past or turned back
+func _barge_run(seg, u: Vector2, rightv: Vector2, lane: float, who: String) -> Dictionary:
+	g.traffic.clear()
+	await _frames(5)
+	var spot: Vector2 = seg.a + u * 24.0 + rightv * lane
+	var e3: Dictionary = g.traffic.add("panda", 0, seg.na, seg.nb)
+	e3["route"] = []
+	var t3 = e3["car"]
+	t3.place(seg.a + u * 4.0 + rightv * lane, atan2(u.x, u.y))
+	var man3 = null
+	if who == "you":
+		g.player.knock_clear()
+		g.player.knock_cool = 0.0
+		g.player.p = spot
+		g.player.sync()
+	else:
+		man3 = g.spawn_neighbour(spot, true)
+		man3.still = true
+		man3.home = man3.p
+	var out := {"braked": 0.0, "hit": false, "past": false, "back": false, "closest": 99.0, "said": "-", "up": false}
+	for i in range(30 * 60):
+		await get_tree().physics_frame
+		if not is_instance_valid(t3):
+			break
+		if (t3.vel as Vector2).length() < 0.3 and (t3.p - seg.a).dot(u) < 22.0:
+			out["braked"] += 1.0 / 60.0
+		if man3 != null:
+			if man3.state == "fly" and not out["hit"]:
+				out["hit"] = true
+				out["said"] = man3._label.text if man3.is_barking() else "-"
+			out["closest"] = minf(out["closest"], _car_gap(t3, man3.p))
+		elif g.player.is_knocked():
+			out["hit"] = true
+		out["past"] = out["past"] or (t3.p - seg.a).dot(u) > 30.0
+		out["back"] = out["back"] or int(e3["a"]) == int(seg.nb)          # (traffic._turn_round: no room to get by)
+		if out["past"] or out["back"]:
+			break
+	if who == "you" and out["hit"]:
+		for i in range(12 * 60):
+			await get_tree().physics_frame
+			if not g.player.is_knocked():
+				out["up"] = true
+				break
+	if man3 != null:
+		g.npcs.erase(man3)
+		man3.queue_free()
+	g.traffic.clear()
+	return out
+
+## how far a point is from a car's body (its box on the ground), 0 inside it
+func _car_gap(c, p: Vector2) -> float:
+	var f := Vector2(sin(c.h), cos(c.h))
+	var rel: Vector2 = p - c.p
+	var a := maxf(0.0, absf(rel.dot(f)) - float(c.spec["len"]) / 2.0)
+	var s := maxf(0.0, absf(rel.dot(Vector2(-f.y, f.x))) - float(c.spec["wid"]) / 2.0)
+	return Vector2(a, s).length()
 
 ## a car that gets nowhere for half a minute: the driver rings for the tow truck, and it comes
 func _tow_checks(opposite := false) -> void:
@@ -20606,16 +20700,21 @@ func _coop_lejos_checks() -> void:
 	# on foot is someone the cars brake for
 	var tr_near := 0
 	var tr_new := 0
-	var seen_cars := {}
-	for e in g.traffic.list:
-		seen_cars[e["car"]] = true
+	var seen_cars: Array = []                    # (by their entry, not their car: a car put away and taken out again for a new
+	for e in g.traffic.list:                     #  one -- traffic.gd's pool -- is the same car, and went uncounted; 11 Dec 2026)
+		seen_cars.append(e)
+	var pf0 := Engine.get_physics_frames()
+	var ms0 := Time.get_ticks_msec()
+	var gone := 0
 	for _k in range(20):
 		await _frames(60)
 		for e in g.traffic.list:
-			if not seen_cars.has(e["car"]):
-				seen_cars[e["car"]] = true
+			if not seen_cars.any(func(x): return is_same(x, e)):
+				seen_cars.append(e)
+				gone += 1
 				if is_instance_valid(e["car"]) and (e["car"].p as Vector2).distance_to(p2.p) < (e["car"].p as Vector2).distance_to(g.player.p):
 					tr_new += 1
+	print("coop-lejos traffic: %d physics ticks in %d ms over the 1200 frames, %d new, %d cars now" % [Engine.get_physics_frames() - pf0, Time.get_ticks_msec() - ms0, gone, g.traffic.list.size()])
 	for e in g.traffic.list:
 		if is_instance_valid(e["car"]) and (e["car"].p as Vector2).distance_to(p2.p) < 230.0:
 			tr_near += 1
@@ -29246,11 +29345,13 @@ func _apuestas_checks() -> void:
 	var gt_in = g._guide_target()
 	var arrow_in: bool = gt_in is Vector2 and (gt_in as Vector2).distance_to(A.n.p) < 0.1
 	g.track_pick = track0
-	var b0: Vector2 = F.bp
+	var last_b: Vector2 = F.bp
 	var p0: int = F.passes
-	for i in range(8):
-		await _frames(60)
-	var moved: float = F.bp.distance_to(b0)
+	var moved := 0.0                             # (the way it went, not where it ended: a pass back can bring it home, 10 Dec 2026)
+	for i in range(8 * 60):
+		await _frames(1)
+		moved += F.bp.distance_to(last_b)
+		last_b = F.bp
 	_check(on_ok and fan_h and absf(cuartos_y) < 0.02 and moved > 3.0 and F.passes > p0 and arrow_in,
 		"in the ground at noon: %d players, a referee, the ball and %d neighbours on the stand at their rows' heights; El Cuartos on the ground's floor (%.2f m), the arrow to him; the ball moves (%.1f m in 8 s, %d passes)" % [F.players.size(), F.fans.size(), cuartos_y, moved, F.passes - p0])
 	# face to face: his piece, then the question; Madridejos, the amounts (up to 500, none over what you have)
@@ -34085,6 +34186,41 @@ func _estudio() -> void:
 	var bk: Array = by_first.keys()
 	bk.sort_custom(func(a, b2): return int(by_first[a]) > int(by_first[b2]))
 	print("ESTUDIO   @node3d por lo que llevan: %s" % ", ".join(bk.slice(0, 25).map(func(k): return "%s %d" % [k, by_first[k]])))
+	if args.has("--estudio-casas"):            # (Optimización, 10 Dec 2026: what is left of each house that is not merged)
+		var cen := {}
+		for nd in n3:
+			var top6: String = (nd.get_script() as Script).resource_path.get_file() if nd.get_script() != null else "sin script"
+			var st6: Array = [nd]
+			while not st6.is_empty():
+				var d6: Node = st6.pop_back()
+				for c6 in d6.get_children():
+					st6.append(c6)
+				if not (d6 is GeometryInstance3D) or not (d6 as Node3D).visible:
+					continue
+				var gi6 := d6 as GeometryInstance3D
+				var tris6 := 0
+				var mm6: Mesh = null
+				var inst6 := 1
+				if gi6 is MeshInstance3D:
+					mm6 = (gi6 as MeshInstance3D).mesh
+				elif gi6 is MultiMeshInstance3D and (gi6 as MultiMeshInstance3D).multimesh != null:
+					mm6 = (gi6 as MultiMeshInstance3D).multimesh.mesh
+					inst6 = (gi6 as MultiMeshInstance3D).multimesh.instance_count
+				if mm6 is ArrayMesh:
+					for si in range(mm6.get_surface_count()):
+						var ln6: int = (mm6 as ArrayMesh).surface_get_array_index_len(si)
+						tris6 += (ln6 if ln6 > 0 else (mm6 as ArrayMesh).surface_get_array_len(si)) / 3 * inst6
+				var sz: float = gi6.get_aabb().size.length()
+				var by: String = top6
+				var k6: String = "%s | %s | %s | %s" % [by, "<1.5m" if sz < 1.5 else ("<5m" if sz < 5.0 else "grande"), "sin corte" if gi6.visibility_range_end <= 0.0 else "corte %d" % int(gi6.visibility_range_end), "sombra" if gi6.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else "-"]
+				if not cen.has(k6):
+					cen[k6] = [0, 0]
+				cen[k6][0] += 1
+				cen[k6][1] += tris6
+		var ck: Array = cen.keys()
+		ck.sort_custom(func(a, b2): return int(cen[a][1]) > int(cen[b2][1]))
+		for k6 in ck.slice(0, 45):
+			print("ESTUDIO casas propio: %s: %d piezas, %d Ktri" % [k6, cen[k6][0], cen[k6][1] / 1000])
 	if args.has("--estudio-hitos"):            # (which places have middling pieces cut at MID_FAR: parts.gd, 9 Dec 2026)
 		var per := {}
 		var st5: Array = [g]
@@ -34149,6 +34285,10 @@ func _estudio() -> void:
 				Input.action_press("forward")
 		await _frames(60)
 		await measure.call(spot + " base")
+		if args.has("--estudio-casas"):
+			_vista_censo(spot)
+		if args.has("--estudio-techo"):
+			await _techo_fotos(set_i, spot)
 		var shot := func(tag: String) -> void:
 			if args.has("--estudio-fotos"):
 				await _frames(3)
@@ -34256,6 +34396,63 @@ func _estudio() -> void:
 		var figs: Array = g.npcs.map(func(nb): return nb.vis if nb.get("vis") != null else nb)
 		for f in figs:
 			if is_instance_valid(f): f.visible = false
+		# (Optimización, 10 Dec 2026) the shops' and halls' insides drawn only from close by: each place's pieces cut at
+		# max(50 m, the size of its inside + 20 m) -- now they go at 300 m, seen through the walls from the street
+		var ins: Array = []
+		var stk: Array = [g.world]
+		while not stk.is_empty():
+			var nd7: Node = stk.pop_back()
+			if nd7.get_script() != null and (nd7.get_script() as Script).resource_path.get_file().ends_with("_dentro.gd"):
+				ins.append(nd7)
+				continue
+			for c7 in nd7.get_children():
+				stk.append(c7)
+		var cut7: Array = []
+		var n_ins := 0
+		for place in ins:
+			var geo7: Array = (place as Node).find_children("*", "GeometryInstance3D", true, false)
+			var box := AABB()
+			var first := true
+			for gi7 in geo7:
+				var bb: AABB = (gi7 as GeometryInstance3D).global_transform * (gi7 as GeometryInstance3D).get_aabb()
+				box = bb if first else box.merge(bb)
+				first = false
+			var lim: float = maxf(50.0, box.size.length() + 20.0)
+			for gi7 in geo7:
+				var gg := gi7 as GeometryInstance3D
+				if gg.visibility_range_end <= 0.0 or gg.visibility_range_end > lim:
+					cut7.append([gg, gg.visibility_range_end, gg.cast_shadow])
+					gg.visibility_range_end = lim
+			n_ins += 1
+		await measure.call(spot + " dentros cortados a su tamaño (%d sitios, %d piezas)" % [n_ins, cut7.size()])
+		for c7 in cut7:
+			if is_instance_valid(c7[0]):
+				(c7[0] as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		await measure.call(spot + " dentros cortados y sin sombra")
+		for c7 in cut7:
+			if is_instance_valid(c7[0]):
+				(c7[0] as GeometryInstance3D).visibility_range_end = c7[1]
+				(c7[0] as GeometryInstance3D).cast_shadow = c7[2]
+		await measure.call(spot + " dentros como antes")
+		# the hand-built places' middling pieces (now at 500 m) and the houses' plain-coloured pieces (lote_*_col: no
+		# distance at all) cut nearer
+		for lim8 in [300.0, 200.0]:
+			var cut8: Array = []
+			var stk8: Array = [g.world]
+			while not stk8.is_empty():
+				var nd8: Node = stk8.pop_back()
+				for c8 in nd8.get_children():
+					stk8.append(c8)
+				if nd8 is GeometryInstance3D and nd8 != g.in_car:
+					var g8 := nd8 as GeometryInstance3D
+					var col8: bool = String(g8.name).begins_with("lote_") and (String(g8.name).ends_with("_col") or String(g8.name).ends_with("_col_far"))
+					if (g8.visibility_range_end > lim8 and g8.visibility_range_end <= 700.0) or (col8 and g8.visibility_range_end <= 0.0):
+						cut8.append([g8, g8.visibility_range_end])
+						g8.visibility_range_end = lim8
+			await measure.call(spot + " piezas medianas y colores de casas cortados a %d m (%d piezas)" % [int(lim8), cut8.size()])
+			for c8 in cut8:
+				if is_instance_valid(c8[0]):
+					(c8[0] as GeometryInstance3D).visibility_range_end = c8[1]
 		await measure.call(spot + " sin vecinos (%d)" % figs.size())
 		for f in figs:
 			if is_instance_valid(f): f.visible = true
@@ -34285,6 +34482,169 @@ func _estudio() -> void:
 	Settings.lean_force = -1
 	print("ESTUDIO OK")
 
+## (Optimización, 11 Dec 2026) the things made to be seen from afar (Sistemas asked), from 120 to 800 m off towards the
+## town: as now and with the phone's 300 m ceiling (game.gd apply_graphics, "techo")
+func _hitos_fotos(cam: Camera3D, env: Environment, was: Array) -> void:
+	var want := {"toro.gd": "toro", "torreagua.gd": "torre", "entrada.gd": "entrada", "rotonda_norte.gd": "rotonda", "sierras.gd": ""}
+	var town: Vector3 = g.player.global_position
+	var found := {}
+	for n in get_tree().root.find_children("*", "Node3D", true, false):
+		var s: Script = n.get_script()
+		if s == null:
+			continue
+		var f: String = s.resource_path.get_file()
+		if want.has(f) and want[f] != "" and not found.has(want[f]):
+			found[want[f]] = (n as Node3D).global_position
+	var toro_n := get_tree().root.find_child("ToroOsborne", true, false) as Node3D
+	if toro_n != null:
+		found["toro"] = Vector3(669.5, MapData.height(Vector2(669.5, 1980.5)) + 6.0, 1980.5)
+	var real_techo: bool = OS.get_cmdline_user_args().has("--techo-300")
+	print("ESTUDIO hitos: ", found)
+	for k in found:
+		var at: Vector3 = found[k]
+		var dir := Vector3(town.x - at.x, 0.0, town.z - at.z).normalized()
+		for dist in ([120.0, 250.0, 450.0, 800.0, 1500.0] if real_techo else [120.0, 250.0, 450.0, 800.0]):
+			var p: Vector3 = at + dir * float(dist)
+			p.y = MapData.height(Vector2(p.x, p.z)) + 1.7
+			g.player.global_position = Vector3(p.x, p.y - 1.7, p.z)
+			g.set_physics_process(false)
+			for techo in ([true] if real_techo else [false, true]):
+				if real_techo:
+					for _i in range(30):
+						cam.global_position = p
+						cam.look_at(Vector3(at.x, at.y + 6.0, at.z))
+						await get_tree().process_frame
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/hito_%s_%04d_sil.png" % [k, int(dist)]))
+					continue
+				cam.far = 300.0 if techo else was[0]
+				env.fog_mode = Environment.FOG_MODE_DEPTH if techo else was[1]
+				env.fog_density = 1.0 if techo else was[2]
+				env.fog_depth_begin = 160.0
+				env.fog_depth_end = 290.0
+				env.fog_depth_curve = 1.0
+				env.fog_sky_affect = 0.5 if techo else was[6]
+				for _i in range(30):
+					cam.global_position = p
+					cam.look_at(Vector3(at.x, at.y + 6.0, at.z))
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/hito_%s_%04d_%s.png" % [k, int(dist), "300" if techo else "ahora"]))
+			g.set_physics_process(true)
+	if real_techo:
+		return
+	cam.far = was[0]
+	env.fog_mode = was[1]
+	env.fog_density = was[2]
+	env.fog_sky_affect = was[6]
+
+## (Optimización, 10 Dec 2026) pictures of a ceiling to the drawing (cam.far) with a fog that ends at it: as now, 500 m, 300 m
+func _techo_fotos(set_i: int, spot: String) -> void:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var env: Environment = get_viewport().world_3d.environment
+	if env == null:
+		for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+			env = (we as WorldEnvironment).environment
+	var was := [cam.far, env.fog_mode, env.fog_density, env.fog_depth_begin, env.fog_depth_end, env.fog_depth_curve, env.fog_sky_affect]
+	var save := func(tag: String) -> void:
+		await _frames(20)
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/techo_%d_%s_%s.png" % [set_i, spot, tag]))
+	if OS.get_cmdline_user_args().has("--estudio-hitos") and spot == "pie":
+		await _hitos_fotos(cam, env, was)
+		return
+	await save.call("0ahora")
+	for v in [[500.0, 280.0, 0.5], [500.0, 280.0, 1.0], [300.0, 160.0, 0.5], [300.0, 160.0, 1.0]]:
+		cam.far = v[0]
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_depth_begin = v[1]
+		env.fog_depth_end = v[0] - 10.0
+		env.fog_depth_curve = 1.0
+		env.fog_density = 1.0
+		env.fog_sky_affect = v[2]
+		await save.call("%d_cielo%d" % [int(v[0]), int(v[2] * 10)])
+	cam.far = was[0]
+	env.fog_mode = was[1]
+	env.fog_density = was[2]
+	env.fog_depth_begin = was[3]
+	env.fog_depth_end = was[4]
+	env.fog_depth_curve = was[5]
+	env.fog_sky_affect = was[6]
+
+## (Optimización, 10 Dec 2026) what the camera has in view from here and within its distance: triangles and pieces by
+## the place they belong to (the script of the nearest scripted node), and how far each kind is drawn
+func _vista_censo(spot: String) -> void:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var planes: Array = cam.get_frustum()
+	var at: Vector3 = cam.global_position
+	var per := {}
+	var st: Array = [g.world]
+	while not st.is_empty():
+		var n: Node = st.pop_back()
+		if n is Node3D and not (n as Node3D).visible:
+			continue
+		for c in n.get_children():
+			st.append(c)
+		if not (n is GeometryInstance3D):
+			continue
+		var gi := n as GeometryInstance3D
+		var box: AABB = gi.global_transform * gi.get_aabb()
+		var d: float = at.distance_to(box.get_center())
+		if gi.visibility_range_end > 0.0 and d > gi.visibility_range_end:
+			continue
+		var inside := true
+		for pl in planes:
+			var p2 := pl as Plane
+			var far_corner := Vector3(box.end.x if p2.normal.x > 0.0 else box.position.x, box.end.y if p2.normal.y > 0.0 else box.position.y, box.end.z if p2.normal.z > 0.0 else box.position.z)
+			if p2.distance_to(-far_corner) > 0.0 and p2.is_point_over(box.get_center()) and p2.distance_to(box.position) > 0.0 and p2.distance_to(box.end) > 0.0 and p2.distance_to(Vector3(box.position.x, box.end.y, box.position.z)) > 0.0:
+				pass
+			var all_out := true
+			for k in range(8):
+				if not p2.is_point_over(box.get_endpoint(k)):
+					all_out = false
+					break
+			if all_out:
+				inside = false
+				break
+		if not inside:
+			continue
+		var mm: Mesh = null
+		var inst := 1
+		if gi is MeshInstance3D:
+			mm = (gi as MeshInstance3D).mesh
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null:
+			mm = (gi as MultiMeshInstance3D).multimesh.mesh
+			inst = (gi as MultiMeshInstance3D).multimesh.visible_instance_count
+			if inst < 0:
+				inst = (gi as MultiMeshInstance3D).multimesh.instance_count
+		var tris := 0
+		if mm is ArrayMesh:
+			for si in range(mm.get_surface_count()):
+				var ln: int = (mm as ArrayMesh).surface_get_array_index_len(si)
+				tris += (ln if ln > 0 else (mm as ArrayMesh).surface_get_array_len(si)) / 3 * inst
+		var own: Node = gi
+		while own != null and own.get_script() == null:
+			own = own.get_parent()
+		var who: String = (own.get_script() as Script).resource_path.get_file() if own != null else String(gi.get_parent().name).left(16)
+		if who == "world.gd":
+			who = "world: " + String(gi.get_parent().name if gi.get_parent() != g.world else gi.name).left(16)
+		if not per.has(who):
+			per[who] = [0, 0, 0, 0]
+		per[who][0] += 1
+		per[who][1] += tris
+		if gi.visibility_range_end <= 0.0:
+			per[who][2] += tris
+		if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			per[who][3] += 1
+	var ks: Array = per.keys()
+	ks.sort_custom(func(a, b2): return int(per[a][1]) > int(per[b2][1]))
+	var tot := 0
+	for k in ks:
+		tot += int(per[k][1])
+	print("ESTUDIO %s a la vista: %d Ktri en %d piezas" % [spot, tot / 1000, ks.reduce(func(acc, k): return acc + int(per[k][0]), 0)])
+	for k in ks.slice(0, 30):
+		print("ESTUDIO %s a la vista: %s: %d piezas, %d Ktri (%d Ktri sin corte), %d con sombra" % [spot, k, per[k][0], per[k][1] / 1000, per[k][2] / 1000, per[k][3]])
+
 ## --estudio-pixeles: each what-if is put back before the next. Measures on whatever runs it (the phone: MATRI_ARGS).
 func _estudio_pixeles(spot: String, measure: Callable) -> void:
 	var vpn: Viewport = g.get_viewport()
@@ -34303,6 +34663,30 @@ func _estudio_pixeles(spot: String, measure: Callable) -> void:
 			subs.append("%s %dx%d %s%s" % [sv.name, sv.size.x, sv.size.y, ["off", "once", "visible", "parent", "always"][sv.render_target_update_mode], "" if sv.disable_3d else " 3D"])
 	print("ESTUDIO %s ventanas: escala 3D %.2f, %s, msaa %d, ssaa %d, aniso %s, %d subventanas: %s" % [spot, vpn.scaling_3d_scale, str(vpn.size), vpn.msaa_3d, vpn.screen_space_aa,
 		str(vpn.get("anisotropic_filtering_level")), subs.size(), "; ".join(subs)])
+	# step 1 of the plan undone, in this run: the walls' three reads, the touch pad, the corner map and the screen fx as before
+	var lot_s = load("res://scripts/lotes.gd")
+	var tou_s = load("res://scripts/touch.gd")
+	var mm_s = load("res://scripts/minimap.gd")
+	var fx_s = load("res://scripts/hud_bits.gd").ScreenFx
+	var wall_sh: Shader = lot_s._tint_shader
+	var code_now: String = wall_sh.code if wall_sh != null else ""
+	if wall_sh != null:
+		wall_sh.code = lot_s.TINT_SHADER
+		await _frames(40)
+		await measure.call(spot + " paredes como antes (tres lecturas)")
+	tou_s.PAD_ALWAYS = true
+	mm_s.NEAR_LAYER = false
+	fx_s.FX_ALWAYS = true
+	g.hud.fx.visible = true
+	await measure.call(spot + " todo el paso 1 como antes")
+	if wall_sh != null:
+		wall_sh.code = code_now
+		await _frames(40)
+	await measure.call(spot + " HUD como antes, paredes nuevas")
+	tou_s.PAD_ALWAYS = false
+	mm_s.NEAR_LAYER = true
+	fx_s.FX_ALWAYS = false
+	await measure.call(spot + " todo el paso 1 nuevo otra vez")
 	# the 3D drawn at half the pixels
 	var sc0: float = vpn.scaling_3d_scale
 	vpn.scaling_3d_scale = sc0 * 0.7071
@@ -34315,6 +34699,50 @@ func _estudio_pixeles(spot: String, measure: Callable) -> void:
 	await measure.call(spot + " sin HUD ni botones (%d capas)" % cls.size())
 	for c in cls:
 		c.visible = true
+	for c in cls:                                   # (each layer on its own: which of them costs)
+		var kids := 0
+		var st2: Array = [c]
+		while not st2.is_empty():
+			var k: Node = st2.pop_back()
+			kids += 1
+			for kk in k.get_children():
+				st2.append(kk)
+		c.visible = false
+		await measure.call(spot + " sin la capa %s (%s, %d nodos)" % [c.name, c.get_parent().name, kids])
+		c.visible = true
+	g.hud.set_process(false)                       # (each piece of the HUD on its own; else it puts its slots back each frame)
+	for nm in ["minimap", "map_slot", "obj_slot", "tally_slot", "street_slot", "speed_slot", "timer_slot", "prompt_slot", "toast_slot", "limit_slot", "radio_slot",
+			"car_hints_slot", "heat_bar", "suspicion_slot", "meter_slot", "hp_bar", "fps_label"]:
+		var hc = g.hud.get(nm)
+		if hc is CanvasItem and (hc as CanvasItem).is_visible_in_tree():
+			hc.visible = false
+			await measure.call(spot + " sin la pieza del HUD " + nm)
+			hc.visible = true
+	g.hud.set_process(true)
+	print("ESTUDIO %s minimapa: %.0f us al dibujarse %s" % [spot, g.hud.minimap.last_draw_us, str(g.hud.minimap.get("sec_us"))])
+	var mmap = g.hud.minimap
+	for an in ["cars", "repairs", "ramps", "spray", "saffron_shops", "clothes_shops", "cops", "givers", "race_route", "people", "coop_players"]:
+		var arr = mmap.get(an)
+		if arr == null or arr.size() == 0:
+			continue
+		var us0 := 0
+		for i in range(10):
+			await get_tree().process_frame
+			us0 += mmap.last_draw_us
+		var keep = arr
+		mmap.set(an, [] if arr is Array else PackedVector2Array())
+		var us1 := 0
+		for i in range(10):
+			await get_tree().process_frame
+			us1 += mmap.last_draw_us
+		mmap.set(an, keep)
+		print("ESTUDIO %s minimapa sin %s (%d): %.0f -> %.0f us %s" % [spot, an, arr.size(), us0 / 10.0, us1 / 10.0, str(mmap.get("sec_us"))])
+	var hud_pm: int = g.hud.process_mode
+	g.hud.process_mode = Node.PROCESS_MODE_DISABLED
+	await measure.call(spot + " HUD a la vista pero quieto (sin _process)")
+	g.hud.process_mode = hud_pm
+	if OS.get_cmdline_user_args().has("--estudio-hud"):
+		return
 	# shadows of the sun
 	if g.get("sun") != null and g.sun.shadow_enabled:
 		g.sun.shadow_enabled = false
@@ -34322,11 +34750,28 @@ func _estudio_pixeles(spot: String, measure: Callable) -> void:
 		g.sun.shadow_enabled = true
 	# the other lights
 	var lights: Array = root.find_children("*", "Light3D", true, false).filter(func(l): return l.visible and not (l is DirectionalLight3D))
+	var lcen := {}
+	for l in lights:
+		var who: Node = l
+		while who != null and who.get_script() == null:
+			who = who.get_parent()
+		var lk: String = "%s %s%s%s" % [String(who.get_script().resource_path.get_file()) if who != null else "-", l.get_class(), " sombra" if l.shadow_enabled else "", " apagada" if l.light_energy <= 0.001 else ""]
+		lcen[lk] = int(lcen.get(lk, 0)) + 1
+	print("ESTUDIO %s luces a la vista (%d): %s" % [spot, lights.size(), str(lcen)])
 	for l in lights:
 		l.visible = false
 	await measure.call(spot + " sin luces de farolas y coches (%d)" % lights.size())
 	for l in lights:
 		l.visible = true
+	# the same lights left on, but cut beyond 30-40 m from the camera (Light3D distance fade): does the renderer skip them?
+	var faded: Array = lights.filter(func(l): return not l.distance_fade_enabled)
+	for l in faded:
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 30.0
+		l.distance_fade_length = 10.0
+	await measure.call(spot + " luces cortadas a 40 m (%d)" % faded.size())
+	for l in faded:
+		l.distance_fade_enabled = false
 	# the environment
 	var env: Environment = vpn.world_3d.environment if vpn.world_3d != null else null
 	if env == null:
@@ -34399,6 +34844,69 @@ func _estudio_pixeles(spot: String, measure: Callable) -> void:
 	for i in range(hm.size()):
 		hm[i].set_shader_parameter("use_normal", h_was[i][0])
 		hm[i].set_shader_parameter("use_ao", h_was[i][1])
+	# (Optimización, 10 Dec 2026, step 1 cont.) each on its own, put back after: what could stay off on a phone
+	var lot_s2 = load("res://scripts/lotes.gd")
+	var swaps: Array = []                         # the hand-built places' photo materials, drawn as the merged houses' (one read)
+	if OS.get_cmdline_user_args().has("--estudio-fotos"):
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/mano_%s_antes.png" % spot))
+	var ovs: Array = []
+	for gi in geos:
+		if is_instance_valid(gi) and gi.material_override is StandardMaterial3D:
+			var mo = lot_s2._photo_mat(gi.material_override)
+			if mo != gi.material_override:
+				ovs.append([gi, gi.material_override])
+				gi.material_override = mo
+	for gi in geos:
+		if not is_instance_valid(gi) or not (gi is MeshInstance3D) or gi.mesh == null:
+			continue
+		for s in range(gi.mesh.get_surface_count()):
+			var m0 = gi.get_surface_override_material(s)
+			if m0 == null:
+				m0 = gi.mesh.surface_get_material(s)
+			if m0 is StandardMaterial3D and gi.material_override == null:
+				var m1 = lot_s2._photo_mat(m0)
+				if m1 != m0:
+					swaps.append([gi, s, gi.get_surface_override_material(s)])
+					gi.set_surface_override_material(s, m1)
+	await _frames(40)
+	var why := {}
+	for m in sm:
+		var s3: StandardMaterial3D = m
+		var conds := [["no triplanar", not s3.uv1_triplanar], ["mundo", s3.uv1_world_triplanar], ["transp", s3.transparency != 0], ["emision", s3.emission_enabled],
+			["color vertice", s3.vertex_color_use_as_albedo], ["cull", s3.cull_mode != 0], ["sombreado", s3.shading_mode != 1], ["offset", s3.uv1_offset != Vector3.ZERO],
+			["metal", s3.metallic > 0.0 or s3.metallic_texture != null], ["rough tex", s3.roughness_texture != null], ["diffuse", s3.diffuse_mode != 0],
+			["specular", s3.specular_mode != 0], ["alfa", s3.albedo_color.a < 1.0], ["filtro", s3.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC],
+			["repeat", not s3.texture_repeat], ["rim", s3.rim_enabled], ["next", s3.next_pass != null], ["otros", s3.detail_enabled or s3.heightmap_enabled or s3.clearcoat_enabled or s3.anisotropy_enabled or s3.subsurf_scatter_enabled or s3.backlight_enabled or s3.refraction_enabled or s3.billboard_mode != 0 or s3.no_depth_test]]
+		var k := "convertible"
+		for c in conds:
+			if c[1]:
+				k = c[0]
+				break
+		why[k] = int(why.get(k, 0)) + 1
+	print("ESTUDIO %s materiales de foto por qué no: %s" % [spot, str(why)])
+	await measure.call(spot + " fotos a mano con una lectura (%d superficies, %d piezas enteras)" % [swaps.size(), ovs.size()])
+	if OS.get_cmdline_user_args().has("--estudio-fotos"):
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../logs/mano_%s_despues.png" % spot))
+	for w in ovs:
+		if is_instance_valid(w[0]):
+			w[0].material_override = w[1]
+	for w in swaps:
+		if is_instance_valid(w[0]):
+			w[0].set_surface_override_material(w[1], w[2])
+	for m in sm:
+		m.normal_enabled = false
+	for m in hm:
+		m.set_shader_parameter("use_normal", false)
+	await _frames(40)
+	await measure.call(spot + " fotos sin relieve (solo eso)")
+	for i in range(sm.size()):
+		sm[i].normal_enabled = s_was[i][0]
+	for i in range(hm.size()):
+		hm[i].set_shader_parameter("use_normal", h_was[i][0])
+	await _frames(40)
+	await measure.call(spot + " base tras los materiales")
 	# every surface with one plain material: what the materials cost all together, against the shapes
 	var plain := StandardMaterial3D.new()
 	plain.albedo_color = Color(0.7, 0.66, 0.6)
@@ -36849,6 +37357,73 @@ func _run() -> void:
 				var tks: float = maxf(1.0, float(pu.get("ticks", 1.0)))
 				print("perfil: traffic tick%s, us a tick: gather %.0f, index %.0f, rail cars %.0f, cars driven %.0f (%d ticks, %d in traffic, %d along their lane)" % [" (lean)" if lean else " (as before 3 Dec)", float(pu.get("gather", 0.0)) / tks, float(pu.get("index", 0.0)) / tks, float(pu.get("rail cars", 0.0)) / tks, float(pu.get("cars driven", 0.0)) / tks, tks, g.traffic.list.size(), g.traffic.on_rails()])
 			if OS.get_cmdline_user_args().has("--solo-scripts"):
+				get_tree().quit(0)
+				return
+			if OS.get_cmdline_user_args().has("--tick-partes"):     # (11 Dec 2026, Optimización, step 4: what each part of game.gd's tick takes)
+				# what moving a far neighbour costs: the position with its shapes on, off, and the floor's height alone
+				var farn: Array = g.npcs.filter(func(nb): return nb != g.player and not nb.away and nb.visible and nb.p.distance_to(g.player.p) > 60.0).slice(0, 40)
+				var bench := func(label: String) -> void:
+					var t0 := Time.get_ticks_usec()
+					for k in range(25):
+						for nb in farn:
+							nb.p = nb.p + Vector2(0.01, 0.0) * (1.0 if k % 2 == 0 else -1.0)
+					print("perfil mover: %s: %.1f us a neighbour" % [label, (Time.get_ticks_usec() - t0) / float(25 * maxi(1, farn.size()))])
+				await bench.call("as they are")
+				var shp: Array = []
+				for nb in farn:
+					for cs in nb.find_children("*", "CollisionShape3D", false, false):
+						shp.append(cs)
+						cs.disabled = true
+				await bench.call("their shapes off")
+				for cs in shp:
+					cs.disabled = false
+				var t1 := Time.get_ticks_usec()
+				for k in range(25):
+					for nb in farn:
+						MapData.foot(nb.p)
+				print("perfil mover: MapData.foot alone: %.1f us" % ((Time.get_ticks_usec() - t1) / float(25 * maxi(1, farn.size()))))
+				var t2 := Time.get_ticks_usec()
+				for k in range(25):
+					for nb in farn:
+						nb.global_position = nb.global_position + Vector3(0.01 if k % 2 == 0 else -0.01, 0.0, 0.0)
+				print("perfil mover: global_position alone: %.1f us (%d of them)" % [(Time.get_ticks_usec() - t2) / float(25 * maxi(1, farn.size())), farn.size()])
+				var t3 := Time.get_ticks_usec()
+				for k in range(25):
+					for nb in farn:
+						nb.h += 0.01 if k % 2 == 0 else -0.01
+						nb.sync()
+				print("perfil mover: a turn and sync(): %.1f us" % ((Time.get_ticks_usec() - t3) / float(25 * maxi(1, farn.size()))))
+				for nb in farn:
+					nb.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+				await bench.call("not interpolated")
+				for nb in farn:
+					nb.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+				for k in range(4):
+					g.prof_sub = {}
+					var tk0 := Engine.get_physics_frames()
+					await _perfil("as the game is (%d)" % k)
+					var ntk := maxf(1.0, float(Engine.get_physics_frames() - tk0))
+					var subs: Array = g.prof_sub.keys()
+					subs.sort_custom(func(a, c): return g.prof_sub[a] > g.prof_sub[c])
+					print("perfil partes (%d): %s" % [k, ", ".join(subs.map(func(s): return "%s %.0f" % [s, g.prof_sub[s] / ntk]))])
+					g.prof_sub = null
+				if OS.get_cmdline_user_args().has("--tick-ab-ahorro"):      # (both in one run: on a phone each build is 10 minutes)
+					await _ab("the tick's savings off (as before)", "tick_entero", 16)
+				get_tree().quit(0)
+				return
+			if OS.get_cmdline_user_args().has("--tick-ab-ahorro"):     # (11 Dec 2026, Optimización, step 4: with the savings, and without)
+				await _ab("the tick's savings off (as before)", "tick_entero", 16)
+				get_tree().quit(0)
+				return
+			if OS.get_cmdline_user_args().has("--tick-ab"):     # (11 Dec 2026, Optimización, step 2: the tick's parts, by turns)
+				set_meta("keep_hide", g.npc_hide_d2)
+				await _ab("the game's tick off", "gab_tick", 8)
+				await _ab("neighbours past 30 m hidden and still", "npc_near30", 8)
+				set_meta("keep_far", g.npc_far_d2)
+				await _ab("neighbours from 30 m moved in jumps", "npc_far30", 8)
+				await _ab("far neighbours' steps worked out, not taken", "npc_far_still", 8)
+				await _ab("traffic's tick skipped", "traffic_none", 8)
+
 				get_tree().quit(0)
 				return
 			if OS.get_cmdline_user_args().has("--vecinos-ab"):     # (3 Dec 2026: the neighbours' pieces merged or not, by turns)
@@ -41333,6 +41908,15 @@ func _run() -> void:
 		print("POLIDEPORTIVO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--autoguardado"):  # the autosave every two of the game's hours (the user, 10 Dec 2026)
+		g.menu.close()
+		g.slot = 0
+		g._end_cutscene()
+		await _frames(20)
+		await _autoguardado_checks()
+		print("AUTOGUARDADO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--aceras-altas"):  # just the high pavements (aceras_altas.gd): that they stand right and that you walk up on to each
 		g.menu.close()
 		g.hud.play_ui.visible = false
@@ -44052,6 +44636,8 @@ func _run() -> void:
 			await _frames(3)
 			return true
 		await _frames(10)
+		if not Touch.on:                             # (a PC with no touch screen: the controls come on at the first finger; as if it had come down)
+			Touch._show(true)
 		# before the main menu (the loading screen, the studio's logo, the title gliding in) there is nothing to press
 		var shown_before: Array = []
 		var menu_was: bool = g.menu.visible
@@ -47154,8 +47740,8 @@ func _run() -> void:
 	g._menu_page("graphics")["items"][1]["right"].call()
 	var set_items: Array = g._menu_page("settings")["items"].map(func(it): return it["text"])
 	_check(Settings.data["res"] == (before_res + 1) % Settings.RESOLUTIONS.size() and set_items == [Loc.t("s_graphics"), Loc.t("s_sound"), Loc.t("s_gameplay"), Loc.t("m_back")]
-		and g._menu_page("graphics")["items"].size() == 7 and g._menu_page("graphics_adv")["items"].size() == 21 and g._menu_page("sound")["items"].size() == 4 and g._menu_page("gameplay")["items"].size() == 6,
-		"settings in three: Gráficos (resolution, display... occlusion), Sonido (three volumes), Gameplay (language, field of view, the camera's shake, controls)")
+		and g._menu_page("graphics")["items"].size() == 7 and g._menu_page("graphics_adv")["items"].size() == 21 and g._menu_page("sound")["items"].size() == 4 and g._menu_page("gameplay")["items"].size() == 7,
+		"settings in three: Gráficos (resolution, display... occlusion), Sonido (three volumes), Gameplay (language, field of view, the camera's shake, autosave, controls)")
 	Settings.data["res"] = before_res
 	await _frames(5)
 	await _shot("0_menu_settings")
@@ -49042,6 +49628,10 @@ func _plataforma_checks() -> void:
 		g.player.p = n.p + Vector2(sin(n.h), cos(n.h)) * 1.4
 		g.player.sync()
 		await _frames(6)
+		for w in range(30):                          # (a hidden neighbour is looked at one tick in 16: game.gd lean_tick, 11 Dec 2026)
+			if n.visible:
+				break
+			await _frames(1)
 		marked = marked and n in P.givers(true)
 		var pc0: int = g.pc
 		g.talk_to(n)
@@ -50312,6 +50902,89 @@ func _drawn_top(roots: Array, p: Vector2, under: float):
 		if best == null or wy > best:
 			best = wy
 	return best
+
+## Autosave (game.gd _autosave_tick): two of the game's hours gone by, the slot is written at a calm moment; not with the
+## setting off, not in a scene until it is over, never in the co-op; the setting on the Juego page; its mark in the corner
+func _autoguardado_checks() -> void:
+	var was_on: bool = bool(Settings.data.get("autoguardado", true))
+	var was_phase: String = g.phase
+	if g.phase != "play" and g.phase != "free":
+		g.phase = "play"
+	g.autosave_test = true
+	var path: String = g._slot_path(g.slot)
+	var cross := func(at: float) -> void:            # (just before a two-hour mark, then over it)
+		g.set_time(at)
+		g._advance_clock(0.1)
+		g._advance_clock(0.3 * g.DAY_SECONDS / 24.0)
+	# on, by default
+	var blank = load("res://scripts/settings.gd").new()
+	var fresh_default: bool = bool(blank.data.get("autoguardado", false))
+	blank.free()
+	Settings.data["autoguardado"] = true
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var n0: int = g.autosaves
+	cross.call(9.85)
+	await _frames(6)
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var saved_on: bool = g.autosaves == n0 + 1 and d is Dictionary and absf(float(d.get("clock", -1.0)) - g.clock) < 0.2
+	var calm_ok: bool = g.autosave_calm()
+	# no second save within the same two hours
+	g._advance_clock(0.5 * g.DAY_SECONDS / 24.0)
+	await _frames(6)
+	var once: bool = g.autosaves == n0 + 1
+	# off
+	Settings.data["autoguardado"] = false
+	cross.call(13.85)
+	await _frames(6)
+	var off_ok: bool = g.autosaves == n0 + 1 and not g._auto_due
+	# in a scene: waits, then saves when it is over
+	Settings.data["autoguardado"] = true
+	g.cine_lock = true
+	cross.call(15.85)
+	await _frames(6)
+	var waited: bool = g.autosaves == n0 + 1 and g._auto_due
+	g.cine_lock = false
+	await _frames(6)
+	var after_scene: bool = g.autosaves == n0 + 2 and not g._auto_due
+	# the co-op: never
+	g.coop = true
+	cross.call(17.85)
+	await _frames(6)
+	var coop_ok: bool = g.autosaves == n0 + 2 and not g._auto_due
+	g.coop = false
+	# the setting on the Juego page, and its switch
+	var page: Array = g._menu_page("gameplay")["items"]
+	var row: Dictionary = {}
+	for it in page:
+		if it["text"] == Loc.t("s_autoguardado"):
+			row = it
+	var switched := false
+	if not row.is_empty():
+		row["right"].call()
+		switched = not bool(Settings.data["autoguardado"])
+		row["right"].call()
+		switched = switched and bool(Settings.data["autoguardado"])
+	_check(fresh_default and saved_on and calm_ok and once, "autosave on by default: two of the game's hours gone by, the slot written at the hour it is (%s, %s, calm %s, once %s)" % [fresh_default, saved_on, calm_ok, once])
+	_check(off_ok and waited and after_scene and coop_ok, "autosave: not with the setting off (%s); in a scene it waits (%s) and saves when it is over (%s); never in the co-op (%s)" % [off_ok, waited, after_scene, coop_ok])
+	_check(switched and Loc.t("s_autoguardado") != "s_autoguardado" and Loc.t("t_autosaved") != "t_autosaved", "Ajustes > Juego has «%s», and it turns off and on" % Loc.t("s_autoguardado"))
+	g.hud.saved_mark(Loc.t("t_autosaved"))
+	await _frames(20)
+	var lab: Label = g.hud.save_label
+	var r: Rect2 = lab.get_global_rect()
+	var vp: Vector2 = lab.get_viewport_rect().size
+	var touch_was: bool = Touch.on
+	Touch.on = true
+	g.hud.saved_mark(Loc.t("t_autosaved"))
+	var r_phone: Rect2 = lab.get_global_rect()
+	Touch.on = touch_was
+	_check(lab.modulate.a > 0.5 and lab.text == Loc.t("t_autosaved") and r.end.x <= vp.x + 1.0 and r.position.y >= 0.0 and r.end.y < vp.y * 0.15 and r_phone.position.y >= 84.0,
+		"the autosave's mark shows in the top right corner (%s in %s), on a phone under the round buttons (%s)" % [r, vp, r_phone])
+	if shots:
+		await _shot("autoguardado_marca")
+	Settings.data["autoguardado"] = was_on
+	g.autosave_test = false
+	g.phase = was_phase
 
 ## the cemetery's zone (the user, 9 Dec 2026: «Los pies clippean tanto el asfalto de la carretera como el suelo del
 ## recinto en el mapa del cementerio»): the shoes' soles against what is drawn under them, on the road and inside

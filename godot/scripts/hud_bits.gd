@@ -476,6 +476,7 @@ void fragment() {
 	var _mat: ShaderMaterial
 	var _cracks: Control
 	var _level := -1
+	static var FX_ALWAYS: bool = OS.get_cmdline_user_args().has("--fx-siempre")
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -496,6 +497,9 @@ void fragment() {
 		_mat.set_shader_parameter("speed", speed)
 		_mat.set_shader_parameter("boost", boost)
 		_mat.set_shader_parameter("hurt", hurt)
+		# (nothing to show: not drawn at all -- with everything at 0 its shader still ran over every pixel of the
+		# screen, at the screen's own resolution, every frame; Optimización, 10 Dec 2026. `--fx-siempre`: as before)
+		visible = FX_ALWAYS or speed > 0.0 or boost > 0.0 or hurt > 0.0
 		var level := int(ceil(hurt * 3.0))
 		if level != _level:
 			_level = level

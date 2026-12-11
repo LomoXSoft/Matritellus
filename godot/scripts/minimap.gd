@@ -232,6 +232,78 @@ func _draw_town() -> void:
 		if (ex[2] as PackedVector2Array).size() > 1:
 			_town.draw_multiline(ex[2], cols[ek] if ek < 3 else blk_line, maxf(2.0 if ek == 0 else 1.0, float(ex[1]) * 2.0 * k * 0.8) / k)
 
+## The round corner map's streets, blocks and zone lines, drawn on a layer of their own round a spot (_near_c) and only
+## moved and turned after that, drawn again once you are NEAR_SLACK m from that spot or its scale changes (Optimización,
+## 10 Dec 2026: drawn anew each frame, this map cost 0.7 ms a frame on a PC, several on a phone). `--minimapa-viejo`:
+## every frame, as before.
+const RAMP_COL := Color("f28c1e")
+static var NEAR_LAYER: bool = not OS.get_cmdline_user_args().has("--minimapa-viejo")
+const NEAR_SLACK := 45.0
+var _near: Node2D = null
+var _near_c := Vector2.ZERO
+var _near_k := 0.0
+var _near_r := 0.0
+var _near_extras = null
+var near_draws := 0                      # how many times it has been drawn (selftest)
+var near_draw_us := 0                    # how long its last drawing took
+
+func _near_update(c: Vector2, k: float, sz: Vector2) -> void:
+	if _near == null:
+		_near = Node2D.new()
+		_near.name = "Cerca"
+		_near.show_behind_parent = true          # (under the route, the marks, the arrow and the heat ring)
+		_near.draw.connect(_draw_near)
+		add_child(_near)
+	if _near_k <= 0.0 or absf(k / _near_k - 1.0) > 0.03 or c.distance_to(_near_c) > NEAR_SLACK or not is_same(extras, _near_extras) or _near_r != radius:
+		_near_k = k
+		_near_c = c
+		_near_r = radius
+		_near_extras = extras
+		_near.queue_redraw()
+	_near.transform = Transform2D(spin - PI, sz / 2.0) * Transform2D(0.0, (_near_c - c) * k) * Transform2D(0.0, Vector2.ONE * (k / _near_k), 0.0, Vector2.ZERO)
+
+func _draw_near() -> void:
+	var t_us := Time.get_ticks_usec()
+	near_draws += 1
+	var k := _near_k
+	var c := _near_c
+	var far := _near_r + 60.0 + NEAR_SLACK
+	var reach := far * far
+	var big := far * k * 1.5
+	_near.draw_rect(Rect2(-big, -big, big * 2.0, big * 2.0), Color("e9d9a6"))
+	var cols := [Color("fffdf6"), Color("cdb07a"), Color("f3ead2")]
+	var blk_line := Color("b79c6e")
+	var here := _cell(c)
+	var span := int(ceil(far / CELL))
+	for cx in range(here.x - span, here.x + span + 1):
+		for cy in range(here.y - span, here.y + span + 1):
+			for ring in _ring_cells.get(Vector2i(cx, cy), []):
+				if ring[0].distance_squared_to(c) > reach:
+					continue
+				var pts := PackedVector2Array()
+				for q in ring:
+					pts.append((q - c) * k)
+				pts.append(pts[0])
+				_near.draw_polyline(pts, blk_line, 1.0)
+	for pass_i in [1, 2, 0]:
+		var cells: Dictionary = _seg_cells[pass_i]
+		for cx in range(here.x - span, here.x + span + 1):
+			for cy in range(here.y - span, here.y + span + 1):
+				for s in cells.get(Vector2i(cx, cy), []):
+					if s.a.distance_squared_to(c) > reach:
+						continue
+					_near.draw_line((s.a - c) * k, (s.b - c) * k, cols[pass_i], maxf(2.0 if pass_i == 0 else 1.0, s.hw * 2.0 * k * 0.8))
+	for zx in extras:
+		var zpts: PackedVector2Array = zx[1]
+		var zkind: int = zx[0]
+		var zcol: Color = cols[zkind] if zkind < 3 else blk_line
+		var zwide: float = maxf(2.0 if zkind == 0 else 1.0, float(zx[2]) * 2.0 * k * 0.8)
+		for zi in range(zpts.size() - 1):
+			if zpts[zi].distance_squared_to(c) > reach:
+				continue
+			_near.draw_line((zpts[zi] - c) * k, (zpts[zi + 1] - c) * k, zcol, zwide)
+	near_draw_us = Time.get_ticks_usec() - t_us
+
 func _draw() -> void:
 	var t_us := Time.get_ticks_usec()
 	var sz := size
@@ -245,7 +317,10 @@ func _draw() -> void:
 		c = center
 	var half := sz / 2.0
 	var mid := half                               # (the middle of the control, whatever the turning does to `half`)
-	if _town == null:
+	var near_ok: bool = NEAR_LAYER and round and not full and not dark_gps
+	if _near != null and _near.visible != near_ok:
+		_near.visible = near_ok
+	if _town == null and not near_ok:
 		draw_rect(Rect2(Vector2.ZERO, sz), Color("11161f") if dark_gps else Color("e9d9a6"))
 	if round and not full:                        # from here on everything is drawn from the middle, turned
 		draw_set_transform(half, spin - PI, Vector2.ONE)
@@ -262,6 +337,8 @@ func _draw() -> void:
 			_town.queue_redraw()
 		_town.position = half - c * k
 		_town.scale = Vector2(k, k)
+	elif near_ok:                                 # (the streets near: a layer of their own, only moved and turned; _near_update)
+		_near_update(c, k, sz)
 	else:
 		var here := _cell(c)
 		var span := int(ceil((radius + 60.0) / CELL))
@@ -285,7 +362,7 @@ func _draw() -> void:
 						if s.a.distance_squared_to(c) > reach:
 							continue
 						draw_line((s.a - c) * k + half, (s.b - c) * k + half, cols[pass_i], maxf((2.6 if dark_gps else 2.0) if pass_i == 0 else 1.0, s.hw * 2.0 * k * 0.8))
-	for zx in (extras if not full else []):        # (off the town's plan: the zones' roads and outlines, zonas.gd _plan)
+	for zx in (extras if not full and not near_ok else []):        # (off the town's plan: the zones' roads and outlines, zonas.gd _plan)
 		var zpts: PackedVector2Array = zx[1]
 		var zkind: int = zx[0]
 		var zcol: Color = cols[zkind] if zkind < 3 else blk_line
@@ -316,10 +393,16 @@ func _draw() -> void:
 			continue
 		draw_rect(Rect2((q - c) * k + half - Vector2(2, 2), Vector2(4, 4)), Color("7b5ea7"))
 	for q in (repairs if not bare else []):           # talleres / gasolineras
+		if not full and q.distance_squared_to(c) > reach:
+			continue                             # (off the corner map: it is not drawn at all)
 		draw_rect(Rect2((q - c) * k + half - Vector2(4, 4), Vector2(8, 8)), Color("21b6d7"))
 	for q in (ramps if not full else []):
+		if not full and q.distance_squared_to(c) > reach:
+			continue
 		var rp: Vector2 = (q - c) * k + half
-		draw_colored_polygon(PackedVector2Array([rp + Vector2(0, -5), rp + Vector2(5, 4), rp + Vector2(-5, 4)]), Color("f28c1e"))
+		# (a plain triangle: draw_primitive, not draw_colored_polygon, which works out a new polygon for the card each
+		# frame -- the 19 ramps cost 0.15 ms of a PC's frame that way; Optimización, 10 Dec 2026)
+		draw_primitive(PackedVector2Array([rp + Vector2(0, -5), rp + Vector2(5, 4), rp + Vector2(-5, 4)]), PackedColorArray([RAMP_COL, RAMP_COL, RAMP_COL]), PackedVector2Array())
 	for q in (spray if not bare else []):             # a wall La Chiki thinks she saw: a spray-paint blot
 		var rel: Vector2 = (q - c) * k
 		if not full and rel.length() > sz.x / 2.0 - 10.0:

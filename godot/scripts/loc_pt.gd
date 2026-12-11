@@ -2758,6 +2758,8 @@ const PT := {
 	"bus_sin_taquinoche": "%d € e não os tens? Nem para um bilhete, pá. A pé, que te faz bem.",
 	"taquinoche_mercao": [["Mercado? A estas horas eu devia estar na cama, que saio do turno da noite. Mas olha, aqui, a comprar farturas como uma velha.", "O turno da noite é uma merda, miúda. As minhas amigas na farra e eu a vender bilhetes pró cemitério. Pró cemitério."]],
 	"s_temblor": "Tremor da câmara",
+	"s_autoguardado": "Gravação automática",
+	"t_autosaved": "Guardado",
 	"cam_aguantar": "%s Suster a respiração",
 	"tch_aguantar": "Suster",
 	"murmullo_juani": "{Aquele|Aquela} é {o|a} que anda com a Juani à caça de fantasmas no cemitério.",

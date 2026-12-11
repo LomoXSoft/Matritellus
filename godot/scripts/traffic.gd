@@ -430,7 +430,7 @@ func _gather(pp: Vector2) -> void:
 			if multi:                            # (or near another player: still one pass)
 				d2 = minf(d2, game.others_d2(n.p))
 			if d2 < reach2:
-				_obs.append([n.p, 0.6, Vector2.ZERO, PERSON, null])
+				_obs.append([n.p, 0.6, Vector2.ZERO, PERSON, null, n])      # (the neighbour last: game.can_run_over)
 
 func _index() -> void:
 	_cells.clear()
@@ -461,6 +461,16 @@ func _around(p: Vector2) -> Array:
 ## beat they drive like everybody else.
 func on_duty(e: Dictionary) -> bool:
 	return (e.has("job") and not e.get("towing", false)) or e.get("duty", false)
+
+const FED_UP := 6.0              # seconds a car waits for somebody stood in its way before it loses patience
+const BARGE := 7.0               # and then it goes at them at this, m/s (game._duty_hits sends them flying past 4.5)
+
+## somebody stood in the road a car that has lost its patience simply goes at (game.can_run_over: not while you are
+## talking, in a scene, a menu...; nor a neighbour busy with something): the rest it drives round, or turns back
+func _runs_over(o: Array) -> bool:
+	if o[3] != PERSON:
+		return false
+	return game.can_run_over(o[4] if o[4] != null else (o[5] if o.size() > 5 else null))
 
 func _standing(o: Array) -> bool:
 	return o[3] == FIXED or (o[3] == VEHICLE and (o[2] as Vector2).length() < 0.8)
@@ -584,6 +594,11 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var side := Vector2(-f.y, f.x)
 		var speed: float = c.forward_speed()
 		var duty := on_duty(e)
+		# somebody stood in the roadway who has not shifted in FED_UP seconds: the car goes, and over them it goes (the
+		# user, 10 Dec 2026: «si tanto el vecino como el jugador no se mueve en 6 segundos, yo lo haría atropellar, más
+		# gracioso»), or if it may not (you talking, a neighbour busy...) it drives round them as round a parked car
+		# (the full self-test, 10 Dec 2026: a car stood 53 s behind somebody idling in the Calle Mariano Haro)
+		var fed_up: bool = float(e.get("fed_up", 0.0)) > FED_UP
 
 		# --- the road ahead, in the street's own terms: what is standing in my lane, and is anything coming? ---
 		var standing: Array = []                       # [along the street from me, across the street, radius]
@@ -602,7 +617,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 				continue
 			if o[3] == VEHICLE and (o[2] as Vector2).dot(u) < -1.0 and sa > 2.0 and q < lane + half:
 				oncoming = true
-			if sa > 20.0 or not _standing(o):
+			if sa > 20.0 or not (_standing(o) or (fed_up and o[3] == PERSON and absf(q) <= hw - 0.5 and not _runs_over(o))):
 				continue
 			standing.append([sa, q, o[1]])
 			if q + o[1] > lane - half - 0.35 and q - o[1] < lane + half + 0.35:
@@ -706,19 +721,26 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 					e["idle"] = 0.0
 					c.drive(0.0, steer, true, true, dt)
 					continue
+		if fed_up and cp.distance_to(e.get("fed_at", cp)) > 12.0:      # (got by them: the next one is waited for again)
+			e["fed_up"] = 0.0
+			e["barge"] = false
 		if not near.is_empty():
-			if near[3] == PERSON:
+			var shy: bool = near[3] == PERSON and fed_up      # (the one who will not shift)
+			if shy and _runs_over(near):
+				e["barge"] = true                              # (game._duty_hits does the rest)
+				want = BARGE
+			elif near[3] == PERSON and not shy:
 				stop = true
 				honk = true
-			elif _standing(near):
+			elif _standing(near) or shy:
 				if near_d < 0.9 and not jam and not hold:          # nose up against it: back off and come at it again
 					e["rev"] = 2.3
 					e["rs"] = -signf(diff) if absf(diff) > 0.08 else (1.0 if e["lat"] > lane else -1.0)
 					e["tries"] = int(e.get("tries", 0)) + 1
 					continue
 				stop = (jam or hold) and near_d < 4.5
-				honk = stop and near[4] != null and near[4] == game.in_car
-				want = minf(want, 2.0 + near_d * 0.55)             # creep, and steer round it
+				honk = shy or (stop and near[4] != null and near[4] == game.in_car)
+				want = minf(want, (0.7 + near_d * 0.3) if shy else (2.0 + near_d * 0.55))      # creep, and steer round it
 			else:
 				var their: float = (near[2] as Vector2).dot(f)
 				if their < -0.5:
@@ -729,6 +751,10 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		if stop:
 			e["dbg"] = [near[3], near_d, near[0]]        # (what it is waiting for: the self-test reports it if the wait goes wrong)
 			e["wait"] += dt
+			if near[3] == PERSON:
+				if float(e.get("fed_up", 0.0)) == 0.0:
+					e["fed_at"] = cp
+				e["fed_up"] = float(e.get("fed_up", 0.0)) + dt
 			if near[3] == VEHICLE and e["wait"] > 3.0 and (on_duty(e) or not (e.get("route", []) as Array).is_empty()):
 				_clear_parked(near[4])
 			e["honk"] -= dt

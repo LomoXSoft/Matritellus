@@ -2758,6 +2758,8 @@ const IT := {
 	"bus_sin_taquinoche": "%d € e nun ce l'hai? Manco pe' 'n biglietto, bello. A piedi, che te fa bene.",
 	"taquinoche_mercao": [["Mercato? A quest'ora dovrei sta' a letto, che esco dar turno de notte. E invece guarda, qua, a comprà li churros come 'na vecchia.", "Er turno de notte fa schifo, a bella. Le mie amiche a fa' festa e io a venne biglietti pe' 'r cimitero. Pe' 'r cimitero."]],
 	"s_temblor": "Tremolio della videocamera",
+	"s_autoguardado": "Salvataggio automatico",
+	"t_autosaved": "Salvato",
 	"cam_aguantar": "%s Trattieni il respiro",
 	"tch_aguantar": "Trattieni",
 	"murmullo_juani": "Guarda {quello|quella}: va a caccia de fantasmi co' la Juani ar cimitero.",

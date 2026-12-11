@@ -568,12 +568,72 @@ var probe_far_still := false    # (--perfil --motor: the far neighbours' steps w
 ## (the optimisation pass of 3 Dec 2026) a neighbour far off or hidden is looked at only on the ticks it would be moved
 ## on anyway (one in four), not every tick to find out it is still far; false: as before, for the self-test to compare
 var lean_npcs := true
+## (Optimización, 11 Dec 2026, step 4) the tick's own savings: the player's push against the neighbours only for those
+## near (_push_near); false, or --tick-entero: as before
+var lean_tick := not OS.get_cmdline_user_args().has("--tick-entero")
+var lean_push := lean_tick and not OS.get_cmdline_user_args().has("--tick-sin-push")         # (each on its own, for the self-test)
+var lean_flores := lean_tick and not OS.get_cmdline_user_args().has("--tick-sin-flores")
+var lean_vueltas := lean_tick and not OS.get_cmdline_user_args().has("--tick-sin-vueltas")
+var lean_perros := lean_tick and not OS.get_cmdline_user_args().has("--tick-sin-perros")
+var lean_pickups := lean_tick and not OS.get_cmdline_user_args().has("--tick-sin-pickups")
+var _push_near: Array = []
+var _push_t := 0
+var _flower_near: Array = []
+var _npc_every := PackedInt32Array()     # (lean_tick) the neighbours moved every tick, by their number in npcs
+var _npc_quarter: Array = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]     # the far ones, by number % 4
+var _npc_lists_t := 0
+var _npc_hid16: Array = []               # (lean_vueltas) the hidden far ones, by number % 16: looked at one tick in 16
+var _npc_lists_n := -1
+func _npc_lists() -> void:
+	_npc_lists_t = 8
+	_npc_lists_n = npcs.size()
+	var every := PackedInt32Array()
+	var q0 := PackedInt32Array()                 # (packed arrays are values: filled here, then put in the list)
+	var q1 := PackedInt32Array()
+	var q2 := PackedInt32Array()
+	var q3 := PackedInt32Array()
+	var hid: Array = []                          # (the hidden ones, by number % 16: they only stand there; see _update_npcs)
+	for h in range(16):
+		hid.append([])
+	for i in range(npcs.size()):
+		var n: NpcS = npcs[i]
+		if n.away:
+			continue
+		if not n.far_skip:
+			every.append(i)
+		elif not n.visible:
+			(hid[i % 16] as Array).append(i)
+		elif i % 4 == 0:
+			q0.append(i)
+		elif i % 4 == 1:
+			q1.append(i)
+		elif i % 4 == 2:
+			q2.append(i)
+		else:
+			q3.append(i)
+	_npc_every = every
+	_npc_quarter = [q0, q1, q2, q3]
+	_npc_hid16.clear()
+	for h in range(16):
+		_npc_hid16.append(PackedInt32Array(hid[h]))
+var _flower_t := 0
+var _flower_n := -1
 ## (the same pass) a neighbour's pieces merged into a mesh or two for each part that moves (chara.gd _merge_pieces);
 ## false: in pieces, as before, for the self-test to compare
 var merge_npcs := true
 var prof = null                 # for hunting hitches (selftest --tirones): {part: the most milliseconds it took in one tick since last asked}
 var prof_sum = null             # for the meter (medidor.gd): {part: all its milliseconds since last asked}
 var _prof_t := 0
+var prof_sub = null             # (Optimización, 11 Dec 2026, step 4: the self-test's --tick-partes) {piece: its microseconds}
+var _sub_t := 0
+## (profiling) the time since the last _sub goes down against `piece`, inside a part of the tick ("" only starts the count)
+func _sub(piece: String) -> void:
+	if prof_sub == null:
+		return
+	var now := Time.get_ticks_usec()
+	if piece != "":
+		prof_sub[piece] = int(prof_sub.get(piece, 0)) + now - _sub_t
+	_sub_t = now
 
 ## (profiling) the time since the last mark goes down against `part`
 func _mark(part: String) -> void:
@@ -867,6 +927,9 @@ func _settle_pipelines(say: Callable) -> void:
 	if OS.get_cmdline_user_args().has("--timing"):
 		print("boot: pipelines     %5d ms (%d made by then)" % [Time.get_ticks_msec() - t0, last])
 
+var luces_corte: Node = null
+var siluetas: Node = null
+
 ## The graphics options (settings.gd), put into effect: called when the game is up and each time one of them changes.
 func apply_graphics() -> void:
 	if not _booted and not _warming:
@@ -876,6 +939,9 @@ func apply_graphics() -> void:
 		medidor = preload("res://scripts/medidor.gd").new()
 		medidor.G = self
 		add_child(medidor)
+	if luces_corte == null:                      # (the places' lights cut off beyond a distance from the camera: luces_corte.gd)
+		luces_corte = preload("res://scripts/luces_corte.gd").new()
+		add_child(luces_corte)
 	var few: bool = int(d.get("gente", 1)) == 0  # (Muy baja: the neighbours a long way off hidden and moved in jumps sooner)
 	npc_hide_d2 = (120.0 if few else 185.0) ** 2
 	npc_far_d2 = (35.0 if few else 55.0) ** 2
@@ -921,8 +987,14 @@ func apply_graphics() -> void:
 	var draw: float = Settings.DRAW[int(d["draw"])]
 	var near_only: bool = draw > 0.0 and draw < 1.0
 	cam.far = 900.0 if near_only else 1600.0
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL           # (put back after the Lite's depth fog)
 	env.fog_density = 0.0009 if near_only else 0.0003          # (the haze hides where the town stops being drawn)
 	env.fog_sky_affect = 0.12
+	var techo: bool = draw > 0.0 and draw <= 1.0 and OS.has_feature("mobile")
+	if OS.get_cmdline_user_args().has("--techo-300"):           # (the same on a PC, for pictures)
+		techo = true
+	if OS.get_cmdline_user_args().has("--techo-900"):
+		techo = false
 	if sierras != null:
 		sierras.visible = not bool(d.get("silent", false))
 	if bool(d.get("silent", false)):         # "Modo Silent Hill" (the user, 15 November 2026): for the humblest machines,
@@ -940,6 +1012,19 @@ func apply_graphics() -> void:
 		env.fog_sky_affect = 1.0
 		if sierras != null:
 			sierras.visible = false
+	elif techo:                                  # a phone's Baja and Media (the user, 11 Dec 2026, "300 m"): the town drawn
+		cam.far = 300.0                          # to 300 m, a fog from 160 m that is whole at 290 (the hills stay, behind it
+		env.fog_mode = Environment.FOG_MODE_DEPTH    # all): driving 27 -> 37 fps at Baja, 19 -> 31 at Media (RMX5051)
+		env.fog_depth_begin = 160.0
+		env.fog_depth_end = 290.0
+		env.fog_depth_curve = 1.0
+		env.fog_density = 1.0
+		env.fog_sky_affect = 0.5
+	if techo or siluetas != null:                # (the water tower and the bull still seen from afar under it: siluetas.gd)
+		if siluetas == null:
+			siluetas = preload("res://scripts/siluetas.gd").new()
+			add_child(siluetas)
+		siluetas.set_on(self, techo and not Settings.lean() and not bool(d.get("silent", false)))
 	var fx: float = [0.0, 0.4, 1.0][int(d["fx"])]
 	var near_k: float = Parts.LOD_NEAR if bool(d["lod"]) else 1.0
 	if draw != Parts.draw or fx != Parts.fx or near_k != Parts.detail:
@@ -976,7 +1061,7 @@ func apply_graphics() -> void:
 		if OS.has_feature("mobile"):
 			lv = mini(lv, 1)
 		luz_fx.fog_base = env.fog_density
-		luz_fx.silent = bool(d.get("silent", false)) or Settings.lean()      # (Lite: its depth fog kept as it is, as the Silent Hill's)
+		luz_fx.silent = bool(d.get("silent", false)) or Settings.lean() or (techo and not bool(d.get("silent", false)))      # (Lite: its depth fog kept as it is, as the Silent Hill's)
 		luz_fx._was_on = true                     # (the fog and the glow set afresh either way)
 		luz_fx.set_level(lv)
 		_apply_sky()
@@ -1367,6 +1452,7 @@ func apply_moment(m: String, _instant := true) -> void:
 ## put the clock at this hour and light the town accordingly
 func set_time(hours: float) -> void:
 	clock = fposmod(hours, 24.0)
+	_auto_mark = -1                              # (a jump in time, a load or a sleep: the two hours count from here)
 	_apply_sky()
 
 static func moment_of(h: float) -> String:
@@ -1487,6 +1573,12 @@ func _advance_clock(dt: float) -> void:
 		day_n += 1
 		if kebab != null:
 			kebab.seat_day(day_n)             # (another table has people at it today)
+	var two_h: int = (day_n * 24 + floori(clock)) / AUTOSAVE_HOURS
+	if _auto_mark < 0:
+		_auto_mark = two_h
+	elif two_h != _auto_mark:
+		_auto_mark = two_h
+		_auto_due = true
 	_sky_t -= dt
 	if _sky_t <= 0.0:
 		_sky_t = 0.25
@@ -1617,6 +1709,8 @@ const NEIGHBOUR_MIX := [0, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 5,
 ## the street. They cut the corner 4-5 m short of each junction, which is where the zebra crossings are painted,
 ## and now and then they simply cross over.
 func _walker_plan(n) -> void:
+	if prof_sub != null:
+		prof_sub["#walker_plan"] = int(prof_sub.get("#walker_plan", 0)) + 1
 	var a: int = n.wb if n.wb >= 0 else MapData.nearest_node(n.p)
 	var opts := MapData.neighbours(a)
 	if not n.beat.is_empty():                    # one who keeps to a street: on along it, and back at its ends
@@ -2975,6 +3069,8 @@ func _menu_page(id: String) -> Dictionary:
 				"left": Settings.nudge.bind("fov", -5, Settings.FOV[0], Settings.FOV[1]), "right": Settings.nudge.bind("fov", 5, Settings.FOV[0], Settings.FOV[1])})
 			items.append({"text": Loc.t("s_temblor"), "value": Loc.t("s_yes") if d.get("temblor", true) else Loc.t("s_no"),
 				"left": Settings.toggle.bind("temblor"), "right": Settings.toggle.bind("temblor")})      # (the video camera's hand: camara.gd)
+			items.append({"text": Loc.t("s_autoguardado"), "value": Loc.t("s_yes") if d.get("autoguardado", true) else Loc.t("s_no"),
+				"left": Settings.toggle.bind("autoguardado"), "right": Settings.toggle.bind("autoguardado")})      # (every two of the game's hours: _autosave_tick)
 			items.append({"text": Loc.t("s_controls"), "do": _goto.bind("controls")})
 			items.append({"text": Loc.t("s_dev"), "value": Loc.t("s_yes") if d.get("dev", false) else Loc.t("s_no"),
 				"left": Settings.toggle.bind("dev"), "right": Settings.toggle.bind("dev")})
@@ -4496,6 +4592,34 @@ func report_bug() -> void:
 func _stuck() -> void:
 	_close_pause()
 	rescate.start()
+
+## Autosave (the user, 10 Dec 2026: «auto guardado cada hora in-game que venga activado por defecto y se pueda desactivar
+## en las opciones», then «mejor cada 2 horas in-game. Para no estar guardando todo el rato»): every two of the game's
+## hours (four minutes), into the game's own slot as the pause's «Guardar» does, at a calm moment: not in a talk, a scene,
+## a call, a menu, a timed run, the rescue or a faint; if it falls in one, as soon as it is over. Never in the co-op.
+## Ajustes > Juego > Autoguardado (on unless turned off). The self-tests leave it alone unless they ask (autosave_test).
+const AUTOSAVE_HOURS := 2
+var _auto_mark := -1                 # which two hours of the game it was at the last look (-1: count from now)
+var _auto_due := false               # two hours have gone by: save at the next calm moment
+var autosaves := 0                   # how many it has made (the self-test)
+var autosave_test := false
+func autosave_calm() -> bool:
+	return (phase == "play" or phase == "free") and dlg == null and not menu.visible and not cine_lock and _ask == null \
+		and phone_call == null and comida.faint == null and not motin.busy() and not (juani != null and juani.hunting()) \
+		and not (rescate != null and rescate.on) and _standby_calm()
+
+func _autosave_tick() -> void:
+	if not _auto_due:
+		return
+	if not bool(Settings.data.get("autoguardado", true)) or coop or (Settings.testing and not autosave_test):
+		_auto_due = false
+		return
+	if not autosave_calm():
+		return
+	_auto_due = false
+	_save(save_si)
+	autosaves += 1
+	hud.saved_mark(Loc.t("t_autosaved"))
 
 func _pause_save() -> void:
 	_save(save_si)
@@ -7967,16 +8091,57 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 	if perros != null:
 		perros.check_car(c, true)
 
+## A car of the town's traffic that has waited traffic.FED_UP s for somebody stood in its way goes, and whoever is
+## still there is run over (the user, 10 Dec 2026: «si tanto el vecino como el jugador no se mueve en 6 segundos, yo lo
+## haría atropellar, más gracioso»). Not your doing, nor the neighbour's grudge. Never while you are busy: talking, in a
+## scene, a menu, on the phone, asked something, indoors; nor a neighbour busy with something or talking to you (those
+## it drives round).
+func can_run_over(n) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	if n == player:
+		return in_car == null and (phase == "play" or phase == "free") and dlg == null and talk_npc == null and not menu.visible 			and not cine_lock and _ask == null and phone_call == null and not indoors and not player.is_knocked() and player.knock_cool <= 0.0
+	if n in npcs:
+		return not n.away and n.visible and not (n.state in ["fly", "down", "busy", "kebab"]) and n != talk_npc and n != _talk_with and not cine_lock
+	return coop and coop_mgr != null and bool(coop_mgr.cfg.get("friendly_fire", true))      # (players 2..4 on the split screen)
+var run_over := 0                                # how many times you have been run over so (for the tests)
+
 ## Vehicles on a job (the tow truck called out, Los Pitufos and the Tricornios after you, one day the ambulance) stop
 ## for nobody: whoever is in the road goes flying, or is shoved aside if it is going slowly. Not your doing: no heat,
 ## no grudge (the user's idea, 13 November 2026). The neighbour has a word to say about it all the same.
 var duty_flung := 0                              # how many they have sent flying (for the tests)
 
+## you, or players 2..4, in front of a car that has run out of patience: down you go (as in the split screen's hits)
+func _barge_hits(c) -> void:
+	if c == null or not is_instance_valid(c):
+		return
+	var v: float = c.vel.length()
+	if v < 1.0:
+		return
+	if coop_local != null and coop_local.active:
+		coop_local.check_car_hits(c, v, 0)
+		return
+	if not can_run_over(player):
+		return
+	for o in [c.off, -c.off]:
+		var pv: Vector2 = player.p - (c.p + Vector2(sin(c.h), cos(c.h)) * o)
+		if pv.length_squared() <= (c.r + 0.5) * (c.r + 0.5):
+			if v > 3.0:
+				_coop_knocked(c.vel * 0.9 + pv, 5.0 + v * 0.35, randf_range(6.0, 14.0) * (1.0 if randf() < 0.5 else -1.0), "car")
+				run_over += 1
+			elif pv.length_squared() > 0.0001:
+				player.p = c.p + Vector2(sin(c.h), cos(c.h)) * o + pv.normalized() * (c.r + 0.55)
+			return
+
 func _duty_hits() -> void:
 	var duty: Array = []
+	var barging: Array = []
 	for e in traffic.list:
-		if traffic.on_duty(e):
+		if traffic.on_duty(e) or e.get("barge", false):      # (or out of patience: can_run_over)
 			duty.append(e["car"])
+		if e.get("barge", false) and not traffic.on_duty(e):
+			barging.append(e["car"])
+			_barge_hits(e["car"])
 	if police.chasing:
 		for e in police.cops:
 			duty.append(e["car"])
@@ -8003,7 +8168,7 @@ func _duty_hits() -> void:
 					if n.p.distance_squared_to(player.p) < 60.0 * 60.0:
 						Sfx.noise(0.15, -16.0)
 						Sfx.beep(500.0, 0.25, 2, -14.0, 500.0)
-					n.bark(Loc.speaker(Loc.t("ouch_duty").pick_random(), n.voice.ends_with("_f")), 3.5)
+					n.bark(_hit_line("car", n) if c in barging else Loc.speaker(Loc.t("ouch_duty").pick_random(), n.voice.ends_with("_f")), 3.5)      # (the tow truck's lines are about the tow truck)
 				else:
 					n.p = q + nv.normalized() * (c.r + 0.55)
 		if perros != null:
@@ -8911,8 +9076,10 @@ func _tick_game(delta: float) -> void:
 	if phase == "play" or phase == "free" or phase == "talking":
 		_advance_clock(dt)
 	_mark("food and clock")
+	_sub("")
 	world.coop.gate_open = coop or ((phase == "play" or phase == "talking" or phase == "failed") and steps[si].get("gate", false))
 	world.coop.tick(dt)
+	_sub("coop")
 	if phone_call != null and not phone_call["on"] and not frozen:      # how long they will put up with you not answering
 		if phone_call.has("left"):
 			phone_call["left"] -= dt
@@ -8931,6 +9098,7 @@ func _tick_game(delta: float) -> void:
 			for k in range(2):
 				get_tree().create_timer(k * 0.45).timeout.connect(Sfx.beep.bind(1250.0, 0.32, 1, -11.0))
 				get_tree().create_timer(k * 0.45 + 0.16).timeout.connect(Sfx.beep.bind(1050.0, 0.12, 1, -13.0))
+	_sub("phone")
 	var ix := 0.0 if frozen else Input.get_axis("left", "right")
 	var iy := 0.0 if frozen else Input.get_axis("back", "forward")
 	if in_car != null and not frozen:               # gamepad triggers accelerate and brake
@@ -8964,6 +9132,7 @@ func _tick_game(delta: float) -> void:
 	# --- player / car ---
 	var speed := 0.0
 	var ph := 0.0
+	_sub("input")
 	if in_car != null:
 		var c = in_car
 		if _nitro_latch and (c.burnt or c.nitro <= 0.0 or not c.spec.has("turbo")):
@@ -9065,8 +9234,14 @@ func _tick_game(delta: float) -> void:
 			player.h = float(sitting["h"])
 		if Input.is_action_pressed("handbrake") and not frozen:
 			player.hop_more(dt)                  # (held: the jump goes higher)
-		for n in npcs:
-			if n.away or n.state == "fly" or not sitting.is_empty():
+		if lean_push:                            # (only those within 12 m, listed every 8 ticks: all 309 every tick were a phone's 1 ms)
+			_push_t -= 1
+			if _push_t <= 0:
+				_push_t = 8
+				var at_p: Vector2 = player.p
+				_push_near = npcs.filter(func(o): return not o.away and o.p.distance_squared_to(at_p) < 144.0)
+		for n in (_push_near if lean_push else npcs):
+			if not is_instance_valid(n) or n.away or n.state == "fly" or not sitting.is_empty():      # (one on the list may have gone since)
 				continue
 			var dv2: Vector2 = player.p - n.p
 			var d3 := dv2.length()
@@ -9082,125 +9257,206 @@ func _tick_game(delta: float) -> void:
 		comida.pose(player)
 		motin.pose(player)
 		near_flower = -1                         # (a saffron flower underfoot: taken just by walking over it, the one thing that is)
-		for i in range(flowers.size()):
-			if not flowers[i].get("gone", false) and _flower_there(i) and flowers[i]["p"].distance_squared_to(player.p) < 1.6:
+		if lean_flores and (_flower_t <= 0 or _flower_n != flowers.size()):      # (those within 15 m, listed every 8 ticks)
+			_flower_t = 8
+			_flower_n = flowers.size()
+			_flower_near.clear()
+			for i in range(flowers.size()):
+				if flowers[i]["p"].distance_squared_to(player.p) < 225.0:
+					_flower_near.append(i)
+		_flower_t -= 1
+		for i in (_flower_near if lean_flores else range(flowers.size())):      # (the distance first: whether it is there, for every flower every tick, was dear)
+			if flowers[i]["p"].distance_squared_to(player.p) < 1.6 and not flowers[i].get("gone", false) and _flower_there(i):
 				near_flower = i
 				break
 		if near_flower >= 0 and (phase == "play" or phase == "free") and dlg == null and _ask == null:
 			_take_flower(near_flower)
 	# --- the doors into a place with a set of its own (the V.I.P., the Recress, the Papelería Rocas): a green arrow
 	# before each, and stepping on it takes you in, or back out (entradas.gd). (The V.I.P.'s door still swings open.)
+	_sub("player move")
 	_mark("player and car")
+	_sub("")
 	_door_cool -= dt
 	vip.tick(dt, in_car == null and not indoors and player.p.distance_to(vip.door_out) < 5.5)
+	_sub("vip")
 	entradas.tick(dt)
+	_sub("entradas")
 	zonas.tick(dt)
+	_sub("zonas")
 	_mark("doors and arrows")
+	_sub("")
 	var pp: Vector2 = player.p
 	var map_p: Vector2 = ((inside_of if inside_of != null else vip).out_spawn) if indoors else pp      # where you are as far as the map is concerned
 	_update_npcs(dt, pp)
+	if prof_sub != null:
+		_cat_to("")
+	_sub("_update_npcs")
 	_mark("neighbours")
+	_sub("")
 	if (phase == "play" or phase == "talking" or phase == "free") and not indoors:
 		var stopped: bool = recress.cine or mending != null or (frozen and not (cine_lock and dlg == null and not menu.visible))      # (in a scene the town goes on, except the Recress street scenes and inside a garage)
 		police.tick(dt, pp, in_car.vel if in_car != null else Vector2.ZERO, in_car, stopped, iy != 0.0)
+		_sub("police")
 		traffic.tick(dt, pp, stopped)
+		_sub("traffic")
 		_mark("traffic")
+		_sub("")
 		_mark("police")
+		_sub("")
 		tow.tick(dt, pp, stopped)
+		_sub("tow")
 		_duty_hits()
+		_sub("_duty_hits")
 		_weekly_call()
+		_sub("_weekly_call")
 		_mark("tow")
+		_sub("")
 	_garages_tick(dt, pp)
+	_sub("_garages_tick")
 	_protest_tick(dt, pp)
+	_sub("_protest_tick")
 	_recall_tick(dt)
+	_sub("_recall_tick")
 	llamadas.tick(dlg == null and not menu.visible and (not indoors or (casa != null and inside_of == casa)) and not cine_lock and (phase == "play" or phase == "free") and comida.faint == null and not motin.busy() and not (juani != null and juani.hunting()))      # (at home the phone rings too: you wake up in your room, and Tía Paca rings)
+	_sub("llamadas")
 	if cartas != null:
 		cartas.tick(dt)                          # (letters: the clerks' shifts, and the calls of the ones that have arrived)
+		_sub("cartas")
+	_autosave_tick()
+	_sub("_autosave_tick")
 	_mark("garages, calls")
+	_sub("")
 	marcas.tick(dt, pp)
+	_sub("marcas")
 	_mark("mission markers")
+	_sub("")
 	if pickups != null:
 		pickups.tick(dt, pp)
+		_sub("pickups")
 	if tomasa != null:
 		tomasa.tick(dt, pp)
+		_sub("tomasa")
 	if pili != null:
 		pili.tick(dt, pp)
+		_sub("pili")
 	if luto != null:
 		luto.tick(dt)
+		_sub("luto")
 	if fiesta != null:
 		fiesta.tick(dt)
+		_sub("fiesta")
 	if eventos != null:
 		eventos.tick(dt)
+		_sub("eventos")
 	if fondo_casa != null:
 		fondo_casa.tick(dt)
+		_sub("fondo_casa")
 	if trabajos != null:
 		trabajos.tick(dt, pp)
+		_sub("trabajos")
 	if javi != null:
 		javi.tick(dt)
+		_sub("javi")
 	if maxi != null:
 		maxi.tick(dt)
+		_sub("maxi")
 	if lucia != null:
 		lucia.tick(dt)
+		_sub("lucia")
 	if estanquera != null:
 		estanquera.tick(dt)
+		_sub("estanquera")
 	if manuela != null:
 		manuela.tick(dt)
+		_sub("manuela")
 	if fatima != null:
 		fatima.tick(dt)
+		_sub("fatima")
 	if dalia != null:
 		dalia.tick(dt)
+		_sub("dalia")
 	if kiko != null:
 		kiko.tick(dt)
+		_sub("kiko")
 	if taquilla != null:
 		taquilla.tick(dt)
+		_sub("taquilla")
 	if koke != null:
 		koke.tick(dt)
+		_sub("koke")
 	if xandro != null:
 		xandro.tick(dt)
+		_sub("xandro")
 	if eco != null:
 		eco.tick(dt)
+		_sub("eco")
 	if plataforma != null:
 		plataforma.tick(dt)
+		_sub("plataforma")
 	if juani != null:
 		juani.tick(dt)
+		_sub("juani")
 	if camara != null:
 		camara.tick(dt)
+		_sub("camara")
 	if apuestas != null:
 		apuestas.tick(dt)
+		_sub("apuestas")
 	if tenis != null:
 		tenis.tick(dt)
+		_sub("tenis")
 	if sopiss_gente != null:
 		sopiss_gente.tick(dt, pp)
+		_sub("sopiss_gente")
 	if azafran != null:
 		azafran.tick(dt, pp)
+		_sub("azafran")
 	if semaforos != null:
 		semaforos.tick(dt)
+		_sub("semaforos")
 	recress.tick(dt, pp)
+	_sub("recress")
 	_mark("side lines")
+	_sub("")
 	sabotaje.tick(dt, pp)
+	_sub("sabotaje")
 	_mark("sabotage")
+	_sub("")
 	if cacas != null:
 		cacas.tick(dt, pp)
+		_sub("cacas")
 	motin.tick(dt, pp)
+	_sub("motin")
 	if feliciano != null:
 		feliciano.tick(dt)
+		_sub("feliciano")
 	if foski != null:
 		foski.tick(dt)
+		_sub("foski")
 	if pochi != null:
 		pochi.tick(dt)
+		_sub("pochi")
 	if vasile != null:
 		vasile.tick(dt)
+		_sub("vasile")
 	if rufiano != null:
 		rufiano.tick(dt)
+		_sub("rufiano")
 	paseos.tick(dt)
+	_sub("paseos")
 	if ruta != null:
 		ruta.tick(dt)
+		_sub("ruta")
 	if perros != null:
 		perros.tick(dt)
+		_sub("perros")
 	if rondas != null:
 		rondas.tick(dt)
+		_sub("rondas")
 	derrape.tick(dt, pp)
+	_sub("derrape")
 	limite.tick(dt, pp, frozen or indoors or not (phase == "play" or phase == "free"))
+	_sub("limite")
 	_mark("garages, missions")
 
 	# --- day steps ---
@@ -9960,7 +10216,12 @@ func _keep_apart(pp: Vector2) -> void:
 	# always there. It was everyone against everyone within 55 m, 2.5 ms a time with the Tuesday market at the bend at
 	# noon; Optimización, 7 Dec 2026)
 	var cells := {}
-	for n in npcs:
+	# (lean_tick: only those moved every tick, which are those within npc_far_d2 -- 55 m, or nearer on a low setting --
+	# and those in a scene: the far ones are not walked into one another anyway)
+	for k in (_npc_every if lean_vueltas else range(npcs.size())):
+		if k >= npcs.size():                     # (the list is made again after this, when there are fewer of them)
+			continue
+		var n: NpcS = npcs[k]
 		if not (n.visible and not n.away and (n.state == "idle" or n.state == "walk") and n.p.distance_squared_to(pp) < 55.0 * 55.0):
 			continue
 		var c: int = floori(n.p.x / 0.78) * 8192 + floori(n.p.y / 0.78)      # (far off two squares may share a number: that only brings one more to look at, never one less)
@@ -10030,16 +10291,37 @@ func in_other_view(at: Vector3) -> bool:
 			return true
 	return false
 
+## (profiling, the self-test's --tick-partes) the time since the last call goes down against what the neighbours'
+## update was doing (_cat), and from now on against `c`
+var _cat := ""
+var _cat_t := 0
+func _cat_to(c: String) -> void:
+	var now := Time.get_ticks_usec()
+	if _cat != "":
+		prof_sub["npc " + _cat] = int(prof_sub.get("npc " + _cat, 0)) + now - _cat_t
+		prof_sub["#" + _cat] = int(prof_sub.get("#" + _cat, 0)) + 1
+	_cat_t = now
+	_cat = c
+
 func _update_npcs(dt: float, pp: Vector2) -> void:
+	if prof_sub != null:
+		_cat = ""
+		_cat_to("apart")
 	_apart_t -= 1
 	if _apart_t <= 0:
 		_apart_t = 2
 		_keep_apart(pp)
+	if prof_sub != null:
+		_cat_to("crowd")
 	_crowd_t -= dt
 	if _crowd_t <= 0.0:
 		_crowd_t = 0.25
 		_keep_crowd_near(pp)
+	if prof_sub != null:
+		_cat_to("clientes")
 	clientes.tick(dt, pp)                        # (the ones having a kebab at Don Luis's are walked about from there)
+	if prof_sub != null:
+		_cat_to("whisper")
 	# now and then somebody you have just walked past mutters about you
 	_whisper_t -= dt
 	if _whisper_t <= 0.0 and in_car == null and dlg == null:
@@ -10073,13 +10355,41 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 	var scene_on: bool = cine_lock or phase == "cutscene" or phase == "flyover"
 	scene_cast = 0
 	var fade_at := sqrt(npc_hide_d2)
-	for i in range(npcs.size()):
-		var n = npcs[i]
+	# (lean_tick: only those this tick moves are gone through -- those moved every tick, and the quarter of the far ones
+	# whose turn it is -- from lists made again every 8 ticks, or as soon as one of them comes near; going through all
+	# 300 to pass over the ones away and the far ones not due was a phone's 1 ms a tick. Optimización, 11 Dec 2026)
+	if lean_vueltas:
+		_npc_lists_t -= 1
+		if _npc_lists_t <= 0 or _npc_lists_n != npcs.size():
+			_npc_lists()
+	# (the hidden ones -- further than npc_hide_d2 -- only stand there until they are near enough to be shown: whether
+	# they are is looked at one tick in 16 rather than 4, half a second on a phone; in a scene one in 4 as before, as
+	# the camera may be anywhere)
+	var visit = range(npcs.size())
+	if lean_vueltas:
+		var q4 := posmod(-_npc_tick, 4)
+		visit = _npc_every + _npc_quarter[q4]
+		if _npc_hid16.size() == 16:
+			if scene_on:
+				for k in range(4):
+					visit = visit + _npc_hid16[q4 + 4 * k]
+			else:
+				visit = visit + _npc_hid16[posmod(-_npc_tick, 16)]
+	for i in visit:
+		var n: NpcS = npcs[i]                    # (typed: its members read straight, not looked up by name; 11 Dec 2026)
+		if prof_sub != null:
+			_cat_to("away")
 		if n.away:
 			continue
-		n.tick_bark(dt)
+		if prof_sub != null:
+			_cat = "skipped"
+		if n._bark_t > 0.0:
+			n.tick_bark(dt * 4.0 if (lean_vueltas and n.far_skip) else dt)
 		if n.far_skip and (i + _npc_tick) % 4 != 0:
 			continue
+		var was_skip: bool = n.far_skip
+		if prof_sub != null:
+			_cat = "hidden"
 		# (from you, or from the camera when it is nearer: in a scene you may be parked in a set 2 km off while the camera
 		# films somebody in the town, the mayor and his wife outside the Recress, who were hidden; a tester, 28 Nov 2026)
 		var d2: float = minf(n.p.distance_squared_to(pp), n.p.distance_squared_to(MapData.sunk_eye))
@@ -10090,6 +10400,8 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		if pinned:                               # (in the scene's picture: drawn, every frame, arms and legs too)
 			scene_cast += 1
 		n.far_skip = lean_npcs and not pinned and d2 > npc_far_d2 and n.state != "fly" and n.state != "down"
+		if was_skip and not n.far_skip:
+			_npc_lists_t = 0                     # (come near: on the every-tick list from the next)
 		var own: float = n.fade_own if fade_works else 0.0      # (a reach of its own: the market's sellers, npc.gd)
 		var cap: float = 0.0 if pinned else (own if own > 0.0 else fade_at)      # (fading in far off, not popping on: chara.gd fade_far)
 		if n.fade_cap != cap:
@@ -10105,9 +10417,13 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 			continue
 		if not n.visible:
 			n.visible = true
+		if prof_sub != null:
+			_cat = "far waiting"
 		var far: bool = d2 > npc_far_d2 and n.state != "fly" and n.state != "down" and not pinned
 		if far and (i + _npc_tick) % 4 != 0:
 			continue
+		if prof_sub != null:
+			_cat = "far step" if far else "near"
 		var ndt: float = dt * 4.0 if far else dt
 		# How much of them moves (the user's 2K at 30-odd fps, 16 Nov 2026): arms, legs and head only for those in the
 		# picture (or right by you); past 30 m one tick in three, in bigger steps; the standing bob only within 15 m.
@@ -10250,6 +10566,8 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 ## into something; failing all else they go back the way they came.
 const POTTER_MASK := 1 | 8 | 16
 func _potter_goal(n, turn := false) -> Vector2:
+	if prof_sub != null:
+		prof_sub["#potter_goal"] = int(prof_sub.get("#potter_goal", 0)) + 1
 	var space := get_world_3d().direct_space_state
 	var from := Vector3(n.p.x, MapData.foot(n.p) + 1.0, n.p.y)
 	var best := Vector2.INF
