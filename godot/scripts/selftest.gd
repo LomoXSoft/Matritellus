@@ -47745,7 +47745,7 @@ func _run() -> void:
 	g._menu_page("graphics")["items"][1]["right"].call()
 	var set_items: Array = g._menu_page("settings")["items"].map(func(it): return it["text"])
 	_check(Settings.data["res"] == (before_res + 1) % Settings.RESOLUTIONS.size() and set_items == [Loc.t("s_graphics"), Loc.t("s_sound"), Loc.t("s_gameplay"), Loc.t("m_back")]
-		and g._menu_page("graphics")["items"].size() == 7 and g._menu_page("graphics_adv")["items"].size() == 21 and g._menu_page("sound")["items"].size() == 4 and g._menu_page("gameplay")["items"].size() == 7,
+		and g._menu_page("graphics")["items"].size() == 8 and g._menu_page("graphics_adv")["items"].size() == 20 and g._menu_page("sound")["items"].size() == 4 and g._menu_page("gameplay")["items"].size() == 7,
 		"settings in three: Gráficos (resolution, display... occlusion), Sonido (three volumes), Gameplay (language, field of view, the camera's shake, autosave, controls)")
 	Settings.data["res"] = before_res
 	await _frames(5)
