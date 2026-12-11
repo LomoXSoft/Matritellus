@@ -135,6 +135,8 @@ static var skips := 0
 static func add(world) -> void:
 	placed = 0
 	skips = 0
+	if MapData.town != "":                       # (STREETS are Madridejos's, each thing by its place there: none in a town to travel to)
+		return
 	for name in STREETS:
 		var st: Dictionary = STREETS[name]
 		var line: Array = st["line"]

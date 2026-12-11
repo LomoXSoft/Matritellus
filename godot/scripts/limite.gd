@@ -6,6 +6,8 @@ extends Node
 ## it would join here, in _more.)
 
 const CENTRE := Vector2(51.0, -33.0)     # the middle of the town (where its buildings average out)
+const BEYOND := 300.0                    # (a town to travel to: metres past its farthest street with houses, MapData.town_reach,
+                                         #  or past its farthest fuel station or garage, where you go to mend the car: `reach`)
 const RADIUS := 1950.0                   # metres: the whole town, its ring roads and every garage, with room to spare
                                          # (it was 1100, and left the cooperative of the very first mission out: the
                                          # bullring, the park and the pool are 1500 m south, a garage 1800 m east)
@@ -21,10 +23,19 @@ var hunting := false                      # past the count-down: the chase it se
 var added := 0                            # cars added to that chase since it began
 var _more_t := EVERY
 
+var reach := 0.0                          # (a town to travel to) how far from its middle its circle is measured from
+
 func setup(game) -> void:
 	G = game
+	reach = MapData.town_reach
+	for kind in ["fuel", "car_repair"]:      # (a station out on the road is still somewhere to go: props.gd _place_repairs)
+		for q in MapData.pois_of(kind):
+			reach = maxf(reach, (q as Vector2).distance_to(MapData.town_centre))
 
 func outside(p: Vector2) -> bool:
+	if MapData.town != "":                       # (a town to travel to: BEYOND past its farthest street with houses, whatever town it is)
+		return p.distance_to(MapData.town_centre) > reach + BEYOND or p.x < MapData.xmin + EDGE or p.x > MapData.xmax - EDGE \
+			or p.y < MapData.zmin + EDGE or p.y > MapData.zmax - EDGE
 	return p.distance_to(CENTRE) > RADIUS or p.x < MapData.xmin + EDGE or p.x > MapData.xmax - EDGE \
 		or p.y < MapData.zmin + EDGE or p.y > MapData.zmax - EDGE
 

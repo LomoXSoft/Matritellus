@@ -22,7 +22,7 @@ static var _sello := "?"
 
 ## where the game keeps its own copy of a cache (`name` as "ground.cache")
 static func user_path(name: String) -> String:
-	return "user://" + ("envio_prueba_" if trying else "") + name
+	return "user://" + ("envio_prueba_" if trying else "") + MapData.cache_tag() + name      # (a town to travel to keeps its own: "camunas_ground.cache")
 
 ## the package's mark ("" if there is none: then nothing shipped is used)
 static func sello() -> String:
@@ -37,7 +37,7 @@ static func sello() -> String:
 ## the shipped `name` copied to user_path(name), if there is one and it was not copied before for this package: true
 ## if it was (then read it again)
 static func fetch(name: String) -> bool:
-	if sello() == "" or OS.get_cmdline_user_args().has("--sin-envio"):
+	if sello() == "" or OS.get_cmdline_user_args().has("--sin-envio") or MapData.town != "":      # (what is shipped is Madridejos's)
 		return false
 	var src := DIR + name
 	if not FileAccess.file_exists(src):

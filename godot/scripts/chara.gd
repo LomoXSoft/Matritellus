@@ -3238,6 +3238,7 @@ var _sunk := 0.0
 var _sunk_want := 0.0
 var _sunk_drawn := false        # what it goes to is the earth's (eased), not a pavement's (as before: at once, on its own slope)
 var _sunk_p := Vector2.INF
+var _sunk_gen := 0              # (MapData.built_gen when it was last worked out)
 func _sink() -> float:
 	if not set_down or Engine.get_process_frames() - MapData.sunk_hold_at < 3:
 		_sunk = 0.0
@@ -3247,6 +3248,9 @@ func _sink() -> float:
 	if y > 0.0:
 		return _sunk * maxf(0.0, 1.0 - y / 0.3)
 	var q := p
+	if _sunk_gen != MapData.built_gen:          # (the drawn squares worked out since -- on another core while the town loads,
+		_sunk_gen = MapData.built_gen          #  MapData _built_check --: looked at again, even standing still)
+		_sunk_p = Vector2.INF
 	if Engine.get_process_frames() - MapData.sunk_eye_at < 3 and q.distance_squared_to(MapData.sunk_eye) > SINK_SEEN * SINK_SEEN:
 		_sunk_p = Vector2.INF          # (looked at again when they are near)
 		return _sunk

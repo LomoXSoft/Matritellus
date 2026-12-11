@@ -218,3 +218,41 @@ A pie en Baja: unos 40 fps, con la gráfica a 21 ms por imagen y muy poco en pan
   - El tráfico: 0,4–2,9 ms según cuántos coches hay cerca; en el PC, 0,1–0,7. Es de Sistemas.
   - Los pasos de los vecinos lejanos: 1,1 ms. Mover a uno cuesta unos 8 µs, la mitad en MapData.foot; cada visita cuesta unos 70 µs.
   - HUD y mapa: 0,7 ms. Lo que está cerca: 0,6–0,8 ms. La ruta y su flecha: 0,5 ms. Zonas: 0,25 ms, repartidos en piezas pequeñas.
+- 11 dic, pendiente del paso 4. Lo deja así quien dirige el juego («Vamos con el paso 3 y dejamos lo otro como pendiente»). Queda:
+  - los pasos de los vecinos lejanos (1,1 ms por tick en el móvil);
+  - lo que calcula el HUD (0,7 ms);
+  - lo que está cerca (0,6–0,8 ms) y la ruta (0,5 ms);
+  - el tráfico (de Sistemas).
+
+  En el móvil manda la gráfica, así que esto se nota poco en fps. Además, desde la 0.4.7, tras un salto de más de 20 m a los vecinos ocultos se les mira 1 tick de cada 4, como antes, no de cada 16 (`_npc_jump_t`; sin commit).
+- 11 dic, paso 3: la carga medida en el PC (renderizador móvil, 1280x720, con la caché de casas hecha): 34,5 s. Los sitios hechos a mano, 13,5 s repartidos en 143 sitios (ninguno pasa de 0,85 s); los actores, 9,1 s; las casas, 5,3–5,7 s (leer la caché 1,8–2 s, y 2,6 s en las piezas sueltas de las casas, que se hacen igual cada vez); el suelo, 1,1 s. Memoria al acabar: 1,42 GB y 1,82 GB de vídeo. Casas y actores son lo que más sube: unos 220 MB cada uno, y 380–400 MB de vídeo cada uno.
+
+  Para ver qué tarda dentro de un paso: `--timing --respiros` (game.gd `_boot_breath`). Apunta cada hueco de más de 100 ms entre un respiro y el siguiente con la línea donde acaba, cada fotograma de la pantalla de carga de más de 150 ms y cuándo se calculan las casillas del suelo dibujado.
+
+  Lo rápido (lo eligió quien dirige el juego: «Primero lo rápido»):
+  - Las casillas del suelo dibujado (MapData `_built_check`, para que pies y coches no se hundan en el suelo de los sitios a mano) leían cara a cara 7107 mallas: 2,9 s de los actores. Ahora se salta la malla entera cuando toda ella queda más alta que el punto más alto del terreno bajo su caja, o más baja que el más bajo (`_may_touch_ground`): tejados, carteles, remates. Quedan 1635 mallas y 1,4 s. Salen las mismas 131.167 casillas (mismo hash con el cálculo viejo). Se calcula una sola vez en la carga.
+  - Recress buscaba al arrancar las tiendas donde van sus carteles (0,28 s, todas las casas y todas las paredes). Ahora las busca la primera vez que se piden (`_shops_list`).
+  - Actores: de 9,1 s a 7,6–8,3 s. La carga entera queda en 34,5–37 s, dentro de lo que varía el PC de una vez a otra.
+  - Pruebas: suelo-coche, notas045 (pies en el cementerio) y recress, todas bien.
+  - En el móvil (APK de prueba con `--timing`, la versión de antes contra la nueva; logs/movil_antes_3.log y logs/movil_despues_*.log):
+
+    | | Antes | Después (3 arranques) |
+    |---|---|---|
+    | Actores | 27,5 s | 13,2–15,5 s |
+    | Carga entera | 67 s | 52–61 s |
+    | La pantalla de carga sin moverse, lo más largo | 17,3 s | 4,4–4,9 s |
+
+    Las casillas del suelo dibujado tardan ahora 4,1 s en el móvil; antes era la mayor parte de esos 17 s. La memoria no cambia: PSS 3,65–3,69 GB, 3,1–3,3 GB de ella en intercambio. El móvil ya usa intercambio desde los primeros sitios: unos 1,9 GB al acabar los sitios hechos a mano y 2,5–2,6 GB al acabar los actores.
+
+  - En paralelo (lo eligió quien dirige el juego: «Calcular en paralelo»). Las caras de las mallas se repasan en otro núcleo (MapData `_faces_all`, con WorkerThreadPool) mientras sigue la carga. Solo la primera vez, durante la carga: si se vuelve a calcular mientras se juega, se hace en el momento, como antes. Así nadie sube y vuelve a bajar. Leer las mallas de la gráfica tiene que hacerse en el hilo del juego. Mientras tanto, `drawn_depth` da 0, como antes de darle el pueblo. Al acabar sube `MapData.built_gen`, y cada figura vuelve a mirar cuánto se hunde (chara.gd `_sunk_gen`). Los coches ya lo miran solos cada 0,25 s. Al final de la carga, `built_refresh` espera al hilo, y al cerrar el juego también (`_exit_tree`). Con `--suelo-sin-hilo` va todo en el hilo del juego, como antes. Salen las mismas 131.167 casillas, con el mismo hash.
+    - PC: el hilo del juego pasa de 1,4–1,6 a 0,56–0,71 s; el otro núcleo tarda 0,9 s a la vez. Con la caché de casas hecha, lo más largo sin moverse la pantalla pasa de 1,5 a 0,85 s, y la carga entera es la misma (33–34 s).
+    - Móvil (logs/movil_hilo_*.log): el hilo del juego tarda 2,4–3,6 s, casi todo en leer las mallas de la gráfica; el otro núcleo, 1 s. Actores: 11,3–14 s. Carga entera: 51,4–54,6 s. Lo más largo sin moverse la pantalla: 2,5–3,8 s (antes del paso 3 eran 17,3 s).
+    - Pruebas: suelo-coche, notas045, aceras, luto, relief, aceras-suelos, sentarse, mercamona, estacion y autoguardado, todas bien.
+    - APAGADO por defecto desde el arreglo de esta noche (lo decidió Sistemas para la versión): mientras el otro núcleo trabaja, se guardan a la vez todas las superficies leídas, unos 50–95 MB más justo en mitad de los actores, cuando el móvil está más lleno. `--suelo-hilo` lo enciende. Volverá cuando la lectura y el repaso se solapen. Sin el hilo queda lo de `_may_touch_ground`: de 2,9 a 1,4 s en el PC. Mismas casillas en los dos modos, y suelo-coche bien.
+    - Lo que queda en el hilo del juego es leer 1635 superficies de la gráfica: 2,4–3,6 s en el móvil. Eso no puede ir a otro núcleo. Se podría repartir entre los respiros de la carga, unas pocas mallas cada vez: la carga no sería más corta, pero la pantalla no se quedaría quieta.
+
+  Visto y no tocado (no es rápido):
+  - Las plantas secas son 5991 nodos MultiMesh, uno por cuadro de 64 m y tipo: unos 66 MB. Sus 2097 árboles, otros 39 MB.
+  - La sala de Recress se construye entera al arrancar (0,6 s), y otros interiores también. Construirlos al entrar sería del paso 3 de verdad.
+  - Zonas: 0,7 s repartidos (matorral, árboles, autovía). Henry, Kebab Luis, fiesta y eventos: 0,2–0,3 s cada uno.
+  - Los fotogramas de la pantalla de carga durante los actores tardan unos 100 ms cada uno (11 fotogramas, 1,4 s): es la gráfica recibiendo lo nuevo, no se ahorra.

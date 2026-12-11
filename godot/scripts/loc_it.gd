@@ -167,6 +167,8 @@ const IT := {
 	"s_luz": "Luce",
 	"s_luz_v": ["Piatta", "Viva", "Viva e raggi"],
 	"s_scale": "Scala di rendering 3D",
+	"s_nitidez": "Nitidezza dell'immagine",
+	"s_nitidez_v": ["Molto bassa", "Bassa", "Media", "Alta", "Molto alta"],
 	"t_press_any": "Premi un tasto qualsiasi per iniziare",
 	"t_press_touch": "Tocca lo schermo per iniziare",
 	"s_sound": "Audio",

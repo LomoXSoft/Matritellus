@@ -167,6 +167,8 @@ const PT := {
 	"s_luz": "Luz",
 	"s_luz_v": ["Plana", "Viva", "Viva e com raios"],
 	"s_scale": "Escala de renderização 3D",
+	"s_nitidez": "Nitidez da imagem",
+	"s_nitidez_v": ["Muito baixa", "Baixa", "Média", "Alta", "Muito alta"],
 	"t_press_any": "Prime qualquer botão para começar",
 	"t_press_touch": "Toca no ecrã para começar",
 	"s_sound": "Som",

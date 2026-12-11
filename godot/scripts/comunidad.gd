@@ -161,6 +161,10 @@ func data() -> Dictionary:
 ## a new game: nobody yet (but Tía Paca, who has just met you at the bus; none in the Golismeo); the Agenda in your bag
 func fresh(paca: bool) -> void:
 	G.stats["com"] = {"met": {}, "seen": {}, "places": {}}
+	if MapData.town != "":                       # (a town to travel to: the Agenda is of Madridejos's people; none to carry here, for now)
+		G.stats["agenda"] = false
+		rebase()
+		return
 	if paca:
 		data()["met"]["paca"] = true
 	G.stats["agenda"] = true

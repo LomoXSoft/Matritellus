@@ -70,7 +70,6 @@ func setup(game) -> void:
 	G.add_child(sala)
 	sala.setup(G)
 	_make_people()
-	_find_shops()
 	_star = Sprite3D.new()
 	_star.texture = load("res://assets/recress/eureka.png")
 	_star.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -203,6 +202,15 @@ func _spec_of(id: String):
 		return CasasS._unpack(CasasS.Short.HOUSES[id])
 	return null
 
+## the shops, found the first time they are asked for (some 0.3 s of the loading on the PC, going over every house's
+## description and every wall: wanted only from the copy shop's posters on; Optimización, 11 Dec 2026)
+var _shops_found := false
+func _shops_list() -> Array:
+	if not _shops_found:
+		_shops_found = true
+		_find_shops()
+	return shops
+
 ## a shop near `p`: the poster goes on the nearest bit of wall that faces a street
 func _add_shop(id: String, p: Vector2) -> void:
 	var best := 1e9
@@ -233,7 +241,7 @@ func _add_wall_shop(id: String, at: Vector2, n: Vector2) -> void:
 	shops.append({"id": id, "at": at, "n": n, "stand": at + n * 1.0, "y": MapData.height(at + n * 0.5) + 1.45})
 
 func _shop(id: String):
-	for s in shops:
+	for s in _shops_list():
 		if s["id"] == id:
 			return s
 	return null
@@ -242,7 +250,7 @@ func _shop(id: String):
 func shop_near(p: Vector2):
 	if stage() != "carteles" or int(st.get("carteles", 0)) <= 0:
 		return null
-	for s in shops:
+	for s in _shops_list():
 		if not (s["id"] in st["posters"]) and (s["stand"] as Vector2).distance_to(p) < POSTER_REACH:
 			return s
 	return null
@@ -250,7 +258,7 @@ func shop_near(p: Vector2):
 func _nearest_free_shop(p: Vector2):
 	var best = null
 	var bd := 1e12
-	for s in shops:
+	for s in _shops_list():
 		if s["id"] in st["posters"]:
 			continue
 		var d: float = (s["stand"] as Vector2).distance_squared_to(p)

@@ -829,6 +829,8 @@ func _tag_keep_off() -> Array:
 	return out
 
 func _place_tags() -> void:
+	if MapData.town != "":                       # (the peñas and their paint are Madridejos's: no tags in a town to travel to)
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31
 	_tag_shader = Shader.new()

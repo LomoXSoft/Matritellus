@@ -17382,8 +17382,8 @@ func _reglas_checks(pictures := false) -> void:
 	_check(Settings.preset() == Settings.HIGH and g.get_viewport().msaa_3d == Viewport.MSAA_4X and g.env.ssao_enabled and g.sun.shadow_enabled and is_equal_approx(g.cam.fov, 55.0) and PartsS.draw == 1.0,
 		"the graphics options start at High: the game as it always was")
 	var gfx_texts: Array = g._menu_page("graphics")["items"].map(func(it): return it["text"])
-	_check(gfx_texts == [Loc.t("s_preset"), Loc.t("s_res"), Loc.t("s_screen"), Loc.t("s_bright"), Loc.t("s_filtro"), Loc.t("s_advanced"), Loc.t("m_back")]
-		and g._menu_page("graphics_adv")["items"].size() == 21 and is_equal_approx(g.env.adjustment_brightness, 1.0),
+	_check(gfx_texts == [Loc.t("s_preset"), Loc.t("s_res"), Loc.t("s_screen"), Loc.t("s_bright"), Loc.t("s_filtro"), Loc.t("s_nitidez"), Loc.t("s_advanced"), Loc.t("m_back")]
+		and g._menu_page("graphics_adv")["items"].size() == 20 and is_equal_approx(g.env.adjustment_brightness, 1.0),
 		"(the graphics page: Calidad, Resolución, Pantalla, Brillo, Filtro and Avanzados, the other twenty rows in there (Luz since 1 Dec 2026), as the user asked on 23 Nov 2026; Brillo at 100 %, as it always was)")
 	var bright_row: Array = g._menu_page("graphics")["items"].filter(func(it): return String(it["text"]) == Loc.t("s_bright"))
 	if bright_row.size() == 1:
@@ -36665,6 +36665,11 @@ func _puente_save_checks() -> void:
 
 func _run() -> void:
 	await _frames(10)
+	if OS.get_cmdline_user_args().has("--camunas"):      # the game opened on a town to travel to (prueba_camunas.gd; with pueblo=camunas)
+		await preload("res://scripts/prueba_camunas.gd").new().run(self)
+		print("CAMUNAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if g.eventos != null:                              # (the Events off but in their own checks: every other check's Tuesday is as it was written, without the market calling the neighbours)
 		g.eventos.set_paused(true)
 	if OS.get_cmdline_user_args().has("--hitvip"):
@@ -49397,6 +49402,9 @@ func _inauguracion_checks() -> void:
 	var rockets := false
 	var known_n := 0
 	var known_ok := true
+	var tch_go := false                         # (a phone: Seguir on screen while the mayor talks, and it moves his words on)
+	var tch_moved := false
+	var tch_tried := false
 	for i in range(4000):
 		await _frames(1)
 		if I.stage != last:
@@ -49416,6 +49424,20 @@ func _inauguracion_checks() -> void:
 			if n == 40 and not seen.has("c"):
 				seen.append("c")
 				await _shot("inaug_alcalde")
+			elif n > 50 and g.dlg != null and not tch_tried:
+				tch_tried = true
+				tch_go = (Touch._wanted() as Array).any(func(b): return String(b[1]) == "interact")
+				g.dlg["cool"] = 0.0
+				var d0 = g.dlg
+				var i0: int = int(g.dlg["i"])
+				var s0: float = float(g.dlg["shown"])
+				for pressed in [true, false]:
+					var go_e := InputEventAction.new()
+					go_e.action = "interact"
+					go_e.pressed = pressed
+					Input.parse_input_event(go_e)
+					await _frames(2)
+				tch_moved = g.dlg != d0 or int(g.dlg["i"]) > i0 or (float(g.dlg["shown"]) > s0 + 2.0 and float(g.dlg["shown"]) >= float(String(g.dlg["lines"][i0]).length()))
 			elif n > 50 and g.dlg != null:
 				await _skip_dialog(false)
 		elif last == "qte":
@@ -49446,6 +49468,7 @@ func _inauguracion_checks() -> void:
 		if last == "" and i > 60 and not g.cine_lock and g.hud.fade.modulate.a < 0.05:
 			break
 	Input.action_release("interact")
+	_check(tch_tried and tch_go and tch_moved, "a phone at the mayor's words: Seguir on screen (%s) and the button moves them on (%s)" % [str(tch_go), str(tch_moved)])
 	var stone: bool = I.signs.has("toros") and is_instance_valid(I.signs["toros"]) and String(I.signs["toros"].get_meta("kind")) == "stone"
 	_check(tap_ok and paid_black and tr.restored and g.pc == 4 and g.stats.has(key) and g.stats.has("inaug_toros") and urged and I.misses == 1 \
 			and I.cut_by == "you" and rockets and stone and I.crowd.size() >= 8 and I._mayor == null and not I._qte.visible and not g.cine_lock,

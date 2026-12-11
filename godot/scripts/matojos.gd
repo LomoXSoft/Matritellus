@@ -409,7 +409,7 @@ func step() -> bool:
 				return true
 		_track_walls(space)
 		_avenue_trees(space)
-		for ht in HAND_TREES:
+		for ht in (HAND_TREES if MapData.town == "" else []):      # (set by hand in Madridejos: none in a town to travel to)
 			trees.append((ht as Array).duplicate())
 			_take(Vector2(float(ht[0]), float(ht[1])))
 		for i in range(0, OLIVAR_TC.size(), 4):
@@ -732,7 +732,7 @@ func _plant(kept: Array, rng: RandomNumberGenerator) -> Dictionary:
 			(bufs[key] as Array).append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, c.r, c.g, c.b, 1.0])
 	var hand_rng := RandomNumberGenerator.new()        # (their own dice: the shrubs left to chance stay where they were)
 	hand_rng.seed = 217
-	for hm in HAND_MATAS:
+	for hm in (HAND_MATAS if MapData.town == "" else []):
 		var at := Vector2(float(hm[0]), float(hm[1]))
 		var sc: float = hm[2]
 		var y: float = MapData.height(at) + ROAD_Y - 0.02
@@ -929,7 +929,7 @@ func _key() -> String:
 	for pl in _places:
 		var r: Rect2 = pl[1]
 		sig += r.position.x * 0.37 + r.position.y * 0.11 + r.size.x + r.size.y * 3.0
-	return "%d|%s|%d|%.1f" % [VERSION, FileAccess.get_md5("res://data/map.json"), _places.size(), sig]
+	return "%d|%s|%d|%.1f" % [VERSION, FileAccess.get_md5(MapData.data_file("map.json")), _places.size(), sig]
 
 const Envio = preload("res://scripts/envio.gd")      # (the package may bring it made: envio.gd)
 func _load() -> Dictionary:

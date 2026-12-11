@@ -522,6 +522,8 @@ const TX := {
 	"s_luz": {"es": "Luz", "en": "Light"},
 	"s_luz_v": {"es": ["Plana", "Viva", "Viva y rayos"], "en": ["Flat", "Lively", "Lively with rays"]},
 	"s_scale": {"es": "Escala de render 3D", "en": "3D render scale"},
+	"s_nitidez": {"es": "Nitidez de imagen", "en": "Image sharpness"},
+	"s_nitidez_v": {"es": ["Muy baja", "Baja", "Media", "Alta", "Muy alta"], "en": ["Very low", "Low", "Medium", "High", "Very high"]},
 	"t_press_any": {"es": "Pulsa cualquier botón pa empezar", "en": "Press any button to start"},
 	"t_press_touch": {"es": "Toca la pantalla pa empezar", "en": "Touch the screen to start"},
 	"s_sound": {"es": "Sonido", "en": "Sound"},

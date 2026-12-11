@@ -55,7 +55,7 @@ func _ready() -> void:
 	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat.roughness = 1.0
 	var grids: Array = []                        # campo.json's vineyards, in map.json's order
-	var f := FileAccess.open(PLOTS, FileAccess.READ)
+	var f := FileAccess.open(MapData.data_file("campo.json") if MapData.town != "" else PLOTS, FileAccess.READ)
 	if f != null:
 		for e in (JSON.parse_string(f.get_as_text()) as Dictionary).get("parcelas", []):
 			if int(e["k"]) == 2:

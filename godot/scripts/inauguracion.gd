@@ -826,7 +826,11 @@ func _input(e: InputEvent) -> void:
 
 ## (touch.gd) the button on screen while the ribbon waits
 func touch_buttons() -> Array:
-	return [[String(Loc.t("inaug_tch")), "interact", "big"]] if stage == "qte" else []
+	if stage == "qte":
+		return [[String(Loc.t("inaug_tch")), "interact", "big"]]
+	if G.dlg != null:                             # (the mayor's words: Seguir, or a phone stays on his first line; a player, Dec 2026)
+		return [[String(Loc.t("tch_go_on")), "interact", "big"]]
+	return []
 
 ## (the self-test) the scene at a glance
 func busy() -> bool:

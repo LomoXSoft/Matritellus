@@ -4,6 +4,28 @@ extends Node
 
 const CELL := 40.0
 
+## Which town is loaded (the user, 11 Dec 2026: Camuñas, made in Coconia, as "otro sitio al que viajar" from Madridejos).
+## One town at a time: "" is Madridejos, the game's own, whose files are in data/ as ever; any other is a town to travel
+## to, baked into a folder of its own, data/<town>/ (map.json, campo.json, sierras.json, aceras_suelos.json), and read
+## in its place. data_file() is what everybody asks for those four; cache_tag() goes into the name of what is kept in
+## user:// from them (envio.gd user_path), so that one town's caches never take the other's place. For now the town is
+## chosen when the game opens: `--pueblo=camunas`.
+var town := ""
+
+func data_file(file: String) -> String:
+	return "res://data/" + (town + "/" if town != "" else "") + file
+
+func cache_tag() -> String:
+	return town + "_" if town != "" else ""
+
+func _town_asked() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pueblo="):
+			var t: String = a.substr(9).strip_edges().to_lower()
+			if t != "" and t != "madridejos" and t.is_valid_identifier() and FileAccess.file_exists("res://data/%s/map.json" % t):
+				return t
+	return ""
+
 class Seg:
 	var a: Vector2
 	var b: Vector2
@@ -34,6 +56,8 @@ var rz0 := 0.0
 var rnx := 0
 var rnz := 0
 var salud: Dictionary = {}       # the health centre's frame: {o: south-west corner, u: east along the Callejón Pando}
+var reloj: Dictionary = {}       # another town's clock tower, where its bake has measured it: {x, z, side, u}; none: {}
+var plaza_ryc := PackedVector2Array()        # ...and the paved ground of the square it stands in, as its bake has it; none: empty
 var church: Dictionary = {}      # the parish church's frame: {o: south-west corner, u: east along the south wall, len, wid, tower}
 var petril: Dictionary = {}      # the Petril's frame (petril.gd): {o: south-west corner of its church, u: east along the church's front}
 var molino: Dictionary = {}      # the windmill's (molino.gd): {o: the middle of the mill, u: east along the north wall of its corral}; empty on a map baked without it
@@ -91,7 +115,8 @@ var _dist := PackedFloat64Array()
 var _next := PackedInt32Array()
 
 func _ready() -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
+	town = _town_asked()
+	var data = JSON.parse_string(FileAccess.get_file_as_string(data_file("map.json")))
 	var nn: Array = data["nodes"]
 	for i in range(0, nn.size(), 2):
 		nodes.append(Vector2(nn[i], nn[i + 1]))
@@ -108,7 +133,13 @@ func _ready() -> void:
 	townhall = data.get("townhall", {})
 	coop = data.get("coop", {})
 	garages = data.get("garages", [])
-	church = data.get("church", {})
+	var ch = data.get("church", {})          # (a town with none may bring 0 here)
+	church = ch if ch is Dictionary else {}
+	reloj = data.get("reloj", {}) if data.get("reloj", {}) is Dictionary else {}
+	var pz = data.get("plaza_ryc", {})
+	if pz is Dictionary and pz.get("ring") is Array:
+		for i in range(0, (pz["ring"] as Array).size() - 1, 2):
+			plaza_ryc.append(Vector2(float(pz["ring"][i]), float(pz["ring"][i + 1])))
 	salud = data.get("salud", {})
 	petril = data.get("petril", {})
 	molino = data.get("molino", {})
@@ -161,6 +192,46 @@ func _ready() -> void:
 	xmin = b[0]; xmax = b[1]; zmin = b[2]; zmax = b[3]
 	_build_segments()
 	_build_graph()
+	_measure_town()
+
+## What the game knows of a town without being told its name (from Coconia, 6 Dec 2026): where its streets with houses
+## are. A node "of the town" is one of a street a car can use with a building within TOWN_ROOM of it; the roads across
+## the fields are not. town_centre is the middle of those nodes, town_radius the distance nine in ten of them lie
+## within, town_reach how far the farthest is, town_segs the stretches between two of them and town_len what they add
+## up to, in metres. Madridejos keeps the numbers it was tuned with; a town to travel to is measured by these.
+const TOWN_ROOM := 14.0
+var town_centre := Vector2.ZERO
+var town_radius := 0.0
+var town_reach := 0.0
+var town_segs: Array = []
+var town_len := 0.0
+
+func in_town(node: int) -> bool:
+	return main_comp[node] == 1 and float(clr[node]) < TOWN_ROOM
+
+func _measure_town() -> void:
+	town_segs.clear()
+	town_len = 0.0
+	var seen := {}
+	var sum := Vector2.ZERO
+	for s: Seg in segs:
+		if not drivable(s) or not in_town(s.na) or not in_town(s.nb):
+			continue
+		town_segs.append(s)
+		town_len += s.a.distance_to(s.b)
+		for n: int in [s.na, s.nb]:
+			if not seen.has(n):
+				seen[n] = true
+				sum += nodes[n]
+	if seen.is_empty():
+		return
+	town_centre = sum / float(seen.size())
+	var far: Array = []
+	for n: int in seen:
+		far.append(nodes[n].distance_to(town_centre))
+	far.sort()
+	town_radius = far[mini(far.size() - 1, int(far.size() * 0.9))]
+	town_reach = far[far.size() - 1]
 
 ## how high the ground is at a spot
 func height(p: Vector2) -> float:
@@ -512,7 +583,7 @@ func _floors_load() -> void:
 	floors.clear()
 	ups.clear()
 	_floors_ok = false
-	var f := FileAccess.open("res://data/aceras_suelos.json", FileAccess.READ)
+	var f := FileAccess.open(data_file("aceras_suelos.json"), FileAccess.READ)
 	if f == null:
 		return
 	var got = JSON.parse_string(f.get_as_text())
@@ -623,6 +694,8 @@ func drawn_depth(p: Vector2) -> float:
 	if built_roots.is_empty() or floors_off or not _floors_ok or _slab_v.is_empty():
 		return 0.0
 	_built_check()
+	if _job >= 0:                        # (the squares are being worked out on another core: 0, as before the town was given)
+		return 0.0
 	var key := Vector2i(floori(p.x / DRAWN_CELL), floori(p.y / DRAWN_CELL))
 	var got = _drawn_memo.get(key)
 	if got != null:
@@ -689,6 +762,10 @@ var built_runs := 0               # how many times it has been worked out (the s
 var _built_at := -1e9
 
 func _built_check(now := false) -> void:
+	if _job >= 0:
+		if not now and not WorkerThreadPool.is_task_completed(_job):
+			return
+		_job_end()
 	var n := 0
 	for r in built_roots:
 		if is_instance_valid(r):
@@ -703,6 +780,7 @@ func _built_check(now := false) -> void:
 	built_runs += 1
 	_drawn_memo.clear()
 	_built.clear()
+	_job_in.clear()
 	var t0 := Time.get_ticks_usec()
 	for k in range(built_roots.size()):
 		var r = built_roots[k]
@@ -716,6 +794,13 @@ func _built_check(now := false) -> void:
 			if String(c.name).begins_with("lote_") or not (c is Node3D):
 				continue                       # (the houses: their slabs are known)
 			_built_add(c)
+	_job_out = []
+	_job_out.resize(_job_in.size())
+	if _job_in.is_empty() or now or not built_threaded or built_gen > 0:      # (only the first time, behind the loading board:
+		_faces_all()                                                         #  later, while you play, at once as before)
+		_job_apply()
+	else:
+		_job = WorkerThreadPool.add_task(_faces_all, false, "MapData: the built squares")
 	built_ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 var built_ms := 0.0               # how long working the squares out took, the last time (the self-test's suelo-coche)
@@ -737,8 +822,29 @@ func _built_mesh(mi: MeshInstance3D) -> void:
 		for i in range(floori((bb.position.x - 0.5) / BUILT_CELL), floori((bb.end.x + 0.5) / BUILT_CELL) + 1):
 			for j in range(floori((bb.position.z - 0.5) / BUILT_CELL), floori((bb.end.z + 0.5) / BUILT_CELL) + 1):
 				_built[Vector2i(i, j)] = true
-	elif bb.size.y < BUILT_TALL:
+	elif bb.size.y < BUILT_TALL and _may_touch_ground(bb):
 		_built_faces(mi)
+
+## whether any face of what is in box `bb` could lie near the ground (in _built_faces' reach, -0.4 to 0.3 m off it): not
+## if all of it is higher than the highest ground under it, or lower than the lowest. The relief is flat triangles over
+## a grid of RG metres, so its highest and lowest over the box are at grid points of the cells the box is over. (A
+## roof, a sign, a wall's top: 7,000 surfaces read one triangle at a time, 3 s of the loading; Optimización, 11 Dec 2026)
+func _may_touch_ground(bb: AABB) -> bool:
+	if rnx == 0:
+		return true
+	var i0 := clampi(floori((bb.position.x - rx0) / rg), 0, rnx - 1)
+	var i1 := clampi(floori((bb.end.x - rx0) / rg) + 1, 0, rnx - 1)
+	var j0 := clampi(floori((bb.position.z - rz0) / rg), 0, rnz - 1)
+	var j1 := clampi(floori((bb.end.z - rz0) / rg) + 1, 0, rnz - 1)
+	var lo := INF
+	var hi := -INF
+	for j in range(j0, j1 + 1):
+		var o := j * rnx
+		for i in range(i0, i1 + 1):
+			var h: float = rh[o + i]
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+	return bb.position.y < hi + 0.31 and bb.end.y > lo - 0.41
 
 ## A mesh too long, or laid over too much of the relief, for its box to say where it lies near the ground: its faces that
 ## look up and lie near the ground, one by one (the user, 9 Dec 2026: «Los pies clippean tanto el asfalto de la carretera
@@ -752,7 +858,7 @@ func _built_faces(mi: MeshInstance3D) -> void:
 	var xf: Transform3D = mi.global_transform
 	var got = _faces_memo.get(id)
 	if got == null or got[0] != xf:
-		var cells := {}
+		var surfs: Array = []
 		var m: Mesh = mi.mesh
 		# Each surface's own vertices, read and let go: not Mesh.get_faces(), which keeps a copy of every triangle and a
 		# search tree inside the mesh for good (on a phone, 435 MB of the town's long meshes held at the first figure's
@@ -763,31 +869,82 @@ func _built_faces(mi: MeshInstance3D) -> void:
 			var arr: Array = m.surface_get_arrays(s)
 			if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
 				continue
-			var v: PackedVector3Array = xf * (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
-			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-			var by_idx := not idx.is_empty()
-			var n: int = idx.size() if by_idx else v.size()
-			var i := 0
-			while i + 2 < n:
-				var a: Vector3 = v[idx[i]] if by_idx else v[i]
-				var b: Vector3 = v[idx[i + 1]] if by_idx else v[i + 1]
-				var c: Vector3 = v[idx[i + 2]] if by_idx else v[i + 2]
-				i += 3
-				var nrm := (b - a).cross(c - a)
-				var l2 := nrm.length_squared()
-				if l2 < 1e-8 or nrm.y * nrm.y < 0.81 * l2:
-					continue
-				var m2 := Vector2((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0)
-				var r := (a.y + b.y + c.y) / 3.0 - height(m2)
-				if r <= -0.4 or r >= 0.3:
-					continue
-				for ci in range(floori((minf(a.x, minf(b.x, c.x)) - 0.5) / BUILT_CELL), floori((maxf(a.x, maxf(b.x, c.x)) + 0.5) / BUILT_CELL) + 1):
-					for cj in range(floori((minf(a.z, minf(b.z, c.z)) - 0.5) / BUILT_CELL), floori((maxf(a.z, maxf(b.z, c.z)) + 0.5) / BUILT_CELL) + 1):
-						cells[Vector2i(ci, cj)] = true
-		got = [xf, cells.keys()]
-		_faces_memo[id] = got
+			surfs.append([arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()])
+		_job_in.append([id, xf, surfs])         # (gone over by _faces_all, on another core: _built_check)
+		return
 	for k in got[1]:
 		_built[k] = true
+
+## (11 Dec 2026, Optimización, step 3) The faces of the meshes handed over are gone over on another core (WorkerThreadPool)
+## while the loading goes on, the first time only: on the phone they held the loading board still 4 s, at the first
+## figure's placing (worked out again while you play, they are at once, as before: nobody rises and sinks back). Their
+## surfaces are read on the game's own thread (from the graphics server) and handed over; until it is done drawn_depth
+## answers 0, as before the town was given to it, and when it is built_gen goes up: the figures work their sinking out
+## again (chara.gd _sink). A check `now` (built_refresh, the end of the loading) waits for it. OFF for now (--suelo-hilo
+## turns it on): every surface read is held until the task has gone over it, some 50-95 MB more at once in the middle
+## of the actors' loading, where a phone is fullest; it waits until the reading and the going over overlap (Sistemas,
+## 11 Dec 2026: the hotfix goes without it).
+var built_threaded: bool = OS.get_cmdline_user_args().has("--suelo-hilo")
+var built_gen := 0                # goes up each time the squares have been worked out
+var built_work_ms := 0.0          # how long the faces took to go over, on whichever core (the self-test, --timing --respiros)
+var _job := -1                    # the WorkerThreadPool task going over them, or -1
+var _job_in: Array = []           # [instance id, transform, [[vertices, indices], ...]] of each mesh to go over
+var _job_out: Array = []          # [instance id, transform, the squares] of each (written by the task)
+
+func _exit_tree() -> void:
+	if _job >= 0:                        # (the game shut while the task still went over them: --preparar, a quick quit)
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+
+func _job_end() -> void:
+	WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+	_job_apply()
+
+func _job_apply() -> void:
+	for e in _job_out:
+		_faces_memo[e[0]] = [e[1], e[2]]
+		for k in e[2]:
+			_built[k] = true
+	_job_out = []
+	_job_in.clear()
+	_drawn_memo.clear()
+	built_gen += 1
+
+## (on another core: reads only the relief and what it was handed, and writes only into _job_out and _job_in)
+func _faces_all() -> void:
+	var t0 := Time.get_ticks_usec()
+	for j in range(_job_in.size()):
+		var e: Array = _job_in[j]
+		_job_out[j] = [e[0], e[1], _faces_cells(e[1], e[2])]
+		_job_in[j] = null                        # (its vertices let go as soon as they have been gone over)
+	built_work_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+func _faces_cells(xf: Transform3D, surfs: Array) -> Array:
+	var cells := {}
+	for sf in surfs:
+		var v: PackedVector3Array = xf * (sf[0] as PackedVector3Array)
+		var idx: PackedInt32Array = sf[1]
+		var by_idx := not idx.is_empty()
+		var n: int = idx.size() if by_idx else v.size()
+		var i := 0
+		while i + 2 < n:
+			var a: Vector3 = v[idx[i]] if by_idx else v[i]
+			var b: Vector3 = v[idx[i + 1]] if by_idx else v[i + 1]
+			var c: Vector3 = v[idx[i + 2]] if by_idx else v[i + 2]
+			i += 3
+			var nrm := (b - a).cross(c - a)
+			var l2 := nrm.length_squared()
+			if l2 < 1e-8 or nrm.y * nrm.y < 0.81 * l2:
+				continue
+			var m2 := Vector2((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0)
+			var r := (a.y + b.y + c.y) / 3.0 - height(m2)
+			if r <= -0.4 or r >= 0.3:
+				continue
+			for ci in range(floori((minf(a.x, minf(b.x, c.x)) - 0.5) / BUILT_CELL), floori((maxf(a.x, maxf(b.x, c.x)) + 0.5) / BUILT_CELL) + 1):
+				for cj in range(floori((minf(a.z, minf(b.z, c.z)) - 0.5) / BUILT_CELL), floori((maxf(a.z, maxf(b.z, c.z)) + 0.5) / BUILT_CELL) + 1):
+					cells[Vector2i(ci, cj)] = true
+	return cells.keys()
 
 func sunk(p: Vector2, plain := false) -> float:
 	if _sk_cells == null:
@@ -1031,6 +1188,14 @@ func poi(name_part: String) -> Vector2:
 		if String(q["n"]).contains(name_part):
 			return Vector2(q["x"], q["z"])
 	return Vector2.ZERO
+
+## the places of a kind the map has ("fuel", "townhall", "place_of_worship"...), where each is; none: an empty list
+func pois_of(kind: String) -> Array:
+	var out: Array = []
+	for q in pois:
+		if String(q.get("t", "")) == kind:
+			out.append(Vector2(q["x"], q["z"]))
+	return out
 
 # ---------------- GPS: one Dijkstra from the target, then follow pointers ----------------
 func _nearest_node(p: Vector2, need_reach: bool) -> int:
