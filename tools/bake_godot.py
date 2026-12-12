@@ -428,6 +428,13 @@ def poly_of(w): return [proj(onodes[i]['lat'], onodes[i]['lon']) for i in w['nod
 def corridor_half(r): return (1.9 if r.get('narrow') else 2.4) if r.get('paved') else 1.0 if r['k'] == 2 else 1.5 if r['k'] == 1 else 1.9 if r['h'] == 'service' else 2.4
 corridor = unary_union([LineString([npts[i] for i in r['p']]).buffer(corridor_half(r), quad_segs=3) for r in roads])
 road_lines = [LineString([npts[i] for i in r['p']]) for r in roads]
+# the shortcuts (atajos) through a block: what each tools/atajos/<name>.json has as "cut" (its lane with a margin either side)
+# goes out of every part of Catastro's, here as the streets' corridor does, so no rebake builds the houses back over it
+# (Pretil's lane from the Travesía de San Francisco to the Calle de Ramón y Cajal; Texturas, 12 Dec 2026)
+import glob as _glob
+atajo_cut = unary_union([Polygon(c).buffer(0) for f in sorted(_glob.glob(os.path.join(HERE, 'atajos', '*.json')))
+                         for c in json.load(open(f, encoding='utf-8')).get('cut', [])])
+if not atajo_cut.is_empty: corridor = corridor.union(atajo_cut)
 road_tree = STRtree(road_lines)
 def road_dist(x, z):
     i = road_tree.nearest(Point(x, z)); return road_lines[i].distance(Point(x, z)), roads[i]
@@ -1314,6 +1321,8 @@ print('fronts: the line of the front runs into the roadway, not grown there (rev
 if os.environ.get('MATRI_FRONTS'): json.dump({'grown': front_grown, 'left': front_left, 'road': front_road, 'pull': front_pull}, open(os.environ['MATRI_FRONTS'], 'w'))
 for hand, (bid, floors, pieces) in hand_groups.items():
     u = unary_union([q.buffer(0.2, join_style=2) for q in pieces]).buffer(-0.2, join_style=2)
+    if not atajo_cut.is_empty and u.intersects(atajo_cut): u = u.difference(atajo_cut)      # (the shortcuts' lanes again: the boxes of
+    #  the houses not in Catastro, the yard walls of "fill" and what grew to the front line come in after the corridor)
     for g in (u.geoms if u.geom_type == 'MultiPolygon' else [u]):
         add_part(g, bid, floors, None, hand)
 for bid, floors, p, ph in petril_parts:

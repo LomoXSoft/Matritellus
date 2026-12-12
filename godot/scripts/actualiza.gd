@@ -43,6 +43,9 @@ var _http: HTTPRequest
 var _sums_http: HTTPRequest
 var _dl_http: HTTPRequest
 var _cancel_token := 0
+var play := false               # the answer came from Google Play's own updates (the Play package: MatriUpdate, tools/play_update)
+var _gp = null                  # ...its Android plugin
+var _gp_immediate := false      # Play lets it be done at once (its own full screen) rather than downloaded while you play
 
 func setup(game) -> void:
 	G = game
@@ -84,7 +87,18 @@ func check() -> void:
 	if state != "idle":
 		return
 	if OS.has_feature("play") and platform_override == "":
-		state = "same"
+		# Google Play's package never asks GitHub (GitHub is often ahead of Play while Google reviews): Play itself is asked
+		# whether it has a newer version for this player (the user, 12 Dec 2026, through PublicarGooglePlay: «De acuerdo,
+		# que lo añada»). A game Play did not install (a cable install) gets "not available" or a failure: not a word then.
+		if Engine.has_singleton("MatriUpdate") and not dry:
+			_gp = Engine.get_singleton("MatriUpdate")
+			_gp.connect("update_info", _play_info)
+			_gp.connect("update_failed", _play_failed)
+			_gp.connect("update_state", _play_state)
+			state = "asking"
+			_gp.check()
+		else:
+			state = "same"
 		return
 	state = "asking"
 	_http = HTTPRequest.new()
@@ -138,8 +152,44 @@ func read(d: Dictionary) -> void:
 func available() -> bool:
 	return state == "newer"
 
+## Play's answer: UpdateAvailability (2 = there is one), the version code it has (X*10000+Y*100+Z, make_apk.py), and
+## whether it may be done at once or downloaded while you play
+func _play_info(availability: int, code: int, immediate: bool, flexible: bool) -> void:
+	if availability == 2 and code > _code_of(mine) and (immediate or flexible):
+		play = true
+		_gp_immediate = immediate
+		latest = "%d.%d.%d" % [code / 10000, (code / 100) % 100, code % 100]
+		link = "play"
+		state = "newer"
+		if G != null:
+			G.update_found()
+	else:
+		state = "same"
+
+func _play_failed(_why: String) -> void:
+	state = "same"
+
+## a download while you play (flexible): 11 = downloaded, then "Instalar y reiniciar" asks Play to put it in
+func _play_state(status: int) -> void:
+	if status == 2:
+		dl_state = "downloading"
+	elif status == 11:
+		dl_state = "ready"
+	elif status in [5, 6]:
+		dl_state = "idle"
+	if G != null:
+		G.update_changed()
+
+static func _code_of(v: String) -> int:
+	var p := v.split(".")
+	return int(p[0]) * 10000 + int(p[1]) * 100 + int(p[2]) if p.size() == 3 else 0
+
 ## "Actualizar" on Android or browser fallback: open the release/asset in the system browser
 func go() -> void:
+	if play:                                  # (Google Play's own update screen, or its download while you play)
+		if _gp != null and not dry:
+			_gp.start(_gp_immediate)
+		return
 	opened = link
 	if link != "" and not dry:
 		OS.shell_open(link)
@@ -330,6 +380,10 @@ func cancel_download() -> void:
 func apply_and_restart() -> bool:
 	if dl_state != "ready":
 		return false
+	if play:                                  # (Play's download is in: Play installs it and opens the game again)
+		if _gp != null and not dry:
+			_gp.complete()
+		return true
 	if not dry and (dl_path == "" or not FileAccess.file_exists(dl_path)):
 		_fail_dl(Loc.t("upd_err_disk"))
 		return false

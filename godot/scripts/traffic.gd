@@ -327,6 +327,8 @@ func one_way_ok(a: int, b: int) -> bool:
 ## over nobody drives down that street (no car comes out of nowhere through the scene, or through hers).
 const QUIET_STREET := "Calle de Alemania"
 func quiet(s) -> bool:
+	if MapData.town != "":                       # (Camuñas: its streets paved in setts and brick are for whoever walks -- the user in
+		return s != null and int(s.road.get("paved", 0)) == 3      #  Coconia, 7 Dec 2026: "toda la zona del reloj y la iglesia es peatonal")
 	return s != null and game.si <= 0 and String(s.road["n"]) == QUIET_STREET
 
 func _spawn(pp: Vector2) -> void:

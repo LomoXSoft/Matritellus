@@ -110,6 +110,9 @@ static func cache_key() -> String:
 	for s in CACHE_SCRIPTS:                       # (an exported game has them compiled: .gdc)
 		var p := "res://scripts/%s.gd" % s
 		parts.append(FileAccess.get_md5(p) + FileAccess.get_md5(p + "c"))
+	if MapData.town != "":                        # (a town to travel to: its houses' lines are in a table of its own, casas.gd TOWNS)
+		var pt := "res://scripts/%s_casas.gd" % MapData.town
+		parts.append(FileAccess.get_md5(pt) + FileAccess.get_md5(pt + "c"))
 	Tex.pick("render")
 	parts.append(str(Tex._picks))
 	if not OS.has_feature("editor"):              # (and the game's own files: a rebuilt game is another game)

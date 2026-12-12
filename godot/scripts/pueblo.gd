@@ -23,28 +23,55 @@ const MarcasS = preload("res://scripts/marcas.gd")
 const EntradasS = preload("res://scripts/entradas.gd")
 const EscenasS = preload("res://scripts/escenas.gd")
 const FumarS = preload("res://scripts/fumar.gd")
+const PecadosS = preload("res://scripts/camunas_fiesta.gd")      # (Camuñas's fiesta: it stands by in a town without the clock's square)
+const DronS = preload("res://scripts/dron.gd")
+const CamaraS = preload("res://scripts/camara.gd")
+const RescateS = preload("res://scripts/rescate.gd")
 
-## where you arrive: on a street cars use with houses by it, as near the town hall (or the middle of the town) as
-## there is one; {the road's stretch, "front": what it is before}
+## where you arrive: at the foot of the town clock, before its door, in a town that has one built (the user in
+## Coconia, 7 Dec 2026: «convertir el reloj municipal de camuñas en la nueva zona de comienzo»; camunas_reloj.gd) --
+## "stand" is that spot. Failing that, on a street cars use with houses by it, as near the town hall (or the middle
+## of the town) as there is one. {the road's stretch where the car is left, "front": what it is before}
 static func home(G) -> Dictionary:
 	var at: Vector2 = MapData.town_centre
 	var halls: Array = MapData.pois_of("townhall")
-	if not halls.is_empty() and (halls[0] as Vector2).length() >= 40.0:
+	var stand = null
+	var reloj = G.world.reloj
+	if reloj != null:
+		at = reloj.where
+		for out: float in [1.7, 1.4, 1.1]:          # (before its door: clear of the street and of every wall but the tower's own)
+			var foot: Vector2 = reloj.spot(0.0, reloj.a0 + out)
+			if stand == null and MapData.road_edge_dist(foot) > 0.55 and MapData.room_at(foot) > out - 0.2:
+				stand = foot
+	elif not halls.is_empty() and (halls[0] as Vector2).length() >= 40.0:
 		at = halls[0]
 	elif not halls.is_empty():
 		at = Vector2.ZERO
 	var bd := 1e12
 	var park := at
+	var setts: Array = []                        # (the streets paved in setts: the car is not left on one, nor on the crossing at its end)
+	for s in MapData.segs:
+		if int(s.road.get("paved", 0)) == 3:
+			setts.append(s)
 	for s in MapData.town_segs:
 		if int(s.road.get("paved", 0)) != 0 or int(s.road["k"]) != 0:      # (not on a street paved for whoever walks)
 			continue
-		var q: Vector2 = Geometry2D.get_closest_point_to_segment(at, s.a, s.b)
-		var d: float = q.distance_to(at)
-		if d < bd:
+		var spots: Array = [Geometry2D.get_closest_point_to_segment(at, s.a, s.b)]
+		if not setts.is_empty():
+			spots.clear()
+			var n := maxi(1, int(s.a.distance_to(s.b) / 2.0))
+			for k in range(n + 1):
+				spots.append(s.a.lerp(s.b, float(k) / n))
+		for q: Vector2 in spots:
+			var d: float = q.distance_to(at)
+			if d >= bd or setts.any(func(ps): return Geometry2D.get_closest_point_to_segment(q, ps.a, ps.b).distance_to(q) < 14.0):
+				continue
 			bd = d
 			park = q
 	var road: Dictionary = MapData.nearest_road(park)
 	road["front"] = at
+	if stand != null:
+		road["stand"] = stand
 	return road
 
 static func _perp(v: Vector2) -> Vector2:
@@ -74,9 +101,13 @@ static func actors(G) -> void:
 	elif MapData.room_at(st["p"] - _perp(su) * off) < MapData.room_at(st["p"] + _perp(su) * off):
 		side = -1.0
 	player.p = st["p"] + _perp(su) * side * off
+	if st.has("stand"):
+		player.p = st["stand"]
 	G._home_pavement = player.p
 	G.home_spot = player.p
 	G.cam_yaw = atan2(su.x, su.y)
+	if st.has("stand") and G.world.reloj != null:      # (before the clock's door, a box with its tree at each side: you look the way you walk off, out of it)
+		G.cam_yaw = _open_yaw(player.p, atan2(G.world.reloj.door_out.x, G.world.reloj.door_out.y))
 	G._face = atan2(su.x, su.y)
 
 	G.paca_car = G._park_near(st["p"], 9.0, "z15", 0xf4f4f0)      # (the car by you)
@@ -98,6 +129,11 @@ static func actors(G) -> void:
 	await G._boot_breath()
 	G.perros = PerrosS.new()
 	G.perros.setup(G)
+	if G.pecados == null:                        # (the Pecados y Danzantes, every morning in the clock's square: the user, 11 Dec 2026)
+		G.pecados = PecadosS.new()
+		G.pecados.on = not OS.get_cmdline_user_args().has("--selftest") or OS.get_cmdline_user_args().has("--corpus")      # (the self-test's checks and pictures of the town are of an ordinary morning)
+		G.add_child(G.pecados)
+	G.pecados.setup(G)
 	await G._boot_breath()
 	G.padron = PadronS.new()
 	G.padron.setup(G)
@@ -140,6 +176,13 @@ static func actors(G) -> void:
 	G.comunidad.setup(G)
 	G.apartes.setup(G)
 	G.aceite_saltos.setup(G)                    # (asked every tick whether its mission is on: never, here)
+	G.dron = DronS.new()                        # (whoever has the drone flies it over this town too: it is for seeing a map from the air. Its giver stands only in Madridejos: dron.gd)
+	G.dron.setup(G)
+	G.camara = CamaraS.new()                    # (and the video camera, whoever has it: it asks nothing of a place either. The user, 12 Dec 2026)
+	G.camara.setup(G)
+	G.rescate = RescateS.new()                  # («Estoy atascado» there too: the helicopter leaves you where the town's game begins, your car in the street: viaje.gd bring_car)
+	G.rescate.setup(G)
+	G.add_child(G.rescate)
 	await G._boot_breath()
 	for def in MapData.garages:                  # the garages the map has; the first is the one a tow takes you to
 		var gar = GarageS.new()
@@ -164,3 +207,23 @@ static func actors(G) -> void:
 		n.walker = i % 6 != 0
 		n.wside = 1.0 if randf() < 0.5 else -1.0
 		n.wspeed = randf_range(1.05, 1.5) * (0.8 if String(G.NEIGHBOUR_VOICES[kind]).begins_with("old") else 1.0)
+
+## The bearing the camera begins at, as near `yaw` as leaves it room: the camera stands CAM_BACK metres behind you
+## (game.gd _update_camera), and with a wall there -- the clock's tower, a step behind whoever comes out of its door --
+## it is pulled in onto your head. So the map's walls (MapData.outlines) are asked: looking the other way first, at the door,
+## then turning from there, until the line from you to where the camera would stand crosses none (12 Dec 2026)
+const CAM_BACK := 8.0
+static func _open_yaw(at: Vector2, yaw: float) -> float:
+	var near: Array = []
+	for ring in MapData.outlines:
+		for i in range(ring.size()):
+			var a: Vector2 = ring[i]
+			var b: Vector2 = ring[(i + 1) % ring.size()]
+			if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < CAM_BACK + 1.0:
+				near.append([a, b])
+	for turn: float in [0.0, 180.0, 150.0, -150.0, 120.0, -120.0, 90.0, -90.0]:      # (if not out of the door, then at it: you and the tower's front)
+		var y := yaw + deg_to_rad(turn)
+		var back := at - Vector2(sin(y), cos(y)) * CAM_BACK
+		if not near.any(func(w): return Geometry2D.segment_intersects_segment(at, back, w[0], w[1]) != null):
+			return y
+	return yaw

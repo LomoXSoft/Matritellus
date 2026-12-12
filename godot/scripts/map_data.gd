@@ -18,6 +18,11 @@ func data_file(file: String) -> String:
 func cache_tag() -> String:
 	return town + "_" if town != "" else ""
 
+## the saves of a game opened on a town to travel to (--pueblo=) are apart, whichever town it is in now (viaje.gd)
+func save_tag() -> String:
+	var t := _town_asked()
+	return t + "_" if t != "" else ""
+
 func _town_asked() -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pueblo="):
@@ -116,6 +121,30 @@ var _next := PackedInt32Array()
 
 func _ready() -> void:
 	town = _town_asked()
+	_read()
+
+## Travelling (the user, 11 Dec 2026: Camuñas is "un pueblo al que viajar dentro de Matritellus"; viaje.gd): the other
+## town read in the place of this one, inside the game as it runs. Everything this node holds goes back to what it is
+## when the game opens -- the map, what was measured on it, what the town built handed over (slabs, floors, built
+## squares, the route) -- and the town's files are read as _ready reads them. The game's scene is built again after
+## (viaje.gd cambia). `viaje` is what the trip carries across: it alone is kept.
+var viaje := {}
+const KEPT := ["viaje"]
+
+func load_town(t: String) -> void:
+	if _job >= 0:                                # (the built squares still being gone over on another core)
+		WorkerThreadPool.wait_for_task_completion(_job)
+		_job = -1
+	var fresh = (get_script() as Script).new()
+	for p in (get_script() as Script).get_script_property_list():
+		var n: String = p["name"]
+		if (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) != 0 and not KEPT.has(n):
+			set(n, fresh.get(n))
+	fresh.free()
+	town = t if t != "madridejos" and FileAccess.file_exists("res://data/%s/map.json" % t) else ""
+	_read()
+
+func _read() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(data_file("map.json")))
 	var nn: Array = data["nodes"]
 	for i in range(0, nn.size(), 2):
@@ -528,6 +557,14 @@ var _sk_top0 := PackedFloat32Array()      # half the width of what is drawn over
 var _sk_top1 := PackedFloat32Array()
 var _sk_out := PackedFloat32Array()       # half the width of its pavements' ribbon (0: it has none)
 
+## is this street paved level from front to front, with no kerb? In Madridejos, any the map marks `paved`. In Camuñas
+## (camunas_empedrado.gd) its `paved` 1 to 3 are; one of concrete (4, 5) is not: it has its pavements and their kerbs
+func level_paving(r: Dictionary) -> bool:
+	var kind := int(r.get("paved", 0))
+	if town != "":
+		return kind >= 1 and kind <= 3
+	return kind != 0
+
 func _sunk_index() -> void:
 	_sk_cells = {}
 	_sk_a.clear(); _sk_d.clear(); _sk_il.clear(); _sk_top0.clear(); _sk_top1.clear(); _sk_out.clear()
@@ -536,7 +573,7 @@ func _sunk_index() -> void:
 		if k == 1:
 			continue
 		var wide: float = (float(r["w"]) + PAVEMENT_OUT) / 2.0
-		var paved := int(r.get("paved", 0)) != 0
+		var paved := level_paving(r)
 		var p: PackedInt32Array = r["p"]
 		for i in range(p.size() - 1):
 			var a: Vector2 = nodes[p[i]]
@@ -1406,9 +1443,16 @@ func nearest_node(p: Vector2) -> int:
 	return _nearest_node(p, false)
 
 ## half-width of the asphalt actually drawn on this stretch (narrower where the facades close in)
+## (Camuñas) half the lane of setts of a street paved in setts and brick, where the fronts are `room` from its middle:
+## four metres of it where there is room (the Calle Imperial, between its bollards), and never less than three
+func cam_paved_lane(room: float) -> float:
+	return clampf(room - 1.5, 1.5, 2.1)
+
 func fitted_hw(s: Seg) -> float:
 	if s.road["k"] != 0:
 		return s.hw
+	if town != "" and int(s.road.get("paved", 0)) == 3:      # (Camuñas: a street paved in setts, the lane between its two rows of bollards, camunas_empedrado.gd)
+		return cam_paved_lane(minf(float(clr[s.na]), float(clr[s.nb])))
 	return minf(s.hw, maxf(1.8, minf(float(clr[s.na]), float(clr[s.nb])) - 0.5))
 
 ## Street signs show the real names. (The game is called Matritellus; the town in it is Madridejos.)

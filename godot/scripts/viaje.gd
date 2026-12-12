@@ -1,0 +1,759 @@
+extends Node3D
+## Travelling between towns (the user, 11 Dec 2026: «un pueblo al que viajar dentro de Matritellus», «Diversas puertas
+## que iríamos poniendo (A4 sería una) y desde la estación»; one town loaded at a time, a full load on each trip:
+## «ya rebajaremos las cargas en el futuro con Optimización»; «De momento solo paseo»).
+##
+## cambia(): the other town in the place of this one, inside the game as it runs. The map is read again
+## (MapData.load_town), what the scripts keep of a town between games is put away, and the game's scene is built anew,
+## with its usual loading board. What the trip carries across is in MapData.viaje, which the new game reads once its
+## town is built (game.gd _boot_done -> resume()).
+##
+## The game's own node of this (G.viaje) is the rest:
+##   - the gates on the road, with the look of the zones' (zonas.gd): «CAMUÑAS» on Madridejos's Autovía del Sur going
+##     south, «MADRIDEJOS» on Camuñas's stretch of it going north. Driven or walked through, or the button before one.
+##   - the bus: Madridejos's ticket window sells Camuñas (autobuses.gd asks here), and the bus sets you down at the
+##     shelter by the crossroads (camunas_paradas.gd); at any of Camuñas's three shelters the button takes it back,
+##     if the game's station is open (restored in the story, always in the Modo Golismeo).
+##   - the save. A game has ONE save, Madridejos's, and it says which town you are in ("town", "at", "car"). In a town
+##     to travel to there is only walking about, so the game there runs as the Modo Golismeo does whatever the save is,
+##     and the save is never made again from what the town has: it is the one the trip came with (`base`), word for
+##     word, with only the money, the clock and the day as they are now (ALLOW) and where you stand. Back in Madridejos
+##     the game is loaded from it as from the title: the story at the start of the mission it was on.
+##   - so a trip is refused in the middle of a mission (blocked(): the step is not the one the save holds), as it is
+##     with the police after you, in a job against the clock and the rest of what shuts a zone's gate.
+
+const ZonasS = preload("res://scripts/zonas.gd")
+const CarS = preload("res://scripts/car.gd")
+const Creator = preload("res://scripts/creator.gd")
+const Paradas = preload("res://scripts/camunas_paradas.gd")
+const BusEscena = preload("res://scripts/bus_escena.gd")
+
+const FARE := 3                       # euros to another town (mine: the town bus is 2; the user gave no price)
+const TOWNS := ["camunas"]            # the towns to travel to ("" is Madridejos)
+const ALLOW := ["money", "clock", "weekday", "day_n"]      # what a visit may change in the save
+const HOME := "madridejos"            # how the save says Madridejos (a save with no town is of wherever it was made)
+const TALL := 6.2
+const BOARD := 1.3
+const NEAR_FOOT := 5.0
+const NEAR_CAR := 9.0
+const NEAR_STOP := 1.5                 # a shelter's bus: this near where you wait for it, under the edge of its roof (its bench, a step in, is free to sit on)
+const SLOW := 3.0
+## in: the town it stands in; to: where it takes you; p, out: about where, and the way you go through it (it is set on
+## the nearest road, across it); arrive, way: about where the other town's gate leaves you, and the way you face
+const GATES := [
+	{"in": "", "to": "camunas", "p": Vector2(750, 1643), "out": Vector2(-0.503, 0.864), "words": "CAMUÑAS",
+		"arrive": Vector2(-1150, 496), "way": Vector2(0.640, 0.768)},
+	{"in": "camunas", "to": "", "p": Vector2(-1190, 417), "out": Vector2(-0.621, -0.784), "words": "MADRIDEJOS",
+		"arrive": Vector2(724, 1722), "way": Vector2(0.575, -0.818)},
+]
+
+var G
+var gates: Array = []                 # {def, p, out, post, node, wall, was}
+var base := {}                        # a visit: the save it came with
+var path := ""                        # ...and its file
+var car_ref = null                    # the car you came in
+var going := false                    # a trip under way: the screen going black
+var arrived := ""                     # how the last arrival here was ("bus", "car", "foot", "load"; the self-test)
+var _trip := {}
+static var wrote := {}               # the save as the last trip left it (the self-test: it outlives the scene)
+var _spin := 0.0
+var _said := -99.0                    # when a gate last said why you may not go
+var _here = null
+var _stop = null
+var _zb                               # a zones' engine of nothing, to ask what shuts a gate where there are no zones
+var _curtain: ShaderMaterial
+var _steel: StandardMaterial3D
+var _board: StandardMaterial3D
+var _diamond: StandardMaterial3D
+
+static func has_town(t: String) -> bool:
+	return t == "" or (TOWNS.has(t) and FileAccess.file_exists("res://data/%s/map.json" % t))
+
+func is_town(id: String) -> bool:
+	return TOWNS.has(id)
+
+func visiting() -> bool:
+	return not base.is_empty()
+
+## the car that is yours in a town to travel to: the one you came in or, failing that (the bus), the one the town
+## leaves by where its game begins (pueblo.gd). An arrest seats you in it (game.gd busted), a rescue brings it round
+func own_car():
+	if car_ref != null and is_instance_valid(car_ref):
+		return car_ref
+	return G.paca_car
+
+## After a rescue there (rescate.gd, the user, 12 Dec 2026: at the foot of the Reloj «con tu coche en la calle»): your
+## car, mended, by the kerb of the street where the town leaves a car (pueblo.gd home: never on its setts), on the
+## side you stand on, a few metres along if another is there. And the camera where it has room: a step from the clock's
+## door, with the tower at your back, it would sit on your head (as on arriving: _stand)
+func bring_car() -> void:
+	if G.player != null and G.in_car == null:
+		_stand(G.player.p, G.player.h)
+	var c = own_car()
+	if c == null or not is_instance_valid(c) or not (G._start is Dictionary) or not (G._start as Dictionary).has("seg"):
+		return
+	var st: Dictionary = G._start
+	var u: Vector2 = st["u"]
+	var mid: Vector2 = st["p"]
+	var k := Vector2(-u.y, u.x) * (1.0 if ((G.player.p as Vector2) - mid).dot(Vector2(-u.y, u.x)) >= 0.0 else -1.0)
+	var at: Vector2 = mid + k * maxf(0.0, float(st["seg"].hw) - 1.7)
+	for along: float in [0.0, 8.0, -8.0, 14.0, -14.0, 20.0, -20.0]:
+		var q: Vector2 = at + u * along
+		if not G.cars.any(func(o): return o != c and is_instance_valid(o) and (o.p as Vector2).distance_to(q) < 3.2):
+			at = q
+			break
+	c.repair()
+	c.place(at, atan2(u.x, u.y))
+	c.park()
+
+func setup(game) -> void:
+	G = game
+	_curtain = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = ZonasS.CURTAIN_SHADER
+	_curtain.shader = sh
+	_steel = StandardMaterial3D.new()
+	_steel.albedo_color = Color(0.2, 0.22, 0.25)
+	_steel.roughness = 0.6
+	_steel.metallic = 0.3
+	_board = StandardMaterial3D.new()
+	_board.albedo_color = Color(0.06, 0.07, 0.09)
+	_board.roughness = 0.8
+	_diamond = StandardMaterial3D.new()
+	_diamond.albedo_color = Color(ZonasS.CYAN, 0.85)
+	_diamond.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_diamond.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_diamond.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for def in GATES:
+		if String(def["in"]) == MapData.town and has_town(String(def["to"])):
+			var g := _gate(def)
+			if not g.is_empty():
+				gates.append(g)
+
+func _exit_tree() -> void:
+	if _zb != null and is_instance_valid(_zb):
+		_zb.free()
+	_zb = null
+
+## the Autovía's carriageway that goes `way`, nearest a spot: [the point on its middle, the way it runs, half its
+## asphalt]; [] if none within 60 m (MapData.nearest_road leaves the motorway out: the town's traffic keeps off it)
+func _on_road(near: Vector2, way: Vector2) -> Array:
+	var best := 3600.0
+	var out: Array = []
+	for s in MapData.segs:
+		if String(s.road["h"]) != "motorway":
+			continue
+		var u: Vector2 = ((s.b - s.a) as Vector2).normalized()
+		if u.dot(way) < 0.5:
+			continue
+		var q: Vector2 = Geometry2D.get_closest_point_to_segment(near, s.a, s.b)
+		var d: float = q.distance_squared_to(near)
+		if d < best:
+			best = d
+			out = [q, u, float(s.hw)]
+	return out
+
+## A gate across the road, of the zones' look (zonas.gd _gate): two posts, the board with the town's name on both
+## faces, the curtain, the diamond; as wide as the road it stands on
+func _gate(def: Dictionary) -> Dictionary:
+	var rd: Array = _on_road(def["p"], def["out"])
+	if rd.is_empty():
+		return {}
+	var p: Vector2 = rd[0]
+	var out: Vector2 = rd[1]
+	var post: float = float(rd[2]) + 1.2
+	var root := Node3D.new()
+	root.name = "viaje_" + (String(def["to"]) if String(def["to"]) != "" else HOME)
+	var zf := Vector3(-out.x, 0.0, -out.y)                 # its face looks back at who comes to it
+	var xf := Vector3.UP.cross(zf)
+	root.transform = Transform3D(Basis(xf, Vector3.UP, zf), Vector3(p.x, MapData.height(p), p.y))
+	add_child(root)
+	for sx: float in [-1.0, 1.0]:
+		var pm := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.7, TALL + 0.6, 0.7)
+		pm.mesh = bm
+		pm.material_override = _steel
+		pm.position = Vector3(sx * post, (TALL + 0.6) / 2.0 - 0.6, 0.0)
+		root.add_child(pm)
+	var board := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(post * 2.0 + 1.2, BOARD, 0.5)
+	board.mesh = bb
+	board.material_override = _board
+	board.position = Vector3(0.0, TALL - BOARD / 2.0, 0.0)
+	root.add_child(board)
+	for face: float in [1.0, -1.0]:
+		var l := Label3D.new()
+		l.text = String(def["words"])
+		l.font_size = 150
+		l.pixel_size = 0.0062
+		l.outline_size = 18
+		l.modulate = ZonasS.CYAN
+		l.outline_modulate = Color(0.02, 0.1, 0.16)
+		l.shaded = false
+		l.double_sided = false
+		l.position = Vector3(0.0, TALL - BOARD / 2.0, face * 0.26)
+		l.rotation.y = 0.0 if face > 0.0 else PI
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(l)
+	var cur := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(post * 2.0 - 0.7, TALL - BOARD)
+	cur.mesh = qm
+	cur.material_override = _curtain
+	cur.position = Vector3(0.0, (TALL - BOARD) / 2.0, 0.0)
+	cur.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(cur)
+	var dia := MeshInstance3D.new()
+	dia.name = "diamond"
+	var prism := PrismMesh.new()
+	prism.size = Vector3(0.9, 0.7, 0.18)
+	dia.mesh = prism
+	dia.material_override = _diamond
+	dia.position = Vector3(0.0, 2.6, 0.0)
+	dia.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var low := MeshInstance3D.new()
+	low.mesh = prism
+	low.material_override = _diamond
+	low.position = Vector3(0.0, -0.7, 0.0)
+	low.rotation.z = PI
+	low.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dia.add_child(low)
+	root.add_child(dia)
+	# Its posts are solid; its curtain never is. A zone's is a wall while you may not cross, but this one stands across
+	# the Autovía, where a car comes at full speed in the middle of a mission (the user, 6 Dec 2026, of the cemetery's:
+	# «puedes estropear el coche al estamparte con la puerta»): gone through when you may not, it only says why
+	var body := StaticBody3D.new()
+	root.add_child(body)
+	for b in [[Vector3(-post, TALL / 2.0, 0.0), Vector3(0.7, TALL + 1.0, 0.7)], [Vector3(post, TALL / 2.0, 0.0), Vector3(0.7, TALL + 1.0, 0.7)]]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = b[1]
+		cs.shape = bs
+		cs.position = b[0]
+		body.add_child(cs)
+	return {"def": def, "p": p, "out": out, "post": post, "node": root, "was": 0.0}
+
+# ---------------- may you go ----------------
+## why not just now ("" if you may): what shuts a zone's gate (the police, a job against the clock, the phone...), a
+## side mission, two players, and the middle of a mission -- the save holds its start, and a trip is a save and a load
+func blocked() -> String:
+	if going:
+		return "t_zona_no"
+	if bool(G.get("coop")) or G.get("side") != null:
+		return "t_zona_no"
+	var zn = G.get("zonas")
+	if zn == null:
+		if _zb == null:
+			_zb = ZonasS.new()
+			_zb.G = G
+		zn = _zb
+	var why: String = zn._blocked()
+	if why != "":
+		return why
+	if MapData.town == "" and not bool(G.chavisca) and int(G.si) != int(G.save_si):
+		return "t_viaje_mision"
+	return ""
+
+## the bus to another town is sold (autobuses.gd: Madridejos's ticket window)
+func can_go(town: String) -> bool:
+	return is_town(town) and has_town(town) and MapData.town != town and not bool(G.get("coop"))
+
+## where the bus from another town sets you down in Madridejos: before the station's door, your back to it
+func bus_spot() -> Array:
+	var bay: Array = G.autobuses.arrival() if G.get("autobuses") != null and G.autobuses != null else []      # (on its platform, where you wait for one: autobuses.gd)
+	if bay.size() == 2 and MapData.room_at(bay[0]) > 0.3:
+		return bay
+	var es = G.world.get("estacion") if G.world != null else null
+	if es == null or es.get("door") == null:
+		return []
+	var d: Vector2 = es.door
+	var mid := Vector2.ZERO
+	var ring: Array = es.body_ring() if es.has_method("body_ring") else []
+	for c in ring:
+		mid += c as Vector2
+	var away: Vector2 = (d - mid / float(ring.size())).normalized() if not ring.is_empty() else Vector2(0, 1)
+	return [d + away * 1.2, atan2(away.x, away.y)]
+
+## what the slate says on a story game's visit (game.gd _obj_free)
+func obj() -> String:
+	return "obj_chavisca" if bool(base.get("chavisca", false)) else "obj_visita_" + MapData.town
+
+## the bus back from this town runs: the game's station is open
+func bus_back() -> bool:
+	if MapData.town == "":
+		return false
+	if visiting():
+		return bool(base.get("chavisca", false)) or (base.get("stats", {}) as Dictionary).has("estacion")
+	return bool(G.chavisca) or (G.stats as Dictionary).has("estacion")
+
+# ---------------- every frame ----------------
+func tick(dt: float) -> void:
+	_spin += dt
+	_here = null
+	_stop = null
+	if G == null or G.player == null or going:
+		return
+	var pp: Vector2 = G.player.p
+	var car = G.in_car
+	var open := false
+	var asked := false
+	for g in gates:
+		var rel: Vector2 = pp - (g["p"] as Vector2)
+		if rel.length() > 120.0:
+			g["was"] = 0.0
+			continue
+		var dia: Node3D = (g["node"] as Node3D).get_node("diamond")
+		dia.rotation.y = _spin * 1.6
+		dia.position.y = 2.6 + sin(_spin * 2.2) * 0.12
+		var out: Vector2 = g["out"]
+		var ahead: float = -rel.dot(out)                    # > 0 before it, on the side you come from
+		var across: float = absf(rel.dot(Vector2(-out.y, out.x)))
+		var was: float = g["was"]
+		g["was"] = ahead
+		if was > 0.0 and ahead <= 0.0 and was < 8.0 and across < float(g["post"]) - 0.3:      # (through it)
+			if not asked:
+				open = _can_cross()
+				asked = true
+			if open:
+				_cross(g)
+				return
+			var why := blocked()
+			if why != "" and _spin - _said > 4.0 and (G.phase == "play" or G.phase == "free"):
+				_said = _spin
+				G.hud.toast(Loc.t(why), 3.0)
+		var reach := NEAR_CAR if car != null else NEAR_FOOT
+		if ahead > -0.5 and ahead < reach and across < float(g["post"]):
+			if car == null or (car.linear_velocity as Vector3).length() <= SLOW:
+				_here = g
+	if _here == null and car == null and MapData.town != "":
+		for st in Paradas.stops:
+			if (st["p"] as Vector2).distance_to(pp) < NEAR_STOP:
+				_stop = st
+				break
+
+func _can_cross() -> bool:
+	if G._door_cool > 0.0 or not (G.phase == "play" or G.phase == "free") or G.dlg != null or G.cine_lock or G.menu.visible or G.indoors:
+		return false
+	return blocked() == ""
+
+## what you stand before: a gate, or a shelter the bus back stops at
+func here():
+	if (_here == null and _stop == null) or G._door_cool > 0.0 or going:
+		return null
+	if not (G.phase == "play" or G.phase == "free") or G.dlg != null or G.cine_lock or G.menu.visible or G.indoors:
+		return null
+	if _here != null:
+		return _here
+	return _stop if bus_back() else null
+
+func prompt() -> String:
+	var h = here()
+	if h == null:
+		return ""
+	if h == _here:
+		var to := String((h["def"] as Dictionary)["to"])
+		return Loc.t("viaje_a_" + (to if to != "" else HOME))
+	return Loc.t("viaje_bus_" + HOME) % FARE
+
+## the button pressed there
+func go() -> bool:
+	var h = here()
+	if h == null:
+		return false
+	var why := blocked()
+	if why != "":
+		G.hud.toast(Loc.t(why), 2.6)
+		return false
+	if h == _here:
+		_cross(h)
+		return true
+	if int(G.money) < FARE:
+		G.hud.toast(Loc.t("t_viaje_sin") % FARE, 2.6)
+		return false
+	# asked first: the bus sets you down on this very spot, and a press of habit must not cost a ticket and two loads
+	var before: String = G.phase
+	G.ask(null, Loc.t("viaje_parada"), Loc.t("viaje_bus_q") % FARE, [[Loc.t("viaje_bus_si"), _take_bus.bind(before)], [Loc.t("viaje_bus_no"), _stay.bind(before)]])
+	return true
+
+func _stay(before: String) -> void:
+	G.phase = before if before != "talking" and before != "" else "play"
+	G._door_cool = 0.6
+
+func _take_bus(before: String) -> void:
+	_stay(before)
+	var why := blocked()
+	if why != "" or int(G.money) < FARE:
+		G.hud.toast(Loc.t(why) if why != "" else Loc.t("t_viaje_sin") % FARE, 2.6)
+		return
+	G.money -= FARE
+	G._refresh_counts()
+	Sfx.noise(0.8, -16.0)
+	var at: Dictionary = {}                      # (the shelter you are at: its coach comes for you, bus_escena.gd)
+	for st in Paradas.stops:
+		if at.is_empty() or (st["p"] as Vector2).distance_to(G.player.p) < (at["p"] as Vector2).distance_to(G.player.p):
+			at = st
+	var trip := {"slot": int(G.slot), "how": "bus", "chavisca": _mode()}
+	if not at.is_empty() and BusEscena.of(G).board("parada", [at["p"], float(at["h"])], func(): _leave("", trip)):
+		going = true
+		G._door_cool = 30.0
+		return
+	depart("", "bus")
+
+func _cross(g: Dictionary) -> void:
+	Sfx.jingle([880, 1175, 1568], 0.12)
+	depart(String((g["def"] as Dictionary)["to"]), "car" if G.in_car != null else "foot")
+
+# ---------------- leaving ----------------
+## the screen goes black, and then the other town
+func depart(to: String, how: String) -> void:
+	if going:
+		return
+	going = true
+	G.cine_lock = true
+	G._door_cool = 3.0
+	var trip := {"slot": int(G.slot), "how": how, "chavisca": _mode()}
+	if how == "car" and G.in_car != null:
+		trip["car"] = _car_of(G.in_car)
+	if G.get("escenas") != null and G.escenas != null and G.hud != null:
+		G.escenas.fade(1.0, 0.5, func(): _leave(to, trip))
+	else:
+		_leave(to, trip)
+
+## (autobuses.gd, its coach gone and the screen black already)
+func leave(to: String, how: String) -> void:
+	if going:
+		return
+	going = true
+	G.cine_lock = true
+	_leave(to, {"slot": int(G.slot), "how": how, "chavisca": _mode()})
+
+func _leave(to: String, trip: Dictionary) -> void:
+	if G.hud != null:
+		G.hud.fade.modulate.a = 1.0
+	_write(to)
+	var carry := _kept()
+	carry["trip"] = trip
+	cambia(get_tree(), to, carry)
+
+## the mode of the game that travels (a visit runs as the Modo Golismeo whatever it is)
+func _mode() -> bool:
+	return bool(base.get("chavisca", false)) if visiting() else bool(G.chavisca)
+
+func _car_of(c) -> Dictionary:
+	return {"kind": String(c.kind), "paint": int(c.paint), "hp": float(c.hp), "fuel": float(c.fuel)}
+
+## what of MapData.viaje goes on from trip to trip (the self-test's own)
+func _kept() -> Dictionary:
+	var out := {}
+	for k in ["test", "fails", "prefix", "notes"]:
+		if MapData.viaje.has(k):
+			out[k] = MapData.viaje[k]
+	return out
+
+# ---------------- the save ----------------
+func _file() -> String:
+	return path if visiting() else String(G._slot_path(G.slot))
+
+func _store(d: Dictionary) -> void:
+	var f := FileAccess.open(_file(), FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d))
+
+## a visit's save: the one it came with, and only what ALLOW names as it is now; where you are, and the car you have
+func _visit_dict() -> Dictionary:
+	var d: Dictionary = base.duplicate(true)
+	for k in ALLOW:
+		d[k] = G.get(k)
+	d["town"] = MapData.town
+	var p: Vector2 = G.player.p if G.player != null else Vector2.ZERO
+	d["at"] = [p.x, p.y, float(G.cam_yaw)]
+	d.erase("car")
+	var c = G.in_car if G.in_car != null else car_ref
+	if c != null and is_instance_valid(c):
+		var cd := _car_of(c)
+		cd["p"] = [float(c.p.x), float(c.p.y), float(c.h)]
+		d["car"] = cd
+	return d
+
+## game.gd _save, in a visit (the pause menu's Save, a step begun)
+func save() -> void:
+	if visiting():
+		_store(_visit_dict())
+
+## the save as it must be for the game to go on in `to`
+func _write(to: String) -> void:
+	var d: Dictionary
+	if visiting():
+		d = _visit_dict()
+	else:
+		G._save(int(G.save_si))
+		var got = G._load_slot(int(G.slot))
+		if not (got is Dictionary):
+			return
+		d = got
+	d["town"] = to if to != "" else HOME
+	d.erase("at")
+	d.erase("car")
+	_store(d)
+	wrote = d.duplicate(true)
+
+## game.gd _continue: is this save another town's, or a visit to this one? Then it is dealt with here (true)
+func takes(d: Dictionary, from_slot: int) -> bool:
+	if not d.has("town"):
+		return false                               # (a save that never travelled: of the town the game is in)
+	var t := String(d["town"])
+	if t == HOME:
+		t = ""
+	if t != MapData.town:
+		if not has_town(t):
+			return false                           # (a town this copy of the game does not bring: it goes on here)
+		var carry := _kept()
+		carry["trip"] = {"slot": from_slot, "how": "load", "chavisca": bool(G.chavisca)}
+		G.menu.close()
+		G.hud.fade.modulate.a = 1.0
+		going = true
+		cambia(get_tree(), t, carry)
+		return true
+	if MapData.town == "":
+		return false
+	_begin_visit(d, from_slot)
+	return true
+
+## game.gd _boot_done: the town is built and a trip was under way. True if a game goes on from it
+func resume() -> bool:
+	if not MapData.viaje.has("trip"):
+		return false
+	_trip = MapData.viaje["trip"]
+	MapData.viaje.erase("trip")
+	if String(_trip.get("how", "")) == "menu":
+		return false
+	G.chavisca = bool(_trip.get("chavisca", false))        # (which of the slot's two files: game.gd _slot_path)
+	var slot := int(_trip.get("slot", 0))
+	if G._load_slot(slot) == null:
+		_trip = {}
+		return false
+	G._continue(slot)
+	if MapData.town == "":
+		_arrive_home()
+	_trip = {}
+	return true
+
+func _begin_visit(d: Dictionary, from_slot: int) -> void:
+	path = String(G._slot_path(from_slot))       # (named while the game's mode is still the save's)
+	base = d.duplicate(true)
+	G.slot = from_slot
+	G.chavisca = true                            # only walking about here: as the Modo Golismeo, whatever the save is
+	G.weekday = int(d.get("weekday", 0)) % 7
+	G.day_n = int(d.get("day_n", 0))
+	G.stats = (d.get("stats", {}) as Dictionary).duplicate(true)      # (your name; nothing of it goes back)
+	G.stats.erase("agenda")                      # (Tía Paca's Agenda is of Madridejos's people: none of them here)
+	G.menu.close()
+	G.look_sel = Creator.clean(d.get("look"))
+	G._apply_look()
+	G.money = int(d.get("money", 0))
+	G.saffron = int(d.get("saffron", 0))
+	G.pc = int(d.get("pc", 0))
+	G.set_time(float(d.get("clock", 9.0)))
+	G.start_game(G._idx("tbc"))
+	G.hud.bare = bool(base.get("chavisca", false))      # (a story game keeps its little map, its clock and its slate; the Modo Golismeo has none anywhere)
+	G.hud.set_objective(G._tag(), Loc.t(obj()))
+	_arrive_town(d)
+
+# ---------------- arriving ----------------
+func _black_in() -> void:
+	G.cine_lock = false
+	G._door_cool = 1.5
+	G.hud.fade.modulate.a = 1.0
+	if G.get("escenas") != null and G.escenas != null:
+		G.escenas.fade(0.0, 0.9)
+	else:
+		G._blink()
+
+## on foot at `p`, facing `h`; the camera on the nearest bearing to it with room behind (pueblo.gd _open_yaw: with a
+## wall at your back -- the shelter, the station -- it would sit on your head)
+func _stand(p: Vector2, h: float) -> void:
+	if G.in_car != null:
+		G.in_car.set_speed(Vector2.ZERO)
+		G._exit_car()
+	G.player.p = p
+	G.player.h = h
+	G.player.sync()
+	var ch: float = load("res://scripts/pueblo.gd")._open_yaw(p, h)
+	G.cam_yaw = ch
+	G.cam_pos = Vector3(p.x - sin(ch) * 1.6, MapData.height(p) + 2.2, p.y - cos(ch) * 1.6)
+	G.cam_look = MapData.at(p, 1.6)
+	G.pull = 0.3
+
+## the car the trip brought, at the wheel of it on the road: Tía Paca's own if it is one of its kind
+func _drive_in(cd: Dictionary, p: Vector2, h: float, enter := true):
+	var kind := String(cd.get("kind", "z15"))
+	if not CarS.SPECS.has(kind):
+		kind = "z15"
+	var c = null
+	if G.paca_car != null and is_instance_valid(G.paca_car) and String(G.paca_car.kind) == kind and MapData.town == "":
+		c = G.paca_car
+		if G.in_car != null and G.in_car != c:
+			G.in_car.set_speed(Vector2.ZERO)
+			G._exit_car()
+		c.place(p, h)
+	else:
+		if G.in_car != null:
+			G.in_car.set_speed(Vector2.ZERO)
+			G._exit_car()
+		c = CarS.new()
+		G.add_child(c)
+		c.setup(kind, int(cd.get("paint", 0xf4f4f0)), p, h)
+		G.cars.append(c)
+	c.hp = clampf(float(cd.get("hp", c.hp)), 1.0, float(c.spec["hp"]))
+	c.fuel = clampf(float(cd.get("fuel", 1.0)), 0.0, 1.0)
+	c.set_speed(Vector2.ZERO)
+	car_ref = c
+	if enter:
+		if G.in_car != c:
+			G.player.p = p
+			G.player.sync()
+			G._enter_car(c)
+		G.cam_yaw = h
+	else:
+		c.park()
+	return c
+
+## where the gate that leads here from `from` leaves you: [p, heading, half the road]; [] if there is none
+func _gate_arrival(from: String) -> Array:
+	for def in GATES:
+		if String(def["in"]) == from and String(def["to"]) == MapData.town:
+			var rd: Array = _on_road(def["arrive"], def["way"])
+			if not rd.is_empty():
+				return [rd[0], atan2((rd[1] as Vector2).x, (rd[1] as Vector2).y), rd[2]]
+	return []
+
+func _arrive_by_road(from: String) -> bool:
+	var at: Array = _gate_arrival(from)
+	if at.is_empty():
+		return false
+	var h: float = at[1]
+	if _trip.has("car") and _trip["car"] is Dictionary:
+		_drive_in(_trip["car"], at[0], h)
+		arrived = "car"
+	else:                                        # (on foot through the gate: on the road's edge)
+		var u := Vector2(sin(h), cos(h))
+		_stand((at[0] as Vector2) + Vector2(-u.y, u.x) * (float(at[2]) + 0.6), h)
+		arrived = "foot"
+	return true
+
+## in a town to travel to, the game begun (at the clock's door): to where the trip leaves you, or the save had you
+func _arrive_town(d: Dictionary) -> void:
+	var how := String(_trip.get("how", "load"))
+	var from := String(MapData.viaje.get("from", ""))
+	arrived = ""
+	var stop: Array = []
+	if how == "bus":
+		for st in Paradas.stops:
+			if String(st["id"]) == Paradas.ARRIVE:
+				_stand(st["p"], float(st["h"]))
+				stop = [st["p"], float(st["h"])]
+				arrived = "bus"
+	elif how == "car" or how == "foot":
+		if _arrive_by_road(from):
+			G.hud.toast(Loc.t("t_viaje_llegas_" + MapData.town), 5.0)
+	elif d.get("at") is Array and (d["at"] as Array).size() >= 3:
+		var a: Array = d["at"]
+		_stand(Vector2(float(a[0]), float(a[1])), float(a[2]))
+		var cd = d.get("car")
+		if cd is Dictionary and cd.get("p") is Array and (cd["p"] as Array).size() >= 3:
+			var cp := Vector2(float(cd["p"][0]), float(cd["p"][1]))
+			_drive_in(cd, cp, float(cd["p"][2]), cp.distance_to(G.player.p) < 3.0)
+		arrived = "load"
+	save()
+	if arrived == "bus":
+		_set_down("parada", stop, "t_viaje_bus_" + MapData.town)
+		return
+	_black_in()
+
+## off the coach where the bus leaves you, as a scene (bus_escena.gd), or in a black if there can be none; then the word
+func _set_down(where: String, stop: Array, word: String) -> void:
+	var landed := func():
+		_stand(stop[0], float(stop[1]))
+		G._door_cool = 1.5
+		Sfx.jingle([392, 523], 0.12)
+		G.hud.toast(Loc.t(word), 5.0)
+	G.hud.fade.modulate.a = 1.0
+	if BusEscena.of(G).alight(where, stop, landed):
+		return
+	landed.call()
+	_black_in()
+
+## in Madridejos, the game loaded from the save as from the title: to the station's door, or the road
+func _arrive_home() -> void:
+	var how := String(_trip.get("how", ""))
+	var from := String(MapData.viaje.get("from", ""))
+	arrived = ""
+	if how == "bus":
+		var at: Array = bus_spot()
+		if not at.is_empty():
+			_stand(at[0], float(at[1]))
+			arrived = "bus"
+			_set_down("estacion", at, "t_viaje_bus_" + HOME)
+			return
+	elif how == "car" or how == "foot":
+		if _arrive_by_road(from):
+			G.hud.toast(Loc.t("t_viaje_llegas_" + HOME), 5.0)
+	if arrived != "":
+		_black_in()
+
+## game.gd _quit_to_menu, in a town the game travelled to: the title is Madridejos's
+func quit_menu() -> bool:
+	if MapData.town == "" or MapData.town == MapData._town_asked() or going:
+		return false
+	going = true
+	G.hud.fade.modulate.a = 1.0
+	var carry := _kept()
+	carry["trip"] = {"how": "menu"}
+	cambia(get_tree(), "", carry)
+	return true
+
+# ---------------- one town in the place of another ----------------
+const MAIN := "res://main.tscn"
+
+## what a script keeps of the town it was built in (static: it outlives the scene): the seats of its hand-built places,
+## what the zones drew on the map's plan, how much its streets were given
+static func _olvida() -> void:
+	var As = load("res://scripts/asientos.gd")
+	As.list = []
+	As._benches = []
+	As._props_n = -1
+	load("res://scripts/minimap.gd").extras = []
+	var Det = load("res://scripts/detalles.gd")
+	Det.placed = 0
+	Det.skips = 0
+	load("res://scripts/camunas_paradas.gd").stops = []
+	load("res://scripts/aceras_altas.gd")._areas = []
+	load("res://scripts/car.gd").held = false
+	var Pan = load("res://scripts/pancarta.gd")
+	Pan.letreros = []
+	Pan.telas_mas = []
+	Pan.ocultas = []
+	Pan.frutas_n = []
+	Pan._mercado = false
+
+## `town`: "" Madridejos, or a town to travel to (data/<town>/); `carry`: what the game there is to do once built.
+## Whoever calls is part of the scene that goes, so nothing is done here but leave word: the town goes at the next
+## frame's beginning (_fuera), and the other is read and built at the one after (_dentro), with nothing of the old left.
+static func cambia(tree: SceneTree, town: String, carry: Dictionary) -> void:
+	MapData.viaje = carry.duplicate(true)
+	MapData.viaje["town"] = town
+	MapData.viaje["from"] = MapData.town
+	tree.process_frame.connect(_fuera.bind(tree, town), CONNECT_ONE_SHOT)
+
+static func _fuera(tree: SceneTree, town: String) -> void:
+	tree.paused = false
+	Engine.time_scale = 1.0
+	tree.unload_current_scene()                  # (the town that was: gone before the other is read, not both at once)
+	tree.process_frame.connect(_dentro.bind(tree, town), CONNECT_ONE_SHOT)
+
+static func _dentro(tree: SceneTree, town: String) -> void:
+	_olvida()
+	MapData.load_town(town)
+	tree.change_scene_to_file(MAIN)

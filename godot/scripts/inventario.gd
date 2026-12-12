@@ -257,6 +257,9 @@ func key_items() -> Array:
 			"qty": 1,
 			"key": true,
 		})
+	# the drone (dron.gd, El del dron's): used, the camera flies free over the map; B (or Space) brings it back
+	if G.get("dron") != null and G.dron != null and G.dron.has():
+		out.append(G.dron.bag_row())
 	# the Juani's video camera (juani.gd, camara.gd): used, through your own eyes with «REC»; used again, put away
 	if bool(G.stats.get("camara", false)):
 		out.append({
@@ -309,6 +312,9 @@ func use_selected() -> bool:
 			close()
 			G.open_agenda()
 			return true
+		if key != null and String(key["id"]) == "dron" and G.get("dron") != null and G.dron != null:
+			close()
+			return G.dron.toggle()
 		if key != null and String(key["id"]) == "camara" and G.get("camara") != null and G.camara != null:
 			close()
 			return G.camara.toggle()
@@ -623,6 +629,14 @@ func _draw_icon(kind: String, c: Vector2, r: float) -> void:
 			draw_line(c + Vector2(-15, 6), c + Vector2(-8, 2.5), Color("d99b4a"), 6.0, true)
 			draw_circle(c + Vector2(10, -6.5), 3.2, Color("ff5514"))
 			draw_arc(c + Vector2(12, -14), 4.0, PI * 0.5, PI * 1.6, 8, Color("b9b4ac"), 2.0)
+		"dron":                                   # a little quadcopter from above: an X of arms, four rotors, the body and its light
+			for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				draw_line(c, c + k * 10.0, Color("2b2d33"), 3.0, true)
+				draw_circle(c + k * 10.0, 6.0, Color("c9d3dc"))
+				draw_arc(c + k * 10.0, 6.0, 0.0, TAU, 14, INK, 1.4)
+			draw_rect(Rect2(c + Vector2(-5, -5), Vector2(10, 10)), Color("3e424b"))
+			draw_rect(Rect2(c + Vector2(-5, -5), Vector2(10, 10)), INK, false, 1.4)
+			draw_circle(c + Vector2(0, -2), 1.8, Color("4fd16a"))
 		"camara":                                 # a camcorder: its dark body, the lens to the front, the red light
 			draw_rect(Rect2(c + Vector2(-13, -8), Vector2(20, 16)), Color("2b2d33"))
 			draw_rect(Rect2(c + Vector2(-13, -8), Vector2(20, 16)), INK, false, 1.6)

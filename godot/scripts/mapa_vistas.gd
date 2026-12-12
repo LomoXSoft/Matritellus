@@ -19,7 +19,7 @@ const GAMES := 2
 ## who runs each game (their photo on the map) and where it is played, by the register's id
 const GAME_FACE := {"box": "vip", "riña": "henry", "ajedrez_humano": "alcalde", "recress_juegos": "katakumba", "taxi": "koke",
 	"carreras": "xandro", "apuestas": "cuartos"}
-const NOT_NEIGHBOURS := ["goat"]
+const NOT_NEIGHBOURS := ["goat", "dronero"]      # (El del dron: not pointed out, the user, 12 Dec 2026: dron.gd)
 const PHOTOS_A_GO := 3          # new photos asked for at a time (a SubViewport each: marcas.gd photo), not 48 at once
 
 var G

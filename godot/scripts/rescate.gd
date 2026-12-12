@@ -209,7 +209,8 @@ func _land() -> void:
 	G.money = int(G.money) - paid
 	G._refresh_counts()
 	var bill: String = Loc.t("t_rescate_tieso") if _tieso else Loc.t("t_rescate_pago") % paid
-	G.hud.toast(Loc.t("t_rescate") + " " + bill + ((" " + Loc.t("t_rescate_side")) if _dropped else ""), 7.0)
+	var where: String = "t_rescate_" + String(MapData.town)     # (a town to travel to has its own word for where they leave you: no health centre there, viaje.gd)
+	G.hud.toast(Loc.t(where if MapData.town != "" and Loc.TX.has(where) else "t_rescate") + " " + bill + ((" " + Loc.t("t_rescate_side")) if _dropped else ""), 7.0)
 	Sfx.jingle([392, 523, 659], 0.14)
 	on = false
 	stage = ""
@@ -221,6 +222,9 @@ func _land() -> void:
 ## Tía Paca's car, brought round: parked on the street nearest the door you are at, a few metres along (not before
 ## the door, nor on another car)
 func _bring_car() -> void:
+	if MapData.town != "" and G.get("viaje") != null and G.viaje != null:      # (a town to travel to: the car that is yours there, on the street where its game leaves one: viaje.gd)
+		G.viaje.bring_car()
+		return
 	var c = G.paca_car
 	if c == null or not is_instance_valid(c):
 		return

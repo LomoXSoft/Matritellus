@@ -22,7 +22,7 @@
     {"id": "aceite", "tipo": "historia", "titulo": "m1", "cadena": "m1", "da": "Tía Paca", "necesita": [], "golismeo": false,
       "cuando": "al empezar la partida", "premio": "5 € por botella, +10 confianza (Paca)"},
     {"id": "velatorio", "tipo": "historia", "titulo": "m2", "cadena": "m2", "da": "Maruja", "necesita": ["aceite"], "golismeo": false,
-      "cuando": "al acabar el aceite", "premio": "20 €, +10 confianza (Maruja)"},
+      "cuando": "al acabar el aceite: te la pasa el Eusebio, su marido", "premio": "20 €, +10 confianza (Maruja)"},
     {"id": "movil", "tipo": "historia", "titulo": "d1_m1", "cadena": "d1_m1", "da": "Tía Paca (llamada)", "necesita": ["velatorio"], "golismeo": false,
       "cuando": "a la mañana siguiente", "premio": "+2500 y −2485 € (las pesetas), +10 confianza (Josefa); abre el negocio informática"},
     {"id": "puente", "tipo": "historia", "titulo": "d1_m2", "cadena": "d1_m2", "da": "Alberto", "necesita": ["movil"], "golismeo": false,

@@ -98,6 +98,9 @@ func _wanted() -> Array:
 	if not g.get("_booted"):
 		return []                                 # the loading screen: nothing to press yet
 	var phase: String = g.phase
+	var dr = g.get("dron")
+	if dr != null and dr.on:
+		return dr.touch_buttons()                 # (the drone up: Subir, Bajar, Rápido, Volver: dron.gd)
 	var ia = g.get("inaug")
 	if ia != null and ia.busy():
 		return ia.touch_buttons()                 # (a place's opening: Cortar while the ribbon waits, nothing else)
@@ -136,6 +139,9 @@ func _wanted() -> Array:
 			# (ajedrez) chess on the square: a finger picks the squares on the board itself; these are Vista, Soltar, II
 			var aj = g.get("ajedrez")
 			return aj.touch_buttons() if aj != null and aj.has_method("touch_buttons") else []
+	var bus = g.get_node_or_null("BusEscena")
+	if bus != null and bus.on:                    # (a bus scene, bus_escena.gd: Saltar once it has been seen, nothing the first time)
+		return [[Loc.t("tch_bus_saltar"), "interact", "big"]] if bus.can_skip else []
 	if g.get("hud_hidden") == true and menu == null and not g.get("map_open"):
 		return []
 	if g.get("inventario") != null and g.inventario.open:

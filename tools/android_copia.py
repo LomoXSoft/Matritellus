@@ -159,11 +159,13 @@ def _gradle(COPY: pathlib.Path, play: bool) -> None:
     # Google Play Billing 3.3.0, MIT; robocopy has just taken addons/ away, godot/ has none): their export plugins put
     # their .aar, their Maven dependencies and AdMob's application id (AdmobPlugin/android_export.cfg) into the bundle
     shutil.copytree(ROOT / 'tools' / 'play_addons', COPY / 'addons', dirs_exist_ok=True)
+    if play:      # Google Play's own update notice (tools/play_update, MatriUpdate): the Play package only, never the GitHub APK
+        shutil.copytree(ROOT / 'tools' / 'play_addons_play', COPY / 'addons', dirs_exist_ok=True)
     p = COPY / 'project.godot'
     t = p.read_text(encoding='utf8')
     assert '[editor_plugins]' not in t
     t = t.rstrip('\n') + ('\n\n[editor_plugins]\n\nenabled=PackedStringArray("res://addons/AdmobPlugin/plugin.cfg", '
-                          '"res://addons/GodotGooglePlayBilling/plugin.cfg")\n')
+                          '"res://addons/GodotGooglePlayBilling/plugin.cfg"%s)\n' % (', "res://addons/MatriUpdate/plugin.cfg"' if play else ''))
     p.write_text(t, encoding='utf8', newline='\n')
 
 

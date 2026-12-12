@@ -537,6 +537,13 @@ func place_street(field: String) -> String:
 
 # ---------------- the counters (Miscelánea) ----------------
 ## [label key, value as shown]
+## [found, all] of the shortcuts (Pretil's atajo.gd, read when asked: the kit is Pretil's)
+func _atajos() -> Array:
+	if not ResourceLoader.exists("res://scripts/atajo.gd"):
+		return [0, 0]
+	var r = load("res://scripts/atajo.gd").found_total(G)
+	return [int(r[0]), int(r[1])] if r is Array and r.size() >= 2 else [0, 0]
+
 func counters() -> Array:
 	var st: Dictionary = G.stats
 	var km := func(m: float) -> String: return ("%.1f km" % (m / 1000.0)).replace(".", "," if Loc.comma() else ".")
@@ -546,6 +553,7 @@ func counters() -> Array:
 		["com_c_folk", "%d / %d" % [count_met(), roster().size()]],
 		["com_c_places", "%d / %d" % [count_places(), places().size()]],
 		["com_c_saffron", str(int(st.get("azafran_cogido", G.saffron)))],
+		["com_c_atajos", "%d / %d" % _atajos()],      # (the shortcuts found: Pretil's atajo.gd; the user, 12 Dec 2026)
 		["com_c_cacas", str(int(st.get("cacas", 0)))],
 		["com_c_earned", "%d €" % int(st.get("com_earned", 0))],
 		["com_c_foot", km.call(float(st.get("com_m_foot", 0.0)))],

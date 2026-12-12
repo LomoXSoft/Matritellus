@@ -1,0 +1,14 @@
+Sonidos grabados por otros. Los demas de esta carpeta son nuestros o estan hechos en el codigo.
+
+aullido.ogg  --  "Cooper Creek 20160313_014852 solitary wolf howl very clear.wav" de betchkal  --  CC0 (dominio
+                 publico: no obliga a citar a nadie; se apunta de donde viene)
+                 https://freesound.org/people/betchkal/sounds/500646/
+                 El aullido de un lobo solo. De sus 55 s se usan 4,2 (del 40,4 al 44,6), en mono, con un filtro de
+                 graves, la salida fundida y el volumen igualado, pasado a ogg con ffmpeg. Es el aullido del Pecado
+                 Mayor al salir a correr (godot/scripts/camunas_fiesta_son.gd).
+
+aullido_coro.ogg  --  "Wolves - Yellowstone National Park" de Nivatius  --  CC0 (dominio publico)
+                 https://freesound.org/people/Nivatius/sounds/519592/
+                 Una manada aullando. De sus 35,7 s se usan 4,8 (del 19,5 al 24,3), en mono, con un filtro de
+                 graves, la entrada y la salida fundidas y el volumen igualado, pasado a ogg con ffmpeg. Es el aullido
+                 de todos los Pecados a la vez: al empezar cada tanda de carreras y al irse (godot/scripts/camunas_fiesta.gd).

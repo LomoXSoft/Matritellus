@@ -575,6 +575,8 @@ func set_look(o: Dictionary) -> void:
 		_ti = inner.get_child_count(); _tn = neck.get_child_count()
 		_panuelo(int(o.get("pena", 0)), int(o.get("kerchief", 0xd23b3b)))
 		_tag_since("panuelo", _ti, _tn)
+	if String(o.get("mote_se_ve", "")) != "":
+		_mote_se_ve(String(o["mote_se_ve"]))
 	if bool(o.get("smoke", false)):
 		_cigarette()
 	_carro = null
@@ -583,6 +585,26 @@ func set_look(o: Dictionary) -> void:
 	Parts.thin(vis)                              # (eyes, buttons and earrings are not drawn from across the square)
 	if merge_ok and not track_layers:            # (after thin: what is drawn alike goes together)
 		_merge_pieces()
+
+## What a neighbour's nickname shows (motes.gd; the user, 12 Dec 2026: «quizás podríamos añadir muletas o parches para
+## una coja y un tuerto y cosas así»): a crutch under the right arm, a black patch over the right eye with its strap, a
+## bandaged right hand. In colours the town already has (no new materials: guion/plan_optimizacion.md).
+func _mote_se_ve(se: String) -> void:
+	match se:
+		"parche":
+			_acc("ball", 0x1b1b1f, Vector3(-0.17, 1.41, 0.475), Vector3(0.15, 0.13, 0.05))
+			var strap := _acc("cyl", 0x1b1b1f, Vector3(0, 1.45, 0), Vector3(0.53, 0.016, 0.53))
+			strap.rotation.z = 0.32
+		"muleta":
+			var x: float = -(_hx + 0.07)
+			_acc("cyl", 0xb9bec4, Vector3(x, 0.47, 0.04), Vector3(0.04, 0.9, 0.04))
+			_acc("box", 0x1b1b1f, Vector3(x, 0.93, 0.04), Vector3(0.07, 0.05, 0.16))
+			_acc("box", 0x1b1b1f, Vector3(x, 0.66, 0.04), Vector3(0.05, 0.035, 0.11))
+			_acc("ball", 0x1b1b1f, Vector3(x, 0.03, 0.04), Vector3.ONE * 0.06)
+		"vendaje":
+			var b := Parts.part("ball", 0xf4f1e8, Vector3.ZERO, Vector3.ONE * 1.18)
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_hl.add_child(b)
 
 ## The Manchegan shopping trolley (the user, 25 Nov 2026: "quiero que lleven un carro de compra manchego los NPCs
 ## ancianos", with a photo): a tartan bag on a metal frame, a black flap over its top, two wheels, the handle in the right

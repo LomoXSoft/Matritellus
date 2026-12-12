@@ -81,8 +81,8 @@
     5,
     1
    ],
-   "role": "«Yo no cotilleo. Yo archivo.» Va a todos los velatorios.",
-   "where": "Por la calle; la llevas al tanatorio.",
+   "role": "La mujer del Eusebio. «Yo no cotilleo. Yo archivo.» Va a todos los velatorios.",
+   "where": "Por la plaza; el Eusebio te pide que la lleves al tanatorio.",
    "notes": "Sabe cosas de tus padres."
   },
   {
@@ -129,9 +129,9 @@
     1,
     3
    ],
-   "role": "Lleva el bar del kiosco. Sin aceite no hay tostás.",
+   "role": "Lleva el bar del kiosco. Sin aceite no hay tostás. Indomable: no le manda ni su madre.",
    "where": "Kiosco de la Plaza del Ayuntamiento.",
-   "notes": "La Paca le llama «tu primo Eusebio»."
+   "notes": "La Paca le llama «tu primo Eusebio». Casado con la Maruja."
   },
   {
    "id": "loli",
@@ -1478,6 +1478,14 @@
    "label": "el «fantasma»",
    "detail": "La figura blanca que os hace salir corriendo es el Tío Gerardo, blanco de harina al salir del molino. Ellos no llegan a saberlo.",
    "source": "ju_gerardo"
+  },
+  {
+   "a": "eusebio",
+   "b": "maruja",
+   "kind": "familia",
+   "label": "su mujer",
+   "detail": "«Acércame a la Maruja, mi mujer, al tanatorio.» Lleva toa la mañana dándole la brasa.",
+   "source": "eusebio_maruja"
   }
  ],
  "cabos": [

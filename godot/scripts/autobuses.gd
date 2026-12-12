@@ -12,7 +12,8 @@ extends Node
 ## Bought at the window, a little scene before the black, as a loading screen (the user, 9 Dec 2026: «una pequeña
 ## animación del autobús llegando, abriendo la puerta y el jugador subiéndose con fundido a negro al final»): out on the
 ## platform of the empty bay (Pretil's estacion.gd: bay WRECK_BAY, empty once restored), a coach of the station's model
-## drives in nose first, stops, its door slides open, you walk to it and get on, black. The action key skips it.
+## drives in nose first, stops, its door slides open, you walk to it and get on, it leaves, black; and at the stop it
+## pulls up and you get off (bus_escena.gd, 12 Dec 2026). The action key skips a scene already seen once.
 
 const Parts = preload("res://scripts/parts.gd")
 const FARE := 2                       # euros a ticket (mine: a town bus; the user gave no price)
@@ -36,8 +37,25 @@ func restored() -> bool:
 	var s = station()
 	return s != null and bool(s.get("restored"))
 
+## where the coach in from another town leaves you (viaje.gd): on the platform, where you wait for one (bus_escena.gd),
+## your back to its bay; [] with no station
+func arrival() -> Array:
+	var es = station()
+	if es == null or not es.has_method("map_at"):
+		return []
+	var bay: Dictionary = _bay_of(es)
+	var d: Vector2 = bay["d"]
+	var n: Vector2 = bay["n"]
+	var door_f: Vector2 = (bay["mid"] as Vector2) + d * DOOR_Z - n * (float(bay["wide"]) / 2.0)
+	var wait_f: Vector2 = door_f - n * 1.7 - d * 0.6
+	var p: Vector2 = es.map_at(wait_f.x, wait_f.y)
+	var out: Vector2 = (p - (es.map_at(door_f.x, door_f.y) as Vector2)).normalized()
+	return [p, atan2(out.x, out.y)]
+
 ## where you get off at a stop, on the map, and which way you face then
 func stop_at(id: String) -> Array:
+	if G.get("viaje") != null and G.viaje.is_town(id):      # (another town: the coach leaves from here, and viaje.gd says where it sets you down there)
+		return G.viaje.bus_spot() if G.viaje.can_go(id) else []
 	match id:
 		"cementerio":
 			var cm = G.world.get("cementerio")
@@ -61,18 +79,47 @@ func stop_at(id: String) -> Array:
 
 # ---------------- the ticket window ----------------
 ## The ticket seller asks where to (taquilla.gd hands her talk here while the station is restored); true if it did.
+## Since the other towns (the user, 12 Dec 2026: «que te pregunte si viajas dentro del pueblo o a fuera. Dentro del
+## pueblo salen las paradas y fuera del pueblo de momento solo Camuñas»): first that question, then the stops or the
+## towns; with no other town in the game, the stops straight away, as before.
 func ticket(who) -> bool:
 	if not restored():
 		return false
-	var opts: Array = []
 	var before: String = G.phase
+	if _far_opts(who, before).is_empty():
+		_ask_stops(who, before)
+		return true
+	var opts: Array = [[Loc.t("bus_dentro"), _ask_stops.bind(who, before)], [Loc.t("bus_afuera"), _ask_far.bind(who, before)],
+		[Loc.t("bus_nada"), _no.bind(who, before)]]
+	G.ask(who, who.shown_name(), String(Loc.t(_own("bus_donde", who)).pick_random()), opts)
+	return true
+
+## each clerk asks in her own words (Loc "<key>_<id>", taquilla.gd), or the plain key
+func _own(key: String, who) -> String:
+	return key + "_" + String(who.id) if Loc.raw(key + "_" + String(who.id)) != null else key
+
+## round the town: the stops
+func _ask_stops(who, before: String) -> void:
+	var opts: Array = []
 	for id in STOPS:
 		if not stop_at(id).is_empty():
 			opts.append([Loc.t("bus_a_" + id) % FARE, _buy.bind(who, id, before)])
 	opts.append([Loc.t("bus_nada"), _no.bind(who, before)])
-	var q: String = "bus_q_" + String(who.id) if Loc.raw("bus_q_" + String(who.id)) != null else "bus_q"      # (each clerk asks in her own words: taquilla.gd)
-	G.ask(who, who.shown_name(), String(Loc.t(q).pick_random()), opts)
-	return true
+	G.ask(who, who.shown_name(), String(Loc.t(_own("bus_q", who)).pick_random()), opts)
+
+## the other towns the coach goes to (viaje.gd)
+func _far_opts(who, before: String) -> Array:
+	var opts: Array = []
+	for town in (G.viaje.TOWNS if G.get("viaje") != null else []):
+		if G.viaje.can_go(town) and not stop_at(town).is_empty():
+			opts.append([Loc.t("bus_a_" + town) % G.viaje.FARE, _buy.bind(who, town, before)])
+	return opts
+
+## out of the town: for now only Camuñas
+func _ask_far(who, before: String) -> void:
+	var opts: Array = _far_opts(who, before)
+	opts.append([Loc.t("bus_nada"), _no.bind(who, before)])
+	G.ask(who, who.shown_name(), String(Loc.t(_own("bus_fuera", who)).pick_random()), opts)
 
 ## the phase as it was before her question (G.ask leaves it at "talking")
 func _back(before: String) -> void:
@@ -87,15 +134,19 @@ func _no(who, before := "play") -> void:
 
 func _buy(who, id: String, before := "play") -> void:
 	_back(before)
-	if int(G.money) < FARE:
+	var far: bool = G.get("viaje") != null and G.viaje.is_town(id)
+	var fare: int = G.viaje.FARE if far else FARE
+	if int(G.money) < fare:
 		var sk: String = "bus_sin_" + String(who.id) if Loc.raw("bus_sin_" + String(who.id)) != null else "bus_sin"
-		G.say(who.shown_name(), [Loc.t(sk) % FARE], who.voice)
+		G.say(who.shown_name(), [Loc.t(sk) % fare], who.voice)
 		return
 	var why: String = G.zonas._blocked() if G.get("zonas") != null else ""
+	if far:                                       # (to another town: and not in the middle of a mission, viaje.gd)
+		why = G.viaje.blocked()
 	if why != "":
 		G.hud.toast(Loc.t(why), 3.0)
 		return
-	G.money -= FARE
+	G.money -= fare
 	G._refresh_counts()
 	G.stats["bus_viajes"] = int(G.stats.get("bus_viajes", 0)) + 1
 	G.say(who.shown_name(), [String(Loc.t("bus_vale").pick_random())], who.voice, func(): board(id))
@@ -111,6 +162,12 @@ func travel(id: String) -> void:
 	G.escenas.fade(1.0, 0.7, func(): _arrive(id, at))
 
 func _arrive(id: String, at: Array) -> void:
+	var by_coach := _by_coach
+	_by_coach = false
+	if G.get("viaje") != null and G.viaje.is_town(id):      # (another town: the screen black, viaje.gd takes it from here)
+		going = ""
+		G.viaje.leave(id, "bus")
+		return
 	if G.indoors:                                 # (bought at the window, inside the station)
 		G.indoors = false
 		G.inside_of = null
@@ -128,36 +185,46 @@ func _arrive(id: String, at: Array) -> void:
 	G.cam_pos = Vector3(p.x - sin(h) * 1.6, MapData.height(p) + 2.2, p.y - cos(h) * 1.6)
 	G.cam_look = MapData.at(p, 1.6)
 	G.pull = 0.3
-	G.cine_lock = false
-	going = ""
-	Sfx.jingle([392, 523], 0.12)
-	G.hud.toast(Loc.t("t_bus_llegas_" + id), 5.0)
+	var landed := func():
+		G.cine_lock = false
+		going = ""
+		Sfx.jingle([392, 523], 0.12)
+		G.hud.toast(Loc.t("t_bus_llegas_" + id), 5.0)
+	if by_coach and BusEscena.of(G).alight("parada", at, landed):      # (the coach you got on sets you down: bus_escena.gd)
+		return
+	landed.call()
 	G.escenas.fade(0.0, 0.9)
 
 # ---------------- the coach coming in, and you on it ----------------
-const DRIVE := 4.2                    # seconds it takes to come in
-const IN_FROM := 14.0                 # metres back along the bay it comes from
-const DOOR_Z := 3.34                  # the door's middle, from the coach's middle forwards (its front at 4.09)
-const DOOR_W := 0.9
-const DOOR_H := 1.9
+# The scene is bus_escena.gd's since 12 Dec 2026 (the user: «una escena cinemática de pocos segundos tanto de subida
+# como de bajada del autobús, tanto para parada como estación ... Que se pueda saltar si ya se ha visto»): the coach
+# comes along the lane, into the bay, you get on, it backs out and is gone; and where you get off, it sets you down.
+# What is kept here is the bay and what the self-test reads of the scene.
+const BusEscena = preload("res://scripts/bus_escena.gd")
+const DRIVE := BusEscena.T_IN         # seconds it takes to come in
+const DOOR_Z := BusEscena.DOOR_Z      # the door's middle, from the coach's middle forwards (its front at 4.09)
 var boarding := ""                    # the trip whose coach is coming ("" none)
-var board_t := 0.0
-var door_open := 0.0                  # 0 shut .. 1 open (the self-test)
-var _coach: Node3D                    # the coach and its door: in the station's frame (estacion.gd's own: x = u, z = v)
-var _leaf: Node3D
-var _bay := {}                        # mid, d, n (frame), g, pitch
-var _walked := false
-var _black := false
+var board_t := 0.0                    # (the scene's own clock, door and coach: the self-test)
+var door_open := 0.0
+var _coach: Node3D
+var _by_coach := false                # you came on the coach (board): it sets you down at the stop, as a scene too
 
-## on board: to the platform in a black, the coach in, the door, you up its step, black; then the trip
+## on board: to the platform in a black, the coach in, the door, you up its step, it goes, black; then the trip
 func board(id: String) -> void:
 	var es = station()
-	if es == null or stop_at(id).is_empty() or going != "" or boarding != "" or load(es.BUS) == null:
+	var sc = BusEscena.of(G)
+	if es == null or stop_at(id).is_empty() or going != "" or boarding != "" or not sc.can("estacion", []):
 		travel(id)
 		return
 	boarding = id
 	G.cine_lock = true
-	G.escenas.fade(1.0, 0.45, _board_set)
+	G.escenas.fade(1.0, 0.45, func():
+		if G.indoors:                             # (bought at the window, inside the station)
+			G.indoors = false
+			G.inside_of = null
+		G._door_cool = 1.0
+		if not sc.board("estacion", [], _board_done):
+			_board_done())
 
 func _bay_of(es) -> Dictionary:
 	var d := Vector2(3.2, 5.0).normalized()       # (as estacion.gd _coaches lays its own: nose in along the bay's slanted kerb)
@@ -175,130 +242,27 @@ func _bay_of(es) -> Dictionary:
 	return {"mid": mid, "d": d, "n": n, "wide": wide, "g": (front_g * 48.0 + back_g * 39.5) / 87.5 + 0.03,
 		"pitch": -atan2(front_g - back_g, 87.5 * es.BUS_S)}
 
-## a spot of the station's frame on the map, and its height `up` over the ground there
-func _w(es, f: Vector2, up: float) -> Vector3:
-	var m: Vector2 = es.map_at(f.x, f.y)
-	return MapData.at(m, up)
-
-func _board_set() -> void:
-	var es = station()
-	if G.indoors:                                 # (bought at the window, inside the station)
-		G.indoors = false
-		G.inside_of = null
-	G._door_cool = 1.0
-	_bay = _bay_of(es)
-	var d: Vector2 = _bay["d"]
-	var n: Vector2 = _bay["n"]
-	var mid: Vector2 = _bay["mid"]
-	_coach = Node3D.new()
-	_coach.name = "AutobusLlega"
-	var model: Node3D = (load(es.BUS) as PackedScene).instantiate()
-	model.scale = Vector3.ONE * float(es.BUS_S)
-	_coach.add_child(model)
-	var wide: float = _bay["wide"]
-	var x: float = -wide / 2.0                    # its right side, the kerb's (the door side)
-	var hole := MeshInstance3D.new()              # the doorway, dark inside...
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.03, DOOR_H, DOOR_W)
-	hole.mesh = bm
-	hole.material_override = Parts.mat(0x16181b)
-	hole.position = Vector3(x - 0.005, 0.38 + DOOR_H / 2.0, DOOR_Z)
-	_coach.add_child(hole)
-	_leaf = Node3D.new()                          # ...and its leaf: glass in a dark frame, out and back along the side
-	_leaf.add_child(Parts.part("box", 0x2c3034, Vector3.ZERO, Vector3(0.05, DOOR_H, DOOR_W)))
-	_leaf.add_child(Parts.part("box", 0x7d97a6, Vector3(-0.012, 0.12, 0.0), Vector3(0.04, DOOR_H - 0.5, DOOR_W - 0.14)))
-	_leaf.position = Vector3(x - 0.03, 0.38 + DOOR_H / 2.0, DOOR_Z)
-	_coach.add_child(_leaf)
-	es.add_child(_coach)
-	door_open = 0.0
-	board_t = 0.0
-	_walked = false
-	_black = false
-	_place_coach(0.0)
-	# you on the platform, by where its door will stop, facing the bay
-	var door_f: Vector2 = mid + d * DOOR_Z - n * (wide / 2.0)
-	var wait_f: Vector2 = door_f - n * 1.7 - d * 0.6
-	var p: Vector2 = es.map_at(wait_f.x, wait_f.y)
-	var to_door: Vector2 = es.map_at(door_f.x, door_f.y) - p
-	G.player.p = p
-	G.player.h = atan2(to_door.x, to_door.y)
-	G.player.sync()
-	G.cam_yaw = G.player.h
-	# the shots, as in a film (the user, 9 Dec 2026: «En modo cinemático (barras negras) y con planos de cámara
-	# cinematográficos»; the bars are escenas.gd's): low and wide as it comes, from behind as it pulls in, the door close,
-	# over your shoulder to it, and wide again as you get on
-	var at0: Vector2 = mid - d * IN_FROM
-	var at1: Vector2 = mid - d * IN_FROM * pow(1.0 - 2.0 / DRIVE, 2.4)
-	var wait2: Vector2 = door_f - n * 1.7 - d * 0.6
-	var to_d: Vector2 = (door_f - wait2).normalized()
-	var shots: Array = [
-		[_w(es, mid + d * 9.0 - n * 2.2, 0.45), _w(es, mid + d * 8.4 - n * 2.6, 0.5), _w(es, at0, 1.6), _w(es, at1, 1.5), 2.0],
-		[_w(es, mid - d * 19.0 - n * 1.2, 2.6), _w(es, mid - d * 15.5 - n * 1.0, 2.4), _w(es, at1, 1.4), _w(es, mid + d * 2.0, 1.4), DRIVE - 2.0 + 0.2],
-		[_w(es, door_f - n * 0.75 + d * 2.8, 1.35), _w(es, door_f - n * 0.8 + d * 2.5, 1.3), _w(es, door_f - n * 0.2, 1.25), _w(es, door_f - n * 0.3, 1.2), 1.2],
-		[_w(es, wait2 - to_d * 1.6 - d * 1.2, 1.65), _w(es, wait2 - to_d * 0.8 - d * 1.0, 1.6), _w(es, door_f + d * 0.4, 1.2), _w(es, door_f + d * 0.3, 1.15), 1.5],
-		[_w(es, mid + d * 8.0 - n * 3.2, 0.9), _w(es, mid + d * 7.6 - n * 3.4, 0.95), _w(es, door_f, 1.2), _w(es, door_f - d * 0.6, 1.3), 3.0]]
-	G.escenas.play(shots)
-	G.cine_fov = 40.0                             # (a longer lens than the game's)
-	Sfx.noise(1.2, -18.0)
-	G.escenas.fade(0.0, 0.4)
-
-## the coach `k` of the way in (0 back along the bay, 1 stopped), eased to its stop
-func _place_coach(k: float) -> void:
-	var es = station()
-	if es == null or _coach == null or not is_instance_valid(_coach):
-		return
-	var d: Vector2 = _bay["d"]
-	var e := 1.0 - pow(1.0 - clampf(k, 0.0, 1.0), 2.4)
-	var at: Vector2 = (_bay["mid"] as Vector2) - d * IN_FROM * (1.0 - e)
-	_coach.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)) * Basis(Vector3.RIGHT, float(_bay["pitch"])), Vector3(at.x, float(_bay["g"]), at.y))
-
-func _board_tick(dt: float) -> void:
-	board_t += dt
-	if Input.is_action_just_pressed("interact") and board_t > 0.6 and not _black:      # (seen it before: straight to the black)
-		board_t = maxf(board_t, DRIVE + 3.9)
-	_place_coach(board_t / DRIVE)
-	if board_t >= DRIVE + 0.2 and door_open < 1.0:
-		if door_open == 0.0:
-			Sfx.noise(0.35, -14.0)                # (the air of its door)
-		door_open = minf(door_open + dt / 0.8, 1.0)
-		var x: float = -float(_bay["wide"]) / 2.0
-		var out := clampf(door_open / 0.35, 0.0, 1.0)
-		var back := clampf((door_open - 0.35) / 0.65, 0.0, 1.0)
-		_leaf.position = Vector3(x - 0.03 - 0.12 * out, 0.38 + DOOR_H / 2.0, DOOR_Z - (DOOR_W - 0.05) * back)
-	if board_t >= DRIVE + 1.0 and not _walked:
-		_walked = true
-		var es = station()
-		var d: Vector2 = _bay["d"]
-		var n: Vector2 = _bay["n"]
-		var door_f: Vector2 = (_bay["mid"] as Vector2) + d * DOOR_Z - n * (float(_bay["wide"]) / 2.0)
-		var step_f: Vector2 = door_f - n * 0.35
-		var in_f: Vector2 = door_f + n * 0.5
-		G.escenas.walk_you([[es.map_at(step_f.x, step_f.y), null], [es.map_at(in_f.x, in_f.y), null]])
-	if board_t >= DRIVE + 3.9 and not _black:
-		_black = true
-		G.escenas.fade(1.0, 0.6, _board_done)
-
 func _board_done() -> void:
 	var id := boarding
 	boarding = ""
-	G.escenas.end()
-	G.cine_fov = 0.0
-	if _coach != null and is_instance_valid(_coach):
-		_coach.queue_free()
 	_coach = null
-	_leaf = null
 	G.player.visible = true
 	going = id
+	_by_coach = true
 	_arrive(id, stop_at(id))
 
 # ---------------- the gumball machine by its door ----------------
 func _process(dt: float) -> void:
 	if G == null:
 		return
-	if boarding != "" and _coach != null and is_instance_valid(_coach):
-		_board_tick(dt)
-		if board_t > DRIVE + 1.0 and _walked and not G.escenas.walks_you():
-			G.player.visible = false              # (on board)
+	if boarding != "":                            # (the scene's clock, door and coach, for whoever looks: the self-test)
+		var sc = BusEscena.of(G)
+		_coach = sc.coach if sc.on else null
+		board_t = sc.t if sc.on else 0.0
+		door_open = maxf(door_open, sc.door) if sc.on else 0.0
+	if (boarding != "" or going != "") and not G.cine_lock and not BusEscena.of(G).on:
+		boarding = ""                             # (the trip's scene taken away under it: a game loaded or left)
+		going = ""
 	_t -= dt
 	if _t > 0.0:
 		return
