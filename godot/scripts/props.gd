@@ -1035,6 +1035,24 @@ func _terrace_owner(c: Vector2):
 	return null
 
 # ================= jumps: tipped trailers parked along the streets (still called ramps in the code) =================
+const CamParadas = preload("res://scripts/camunas_paradas.gd")
+const RAMP_OFF_STOP := 60.0                    # (the coach comes 42 m and goes 38: a trailer in its way cut the scene short, 13 Dec 2026)
+
+## where a coach pulls up in this town, on the map (bus_escena.gd's scenes): Camuñas's shelters; in Madridejos the old
+## Garcilaso's shelter, the cemetery's stop and the station's door (autobuses.gd stop_at reads the same of the world)
+func coach_stops() -> Array:
+	var out: Array = []
+	if MapData.town != "":
+		for st in CamParadas.stops:              # (the list is the last town's built: only read in a town to travel to)
+			out.append(st["p"])
+		return out
+	for pair in [["colegio", "shelter"], ["cementerio", "bus_stop"], ["estacion", "door"]]:
+		var pl = world.get(pair[0]) if world != null else null
+		var v = pl.get(pair[1]) if pl != null else null
+		if v is Vector2 and (v as Vector2) != Vector2.ZERO:
+			out.append(v)
+	return out
+
 func _place_ramps() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
@@ -1046,7 +1064,12 @@ func _place_ramps() -> void:
 		if s.a.distance_to(s.b) < 38.0 or minf(float(MapData.clr[s.na]), float(MapData.clr[s.nb])) < 5.5:
 			continue
 		cands.append(s)
-	cands.shuffle()
+	for i in range(cands.size() - 1, 0, -1):     # (shuffled with its own seed, not the engine's: the same streets every time,
+		var j := rng.randi_range(0, i)           #  so a test that fails on a trailer fails again; Sistemas, 14 Dec 2026)
+		var sw = cands[i]
+		cands[i] = cands[j]
+		cands[j] = sw
+	var off_stops: Array = coach_stops()
 	for s in cands:
 		if ramps.size() >= 16:
 			break
@@ -1060,6 +1083,9 @@ func _place_ramps() -> void:
 				ok = false
 		for c in game.cars:                      # not where somebody has already parked
 			if c.p.distance_to(mid) < 14.0:
+				ok = false
+		for sp in off_stops:                     # (nor on the stretch a stop's coach comes and goes along: bus_escena.gd)
+			if (sp as Vector2).distance_to(mid) < RAMP_OFF_STOP:
 				ok = false
 		if not ok:
 			continue

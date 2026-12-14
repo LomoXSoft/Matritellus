@@ -21,7 +21,11 @@ extends Node
 ## anything and the pause page has no line of it. The plugins' own scripts are loaded by path, never named, so that a
 ## project without them still parses.
 ##
-## The European consent (UMP) is asked for once, when the ads are set up at boot, if the phone is where it is needed;
+## AdMob is only set going once the town is up (start(), from game.gd _boot_done), never while it loads: its web view
+## runs in a process of its own, and on a phone short of memory, the game put away while it loaded, Android killed
+## that process and Chromium the whole game with it (Optimización on the RMX5051, 13 Dec 2026, logs/home_z0_logcat.txt:
+## «Render process ... kill (OOM or update) wasn't handed by all associated webviews, killing application»).
+## The European consent (UMP) is asked for once, when the ads are set going after the boot, if the phone is where it is needed;
 ## "Privacidad de los anuncios" in the Premium window asks again.
 
 const REWARD := 150
@@ -52,6 +56,7 @@ var daily_day := ""                              # the last day its DAILY euros 
 var price := ""                                  # the ad-free version's price as Play gives it ("0,99 €")
 var ad_ready := false                               # a rewarded ad is loaded and can be shown
 var consent_asked := false                       # the phone is where the consent form is needed (for the privacy line)
+var started := false                             # AdMob set going (start(): once the town is up)
 var _admob: Node
 var _billing: Node
 var _showing := false                            # an ad is on the screen: from watch() until it is closed
@@ -83,7 +88,7 @@ func setup(game) -> void:
 				["rewarded_ad_user_earned_reward", _on_earned], ["rewarded_ad_dismissed_full_screen_content", _on_closed],
 				["rewarded_ad_failed_to_show_full_screen_content", _on_show_failed]]:
 			_admob.connect(s[0], s[1])
-		_admob.call("initialize")
+		# (not initialized here, while the town loads: start())
 	if ResourceLoader.exists(BILLING):
 		_billing = load(BILLING).new()
 		add_child(_billing)
@@ -92,6 +97,15 @@ func setup(game) -> void:
 		_billing.connect("query_purchases_response", _on_purchases)
 		_billing.connect("on_purchase_updated", _on_purchases)
 		_billing.call("start_connection")
+
+
+## AdMob set going, once: then the consent, then a rewarded ad loaded (game.gd _boot_done, when the town is up)
+func start() -> void:
+	if started or _admob == null:
+		return
+	started = true
+	_log("start: AdMob set going after the loading")
+	_admob.call("initialize")
 
 
 ## an Android package with its plugins, Google Play's or GitHub's (or a self-test)
@@ -192,6 +206,7 @@ func watch() -> void:
 		return
 	if not ad_ready or _admob == null:
 		_log("watch: none loaded yet")
+		start()                                  # (if it was not going yet: it loads one once the consent is through)
 		_toast(Loc.t("ad_none"))
 		_load_ad()
 		return
@@ -293,7 +308,7 @@ func _on_form_done(_e = null) -> void:
 
 
 func _load_ad() -> void:
-	if _admob != null and not ad_ready and not premium:
+	if _admob != null and started and not ad_ready and not premium:
 		_admob.call("load_rewarded_ad")
 
 

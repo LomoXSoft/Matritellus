@@ -326,7 +326,7 @@ const KIN := [
 ## the lines of family on somebody's card
 func kin(id: String) -> Array:
 	var out: Array = []
-	var col: int = {"es": 0, "pt": 2, "ja": 3, "it": 4}.get(Loc.lang, 1)      # (a language with no column of its own: the English)
+	var col: int = {"es": 0, "pt": 2, "br": 2, "ja": 3, "it": 4}.get(Loc.lang, 1)      # (a language with no column of its own: the English)
 	var pick := func(l: Array) -> String: return String(l[col] if l.size() > col else l[1])
 	for row in KIN:
 		var a: String = row[0]
@@ -346,7 +346,7 @@ func kin(id: String) -> Array:
 ## a name inside a sentence: "el Pochi", "la mujer del alcalde" (the article in small letters, as one says it)
 func _in_line(id: String) -> String:
 	var nm := name_of(id)
-	if Loc.lang == "pt" or Loc.lang == "it":   # (the Portuguese lines carry the article themselves: «Irmão da %s»; the Italian none)
+	if Loc.lang in ["pt", "br", "it"]:   # (the Portuguese lines carry the article themselves: «Irmão da %s»; the Italian none)
 		for art in ["El ", "La ", "O ", "A "]:
 			if nm.begins_with(art):
 				return nm.substr(art.length())
@@ -426,7 +426,7 @@ func place_node(field: String):
 	return n if n is Node3D and is_instance_valid(n) else null
 
 func place_name(row: Array) -> String:
-	var i: int = {"es": 1, "pt": 3, "ja": 4, "it": 5}.get(Loc.lang, 2)        # [id, es, en, pt, ja, it]; the English where a row has no more
+	var i: int = {"es": 1, "pt": 3, "br": 3, "ja": 4, "it": 5}.get(Loc.lang, 2)        # [id, es, en, pt, ja, it]; the English where a row has no more
 	return String(row[i] if row.size() > i else row[2])
 
 func place_open(field: String) -> bool:

@@ -123,12 +123,14 @@ static func cache_key() -> String:
 	return "|".join(parts)
 
 ## the shipped cache's fingerprint: the package's mark (envio.gd) and what a game can tell of itself ("" with no mark)
+## (OpenGL is taken for mobile: the meshes kept are the same bytes with mobile and with gl_compatibility, measured on the PC
+## 12 Dec 2026, and a phone that falls back to OpenGL built every house again on its first start after each update)
 static func ship_key() -> String:
 	if Envio.sello() == "":
 		return ""
 	Tex.pick("render")
 	return "|".join([CACHE_MARK, "envio", Envio.sello(), str(ProjectSettings.get_setting("application/config/version", "")),
-		str(Engine.get_version_info().get("string", "")), RenderingServer.get_current_rendering_method(),
+		str(Engine.get_version_info().get("string", "")), RenderingServer.get_current_rendering_method().replace("gl_compatibility", "mobile"),
 		FileAccess.get_md5(MapData.data_file("map.json")), str(CELL), str(CELL_BIG), "packed" if packed else "plain", "yeso%d" % (CELL if plaster_small else CELL_BIG), str(Tex._picks)])
 
 ## before the houses are built: is there a cache for this town as it is? If not, one is begun

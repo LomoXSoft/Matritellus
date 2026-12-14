@@ -222,7 +222,12 @@ static func holo_beacon(col: Color, rad: float, tall: float, rot_speed := 1.1) -
 ## see-through or half-transparent piece). The merged pieces go; one that held something kept leaves a plain node
 ## in its place to hold it. Returns how many pieces were merged (0: fewer than two, nothing done).
 static var probe_us := {}       # (--vecinos-malla: where the time goes)
-static func merge_under(holder: Node3D, stop: Array = []) -> int:
+## `pack`: the merged meshes packed (ARRAY_FLAG_COMPRESS_ATTRIBUTES: each corner's place in 16 bits across the mesh's
+## box, its normal and UV smaller), as the houses' have been since 28 Nov (lotes.gd). For the neighbours (chara.gd;
+## M4 of guion/plan_zonas.md, the user: «Both tracks», 13 Dec 2026): a body's box is some 2 m, steps of 0.03 mm. They
+## were 81 MB of meshes in 2600, each neighbour his own. `--vecinos-sin-empaquetar`: as they were, to compare.
+static var pack_ok: bool = not OS.get_cmdline_user_args().has("--vecinos-sin-empaquetar")
+static func merge_under(holder: Node3D, stop: Array = [], pack := false) -> int:
 	var t0 := Time.get_ticks_usec()
 	var groups := {}
 	var order: Array = []
@@ -261,7 +266,7 @@ static func merge_under(holder: Node3D, stop: Array = []) -> int:
 		if not meshes.has(how):
 			meshes[how] = ArrayMesh.new()
 		var am: ArrayMesh = meshes[how]
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if pack and pack_ok else 0)
 		am.surface_set_material(am.get_surface_count() - 1, key[0])
 	for how in meshes:
 		var mi := MeshInstance3D.new()

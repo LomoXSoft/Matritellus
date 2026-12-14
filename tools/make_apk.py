@@ -34,7 +34,14 @@ DEPURAR = PRUEBA and os.environ.get('MATRI_DEPURAR') == '1'
 # MATRI_LITE=1: Matritellus Lite (the user, 5 Dec 2026), a package of its own for the humblest phones: its own copy of the
 # project (android_copia.py COPY_LITE: the Compatibility renderer, textures at half, the feature "lite", its own package name)
 LITE = os.environ.get('MATRI_LITE') == '1'
-OUT = ROOT / 'dist' / (('Matritellus-Lite' if LITE else 'Matritellus') + ('-depurar' if DEPURAR else '-prueba' if PRUEBA else '') + '.apk')
+# MATRI_CAMUNAS=1 (only with MATRI_PRUEBA=1; ImportarCoconia, 13 Dec 2026): a test package that carries Camuñas, the town
+# to travel to (godot/data/camunas), while godot/export_presets.cfg still leaves it out of every package: the exclusion
+# is taken out of the Android preset of the COPY only, for this one export. To measure the trip on a phone before it is
+# decided that it ships. Its own name (...-camunas.apk), said aloud: never a package to release or upload.
+CAMUNAS = os.environ.get('MATRI_CAMUNAS') == '1'
+if CAMUNAS and not PRUEBA:
+    sys.exit('MATRI_CAMUNAS=1 is only for a test package: set MATRI_PRUEBA=1 too')
+OUT = ROOT / 'dist' / (('Matritellus-Lite' if LITE else 'Matritellus') + ('-depurar' if DEPURAR else '-prueba' if PRUEBA else '') + ('-camunas' if CAMUNAS else '') + '.apk')
 LOG_PATH = '/storage/emulated/0/Android/data/com.lomoxgames.matritellus%s/files/godot.log' % ('.lite' if LITE else '')
 env = dict(os.environ)
 env['JAVA_HOME'] = str(AND / 'jdk-17.0.21+9')
@@ -97,6 +104,11 @@ if PRUEBA:                                           # (only in the copy, and pu
     # (MATRI_ARGS: more of the game's own arguments, e.g. "--selftest --gpu-partes" to run a self-test mode on the phone)
     ARGS = 'command_line/extra_args="-- --timing%s"' % ((' ' + os.environ['MATRI_ARGS']) if os.environ.get('MATRI_ARGS') else '')
     def _presets(t: str) -> str:
+        if CAMUNAS:                                  # (the copy's Android preset only: Camuñas's data go in)
+            head_c, sep_c, rest_c = t.partition('name="Android"')
+            assert sep_c and ', data/camunas/*' in rest_c.split('[preset.', 1)[0], 'the Android preset does not leave data/camunas out: MATRI_CAMUNAS=1 is not needed'
+            t = head_c + sep_c + rest_c.replace(', data/camunas/*', '', 1)
+            print('MATRI_CAMUNAS=1: THIS TEST PACKAGE CARRIES CAMUÑAS (data/camunas/*): %s is not one to release or upload' % OUT.name)
         if re.search(r'^command_line/extra_args=', t, re.M):
             return re.sub(r'^command_line/extra_args=.*$', ARGS, t, count=1, flags=re.M)
         return t.replace('[preset.1.options]\n', '[preset.1.options]\n\n' + ARGS + '\n', 1)

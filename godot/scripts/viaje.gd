@@ -27,6 +27,8 @@ const CarS = preload("res://scripts/car.gd")
 const Creator = preload("res://scripts/creator.gd")
 const Paradas = preload("res://scripts/camunas_paradas.gd")
 const BusEscena = preload("res://scripts/bus_escena.gd")
+const Salida = preload("res://scripts/salida_android.gd")
+const ViajeMapa = preload("res://scripts/viaje_mapa.gd")
 
 const FARE := 3                       # euros to another town (mine: the town bus is 2; the user gave no price)
 const TOWNS := ["camunas"]            # the towns to travel to ("" is Madridejos)
@@ -65,6 +67,117 @@ var _curtain: ShaderMaterial
 var _steel: StandardMaterial3D
 var _board: StandardMaterial3D
 var _diamond: StandardMaterial3D
+
+# ---------------- a trip that kills the game ----------------
+## A phone short of memory may die reading the other town. The save says by then that the game is there, so every
+## start after it would read that town again, and die again. So (Sistemas's conditions, 13 Dec 2026): the town a trip
+## goes to is written down while it is read and first drawn (MARK, as the safe start's own mark: settings.gd); a start
+## that finds it knows the last one died on the way there (`died`, and FALLOS counts them for this version of the
+## game), and a save that says that town then goes on in Madridejos, as a save of a town this copy does not bring
+## does: written again without the town, and told why (takes()). Only that: a death anywhere else changes nothing here.
+const MARK := "viaje_en_curso.txt"
+const FALLOS := "viaje_fallos.json"
+const MARK_AFTER := 12.0              # seconds of the town drawn before its mark goes (game.gd BOOT_SAFE_AFTER)
+static var mark_test := ""            # the self-test's own files ("user://selftest_viaje_"); without it a test leaves no mark
+static var died := "?"                # the town the last start died reading ("" none; "?" not looked at yet)
+
+static func _marks() -> String:
+	return mark_test if Settings.testing else "user://"
+
+## `town` is being gone to ("" takes the mark away: the town is up, or the trip is home)
+static func mark(town: String) -> void:
+	var dir := _marks()
+	if dir == "":
+		return
+	if town == "":
+		if FileAccess.file_exists(dir + MARK):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + MARK))
+		return
+	var f := FileAccess.open(dir + MARK, FileAccess.WRITE)
+	if f != null:
+		f.store_string(town)
+
+static func unmark() -> void:
+	mark("")
+
+## What watches over a trip's mark while the town is read: the game's own node of this is not there yet (game.gd makes
+## it with the town's actors), so a node of the window's own, put there when the trip begins and left there. The window
+## closed by hand is no death; nor is a phone's game put away (a swipe off the recent ones comes after that, a kill for
+## want of memory in the middle of the game does not): the mark is lifted while it is away, and put back on return.
+## On a phone the notice of being put away may not come in time, the game busy reading the town (seen on the RMX5051,
+## 13 Dec 2026): there the start after asks Android how the last one ended (salida_android.gd, look_died()).
+class Guard extends Node:
+	var held := ""
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_WM_CLOSE_REQUEST:
+			held = ""
+			_lift()
+		elif what == NOTIFICATION_APPLICATION_PAUSED:
+			held = _lift()
+		elif what == NOTIFICATION_APPLICATION_RESUMED and held != "":
+			_put(held)
+			held = ""
+	func _lift() -> String:
+		var V = load("res://scripts/viaje.gd")
+		var dir: String = V._marks()
+		var was := ""
+		if dir != "" and FileAccess.file_exists(dir + V.MARK):
+			was = FileAccess.get_file_as_string(dir + V.MARK).strip_edges()
+		V.unmark()
+		return was
+	func _put(town: String) -> void:
+		load("res://scripts/viaje.gd").mark(town)
+
+static func _guard(tree: SceneTree) -> void:
+	if tree.root.get_node_or_null("ViajeGuard") == null:
+		var gd := Guard.new()
+		gd.name = "ViajeGuard"
+		tree.root.add_child(gd)
+
+static func _version() -> String:
+	return String(ProjectSettings.get_setting("application/config/version", ""))
+
+static func _fails() -> Dictionary:
+	var dir := _marks()
+	if dir == "" or not FileAccess.file_exists(dir + FALLOS):
+		return {}
+	var got = JSON.parse_string(FileAccess.get_file_as_string(dir + FALLOS))
+	if got is Dictionary:
+		return got
+	return {}
+
+## how many starts died reading `town`, in this version of the game
+static func fails(town: String) -> int:
+	var e = _fails().get(town)
+	if e is Dictionary and String((e as Dictionary).get("v", "")) == _version():
+		return int((e as Dictionary).get("n", 0))
+	return 0
+
+## once a start, before any trip of its own: did the last one die on its way to a town?
+static func look_died() -> void:
+	if died != "?":
+		return
+	died = ""
+	var dir := _marks()
+	if dir == "" or not FileAccess.file_exists(dir + MARK):
+		return
+	var t := FileAccess.get_file_as_string(dir + MARK).strip_edges()
+	var since := int(FileAccess.get_modified_time(dir + MARK)) * 1000 - 3000      # (when the trip began, a little before)
+	unmark()
+	if not TOWNS.has(t):
+		return
+	if Salida.away(Salida.last(), since):        # (a phone's game put away while it read the town, and closed there by
+		return                                   # Android or by the player: the guard's notice does not always come)
+	died = t
+	var all := _fails()
+	all[t] = {"n": fails(t) + 1, "v": _version()}
+	var f := FileAccess.open(dir + FALLOS, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(all))
+
+func _tell(key: String) -> void:
+	if G != null and is_instance_valid(G) and G.hud != null:
+		G.hud.toast(Loc.t(key), 10.0)
 
 static func has_town(t: String) -> bool:
 	return t == "" or (TOWNS.has(t) and FileAccess.file_exists("res://data/%s/map.json" % t))
@@ -108,6 +221,7 @@ func bring_car() -> void:
 
 func setup(game) -> void:
 	G = game
+	look_died()
 	_curtain = ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = ZonasS.CURTAIN_SHADER
@@ -509,6 +623,16 @@ func takes(d: Dictionary, from_slot: int) -> bool:
 	if t != MapData.town:
 		if not has_town(t):
 			return false                           # (a town this copy of the game does not bring: it goes on here)
+		if died == t:                              # (the last start died reading it: the game goes on here too, and says why)
+			died = ""
+			d.erase("town")
+			d.erase("at")                          # (where you stood, and the car you had, were that town's)
+			d.erase("car")
+			var f := FileAccess.open(String(G._slot_path(from_slot)), FileAccess.WRITE)
+			if f != null:
+				f.store_string(JSON.stringify(d))
+			_tell.call_deferred("t_viaje_fallo_" + t if fails(t) < 2 else "t_viaje_fallo2_" + t)
+			return false
 		var carry := _kept()
 		carry["trip"] = {"slot": from_slot, "how": "load", "chavisca": bool(G.chavisca)}
 		G.menu.close()
@@ -527,6 +651,8 @@ func resume() -> bool:
 		return false
 	_trip = MapData.viaje["trip"]
 	MapData.viaje.erase("trip")
+	if MapData.town != "" and G.is_inside_tree():
+		G.get_tree().create_timer(MARK_AFTER).timeout.connect(unmark)      # (the town read and drawn a while: the trip went well)
 	if String(_trip.get("how", "")) == "menu":
 		return false
 	G.chavisca = bool(_trip.get("chavisca", false))        # (which of the slot's two files: game.gd _slot_path)
@@ -741,19 +867,106 @@ static func _olvida() -> void:
 ## `town`: "" Madridejos, or a town to travel to (data/<town>/); `carry`: what the game there is to do once built.
 ## Whoever calls is part of the scene that goes, so nothing is done here but leave word: the town goes at the next
 ## frame's beginning (_fuera), and the other is read and built at the one after (_dentro), with nothing of the old left.
+static var _lap_at := 0               # --timing: when the trip's last step ended (ms)
+
+## --timing: how long each step of the black between two towns takes (Optimización's, for the load by zones)
+static func _lap(what: String) -> void:
+	if not OS.get_cmdline_user_args().has("--timing"):
+		return
+	var now := Time.get_ticks_msec()
+	if what != "":
+		print("viaje: %-36s %6d ms" % [what, now - _lap_at])
+	_lap_at = now
+
 static func cambia(tree: SceneTree, town: String, carry: Dictionary) -> void:
+	_lap("")
 	MapData.viaje = carry.duplicate(true)
 	MapData.viaje["town"] = town
 	MapData.viaje["from"] = MapData.town
-	tree.process_frame.connect(_fuera.bind(tree, town), CONNECT_ONE_SHOT)
+	mark(town)                                   # (the town being gone to, until it is up; none on the way home)
+	if town != "":
+		_guard(tree)
+	# the trip's map over the black (viaje_mapa.gd): up and drawn before the town goes -- the game's only thread is
+	# then busy taking it down, and what is on the screen at that moment is what stays on it
+	var mapa = ViajeMapa.abre(tree, town, carry.get("trip", {}))
+	if mapa != null:
+		mapa.pintado.connect(func(): tree.process_frame.connect(_fuera.bind(tree, town), CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
+	else:
+		tree.process_frame.connect(_fuera.bind(tree, town), CONNECT_ONE_SHOT)
 
 static func _fuera(tree: SceneTree, town: String) -> void:
 	tree.paused = false
 	Engine.time_scale = 1.0
-	tree.unload_current_scene()                  # (the town that was: gone before the other is read, not both at once)
+	_lap("black: to the frame after")
+	if OS.get_cmdline_user_args().has("--viaje-perfil"):
+		_perfil(tree)
+	else:
+		tree.unload_current_scene()              # (the town that was: gone before the other is read, not both at once)
+	_lap("black: the town that was, unloaded")
+	ViajeMapa.paso(ViajeMapa.BLACK * 0.4)
 	tree.process_frame.connect(_dentro.bind(tree, town), CONNECT_ONE_SHOT)
 
+## --viaje-perfil: the town that goes, taken down piece by piece and timed, to see what of it costs (T2 of
+## guion/plan_zonas.md: leaving the tree apart from the freeing, and each of the game's children by itself)
+static func _census(n: Node, kinds: Dictionary) -> int:
+	var c := 1
+	kinds[n.get_class()] = int(kinds.get(n.get_class(), 0)) + 1
+	for k in n.get_children():
+		c += _census(k, kinds)
+	return c
+
+static func _perfil_free(n: Node, pre: String, rows: Array, sums: Dictionary) -> void:
+	var sc = n.get_script()
+	var what := "%s%s (%s%s)" % [pre, n.name, n.get_class(), (", " + String(sc.resource_path).get_file()) if sc is Script else ""]
+	var count := _census(n, {})
+	var t := Time.get_ticks_usec()
+	n.free()
+	var took := Time.get_ticks_usec() - t
+	rows.append([took, what, count])
+	var s: Array = sums.get(pre, [0, 0, 0])
+	sums[pre] = [int(s[0]) + took, int(s[1]) + count, int(s[2]) + 1]
+
+static func _perfil(tree: SceneTree) -> void:
+	var sc: Node = tree.current_scene
+	if sc == null:
+		return
+	var kinds := {}
+	var total := _census(sc, kinds)
+	var ks: Array = kinds.keys()
+	ks.sort_custom(func(a, b): return int(kinds[a]) > int(kinds[b]))
+	var said: Array = []
+	for k in ks.slice(0, 16):
+		said.append("%s %d" % [k, int(kinds[k])])
+	print("viaje: perfil: %s goes, %d nodes: %s" % [MapData.town if MapData.town != "" else HOME, total, ", ".join(said)])
+	var t := Time.get_ticks_usec()
+	tree.root.remove_child(sc)
+	tree.current_scene = null
+	print("viaje: perfil: out of the tree          %6d ms" % ((Time.get_ticks_usec() - t) / 1000))
+	var rows: Array = []
+	var sums := {}
+	for c in sc.get_children():
+		if c.get_child_count() >= 40:                # (a holder of many: each of its own by itself)
+			for k in c.get_children():
+				_perfil_free(k, String(c.name) + "/", rows, sums)
+		_perfil_free(c, "", rows, sums)
+	t = Time.get_ticks_usec()
+	sc.free()
+	print("viaje: perfil: the game's own node      %6d ms" % ((Time.get_ticks_usec() - t) / 1000))
+	var pres: Array = sums.keys()
+	pres.sort_custom(func(a, b): return int(sums[a][0]) > int(sums[b][0]))
+	for p in pres.slice(0, 12):
+		print("viaje: perfil: all of %-24s %6d ms, %d nodes in %d pieces" % ["«%s»" % p, int(sums[p][0]) / 1000, int(sums[p][1]), int(sums[p][2])])
+	rows.sort_custom(func(a, b): return int(a[0]) > int(b[0]))
+	for r in rows.slice(0, 30):
+		print("viaje: perfil:   %6.1f ms  %6d nodes  %s" % [float(r[0]) / 1000.0, int(r[2]), String(r[1])])
+
 static func _dentro(tree: SceneTree, town: String) -> void:
+	_lap("black: a frame with no town")
 	_olvida()
 	MapData.load_town(town)
+	_lap("black: the other town's map read")
+	ViajeMapa.paso(ViajeMapa.BLACK)
 	tree.change_scene_to_file(MAIN)
+	ViajeMapa.espera()                           # (its loading board is to take the map on: game.gd _ready)
+	_lap("black: its scene read")
+	tree.process_frame.connect(_lap.bind("black: its scene in, to its frame"), CONNECT_ONE_SHOT)

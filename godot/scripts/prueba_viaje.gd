@@ -68,6 +68,14 @@ func _next(leg: int) -> void:
 	MapData.viaje["test"] = leg
 	MapData.viaje["fails"] = T.fails
 
+## the trip's map (viaje_mapa.gd) of the trip that brought the game here: up and drawn before the town went, the
+## other's loading board given to it, most of its road done by the time that board went, and nothing of it left
+func _map_check(to: String, how: String, from_name: String, to_name: String) -> void:
+	var mp: Dictionary = MapaS.diario.back() if not MapaS.diario.is_empty() else {}
+	T._check(String(mp.get("to", "x")) == to and String(mp.get("how", "")) == how and bool(mp.get("pintado", false)) and bool(mp.get("board", false))
+		and float(mp.get("far", 0.0)) > 0.8 and bool(mp.get("gone", false)) and not MapaS.hay() and g.get_tree().root.get_node_or_null("ViajeMapa") == null,
+		"the trip's map was up through it: drawn before %s went, %s's loading board read from it, its road done by then (%.2f), and gone with the board (%s)" % [from_name, to_name, float(mp.get("far", 0.0)), str(mp)])
+
 func _wait_gone() -> void:
 	await T.get_tree().create_timer(3600.0).timeout      # (this self-test goes with the scene: the next leg's takes over)
 
@@ -82,6 +90,7 @@ func _settle() -> void:
 			break
 
 const BusEscena = preload("res://scripts/bus_escena.gd")
+const MapaS = preload("res://scripts/viaje_mapa.gd")
 
 ## A bus scene as it plays, watched to its end (bus_escena.gd): [it played, its kind, its door opened wide, the action
 ## key was refused (never seen before), the seconds it took]. With `shots`, a picture of each of its three moments.
@@ -118,6 +127,28 @@ func _film(name: String, after := -1) -> Array:      # (`after`: the scenes play
 
 ## What the coach would drive through on a way of its own (its box, lifted off the ground, moved along it, a metre at
 ## a time): the names of what it touches, and how far from its stop. `shift`: the whole way moved aside (a control).
+## how far the coach's way gets from the nearest of the stops the jump trailers keep off (props.coach_stops), in metres:
+## under props.RAMP_OFF_STOP less a trailer's reach, no trailer of the shuffle can ever stand in its way
+const TRAILER_REACH := 7.0            # (half its length, its place off the street's middle, half the coach's width)
+func _off_stops(sc, r: Dictionary) -> float:
+	if r.is_empty():
+		return INF
+	var stops: Array = g.props.coach_stops()
+	var cin: PackedFloat32Array = sc._cum(r["in"])
+	var cout: PackedFloat32Array = sc._cum(r["out"])
+	var legs: Array = [[r["in"], cin, float(r["from"]), float(r["stop"])], [r["out"], cout, float(r["out_from"]), float(r["out_to"])]]
+	var worst := 0.0
+	for leg in legs:
+		var s: float = minf(leg[2], leg[3])
+		while s <= maxf(leg[2], leg[3]):
+			var p: Vector2 = sc._at(leg[0], leg[1], s)
+			var near := INF
+			for sp in stops:
+				near = minf(near, (sp as Vector2).distance_to(p))
+			worst = maxf(worst, near)
+			s += 1.0
+	return worst
+
 func _sweep(sc, r: Dictionary, mask := 1 | 16, shift := Vector2.ZERO) -> Array:
 	if r.is_empty():
 		return ["no way"]
@@ -226,6 +257,13 @@ func _bus_extras(car0) -> void:
 	var rg: Dictionary = sc._route("parada", at_g)
 	var hit_g: Array = _sweep(sc, rg)
 	print("viaje: sweep, garcilaso: %s; over where you wait: %s; cars on it: %s" % [str(hit_g), str(_sweep(sc, rg, 1 | 16, (rg["k"] as Vector2) * 2.6)), str(_sweep(sc, rg, 2))])
+	var near_m := INF
+	for sp in g.props.coach_stops():
+		for r in g.props.ramps:
+			near_m = minf(near_m, (r["p"] as Vector2).distance_to(sp))
+	T._check(g.props.coach_stops().size() == 3 and near_m >= 55.0, "Madridejos: no tipped trailer on the stretch a stop's coach runs along (the nearest %.0f m from one of %d stops: the Garcilaso's, the cemetery's, the station's)" % [near_m, g.props.coach_stops().size()])
+	var off_m: Array = [_off_stops(sc, rs), _off_stops(sc, rg), _off_stops(sc, sc._route("parada", A.stop_at("cementerio")))]
+	T._check(off_m.max() <= float(g.props.RAMP_OFF_STOP) - TRAILER_REACH, "and none ever can: the coach's ways (station, Garcilaso, cemetery) keep within %s m of those stops, the trailers %.0f m off them" % [str(off_m.map(func(x): return snappedf(x, 0.1))), float(g.props.RAMP_OFF_STOP)])
 	T._check(hit_g.is_empty(), "past the Garcilaso's stop the coach touches nothing of the street (%s)" % str(hit_g))
 	# a car on its way is out of the film, and back after; seen once, the action key itself cuts it short; a phone has its button
 	var cg: PackedFloat32Array = sc._cum(rg["in"])
@@ -388,6 +426,93 @@ func _routes(stops: Array, station: bool) -> void:
 			if gap2 < 1.0 or gap2 > 2.6 or float(r2["stop"]) - float(r2["from"]) < 15.0 or float(r2["out_to"]) - float(r2["out_from"]) < 15.0:
 				bad.append("station")
 	T._check(bad.is_empty(), "the coach has a way to every stop%s, on the asphalt, its door before where you wait and its side clear of you (wrong: %s)" % [" and into the station's bay" if station else "", str(bad)])
+
+## A start after one that died reading Camuñas (viaje.gd MARK, Sistemas's conditions, 13 Dec 2026): the save that says
+## Camuñas goes on in Madridejos, written again as Madridejos's, and is told why; a second time, with one word more.
+## And a start that did not die goes to Camuñas as ever (the legs before this one).
+func _died_checks(V, home: Dictionary) -> void:
+	var VS = V.get_script()
+	var slot_file: String = g._slot_path(0)
+	var kept: String = FileAccess.get_file_as_string(slot_file)
+	VS.mark_test = PREFIX
+	for junk in [VS.MARK, VS.FALLOS]:
+		if FileAccess.file_exists(PREFIX + junk):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(PREFIX + junk))
+	for n: int in [1, 2]:
+		VS.mark("camunas")                           # (what a trip there leaves while the town is read)
+		var marked: bool = FileAccess.get_file_as_string(PREFIX + VS.MARK) == "camunas"
+		VS.died = "?"
+		VS.look_died()                               # (the next start looks, once)
+		var knew: bool = VS.died == "camunas" and not FileAccess.file_exists(PREFIX + VS.MARK) and VS.fails("camunas") == n
+		var d: Dictionary = home.duplicate(true)
+		d["town"] = "camunas"
+		d["at"] = [10.0, 20.0, 0.0]
+		d["car"] = {"kind": "z15", "paint": 0, "hp": 100.0, "fuel": 1.0, "p": [12.0, 20.0, 0.0]}
+		var f := FileAccess.open(slot_file, FileAccess.WRITE)
+		f.store_string(JSON.stringify(d))
+		f.close()
+		g._continue(0)
+		await T._frames(30)
+		var now: Dictionary = _file(true)
+		var said: String = g.hud.toast_label.get_parsed_text()
+		var word: String = Loc.t("t_viaje_fallo_camunas" if n == 1 else "t_viaje_fallo2_camunas")
+		T._check(marked and knew and VS.died == "", "a trip to Camuñas leaves its mark, and the start after one that died there knows it (%d so far), once" % VS.fails("camunas"))
+		T._check(not V.going and not V.visiting() and MapData.town == "" and not MapData.viaje.has("trip") and g.phase in ["play", "free"] and g.chavisca,
+			"so the save that says Camuñas goes on in Madridejos, no trip (%s)" % g.phase)
+		T._check(not now.has("town") and not now.has("at") and not now.has("car") and int(now.get("money", -1)) == int(home.get("money", -2)),
+			"written again as Madridejos's own, without the place and the car it had there")
+		T._check(said.contains(word), "and told why («%s»)" % said)
+	var SalidaS = load("res://scripts/salida_android.gd")      # (how the last process ended, as Android tells it: viaje.gd look_died())
+	var soon: int = int(Time.get_unix_time_from_system() * 1000.0) + 5000      # (an end after the mark was left)
+	var ends: Array = [[{"known": true, "reason": 2, "importance": 400, "status": 9, "time_ms": soon}, "", "closed by the phone while it was put away"],
+		[{"known": true, "reason": 10, "importance": 100, "status": 0, "time_ms": soon}, "", "stopped by the player"],
+		[{"known": true, "reason": 11, "importance": 100, "status": 0, "time_ms": soon}, "", "swiped away by the player"],
+		[{"known": true, "reason": 3, "importance": 100, "status": 0, "time_ms": soon}, "camunas", "killed for want of memory on the screen"],
+		[{"known": true, "reason": 2, "importance": 100, "status": 9, "time_ms": soon}, "camunas", "killed on the screen"],
+		[{"known": true, "reason": 5, "importance": 400, "status": 11, "time_ms": soon}, "camunas", "fallen, though put away"],
+		[{"known": true, "reason": 6, "importance": 400, "status": 0, "time_ms": soon}, "camunas", "hung, though put away"],
+		[{"known": true, "reason": 2, "importance": 400, "status": 9, "time_ms": soon - 3600000}, "camunas", "an end put away, but an hour before this trip"],
+		[{"known": false}, "camunas", "ended no one knows how"]]
+	var ends_bad: Array = []
+	var n0: int = VS.fails("camunas")
+	var counted := 0
+	for e in ends:
+		SalidaS.fake = e[0]
+		VS.mark("camunas")
+		VS.died = "?"
+		VS.look_died()
+		if String(e[1]) != "":
+			counted += 1
+		if VS.died != String(e[1]) or FileAccess.file_exists(PREFIX + VS.MARK) or VS.fails("camunas") != n0 + counted:
+			ends_bad.append(e[2])
+	SalidaS.fake = null
+	VS.died = ""
+	T._check(ends_bad.is_empty(), "a game closed by the phone while put away, or by the player, on its way to Camuñas is no death; one killed on the screen is, one fallen or hung wherever it was, and one no one can tell or told of another time (wrong: %s)" % str(ends_bad))
+	VS._guard(g.get_tree())                          # (what a trip puts under the window while the town is read: the game's own node is not there yet)
+	var guard = g.get_tree().root.get_node_or_null("ViajeGuard")
+	T._check(guard != null, "a trip leaves its guard under the window, there while the town is read")
+	if guard != null:
+		VS.mark("camunas")
+		guard.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		var lifted: bool = not FileAccess.file_exists(PREFIX + VS.MARK)
+		guard.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		var back_on: bool = FileAccess.get_file_as_string(PREFIX + VS.MARK) == "camunas"
+		guard.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		T._check(lifted and back_on, "a phone's game put away while a town is read lifts the mark (a swipe off the recent ones is no death), and back in the game it is on again (%s, %s)" % [str(lifted), str(back_on)])
+		guard.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		T._check(not FileAccess.file_exists(PREFIX + VS.MARK), "the window closed by hand while a town is read leaves no mark: that is no death")
+		VS.unmark()
+		guard.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		guard.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		T._check(not FileAccess.file_exists(PREFIX + VS.MARK), "and with no trip under way putting the game away and back leaves no mark")
+	for junk in [VS.MARK, VS.FALLOS]:
+		if FileAccess.file_exists(PREFIX + junk):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(PREFIX + junk))
+	VS.mark_test = ""
+	VS.died = ""
+	var back := FileAccess.open(slot_file, FileAccess.WRITE)
+	back.store_string(kept)
+	back.close()
 
 func _file(chavisca: bool) -> Dictionary:
 	var path := "%s%s1.json" % [PREFIX, "chavisca_" if chavisca else ""]
@@ -860,6 +985,7 @@ func _real(leg: int) -> void:
 					stop = st
 			T._check(MapData.town == "camunas" and V.visiting() and V.arrived == "bus" and not stop.is_empty() and g.player.p.distance_to(stop.get("p", Vector2.INF)) < 0.6 and g.in_car == null,
 				"the coach gone, the game is in Camuñas and you stand at the shelter by the crossroads (%s, %.1f m from it)" % [V.arrived, g.player.p.distance_to(stop.get("p", Vector2.INF))])
+			_map_check("camunas", "bus", "Madridejos", "Camuñas")
 			T._check(g.chavisca and g.money == 134 and not g.hud.bare and g.hud.toast_label.get_parsed_text().contains(Loc.t("t_viaje_bus_camunas")) and g.phase in ["play", "free"] and g._obj_free() == "obj_visita_camunas" and absf(angle_difference(g.cam_yaw, float(stop.get("h", 0.0)) + PI)) < 0.1,
 				"there is only walking about here (as the Modo Golismeo), with the story's money less the ticket (%d €), the little map and the clock on" % g.money)
 			var rt1: Array = []
@@ -873,6 +999,15 @@ func _real(leg: int) -> void:
 				print("viaje: sweep, %s: %s; over where you wait: %s; cars on it: %s" % [st["id"], str(hit_st), str(_sweep(BusEscena.of(g), r_s, 1 | 16, (r_s["k"] as Vector2) * 2.6)), str(_sweep(BusEscena.of(g), r_s, 2))])
 				if not hit_st.is_empty():
 					touched.append(st["id"])
+			var off_c: Array = []
+			for st in V.Paradas.stops:
+				off_c.append(_off_stops(BusEscena.of(g), BusEscena.of(g)._route("parada", [st["p"], float(st["h"])])))
+			T._check(off_c.max() <= float(g.props.RAMP_OFF_STOP) - TRAILER_REACH, "the coach's ways past Camuñas's shelters keep within %s m of them, the trailers %.0f m off" % [str(off_c.map(func(x): return snappedf(x, 0.1))), float(g.props.RAMP_OFF_STOP)])
+			var near_ramp := INF
+			for sp in g.props.coach_stops():
+				for r in g.props.ramps:
+					near_ramp = minf(near_ramp, (r["p"] as Vector2).distance_to(sp))
+			T._check(g.props.coach_stops().size() == V.Paradas.stops.size() and near_ramp >= 55.0, "no tipped trailer is left on the stretch a shelter's coach runs along (the nearest %.0f m from one of %d stops; %d trailers in town)" % [near_ramp, g.props.coach_stops().size(), g.props.ramps.size()])
 			T._check(touched.is_empty(), "past each of Camuñas's shelters the coach touches nothing of the street (touched at: %s)" % str(touched))
 			# a scene seen once can be cut short, and leaves everything as the whole scene does
 			var sc = BusEscena.of(g)
@@ -1002,6 +1137,7 @@ func _real(leg: int) -> void:
 			print("viaje: the story's save as it left Madridejos against what Camuñas sent back differs in %s; against the one made again on arriving, in %s" % [str(back), str(df)])
 			var c = g.in_car
 			var arr: Array = V._gate_arrival("camunas")
+			_map_check("", "car", "Camuñas", "Madridejos")
 			T._check(MapData.town == "" and not V.visiting() and V.arrived == "car" and c != null and String(c.kind) == "z15" and absf(c.hp - 77.0) < 1.0 and absf(c.fuel - 0.5) < 0.05 and not arr.is_empty() and c.p.distance_to(arr[0]) < 6.0,
 				"through Camuñas's gate you are in Madridejos, at the wheel of the car you came in, on the Autovía (%s; %.0f of bodywork, %.2f of a tank)" % [V.arrived, c.hp if c != null else -1.0, c.fuel if c != null else -1.0])
 			T._check(not g.chavisca and g.si == g._idx(STEP) and g.money == 134 and g.stats.has("estacion") and g.named.has("paca") and not now.has("town") and not now.has("at") and back.all(func(k): return k in allowed),
@@ -1081,3 +1217,4 @@ func _real(leg: int) -> void:
 			T._check(not d.has("town") and not d.has("at") and not d.has("car") and JSON.parse_string(JSON.stringify(V.wrote)).get("town") == "madridejos",
 				"the save Camuñas sent back said Madridejos, and the one made on arriving is Madridejos's own again")
 			print("viaje: after three round trips, memory %.0f MB static, %.0f MB video" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+			await _died_checks(V, d)

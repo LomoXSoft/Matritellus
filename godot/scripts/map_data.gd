@@ -132,9 +132,6 @@ var viaje := {}
 const KEPT := ["viaje"]
 
 func load_town(t: String) -> void:
-	if _job >= 0:                                # (the built squares still being gone over on another core)
-		WorkerThreadPool.wait_for_task_completion(_job)
-		_job = -1
 	var fresh = (get_script() as Script).new()
 	for p in (get_script() as Script).get_script_property_list():
 		var n: String = p["name"]
@@ -723,6 +720,12 @@ var _area_cells = null            # Vector2i(cell) -> Array of [kind, PackedVect
 func built_refresh() -> void:
 	_built_check(true)
 
+## the end of the loading on the way to the logo and the title: what is left to go over is gone over while they are up
+## (game.gd _tick_game, BUILT_TITLE_MS a frame; at once when a game begins), not with the board held still
+func built_title() -> void:
+	if _pending.is_empty():
+		_built_check(true)
+
 ## (kept by squares of DRAWN_CELL: the townspeople ask it as they walk; forgotten when the built squares are worked out again)
 const DRAWN_CELL := 0.5
 var _drawn_memo := {}
@@ -731,8 +734,10 @@ func drawn_depth(p: Vector2) -> float:
 	if built_roots.is_empty() or floors_off or not _floors_ok or _slab_v.is_empty():
 		return 0.0
 	_built_check()
-	if _job >= 0:                        # (the squares are being worked out on another core: 0, as before the town was given)
-		return 0.0
+	if not _pending.is_empty():          # (the squares still being worked out behind the loading board or the title: 0, as before)
+		if Time.get_ticks_msec() - _pending_t < 30000:
+			return 0.0
+		built_step(INF)                  # (nothing has gone over them for half a minute: no loading nor title any more, at once)
 	var key := Vector2i(floori(p.x / DRAWN_CELL), floori(p.y / DRAWN_CELL))
 	var got = _drawn_memo.get(key)
 	if got != null:
@@ -799,10 +804,10 @@ var built_runs := 0               # how many times it has been worked out (the s
 var _built_at := -1e9
 
 func _built_check(now := false) -> void:
-	if _job >= 0:
-		if not now and not WorkerThreadPool.is_task_completed(_job):
+	if not _pending.is_empty():
+		if not now:
 			return
-		_job_end()
+		built_step(INF)
 	var n := 0
 	for r in built_roots:
 		if is_instance_valid(r):
@@ -817,7 +822,8 @@ func _built_check(now := false) -> void:
 	built_runs += 1
 	_drawn_memo.clear()
 	_built.clear()
-	_job_in.clear()
+	built_work_ms = 0.0
+	_spreading = built_spread and not now and built_gen == 0
 	var t0 := Time.get_ticks_usec()
 	for k in range(built_roots.size()):
 		var r = built_roots[k]
@@ -831,14 +837,13 @@ func _built_check(now := false) -> void:
 			if String(c.name).begins_with("lote_") or not (c is Node3D):
 				continue                       # (the houses: their slabs are known)
 			_built_add(c)
-	_job_out = []
-	_job_out.resize(_job_in.size())
-	if _job_in.is_empty() or now or not built_threaded or built_gen > 0:      # (only the first time, behind the loading board:
-		_faces_all()                                                         #  later, while you play, at once as before)
-		_job_apply()
-	else:
-		_job = WorkerThreadPool.add_task(_faces_all, false, "MapData: the built squares")
+	_spreading = false
 	built_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	if _pending.is_empty():
+		built_gen += 1
+	else:
+		_pending_t = Time.get_ticks_msec()
+		built_holding = true
 
 var built_ms := 0.0               # how long working the squares out took, the last time (the self-test's suelo-coche)
 
@@ -895,93 +900,96 @@ func _built_faces(mi: MeshInstance3D) -> void:
 	var xf: Transform3D = mi.global_transform
 	var got = _faces_memo.get(id)
 	if got == null or got[0] != xf:
-		var surfs: Array = []
-		var m: Mesh = mi.mesh
-		# Each surface's own vertices, read and let go: not Mesh.get_faces(), which keeps a copy of every triangle and a
-		# search tree inside the mesh for good (on a phone, 435 MB of the town's long meshes held at the first figure's
-		# placing: the system's keyboard took minutes to come up over the Padrón's sheet; the user, 10 Dec 2026)
-		for s in range(m.get_surface_count()):
-			if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-				continue
-			var arr: Array = m.surface_get_arrays(s)
-			if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
-				continue
-			surfs.append([arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()])
-		_job_in.append([id, xf, surfs])         # (gone over by _faces_all, on another core: _built_check)
-		return
+		if _spreading:
+			_pending.append(id)                  # (gone over a few at a time by the loading's breaths: built_step)
+			return
+		got = _faces_one(mi)
 	for k in got[1]:
 		_built[k] = true
 
-## (11 Dec 2026, Optimización, step 3) The faces of the meshes handed over are gone over on another core (WorkerThreadPool)
-## while the loading goes on, the first time only: on the phone they held the loading board still 4 s, at the first
-## figure's placing (worked out again while you play, they are at once, as before: nobody rises and sinks back). Their
-## surfaces are read on the game's own thread (from the graphics server) and handed over; until it is done drawn_depth
-## answers 0, as before the town was given to it, and when it is built_gen goes up: the figures work their sinking out
-## again (chara.gd _sink). A check `now` (built_refresh, the end of the loading) waits for it. OFF for now (--suelo-hilo
-## turns it on): every surface read is held until the task has gone over it, some 50-95 MB more at once in the middle
-## of the actors' loading, where a phone is fullest; it waits until the reading and the going over overlap (Sistemas,
-## 11 Dec 2026: the hotfix goes without it).
-var built_threaded: bool = OS.get_cmdline_user_args().has("--suelo-hilo")
+## (12 Dec 2026, Optimización, step 3) The first time the squares are worked out, behind the loading board (at the first
+## figure's placing, in the middle of the actors), the meshes to go over are only listed; game.gd's breaths go over them
+## a few at a time (built_step: some BUILT_STEP_MS each time the board is given a frame), each mesh read, gone over and
+## let go before the next. On the phone, reading them all and then going over them held the board still 4 s, and every
+## surface read stayed in memory until the end (the 0.4.8 way, 50-95 MB at once where a phone is fullest). Until the
+## list is done drawn_depth answers 0, as before the town was given to it; then built_gen goes up and the figures work
+## their sinking out again (chara.gd _sink; the cars look again by themselves, car.gd _dip_tick). A check `now`
+## (built_refresh, at the end of the loading) goes over what is left at once; so does drawn_depth if no breath has come
+## for half a minute (no loading nor title any more). On the way to the logo and the title (built_title) what is left is gone over while they are up, a
+## frame at a time, and at once when a game begins. Later, while you play, a mesh is gone over at once, as before. --suelo-junto: all at once the first
+## time too (to compare).
+var built_spread: bool = not OS.get_cmdline_user_args().has("--suelo-junto")
+const BUILT_STEP_MS := 12.0
+const BUILT_TITLE_MS := 16.0
+var built_holding := false        # meshes listed, still to go over: by the breaths, then under the logo and the title
 var built_gen := 0                # goes up each time the squares have been worked out
-var built_work_ms := 0.0          # how long the faces took to go over, on whichever core (the self-test, --timing --respiros)
-var _job := -1                    # the WorkerThreadPool task going over them, or -1
-var _job_in: Array = []           # [instance id, transform, [[vertices, indices], ...]] of each mesh to go over
-var _job_out: Array = []          # [instance id, transform, the squares] of each (written by the task)
+var built_work_ms := 0.0          # how long reading and going over the faces took, the last time (--timing --respiros)
+var built_left := 0               # (--respiros: how many meshes the end of the loading still had to go over at once)
+var _spreading := false           # (while the roots are being looked over, the first time)
+var _pending: Array = []          # instance ids of the meshes still to go over
+var _pending_t := 0               # (ms) when a breath last went over some
 
-func _exit_tree() -> void:
-	if _job >= 0:                        # (the game shut while the task still went over them: --preparar, a quick quit)
-		WorkerThreadPool.wait_for_task_completion(_job)
-		_job = -1
-
-func _job_end() -> void:
-	WorkerThreadPool.wait_for_task_completion(_job)
-	_job = -1
-	_job_apply()
-
-func _job_apply() -> void:
-	for e in _job_out:
-		_faces_memo[e[0]] = [e[1], e[2]]
-		for k in e[2]:
-			_built[k] = true
-	_job_out = []
-	_job_in.clear()
-	_drawn_memo.clear()
-	built_gen += 1
-
-## (on another core: reads only the relief and what it was handed, and writes only into _job_out and _job_in)
-func _faces_all() -> void:
+## go over listed meshes for up to `budget_ms` (game.gd _boot_breath, when the board is given a frame)
+func built_step(budget_ms: float = BUILT_STEP_MS) -> void:
+	if _pending.is_empty():
+		return
+	if is_inf(budget_ms):
+		built_left = _pending.size()
 	var t0 := Time.get_ticks_usec()
-	for j in range(_job_in.size()):
-		var e: Array = _job_in[j]
-		_job_out[j] = [e[0], e[1], _faces_cells(e[1], e[2])]
-		_job_in[j] = null                        # (its vertices let go as soon as they have been gone over)
-	built_work_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	while not _pending.is_empty():
+		var mi = instance_from_id(_pending.pop_back())
+		if mi is MeshInstance3D and (mi as MeshInstance3D).is_inside_tree() and (mi as MeshInstance3D).mesh != null:
+			for k in _faces_one(mi)[1]:
+				_built[k] = true
+		if (Time.get_ticks_usec() - t0) / 1000.0 >= budget_ms:
+			break
+	built_work_ms += (Time.get_ticks_usec() - t0) / 1000.0
+	_pending_t = Time.get_ticks_msec()
+	if _pending.is_empty():
+		_drawn_memo.clear()
+		built_gen += 1
+		built_holding = false
 
-func _faces_cells(xf: Transform3D, surfs: Array) -> Array:
+## a mesh's faces that look up and lie near the ground: read one surface at a time and let go (kept in _faces_memo)
+func _faces_one(mi: MeshInstance3D) -> Array:
+	var xf: Transform3D = mi.global_transform
+	var m: Mesh = mi.mesh
 	var cells := {}
-	for sf in surfs:
-		var v: PackedVector3Array = xf * (sf[0] as PackedVector3Array)
-		var idx: PackedInt32Array = sf[1]
-		var by_idx := not idx.is_empty()
-		var n: int = idx.size() if by_idx else v.size()
-		var i := 0
-		while i + 2 < n:
-			var a: Vector3 = v[idx[i]] if by_idx else v[i]
-			var b: Vector3 = v[idx[i + 1]] if by_idx else v[i + 1]
-			var c: Vector3 = v[idx[i + 2]] if by_idx else v[i + 2]
-			i += 3
-			var nrm := (b - a).cross(c - a)
-			var l2 := nrm.length_squared()
-			if l2 < 1e-8 or nrm.y * nrm.y < 0.81 * l2:
-				continue
-			var m2 := Vector2((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0)
-			var r := (a.y + b.y + c.y) / 3.0 - height(m2)
-			if r <= -0.4 or r >= 0.3:
-				continue
-			for ci in range(floori((minf(a.x, minf(b.x, c.x)) - 0.5) / BUILT_CELL), floori((maxf(a.x, maxf(b.x, c.x)) + 0.5) / BUILT_CELL) + 1):
-				for cj in range(floori((minf(a.z, minf(b.z, c.z)) - 0.5) / BUILT_CELL), floori((maxf(a.z, maxf(b.z, c.z)) + 0.5) / BUILT_CELL) + 1):
-					cells[Vector2i(ci, cj)] = true
-	return cells.keys()
+	# Each surface's own vertices, read and let go: not Mesh.get_faces(), which keeps a copy of every triangle and a
+	# search tree inside the mesh for good (on a phone, 435 MB of the town's long meshes held at the first figure's
+	# placing: the system's keyboard took minutes to come up over the Padrón's sheet; the user, 10 Dec 2026)
+	for s in range(m.get_surface_count()):
+		if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var arr: Array = m.surface_get_arrays(s)
+		if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
+			continue
+		_faces_cells(xf, arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(), cells)
+	var got := [xf, cells.keys()]
+	_faces_memo[mi.get_instance_id()] = got
+	return got
+
+func _faces_cells(xf: Transform3D, verts: PackedVector3Array, idx: PackedInt32Array, cells: Dictionary) -> void:
+	var v: PackedVector3Array = xf * verts
+	var by_idx := not idx.is_empty()
+	var n: int = idx.size() if by_idx else v.size()
+	var i := 0
+	while i + 2 < n:
+		var a: Vector3 = v[idx[i]] if by_idx else v[i]
+		var b: Vector3 = v[idx[i + 1]] if by_idx else v[i + 1]
+		var c: Vector3 = v[idx[i + 2]] if by_idx else v[i + 2]
+		i += 3
+		var nrm := (b - a).cross(c - a)
+		var l2 := nrm.length_squared()
+		if l2 < 1e-8 or nrm.y * nrm.y < 0.81 * l2:
+			continue
+		var m2 := Vector2((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0)
+		var r := (a.y + b.y + c.y) / 3.0 - height(m2)
+		if r <= -0.4 or r >= 0.3:
+			continue
+		for ci in range(floori((minf(a.x, minf(b.x, c.x)) - 0.5) / BUILT_CELL), floori((maxf(a.x, maxf(b.x, c.x)) + 0.5) / BUILT_CELL) + 1):
+			for cj in range(floori((minf(a.z, minf(b.z, c.z)) - 0.5) / BUILT_CELL), floori((maxf(a.z, maxf(b.z, c.z)) + 0.5) / BUILT_CELL) + 1):
+				cells[Vector2i(ci, cj)] = true
 
 func sunk(p: Vector2, plain := false) -> float:
 	if _sk_cells == null:

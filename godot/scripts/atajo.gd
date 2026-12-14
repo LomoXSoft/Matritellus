@@ -21,6 +21,13 @@ extends Node3D
 ##     shortcuts' ids, saved with the game), a toast with how many of how many (found_total). Not in the Modo
 ##     Golismeo, as the hidden saffron is not.
 ## It stands in the town's own frame (top_level): the place that holds it may be turned any way.
+##
+## Besides the gate, a place may shut its shortcut with anything else that breaks (breach(): a shop's front, a wall):
+## its solid goes when a car comes at it faster than that thing's own speed (one from outside, one from inside), what is
+## whole of it is hidden, what it leaves behind is shown, its bits fly, and the place is told. Only the mouths count for
+## the counter: a wall half way along is not a way in. The fifth shortcut, Sopiss's (atajo_sopiss.gd), is the first
+## (the user, 13 Dec 2026: «si alguien baja la calle Santa Ana y se estampa contra seguros Sopiss se active un atajo que
+## "rompa" la entrada y salga por detrás»).
 
 const Parts = preload("res://scripts/parts.gd")
 const SMASH := 6.0                  # m/s (about 22 km/h): slower than this, the gate is a wall
@@ -29,6 +36,8 @@ const NEAR := 150.0                 # nothing is looked at with the player furth
 const MOUTH := 3.2                  # how close to a gate's middle counts as going through it
 const PASS_TIME := 30.0             # in by one and out by another within this many seconds
 const HEAT := 3.0                   # what bursting a gate costs you with the police (a builder's fence's, props.gd)
+var _debris: Array[Node3D] = []     # the bits a breach throws about (gone at the mend)
+var floors: Array = []              # [PackedVector2Array, height]: floors of a place's own over the ground (what flies comes down on them)
 var _flights: Array[Tween] = []     # the tweens of whatever is in the air (mend() stops them)
 
 # the gate's colours: the same at every shortcut
@@ -82,6 +91,9 @@ static func found_total(g) -> Array:
 	return [ids.filter(func(i): return i in got).size(), ids.size()]
 
 func _ground(p: Vector2) -> float:
+	for f: Array in floors:                        # (a floor of a place's own, over the ground: Sopiss's office)
+		if Geometry2D.is_point_in_polygon(p, f[0]):
+			return float(f[1])
 	return MapData.height(p)
 
 # ================= the gate =================
@@ -122,7 +134,8 @@ func gate(a: Vector2, b: Vector2, into: Vector2) -> Dictionary:
 	cs.shape = bs
 	cs.transform = Transform3D(root.transform.basis, root.transform.origin + Vector3(0, 1.3, 0))
 	_body.add_child(cs)
-	var g := {"root": root, "leaves": leaves, "homes": homes, "shape": cs, "mid": mid, "along": along, "n": n, "half": width / 2.0, "broken": false}
+	var g := {"root": root, "leaves": leaves, "homes": homes, "shape": cs, "mid": mid, "along": along, "n": n, "half": width / 2.0, "broken": false,
+		"kind": "gate", "mouth": true, "in_speed": SMASH, "out_speed": SMASH}
 	gates.append(g)
 	_recentre()
 	return g
@@ -329,8 +342,14 @@ func _physics_process(dt: float) -> void:
 			var dn: float = rel.dot(g["n"])
 			var da: float = rel.dot(g["along"])
 			var towards: bool = dn * v.dot(g["n"]) < 0.0
-			if speed > SMASH and towards and absf(da) < float(g["half"]) + 0.9 and absf(dn) < 2.6 + speed * 0.1:
+			if not towards or absf(da) > float(g["half"]) + 0.9:
+				continue
+			var need: float = float(g.get("in_speed", SMASH)) if dn < 0.0 else float(g.get("out_speed", SMASH))
+			if speed > need and absf(dn) < 2.6 + speed * 0.1:
 				smash(g, c)
+			elif speed > 1.5 and absf(dn) < 2.7 and g.has("bump") and _clock - float(g.get("bumped", -10.0)) > 2.0:
+				g["bumped"] = _clock                       # (too slow: it holds, and the place hears of it)
+				(g["bump"] as Callable).call(c, speed)
 		var fwd := Vector2(sin(float(c.h)), cos(float(c.h)))
 		var front := cp + fwd * 1.6
 		var back := cp - fwd * 1.6
@@ -361,6 +380,9 @@ func _player_p() -> Vector2:
 
 ## a car comes at a gate hard enough: its solid goes before the car reaches it, its leaves fly ahead of it
 func smash(g: Dictionary, c) -> void:
+	if String(g.get("kind", "gate")) != "gate":
+		_burst_breach(g, c)
+		return
 	var v3: Vector3 = c.linear_velocity
 	g["broken"] = true
 	(g["shape"] as CollisionShape3D).set_deferred("disabled", true)
@@ -482,7 +504,14 @@ func mend() -> void:
 		if tw.is_valid():
 			tw.kill()
 	_flights.clear()
+	for d in _debris:
+		if is_instance_valid(d):
+			d.queue_free()
+	_debris.clear()
 	for g in gates:
+		if String(g.get("kind", "gate")) != "gate":
+			_mend_breach(g)
+			continue
 		var root: Node3D = g["root"]
 		var i := 0
 		for leaf: Node3D in g["leaves"]:
@@ -510,6 +539,8 @@ func mend() -> void:
 ## in by one gate, out by another (on foot or in a car): the first time, the shortcut is found
 func _count_pass(me: Vector2) -> void:
 	for i in range(gates.size()):
+		if not bool(gates[i].get("mouth", true)):
+			continue
 		if me.distance_to(gates[i]["mid"]) < MOUTH:
 			if _last_mouth >= 0 and _last_mouth != i and _clock - _last_t < PASS_TIME:
 				_found()
@@ -534,3 +565,121 @@ func _found() -> void:
 	if game.get("hud") != null and game.hud.has_method("toast"):
 		game.hud.toast(String(txt) % [ft[0], ft[1]], 3.5)
 	Sfx.jingle([660, 880, 1320], 0.08)
+
+# ================= other things that shut a shortcut =================
+## Something across the lane from `a` to `b` (the map's x, z) that breaks: `into` which way is in (as the gate's). What
+## it is, in `o`:
+##   kind: a name of its own ("escaparate", "muro"...); mouth: whether going through it counts as going in or out;
+##   in_speed / out_speed: how fast a car must come at it from outside / from inside (m/s);
+##   tall, deep: its solid; whole: the nodes that are it while it stands (hidden when it breaks); left: those shown
+##   when it is broken (the hole's edges, a heap of rubble); extra: shapes that only stand while it is broken (a ramp,
+##   a tape across the hole for walkers);
+##   bits: what flies from it ("vidrio", "ladrillo", "yeso"), heat: what it costs with the police;
+##   on_break / on_mend / bump: Callables (the car; the car and its speed for bump, when it is hit too slowly).
+func breach(a: Vector2, b: Vector2, into: Vector2, o: Dictionary) -> Dictionary:
+	var along := (b - a).normalized()
+	var width := a.distance_to(b)
+	var mid := (a + b) / 2.0
+	var n := into.normalized()
+	var foot := minf(_ground(a), _ground(b))
+	var tall := float(o.get("tall", 3.2))
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(width, tall, float(o.get("deep", 0.3)))
+	cs.shape = bs
+	cs.transform = Transform3D(Basis(Vector3(along.x, 0, along.y), Vector3.UP, Vector3(n.x, 0, n.y)), Vector3(mid.x, foot + tall / 2.0, mid.y))
+	_body.add_child(cs)
+	for e in o.get("extra", []):
+		(e as CollisionShape3D).disabled = true
+	for nd in o.get("left", []):
+		(nd as Node3D).visible = false
+	var g := {"kind": String(o.get("kind", "muro")), "mouth": bool(o.get("mouth", false)), "shape": cs, "mid": mid, "along": along,
+		"n": n, "half": width / 2.0, "broken": false, "foot": foot, "tall": tall,
+		"in_speed": float(o.get("in_speed", SMASH)), "out_speed": float(o.get("out_speed", SMASH)),
+		"whole": o.get("whole", []), "left": o.get("left", []), "extra": o.get("extra", []),
+		"bits": String(o.get("bits", "ladrillo")), "heat": float(o.get("heat", 0.0))}
+	for k in ["on_break", "on_mend", "bump"]:
+		if o.has(k):
+			g[k] = o[k]
+	gates.append(g)
+	_recentre()
+	return g
+
+func _burst_breach(g: Dictionary, c) -> void:
+	g["broken"] = true
+	(g["shape"] as CollisionShape3D).set_deferred("disabled", true)
+	for e in g["extra"]:
+		(e as CollisionShape3D).set_deferred("disabled", false)
+	for nd in g["whole"]:
+		if is_instance_valid(nd):
+			(nd as Node3D).visible = false
+	for nd in g["left"]:
+		if is_instance_valid(nd):
+			(nd as Node3D).visible = true
+	smashes += 1
+	_broke()
+	var v3: Vector3 = c.linear_velocity
+	var fwd := Vector3(v3.x, 0, v3.z).normalized()
+	var mid: Vector2 = g["mid"]
+	var al: Vector2 = g["along"]
+	var w: float = float(g["half"]) * 2.0
+	match String(g["bits"]):
+		"vidrio":
+			burst(Vector3(mid.x, float(g["foot"]) + 1.4, mid.y), Vector3(al.x, 0, al.y), w, 1.4, fwd, 22, [0x9fc4cc, 0xbad4d8, 0x7fa6b0], Vector2(0.12, 0.42), 0.018, 0.6, 1.0)
+			burst(Vector3(mid.x, float(g["foot"]) + 1.0, mid.y), Vector3(al.x, 0, al.y), w, 1.0, fwd, 6, [0x5a3b28, 0xe8e4dc], Vector2(0.3, 1.2), 0.05, 0.8, 0.9)
+		"yeso":
+			burst(Vector3(mid.x, float(g["foot"]) + 1.3, mid.y), Vector3(al.x, 0, al.y), w, 1.3, fwd, 16, [0xebe7dc, 0xd8d2c4, 0x9a8a78], Vector2(0.15, 0.4), 0.06, 0.9, 0.8)
+		_:
+			burst(Vector3(mid.x, float(g["foot"]) + 1.2, mid.y), Vector3(al.x, 0, al.y), w, 1.2, fwd, 18, [0xa8563a, 0x8a4a32, 0xc9b9a0, 0x9a948a], Vector2(0.18, 0.3), 0.09, 0.9, 0.8)
+	if c == game.in_car and float(g["heat"]) > 0.0 and game.get("police") != null and game.police.has_method("add_heat"):
+		game.police.add_heat(float(g["heat"]))
+	Sfx.noise(0.6, 2.0)
+	Sfx.beep(48.0, 0.4, 1, -2.0, -25.0)
+	if c == game.in_car:
+		game.shake = maxf(float(game.shake), 0.45)
+	if g.has("on_break"):
+		(g["on_break"] as Callable).call(c)
+
+func _mend_breach(g: Dictionary) -> void:
+	g["broken"] = false
+	(g["shape"] as CollisionShape3D).set_deferred("disabled", false)
+	for e in g["extra"]:
+		(e as CollisionShape3D).set_deferred("disabled", true)
+	for nd in g["whole"]:
+		if is_instance_valid(nd):
+			(nd as Node3D).visible = true
+	for nd in g["left"]:
+		if is_instance_valid(nd):
+			(nd as Node3D).visible = false
+	if g.has("on_mend"):
+		(g["on_mend"] as Callable).call()
+
+## `n` bits flying off a thing `w` wide along `along` and `h` high round `at`, ahead of `fwd` (flat): boxes of the colours
+## `hexes`, their sides between size.x and size.y, `thick` thin; `apex` how high they go, `dur` how long, as the
+## garden things (no body, they lie where they fall; gone at the mend)
+func burst(at: Vector3, along: Vector3, w: float, h: float, fwd: Vector3, n: int, hexes: Array, size: Vector2, thick: float, apex: float, dur: float) -> void:
+	var side := fwd.cross(Vector3.UP)
+	for i in range(n):
+		var a := randf_range(size.x, size.y)
+		var b := randf_range(size.x, size.y)
+		var bit := Parts.part("box", int(hexes[i % hexes.size()]), Vector3.ZERO, Vector3(a, thick, b))
+		var holder := Node3D.new()
+		holder.add_child(bit)
+		add_child(holder)
+		_debris.append(holder)
+		var start := Transform3D(Basis(Vector3(randf(), randf(), randf()).normalized(), randf() * TAU), at + along * randf_range(-w / 2.0, w / 2.0) + Vector3(0, randf_range(-h / 2.0, h / 2.0), 0))
+		holder.global_transform = start
+		var go := fwd * randf_range(2.0, 7.0) + side * randf_range(-2.5, 2.5)
+		var land := _land(start.origin, go)
+		_fly(holder, start, Transform3D(Basis(Vector3.UP, randf() * TAU), land + Vector3(0, thick / 2.0 + 0.01, 0)), randf_range(apex * 0.5, apex * 1.5), randf_range(dur * 0.7, dur * 1.3), 2.5)
+
+## a thing a place has built already (a desk, a counter): from now on the shortcut's, flying as its garden things do
+func adopt(node: Node3D, p: Vector2, r: float) -> Dictionary:
+	var start := node.global_transform
+	node.get_parent().remove_child(node)
+	add_child(node)
+	node.global_transform = start
+	var t := {"node": node, "home": node.transform, "p": p, "r": r, "gone": false, "cling": false, "line": -1}
+	things.append(t)
+	_recentre()
+	return t

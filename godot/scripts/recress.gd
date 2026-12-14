@@ -90,6 +90,7 @@ func load_state() -> void:
 		_offered = false
 	sala.set_state(("abierto" if open_hours(G.clock) else "cerrado") if st["stage"] == "hecho" else "viejo")     # (before the tournament, as it was)
 	sala.show_posters(st["stage"] == "hecho")
+	sala.canaston_best(int(G.stats.get("canaston_mejor", 0)))      # (the best of the game loaded on CANASTON's sign)
 	if st["stage"] == "hecho":
 		_open_hall()
 	else:
@@ -1462,6 +1463,11 @@ func at_rally(p: Vector2) -> bool:
 
 func at_hit_vip(p: Vector2) -> bool:
 	return done() and G.indoors and G.inside_of == sala and sala.open and p.distance_to(sala.cabinets[sala.HIT_VIP][0]) < 1.2
+
+## CANASTÓN, the basketball machine by the way in (canaston.gd): you stand beside it (nearer than the Tokken 9 machine
+## next to it, whose spot is 1.4 m off)
+func at_canaston(p: Vector2) -> bool:
+	return done() and G.indoors and G.inside_of == sala and sala.open and sala.canaston_spot != Vector2.ZERO and p.distance_to(sala.canaston_spot) < 1.0
 
 ## LADRILLAZO, the falling-bricks machine (ladrillazo.gd): the last one on the left wall
 func at_ladrillazo(p: Vector2) -> bool:

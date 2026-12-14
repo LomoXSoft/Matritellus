@@ -256,3 +256,30 @@ A pie en Baja: unos 40 fps, con la gráfica a 21 ms por imagen y muy poco en pan
   - La sala de Recress se construye entera al arrancar (0,6 s), y otros interiores también. Construirlos al entrar sería del paso 3 de verdad.
   - Zonas: 0,7 s repartidos (matorral, árboles, autovía). Henry, Kebab Luis, fiesta y eventos: 0,2–0,3 s cada uno.
   - Los fotogramas de la pantalla de carga durante los actores tardan unos 100 ms cada uno (11 fotogramas, 1,4 s): es la gráfica recibiendo lo nuevo, no se ahorra.
+
+  - 13 dic (Optimización): el suelo construido, a trozos y sin guardarlo todo a la vez.
+    - Encontrado: en la 0.4.8, con el hilo apagado, se seguían guardando a la vez todas las superficies leídas hasta repasarlas (los 50–95 MB del hilo, también sin hilo). Ahora cada malla se lee, se repasa y se suelta antes de la siguiente: el pico es una malla.
+    - La primera vez, detrás del tablero, solo se apuntan las mallas (65 ms en el PC). Los respiros de la carga repasan unas pocas (12 ms cada vez) y lo que falta se termina debajo del logo y del título (16 ms por fotograma; MapData.built_title y game.gd _tick_game). Si empieza una partida antes, se termina de golpe. Las pruebas (--selftest), el tráiler y la llegada de un viaje lo hacen todo al final de la carga, como antes. Mientras falta, drawn_depth da 0 y al acabar sube built_gen. `--suelo-junto` lo hace todo de golpe. El hilo (WorkerThreadPool) se ha quitado.
+    - PC: el paso de los objetos baja de 1,7 a 0,4 s (antes el suelo se terminaba de golpe dentro de él). Debajo del título: 1,4 s de trabajo.
+    - Móvil (Realme, instalado encima como actualización, Vulkan): lo más largo sin moverse el tablero, 1,4–1,9 s (antes 4,4–4,9 s). El suelo se termina debajo del título en 9,5 s de trabajo. La carga entera, 95 s, no se puede comparar: ese día el móvil iba muy justo (ImportarCoconia midió 103–109 s con lo de antes).
+    - Casillas: a trozos salen 4 menos que de golpe. Vienen de una malla que se mueve en una zona (en -496, 2): cuenta donde estaba cuando se leyó.
+    - Pruebas: suelo-coche, notas045, aceras, luto, relief, sentarse, mercamona, estacion y autoguardado, bien. aceras-suelos fallaba por el archivo viejo de Sistemas (lo ha rehecho: 12/12).
+  - 13 dic (Optimización): los móviles que dibujan con OpenGL rehacían todas las casas tras cada actualización. La clave de la caché que trae el paquete llevaba el modo de dibujo, y la del paquete es de mobile. Las mallas guardadas salen idénticas byte a byte con mobile y con gl_compatibility (medido en el PC). Ahora lotes.gd ship_key cuenta gl_compatibility como mobile; forward_plus sigue aparte.
+    - Realme forzado a OpenGL, antes: primer arranque, casas rehechas en 71,6 s con un pico de 2,86 GB de PSS. Después: casas de la caché del paquete en 9,6 s.
+    - Pero en el Realme el juego con OpenGL se cae en todos los arranques (SIGSEGV o SIGTRAP en el hilo de OpenGL, en el controlador Adreno o en Godot). No reproduce «el segundo arranque va bien», así que no está probado que esto cure el fallo del primer arranque.
+    - El primer arranque de la 0.4.8 espera en el permiso de anuncios y en el idioma antes de escribir nada en godot.log.
+  - 13 dic: el usuario pide la carga por zonas para todo el juego (no solo los viajes). Borrador con ImportarCoconia en guion/plan_zonas.md.
+  - 13 dic (Optimización): Z0 de la carga por zonas, medido (el usuario: «Sí, medirlo todo»); los números y el orden, en guion/plan_zonas.md.
+    - Herramientas: scripts/medir_memoria.gd (--medir-memoria: texturas por carpeta, mallas por quién, interiores; después cierra). En game.gd, «tex/buf» en cada paso de --timing y, con --respiros, el trabajo hasta cada respiro por línea.
+    - Realme (un arranque): gráfica 1.661 MB al final (texturas 692, mallas 779), 2,2–2,7 GB en intercambio mientras carga. Los sitios: +409 MB de texturas y +217 de mallas. 349 MB de texturas siguen sin comprimir en Android: letreros y murales sin mipmaps (decisión del 28 nov). Los 27 interiores suman ~94 MB.
+    - Inicio a mitad de la carga: AdMob abre el visor web antes del pueblo; Android lo mata por memoria al pasar a segundo plano y Chromium cierra la aplicación. Pasado a Sistemas.
+
+- **13 dic, noche (Optimización): primeras medidas del plan de zonas.** Las cifras están en `guion/plan_zonas.md`.
+  - El usuario eligió Z1 entero («Todo, hasta ~35 s»).
+  - T0, dibujar menos fotogramas entre sitios: deja el pueblo igual, pero gana menos de 1 s en el Realme. Se quita.
+  - Los sitios sin su geometría: 20,3 → 13,9 s en el Realme. Para Z1 hay que dejar para después los sitios enteros. El diseño va con Pretil, que ha señalado siete problemas.
+  - Letreros en ASTC: −258 MB de texturas en el Realme, con la misma carga. El usuario lo aprobó el 14 dic: va en todos los paquetes de Android.
+  - De otras sesiones:
+    - ImportarCoconia: el cuerpo de los troncos por cuadros; la descarga de Camuñas en el PC baja de 3,75 a 0,23 s.
+    - Sistemas: AdMob después de la carga (el juego aguanta Inicio a mitad de la carga) y los vecinos empaquetados (−24 MB de mallas).
+  - Nada en commit: el usuario quiere todas las pruebas juntas y una mejora real antes.

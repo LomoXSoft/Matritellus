@@ -815,7 +815,7 @@ static func address(name: String) -> String:
 	if cut > 0:
 		s = s.left(cut)
 	var arts := ["El ", "La ", "The "]
-	if Loc.lang == "pt":                          # (the Portuguese name tags: «A Josefa», «O Alberto»)
+	if Loc.lang in ["pt", "br"]:                 # (the Portuguese name tags: «A Josefa», «O Alberto»)
 		arts += ["O ", "A "]
 	for art in arts:
 		if s.begins_with(art) and s.length() > art.length():

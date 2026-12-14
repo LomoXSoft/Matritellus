@@ -29,6 +29,16 @@ extends "res://scripts/esquina.gd"
 ## Frame: the map's own (x east, z south), y = 0 the pavement before the avenue's front. Each front is built in its own
 ## frame (obra.face: x along it seen from the street, z out of it). What it shares with the other corners of the
 ## crossroads (the roof, the eaves, the shared walls, the solids) is esquina.gd's.
+##
+## The fifth shortcut goes through it (the user, 13 Dec 2026: «si alguien baja la calle Santa Ana y se estampa contra
+## seguros Sopiss se active un atajo que "rompa" la entrada»; atajo_sopiss.gd): so its avenue front's window, the
+## white panel and the door are one piece (part_front) in one hole of the wall; the fascia another (left hanging,
+## hang()); the office's back wall where the lane crosses it (part_back) and the walls behind the stairs at the corner
+## P3 (part_west); what stands in the lane (the counter, the partition, the desk at the back, the waiting chairs) are
+## nodes of their own the shortcut throws (lane_things); its solids leave the lane's gaps (the shortcut's breaches
+## stand in them). For Sistemas: `crash_coming(from)` when a car comes hard at the front (the people inside jump out
+## of the way with a shout), `smashed`, `lane_zone()` (the lane on the map, where nobody should stand then). After the
+## first crash, a sticker on the new glass: «Llevamos N días sin siniestros» (game.stats["sopiss_siniestro"]).
 
 const HOUSE := "salvador_24"
 const NAME := "Seguros Sopiss"
@@ -97,6 +107,30 @@ var _lit: Array = []                # [material, its emission while the office i
 var _inner: Array = []              # the house's ring, set in by its walls' thickness
 var _un: Vector2                    # along the Salvador, from the house's west end
 var _vn: Vector2                    # across the house from the Salvador, into it
+
+const LANE := "res://scripts/atajo_sopiss.gd"
+signal crash_coming(from: Vector2)  # a car coming hard at the front, from there (the shortcut; Sistemas's people jump aside)
+var smashed := false                # the front lies broken (until the shortcut's mend)
+var part_front: Node3D              # what a car through it takes away: the window, the panel, the door (the shortcut's)
+var part_back: Array = []           # Node3D: the office's walls where the lane crosses them
+var part_west: Array = []           # Node3D: the walls behind the stairs at the corner P3, where it goes out...
+var left_west: Array = []           # ...and their raw edges, shown once they are gone
+var fascia: Node3D                  # the fascia and the names on it (left hanging: hang())
+var crack: Node3D                   # the cracked glass of a car too slow to go through
+var sticker: Label3D                # «Llevamos N días sin siniestros», on the new glass after the first crash
+var sticker_card: Node3D
+var lane_things: Array = []         # [Node3D, Vector2, radius]: what stands in the lane (the shortcut throws it)
+var mouth_span := Vector2.ZERO      # the front's hole, along it from SE
+var back_a := Vector2.ZERO          # the office's back wall where the lane crosses it (on the map), and that stretch
+var back_b := Vector2.ZERO
+var back_span := Vector2(1.0, 0.0)
+var west_a := Vector2.ZERO          # the chord across the corner P3 the lane goes out by
+var west_b := Vector2.ZERO
+var ceil_h := 0.0                   # the office's ceiling, in the world
+var ring_pts: Array = []            # the house's ring (NW, NE, SE, SW, P1, P2, P3)
+var _fascia_pivot := Vector3.ZERO
+var _fascia_axis := Vector3.FORWARD
+var _keep_tools := {}
 
 func _material(key) -> Material:
 	if _mats.has(key):
@@ -213,13 +247,97 @@ func build(world, _hd: Dictionary) -> void:
 	_saffron()
 	home()
 	_commit()
-	_ring_solids([NW, NE, SE, SW, P1, P2, P3])
+	_solids_with_gaps()
 	_lamps()
 	floor_h = level + FLOOR
+	ceil_h = level + CEIL
+	ring_pts = [NW, NE, SE, SW, P1, P2, P3]
 	MapData.decks = [_poly_deck(room, floor_h)] + MapData.decks
 	door = _along(SE, NE, 5.77) + _outward(SE, NE) * 1.3
 	portal = _along(NE, NW, 14.12) + _outward(NE, NW) * 1.2
 	set_open(open_at(0, 12.0))
+
+## the lane of the shortcut on the map, where nobody should stand when a car comes (Sistemas)
+func lane_zone() -> PackedVector2Array:
+	var lane = load(LANE)
+	return lane.band() if lane != null else PackedVector2Array()
+
+## the fascia left hanging from its north end (the front gone under it), or as it was
+func hang(on: bool) -> void:
+	if fascia == null:
+		return
+	var b := Basis(_fascia_axis, 0.12 if on else 0.0)
+	fascia.transform = Transform3D(b, _fascia_pivot - b * _fascia_pivot)
+
+## the sticker on the new glass after the first crash: how many days without one
+func update_sticker() -> void:
+	if sticker == null:
+		return
+	var game = W.get_parent() if W != null else null
+	var st = game.get("stats") if game != null else null
+	var on: bool = st is Dictionary and (st as Dictionary).has("sopiss_siniestro") and not smashed
+	sticker_card.visible = on
+	if on:
+		var n := maxi(0, int(game.day_n) - int(st["sopiss_siniestro"]))
+		sticker.text = "Llevamos %d %s\nsin siniestros" % [n, "día" if n == 1 else "días"]
+
+## what follows goes into a node of its own (shown, hidden or thrown as a whole), not into the house's meshes
+func _part_begin() -> void:
+	_keep_tools = _tools
+	_tools = {}
+
+func _part_end(nm: String) -> Node3D:
+	var n := Node3D.new()
+	n.name = nm
+	add_child(n)
+	_commit_merged(n)
+	_tools = _keep_tools
+	_keep_tools = {}
+	return n
+
+## the same, for a thing the shortcut may throw: its node's origin at its foot (`at` on the map), r how big it is
+func _thing_end(nm: String, at: Vector2, r: float) -> void:
+	var n := _part_end(nm)
+	var c := Vector3(at.x, FLOOR, at.y)
+	for ch in n.get_children():
+		(ch as Node3D).position -= c
+	n.position = c
+	lane_things.append([n, at, r])
+
+## where the lane crosses the wall from a to b, along it from a, `more` wider each side than it is (x > y: it does not)
+func _lane_span(a: Vector2, b: Vector2, more: float) -> Vector2:
+	var lane = load(LANE)
+	if lane == null:
+		return Vector2(1.0, 0.0)
+	return lane.span_on_line(a, b, more)
+
+## esquina's solids round the ring, but for the lane's gaps (the shortcut's breaches stand in them)
+func _solids_with_gaps() -> void:
+	var ring: Array = [NW, NE, SE, SW, P1, P2, P3]
+	for i in range(ring.size()):
+		var a: Vector2 = ring[i]
+		var b: Vector2 = ring[(i + 1) % ring.size()]
+		var ln := a.distance_to(b)
+		var gap := Vector2(1.0, 0.0)
+		if i == 1:                                   # NE to SE: the front's hole (mouth_span is from SE)
+			gap = Vector2(ln - mouth_span.y, ln - mouth_span.x)
+		else:
+			var sp := _lane_span(a, b, 0.3)
+			if sp.y > sp.x:
+				gap = Vector2(sp.x - 0.1, sp.y + 0.1)
+		var cuts: Array[float] = [0.0]
+		if gap.y > gap.x:
+			cuts.append(clampf(gap.x, 0.0, ln))
+			cuts.append(clampf(gap.y, 0.0, ln))
+		cuts.append(ln)
+		var d := (b - a).normalized()
+		for k in range(0, cuts.size(), 2):
+			var s0: float = cuts[k]
+			var s1: float = cuts[k + 1]
+			if s1 - s0 < 0.05:
+				continue
+			var mid := a + d * ((s0 + s1) / 2.0) + Vector2(-d.y, d.x) * 0.17
+			solid(Vector3(mid.x, 5.0, mid.y), Vector3(s1 - s0, 12.0, 0.34), atan2(-d.y, d.x))
 
 ## whether the office is open then (day: 0 Monday ... 6 Sunday)
 func open_at(day: int, hour: float) -> bool:
@@ -249,6 +367,7 @@ func set_open(on: bool) -> void:
 	if sign_open != null:
 		sign_open.visible = on
 		sign_shut.visible = not on
+	update_sticker()
 
 ## The script name's neon: 0, blue paint in daylight; 1, yellow light, and a little of it on the wall round it.
 func set_neon(k: float) -> void:
@@ -422,27 +541,58 @@ func _east() -> void:
 	var e1 := _miter(oe, _outward(NE, NW), 1.0)          # (...and at the Salvador's)
 	var win := Rect2(0.7, SILL, 2.23, HEAD - SILL)
 	var bay := Rect2(3.89, -0.3, 3.76, HEAD + 0.3)
+	var mouth := Rect2(win.position.x, -0.3, bay.end.x - win.position.x, HEAD + 0.3)      # (what a car through it takes away)
+	mouth_span = Vector2(mouth.position.x, mouth.end.x)
 	var ups: Array = []
 	for f in [F1, F2]:
 		ups.append(Rect2(1.38, f, 1.6, OPEN_H))
 		ups.append(Rect2(5.49, f, 1.56, OPEN_H))
-	masonry(0.0, L, -0.7, TOP, [win, bay] + ups, [], "rojo")
+	masonry(0.0, L, -0.7, TOP, [mouth] + ups, [], "rojo")
 	_foot(-e0 * 0.05, win.position.x)
+	_foot(bay.end.x, L + e1 * 0.05)
+	# in the hole: the wall under the window and the pier, the window, the panel, the door (part_front)
+	_part_begin()
+	_infill(win, bay)
 	_foot(win.position.x, win.end.x, SILL - 0.06)
 	_foot(win.end.x, bay.position.x)
-	_foot(bay.end.x, L + e1 * 0.05)
 	_shop_window(win, "cartel_coche", 0.52)
 	# the white panel on the pier between the window and the door
 	box(win.end.x + 0.06, PLINTH, 0.0, bay.position.x - win.end.x - 0.12, HEAD - PLINTH, 0.03, 0xecece8)
 	_picture(win.end.x + 0.06, bay.position.x - 0.06, PLINTH + 0.05, PLINTH + 0.05 + (bay.position.x - win.end.x - 0.12) * 2.5, 0.044, "mutua")
 	_entrance(bay)
+	home()
+	face(SE, NE)
+	_inner_face(mouth.position.x, mouth.end.x, [win, Rect2(bay.position.x, FLOOR - 0.02, bay.size.x, HEAD - FLOOR + 0.02), Rect2(mouth.position.x - 0.1, HEAD, mouth.size.x + 0.2, 1.0)])
+	part_front = _part_end("sopiss_frente")
+	for l: Label3D in [sign_open, sign_shut]:
+		l.reparent(part_front)
+	# the cracks of a car too slow (shown by the shortcut), and the sticker on the new glass
+	_part_begin()
+	_cracks(win, bay)
+	crack = _part_end("sopiss_grieta")
+	crack.reparent(part_front)
+	crack.visible = false
+	_part_begin()
+	var sx := bay.position.x + 0.53
+	box(sx - 0.42, FLOOR + 1.58, -DEEP + 0.05 + 0.012, 0.84, 0.3, 0.004, 0xf4f2ea)
+	sticker_card = _part_end("sopiss_pegatina")
+	sticker = _text("", Vector3(sx, FLOOR + 1.73, -DEEP + 0.05 + 0.02), 30, 0x1f7a3a, 0.0021)
+	sticker.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+	sticker.reparent(sticker_card)
+	sticker_card.reparent(part_front)
+	sticker_card.visible = false
+	face(SE, NE)
 	# the street's tile, an alarm's sticker under it
 	_picture(bay.end.x + 0.14, bay.end.x + 0.72, 2.5, 2.95, 0.012, "placa_avenida")
 	box(bay.end.x + 0.24, 1.95, 0.0, 0.36, 0.42, 0.012, 0xe8e4dc)
 	box(bay.end.x + 0.27, 2.2, 0.012, 0.3, 0.12, 0.003, 0xb4282a)
+	_part_begin()                                         # (the fascia and its names: left hanging when the front goes)
 	_fascia(-e0 * FASCIA_OUT, L + e1 * FASCIA_OUT)
 	_name(win.get_center().x + 0.2)
 	_name(bay.get_center().x)
+	_fascia_pivot = _xf * Vector3(L, FASCIA1, 0.0)
+	_fascia_axis = (_xf.basis * Vector3(0, 0, 1)).normalized()
+	fascia = _part_end("sopiss_rotulo")
 	_dress(L, e0 * 0.06, e1 * 0.06, ups)
 	for i in range(ups.size()):
 		var r: Rect2 = ups[i]
@@ -457,10 +607,42 @@ func _east() -> void:
 	face(SE, NE)
 	var x0 := ((_inner[2] as Vector2) - SE).dot((NE - SE).normalized())
 	var x1 := ((_inner[1] as Vector2) - SE).dot((NE - SE).normalized())
-	_inner_face(x0, x1, [win, Rect2(bay.position.x, FLOOR - 0.02, bay.size.x, HEAD - FLOOR + 0.02)])
+	_inner_face(x0, x1, [Rect2(mouth.position.x, FLOOR - 0.02, mouth.size.x, HEAD - FLOOR + 0.02)])
 	home()
 	yard.append(_along(SE, NE, bay.position.x + 0.06) + oe * 0.32)           # (the step on the pavement: its two ends)
 	yard.append(_along(SE, NE, bay.end.x - 0.06) + oe * 0.32)
+
+## In the front's hole, the wall the window and the door leave: under the window, the pier between them, and their
+## reveals there (the hole's own edges are masonry's, round the hole)
+func _infill(win: Rect2, bay: Rect2) -> void:
+	var y0 := -0.3
+	pieces += 2
+	quad(Vector3(win.position.x, y0, 0), Vector3(win.end.x, y0, 0), Vector3(win.end.x, win.position.y, 0), Vector3(win.position.x, win.position.y, 0), "rojo", Vector3(0, 0, 1))
+	quad(Vector3(win.end.x, y0, 0), Vector3(bay.position.x, y0, 0), Vector3(bay.position.x, HEAD, 0), Vector3(win.end.x, HEAD, 0), "rojo", Vector3(0, 0, 1))
+	var a := win.position
+	var b := win.end
+	quad(Vector3(b.x, a.y, -DEEP), Vector3(b.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3(b.x, b.y, -DEEP), "rojo", Vector3(-1, 0, 0))
+	quad(Vector3(a.x, a.y, -DEEP), Vector3(b.x, a.y, -DEEP), Vector3(b.x, a.y, 0), Vector3(a.x, a.y, 0), "rojo", Vector3(0, 1, 0))
+	var x := bay.position.x
+	quad(Vector3(x, y0, -DEEP), Vector3(x, y0, 0), Vector3(x, HEAD, 0), Vector3(x, HEAD, -DEEP), "rojo", Vector3(1, 0, 0))
+
+## the cracks a car too slow leaves: white lines running out from where it hit, on the window and on the door
+func _cracks(win: Rect2, bay: Rect2) -> void:
+	for hit: Array in [[Vector2(win.end.x - 0.5, 1.15), -0.12 + 0.006], [Vector2(bay.get_center().x - 0.35, FLOOR + 0.9), -DEEP + 0.05 + 0.008]]:
+		var c: Vector2 = hit[0]
+		var z: float = hit[1]
+		for k in range(9):
+			var ang := TAU * k / 9.0 + 0.3 * sin(k * 2.1)
+			var ln := 0.35 + 0.5 * absf(sin(k * 1.7))
+			var mid := c + Vector2(cos(ang), sin(ang)) * ln * 0.55
+			var end := c + Vector2(cos(ang + 0.15), sin(ang + 0.15)) * ln
+			bar(Vector3(c.x, c.y, z), Vector3(mid.x, mid.y, z), 0.003, 0.012, 0xe8f0f2)
+			bar(Vector3(mid.x, mid.y, z), Vector3(end.x, end.y, z), 0.003, 0.009, 0xe8f0f2)
+		for r: float in [0.12, 0.26]:                       # (the rings round the blow)
+			for k in range(10):
+				var p0 := c + Vector2(cos(TAU * k / 10.0), sin(TAU * k / 10.0)) * r
+				var p1 := c + Vector2(cos(TAU * (k + 1) / 10.0), sin(TAU * (k + 1) / 10.0)) * r
+				bar(Vector3(p0.x, p0.y, z), Vector3(p1.x, p1.y, z), 0.003, 0.009, 0xe8f0f2)
 
 ## The office's entrance in its bay: two steps of cream stone, a glass pane on each side, two glazed leaves in wooden
 ## frames under a fanlight; the card that says whether it is open.
@@ -624,8 +806,48 @@ func _gate(r: Rect2) -> void:
 func _party() -> void:
 	_party_wall(SW, P1)
 	_party_wall(P1, P2)
-	_party_wall(P2, P3)
-	_party_wall(P3, NW)
+	_party_holed(P2, P3)
+	_party_holed(P3, NW)
+	if part_west.size() == 2:
+		var s0 := _lane_span(P2, P3, 0.3)
+		var s1 := _lane_span(P3, NW, 0.3)
+		west_a = _along(P2, P3, s0.x)
+		west_b = _along(P3, NW, s1.y)
+
+## esquina's shared wall, but for the hole the shortcut's lane goes out by, up to the office's ceiling: that piece is
+## part_west, its raw edges left_west (shown once it is gone)
+func _party_holed(a: Vector2, b: Vector2) -> void:
+	var sp := _lane_span(a, b, 0.3)
+	if sp.y <= sp.x:
+		_party_wall(a, b)
+		return
+	var ln := face(b, a)                              # (x runs from b to a)
+	var h0 := clampf(ln - sp.y, 0.0, ln)
+	var h1 := clampf(ln - sp.x, 0.0, ln)
+	var top := CEIL
+	pieces += 1
+	for q: Vector2 in [Vector2(0.0, h0), Vector2(h1, ln)]:
+		if q.y - q.x > 0.001:
+			quad(Vector3(q.x, -0.9, 0), Vector3(q.y, -0.9, 0), Vector3(q.y, wall_top, 0), Vector3(q.x, wall_top, 0), "medianera", Vector3(0, 0, 1))
+	quad(Vector3(h0, top, 0), Vector3(h1, top, 0), Vector3(h1, wall_top, 0), Vector3(h0, wall_top, 0), "medianera", Vector3(0, 0, 1))
+	var n := maxi(1, int(ceil(ln / 0.5)))
+	for i in range(n):
+		var xa := ln * i / n
+		var xb := ln * (i + 1) / n
+		quad(Vector3(xa, wall_top, 0), Vector3(xb, wall_top, 0), Vector3(xb, _roof_y(b.lerp(a, xb / ln)) - 0.03, 0), Vector3(xa, _roof_y(b.lerp(a, xa / ln)) - 0.03, 0), "medianera", Vector3(0, 0, 1))
+	_part_begin()
+	quad(Vector3(h0, -0.9, 0), Vector3(h1, -0.9, 0), Vector3(h1, top, 0), Vector3(h0, top, 0), "medianera", Vector3(0, 0, 1))
+	part_west.append(_part_end("sopiss_medianera_%d" % part_west.size()))
+	_part_begin()                                     # (the raw edges: the lintel's underside, and the hole's ends)
+	quad(Vector3(h0, top, -0.3), Vector3(h1, top, -0.3), Vector3(h1, top, 0), Vector3(h0, top, 0), "medianera", Vector3(0, -1, 0))
+	if h0 > 0.01:
+		quad(Vector3(h0, -0.9, -0.3), Vector3(h0, -0.9, 0), Vector3(h0, top, 0), Vector3(h0, top, -0.3), "medianera", Vector3(1, 0, 0))
+	if h1 < ln - 0.01:
+		quad(Vector3(h1, -0.9, 0), Vector3(h1, -0.9, -0.3), Vector3(h1, top, -0.3), Vector3(h1, top, 0), "medianera", Vector3(-1, 0, 0))
+	var edges := _part_end("sopiss_medianera_rota_%d" % left_west.size())
+	edges.visible = false
+	left_west.append(edges)
+	home()
 
 # ---------------- the roof ----------------
 
@@ -675,9 +897,33 @@ func _office() -> void:
 		if street or a.distance_to(b) < 0.02:
 			continue
 		var ln := face(a, b)
-		pieces += 1
-		quad(Vector3(0, FLOOR - 0.02, 0), Vector3(ln, FLOOR - 0.02, 0), Vector3(ln, CEIL, 0), Vector3(0, CEIL, 0), "i:ebe7dc", Vector3(0, 0, 1))
-		box(0.0, FLOOR, 0.0, ln, 0.09, 0.015, "i:8a8a8e")                                     # (its skirting)
+		var sp := _lane_span(a, b, 0.15)              # (where the shortcut's lane goes through it: a piece of its own)
+		var cuts: Array[float] = [0.0, ln]
+		if sp.y > sp.x:
+			cuts = [0.0, clampf(sp.x, 0.0, ln), clampf(sp.y, 0.0, ln), ln]
+		for k in range(cuts.size() - 1):
+			if cuts[k + 1] - cuts[k] < 0.001:
+				continue
+			var hole := cuts.size() == 4 and k == 1
+			if hole:
+				_part_begin()
+			pieces += 1
+			quad(Vector3(cuts[k], FLOOR - 0.02, 0), Vector3(cuts[k + 1], FLOOR - 0.02, 0), Vector3(cuts[k + 1], CEIL, 0), Vector3(cuts[k], CEIL, 0), "i:ebe7dc", Vector3(0, 0, 1))
+			box(cuts[k], FLOOR, 0.0, cuts[k + 1] - cuts[k], 0.09, 0.015, "i:8a8a8e")         # (its skirting)
+			if hole:
+				if cuts[2] - cuts[1] > (back_span.y - back_span.x):
+					back_a = a
+					back_b = b
+					back_span = Vector2(cuts[1], cuts[2])
+				var keep := _xf
+				face(NW, NE)                          # (the door in the back wall, if it is in this stretch)
+				var dp := _rm(BACK, 4.95)
+				var off := (dp - a).dot((b - a).normalized())
+				if absf((dp - a).dot(Vector2(-(b - a).normalized().y, (b - a).normalized().x))) < 0.1 and off > cuts[1] and off < cuts[2]:
+					box(BACK + 0.005, FLOOR, 4.5, 0.04, 2.05, 0.9, "i:e0dbd0")
+					box(BACK + 0.045, FLOOR + 1.0, 5.25, 0.04, 0.03, 0.12, "i:8a8a8e")
+				_xf = keep
+				part_back.append(_part_end("sopiss_pared_%d" % part_back.size()))
 		home()
 	# the lamps: panels in the ceiling
 	face(NW, NE)
@@ -698,12 +944,15 @@ func _furniture() -> void:
 	face(NW, NE)
 	var f := FLOOR
 	# the partition with the name, behind the counter
+	_part_begin()
 	box(12.3, f, 1.3, 0.12, 2.35, 3.4, "i:f4f2ec")
 	box(12.29, f + 0.01, 1.29, 0.14, 0.12, 3.42, "i:cc1c70")
 	pieces += 1
 	quad(Vector3(12.434, f + 1.25, 4.2), Vector3(12.434, f + 1.25, 1.8), Vector3(12.434, f + 2.05, 1.8), Vector3(12.434, f + 2.05, 4.2), "logo_pared", Vector3(1, 0, 0),
 		[Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
+	_thing_end("sopiss_mampara", _rm(12.36, 3.0), 1.2)
 	# the counter: white, its front magenta, a grey top; a screen, a tray of leaflets
+	_part_begin()
 	box(13.9, f, 1.8, 0.55, 1.02, 2.4, "i:f4f2ec")
 	box(14.45, f + 0.1, 1.8, 0.025, 0.84, 2.4, "i:cc1c70")
 	box(13.85, f + 1.02, 1.75, 0.68, 0.04, 2.5, "i:a9a7a2")
@@ -711,17 +960,18 @@ func _furniture() -> void:
 	box(14.2, f + 1.06, 2.05, 0.24, 0.03, 0.34, "i:5a5a5e")
 	for k in range(3):
 		box(14.22, f + 1.09, 2.07 + k * 0.105, 0.2, 0.012 + k * 0.004, 0.09, ["i:cc1c70", "i:f4f2ec", "i:3a6ab0"][k])
-	# desks: by the big window, behind the frosted one, by the wall at the back
+	_thing_end("sopiss_mostrador", _rm(14.19, 3.0), 1.2)
+	# desks: by the big window, behind the frosted one, by the wall at the back (that one in the lane)
 	_desk(9.0, 1.0, false)
 	_desk(5.6, 1.0, false)
+	_part_begin()
 	_desk(7.0, 7.3, true)
-	# filing cabinets against the back wall, a door in it
+	_thing_end("sopiss_mesa_fondo", _rm(7.8, 7.4), 1.0)
+	# filing cabinets against the back wall (its door is built with the wall: _office)
 	for k in range(3):
 		box(BACK + 0.02, f, 1.0 + k * 0.82, 0.48, 1.95, 0.8, "i:9da0a4")
 		box(BACK + 0.5, f + 0.08, 1.02 + k * 0.82, 0.01, 1.8, 0.76, "i:8a8d92")
 		box(BACK + 0.51, f + 0.95, 1.36 + k * 0.82, 0.02, 0.2, 0.03, "i:55585c")
-	box(BACK + 0.005, f, 4.5, 0.04, 2.05, 0.9, "i:e0dbd0")
-	box(BACK + 0.045, f + 1.0, 5.25, 0.04, 0.03, 0.12, "i:8a8a8e")
 	# a plant in the corner by the Salvador's window
 	drum(Vector3(15.5, f, 1.0), 0.19, 0.24, 0.42, "i:b0623a", 10)
 	for q in [Vector3(0.0, 0.95, 0.0), Vector3(0.18, 0.75, 0.1), Vector3(-0.16, 0.8, -0.1), Vector3(0.05, 1.25, -0.08), Vector3(-0.1, 1.1, 0.14)]:
@@ -731,6 +981,7 @@ func _furniture() -> void:
 	# the row of blue chairs with their backs to the avenue's window, a low table beside them
 	face(SE, NE)
 	var z0 := -DEEP - 0.2
+	_part_begin()
 	for k in range(4):
 		var x := 0.82 + k * 0.56
 		box(x, FLOOR + 0.4, z0 - 0.5, 0.5, 0.06, 0.48, "i:2f5fb0")
@@ -738,6 +989,7 @@ func _furniture() -> void:
 	box(0.8, FLOOR + 0.3, z0 - 0.42, 2.2, 0.05, 0.05, "i:55585c")
 	for x in [0.9, 2.85]:
 		box(x, FLOOR, z0 - 0.45, 0.05, 0.32, 0.4, "i:55585c")
+	_thing_end("sopiss_sillas", _along(SE, NE, 1.9) + _outward(SE, NE) * (z0 - 0.25), 1.0)
 	home()
 
 ## a desk in the office's frame (its left, front corner; `turned`: whoever works at it sits on its far side): a pale

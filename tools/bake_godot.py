@@ -421,6 +421,30 @@ for e in LATE_TRACKS:
     if 'to' in e: run.append(_node_near(*e['to']))
     roads.append({'w': WIDTH['track'], 'k': KIND['track'], 'h': 'track', 'n': '', 'p': run})
 print('dirt tracks added by hand: %d, %.0f m' % (len(LATE_TRACKS), sum(math.dist(npts[a], npts[b]) for r in roads[len(roads) - len(LATE_TRACKS):] for a, b in zip(r['p'], r['p'][1:]))))
+# Streets redrawn last of all, for the same reason (their new points are numbered after every other). The Paseo de Sancho
+# Álvarez: the map's source runs it straight at z 55 out to the Calle de Ramón y Cajal through a 2 m slit between two
+# houses; it comes out under the brick block of four floors of the Ramón y Cajal (4191020, part 3; Street View 2024 and the
+# orthophoto: open to the sky from x -133 to -99, covered at both ends). Its end on the Calle Real kept; its other end a new
+# point put on the line of the Ramón y Cajal 10 m further north, the street keeping its old point (Pretil and Texturas,
+# 14 December 2026; the user: «Trazado real, por desgracia no hay fotos por dentro»).
+# Under the block it keeps to the north strip by the pastry shop, N(x) + 1.2 (the garage's ramp takes the middle and the
+# south of the way in; Pretil, 14 Dec 2026), and comes out on the Ramón y Cajal by it.
+LATE_RESHAPE = [('Paseo de Sancho Álvarez', (-86.7, 54.7), (-159.1, 55.1), [('at', -86.7, 54.7), (-97.1, 53.65), (-137.0, 49.10), (-142.0, 46.75), ('on', 'Calle de Ramón y Cajal', -159.1, 44.85)])]
+for name, a, b, pts in LATE_RESHAPE:
+    for r in roads:
+        if r['n'] != name or len(r['p']) < 2: continue
+        e0, e1 = r['p'][0], r['p'][-1]
+        if math.dist(npts[e0], a) < 4.0 and math.dist(npts[e1], b) < 4.0: fwd = True
+        elif math.dist(npts[e1], a) < 4.0 and math.dist(npts[e0], b) < 4.0: fwd = False
+        else: continue
+        run = [e0 if fwd else e1]
+        for q in pts[1:-1]:
+            npts.append(q); run.append(len(npts) - 1)
+        q = pts[-1]
+        if q[0] == 'on': run.append(_node_on(q[1], q[2], q[3]))
+        else: npts.append(q); run.append(len(npts) - 1)
+        r['p'] = run if fwd else run[::-1]
+        print('reshaped last: %s through %d points' % (name, len(pts)))
 ferial_park = Polygon([(176, 476), (156, 530), (210, 549), (230, 496)]).buffer(1.0)      # the park north of it, by the Paseo del Cristo: the map plants no trees there (ferial.gd plants its own)
 def poly_of(w): return [proj(onodes[i]['lat'], onodes[i]['lon']) for i in w['nodes']]
 
@@ -435,6 +459,15 @@ import glob as _glob
 atajo_cut = unary_union([Polygon(c).buffer(0) for f in sorted(_glob.glob(os.path.join(HERE, 'atajos', '*.json')))
                          for c in json.load(open(f, encoding='utf-8')).get('cut', [])])
 if not atajo_cut.is_empty: corridor = corridor.union(atajo_cut)
+# Passages through a block wider than a street's corridor keeps: the Paseo de Sancho Álvarez west of the open stretch
+# behind the Calle Real, under the block of the Ramón y Cajal (6.1 m between the fronts Pretil builds along it, 14 Dec 2026)
+PASO_CUT = [[(-155.0, 44.03), (-106.7, 49.50), (-106.7, 55.60), (-155.0, 50.14)]]
+paso_cut = unary_union([Polygon(c).buffer(0) for c in PASO_CUT])
+corridor = corridor.union(paso_cut); atajo_cut = atajo_cut.union(paso_cut)
+# (a shortcut whose json says "sin_fachada": true: the walls of the houses that give on to its lane are no fronts -- no
+#  pavement, kerb or side front of theirs inside it, where Pretil's own walls and buildings stand: Bienvenida, 13 Dec 2026)
+atajo_ciego = unary_union([Polygon(c).buffer(0) for f in sorted(_glob.glob(os.path.join(HERE, 'atajos', '*.json')))
+                           for _j in [json.load(open(f, encoding='utf-8'))] if _j.get('sin_fachada') for c in _j.get('cut', [])])
 road_tree = STRtree(road_lines)
 def road_dist(x, z):
     i = road_tree.nearest(Point(x, z)); return road_lines[i].distance(Point(x, z)), roads[i]
@@ -449,9 +482,23 @@ for m in re.finditer(r'<bu-ext2d:Building gml:id="ES\.SDGC\.BU\.([^"]+)">(.*?)</
     u = re.search(r'<bu-ext2d:currentUse>([^<]*)<', m.group(2)); y = re.search(r'<bu-core2d:beginning>(\d{4})', m.group(2))
     use_of[m.group(1)] = u.group(1) if u else ''; year_of[m.group(1)] = int(y.group(1)) if y else 0
 raw = []   # (building part id, floors, ring as Nx2 array in UTM)
+# tools/casas/cero_plantas.json: {"<part id>": {"floors": 1, "nave": true, "h": 3.5}} -- parts Catastro has with no floors above
+# the ground that the orthophoto shows roofed (sheds, naves, covered yards: Texturas, 13 Dec 2026, Luis: «levantar edificios pendientes,
+# que encajen bien con los colindantes»). They are raised last, as ordinary parts, cut against everything already standing.
+_cero_f = os.path.join(HERE, 'casas', 'cero_plantas.json')
+CERO = {k: v for k, v in json.load(open(_cero_f, encoding='utf-8')).items() if not k.startswith('_')} if os.path.exists(_cero_f) else {}
+cero_raw = []
 for m in re.finditer(r'<bu-ext2d:BuildingPart gml:id="ES\.SDGC\.BU\.([^"]+)">(.*?)</bu-ext2d:BuildingPart>', read('.buildingpart.gml'), re.S):
     fl = re.search(r'numberOfFloorsAboveGround>(\d+)<', m.group(2))
     floors = int(fl.group(1)) if fl else 0
+    if floors < 1 and m.group(1) in CERO and 'plantas' in CERO[m.group(1)]:
+        floors = int(CERO[m.group(1)]['plantas'])   # ("plantas": N -- the building's floor area in Catastro says it has floors: read
+        #  as an ordinary part with that many, so a house described by hand in calles.json takes it: a block of eight flats of
+        #  1983 on the corner of the Travesía de San Francisco has its one part with none, Texturas, 13 Dec 2026)
+    elif floors < 1 and m.group(1) in CERO:       # (a part Catastro gives no floors that the orthophoto shows roofed: raised at the end, see below)
+        for ring in re.findall(r'<gml:exterior>.*?<gml:posList[^>]*>([^<]+)</gml:posList>', m.group(2), re.S):
+            v = np.array(ring.split(), dtype=float).reshape(-1, 2)
+            if len(v) >= 4: cero_raw.append((m.group(1), v))
     if floors < 1: continue                       # yards, pools, basements only
     for ring in re.findall(r'<gml:exterior>.*?<gml:posList[^>]*>([^<]+)</gml:posList>', m.group(2), re.S):
         v = np.array(ring.split(), dtype=float).reshape(-1, 2)
@@ -1115,7 +1162,7 @@ def look_of(pid, floors):
 parts = []   # dicts: poly, h, floors, style, tint, roofc, bid (and look, for the houses drawn after the real ones)
 look_groups = {}
 hand_groups = {}
-def add_part(g, bid, floors, look=None, hand=None):
+def add_part(g, bid, floors, look=None, hand=None, nave=False, h_cero=None):
     if g.geom_type != 'Polygon' or g.area < 5: return
     g = orient(Polygon(g.exterior).simplify(0.5 if look else 0.3 if hand else 0.25), 1.0)
     if g.is_empty or g.area < 5 or not g.is_valid: return
@@ -1162,12 +1209,14 @@ def add_part(g, bid, floors, look=None, hand=None):
     if bid == TRAVESIA_RC and travesia_zone.contains(c): return  # ...and the west row of the Travesía del Clavel
     floors_c = min(floors, 5)
     if look: style, h = 7 + LOOK_NAMES.index(look['look']), floors_c * FLOOR_H + 0.5
+    elif nave: style, h = 4, max(3.4, floors_c * 3.4)                 # (a raised part of cero_plantas.json drawn as a plain shed)
     elif church_u.contains(c): style, h = 5, max(12.0, floors_c * 4.0)
     elif named_u.contains(c) or use == '4_3_publicServices': style, h = 5, floors_c * 3.6 + 0.8
     elif use in ('2_agriculture', '3_industrial'): style, h = 4, max(5.5, floors_c * 3.4)
     else: style, h = crc % 4, floors_c * FLOOR_H + 0.5 + ((crc >> 8) % 7) * 0.08
     if bid in BRICK_BLOCKS and floors_c >= 3: style, h = 6, floors_c * 3.0 + 0.9      # (its low outbuildings stay ordinary)
     if hand: h = HOUSES[hand]['h']
+    if h_cero is not None: h = float(h_cero)
     parts.append({'poly': g, 'h': h, 'floors': floors_c, 'style': style, 'tint': (crc >> 4) % 9, 'roofc': (crc >> 12) % 5, 'bid': bid, 'look': look, 'hand': hand})
 
 for pid, floors, v in raw:
@@ -1323,6 +1372,10 @@ for hand, (bid, floors, pieces) in hand_groups.items():
     u = unary_union([q.buffer(0.2, join_style=2) for q in pieces]).buffer(-0.2, join_style=2)
     if not atajo_cut.is_empty and u.intersects(atajo_cut): u = u.difference(atajo_cut)      # (the shortcuts' lanes again: the boxes of
     #  the houses not in Catastro, the yard walls of "fill" and what grew to the front line come in after the corridor)
+    if HOUSES[hand].get('recorte'):            # "recorte": true -- a box with no plot of its own in Catastro (rc null) set in a gap
+        others = [q for h2, (_b, _f, pcs) in hand_groups.items() if h2 != hand for q in pcs] + [q['poly'] for q in parts]
+        u = u.difference(unary_union([q.buffer(0.05, join_style=2) for q in others])).buffer(-0.2, join_style=2).buffer(0.2, join_style=2)
+        #  between houses already standing: what of it the neighbours' plots and boxes take goes (Texturas, 13 Dec 2026)
     for g in (u.geoms if u.geom_type == 'MultiPolygon' else [u]):
         add_part(g, bid, floors, None, hand)
 for bid, floors, p, ph in petril_parts:
@@ -1337,6 +1390,35 @@ for (bid, name, floors), (look, pieces) in look_groups.items():
     for g in (u.geoms if u.geom_type == 'MultiPolygon' else [u]):
         add_part(g, bid, floors, look)
     print('look', name, bid, 'floors', floors, ': %d parts -> %d pieces, %.0f m2' % (len(pieces), len(parts) - n0, sum(q['poly'].area for q in parts[n0:])))
+if cero_raw:                                # the roofed parts with no floors in Catastro (cero_plantas.json), last of all
+    standing = unary_union([q['poly'].buffer(0.05, join_style=2) for q in parts])
+    # (and the whole width of every street and path of the map, not only the corridor: a passage through a block, the Paseo de
+    #  Sancho Álvarez, is 6 m wide and walked, Pretil's real_paso.gd and real_gris.gd; Texturas, 14 Dec 2026)
+    widths = unary_union([LineString([npts[i] for i in r['p']]).buffer(max(r['w'] / 2.0, corridor_half(r)), quad_segs=3) for r in roads])
+    n0 = len(parts)
+    for pid, v in cero_raw:
+        cf = CERO[pid]
+        x, z = utm30_to_local(v[:, 0], v[:, 1])
+        p = Polygon(np.column_stack([x, z])).buffer(0).difference(corridor)
+        if cf.get('anchos', True): p = p.difference(widths)      # ("anchos": false -- its own "quitar" says what stays open)
+        p = p.difference(standing)
+        for q_ in cf.get('quitar', []):          # "quitar": [[[x, z], ...], ...] -- ground of the part that stays open (in the town's x, z)
+            p = p.difference(Polygon(q_).buffer(0))
+        p = p.buffer(-0.2, join_style=2).buffer(0.2, join_style=2)          # (no slivers along the neighbours)
+        for g in (p.geoms if p.geom_type == 'MultiPolygon' else [p]):
+            add_part(g, pid.split('_')[0], int(cf.get('floors', 1)), nave=bool(cf.get('nave')), h_cero=cf.get('h'))
+    # "osm<way id>": a building OpenStreetMap draws and Catastro has not at all (the shed at the end of the lane off the
+    # Calle de Ramón y Cajal, its grey roof on the orthophoto, Street View 2013), raised the same way (Texturas, 14 Dec 2026)
+    _ways_by_id = {w['id']: w for w in ways}
+    for pid, cf in CERO.items():
+        if not pid.startswith('osm') or int(pid[3:]) not in _ways_by_id: continue
+        p = Polygon(poly_of(_ways_by_id[int(pid[3:])])).buffer(0).difference(corridor).difference(widths).difference(standing)
+        for q_ in cf.get('quitar', []):
+            p = p.difference(Polygon(q_).buffer(0))
+        p = p.buffer(-0.2, join_style=2).buffer(0.2, join_style=2)
+        for g in (p.geoms if p.geom_type == 'MultiPolygon' else [p]):
+            add_part(g, pid, int(cf.get('floors', 1)), nave=bool(cf.get('nave')), h_cero=cf.get('h'))
+    print('cero plantas: %d parts listed, %d raised, %.0f m2' % (len(CERO), len(parts) - n0, sum(q['poly'].area for q in parts[n0:])))
 # ====================== relief ======================
 # The real lie of the land, from the IGN's elevation model: smoothed (the model served is stepped to the metre),
 # exaggerated so that it is felt at the wheel, with the old stream bed of the Arroyuelo cut a little deeper and a level
@@ -1545,6 +1627,7 @@ _mx, _mz = (ex1 + ex2) / 2 + dz / ln * 2.5, (ez1 + ez2) / 2 - dx / ln * 2.5
 _near = road_tree.nearest(shapely.points(_mx, _mz))
 _rd = shapely.distance(shapely.points(_mx, _mz), np.array(road_lines, dtype=object)[_near])
 _front = (~hidden) & (ln > 2.0) & (_rd < np.array([roads[i]['w'] for i in _near]) / 2 + 5.0)
+if not atajo_ciego.is_empty: _front &= ~shapely.contains_xy(atajo_ciego, (ex1 + ex2) / 2 + dz / ln * 0.25, (ez1 + ez2) / 2 - dx / ln * 0.25)
 _by_part = {}
 for k in np.nonzero(_front)[0]:
     _by_part.setdefault(int(eown[k]), []).append(k)

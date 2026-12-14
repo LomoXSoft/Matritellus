@@ -1,7 +1,8 @@
 extends Node
 ## All game text. "es" is the original (Manchego Spanish); "en" is the translation. "ja" (Japanese) lives apart, in
 ## loc_ja.gd (guion/japanese_style.md), "pt" (Portuguese, Alentejo voices) in loc_pt.gd (guion/portuguese_style.md),
-## and "it" (Italian, Ciociaria voices) in loc_it.gd (guion/italian_style.md):
+## "it" (Italian, Ciociaria voices) in loc_it.gd (guion/italian_style.md), and "br" (Brazilian Portuguese, caipira
+## voices) in loc_br.gd (guion/brasileiro_style.md; a key it does not have shows the Portuguese of loc_pt.gd):
 ## a key they do not have yet shows the English.
 ## A value is a String, an Array of lines (one dialogue) or an Array of Arrays (several dialogues to cycle).
 
@@ -15,10 +16,11 @@ var lang := "es":
 var fem := false          # the player's gender: picks the second half of every {masculine|feminine} pair in the text
 var _names := {}             # (per language)
 var _forces := {}
-const LANGS := ["es", "en", "ja", "pt", "it"]
+const LANGS := ["es", "en", "ja", "pt", "it", "br"]
 const JA_SRC = preload("res://scripts/loc_ja.gd")
 const PT_SRC = preload("res://scripts/loc_pt.gd")
 const IT_SRC = preload("res://scripts/loc_it.gd")
+const BR_SRC = preload("res://scripts/loc_br.gd")
 var _who := RegEx.create_from_string("\\[\\[([^\\[\\]|]*)\\|([^\\[\\]|]*)\\]\\]")
 var _pair := RegEx.create_from_string("\\{([^{}|]*)\\|([^{}|]*)\\}")
 
@@ -40,6 +42,8 @@ func raw(key: String):
 		return PT_SRC.PT.get(key, e["en"])
 	if lang == "it":
 		return IT_SRC.IT.get(key, e["en"])
+	if lang == "br":                        # (Brazil: what has no caipira yet, in the Portuguese of Portugal, then the English)
+		return BR_SRC.BR.get(key, PT_SRC.PT.get(key, e["en"]))
 	return e[lang]
 
 ## "es" or "en": for what depends on the language and has no Japanese or Portuguese of its own (key names, English
@@ -49,7 +53,7 @@ func base() -> String:
 
 ## numbers with a decimal comma (3,5 km), as Spanish, Portuguese and Italian write them
 func comma() -> bool:
-	return lang == "es" or lang == "pt" or lang == "it"
+	return lang == "es" or lang == "pt" or lang == "it" or lang == "br"
 
 ## button names are written in as late as this, so they follow whatever the player is holding (see Controls.glyph)
 func _buttons(v):
@@ -94,6 +98,10 @@ const NAMES_PT := ["Niño Negro Gordo de Pueblo", "Dolores Fuertes D'Varriga", "
 const NAMES_IT := ["Niño Negro Gordo de Pueblo", "Dolores Fuertes D'Varriga", "Tomasa Malvora", "Tomasa", "Don Luis", "Paca", "Loli", "Eusebio", "Maruja", "Venancio", "Gerardo", "Anselmo", "Torrezón",
 	"Kevin-José", "Eufrasia", "Julián", "Josefa", "Fonsi", "Alberto", "Ecoletas", "Henry", "Chiki", "Diurno", "Nocturno", "Dolores", "Feliciano", "Katakumba69",
 	"Luis", "sindaco", "Sindaco", "Pili", "Pescadera"]
+## NAMES as the Brazilian writes them (guion/brasileiro_style.md): the Spanish names, and the mayor is "o prefeito"
+const NAMES_BR := ["Niño Negro Gordo de Pueblo", "Dolores Fuertes D'Varriga", "Tomasa Malvora", "Tomasa", "Don Luis", "Paca", "Loli", "Eusebio", "Maruja", "Venancio", "Gerardo", "Anselmo", "Torrezón",
+	"Kevin-José", "Eufrasia", "Julián", "Josefa", "Fonsi", "Alberto", "Ecoletas", "Henry", "Chiki", "Diurno", "Nocturno", "Dolores", "Feliciano", "Katakumba69",
+	"Luis", "prefeito", "Prefeito", "Pili", "Pescadera"]
 const PLACES := {
 	"es": ["Galaxy Recress", "recreativos", "Recreativos", "Cocina de Henry", "Cocina del Henry", "V.I.P.", "Correa", "Mercamona", "Todopizza", "Tele Dürum",
 		"Kebab Deluxe", "Kebab Luis", "ShawarMadridejos", "Merkocarry", "MasAhorro", "Petril", "Plaza del Ayuntamiento", "Ayuntamiento", "ayuntamiento",
@@ -122,7 +130,13 @@ const PLACES := {
 		"Comune", "Cooperativa", "cooperativa", "chiosco", "camera mortuaria", "pompe funebri", "Casa Grande", "Pizzería Toti", "Toti", "Universidad Comunal",
 		"Papelería Rocas", "Banco Cantabria", "Copistería Sancho Panza", "copisteria", "IES Valdeacero", "recinto della fiera", "mercato", "arena dei tori",
 		"mulino", "convento", "eremo", "chiesa", "caserma della Guardia Civil", "caserma dei Tricorni", "ponte", "piscina", "Ahorros Rurales",
-		"cinesi dell'Arroyuelo", "ambulatorio", "percorso del colesterolo", "Recress", "Cocina", "Magdalena"]}
+		"cinesi dell'Arroyuelo", "ambulatorio", "percorso del colesterolo", "Recress", "Cocina", "Magdalena"],
+	"br": ["Galaxy Recress", "fliperama", "fliperamas", "Cocina de Henry", "cozinha do Henry", "V.I.P.", "Correa", "Mercamona", "Todopizza",
+		"Tele Dürum", "Kebab Deluxe", "Kebab Luis", "ShawarMadridejos", "Merkocarry", "MasAhorro", "Petril", "Plaza del Ayuntamiento", "Prefeitura",
+		"Cooperativa", "cooperativa", "quiosque", "velório", "funerária", "Casa Grande", "Pizzería Toti", "Toti", "Universidad Comunal",
+		"Papelería Rocas", "Banco Cantabria", "Copistería Sancho Panza", "copiadora", "IES Valdeacero", "recinto da festa", "feira", "mercado", "praça de touros",
+		"moinho", "convento", "ermida", "igreja", "quartel da Guarda Civil", "quartel dos Tricórnios", "ponte", "piscina", "Ahorros Rurales",
+		"chinês do Arroyuelo", "posto de saúde", "rota do colesterol", "Recress", "Cocina", "Magdalena"]}
 const OBJECTS := {
 	"es": ["jamón asao", "jamón", "firmas", "firma", "carteles", "cartel", "menú", "palé del aceite", "aceite", "cajas", "móvil de la Josefa",
 		"teléfono de la Josefa", "teléfono a la Josefa", "móvil arreglao", "azafrán", "spray", "espray", "tabaco", "bacaladitos", "mascarillas", "mascarilla"],
@@ -134,14 +148,17 @@ const OBJECTS := {
 		"telemóvel da Josefa", "telefone da Josefa", "telemóvel arranjado", "açafrão", "spray", "tabaco", "bacalhauzinhos", "máscaras", "máscara"],
 	"it": ["prosciutto arrosto", "prosciutto", "firme", "firma", "manifesti", "manifesto", "menù", "bancale dell'olio", "olio", "scatole",
 		"cellulare di Josefa", "telefono di Josefa", "cellulare aggiustato", "zafferano", "bomboletta", "spray", "tabacco", "bocconcini di baccalà",
-		"mascherine", "mascherina"]}
+		"mascherine", "mascherina"],
+	"br": ["presunto assado", "presunto", "assinaturas", "assinatura", "cartazes", "cartaz", "cardápio", "pallet do azeite", "azeite", "caixas",
+		"celular da Josefa", "telefone da Josefa", "celular consertado", "açafrão", "spray", "tabaco", "bolinhos de bacalhau", "máscaras", "máscara"]}
 ## Where a word of PLACES or OBJECTS means something else, that bit is left without colour (Worldbuilding, 17 Nov 2026):
 ## the boxer's dental bridge, the mayor's dog's pool, the ham of Paca's will, oil in a recipe, the town hall as the
 ## council and not the building, «¿me la firmas?» (to sign), Consuegra's market. The exact words of the texts, es and en.
 const SIN_COLOR := ["nadie la firma", "que tiene puente", "perro tiene piscina", "jamón de la herencia", "hueso del jamón", "es un jamón", "estrujao, aceite", "sagrás: el aceite", "el aceite empape", "Me la firmas", "Start: firma", "perdío las cajas", "mercadillo de Consuegra", "cinta y carteles", "imán del ayuntamiento", "centralita del ayuntamiento", "que el ayuntamiento entero", "joder al ayuntamiento", "los del ayuntamiento", "cosas del ayuntamiento", "contra el Ayuntamiento", "una vez el Ayuntamiento", "cinta del Ayuntamiento", "Cosas del Ayuntamiento rotas",
 	"el cartel lo tié", "El aceite lo cambio", "El del tabaco", "Pssst... tabaco", "Dulces de convento, sin el convento",      # (El Mercao': a stall's sign, the churros' oil, the tobacco «de estraperlo», convent sweets)
 	"got a bridge", "dog has a pool", "ham in my will", "ham bone", "It’s a ham", "squashed in, oil", "here: olive oil", "lost the boxes", "market in Consuegra", "town hall magnet", "town hall switchboard", "whole town hall", "screw the town hall", "against the town hall",
-	"like a ham", "change the oil", "out of the oil", "The tobacco man", "I’ve got tobacco", "Pssst... tobacco", "Convent sweets, without the convent"]
+	"like a ham", "change the oil", "out of the oil", "The tobacco man", "I’ve got tobacco", "Pssst... tobacco", "Convent sweets, without the convent",
+	"-feira"]      # (br: the weekdays, «terça-feira», are not the market, «feira»)
 
 ## SIN_COLOR as more alternatives for the bits that _outside_marks leaves alone
 static func _sin_color_alts() -> String:
@@ -226,6 +243,9 @@ func rich(text: String) -> String:
 		elif lang == "it":                         # (the Pitufos, the town police, are i Pizzardoni: Rome's nickname)
 			_names[lang] = RegEx.create_from_string("(?<![\\p{L}])(" + "|".join(NAMES_IT) + ")(?![\\p{L}])")
 			_forces[lang] = [RegEx.create_from_string("(?<![\\p{L}])((?:I |i )?Pizzardon[ei])(?![\\p{L}])"), RegEx.create_from_string("(?<![\\p{L}])((?:I |i )?Tricorn[io])(?![\\p{L}])")]
+		elif lang == "br":                         # (the Pitufos are os Smurfs, their name in Brazil)
+			_names[lang] = RegEx.create_from_string("(?<![\\p{L}])(" + "|".join(NAMES_BR) + ")(?![\\p{L}])")
+			_forces[lang] = [RegEx.create_from_string("(?<![\\p{L}])((?:Os |os )?Smurfs?)(?![\\p{L}])"), RegEx.create_from_string("(?<![\\p{L}])((?:Os |os )?Tricórnios?)(?![\\p{L}])")]
 		else:
 			_names[lang] = RegEx.create_from_string("(?<![\\p{L}])(" + "|".join(NAMES) + ")(?![\\p{L}])")
 			_forces[lang] = [RegEx.create_from_string("(?<![\\p{L}])((?:Los |los )?Pitufos?)(?![\\p{L}])"), RegEx.create_from_string("(?<![\\p{L}])((?:Los |los )?Tricornios?)(?![\\p{L}])")]
@@ -579,6 +599,7 @@ const TX := {
 	"s_lang_ja": {"es": "日本語", "en": "日本語"},
 	"s_lang_pt": {"es": "Português (alentejano)", "en": "Português (alentejano)"},
 	"s_lang_it": {"es": "Italiano (ciociaro)", "en": "Italiano (ciociaro)"},
+	"s_lang_br": {"es": "Português do Brasil (caipira)", "en": "Português do Brasil (caipira)"},
 	"s_controls": {"es": "Controles", "en": "Controls"},
 	"s_yes": {"es": "Sí", "en": "On"},
 	"s_no": {"es": "No", "en": "Off"},
@@ -1053,7 +1074,7 @@ const TX := {
 	"firma_no_maruja": {"es": "No firmo hasta saber quién ha firmao antes. Que yo al lao de según quién no pongo mi nombre.", "en": "Sign nowt till I clock who signed afore me—certain folks round ’ere I ain’t sharin’ ink with."},
 	"firma_si_venancio": {"es": "Firmo. Un puente viejo que se cae da trabajo; uno que tiran aposta no deja ni eso.", "en": "Sign me up. An old bridge tumblin’ brings trade; knockin’ it down deliberate leaves nowt."},
 	"firma_no_venancio": {"es": "No firmo. En mi oficio las firmas son siempre por un disgusto.", "en": "No signin’. In me line o’ work, a signature means somebody pegged it."},
-	"firma_si_genaro": {"es": "Firmo. Lo viejo que funciona no se toca. Mírame a mí.", "en": "Sign away. You don’t mess with old things still tickin’. Take a butcher’s at me."},
+	"firma_si_genaro": {"es": "Firmo. Lo viejo que funciona no se toca. Míame a mí.", "en": "Sign away. You don’t mess with old things still tickin’. Take a butcher’s at me."},
 	"firma_no_genaro": {"es": "No. Yo ya firmé contra el viento en el cincuenta y nueve y sigue soplando.", "en": "Nope. Signed a petition against the wind back in ’59 and it’s blowin’ yet."},
 	"firma_si_kevin": {"es": "Firmo. Con el nombre entero: Kevin-José. Con guion. El guion es lo más mío.", "en": "I’ll sign—full name: Kevin-José. Don’t miss the hyphen, proper part o’ me brand."},
 	"firma_no_kevin": {"es": "No puedo: soy menor. Pero te lo notarío por dos euros.", "en": "Can’t, I’m underage. Stamp it official for two euros though, deal?"},
@@ -1155,7 +1176,7 @@ const TX := {
 	"alberto_rec_packed": {"es": ["¡Pero bueno! ¿Qué has hecho? ¡Los recreativos están hasta arriba de gente!", "¡Vente ya pa'cá, que esto empieza!"],
 		"en": ["Blimey! What’ve you done? The arcade’s rammed to the doors!", "Leg it over ’ere—about to kick off!"]},
 	"alberto_rec_hey": {"es": "¡Eeeh! ¡Aquí!", "en": "Oiii! Over ’ere!"},
-	"alberto_rec_door": {"es": ["¡Mírate esto! ¡Está hasta los topes!", "El alcalde ha estao llamando a gente y moviendo contactos, y él mismo ha ido pegando carteles por tó el pueblo."],
+	"alberto_rec_door": {"es": ["¡Míate esto! ¡Está hasta los topes!", "El alcalde ha estao llamando a gente y moviendo contactos, y él mismo ha ido pegando carteles por tó el pueblo."],
 		"en": ["Get a load o’ this! Packed to the rafters!", "Mayor’s been ringin’ round pullin’ strings, even slapped posters up round town himself."]},
 	"alberto_rec_door2": {"es": ["Dicen que va a empezar ya. ¡Vamos pa dentro!"], "en": ["About to kick off, they reckon. Inside, quick!"]},
 	"alberto_rec_dale": {"es": ["¡Venga, dale una paliza, que está mu subidito!"], "en": ["Enga, leather him—gettin’ far too big for his boots!"]},
@@ -1430,6 +1451,47 @@ const TX := {
 	"lz_hint_pad": {"es": "Stick o cruceta: mover y bajar\nA o ↑: girar · X: al revés\nB: soltar · Start: pausa", "en": "Stick or d-pad: move and go down\nA or ↑: turn · X: turn back\nB: drop · Start: pause"},
 	"lz_hint_touch": {"es": "Stick: mover y bajar\nGirar, ↺ y Soltar: a la derecha", "en": "Stick: move and go down\nTurn, ↺ and Drop: on the right"},
 	"lz_t_score": {"es": "LADRILLAZO: %d puntos (récord %d)", "en": "LADRILLAZO: %d points (best %d)"},
+	# CANASTÓN, the basketball machine of the Recress (canaston.gd; the user, 14 Dec 2026)
+	"cn_title": {"es": "CANASTÓN", "en": "CANASTÓN"},
+	"cn_tagline": {"es": "Sesenta segundos pa meter tó lo que puedas", "en": "Sixty seconds to sink all you can"},
+	"cn_price": {"es": "%d € la partida", "en": "%d € a game"},
+	"cn_press": {"es": "Echa %d € y pulsa %s", "en": "Put in %d € and press %s"},
+	"cn_touch_start": {"es": "Toca «Jugar (%d €)»", "en": "Tap «Play (%d €)»"},
+	"cn_b_start": {"es": "Jugar (%d €)", "en": "Play (%d €)"},
+	"cn_b_shoot": {"es": "Tirar", "en": "Shoot"},
+	"cn_leave": {"es": "Dejar la máquina", "en": "Leave the machine"},
+	"cn_resume": {"es": "Seguir", "en": "Resume"},
+	"cn_again": {"es": "Otra (%d €)", "en": "Again (%d €)"},
+	"cn_paused": {"es": "PAUSA", "en": "PAUSED"},
+	"cn_broke": {"es": "No llevas ni un euro encima", "en": "You haven't a single euro on you"},
+	"cn_go": {"es": "¡A TIRAR!", "en": "SHOOT!"},
+	"cn_clean": {"es": "¡LIMPIA!", "en": "SWISH!"},
+	"cn_in": {"es": "¡PA DENTRO!", "en": "IN IT GOES!"},
+	"cn_rim_out": {"es": "¡AY, EL ARO!", "en": "OFF THE RIM!"},
+	"cn_short": {"es": "¡CORTA!", "en": "SHORT!"},
+	"cn_long": {"es": "¡TE HAS PASAO!", "en": "TOO LONG!"},
+	"cn_wide": {"es": "¡NI LA HUELES!", "en": "NOT EVEN CLOSE!"},
+	"cn_fire": {"es": "¡EN LLAMAS!", "en": "ON FIRE!"},
+	"cn_fire_out": {"es": "¡SE APAGÓ!", "en": "FIRE'S OUT!"},
+	"cn_moving": {"es": "¡EL ARO SE MENEA!", "en": "THE HOOP'S ON THE MOVE!"},
+	"cn_gold": {"es": "¡ÚLTIMOS 10! TÓ DOBLE", "en": "LAST 10! ALL DOUBLE"},
+	"cn_time": {"es": "¡TIEMPO!", "en": "TIME!"},
+	"cn_over": {"es": "¡SE ACABÓ!", "en": "GAME OVER!"},
+	"cn_score": {"es": "PUNTOS", "en": "SCORE"},
+	"cn_score_l": {"es": "PUNTOS", "en": "SCORE"},
+	"cn_time_l": {"es": "TIEMPO", "en": "TIME"},
+	"cn_best": {"es": "RÉCORD", "en": "BEST"},
+	"cn_new_best": {"es": "¡NUEVO RÉCORD!", "en": "NEW BEST!"},
+	"cn_summary": {"es": "%d canastas de %d tiros · %d limpias · racha de %d", "en": "%d baskets from %d shots · %d swishes · best run %d"},
+	"cn_power": {"es": "FUERZA", "en": "POWER"},
+	"cn_streak": {"es": "RACHA", "en": "RUN"},
+	"cn_tag_fire": {"es": "×2 EN LLAMAS", "en": "×2 ON FIRE"},
+	"cn_tag_gold": {"es": "×2 ÚLTIMOS 10", "en": "×2 LAST 10"},
+	"cn_tag_moving": {"es": "ARO EN MARCHA", "en": "MOVING HOOP"},
+	"cn_hint": {"es": "%s: el balón se queda quieto · Mantén: fuerza · Suelta: ¡pa dentro!", "en": "%s: the ball stops · Hold: power · Let go: in it goes!"},
+	"cn_hint_touch": {"es": "«Tirar»: el balón se queda quieto · Mantén: fuerza · Suelta: ¡pa dentro!", "en": "«Shoot»: the ball stops · Hold: power · Let go: in it goes!"},
+	"cn_t_score": {"es": "CANASTÓN: %d puntos (récord %d)", "en": "CANASTÓN: %d points (best %d)"},
+	"p_canaston": {"es": "<interact> Jugar al CANASTÓN (1 €)", "en": "<interact> Play CANASTÓN (1 €)"},
 	"r9_play": {"es": "<interact> Jugar a SUPER RACING HD", "en": "<interact> Play SUPER RACING HD"},
 	"fiambre_venancio": {"es": ["¡Eh! ¡Que ese no es pa dar paseos! Ese lleva a la gente a su último viaje, no al mercao.", "¡Me cago en la mar! ¡Que el cliente va dentro! Tráemelo de vuelta antes de la misa de doce.", "¿Ande vas con el coche de los muertos? ¡Que tó el pueblo va a pensar que s'a muerto alguien!"], "en": ["Hey! That's not for joyrides! It takes folk on their last journey, not to the market.", "Bloody hell! The client's still in the back! Bring it back before the twelve o'clock mass.", "Where are you off to in the dead folks' car? The whole town'll think somebody's died!"]},
 	"fiambre_paso": {"es": ["Ave María Purísima…", "Dios le tenga en su gloria.", "Que en paz descanse, quien quiera que sea.", "¡Jesús, María y José! ¿Quién s'a muerto?", "Ay, otro que se nos va…", "Si es que no semos naide."], "en": ["Hail Mary, full of grace…", "God rest their soul.", "May they rest in peace, whoever they are.", "Jesus, Mary and Joseph! Who's died?", "Oh, another one gone…", "We're nothing, really."]},
@@ -2584,7 +2646,7 @@ const TX := {
 			["Dice el médico que tengo el colesterol de un señor de setenta. Y la tensión. Y el azúcar. Y no sé qué hostias del hígado.", "Yo a los cuarenta no llego ni de coña. Me agacho a atarme las zapatillas y ya crujo, joder.", "Así que no me guardéis sitio en el viaje de los jubilaos."],
 			["Entre el curro, los médicos y este pueblo de mierda, cualquier día me tiro del campanario y a tomar por culo.", "~~silencio incómodo~~", "Que es broma, coño. No pongas esa cara.", "Además, con lo que peso atravieso el tejao del cura y encima me toca pagarlo."],
 			["Ayer vide a una gótica en el Mercamona. Botas hasta la rodilla, toa de negro, cara de odiar al mundo entero.", "Me enamoré en la cola de la charcutería, me cago en diez.", "No le dije ná, claro. Qué le iba a decir yo, con estas pintas."],
-			["A mí me gustan las góticas y las chicas trans. Y al que le pique, que se rasque, hostia.", "Las tías más guapas que he conocío en mi puta vida. Y con más valor que tó este pueblo junto.", "Lo malo es que yo a ellas no les gusto. Normal, joder, mírame."],
+			["A mí me gustan las góticas y las chicas trans. Y al que le pique, que se rasque, hostia.", "Las tías más guapas que he conocío en mi puta vida. Y con más valor que tó este pueblo junto.", "Lo malo es que yo a ellas no les gusto. Normal, joder, míame."],
 			["¿Los tatuajes? Cada uno es una mala decisión. Y ya casi no me quedan huecos, cagüen la leche.", "Este me lo hice borracho en unas fiestas. No sé ni lo que pone.", "Dice mi madre que paezco un cuaderno de instituto."],
 			["¿La camiseta? De un grupo que no conoce ni su puta madre. Así tié que ser.", "Si el logo se puede leer, no es metal de verdá, joder.", "Tengo catorce iguales. Bueno, iguales no. Negras."],
 			["Calle del Florido p'arriba, calle del Florido p'abajo. Así tós los días, me cago en mi vida.", "Dice el médico que ande una hora. Yo ando, y luego me meto un bocadillo de panceta pa compensar."],
@@ -2623,9 +2685,9 @@ const TX := {
 	# Motes con historia (the user, 12 Dec 2026: «A veces los apodos de pueblo tienen muy mala ostia»; motes.gd,
 	# guion/motes.md): beside nombres_<voice>, index for index, [] or [[what a neighbour tells of it], [what its owner
 	# snaps back]]. None a real one (guion/apodos_reales.txt).
-	"motes_old_m": {"es": [[], [], [], [], [["¿Ves al Tío Gaspar? El Garita. En la mili, haciendo guardia, se cagó encima porque le maulló un gato.", "Sesenta años lleva el pueblo maullándole cuando pasa."], ["Aquello no era un gato, era una alimaña. Y cállate ya, zagal, que te arreo."]], [], [["Ese es el Tío Saturnino, el Corral. Se fue una noche «a por tabaco» a Alcázar con la mujer del herrero.", "Cuando volvió, la suya le había cerrao la casa. Un mes durmió con las gallinas."], ["Mejor me trataron las gallinas que ella. Y encima ponían huevos."]], [], [], [], [], [], [["El Tío Rogelio, el Galgo. Se cayó borracho del remolque en la vendimia y se quedó cojo.", "Galgo, porque ahora pa ir al bar tarda lo que antes tardaba en volver."], ["Cojo, pero al bar llego antes que tú, mamón."]], [], [], [], [["Ahí va el Tío Damián, el Funerario. No se pierde un entierro, por la merienda del velatorio.", "No conocía a ninguno de los muertos."], ["El muerto no come, zagal. Alguien se tendrá que comer las rosquillas."]], [], [["El Tío Wenceslao, el Apagavelas. Se tiró uno en la misa del gallo que apagó dos velas del altar.", "El cura siguió con la misa, pero lloraba."], ["Fue el cura. Lo sé yo y lo sabe Dios."]], [["Ese es el Tío Melitón, el Dentadura. Dándole el pésame a una viuda, se le cayó la dentadura en el escote.", "La viuda se la devolvió sin decir ná, y se casaron a los dos meses."], ["Se me escurrió. A cualquiera le pasa. Y la boda fue cosa de ella."]], [], [], [["El Tío Aurelio, el Mulero. Le vendió la mula del vecino a un tratante, y el vecino se la volvió a comprar sin conocerla.", "La mula sí lo conoció a él. Le soltó una coz."], ["Negocio es negocio. La mula no se quejó, y el vecino tampoco, que no se enteró."]], [], [["El Tío Tiburcio Lotería. Le tocó un buen pellizco y se lo fundió en un mes en Benidorm.", "Volvió en el camión de las ovejas."], ["Un mes de rey. Tú no lo vas a tener en tu vida, zagal."]], [], [["Ese es el Tío Eleuterio, el Meapilas. Va a misa tós los días, en primera fila.", "Y tós los jueves, a Consuegra, a ver a una que no es su mujer."], ["Dios lo sabe tó y no ha dicho ná. Pues tú, igual."]], [], [], [], [["El Tío Anacleto, el Bragueta. Treinta años con la bragueta abierta.", "Y ni un pájaro se l'á escapao, el pobre."], ["Es pa que se ventile. Tú no sabes lo que es la edad."]], [], [], [["Ese es el Tío Evaristo, el Muerto. Se quedó traspuesto en un velatorio que no era el suyo y por poco lo meten en la caja.", "Se despertó cuando le estaban poniendo la corbata."], ["Yo no estaba muerto, estaba descansando los ojos. Y la corbata era buena, que conste."]], [["El Tío Remigio Escopeta. En una cacería le pegó un tiro a su propio perro creyendo que era un conejo.", "El perro era más grande que él."], ["Se movió como un conejo. Lo que es, es."]], [["Ahí va el Tío Clemente, el Tarta. Pa decirte buenos días tarda tanto que ya es de noche.", "En su boda el cura se fue a comer antes de que dijera el «sí, quiero»."], ["¡A-a-a mí no me llames Ta-Tarta, que te-te-te arreo!"]], [["El Tío Marcelino, el Mugres. Se lava el día de la patrona, y si llueve, lo da por hecho.", "Las moscas le siguen en procesión."], ["El agua estropea la piel. Mírame: ochenta años y ni una arruga, porque no se ven."]], [["Ese es el Tío Herminio, el Peluca. En la procesión le voló el peluquín y fue a parar a la cabeza del santo.", "El santo estaba más guapo."], ["Es mi pelo. Me lo compré, y por eso es mío."]], [], []],
+	"motes_old_m": {"es": [[], [], [], [], [["¿Ves al Tío Gaspar? El Garita. En la mili, haciendo guardia, se cagó encima porque le maulló un gato.", "Sesenta años lleva el pueblo maullándole cuando pasa."], ["Aquello no era un gato, era una alimaña. Y cállate ya, zagal, que te arreo."]], [], [["Ese es el Tío Saturnino, el Corral. Se fue una noche «a por tabaco» a Alcázar con la mujer del herrero.", "Cuando volvió, la suya le había cerrao la casa. Un mes durmió con las gallinas."], ["Mejor me trataron las gallinas que ella. Y encima ponían huevos."]], [], [], [], [], [], [["El Tío Rogelio, el Galgo. Se cayó borracho del remolque en la vendimia y se quedó cojo.", "Galgo, porque ahora pa ir al bar tarda lo que antes tardaba en volver."], ["Cojo, pero al bar llego antes que tú, mamón."]], [], [], [], [["Ahí va el Tío Damián, el Funerario. No se pierde un entierro, por la merienda del velatorio.", "No conocía a ninguno de los muertos."], ["El muerto no come, zagal. Alguien se tendrá que comer las rosquillas."]], [], [["El Tío Wenceslao, el Apagavelas. Se tiró uno en la misa del gallo que apagó dos velas del altar.", "El cura siguió con la misa, pero lloraba."], ["Fue el cura. Lo sé yo y lo sabe Dios."]], [["Ese es el Tío Melitón, el Dentadura. Dándole el pésame a una viuda, se le cayó la dentadura en el escote.", "La viuda se la devolvió sin decir ná, y se casaron a los dos meses."], ["Se me escurrió. A cualquiera le pasa. Y la boda fue cosa de ella."]], [], [], [["El Tío Aurelio, el Mulero. Le vendió la mula del vecino a un tratante, y el vecino se la volvió a comprar sin conocerla.", "La mula sí lo conoció a él. Le soltó una coz."], ["Negocio es negocio. La mula no se quejó, y el vecino tampoco, que no se enteró."]], [], [["El Tío Tiburcio Lotería. Le tocó un buen pellizco y se lo fundió en un mes en Benidorm.", "Volvió en el camión de las ovejas."], ["Un mes de rey. Tú no lo vas a tener en tu vida, zagal."]], [], [["Ese es el Tío Eleuterio, el Meapilas. Va a misa tós los días, en primera fila.", "Y tós los jueves, a Consuegra, a ver a una que no es su mujer."], ["Dios lo sabe tó y no ha dicho ná. Pues tú, igual."]], [], [], [], [["El Tío Anacleto, el Bragueta. Treinta años con la bragueta abierta.", "Y ni un pájaro se l'á escapao, el pobre."], ["Es pa que se ventile. Tú no sabes lo que es la edad."]], [], [], [["Ese es el Tío Evaristo, el Muerto. Se quedó traspuesto en un velatorio que no era el suyo y por poco lo meten en la caja.", "Se despertó cuando le estaban poniendo la corbata."], ["Yo no estaba muerto, estaba descansando los ojos. Y la corbata era buena, que conste."]], [["El Tío Remigio Escopeta. En una cacería le pegó un tiro a su propio perro creyendo que era un conejo.", "El perro era más grande que él."], ["Se movió como un conejo. Lo que es, es."]], [["Ahí va el Tío Clemente, el Tarta. Pa decirte buenos días tarda tanto que ya es de noche.", "En su boda el cura se fue a comer antes de que dijera el «sí, quiero»."], ["¡A-a-a mí no me llames Ta-Tarta, que te-te-te arreo!"]], [["El Tío Marcelino, el Mugres. Se lava el día de la patrona, y si llueve, lo da por hecho.", "Las moscas le siguen en procesión."], ["El agua estropea la piel. Míame: ochenta años y ni una arruga, porque no se ven."]], [["Ese es el Tío Herminio, el Peluca. En la procesión le voló el peluquín y fue a parar a la cabeza del santo.", "El santo estaba más guapo."], ["Es mi pelo. Me lo compré, y por eso es mío."]], [], []],
 		"en": [[], [], [], [], [["See Tío Gaspar? Sentry-Box. Doing guard duty in the army, he filled his trousers ’cause a cat miaowed at him.", "Sixty years the whole town’s been miaowing at him when he goes by."], ["That were no cat, that were a beast. Now hush, lad, or you’ll feel my hand."]], [], [["That’s Tío Saturnino, Henhouse. Nipped out one night ‘for fags’ to Alcázar with the blacksmith’s wife.", "When he got back, his own had locked him out. A month he slept with the hens."], ["The hens treated me better than she did. And they laid eggs and all."]], [], [], [], [], [], [["Tío Rogelio, the Greyhound. Fell off the trailer drunk at the grape harvest and came up lame.", "Greyhound, ’cause now getting to the bar takes him as long as getting home used to."], ["Lame, but I still get to the bar before you, you little sod."]], [], [], [], [["There goes Tío Damián, the Undertaker. Never misses a funeral, for the spread at the wake.", "Didn’t know a single one of the dead."], ["The dead don’t eat, lad. Somebody’s got to see to the doughnuts."]], [], [["Tío Wenceslao, Candle-Snuffer. Let one go at Midnight Mass that put out two candles on the altar.", "The priest carried on with the Mass, but his eyes were streaming."], ["It were the priest. I know it and God knows it."]], [["That’s Tío Melitón, Dentures. Giving his condolences to a widow, his teeth fell down her front.", "She gave them back without a word, and they were wed two months later."], ["They slipped. Could happen to anyone. And the wedding were her idea."]], [], [], [["Tío Aurelio, the Mule-Man. Sold his neighbour’s mule to a dealer, and the neighbour bought it back without knowing her.", "The mule knew him, mind. Kicked him."], ["Business is business. The mule never complained, nor did the neighbour, not having a clue."]], [], [["Tío Tiburcio Lottery. Won a tidy sum and blew the lot in a month in Benidorm.", "Came back in the sheep lorry."], ["A month like a king. You’ll never have that in your life, lad."]], [], [["That’s Tío Eleuterio, Holy Joe. At Mass every day, front pew.", "And every Thursday off to Consuegra to see one who isn’t his wife."], ["God sees all and says nowt. So you can do the same."]], [], [], [], [["Tío Anacleto, Flies-Open. Thirty years with his flies undone.", "And not a bird’s got out of the cage, poor soul."], ["It’s for the air. You don’t know what age is."]], [], [], [["That’s Tío Evaristo, the Corpse. Nodded off at a wake that wasn’t his and they nearly put him in the box.", "Woke up as they were doing his tie."], ["I weren’t dead, I were resting my eyes. And it were a good tie, mind."]], [["Tío Remigio Shotgun. Out hunting he shot his own dog thinking it was a rabbit.", "The dog was bigger than him."], ["It moved like a rabbit. Fair’s fair."]], [["There goes Tío Clemente, St-Stutter. By the time he’s said good morning it’s dark.", "At his wedding the priest went for his dinner before he got ‘I do’ out."], ["D-d-don’t you call me St-St-Stutter or I’ll l-l-lamp you!"]], [["Tío Marcelino, Grime. Washes on the patron saint’s day, and if it rains he counts that.", "The flies follow him in procession."], ["Water ruins the skin. Look at me: eighty and not a wrinkle, ’cause you can’t see ’em."]], [["That’s Tío Herminio, the Wig. In the procession his toupee blew off and landed on the saint’s head.", "The saint looked better for it."], ["It’s my hair. I bought it, so it’s mine."]], [], []]},
-	"motes_old_f": {"es": [[], [], [], [], [], [["La Tía Hermenegilda, la Pluma. Se subió a la báscula de la cooperativa y le pagaron a precio de aceituna.", "De la buena, además."], ["Pluma, pluma… Hermosa estoy, que es como hay que estar. Tú sí que estás esmirriao, zagal."]], [], [], [], [], [], [], [["La Tía Dorotea, la Alegría. Enterró a tres maridos y no lloró en ninguno.", "En el tercero se le escapó una sonrisa, y desde entonces."], ["¿Alegría? La que me dieron ellos al irse."]], [], [], [["Esa es la Tía Casilda, la Mostachos. Tiene más bigote que su marido.", "Le dio un beso al cura en la mejilla y le hizo un arañazo."], ["Mostachos, mostachos… Por lo menos a mí me crece algo. Mira a tu padre."]], [], [], [["La Tía Florentina, la Antena. Si le pides dinero, se queda sorda.", "Si cuentas un chisme a dos calles, se entera antes que tú."], ["¿Qué? ¿Qué dices? No te oigo, zagal. Habla más fuerte, que no te oigo."]], [], [], [["Esa es la Tía Benita, la Escopetá. Le pegó un tiro de perdigones en el culo a su marido cuando entraba borracho por la ventana.", "Dijo que creía que era un ladrón. Sabía que era él."], ["Ladrón o marido, si entra por la ventana a las cuatro, perdigones."]], [["La Tía Rosario, la Monja. Aguantó tres meses en las Clarisas.", "Se escapó con el de los helados, en la furgoneta y tó."], ["Dios me perdonó. El de los helados, no tanto."]], [["Esa es la Tía Hortensia, la Bragas. El viento le voló unas bragas del tendedero y acabaron en la cruz del campanario.", "Una semana estuvieron allí, ondeando, que no subía nadie a por ellas."], ["Eran de las buenas. A ver si las tuyas aguantaban eso."]], [["La Tía Ramona, la Miss. Un novio que tuvo la vio un día a la luz del sol y se volvió a Urda andando.", "Por la noche, dicen, daba el pego."], ["De moza me rondaban seis. Lo que pasa es que de noche."]], [], [["Esa es la Tía Vicenta, la Caldos. Cocina tan mal que su marido comía tós los días en el bar.", "Se murió en el bar. De gusto."], ["Con mis caldos he criao ocho hijos. Y los ocho viven. Lejos, pero viven."]], [], [], [["La Tía Agapita, la Ventosa. Te planta un beso que te deja la mejilla chupá.", "No hay un crío en el pueblo que no se esconda cuando la ve."], ["Un beso no ha matao a nadie. ¡Ven aquí, que te doy uno!"]], [], [["Esa es la Tía Teodora, la Canica. Tiene un ojo de cristal, y un día se le cayó en el cocido.", "Se lo comió el cura, que estaba de visita."], ["Me lo devolvió en el cepillo de la iglesia, el mu sinvergüenza. Por eso llevo el parche."]], [], [["La Tía Genoveva, la Paloma. Le echó el cubo de fregar a la procesión porque le pisaban el fregao.", "Paloma de la paz, le dicen."], ["Pasaban por mi fregao. Por mi fregao no pasa ni el Santísimo."]], [["Esa es la Tía Obdulia, la Muda. En el velatorio de su marido habló tres horas seguidas.", "El muerto paecía aliviao."], ["¿Muda yo? Mira, te vía contar una cosa que me pasó ayer, que fui al mercao, y la de los melones…"]], [], [], [], [["La Tía Catalina, la Peseta. Va a la panadería a pagar en duros y se enfada si no se los cogen.", "Tiene un colchón de billetes que ya no valen ni pa limpiarse."], ["El euro es un invento de los de Bruselas. Yo con mis duros, hasta que me muera."]], [["Esa es la Tía Bernardina, la Cuarentena. Cuarenta años sin hablarle a su hermana por una ristra de chorizos.", "La hermana ya se murió, y ni al entierro fue."], ["Eran mis chorizos. Que me los hubiera pedío de rodillas."]]],
+	"motes_old_f": {"es": [[], [], [], [], [], [["La Tía Hermenegilda, la Pluma. Se subió a la báscula de la cooperativa y le pagaron a precio de aceituna.", "De la buena, además."], ["Pluma, pluma… Hermosa estoy, que es como hay que estar. Tú sí que estás esmirriao, zagal."]], [], [], [], [], [], [], [["La Tía Dorotea, la Alegría. Enterró a tres maridos y no lloró en ninguno.", "En el tercero se le escapó una sonrisa, y desde entonces."], ["¿Alegría? La que me dieron ellos al irse."]], [], [], [["Esa es la Tía Casilda, la Mostachos. Tiene más bigote que su marido.", "Le dio un beso al cura en la mejilla y le hizo un arañazo."], ["Mostachos, mostachos… Por lo menos a mí me crece algo. Mira a tu padre."]], [], [], [["La Tía Florentina, la Antena. Si le pides dinero, se queda sorda.", "Si cuentas un chisme a dos calles, se entera antes que tú."], ["¿Qué? ¿Qué dices? No te oigo, zagal. Habla más fuerte, que no te oigo."]], [], [], [["Esa es la Tía Benita, la Escopetá. Le pegó un tiro de perdigones en el culo a su marido cuando entraba borracho por la ventana.", "Dijo que creía que era un ladrón. Sabía que era él."], ["Ladrón o marido, si entra por la ventana a las cuatro, perdigones."]], [["La Tía Rosario, la Monja. Aguantó tres meses en las Clarisas.", "Se escapó con el de los helados, en la furgoneta y tó."], ["Dios me perdonó. El de los helados, no tanto."]], [["Esa es la Tía Hortensia, la Bragas. El viento le voló unas bragas del tendedero y acabaron en la cruz del campanario.", "Una semana estuvieron allí, ondeando, que no subía nadie a por ellas."], ["Eran de las buenas. A ver si las tuyas aguantaban eso."]], [["La Tía Ramona, la Miss. Un novio que tuvo la vio un día a la luz del sol y se volvió a Urda andando.", "Por la noche, dicen, daba el pego."], ["De moza me rondaban seis. Lo que pasa es que de noche."]], [], [["Esa es la Tía Vicenta, la Caldos. Guisa tan mal que su marido comía tós los días en el bar.", "Se murió en el bar. De gusto."], ["Con mis caldos he criao ocho hijos. Y los ocho viven. Lejos, pero viven."]], [], [], [["La Tía Agapita, la Ventosa. Te planta un beso que te deja la mejilla chupá.", "No hay un crío en el pueblo que no se esconda cuando la ve."], ["Un beso no ha matao a nadie. ¡Ven aquí, que te doy uno!"]], [], [["Esa es la Tía Teodora, la Canica. Tiene un ojo de cristal, y un día se le cayó en el cocido.", "Se lo comió el cura, que estaba de visita."], ["Me lo devolvió en el cepillo de la iglesia, el mu sinvergüenza. Por eso llevo el parche."]], [], [["La Tía Genoveva, la Paloma. Le echó el cubo de fregar a la procesión porque le pisaban el fregao.", "Paloma de la paz, le dicen."], ["Pasaban por mi fregao. Por mi fregao no pasa ni el Santísimo."]], [["Esa es la Tía Obdulia, la Muda. En el velatorio de su marido habló tres horas seguidas.", "El muerto paecía aliviao."], ["¿Muda yo? Mira, te vía contar una cosa que me pasó ayer, que fui al mercao, y la de los melones…"]], [], [], [], [["La Tía Catalina, la Peseta. Va a la panadería a pagar en duros y se enfada si no se los cogen.", "Tiene un colchón de billetes que ya no valen ni pa limpiarse."], ["El euro es un invento de los de Bruselas. Yo con mis duros, hasta que me muera."]], [["Esa es la Tía Bernardina, la Cuarentena. Cuarenta años sin hablarle a su hermana por una ristra de chorizos.", "La hermana ya se murió, y ni al entierro fue."], ["Eran mis chorizos. Que me los hubiera pedío de rodillas."]]],
 		"en": [[], [], [], [], [], [["Tía Hermenegilda, Featherweight. Got on the co-op’s weighbridge and they paid her the olive price.", "Top grade, and all."], ["Featherweight, is it… I’m bonny, which is how you should be. You’re the one that’s all skin and bone, lad."]], [], [], [], [], [], [], [["Tía Dorotea, Sunshine. Buried three husbands and never shed a tear for one.", "At the third she let slip a smile, and that was that."], ["Sunshine? That’s what they gave me when they went."]], [], [], [["That’s Tía Casilda, Moustache. More of a moustache than her husband.", "Gave the priest a peck on the cheek and left a scratch."], ["Moustache, is it… At least summat grows on me. Look at your father."]], [], [], [["Tía Florentina, the Aerial. Ask her for money and she goes deaf.", "Tell some gossip two streets off and she’s heard it before you have."], ["Eh? What’s that? Can’t hear you, lad. Speak up, I can’t hear you."]], [], [], [["That’s Tía Benita, Buckshot. Peppered her husband’s backside as he climbed in through the window drunk.", "Said she thought he was a burglar. She knew it was him."], ["Burglar or husband, in through the window at four, it’s buckshot."]], [["Tía Rosario, the Nun. Lasted three months with the Poor Clares.", "Ran off with the ice-cream man, van and all."], ["God forgave me. The ice-cream man, not so much."]], [["That’s Tía Hortensia, Knickers. The wind took a pair off her washing line and they ended up on the bell-tower cross.", "A week they flew up there, nobody willing to fetch them."], ["They were good ones. I’d like to see yours hold up like that."]], [["Tía Ramona, Miss Spain. A sweetheart she had saw her once in daylight and walked back to Urda.", "By night, they say, she passed muster."], ["Six of ’em courted me as a girl. After dark, I grant you."]], [], [["That’s Tía Vicenta, Broth. Cooks so badly her husband ate at the bar every day.", "He died at the bar. Happy."], ["My broths raised eight children. And all eight are living. Far away, but living."]], [], [], [["Tía Agapita, the Plunger. Plants a kiss that sucks your cheek half off.", "There’s not a child in town who doesn’t hide when they see her."], ["A kiss never killed anybody. Come here, let me give you one!"]], [], [["That’s Tía Teodora, Marble. Has a glass eye, and one day it dropped in the stew.", "The priest ate it; he was visiting."], ["Gave it back in the collection plate, the shameless article. That’s why I wear the patch."]], [], [["Tía Genoveva, the Dove. Threw the mop bucket over the procession for walking on her wet floor.", "Dove of peace, they call her."], ["They were walking on my clean step. Nobody crosses my clean step, not even the Blessed Sacrament."]], [["That’s Tía Obdulia, the Mute. At her husband’s wake she talked three hours straight.", "The dead man looked relieved."], ["Me, mute? Listen, I’ll tell you what happened yesterday, I went to the market, and the melon woman…"]], [], [], [], [["Tía Catalina, Pesetas. Goes to the baker’s to pay in old coins and gets cross when they won’t take them.", "Got a mattress stuffed with notes not worth wiping yourself on."], ["The euro’s an invention of them in Brussels. Me and my pesetas, till I die."]], [["That’s Tía Bernardina, Quarantine. Forty years not speaking to her sister over a string of chorizos.", "The sister’s dead now, and she didn’t even go to the funeral."], ["They were my chorizos. She could’ve asked on her knees."]]]},
 	"motes_adult_m": {"es": [[], [], [], [], [], [["¿Ves a ese? El Sobaborricos. De crío lo pillaron en la cuadra del tío Bernabé con la mano ande no debía, y el burro tan tranquilo.", "Cuarenta años tié, y los burros del pueblo se le arriman."], ["Tenía seis años y era curiosidad científica. ¡Seis años, coño!"]], [["Ahí va el Ángel, Bocamiel. No ha dicho una frase sin un «me cago en» desde que hizo la comunión.", "En la comunión dijo dos."], ["Bocamiel, Bocamiel… Me cago en la madre que parió al que me lo puso."]], [], [], [["Ese es el Pirata. Se dejó un ojo con un cohete en las fiestas, mirando a ver por qué no explotaba.", "Explotó."], ["Con un ojo veo más que tú con dos. Por ejemplo, veo que te estás riendo."]], [["El Venao. La mujer se le fue con el del butano, volvió, y se volvió a ir con el del butano nuevo.", "Y él sigue pidiendo bombona. No aprende."], ["Bueno, por lo menos en mi casa butano no falta."]], [], [["Ese es el Pianista. Se cortó tres dedos con la radial porque quería pararla con la mano.", "Ahora pa contar hasta diez se quita un zapato."], ["Con siete dedos te doy una hostia igual que con diez."]], [["Ese es el Retrete. En las fiestas se quedó encerrao en el váter portátil y lo volcaron con él dentro.", "Salió como sale uno de ahí."], ["Dos horas ahí dentro, y nadie me ayudó. Me acuerdo de la cara de tós."]], [], [["Ahí va el Gigante. Metro y medio con zapatos.", "Pa darle un beso a su mujer se sube al cerquillo."], ["Metro y medio, pero bien aprovechao. Pregúntale a tu hermana."]], [], [], [], [["Ese es el Moñas. Perdió el concurso de migas de las fiestas y lloró más que la Dolorosa.", "Delante del alcalde y de la banda."], ["Mis migas eran las mejores. Hubo tongo, y lo sabe tó el pueblo."]], [["El Avispa. Le picó una avispa en los huevos meando en el campo.", "Entró en urgencias en bolas, y lo vio toa la sala de espera."], ["Tú no sabes lo que es eso. Se me pusieron como dos melones."]], [], [], [], [], [["Ese es el Topo. Se metió con el coche en la zanja de unas obras que tenía tres conos y una valla.", "Y era de día."], ["Los conos estaban mal puestos. Y la zanja también."]], [["Ahí va el Tetas. Tiene más pecho que su mujer.", "En la piscina municipal le pidieron que se pusiera la parte de arriba."], ["Es músculo. Lo que pasa es que está descansando."]], [["El Ambulancia. Lo han llevao tantas veces borracho que los del 112 le saludan por su nombre.", "La última vez se subió él solo y les dijo «a casa»."], ["Me conocen porque soy simpático. No por otra cosa."]], [["Ese es el Tragaperras. Se fundió la herencia de su abuela en la máquina del bar.", "Y la abuela sin enterrar."], ["Iba a salir el premio. Se lo noté a la máquina."]], [], [["El Gallina. Cuando les entraron a robar se escondió debajo de la mesa y dejó a su suegra sola con el ladrón.", "La suegra echó al ladrón a zapatillazos."], ["Estratégicamente era lo mejor. Ella tiene más mala leche que yo."]], [], [], [], [["Ese es el Chivato. Se chivó a los Tricornios de la timba de los jubilaos.", "Desde entonces no le invita nadie ni a una caña."], ["Era juego ilegal y yo tengo conciencia cívica. Y me debían cuarenta euros."]], [], []],
 		"en": [[], [], [], [], [], [["See that one? Donkey-Fondler. As a kid he got caught in old Bernabé’s stable with his hand where it shouldn’t be, and the donkey cool as you like.", "He’s forty now, and the town’s donkeys still sidle up to him."], ["I was six and it was scientific curiosity. Six, for fuck’s sake!"]], [["There goes Ángel, Honey-Mouth. Hasn’t said a sentence without a ‘sod it’ since his First Communion.", "At his First Communion he said two."], ["Honey-Mouth, Honey-Mouth… Fuck the mother that bore whoever came up with it."]], [], [], [["That’s the Pirate. Lost an eye to a rocket at the fiestas, peering in to see why it hadn’t gone off.", "It went off."], ["With one eye I see more than you do with two. For instance, I can see you laughing."]], [["The Stag. His wife ran off with the gas-bottle man, came back, and ran off again with the new gas-bottle man.", "And he still orders his bottles. Never learns."], ["Well, at least we’re never short of gas at ours."]], [], [["That’s the Pianist. Took three fingers off with the angle grinder trying to stop it with his hand.", "Now to count to ten he takes a shoe off."], ["Seven fingers slap you just as hard as ten."]], [["That’s Portaloo. At the fiestas he got stuck in the portable toilet and they tipped it over with him inside.", "He came out how you’d come out of that."], ["Two hours in there, and nobody helped. I remember every one of your faces."]], [], [["There goes the Giant. Five foot nothing in his shoes.", "To kiss his wife he stands on the kerb."], ["Five foot nothing, but well used. Ask your sister."]], [], [], [], [["That’s the Crybaby. Lost the fiesta migas contest and wept harder than Our Lady of Sorrows.", "In front of the mayor and the band."], ["My migas were the best. It was fixed, and the whole town knows it."]], [["The Wasp. Got stung on the bollocks having a piss in the fields.", "Walked into A&E stark naked, in front of the whole waiting room."], ["You’ve no idea. Like two melons, they were."]], [], [], [], [], [["That’s the Mole. Drove into a roadworks trench with three cones and a barrier round it.", "In broad daylight."], ["The cones were in the wrong place. So was the trench."]], [["There goes Man-Boobs. More of a chest than his wife.", "At the public pool they asked him to put a top on."], ["It’s muscle. It’s just having a rest."]], [["Ambulance. They’ve carted him off drunk so often the paramedics say hello by name.", "Last time he climbed in on his own and told them ‘home, please’."], ["They know me ’cause I’m friendly. Nowt else."]], [["That’s Fruit-Machine. Blew his gran’s inheritance on the one-armed bandit in the bar.", "Before she was even buried."], ["The jackpot was coming. I could feel it in the machine."]], [], [["The Chicken. When burglars got in he hid under the table and left his mother-in-law alone with the thief.", "She saw the thief off with her slipper."], ["Strategically it was the best move. She’s nastier than me."]], [], [], [], [["That’s the Grass. Grassed up the pensioners’ card game to the Tricornios.", "Nobody’s bought him so much as a half since."], ["It was illegal gambling and I’ve a civic conscience. And they owed me forty euros."]], [], []]},
@@ -3075,7 +3137,34 @@ const TX := {
 			["Los domingos, churros y a la plaza.", "Si no te ve la gente los domingos, el lunes preguntan si estás [[malo|mala]]."],
 			["Cuando hicieron las obras del Colegio Público salieron huesos a capazos.", "Los echaron en un camión y aquí no ha pasao ná."],
 			["Mi crío muerde tó lo que pilla: el sofá, el mando, la pata de la mesa…", "Menudo desazón tiene. Le están saliendo las muelas."],
-			["El cachorro m'a destrozao las zapatillas nuevas.", "Menudo desazón tiene el animal. O eso, o es que no le gustan."]],
+			["El cachorro m'a destrozao las zapatillas nuevas.", "Menudo desazón tiene el animal. O eso, o es que no le gustan."],
+			["No sé yo cómo de buena idea es que Seguros Sopiss tenga una fachada de cristal al final de la calle Santa Ana.", "Con la gente que baja por ahí a toa ostia…"],
+			["Un día va a atravesar la fachada de los Sopiss un viejo con su furgoneta.", "Y luego a ver quién le hace el parte a quién."],
+			["Una vez el Tío Anaranjao atravesó la fachada de Seguros Sopiss con su tractor.", "Dicen que salió por detrás, por la calle Cervantes, y ni se bajó."],
+			["¡No veas la que se lió en la boda del sobrino del cartero!", "Las sillas volaban."],
+			["Eso ya lo sabe tó el pueblo.", "Anda por las esquinas desde el martes."],
+			["Yo no digo ná, pero cuando el río suena, agua lleva."],
+			["Que me caiga un rayo aquí mismo si yo he tocao ese melón."],
+			["Al de la amoto le dije: «¡La madre que te parió!»", "Que casi me pilla el pie, el animal."],
+			["No me hables del vecino, que me quemo la sangre."],
+			["Vecino, una cosita: el coche, ¿lo vas a quitar de mi puerta o te pongo un altar?"],
+			["Mañana vía varear al olivar del cerro.", "Que con el maquinillo no llego a tos."],
+			["Anda, tontaina, que te has dejao las llaves puestas en el coche.", "Es broma. Pero mira la cara que has puesto."],
+			["Ese es un cabestro.", "Deja el tractor en mitad de la calle y se mete en el bar."],
+			["Es más roñoso que un candao en el río."],
+			["Dejó la cooperativa pa meterse en la fábrica de Consuegra.", "Salió de Málaga pa meterse en Malagón. De Guatemala a Guatepeor."],
+			["Ese no es trigo limpio, que te lo digo yo."],
+			["Se metió con los de la peña y le dieron lo suyo y lo del vecino."],
+			["Uno m'a aparcao en la puerta de mi casa y le he dicho:", "«¿Y te paece bonito? ¿Tú quién te has creío que eres, el dueño de la calle?»"],
+			["Ese no tiene vergüenza, no tiene educación y no tiene ni madre que se la diera."],
+			["Se lo dije bien clarito al de enfrente:", "«Tú, tu cuñao y tu suegra: tos de la misma camá.»"],
+			["Ya ni vienes por la peña ni pasas por el bar.", "Tú te has echao {novia|novio}, ¿a que sí?"],
+			["A mi cuñao se lo tengo dicho:", "«Como me vuelvas a tocar el coche, te meto un guantazo que te pongo mirando pa Consuegra.»"],
+			["Mira que le tenía dicho al crío que no se subiera al tractor del abuelo.", "Ahora el tractor está en la acequia y el crío, castigao."],
+			["¿Que el alcalde va a arreglar el bache? Sí, hombre, sí.", "Y yo soy obispo."],
+			["El alcalde no es malo, es que no se entera, a ver si me comprendes.", "Y eso es peor, a ver si me comprendes."],
+			["¿El nuevo del bar? Uno mu monillo, con bigote.", "Pa llegar a la barra se sube en la barra de los pies."],
+			["Pa estas calles, un coche monillo es lo mejor.", "Con un todoterreno no sales ni de tu calle."]],
 		"en": [["Proper lovely mornin’. Statistically somebody pegs it today—not it!"],
 			["Doctor told me cut out salt, wine and me [[missus|old man]].", "Startin’ with the [[missus|old man]]."],
 			["Say brass can’t buy happiness.", "Explain saffron then. Check and mate."],
@@ -3108,7 +3197,34 @@ const TX := {
 			["Sundays mean churros and a turn round the square.", "Nobody sees you Sunday, come Monday they reckon you’ve pegged it."],
 			["When they built the Colegio Público, bones came up by the barrowload.", "Chucked ’em in a lorry and that was that. Nothing to see, apparently."],
 			["My little one chews whatever he gets his hands on: the sofa, the remote, the table leg…", "Teething something rotten. His back teeth are coming through."],
-			["The puppy’s wrecked my new trainers.", "Teething something rotten, the animal. Either that or he just doesn’t rate them."]]},
+			["The puppy’s wrecked my new trainers.", "Teething something rotten, the animal. Either that or he just doesn’t rate them."],
+			["Dunno how bright an idea it is, Seguros Sopiss havin’ a glass front at the bottom of Calle Santa Ana.", "With the lot that come flyin’ down there…"],
+			["One of these days some old boy’s gonna go through the Sopiss front in his van.", "Then see who fills in whose claim form."],
+			["Tío Anaranjao went through the front of Seguros Sopiss on his tractor once.", "Came out the back on Calle Cervantes, they say. Never even got off."],
+			["You should’ve seen the kick-off at the postman’s nephew’s wedding.", "Chairs flyin’ everywhere."],
+			["Whole village knows that already.", "It’s been doin’ the rounds since Tuesday."],
+			["I’m not sayin’ anything. But there’s no smoke without fire."],
+			["Strike me down right here if I laid a finger on that melon."],
+			["I said to the lad on the moped, “Your mother’s got a lot to answer for!”", "Near ran over me foot, the animal."],
+			["Don’t get me started on next door, it makes my blood boil."],
+			["Neighbour, one little thing: that car — you movin’ it off my door, or shall I build it a shrine?"],
+			["Tomorrow I’m off beatin’ the olives up on the hill.", "The shaker can’t reach the lot."],
+			["Oi, numpty, you’ve left your keys in the car.", "Only jokin’. But look at your face."],
+			["That one’s a proper ox.", "Leaves his tractor in the middle of the street and goes in the bar."],
+			["He’s tighter than a rusty padlock, that one."],
+			["Left the co-op to go and work at the factory in Consuegra.", "Out of the frying pan and into the fire."],
+			["He’s a wrong ’un, take it from me."],
+			["Picked a fight with the peña lads and got what was comin’, and then some."],
+			["Some bloke’s parked across my front door, so I told him:", "“Think that’s clever? Who d’you reckon you are, owner of the street?”"],
+			["That one’s got no shame, no manners, and no mother as ever taught him any."],
+			["Told him straight, the one across the road:", "“You, your brother-in-law and your mother-in-law — all from the same litter.”"],
+			["You never come round the peña or the bar no more.", "You’ve gone and got yourself a {girlfriend|boyfriend}, haven’t you?"],
+			["I’ve told my brother-in-law:", "“Touch my car again and I’ll clout you so hard you’ll be facin’ Consuegra.”"],
+			["Told the kid a hundred times not to climb on his grandad’s tractor.", "Now the tractor’s in the ditch and the kid’s grounded."],
+			["Mayor’s gonna fix the pothole? Oh aye, course he is.", "And I’m the Bishop."],
+			["Mayor’s not bad, he just hasn’t a clue, if you get my drift.", "Which is worse, if you get my drift."],
+			["New bloke at the bar? Little fella, moustache.", "Has to stand on the foot rail to reach the counter."],
+			["For these streets, a little car’s best.", "In a four-by-four you won’t even get out of your own street."]]},
 	"generic_m": {
 		"es": [
 			["Llevo dos meses pa pasarle la ITV al coche.", "No es que esté mal: es que el del taller y yo no nos hablamos desde las fiestas."],
@@ -3199,7 +3315,9 @@ const TX := {
 			["Mi perro sabe hacerse el muerto cuando le apuntas con el deo.", "Bueno, en verdá se duerme tó el día, pero si le apuntas paece que obedece."],
 			["En el Colegio Público, debajo del arenero, hay muertos.", "Mi primo cavó un poco y sacó un hueso. El maestro dice que era de pollo, pero yo no me lo creo."],
 			["Si te quedas el último en el recreo, te agarra la mano un esqueleto por la reja.", "Por eso yo salgo corriendo antes que nadie."],
-			["Mi tío y su novia están amancebaos, dice mi abuela.", "No sé qué es, pero mi abuela lo dice como si fuera una enfermedad."]],
+			["Mi tío y su novia están amancebaos, dice mi abuela.", "No sé qué es, pero mi abuela lo dice como si fuera una enfermedad."],
+			["¡Tontaina! ¡Que llevas la bragueta abierta!", "¡Ja! Has mirao."],
+			["Mi primo es mu monillo, pero muerde como un perro.", "Mi madre dice que es el desazón. Yo digo que es malo."]],
 		"en": [["Me mum says not to natter with strangers.", "You look proper weird though, so reckon you don’t count."],
 			["Chuck us a euro? It’s for a thing.", "The thing is another euro."],
 			["When I’m grown up I’m gettin’ a Z15 with a massive spoiler."],
@@ -3233,7 +3351,9 @@ const TX := {
 			["Me dog plays dead when you point a finger at ’im.", "Truth is he kips all day, looks dead obedient if you point though."],
 			["There’s dead people under the sandpit at the Colegio Público.", "Me cousin dug a bit and found a bone. Teacher says it was chicken, but I don’t buy it."],
 			["Stay out last at break and a skeleton grabs your hand through the railings.", "That’s why I leg it before anyone else."],
-			["Me uncle and his girlfriend are living in sin, me nan says.", "Dunno what that means, but she says it like it’s a disease."]]},
+			["Me uncle and his girlfriend are living in sin, me nan says.", "Dunno what that means, but she says it like it’s a disease."],
+			["Numpty! Your flies are undone!", "Ha! You looked!"],
+			["Me cousin’s dead little, but he bites like a dog.", "Mum says it’s his teeth comin’ through. I say he’s just evil."]]},
 	# What the town says about a mission you have finished (chismes.gd; the user, 16 Nov 2026): each neighbour as they
 	# are -- glad of it (bien), against it (mal), or not caring either way (igual). Keys chisme_<mission>_<character>.
 	"chisme_aceite_bien": {
@@ -3428,7 +3548,7 @@ const TX := {
 	"murmullo_ajedrez": {"es": "{Ese|Esa} juega al ajedrez con el alcalde. Pa mí que están tos locos.", "en": "That {bloke|lass} plays chess with the mayor. Whole lot’s round the bend, I reckon."},
 	# what the children shout to each other while they play (ninos.gd: when you are near)
 	"crio_grito": {
-		"es": ["¡Tú la llevas!", "¡Casa! ¡Que estoy en casa!", "¡Eso no vale, tramposo!", "¡Se lo vía decir a mi madre!", "¡Me toca a mí!", "¡Mírame, mírame!",
+		"es": ["¡Tú la llevas!", "¡Casa! ¡Que estoy en casa!", "¡Eso no vale, tramposo!", "¡Se lo vía decir a mi madre!", "¡Me toca a mí!", "¡Míame, míame!",
 			"¡Tonto el último!", "¡Pídola!", "¡Que me empujas!", "¡Pa ti la perra gorda!", "¡Más alto, empuja más alto!", "¡Ya no juego!", "¡Chivato!", "¡Mi padre le pega al tuyo!"],
 		"en": ["Tag, you’re it!", "Den! Can’t catch me in den!", "No fair, you’re cheating!", "I’m telling me mum on you!", "My go now!", "Watch me, watch me!",
 			"Last one’s a numpty!", "Leapfrog!", "Oi, quit shoving!", "Fine, have it your way then!", "Higher, push me higher!", "Packing it in, not playing!", "Grass!", "Me dad’d batter your dad!"]},
@@ -3489,7 +3609,29 @@ const TX := {
 			["A mi abuelo lo enterraron ande está ahora la clase de los de seis años.", "Por eso los críos de ese curso salen tan revoltosos."],
 			["Los de enfrente no están casaos, ¿eh? Están amancebaos.", "En mis tiempos eso no se veía. Bueno, se veía, pero con la persiana bajá."],
 			["El otro día me dio un baío del calor y casi me desmayo en la cola del pan.", "Y la panadera, en vez de agua, me dio una magdalena. Y oye, se me pasó."],
-			["En la vendimia de antes acarreábamos las espuertas entre dos, llenas hasta arriba.", "Ahora la juventud va con la máquina y entoavía se quejan de los riñones."]],
+			["En la vendimia de antes acarreábamos las espuertas entre dos, llenas hasta arriba.", "Ahora la juventud va con la máquina y entoavía se quejan de los riñones."],
+			["Se conoce que el de la ferretería no duerme en su casa.", "Lleva tres días con la persiana sin subir."],
+			["Si se ha comprao un perro es que está sola; y si está sola es que el marido s'á ido.", "Y si s'á ido… pues ya me dirás tú."],
+			["¿Cuál? La hija del de las bombonas.", "La que se casó con el cuñao del frutero, {hermoso|hermosa}."],
+			["Y esto no lo sabe nadie, ¿eh?", "Te lo digo a ti porque eres tú."],
+			["Con el alcalde que tenemos, que Dios nos pille confesaos."],
+			["Me subió el vecino la bombona a cuestas escaleras arriba.", "Dios se lo pague. Y si no, se lo pago yo en croquetas."],
+			["Lo de las peñas en fiestas es Sodoma y Gomorra, con perdón."],
+			["Ay, {hijo mío|hija mía}, que ya no hay respeto ni en los entierros."],
+			["Antes venían forasteros a la feria a echar piropos a las mozas.", "Ahora viene cada gentuza que mea en los portales."],
+			["En la vendimia hacía yo mostillo con nueces.", "Y no quedaba ni pa probarlo."],
+			["Cuando cerraron el cine, se me cayeron los palos del sombrajo."],
+			["Este m'a movío el hito de la linde dos palmos.", "¡Dos palmos! Y tan pancho."],
+			["No te pongas en la puerta sudao, que te da un aire.", "Y luego te quedas torcío pa toa la vida."],
+			["Qué pena lo de la siembra: esto es un secarral.", "No ha caío ni gota desde Reyes."],
+			["A borrico muerto, la cebada al rabo.", "Ahora que s'á muerto el abuelo, tos van a verlo al cementerio."],
+			["Quien nace lechón, muere cochino.", "El padre robaba gallinas y el hijo roba bicis."],
+			["Tiene olivos pa dar y regalar.", "Y va con el mismo pantalón desde el ochenta."],
+			["Aquí unos tienen la fama y otros cardan la lana.", "La plaza la barre el barrendero y la medalla se la lleva el alcalde."],
+			["¿Esas? Guarra la madre, guarra la hija, guarra la manta que las cobija."],
+			["Mi nieto ya me pasa una cabeza, y yo cada día más [[monillo|monilla]].", "Un día de estos me barren con las hojas."],
+			["Esa nació tan monilla que la metían en la espuerta de la vendimia.", "Y míala ahora, que no cabe por la puerta."],
+			["Los tomates de este año han salío monillos, monillos.", "Ni pa una ensalada."]],
 		"en": [["Me back’s proper killin’ me after bendin’ over the veg patch all mornin’.", "At my age you don’t stand back up—you unfold in stages."],
 			["¡Adius!, what a scorcher! Bloomin’ sun’s beatin’ down!", "This afternoon I’m squattin’ in the shade and nobody says a dicky bird."],
 			["Come ’ere, let’s have a butcher’s at your face.", "Nope, draws a blank. Whose {lad|lass} are you?"],
@@ -3525,7 +3667,29 @@ const TX := {
 			["They buried me grandad where the six-year-olds’ classroom is now.", "That’s why that lot come out proper wild."],
 			["That lot across the road aren’t wed, you know. Living over t’brush, they are.", "In my day you never saw that. Well, you did, but wi’ the blinds down."],
 			["T’other day the heat gave me a funny turn. Nearly keeled over in the bread queue.", "An’ the baker, ’stead of water, give me a fairy cake. An’ d’you know, it passed."],
-			["Harvest time, we lugged the grape baskets between two, full to the brim.", "Now the young ’uns go wi’ the machine, an’ still moan about their backs."]]},
+			["Harvest time, we lugged the grape baskets between two, full to the brim.", "Now the young ’uns go wi’ the machine, an’ still moan about their backs."],
+			["Seems the bloke from the ironmonger’s isn’t sleepin’ at home, love.", "Three days that shutter’s not gone up."],
+			["If she’s bought a dog, she’s on her own. If she’s on her own, the husband’s gone.", "And if he’s gone… well, you tell me, pet."],
+			["Which one? The gas-bottle man’s daughter.", "Her as married the greengrocer’s brother-in-law, {lad|lass}."],
+			["And nobody knows this, mind.", "I’m only tellin’ you ’cause it’s you."],
+			["With the mayor we’ve got, best say your prayers and keep ’em said."],
+			["Lad next door carried me gas bottle up the stairs on his back.", "God repay him. And if He won’t, I’ll pay him in croquetas."],
+			["Them peñas at fiesta time — Sodom and Gomorrah, pardon my language."],
+			["Eh, {son|love}, there’s no respect left. Not even at funerals."],
+			["Back in my day outsiders came to the fair to sweet-talk the lasses.", "Now it’s riff-raff piddlin’ in doorways."],
+			["Come grape harvest I’d make mostillo with walnuts.", "Never lasted long enough for me to taste it."],
+			["When they shut the picture house, it knocked the stuffin’ right out of me."],
+			["Him next door’s shifted me boundary stone two hand-spans.", "Two! And cool as you like."],
+			["Don’t stand in that doorway all sweaty, you’ll catch a draught.", "Then you’ll be stuck crooked for life."],
+			["Shame about the sowin’ — it’s a dust bowl out there.", "Not a drop since Twelfth Night."],
+			["Barley to the dead donkey’s tail, as they say.", "Now Grandad’s gone, they all traipse up the cemetery to see him."],
+			["Born a piglet, die a hog.", "Father nicked hens, and the son nicks bikes."],
+			["He’s got olive trees comin’ out his ears.", "And he’s been in the same trousers since 1980."],
+			["Round ’ere some get the credit and others do the graft.", "Sweeper sweeps the square and the mayor gets the medal."],
+			["Them two? Mucky mother, mucky daughter, mucky blanket they both sleep under."],
+			["Me grandson’s a head taller than me now, and I’m shrinkin’ into [[a little old man|a little old woman]] by the day.", "One of these days they’ll sweep me up with the leaves."],
+			["That one were born so tiny they carried her about in a grape basket.", "And look at her now — can’t get through the door."],
+			["Tomatoes have come out tiny this year, proper tiny.", "Not enough for a salad."]]},
 	"generic_old_m": {
 		"es": [
 			["Vengo de echar la partía de tute al Hogar del Jubilao.", "El Manolo dice que hago trampas, pero es que no sabe contar los triunfos."],
@@ -3869,7 +4033,7 @@ const TX := {
 	# the three may ring (recao.gd callers); the batch above is only for one who had none. {Puesto}: the stall, opening a sentence
 	"paca_recao": {"es": [["Oye, que soy la tía Paca. Hoy hay mercao' y yo tengo las piernas que no me llevan ni a la puerta.", "Hazme un recao: {cosa}. Se lo pides a {puesto}, y que no te dé lo que le sobra.", "Te he hecho un Vizum de {euros} €. Lo quiero aquí antes del jueves. Y no te me entretengas, que te conozco."]],
 		"en": [["Listen, it’s Tía Paca. It’s market day and these legs won’t carry me as far as the door.", "Run me an errand: {cosa}. Ask {puesto}, and don’t let them palm the leftovers off on you.", "I’ve sent you a Vizum for {euros} €. I want it here before Thursday. And no dawdling, I know you."]]},
-	"paca_recao_ok": {"es": [["{Míralo|Mírala}, si entoavía va a servir pa algo. Trae p’acá.", "{Cosa}, y en su día. Tu padre s'habría quedao en el bar con las perras."]],
+	"paca_recao_ok": {"es": [["{Míalo|Míala}, si entoavía va a servir pa algo. Trae p’acá.", "{Cosa}, y en su día. Tu padre s'habría quedao en el bar con las perras."]],
 		"en": [["Well, look at that, there’s some use in you yet. Give it here.", "{Cosa}, and on time. Your father would have stayed in the bar with the money."]]},
 	"paca_recao_mal": {"es": [["¿Y mi recao? Ni {cosa} ni mis {euros} €. Ni pa un recao sirves, ya te lo dije.", "Igualico que tu padre. Anda, cuelga, que me sube la tensión."]],
 		"en": [["And my errand? No sign of {cosa} or of my {euros} €. Not even fit to run an errand, I told you.", "Just like your father. Go on, hang up, you’re sending my blood pressure up."]]},
@@ -4047,7 +4211,7 @@ const TX := {
 		"en": [["{Cosa}. Quick and off the meter. That’s what I like.", "Next ride’s at a friend’s rate. A friend of mine, mind."]]},
 	"koke_recao_mal": {"es": [["Ni {cosa} ni mis {euros} €. A mí eso me lo hace un cliente y lo dejo en Consuegra.", "Andando. Y de noche."]],
 		"en": [["No sign of {cosa} or of my {euros} €. A customer does that to me and I leave them in Consuegra.", "On foot. At night."]]},
-	"fatima_recao": {"es": [["Soy Fátima, de la óptica. Tengo la mañana llena de revisiones y no puedo ir al mercao'.", "Tráeme {cosa}. Lo tié {puesto}. Míralo bien antes de pagar, que tú ves… regular, pero ves.", "Te he hecho un Vizum de {euros} €. Antes del jueves, y a ser posible sin tropezar."]],
+	"fatima_recao": {"es": [["Soy Fátima, de la óptica. Tengo la mañana llena de revisiones y no puedo ir al mercao'.", "Tráeme {cosa}. Lo tié {puesto}. Míalo bien antes de pagar, que tú ves… regular, pero ves.", "Te he hecho un Vizum de {euros} €. Antes del jueves, y a ser posible sin tropezar."]],
 		"en": [["It’s Fátima, from the optician’s. My morning’s full of eye tests and I can’t get to the market.", "Bring me {cosa}. {Puesto} has it. Look it over before you pay: your sight’s… so-so, but you see.", "I’ve sent you a Vizum for {euros} €. Before Thursday, and without tripping if you can."]]},
 	"fatima_recao_ok": {"es": [["{Cosa}. Mira qué bien. Tú, cuando quieres, ves las cosas claras.", "Pásate un día y te gradúo la vista. Por gusto."]],
 		"en": [["{Cosa}. Well, look at that. When you want to, you see things clearly.", "Drop in one day and I’ll test your eyes. For the pleasure of it."]]},
@@ -4331,6 +4495,8 @@ const TX := {
 			"♪ Pa-ra-pa-pá, pa-ra-pa-pí... ♪"],
 		"en": ["♪ Mmm, mm-mm, mmmm... ♪", "♪ La-la-la, la-la-li, la-la-la-lo... ♪", "♪ Tiddly-um, tiddly-ee... ♪", "♪ Mmm-mmm, mm-mmm... ♪",
 			"♪ Pa-ra-pa-pa, pa-ra-pa-pee... ♪"]},
+	"sopiss_grito": {"es": ["¡Cuidao, que se mete!", "¡Ay, Virgen, que entra por el cristal!", "¡Apártate, apártate!", "¡Que viene derecho, quítate de en medio!", "¡Ay, mi madre, el coche!"],
+		"en": ["Watch out, he’s comin’ in!", "Blimey, he’s comin’ through the glass!", "Shift, shift!", "He’s comin’ straight at us, out the way!", "Oh me lord, the car!"]},      # (a car coming hard at the front: sopiss_gente.gd)
 	"firma_si_marciano": {"es": "Firmo, firmo. Y si hacéis una fiesta pa celebrarlo, me apuntáis, que yo sé de eso.", "en": "Signed and sealed, mate. Throw a rave after to celebrate, bung me on the guestlist—I’m an expert."},
 	"firma_no_marciano": {"es": "Yo no firmo ná que no lleve música. ¿Lleva música? Pues no.", "en": "Don’t sign owt without a proper sound system. Got decks? Didn’t think so."},
 	# ---- Javi, of the Asador de pollos (javi.gd; the user, 21 Nov 2026) ----
@@ -4398,7 +4564,7 @@ const TX := {
 	"fatima_hello": {"es": ["¡Buenas! Soy Fátima Corsa, la óptica, pa servirte.", "Aquí te graduamos la vista, te ponemos unas gafas y sales viendo hasta las moscas de la plaza."],
 		"en": ["Afternoon! Fátima Corsa, optician, at your service.", "Test your peepers, sort you proper frames, and you’ll walk out spotting midges clear across the square."]},
 	"fatima_chat": {
-		"es": [["Ponte aquí, mírame a la nariz... Pues paece que tiés un poquillo de estrabismo, {hermoso|hermosa}. Un ojo pa Toledo y el otro pa Ciudad Real."],
+		"es": [["Ponte aquí, míame a la nariz... Pues paece que tiés un poquillo de estrabismo, {hermoso|hermosa}. Un ojo pa Toledo y el otro pa Ciudad Real."],
 			["¿Cuánto hace que no te gradúas la vista? Que tú entornas los ojos pa leer el cartel del Mercamona y eso no es normal."],
 			["Tengo modelos nuevos, de los que lleva la juventud, y vintage, de los de tu abuelo. Lo vintage es lo de antes pero más caro... aquí no, aquí tó al mismo precio."],
 			["Lee la tercera fila... ¿No la ves? Pues ya sabes lo que te hace falta."],
@@ -4466,7 +4632,7 @@ const TX := {
 	"dalia_chat_calia": {
 		"es": [["Calia, ya oficial. Hasta el del banco me lo ha cambiao. El del banco tardó más que el registro, eso sí."],
 			["Lo bueno de llamarte como el letrero es que ya no tengo que explicar ná. Lo malo es que ahora lo explico al revés."],
-			["Ponte unas y mírate al espejo... Mira, si yo me he cambiao el nombre, tú bien puedes cambiarte de gafas."],
+			["Ponte unas y míate al espejo... Mira, si yo me he cambiao el nombre, tú bien puedes cambiarte de gafas."],
 			["Ya m'an dicho que si se equivocan otra vez en algún cartel, me cambio de oficio. Que no, que de aquí no me mueve nadie."]],
 		"en": [["Calia, official now. Even the bank changed it. Took the bank longer than the registry, mind."],
 			["Upside of being named like the sign: no more explaining. Downside: now I explain it backwards."],
@@ -4679,6 +4845,40 @@ const TX := {
 	"eusebio_mercao": {"es": [["Estoy de turno hasta en el mercao. Vigilo el puesto de los quesos.", "No m'a pedío nadie que lo vigile. Es vocación."]], "en": [["On duty even at the market. I’m guarding the cheese stall.", "Nobody asked me to. It’s a calling."]]},
 	"ramirez_mercao": {"es": [["Aquí hay tres puestos sin papeles, {ciudadano|ciudadana}. Y yo, hoy, sin gafas.", "Qué casualidá. Tos los martes me las dejo en el cuartel."]], "en": [["Three stalls here have no papers, citizen. And me, today, without my glasses.", "Funny, that. Every Tuesday I leave them at the barracks."]]},
 	"anselmo_mercao": {"es": [["Vengo a por calcetines. Negros, como manda la Santa Madre Iglesia.", "Aquí el martes no falta nadie. El domingo en misa falta medio pueblo. Yo tomo nota, {hijo|hija}."]], "en": [["I’ve come for socks. Black, as Holy Mother Church commands.", "Nobody misses Tuesday here. Half the town misses Sunday Mass. I’m taking notes, my child."]]},
+	# the Sunday mass (eventos.gd / misa.gd, guion/eventos.md 6): the user, 14 Dec 2026, «Sí, valen» to these lines
+	"misa_entrar": {"es": "Entrar a misa", "en": "Go in to Mass"},
+	"misa_cerrada": {"es": "La puerta está cerrá. Haber madrugao.", "en": "The door’s shut. Should’ve got up earlier."},
+	"anselmo_sermon": {"es": [["Queridos hermanos: el Señor multiplicó los panes y los peces.", "En este pueblo también se multiplica algo: los chismes. Uno sale por la puerta de la iglesia y a la plaza llega con tres hijos y una herencia.", "Así que esta semana, antes de contar ná, sus preguntáis: ¿esto lo ha dicho el Señor, o lo ha dicho la Maruja?"],
+			["El octavo mandamiento dice: no darás falso testimonio ni mentirás.", "Y el que me dijo en marzo «don Anselmo, el lunes le devuelvo los veinte euros» está aquí sentao. En la tercera fila.", "No miro a nadie. Pero el lunes ha pasao ya treinta y cinco veces."],
+			["Hoy toca la gula, que es pecado capital.", "Y sus lo digo con cariño: el que a la salida se come un pollo entero del asador no está celebrando el día del Señor. Está celebrando el pollo.", "Medio pollo, hermanos. Medio. Y el otro medio, pa'l que no tiene."],
+			["Hermanos, la paz del Señor no se manda por guasap.", "Se da aquí, con la mano y mirando a la cara. Que el domingo pasao vide a dos dándose la paz y cada uno mirando el móvil.", "Y no eran críos, que tenían entre los dos ciento sesenta años."]],
+		"en": [["Dear brethren: the Lord multiplied the loaves and the fishes.", "In this village summat multiplies an’ all: gossip. A tale leaves by the church door, and by the time it reaches the square it’s got three kids and an inheritance.", "So this week, before you pass owt on, ask yourselves: did the Lord say that, or did Maruja?"],
+			["The eighth commandment says: thou shalt not bear false witness, nor lie.", "And the one who told me in March, “Father Anselmo, I’ll pay you the twenty euros back on Monday,” is sat here. Third row.", "I’m looking at nobody. But Monday’s been and gone thirty-five times now."],
+			["Today it’s gluttony, which is a deadly sin.", "And I say it with love: whoever scoffs a whole chicken from the roast shop on the way out isn’t celebrating the Lord’s day. He’s celebrating the chicken.", "Half a chicken, brethren. Half. And the other half for them as has none."],
+			["Brethren, the peace of the Lord isn’t sent by WhatsApp.", "It’s given here, by the hand, looking folk in the face. Last Sunday I saw two giving each other the peace, each one looking at his phone.", "And they weren’t kids, mind. A hundred and sixty years between the pair of them."]]},
+	"anselmo_sermon_fin": {"es": [["Podéis ir en paz. Y el cestillo, que pasa ahora, también es palabra de Dios.", "Dios sus lo pague a tos, que el tejao de la iglesia no se arregla con avemarías."]],
+		"en": [["Go in peace. And the collection basket, coming round now, is the word of God an’ all.", "God repay you all, because the church roof won’t mend itself on Hail Marys."]]},
+	"anselmo_sermon_recao_ok": {"es": [["En las peticiones de hoy: por los que hacen recaos sin preguntar. Que sí, que es por ti, {hijo|hija}."]],
+		"en": [["In today’s prayers: for them as run errands without asking questions. Yes, that’s you, my child."]]},
+	"anselmo_sermon_recao_mal": {"es": [["Y hay uno aquí que me debe un recao. No digo quién.", "Pero está sentao a tu lao, {hijo|hija}. Bueno, eres tú."]],
+		"en": [["And there’s someone here who owes me an errand. I’m not saying who.", "But they’re sat right next to you, my child. Well. It’s you."]]},
+	"misa_cestillo_5": {"es": [["Cinco euros. Pues sí que estás tú hoy {espléndido|espléndida}."]], "en": [["Five euros. Aren’t we flash today, then."]]},
+	"misa_cestillo_poco": {"es": [["¿Eso es lo que echas? Con eso no se paga ni la vela.", "Yo no digo ná. Pero lé visto."]], "en": [["Is that what you’re putting in? That wouldn’t pay for the candle.", "I’m saying nowt. But I saw it."]]},
+	"misa_cestillo_nada": {"es": [["¿Ná? ¿No echas ná?", "Pues reza el doble, que de algo tendrás que pagar."]], "en": [["Nowt? You’re putting in nowt?", "Then pray double. You’ll have to pay with summat."]]},
+	"misa_tarde": {"es": [["A estas horas, {hijo|hija}. Siéntate atrás, que alante están las que madrugan."]], "en": [["Turning up now, love? Sit at the back. The front’s for them as get up early."]]},
+	"anselmo_misa_antes": {"es": [["Pasa, {hijo|hija}, que hoy hay sitio. Bueno, hay sitio tos los domingos.", "Y si no entras, por lo menos no fumes en la puerta, que el humo sube y ahí arriba se lo toman a mal."]],
+		"en": [["Come in, my child, there’s room today. Well, there’s room every Sunday.", "And if you’re not coming in, at least don’t smoke at the door. Smoke rises, and they take a dim view of it up there."]]},
+	"anselmo_misa_despues": {"es": [["Ve en paz, {hijo|hija}. Y vuelve el domingo que viene.", "Que la semana es mu larga y tú el jueves tiés mucho que contarme."]],
+		"en": [["Go in peace, my child. And come back next Sunday.", "The week’s a long one, and come Thursday you’ve a lot to tell me."]]},
+	"paca_misa": {"es": [["Yo vengo a las siete pa coger sitio, que alante se oye mejor.", "No al cura. A las de detrás."]], "en": [["I come at seven to get a good seat. You hear better at the front.", "Not the priest. Them as sit behind."]]},
+	"josefa_misa": {"es": [["Me he puesto el abrigo bueno. El de los entierros.", "Es el mismo, pero el domingo lo llevo con broche."]], "en": [["I’ve put on me good coat. The funeral one.", "Same coat, but on Sundays I wear it with a brooch."]]},
+	"dolores_misa": {"es": [["Cuarenta años viniendo a misa de doce, {hijo|hija}.", "Me sé el sermón de memoria. Y lloro igual, ¿eh? Que una cosa no quita la otra."]], "en": [["Forty years coming to twelve o’clock Mass, love.", "I know the sermon by heart. And I still cry, mind. One doesn’t stop the other."]]},
+	"tomasa_misa": {"es": [["Me fumo uno antes de entrar, que dentro se hace mu largo.", "Si preguntan mis hijos, esto es incienso."]], "en": [["I’ll have one before I go in. It drags on in there.", "If me kids ask, this is incense."]]},
+	"pili_misa": {"es": [["Me he puesto la faja de los domingos, que apreta más que la de diario.", "Pa estar de rodillas no es lo mejor. Pa estar guapa, no hay otra."]], "en": [["I’ve got me Sunday girdle on. Squeezes tighter than the weekday one.", "Not the best for kneeling. For looking good, there’s nowt like it."]]},
+	"maruja_misa": {"es": [["Yo me pongo en el último banco, {hermoso|hermosa}.", "Desde ahí veo quién comulga y quién no. Y quién debería."]], "en": [["I sit in the back pew, love.", "From there I see who takes communion and who doesn’t. And who ought to."]]},
+	"feliciano_misa": {"es": [["Hoy es domingo. Quedan cuatro días pa'l jueves.", "Vía pedirle a Dios que el jueves haya jamón asao.", "Si Dios es bueno, que lo es, habrá."]], "en": [["It’s Sunday. Four days till Thursday.", "I’m off to ask God for roast ham on Thursday.", "If God is good, and He is, there’ll be some."]]},
+	"edut_misa": {"es": [["En Rumanía iglesia ser más grande. Con más oro. Y cura con barba hasta aquí.", "Aquí cura sin barba. Así no poder rezar en serio. Futu-i, qué tristeza."]], "en": [["In Romania church be bigger. More gold. And priest with beard down to here.", "Here priest no beard. Like this no can pray serious. Futu-i, so sad."]]},
+	"vasile_misa": {"es": [["Una monedita pa Vasile, que Vasile también ser hijo de Dios.", "De Dios y de una señora de Constanța. Pero ella no coger el teléfono."]], "en": [["A little coin for Vasile. Vasile also be child of God.", "Of God and of a lady from Constanța. But she no pick up the phone."]]},
 	"genaro_mercao": {"es": [["He bajao a por un melón. El molino se queda solo, pero no se va a ir a ningún lao.", "Lleva ahí cuatrocientos años y entoavía no ha dao un paso."]], "en": [["I’ve come down for a melon. The mill’s on its own, but it’s not going anywhere.", "Four hundred years stood there and it hasn’t taken a step yet."]]},
 	"venancio_mercao": {"es": [["Vengo a repartir tarjetas. Aquí hay mucha gente mayor comiendo churros. Es cuestión de paciencia.", "¿Tú también vas a por churros? Toma una tarjeta, por si acaso."]], "en": [["I’ve come to hand out cards. Lots of old folk eating churros here. It’s a matter of patience.", "You after churros too? Take a card, just in case."]]},
 	"alcalde_mercao": {"es": [["El Mercao' es un motor económico de primer orden para el municipio.", "Yo he venido a por calzoncillos. Tres por cinco euros. Eso también es gestión."]], "en": [["El Mercao' is a first-rate economic engine for the municipality.", "I came for underpants. Three for five euros. That, too, is sound management."]]},
@@ -4789,7 +4989,7 @@ const TX := {
 	"kiko_no": {"es": "Hoy no, Kiko", "en": "Not today, Kiko"},
 	"kiko_bye": {"es": ["Que la tinta te acompañe.", "Vuelve cuando tu piel te lo pida. Ella sabe.", "Vete en paz. Y por la acera, que los coches no entienden de planos astrales."],
 		"en": ["May the ink be with you.", "Come back when your skin asks you to. It knows.", "Go in peace. And stick to the pavement: cars don’t get astral planes."]},
-	"kiko_bought": {"es": ["Ya está. Siempre estuvo ahí: yo solo l'é hecho visible.", "Mírate. Eres más tú que hace un rato.", "Crema tres días. A la piel, no al alma."],
+	"kiko_bought": {"es": ["Ya está. Siempre estuvo ahí: yo solo l'é hecho visible.", "Míate. Eres más tú que hace un rato.", "Crema tres días. A la piel, no al alma."],
 		"en": ["Done. It was always there: I only made it visible.", "Look at you. More you than you were a minute ago.", "Cream for three days. On the skin, not the soul."]},
 	"kiko_poor": {"es": ["El arte no tiene precio. Yo sí, criatura.", "Vuelve cuando el universo te haya pagado la nómina."],
 		"en": ["Art is priceless. I’m not, my friend.", "Come back when the universe has paid your wages."]},
@@ -4959,9 +5159,13 @@ const TX := {
 	"bus_a_camunas": {"es": "A Camuñas · %d €", "en": "To Camuñas · %d €"},      # (viaje.gd: to another town and back, by the station's bus or the gates on the Autovía)
 	"viaje_a_camunas": {"es": "<interact> Ir a Camuñas", "en": "<interact> Go to Camuñas"},
 	"viaje_a_madridejos": {"es": "<interact> Volver a Madridejos", "en": "<interact> Back to Madridejos"},
+	"viaje_mapa_a_camunas": {"es": "De camino a Camuñas", "en": "On the way to Camuñas"},          # (the trip's map: viaje_mapa.gd)
+	"viaje_mapa_a_madridejos": {"es": "De camino a Madridejos", "en": "On the way to Madridejos"},
 	"viaje_bus_madridejos": {"es": "<interact> Coger el autobús a Madridejos · %d €", "en": "<interact> Take the bus to Madridejos · %d €"},
 	"t_viaje_sin": {"es": "El billete son %d €, y no los llevas.", "en": "A ticket is %d € and you haven't got it."},
 	"t_viaje_mision": {"es": "Antes acaba lo que tiés entre manos.", "en": "Finish what you're in the middle of first."},
+	"t_viaje_fallo_camunas": {"es": "La última vez el juego se cerró de camino a Camuñas: sigues en Madridejos.", "en": "Last time the game shut down on the way to Camuñas: you're still in Madridejos."},
+	"t_viaje_fallo2_camunas": {"es": "El juego ha vuelto a cerrarse de camino a Camuñas: sigues en Madridejos. Igual este aparato no puede con el viaje.", "en": "The game shut down again on the way to Camuñas: you're still in Madridejos. This device may not manage the trip."},
 	"t_viaje_bus_camunas": {"es": "Te bajas en Camuñas, en la parada del cruce.", "en": "You get off in Camuñas, at the stop by the crossroads."},
 	"t_viaje_bus_madridejos": {"es": "Te bajas en la estación de Madridejos.", "en": "You get off at Madridejos's station."},
 	"t_viaje_llegas_camunas": {"es": "Camuñas, por la Autovía del Sur.", "en": "Camuñas, by the Autovía del Sur."},
@@ -6093,7 +6297,7 @@ const TX := {
 			"You asked already, {lad|lass}. Maybe it’s you needs the mask—your memory’s goin’."]},
 	"est_title": {"es": "La Estación No Se Cierra", "en": "The Station Stays Open"},
 	"est_call": {"es": ["¿Sí? Soy el Alberto, el del puente. Escucha, que esto es gordo.", "Lo del puente lo ganamos, pero ahora van a por la estación de autobuses. La tién tapiá y con un autobús podrío dentro. Como no hagamos algo, la tiran.", "Te espero en la puerta de la estación vieja. Ven cuando puedas, pero ven."], "en": ["Hello? It's Alberto, the bridge bloke. Listen, this is big.", "We won the bridge, but now they're after the bus station. Boarded up, with a rotten old coach inside. If we don't do something, down it comes.", "I'll wait for you at the old station's door. Come when you can, but come."]},
-	"est_intro": {"es": ["Mírala. Aquí paraban los autobuses de Toledo y de Madrid. Ahora, ni las palomas.", "He montao otra plataforma: «La Estación No Se Cierra». Pero firmas no, que eso ya lo hicimos. Esta vez hace falta convencer a tres.", "Al Felipe, el de los perchos, que juega aquí al lao. Al Ecoletas, que es concejal y firma los permisos. Y al alcalde, que sin él no se mueve una piedra.", "Y luego los vecinos tién que poner de su parte. ¿Te apuntas?"], "en": ["Look at it. The Toledo and Madrid coaches used to stop here. Now not even the pigeons.", "I've set up another platform: «The Station Stays Open». No signatures this time, we did that. This time we need to win over three.", "Felipe, the perchos bloke, who plays just there. The Ecoletas, who's a councillor and signs the permits. And the mayor, without him not a stone moves.", "And then the neighbours have to chip in. You in?"]},
+	"est_intro": {"es": ["Míala. Aquí paraban los autobuses de Toledo y de Madrid. Ahora, ni las palomas.", "He montao otra plataforma: «La Estación No Se Cierra». Pero firmas no, que eso ya lo hicimos. Esta vez hace falta convencer a tres.", "Al Felipe, el de los perchos, que juega aquí al lao. Al Ecoletas, que es concejal y firma los permisos. Y al alcalde, que sin él no se mueve una piedra.", "Y luego los vecinos tién que poner de su parte. ¿Te apuntas?"], "en": ["Look at it. The Toledo and Madrid coaches used to stop here. Now not even the pigeons.", "I've set up another platform: «The Station Stays Open». No signatures this time, we did that. This time we need to win over three.", "Felipe, the perchos bloke, who plays just there. The Ecoletas, who's a councillor and signs the permits. And the mayor, without him not a stone moves.", "And then the neighbours have to chip in. You in?"]},
 	"est_ask": {"es": ["¿Qué, te lo has pensao? La estación no se va a arreglar sola."], "en": ["Well, thought it over? The station won't fix itself."]},
 	"est_go": {"es": ["¡Eso es! Felipe, el Ecoletas y el alcalde. Tú hablas, yo voy apuntando.", "Cuando los tengas a los tres, te llamo yo."], "en": ["That's it! Felipe, the Ecoletas and the mayor. You talk, I'll keep notes.", "Once you've got all three, I'll ring you."]},
 	"est_busy": {"es": "Llevas %d de tres. Felipe, el Ecoletas y el alcalde: a por ellos.", "en": "%d of three so far. Felipe, the Ecoletas and the mayor: go get 'em."},

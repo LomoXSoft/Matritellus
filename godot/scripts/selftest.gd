@@ -1780,7 +1780,7 @@ func _duty_checks() -> void:
 	var r2: Dictionary = await _barge_run(seg, u, rightv, lane, "neighbour")
 	g.cine_lock = false
 	_check(r2["braked"] > 2.5 and (r2["past"] or r2["back"]) and not r2["hit"] and r2["closest"] > 0.3,
-		"in a scene it does not: it drives round them (or turns back) instead of waiting for ever: waited %.1f s, %s, %s (street %.1f m wide; at the closest %.2f m between the body and them)" % [r2["braked"], "went past" if r2["past"] else ("turned back" if r2["back"] else "still there"), "the neighbour knocked over" if r2["hit"] else "nobody touched", MapData.fitted_hw(seg) * 2.0, r2["closest"]])
+		"in a scene it does not: it drives round them (or turns back) instead of waiting for ever: waited %.1f s, %s, %s (street %.1f m wide; at the closest %.2f m between the body and them)" % [r2["braked"], "went past" if r2["past"] else ("turned back" if r2["back"] else "still there"), "the neighbour knocked over" if r2["hit"] else "nobody touched", MapData.fitted_hw(seg) * 2.0, r2["closest"]] + ("" if r2["past"] or r2["back"] else " [%s]" % r2.get("end", "-")))
 	var over: int = g.run_over
 	var r3: Dictionary = await _barge_run(seg, u, rightv, lane, "you")
 	_check(r3["braked"] > 5.0 and r3["hit"] and g.run_over == over + 1 and r3["up"] and g.police.heat == heat3,
@@ -1809,10 +1809,15 @@ func _barge_run(seg, u: Vector2, rightv: Vector2, lane: float, who: String) -> D
 		man3.still = true
 		man3.home = man3.p
 	var out := {"braked": 0.0, "hit": false, "past": false, "back": false, "closest": 99.0, "said": "-", "up": false}
+	var trace: Array = []                         # (each second: along/across, heading off the street, speed, lateral aim, reversing, fed up, tries, jam)
 	for i in range(30 * 60):
 		await get_tree().physics_frame
 		if not is_instance_valid(t3):
 			break
+		if i % 60 == 59:
+			var rl: Vector2 = t3.p - seg.a
+			trace.append("%.1f/%.1f h%.2f v%.1f l%.1f r%.1f f%.1f t%d w%.1f" % [rl.dot(u), rl.dot(rightv), angle_difference(atan2(u.x, u.y), t3.h),
+				(t3.vel as Vector2).length(), float(e3.get("lat", 0.0)), float(e3.get("rev", 0.0)), float(e3.get("fed_up", 0.0)), int(e3.get("tries", 0)), float(e3.get("wait", 0.0))])
 		if (t3.vel as Vector2).length() < 0.3 and (t3.p - seg.a).dot(u) < 22.0:
 			out["braked"] += 1.0 / 60.0
 		if man3 != null:
@@ -1826,6 +1831,12 @@ func _barge_run(seg, u: Vector2, rightv: Vector2, lane: float, who: String) -> D
 		out["back"] = out["back"] or int(e3["a"]) == int(seg.nb)          # (traffic._turn_round: no room to get by)
 		if out["past"] or out["back"]:
 			break
+	if is_instance_valid(t3):                    # (where it ended, what it says it waits for, the nearest trailer at the kerb)
+		var rd4 := 999.0
+		for rp in g.props.ramps:
+			rd4 = minf(rd4, (rp["p"] as Vector2).distance_to(t3.p))
+		out["end"] = "%.1f m along, waits for %s, a trailer %.1f m off; them at %.1f/%.1f; each second: %s" % [(t3.p - seg.a).dot(u), str(e3.get("dbg", "-")), rd4,
+			((man3.p - seg.a).dot(u) if man3 != null else -1.0), ((man3.p - seg.a).dot(rightv) if man3 != null else -1.0), " | ".join(trace)]
 	if who == "you" and out["hit"]:
 		for i in range(12 * 60):
 			await get_tree().physics_frame
@@ -6198,7 +6209,10 @@ func _polideportivo_checks() -> void:
 						if nb.visible and not nb.away and (nb.p as Vector2).distance_to(tc.p) < wd:
 							wd = (nb.p as Vector2).distance_to(tc.p)
 							who = "%s %.1f m" % [String(nb.id) if String(nb.id) != "" else "a neighbour", wd]
-					stalls.append(who)
+					var rd4 := 999.0                      # (and what it says it waits for, and the nearest trailer at the kerb: props.ramps)
+					for rp in g.props.ramps:
+						rd4 = minf(rd4, (rp["p"] as Vector2).distance_to(tc.p))
+					stalls.append("%s (waits for %s; a trailer %.1f m off)" % [who, str(te.get("dbg", "-")), rd4])
 				if left < 8.0:
 					break
 			trips.append(left)      # (it stops counting at 8 m: there it has arrived)
@@ -11533,6 +11547,181 @@ func _atajo_sf_checks() -> void:
 		whole = whole and not t["gone"]
 	_check(whole and not (gh["shape"] as CollisionShape3D).disabled, "San Francisco: the next day, out of sight, its gates are shut again and every thing back")
 
+## the fifth shortcut, through Seguros Sopiss (atajo_sopiss.gd; the user, 13 Dec 2026: «si alguien baja la calle Santa
+## Ana y se estampa contra seguros Sopiss se active un atajo que "rompa" la entrada y salga por detrás encauzado en
+## calle Cervantes»): its front holds a slow car and goes for a fast one, the office's walls behind, the gate out
+func _atajo_sopiss_checks() -> void:
+	var sf = g.world.get("atajo_sopiss")
+	var sop = g.world.get("sopiss")
+	if sf == null or sop == null:
+		print("  Sopiss's shortcut: not in this map")
+		return
+	var A = sf.shortcut
+	_check(A != null and not sf.front.is_empty() and not sf.back_wall.is_empty() and not sf.west_wall.is_empty() and A.gates.size() == 4,
+		"Sopiss's shortcut is built: %d breaks of 4 (its front, the office's back wall, the walls behind the stairs, the gate out)" % (A.gates.size() if A != null else 0))
+	if A == null or sf.front.is_empty():
+		return
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var surf := 0
+	var meshes := 0
+	for root: Node in [sf, A]:
+		for mi in root.find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).mesh != null:
+				meshes += 1
+				surf += (mi as MeshInstance3D).mesh.get_surface_count()
+	print("  Sopiss's shortcut: draws at most %d surfaces in %d meshes; %d things, %d of them Sopiss's own" % [surf, meshes, A.things.size(), sop.lane_things.size()])
+	_check(surf <= 300 and sop.lane_things.size() == 4 and A.things.size() >= 12 and int(sf.walls) >= 20,
+		"Sopiss's: %d surfaces of 300 at most, %d of the office's things in the lane (of 4: the counter, the partition, the desk at the back, the chairs), %d things in all, %d stretches of wall" % [surf, sop.lane_things.size(), A.things.size(), int(sf.walls)])
+	# its walls give way where the lane goes
+	var c7 = g.world.get("tinf_c7")
+	var c7b = g.world.get("tinf_c7b")
+	print("  Sopiss: %d stretches of the blocks' outer wall opened for the lane: %s" % [int(sf.walls_opened), str(sf.opened_at)])
+	_check(int(sf.walls_opened) == 2 and sop.part_back.size() >= 1 and sop.part_west.size() == 2 and c7 != null and int(c7.lane_holes) >= 3 and c7b != null and int(c7b.cut_parts) >= 1 and float(c7.gate_span.y - c7.gate_span.x) > 4.6,
+		"the lane goes through the blocks' wall at Sopiss's front and the garage (%d of 2), %d of the office's walls, %d of 2 walls behind the stairs, %d of tinf_c7's walls under its ceiling, tinf_c7b cut (%d pieces), the gate's hole %.2f m along the Salvador" % [int(sf.walls_opened), sop.part_back.size(), sop.part_west.size(), int(c7.lane_holes) if c7 != null else -1, int(c7b.cut_parts) if c7b != null else -1, float(c7.gate_span.y - c7.gate_span.x) if c7 != null else 0.0])
+	# shut: across the front and the gate, at a car's height
+	var shut := 0
+	for gt: Dictionary in [sf.front, sf.gate_out]:
+		var m: Vector2 = gt["mid"]
+		var n: Vector2 = gt["n"]
+		var y := MapData.height(m) + 1.0
+		for k: float in [-0.8, 0.0, 0.8]:
+			var q: Vector2 = m + (gt["along"] as Vector2) * k * float(gt["half"])
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x - n.x * 2.0, y, q.y - n.y * 2.0), Vector3(q.x + n.x * 2.0, y, q.y + n.y * 2.0), 1))
+			if not hit.is_empty() and Vector2(hit.position.x, hit.position.z).distance_to(q) < 0.4:
+				shut += 1
+	print("  Sopiss: its front's hole %.2f m wide, the gate out %.2f m" % [float(sf.front["half"]) * 2.0, float(sf.gate_out["half"]) * 2.0])
+	_check(shut == 6, "Sopiss shut: its front and the gate out stop you on their line (%d of 6 rays)" % shut)
+	# the lane past the office: clear down its middle, shut on both sides
+	var lane_clear := 0
+	var lane_shut := 0
+	var lane_n := 0
+	var worst := ""
+	var P: Array = sf.path
+	var total: float = sf.runs[P.size() - 1]
+	for i in range(1, P.size() - 2):
+		var ru: float = sf.runs[i]
+		var c0: Vector2 = P[i]
+		if ru > total - 2.0 or sf._where(c0) == "oficina" or sf._past_back(c0) < 1.3:
+			continue
+		var tg: Vector2 = ((P[i + 1] as Vector2) - (P[i - 1] as Vector2)).normalized()
+		var sd := Vector2(tg.y, -tg.x)
+		var h: float = sf.halves[i]
+		var y: float = sf._floor_y(c0) + 0.8
+		lane_n += 1
+		var ok_c := true
+		var ok_s := true
+		for sg: float in [1.0, -1.0]:
+			var near := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(c0.x, y, c0.y), Vector3(c0.x + sd.x * sg * (h - 0.35), y, c0.y + sd.y * sg * (h - 0.35)), 1))
+			var far := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(c0.x, y, c0.y), Vector3(c0.x + sd.x * sg * (h + 0.6), y, c0.y + sd.y * sg * (h + 0.6)), 1))
+			ok_c = ok_c and near.is_empty()
+			ok_s = ok_s and not far.is_empty()
+		lane_clear += 1 if ok_c else 0
+		lane_shut += 1 if ok_s else 0
+		if (not ok_c or not ok_s) and worst == "":
+			worst = " (first wrong at %s, %.1f m in, %s)" % [str(c0), ru, sf._where(c0)]
+	_check(lane_n > 20 and lane_clear == lane_n and lane_shut == lane_n, "Sopiss's lane past the office: clear %d of %d sections, shut on both sides %d of %d%s" % [lane_clear, lane_n, lane_shut, lane_n, worst])
+	var a_in: float = sf.crossing_angle(false, Vector2(-1.0, 0.0))
+	var a_out: float = sf.crossing_angle(true, Vector2(-0.9945, 0.1045))
+	print("  Sopiss: tightest curve %.1f m; in %.0f° off the Calle de Santa Ana, out %.0f° off the Teniente Infante" % [float(sf.rmin), a_in, a_out])
+	_check(float(sf.rmin) >= 16.9 and a_in <= 60.0 and a_out <= 60.0, "Sopiss: no sharp turns: curves of %.1f m or more, in at %.0f° and out at %.0f°" % [float(sf.rmin), a_in, a_out])
+	# a slow car at the front: the glass cracks and the alarm rings, it holds
+	var car = g.paca_car
+	var keep_xf: Transform3D = car.global_transform
+	var keep_me: Vector2 = g.player.p
+	g.player.p = P[P.size() / 2]
+	g.player.sync()
+	var fr: Dictionary = sf.front
+	var fm: Vector2 = fr["mid"]
+	var fn: Vector2 = fr["n"]
+	var p0: Vector2 = P[0]
+	var t0: Vector2 = ((P[2] as Vector2) - p0).normalized()
+	var hp0: float = car.hp
+	car.place(p0 - t0 * 5.0, atan2(t0.x, t0.y))
+	car.set_speed(t0 * 4.0)
+	for i in range(100):
+		await get_tree().physics_frame
+		if i < 70:
+			car.set_speed(t0 * 4.0)                  # (driven at it, not let go: a car let go stops by itself)
+	var dn_slow: float = (car.p - fm).dot(fn)
+	print("  Sopiss: a car at 14 km/h stops %.2f m short of the front; cracked %s, %d bumps, alarm %.1f s" % [-dn_slow, str(sf.cracked), int(sf.bumps), float(sf.alarm_t)])
+	_check(not fr["broken"] and dn_slow < -0.3 and sf.cracked and sop.crack.visible and float(sf.alarm_t) > 0.0, "Sopiss: at 14 km/h the front holds (%.2f m short), its glass cracks and the alarm rings" % -dn_slow)
+	# fast at the front: the people inside are told, it goes, the car on into the office with its bodywork
+	var coming0: int = sf.coming
+	var had_st = g.stats.get("sopiss_siniestro", null)
+	car.place(p0 - t0 * 16.0, atan2(t0.x, t0.y))
+	car.set_speed(t0 * 15.0)
+	await get_tree().physics_frame
+	var crossed := false
+	var v_after := 0.0
+	for i in range(80):
+		await get_tree().physics_frame
+		var dn: float = (car.p - fm).dot(fn)
+		if dn < -4.5:
+			car.set_speed(t0 * 15.0)                 # (driven at it up to the pavement)
+		if dn > 2.0 and not crossed:
+			crossed = true
+			v_after = Vector2(car.linear_velocity.x, car.linear_velocity.z).length()
+	_sf_ahead("Sopiss front", car, t0)
+	var hung: bool = sop.fascia != null and not sop.fascia.transform.basis.is_equal_approx(Basis.IDENTITY)
+	var taped := not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(fm.x - fn.x * 1.5, MapData.height(fm) + 1.0, fm.y - fn.y * 1.5), Vector3(fm.x + fn.x * 0.5, MapData.height(fm) + 1.0, fm.y + fn.y * 0.5), 16)).is_empty()
+	_check(fr["broken"] and crossed and v_after > 5.0 and float(car.hp) >= hp0 - 0.01 and int(sf.coming) > coming0 and sop.smashed and not sop.part_front.visible and hung and taped and g.stats.has("sopiss_siniestro"),
+		"Sopiss: at 54 km/h the front goes (the car on at %.1f m/s, its bodywork whole), the people inside were told (%d), the fascia hangs (%s), a tape stops walkers (%s), the day is noted (%s)" % [v_after, int(sf.coming) - coming0, str(hung), str(taped), str(g.stats.get("sopiss_siniestro", "-"))])
+	var flung: int = A.flung
+	print("  Sopiss: %d things thrown, %d bits about" % [flung, A._debris.size()])
+	# each wall behind, fast along the lane at it, then the gate out
+	var walls_ok := true
+	for gt: Dictionary in [sf.back_wall, sf.west_wall, sf.gate_out]:
+		var m: Vector2 = gt["mid"]
+		var j := 0
+		var best := 1.0e9
+		for i in range(P.size()):
+			var dd: float = (P[i] as Vector2).distance_to(m)
+			if dd < best:
+				best = dd
+				j = i
+		var a: Vector2 = P[maxi(j - 12, 0)]
+		var tg: Vector2 = ((P[mini(j + 1, P.size() - 1)] as Vector2) - (P[maxi(j - 1, 0)] as Vector2)).normalized()
+		car.place(a, atan2(tg.x, tg.y))
+		var lift: float = sf._floor_y(a) + 0.12 - car.global_position.y          # (in the office: on its floor)
+		if lift > 0.0:
+			car.global_position.y += lift
+		car.set_speed(tg * 11.0)
+		for i in range(50):
+			await get_tree().physics_frame
+			if i < 20:
+				car.set_speed(tg * 11.0)
+		var past: float = (car.p - m).dot(gt["n"])
+		walls_ok = walls_ok and gt["broken"] and past > 1.0
+		print("  Sopiss %s: broken %s, the car at %s, %.1f m past it" % [gt["kind"], str(gt["broken"]), str(car.p), past])
+	_check(walls_ok and float(car.hp) >= hp0 - 0.01, "Sopiss: the office's back wall, the walls behind the stairs and the gate out each go at 40 km/h and the car goes on through, whole")
+	car.global_transform = keep_xf
+	car.linear_velocity = Vector3.ZERO
+	var ft: Array = A.found_total(g)
+	_check(int(ft[1]) == 7, "the town has %d shortcuts of 7" % int(ft[1]))
+	# the next day, with nobody looking, it is all back, the sticker on the new glass
+	var day0: int = g.day_n
+	var blind = g.get("dev_blind")
+	g.day_n = maxi(int(A.broken_day), day0) + 1
+	g.dev_blind = true
+	A._mend_t = 0.0
+	await _frames(4)
+	g.dev_blind = blind
+	var whole: bool = A.broken_day == -1
+	for gt: Dictionary in A.gates:
+		whole = whole and not gt["broken"]
+	for t: Dictionary in A.things:
+		whole = whole and not t["gone"]
+	sop.update_sticker()
+	var stuck: String = sop.sticker.text if sop.sticker_card.visible else "-"
+	g.day_n = day0
+	_check(whole and sop.part_front.visible and not sop.smashed and not sop.crack.visible and stuck.begins_with("Llevamos 1 día"), "Sopiss: the next day its front is whole again, every thing back, and on the new glass «%s»" % stuck.replace("\n", " "))
+	if had_st == null:
+		g.stats.erase("sopiss_siniestro")
+		g.stats.erase("sopiss_siniestros")
+		sop.update_sticker()
+	g.player.p = keep_me
+	g.player.sync()
+
 func _atajo_patio_checks(field: String, label: String, things_min: int, lines_n: int, room_in: float, room_out: float, ctl_p: Vector2, ctl_dir: Vector2, street_in: Vector2, street_out: Vector2) -> void:
 	# a shortcut of atajo_patio.gd's kit (atajo_pinta.gd, atajo_plata.gd): `room_in` / `room_out`: from front to front
 	# across the street at each gate, for the turn you take there; `ctl_p`, `ctl_dir`: an open stretch of street for
@@ -11716,6 +11905,70 @@ func _atajo_patio_checks(field: String, label: String, things_min: int, lines_n:
 	g.player.p = keep_me
 	g.player.sync()
 
+func _atajo_bienvenida_checks() -> void:
+	# the seventh joins two straight streets (the user: «bien hecho haría que pasases de una calle recta a otra»): so
+	# the other way too, and far enough out along each street to see the car is left in its middle, clear of the corners.
+	# A car let go slows by itself, so each trip is set against the same one on an open street (the control).
+	var sf = g.world.get("atajo_bienvenida")
+	if sf == null:
+		print("  Bienvenida's shortcut: not in this map")
+		return
+	var A = sf.shortcut
+	var gi: Dictionary = sf.gate_in
+	var go: Dictionary = sf.gate_out
+	var P: Array = sf.path
+	var car = g.paca_car
+	var keep_xf: Transform3D = car.global_transform
+	var keep_me: Vector2 = g.player.p
+	g.player.p = P[P.size() / 2]
+	g.player.sync()
+	var p0: Vector2 = P[0]
+	var t0: Vector2 = ((P[2] as Vector2) - p0).normalized()
+	var pe: Vector2 = P[P.size() - 1]
+	var te: Vector2 = (pe - (P[P.size() - 3] as Vector2)).normalized()
+	var ctl_p := Vector2(475.0, 499.0)                 # (the Calle de Bienvenida's open stretch)
+	var ctl_dir := Vector2(0.9781, 0.2079)
+	# [what, from, way, frames, speed, the gate it must burst (or none)]
+	var trips := [
+		["back in from the Calle de Bienvenida", pe + te * 9.0, -te, 60, 13.0, go],
+		["back out into the Travesía del Cristo", p0 + t0 * 6.0, -t0, 110, 13.0, gi],
+		["on along the Calle de Bienvenida", pe - te * 7.0, te, 110, 19.0, {}],
+	]
+	for tr: Array in trips:
+		var from: Vector2 = tr[1]
+		var way: Vector2 = tr[2]
+		var gt: Dictionary = tr[5]
+		car.place(ctl_p, atan2(ctl_dir.x, ctl_dir.y))
+		car.set_speed(ctl_dir * float(tr[4]))
+		for i in range(int(tr[3])):
+			await get_tree().physics_frame
+		var alone: float = (car.p - ctl_p).dot(ctl_dir)
+		var hp0: float = car.hp
+		car.place(from, atan2(way.x, way.y))
+		car.set_speed(way * float(tr[4]))
+		var off := 0.0
+		for i in range(int(tr[3])):
+			await get_tree().physics_frame
+			var rel: Vector2 = car.p - from
+			off = maxf(off, absf(rel.x * way.y - rel.y * way.x))
+		var gone: float = (car.p - from).dot(way)
+		_sf_ahead("Bienvenida, " + String(tr[0]), car, way)
+		_check((gt.is_empty() or gt["broken"]) and gone >= alone * 0.8 and off <= 0.9 and float(car.hp) >= hp0 - 0.01,
+			"Bienvenida, %s: the car let go at %.0f km/h gets %.1f m on (alone on an open street %.1f), never more than %.2f m off its line, its bodywork whole" % [String(tr[0]), float(tr[4]) * 3.6, gone, alone, off])
+	car.global_transform = keep_xf
+	car.linear_velocity = Vector3.ZERO
+	# and all back as it was
+	var day0: int = g.day_n
+	var blind = g.get("dev_blind")
+	g.day_n = maxi(int(A.broken_day), day0) + 1
+	g.dev_blind = true
+	A._mend_t = 0.0
+	await _frames(4)
+	g.dev_blind = blind
+	g.day_n = day0
+	g.player.p = keep_me
+	g.player.sync()
+
 func _esqueleto_checks() -> void:
 	var e = g.world.get("esqueleto")
 	if e == null:
@@ -11733,6 +11986,350 @@ func _esqueleto_checks() -> void:
 	var at: float = -1.0 if hit.is_empty() else Vector2(hit.position.x, hit.position.z).distance_to(m)
 	print("  the skeleton's gate: its foot %.3f m off the ground before it; you are stopped %.2f m from the front's line" % [off, at])
 	_check(off < 0.03 and at >= 0.0 and at < 0.05, "the gate is shut, on the ground (%.3f m off), the walled ground floor stops you on the front's line (%.2f m)" % [off, at])
+
+func _esqueletos_toledo_checks() -> void:
+	var a = g.world.get("toledo_15")
+	var b = g.world.get("arroyuelo_55")
+	var cc: Dictionary = preload("res://scripts/casas_calles.gd").HOUSES
+	var handed: bool = str(cc.get("toledo_15", [])) == str(["obra"]) and str(cc.get("arroyuelo_55", [])) == str(["obra"])
+	if a == null or b == null:
+		print("  the two frames of the Calle de Toledo: not built (casas_calles.gd hands both over: %s)" % str(handed))
+		_check(not handed, "the two frames of the Calle de Toledo are built once casas_calles.gd hands their houses over (handed: %s, toledo_15: %s, arroyuelo_55: %s)" % [str(handed), str(a != null), str(b != null)])
+		return
+	_check(a.fits and b.fits and a.from_map and int(b.from_map) == 8, "both frames stand on the map's own plots, off every other house (toledo_15: fits %s, front from the map %s, %.1f m deep; arroyuelo_55: fits %s, %d corners of 8 from the map)" % [str(a.fits), str(a.from_map), float(a.depth), str(b.fits), int(b.from_map)])
+	_check(int(a.pillars) == 18 and int(a.slabs) == 3 and int(a.wells) == 3 and int(a.beams) == 57 and int(a.ribs) > 60 and int(a.panos) == 6 and int(a.air_holes) > 150 and int(a.blind) == 2 and int(a.flights) == 4, "toledo_15: %d pillars of 18, %d slabs of 3 with the stair's well through each (%d), %d beams of 57, %d joists' ribs, %d panels of brick of 6 with %d air holes, %d blind walls of 2, %d flights of stairs of 4" % [int(a.pillars), int(a.slabs), int(a.wells), int(a.beams), int(a.ribs), int(a.panos), int(a.air_holes), int(a.blind), int(a.flights)])
+	_check(int(b.pillars) == 12 and int(b.slabs) == 3 and int(b.beams) == 45 and int(b.ribs) > 20 and int(b.panos) == 8 and int(b.air_holes) > 100 and int(b.blind) == 3 and int(b.irons) == 48, "arroyuelo_55: %d pillars of 12, %d slabs of 3, %d beams of 45, %d joists' ribs, %d panels of brick of 8 with %d air holes, %d blind walls of 3, %d irons sticking up of 48" % [int(b.pillars), int(b.slabs), int(b.beams), int(b.ribs), int(b.panos), int(b.air_holes), int(b.blind), int(b.irons)])
+	# the slabs are level and the street climbs: what is left of the ground floor at the high end, and the back
+	# wall over Oliva 4
+	var low: float = MapData.foot(a.east)
+	var high: float = MapData.foot(a.west)
+	var first: float = float(a.level) + float(a.tops[0]) - 0.3
+	print("  toledo_15: the street climbs %.2f m along its front; under the first slab %.2f m at the store's end, %.2f m at the top end; the back wall %.2f m over the level" % [high - low, first - low, first - high, float(a.back_top)])
+	_check(first - high > 1.0 and first - low < 5.0 and float(a.back_top) > float(a.tops[0]), "its ground floor is still a floor at the top of the street (%.2f m under the slab) and not a tower at the foot (%.2f m); the blind wall of the back covers Oliva 4 (%.2f m)" % [first - high, first - low, float(a.back_top)])
+	# both stop you on the line of their fronts, bay by bay
+	var space: PhysicsDirectSpaceState3D = g.world.get_world_3d().direct_space_state
+	var worst := 0.0
+	var open := 0
+	var bays := 0
+	for st in [a, b]:
+		for e: Array in st.front_spots:
+			var m: Vector2 = e[0]
+			var ov: Vector2 = e[1]
+			var yd: float = MapData.foot(m + ov * 0.6) + 1.1
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(m.x + ov.x * 1.5, yd, m.y + ov.y * 1.5), Vector3(m.x - ov.x * 0.8, yd, m.y - ov.y * 0.8)))
+			bays += 1
+			if hit.is_empty():
+				open += 1
+			else:
+				worst = maxf(worst, Vector2(hit.position.x, hit.position.z).distance_to(m))
+	_check(bays == 9 and open == 0 and worst < 0.08, "their %d bays on the streets (9) are shut to cars and walkers (%d open), on the fronts' lines (at most %.2f m off)" % [bays, open, worst])
+
+## The Paseo de Sancho Álvarez on its real line (cajal_5.gd, sancho_lado.gd): the block over its mouth on Ramón y Cajal,
+## its two sides, and the walk from one street to the other.
+func _sancho_checks() -> void:
+	var blk = g.world.get("cajal_5")
+	var sides: Dictionary = g.world.get("sancho_lados")
+	if blk == null or sides.size() < 2:
+		_check(not OS.get_cmdline_user_args().has("--sancho"), "the Paseo de Sancho Álvarez is handed over in this map (its block: %s, its sides: %d)" % [str(blk != null), sides.size()])
+		return
+	_check(blk.fits and int(blk.from_map) == 4 and int(blk.walls) >= 8 and int(blk.pieces) > 20 and (blk.notch as Array).size() >= 3 and int(blk.bodies) >= 3, "the block of Ramón y Cajal stands on its two pieces of the map (%d of the passage's 4 corners from the map, %d plain walls, %d pieces, light well walled off: %s; %d solid bodies, %d outlines by their triangles)" % [int(blk.from_map), int(blk.walls), int(blk.pieces), str((blk.notch as Array).size() >= 3), int(blk.bodies), int(blk.by_triangles)])
+	# its fronts on the street: the shops below, three floors of brick above
+	var feet_lo := 99.0
+	var feet_hi := -99.0
+	for v in blk.door_feet:
+		feet_lo = minf(feet_lo, float(v))
+		feet_hi = maxf(feet_hi, float(v))
+	var awn_low := 99.0
+	for aw: Array in blk.awnings:
+		for k in range(5):
+			var under: Vector2 = (aw[0] as Vector2).lerp(aw[1], k / 4.0)
+			awn_low = minf(awn_low, float(aw[2]) - MapData.height(under))
+	_check(int(blk.fronts) == 2 and int(blk.windows) == 9 + int(blk.back_windows) and int(blk.terraces) == 6 and int(blk.galleries) == 3 and int(blk.shutters) == 2 and int(blk.pieces) > 600, "its fronts on Ramón y Cajal are built by hand: %d stretches with their shops, %d windows, %d balconies and %d glazed galleries over the mouth on the three floors of brick, the pastry shop's %d shutters (%d pieces)" % [int(blk.fronts), int(blk.windows), int(blk.terraces), int(blk.galleries), int(blk.shutters), int(blk.pieces)])
+	_check((blk.door_feet as Array).size() == 3 and feet_lo > 0.0 and feet_hi < 0.08 and awn_low > 2.2, "its three doors start at their own ground on the sloping street (%.2f to %.2f m over it) and the greengrocer's awning clears your head (%.2f m up at its lowest)" % [feet_lo, feet_hi, awn_low])
+	_check(float(blk.headroom) >= 2.75 and float(blk.sof_back) > 3.05, "its passage keeps %.2f m of headroom at the least while the ground climbs: the ceiling goes from 3.05 m over the street to %.2f m at the back" % [float(blk.headroom), float(blk.sof_back)])
+	_check(int(blk.back_windows) == 6 and int(blk.roof_faces) >= 12, "its back on the Paseo has %d windows over the passage's way out, and its roof is of tile: %d slopes rising %.1f m from the top of its outer walls to one point" % [int(blk.back_windows), int(blk.roof_faces), float(blk.ROOF_RISE)])
+	for id: String in ["sancho_n", "sancho_s"]:
+		var sd = sides[id]
+		var lo := 99.0
+		var hi := -99.0
+		for m: Array in sd.modules:
+			lo = minf(lo, float(m[2]))
+			hi = maxf(hi, float(m[2]))
+		var climb := 0.0
+		for m: Array in sd.modules:
+			climb = maxf(climb, float(m[4]))
+		var f_lo := 99.0
+		var f_hi := -99.0
+		for f: float in sd.door_feet:
+			f_lo = minf(f_lo, f)
+			f_hi = maxf(f_hi, f)
+		_check(sd.fits and int(sd.parts) >= 4 and (sd.modules as Array).size() >= 4 and int(sd.bodies) >= 4 and climb < 0.5, "%s stands on its house of the map: %.1f m of front in %d stretches that step %.2f m with the lane, none with more than %.2f m of climb along it (%d bodies, %d solids, %d by triangles)" % [id, float(sd.long), (sd.modules as Array).size(), hi - lo, climb, int(sd.parts), int(sd.bodies), int(sd.by_triangles)])
+		_check(int(sd.doors) >= 3 and int(sd.windows) >= 12 and int(sd.balconies) >= 3 and (int(sd.shop_fronts) >= 4 if id == "sancho_s" else int(sd.grilles) >= 4) and f_lo > 0.0 and f_hi < 0.08, "%s has its front built by hand: %d doors that start at their own ground (%.2f to %.2f m over it), %d shop fronts, %d grilled windows, and above them %d windows with %d balconies of iron" % [id, int(sd.doors), f_lo, f_hi, int(sd.shop_fronts), int(sd.grilles), int(sd.windows), int(sd.balconies)])
+	# on foot from Ramón y Cajal to the Calle Real
+	var was_at: Vector2 = g.player.p
+	var north_at := func(x: float) -> float: return 44.14 + 0.1131 * (x + 154.05)
+	var legs: Array = [blk.through, Vector2(-120.0, float(north_at.call(-120.0)) + 3.05), Vector2(-104.0, float(north_at.call(-104.0)) + 3.05)]
+	var rp = g.world.get("real_paso")
+	if rp != null:
+		legs.append_array([rp.through, rp.mouth])
+	else:
+		legs.append(Vector2(-88.0, 54.0))
+	g.player.p = blk.mouth
+	g.player.sync()
+	await _frames(3)
+	var worst := 0.0
+	var gone := 0.0
+	var from: Vector2 = blk.mouth
+	for leg: Vector2 in legs:
+		var left: float = await _walk_at(leg, from.distance_to(leg) / 2.0 + 3.0)
+		worst = maxf(worst, left)
+		gone += from.distance_to(leg)
+		from = leg
+	_check(worst < 0.5, "you walk the Paseo from Ramón y Cajal to the Calle Real, %.0f m in %d legs (%.2f m left at worst)" % [gone, legs.size(), worst])
+	# under the block: its walls stop you, and the camera behind you comes in under the ceiling
+	var mid: Vector2 = (blk.mouth as Vector2).lerp(blk.through as Vector2, 0.5)
+	var along: Vector2 = ((blk.through as Vector2) - (blk.mouth as Vector2)).normalized()
+	var side_way := Vector2(-along.y, along.x)
+	var stops := 99.0
+	for way: Vector2 in [side_way, -side_way]:
+		g.player.p = mid
+		g.player.sync()
+		await _frames(3)
+		var short: float = await _walk_at(mid + way * 9.0, 4.0)
+		stops = minf(stops, short)
+	g.player.p = mid
+	g.player.sync()
+	await _frames(3)
+	var room: float = float(blk.level) + lerpf(3.05, float(blk.sof_back), 0.5) - MapData.height(mid)
+	var cam_flat: float = 7.5 * cos(0.62)
+	var cam_high: float = 1.6 + 7.5 * sin(0.62)
+	var cam_top := 0.0
+	for way: Vector2 in [along, -along]:
+		var clear: float = g._clear_to(mid, atan2(-way.x, -way.y), cam_flat, cam_high)
+		cam_top = maxf(cam_top, 1.6 + (cam_high - 1.6) * clear)
+	_check(stops > 1.5 and cam_top < room - 0.05, "under the block its walls stop you (%.2f m short of going through them at the least) and the camera behind you comes in under the ceiling (%.2f m over your feet at most; the ceiling is %.2f m up there)" % [stops, cam_top, room])
+	# its floor, and the garage's ramp under the block
+	var fl = g.world.get("sancho_suelo")
+	_check(fl != null and float(fl.area) > 380.0 and float(fl.area) < 470.0 and int(fl.ramp_parts) == 4 and int(blk.rails) == 3, "the Paseo is tiled from one street to the other (%.0f m2 of red and cream squares) and the garage's ramp darkens between its railings (%d strips, %d stretches of railing)" % [float(fl.area) if fl != null else 0.0, int(fl.ramp_parts) if fl != null else 0, int(blk.rails)])
+	# the two lines the neighbours walk under the block (game.gd _walker_plan: 0.9 m either side of the Paseo's line, from
+	# node to node, MapData.walk_line), clear of wall and railing; and the narrow walk along the south wall
+	var lanes := 0.0
+	var steps := 0
+	var chain: Array = [MapData.nearest_node(Vector2(-137.0, 49.1)), MapData.nearest_node(Vector2(-142.0, 46.8)), MapData.nearest_node(Vector2(-158.5, 44.9))]
+	for side: float in [0.9, -0.9]:
+		var line: Array = []
+		for i in range(2):
+			var from_n: Vector2 = MapData.nodes[int(chain[i])]
+			var to_n: Vector2 = MapData.nodes[int(chain[i + 1])]
+			line.append_array(MapData.walk_line(from_n, to_n, side, minf(4.6, from_n.distance_to(to_n) * 0.3)))
+		g.player.p = line[0]
+		g.player.sync()
+		await _frames(3)
+		for i in range(1, line.size()):
+			lanes = maxf(lanes, await _walk_at(line[i], (line[i - 1] as Vector2).distance_to(line[i]) / 2.0 + 3.0))
+			steps += 1
+	var strip: float = (float(blk.RAMPA) + float(blk.paso_w)) / 2.0
+	g.player.p = blk.paso_at(-1.0, strip)
+	g.player.sync()
+	await _frames(3)
+	var south_walk: float = await _walk_at(blk.paso_at(9.5, strip), 9.0)
+	# the ramp: its railings stop you from the walk, and there is no going down it from the street
+	g.player.p = blk.paso_at(4.0, 1.6)
+	g.player.sync()
+	await _frames(3)
+	var over_rail: float = await _walk_at(blk.paso_at(4.0, 3.9), 3.0)
+	g.player.p = blk.paso_at(-1.0, 3.9)
+	g.player.sync()
+	await _frames(3)
+	var down: float = await _walk_at(blk.paso_at(5.0, 3.9), 4.0)
+	_check(lanes < 0.4 and steps >= 6 and south_walk < 0.4 and over_rail > 1.0 and down > 2.5, "the neighbours' two lines along the north walk are clear (%d stretches, %.2f m left at worst) and so is the walk along the south wall (%.2f m left); the ramp's railing stops you (%.2f m short of its middle) and nobody walks down it (%.2f m short)" % [steps, lanes, south_walk, over_rail, down])
+	# the benches: clear of the lane's middle (the walks of the unique neighbours) and of the two lines the others walk along its fronts
+	var bn_off := 0.0
+	var bn_clear := 99.0
+	for part: Array in fl.bench_parts:
+		var bn_road: Dictionary = MapData.nearest_road(part[0], true)
+		var bn_seg = bn_road["seg"]
+		var bn_u: Vector2 = bn_road["u"]
+		var bn_room: float = minf(float(MapData.clr[bn_seg.na]), float(MapData.clr[bn_seg.nb]))
+		bn_off = clampf(MapData.fitted_hw(bn_seg) + 0.9, 0.9, maxf(0.9, bn_room - 0.55))
+		var across: float = ((part[0] as Vector2) - (bn_road["p"] as Vector2)).dot(Vector2(-bn_u.y, bn_u.x))
+		for line_at: float in [0.0, bn_off, -bn_off]:
+			bn_clear = minf(bn_clear, absf(across - line_at) - 0.38 - float(part[1]))
+	_check((fl.benches as Array).size() == 3 and bn_clear > 0.15, "the Paseo has its %d benches of stone, each with its planter, clear of where people walk: %.2f m left at the least between them and somebody on the lane's middle or on the lines %.2f m either side of it" % [(fl.benches as Array).size(), bn_clear, bn_off])
+	# what it draws (Optimización: about 300 surfaces for a place): the block, each side and the floor, counted apart
+	var sn_most := 0
+	var sn_all := 0
+	var sn_said: Array = []
+	var sn_roots: Array = [["block", blk], ["floor", fl]]
+	for sn_key in sides:
+		sn_roots.append([String(sn_key), sides[sn_key]])
+	for sn_row: Array in sn_roots:
+		var sn_surf := 0
+		var sn_lab := 0
+		for mi in (sn_row[1] as Node).find_children("*", "MeshInstance3D", true, false):
+			if (mi as MeshInstance3D).mesh != null:
+				sn_surf += (mi as MeshInstance3D).mesh.get_surface_count()
+		sn_lab = (sn_row[1] as Node).find_children("*", "Label3D", true, false).size()
+		sn_most = maxi(sn_most, sn_surf + sn_lab)
+		sn_all += sn_surf + sn_lab
+		sn_said.append("%s %d + %d labels" % [sn_row[0], sn_surf, sn_lab])
+	_check(sn_most <= 300 and sn_all <= 450, "the Paseo stays within a place's draws: %d surfaces and labels in all, %d in its largest piece of 300 (%s)" % [sn_all, sn_most, ", ".join(sn_said)])
+	g.player.p = was_at
+	g.player.sync()
+
+## The inside of the parish church (iglesia_dentro.gd), a set in the fields for Eventos's Sunday mass: its shell built
+## (columns, vaults, apse), its floor known to the map, eight lights without shadows, its walls and columns stop you,
+## the spots the mass reads inside it and clear of the columns, and what it draws.
+func _iglesiadentro_checks() -> void:
+	var ig = g.world.get("iglesia_dentro")
+	if ig == null:
+		_check(not OS.get_cmdline_user_args().has("--iglesiadentro"), "the church's inside is built in this map")
+		return
+	var deep: float = float(ig.NAVE) + 0.6 + float(ig.APSE_R)
+	var decked := false
+	for dk: Dictionary in MapData.decks:
+		if absf(float(dk["top"]) - float(ig.level)) < 0.001 and (dk["o"] as Vector2).distance_to(ig.town_at(0.0, deep / 2.0)) < 1.0:
+			decked = true
+	_check(int(ig.columns) == 6 and int(ig.responds) == 4 and int(ig.corbels) == 6 and int(ig.vaults) == 12 and int(ig.arches) == 17 and int(ig.ribs) == 24 and int(ig.windows) == 5 and decked and float(ig.crown) > 13.0,
+		"the church's inside stands in the fields: three naves in four bays on %d columns and %d half columns, %d corbels on the side walls, %d vaults with %d ribs and %d arches between them, crowns at %.1f m, %d windows of coloured glass; the map knows its floor: %s" % [ig.columns, ig.responds, ig.corbels, ig.vaults, ig.ribs, ig.arches, ig.crown, ig.windows, str(decked)])
+	var lights := 0
+	var shadows := 0
+	var off_layer := 0
+	for lt in ig.find_children("*", "Light3D", true, false):
+		lights += 1
+		if (lt as Light3D).shadow_enabled:
+			shadows += 1
+		if (lt as Light3D).light_cull_mask != 1 << 10:
+			off_layer += 1
+	var out_layer := 0
+	var far_drawn := 0
+	for mi in ig.find_children("*", "GeometryInstance3D", true, false):
+		if (mi as VisualInstance3D).layers != 1 << 10:
+			out_layer += 1
+		if (mi as GeometryInstance3D).visibility_range_end <= 0.0 or (mi as GeometryInstance3D).visibility_range_end > 120.0:
+			far_drawn += 1
+	_check(lights == int(ig.lamps) and lights <= 8 and shadows == 0 and off_layer == 0 and out_layer == 0 and far_drawn == 0 and int(ig.sconces) == 18,
+		"it is lit by %d lights (a phone takes eight to a mesh), none with shadows (%d), all of them and every piece on the indoor layer (%d, %d off it); nothing of it is drawn from the town (%d pieces without a range); %d brackets of three lights on columns and walls" % [lights, shadows, off_layer, out_layer, far_drawn, ig.sconces])
+	# the spots Eventos reads: the pews in their four blocks, clear of the columns' plinths and of the walls; yours on the aisle
+	var blocks := {}
+	var tight := 99.0
+	var seats_n := 0
+	var outside := 0
+	for pw: Dictionary in ig.pews:
+		blocks[pw["block"]] = int(blocks.get(pw["block"], 0)) + 1
+		seats_n += int(pw["n"])
+		var c: Vector2 = (pw["c"] as Vector2) - (ig.INSIDE as Vector2)
+		var half: float = pw["half"]
+		if absf(c.x) + half > float(ig.HW) - 1.0 or c.y < 4.0 or c.y > 30.5 or absf(float(pw["h"])) > 0.001 or int(pw["n"]) < 3:
+			outside += 1
+		for k in range(1, int(ig.BAYS)):
+			for sx: float in [-1.0, 1.0]:
+				var gx: float = maxf(absf(c.x - sx * float(ig.COLS_X)) - half - 1.125, 0.0)
+				var gz: float = maxf(absf(c.y - k * float(ig.BAY)) - 0.3 - 1.125, 0.0)
+				tight = minf(tight, maxf(gx, gz))
+		if absf(c.x) - half < 0.85:              # (the centre aisle, 1.7 m at the least)
+			outside += 1
+	var mine: Dictionary = ig.pews[int(ig.player_pew)] if int(ig.player_pew) >= 0 else {}
+	var my_off: Vector2 = (ig.player_place as Vector2) - (mine.get("c", Vector2.ZERO) as Vector2)
+	var first: Vector2 = ig.pew_place(0, 0)
+	var last_k: int = int(ig.pews[0]["n"]) - 1
+	var far_k: Vector2 = ig.pew_place(0, last_k)
+	_check(blocks.size() == 4 and (ig.pews as Array).size() >= 60 and outside == 0 and tight > 0.05 and String(mine.get("block", "")) == "centro_izq" and absf(my_off.y) < 0.01 and absf(my_off.x) < float(mine.get("half", 0.0))
+			and absf(far_k.x - first.x) > 0.5 * last_k and absf(far_k.x - (ig.pews[0]["c"] as Vector2).x) < float(ig.pews[0]["half"]),
+		"the mass's pews: %d in %d blocks, room for %d; all of them inside the walls, off the centre aisle and facing the altar (%d wrong), %.2f m clear of the columns' plinths at the least; yours is in the block %s, row %d, by the aisle" % [(ig.pews as Array).size(), blocks.size(), seats_n, outside, tight, String(mine.get("block", "?")), int(mine.get("row", -1))])
+	var in_set := 0
+	var named: Array = [ig.in_door, ig.in_spawn, ig.altar_spot, ig.ambo_spot, ig.aisle[0], ig.aisle[1], ig.font_spot, ig.organ_spot] + (ig.back_spots as Array)
+	for q: Vector2 in named:
+		var r: Vector2 = q - (ig.INSIDE as Vector2)
+		if absf(r.x) < float(ig.HW) - 0.5 and r.y > 0.3 and r.y < deep - 0.8:
+			in_set += 1
+	var shots_ok := 0
+	for key: String in ["fondo", "ambon", "altar"]:
+		var sh: Array = ig.shots.get(key, [])
+		if sh.size() == 3 and (sh[0] as Vector3).y > float(ig.level) + 1.0 and (sh[0] as Vector3).y < float(ig.level) + 6.0 and absf((sh[0] as Vector3).x - (ig.INSIDE as Vector2).x) < float(ig.HW) - 0.5:
+			shots_ok += 1
+	var door_ok: bool = g.world.church == null or ((ig.door_out as Vector2).distance_to(g.world.church.spot(0.0, -11.2)) < 1.0 and (ig.out_spawn as Vector2).distance_to(ig.door_out) > 1.0)
+	_check(in_set == named.size() and shots_ok == 3 and door_ok and absf(float(ig.altar_h) - PI) < 0.001 and absf(float(ig.ambo_h) - PI) < 0.001,
+		"its named spots are inside it (%d of %d: door, altar, ambo, aisle, font, standing room), the three shots for the scenes too (%d of 3), and the way out is before the stone doorway of the west front (%s)" % [in_set, named.size(), shots_ok, str(door_ok)])
+	# the furniture: a pew built for each of the list and each a seat facing the altar; the chancel three steps up
+	var ig_seat: Dictionary = preload("res://scripts/asientos.gd").near(ig.player_place, g)
+	var faces: bool = not ig_seat.is_empty() and absf(float(ig_seat["h"])) < 0.01 and (ig_seat["p"] as Vector2).distance_to(ig.player_place) < 0.12 and absf(float(ig_seat["y"]) - float(ig.level) - 0.45) < 0.01
+	var up_alt: float = MapData.foot(ig.altar_spot) - float(ig.level)
+	var up_ambo: float = MapData.foot(ig.ambo_spot) - float(ig.level)
+	var low: float = MapData.foot(ig.aisle[1]) - float(ig.level)
+	var mid_step: float = MapData.foot(ig.town_at(0.0, float(ig.STEP_Z) + 0.4)) - float(ig.level)
+	_check(int(ig.pew_count) == (ig.pews as Array).size() and faces and absf(up_alt - float(ig.PLAT)) < 0.01 and absf(up_ambo - float(ig.PLAT)) < 0.01 and absf(low) < 0.01 and mid_step > 0.1 and mid_step < float(ig.PLAT) - 0.1
+			and int(ig.retables) == 3 and int(ig.lobbies) == 3 and int(ig.stations) == 14 and int(ig.chairs) == 6 and int(ig.niches) >= 12,
+		"its furniture: %d pews of pine, yours a seat that faces the altar (%s); the chancel %.2f m up by its steps (%.2f half way, the aisle's end at %.2f), the altar's and the ambo's spots on it; %d gilt retables with %d empty niches, %d draught lobbies, %d Stations of the Cross, %d red chairs" % [ig.pew_count, str(faces), up_alt, mid_step, low, ig.retables, ig.niches, ig.lobbies, ig.stations, ig.chairs])
+	# walking in it: up the centre aisle from the door to the altar's steps; the west wall, a column and the apse stop you
+	var was_at: Vector2 = g.player.p
+	g.player.p = ig.in_spawn
+	g.player.sync()
+	await _frames(4)
+	var up_aisle: float = await _walk_at(ig.aisle[1], 8.0)
+	g.player.p = ig.in_spawn
+	g.player.sync()
+	await _frames(3)
+	var west: float = await _walk_at(ig.town_at(0.0, -5.0), 3.0)
+	g.player.p = ig.town_at(-1.5, float(ig.BAY))
+	g.player.sync()
+	await _frames(3)
+	var col: float = await _walk_at(ig.town_at(-8.0, float(ig.BAY)), 3.0)
+	g.player.p = ig.town_at(0.0, 36.0)
+	g.player.sync()
+	await _frames(3)
+	var apse: float = await _walk_at(ig.town_at(0.0, deep + 5.0), 4.0)
+	g.player.p = ig.town_at(9.0, 20.0)
+	g.player.sync()
+	await _frames(3)
+	var north: float = await _walk_at(ig.town_at(17.0, 20.0), 3.0)
+	_check(up_aisle < 0.4 and west > 3.5 and col > 2.5 and apse > 3.5 and north > 3.5,
+		"you walk up the centre aisle to the altar's steps (%.2f m left); the west wall, a column, the apse and the north wall stop you (%.1f, %.1f, %.1f and %.1f m short of the other side)" % [up_aisle, west, col, apse, north])
+	# the furniture against the ways and the spots: up the steps and round the altar; out of your pew to the door; no spot inside a piece
+	g.player.p = ig.aisle[1]
+	g.player.sync()
+	await _frames(3)
+	var up_side: float = await _walk_at(ig.town_at(2.2, 33.2), 4.0)
+	var up_back: float = await _walk_at(ig.town_at(2.2, 35.75), 4.0)
+	var up_altar: float = await _walk_at(ig.altar_spot, 4.0)
+	await _frames(2)
+	var on_top: float = g.player.global_position.y - float(ig.level)
+	var sede_up: float = MapData.foot(ig.sede_spot) - float(ig.level)
+	g.player.p = (ig.player_place as Vector2) + Vector2(0.0, 0.6)
+	g.player.sync()
+	await _frames(3)
+	g.sit_down(ig_seat)
+	await _frames(3)
+	var sat_ig: bool = not g.sitting.is_empty()
+	g.stand_up()
+	await _frames(3)
+	var row_at: Vector2 = g.player.p
+	var out_row: float = await _walk_at(Vector2((ig.aisle[0] as Vector2).x, row_at.y), 4.0)
+	var out_door: float = await _walk_at(ig.in_spawn, 8.0)
+	var space_ig: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+	var probe_ig := PhysicsShapeQueryParameters3D.new()
+	var ball_ig := SphereShape3D.new()
+	ball_ig.radius = 0.25
+	probe_ig.shape = ball_ig
+	probe_ig.collision_mask = 1
+	var buried_ig := 0
+	var stood: Array = [ig.in_door, ig.in_spawn, ig.altar_spot, ig.ambo_spot, ig.sede_spot, ig.aisle[0], ig.aisle[1], ig.font_spot, row_at] + (ig.back_spots as Array)
+	for st: Vector2 in stood:
+		probe_ig.transform = Transform3D(Basis.IDENTITY, Vector3(st.x, MapData.foot(st) + 0.7, st.y))
+		for hit: Dictionary in space_ig.intersect_shape(probe_ig, 4):
+			if hit["collider"] == ig.body:
+				buried_ig += 1
+				break
+	_check(up_side < 0.4 and up_back < 0.4 and up_altar < 0.4 and absf(on_top - float(ig.PLAT)) < 0.08 and absf(sede_up - float(ig.PLAT)) < 0.01 and sat_ig and out_row < 0.4 and out_door < 0.4 and buried_ig == 0,
+		"you go up the three steps and round the altar to stand behind it (%.2f, %.2f and %.2f m left, %.2f m up; the priest's chair at %.2f); you sit in your pew (%s), get up and walk out along the row and down the aisle to the door (%.2f and %.2f m left); %d of the %d standing spots are inside a piece of furniture" % [up_side, up_back, up_altar, on_top, sede_up, str(sat_ig), out_row, out_door, buried_ig, stood.size()])
+	var surf := 0
+	var labels: int = ig.find_children("*", "Label3D", true, false).size()
+	for mi in ig.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).mesh != null:
+			surf += (mi as MeshInstance3D).mesh.get_surface_count()
+	_check(surf + labels <= 300, "the church's inside stays within a place's draws: %d surfaces and %d labels of 300" % [surf, labels])
+	g.player.p = was_at
+	g.player.sync()
 
 func _tinfc7_checks() -> void:
 	var a = g.world.get("tinf_c7")
@@ -16778,6 +17375,10 @@ func _autopilot_checks() -> void:
 	# with nowhere to go it just drives; a touch of the wheel and it is yours again
 	g.target = null
 	car.place(run.a + ru * 8.0 + Vector2(-ru.y, ru.x) * 1.0, atan2(ru.x, ru.y))
+	for q in g.npcs.duplicate():                 # (a neighbour stood idling in the road ahead holds it longer than these 4 s: the full self-test, 14 Dec 2026. As _barge_run does)
+		if String(q.id) == "" and (q.p as Vector2).distance_to(car.p) < 60.0:
+			g.npcs.erase(q)
+			q.queue_free()
 	await _frames(10)
 	g._toggle_autopilot()
 	var from: Vector2 = car.p
@@ -18044,10 +18645,15 @@ func _comida_checks(pictures := false) -> void:
 	Input.action_release("forward")
 	# fifty seconds of it and the lights go out
 	_check(F.faint != null and F.faint["t"] > 10.0 and F.faint["t"] < F.FAINT_FOR, "(it has lasted %.0f s so far)" % F.faint["t"])
+	await _hush_phone("the faint")
 	F.faint["t"] = F.FAINT_FOR - 1.0
 	await _frames(40)
 	_check(F.blackout and F.faint != null, "at fifty seconds the screen goes black")
-	await _frames(120)
+	for k in range(360):                         # (the fade out and back is 2.2 s: wait for it, not a fixed count. The full self-test, 14 Dec 2026)
+		if F.faint == null and not F.blackout:
+			break
+		await _frames(1)
+	await _frames(10)
 	var centre = g.world.get("salud")
 	_check(F.faint == null and not F.blackout and not F._rect.visible and g.player.p.distance_to(g.faint_spot()) < 1.0 and F.width() == 2 and g.in_car == null
 		and centre != null and g.faint_spot() == centre.door and g.faint_spot().distance_to(g.home_spot) > 30.0 and MapData.room_at(g.player.p) > 0.3,
@@ -18794,8 +19400,11 @@ func _mirada_checks(pictures := false) -> void:
 	await _skip_dialog()
 	g.dlg = null
 	g.hud.dlg_slot.visible = false
-	await _frames(60)
-	_check(w.p.distance_to(at_talk) > 0.5, "and walk on when you have finished")
+	for k in range(240):                         # (up to 4 s: a second was too tight in the full self-test, 14 Dec 2026)
+		if w.p.distance_to(at_talk) > 0.5:
+			break
+		await _frames(1)
+	_check(w.p.distance_to(at_talk) > 0.5, "and walk on when you have finished%s" % ("" if w.p.distance_to(at_talk) > 0.5 else " -- voice %s, state %s, moved %.2f m" % [w.voice, w.state, w.p.distance_to(at_talk)]))
 	# somebody with a place to keep: body and head both, as before (Eusebio at his kiosk: Tía Paca goes her rounds now, rondas.gd)
 	var paca = g.named["eusebio"]
 	g.player.p = paca.p + Vector2(sin(paca.h + 2.0), cos(paca.h + 2.0)) * 3.0
@@ -24596,6 +25205,7 @@ func _palabros_checks() -> void:
 		"ná": "(?<!\\pL)na(?![\\pL'’])",
 		"sentío": "(?<!\\pL)sentido(?!\\pL)",
 		"m'a/m'an": "(?<!\\pL)me han?(?!\\pL)",     # («M'an dicho que eres rápido»: the user, 28 Nov 2026)
+		"míala": "(?<!\\pL)míra(l[aoe]s?|me|te|nos|se)(?!\\pL)",     # («Y míala ahora», and míame, míate, míalo: the user, 13 Dec 2026)
 		"sus": "(?<!\\pL)os(?!\\pL)"}     # («Sus creéis que sois mu listos», for all but the children: the user, 8 Dec 2026)
 	for r in reglas:
 		reglas[r] = RegEx.create_from_string(reglas[r])
@@ -24816,6 +25426,101 @@ func _portugues_checks() -> void:
 	_check(Loc.t("menu_new") == Loc.TX["menu_new"]["es"], "back in Spanish, the Spanish")
 	Loc.lang = was
 
+## The Brazilian version (the user, 13 Dec 2026, after guion/caipira_muestra.md: «Si, adelante»): loc_br.gd, the same checks
+## as the Portuguese (guion/brasileiro_style.md), and what it has not falls back to the Portuguese of Portugal.
+func _brasileiro_checks() -> void:
+	var was: String = Loc.lang
+	Loc.lang = "br"
+	_check(Loc.LANGS.has("br") and Loc.t("s_lang_br").begins_with("Português do Brasil"), "Brazilian Portuguese is one of the languages, and says so")
+	var pt: Dictionary = Loc.BR_SRC.BR
+	var fmt := RegEx.create_from_string("%(?:\\.\\d+)?[sdf%]")
+	var pair := RegEx.create_from_string("\\{[^{}|]*\\|[^{}|]*\\}")
+	var bad := PackedStringArray()
+	var shape := func(a, b, c, me: Callable) -> bool:
+		if typeof(a) != typeof(b):
+			return false
+		if a is Array:
+			if a.size() != b.size():
+				return false
+			for i in range(a.size()):
+				if not me.call(a[i], b[i], c[i] if c is Array and c.size() == a.size() else null, me):
+					return false
+			return true
+		var fa: Array = fmt.search_all(String(a)).map(func(m): return m.get_string())
+		var fb: Array = fmt.search_all(String(b)).map(func(m): return m.get_string())
+		if fa != fb:
+			return false
+		return not (c is String) or pair.search_all(String(a)).size() == pair.search_all(String(c)).size()
+	for k in pt:
+		var e = Loc.TX.get(k)
+		if e == null or not (e is Dictionary) or not e.has("en"):
+			bad.append("%s (not in loc.gd)" % k)
+		elif not shape.call(pt[k], e["en"], e.get("es"), shape):
+			bad.append("%s (shape, %%-formats or gender pairs)" % k)
+	_check(bad.is_empty() and pt.size() > 0, "every Brazilian text has the English's shape, its %%-formats in the same order and the Spanish's gender pairs (%s)" % (", ".join(bad) if not bad.is_empty() else "%d keys" % pt.size()))
+	var raw := PackedStringArray()
+	for k in Loc.TX:
+		var e = Loc.TX[k]
+		if e is Dictionary and e.has("en"):
+			var v = Loc.t(String(k))
+			if v == null or (v is String and v == String(k) and String(e["en"]) != String(k)):
+				raw.append(String(k))
+	var fallback_ok := true
+	var PTD: Dictionary = Loc.PT_SRC.PT
+	for k in Loc.TX:
+		if not pt.has(k) and PTD.get(k) is String and Loc.TX[k] is Dictionary and not String(PTD[k]).contains("{") and not String(PTD[k]).contains("<"):
+			fallback_ok = Loc.t(String(k)) == PTD[k]
+			break
+	_check(raw.is_empty() and fallback_ok and Loc.t("menu_new") == pt.get("menu_new", ""),
+		"in Brazilian no text comes out as its key, and a key with no Brazilian yet shows the Portuguese of Portugal (%s)" % (", ".join(raw) if not raw.is_empty() else "fallback ok: %s" % fallback_ok))
+	var r := Loc.rich("A Josefa levou o azeite pro quiosque da Plaza del Ayuntamiento, e o prefeito nem viu os Smurfs nem os Tricórnios.")
+	_check(r.contains("[color=#c0392b]Josefa[/color]") and r.contains("#1f6fc8]quiosque") and r.contains("#3fd25a]azeite")
+		and r.contains("[color=#c0392b]prefeito[/color]") and r.contains("[color=#2f6bff]os Smurfs[/color]") and r.contains("[color=#2f8f55]os Tricórnios[/color]"),
+		"in Brazilian, names go red, places blue, mission objects green and the police in their colours: %s" % r.left(220))
+	var wk := Loc.rich("Na terça-feira vou na feira.")
+	_check(wk.count("#1f6fc8") == 1 and wk.contains("terça-feira vou"), "in Brazilian the weekdays («terça-feira») are not the market («feira»): %s" % wk)
+	_check(Loc.comma() and Loc.base() == "en", "in Brazilian, numbers take the decimal comma, and key names and lists with no Brazilian take the English")
+	var C = g.comunidad                          # the Agenda's places and family lines have their own Portuguese and Japanese
+	var short := PackedStringArray()
+	for row in C.PLACES + C.PLACES_GAME:
+		if row.size() < 5 or String(row[3]) == "" or String(row[4]) == "":
+			short.append(String(row[0]))
+	for row in C.KIN:
+		for i in range(2, row.size()):
+			if row[i].size() < 4:
+				short.append("%s/%s" % [row[0], row[1]])
+	var church: Array = (C.PLACES + C.PLACES_GAME).filter(func(r): return r[0] == "church")[0]
+	var pt_church: String = C.place_name(church)       # (Brazil has the Portuguese column)
+	Loc.lang = "ja"
+	var ja_church: String = C.place_name(church)
+	Loc.lang = "br"
+	_check(short.is_empty() and pt_church == "Igreja paroquial" and ja_church == "教区教会",
+		"the Agenda's places and family lines come in Portuguese in Brazil too (%s · %s · %s)" % [pt_church, ja_church, ", ".join(short)])
+	if shots:
+		g.menu.open("main")
+		await _frames(30)
+		await _shot("br_titulo")
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		g.hud.set_objective(Loc.t("day_tag") % 1, Loc.t("obj_kiosk"))
+		g.say(Loc.t("n_paca"), Loc.speaker(Loc.t("carta_bien_paca"), true)[1], "old_f")
+		g.hud.dlg_text.visible_characters = -1
+		await _frames(30)
+		await _shot("br_dialogo")
+		g.dlg = null
+		g.hud.dlg_slot.visible = false
+		Settings.data["lang"] = "br"                   # (as if chosen in the menu, so its row says Português do Brasil)
+		g._open_settings("pause")
+		g.menu.open("gameplay")
+		await _frames(30)
+		await _shot("br_ajustes")
+		g.menu.close()
+	Settings.data["lang"] = was
+	Loc.lang = "es"
+	_check(Loc.t("menu_new") == Loc.TX["menu_new"]["es"], "back in Spanish, the Spanish")
+	Loc.lang = was
+
 ## The Italian version (the user, 6 Dec 2026: «Ciociaro suena perfecto para nuestro proyecto»): loc_it.gd, the same
 ## checks as the Portuguese (guion/italian_style.md), and the Agenda's Italian column.
 func _italiano_checks() -> void:
@@ -24923,7 +25628,7 @@ const HABLA_FINA := ["alcalde", "alcalde_", "inaug_alcalde_", "inaug_queda_", "c
 	"food_sold_henry", "aj_q_no", "chino_", "firma_si_chino", "firma_no_chino", "vasile", "vasile_", "firma_si_vasile", "firma_no_vasile", "edut", "edut_hola", "edut_corrillo", "edut_mercao", "firma_si_edut", "firma_no_edut", "vecino_gracias_vasile", "vecino_taxi_vasile", "vecino_gracias_edut", "vecino_taxi_edut", "edut_recao", "edut_recao_ok", "edut_recao_mal", "bus_q_taquillera", "bus_sin_taquillera", "taquillera_nada", "taquillera_mercao", "firma_si_taquillera", "firma_no_taquillera",
 	"mercao_grito_gafas", "mercao_habla_gafas", "mercao_grito_bisuteria", "mercao_habla_bisuteria", "mercao_grito_telas", "mercao_habla_telas", "mercao_grito_alfombras", "mercao_habla_alfombras", "mercao_grito_especias", "mercao_habla_especias", "mercao_grito_bolsos", "mercao_habla_bolsos", "mercao_montando_moro", "mercao_recogiendo_moro", "mercao_sin_vizum_moro", "mercao_pobre_moro", "recao_q_moro", "mercao_vendido_moro", "mercao_adios_moro", "mercao_hasta_moro", "mercao_q_armario_moro", "mercao_q_vender_moro",      # (El Mercao's Moroccan sellers, in their own Spanish: «siñiora», «todo barato»)
 	"inv_n_galletas_perro", "vet_tag_buy", "p_buy_galletas", "t_galletas_buy", "reg_herencia",
-	"lz_", "venta_q_chino", "venta_nada", "fiambre_radio_about"]      # (the LADRILLAZO's screen, the chino's own Spanish, a menu's «Nada, gracias», the hearse radio's card)      # (reg_herencia: the user's title, «Hacienda somos todos», the tax office's own slogan)
+	"lz_", "venta_q_chino", "venta_nada", "fiambre_radio_about", "t_fondo_new"]      # (the LADRILLAZO's screen, the chino's own Spanish, a menu's «Nada, gracias», the hearse radio's card)      # (reg_herencia: the user's title, «Hacienda somos todos», the tax office's own slogan)
 
 
 ## Who speaks as the old do («entoavía»): the old ones' pools and the named old neighbours (their voice is old_m/old_f
@@ -26225,6 +26930,66 @@ func _sopiss_gente_checks() -> void:
 	var answer: bool = M.talk(M.seller)
 	_check(answer and M.seller._label.text in Loc.t("sopiss_cristal") and (other == null or not M.talk(other)),
 		"Sopiss: talk to her through the glass and she answers from inside; anybody else is not hers")
+	# a car coming hard at the front (the fifth shortcut goes through the office, atajo_sopiss.gd; the user, 13 Dec 2026:
+	# «la gente dentro se aparta de un grito»): a shout, out of the lane, back to their places when the front holds;
+	# broken, nobody in the lane; and the town talks of that glass front
+	var rumours := 0
+	for d in (Loc.TX["generic"]["es"] as Array):
+		if str(d).contains("Sopiss"):
+			rumours += 1
+	_check(rumours >= 3 and (Loc.TX["generic"]["en"] as Array).size() == (Loc.TX["generic"]["es"] as Array).size()
+		and (Loc.TX["sopiss_grito"]["es"] as Array).size() == (Loc.TX["sopiss_grito"]["en"] as Array).size(),
+		"Sopiss: the neighbours talk of its glass front at the foot of the Santa Ana (%d of their talks), and the people inside have shouts" % rumours)
+	if real != null and real.has_signal("crash_coming") and real.get("room") is PackedVector2Array:
+		var in_p = null                             # a spot of the office in the lane
+		var rm: PackedVector2Array = real.room
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for q in rm:
+			lo = lo.min(q)
+			hi = hi.max(q)
+		for ix in range(24):
+			for iz in range(24):
+				var q := lo + (hi - lo) * Vector2((ix + 0.5) / 24.0, (iz + 0.5) / 24.0)
+				if in_p == null and Geometry2D.is_point_in_polygon(q, rm) and M.in_lane(q):
+					var lane_z: PackedVector2Array = real.lane_zone()
+					if Geometry2D.is_point_in_polygon(q, lane_z):
+						in_p = q
+		if in_p == null:
+			_check(false, "Sopiss: the shortcut's lane crosses the office (none of its floor is in sopiss.lane_zone)")
+		else:
+			var was_smashed: bool = real.smashed
+			real.smashed = false
+			for k in range(4):
+				M.tick(dt, away)
+			M.seller.p = in_p
+			M.seller.home = in_p
+			M.seller.sync()
+			var shouts0: int = M.shouts
+			real.crash_coming.emit(in_p + Vector2(12.0, 0.0))
+			var shout: String = M.seller._label.text if M.seller._label != null and M.seller.is_barking() else ""
+			for k in range(int(2.0 / dt)):
+				M.tick(dt, away)
+			var out_s: bool = not M.in_lane(M.seller.p) and not M.in_lane(M.customer.p)
+			_check(M.shouts >= shouts0 + 2 and shout in Loc.t("sopiss_grito") and out_s and Geometry2D.is_point_in_polygon(M.seller.p, rm),
+				"Sopiss: a car coming at the front and they shout («%s») and jump out of the lane, still inside (%.1f m from where she stood; shouts %d, out of it %s, in the room %s)" % [shout, M.seller.p.distance_to(in_p), M.shouts - shouts0, out_s, Geometry2D.is_point_in_polygon(M.seller.p, rm)])
+			for k in range(int((M.BACK_AFTER + 1.0) / dt)):
+				M.tick(dt, away)
+			_check(M.seller.home == place.desk_spots[0] and M.customer.home == place.desk_spots[1],
+				"Sopiss: the front held, and they go back to their places")
+			real.smashed = true
+			M.seller.home = in_p
+			for k in range(4):
+				M.tick(dt, away)
+			var none_in := true
+			for n in M.here():
+				none_in = none_in and not M.in_lane(n.home)
+			real.smashed = false
+			for k in range(4):
+				M.tick(dt, away)
+			_check(none_in and M.seller.home == place.desk_spots[0],
+				"Sopiss: with the front broken nobody stands in the lane; mended, all at their places again")
+			real.smashed = was_smashed
 	# shut: the cleaning lady, humming, going round
 	if real == null:
 		place.is_open = false
@@ -29645,6 +30410,8 @@ func _koke_checks() -> void:
 	K._t = 0.0
 	await _frames(8)
 	var quiet: bool = g.phone_call == null and not g.llamadas.pending("koke")
+	if not quiet:
+		print("  ..    half an hour after the Vizum: ringing %s, Koke pending %s" % [str(g.phone_call.get("npc", "?")) if g.phone_call != null else "nobody", g.llamadas.pending("koke")])
 	var si_k: int = g.si
 	g.si = g._idx("tbc")                         # (as at the end of the main chain, where the story goes on with him)
 	var visit_none: bool = g._story_visit().is_empty()
@@ -36049,6 +36816,22 @@ func _arranque_checks() -> void:
 	var there := FileAccess.file_exists(S.boot_test)
 	S.boot_mark(false)
 	_check(there and not FileAccess.file_exists(S.boot_test), "the mark is left and taken away (in its own file in the self-test)")
+	# a mark left behind, and how Android says the game ended (salida_android.gd: faked here)
+	S.boot_mark(true)
+	var t0 := int(FileAccess.get_modified_time(S.boot_test)) * 1000
+	var Sal = load("res://scripts/salida_android.gd")
+	var fake_was = Sal.fake
+	var ends := [[{"known": false}, true, "Android does not say"], [{"known": true, "reason": 2, "importance": 400, "time_ms": t0 + 8000}, false, "killed put away"],
+		[{"known": true, "reason": 10, "importance": 400, "time_ms": t0 + 5000}, false, "closed by the player"], [{"known": true, "reason": 3, "importance": 100, "time_ms": t0 + 9000}, true, "out of memory on the screen"],
+		[{"known": true, "reason": 5, "importance": 400, "time_ms": t0 + 5000}, true, "a native crash put away"], [{"known": true, "reason": 2, "importance": 400, "time_ms": t0 - 60000}, true, "a death before the mark"]]
+	var wrong: Array = []
+	for e in ends:
+		Sal.fake = e[0]
+		if S.boot_died(S.boot_test) != bool(e[1]):
+			wrong.append(e[2])
+	Sal.fake = fake_was
+	S.boot_mark(false)
+	_check(wrong.is_empty() and not S.boot_died(S.boot_test), "a mark left behind is a death unless Android says the game was put away or closed by the player after it (a crash or one on the screen always is): wrong %s" % str(wrong))
 	S.boot_test = ""
 	# the title says so once
 	S.safe_boot = true
@@ -37577,6 +38360,12 @@ func _run() -> void:
 		print("BAJAR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--canaston"):      # CANASTÓN, the basketball machine of the Recress (14 Dec 2026; --window: pictures)
+		shots = OS.get_cmdline_user_args().has("--window")
+		await preload("res://scripts/canaston_pruebas.gd").new().run(self)
+		print("CANASTON %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--ladrillazo"):    # LADRILLAZO, the falling-bricks machine of the Recress (9 Dec 2026; --window: pictures)
 		shots = OS.get_cmdline_user_args().has("--window")
 		await preload("res://scripts/ladrillazo_pruebas.gd").new().run(self)
@@ -37774,6 +38563,14 @@ func _run() -> void:
 		await _frames(20)
 		await _portugues_checks()
 		print("PORTUGUES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--brasileiro"):   # the Brazilian version: shapes, fallback to the Portuguese, colours (+ shots: pictures)
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await _brasileiro_checks()
+		print("BRASILEIRO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--italiano"):      # the Italian version: shapes, fallback, colours (+ shots: pictures)
@@ -39498,6 +40295,7 @@ func _run() -> void:
 		g.menu.close()
 		await _frames(20)
 		g.phase = "play"                          # (as in the full run, which gets here in the story's first drive)
+		g.pintadas.assign(g.look_sel[11])         # (and as start_game does there: your peña's walls go to the others)
 		g._enter_car(g.paca_car)
 		await _frames(20)
 		await _mayhem_checks()
@@ -41409,6 +42207,10 @@ func _run() -> void:
 		await _atajo_sf_checks()
 		await _atajo_patio_checks("atajo_pinta", "Pinta", 15, 3, 9.0, 12.6, Vector2(703.3, -62.0), Vector2(-0.127, 0.992), Vector2(-0.127, 0.992), Vector2(-0.9931, -0.1175))
 		await _atajo_patio_checks("atajo_plata", "Plata", 5, 0, 7.6, 9.1, Vector2(548.0, 77.1), Vector2(0.989, 0.149), Vector2(0.989, 0.149), Vector2(0.978, 0.210))
+		await _atajo_patio_checks("atajo_sol", "Sol", 12, 2, 9.0, 7.4, Vector2(562.0, -264.15), Vector2(-0.9997, 0.0252), Vector2(-0.9997, 0.0252), Vector2(-0.576, -0.818))
+		await _atajo_patio_checks("atajo_bienvenida", "Bienvenida", 12, 3, 6.1, 9.0, Vector2(475.0, 499.0), Vector2(0.9781, 0.2079), Vector2(0.9443, 0.3291), Vector2(0.9781, 0.2079))
+		await _atajo_bienvenida_checks()
+		await _atajo_sopiss_checks()
 		print("ATAJOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 	if OS.get_cmdline_user_args().has("--esqueleto"):      # just the abandoned skeleton of the Calle de Don Pedro (dpc_esqueleto.gd)
@@ -41418,8 +42220,29 @@ func _run() -> void:
 		g.phase = "free"
 		await _frames(6)
 		await _esqueleto_checks()
+		await _esqueletos_toledo_checks()
 		print("ESQUELETO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
+	if OS.get_cmdline_user_args().has("--iglesiadentro"):      # just the inside of the parish church (iglesia_dentro.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _iglesiadentro_checks()
+		print("IGLESIADENTRO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--sancho"):      # just the Paseo de Sancho Álvarez: the block of Ramón y Cajal and its two sides (cajal_5.gd, sancho_lado.gd)
+		g.menu.close()
+		g.hud.play_ui.visible = false
+		g.player.visible = true
+		g.phase = "free"
+		await _frames(6)
+		await _sancho_checks()
+		print("SANCHO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--tinfc7"):      # just the two old houses on the corner of the Salvador (tinf_c7.gd)
 		g.menu.close()
 		g.hud.play_ui.visible = false
@@ -45959,6 +46782,22 @@ func _run() -> void:
 				g.recress.sala.set_state("cerrado")
 			if OS.get_cmdline_user_args().has("--recress-carteles"):         # (the tournament's posters up by its doors)
 				g.recress.sala.show_posters(true)
+			if OS.get_cmdline_user_args().has("--sopiss-roto") and g.world.get("atajo_sopiss") != null:      # (the Sopiss shortcut as a car leaves it: its front, its walls and its gate gone, its things thrown: atajo_sopiss.gd)
+				var sa = g.world.atajo_sopiss
+				var rc = g.paca_car
+				var sp0: Vector2 = sa.path[0]
+				var sdir: Vector2 = ((sa.path[2] as Vector2) - sp0).normalized()
+				rc.place(Vector2(40.0, 120.0), 0.0)
+				rc.set_speed(sdir * 14.0)
+				for gt: Dictionary in sa.shortcut.gates:
+					sa.shortcut.smash(gt, rc)
+				for i in range(sa.shortcut.things.size()):
+					if not sa.shortcut.things[i]["gone"]:
+						rc.p = sa.shortcut.things[i]["p"] - sdir * 2.0
+						sa.shortcut.fling(i, rc)
+				rc.set_speed(Vector2.ZERO)
+				sa.alarm_t = 0.0
+				await _frames(90)
 			await _frames(30)
 			var vcam := Camera3D.new()
 			g.add_child(vcam)
@@ -50859,6 +51698,9 @@ func _juani_checks() -> void:
 				await _shot("juani_sombra")
 			await _frames(2)
 			guard2 += 1
+		if guard2 >= 300 or int(J._found) != s + 1:        # (what it was doing, if the full self-test catches it out: 14 Dec 2026)
+			print("  ..    the hunt, %s: state %s, meter %.2f, %.1f m off, %d seen of %d, %d tries, to wait %d" % [kind, str(J.hunt.get("state", "-")), float(J.hunt.get("meter", 0.0)),
+				(J.hunt.get("p", g.player.p) as Vector2).distance_to(g.player.p), int(J._found), s + 1, guard2, guard])
 		found.append(kind)
 		if shots and kind == "conserje":
 			await _frames(6)

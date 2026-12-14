@@ -29,11 +29,13 @@ never touched here: the other sessions' tests would reimport under their feet). 
 of video memory -- a phone's video memory is its RAM -- 1.2 GB of it textures. Compressed, the 3D ones take a quarter.
 
 Which textures: the lossless ones that make mipmaps (mipmaps/generate=true), the textures of 3D things (the photo
-textures of the houses, the arcade machines, the cars...). Lettering, graffiti, pixel art and the menus' pictures
-(no mipmaps) stay lossless: compression smudges sharp edges. So do the small and the thin ones (under MIN_SIDE pixels on
-their shorter side: the cars' colour strips of 1x32, 256x64...), where 4x4 blocks would bleed one colour into the next and
-nothing is saved. The photo sets' normal.jpg are told they are normal maps (compress/normal_map=1: headless, nothing
-finds it out by itself).
+textures of the houses, the arcade machines, the cars...), to ETC2. Textures without mipmaps stay lossless (compression
+smudges sharp edges), except the signs, lettering and murals on the town's 3D things listed in ASTC_LIST: those go to
+ASTC 4x4, which keeps their edges (the user, 14 Dec 2026, on the before/after pictures: «Sí, a ASTC»; on the Realme
+258 MB less of textures, the same load). Graffiti, pixel art and the menus' pictures are not on it and stay lossless.
+So do the small and the thin ones (under MIN_SIDE pixels on their shorter side: the cars' colour strips of 1x32,
+256x64...), where 4x4 blocks would bleed one colour into the next and nothing is saved. The photo sets' normal.jpg are
+told they are normal maps (compress/normal_map=1: headless, nothing finds it out by itself).
 
 How: robocopy mirrors godot/ (without shots/, the self-test's pictures, nor .godot/, the copy keeps its own cache, the
 first time copied from godot/.godot so that only the changed textures are imported again). data/ is not copied: it is
@@ -52,6 +54,27 @@ COPY_PLAY = ROOT / 'dist' / '_android_play' / 'godot'
 LITE_PACKAGE = 'com.lomoxgames.matritellus.lite'
 GODOT = 'C:/Users/luis_/Fable/tools/godot/Godot_v4.7.2-stable_win64_console.exe'
 MIN_SIDE = 128
+# The lettering, signs and murals put on 3D things that have no mipmaps, to ASTC 4x4 (compress/high_quality=true: what
+# Godot makes for a phone with it; ETC2 without) -- a byte a pixel instead of four, edges kept far better than ETC2's
+# (Optimización, 13 Dec 2026, M1 of guion/plan_zonas.md; Sistemas's conditions: an explicit list, MIN_SIDE kept, the
+# photo sets of assets/texturas left on ETC2). The list (tools/astc_rotulos.txt: one path under godot/ a line, a tab and
+# a size limit after it if it is to be made smaller too) comes from scripts/medir_memoria.gd (user://medir_texturas.txt:
+# the textures on the town's meshes). No file, or an empty one: nothing changes. In Lite the listed ones are not halved
+# (only their own limit): the user approved them at their size, and ASTC already takes a quarter.
+ASTC_LIST = ROOT / 'tools' / 'astc_rotulos.txt'
+
+
+def _astc_list() -> dict:
+    """path under godot/ -> size limit (0: as it is), from ASTC_LIST"""
+    out = {}
+    if ASTC_LIST.exists():
+        for line in ASTC_LIST.read_text(encoding='utf8').splitlines():
+            line = line.split('#', 1)[0].strip()
+            if not line:
+                continue
+            parts = line.split('\t')
+            out[parts[0].strip()] = int(parts[1]) if len(parts) > 1 and parts[1].strip() else 0
+    return out
 
 
 def _sides(src: pathlib.Path) -> tuple:
@@ -90,18 +113,25 @@ def _flip(COPY: pathlib.Path, lite: bool = False) -> tuple:
     """the copy's lossless 3D textures to VRAM compressed (ETC2, Android only), and in Lite at half size; returns
     (flipped now, compressed in all)"""
     flipped = total = 0
+    astc = _astc_list()
     for imp in COPY.rglob('*.import'):
         rel = imp.relative_to(COPY).as_posix()
         if rel.startswith('data/') or rel.startswith('.godot/'):
             continue
         text = imp.read_text(encoding='utf8')
-        if 'importer="texture"' not in text or 'mipmaps/generate=true' not in text:
+        listed = rel[:-len('.import')] in astc and not rel.startswith('assets/texturas/')
+        if 'importer="texture"' not in text or ('mipmaps/generate=true' not in text and not listed):
             continue
         short, long_ = _sides(imp.with_suffix(''))
         if short < MIN_SIDE:                                # (left as godot/ has it: robocopy has just put it back)
             continue
         new = re.sub(r'^compress/mode=(?:0|3|4)$', 'compress/mode=2', text, flags=re.M)
-        if lite:                                            # (half on each side, never under MIN_SIDE on the shorter)
+        if listed:                                          # (ASTC 4x4 on the phone, and smaller if the list says so)
+            new = re.sub(r'^compress/high_quality=false$', 'compress/high_quality=true', new, flags=re.M)
+            lim = astc[rel[:-len('.import')]]
+            if lim and lim < long_:
+                new = re.sub(r'^process/size_limit=\d+$', 'process/size_limit=%d' % lim, new, count=1, flags=re.M)
+        if lite and not listed:                             # (half on each side, never under MIN_SIDE on the shorter)
             limit = max(long_ // 2, (long_ * MIN_SIDE + short - 1) // short)
             if limit < long_:
                 if re.search(r'^process/size_limit=', new, re.M):

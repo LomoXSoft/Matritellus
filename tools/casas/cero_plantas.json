@@ -1,0 +1,102 @@
+{
+ "_": "Parts Catastro has with no floors above the ground that the PNOA orthophoto shows roofed: raised by bake_godot.py as plain sheds (nave) cut against everything already standing. Texturas, 13 Dec 2026 (guion/fotos/huecos_t1a.jpg, huecos_t1b.jpg).",
+ "4191007VJ5649S_part1": {
+  "floors": 3,
+  "_": "grupo 5, n.º 11: the big block inside the Salvador / Ramón y Cajal block, 1173 m2: first raised as a 4.5 m shed, but Catastro has 16 flats of 1985 and 3076 m2 built on it (13 Dec 2026), and the orthophoto shows pitched tiled roofs: raised last with 3 floors as an ordinary house (not \"plantas\": real_7 has the same plot and would take it all). The Paseo de Sancho Álvarez runs through it from the Calle Real and stays open: its whole width goes, and the mouth between real_7 (z 50.6) and real_5 (z 57.0) back to real_gris's corner, and real_7's recess on it (Pretil, 14 Dec 2026); since 14 Dec the Paseo runs on its real line (bake PASO_CUT) and Pretil builds its two sides (sancho_n, sancho_s): \"anchos\" false, so the new line leaves the stretch east of x -106.7 as it was",
+  "quitar": [
+   [
+    [
+     -86.0,
+     50.6
+    ],
+    [
+     -97.15,
+     50.6
+    ],
+    [
+     -97.05,
+     48.1
+    ],
+    [
+     -100.45,
+     48.1
+    ],
+    [
+     -100.45,
+     50.2
+    ],
+    [
+     -106.7,
+     49.5
+    ],
+    [
+     -106.7,
+     58.3
+    ],
+    [
+     -89.5,
+     57.0
+    ],
+    [
+     -86.0,
+     57.0
+    ]
+   ]
+  ],
+  "anchos": false
+ },
+ "3992024VJ5639S_part1": {
+  "floors": 1,
+  "nave": true,
+  "h": 4.0,
+  "_": "grupo 9, n.º 20: a white flat-roofed nave behind the Plazuela del Toledano houses, 257 m2"
+ },
+ "4193106VJ5649S_part1": {
+  "floors": 1,
+  "nave": true,
+  "h": 3.5,
+  "_": "grupo 3, n.º 7: the grey shed in the yard behind toledo_2's wall, 99 m2"
+ },
+ "4289001VJ5648N_part1": {
+  "plantas": 3,
+  "_": "block of 8 flats of 1983 on the corner of the Calle and the Travesía de San Francisco (Catastro: 1782 m2 built on its one part of 474 m2 with no floors): read with 3 floors and drawn by hand as trsf_esq (Street View Nov 2024)"
+ },
+ "4494001VJ5649S_part3": {
+  "plantas": 4,
+  "_": "n.º 80, Calle de las Delicias: 63 m2, 1970, Catastro counts 3.1 floors on it: the rest of constitucion_88's corner block (4 floors), read with 4 so that house takes it and draws its side on the Delicias (Texturas, 13 Dec 2026)"
+ },
+ "4296002VJ5649N_part3": {
+  "plantas": 2,
+  "_": "n.º 102, Calle de la Pastora: 98 m2, 1976, 1.8 floors counted: the rest of pas_3's plot, read with 2 so pas_3 takes it (Texturas, 13 Dec 2026)"
+ },
+ "4489032VJ5648N_part1": {
+  "floors": 1,
+  "_": "n.º 145, Calle de la Rosa del Salvador: 185 m2, 1985, 1.1 floors counted (Texturas, 13 Dec 2026: parts with no floors whose built area Catastro still counts, raised last as ordinary houses); rsa_9 (a box by hand) stands on its front, this raises the grey flat roof behind it (orthophoto)"
+ },
+ "4589018VJ5648N_part1": {
+  "floors": 1,
+  "_": "n.º 165, Calle del Molino: 109 m2, 1980, 1.0 floor counted (Texturas, 13 Dec 2026: parts with no floors whose built area Catastro still counts, raised last as ordinary houses)"
+ },
+ "4591056VJ5649S_part1": {
+  "floors": 2,
+  "_": "n.º 87, Calle de Santa Ana: 163 m2, 1984, 1.7 floors counted (Texturas, 13 Dec 2026: parts with no floors whose built area Catastro still counts, raised last as ordinary houses)"
+ },
+ "3993720VJ5639S_part1": {
+  "plantas": 3,
+  "_": "n.º 39, the corner of the Calle de la Amargura and the Calle de Tembleque: an empty plot in Catastro (no use, no year), a corner house of three floors in buff brick in Street View 2024: drawn by hand as amargura_b720 (Texturas, 14 Dec 2026)"
+ },
+ "3993721VJ5639S_part1": {
+  "plantas": 3,
+  "_": "n.º 42, the same corner house, its other plot (amargura_b720 \"with\")"
+ },
+ "3891306VJ5639S_part1": {
+  "plantas": 2,
+  "_": "n.º 48, Calle de Jesús y María: the back of tinf_jc44's plot, given no floors, is an old house of bare brick of two floors on the street in Street View 2024: drawn by hand as jym_b306 (Texturas, 14 Dec 2026)"
+ },
+ "osm1556823872": {
+  "floors": 1,
+  "nave": true,
+  "h": 5.0,
+  "_": "n.º 32: OSM only, 393 m2 at the end of the lane off the Calle de Ramón y Cajal: a grey roof on the orthophoto, a dark shed front with a row of windows high up in Street View 2013 (Texturas, 14 Dec 2026)"
+ }
+}

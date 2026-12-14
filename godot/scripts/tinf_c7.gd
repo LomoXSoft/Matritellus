@@ -21,6 +21,12 @@ extends "res://scripts/obra.gd"
 ##     block to the north and between the two houses.
 ## The doors are the houses': shut to walkers. No house numbers, no plaques, no shop sign (the real corner has one).
 ##
+## The fifth shortcut comes out here (atajo_sopiss.gd; the user, 13 Dec 2026: «salir por detrás del siguiente
+## edificio»): from the yard behind, under tinf_c7 by its old garage, out through the shortcuts' rusted gate on the
+## Salvador. So the garage's door is that gate's hole (2.9 m high, about 5.3 m wide; the barred window and the meter
+## box moved north of it), the walls the lane crosses have their holes up to the passage's ceiling, the solids leave
+## the lane, and tinf_c7b's back corner the lane takes is cut off its outline (its new back wall along the lane).
+##
 ## Sources: Street View, November 2024 (the corner from the Teniente Infante's west stretch, the corner itself, and
 ## the long fronts from the car before them), and the Catastro (4391003VJ5649S, 4391006VJ5649S: 1900, two floors;
 ## the corner's open bit of floors 0 is the pavement). Measured on the photos' proportions.
@@ -80,6 +86,16 @@ var tile_ends := 0
 var mirror_at := Vector3.ZERO             # the traffic mirror's post, in the world (the self-test: on the pavement)
 var door_spots: Array = []                # [middle on the map, out (unit), sill over the level] of each door
 var _ring: Array = []
+const LANE := "res://scripts/atajo_sopiss.gd"
+const PASS_H := 2.9                       # the shortcut's passage under tinf_c7: its ceiling, over the level
+var gate_span := Vector2(1.0, 0.0)        # the shortcut's gate along the Salvador's wall, from SALV_N
+const GAR_H := 2.24                       # the garage's opening, over its sill: just over the gate's posts (atajo.gd's leaves are 2.1, the posts 2.2)
+const REV := 0.3                          # how deep its jambs are: the gate hangs in the wall, not on it
+const GATE_IN := 0.17                     # how far in from the front it hangs (atajo_sopiss.gd's GATE_IN)
+var gar_top := 0.0                        # the opening's head, in the world (atajo_sopiss.gd builds the passage's face over it)
+var gar_sill := 0.0                       # its sill's top, in the world: the gate stands on it (atajo_sopiss.gd)
+var lane_holes := 0                       # (the self-test) the walls the lane goes through
+var cut_parts := 0                        # (the self-test) what is left of the outline, once the lane is out of it
 
 func _material(key) -> Material:
 	if _mats.has(key):
@@ -128,8 +144,36 @@ func build(world, hd: Dictionary) -> void:
 	var skip: Array = (STREET_A + SHARED_A) if which == HOUSE else (STREET_B + SHARED_B)
 	if which == HOUSE:
 		_ring = _ring.slice(FROM_A, TO_A + 1)
-	ring_walls(_ring, -1.5, EAVE - 0.14, "medianera", skip)
-	flat(PackedVector2Array(_ring), EAVE - 0.18, "azotea")
+	var lane = load(LANE)
+	var band: PackedVector2Array = lane.band() if lane != null else PackedVector2Array()
+	var solids: Array = [PackedVector2Array(_ring)]
+	if band.size() > 2:
+		solids = []
+		for q: PackedVector2Array in Geometry2D.clip_polygons(PackedVector2Array(_ring), band):
+			solids.append(q)                       # (the lane runs right across: no holes, only pieces)
+		cut_parts = solids.size()
+	if which == HOUSE:
+		_walls_holed(_ring, skip, lane)               # (the house stands over the passage: holes under its ceiling)
+		flat(PackedVector2Array(_ring), EAVE - 0.18, "azotea")
+	elif solids.size() > 0:
+		var keep: Array = []                           # (tinf_c7b: its back corner off; what of the old outline stays shared or a street)
+		for i: int in skip:
+			keep.append([_ring[i], _ring[(i + 1) % _ring.size()]])
+		var big: PackedVector2Array = solids[0]
+		for q: PackedVector2Array in solids:
+			if absf(_area(q)) > absf(_area(big)):
+				big = q
+		_ring = Array(big)
+		var skip2: Array = []
+		for i in range(_ring.size()):
+			var m: Vector2 = ((_ring[i] as Vector2) + (_ring[(i + 1) % _ring.size()] as Vector2)) / 2.0
+			for e: Array in keep:
+				if Geometry2D.get_closest_point_to_segment(m, e[0], e[1]).distance_to(m) < 0.03:
+					skip2.append(i)
+					break
+		ring_walls(_ring, -1.5, EAVE - 0.14, "medianera", skip2)
+		flat(PackedVector2Array(_ring), EAVE - 0.18, "azotea")
+		solids = [big]
 	if which == HOUSE:
 		_salvador()
 		_frente()
@@ -141,16 +185,62 @@ func build(world, hd: Dictionary) -> void:
 		_band([JOINT, B_END], ["cut", JOINT_N - JOINT], ["hip0"], 3)
 	home()
 	_commit()
-	var parts := Geometry2D.decompose_polygon_in_convex(PackedVector2Array(_ring))
-	if parts.is_empty():                  # (a ring Godot cannot split: its triangles)
-		var idx := Geometry2D.triangulate_polygon(PackedVector2Array(_ring))
-		for t in range(0, idx.size(), 3):
-			parts.append(PackedVector2Array([_ring[idx[t]], _ring[idx[t + 1]], _ring[idx[t + 2]]]))
-	for part in parts:
-		var pts: Array = []
-		for q: Vector2 in part:
-			pts.append(q)
-		_prism(pts, -2.0, EAVE)
+	for piece: PackedVector2Array in solids:             # (the solids: the outline but for the lane)
+		var parts := Geometry2D.decompose_polygon_in_convex(piece)
+		if parts.is_empty():                  # (a ring Godot cannot split: its triangles)
+			var idx := Geometry2D.triangulate_polygon(piece)
+			for t in range(0, idx.size(), 3):
+				parts.append(PackedVector2Array([piece[idx[t]], piece[idx[t + 1]], piece[idx[t + 2]]]))
+		for part in parts:
+			var pts: Array = []
+			for q: Vector2 in part:
+				pts.append(q)
+			_prism(pts, -2.0, EAVE)
+
+func _area(q: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in range(q.size()):
+		s += q[i].x * q[(i + 1) % q.size()].y - q[(i + 1) % q.size()].x * q[i].y
+	return s / 2.0
+
+## ring_walls (the inner walls round the ring, out from it, 2.5 cm in), but for the shortcut's lane: under the
+## passage's ceiling a hole where it crosses; a shared wall it crosses keeps only its strip over the passage (the
+## house next door is gone there); the street fronts are built by hand
+func _walls_holed(pts: Array, skip: Array, lane) -> void:
+	var area2 := 0.0
+	for i in range(pts.size()):
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[(i + 1) % pts.size()]
+		area2 += p.x * q.y - q.x * p.y
+	var out_as_given := area2 < 0.0
+	var top := EAVE - 0.14
+	for i in range(pts.size()):
+		if i in STREET_A:
+			continue
+		var p: Vector2 = pts[i]
+		var q: Vector2 = pts[(i + 1) % pts.size()]
+		var a: Vector2 = p if out_as_given else q
+		var b: Vector2 = q if out_as_given else p
+		if a.distance_to(b) < 0.001:
+			continue
+		var d := (b - a).normalized()
+		a += Vector2(d.y, -d.x) * 0.025
+		b += Vector2(d.y, -d.x) * 0.025
+		var sp: Vector2 = lane.span_on_line(a, b, 0.1) if lane != null else Vector2(1.0, 0.0)
+		var ln := face(a, b)
+		var s0 := clampf(sp.x, 0.0, ln)
+		var s1 := clampf(sp.y, 0.0, ln)
+		var crossed := sp.y > sp.x and s1 - s0 > 0.01
+		if crossed:
+			lane_holes += 1
+			pieces += 1
+			quad(Vector3(s0, PASS_H, 0), Vector3(s1, PASS_H, 0), Vector3(s1, top, 0), Vector3(s0, top, 0), "medianera", Vector3(0, 0, 1))
+		if not (i in skip):
+			for r: Vector2 in ([Vector2(0.0, s0), Vector2(s1, ln)] if crossed else [Vector2(0.0, ln)]):
+				if r.y - r.x > 0.001:
+					pieces += 1
+					quad(Vector3(r.x, -1.5, 0), Vector3(r.y, -1.5, 0), Vector3(r.y, top, 0), Vector3(r.x, top, 0), "medianera", Vector3(0, 0, 1))
+		home()
 
 ## where people stand before the wall being built, x along it, `out` m out (on the pavement), over the level
 func _pie(x: float, out := 0.4) -> float:
@@ -250,11 +340,28 @@ func _contador(x: float, y: float) -> void:
 
 # ---------------- tinf_c7: to the Salvador ----------------
 func _salvador() -> void:
-	var w1 := Rect2(3.0, 1.05, 1.3, 1.1)                  # the barred window under its lean-to
-	var gar_x := 6.25
-	var gar_w := 2.15
-	var gf := _pie(gar_x + gar_w / 2.0) + 0.005
-	var gar := Rect2(gar_x, gf, gar_w, 2.45 - gf)
+	var w1 := Rect2(1.6, 1.05, 1.3, 1.1)                  # the barred window under its lean-to (north of the gate)
+	var lane = load(LANE)
+	gate_span = Vector2(3.54, 8.82)
+	var ends: Array = lane.gate_ends() if lane != null else []
+	if ends.size() == 3:                                  # (where the lane's sides end on this front: the opening is theirs)
+		var fdg := (CORNER - SALV_N).normalized()
+		gate_span = Vector2(((ends[0] as Vector2) - SALV_N).dot(fdg), ((ends[1] as Vector2) - SALV_N).dot(fdg))
+	if gate_span.y <= gate_span.x:
+		gate_span = Vector2(3.37, 8.63)
+	# the old garage, now the shortcut's gate (atajo_sopiss.gd): an opening as wide as the lane and as tall as the gate
+	# (the user, 13 Dec 2026: «parece pegado encima de mala manera, no queda muy orgánico con el resto del edificio»)
+	var gf := 1.0e9                                       # (the pavement's top along the opening: its lowest, the sill on it)
+	for k in range(5):
+		gf = minf(gf, _pie(lerpf(gate_span.x, gate_span.y, k / 4.0), 0.06) + 0.005)
+	var gar := Rect2(gate_span.x, gf, gate_span.y - gate_span.x, GAR_H)
+	gar_top = level + gar.end.y
+	# the passage's floor behind it is the yard's, lower than the pavement: the sill slopes down to it, worn, as a
+	# garage's does (the gate stands on it where it hangs)
+	var fdm := (CORNER - SALV_N).normalized()
+	var y_in := MapData.height(SALV_N + fdm * gar.get_center().x + Vector2(fdm.y, -fdm.x) * REV) - level + 0.035
+	var y_gate := lerpf(gar.position.y, y_in, GATE_IN / REV)
+	gar_sill = level + y_gate + 0.002
 	var u1 := Rect2(1.05, UPS, 0.75, 1.25)
 	var u2 := Rect2(3.3, UPS, 0.75, 1.25)
 	var fw := Rect2(6.4, 3.25, 0.95, 2.25)                # the French window over the garage
@@ -269,16 +376,19 @@ func _salvador() -> void:
 	box(t0, ty - 0.19, 0.4, tw, 0.05, 0.03, 0xe0ded8)
 	for x: float in [t0 + 0.12, t0 + tw - 0.12]:
 		bar(Vector3(x, ty - 0.5, 0.01), Vector3(x, ty - 0.16, 0.38), 0.02, 0.02, 0xf0f0ec)
-	_contador(5.05, 1.25)
-	# the garage door: brown sheet in upright panels, a dark gap at the head
-	var z := -DEEP + 0.08
-	box(gar.position.x, gar.position.y, z - 0.05, gar.size.x, gar.size.y, 0.04, 0x4a3226)
-	var np := 7
-	for k in range(np + 1):
-		box(gar.position.x + gar.size.x * k / np - 0.012, gar.position.y + 0.02, z - 0.012, 0.024, gar.size.y - 0.04, 0.014, 0x3a261c)
-	box(gar.position.x + 0.2, gar.position.y + 1.0, z - 0.008, 0.06, 0.02, 0.02, 0x8a8a86)                  # its handle
-	box(gar.position.x + 0.15, gar.position.y + 1.45, z - 0.006, 0.3, 0.42, 0.006, 0xe4e0d0)               # a bare notice taped to it
-	box(gar.position.x - 0.03, gar.position.y - 0.025, -0.07, gar.size.x + 0.06, 0.03, 0.1, 0x9a968e)
+	_contador(0.5, 1.25)
+	# the opening: the steel beam it was widened under, painted dark, its face just out of the render; a concrete sill
+	# the gate stands on, worn to the pavement; the jambs rendered and skirted as the front is, along the lane
+	box(gar.position.x - 0.14, gar.end.y - 0.004, -REV + 0.004, gar.size.x + 0.28, 0.164, REV + 0.008, 0x3e3936)      # (4 mm under the opening's head)
+	var s0 := gar.position.x + 0.004
+	var s1 := gar.end.x - 0.004
+	var ys := gar.position.y + 0.002
+	quad(Vector3(s0, ys, 0.03), Vector3(s1, ys, 0.03), Vector3(s1, y_in, -REV), Vector3(s0, y_in, -REV), 0x86827a, Vector3(0, REV, ys - y_in + 0.001).normalized())
+	quad(Vector3(s0 - 0.004, ys - 0.6, 0.03), Vector3(s1 + 0.004, ys - 0.6, 0.03), Vector3(s1 + 0.004, ys, 0.03), Vector3(s0 - 0.004, ys, 0.03), "zocalo", Vector3(0, 0, 1))      # (its face down to the pavement, skirted as the front)
+	# the gate's head: a flat bar of the same dark iron as its frame, from its leaves' top to the beam, where it hangs
+	box(gar.position.x + 0.004, y_gate + 2.172, -GATE_IN - 0.03, gar.size.x - 0.008, gar.end.y - y_gate - 2.18, 0.06, 0x3a2e28)
+	_jambas(gar, lane)
+	face(SALV_N, CORNER)                                   # (back on the front: _jambas works on the map)
 	doors += 1
 	openings += 1
 	# above: the two small windows with their awnings' arms, the French window on its balcony
@@ -289,6 +399,26 @@ func _salvador() -> void:
 	_balcon(fw, 1.45, 0.38)
 	if ln < 9.0:
 		fits = false
+
+## the garage's two jambs, REV deep into the wall along the lane (the passage's walls run at a slant to the front):
+## render over them, the grey skirting at their foot, a few mm into the opening off the passage's own walls
+func _jambas(gar: Rect2, lane) -> void:
+	var fd := (CORNER - SALV_N).normalized()
+	var inn := Vector2(fd.y, -fd.x)                       # (into the house: the front's -z)
+	var tg := inn
+	var ends: Array = lane.gate_ends() if lane != null else []
+	if ends.size() == 3:
+		tg = -(ends[2] as Vector2)                         # (in from the street, along the passage's walls)
+	var dep := REV / maxf(tg.dot(inn), 0.3)
+	home()
+	for e: float in [gar.position.x, gar.end.x]:
+		var into_gap := fd if e == gar.position.x else -fd
+		for lay: Array in [[0.012, ZOC, gar.end.y + 0.02, "ocre"], [0.016, gar.position.y - 0.05, ZOC, "zocalo"]]:
+			var p0: Vector2 = SALV_N + fd * e + into_gap * float(lay[0]) - tg * 0.02      # (2 cm out: over the passage wall's own end)
+			var p1: Vector2 = p0 + tg * (dep + 0.02)
+			var y0: float = lay[1]
+			var y1: float = lay[2]
+			quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p1.x, y1, p1.y), Vector3(p0.x, y1, p0.y), lay[3], Vector3(into_gap.x, 0.0, into_gap.y))
 
 ## a French window on a little balcony of iron: the slab, the rail with its curls, a pot of plants
 func _balcon(r: Rect2, bw: float, out: float) -> void:

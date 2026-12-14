@@ -182,6 +182,8 @@ var stage_you: Vector2           # where the two finalists stand to be presented
 var stage_other: Vector2
 var crowd_spots: Array = []      # Vector2: round the final, looking at the big screen
 var cabinets: Array = []         # [where you stand to play it, its heading]
+var canaston_spot: Vector2       # beside the basketball machine by the way in: where you play CANASTON (canaston.gd)
+var _cn_best: Label3D            # (its best score, under its sign)
 var open := false                # the Recress is open again
 var screens: Array = []          # ShaderMaterial of every screen
 var big_screen: ShaderMaterial
@@ -986,11 +988,26 @@ func _hall_models(r: Node3D) -> void:
 		n.position = it[1]
 		n.rotation.y = it[2]
 		r.add_child(n)
+		if it[0] == "canasta":                   # CANASTON (canaston.gd; the user, 14 Dec 2026): its sign along the top, to the hall
+			canaston_spot = INSIDE + Vector2(float((it[1] as Vector3).x) - 1.07, 2.0)
+			var sg := Node3D.new()
+			sg.position = Vector3(-0.53, 2.68, 0.15)
+			sg.rotation.y = -PI / 2.0
+			n.add_child(sg)
+			_box(sg, 0x5a1a0c, Vector3(0.0, 0.0, -0.05), Vector3(1.75, 0.42, 0.07)).material_override = _glow(0x5a1a0c, 0.45)
+			_lit_words(sg, "CANAST\u00d3N", Vector3(0.0, 0.05, 0.0), 0.24, 1.6, 0xfff0c8, 0x5a1e08, 0xff8a3d, false)
+			_cn_best = _text(sg, "", Vector3(0.0, -0.15, 0.0), 22, 0xffc070)
+			canaston_best(int(G.stats.get("canaston_mejor", 0)) if G != null else 0)
 		if it[0] == "pistolas":                  # (its two screens)
 			for sx in [-0.36, 0.36]:
 				var m := _screen(n, Vector3(sx, 1.29, 0.03), Vector2(0.62, 0.4), 0.0, 11.0 + sx * 20.0)
 				m.set_shader_parameter("on", 1.0)
 				(n.get_child(n.get_child_count() - 1) as Node3D).rotation.x = 0.0
+
+## CANASTON's best score on its sign in the hall (canaston.gd sets it at the end of a game that beats it)
+func canaston_best(n: int) -> void:
+	if _cn_best != null:
+		_cn_best.text = "%s %d" % [Loc.t("cn_best"), n]
 
 ## a screen showing fights (screens[] is every one of them)
 func _screen(parent: Node3D, pos: Vector3, size: Vector2, turn: float, offset: float) -> ShaderMaterial:

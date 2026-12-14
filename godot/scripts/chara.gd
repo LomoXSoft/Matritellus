@@ -410,7 +410,7 @@ func _merge_pieces() -> void:
 	var stop: Array = [neck, _fl, _fr, _hl, _hr, _phone, _bat, _carro, _eyes_open, _eyes_closed, _stars]
 	for h in [inner, neck, _fl, _fr, _eyes_open, _eyes_closed]:
 		if h != null:
-			Parts.merge_under(h, stop)
+			Parts.merge_under(h, stop, true)       # (packed: parts.gd merge_under)
 
 func set_look(o: Dictionary) -> void:
 	look = o

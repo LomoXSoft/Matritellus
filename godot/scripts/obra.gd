@@ -140,6 +140,9 @@ func _commit_merged(node: Node) -> void:
 		print("obra commit: %-28s %6d us  (all %6d ms, %d corners merged)" % [String(node.name).left(28), Time.get_ticks_usec() - t0, t_commit / 1000, n_commit_v])
 
 func _commit_merged_do(node: Node) -> void:
+	if no_write:                                  # (SOLO MEDIDA: above)
+		_tools.clear()
+		return
 	var groups := {}                 # finish + size -> [[arrays, colour], ...]
 	for key in _tools:
 		var st: SurfaceTool = _tools[key]
@@ -252,7 +255,15 @@ static func _finish(m) -> String:
 	return out
 
 ## (26 Nov 2026, the loading: no lists made on the way. The normal given once holds for the three corners.)
+## SOLO MEDIDA (Optimización, T1/Z1 of guion/plan_zonas.md, 13 Dec 2026, with Pretil's OK): --obra-sin-escribir runs
+## every place's script as it is (pieces, yard, solid(), seat(), _text(), its nodes) but writes no corner into the
+## SurfaceTools and makes no mesh at _commit_merged: how long the places take without their geometry. world.gd stops
+## the boot before the details, so that nothing is left on disk from a town with no places' meshes. Take it out, or keep
+## it as it is, once Z1 is decided; nothing changes without it.
+static var no_write := OS.get_cmdline_user_args().has("--obra-sin-escribir")
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, uvs = null) -> void:
+	if no_write:
+		return
 	st.set_normal(n)
 	if (b - a).cross(c - a).dot(n) > 0.0:         # Godot wants clockwise front faces
 		if uvs == null:
@@ -294,6 +305,8 @@ func box(x: float, y: float, z: float, w: float, h: float, d: float, key) -> voi
 	if w <= 0.0 or h <= 0.0 or d <= 0.0:
 		return
 	pieces += 1
+	if no_write:                                  # (SOLO MEDIDA: above)
+		return
 	var bs := _xf.basis
 	var det := bs.determinant()
 	var lo := Vector3(x, y, z)

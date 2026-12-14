@@ -261,3 +261,143 @@ Hecho en `recao.gd` (lo crea `mercao.gd`, como `bragas.gd`; prueba dentro de `me
 - El del azafrán (Luis, 7 dic, preguntado qué da un puesto por el azafrán: «Podemos poner un quinto comprador de azafrán en el mercao, que lo compre al doble que los habituales»): «Vendedor Azafrán 5», la misma figura y el mismo trato que los cuatro del pueblo (`azafran.gd`: su `LOOK`, su `talk` y sus frases, la misma cuenta `azafran_vendido`, su círculo en los mapas), a 100 € la rosa (`mercao.gd` `SAFFRON_X := 2`, meta `azafran_x` que lee `azafran.gd`). En la boca de la calle oeste del recinto, en la línea de la fila de dentro, antes del primer puesto (`saffron_spot`). Viene y se va con la gente de los puestos, sin que lo veas, desde el día en que están los cuatro (la Tía Paca, «curro»); compra solo mientras el mercado vende (8–23 h): antes y después dice lo de montar o recoger como uno más y no tiene círculo. No es de `people`: ni puesto ni pregones del mercado (pregona lo del azafrán, como los cuatro). `azafran.gd` (de Sistemas) solo gana `guests`, el `azafran_x` en la cuenta y los invitados en `marks()` y en el pregón.
 - El recao del martes: las frases de cada vecino (`guion/recao_frases.md`), las tres preguntas de «Vender algo», el nombre «Vendedor Azafrán 5» y su sitio, y que llamen también los niños tienen el visto bueno de Luis (7 dic, a las cuatro preguntas juntas: «Si a las 4»); pasadas a Worldbuilding para pt/ja/it. Quedan las frases de El Pochi, si Luis las quiere.
 - Traducciones pt/ja/it: las tandas A y B están hechas (Worldbuilding, 7 dic); la tanda C (el encargo de las bragas, las 14 frases de quien no tenía y `mercao_pregon`) tiene el visto bueno de Luis (7 dic: «Sí, valen.») y también está traducida (Worldbuilding, 7 dic). No queda ninguna pendiente.
+
+## 6. El segundo evento: la misa del domingo (propuesta, 13–14 dic 2026)
+
+Luis, 13 dic, entre la misa, el partido, la verbena y la merienda de la Residencia: «La misa del domingo». Esto es lo que propongo. No hay nada construido hasta que Luis lo vea.
+
+Luis, 14 dic, sobre la primera propuesta: «Bien a casi todo pero cambiaría las horas para que dé tiempo a los personajes a prepararse. Desde las 7:00 que vayan yendo a la Iglesia, que a las 11:50 ya no quede nadie fuera, a las 12:00 empieza, a las 13:00 la gente sale y a las 14:00 todo el mundo a su casa. También no tendría reparo en diseñar ropa de domingos para los personajes, lo metemos en la tienda como desbloqueo y ya está, sin que venga por defecto para el jugador. Añadiría una recompensa de +2 P.C y -5€ (lo que echas al cestillo, si tienes menos, lo que tengas).»
+
+**Dónde y cuándo.**
+- En la iglesia de El Salvador, la parroquia del juego (`iglesia.gd`, «Paroecia Divini Salvatoris» sobre la puerta).
+- Luis, 14 dic: «tendría más sentido hacerlo en la iglesia de El Salvador, que además tiene una entrada abierta empedrada donde pueden esperar los personajes». Así que la gente espera en el empedrado de la Calle del Salvador (`salv_atrio.gd`: del suelo de la calle a la pared norte, la torre y la sacristía, con los tres monolitos de piedra). Desde ahí entran por el pasillo junto a la torre hasta la portada de piedra del oeste, donde está Don Anselmo. Salen por el mismo sitio y los corrillos vuelven al empedrado. La placita del oeste y el atrio del sur solo se usan si hay mucha gente.
+- La misa de doce, como ya dice Venancio («Tráemelo de vuelta antes de la misa de doce»), cada domingo (día 6). Una sola misa. Solo en Madridejos, no en Camuñas (`MapData.town == ""`).
+- La iglesia tendrá interior: Luis, 14 dic, «Habría que hacer la iglesia por dentro también para las animaciones y escenas durante el sermón». Lo hace Pretil con las fotos de dentro que le pasa Luis, como un set aparte (INSIDE, como los otros «dentro»). Hasta que esté, se construye lo de fuera y el sermón espera.
+- El día dura 48 minutos, así que una hora del juego son dos minutos reales. El evento entero, de 7:00 a 14:00, son 14 minutos reales. Lleva sus propios tiempos y no los del Mercao'.
+
+**Fases** (horas de Luis; entre paréntesis, lo que dura en real):
+- 7:00 – 11:00 (8 min). Van yendo. Cada uno sale de su casa o deja su ronda a su hora, así que el empedrado no se llena de golpe: primero las viejas, luego los demás. Esperan fuera, en el empedrado del Salvador. Si fuera ya hay mucha gente, los que llevan más rato van entrando, para que nunca haya demasiados a la vez (por el plan de Optimización). Los coches de más se van aparcando alrededor desde las 10:30.
+- 11:00 – 11:50 (1 min 40 s). Lo más lleno de fuera. Don Anselmo saluda en la portada, hay corrillo en la puerta y los hombres apuran el pitillo. Las campanas dan los tres toques, como en los pueblos: el primero a las 11:00, el segundo a las 11:30 y el último a las 11:45. Se oyen en todo el pueblo, más bajas cuanto más lejos.
+- 11:50. Ya no queda nadie fuera: los últimos entran deprisa, Don Anselmo entra detrás de ellos y se cierran las puertas. Vasile también entra y se queda al fondo, junto a la puerta.
+- Si una misión tuya necesita a alguien que está en misa, sale a buscarte, como en el Mercao' (la misión manda).
+- 12:00 – 13:00 (2 min). Misa. El empedrado está vacío. Junto a la puerta se oye el órgano (`organo.wav`, el de la funeraria) y un murmullo.
+- 13:00 – 14:00 (2 min). Salida. La gente sale por la portada y se forman corrillos en el empedrado. Unos van al bar a por el vermú y otros a Pollos Asados Javi, que abre los domingos (7 – 16), a hacer cola por el pollo. Don Anselmo despide en la puerta y Vasile vuelve a pedir en ella. Poco a poco cada uno se va a su casa.
+- 14:00. Todo el mundo en su casa y cada uno con su ropa de siempre otra vez. Se van los coches de más.
+- Novedad: hasta ahora todo se coloca sin que lo veas. Ver a la gente entrar y salir por la puerta es algo nuevo, y lo tengo que construir.
+
+**Quién va.**
+- Las viejas: Paca, Josefa, Dolores, Tomasa y Pili. Sus rondas ya las llevan a la iglesia por la mañana, y el domingo la misa gana. Tomasa y Pili van si su tienda está cerrada el domingo. Maruja también.
+- Don Anselmo, en la puerta antes y después, y dentro durante la misa.
+- Vecinos anónimos de todas las edades, como en el Mercao' pero menos: mayores, matrimonios y críos de la mano. Todos con ropa de domingo.
+- Los vecinos únicos libres, con el sistema del Mercao' (GUESTS, keepers y `line_of`). Cada uno diría una frase suya sobre la misa, que hay que escribir y aprobar. No van quienes trabajan a esa hora (el bar del vermú, el asador). El Pochi y Foski no van.
+- Vasile pidiendo en la puerta (sus frases ya hablan de Don Anselmo y del vino de misa).
+
+**Ropa de domingo** (nueva, por la frase de Luis).
+- Se diseña nueva. La llevan los que van a misa, de 7:00 a 14:00.
+- Al jugador no le viene: no está en el creador. Se desbloquea comprándola y va al armario (`stats.armario`), como toda la ropa nueva. Se vende donde ya se vende ropa: en el MaxiPrecio, con Maxi (de lunes a sábado; el domingo cierra), y en los puestos de ropa del Mercao' los martes.
+- Las piezas que propongo, sin repetir las que ya hay en el creador (traje con corbata, camisa de cuello, chaleco de vestir, rebeca, zapatos de misa):
+  - Hombres: americana de domingo gris marengo, camisa blanca abrochada hasta el cuello sin corbata, pantalón de tergal con raya y, para los mayores, boina negra de domingo.
+  - Mujeres: abrigo de paño con broche, falda por debajo de la rodilla, medias, bolso de mano negro y, para las más viejas, velo de misa negro.
+  - Críos (solo para los vecinos, no se venden): jersey de pico, raya al lado y, las niñas, vestido con lazo y zapatos de charol.
+- Modelos y materiales: con `Texturas.mat()` o el TINT_SHADER de los lotes, por el plan de Optimización. Texturas y Modelado no puede (14 dic: está con los edificios del Catastro); las haré yo con el kit de `tools/creador` y Texturas repasa los materiales al final. Antes de tocar materiales aviso a Optimización. Maxi es de Sistemas.
+
+**Tú.**
+- Por fuera, todo se ve y se oye.
+- De 11:00 a 12:10, junto a la portada: «Entrar a misa». Hasta las 12:00 entras con la gente; de 12:00 a 12:10 entras tarde y alguien del último banco te lo dice. Después de las 12:10 la puerta ya no se abre.
+- Al entrar, fundido y estás dentro, sentado en un banco a media nave. Se ven los vecinos que han entrado (los anónimos y los únicos que van) sentados en los bancos, Don Anselmo en el ambón y Vasile al fondo, junto a la pila. Es una escena con escenas.gd: el sermón, el cestillo que pasa por el pasillo y la salida. Sales con la gente a las 13:00. El reloj salta a las 13:00 con `set_time` de game.gd, como ya hace «Ir a día y hora» del modo desarrollo. Es el primer salto de hora fuera del modo desarrollo, así que lo aviso a Sistemas y la prueba mira que las rondas, los paseos y las fases del evento lo aguantan.
+- El cestillo: echas 5 €, o lo que tengas si tienes menos. Ganas +2 P.C. Una vez cada domingo.
+- El sermón va en su tono y habla a todos («sus lo digo»). Tiene que pasar palabros, tener el visto bueno de Luis y la traducción de Worldbuilding.
+- Sin misiones nuevas. La historia sigue igual.
+
+**Lo que no es mío.**
+- El interior es de Pretil. `iglesia.gd` y `salv_atrio.gd` no son míos. Cerrar las puertas, el aviso de «Entrar a misa» y los coches de más necesitan el sí de quien los hizo.
+- Los coches, además, el de Optimización.
+- Las campanas: un repique hecho por mí, como el coral del órgano (`tools/fiambre/organo.py`).
+- La ropa nueva: con Texturas y Modelado, y con Sistemas para venderla en el MaxiPrecio (la tienda es de Pretil y Maxi de Sistemas).
+- El salto de hora: `set_time` está en game.gd, que es compartido; aviso a Sistemas.
+
+**Prueba.** Un modo `misa`, como `mercao`: fases y horas, quién va y quién no, las puertas, la ropa, el cestillo, el sermón y la salida, con fotos. Optimización mide cuánta gente cabe antes de cerrarlo.
+
+**Lo que ya dijo Luis** (14 dic): una sola misa; puedes entrar; van las viejas, Maruja, Don Anselmo, los anónimos y los únicos libres, y Vasile pide en la puerta, pero no El Pochi ni Foski; vermú y cola en el asador a la salida; azafrán debajo de un banco del atrio solo los domingos durante la misa (antes miro cómo se cuentan los azafranes del pueblo, y se lo vuelvo a preguntar a Luis al construirlo). Como solo está durante la misa, el domingo que entras te lo pierdes.
+
+**Aceptadas por Luis el 14 dic** («ME parece bien»):
+1. Los únicos que van a misa, ¿con ropa de domingo o con la suya de siempre? Yo les dejaría la suya, porque se les reconoce por ella, y la ropa de domingo para las viejas y los anónimos.
+2. Si no tienes ni un euro, ¿+2 P.C. igual? Yo sí, y una vieja comenta en voz baja lo poco que has echado.
+3. «Entrar a misa» de 11:00 a 12:10, y el reloj salta a las 13:00. ¿Vale?
+4. Precio de la ropa de domingo: en el MaxiPrecio hoy todo vale 20 € y en el Mercao' igual. Yo la pondría algo más cara, de 30 a 60 € la pieza (la americana y el abrigo los más caros), porque es ropa de vestir.
+
+### 6.1 Las frases de la misa (borrador para Luis, 14 dic 2026)
+
+Luis, 14 dic: «Si, empieza. Habría que hacer la iglesia por dentro también para las animaciones y escenas durante el sermón. Avisa a Pretil para que la haga, yo le paso las fotos por dentro». Pretil, Optimización, Sistemas y Texturas tienen ya el mensaje (el de Pretil, en cola cuando lo mandé). Estas frases son solo un borrador: no están en loc.gd. Cuando Luis las apruebe, las meto, pasan palabros y Worldbuilding las traduce.
+
+**El sermón de Don Anselmo** (uno distinto cada domingo, por turno):
+1. «Queridos hermanos: el Señor multiplicó los panes y los peces.» / «En este pueblo también se multiplica algo: los chismes. Uno sale por la puerta de la iglesia y a la plaza llega con tres hijos y una herencia.» / «Así que esta semana, antes de contar ná, sus preguntáis: ¿esto lo ha dicho el Señor, o lo ha dicho la Maruja?»
+2. «El octavo mandamiento dice: no darás falso testimonio ni mentirás.» / «Y el que me dijo en marzo «don Anselmo, el lunes le devuelvo los veinte euros» está aquí sentao. En la tercera fila.» / «No miro a nadie. Pero el lunes ha pasao ya treinta y cinco veces.»
+3. «Hoy toca la gula, que es pecado capital.» / «Y sus lo digo con cariño: el que a la salida se come un pollo entero del asador no está celebrando el día del Señor. Está celebrando el pollo.» / «Medio pollo, hermanos. Medio. Y el otro medio, pa'l que no tiene.»
+4. «Hermanos, la paz del Señor no se manda por guasap.» / «Se da aquí, con la mano y mirando a la cara. Que el domingo pasao vide a dos dándose la paz y cada uno mirando el móvil.» / «Y no eran críos, que tenían entre los dos ciento sesenta años.»
+- Cierre, siempre igual: «Podéis ir en paz. Y el cestillo, que pasa ahora, también es palabra de Dios.» / «Dios sus lo pague a tos, que el tejao de la iglesia no se arregla con avemarías.»
+
+**El cestillo** (lo dice la vecina de al lado):
+- Echas 5 €: «Cinco euros. Pues sí que estás tú hoy {espléndido|espléndida}.»
+- Echas menos de 5 €: «¿Eso es lo que echas? Con eso no se paga ni la vela.» / «Yo no digo ná. Pero lé visto.»
+- No tienes ni un euro: «¿Ná? ¿No echas ná?» / «Pues reza el doble, que de algo tendrás que pagar.»
+
+**Entrar tarde y la puerta cerrada**:
+- De 12:00 a 12:10, una vieja del último banco, cuando entras: «A estas horas, {hijo|hija}. Siéntate atrás, que alante están las que madrugan.»
+- Después de las 12:10, el aviso: «La puerta está cerrá. Haber madrugao.»
+
+**Don Anselmo en la portada**:
+- Antes (11:00 – 11:50): «Pasa, {hijo|hija}, que hoy hay sitio. Bueno, hay sitio tos los domingos.» / «Y si no entras, por lo menos no fumes en la puerta, que el humo sube y ahí arriba se lo toman a mal.»
+- Después (13:00 – 14:00): «Ve en paz, {hijo|hija}. Y vuelve el domingo que viene.» / «Que la semana es mu larga y tú el jueves tiés mucho que contarme.»
+
+**Los vecinos en el empedrado** (una frase cada uno, la misma antes y después de misa):
+- Paca: «Yo vengo a las siete pa coger sitio, que alante se oye mejor.» / «No al cura. A las de detrás.»
+- Josefa: «Me he puesto el abrigo bueno. El de los entierros.» / «Es el mismo, pero el domingo lo llevo con broche.»
+- Dolores: «Cuarenta años viniendo a misa de doce, {hijo|hija}.» / «Me sé el sermón de memoria. Y lloro igual, ¿eh? Que una cosa no quita la otra.»
+- Tomasa: «Me fumo uno antes de entrar, que dentro se hace mu largo.» / «Si preguntan mis hijos, esto es incienso.»
+- Pili: «Me he puesto la faja de los domingos, que apreta más que la de diario.» / «Pa estar de rodillas no es lo mejor. Pa estar guapa, no hay otra.»
+- Maruja: «Yo me pongo en el último banco, {hermoso|hermosa}.» / «Desde ahí veo quién comulga y quién no. Y quién debería.»
+- Feliciano: «Hoy es domingo. Quedan cuatro días pa'l jueves.» / «Vía pedirle a Dios que el jueves haya jamón asao.» / «Si Dios es bueno, que lo es, habrá.»
+- Eduț: «En Rumanía iglesia ser más grande. Con más oro. Y cura con barba hasta aquí.» / «Aquí cura sin barba. Así no poder rezar en serio. Futu-i, qué tristeza.»
+- Vasile, pidiendo en la puerta: «Una monedita pa Vasile, que Vasile también ser hijo de Dios.» / «De Dios y de una señora de Constanța. Pero ella no coger el teléfono.»
+
+**Propuesta: que el sermón se acuerde de los recaos de Don Anselmo.** Sus frases ya prometen «Te pongo en las peticiones del domingo» y «El domingo hablo de ti en la homilía. Sin decir el nombre. Casi.». Al final del sermón, si esa semana le has hecho el recao:
+- «En las peticiones de hoy: por los que hacen recaos sin preguntar. Que sí, que es por ti, {hijo|hija}.»
+
+Y si no se lo hiciste:
+- «Y hay uno aquí que me debe un recao. No digo quién.» / «Pero está sentao a tu lao, {hijo|hija}. Bueno, eres tú.»
+
+**Lo que han contestado los demás (14 dic).**
+- Pretil: el interior lo apunta, pero no lo empieza hasta que Luis se lo pida en su sesión o le pase las fotos de dentro. Ve bien en principio cerrar la portada por horas y poner el aviso «Entrar a misa», pero antes quiere mirar `iglesia.gd` y `salv_atrio.gd`. Que la gente espere de pie en el empedrado, sí. Si alguien puede sentarse en los monolitos, lo mira con `asientos.gd`. Los coches no son suyos.
+- Optimización:
+  - Gente por nivel, como en el Mercao': [10, 16, 22, 25, 25] de Muy baja a Ultra, y 14 como mucho en móvil. Nadie aparece a menos de unos 22 m.
+  - Coches: de los aparcados de traffic.gd, sin física ni tick. Entre 8 y 12; 6 en Muy baja y en móvil. Se ponen a las 10:30 y se quitan a las 14:00.
+  - Nada de la misa se construye al arrancar. Se crea el domingo dentro de su horario y se libera al acabar.
+  - Los materiales, por `Texturas.mat()` o el TINT_SHADER, y las texturas con mipmaps. El interior de Pretil, de unas 300 llamadas como mucho.
+  - Lo medirá en PC y en el Realme cuando exista el modo `misa`.
+- Sistemas:
+  - El salto de hora va al principio de las escenas de dentro, cuando no se ve el pueblo, para que rondas, paseos y tráfico se coloquen antes de salir. Se hace con `set_time(13)`, `hud.obj_tag.text = _tag()` y `police.reset()`; `props.mend` no.
+  - Hay que comprobar que nada se salta lo que pasa entre las 11 y las 13 (cartas, llamadas, chismes, tiendas, eventos) y bloquear la misa durante las misiones con tiempo.
+  - Precio por pieza: Sistemas añade un campo «precio» en `open_shop_ropa` y `maxi.gd`. Las piezas sin precio siguen a 20 €.
+  - Hay que cambiar la frase de Maxi «Tó a %d euros, ¡maxiprecio único!». Propone: «¿Te pruebas algo? Casi tó a %d euros, y lo de domingo un poquito más.» Necesita el sí de Luis.
+  - El cestillo: `mini(5, money)`, `_refresh_counts()`, `add_pc(2)` y `stats["cestillo"] = día`.
+- Texturas y Modelado no puede hacer la ropa. La hago yo y Texturas repasa los materiales.
+- Pretil (14 dic): empieza el interior. Será `iglesia_dentro.gd`, un set sobre obra.gd colgado de `g.world.iglesia_dentro` (null en Camuñas y hasta que exista). Los nombres son provisionales:
+  - Entrada: `door_out`, `out_spawn`, `out_h`, `in_door`, `in_spawn` y `open`.
+  - Cura: `altar_spot`/`altar_h` y `ambo_spot`/`ambo_h`.
+  - Bancos: `pews` (c, y, h, half, n, row, block), `pew_place(i, k)`, `player_pew` y `player_place`.
+  - Pasillo y fondo: `aisle`, `font_spot`/`font_h` (Vasile), `back_spots` y `organ_spot` (en las fotos no hay órgano; es solo un punto para el sonido).
+  - Cámaras: `shots` con «fondo», «ambon» y «altar».
+  - Hace primero la caja y luego el mobiliario. No pone figuras de santos sin preguntar a Luis, ni a nadie dentro.
+  - Portada oeste: hoy solo está dibujada cerrada. Para verla abierta hace falta geometría nueva, y Pretil se la enseñará a Luis antes. Hasta entonces la gente «entra» desapareciendo delante de ella.
+  - Aviso «Entrar a misa»: `g.world.church.spot(-1.4, -11.2)`.
+  - Coches: solo en la fila pintada del muro norte (`church.bays`). No pueden ir en el empedrado, en las plazas de discapacitados, en el pasaje de la torre ni en la plazuela. El sí es de Sistemas y Optimización.
+  - Esperar de pie en el empedrado, sí; para colocar a la gente, `salv_atrio.stones`. Sentarse, solo en `stones[2]`, y con un seat() que Pretil le preguntará antes a Luis. En `stones[0]` ya está el azafrán aprobado del empedrado.
+- Pretil, más tarde (14 dic): el interior está instalado y probado, pero falta el visto bueno de Luis. Cambios sobre lo provisional:
+  - Entrada: `in_door` está a los pies, ante el cancel (llegar con un alcance de 0,8 m o más), e `in_spawn` 1 m más adentro.
+  - Cura: `altar_h` y `ambo_h` = PI. Hay un sitio nuevo, `sede_spot`/`sede_h`: la silla del cura, que también es un asiento.
+  - El presbiterio está 0,48 m más alto que la nave, con tres gradas: la altura de quien esté ahí sale de `MapData.foot(punto)`.
+  - Bancos: los asientos están a `level + 0.45`. Hay 76 bancos en cuatro bloques y cada uno es un asiento de asientos.gd; `sit_down`/`stand_up` están probados.
+  - Cámaras: «fondo», «ambon» y «altar».
+  - Nadie va en `organ_spot`, y no se añaden luces dentro (ya hay 8 omni).
+  - Los nichos están vacíos, sin figuras: lo decide Luis. La portada de fuera sigue dibujada cerrada.

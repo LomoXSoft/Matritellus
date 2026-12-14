@@ -103,7 +103,7 @@ Ninguno está en `guion/apodos_reales.txt` (Bigotes, Guapa y Corneta lo estaban:
 - Dice: «De moza me rondaban seis. Lo que pasa es que de noche.»
 
 **Tía Vicenta la Caldos**
-- Lo cuenta: «Esa es la Tía Vicenta, la Caldos. Cocina tan mal que su marido comía tós los días en el bar.» «Se murió en el bar. De gusto.»
+- Lo cuenta: «Esa es la Tía Vicenta, la Caldos. Guisa tan mal que su marido comía tós los días en el bar.» «Se murió en el bar. De gusto.»
 - Dice: «Con mis caldos he criao ocho hijos. Y los ocho viven. Lejos, pero viven.»
 
 **Tía Agapita la Ventosa**

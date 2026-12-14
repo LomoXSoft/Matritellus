@@ -131,6 +131,10 @@ func _wanted() -> Array:
 			# LADRILLAZO at the Recress (ladrillazo.gd): Girar, Soltar, ↺ and II; the stick on the left moves the piece
 			var lz = g.get("ladrillazo")
 			return lz.touch_buttons() if lz != null else []
+		"canaston":
+			# CANASTÓN at the Recress (canaston.gd): Tirar (held and let go), II; Jugar/Otra and Dejar la máquina
+			var cn = g.get("canaston")
+			return cn.touch_buttons() if cn != null else []
 		"perchos":
 			# a game of perchos with Felipe (perchos.gd): Tirar (or Otra), and Atrás
 			var pc = g.get("perchos")

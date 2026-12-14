@@ -67,6 +67,10 @@ var intro_seen := false                          # so going back to the main men
 ## start: that one died on the way, so this one starts in Muy baja and says so (game.gd _after_intro). And while nobody
 ## has chosen, a graphics chip built into the processor starts in Baja, as a phone does.
 const BOOT_MARK := "user://arranque_en_curso.txt"
+## A mark left behind is no death when Android says the game had been put away, or closed by the player, after it
+## was left (13 Dec 2026, ImportarCoconia on the RMX5051: Home pressed while the town loads, and Android closing the
+## game it no longer shows; its notice of being put away never came, the thread busy building). salida_android.gd.
+const Salida = preload("res://scripts/salida_android.gd")
 var safe_boot := false                           # (this start was put in Muy baja because the last one died)
 var boot_test := ""                              # (the self-test's own mark, so the real one is never touched)
 var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8, "music": 7, "sfx": 8, "lang": "es", "keys": {},
@@ -192,6 +196,14 @@ func boot_mark(on: bool) -> void:
 	elif FileAccess.file_exists(p):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
+## the last start died loading: its mark is still there, and Android does not say the game was put away or closed
+## by the player after the mark was left (a crash or a hang always is a death; where Android cannot tell, the mark
+## alone, as before)
+func boot_died(p := BOOT_MARK) -> bool:
+	if not FileAccess.file_exists(p):
+		return false
+	return not Salida.away(Salida.last(), int(FileAccess.get_modified_time(p)) * 1000)
+
 ## a number that goes up and down between two ends (the field of view), `by` at a time
 func nudge(key: String, by: int, lo: int, hi: int) -> void:
 	data[key] = clampi(int(data[key]) + by, lo, hi)
@@ -262,7 +274,7 @@ func _ready() -> void:
 					data[key] = PHONE_MEDIA[key]
 		data["movil_v"] = 2
 		moved = true
-	if not testing and (first_and_safe(FileAccess.file_exists(BOOT_MARK), fresh) or moved):
+	if not testing and (first_and_safe(boot_died(), fresh) or moved):
 		save()
 	if lite:                                    # (Muy baja, whatever was saved)
 		for key in GRAPHICS:

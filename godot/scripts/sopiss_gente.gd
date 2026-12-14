@@ -15,6 +15,12 @@ extends RefCounted
 ##
 ##   They are anonymous neighbours (id ""), standing (still), so the town's own rules for neighbours leave them where they
 ##   are. Until the office is built (world.sopiss), there is nobody.
+##
+##   A car coming hard at the front (the fifth shortcut goes through the office: atajo_sopiss.gd; the user, 13 Dec 2026:
+##   «la gente dentro se aparta de un grito»): sopiss.gd's crash_coming. Whoever is in shouts (Loc "sopiss_grito") and
+##   jumps out of the lane (sopiss.lane_zone) to the nearest spot of the office out of it; if the front holds, back to
+##   their places a little after. While it lies broken (sopiss.smashed) nobody stands in the lane, the cleaning lady's
+##   round included; mended, all as before.
 
 const Parts = preload("res://scripts/parts.gd")
 const HEAR_R := 9.0               # how near the glass you must be to hear them
@@ -31,6 +37,10 @@ const CLEANER_LOOK := {
 	"eye_color": 0x2a1c14, "earrings": 1, "scale": 0.92, "build": 1.16, "hat": "",
 }
 const CUSTOMER_VOICES := ["adult_m", "adult_m", "adult_f", "adult_f", "old_m", "old_f"]
+const DASH := 4.2                 # how fast they jump out of the lane (m/s; the town walks them at 1.6)
+const DASH_SECS := 1.8            # ...for this long
+const BACK_AFTER := 9.0           # a front that held: back to their places after this
+const LANE_OFF := 0.9             # how far from the lane a safe spot must be (m)
 
 var G
 var place                          # world.sopiss
@@ -48,6 +58,12 @@ var _ci := 0                       # the spot of the round the cleaning lady is 
 var _mop_t := 0.0
 var _hum_t := 0.0
 var hum: Hum
+var shouts := 0                    # how many have shouted at a car coming (the self-test)
+var _lane := PackedVector2Array()  # the shortcut's lane through the office (sopiss.lane_zone), worked out once
+var _dash_t := 0.0                 # > 0: they are jumping out of the way
+var _back_t := 0.0                 # > 0: out of the way still, until the front is seen to hold
+var _was_smashed := false
+var _floor: Array = []             # Vector2: the office's floor in a grid, away from its walls (safe_spot)
 
 func setup(game, at = null) -> void:
 	G = game
@@ -70,6 +86,8 @@ func setup(game, at = null) -> void:
 	G.add_child(hum.player)
 	open = not bool(place.get("is_open"))     # (so that the first look below puts everybody where they belong)
 	_swap(not open)
+	if place is Object and place.has_signal("crash_coming"):
+		place.crash_coming.connect(_on_crash)
 
 ## an anonymous neighbour at a spot inside, staying there
 func _person(look: Dictionary, voice: String, at: Vector2):
@@ -174,6 +192,28 @@ func tick(dt: float, pp: Vector2) -> void:
 	var want: bool = bool(place.get("is_open"))
 	if want != open and not _watched():
 		_swap(want)
+	var smashed: bool = place.get("smashed") == true
+	if _was_smashed and not smashed:          # (the front mended: everybody to their places)
+		_places()
+	_was_smashed = smashed
+	if smashed:                               # (broken: nobody stands in the lane)
+		for n in here():
+			if in_lane(n.home):
+				n.home = safe_spot(n.home)
+	if _dash_t > 0.0:                         # (out of the way, quick)
+		_dash_t -= dt
+		for n in here():
+			var to: Vector2 = n.home - n.p
+			if to.length() > 0.001:
+				n.p += to.limit_length(DASH * dt)
+				n.h = atan2(to.x, to.y)
+				n.sync()
+		return
+	if _back_t > 0.0:
+		_back_t -= dt
+		if _back_t <= 0.0 and not smashed:
+			_places()
+		return
 	var quiet: bool = G.dlg != null or not (G.phase == "play" or G.phase == "free") or G.paused
 	if open:
 		_talk(dt, pp, quiet)
@@ -231,7 +271,11 @@ func _clean(dt: float, pp: Vector2, quiet: bool) -> void:
 			mop.rotation.z = sin(Time.get_ticks_msec() * 0.004) * 0.25
 		if _mop_t <= 0.0:
 			_ci = (_ci + 1) % round_.size()
-			cleaner.home = round_[_ci]
+			for k in range(round_.size()):        # (the front broken: none of her round in the lane)
+				if not (place.get("smashed") == true and in_lane(round_[_ci])):
+					break
+				_ci = (_ci + 1) % round_.size()
+			cleaner.home = round_[_ci] if not (place.get("smashed") == true and in_lane(round_[_ci])) else safe_spot(round_[_ci])
 			_mop_t = randf_range(4.0, 8.0)
 	var by: bool = near(pp, HUM_R) and not G.paused
 	if by:
@@ -243,6 +287,101 @@ func _clean(dt: float, pp: Vector2, quiet: bool) -> void:
 	if not quiet and near(pp, HEAR_R) and _hum_t <= 0.0 and not cleaner.is_barking():
 		cleaner.bark(Loc.t("sopiss_tarareo").pick_random(), 3.2)
 		_hum_t = randf_range(5.0, 9.0)
+
+# ---------------- a car coming at the front: out of the way ----------------
+## who is in the office now: the two of them open, the cleaning lady shut
+func here() -> Array:
+	var out: Array = []
+	for n in ([seller, customer] if open else [cleaner]):
+		if n != null and is_instance_valid(n) and not n.away:
+			out.append(n)
+	return out
+
+## the shortcut's lane through the office, with a margin: where nobody should be when a car comes
+func in_lane(p: Vector2, more := 0.0) -> bool:
+	if _lane.is_empty() and place is Object and place.has_method("lane_zone"):
+		_lane = place.lane_zone()
+	if _lane.size() < 3:
+		return false
+	if Geometry2D.is_point_in_polygon(p, _lane):
+		return true
+	for i in range(_lane.size()):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, _lane[i], _lane[(i + 1) % _lane.size()])) < LANE_OFF + more:
+			return true
+	return false
+
+## the nearest place in the office out of the lane: the desks, the cleaning round, the room's corners a little in
+func safe_spot(from: Vector2) -> Vector2:
+	var cands: Array = (place.desk_spots as Array) + (place.clean_spots as Array)
+	var room = place.get("room")
+	if room is PackedVector2Array and room.size() >= 3:
+		var mid := Vector2.ZERO
+		for q in room:
+			mid += q
+		mid /= room.size()
+		for q in room:
+			cands.append(q + (mid - q).limit_length(0.7))
+		if _floor.is_empty():                  # (and the floor in a grid, so that one steps aside rather than crosses the room)
+			var lo := Vector2(INF, INF)
+			var hi := -lo
+			for q in room:
+				lo = lo.min(q)
+				hi = hi.max(q)
+			var x := lo.x + 0.4
+			while x < hi.x:
+				var z := lo.y + 0.4
+				while z < hi.y:
+					var g := Vector2(x, z)
+					if Geometry2D.is_point_in_polygon(g, room) and not _near_wall(g, room, 0.5):
+						_floor.append(g)
+					z += 0.6
+				x += 0.6
+		cands += _floor
+	var best := from
+	var best_d := INF
+	for c in cands:
+		var d: float = (c as Vector2).distance_to(from)
+		if d < best_d and not in_lane(c, 0.4):            # (a little more than the margin: out of it for sure)
+			best = c
+			best_d = d
+	return best
+
+func _near_wall(p: Vector2, ring: PackedVector2Array, r: float) -> bool:
+	for i in range(ring.size()):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])) < r:
+			return true
+	return false
+
+## sopiss.gd's crash_coming: a shout, and out of the lane
+func _on_crash(_from: Vector2) -> void:
+	var who: Array = here()
+	if who.is_empty():
+		return
+	var lines: Array = Loc.t("sopiss_grito")
+	var i: int = randi() % lines.size()
+	for n in who:
+		if in_lane(n.p) or in_lane(n.home):
+			n.home = safe_spot(n.p)
+		n.state = "idle"
+		n.bark(String(lines[i % lines.size()]), 2.4)
+		i += 1
+		shouts += 1
+	_dash_t = DASH_SECS
+	_back_t = BACK_AFTER
+	talk_i = -1                                # (the talk is cut short: from the start the next time)
+	line_i = 0
+
+## everybody back to their own places (the front held, or was mended)
+func _places() -> void:
+	var desks: Array = place.desk_spots
+	if seller != null and is_instance_valid(seller):
+		seller.home = desks[0]
+	if customer != null and is_instance_valid(customer):
+		customer.home = desks[1]
+	if cleaner != null and is_instance_valid(cleaner):
+		cleaner.home = (place.clean_spots as Array)[_ci]
+	_back_t = 0.0
+	_dash_t = 0.0
 
 ## talking to them through the glass: an answer from inside, nothing more
 func talk(who) -> bool:

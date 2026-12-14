@@ -723,7 +723,9 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 					e["idle"] = 0.0
 					c.drive(0.0, steer, true, true, dt)
 					continue
-		if fed_up and cp.distance_to(e.get("fed_at", cp)) > 12.0:      # (got by them: the next one is waited for again)
+		var fed_at: Vector2 = e.get("fed_at", cp)       # (where the one it lost patience with stands)
+		if fed_up and ((cp - fed_at).dot(f) > nose + 3.0 or cp.distance_to(fed_at) > 25.0):      # (got by them, or gone another way: the next one is waited for again.
+			# Not counted from where it began to brake: the full self-test, 14 Dec 2026, a car level with them, steering round, forgot it and pulled back into them)
 			e["fed_up"] = 0.0
 			e["barge"] = false
 		if not near.is_empty():
@@ -739,6 +741,9 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 					e["rev"] = 2.3
 					e["rs"] = -signf(diff) if absf(diff) > 0.08 else (1.0 if e["lat"] > lane else -1.0)
 					e["tries"] = int(e.get("tries", 0)) + 1
+					e["try_at"] = cp
+					if e["tries"] >= 4 and far <= 55.0:    # four times up against it with someone watching: no room, back the way it came
+						_turn_round(e)
 					continue
 				stop = (jam or hold) and near_d < 4.5
 				honk = shy or (stop and near[4] != null and near[4] == game.in_car)
@@ -755,7 +760,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 			e["wait"] += dt
 			if near[3] == PERSON:
 				if float(e.get("fed_up", 0.0)) == 0.0:
-					e["fed_at"] = cp
+					e["fed_at"] = near[0]
 				e["fed_up"] = float(e.get("fed_up", 0.0)) + dt
 			if near[3] == VEHICLE and e["wait"] > 3.0 and (on_duty(e) or not (e.get("route", []) as Array).is_empty()):
 				_clear_parked(near[4])
@@ -783,10 +788,11 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 				e["rev"] = 1.4
 				e["rs"] = -signf(diff) if absf(diff) > 0.08 else (1.0 if randf() < 0.5 else -1.0)
 				e["tries"] = int(e.get("tries", 0)) + 1
+				e["try_at"] = cp
 				if e["tries"] >= 4 and far <= 55.0:    # still stuck with someone watching: give up on this street
 					_turn_round(e)
 		else:
 			e["stuck"] = maxf(0.0, float(e.get("stuck", 0.0)) - dt)
-			if speed > 4.0:
-				e["tries"] = 0
+			if speed > 4.0 and cp.distance_to(e.get("try_at", cp)) > 15.0:      # (going, and away from where it got stuck: not a run-up between two tries.
+				e["tries"] = 0                                                  #  The full self-test, 14 Dec 2026: back and forth for 20 s behind somebody, never turning round)
 	_probe_to("")

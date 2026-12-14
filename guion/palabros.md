@@ -73,6 +73,10 @@ Y más (Luis, 23-11-2026), también en boca de todos:
 - **«Sentido» → «sentío»:** **«¡Que me has dao en tó el sentío!»**, «Y no en el buen sentío».
 - **Sin arcaísmos:** las formas viejas de «Cómo hablan los mayores» (abora, cimenterio, escuro, dispierto, poblema,
   bueso, uguas, mujuer, ebros, busanillo…) no van en los diálogos: «Son demasiado arcaicas» (Luis, 23-11-2026).
+- **«Mírala» → «míala»**, y lo mismo con todas: **míame, míate, míalo, míala, míalos** (Luis, 13-12-2026: «Sí,
+  todas»): «Y mírala ahora, que no cabe por la puerta» → **«Y míala ahora, que no cabe por la puerta»**; «¡Mírame,
+  mírame!» → **«¡Míame, míame!»**. Lo dice todo el que habla manchego, críos incluidos; la prueba `palabros` lo vigila
+  (regla «míala»). El aviso de la Agenda («Mírala en la Agenda», `t_fondo_new`) es menú y no cambia.
 - **«Bordillo» → «cerquillo»:** **«Ese cerquillo no estaba ahí»**. La peña sigue llamándose «El Bordillo» (Luis, 25-11-2026: no cambia).
 - **Perros y vehículos (Luis, 25-11-2026: «Me gustan todos»):** el Renol 4L es **«un cuatro latas»**; el perro
   atropellado dice **«¡Cai, cai, cai!»**; al que le da al perro le gritan **«¡Animal! ¡Que es un perro, no un bolo!»**. Los
@@ -277,7 +281,7 @@ Salen en las frases de la pantalla de carga (loc.gd «loading_chores»).
 | golismero / golismera | cotilla: el que todo lo curiosea y se mete en lo de los demás (Luis, 23-11-2026) |
 | lanterillo | viejo, dicho con retintín |
 | medios | mellizos |
-| monillo | pequeño y bonito |
+| monillo / monilla | pequeño, de tamaño o de estatura (Luis, 13-12-2026): «¡Qué chico más pequeño!» → **«¡Qué chico más monillo!»**; «el hombre ese que es muy bajito» → **«el hombre ese que es mu monillo»**. No quiere decir «bonito» |
 | ir monono | ir borracho |
 | salicón | arisco, poco sociable |
 | tempranillo | el nacido antes de tiempo (o antes de la boda) |
@@ -314,9 +318,52 @@ automáticos, que fallan bastante; lo marcado con (?) es lo que he entendido, no
 | llegar desalambreao | llegar muerto de hambre y de sed, «con de todo» |
 | pegar un rabión | lo que te da por hincharte a comer: un atracón que sienta mal (?) |
 | (comida) revenía | pasada: que huele o sabe mal |
-| monillo, monilla | el pequeño de la casa, por muy mayor que sea: «soy siempre la monilla» |
+| monillo, monilla | el pequeño de la casa, por muy mayor que sea: «soy siempre la monilla» (de «monillo», pequeño; ver «Cómo es la gente») |
 | chumeco | dicho como halago: «¡mira qué chumeco es!» |
 | chiquiñuelas | lo que te llaman para mandarte callar: «anda, cállate, chiquiñuelas» — poca cosa, simple (?) |
+
+## Lo que se sacó de José Mota (13-12-2026)
+
+De los subtítulos de 62 vídeos suyos de pueblo: maneras de hablar, nunca sus chistes. Las 42 propuestas y las
+respuestas de Luis están en `guion/mota_propuestas.md`; las frases, en `generic_old`, `generic` y `generic_kid`.
+
+**Lo de Mota no se usa** (Luis, 13-12-2026: «De José Mota puro no usar nada»). Ni sus muletillas («pero hoy no, mañana»,
+«la condumia»), ni sus inventos («el corral de los quietos»), ni sus personajes. Tampoco «¡ansia viva!», «demasiado
+vinculado a José Mota». **La excepción es «a ver si me comprendes»**: se dice en el pueblo como una frase más, y
+alguno la tiene de coletilla.
+
+**No se dice en Madridejos** (Luis): «la mi mujer» (el artículo delante del posesivo); «la viajera» por el autobús de
+línea; el diminutivo en **-ico** («lastimica»). Allí se dice **-ito**, y también **-illo**.
+
+| Palabro | Qué quiere decir |
+|---|---|
+| se conoce que… | por lo que se ve: el chisme que se deduce sin haber visto nada |
+| la que se lió / la que formó | el escándalo que hubo |
+| andar por las esquinas | lo sabe ya todo el pueblo |
+| varear | tirar la aceituna dando con la vara |
+| tontaina | tonto, dicho flojito (también entre críos) |
+| cabestro | bruto, animal |
+| roñoso | tacaño |
+| gentuza | gente de fuera que no gusta |
+| mostillo | dulce de mosto cocido de la vendimia |
+| el hito de la linde | la piedra que marca dónde acaba tu tierra, y por la que se pelean los vecinos |
+| darle a uno un aire | ponerse malo por una corriente |
+| secarral | tierra seca, cuando no llueve |
+| quemarse la sangre | rabiar |
+
+**Juramentos y Dios:** «que me caiga un rayo si…», «que Dios nos pille confesaos», «Dios se lo pague», «Sodoma y
+Gomorra», «¡la madre que te parió!», «sí, hombre, sí» (el sí que es un no).
+
+**Refranes:** «salir de Málaga pa meterse en Malagón» y «de Guatemala a Guatepeor» (de mal en peor); «a borrico muerto,
+la cebada al rabo»; «quien nace lechón, muere cochino»; «no es trigo limpio»; **«lo suyo y lo del vecino»** (Luis: así,
+no «lo del inglés»); «pa dar y regalar»; «unos tienen la fama y otros cardan la lana»; «cuando el río suena, agua lleva».
+Y uno fuerte de Luis: **«Guarra la madre, guarra la hija, guarra la manta que las cobija.»**
+
+**Cómo se cuenta un chisme:** «se conoce que…»; el razonamiento en cadena («si… es que…, y si… es que…»); señalar por la
+familia o el oficio («la hija del de las bombonas»); «yo no digo ná, pero…»; cerrar con «esto no lo sabe nadie, ¿eh?».
+**Cómo se echa una bronca:** pregunta tras pregunta («¿y te paece bonito? ¿quién te has creío que eres?»); el «no tiene»
+tres veces, subiendo; meter a toda la familia; «ya ni vienes por… ni pasas por…»; la amenaza con remate («te pongo
+mirando pa Consuegra»); «mira que te tenía dicho…».
 
 ---
 

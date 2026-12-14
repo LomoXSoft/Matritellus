@@ -59,10 +59,12 @@ const MarcasS = preload("res://scripts/marcas.gd")
 const EntradasS = preload("res://scripts/entradas.gd")
 const ZonasS = preload("res://scripts/zonas.gd")
 const ViajeS = preload("res://scripts/viaje.gd")
+const ViajeMapaS = preload("res://scripts/viaje_mapa.gd")
 const RecressS = preload("res://scripts/recress.gd")
 const RallyS = preload("res://scripts/rally.gd")
 const TokkenS = preload("res://scripts/tokken.gd")
 const LadrillazoS = preload("res://scripts/ladrillazo.gd")
+const CanastonS = preload("res://scripts/canaston.gd")
 const AjedrezS = preload("res://scripts/ajedrez_humano.gd")
 const CalentarS = preload("res://scripts/calentar.gd")
 const GarageS = preload("res://scripts/garage.gd")
@@ -552,6 +554,7 @@ var viaje                       # to another town and back: its gates on the roa
 var recress                     # "Un torneo en los Galaxy Recress", the Civismo line's second mission (recress.gd)
 var rally
 var ladrillazo                  # LADRILLAZO, the falling-bricks machine of the Recress (ladrillazo.gd): the phase "ladrillazo"
+var canaston                    # CANASTÓN, the basketball machine of the Recress (canaston.gd): the phase "canaston"
 var tokken                      # Tokken 9, the fighting game on the Recress's machines (tokken.gd): the phase "tokken" is its own
 var ajedrez                     # (ajedrez) the mayor's chess mission and the game on the square's boards (ajedrez_humano.gd): the phase "ajedrez"
 var inside_of = null            # which set you are inside when `indoors`: V.I.P. (vip) or the Recress (recress.sala)
@@ -675,22 +678,34 @@ var _breath_log: bool = OS.get_cmdline_user_args().has("--respiros")
 var _breath_us := 0
 var _breath_built := 0
 var _breath_gen := 0
+var _breath_sum := {}           # (--respiros: line -> µs of work up to a breath there)
+var _breath_step := ""
+var _breath_n := 0
+## (T0 of guion/plan_zonas.md, 13 Dec 2026, tried and taken out: drawing the board's frame between two places only
+## every BREATH_MS saved under 1 s of a 54 s load on the Realme and 0.4 s on the PC -- the frames were not the cost.)
 func _boot_breath() -> void:
 	if _breath_log:
 		var now := Time.get_ticks_usec()
 		var st: Array = get_stack()
-		var at: String = ("%s:%d" % [String(st[1]["source"]).get_file(), int(st[1]["line"])]) if st.size() > 1 else "?"
+		if _breath_step != _win_step:
+			_breath_step = _win_step
+			_breath_n = 0
+		_breath_n += 1                           # (a phone's export has no stack: the step and the breath's number in it, the same on both)
+		var at: String = "%s#%d%s" % [_win_step, _breath_n, (" " + String(st[1]["source"]).get_file() + ":" + str(int(st[1]["line"]))) if st.size() > 1 else ""]
 		if _breath_us > 0 and now - _breath_us > 100000:
 			print("boot gap: %5d ms up to %s" % [(now - _breath_us) / 1000, at])
+		if _breath_us > 0:                       # (and all of it, line by line: what «actors» is made of; Optimización, Z0, 13 Dec 2026)
+			_breath_sum[at] = int(_breath_sum.get(at, 0)) + (now - _breath_us)
 		if MapData.built_runs != _breath_built:
 			_breath_built = MapData.built_runs
 			print("boot: the built squares begun (time %d): %.0f ms on this thread, up to %s" % [MapData.built_runs, MapData.built_ms, at])
 		if MapData.built_gen != _breath_gen:
 			_breath_gen = MapData.built_gen
-			print("boot: the built squares ready (%d): %.0f ms going over the faces, up to %s" % [MapData.built_gen, MapData.built_work_ms, at])
+			print("boot: the built squares ready (%d): %.0f ms going over the faces, %d meshes left for the end, up to %s" % [MapData.built_gen, MapData.built_work_ms, MapData.built_left, at])
 		_breath_us = now
 	if _boot == null or Time.get_ticks_msec() - _win_t < BREATH_MS:
 		return
+	MapData.built_step()                         # (a few of the built squares' meshes gone over each time: MapData, step 3)
 	var frame_us := Time.get_ticks_usec()
 	_boot_gap()
 	var keep: Array = []                         # (the music, the sounds and the pad's reading go on through that frame:
@@ -860,6 +875,8 @@ func _ready() -> void:
 		props.setup(self, world)
 		for gar in garages:
 			props.add_garage(gar)], ["lights", _setup_lights], ["the rest", _boot_rest], ["traffic cars", func(): traffic.prewarm()]])
+	if ViajeMapaS.sigue(bar, doing, steps_todo.map(func(st): return st[0])):      # (a trip between towns: its map is the board, and reads this one's bar and line -- viaje_mapa.gd)
+		raya.visible = false                     # (no noughts and crosses under it, for a pad to play unseen)
 	# Nothing of the town is drawn while it is being built (the user's phone, 16 Nov 2026: 0.0.11 died on the loading
 	# screen). The black loading screen hid it, but every frame the graphics card was still sent the whole town as far
 	# as it had got, every piece at its fullest -- small pieces are only kept from far away once it is all up (thin,
@@ -884,15 +901,23 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("res://shots/carga.png")
 		if timing:                                   # (with what memory it holds by then: a phone runs out where a PC does not)
-			print("boot: %-14s %5d ms   memory %5.0f MB   video %5.0f MB%s" % [st[0], Time.get_ticks_msec() - t0,
+			print("boot: %-14s %5d ms   memory %5.0f MB   video %5.0f MB%s   tex %.0f buf %.0f" % [st[0], Time.get_ticks_msec() - t0,
 				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
-				proc_mem()])
+				proc_mem(), Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
 		_boot_gap()
 		await get_tree().process_frame
 		_win_t = Time.get_ticks_msec()
 	if timing:
 		print("boot: all of it     %5d ms" % (Time.get_ticks_msec() - t_all))
 		print("boot: the longest wait for the board %d ms (in %s)" % [_win_max, _win_max_at])
+		if _breath_log and not _breath_sum.is_empty():
+			var ks: Array = _breath_sum.keys()
+			ks.sort_custom(func(a, b): return _breath_sum[a] > _breath_sum[b])
+			var parts: Array = []
+			for k in ks:
+				if _breath_sum[k] >= 40000:
+					parts.append("%s %d" % [k, _breath_sum[k] / 1000])
+			print("boot: the work up to each breath, ms: " + ", ".join(parts))
 		if OS.get_cmdline_user_args().has("--mundo-huella"):
 			world.write_fingerprints(self)
 		var obra = load("res://scripts/obra.gd")
@@ -1217,6 +1242,11 @@ func _boot_rest() -> void:
 			mostrador.input(what))
 	menu.builder = _menu_page
 
+func _medir_memoria() -> void:
+	load("res://scripts/medir_memoria.gd").run(self)
+	if not OS.get_cmdline_user_args().has("--selftest"):     # (with a self-test, it goes on: pictures of the same run)
+		get_tree().quit()
+
 func _boot_done() -> void:
 	preload("res://scripts/texturas.gd").remember()          # (which photographs this start needed: the next one reads them ahead)
 	if preparing:                                # the installer's run: the town built once, its caches written, and away
@@ -1224,8 +1254,18 @@ func _boot_done() -> void:
 		print("preparar: houses' cache %s, %d MB" % [world.lotes.cache_state, int(world.lotes.cache_bytes / 1048576)])
 		get_tree().quit(0 if not String(world.lotes.cache_state).begins_with("broken") else 2)
 		return
-	MapData.built_refresh()                      # (what hand-built places lay near the ground, for the cars on the earth: behind the loading screen)
+	var args := OS.get_cmdline_user_args()      # (what hand-built places lay near the ground, for the cars on the earth: behind the
+	if args.has("--selftest") or args.has("--trailer") or has_node("TrailerDirector") or MapData.viaje.has("from"):
+		MapData.built_refresh()                  #  loading screen; on the way to the logo and the title what is left of it
+	else:                                        #  is gone over while they are up: MapData.built_title, _tick_game)
+		MapData.built_title()
+	if _breath_log:
+		print("boot: the built squares at the end (%d, %d runs): %.0f ms going over the faces, %d meshes left for the end, %d squares" % [MapData.built_gen, MapData.built_runs, MapData.built_work_ms, MapData.built_left, MapData._built.size()])
+	if args.has("--medir-memoria"):              # (Optimización, Z0 of guion/plan_zonas.md: what the loaded town holds, then away)
+		get_tree().create_timer(4.0).timeout.connect(_medir_memoria)
 	apply_graphics()
+	if anuncios != null:
+		anuncios.start()                         # (AdMob only now that the town is up, never while it loads: anuncios.gd)
 	get_tree().create_timer(BOOT_SAFE_AFTER).timeout.connect(func(): Settings.boot_mark(false))      # (the town drawn a while: it went well)
 	_boot_stats = stats.duplicate(true)          # (what the town's building left in them: _leave_game puts it back)
 	_boot_unlocked = unlocked.duplicate(true)
@@ -1339,6 +1379,8 @@ func _pick_language() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var os_lang := OS.get_locale_language()
 	var first: String = "es" if os_lang in ["es", "ca", "gl", "eu", "ast"] else (os_lang if os_lang in ["ja", "pt", "it"] else "en")
+	if os_lang == "pt" and OS.get_locale().begins_with("pt_BR"):
+		first = "br"                               # (a Brazilian phone or PC: the caipira)
 	_boot_menu = MenuS.new()
 	_boot_menu.builder = _menu_page
 	_boot.add_child(_boot_menu)
@@ -2787,6 +2829,9 @@ func _setup_places_and_actors() -> void:
 	ladrillazo = LadrillazoS.new()
 	add_child(ladrillazo)
 	ladrillazo.setup(self)
+	canaston = CanastonS.new()
+	add_child(canaston)
+	canaston.setup(self)
 	await _boot_breath()
 	ajedrez = AjedrezS.new()
 	add_child(ajedrez)
@@ -2995,7 +3040,7 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("m_quit"), "do": _quit_app})
 			return {"title": "", "sub": Loc.t("m_place"), "crest": true, "items": items, "foot": Loc.t("m_foot")}      # (no name on its plaque: it has just faded in and out over the town, the user, 14 Nov 2026)
 		"lang_pick":                             # a new install: which language (_pick_language)
-			var names := {"es": "Español (manchego)", "en": "English", "ja": "日本語", "pt": "Português (alentejano)", "it": "Italiano (ciociaro)"}
+			var names := {"es": "Español (manchego)", "en": "English", "ja": "日本語", "pt": "Português (alentejano)", "it": "Italiano (ciociaro)", "br": "Português do Brasil (caipira)"}
 			for code in Loc.LANGS:
 				items.append({"text": names.get(code, code), "do": _lang_chosen.bind(code)})
 			return {"title": "Idioma · Language · Língua · Lingua · 言語", "items": items, "foot": "",
@@ -8372,7 +8417,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.is_action_pressed("m_accept") or e.is_action_pressed("interact"):
 			_ask_pick(int(_ask["sel"]))
 		return
-	if phase == "rally" or phase == "ladrillazo":      # (LADRILLAZO reads its own keys: ladrillazo._input)
+	if phase == "rally" or phase == "ladrillazo" or phase == "canaston":      # (LADRILLAZO and CANASTÓN read their own keys: their _input)
 		return
 	if phase == "boxing":                        # the ring receives its controls before the HUD (boxing._input)
 		return
@@ -8675,6 +8720,8 @@ func interact() -> void:
 		_start_boxing(_minigame_over)
 	elif recress != null and recress.at_ladrillazo(player.p):
 		ladrillazo.start()
+	elif recress != null and recress.at_canaston(player.p):
+		canaston.start()
 	elif recress != null and recress.at_rally(player.p):
 		rally.start()
 	elif recress != null and recress.at_machine(player.p):
@@ -9111,6 +9158,10 @@ func _physics_process(delta: float) -> void:
 func _tick_game(delta: float) -> void:
 	if not _booted:
 		return
+	if MapData.built_holding:                    # (the built squares' last meshes, under the logo and the title: MapData)
+		MapData.built_step(MapData.BUILT_TITLE_MS if phase in ["intro", "title_in", "title", "title_out"] else INF)
+		if _breath_log and not MapData.built_holding:
+			print("boot: the built squares done under the title (%s): %.0f ms going over the faces, %d squares" % [phase, MapData.built_work_ms, MapData._built.size()])
 	if phase == "trailer":
 		return
 	var dt := minf(delta, 0.05)
@@ -9131,6 +9182,10 @@ func _tick_game(delta: float) -> void:
 	if phase == "ladrillazo":       # at LADRILLAZO in the Recress: the town waits, the clock too (ladrillazo.gd)
 		if ladrillazo != null:
 			ladrillazo.tick(dt)
+		return
+	if phase == "canaston":         # at CANASTÓN in the Recress: the same (canaston.gd)
+		if canaston != null:
+			canaston.tick(dt)
 		return
 	_update_audio(dt)
 	if phase == "tokken":           # at a machine in the Recress: the town waits (nothing of it is drawn meanwhile)
@@ -9786,6 +9841,8 @@ func _tick_game(delta: float) -> void:
 			pr = Loc.t("p_hit_vip")
 		elif recress != null and recress.at_ladrillazo(pp):
 			pr = Loc.t("p_ladrillazo")
+		elif recress != null and recress.at_canaston(pp):
+			pr = Loc.t("p_canaston")
 		elif recress != null and recress.at_rally(pp):
 			pr = Loc.t("r9_play")
 		elif recress != null and (recress.can_play(pp) or recress.at_machine(pp)):
