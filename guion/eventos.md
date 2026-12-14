@@ -505,5 +505,9 @@ jersey de pico (no se vende) y las zagalas el vestido de misa.
   mercadillo se queda (51, 51, 39 y 26 €).
 - **Tenderas en domingo:** con la tienda abierta van con su ropa de diario; el abrigo vuelve al cerrar (probado con
   Josefa).
+- **En el móvil (Realme, 15 dic, APK de prueba `MATRI_ARGS="--selftest --misa"` de cd455afa):** `misa` 43/0. Entran 14 de
+  14 por la puerta sin saltos, 84 sitios sin saltos, 5 coches (4–28 ms cada uno, uno por fotograma), todos sentados en
+  135–234 ms. La prueba es consciente del móvil: gentío recortado a 14 y paso junto a los postes medido por tramo, no
+  por fotograma (Android mueve a los lejanos por turnos). Registros en `logs/movil/`.
 - **Pruebas:** `misa` 43/0 tres veces seguidas (fotos `misa_ropa`, `misa_ropa_espalda`, `misa_viejas`; manda uno a
   cada uno de los 84 sitios de espera: 0 saltos), `mercao` 31/0 con una compra de verdad del velo. Fotos para Luis en `guion/fotos/misa/`.
