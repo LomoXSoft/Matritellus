@@ -60,6 +60,7 @@ var base := {}                        # a visit: the save it came with
 var path := ""                        # ...and its file
 var car_ref = null                    # the car you came in
 var going := false                    # a trip under way: the screen going black
+var written := false                  # ...and its save written: nothing saves over it while this town goes (save(), game.gd _save)
 var arrived := ""                     # how the last arrival here was ("bus", "car", "foot", "load"; the self-test)
 var _trip := {}
 static var wrote := {}               # the save as the last trip left it (the self-test: it outlives the scene)
@@ -595,6 +596,11 @@ func leave(to: String, how: String) -> void:
 	_leave(to, {"slot": int(G.slot), "how": how, "chavisca": _mode()})
 
 func _leave(to: String, trip: Dictionary) -> void:
+	# the shelter's coach comes here by itself, its scene over and the game let go (bus_escena.gd _finish): held again, or the
+	# frames until the town goes are a calm moment, and an autosave that was due wrote this town's name over the trip's save
+	# (the Realme, 14 Dec 2026: back from Camuñas, Madridejos read «camunas» in it and sent you straight back there)
+	going = true
+	G.cine_lock = true
 	var c = careta()
 	if c != null and not (c.companion() as Dictionary).is_empty():      # (somebody comes with you: what she says on the way, viaje_mapa.gd)
 		trip["dice"] = c.gossip()
@@ -663,7 +669,7 @@ func _visit_dict() -> Dictionary:
 
 ## game.gd _save, in a visit (the pause menu's Save, a step begun)
 func save() -> void:
-	if visiting():
+	if visiting() and not written:
 		_store(_visit_dict())
 
 ## the save as it must be for the game to go on in `to`
@@ -683,6 +689,7 @@ func _write(to: String) -> void:
 	d.erase("at")
 	d.erase("car")
 	_store(d)
+	written = true
 	wrote = d.duplicate(true)
 
 ## game.gd _continue: is this save another town's, or a visit to this one? Then it is dealt with here (true)

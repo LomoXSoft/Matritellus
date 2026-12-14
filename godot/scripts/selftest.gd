@@ -35832,7 +35832,10 @@ func _misa_checks() -> void:
 		ge_lv.append(Ge.size())
 	Ge.level_as = 4
 	var ge_want := [Ge.want(6.9), Ge.want(7.0), Ge.want(9.0), Ge.want(11.0), Ge.want(11.5)]
-	_check(ge_lv == [10, 16, 22, 25, 25] and Ge.CROWD_PHONE == 14 and ge_want[0] == 0 and ge_want[1] < ge_want[2] and ge_want[2] < ge_want[3] and ge_want[3] == 25 and ge_want[4] == 0,
+	var ge_lv_ok: Array = [10, 16, 22, 25, 25]
+	if OS.has_feature("mobile"):
+		ge_lv_ok = ge_lv_ok.map(func(k): return mini(int(k), Ge.CROWD_PHONE))
+	_check(ge_lv == ge_lv_ok and Ge.CROWD_PHONE == 14 and ge_want[0] == 0 and ge_want[1] < ge_want[2] and ge_want[2] < ge_want[3] and ge_want[3] == int(ge_lv_ok[4]) and ge_want[4] == 0,
 		"the mass's crowd by the graphics' level %s (14 at most on a phone), growing from seven to eleven and none waiting once they go in %s" % [str(ge_lv), str(ge_want)])
 	Ge.make_spots()
 	var ge_st = g.world.salv_atrio
@@ -36088,6 +36091,7 @@ func _misa_checks() -> void:
 	var sp_last := {}
 	var sp_jumps := 0
 	var sp_top := 0.0
+	var sp_zone := {}
 	var sp_fr := 0
 	var sp_still := 0
 	Engine.time_scale = 4.0
@@ -36118,8 +36122,13 @@ func _misa_checks() -> void:
 					continue
 				sp_out += 1
 				var sp_k: int = sp_n.get_instance_id()
-				if sp_last.has(sp_k) and get_process_delta_time() > 0.0 and ((sp_n.p as Vector2).distance_to(Ge.mouth(0)) < Ge.POSTS or (sp_n.p as Vector2).distance_to(Ge.mouth(1)) < Ge.POSTS):
-					sp_top = maxf(sp_top, (sp_n.p as Vector2).distance_to(sp_last[sp_k]) / get_process_delta_time())
+				if sp_last.has(sp_k) and ((sp_n.p as Vector2).distance_to(Ge.mouth(0)) < Ge.POSTS or (sp_n.p as Vector2).distance_to(Ge.mouth(1)) < Ge.POSTS):
+					var sp_z: Array = sp_zone.get(sp_k, [0.0, 0.0])      # (how far and how long near a gap: a phone steps the far ones in turns)
+					sp_zone[sp_k] = [float(sp_z[0]) + (sp_n.p as Vector2).distance_to(sp_last[sp_k]), float(sp_z[1]) + get_process_delta_time()]
+				elif sp_zone.has(sp_k):
+					if float(sp_zone[sp_k][1]) >= 0.5:
+						sp_top = maxf(sp_top, float(sp_zone[sp_k][0]) / float(sp_zone[sp_k][1]))
+					sp_zone.erase(sp_k)
 				if sp_last.has(sp_k) and (sp_n.p as Vector2).distance_to(sp_last[sp_k]) > sp_far:
 					sp_jumps += 1
 					print("  ..    a jump on the way to a spot: %.1f m, from %s to %s, going to %s (the church's frame); nearest: %s; the way left: %s; posts %s, mouths %s %s" % [(sp_n.p as Vector2).distance_to(sp_last[sp_k]), str(Ge.local(sp_last[sp_k])), str(Ge.local(sp_n.p)), str(Ge.local(sp_e["spot"])), Ge._in_the_way(sp_last[sp_k], sp_n), str((sp_e["path"] as Array).slice(0, 4).map(func(q): return Ge.local(q))), str((g.world.salv_atrio.stones as Array).map(func(q): return Ge.local(q))), str(Ge.local(Ge.mouth(0))), str(Ge.local(Ge.mouth(1)))])
@@ -36128,7 +36137,7 @@ func _misa_checks() -> void:
 				break
 		sp_still += sp_es.slice(sp_from).filter(func(e): return is_instance_valid(e["n"]) and String(e["state"]) == "out").size()
 	Engine.time_scale = 1.0
-	_check(sp_es.size() >= 10 and sp_jumps == 0 and sp_still == 0 and sp_top < 2.0 * Ge.WALK and Ge.settled.size() * 5 <= sp_es.size() and Ge._open(Ge.apron(0)) and Ge._open(Ge.apron(1)) and Ge._open(Ge.apron(0, -1.0)) and Ge._open(Ge.apron(1, -1.0)),
+	_check(sp_es.size() >= 10 and sp_jumps == 0 and sp_still == 0 and sp_top < 1.5 * Ge.WALK and Ge.settled.size() * 5 <= sp_es.size() and Ge._open(Ge.apron(0)) and Ge._open(Ge.apron(1)) and Ge._open(Ge.apron(0, -1.0)) and Ge._open(Ge.apron(1, -1.0)),
 		"out of mass to %d of the %d waiting spots, one after another: %d jumps, %d still walking in the end (%d frames, %.2f h), %d stopped short of theirs: %s; the top pace by the posts %.1f m/s"
 		% [sp_es.size(), sp_all.size(), sp_jumps, sp_still, sp_fr, g.clock, Ge.settled.size(), str(Ge.settled), sp_top])
 	Ge.clear(true)

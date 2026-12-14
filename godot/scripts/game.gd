@@ -4961,6 +4961,8 @@ func _saved_step(d: Dictionary) -> int:
 func _save(step: int) -> void:
 	if coop:
 		return
+	if viaje != null and viaje.written:          # (a trip has written the save the other town goes on from: nothing over it, viaje.gd _leave)
+		return
 	if viaje != null and viaje.visiting():       # (in a town to travel to the save is the one the trip came with: viaje.gd)
 		viaje.save()
 		return

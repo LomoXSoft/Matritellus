@@ -389,6 +389,10 @@ func _there() -> void:
 	var short: bool = not V.go() and not V.going and g._ask == null
 	g.money = 40
 	MapData.viaje["test"] = 2
+	# an autosave due and held back by the coach's scene (the Realme, 14 Dec 2026: it fell between the trip's save and the
+	# town going, said Camuñas again, and Madridejos sent you straight back there): it must not write over the trip's save
+	g.autosave_test = true
+	g._auto_due = true
 	g.interact()
 	await T._frames(4)
 	if g._ask != null:
@@ -427,6 +431,9 @@ func _back() -> void:
 	if m == null or e == null:
 		return
 	await T._frames(30)
+	var kept = g._load_slot(int(g.slot))
+	T._check(String(V.wrote.get("town", "")) == String(V.HOME) and kept is Dictionary and String((kept as Dictionary).get("town", V.HOME)) == String(V.HOME) and not V.written,
+		"the trip's save said Madridejos and no autosave due on the coach wrote Camuñas over it (the trip left «%s», the slot says «%s»); here the game saves again (%s)" % [String(V.wrote.get("town", "?")), String((kept as Dictionary).get("town", "none")) if kept is Dictionary else "no save", str(not V.written)])
 	T._check(MapData.town == "" and not V.visiting() and not g.chavisca and V.arrived == "bus" and mate and C.stage() == "volver" and m.visible and not m.away
 		and m.p.distance_to(g.player.p) < 4.0 and g.money == 40 - 2 * int(V.FARE),
 		"the coach sets the two of you down at Madridejos's station: the story's game again, she beside you (%.1f m), the errand at its last step (%s)" % [m.p.distance_to(g.player.p), C.stage()])
