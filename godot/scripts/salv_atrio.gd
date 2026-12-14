@@ -164,6 +164,11 @@ func build(world) -> void:
 		_poste(at - corner, k == 1)
 		yard.append(at)
 	_saffron(stones[0] - corner)
+	# the low post on the tower's side is a seat, facing the church's door: people wait there for the mass (the user,
+	# 14 Dec 2026, asked whether to put a seat on it: «Vale»)
+	var st: Vector2 = stones[2] - corner
+	var to_door: Vector2 = ((cp.call(0.0, -11.2) as Vector2) - stones[2]).normalized()
+	seat(st.x, ground(st.x, st.y) + BASE + SMALL_TOP, st.y, 0.18, Vector3(to_door.x, 0.0, to_door.y))
 	_commit()
 
 ## A saffron flower hidden on top of the low post on the block's side (the user, 3 December 2026: «Visto bueno,

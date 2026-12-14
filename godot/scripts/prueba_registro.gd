@@ -53,6 +53,8 @@ func run(test) -> void:
 	sheets.append(_sheet())                            # ...waiting for Xandro's
 	g.stats["xandro_won"] = true
 	g.stats["eco_done"] = true
+	for k in ["est_done", "ju_done", "careta_done"]:   # (and what came after El Ecoletas: the station, the Juani, Eusebio's mask)
+		g.stats[k] = true
 	sheets.append(_sheet())                            # the story all done
 	var now: String = Loc.t("log_now")
 	var done: String = Loc.t("log_done")
@@ -71,8 +73,8 @@ func run(test) -> void:
 		"the day's sheet after the bridge: «estate al teléfono» while a call of the story is to come, the town at large once it is all done (%s)" % str(sheets))
 	# the arrows and the map: marcas.gd asks the scripts in the register's order, El Cuartos after the Recress (never the arrow's own)
 	var order: Array = g.RegistroS.marcadores()
-	T._check(order == ["game", "sabotaje", "recress", "apuestas", "ajedrez", "tomasa", "pili", "pintadas", "koke", "xandro", "eco", "javi", "trabajos", "fondo_casa", "eventos"],
-		"marcas.gd's order comes from the register: Josefa's errands and the ham, Don Luis, then as it was by hand, and last the events' errands (Josefa's knickers at El Mercao') (%s)" % str(order))
+	T._check(order == ["game", "sabotaje", "recress", "apuestas", "ajedrez", "tomasa", "pili", "pintadas", "koke", "xandro", "eco", "javi", "trabajos", "fondo_casa", "eventos", "plataforma", "juani", "careta"],
+		"marcas.gd's order comes from the register: Josefa's errands and the ham, Don Luis, then as it was by hand, then the events' errands (Josefa's knickers at El Mercao'), and last the story's later missions (the station, the Juani, Eusebio's mask) (%s)" % str(order))
 	var who: Array = g.marcas.givers()
 	T._check(who.all(func(n): return n != null and is_instance_valid(n)), "marcas.gd's givers() through the register: %d with something for you, none gone" % who.size())
 	# the errands' page: Josefa's line done, the Thursday ham with its count (no other mode reads these two)

@@ -27,6 +27,7 @@ const PecadosS = preload("res://scripts/camunas_fiesta.gd")      # (Camuñas's f
 const DronS = preload("res://scripts/dron.gd")
 const CamaraS = preload("res://scripts/camara.gd")
 const RescateS = preload("res://scripts/rescate.gd")
+const CaretaS = preload("res://scripts/careta.gd")
 
 ## where you arrive: at the foot of the town clock, before its door, in a town that has one built (the user in
 ## Coconia, 7 Dec 2026: «convertir el reloj municipal de camuñas en la nueva zona de comienzo»; camunas_reloj.gd) --
@@ -129,9 +130,11 @@ static func actors(G) -> void:
 	await G._boot_breath()
 	G.perros = PerrosS.new()
 	G.perros.setup(G)
+	G.careta = CaretaS.new()                    # («Una careta pa'l Eusebio»: the errand that comes here from Madridejos; its stall of masks is stood in the clock's square before the festival's crowd is)
+	G.careta.setup(G)
 	if G.pecados == null:                        # (the Pecados y Danzantes, every morning in the clock's square: the user, 11 Dec 2026)
 		G.pecados = PecadosS.new()
-		G.pecados.on = not OS.get_cmdline_user_args().has("--selftest") or OS.get_cmdline_user_args().has("--corpus")      # (the self-test's checks and pictures of the town are of an ordinary morning)
+		G.pecados.on = not OS.get_cmdline_user_args().has("--selftest") or OS.get_cmdline_user_args().has("--corpus") or OS.get_cmdline_user_args().has("--careta")      # (the self-test's checks and pictures of the town are of an ordinary morning)
 		G.add_child(G.pecados)
 	G.pecados.setup(G)
 	await G._boot_breath()

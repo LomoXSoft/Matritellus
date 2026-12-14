@@ -644,6 +644,83 @@ Nuevo: `esqueleto.gd` (con `toledo_15.gd` y `arroyuelo_55.gd`) no deja nada fuer
     - cumple cuatro de las seis condiciones que le pedí: nadie lo lee al arrancar, 8 luces, ningún PNG nuevo y las texturas salen de `_material(clave)`;
     - no cumple dos: `build()` lee `world.church.spot(...)` y `MapData.height`, y registra los 77 asientos y los 3 `MapData.decks` dentro de `build()`;
     - Pretil los saca a una función que se llama después de `build()` cuando se vaya a meter en la caché o en Z1, y repite sus pruebas. Hasta entonces no se toca, porque está probado y falta que el usuario lo apruebe.
+    - Pretil, a las 11:37: 26 superficies, 1 rótulo y 8 luces; ningún PNG ni ShaderMaterial nuevo. Lo de los asientos y los suelos registrados dentro de `build()` sigue igual.
+  - **La misa** (`misa_escena.gd`, Eventos, 14 dic) no pesa en el arranque: se crea al entrar en la iglesia y se borra al salir.
+    - La gente sentada son figuras quietas fundidas en un solo nodo con `Parts.merge_under`: unas 32 en Ultra.
+    - En la foto del sermón en Ultra, con la iglesia entera a la vista, salen 298 llamadas de dibujo en PC (Eventos corrigió las 256 de antes): justo en el tope de ~300 por sitio.
+    - En el móvil son menos figuras: 14 sentadas en vez de 25, más los vecinos con nombre y la vecina de al lado. Si el Realme se pasa, Eventos baja la gente sentada.
+    - La prueba `misa` da 29 bien y ninguna fallida.
+    - Montar a la gente al entrar tarda 125,7 ms en PC, con 32 figuras en Ultra. Pasa en un solo fotograma, con la pantalla ya en negro, así que solo alarga un poco el negro.
+      - Con `--timing` se imprime «misa: everybody sat in X ms (N figures)».
+      - En el Realme serán unos 0,4 s, si va unas tres veces más lento como los sitios. Se mide allí con la versión terminada.
+      - Si se nota, Eventos lo reparte en varios fotogramas antes de quitar gente.
+- **Lo medido (14 dic, el usuario: «Sí, mídelo»)** con `--sitios-medida` (`sitios_medida.gd` y cinco líneas en `world.gd`, sin `obra.gd`):
+  - **Cómo:**
+    - el primer arranque construye los cuatro sitios como siempre y los escribe en `user://medida_sitios`, en el formato de la caché de las casas;
+    - el segundo los lee en frío, cada uno en su propio paso y antes de que exista, a un nodo sin script; los materiales los hace de nuevo una copia del script del sitio desde su clave;
+    - lo compara con lo construido, lo suelta y construye el sitio como siempre.
+  - **El resultado coincide** con lo construido en los cuatro: piezas, sólidos, nodos de cada clase, mallas con material, instancias y posición.
+  - **Realme** (construir en el primer arranque, leer en el segundo):
+
+    | Sitio | Construir | Leer | Veces |
+    |---|---|---|---|
+    | Plaza | 789 ms | 475 ms | 1,7 |
+    | Paseo del Cristo | 1022 ms | 20 ms | 50 |
+    | Cementerio | 576 ms | 173 ms | 3,3 |
+    | `real_paso` | 48 ms | 6 ms | 8 |
+    | **Los cuatro** | **2437 ms** | **675 ms** | **3,6** |
+
+  - **PC:** 1904 ms contra 466 ms, 4,1 veces.
+  - **Pasa la regla** de 3 veces o más en el Realme.
+  - **Dónde se va el tiempo al leer:**
+    - **la plaza:** 358 ms son sus 12 materiales de shader. `_shader()` de `plaza.gd` hace un `Shader` nuevo en cada llamada, y solo hay 6 códigos: anillos, agua, surtidor, cresta, losas y varios. Su construcción debería pagar lo mismo (no está medido aparte). Con un `Shader` compartido por código, la plaza ganaría al construir y al leer. Es de Pretil: se propone, no se toca;
+    - **el cementerio:** sus 433 nodos (344 sólidos y 50 multimallas) cuestan 67 ms al hacerlos y 30 ms al meterlos en el mundo.
+  - **Tamaño:** los cuatro ocupan 2,2 MB comprimidos (14,5 MB sin comprimir), muy por debajo de los ~200 MB que estimé. Para los 152 sitios, sin medir: unos 21 MB comprimidos si se escala por el tiempo de construcción y unos 84 MB si se escala por el número de sitios.
+  - **No entra en la cifra:**
+    - las variables con objetos: la plaza `_toys`, el Paseo `statue`, el cementerio `_glow_mi`, `_glow_mat` y `_white_mm`, `real_paso` `_abierto` y `_cerrado`;
+    - lo que cada sitio apunta en otras listas: asientos, suelos, farolas, la Agenda;
+    - los materiales sin clave: la plaza tiene 36 normales y 12 de shader. En la medida van por valor:
+      - los que el sitio hace en el momento (los de shader de la plaza; 4 `StandardMaterial3D.new()` en el Paseo y 5 en el cementerio) pueden ir así de verdad;
+      - los normales de la plaza no salen de `plaza.gd` (0 `.new()`). Vienen de piezas compartidas, como `Parts` o los modelos `.glb` de los columpios, y ahí la medida usó copias donde la construcción comparte uno. Una caché de verdad tendría que volver a enlazarlos a los compartidos. Cuestan unos 6 ms y no cambian el resultado;
+    - el orden al leer los materiales de shader: sus parámetros se ponen antes que el `Shader`. Sin comprobar que se conservan; la huella no lo miraría.
+  - **Señales y nodos con script:** ninguno en los cuatro. Tienen `_process` la plaza y `real_paso`.
+  - **Límites de la medida:**
+    - es una sola pareja de arranques en el Realme;
+    - la diferencia entre sitios es grande, de 1,7 a 50 veces. Sin el Paseo, los otros tres van a 2,2 veces;
+    - los casos difíciles no han salido: señales, nodos con script dentro, estado según la hora;
+    - nadie ha jugado con un sitio leído: la copia se suelta en cuanto se mide;
+    - no se han medido las llamadas de dibujo ni los MB de vídeo, que el primer paso prometía. Tampoco lo que se pague después del paso: el primer fotograma o la física.
+  - **Arranque completo en el Realme:** 56,3 s en el primero y 57,9 s en el segundo, que lee y además construye.
+  - **Lo que queda:** los archivos de la medida, 2,2 MB, siguen en la carpeta privada del juego en el Realme. El paquete no es depurable y no se pueden borrar desde el PC. Sin el interruptor no se leen nunca, y se van al desinstalar o borrar datos. En el PC ya están borrados.
+  - **Estimación con esto:** con todos los sitios en la caché, los 23 s de los sitios bajarían a unos 8–11 s y el arranque, de 54 a ~40 s. Se mantiene la de antes: los cuatro van en línea con ella, pero quedan las listas y los sitios que no se puedan guardar.
+- **La caché de verdad, empezando por el Paseo** (14 dic, el usuario: «Sí, con el Paseo»): `--sitios-cache`, en `sitios_cache.gd` y diez líneas de `world.gd`. No toca ni `obra.gd` ni `paseo.gd`.
+  - **Qué guarda** en `user://sitios/_build_paseo.bin`, 0,7 MB:
+    - el nodo del Paseo y el de sus sólidos, con todo lo que cuelga de ellos, y sus mallas;
+    - sus materiales por clave: al leer los vuelve a hacer su propio `_material()`;
+    - sus variables con datos, y la estatua por el sitio donde cuelga;
+    - lo que añadió al final de las listas del mundo: 22 farolas, 14 papeleras y bolardos, 17 asientos; y sus 97 sólidos.
+  - **Qué hace al leer:**
+    - hace un Paseo de verdad, del mismo script, y lo mete en el mundo en el mismo orden que al construirlo;
+    - vuelve a poner esas listas y tala otra vez los árboles del mapa que caen dentro con su propio `_clear_map_trees()`;
+    - rellena la tabla de paredes del mapa (`MapData._wall_grid`) en el mismo momento, porque el Paseo es el primero que la pide.
+  - **Cuándo no lo guarda:** si al construirse tocó algo más del mundo, de `MapData` o de los asientos, que se comprueba con tamaños y hashes antes y después, y entonces dice qué fue. Tampoco si tiene señales o nodos con script.
+  - **Clave:** la de la caché de las casas, más el alcance del dibujo y, en el editor, la fecha de todos los scripts; en un paquete, los scripts compilados que lo hacen. Cualquier script guardado por otra sesión hace que se construya otra vez.
+  - **PC:**
+    - el paso del Paseo baja de 872 ms a 102 ms. La lectura cuesta unos 95 ms; 32 de ellos son la clave y el archivo;
+    - la memoria y la memoria de vídeo quedan igual;
+    - la huella de las mallas de todo el pueblo (`--mundo-huella-donde`) solo difiere de un arranque normal donde también difieren dos arranques normales;
+    - las pruebas, con el Paseo leído: `paseo` 3/0, `sentarse` 11/0 y `aceras-suelos` 12/0;
+    - las 8 fotos de `paseo` salen como las de un arranque normal, salvo las nubes y las flores, que se mueven.
+  - **Realme** (14 dic, 13:37–13:43; APK de prueba `dist/Matritellus-prueba-cache.apk` instalado encima; `logs/movil_cache1.log` y `logs/movil_cache2.log`):
+    - El paso del Paseo baja de 1548 ms a 149 ms. Construirlo y guardarlo cuesta 1068 ms; leerlo, 140 ms, de ellos 71 de la clave y el archivo y 10 de nodos y mallas.
+    - Sale igual que lo guardado («the same as kept: yes»), con la misma memoria de vídeo en ese paso (756 MB), los mismos 7073 sólidos y las mismas casillas del suelo (98.058).
+    - La carga entera no sirve para comparar: ese día el móvil iba muy justo, con los actores en 25,6–28,1 s (normalmente 10–14 s) y 2,4–2,6 GB en intercambio. Los pasos sumaron 63,8 y 67,8 s, frente a 48–49 s por la mañana.
+    - La estimación sigue igual: los 23 s de los sitios bajarían a unos 8–11 s. El Paseo es el caso que más gana, porque casi todo su tiempo es código. En la medida de los cuatro sitios, la plaza solo bajó 1,7× y el cementerio 3,3×.
+    - Después se volvió a instalar `dist/Matritellus.apk` 0.4.8.
+  - **Decisión del usuario (14 dic): apagada en la 0.5.0, para la 0.5.1** («Si, apagado, la intentaremos tener en 0.5.1»).
+    - En la 0.5.0 va en el paquete, pero no hace nada sin `--sitios-cache`.
+    - Para la 0.5.1 se amplía sitio por sitio con Pretil.
+    - Se enciende cuando ahorre al menos 5–8 s en el Realme y haya pasado allí una tanda completa de pruebas, incluido el primer arranque tras actualizar.
 - **Después, si aún faltara:** con los sitios en la caché, retrasar los lejanos sí sale barato. Leer un sitio cuesta lo que pesan sus mallas y se puede repartir malla a malla bajo el menú, sin tirones.
 - **Dónde va:**
   - los ganchos para guardar y leer, en `obra.gd`, que es de Pretil y lo decide Pretil;

@@ -796,8 +796,10 @@ const SELL := {
 	"vino": {"how": "vino", "shop": 8},
 	"animales": {"how": "galletas", "shop": 5},
 	"estraperlo": {"how": "pitillos", "shop": 6},
+	"merceria": {"how": "armario", "shop": 30, "opt": HAT, "col": -1},      # (the mass veil: the Sunday clothes, 14 Dec 2026)
 }
 const ROPA := 15                 # the creator's options: clothes, footwear and its colour, glasses, earrings
+const HAT := 0                   # ...and what goes on the head: the mercería's mass veil
 const SHOE := 17
 const SHOE_COLOUR := 18
 const GLASSES := 12
@@ -806,7 +808,37 @@ const EARRINGS := 13
 ## cardigan and dress. The gitana has these and the gitano the rest: each sends you to the other for what is «not
 ## for» their stall (the user: "son un poco sexistas al respecto"). The T-shirt, the polo neck and the sailor top are
 ## at both.
-const TOPS_F := [7, 14, 20, 22, 23]
+const TOPS_F := [7, 14, 20, 22, 23, 25, 26]      # (25, 26: the cloth coat and the mass dress; the Sunday jacket, 24, is the gitano's)
+## The Sunday clothes (the mass's, 14 Dec 2026; the user: 60, 60, 45 and 30 €): dearer than the rest, each at its own
+## price in the town's shop; here with the market's cut, as everything. The creator's value -> the shop's euros.
+const SUNDAY := {ROPA: {27: 60, 28: 60, 29: 45}, HAT: {"mantilla": 30}}
+## ...as the fitting room wants them: the place of each in the creator's list -> what this market asks for it
+static func sunday_prices(opt: int) -> Dictionary:
+	var out := {}
+	var vals: Array = Creator.OPTIONS[opt]["values"]
+	for v in (SUNDAY.get(opt, {}) as Dictionary):
+		var i := vals.find(v)
+		if i >= 0:
+			out[i] = price(int(SUNDAY[opt][v]))
+	return out
+
+## what a stall's fitting room leaves out, and what costs more than the rest in it: {skip, prices}
+static func fitting(id: String) -> Dictionary:
+	var out := {}
+	if not SELL.has(id) or String(SELL[id]["how"]) != "armario":
+		return out
+	var opt: int = int(SELL[id]["opt"])
+	var count: int = (Creator.OPTIONS[opt]["values"] as Array).size()
+	if id == "ropa_h":
+		out["skip"] = TOPS_F
+	elif id == "ropa_m":
+		out["skip"] = range(count).filter(func(i): return not (TOPS_F.has(i) or TOPS_BOTH.has(i)))
+	elif id == "merceria":
+		out["skip"] = range(count).filter(func(i): return not Creator.shop_only(opt, i))      # (the veil and nothing else)
+	var dear := sunday_prices(opt)
+	if not dear.is_empty():
+		out["prices"] = dear
+	return out
 const TOPS_BOTH := [0, 11, 17]
 const VOICES := {"manchego": "old_m", "manchega": "old_f", "moro": "adult_m", "mora": "adult_f", "gitano": "adult_m", "gitana": "adult_f"}
 const CRY := [2.5, 5.5]          # seconds between one cry and the next, while you are near
@@ -1022,7 +1054,8 @@ func _offer(n, id: String, g: String) -> void:
 			if not (bool(G.chavisca) or (G.tiendas_ropa != null and G.tiendas_ropa.unlocked())):      # (as the town's shops: not before Josefa's Vizum)
 				G.say(n.shown_name(), [Loc.t("mercao_sin_vizum_" + g).pick_random()], n.voice)
 				return
-			G.ask(n, n.shown_name(), Loc.t("mercao_q_armario_" + g) % cost, _or_sell(n, g, prev, [
+			var q: String = "mercao_q_" + id if Loc.TX.has("mercao_q_" + id) else "mercao_q_armario_" + g      # (the mercería: its own, of the mass veil)
+			G.ask(n, n.shown_name(), Loc.t(q) % cost, _or_sell(n, g, prev, [
 				[Loc.t("mercao_probar"), func():
 					G.phase = prev
 					try_on(n, id, g)],
@@ -1082,10 +1115,7 @@ func try_on(n, id: String, g: String) -> void:
 	for k in ["col", "have", "have_btn", "wear"]:
 		if sell.has(k):
 			kind[k] = sell[k]
-	if id == "ropa_h":
-		kind["skip"] = TOPS_F
-	elif id == "ropa_m":
-		kind["skip"] = range((Creator.OPTIONS[ROPA]["values"] as Array).size()).filter(func(i): return not (TOPS_F.has(i) or TOPS_BOTH.has(i)))
+	kind.merge(fitting(id), true)
 	G.open_shop_ropa(spot, float(s["ang"]), Vector2.ZERO, price(int(sell["shop"])), n, kind)
 
 # ================= the shoppers =================

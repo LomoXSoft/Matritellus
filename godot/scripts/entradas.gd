@@ -151,6 +151,9 @@ func shops() -> Array:
 		out.append(campo.dentro)
 		if campo.dentro.get("camino") != null:       # ...and its gate on the Camino: the same set, another way in and out (the user, 28 Nov 2026)
 			out.append(campo.dentro.camino)
+	var igd = G.world.get("iglesia_dentro") if G.world != null else null
+	if igd != null and igd.get("puerta") != null:  # the parish church of El Salvador, free to visit when there is no mass (its set: iglesia_dentro.gd; Eventos's `misa` shuts it)
+		out.append(igd.puerta)
 	if G.get("casa") != null:                    # your own house, Calle de Alemania 5 (casa_dentro.gd)
 		out.append(G.casa)
 	return out
@@ -197,6 +200,7 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["estacion", "dentro", "set_estacion"], ["veterinario", "dentro", "set_veterinario"], ["real_garra", "dentro", "set_garra"],
 	["palma_estanco", "dentro", "set_estanco"], ["mercamona", "tienda", "set_mercamona"], ["masahorro", "tienda", "set_masahorro"],
 	["vet2", "dentro", "set_vet2"],
+	["iglesia_dentro", "puerta", "set_iglesia"],
 	["", "casa", "set_casa"]]
 
 ## "en el banco" for someone inside the bank's set; "" in the town, or in a set with no words yet
@@ -290,7 +294,19 @@ func shut_here():
 func shut_text() -> String:
 	if shut_here() == null:
 		return ""
+	var own = _shut.get("closed_key")              # (a place with a word of its own for it: the church while the mass has its door)
+	if own is String and own != "" and Loc.TX.has(own):
+		return Loc.t(own)
 	return Loc.t("p_cerrao_solo" if _shut_for_good else "p_cerrao")
+
+## what the button says on the way in to a set: "Entrar", or the place's own word for it (its `enter_key`: the church
+## at the hour of the mass, «Entrar a misa»)
+func enter_text() -> String:
+	var place = enter_here()
+	var own = place.get("enter_key") if place != null else null
+	if own is String and own != "" and Loc.TX.has(own):
+		return Loc.t(own)
+	return Loc.t("p_entrar")
 
 ## a set that keeps you in for now (its `hold_in`, if it has one): no arrow out, no "Salir" -- the Recress while the
 ## mayor waits for you at the machine (the user, 17 November 2026: "Quitaría la flecha de salida hasta que termine la misión")

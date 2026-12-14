@@ -33,6 +33,11 @@ const ViajeMapa = preload("res://scripts/viaje_mapa.gd")
 const FARE := 3                       # euros to another town (mine: the town bus is 2; the user gave no price)
 const TOWNS := ["camunas"]            # the towns to travel to ("" is Madridejos)
 const ALLOW := ["money", "clock", "weekday", "day_n"]      # what a visit may change in the save
+## ...and, in a story's game, these of its stats: what was bought here (the wardrobe), the hidden saffron found here, and
+## the errand that travels with you (careta.gd: every key of its own begins with ALLOW_PRE); and the mask you have on
+const ALLOW_STATS := ["armario", "ropa_comprada", "saffron_hidden"]
+const ALLOW_PRE := "careta_"
+const MASK := 33                      # creator.gd OPTIONS: the mask (careta.gd's stall sells them)
 const HOME := "madridejos"            # how the save says Madridejos (a save with no town is of wherever it was made)
 const TALL := 6.2
 const BOARD := 1.3
@@ -355,7 +360,7 @@ func _gate(def: Dictionary) -> Dictionary:
 func blocked() -> String:
 	if going:
 		return "t_zona_no"
-	if bool(G.get("coop")) or G.get("side") != null:
+	if bool(G.get("coop")) or (G.get("side") != null and not _errand()):      # (one errand travels: careta.gd, Maruja to see the Pecados)
 		return "t_zona_no"
 	var zn = G.get("zonas")
 	if zn == null:
@@ -369,6 +374,49 @@ func blocked() -> String:
 	if MapData.town == "" and not bool(G.chavisca) and int(G.si) != int(G.save_si):
 		return "t_viaje_mision"
 	return ""
+
+## the errand that goes from town to town with you (careta.gd), or null
+func careta():
+	var c = G.get("careta")
+	return c if c != null and c.unlocked() else null
+
+func _errand() -> bool:
+	var c = careta()
+	var sd = G.get("side")
+	return c != null and sd != null and String(sd.get("id", "")) == "careta" and bool(c.travels())
+
+## a story's game on a visit (it runs as the Modo Golismeo: what it may do that the Modo Golismeo may not asks this)
+func story_visit() -> bool:
+	return visiting() and not bool(base.get("chavisca", false))
+
+## what the bus to another town costs you now: two tickets with somebody of an errand's beside you
+func fare() -> int:
+	var c = careta()
+	return FARE * (2 if c != null and not (c.companion() as Dictionary).is_empty() else 1)
+
+## where this town is left from: its gate on the road (in a car, or with no bus), or where its bus is taken; null if neither
+func way_out(by_car: bool):
+	if not by_car:
+		if MapData.town == "":
+			var es = G.world.get("estacion") if G.world != null else null
+			if es != null and es.get("door") != null and (G.stats as Dictionary).has("estacion"):
+				return es.door
+		elif bus_back():
+			var best = null
+			for st in Paradas.stops:
+				if best == null or (st["p"] as Vector2).distance_to(G.player.p) < (best as Vector2).distance_to(G.player.p):
+					best = st["p"]
+			if best != null:
+				return best
+	for g in gates:
+		return g["p"]
+	return null
+
+## (the trip over, you where it leaves you) whoever the errand has with you, there too
+func _with() -> void:
+	var c = careta()
+	if c != null:
+		c.landed()
 
 ## the bus to another town is sold (autobuses.gd: Madridejos's ticket window)
 func can_go(town: String) -> bool:
@@ -392,6 +440,9 @@ func bus_spot() -> Array:
 
 ## what the slate says on a story game's visit (game.gd _obj_free)
 func obj() -> String:
+	var c = careta()
+	if c != null and String(c.obj()) != "":      # (the errand that came with you: careta.gd)
+		return String(c.obj())
 	return "obj_chavisca" if bool(base.get("chavisca", false)) else "obj_visita_" + MapData.town
 
 ## the bus back from this town runs: the game's station is open
@@ -483,12 +534,12 @@ func go() -> bool:
 	if h == _here:
 		_cross(h)
 		return true
-	if int(G.money) < FARE:
-		G.hud.toast(Loc.t("t_viaje_sin") % FARE, 2.6)
+	if int(G.money) < fare():
+		G.hud.toast(Loc.t("t_viaje_sin") % fare(), 2.6)
 		return false
 	# asked first: the bus sets you down on this very spot, and a press of habit must not cost a ticket and two loads
 	var before: String = G.phase
-	G.ask(null, Loc.t("viaje_parada"), Loc.t("viaje_bus_q") % FARE, [[Loc.t("viaje_bus_si"), _take_bus.bind(before)], [Loc.t("viaje_bus_no"), _stay.bind(before)]])
+	G.ask(null, Loc.t("viaje_parada"), Loc.t("viaje_bus_q") % fare(), [[Loc.t("viaje_bus_si"), _take_bus.bind(before)], [Loc.t("viaje_bus_no"), _stay.bind(before)]])
 	return true
 
 func _stay(before: String) -> void:
@@ -498,10 +549,10 @@ func _stay(before: String) -> void:
 func _take_bus(before: String) -> void:
 	_stay(before)
 	var why := blocked()
-	if why != "" or int(G.money) < FARE:
-		G.hud.toast(Loc.t(why) if why != "" else Loc.t("t_viaje_sin") % FARE, 2.6)
+	if why != "" or int(G.money) < fare():
+		G.hud.toast(Loc.t(why) if why != "" else Loc.t("t_viaje_sin") % fare(), 2.6)
 		return
-	G.money -= FARE
+	G.money -= fare()
 	G._refresh_counts()
 	Sfx.noise(0.8, -16.0)
 	var at: Dictionary = {}                      # (the shelter you are at: its coach comes for you, bus_escena.gd)
@@ -544,6 +595,9 @@ func leave(to: String, how: String) -> void:
 	_leave(to, {"slot": int(G.slot), "how": how, "chavisca": _mode()})
 
 func _leave(to: String, trip: Dictionary) -> void:
+	var c = careta()
+	if c != null and not (c.companion() as Dictionary).is_empty():      # (somebody comes with you: what she says on the way, viaje_mapa.gd)
+		trip["dice"] = c.gossip()
 	if G.hud != null:
 		G.hud.fade.modulate.a = 1.0
 	_write(to)
@@ -580,6 +634,22 @@ func _visit_dict() -> Dictionary:
 	var d: Dictionary = base.duplicate(true)
 	for k in ALLOW:
 		d[k] = G.get(k)
+	if story_visit():                            # (a story's game: what it brings back besides, ALLOW_STATS)
+		var st: Dictionary = d.get("stats", {})
+		var now: Dictionary = G.stats
+		for k in st.keys():
+			if String(k).begins_with(ALLOW_PRE) and not now.has(k):
+				st.erase(k)
+		for k in now.keys():
+			if String(k) in ALLOW_STATS or String(k).begins_with(ALLOW_PRE):
+				st[k] = now[k].duplicate(true) if (now[k] is Array or now[k] is Dictionary) else now[k]
+		d["stats"] = st
+		d["saffron"] = int(G.saffron)
+		var lk: Array = Creator.clean(d.get("look"))
+		var on: Array = G.look_sel
+		if MASK < lk.size() and MASK < on.size() and int(lk[MASK]) != int(on[MASK]):
+			lk[MASK] = int(on[MASK])
+			d["look"] = lk
 	d["town"] = MapData.town
 	var p: Vector2 = G.player.p if G.player != null else Vector2.ZERO
 	d["at"] = [p.x, p.y, float(G.cam_yaw)]
@@ -602,6 +672,8 @@ func _write(to: String) -> void:
 	if visiting():
 		d = _visit_dict()
 	else:
+		if not bool(G.chavisca):
+			G.armario_owned()                        # (the wardrobe's rows as they are now, the newest too: a visit may add to them, ALLOW_STATS)
 		G._save(int(G.save_si))
 		var got = G._load_slot(int(G.slot))
 		if not (got is Dictionary):
@@ -684,6 +756,11 @@ func _begin_visit(d: Dictionary, from_slot: int) -> void:
 	G.set_time(float(d.get("clock", 9.0)))
 	G.start_game(G._idx("tbc"))
 	G.hud.bare = bool(base.get("chavisca", false))      # (a story game keeps its little map, its clock and its slate; the Modo Golismeo has none anywhere)
+	for f in G.flowers:                          # (the saffron hidden here: a story's game's to find, once; none in the Modo Golismeo: game.gd _take_flower)
+		if f.get("hidden", false):
+			f["gone"] = not story_visit() or String(f.get("id", "")) in (G.stats.get("saffron_hidden", []) as Array)
+			if is_instance_valid(f["node"]):
+				f["node"].visible = not bool(f["gone"])
 	G.hud.set_objective(G._tag(), Loc.t(obj()))
 	_arrive_town(d)
 
@@ -792,6 +869,7 @@ func _arrive_town(d: Dictionary) -> void:
 			var cp := Vector2(float(cd["p"][0]), float(cd["p"][1]))
 			_drive_in(cd, cp, float(cd["p"][2]), cp.distance_to(G.player.p) < 3.0)
 		arrived = "load"
+	_with()
 	save()
 	if arrived == "bus":
 		_set_down("parada", stop, "t_viaje_bus_" + MapData.town)
@@ -802,6 +880,7 @@ func _arrive_town(d: Dictionary) -> void:
 func _set_down(where: String, stop: Array, word: String) -> void:
 	var landed := func():
 		_stand(stop[0], float(stop[1]))
+		_with()
 		G._door_cool = 1.5
 		Sfx.jingle([392, 523], 0.12)
 		G.hud.toast(Loc.t(word), 5.0)
@@ -825,6 +904,7 @@ func _arrive_home() -> void:
 			return
 	elif how == "car" or how == "foot":
 		if _arrive_by_road(from):
+			_with()
 			G.hud.toast(Loc.t("t_viaje_llegas_" + HOME), 5.0)
 	if arrived != "":
 		_black_in()

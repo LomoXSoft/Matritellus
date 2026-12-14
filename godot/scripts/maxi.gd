@@ -10,7 +10,11 @@ extends RefCounted
 ##     home); you try them on where the dentro says (probador_spot, probador_h).
 ##   - Until the inside is built, he is not anywhere.
 
+const Creator = preload("res://scripts/creator.gd")
 const PRICE := 20
+## the Sunday best of the mass (misa_ropa.gd), dearer than the rest: the americana and the cloth coat 60 €, the mass dress
+## 45 € (the user, 14 Dec 2026, through Eventos: «Me parece bien, hazlas»). Top values (chara.gd), not the creator's indices.
+const SUNDAY_PRICES := {27: 60, 28: 60, 29: 45}
 const LOOK := {
 	"top": 1, "shirt": 0x2456c9, "shirt2": 0xf3f3f3, "skin": 0xeec39d, "hair": 0x1d1612, "hair_style": 8, "brows": 1,
 	"eyes": 1, "eye_color": 0x3a2a20, "face": 1, "glasses": 0, "build": 1.15, "scale": 0.98, "hat": "",
@@ -113,4 +117,10 @@ func _offer(who) -> void:
 ## into the fitting room
 func try_on() -> void:
 	var f: Array = fitting()
-	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, PRICE, n)
+	var each := {}                               # (the fitting room's prices go by the garment's index in the creator's list)
+	var tops: Array = Creator.OPTIONS[15]["values"]
+	for v in SUNDAY_PRICES:
+		var at: int = tops.find(v)
+		if at >= 0:
+			each[at] = int(SUNDAY_PRICES[v])
+	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, PRICE, n, {"prices": each})

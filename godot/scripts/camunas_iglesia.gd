@@ -157,11 +157,32 @@ func build(world) -> void:
 	_terrace()
 	home()
 	_commit()
+	_saffron()
 	# solid: the map keeps its plot as a block; these are for what stands over the block's edge and for the cars
 	solid(Vector3(tx0 / 2.0, 3.0, (n_in + D - s_in) / 2.0), Vector3(tx0, 11.0, D - s_in - n_in))
 	solid(Vector3((tx0 + tx1) / 2.0, 4.0, D / 2.0), Vector3(tx1 - tx0, 13.0, D))
 	solid(Vector3((tx1 + L) / 2.0, 3.0, hi.end.y / 2.0), Vector3(L - tx1, 11.0, hi.end.y))
 	solid(Vector3(tw.get_center().x, 6.0, tw.get_center().y), Vector3(tw.size.x, 17.0, tw.size.y))
+
+## The hidden saffron (the user, 14 Dec 2026: «Escondido detrás de la iglesia»): behind it as the square sees it, at
+## the foot of the bell tower's west wall, on the terrace over the Cuesta de la Iglesia (on the ground, with no terrace)
+var saffron_spot := Vector2.INF
+func _saffron() -> void:
+	var x := -0.8
+	var z := tw.position.y + tw.size.y * 0.55
+	var y := 0.0 if terrace > 1.6 else ground(x, z)
+	var flower := Node3D.new()
+	flower.add_child(Parts.part("cyl", 0x5f9c4a, Vector3(0, 0.3, 0), Vector3(0.03, 0.6, 0.03)))
+	for i in range(5):
+		flower.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(i * 1.257) * 0.12, 0.66, sin(i * 1.257) * 0.12), Vector3(0.11, 0.2, 0.11)))
+	flower.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
+	flower.scale = Vector3.ONE * 0.6
+	flower.position = Vector3(x, y, z)
+	add_child(flower)
+	saffron_spot = spot(x, z)
+	var game = W.get_parent()                           # (the game: the world is its child)
+	if game != null and game.get("flowers") != null:
+		(game.flowers as Array).append({"node": flower, "p": saffron_spot, "id": "camunas_iglesia", "hidden": true})
 
 # ---------------- its walls ----------------
 ## A wall of its masonry from a to b on the plan (its left end and its right one, from outside), y0 up to y1: brick,

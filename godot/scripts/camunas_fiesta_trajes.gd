@@ -203,6 +203,16 @@ static func careta_up(worn: Dictionary, up: bool) -> void:
 static func is_careta_up(worn: Dictionary) -> bool:
 	return worn["careta"] != null and (worn["careta"] as Node3D).rotation.x < -0.5
 
+## One of the masks by itself, for whoever is not of the festival (careta.gd: the one you wear, Eusebio's, the stall's):
+## on a figure's head, down over the face; or at a place of `parent`'s (its middle is the middle of the head it is for)
+static func careta_on(fig, make: String) -> MeshInstance3D:
+	var mask := _wear(fig.neck, _mesh("careta", make, 0), HEAD, true)
+	mask.name = "careta"
+	return mask
+
+static func careta_at(parent: Node3D, make: String, at: Vector3) -> MeshInstance3D:
+	return _wear(parent, _mesh("careta", make, 0), at, true)
+
 static func _wear(holder: Node3D, m: Mesh, at: Vector3, gloss: bool) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m

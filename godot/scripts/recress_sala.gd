@@ -31,6 +31,11 @@ const BIG_FIGHT := 2.0
 const HIT_VIP := 7  # Last cabinet on the wall with the basketball machine.
 const LADRILLAZO := 6  # Last cabinet on the left wall: LADRILLAZO, the falling-bricks game (ladrillazo.gd; the user, 9 Dec 2026).
 const MODELS := "res://assets/recreativas/"
+## CANASTÓN's machine (canasta.glb: 0.96 m wide, 2.52 m long, its ramp at the model's +z): across the corner by the way
+## in on the right, its hoop to the side wall and its ramp to the hall, so nothing stands before it (the user, 14 Dec
+## 2026: «girándola 90º, así la entrada está libre, ahora mismo está pegada a otra recreativa»)
+const CN_HALF := 1.26
+const CN_AT := Vector3(W - 0.1 - CN_HALF, 0.0, 1.3)
 const MACHINES := {
 	"neon_negra": {"screen": [Vector3(0.0, 1.237, -0.016), Vector2(0.58, 0.39), 0.15], "marquee": [Vector3(0.0, 1.82, 0.282), 0.42]},
 	"estrellas": {"screen": [Vector3(0.0, 1.25, 0.152), Vector2(0.55, 0.37), 0.41]},
@@ -979,7 +984,7 @@ func _machine(c: Node3D, name: String, rng: RandomNumberGenerator, boxing_demo :
 ## the basketball by the way in on the right, against that wall; the two-gun machine and the air hockey towards the far
 ## right; the claw machine on the left, past the last of the machines along that wall
 func _hall_models(r: Node3D) -> void:
-	for it in [["canasta", Vector3(W - 0.63, 0.0, 1.57), 0.0], ["pistolas", Vector3(W - 0.81, 0.0, 13.2), -PI / 2.0],
+	for it in [["canasta", CN_AT, -PI / 2.0], ["pistolas", Vector3(W - 0.81, 0.0, 13.2), -PI / 2.0],
 			["hockey", Vector3(5.6, 0.0, 15.0), 0.0], ["gancho", Vector3(-(W - 0.83), 0.0, 13.0), PI / 2.0]]:
 		var path: String = MODELS + String(it[0]) + ".glb"
 		if not ResourceLoader.exists(path):
@@ -989,10 +994,9 @@ func _hall_models(r: Node3D) -> void:
 		n.rotation.y = it[2]
 		r.add_child(n)
 		if it[0] == "canasta":                   # CANASTON (canaston.gd; the user, 14 Dec 2026): its sign along the top, to the hall
-			canaston_spot = INSIDE + Vector2(float((it[1] as Vector3).x) - 1.07, 2.0)
+			canaston_spot = INSIDE + Vector2(CN_AT.x - CN_HALF - 0.55, CN_AT.z)      # (at its ramp's end, facing the hoop and the wall)
 			var sg := Node3D.new()
-			sg.position = Vector3(-0.53, 2.68, 0.15)
-			sg.rotation.y = -PI / 2.0
+			sg.position = Vector3(0.0, 3.25, -1.05)          # (over the hoop's end, facing the hall and whoever plays: name and best score clear of the cage's top seen from the ramp)
 			n.add_child(sg)
 			_box(sg, 0x5a1a0c, Vector3(0.0, 0.0, -0.05), Vector3(1.75, 0.42, 0.07)).material_override = _glow(0x5a1a0c, 0.45)
 			_lit_words(sg, "CANAST\u00d3N", Vector3(0.0, 0.05, 0.0), 0.24, 1.6, 0xfff0c8, 0x5a1e08, 0xff8a3d, false)

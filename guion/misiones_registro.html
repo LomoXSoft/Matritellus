@@ -28,6 +28,9 @@ flowchart LR
   koke[&quot;El nuevo piloto del Kokas&quot;]:::historia
   xandro[&quot;La primera carrera del Xandro&quot;]:::historia
   eco[&quot;Mascarillas pa los abuelos&quot;]:::historia
+  estacion[&quot;La Estación No Se Cierra&quot;]:::historia
+  juani[&quot;La aparición del cementerio&quot;]:::historia
+  careta[&quot;Una careta pa&#x27;l Eusebio&quot;]:::historia
   menu[&quot;El menú de la Josefa&quot;]:::encargo
   luis[&quot;En el amor y en kebab&quot;]:::encargo
   recress[&quot;Un torneo en los Galaxy Recress&quot;]:::encargo
@@ -63,6 +66,9 @@ flowchart LR
   vizum --&gt; koke
   koke --&gt; xandro
   xandro --&gt; eco
+  eco --&gt; estacion
+  estacion --&gt; juani
+  juani --&gt; careta
   movil --&gt; menu
   menu --&gt; luis
   puente --&gt; recress
@@ -89,7 +95,7 @@ flowchart LR
 </pre></div>
 <table><tr><th>Misión</th><th>Tipo</th><th>La da</th><th>Necesita</th><th>Cuándo</th><th>Premio</th></tr>
 <tr class='historia'><td>La crisis del aceite</td><td>historia</td><td>Tía Paca</td><td>—</td><td>al empezar la partida</td><td>5 € por botella, +10 confianza (Paca)</td></tr>
-<tr class='historia'><td>El velatorio</td><td>historia</td><td>Maruja</td><td>La crisis del aceite</td><td>al acabar el aceite</td><td>20 €, +10 confianza (Maruja)</td></tr>
+<tr class='historia'><td>El velatorio</td><td>historia</td><td>Maruja</td><td>La crisis del aceite</td><td>al acabar el aceite: te la pasa el Eusebio, su marido</td><td>20 €, +10 confianza (Maruja)</td></tr>
 <tr class='historia'><td>El móvil de la Josefa</td><td>historia</td><td>Tía Paca (llamada)</td><td>El velatorio</td><td>a la mañana siguiente</td><td>+2500 y −2485 € (las pesetas), +10 confianza (Josefa); abre el negocio informática</td></tr>
 <tr class='historia'><td>El puente de Arroyuelo Medio</td><td>historia</td><td>Alberto</td><td>El móvil de la Josefa</td><td>al volver con Josefa</td><td>10 €; empiezan los Puntos Cívicos</td></tr>
 <tr class='historia'><td>Hacienda somos todos</td><td>historia</td><td>Tía Paca (llamada)</td><td>El puente de Arroyuelo Medio</td><td>15 min de juego después del puente: la Paca te cuenta la deuda y cómo ganar dinero</td><td>la deuda de la casa (10.000 €); abre los trabajos y la venta de azafrán</td></tr>
@@ -97,6 +103,9 @@ flowchart LR
 <tr class='historia'><td>El nuevo piloto del Kokas</td><td>historia</td><td>Koke el Kokas (llamada)</td><td>A falta de pan...</td><td>1 h de juego después del Vizum</td><td>+5 PC; el taxi pasa a minijuego</td></tr>
 <tr class='historia'><td>La primera carrera del Xandro</td><td>historia</td><td>Xandro</td><td>El nuevo piloto del Kokas</td><td>al pasar el taxi; llama a las 4 h</td><td>+5 PC con el podio; carreras diarias</td></tr>
 <tr class='historia'><td>Mascarillas pa los abuelos</td><td>historia</td><td>El Ecoletas</td><td>La primera carrera del Xandro</td><td>al hacer podio con Xandro; llama a las 2 h</td><td>+10 PC y las bolsas</td></tr>
+<tr class='historia'><td>La Estación No Se Cierra</td><td>historia</td><td>Alberto (llamada)</td><td>Mascarillas pa los abuelos</td><td>2 h de juego después del Ecoletas: llama el Alberto; convence a Felipe, al Ecoletas y al alcalde (+1 PC cada uno si te faltan los 30); junta 30 PC y paga en el cartel de la estación</td><td>la inauguración; +5 PC y +10 confianza (Alberto); abre la estación, sus autobuses y los perchos; 3 h después llama Koke a quejarse</td></tr>
+<tr class='historia'><td>La aparición del cementerio</td><td>historia</td><td>Juani La Apariciones (cementerio)</td><td>La Estación No Se Cierra</td><td>tras la estación (el Alberto la nombra al dar las gracias): habla con la Juani en el cementerio, te pregunta si crees en espíritus y te da su cámara; de noche (21:00–7:00) se caza: tres sombras en el centro de la cámara (una vieja, un perro, el conserje) y la escena del Tío Gerardo enharinado</td><td>+5 PC y +10 confianza (Juani); la cámara de vídeo (objeto clave: primera persona con REC)</td></tr>
+<tr class='historia'><td>Una careta pa&#x27;l Eusebio</td><td>historia</td><td>El Eusebio (por teléfono) y La Maruja (plaza)</td><td>La aparición del cementerio</td><td>tras la Juani, una mañana (7:00–10:00) llama el Eusebio: recoge a la Maruja en la plaza (antes de las 12:30) y llévala a Camuñas, en coche por la A-4 o en autobús (pagas los dos billetes); en la plaza del Reloj ve los Pecados y Danzantes (9:30–13:30); compra una careta en el puesto del Pecado (15, 15 y 30 €) y vuelve al kiosco. Si llegáis tarde, otra mañana</td><td>+5 PC y +10 confianza (Eusebio y Maruja); la careta comprada queda en tu armario y el Eusebio se la pone ese día</td></tr>
 <tr class='encargo'><td>El menú de la Josefa</td><td>encargo</td><td>Josefa</td><td>El móvil de la Josefa</td><td>con el negocio informática</td><td>20 €, +10 confianza, 3 PC; abre los restaurantes</td></tr>
 <tr class='encargo'><td>En el amor y en kebab</td><td>encargo</td><td>Don Luis</td><td>El menú de la Josefa</td><td>con los restaurantes, con el kebab abierto</td><td>30 €, +10 confianza, 3 PC y un kebab</td></tr>
 <tr class='encargo'><td>Un torneo en los Galaxy Recress</td><td>encargo</td><td>Alberto</td><td>El puente de Arroyuelo Medio</td><td>con el puente abierto, o te llama 12 h después</td><td>200 €, 3 PC; abre el Recress y sus juegos</td></tr>

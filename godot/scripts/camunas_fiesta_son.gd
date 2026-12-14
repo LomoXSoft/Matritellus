@@ -10,10 +10,22 @@ extends Node3D
 ##
 ## The dance is one loop that sounds from where the drum is; the rest are single sounds from the church's end of
 ## the square. They are heard from as far as they would be, and from the right side.
+##
+## None of them gets louder than it is at about twenty metres, however near you stand (max_db). A player in the
+## world is turned up to +3 dB as you come near unless told otherwise, whatever its own volume: measured on the
+## Master bus with the three sliders at their top, a howl alone from within twelve metres reached full scale (1.00),
+## and the drum, the pack's howl, a salva and the growls together at eight metres went over it (1.35) and were cut
+## off there. With the sliders as the game sets them (8 of 10) that was 0.86, and no music or other sound was in the
+## measure: this is room left at full volume. It is NOT what the user heard crackle in Coconia's film (14 Dec 2026):
+## nothing is cut off there, and it was their loudspeaker («sería mi altavoz»). The pack's recording is rough of its
+## own, several wolves a few hertz apart beating against each other (its level goes up and down 3 to 7 dB every few
+## milliseconds; the lone wolf's does not): leave it as it is.
 
 const RATE := 22050
 const LOOP := 2.0                   # seconds the dance's loop lasts: four beats of the drum
 const RECORDED := {"aullido": "res://assets/audio/aullido.ogg", "coro": "res://assets/audio/aullido_coro.ogg"}
+const DRUM_DB := -4.0
+const NEAR_DB := 1.0                # how much louder than its own volume a single sound may get close by, and never over 0 dB
 
 var drum: AudioStreamPlayer3D
 var _one: Array = []                # the players of the single sounds, by turns
@@ -29,7 +41,8 @@ func setup(at_drum: Vector3, at_pecados: Vector3) -> void:
 	drum.bus = "SFX"
 	drum.unit_size = 14.0
 	drum.max_distance = 130.0
-	drum.volume_db = -4.0
+	drum.volume_db = DRUM_DB
+	drum.max_db = DRUM_DB
 	add_child(drum)
 	drum.global_position = at_drum
 	for k in range(4):
@@ -63,6 +76,7 @@ func play(name: String, db := 0.0) -> void:
 	_next = (_next + 1) % _one.size()
 	p.stream = sound(name)
 	p.volume_db = db
+	p.max_db = minf(0.0, db + NEAR_DB)
 	p.play()
 	played[name] = int(played.get(name, 0)) + 1
 

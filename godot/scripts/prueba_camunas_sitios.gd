@@ -696,6 +696,15 @@ func _adornos_checks() -> void:
 		fi.apply(8.0, 0.05, true)
 	_check(wolves and times == [10, 10, 10, 0] and fi.RUN_EVERY + 2.0 - fi.CHORUS_AFTER > pack.get_length() + 5.0,
 		"all the Pecados howl together, the pack's recording in assets/audio/aullido_coro.ogg (%s, %.1f s): once as each of the two rounds of runs begins and once as they go, at no other run, and it is over well before the Pecado Mayor's own (%s)" % [wolves, pack.get_length() if pack != null else 0.0, str(times)])
+	var loud := 0                                             # (close by, a player in the world is turned up to +3 dB whatever its volume: all of them at once, with the sliders at their top, went over full scale)
+	for one: Array in [["aullido", -2.0], ["coro", -3.0], ["salva", 0.0], ["grunido", -4.0]]:
+		sn.play(one[0], one[1])
+	for p: AudioStreamPlayer3D in sn._one:
+		p.stop()
+		loud += 1 if p.max_db > minf(0.0, p.volume_db + 1.0) + 0.001 else 0
+	sn.played.clear()
+	_check(loud == 0 and sn._one.size() == 4 and sn.drum.max_db <= sn.drum.volume_db + 0.001,
+		"however near you stand none of its sounds is turned up over 0 dB, nor more than a decibel over its own volume (%d of %d are), and the drum not at all (%.0f dB of %.0f)" % [loud, sn._one.size(), sn.drum.max_db, sn.drum.volume_db])
 
 
 ## Nobody is anybody else's double (the user, 7 Dec 2026: «randomiza la cara, piel (ningún marrón/negro) y color de

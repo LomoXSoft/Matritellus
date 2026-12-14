@@ -222,6 +222,19 @@ func _detalle(m: Dictionary) -> Array:
 						return [title, Loc.t("log_now")]
 					return [title, Loc.t("log_ju_noche")]
 			return [title, Loc.t("log_now")]
+		"careta":
+			var C = G.get("careta")
+			if C == null:
+				return []
+			match C.stage():
+				"", "wait":
+					return []
+				"done":
+					return [title, Loc.t("log_done")]
+				"pick":
+					return [title, Loc.t("obj_careta_pick")]
+			var key := String(C.obj())
+			return [title, Loc.t(key) if key != "" else Loc.t("log_now")]
 	push_error("registro: detalle desconocido '%s'" % m["detalle"])
 	return []
 

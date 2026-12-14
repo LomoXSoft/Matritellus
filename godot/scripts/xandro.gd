@@ -61,6 +61,7 @@ const CROWD_BENDS := 3          # bends with Xandro's crowd at them
 const CROWD_EACH := 4           # ...neighbours at each
 const GUARD_SIGHT := 48.0       # m a posted Tricornio sees you racing from (a clear line, police.gd _can_see)
 const PATROL_SIGHT := 60.0      # ...and the town's own patrol cars, on a route left open to traffic
+const ATAJO_SIGHT := 120.0      # m from a town's shortcut you are for a back-marker to take it (you see it go in; atajo.gd looks within 150)
 
 ## Each route: the places it goes through, in order ("via"), each reached from the one before by the shortest way
 ## (MapData's one-way streets kept, so the roundabouts go round the right way). A bare Vector2 is reached over the wide
@@ -71,16 +72,30 @@ const PATROL_SIGHT := 60.0      # ...and the town's own patrol cars, on a route 
 ## about at random each time the game starts. "closed": round to the line again (laps); "traffic": the town's cars left out on it (on the others its streets are
 ## closed); "guard": a Tricornio posted along it (not in the story's race); "short": dirt shortcuts, {a, b, via}: from
 ## the route's point nearest a to the one nearest b over the farm tracks through via, with no checkpoint between, so
-## each racer takes the way it likes. All by where they are, never by node: the map is baked again now and then.
+## each racer takes the way it likes; "atajos": the town's shortcuts (atajo.gd: a lane through the yards between two
+## rusted gates) the route goes round the long way, both ends on it or a short street off it ("b": where the route is
+## again; "rev": gone through from its far end), with no checkpoint on the stretch each cuts (the user, 14 Dec 2026: «que
+## no pierdas puntos de control por utilizar el atajo»): a back-marker takes one now and then (_atajo_goes). All by where
+## they are, never by node: the map is baked again now and then.
 const ROUTES := [
 	{"id": "rondas", "name_key": "xandro_route_0", "laps": 1, "closed": true, "guard": true,          # (one lap: the first race, the story's -- the user, 28 Nov 2026: "Dos vueltas es demasiado")
-		"via": [[Vector2(481.0, -197.0), "n"], Vector2(149.3, -227.1), Vector2(-20.0, -390.0), Vector2(32.0, -533.0),      # (its first stretch as it was, less the dead end it went up and back down; then up the Arroyuelo Alto, 19 m)
-			Vector2(14.9, -566.0), Vector2(65.0, -619.0)]},      # (round the Tricornios' roundabout and a half, by their barracks)
+		"via": [Vector2(772.0, -277.0), Vector2(693.0, -268.0), Vector2(632.0, -266.0), Vector2(505.0, -263.0),      # (out along the Rondas and back west down the Sol...)
+			Vector2(516.0, -330.0), Vector2(419.0, -308.0),      # (...round the block the Sol's shortcut cuts, to the Camino Hondo)
+			Vector2(315.0, -258.0), Vector2(205.0, -210.0), Vector2(149.3, -227.1), Vector2(87.0, -242.0), Vector2(90.0, -216.0),      # (down the Clavel and round the corner its shortcut cuts)
+			[Vector2(81.0, -218.0), "r"], [Vector2(54.0, -236.0), "r"],      # (36 m against the Travesía's one way, as the user drew it: shut for the race)
+			Vector2(72.0, -296.0), Vector2(78.0, -303.0), Vector2(-20.0, -390.0), Vector2(32.0, -533.0),      # (up the Arroyuelo Alto, 19 m)
+			Vector2(14.9, -566.0), Vector2(65.0, -619.0)],      # (round the Tricornios' roundabout and a half, by their barracks)
+		"atajos": [{"id": "sol", "b": Vector2(419.0, -308.0)}, {"id": "clavel", "rev": true}]},
 	{"id": "avenidas", "name_key": "xandro_route_1", "laps": 1, "closed": true,
-		"jump": Vector2(300.0, -120.0),
-		"via": [Vector2(744.5, -15.7), Vector2(474.0, -75.0), Vector2(96.0, -167.0), [Vector2(104.0, -112.0), "n"],
-			[Vector2(59.0, -123.0), "n"], [Vector2(-31.0, -207.0), "n"], Vector2(-97.0, -260.0), Vector2(-20.0, -390.0), Vector2(32.0, -533.0),      # (the Calle de Madrid through the old town; up the Arroyuelo Alto, 19 m)
-			Vector2(146.8, -556.5), Vector2(151.0, -459.0), Vector2(227.0, -433.0)]},
+		"jump": Vector2(250.0, 98.0),      # (on the long straight of the Avenida, past the Alegría's)
+		"via": [Vector2(701.0, -192.0), Vector2(702.0, -138.0), Vector2(698.0, -26.0), Vector2(744.0, -16.0), Vector2(792.0, -5.0),      # (down the Pinta and round the block its shortcut cuts...)
+			Vector2(770.0, 29.0), Vector2(730.0, 77.0), Vector2(712.0, 102.0), Vector2(674.0, 151.0), Vector2(647.0, 184.0),      # (...back by the Alegría)
+			Vector2(556.0, 166.0), Vector2(498.0, 158.0), Vector2(424.0, 143.0), Vector2(343.0, 124.0), Vector2(146.0, 70.0),
+			Vector2(113.0, 74.0), Vector2(66.0, 80.0),      # (past Seguros Sopiss, whose shortcut comes out on it again)
+			Vector2(8.0, 89.0), Vector2(18.0, 114.0), Vector2(-1.0, 152.0), Vector2(-14.0, 215.0), Vector2(-64.0, 208.0),      # (the Portugal and the Cervantes are one way: round by these)
+			Vector2(-100.0, 200.0), Vector2(-87.0, 103.0), Vector2(-157.0, 112.0),      # (round the block San Francisco's shortcut cuts, back by Ramón y Cajal)
+			Vector2(-158.0, 39.0), Vector2(-148.0, 1.0), Vector2(-20.0, -390.0), Vector2(32.0, -533.0)],      # (up the Arroyuelo Alto, 19 m)
+		"atajos": [{"id": "pinta", "b": Vector2(770.0, 29.0)}, {"id": "sopiss"}, {"id": "sanfrancisco", "b": Vector2(-157.0, 112.0)}]},
 	{"id": "ferial", "name_key": "xandro_route_2", "laps": 1, "closed": false, "traffic": true, "guard": true,
 		"via": [Vector2(883.0, 260.0), Vector2(857.0, 230.0), Vector2(498.0, 158.0), Vector2(113.0, 74.0), Vector2(130.0, 451.0),      # (round the roundabout of the old Madrid road; down the Calle de los Arcos)
 			Vector2(234.0, 493.0), Vector2(212.0, 555.0), Vector2(199.0, 595.0), Vector2(192.4, 615.4), [Vector2(178.2, 610.5), "p"],
@@ -98,10 +113,11 @@ const ROUTES := [
 			Vector2(-102.0, -414.0), Vector2(-126.0, -378.0), Vector2(-166.0, -310.0), Vector2(-246.0, -192.0), Vector2(-347.0, -68.0),
 			Vector2(-488.0, -81.0), Vector2(-524.0, 36.0), Vector2(-578.0, 96.0), Vector2(-541.1, 130.8), [Vector2(-491.3, 115.2), "r"]]},      # (to the Caridad's)
 	{"id": "estacion", "name_key": "xandro_route_5", "laps": 1, "closed": false,
-		"via": [Vector2(474.0, -75.0), Vector2(113.0, 74.0), Vector2(320.0, 440.0), Vector2(343.0, 520.0),
-			Vector2(372.2, 556.3), Vector2(435.0, 596.0),      # (round the station's roundabout...)
-			Vector2(465.0, 602.0), Vector2(426.0, 578.0), Vector2(372.2, 556.3), Vector2(349.0, 601.0), Vector2(300.0, 725.0),
-			Vector2(291.0, 644.0), Vector2(337.0, 538.0)]},      # (...and every block round it, to the line on the straight back north)
+		"via": [Vector2(701.0, -192.0), Vector2(474.0, -75.0), Vector2(462.0, -4.0), Vector2(448.0, 55.0), Vector2(430.0, 144.0),
+			Vector2(498.0, 158.0), Vector2(647.0, 184.0), Vector2(630.0, 273.0), Vector2(550.0, 264.0), Vector2(533.0, 327.0),
+			Vector2(544.0, 445.0), Vector2(536.0, 512.0), Vector2(460.0, 496.0), Vector2(426.0, 578.0), Vector2(399.0, 560.0),      # (round the block the Bienvenida's shortcut cuts, it gone through from its far end...)
+			Vector2(372.2, 556.3), Vector2(349.0, 601.0), Vector2(300.0, 725.0), Vector2(291.0, 644.0), Vector2(337.0, 538.0)],      # (...to the station's roundabout, and on to the line on the straight back north)
+		"atajos": [{"id": "bienvenida", "rev": true, "b": Vector2(372.2, 556.3)}]},
 ]
 
 var G
@@ -147,6 +163,8 @@ var _hud_slip: Label
 var _bump_t := 0.0
 var _p_boost0 := 1.0               # your car's speed_boost before the race (put back after)
 var _shortcut_told := false
+var _atajo_used: Dictionary = {}   # this race: each town's shortcut a back-marker has taken (its route point ia), one car each
+var _atajo_told := false           # ...and the screen's line about it, once a race
 var _ramp = null                   # Xandro's own tipped trailer on the route (get_route "jump"), and its entry in props.ramps
 var _ramp_rec = null
 var _cp_i := 0
@@ -586,8 +604,16 @@ func get_route(r_idx: int) -> Dictionary:
 	r_idx = posmod(r_idx, ROUTES.size())
 	if _route_cache.has(r_idx):
 		return _route_cache[r_idx]
+	var data := build_route(ROUTES[r_idx], r_idx)
+	var town_n: int = (data["short"] as Array).filter(func(s): return (s as Dictionary).has("atajo")).size()
+	if town_n >= (ROUTES[r_idx].get("atajos", []) as Array).size():
+		_route_cache[r_idx] = data               # (not kept without the town's shortcuts: world.gd puts them up)
+	return data
+
+## one route built from its definition (as in ROUTES), not kept: get_route keeps ROUTES's own; the sheets for the
+## races' redesign (xandro_hojas.gd, 14 Dec 2026) build proposals with it
+func build_route(def: Dictionary, r_idx := -1) -> Dictionary:
 	_ensure_graph()
-	var def: Dictionary = ROUTES[r_idx]
 	var closed: bool = bool(def["closed"])
 	var start_hw := 3.5
 	var s0 = MapData.seg_between(_start_sw, _start_ne) if _start_sw >= 0 and _start_ne >= 0 else null
@@ -650,6 +676,10 @@ func get_route(r_idx: int) -> Dictionary:
 		var built := _build_short(sh, dense, cum, vlim)
 		if not built.is_empty():
 			shorts.append(built)
+	for sa in def.get("atajos", []):                 # (and the town's)
+		var built_a := _build_atajo_short(sa, dense, cum, vlim)
+		if not built_a.is_empty():
+			shorts.append(built_a)
 	var jump := {}
 	var jump_i := -1
 	if def.has("jump"):
@@ -733,7 +763,6 @@ func get_route(r_idx: int) -> Dictionary:
 	}
 	data["bends"] = _crowd_bends(data)
 	data["tractor_i"] = _tractor_spot(data)
-	_route_cache[r_idx] = data
 	return data
 
 ## points no more than ~22 m apart (for the rivals' look ahead and the minimap), with their half widths and dirt
@@ -835,6 +864,191 @@ func _build_short(sh: Dictionary, dense: Array, cum: PackedFloat32Array, vlim_ma
 	return {"ia": ia, "ib": ib, "pts": PackedVector2Array(pts), "cum": c2, "hw": dn[1], "dirt": dn[2],
 		"vlim": _vlim_of(pts, c2, dn[1], dn[2], vlim_main[ib]), "len": length, "lane": PackedFloat32Array()}
 
+## A town's shortcut on the route (atajo.gd's lane through the yards, between two rusted gates): from the route's point
+## ten metres or more before the gate it goes in by (ia), into it, along the lane's middle, out the other gate and, if the
+## route is not right there, along the streets to where it is ("b"), to the route's point there (ib); as a line of its own
+## like a dirt shortcut's ({ia, ib, pts, cum, hw, dirt, vlim, len, lane}), with "atajo" (its id), "s_in" (how far round
+## the route its gate is) and "centre". The lane a car wide (single file), and no faster than 13 m/s along it. {} if the
+## place is not up or its gate is not by the route.
+func _build_atajo_short(sa: Dictionary, dense: Array, cum: PackedFloat32Array, vlim_main: PackedFloat32Array) -> Dictionary:
+	var id: String = String(sa["id"])
+	var lane := _atajo_lane(id)
+	if lane.size() < 2:
+		return {}
+	if bool(sa.get("rev", false)):
+		lane.reverse()
+	var mouth: Vector2 = lane[0]
+	var out_p: Vector2 = lane[-1]
+	var s_in := _s_on(dense, cum, mouth, 1)
+	if s_in < 0.0:
+		return {}
+	var ia := 0
+	for k in range(dense.size()):
+		if cum[k] <= s_in - 10.0:
+			ia = k
+	var s_out := _s_on(dense, cum, sa.get("b", out_p), ia + 1)
+	if s_out <= s_in:
+		return {}
+	var past: float = 0.0 if sa.has("b") else 6.0      # (out onto the route itself: a little past where it meets it)
+	var ib := -1
+	for k in range(ia + 1, dense.size()):
+		if cum[k] >= s_out + past - 0.5:
+			ib = k
+			break
+	if ib <= ia + 1:
+		return {}
+	_b_pts = [dense[ia]]
+	_b_hw = [2.0]
+	_b_dirt = [0]
+	_b_ids = []
+	var u0: Vector2 = ((lane[mini(4, lane.size() - 1)] as Vector2) - mouth).normalized()
+	_b_add(mouth - u0 * 4.0, 2.0, 0)                 # (square to its gate)
+	var centre := Vector2.ZERO
+	for q in lane:
+		_b_add(q, 2.0, 0)
+		centre += q
+	centre /= float(lane.size())
+	_b_add(out_p, 2.0, 0)
+	if sa.has("b"):
+		# out of its gate and along the streets to the route: from whichever end of the street it comes out on is the
+		# shorter way (MapData's one-way streets kept)
+		var u1: Vector2 = (out_p - (lane[maxi(0, lane.size() - 5)] as Vector2)).normalized()
+		var lead: Vector2 = out_p + u1 * 3.0
+		_b_add(lead, 2.0, 0)
+		var dst := _nearest_graph_node(dense[ib], "n")
+		var sg = MapData.nearest_road(lead).get("seg")
+		var best: Array = []
+		var best_l := INF
+		if sg != null:
+			for nd in [int(sg.na), int(sg.nb)]:
+				var sub := _shortest_path(nd, dst, -1, -1, "n")
+				if sub.is_empty():
+					continue
+				var l: float = lead.distance_to(MapData.nodes[nd])
+				for j in range(1, sub.size()):
+					l += (MapData.nodes[int(sub[j])] as Vector2).distance_to(MapData.nodes[int(sub[j - 1])])
+				if l < best_l:
+					best_l = l
+					best = sub
+		if best.is_empty():
+			return {}
+		_b_path(best, 3.0)
+	_b_add(dense[ib], 2.0, 0)
+	var dn := _densify(_b_pts, _b_hw, _b_dirt)
+	var pts: Array = dn[0]
+	var c2 := _cum_of(pts)
+	var hw: PackedFloat32Array = dn[1]
+	var vl := _vlim_of(pts, c2, hw, dn[2], vlim_main[ib])
+	for k in range(vl.size()):
+		if hw[k] <= 2.0:
+			vl[k] = minf(vl[k], 13.0)
+	for k in range(vl.size() - 2, -1, -1):
+		vl[k] = minf(vl[k], sqrt(vl[k + 1] * vl[k + 1] + 2.0 * A_BRAKE * (c2[k + 1] - c2[k])))
+	return {"ia": ia, "ib": ib, "pts": PackedVector2Array(pts), "cum": c2, "hw": hw, "dirt": dn[2], "vlim": vl,
+		"len": c2[c2.size() - 1], "lane": PackedFloat32Array(), "atajo": id, "s_in": s_in, "centre": centre}
+
+## how far round the route the point nearest p is, from point from_k on: the first stretch that goes within 3 m of it,
+## or else the nearest within 18 m (-1: none)
+static func _s_on(dense: Array, cum: PackedFloat32Array, p: Vector2, from_k: int) -> float:
+	var best := -1.0
+	var bd := 18.0
+	for k in range(maxi(1, from_k), dense.size()):
+		var a0: Vector2 = dense[k - 1]
+		var b0: Vector2 = dense[k]
+		var q := Geometry2D.get_closest_point_to_segment(p, a0, b0)
+		var d := q.distance_to(p)
+		if d < bd:
+			bd = d
+			best = cum[k - 1] + a0.distance_to(q)
+			if d < 3.0:
+				break
+	return best
+
+## a town's shortcut's lane, from its way in to its way out (atajo_*.gd's path, or its LANE), as the sheets read it
+func _atajo_lane(id: String) -> Array:
+	var out: Array = []
+	var w = G.get("world") if G != null else null
+	var a = w.get("atajo_" + id) if w != null else null
+	if a == null or not is_instance_valid(a):
+		return out
+	var lane = a.get("path")
+	if lane == null or (lane as Array).is_empty():
+		lane = a.get_script().get_script_constant_map().get("LANE", [])
+	for q in lane:
+		out.append(q)
+	return out
+
+## its gates and things (atajo.gd), or null
+func _atajo_kit(id: String):
+	var w = G.get("world") if G != null else null
+	var a = w.get("atajo_" + id) if w != null else null
+	if a == null or not is_instance_valid(a):
+		return null
+	var sc = a.get("shortcut")
+	return sc if sc != null and is_instance_valid(sc) else null
+
+## a rival at a town's shortcut: it takes it only as one of the last two of the rivals, with you not last and near enough
+## to see it go in (the user, 14 Dec 2026: «si el jugador no va último uno de los últimos coches usase el atajo para
+## recortar distancias, así le daríamos información visual al jugador»); one car a shortcut a race, before its gate, and
+## never in a race with other players
+func _atajo_goes(r: Dictionary, sh: Dictionary, s_car: float) -> bool:
+	if _coop_race or _player_car == null or not is_instance_valid(_player_car):
+		return false
+	if _atajo_used.has(int(sh["ia"])) or s_car > float(sh["s_in"]) - 4.0:
+		return false
+	if _player_car.p.distance_to(sh["centre"]) > ATAJO_SIGHT or _atajo_kit(String(sh["atajo"])) == null:
+		return false
+	var mine := float(r.get("progress", 0.0))
+	var me := _player_progress()
+	var behind_it := 0
+	var behind_me := 0
+	for o in _rivals:
+		var op := float(o.get("progress", 0.0))
+		if o != r and op < mine:
+			behind_it += 1
+		if op < me:
+			behind_me += 1
+	return behind_it <= 1 and behind_me >= 1
+
+## ...and in it goes: the screen says so, the first time in a race
+func _atajo_took(r: Dictionary, sh: Dictionary) -> void:
+	_atajo_used[int(sh["ia"])] = true
+	r["atajos"] = int(r.get("atajos", 0)) + 1
+	if not _atajo_told:
+		_atajo_told = true
+		G.hud.toast(Loc.t("t_xandro_colao"), 2.6)
+
+## a rival along a town's shortcut: what the place does for a car of the town's (atajo.gd's own look, which is at those
+## only and only with you near), for it -- the gates it comes to burst, the garden's things fly (no heat: not yours)
+func _atajo_burst(c, id: String) -> void:
+	var kit = _atajo_kit(id)
+	if kit == null:
+		return
+	var cp: Vector2 = c.p
+	var v3: Vector3 = c.linear_velocity
+	var v := Vector2(v3.x, v3.z)
+	var speed := v.length()
+	for gd in kit.gates:
+		if bool(gd["broken"]):
+			continue
+		var rel: Vector2 = cp - (gd["mid"] as Vector2)
+		var dn: float = rel.dot(gd["n"])
+		if absf(rel.dot(gd["along"])) > float(gd["half"]) + 0.9 or absf(dn) > 2.6 + speed * 0.1:
+			continue
+		if dn * v.dot(gd["n"]) < 0.0 or speed < 1.0:     # (coming at it, or nosed up against it)
+			kit.smash(gd, c)
+	var fwd := Vector2(sin(float(c.h)), cos(float(c.h)))
+	var front: Vector2 = cp + fwd * 1.6
+	var back: Vector2 = cp - fwd * 1.6
+	var things: Array = kit.things
+	for i in range(things.size()):
+		var t: Dictionary = things[i]
+		if bool(t["gone"]):
+			continue
+		var tp: Vector2 = t["p"]
+		if Geometry2D.get_closest_point_to_segment(tp, back, front).distance_to(tp) < float(t["r"]) + 0.95:
+			kit.fling(i, c)
+
 ## the sharpest bends (the slowest points), at least 250 m apart and not by the line: where Xandro's crowd stands.
 ## [the bend's point, the way out of it (its outside), half width]
 func _crowd_bends(rd: Dictionary) -> Array:
@@ -859,14 +1073,20 @@ func _crowd_bends(rd: Dictionary) -> Array:
 		var sg_b = near_b.get("seg")
 		if sg_b == null or float(MapData.clr[sg_b.na if sg_b.a.distance_to(pts[k]) < sg_b.b.distance_to(pts[k]) else sg_b.nb]) < float(rd["hw"][k]) + 1.6:
 			far = false                                  # (a corner with room on its pavements for them)
+		for sh in rd.get("short", []):
+			if (sh as Dictionary).has("atajo") and pts[k].distance_to((sh["pts"] as PackedVector2Array)[1]) < 30.0:
+				far = false                              # (not in front of a town's shortcut's gate: a back-marker goes in there)
 		if not far:
 			continue
 		var din: Vector2 = (pts[k] - pts[k - 1]).normalized()
 		var dout: Vector2 = (pts[k + 1] - pts[k]).normalized()
 		var left := Vector2(din.y, -din.x)
 		var outside: Vector2 = -left if din.cross(dout) < 0.0 else left      # (away from where it turns)
+		var spots := _crowd_spots(pts[k], outside, float(rd["hw"][k]))
+		if spots.size() < 2:
+			continue                                     # (room for two of them at least: Las Avenidas, 14 Dec 2026)
 		used.append(k)
-		out.append([pts[k], outside, float(rd["hw"][k])])
+		out.append([pts[k], outside, float(rd["hw"][k]), spots])
 	return out
 
 ## where the tractor of the cameo goes: on the longest straight of wide asphalt between a quarter and four fifths of the
@@ -1040,6 +1260,24 @@ func _find_parked() -> void:
 			if not _parked_at.has(at):
 				_parked_at[at] = []
 			_parked_at[at].append(c)
+	# and off the lanes and streets of the town's shortcuts (a back-marker's way: _atajo_goes), on a route shut for it
+	if not bool(_route.get("traffic", false)):
+		for sh in _route.get("short", []):
+			if not (sh as Dictionary).has("atajo"):
+				continue
+			var spts: PackedVector2Array = sh["pts"]
+			var shw: PackedFloat32Array = sh["hw"]
+			for c in G.cars:
+				if not is_instance_valid(c) or c in racers or not c.visible or c.has_meta("xandro_moved") or c == G.in_car \
+						or String(c.kind) in ["tricornio", "pitufo"] or (c.p as Vector2).distance_to(sh["centre"]) > 220.0:
+					continue
+				for k in range(1, spts.size()):
+					if Geometry2D.get_closest_point_to_segment(c.p, spts[k - 1], spts[k]).distance_to(c.p) < shw[k] + 0.6:
+						c.set_meta("xandro_moved", [c.visible, c.collision_layer])
+						c.visible = false
+						c.collision_layer = 0
+						_moved_away.append(c)
+						break
 
 ## what moves on the road this tick: the racers first (you, the other players, the rivals), then the tractor, the police
 ## and any car of the town's still about
@@ -1065,6 +1303,105 @@ func _gather_movers() -> void:
 		for e in G.traffic.list:
 			if is_instance_valid(e["car"]) and e["car"].visible:
 				_movers.append(e["car"])
+
+## How far across the road is really clear at each route point, left ("cl", the -lat side) and right ("cr"): rays level
+## at a car's height (0,7 m) from the route's line, at the point and half way to each neighbour, past the cars (the
+## rivals see those for themselves) but not the town's loose things, bins and the like, that stand in the road at the
+## kerb. The route's line runs down the map's street, not always down the middle between the fronts: in the Rondas a
+## wall 2,4 m off it where the half width is 3,8 m, and the two who keep out at 2,2 m went into it and stood there, and
+## into a bin at the kerb further on (14 Dec 2026). At every race's start: the bins get knocked about.
+func _measure_walls(rd: Dictionary) -> void:
+	if G == null or not G.is_inside_tree():
+		return
+	var space: PhysicsDirectSpaceState3D = G.get_viewport().world_3d.direct_space_state
+	var pts: PackedVector2Array = rd["pts"]
+	var n_p := pts.size()
+	var cl := PackedFloat32Array()
+	var cr := PackedFloat32Array()
+	cl.resize(n_p)
+	cr.resize(n_p)
+	for k in range(n_p):                         # (a point's: every 2 m of the stretch into it and the first 6 m out of it --
+		var l_min := 9.0                         #  a bin is a car's width, and at the point and half way along one was missed)
+		var r_min := 9.0
+		for leg in [[maxi(k - 1, 0), k, 0.0, 1.0], [k, mini(k + 1, n_p - 1), 0.0, 6.0]]:
+			var a: Vector2 = pts[leg[0]]
+			var b: Vector2 = pts[leg[1]]
+			var ln: float = a.distance_to(b)
+			if ln < 0.5:
+				continue
+			var u: Vector2 = (b - a) / ln
+			var right := Vector2(-u.y, u.x)
+			var upto: float = ln if leg[3] == 1.0 else minf(ln, float(leg[3]))
+			var d := 0.0
+			while d <= upto:
+				var at: Vector2 = a + u * d
+				l_min = minf(l_min, _wall_ray(space, at, -right))
+				r_min = minf(r_min, _wall_ray(space, at, right))
+				d += 2.0
+		cl[k] = l_min
+		cr[k] = r_min
+	rd["cl"] = cl
+	rd["cr"] = cr
+
+## from p across the road along `side`: the distance to the first solid thing at 0,7 m that is not a car (9 m if none)
+func _wall_ray(space: PhysicsDirectSpaceState3D, p: Vector2, side: Vector2) -> float:
+	var y: float = MapData.height(p) + 0.7
+	var ex: Array[RID] = []
+	for _t in range(5):
+		var e: Vector2 = p + side * 9.0
+		var rq := PhysicsRayQueryParameters3D.create(Vector3(p.x, y, p.y), Vector3(e.x, y, e.y))
+		rq.exclude = ex
+		rq.hit_back_faces = true
+		var hit: Dictionary = space.intersect_ray(rq)
+		if hit.is_empty():
+			return 9.0
+		var co = hit.get("collider")
+		if co is VehicleBody3D:
+			ex.append((co as CollisionObject3D).get_rid())
+			continue
+		var hp: Vector3 = hit["position"]
+		return Vector2(hp.x, hp.z).distance_to(p)
+	return 9.0
+
+## (the self-test's) a rival about to be put back: which rule, where across the road, what solid is round it and how
+## near the others, the posted Tricornio, the tractor, your car, Xandro's crowd and the parked cars are
+func _why_stuck(r: Dictionary, c, pts: PackedVector2Array, cum: PackedFloat32Array, hws: PackedFloat32Array, wp: int, on_short: bool) -> String:
+	var trig := "flip" if c.flipped() else ("stuck%.1f" % float(r["stuck_t"]) if float(r["stuck_t"]) > 4.5 else "prog%.1f" % float(r["prog_t"]))
+	var s_now: float = float(r.get("s", cum[clampi(wp - 1, 0, pts.size() - 1)]))
+	var q: Vector2 = _along_p(pts, cum, s_now)
+	var dv: Vector2 = (_along_p(pts, cum, s_now + 2.0) - _along_p(pts, cum, s_now - 2.0)).normalized()
+	var lat: float = (c.p - q).dot(Vector2(-dv.y, dv.x))
+	var hw: float = hws[clampi(cum.bsearch(s_now), 0, hws.size() - 1)]
+	var space: PhysicsDirectSpaceState3D = c.get_world_3d().direct_space_state
+	var sq := PhysicsShapeQueryParameters3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = 2.5
+	sq.shape = sph
+	sq.transform = Transform3D(Basis(), Vector3(c.p.x, MapData.height(c.p) + 0.7, c.p.y))
+	sq.exclude = [c.get_rid()]
+	var touch: Array = []
+	for h in space.intersect_shape(sq, 8):
+		var co = h.get("collider")
+		if co is Node:
+			touch.append("%s/%s" % [(co as Node).get_parent().name if (co as Node).get_parent() != null else "", (co as Node).name])
+	var near_r := INF
+	for j in range(_n_racers):
+		var oc = _movers[j]
+		if oc != c and is_instance_valid(oc):
+			near_r = minf(near_r, c.p.distance_to(oc.p))
+	var near_c := INF
+	for e in _crowd:
+		var fig = e[0]
+		if is_instance_valid(fig) and fig.get("p") != null:
+			near_c = minf(near_c, c.p.distance_to(fig.p))
+	var near_p := INF
+	for k in _parked_at:
+		for o in _parked_at[k]:
+			if is_instance_valid(o):
+				near_p = minf(near_p, c.p.distance_to(o.p))
+	var d_of := func(o) -> float: return c.p.distance_to(o.p) if o != null and is_instance_valid(o) else INF
+	return "%s at (%.1f,%.1f) %.1f m/s wp %d%s, %.1f m across of hw %.1f; racer %.1f, guard %.1f, tractor %.1f, you %.1f, crowd %.1f, parked %.1f; %s; touching %s" % [
+		trig, c.p.x, c.p.y, c.forward_speed(), wp, " (short)" if on_short else "", lat, hw, near_r, d_of.call(_guard), d_of.call(_tractor), d_of.call(_player_car), near_c, near_p, String(r.get("dbg", "")), str(touch)]
 
 ## one thing on the road, as a rival sees it: how far ahead along its stretch, how far across the road, how wide, how fast
 ## along it -- if it is near enough to matter (into _win)
@@ -1196,6 +1533,7 @@ func _briefing() -> void:
 		[at3.call(o - u * 0.2 + r * 1.6, 1.75), at3.call(o + u * 0.4 + r * 1.0, 1.7), at3.call(xp, 1.55), at3.call(xp, 1.55), 5.0],
 		[at3.call(o + u * 1.2 - r * 4.5, 1.6), at3.call(o + u * 1.2 + r * 4.5, 1.6), at3.call(o - u * 1.6 - r * 3.5, 1.35), at3.call(o - u * 1.6 + r * 3.5, 1.35), 6.0],
 		[at3.call(cp0 - cdir * 16.0 + cside * 4.0, 1.2), at3.call(cp0 - cdir * 11.0 + cside * 2.5, 1.8), at3.call(cp0, 2.0), at3.call(cp0, 16.0), 5.0],
+		[at3.call(o - u * 0.2 + r * 1.6, 1.75), at3.call(o + u * 0.4 + r * 1.0, 1.7), at3.call(xp, 1.55), at3.call(xp, 1.55), 5.0],      # (the rusted gates: the town's shortcuts)
 		[at3.call(xp - u * 2.4 - r * 1.4, 0.9), at3.call(xp - u * 2.8 - r * 0.8, 1.0), at3.call(xp, 1.7), at3.call(xp, 1.75), 4.0],
 		[at3.call(o + u * 8.0 + r * 3.0, 12.0), at3.call(o - u * 6.0 + r * 10.0, 22.0), at3.call(o - u * 6.0, 0.5), at3.call(o - u * 10.0, 0.5), 6.0],
 	]
@@ -1252,6 +1590,7 @@ func _xandro_home() -> void:
 func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 	abort(true)
 	_route = get_route(r_idx)
+	_measure_walls(_route)
 	var laps: int = int(_route["laps"])
 	var pts: PackedVector2Array = _route["pts"]
 	var n_pts := pts.size()
@@ -1606,6 +1945,10 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	else:
 		r["prog_t"] = float(r.get("prog_t", 0.0)) + dt      # (rocking to and fro at a wall, backing off and in again: no further round)
 	if c.flipped() or float(r["stuck_t"]) > 4.5 or float(r["prog_t"]) > 8.0:
+		if r.has("resc_at"):                     # (the self-test's: what held it, before it is moved)
+			if not r.has("resc_why"):
+				r["resc_why"] = []
+			r["resc_why"].append(_why_stuck(r, c, pts, cum, hws, wp, sh != null))
 		# put back on its line a little further on than it got (past a hairpin it could not get round, past what held it
 		# up with no side free -- you on the grid, a broken-down car --), square along the road, clear of the others
 		var s_at: float = float(r.get("s", cum[clampi(wp - 1, 0, n_pts - 1)])) + 6.0
@@ -1687,6 +2030,8 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 			r["progress"] = float(lap) * lap_len + main_cum[int(sh["ib"])]
 			return
 		r["sh_wp"] = wp
+		if sh.has("atajo"):
+			_atajo_burst(c, String(sh["atajo"]))
 	else:
 		if at_end:
 			if closed and lap + 1 < laps:
@@ -1695,14 +2040,18 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 				r["done_sh"] = {}
 			else:
 				lap = laps
-		# onto a shortcut, if it is one that takes them, at its start
-		if r["takes"] and lap < laps:
+		# onto a shortcut at its start: a dirt one if it is one that takes them, a town's as a back-marker (_atajo_goes)
+		if lap < laps:
 			for s2 in _route.get("short", []):
 				var ia: int = int(s2["ia"])
 				if wp > ia and wp <= ia + 3 and int((r["done_sh"] as Dictionary).get(ia, -1)) != lap:
-					r["sh"] = s2
-					r["sh_wp"] = 1
-					break
+					var town: bool = (s2 as Dictionary).has("atajo")
+					if (town and _atajo_goes(r, s2, s_car)) or (not town and bool(r["takes"])):
+						if town:
+							_atajo_took(r, s2)
+						r["sh"] = s2
+						r["sh_wp"] = 1
+						break
 		r["wp"] = wp
 	r["lap"] = lap
 	var s_main: float = s_car
@@ -1722,8 +2071,14 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 
 	var my_lat: float = (c.p - pts[a_i]).dot(perp)
 	var hw_here: float = hws[b_i]
-	var bound: float = maxf(0.3, hw_here - 1.05)      # (as far across as it may go, either way)
-	var single: bool = bound < 1.0                     # (a lane barely a car wide: in single file, no going round)
+	# as far across as it may go each way: the route's half width, or nearer where a wall stands (the route's line is
+	# not always down the middle of the street: _measure_walls; on a shortcut, the half width)
+	var w_l: PackedFloat32Array = P.get("cl", PackedFloat32Array())
+	var w_r: PackedFloat32Array = P.get("cr", PackedFloat32Array())
+	var b_l: float = maxf(0.3, (minf(hw_here, w_l[b_i]) if b_i < w_l.size() else hw_here) - 1.05)
+	var b_r: float = maxf(0.3, (minf(hw_here, w_r[b_i]) if b_i < w_r.size() else hw_here) - 1.05)
+	var bound: float = minf(b_l, b_r)
+	var single: bool = b_l + b_r < 2.0                 # (a lane barely a car wide: in single file, no going round)
 	var spd: float = c.forward_speed()
 	var skill: float = float(r["pace"])
 	var dirt: bool = dirts[b_i] == 1
@@ -1772,13 +2127,21 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	# file down a lane a car wide
 	r["dodge_t"] = maxf(0.0, float(r["dodge_t"]) - dt)
 	var fixed_lane: float = lanes[b_i] if b_i < lanes.size() else NAN
-	var target_lat: float = clampf(float(r["lane0"]), -bound, bound)
+	var keep_l: float = b_l                           # (its own line as narrow as the road gets a little ahead, in time to get
+	var keep_r: float = b_r                           #  over: the two out at 2.2 m met the narrow street with the
+	var s_keep: float = s_car + 8.0 + maxf(0.0, spd) * 1.2      #  corner of a house and were stuck there, the Rondas and the
+	for k in range(b_i, n_pts):                       #  Avenidas, 14 Dec 2026)
+		if cum[k] > s_keep:
+			break
+		keep_l = minf(keep_l, maxf(0.0, (minf(hws[k], w_l[k]) if k < w_l.size() else hws[k]) - 1.05))
+		keep_r = minf(keep_r, maxf(0.0, (minf(hws[k], w_r[k]) if k < w_r.size() else hws[k]) - 1.05))
+	var target_lat: float = clampf(float(r["lane0"]), -keep_l, keep_r) if keep_l + keep_r > 0.0 else 0.0
 	if single:
-		target_lat = 0.0
+		target_lat = (b_r - b_l) * 0.5               # (the middle of what is clear)
 	elif not is_nan(fixed_lane):
 		target_lat = fixed_lane
 	elif float(r["dodge_t"]) > 0.0:
-		target_lat = clampf(float(r["dodge"]), -bound, bound)
+		target_lat = clampf(float(r["dodge"]), -b_l, b_r)
 	# the nearest thing slower than it in the line it is on or going to: round it on whichever side is free (nearer
 	# where it is), or behind it at its speed if neither is
 	var blk_d := INF
@@ -1798,11 +2161,11 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 			blk_w = ow
 	if blk_d < INF:
 		var pick := INF
-		var c_left: float = blk_lat - blk_w - MY_HALF - 0.3
-		var c_right: float = blk_lat + blk_w + MY_HALF + 0.3
-		if absf(c_left) <= bound and _lane_free(c_left, blk_d, spd):
+		var c_left: float = blk_lat - blk_w - MY_HALF - 0.55      # (round it with room: at 0,3 m they clipped the posted
+		var c_right: float = blk_lat + blk_w + MY_HALF + 0.55     #  Tricornio's corner and stood there, 14 Dec 2026)
+		if c_left >= -b_l and c_left <= b_r and _lane_free(c_left, blk_d, spd):
 			pick = c_left
-		if absf(c_right) <= bound and _lane_free(c_right, blk_d, spd) and (pick == INF or absf(c_right - my_lat) < absf(pick - my_lat)):
+		if c_right <= b_r and c_right >= -b_l and _lane_free(c_right, blk_d, spd) and (pick == INF or absf(c_right - my_lat) < absf(pick - my_lat)):
 			pick = c_right
 		if pick != INF and is_nan(fixed_lane):
 			r["dodge"] = pick
@@ -1832,6 +2195,9 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 				avoid += delta / dist * (5.5 - dist) * 0.7
 	if single or not is_nan(fixed_lane):
 		avoid = dir * avoid.dot(dir) * 0.3 + perp * avoid.dot(perp) * 0.15
+	var av_lat: float = avoid.dot(perp)              # (kept off a racer beside it, but not pushed past the road's edge: with one
+	var av_ok: float = clampf(float(r["lat"]) + av_lat, -b_l, b_r) - float(r["lat"])      #  2.4 m off it aimed 2.2 m
+	avoid += perp * (av_ok - av_lat)                 #  across a 2.9 m street and stuck nose in to the kerb, the Rondas, 14 Dec 2026)
 	var aim: Vector2 = lane_pt + avoid
 	var to: Vector2 = aim - c.p
 	var fwd := Vector2(sin(c.h), cos(c.h))
@@ -1852,6 +2218,9 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 		r["rev_t"] = 1.1
 		r["rev_last"] = _race_t
 	var thr := clampf((want - spd) * 0.45, -1.0, 1.0)
+	if r.has("resc_at"):                         # (the self-test's: what it meant to do the tick before it was put back)
+		r["dbg"] = "want %.1f allow %.1f, blocked %.1f m ahead at %.2f going %.1f, line %.2f->%.2f of %.2f, steer %.2f, thr %.2f, frozen %s" % [
+			want, allow, blk_d, blk_lat, blk_v, float(r["lat"]), target_lat, b_l if target_lat < 0.0 else b_r, steer, thr, str(c.freeze)]
 	if thr > 0.0:
 		c.drive(thr, steer, false, true, dt, dirt)
 	elif thr > -0.3:
@@ -2136,37 +2505,42 @@ func _make_flares() -> void:
 
 ## Xandro's crowd: some neighbours on the pavement on the outside of the sharpest bends (get_route "bends"), facing the
 ## road, who wave and jump as the cars go by
+## where Xandro's crowd stands at a bend: up to CROWD_EACH spots in a row off the road on its outside (or its inside),
+## free of the houses round the junction, or on the pavement the town's walkers use there (game.gd _pavement)
+func _crowd_spots(bp: Vector2, outside: Vector2, hw: float) -> Array:
+	var out: Array = []
+	var along := Vector2(-outside.y, outside.x)
+	var sg = MapData.nearest_road(bp).get("seg")
+	if sg == null:
+		return out
+	var nd: Vector2 = sg.a if sg.a.distance_to(bp) < sg.b.distance_to(bp) else sg.b
+	var room: float = float(MapData.clr[sg.na if nd == sg.a else sg.nb])      # (free of houses that far round the junction)
+	for j in range(CROWD_EACH):
+		var at := Vector2.INF
+		for side in [1.0, -1.0]:                     # (the outside of the bend; if there is no room there, the inside)
+			for d in [hw + 1.0, hw + 0.6, hw + 1.8]:
+				var q: Vector2 = bp + outside * side * d + along * (float(j) - (CROWD_EACH - 1) * 0.5) * 0.95
+				if q.distance_to(nd) < room - 0.3 and MapData.road_edge_dist(q) >= 0.25:
+					at = q
+					break
+			if at != Vector2.INF:
+				break
+		if at == Vector2.INF and G != null:
+			var want: Vector2 = bp + outside * (hw + 1.0) + along * (float(j) - (CROWD_EACH - 1) * 0.5) * 0.95
+			var q2: Vector2 = G._pavement(want)
+			if q2.distance_to(want) <= 6.0 and MapData.road_edge_dist(q2) >= 0.15:
+				at = q2
+		if at != Vector2.INF:
+			out.append(at)
+	return out
+
 func _make_crowd() -> void:
 	var voices := ["adult_m", "adult_f", "old_m", "kid", "adult_m", "adult_f", "old_f", "adult_m"]
 	var vi := 0
 	for b in _route.get("bends", []):
 		var bp: Vector2 = b[0]
-		var outside: Vector2 = b[1]
-		var hw: float = float(b[2])
-		var along := Vector2(-outside.y, outside.x)
-		for j in range(CROWD_EACH):
-			var at := Vector2.INF
-			var near: Dictionary = MapData.nearest_road(bp)
-			var sg = near.get("seg")
-			if sg == null:
-				break
-			var nd: Vector2 = sg.a if sg.a.distance_to(bp) < sg.b.distance_to(bp) else sg.b
-			var room: float = float(MapData.clr[sg.na if nd == sg.a else sg.nb])      # (free of houses that far round the junction)
-			for side in [1.0, -1.0]:                 # (the outside of the bend; if there is no room there, the inside)
-				for d in [hw + 1.0, hw + 0.6, hw + 1.8]:
-					var q: Vector2 = bp + outside * side * d + along * (float(j) - (CROWD_EACH - 1) * 0.5) * 0.95
-					if q.distance_to(nd) < room - 0.3 and MapData.road_edge_dist(q) >= 0.25:
-						at = q
-						break
-				if at != Vector2.INF:
-					break
-			if at == Vector2.INF:                    # (or on the pavement the town's walkers use there, game.gd _pavement)
-				var want: Vector2 = bp + outside * (hw + 1.0) + along * (float(j) - (CROWD_EACH - 1) * 0.5) * 0.95
-				var q2: Vector2 = G._pavement(want)
-				if q2.distance_to(want) <= 6.0 and MapData.road_edge_dist(q2) >= 0.15:
-					at = q2
-			if at == Vector2.INF:
-				continue
+		var spots: Array = b[3] if (b as Array).size() > 3 else _crowd_spots(bp, b[1], float(b[2]))
+		for at: Vector2 in spots:
 			var voice: String = voices[vi % voices.size()]
 			vi += 1
 			var f = G._make_npc("", G._neighbour_look(voice), voice, at)
@@ -2183,6 +2557,7 @@ func _post_guard() -> void:
 	var pts: PackedVector2Array = _route["pts"]
 	var hws: PackedFloat32Array = _route["hw"]
 	var n_p := pts.size()
+	var cum: PackedFloat32Array = _route["cum"]
 	var k0 := clampi(int(n_p * 0.5), 2, n_p - 3)
 	var at_k := -1
 	for d in range(0, n_p / 3):
@@ -2190,13 +2565,27 @@ func _post_guard() -> void:
 			if at_k < 0 and k > 2 and k < n_p - 3 and hws[k] >= 3.4 and _route["dirt"][k] == 0:
 				var din: Vector2 = (pts[k] - pts[k - 1]).normalized()
 				var dout: Vector2 = (pts[k + 1] - pts[k]).normalized()
-				if din.dot(dout) > 0.98:
+				var wide := true                     # (and the road as wide 30 m either side: not where the pack funnels into a
+				for k2 in range(n_p):                #  narrow street -- the Rondas, 14 Dec 2026: at the Clavel's mouth they jammed)
+					if absf(cum[k2] - cum[k]) < 30.0 and (hws[k2] < 3.4 or _route["dirt"][k2] != 0):
+						wide = false
+				if _tractor != null and is_instance_valid(_tractor) and pts[k].distance_to(_tractor.p) < 120.0:
+					wide = false                     # (nor on the tractor's straight: the pack has that to get round already)
+				var cl: PackedFloat32Array = _route.get("cl", PackedFloat32Array())
+				if k < cl.size() and cl[k] < hws[k]:
+					wide = false                     # (nor where a wall on its side makes the street narrower than it looks: _measure_walls)
+				var u_k: Vector2 = (pts[k + 1] - pts[k]).normalized()
+				for k2 in range(k):                  # (and the road straight for 30 m back, the way it faces: it sees them coming)
+					if cum[k] - cum[k2] < 30.0 and absf((pts[k2] - pts[k]).cross(u_k)) > 3.0:
+						wide = false
+				if din.dot(dout) > 0.98 and wide:
 					at_k = k
 	if at_k < 0:
 		return
 	var u: Vector2 = (pts[at_k + 1] - pts[at_k]).normalized()
 	var right := Vector2(-u.y, u.x)
-	var spot: Vector2 = pts[at_k] - right * (hws[at_k] - 1.15)
+	var spot: Vector2 = pts[at_k] - right * (hws[at_k] - 1.15)      # (at the kerb: not up on the pavement, whose kerb the map's
+	#  heights do not have -- it would stand sunk in it)
 	var c = CarS.new()
 	G.add_child(c)
 	c.setup("tricornio", 0x2456b8, spot, atan2(-u.x, -u.y))        # (facing the racers as they come)
@@ -2204,6 +2593,12 @@ func _post_guard() -> void:
 	c.set_speed(Vector2.ZERO)
 	c.doze(true)                                 # (still till it sees you: no rolling down a slope)
 	_guard = c
+	var cl: PackedFloat32Array = _route.get("cl", PackedFloat32Array())
+	if cl.size() == n_p:                         # (and its side of the road a wall to the rivals there: the one out at
+		for k2 in range(n_p):                    #  2,2 m on that side went into it and stood there, 14 Dec 2026)
+			if cum[k2] > cum[at_k] - 30.0 and cum[k2] < cum[at_k] + 6.0:
+				cl[k2] = minf(cl[k2], hws[k2] - 2.4)
+		_route["cl"] = cl
 
 ## Every quarter of a second: does a patrol car see you racing? The Tricornio posted along the route, and on a route
 ## left open to traffic the town's own patrol cars too. Seen, it gives chase (police.gd, as with the turbo): the race is
@@ -2322,6 +2717,8 @@ func _fx_tick(dt: float) -> void:
 ## is that spot on one of the route's dirt shortcuts?
 func _on_shortcut(p: Vector2) -> bool:
 	for sh in _route.get("short", []):
+		if (sh as Dictionary).has("atajo"):
+			continue                                 # (a town's shortcut: no farm track)
 		var spts: PackedVector2Array = sh["pts"]
 		for k in range(1, spts.size()):
 			if Geometry2D.get_closest_point_to_segment(p, spts[k - 1], spts[k]).distance_to(p) < 5.0:
@@ -2349,6 +2746,8 @@ func _clear_fx() -> void:
 		_guard.queue_free()
 	_guard = null
 	_shortcut_told = false
+	_atajo_used.clear()
+	_atajo_told = false
 	_watch_t = 0.0
 	if _ramp != null and is_instance_valid(_ramp):
 		_ramp.queue_free()
@@ -2733,6 +3132,7 @@ func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
 	_coop_prog_tx = 0.0
 
 	_route = get_route(r_idx)
+	_measure_walls(_route)
 	var laps: int = int(_route["laps"])
 	var pts: PackedVector2Array = _route["pts"]
 	var n_pts := pts.size()

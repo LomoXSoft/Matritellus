@@ -369,6 +369,99 @@ func board(where: String, stop: Array, done) -> bool:
 func alight(where: String, stop: Array, done) -> bool:
 	return _start(where, stop, done, false)
 
+## Who gets on and off with you: somebody an errand has at your side (careta.gd scene_mate: Maruja to Camuñas). The
+## scene moves her: after you up the step, after you down it.
+var _mate = null
+var _mate_pts: Array = []
+var _mate_hold := 0.0
+var _mate_at := Vector2.ZERO
+
+func _mate_in(pl, to_door: Vector2) -> void:
+	_mate = null
+	_mate_pts = []
+	var cr = G.get("careta")
+	if cr != null:
+		_mate = cr.scene_mate()
+	if _mate == null:
+		return
+	var fwd: Vector2 = to_door.normalized() if to_door.length() > 0.01 else Vector2(sin(pl.h), cos(pl.h))
+	var side := Vector2(fwd.y, -fwd.x)
+	_mate_at = pl.p - fwd * 1.0
+	for d: Vector2 in [side * 0.9 - fwd * 0.25, -side * 0.9 - fwd * 0.25]:
+		if MapData.room_at(pl.p + d) > 0.35:
+			_mate_at = pl.p + d
+			break
+	_mate.p = _mate_at
+	_mate.home = _mate_at
+	_mate.h = pl.h
+	_mate.sync()
+	_mate_seen(_getting_on)                      # (getting off: on board until you are down)
+
+## seen or not: `away` with it, for the game shows again whoever is near and not away, every frame
+func _mate_seen(yes: bool) -> void:
+	_mate.away = not yes
+	_mate.visible = yes
+
+func _mate_walk(step: Vector2, inside: Vector2, k: Vector2) -> void:
+	if _mate == null or not is_instance_valid(_mate):
+		return
+	if _getting_on:
+		_mate_pts = [step, inside]
+		_mate_hold = 0.35
+	else:
+		_mate.p = inside
+		_mate.h = atan2(k.x, k.y)
+		_mate.sync()
+		_mate_pts = [step, _mate_at]
+		_mate_hold = 0.45
+
+func _mate_step(dt: float) -> void:
+	if _mate == null or not is_instance_valid(_mate) or _mate_pts.is_empty():
+		return
+	if _mate_hold > 0.0:
+		_mate_hold -= dt
+		if _mate_hold > 0.0:
+			return
+		_mate_seen(true)
+	var to: Vector2 = _mate_pts[0]
+	var d: Vector2 = to - (_mate.p as Vector2)
+	var sp: float = float(G.escenas.lead_speed) * 1.3
+	if d.length() <= sp * dt:
+		_mate.p = to
+		_mate_pts.pop_front()
+		_mate.anim(not _mate_pts.is_empty(), dt, sp)
+		if _mate_pts.is_empty():
+			if _getting_on:
+				_mate_seen(false)                # (on board)
+			else:
+				_mate.h = float(_r["h"])
+	else:
+		_mate.p += d / d.length() * sp * dt
+		_mate.h = lerp_angle(_mate.h, atan2(d.x, d.y), 1.0 - exp(-10.0 * dt))
+		_mate.anim(true, dt, sp)
+	_mate.home = _mate.p
+	_mate.sync()
+
+## the scene over or taken away: she is where it leaves her (on board with you, or beside you on the pavement)
+func _mate_out(aborted := false) -> void:
+	var m = _mate
+	_mate = null
+	_mate_pts = []
+	if m == null or not is_instance_valid(m):
+		return
+	if _getting_on and not aborted:
+		m.away = true
+		m.visible = false
+		return
+	m.away = false
+	m.visible = true
+	if not aborted:
+		m.p = _mate_at
+		m.home = _mate_at
+		m.h = float(_r["h"])
+	m.anim(false, 0.0, 1.0)
+	m.sync()
+
 func _start(where: String, stop: Array, done, getting_on: bool) -> bool:
 	if not can(where, stop):
 		return false
@@ -402,6 +495,7 @@ func _start(where: String, stop: Array, done, getting_on: bool) -> bool:
 	pl.h = atan2(to_door.x, to_door.y)
 	pl.sync()
 	pl.visible = getting_on                      # (getting off: on board until its door opens)
+	_mate_in(pl, to_door)
 	G.cam_yaw = pl.h
 	G._door_cool = 1.0
 	G.escenas.speed = quick
@@ -616,6 +710,7 @@ func _process(dt: float) -> void:
 		_abort()
 		return
 	t += dt * quick
+	_mate_step(dt * quick)
 	if t < T_IN or t > T_IN + T_OPEN + T_WALK + T_SHUT:      # (on the move)
 		_keep_way()
 	var back: bool = float(_r["back"]) >= 0.0
@@ -680,6 +775,7 @@ func _walk_you() -> void:
 		pl.visible = true
 		pts = [[step, null], [_r["stand"], null]]
 	var far: float = pl.p.distance_to(pts[0][0]) + (pts[0][0] as Vector2).distance_to(pts[1][0])
+	_mate_walk(step, inside, k)
 	G.escenas.walk_you(pts)
 	G.escenas.lead_speed = maxf(G.escenas.LEAD_SPEED, far / (T_WALK - 0.15)) * quick
 
@@ -711,6 +807,7 @@ func _finish() -> void:
 	G.escenas.speed = 1.0
 	G.cine_fov = 0.0
 	pl.visible = true
+	_mate_out()
 	if not skipped:
 		mark(kind)
 	if _getting_on:
@@ -738,6 +835,7 @@ func _finish() -> void:
 func _abort() -> void:
 	on = false
 	_done = null
+	_mate_out(true)
 	_show_hint(false)
 	_free_coach()
 	G.cine_fov = 0.0

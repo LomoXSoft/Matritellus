@@ -414,6 +414,13 @@ func _merge_pieces() -> void:
 
 func set_look(o: Dictionary) -> void:
 	look = o
+	var careta := String(o.get("careta", ""))        # (a mask of Camuñas's Pecados, from their stall: careta.gd)
+	if careta != "":                             # (over the face: no glasses nor beard under it, and no hat over it -- its band and its horns came through the brim)
+		o = o.duplicate()
+		o["glasses"] = 0
+		o["face"] = 0
+		o["barba3"] = 0
+		o["hat"] = ""
 	if inner != null:
 		inner.free()
 	size = float(o.get("scale", 1.0))
@@ -444,6 +451,11 @@ func set_look(o: Dictionary) -> void:
 		else:
 			var sc_b := Parts.col(body_hex)
 			body_hex = 0x3b78a8 if sc_b.r * 0.3 + sc_b.g * 0.59 + sc_b.b * 0.11 > 0.72 else 0xf4f1e8
+	elif top_id == AMERICANA:                                        # Sunday jacket: a white shirt under it
+		body_hex = 0xf4f1e8
+	elif top_id == ABRIGO:                                           # cloth coat: a blouse at its neck, light or dark against it
+		var sc_a := Parts.col(body_hex)
+		body_hex = 0x3a3d48 if sc_a.r * 0.3 + sc_a.g * 0.59 + sc_a.b * 0.11 > 0.72 else 0xf4f1e8
 	elif top_id == FIRST_ROPA + 4 or top_id == FIRST_ROPA + 5:       # open-front waistcoat and cardigan show a contrasting undershirt
 		var sc := Parts.col(body_hex)
 		body_hex = 0x2a2d36 if sc.r * 0.3 + sc.g * 0.59 + sc.b * 0.11 > 0.72 else 0xf4f1e8
@@ -560,7 +572,7 @@ func set_look(o: Dictionary) -> void:
 			_add("box", 0xffffff, Vector3(0, 0.98, 0.3), Vector3(0.16, 0.08, 0.06))
 		_:
 			if SOMBREROS.has(hat):                   # (from free models: in the colour chosen; red for the red-and-gold)
-				_wear(SOMBREROS[hat], hatc if hatc >= 0 else 0xc0392b, true)
+				_wear(SOMBREROS[hat], 0x1b1b1f if hat == "mantilla" else (hatc if hatc >= 0 else 0xc0392b), true)
 	_tag_since("hat", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	_glasses(int(o.get("glasses", 0)), int(o.get("glasses_color", -1)))
@@ -585,6 +597,8 @@ func set_look(o: Dictionary) -> void:
 	Parts.thin(vis)                              # (eyes, buttons and earrings are not drawn from across the square)
 	if merge_ok and not track_layers:            # (after thin: what is drawn alike goes together)
 		_merge_pieces()
+	if careta != "":                             # (load, not preload: the festival's costumes know of this script, and few figures wear one)
+		load("res://scripts/camunas_fiesta_trajes.gd").careta_on(self, careta)
 
 ## What a neighbour's nickname shows (motes.gd; the user, 12 Dec 2026: «quizás podríamos añadir muletas o parches para
 ## una coja y un tuerto y cosas así»): a crutch under the right arm, a black patch over the right eye with its strap, a
@@ -866,6 +880,48 @@ func _clothes(top: int, shirt: int, skin: int) -> void:
 			var sl := _acc("cyl", 0xf2f2ee, Vector3(sx * (_r(0.68) + 0.06), 0.68, 0.02), Vector3(0.085, 0.24, 0.085))
 			sl.rotation.z = sx * 0.35
 		return
+	if top == AMERICANA:                         # Sunday jacket, open over a white shirt buttoned to the neck, no tie; trousers of its cloth
+		_wear("ropa_americana", shirt, false)
+		_band(_mix(shirt, 0x101018, 0.35), 0.292, 0.094, 0.012)
+		var cwa: float = lerpf(1.0, _girth, 0.65)
+		for sx in [-1.0, 1.0]:
+			var ca := _acc("box", 0xfbfaf4, Vector3(sx * 0.1 * cwa, 0.965, _r(0.96) - 0.005), Vector3(0.17 * cwa, 0.07, 0.05))
+			ca.rotation.z = sx * 0.55
+		for by in [0.50, 0.41]:
+			_dot(_mix(shirt, 0x18181c, 0.55), 0.0, by, 0.018, 0.40, 0.043 * _girth)
+		_strip(0xfbfaf4, -0.44, 0.70, 0.735, 0.07 * _girth, 0.045 * _girth, 0.012)      # a handkerchief in the breast pocket
+		return
+	if top == ABRIGO:                            # cloth coat to the knee: a wide darker collar, two rows of buttons, a gold brooch
+		_wear("ropa_abrigo", shirt, false)
+		var dark := _mix(shirt, 0x101018, 0.45)
+		_band(dark, 0.93, 0.07, 0.074)
+		for sx in [-1.0, 1.0]:
+			for by in [0.68, 0.50]:
+				_dot(dark, sx * 0.17, by, 0.022, 0.40, 0.066 * _girth)
+		_dot(0xe6b422, -0.46, 0.80, 0.036, 0.40, 0.068 * _girth)
+		_dot(0xb23a3a, -0.46, 0.80, 0.015, 0.40, 0.076 * _girth)
+		return
+	if top == VESTIDO_MISA:                      # a dress closed to the neck: white collar, two buttons, a belt with its buckle
+		_wear("ropa_vestido", shirt, false)
+		var cwv: float = lerpf(1.0, _girth, 0.65)
+		for sx in [-1.0, 1.0]:
+			var cv := _acc("box", 0xfbfaf4, Vector3(sx * 0.1 * cwv, 0.965, _r(0.96) - 0.005), Vector3(0.17 * cwv, 0.07, 0.05))
+			cv.rotation.z = sx * 0.55
+		for by in [0.86, 0.76]:
+			_dot(0xfbfaf4, 0.0, by, 0.016, 0.45, 0.022 * _girth)
+		_band(_mix(shirt, 0x101018, 0.4), 0.58, 0.045, 0.040)
+		_dot(0xe6b422, 0.0, 0.58, 0.026, 0.40, 0.046 * _girth)
+		return
+	if top == JERSEY_PICO:                       # a child's V-neck jersey over a white shirt
+		var trim := _mix(shirt, 0x101018, 0.3)
+		_dot(0xfbfaf4, 0.0, 0.905, 0.06, 0.25, 0.003)
+		for sx in [-1.0, 1.0]:
+			var vn := _acc("box", trim, Vector3(sx * 0.055, 0.875, _r(0.875) + 0.008), Vector3(0.03, 0.17, 0.014))
+			vn.rotation = Vector3(-_slope(), 0.0, sx * 0.48)
+			var cj := _acc("box", 0xfbfaf4, Vector3(sx * 0.1, 0.965, _r(0.96) - 0.005), Vector3(0.17, 0.07, 0.05))
+			cj.rotation.z = sx * 0.55
+		_band(trim, 0.30, 0.05, 0.008)
+		return
 	if top >= FIRST_ROPA:
 		if top - FIRST_ROPA < ROPA.size():
 			_wear(ROPA[top - FIRST_ROPA], shirt, false, [int(look.get("shirt2", -1)), int(look.get("shirt3", -1))])      # (its other parts: colour 2 and 3)
@@ -984,7 +1040,7 @@ static func pieza(name: String, cut := 0) -> Mesh:
 ## how much of the hair a hat leaves: 0 all of it, 1 what is under a cap's rim, 2 what is under a higher hat's, 3 none
 ## (a headscarf)
 static func hat_cut(hat: String) -> int:
-	if hat == "panoleta":                        # (a headscarf covers it all, the sides and the back too: under a cap's cut the long
+	if hat == "panoleta" or hat == "mantilla":                        # (a headscarf covers it all, the sides and the back too: under a cap's cut the long
 		return 3                                 # hair came through it -- the user, 25 Nov 2026, "Algunos peinados clippean sobre la pañoleta")
 	if hat in ["beret", "straw", "tophat", "tricorn", "chef"]:
 		return 2
@@ -1018,7 +1074,7 @@ static func _vc(hex: int) -> StandardMaterial3D:
 ## hat's, the shoes'); the rest keeps its own (soles, buttons, stripes).
 const SOMBREROS := {"parpusa": "gorro_parpusa", "fedora": "gorro_fedora", "bombin": "gorro_bombin", "pamela": "gorro_pamela",
 	"panoleta": "gorro_panoleta", "diadema": "gorro_diadema", "beisbol": "gorro_beisbol", "beisbol_atras": "gorro_beisbol_atras",
-	"vaquero": "gorro_vaquero"}
+	"vaquero": "gorro_vaquero", "mantilla": "gorro_mantilla"}      # (mantilla: the mass veil, always black; tools/creador/mantilla.py)
 const ROPA := ["ropa_camisa_cuello", "ropa_sudadera_capucha", "ropa_jersey_cuello_alto", "ropa_plumas", "ropa_chaleco", "ropa_rebeca",
 	"ropa_reflectante", "ropa_futbol", "ropa_marinera", "ropa_anorak"]       # top 11 on
 const CUELLO := ["cuello_corbata", "cuello_pajarita", "cuello_delantal", "cuello_bufanda",
@@ -1085,6 +1141,11 @@ func _pieza_on(name: String, hex: int, cut := 0, lift := 0.0) -> MeshInstance3D:
 # Crea nuevos elementos de Lustre y Pintas si lo ves necesario") ----------------
 const MATA := 35                                 # hair_style: a big mop of tight curls, round and wide, the ears and the forehead clear
 const REBECA_VESTIDO := 25                       # top: a knitted cardigan open over a dress with a print, to the knee
+## The Sunday clothes (Eventos, 14 Dec 2026): sold in shops only (creator.gd SHOP_ONLY_VALUES), worn to mass (misa_gente.gd)
+const AMERICANA := 27                            # top: a Sunday jacket, no tie (ropa_americana.glb)
+const ABRIGO := 28                               # top: a cloth coat with a brooch (ropa_abrigo.glb)
+const VESTIDO_MISA := 29                         # top: a dress closed to the neck, for mass (ropa_vestido.glb)
+const JERSEY_PICO := 30                          # top: a child's V-neck jersey (the neighbours' children: not sold)
 const CHOLO_CAMISA := 26                         # top: Xandro's cholo plaid shirt buttoned at the neck over white long sleeves & baggy dark trousers
 const VESTIDO_DE_SERIE := 0x2b3352               # the dress's colour when colour 2 is "as it comes": navy
 
@@ -1624,7 +1685,7 @@ func _mandil(hex: int, pad: float, top_id := 0) -> void:
 	var ging: Material = _ging[hex]
 	var edge := Parts.col(hex)
 	var g100: int = int(round(_girth * 100.0))
-	var flare: float = 0.07 if int(look.get("top", 0)) in [22, REBECA_VESTIDO] else 0.0      # (a dress's skirt flares out: over it, not through it)
+	var flare: float = 0.07 if int(look.get("top", 0)) in [22, REBECA_VESTIDO, VESTIDO_MISA, ABRIGO] else 0.0      # (a dress's skirt flares out: over it, not through it)
 	var scode: int = _surf_code(top_id)
 	var p1000: int = int(round(pad * 1000.0)) + int(round(flare * 100.0)) * 10000 + scode * 1000000
 	var out := func(y: float) -> float:
@@ -2839,6 +2900,10 @@ func _earrings(kind: int) -> void:
 ## extra radial clearance (m) for tops so chains, ties, aprons, scarves, shawls and neckerchiefs never sink into them
 static func _top_pad(top_id: int) -> float:
 	match top_id:
+		ABRIGO:             return 0.080      # cloth coat: thick, with its collar
+		AMERICANA:          return 0.064      # Sunday jacket, as the suit's
+		VESTIDO_MISA:       return 0.030      # mass dress, as the dress
+		JERSEY_PICO:        return 0.022
 		REBECA_VESTIDO:     return 0.088      # cardigan (x1.07) + buttoned fronts & pockets over dress
 		14:                 return 0.068      # puffer vest (thickest quilted torso)
 		12, 13, 20, 2, 24:  return 0.064      # hoodie, turtleneck, anorak, suit jacket, lab coat
@@ -2887,7 +2952,7 @@ func _pendant(kind: int, kerchief: int) -> void:
 				var c: Color = (src as BaseMaterial3D).albedo_color if src is BaseMaterial3D else Color(0.5, 0.5, 0.5)
 				var mi := _wear(cname, (int(c.r * 255.0) << 16) | (int(c.g * 255.0) << 8) | int(c.b * 255.0), false)
 				var base_p: float = cpad if cname in ["cuello_pajarita", "cuello_gargantilla"] else pad
-				var eff_pad: float = base_p + (0.048 if (cname == "cuello_delantal" and (top_id in [22, REBECA_VESTIDO] or int(look.get("mandil", -1)) >= 0)) else 0.0)
+				var eff_pad: float = base_p + (0.048 if (cname == "cuello_delantal" and (top_id in [22, REBECA_VESTIDO, VESTIDO_MISA] or int(look.get("mandil", -1)) >= 0)) else 0.0)
 				if mi != null and eff_pad > 0.0:
 					var k_pad: float = 1.0 + eff_pad / (0.34 if cname == "cuello_bufanda" else (0.33 if cname == "cuello_camara" else 0.30))
 					mi.scale = Vector3(_girth * k_pad, 1.0, _girth * k_pad)

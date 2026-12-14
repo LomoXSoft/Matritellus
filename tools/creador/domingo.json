@@ -1,0 +1,74 @@
+{
+ "_about": "The Sunday clothes of the mass (Eventos, 14 Dec 2026; the user: «Me parece bien, hazlas»): pieces sold only in shops, never in the creator. Same format as piezas.json and fitted by the same tools/creador/pelo.py; kept apart from it so that list stays the creator's. blender.exe -b --python tools/creador/pelo.py -- tools/creador/domingo.json godot/assets/creador/pelo [PREVIEW] [name ...]",
+ "packs": {
+  "proxy": {
+   "dir": "tools/descargas/oga_overscore_proxy",
+   "files": [
+    "proxy_1.5.blend"
+   ],
+   "skin": "Base Model",
+   "eye": 4.633,
+   "mouth": 4.473,
+   "chin": 4.35,
+   "crown": 4.9,
+   "half_w": 0.215,
+   "half_d": 0.2525,
+   "cy": -0.0875,
+   "thick": 2.2,
+   "eps": 0.018,
+   "subd": 1,
+   "drop": 1.6,
+   "neck": 4.3,
+   "waist": 2.85,
+   "torso_half_w": 0.45,
+   "torso_half_d": 0.337,
+   "torso_cy": -0.109,
+   "cut_x": 0.52
+  }
+ },
+ "piezas": [
+  {
+   "name": "ropa_americana",
+   "pack": "proxy",
+   "obj": "Blazer",
+   "kind": "cuerpo",
+   "cut_x": 0.68,
+   "subd": 0,
+   "refine_body": true,
+   "button_below_z": 0.56,
+   "close_armholes": true,
+   "body_top": 0.995,
+   "body_bottom": 0.225,
+   "thick": 0.42,
+   "eps": 0.015,
+   "max_off": 0.042,
+   "shoulder_off": 0.018,
+   "z_max": 0.995,
+   "z_min": 0.33,
+   "smooth_passes": 1,
+   "smooth_armhole": true
+  },
+  {
+   "name": "ropa_abrigo",
+   "pack": "proxy",
+   "obj": "Blazer",
+   "kind": "cuerpo",
+   "cut_x": 0.68,
+   "subd": 0,
+   "refine_body": true,
+   "button_below_z": 0.8,
+   "close_armholes": true,
+   "body_top": 0.995,
+   "body_bottom": 0.225,
+   "thick": 0.7,
+   "eps": 0.015,
+   "max_off": 0.06,
+   "shoulder_off": 0.022,
+   "skirt_flare": 0.04,
+   "z_max": 0.995,
+   "z_min": 0.235,
+   "smooth_passes": 1,
+   "smooth_armhole": true
+  }
+ ]
+}

@@ -64,6 +64,9 @@ var _camino: Control
 var _aspas: Control
 var _coche: Control
 var _faena: Label
+var dice: Array = []                   # what whoever comes with you says on the way (the trip's "dice": careta.gd), in place of the board's chores
+var _born := 0
+const DICE_MS := 4200
 var _pts := PackedVector2Array()
 var _len := PackedFloat32Array()
 var _k := 1.0
@@ -103,7 +106,9 @@ static func abre(tree: SceneTree, town: String, trip: Dictionary):
 		var rgb := int(car["paint"])
 		m.paint = Color(((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0)
 	m.name = "ViajeMapa"
-	m._nota = {"to": town, "how": h, "pintado": false, "board": false, "far": 0.0, "gone": false}
+	m.dice = (trip.get("dice", []) as Array).duplicate()
+	m._born = Time.get_ticks_msec()
+	m._nota = {"to": town, "how": h, "pintado": false, "board": false, "far": 0.0, "gone": false, "dice": m.dice.size()}
 	diario.append(m._nota)
 	up = m
 	tree.root.add_child(m)
@@ -171,7 +176,9 @@ func _ready() -> void:
 	_faena.add_theme_font_override("font", MenuS.paint_font())
 	_faena.add_theme_color_override("font_color", MUTED)
 	var chores: Array = Loc.t("loading_chores")      # (the board's own lines; one already, for the black before there is a board)
-	if not chores.is_empty():
+	if not dice.is_empty():
+		_faena.text = String(dice[0])
+	elif not chores.is_empty():
 		_faena.text = String(chores[randi() % chores.size()])
 	_todo.add_child(_faena)
 	if OS.get_cmdline_user_args().has("--foto-viaje-mapa"):
@@ -493,6 +500,8 @@ func _process(_dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	var dt: float = clampf((now - _last) / 1000.0, 0.0, 0.25)
 	_last = now
+	if not dice.is_empty() and _faena != null:       # (one thing after another, all the way)
+		_faena.text = String(dice[int(float(now - _born) / DICE_MS) % dice.size()])
 	if _out >= 0.0:                                  # going: over the arrival
 		_out += dt / FADE_OUT
 		_todo.modulate.a = clampf(1.0 - _out, 0.0, 1.0)
@@ -519,7 +528,7 @@ func _process(_dt: float) -> void:
 					_tail_at = now
 				tail = 0.8 * (1.0 - exp(-((now - _tail_at) / 1000.0) / 1.5))
 			_target = maxf(_target, BLACK + (1.0 - BLACK - TAIL) * built + TAIL * tail)
-			if is_instance_valid(_doing) and String(_doing.text) != "":
+			if dice.is_empty() and is_instance_valid(_doing) and String(_doing.text) != "":
 				_faena.text = String(_doing.text)
 		else:                                        # the board is gone: the town is up
 			_has_bar = false

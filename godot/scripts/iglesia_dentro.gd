@@ -64,6 +64,23 @@ const CLOTH := 0xf3f0e8
 const BRASS := 0xb08a3a
 const DARK := 0x1e1915
 const WOOD_D := 0x1a1410
+const CAM_BACK_SIDE := 5.0
+const CAM_BACK := 7.0                          # the camera hangs this far behind you, towards the foot...
+const CAM_DEEP := 14.0                         # ...and looks this far up the nave
+const CAM_SIDE := 8.9                          # the middle of a side nave's room for the camera (clear of columns and lobbies)
+# The old woman's round: spots clear of every pew, column and lobby, joined by straight walks (the foot's cross
+# aisle, the centre aisle, the cross aisle before the steps, the heads of the side naves), and what she looks at
+# where she stops.
+const V_NODES := [Vector2(0.0, 5.2), Vector2(0.0, 30.3), Vector2(-7.4, 5.0), Vector2(9.9, 5.3), Vector2(8.4, 30.3), Vector2(-8.4, 30.3),
+	Vector2(8.4, 36.2), Vector2(-8.4, 36.2), Vector2(10.9, 32.1), Vector2(-10.9, 32.1)]
+const V_EDGES := [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [4, 6], [5, 7], [4, 8], [5, 9]]
+const V_LOOKS := {1: Vector2(0.0, 40.0), 2: Vector2(-10.2, 2.2), 3: Vector2(12.0, 5.3), 6: Vector2(8.4, 38.0), 7: Vector2(-8.4, 38.0),
+	8: Vector2(12.0, 32.1), 9: Vector2(-12.0, 32.1)}
+const V_STAY := Vector2(9.0, 22.0)             # seconds before each
+const V_HOURS := Vector2(7.0, 21.0)            # she is about between these
+const SKIN := 0xe0b592
+const HALO_Z := 0.335                          # a halo's plane in a niche: before its dark panel (0.32), behind the head
+const IMG_Z := 0.38                            # where an image stands in its niche
 const LOBBY := Vector2(11.0, 17.5)              # the side doors' draught lobbies, along the walls (z from, to): the pews there are shorter
 
 var door_out: Vector2           # before the stone doorway of the west front, in the town
@@ -71,7 +88,23 @@ var out_spawn: Vector2
 var out_h := 0.0
 var in_door: Vector2            # the same door from inside
 var in_spawn: Vector2
-var open := true                # (the mass's hours are Eventos's)
+var open := true                # free to visit whenever there is no mass (the user, 14 Dec 2026): it follows `misa`
+var misa := false:              # Eventos's: true while the mass has the door (no visits then, and the old woman is away)
+	set(v):                     # (the door follows it at once, whether or not the set is being processed)
+		misa = v
+		open = not v
+var hold_in := false            # Eventos's: true to keep you in while a scene runs (entradas.gd: no arrow out)
+var enter_key := ""             # Eventos's: a Loc key for the button at the arrow instead of «Entrar» ("": the usual)
+var closed_key := ""            # Eventos's: a Loc key for the word at the shut door instead of «Cerrao. Vuelve más tarde»
+var puerta = null               # the place entradas.gd lists: this set itself, once it has a door in the town
+var vieja = null                # the old woman who goes round it by day when there is no mass: an anonymous neighbour of the game's
+var vieja_stops := 0            # how many times she has stopped before something (the self-test)
+var _nave := 0                  # the nave the camera hangs in: -1 south, 0 the centre one, 1 north
+var _v_at := 1                  # the spot of V_NODES she is at, or left last
+var _v_path: Array = []         # the spots still to walk through, the last one where she stops
+var _v_wait := 0.0
+var _v_t := 0.0
+var _v_in := false              # were you in here last time
 var altar_spot: Vector2         # the priest behind the altar...
 var altar_h := PI               # ...facing the pews
 var ambo_spot: Vector2          # the priest at the ambo...
@@ -104,6 +137,12 @@ var retables := 0
 var niches := 0
 var lobbies := 0
 var stations := 0
+var images := 0                 # the images in the retables' niches, on the stand and on the walls (the user, 14 Dec 2026: «imágenes a nuestro estilo»)
+var paintings := 0
+var saffron_spot := Vector2.ZERO          # the saffron hidden in the open confessional (in the game's flowers, "id": "iglesia_dentro")
+var _img: Array = []            # the images still to stand in the retable being built, niche by niche
+var _pic := 0
+var _foto: bool = OS.get_cmdline_user_args().has("--iglesia_foto")      # (for pictures: you count as inside, so the old woman is there, at the steps)
 
 func _material(key) -> Material:
 	if _mats.has(key):
@@ -259,6 +298,7 @@ func build(world) -> void:
 		out_spawn = ch.spot(-1.9, -11.2)
 		var away: Vector2 = out_spawn - door_out
 		out_h = atan2(away.x, away.y)
+		puerta = self
 	var deep: float = NAVE + 0.6 + APSE_R
 	var high := -1e9
 	for dx in range(-int(HW) - 2, int(HW) + 3):
@@ -289,10 +329,167 @@ func build(world) -> void:
 	_confessional()
 	_font()
 	_stations()
+	_stand()
+	_walls_images()
 	_lamps()
 	home()
 	_commit()
 	_indoors(self)
+
+## Free to visit when there is no mass (the user, 14 Dec 2026: «que cuando no haya misa se pueda visitar como un
+## edificio más, que haya algún NPC de vieja dando vueltas»). The game is the world's parent.
+func _process(dt: float) -> void:
+	open = not misa
+	var game = W.get_parent() if W != null and is_instance_valid(W) else null
+	if game == null or game.get("npcs") == null or game.get("player") == null:
+		return
+	if _foto and String(game.get("phase")) == "free" and game.get("inside_of") != self:
+		game.indoors = true
+		game.inside_of = self
+	_vieja_tick(game, dt)
+
+## Where you are, for entradas.gd's camera. The hall is far too long and too full of columns for one camera on the
+## door's wall: it hangs in the nave you are in (the centre one, or a side one, changed half a metre past the line of
+## columns), behind you towards the foot, clear of the columns, the lobbies and the brackets, and comes up the nave
+## with you.
+func room_at(pp: Vector2) -> Dictionary:
+	var p := pp - INSIDE
+	if _nave == 0:
+		if absf(p.x) > COLS_X + 0.5:
+			_nave = 1 if p.x > 0.0 else -1
+	elif absf(p.x) < COLS_X - 0.5 or p.x * _nave < 0.0:
+		_nave = 0
+	if _nave == 0:                                    # (clear of the west door's lobby)
+		var zc: float = clampf(p.y - CAM_BACK, WEST_LOBBY[1] + 0.25, NAVE - 6.0)
+		return {"o": INSIDE + Vector2(0.0, zc), "fwd": Vector2(0, 1), "side": Vector2(-1, 0), "half": 4.0, "deep": CAM_DEEP, "tall": TOP, "name": "nave"}
+	var z0: float = clampf(p.y - CAM_BACK_SIDE, 1.75, NAVE - 6.0)      # (nearer in a side nave: the side door's lobby hides less of the wall's aisle behind it)
+	if _nave == 0:
+		return {"o": INSIDE + Vector2(0.0, z0), "fwd": Vector2(0, 1), "side": Vector2(-1, 0), "half": 4.0, "deep": CAM_DEEP, "tall": TOP, "name": "nave"}
+	return {"o": INSIDE + Vector2(_nave * CAM_SIDE, z0), "fwd": Vector2(0, 1), "side": Vector2(_nave, 0), "half": 3.0, "deep": CAM_DEEP, "tall": TOP, "name": "lado"}
+
+## the set taken down (another town loaded): she goes with it, out of the game's people
+func _exit_tree() -> void:
+	if vieja != null and is_instance_valid(vieja):
+		var game = W.get_parent() if W != null and is_instance_valid(W) else null
+		if game != null and game.get("npcs") != null:
+			(game.npcs as Array).erase(vieja)
+		vieja.queue_free()
+	vieja = null
+
+# ---------------- the old woman ----------------
+## She is one of the game's anonymous old women (its look, its name, its lines: nothing of her own), made the first
+## time you come in by day. She walks from one thing to another -- the retables, the steps, the font, the confessional,
+## a Station of the Cross -- and stands a while before each. Nobody sees her come or go: whether she is here is
+## settled as you come in through the door, and the mass (`misa`) sends her away.
+func vieja_spot(k: int) -> Vector2:
+	return town_at(V_NODES[k].x, V_NODES[k].y)
+
+## the spots from one to another along the walks (breadth first), without the first
+func vieja_route(from: int, to: int) -> Array:
+	var prev := {from: from}
+	var todo: Array = [from]
+	while not todo.is_empty():
+		var c: int = todo.pop_front()
+		if c == to:
+			break
+		for e: Array in V_EDGES:
+			var nx: int = -1
+			if int(e[0]) == c:
+				nx = int(e[1])
+			elif int(e[1]) == c:
+				nx = int(e[0])
+			if nx >= 0 and not prev.has(nx):
+				prev[nx] = c
+				todo.append(nx)
+	var out: Array = []
+	if not prev.has(to):
+		return out
+	var k: int = to
+	while k != from:
+		out.push_front(k)
+		k = prev[k]
+	return out
+
+## send her to one of the spots (the self-test; a scene)
+func vieja_go(to: int) -> void:
+	if vieja == null or not is_instance_valid(vieja):
+		return
+	_v_path = vieja_route(_v_at, to)
+	_v_wait = 0.0
+	if not _v_path.is_empty():
+		vieja.home = vieja_spot(int(_v_path[0]))
+
+func _vieja_make(game) -> void:
+	var lk: Dictionary = game._neighbour_look("old_f")
+	lk["voice_i"] = (game.NEIGHBOUR_VOICES as Array).find("old_f")
+	lk.erase("carro")                            # (no shopping trolley and no cigarette in here)
+	lk["smoke"] = false
+	_v_at = [1, 6, 7, 8, 9].pick_random()        # (up the nave: not by the door you come in at)
+	if _foto:
+		_v_at = 1
+	vieja = game.spawn_neighbour(vieja_spot(_v_at), true, lk)
+	if vieja == null:
+		return
+	vieja.home = vieja.p
+	vieja.set_meta("iglesia", true)
+	_vieja_face()
+	_v_path = []
+	_v_wait = randf_range(3.0, 9.0)
+
+func _vieja_face() -> void:
+	if V_LOOKS.has(_v_at):
+		var to: Vector2 = town_at(V_LOOKS[_v_at].x, V_LOOKS[_v_at].y) - vieja.p
+		vieja.h = atan2(to.x, to.y)
+		vieja.sync()
+
+func _vieja_tick(game, dt: float) -> void:
+	var inside: bool = bool(game.get("indoors")) and game.get("inside_of") == self
+	if vieja != null and not is_instance_valid(vieja):
+		vieja = null
+	var hour: float = float(game.get("clock")) if game.get("clock") != null else 12.0
+	var by_day: bool = not misa and hour >= V_HOURS.x and hour < V_HOURS.y
+	if inside and (not _v_in or vieja == null):  # coming in (or a game loaded in here): here or not, as the door blinks
+		if by_day and vieja == null and game.has_method("spawn_neighbour") and game.has_method("_neighbour_look"):
+			_vieja_make(game)
+		if vieja != null and not _v_in:
+			vieja.away = not by_day
+			vieja.visible = by_day
+	_v_in = inside
+	if vieja == null:
+		return
+	if misa and not vieja.away:                  # the mass: away (its scene fades in over it)
+		vieja.away = true
+		vieja.visible = false
+	if vieja.away or not inside:
+		return
+	_v_t -= dt
+	if _v_t > 0.0:
+		return
+	var step: float = 0.25 - _v_t
+	_v_t = 0.25
+	if vieja.state == "fly" or vieja.state == "down" or (game.get("dlg") != null and game.dlg.get("from") == vieja):
+		return
+	if (vieja.p as Vector2).distance_to(vieja.home) > 0.6:
+		return                                   # (still on her way to the next spot)
+	if not _v_path.is_empty():
+		_v_at = int(_v_path.pop_front())
+		if not _v_path.is_empty():
+			vieja.home = vieja_spot(int(_v_path[0]))
+			return
+		_vieja_face()                            # there: a while before it
+		vieja_stops += 1
+		_v_wait = randf_range(V_STAY.x, V_STAY.y)
+		return
+	_v_wait -= step
+	if _v_wait > 0.0:
+		return
+	var to_k: int = _v_at
+	var stops: Array = V_LOOKS.keys()
+	while to_k == _v_at:
+		to_k = int(stops.pick_random())
+	_v_path = vieja_route(_v_at, to_k)
+	if not _v_path.is_empty():
+		vieja.home = vieja_spot(int(_v_path[0]))
 
 ## on render layer 11 (no sun), and drawn only from near
 func _indoors(n: Node) -> void:
@@ -719,7 +916,141 @@ func _altar() -> void:
 			chairs += 1
 	seat(-1.35, y + 0.48, 39.5, 0.2, Vector3(0, 0, -1))
 
-# -- retables: gilt architecture only (no figure: the niches are empty, the paintings dark) --
+# -- the images (the user, 14 Dec 2026: «Estaría bien poner imágenes a nuestro estilo»): carved figures made the
+#    way the game makes everything, of a few plain pieces each --
+## An image standing at (cx, yb) in the frame being built, `tall` to its crown, its halo on the plane `halo_z`:
+## im = [what it is, the robe's colour, the cloak's, the hair's (or the veil's)]. A robe, a cloak over the shoulders
+## set back so the robe shows down its front, a round head with its hair, a gilt halo, the arms and what it holds.
+func _imagen(cx: float, yb: float, zc: float, tall: float, halo_z: float, im: Array) -> void:
+	var what := String(im[0])
+	if what == "calvario" or what == "cruz":
+		_cruz(cx, yb, zc - 0.02, tall, what == "calvario")
+		images += 1
+		return
+	var robe: int = im[1]
+	var cloak: int = im[2]
+	var hair: int = im[3]
+	var k: float = tall / 1.5
+	var head_y: float = yb + tall * 0.86
+	var wide: bool = what == "virgen"
+	drum(Vector3(cx, yb, zc), (0.2 if not wide else 0.22) * k, 0.13 * k, tall * 0.76, robe, 8)
+	drum(Vector3(cx, yb + (0.012 if wide else tall * 0.12), zc - (0.13 if wide else 0.09) * k), (0.3 if wide else 0.245) * k, 0.17 * k, tall * (0.78 if wide else 0.62), cloak, 6)      # (six sides to the robe's eight: no face of one lies along a face of the other)
+	ball(Vector3(cx, head_y, zc), 0.115 * k, SKIN, 1.0, 8, 5)
+	ball(Vector3(cx, head_y + 0.03 * k, zc - 0.04 * k), 0.124 * k, hair, 1.0, 10, 6)      # (cut otherwise than the head: no face of one along a face of the other)
+	slab(oval(cx, head_y + 0.01 * k, 0.21 * k, 0.21 * k, 12), halo_z, 0.0, "oro_c")
+	var sh: float = yb + tall * 0.68                 # the shoulders
+	var lh := Vector3(cx + 0.12 * k, yb + tall * 0.5, zc + 0.2 * k)       # the left hand, as it holds something before it
+	var rh := Vector3(cx - 0.12 * k, yb + tall * 0.5, zc + 0.2 * k)
+	if what == "salvador" or what == "obispo":       # the right hand raised to bless
+		rh = Vector3(cx - 0.22 * k, yb + tall * 0.8, zc + 0.14 * k)
+	bar(Vector3(cx + 0.17 * k, sh, zc + 0.04 * k), lh, 0.075 * k, 0.075 * k, cloak)
+	bar(Vector3(cx - 0.17 * k, sh, zc + 0.04 * k), rh, 0.075 * k, 0.075 * k, cloak)
+	ball(lh, 0.045 * k, SKIN, 1.0, 6, 4)
+	ball(rh, 0.045 * k, SKIN, 1.0, 6, 4)
+	match what:
+		"salvador":                                  # the Saviour: a tall gilt cross in his left hand
+			drum(Vector3(lh.x + 0.04 * k, yb, lh.z), 0.014 * k, 0.014 * k, tall * 1.06, "oro_c", 6)
+			box(lh.x + 0.04 * k - 0.1 * k, yb + tall * 0.94, lh.z - 0.012 * k, 0.2 * k, 0.03 * k, 0.024 * k, "oro_c")
+		"llaves":                                    # Saint Peter: two keys in his right hand, a book in his left
+			box(rh.x - 0.02 * k, rh.y - 0.2 * k, rh.z + 0.03 * k, 0.025 * k, 0.2 * k, 0.02 * k, "oro_c")
+			box(rh.x + 0.02 * k, rh.y - 0.17 * k, rh.z + 0.035 * k, 0.025 * k, 0.17 * k, 0.02 * k, 0x9a9a98)
+			box(lh.x - 0.06 * k, lh.y - 0.02 * k, lh.z + 0.02 * k, 0.12 * k, 0.16 * k, 0.04 * k, 0x6b1f1c)
+		"libro":                                     # a book held before the breast
+			box(cx - 0.07 * k, lh.y - 0.02 * k, lh.z + 0.02 * k, 0.14 * k, 0.18 * k, 0.04 * k, 0x6b1f1c)
+		"palma":                                     # a martyr: her palm in her right hand
+			bar(rh + Vector3(0, -0.05 * k, 0.02 * k), rh + Vector3(-0.06 * k, 0.5 * k, 0.0), 0.05 * k, 0.02 * k, 0x5f8a3a)
+		"baston":                                    # a staff taller than he is, a knob on it
+			drum(Vector3(rh.x - 0.03 * k, yb, rh.z), 0.016 * k, 0.016 * k, tall * 1.02, 0x5a3a22, 6)
+			ball(Vector3(rh.x - 0.03 * k, yb + tall * 1.04, rh.z), 0.04 * k, 0x5a3a22, 1.0, 6, 4)
+		"nino", "virgen":                            # the Child on the left arm
+			drum(Vector3(lh.x + 0.02 * k, lh.y - 0.02 * k, lh.z - 0.02 * k), 0.07 * k, 0.05 * k, 0.2 * k, 0xf0ece0, 6)
+			ball(Vector3(lh.x + 0.02 * k, lh.y + 0.24 * k, lh.z - 0.02 * k), 0.06 * k, SKIN, 1.0, 6, 4)
+		"obispo":                                    # his crozier in his left hand
+			drum(Vector3(lh.x + 0.05 * k, yb, lh.z), 0.014 * k, 0.014 * k, tall * 1.0, "oro_c", 6)
+			ball(Vector3(lh.x + 0.02 * k, yb + tall * 1.0, lh.z), 0.045 * k, "oro_c", 1.0, 6, 4)
+	if what == "virgen":                             # her crown
+		drum(Vector3(cx, head_y + 0.13 * k, zc - 0.02 * k), 0.075 * k, 0.1 * k, 0.09 * k, "oro_c", 8)
+	elif what == "obispo":                           # his mitre
+		drum(Vector3(cx, head_y + 0.1 * k, zc - 0.02 * k), 0.1 * k, 0.03 * k, 0.2 * k, 0xf0ece0, 8)
+	images += 1
+
+## a cross of dark wood with the Christ on it, standing at (cx, yb) in the frame being built; `full`: the Calvary's
+## (a taller one, a gilt halo behind his head)
+func _cruz(cx: float, yb: float, z: float, tall: float, full: bool) -> void:
+	var wood := 0x3a2414
+	var arm: float = tall * 0.3
+	var bar_y: float = yb + tall * 0.72
+	box(cx - tall * 0.03, yb, z, tall * 0.06, tall, tall * 0.045, wood)
+	box(cx - arm, bar_y, z + 0.012, 2.0 * arm, tall * 0.06, tall * 0.045, wood)
+	var front: float = z + tall * 0.045 + 0.036
+	var k: float = tall
+	drum(Vector3(cx, yb + tall * 0.2, front + 0.035 * k), 0.032 * k, 0.05 * k, tall * 0.26, SKIN, 6)        # the legs
+	drum(Vector3(cx, yb + tall * 0.4, front + 0.04 * k), 0.06 * k, 0.055 * k, tall * 0.08, 0xf0ece0, 6)       # the cloth
+	drum(Vector3(cx, yb + tall * 0.48, front + 0.04 * k), 0.05 * k, 0.065 * k, tall * 0.22, SKIN, 6)        # the body
+	ball(Vector3(cx + 0.012 * k, bar_y + tall * 0.035, front + 0.05 * k), 0.045 * k, SKIN, 1.0, 6, 4)
+	ball(Vector3(cx + 0.012 * k, bar_y + tall * 0.045, front + 0.035 * k), 0.048 * k, 0x3a2a1c, 1.0, 8, 5)
+	for sx: float in [-1.0, 1.0]:
+		bar(Vector3(cx + sx * 0.05 * k, yb + tall * 0.68, front + 0.03 * k), Vector3(cx + sx * arm * 0.9, bar_y + tall * 0.04, front + 0.015 * k), 0.03 * k, 0.03 * k, SKIN)
+	if full:
+		slab(oval(cx + 0.012 * k, bar_y + tall * 0.04, 0.085 * k, 0.085 * k, 10), z + tall * 0.045 + 0.024, 0.0, "oro_c")
+
+## the Virgin on her stand at the chancel's left-hand corner, facing the nave: a wide blue mantle, her crown, the
+## Child on her arm, on a stand draped in silver grey
+func _stand() -> void:
+	var sxm := 3.5
+	var szm := 33.2
+	face(Vector2(sxm + 0.5, szm), Vector2(sxm - 0.5, szm))
+	box(0.05, PLAT, -0.45, 0.9, 0.62, 0.9, 0xb9bdc4)
+	box(0.0, PLAT + 0.62, -0.5, 1.0, 0.05, 1.0, 0xd6d9de)
+	box(0.14, PLAT + 0.67, -0.36, 0.72, 0.12, 0.72, "oro_c")
+	for ex: float in [0.1, 0.9]:
+		for ez: float in [-0.4, 0.4]:
+			drum(Vector3(ex, PLAT + 0.67, ez), 0.035, 0.035, 0.34, 0xd6d9de, 6)
+			ball(Vector3(ex, PLAT + 1.05, ez), 0.05, 0xf0ece0, 1.0, 6, 4)
+	slab(oval(0.5, PLAT + 0.79 + 1.3 * 0.87, 0.3, 0.3, 14), -0.12, 0.0, "oro_c")
+	_imagen(0.5, PLAT + 0.79, 0.0, 1.3, -0.105, ["virgen", 0xf0ece0, 0x2c5a9a, 0xf0ece0])
+	home()
+	solid(Vector3(sxm, PLAT + 0.55, szm), Vector3(1.0, 1.1, 1.0))
+
+## The great Saint Christopher painted on the south wall by the head of its nave, the Child on his shoulder, wading
+## the river with his staff; and a crucifix on the north wall across from him.
+func _walls_images() -> void:
+	face(Vector2(-HW, 33.6), Vector2(-HW, 30.6))          # (between two Stations of the Cross)
+	var x0 := 0.3
+	var y0 := 2.95
+	var w := 2.4
+	var h := 4.0
+	box(x0, y0, -0.05, w, h, 0.062, 0xd8c79a)                                # the plaster it is painted on
+	for e: Array in [[x0 - 0.06, y0 - 0.06, w + 0.12, 0.06], [x0 - 0.06, y0 + h, w + 0.12, 0.06], [x0 - 0.06, y0, 0.06, h], [x0 + w, y0, 0.06, h]]:
+		box(e[0], e[1], -0.05, e[2], e[3], 0.075, 0x7a5a2a)
+	var mx: float = x0 + w / 2.0
+	box(x0, y0, 0.012, w, 0.5, 0.01, 0x4f7088)                               # the river
+	box(x0, y0 + 0.5, 0.012, w, 0.07, 0.02, 0x86a3b4)
+	slab(oval(mx - 0.1, y0 + 3.05, 0.36, 0.36, 14), 0.022, 0.0, 0xc79a3a)      # his halo
+	slab(oval(mx + 0.55, y0 + 3.52, 0.24, 0.24, 12), 0.022, 0.0, 0xe6bd5c)     # the Child's
+	slab(PackedVector2Array([Vector2(mx - 1.0, y0 + 0.75), Vector2(mx + 0.95, y0 + 0.6), Vector2(mx + 0.62, y0 + 2.7), Vector2(mx - 0.72, y0 + 2.7)]), 0.032, 0.0, 0x2f4a36)      # the cloak, blown out behind
+	for sx: float in [-1.0, 1.0]:                                             # the legs, in the water to the knee
+		slab(PackedVector2Array([Vector2(mx + sx * 0.36 - 0.17, y0 + 0.3), Vector2(mx + sx * 0.36 + 0.17, y0 + 0.3), Vector2(mx + sx * 0.3 + 0.2, y0 + 1.3), Vector2(mx + sx * 0.3 - 0.2, y0 + 1.3)]), 0.042, 0.0, 0xb9825a)
+	slab(PackedVector2Array([Vector2(mx - 0.66, y0 + 1.1), Vector2(mx + 0.62, y0 + 1.1), Vector2(mx + 0.52, y0 + 2.75), Vector2(mx - 0.6, y0 + 2.75)]), 0.052, 0.0, 0x8c2f2a)      # the tunic
+	box(mx - 0.64, y0 + 1.82, 0.052, 1.24, 0.12, 0.01, 0x5a3a22)               # its belt
+	slab(oval(mx - 0.1, y0 + 3.05, 0.24, 0.27, 12), 0.062, 0.0, 0xc9966a)     # his head, turned up to the Child
+	slab(oval(mx - 0.1, y0 + 2.9, 0.22, 0.17, 10), 0.072, 0.0, 0x3a2a1c)       # his beard
+	slab(PackedVector2Array([Vector2(mx + 0.2, y0 + 2.5), Vector2(mx + 0.5, y0 + 2.45), Vector2(mx + 0.66, y0 + 3.2), Vector2(mx + 0.44, y0 + 3.24)]), 0.062, 0.0, 0xc9966a)      # the arm that holds him
+	slab(PackedVector2Array([Vector2(mx + 0.36, y0 + 3.0), Vector2(mx + 0.78, y0 + 3.0), Vector2(mx + 0.66, y0 + 3.42), Vector2(mx + 0.46, y0 + 3.42)]), 0.072, 0.0, 0xf0ece0)       # the Child, in white
+	slab(oval(mx + 0.55, y0 + 3.52, 0.14, 0.15, 10), 0.082, 0.0, 0xe0b592)
+	slab(oval(mx + 0.78, y0 + 3.3, 0.09, 0.09, 8), 0.082, 0.0, 0x2c5a9a)      # the world in his hand
+	slab(PackedVector2Array([Vector2(mx - 0.62, y0 + 2.4), Vector2(mx - 0.4, y0 + 2.5), Vector2(mx - 0.78, y0 + 2.95), Vector2(mx - 0.95, y0 + 2.8)]), 0.062, 0.0, 0xc9966a)      # the arm on the staff
+	box(mx - 0.98, y0 + 0.15, 0.07, 0.09, 3.45, 0.012, 0x5a3a22)             # the staff, a palm sprouting from its top
+	for k in range(3):
+		slab(PackedVector2Array([Vector2(mx - 0.935, y0 + 3.55), Vector2(mx - 0.935 + (k - 1) * 0.3 + 0.08, y0 + 3.92), Vector2(mx - 0.935 + (k - 1) * 0.3 - 0.08, y0 + 3.92)]), 0.092, 0.0, 0x5f8a3a)
+	paintings += 1
+	home()
+	face(Vector2(HW, 30.6), Vector2(HW, 33.6))                                # the crucifix, across the church
+	_cruz(1.5, 3.0, 0.012, 2.9, true)
+	images += 1
+	home()
+
+# -- retables: gilt architecture, an image in each niche, a painting in each panel --
 ## a niche: a dark arched hollow in a bright frame, a little pedestal in it; `shrine`: the tabernacle instead
 func _nicho(cx: float, y0: float, r: float, straight: float, shrine: bool) -> void:
 	arched(cx, y0, y0 + straight, r, 0.32, DARK, 8)
@@ -734,12 +1065,30 @@ func _nicho(cx: float, y0: float, r: float, straight: float, shrine: bool) -> vo
 		ball(Vector3(cx, y0 + 0.96, 0.4), 0.05, "oro_c", 1.0, 6, 4)
 	else:
 		box(cx - 0.16, y0, 0.25, 0.32, 0.13, 0.17, "oro")
+		if not _img.is_empty():
+			var im = _img.pop_front()
+			if im is Array:
+				var room: float = straight + r - 0.3
+				var tall: float = minf(room, 2.0 * r / 0.36)
+				box(cx - r * 0.72, y0 + 0.13, 0.25, r * 1.44, 0.05, minf(0.2 + r * 0.5, 0.42), "oro_c")
+				_imagen(cx, y0 + 0.18, IMG_Z, tall, HALO_Z, im)
 	niches += 1
 
 ## a painting grown dark with the years, in its frame
 func _cuadro(r: Rect2) -> void:
-	box(r.position.x, r.position.y, 0.25, r.size.x, r.size.y, 0.08, 0x2a241d)
-	box(r.position.x + r.size.x * 0.24, r.position.y + r.size.y * 0.3, 0.2, r.size.x * 0.52, r.size.y * 0.46, 0.14, 0x453b2d)
+	var tones: Array = [[0x2c3a55, 0x8c2f2a], [0x3a2a3e, 0x2f5a46], [0x2f4034, 0xb07a2a], [0x4a2a28, 0x2c4a7a]]
+	var tone: Array = tones[_pic % tones.size()]
+	_pic += 1
+	box(r.position.x, r.position.y, 0.25, r.size.x, r.size.y, 0.078, tone[0])
+	# a figure in it, flat: its halo, its robe, its head
+	var mx: float = r.position.x + r.size.x / 2.0
+	var w: float = r.size.x
+	var y0: float = r.position.y
+	var top: float = y0 + minf(r.size.y * 0.72, w * 1.9)
+	slab(oval(mx, top - w * 0.16, w * 0.24, w * 0.24, 10), 0.339, 0.0, "oro_c")
+	slab(PackedVector2Array([Vector2(mx - w * 0.38, y0), Vector2(mx + w * 0.38, y0), Vector2(mx + w * 0.2, top - w * 0.3), Vector2(mx - w * 0.2, top - w * 0.3)]), 0.35, 0.0, tone[1])
+	slab(oval(mx, top - w * 0.16, w * 0.14, w * 0.15, 10), 0.361, 0.0, SKIN)
+	paintings += 1
 	box(r.position.x - 0.07, r.position.y - 0.07, 0.25, r.size.x + 0.14, 0.07, 0.12, "oro_c")
 	box(r.position.x - 0.07, r.end.y, 0.25, r.size.x + 0.14, 0.07, 0.12, "oro_c")
 	box(r.position.x - 0.07, r.position.y, 0.25, 0.07, r.size.y, 0.12, "oro_c")
@@ -755,7 +1104,8 @@ func _columnilla(x: float, y: float, h: float) -> void:
 ## A retable, in the frame of the wall it stands against (x along it from 0 to `wd`, +z out): a predella from `y0`,
 ## then each of `bodies` ([from, how tall]) in streets of `widths` between little columns under an entablature, and an
 ## attic over the middle.
-func _retablo(wd: float, y0: float, widths: Array, bodies: Array, attic_h: float, shrine: bool) -> void:
+func _retablo(wd: float, y0: float, widths: Array, bodies: Array, attic_h: float, shrine: bool, imgs: Array = []) -> void:
+	_img = imgs.duplicate()
 	var sum := 0.0
 	for v: float in widths:
 		sum += v
@@ -813,7 +1163,12 @@ func _retablo(wd: float, y0: float, widths: Array, bodies: Array, attic_h: float
 func _retablos() -> void:
 	var zb: float = NAVE + 0.6 + RET_Z + 0.3
 	face(Vector2(3.5, zb), Vector2(-3.5, zb))            # the great one, across the apse
-	_retablo(7.0, PLAT, [1.1, 0.95, 1.6, 0.95, 1.1], [[2.0, 2.9], [5.24, 2.7]], 1.9, true)
+	# its images, niche by niche from the left of whoever looks at it: two saints by the tabernacle; El Salvador between
+	# two more; the Calvary on top
+	_retablo(7.0, PLAT, [1.1, 0.95, 1.6, 0.95, 1.1], [[2.0, 2.9], [5.24, 2.7]], 1.9, true, [
+		["llaves", 0x2c4a7a, 0xc79a3a, 0x9a9a98], ["libro", 0x5a3d2a, 0x1f1c1a, 0xf0ece0],
+		["libro", 0x2f5a46, 0x8c2f2a, 0x5a3a22], ["salvador", 0xf0ece0, 0xa3221f, 0x5a3a22], ["palma", 0x6a3a6e, 0xd9c8a0, 0xf0ece0],
+		["calvario"]])
 	home()
 	solid(Vector3(0, 3.0, zb - 0.2), Vector3(7.0, 6.0, 0.6))
 	for sx: float in [-1.0, 1.0]:                        # one at the head of each side nave, over its own altar
@@ -822,7 +1177,12 @@ func _retablos() -> void:
 		box(0.15, 0.0, -0.05, 3.3, 0.95, 0.95, STONE_S)
 		box(0.05, 0.95, -0.05, 3.5, 0.04, 1.05, CLOTH)
 		box(0.05, 0.66, 1.0, 3.5, 0.29, 0.012, CLOTH)
-		_retablo(3.6, 0.99, [0.75, 1.3, 0.75], [[2.1, 2.6]], 1.3, false)
+		if sx > 0.0:                                     # the Virgin's, on the north: she and the Child, Saint Joseph, a holy woman with her book
+			_retablo(3.6, 0.99, [0.75, 1.3, 0.75], [[2.1, 2.6]], 1.3, false, [
+				["baston", 0x6a4a2e, 0x3d5a3a, 0x6b6b68], ["virgen", 0xf0ece0, 0x2c5a9a, 0xf0ece0], ["libro", 0x7a2e3a, 0x2f2a44, 0xf0ece0], ["cruz"]])
+		else:                                            # a bishop's, on the south: he in his mitre, a friar with the Child, a pilgrim
+			_retablo(3.6, 0.99, [0.75, 1.3, 0.75], [[2.1, 2.6]], 1.3, false, [
+				["nino", 0x5a3d2a, 0x5a3d2a, 0x3a2a1c], ["obispo", 0xf0ece0, 0xa3221f, 0x9a9a98], ["baston", 0x4a4238, 0x6a4a2e, 0x3a2a1c], ["cruz"]])
 		home()
 		solid(Vector3(cx, 1.5, NAVE - 0.5), Vector3(3.6, 3.0, 1.0))
 
@@ -860,10 +1220,19 @@ func _lobbies() -> void:
 func _confessional() -> void:
 	face(Vector2(HW, 0.0), Vector2(HW, NAVE))
 	var x0 := 4.4
-	box(x0, 0.0, -0.08, 4.5, 2.05, 0.93, 0xb9824a)
+	# its first box stands open (the user, 14 Dec 2026: «pon uno de los confesionarios con la puerta abierta»): its
+	# sides, back, floor and ceiling, the bench inside, the leaf swung out
+	box(x0 + 0.75, 0.0, -0.08, 3.75, 2.05, 0.93, 0xb9824a)
+	box(x0, 0.0, -0.08, 0.05, 2.05, 0.93, 0xb9824a)
+	box(x0 + 0.05, 0.0, -0.08, 0.7, 2.05, 0.1, 0x6e4a26)
+	box(x0 + 0.05, 0.0, 0.02, 0.7, 0.12, 0.83, 0x94602f)
+	box(x0 + 0.05, 1.75, 0.02, 0.7, 0.3, 0.83, 0xb9824a)
+	box(x0 + 0.05, 0.12, 0.02, 0.7, 0.38, 0.5, 0x7a5028)
+	bar(Vector3(x0 + 0.03, 0.935, 0.87), Vector3(x0 - 0.4, 0.935, 1.36), 0.035, 1.63, 0x94602f)
+	bar(Vector3(x0 - 0.19, 1.45, 1.135), Vector3(x0 - 0.19, 0.75, 1.135), 0.045, 0.05, 0x2a1a10, 0.0)
 	box(x0 - 0.04, 2.05, -0.05, 4.58, 0.26, 0.94, 0xa87440)
 	_text("DIOS POR SU HIJO NOS RECONCILIÓ CON ÉL", Vector3(x0 + 2.25, 2.18, 0.9), 40, 0x3a2414, 0.004)
-	for k in range(6):
+	for k in range(1, 6):
 		var cx: float = x0 + 0.375 + k * 0.75
 		arched(cx, 0.25, 1.45, 0.27, 0.87, 0x94602f, 8)
 		box(cx - 0.03, 0.7, 0.85, 0.06, 0.75, 0.035, 0x2a1a10)
@@ -871,6 +1240,23 @@ func _confessional() -> void:
 	box(x0, 0.0, 0.85, 4.5, 0.12, 0.3, 0x94602f)
 	home()
 	solid(Vector3(HW - 0.55, 1.1, 6.65), Vector3(1.2, 2.3, 4.5))
+	_saffron(Vector3(HW - 0.42, 0.5, x0 + 0.4))
+
+## The saffron flower hidden in the open confessional, on its bench (the user, 14 Dec 2026: «Cuando se entre libremente
+## pon uno de los confesionarios con la puerta abierta y ponlo dentro»). The game's to take away; it counts once a game,
+## as the other hidden ones. `at`: in the set's own frame.
+func _saffron(at: Vector3) -> void:
+	var flower := Node3D.new()
+	flower.add_child(Parts.part("cyl", 0x5f9c4a, Vector3(0, 0.3, 0), Vector3(0.03, 0.6, 0.03)))
+	for k in range(5):
+		flower.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(k * 1.257) * 0.12, 0.66, sin(k * 1.257) * 0.12), Vector3(0.11, 0.2, 0.11)))
+	flower.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
+	flower.position = at
+	add_child(flower)
+	saffron_spot = town_at(at.x, at.z)
+	var game = W.get_parent()                           # (the game: the world is its child)
+	if game != null and game.get("flowers") != null:
+		(game.flowers as Array).append({"node": flower, "p": saffron_spot, "id": "iglesia_dentro", "hidden": true})      # (hidden: Sistemas keeps count of these)
 
 ## the font in its corner at the foot, behind a screen of iron bars with a round crest; a plain wooden cross by it
 func _font() -> void:

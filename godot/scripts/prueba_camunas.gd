@@ -19,6 +19,9 @@ const TOWN_ROOM := 14.0         # a street's node with a building this near is "
 func run(t) -> void:
 	T = t
 	g = t.g
+	if OS.get_cmdline_user_args().has("--careta"):      # `camunas careta`: «Una careta pa'l Eusebio», from Madridejos, there and back (prueba_careta.gd)
+		await preload("res://scripts/prueba_careta.gd").new().run(T)
+		return
 	if OS.get_cmdline_user_args().has("--viaje"):       # `camunas pueblo=camunas viaje`: from town to town inside one run (prueba_viaje.gd)
 		if not await preload("res://scripts/prueba_viaje.gd").new().run(T):
 			return
@@ -28,8 +31,8 @@ func run(t) -> void:
 	T._check(g.world != null and g.world.get("plaza") == null and g.world.get("coop") == null and g.get("kebab") == null and g.named.is_empty(),
 		"none of Madridejos's places built by hand, shops or people is here (%d people with a name)" % g.named.size())
 	var Det = load("res://scripts/detalles.gd")
-	T._check(g.props.tags.is_empty() and int(Det.placed) == 0 and g.world.get_node_or_null("ToroOsborne") == null and g.get("siluetas") == null and g.flowers.is_empty(),
-		"nor what Madridejos has set by hand in its streets: the peñas' paint, its bins and signs, the bull, its saffron (%d tags, %d things, %d flowers)" % [g.props.tags.size(), int(Det.placed), g.flowers.size()])
+	T._check(g.props.tags.is_empty() and int(Det.placed) == 0 and g.world.get_node_or_null("ToroOsborne") == null and g.get("siluetas") == null and g.flowers.all(func(f): return String(f.get("id", "")) == "camunas_iglesia") and g.flowers.size() <= 1,
+		"nor what Madridejos has set by hand in its streets: the peñas' paint, its bins and signs, the bull, its saffron (%d tags, %d things, %d flowers: Camuñas hides one of its own behind its church)" % [g.props.tags.size(), int(Det.placed), g.flowers.size()])
 	if OS.get_cmdline_user_args().has("--corpus"):      # `camunas pueblo=camunas corpus`: the Pecados y Danzantes, and nothing else
 		await _corpus()
 		return

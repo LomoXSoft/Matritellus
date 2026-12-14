@@ -30,6 +30,7 @@ var ramp_parts := 0                       # the strips of the ramp
 var benches: Array = []                   # the middle of each bench, on the map
 var bench_parts: Array = []               # ...and of each bench and planter, with half its width: [place, half]
 var outline := PackedVector2Array()       # the tiles' outline, on the map
+var saffron_spot := Vector2.ZERO          # where its hidden saffron is, on the map
 var _e: Vector2                           # along the Paseo...
 var _f: Vector2                           # ...and across it (the squares run with it)
 
@@ -99,6 +100,7 @@ func build(world) -> void:
 	var wide: float = (s1 - n0).dot(_f)
 	for t: float in BENCHES:
 		_banco(n0 + _e * t + _f * (wide / 2.0 + BENCH_OFF))
+	_azafran()
 	_commit()
 
 ## A bench of stone along the lane, its planter by its end; you sit on it looking across the lane
@@ -123,6 +125,30 @@ func _banco(at: Vector2) -> void:
 	benches.append(at)
 	bench_parts.append([at, 0.225])
 	bench_parts.append([pm, 0.35])
+
+## A saffron flower in a little pot of clay in the corner the brick house's back leaves open by the end of the north
+## side, against both walls (proposed with the Paseo; the user, 14 Dec 2026: «Si, ponlo»). The flower is the game's to
+## take away; the pot stays.
+func _azafran() -> void:
+	var along: Vector2 = ((NOOK[1] as Vector2) - (NOOK[0] as Vector2)).normalized()
+	var into := Vector2(-along.y, along.x)
+	if into.y < 0.0:                                    # (into the lane: south)
+		into = -into
+	var at: Vector2 = (NOOK[0] as Vector2) + along * 0.42 + into * 0.42
+	var gy: float = MapData.height(at) - level + 0.02
+	drum(Vector3(at.x, gy, at.y), 0.1, 0.14, 0.16, 0xb0623a, 10)
+	drum(Vector3(at.x, gy + 0.15, at.y), 0.12, 0.12, 0.022, 0x5a3a26, 10)      # (the earth: 12 mm over the pot's own top)
+	var flower := Node3D.new()
+	flower.add_child(Parts.part("cyl", 0x5f9c4a, Vector3(0, 0.3, 0), Vector3(0.03, 0.6, 0.03)))
+	for k in range(5):
+		flower.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(k * 1.257) * 0.12, 0.66, sin(k * 1.257) * 0.12), Vector3(0.11, 0.2, 0.11)))
+	flower.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
+	flower.position = Vector3(at.x, gy + 0.12, at.y)
+	add_child(flower)
+	saffron_spot = at
+	var game = W.get_parent()                           # (the game: the world is its child)
+	if game != null and game.get("flowers") != null:
+		(game.flowers as Array).append({"node": flower, "p": saffron_spot, "id": "sancho", "hidden": true})      # (hidden: Sistemas keeps count of these)
 
 ## lays an outline of the map on the ground, `lift` over the world's flat layers; returns its area
 func _tender(plan: PackedVector2Array, lift: float, key, squares: bool) -> float:

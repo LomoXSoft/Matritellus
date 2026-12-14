@@ -401,3 +401,109 @@ Y si no se lo hiciste:
   - Cámaras: «fondo», «ambon» y «altar».
   - Nadie va en `organ_spot`, y no se añaden luces dentro (ya hay 8 omni).
   - Los nichos están vacíos, sin figuras: lo decide Luis. La portada de fuera sigue dibujada cerrada.
+- Luis aprobó el interior (vía Pretil, 14 dic): «Visto bueno, que cuando no haya misa se pueda visitar como un edifico más, que haya algún NPC de vieja dando vueltas». También dijo sí a la portada oeste abierta (con foto antes) y al asiento en `salv_atrio.stones[2]`.
+  - La iglesia entra en `entradas.shops()` con la flecha de Pretil. Pretil lleva `iglesia_dentro.open`, y yo, `iglesia_dentro.misa` (true = cerrada a las visitas) y `hold_in`.
+  - Lo elegido: uso la flecha de Pretil. Si entras de 11:00 a 12:10 empieza la misa, con `hold_in` hasta las 13:00. Si estás dentro a las 11:50, la misa empieza contigo dentro. De 12:10 a 13:00 pongo `misa = true`.
+  - Le pedí a Pretil que la flecha y el aviso de cerrado lean `enter_key` y `closed_key` («misa_entrar» y «misa_cerrada»).
+
+### 6.2 Cómo construirla (propuesta, 14 dic 2026)
+
+Luis, 14 dic: «Vale, pon el azafrán ahí. Y si, empieza a construirla. Propón como hacerla?»
+
+**Ficheros.** Un `misa.gd` nuevo, el segundo evento de `eventos.gd` (`for script in [MercaoS, MisaS]`), con la misma forma que mercao.gd: `ID = "misa"`, `DAY = 6`, `setup`, `begin`, `tick`, `on`, `open`, `phase` y `bounds`. Solo en Madridejos. Las frases las lee de loc.gd, que ya están, y `line_of` encuentra solas las «<id>_misa».
+- Si hace falta, un `misa_gente.gd` aparte para la gente, como `mercao_puestos.gd` lo es para los puestos.
+- Nada se construye al arrancar (lo pide Optimización). Se crea el domingo dentro de su horario y se libera a las 14:00.
+
+**Fases** (`phase()`): «llegan» de 7:00 a 11:00, «lleno» de 11:00 a 11:50, «dentro» de 11:50 a 13:00 (la misa empieza a las 12:00) y «salen» de 13:00 a 14:00.
+
+**Entregas**, de menos a más. Cada una con su prueba y fotos para Luis:
+1. **El esqueleto.**
+   - El reloj y las fases.
+   - La puerta: `iglesia_dentro.misa`, `enter_key` y `closed_key`, de Pretil.
+   - El azafrán, debajo de uno de los dos bancos de piedra del atrio (x 12 o 31 en el marco de la iglesia, según cuál exista: `iglesia.gd` se salta el de x 31 si el atrio se acaba antes). Al atrio se entra por el hueco de la verja frente a la puerta sur. Es una flor pequeña (0,33 m), para que quepa bajo el asiento (0,35 m). Su id es «misa».
+     - Está en la lista de flores desde el arranque, así que el total de azafranes escondidos sube en uno para siempre (se lo digo a Sistemas).
+     - Solo se ve y se coge los domingos de 12:00 a 13:00, porque el juego no deja coger una flor que no se ve (`_flower_there`). No hace falta tocar game.gd.
+     - Es un nodo pequeño que existe desde el arranque: la única excepción a la regla de Optimización, y se lo digo.
+   - Las campanas: un repique sintetizado por mí (`tools/misa/campanas.py`, como el órgano), con los tres toques de las 11:00, 11:30 y 11:45, que se oye en todo el pueblo y más bajo cuanto más lejos.
+   - De 12:00 a 13:00, junto a la puerta, el órgano (`organo.wav`) y un murmullo.
+   - El modo de prueba `misa`.
+2. **La gente de fuera.**
+   - Anónimos según el nivel: [10, 16, 22, 25, 25], y 14 en móvil. Nadie aparece a menos de 22 m.
+   - Llegan poco a poco al empedrado, esperan de pie alrededor de los monolitos y en el sitio para sentarse que añade Pretil, y entran andando hasta la portada, donde desaparecen. A las 11:50 no queda nadie fuera. A las 13:00 salen por la portada y se van andando.
+   - Los únicos: las viejas (Paca, Josefa, Dolores, y Tomasa y Pili con la tienda cerrada), Maruja, Feliciano, Eduț, Vasile en la puerta y Don Anselmo en la portada. Se usa lo del Mercao' (GUESTS, keepers y `line_of`) y salen El Pochi y Foski.
+   - Una misión tuya que necesite a alguien manda sobre la misa.
+   - Las frases de Dolores, Feliciano, Vasile y Eduț no van por `line_of`, porque están en `NO_LINE`. Van por `guest_talk` de misa.gd, que eventos.gd ya delega en cada evento.
+   - Las de Don Anselmo (`anselmo_misa_antes` y `anselmo_misa_despues`) también van por un gancho propio.
+   - La lista GUESTS es la misma para todos los eventos, así que misa.gd lleva su propio filtro para dejar fuera a El Pochi y a Foski.
+3. **Dentro.**
+   - Entras con la flecha de Pretil de 11:00 a 12:10, o estabas dentro de visita a las 11:50.
+   - Se bloquea durante las misiones con tiempo, y se pone `hold_in`.
+   - El salto a las 13:00 se hace al principio, a oscuras: `set_time(13)`, el texto del objetivo y `police.reset()`, como dijo Sistemas.
+   - El reloj del juego sigue corriendo durante las escenas. Si la escena dura minuto y medio, saldrías a las 13:45. Por eso le pido a Sistemas un `clock_hold` en `_advance_clock` (cuatro líneas en game.gd, suyas): reloj parado durante la escena y en marcha al salir. Fuera, la misa pasa de «lleno» a «salen» sin pasar por «dentro».
+   - La puerta: `iglesia_dentro.misa = true` durante toda la escena, para que la vieja de Pretil no se pasee por el sermón. Los ganchos `misa`, `hold_in`, `enter_key` y `closed_key` todavía no están en iglesia_dentro.gd. Mientras no estén, el aviso es el de Pretil («Entrar» y «Cerrao. Vuelve más tarde»).
+   - En cooperativo no hay misa por dentro, porque el reloj es compartido. En el Modo Golismeo, sí.
+   - Te sienta en `player_place`. Llena los bancos con quien ha entrado y pone a Don Anselmo en el ambón.
+   - Planos de escenas.gd:
+     - «fondo»: la gente sentada.
+     - «ambon»: el sermón de la semana (uno de los cuatro, por turno) y, si toca, la coletilla del recao.
+     - El cestillo pasa por el pasillo: `mini(5, dinero)`, +2 P.C. y la frase de la vecina según lo que eches, una vez cada domingo (`stats["cestillo"]`).
+     - El cierre y la salida andando con todos.
+   - Si llegas de 12:00 a 12:10, la vieja del último banco te dice lo de «A estas horas».
+4. **Los coches de más.** 8–12, y 6 en Muy baja y en móvil, de 10:30 a 14:00, solo en `church.bays`. Salen de los aparcados de traffic.gd, sin física ni tick. Necesita el sí de Sistemas y Optimización.
+5. **La ropa de domingo.** Las piezas nuevas, hechas por mí con `tools/creador`. Las llevan los anónimos y las viejas de 7:00 a 14:00. Se venden con precio por pieza (lo pone Sistemas en el MaxiPrecio) y en los puestos de ropa del Mercao', y Texturas repasa los materiales. Hasta entonces llevan la ropa de vestir que ya hay.
+
+**Ficheros compartidos que toco** (avisando antes): selftest.gd, por el modo `misa`, y eventos.gd, que es mío. game.gd, en principio, no.
+
+**Prueba `misa`.** Comprueba:
+- Las horas de cada fase, y que en Camuñas no hay misa.
+- El tope de gente por nivel, y que a las 11:50 no queda nadie fuera.
+- La puerta, el azafrán (solo visible de 12:00 a 13:00, y la cuenta no cambia) y las campanas.
+- La escena entera, con el cestillo (con 20 €, con 3 € y con 0 €) y solo una vez cada domingo.
+- Que después del salto todo está donde toca.
+- Las fotos de fuera a las 9:00, 11:30, 12:30 y 13:15, y las de dentro.
+
+Luego Optimización la mide en el PC y en el Realme.
+- Pretil, 14 dic, sobre lo que va a tener `iglesia_dentro`. Todavía no está en disco, porque Godot estaba ocupado.
+  - Mías: `misa` (true = cerrada a las visitas y la vieja fuera de la vista; ponerla bajo un fundido, porque la vieja desaparece en el acto), `hold_in`, `enter_key` y `closed_key` ("" por defecto).
+  - Pretil lleva `open = not misa`: también se entra de noche.
+  - `closed_key` lo lee `entradas.shut_text()`. `enter_key` lo lee `entradas.enter_text()`, pero solo cuando Sistemas cambie el `Loc.t("p_entrar")` de game.gd.
+  - Habrá un `church.set_door(open)` para la portada, que no se llama hasta que Luis vea la foto.
+  - La Virgen está en la esquina izquierda del presbiterio, con un sólido de 1 × 1 m, lejos del altar, el ambón y la sede.
+  - Pendiente en misa.gd: poner `enter_key = "misa_entrar"` en la ventana ENTER del domingo y `closed_key = "misa_cerrada"` en SHUT.
+
+### 6.3 La ropa de domingo (quinta entrega, 14 dic 2026)
+
+Lista aprobada por Luis («Me parece bien, hazlas»): americana de domingo (60 €), abrigo de paño (60 €), vestido de
+misa (45 €) y velo de misa (30 €). Sin pantalón, medias ni bolso (el juego no tiene esas piezas). Los zagales llevan
+jersey de pico (no se vende) y las zagalas el vestido de misa.
+
+- **Piezas:** `chara.gd` AMERICANA 27, ABRIGO 28, VESTIDO_MISA 29, JERSEY_PICO 30 y el sombrero «mantilla». Mallas
+  `ropa_americana.glb` y `ropa_abrigo.glb` (del pack libre, con `tools/creador/domingo.json` y `pelo.py`) y
+  `gorro_mantilla.glb` (`tools/creador/mantilla.py`, hecha de cero). El vestido usa `ropa_vestido.glb`.
+- **Solo en tiendas:** `creator.gd` `SHOP_ONLY_VALUES` y `shop_only()`. No salen en el creador, ni en Aleatorio, ni en
+  el armario de inicio, ni en los vecinos de a diario; `game.gd` `ropa_for_sale` sí las vende.
+- **Dónde:** las tres prendas en el MaxiPrecio (60, 60 y 45 €; es de Sistemas, `maxi.gd`). En el Mercao', con la
+  rebaja del mercadillo: la americana en el puesto de hombre (51 €), el abrigo y el vestido en el de mujer (51 y
+  39 €) y el velo en la mercería (26 €), que es el único sitio donde se vende (`mercao.gd` `SUNDAY`, `fitting()`).
+- **Quién la lleva:** `misa_ropa.gd`. Toda la gente de la misa (`sunday()`, también la vecina de tu banco) y las
+  cinco viejas con nombre de siete a dos si van a misa: abrigo sobre su color y, las tres mayores, el velo. Se cambian
+  donde no las ves. Sin toquilla, mandil, carro, pañuelo de peña ni cadena sobre el cuello del abrigo.
+- **Arreglo de la salida:** el paso lateral de quien se atasca solo va a suelo libre; ya en la plaza, si no hay por
+  dónde seguir, se queda donde está (`misa_gente.gd` `_advance`, `_open`). Antes daba saltos de 1 m contra una pared.
+- **Los postes de la boca:** están a 1 m uno de otro. El camino los cruza de frente, con un punto de paso 1,3 m antes y
+  después (`apron()`), y a quien un poste o el de delante frena ahí durante 0,4 s se le lleva a paso de andar (`POSTS`,
+  `HELD`, `WALK`: solo lo que le falta al paso de `game.gd`, y nunca a través de ti), para que `game.gd` no lo recoloque
+  de golpe. La prueba mide el paso más rápido junto a los postes (1,7 m/s).
+- **La sacristía:** quien espera se mueve hasta 9 m alrededor de su sitio (`game.gd` `_potter_goal`) y puede acabar al
+  este de la sacristía, junto a las primeras plazas. Desde ahí el camino de entrada baja primero bordeándola
+  (`SACRISTY` en `path_in`); antes iba en línea recta a través del edificio (8 saltos en la pasada completa del 14 dic).
+  La prueba recorre el camino desde siete puntos y comprueba que no cruza nada construido.
+- **Coches y gente:** no se crea un coche de la misa en una plaza donde hay alguien (`misa_coches.gd` `taken()`). Es una
+  precaución: el fallo que se le achacó al principio era el de la sacristía.
+- **Frase de la mercería** (visto bueno de Luis, 14 dic): `mercao_q_merceria`, «Lo que sí te vendo es el velo de misa,
+  {galán|moza}. A %d euros, y de blonda buena.»; `mercao.gd` `_offer` usa `mercao_q_<puesto>` si existe. La rebaja del
+  mercadillo se queda (51, 51, 39 y 26 €).
+- **Tenderas en domingo:** con la tienda abierta van con su ropa de diario; el abrigo vuelve al cerrar (probado con
+  Josefa).
+- **Pruebas:** `misa` 43/0 tres veces seguidas (fotos `misa_ropa`, `misa_ropa_espalda`, `misa_viejas`; manda uno a
+  cada uno de los 84 sitios de espera: 0 saltos), `mercao` 31/0 con una compra de verdad del velo. Fotos para Luis en `guion/fotos/misa/`.

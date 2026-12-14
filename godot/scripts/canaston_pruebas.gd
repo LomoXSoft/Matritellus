@@ -115,7 +115,7 @@ func run(s) -> void:
 	check(in_the_way == 0, "nobody of the hall stands where you play CANASTÓN (%d)" % in_the_way)
 	if pictures:
 		g.player.visible = false
-		var mid: Vector2 = hall.INSIDE + Vector2(hall.W - 0.63, 1.57)
+		var mid: Vector2 = hall.INSIDE + Vector2(hall.CN_AT.x, hall.CN_AT.z)
 		await suite._view_at(MapData.at(mid + Vector2(-3.4, 3.2), 2.4), MapData.at(mid, 1.6), "canaston_maquina", 55)
 		await suite._view_at(MapData.at(spot + Vector2(-1.3, 0.9), 1.7), MapData.at(mid + Vector2(0.0, 0.2), 1.6), "canaston_maquina_donde", 55)
 		g.player.visible = true

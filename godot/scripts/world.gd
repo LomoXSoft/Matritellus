@@ -404,6 +404,12 @@ func build_steps() -> Array:
 ## the tags, the blocked streets, the world's own children, the cars, the solids and the seats -- to see which far places
 ## leave nothing anywhere else, and could be built whole later on. Nothing changes without it.
 static var _fuera: bool = OS.get_cmdline_user_args().has("--sitios-fuera")
+## SOLO MEDIDA (Optimización, Z1, 14 Dec 2026, the user: «Sí, mídelo»): --sitios-medida times four places read back from a
+## file against being built (sitios_medida.gd). Without it the script is not even loaded.
+static var _medida: bool = OS.get_cmdline_user_args().has("--sitios-medida")
+## (--sitios-cache: the places kept made, read instead of built -- sitios_cache.gd; Optimización, 14 Dec 2026, the user:
+## «Sí, con el Paseo». Only the Paseo del Cristo so far. Without it the script is not even loaded.)
+static var _cache_sitios: bool = OS.get_cmdline_user_args().has("--sitios-cache")
 const _FUERA_NAMES := ["outlines", "decks", "lamps", "props", "sin_muebles", "terrazas", "tags", "blocked", "world nodes", "cars", "solids", "seats"]
 func _fuera_counts() -> Array:
 	var g = get_parent()
@@ -413,6 +419,10 @@ func _fuera_counts() -> Array:
 		int(load("res://scripts/obra.gd").n_solids), (load("res://scripts/asientos.gd").list as Array).size()]
 
 func _fuera_wrap(l: Array) -> Array:
+	if _cache_sitios:
+		l = load("res://scripts/sitios_cache.gd").wrap(self, l)
+	if _medida:
+		l = load("res://scripts/sitios_medida.gd").wrap(self, l)
 	if not _fuera:
 		return l
 	var out := []

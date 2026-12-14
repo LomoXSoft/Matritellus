@@ -416,6 +416,23 @@ func _shot(name: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
 	get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % name)
 
+## a picture of the Sunday clothes' line-up with nobody else in it (the mass's people wait on that same brick)
+func _misa_ropa_shot(shot_name: String, keep: Array, at: Vector2) -> void:
+	var rp_hid: Array = [g.player]
+	g.player.visible = false
+	for _k in range(20):
+		for rp_o in g.npcs + g.named.values():
+			if is_instance_valid(rp_o) and rp_o.visible and not keep.has(rp_o) and (rp_o.p as Vector2).distance_to(at) < 30.0:
+				rp_o.visible = false
+				rp_hid.append(rp_o)
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://shots"))
+	get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % shot_name)
+	for rp_o in rp_hid:
+		if is_instance_valid(rp_o):
+			rp_o.visible = true
+
 func _drive_to(place: String) -> void:
 	var a: Dictionary = g.places[place]
 	var c = g.in_car
@@ -12174,6 +12191,20 @@ func _sancho_checks() -> void:
 		sn_all += sn_surf + sn_lab
 		sn_said.append("%s %d + %d labels" % [sn_row[0], sn_surf, sn_lab])
 	_check(sn_most <= 300 and sn_all <= 450, "the Paseo stays within a place's draws: %d surfaces and labels in all, %d in its largest piece of 300 (%s)" % [sn_all, sn_most, ", ".join(sn_said)])
+	# its hidden saffron: in a pot in the corner by the brick house's back, on the tiles, in the game's flowers, in reach
+	var sn_fl := {}
+	for f1 in g.flowers:
+		if String((f1 as Dictionary).get("id", "")) == "sancho":
+			sn_fl = f1
+	var sn_other: float = 99.0
+	if g.world.get("real_paso") != null and g.world.real_paso.get("saffron_spot") is Vector2:
+		sn_other = (fl.saffron_spot as Vector2).distance_to(g.world.real_paso.saffron_spot)
+	var sn_fl_ok: bool = not sn_fl.is_empty() and bool(sn_fl.get("hidden", false)) and (sn_fl["p"] as Vector2).distance_to(fl.saffron_spot) < 0.01 and is_instance_valid(sn_fl.get("node")) and Geometry2D.is_point_in_polygon(fl.saffron_spot, fl.outline)
+	g.player.p = (fl.saffron_spot as Vector2) + Vector2(1.6, 2.6)
+	g.player.sync()
+	await _frames(3)
+	var sn_reach: float = await _walk_at(fl.saffron_spot, 5.0)
+	_check(sn_fl_ok and sn_reach < 1.2 and sn_other > 3.0, "a saffron is hidden in a clay pot in the corner by the brick house's back: on the Paseo's tiles and in the game's flowers (%s), %.2f m from where you can stand (it is taken within 1.26), %.1f m from the one under the passage" % [str(sn_fl_ok), sn_reach, sn_other])
 	g.player.p = was_at
 	g.player.sync()
 
@@ -12260,7 +12291,7 @@ func _iglesiadentro_checks() -> void:
 	var mid_step: float = MapData.foot(ig.town_at(0.0, float(ig.STEP_Z) + 0.4)) - float(ig.level)
 	_check(int(ig.pew_count) == (ig.pews as Array).size() and faces and absf(up_alt - float(ig.PLAT)) < 0.01 and absf(up_ambo - float(ig.PLAT)) < 0.01 and absf(low) < 0.01 and mid_step > 0.1 and mid_step < float(ig.PLAT) - 0.1
 			and int(ig.retables) == 3 and int(ig.lobbies) == 3 and int(ig.stations) == 14 and int(ig.chairs) == 6 and int(ig.niches) >= 12,
-		"its furniture: %d pews of pine, yours a seat that faces the altar (%s); the chancel %.2f m up by its steps (%.2f half way, the aisle's end at %.2f), the altar's and the ambo's spots on it; %d gilt retables with %d empty niches, %d draught lobbies, %d Stations of the Cross, %d red chairs" % [ig.pew_count, str(faces), up_alt, mid_step, low, ig.retables, ig.niches, ig.lobbies, ig.stations, ig.chairs])
+		"its furniture: %d pews of pine, yours a seat that faces the altar (%s); the chancel %.2f m up by its steps (%.2f half way, the aisle's end at %.2f), the altar's and the ambo's spots on it; %d gilt retables with %d niches, %d draught lobbies, %d Stations of the Cross, %d red chairs" % [ig.pew_count, str(faces), up_alt, mid_step, low, ig.retables, ig.niches, ig.lobbies, ig.stations, ig.chairs])
 	# walking in it: up the centre aisle from the door to the altar's steps; the west wall, a column and the apse stop you
 	var was_at: Vector2 = g.player.p
 	g.player.p = ig.in_spawn
@@ -12322,6 +12353,213 @@ func _iglesiadentro_checks() -> void:
 				break
 	_check(up_side < 0.4 and up_back < 0.4 and up_altar < 0.4 and absf(on_top - float(ig.PLAT)) < 0.08 and absf(sede_up - float(ig.PLAT)) < 0.01 and sat_ig and out_row < 0.4 and out_door < 0.4 and buried_ig == 0,
 		"you go up the three steps and round the altar to stand behind it (%.2f, %.2f and %.2f m left, %.2f m up; the priest's chair at %.2f); you sit in your pew (%s), get up and walk out along the row and down the aisle to the door (%.2f and %.2f m left); %d of the %d standing spots are inside a piece of furniture" % [up_side, up_back, up_altar, on_top, sede_up, str(sat_ig), out_row, out_door, buried_ig, stood.size()])
+	# free to visit when there is no mass (the user, 14 Dec 2026): a place with a green arrow, in and out by its door; the mass shuts it
+	var listed: bool = g.entradas.is_shop(ig) and g.entradas.open(ig) and g.entradas.set_id_of(ig) == "set_iglesia" and ig.puerta == ig and Loc.TX.has("set_iglesia")
+	ig.misa = true
+	await _frames(3)
+	var shut_mass: bool = not g.entradas.open(ig) and not bool(ig.open)
+	ig.misa = false
+	await _frames(3)
+	var hour_was: float = g.clock
+	g.clock = 12.0
+	g.player.p = ig.out_spawn
+	g.player.sync()
+	await _frames(3)
+	g._use_door(true, ig)
+	await _frames(8)
+	var went_in: bool = g.indoors and g.inside_of == ig and (g.player.p as Vector2).distance_to(ig.in_spawn) < 0.5
+	var arrow_out = g.entradas.mark_of(ig, true)
+	var has_out: bool = arrow_out != null and (arrow_out as Node3D).visible
+	# the camera in there: in the nave you are in, behind you, inside no wall, column, lobby or pew, with you in its sight
+	var cam_bad := 0
+	var cam_seen := 0
+	var cam_spots: Array = [ig.in_spawn, ig.town_at(0.0, 17.5), ig.altar_spot, ig.town_at(8.4, 33.0), ig.town_at(-11.3, 25.0), ig.town_at(11.3, 20.0), row_at]
+	for cs: Vector2 in cam_spots:
+		g.player.p = cs
+		g.player.sync()
+		await _frames(110)
+		var eye3: Vector3 = g.cam.global_position
+		var eye2: Vector2 = Vector2(eye3.x, eye3.z) - (ig.INSIDE as Vector2)
+		probe_ig.transform = Transform3D(Basis.IDENTITY, eye3)
+		var in_solid := false
+		for hit2: Dictionary in space_ig.intersect_shape(probe_ig, 4):
+			if hit2["collider"] == ig.body:
+				in_solid = true
+		if in_solid or absf(eye2.x) > float(ig.HW) - 0.3 or eye2.y < 0.3 or eye2.y > float(ig.NAVE) or eye3.y > MapData.foot(cs) + 4.0 or eye3.y < MapData.foot(cs) + 2.5:
+			cam_bad += 1
+		var ray_ig := PhysicsRayQueryParameters3D.create(eye3, g.player.global_position + Vector3(0, 1.1, 0), 1)
+		var ray_hit: Dictionary = space_ig.intersect_ray(ray_ig)
+		if ray_hit.is_empty() or ray_hit.get("collider") != ig.body:
+			cam_seen += 1
+	var cam_lane_bad := 0                         # ...and wherever you stand: the eye entradas.gd works out from the room, over the whole floor
+	var cam_lane_n := 0
+	for ix in range(-11, 12):
+		for iz in range(0, 26):
+			var pp2: Vector2 = ig.town_at(float(ix), 2.4 + iz * 1.5)
+			var rm: Dictionary = ig.room_at(pp2)
+			var acr: float = clampf((pp2 - (rm["o"] as Vector2)).dot(rm["side"]), -float(rm["half"]) + 0.6, float(rm["half"]) - 0.6)
+			var e2: Vector2 = (rm["o"] as Vector2) + (rm["fwd"] as Vector2) * 0.35 + (rm["side"] as Vector2) * clampf(-float(rm["half"]) * 0.62 + acr * 0.25, -float(rm["half"]) + 0.4, float(rm["half"]) - 0.4)
+			cam_lane_n += 1
+			for lift: float in [0.0, float(ig.PLAT)]:
+				probe_ig.transform = Transform3D(Basis.IDENTITY, Vector3(e2.x, float(ig.level) + lift + 3.6, e2.y))
+				for hit3: Dictionary in space_ig.intersect_shape(probe_ig, 4):
+					if hit3["collider"] == ig.body:
+						cam_lane_bad += 1
+						break
+	_check(listed and shut_mass and went_in and has_out and cam_bad == 0 and cam_seen == cam_spots.size() and cam_lane_bad == 0,
+		"it is free to visit when there is no mass: one of the places with a green arrow (%s), shut while the mass has it (%s); in by its door (%s), the arrow out by it (%s); the camera hangs in your nave behind you, in no wall, column, lobby or pew (%d wrong of %d spots, %d of %d eyes over the whole floor) and sees you (%d of %d)" % [str(listed), str(shut_mass), str(went_in), str(has_out), cam_bad, cam_spots.size(), cam_lane_bad, cam_lane_n, cam_seen, cam_spots.size()])
+	# the old woman who goes round it: one of the game's anonymous old women, her walks clear of everything, a walk of hers done; away at mass
+	var vj = ig.vieja
+	var vj_ok: bool = vj != null and is_instance_valid(vj) and not vj.away and vj.visible and String(vj.id) == "" and String(vj.voice) == "old_f" and bool(vj.still) and not vj.look_data.has("carro")
+	var ball_v := SphereShape3D.new()
+	ball_v.radius = 0.38
+	var probe_v := PhysicsShapeQueryParameters3D.new()
+	probe_v.shape = ball_v
+	probe_v.collision_mask = 1
+	var walks_hit := 0
+	var walks_m := 0.0
+	for ed: Array in ig.V_EDGES:
+		var wa: Vector2 = ig.vieja_spot(int(ed[0]))
+		var wb: Vector2 = ig.vieja_spot(int(ed[1]))
+		walks_m += wa.distance_to(wb)
+		var n_s: int = int(ceil(wa.distance_to(wb) / 0.25))
+		for ks in range(n_s + 1):
+			var wq: Vector2 = wa.lerp(wb, float(ks) / n_s)
+			probe_v.transform = Transform3D(Basis.IDENTITY, Vector3(wq.x, MapData.foot(wq) + 0.75, wq.y))
+			var touched := false
+			for hit4: Dictionary in space_ig.intersect_shape(probe_v, 4):
+				if hit4["collider"] == ig.body:
+					touched = true
+			if touched:
+				walks_hit += 1
+				break
+	var routes_ok := true
+	for ka: int in ig.V_LOOKS.keys():
+		for kb: int in ig.V_LOOKS.keys():
+			if ka != kb and (ig.vieja_route(ka, kb) as Array).is_empty():
+				routes_ok = false
+	var walked := 99.0
+	var walk_s := 0.0
+	var stops_was: int = ig.vieja_stops
+	var from_k: int = ig._v_at
+	var to_k: int = 8 if from_k == 6 else (6 if from_k in [8, 1] else (9 if from_k == 7 else 7))
+	if vj_ok:
+		g.player.p = ig.town_at(0.0, 17.5)        # (out of her way)
+		g.player.sync()
+		ig.vieja_go(to_k)
+		for tick_i in range(360):
+			await _frames(10)
+			walk_s += 10.0 / 60.0
+			if int(ig.vieja_stops) > stops_was:
+				break
+		walked = (vj.p as Vector2).distance_to(ig.vieja_spot(to_k))
+	ig.misa = true
+	await _frames(4)
+	var mass_away: bool = vj != null and is_instance_valid(vj) and vj.away and not vj.visible
+	ig.misa = false
+	g._use_door(false, ig)
+	await _frames(8)
+	var went_out: bool = not g.indoors and g.inside_of == null and (g.player.p as Vector2).distance_to(ig.out_spawn) < 0.5
+	g._door_cool = 0.0
+	g._use_door(true, ig)
+	await _frames(8)
+	var back_again: bool = vj != null and is_instance_valid(vj) and not vj.away and vj.visible
+	g._use_door(false, ig)
+	await _frames(8)
+	g.clock = hour_was
+	_check(vj_ok and walks_hit == 0 and routes_ok and walked < 0.7 and int(ig.vieja_stops) > stops_was and mass_away and went_out and back_again,
+		"an old woman goes round it by day, one of the game's anonymous neighbours with nothing of her own (%s); her %d walks (%.0f m) are clear of every pew, column, lobby and screen (%d touched), every stop reached from every other (%s); sent from spot %d to %d she gets there in %.0f s (%.2f m off) and stops before it; the mass sends her away (%s), you go out by the door (%s) and she is back when you come in again (%s)" % [str(vj_ok), (ig.V_EDGES as Array).size(), walks_m, walks_hit, str(routes_ok), from_k, to_k, walk_s, walked, str(mass_away), str(went_out), str(back_again)])
+	# the mass's words at its door: Eventos's misa.gd gives the set its keys by the hour (by hand here if it is not there),
+	# and the button and the shut door say them; the usual words when there are none
+	if g.indoors:
+		g._use_door(false, ig)
+		await _frames(8)
+	g.player.p = g.entradas.spot(ig, false)
+	g.player.sync()
+	g._door_cool = 0.0
+	var ev_mi = g.eventos.get_event("misa") if g.get("eventos") != null and g.eventos != null else null
+	var day_was: int = g.weekday
+	var hour_was2: float = g.clock
+	var off_was: bool = ev_mi != null and bool(ev_mi.off)
+	if ev_mi != null:
+		ev_mi.off = false
+		g.weekday = 6
+		g.set_time(11.5)
+		ev_mi._sync()
+	else:
+		ig.enter_key = "misa_entrar"
+	await _frames(40)
+	var enter_word: bool = g.entradas.enter_here() == ig and g.entradas.enter_text() == Loc.t("misa_entrar")
+	var hud_said: String = g.hud.prompt.get_parsed_text() if g.hud != null and g.hud.prompt != null else ""
+	var enter_hud: bool = hud_said.contains(Loc.t("misa_entrar"))       # (as the screen shows it: game.gd's prompt, Sistemas)
+	if ev_mi != null:
+		g.weekday = 5
+		ev_mi._sync()
+	else:
+		ig.enter_key = ""
+	await _frames(3)
+	var enter_plain: bool = g.entradas.enter_text() == Loc.t("p_entrar")
+	if ev_mi != null:
+		g.weekday = 6
+		g.set_time(12.5)
+		ev_mi._sync()
+	else:
+		ig.misa = true
+		ig.closed_key = "misa_cerrada"
+	await _frames(40)
+	var shut_word: bool = bool(ig.misa) and g.entradas.shut_here() == ig and g.entradas.shut_text() == Loc.t("misa_cerrada")
+	if ev_mi != null:
+		g.weekday = 5
+		ev_mi._sync()
+	ig.closed_key = ""
+	ig.misa = true                                # (shut with no word of its own: the usual one)
+	await _frames(3)
+	var shut_plain: bool = g.entradas.shut_text() == Loc.t("p_cerrao")
+	ig.misa = false
+	g.weekday = day_was
+	g.set_time(hour_was2)
+	if ev_mi != null:
+		ev_mi._sync()
+		ev_mi.off = off_was
+	await _frames(3)
+	# the images in our own style, the open confessional and the saffron on its bench
+	var fl := {}
+	for f0 in g.flowers:
+		if String((f0 as Dictionary).get("id", "")) == "iglesia_dentro":
+			fl = f0
+	var fl_ok: bool = not fl.is_empty() and bool(fl.get("hidden", false)) and (fl["p"] as Vector2).distance_to(ig.saffron_spot) < 0.01 and is_instance_valid(fl.get("node"))
+	g.player.p = ig.out_spawn
+	g.player.sync()
+	g._door_cool = 0.0
+	g._use_door(true, ig)
+	await _frames(8)
+	g.player.p = ig.town_at(8.0, 5.0)
+	g.player.sync()
+	await _frames(3)
+	var reach: float = await _walk_at(ig.saffron_spot, 5.0)
+	_check(enter_word and enter_hud and enter_plain and shut_word and shut_plain and int(ig.images) == 16 and int(ig.paintings) == 5 and fl_ok and reach < 1.2,
+		"its door says the mass's own words when Eventos gives them («%s»: %s, on the screen «%s», «%s»: %s) and the usual ones when not (%s, %s); %d images in the game's own style (the Saviour and his saints, the Calvary, the Virgin on her stand, a crucifix on the wall) and %d paintings (the Saint Christopher on the south wall among them); a saffron hidden on the bench of the open confessional, in the game's flowers (%s), %.2f m from where you can stand (it is taken within 1.26)" % [Loc.t("misa_entrar"), str(enter_word), hud_said, Loc.t("misa_cerrada"), str(shut_word), str(enter_plain), str(shut_plain), ig.images, ig.paintings, str(fl_ok), reach])
+	# outside: the low post on the tower's side is a seat that looks at the church's door; the west door opens and shuts
+	var sa = g.world.get("salv_atrio")
+	var chu = g.world.get("church")
+	var post_seat := {}
+	var looks := -1.0
+	if sa != null and (sa.stones as Array).size() == 3 and chu != null:
+		g.player.p = (sa.stones[2] as Vector2) + Vector2(30.0, 30.0)
+		g.player.sync()
+		post_seat = preload("res://scripts/asientos.gd").near(sa.stones[2], g, 0.5)
+		if not post_seat.is_empty():
+			var to_d: Vector2 = ((chu.spot(0.0, -11.2) as Vector2) - (sa.stones[2] as Vector2)).normalized()
+			looks = Vector2(sin(float(post_seat["h"])), cos(float(post_seat["h"]))).dot(to_d)
+	var door_states := false
+	if chu != null and chu.get("west_open") != null:
+		var shut0: bool = chu.west_leaves.visible and not chu.west_open.visible
+		chu.set_door(true)
+		var open1: bool = chu.west_open.visible and not chu.west_leaves.visible and bool(chu.door_open)
+		chu.set_door(false)
+		door_states = shut0 and open1 and chu.west_leaves.visible and not chu.west_open.visible
+	_check(not post_seat.is_empty() and looks > 0.95 and door_states,
+		"outside, the low stone post on the tower's side is a seat (%s) that looks at the church's door (%.2f); the west door stands shut, opens and shuts again (%s)" % [str(not post_seat.is_empty()), looks, str(door_states)])
 	var surf := 0
 	var labels: int = ig.find_children("*", "Label3D", true, false).size()
 	for mi in ig.find_children("*", "MeshInstance3D", true, false):
@@ -15237,11 +15475,27 @@ func _rize_checks() -> void:
 		if String(f.get("id", "")) == "rize" and bool(f.get("hidden", false)) and (f["p"] as Vector2).distance_to(rz.saffron_spot) < 0.01:
 			hidden = true
 	var was: Vector2 = g.player.p
+	var aside := []                              # (no car of the town's at the kerb across the alley's mouth: in the full run of
+	for c in g.cars:                             #  14 Dec 2026 one stood there and you walked into it)
+		if is_instance_valid(c) and c != g.in_car and c.visible and (c.p as Vector2).distance_to(Vector2(-195.5, 110.0)) < 10.0:
+			aside.append([c, c.collision_layer])
+			c.visible = false
+			c.collision_layer = 0
 	g.player.p = Vector2(-194.6, 117.5)
 	await _frames(5)
 	var in_alley: float = await _walk_at(Vector2(-196.4, 104.0), 5.0)
+	if in_alley >= 0.6:                          # (what held you, when it did: in the full run of 14 Dec 2026 it did, alone it did not)
+		var held := []
+		for si in range(g.player.get_slide_collision_count()):
+			var co = g.player.get_slide_collision(si).get_collider()
+			held.append("%s %s" % [co.get_class() if co != null else "-", str(co.get_path()) if co is Node else ""])
+		print("  ..      the alley: you at %s, phase %s, in a car %s, held by %s" % [str(g.player.p), g.phase, str(g.in_car != null), str(held)])
 	var to_end: float = await _walk_at(Vector2(-199.6, 88.2), 6.0)
 	var past: float = await _walk_at(Vector2(-199.8, 82.0), 2.5)
+	for ca in aside:
+		if is_instance_valid(ca[0]):
+			ca[0].visible = true
+			ca[0].collision_layer = int(ca[1])
 	var free: bool = MapData.road_edge_dist(rz.marciano_spot) < 6.0 and not ray.call(rz.marciano_spot, rz.door, 1.0)
 	_check(hidden and in_alley < 0.6 and to_end < 0.6 and past > 2.0 and free and rz.marciano_spot.distance_to(rz.door) > 3.0,
 		"a saffron flower is hidden in it (%s); you walk in from the avenue (%.1f m short) to the alley's end (%.1f) and no further (%.1f m from the fields beyond); Marciano's place is in the alley, in sight of the café's door (%s)" % [hidden, in_alley, to_end, past, free])
@@ -17300,6 +17554,15 @@ func _church_checks() -> void:
 	for q in ch.yard:
 		nearest = minf(nearest, MapData.road_edge_dist(q))
 	_check(ch.yard.size() >= 10 and nearest >= 0.5 and ch.bays >= 4, "nothing of the church's stands in a street: of its %d railings, trees, planters and tables the nearest to the asphalt is %.1f m off, and the %d parking bays stop where the street closes in" % [ch.yard.size(), nearest, ch.bays])
+	# the bays' places, kept for the cars of the mass (Eventos): one each, in its middle, a car's nose to the wall
+	var bay_bad := 0
+	for bs: Array in ch.bay_spots:
+		var bl: Vector3 = (ch.transform as Transform3D).affine_inverse() * MapData.at(bs[0], 0.0)
+		var bn := Vector2(sin(float(bs[1])), cos(float(bs[1])))
+		var to_wall: Vector2 = ((ch.spot(bl.x, -ch.D) as Vector2) - (bs[0] as Vector2)).normalized()
+		if absf(bl.z - (-float(ch.D) - float(bs[2]) / 2.0)) > 0.05 or bl.x < 13.0 or bl.x > float(ch.L) or bn.dot(to_wall) < 0.99 or float(bs[2]) < 4.8 or float(bs[2]) > 5.4 + 0.001 or MapData.road_edge_dist(bs[0]) < 0.0:
+			bay_bad += 1
+	_check(ch.bay_spots.size() == ch.bays and bay_bad == 0, "each of its %d bays keeps its place for whoever parks there: its middle, half its depth from the north wall, and a car's heading with its nose to the wall (%d wrong)" % [ch.bays, bay_bad])
 	var through := 0                              # ...and the streets round it are still streets: drive-wide, kerb to kerb
 	for way in [[Vector2(-10.0, 16.0), Vector2(ch.L + 6.0, 5.0)], [Vector2(-12.0, -ch.D - 30.0), Vector2(ch.L + 8.0, -ch.D - 5.0)]]:
 		var from: Vector2 = MapData.nearest_road(ch.spot(way[0].x, way[0].y))["p"]
@@ -25063,6 +25326,7 @@ func _radio_live_checks() -> void:
 	g._enter_car(g.paca_car)                     # in the car: the radio comes on
 	await _frames(40)
 	var first: float = _radio_pos(A)
+	var song0: AudioStream = A._radio_stream(1)
 	var on: bool = A.current() == "radio_1"
 	if first < 0.0:
 		var seen: Array = []
@@ -25077,7 +25341,9 @@ func _radio_live_checks() -> void:
 	g._enter_car(g.paca_car)                     # and back in
 	await _frames(3)
 	var back: float = _radio_pos(A)
-	_check(on and first >= 0.0 and back > first + gone * 0.7, "the radio is on the air all along: tuned in, the song is %.0f s under way; out of the car %.1f s and back in, it is at %.0f s" % [first, gone, back])
+	# (its song ended while you were out: the next one, as far into it as you were away -- the full run of 14 Dec 2026, 163 s into a song of 164)
+	var next_song: bool = A._radio_stream(1) != song0 and back >= 0.0 and back <= gone + 1.5
+	_check(on and first >= 0.0 and (back > first + gone * 0.7 or next_song), "the radio is on the air all along: tuned in, the song is %.0f s under way; out of the car %.1f s and back in, it is at %.0f s" % [first, gone, back])
 	# a station left long enough for its song to end: the next one, already going
 	var st: Dictionary = A.stations[0]
 	g.in_car.set_speed(Vector2.ZERO)
@@ -26698,13 +26964,14 @@ func _dev_side_checks() -> void:
 	g.menu.close()
 	_check(rows_ok and seen_all, "the page shows %d rows of its %d at a time, with a slider and how many more above and below, and going down it the chosen one is always shown (%s, %s)" % [win, page.size(), str(rows_ok), str(seen_all)])
 	var wants := {"menu": "josefa", "luis": "luis", "chiki": "chiki", "recress": "alberto", "ajedrez": "alcalde", "tomasa": "tomasa",
-		"casa": "paca", "faenas": "faenas", "pedido": "henry", "pili": "pili", "koke": "koke", "xandro": "xandro", "eco": "ecoletas", "cuartos": "cuartos"}
+		"casa": "paca", "faenas": "faenas", "pedido": "henry", "pili": "pili", "koke": "koke", "xandro": "xandro", "eco": "ecoletas", "cuartos": "cuartos", "careta": "maruja"}
 	var bad: Array = []
 	var why: Array = []
 	for group in g.DEV_OTHERS:
 		for e in group[1]:
 			var id: String = e[0]
 			g._dev_side(id)
+			var near0 = g._dev_nearest(id) if id == "azafran" or id == "cacas" else null      # (where the jump found it)
 			await _frames(20)
 			var ok := false
 			if wants.has(id):
@@ -26726,11 +26993,26 @@ func _dev_side_checks() -> void:
 				ok = g.javi.n in g.marcas.givers() and g.entradas.enter_here() != null
 				if not ok:
 					why.append("javi: giver %s, door %s" % [str(g.javi.n in g.marcas.givers()), str(g.entradas.enter_here() != null)])
+			elif id == "bragas" or id == "recao":    # (Josefa's errands from the market: a Tuesday at nine, you beside her, and
+				var jo = g.named.get("josefa")       #  she or a neighbour rings: bragas.gd, recao.gd)
+				ok = jo != null and g.player.p.distance_to(jo.p) < 3.0 and int(g.weekday) == 1 and absf(float(g.clock) - 9.0) < 0.5
+				if not ok:
+					why.append("%s: %s" % [id, "no Josefa" if jo == null else "%.1f m from Josefa, day %d, %.2f h" % [g.player.p.distance_to(jo.p), int(g.weekday), float(g.clock)]])
+			elif id == "estacion":                   # (Alberto at the station's boarded door: you before him; plataforma.gd)
+				var al = g.plataforma.alberto() if g.plataforma != null else null
+				ok = al != null and g.player.p.distance_to(al.p) < 3.0
+				if not ok:
+					why.append("estacion: %s" % ["no Alberto" if al == null else "%.1f m from Alberto" % g.player.p.distance_to(al.p)])
+			elif id == "juani":                      # (the Juani among the graves, at night: you a step from her; juani.gd)
+				var ju = g.juani.n if g.juani != null else null
+				ok = ju != null and g.player.p.distance_to(ju.p) < 3.0
+				if not ok:
+					why.append("juani: %s" % ["no Juani" if ju == null else "%.1f m from her" % g.player.p.distance_to(ju.p)])
 			elif id == "azafran" or id == "cacas":    # (beside the nearest one)
 				var near = g._dev_nearest(id)
 				ok = near != null and g.player.p.distance_to(near) < 3.0
 				if not ok:
-					why.append("%s: %s" % [id, "none" if near == null else "%.1f m" % g.player.p.distance_to(near)])
+					why.append("%s: %s" % [id, "none" if near == null else "%.1f m (you at %s, the jump's %s, nearest now %s, muck picked %d, its day %d, the game's %d, on %s, chavisca %s)" % [g.player.p.distance_to(near), str(g.player.p.round()), str(near0), str(near), int(g.stats.get("cacas", 0)), int(g.cacas.day) if g.cacas != null else -1, int(g.day_n), str(g.cacas.on()) if g.cacas != null else "-", str(g.chavisca)]])
 			if not ok:
 				bad.append(id)
 	_check(bad.is_empty(), "every jump leaves you at its start, beside whoever gives it with the green arrow over them (not so: %s %s)" % [str(bad), "; ".join(why)])
@@ -31415,7 +31697,9 @@ func _eco_checks() -> void:
 	await _frames(4)
 	var paid: bool = g.pc + int(g.stats.get("pc_owed", 0)) == pc0 + E.PC
 	var finished: bool = E.done() and g.side == null and not bool(g.stats.get("eco_on", true)) and not (E.n in g.marcas.givers())
-	var flat: bool = C.list.size() == C.N and C.list.all(func(c): return absf((c["node"] as Node3D).position.y - MapData.foot(c["p"])) < 0.05 \
+	# (one picked earlier the same day is not laid again, cacas.gd spread: in the full run another check had picked one)
+	var picked_today: int = int(g.stats.get("cacas_hoy", 0)) if int(g.stats.get("cacas_dia", -1)) == int(g.day_n) else 0
+	var flat: bool = C.list.size() == C.N - picked_today and C.list.size() > 0 and C.list.all(func(c): return absf((c["node"] as Node3D).position.y - MapData.foot(c["p"])) < 0.05 \
 		and MapData.road_edge_dist(c["p"]) >= 0.3 and MapData.room_at(c["p"]) <= C.HOUSES)      # (on the pavement, not in the roadway; by the houses, not out in the fields)
 	var apart := true
 	for i in range(C.list.size()):
@@ -31424,7 +31708,7 @@ func _eco_checks() -> void:
 				apart = false
 	var bags: bool = C.on() and done_said.contains("bolsas") and g.inventario.key_items().any(func(it): return it["id"] == "bolsas")
 	_check(done_said.contains("mierdas de perro") and paid and finished and flat and apart and bags,
-		"the fifteen handed out: +%d P.C. and the errand over; he gives you his reusable bags (a key item) to pick up the dog muck, and %d of them are laid flat on the pavements of the town (off the roadway, a house within %.0f m), 20 m apart at least" % [E.PC, C.list.size(), C.HOUSES])
+		"the fifteen handed out: +%d P.C. and the errand over; he gives you his reusable bags (a key item) to pick up the dog muck, and %d of them are laid flat on the pavements of the town (off the roadway, a house within %.0f m), 20 m apart at least (%d picked today already)" % [E.PC, C.list.size(), C.HOUSES, picked_today])
 	g.talk_to(E.n)
 	await _frames(2)
 	var chat: String = String(g.dlg["lines"][0]) if g.dlg != null else ""
@@ -31581,7 +31865,7 @@ func _xandro_rutas_checks() -> void:
 			_check(not jump.is_empty() and squared >= 2,
 				"route %d «%s» goes over a tipped trailer of Xandro's (%s), the rivals square up to it (%d points)" % [r_i, id, str(jump.get("p", "none: no straight near")), squared])
 		if X.ROUTES[r_i].has("short"):
-			var sh: Array = rd["short"]
+			var sh: Array = (rd["short"] as Array).filter(func(s): return not (s as Dictionary).has("atajo"))      # (the dirt ones: the town's below)
 			var ok_s: bool = sh.size() == X.ROUTES[r_i]["short"].size()
 			var txt := ""
 			for s2 in sh:
@@ -31595,6 +31879,45 @@ func _xandro_rutas_checks() -> void:
 					if k in rd["base_cp_idx"]:
 						ok_s = false                     # (no checkpoint along the stretch it cuts)
 			_check(ok_s, "route %d «%s» has its dirt shortcut, shorter, on the tracks, with no checkpoint on the road it cuts: %s" % [r_i, id, txt])
+		var town_sh: Array = (rd["short"] as Array).filter(func(s): return (s as Dictionary).has("atajo"))
+		if X.ROUTES[r_i].has("atajos"):
+			# the town's shortcuts on it (the user, 14 Dec 2026: «que no pierdas puntos de control por utilizar el atajo»): each
+			# built, its place up, no checkpoint on the stretch it cuts; and a lap through every one of them passes every
+			# checkpoint in turn, within its radius
+			var cum_t: PackedFloat32Array = rd["cum"]
+			var ok_t: bool = town_sh.size() == (X.ROUTES[r_i]["atajos"] as Array).size()
+			var txt_t := ""
+			for s2 in town_sh:
+				var free := true
+				for k in range(int(s2["ia"]) + 1, int(s2["ib"]) + 1):
+					if k in rd["base_cp_idx"]:
+						free = false
+				ok_t = ok_t and free and X._atajo_kit(String(s2["atajo"])) != null
+				txt_t += "%s %.0f m for %.0f m of the route%s; " % [s2["atajo"], float(s2["len"]), cum_t[int(s2["ib"])] - cum_t[int(s2["ia"])], "" if free else " (A CHECKPOINT ON IT)"]
+			var order: Array = town_sh.duplicate()
+			order.sort_custom(func(a, b): return int(a["ia"]) < int(b["ia"]))
+			var walk: Array = []
+			var k0 := 0
+			for s2 in order:
+				for k in range(k0, int(s2["ia"]) + 1):
+					walk.append(pts[k])
+				for q in (s2["pts"] as PackedVector2Array):
+					walk.append(q)
+				k0 = int(s2["ib"])
+			for k in range(k0, pts.size()):
+				walk.append(pts[k])
+			var cps_t: Array = rd["base_cps"]
+			var got_t := 0
+			for k in range(1, walk.size()):
+				var wa: Vector2 = walk[k - 1]
+				var wb: Vector2 = walk[k]
+				var steps := maxi(1, int(ceil(wa.distance_to(wb) / 3.0)))
+				for st in range(1, steps + 1):
+					var wq: Vector2 = wa.lerp(wb, float(st) / float(steps))
+					while got_t < cps_t.size() and wq.distance_to(cps_t[got_t]) <= X.CP_RADIUS:
+						got_t += 1
+			_check(ok_t and got_t == cps_t.size(),
+				"route %d «%s» goes round the town's shortcuts, none with a checkpoint on the stretch it cuts, and a lap through all of them gets to all %d checkpoints in turn (%d): %s" % [r_i, id, cps_t.size(), got_t, txt_t])
 		# the race: the grid, the flares, the crowd at the bends, the town's traffic as the route says
 		g.clock = 18.2
 		X._begin_race(r_i, null, true)
@@ -31657,11 +31980,22 @@ func _xandro_rutas_checks() -> void:
 			g.phase = "free"
 			g.hud.card_box.visible = true
 			g.hud.obj_box.visible = true
+		if not town_sh.is_empty() and not shots:
+			await _xandro_atajo_runs(rd, id, town_sh)
+			X._begin_race(r_i, null, true)          # (as it was, for what comes after)
+			await _frames(4)
 		if r_i == 4 and X._guard != null:
 			# the Tricornio posted along it sees you coming at it: a chase, the race's mute or not; the race over, it is off
 			var gc = X._guard
 			var gu := Vector2(sin(gc.h), cos(gc.h))
-			X._player_car.place(gc.p + gu * 22.0, atan2(-gu.x, -gu.y))
+			var q_at: Vector2 = gc.p + gu * 22.0     # (coming at it down the middle of the road, as a racer does: not along the kerb
+			var rpp: PackedVector2Array = X._route["pts"]      #  it stands at, with the town's posts and bins in the way)
+			var q_mid: Vector2 = q_at
+			for kq in range(1, rpp.size()):
+				var cq: Vector2 = Geometry2D.get_closest_point_to_segment(q_at, rpp[kq - 1], rpp[kq])
+				if cq.distance_to(q_at) < q_mid.distance_to(q_at) or q_mid == q_at:
+					q_mid = cq
+			X._player_car.place(q_mid, atan2(-gu.x, -gu.y))
 			g.side["stage"] = "race"
 			X._watch_t = 0.0
 			X._watch_police(0.5)
@@ -31781,11 +32115,14 @@ func _xandro_rutas_checks() -> void:
 		var resc_ok: bool = resc_max <= (6 if bool(rd["traffic"]) else 3) and resc.reduce(func(a, b): return a + b, 0) <= (28 if bool(rd["traffic"]) else 14)      # (a pack of seven at a sharp corner, the town's cars at a red light: now and then one is put back on the road)
 		if resc_max > 2:
 			print("  ..    put back at: %s" % str(X._rivals.map(func(r): return r["resc_at"])))
+			for ri in range(X._rivals.size()):
+				for wy in X._rivals[ri].get("resc_why", []):
+					print("  ..      rival %d: %s" % [ri, wy])
 		_check(done_n == X._rivals.size() and resc_ok and missed.is_empty(),
 			"route %d «%s»: the rivals get to the end (%d of %d), through the checkpoints (each got to %s of %d; missed by most: %s), put back on the road %s times, in %.0f s of the race (%.0f s real)" % [r_i, id, done_n, X._rivals.size(), str(cp_n), cps.size(), str(missed), str(resc), secs, (Time.get_ticks_msec() - t0) / 1000.0])
 		if not jump.is_empty():
 			_check(jumped.size() >= 4, "route %d «%s»: %d of the rivals take off from the trailer" % [r_i, id, jumped.size()])
-		if not (rd["short"] as Array).is_empty():
+		if (rd["short"] as Array).any(func(s): return not (s as Dictionary).has("atajo")):      # (the town's: only with you near, _xandro_atajo_runs)
 			_check(short_n >= 2 and short_n < X._rivals.size(), "route %d «%s»: %d of the rivals take the dirt shortcut, the others keep to the road" % [r_i, id, short_n])
 		X.abort(true)
 		await _frames(4)
@@ -31798,6 +32135,120 @@ func _xandro_rutas_checks() -> void:
 		else:
 			g.stats[key] = saved[k]
 	_check(not X.running() and g.traffic.closed.is_empty() and not g.police.muted and not g.police.chasing, "all over: no race, the streets open, the police as they were")
+
+## Xandro's routes: a back-marker through each of the town's shortcuts on one (the user, 14 Dec 2026: «si el jugador no
+## va último uno de los últimos coches usase el atajo para recortar distancias, así le daríamos información visual al
+## jugador»). The rule first (not with you last, not one in the middle of the pack, not with you far, not past its gate,
+## not in a race with other players); then for each the last rival, you still a little past where it comes out and the
+## others well on: into it, every gate burst, never put back on the road, out where the route is again, the screen's
+## line; and no heat for you, no shortcut found by you.
+func _xandro_atajo_runs(rd: Dictionary, id: String, town_sh: Array) -> void:
+	var X = g.xandro
+	var pts: PackedVector2Array = rd["pts"]
+	var cum: PackedFloat32Array = rd["cum"]
+	var hws: PackedFloat32Array = rd["hw"]
+	var heat0: float = g.police.heat
+	var found0: int = (g.stats.get("atajos", []) as Array).size()
+	if X._guard != null and is_instance_valid(X._guard):
+		X._guard.place(X._start_proj + X._start_u * 6.0, X._guard.h)      # (the posted Tricornio by the line, out of sight: you stand on the route)
+	var at_s := func(s: float, lat: float, car, v: float) -> void:      # (that far round the route, square along it, that far across)
+		var q: Vector2 = X._along_p(pts, cum, s)
+		var u: Vector2 = (X._along_p(pts, cum, s + 3.0) - X._along_p(pts, cum, s - 3.0)).normalized()
+		car.place(q + Vector2(-u.y, u.x) * lat, atan2(u.x, u.y))
+		car.set_speed(u * v)
+	var set_r := func(r: Dictionary, s: float) -> void:
+		r["wp"] = clampi(cum.bsearch(s), 1, pts.size() - 1)
+		r["sh"] = null
+		r["sh_wp"] = 1
+		r["lap"] = 0
+		r["done_sh"] = {}
+		r["progress"] = s
+		r["s"] = s
+		r["stuck_t"] = 0.0
+		r["stuck_p"] = r["car"].p
+		r["prog_t"] = 0.0
+		r["prog_best"] = s
+		r["blk_s"] = -1.0
+		r["rescues"] = 0
+		r["resc_at"] = []
+		r.erase("fin_t")
+	var cp_after := func(s: float) -> int:
+		for j in range(X._cp_s.size()):
+			if float(X._cp_s[j]) > s:
+				return j
+		return X._cp_s.size() - 1
+	var rv: Dictionary = X._rivals[6]
+	# the rule, on its own
+	var s0: Dictionary = town_sh[0]
+	var s_try: float = cum[int(s0["ia"])] + 1.0
+	at_s.call(cum[int(s0["ib"])] + 12.0, 0.0, X._player_car, 0.0)
+	X._cp_i = cp_after.call(cum[int(s0["ib"])] + 12.0)
+	X._atajo_used.clear()
+	var me: float = X._player_progress()
+	for j in range(X._rivals.size()):
+		X._rivals[j]["progress"] = me + 100.0 + 10.0 * j
+	var last_no: bool = not X._atajo_goes(rv, s0, s_try)              # (all of them ahead of you: you last)
+	rv["progress"] = me - 50.0
+	var back_yes: bool = X._atajo_goes(rv, s0, s_try)                 # (it last, behind you)
+	var second_yes: bool = X._atajo_goes(X._rivals[0], s0, s_try)     # (the last but one of them)
+	var mid_no: bool = not X._atajo_goes(X._rivals[3], s0, s_try)     # (in the middle of the pack)
+	var past_no: bool = not X._atajo_goes(rv, s0, float(s0["s_in"]) - 2.0)      # (past its gate already)
+	X._coop_race = true
+	var coop_no: bool = not X._atajo_goes(rv, s0, s_try)
+	X._coop_race = false
+	at_s.call(cum[int(s0["ib"])] + 12.0 + X.ATAJO_SIGHT + 80.0, 0.0, X._player_car, 0.0)
+	var far_no: bool = not X._atajo_goes(rv, s0, s_try)               # (you too far off to see it)
+	_check(last_no and back_yes and second_yes and mid_no and past_no and coop_no and far_no,
+		"route «%s»: a rival takes a town's shortcut as one of the last two of them, you not last (%s, %s, %s; you last: %s, in the pack: %s), not past its gate (%s), not with you %.0f m off (%s), not with other players (%s)" % [id, str(back_yes), str(second_yes), str(not mid_no), str(not last_no), str(not mid_no), str(not past_no), X.ATAJO_SIGHT, str(not far_no), str(not coop_no)])
+	# each, driven
+	var rows: Array = []
+	var all_ok := true
+	for s2 in town_sh:
+		var kit = X._atajo_kit(String(s2["atajo"]))
+		kit.mend()
+		await _frames(2)
+		X._atajo_used.clear()
+		X._atajo_told = false
+		g.hud.toast("", 0.01)
+		var ia: int = int(s2["ia"])
+		var ib: int = int(s2["ib"])
+		var end_s: float = cum[cum.size() - 1]
+		var s_p: float = minf(cum[ib] + 12.0, end_s - 5.0)
+		var k_p: int = clampi(cum.bsearch(s_p), 0, hws.size() - 1)
+		at_s.call(s_p, maxf(0.0, hws[k_p] - 1.0), X._player_car, 0.0)      # (still, to one side of the road)
+		X._cp_i = cp_after.call(s_p)
+		for j in range(6):
+			var s_j: float = minf(s_p + 60.0 + 30.0 * j, end_s - 10.0)
+			at_s.call(s_j, 0.0, X._rivals[j]["car"], 12.0)
+			set_r.call(X._rivals[j], s_j)
+		var s_rv: float = maxf(2.0, cum[ia] - 30.0)
+		at_s.call(s_rv, 0.0, rv["car"], 11.0)
+		set_r.call(rv, s_rv)
+		var near_d: float = X._player_car.p.distance_to(s2["centre"])
+		g.side["stage"] = "race"
+		X._race_t = 30.0
+		var took := false
+		var off := false
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 45000 and X.running():
+			await get_tree().physics_frame
+			var on = rv["sh"]
+			if on != null and String((on as Dictionary).get("atajo", "")) == String(s2["atajo"]):
+				took = true
+			elif took and on == null:
+				off = true
+				break
+		var gates_n: int = (kit.gates as Array).size()
+		var shut: int = (kit.gates as Array).filter(func(gd): return not bool(gd["broken"])).size()
+		var said: String = g.hud.toast_label.get_parsed_text() if g.hud.toast_label is RichTextLabel else String(g.hud.toast_label.text)
+		var ok: bool = took and off and shut == 0 and int(rv.get("rescues", 0)) == 0 and X._atajo_told and said.contains(Loc.t("t_xandro_colao")) and int(rv["wp"]) > ib
+		all_ok = all_ok and ok
+		rows.append("%s (you %.0f m off it): %s, %s, %d of %d burst, put back %d %s, on at point %d of %d past %d, %.1f s" % [s2["atajo"], near_d, "in" if took else "NOT IN",
+			"out" if off else "NOT OUT", gates_n - shut, gates_n, int(rv.get("rescues", 0)), str(rv.get("resc_at", [])), int(rv["wp"]), pts.size(), ib, (Time.get_ticks_msec() - t0) / 1000.0])
+		kit.mend()
+	var found1: int = (g.stats.get("atajos", []) as Array).size()
+	_check(all_ok and is_equal_approx(g.police.heat, heat0) and found1 == found0,
+		"route «%s»: the last rival, you ahead and near, goes through each of its town's shortcuts and «%s» is on the screen: %s; your heat %.1f -> %.1f, shortcuts you found %d -> %d" % [id, Loc.t("t_xandro_colao"), "; ".join(rows), heat0, g.police.heat, found0, found1])
 
 func _xandro_checks() -> void:
 	var X = g.xandro
@@ -32340,6 +32791,18 @@ func _ropa_checks() -> void:
 			g._ask_pick(0)
 		await _frames(3)
 		var fitting: bool = g.phase == "armario" and g.shop_ropa != null and g.shop_ropa["who"] == M.n
+		if fitting:                                  # the Sunday best of the mass on sale there at its own prices, the rest at Maxi's
+			var tops_v: Array = Creator.OPTIONS[R]["values"]
+			var sale_m: Array = g.ropa_for_sale()
+			var sunday_ok := true
+			var sunday_got := []
+			for sv in [[27, 60], [28, 60], [29, 45]]:
+				var si: int = tops_v.find(sv[0])
+				sunday_got.append([sv[0], si, si in sale_m, g._shop_price(si) if si >= 0 else -1])
+				sunday_ok = sunday_ok and si >= 0 and si in sale_m and g._shop_price(si) == int(sv[1]) and Creator.skipped(R, si)
+			var plain: int = sale_m.filter(func(i): return not (int(tops_v[i]) in [27, 28, 29]))[0] if not sale_m.is_empty() else -1
+			_check(sunday_ok and plain >= 0 and g._shop_price(plain) == int(M.PRICE),
+				"Maxi sells the mass's Sunday best, which the creator passes by: americana and cloth coat 60 €, the mass dress 45 €, the rest %d € (%s)" % [int(M.PRICE), str(sunday_got)])
 		if shots:
 			await _shot("maxi_probador_tienda")
 		g._armario_input("back")
@@ -33631,6 +34094,43 @@ func _mercao_checks() -> void:
 			room_ok = false
 	_check(locked and room_ok and rooms.size() == 5 and int(rooms.get("ropa_h", 0)) + int(rooms.get("ropa_m", 0)) > 12,
 		"clothes, shoes, glasses and earrings at 17: not before Josefa's Vizum (%s); the fitting screen before each stall, the men's clothes at the gitano's and the women's at the gitana's (%s)" % [locked, str(rooms)])
+	# the mercería: the mass veil alone, at 26 (30 less the market's cut); bought once, yours, and from the wardrobe on you
+	var mv_hat: int = (Cr.OPTIONS[0]["values"] as Array).find("mantilla")
+	var mv_was: Array = g.look_sel.duplicate()
+	g.money = 30
+	g.talk_to(M.seller("merceria"))
+	await _frames(3)
+	await _skip_dialog(false)
+	var mv_asked: bool = g._ask != null and Loc.TX.has("mercao_q_merceria") and String(g.hud.dlg_text.text) == String(Loc.rich(String(Loc.t("mercao_q_merceria")) % 26))
+	if mv_asked:
+		g._ask_pick(0)
+	await _frames(3)
+	var mv_room: bool = g.phase == "armario" and g.shop_ropa != null and g._so() == 0 and g.ropa_for_sale() == [mv_hat] and String(g.shop_ropa["title"]) == "arm_shop_title_mercao_merceria" and Loc.TX.has("arm_shop_title_mercao_merceria")
+	var mv_bought := false
+	var mv_once := false
+	var mv_on := false
+	if mv_room:
+		g._armario_input("right")
+		mv_room = int(g.look_sel[0]) == mv_hat and g._shop_price(mv_hat) == 26 and not g._shop_owns(mv_hat)
+		mv_on = String(g.player.look.get("hat", "")) == "mantilla"
+		g._armario_input("accept")
+		await _frames(2)
+		mv_bought = g.money == 4 and (g.armario_owned()["0"] as Array).has(mv_hat) and g._shop_owns(mv_hat)
+		g._armario_input("accept")
+		await _frames(2)
+		mv_once = g.money == 4
+		g._armario_input("back")
+		await _frames(3)
+	var mv_out: bool = g.phase == "free" and g.shop_ropa == null and g.look_sel == mv_was
+	g.look_sel[0] = mv_hat
+	g._apply_look()
+	var mv_home: bool = String(g.player.look.get("hat", "")) == "mantilla"
+	g.look_sel = mv_was.duplicate()
+	g._apply_look()
+	(g.armario_owned()["0"] as Array).erase(mv_hat)
+	_check(mv_asked and mv_room and mv_bought and mv_once and mv_out and mv_home,
+		"the mercería's mass veil: asked %s, the fitting screen with it alone at 26 %s (on you in it %s), bought %s and not charged twice %s, out as you came %s, and yours to put on %s"
+		% [str(mv_asked), str(mv_room), str(mv_on), str(mv_bought), str(mv_once), str(mv_out), str(mv_home)])
 	g.money = kept["money"]
 	g.comida.meals = kept["meals"]
 	g.look_sel = kept["sel"]
@@ -34532,7 +35032,7 @@ func _mercao_checks() -> void:
 		for mdg in Md.GOODS:
 			var mdg_id := String(mdg["id"])
 			var mdg_st := String(mdg["stall"])
-			md_goods = md_goods and M.stalls.any(func(mds): return String(mds["kind"]) == mdg_st) and int(mdg["price"]) > 0 and int(mdg["price"]) % 2 == 0 and not M.SELL.has(mdg_st) \
+			md_goods = md_goods and M.stalls.any(func(mds): return String(mds["kind"]) == mdg_st) and int(mdg["price"]) > 0 and int(mdg["price"]) % 2 == 0 and (not M.SELL.has(mdg_st) or mdg_st == "merceria") \
 				and Loc.TX.has("inv_n_" + mdg_id) and Loc.TX.has("inv_d_" + mdg_id) and Loc.TX.has("recao_cosa_" + mdg_id) and Loc.TX.has("n_mercao_" + mdg_st)
 		g.folk.data[md_a]["t"] = 40
 		g.folk.data[md_b]["t"] = 40
@@ -34880,7 +35380,8 @@ func _mercao_checks() -> void:
 	g.set_time(12.0)
 	M.sync(true)
 	var ev_cards: Array = g._menu_page("com_eventos")["items"].filter(func(it): return it.has("card"))
-	var ev_now: bool = ev_cards.size() == E.all.size() and String(ev_cards[0]["text"]).begins_with(Loc.t("ev_mercao")) and String(ev_cards[0]["text"]).contains(Loc.t("ev_ahora")) and (ev_cards[0]["lines"] as Array).size() == 3 and String(ev_cards[0]["lines"][0]).contains("8:00") and String(ev_cards[0]["lines"][0]).contains("23:00")
+	var ev_carded: int = E.all.filter(func(e): return e.has_method("agenda")).size()      # (the events with a card: the Sunday mass has none yet)
+	var ev_now: bool = ev_cards.size() == ev_carded and String(ev_cards[0]["text"]).begins_with(Loc.t("ev_mercao")) and String(ev_cards[0]["text"]).contains(Loc.t("ev_ahora")) and (ev_cards[0]["lines"] as Array).size() == 3 and String(ev_cards[0]["lines"][0]).contains("8:00") and String(ev_cards[0]["lines"][0]).contains("23:00")
 	E._radio_day = -1
 	var r_hoy: String = E.radio_note()
 	var r_once: String = E.radio_note()
@@ -34892,7 +35393,7 @@ func _mercao_checks() -> void:
 	E._radio_day = -1
 	var r_none: String = E.radio_note()
 	var ev_off: Array = g._menu_page("com_eventos")["items"].filter(func(it): return it.has("card"))
-	var ev_later: bool = ev_off.size() == E.all.size() and String(ev_off[0]["text"]) == Loc.t("ev_mercao")
+	var ev_later: bool = ev_off.size() == ev_carded and String(ev_off[0]["text"]) == Loc.t("ev_mercao")
 	g.weekday = wd_keep
 	E._radio_day = -1
 	_check(ban_ok and ev_now and ev_later and g.AGENDA.has("com_eventos") and g.AGENDA_TABS.size() == g.AGENDA.size() and r_hoy == (Loc.t("mercao_radio_hoy") if M.clips().is_empty() else "") and (r_once == "" or not M.clips().is_empty()) and r_man == Loc.t("mercao_radio_manana") and r_none == "",
@@ -35167,6 +35668,1031 @@ func _mercao_checks() -> void:
 	g.player.sync()
 	g.phase = saved["phase"]
 	await _frames(3)
+
+## La misa del domingo (misa.gd; guion/eventos.md 6), its first delivery: the Sunday's phases (from 7 they come, at
+## 11:50 nobody is left outside, mass from 12 to 13, out by 14), Madridejos only, the door shut to visits from ten past
+## twelve to one, the three calls of the bells (once each, not rung late), the organ and the murmur at the door only
+## during mass, and the saffron under the atrium's bench: among the hidden ones always, to be seen and picked only then.
+func _misa_checks() -> void:
+	var E = g.eventos
+	var Mi = E.get_event("misa") if E != null else null
+	_check(Mi != null, "La misa del domingo is the second of the Events (eventos.gd: misa.gd)")
+	if Mi == null:
+		return
+	if not Mi.here():
+		print("  --    no parish church on this map: the Sunday mass skipped")
+		return
+	E.set_paused(false)
+	Mi.gente.on = false                                   # (its people: checked on their own, below)
+	var mi_saved := {"wd": g.weekday, "clock": g.clock, "p": g.player.p, "phase": g.phase}
+	var mi_ph := func(d: int, h: float) -> String: return Mi.phase_at(d, h)
+	_check(mi_ph.call(6, 6.9) == "" and mi_ph.call(6, 7.0) == "llegan" and mi_ph.call(6, 10.9) == "llegan" and mi_ph.call(6, 11.0) == "lleno"
+		and mi_ph.call(6, 11.8) == "lleno" and mi_ph.call(6, 11.0 + 50.0 / 60.0) == "dentro" and mi_ph.call(6, 12.5) == "dentro"
+		and mi_ph.call(6, 13.0) == "salen" and mi_ph.call(6, 13.9) == "salen" and mi_ph.call(6, 14.0) == "" and mi_ph.call(5, 12.0) == "" and mi_ph.call(0, 12.0) == "",
+		"the Sunday mass: they come from 7, the most at 11, nobody outside from 11:50, mass 12 to 13, out until 14, and no other day")
+	# the saffron under the bench
+	var mi_fi := -1
+	for i in range(g.flowers.size()):
+		if String(g.flowers[i].get("id", "")) == "misa":
+			mi_fi = i
+	var mi_hid: Array = g.hidden_saffron()
+	_check(Mi.saffron_bench >= 0.0 and mi_fi >= 0 and bool(g.flowers[mi_fi].get("hidden", false)) and int(mi_hid[1]) >= 1,
+		"the mass's saffron is among the hidden ones, under the atrium's stone bench at x %.0f (hidden ones: %d)" % [Mi.saffron_bench, int(mi_hid[1])])
+	if mi_fi >= 0:
+		var mi_gone = g.flowers[mi_fi].get("gone", false)
+		g.flowers[mi_fi]["gone"] = false
+		var mi_seen := []
+		for row in [[6, 12.5], [6, 11.5], [6, 13.2], [5, 12.5], [1, 12.5]]:
+			g.weekday = int(row[0])
+			g.set_time(float(row[1]))
+			Mi._sync()
+			mi_seen.append(Mi.saffron_shown() and g._flower_there(mi_fi))
+		g.flowers[mi_fi]["gone"] = mi_gone
+		var mi_node: Node3D = g.flowers[mi_fi]["node"]
+		var mi_top: float = mi_node.position.y + Mi.FLOAT_LIFT + Mi.FLOAT_BOB + Mi.FLOWER_TOP * Mi.SAFFRON_SIZE      # (at the top of its bob: pickups.gd)
+		var mi_low: float = mi_node.position.y + Mi.FLOAT_LIFT - Mi.FLOAT_BOB + 0.56 * Mi.SAFFRON_SIZE                 # (its petals' foot at the bottom of it)
+		_check(mi_seen == [true, false, false, false, false] and mi_top < Mi.SEAT_UNDER and mi_low > Mi.SAFFRON_FLOOR,
+			"...seen and to be picked only on Sundays during mass (%s), and floating it stays under the seat (highest %.2f m) with its petals over the floor (lowest %.2f m)" % [str(mi_seen), mi_top, mi_low])
+	# ...and picked for real: into the atrium by its gap, before the bench, on a Sunday during mass
+	var mi_xs: Array = Mi.atrium_xs()
+	var mi_picked := false
+	if mi_fi >= 0 and Mi.atrium_open():
+		var mi_found_was: Array = (g.stats.get("saffron_hidden", []) as Array).duplicate()
+		var mi_saffron_was: int = g.saffron
+		var mi_gone_was = g.flowers[mi_fi].get("gone", false)
+		var mi_found_now: Array = mi_found_was.filter(func(x): return String(x) != "misa")
+		g.stats["saffron_hidden"] = mi_found_now
+		g.flowers[mi_fi]["gone"] = false
+		(g.flowers[mi_fi]["node"] as Node3D).visible = true
+		g.weekday = 6
+		g.set_time(12.5)
+		Mi._sync()
+		g.player.p = g.world.church.spot(Mi.saffron_bench, Mi.BENCH_Z + 0.6)
+		g.player.sync()
+		g.phase = "free"
+		g.dlg = null
+		await _frames(30)
+		mi_picked = (g.stats.get("saffron_hidden", []) as Array).has("misa")
+		g.stats["saffron_hidden"] = mi_found_was
+		g.saffron = mi_saffron_was
+		g.flowers[mi_fi]["gone"] = mi_gone_was
+		(g.flowers[mi_fi]["node"] as Node3D).visible = not bool(mi_gone_was)
+		g._refresh_counts()
+		g.player.p = mi_saved["p"]
+		g.player.sync()
+	_check(Mi.atrium_open() and mi_picked, "the mass's saffron is to be got at: the atrium open opposite the south door (its points at x %s) and the flower taken standing before the bench" % str(mi_xs))
+	# the door shut to visits
+	var mi_in = g.world.get("iglesia_dentro")
+	if mi_in != null and mi_in.get("misa") != null:
+		var mi_door := []
+		for h in [11.5, 12.05, 12.5, 13.2]:
+			g.weekday = 6
+			g.set_time(h)
+			Mi._sync()
+			mi_door.append(bool(mi_in.misa))
+		g.weekday = 5
+		g.set_time(12.5)
+		Mi._sync()
+		mi_door.append(bool(mi_in.misa))
+		_check(mi_door == [false, false, true, false, false], "the church shut to visits only from ten past twelve to one on Sundays (%s)" % str(mi_door))
+		if mi_in.get("enter_key") != null:
+			var mi_words := []
+			for h in [10.5, 11.5, 12.05, 12.5, 13.2]:
+				g.weekday = 6
+				g.set_time(h)
+				Mi._sync()
+				mi_words.append([String(mi_in.enter_key), String(mi_in.closed_key)])
+			g.weekday = 5
+			g.set_time(11.5)
+			Mi._sync()
+			mi_words.append([String(mi_in.enter_key), String(mi_in.closed_key)])
+			_check(mi_words == [["", ""], ["misa_entrar", ""], ["misa_entrar", ""], ["", "misa_cerrada"], ["", ""], ["", ""]],
+				"the church's door says «Entrar a misa» from 11 to ten past twelve and «La puerta está cerrá» while shut, only on Sundays (%s)" % str(mi_words))
+	else:
+		print("  --    the church's inside has no `misa` yet (Pretil's): the door's check skipped")
+	# the bells
+	var mi_ch = g.world.church
+	var mi_tw: Array = MapData.church.get("tower", [0.0, 6.0, -6.0, 0.0])
+	g.player.p = mi_ch.spot((float(mi_tw[0]) + float(mi_tw[1])) * 0.5, (float(mi_tw[2]) + float(mi_tw[3])) * 0.5 - 12.0)
+	var mi_near: float = Mi.bells_db()
+	g.player.p = mi_ch.spot(0.0, 0.0) + Vector2(1500.0, 0.0)
+	var mi_far: float = Mi.bells_db()
+	g.player.p = mi_saved["p"]
+	_check(mi_near > mi_far + 15.0 and mi_far >= Mi.BELLS_LEAST, "the bells loud by the tower (%.0f dB) and quieter far off, but heard (%.0f dB)" % [mi_near, mi_far])
+	g.weekday = 6
+	g.set_time(10.5)
+	Mi.begin()
+	var mi_rang := []
+	for h in [11.02, 11.05, 11.52, 11.6, 11.77]:
+		g.set_time(h)
+		Mi._sync()
+		mi_rang.append(Mi._rung.size())
+	g.set_time(11.2)
+	Mi.begin()
+	var mi_late: int = Mi._rung.size()
+	Mi._calls()
+	_check(mi_rang == [1, 1, 2, 2, 3] and mi_late == 1 and Mi._rung.size() == 1,
+		"the three calls at 11, 11:30 and 11:45, each once (%s), and none rung late after a load or a jump" % str(mi_rang))
+	# the organ and the murmur at the door
+	g.player.p = mi_ch.spot(-8.0, -11.2)
+	g.set_time(12.4)
+	Mi._sync()
+	var mi_sounds: int = Mi._door_sounds.size()
+	g.set_time(13.4)
+	Mi._sync()
+	var mi_after: int = Mi._door_sounds.size()
+	_check(mi_sounds == 2 and mi_after == 0, "the organ and the murmur by the door during mass (%d), and gone after it (%d)" % [mi_sounds, mi_after])
+	if shots and mi_fi >= 0:
+		g.set_time(12.5)
+		Mi._sync()
+		var mi_fp: Vector2 = g.flowers[mi_fi]["p"]
+		var mi_fl: Node3D = g.flowers[mi_fi]["node"]
+		var mi_bx: float = Mi.saffron_bench
+		var mi_tr: Transform3D = mi_ch.global_transform
+		print("  ..    the mass's saffron: flower at y %.2f, the church's floor at y %.2f, the map's ground there %.2f (foot %.2f)" % [mi_fl.global_position.y, mi_tr.origin.y, MapData.height(mi_fp), MapData.foot(mi_fp)])
+		g.player.p = mi_ch.spot(mi_bx - 7.0, 6.0)
+		g.player.sync()
+		g.cam_fixed = [mi_tr * Vector3(mi_bx + 0.3, 0.22, 2.7), mi_tr * Vector3(mi_bx, 0.15, 1.25)]
+		await _frames(20)
+		await _shot("misa_azafran_banco")
+		g.cam_fixed = [mi_tr * Vector3(mi_bx + 3.2, 1.5, 5.5), mi_tr * Vector3(mi_bx, 0.3, 1.2)]
+		await _frames(20)
+		await _shot("misa_atrio")
+		g.cam_fixed = [mi_tr * Vector3(mi_bx + 2.6, 0.3, 1.25), mi_tr * Vector3(mi_bx, 0.2, 1.25)]
+		await _frames(20)
+		await _shot("misa_azafran_lado")
+		g.cam_fixed = null
+	# ---- its people outside (the second delivery): how many, where they wait, in by ten to twelve, out at one
+	var Ge = Mi.gente
+	var Ro = g.rondas
+	Ge.on = true
+	var ge_lv := []
+	for lv in range(5):
+		Ge.level_as = lv
+		ge_lv.append(Ge.size())
+	Ge.level_as = 4
+	var ge_want := [Ge.want(6.9), Ge.want(7.0), Ge.want(9.0), Ge.want(11.0), Ge.want(11.5)]
+	_check(ge_lv == [10, 16, 22, 25, 25] and Ge.CROWD_PHONE == 14 and ge_want[0] == 0 and ge_want[1] < ge_want[2] and ge_want[2] < ge_want[3] and ge_want[3] == 25 and ge_want[4] == 0,
+		"the mass's crowd by the graphics' level %s (14 at most on a phone), growing from seven to eleven and none waiting once they go in %s" % [str(ge_lv), str(ge_want)])
+	Ge.make_spots()
+	var ge_st = g.world.salv_atrio
+	var ge_way: Array = [[Ge.turn_e(), Ge.turn()], [Ge.turn(), Ge.mouth()], [Ge.mouth(), Ge.door()]]
+	var ge_min := {"posts": 99.0, "pots": 99.0, "way": 99.0}
+	for q: Vector2 in Ge.spots:
+		for s in ge_st.stones:
+			ge_min["posts"] = minf(ge_min["posts"], q.distance_to(s))
+		for s in ge_st.pots:
+			ge_min["pots"] = minf(ge_min["pots"], q.distance_to(s))
+		for w in ge_way:
+			ge_min["way"] = minf(ge_min["way"], Geometry2D.get_closest_point_to_segment(q, w[0], w[1]).distance_to(q))
+	var ge_l: Vector2 = Ge.local(mi_ch.spot(3.0, -5.0))
+	var ge_lz := []
+	for q: Vector2 in Ge.spots:
+		ge_lz.append(snappedf(Ge.local(q).y, 0.1))
+	print("  ..    the mass's spots: %d, in the church's frame z from %s to %s; the street's middle at z %.1f" % [Ge.spots.size(), str(ge_lz.min()) if not ge_lz.is_empty() else "-", str(ge_lz.max()) if not ge_lz.is_empty() else "-", Ge.local((ge_st._axis as PackedVector2Array)[0]).y if (ge_st._axis as PackedVector2Array).size() > 0 else 0.0])
+	_check(Ge.spots.size() >= 30 and ge_min["posts"] > 1.2 and ge_min["pots"] > 1.0 and ge_min["way"] > 1.2 and ge_l.distance_to(Vector2(3.0, -5.0)) < 0.01,
+		"%d spots to wait for the mass on El Salvador's brick, none by the posts (%.1f m), the planters (%.1f m) or on the way to the doorway (%.1f m)" % [Ge.spots.size(), ge_min["posts"], ge_min["pots"], ge_min["way"]])
+	# nine o'clock, you far off: there, and those with a name brought
+	g.weekday = 6
+	g.set_time(9.0)
+	g.phase = "free"
+	g.dlg = null
+	g.player.p = g._pavement(mi_ch.spot(0.0, 0.0) + Vector2(-420.0, -380.0))
+	g.player.sync()
+	await _frames(6)
+	Ro.home_all()
+	E.guests_home()
+	E.keepers_home()
+	Ge.reset()
+	for _k in range(3):
+		Ro._t = 0.0
+		Ro.tick(1.0)
+	E.guests_sync(true)
+	E.keepers_sync(true)
+	Ge.sync(true)
+	var ge_b: Array = Mi.bounds()
+	var ge_at := func(id: String) -> bool: return g.named.has(id) and (g.named[id].p as Vector2).distance_to(ge_b[0]) <= float(ge_b[1]) + 8.0
+	var ge_there: Array = Ge.ATTEND.filter(func(id): return ge_at.call(id))
+	var ge_on_spot: bool = Ge.crowd.all(func(e): return Ge.spots.any(func(q): return (q as Vector2).distance_to(e["n"].p) < 0.6))
+	var ge_calls: bool = E.calls("paca") and E.calls("maruja") and not E.calls("pochi") and not E.calls("foski") and not E.calls("alcalde") and not E.calls("koke") and not E.calls("anselmo")
+	var ge_priest: bool = g.named.has("anselmo") and (g.named["anselmo"].p as Vector2).distance_to(Ge.portal()) < 1.0
+	var ge_crowd9: int = Ge.crowd.size()
+	var ge_said := []
+	if ge_priest:
+		g.player.p = Ge.portal().lerp(Ge.door(), 0.45)
+		g.player.sync()
+		g.talk_to(g.named["anselmo"])
+		await _frames(3)
+		ge_said.append(Ro.wanted(g.named["anselmo"]) or (g.dlg != null and (Loc.t("anselmo_misa_antes") as Array).any(func(d): return String((d as Array)[0]) == String(g.dlg["lines"][0]))))
+		await _skip_dialog(false)
+	_check(ge_crowd9 == Ge.want(9.0) and ge_on_spot and ge_calls and ge_there.size() >= 2 and ge_priest and ge_said == [true],
+		"at nine %d of the mass's crowd waiting on the brick, each at a spot; it calls only those who go (not El Pochi, Foski, the mayor or Koke), %s there; Don Anselmo at the doorway, with his word before it %s" % [ge_crowd9, str(ge_there), str(ge_said)])
+	# twenty to twelve, you on the brick watching: off down the passage to the doorway
+	var ge_me: Vector2 = Ge.spots[0] if not Ge.spots.is_empty() else mi_ch.spot(5.0, -36.0)
+	for q: Vector2 in Ge.spots:
+		if q.distance_to(Ge.mouth()) > ge_me.distance_to(Ge.mouth()):
+			ge_me = q
+	g.player.p = ge_me
+	g.player.sync()
+	g.set_time(11.0 + 40.0 / 60.0)
+	Ge.sync()
+	var ge_going: Array = Ge.crowd.filter(func(e): return String(e["state"]) == "in")
+	var ge_paths: bool = ge_going.all(func(e): return not (e["path"] as Array).is_empty() and ((e["path"] as Array).back() as Vector2) == Ge.door())
+	var ge_named_going: Array = Ge.held.keys()
+	var ge_p0 := {}
+	for e in ge_going:
+		ge_p0[e["n"]] = e["n"].p
+	await _frames(150)
+	var ge_moved: int = ge_p0.keys().filter(func(n): return is_instance_valid(n) and (n.p as Vector2).distance_to(ge_p0[n]) > 0.5).size()
+	# ten to twelve and after: nobody outside, seen or not
+	g.set_time(11.0 + 50.5 / 60.0)
+	Ge.sync()
+	var ge_out_50: int = Ge.outside()
+	g.set_time(11.0 + 53.0 / 60.0)
+	Ge.sync()
+	var ge_out: int = Ge.outside()
+	var ge_in: Array = Ge.held.keys().filter(func(id): return String(Ge.held[id]["stage"]) == "inside" and mi_in != null and (g.named[id].p as Vector2).distance_to(mi_in.INSIDE) < 60.0)
+	_check(ge_going.size() >= 1 and ge_paths and ge_moved >= 1 and ge_out == 0 and ge_in.size() >= ge_named_going.size() and ge_in.size() >= 1 and Ge._priest == "inside",
+		"at twenty to twelve, you on the brick, %d of them off to the doorway by the passage (%d seen moving), and %s; at ten to twelve %d outside, at 11:53 nobody (%d), those with a name inside %s, Don Anselmo too" % [ge_going.size(), ge_moved, str(ge_named_going), ge_out_50, ge_out, str(ge_in)])
+	# one o'clock: out of the doorway one after another, and off; Don Anselmo first, by the doorway until two
+	g.set_time(13.0 + 1.0 / 60.0)
+	Ge._last_out = -999.0
+	Ge.sync()
+	var ge_first: bool = Ge.crowd.size() == 1 and (Ge.crowd[0]["n"].p as Vector2).distance_to(Ge.door()) < 0.3
+	var ge_pout: bool = Ge._priest == "out" and E.calls("anselmo") and String((Ro._at.get("anselmo", {}) as Dictionary).get("kind", "")) == "evento"
+	for _k in range(10):
+		Ge._last_out = -999.0
+		Ge.sync()
+	var ge_out13: int = Ge.crowd.size()
+	g.set_time(13.0 + 13.0 / 60.0)
+	Ge.sync(true)
+	Ge.sync()
+	var ge_back: Array = ge_in.filter(func(id): return not Ge.held.has(id) and not (mi_in != null and (g.named[id].p as Vector2).distance_to(mi_in.INSIDE) < 60.0))
+	var ge_said2 := []
+	if g.named.has("anselmo"):
+		var ge_an = g.named["anselmo"]
+		ge_an.p = Ge.portal()
+		ge_an.sync()
+		g.player.p = Ge.portal().lerp(Ge.door(), 0.45)
+		g.player.sync()
+		Ge._talks.clear()
+		g.talk_to(ge_an)
+		await _frames(3)
+		ge_said2.append(Ro.wanted(ge_an) or (g.dlg != null and (Loc.t("anselmo_misa_despues") as Array).any(func(d): return String((d as Array)[0]) == String(g.dlg["lines"][0]))))
+		await _skip_dialog(false)
+	_check(ge_first and ge_pout and ge_out13 >= 5 and ge_back.size() == ge_in.size() and ge_said2 == [true],
+		"at one they come out of the doorway one after another (%d), those with a name handed back %s, Don Anselmo out first and kept by the doorway, with his word after it %s" % [ge_out13, str(ge_back), str(ge_said2)])
+	if shots:
+		g.set_time(13.0 + 3.0 / 60.0)
+		g.player.p = mi_ch.spot(-9.0, -6.0)
+		g.player.sync()
+		g.cam_fixed = [MapData.at(mi_ch.spot(-13.0, -4.0), 2.4), MapData.at(Ge.door(), 1.0)]
+		await _frames(40)
+		await _shot("misa_salen")
+	# a game loaded at half past twelve: nobody outside; loaded at twenty past one: some still about
+	g.player.p = g._pavement(mi_ch.spot(0.0, 0.0) + Vector2(-420.0, -380.0))
+	g.player.sync()
+	await _frames(4)
+	g.set_time(12.5)
+	Ge.reset()
+	var ge_load: int = Ge.outside()
+	g.set_time(13.0 + 20.0 / 60.0)
+	Ge.reset()
+	var ge_late: int = Ge.crowd.size()
+	g.set_time(14.0 + 5.0 / 60.0)
+	Mi._sync()
+	var ge_gone: bool = Ge.crowd.is_empty() and Ge.held.is_empty() and Ge._priest == "" and not Ro._at.has("anselmo") and not E.calls("paca")
+	_check(ge_load == 0 and ge_late >= 1 and ge_gone,
+		"a game loaded during mass has nobody outside (%d); loaded at twenty past one, %d still about; at two everybody gone home" % [ge_load, ge_late])
+	# watched as it happens, the game four times as fast: in down the passage and out again, nobody jumping
+	g.player.p = g._pavement(mi_ch.spot(0.0, 0.0) + Vector2(-420.0, -380.0))
+	g.player.sync()
+	await _frames(4)
+	g.set_time(11.1)
+	Ge.reset()
+	var ge_n0: int = Ge.crowd.size()
+	g.player.p = ge_me
+	g.player.sync()
+	g.set_time(11.0 + 18.0 / 60.0)
+	Ge.tally = {"door": 0, "clock": 0, "clock_seen": 0}
+	var ge_jumps := [0, 0]
+	var ge_last := {}
+	var ge_fr := 0
+	# the way in from where the pottering takes them: east of the sacristy, by the first bays, and from the square (nothing in it)
+	var pb_shut: Array = []
+	for pb_from: Vector2 in [Vector2(13.2, -31.3), Vector2(13.1, -29.0), Vector2(13.0, -33.2), Vector2(14.3, -31.0), Vector2(16.9, -30.5), Vector2(11.2, -34.6), Vector2(4.6, -31.0)]:
+		var pb_at: Vector2 = mi_ch.spot(pb_from.x, pb_from.y)
+		var pb_way: Array = Ge.path_in(pb_at, 1)
+		for pb_k in range(pb_way.size() - 3):                  # (as far as the square before the posts)
+			var pb_to: Vector2 = pb_way[pb_k]
+			var pb_n: int = maxi(1, int(ceil(pb_at.distance_to(pb_to) / 0.3)))
+			for pb_i in range(1, pb_n + 1):
+				var pb_q: Vector2 = pb_at.lerp(pb_to, float(pb_i) / float(pb_n))
+				if not Ge._open(pb_q) and pb_shut.size() < 6:
+					pb_shut.append([str(pb_from), str(Ge.local(pb_q)), Ge._what(pb_q, 0.4)])
+			pb_at = pb_to
+	_check(pb_shut.is_empty(), "the way in from east of the sacristy and from the square goes through nothing built: %s" % str(pb_shut))
+	Engine.time_scale = 4.0
+	while g.clock < 11.0 + 53.0 / 60.0 and ge_fr < 9000:
+		await get_tree().process_frame
+		ge_fr += 1
+		var ge_far: float = maxf(0.8, get_process_delta_time() * 2.5)     # (a slow frame at four times the speed is a long step, not a jump)
+		for e in Ge.crowd:
+			var en = e["n"]
+			if is_instance_valid(en) and String(e["state"]) == "in":
+				var ek: int = en.get_instance_id()
+				if ge_last.has(ek) and (en.p as Vector2).distance_to(ge_last[ek]) > ge_far:
+					ge_jumps[0] += 1
+					print("  ..    a jump on the way in: %.1f m, from %s to %s (the church's frame), going to %s, %d steps left, the door at %s; in the way: %s | %s; its spot %s" % [(en.p as Vector2).distance_to(ge_last[ek]), str(Ge.local(ge_last[ek])), str(Ge.local(en.p)), str(Ge.local(en.home)), (e["path"] as Array).size(), str(Ge.local(Ge.door())), Ge._what(ge_last[ek], 0.5), Ge._what(en.p, 0.5), str(Ge.local(e["spot"]))])
+				ge_last[ek] = en.p
+		for id in Ge.held.keys():
+			if String(Ge.held[id]["stage"]) == "in" and g.named.has(id):
+				var nk: String = "n_" + String(id)
+				if ge_last.has(nk) and (g.named[id].p as Vector2).distance_to(ge_last[nk]) > ge_far:
+					ge_jumps[0] += 1
+					print("  ..    a jump on the way in: %s, from %s to %s (the church's frame)" % [id, str(Ge.local(ge_last[nk])), str(Ge.local(g.named[id].p))])
+				ge_last[nk] = g.named[id].p
+	var ge_fr_in: int = ge_fr
+	g.set_time(13.0)
+	g.player.p = mi_ch.spot(-9.0, -6.0)
+	g.player.sync()
+	ge_last.clear()
+	ge_fr = 0
+	var ge_most := 0
+	while g.clock < 13.0 + 40.0 / 60.0 and ge_fr < 9000:
+		await get_tree().process_frame
+		ge_fr += 1
+		var ge_far: float = maxf(0.8, get_process_delta_time() * 2.5)     # (a slow frame at four times the speed is a long step, not a jump)
+		ge_most = maxi(ge_most, Ge.crowd.size())
+		for e in Ge.crowd:
+			var en = e["n"]
+			if is_instance_valid(en) and String(e["state"]) in ["out", "linger", "leave"]:
+				var ek: int = en.get_instance_id()
+				if ge_last.has(ek) and (en.p as Vector2).distance_to(ge_last[ek]) > ge_far:
+					ge_jumps[1] += 1
+					print("  ..    a jump on the way out: %s, %.1f m, from %s to %s (the church's frame), going to %s" % [String(e["state"]), (en.p as Vector2).distance_to(ge_last[ek]), str(Ge.local(ge_last[ek])), str(Ge.local(en.p)), str(Ge.local(en.home))])
+				ge_last[ek] = en.p
+		for id in Ge.held.keys():
+			if String(Ge.held[id]["stage"]) == "out" and g.named.has(id):
+				var nk: String = "n_" + String(id)
+				if ge_last.has(nk) and (g.named[id].p as Vector2).distance_to(ge_last[nk]) > ge_far:
+					ge_jumps[1] += 1
+				ge_last[nk] = g.named[id].p
+	Engine.time_scale = 1.0
+	if not Ge.settled.is_empty():
+		print("  ..    out of mass, stopped short of their spot: %s" % str(Ge.settled))
+	var ge_left13: int = Ge.crowd.size()
+	_check(ge_jumps == [0, 0] and ge_n0 >= 1 and Ge.tally["door"] * 10 >= ge_n0 * 7 and ge_most >= 5,
+		"watched as it happens: of %d waiting, %d walked in at the doorway, %d went by the clock (%d of them in sight), nobody jumping on the way in or out %s; out at one, %d about at most, %d still about at twenty to two (%d and %d frames)" % [ge_n0, Ge.tally["door"], Ge.tally["clock"], Ge.tally["clock_seen"], str(ge_jumps), ge_most, ge_left13, ge_fr_in, ge_fr])
+	# out of mass to the spot where one kept hopping 1.1 m (one run in five, 14 Dec): there or short of it, and no jump
+	g.set_time(13.25)
+	Ge.settled.clear()
+	var st_to: Vector2 = mi_ch.spot(-8.46, -35.25)
+	var st_ok := false
+	var st_jump := 0
+	var st_d := -1.0
+	var st_fr := 0
+	if st_to != Vector2.INF:
+		var st_n = Ge._person(Ge.door())
+		var st_path: Array = Ge.path_out(st_to)
+		var st_e := {"n": st_n, "state": "out", "spot": st_to, "path": st_path}
+		Ge.crowd.append(st_e)
+		Ge._walk(st_n, st_path)
+		var st_last: Vector2 = st_n.p
+		Engine.time_scale = 4.0
+		while is_instance_valid(st_n) and String(st_e["state"]) == "out" and st_fr < 2500:
+			await get_tree().process_frame
+			st_fr += 1
+			if not is_instance_valid(st_n):
+				break
+			if (st_n.p as Vector2).distance_to(st_last) > maxf(0.8, get_process_delta_time() * 2.5):
+				st_jump += 1
+			st_last = st_n.p
+		Engine.time_scale = 1.0
+		st_ok = is_instance_valid(st_n) and String(st_e["state"]) == "linger"
+		if is_instance_valid(st_n):
+			st_d = (st_n.p as Vector2).distance_to(st_to)
+			Ge._drop(st_n)
+		Ge.crowd.erase(st_e)
+	_check(st_ok and st_jump == 0 and st_d >= 0.0 and Ge.settled.size() <= 1,
+		"out of mass to the spot of the hops: stops %.2f m from it and stays (%s), %d jumps, in %d frames; stopped short: %s (a spot of the list %s)" % [st_d, str(st_ok), st_jump, st_fr, str(Ge.settled), str(Ge.spots.any(func(q): return (q as Vector2).distance_to(st_to) < 0.3))])
+	await _frames(3)
+	# ...and out to each of the waiting spots, one after another: no jump, everybody stood in the end, few short of theirs
+	Ge.clear(true)
+	g.set_time(13.25)
+	await _frames(3)
+	Ge.settled.clear()
+	var sp_all: Array = Ge.spots.duplicate()
+	var sp_step: int = maxi(1, ceili(float(sp_all.size()) / 40.0))
+	var sp_es: Array = []
+	var sp_last := {}
+	var sp_jumps := 0
+	var sp_top := 0.0
+	var sp_fr := 0
+	var sp_still := 0
+	Engine.time_scale = 4.0
+	for sp_round in range(sp_step):
+		Ge.clear(true)
+		g.set_time(13.25)
+		var sp_from: int = sp_es.size()
+		var sp_next: int = sp_round
+		var sp_t := 99.0
+		while sp_fr < 6000 * (sp_round + 1) and g.clock < 13.9:
+			await get_tree().process_frame
+			sp_fr += 1
+			sp_t += get_process_delta_time()
+			if sp_next < sp_all.size() and sp_t >= 0.9:
+				sp_t = 0.0
+				var sp_n = Ge._person(Ge.door())
+				var sp_path: Array = Ge.path_out(sp_all[sp_next])
+				var sp_e := {"n": sp_n, "state": "out", "spot": sp_all[sp_next], "path": sp_path}
+				Ge.crowd.append(sp_e)
+				Ge._walk(sp_n, sp_path)
+				sp_es.append(sp_e)
+				sp_next += sp_step
+			var sp_far: float = maxf(0.8, get_process_delta_time() * 2.5)
+			var sp_out := 0
+			for sp_e in sp_es:
+				var sp_n = sp_e["n"]
+				if not is_instance_valid(sp_n) or String(sp_e["state"]) != "out":
+					continue
+				sp_out += 1
+				var sp_k: int = sp_n.get_instance_id()
+				if sp_last.has(sp_k) and get_process_delta_time() > 0.0 and ((sp_n.p as Vector2).distance_to(Ge.mouth(0)) < Ge.POSTS or (sp_n.p as Vector2).distance_to(Ge.mouth(1)) < Ge.POSTS):
+					sp_top = maxf(sp_top, (sp_n.p as Vector2).distance_to(sp_last[sp_k]) / get_process_delta_time())
+				if sp_last.has(sp_k) and (sp_n.p as Vector2).distance_to(sp_last[sp_k]) > sp_far:
+					sp_jumps += 1
+					print("  ..    a jump on the way to a spot: %.1f m, from %s to %s, going to %s (the church's frame); nearest: %s; the way left: %s; posts %s, mouths %s %s" % [(sp_n.p as Vector2).distance_to(sp_last[sp_k]), str(Ge.local(sp_last[sp_k])), str(Ge.local(sp_n.p)), str(Ge.local(sp_e["spot"])), Ge._in_the_way(sp_last[sp_k], sp_n), str((sp_e["path"] as Array).slice(0, 4).map(func(q): return Ge.local(q))), str((g.world.salv_atrio.stones as Array).map(func(q): return Ge.local(q))), str(Ge.local(Ge.mouth(0))), str(Ge.local(Ge.mouth(1)))])
+				sp_last[sp_k] = sp_n.p
+			if sp_next >= sp_all.size() and sp_out == 0:
+				break
+		sp_still += sp_es.slice(sp_from).filter(func(e): return is_instance_valid(e["n"]) and String(e["state"]) == "out").size()
+	Engine.time_scale = 1.0
+	_check(sp_es.size() >= 10 and sp_jumps == 0 and sp_still == 0 and sp_top < 2.0 * Ge.WALK and Ge.settled.size() * 5 <= sp_es.size() and Ge._open(Ge.apron(0)) and Ge._open(Ge.apron(1)) and Ge._open(Ge.apron(0, -1.0)) and Ge._open(Ge.apron(1, -1.0)),
+		"out of mass to %d of the %d waiting spots, one after another: %d jumps, %d still walking in the end (%d frames, %.2f h), %d stopped short of theirs: %s; the top pace by the posts %.1f m/s"
+		% [sp_es.size(), sp_all.size(), sp_jumps, sp_still, sp_fr, g.clock, Ge.settled.size(), str(Ge.settled), sp_top])
+	Ge.clear(true)
+	await _frames(3)
+	# out while you are far off: each at a spot of their own, nobody stacked at the door
+	g.player.p = g._pavement(mi_ch.spot(0.0, 0.0) + Vector2(-420.0, -380.0))
+	g.player.sync()
+	await _frames(4)
+	g.set_time(12.9)
+	Ge.reset()
+	g.set_time(13.0 + 1.0 / 60.0)
+	for _k in range(30):
+		Ge._last_out = -999.0
+		Ge.sync()
+	var ge_gap := 99.0
+	var ge_by_door := 0
+	for i in range(Ge.crowd.size()):
+		var pi_: Vector2 = Ge.crowd[i]["n"].p
+		if pi_.distance_to(Ge.door()) < 1.0:
+			ge_by_door += 1
+		for j in range(i + 1, Ge.crowd.size()):
+			ge_gap = minf(ge_gap, pi_.distance_to(Ge.crowd[j]["n"].p))
+	_check(Ge.crowd.size() >= 5 and ge_by_door == 0 and ge_gap > 0.5,
+		"out while you are far off: %d of them each at a spot of their own (%.1f m apart at least), none stacked at the door" % [Ge.crowd.size(), ge_gap])
+	if shots:
+		for row in [[10.5, "misa_esperan"], [11.5, "misa_entran"]]:
+			g.set_time(float(row[0]))
+			g.player.p = g._pavement(mi_ch.spot(0.0, 0.0) + Vector2(-420.0, -380.0))
+			g.player.sync()
+			await _frames(4)
+			Ge.reset()
+			if float(row[0]) > 11.4:
+				g.set_time(11.25)
+				Ge.reset()
+				g.set_time(float(row[0]))
+			g.player.p = mi_ch.spot(9.0, -40.0)
+			g.player.sync()
+			g.cam_fixed = [MapData.at(mi_ch.spot(10.0, -43.0), 3.2), MapData.at(mi_ch.spot(-3.0, -27.0), 0.8)]
+			await _frames(240 if float(row[0]) > 11.4 else 30)
+			await _shot(String(row[1]))
+		g.cam_fixed = null
+	# ---- the mass inside (the third delivery): in at the hour, sat, the sermon, the basket, out at one
+	var Es = Mi.escena
+	_check(Es != null and mi_in != null, "the mass inside is misa_escena.gd, in Pretil's church (%s)" % str(mi_in != null))
+	if Es != null and mi_in != null:
+		var es_keep := {}
+		for k in ["misa_dia", "cestillo", "misa_sermon", "recao_ultimo", "recao_dia", "recao_hecho", "pc_owed"]:
+			es_keep[k] = g.stats.get(k)
+		var es_money0: int = int(g.money)
+		var es_pc0: int = int(g.pc)
+		var es_pcs0: int = int(g.pc) + int(g.stats.get("pc_owed", 0))
+		for k in ["misa_dia", "cestillo", "recao_ultimo"]:
+			g.stats.erase(k)
+		g.stats["misa_sermon"] = 0
+		Ge.on = true
+		Ge.level_as = 4
+		g.phase = "free"
+		var es_side = g.side
+		g.side = null
+		g.weekday = Mi.DAY
+		# the errand's line: done this week, owed, or none of his
+		g.stats["recao_ultimo"] = "anselmo"
+		g.stats["recao_dia"] = int(g.day_n) - 5
+		g.stats["recao_hecho"] = int(g.day_n) - 4
+		var es_rk: Array = [Es.recao_key()]
+		g.stats["recao_hecho"] = int(g.day_n) - 12
+		es_rk.append(Es.recao_key())
+		g.stats["recao_dia"] = int(g.day_n) - 9
+		es_rk.append(Es.recao_key())
+		g.stats["recao_ultimo"] = "paca"
+		g.stats["recao_dia"] = int(g.day_n) - 1
+		es_rk.append(Es.recao_key())
+		g.stats.erase("recao_ultimo")
+		_check(es_rk == ["anselmo_sermon_recao_ok", "anselmo_sermon_recao_mal", "", ""],
+			"the sermon owns up to his errand: done this week, owed this week, nothing a week on or for somebody else's (%s)" % str(es_rk))
+		# the door's words: «Entrar a misa» only when the scene can run (not with the Tricornios after you)
+		g.set_time(11.5)
+		g.player.p = mi_ch.spot(9.0, -40.0)
+		g.player.sync()
+		Ge.reset()
+		await _frames(30)
+		var es_key0: String = String(mi_in.enter_key)
+		var es_heat: float = float(g.police.heat)
+		g.police.heat = 1.0
+		Mi._door_sync()
+		var es_key1: String = String(mi_in.enter_key)
+		g.police.reset()
+		Mi._door_sync()
+		_check(es_key0 == "misa_entrar" and es_key1 == "" and String(mi_in.enter_key) == "misa_entrar",
+			"the door says «Entrar a misa» only when the mass inside can run: %s, with the Tricornios after you %s" % [es_key0, es_key1])
+		# the west portal open while they go in and come out, shut between and after
+		var es_portal: Array = []
+		for h in [10.9, 11.5, 12.5, 13.1, 13.5]:
+			g.set_time(h)
+			Mi._door_sync()
+			es_portal.append(bool(mi_ch.get("door_open")))
+		g.set_time(11.5)
+		Mi._door_sync()
+		_check(es_portal == [false, true, false, true, false], "the west portal open from eleven to ten past twelve and from one to twelve past (%s)" % str(es_portal))
+		# on time with 20 euros
+		g.money = 20
+		g._refresh_counts()
+		var es1: Dictionary = await _misa_escena_go(mi_in, Es, {"anselmo_sermon_0": ["misa_sermon", "misa_ambon", "misa_altar"], "misa_cestillo_5": ["misa_cestillo"]})
+		_check(bool(es1["started"]) and absf(float(es1["clock"]) - 13.0) < 0.01 and bool(es1["hold"]) and bool(es1["sat"]) and bool(es1["hold_in"]) and bool(es1["shut"])
+			and int(es1["crowd"]) == 0 and int(es1["seated"]) == Ge.size() + 1 + int(es1["named"]) and bool(es1["hidden"]) and bool(es1["pinned"]) and bool(es1["vieja"]) and not String(es1["text"]).contains("{") and String(es1["text"]) != "" and float(es1["gap"]) >= 1.05 and float(es1["gap"]) + 0.05 >= float(es1["wide"]),
+			"in at half past eleven: one o'clock held (%.2f, %s), you sat (%s), kept in (%s), the door shut (%s), nobody left on the brick (%d), %d sat (the mass's %d, the one beside you, %d with a name hidden %s), Don Anselmo up at the ambo (%s)"
+			% [float(es1["clock"]), str(es1["hold"]), str(es1["sat"]), str(es1["hold_in"]), str(es1["shut"]), int(es1["crowd"]), int(es1["seated"]), Ge.size(), int(es1["named"]), str(es1["hidden"]), str(es1["pinned"])]
+			+ "; the old woman away (%s), the basket's word as said: %s; nobody sat nearer another than %.2f m, one sat %.2f m wide (the widest %.2f)" % [str(es1["vieja"]), String(es1["text"]), float(es1["gap"]), float(es1["wide"]), float(es1["widest"])])
+		print("  ..    the mass inside: %d lines, %d draw calls in the sermon's picture, everybody sat in %.1f ms; those with a name sat: %s" % [int(es1["lines"]), int(es1["draws"]), Es.build_ms, str(es1["who"])])
+		var es_said1: Array = es1["said"]
+		_check(es_said1 == ["anselmo_sermon_0", "anselmo_sermon_fin", "misa_cestillo_5"] and int(g.money) == 15 and int(g.pc) + int(g.stats.get("pc_owed", 0)) == es_pcs0 + 2 and Es.paid == 5
+			and int(g.stats.get("misa_sermon", 0)) == 1 and int(g.stats.get("misa_dia", -1)) == int(g.day_n),
+			"the first sermon, the end, the basket: 5 € in (%d €, was 20), +2 P.C. (%d), the next sermon the second (%s): %s" % [int(g.money), int(g.pc) + int(g.stats.get("pc_owed", 0)) - es_pcs0, str(g.stats.get("misa_sermon")), str(es_said1)])
+		var es_back1: bool = Es._holder == null and Es._named.is_empty() and not g.clock_hold and not bool(mi_in.hold_in) and not g.cine_lock and (g.sitting as Dictionary).is_empty() and g.player.vis.visible
+		var es_seen: bool = Ge.held.keys().all(func(id): return g.named[id].vis.visible and String(g.named[id].state) != "kebab")
+		var es_door_d: float = (g.player.p as Vector2).distance_to(Ge.door())
+		var es_out_n := 0
+		for _w in range(60):
+			await _frames(5)
+			es_out_n = maxi(es_out_n, Ge.crowd.size())
+		_check(not g.indoors and es_back1 and es_seen and absf(float(g.clock) - 13.0) < 0.1 and es_out_n >= 3 and Ge._priest == "out",
+			"out at one by the doorway (%.1f m from it), everything back (%s, those with a name seen again %s), the clock going (%.2f), the crowd coming out after you (%d), Don Anselmo out (%s)"
+			% [es_door_d, str(es_back1), str(es_seen), float(g.clock), es_out_n, Ge._priest])
+		_check(not Es.can() and String(mi_in.enter_key) == "", "once a Sunday: not again the same day (%s)" % String(mi_in.enter_key))
+		# late, with 3 euros: the back pew, the old woman's word, 3 euros in, the P.C. not twice in a Sunday
+		g.stats.erase("misa_dia")
+		g.money = 3
+		g._refresh_counts()
+		var es_pc1: int = int(g.pc) + int(g.stats.get("pc_owed", 0))
+		g.set_time(12.05)
+		g.player.p = mi_ch.spot(9.0, -40.0)
+		g.player.sync()
+		Ge.reset()
+		await _frames(20)
+		g.escenas.speed = 4.0
+		var es2: Dictionary = await _misa_escena_go(mi_in, Es, {})
+		var es_last: int = mi_in.pews.map(func(p): return int(p["row"])).max()
+		var es_said2: Array = es2["said"]
+		_check(bool(es2["started"]) and int(es2["row"]) == es_last and es_said2.size() >= 4 and es_said2[0] == "misa_tarde" and es_said2[1] == "anselmo_sermon_1"
+			and es_said2.back() == "misa_cestillo_poco" and int(g.money) == 0 and int(g.pc) + int(g.stats.get("pc_owed", 0)) == es_pc1 and Es.paid == 3,
+			"in at five past twelve: the last pew (row %d of %d), «A estas horas» first, the second sermon, 3 € in (%d € left), no P.C. twice in a Sunday (%d): %s"
+			% [int(es2["row"]), es_last, int(g.money), int(g.pc) + int(g.stats.get("pc_owed", 0)) - es_pc1, str(es_said2)] + " (started %s, paid %d)" % [str(es2["started"]), Es.paid])
+		# with nothing on you: «¿Ná?»
+		g.stats.erase("misa_dia")
+		g.set_time(11.3)
+		g.player.p = mi_ch.spot(9.0, -40.0)
+		g.player.sync()
+		Ge.reset()
+		await _frames(20)
+		var es3: Dictionary = await _misa_escena_go(mi_in, Es, {})
+		var es_said3: Array = es3["said"]
+		_check(bool(es3["started"]) and es_said3.back() == "misa_cestillo_nada" and Es.paid == 0 and int(g.money) == 0,
+			"with nothing on you, nothing in the basket and «¿Ná? ¿No echas ná?» (%s)" % str(es_said3))
+		# cut short by a load in the middle of the sermon: everything back at once
+		g.stats.erase("misa_dia")
+		g.set_time(11.4)
+		g.player.p = mi_ch.spot(9.0, -40.0)
+		g.player.sync()
+		Ge.reset()
+		await _frames(20)
+		g._use_door(true, mi_in)
+		var es_mid := false
+		for _w in range(400):
+			await _frames(2)
+			if Es.on and Es.stage == "sermon":
+				es_mid = true
+				break
+		var es_hid: Array = Es._named.map(func(e): return e[0])
+		Mi.begin()
+		await _frames(4)
+		_check(es_mid and not Es.on and not g.clock_hold and not bool(mi_in.hold_in) and not g.cine_lock and not g.escenas.on and (g.sitting as Dictionary).is_empty()
+			and g.hud.fade.modulate.a < 0.01 and Es._holder == null and es_hid.all(func(n): return not is_instance_valid(n) or (n.vis.visible and String(n.state) != "kebab")),
+			"a load in the middle of the sermon undoes it all: the clock going (%s), not kept in (%s), hands free (%s), up (%s), no black (%.2f), the sat ones gone, those with a name back"
+			% [str(not g.clock_hold), str(not bool(mi_in.hold_in)), str(not g.cine_lock), str((g.sitting as Dictionary).is_empty()), g.hud.fade.modulate.a])
+		if g.indoors:
+			g._use_door(false, mi_in)
+		# in while the Tricornios are after you: the church as ever, and nothing once they let you be inside
+		g.stats.erase("misa_dia")
+		g.set_time(11.45)
+		g.player.p = mi_ch.spot(9.0, -40.0)
+		g.player.sync()
+		Ge.reset()
+		await _frames(20)
+		g.police.heat = 1.0
+		Mi._door_sync()
+		await _frames(3)
+		g._use_door(true, mi_in)
+		await _frames(10)
+		g.police.reset()
+		Mi._door_sync()
+		await _frames(90)
+		var es_wanted: bool = not Es.on and not g.clock_hold and float(g.clock) < 12.0
+		g._use_door(false, mi_in)
+		await _frames(10)
+		# a game loaded inside at the hour: no scene either
+		g._use_door(true, mi_in)
+		Mi.begin()
+		await _frames(90)
+		var es_loaded: bool = not Es.on and not g.clock_hold and float(g.clock) < 12.0
+		_check(es_wanted and es_loaded, "the mass inside only on the way in through a door that offered it: not after going in wanted (%s), not on a game loaded inside (%s)" % [str(es_wanted), str(es_loaded)])
+		if g.indoors:
+			g._use_door(false, mi_in)
+		g.escenas.speed = 1.0
+		g.side = es_side
+		for k in es_keep:
+			if es_keep[k] == null:
+				g.stats.erase(k)
+			else:
+				g.stats[k] = es_keep[k]
+		g.money = es_money0
+		g.pc = es_pc0
+		g._refresh_counts()
+	# ---- the cars (the fourth delivery): in the church's bays from half past ten to two, frozen, none of the game's
+	var Co = Mi.coches
+	_check(Co != null and mi_ch.get("bay_spots") is Array, "the mass's cars are misa_coches.gd, in Pretil's bays (%s)" % str(mi_ch.get("bay_spots") is Array))
+	if Co != null and mi_ch.get("bay_spots") is Array:
+		var co_bays: Array = Co.bays()
+		g.weekday = Mi.DAY
+		g.set_time(10.0)
+		g.player.p = g._pavement(mi_ch.spot(0.0, 0.0) + Vector2(-420.0, -380.0))
+		g.player.sync()
+		Mi.begin()
+		await _frames(10)
+		var co_before: int = Co.cars.size()
+		g.set_time(11.0)
+		Co.reset()
+		Co.tick(0.0)
+		var co_one: int = Co.cars.size()
+		await _frames(40)
+		var co_n: int = Co.cars.size()
+		var co_want: int = mini(Co.want(), co_bays.size())
+		var co_ok := true
+		var co_lit := 0
+		for e in Co.cars:
+			var c = e["car"]
+			if not c.freeze or c.is_physics_processing() or g.cars.has(c) or Co._p(c).distance_to(e["bay"][0]) > 0.6:
+				co_ok = false
+			for l in c.find_children("*", "Light3D", true, false):
+				if (l as Light3D).visible and (l as Light3D).light_energy > 0.0:
+					co_lit += 1
+		var co_kinds: Array = Co.cars.map(func(e): return String(e["car"].kind))
+		_check(co_before == 0 and co_one == 1 and co_n == co_want and co_n >= 1 and co_ok and co_lit == 0 and not co_kinds.has("tractor"),
+			"the cars in the church's bays: none at ten (%d), one a frame (%d after one), %d of %d by eleven (level's %d, %d bays clear of the lanes of %d), frozen and none of the game's (%s), no light on (%d): %s"
+			% [co_before, co_one, co_n, co_want, Co.want(), co_bays.size(), (mi_ch.bay_spots as Array).size(), str(co_ok), co_lit, str(co_kinds)])
+		print("  ..    the mass's cars: %d made in %.1f ms" % [Co._made_n, Co._made_t])
+		if shots and not co_bays.is_empty():
+			var co_mid := Vector2.ZERO
+			for b in co_bays:
+				co_mid += b[0]
+			co_mid /= float(co_bays.size())
+			var co_h: float = float(co_bays[0][1])
+			var co_end: Vector2 = co_bays.back()[0]
+			var co_along: Vector2 = (co_end - (co_bays[0][0] as Vector2)).normalized() if co_bays.size() > 1 else Vector2(1, 0)
+			var co_back: Vector2 = co_end + co_along * 7.0 - Vector2(sin(co_h), cos(co_h)) * 6.0
+			g.player.p = co_back
+			g.player.sync()
+			g.cam_fixed = [MapData.at(co_back, 4.5), MapData.at(co_mid, 0.6)]
+			await _frames(40)
+			await _shot("misa_coches")
+			var co_d1: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			var co_keep: int = Co.cars.size()
+			Co.clear()
+			await _frames(20)
+			await RenderingServer.frame_post_draw
+			var co_d0: int = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+			print("  ..    the car park's picture: %d draw calls with the %d cars, %d without" % [co_d1, co_keep, co_d0])
+			Co.reset()
+			await _frames(30)
+			g.cam_fixed = null
+		# two o'clock, you far off: gone, one a frame; a game loaded on a Monday: none at once
+		g.set_time(14.1)
+		g.player.p = g._pavement(mi_ch.spot(0.0, 0.0) + Vector2(-420.0, -380.0))
+		g.player.sync()
+		await _frames(co_n + 20)
+		var co_gone: int = Co.cars.size()
+		g.set_time(11.0)
+		Co.reset()
+		await _frames(30)
+		var co_had: int = Co.cars.size()
+		g.weekday = 0
+		Mi.begin()
+		var co_mon: int = Co.cars.size()
+		await _frames(3)
+		g.weekday = Mi.DAY
+		_check(co_gone == 0 and co_had >= 1 and co_mon == 0, "gone after two once nobody sees them (%d left), and at once on a load on another day (%d of %d)" % [co_gone, co_mon, co_had])
+	var co_all: Array = Mi.coches.bays()
+	if not co_all.is_empty():
+		var co_pp: Vector2 = g.player.p
+		g.player.p = (co_all[0][0] as Vector2) + Vector2(1.6, 0.0)
+		var co_in: bool = Mi.coches.taken(co_all[0])
+		g.player.p = (co_all[0][0] as Vector2) + Vector2(60.0, 60.0)
+		var co_off: bool = not Mi.coches.taken(co_all[0]) or g.npcs.any(func(o): return is_instance_valid(o) and (o.p as Vector2).distance_to(co_all[0][0]) < 4.0)
+		g.player.p = co_pp
+		_check(co_in and co_off, "no car of the mass made in a bay with somebody stood in it (you in the first: %s; with nobody: %s)" % [str(co_in), str(co_off)])
+	# ---- the Sunday clothes (the fifth delivery): shops only, on the mass's people and the old women from seven to two
+	var Rp = Mi.ropa
+	var Ch5 = preload("res://scripts/chara.gd")
+	var Me5 = E.get_event("mercao")
+	_check(Rp != null and Me5 != null, "the Sunday clothes are misa_ropa.gd")
+	if Rp != null and Me5 != null:
+		var rp_tops: Array = [Ch5.AMERICANA, Ch5.ABRIGO, Ch5.VESTIDO_MISA]
+		var rp_tv: Array = Creator.OPTIONS[15]["values"]
+		var rp_ti: Array = rp_tops.map(func(v): return rp_tv.find(v))
+		var rp_hi: int = (Creator.OPTIONS[0]["values"] as Array).find("mantilla")
+		var rp_listed: bool = rp_ti.all(func(i): return int(i) >= 0 and Creator.shop_only(15, int(i)) and Creator.skipped(15, int(i))) \
+			and rp_hi >= 0 and Creator.shop_only(0, rp_hi) and Creator.skipped(0, rp_hi) and rp_tv.find(Ch5.JERSEY_PICO) < 0
+		var rp_leak := 0
+		for _k in range(300):
+			var rp_rs: Array = Creator.random()
+			if rp_ti.has(int(rp_rs[15])) or int(rp_rs[0]) == rp_hi:
+				rp_leak += 1
+			rp_rs = Creator.random_tab(rp_rs, 1)
+			if rp_ti.has(int(rp_rs[15])) or int(rp_rs[0]) == rp_hi:
+				rp_leak += 1
+			var rp_w: Dictionary = Creator.wardrobe_from(rp_rs)
+			if rp_ti.any(func(i): return (rp_w["15"] as Array).has(int(i))) or (rp_w["0"] as Array).has(rp_hi):
+				rp_leak += 1
+		for rp_v in ["old_f", "old_m", "adult_f", "adult_m", "kid"]:
+			for _k in range(60):
+				var rp_nl: Dictionary = g._neighbour_look(rp_v)
+				if int(rp_nl.get("top", 0)) >= Ch5.AMERICANA or String(rp_nl.get("hat", "")) == "mantilla":
+					rp_leak += 1
+		var rp_names: Array = Loc.t("c_values")
+		var rp_named: bool = (rp_names[15] as Array).size() == rp_tv.size() and (rp_names[0] as Array).size() == (Creator.OPTIONS[0]["values"] as Array).size()
+		var rp_mesh: bool = Ch5.pieza("ropa_americana") != null and Ch5.pieza("ropa_abrigo") != null and Ch5.pieza("gorro_mantilla") != null and Ch5.hat_cut("mantilla") == 3
+		_check(rp_listed and rp_leak == 0 and rp_named and rp_mesh,
+			"the jacket, the coat, the mass dress and the veil: in the lists and for shops only (%s), a name each (%s), their meshes there (%s); never out of the creator's Aleatorio, a new wardrobe or a neighbour's look (%d times)"
+			% [str(rp_listed), str(rp_named), str(rp_mesh), rp_leak])
+		# what the shops have: Maxi's fitting room all three; the gitano the jacket, the gitana the coat and the dress, the mercería the veil
+		var rp_was = g.shop_ropa
+		g.shop_ropa = {"opt": 15, "skip": []}
+		var rp_all: Array = g.ropa_for_sale()
+		g.shop_ropa = {"opt": 15, "skip": Me5.fitting("ropa_h").get("skip", [])}
+		var rp_h: Array = g.ropa_for_sale()
+		g.shop_ropa = {"opt": 15, "skip": Me5.fitting("ropa_m").get("skip", [])}
+		var rp_m: Array = g.ropa_for_sale()
+		g.shop_ropa = {"opt": 0, "skip": Me5.fitting("merceria").get("skip", [])}
+		var rp_hat: Array = g.ropa_for_sale()
+		g.shop_ropa = rp_was
+		var rp_pm: Dictionary = Me5.fitting("ropa_m").get("prices", {})
+		var rp_ph: Dictionary = Me5.fitting("ropa_h").get("prices", {})
+		var rp_pv: Dictionary = Me5.fitting("merceria").get("prices", {})
+		_check(rp_ti.all(func(i): return rp_all.has(int(i))) and rp_h.has(int(rp_ti[0])) and not rp_h.has(int(rp_ti[1])) and not rp_h.has(int(rp_ti[2]))
+			and not rp_m.has(int(rp_ti[0])) and rp_m.has(int(rp_ti[1])) and rp_m.has(int(rp_ti[2])) and rp_hat == [rp_hi]
+			and int(rp_ph.get(int(rp_ti[0]), 0)) == 51 and int(rp_pm.get(int(rp_ti[1]), 0)) == 51 and int(rp_pm.get(int(rp_ti[2]), 0)) == 39 and int(rp_pv.get(rp_hi, 0)) == 26,
+			"sold: a shop's fitting room has the three (%s); the Mercao's men's stall the jacket, the women's the coat and the dress, the mercería the veil alone (%s); 60, 60, 45 and 30 € less the market's cut: %s %s %s"
+			% [str(rp_ti.all(func(i): return rp_all.has(int(i)))), str(rp_hat == [rp_hi]), str(rp_ph), str(rp_pm), str(rp_pv)])
+		# the mass's people: every one in Sunday clothes, a child now and then, the veil on old women only
+		var rp_bad := 0
+		var rp_kids := 0
+		var rp_veils := 0
+		for _k in range(200):
+			var rp_l: Dictionary = Ge._look()
+			var rp_voice: String = g.NEIGHBOUR_VOICES[int(rp_l["voice_i"])]
+			var rp_top: int = int(rp_l.get("top", 0))
+			if not bool(rp_l.get("domingo", false)) or not (rp_top in [Ch5.AMERICANA, Ch5.ABRIGO, Ch5.VESTIDO_MISA, Ch5.JERSEY_PICO]) or rp_l.has("toquilla") or rp_l.has("mandil") or rp_l.has("carro") or (rp_top == Ch5.ABRIGO and int(rp_l.get("pendant", 0)) != 0):
+				rp_bad += 1
+			if (rp_top == Ch5.JERSEY_PICO) != (rp_voice == "kid" and not bool(rp_l.get("nina", false))):
+				rp_bad += 1
+			if String(rp_l.get("hat", "")) == "mantilla":
+				rp_veils += 1
+				if rp_voice != "old_f":
+					rp_bad += 1
+			if rp_voice == "kid":
+				rp_kids += 1
+		_check(rp_bad == 0 and rp_kids > 0 and rp_veils > 0, "the mass's people in their Sunday clothes: of 200 looks, %d not, %d children, %d veils (old women's only)" % [rp_bad, rp_kids, rp_veils])
+		# the old women: the coat from seven to two if they go, the three oldest the veil; their own again after, and on a Monday
+		g.weekday = Mi.DAY
+		g.set_time(8.0)
+		Mi.begin()
+		await _frames(3)
+		var rp_on := 0
+		var rp_wrong := 0
+		for rp_id: String in Rp.VIEJAS:
+			var rp_n = g.named.get(rp_id)
+			if rp_n == null or not is_instance_valid(rp_n):
+				continue
+			var rp_lk: Dictionary = rp_n.look
+			if Rp.wears(rp_id, rp_n):
+				rp_on += 1
+				if not bool(rp_lk.get("domingo", false)) or int(rp_lk.get("top", 0)) != Ch5.ABRIGO or (String(rp_lk.get("hat", "")) == "mantilla") != bool(Rp.VIEJAS[rp_id]) \
+						or rp_lk.has("toquilla") or rp_lk.has("mandil") or int(rp_lk.get("shirt", -1)) != int((rp_n.look_data as Dictionary).get("shirt", -1)) or int(rp_lk.get("pendant", 0)) != 0:
+					rp_wrong += 1
+			elif bool(rp_lk.get("domingo", false)):
+				rp_wrong += 1
+		# a keeper come to the mass whose shop has opened again: in her own clothes, as every day; the coat back once it shuts
+		var kp_n = g.named.get("josefa")
+		if kp_n != null and is_instance_valid(kp_n) and Rp.wears("josefa", kp_n) and g.eventos != null and g.get("paseos") != null and g.paseos != null:
+			var kp_had: bool = g.eventos._keepers.has("josefa")
+			var kp_was = g.eventos._keepers.get("josefa")
+			var kp_out: bool = g.paseos._out.has("josefa")
+			var kp_rec = g.paseos._out.get("josefa")
+			g.eventos._keepers["josefa"] = {"p": kp_n.p, "until": g.time + 999.0}
+			g.paseos._out.erase("josefa")
+			var kp_no: bool = not Rp.wears("josefa", kp_n)
+			Rp.sync(true)
+			var kp_own: bool = not bool((kp_n.look as Dictionary).get("domingo", false)) and int((kp_n.look as Dictionary).get("top", 0)) == int((kp_n.look_data as Dictionary).get("top", 0))
+			if kp_out:
+				g.paseos._out["josefa"] = kp_rec
+			if kp_had:
+				g.eventos._keepers["josefa"] = kp_was
+			else:
+				g.eventos._keepers.erase("josefa")
+			Rp.sync(true)
+			var kp_back: bool = bool((kp_n.look as Dictionary).get("domingo", false))
+			_check(kp_no and kp_own and kp_back, "Josefa at the mass with her shop open again: not in the coat (%s), in her own clothes (%s); the coat back once it is shut (%s)" % [str(kp_no), str(kp_own), str(kp_back)])
+		if shots:
+			Ge.clear(true)
+			var rp_c: Vector2 = mi_ch.spot(-3.0, -27.0)
+			var rp_dir: Vector2 = (mi_ch.spot(10.0, -43.0) - rp_c).normalized()
+			var rp_cam: Vector2 = rp_c + rp_dir * 6.6
+			var rp_side := Vector2(-rp_dir.y, rp_dir.x)
+			rp_c -= rp_side * 1.9                     # (clear of the wall on that side, and of the planter on the other)
+			rp_cam -= rp_side * 1.9
+			var rp_row: Array = [["old_m", Ch5.AMERICANA, "beret"], ["adult_m", Ch5.AMERICANA, ""], ["old_f", Ch5.ABRIGO, "mantilla"], ["adult_f", Ch5.ABRIGO, ""],
+				["adult_f", Ch5.VESTIDO_MISA, ""], ["old_f", Ch5.VESTIDO_MISA, "mantilla"], ["kid", Ch5.JERSEY_PICO, ""], ["kid", Ch5.VESTIDO_MISA, "diadema"]]
+			var rp_made: Array = []
+			for rp_i in range(rp_row.size()):
+				var rp_o: Dictionary = g._neighbour_look(String(rp_row[rp_i][0]))
+				rp_o.erase("carro")
+				if String(rp_row[rp_i][0]) == "kid":
+					rp_o["nina"] = int(rp_row[rp_i][1]) == Ch5.VESTIDO_MISA
+				Rp.sunday(rp_o, String(rp_row[rp_i][0]))
+				rp_o["top"] = int(rp_row[rp_i][1])
+				if int(rp_o["top"]) == Ch5.ABRIGO:
+					rp_o["pendant"] = 0
+				rp_o["hat"] = String(rp_row[rp_i][2])
+				rp_o["shirt"] = [0x4a4d55, 0x2b3352, 0x6a2433, 0xb08a4a, 0x3f5e45, 0x26262b, 0x2b3352, 0xef8fa9][rp_i]
+				var rp_p = Ge._person(rp_c + rp_side * (float(rp_i) - 3.5) * 0.86, rp_o)
+				rp_p.h = atan2(rp_dir.x, rp_dir.y)
+				rp_p.still = true
+				rp_p.state = "kebab"
+				rp_p.sync()
+				rp_made.append(rp_p)
+			g.player.p = rp_cam + rp_dir * 4.0
+			g.player.sync()
+			g.cam_fixed = [MapData.at(rp_cam, 1.7), MapData.at(rp_c, 0.8)]
+			await _frames(40)
+			await _misa_ropa_shot("misa_ropa", rp_made, rp_c)
+			for rp_p in rp_made:
+				rp_p.h += PI
+				rp_p.sync()
+			await _frames(10)
+			await _misa_ropa_shot("misa_ropa_espalda", rp_made, rp_c)
+			for rp_p in rp_made:
+				Ge._drop(rp_p)
+			var rp_k := 0
+			var rp_put: Array = []
+			for rp_id: String in Rp.VIEJAS:
+				var rp_n = g.named.get(rp_id)
+				if rp_n == null or not is_instance_valid(rp_n):
+					continue
+				rp_put.append([rp_n, rp_n.p, rp_n.state, rp_n.still, rp_n.away, rp_n.visible])
+				rp_n.away = false
+				rp_n.visible = true
+				rp_n.p = rp_c + rp_side * (float(rp_k) - 2.0) * 1.1
+				rp_n.h = atan2(rp_dir.x, rp_dir.y)
+				rp_n.still = true
+				rp_n.state = "kebab"
+				rp_n.sync()
+				rp_k += 1
+			await _frames(30)
+			await _misa_ropa_shot("misa_viejas", rp_put.map(func(e): return e[0]), rp_c)
+			for rp_e in rp_put:
+				rp_e[0].p = rp_e[1]
+				rp_e[0].state = rp_e[2]
+				rp_e[0].still = rp_e[3]
+				rp_e[0].away = rp_e[4]
+				rp_e[0].visible = rp_e[5]
+				rp_e[0].sync()
+			g.cam_fixed = null
+		g.weekday = 0
+		Mi.begin()
+		await _frames(3)
+		var rp_left := 0
+		for rp_id: String in Rp.VIEJAS:
+			var rp_n = g.named.get(rp_id)
+			if rp_n != null and is_instance_valid(rp_n) and bool((rp_n.look as Dictionary).get("domingo", false)):
+				rp_left += 1
+		g.weekday = Mi.DAY
+		_check(rp_on >= 2 and rp_wrong == 0 and rp_left == 0, "the old women at eight on Sunday: %d of them in the coat over their own colour, the veil on the three oldest (%d wrong); their own clothes again on a Monday (%d still dressed)" % [rp_on, rp_wrong, rp_left])
+	Ge.clear(true)
+	Ge.level_as = -1
+	Ro.home_all()
+	E.guests_home()
+	E.keepers_home()
+	g.weekday = mi_saved["wd"]
+	g.set_time(mi_saved["clock"])
+	Mi.begin()
+	E.set_paused(true)
+	g.player.p = mi_saved["p"]
+	g.player.sync()
+	g.phase = mi_saved["phase"]
+	await _frames(3)
+
+## One go of the mass inside (misa_escena.gd), from the door to out at one: in, every line passed, a picture of each
+## line asked for ({said key: [a name for each of its lines]}); what it was like while it ran
+func _misa_escena_go(mi_in, Es, pics: Dictionary) -> Dictionary:
+	var out := {"started": false, "row": -1, "draws": 0, "clock": -1.0, "hold": false, "sat": false, "seated": 0, "named": 0, "hidden": false,
+		"hold_in": false, "shut": false, "crowd": -1, "lines": 0, "pinned": false, "who": [], "said": [], "vieja": true, "text": ""}
+	Es.measure = true
+	g._use_door(true, mi_in)
+	for _w in range(400):
+		await _frames(2)
+		if Es.on and (Es.stage != "dentro" or g.dlg != null):
+			out["started"] = true
+			break
+	if not Es.on:
+		return out
+	await _frames(6)
+	out["clock"] = float(g.clock)
+	out["hold"] = bool(g.clock_hold)
+	out["sat"] = not (g.sitting as Dictionary).is_empty()
+	out["seated"] = int(Es.seated)
+	out["named"] = Es._named.size()
+	out["who"] = Es._named.map(func(e): return String(e[0].id))
+	out["hidden"] = Es._named.all(func(e): return not e[0].vis.visible and String(e[0].state) == "kebab")
+	out["hold_in"] = bool(mi_in.hold_in)
+	out["shut"] = bool(mi_in.misa)
+	out["crowd"] = Es.M.gente.crowd.size()
+	var gap := 99.0
+	for a in range(Es.sat_at.size()):
+		for b in range(a + 1, Es.sat_at.size()):
+			gap = minf(gap, (Es.sat_at[a] as Vector2).distance_to(Es.sat_at[b]))
+	out["gap"] = gap
+	var es_w: Array = Es.widths.duplicate()
+	es_w.sort()
+	out["wide"] = float(es_w[es_w.size() >> 1]) if not es_w.is_empty() else 0.0
+	out["widest"] = Es.widest
+	var vj = mi_in.get("vieja")
+	out["vieja"] = vj == null or not is_instance_valid(vj) or (vj.away and not vj.visible)
+	out["row"] = int(mi_in.pews[Es._pew]["row"])
+	var pr = g.named.get("anselmo")
+	out["pinned"] = pr != null and pr.global_position.y > float(mi_in.level) + 0.3 and (pr.p as Vector2).distance_to(mi_in.ambo_spot) < 0.3
+	if pr != null:
+		print("  ..    Don Anselmo at %.2f (the floor %.2f), %.2f m from the ambo, state %s" % [pr.global_position.y, float(mi_in.level), (pr.p as Vector2).distance_to(mi_in.ambo_spot), pr.state])
+	var guard := 0
+	var taken := {}
+	while Es.on and guard < 900:
+		guard += 1
+		await _frames(2)
+		if g.dlg == null:
+			continue
+		var k: String = String(Es.said.back()) if not Es.said.is_empty() else ""
+		if k.begins_with("misa_cestillo") or k == "misa_tarde":
+			out["text"] = String(out["text"]) + str(g.dlg["lines"])
+		var pic: Array = pics.get(k, [])
+		var name: String = String(pic[mini(int(g.dlg.get("i", 0)), pic.size() - 1)]) if not pic.is_empty() else ""
+		if shots and name != "" and not taken.has(name):
+			taken[name] = true
+			await _frames(30)
+			await _shot(name)
+			if int(out["draws"]) == 0:
+				out["draws"] = RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		if g.dlg != null:
+			g.dlg["cool"] = 0.0
+			g.dialog_advance()
+			out["lines"] = int(out["lines"]) + 1
+	out["said"] = Es.said.duplicate()
+	for _w in range(120):
+		await _frames(2)
+		if not g.indoors:
+			break
+	return out
 
 ## Tatuajes Veneno and Kiko el Tatus (the user, 6 Dec 2026): tattoos on the face and the hands in the creator and at
 ## his shop, earrings too; Kiko in his shop while it is open, his first talk, the three «portals», a tattoo on you from the
@@ -48576,6 +50102,14 @@ func _run() -> void:
 		print("KOKE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--xandro_hojas"):   # sheets for the races' redesign: routes, proposals, shortcuts to a JSON (xandro_hojas.gd; 14 Dec 2026)
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await preload("res://scripts/xandro_hojas.gd").new().run(self)
+		print("XANDRO_HOJAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--xandro_rutas"):   # Xandro's six routes: bends, slopes, jump, shortcut, slipstream, Tricornio (9 Dec 2026)
 		g.menu.close()
 		g.phase = "free"
@@ -48813,6 +50347,16 @@ func _run() -> void:
 		await _frames(20)
 		await _mercao_checks()
 		print("MERCAO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--misa"):        # La misa del domingo (14 Dec 2026; add --shots)
+		shots = OS.get_cmdline_user_args().has("--shots")
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		await _frames(20)
+		await _misa_checks()
+		print("MISA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--kiko"):        # Tatuajes Veneno's Kiko el Tatus, the tattoos and the earrings (6 Dec 2026; add --shots)
@@ -50187,6 +51731,7 @@ func _run() -> void:
 	await _fatima_checks()
 	await _kiko_checks()
 	await _mercao_checks()
+	await _misa_checks()
 	await _koke_checks()
 	await _xandro_checks()
 	await _eco_checks()

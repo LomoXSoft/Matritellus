@@ -50,6 +50,10 @@
       "abierta": "stat:ju_seen", "hecha": "stat:ju_done", "ahora": "lado:juani", "detalle": "juani", "script": "juani", "marca": 17,
       "cuando": "tras la estación (el Alberto la nombra al dar las gracias): habla con la Juani en el cementerio, te pregunta si crees en espíritus y te da su cámara; de noche (21:00–7:00) se caza: tres sombras en el centro de la cámara (una vieja, un perro, el conserje) y la escena del Tío Gerardo enharinado",
       "premio": "+5 PC y +10 confianza (Juani); la cámara de vídeo (objeto clave: primera persona con REC)"},
+    {"id": "careta", "dev": ["careta"], "tipo": "historia", "titulo": "careta_title", "da": "El Eusebio (por teléfono) y La Maruja (plaza)", "necesita": ["juani"], "golismeo": false,
+      "abierta": "stat:careta_called", "hecha": "stat:careta_done", "ahora": "lado:careta", "detalle": "careta", "script": "careta", "marca": 18,
+      "cuando": "tras la Juani, una mañana (7:00–10:00) llama el Eusebio: recoge a la Maruja en la plaza (antes de las 12:30) y llévala a Camuñas, en coche por la A-4 o en autobús (pagas los dos billetes); en la plaza del Reloj ve los Pecados y Danzantes (9:30–13:30); compra una careta en el puesto del Pecado (15, 15 y 30 €) y vuelve al kiosco. Si llegáis tarde, otra mañana",
+      "premio": "+5 PC y +10 confianza (Eusebio y Maruja); la careta comprada queda en tu armario y el Eusebio se la pone ese día"},
 
     {"id": "menu", "dev": ["menu"], "script": "game", "marca": 1, "tipo": "encargo", "titulo": "josefa_menu_title", "da": "Josefa", "necesita": ["movil"],
       "abierta": "negocio:informatica", "hecha": "stat:menu_done", "ahora": "lado:menu", "txt": "log_josefa_open",

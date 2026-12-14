@@ -6,7 +6,7 @@ extends RefCounted
 const CharaS = preload("res://scripts/chara.gd")
 
 const OPTIONS := [
-	{"key": "hat", "values": ["cap", "beret", "straw", "", "parpusa", "fedora", "bombin", "pamela", "panoleta", "diadema", "beisbol", "beisbol_atras", "vaquero", "chef"]},      # (4 on: from free models, chara.gd SOMBREROS; 13: chef hat)
+	{"key": "hat", "values": ["cap", "beret", "straw", "", "parpusa", "fedora", "bombin", "pamela", "panoleta", "diadema", "beisbol", "beisbol_atras", "vaquero", "chef", "mantilla"]},      # (4 on: from free models, chara.gd SOMBREROS; 13: chef hat)
 	{"key": "hat_color", "values": [0x1f9a55, 0xc0392b, 0x2f6bb5, 0xe6b422, 0x26262b, -1]},      # a cap's colour, or the band round a straw hat (-1: red and gold)
 	{"key": "shirt", "values": [0xe8553d, 0x3b5fa8, 0xf8f8f8, 0x7fb069, 0xe6c229, 0x26262b, 0xef8fa9, 0x9d4edd, 0xef7f1a, 0x2a9d8f, 0x8a6a48, 0x8d99ae]},
 	{"key": "skin", "values": [0xfbd7b5, 0xf6c9a0, 0xe9b58c, 0xc98e5f, 0x8d5a3b]},
@@ -21,7 +21,7 @@ const OPTIONS := [
 	{"key": "glasses", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]},
 	{"key": "earrings", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
 	{"key": "pendant", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},          # (6 on: custom neckwear, chara.gd CUELLO)
-	{"key": "top", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]},     # (21: the peña's T-shirt, the wardrobe's; 22 dress, 23 Hawaiian shirt, 24 lab/work coat)     # (11 on: from free models, chara.gd ROPA; 9 and 10 are neighbours' own)
+	{"key": "top", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29]},     # (27-29: the Sunday clothes, shops only) (21: the peña's T-shirt, the wardrobe's; 22 dress, 23 Hawaiian shirt, 24 lab/work coat)     # (11 on: from free models, chara.gd ROPA; 9 and 10 are neighbours' own)
 	{"key": "build", "values": [1.0, 0.86, 1.2]},
 	{"key": "shoe_type", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]},       # canvas, boots, alpargatas, flip-flops; 4 bare feet; 5..14 custom shoes (chara.gd CALZADO)
 	{"key": "shoes", "values": [0x4a3424, 0x1b1b1f, 0xf8f8f8, 0xb23a3a, 0x3b5fa8, 0x3f7d4a, 0xe6c229, 0xef8fa9]},
@@ -39,6 +39,7 @@ const OPTIONS := [
 	{"key": "tatu_cara", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8]},       # a tattoo on the face (6 Dec 2026, chara.gd _tatu_cara): changed later at Tatuajes Veneno
 	{"key": "tatu_manos", "values": [0, 1, 2, 3, 4, 5, 6]},           # ...and on the hands, with rings (chara.gd _tatu_manos)
 	{"key": "piercing", "values": [0, 1, 2, 3, 4]},                   # in the eyebrow: silver or gold, a hoop or a bar (chara.gd _piercing; in the wardrobe, as earrings)
+	{"key": "careta", "values": ["", "cuernos", "chata", "cerdo"]},   # a mask of Camuñas's Pecados (14 Dec 2026): none, the Pecado's, the Pecadilla's, the Pecado Mayor's. Only their stall has them (careta.gd); worn and taken off at the wardrobe
 ]
 
 ## The choices come on two pages: Lustre (what you were born with, more or less) and Pintas (what you have put on).
@@ -48,7 +49,7 @@ const TABS := [
 ]
 ## Options that are not in the creator: only the wardrobe at home has them (the user, 16 November 2026: "El armario solo
 ## tendrá el lustre que selecciona el jugador en el creador de personaje + el pañuelo de la peña")
-const WARDROBE_ONLY := [20]
+const WARDROBE_ONLY := [20, 33]
 ## values of an option that only the wardrobe has (the user, 16 November 2026: "Aparte del pañuelo el armario también
 ## tiene una camiseta básica con el logo de la peña y su color principal"): the creator passes them by
 const WARDROBE_ONLY_VALUES := {15: [21]}
@@ -65,13 +66,21 @@ const RETIRED := {8: [5], 10: [3]}
 const STUBBLE_FACE := 5
 const CROPPED := 3
 const SHAVED := 33
+## values that only shops have (the user, 8 Dec 2026: «Todo lo que creemos para Lustre y Pintas ya no irá al creador de
+## personajes. Solo se podrá desbloquear en tiendas»): the creator passes them by, the shops sell them (game.gd
+## ropa_for_sale) and once bought they are in the wardrobe. The Sunday clothes of the mass (14 Dec 2026): the jacket,
+## the cloth coat, the mass dress and the veil.
+const SHOP_ONLY_VALUES := {15: [27, 28, 29], 0: ["mantilla"]}
+static func shop_only(option: int, index: int) -> bool:
+	return SHOP_ONLY_VALUES.has(option) and OPTIONS[option]["values"][index] in SHOP_ONLY_VALUES[option]
+
 static func skipped(option: int, index: int) -> bool:
-	return wardrobe_only(option, index) or (RETIRED.has(option) and OPTIONS[option]["values"][index] in RETIRED[option])
+	return wardrobe_only(option, index) or shop_only(option, index) or (RETIRED.has(option) and OPTIONS[option]["values"][index] in RETIRED[option])
 
 ## the wardrobe's rows: the creator's Pintas, and the neckerchief
-const WARDROBE := [0, 1, 15, 2, 28, 29, 17, 18, 12, 13, 32, 14, 20]
+const WARDROBE := [0, 1, 15, 2, 28, 29, 17, 18, 12, 13, 32, 14, 20, 33]
 ## for each option of the wardrobe that can be taken off, the value that is "nothing"
-const NOTHING := {0: 3, 12: 0, 13: 0, 14: 0, 17: 4, 20: 0, 28: 0, 29: 0, 32: 0}
+const NOTHING := {0: 3, 12: 0, 13: 0, 14: 0, 17: 4, 20: 0, 28: 0, 29: 0, 32: 0, 33: 0}
 
 ## What the wardrobe has to begin with: what you put on in the creator, each with taking it off where that can be
 ## done, and the neckerchief of your peña. option (as text, for the save) -> the values you have.
@@ -81,6 +90,8 @@ static func wardrobe_from(sel: Array) -> Dictionary:
 		var have: Array = [int(sel[opt])] if opt < sel.size() else [0]
 		if opt == 20:
 			have = [0, 1]
+		elif opt == CARETA:                           # (a mask is only ever bought: none to begin with)
+			have = [0]
 		elif NOTHING.has(opt) and not (int(NOTHING[opt]) in have):
 			have.append(int(NOTHING[opt]))
 		for v in WARDROBE_ONLY_VALUES.get(opt, []):       # (and what only the wardrobe has: the peña's T-shirt)
@@ -202,6 +213,7 @@ const TATU_CARA := 30
 const TATU_MANOS := 31
 const TATTOOS := [TATU_CARA, TATU_MANOS]
 const PIERCING := 32            # the eyebrow's piercing: Kiko's too, but in the wardrobe (as earrings)
+const CARETA := 33              # a mask of Camuñas's Pecados: only from their stall (careta.gd)
 const RARE := [TATU_CARA, TATU_MANOS, PIERCING]      # (Aleatorio: none of them, most of the time)
 
 ## fixes up a loaded/short selection so it is always valid

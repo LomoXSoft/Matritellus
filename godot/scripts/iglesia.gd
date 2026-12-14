@@ -25,7 +25,11 @@ var L := 58.5
 var D := 27.4
 var top := 0.0                  # how high the cross on the spire is (for whoever asks)
 var yard: Array = []            # where its railings, trees, planters and tables stand, in the town's own coordinates (the self-test checks none is in a street)
+var west_leaves: Node3D = null  # the west door's two leaves, shut...
+var west_open: Node3D = null    # ...and the door standing open: the dark of the lobby inside, the leaves folded back (set_door)
+var door_open := false
 var bays := 0                   # parking bays painted along the north wall
+var bay_spots: Array = []       # ...and each of them: [its middle on the map, the heading of a car in it with its nose to the wall, how deep it is] (Eventos's cars of the mass read it)
 static var _wall_img: ImageTexture
 
 func build(world) -> void:
@@ -316,28 +320,63 @@ func _clock(f: Node3D, y: float) -> void:
 
 # ---------------- doors ----------------
 ## an arched door of dark wood in a surround: w wide, h to the top of the arch
-func _door(f: Node3D, w: float, h: float, frame, z := 0.0) -> void:
+## (its two leaves hang from a holder of their own, which it gives back: the west door's can be put away, set_door)
+func _door(f: Node3D, w: float, h: float, frame, z := 0.0) -> Node3D:
 	var spring := h - w / 2.0                      # where the arch begins
 	_box(f, frame, Vector3(0, spring / 2.0, z + 0.06), Vector3(w + 0.9, spring, 0.12))
 	var arch := Parts.part("cyl", 0xffffff, Vector3(0, spring, z + 0.06), Vector3(w / 2.0 + 0.45, 0.12, w / 2.0 + 0.45))
 	arch.material_override = frame if frame is Material else Parts.mat(frame)
 	arch.rotation.x = PI / 2.0
 	f.add_child(arch)
-	_box(f, WOOD, Vector3(0, spring / 2.0, z + 0.14), Vector3(w, spring, 0.06))
+	var leaves := Node3D.new()
+	f.add_child(leaves)
+	_box(leaves, WOOD, Vector3(0, spring / 2.0, z + 0.14), Vector3(w, spring, 0.06))
 	var leaf := Parts.part("cyl", WOOD, Vector3(0, spring, z + 0.14), Vector3(w / 2.0, 0.06, w / 2.0))
 	leaf.rotation.x = PI / 2.0
-	f.add_child(leaf)
-	_box(f, 0x2e1c12, Vector3(0, (spring + w / 2.0) / 2.0, z + 0.18), Vector3(0.07, spring + w / 2.0 - 0.1, 0.02))      # where the two leaves meet
+	leaves.add_child(leaf)
+	_box(leaves, 0x2e1c12, Vector3(0, (spring + w / 2.0) / 2.0, z + 0.18), Vector3(0.07, spring + w / 2.0 - 0.1, 0.02))      # where the two leaves meet
 	for sx in [-1.0, 1.0]:                          # panels and studs
 		for k in range(3):
-			_box(f, 0x3a2418, Vector3(sx * w * 0.25, 0.7 + k * spring * 0.31, z + 0.18), Vector3(w * 0.32, spring * 0.22, 0.02))
-		f.add_child(Parts.part("ball", 0x8a6a2a, Vector3(sx * 0.2, spring * 0.5, z + 0.21), Vector3.ONE * 0.07))
+			_box(leaves, 0x3a2418, Vector3(sx * w * 0.25, 0.7 + k * spring * 0.31, z + 0.18), Vector3(w * 0.32, spring * 0.22, 0.02))
+		leaves.add_child(Parts.part("ball", 0x8a6a2a, Vector3(sx * 0.2, spring * 0.5, z + 0.21), Vector3.ONE * 0.07))
+	return leaves
+
+## The same door standing open (the user, 14 Dec 2026, asked whether he wanted the west door open at the hour of the
+## mass: «Si»): the dark of the church inside, the lobby's own door just made out in it, and the two leaves folded
+## back against the jambs. Its holder; hidden until set_door.
+func _door_open(f: Node3D, w: float, h: float, z := 0.0) -> Node3D:
+	var spring := h - w / 2.0
+	var o := Node3D.new()
+	f.add_child(o)
+	_box(o, 0x0d0a08, Vector3(0, spring / 2.0, z + 0.14), Vector3(w, spring, 0.06))
+	var dark := Parts.part("cyl", 0x0d0a08, Vector3(0, spring, z + 0.14), Vector3(w / 2.0, 0.06, w / 2.0))
+	dark.rotation.x = PI / 2.0
+	o.add_child(dark)
+	_box(o, 0x241710, Vector3(0, 1.3, z + 0.175), Vector3(1.5, 2.6, 0.01))            # the lobby's door, deep in the dark
+	_box(o, 0x0d0a08, Vector3(0, 1.3, z + 0.1845), Vector3(0.03, 2.5, 0.006))
+	for sx in [-1.0, 1.0]:                          # the leaves, folded back against the jambs
+		_box(o, WOOD, Vector3(sx * (w / 2.0 - 0.16), spring / 2.0, z + 0.19), Vector3(0.32, spring, 0.03))
+		_box(o, 0x3a2418, Vector3(sx * (w / 2.0 - 0.16), spring * 0.5, z + 0.21), Vector3(0.2, spring * 0.8, 0.012))
+		o.add_child(Parts.part("ball", 0x8a6a2a, Vector3(sx * (w / 2.0 - 0.3), spring * 0.5, z + 0.225), Vector3.ONE * 0.07))
+	o.visible = false
+	return o
+
+## the west door open or shut (whoever keeps the church's hours calls it)
+func set_door(on: bool) -> void:
+	door_open = on
+	if west_leaves != null:
+		west_leaves.visible = not on
+	if west_open != null:
+		west_open.visible = on
 
 ## the west front: the stone doorway with its niche, the window over it, the name
 func _west_front() -> void:
 	var f := _face(Vector3(0, 0, -11.2), -PI / 2.0)
 	var stone := Parts.mat(STONE)
-	_door(f, 2.7, 4.5, stone)
+	west_leaves = _door(f, 2.7, 4.5, stone)
+	west_open = _door_open(f, 2.7, 4.5)
+	if OS.get_cmdline_user_args().has("--portada_abierta"):      # (for a picture of it open)
+		set_door(true)
 	for sx in [-1.0, 1.0]:                          # pilasters on their pedestals
 		_box(f, stone, Vector3(sx * 2.2, 0.6, 0.16), Vector3(0.75, 1.2, 0.34))
 		_box(f, stone, Vector3(sx * 2.2, 3.1, 0.14), Vector3(0.52, 3.8, 0.26))
@@ -590,4 +629,6 @@ func _north_side() -> void:
 			_box(self, 0xf4f1e8, Vector3(x, 0.02, -D - 0.6 - (deep - 0.6) / 2.0), Vector3(0.12, 0.012, deep - 0.6))
 			_box(self, 0xf4f1e8, Vector3(x + 2.6, 0.02, -D - 0.6 - (deep - 0.6) / 2.0), Vector3(0.12, 0.012, deep - 0.6))
 			bays += 1
+			var nose: Vector2 = (spot(x + 1.3, -D) - spot(x + 1.3, -D - deep)).normalized()
+			bay_spots.append([spot(x + 1.3, -D - deep / 2.0), atan2(nose.x, nose.y), deep])
 		x += 2.6

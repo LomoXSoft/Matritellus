@@ -112,7 +112,7 @@ func _far_opts(who, before: String) -> Array:
 	var opts: Array = []
 	for town in (G.viaje.TOWNS if G.get("viaje") != null else []):
 		if G.viaje.can_go(town) and not stop_at(town).is_empty():
-			opts.append([Loc.t("bus_a_" + town) % G.viaje.FARE, _buy.bind(who, town, before)])
+			opts.append([Loc.t("bus_a_" + town) % G.viaje.fare(), _buy.bind(who, town, before)])
 	return opts
 
 ## out of the town: for now only Camuñas
@@ -135,7 +135,7 @@ func _no(who, before := "play") -> void:
 func _buy(who, id: String, before := "play") -> void:
 	_back(before)
 	var far: bool = G.get("viaje") != null and G.viaje.is_town(id)
-	var fare: int = G.viaje.FARE if far else FARE
+	var fare: int = G.viaje.fare() if far else FARE      # (two tickets with somebody of an errand's beside you: careta.gd)
 	if int(G.money) < fare:
 		var sk: String = "bus_sin_" + String(who.id) if Loc.raw("bus_sin_" + String(who.id)) != null else "bus_sin"
 		G.say(who.shown_name(), [Loc.t(sk) % fare], who.voice)

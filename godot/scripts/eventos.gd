@@ -5,7 +5,7 @@ extends RefCounted
 ## or the story sets it off.
 ##
 ## This is only the list and its clock. An event is a script of its own (the first: mercao.gd, El Mercao', the
-## Tuesday market) with:
+## Tuesday market; the second: misa.gd, the Sunday mass) with:
 ##   ID, name_key()      its key and its name's (loc.gd)
 ##   setup(game)         made with the game
 ##   begin()             a game begins or is loaded: as this hour has it, at once
@@ -20,6 +20,7 @@ extends RefCounted
 ## The game's main missions go on through an event (it interrupts nothing), and it is the same in the Modo Golismeo.
 
 const MercaoS = preload("res://scripts/mercao.gd")
+const MisaS = preload("res://scripts/misa.gd")          # La misa del domingo (guion/eventos.md 6)
 
 var G
 var all: Array = []                 # the events, in the order they were made
@@ -27,7 +28,7 @@ var by_id := {}
 
 func setup(game) -> void:
 	G = game
-	for script in [MercaoS]:
+	for script in [MercaoS, MisaS]:
 		var e = script.new()
 		e.setup(G)
 		all.append(e)
