@@ -146,10 +146,14 @@ func _buy(who, id: String, before := "play") -> void:
 	if why != "":
 		G.hud.toast(Loc.t(why), 3.0)
 		return
-	G.money -= fare
-	G._refresh_counts()
-	G.stats["bus_viajes"] = int(G.stats.get("bus_viajes", 0)) + 1
-	G.say(who.shown_name(), [String(Loc.t("bus_vale").pick_random())], who.voice, func(): board(id))
+	if not far:
+		G.money -= fare
+		G._refresh_counts()
+		G.stats["bus_viajes"] = int(G.stats.get("bus_viajes", 0)) + 1
+	G.say(who.shown_name(), [String(Loc.t("bus_vale").pick_random())], who.voice, func():
+		if far:
+			G.viaje.buy_ticket(fare, true)
+		board(id))
 
 ## off you go: black, and you are at the stop
 func travel(id: String) -> void:

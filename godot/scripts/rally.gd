@@ -777,6 +777,8 @@ func tick(dt: float) -> void:
 		# Finish crossings in this step take precedence over shunts and crash rewards.
 		if you.finish < INF:
 			clock = you.finish
+			if rank_now() == 1:
+				G.diario.publish("maquina")
 			mode = "result"
 			choice = 0
 			_space(false)

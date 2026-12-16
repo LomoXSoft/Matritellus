@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the Merkocarry (merkocarry.gd builds its outside): a set built far out in the fields, like the Noche's
 ## (noche_dentro.gd). The user, 17 November 2026: "luego les haces un interior al que se puede acceder por las dos
 ## entradas" -- you go in by its glass doors on Santa Ana and come in at the front, by the tills; or by its door from the
@@ -104,6 +104,7 @@ func _lit(c: Color, how: float) -> StandardMaterial3D:
 ## out, which way you face there
 func build(world, front_at: Vector2, front_out: Vector2, front_h: float, back_at: Vector2, back_out: Vector2, back_h: float) -> void:
 	W = world
+	_interior_materials([], ["logo", "entrada", "cartel_iva", "cartel_hora"])
 	door_out = front_at
 	out_spawn = front_out
 	out_h = front_h

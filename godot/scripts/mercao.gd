@@ -140,6 +140,7 @@ const STALLS := [
 
 var G
 var stalls: Array = []                        # STALLS, each with where it stands: p, ang, w, d
+var _by_id := {}                               # the very same dictionaries, once the positions are final
 var layers := {}                              # layer -> its node (mercao_puestos.gd), built the first time it is wanted
 var shown: Array = []                         # the layers shown now
 var lit := false
@@ -217,11 +218,59 @@ func _obstacles() -> Array:
 			out.append(p)
 	return out
 
+## Only used while laying out the market. Each point goes into its own cell
+## and its immediate neighbours. The final distance check is unchanged.
+class Layout:
+	const CELL := 4.0
+	var points: Array
+	var cells := {}
+	var placed := {}
+
+	func _init(obstacles: Array):
+		points = obstacles
+		for p: Vector2 in points:
+			var cell := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+			for x in range(-1, 2):
+				for y in range(-1, 2):
+					var key := cell + Vector2i(x, y)
+					if not cells.has(key):
+						cells[key] = PackedVector2Array()
+					cells[key].append(p)
+
+	func blocked(p: Vector2, radius: float) -> bool:
+		if radius > CELL:
+			return points.any(func(q): return q.distance_to(p) < radius)
+		var cell := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+		if cells.has(cell):
+			for q: Vector2 in cells[cell]:
+				if q.distance_to(p) < radius:
+					return true
+		return false
+
+class Footprint:
+	var mid: Vector2
+	var rear: Vector2
+	var van: Vector2
+	var line: Array
+
+## The many trials round the bend all test against the same placed stalls.
+## Replacing a row replaces its footprints. Only 'stalls' determines their order.
+func _accept(unit: Array, layout: Layout) -> void:
+	for s: Dictionary in unit:
+		var fp := Footprint.new()
+		fp.mid = Puestos.spot_of(s, 0.0, -D / 2.0)
+		fp.rear = Puestos.spot_of(s, 0.0, -D)
+		fp.van = van_spot(s)
+		fp.line = _van_line(s)
+		layout.placed[s["id"]] = fp
+	stalls.append_array(unit)
+
 func _place() -> void:
 	stalls.clear()
+	_by_id.clear()
 	if _ferial() == null:
 		return
-	var obstacles := _obstacles()
+	var obstacles := Layout.new(_obstacles())
 	var next := {}                                # street + side -> how far down it that row has got
 	var all: Array = units()
 	for u: Array in all:
@@ -230,6 +279,7 @@ func _place() -> void:
 	_round_bend(all.filter(func(u): return String(u[0]["calle"]) == "S"), next, obstacles)      # (once the side streets' rows are down)
 	_lane = Vector2(INF, -INF)
 	for s: Dictionary in stalls:                  # (how far round the ring each stands: the shoppers' way)
+		_by_id[s["id"]] = s
 		s["s"] = ring_s(s["p"])
 		_lane = Vector2(minf(_lane.x, float(s["s"])), maxf(_lane.y, float(s["s"])))
 	if stalls.is_empty():
@@ -271,8 +321,8 @@ var back: Array = []
 static func _back_axes(ang: float) -> Array:      # [the way its nose points, the way its living side looks]
 	return [Vector2(sin(ang), cos(ang)), Vector2(cos(ang), -sin(ang))]
 
-func _back_free(p: Vector2, r: float, obstacles: Array, segs: Array) -> bool:
-	if obstacles.any(func(q): return q.distance_to(p) < r + 1.5):
+func _back_free(p: Vector2, r: float, obstacles: Layout, segs: Array) -> bool:
+	if obstacles.blocked(p, r + 1.5):
 		return false
 	if MapData.room_at(p) < r + 1.2:
 		return false
@@ -280,7 +330,8 @@ func _back_free(p: Vector2, r: float, obstacles: Array, segs: Array) -> bool:
 		if Geometry2D.get_closest_point_to_segment(p, sg.a, sg.b).distance_to(p) < float(sg.hw) + r + 1.0:
 			return false
 	for s: Dictionary in stalls:
-		if van_spot(s).distance_to(p) < r + 3.9 or Puestos.spot_of(s, 0.0, -D / 2.0).distance_to(p) < r + 5.0:
+		var fp: Footprint = obstacles.placed[s["id"]]
+		if fp.van.distance_to(p) < r + 3.9 or fp.mid.distance_to(p) < r + 5.0:
 			return false
 	for e: Dictionary in back:
 		if (e["p"] as Vector2).distance_to(p) < r + float(e["r"]) + 0.8:
@@ -289,7 +340,7 @@ func _back_free(p: Vector2, r: float, obstacles: Array, segs: Array) -> bool:
 		return false                              # (on a bank: it would float or sink)
 	return true
 
-func _back_lot(obstacles: Array) -> void:
+func _back_lot(obstacles: Layout) -> void:
 	back.clear()
 	if stalls.is_empty():
 		return
@@ -308,7 +359,7 @@ func _back_lot(obstacles: Array) -> void:
 		var q: Vector2 = mb + up * float(at) + east * (PATH_HALF - 1.5)
 		var nose_end: Vector2 = q - up * 4.5
 		var load_end: Vector2 = q + up * 9.0
-		if not obstacles.any(func(o): return Geometry2D.get_closest_point_to_segment(o, nose_end, load_end).distance_to(o) < 2.1) 				and not stalls.any(func(s): return Geometry2D.get_closest_point_to_segment(Puestos.spot_of(s, 0.0, -D - 1.9), nose_end, load_end).distance_to(Puestos.spot_of(s, 0.0, -D - 1.9)) < 6.0):
+		if not obstacles.points.any(func(o): return Geometry2D.get_closest_point_to_segment(o, nose_end, load_end).distance_to(o) < 2.1) 				and not stalls.any(func(s): return Geometry2D.get_closest_point_to_segment(Puestos.spot_of(s, 0.0, -D - 1.9), nose_end, load_end).distance_to(Puestos.spot_of(s, 0.0, -D - 1.9)) < 6.0):
 			back.append({"i": 0, "kind": "camion", "p": q, "ang": atan2(-up.x, -up.y), "r": 4.6, "zona": "medio"})      # (its nose to the mouth, what it brought on the street behind it)
 			break
 	# the places: outside the ring all round, and inside it down the west street
@@ -395,14 +446,12 @@ static func van_spot(s: Dictionary) -> Vector2:
 	return Puestos.spot_of(s, -float(s.get("junto", 0.0)) * PAIR_VAN, -D - 1.9)
 
 ## a stall clear of what stands at the fairground, and its van too
-func _clear(s: Dictionary, obstacles: Array) -> bool:
+func _clear(s: Dictionary, obstacles: Layout) -> bool:
 	var mid: Vector2 = Puestos.spot_of(s, 0.0, -D / 2.0)
-	var van: Vector2 = van_spot(s)
-	var has_van: bool = s.get("van") != null
-	return not obstacles.any(func(q): return q.distance_to(mid) < CLEAR + 0.6 or (has_van and q.distance_to(van) < CLEAR + 0.4))
+	return not obstacles.blocked(mid, CLEAR + 0.6) and (s.get("van") == null or not obstacles.blocked(van_spot(s), CLEAR + 0.4))
 
 ## a stall, or a pair, at the next free place of its side of its street: clear of what stands there, and its van too
-func _on_street(u: Array, next: Dictionary, obstacles: Array) -> void:
+func _on_street(u: Array, next: Dictionary, obstacles: Layout) -> void:
 	var first: Dictionary = u[0]
 	var st := street(String(first["calle"]))
 	var a: Vector2 = st[0]
@@ -423,7 +472,7 @@ func _on_street(u: Array, next: Dictionary, obstacles: Array) -> void:
 		t += STREET_STEP
 	next[row] = t + reach + W + GAP
 	if t + reach < float(st[2]) - 4.0:
-		stalls.append_array(u)
+		_accept(u, obstacles)
 
 ## the ring's corners, from the west street's north end round the bend to the east street's
 static func ring() -> Array:
@@ -476,7 +525,7 @@ static func ring_s(p: Vector2) -> float:
 ## room then left at its end shared out among its gaps, as much of it as still lets every stall in.
 var bend_room := {}                           # row -> metres left past its last stall, as it stands (the self-test)
 
-func _round_bend(us: Array, next: Dictionary, obstacles: Array) -> void:
+func _round_bend(us: Array, next: Dictionary, obstacles: Layout) -> void:
 	var base: int = stalls.size()
 	var want := 0
 	var count := {"Sf": 0, "Sd": 0}
@@ -497,7 +546,7 @@ func _round_bend(us: Array, next: Dictionary, obstacles: Array) -> void:
 	stalls.resize(base)
 	_bend_rows(us, next.duplicate(), obstacles, {})
 
-func _bend_rows(us: Array, next: Dictionary, obstacles: Array, extra: Dictionary) -> Dictionary:
+func _bend_rows(us: Array, next: Dictionary, obstacles: Layout, extra: Dictionary) -> Dictionary:
 	bend_room = {}
 	for u: Array in us:
 		_on_bend(u, next, obstacles, float(extra.get("Sf" if String(u[0]["lado"]) == "f" else "Sd", 0.0)))
@@ -506,7 +555,7 @@ func _bend_rows(us: Array, next: Dictionary, obstacles: Array, extra: Dictionary
 ## a stall of the bend, or a pair (in a line, as one), at the next free place of its side: on from where the side
 ## street's row of that side ended, clear of what stands there, of the middle street's mouth, and of the stalls
 ## already down (`more`: that much farther from them than its rules say)
-func _on_bend(u: Array, next: Dictionary, obstacles: Array, more: float) -> void:
+func _on_bend(u: Array, next: Dictionary, obstacles: Layout, more: float) -> void:
 	var outer: bool = String(u[0]["lado"]) == "f"
 	var row: String = "Sf" if outer else "Sd"
 	var from: float = float(next.get(row, float(next.get("Wo" if outer else "We", FIRST)) + (BEND_PITCH if outer else 0.0)))
@@ -520,34 +569,41 @@ func _on_bend(u: Array, next: Dictionary, obstacles: Array, more: float) -> void
 			_stand(u[i], row, (at[0] as Vector2) + (at[1] as Vector2) * (float(i) * PAIR_STEP - half) + out * FRONT, out)
 		_pair_up(u)
 		if u.all(func(s): return _bend_free(s, outer, obstacles, more)):
-			stalls.append_array(u)
+			_accept(u, obstacles)
 			bend_room[row] = to - t - half
 			break
 		t += 0.6
 	next[row] = t + half + 1.0
 
-func _bend_free(s: Dictionary, outer: bool, obstacles: Array, more := 0.0) -> bool:
+func _bend_free(s: Dictionary, outer: bool, obstacles: Layout, more := 0.0) -> bool:
 	var mid: Vector2 = Puestos.spot_of(s, 0.0, -D / 2.0)
 	var back: Vector2 = Puestos.spot_of(s, 0.0, -D)
 	var van: Vector2 = van_spot(s)
 	var has_van: bool = s.get("van") != null
-	if not _clear(s, obstacles):
+	if obstacles.blocked(mid, CLEAR + 0.6) or (has_van and obstacles.blocked(van, CLEAR + 0.4)):
 		return false
 	for q: Vector2 in ([mid, back, van] if has_van else [mid, back]):
 		if Geometry2D.get_closest_point_to_segment(q, MIDDLE[0], MIDDLE[1]).distance_to(q) < MOUTH:
 			return false
 	var rows: Array = ["Wo", "Ee", "Sf"] if outer else ["We", "Eo", "Sd"]
-	var mine: Array = _van_line(s)
+	var mine: Array = _van_line(s) if not outer and has_van else []
+	# All of a stall's checks are within this distance of its front: allow
+	# both van half-lengths and offsets, both backs and the extra space.
+	var far := maxf(2.0 * (D + 1.9 + PAIR_VAN + 2.6) + BEND_VANS, maxf(2.0 * D + BEND_BACKS, BEND_APART) + more) + 0.1
+	var front: Vector2 = s["p"]
 	for o: Dictionary in stalls:                  # (its pair is not among them yet: the two go down together)
-		if Puestos.spot_of(o, 0.0, -D / 2.0).distance_to(mid) < 5.6:
+		if front.distance_squared_to(o["p"]) > far * far:
+			continue
+		var fp: Footprint = obstacles.placed[o["id"]]
+		if fp.mid.distance_to(mid) < 5.6:
 			return false
 		if rows.has(String(o.get("fila", ""))):
 			if outer and (o["p"] as Vector2).distance_to(s["p"]) < BEND_APART + more:
 				return false
-			if not outer and Puestos.spot_of(o, 0.0, -D).distance_to(back) < BEND_BACKS + more:
+			if not outer and fp.rear.distance_to(back) < BEND_BACKS + more:
 				return false
 			if not outer and has_van and o.get("van") != null:
-				var theirs: Array = _van_line(o)
+				var theirs := fp.line
 				var near: PackedVector2Array = Geometry2D.get_closest_points_between_segments(mine[0], mine[1], theirs[0], theirs[1])
 				if near[0].distance_to(near[1]) < BEND_VANS:
 					return false
@@ -559,10 +615,7 @@ static func _van_line(s: Dictionary) -> Array:
 	return [Puestos.spot_of(s, x - 2.6, -D - 1.9), Puestos.spot_of(s, x + 2.6, -D - 1.9)]
 
 func stall(id: String) -> Dictionary:
-	for s: Dictionary in stalls:
-		if String(s["id"]) == id:
-			return s
-	return {}
+	return _by_id.get(id, {})
 
 ## the market's middle and how far its farthest stall is from it
 func bounds() -> Array:
@@ -589,7 +642,7 @@ const BIN_BACK := 1.0                         # behind the stalls' front line: o
 var bins: Array = []
 var _bin_nodes: Array = []
 
-func _bin_spots(obstacles: Array) -> void:
+func _bin_spots(obstacles: Layout) -> void:
 	bins.clear()
 	var gaps: Array = []
 	for i in range(stalls.size() - 1):
@@ -625,8 +678,8 @@ func _bin_spots(obstacles: Array) -> void:
 				used[row.left(1)] = true
 				break
 
-func _bin_free(p: Vector2, row: String, obstacles: Array) -> bool:
-	if obstacles.any(func(q): return q.distance_to(p) < 1.7):
+func _bin_free(p: Vector2, row: String, obstacles: Layout) -> bool:
+	if obstacles.blocked(p, 1.7):
 		return false
 	if row == "Sd" and Geometry2D.get_closest_point_to_segment(p, MIDDLE[0], MIDDLE[1]).distance_to(p) < PATH_HALF + 2.0:
 		return false                              # (inside the bend: not in the middle street's mouth)
@@ -637,7 +690,8 @@ func _bin_free(p: Vector2, row: String, obstacles: Array) -> bool:
 		if (e["p"] as Vector2).distance_to(p) < float(e["r"]) + 1.6:
 			return false
 	for s: Dictionary in stalls:
-		if Puestos.spot_of(s, 0.0, -D / 2.0).distance_to(p) < W / 2.0 + 2.6 or van_spot(s).distance_to(p) < 3.6:
+		var fp: Footprint = obstacles.placed[s["id"]]
+		if fp.mid.distance_to(p) < W / 2.0 + 2.6 or fp.van.distance_to(p) < 3.6:
 			return false
 	return true
 
@@ -752,6 +806,7 @@ func begin() -> void:
 	recao.restore()
 
 func tick(dt: float) -> void:
+	_prepare_seller(dt, Engine.get_process_frames())
 	_turn(dt)
 	_hear(dt)
 	_t -= dt
@@ -845,6 +900,35 @@ const CRY := [2.5, 5.5]          # seconds between one cry and the next, while y
 const CRY_NEAR := 30.0
 
 var people: Array = []           # {n, id, txt, who, and the one of a pair ids: its two stalls}: the sellers
+var _next_seller := 0
+var _seller_frame := -1
+var _seller_delay := 0.0
+var _seller_busy := false
+var _seller_skipped := 0
+
+func _prepare_seller(dt: float, frame: int) -> void:
+	if off or _next_seller >= people.size() or since(int(G.weekday), float(G.clock)) < 167.0:
+		return
+	_seller_delay = maxf(0.0, _seller_delay - dt)
+	if _seller_frame == frame:
+		# Two physics ticks may share a frame. Keep the heavy parts separate.
+		if _seller_busy:
+			_seller_skipped = mini(_seller_skipped + 1, 3)
+		return
+	if not _seller_busy and _seller_delay > 0.000001:
+		return
+	_seller_frame = frame
+	if not _seller_busy:
+		_seller_delay = EVERY
+	var n = people[_next_seller]["n"]
+	_seller_busy = is_instance_valid(n) and not n.seller_step()
+	if _seller_busy and _seller_skipped > 0 and n.seller_can_pair():
+		_seller_skipped -= 1
+		_seller_busy = not n.seller_step()
+	if not _seller_busy:
+		_seller_skipped = 0
+		_next_seller += 1
+
 var tout_spot := Vector2.ZERO    # where the one with the tobacco «de estraperlo» stands, past the last stall
 var _cry := 3.0
 var _chat := {}
@@ -966,7 +1050,7 @@ func _seller(id: String, who: String, at: Vector2, h: float, txt := ""):
 		look["top"] = 20                          # (an anorak, open, and what he sells inside it)
 		look["hat"] = "cap"
 	randomize()
-	var n = G._make_npc("", look, voice, at)
+	var n = G._make_npc("", look, voice, at, true)
 	n.name_key = "n_mercao_" + txt
 	n.still = true
 	if "fade_own" in n:                           # (not drawn far off, fading and never popping: see SELLER_FAR)
@@ -992,6 +1076,8 @@ func _staff(here: bool) -> void:
 		var n = e["n"]
 		if n == null or not is_instance_valid(n):
 			continue
+		if here:
+			n.prepare_appearance()
 		n.away = not here
 		n.visible = here
 		if here:

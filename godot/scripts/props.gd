@@ -30,12 +30,20 @@ const MEND_EVERY := 2.0
 func setup(game_, world_) -> void:
 	game = game_
 	world = world_
-	for i in range(world.tree_info.size()):
-		_cell_add(_tree_grid, world.tree_info[i]["p"], i)
-	_place_terrazas()
-	_place_tags()
-	_place_furniture()
-	_place_ramps()
+	var trees: Array = world.tree_info
+	for i in range(trees.size()):
+		_cell_add(_tree_grid, trees[i]["p"], i)
+		if i % 1024 == 1023:
+			await game._boot_breath()
+	await game._boot_breath()
+	await _place_terrazas()
+	await game._boot_breath()
+	await _place_tags()
+	await game._boot_breath()
+	await _place_furniture()
+	await game._boot_breath()
+	await _place_ramps()
+	await game._boot_breath()
 	_place_repairs()
 
 func _key(p: Vector2) -> Vector2i:
@@ -51,7 +59,11 @@ func _cell_add(grid: Dictionary, p: Vector2, item) -> void:
 func _place_furniture() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	for s in MapData.segs:
+	var segs: Array = MapData.segs
+	for i in segs.size():
+		if i % 256 == 255:
+			await game._boot_breath()
+		var s: MapData.Seg = segs[i]
 		var h: String = s.road["h"]
 		if s.road["k"] != 0 or h.begins_with("motorway"):
 			continue
@@ -85,7 +97,11 @@ func _place_furniture() -> void:
 			var kp: Vector2 = along + n * (edge + 0.6) * side
 			if not _near_tree(kp, 2.0) and not bare(kp):
 				_prop("bin", kp, 0.0, 0)
-	for req in world.extra_props:                 # what the hand-built places have standing by them in their photos
+	var extra: Array = world.extra_props
+	for i in extra.size():                        # what the hand-built places have standing by them in their photos
+		if i % 32 == 31:
+			await game._boot_breath()
+		var req: Array = extra[i]
 		_prop(String(req[0]), req[1], float(req[2]), int(req[3]))
 
 ## a spot of world.sin_muebles: no random furniture there, nor a car parked at random (game.gd)
@@ -691,6 +707,7 @@ func _place_terrazas() -> void:
 	rng.seed = 5
 	# terrazas that a hand-built place asks for, exactly where it wants them
 	for req in world.extra_terrazas:
+		await game._boot_breath()
 		var dir: Vector2 = (req[1] as Vector2).normalized()
 		if (req as Array).size() > 2:               # (with every piece given its own spot)
 			_make_terraza_as(req[0], dir, req[2], rng)
@@ -700,6 +717,7 @@ func _place_terrazas() -> void:
 	for q in MapData.pois:
 		if not (q["t"] in ["pub", "bar", "restaurant", "cafe", "biergarten"]):
 			continue
+		await game._boot_breath()
 		var at := Vector2(q["x"], q["z"])
 		var near: Array = MapData.segs.filter(func(s): return ((s.a + s.b) / 2.0).distance_to(at) < 80.0)
 		near.sort_custom(func(a, b): return ((a.a + a.b) / 2.0).distance_to(at) < ((b.a + b.b) / 2.0).distance_to(at))
@@ -710,9 +728,23 @@ func _place_terrazas() -> void:
 	var tries := 0
 	while terrazas.size() < 16 and tries < 1500:
 		tries += 1
+		if tries % 16 == 0:
+			await game._boot_breath()
 		var s = MapData.segs[rng.randi() % MapData.segs.size()]
 		if ((s.a + s.b) / 2.0).length() < 800.0:
 			_try_terraza(s, rng, 110.0)
+
+## Only the 90 cm clearance matters here. Use room_at's exact test on the cells
+## within a metre of p and stop at the first wall in the way.
+func _against_wall(p: Vector2) -> bool:
+	if MapData._wall_grid.is_empty():
+		return MapData.room_at(p) < 0.9        # builds the grid on first use
+	for x in range(MapData._cell(p.x - 1.0), MapData._cell(p.x + 1.0) + 1):
+		for z in range(MapData._cell(p.y - 1.0), MapData._cell(p.y + 1.0) + 1):
+			for e in MapData._wall_grid.get(Vector2i(x, z), []):
+				if Geometry2D.get_closest_point_to_segment(p, e[0], e[1]).distance_to(p) < 0.9:
+					return true
+	return false
 
 func _try_terraza(s, rng: RandomNumberGenerator, spacing: float) -> bool:
 	var h: String = s.road["h"]
@@ -734,13 +766,17 @@ func _try_terraza(s, rng: RandomNumberGenerator, spacing: float) -> bool:
 			return false
 	for side in [1.0, -1.0]:
 		var c: Vector2 = mid + n * side * (edge + 2.3)
+		if bare(c):
+			continue
 		var fits := true
 		for along in [-3.6, 0.0, 3.6]:
 			for across in [-1.3, 1.3]:
-				if MapData.room_at(c + u * along + n * across) < 0.9 or bare(c + u * along + n * across):
+				var corner: Vector2 = c + u * along + n * across
+				if _against_wall(corner) or bare(corner):
 					fits = false                                     # (nor on a spot kept bare: world.sin_muebles, Pretil's islands)
-		if bare(c):
-			fits = false
+					break
+			if not fits:
+				break
 		if not fits:
 			continue
 		_make_terraza(c, u, n, rng)
@@ -814,22 +850,39 @@ var _wear_tex: Texture2D
 static func _v2(x) -> Vector2:
 	return x if x is Vector2 else Vector2(float(x[0]), float(x[1]))
 
-## places no graffiti goes: the houses built by hand from photos, and the landmarks ([where, how far off])
-func _tag_keep_off() -> Array:
-	var out: Array = []
-	for h in MapData.houses:
+## Index the entire circle, including the cell boundary, so each wall only tests
+## the few houses nearby. The final test still uses the original exact distance.
+func _keep_clear(grid: Dictionary, p: Vector2, radius: float) -> void:
+	var reach := Vector2.ONE * (radius + 0.001)
+	MapData._grid_add(grid, p - reach, p + reach, [p, radius])
+
+func _tag_blocked(grid: Dictionary, at: Vector2) -> bool:
+	var cell := Vector2i(MapData._cell(at.x), MapData._cell(at.y))
+	for k in grid.get(cell, []):
+		if at.distance_to(k[0]) < k[1]:
+			return true
+	return false
+
+## places no graffiti goes: the houses built by hand from photos, and the landmarks
+func _tag_keep_off() -> Dictionary:
+	var out := {}
+	var houses: Array = MapData.houses
+	for i in houses.size():
+		if i % 512 == 511:
+			await game._boot_breath()
+		var h: Dictionary = houses[i]
 		var o := _v2(h["o"])
 		var u := _v2(h["u"])
 		var length := float(h.get("len", 10.0))
-		out.append([o + u * length / 2.0, length / 2.0 + 3.0])
+		_keep_clear(out, o + u * length / 2.0, length / 2.0 + 3.0)
 	if MapData.church.has("o"):
-		out.append([_v2(MapData.church["o"]), 45.0])
+		_keep_clear(out, _v2(MapData.church["o"]), 45.0)
 	if MapData.townhall.has("m"):
-		out.append([_v2(MapData.townhall["m"]), 30.0])
+		_keep_clear(out, _v2(MapData.townhall["m"]), 30.0)
 	if MapData.salud.has("o"):
-		out.append([_v2(MapData.salud["o"]), 45.0])
+		_keep_clear(out, _v2(MapData.salud["o"]), 45.0)
 	if MapData.coop.has("o"):
-		out.append([_v2(MapData.coop["o"]), 40.0])
+		_keep_clear(out, _v2(MapData.coop["o"]), 40.0)
 	return out
 
 func _place_tags() -> void:
@@ -841,8 +894,9 @@ func _place_tags() -> void:
 	_tag_shader.code = TAG_SHADER
 	_wear_tex = load("res://assets/penas/desgaste.png")
 	for id in Creator.PENA_IDS:
+		await game._boot_breath()
 		_tag_tex.append(load("res://assets/penas/%s.png" % id))
-	var keep_off := _tag_keep_off()
+	var keep_off := await _tag_keep_off()
 	var cands: Array = []
 	for style in range(MapData.walls.size()):
 		if not TAG_SPANS.has(style):
@@ -850,6 +904,8 @@ func _place_tags() -> void:
 		var w: Array = MapData.walls[style]
 		var wy: Array = MapData.wall_y[style] if style < MapData.wall_y.size() else []
 		for i in range(w.size() / 7):
+			if i % 256 == 255:
+				await game._boot_breath()
 			var o := i * 7
 			var a := Vector2(w[o], w[o + 1])
 			var b := Vector2(w[o + 2], w[o + 3])
@@ -864,9 +920,9 @@ func _place_tags() -> void:
 			var at := a + u * float(best[0])
 			if at.distance_to(TOWN) > TAG_REACH:
 				continue
-			if MapData.road_edge_dist(at + n * 2.5) > 2.5 or MapData.room_at(at + n * 1.2) < 0.9:
+			if MapData.road_edge_dist(at + n * 2.5) > 2.5 or _tag_blocked(keep_off, at):
 				continue                                                 # must face a street you can stand in
-			if keep_off.any(func(k): return at.distance_to(k[0]) < k[1]):
+			if _against_wall(at + n * 1.2):
 				continue
 			var base: float = float(wy[i]) if i < wy.size() else MapData.height(at + n * 0.4)
 			cands.append([at, n, float(best[1]), maxf(base, MapData.height(at + n * 0.4))])
@@ -1057,7 +1113,7 @@ func _place_ramps() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
 	var cands: Array = []
-	for s in MapData.segs:
+	for s: MapData.Seg in MapData.segs:
 		var h: String = s.road["h"]
 		if s.road["k"] != 0 or h.begins_with("motorway") or h == "service":
 			continue
@@ -1092,6 +1148,8 @@ func _place_ramps() -> void:
 		var u: Vector2 = (s.b - s.a).normalized() * (1.0 if rng.randf() < 0.5 else -1.0)
 		var right := Vector2(u.y, -u.x)
 		_trailer(mid + right * s.hw * 0.45, atan2(u.x, u.y))
+		if ramps.size() % 4 == 0:
+			await game._boot_breath()
 	for req in world.extra_ramps:               # the builders' skips seen in the street photos (after the trailers: the first ramp stays a trailer)
 		_skip(req[0], float(req[1]))
 

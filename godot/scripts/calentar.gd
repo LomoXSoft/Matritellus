@@ -16,13 +16,36 @@ var G
 var _made: Array = []           # what the museum put up (to be taken away)
 var _npcs: Array = []
 var _night := false             # (the lanterns are lit round wherever the camera is: lights.gd)
+var _quick: bool = OS.get_cmdline_user_args().has("--calentar-breve")
+var _timing: bool = OS.get_cmdline_user_args().has("--timing")
+var _last_us := 0
+var _last_drawn := 0
+var _last_pipes := 0
+var _looks := 0
+
+# Draw counts are collected separately from the wall clock. Some platforms can
+# skip presentation in the background. Missing data must not mark a cold GPU warm.
+func _mark(section := "") -> void:
+	if not _timing:
+		return
+	var now := Time.get_ticks_usec()
+	var drawn := Engine.get_frames_drawn()
+	var made: int = G.pipelines_made()
+	if section != "":
+		print("warm: %s %d ms, %d draws, %d views, %d pipelines" % [
+			section, (now - _last_us) / 1000, drawn - _last_drawn, _looks, made - _last_pipes])
+	_last_us = now
+	_last_drawn = drawn
+	_last_pipes = made
+	_looks = 0
 
 ## has this version of the game run on this graphics card before? (The game's own version is in it too since 0.0.14: a
 ## friend of the user's, updating from 0.0.11 to 0.0.13, saw the loading reach 100 % and the game not come up -- with the
 ## same mark as before, nothing was made behind the loading screen, and everything the new version draws for the first
 ## time was made all at once on the title's first frame. Now each new version makes them again, behind the bar.)
 static func key() -> String:
-	return "%s|%s|%s|%s" % [VERSION, Engine.get_version_info().get("string", ""), RenderingServer.get_video_adapter_name(),
+	var v := VERSION + ("-breve" if OS.get_cmdline_user_args().has("--calentar-breve") else "")
+	return "%s|%s|%s|%s" % [v, Engine.get_version_info().get("string", ""), RenderingServer.get_video_adapter_name(),
 		String(ProjectSettings.get_setting("application/config/version", ""))]
 
 static func needed() -> bool:
@@ -39,30 +62,46 @@ func run(game, say: Callable) -> void:
 	var hour: float = G.clock                      # (the clock: G.time is the seconds since the start, and put back as an hour it left the title and the creator at five in the morning)
 	var start: Vector2 = G._start["p"]
 	var along: Vector2 = G._start.get("u", Vector2(0, 1))
+	var first_draw := Engine.get_frames_drawn()
+	_mark()
 	await _museum(start, along)
+	_mark("museum")
 	await _hud()
-	await _fly(start)
+	_mark("hud")
+	# Keep every camera position, including high and low views and both light
+	# conditions. Only trim repeated redraws of the same view behind the board.
+	await _fly(start, 1 if _quick else 3)
+	_mark("day")
 	G.set_time(22.5)                              # the night: lanterns, lit windows, headlights
 	_night = true
 	for c in _made:
 		if c is VehicleBody3D:
 			c.set_lights(true, true)
 	await _look_from(start - along * 4.0, start + along * 14.0, 4)
-	await _fly(start, 4, 1)
+	_mark("lamps")
+	await _fly(start, 1 if _quick else 4)
+	_mark("night")
 	_night = false
 	G.set_time(hour)
 	if G.lights != null:
 		G.lights.tick(1.0, start)
 	_clear()
-	Settings.data["warm"] = key()
-	Settings.save()
+	_mark("cleanup")
+	if not _quick or Engine.get_frames_drawn() - first_draw >= _requested:
+		Settings.data["warm"] = key()
+		Settings.save()
+	elif _timing:
+		print("warm: skipped frames, leaving profile cold")
 
+var _requested := 0
 func _frames(n: int) -> void:
+	_requested += n
 	for i in range(n):
 		await get_tree().process_frame
 
 ## puts the camera at `from` (6 m up) looking at `at`, and draws `n` frames
 func _look_from(from: Vector2, at: Vector2, n: int, high := 6.0) -> void:
+	_looks += 1
 	var eye := MapData.at(from, high)
 	var target := MapData.at(at, 1.2)
 	if eye.distance_to(target) < 0.5:
@@ -117,6 +156,7 @@ func _museum(start: Vector2, along: Vector2) -> void:
 	for s in range(6):                            # skid marks
 		var a: Vector2 = start + along * (8.0 + s * 0.4) + side * 2.0
 		G.derrape._lay(MapData.at(a, 0.0), MapData.at(a + along * 0.4, 0.0))
+	_mark("models")
 	for i in range(5):
 		await _look_from(start - along * (2.0 + i), start + along * 14.0, 3, 2.0 + 2.0 * float(i))
 

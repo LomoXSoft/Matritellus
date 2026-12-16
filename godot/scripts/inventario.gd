@@ -1,5 +1,5 @@
 extends Control
-## Animal Crossing-style pocket inventory (opened on foot with I / Xbox Y / PS Triangle, or "Mochila" on touch).
+## The field bag opens on foot with I, Y, Triangle or the touch button.
 ## Two tabs:
 ##   0 - Objetos       (usable / consumable / discardable items: saffron, takeaway food, pitillos, etc.)
 ##   1 - Objetos clave (non-sellable, non-droppable key & mission items: phone, peña neckerchief, bat, spray, posters...)
@@ -10,30 +10,52 @@ const COLS := 4
 const ROWS := 3
 const SLOTS := COLS * ROWS
 
-const CREAM := Color("fcf6e5")
-const POCKET := Color("eee3c8")
-const POCKET_SEL := Color("fff8dc")
-const INK := Color("4a3424")
-const SUB := Color("7a634f")
-const TAB_OBJ := Color("5aa84f")
-const TAB_KEY := Color("d98c2b")
-const GOLD := Color("e6b422")
-const RED := Color("c84438")
+const CREAM := Color("ffedc5")
+const INK := Color("392516")
+const GREEN := Color("385135")
+const RED := Color("a8331e")
+const BLUE := Color("193b62")
+const BOARD := Vector2(1440,810)
+const SHEET := Rect2(918,72,440,626)
+const LABELS := ["inv_tab_obj","inv_tab_key"]
+# Row order in the atlas exported by tools/morral.mjs.
+const ART := [
+	"cafe","azafran","kebab","galletas_perro","jamon_taper","vino","m_sarten",
+	"m_claveles","m_calcetines","m_manta","m_pimenton","m_acelgas","m_cinturon","m_bolso",
+	"movil_propio","movil","agenda","panuelo","firmas","spray","aceite",
+	"camara","carteles","bate","pitillo","tabaco","dron","bolsas",
+	"bragas","m_alfombra","m_cremallera","m_hule","m_bacalao","pollo","medio",
+	"bacaladitos","bocata","jamon","otro","llave","bolsillo"
+]
+const VERBS := {"cafe":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
+	"galletas_perro":"bag_feed","agenda":"bag_agenda","camara":"bag_camera"}
 
 var G
 var open := false
-var tab := 0                    # 0 = Objetos, 1 = Objetos clave
-var sel := 0                    # 0..SLOTS-1
+var tab := 0
+var sel := 0                    # absolute index, even on later pages
 var _mouse_was := Input.MOUSE_MODE_CAPTURED
-var _tab_rects: Array = []
-var _slot_rects: Array = []
-var _use_rect := Rect2()
-var _drop_rect := Rect2()
-var _close_rect := Rect2()
 var _list_cache: Array = []
+var _hit := {}
+var _pending := ""
+var _confirm := false
+var _cloth: Texture2D
+var _pieces: Texture2D
+var _serif: SystemFont
+var _heavy: FontVariation
+var _pen: Font
+var _notice := ""
+var _timer := Timer.new()
+var _desk := preload("res://scripts/fondo_panoramico.gd").new()
 
 func setup(game) -> void:
 	G = game
+	_timer.one_shot = true
+	_timer.timeout.connect(func():
+		_notice = ""
+		queue_redraw())
+	add_child(_timer)
+	Controls.device_changed.connect(queue_redraw)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
@@ -47,6 +69,16 @@ func toggle() -> void:
 func show_bag() -> void:
 	if open:
 		return
+	_cloth = load("res://assets/morral/lona.png")
+	_pieces = load("res://assets/morral/piezas.png")
+	if _serif == null:
+		_serif = SystemFont.new()
+		_serif.font_names = PackedStringArray(["Georgia","Noto Serif","Liberation Serif","DejaVu Serif","serif"])
+		_serif.fallbacks = [ThemeDB.fallback_font]
+		_heavy = FontVariation.new()
+		_heavy.base_font = _serif
+		_heavy.variation_embolden = 0.7
+		_pen = preload("res://scripts/menu.gd").paint_font()
 	open = true
 	visible = true
 	sel = 0
@@ -62,6 +94,13 @@ func close() -> void:
 	if not open:
 		return
 	open = false
+	_pending = ""
+	_notice = ""
+	_hit.clear()
+	_timer.stop()
+	_cloth = null
+	_pieces = null
+	_desk.clear()
 	visible = false
 	G._hold_world(false)
 	if not G.paused and not Touch.on:
@@ -266,6 +305,7 @@ func key_items() -> Array:
 			"id": "camara",
 			"icon": "camara",
 			"name": Loc.t("inv_n_camara"),
+			"usable": true,
 			"desc": Loc.t("inv_d_camara"),
 			"qty": 1,
 			"key": true,
@@ -290,9 +330,14 @@ func _current_list() -> Array:
 	return normal_items() if tab == 0 else key_items()
 
 func _refresh() -> void:
-	_list_cache = _current_list()
-	sel = clampi(sel, 0, SLOTS - 1)
+	_refresh_selection()
 	queue_redraw()
+
+func _refresh_selection() -> void:
+	_list_cache = _current_list()
+	sel = clampi(sel, 0, maxi(0, _list_cache.size() - 1))
+	if _pending != "" and (_selected_item() == null or _selected_item().id != _pending):
+		_pending = ""
 
 ## an item's technical line, "(what it does)", or "" if it has none (Loc inv_t_<id>)
 static func tech_line(id: String) -> String:
@@ -337,8 +382,7 @@ func use_selected() -> bool:
 				close()
 				return G.perros.feed(dog)
 		Sfx.beep(196.0, 0.12, 1, -14.0)
-		if G.hud != null:
-			G.hud.toast(Loc.t("t_galletas_no_dog"), 2.4)
+		_tell(Loc.t("t_galletas_no_dog"))
 		return false
 	remove_item(id, 1)
 	close()
@@ -348,8 +392,7 @@ func use_selected() -> bool:
 func drop_selected() -> bool:
 	if tab != 0:
 		Sfx.beep(196.0, 0.08, 1, -16.0)
-		if G.hud != null:
-			G.hud.toast(Loc.t("inv_no_drop"), 2.2)
+		_tell(Loc.t("inv_no_drop"))
 		return false
 	var it = _selected_item()
 	if it == null or not bool(it.get("droppable", false)):
@@ -357,337 +400,316 @@ func drop_selected() -> bool:
 	var nm: String = String(it["name"])
 	remove_item(String(it["id"]), 1)
 	Sfx.beep(320.0, 0.07, 1, -16.0)
-	if G.hud != null:
-		G.hud.toast(Loc.t("inv_dropped") % nm, 2.2)
+	_tell(Loc.t("inv_dropped") % nm)
 	_refresh()
 	return true
+
+func _tell(message: String) -> void:
+	_notice = message
+	_timer.start(2.4)
+	queue_redraw()
+
+func _page() -> int:
+	return floori(sel / float(SLOTS))
+
+func _pages() -> int:
+	return maxi(1, ceili(_list_cache.size() / float(SLOTS)))
+
+func _select(index: int) -> void:
+	_notice = ""
+	sel = clampi(index, 0, maxi(0, _list_cache.size() - 1))
+	Sfx.beep(520.0, 0.03, 1, -20.0)
+	queue_redraw()
+
+func _flip(step: int) -> void:
+	if _pages() > 1:
+		_select(posmod(_page() + step, _pages()) * SLOTS + sel % SLOTS)
+
+func _switch(which: int) -> void:
+	tab = which
+	_notice = ""
+	sel = 0
+	Sfx.beep(600.0, 0.04, 1, -18.0)
+	_refresh()
+
+func _ask_drop() -> void:
+	var it = _selected_item()
+	if tab != 0 or it == null or not it.get("droppable", false):
+		return
+	_notice = ""
+	_pending = it.id
+	_confirm = false
+	_hit.clear()
+	queue_redraw()
+
+func _answer(discard: bool) -> void:
+	var id := _pending
+	_pending = ""
+	_hit.clear()
+	_refresh()
+	if discard and tab == 0 and _selected_item() != null and _selected_item().id == id:
+		drop_selected()
+
+func _board() -> Transform2D:
+	var s := _desk.menu_scale(size)
+	return Transform2D(0.0, Vector2.ONE*s, 0.0, (size-BOARD*s)*0.5)
+
+func _tap(p: Vector2) -> void:
+	for id in _hit:
+		if not _hit[id].has_point(p):
+			continue
+		if _pending != "":
+			_answer(id == "discard")
+			return
+		match id:
+			"close", "back": close()
+			"drop": _ask_drop()
+			"use": use_selected()
+			"prev": _flip(-1)
+			"next": _flip(1)
+			"normal", "key": _switch(int(id == "key"))
+			_: _select(int(id))
+		return
 
 func input(e: InputEvent) -> void:
 	if not open:
 		return
-	if e.is_action_pressed("inventory") or e.is_action_pressed("pause") or e.is_action_pressed("m_back"):
+	if e is InputEventMouseButton or e is InputEventScreenTouch:
+		if not e.pressed or (e is InputEventScreenTouch and e.canceled):
+			return
+		if e is InputEventMouseButton and e.button_index != MOUSE_BUTTON_LEFT:
+			if _pending == "" and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+				_flip(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+			return
+		_tap((_board().affine_inverse() * get_global_transform().affine_inverse()) * e.position)
+		return
+	var back := e.is_action_pressed("inventory") or e.is_action_pressed("pause") or e.is_action_pressed("m_back")
+	var accept := e.is_action_pressed("m_accept") or e.is_action_pressed("interact")
+	if _pending != "":
+		if back or accept:
+			_answer(not back and _confirm)
+		elif e.is_action_pressed("m_left") or e.is_action_pressed("m_right"):
+			_confirm = e.is_action_pressed("m_right")
+			queue_redraw()
+		return
+	if back:
 		close()
 		return
-	# Switch tabs: Tab / Q / LB / RB
-	if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_TAB, KEY_Q]) \
-			or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]):
-		tab = 1 - tab
-		sel = 0
-		Sfx.beep(600.0, 0.04, 1, -18.0)
-		_refresh()
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.physical_keycode:
+			KEY_TAB, KEY_Q:
+				_switch(1 - tab)
+				return
+			KEY_PAGEUP, KEY_PAGEDOWN:
+				_flip(-1 if e.physical_keycode == KEY_PAGEUP else 1)
+				return
+			KEY_DELETE:
+				_ask_drop()
+				return
+	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_switch(1 - tab)
 		return
-	# Grid navigation
+	var n := _list_cache.size()
+	if n == 0:
+		return
 	if e.is_action_pressed("m_left", true):
-		sel = (sel - 1 + SLOTS) % SLOTS
-		Sfx.beep(520.0, 0.03, 1, -20.0)
-		queue_redraw()
-		return
-	if e.is_action_pressed("m_right", true):
-		sel = (sel + 1) % SLOTS
-		Sfx.beep(520.0, 0.03, 1, -20.0)
-		queue_redraw()
-		return
-	if e.is_action_pressed("m_up", true):
-		sel = (sel - COLS + SLOTS) % SLOTS
-		Sfx.beep(520.0, 0.03, 1, -20.0)
-		queue_redraw()
-		return
-	if e.is_action_pressed("m_down", true):
-		sel = (sel + COLS) % SLOTS
-		Sfx.beep(520.0, 0.03, 1, -20.0)
-		queue_redraw()
-		return
-	if e.is_action_pressed("m_accept") or e.is_action_pressed("interact"):
+		_select(posmod(sel-1, n))
+	elif e.is_action_pressed("m_right", true):
+		_select((sel+1) % n)
+	elif e.is_action_pressed("m_up", true) or e.is_action_pressed("m_down", true):
+		var col := sel % COLS
+		var last_row := n - 1 - (n - 1) % COLS
+		if e.is_action_pressed("m_up", true):
+			_select(sel-COLS if sel >= COLS else mini(n-1,last_row+col))
+		else:
+			_select(col if sel >= last_row else mini(n-1,sel+COLS))
+	elif accept:
 		use_selected()
-		return
-	if e.is_action_pressed("punch") and not (e is InputEventMouseButton):
-		drop_selected()
-		return
-	# Mouse / Touch interaction
-	var at = null
-	if e is InputEventScreenTouch and e.pressed:
-		at = e.position
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		at = e.position
-	if at != null:
-		var lp: Vector2 = at - global_position
-		if _close_rect.has_point(lp):
-			close()
-			return
-		for ti in range(_tab_rects.size()):
-			if (_tab_rects[ti] as Rect2).has_point(lp):
-				if tab != ti:
-					tab = ti
-					sel = 0
-					Sfx.beep(600.0, 0.04, 1, -18.0)
-					_refresh()
-				return
-		for si in range(_slot_rects.size()):
-			if (_slot_rects[si] as Rect2).has_point(lp):
-				sel = si
-				Sfx.beep(520.0, 0.03, 1, -20.0)
-				queue_redraw()
-				return
-		if _use_rect.size.x > 0.0 and _use_rect.has_point(lp):
-			use_selected()
-			return
-		if _drop_rect.size.x > 0.0 and _drop_rect.has_point(lp):
-			drop_selected()
-			return
+	elif e.is_action_pressed("punch"):
+		_ask_drop()
 
-func _round_box(r: Rect2, col: Color, border := Color(0, 0, 0, 0), bw := 0.0, rad := 16.0) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = col
-	sb.set_corner_radius_all(int(rad))
-	if bw > 0.0:
-		sb.border_color = border
-		sb.set_border_width_all(int(bw))
-	draw_style_box(sb, r)
+func _text(value: String, r: Rect2, px: int, ink: Color, font: Font, left := false, wrap := false) -> void:
+	if value.is_empty():
+		return
+	if Loc.lang == "ja" and Loc.cjk != null:
+		font = Loc.cjk
+	var align := HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_CENTER
+	if wrap:
+		var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+		var measure := font.get_multiline_string_size(value,align,r.size.x,px,-1,flags)
+		while measure.y > r.size.y and px > 12:
+			px -= 1
+			measure = font.get_multiline_string_size(value,align,r.size.x,px,-1,flags)
+		var start := r.position + Vector2(0,(r.size.y-measure.y)*0.5+font.get_ascent(px))
+		draw_multiline_string(font,start,value,align,r.size.x,px,-1,ink,flags)
+		return
+	var w := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	if w > r.size.x:
+		px = maxi(12,floori(px*r.size.x/w))
+	draw_string(font, Vector2(r.position.x,r.get_center().y+(font.get_ascent(px)-font.get_descent(px))*0.5),value,align,r.size.x,px,ink)
+
+func _tilt(rect: Rect2, degrees: float) -> Transform2D:
+	var centre := rect.get_center()
+	return Transform2D(deg_to_rad(degrees),centre).translated_local(-centre)
+
+static func art_region(id: String) -> Rect2:
+	var i := ART.find(id)
+	if i < 0:
+		i = ART.find("otro")
+	return Rect2((i%7)*224,floori(i/7.0)*224,224,224)
+
+func _icon(id: String, centre: Vector2, width: float, angle := 0.0, parent := Transform2D.IDENTITY) -> void:
+	var r := Rect2(centre-Vector2.ONE*width*0.5,Vector2.ONE*width)
+	var src := art_region(id)
+	draw_set_transform_matrix(_board()*parent*_tilt(r,angle))
+	draw_texture_rect_region(_pieces,r,src)
+	draw_set_transform_matrix(_board()*parent)
+
+func _button(id: String, title: String, r: Rect2, ink: Color, parent := Transform2D.IDENTITY) -> void:
+	_hit[id] = parent*r
+	draw_rect(Rect2(r.position+Vector2(1,4),r.size),INK)
+	draw_rect(r,ink)
+	draw_rect(r,INK,false,2,true)
+	var seam := r.grow(-6)
+	var points := [seam.position,Vector2(seam.end.x,seam.position.y),seam.end,Vector2(seam.position.x,seam.end.y)]
+	for i in 4:
+		draw_dashed_line(points[i],points[(i+1)%4],Color("f9d99d"),1.4,5)
+	_text(title,r.grow(-10),26,CREAM,_heavy)
 
 func _draw() -> void:
 	if not open:
 		return
-	_list_cache = _current_list()
-	var sz := size
-	var font: Font = ThemeDB.fallback_font
-	# Soft backdrop tint
-	draw_rect(Rect2(Vector2.ZERO, sz), Color(0.08, 0.06, 0.04, 0.56))
+	_refresh_selection()
+	_hit.clear()
+	var board := _board()
+	draw_set_transform_matrix(board)
+	_desk.paint(self,board.origin/board.get_scale())
+	draw_texture(_cloth,Vector2.ZERO)
+	_icon("azafran",Vector2(343,111),58,-4)
+	_text(Loc.t("bag_title"),Rect2(374,74,239,67),42,GREEN,_pen)
+	for i in 2:
+		var r := Rect2(94+i*231,184,218 if i == 0 else 258,61)
+		_hit["normal" if i == 0 else "key"] = r
+		var src := Rect2(193,1344,256,77) if i == tab else Rect2(456,1344,261,77)
+		draw_texture_rect_region(_pieces,r.grow_individual(3,5,3,10),src)
+		_icon("bolsillo" if i == 0 else "llave",r.position+Vector2(29,30),34)
+		_text(Loc.t(LABELS[i]),r.grow_individual(-50,-6,-12,-6),25,INK if i == tab else CREAM,_heavy)
+	for side in [-1,1]:
+		var r := Rect2(693+side*75,188,54,51)
+		if _pages() > 1:
+			_hit["prev" if side < 0 else "next"] = r.grow(5)
+		draw_rect(r,Color("82431e") if _pages()>1 else Color("66442677"))
+		draw_rect(r.grow(-2),Color("c39758"),false,2)
+		_text("‹" if side < 0 else "›",r,39,CREAM if _pages()>1 else Color("bba579"),_heavy)
+	_text("%d / %d" % [_page()+1,_pages()],Rect2(674,184,92,57),24,CREAM,_heavy)
+	for cell in SLOTS:
+		var r := Rect2(93+(cell%COLS)*188,267+floori(cell/float(COLS))*144,173,132)
+		var index := _page()*SLOTS+cell
+		if index >= _list_cache.size():
+			draw_circle(r.get_center(),4,Color("43352277"))
+			continue
+		var it: Dictionary = _list_cache[index]
+		_hit[str(index)] = r
+		if index == sel:
+			draw_texture_rect_region(_pieces,r.grow(8),Rect2(0,1342,189,148))
+		_icon(it.id,r.get_center()+Vector2(0,-2 if index == sel else 2),114 if index == sel else 107,-7 if cell%2 == 0 else 6)
+		if it.qty > 1:
+			var width := 28 + str(it.qty).length()*14
+			var ticket := Rect2(r.end-Vector2(width+9,37),Vector2(width,30))
+			draw_set_transform_matrix(_board()*_tilt(ticket,-4))
+			draw_rect(ticket,CREAM)
+			draw_rect(ticket,INK,false,1)
+			_text("×%d" % it.qty,ticket,21,INK,_heavy)
+			draw_set_transform_matrix(_board())
+	_draw_sheet()
+	draw_set_transform_matrix(_board())
+	_hit.close = Rect2(1350,22,64,64)
+	draw_circle(_hit.close.get_center(),31,RED,true,-1,true)
+	draw_circle(_hit.close.get_center(),31,CREAM,false,3,true)
+	_text("×",_hit.close,46,CREAM,_serif)
+	_footer()
+	if _pending != "":
+		_draw_dialog()
+	elif not _notice.is_empty():
+		var r := Rect2(76,650,764,66)
+		draw_rect(r,Color("18332a"))
+		draw_rect(r,CREAM,false,2)
+		_text(_notice,r.grow(-8),23,CREAM,_heavy,false,true)
 
-	var pw := minf(680.0, sz.x - 40.0)
-	var ph := minf(520.0, sz.y - 50.0)
-	var card := Rect2((sz - Vector2(pw, ph)) / 2.0, Vector2(pw, ph))
-
-	# Tabs sticking out of the top (Animal Crossing leaf-notebook style)
-	_tab_rects.clear()
-	var tab_w := 196.0
-	var tab_h := 40.0
-	var tab_defs := [
-		[Loc.t("inv_tab_obj"), TAB_OBJ],
-		[Loc.t("inv_tab_key"), TAB_KEY],
-	]
-	for ti in range(2):
-		var active: bool = ti == tab
-		var tr := Rect2(card.position.x + 28.0 + ti * (tab_w + 12.0), card.position.y - (tab_h - 6.0) + (0.0 if active else 6.0), tab_w, tab_h)
-		_tab_rects.append(tr)
-		_round_box(tr, tab_defs[ti][1] if active else (tab_defs[ti][1] as Color).darkened(0.28), INK, 3.0 if active else 2.0, 14.0)
-		var t_txt := String(tab_defs[ti][0])
-		var tw := font.get_string_size(t_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		draw_string(font, Vector2(tr.get_center().x - tw / 2.0, tr.position.y + 24.0), t_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("fff9eb"))
-
-	# Main rounded cream card
-	_round_box(Rect2(card.position + Vector2(6, 9), card.size), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0), 0.0, 24.0)
-	_round_box(card, CREAM, INK, 4.0, 24.0)
-
-	# Close button (top right of card)
-	_close_rect = Rect2(card.end.x - 46.0, card.position.y + 12.0, 32.0, 32.0)
-	_round_box(_close_rect, Color("e6d8bc"), INK, 2.0, 16.0)
-	draw_string(font, _close_rect.position + Vector2(10.0, 22.0), "×", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
-
-	# Header inside card
-	var head_txt := String(Loc.t("inv_title")) + "  ·  " + String(tab_defs[tab][0])
-	draw_string(font, card.position + Vector2(28.0, 36.0), head_txt, HORIZONTAL_ALIGNMENT_LEFT, pw - 90.0, 22, INK)
-
-	# Pocket grid (4 x 3)
-	_slot_rects.clear()
-	var gap := 14.0
-	var pad_x := 32.0
-	var grid_w := pw - pad_x * 2.0
-	var cell_w := (grid_w - gap * (COLS - 1)) / COLS
-	var cell_h := 84.0
-	var gy0 := card.position.y + 56.0
-	for i in range(SLOTS):
-		var col := i % COLS
-		var row := i / COLS
-		var r := Rect2(card.position.x + pad_x + col * (cell_w + gap), gy0 + row * (cell_h + gap), cell_w, cell_h)
-		_slot_rects.append(r)
-		var is_sel: bool = i == sel
-		_round_box(r, POCKET_SEL if is_sel else POCKET, GOLD if is_sel else Color("d5c6a8"), 4.0 if is_sel else 2.0, 16.0)
-		if i < _list_cache.size():
-			var it: Dictionary = _list_cache[i]
-			_draw_icon(String(it.get("icon", "")), r.get_center() + Vector2(0.0, -7.0), 22.0)
-			var nm: String = String(it["name"])
-			if nm.length() > 14:
-				nm = nm.left(13) + "…"
-			var nw := font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			draw_string(font, Vector2(r.get_center().x - nw / 2.0, r.end.y - 8.0), nm, HORIZONTAL_ALIGNMENT_LEFT, cell_w - 8.0, 12, INK)
-			var qty: int = int(it.get("qty", 1))
-			if qty > 1:
-				var qtxt := "×%d" % qty
-				var badge := Rect2(r.end.x - 36.0, r.position.y + 6.0, 30.0, 18.0)
-				_round_box(badge, TAB_OBJ if tab == 0 else TAB_KEY, INK, 1.0, 8.0)
-				draw_string(font, badge.position + Vector2(5.0, 14.0), qtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-		else:
-			draw_circle(r.get_center(), 5.0, Color("dfd2b5"))
-
-	# Description & action bar at bottom of card
-	var info := Rect2(card.position.x + 24.0, gy0 + ROWS * (cell_h + gap) + 6.0, pw - 48.0, card.end.y - (gy0 + ROWS * (cell_h + gap) + 6.0) - 34.0)
-	_round_box(info, Color("f3ead4"), Color("c9b99a"), 2.0, 14.0)
-	_use_rect = Rect2()
-	_drop_rect = Rect2()
-	var chosen = _selected_item()
-	if chosen != null:
-		draw_string(font, info.position + Vector2(14.0, 24.0), String(chosen["name"]), HORIZONTAL_ALIGNMENT_LEFT, info.size.x - 190.0, 18, INK)
-		draw_string(font, info.position + Vector2(14.0, 46.0), String(chosen["desc"]), HORIZONTAL_ALIGNMENT_LEFT, info.size.x - 190.0, 13, SUB)
-		# what it does, in brackets under its description (the user, 10 Dec 2026: "Nombre Objeto + Descripción Lore +
-		# Descripción Técnica", e.g. "(+25% desplazamiento a pie durante 24 horas)")
-		var tech := tech_line(String(chosen.get("id", "")))
-		var below := 68.0
-		if tech != "":
-			draw_string(font, info.position + Vector2(14.0, 66.0), tech, HORIZONTAL_ALIGNMENT_LEFT, info.size.x - 190.0, 13, TAB_OBJ.darkened(0.25))
-			below = 86.0
-		if tab == 1:
-			var can_use: bool = bool(chosen.get("usable", false))
-			draw_string(font, info.position + Vector2(14.0, below), Loc.t("inv_key_lock"), HORIZONTAL_ALIGNMENT_LEFT, info.size.x - (190.0 if can_use else 28.0), 13, TAB_KEY.darkened(0.15))
-			if can_use:                          # (a key item you can use: the pitillo)
-				_use_rect = Rect2(info.end.x - 104.0, info.position.y + 18.0, 92.0, 34.0)
-				_round_box(_use_rect, TAB_OBJ, INK, 2.0, 10.0)
-				var kt := String(Loc.t("inv_use"))
-				var kw := font.get_string_size(kt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-				draw_string(font, Vector2(_use_rect.get_center().x - kw / 2.0, _use_rect.position.y + 22.0), kt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
-		else:
-			var bx := info.end.x - 104.0
-			if bool(chosen.get("droppable", false)):
-				_drop_rect = Rect2(bx, info.position.y + 18.0, 92.0, 34.0)
-				_round_box(_drop_rect, RED, INK, 2.0, 10.0)
-				var dt := String(Loc.t("inv_drop"))
-				var dw := font.get_string_size(dt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-				draw_string(font, Vector2(_drop_rect.get_center().x - dw / 2.0, _drop_rect.position.y + 22.0), dt, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
-				bx -= 100.0
-			if bool(chosen.get("usable", false)):
-				_use_rect = Rect2(bx, info.position.y + 18.0, 92.0, 34.0)
-				_round_box(_use_rect, TAB_OBJ, INK, 2.0, 10.0)
-				var ut := String(Loc.t("inv_use"))
-				var uw := font.get_string_size(ut, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-				draw_string(font, Vector2(_use_rect.get_center().x - uw / 2.0, _use_rect.position.y + 22.0), ut, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+func _draw_sheet() -> void:
+	var tilt := _tilt(SHEET,1.4)
+	draw_set_transform_matrix(_board()*tilt)
+	_text(Loc.t("bag_pocket" if tab == 0 else "bag_important").to_upper(),Rect2(990,99,296,37),21,RED,_heavy)
+	for y in [137,141]:
+		draw_line(Vector2(957,y),Vector2(1319,y),RED,1.3,true)
+	var it = _selected_item()
+	if it == null:
+		_icon("azafran",Vector2(1138,268),190,-6,tilt)
+		_text(Loc.t("inv_empty_obj" if tab == 0 else "inv_empty_key"),Rect2(953,365,370,200),26,INK,_serif,false,true)
+		_button("back",Loc.t("tch_close"),Rect2(947,608,382,60),BLUE,tilt)
+		return
+	_icon(it.id,Vector2(1138,255),204,-7,tilt)
+	var stamp := Rect2(1241,316,78,40)
+	draw_set_transform_matrix(_board()*tilt*_tilt(stamp,7))
+	for n in [0,4]:
+		draw_rect(stamp.grow(-n),RED,false,1.5,true)
+	_text("× %d" % it.qty,stamp.grow(-5),23,RED,_heavy)
+	draw_set_transform_matrix(_board()*tilt)
+	_text(it.name,Rect2(946,365,384,61),37,BLUE,_pen)
+	_text(it.desc,Rect2(954,430,368,89),23,INK,_serif,false,true)
+	var tech := tech_line(it.id).trim_prefix("(").trim_suffix(")")
+	if it.id == "agenda":
+		tech = Loc.t("bag_news")
+	elif it.id == "panuelo":
+		tech = Loc.t("bag_scarf")
+	elif tech == "" and tab == 1:
+		tech = Loc.t("inv_key_lock")
+	elif tech == "" and it.id.begins_with("m_"):
+		tech = Loc.t("bag_market")
+	for y in [526,595]:
+		draw_dashed_line(Vector2(956,y),Vector2(1320,y),Color("af8154"),1.5,5)
+	_text(tech,Rect2(954,531,368,59),21,GREEN,_heavy,false,true)
+	var usable: bool = it.get("usable",false)
+	var can_drop: bool = tab == 0 and it.get("droppable",false)
+	var r := Rect2(947,611,183 if can_drop else 382,60)
+	if usable:
+		_button("use",Loc.t(VERBS.get(it.id,"inv_use")),r,GREEN,tilt)
 	else:
-		var empty_txt := String(Loc.t("inv_empty_obj" if tab == 0 else "inv_empty_key"))
-		draw_string(font, info.position + Vector2(16.0, 38.0), empty_txt, HORIZONTAL_ALIGNMENT_LEFT, info.size.x - 32.0, 15, SUB)
+		_button("back",Loc.t("tch_close"),r,BLUE,tilt)
+	if can_drop:
+		_button("drop",Loc.t("inv_drop"),Rect2(1146,611,183,60),RED,tilt)
 
-	# Footer hint
-	var foot := String(Loc.t("inv_foot"))
-	var fw := font.get_string_size(foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-	draw_string(font, Vector2(card.get_center().x - fw / 2.0, card.end.y - 12.0), foot, HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 13, SUB)
+func _draw_dialog() -> void:
+	_hit.clear()
+	draw_rect(_board().affine_inverse()*Rect2(Vector2.ZERO,size),Color("251507bd"))
+	var r := Rect2(420,262,600,286)
+	draw_rect(r,CREAM)
+	draw_rect(r.grow(-10),Color("996735"),false,3)
+	_text(Loc.t("bag_ask"),Rect2(460,284,520,59),40,BLUE,_pen)
+	var it = _selected_item()
+	_text(it.name,Rect2(453,352,534,42),27,INK,_heavy)
+	if it.qty > 1:
+		_text(Loc.t("bag_amount") % it.qty,Rect2(453,397,534,36),23,INK,_serif)
+	_button("keep",Loc.t("bag_keep"),Rect2(460,451,248,61),BLUE)
+	_button("discard",Loc.t("bag_one" if it.qty > 1 else "inv_drop"),Rect2(732,451,248,61),RED)
+	draw_rect(_hit["discard" if _confirm else "keep"].grow(6),Color("db9323"),false,5)
 
-func _draw_icon(kind: String, c: Vector2, r: float) -> void:
-	match kind:
-		"bate":
-			draw_line(c + Vector2(-r * 0.65, r * 0.65), c + Vector2(r * 0.65, -r * 0.65), Color("8a5a34"), 7.0, true)
-			draw_line(c + Vector2(-r * 0.65, r * 0.65), c + Vector2(-r * 0.25, r * 0.25), Color("26262b"), 5.0, true)
-			draw_circle(c + Vector2(r * 0.55, -r * 0.55), 5.0, Color("a67144"))
-		"spray":
-			draw_rect(Rect2(c + Vector2(-9, -6), Vector2(18, 22)), Color("d83295"))
-			draw_rect(Rect2(c + Vector2(-9, -6), Vector2(18, 22)), INK, false, 1.5)
-			draw_rect(Rect2(c + Vector2(-9, 1), Vector2(18, 8)), Color("f8f5ec"))
-			draw_rect(Rect2(c + Vector2(-6, -13), Vector2(12, 7)), Color("c5cad0"))
-			draw_rect(Rect2(c + Vector2(-3, -17), Vector2(6, 4)), INK)
-		"carteles":
-			draw_rect(Rect2(c + Vector2(-12, -16), Vector2(24, 30)), Color("3a86ff"))
-			draw_rect(Rect2(c + Vector2(-12, -16), Vector2(24, 30)), INK, false, 2.0)
-			draw_rect(Rect2(c + Vector2(-8, -10), Vector2(16, 8)), GOLD)
-			draw_line(c + Vector2(-8, 4), c + Vector2(8, 4), Color.WHITE, 2.0)
-			draw_line(c + Vector2(-8, 9), c + Vector2(5, 9), Color.WHITE, 2.0)
-		"agenda":                                # the notebook: its maroon cover, the rings down the side, a page's edge
-			draw_rect(Rect2(c + Vector2(-11, -15), Vector2(24, 30)), Color("fbf7ea"))
-			draw_rect(Rect2(c + Vector2(-13, -16), Vector2(24, 31)), Color("6b2a26"))
-			draw_rect(Rect2(c + Vector2(-13, -16), Vector2(24, 31)), INK, false, 1.8)
-			draw_rect(Rect2(c + Vector2(-6, -9), Vector2(13, 7)), Color("f3e2b3"))
-			for y in [-11, -4, 3, 10]:
-				draw_circle(c + Vector2(-13, y), 2.2, Color("c5cad0"))
-		"movil":
-			draw_rect(Rect2(c + Vector2(-9, -15), Vector2(18, 30)), Color("26262b"))
-			draw_rect(Rect2(c + Vector2(-7, -12), Vector2(14, 22)), Color("45d6ff"))
-			draw_circle(c + Vector2(0, 12.5), 1.8, Color("d0d4da"))
-		"panuelo":
-			var tri := PackedVector2Array([c + Vector2(-16, -10), c + Vector2(16, -10), c + Vector2(0, 14)])
-			draw_colored_polygon(tri, Color("d43b2f"))
-			draw_polyline(tri + PackedVector2Array([tri[0]]), INK, 1.8)
-		"jamon", "jamon_taper":
-			draw_circle(c + Vector2(-3, 0), 13.0, Color("a84624"))
-			draw_circle(c + Vector2(-3, 0), 13.0, INK, false, 1.8)
-			draw_line(c + Vector2(8, -2), c + Vector2(16, -7), Color("f4ecd8"), 5.0, true)
-		"kebab":
-			draw_rect(Rect2(c + Vector2(-8, -10), Vector2(16, 24)), Color("d8dce0"))
-			draw_circle(c + Vector2(0, -10), 8.0, Color("e5be7a"))
-			draw_circle(c + Vector2(0, -12), 5.0, TAB_OBJ)
-			draw_rect(Rect2(c + Vector2(-8, -10), Vector2(16, 24)), INK, false, 1.5)
-		"azafran":
-			for k in range(5):
-				var a := TAU * k / 5.0
-				draw_circle(c + Vector2(cos(a), sin(a)) * 8.0, 6.0, Color("8a4fb8"))
-			draw_circle(c, 4.0, Color("d93829"))
-		"firmas":
-			draw_rect(Rect2(c + Vector2(-11, -15), Vector2(22, 30)), Color("fbf7ea"))
-			draw_rect(Rect2(c + Vector2(-11, -15), Vector2(22, 30)), INK, false, 2.0)
-			for y in [-6, 0, 6]:
-				draw_line(c + Vector2(-7, y), c + Vector2(7, y), Color("3b5fa8"), 1.6)
-		"aceite":
-			draw_rect(Rect2(c + Vector2(-9, -8), Vector2(18, 22)), Color("d8c53a"))
-			draw_rect(Rect2(c + Vector2(-9, -8), Vector2(18, 22)), INK, false, 1.8)
-			draw_rect(Rect2(c + Vector2(-4, -15), Vector2(8, 7)), Color("5a7a1e"))
-		"pitillo":
-			draw_line(c + Vector2(-15, 6), c + Vector2(9, -6), Color("f4f2ec"), 6.0, true)
-			draw_line(c + Vector2(-15, 6), c + Vector2(-8, 2.5), Color("d99b4a"), 6.0, true)
-			draw_circle(c + Vector2(10, -6.5), 3.2, Color("ff5514"))
-			draw_arc(c + Vector2(12, -14), 4.0, PI * 0.5, PI * 1.6, 8, Color("b9b4ac"), 2.0)
-		"dron":                                   # a little quadcopter from above: an X of arms, four rotors, the body and its light
-			for k in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-				draw_line(c, c + k * 10.0, Color("2b2d33"), 3.0, true)
-				draw_circle(c + k * 10.0, 6.0, Color("c9d3dc"))
-				draw_arc(c + k * 10.0, 6.0, 0.0, TAU, 14, INK, 1.4)
-			draw_rect(Rect2(c + Vector2(-5, -5), Vector2(10, 10)), Color("3e424b"))
-			draw_rect(Rect2(c + Vector2(-5, -5), Vector2(10, 10)), INK, false, 1.4)
-			draw_circle(c + Vector2(0, -2), 1.8, Color("4fd16a"))
-		"camara":                                 # a camcorder: its dark body, the lens to the front, the red light
-			draw_rect(Rect2(c + Vector2(-13, -8), Vector2(20, 16)), Color("2b2d33"))
-			draw_rect(Rect2(c + Vector2(-13, -8), Vector2(20, 16)), INK, false, 1.6)
-			draw_rect(Rect2(c + Vector2(7, -5), Vector2(7, 10)), Color("3e424b"))
-			draw_rect(Rect2(c + Vector2(7, -5), Vector2(7, 10)), INK, false, 1.4)
-			draw_circle(c + Vector2(14, 0), 3.6, Color("7fb0d8"))
-			draw_rect(Rect2(c + Vector2(-10, -13), Vector2(10, 5)), Color("3e424b"))
-			draw_circle(c + Vector2(-8, -3), 2.2, Color("e5372b"))
-		"bolsas":                                 # two green shopping bags, one behind the other, with their handles
-			for k in [1, -1]:
-				var o: Vector2 = c + Vector2(k * 5.5, 1.0 - k * 1.5)
-				draw_arc(o + Vector2(0, -6), 4.5, PI, TAU, 10, INK, 1.8)
-				draw_rect(Rect2(o + Vector2(-7, -6), Vector2(14, 17)), Color("3f7f3a") if k > 0 else Color("5aa84f"))
-				draw_rect(Rect2(o + Vector2(-7, -6), Vector2(14, 17)), INK, false, 1.6)
-			draw_line(c + Vector2(-8, 4), c + Vector2(-3, 4), Color("e8f3d8"), 2.0)
-		"bragas":                                # Josefa's knickers from El Mercao' (bragas.gd)
-			var kn := PackedVector2Array([c + Vector2(-13, -8), c + Vector2(13, -8), c + Vector2(12, 2), c + Vector2(4, 11), c + Vector2(-4, 11), c + Vector2(-12, 2)])
-			draw_colored_polygon(kn, Color("e9d2b8"))
-			draw_polyline(kn + PackedVector2Array([kn[0]]), INK, 1.8)
-			draw_rect(Rect2(c + Vector2(-13, -12), Vector2(26, 5)), Color("f6efe4"))
-			draw_rect(Rect2(c + Vector2(-13, -12), Vector2(26, 5)), INK, false, 1.4)
-			draw_circle(c + Vector2(0, -9.5), 2.4, Color("d9728a"))
-		"tabaco":
-			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 26)), Color("f4f2ec"))
-			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 10)), Color("c82420"))
-			draw_rect(Rect2(c + Vector2(-10, -3), Vector2(20, 3)), GOLD)
-			draw_rect(Rect2(c + Vector2(-10, -12), Vector2(20, 26)), INK, false, 1.8)
-			draw_line(c + Vector2(5, -12), c + Vector2(5, -18), Color("d99b4a"), 3.0)
-		"cafe":                                  # a takeaway coffee from the Rize, for Wenceslao El Multiusos (multiusos.gd)
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-9, -11), c + Vector2(9, -11), c + Vector2(6, 13), c + Vector2(-6, 13)]), Color("f4efe4"))
-			draw_rect(Rect2(c + Vector2(-8, -2), Vector2(16, 7)), Color("7a4a2a"))
-			draw_rect(Rect2(c + Vector2(-11, -15), Vector2(22, 5)), Color("3a2a20"))
-			draw_polyline(PackedVector2Array([c + Vector2(-9, -11), c + Vector2(9, -11), c + Vector2(6, 13), c + Vector2(-6, 13), c + Vector2(-9, -11)]), INK, 1.6)
-		"vino":                                  # Vasile's Don Sifón: three claret bricks with a cream band (vasile.gd)
-			for k in [-1, 0, 1]:
-				var bo: Vector2 = c + Vector2(k * 8.0, 1.0)
-				draw_rect(Rect2(bo + Vector2(-4, -11), Vector2(8, 22)), Color("7a1f3d"))
-				draw_rect(Rect2(bo + Vector2(-4, -6), Vector2(8, 4)), Color("f1ece0"))
-				draw_rect(Rect2(bo + Vector2(-4, -11), Vector2(8, 22)), INK, false, 1.4)
-			draw_line(c + Vector2(0, -10), c + Vector2(2, -17), Color("e9d45a"), 2.0)
-		"galletas_perro":
-			# Classic golden dog bone with ink outline
-			var bc := Color("d89b44")
-			for sx: float in [-11.0, 11.0]:
-				for sy: float in [-4.5, 4.5]:
-					draw_circle(c + Vector2(sx, sy), 5.6, INK)
-			draw_rect(Rect2(c + Vector2(-11.0, -5.0), Vector2(22.0, 10.0)), INK)
-			for sx: float in [-11.0, 11.0]:
-				for sy: float in [-4.5, 4.5]:
-					draw_circle(c + Vector2(sx, sy), 4.2, bc)
-			draw_rect(Rect2(c + Vector2(-11.0, -3.5), Vector2(22.0, 7.0)), bc)
-		_:
-			draw_circle(c, 12.0, GOLD)
-			draw_circle(c, 12.0, INK, false, 2.0)
+func _footer() -> void:
+	if Touch.on:
+		_text(Loc.t("bag_touch"),Rect2(50,750,1340,55),25,CREAM,_pen)
+		return
+	var pad := Controls.pad
+	var hints := [["LB RB" if pad else "Tab","bag_tabs"],["← ↑ ↓ →","bag_select"]]
+	if _pages() > 1 and not pad:
+		hints.append(["PgUp / PgDn","bag_page"])
+	if _hit.has("use"):
+		hints.append([Controls.glyph("ok"),"inv_use"])
+	if _hit.has("drop"):
+		hints.append(["X" if pad else ("Supr" if Loc.lang=="es" else "Del"),"inv_drop"])
+	hints.append([Controls.glyph("esc"),"tch_close"])
+	var width := 1372.0/hints.size()
+	for i in hints.size():
+		var key := Rect2(34+i*width,763,17+12*hints[i][0].length(),33)
+		draw_rect(key,CREAM)
+		_text(hints[i][0],key,18,INK,_serif)
+		_text(Loc.t(hints[i][1]),Rect2(key.end.x+10,753,width-key.size.x-22,53),21,CREAM,_serif,true)

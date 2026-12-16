@@ -227,6 +227,7 @@ static var probe_us := {}       # (--vecinos-malla: where the time goes)
 ## M4 of guion/plan_zonas.md, the user: «Both tracks», 13 Dec 2026): a body's box is some 2 m, steps of 0.03 mm. They
 ## were 81 MB of meshes in 2600, each neighbour his own. `--vecinos-sin-empaquetar`: as they were, to compare.
 static var pack_ok: bool = not OS.get_cmdline_user_args().has("--vecinos-sin-empaquetar")
+static var _reuse_npc := not OS.get_cmdline_user_args().has("--vecinos-sin-atajos")
 static func merge_under(holder: Node3D, stop: Array = [], pack := false) -> int:
 	var t0 := Time.get_ticks_usec()
 	var groups := {}
@@ -248,7 +249,7 @@ static func merge_under(holder: Node3D, stop: Array = [], pack := false) -> int:
 		return 0                                 # (one piece alone is worth it only for its colours: a shoe of three, merge_colours)
 	var t1 := Time.get_ticks_usec()
 	for m in merged:
-		_flat_add(groups, order, m[0], m[1])
+		_flat_add(groups, order, m[0], m[1], pack and _reuse_npc)
 	var t2 := Time.get_ticks_usec()
 	var meshes := {}                            # how it is drawn -> ArrayMesh
 	for key in order:
@@ -403,7 +404,14 @@ static func _flat_mat(mi: MeshInstance3D, s: int) -> Material:
 	return mi.mesh.surface_get_material(s)
 
 static var _flat_arrays := {}
-static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: Transform3D) -> void:
+## The triangles of a neighbour's piece are the same in another colour or
+## position. Only the starting vertex and the winding affect their indices.
+## At most 1 MiB of indices. Keep no extra reference to the original meshes.
+const _INDEX_LIMIT := 262144
+static var _shifted_indices := {}
+static var _index_count := 0
+
+static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: Transform3D, reuse: bool) -> void:
 	var how := [mi.cast_shadow, mi.visibility_range_end, mi.visibility_range_end_margin, mi.visibility_range_fade_mode, float(mi.get_meta("far0", 0.0))]
 	var nxf := Transform3D(xf.basis.inverse().transposed(), Vector3.ZERO)      # (normals: not stretched with the piece; their length does not matter)
 	var flip := xf.basis.determinant() < 0.0
@@ -435,6 +443,9 @@ static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: 
 		if not _flat_arrays.has(ck):
 			if _flat_arrays.size() >= 600:
 				_flat_arrays.clear()
+			if _flat_arrays.is_empty():
+				_shifted_indices.clear()
+				_index_count = 0
 			_flat_arrays[ck] = mi.mesh.surface_get_arrays(s)
 		var a: Array = _flat_arrays[ck]
 		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -468,7 +479,12 @@ static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: 
 			gr[5] = true
 		else:
 			pu.resize(base + n)
-		if baked:
+		if reuse and baked and col == null:
+			# A solid tint without vertex colours is a native fill. Keeping every
+			# shirt's or iris's colour array would cost more than the index cache.
+			pc.append_array(_bake_do(null, n, tint))
+			gr[6] = true
+		elif baked:
 			pc.append_array(_baked_colours(ck, col if vc_in else null, n, tint))
 			gr[6] = true
 		elif col != null and (col as PackedColorArray).size() == n:
@@ -486,7 +502,14 @@ static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: 
 			ix = idx
 		var at: int = pi.size()
 		var m: int = ix.size() - ix.size() % 3
-		if flip:
+		var offset_key = null
+		var shifted = null
+		if reuse and m >= 128 and (flip or base > 0):
+			offset_key = [mi.mesh.get_instance_id(), s, base, flip]
+			shifted = _shifted_indices.get(offset_key)
+		if shifted != null:
+			pi.append_array(shifted)
+		elif flip:
 			pi.resize(at + m)
 			for i in range(0, m, 3):
 				pi[at + i] = base + ix[i]
@@ -501,6 +524,9 @@ static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: 
 			pi.append_array(ix)
 			if m < ix.size():
 				pi.resize(at + m)
+		if offset_key != null and shifted == null and _index_count + m <= _INDEX_LIMIT and _shifted_indices.size() < 512:
+			_shifted_indices[offset_key] = pi.slice(at)
+			_index_count += m
 		gr[0] = pv
 		gr[1] = pn
 		gr[2] = pu

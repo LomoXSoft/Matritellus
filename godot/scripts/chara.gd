@@ -213,6 +213,10 @@ var _hx := 0.46            # how far out the hands hang (further on a wider body
 var _girth := 1.0
 
 func setup(o: Dictionary) -> void:
+	setup_body()
+	set_look(o)
+
+func setup_body() -> void:
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.38
@@ -223,7 +227,6 @@ func setup(o: Dictionary) -> void:
 	floor_snap_length = 0.3
 	vis = Node3D.new()
 	add_child(vis)
-	set_look(o)
 
 ## For a neighbour (game.gd _make_npc): a ball round the head and whatever is on it, as wide as they are, so that it
 ## stops at a wall or a fence with the body (the capsule is narrower than a head with a hat: they put their heads into
@@ -406,13 +409,104 @@ func _hibiscus(ang: float, at_y: float, petal: int, leaf: int) -> void:
 ## a mesh or two each (Parts.merge_under). The optimisation pass of 3 Dec 2026 (the user: «Sigue con los vecinos»):
 ## ~50 pieces each, all moved every tick. Not yours (the creator and the fitting room change one piece at a time).
 var merge_ok := false
-func _merge_pieces() -> void:
+static var _share_npc := not OS.get_cmdline_user_args().has("--vecinos-mallas-unicas")
+static var _shared_meshes := {}
+static var _eye_templates := {}
+const MAX_SHARED_MESHES := 384
+
+func _merge_pieces(eye_key: Array, ready_eye: ArrayMesh, piece := -1) -> void:
 	var stop: Array = [neck, _fl, _fr, _hl, _hr, _phone, _bat, _carro, _eyes_open, _eyes_closed, _stars]
-	for h in [inner, neck, _fl, _fr, _eyes_open, _eyes_closed]:
-		if h != null:
+	var holders := [inner, neck, _fl, _fr, _eyes_open, _eyes_closed]
+	for h in (holders if piece < 0 else [holders[piece]]):
+		if h == null:
+			continue
+		if h == _eyes_open and not eye_key.is_empty():
+			_merge_eyes(eye_key, ready_eye, stop)
+		elif _share_npc and (h == _fl or h == _fr or h == _eyes_open):
+			_merge_repeat(h, stop)
+		else:
 			Parts.merge_under(h, stop, true)       # (packed: parts.gd merge_under)
 
+## Most open eyes are a dozen pieces all in Parts.thin's smallest tier.
+## Keep their largest unscaled dimension to check the tier at another size.
+## A hit needs only a fresh instance, attached after thin like the usual merge.
+func _merge_eyes(key: Array, ready: ArrayMesh, stop: Array) -> void:
+	if ready != null:
+		var mi := MeshInstance3D.new()
+		mi.name = "merged"
+		mi.mesh = ready
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Parts._range(mi, 32.0)
+		_eyes_open.add_child(mi)
+		return
+	var longest := 0.0
+	for mi: MeshInstance3D in _eyes_open.get_children():
+		var box := mi.mesh.get_aabb().size * mi.scale.abs()
+		longest = maxf(longest, maxf(box.x, maxf(box.y, box.z)))
+	_merge_repeat(_eyes_open, stop)
+	if _eyes_open.get_child_count() != 1:
+		return
+	var eye := _eyes_open.get_child(0) as MeshInstance3D
+	if eye != null and eye.name == "merged" and eye.get_meta("far0", 0.0) == 32.0:
+		if _eye_templates.size() >= 128:
+			_eye_templates.clear()
+		_eye_templates[key] = [weakref(eye.mesh), longest]
+
+## Identical open eyes or shoes may share their final mesh, never their nodes.
+## Use the actual pieces after thin: the same shoe at another scale can have
+## a different range and the right foot is mirrored. Keys use object IDs and
+## values use weak references so the cache cannot keep a town's meshes alive.
+func _merge_repeat(holder: Node3D, stop: Array) -> void:
+	var children := holder.get_children()
+	var key := [Parts.merge_colours, Parts.pack_ok]
+	for c in children:
+		if not (c is MeshInstance3D) or c.get_child_count() != 0 or stop.has(c) or not c.visible or not Parts._flat_ok(c):
+			Parts.merge_under(holder, stop, true)
+			return
+		var mi := c as MeshInstance3D
+		key.append([mi.mesh.get_instance_id(), mi.transform, mi.cast_shadow, mi.visibility_range_end,
+			mi.visibility_range_end_margin, mi.visibility_range_fade_mode, mi.get_meta("far0", 0.0)])
+		for i in mi.mesh.get_surface_count():
+			var mat := Parts._flat_mat(mi, i)
+			key.append(mat.get_instance_id() if mat != null else 0)
+	if _shared_meshes.has(key):
+		var row: Array = _shared_meshes[key]
+		var mesh: ArrayMesh = row[0].get_ref()
+		if mesh != null:
+			var mi := MeshInstance3D.new()
+			mi.name = "merged"
+			mi.mesh = mesh
+			mi.cast_shadow = row[1]
+			mi.visibility_range_end = row[2]
+			mi.visibility_range_end_margin = row[3]
+			mi.visibility_range_fade_mode = row[4]
+			if row[5] > 0.0:
+				mi.set_meta("far0", row[5])
+			holder.add_child(mi)
+			for child in children:
+				child.free()
+			return
+	# Only reuse a single, fully merged output. Leave other cases to Parts.
+	if Parts.merge_under(holder, stop, true) == 0 or holder.get_child_count() != 1:
+		return
+	var merged := holder.get_child(0) as MeshInstance3D
+	if _shared_meshes.size() >= MAX_SHARED_MESHES:
+		_shared_meshes.clear()
+	_shared_meshes[key] = [weakref(merged.mesh), merged.cast_shadow, merged.visibility_range_end,
+		merged.visibility_range_end_margin, merged.visibility_range_fade_mode, merged.get_meta("far0", 0.0)]
+
 func set_look(o: Dictionary) -> void:
+	o = _look_clothes(o)
+	var eyes := _look_features(o)
+	_look_feet(o)
+	_look_hair(o)
+	_look_acc(o)
+	Parts.thin(vis)
+	if merge_ok and not track_layers:
+		_merge_pieces(eyes[0], eyes[1])
+	_look_mask(o)
+
+func _look_clothes(o: Dictionary) -> Dictionary:
 	look = o
 	var careta := String(o.get("careta", ""))        # (a mask of Camuñas's Pecados, from their stall: careta.gd)
 	if careta != "":                             # (over the face: no glasses nor beard under it, and no hat over it -- its band and its horns came through the brim)
@@ -430,9 +524,6 @@ func set_look(o: Dictionary) -> void:
 	neck = Node3D.new()
 	inner.add_child(neck)
 	var skin: int = o.get("skin", 0xf6c9a0)
-	var shoes: int = o.get("shoes", 0x4a3424)
-	var hair = o.get("hair", 0x4a3424)
-	var hair_c: int = hair if hair != null else 0x4a3424
 	_girth = float(o.get("build", 1.0))
 	var top_id: int = int(o.get("top", 0))
 	_hx = _r(0.68) + 0.096 + _top_pad(top_id) * _girth * 0.62
@@ -469,11 +560,27 @@ func set_look(o: Dictionary) -> void:
 	_clothes(top_id, o["shirt"], skin)
 	_tag_since("top", _ti, _tn)
 	_layers(top_id)                              # (a toquilla and a mandil, over any top: 25 Nov 2026)
+	return o
+
+func _look_features(o: Dictionary) -> Array:
+	var skin: int = o.get("skin", 0xf6c9a0)
+	var hair = o.get("hair", 0x4a3424)
+	var hair_c: int = hair if hair != null else 0x4a3424
+	var _ti: int
+	var _tn: int
 	# eyes, cheeks, brows
 	var eye_c: int = o.get("eye_color", 0x5a3a22)
 	var eyes: int = o.get("eyes", 0)
 	var lashes: int = o.get("lashes", 0)
-	var eh := _eyes(eyes, eye_c, lashes, skin)
+	var eye_key := []
+	var ready_eye: ArrayMesh
+	# Smiling eyes never blink. Tired eyes put shadows on the cheeks too.
+	if merge_ok and not track_layers and _share_npc and Parts._reuse_npc and eyes != 5 and eyes != 6:
+		eye_key = [eyes, eye_c, lashes, Parts.merge_colours, Parts.pack_ok]
+		var template = _eye_templates.get(eye_key)
+		if template != null and template[1] * absf(size) < 0.29999:   # leave borderline sizes to Parts.thin
+			ready_eye = template[0].get_ref()
+	var eh := _eyes(eyes, eye_c, lashes, skin, ready_eye != null)
 	for sx in [-1.0, 1.0]:
 		if sx < 0.0 and int(o.get("tatu_cara", 0)) == 4:
 			continue                                 # (the tribal covers that cheek)
@@ -490,6 +597,11 @@ func set_look(o: Dictionary) -> void:
 		_barba3(hair_c)
 	_tatu_cara(int(o.get("tatu_cara", 0)))
 	_piercing(int(o.get("piercing", 0)))
+	return [eye_key, ready_eye]
+
+func _look_feet(o: Dictionary) -> void:
+	var skin: int = o.get("skin", 0xf6c9a0)
+	var shoes: int = o.get("shoes", 0x4a3424)
 	var ankle: int = o.get("socks", skin)            # (socks under sandals or slides: the foot shows in their colour)
 	var shod: int = int(o.get("shoe_type", FIRST_CALZADO))     # (neighbours who say nothing of it: the new trainers, as the user asked on 16 Nov 2026)
 	var fx: float = 0.17 * lerpf(1.0, _girth, 0.55)
@@ -505,6 +617,10 @@ func set_look(o: Dictionary) -> void:
 	_phone = Parts.part("box", 0x1b1b1f, Vector3(0.54, 1.4, 0.1), Vector3(0.05, 0.24, 0.13))
 	_phone.visible = false
 	inner.add_child(_phone)
+
+func _look_hair(o: Dictionary) -> void:
+	var skin: int = o.get("skin", 0xf6c9a0)
+	var hair = o.get("hair", 0x4a3424)
 	var hat: String = o.get("hat", "")
 	if hair != null:
 		var style_id: int = int(o.get("hair_style", 0))
@@ -516,8 +632,13 @@ func set_look(o: Dictionary) -> void:
 		var has_fade: bool = style_id == 8 or (PELOS_CORTOS.has(style_id) and bool((PELOS_CORTOS[style_id] as Array)[1]))
 		if canas_lvl > 0 and not (canas_lvl == 4 and has_fade):
 			_canas(int(hair), canas_lvl, neck.get_children().slice(n0) + inner.get_children().slice(i0))
+
+func _look_acc(o: Dictionary) -> void:
+	var hair = o.get("hair", 0x4a3424)
+	var hair_c: int = hair if hair != null else 0x4a3424
+	var hat: String = o.get("hat", "")
 	var hatc: int = o.get("hat_color", 0xd9643a)
-	_ti = inner.get_child_count(); _tn = neck.get_child_count()
+	var _ti := inner.get_child_count(); var _tn := neck.get_child_count()
 	match hat:
 		"beret":
 			var brt_c: int = hatc if bool(o.get("harina", false)) else 0x26262b      # (harina: all of him white with flour, the Juani's Tío Gerardo)
@@ -594,9 +715,9 @@ func set_look(o: Dictionary) -> void:
 	_carro = null
 	if bool(o.get("carro", false)):
 		_carrito(int(o.get("carro_color", 0xb8202a)), String(o.get("carro_dibujo", "")))
-	Parts.thin(vis)                              # (eyes, buttons and earrings are not drawn from across the square)
-	if merge_ok and not track_layers:            # (after thin: what is drawn alike goes together)
-		_merge_pieces()
+
+func _look_mask(o: Dictionary) -> void:
+	var careta := String(o.get("careta", ""))
 	if careta != "":                             # (load, not preload: the festival's costumes know of this script, and few figures wear one)
 		load("res://scripts/camunas_fiesta_trajes.gd").careta_on(self, careta)
 
@@ -1511,10 +1632,13 @@ func _layers(top_id: int) -> void:
 ## front), height, lift off the body). Its uv: metres round the body, and metres up (or v itself, with `v_uv`, for a
 ## band with one row of pattern). The outermost `rim` of it (in u and v) has the vertex colour `edge`: piping. Cached
 ## by `key` (which must say everything the shape depends on: the build and the lift).
-static var _shells := {}
-func _shell(key: String, cols: int, rows: int, at: Callable, edge := Color(1, 1, 1), rim := 0.0, v_uv := false) -> ArrayMesh:
-	if _shells.has(key):
-		return _shells[key]
+# All builds and colours of a cut have the same sampling points and triangles.
+# The shared grid has no reference to a character, a material or its final mesh.
+static var _cloth_grids := {}
+static func _cloth_grid(cols: int, rows: int, rim: float) -> Array:
+	var key := [cols, rows, rim]
+	if _cloth_grids.has(key):
+		return _cloth_grids[key]
 	var us: Array = []
 	var vs: Array = []
 	for pair in [[us, cols], [vs, rows]]:
@@ -1528,27 +1652,63 @@ func _shell(key: String, cols: int, rows: int, at: Callable, edge := Color(1, 1,
 		else:
 			for k in range(n + 1):
 				out.append(float(k) / float(n))
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	var colours := PackedColorArray()
-	var uvs := PackedVector2Array()
 	var idx := PackedInt32Array()
-	var sl: float = _slope()
-	for v in vs:
-		for u in us:
-			var q: Vector3 = at.call(float(u), float(v))
-			var r: float = _r(q.y) + q.z
-			verts.append(Vector3(sin(q.x) * r, q.y, cos(q.x) * r))
-			norms.append(Vector3(sin(q.x) * cos(sl), sin(sl), cos(q.x) * cos(sl)))
-			uvs.append(Vector2(q.x * r, (1.0 - float(v)) if v_uv else -q.y))
-			var on_edge: bool = rim > 0.0 and (float(u) <= rim + 0.0001 or float(u) >= 1.0 - rim - 0.0001 or float(v) <= rim + 0.0001 or float(v) >= 1.0 - rim - 0.0001)
-			colours.append(edge if on_edge else Color(1, 1, 1))
 	var w: int = us.size()
+	idx.resize((vs.size() - 1) * (w - 1) * 6)
+	var dest := 0
 	for a in range(vs.size() - 1):
 		for b in range(w - 1):
 			var i0: int = a * w + b
 			var i1: int = i0 + w
-			idx.append_array([i0, i0 + 1, i1, i0 + 1, i1 + 1, i1])
+			idx[dest] = i0
+			idx[dest + 1] = i0 + 1
+			idx[dest + 2] = i1
+			idx[dest + 3] = i0 + 1
+			idx[dest + 4] = i1 + 1
+			idx[dest + 5] = i1
+			dest += 6
+	var border := PackedByteArray()
+	for v: float in vs:
+		for u: float in us:
+			var piping := rim > 0.0 and (u <= rim + 0.0001 or u >= 1.0 - rim - 0.0001 or v <= rim + 0.0001 or v >= 1.0 - rim - 0.0001)
+			border.append(int(piping))
+	var grid := [us, vs, idx, border]
+	_cloth_grids[key] = grid
+	return grid
+
+static var _shells := {}
+func _shell(key: String, cols: int, rows: int, at: Callable, edge := Color(1, 1, 1), rim := 0.0, v_uv := false) -> ArrayMesh:
+	if _shells.has(key):
+		return _shells[key]
+	var grid := _cloth_grid(cols, rows, rim)
+	var us: Array = grid[0]
+	var vs: Array = grid[1]
+	var idx: PackedInt32Array = grid[2]
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var colours := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var border: PackedByteArray = grid[3]
+	var count := border.size()
+	verts.resize(count)
+	norms.resize(count)
+	colours.resize(count)
+	uvs.resize(count)
+	var point := 0
+	var sl: float = _slope()
+	var sl_sin := sin(sl)
+	var sl_cos := cos(sl)
+	for v: float in vs:
+		for u: float in us:
+			var q: Vector3 = at.call(u, v)
+			var r: float = _r(q.y) + q.z
+			var sn := sin(q.x)
+			var cs := cos(q.x)
+			verts[point] = Vector3(sn * r, q.y, cs * r)
+			norms[point] = Vector3(sn * sl_cos, sl_sin, cs * sl_cos)
+			uvs[point] = Vector2(q.x * r, (1.0 - v) if v_uv else -q.y)
+			colours[point] = edge if border[point] else Color.WHITE
+			point += 1
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -2126,7 +2286,7 @@ func _eye_part(mesh: ArrayMesh, hex: int, pos: Vector3) -> MeshInstance3D:
 ## Eyes (0 normal · 1 big · 2 siesta · 3 almond · 4 button · 5 happy · 6 droopy · 7 sparkly · 8 sly)
 ## and eyelashes (0 none · 1 fine · 2 doll's · 3 winged liner). Keeps the signature forward-facing toy relief,
 ## wires organic blinking (_eyes_open / _eyes_closed), and returns the effective eye half-height for eyebrows.
-func _eyes(kind: int, eye_c: int, lashes: int, skin: int) -> float:
+func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false) -> float:
 	_eyes_open = null
 	_eyes_closed = null
 	_blink_t = -1.0
@@ -2205,6 +2365,8 @@ func _eyes(kind: int, eye_c: int, lashes: int, skin: int) -> float:
 			ew = 0.098; eh = 0.120; brow_eh = 0.120; ey = 1.420
 		8:                                       # De listo (clean flat-top D-shaped eye + sly side-eye)
 			ew = 0.088; eh = 0.086; brow_eh = 0.078; ey = 1.416; gaze_x = 0.024
+	if already_built:
+		return brow_eh
 
 	for sx in [-1.0, 1.0]:
 		var ex: float = sx * 0.17

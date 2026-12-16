@@ -1,7 +1,9 @@
 extends Control
 ## Draws the street map: a small north-up minimap around the player, or the whole town when full = true.
 
+const Plano = preload("res://scripts/plano_turistico.gd")
 var full := false
+var plan
 var zoom := 1.0              # (the whole town: how much closer, and how far from its middle; game.gd _map_nav)
 var pan := Vector2.ZERO
 var center := Vector2.ZERO
@@ -34,7 +36,7 @@ var people: Array = []       # in Vecinos and Minijuegos: [where, photo or null,
 var _tab_rects: Array = []   # the views' tabs, Rect2 in local coordinates
 var _row_first := 0          # the first row of the list drawn (a long list scrolls with the one picked)
 var _row_rects: Array = []   # Rect2 in local coordinates for mouse/touch click
-var _giver_hits: Array = []  # [Vector2 local_pos, float radius, String giver_id]
+var _giver_hits: Array = []  # [Vector2 local_pos, float radius, String giver_id, optional label rect]
 var last_draw_us := 0        # how long its last drawing took, in microseconds (selftest --mapa-zoom)
 var _passes := [[], [], []]  # segments by road kind: asphalt, dirt, footpath
 const CELL := 90.0
@@ -217,16 +219,17 @@ func _draw_town() -> void:
 		_build_extras()
 	town_draws += 1
 	var k := maxf(_town_k, 0.0001)
-	var cols := [Color("66758c"), Color("2d3544"), Color("3e495c")] if dark_gps else [Color("fffdf6"), Color("cdb07a"), Color("f3ead2")]
-	var blk_line := Color("273142") if dark_gps else Color("b79c6e")
+	var cols := [Color("66758c"), Color("2d3544"), Color("3e495c")] if dark_gps else [Color("fff8df"), Color("c5a06b"), Color("d2c49e")]
+	var blk_line := Color("273142") if dark_gps else Color("c1a47d")
 	var far := 20000.0                          # (the ground: well past anywhere the map can be moved to)
 	_town.draw_rect(Rect2(MapData.xmin - far, MapData.zmin - far, MapData.xmax - MapData.xmin + far * 2.0, MapData.zmax - MapData.zmin + far * 2.0),
-		Color("11161f") if dark_gps else Color("e9d9a6"))
+		Color("11161f") if dark_gps else Color("efe3c1"))
 	if _blk_lines.size() > 1:                    # city blocks
 		_town.draw_multiline(_blk_lines, blk_line, 1.0 / k)
 	for rl in _road_lines:
 		var kind: int = rl[0]
-		_town.draw_multiline(rl[2], cols[kind], maxf(2.0 if kind == 0 else 1.0, float(rl[1]) * 2.0 * k * 0.8) / k)
+		var colour: Color = Color("f8d695") if kind == 0 and not dark_gps and rl[1] >= 4.0 else cols[kind]
+		_town.draw_multiline(rl[2], colour, maxf(2.0 if kind == 0 else 1.0, float(rl[1]) * 2.0 * k * 0.8) / k)
 	for ex in _extras_lines:                     # (off the town's plan: the zones' roads and outlines, zonas.gd _plan)
 		var ek: int = ex[0]
 		if (ex[2] as PackedVector2Array).size() > 1:
@@ -304,18 +307,95 @@ func _draw_near() -> void:
 			_near.draw_line((zpts[zi] - c) * k, (zpts[zi + 1] - c) * k, zcol, zwide)
 	near_draw_us = Time.get_ticks_usec() - t_us
 
+## Keep infrequently changing artwork separate from the marker positions.
+## Only the round HUD uses these layers. The large map owns its own hit boxes.
+class MapIcon extends Node2D:
+	var kind := ""
+	var radius := 0.0
+	var portrait: Texture2D
+
+	func show_at(xf: Transform2D, what: String, r := 0.0, photo: Texture2D = null) -> void:
+		transform = xf
+		if kind != what or radius != r or portrait != photo:
+			kind = what
+			radius = r
+			portrait = photo
+			queue_redraw()
+		visible = true
+
+	func _draw() -> void:
+		match kind:
+			"goal", "door":
+				var door := kind == "door"
+				draw_circle(Vector2.ZERO, 10.0 if door else 8.0, Color("4a3424"))
+				draw_circle(Vector2.ZERO, 8.0 if door else 6.0, Color("38d64d"))
+				if door:
+					var rect := Rect2(-3.5, -5.5, 7.0, 10.0)
+					draw_rect(rect, Color("6b3f22"))
+					draw_rect(rect, Color("f8f2e2"), false, 1.2)
+					draw_circle(Vector2(1.6, 0.6), 0.9, Color("f2c94c"))
+			"giver":
+				draw_circle(Vector2.ZERO, radius + 1.5, Color("1a1612"))
+				if portrait != null:
+					draw_texture_rect(portrait, Rect2(-Vector2.ONE * radius, Vector2.ONE * radius * 2.0), false)
+				else:
+					draw_circle(Vector2.ZERO, radius - 1.0, Color("f2e6c8"))
+			"player":
+				var triangle := PackedVector2Array([Vector2(0,-10),Vector2(7,8),Vector2(0,4),Vector2(-7,8)])
+				draw_colored_polygon(triangle, Color("e8553d"))
+				draw_polyline(triangle + PackedVector2Array([triangle[0]]), Color.WHITE, 1.5, true)
+
+var _use_icons := (OS.has_feature("android") or OS.get_cmdline_user_args().has("--mapa-iconos")) and not OS.get_cmdline_user_args().has("--mapa-iconos-clasicos")
+var _icons: Node2D
+var _goal: MapIcon
+var _faces: Node2D
+var _marker: MapIcon
+
+func _show_layers(active: bool, count: int) -> void:
+	if active and _icons == null:
+		_icons = Node2D.new()
+		_icons.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_icons)
+		_goal = MapIcon.new()
+		_icons.add_child(_goal)
+		_faces = Node2D.new()
+		_icons.add_child(_faces)
+		_marker = MapIcon.new()
+		_icons.add_child(_marker)
+	if _icons == null:
+		return
+	_icons.visible = active
+	_goal.visible = target != null
+	var keep := count if active else 0
+	while _faces.get_child_count() < keep:
+		_faces.add_child(MapIcon.new())
+	while _faces.get_child_count() > keep:
+		_faces.get_child(-1).free()
+
+static func _project_route(points: PackedVector2Array, c: Vector2, k: float, half: Vector2) -> PackedVector2Array:
+	# Subtract first, then scale. Combining the transforms loses precision
+	# near the player when the route is far from the world origin.
+	var local := Transform2D(0.0, -c) * points
+	return Transform2D(Vector2(k, 0), Vector2(0, k), half) * local
+
 func _draw() -> void:
 	var t_us := Time.get_ticks_usec()
 	var sz := size
 	var k: float
 	var c: Vector2
+	var half := sz / 2.0
+	var field := Rect2()
 	if full:
-		k = minf(sz.x / (MapData.xmax - MapData.xmin), sz.y / (MapData.zmax - MapData.zmin)) * zoom
-		c = Vector2((MapData.xmin + MapData.xmax) / 2.0, (MapData.zmin + MapData.zmax) / 2.0) + pan
+		if plan == null:
+			plan = Plano.new()
+		var frame := _frame()
+		k = frame[0]
+		c = frame[1]
+		half = frame[2]
+		field = frame[3]
 	else:
 		k = sz.x / (2.0 * radius)
 		c = center
-	var half := sz / 2.0
 	var mid := half                               # (the middle of the control, whatever the turning does to `half`)
 	var near_ok: bool = NEAR_LAYER and round and not full and not dark_gps
 	if _near != null and _near.visible != near_ok:
@@ -372,12 +452,19 @@ func _draw() -> void:
 				continue
 			draw_line((zpts[zi] - c) * k + half, (zpts[zi + 1] - c) * k + half, zcol, zwide)
 	var pts: PackedVector2Array = MapData.route_pts
+	var line := PackedVector2Array()
 	if pts.size() > 1:
-		var line := PackedVector2Array()
-		line.append((center - c) * k + half)
-		for q in pts:
-			line.append((q - c) * k + half)
-		if dark_gps:
+		if pts.size() >= 16:
+			line = _project_route(pts, c, k, half)
+			line.insert(0, (center - c) * k + half)
+		else:
+			line.append((center - c) * k + half)
+			for q in pts:
+				line.append((q - c) * k + half)
+		if full:
+			draw_polyline(line,Color("fff8e4"),9.0,true)
+			draw_polyline(line,Color("b53825"),5.5,true)
+		elif dark_gps:
 			draw_polyline(line, Color(0.18, 0.58, 1.0, 0.35), 8.5, true)
 			draw_polyline(line, Color("389cff"), 4.0, true)
 		else:
@@ -429,12 +516,18 @@ func _draw() -> void:
 		var rcp: Vector2 = ((rc[0] as Vector2) - c) * k + half
 		draw_circle(rcp, 5.2, Color("141210"))
 		draw_circle(rcp, 3.8, rc[1] as Color)
+	var layered := _use_icons and round and not full and not dark_gps and coop_players.is_empty()
+	_show_layers(layered, givers.size())
 	if target != null:
 		var tp: Vector2 = (target - c) * k
 		var edge := sz.x / 2.0 - (24.0 if round else 8.0)
 		if not full and tp.length() > edge:
 			tp = tp.normalized() * edge
-		if target_door:          # (the person is inside: a door in the green, the way in -- entradas.gd)
+		if layered:
+			_goal.show_at(Transform2D(spin - PI, mid) * Transform2D(0.0, tp), "door" if target_door else "goal")
+		elif full and not target_door:
+			plan.pin(self,tp+half)
+		elif target_door:          # (the person is inside: a door in the green, the way in -- entradas.gd)
 			var dc := tp + half
 			draw_circle(dc, 10.0, Color("4a3424"))
 			draw_circle(dc, 8.0, Color("38d64d"))
@@ -446,11 +539,15 @@ func _draw() -> void:
 			draw_circle(tp + half, 6.0, Color("38d64d"))
 	# who has a mission for you: their photo in a circle, kept upright however the map turns; at the edge if far off
 	_giver_hits.clear()
+	var player_pos := (center - c)*k + half
 	if bare:                    # the people of the view: their photos, a green arrow over whoever has something for you now
 		var nfont: Font = ThemeDB.fallback_font
 		for pv in people:
 			var pat: Vector2 = ((pv[0] as Vector2) - c) * k + mid
 			var pr := 13.0
+			pat = plan.face_at(self,field,pat,player_pos,pr)
+			if pat == Vector2.INF:
+				continue
 			var pid := String(pv[2])
 			if not pid.contains(":"):              # (a neighbour's own id; a game's comes as "mg:<id>")
 				pid = "npc:" + pid
@@ -471,24 +568,30 @@ func _draw() -> void:
 						keep.append(pat + (q - pat).normalized() * (pr - 1.0))
 				draw_colored_polygon(keep, Color("15110e"))
 			elif pv[1] != null:
-				draw_texture_rect(pv[1], Rect2(pat - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false)
+				plan.portrait(self,pv[1],pat,pr)
 			else:
 				draw_circle(pat, pr - 1.0, Color("f2e6c8"))
-			if bool(pv[3]):
+			if bool(pv[3]) and pat.y >= field.position.y + pr + 13:
 				var tip := pat + Vector2(0.0, -pr - 3.0)
 				var tri := PackedVector2Array([tip, tip + Vector2(-6.0, -9.0), tip + Vector2(6.0, -9.0)])
 				draw_colored_polygon(tri, Color("38d64d"))
 				draw_polyline(tri + PackedVector2Array([tip]), Color("1a1612"), 1.2)
+			var label_rect := Rect2()
 			if zoom >= 2.0 or picked:          # (their names once you come closer, or for the one followed)
 				var nm := String(pv[4])
 				var nw: float = nfont.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 				var npos := pat + Vector2(-nw / 2.0, pr + 15.0)
+				npos.x = clampf(npos.x,field.position.x+4,field.end.x-nw-4)
+				if npos.y > field.end.y-7 or plan._tools_rect(self,field).intersects(Rect2(npos-Vector2(3,14),Vector2(nw+6,21))):
+					npos.y = pat.y - pr - (17.0 if bool(pv[3]) else 7.0)
+				label_rect = Rect2(npos-Vector2(3,14),Vector2(nw+6,21))
 				draw_string_outline(nfont, npos, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color("f8f2e2"))
 				draw_string(nfont, npos, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2a221c"))
-			_giver_hits.append([pat, pr + 6.0, pid])
+			_giver_hits.append([pat, pr + 6.0, pid, label_rect])
 	if not givers.is_empty() and not bare:
 		var turn := (spin - PI) if (round and not full) else 0.0
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var shown := 0
 		for gv in givers:
 			var gp: Vector2 = ((gv[0] as Vector2) - c) * k
 			var r := 15.0 if full else 13.0
@@ -498,10 +601,21 @@ func _draw() -> void:
 					gp = gp.normalized() * edge2
 					r = 10.0
 			var at := mid + gp.rotated(turn) if not full else gp + mid
+			if full:
+				at = plan.face_at(self,field,at,player_pos,r)
+				if at == Vector2.INF:
+					continue
+			if layered:
+				var face := _faces.get_child(shown) as MapIcon
+				face.show_at(Transform2D(0.0, at), "giver", r, gv[1])
+				shown += 1
+				continue
 			var gid: String = String(gv[2]) if gv.size() > 2 else ""
 			var tracked_here: bool = full and gid != "" and tracked_id == "giver:" + gid
 			draw_circle(at, r + (4.0 if tracked_here else 1.5), Color("38d64d") if tracked_here else Color("1a1612"))
-			if gv[1] != null:
+			if full and gv[1] != null:
+				plan.portrait(self,gv[1],at,r)
+			elif gv[1] != null:
 				draw_texture_rect(gv[1], Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false)
 			else:
 				draw_circle(at, r - 1.0, Color("f2e6c8"))
@@ -541,73 +655,42 @@ func _draw() -> void:
 					draw_string(cfont, cnpos, cnm, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("2a221c"))
 		if round and not full:
 			draw_set_transform(mid, spin - PI, Vector2.ONE)
-	var pp := (center - c) * k + half
-	var arrow := PackedVector2Array()
-	for v in [Vector2(0, -10), Vector2(7, 8), Vector2(0, 4), Vector2(-7, 8)]:
-		arrow.append(pp + v.rotated(PI - heading))
-	draw_colored_polygon(arrow, Color("2ea4ff") if dark_gps else Color("e8553d"))
-	draw_polyline(arrow + PackedVector2Array([arrow[0]]), Color.WHITE, 1.8 if dark_gps else 1.5, true)
+	if layered:
+		_marker.show_at(Transform2D(spin - PI, mid) * Transform2D(PI - heading, Vector2.ZERO), "player")
+	else:
+		var pp := player_pos
+		var arrow := PackedVector2Array()
+		for v in [Vector2(0, -10), Vector2(7, 8), Vector2(0, 4), Vector2(-7, 8)]:
+			arrow.append(pp + v.rotated(PI - heading))
+		if full:
+			draw_circle(pp,13.0,Color.WHITE,true,-1,true)
+			draw_circle(pp,10.5,Color("254774"),true,-1,true)
+		draw_colored_polygon(arrow, Color("254774") if full else (Color("2ea4ff") if dark_gps else Color("e8553d")))
+		draw_polyline(arrow + PackedVector2Array([arrow[0]]), Color.WHITE, 1.8 if dark_gps else 1.5, true)
 	if not round:
 		draw_rect(Rect2(Vector2.ZERO, sz), Color("4a3424"), false, 4.0)
 	_row_rects.clear()
 	_tab_rects.clear()
 	if full:
-		_tabs(sz)
-	if full and not missions.is_empty():
-		var font: Font = ThemeDB.fallback_font
-		var pw := minf(310.0, sz.x * 0.36)
-		var row_h := 32.0
-		var fits: int = maxi(3, int((sz.y - 14.0 - 54.0 - 52.0) / row_h))      # (above the foot's line: the rest scrolls)
-		var shown: int = mini(missions.size(), fits)
-		_row_first = clampi(map_sel - shown / 2, 0, missions.size() - shown)
-		var ph := 42.0 + shown * row_h + 12.0
-		var box := Rect2(14.0, 14.0, pw, ph)
-		draw_rect(Rect2(box.position + Vector2(4, 5), box.size), Color(0, 0, 0, 0.25))
-		draw_rect(box, Color("f8f2e2eb"))
-		draw_rect(box, Color("4a3424"), false, 2.5)
-		draw_string(font, box.position + Vector2(14.0, 26.0), Loc.t("map_missions" if view == 0 else "map_view_title_%d" % view), HORIZONTAL_ALIGNMENT_LEFT, pw - 24.0, 16, Color("4a3424"))
-		if _row_first > 0:
-			draw_string(font, box.position + Vector2(pw - 26.0, 26.0), "▲", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8a7a5e"))
-		if _row_first + shown < missions.size():
-			draw_string(font, box.position + Vector2(pw - 26.0, ph - 4.0), "▼", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("8a7a5e"))
-		draw_line(box.position + Vector2(10.0, 34.0), box.position + Vector2(pw - 10.0, 34.0), Color("c9b99a"), 1.5)
-		for i in range(_row_first, _row_first + shown):
-			var m: Dictionary = missions[i]
-			var rr := Rect2(box.position.x + 8.0, box.position.y + 40.0 + (i - _row_first) * row_h, pw - 16.0, row_h - 4.0)
-			_row_rects.append(rr)
-			var is_tracked: bool = String(m["id"]) == tracked_id
-			var is_sel: bool = i == map_sel
-			if is_sel:
-				draw_rect(rr, Color("f3e2b3"))
-				draw_rect(rr, Color("4a3424"), false, 1.5)
-			elif is_tracked:
-				draw_rect(rr, Color("e4f4df"))
-			var dot_col := Color("2fb84a") if (is_tracked and String(m["id"]) != "none") else (Color("c04838") if is_tracked else Color("b7a78a"))
-			draw_circle(Vector2(rr.position.x + 12.0, rr.get_center().y), 5.0, dot_col)
-			var txt := String(m["label"])
-			var most := 30
-			if txt.length() > most:
-				txt = txt.left(most - 1) + "…"
-			draw_string(font, Vector2(rr.position.x + 24.0, rr.position.y + 19.0), txt, HORIZONTAL_ALIGNMENT_LEFT, rr.size.x - 28.0, 14, Color("2a221c"))
-		var foot := String(Loc.t(("map_foot_mark" if marking else "map_foot") + ("_touch" if Touch.on else "")))
-		var fbox := Rect2(14.0, sz.y - 38.0, sz.x - 28.0, 26.0)
-		draw_rect(fbox, Color("f8f2e2e0"))
-		draw_rect(fbox, Color("4a3424"), false, 1.5)
-		draw_string(font, Vector2(fbox.position.x + 12.0, fbox.position.y + 18.0), foot, HORIZONTAL_ALIGNMENT_LEFT, fbox.size.x - 24.0, 13, Color("4a3424"))
+		plan.draw(self,k,half-c*k,line)
 
 	last_draw_us = Time.get_ticks_usec() - t_us
 ## the big map: the point of the town under its cross (its middle), and under a spot of the screen (null off the town)
 func _frame() -> Array:
-	var k: float = minf(size.x / (MapData.xmax - MapData.xmin), size.y / (MapData.zmax - MapData.zmin)) * zoom
+	var field := Plano.field(size)
+	var k: float = minf(field.size.x / (MapData.xmax - MapData.xmin), field.size.y / (MapData.zmax - MapData.zmin)) * zoom
 	var c := Vector2((MapData.xmax + MapData.xmin) / 2.0, (MapData.zmax + MapData.zmin) / 2.0) + pan
-	return [k, c]
+	return [k, c, field.get_center(), field]
 
 func cross() -> Vector2:
 	return _frame()[1]
 
 func world_at(global_pos: Vector2):
 	var f := _frame()
-	var w: Vector2 = (global_pos - global_position - size / 2.0) / float(f[0]) + (f[1] as Vector2)
+	var local := global_pos - global_position
+	if not f[3].has_point(local) or control_at(global_pos) != "":
+		return null
+	var w: Vector2 = (local - f[2]) / float(f[0]) + (f[1] as Vector2)
 	if w.x < MapData.xmin or w.x > MapData.xmax or w.y < MapData.zmin or w.y > MapData.zmax:
 		return null
 	return w
@@ -619,35 +702,8 @@ func row_at(global_pos: Vector2) -> int:
 			return i + _row_first
 	return -1
 
-## the views' tabs along the top, right of the list: the one on in the map's colours, the triggers' names at the ends
-func _tabs(sz: Vector2) -> void:
-	var font: Font = ThemeDB.fallback_font
-	var tw := 132.0
-	var th := 30.0
-	var hint := 0.0 if Touch.on else 34.0
-	var left_x := 14.0 + minf(310.0, sz.x * 0.36) + 14.0
-	var right_x := sz.x - (110.0 if Touch.on else 14.0)      # (clear of the phone's Cerrar button)
-	var tabs: int = VIEWS
-	tw = minf(tw, (right_x - left_x - hint * 2.0) / float(tabs))          # (three tabs: narrower where the screen is)
-	var total := tw * tabs + hint * 2.0
-	var x0 := maxf(left_x, (left_x + right_x) / 2.0 - total / 2.0)
-	var y0 := 14.0
-	var back := Rect2(x0, y0, total, th)
-	draw_rect(Rect2(back.position + Vector2(3, 4), back.size), Color(0, 0, 0, 0.22))
-	draw_rect(back, Color("f8f2e2eb"))
-	draw_rect(back, Color("4a3424"), false, 2.0)
-	if hint > 0.0:
-		var pad: bool = Controls.pad
-		draw_string(font, Vector2(x0 + 6.0, y0 + 20.0), "LT" if pad else "Z", HORIZONTAL_ALIGNMENT_CENTER, hint - 12.0, 13, Color("8a7a5e"))
-		draw_string(font, Vector2(x0 + total - hint + 6.0, y0 + 20.0), "RT" if pad else "X", HORIZONTAL_ALIGNMENT_CENTER, hint - 12.0, 13, Color("8a7a5e"))
-	for i in range(tabs):
-		var r := Rect2(x0 + hint + i * tw + 3.0, y0 + 3.0, tw - 6.0, th - 6.0)
-		_tab_rects.append(r)
-		var on := i == view
-		if on:
-			draw_rect(r, Color("4a3424"))
-		draw_string(font, Vector2(r.position.x, r.position.y + 17.0), Loc.t("map_view_%d" % i), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14,
-			Color("f8f2e2") if on else Color("4a3424"))
+func control_at(global_pos: Vector2) -> String:
+	return plan.control_at(global_pos - global_position) if plan != null else ""
 
 func tab_at(global_pos: Vector2) -> int:
 	var lp := global_pos - global_position
@@ -658,6 +714,8 @@ func tab_at(global_pos: Vector2) -> int:
 
 func giver_at(global_pos: Vector2) -> String:
 	var lp := global_pos - global_position
+	if full and (not _frame()[3].has_point(lp) or control_at(global_pos) != ""):
+		return ""
 	var best := ""
 	var best_d := INF
 	for g in _giver_hits:                        # (the nearest face: at the whole town's zoom they overlap)

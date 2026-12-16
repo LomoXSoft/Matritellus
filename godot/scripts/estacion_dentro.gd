@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the bus station (estacion.gd builds it in the town): its waiting room. The user, 28 November 2026:
 ## "Entrar al edificio, que haya una ventanilla con una "vendedora de tickets" como placeholder hasta que se me ocurra
 ## algo. Que diga que a donde quiere viajar en bus? Si los han quitado todos, o conduces o compartes coche o te

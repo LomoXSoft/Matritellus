@@ -1011,8 +1011,7 @@ func _reward() -> void:
 	G.folk.add("juani", TRUST)
 	G.add_pc(PC)
 	G._refresh_counts()
-	G.hud.stamp(Loc.t("stamp_done"))
-	Sfx.jingle([523, 659, 784, 1047], 0.12)
+	G.diario.publish("juani")
 	n.lines_key = "juani_despues"
 	if G.get("chismes") != null and G.chismes != null:
 		G.chismes.mission_over("juani")

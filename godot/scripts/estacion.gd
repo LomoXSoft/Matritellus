@@ -460,7 +460,7 @@ func _lay(uv_pts: Array, lift: float, key) -> void:
 	_lay_map(_mp(uv_pts), lift, key)
 
 ## ...and says how many square metres it really laid (the triangles' own area, on the map)
-func _lay_map(wpoly: PackedVector2Array, lift: float, key) -> float:
+func _lay_map(wpoly: PackedVector2Array, lift: float, key, retry_local := false) -> float:
 	var laid := 0.0
 	if wpoly.size() < 3:
 		return laid
@@ -481,6 +481,14 @@ func _lay_map(wpoly: PackedVector2Array, lift: float, key) -> float:
 					if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
 						continue
 					var idx := Geometry2D.triangulate_polygon(piece)
+					if idx.is_empty() and retry_local:
+						# A crack a few centimetres wide may lose precision hundreds
+						# of metres from the origin. Use local coordinates only to find
+						# the indices. The original points still sit on the facet.
+						var relative := PackedVector2Array()
+						for vertex in piece:
+							relative.append(vertex - piece[0])
+						idx = Geometry2D.triangulate_polygon(relative)
 					if idx.is_empty():              # (a piece it will not triangulate, pinched to no width somewhere: shrunk a hair and grown back it comes apart into sound ones)
 						var got := 0.0
 						var tris: Array = []            # (gathered first and laid once: the two ways never lie on each other)
@@ -1267,7 +1275,7 @@ func _ruin() -> void:
 			if Geometry2D.is_polygon_clockwise(strip):
 				strip.reverse()
 			for piece: PackedVector2Array in _outer(Geometry2D.intersect_polygons(strip, island)):
-				_lay_map(piece, 0.065, 0x3c3a36)
+				_lay_map(piece, 0.065, 0x3c3a36, true)
 			p = q
 	lost = lost0
 	# litter: cans, bottles, papers

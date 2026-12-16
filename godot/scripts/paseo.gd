@@ -216,6 +216,11 @@ func inside(p: Vector2, grow := 0.0) -> bool:
 
 ## the Paseo's edge and the north edge, every metre (as the game has its streets and houses)
 func _edges() -> void:
+	# All probes in one row run along the same short segment. A wall within 20 cm
+	# must overlap its padded bounds. Keep the exact distance test for those walls.
+	if MapData._wall_grid.is_empty():
+		MapData.room_at(O)
+	var roads := {}
 	var n := int(S_E - S_W) + 2
 	_vk.resize(n)
 	_vn.resize(n)
@@ -225,7 +230,7 @@ func _edges() -> void:
 		var k := 16.0
 		var v := vc(s) + WALK_HALF + BAND + 0.5
 		while v < 16.0:
-			if _on_road(s, v, 0.0):
+			if _near_road(spot(s, v), 0.0, roads):
 				k = v - 0.05
 				break
 			v += 0.1
@@ -234,19 +239,54 @@ func _edges() -> void:
 		var north := cap
 		var kind := "wall" if (s >= WALL_S0 and s < WALL_S1) else "fence"
 		v = vc(s) - WALK_HALF - BAND - 0.6
+		var walls := _row_walls(spot(s, v), spot(s, cap))
 		while v > cap:
 			var p := spot(s, v)
-			if car_dist(p) < 0.3:
+			if _near_road(p, 0.3, roads):
 				north = v + 0.05
 				kind = "fence"
 				break
-			if MapData.room_at(p) < 0.2:
+			if _near_wall(p, walls):
 				north = v + 0.05
 				kind = "house"
 				break
 			v -= 0.1
 		_vn[i] = north
 		_vn_kind[i] = kind
+
+## Same road candidates and fitted widths as car_dist, shared by thousands of probes.
+func _near_road(p: Vector2, margin: float, roads: Dictionary) -> bool:
+	var cell := Vector2i(MapData._cell(p.x), MapData._cell(p.y))
+	if not roads.has(cell):
+		var rows := []
+		for sg in MapData._seg_grid.get(cell, []):
+			if int(sg.road["k"]) == 0:
+				rows.append([sg, MapData.fitted_hw(sg)])
+		roads[cell] = rows
+	for row in roads[cell]:
+		if MapData.seg_point(row[0], p).distance_to(p) - float(row[1]) < margin:
+			return true
+	return false
+
+func _row_walls(a: Vector2, b: Vector2) -> Array:
+	# One spare centimetre for roundoff in the map transform.
+	var lo := a.min(b) - Vector2.ONE * 0.21
+	var hi := a.max(b) + Vector2.ONE * 0.21
+	var walls := []
+	for cx in range(MapData._cell(lo.x), MapData._cell(hi.x) + 1):
+		for cz in range(MapData._cell(lo.y), MapData._cell(hi.y) + 1):
+			for edge in MapData._wall_grid.get(Vector2i(cx, cz), []):
+				var p: Vector2 = edge[0]
+				var q: Vector2 = edge[1]
+				if minf(p.x, q.x) <= hi.x and maxf(p.x, q.x) >= lo.x and minf(p.y, q.y) <= hi.y and maxf(p.y, q.y) >= lo.y:
+					walls.append(edge)
+	return walls
+
+func _near_wall(p: Vector2, walls: Array) -> bool:
+	for edge in walls:
+		if Geometry2D.get_closest_point_to_segment(p, edge[0], edge[1]).distance_to(p) < 0.2:
+			return true
+	return false
 
 func _at(arr: PackedFloat32Array, s: float) -> float:
 	var f: float = clampf(s - S_W, 0.0, float(arr.size() - 1) - 0.001)
@@ -1217,11 +1257,17 @@ func _limb(a: Vector3, b: Vector3, ra: float, rb: float, key, sides := 8) -> voi
 
 # ---------------- the map's own trees ----------------
 ## the trees the map plants in the park go (this plants its own where the orthophoto has them)
-func _clear_map_trees() -> void:
+func trees_to_clear() -> PackedInt32Array:
+	var ids := PackedInt32Array()
 	for i in range(W.tree_info.size()):
 		var t: Dictionary = W.tree_info[i]
 		if t["down"]:
 			continue
 		if inside(t["p"], 0.5):
-			W.fell_tree(i)
-			felled += 1
+			ids.append(i)
+	return ids
+
+func _clear_map_trees() -> void:
+	for i in trees_to_clear():
+		W.fell_tree(i)
+		felled += 1

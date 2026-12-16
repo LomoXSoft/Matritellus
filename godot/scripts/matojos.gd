@@ -118,17 +118,49 @@ func _index() -> void:
 		if r.size() >= 3:
 			_grid_put(_areas, r, [r, int(a["k"])])
 
+# Vegetation needs the final footprint, including decorations not yet drawn.
+# Ship only the local rectangles. The transforms still come from this world.
+const ROOM_BOUNDS := "interiores.rect"
+var _room_rects := {}
+var restored_plants := false
+
 func _index_places() -> void:
+	var args := OS.get_cmdline_user_args()
+	var baking := args.has("--hornear-interiores")
+	if not baking and args.has("--interiores-cerca") and MapData.town == "" and not args.has("--sin-envio") and Envio.sello() != "":
+		var path := Envio.DIR + ROOM_BOUNDS
+		if FileAccess.file_exists(path):
+			var source := FileAccess.open(path, FileAccess.READ)
+			if source != null and source.get_length() > 0 and source.get_length() < 65536:
+				var record = source.get_var()
+				if record is Dictionary and record.get("stamp") == Envio.sello() and record.get("rooms") is Dictionary:
+					_room_rects = record["rooms"]
 	for c in world.get_children():
 		if c is Node3D and _hand_built(c):
 			var r = _place_rect(c)
 			if r != null:            # (one with nothing built in it yet, the Sala Cavernas's inside: late_places, once it has)
+				if baking and c.has_method("_draw_interior"):
+					_room_rects[c.get_script().resource_path.get_file().get_basename()] = r[1]
 				_indexed[c.get_instance_id()] = true
 				_places.append(r)
+	if baking:
+		var output := FileAccess.open("user://interiores_envio.rect", FileAccess.WRITE)
+		if output != null:
+			output.store_var({"stamp": Envio.sello(), "rooms": _room_rects})
+			output.close()
+	if (baking or args.has("--interiores-cerca")) and args.has("--timing"):
+		print("dry plants: %d indoor bounds" % _room_rects.size())
 
 ## [inverse transform, local Rect2 grown a metre] of a place built by hand, from its meshes (null: none yet)
 func _place_rect(place: Node3D):
 	var inv := place.global_transform.affine_inverse()
+	if place.has_method("_draw_interior") and not place.get("_ops").is_empty():
+		var key: String = place.get_script().resource_path.get_file().get_basename()
+		var rect = _room_rects.get(key)
+		if rect is Rect2 and rect.is_finite() and rect.has_area():
+			return [inv, rect]
+		# Older packages can still produce the exact footprint.
+		place.call("_draw_interior", 0)
 	var box := AABB()
 	var first := true
 	for mi in place.find_children("*", "MeshInstance3D", true, false):
@@ -335,6 +367,7 @@ func step() -> bool:
 		var cached := _load()
 		var t2 := Time.get_ticks_msec()
 		if not cached.is_empty():
+			restored_plants = true
 			_show(cached["bufs"])
 			_near_layer()
 			var t3 := Time.get_ticks_msec()
@@ -818,10 +851,19 @@ func _show(bufs: Dictionary) -> void:
 	count = 0
 	avenue_trees = 0
 	var timing := OS.get_cmdline_user_args().has("--timing")
+	var args := OS.get_cmdline_user_args()
+	_streaming = args.has("--matojos-cerca") and not args.has("--preparar") and Parts.draw > 0.0 and int(Settings.data.get("draw", 1)) != 3
+	if _streaming:
+		_store_meshes = meshes
+		_store_mat = mat
 	var tw := [0, 0, 0, 0, 0]               # (--timing: usec in making the MultiMesh, its buffer, the node, add_child, the range)
 	var n := 0
 	for key in bufs:
 		var buf: PackedFloat32Array = bufs[key]
+		if _streaming and key.z < 3:               # pits and green ground stay as before
+			_far[key] = [null, buf]
+			count += buf.size() / 16
+			continue
 		var u0 := Time.get_ticks_usec()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -852,15 +894,119 @@ func _show(bufs: Dictionary) -> void:
 			n += 1
 			if n == bufs.size():
 				print("dry plants: %d squares shown: making %d ms, buffers %d, nodes %d, add_child %d, range %d" % [n, tw[0] / 1000, tw[1] / 1000, tw[2] / 1000, tw[3] / 1000, tw[4] / 1000])
+	if _streaming:
+		_follow_cameras()
+		if timing:
+			print("dry plants: --matojos-cerca %d/%d squares resident at setup in %d ms" % [get_child_count(), bufs.size(), Time.get_ticks_msec() - ts0])
+
+## Opt-in only. Keep the CPU buffers, including those outside the camera's square.
+## Revisit the window every 16 m. A full cell ahead buys 1.28 s at 180 km/h.
+## On a jump, anything within drawing distance is built before this frame is drawn.
+const CHECK_STEP := CELL / 4.0
+var _streaming := false
+var _store_meshes := []
+var _store_mat: StandardMaterial3D
+var _resident := {}
+var _waiting := []
+var _views := []
+var _last_draw := -1.0
+
+func _materialize(key: Vector3i) -> void:
+	var row: Array = _far[key]
+	var buf: PackedFloat32Array = row[1]
+	if row[0] != null or buf.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _store_meshes[key.z]
+	mm.instance_count = buf.size() / 16
+	mm.buffer = buf
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = _store_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3((key.x + 0.5) * CELL, 0.0, (key.y + 0.5) * CELL)
+	add_child(mi)
+	Parts._range(mi, FAR)
+	row[0] = mi
+	_resident[key] = true
+
+func _follow_cameras() -> void:
+	if not is_inside_tree():
+		return
+	var points := []
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		points.append(Vector2(cam.global_position.x, cam.global_position.z))
+	var game = world.get_parent() if world != null else null
+	var others = game.get("other_cams") if game != null else null
+	if others is Array:
+		for c in others:
+			if is_instance_valid(c) and c.is_inside_tree():
+				points.append(Vector2(c.global_position.x, c.global_position.z))
+	_stream_at(points)
+
+func _stream_at(points: Array) -> void:
+	if Parts.draw <= 0.0:                           # switched to unlimited in the graphics menu
+		for key in _far:
+			_materialize(key)
+		_streaming = false
+		_waiting.clear()
+		_resident.clear()
+		return
+	if points.is_empty():
+		return
+	var refresh := _last_draw != Parts.draw or points.size() != _views.size()
+	if not refresh:
+		for i in points.size():
+			if (points[i] as Vector2).distance_squared_to(_views[i]) >= CHECK_STEP * CHECK_STEP:
+				refresh = true
+				break
+	if refresh:
+		_views = points.duplicate()
+		_last_draw = Parts.draw
+		_waiting.clear()
+		var needed := {}
+		var now := FAR * Parts.draw + 4.0 + CHECK_STEP  # range margin and movement until next check
+		var ahead := now + CELL
+		for p: Vector2 in points:
+			for x in range(floori((p.x - ahead) / CELL), floori((p.x + ahead) / CELL) + 1):
+				for z in range(floori((p.y - ahead) / CELL), floori((p.y + ahead) / CELL) + 1):
+					var cell := Vector2i(x, z)
+					var mid := (Vector2(cell) + Vector2(0.5, 0.5)) * CELL
+					var gap := (mid - p).abs()
+					if not needed.get(cell, false):
+						needed[cell] = maxf(gap.x, gap.y) <= now + CELL * 0.5
+		for key in _resident.keys():
+			if not needed.has(Vector2i(key.x, key.y)):
+				var mi: MultiMeshInstance3D = _far[key][0]
+				mi.visible = false
+				mi.queue_free()
+				_far[key][0] = null
+				_resident.erase(key)
+		for cell in needed:
+			for kind in 3:
+				var key := Vector3i(cell.x, cell.y, kind)
+				if not _far.has(key) or _resident.has(key):
+					continue
+				if needed[cell]:
+					_materialize(key)
+				else:
+					_waiting.append(key)
+	for i in mini(_waiting.size(), 4):
+		_materialize(_waiting.pop_back())
 
 ## The squares' plants off the floors of whatever the game builds after them -- a shop's set far off the map, a place
 ## put up later --: they were worked out (and kept) before those were there (the user, 9 Dec 2026, «Matojos: aparecen
 ## ... en el interior de talleres»: 20 in the Kebab's set). Looked at again when the world or the game has more children.
-var _far := {}                  # Vector3i key -> [its MultiMeshInstance3D, its buffer]
+var _far := {}                  # Vector3i key -> [its MultiMeshInstance3D or null, its buffer]
 var _pruned_at := -1
 var _pruned_decks := -1
 var _prune_t := 0.0
 func _process(dt: float) -> void:
+	if _streaming:
+		_follow_cameras()
 	_prune_t += dt
 	if _prune_t < 1.5 or _far.is_empty() or (changes == _pruned_at and MapData.decks.size() == _pruned_decks):
 		return
@@ -902,10 +1048,12 @@ func prune_far() -> int:
 			else:
 				keep.append_array(buf.slice(j, j + 16))
 		if keep.size() != buf.size():
-			var mm: MultiMesh = (_far[key][0] as MultiMeshInstance3D).multimesh
-			mm.instance_count = keep.size() / 16
-			if keep.size() > 0:
-				mm.buffer = keep
+			var mi: MultiMeshInstance3D = _far[key][0]
+			if mi != null:
+				var mm := mi.multimesh
+				mm.instance_count = keep.size() / 16
+				if keep.size() > 0:
+					mm.buffer = keep
 			_far[key][1] = keep
 			count -= (buf.size() - keep.size()) / 16
 	return gone

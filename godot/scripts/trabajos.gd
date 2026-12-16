@@ -687,10 +687,10 @@ func _paid(pay: int, what: String, pc := 0) -> void:
 		pay = maxi(5, int(round(pay * 0.5 / 5.0)) * 5)
 	G.stats["curros_dia"] = [int(G.day_n), n_hoy + 1]
 	_earn(kind(), pay)
+	G.diario.publish("javi" if kind() == "pollo" else "trabajos")
 	G.side = null
 	_timer(false)
 	G.set_target(null, false)
-	G.hud.stamp(Loc.t("stamp_done"))
 	G.hud.toast(Loc.t("t_faena_paid") % [what, _eur(pay)] + (Loc.t("t_faena_pc") % pc if pc > 0 else "") + (Loc.t("t_faena_mitad") if mitad else ""), 5.0)
 	Sfx.jingle([523, 659, 784, 1047], 0.12)
 	G._show_step()

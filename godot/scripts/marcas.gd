@@ -15,6 +15,7 @@ const PHOTO := 96               # pixels of the photo, before it goes into its c
 var G
 var photos := {}                # npc id -> Texture2D (the round photo for the map)
 var _making := {}               # npc id -> true while its photo is being taken
+var _plan_refresh_pending := false
 var _arrows := {}               # npc -> MeshInstance3D
 var _list: Array = []           # the npcs who have a mission for you, as of the last count
 var _t := 0.0
@@ -75,6 +76,26 @@ func _take(n) -> void:
 	var img: Image = vp.get_texture().get_image() if vp.get_texture() != null else null
 	vp.queue_free()
 	photos[id] = _round(img, n)
+	# The open map holds the world still. Refresh a portrait that finished
+	# after the first drawing, without waiting for another turn of the clock.
+	if G.map_open and not _plan_refresh_pending:
+		_plan_refresh_pending = true
+		_refresh_plan.call_deferred()
+
+func _refresh_plan() -> void:
+	_plan_refresh_pending = false
+	if not is_instance_valid(G) or not G.map_open or G.hud == null:
+		return
+	var mm = G.hud.bigmap
+	for row in mm.missions:
+		if row.has("who"):
+			row["photo"] = photos.get(row["who"])
+	for giver in mm.givers:
+		if giver.size() > 2 and photos.has(giver[2]):
+			giver[1] = photos[giver[2]]
+	if mm.view > 0:
+		mm.people = G.mapa_vistas.marks(mm.view)
+	mm.queue_redraw()
 
 ## the photo cut into a circle, with a black rim (or, where nothing can be drawn -- the tests, run without a screen --
 ## a disc of their shirt's colour)

@@ -1,21 +1,18 @@
 extends RefCounted
-## A garment's picture for a clothes shop's fitting room (game.gd _draw_ropa_icons; the user, 23 Nov 2026: "que para
-## seleccionar la ropa salgan los iconos de todo lo disponible"): you wearing it, from a little under the chin to the
-## knees, turned a little, on white, in a little world of its own (as portrait.gd draws the saved games' photos).
-## For the shoe shop (feet: the Pisacastaña, manuela.gd) your feet instead, from the shins down, turned half side on;
-## for the optician (face: the Óptica Corsa, fatima.gd) your face, from the chin up, turned a little.
-
+## Detail photographs for the current page of the fitting room.
 const Chara = preload("res://scripts/chara.gd")
 
-static func viewport(look: Dictionary, px := Vector2i(224, 224), feet := false, face := false) -> SubViewport:
+static func viewport(look: Dictionary, option: int) -> SubViewport:
+	var feet := option == 17
+	var face := option in [0, 12, 13, 30, 32, 33]
 	var vp := SubViewport.new()
 	vp.own_world_3d = true
-	vp.size = px
+	vp.size = Vector2i(240, 150)
 	vp.msaa_3d = Viewport.MSAA_4X
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color.WHITE
+	env.background_color = Color("cedbd6")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color.WHITE
 	env.ambient_light_energy = 0.6
@@ -29,7 +26,10 @@ static func viewport(look: Dictionary, px := Vector2i(224, 224), feet := false, 
 	var who := Chara.new()
 	vp.add_child(who)
 	var lk := look.duplicate()
-	lk["hat"] = ""                               # (only the clothes: no cap over the picture)
+	if option != 0:
+		lk["hat"] = ""
+	if option != 33:
+		lk["careta"] = ""
 	who.setup(lk)
 	who.collision_layer = 0
 	who.collision_mask = 0
@@ -43,6 +43,15 @@ static func viewport(look: Dictionary, px := Vector2i(224, 224), feet := false, 
 		cam.fov = 22.0
 		cam.position = Vector3(0.0, 1.4 * tall, 2.5 * tall)
 		aim = Vector3(0.0, 1.36 * tall, 0.0)
+	if option == 0:
+		aim.y = 1.65 * tall
+		cam.position.y = aim.y
+	elif option in [14, 20, 28]:
+		aim.y = 0.88 * tall
+		cam.position.y = aim.y
+		cam.fov = 22.0
+	elif not face and not feet:
+		cam.fov = 24.0
 	vp.add_child(cam)
 	cam.look_at_from_position(cam.position, aim)
 	cam.current = true

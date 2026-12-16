@@ -224,39 +224,6 @@ class CarRadio extends Control:
 			_screen.draw_line(Vector2(0, y), Vector2(LCD.size.x, y), Color(0, 0, 0, 0.14), 1.0)
 		_screen.draw_line(Vector2(4, 3), Vector2(LCD.size.x * 0.55, 3), Color(1, 1, 1, 0.12), 2.0)   # a shine on the glass
 
-## The three buttons along the bottom of a phone: back, home, the square one.
-class NavKeys extends Control:
-	func _init() -> void:
-		custom_minimum_size = Vector2(150, 22)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var y := size.y / 2.0
-		var col := Color("9aa0a8")
-		var x0 := size.x * 0.2
-		var x1 := size.x * 0.5
-		var x2 := size.x * 0.8
-		draw_polyline(PackedVector2Array([Vector2(x0 + 5, y - 6), Vector2(x0 - 5, y), Vector2(x0 + 5, y + 6), Vector2(x0 + 5, y - 6)]), col, 1.8, true)
-		draw_arc(Vector2(x1, y), 6.0, 0, TAU, 20, col, 1.8, true)
-		draw_rect(Rect2(x2 - 5.5, y - 5.5, 11, 11), col, false, 1.8)
-
-## The strip along the top of a phone's screen: how much signal, which network, how much battery. (No clock: there
-## is no clock anywhere in this game.)
-class StatusBar extends Control:
-	func _init() -> void:
-		custom_minimum_size = Vector2(150, 16)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var ink := Color(1, 1, 1, 0.9)
-		for k in range(4):                        # signal: two bars out of four, and that is on a good day
-			var h := 3.0 + k * 2.5
-			draw_rect(Rect2(6.0 + k * 4.5, 13.0 - h, 3.0, h), ink if k < 2 else Color(1, 1, 1, 0.3))
-		draw_string(ThemeDB.fallback_font, Vector2(27, 13), "3G", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, ink)
-		var bx := size.x - 28.0
-		draw_rect(Rect2(bx, 4.0, 19.0, 9.0), ink, false, 1.2)
-		draw_rect(Rect2(bx + 19.0, 6.5, 2.0, 4.0), ink)
-		draw_rect(Rect2(bx + 2.0, 6.0, 6.0, 5.0), Color("e8a23a"))                                 # and never much battery either
 
 ## The little pictures chalked beside the tally: a coin, a saffron flower, somebody flat on the road, a spray can.
 class Icon extends Control:
@@ -364,14 +331,30 @@ class Disc extends Control:
 class PlateRim extends Control:
 	var map: Control
 	var _spin := 99.0
+	var _north: Control
+	var _cache := (OS.has_feature("android") or OS.get_cmdline_user_args().has("--brujula-cache")) \
+		and not OS.get_cmdline_user_args().has("--brujula-clasica")
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	func _ready() -> void:
+		if _cache and _north == null:
+			# Only north moves. Keep the glazed rim's drawing commands in
+			# their original canvas item, including the shadow and the chip.
+			_north = Control.new()
+			_north.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_north.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			add_child(_north)
+			_north.draw.connect(_draw_north.bind(_north))
+
 	func _process(_dt: float) -> void:
 		if map != null and absf(map.spin - _spin) > 0.004:
 			_spin = map.spin
-			queue_redraw()
+			if _north != null:
+				_north.queue_redraw()
+			else:
+				queue_redraw()
 
 	func _draw() -> void:
 		var c := size / 2.0
@@ -386,12 +369,18 @@ class PlateRim extends Control:
 			draw_circle(c + Vector2(cos(a), sin(a)) * (r - 7.4), 1.5 if k % 3 else 2.4, Color("1e45a8") if k % 3 else Color("e6b422"))
 		draw_arc(c, r - 6.0, PI * 1.12, PI * 1.42, 12, Color(1, 1, 1, 0.75), 3.0, true)          # the shine of the glaze
 		draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.62, r * 0.76), c + Vector2(r * 0.7, r * 0.7), c + Vector2(r * 0.69, r * 0.8)]), Color("c9a66b"))    # the chip
-		if map != null:                            # north
+		if _north == null:
+			_draw_north(self)
+
+	func _draw_north(canvas: Control) -> void:
+		if map != null:
+			var c := size / 2.0
+			var r := minf(size.x, size.y) / 2.0
 			var n := Vector2(0, -1).rotated(map.spin - PI)
 			var at := c + n * (r - 6.8)
-			draw_circle(at, 8.5, Color("1e45a8"))
-			draw_circle(at, 8.5, Color("4a3424"), false, 1.2)
-			draw_string(ThemeDB.fallback_font, at + Vector2(-4.6, 4.8), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+			canvas.draw_circle(at, 8.5, Color("1e45a8"))
+			canvas.draw_circle(at, 8.5, Color("4a3424"), false, 1.2)
+			canvas.draw_string(ThemeDB.fallback_font, at + Vector2(-4.6, 4.8), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 ## The tail of a speech bubble: out of the top of the bubble, towards whoever is talking (or the phone they are on).
 class Pointer extends Control:

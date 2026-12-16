@@ -315,8 +315,7 @@ func _reward() -> void:
 		G.add_pc(PC, true)
 		G.money += PAY                           # (the economy's review, the user, 8 Dec 2026, «Vale a todo»)
 		G._refresh_counts()
-		G.hud.stamp(Loc.t("stamp_done"))
-		Sfx.jingle([523, 659, 784, 1047], 0.12)
+		G.diario.publish("eco")
 		G._mission_done()
 		if G.get("cacas") != null:
 			G.cacas.opened()

@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## Interior of "Los chinos del Arroyuelo" (Alimentación at the point between Calle de San José and Calle de Santo Domingo,
 ## built outside by chinos.gd). A standalone interior set off the map (same pattern as noche_dentro.gd):
 ##   - checkout counter on the left where the shopkeeper watches you like a hawk;

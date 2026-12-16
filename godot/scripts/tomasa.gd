@@ -351,8 +351,7 @@ func _finish(who) -> void:
 		G.side = null
 	G.money += PAY
 	G._refresh_counts()
-	G.hud.stamp(Loc.t("stamp_done"))
-	Sfx.jingle([523, 659, 784, 1047], 0.12)
+	G.diario.publish("tomasa")
 	G.folk.add("tomasa", 10)
 	G.add_pc(3, true)
 	G._mission_done()

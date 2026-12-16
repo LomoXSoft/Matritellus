@@ -721,10 +721,10 @@ func built_refresh() -> void:
 	_built_check(true)
 
 ## the end of the loading on the way to the logo and the title: what is left to go over is gone over while they are up
-## (game.gd _tick_game, BUILT_TITLE_MS a frame; at once when a game begins), not with the board held still
+## (game.gd _process, one slice per visual frame, including after an early Continue)
 func built_title() -> void:
 	if _pending.is_empty():
-		_built_check(true)
+		_built_check()
 
 ## (kept by squares of DRAWN_CELL: the townspeople ask it as they walk; forgotten when the built squares are worked out again)
 const DRAWN_CELL := 0.5
@@ -734,10 +734,9 @@ func drawn_depth(p: Vector2) -> float:
 	if built_roots.is_empty() or floors_off or not _floors_ok or _slab_v.is_empty():
 		return 0.0
 	_built_check()
-	if not _pending.is_empty():          # (the squares still being worked out behind the loading board or the title: 0, as before)
-		if Time.get_ticks_msec() - _pending_t < 30000:
-			return 0.0
-		built_step(INF)                  # (nothing has gone over them for half a minute: no loading nor title any more, at once)
+	if built_holding:
+		# Only a visual offset. Never finish the queue from a physics query, even after Android suspends us.
+		return 0.0
 	var key := Vector2i(floori(p.x / DRAWN_CELL), floori(p.y / DRAWN_CELL))
 	var got = _drawn_memo.get(key)
 	if got != null:
@@ -802,6 +801,157 @@ func _area_index() -> void:
 const BUILT_AGAIN := 20.0
 var built_runs := 0               # how many times it has been worked out (the self-test)
 var _built_at := -1e9
+const FloorCache = preload("res://scripts/suelo_cache.gd")
+var floor_cache: FloorCache
+
+## --suelo-origen: static meshes whose source positions are available before
+## the first floor scan. Keep only a signature, never an ArrayMesh or arrays.
+## Add --suelo-origen-cotejar to read back as usual and compare every token.
+var floor_origin := _origin_enabled()
+var _origin_audit := OS.get_cmdline_user_args().has("--suelo-origen-cotejar")
+var _origins := {}         # node id -> [mesh id, transform bytes, signature, vertices, serial, site, format]
+var _origin_serial := 0
+var _origin_used := [0, 0]
+var _origin_tris := 0
+var _origin_checked := 0
+var _origin_by_source := [0, 0]
+var _origin_errors := 0
+var _origin_rejected := 0
+var _origin_us := 0
+var _origin_peak := 0
+
+static func _origin_enabled() -> bool:
+	var args := OS.get_cmdline_user_args()
+	if not args.has("--suelo-origen") or (OS.has_feature("editor") and not args.has("--envio-prueba")):
+		return false
+	for flag in ["--preparar", "--hornear-suelo", "--sin-envio", "--suelo-sin-cache", "--suelo-junto"]:
+		if args.has(flag):
+			return false
+	return FileAccess.file_exists(FloorCache.FILE)
+
+func offer_floor(mi: MeshInstance3D, source) -> void:
+	if not floor_origin or built_runs != 0 or town != "" or not mi.is_inside_tree():
+		return
+	var t := Time.get_ticks_usec()
+	_capture_floor(mi, source)
+	var us := Time.get_ticks_usec() - t
+	_origin_us += us
+	_origin_peak = maxi(_origin_peak, us)
+
+func _capture_floor(mi: MeshInstance3D, source) -> void:
+	var m := mi.mesh as ArrayMesh
+	if m == null or m.get_surface_count() != 1 or m.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
+		return
+	var n := m.surface_get_array_len(0)
+	if n < FloorCache.MIN_VERTICES or n > 150000 or n % 3 != 0 or m.surface_get_array_index_len(0) != 0:
+		return
+	if (m.surface_get_format(0) & (Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)) != 0:
+		return
+	var xf := mi.global_transform
+	var bb := xf * m.get_aabb()
+	if bb.size.y >= BUILT_TALL:
+		return
+	var mid := Vector2(bb.position.x + bb.size.x / 2.0, bb.position.z + bb.size.z / 2.0)
+	var rel := bb.position.y - height(mid)
+	if (rel > -0.4 and rel < 0.3 and bb.size.x < 400.0 and bb.size.z < 400.0) or not _may_touch_ground(bb):
+		return  # a conservative early filter only. _built_mesh remains authoritative.
+	var v := PackedVector3Array()
+	if source is PackedVector3Array:
+		v = source
+	elif source is SurfaceTool:
+		var a: Array = source.commit_to_arrays()
+		if a.size() < Mesh.ARRAY_MAX or a[Mesh.ARRAY_INDEX] != null or not (a[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+			return
+		v = a[Mesh.ARRAY_VERTEX]
+	elif source is Dictionary:
+		v = _site_positions(source, n)
+	if v.size() != n:
+		return
+	var id := mi.get_instance_id()
+	var mesh_id := m.get_instance_id()
+	# Signals point to the autoload and bind integers only. No retained mesh.
+	if m.changed.connect(_origin_changed.bind(id, mesh_id, _origin_serial + 1), CONNECT_ONE_SHOT) != OK:
+		return
+	_origin_serial += 1
+	_origins[id] = [mesh_id, var_to_bytes(xf), FloorCache.signature(xf * v, PackedInt32Array()), n, _origin_serial,
+			source is Dictionary, m.surface_get_format(0)]
+
+## Only the three specific uncompressed single-precision layouts verified on
+## the mobile package. Positions are a contiguous prefix, not 20-byte strides.
+static func _site_positions(s: Dictionary, n: int) -> PackedVector3Array:
+	var none := PackedVector3Array()
+	if s.get("format") not in [34359738375, 34359738383, 34359738391] or s.get("primitive") != Mesh.PRIMITIVE_TRIANGLES:
+		return none
+	if s.get("vertex_count") != n or s.get("index_count", 0) != 0 or s.has("index_data"):
+		return none
+	var data = s.get("vertex_data")
+	if not (data is PackedByteArray) or data.size() != n * 20:
+		return none
+	# Use the engine's own header. Only the count and packed float payload vary.
+	var raw := var_to_bytes(PackedVector3Array([Vector3.ZERO]))
+	if raw.size() != 20 or raw.decode_u32(4) != 1:
+		return none
+	raw.resize(8)
+	raw.encode_u32(4, n)
+	raw.append_array((data as PackedByteArray).slice(0, n * 12))
+	var v = bytes_to_var(raw)
+	return v if v is PackedVector3Array else none
+
+func _origin_changed(id: int, mesh_id: int, serial: int) -> void:
+	var row = _origins.get(id)
+	if row != null and row[4] == serial:
+		_origins.erase(id)
+	var memo = _faces_memo.get(id)
+	if memo != null and memo.size() >= 3 and memo[2] == mesh_id:
+		_faces_memo.erase(id)
+
+func _origin_matches(mi: MeshInstance3D, row: Array) -> bool:
+	var m := mi.mesh as ArrayMesh
+	return (m != null and row[0] == m.get_instance_id() and row[1] == var_to_bytes(mi.global_transform)
+			and m.get_surface_count() == 1 and m.surface_get_array_len(0) == row[3] and m.surface_get_format(0) == row[6]
+			and m.surface_get_array_index_len(0) == 0 and m.surface_get_primitive_type(0) == Mesh.PRIMITIVE_TRIANGLES)
+
+func _finish_origins() -> void:
+	if not floor_origin:
+		return
+	if _floor_timing or _origin_audit:
+		print("floor origin: %d captured, %d obra, %d sites, %d triangles, %d checked, %d mismatch, %d fallback, %.2f ms capture, %.2f ms peak" % [
+			_origin_serial, _origin_used[0], _origin_used[1], _origin_tris, _origin_checked, _origin_errors,
+			_origin_rejected, _origin_us * 0.001, _origin_peak * 0.001])
+		if _origin_audit:
+			print("floor origin audit: %d obra, %d sites checked" % _origin_by_source)
+	_origins.clear()
+	floor_origin = false
+
+func floor_key() -> Array:
+	return [town, BUILT_CELL, rnx, rnz, rx0, rz0, rg, FloorCache.digest(rh.to_byte_array())]
+
+func _start_floor_cache() -> void:
+	var args := OS.get_cmdline_user_args()
+	if town != "" or args.has("--suelo-sin-cache") or args.has("--suelo-junto"):
+		return
+	if args.has("--hornear-suelo") and (args.has("--preparar") or args.has("--selftest")):
+		floor_cache = FloorCache.new()
+		floor_cache.baking = true
+	elif not args.has("--sin-envio") and (not OS.has_feature("editor") or args.has("--envio-prueba")) and FileAccess.file_exists(FloorCache.FILE):
+		var saved := FloorCache.new()
+		if saved.read_file(FloorCache.FILE, floor_key()):
+			floor_cache = saved
+		else:
+			push_warning("Ignoring incompatible floor cache, using the incremental scan")
+
+func bake_floor() -> bool:
+	built_refresh()
+	if floor_cache == null or not floor_cache.baking:
+		return false
+	var key := floor_key()
+	if not floor_cache.write_file(FloorCache.OUTPUT, key):
+		return false
+	var check := FloorCache.new()
+	if not check.read_file(FloorCache.OUTPUT, key) or check.records != floor_cache.records:
+		return false
+	print("floor cache: packed %d surfaces for %d squares" % [check.records.size(), _built.size()])
+	return true
 
 func _built_check(now := false) -> void:
 	if not _pending.is_empty():
@@ -819,10 +969,17 @@ func _built_check(now := false) -> void:
 		return
 	_built_at = t
 	_built_n = n
+	if built_runs == 0:
+		_start_floor_cache()
 	built_runs += 1
 	_drawn_memo.clear()
 	_built.clear()
 	built_work_ms = 0.0
+	built_left = 0
+	built_max_ms = 0.0
+	built_slices = 0
+	_floor_us.fill(0)
+	_floor_peak.fill(0)
 	_spreading = built_spread and not now and built_gen == 0
 	var t0 := Time.get_ticks_usec()
 	for k in range(built_roots.size()):
@@ -841,8 +998,8 @@ func _built_check(now := false) -> void:
 	built_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	if _pending.is_empty():
 		built_gen += 1
+		_finish_origins()
 	else:
-		_pending_t = Time.get_ticks_msec()
 		built_holding = true
 
 var built_ms := 0.0               # how long working the squares out took, the last time (the self-test's suelo-coche)
@@ -899,7 +1056,7 @@ func _built_faces(mi: MeshInstance3D) -> void:
 	var id := mi.get_instance_id()
 	var xf: Transform3D = mi.global_transform
 	var got = _faces_memo.get(id)
-	if got == null or got[0] != xf:
+	if got == null or got[0] != xf or (got.size() >= 3 and got[2] != mi.mesh.get_instance_id()):
 		if _spreading:
 			_pending.append(id)                  # (gone over a few at a time by the loading's breaths: built_step)
 			return
@@ -913,21 +1070,85 @@ func _built_faces(mi: MeshInstance3D) -> void:
 ## let go before the next. On the phone, reading them all and then going over them held the board still 4 s, and every
 ## surface read stayed in memory until the end (the 0.4.8 way, 50-95 MB at once where a phone is fullest). Until the
 ## list is done drawn_depth answers 0, as before the town was given to it; then built_gen goes up and the figures work
-## their sinking out again (chara.gd _sink; the cars look again by themselves, car.gd _dip_tick). A check `now`
-## (built_refresh, at the end of the loading) goes over what is left at once; so does drawn_depth if no breath has come
-## for half a minute (no loading nor title any more). On the way to the logo and the title (built_title) what is left is gone over while they are up, a
-## frame at a time, and at once when a game begins. Later, while you play, a mesh is gone over at once, as before. --suelo-junto: all at once the first
-## time too (to compare).
+## their sinking out again (chara.gd _sink; the cars look again by themselves, car.gd _dip_tick). Only an explicit
+## built_refresh (tests, trailer, arrival) finishes the queue synchronously. --suelo-junto keeps the reference path.
 var built_spread: bool = not OS.get_cmdline_user_args().has("--suelo-junto")
 const BUILT_STEP_MS := 12.0
 const BUILT_TITLE_MS := 16.0
+const BUILT_PLAY_MS := 4.0
+const FACE_BATCH := 256 * 3        # vertex/index entries, always a whole number of triangles
 var built_holding := false        # meshes listed, still to go over: by the breaths, then under the logo and the title
 var built_gen := 0                # goes up each time the squares have been worked out
 var built_work_ms := 0.0          # how long reading and going over the faces took, the last time (--timing --respiros)
 var built_left := 0               # (--respiros: how many meshes the end of the loading still had to go over at once)
 var _spreading := false           # (while the roots are being looked over, the first time)
 var _pending: Array = []          # instance ids of the meshes still to go over
-var _pending_t := 0               # (ms) when a breath last went over some
+var built_max_ms := 0.0
+var built_slices := 0
+## --suelo-firma-entera keeps the original scheduling for comparison. Both
+## paths use the same file, signatures and order of cells.
+var _slice_floor := not OS.get_cmdline_user_args().has("--suelo-firma-entera")
+var _floor_timing := OS.get_cmdline_user_args().has("--timing")
+var _read_cutoff := 0
+var _floor_us := [0, 0, 0, 0]
+var _floor_peak := [0, 0, 0, 0]
+
+func _floor_measure(part: int, start: int) -> void:
+	var elapsed := Time.get_ticks_usec() - start
+	_floor_us[part] += elapsed
+	_floor_peak[part] = maxi(_floor_peak[part], elapsed)
+
+## At most one surface survives a frame. Keep the instance ID in _pending until all its triangles are done.
+class FaceScan:
+	var mesh_id: int
+	var xf: Transform3D
+	var surface := 0
+	var deferred := false
+	var local := PackedVector3Array()
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var lookup: FloorCache.Lookup
+	var source: FloorCache
+	var origin_serial := 0
+	var origin_token := ""
+	var origin_count := 0
+	var from_site := false
+	var offset := 0
+	var cells := {}
+
+	func _init(mi: MeshInstance3D) -> void:
+		mesh_id = mi.mesh.get_instance_id()
+		xf = mi.global_transform
+
+func _begin_faces(mi: MeshInstance3D) -> FaceScan:
+	var scan := FaceScan.new(mi)
+	if not floor_origin or floor_cache == null or floor_cache.baking:
+		return scan
+	var row = _origins.get(mi.get_instance_id())
+	if row == null:
+		return scan
+	if not _origin_matches(mi, row):
+		_origin_rejected += 1
+		return scan
+	scan.from_site = row[5]
+	if _origin_audit:
+		scan.origin_token = row[2]
+		return scan    # regular path, full readback and independent SHA-256
+	if not floor_cache.records.has(row[2]):
+		_origin_rejected += 1
+		return scan
+	scan.source = floor_cache
+	scan.source.profile = _floor_timing
+	scan.lookup = FloorCache.Lookup.new()
+	scan.lookup.token = row[2]
+	scan.lookup.pairs = floor_cache.records[row[2]]
+	scan.origin_serial = row[4]
+	scan.origin_count = row[3]
+	return scan
+
+var _scan: FaceScan
+var _commit_keys := []
+var _committed := 0
 
 ## go over listed meshes for up to `budget_ms` (game.gd _boot_breath, when the board is given a frame)
 func built_step(budget_ms: float = BUILT_STEP_MS) -> void:
@@ -936,44 +1157,178 @@ func built_step(budget_ms: float = BUILT_STEP_MS) -> void:
 	if is_inf(budget_ms):
 		built_left = _pending.size()
 	var t0 := Time.get_ticks_usec()
+	var deadline := 0 if is_inf(budget_ms) else t0 + int(budget_ms * 1000.0)
+	_read_cutoff = t0 + (deadline - t0) / 2 if deadline else 0
 	while not _pending.is_empty():
-		var mi = instance_from_id(_pending.pop_back())
-		if mi is MeshInstance3D and (mi as MeshInstance3D).is_inside_tree() and (mi as MeshInstance3D).mesh != null:
-			for k in _faces_one(mi)[1]:
-				_built[k] = true
-		if (Time.get_ticks_usec() - t0) / 1000.0 >= budget_ms:
+		var id: int = _pending.back()
+		if _commit_keys.is_empty():
+			var mi := instance_from_id(id) as MeshInstance3D
+			if mi != null and mi.is_inside_tree() and mi.mesh != null:
+				if _scan != null and _scan.origin_serial != 0:
+					var row = _origins.get(id)
+					if row == null or row[4] != _scan.origin_serial or not _origin_matches(mi, row):
+						_scan = null   # discard partially restored cells, use actual geometry
+				# Sample the transform once. Restarting on motion could starve the whole queue.
+				if _scan == null or _scan.mesh_id != mi.mesh.get_instance_id():
+					_scan = _begin_faces(mi)
+				if not _scan_faces(_scan, mi.mesh, deadline):
+					break
+				var start := Time.get_ticks_usec() if _floor_timing else 0
+				var keys := _scan.cells.keys()
+				_faces_memo[id] = [_scan.xf, keys, _scan.mesh_id] if _scan.origin_serial else [_scan.xf, keys]
+				if not _slice_floor:
+					for k in keys:
+						_built[k] = true
+				elif deadline and keys.size() > FloorCache.CELL_BATCH:
+					_commit_keys = keys
+				else:
+					_built.merge(_scan.cells)
+				if _floor_timing:
+					_floor_measure(3, start)
+			_scan = null
+		# A single mesh may contribute over 27,000 cells. Once accepted, publish
+		# its snapshot in order, even if the scene changes between slices.
+		if not _commit_keys.is_empty():
+			var start := Time.get_ticks_usec() if _floor_timing else 0
+			while _committed < _commit_keys.size():
+				var end := mini(_committed + FloorCache.CELL_BATCH, _commit_keys.size())
+				for i in range(_committed, end):
+					_built[_commit_keys[i]] = true
+				_committed = end
+				if deadline and Time.get_ticks_usec() >= deadline:
+					break
+			if _floor_timing:
+				_floor_measure(3, start)
+			if _committed < _commit_keys.size():
+				break
+			_commit_keys = []   # the memo owns the array now
+			_committed = 0
+		_pending.pop_back()
+		if deadline and Time.get_ticks_usec() >= deadline:
 			break
-	built_work_ms += (Time.get_ticks_usec() - t0) / 1000.0
-	_pending_t = Time.get_ticks_msec()
+	var took := (Time.get_ticks_usec() - t0) / 1000.0
+	built_work_ms += took
+	built_max_ms = maxf(built_max_ms, took)
+	built_slices += 1
 	if _pending.is_empty():
 		_drawn_memo.clear()
 		built_gen += 1
 		built_holding = false
+		_finish_origins()
+		if _floor_timing:
+			if floor_cache != null:
+				floor_cache.report()
+			print("floor work us (read, transform, triangles, commit): total %s, peak %s" % [_floor_us, _floor_peak])
 
 ## a mesh's faces that look up and lie near the ground: read one surface at a time and let go (kept in _faces_memo)
 func _faces_one(mi: MeshInstance3D) -> Array:
-	var xf: Transform3D = mi.global_transform
-	var m: Mesh = mi.mesh
-	var cells := {}
-	# Each surface's own vertices, read and let go: not Mesh.get_faces(), which keeps a copy of every triangle and a
-	# search tree inside the mesh for good (on a phone, 435 MB of the town's long meshes held at the first figure's
-	# placing: the system's keyboard took minutes to come up over the Padrón's sheet; the user, 10 Dec 2026)
-	for s in range(m.get_surface_count()):
-		if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-			continue
-		var arr: Array = m.surface_get_arrays(s)
-		if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
-			continue
-		_faces_cells(xf, arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(), cells)
-	var got := [xf, cells.keys()]
+	var scan := _begin_faces(mi)
+	_scan_faces(scan, mi.mesh, 0)
+	var got := [scan.xf, scan.cells.keys()]
+	if scan.origin_serial:
+		got.append(scan.mesh_id)
 	_faces_memo[mi.get_instance_id()] = got
 	return got
 
-func _faces_cells(xf: Transform3D, verts: PackedVector3Array, idx: PackedInt32Array, cells: Dictionary) -> void:
-	var v: PackedVector3Array = xf * verts
+func _scan_faces(scan: FaceScan, m: Mesh, deadline: int) -> bool:
+	# Each surface's own vertices, read and let go: not Mesh.get_faces(), which keeps a copy of every triangle and a
+	# search tree inside the mesh for good (on a phone, 435 MB of the town's long meshes held at the first figure's
+	# placing: the system's keyboard took minutes to come up over the Padrón's sheet; the user, 10 Dec 2026)
+	var cutoff := deadline if _slice_floor else 0
+	if scan.origin_serial != 0:
+		var tris := scan.origin_count / 3
+		if scan.source.lookup_step(scan.lookup, scan.vertices, scan.indices, scan.cells, tris, cutoff) == FloorCache.Result.PENDING:
+			return false
+		_origin_used[int(scan.from_site)] += 1
+		_origin_tris += tris
+		return true
+	while scan.surface < m.get_surface_count():
+		if scan.vertices.is_empty():
+			if scan.local.is_empty():
+				if m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(scan.surface) != Mesh.PRIMITIVE_TRIANGLES:
+					scan.surface += 1
+					continue
+				# The renderer must return the entire array in one call. If most of
+				# the slice has gone, start large reads with a fresh budget, once.
+				if (cutoff and not scan.deferred and m is ArrayMesh
+						and (m as ArrayMesh).surface_get_array_len(scan.surface) >= 32768
+						and Time.get_ticks_usec() >= _read_cutoff):
+					scan.deferred = true
+					return false
+				scan.deferred = false
+				var read_at := Time.get_ticks_usec() if _floor_timing else 0
+				var arr := m.surface_get_arrays(scan.surface)
+				if _floor_timing:
+					_floor_measure(0, read_at)
+				if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:
+					scan.surface += 1
+					continue
+				scan.local = arr[Mesh.ARRAY_VERTEX]
+				if arr[Mesh.ARRAY_INDEX] != null:
+					scan.indices = arr[Mesh.ARRAY_INDEX]
+				if cutoff and Time.get_ticks_usec() >= cutoff and not scan.local.is_empty():
+					return false
+			var xf_at := Time.get_ticks_usec() if _floor_timing else 0
+			scan.vertices = scan.xf * scan.local
+			scan.local = PackedVector3Array()
+			if _floor_timing:
+				_floor_measure(1, xf_at)
+			if floor_cache != null:
+				var count := scan.vertices.size() if scan.indices.is_empty() else scan.indices.size()
+				if count >= FloorCache.MIN_VERTICES and not floor_cache.baking:
+					scan.lookup = FloorCache.Lookup.new()
+					scan.source = floor_cache
+					floor_cache.profile = _floor_timing
+				elif count >= FloorCache.MIN_VERTICES:
+					_bake_faces(scan, count)
+					scan.offset = count
+				else:
+					floor_cache.scanned += count / 3
+			if deadline and (cutoff or scan.lookup == null) and Time.get_ticks_usec() >= deadline and not scan.vertices.is_empty():
+				return false
+		var n := scan.vertices.size() if scan.indices.is_empty() else scan.indices.size()
+		if scan.lookup != null:
+			var state := scan.source.lookup_step(scan.lookup, scan.vertices, scan.indices, scan.cells, n / 3, cutoff)
+			if state == FloorCache.Result.PENDING:
+				return false
+			if not scan.origin_token.is_empty():
+				_origin_checked += 1
+				_origin_by_source[int(scan.from_site)] += 1
+				if scan.origin_token != scan.lookup.token:
+					_origin_errors += 1
+					push_error("floor origin: %s surface of %d vertices differs from renderer" % ["site" if scan.from_site else "obra", n])
+			scan.lookup = null
+			if state == FloorCache.Result.HIT:
+				scan.offset = n
+			else:
+				scan.source.scanned += n / 3
+			scan.source = null
+			if deadline and Time.get_ticks_usec() >= deadline:
+				return false
+		while scan.offset < n:
+			var end := mini(scan.offset + FACE_BATCH, n) if deadline else n
+			var scan_at := Time.get_ticks_usec() if _floor_timing else 0
+			_faces_cells(scan.vertices, scan.indices, scan.cells, scan.offset, end)
+			if _floor_timing:
+				_floor_measure(2, scan_at)
+			scan.offset = end
+			if deadline and Time.get_ticks_usec() >= deadline:
+				return false
+		scan.surface += 1
+		scan.offset = 0
+		scan.vertices = PackedVector3Array()
+		scan.indices = PackedInt32Array()
+	return true
+
+func _bake_faces(scan: FaceScan, count: int) -> void:
+	var token := FloorCache.signature(scan.vertices, scan.indices)
+	var cells := {}
+	_faces_cells(scan.vertices, scan.indices, cells, 0, count)
+	floor_cache.keep(token, cells)
+	scan.cells.merge(cells)
+
+func _faces_cells(v: PackedVector3Array, idx: PackedInt32Array, cells: Dictionary, i: int, n: int) -> void:
 	var by_idx := not idx.is_empty()
-	var n: int = idx.size() if by_idx else v.size()
-	var i := 0
 	while i + 2 < n:
 		var a: Vector3 = v[idx[i]] if by_idx else v[i]
 		var b: Vector3 = v[idx[i + 1]] if by_idx else v[i + 1]
@@ -1219,8 +1574,17 @@ func room_at(p: Vector2) -> float:
 	var best := 30.0
 	var cx := _cell(p.x)
 	var cz := _cell(p.y)
-	for ax in [-1, 0, 1]:
-		for az in [-1, 0, 1]:
+	# Each wall is indexed in every cell its bounds touch. Look here first.
+	# A wall closer than best must then touch a cell within best on both axes.
+	# Leave a centimetre at the boundaries for the segment's float projection.
+	var x := p.x - cx * CELL
+	var z := p.y - cz * CELL
+	for ax in [0, -1, 1]:
+		if (ax == -1 and x > best + 0.01) or (ax == 1 and CELL - x > best + 0.01):
+			continue
+		for az in [0, -1, 1]:
+			if (az == -1 and z > best + 0.01) or (az == 1 and CELL - z > best + 0.01):
+				continue
 			var list = _wall_grid.get(Vector2i(cx + ax, cz + az))
 			if list == null:
 				continue

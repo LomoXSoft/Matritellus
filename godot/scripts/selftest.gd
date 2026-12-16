@@ -13,12 +13,18 @@ var shots := false
 
 func _ready() -> void:
 	g = get_parent()
+	# Scripted routes continue past successful editions. Retries and archive reads are explicit.
+	get_tree().process_frame.connect(_read_news)
 	g.dwell = 0.0                                  # (a mission's circle counts at once here; _reglas_checks tries the two seconds)
 	shots = OS.get_cmdline_user_args().has("--shots")
 	var interactive := OS.get_cmdline_user_args().has("--manual") and (OS.get_cmdline_user_args().has("--boxeo") or OS.get_cmdline_user_args().has("--motin") or OS.get_cmdline_user_args().has("--rally"))
 	if DisplayServer.get_name() != "headless" and not interactive:      # (a test's window takes no keys: whatever is being typed on the PC meanwhile went to it, and pressed through its menus)
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	_run.call_deferred()
+
+func _read_news() -> void:
+	if g.diario.front != null and not g.diario.reading and g.phase != "failed":
+		g.diario.close()
 
 ## (n ticks as they were at 60 a second, at the rate the game runs now: 30 on a phone since 30 Nov 2026)
 func _tk(n: int) -> int:
@@ -157,12 +163,8 @@ func _volver_checks() -> void:
 	await _frames(3)
 	g._goto("quit_confirm")
 	await _frames(4)
-	var qi := -1
-	var qrect := Rect2()
-	for ch in g.menu._list.get_children():
-		if ch.has_meta("menu_i") and g.menu._items[int(ch.get_meta("menu_i"))]["text"] == Loc.t("m_quit_menu"):
-			qi = int(ch.get_meta("menu_i"))
-			qrect = (ch as Control).get_global_rect()
+	var qi: int = g.menu._items.find_custom(func(it): return it.text == Loc.t("m_quit_menu"))
+	var qrect: Rect2 = g.menu.board.row_rect(qi)
 	var at := Vector2(qrect.get_center().x, qrect.position.y + 6.0)      # (where the row above used to take it)
 	var hit: int = g.menu._row_at(at)
 	var stay_first: bool = String(g.menu._items[0]["text"]) == Loc.t("m_quit_stay") and String(g.menu._items[g.menu.sel]["text"]) == Loc.t("m_quit_stay")
@@ -251,11 +253,12 @@ func _atascado_checks() -> void:
 	Settings.data["dev"] = true                  # (eight rows with the developer's: they fit over the foot line)
 	g.menu.open("pause")
 	await _frames(4)
-	var last_row: Rect2 = Rect2()
-	for ch in g.menu._list.get_children():
-		if ch.has_meta("menu_i"):
-			last_row = (ch as Control).get_global_rect()
-	var foot_top: float = g.menu._foot.get_global_rect().position.y
+	var last_row: Rect2 = g.menu.board.row_rect(g.menu._items.size()-1)
+	var foot_top: float = g.menu.board.foot.get_global_rect().position.y
+	var flyer_before: int = g.menu.flyer
+	g.menu.next_flyer()
+	g.menu.rebuild()
+	_check(g.menu.flyer == (flyer_before+1)%16 and g.menu._row_at(last_row.get_center()) == g.menu._items.size()-1, "changing a notice does not move the menu selection or the last tap target")
 	_check(last_row.end.y <= foot_top + 4.0, "with the developer's line too the eight rows fit over the foot line (%.0f, %.0f)" % [last_row.end.y, foot_top])
 	await _shot("atascado_pausa_dev")
 	Settings.data["dev"] = dev_was
@@ -263,7 +266,7 @@ func _atascado_checks() -> void:
 	await _frames(2)
 	(g._menu_page("pause")["items"][at_i]["do"] as Callable).call()
 	await _frames(4)
-	_check(not g.paused and not g.menu.visible and g.cine_lock and g.player.phone and g.rescate.stage == "dial" and g.hud.phone_name.text == Loc.t("resc_who"),
+	_check(not g.paused and not g.menu.visible and g.cine_lock and g.player.phone and g.rescate.stage == "dial" and g.hud.phone_panel.emergency and g.hud.phone_panel.dialling and g.hud.phone_panel.caller == Loc.t("resc_who"),
 		"taken: out of the pause, you stand still with the phone out, ringing 112 (stage %s)" % g.rescate.stage)
 	g._open_pause()
 	await _frames(2)
@@ -276,7 +279,7 @@ func _atascado_checks() -> void:
 	while g.dlg == null and guard < 300:
 		await _frames(2)
 		guard += 1
-	_check(g.dlg != null and String(g.dlg["lines"][0]) == String(Loc.t("resc_112")[0]) and g.dlg["lines"].size() == 5 and g.hud.phone_status.text == Loc.t("ph_talking"),
+	_check(g.dlg != null and String(g.dlg["lines"][0]) == String(Loc.t("resc_112")[0]) and g.dlg["lines"].size() == 5 and g.hud.phone_panel.status == Loc.t("ph_talking"),
 		"112 picks up and gives you what for (%d lines)" % (g.dlg["lines"].size() if g.dlg != null else 0))
 	await _skip_dialog(false)
 	guard = 0
@@ -302,8 +305,8 @@ func _atascado_checks() -> void:
 	_check(seen and g.cam.global_position.y > g.player.global_position.y + 10.0, "the camera looks down on you from over the roofs (you at %s on the screen, camera %.0f m over you, %s in between)" % [str(on_screen.round()), g.cam.global_position.y - g.player.global_position.y, "something" if not roof.is_empty() else "nothing"])
 	await _shot("atascado_sombra")
 	var d1: float = Vector2(g.rescate._shadow.global_position.x, g.rescate._shadow.global_position.z).distance_to(g.player.p) if g.rescate._shadow != null else -1.0
-	_check(not g.player.phone and g.hud.phone_slot.get_theme_constant("margin_bottom") < 0 and g.cam_fixed != null and d0 > 30.0 and d1 < d0 and g.rescate._snd != null and g.rescate._snd.playing,
-		"hung up, the helicopter's shadow comes over you with its noise (%.0f m, then %.0f m; phone %s, put away %s, camera %s, noise %s)" % [d0, d1, g.player.phone, g.hud.phone_slot.get_theme_constant("margin_bottom") < 0, g.cam_fixed != null, g.rescate._snd != null and g.rescate._snd.playing])
+	_check(not g.player.phone and not g.hud.phone_panel.active and g.cam_fixed != null and d0 > 30.0 and d1 < d0 and g.rescate._snd != null and g.rescate._snd.playing,
+		"hung up, the helicopter's shadow comes over you with its noise (%.0f m, then %.0f m; phone %s, put away %s, camera %s, noise %s)" % [d0, d1, g.player.phone, not g.hud.phone_panel.active, g.cam_fixed != null, g.rescate._snd != null and g.rescate._snd.playing])
 	guard = 0
 	while g.rescate.stage != "shout" and guard < 400:
 		await _frames(2)
@@ -18271,7 +18274,7 @@ func _mayhem_checks() -> void:
 		and g.hud.radio_box.logo == first["logo"] and g.hud.radio_box.who == Ambience.playing(first)[0] and g.hud.radio_box.what == Ambience.playing(first)[1] and g.hud.radio_box.preset == Ambience.station and g.hud.radio_box.presets == folders and radio_hid and radio_up and radio_gone,
 		"the car radio has a station for each folder (%d), each with its name, description, logo and music; tuning one in slides the radio's front up from the bottom and back down: its logo, who is playing what, and its button lit (%s / %s, button %d)" % [folders, g.hud.radio_box.who, g.hud.radio_box.what, g.hud.radio_box.preset])
 	var dial: Array = g._menu_page("log_radio")["items"].filter(func(it): return it.has("logo"))
-	_check(dial.size() == folders and dial.all(func(it): return it["logo"] != null and it["sub"] != "" and it["songs"] != "") and dial.filter(func(it): return it["on"]).size() == 1 and g.AGENDA.size() == 7 and g.AGENDA[3] == "log_radio"
+	_check(dial.size() == folders and dial.all(func(it): return it["logo"] != null and it["sub"] != "" and it["songs"] != "") and dial.filter(func(it): return it["on"]).size() == 1 and g.AGENDA.size() == 8 and g.AGENDA[3] == "log_radio"
 		and dial[Ambience.station - 1]["text"] == first["name"] and String(dial[Ambience.station - 1]["songs"]).contains(Ambience.playing(first)[1]),
 		"everything else about them is on a page of the Agenda: logo, name, description and the tunes of each, the one tuned in marked (%s)" % dial[Ambience.station - 1]["text"])
 	# peña graffiti
@@ -19159,6 +19162,7 @@ func _reglas_checks(pictures := false) -> void:
 	opts = g._choice.get("options", [])
 	_check(g.menu.visible and g._choice.get("offer", false) and opts.size() == 2 and opts[0][0] == Loc.t("offer_si") and opts[1][0] == Loc.t("offer_no") and g.phone_call != null and g.player.phone,
 		"a mission by phone: when they have finished, Yes or No (still on the line)")
+	_check(g.menu.handset == g.hud.phone_panel and g.hud.phone_talking(), "phone offer uses the caller's handset")
 	if pictures:
 		await _shot("reglas_3_telefono")
 	g._choose(1)
@@ -19655,7 +19659,9 @@ func _mirada_checks(pictures := false) -> void:
 	# talk to them and they do stop, for as long as it lasts
 	g.player.p = w.p + u * 1.6
 	await _frames(4)
+	g.near_npc = null  # prove that an explicit conversation survives a stale proximity query
 	g.talk_to(w)
+	_check(g.dlg != null and g.dlg.get("from") == w, "the selected walker owns the dialogue")
 	var at_talk: Vector2 = w.p
 	await _frames(45)
 	_check(g.dlg != null and w.p.distance_to(at_talk) < 0.2, "talk to them and they stand still to answer%s" % ("" if g.dlg != null and w.p.distance_to(at_talk) < 0.2 else
@@ -19799,8 +19805,8 @@ func _civicos_checks(pictures := false) -> void:
 	await _frames(20)
 	_check(g.side == null and g.dlg != null and g.dlg["lines"] == Loc.t("josefa_menu_done") and g.money == purse + g.MENU_PAY and g.stats.has("menu_done"), "back to Josefa with it: done, and %d euros for you" % g.MENU_PAY)
 	_check(g.pc == 0 and int(g.stats.get("pc_owed", 0)) == 3 and not g.hud.tally[2][0].visible, "a side mission is worth 3 Puntos Cívicos: nobody has explained them yet, so they are kept on account")
-	_check(g.hud.stamp_text.text == Loc.t("stamp_done") and g.hud.stamp_box.modulate.a > 0.5 and not g.hud.toast_label.text.contains(Loc.t("mission_done")),
-		"the stamp comes down, and no notice saying so as well: the stamp and the money on the slate are enough")
+	_check(g.diario.issues().back().id == "menu" and g.diario.front == null,
+		"the menu makes the paper, but Josefa gets to finish speaking first")
 	g.hud.fade.modulate.a = 1.0                    # a stamp while the screen is still black (the end of a scene)...
 	g.hud.stamp(Loc.t("stamp_done"))
 	await _frames(10)
@@ -23263,7 +23269,7 @@ func _mejoras_checks(pictures := false) -> void:
 	await _frames(10)
 	_check(got[0] and g.pickups.items.size() == 2, "3D floating spinning glowing pickups spawn and collect cleanly (collected=%s, left=%d)" % [got[0], g.pickups.items.size()])
 	g.pickups.clear()
-	# 8) Animal Crossing Inventory (2 tabs: Objetos + Objetos clave non-droppable)
+	# 8) Field bag. Keep the item by default, protect quest items.
 	g.saffron = 3
 	g.stats["menu_done"] = true
 	g.stats["chiki_tags"] = 1
@@ -23275,7 +23281,13 @@ func _mejoras_checks(pictures := false) -> void:
 	await _frames(6)
 	if pictures:
 		await _shot("mejora_inv_obj")
-	var dropped_ok: bool = g.inventario.drop_selected()
+	g.inventario._ask_drop()
+	var ask_ok: bool = g.inventario._pending == "azafran" and not g.inventario._confirm
+	g.inventario._answer(false)
+	ask_ok = ask_ok and g.saffron == 3
+	g.inventario._ask_drop()
+	g.inventario._answer(true)
+	var dropped_ok: bool = ask_ok and g.saffron == 2
 	g.inventario.tab = 1
 	g.inventario.sel = 0
 	g.inventario._refresh()
@@ -23284,7 +23296,7 @@ func _mejoras_checks(pictures := false) -> void:
 		await _shot("mejora_inv_key")
 	var key_locked: bool = not g.inventario.drop_selected() and g.inventario.key_items().size() >= 4
 	g.inventario.close()
-	_check(dropped_ok and g.saffron == 2 and key_locked, "Animal Crossing inventory: Objetos drops/uses (%s, saffron=%d), Objetos clave cannot be dropped/sold (%s)" % [dropped_ok, g.saffron, key_locked])
+	_check(dropped_ok and key_locked, "The bag confirms one unit before discarding it (%s, saffron=%d) and protects key items (%s)" % [dropped_ok, g.saffron, key_locked])
 	# 9) Quit confirmation & Main Menu Quit
 	var main_has_quit: bool = g._menu_page("main")["items"].any(func(it): return it["text"] == Loc.t("m_quit"))
 	var qc: Dictionary = g._menu_page("quit_confirm")
@@ -24543,7 +24555,7 @@ func _arreglos30_checks() -> void:
 	var off_ok: bool = not H.tally_pinned()
 	g._open_pause()
 	await _frames(30)
-	var over_ok: bool = H.tally_slot.get_parent() == H.root and H.root.get_child(H.root.get_child_count() - 1) != null and H.tally_slot.get_index() > g.menu.get_index() and H.tally_slot.get_theme_constant("margin_top") == H.TALLY_DOWN
+	var over_ok: bool = H.tally_slot.get_parent() == H.play_ui and g.menu.board.visible and g.menu.board.data.counts[0] == H.tally[0][1].text
 	if win:
 		await _shot("pausa_marcador")
 	g._close_pause()
@@ -24595,9 +24607,9 @@ func _comunidad_checks() -> void:
 	for k in range(g.AGENDA.size()):
 		g._menu_page(g.menu.page)["items"][0]["right"].call()
 		turned.append(g.menu.page)
-	_check(turned == ["com_places", "log_gacha", "log_radio", "com_eventos", "com_motes", "com_misc", "com_folk"] and not g.MISIONES.has("log_folk") and g._menu_page("log_folk")["title"] == Loc.t("m_comunidad").to_upper()
-		and g._menu_page("log")["title"] == Loc.t("m_log").to_upper() and not g._menu_page("log").has("skin") and g._menu_page("com_folk")["skin"] == "notebook" and Loc.t("m_comunidad") == "Agenda",
-		"the Agenda (the notebook): Vecinos -> %s; Misiones on the wall, like the rest of the menu" % " -> ".join(turned))
+	_check(turned == ["com_places", "log_gacha", "log_radio", "com_eventos", "com_motes", "com_diario", "com_misc", "com_folk"] and not g.MISIONES.has("log_folk") and g._menu_page("log_folk")["title"] == Loc.t("m_comunidad").to_upper()
+		and g._menu_page("log")["title"] == Loc.t("m_log").to_upper() and g._menu_page("log").get("skin") == "libreta" and g._menu_page("com_folk")["skin"] == "notebook" and Loc.t("m_comunidad") == "Agenda",
+		"the Agenda (the notebook): Vecinos -> %s; Misiones in its own notebook" % " -> ".join(turned))
 	# the key item: in the bag from the start, used it opens on its first page
 	g._close_pause()
 	g.inventario.show_bag()
@@ -24608,6 +24620,16 @@ func _comunidad_checks() -> void:
 	var used: bool = g.inventario.use_selected()
 	_check(C.has_agenda() and bag_ids.has("agenda") and used and g.menu.visible and g.menu.page == "com_folk" and not g.inventario.open,
 		"the Agenda is a key item in the bag; used, the pause menu opens on its first page (%s)" % g.menu.page)
+	var address_book = g.menu.libreta
+	_check(address_book != null and address_book.sections == g.AGENDA and address_book.rows.size() == GAc.FIGURES.size()
+		and address_book.maximum > 0, "Agenda: eight tabs and a continuous roster")
+	if address_book != null:
+		address_book._select(9)
+		var saved_y: float = address_book.scroll_y
+		address_book._turn(1)
+		address_book._turn(0)
+		_check(address_book.cursor == 9 and address_book.scroll_y == saved_y and saved_y > 0, "Agenda remembers selection and scroll on return")
+		address_book._select(0)
 	g._close_pause()
 	g._open_pause()
 	var cards: Array = g._menu_page("com_folk")["items"].filter(func(it): return it.has("card"))
@@ -24681,9 +24703,9 @@ func _comunidad_checks() -> void:
 	C._look_round(cn.p as Vector2)
 	vc.physics_interpolation_mode = cam_mode
 	var street: String = C.street_at(cn.p)
-	var card_c: Dictionary = g._folk_card(c_id, Callable(), Callable())
-	_check(not C.met(c_id) and (street == "" or (C.hint(c_id) == street and card_c["text"] == "???" and String(card_c["lines"][0]).contains(street))),
-		"%s seen from afar: still \"???\", the hint the street (%s): %s (on screen %s)" % [c_id, street, str(card_c.get("lines")), str(on_screen)])
+	var card_c: Dictionary = g._folk_card(c_id, Callable(), Callable(),C.landmarks())
+	_check(not C.met(c_id) and (street == "" or (C.hint(c_id) == street and card_c["text"] == "???" and card_c["lines"][0] != "" and not card_c.has("trust"))),
+		"%s seen from afar: still \"???\", private sighting and public landmark (%s): %s (on screen %s)" % [c_id, street, str(card_c.get("lines")), str(on_screen)])
 	# the places: found passing by
 	var places: Array = C.places()
 	_check(places.size() >= 40 and C.count_places() == 0, "%d places in the guide, none found yet" % places.size())
@@ -24824,6 +24846,9 @@ func _mapa_vistas_checks() -> void:
 	await _frames(4)
 	var normal_ok: bool = g.map_open and mm.view == 0 and mm.people.is_empty() and not mm.missions.any(func(m): return String(m["id"]).begins_with("npc:")) and mm._tab_rects.size() == 3
 	_check(normal_ok, "the big map opens on its missions view, as it was, with its three tabs along the top")
+	var sheet_frame: Array = mm._frame()
+	var sheet_middle = mm.world_at(mm.global_position + sheet_frame[2])
+	_check(sheet_middle != null and sheet_middle.distance_to(mm.cross()) < 0.01 and not mm._row_rects.is_empty() and mm.world_at(mm.global_position + mm._row_rects[0].get_center()) == null, "tourist map: the cross points to the centre of the printed area and the index cannot place a pin")
 	# the triggers: one view a press, however long held; round from the last to the first, and back
 	_trigger(true, 1.0)
 	var v1: int = g.map_view
@@ -28212,12 +28237,16 @@ func _escena_checks() -> void:
 	var w = null                                 # somebody of the town, sent walking 30 m down the street
 	var bd := 1e9
 	for n in g.npcs:
-		if n != null and not n.away and n.state == "idle" and n != g.talk_npc and not g.named.values().has(n) and n.p.distance_to(g.player.p) < bd:
+		if n != null and not n.away and n.aparte == null and n.fade_own == 0.0 and n.state == "idle" and n != g.talk_npc and not g.named.values().has(n) and n.p.distance_to(g.player.p) < bd:
 			bd = n.p.distance_to(g.player.p)
 			w = n
 	if w == null:
 		_check(false, "somebody to film")
 		return
+	# The crowd balancer may teleport a walker 300 m away back to 95–180 m.
+	# Keep this subject in place while measuring visibility on both sides.
+	var saved_crowd: float = g._crowd_t
+	g._crowd_t = 5.0
 	w.state = "walk"
 	w.tgt = w.p + Vector2(0, 1) * 30.0
 	w.t = 60.0
@@ -28249,7 +28278,12 @@ func _escena_checks() -> void:
 	g.cine_lock = false
 	await _frames(6)
 	var near_m: float = minf(w.p.distance_to(g.player.p), w.p.distance_to(MapData.sunk_eye))      # (where the player is put may be moved off a house)
-	_check(w.visible == (near_m <= 185.0), "with no scene the same walker goes by the plain rule, hidden past 185 m of you and of the camera (%s at %.0f m)" % [w.visible, near_m])
+	_check(near_m > 185.0 and not w.visible, "off camera after the scene the walker is hidden past 185 m (%s at %.0f m)" % [w.visible, near_m])
+	vc.position = MapData.at(w.p - ahead.orthogonal() * 90.0, 6.0)
+	vc.look_at(MapData.at(w.p, 1.0))
+	await _frames(20)  # includes the hidden group's 16-tick visibility refresh
+	_check(w.visible, "the same walker reappears within 90 m of the camera")
+	g._crowd_t = saved_crowd
 	vc.queue_free()
 	g.cam.make_current()
 	g.player.p = was_p
@@ -32683,18 +32717,18 @@ func _ropa_checks() -> void:
 	await _frames(3)
 	var opened: bool = g.phase == "armario" and g.shop_ropa != null
 	for _w in range(40):                         # (the pictures come a few at a time)
-		if not g._ropa_drawing:
+		if not g.hud.probador.drawing:
 			break
 		await _frames(5)
-	var shown: Array = g.hud.shop_cells.filter(func(c): return (c["btn"] as Button).visible)
-	var drawn: int = shown.filter(func(c): return (c["icon"] as TextureRect).texture != null).size()
+	var shown: Array = g.hud.probador.tags
+	var drawn: int = g.hud.probador.photos.values().filter(func(key): return g.hud.probador.icons.has(key)).size()
 	var draws: bool = DisplayServer.get_name() != "headless"      # (with no window the SubViewports draw nothing: the pictures are checked by `maxi shots`)
-	var grid_ok: bool = g.hud.shop_scroll.visible and not g.hud.creator_rows_box.visible and shown.size() == sale.size() and (drawn == sale.size() or not draws)
+	var grid_ok: bool = g.hud.probador.visible and not g.hud.creator_slot.visible and g.hud.probador.items == sale and shown.size() == mini(g.Probador.PAGE, sale.size() - g.hud.probador.first) and (drawn == shown.size() or not draws)
 	var k_last: int = sale.size() - 1
 	g._armario_input("pick_%d" % k_last)        # (a click on the last picture: it is put on)
 	await _frames(2)
-	grid_ok = grid_ok and int(g.look_sel[R]) == int(sale[k_last])
-	_check(grid_ok, "the fitting room shows every garment as a picture of you in it (%d of %d drawn), in a grid that scrolls, a click on one puts it on" % [drawn, sale.size()])
+	grid_ok = grid_ok and int(g.look_sel[R]) == int(sale[k_last]) and g.hud.probador.first == k_last - k_last % g.Probador.PAGE
+	_check(grid_ok, "the fitting room draws a page of garments (%d of %d), picking the last item turns to its page and puts it on" % [drawn, shown.size()])
 	# the colour: the triggers (Z / X, the row's arrows) change it; a new colour is bought with the garment
 	var c_was: int = int(g.look_sel[g.ROPA_COLOUR])
 	var have_cols: Array = (g.armario_owned()[str(g.ROPA_COLOUR)] as Array).duplicate()
@@ -32705,13 +32739,13 @@ func _ropa_checks() -> void:
 		gc += 1
 	await _frames(2)
 	var c_new: int = int(g.look_sel[g.ROPA_COLOUR])
-	var row_ok: bool = g.hud.shop_colour.visible and g.hud.shop_colour_lab.text.contains(String(Loc.t("c_values")[g.ROPA_COLOUR][c_new]))
+	var row_ok: bool = g.hud.probador.colour >= 0 and g.hud.probador.outfit[g.ROPA_COLOUR] == c_new
 	var redrawn := false
 	for _w in range(40):
 		await _frames(5)
-		if not g._ropa_drawing:
+		if not g.hud.probador.drawing:
 			break
-	redrawn = g._ropa_tex.has(g._ropa_key(fresh[0])) or not draws
+	redrawn = not draws or g.hud.probador.icons.has(g.hud.probador.photos.get(sale.find(fresh[0])))
 	if shots:
 		await _shot("maxi_probador_color")
 	var m1: int = g.money
@@ -32720,7 +32754,7 @@ func _ropa_checks() -> void:
 	var both: bool = g.money == m1 - 20 and (g.armario_owned()[str(R)] as Array).has(fresh[0]) and (g.armario_owned()[str(g.ROPA_COLOUR)] as Array).has(c_new)
 	g._armario_input("col_prev")
 	await _frames(2)
-	var other_col_price: bool = int(g.look_sel[g.ROPA_COLOUR]) == c_new or g.hud.creator_next.text.contains("20") or (g.armario_owned()[str(g.ROPA_COLOUR)] as Array).has(int(g.look_sel[g.ROPA_COLOUR]))
+	var other_col_price: bool = int(g.look_sel[g.ROPA_COLOUR]) == c_new or g.hud.probador.action.contains("20") or (g.armario_owned()[str(g.ROPA_COLOUR)] as Array).has(int(g.look_sel[g.ROPA_COLOUR]))
 	_check(c_new != c_was and row_ok and redrawn and both and other_col_price,
 		"the triggers change the colour of what you try on (%s), the pictures drawn again in it, and you buy the garment in that colour (both to your wardrobe)" % String(Loc.t("c_values")[g.ROPA_COLOUR][c_new]))
 	g.money = 50
@@ -32732,7 +32766,7 @@ func _ropa_checks() -> void:
 		g._armario_input("right")
 		guard += 1
 	var pick: int = int(g.look_sel[R])
-	opened = opened and g.hud.creator_next.text.contains("20")      # (the button names the price of one you have not got)
+	opened = opened and g.hud.probador.action.contains("20")      # (the button names the price of one you have not got)
 	if shots:
 		await _shot("maxi_probador")
 	g._armario_input("accept")
@@ -33386,21 +33420,21 @@ func _fatima_checks() -> void:
 	var GL: int = F.GLASSES
 	var sale: Array = g.ropa_for_sale()
 	for _w in range(40):
-		if not g._ropa_drawing:
+		if not g.hud.probador.drawing:
 			break
 		await _frames(5)
-	var shown: Array = g.hud.shop_cells.filter(func(c): return (c["btn"] as Button).visible)
-	var drawn: int = shown.filter(func(c): return (c["icon"] as TextureRect).texture != null).size()
+	var shown: Array = g.hud.probador.tags
+	var drawn: int = g.hud.probador.photos.values().filter(func(key): return g.hud.probador.icons.has(key)).size()
 	var n_all: int = (g.Creator.OPTIONS[GL]["values"] as Array).size()
 	_check(g.phase == "armario" and g._so() == GL and g._sc() < 0 and sale.size() == n_all - 1 and not sale.has(0) and sale.has(11) and int(g.shop_ropa["price"]) == 0
-		and not g.hud.shop_colour.visible and shown.size() == sale.size() and (drawn == sale.size() or DisplayServer.get_name() == "headless") and String(g.shop_ropa["title"]) == "arm_shop_title_gafas",
+		and g.hud.probador.colour < 0 and g.hud.probador.items == sale and shown.size() == mini(g.Probador.PAGE, sale.size() - g.hud.probador.first) and (drawn == shown.size() or DisplayServer.get_name() == "headless") and String(g.shop_ropa["title"]) == "arm_shop_title_gafas",
 		"the optician's mirror has every pair of glasses but none, the pirate's patch too (%d), the first given (0 €), no colour row (they come in their own), each a picture of your face (%d drawn)" % [sale.size(), drawn])
 	var own: Array = (g.armario_owned().get(str(GL), []) as Array).duplicate()
 	var fresh: Array = sale.filter(func(v): return not own.has(v))
 	g._armario_input("pick_%d" % sale.find(fresh[0]))
 	for _w in range(40):
 		await _frames(5)
-		if not g._ropa_drawing:
+		if not g.hud.probador.drawing:
 			break
 	if shots:
 		await _shot("fatima_espejo")
@@ -34085,7 +34119,7 @@ func _mercao_checks() -> void:
 		if shots and id == "ropa_m":
 			for _w in range(40):
 				await _frames(5)
-				if not g._ropa_drawing:
+				if not g.hud.probador.drawing:
 					break
 			await _shot("mercao_probador")
 		g._armario_input("back")
@@ -36783,7 +36817,7 @@ func _kiko_checks() -> void:
 	g._armario_input("pick_%d" % sale.find(4))
 	for _w in range(40):
 		await _frames(5)
-		if not g._ropa_drawing:
+		if not g.hud.probador.drawing:
 			break
 	if shots:
 		await _shot("kiko_espejo_cara")
@@ -38469,13 +38503,13 @@ func _manuela_checks() -> void:
 	var sale: Array = g.ropa_for_sale()
 	var barefoot: int = int(g.Creator.NOTHING[S])
 	for _w in range(40):                         # (the pictures come a few at a time)
-		if not g._ropa_drawing:
+		if not g.hud.probador.drawing:
 			break
 		await _frames(5)
-	var shown: Array = g.hud.shop_cells.filter(func(c): return (c["btn"] as Button).visible)
-	var drawn: int = shown.filter(func(c): return (c["icon"] as TextureRect).texture != null).size()
+	var shown: Array = g.hud.probador.tags
+	var drawn: int = g.hud.probador.photos.values().filter(func(key): return g.hud.probador.icons.has(key)).size()
 	var title_ok: bool = String(g.shop_ropa["title"]) == "arm_shop_title_zapatos" and String(Loc.t("arm_shop_title_zapatos")).contains("Pisacastaña")
-	_check(sale.size() == (g.Creator.OPTIONS[S]["values"] as Array).size() - 1 and not sale.has(barefoot) and shown.size() == sale.size() and (drawn == sale.size() or DisplayServer.get_name() == "headless") and title_ok,
+	_check(sale.size() == (g.Creator.OPTIONS[S]["values"] as Array).size() - 1 and not sale.has(barefoot) and g.hud.probador.items == sale and shown.size() == mini(g.Probador.PAGE, sale.size() - g.hud.probador.first) and (drawn == shown.size() or DisplayServer.get_name() == "headless") and title_ok,
 		"the bench has every shoe there is but going barefoot (%d), each a picture of your feet in it (%d drawn)" % [sale.size(), drawn])
 	# a pair you have not got, in a colour you have not got either: 20 euros, both to your wardrobe
 	var own: Array = (g.armario_owned()[str(S)] as Array).duplicate()
@@ -38489,7 +38523,7 @@ func _manuela_checks() -> void:
 	await _frames(2)
 	for _w in range(40):
 		await _frames(5)
-		if not g._ropa_drawing:
+		if not g.hud.probador.drawing:
 			break
 	if shots:
 		await _shot("manuela_banco")
@@ -39878,6 +39912,21 @@ func _puente_save_checks() -> void:
 
 func _run() -> void:
 	await _frames(10)
+	if OS.get_cmdline_user_args().has("--prueba-suelo-cache"):
+		preload("res://scripts/prueba_suelo_cache.gd").new().run(self)
+		print("PRUEBA-SUELO-CACHE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(int(fails > 0))
+		return
+	if OS.get_cmdline_user_args().has("--suelo-carga"):
+		await preload("res://scripts/prueba_suelo_carga.gd").new().run(self)
+		print("SUELO-CARGA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(int(fails > 0))
+		return
+	if OS.get_cmdline_user_args().has("--foco"):
+		await preload("res://scripts/prueba_foco.gd").new().run(self)
+		print("FOCO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(int(fails > 0))
+		return
 	if OS.get_cmdline_user_args().has("--camunas"):      # the game opened on a town to travel to (prueba_camunas.gd; with pueblo=camunas)
 		await preload("res://scripts/prueba_camunas.gd").new().run(self)
 		print("CAMUNAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
@@ -42513,6 +42562,7 @@ func _run() -> void:
 		await _shot("menu_saves")
 		g.menu.close()
 		g._new_game()
+		g._story_next()                         # open the envelope
 		for i in range(Loc.t("prologue").size()):
 			g._story_next()
 		g.creator_tab = 1
@@ -45194,6 +45244,16 @@ func _run() -> void:
 		_check(went_in and not g.indoors and g.player.p.distance_to(pd.out_spawn) < 0.5, "its door takes you in to the lobby and back out before the hall (%s)" % went_in)
 		await _shot("polideportivo_juego_fuera")
 		print("POLIDEPORTIVO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--guardado-seguro"):
+		g.menu.close()
+		g.slot = 0
+		g._end_cutscene()
+		await _frames(20)
+		await _autoguardado_checks()
+		preload("res://scripts/prueba_guardado_seguro.gd").new().run(self)
+		print("GUARDADO SEGURO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--autoguardado"):  # the autosave every two of the game's hours (the user, 10 Dec 2026)
@@ -48019,8 +48079,14 @@ func _run() -> void:
 		var mm = g.hud.bigmap
 		var row_pt := func(id: String) -> Vector2:
 			for i in range(mm.missions.size()):
-				if String(mm.missions[i]["id"]) == id and i < mm._row_rects.size():
-					return mm.global_position + (mm._row_rects[i] as Rect2).get_center()
+				if String(mm.missions[i]["id"]) == id:
+					if i < mm._row_first or i >= mm._row_first + mm._row_rects.size():
+						mm.map_sel = i
+						mm.queue_redraw()
+						await _frames(3)
+					var visible_row: int = i - mm._row_first
+					if visible_row >= 0 and visible_row < mm._row_rects.size():
+						return mm.global_position + (mm._row_rects[visible_row] as Rect2).get_center()
 			return Vector2(-999, -999)
 		var tap_at := func(at: Vector2, finger: int) -> void:
 			tap.call(at, true, finger)
@@ -48042,16 +48108,16 @@ func _run() -> void:
 		g.map_pin = null
 		g.select_mission("none")
 		await _frames(3)
-		await tap_at.call(row_pt.call("pin_here"), 4)
+		await tap_at.call(await row_pt.call("pin_here"), 4)
 		var marking_on: bool = g.map_marking and g.map_pin == null      # (the list let go: the cross yours to move)
 		await press.call("m_accept", 4)
 		var tap_pin: String = g.track_pick
 		var pinned: bool = marking_on and g.map_pin != null and not g.map_marking
 		await _frames(2)
-		await tap_at.call(row_pt.call("none"), 4)
+		await tap_at.call(await row_pt.call("none"), 4)
 		var tap_none: String = g.track_pick
 		await _frames(2)
-		await click_at.call(row_pt.call("pin"))
+		await click_at.call(await row_pt.call("pin"))
 		var click_pin: String = g.track_pick
 		# (the user, the same day: «Estaba tocando en el nombre de la misión, no en la cara. Mejor que se pueda en ambos»)
 		g.select_mission("none")
@@ -49081,8 +49147,13 @@ func _run() -> void:
 		_check(g._can_dress(), "in front of the wardrobe the button opens it")
 		g.interact()
 		await _frames(30)
-		_check(g.phase == "armario" and g.hud.creator_slot.visible and not g.hud.creator_tabs.visible, "the wardrobe opens in the creator's own panel, with no pages")
-		_check(Touch._wanted().is_empty() and g.hud.creator_spot(g.hud.creator_panel.get_global_rect().get_center()) == "panel",
+		_check(g.phase == "armario" and g.hud.probador.home and g.hud.probador.option == 15, "the wardrobe opens on clothes")
+		g._armario_input("section_17")
+		g._armario_input("section_0")
+		g._armario_input("section_12")
+		g._armario_input("undo")
+		_check(g.hud.probador.group == 3 and g.look_sel == g._armario_was, "undo recovers the outfit across wardrobe sections")
+		_check(Touch._wanted().is_empty() and g.hud.creator_spot(g.hud.probador.get_global_transform() * Vector2(1024, 346)) == "panel",
 			"on a touch screen the wardrobe has no buttons of the touch layer over it (its panel's own), and a finger on the panel is the panel's")
 		await _shot("casa_3_armario")
 		var own: Dictionary = g.armario_owned()
@@ -49121,7 +49192,7 @@ func _run() -> void:
 		await _shot("casa_4c_camiseta")
 		g._armario_input("accept")
 		await _frames(10)
-		_check(g.phase == "free" and g.look_sel[20] == 1 and not g.hud.creator_slot.visible, "Me lo pongo keeps it on")
+		_check(g.phase == "free" and g.look_sel[20] == 1 and g.hud.probador == null, "Me lo pongo keeps it on")
 		# the bed: a nap, and you wake up in your room
 		g.player.p = C.bed_spot
 		g.player.sync()
@@ -49356,10 +49427,17 @@ func _run() -> void:
 		var lustre_below: int = load("res://scripts/creator.gd").TABS[0].size() - g.hud.CREATOR_ROWS
 		_check(g.hud._creator_more_up == 0 and g.hud._creator_more_dn == lustre_below and lustre_below >= 3 and g.hud.creator_more_dn.visible and g.hud.creator_more_dn.modulate.a > 0.5,
 			"Lustre starts with 0 options above and %d below (%d rows shown at a time), showing the down scroll arrow" % [lustre_below, g.hud.CREATOR_ROWS])
-		g.hud.creator_pick.emit("scroll_down")
+		_check(g.hud.ficha != null and g.hud.creator_more_up.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the municipal folder starts without an active up arrow")
+		g.hud.creator_more_dn.pressed.emit()
 		await _frames(2)
 		_check(g._creator_first == 1 and g.hud._creator_more_up == 1 and g.hud._creator_more_dn == lustre_below - 1,
 			"scroll_down moves the creator list and updates upper/lower counts (%d / %d / %d)" % [g._creator_first, g.hud._creator_more_up, g.hud._creator_more_dn])
+		for i in range(lustre_below - 1):
+			g.hud.creator_more_dn.pressed.emit()
+		_check(g.hud.creator_more_dn.modulate.a == 0.0 and g.hud.creator_more_dn.mouse_filter == Control.MOUSE_FILTER_IGNORE and g.hud._creator_more_up == lustre_below,
+			"the last rows have only the up arrow, and it counts the hidden rows")
+		for i in range(lustre_below - 1):
+			g.hud.creator_more_up.pressed.emit()
 		var row3_before: int = int(g.look_sel[Creator.TABS[0][g._creator_first + 2]])
 		g.hud.creator_pick.emit("row_2")
 		g.hud.creator_pick.emit("row_next_2")
@@ -49382,6 +49460,26 @@ func _run() -> void:
 		g.menu.open("main")
 		await _frames(3)
 		_check(Touch._dpad_mode(), "virtual D-pad is active in the pause/main menu")
+		g._open_settings("main")
+		await _frames(3)
+		var nav_tap := func(at: Vector2):
+			tap_ev.call(at,true,1)
+			await _frames(2)
+			tap_ev.call(at,false,1)
+			await _frames(2)
+		await nav_tap.call(Touch._dpad_centre()+Vector2.DOWN*Touch.NAV_ARM)
+		_check(g.menu.sel == 1, "touch D-pad advances one row in settings")
+		await nav_tap.call(Touch._buttons[0].centre)
+		_check(g.menu.page == "sound" and not Input.is_action_pressed("m_accept"), "touch Accept enters sound once and releases")
+		await nav_tap.call(Touch._buttons[1].centre)
+		_check(g.menu.page == "settings" and not Input.is_action_pressed("m_back"), "touch Back returns one level and releases")
+		for page_id in ["slots", "pause", "quit_confirm", "log", "com_folk"]:
+			g.menu.open(page_id)
+			await _frames(3)
+			_check(Touch._dpad_mode() and Touch._buttons[0].action == "m_accept" and Touch._buttons[1].action == "m_back"
+				and Touch._buttons[0].node.visible and Touch._buttons[1].node.visible, "touch navigation on " + page_id)
+			await nav_tap.call(Touch._buttons[1].centre)
+			_check(not g.menu.visible or g.menu.page != page_id, "Back leaves " + page_id)
 		g.menu.close()
 		# 2. Dialogue bubble top padding clears speaker tag
 		g.phase = "free"
@@ -51102,6 +51200,10 @@ func _run() -> void:
 	_check(g.phase == "prologue", "New Game opens the prologue")
 	_check(g.hud.ov_logo.texture != null, "the crest image loads")
 	await _shot("0a_prologue")
+	g._story_next()
+	g._story_next()
+	g._story_next(-1)
+	_check(g.story_i == 0 and g.phase == "prologue", "the open will can be read back to the first sheet")
 	for i in range(Loc.t("prologue").size()):
 		g._story_next()
 	_check(g.phase == "creator", "the prologue leads to character creation")
@@ -51292,7 +51394,8 @@ func _run() -> void:
 	g.timer = 0.05
 	await _frames(10)
 	_check(g.phase == "failed", "running out of time fails the run")
-	g._retry()
+	_check(g.diario.front != null and g.diario.issues().back().id == "time", "the riot is on the front page")
+	g.diario.close()
 	await _frames(5)
 	_check(g.phase == "play" and g.bottles == 6 and g.timer > 110.0, "retry restarts the delivery")
 	await _shot("4_delivery")
@@ -51302,6 +51405,8 @@ func _run() -> void:
 		"and hands you his wife, the Maruja, for the wake (the user, 12 Dec 2026: the first two missions tied)")
 	await _skip_dialog()
 	_check(_at("maruja"), "the delivery done, the next mission opens")
+	var editions: Array = g.diario.issues()
+	_check(editions.back().id == "aceite" and editions.back().n == 6 and editions[-2].id == "time", "both the failed run and its successful retry are in the archive")
 	await _shot("5_noon")
 	g.talk_to(g.named["maruja"])
 	await _skip_dialog()
@@ -51339,13 +51444,20 @@ func _run() -> void:
 	await _frames(40)
 	_check(seated and got_out and kept_up and g.in_car == mcar and mj.away and not mcar.riders[1].is_empty(),
 		"she sits beside you in the car, gets out when you do, follows you on foot (never more than %.1f m behind) and gets back in (seated %s, out %s, kept up %s)" % [gap, seated, got_out, kept_up])
-	# bump a neighbour
-	var victim = g.npcs.filter(func(n): return n.id == "" and not n.has_meta("protest") and not n.still and n.voice != "goat")[10]      # a neighbour out for a walk
-	victim.visible = true
-	victim.p = g.in_car.p + Vector2(sin(g.in_car.h), cos(g.in_car.h)) * 3.0
-	g.in_car.set_speed(Vector2(sin(g.in_car.h), cos(g.in_car.h)) * 14.0)
-	await _frames(12)
-	_check(g.bumped >= 1 and victim.state != "idle", "hitting a neighbour sends them flying")
+	# Pick a pedestrian on the street. The former fixed index could select
+	# an absent passenger or a customer already seated in the kebab house.
+	var pedestrians = g.npcs.filter(func(n): return n.id == "" and n.walker and not n.away and not n.still and n.aparte == null and n.state in ["idle", "walk"] and not n.has_meta("protest") and n.voice != "goat")
+	if pedestrians.is_empty():
+		_check(false, "a pedestrian is available for the collision test")
+	else:
+		var victim = pedestrians[0]
+		var bumps_before: int = g.bumped
+		victim.visible = true
+		victim.p = g.in_car.p + Vector2(sin(g.in_car.h), cos(g.in_car.h)) * 3.0
+		victim.sync()
+		g.in_car.set_speed(Vector2(sin(g.in_car.h), cos(g.in_car.h)) * 14.0)
+		await _frames(12)
+		_check(g.bumped > bumps_before and victim.state == "fly", "hitting a neighbour sends them flying (state %s, away %s, new hits %d)" % [victim.state, victim.away, g.bumped - bumps_before])
 	await _drive_to("tanatorio_puerta")                 # (the wake's stop, before the Tanatorio's garden: fiambre.gd, 9 Dec 2026)
 	var llega: bool = g.dlg != null and String(g.dlg["lines"][0]) == String(Loc.t("maruja_llega")[0]) and is_same(g.dlg["from"], g.named["maruja"])
 	_check(llega and not g.named["maruja"].away, "Maruja gets out and says the Josefa has not come (her phone: the next morning's call)")
@@ -51517,6 +51629,10 @@ func _run() -> void:
 	await _frames(10)
 	await _shot("d2_log")
 	var log: Array = g._menu_page("log")["items"]
+	var story_book = g.menu.libreta
+	_check(story_book != null and story_book.rows.size() == 5 and story_book.rows[3].state == "done"
+		and story_book.rows[4].state == "locked" and story_book.rows[4].title == "???", "Four completed entries and one anonymous future entry")
+
 	var done_n := 0
 	for it in log:
 		if String(it["text"]).contains(Loc.t("log_done")):
@@ -51623,6 +51739,8 @@ func _run() -> void:
 	_check(g._can_nap(), "at home you can lie down whenever you like (by the bed, indoors)")
 	day_before = g.weekday
 	g._go_to_sleep()
+	var calendar = g.hud.fade.get_parent().get_node_or_null("Almanaque")
+	_check(calendar != null and calendar.bedtime == g.clock_text() and calendar.after == (day_before + (1 if g.clock >= 5.0 else 0)) % 7, "the kiosk calendar starts at bedtime and shows the right day to wake up")
 	await _frames(150)
 	if g.indoors:                                # (you wake in your room: out again for what follows, by the arrow at the door)
 		g.player.p = g.entradas.spot(g.casa, true)
@@ -51639,8 +51757,10 @@ func _run() -> void:
 	# Thursday morning: somebody you know rings, and wants a roast ham
 	_check(not g.negocio("restaurantes") or g.weekday != 3 or g.phone_call != null or int(g.stats.get("thu", -1)) == g.day_n, "(if the nap ended on a Thursday morning, the phone is already ringing of its own accord)")
 	g.stats["menu_done"] = true                # (as if Josefa had already sent you to Henry's: the restaurants are known)
-	g.phone_call = null                        # start from a quiet phone, whatever day the nap ended on
-	g.hud.phone(false)
+	# A nap can also make an unrelated story call due. Start this fixture
+	# with the receiver and its waiting list both clear.
+	g._hang_up()
+	g.llamadas.reset()
 	g.weekday = 3
 	g.set_time(9.0)
 	g.stats.erase("thu")
@@ -51672,20 +51792,32 @@ func _run() -> void:
 	await _frames(20)
 	g.indoors = false
 	_check(g.side == null and g.dlg != null and int(g.stats["ham_done"]) == 1 and not g.police.muted and not g.hud.timer_slot.visible, "delivered in time: they say thank you, in their way")
-	_check(g.hud.stamp_text.text == Loc.t("stamp_done") and g.hud.stamp_box.modulate.a > 0.5 and not g.hud.toast_label.text.contains(Loc.t("mission_done")), "with the stamp, as any errand done (and no notice as well)")
+	_check(g.diario.issues().back().id == "jamon" and g.diario.front == null, "a repeat delivery earns a clipping without interrupting play")
 	_check(g.folk.trust(caller) >= mini(100, caller_t + 10) or g.folk.golden(caller), "and trust you 10 more for it")
 	await _skip_dialog()
+	# A new trust level or a story event can start a different conversation.
+	# Detect duplicates before clearing the line, then retry with a free phone.
+	var duplicate_ham: bool = (g.phone_call != null and g.phone_call.get("lines", "") == "ham_call") or g.llamadas.queue.any(func(q): return q.call.get("lines", "") == "ham_call")
+	if g.phone_call != null:
+		print("  ..    call after delivery: ", g.phone_call.get("npc"), " ", g.phone_call.get("lines", "plain"))
+		g._hang_up()
+	g.llamadas.reset()
+	g.llamadas.tick(true)
 	g._weekly_call()
-	_check(g.phone_call == null and g.side == null, "only one call a week")
+	_check(not duplicate_ham and g.stats.get("thu", -1) == g.day_n and g.phone_call == null and g.llamadas.queue.is_empty() and g.side == null, "only one call a week")
 	# not picking up at all
 	g.stats.erase("thu")
 	g._weekly_call()
+	_check(g.phone_call != null and g.phone_call.get("lines", "") == "ham_call", "the missed call is the Thursday errand")
+	var missed_ham = g.phone_call
 	caller = g.phone_call["npc"]
 	g.folk.add(caller, 2)                       # (so there is something to lose)
 	caller_t = g.folk.trust(caller)
 	g.phone_call["left"] = 0.2
 	await _frames(30)
-	_check(g.phone_call == null and g.side == null and (g.folk.trust(caller) == caller_t - 1 or g.folk.golden(caller) or caller_t % 25 == 0), "let it ring out and they think a little less of you")
+	_check(not is_same(g.phone_call, missed_ham) and g.llamadas.queue.any(func(q): return is_same(q.call, missed_ham)) and g.side == null and (g.folk.trust(caller) == caller_t - 1 or g.folk.golden(caller) or caller_t % 25 == 0), "let it ring out and they think a little less of you")
+	if g.phone_call != null:
+		g._hang_up()
 	await _derrape_checks()
 	await _radio_live_checks()
 	_tirones_checks()
@@ -53525,7 +53657,11 @@ func _mostrador_checks() -> void:
 			g._ask_pick(0)
 			await _frames(25)
 			await _shot("mostrador_ventana_" + String(s["id"]))
-			var win_ok: bool = g.phase == "compra" and g.hud.shop_scroll.visible
+			var win_ok: bool = g.phase == "compra" and Mo.till != null and Mo.till.visible and Mo.till.selected == first
+			Mo.input("left")
+			win_ok = win_ok and Mo.till.selected == s.goods.back()
+			Mo.input("right")
+			win_ok = win_ok and Mo.till.selected == first and Mo.till.spent == 0
 			Mo.input("back")
 			await _frames(3)
 			_check(win_ok and g.phase != "compra", "%s: «Comprar» opens a window of what they sell, «Salir» shuts it" % s["id"])

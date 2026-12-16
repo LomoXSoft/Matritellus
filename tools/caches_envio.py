@@ -1,6 +1,7 @@
 """The caches that go inside a package (godot/scripts/envio.gd), made just before it is exported.
 
-    python tools/caches_envio.py dist/_android/godot --movil     the Android copy: ground, dry plants and houses
+    python tools/caches_envio.py dist/_android/godot --movil     the Android copy: ground, floor masks, dry plants and houses
+    python tools/caches_envio.py dist/_android/godot --movil --sitios-cache    also bake the optional place pilot
     python tools/caches_envio.py godot                           the computer's: ground and dry plants
     python tools/caches_envio.py godot --casas                   ...and its houses too (to try the houses' path on a computer)
     python tools/caches_envio.py dist/_android_lite/godot --movil --lite     Matritellus Lite's (the Compatibility renderer)
@@ -19,16 +20,32 @@ phone). The ground and the plants are the game's own caches in user://, which th
 
 envio/ is never in the history (.gitignore): it is made again for each package.
 """
-import hashlib, os, pathlib, shutil, subprocess, sys, time
+import hashlib, os, pathlib, re, shutil, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GODOT = 'C:/Users/luis_/Fable/tools/godot/Godot_v4.7.2-stable_win64_console.exe'
-USER = pathlib.Path(os.environ.get('APPDATA', '')) / 'Godot' / 'app_userdata' / 'Matritellus'
-SCRIPTS = ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_data", "world", "matojos", "envio"]
+BAKE_HOME = os.environ.get('MATRI_BAKE_APPDATA') or os.environ.get('APPDATA', '')
+USER = pathlib.Path(BAKE_HOME) / 'Godot' / 'app_userdata' / 'Matritellus'
+SCRIPTS = ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_data", "world", "matojos", "envio", "suelo_cache", "barrios"]
 
 
-def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = False) -> None:
+def expected_places(project: pathlib.Path) -> set[str]:
+    """Use the allowlist embedded in the exact project being baked."""
+    source = (project / "scripts" / "sitios_cache.gd").read_text(encoding="utf8")
+    match = re.search(r"^const PLACES := \{(.*?)^\}", source, re.M | re.S)
+    if not match:
+        raise ValueError("Missing PLACES in sitios_cache.gd")
+    names = re.findall(r'"(_build_[a-z0-9_]+)"\s*:', match[1])
+    if not names or len(names) != len(set(names)):
+        raise ValueError("Invalid place list")
+    return set(names)
+
+
+def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = False, sitios: bool = False,
+         interiores: bool = False) -> None:
     casas = casas or movil
+    if sitios and not casas:
+        raise ValueError('the place pilot depends on the house package key, add --movil or --casas')
     project = project.resolve()
     out = project / 'envio'
     if out.exists():
@@ -37,6 +54,10 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
     h = hashlib.md5()
     for s in SCRIPTS:
         h.update((project / 'scripts' / (s + '.gd')).read_bytes())
+    if sitios:
+        for path in sorted((project / 'scripts').glob('*.gd')):
+            h.update(path.name.encode('utf8'))
+            h.update(path.read_bytes())
     h.update((project / 'data' / 'map.json').read_bytes())
     kind = 'lite' if lite else 'movil' if movil else 'pc'
     sello = '%s-%s-%s' % (time.strftime('%Y%m%d%H%M%S'), kind, h.hexdigest()[:12])
@@ -46,10 +67,15 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
         made.unlink()
     args = [GODOT, '--path', str(project), '--resolution', '1280x720']
     args += ['--rendering-method', 'gl_compatibility'] if lite else ['--rendering-method', 'mobile'] if movil else []
-    args += ['--', '--preparar', '--timing'] + (['--cache-envio'] if casas else []) + (['--mallas-movil'] if movil else [])     # (the computer's houses are not shipped but with --casas)
+    args += ['--', '--preparar', '--timing', '--hornear-suelo'] + (['--cache-envio'] if casas else []) + (['--mallas-movil'] if movil else [])
+    if sitios:
+        args.append('--sitios-cache')
+    if interiores:
+        args.append('--hornear-interiores')
     t0 = time.time()
     try:
-        r = subprocess.run(args, cwd=str(project), capture_output=True, text=True, encoding='utf8', errors='replace', timeout=900)
+        r = subprocess.run(args, cwd=str(project), capture_output=True, text=True, encoding='utf8', errors='replace',
+                           env=dict(os.environ, APPDATA=BAKE_HOME), timeout=900)
         log = r.stdout + r.stderr
         code = r.returncode
     except subprocess.TimeoutExpired:
@@ -60,6 +86,46 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
     try:
         if code != 0 or not said or 'broken' in said[-1] or (casas and 'written' not in said[-1]):
             raise RuntimeError('the run failed (%s, exit %s): see logs/caches_envio_*.log' % (said[-1] if said else 'no preparar line', code))
+        floor = USER / 'suelo_envio.cache'
+        if not floor.is_file() or 'floor cache: packed ' not in log:
+            raise RuntimeError('missing or invalid floor cache')
+        shutil.move(str(floor), str(out / 'suelo.cache'))
+        if interiores:
+            rooms = USER / 'interiores_envio.rect'
+            if not rooms.is_file() or 'dry plants: 15 indoor bounds' not in log:
+                raise RuntimeError('missing or incomplete indoor bounds')
+            shutil.move(str(rooms), str(out / 'interiores.rect'))
+            for key, width, height in (('tomasa', 256, 316), ('pili', 120, 148)):
+                portrait = USER / (key + '_envio.foto')
+                if not portrait.is_file() or f'prebuilt portrait: {key} {portrait.stat().st_size} bytes' not in log:
+                    raise RuntimeError(f'missing portrait {key}')
+                png = portrait.read_bytes()
+                if not (32 <= len(png) <= 524288 and png.startswith(bytes.fromhex('89504e470d0a1a0a'))
+                        and png[16:24] == width.to_bytes(4, 'big') + height.to_bytes(4, 'big')):
+                    raise RuntimeError(f'invalid portrait dimensions or format for {key}')
+                shutil.move(str(portrait), str(out / (key + '.foto')))
+        # remember() records the keys actually requested while building the
+        # town. A first installation can request them early like a reopening.
+        if movil:
+            textures = USER / 'texturas_arranque.txt'
+            if textures.is_file():
+                keys = [k for k in textures.read_text(encoding='utf8').splitlines()
+                        if re.fullmatch(r'[\w-]+/[\w-]+', k)
+                        and (project / 'assets' / 'texturas' / (k + '.jpg')).is_file()]
+                if keys:
+                    (out / 'texturas.txt').write_text('\n'.join(sorted(set(keys))) + '\n',
+                                                       encoding='utf8', newline='\n')
+        if sitios:
+            places = re.findall(r'^sitios-envio: (_build_[a-z0-9_]+) written\b', log, flags=re.M)
+            if set(places) != expected_places(project) or len(places) != len(set(places)):
+                raise RuntimeError('incomplete place pilot, see logs/caches_envio_*.log')
+            directory = out / 'sitios'
+            directory.mkdir()
+            for name in places:
+                src = USER / 'sitios_envio' / (name + '.cache')
+                if not src.is_file() or src.stat().st_size < 32:
+                    raise RuntimeError('missing or empty place: ' + name)
+                shutil.copyfile(src, directory / src.name)
         for name in ('ground.cache', 'matojos.cache'):
             if not (USER / name).exists():
                 raise RuntimeError('no %s in %s' % (name, USER))
@@ -80,4 +146,5 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
 if __name__ == '__main__':
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    make(pathlib.Path(sys.argv[1]), '--movil' in sys.argv[2:], '--casas' in sys.argv[2:], '--lite' in sys.argv[2:])
+    make(pathlib.Path(sys.argv[1]), '--movil' in sys.argv[2:], '--casas' in sys.argv[2:], '--lite' in sys.argv[2:],
+         sitios='--sitios-cache' in sys.argv[2:])

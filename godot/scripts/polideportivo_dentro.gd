@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the Polideportivo Municipal (polideportivo.gd builds the hall itself). The user, 28 November 2026,
 ## with four photographs of it: "Te paso imágenes por dentro. Quiero que se pueda acceder". A set built far out in
 ## the fields, like the other places you go into by the green arrow before their doors (entradas.gd); always open (no
@@ -183,6 +183,7 @@ func _pattern(img: Image, metres: float, how: float) -> StandardMaterial3D:
 # ---------------- building it ----------------
 func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([], ["negro", "asiento", "pista", "anuncios", "marcador"])
 	door_out = at
 	out_spawn = out
 	out_h = heading

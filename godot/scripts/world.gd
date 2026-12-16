@@ -407,9 +407,10 @@ static var _fuera: bool = OS.get_cmdline_user_args().has("--sitios-fuera")
 ## SOLO MEDIDA (Optimización, Z1, 14 Dec 2026, the user: «Sí, mídelo»): --sitios-medida times four places read back from a
 ## file against being built (sitios_medida.gd). Without it the script is not even loaded.
 static var _medida: bool = OS.get_cmdline_user_args().has("--sitios-medida")
-## (--sitios-cache: the places kept made, read instead of built -- sitios_cache.gd; Optimización, 14 Dec 2026, the user:
-## «Sí, con el Paseo». Only the Paseo del Cristo so far. Without it the script is not even loaded.)
+## --sitios-cache opts into the pilot. --sitios-huella compares its effects with the same
+## places built from scratch, with or without the cache. Neither runs in a normal build.
 static var _cache_sitios: bool = OS.get_cmdline_user_args().has("--sitios-cache")
+static var _huella_sitios: bool = OS.get_cmdline_user_args().has("--sitios-huella")
 const _FUERA_NAMES := ["outlines", "decks", "lamps", "props", "sin_muebles", "terrazas", "tags", "blocked", "world nodes", "cars", "solids", "seats"]
 func _fuera_counts() -> Array:
 	var g = get_parent()
@@ -419,8 +420,8 @@ func _fuera_counts() -> Array:
 		int(load("res://scripts/obra.gd").n_solids), (load("res://scripts/asientos.gd").list as Array).size()]
 
 func _fuera_wrap(l: Array) -> Array:
-	if _cache_sitios:
-		l = load("res://scripts/sitios_cache.gd").wrap(self, l)
+	if _cache_sitios or _huella_sitios:
+		l = load("res://scripts/sitios_cache.gd").wrap(self, l, _cache_sitios, _huella_sitios)
 	if _medida:
 		l = load("res://scripts/sitios_medida.gd").wrap(self, l)
 	if not _fuera:
@@ -471,7 +472,7 @@ func _cam_setts() -> void:
 	cam_empedrado = CamEmpedrado.add(self)
 
 func _build_begin() -> void:
-	audit = OS.get_cmdline_user_args().has("--selftest")
+	audit = Settings.testing and not Settings.testing_boot
 	body = StaticBody3D.new()
 	body.collision_layer = L_WORLD
 	body.collision_mask = 0
@@ -2269,7 +2270,19 @@ func _roof_mesh() -> ArrayMesh:      # gable roof, ridge along x, base at y=0, 1
 	return st.commit()
 
 var _t_buildings := 0
-func _buildings() -> void:
+var _blocks_ready := false
+func _buildings() -> bool:
+	if not _blocks_ready:
+		_build_blocks()
+		if Time.get_ticks_msec() - _t_buildings >= HOUSES_SLICE_MS:
+			# Opening the houses may also have to install their cache on first launch.
+			_blocks_ready = true
+			return true
+	_blocks_ready = false
+	_plan_houses()
+	return false
+
+func _build_blocks() -> void:
 	_t_buildings = Time.get_ticks_msec()
 	var tints := [0xfffaf0, 0xfffaf0, 0xfff3dc, 0xf7ead0, 0xffe9d6, 0xfdf0c8, 0xeaf2f5, 0xf9e0c0, 0xf3f3ee]
 	var roof_cols := [0xc9603a, 0xb9552f, 0xd4744a, 0xa84e2e, 0xbe6a45, 0x9aa3a8]
@@ -2399,20 +2412,9 @@ func _buildings() -> void:
 	_multimesh(_roof_mesh(), rm, gables)
 
 	# --- collision: a wall around every city block ---
-	var faces := PackedVector3Array()
-	for ring in MapData.outlines:
-		for i in range(ring.size()):
-			var a: Vector2 = ring[i]
-			var b: Vector2 = ring[(i + 1) % ring.size()]
-			var ha := MapData.height(a)
-			var hb := MapData.height(b)
-			var a0 := Vector3(a.x, ha - 4.0, a.y); var a1 := Vector3(a.x, ha + 20.0, a.y)
-			var b0 := Vector3(b.x, hb - 4.0, b.y); var b1 := Vector3(b.x, hb + 20.0, b.y)
-			faces.append(a0); faces.append(b0); faces.append(b1)
-			faces.append(a0); faces.append(b1); faces.append(a1)
 	var cps := ConcavePolygonShape3D.new()
 	cps.backface_collision = true
-	cps.set_faces(faces)
+	cps.set_faces(_block_faces(MapData.outlines))
 	_shape(cps, Vector3.ZERO)
 
 	for t in MapData.towers:      # bell tower
@@ -2423,6 +2425,34 @@ func _buildings() -> void:
 	_brick_blocks()
 	_look_extras()
 	_t_built = Time.get_ticks_msec()
+
+## The end of one wall is the start of the next. Reuse its height and vertices,
+## keeping both triangles per edge and their original winding, including the last edge.
+static func _block_faces(outlines: Array) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for ring in outlines:
+		if ring.is_empty():
+			continue
+		var start: Vector2 = ring[0]
+		var h := MapData.height(start)
+		var first_low := Vector3(start.x, h - 4.0, start.y)
+		var first_high := Vector3(start.x, h + 20.0, start.y)
+		var low := first_low
+		var high := first_high
+		for i in range(1, ring.size()):
+			var b: Vector2 = ring[i]
+			h = MapData.height(b)
+			var next_low := Vector3(b.x, h - 4.0, b.y)
+			var next_high := Vector3(b.x, h + 20.0, b.y)
+			faces.append(low); faces.append(next_low); faces.append(next_high)
+			faces.append(low); faces.append(next_high); faces.append(high)
+			low = next_low
+			high = next_high
+		faces.append(low); faces.append(first_low); faces.append(first_high)
+		faces.append(low); faces.append(first_high); faces.append(high)
+	return faces
+
+func _plan_houses() -> void:
 	_house_i = 0
 	CasasS.slow = OS.get_cmdline_user_args().has("--casas-lento")
 	CasasS.old_boxes = OS.get_cmdline_user_args().has("--cajas-viejas")
@@ -2783,7 +2813,7 @@ func _multimesh(mesh: Mesh, material: Material, list: Array, parent: Node = null
 ## kinds: 0 round, 1 olive, 2 cypress (the map's, from OpenStreetMap), 3 umbrella pine (only among those the bare ground
 ## grows: matojos.gd, the user, 24 Nov 2026: "Las partes sin construir o de tierra son muy vacías, sin árboles ni matojos")
 const TREE_COL := [0x6fb24c, 0x93a070, 0x3d7044, 0x3f6a3a]
-var _tree_mis: Array = []
+var _tree_mis := {}                         # TREE_CELL -> its trunk, crown and fruit instances
 
 ## The trunks are given to the trees' body while it is out of the scene, and it is put back where it was: in the
 ## scene, the physics engine made the body's whole shape anew for every trunk added, each slower than the last (the
@@ -2815,11 +2845,15 @@ func _trees() -> void:
 ## the trees the bare ground grows (matojos.gd, once it has placed them): [x, z, kind, size, turn] each
 ## [x, z, kind, size, turn] and, for an olive with fruit, a sixth true (matojos.gd's OLIVAR_TC: «Todas con fruto»)
 func add_trees(list: Array) -> void:
-	var at := _trees_body_out()
+	if list.is_empty():
+		return
+	# After the main stand, even a single new trunk (Vivero, Lápiz) used to
+	# detach every solid and rebuild all of the town's MultiMeshes. Each square
+	# now has its own body. Keep the others in the physics and on screen.
+	var first := tree_info.size()
 	for t in list:
 		_tree_add(t[0], t[1], int(t[2]), t[3], t[4], t.size() > 5 and bool(t[5]))
-	_trees_body_back(at)
-	_tree_meshes()
+	_tree_meshes(first)
 
 ## how tall the trunk of a tree of that kind stands (props.gd's falling one too)
 static func trunk_h(k: int) -> float:
@@ -2880,22 +2914,30 @@ const TREE_FAR := 350.0
 const FRUIT_FAR := 120.0
 var _fruit_mat: StandardMaterial3D
 var _tree_root: Node3D
-func _tree_meshes() -> void:
+func _tree_meshes(first := 0) -> void:
 	if _tree_root == null:      # (the trees' MultiMeshes hang from a node that is never interpolated: they never move, and an
 		_tree_root = Node3D.new()  # interpolated MultiMeshInstance3D costs ~1 ms a square to put in on a phone: Optimización, 6 Dec 2026)
 		_tree_root.name = "Arboles"
 		_tree_root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_tree_root)
-	for mi in _tree_mis:
-		mi.queue_free()
-	_tree_mis.clear()
+	var trees := tree_info
+	if first > 0:
+		var changed := {}
+		for i in range(first, tree_info.size()):
+			changed[Vector2i((tree_info[i]["p"] / TREE_CELL).floor())] = true
+		# Include earlier trees in a changed square in their original order.
+		# Their instance indices must still agree with fell_tree and unfell_tree.
+		trees = []
+		for t: Dictionary in tree_info:
+			if not t.has("sq") or changed.has(t["sq"]):
+				trees.append(t)
 	var far := not OS.get_cmdline_user_args().has("--mallas-pc")      # (every platform since 9 Dec 2026, as lotes.gd packed)
 	var chunked := true
 	var trunks := {}                              # square -> [transform, colour] of each trunk
 	var leaves := {}                              # square -> [[...] for each kind]
 	var fruits := {}                              # square -> [transform, colour] of each olive tree's fruit
 	var gone := Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0.0, -50.0, 0.0))
-	for t in tree_info:
+	for t in trees:
 		var k: int = t["kind"]
 		var sq: Vector2i = Vector2i((t["p"] / TREE_CELL).floor()) if chunked else Vector2i.ZERO
 		if not trunks.has(sq):
@@ -2917,30 +2959,36 @@ func _tree_meshes() -> void:
 		_fruit_mat.vertex_color_use_as_albedo = true
 		_fruit_mat.vertex_color_is_srgb = true
 		_fruit_mat.roughness = 0.6
-	var n := _tree_root.get_child_count()
+	# The crown material depends on the species only. The texture is mapped
+	# in world coordinates, so all squares can use the same four materials.
+	var canopy := []
+	for k in range(4):
+		canopy.append(_tmat(TREE_COL[k], "leaf", 1.6))
 	var mms := {}
 	for sq in trunks:
+		for old in _tree_mis.get(sq, []):
+			old.queue_free()
+		_tree_mis[sq] = []
+		var n := _tree_root.get_child_count()
 		mms[sq] = [_multimesh(Parts.mesh("cyl"), Parts.mat(0x7a5536), trunks[sq], _tree_root), [null, null, null, null]]
 		for k in range(4):
-			mms[sq][1][k] = _multimesh(Parts.mesh(crown(k, 1.0)[0]), _tmat(TREE_COL[k], "leaf", 1.6), leaves[sq][k], _tree_root)
-	for i in range(n, _tree_root.get_child_count()):
-		var mi := _tree_root.get_child(i)
-		_tree_mis.append(mi)
-		if far:
-			(mi as GeometryInstance3D).visibility_range_end = TREE_FAR
-			(mi as GeometryInstance3D).visibility_range_end_margin = 40.0      # (faded out over the last 40 m, not gone at once:
-			(mi as GeometryInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF      # the user, 9 Dec 2026)
+			mms[sq][1][k] = _multimesh(Parts.mesh(crown(k, 1.0)[0]), canopy[k], leaves[sq][k], _tree_root)
+		for i in range(n, _tree_root.get_child_count()):
+			var mi := _tree_root.get_child(i) as GeometryInstance3D
+			_tree_mis[sq].append(mi)
+			if far:
+				mi.visibility_range_end = TREE_FAR
+				mi.visibility_range_end_margin = 40.0      # (faded out over the last 40 m, not gone at once:
+				mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF      # the user, 9 Dec 2026)
 	var fms := {}
-	n = _tree_root.get_child_count()
 	for sq in fruits:
 		fms[sq] = _multimesh(Parts.mesh("olive_fruit"), _fruit_mat, fruits[sq], _tree_root)
-	for i in range(n, _tree_root.get_child_count()):
-		var mi := _tree_root.get_child(i) as GeometryInstance3D
-		_tree_mis.append(mi)
+		var mi := _tree_root.get_child(-1) as GeometryInstance3D
+		_tree_mis[sq].append(mi)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visibility_range_end = FRUIT_FAR * (0.5 if far else 1.0)      # (on a phone: half as far)
 		mi.visibility_range_end_margin = 10.0
-	for t in tree_info:
+	for t in trees:
 		t["tm"] = mms[t["sq"]][0]
 		t["lm"] = mms[t["sq"]][1][t["kind"]]
 		t["fm"] = fms.get(t["sq"]) if int(t["fi"]) >= 0 else null

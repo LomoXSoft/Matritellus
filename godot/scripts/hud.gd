@@ -55,7 +55,7 @@ var day_key := ""               # the day and the part of it (game.gd _tag): the
 var street_box: Control
 var _street_name := ""
 var _street_tween: Tween
-var phone_panel: Control
+var phone_panel                  # barrudo.gd, created at the first call
 var tally: Array = []           # the counters on the slate: [icon, label] for money, saffron, Puntos Cívicos, tags
 var _tally_was: Array = ["", "", "", ""]
 var _tally_vals: Array = []     # the numbers it showed last (to say how much each has gone up or down)
@@ -67,9 +67,6 @@ const TALLY_UP := -96           # where it waits, off the top of the screen
 const TALLY_DOWN := 16
 var dlg_bubble: Control
 var dlg_pointer                 # its tail, reaching towards whoever is talking (hud_bits.gd Pointer)
-var phone_face: Control         # the caller's photo, on the screen of the phone
-var _phone_who := ""
-var _phone_tween: Tween
 var stamp_box: Control          # the rubber stamp that comes down when an errand is done
 var fps_label: Label            # developer mode: the frames per second, in a corner
 var save_label: Label           # «Guardao», a moment, when the game saves itself (game.gd _autosave_tick)
@@ -110,9 +107,6 @@ var fp_line: RichTextLabel      # through your own eyes, still: how to leave it,
 var _fp_tw: Tween
 var _title_tw: Tween
 var _press_tw: Tween
-var phone_slot: MarginContainer
-var phone_name: Label
-var phone_status: Label
 var box_slot: Control
 var box_you: ProgressBar
 var box_foe: ProgressBar
@@ -155,10 +149,10 @@ var hp_bar: ProgressBar
 var hp_fill: StyleBoxFlat
 var bar_top: ColorRect
 var bar_bottom: ColorRect
-var story_box: Control
-var story: Label
-var story_hint: RichTextLabel
+var story_box
 var creator_slot: Control
+var ficha
+var creator_rule: ColorRect
 var creator_title: Label
 var creator_text: Label
 var creator_foot: Label
@@ -173,19 +167,10 @@ var creator_tab_r: TextureRect         # ...RB (or Tab on the keyboard) after th
 var creator_btns: HBoxContainer
 var creator_rand: Button
 var creator_back: Button
-var creator_rows_box: VBoxContainer      # the rows (hidden while a shop's grid shows instead)
 var creator_more_up: Button              # bouncing scroll arrows above/below creator rows when more options lie off-screen
 var creator_more_dn: Button
 var _creator_more_up := 0
 var _creator_more_dn := 0
-var shop_scroll: ScrollContainer         # a clothes shop's fitting room: every garment as a picture (show_shop_grid)
-var shop_grid: GridContainer
-var shop_cells: Array = []               # [{"btn", "icon", "name", "tag", "sb"}]
-var shop_colour: HBoxContainer           # under the grid: ‹ the colour of what you try on › (LT / RT, Z / X, or a finger)
-var shop_colour_sw: PanelContainer
-var shop_colour_lab: Label
-var shop_colour_keys: Array = []         # [left picture, right picture]
-const SHOP_COLS := 4
 var creator_next: Button
 var creator_turn: Control              # the arrows round the character
 var creator_turn_l: Array = []         # [arrow, button picture] on each side
@@ -331,6 +316,10 @@ func _ready() -> void:
 	var hb2 := _bar(150, Color("5aa84f"))
 	hp_bar = hb2[0]
 	hp_fill = hb2[1]
+	# These legacy readouts are still updated. Give them the HUD's lifetime.
+	for readout in [counts,heat_label,heat_bar,speed,car_name,hp_bar]:
+		readout.hide()
+		play_ui.add_child(readout)
 	gauge = Gauge.new()
 	speed_slot = _slot(play_ui, gauge, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END, 10)
 	speed_slot.visible = false
@@ -409,48 +398,6 @@ func _ready() -> void:
 	radio_slot = _slot(play_ui, radio_box, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_END, RADIO_IN)
 	radio_box.modulate.a = 0.0
 
-	# the mobile phone: slides up from the bottom when somebody rings. All screen, a thin dark rim, three buttons under it.
-	var ph := PanelContainer.new()
-	var body := StyleBoxFlat.new()
-	body.bg_color = Color("17181c")
-	body.border_color = Color("3d4048")
-	body.set_border_width_all(2)
-	body.set_corner_radius_all(26)
-	body.content_margin_left = 8; body.content_margin_right = 8; body.content_margin_top = 9; body.content_margin_bottom = 7
-	body.shadow_color = Color(0, 0, 0, 0.4)
-	body.shadow_size = 8
-	body.shadow_offset = Vector2(2, 6)
-	ph.add_theme_stylebox_override("panel", body)
-	phone_panel = ph
-	var phv := VBoxContainer.new()
-	phv.add_theme_constant_override("separation", 5)
-	var screen := PanelContainer.new()
-	var glass := StyleBoxFlat.new()
-	glass.bg_color = Color("243b52")               # a wallpaper of evening sky
-	glass.set_corner_radius_all(19)
-	glass.content_margin_left = 8; glass.content_margin_right = 8; glass.content_margin_top = 4; glass.content_margin_bottom = 12
-	screen.add_theme_stylebox_override("panel", glass)
-	var scv := VBoxContainer.new()
-	scv.add_theme_constant_override("separation", 5)
-	scv.add_child(Bits.StatusBar.new())
-	phone_face = Control.new()
-	phone_face.custom_minimum_size = Vector2(158, 176)
-	phone_face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	phone_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	phone_name = _label(22, Color.WHITE)
-	phone_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	phone_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	phone_name.custom_minimum_size = Vector2(150, 0)
-	phone_status = _label(13, Color("8fe3a4"))
-	phone_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	scv.add_child(phone_face); scv.add_child(phone_name); scv.add_child(phone_status); screen.add_child(scv)
-	phv.add_child(screen)
-	var nav = Bits.NavKeys.new()
-	nav.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	phv.add_child(nav)
-	ph.add_child(phv)
-	phone_slot = _slot(play_ui, ph, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END, -420)
-	phone_slot.add_theme_constant_override("margin_right", 16)
 
 	# boxing: your bar and his
 	var bx := _skinned("paper")
@@ -616,7 +563,6 @@ func _ready() -> void:
 	bigmap = Minimap.new()
 	bigmap.full = true
 	bigmap.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bigmap.offset_left = 70; bigmap.offset_right = -70; bigmap.offset_top = 50; bigmap.offset_bottom = -50
 	bigmap.visible = false
 	bigmap.mouse_filter = Control.MOUSE_FILTER_IGNORE      # (its clicks and fingers are game.gd's, the map block of _unhandled_input:
 	# a Control left at STOP took them all, and on a phone no row of the list could be tapped)
@@ -669,18 +615,6 @@ func _ready() -> void:
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fade.modulate.a = 0.0
 	root.add_child(fade)
-	# story text on black (prologue)
-	story_box = VBoxContainer.new()
-	story_box.add_theme_constant_override("separation", 30)
-	story = _label(30, Color("fff6e0"))
-	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	story.custom_minimum_size = Vector2(820, 0)
-	story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	story_hint = _rich(18, GOLD)
-	story_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	story_box.add_child(story); story_box.add_child(story_hint)
-	_slot(root, story_box, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER)
-	story_box.visible = false
 
 	# character creation panel (right-hand side). The user, 16 November 2026: no yellowish tint ("si usamos blancos usamos
 	# blancos y si las letras son negras, negras"), and one size that never changes as you go through tabs and options
@@ -710,6 +644,7 @@ func _ready() -> void:
 	creator_tabs.add_child(creator_tab_l)
 	creator_tabs.add_child(creator_tab_r)
 	var cr_rule := ColorRect.new()                 # a black rule under the tabs
+	creator_rule = cr_rule
 	cr_rule.color = Color.BLACK
 	cr_rule.custom_minimum_size = Vector2(0, 3)
 	creator_more_up = _creator_more_btn(true)
@@ -719,56 +654,7 @@ func _ready() -> void:
 	cr_rows.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for i in range(CREATOR_ROWS):
 		cr_rows.add_child(_creator_row(i))
-	creator_rows_box = cr_rows
 	creator_more_dn = _creator_more_btn(false)
-	shop_scroll = ScrollContainer.new()            # (the fitting room's grid: in the rows' room, scrolling when it is longer)
-	shop_scroll.custom_minimum_size = Vector2(0, CREATOR_ROWS * (CREATOR_ROW_H + 3) - 52)
-	shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	shop_scroll.visible = false
-	shop_grid = GridContainer.new()
-	shop_grid.columns = SHOP_COLS
-	shop_grid.add_theme_constant_override("h_separation", 8)
-	shop_grid.add_theme_constant_override("v_separation", 8)
-	shop_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_scroll.add_child(shop_grid)
-	shop_colour = HBoxContainer.new()
-	shop_colour.add_theme_constant_override("separation", 10)
-	shop_colour.alignment = BoxContainer.ALIGNMENT_CENTER
-	shop_colour.custom_minimum_size = Vector2(0, 42)
-	shop_colour.visible = false
-	for k in range(2):
-		var b := Button.new()                    # (a click or a finger on either arrow does it too)
-		b.focus_mode = Control.FOCUS_NONE
-		b.flat = true
-		b.text = "‹" if k == 0 else "›"
-		b.add_theme_font_size_override("font_size", 30)
-		b.add_theme_color_override("font_color", Color.BLACK)
-		b.add_theme_color_override("font_hover_color", Color.BLACK)
-		b.add_theme_color_override("font_pressed_color", Color.BLACK)
-		var what: String = "col_prev" if k == 0 else "col_next"
-		b.pressed.connect(func(): creator_pick.emit(what))
-		var key := _icon_rect(30)
-		if k == 0:
-			shop_colour.add_child(key)
-			shop_colour.add_child(b)
-			shop_colour_sw = PanelContainer.new()
-			var ss := StyleBoxFlat.new()
-			ss.set_corner_radius_all(14)
-			ss.border_color = Color.BLACK
-			ss.set_border_width_all(2)
-			shop_colour_sw.add_theme_stylebox_override("panel", ss)
-			shop_colour_sw.custom_minimum_size = Vector2(28, 28)
-			shop_colour_sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			shop_colour_lab = _label(20, Color.BLACK)
-			shop_colour_lab.custom_minimum_size = Vector2(230, 0)
-			shop_colour_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			shop_colour.add_child(shop_colour_sw)
-			shop_colour.add_child(shop_colour_lab)
-		else:
-			shop_colour.add_child(b)
-			shop_colour.add_child(key)
-		shop_colour_keys.append(key)
 	creator_btns = HBoxContainer.new()
 	creator_btns.add_theme_constant_override("separation", 10)
 	creator_rand = _creator_button(false)
@@ -784,7 +670,7 @@ func _ready() -> void:
 	creator_btns.add_child(cr_spacer)
 	creator_btns.add_child(creator_back)
 	creator_btns.add_child(creator_next)
-	crv.add_child(creator_title); crv.add_child(creator_tabs); crv.add_child(cr_rule); crv.add_child(creator_more_up); crv.add_child(cr_rows); crv.add_child(creator_more_dn); crv.add_child(shop_scroll); crv.add_child(shop_colour); crv.add_child(creator_text); crv.add_child(creator_foot); crv.add_child(creator_btns)
+	crv.add_child(creator_title); crv.add_child(creator_tabs); crv.add_child(cr_rule); crv.add_child(creator_more_up); crv.add_child(cr_rows); crv.add_child(creator_more_dn); crv.add_child(creator_text); crv.add_child(creator_foot); crv.add_child(creator_btns)
 	crp.add_child(crv)
 	creator_turn = Control.new()
 	creator_turn.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1159,7 +1045,7 @@ func set_meter(text: String, level: float, colour: Color, on: bool) -> void:
 ## with no figure, leaves it almagre). dlg_name.text is always the name, though the label itself is no longer shown.
 func set_dlg_name(who: String, colour = null) -> void:
 	dlg_name.text = who
-	_tag_col = colour if colour is Color else TERRA
+	_tag_col = Color("7a2c2d") if phone_talking() else (colour if colour is Color else TERRA)
 	dress_tag()
 
 func dress_tag() -> void:
@@ -1192,12 +1078,20 @@ func dress_tag() -> void:
 func set_dlg_point(at) -> void:
 	dlg_pointer.at = at
 
-## where the bubble points while you are on the phone: at the side of the phone if it stands beside the bubble, at its
-## foot if it is up above
 func phone_point() -> Vector2:
-	if phone_panel.global_position.y + phone_panel.size.y < dlg_bubble.global_position.y:
-		return phone_panel.global_position + Vector2(phone_panel.size.x / 2.0, phone_panel.size.y - 22.0)
-	return phone_panel.global_position + Vector2(24.0, phone_panel.size.y * 0.72)
+	return phone_panel.point()
+
+func phone_talking() -> bool:
+	return phone_panel != null and phone_panel.active and not phone_panel.incoming and not phone_panel.dialling
+
+func phone_hit(p: Vector2) -> bool:
+	if phone_panel == null or not phone_panel.active or not phone_panel.is_visible_in_tree():
+		return false
+	if phone_talking() and dlg_slot.visible and dlg_bubble.get_global_rect().has_point(p):
+		return true
+	if phone_panel.incoming and prompt_slot.visible and prompt_slot.get_global_rect().has_point(p):
+		return true
+	return phone_panel.key_at(p) in [0,1] and not phone_panel.dialling
 
 ## The tally on the slate. It waits off the top of the screen; when a number changes it comes down, says by how much
 ## (green for more, red for less), stays a few seconds and goes back up.
@@ -1365,15 +1259,15 @@ func _process(dt: float) -> void:
 		dlg_pointer.left = (dlg_tag.size.x + 34.0 + 46.0) if dlg_tag.visible else 70.0      # (the tail grows out clear of the tab)
 		dlg_more.modulate.a = 1.0 if dlg_ready else 0.0
 		var key_text: String = Loc.t("dlg_next")
+		if phone_talking():
+			key_text += " " + Loc.t("tch_go_on")
 		rt(dlg_key, key_text)
 		dlg_arrow.queue_redraw()
-	if creator_slot.visible and creator_rows_box.visible:
+	if creator_slot.visible:
 		if _creator_more_up > 0 and creator_more_up.visible:
 			creator_more_up.queue_redraw()
 		if _creator_more_dn > 0 and creator_more_dn.visible:
 			creator_more_dn.queue_redraw()
-	if story_box.visible:                        # the same for the story cards: the hint breathes
-		story_hint.modulate.a = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 260.0)
 	if _toast_t > 0.0:
 		_toast_t -= dt
 		if _toast_t <= 0.0:
@@ -1708,21 +1602,30 @@ func cine(on: bool) -> void:
 func dlg_margin() -> int:
 	return dlg_slot.get_theme_constant("margin_bottom")
 
-func show_story(text: String, hint: String) -> void:
-	story.text = text
-	rt(story_hint, hint)
-	story_box.visible = true
-	story_box.modulate.a = 0.0
-	create_tween().tween_property(story_box, "modulate:a", 1.0, 0.5)
+func show_story(index: int) -> void:
+	if story_box == null:
+		story_box = load("res://scripts/testamento.gd").new()
+		root.add_child(story_box)
+	story_box.turn_to(index)
 
 func hide_story() -> void:
-	story_box.visible = false
+	if story_box != null:
+		story_box.hide()
+		story_box.queue_free()
+		story_box = null
 
 ## The creator: `rows` is one {"name", "value", "colour" (a colour to show beside the value, or null), "off" (true: it
 ## does not apply, as a cap's colour with no cap)} for each option on page `tab`; `at` the one the cursor is on (from 0).
 ## The tabs are not a row the cursor goes to: the page only turns with the shoulder buttons, Tab, or Siguiente/Volver
 ## (the user, 16 November 2026).
-func show_creator(title: String, rows: Array, tabs: Array = [], tab := 0, at := 0, more_up := 0, more_dn := 0) -> void:
+func show_creator(title: String, rows: Array, tabs: Array = [], tab := 0, at := 0, more_up := 0, more_dn := 0, club := -1) -> void:
+	if club >= 0 and ficha == null:
+		ficha = load("res://scripts/ficha_vecindad.gd").new()
+		root.add_child(ficha)
+		root.move_child(ficha, creator_turn.get_index())
+		ficha.setup(self)
+	elif club < 0:
+		close_ficha()
 	while creator_tab_boxes.size() < tabs.size():
 		var box := PanelContainer.new()
 		box.custom_minimum_size = Vector2(176, 46)
@@ -1811,6 +1714,8 @@ func show_creator(title: String, rows: Array, tabs: Array = [], tab := 0, at := 
 	_creator_said = said
 	creator_text.text = said
 	_creator_controls(tab)
+	if ficha != null:
+		ficha.refresh(club, at, tab)
 	creator_slot.visible = true
 
 ## what the creator's rows say now, as text
@@ -1845,14 +1750,19 @@ func _creator_more_btn(up: bool) -> Button:
 			return
 		var font := ThemeDB.fallback_font
 		var txt: String = Loc.t("c_more") % count
-		var fs := 14
+		var fs := 18 if ficha != null else 14
 		var tw: float = font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var cx: float = b.size.x * 0.5
 		var cy: float = b.size.y * 0.5
 		var bob: float = sin(Time.get_ticks_msec() / 160.0) * 2.2 * (-1.0 if up else 1.0)
-		b.draw_string(font, Vector2(cx - tw * 0.5, cy + fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)
+		var ink := Color("a53725") if ficha != null else INK
+		b.draw_string(font, Vector2(cx - tw * 0.5, cy + fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 		for side in [-1.0, 1.0]:
 			var ax: float = cx + float(side) * (tw * 0.5 + 18.0)
+			if ficha != null:
+				var dy: float = -5.0 if up else 5.0
+				b.draw_polyline([Vector2(ax-9,cy-dy+bob),Vector2(ax,cy+dy+bob),Vector2(ax+9,cy-dy+bob)],ink,4.0,true)
+				continue
 			var pts := PackedVector2Array([
 				Vector2(ax - 7.0, cy + (3.5 if up else -4.5) + bob),
 				Vector2(ax + 7.0, cy + (3.5 if up else -4.5) + bob),
@@ -1918,108 +1828,32 @@ func _creator_row(idx: int) -> PanelContainer:
 		"btn_row": btn_row, "btn_val": btn_val, "btn_prev": btn_prev, "btn_next": btn_next})
 	return box
 
-func hide_creator() -> void:
+func close_ficha() -> void:
+	if ficha != null:
+		ficha.restore()
+		ficha = null
+
+func hide_creator(keep_photo := false) -> void:
+	if probador != null:
+		probador.hide()
+		probador.queue_free()
+		probador = null
+	if not keep_photo:
+		close_ficha()
 	creator_slot.visible = false
 	creator_turn.visible = false
 	creator_tabs.visible = true
 	creator_more_up.visible = false
 	creator_more_dn.visible = false
-	shop_scroll.visible = false
-	shop_colour.visible = false
-	creator_rows_box.visible = true
 
-## A clothes shop's fitting room (game.gd open_shop_ropa; the user, 23 Nov 2026: "En vez de un selector de dos flechas
-## mejor que para seleccionar la ropa salgan los iconos de todo lo disponible (si ocupa más del espacio disponible que
-## se pueda hacer scroll)"): the creator's panel with a grid of pictures in place of its rows, the one you have on in
-## black. `cells`: [{"name", "tag", "icon" (a texture or null)}]; a click on one sends "pick_<n>" (creator_pick).
-func show_shop_grid(title: String, cells: Array, at: int, buy: String, leave: String, colour := {}) -> void:
-	show_creator(title, [], [], 1, 0)
-	creator_tabs.visible = false
-	creator_more_up.visible = false
-	creator_more_dn.visible = false
-	creator_rand.visible = false
-	creator_back.visible = true
-	creator_back.text = leave
-	creator_next.text = buy
-	creator_rows_box.visible = false
-	shop_scroll.visible = true
-	shop_colour.visible = not colour.is_empty()          # {"name", "colour" (a Color, or null: this one comes in its own)}
-	if shop_colour.visible:
-		shop_colour_lab.text = String(colour.get("name", ""))
-		var c = colour.get("colour")
-		shop_colour_sw.modulate.a = 1.0 if c != null else 0.0
-		if c != null:
-			(shop_colour_sw.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = c
-		_set_icon(shop_colour_keys[0], "col_prev")
-		_set_icon(shop_colour_keys[1], "col_next")
-	while shop_cells.size() < cells.size():
-		var k := shop_cells.size()
-		var btn := Button.new()
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.custom_minimum_size = Vector2(126, 160)
-		var sb := StyleBoxFlat.new()
-		sb.set_corner_radius_all(10)
-		sb.border_color = Color.BLACK
-		sb.set_border_width_all(2)
-		for state in ["normal", "hover", "pressed", "focus"]:
-			btn.add_theme_stylebox_override(state, sb)
-		var v := VBoxContainer.new()
-		v.set_anchors_preset(Control.PRESET_FULL_RECT)
-		v.add_theme_constant_override("separation", 0)
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon := TextureRect.new()
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(0, 112)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var nm := _label(15, Color.BLACK)
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var tag := _label(14, Color.BLACK)
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(icon)
-		v.add_child(nm)
-		v.add_child(tag)
-		btn.add_child(v)
-		btn.pressed.connect(func(): creator_pick.emit("pick_%d" % k))
-		shop_grid.add_child(btn)
-		shop_cells.append({"btn": btn, "icon": icon, "name": nm, "tag": tag, "sb": sb})
-	var said := ""
-	for i in range(shop_cells.size()):
-		var c: Dictionary = shop_cells[i]
-		(c["btn"] as Button).visible = i < cells.size()
-		if i >= cells.size():
-			continue
-		var here := i == at
-		var ink := Color.WHITE if here else Color.BLACK
-		(c["sb"] as StyleBoxFlat).bg_color = Color.BLACK if here else Color.WHITE
-		(c["name"] as Label).text = String(cells[i]["name"])
-		(c["tag"] as Label).text = String(cells[i]["tag"])
-		(c["name"] as Label).add_theme_color_override("font_color", ink)
-		(c["tag"] as Label).add_theme_color_override("font_color", ink)
-		if cells[i].get("icon") != null:
-			(c["icon"] as TextureRect).texture = cells[i]["icon"]
-		said += "%s: %s\n" % [cells[i]["name"], cells[i]["tag"]]
-	_creator_said = said
-	if at >= 0 and at < cells.size():
-		shop_scroll.ensure_control_visible.call_deferred(shop_cells[at]["btn"])
+var probador
 
-## one picture of the grid, when it is drawn (they come a few at a time)
-func shop_grid_icon(i: int, tex: Texture2D) -> void:
-	if i >= 0 and i < shop_cells.size():
-		(shop_cells[i]["icon"] as TextureRect).texture = tex
-
-## The wardrobe at home (game.gd _open_armario): the creator's panel, with no pages, its rows what you can put on.
-## Volver puts back what you had on; Me lo pongo keeps it.
-func show_wardrobe(title: String, rows: Array, at := 0) -> void:
-	show_creator(title, rows, [], 1, at)
-	creator_tabs.visible = false
-	creator_rand.visible = false
-	creator_back.visible = true
-	creator_back.text = Loc.t("c_back")
-	creator_next.text = Loc.t("arm_wear")
+func show_probador(script: Script) -> void:
+	if probador == null:
+		probador = script.new()
+		root.add_child(probador)
+		root.move_child(probador, creator_turn.get_index())
+		probador.pick.connect(creator_pick.emit)
 
 ## a picture of a button, `h` pixels tall (its width follows the picture)
 func _icon_rect(h: int) -> TextureRect:
@@ -2100,9 +1934,14 @@ func creator_turn_at(feet: Vector2, head: Vector2) -> void:
 	kr.position = ar.position + Vector2(ar.size.x - kr.size.x * 0.6, ar.size.y - 6.0)
 	creator_drag.position = Vector2(feet.x - creator_drag.size.x / 2.0, feet.y + 14.0)
 	_creator_grab = Rect2(Vector2(al.position.x - 20.0, head.y - 40.0), Vector2(ar.position.x + ar.size.x - al.position.x + 40.0, feet.y - head.y + 80.0))
+	if ficha != null:
+		_creator_grab = ficha.portrait_rect()
+		creator_drag.position = ar.position + Vector2(-36,4)
 
 ## on a touch screen, in the creator: what a finger put down here is for: "panel" (its buttons), "turn" (the character), ""
 func creator_spot(p: Vector2) -> String:
+	if probador != null:
+		return probador.spot(p)
 	if not creator_slot.visible:
 		return ""
 	if creator_panel.get_global_rect().has_point(p):
@@ -2151,42 +1990,17 @@ func photo(on: bool, look := {}, caption := "") -> void:
 			if _photo_card == card and not dlg_slot.visible:
 				photo(false), CONNECT_ONE_SHOT)
 
-## the phone slides up (or away). status: "Llamada entrante", a call timer...
-## `look` (as chara.gd takes it) is the caller: their photo comes up on the screen, as on any phone
-func phone(on: bool, who := "", status := "", look := {}) -> void:
-	phone_name.text = who
-	phone_status.text = status
-	if on and who != _phone_who:
-		_phone_who = who
-		for c in phone_face.get_children():
-			c.queue_free()
-		if not look.is_empty():
-			var px := Vector2i(158, 176)
-			var box := SubViewportContainer.new()
-			box.stretch = true
-			box.size = Vector2(px)
-			box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			box.add_child(Portrait.viewport(look, px))
-			phone_face.add_child(box)
-			var rim := ReferenceRect.new()             # a hairline round the photo
-			rim.editor_only = false
-			rim.border_color = Color(1, 1, 1, 0.55)
-			rim.border_width = 2.0
-			rim.size = Vector2(px)
-			rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			phone_face.add_child(rim)
-	elif not on:
-		_phone_who = ""
-	var from: int = phone_slot.get_theme_constant("margin_bottom")
-	var to := (318 if speed_slot.visible else 56) if on else -420      # beside the bubble; over the dashboard if you are driving
-	if _phone_tween != null:                     # (put away before it had finished coming out: the first move is called off)
-		_phone_tween.kill()
-		_phone_tween = null
-	if from == to:
+## Reuse the same handset when the call connects. The portrait is released on hang-up.
+func phone(on: bool, who := "", status := "", look := {}, emergency := false) -> void:
+	if not on:
+		if phone_panel != null:
+			phone_panel.put_away()
 		return
-	var tw := create_tween()
-	_phone_tween = tw
-	tw.tween_method(func(v: float): phone_slot.add_theme_constant_override("margin_bottom", int(v)), float(from), float(to), 0.35)
+	if phone_panel == null:
+		phone_panel = load("res://scripts/barrudo.gd").new()
+		play_ui.add_child(phone_panel)
+		phone_panel.setup(self)
+	phone_panel.display(who,status,look,emergency)
 
 func box(on: bool, foe_name: String) -> void:
 	box_slot.visible = on

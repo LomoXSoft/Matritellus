@@ -529,7 +529,18 @@ func serve(ti: int, si: int, what: String) -> Array:
 
 ## the same, wrapped, for carrying from the bar to the table (hung on whoever carries it)
 func takeaway(what: String, on: Node3D) -> Node3D:
-	return _prop(what, Vector3(0.22, 0.72, 0.4), 0.0, 0.0, 0.3, on)
+	var bag := _prop(what, Vector3(0.22, 0.72, 0.4), 0.0, 0.0, 0.3, on)
+	if bag != null:
+		# The walker hides and the same meal appears on the table in one tick.
+		# Keep overrides alive until all child meshes have left the renderer.
+		var finishes := []
+		for mesh in bag.find_children("*", "MeshInstance3D", true, false):
+			for i in mesh.get_surface_override_material_count():
+				var finish = mesh.get_surface_override_material(i)
+				if finish != null:
+					finishes.append(finish)
+		bag.set_meta("takeaway_finishes", finishes)
+	return bag
 
 const CHAIR_TURN := PI          # how the kit's chair must be turned to face a table that is at its -z (0 left them all back to front: the user, 15 Nov 2026)
 const SEAT := 0.42               # how high above the floor somebody sitting is put

@@ -22,7 +22,6 @@ GODOT = r'C:\Users\luis_\Fable\tools\godot\Godot_v4.7.2-stable_win64_console.exe
 DIST = os.path.join(ROOT, 'dist')
 GAME = os.path.join(DIST, 'Matritellus-Linux')
 OUT = os.path.join(DIST, 'Matritellus-Linux.tar.gz')
-USERDATA = os.path.join(os.environ.get('APPDATA', ''), 'Godot', 'app_userdata', 'Matritellus')
 
 INSTALAR = r'''#!/bin/bash
 # Instala Matritellus en ~/.local/share/Matritellus, con su entrada en el menú de aplicaciones.
@@ -50,10 +49,14 @@ EOD
 # el juego se abre una vez para construir el pueblo y dejarlo guardado (casas, suelo, matojos, sombreadores): el primer
 # arranque de verdad ya no tarda más que los demás (Luis, 29/11/2026). Si falla, el juego queda instalado igual.
 echo "Preparando el pueblo para que luego cargue antes (solo esta vez, un minuto o así)…"
+args=()
+if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
+  args=(--headless --audio-driver Dummy)
+fi
 if command -v timeout >/dev/null; then
-  ( cd "$DEST" && timeout 300 "$DEST/Matritellus.x86_64" -- --preparar >/dev/null 2>&1 ) || true
+  ( cd "$DEST" && timeout 300 "$DEST/Matritellus.x86_64" "${args[@]}" -- --preparar >/dev/null 2>&1 ) || true
 else
-  ( cd "$DEST" && "$DEST/Matritellus.x86_64" -- --preparar >/dev/null 2>&1 ) || true
+  ( cd "$DEST" && "$DEST/Matritellus.x86_64" "${args[@]}" -- --preparar >/dev/null 2>&1 ) || true
 fi
 echo
 echo "Matritellus instalado en $DEST"
@@ -90,7 +93,7 @@ Sin instalar: ./Matritellus.x86_64 desde esta misma carpeta también funciona.
 
 Quitarlo: ~/.local/share/Matritellus/desinstalar.sh (deja las partidas; con --todo las borra también).
 
-Versión del %s.
+Versión %s del %s.
 '''
 
 def run(args):
@@ -113,9 +116,10 @@ def assemble():
         if not os.path.exists(os.path.join(GAME, need)):
             sys.exit('export left no ' + need)
     from PIL import Image
-    Image.open(os.path.join(ROOT, 'godot', 'icon.png')).convert('RGBA').resize((256, 256), Image.LANCZOS)      # (the app's icon, not the crest: make_logo.py).save(os.path.join(GAME, 'icon.png'))
+    Image.open(os.path.join(ROOT, 'godot', 'icon.png')).convert('RGBA').resize((256, 256), Image.LANCZOS).save(os.path.join(GAME, 'icon.png'))
     radio = os.path.join(ROOT, 'godot', 'radio')
     os.makedirs(os.path.join(GAME, 'radio'))
+    shutil.copytree(os.path.join(radio, 'eventos'), os.path.join(GAME, 'radio', 'eventos'))
     for extra in ('LEEME.txt', 'entrada.txt'):
         if os.path.exists(os.path.join(radio, extra)):
             shutil.copy2(os.path.join(radio, extra), os.path.join(GAME, 'radio', extra))
@@ -123,12 +127,13 @@ def assemble():
     while os.path.isdir(os.path.join(radio, 'radio%d' % n)):          # (the stations in use: not the ones parked in _reserva)
         shutil.copytree(os.path.join(radio, 'radio%d' % n), os.path.join(GAME, 'radio', 'radio%d' % n))
         n += 1
-    cache = os.path.join(USERDATA, 'ground.cache')
+    cache = os.path.join(ROOT, 'godot', 'envio', 'ground.cache')
     if os.path.exists(cache):
         shutil.copy2(cache, os.path.join(GAME, 'ground.cache'))
     print('assembled', GAME, 'with', n - 1, 'stations')
 
 def pack():
+    from version_pc import version_label
     today = datetime.date.today().strftime('%d/%m/%Y')
     runnable = {'Matritellus.x86_64', 'instalar.sh', 'desinstalar.sh'}
     with tarfile.open(OUT, 'w:gz', compresslevel=6) as t:
@@ -152,7 +157,7 @@ def pack():
                     t.addfile(info, f)
         add_text('instalar.sh', INSTALAR)
         add_text('desinstalar.sh', DESINSTALAR)
-        add_text('LEEME.txt', LEEME % today)
+        add_text('LEEME.txt', LEEME % (version_label(), today))
     print('%s  (%.0f MB)' % (OUT, os.path.getsize(OUT) / 2 ** 20))
 
 if __name__ == '__main__':

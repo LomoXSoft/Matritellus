@@ -145,70 +145,83 @@ func _commit_merged_do(node: Node) -> void:
 		return
 	var groups := {}                 # finish + size -> [[arrays, colour], ...]
 	for key in _tools:
-		var st: SurfaceTool = _tools[key]
-		if key is String and (key as String).begins_with("tiles"):
-			st.generate_tangents()
-		var m: Material = _material(key)
-		if merge_plain and key is int:
-			var fin := _finish(m)
-			if fin != "":
-				var arrs: Array = st.commit_to_arrays()
-				var vs = arrs[Mesh.ARRAY_VERTEX]
-				if vs is PackedVector3Array and (vs as PackedVector3Array).size() >= 3 and arrs[Mesh.ARRAY_INDEX] == null and arrs[Mesh.ARRAY_NORMAL] is PackedVector3Array:
-					var gk := "%s|%d" % [fin, _tier(vs)]
-					if not groups.has(gk):
-						groups[gk] = []
-					(groups[gk] as Array).append([arrs, (m as StandardMaterial3D).albedo_color, m])
-					continue
-		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = m
-		node.add_child(mi)
+		_commit_key(node, key, _tools[key], groups)
 	_tools.clear()
 	for gk in groups:
-		var list: Array = groups[gk]
-		var mi := MeshInstance3D.new()
-		if list.size() == 1:                     # (a colour alone in its finish: as it always was)
-			var one := ArrayMesh.new()
-			one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, list[0][0])
-			mi.mesh = one
-			mi.material_override = list[0][2]
-			node.add_child(mi)
-			continue
-		var verts := PackedVector3Array()
-		var norms := PackedVector3Array()
-		var cols := PackedColorArray()
-		for e in list:
-			var vs: PackedVector3Array = e[0][Mesh.ARRAY_VERTEX]
-			verts.append_array(vs)
-			n_commit_v += vs.size()
-			norms.append_array(e[0][Mesh.ARRAY_NORMAL])
-			var part := PackedColorArray()        # (filled natively: a GDScript loop over every corner cost ~1 s of the load)
-			part.resize(vs.size())
-			part.fill(e[1])
-			cols.append_array(part)
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = norms
-		arrays[Mesh.ARRAY_COLOR] = cols
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mi.mesh = mesh
-		var fin: String = String(gk).get_slice("|", 0)
-		if not _fin_mats.has(fin):
-			var mm := (list[0][2] as StandardMaterial3D).duplicate() as StandardMaterial3D
-			mm.albedo_color = Color.WHITE
-			mm.vertex_color_use_as_albedo = true
-			mm.vertex_color_is_srgb = true
-			_fin_mats[fin] = mm
-		mi.material_override = _fin_mats[fin]
-		var tier := int(String(gk).get_slice("|", 1))
-		if tier < FAR_TIERS.size() and not OS.get_cmdline_user_args().has("--todo"):
-			Parts._range(mi, FAR_TIERS[tier][1])
-			if tier <= 1:
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_commit_group(node, gk, groups[gk])
+
+## Shared with interior_cerca.gd, which can spread the two loops over frames.
+## A non-empty result names the colour group that will receive this material.
+func _commit_key(node: Node, key, st: SurfaceTool, groups: Dictionary) -> String:
+	if key is String and (key as String).begins_with("tiles"):
+		st.generate_tangents()
+	var m: Material = _material(key)
+	if merge_plain and key is int:
+		var fin := _finish(m)
+		if fin != "":
+			var arrs: Array = st.commit_to_arrays()
+			var vs = arrs[Mesh.ARRAY_VERTEX]
+			if vs is PackedVector3Array and (vs as PackedVector3Array).size() >= 3 and arrs[Mesh.ARRAY_INDEX] == null and arrs[Mesh.ARRAY_NORMAL] is PackedVector3Array:
+				var gk := "%s|%d" % [fin, _tier(vs)]
+				if not groups.has(gk):
+					groups[gk] = []
+				(groups[gk] as Array).append([arrs, (m as StandardMaterial3D).albedo_color, m])
+				return gk
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = m
+	node.add_child(mi)
+	if MapData.floor_origin:
+		MapData.offer_floor(mi, st)
+	return ""
+
+func _commit_group(node: Node, gk: String, list: Array) -> void:
+	var mi := MeshInstance3D.new()
+	if list.size() == 1:                     # (a colour alone in its finish: as it always was)
+		var one := ArrayMesh.new()
+		one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, list[0][0])
+		mi.mesh = one
+		mi.material_override = list[0][2]
 		node.add_child(mi)
+		if MapData.floor_origin:
+			MapData.offer_floor(mi, list[0][0][Mesh.ARRAY_VERTEX])
+		return
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	for e in list:
+		var vs: PackedVector3Array = e[0][Mesh.ARRAY_VERTEX]
+		verts.append_array(vs)
+		n_commit_v += vs.size()
+		norms.append_array(e[0][Mesh.ARRAY_NORMAL])
+		var part := PackedColorArray()        # (filled natively: a GDScript loop over every corner cost ~1 s of the load)
+		part.resize(vs.size())
+		part.fill(e[1])
+		cols.append_array(part)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mi.mesh = mesh
+	var fin: String = String(gk).get_slice("|", 0)
+	if not _fin_mats.has(fin):
+		var mm := (list[0][2] as StandardMaterial3D).duplicate() as StandardMaterial3D
+		mm.albedo_color = Color.WHITE
+		mm.vertex_color_use_as_albedo = true
+		mm.vertex_color_is_srgb = true
+		_fin_mats[fin] = mm
+	mi.material_override = _fin_mats[fin]
+	var tier := int(String(gk).get_slice("|", 1))
+	if tier < FAR_TIERS.size() and not OS.get_cmdline_user_args().has("--todo"):
+		Parts._range(mi, FAR_TIERS[tier][1])
+		if tier <= 1:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(mi)
+	if MapData.floor_origin:
+		MapData.offer_floor(mi, verts)
 
 ## which of Parts.thin's sizes a mesh is (FAR_TIERS; past the last, drawn from any distance), from up to 64 of its corners
 static func _tier(vs: PackedVector3Array) -> int:
@@ -386,33 +399,79 @@ func bar(a: Vector3, b: Vector3, w: float, h: float, key, roll := 0.0) -> void:
 ## a round upright piece: radius r0 at its foot (at `foot`), r1 at the top, h high
 func drum(foot: Vector3, r0: float, r1: float, h: float, key, sides := 14) -> void:
 	pieces += 1
+	if sides <= 0:
+		return
+	var st := _tool(key)
+	var bottom := _xf * foot
+	var top := _xf * (foot + Vector3(0, h, 0))
+	var up := (_xf.basis * Vector3.UP).normalized()
+	var down := (_xf.basis * Vector3.DOWN).normalized()
+	var p0 := _xf * (foot + Vector3(r0, 0, 0))
+	var q0 := _xf * (foot + Vector3(r1, h, 0))
+	var slope := (r0 - r1) / maxf(h, 0.001)
+	# Every sector starts at the preceding end. Keep even the last (2 pi)
+	# calculation, so seams and triangle order match the old six-corner path.
+	var a0 := 0.0
 	for i in range(sides):
-		var a0 := TAU * i / sides
 		var a1 := TAU * (i + 1) / sides
-		var p0 := foot + Vector3(cos(a0) * r0, 0, sin(a0) * r0)
-		var p1 := foot + Vector3(cos(a1) * r0, 0, sin(a1) * r0)
-		var q0 := foot + Vector3(cos(a0) * r1, h, sin(a0) * r1)
-		var q1 := foot + Vector3(cos(a1) * r1, h, sin(a1) * r1)
-		var n := Vector3(cos((a0 + a1) / 2.0), (r0 - r1) / maxf(h, 0.001), sin((a0 + a1) / 2.0)).normalized()
-		quad(p0, p1, q1, q0, key, n)
+		var c := cos(a1)
+		var s := sin(a1)
+		var p1 := _xf * (foot + Vector3(c * r0, 0, s * r0))
+		var q1 := _xf * (foot + Vector3(c * r1, h, s * r1))
+		var n := Vector3(cos((a0 + a1) / 2.0), slope, sin((a0 + a1) / 2.0)).normalized()
+		n = (_xf.basis * n).normalized()
+		_tri(st, p0, p1, q1, n)
+		_tri(st, p0, q1, q0, n)
 		if r1 > 0.001:
-			tri(foot + Vector3(0, h, 0), q0, q1, key, Vector3.UP)
-		tri(foot, p0, p1, key, Vector3.DOWN)
+			_tri(st, top, q0, q1, up)
+		_tri(st, bottom, p0, p1, down)
+		p0 = p1
+		q0 = q1
+		a0 = a1
 
-## a ball
+## Common latitude grids. Positions and flat normals are independent of place,
+## radius and material. Bound the table even when procedural props vary squash.
+static var _ball_templates := {}
+static func _ball_grid(sides: int, rings: int, squash: float) -> Array:
+	var spec := [sides, rings, squash]
+	if _ball_templates.has(spec):
+		return _ball_templates[spec]
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var stride := sides + 1
+	for j in range(rings + 1):
+		var t := PI * j / rings - PI / 2.0
+		for i in range(stride):
+			var a := TAU * i / sides
+			points.append(Vector3(cos(a) * cos(t), sin(t) * squash, sin(a) * cos(t)))
+	for j in range(rings):
+		for i in range(sides):
+			var k := j * stride + i
+			normals.append(((points[k] + points[k + 1] + points[k + stride + 1] + points[k + stride]) / 4.0).normalized())
+	var grid := [points, normals]
+	if _ball_templates.size() < 32 and points.size() <= 2048:
+		_ball_templates[spec] = grid
+	return grid
+
 func ball(mid: Vector3, r: float, key, squash := 1.0, sides := 12, rings := 7) -> void:
 	pieces += 1
+	if sides <= 0 or rings <= 0:
+		return
+	var grid := _ball_grid(sides, rings, squash)
+	var points: PackedVector3Array = grid[0]
+	var normals: PackedVector3Array = grid[1]
+	var placed := PackedVector3Array()
+	placed.resize(points.size())
+	for i in range(points.size()):
+		placed[i] = _xf * (mid + points[i] * r)
+	var st := _tool(key)
+	var stride := sides + 1
 	for j in range(rings):
-		var t0 := PI * j / rings - PI / 2.0
-		var t1 := PI * (j + 1) / rings - PI / 2.0
 		for i in range(sides):
-			var a0 := TAU * i / sides
-			var a1 := TAU * (i + 1) / sides
-			var v: Array = []
-			for q in [[a0, t0], [a1, t0], [a1, t1], [a0, t1]]:
-				v.append(Vector3(cos(q[0]) * cos(q[1]), sin(q[1]) * squash, sin(q[0]) * cos(q[1])))
-			var n: Vector3 = ((v[0] + v[1] + v[2] + v[3]) / 4.0).normalized()
-			quad(mid + v[0] * r, mid + v[1] * r, mid + v[2] * r, mid + v[3] * r, key, n)
+			var k := j * stride + i
+			var n := (_xf.basis * normals[j * sides + i]).normalized()
+			_tri(st, placed[k], placed[k + 1], placed[k + stride + 1], n)
+			_tri(st, placed[k], placed[k + stride + 1], placed[k + stride], n)
 
 ## a flat piece with this outline (x, y) in the plane z, facing out (+z), `deep` thick behind it
 func slab(pts: PackedVector2Array, z: float, deep: float, key) -> void:

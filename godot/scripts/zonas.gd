@@ -99,6 +99,7 @@ func setup(game) -> void:
 			add_child(av)
 			av.setup(G, z)
 			autovias[z["id"]] = av
+			await G._boot_breath()
 		if z.get("lejos", false):
 			var lj = LejaniasS.new()
 			add_child(lj)
@@ -118,9 +119,11 @@ func setup(game) -> void:
 				afueras[z["id"]] = af
 			else:
 				af.queue_free()
-		_scrub(z)
+		await G._boot_breath()
+		await _scrub(z)
 		_plan(z)
 	if not scrub_trees.is_empty():
+		await G._boot_breath()
 		G.world.add_trees(scrub_trees)          # (solid and felled by a car like the town's: before props.gd indexes them)
 
 ## What of a zone is drawn on the game's plan, round and whole (minimap.gd `extras`; the user, 25 Nov 2026, of the
@@ -422,6 +425,31 @@ static func _in_any(p: Vector2, polys: Array) -> bool:
 			return true
 	return false
 
+## Only test the outlines that touch this 32 m square. Keep the original
+## polygons, including their edges on either side of a square boundary.
+const OUTLINE_CELL := 32.0
+static func _outlines(polys: Array) -> Dictionary:
+	var grid := {}
+	for ring: PackedVector2Array in polys:
+		if ring.is_empty():
+			continue
+		var lo := ring[0]
+		var hi := lo
+		for v in ring:
+			lo = lo.min(v)
+			hi = hi.max(v)
+		for x in range(floori(lo.x / OUTLINE_CELL), floori(hi.x / OUTLINE_CELL) + 1):
+			for y in range(floori(lo.y / OUTLINE_CELL), floori(hi.y / OUTLINE_CELL) + 1):
+				var key := Vector2i(x, y)
+				if not grid.has(key):
+					grid[key] = []
+				grid[key].append(ring)
+	return grid
+
+static func _inside(p: Vector2, grid: Dictionary) -> bool:
+	var rings = grid.get(Vector2i(floori(p.x / OUTLINE_CELL), floori(p.y / OUTLINE_CELL)))
+	return rings != null and _in_any(p, rings)
+
 ## the spots of a zone's gates
 func _gate_spots(z: Dictionary) -> Array:
 	var out: Array = []
@@ -431,8 +459,8 @@ func _gate_spots(z: Dictionary) -> Array:
 	return out
 
 ## where a dry plant may grow in the zone: off the road (its edge), the gates, the map and the place's own
-func _plant_ok(z: Dictionary, p: Vector2, off: Array, gate_ps: Array) -> bool:
-	if p.y > MapData.zmin - 6.0 or _road_gap(z, p) < 0.6 or _in_any(p, off):
+func _plant_ok(p: Vector2, gap: float, off: Dictionary, gate_ps: Array) -> bool:
+	if p.y > MapData.zmin - 6.0 or gap < 0.6 or _inside(p, off):
 		return false
 	for gp in gate_ps:
 		if p.distance_to(gp) < 9.0:
@@ -458,6 +486,9 @@ func _scrub(z: Dictionary) -> void:
 		off_plant = off_plant + (af.keep_off(false, 0.5) as Array)
 		off_tree = off_tree + (af.keep_off(true, 4.0) as Array)
 	var gate_ps: Array = _gate_spots(z)
+	var plant_grid := _outlines(off_plant)
+	var foot_grid := _outlines(foot)
+	var tree_grid := _outlines(off_tree)
 	var top: float = MapData.zmin - 6.0                  # (north of the map only: the town's own grow on it)
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -471,28 +502,39 @@ func _scrub(z: Dictionary) -> void:
 	var n := int(ceil(2.0 * reach / step))
 	var kept: Array = []
 	for i in range(n):
+		if i > 0 and i % 48 == 0:
+			await G._boot_breath()
 		for j in range(n):
 			var p := Vector2(c.x - reach + (i + rng.randf()) * step, c.y - reach + (j + rng.randf()) * step)
 			var roll := rng.randf()
 			var d := p.distance_to(c)
-			if d > reach:
+			if d > reach or p.y > top:
 				continue
 			var base := clampf((noise.get_noise_2d(p.x, p.y) + 0.15) * 1.1, 0.02, 0.7)
+			var fade := clampf((reach - d) / SCRUB_FADE, 0.0, 1.0)
+			# Even on the verge, this roll cannot pass. The three random
+			# draws per candidate above stay in the same order.
+			var by_wall := _inside(p, foot_grid)
+			if roll >= (base + (0.45 if by_wall else 0.15)) * fade:
+				continue
+			var gap := _road_gap(z, p)
 			var near := 0.0
-			if _road_gap(z, p) < 6.0:
+			if gap < 6.0:
 				near += 0.15                     # the verge
-			var by_wall: bool = _in_any(p, foot)
 			if by_wall:
 				near += 0.3                      # the foot of the wall
-			var fade := clampf((reach - d) / SCRUB_FADE, 0.0, 1.0)
-			if roll >= (base + near) * fade or not _plant_ok(z, p, off_plant, gate_ps):
+			if roll >= (base + near) * fade or not _plant_ok(p, gap, plant_grid, gate_ps):
 				continue
 			kept.append([p, by_wall])
+	await G._boot_breath()
 	var straw := [Color(1.0, 0.97, 0.9), Color(0.9, 0.84, 0.72), Color(0.82, 0.77, 0.7), Color(1.0, 0.9, 0.74)]
 	var greens := [Color(1.0, 1.0, 1.0), Color(0.86, 0.92, 0.84), Color(1.05, 1.0, 0.9), Color(0.78, 0.8, 0.76)]
 	var bufs := {}
 	var spots := {}                                          # (where each one is, kept by the script: with no window the engine gives no instance back)
-	for e in kept:
+	for i in range(kept.size()):
+		if i > 0 and i % 640 == 0:
+			await G._boot_breath()
+		var e: Array = kept[i]
 		var p0: Vector2 = e[0]
 		var by_wall: bool = e[1]
 		var m := 1 + int(pow(rng.randf(), 1.3) * 8.0)
@@ -500,7 +542,7 @@ func _scrub(z: Dictionary) -> void:
 			var at: Vector2 = p0
 			if k > 0:
 				at = p0 + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.5, 2.2)
-				if not _plant_ok(z, at, off_plant, gate_ps):
+				if not _plant_ok(at, _road_gap(z, at), plant_grid, gate_ps):
 					continue
 			var r := rng.randf()
 			var bush := r < 0.18
@@ -518,6 +560,7 @@ func _scrub(z: Dictionary) -> void:
 			(spots[key] as Array).append(at)
 			var o := Vector3(at.x - (key.x + 0.5) * SCRUB_CELL, y, at.y - (key.y + 0.5) * SCRUB_CELL)
 			(bufs[key] as Array).append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, col.r, col.g, col.b, 1.0])
+	await G._boot_breath()
 	var meshes := [Matojos._tuft_mesh(), Matojos._bush_mesh(), Matojos._mata_mesh()]
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -571,7 +614,7 @@ func _scrub(z: Dictionary) -> void:
 			var thin := 1.0 if d < TREES_FULL else lerpf(1.0, 0.35, (d - TREES_FULL) / (TREES_TO - TREES_FULL))
 			if roll >= clampf((tn + 0.3) * 0.75, 0.04, 0.5) * thin:
 				continue
-			if absf(d - rad - 1.0) < 8.0 or _road_gap(z, p) < 5.0 or _in_any(p, off_tree):
+			if absf(d - rad - 1.0) < 8.0 or _road_gap(z, p) < 5.0 or _inside(p, tree_grid):
 				continue                         # (off its wall, the road and the place's own)
 			var by_gate := false
 			for gp in gate_ps:

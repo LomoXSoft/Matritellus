@@ -64,11 +64,18 @@ var _reel_i := -1
 var _reel_t := 0.0
 var _reel_round := 0
 
+## Called once, at the beginning of Madridejos's actors. Only the assets needed
+## on every start. The four machines inside wait for a visit or the tournament.
+static func prefetch() -> void:
+	Sala.prefetch()
+
 func setup(game) -> void:
 	G = game
 	sala = Sala.new()
 	G.add_child(sala)
+	var t0 := Time.get_ticks_usec()
 	sala.setup(G)
+	var t1 := Time.get_ticks_usec()
 	_make_people()
 	_star = Sprite3D.new()
 	_star.texture = load("res://assets/recress/eureka.png")
@@ -77,6 +84,8 @@ func setup(game) -> void:
 	_star.pixel_size = 0.0055
 	_star.visible = false
 	G.add_child(_star)
+	if OS.get_cmdline_user_args().has("--timing"):
+		print("recress: front and hall %.1f ms, people and star %.1f ms, extra models %s" % [(t1 - t0) * 0.001, (Time.get_ticks_usec() - t1) * 0.001, "ready" if sala.models_ready else "deferred"])
 
 ## (the saved game has been read, or a new one begun)
 func load_state() -> void:
@@ -506,6 +515,8 @@ func tick(dt: float, pp: Vector2) -> void:
 	if _film != null:
 		_film.tick(dt)
 	_keep_hours()
+	if not sala.models_ready:
+		sala.approach(pp, G.inside_of == sala)
 	sala.hold_in = stage() == "reto"             # no way out while the mayor waits for you at the machine (entradas.gd)
 	if G.phase != "play" and G.phase != "free":
 		return
@@ -851,6 +862,7 @@ func music() -> Array:
 ## Alberto has rung: the Recress is packed. Everything from here to the end of the night is one scene after another,
 ## with a single stretch in the middle where it is up to you: sitting down at the machine to play the mayor.
 func _tournament() -> void:
+	sala.prepare_models()                       # read them during the street scene
 	_to("torneo")
 	G.side = {"id": "recress", "who": "alberto", "stage": "torneo"}
 	_begin_scene()
@@ -1034,6 +1046,7 @@ func _all_look(at: Vector2) -> void:
 			n.sync()
 
 func _inside() -> void:
+	sala.ensure_models()                        # before the first shot of the hall
 	_walkers.clear()
 	_clear_front(false)
 	_hall_people()
@@ -1373,8 +1386,7 @@ func _finished() -> void:
 	G.money += pay
 	G._refresh_counts()
 	G.add_pc(3, true)
-	G.hud.stamp(Loc.t("stamp_done"))
-	Sfx.jingle([523, 659, 784, 1047], 0.12)
+	G.diario.publish("recress")
 	G._mission_done()
 	G.chismes.mission_over("recress")          # (the town will talk about it: chismes.gd)
 	G._show_step()
@@ -1446,6 +1458,8 @@ func play_katakumba() -> void:
 	G.tokken.start({"foe": "dracula", "foe_tag": "Katakumba69", "ai": "katakumba"}, func(won: bool):
 		G.folk.played("katakumba")
 		G.stats["tokken_kata"] = int(G.stats.get("tokken_kata", 0)) + (1 if won else 0)
+		if won:
+			G.diario.publish("maquina")
 		var kata = G.named.get("katakumba")
 		if kata != null:
 			kata.bark(Loc.t("kata_tk_won" if won else "kata_tk_lost").pick_random(), 4.0)
@@ -1455,6 +1469,8 @@ func free_play(_p: Vector2) -> void:
 	var streak: int = int(G.stats.get("tokken_racha", 0))
 	G.tokken.start({"foe": "", "ai": LADDER[mini(streak, LADDER.size() - 1)]}, func(won: bool):
 		G.stats["tokken_racha"] = streak + 1 if won else 0
+		if won:
+			G.diario.publish("maquina")
 		G.stats["tokken_mejor"] = maxi(int(G.stats.get("tokken_mejor", 0)), int(G.stats["tokken_racha"]))
 		G.hud.toast((Loc.t("t_tk_streak") % int(G.stats["tokken_racha"])) if won else Loc.t("t_tk_over"), 3.5))
 

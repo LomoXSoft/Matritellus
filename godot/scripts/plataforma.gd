@@ -312,7 +312,6 @@ func _reward() -> void:
 	G.folk.add("alberto", TRUST)
 	G.add_pc(PC)
 	G._refresh_counts()
-	G.hud.stamp(Loc.t("stamp_done"))
-	Sfx.jingle([523, 659, 784, 1047], 0.12)
+	G.diario.publish("estacion")
 	G._mission_done()
 	G._show_step()

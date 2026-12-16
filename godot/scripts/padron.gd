@@ -35,6 +35,9 @@ var _first_key: Button        # Q: where a pad starts on the keys
 var _col: Control             # the sheet with its keys and Firmar under it (_fit)
 var _center: Control          # what holds it in the middle of the screen: made smaller as a whole by _fit
 var _lift := 0.0              # on a phone, how far the sheet goes up so its own keyboard does not cover the name
+var _origin := Vector2.ZERO
+var _in_folder := false
+var _over: CenterContainer
 var _hint: Label              # under the keys, for a pad: what each button does
 var _sign_btn: Button
 var _space_btn: Button
@@ -60,6 +63,7 @@ func player_name() -> String:
 ## up it comes, empty; `then` runs once it is signed and stamped
 func open(then: Callable) -> void:
 	_then = then
+	_in_folder = G.hud.get("ficha") != null
 	active = true
 	if not is_inside_tree():
 		G.hud.root.add_child(self)
@@ -108,11 +112,18 @@ func _fit() -> void:
 	if _center == null or not is_inside_tree():
 		return
 	var room: Vector2 = size if size.x > 0.0 else get_viewport_rect().size
+	_origin = Vector2.ZERO
+	if _in_folder:
+		var form: Rect2 = G.hud.ficha.FORM
+		_origin = (room - G.hud.ficha.BASE) * 0.5 + form.position + Vector2(0,18)
+		room = form.size - Vector2(0,18)
+		_over.position = _origin
+		_over.size = room
 	var need: Vector2 = _col.get_combined_minimum_size()
 	var k: float = minf(1.0, minf(room.x * 0.96 / maxf(1.0, need.x), room.y * 0.96 / maxf(1.0, need.y)))
 	_center.scale = Vector2(k, k)
 	_center.size = room / k
-	_center.position = Vector2(0.0, -_lift)
+	_center.position = _origin - Vector2(0.0, _lift)
 
 ## on a phone, up goes the sheet while its keyboard is out, so that the name you are writing shows above it
 func _process(delta: float) -> void:
@@ -126,7 +137,7 @@ func _process(delta: float) -> void:
 		want = maxf(0.0, _name.get_global_rect().end.y + _lift + 16.0 - top)
 	if absf(want - _lift) > 0.5:
 		_lift = lerpf(_lift, want, minf(1.0, delta * 12.0))
-		_center.position.y = -_lift
+		_center.position.y = _origin.y - _lift
 
 func _box(bg: Color, border: Color, width: int, radius: int) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
@@ -146,7 +157,7 @@ func _text(t: String, size: int, col := INK, align := HORIZONTAL_ALIGNMENT_LEFT)
 
 func _build() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = Color.TRANSPARENT if _in_folder else Color(0, 0, 0, 0.55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var center := CenterContainer.new()            # (no anchors: _fit gives it the screen's size, and shrinks it if need be)
@@ -161,14 +172,25 @@ func _build() -> void:
 	sb.content_margin_left = 40; sb.content_margin_right = 40; sb.content_margin_top = 26; sb.content_margin_bottom = 26
 	sb.shadow_color = Color(0, 0, 0, 0.35)
 	sb.shadow_size = 12
+	if _in_folder:
+		sb.bg_color = Color.TRANSPARENT
+		sb.set_border_width_all(0)
+		sb.shadow_size = 0
+		sb.content_margin_left = 22
+		sb.content_margin_right = 22
 	sheet.add_theme_stylebox_override("panel", sb)
 	sheet.custom_minimum_size = Vector2(780, 0)
 	col.add_child(sheet)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	sheet.add_child(v)
-	v.add_child(_text(Loc.t("pad_town"), 18, INK, HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(_text(Loc.t("pad_title"), 34, INK, HORIZONTAL_ALIGNMENT_CENTER))
+	if not _in_folder:
+		v.add_child(_text(Loc.t("pad_town"), 18, INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var heading := _text(Loc.t("pad_title"), 34, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	if _in_folder:
+		heading.add_theme_color_override("font_color",Color("244475"))
+		heading.add_theme_font_override("font",preload("res://scripts/menu.gd").paint_font())
+	v.add_child(heading)
 	v.add_child(_text(Loc.t("pad_sheet"), 18, INK, HORIZONTAL_ALIGNMENT_CENTER))
 	var rule := ColorRect.new()
 	rule.color = Color.BLACK
@@ -189,6 +211,11 @@ func _build() -> void:
 	_name.add_theme_color_override("font_placeholder_color", Color(0.55, 0.55, 0.55))
 	_name.add_theme_color_override("caret_color", INK)
 	var field := _box(Color.WHITE, Color.BLACK, 0, 0)
+	if _in_folder:
+		field.bg_color = Color("fff8e4")
+		field.border_color = Color("244475")
+		_name.add_theme_font_override("font",preload("res://scripts/menu.gd").paint_font())
+		_name.add_theme_color_override("font_color",Color("244475"))
 	field.border_width_bottom = 3
 	field.content_margin_left = 6
 	_name.add_theme_stylebox_override("normal", field)
@@ -229,6 +256,9 @@ func _build() -> void:
 	for who in ["pad_signature", "pad_mayor"]:
 		var sig := PanelContainer.new()
 		var sigb := _box(Color.WHITE, Color.BLACK, 2, 0)
+		if _in_folder:
+			sigb.bg_color = Color("fff8e4")
+			sigb.border_color = Color("b69b6b")
 		sigb.content_margin_left = 10; sigb.content_margin_top = 4; sigb.content_margin_right = 10; sigb.content_margin_bottom = 4
 		sig.add_theme_stylebox_override("panel", sigb)
 		sig.custom_minimum_size = Vector2(340, 104)
@@ -286,10 +316,12 @@ func _build() -> void:
 	last.add_child(_sign_btn)
 	under.add_child(last)
 	_wire_focus()
-	_hint = _text("", 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_hint = _text("", 17, INK if _in_folder else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	under.add_child(_hint)
 	var over := CenterContainer.new()               # (the stamp over the sheet, in the middle of the screen)
-	over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_over = over
+	if not _in_folder:
+		over.set_anchors_preset(Control.PRESET_FULL_RECT)
 	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(over)
 	_stamp_hold = Control.new()                     # (a plain holder: a container would stand the stamp up straight)
@@ -547,6 +579,8 @@ func sign_up() -> void:
 	_name.editable = false
 	_name.release_focus()
 	G.stats["nombre"] = nm
+	if _in_folder:
+		G.hud.ficha.caption.text = nm
 	refresh()
 	plaque()
 	_signature.seed = nm.hash()                          # (your scrawl: always the same one for the same name)
@@ -572,6 +606,7 @@ func close() -> void:
 		return
 	active = false
 	visible = false
+	_in_folder = false
 	if _then.is_valid():
 		_then.call()
 

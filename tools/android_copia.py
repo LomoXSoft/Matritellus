@@ -150,6 +150,54 @@ def _flip(COPY: pathlib.Path, lite: bool = False) -> tuple:
     return flipped, total
 
 
+def _compact_maps(project: pathlib.Path) -> int:
+    """Android build. Only reduce the normal and packed material
+    channels. Keep original diffuse colours, lettering, HUD and other assets."""
+    if project.resolve() == SRC.resolve():
+        raise ValueError("This option belongs to an isolated Android copy.")
+    count = 0
+    for imp in (project / "assets" / "texturas").glob("*/*.jpg.import"):
+        if imp.name not in ("normal.jpg.import", "arm.jpg.import"):
+            continue
+        data = imp.read_text(encoding="utf8")
+        if 'importer="texture"' not in data or "compress/mode=2" not in data:
+            continue
+        limit = re.search(r"^process/size_limit=(\d+)$", data, re.M)
+        if limit and 0 < int(limit[1]) <= 512:
+            continue
+        if limit:
+            data = data[:limit.start(1)] + "512" + data[limit.end(1):]
+        elif "[params]\n" in data:
+            data = data.replace("[params]\n", "[params]\nprocess/size_limit=512\n", 1)
+        else:
+            raise ValueError(f"No import parameters in {imp}")
+        imp.write_text(data, encoding="utf8", newline="\n")
+        count += 1
+    return count
+
+
+def _check_compact_maps(project: pathlib.Path) -> dict:
+    """Inspect Godot 4 GST2 dimensions to catch inherited full-size CTEX."""
+    import struct
+    sizes = {}
+    for imp in (project / "assets" / "texturas").glob("*/*.jpg.import"):
+        if imp.name not in ("normal.jpg.import", "arm.jpg.import"):
+            continue
+        data = imp.read_text(encoding="utf8")
+        match = re.search(r'^path\.etc2="res://(\.godot/imported/[^"]+)"$', data, re.M)
+        if not match:
+            raise ValueError(f"Missing ETC2 for {imp}")
+        path = project / match[1]
+        with path.open("rb") as f:
+            magic, version, w, h = struct.unpack("<4s3I", f.read(16))
+        if magic != b"GST2" or version != 1 or min(w, h) <= 0 or max(w, h) > 512:
+            raise ValueError(f"Unexpected GST2 header: {w} x {h} for {imp}")
+        sizes[match[1]] = (w, h)
+    if not sizes:
+        raise ValueError("No matching material maps in this copy")
+    return sizes
+
+
 def _lite(COPY: pathlib.Path) -> None:
     """the Lite copy's project and Android preset (robocopy has just put back godot/'s own)"""
     p = COPY / 'project.godot'
@@ -199,6 +247,78 @@ def _gradle(COPY: pathlib.Path, play: bool) -> None:
     p.write_text(t, encoding='utf8', newline='\n')
 
 
+def _pending_mobile_textures(project: pathlib.Path) -> list:
+    """Verify the actual output, not only the requested importer options."""
+    pending = []
+    for imp in (project / "assets").rglob("*.import"):
+        text = imp.read_text(encoding="utf8")
+        if 'importer="texture"' not in text or not re.search(r'^compress/mode=2$', text, re.M):
+            continue
+        fmt = "astc" if "compress/high_quality=true" in text else "etc2"
+        match = re.search(r'^path\.' + fmt + r'="res://(\.godot/imported/[^"]+\.ctex)"$', text, re.M)
+        if not match or not (project / match[1]).is_file():
+            pending.append(imp)
+    return pending
+
+
+def _import_mobile(project: pathlib.Path) -> None:
+    # A first scan with an inherited PC .godot/imported but no editor file index can
+    # accept the old CTEX, even after _flip changed the compression setting.
+    for attempt in range(2):
+        r = subprocess.run([GODOT, '--headless', '--path', str(project), '--import'],
+                           capture_output=True, text=True, encoding='utf8', errors='replace')
+        if r.returncode != 0:
+            print(r.stdout[-3000:], r.stderr[-3000:])
+            sys.exit('the Android copy could not be imported')
+        pending = _pending_mobile_textures(project)
+        if not pending:
+            return
+        if attempt == 0:
+            print('android copy: requesting reimport of %d stale mobile textures' % len(pending))
+            # A timestamp change alone is insufficient. Set aside only generated
+            # CTEX files named in these imports so the editor finds a missing output.
+            cache = project.resolve() / '.godot' / 'imported'
+            stale = cache.parent / 'stale_android'
+            if project.resolve() == SRC.resolve() or cache.resolve() != cache or stale.resolve() != stale:
+                sys.exit('Refusing to invalidate textures outside an isolated Android cache')
+            stale.mkdir(exist_ok=True)
+            for imp in pending:
+                for name in re.findall(r'^path(?:\.\w+)?="res://\.godot/imported/([^"/\\:]+\.ctex)"$',
+                                       imp.read_text(encoding="utf8"), re.M):
+                    output = cache / name
+                    if output.is_file() and output.resolve().parent == cache:
+                        output.replace(stale / name)
+    sample = ', '.join(str(p.relative_to(project)) for p in pending[:5])
+    sys.exit('Android import left %d textures without the requested GPU format: %s' % (len(pending), sample))
+
+
+MOBILE_ARGS = ('--sitios-cache --matojos-cerca --texturas-envio --suelo-origen --super-cerca '
+               '--vecinos-tandas --vecinos-eventos --interiores-cerca --foto-envio --pili-envio '
+               '--compilar-carga --pulso-unico')
+
+
+def ship(project: pathlib.Path, lite: bool = False) -> None:
+    """Bake from the full scripts first. Compact the tables only in the export copy."""
+    import caches_envio
+    import tablas_movil
+    if project.resolve() not in ((COPY_LITE,) if lite else (COPY, COPY_PLAY)):
+        raise ValueError('Unexpected shipping directory')
+    caches_envio.make(project, movil=True, lite=lite, sitios=not lite, interiores=not lite)
+    if lite:
+        return
+    if not (project / 'envio/texturas.txt').stat().st_size:
+        raise ValueError('Missing startup texture list')
+    tablas_movil.pack(project, GODOT)
+    preset = project / 'export_presets.cfg'
+    head, sep, body = preset.read_text('utf8').partition('name="Android"')
+    marker = '[preset.1.options]\n'
+    if not sep or marker not in body or 'envio/*' not in body.split(marker)[0] or 'command_line/extra_args=' in body:
+        raise ValueError('Review the Android preset before exporting')
+    body = body.replace('envio/*', 'envio/*, envio/sitios/*', 1)
+    body = body.replace(marker, marker + f'command_line/extra_args="-- {MOBILE_ARGS}"\n', 1)
+    preset.write_text(head + sep + body, 'utf8', newline='\n')
+
+
 def prepare(lite: bool = False, play: bool = False) -> pathlib.Path:
     COPY = COPY_LITE if lite else COPY_PLAY if play else globals()['COPY']
     _mirror(COPY)
@@ -207,10 +327,11 @@ def prepare(lite: bool = False, play: bool = False) -> pathlib.Path:
     else:                                                   # (Google Play and the GitHub APK: Gradle and the ads' plugins)
         _gradle(COPY, play)
     flipped, total = _flip(COPY, lite)
-    r = subprocess.run([GODOT, '--headless', '--path', str(COPY), '--import'], capture_output=True, text=True, encoding='utf8', errors='replace')
-    if r.returncode != 0:
-        print(r.stdout[-3000:], r.stderr[-3000:])
-        sys.exit('the Android copy could not be imported')
+    if not lite:
+        _compact_maps(COPY)
+    _import_mobile(COPY)
+    if not lite:
+        print('checked material maps:', len(_check_compact_maps(COPY)))
     print('android copy%s: %s, %d textures compressed%s (%d rewritten now)' % (' (Lite)' if lite else ' (Google Play)' if play else '', COPY, total, ' and halved' if lite else '', flipped))
     return COPY
 

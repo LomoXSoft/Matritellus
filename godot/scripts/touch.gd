@@ -18,6 +18,10 @@ const DPAD_ARM := 62.0            # virtual D-pad button offset from centre (men
 const DPAD_BTN_R := 34.0
 const DPAD_HIT_R := 128.0
 const DPAD_REPEAT := 0.18
+const NAV_ARM := 48.0
+const NAV_BUTTON := 27.0
+const NAV_REACH := 80.0
+const NAV_ACTION := 48.0
 
 var on := false
 var _pad := Control.new()         # where the stick and the buttons' faces are drawn
@@ -37,6 +41,7 @@ var look := Vector2.ZERO          # (Controls.look_stick adds this: always zero 
 var _buttons: Array = []          # {node: TouchScreenButton, label, action, held_action, centre, r, big, small}
 var _context := ""
 var _ctx_t := 0.0
+var _nav := false
 var _gas_id := -1                 # slide-to-lock accelerator while driving: drag up to the padlock and release
 var _gas_pos := Vector2.ZERO
 var _gas_lock := false
@@ -84,20 +89,37 @@ func _active_menu(g):
 	return null
 
 func blocks_tap(p: Vector2) -> bool:
-	return _on_button(p) or (_dpad_mode() and p.distance_to(_dpad_centre()) <= DPAD_HIT_R)
+	return _on_button(p) or (_dpad_mode() and p.distance_to(_dpad_centre()) <= _dpad_reach())
+
+func _navigation(g) -> bool:
+	if g == null or (g.get("diario") != null and g.diario.front != null):
+		return false
+	if _active_menu(g) != null:
+		return true
+	return g.get("_booted") == true and (g.get("phase") in ["armario", "compra"] or
+		(g.get("inventario") != null and g.inventario.open))
+
+func _actions() -> Array:
+	return [[Loc.t("tch_ok"), "m_accept", "big"], [Loc.t("tch_back"), "m_back", ""]]
 
 func _wanted() -> Array:
 	var g = _game()
 	if g == null or g.get("phase") == null:
 		return []
+	if g.get("diario") != null and g.diario.front != null:
+		return []
 	if (g.get("coop_ui") != null and g.coop_ui.active) or (g.get("coop_lobby") != null and g.coop_lobby.active):
 		return []
 	var menu = _active_menu(g)
 	if menu != null:
-		return [[Loc.t("tch_ok"), "m_accept", "big"], [Loc.t("tch_back"), "m_back", ""]]
+		if menu.get("book") != null and menu.book.loading:
+			return []
+		return _actions()
 	if not g.get("_booted"):
 		return []                                 # the loading screen: nothing to press yet
 	var phase: String = g.phase
+	if g.get("rescate") != null and g.rescate.on and g.rescate.stage == "dial":
+		return [["II","pause","top"]]
 	var dr = g.get("dron")
 	if dr != null and dr.on:
 		return dr.touch_buttons()                 # (the drone up: Subir, Bajar, Rápido, Volver: dron.gd)
@@ -111,12 +133,14 @@ func _wanted() -> Array:
 			return []
 		"ending":
 			return [[Loc.t("tch_go_on"), "m_accept", "big"]]
-		"creator", "armario":
+		"creator", "armario", "compra":
 			# none of ours: the creator's panel has its own buttons (Siguiente on Lustre; Volver and Así me quedo on
 			# Pintas: hud.gd), and a finger presses them. One of ours over the same spot took a single tap twice.
-			# The wardrobe at home is the same panel (hud.show_wardrobe), with Volver and Me lo pongo.
+			# The fitting room handles its own buttons and pages too.
 			return []
-		"prologue", "flyover", "cutscene", "failed", "end":
+		"prologue":
+			return []                         # the envelope and the sheets take the taps themselves
+		"flyover", "cutscene", "failed", "end":
 			return [[Loc.t("tch_go_on"), "interact", "big"]]
 		"rally":
 			return g.rally.touch_buttons()
@@ -146,9 +170,9 @@ func _wanted() -> Array:
 	var bus = g.get_node_or_null("BusEscena")
 	if bus != null and bus.on:                    # (a bus scene, bus_escena.gd: Saltar once it has been seen, nothing the first time)
 		return [[Loc.t("tch_bus_saltar"), "interact", "big"]] if bus.can_skip else []
-	if g.get("hud_hidden") == true and menu == null and not g.get("map_open"):
-		return []
 	if g.get("inventario") != null and g.inventario.open:
+		return _actions()
+	if g.get("hud_hidden") == true and menu == null and not g.get("map_open"):
 		return []
 	if g.get("map_open"):
 		# the big map: a finger takes a row of the list, or the stick on the left goes up and down it and Seleccionar
@@ -160,6 +184,8 @@ func _wanted() -> Array:
 	if g.get("apuestas") != null and g.apuestas.futbol != null and g.apuestas.futbol.film:
 		return [[Loc.t("tch_skip"), "interact", "big"]]      # (a match being filmed: straight to the result)
 	if g.get("dlg") != null:
+		if g.hud != null and g.hud.has_method("phone_talking") and g.hud.phone_talking() and g.hud.phone_panel.is_visible_in_tree():
+			return []                      # tap the call bubble or the phone itself
 		return [[Loc.t("tch_go_on"), "interact", "big"]]
 	var out: Array = []
 	var prompt: String = _prompt_words(g)
@@ -210,9 +236,14 @@ func _context_tick() -> void:
 		Input.action_release("back")
 		_stick_fb = false
 	var want := _wanted()
-	var key := str(want) + str(_size())
+	var nav := _navigation(g0)
+	var phone: bool = nav and _active_menu(g0) != null and _active_menu(g0).get("handset") != null
+	var key := str([want, _size(), nav, phone])
 	if key == _context:
 		return
+	if _nav != nav:
+		_cancel_contacts()
+	_nav = nav
 	_context = key
 	var s := _size()
 	var g = _game()
@@ -240,7 +271,16 @@ func _context_tick() -> void:
 			b["action"] = want[i][1]
 			b["big"] = kind == "big"
 			b["small"] = kind == "top"
-			if kind == "big":
+			if _nav and b.action in ["m_accept", "m_back"]:
+				# Keep the illuminated rows, flyers and phone keys tappable, even when paused in a car.
+				b.centre = Vector2(s.x - 68, s.y - (183 if b.big else 68))
+				if phone:
+					b.centre = Vector2(s.x - (68 if b.big else 183), s.y - 62)
+				b.r = NAV_ACTION
+			elif kind == "big" and g != null and g.get("map_open") and b["action"] == "m_accept":
+				b["centre"] = Vector2(s.x-147,45)
+				b["r"] = 43.0
+			elif kind == "big":
 				b["centre"] = main
 				b["r"] = 80.0
 			elif kind == "top":
@@ -259,38 +299,39 @@ func _context_tick() -> void:
 			b["action"] = ""
 			tsb.visible = false
 	if _gas_idx() < 0 or (in_car and g.in_car.broken()):
-		if _gas_lock or _gas_id >= 0:
-			_gas_lock = false
-			_gas_id = -1
-			_gas_arm = false
-			_gas_tapped_locked = false
-			_send("forward", false)
+		_cancel_gas()
 	_pad.queue_redraw()
 
 func _dpad_mode() -> bool:
 	if not on:
 		return false
 	var g = _game()
-	if g == null:
+	if g == null or (g.get("diario") != null and g.diario.front != null):
 		return false
 	if (g.get("coop_ui") != null and g.coop_ui.active) or (g.get("coop_lobby") != null and g.coop_lobby.active):
 		return false
-	if _active_menu(g) != null:
-		return true
+	var menu = _active_menu(g)
+	if menu != null:
+		return menu.get("book") == null or not menu.book.loading
 	if not g.get("_booted"):
 		return false
 	if g.get("padron") != null and g.padron.active:
 		return false
 	if g.get("cartas") != null and g.cartas.writing:
 		return false
-	return g.get("phase") in ["creator", "armario"]
+	return g.get("phase") in ["creator", "armario", "compra"] or (g.get("inventario") != null and g.inventario.open)
 
 func _dpad_centre() -> Vector2:
+	if _nav:
+		return Vector2(94.0, _size().y - 94.0)
 	return Vector2(142.0, _size().y - 142.0)
+
+func _dpad_reach() -> float:
+	return NAV_REACH if _nav else DPAD_HIT_R
 
 func _dpad_dir_at(p: Vector2) -> String:
 	var d := p - _dpad_centre()
-	if d.length() < 14.0 or d.length() > DPAD_HIT_R:
+	if d.length() < 14.0 or d.length() > _dpad_reach():
 		return ""
 	if absf(d.x) > absf(d.y):
 		return "m_right" if d.x > 0.0 else "m_left"
@@ -335,6 +376,14 @@ func unlock_gas() -> void:
 func is_gas_locked() -> bool:
 	return _gas_lock
 
+func _cancel_gas() -> void:
+	if _gas_lock or _gas_id >= 0:
+		_gas_lock = false
+		_gas_id = -1
+		_gas_arm = false
+		_gas_tapped_locked = false
+		_send("forward", false)
+
 # ---------------- pressing ----------------
 ## Android's Back (the gesture, or the key) no longer quits the game (project.godot quit_on_go_back=false; the user,
 ## 1 Dec 2026: «Que Atrás abra la pausa en vez de cerrar el juego»): it is an Escape, as on the PC, which opens the
@@ -343,6 +392,8 @@ func is_gas_locked() -> bool:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		go_back()
+	elif on and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_cancel_contacts()
 
 func go_back() -> void:
 	for down in [true, false]:
@@ -418,9 +469,13 @@ func _input(e: InputEvent) -> void:
 	if not (e is InputEventScreenTouch or e is InputEventScreenDrag):
 		return
 	if not on:
+		if not (e is InputEventScreenTouch and e.pressed and not e.canceled):
+			return                      # a late release must not switch back from a physical pad
 		_show(true)
 	if e is InputEventScreenTouch:
-		if e.pressed:
+		if e.pressed and not e.canceled:
+			if not _nav and _game() != null and _game().get("phase") == "prologue":
+				return
 			var gi := _gas_idx()
 			if gi >= 0 and _gas_id < 0 and e.position.distance_to(_buttons[gi]["centre"]) <= float(_buttons[gi]["r"]) * 1.15:
 				Controls.pad = true
@@ -437,14 +492,27 @@ func _input(e: InputEvent) -> void:
 				_pad.queue_redraw()
 				return
 			if _on_button(e.position):
+				if _nav:
+					get_viewport().set_input_as_handled()
 				return                   # (that one is the button's)
-			if _dpad_mode() and _dpad_id < 0 and e.position.distance_to(_dpad_centre()) <= DPAD_HIT_R:
+			if _dpad_mode() and e.position.distance_to(_dpad_centre()) <= _dpad_reach():
+				get_viewport().set_input_as_handled()
+				if _dpad_id >= 0:
+					return
 				Controls.pad = true
 				_dpad_id = e.index
 				_dpad_set(_dpad_dir_at(e.position))
 				_pad.queue_redraw()
 				return
 			var am = _active_menu(_game())
+			if _nav and am != null and (am.get("board") != null and am.board.visible or am.get("book") != null):
+				return  # a tap or drag on the paper must not create a second stick
+			if am == null:
+				var ui = _game().get("hud") if _game() != null else null
+				if ui != null and ui.has_method("phone_hit") and ui.phone_hit(e.position):
+					return
+			if am != null and (am.get("libreta") != null or am.get("handset") != null):
+				return
 			if am != null and am.has_method("_row_at") and am._row_at(e.position) >= 0:
 				return
 			var spot := _creator_spot(e.position)
@@ -466,15 +534,13 @@ func _input(e: InputEvent) -> void:
 				_look_last = e.position
 		else:
 			if e.index == _gas_id:
-				if _gas_arm and not _gas_tapped_locked and _gas_idx() >= 0:
+				if not e.canceled and _gas_arm and not _gas_tapped_locked and _gas_idx() >= 0:
 					_gas_lock = true
+					_gas_id = -1
+					_gas_arm = false
 					_send("forward", true)
 				else:
-					_gas_lock = false
-					_send("forward", false)
-				_gas_id = -1
-				_gas_arm = false
-				_gas_tapped_locked = false
+					_cancel_gas()
 				_pad.queue_redraw()
 				return
 			if e.index == _dpad_id:
@@ -485,6 +551,8 @@ func _input(e: InputEvent) -> void:
 				_move_stick(_stick_at)
 			if e.index == _look_id:
 				_look_id = -1
+				if e.canceled:
+					look_drag = Vector2.ZERO
 		_pad.queue_redraw()
 	else:
 		if e.index == _gas_id:
@@ -508,6 +576,8 @@ func _input(e: InputEvent) -> void:
 ## creator_spot): "panel", "turn" or ""
 func _creator_spot(p: Vector2) -> String:
 	var g = _game()
+	if g != null and (g.get("phase") == "compra" or (g.get("inventario") != null and g.inventario.open)):
+		return "panel"
 	if g != null and ((g.get("coop_ui") != null and g.coop_ui.active) or (g.get("coop_lobby") != null and g.coop_lobby.active)):
 		return "panel"
 	if g != null and g.get("cartas") != null and (g.cartas.writing or (g.get("padron") != null and g.padron.active and g.phase != "creator")):
@@ -524,27 +594,32 @@ func take_look() -> Vector2:
 	look_drag = Vector2.ZERO
 	return d
 
+## Home or a system overlay may take the fingers away without sending their releases.
+## Keep the current device and button layout. A repeated pause after focus loss is harmless.
+func _cancel_contacts() -> void:
+	for i in range(_buttons.size()):
+		var tsb: TouchScreenButton = _buttons[i]["node"]
+		_release_button(i)
+		if tsb.visible and tsb.is_pressed():
+			tsb.visible = false          # forget the native finger as on a change of action
+			tsb.visible = true
+	if _stick_id >= 0:
+		_stick_id = -1
+		_move_stick(_stick_at)
+	_dpad_id = -1
+	_dpad_set("")
+	_cancel_gas()
+	_look_id = -1
+	look_drag = Vector2.ZERO
+	_pad.queue_redraw()
+
 func _show(v: bool) -> void:
 	on = v
 	_pad.visible = v
 	for b in _buttons:
 		(b["node"] as TouchScreenButton).visible = v and b["action"] != ""
 	if not v:
-		for i in range(_buttons.size()):
-			_release_button(i)
-		if _stick_id >= 0:
-			_stick_id = -1
-			_move_stick(_stick_at)
-		if _dpad_id >= 0 or _dpad_dir != "":
-			_dpad_id = -1
-			_dpad_set("")
-		if _gas_lock or _gas_id >= 0:
-			_gas_lock = false
-			_gas_id = -1
-			_gas_arm = false
-			_gas_tapped_locked = false
-			_send("forward", false)
-		_look_id = -1
+		_cancel_contacts()
 	else:
 		Controls.pad = true
 		_context = ""
@@ -588,6 +663,8 @@ func _move_stick(p: Vector2) -> void:
 func _process(dt: float) -> void:
 	if not on:
 		return
+	if _navigation(_game()) != _nav:
+		_context_tick()
 	if _dpad_dir != "":
 		if not _dpad_mode():
 			_dpad_id = -1
@@ -663,20 +740,25 @@ func _draw_pad() -> void:
 		_pad.draw_circle(_stick_at + _stick * STICK_R, 44.0, Color(1, 1, 1, 0.42))
 	if _dpad_mode():
 		var dc := _dpad_centre()
-		_pad.draw_circle(dc, 108.0, Color(0, 0, 0, 0.16))
-		_pad.draw_arc(dc, 108.0, 0, TAU, 48, Color(1, 1, 1, 0.3), 2.0, true)
+		var base := NAV_REACH if _nav else 108.0
+		var arm := NAV_ARM if _nav else DPAD_ARM
+		var radius := NAV_BUTTON if _nav else DPAD_BTN_R
+		_pad.draw_circle(dc, base, Color("291b12ce") if _nav else Color(0, 0, 0, 0.16))
+		_pad.draw_arc(dc, base, 0, TAU, 48, Color("d4a967") if _nav else Color(1, 1, 1, 0.3), 2.0, true)
 		for entry in [
 			["m_up", Vector2.UP, [Vector2(0, -10), Vector2(-9, 7), Vector2(9, 7)]],
 			["m_down", Vector2.DOWN, [Vector2(0, 10), Vector2(-9, -7), Vector2(9, -7)]],
 			["m_left", Vector2.LEFT, [Vector2(-10, 0), Vector2(7, -9), Vector2(7, 9)]],
 			["m_right", Vector2.RIGHT, [Vector2(10, 0), Vector2(-7, -9), Vector2(-7, 9)]],
 		]:
-			var bc := dc + (entry[1] as Vector2) * DPAD_ARM
+			var bc := dc + (entry[1] as Vector2) * arm
 			var hit := _dpad_dir == String(entry[0])
 			var fill := Color(0.98, 0.96, 0.9, 0.78) if hit else Color(0.12, 0.12, 0.14, 0.52)
 			var tri_col := Color(0.12, 0.1, 0.08) if hit else Color(1, 1, 1, 0.95)
-			_pad.draw_circle(bc, DPAD_BTN_R, fill)
-			_pad.draw_arc(bc, DPAD_BTN_R, 0, TAU, 32, Color(1, 1, 1, 0.72), 2.2, true)
+			if _nav:
+				fill = Color("ffda87") if hit else Color("27495e")
+			_pad.draw_circle(bc, radius, fill)
+			_pad.draw_arc(bc, radius, 0, TAU, 32, Color(1, 1, 1, 0.72), 2.2, true)
 			var pts := PackedVector2Array()
 			for v in (entry[2] as Array):
 				pts.append(bc + (v as Vector2))
@@ -694,6 +776,11 @@ func _draw_pad() -> void:
 		var face := Color(0.98, 0.96, 0.9, 0.7 if held else 0.42) if b["big"] else Color(0.12, 0.12, 0.14, 0.66 if held else 0.4)
 		var rim_col := Color(1, 1, 1, 0.7)
 		var rim_w := 2.5
+		if _nav:
+			_pad.draw_circle(c + Vector2(0, 3), r + 3, Color("271709ab"))
+			face = Color("ffce79" if held else "fff0cb") if b.big else Color("8c3821" if held else "27495e")
+			rim_col = Color("d4a967")
+			rim_w = 3.0
 		if is_gas and _gas_lock:
 			face = Color(0.28, 0.78, 0.42, 0.82)
 			rim_col = Color(1.0, 0.96, 0.72, 0.95)

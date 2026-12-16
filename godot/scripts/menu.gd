@@ -14,7 +14,7 @@ extends Control
 ##   {"text", "do", "shine": true, "badge": String}                    an option in gold with a gleam going over it
 ##                                                                     and a little gold disc with a number (Premium)
 ##   {"duo": [card...], "pick": int, "pick_at": Callable, "do", "left", "right"}   cards side by side, one
-##                                                                     of them picked (_duo)
+##                                                                     of them picked (preferencias.gd)
 
 const Portrait = preload("res://scripts/portrait.gd")
 const INK := Color("2a221c")
@@ -98,11 +98,12 @@ var _list: VBoxContainer
 var _foot: RichTextLabel
 var _stones: Array = []
 var _skin := ""                 # "" the wall; "notebook" the Agenda (and the Comunidad, in another cover)
-var _tab := 0
-const TABS := [Color("d9643a"), Color("e6b422"), Color("2a9d8f"), Color("5aa84f"), Color("3b5fa8"), Color("c94f7c"), Color("8a4fb8")]
-const COVER := Color("2f5d3a")
-var _tabs: Array = TABS          # the notebook's tabs down the right, one a page (the page's "tabs")
-var _cover := COVER             # its covers (the page's "cover")
+var book                        # partidas.gd, only while choosing a save
+var board                       # tablon.gd, shared by pause and its exit confirmation
+var libreta
+var preferencias                 # the settings and Premium notices pinned to the pause board
+var handset                      # active only while a caller is offering a job
+var flyer := 0
 var _prog_bar: ProgressBar
 ## A long page (its "window": how many rows are shown at once) shows only that many, the chosen one always among them,
 ## with a slider at their side and a line above and below saying how many more there are; the wheel, the stick and
@@ -202,8 +203,41 @@ func open(id: String) -> void:
 func close() -> void:
 	visible = false
 	capture = null
+	_drop_book()
+	if board != null:
+		board.hide()
+		board.queue_free()
+		board = null
+	_drop_libreta()
+	_drop_preferencias()
+
+func _drop_preferencias() -> void:
+	if preferencias != null:
+		preferencias.hide()
+		preferencias.queue_free()
+		preferencias = null
+
+func _drop_libreta() -> void:
+	if libreta != null:
+		libreta.hide()
+		libreta.queue_free()
+		libreta = null
+
+func next_flyer(by := 1) -> void:
+	flyer = posmod(flyer + by,Loc.raw("board_ads").size())
+	if board != null:
+		board.queue_redraw()
+
+func _drop_book() -> void:
+	if book != null:
+		book.hide()
+		book.queue_free()
+		book = null
+	_box.visible = true
 
 func rebuild() -> void:
+	if book != null and book.loading:
+		return
 	var p: Dictionary = builder.call(page)
 	_items = p["items"]
 	_back = p.get("back")
@@ -213,9 +247,7 @@ func rebuild() -> void:
 	_sub.visible = _sub.text != ""
 	_crest.visible = p.get("crest", false)
 	_skin = p.get("skin", "")
-	_tab = int(p.get("tab", 0))
-	_tabs = p.get("tabs", TABS)
-	_cover = p.get("cover", COVER)
+	handset = p.get("handset")
 	_rich_text(_foot, p.get("foot", ""))
 	_dress_heads()
 	# (big rows overlap a little; never where a plain line wraps onto a second line, which then lay over the next: the
@@ -236,6 +268,55 @@ func rebuild() -> void:
 	var first := 0
 	var last := _items.size()
 	_win_rows = []
+	if board != null:
+		board.hide()
+	if page in ["settings","graphics","graphics_adv","sound","gameplay","controls","premium"]:
+		_drop_book()
+		_drop_libreta()
+		_box.hide()
+		if preferencias == null:
+			preferencias = load("res://scripts/preferencias.gd").new()
+			add_child(preferencias)
+		preferencias.display(p)
+		queue_redraw()
+		return
+	_drop_preferencias()
+	if _skin in ["libreta","notebook"]:
+		_drop_book()
+		_box.hide()
+		var path := "res://scripts/agenda.gd" if _skin == "notebook" else "res://scripts/libreta.gd"
+		if libreta != null and libreta.get_script().resource_path != path:
+			_drop_libreta()
+		if libreta == null:
+			libreta = load(path).new()
+			add_child(libreta)
+		libreta.display(p)
+		queue_redraw()
+		return
+	_drop_libreta()
+	if handset != null:
+		_drop_book()
+		_box.hide()
+		queue_redraw()
+		return
+	if _skin == "tablon":
+		_drop_book()
+		_box.hide()
+		if board == null:
+			board = load("res://scripts/tablon.gd").new()
+			add_child(board)
+		board.display(p)
+		queue_redraw()
+		return
+	if _skin == "saves":
+		_box.hide()
+		if book == null:
+			book = load("res://scripts/partidas.gd").new()
+			add_child(book)
+		book.show_slots(_items, sel)
+		queue_redraw()
+		return
+	_drop_book()
 	if _win > 0 and _items.size() > _win:
 		_top = clampi(_top, sel - _win + 2, sel - 1)        # (a row of room above and below the chosen one, where there is more)
 		_top = clampi(_top, 0, _items.size() - _win)
@@ -254,46 +335,6 @@ func rebuild() -> void:
 			continue
 		if it.has("meter"):                      # a name, a bar and a number (the neighbours' trust)
 			_list.add_child(_meter_row(it))
-			continue
-		if it.has("logo"):                       # a radio station: its logo, its name, what it says of itself, what it plays
-			var st_row := HBoxContainer.new()
-			st_row.alignment = BoxContainer.ALIGNMENT_CENTER
-			st_row.add_theme_constant_override("separation", 14)
-			var pic := TextureRect.new()
-			pic.texture = it["logo"]
-			pic.custom_minimum_size = Vector2(58, 58)
-			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			st_row.add_child(pic)
-			var col := VBoxContainer.new()
-			col.add_theme_constant_override("separation", -3)
-			var head := _text(20, Color("b0452a") if it.get("on", false) else INK)
-			head.text = String(it["text"]) + (("   ♪ " + String(it.get("on_text", ""))) if it.get("on", false) else "")
-			head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			var about := _text(14, Color("5a4a3a"))
-			about.text = it.get("sub", "")
-			about.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			var songs := _text(12, Color("3b5fa8"))
-			songs.text = it.get("songs", "")
-			songs.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			songs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			songs.custom_minimum_size = Vector2(560, 0)
-			col.add_child(head); col.add_child(about); col.add_child(songs)
-			st_row.add_child(col)
-			_list.add_child(st_row)
-			continue
-		if it.has("grid"):                       # the figures out of the gumball machines: a photo and a name each, in rows
-			_list.add_child(_figure_grid(it))
-			continue
-		if it.has("duo"):                        # cards side by side, one picked (the Premium window: anuncios.gd)
-			_list.add_child(_duo(it, i))
-			continue
-		if it.has("card"):                       # the Comunidad: a neighbour's card, or a place's
-			_list.add_child(_card(it, i))
-			continue
-		if it.has("pairs"):                      # the Comunidad's counters: a name and its number, in two columns
-			_list.add_child(_pairs(it))
 			continue
 		if it.has("face"):                       # a saved game: the photo of who it is, and the label beside it
 			var row := HBoxContainer.new()
@@ -470,138 +511,6 @@ func _draw_slider() -> void:
 	var ty := track.position.y + (track.size.y - th) * float(_win_rows[0]) / maxf(1.0, all - float(_win_rows[1]))
 	draw_rect(Rect2(x - 2.0, ty, 12.0, th), Color("3f5fae"))
 
-## {"grid": [{"tex", "got", "n", "name"}...], "cols"}: each figure's photo over its name; one you have not had yet in
-## black, named "???"; one you have more than once with how many beside its name
-func _figure_grid(it: Dictionary) -> Control:
-	var grid := GridContainer.new()
-	grid.columns = int(it.get("cols", 8))
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 4)
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for c in it["grid"]:
-		var cell := VBoxContainer.new()
-		cell.add_theme_constant_override("separation", 0)
-		var frame := PanelContainer.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("efe6cf") if c.get("got", false) else Color("e6dfcc")
-		sb.border_color = Color("b9ad96")
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(4)
-		frame.add_theme_stylebox_override("panel", sb)
-		var pic := TextureRect.new()
-		pic.texture = c.get("tex")
-		pic.custom_minimum_size = Vector2(72, 90)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if not c.get("got", false):
-			pic.modulate = Color(0.06, 0.05, 0.05)       # (a black shape: who it is, you will see when you get it)
-		frame.add_child(pic)
-		cell.add_child(frame)
-		var lab := _text(12, INK if c.get("got", false) else Color("8a7a68"))
-		lab.text = String(c.get("name", "???")) + ("  ×%d" % int(c["n"]) if int(c.get("n", 0)) > 1 else "")
-		lab.clip_text = true
-		lab.custom_minimum_size = Vector2(74, 0)
-		cell.add_child(lab)
-		grid.add_child(cell)
-	return grid
-
-## {"card": true, "text", "lines": [...], "tex", "locked", "pic" (false: no photo), "trust", "gold", "value_text"}: a card of
-## the Comunidad (game.gd _comunidad_page): the photo, the name, a line or two under it, the trust's bar; one not met or
-## not found yet "???" and its photo in black. Chosen, the card has the notebook's plaque behind it.
-func _card(it: Dictionary, i: int) -> Control:
-	var locked: bool = it.get("locked", false)
-	var card := PanelContainer.new()
-	var sb: StyleBox = _plaque(Color("f3e2b3"), 2) if i == sel else StyleBoxEmpty.new()
-	sb.content_margin_left = 8.0; sb.content_margin_right = 8.0
-	sb.content_margin_top = 2.0; sb.content_margin_bottom = 2.0
-	card.add_theme_stylebox_override("panel", sb)
-	card.custom_minimum_size = Vector2(620, 0)
-	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	card.add_child(row)
-	if it.get("pic", true):
-		var frame := PanelContainer.new()
-		var fb := StyleBoxFlat.new()
-		fb.bg_color = Color("e6dfcc") if locked else Color("efe6cf")
-		fb.border_color = Color("b9ad96")
-		fb.set_border_width_all(1)
-		fb.set_corner_radius_all(4)
-		frame.add_theme_stylebox_override("panel", fb)
-		frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var pic := TextureRect.new()
-		pic.texture = it.get("tex")
-		pic.custom_minimum_size = Vector2(44, 55)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if locked:
-			pic.modulate = Color(0.06, 0.05, 0.05)       # (a black shape, as the figures you have not had)
-		frame.add_child(pic)
-		row.add_child(frame)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", -3)
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var head := _text(19, Color("8a7a68") if locked else INK)
-	head.text = it["text"]
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	col.add_child(head)
-	for line in it.get("lines", []):
-		if String(line) == "":
-			continue
-		var l := _text(13, Color("5a4a3a"))
-		l.text = line
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(l)
-	row.add_child(col)
-	if it.has("trust"):
-		var gold: bool = it.get("gold", false)
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size = Vector2(150, 13)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar.show_percentage = false
-		bar.max_value = 1.0
-		bar.value = float(it["trust"])
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color("e2d9c6")
-		bg.border_color = Color("e6b422") if gold else INK
-		bg.set_border_width_all(2)
-		bg.set_corner_radius_all(4)
-		var fill := StyleBoxFlat.new()
-		fill.bg_color = meter_colour(float(it["trust"]), gold)
-		fill.set_corner_radius_all(3)
-		bar.add_theme_stylebox_override("background", bg)
-		bar.add_theme_stylebox_override("fill", fill)
-		row.add_child(bar)
-		var num := _text(16, Color("b8860b") if gold else Color("5a4a3a"))
-		num.text = it.get("value_text", "")
-		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		num.custom_minimum_size = Vector2(40, 0)
-		num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(num)
-	card.set_meta("menu_i", i)
-	return card
-
-## {"pairs": [[name, value]...]}: the counters, the names to the right of the middle and the numbers to its left
-func _pairs(it: Dictionary) -> Control:
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 22)
-	grid.add_theme_constant_override("v_separation", -1)
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for p in it["pairs"]:
-		var a := _text(16, Color("5a4a3a"))
-		a.text = String(p[0])
-		a.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		a.custom_minimum_size = Vector2(330, 0)
-		var b := _text(16, INK)
-		b.text = String(p[1])
-		b.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(200, 0)
-		grid.add_child(a)
-		grid.add_child(b)
-	return grid
 
 ## The wall is painted round the box of text, and the box only takes its new size and place on the next frame:
 ## paint it again then, or the wall stays where the previous page had it until something else is pressed.
@@ -834,106 +743,6 @@ func _gleam(l: Label, badge: String) -> void:
 	l.resized.connect(place)
 	place.call()
 
-## {"duo": [card, card], "pick", "pick_at", "do", "left", "right"}: cards side by side, the picked one on its plaque
-## while the row is chosen (left and right pick, accept does what it says). A card:
-##   {"tex", "bg" (behind the picture), "title", "lines": [...], "pips": [bool...], "pips_text", "btn", "btn_col",
-##    "off" (its button greyed: nothing to do there now), "gold" (a border of gold)}
-func _duo(it: Dictionary, i: int) -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 22)
-	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var cards: Array = it["duo"]
-	for k in range(cards.size()):
-		var c: Dictionary = cards[k]
-		var picked: bool = i == sel and k == int(it.get("pick", 0))
-		var card := PanelContainer.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("f3e2b3") if picked else Color("fbf7ea")
-		sb.border_color = ALMAGRE if picked else (Color("e6b422") if c.get("gold", false) else Color("b9ad96"))
-		sb.set_border_width_all(4 if picked else 2)
-		sb.set_corner_radius_all(8)
-		sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 10; sb.content_margin_bottom = 12
-		card.add_theme_stylebox_override("panel", sb)
-		card.custom_minimum_size = Vector2(330, 0)
-		card.set_meta("duo_k", k)
-		if picked:
-			card.rotation = LEAN * 0.5
-			card.resized.connect(func(): card.pivot_offset = card.size * 0.5)
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 2)
-		card.add_child(col)
-		var frame := PanelContainer.new()
-		var fb := StyleBoxFlat.new()
-		fb.bg_color = c.get("bg", Color("efe6cf"))
-		fb.set_corner_radius_all(6)
-		frame.add_theme_stylebox_override("panel", fb)
-		var pic := TextureRect.new()
-		pic.texture = c.get("tex")
-		pic.custom_minimum_size = Vector2(300, 150)
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		frame.add_child(pic)
-		col.add_child(frame)
-		var head := _text(30, ANIL if picked else INK)
-		head.add_theme_font_override("font", paint_font())
-		head.text = String(c.get("title", ""))
-		col.add_child(head)
-		for line in c.get("lines", []):
-			var l := _text(16, Color("5a4a3a"))
-			l.text = String(line)
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size = Vector2(300, 0)
-			col.add_child(l)
-		if c.has("pips"):
-			var pips := HBoxContainer.new()
-			pips.alignment = BoxContainer.ALIGNMENT_CENTER
-			pips.add_theme_constant_override("separation", 8)
-			for on in c["pips"]:
-				var p := Panel.new()
-				var pb := StyleBoxFlat.new()
-				pb.bg_color = Color("e6b422") if on else Color("d8d0bf")
-				pb.border_color = Color("7a5a10") if on else Color("b9ad96")
-				pb.set_border_width_all(2)
-				pb.set_corner_radius_all(9)
-				p.add_theme_stylebox_override("panel", pb)
-				p.custom_minimum_size = Vector2(18, 18)
-				pips.add_child(p)
-			col.add_child(pips)
-			var pt := _text(14, Color("7a6a58"))
-			pt.text = String(c.get("pips_text", ""))
-			col.add_child(pt)
-		var gap := Control.new()
-		gap.custom_minimum_size = Vector2(0, 4)
-		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		col.add_child(gap)
-		var btn := PanelContainer.new()
-		var bb := StyleBoxFlat.new()
-		var off: bool = c.get("off", false)
-		bb.bg_color = Color("b9ad96") if off else c.get("btn_col", ANIL)
-		bb.border_color = INK
-		bb.set_border_width_all(2 if picked and not off else 0)
-		bb.set_corner_radius_all(8)
-		bb.content_margin_top = 5; bb.content_margin_bottom = 6
-		btn.add_theme_stylebox_override("panel", bb)
-		var bl := _text(19, Color("fffaf0"))
-		bl.text = String(c.get("btn", ""))
-		btn.add_child(bl)
-		col.add_child(btn)
-		row.add_child(card)
-	var box := VBoxContainer.new()                      # (and room under it: the rows below are big ones, drawn closer)
-	box.add_child(row)
-	var under := Control.new()
-	under.custom_minimum_size = Vector2(0, 14)
-	box.add_child(under)
-	box.set_meta("menu_i", i)
-	# none of it takes the pointer: a Panel(Container) stops a click or a finger by itself, and the tap on a card never
-	# reached _unhandled_input (the user, 8 Dec 2026, on the phone: «Deberían valer las dos maneras»)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for n in box.find_children("*", "Control", true, false):
-		(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return box
-
 ## the page's containers laid out now, top down: a rebuild in this same frame (the pointer coming back after a finger
 ## changes the hints at the foot) leaves its new rows heaped at their row's corner until the end of the frame, and a
 ## click would be measured against that heap (it missed the right card of the Premium window)
@@ -944,10 +753,7 @@ func _settle() -> void:
 
 ## which card of the duo row is under `pos` (-1: none)
 func _duo_at(pos: Vector2) -> int:
-	for c in _list.find_children("*", "PanelContainer", true, false):
-		if c.has_meta("duo_k") and (c as Control).get_global_rect().has_point(pos):
-			return int(c.get_meta("duo_k"))
-	return -1
+	return preferencias.duo_at(pos) if preferencias != null else -1
 
 ## A band of light sliding across the bar, and a faint sparkle: gold that catches the sun.
 const SHINE := "
@@ -1073,6 +879,14 @@ func _move(by: int) -> void:
 ## is in, the one whose middle is nearest -- not the first, which took a tap on the top of "Volver al menú principal"
 ## for "Salir del juego" above it
 func _row_at(pos: Vector2) -> int:
+	if preferencias != null:
+		return preferencias.row_at(pos)
+	if handset != null:
+		return handset.answer_at(pos,sel)
+	if _skin == "tablon" and board != null:
+		return board.row_at(pos)
+	if book != null:
+		return book.row_at(pos, _items)
 	var best := -1
 	var best_d := INF
 	for c in _list.get_children():
@@ -1086,14 +900,33 @@ func _row_at(pos: Vector2) -> int:
 	return best
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not visible:
+	if not visible or (book != null and book.loading):
 		return
+	if e is InputEventScreenTouch and e.pressed and (e.canceled or (Touch.on and Touch.blocks_tap(e.position))):
+		return
+	if libreta != null:
+		if libreta.handle(e):
+			get_viewport().set_input_as_handled()
+		return
+	if handset != null:
+		if e.is_action_pressed("m_left",true) or e.is_action_pressed("m_right",true):
+			_move(-1 if e.is_action_pressed("m_left",true) else 1)
+			get_viewport().set_input_as_handled()
+			return
+		if e.is_action_pressed("interact") and not e.is_action_pressed("m_accept"):
+			_items[sel]["do"].call()
+			get_viewport().set_input_as_handled()
+			return
 	if capture != null:                           # waiting for a key to bind
 		if e is InputEventKey and e.pressed and not e.echo:
 			var cb: Callable = capture
 			capture = null
 			if e.physical_keycode != KEY_ESCAPE:
 				cb.call(e.physical_keycode)
+			rebuild()
+			get_viewport().set_input_as_handled()
+		elif e.is_action_pressed("m_back"):
+			capture = null
 			rebuild()
 			get_viewport().set_input_as_handled()
 		return
@@ -1132,15 +965,25 @@ func _unhandled_input(e: InputEvent) -> void:
 	var tap_pos := Vector2(-1.0, -1.0)
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		tap_pos = e.position
-	elif e is InputEventScreenTouch and e.pressed and not (Touch.on and Touch.blocks_tap(e.position)):
+	elif e is InputEventScreenTouch and e.pressed:
 		tap_pos = e.position
 	if tap_pos.x >= 0.0 and not _win_rows.is_empty():
+		if preferencias != null:
+			var step: int = preferencias.scroll_at(tap_pos)
+			if step != 0:
+				_move(step)
+				get_viewport().set_input_as_handled()
+				return
 		for c in _list.get_children():
 			if c is Control and c.has_meta("menu_scroll") and (c as Control).get_global_rect().grow_individual(60.0, 4.0, 60.0, 4.0).has_point(tap_pos):
 				_move(int(c.get_meta("menu_scroll")))
 				get_viewport().set_input_as_handled()
 				return
 	if tap_pos.x >= 0.0:
+		if page == "pause" and board != null and board.on_flyer(tap_pos):
+			next_flyer()
+			get_viewport().set_input_as_handled()
+			return
 		_settle()
 		var ci := _row_at(tap_pos)
 		if ci >= 0 and ci < _items.size():
@@ -1148,15 +991,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			var it_c: Dictionary = _items[sel]
 			if it_c.has("duo"):                    # (the card under the finger, then what it does)
 				var k := _duo_at(tap_pos)
-				if k >= 0:
-					it_c["pick_at"].call(k)
+				if k < 0:
+					return
+				it_c["pick_at"].call(k)
 			if it_c.has("do"):
 				Sfx.beep(700.0, 0.06, 1, -16.0)
 				it_c["do"].call()
 				if visible and is_inside_tree():
 					rebuild()
 			elif it_c.has("left") and it_c.has("right"):
-				var mid_x := _box.get_global_rect().get_center().x
+				var mid_x := get_global_rect().get_center().x
 				(it_c["left"] if tap_pos.x < mid_x else it_c["right"]).call()
 				Sfx.beep(600.0, 0.04, 1, -18.0)
 				rebuild()
@@ -1175,7 +1019,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("m_left", true) or e.is_action_pressed("m_right", true):
 		var it: Dictionary = _items[sel] if sel < _items.size() else {}
 		var key := "left" if e.is_action_pressed("m_left", true) else "right"
-		if it.has(key):
+		if page == "pause" and board != null:
+			next_flyer(-1 if key == "left" else 1)
+		elif it.has(key):
 			it[key].call()
 			Sfx.beep(600.0, 0.04, 1, -18.0)
 			rebuild()
@@ -1199,61 +1045,14 @@ func _unhandled_input(e: InputEvent) -> void:
 	if handled and is_inside_tree():
 		get_viewport().set_input_as_handled()
 
-# ---------------- the notebook (the Agenda) ----------------
-## A ring-bound school notebook lying on the table: green card covers, squared paper, a red margin, the rings down
-## the left, a coloured tab for each page down the right, and the stain of somebody's coffee.
-func _draw_notebook() -> void:
-	var r := Rect2(_box.global_position - global_position, _box.size).grow_individual(118, 40, 84, 56)
-	var tabs: Array = _tabs
-	draw_set_transform(r.get_center(), deg_to_rad(-1.2), Vector2.ONE)
-	var o := -r.size / 2.0                               # (drawn round its own middle, a touch crooked)
-	draw_rect(Rect2(o + Vector2(12, 16), r.size + Vector2(8, 6)), Color(0, 0, 0, 0.32))
-	draw_rect(Rect2(o + Vector2(-10, -8), r.size + Vector2(22, 16)), _cover)              # the back cover
-	draw_rect(Rect2(o + Vector2(-10, -8), r.size + Vector2(22, 16)), _cover.darkened(0.33), false, 3.0)
-	for k in range(tabs.size()):                         # the tabs, sticking out of the right-hand edge
-		var here := k == _tab
-		var tr := Rect2(o.x + r.size.x - 4.0, o.y + 34.0 + k * 50.0, 44.0 if here else 30.0, 44.0)      # (seven since the "De fondo" page, 21 Nov 2026: closer together)
-		draw_rect(Rect2(tr.position + Vector2(2, 3), tr.size), Color(0, 0, 0, 0.25))
-		draw_rect(tr, tabs[k] if here else tabs[k].darkened(0.18))
-		draw_rect(tr, INK, false, 2.0)
-		draw_string(ThemeDB.fallback_font, tr.position + Vector2(tr.size.x - 19.0, 30.0), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("fff6e0"))
-	for k in range(3):                                   # the pages underneath
-		draw_rect(Rect2(o + Vector2(3 - k, 3 - k) * 1.5, r.size), Color("e6dfcc"))
-	draw_rect(Rect2(o, r.size), Color("fbf7ea"))
-	var y := o.y + 34.0
-	while y < o.y + r.size.y - 10.0:                     # squared paper
-		draw_line(Vector2(o.x + 4.0, y), Vector2(o.x + r.size.x - 4.0, y), Color(0.45, 0.62, 0.86, 0.3), 1.0)
-		y += 26.0
-	var x := o.x + 86.0
-	while x < o.x + r.size.x - 6.0:
-		draw_line(Vector2(x, o.y + 4.0), Vector2(x, o.y + r.size.y - 4.0), Color(0.45, 0.62, 0.86, 0.14), 1.0)
-		x += 26.0
-	draw_line(Vector2(o.x + 78.0, o.y + 2.0), Vector2(o.x + 78.0, o.y + r.size.y - 2.0), Color(0.86, 0.3, 0.28, 0.65), 2.0)      # the margin
-	draw_arc(o + Vector2(r.size.x - 88.0, r.size.y - 74.0), 34.0, 0.3, TAU - 0.5, 40, Color(0.5, 0.33, 0.16, 0.2), 5.0, true)      # coffee
-	draw_arc(o + Vector2(r.size.x - 88.0, r.size.y - 74.0), 29.0, 1.0, 4.4, 30, Color(0.5, 0.33, 0.16, 0.1), 3.0, true)
-	draw_rect(Rect2(o, r.size), Color("b9ad96"), false, 2.0)
-	var ry := o.y + 30.0
-	while ry < o.y + r.size.y - 22.0:                    # the rings
-		draw_circle(Vector2(o.x + 34.0, ry), 7.0, Color("3a3327"))                      # the hole...
-		draw_line(Vector2(o.x - 16.0, ry + 3.0), Vector2(o.x + 34.0, ry + 3.0), Color(0, 0, 0, 0.22), 7.0, true)
-		draw_line(Vector2(o.x - 16.0, ry), Vector2(o.x + 34.0, ry), Color("7d828a"), 6.0, true)       # ...and the wire through it, round the spine
-		draw_line(Vector2(o.x - 14.0, ry - 1.6), Vector2(o.x + 30.0, ry - 1.6), Color("e3e7ea"), 1.6, true)
-		draw_circle(Vector2(o.x - 16.0, ry), 3.0, Color("7d828a"))
-		ry += 40.0
-	var mx := o.x + r.size.x - 150.0                      # a doodle: the same spiral every bored pupil draws
-	var my := o.y + 52.0
-	var spiral := PackedVector2Array()
-	for k in range(44):
-		spiral.append(Vector2(mx + cos(k * 0.5) * k * 0.5, my + sin(k * 0.5) * k * 0.5))
-	draw_polyline(spiral, Color(0.2, 0.3, 0.6, 0.55), 1.5, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-# ---------------- the wall ----------------
 func _draw() -> void:
-	if not visible:
+	if not visible or book != null or preferencias != null:
 		return
-	if _skin == "notebook":
-		_draw_notebook()
+	if handset != null:
+		handset.draw_offer(self,_title.text,_items,sel)
+		return
+	if _skin in ["tablon","libreta","notebook"]:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("351b0c"))
 		return
 	var side := maxf(70.0, (WALL_W - _box.size.x) * 0.5)
 	var r := Rect2(_box.global_position - global_position, _box.size).grow_individual(side, 38, side, PLINTH + 22.0)

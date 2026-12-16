@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the accessories shop "Tetoqa" of the corner of Santa Ana and the Cristo (tetoqa.gd builds its fronts).
 ## The user, 23 November 2026: "Mismo tratamiento que con MiniPrecio pero esta vez para complementos". A set built far
 ## out in the fields, like the MaxiPrecio's (maxiprecio_dentro.gd), walked into by the green arrow before the chamfer
@@ -146,6 +146,7 @@ func _lit(c: Color, how: float) -> StandardMaterial3D:
 ## its door on the street, where you come out to and which way you face there
 func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([], ["mural", "horario"])
 	door_out = at
 	out_spawn = out
 	out_h = heading

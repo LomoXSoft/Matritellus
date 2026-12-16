@@ -193,11 +193,16 @@ void fragment() {
 }
 "
 
+## The rings use the same program, each with its own centre and width. Keep
+## the programs across trips, never the material parameters or textures.
+static var _programs := {}
 func _shader(code: String) -> ShaderMaterial:
-	var sh := Shader.new()
-	sh.code = code
+	if not _programs.has(code):
+		var sh := Shader.new()
+		sh.code = code
+		_programs[code] = sh
 	var m := ShaderMaterial.new()
-	m.shader = sh
+	m.shader = _programs[code]
 	return m
 
 func _material(key) -> Material:
@@ -229,6 +234,26 @@ func _material(key) -> Material:
 			m = _shader(MULTI_SHADER)
 		"tiling":
 			m = _shader(TILE_SHADER)
+		"fountain":
+			m = _shader(WATER_SHADER)
+			m.set_shader_parameter("centre", FOUNTAIN)
+		"jet":
+			m = _shader(JET_SHADER)
+		"crest":
+			m = _shader(CREST_SHADER)
+			m.set_shader_parameter("crest", Parts.texture("res://assets/logo.png"))
+		"flags":
+			m = Tela.material()
+		"broad_leaf":
+			m = W._tmat(0x64a84a, "leaf", 1.8)
+		"round_leaf":
+			m = W._tmat(0x5a9a46, "leaf", 1.4)
+		"cedar_leaf":
+			m = W._tmat(0x3a6844, "leaf", 1.5)
+		"cypress_leaf":
+			m = W._tmat(0x4a6a3c, "leaf", 1.1)
+		"pine_leaf":
+			m = W._tmat(0x3f6b3f, "leaf", 1.6)
 		"grass":
 			m = W._tmat(0x8fc866, "grass", 3.0)
 		"soil":
@@ -495,7 +520,7 @@ func _hall() -> void:
 		Tela.sheet(fst, Vector3(0.02, 2.36, 0.0), Vector3(1.25, 0.0, 0.0), Vector3(0.0, -0.8, 0.0), false, paint, 0.2, i * 0.27 + 0.1, 0.0, 14, 6)
 		var cloth := MeshInstance3D.new()
 		cloth.mesh = fst.commit()
-		cloth.material_override = Tela.material()
+		cloth.material_override = _material("flags")
 		cloth.extra_cull_margin = 1.5
 		pole.add_child(cloth)
 
@@ -681,13 +706,17 @@ func _disc_mesh(c: Vector2, r0: float, r1: float, y: float, material: Material, 
 	add_child(mi)
 	return mi
 
-func _rings(c: Vector2, r0: float, r1: float, y: float, band := 0.57, fade := 0.0) -> void:
+func ring_material(c: Vector2, r0: float, band: float, last: float, fade: float) -> ShaderMaterial:
 	var m := _shader(RING_SHADER)
 	m.set_shader_parameter("centre", c)
 	m.set_shader_parameter("r0", r0)
 	m.set_shader_parameter("band", band)
-	m.set_shader_parameter("last", round((r1 - r0) / band) - 1.0)
+	m.set_shader_parameter("last", last)
 	m.set_shader_parameter("fade", fade)
+	return m
+
+func _rings(c: Vector2, r0: float, r1: float, y: float, band := 0.57, fade := 0.0) -> void:
+	var m := ring_material(c, r0, band, round((r1 - r0) / band) - 1.0, fade)
 	_disc_mesh(c, r0, r1, y, m)
 
 func _strip(a: Vector2, b: Vector2, wide: float, y: float, key) -> void:
@@ -768,11 +797,9 @@ func _floor_crest(centre: Vector2, side: float, y: float) -> void:
 	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var m := _shader(CREST_SHADER)
-	m.set_shader_parameter("crest", logo)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = m
+	mi.material_override = _material("crest")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
@@ -796,15 +823,13 @@ func _fountain() -> void:
 			quad(p0, p1, p1 + up, p0 + up, "seat", Vector3(cos((a0 + a1) / 2.0), 0, sin((a0 + a1) / 2.0)))
 			quad(q0, q1, q1 + up, q0 + up, "seat", -Vector3(cos((a0 + a1) / 2.0), 0, sin((a0 + a1) / 2.0)))
 	flat(_circle(c, BASIN - 0.48, 32), 0.1, 0xcfe3e0)                                       # its floor, pale under the water
-	var wm := _shader(WATER_SHADER)
-	wm.set_shader_parameter("centre", c)
-	_disc_mesh(c, 0.0, BASIN - 0.49, 0.54, wm, 40)
+	_disc_mesh(c, 0.0, BASIN - 0.49, 0.54, _material("fountain"), 40)
 	drum(Vector3(c.x, 0.1, c.y), 0.85, 0.7, 0.4, "seat", 16)                                # the stone in the middle
 	drum(Vector3(c.x, 0.5, c.y), 0.34, 0.3, 0.42, "seat", 12)
 	drum(Vector3(c.x, 0.92, c.y), 0.3, 0.78, 0.2, "seat", 16)
 	drum(Vector3(c.x, 1.12, c.y), 0.8, 0.8, 0.05, "seat", 16)
 	drum(Vector3(c.x, 1.17, c.y), 0.07, 0.05, 0.14, 0x8a6a3a, 8)
-	var jm := _shader(JET_SHADER)                                                           # ...and its jet
+	var jm := _material("jet")                                                             # ...and its jet
 	for turn in [0.0, PI / 2.0]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -989,26 +1014,26 @@ func _clump(mid: Vector3, size: Vector3, leaf: Material, kind := "ball") -> void
 ## a big shade tree (plane, elm): a tall trunk, a wide crown of a few clumps
 func _broad(at: Vector2, tall: float, crown: float, y0 := 0.0) -> void:
 	_trunk(at, y0, tall, 0.3)
-	var leaf: Material = W._tmat(0x64a84a, "leaf", 1.8)
+	var leaf: Material = _material("broad_leaf")
 	for q in [[0.0, 1.5, 0.0, 1.0], [1.5, 0.9, 0.6, 0.72], [-1.3, 1.0, -0.9, 0.7], [0.3, 0.8, -1.6, 0.66], [-0.6, 0.7, 1.5, 0.68], [0.9, 2.2, -0.5, 0.55]]:
 		_clump(Vector3(at.x + q[0] * crown / 3.6, y0 + tall + q[1] * crown / 3.6, at.y + q[2] * crown / 3.6), Vector3(crown, crown * 0.8, crown) * q[3], leaf)
 
 ## a little tree clipped round, as the ones in the small planters and on the raised pavement are
 func _ball_tree(at: Vector2, y0 := 0.0, tall := 2.3, crown := 1.5) -> void:
 	_trunk(at, y0, tall, 0.11, 0x7a6450)
-	_clump(Vector3(at.x, y0 + tall + crown * 0.55, at.y), Vector3(crown, crown * 0.85, crown), W._tmat(0x5a9a46, "leaf", 1.4))
+	_clump(Vector3(at.x, y0 + tall + crown * 0.55, at.y), Vector3(crown, crown * 0.85, crown), _material("round_leaf"))
 
 ## a cedar or a fir: dark, in tiers, coming to a point
 func _cedar(at: Vector2, tall: float, y0 := 0.0) -> void:
 	_trunk(at, y0, tall * 0.35, 0.22, 0x6b5846)
-	var leaf: Material = W._tmat(0x3a6844, "leaf", 1.5)
+	var leaf: Material = _material("cedar_leaf")
 	for k in range(5):
 		var f: float = k / 5.0
 		_clump(Vector3(at.x, y0 + tall * (0.2 + f * 0.62) + tall * 0.12, at.y), Vector3(lerpf(tall * 0.24, tall * 0.07, f), tall * 0.26, lerpf(tall * 0.24, tall * 0.07, f)), leaf, "cone")
 
 func _cypress(at: Vector2, tall: float, y0 := 0.0, fat := 0.075) -> void:
 	_trunk(at, y0, 0.5, 0.09, 0x5d4630)
-	var leaf: Material = W._tmat(0x4a6a3c, "leaf", 1.1)
+	var leaf: Material = _material("cypress_leaf")
 	var r: float = tall * fat
 	_clump(Vector3(at.x, y0 + 0.3 + tall * 0.5, at.y), Vector3(r, tall * 0.5, r), leaf)
 	_clump(Vector3(at.x, y0 + 0.3 + tall * 0.32, at.y), Vector3(r * 1.1, tall * 0.3, r * 1.1), leaf)
@@ -1025,7 +1050,7 @@ func _pine(at: Vector2, tall: float, lean: Vector2) -> void:
 	solid(Vector3(at.x, 1.6, at.y), Vector3(0.55, 3.4, 0.55))
 	yard.append(spot(at.x, at.y))
 	var top: Vector2 = at + lean
-	var leaf: Material = W._tmat(0x3f6b3f, "leaf", 1.6)
+	var leaf: Material = _material("pine_leaf")
 	for q in [[0.0, 0.0, 1.0], [1.6, 0.4, 0.7], [-1.4, -0.6, 0.72], [0.4, -1.5, 0.66], [-0.5, 1.5, 0.7]]:
 		_clump(Vector3(top.x + q[0], tall + 0.9, top.y + q[1]), Vector3(3.2, 1.25, 3.2) * q[2], leaf)
 

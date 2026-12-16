@@ -35,6 +35,19 @@ var slot: Vector2               # where a mission's thing waits (mostrador.gd)
 var _name := ""
 var _rng := RandomNumberGenerator.new()
 
+## --super-cerca: only the packets and bottles on the shelves are deferred.
+## No collision, deck, counter, light, mission slot or cashier is deferred.
+const STOCK_NEAR := 65.0
+const STOCK_BUDGET_US := 1500
+var _defer_goods := OS.get_cmdline_user_args().has("--super-cerca")
+var _shelves := []
+var _next_shelf := 0
+var _packets := []
+var _bottles := []
+var _stock_us := 0
+var _stock_peak_us := 0
+var _stock_frames := 0
+
 func _material(key) -> Material:
 	if _mats.has(key):
 		return _mats[key]
@@ -105,6 +118,7 @@ func build(world, shown: String, brand: int, inside: Vector2, at: Vector2, out: 
 	keeper_spot = INSIDE + Vector2(x0 - 0.5, 2.6)
 	counter_front = INSIDE + Vector2(x0 + 1.35, 2.6)
 	slot = INSIDE + Vector2(x0 + 1.35, 4.7)
+	_defer_goods = _defer_goods and not no_write and not OS.get_cmdline_user_args().has("--preparar")
 	_rng.seed = seed_n
 	_shell()
 	_tills()
@@ -117,9 +131,106 @@ func build(world, shown: String, brand: int, inside: Vector2, at: Vector2, out: 
 	home()
 	_commit()
 	_indoors(self)
+	set_process(not _shelves.is_empty())
+
+func _process(_dt: float) -> void:
+	var game = W.get_parent()
+	if game == null:
+		return
+	var center := INSIDE + Vector2(0, D * 0.5)
+	var nearest := INF
+	var inside: bool = game.get("inside_of") == self
+	var player = game.get("player")
+	if player != null:
+		var p: Vector2 = player.p
+		inside = inside or center.distance_squared_to(p) < 900.0
+		nearest = door_out.distance_squared_to(p)
+	var others = game.get("others")
+	if others is Array:
+		for p: Vector2 in others:                  # the other local players
+			inside = inside or center.distance_squared_to(p) < 900.0
+			nearest = minf(nearest, door_out.distance_squared_to(p))
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		inside = inside or _camera_in(cam, center)
+	var cameras = game.get("other_cams")
+	if cameras is Array:
+		for c in cameras:
+			if is_instance_valid(c) and c.is_inside_tree() and _camera_in(c, center):
+				inside = true
+				break
+	if inside:
+		_fill_shelves(0)
+	elif _next_shelf > 0 or (open and game.get("phase") in ["play", "free"] and nearest < STOCK_NEAR * STOCK_NEAR):
+		_fill_shelves(STOCK_BUDGET_US)
+
+func _camera_in(cam: Camera3D, center: Vector2) -> bool:
+	var pos := cam.global_position
+	return center.distance_squared_to(Vector2(pos.x, pos.z)) < 900.0
+
+func _fill_shelves(budget_us: int) -> void:
+	if _shelves.is_empty():
+		return
+	var start := Time.get_ticks_usec()
+	while _next_shelf < _shelves.size():
+		var r: Array = _shelves[_next_shelf]
+		_fill_row(r[0], r[1], r[2], r[3], r[4])
+		_next_shelf += 1
+		if budget_us > 0 and Time.get_ticks_usec() - start >= budget_us:
+			break
+	var count := (_packets.size() + _bottles.size()) / 16
+	if _next_shelf == _shelves.size():
+		_publish_goods()
+	var us := Time.get_ticks_usec() - start
+	_stock_us += us
+	_stock_peak_us = maxi(_stock_peak_us, us)
+	_stock_frames += 1
+	if _shelves.is_empty() and OS.get_cmdline_user_args().has("--timing"):
+		print("super stock: %s %d units, %d slices, %d us total, %d us peak, %d us at door" % [
+			_name, count, _stock_frames, _stock_us, _stock_peak_us, us if budget_us == 0 else 0])
+
+## Two meshes for the whole shop, with the original box and eight-sided
+## tapered bottle geometry. The instance contains its scale, position and tint.
+func _stock(out: Array, foot: Vector3, size: Vector3, hex: int) -> void:
+	var c := Parts.col(hex)
+	out.append_array([size.x, 0.0, 0.0, foot.x, 0.0, size.y, 0.0, foot.y, 0.0, 0.0, size.z, foot.z, c.r, c.g, c.b, 1.0])
+	pieces += 1
+
+func _publish_goods() -> void:
+	var mat := Parts.mat(0xffffff).duplicate() as StandardMaterial3D
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	var before := pieces
+	for bottle in [false, true]:
+		var buf: Array = _bottles if bottle else _packets
+		if buf.is_empty():
+			continue
+		if bottle:
+			drum(Vector3.ZERO, 0.45, 0.3, 1.0, 0xffffff, 8)
+		else:
+			box(0, 0, 0, 1, 1, 1, 0xffffff)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = _tools[0xffffff].commit()
+		_tools.clear()
+		mm.instance_count = buf.size() / 16
+		mm.buffer = PackedFloat32Array(buf)
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.layers = 1 << 10
+		mi.material_override = mat
+		if Parts.mid_on and not OS.get_cmdline_user_args().has("--todo"):
+			Parts._range(mi, Parts.MID_FAR)
+		add_child(mi)
+		buf.clear()
+	pieces = before
+	_shelves.clear()
+	set_process(false)
 
 ## the room for the camera inside (entradas.gd): the whole hall, its door wall the front (the doors are off its middle)
 func room_at(_pp: Vector2) -> Dictionary:
+	_fill_shelves(0)                             # a door, a save or a sudden camera cut
 	return {"o": INSIDE, "fwd": Vector2(0.0, 1.0), "side": Vector2(-1.0, 0.0), "half": HALF, "deep": D, "tall": TALL}
 
 ## indoors: the sun does not reach any of this (its cull mask in game.gd leaves this layer out)
@@ -148,6 +259,12 @@ func _words(s: String, at: Vector3, turn: float, px: int, hex: int, pixel := 0.0
 
 ## a shelf's worth of goods: packets side by side from `from`, `run` metres along `along`, standing `deep` across
 func _goods(from: Vector3, along: Vector3, run: float, deep: float, clear: float) -> void:
+	if _defer_goods:
+		_shelves.append([from, along, run, deep, clear])
+		return
+	_fill_row(from, along, run, deep, clear)
+
+func _fill_row(from: Vector3, along: Vector3, run: float, deep: float, clear: float) -> void:
 	var across := Vector3(-along.z, 0, along.x)
 	var s := 0.0
 	var c := _tint()
@@ -163,7 +280,11 @@ func _goods(from: Vector3, along: Vector3, run: float, deep: float, clear: float
 		var h := clear * (_rng.randf_range(0.5, 0.85) if kind == 0 else (_rng.randf_range(0.3, 0.5) if kind == 1 else 0.75))
 		var a := from + along * s
 		var b := a + along * minf(w, run - s) + across * deep
-		if kind == 2:
+		if _defer_goods and kind == 2:
+			_stock(_bottles, a + along * w / 2.0 + across * deep / 2.0, Vector3(w, h, w), c)
+		elif _defer_goods:
+			_stock(_packets, Vector3(minf(a.x, b.x), from.y, minf(a.z, b.z)), Vector3(absf(b.x - a.x) - 0.004, h, absf(b.z - a.z)), c)
+		elif kind == 2:
 			drum(a + along * w / 2.0 + across * deep / 2.0, w * 0.45, w * 0.3, h, c, 8)
 		else:
 			box(minf(a.x, b.x), from.y, minf(a.z, b.z), absf(b.x - a.x) - 0.004, h, absf(b.z - a.z), c)

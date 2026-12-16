@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## The studio intro shown when the game opens, instead of the Godot splash: the animated LomoXGames logo
-## (a 4-second video with its sound). Any key or click skips it. Falls back to the still logo for 2 s.
+## (a 4-second video with its sound). Any key, click or tap skips it. Falls back to the still logo for 2 s.
 
 signal finished
 
@@ -48,12 +48,13 @@ func _ready() -> void:
 		add_child(player)
 		player.play()
 
-## 16:9, centred, as large as fits (black bars otherwise)
+## The 1280 × 720 clip has its artwork in the central 320 rows.
+## Fill wide phones without stretching the logo or cutting into it.
 func _fit() -> void:
 	if _video == null:
 		return
 	var vp := get_viewport().get_visible_rect().size
-	var w := minf(vp.x, vp.y * 16.0 / 9.0)
+	var w := minf(vp.x, vp.y * 3.6)
 	_video.size = Vector2(w, w * 9.0 / 16.0)
 	_video.position = (vp - _video.size) / 2.0
 
@@ -61,6 +62,14 @@ func _process(dt: float) -> void:
 	_t += dt
 	if (_video == null and _t > 2.0) or _t > 6.0:
 		_end()
+
+## Catch the finger before the full-screen background and the virtual controls.
+## Even the early tap that cannot skip the logo must not start a stick or a drag.
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch and e.pressed and not e.canceled:
+		get_viewport().set_input_as_handled()
+		if _t > 0.25:
+			_end()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) and e.pressed:

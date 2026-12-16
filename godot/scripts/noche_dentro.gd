@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the Noche, the little supermarket of the Calle del Teniente Infante (noche.gd builds its front): a set
 ## built far out in the fields, like the Papelería Rocas's (rocas.gd). The user, 17 November 2026: "Haz que se pueda
 ## pasar y haz un interior genérico de momento" -- so for now it is any small supermarket: the till by the door, the
@@ -83,6 +83,7 @@ func _lit(c: Color, how: float) -> StandardMaterial3D:
 ## its name; then its door on the street, where you come out to and which way you face there
 func build(world, shown: String, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([0x3b3e42, 0x3d4045, 0x161616, 0xb98a52, 0x2a2a2c, 0x9a9da0], ["logo"])
 	_name = shown
 	door_out = at
 	out_spawn = out

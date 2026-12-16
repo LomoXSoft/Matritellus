@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GODOT = "C:/Users/luis_/Fable/tools/godot/Godot_v4.7.2-stable_win64_console.exe"
 RUNS = [("none", "--sin-cache-casas"), ("written", "--cache-casas"), ("read", "--cache-casas")]
-WANT = ["the merged meshes' fingerprint", "the houses' own fingerprint"]
+WANT = ["the merged meshes' fingerprint", "the houses' own fingerprint", "curtains' fingerprint"]
 # (27 Nov 2026: each boot also leaves a line a merged mesh in user://lotes_huella.txt -- name, turn, how far it is drawn,
 # material, format, vertices and a hash of its bytes --, so that when two boots differ this says in which meshes and in
 # what. A difference only in "far" is the graphics options having changed between boots, not the cache.)
@@ -87,7 +87,8 @@ def main() -> int:
         lines = {w: next((ln.strip() for ln in text.splitlines() if w in ln), "") for w in WANT}
         state = re.search(r"their cache: ([a-z]+)[^,]*, (\d+) MB, (\d+) ms, (\d+) houses not worked out", text)
         houses = re.search(r"boot: houses\s+(\d+) ms", text)
-        got.append((name, lines, state, houses, "SCRIPT ERROR" in text or "Parse Error" in text, mesh_lines(name, logs)))
+        failed = "SCRIPT ERROR" in text or "Parse Error" in text or "PALABROS OK (0 failed)" not in text
+        got.append((name, lines, state, houses, failed, mesh_lines(name, logs)))
         print("%-8s cache %-8s %4s MB  houses step %6s ms  %s houses not worked out" % (
             name, state.group(1) if state else "?", state.group(2) if state else "?", houses.group(1) if houses else "?",
             state.group(4) if state else "?"))
@@ -101,7 +102,7 @@ def main() -> int:
                     if g[1][w] != got[0][1][w]:
                         bad.append("%s against %s: %s" % (got[0][0], g[0], tell_apart(got[0][5], g[5])))
     if any(g[4] for g in got):
-        bad.append("script errors in a boot (see logs/cache_casas_check_*.log)")
+        bad.append("script error or incomplete/failed PALABROS (see logs/cache_casas_check_*.log)")
     if not got[2][2] or got[2][2].group(1) != "read":
         bad.append("the third boot did not read the cache")
     if bad:

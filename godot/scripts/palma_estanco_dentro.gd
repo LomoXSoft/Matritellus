@@ -68,6 +68,7 @@ var props := 0
 var goods := 0                  # how many things are on its shelves (the self-test)
 var photo: MeshInstance3D       # Tomasa's photo on the notice
 var photo_taken := false        # a real photo was taken (never without a screen)
+var photo_from_package := false
 var notice_at: Vector3          # the middle of the photo, in the world
 var notice_words: Array = []    # what the notice says
 var _n := 0                     # (for the goods: the same every time)
@@ -406,6 +407,14 @@ func _notice() -> void:
 func _take_photo() -> void:
 	if DisplayServer.get_name() == "headless" or photo == null:
 		return
+	var args := OS.get_cmdline_user_args()
+	if args.has("--foto-envio") and not args.has("--sin-envio") and not args.has("--preparar"):
+		var before := Time.get_ticks_usec()
+		if _read_photo():
+			photo_from_package = true
+			if args.has("--timing"):
+				print("boot: shop portrait from package %.2f ms" % ((Time.get_ticks_usec() - before) * 0.001))
+			return
 	var portrait = load("res://scripts/portrait.gd")        # (loaded here, not preloaded: this script is loaded with the world)
 	var tomasa = load("res://scripts/tomasa.gd")
 	var look: Dictionary = tomasa.TOMASA_LOOK
@@ -423,6 +432,19 @@ func _take_photo() -> void:
 	vp.queue_free()
 	if img == null or img.is_empty() or not is_instance_valid(photo):
 		return
+	if args.has("--hornear-interiores") and args.has("--preparar"):
+		portrait.write_fixed("tomasa", img, Vector2i(256, 316))
+	_apply_photo(img)
+
+func _read_photo() -> bool:
+	var portrait = load("res://scripts/portrait.gd")
+	var img: Image = portrait.read_fixed("res://envio/tomasa.foto", Vector2i(256, 316))
+	if img == null:
+		return false
+	_apply_photo(img)
+	return true
+
+func _apply_photo(img: Image) -> void:
 	var pm := photo.material_override as StandardMaterial3D
 	pm.albedo_color = Color.WHITE
 	pm.albedo_texture = ImageTexture.create_from_image(img)

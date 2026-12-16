@@ -36,6 +36,12 @@ const MODELS := "res://assets/recreativas/"
 ## 2026: «girándola 90º, así la entrada está libre, ahora mismo está pegada a otra recreativa»)
 const CN_HALF := 1.26
 const CN_AT := Vector3(W - 0.1 - CN_HALF, 0.0, 1.3)
+const POSTER_PATH := "res://assets/recress/cartel.png"
+const FIGHTS_PATH := "res://assets/recress/peleas.png"
+const CABINET_MODELS := ["neon_negra", "estrellas", "final"]
+const HALL_MODELS := [["canasta", CN_AT, -PI / 2.0], ["pistolas", Vector3(W - 0.81, 0.0, 13.2), -PI / 2.0],
+	["hockey", Vector3(5.6, 0.0, 15.0), 0.0], ["gancho", Vector3(-(W - 0.83), 0.0, 13.0), PI / 2.0]]
+const APPROACH := 90.0
 const MACHINES := {
 	"neon_negra": {"screen": [Vector3(0.0, 1.237, -0.016), Vector2(0.58, 0.39), 0.15], "marquee": [Vector3(0.0, 1.82, 0.282), 0.42]},
 	"estrellas": {"screen": [Vector3(0.0, 1.25, 0.152), Vector2(0.55, 0.37), 0.41]},
@@ -209,9 +215,40 @@ var _screen_shader: Shader
 var _batch := {}                 # (while the front is built) material key -> [SurfaceTool, Material]
 var _fonts := {}
 
+## Keep a reference to each PackedScene until the last cabinet is in place.
+## Otherwise each instance retains its meshes but the scene has to be read again.
+static var _asked := {}
+var _cabinet_scenes := {}
+var _fights: Texture2D
+var _inside_asked := {}
+var models_ready := false
+var _best := 0
+
+static func _ask(path: String, pending: Dictionary) -> void:
+	if not pending.has(path) and ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+		pending[path] = true
+
+static func _take(path: String, pending: Dictionary) -> Resource:
+	if pending.erase(path):
+		var got := ResourceLoader.load_threaded_get(path)
+		if got != null:
+			return got
+	return load(path) if ResourceLoader.exists(path) else null
+
+static func prefetch() -> void:
+	if OS.get_cmdline_user_args().has("--recress-entero"):
+		return
+	_ask(FIGHTS_PATH, _asked)
+	_ask(POSTER_PATH, _asked)
+	for model in CABINET_MODELS:
+		_ask(MODELS + model + ".glb", _asked)
+
 func setup(game) -> void:
 	G = game
-	_poster_tex = load("res://assets/recress/cartel.png")
+	_poster_tex = _take(POSTER_PATH, _asked) as Texture2D
+	_fights = _take(FIGHTS_PATH, _asked) as Texture2D
+	for model in CABINET_MODELS:
+		_cabinet_scenes[model] = _take(MODELS + model + ".glb", _asked) as PackedScene
 	for h in MapData.houses:
 		if h["id"] == HOUSE:
 			o = Vector2(h["o"][0], h["o"][1])
@@ -225,6 +262,7 @@ func setup(game) -> void:
 	out_h = atan2(out.x, out.y)
 	_street_front()
 	_hall_build()
+	_cabinet_scenes.clear()
 
 ## a spot on the front: `x` metres along it from its left end, `z` out into the street
 func spot(x: float, z: float) -> Vector2:
@@ -502,8 +540,7 @@ func _mini_cabinet(parent: Node3D, pos: Vector3, turn: float, k: int, rng: Rando
 	c.position = pos
 	c.rotation.y = turn
 	parent.add_child(c)
-	if ResourceLoader.exists(MODELS + "neon_negra.glb"):        # (the same machines as in the hall)
-		_machine(c, ["neon_negra", "estrellas"][k % 2], rng)
+	if _machine(c, ["neon_negra", "estrellas"][k % 2], rng):
 		return
 	var xf := Transform3D(Basis(Vector3.UP, turn), pos)
 	var body: int = [0x24206a, 0x6a1a3a, 0x1a4a6a, 0x3a1a6a, 0x1c1c26, 0x5a3a10][k % 6]
@@ -773,7 +810,14 @@ func _hall_build() -> void:
 	for sx in [-2.5, 2.5]:
 		_confetti.append(_cannon(r, Vector3(sx, H - 0.35, D - 7.2)))
 	_hall_dress(r)
-	_hall_models(r)
+	# All solid bodies, doors and interaction points exist from the start. Only
+	# the four non-solid models, their lights on the signs and screens can wait.
+	if ResourceLoader.exists(MODELS + "canasta.glb"):
+		canaston_spot = INSIDE + Vector2(CN_AT.x - CN_HALF - 0.55, CN_AT.z)
+	_best = int(G.stats.get("canaston_mejor", 0)) if G != null else 0
+	var args := OS.get_cmdline_user_args()
+	if args.has("--recress-entero") or args.has("--mundo-huella"):
+		_hall_models(false)
 
 ## What the hall wears (the user's pictures, 14 November 2026), none of it in anybody's way: a tray of neon in the
 ## ceiling with its downlights, light along the foot of the walls, a ring with a little alien on the floor, the name in
@@ -910,11 +954,6 @@ func _cabinet(r: Node3D, pos: Vector3, turn: float, k: int, rng: RandomNumberGen
 	c.rotation.y = turn
 	r.add_child(c)
 	var wide := 1.5 if final else 0.82
-	var art: int = [0x2a3fd0, 0xd02a6a, 0x1fa05a, 0x8a2ad0, 0xd08a1a, 0x1a9ad0][k % 6] if not final else 0xc0392b
-	var body := _box(c, 0x141419, Vector3(0, 0.95, 0.0), Vector3(wide, 1.9, 0.72))
-	for side in [-1.0, 1.0]:                     # the art on its sides, and light down its front edges (no more than looks)
-		_box(c, art, Vector3(side * (wide / 2.0 + 0.006), 1.05, -0.02), Vector3(0.012, 1.3, 0.6))
-		_neon(c, Vector3(side * (wide / 2.0 + 0.004), 0.95, 0.36), Vector3(0.018, 1.86, 0.018), [0x3df2ff, 0xff3df0, 0xa64dff, 0x3f86ff][(k + (1 if side > 0 else 0)) % 4] if not final else 0xff4040)
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(wide, 1.9, 0.72)
@@ -922,11 +961,13 @@ func _cabinet(r: Node3D, pos: Vector3, turn: float, k: int, rng: RandomNumberGen
 	cs.transform = c.transform * Transform3D(Basis(), Vector3(0, 0.95, 0.0))
 	_body.add_child(cs)
 	var model: String = "final" if final else ["neon_negra", "estrellas"][(k / 2 + k % 2) % 2]      # (k = 2 x its place along the wall + its wall: the two kinds take turns along each)
-	if ResourceLoader.exists(MODELS + model + ".glb"):
-		for ch in c.get_children():
-			ch.queue_free()                      # (the box machine's body, art and neon: the model has its own)
-		_machine(c, model, rng, k == HIT_VIP, k == LADRILLAZO)
+	if _machine(c, model, rng, k == HIT_VIP, k == LADRILLAZO):
 		return
+	var art: int = [0x2a3fd0, 0xd02a6a, 0x1fa05a, 0x8a2ad0, 0xd08a1a, 0x1a9ad0][k % 6] if not final else 0xc0392b
+	_box(c, 0x141419, Vector3(0, 0.95, 0.0), Vector3(wide, 1.9, 0.72))
+	for side in [-1.0, 1.0]:                     # the art on its sides, and light down its front edges (no more than looks)
+		_box(c, art, Vector3(side * (wide / 2.0 + 0.006), 1.05, -0.02), Vector3(0.012, 1.3, 0.6))
+		_neon(c, Vector3(side * (wide / 2.0 + 0.004), 0.95, 0.36), Vector3(0.018, 1.86, 0.018), [0x3df2ff, 0xff3df0, 0xa64dff, 0x3f86ff][(k + (1 if side > 0 else 0)) % 4] if not final else 0xff4040)
 	_box(c, 0x111114, Vector3(0, 0.98, 0.39), Vector3(wide - 0.06, 0.12, 0.12))          # the panel's lip
 	var panel := _box(c, 0x1a1a1e, Vector3(0, 1.02, 0.48), Vector3(wide - 0.04, 0.06, 0.36))
 	panel.rotation.x = -0.18
@@ -953,10 +994,10 @@ func _cabinet(r: Node3D, pos: Vector3, turn: float, k: int, rng: RandomNumberGen
 ## a bought-in machine in `c` (MACHINES): the model, the fights on its screen, TOKKEN 9 on its marquee. False if the
 ## model is not there (the box machine is built instead)
 func _machine(c: Node3D, name: String, rng: RandomNumberGenerator, boxing_demo := false, ladrillazo := false) -> bool:
-	var path: String = MODELS + name + ".glb"
-	if not ResourceLoader.exists(path):
+	var packed: PackedScene = _cabinet_scenes.get(name)
+	if packed == null:
 		return false
-	var mdl: Node3D = (load(path) as PackedScene).instantiate()
+	var mdl: Node3D = packed.instantiate()
 	c.add_child(mdl)
 	var m: Dictionary = MACHINES[name]
 	var sc: Array = m["screen"]
@@ -980,36 +1021,81 @@ func _machine(c: Node3D, name: String, rng: RandomNumberGenerator, boxing_demo :
 		_lit_words(c, "LADRILLAZO", Vector3(0.0, 2.03, 0.145), 0.12, 0.72, 0xfff0c8, 0x3a1208, 0xff8a3d, false)
 	return true
 
-## the machines that are only to look at (no box stops you at them; none is where a scene's camera or anybody stands):
+## Read these only near the open arcade or when the tournament begins.
+## The hall itself stays in the scene so apartes can hide it as before.
+func prepare_models() -> void:
+	if models_ready or not _inside_asked.is_empty():
+		return
+	for it in HALL_MODELS:
+		_ask(MODELS + String(it[0]) + ".glb", _inside_asked)
+
+func approach(pp: Vector2, inside: bool) -> void:
+	if models_ready:
+		return
+	if inside:
+		ensure_models()
+		return
+	if _inside_asked.is_empty():
+		if not open or pp.distance_squared_to(door_out) > APPROACH * APPROACH:
+			return
+		prepare_models()
+	for path in _inside_asked:
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+	_hall_models(true)
+
+## Direct arrival (teleport, or the end of the street scene): never reveal
+## an incomplete room. Normally the approach already did all of this.
+func ensure_models() -> void:
+	if not models_ready:
+		prepare_models()
+		_hall_models(true)
+
+func _exit_tree() -> void:
+	# A trip may unload Madridejos between a request and its collection.
+	for path in _inside_asked:
+		ResourceLoader.load_threaded_get(path)
+	_inside_asked.clear()
+
+## the machines without collision (none is where a scene's camera or anybody stands):
 ## the basketball by the way in on the right, against that wall; the two-gun machine and the air hockey towards the far
 ## right; the claw machine on the left, past the last of the machines along that wall
-func _hall_models(r: Node3D) -> void:
-	for it in [["canasta", CN_AT, -PI / 2.0], ["pistolas", Vector3(W - 0.81, 0.0, 13.2), -PI / 2.0],
-			["hockey", Vector3(5.6, 0.0, 15.0), 0.0], ["gancho", Vector3(-(W - 0.83), 0.0, 13.0), PI / 2.0]]:
+func _hall_models(late: bool) -> void:
+	var t0 := Time.get_ticks_usec()
+	models_ready = true
+	var thin := late and not OS.get_cmdline_user_args().has("--todo")
+	for it in HALL_MODELS:
 		var path: String = MODELS + String(it[0]) + ".glb"
-		if not ResourceLoader.exists(path):
+		var packed := _take(path, _inside_asked) as PackedScene
+		if packed == null:
+			if it[0] == "canasta":
+				canaston_spot = Vector2.ZERO
 			continue
-		var n: Node3D = (load(path) as PackedScene).instantiate()
+		var n: Node3D = packed.instantiate()
 		n.position = it[1]
 		n.rotation.y = it[2]
-		r.add_child(n)
+		_hall.add_child(n)
 		if it[0] == "canasta":                   # CANASTON (canaston.gd; the user, 14 Dec 2026): its sign along the top, to the hall
-			canaston_spot = INSIDE + Vector2(CN_AT.x - CN_HALF - 0.55, CN_AT.z)      # (at its ramp's end, facing the hoop and the wall)
 			var sg := Node3D.new()
 			sg.position = Vector3(0.0, 3.25, -1.05)          # (over the hoop's end, facing the hall and whoever plays: name and best score clear of the cage's top seen from the ramp)
 			n.add_child(sg)
 			_box(sg, 0x5a1a0c, Vector3(0.0, 0.0, -0.05), Vector3(1.75, 0.42, 0.07)).material_override = _glow(0x5a1a0c, 0.45)
 			_lit_words(sg, "CANAST\u00d3N", Vector3(0.0, 0.05, 0.0), 0.24, 1.6, 0xfff0c8, 0x5a1e08, 0xff8a3d, false)
 			_cn_best = _text(sg, "", Vector3(0.0, -0.15, 0.0), 22, 0xffc070)
-			canaston_best(int(G.stats.get("canaston_mejor", 0)) if G != null else 0)
+			canaston_best(_best)
 		if it[0] == "pistolas":                  # (its two screens)
 			for sx in [-0.36, 0.36]:
 				var m := _screen(n, Vector3(sx, 1.29, 0.03), Vector2(0.62, 0.4), 0.0, 11.0 + sx * 20.0)
 				m.set_shader_parameter("on", 1.0)
 				(n.get_child(n.get_child_count() - 1) as Node3D).rotation.x = 0.0
+		if thin:
+			Parts.thin(n)
+	if OS.get_cmdline_user_args().has("--timing"):
+		print("recress: extra models, %.1f ms on main thread (%s)" % [(Time.get_ticks_usec() - t0) * 0.001, "visit" if late else "boot"])
 
 ## CANASTON's best score on its sign in the hall (canaston.gd sets it at the end of a game that beats it)
 func canaston_best(n: int) -> void:
+	_best = n
 	if _cn_best != null:
 		_cn_best.text = "%s %d" % [Loc.t("cn_best"), n]
 
@@ -1024,7 +1110,7 @@ func _screen(parent: Node3D, pos: Vector3, size: Vector2, turn: float, offset: f
 		_screen_shader = Shader.new()
 		_screen_shader.code = SCREEN_SHADER
 	m.shader = _screen_shader
-	m.set_shader_parameter("fights", load("res://assets/recress/peleas.png"))
+	m.set_shader_parameter("fights", _fights)
 	m.set_shader_parameter("rows", float(FIGHT_MS.size()))
 	m.set_shader_parameter("ms", PackedFloat32Array(FIGHT_MS))
 	m.set_shader_parameter("fight", float(int(offset * 7.0) % FIGHT_MS.size()))

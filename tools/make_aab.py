@@ -117,13 +117,12 @@ if not re.fullmatch(r'\d+\.\d+\.\d+', VERSION):
 m = re.search(r'^config/version="([^"]+)"', PROJECT.read_text(encoding='utf8'), re.M)
 if not m or m.group(1) != VERSION:
     sys.exit('godot/project.godot says %r: run make_apk.py %s first (it writes the version), then this' % (m and m.group(1), VERSION))
-x, y, z = (int(n) for n in VERSION.split('.'))
-CODE = max(1, x * 10000 + y * 100 + z)             # (the same code as the APK: Play only wants it to go up)
+from version_android import version_code
+CODE = version_code(VERSION, PROJECT.with_name('export_presets.cfg'))
 
 import android_copia
 COPY = android_copia.prepare(play=True)
-import caches_envio
-caches_envio.make(COPY, True)
+android_copia.ship(COPY)
 
 ep = COPY / 'export_presets.cfg'                     # (the copy's preset: the version, and no self-test script inside)
 t = ep.read_text(encoding='utf8')

@@ -5,6 +5,33 @@ extends RefCounted
 
 const Chara = preload("res://scripts/chara.gd")
 
+# Only called for fixed wall posters, never a player's thumbnail.
+static func write_fixed(key: String, image: Image, size: Vector2i) -> void:
+	if image == null or image.is_empty() or image.get_size() != size:
+		return
+	var data := image.save_png_to_buffer()
+	var file := FileAccess.open("user://" + key + "_envio.foto", FileAccess.WRITE)
+	if file != null and not data.is_empty():
+		file.store_buffer(data)
+		file.close()
+		print("prebuilt portrait: %s %d bytes" % [key, data.size()])
+
+static func read_fixed(path: String, size: Vector2i) -> Image:
+	if not FileAccess.file_exists(path):
+		return null
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 32 or file.get_length() > 512 * 1024:
+		return null
+	file.big_endian = true
+	file.seek(16)
+	if file.get_32() != size.x or file.get_32() != size.y:
+		return null
+	file.seek(0)
+	var img := Image.new()
+	if img.load_png_from_buffer(file.get_buffer(file.get_length())) != OK or img.get_size() != size:
+		return null
+	return img
+
 ## the photo as a little window onto its own world; `look` is what chara.gd takes; `body`: the whole of them, from the
 ## hat to the shoes, turned a little (the self-test's --portraits --cuerpo, to look over the characters' looks)
 static func viewport(look: Dictionary, px := Vector2i(96, 118), body := false) -> SubViewport:

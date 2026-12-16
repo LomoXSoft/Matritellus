@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the optician "Óptica Corsa" of the Calle del Salvador (optica.gd builds its front). The user, 23
 ## November 2026: "Igual que Tutoq ... aquí el NPC será una Óptica con bata blanca y solo venderá gafas. Y te dirá cosas
 ## sobre graduarte la vista, parece que tienes estrabismo, tengo modelos nuevos y vintage y tal. Se llamará Fátima
@@ -159,6 +159,7 @@ func _lit(c: Color, how: float) -> StandardMaterial3D:
 ## its door on the street, where you come out to and which way you face there
 func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([0xd8d6d0, 0xf4f4f0, 0x3a3a3e, 0xe8e4dc, 0xe8e8e4, 0xd8d0c0, 0x9a9a9e], ["mural", "horario", "optotipo", "novedades", "vintage", "placa"])
 	door_out = at
 	out_spawn = out
 	out_h = heading

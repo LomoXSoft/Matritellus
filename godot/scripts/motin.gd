@@ -733,6 +733,7 @@ func _finish() -> void:
 	G.stats["jamon_best"] = maxi(int(G.stats.get("jamon_best", 0)), score)
 	G.stats["jamon_fights"] = int(G.stats.get("jamon_fights", 0)) + 1
 	G.stats["jamon_wins"] = int(G.stats.get("jamon_wins", 0)) + 1
+	G.diario.publish("riña")
 	G.hud.toast(Loc.t("t_motin_score") % [score, blows, kos], 6.0)
 	G._unlock("jamon")
 	if not agenda:

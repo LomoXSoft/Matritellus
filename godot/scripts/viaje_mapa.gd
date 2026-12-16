@@ -10,8 +10,8 @@ extends CanvasLayer
 ## the road is a stroke of almagre; ahead of it, dashes. Where the load stops, the coach stops.
 ##
 ## It is on the root, over everything, and outlives the two scenes: viaje.gd cambia() puts it up (abre) before the
-## town goes and waits for it to be drawn (pintado); the game that is then built hands it its loading board's bar and
-## line (sigue, game.gd _ready) and it reads them every frame; when that board is freed it fades away over the
+## town goes and waits for it to be drawn (pintado); the game that is then built hands it its loading board's bar
+## (sigue, game.gd _ready) and it reads it every frame; when that board is freed it fades away over the
 ## arrival. If no board ever comes -- the scene did not change -- it goes by itself (WAIT_FRAMES).
 ##
 ## Only its windmill's sails and a little bounce of the coach go by the clock: they say the game is alive in the long
@@ -63,10 +63,11 @@ var _fondo: Control
 var _camino: Control
 var _aspas: Control
 var _coche: Control
-var _faena: Label
-var dice: Array = []                   # what whoever comes with you says on the way (the trip's "dice": careta.gd), in place of the board's chores
-var _born := 0
-const DICE_MS := 4200
+var _caption: Label
+var dice: Array = []                   # a companion's own lines (careta.gd) take priority
+var _line := 0
+var _since := 0
+var _line_ms := 4200
 var _pts := PackedVector2Array()
 var _len := PackedFloat32Array()
 var _k := 1.0
@@ -75,7 +76,6 @@ var _shown := 0.0
 var _drawn := -1.0
 var _target := 0.0
 var _bar
-var _doing
 var _has_bar := false
 var _secs := PackedFloat32Array()
 var _acc := PackedFloat32Array()
@@ -107,7 +107,6 @@ static func abre(tree: SceneTree, town: String, trip: Dictionary):
 		m.paint = Color(((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0)
 	m.name = "ViajeMapa"
 	m.dice = (trip.get("dice", []) as Array).duplicate()
-	m._born = Time.get_ticks_msec()
 	m._nota = {"to": town, "how": h, "pintado": false, "board": false, "far": 0.0, "gone": false, "dice": m.dice.size()}
 	diario.append(m._nota)
 	up = m
@@ -127,12 +126,12 @@ static func espera() -> void:
 	if hay():
 		up._waiting = 0
 
-## the game being built gives its loading board's bar and its line of what is being done, and the names of the load's
+## the game being built gives its loading board's bar and the names of the load's
 ## steps in their order; true if a trip's map is up and takes them (game.gd then hides its noughts and crosses)
-static func sigue(bar, doing, names: Array) -> bool:
+static func sigue(bar, names: Array) -> bool:
 	if not hay() or bar == null or not is_instance_valid(bar):
 		return false
-	up._follow(bar, doing, names)
+	up._follow(bar, names)
 	return true
 
 static func cierra() -> void:
@@ -141,6 +140,21 @@ static func cierra() -> void:
 	up = null
 
 # ---------------- the picture ----------------
+
+## Even a short trip gets a line about how you travel and one about where you're headed.
+func _road_lines() -> Array:
+	var ride: Array = Loc.t("viaje_frases_" + how)
+	var town: Array = Loc.t("viaje_frases_" + ("madridejos" if to == "" else to))
+	var road: Array = Loc.t("viaje_frases_camino")
+	ride.shuffle()
+	town.shuffle()
+	road.shuffle()
+	var lines := []
+	for i in maxi(ride.size(), maxi(town.size(), road.size())):
+		for group in [ride, town, road]:
+			if i < group.size():
+				lines.append(group[i])
+	return lines
 
 func _ready() -> void:
 	layer = LAYER
@@ -169,18 +183,18 @@ func _ready() -> void:
 	_coche.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_coche.draw.connect(_draw_coche)
 	_todo.add_child(_coche)
-	_faena = Label.new()
-	_faena.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_faena.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_faena.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_faena.add_theme_font_override("font", MenuS.paint_font())
-	_faena.add_theme_color_override("font_color", MUTED)
-	var chores: Array = Loc.t("loading_chores")      # (the board's own lines; one already, for the black before there is a board)
-	if not dice.is_empty():
-		_faena.text = String(dice[0])
-	elif not chores.is_empty():
-		_faena.text = String(chores[randi() % chores.size()])
-	_todo.add_child(_faena)
+	_caption = Label.new()
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_caption.add_theme_font_override("font", MenuS.paint_font())
+	_caption.add_theme_color_override("font_color", MUTED)
+	if dice.is_empty():
+		dice = _road_lines()
+		_line_ms = 6500
+	_caption.text = String(dice[0])
+	_since = Time.get_ticks_msec()
+	_todo.add_child(_caption)
 	if OS.get_cmdline_user_args().has("--foto-viaje-mapa"):
 		_shots = [0.0, 0.5, 0.955]
 	_todo.resized.connect(_lay)
@@ -202,9 +216,9 @@ func _lay() -> void:
 	_o = (s - Vector2(DW, DH) * _k) * 0.5
 	_aspas.position = _o + (MILL + Vector2(0, -38) * MILL_K) * _k
 	_aspas.scale = Vector2(_k, _k) * MILL_K
-	_faena.add_theme_font_size_override("font_size", int(round(25.0 * _k)))
-	_faena.position = _o + Vector2(200, 526) * _k
-	_faena.size = Vector2(1000, 44) * _k
+	_caption.add_theme_font_size_override("font_size", int(round(25.0 * _k)))
+	_caption.position = _o + Vector2(200, 526) * _k
+	_caption.size = Vector2(1000, 44) * _k
 	for c in [_fondo, _camino, _aspas, _coche]:
 		c.queue_redraw()
 	_drawn = -1.0
@@ -463,9 +477,8 @@ func _place(t: float) -> void:
 
 # ---------------- how far along ----------------
 
-func _follow(bar, doing, names: Array) -> void:
+func _follow(bar, names: Array) -> void:
 	_bar = bar
-	_doing = doing
 	_has_bar = true
 	_nota["board"] = true
 	var of: Dictionary = SECS.get(MapData.town, {})
@@ -500,8 +513,10 @@ func _process(_dt: float) -> void:
 	var now := Time.get_ticks_msec()
 	var dt: float = clampf((now - _last) / 1000.0, 0.0, 0.25)
 	_last = now
-	if not dice.is_empty() and _faena != null:       # (one thing after another, all the way)
-		_faena.text = String(dice[int(float(now - _born) / DICE_MS) % dice.size()])
+	if now - _since >= _line_ms:
+		_line = (_line + 1) % dice.size()
+		_caption.text = String(dice[_line])
+		_since = now
 	if _out >= 0.0:                                  # going: over the arrival
 		_out += dt / FADE_OUT
 		_todo.modulate.a = clampf(1.0 - _out, 0.0, 1.0)
@@ -528,8 +543,6 @@ func _process(_dt: float) -> void:
 					_tail_at = now
 				tail = 0.8 * (1.0 - exp(-((now - _tail_at) / 1000.0) / 1.5))
 			_target = maxf(_target, BLACK + (1.0 - BLACK - TAIL) * built + TAIL * tail)
-			if dice.is_empty() and is_instance_valid(_doing) and String(_doing.text) != "":
-				_faena.text = String(_doing.text)
 		else:                                        # the board is gone: the town is up
 			_has_bar = false
 			_nota["far"] = _shown

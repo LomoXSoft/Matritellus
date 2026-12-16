@@ -23,7 +23,7 @@ extends Node
 ##   - The coffee: drunk from the bag, on foot you go a quarter faster for 24 hours of the game's (speed()); another one
 ##     starts the 24 hours again (it does not add up). A tab by the map says how long it has left.
 
-const Chara = preload("res://scripts/chara.gd")
+const Till = preload("res://scripts/caja.gd")
 const GOODS := {
 	"tabaco": {"price": 6, "name": "venta_n_tabaco", "tag": "venta_tag_tabaco"},      # (the window: «Tabaco», «3 pitillos · 6 €»)
 	"vino": {"price": 8, "name": "inv_n_vino"},
@@ -217,107 +217,55 @@ func _slot_here(s: Dictionary) -> bool:
 			return true
 	return false
 
-# ---- the window: what they sell as pictures, as in the clothes shops but with no fitting room (hud.show_shop_grid) ----
-var win := {}                    # open: {n, s, at, before, bought}
-var _icons := {}                 # good -> its picture (drawn once)
+# The shop owns the stock and handles payment. The till only displays this visit.
+var win := {}
+var till
 
 func _window(n, s: Dictionary, before: String) -> void:
-	win = {"n": n, "s": s, "at": 0, "before": before if before != "talking" and before != "" else "play", "bought": 0}
+	if not win.is_empty() or s.goods.is_empty():
+		return
+	win = {"n": n, "s": s, "at": 0, "before": before if before != "talking" and before != "" else "play",
+		"bought": 0, "receipt": {}}
 	G.phase = "compra"
+	G.dragging = false
 	G.hud.play_ui.visible = false
 	G.hud.set_prompt("")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Sfx.beep(392.0, 0.06, 2, -16.0)
+	till = Till.new()
+	G.hud.root.add_child(till)
+	till.pick.connect(input)
+	var clerk: String = Loc.t("till_clerk") if s.id == "chinos" else n.shown_name()
+	till.configure(s.id,clerk,s.goods,GOODS)
 	_draw_window()
-	for g in s["goods"]:
-		if not _icons.has(g):
-			_draw_icon(String(g))
 
-func _draw_window() -> void:
-	var goods: Array = win["s"]["goods"]
-	var cells: Array = []
-	for g in goods:
-		var tag: String = Loc.t("arm_price") % int(GOODS[g]["price"])
-		if GOODS[g].has("tag"):
-			tag = Loc.t(String(GOODS[g]["tag"])) % int(GOODS[g]["price"])
-		cells.append({"name": Loc.t(String(GOODS[g]["name"])), "tag": tag, "icon": _icons.get(g)})
-	var sel: String = String(goods[int(win["at"])])
-	G.hud.show_shop_grid(win["n"].shown_name(), cells, int(win["at"]), Loc.t("arm_buy") % int(GOODS[sel]["price"]), Loc.t("arm_leave"))
+func _draw_window(direction := 0, paid := false) -> void:
+	var id: String = win.s.goods[win.at]
+	var count: int = G.fumar.charges() if id == "tabaco" else int(G.stats.get("inv",{}).get(id,0))
+	till.display(win.at,G.money,count,win.receipt,direction,paid)
 
-## a good's picture: its pickup's model on white, in a little world of its own, kept once drawn
-func _draw_icon(g: String) -> void:
-	var vp := SubViewport.new()
-	vp.own_world_3d = true
-	vp.size = Vector2i(224, 224)
-	vp.msaa_3d = Viewport.MSAA_4X
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.9, 0.9, 0.88)      # (a little grey: the paper cup and the pack are white)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color.WHITE
-	env.ambient_light_energy = 0.7
-	var we := WorldEnvironment.new()
-	we.environment = env
-	vp.add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-35.0, 25.0, 0.0)
-	sun.light_energy = 0.9
-	vp.add_child(sun)
-	var m: Node3D = G.pickups._build_mesh(g)
-	m.rotation = Vector3(0.0, -0.5, 0.0)          # (upright: the pickup's tilt is for turning in the street)
-	vp.add_child(m)
-	var cam := Camera3D.new()
-	cam.fov = 30.0
-	vp.add_child(cam)
-	add_child(vp)
-	await get_tree().process_frame
-	var box := AABB()                            # framed to fit, whatever its size
-	var first := true
-	for v in m.find_children("*", "VisualInstance3D", true, false):
-		var b: AABB = (v as VisualInstance3D).global_transform * (v as VisualInstance3D).get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	var mid: Vector3 = box.get_center()
-	var r: float = maxf(0.05, box.size.length() * 0.5)
-	var back: float = r / tan(deg_to_rad(cam.fov * 0.5)) * 1.1
-	cam.look_at_from_position(mid + Vector3(0.0, 0.35, 1.0).normalized() * back, mid)
-	cam.current = true
-	for k in range(3):
-		await get_tree().process_frame
-	_icons[g] = ImageTexture.create_from_image(vp.get_texture().get_image())
-	vp.queue_free()
-	if not win.is_empty():
-		var i: int = (win["s"]["goods"] as Array).find(g)
-		if i >= 0:
-			G.hud.shop_grid_icon(i, _icons[g])
-
-## the window's keys (game.gd sends them in phase "compra"): arrows and picks move, accept buys, back leaves
 func input(what: String) -> void:
 	if win.is_empty():
 		return
-	var goods: Array = win["s"]["goods"]
-	var at: int = int(win["at"])
-	var cols: int = G.hud.SHOP_COLS
+	var goods: Array = win.s.goods
+	var at: int = win.at
+	var direction := 0
 	match what:
-		"left":
-			at = (at + goods.size() - 1) % goods.size()
-		"right":
-			at = (at + 1) % goods.size()
-		"up":
-			if at - cols >= 0:
-				at -= cols
-		"down":
-			if at + cols < goods.size():
-				at += cols
+		"left", "right":
+			direction = -1 if what == "left" else 1
+			at = posmod(at + direction,goods.size())
 		"accept":
-			var g: String = String(goods[at])
-			if give(g):
-				win["bought"] = int(win["bought"]) + 1
-			else:
-				var n = win["n"]
-				if n != null and is_instance_valid(n):
-					n.bark(String((Loc.t("venta_pobre") as Array).pick_random()), 3.0)
+			var id: String = goods[at]
+			var paid := give(id)
+			if paid:
+				win.bought += 1
+				var receipt: Dictionary = win.receipt
+				var units := int(receipt.get(id,0)) + 1
+				receipt.erase(id)
+				receipt[id] = units
+			elif is_instance_valid(win.n):
+				win.n.bark(String((Loc.t("venta_pobre") as Array).pick_random()),3.0)
+			_draw_window(0,paid)
 			return
 		"back":
 			close()
@@ -325,19 +273,20 @@ func input(what: String) -> void:
 		_:
 			if not what.begins_with("pick_"):
 				return
-			at = clampi(int(what.substr(5)), 0, goods.size() - 1)
-	if at == int(win["at"]):
-		return
-	win["at"] = at
-	Sfx.beep(520.0, 0.04, 1, -18.0)
-	_draw_window()
+			at = clampi(int(what.substr(5)),0,goods.size()-1)
+	if at != win.at:
+		win.at = at
+		Sfx.beep(520.0, 0.04, 1, -18.0)
+		_draw_window(direction)
 
 func close() -> void:
 	if win.is_empty():
 		return
 	var w := win
 	win = {}
-	G.hud.hide_creator()
+	till.hide()
+	till.queue_free()
+	till = null
 	G.phase = String(w["before"])
 	G.hud.play_ui.visible = true
 	if not Touch.on:

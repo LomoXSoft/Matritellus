@@ -733,6 +733,7 @@ func _finish() -> void:
 		"tu":
 			big = Loc.t("pch_fin_tu")
 			G.stats["perchos_ganadas"] = int(G.stats.get("perchos_ganadas", 0)) + 1
+			G.diario.publish("perchos")
 			if bet > 0:
 				G.money += bet
 				G.hud.toast(Loc.t("t_pch_ganas") % bet, 3.5)

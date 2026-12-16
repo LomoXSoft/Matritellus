@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the drugstore "Garra" of the pedestrian Calle Real (real_garra.gd builds its front). The user, 30
 ## November 2026: "Que se pueda entrar. Tiene foto 360 del interior". A set built far out in the fields, like the
 ## other shops', walked into by the green arrow before its mouth (entradas.gd).
@@ -135,6 +135,7 @@ func _lit(c: Color, how: float) -> StandardMaterial3D:
 ## its door on the street, where you come out to and which way you face there
 func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([0xe9e3d3])
 	door_out = at
 	out_spawn = out
 	out_h = heading

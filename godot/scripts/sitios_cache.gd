@@ -6,37 +6,77 @@ extends RefCounted
 ## - its materials by the key the place gives them, made again on reading by the place's own _material() (so they are
 ##   shared as always; the merged colours' ones by their finish, obra.gd's _fin_mats);
 ## - what it set its own vars to (its own nodes by where they hang under it);
-## - what it added at the end of the world's lists: lamps, props, seats; and how many solids it gave the physics.
+## - additions to the world's lists, including outlines and the order of floors in MapData.decks.
 ## The next boot with the same key reads it instead of building it: a real place of the same script, its vars, its nodes
-## and its solids, into the world in the same order, its lists put back, the map's trees in it felled again by its own
-## _clear_map_trees(). A place that touched anything else of the world, MapData or the seats while it was built is not
-## kept (it says what); a file that cannot be read or is of another key is built over.
-## Only the Paseo del Cristo for now (PLACES). Nothing changes without the flag: world.gd does not even load this.
+## and its solids, checked before anything is attached. Only deterministic places without
+## live children, active interiors, flowers or untracked external state are eligible.
+## The plaza registers its clock and terrace at publication. Its playground starts at boot end.
+## --sitios-huella prints the same digest with or without cache and audits large arrays on writes.
+## --preparar --cache-envio --sitios-cache always rebuilds into user://sitios_envio.
+## An export (or --envio-prueba) can then read those files straight from res://envio/sitios.
 
 const DIR := "user://sitios"
-const VERSION := 1
-const PLACES := {"_build_paseo": "paseo"}      # the world's step -> the world's var that holds its place
-const LISTS := ["lamp_spots", "extra_props"]    # the world's lists a place may add to, at their end
-const ALLOWED := ["world.lamp_spots", "world.extra_props", "world.tree_info", "asientos.list", "obra.n_solids", "obra._fin_mats", "obra._fin", "world children"]
+const SHIPPING := "user://sitios_envio"
+const SHIPPED := "res://envio/sitios"
+const VERSION := 3
+const MAX_BYTES := 32 * 1024 * 1024
+## Step -> world field and script basename. Keep this explicit: the file never picks a script.
+const PLACES := {
+	"_build_plaza": "plaza",
+	"_build_calasanz": "calasanz", "_build_caridad": "caridad", "_build_santaana": "santaana",
+	"_build_colegio": "colegio", "_build_cuartel": "cuartel", "_build_toledano": "toledano",
+	"_build_cultura": "cultura", "_build_cristoprado": "cristoprado", "_build_residencia": "residencia",
+	"_build_paseo": "paseo", "_build_beige": "beige", "_build_real_cruce": "real_cruce",
+	"_build_real_palma": "real_palma", "_build_salv1": "salv_esquina", "_build_salv13": "salv_trece",
+	"_build_salv15": "salv_quince", "_build_salv17": "salv_diecisiete", "_build_salv19": "salv_diecinueve",
+	"_build_salv21": "salv_veintiuno", "_build_salv_vieja": "salv_vieja",
+	"_build_rotonda": "rotonda", "_build_ies": "ies", "_build_salvador2": "salvador2",
+	"_build_sebastian": "sebastian", "_build_cristobal": "cristobal", "_build_matias": "matias",
+	"_build_ctol20": "ctol20", "_build_stana2": "stana2", "_build_mirador": "mirador",
+	"_build_real_gris": "real_gris", "_build_real_porton": "real_porton", "_build_real_ocre": "real_ocre",
+	"_build_real_blanca": "real_blanca", "_build_real_casona": "real_casona",
+	"_build_real_corral": "real_corral", "_build_real_marcos": "real_marcos",
+	"_build_tinfsolar": "tinf_solar", "_build_vinx2": "vin_x2", "_build_real_valla": "real_valla",
+	"_build_real_palo": "real_palo",
+}
+const FLAGS := {
+	"ies": ["res://assets/ies/bandera_region.png", "res://assets/ies/bandera_espana.png", "res://assets/ies/bandera_europa.png"],
+	"rotonda": ["res://assets/rotonda/bandera.png"],
+}
+const PLAY_PIECES := ["torre", "columpios", "balancin", "tiovivo", "muelle_a", "muelle_b", "arco"]
+const PLAZA_MESHES := ["box", "cyl", "ball", "cone"]
+const LISTS := ["lamp_spots", "extra_props", "sin_muebles"]
+const ALLOWED := ["world.lamp_spots", "world.extra_props", "world.sin_muebles", "MapData.outlines", "MapData.decks",
+	"MapData.sin_paso", "asientos.list", "obra.n_solids", "obra._fin_mats", "obra._fin", "world children"]
 const SKIP_VARS := ["W", "_mats", "body", "_tools"]
 ## what a place's build may fill that is only derived from the map, the first time someone asks for it: if it was empty
 ## before the place and full after, the reading fills it at the same point too (otherwise whoever asked next would fill
 ## it later, from more of the town: MapData.room_at's walls are the outlines there are when it is first asked)
-const LAZY := ["MapData._wall_grid"]
-const KEY_SCRIPTS := ["paseo", "obra", "parts", "texturas", "chara", "cristoprado", "world", "map_data", "asientos", "lotes", "sitios_cache"]
+const LAZY := ["MapData._wall_grid", "MapData._seg_index", "MapData._seg_lo", "MapData._seg_hi"]
+const KEY_SCRIPTS := ["obra", "parts", "texturas", "chara", "tela", "real_entrada", "esquina", "world", "map_data", "asientos", "lotes", "sitios_cache"]
 const Obra = preload("res://scripts/obra.gd")
 const Asientos = preload("res://scripts/asientos.gd")
 const Lotes = preload("res://scripts/lotes.gd")
 const Parts = preload("res://scripts/parts.gd")
+const Envio = preload("res://scripts/envio.gd")
 
 static var state := {}                  # step -> what happened to it this boot ("read in 20 ms", "built and kept", "built: ...")
 static var _key_s := ""
+static var _key_context := []
 static var _said := false
+static var _audit: bool = OS.get_cmdline_user_args().has("--sitios-huella")
+static var _baking: bool = OS.get_cmdline_user_args().has("--preparar") and OS.get_cmdline_user_args().has("--cache-envio")
+static var _ship_key := "?"
+static var _dir := DIR
 
-static func wrap(w: Node3D, l: Array) -> Array:
-	if not _said:                       # (the game asks the world for its steps once for each step)
+static func wrap(w: Node3D, l: Array, enabled: bool, audit: bool) -> Array:
+	if MapData.town != "":
+		return l
+	if enabled and not _said:           # (the game asks the world for its steps once for each step)
 		_said = true
-		DirAccess.make_dir_recursive_absolute(DIR)
+		if Envio.trying:
+			_dir = "user://envio_prueba_sitios"
+		DirAccess.make_dir_recursive_absolute(SHIPPING if _baking else _dir)
 	var out := []
 	for st in l:
 		var f: Callable = st[1]
@@ -47,18 +87,96 @@ static func wrap(w: Node3D, l: Array) -> Array:
 		out.append([st[0], func():
 			if Obra.no_write:
 				return await f.call()
-			var path := "%s/%s.bin" % [DIR, m]
-			if _read(w, m, path):
-				return null
-			return await _build_keep(w, m, path, f)])
+			var path := "%s/%s.bin" % [_dir, m]
+			var result = null
+			if not enabled:
+				result = await f.call()
+			elif _baking:
+				if ship_key() == "":
+					_say(m, "missing shipping key, building without saving")
+					result = await f.call()
+				else:
+					result = await _build_keep(w, m, "%s/%s.cache" % [SHIPPING, m], f)
+			elif ship_key() != "" and _read(w, m, "%s/%s.cache" % [SHIPPED, m], true):
+				print("sitios-envio: %s read" % m)
+			elif not _read(w, m, path):
+				result = await _build_keep(w, m, path, f)
+			if audit:
+				_audit_place(w, m)
+			return result])
 	return out
+
+## Only on request: a digest also covering state that a mesh fingerprint cannot see.
+static func _audit_place(w: Node, m: String) -> void:
+	var place = w.get(PLACES[m])
+	if place == null:
+		print("sitios-huella: %s absent" % m)
+		return
+	var vars := {}
+	for p in place.get_property_list():
+		var nm: String = p["name"]
+		if not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) or nm in SKIP_VARS:
+			continue
+		var v = place.get(nm)
+		if m == "_build_ies" and nm == "_flags":
+			v = v.map(func(flag): return _index_path(place, flag))
+		elif m == "_build_plaza" and nm == "_toys":
+			v = _toy_positions(place)
+		vars[nm] = _index_path(place, v) if v is Node and place.is_ancestor_of(v) else v
+	var tops := [place]
+	if place.body != null:
+		tops.append(place.body)
+	var lists := [Asientos.list, MapData.decks, MapData.outlines, MapData._wall_grid, MapData.sin_paso]
+	if m == "_build_plaza":
+		lists.append([w.extra_terrazas, _clock_indices(place, w)])
+	for nm in LISTS:
+		lists.append(w.get(nm))
+	var surfaces := []
+	for top in tops:
+		_audit_surfaces(top, surfaces)
+	print("sitios-huella: %s vars %d nodes %d lists %d solids %d surfaces %d" % [m, hash(var_to_bytes(vars)),
+		hash(var_to_bytes(_fingerprint(tops))), hash(var_to_bytes(lists)), Obra.n_solids, hash(var_to_bytes(surfaces))])
+
+## --mundo-huella-donde checks the arrays themselves. Also compare primitive
+## meshes and material settings without hashing process-specific object IDs.
+static func _audit_surfaces(n: Node, out: Array) -> void:
+	if n is MeshInstance3D and n.mesh != null:
+		out.append([n.visibility_range_end, n.visibility_range_end_margin, n.cast_shadow])
+		if n.mesh is PrimitiveMesh:
+			out.append(_settings(n.mesh))
+		for i in n.mesh.get_surface_count():
+			var mat: Material = n.get_active_material(i)
+			out.append(_settings(mat) if mat != null else null)
+	for c in n.get_children():
+		_audit_surfaces(c, out)
+
+static func _settings(res: Resource) -> Dictionary:
+	var props := {"class": res.get_class()}
+	if res is ShaderMaterial:
+		props["source"] = res.shader.code
+		var tex = res.get_shader_parameter("tex")
+		if tex is Texture2D:
+			props["texture"] = tex.resource_path
+		for key in ["centre", "r0", "band", "last", "fade", "crest"]:
+			var value = res.get_shader_parameter(key)
+			if value != null:
+				props[key] = value.resource_path if value is Texture2D else value
+	for p in res.get_property_list():
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE):
+			continue
+		var nm: String = p["name"]
+		var v = res.get(nm)
+		props[nm] = [v.get_class(), v.resource_path] if v is Resource else v
+	return props
 
 ## what the kept places are made from: the houses' cache's key (the map, the version, the textures chosen...), the
 ## scripts that build them, how far things are drawn, the flags that change how places are built. In the editor every
 ## script by its date (scripts change under our feet there); in a package the compiled ones of KEY_SCRIPTS.
 static func key() -> String:
-	if _key_s != "":
+	var context := [MapData.town, Parts.draw, Parts.detail]
+	if _key_s != "" and context == _key_context:
 		return _key_s
+	_key_context = context
 	var args := OS.get_cmdline_user_args()
 	var parts: Array = [str(VERSION), Lotes.cache_key(), str(Parts.draw), str(Parts.detail), MapData.town]
 	for a in ["--colores-sueltos", "--cajas-viejas", "--todo"]:
@@ -68,23 +186,49 @@ static func key() -> String:
 			if fn.ends_with(".gd"):
 				parts.append("%s:%d" % [fn, FileAccess.get_modified_time("res://scripts/" + fn)])
 	else:
-		for s in KEY_SCRIPTS:
+		for s in KEY_SCRIPTS + PLACES.values():
 			var p := "res://scripts/%s.gd" % s
 			parts.append(FileAccess.get_md5(p) + FileAccess.get_md5(p + "c"))
 	_key_s = "|".join(parts).md5_text()
 	return _key_s
 
+## Editor and export have different script files. Use the same package stamp as
+## the houses but keep the actual renderer until equivalence is proven for places.
+## 'far0' is saved, so the active preset's draw and detail can be reapplied on load.
+static func ship_key() -> String:
+	if _ship_key != "?":
+		return _ship_key
+	_ship_key = ""
+	var args := OS.get_cmdline_user_args()
+	if not _baking and (args.has("--sin-envio") or (OS.has_feature("editor") and not Envio.trying)):
+		return ""
+	var base := Lotes.ship_key()
+	if base == "":
+		return ""
+	var parts := [str(VERSION), base, RenderingServer.get_current_rendering_method()]
+	for a in ["--colores-sueltos", "--cajas-viejas", "--todo", "--sin-medias"]:
+		parts.append(a if args.has(a) else "")
+	_ship_key = "|".join(parts).md5_text()
+	return _ship_key
+
 # ---------------- building it, and keeping it ----------------
 
 static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
-	var kids := {}
-	for c in w.get_children():
-		kids[c.get_instance_id()] = true
+	# These builders only append their place and its body. Avoid indexing all
+	# ten thousand existing world children twice per site.
+	var first := w.get_child_count()
+	var kids: Array = []
+	if _audit:
+		kids = w.get_children()
 	var snap0 := _snapshot(w)
 	var n0 := {}
 	for nm in LISTS:
 		n0[nm] = (w.get(nm) as Array).size()
 	var seats0 := Asientos.list.size()
+	var outlines0 := MapData.outlines.size()
+	var walks0 := MapData.sin_paso.size()
+	var terraces0: Array = w.extra_terrazas.duplicate() if m == "_build_plaza" else []
+	var decks0 := MapData.decks.size()
 	var solids0 := Obra.n_solids
 	var t0 := Time.get_ticks_usec()
 	var r = await f.call()
@@ -94,15 +238,20 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 		_say(m, "built in %d ms: no place came of it" % (dt / 1000))
 		return r
 	var added := []
-	for c in w.get_children():
-		if not kids.has(c.get_instance_id()):
-			added.append(c)
+	for i in range(first, w.get_child_count()):
+		added.append(w.get_child(i))
 	var t1 := Time.get_ticks_usec()
 	var why := PackedStringArray()
+	if _audit and kids != w.get_children().slice(0, first):
+		why.append("existing world children changed")
 	var lazy := []
 	var snap1 := _snapshot(w)
 	for k in snap1:
 		if not snap0.has(k) or snap0[k] != snap1[k]:
+			if m == "_build_plaza" and k in ["world._hands", "world.extra_terrazas", "world._tex_cache", "world._noise"]:
+				continue
+			if k == "world.tree_info" and m == "_build_paseo" and snap0[k][0] == snap1[k][0]:
+				continue
 			if k in LAZY and snap0.has(k) and int(snap0[k][0]) == 0:
 				lazy.append(k)
 			elif not (k in ALLOWED):
@@ -113,16 +262,37 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 			why.append(nm + " changed before its end")
 	if Asientos.list.size() < seats0 or hash(Asientos.list.slice(0, seats0)) != int(snap0["asientos.list"][1]):
 		why.append("the seats changed before their end")
+	if MapData.outlines.size() < outlines0 or hash(MapData.outlines.slice(0, outlines0)) != int(snap0["MapData.outlines"][1]):
+		why.append("an existing outline changed")
+	if MapData.sin_paso.size() < walks0 or hash(MapData.sin_paso.slice(0, walks0)) != int(snap0["MapData.sin_paso"][1]):
+		why.append("an existing pedestrian restriction changed")
+	# Foot checks return the FIRST matching deck. Preserve insertions at either end.
+	var before := false
+	var n_decks := MapData.decks.size() - decks0
+	var deck_hash: int = snap0["MapData.decks"][1]
+	if n_decks < 0:
+		why.append("decks removed")
+	elif hash(MapData.decks.slice(0, decks0)) != deck_hash:
+		if hash(MapData.decks.slice(n_decks)) == deck_hash:
+			before = true
+		else:
+			why.append("an existing deck changed")
+	if (place.get_script() as Script).resource_path != _script_path(m):
+		why.append("unexpected script")
 	if not added.has(place):
 		why.append("the place is not a child of the world")
 	var body = place.get("body")
 	if body != null and not added.has(body):
 		why.append("its body is not a child of the world")
 	var ctx := {"place": place, "miss": {}, "res": [], "res_ids": {}, "keys": {}, "fins": {}, "by_value": {}}
+	if m == "_build_plaza":
+		if snap0["world._hands"][0] != 0 or _clock_indices(place, w).size() != 2:
+			why.append("unexpected clock layout")
+		if w.extra_terrazas.size() != terraces0.size() + 1 or w.extra_terrazas.slice(0, terraces0.size()) != terraces0:
+			why.append("unexpected terrace layout")
+		ctx["shared"] = _plaza_resources(place)
 	var recs := []
-	var tops := []
 	for top in added:
-		tops.append(recs.size())
 		_rec(top, -1, recs, ctx)
 	var vars := {}
 	var refs := {}
@@ -133,6 +303,10 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 		if nm in SKIP_VARS:
 			continue
 		var v = place.get(nm)
+		if m == "_build_ies" and nm == "_flags":
+			v = v.map(func(flag): return _index_path(place, flag))
+		elif m == "_build_plaza" and nm == "_toys":
+			v = _toy_positions(place)
 		if v is Node and (place as Node).is_ancestor_of(v):
 			refs[nm] = _index_path(place, v)
 		elif v is Object or _has_object(v):
@@ -155,20 +329,38 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 	for nm in LISTS:
 		tails[nm] = (w.get(nm) as Array).slice(int(n0[nm]))
 	var data := {"script": (place.get_script() as Script).resource_path, "var": String(PLACES[m]), "recs": recs, "res": ctx["res"],
-		"tops": tops, "place_top": added.find(place), "body_top": added.find(body) if body != null else -1, "vars": vars, "refs": refs,
+		"place_top": added.find(place), "body_top": added.find(body) if body != null else -1, "vars": vars, "refs": refs,
+		"outlines": MapData.outlines.slice(outlines0), "walks": MapData.sin_paso.slice(walks0), "before": before,
+		"decks": MapData.decks.slice(0, n_decks) if before else MapData.decks.slice(decks0),
 		"tails": tails, "seats": Asientos.list.slice(seats0), "solids": Obra.n_solids - solids0, "felled": int(place.get("felled")) if place.get("felled") != null else -1, "lazy": lazy}
+	if m == "_build_plaza":
+		data["clock"] = _clock_indices(place, w)
+		data["terrace"] = w.extra_terrazas.back()
+	if not _valid_data(data):
+		_say(m, "unsupported data: not kept")
+		return r
 	var raw := var_to_bytes(data)
+	if raw.is_empty() or raw.size() > MAX_BYTES:
+		_say(m, "data outside the pilot's size budget")
+		return r
 	var z := raw.compress(FileAccess.COMPRESSION_ZSTD)
 	var out := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if out == null:
 		_say(m, "built in %d ms, not kept: %s cannot be written" % [dt / 1000, path])
 		return r
-	out.store_var({"v": VERSION, "key": key(), "step": m, "build_us": dt, "rs": raw.size(), "fp": _fingerprint(added)})
+	out.store_var({"v": VERSION, "key": ship_key() if _baking else key(), "step": m, "build_us": dt, "rs": raw.size(), "hash": hash(z), "fp": _fingerprint(added)})
 	out.store_32(z.size())
 	out.store_buffer(z)
+	out.flush()
+	var whole := not z.is_empty() and out.get_error() == OK
 	out.close()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(path + ".tmp"), ProjectSettings.globalize_path(path))
+	var tmp := ProjectSettings.globalize_path(path + ".tmp")
+	if not whole or DirAccess.rename_absolute(tmp, ProjectSettings.globalize_path(path)) != OK:
+		DirAccess.remove_absolute(tmp)
+		_say(m, "could not publish the temporary file")
+		return r
+	if _baking:
+		print("sitios-envio: %s written" % m)
 	var far := 0
 	for rc in recs:
 		if (rc["s"] as Dictionary).has("metadata/far0"):
@@ -189,6 +381,9 @@ static func _snapshot(w: Node) -> Dictionary:
 	out["obra.n_solids"] = [Obra.n_solids, 0]
 	out["obra._fin_mats"] = [Obra._fin_mats.size(), 0]
 	out["world children"] = [w.get_child_count(), 0]
+	var g := w.get_parent()
+	if g != null and g.get("flowers") is Array:
+		out["flowers"] = [g.flowers.size(), 0]
 	return out
 
 static func _snap(o: Object, pre: String, out: Dictionary) -> void:
@@ -198,7 +393,10 @@ static func _snap(o: Object, pre: String, out: Dictionary) -> void:
 		var v = o.get(p["name"])
 		var t := typeof(v)
 		if t == TYPE_ARRAY or t == TYPE_DICTIONARY or t >= TYPE_PACKED_BYTE_ARRAY:
-			out[pre + String(p["name"])] = [v.size(), hash(v)]
+			var k := pre + String(p["name"])
+			# Hashing every vertex of the map twice per place makes the first boot
+			# slower than the uncached build itself. Keep full scans for audits.
+			out[k] = [v.size(), hash(v) if _audit or k in ALLOWED else 0]
 		elif t == TYPE_INT or t == TYPE_FLOAT or t == TYPE_BOOL or t == TYPE_STRING or t == TYPE_VECTOR2 or t == TYPE_VECTOR3 or t == TYPE_VECTOR2I:
 			out[pre + String(p["name"])] = [0, hash(v)]
 
@@ -212,8 +410,74 @@ static func _index_path(root: Node, n: Node) -> Array:
 static func _by_index(root: Node, at: Array) -> Node:
 	var n := root
 	for i in at:
+		if not (i is int) or i < 0 or i >= n.get_child_count():
+			return null
 		n = n.get_child(int(i))
 	return n
+
+## Only the clock pivots and the seven playground meshes carry live links
+## before the game starts. Children are spawned later by plaza._process.
+static func _clock_indices(place: Node, w: Node) -> Array:
+	if w._hands.size() != 1 or w._hands[0].size() != 2:
+		return []
+	var out := []
+	for pivot in w._hands[0]:
+		if not pivot is Node3D or pivot.get_parent() != place:
+			return []
+		out.append(pivot.get_index())
+	return out
+
+static func _toy_positions(place: Node) -> Dictionary:
+	var toys: Dictionary = place._toys.duplicate(true)
+	for id in toys:
+		var n = toys[id]["node"]
+		if not n is MeshInstance3D or n.get_parent() != place or n.get_child_count() != 0:
+			return {}
+		toys[id]["node"] = n.get_index()
+	return toys
+
+## Reuse the same Parts resources and the imported meshes. No embedded
+## copies of the GLB's materials, textures or renderer-specific surface data.
+static func _plaza_resources(place: Node) -> Dictionary:
+	var shared := {}
+	for kind in PLAZA_MESHES:
+		shared[Parts.mesh(kind)] = ["part", kind]
+	for color in Parts._mats:
+		shared[Parts._mats[color]] = ["paint", color]
+	for id in place._toys:
+		var n = place._toys[id]["node"]
+		if n is MeshInstance3D and n.mesh != null:
+			shared[n.mesh] = ["toy", id]
+	return shared
+
+static func _play_meshes(place: Node) -> Dictionary:
+	var out := {}
+	if not ResourceLoader.exists(place.PLAY_SET):
+		return out
+	var scene := load(place.PLAY_SET) as PackedScene
+	if scene == null:
+		return out
+	var kit := scene.instantiate()
+	for id in PLAY_PIECES:
+		var child := kit.get_node_or_null(id) as MeshInstance3D
+		if child != null and child.mesh != null:
+			out[id] = child.mesh
+	kit.free()
+	return out
+
+static func _link_plaza(place: Node, data: Dictionary, meshes: Dictionary, hands: Array) -> bool:
+	for id in PLAY_PIECES:
+		var t: Dictionary = place._toys[id]
+		var node := _by_index(place, [t["node"]]) as MeshInstance3D
+		if node == null or node.mesh != meshes[id]:
+			return false
+		t["node"] = node
+	for at in data["clock"]:
+		var pivot := _by_index(place, [at]) as Node3D
+		if pivot == null or pivot in hands or pivot.get_child_count() != 1 or not pivot.get_child(0) is MeshInstance3D:
+			return false
+		hands.append(pivot)
+	return true
 
 ## signal connections, and nodes with a script of their own (not the place), under a node
 static func _live(node: Node, place: Node, acc: Array) -> void:
@@ -255,6 +519,8 @@ static func _rec(node: Node, parent: int, recs: Array, ctx: Dictionary) -> void:
 		_rec(c, i, recs, ctx)
 
 static func _ref(v: Object, ctx: Dictionary, what: String) -> Array:
+	if ctx.has("shared") and ctx["shared"].has(v):
+		return ctx["shared"][v]
 	if v is Material:
 		return _matref(v as Material, ctx)
 	if v is Resource and (v as Resource).resource_path != "" and not (v as Resource).resource_path.contains("::"):
@@ -328,6 +594,17 @@ static func _matref(m: Material, ctx: Dictionary) -> Array:
 		if is_same(mats[k], m):
 			ctx["keys"][k] = true
 			return ["k", k]
+	if m is ShaderMaterial:
+		# Never store shader source or accept a shader path from a writable cache.
+		var site: String = place.get_script().resource_path.get_file().get_basename()
+		if site == "plaza" and m.shader.code == place.RING_SHADER:
+			return ["rings", m.get_shader_parameter("centre"), m.get_shader_parameter("r0"),
+				m.get_shader_parameter("band"), m.get_shader_parameter("last"), m.get_shader_parameter("fade")]
+		var tex = m.get_shader_parameter("tex")
+		if FLAGS.has(site) and tex is Texture2D and tex.resource_path in FLAGS[site] and m.shader.code == (place.FLAG_SHADER if site == "ies" else place.SHADER):
+			return ["flag", FLAGS[site].find(tex.resource_path)]
+		_miss(ctx, "unknown shader material")
+		return ["x"]
 	for fin in Obra._fin_mats:
 		if is_same(Obra._fin_mats[fin], m):
 			for k in mats:
@@ -358,8 +635,11 @@ static func _miss(ctx: Dictionary, what: String) -> void:
 
 # ---------------- reading it ----------------
 
+static func _script_path(m: String) -> String:
+	return "res://scripts/%s.gd" % PLACES[m]
+
 ## the place out of its file, into the world as it would have been built; false (and nothing touched) if it cannot be
-static func _read(w: Node3D, m: String, path: String) -> bool:
+static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 	if not FileAccess.file_exists(path):
 		state[m] = "built: nothing kept yet"
 		return false
@@ -368,25 +648,41 @@ static func _read(w: Node3D, m: String, path: String) -> bool:
 	if f == null:
 		state[m] = "built: the kept one cannot be opened"
 		return false
-	var head = f.get_var()
-	if not (head is Dictionary) or int(head.get("v", 0)) != VERSION or String(head.get("key", "")) != key():
-		f.close()
-		_say(m, "the kept one is of another version or key: built again")
+	if f.get_length() < 32 or f.get_length() > MAX_BYTES or f.get_32() > 65536:
+		_say(m, "bad file length: built again")
 		return false
-	var z := f.get_buffer(f.get_32())
+	f.seek(0)
+	var head = f.get_var(false)
+	if not (head is Dictionary) or head.get("v") != VERSION or head.get("step") != m or head.get("key") != (ship_key() if shipped else key()):
+		f.close()
+		_say(m, "different step, version or key: built again")
+		return false
+	var zs := f.get_32()
+	if zs < 1 or zs != f.get_length() - f.get_position() or not (head.get("rs") is int and head["rs"] > 0 and head["rs"] <= MAX_BYTES):
+		_say(m, "truncated file or invalid size: built again")
+		return false
+	var z := f.get_buffer(zs)
 	f.close()
+	if z.size() != zs or hash(z) != head.get("hash") or not (head.get("fp") is Dictionary and head.get("build_us") is int):
+		_say(m, "damaged file: built again")
+		return false
 	var raw := z.decompress(int(head["rs"]), FileAccess.COMPRESSION_ZSTD)
 	var data = bytes_to_var(raw) if raw.size() == int(head["rs"]) else null
-	if not (data is Dictionary) or not (data as Dictionary).has("recs"):
+	if not (data is Dictionary) or data.get("script") != _script_path(m) or data.get("var") != PLACES[m] or not _valid_data(data):
 		_say(m, "the kept one could not be read: built again")
 		return false
 	var t_file := Time.get_ticks_usec() - t0
-	var place: Node3D = load(String(data["script"])).new()
+	var place: Node3D = load(_script_path(m)).new()
 	place.set("W", w)
 	var vars: Dictionary = data["vars"]
 	for nm in vars:
 		place.set(nm, vars[nm])
-	var ctx := {"place": place, "mats": {}, "res": []}
+	var ctx := {"place": place, "mats": {}, "res": [], "new_fins": {}, "ok": true}
+	if m == "_build_plaza":
+		ctx["toys"] = _play_meshes(place)
+		if ctx["toys"].size() != PLAY_PIECES.size() or not w._hands.is_empty():
+			place.free()
+			return false
 	for rr in data["res"]:
 		(ctx["res"] as Array).append(_make_res(rr, ctx))
 	var made := []
@@ -411,41 +707,215 @@ static func _read(w: Node3D, m: String, path: String) -> bool:
 		else:
 			(made[int(r["p"])] as Node).add_child(n)
 		made.append(n)
-	if not ok or place_top < 0 or place_top >= tops.size():
-		for n in tops:
-			n.free()
-		if not tops.has(place):
-			place.free()
+	if not ok or not ctx["ok"] or place_top < 0 or place_top >= tops.size():
+		_discard(place, tops)
 		_say(m, "the kept one has a node that cannot be made: built again")
 		return false
 	var refs: Dictionary = data["refs"]
 	for nm in refs:
-		place.set(nm, _by_index(place, refs[nm]))
+		var child := _by_index(place, refs[nm])
+		if child == null:
+			_discard(place, tops)
+			_say(m, "missing child: built again")
+			return false
+		place.set(nm, child)
 	if int(data["body_top"]) >= 0:
 		place.set("body", tops[int(data["body_top"])])
+	var hands := []
+	if m == "_build_plaza" and not _link_plaza(place, data, ctx["toys"], hands):
+		_discard(place, tops)
+		_say(m, "incomplete playground or clock: built again")
+		return false
+	if m == "_build_ies":
+		var flags := []
+		for at in vars["_flags"]:
+			var flag := _by_index(place, at)
+			if not flag is MeshInstance3D or not flag.material_override is ShaderMaterial:
+				_discard(place, tops)
+				return false
+			flags.append(flag)
+		place.set("_flags", flags)
+	if shipped:
+		for top in tops:
+			Parts.retune(top)
+	# Stage the whole graph. No tree, seat, solid or outline has been published yet.
+	var fp := _fingerprint(tops)
+	if fp != head["fp"]:
+		_discard(place, tops)
+		_say(m, "fingerprint mismatch: built again")
+		return false
+	var to_clear := PackedInt32Array()
+	if m == "_build_paseo":
+		to_clear = place.call("trees_to_clear")
+		if to_clear.size() != data["felled"]:
+			_discard(place, tops)
+			_say(m, "different trees: built again")
+			return false
 	var t_make := Time.get_ticks_usec() - t0 - t_file
+	Obra._fin_mats.merge(ctx["new_fins"])
 	for n in tops:                       # (into the world in the order the build put them there)
 		w.add_child(n)
-	w.set(String(data["var"]), place)
+	if shipped and MapData.floor_origin:
+		# Only after all validation and attachment. The local arrays in data
+		# are exactly the ones given to _make_res; keep no references to them.
+		var recs: Array = data["recs"]
+		for i in made.size():
+			var mi := made[i] as MeshInstance3D
+			if mi == null or not mi.mesh is ArrayMesh:
+				continue
+			var ref = recs[i]["o"].get("mesh")
+			if not (ref is Array) or ref.size() != 2 or ref[0] != "r":
+				continue
+			var index := int(ref[1])
+			if ctx["res"][index] != mi.mesh:
+				continue
+			var packed = data["res"][index]["a"]
+			if packed is Array and packed.size() == 1 and packed[0] is Dictionary:
+				MapData.offer_floor(mi, packed[0])
+	w.set(PLACES[m], place)
+	if m == "_build_plaza":
+		w._hands = [hands]
+		w.extra_terrazas.append(data["terrace"])
 	var tails: Dictionary = data["tails"]
-	for nm in tails:
+	for nm in LISTS:
 		(w.get(nm) as Array).append_array(tails[nm])
 	Asientos.list.append_array(data["seats"])
+	for poly in data["walks"]:
+		MapData.keep_walk_clear(poly)
 	Obra.n_solids += int(data["solids"])
+	for pts in data["outlines"]:
+		MapData.outlines.append(pts)
+		if not MapData._wall_grid.is_empty():
+			for i in range(pts.size()):
+				var a: Vector2 = pts[i]
+				var b: Vector2 = pts[(i + 1) % pts.size()]
+				MapData._grid_add(MapData._wall_grid, a.min(b), a.max(b), [a, b])
+	if data["before"]:
+		MapData.decks = data["decks"] + MapData.decks
+	else:
+		MapData.decks.append_array(data["decks"])
 	for k in data.get("lazy", []):
 		if String(k) == "MapData._wall_grid" and MapData._wall_grid.is_empty():
 			MapData.room_at(Vector2.ZERO)
-	var trees := ""
-	if place.has_method("_clear_map_trees"):
-		place.set("felled", 0)
-		place.call("_clear_map_trees")
-		if int(place.get("felled")) != int(data["felled"]):
-			trees = ", felled %d of the map's trees where the build felled %d" % [int(place.get("felled")), int(data["felled"])]
-	var fp := _fingerprint(tops)
-	var same: bool = fp == head["fp"]
-	_say(m, "read in %d ms (file %d, nodes and meshes %d) against built %d ms; the same as kept: %s%s" % [(Time.get_ticks_usec() - t0) / 1000,
-		t_file / 1000, t_make / 1000, int(head["build_us"]) / 1000, "yes" if same else "NO (%s)" % _fp_diff(fp, head["fp"]), trees])
+		elif String(k) == "MapData._seg_index" and MapData._seg_index.is_empty():
+			MapData.nearest_road(Vector2.ZERO)
+	for i in to_clear:
+		w.fell_tree(i)
+	_say(m, "read in %d ms (file %d, nodes and meshes %d) against built %d ms; the same as kept: yes" % [(Time.get_ticks_usec() - t0) / 1000,
+		t_file / 1000, t_make / 1000, int(head["build_us"]) / 1000])
 	return true
+
+static func _discard(place: Node, tops: Array) -> void:
+	if not tops.has(place):
+		place.free()
+	for n in tops:
+		n.free()
+
+const NODE_KINDS := ["Node3D", "StaticBody3D", "CollisionShape3D", "MeshInstance3D", "Label3D", "Sprite3D", "OccluderInstance3D"]
+const RES_KINDS := ["ArrayMesh", "BoxMesh", "SphereMesh", "CylinderMesh", "QuadMesh", "StandardMaterial3D",
+	"BoxShape3D", "CylinderShape3D", "ConvexPolygonShape3D", "ConcavePolygonShape3D", "SphereShape3D", "ArrayOccluder3D"]
+
+## Validate indices and dependencies before ClassDB sees any type from a writable file.
+static func _valid_data(data: Dictionary) -> bool:
+	for k in ["recs", "res", "seats", "decks", "outlines", "walks", "lazy"]:
+		if not (data.get(k) is Array):
+			return false
+	for k in ["vars", "refs", "tails"]:
+		if not (data.get(k) is Dictionary):
+			return false
+	for k in ["place_top", "body_top", "solids", "felled"]:
+		if not (data.get(k) is int):
+			return false
+	if not (data.get("before") is bool) or data["solids"] < 0:
+		return false
+	for nm in LISTS:
+		if not (data["tails"].get(nm) is Array):
+			return false
+	if data.get("var") == "ies":
+		var flags = data["vars"].get("_flags")
+		if not (flags is Array) or flags.size() != FLAGS["ies"].size() or not flags.all(func(at): return at is Array):
+			return false
+	if data.get("var") == "plaza":
+		if not data.get("clock") is Array or data["clock"].size() != 2 or not data["clock"].all(func(i): return i is int):
+			return false
+		var terrace = data.get("terrace")
+		if not terrace is Array or terrace.size() != 3 or not terrace[0] is Vector2 or not terrace[1] is Vector2:
+			return false
+		if not terrace[2] is Dictionary or not terrace[2].get("props") is Array or not terrace[2].get("gente") is Array:
+			return false
+		var toys = data["vars"].get("_toys")
+		if not toys is Dictionary or toys.size() != PLAY_PIECES.size():
+			return false
+		for key in PLAY_PIECES:
+			var t = toys.get(key)
+			if not t is Dictionary or not t.get("node") is int or not t.get("front") is Vector2 or not t.get("at") is Vector2:
+				return false
+	for ring in data["outlines"] + data["walks"]:
+		if not (ring is PackedVector2Array):
+			return false
+	for nm in data["refs"]:
+		if not (data["refs"][nm] is Array) or nm in SKIP_VARS or nm == "script":
+			return false
+	for nm in data["vars"]:
+		if nm in SKIP_VARS or nm == "script":
+			return false
+	var available := 0
+	for rr in data["res"]:
+		if not (rr is Dictionary) or rr.get("c") not in RES_KINDS or not _valid_record(rr, available):
+			return false
+		if not (rr.get("am") is Array) or not rr.has("a"):
+			return false
+		if rr["a"] != null and (not (rr["a"] is Array) or rr["a"].size() != rr["am"].size()):
+			return false
+		for ref in rr["am"]:
+			if ref != null and not _valid_ref(ref, available):
+				return false
+		available += 1
+	var tops := []
+	var i := 0
+	for r in data["recs"]:
+		if not (r is Dictionary) or r.get("c") not in NODE_KINDS or not _valid_record(r, available):
+			return false
+		if not (r.get("n") is String and r.get("p") is int) or r["p"] < -1 or r["p"] >= i:
+			return false
+		if r["p"] == -1:
+			tops.append(r["c"])
+		i += 1
+	var p: int = data["place_top"]
+	var b: int = data["body_top"]
+	return p >= 0 and p < tops.size() and tops[p] == "Node3D" and (b == -1 or (b >= 0 and b < tops.size() and tops[b] == "StaticBody3D"))
+
+static func _valid_record(r: Dictionary, available: int) -> bool:
+	if not (r.get("s") is Dictionary and r.get("o") is Dictionary) or r["s"].has("script") or r["o"].has("script"):
+		return false
+	for ref in r["o"].values():
+		if not _valid_ref(ref, available):
+			return false
+	return true
+
+static func _valid_ref(ref, available: int) -> bool:
+	if not (ref is Array) or ref.size() < 2:
+		return false
+	match ref[0]:
+		"toy":
+			return ref[1] in PLAY_PIECES
+		"part":
+			return ref[1] in PLAZA_MESHES
+		"paint":
+			return ref[1] is int and ref[1] >= 0 and ref[1] <= 0xffffff
+		"rings":
+			return ref.size() == 6 and ref[1] is Vector2 and ref.slice(2).all(func(x): return x is float and is_finite(x))
+		"flag":
+			return ref.size() == 2 and ref[1] is int and ref[1] >= 0 and ref[1] < 3
+		"k":
+			return ref[1] is String or ref[1] is int
+		"f":
+			return ref.size() == 3 and ref[1] is String and (ref[2] is String or ref[2] is int)
+		"r":
+			return ref[1] is int and ref[1] >= 0 and ref[1] < available
+		"p":
+			return ref[1] is String and ref[1].begins_with("res://assets/") and not ref[1].contains("..") and ref[1].get_extension() in ["png", "jpg", "webp"]
+	return false
 
 static func _make_res(rr: Dictionary, ctx: Dictionary) -> Resource:
 	var res: Resource = ClassDB.instantiate(String(rr["c"]))
@@ -465,12 +935,39 @@ static func _make_res(rr: Dictionary, ctx: Dictionary) -> Resource:
 
 static func _obj(ref: Array, ctx: Dictionary):
 	match String(ref[0]):
+		"toy", "part", "paint", "rings":
+			if not ctx.has("toys"):
+				ctx["ok"] = false
+				return null
+			match String(ref[0]):
+				"toy": return ctx["toys"][ref[1]]
+				"part": return Parts.mesh(ref[1])
+				"paint": return Parts.mat(ref[1])
+				"rings": return ctx["place"].ring_material(ref[1], ref[2], ref[3], ref[4], ref[5])
+		"flag":
+			var place = ctx["place"]
+			var site: String = place.get_script().resource_path.get_file().get_basename()
+			if not FLAGS.has(site) or int(ref[1]) >= FLAGS[site].size():
+				ctx["ok"] = false
+				return null
+			var shader := Shader.new()
+			shader.code = place.FLAG_SHADER if site == "ies" else place.SHADER
+			var material := ShaderMaterial.new()
+			material.shader = shader
+			var tex = load(FLAGS[site][ref[1]])
+			if tex == null:
+				ctx["ok"] = false
+			material.set_shader_parameter("tex", tex)
+			return material
 		"k", "f":
 			return _mat(ref, ctx)
 		"r":
 			return (ctx["res"] as Array)[int(ref[1])]
 		"p":
-			return load(String(ref[1]))
+			var resource = load(String(ref[1]))
+			if resource == null:
+				ctx["ok"] = false
+			return resource
 	return null
 
 ## a material from its key, made by the place's own _material() as its build would (its _mats fill as they would), or a
@@ -485,12 +982,14 @@ static func _mat(ref: Array, ctx: Dictionary) -> Material:
 		out = place._material(ref[1])
 	elif Obra._fin_mats.has(ref[1]):
 		out = Obra._fin_mats[ref[1]]
+	elif ctx["new_fins"].has(ref[1]):
+		out = ctx["new_fins"][ref[1]]
 	else:
 		var mm := (place._material(ref[2]) as StandardMaterial3D).duplicate() as StandardMaterial3D
 		mm.albedo_color = Color.WHITE
 		mm.vertex_color_use_as_albedo = true
 		mm.vertex_color_is_srgb = true
-		Obra._fin_mats[ref[1]] = mm
+		ctx["new_fins"][ref[1]] = mm
 		out = mm
 	ctx["mats"][id] = out
 	return out
@@ -500,14 +999,16 @@ static func _mat(ref: Array, ctx: Dictionary) -> Material:
 ## how many nodes of each kind, corners, solid shapes, meshes drawn with a material, multimeshes' instances, metas, and
 ## where the meshes stand on the whole (to 10 cm)
 static func _fingerprint(tops: Array) -> Dictionary:
-	var acc := {"kinds": {}, "corners": 0, "shapes": 0, "mid": Vector3.ZERO, "meshes": 0, "with material": 0, "instances": 0, "far": 0, "simple": 0}
+	var acc := {"kinds": {}, "corners": 0, "shapes": 0, "geometry": 0, "mid": Vector3.ZERO, "meshes": 0, "with material": 0, "instances": 0, "far": 0, "simple": 0, "layout": 0}
 	for n in tops:
-		_fp_walk(n, acc)
+		_fp_walk(n, acc, Transform3D.IDENTITY)
 	acc["mid"] = (acc["mid"] as Vector3).snapped(Vector3(0.1, 0.1, 0.1))
 	return acc
 
-static func _fp_walk(n: Node, acc: Dictionary) -> void:
+static func _fp_walk(n: Node, acc: Dictionary, parent: Transform3D) -> void:
 	var k := n.get_class()
+	var xf := parent * (n as Node3D).transform if n is Node3D else parent
+	acc["layout"] = hash([acc["layout"], k, xf, n.get_meta("far0", 0.0)])
 	acc["kinds"][k] = int(acc["kinds"].get(k, 0)) + 1
 	if n.has_meta("far0"):
 		acc["far"] += 1
@@ -518,22 +1019,14 @@ static func _fp_walk(n: Node, acc: Dictionary) -> void:
 				acc["corners"] += (mi.mesh as ArrayMesh).surface_get_array_len(i)
 		else:
 			acc["simple"] += 1
-		acc["mid"] += mi.global_transform * mi.mesh.get_aabb().get_center()
+		acc["mid"] += xf * mi.mesh.get_aabb().get_center()
 		acc["meshes"] += 1
 	if n is CollisionShape3D and (n as CollisionShape3D).shape != null:
 		acc["shapes"] += 1
+		acc["geometry"] = hash([acc["geometry"], n.disabled, _settings(n.shape)])
 	if n is GeometryInstance3D and ((n as GeometryInstance3D).material_override != null or (n is MeshInstance3D and (n as MeshInstance3D).mesh != null and (n as MeshInstance3D).mesh.get_surface_count() > 0 and (n as MeshInstance3D).get_active_material(0) != null)):
 		acc["with material"] += 1
 	if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null:
 		acc["instances"] += (n as MultiMeshInstance3D).multimesh.instance_count
 	for c in n.get_children():
-		_fp_walk(c, acc)
-
-static func _fp_diff(a: Dictionary, b: Dictionary) -> String:
-	var out := PackedStringArray()
-	for k in ["corners", "shapes", "meshes", "mid", "with material", "instances", "far", "simple"]:
-		if a.get(k) != b.get(k):
-			out.append("%s %s / %s" % [k, str(a.get(k)), str(b.get(k))])
-	if a["kinds"] != b["kinds"]:
-		out.append("kinds %s / %s" % [str(a["kinds"]), str(b["kinds"])])
-	return "; ".join(out)
+		_fp_walk(c, acc, xf)

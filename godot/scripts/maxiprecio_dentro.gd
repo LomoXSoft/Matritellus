@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the clothes and home-textile shop "MaxiPrecio" of the Calle de los Arcos (maxiprecio.gd builds its
 ## front). The user, 23 November 2026: "Necesitará tener un interior (hay fotos en maps)". A set built far out in the
 ## fields, like the roast chicken shop's (asador_dentro.gd), walked into by the green arrow before its steps (entradas.gd).
@@ -124,6 +124,7 @@ func _lit(c: Color, how: float) -> StandardMaterial3D:
 ## its door on the street, where you come out to and which way you face there
 func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([0xc8a878], ["rayas", "mural", "horario"])
 	door_out = at
 	out_spawn = out
 	out_h = heading

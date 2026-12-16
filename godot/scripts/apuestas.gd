@@ -373,6 +373,7 @@ func _settle_stats(bet: Dictionary) -> int:
 	G.money += pay
 	if pay > 0:
 		d["won"] = int(d.get("won", 0)) + 1
+		G.diario.publish("apuestas")
 	d["net"] = int(d.get("net", 0)) + pay - int(bet["amount"])
 	d["best"] = maxi(int(d.get("best", 0)), pay - int(bet["amount"]))
 	_new_rival(String(bet.get("rival", "")))

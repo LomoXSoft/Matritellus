@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the shoe shop "Pisacastaña" of the corner of the Calle de los Arcos and the Calle Argentina
 ## (pisacastana.gd builds its fronts). The user, 23 November 2026: "Ahora la zapatería. Usaremos Pisamorena (que
 ## llamaremos Pisacastaña). Mismo tratamiento que las otras dos tiendas pero solo con zapatos". A set built far out in
@@ -137,6 +137,7 @@ func _lit(c: Color, how: float) -> StandardMaterial3D:
 ## its door on the street, where you come out to and which way you face there
 func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([], ["mural", "horario"])
 	door_out = at
 	out_spawn = out
 	out_h = heading

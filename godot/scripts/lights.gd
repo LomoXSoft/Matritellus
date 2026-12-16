@@ -40,6 +40,11 @@ var _goal := PackedInt32Array()      # the lantern it is on its way to (-1: none
 var _k := PackedFloat32Array()       # how far up it is (0 dark .. 1 full)
 var _edge := PackedFloat32Array()    # its share by distance: 1 near you, 0 at the edge of what the pool covers
 var _base := 0.0                     # a light's energy at full (set_night)
+var _last_on := -1.0                 # actual brightness last sent to the renderer
+var _last_hot := false
+var _active := POOL                  # slots in use since the last share-out
+var _settled := false                # no moves or fades pending at _fade_at
+var _fade_at := Vector2.ZERO
 var _reach := 30.0                   # how far off the furthest lantern the pool covers is (smoothed towards _reach_goal)
 var _reach_goal := 30.0
 var _picked := Vector2(INF, INF)     # where the last share-out was made
@@ -240,6 +245,7 @@ func _build_glow() -> void:
 		_glow.visible = false
 		add_child(_glow)
 		_far_seen = Vector2(-1, -1)
+		_last_on = -1.0
 		set_night(night)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -262,14 +268,16 @@ func standing(i: int) -> bool:
 	var e = _lamp_of.get(i)
 	if e == null:
 		return true
-	var b = e[0]
+	return _standing(e[0])
+
+static func _standing(b) -> bool:
 	return is_instance_valid(b) and b.visible and (not (b is RigidBody3D) or b.freeze)
 
 ## the glass of a lamp knocked down goes dark; put back, it is lit as before
 func _watch_broken() -> void:
 	for i in _lamp_of:
 		var e: Array = _lamp_of[i]
-		var up := standing(i)
+		var up := _standing(e[0])
 		if up == bool(e[2]):
 			continue
 		e[2] = up
@@ -299,17 +307,33 @@ func add_shop(p: Vector3, colour := WARM, reach := 13.0, energy := 2.2) -> void:
 	l.distance_fade_length = 30.0
 	add_child(l)
 	_shop.append([l, energy])
+	_last_on = -1.0
 
 ## how far the night has fallen (0..1): the lanterns come on with it
 func set_night(n: float) -> void:
 	night = n
 	var on := smoothstep(0.12, 0.55, n)
 	var hot := level >= 2
-	_glass.emission = WARM2 if hot else WARM
+	# The sky clock keeps ticking at noon and at night. Avoid resending the
+	# same material and light properties. New shops and glow reset _last_on.
+	if on == _last_on and hot == _last_hot:
+		return
+	var retint := hot != _last_hot or _last_on < 0.0
+	_last_on = on
+	_last_hot = hot
+	var plaza := Parts.mat(0xfff1c4)
+	if retint:
+		var tint := WARM2 if hot else WARM
+		_glass.emission = tint
+		plaza.emission = tint
+		for l in _pool:
+			(l as OmniLight3D).light_color = tint
+			(l as OmniLight3D).omni_range = 18.5 if hot else 17.0
+		if _glow_mat != null:
+			_glow_mat.set_shader_parameter("tint", tint)
 	_glass.emission_energy_multiplier = on * (4.6 if hot else 3.2)
-	Parts.mat(0xfff1c4).emission_enabled = on > 0.0              # the glass of the plaza's lamp posts
-	Parts.mat(0xfff1c4).emission = WARM2 if hot else WARM
-	Parts.mat(0xfff1c4).emission_energy_multiplier = on * (4.2 if hot else 3.0)
+	plaza.emission_enabled = on > 0.0
+	plaza.emission_energy_multiplier = on * (4.2 if hot else 3.0)
 	for s in _shop:
 		(s[0] as OmniLight3D).visible = on > 0.01
 		(s[0] as OmniLight3D).light_energy = float(s[1]) * on * (1.3 if hot else 1.0)
@@ -317,13 +341,9 @@ func set_night(n: float) -> void:
 	_base = (4.0 if hot else 3.0) * (on if on > 0.01 else 0.0)
 	if was <= 0.0 and _base > 0.0:
 		_snap = true                 # (they come on: straight on the lanterns nearest to you, nothing to fade over)
-	for l in _pool:
-		(l as OmniLight3D).light_color = WARM2 if hot else WARM
-		(l as OmniLight3D).omni_range = 18.5 if hot else 17.0
 	_apply()
 	if _glow_mat != null:
 		_glow.visible = on > 0.01
-		_glow_mat.set_shader_parameter("tint", WARM2 if hot else WARM)
 		_glow_mat.set_shader_parameter("power", on * (1.5 if hot else 1.2))
 
 ## every frame at night: each real light up or down (on its way to another lantern it goes dark first), dimmed by how
@@ -356,6 +376,8 @@ func _put(j: int, s: int) -> void:
 
 ## out at once (its lantern knocked down, or not wanted any more): dark, far under the ground
 func _release(j: int) -> void:
+	if _spot[j] < 0 and _goal[j] < 0:
+		return
 	var l: OmniLight3D = _pool[j]
 	_spot[j] = -1
 	_goal[j] = -1
@@ -368,7 +390,7 @@ func _release(j: int) -> void:
 
 ## each light at its energy: full times how far up it is (eased) times its share by distance
 func _apply() -> void:
-	for j in range(_pool.size()):
+	for j in range(_active):
 		var l: OmniLight3D = _pool[j]
 		var kk: float = _k[j]
 		var e: float = _base * kk * kk * (3.0 - 2.0 * kk) * _edge[j]
@@ -379,15 +401,21 @@ func _apply() -> void:
 			l.light_energy = e
 
 func _fade(dt: float, around: Vector2) -> void:
+	if _settled and around == _fade_at:
+		return
 	_reach = lerpf(_reach, _reach_goal, 1.0 - exp(-2.0 * dt))
+	_settled = _reach == _reach_goal
+	_fade_at = around
 	var r0 := _reach * 0.65
-	for j in range(_pool.size()):
+	for j in range(_active):
 		if _goal[j] >= 0:
+			_settled = false
 			_k[j] = move_toward(_k[j], 0.0, dt / FADE_OUT)
 			if _k[j] <= 0.0:                     # dark now: over to its new lantern
 				_put(j, _goal[j])
 				_goal[j] = -1
-		elif _spot[j] >= 0:
+		elif _spot[j] >= 0 and _k[j] < 1.0:
+			_settled = false
 			_k[j] = move_toward(_k[j], 1.0, dt / FADE_IN)
 		if _spot[j] >= 0:
 			var p: Vector3 = spots[_spot[j]]
@@ -401,7 +429,9 @@ func _fade(dt: float, around: Vector2) -> void:
 ## than that one (STEAL), so that two lanterns at about the same distance do not swap it back and forth
 func _choose(around: Vector2) -> void:
 	var cap := _cap()
-	var near: Array = []
+	_active = cap
+	_settled = false
+	var candidates: Array[Vector2] = []          # (distance squared, spot index)
 	var cx := int(floor(around.x / CELL))
 	var cz := int(floor(around.y / CELL))
 	for ax in range(-2, 3):
@@ -413,18 +443,20 @@ func _choose(around: Vector2) -> void:
 				if not standing(i):
 					continue
 				var p: Vector3 = spots[i]
-				near.append([Vector2(p.x, p.z).distance_squared_to(around), i])
-	near.sort_custom(func(a, b): return a[0] < b[0])
+				candidates.append(Vector2(Vector2(p.x, p.z).distance_squared_to(around), i))
+	var near := candidates.duplicate()
+	near.sort()
 	var n := mini(cap, near.size())
+	# A native Vector2 sort is lexicographic. At equal distance, keep the exact
+	# previous order (including a tie across the last place in the pool).
+	for k in range(1, mini(n + 1, near.size())):
+		if near[k].x == near[k - 1].x:
+			near = candidates
+			near.sort_custom(func(a, b): return a.x < b.x)
+			break
 	if n > 0:                                    # (the pool's reach: out to the last lantern it covers; with lanterns to
-		var last: float = sqrt(float(near[n - 1][0]))      # spare round you nobody competes, and the edge can lie further)
+		var last: float = sqrt(near[n - 1].x)      # spare round you nobody competes, and the edge can lie further)
 		_reach_goal = maxf(last * (1.0 if near.size() > cap else 1.3), 12.0)
-	var wanted := {}
-	var d2 := {}
-	for k in range(near.size()):
-		d2[near[k][1]] = near[k][0]
-		if k < n:
-			wanted[near[k][1]] = true
 	var snap := _snap or around.distance_to(_picked) > JUMP
 	_snap = false
 	_picked = around
@@ -435,11 +467,17 @@ func _choose(around: Vector2) -> void:
 			_goal[j] = -1
 	if snap:                                     # the lights were out, or you have jumped: straight where they go, the
 		for k in range(n):                       # nearest on the first of the pool
-			_put(k, near[k][1])
+			_put(k, int(near[k].y))
 			_k[k] = 1.0
 		_reach = _reach_goal
 		_fade(0.0, around)
 		return
+	var wanted := {}
+	var d2 := {}
+	for k in range(near.size()):
+		d2[int(near[k].y)] = near[k].x
+		if k < n:
+			wanted[int(near[k].y)] = true
 	var covered := {}
 	var spare: Array = []                        # [how far its lantern is (squared; INF: none, or out of the count), j]
 	for j in range(cap):
@@ -450,10 +488,10 @@ func _choose(around: Vector2) -> void:
 			spare.append([float(d2.get(c, INF)), j])
 	spare.sort_custom(func(a, b): return a[0] > b[0])
 	for k in range(n):
-		var s: int = near[k][1]
+		var s := int(near[k].y)
 		if covered.has(s):
 			continue
-		if spare.is_empty() or float(spare[0][0]) * STEAL * STEAL <= float(near[k][0]):
+		if spare.is_empty() or float(spare[0][0]) * STEAL * STEAL <= near[k].x:
 			break                                # (the furthest left is not clearly further off: leave things as they are)
 		var j: int = spare.pop_front()[1]
 		if _k[j] <= 0.0:                         # dark already: there now

@@ -34,6 +34,20 @@ func setup(game) -> void:
 		all.append(e)
 		by_id[String(e.ID)] = e
 
+## The events own six RefCounted helpers that also point back to their event.
+## Drop only the backlinks when this scene's registry is destroyed. Pausing an
+## event, loading a save and detaching a live scene must keep the links intact.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	for e in all:
+		if e is MercaoS:
+			e.bragas.M = null
+			e.recao.M = null
+		elif e is MisaS:
+			for helper in [e.gente, e.escena, e.coches, e.ropa]:
+				helper.M = null
+
 ## The Events off, or on again, at once: nothing of theirs there and nobody called. The self-test's: its other checks'
 ## Tuesdays stay as they were written (Tía Paca round the church at ten, not at the market); El Mercao's own checks
 ## turn them on.

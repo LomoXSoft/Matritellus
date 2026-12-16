@@ -63,13 +63,26 @@ static func info(name: String) -> Dictionary:
 ## cores (warm(), first thing) while the ground and the houses are being made; tex() then only picks up what is ready.
 ## The same files and the same textures as before: nothing in the town changes, only when they are read.
 const LIST := "user://texturas_arranque.txt"
+const BAKED_LIST := "res://envio/texturas.txt"
 static var _asked := {}             # path -> true, asked for ahead and not picked up yet
 
 static func warm() -> int:
-	if not FileAccess.file_exists(LIST):
+	# The dummy renderer has no GPU to warm. Its texture storage can race
+	# across loader threads on a headless second launch. Load on demand there.
+	if DisplayServer.get_name() == "headless":
 		return 0
-	for key in FileAccess.get_file_as_string(LIST).split("
-", false):
+	var source := LIST
+	var args := OS.get_cmdline_user_args()
+	if not FileAccess.file_exists(source) and args.has("--texturas-envio") and not args.has("--sin-envio") and MapData.town == "":
+		# Initial installation only. On reopening prefer the set actually
+		# touched on this device. The shipped list carries no texture data.
+		source = BAKED_LIST
+	if not FileAccess.file_exists(source):
+		return 0
+	for key in FileAccess.get_file_as_string(source).split("\n", false):
+		key = key.strip_edges()
+		if key.is_empty() or ".." in key or ":" in key or "\\" in key:
+			continue
 		var path := DIR + key + ".jpg"
 		if not _tex.has(key) and not _asked.has(path) and ResourceLoader.exists(path):
 			if ResourceLoader.load_threaded_request(path, "", false) == OK:

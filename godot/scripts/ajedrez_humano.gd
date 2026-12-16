@@ -221,6 +221,7 @@ func _finish() -> void:
 	G.hud.cine(false)
 	G.stats["ajedrez"] = int(G.day_n)
 	G.chismes.mission_over("ajedrez")         # (the town will talk about it: chismes.gd)
+	G.diario.publish("ajedrez")
 	G.unlocked["ajedrez"] = Motor.LEVELS.size()
 	G.hud.toast(Loc.t("aj_unlocked"), 7.0)
 	Sfx.jingle([659, 784, 1047, 1319], 0.1)
@@ -1075,6 +1076,7 @@ func _over(how: String) -> void:
 		"won":
 			if not pvp:
 				G.stats["ajedrez_wins"] = int(G.stats.get("ajedrez_wins", 0)) + 1
+				G.diario.publish("tablero")
 				var hoy: Dictionary = G.stats.get("ajedrez_pc_dia", {})
 				_pc_now = int(hoy.get(str(level), -1)) != int(G.day_n)
 				if _pc_now:

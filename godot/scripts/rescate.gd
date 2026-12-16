@@ -67,7 +67,7 @@ func start() -> void:
 	else:
 		G.player.phone = true
 	G.set_hud_hidden(false)
-	G.hud.phone(true, Loc.t("resc_who"), Loc.t("ph_calling"), {})
+	G.hud.phone(true, Loc.t("resc_who"), Loc.t("ph_calling"), {}, true)
 	_go("dial")
 	Sfx.beep(425.0, 0.9, 2, -16.0)               # (the Spanish ringing tone: 425 Hz, a second on, three off)
 
@@ -124,7 +124,7 @@ func _sway(t: float) -> Vector2:
 ## 112 picks up, and gives you what for
 func _answer() -> void:
 	_go("call")
-	G.hud.phone(true, Loc.t("resc_who"), Loc.t("ph_talking"), {})
+	G.hud.phone(true, Loc.t("resc_who"), Loc.t("ph_talking"), {}, true)
 	Sfx.beep(880.0, 0.08, 1, -14.0)
 	G.say(Loc.t("resc_who"), Loc.t("resc_112"), "adult_m", func():
 		if not _alive():

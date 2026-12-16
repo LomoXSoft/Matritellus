@@ -345,6 +345,7 @@ func _curro_talk(paca) -> void:
 	_tour_line = -1
 	G.say(paca.shown_name(), Loc.t("casa_curro"), paca.voice, func():
 		_tour = false
+		G.diario.publish("herencia")
 		G.cam_fixed = null
 		G.hud.toast(Loc.t("t_curro"), 6.0))
 
@@ -398,6 +399,7 @@ func _vizum() -> void:
 	if G.stats.has("vizum"):
 		return
 	G.stats["vizum"] = int(G.day_n)
+	G.diario.publish("vizum")
 	G.stats["vizum_h"] = float(G.day_n) * 24.0 + float(G.clock)      # (Koke el Kokas rings an hour later: koke.gd)
 	G.money += VIZUM
 	G._refresh_counts()
@@ -523,7 +525,7 @@ func _pay(amt: int) -> void:
 		return
 	if stage() == "deuda":                       # the tax office paid: the house is yours
 		d["st"] = "propia"
-		G.hud.stamp(Loc.t("stamp_done"))
+		G.diario.publish("casa")
 		G.hud.toast(Loc.t("t_casa_tuya"), 6.0)
 		Sfx.jingle([523, 659, 784, 1047, 1319], 0.12)
 	else:

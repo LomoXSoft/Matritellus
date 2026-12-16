@@ -29,6 +29,7 @@ const Paradas = preload("res://scripts/camunas_paradas.gd")
 const BusEscena = preload("res://scripts/bus_escena.gd")
 const Salida = preload("res://scripts/salida_android.gd")
 const ViajeMapa = preload("res://scripts/viaje_mapa.gd")
+const SaveStore = preload("res://scripts/guardado_seguro.gd")
 
 const FARE := 3                       # euros to another town (mine: the town bus is 2; the user gave no price)
 const TOWNS := ["camunas"]            # the towns to travel to ("" is Madridejos)
@@ -61,6 +62,7 @@ var path := ""                        # ...and its file
 var car_ref = null                    # the car you came in
 var going := false                    # a trip under way: the screen going black
 var written := false                  # ...and its save written: nothing saves over it while this town goes (save(), game.gd _save)
+var _ticket := {}                     # price and original trip count until the destination is committed
 var arrived := ""                     # how the last arrival here was ("bus", "car", "foot", "load"; the self-test)
 var _trip := {}
 static var wrote := {}               # the save as the last trip left it (the self-test: it outlives the scene)
@@ -547,14 +549,21 @@ func _stay(before: String) -> void:
 	G.phase = before if before != "talking" and before != "" else "play"
 	G._door_cool = 0.6
 
+func buy_ticket(price: int, station: bool) -> void:
+	_ticket = {"price": price, "station": station, "count": G.stats.get("bus_viajes"),
+		"p": G.player.p, "h": G.player.h}
+	G.money -= price
+	if station:
+		G.stats["bus_viajes"] = int(G.stats.get("bus_viajes", 0)) + 1
+	G._refresh_counts()
+
 func _take_bus(before: String) -> void:
 	_stay(before)
 	var why := blocked()
 	if why != "" or int(G.money) < fare():
 		G.hud.toast(Loc.t(why) if why != "" else Loc.t("t_viaje_sin") % fare(), 2.6)
 		return
-	G.money -= fare()
-	G._refresh_counts()
+	buy_ticket(fare(), false)
 	Sfx.noise(0.8, -16.0)
 	var at: Dictionary = {}                      # (the shelter you are at: its coach comes for you, bus_escena.gd)
 	for st in Paradas.stops:
@@ -606,10 +615,35 @@ func _leave(to: String, trip: Dictionary) -> void:
 		trip["dice"] = c.gossip()
 	if G.hud != null:
 		G.hud.fade.modulate.a = 1.0
-	_write(to)
+	if not _write(to):
+		_cancel_departure()
+		return
+	_ticket.clear()
 	var carry := _kept()
 	carry["trip"] = trip
 	cambia(get_tree(), to, carry)
+
+func _cancel_departure() -> void:
+	going = false
+	written = false
+	if not _ticket.is_empty():
+		G.money += int(_ticket["price"])
+		if _ticket["station"]:
+			if _ticket["count"] == null:
+				G.stats.erase("bus_viajes")
+			else:
+				G.stats["bus_viajes"] = _ticket["count"]
+		# The boarding scene may have left us inside the departed coach. Return
+		# to the platform (unless still inside the ticket office) or shelter.
+		if not G.indoors:
+			var spot: Array = bus_spot() if _ticket["station"] else [_ticket["p"], _ticket["h"]]
+			if not spot.is_empty():
+				_stand(spot[0], float(spot[1]))
+			_with()
+		_ticket.clear()
+		G._refresh_counts()
+	_black_in()
+	G._save_error()
 
 ## the mode of the game that travels (a visit runs as the Modo Golismeo whatever it is)
 func _mode() -> bool:
@@ -630,10 +664,8 @@ func _kept() -> Dictionary:
 func _file() -> String:
 	return path if visiting() else String(G._slot_path(G.slot))
 
-func _store(d: Dictionary) -> void:
-	var f := FileAccess.open(_file(), FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(d))
+func save_locked() -> bool:
+	return written or going or not _ticket.is_empty()
 
 ## a visit's save: the one it came with, and only what ALLOW names as it is now; where you are, and the car you have
 func _visit_dict() -> Dictionary:
@@ -668,32 +700,38 @@ func _visit_dict() -> Dictionary:
 	return d
 
 ## game.gd _save, in a visit (the pause menu's Save, a step begun)
-func save() -> void:
-	if visiting() and not written:
-		_store(_visit_dict())
+func save() -> bool:
+	if not visiting() or save_locked():
+		return false
+	if SaveStore.write_slot(_file(), _visit_dict()):
+		return true
+	G._save_error()
+	return false
 
 ## the save as it must be for the game to go on in `to`
-func _write(to: String) -> void:
+func _write(to: String) -> bool:
 	var d: Dictionary
 	if visiting():
 		d = _visit_dict()
 	else:
 		if not bool(G.chavisca):
 			G.armario_owned()                        # (the wardrobe's rows as they are now, the newest too: a visit may add to them, ALLOW_STATS)
-		G._save(int(G.save_si))
-		var got = G._load_slot(int(G.slot))
-		if not (got is Dictionary):
-			return
-		d = got
+		d = G._slot_data(int(G.save_si))
 	d["town"] = to if to != "" else HOME
 	d.erase("at")
 	d.erase("car")
-	_store(d)
+	if not SaveStore.write_slot(_file(), d):
+		return false
 	written = true
 	wrote = d.duplicate(true)
+	return true
 
 ## game.gd _continue: is this save another town's, or a visit to this one? Then it is dealt with here (true)
 func takes(d: Dictionary, from_slot: int) -> bool:
+	# Loading a different slot while boarding abandons the pending ticket.
+	if not _ticket.is_empty() and not written:
+		_ticket.clear()
+		going = false
 	if not d.has("town"):
 		return false                               # (a save that never travelled: of the town the game is in)
 	var t := String(d["town"])
@@ -703,17 +741,18 @@ func takes(d: Dictionary, from_slot: int) -> bool:
 		if not has_town(t):
 			return false                           # (a town this copy of the game does not bring: it goes on here)
 		if died == t:                              # (the last start died reading it: the game goes on here too, and says why)
-			died = ""
 			d.erase("town")
 			d.erase("at")                          # (where you stood, and the car you had, were that town's)
 			d.erase("car")
-			var f := FileAccess.open(String(G._slot_path(from_slot)), FileAccess.WRITE)
-			if f != null:
-				f.store_string(JSON.stringify(d))
+			if not SaveStore.write_slot(String(G._slot_path(from_slot)), d):
+				G._save_error()
+				return true
+			died = ""
 			_tell.call_deferred("t_viaje_fallo_" + t if fails(t) < 2 else "t_viaje_fallo2_" + t)
 			return false
 		var carry := _kept()
 		carry["trip"] = {"slot": from_slot, "how": "load", "chavisca": bool(G.chavisca)}
+		G.keep_book(from_slot)
 		G.menu.close()
 		G.hud.fade.modulate.a = 1.0
 		going = true
@@ -918,6 +957,9 @@ func _arrive_home() -> void:
 
 ## game.gd _quit_to_menu, in a town the game travelled to: the title is Madridejos's
 func quit_menu() -> bool:
+	if not _ticket.is_empty() and not written:
+		_ticket.clear()
+		going = false
 	if MapData.town == "" or MapData.town == MapData._town_asked() or going:
 		return false
 	going = true

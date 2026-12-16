@@ -677,17 +677,25 @@ static func lamps(kind: String, root: Node3D) -> Array:
 	if _lamps.has(kind):
 		return _lamps[kind]
 	var size: Vector3 = root.get_meta("size")
-	var pts := cloud(kind, root)
-	var out: Array = []
-	for front in [1.0, -1.0]:
-		for side in [1.0, -1.0]:
-			var best := Vector3(side * size.x * 0.33, size.y * 0.45, front * size.z / 2.0)
-			var far := -1e9
-			for p in pts:
-				if absf(p.x - side * size.x * 0.33) < size.x * 0.09 and p.y > size.y * 0.3 and p.y < size.y * 0.58 and p.z * front > far:
-					far = p.z * front
-					best = p
-			out.append(best)
+	var x := size.x * 0.33
+	var y := size.y * 0.45
+	var z := size.z * 0.5
+	var width := size.x * 0.09
+	var low := size.y * 0.3
+	var high := size.y * 0.58
+	var out := [Vector3(x, y, z), Vector3(-x, y, z), Vector3(x, y, -z), Vector3(-x, y, -z)]
+	var far := PackedFloat64Array([-1e9, -1e9, -1e9, -1e9])
+	# The two strips never overlap. Read each vertex once and consider both
+	# ends of its own strip. Strict comparisons keep the first point on ties.
+	for p in cloud(kind, root):
+		if p.y > low and p.y < high and absf(absf(p.x) - x) < width:
+			var side := 0 if p.x > 0.0 else 1
+			if p.z > far[side]:
+				far[side] = p.z
+				out[side] = p
+			if -p.z > far[side + 2]:
+				far[side + 2] = -p.z
+				out[side + 2] = p
 	_lamps[kind] = out
 	return out
 

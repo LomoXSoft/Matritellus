@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the Vivero de Empresas of the Avenida de la Reina Sofía (vivero.gd builds its front). The user, 27
 ## November 2026: "Que se pueda pasar y tenga horario". A set built far out in the fields, like the other places you go
 ## into by the green arrow before their doors (entradas.gd); open in the Vivero's hours (vivero.gd set_open keeps it).
@@ -221,6 +221,7 @@ func _pattern(img: Image, metres: float, how: float) -> StandardMaterial3D:
 # ---------------- building it ----------------
 func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([], ["rotulo", "placas", "tablon", "pantalla", "carteles", "celosia_sol"])
 	door_out = at
 	out_spawn = out
 	out_h = heading

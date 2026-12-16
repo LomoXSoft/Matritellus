@@ -20,6 +20,11 @@ extends RefCounted
 
 const Parts = preload("res://scripts/parts.gd")
 const Tex = preload("res://scripts/texturas.gd")
+const Districts = preload("res://scripts/barrios.gd")
+const Slabs = preload("res://scripts/aceras_lotes.gd")
+var districts: Districts
+var _wall_index := {}
+var _near_houses: bool = OS.get_cmdline_user_args().has("--barrios") and not OS.get_cmdline_user_args().has("--todo")
 const CELL := 128.0                # the plain colours, where nearly all the triangles are: squares small enough to leave out of the picture
 const CELL_BIG := 512.0           # the rest -- painted walls, brick, wood, each colour and way round its own mesh -- few triangles, many meshes
 ## On a phone, the plain colours' meshes packed (Sistemas, 28 Nov 2026; the user: lower the video memory "solo para
@@ -42,6 +47,14 @@ static var plaster_small: bool = not OS.get_cmdline_user_args().has("--yeso-gran
 ## are done by the WorkerThreadPool; a square the camera is already inside (a jump, a cut to another place) is
 ## unpacked there and then.
 static var fine_stream: bool = packed and not OS.get_cmdline_user_args().has("--finos-todos")     # (--finos-todos: all on the card, to compare)
+## Same streaming and same cache, but pay for the first ArrayMesh as in 0.5.0 (A/B).
+static var fine_from_index: bool = fine_stream and not OS.get_cmdline_user_args().has("--finos-desde-malla")
+## Small-memory phones can reread a nearby block from the already installed
+## user:// file. Keep the desktop RAM path available for slow external storage.
+static var fine_on_disk: bool = (OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--finos-archivo")) and not OS.get_cmdline_user_args().has("--finos-ram")
+var _fine_file: FileAccess
+var _fine_lock := Mutex.new()
+var _fine_disk_bytes := 0
 const FINE_IN := 60.0
 const FINE_OUT := 140.0
 const FINE_EVERY := 150
@@ -53,6 +66,9 @@ var _last := {}                  # square ("s:x:y" small, "b:x:y" big) -> the la
 var world: Node3D
 var _cells := {}                  # square -> {group key -> Group}
 var _mats := {}                   # group key -> the material its mesh is drawn with (the first house's: all the same)
+var _share_tints := OS.get_cmdline_user_args().has("--materiales-lotes")
+var _shared_tints := {}
+var _tint_reuses := 0
 var _col_mat: StandardMaterial3D  # the plain colours, all in one
 var made := 0                     # meshes made (the self-test, --timing)
 var houses := 0                   # houses handed over
@@ -66,14 +82,20 @@ var stats := {}                   # (--timing) kind of material -> [meshes, tria
 ## are made as ever and written as they are made. The self-test builds the real thing (world.gd) unless told
 ## `--cache-casas`; phones keep it too since 1 Dec 2026 (tools/cache_casas_check.py --window --movil).
 const CACHE := "user://casas.cache"
-const CACHE_MARK := "MATRITELLUS-CASAS-1"
-const CACHE_SCRIPTS := ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_data"]
+const CACHE_MARK := "MATRITELLUS-CASAS-2"
+const MAX_RECORD := 128 * 1024 * 1024
+const CACHE_SCRIPTS := ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_data", "barrios"]
 ## The package may bring it made (envio.gd; Android, 5 Dec 2026): tools/caches_envio.py runs the game with `--preparar
 ## --cache-envio`, which builds the houses afresh and writes them to user://casas_envio.cache under ship_key() instead
 ## of cache_key() (an exported game's scripts are compiled, the editor's are not: their fingerprints never meet). A game
 ## whose own cache does not fit copies the shipped one in once, and reads either fingerprint from then on.
 const Envio = preload("res://scripts/envio.gd")
 static var envio_out: bool = OS.get_cmdline_user_args().has("--cache-envio")
+var _slab_cache := OS.get_cmdline_user_args().has("--aceras-cache")
+var _bake_slabs := _slab_cache and envio_out and OS.get_cmdline_user_args().has("--preparar")
+var _slab_hits := 0
+var _slab_meshes := 0
+var _slab_us := 0
 static func cache_path() -> String:
 	return "user://casas_envio.cache" if envio_out else Envio.user_path("casas.cache")
 var dry := false                  # the meshes come from the cache
@@ -82,23 +104,78 @@ var cache_state := "off"          # "off", "read", "writing", "written", or "bro
 var t_cache := 0                  # microseconds spent reading or writing it
 var cache_bytes := 0
 var _in: FileAccess
+const Reader = preload("res://scripts/lectura_lotes.gd")
+var _reader: Reader
 var _index := {}                  # square -> [where each of its meshes is in the file]
+var _fine_index := {}             # one colf per small square, indexed without opening its surfaces
+var _fine_deferred := 0           # (--timing) bytes that did not have to be unpacked to build the town
+var _index_end := 0               # end of the record area, before the index
 var _out: FileAccess
 var _out_index := {}
 var _read := {}                   # squares already read
 var _houses := {}                 # house id -> {"v": what its building left in its variables, "k": its materials' keys}: those that are
 var replayed := 0                 # nothing but their pieces (casas.gd build), and how many were not worked out this time
+var curtains := 0
+var curtain_bytes := 0
+static var restore_cloth := not OS.get_cmdline_user_args().has("--telas-desde-codigo")
 
 func keeping() -> bool:
 	return _out != null
 
-func keep_house(id: String, vars: Dictionary, keys: Array) -> void:
-	_houses[id] = {"v": vars, "k": keys}
+func keep_house(id: String, vars: Dictionary, keys: Array, cloth: Mesh = null) -> void:
+	var record := {"v": vars, "k": keys}
+	if cloth != null:
+		# Store the surface alone. Cloth stays a separate child and uses the
+		# live shared wind material. Keep large payloads outside the index.
+		var raw := var_to_bytes(cloth.get("_surfaces"))
+		if raw.is_empty() or raw.size() > MAX_RECORD:
+			return
+		var z := raw.compress(FileAccess.COMPRESSION_ZSTD)
+		if z.is_empty():
+			return
+		record["cloth"] = [_out.get_position(), z.size(), raw.size(), hash(z)]
+		_out.store_buffer(z)
+		curtains += 1
+		curtain_bytes += z.size()
+	_houses[id] = record
+
+func _curtain(meta) -> ArrayMesh:
+	if not restore_cloth or _in == null or not (meta is Array) or meta.size() != 4:
+		return null
+	for value in meta:
+		if not (value is int):
+			return null
+	var at: int = meta[0]
+	var zs: int = meta[1]
+	var rs: int = meta[2]
+	if at < 0 or zs <= 0 or zs > MAX_RECORD or rs <= 0 or rs > MAX_RECORD or at > _index_end - zs:
+		return null
+	_in.seek(at)
+	var z := _in.get_buffer(zs)
+	if z.size() != zs or hash(z) != meta[3]:
+		return null
+	var raw := z.decompress(rs, FileAccess.COMPRESSION_ZSTD)
+	var surfaces = bytes_to_var(raw) if raw.size() == rs else null
+	if not (surfaces is Array) or surfaces.size() != 1 or not (surfaces[0] is Dictionary):
+		return null
+	var am := ArrayMesh.new()
+	am.set("_surfaces", surfaces)
+	if am.get_surface_count() != 1:
+		return null
+	curtains += 1
+	curtain_bytes += zs
+	return am
 
 ## what was kept of a house that is nothing but its pieces (null: build it)
 func house(id: String):
 	var h = _houses.get(id)
 	if h != null:
+		if h.has("cloth"):
+			var mesh := _curtain(h["cloth"])
+			if mesh == null:
+				return null  # regenerate all house state, including the cloth, as on a miss
+			h = h.duplicate(false)
+			h["cloth"] = mesh
 		replayed += 1
 	return h
 
@@ -156,33 +233,107 @@ func cache_begin(use: bool) -> void:
 
 func _open_cache(keys: Array) -> void:
 	var f := FileAccess.open(cache_path(), FileAccess.READ)
-	if f != null and f.get_length() > 32:
-		var head = f.get_var()
-		if head is Dictionary and String(head.get("key", "")) in keys:
-			f.seek(f.get_length() - 8)
-			var at := f.get_64()
-			if at > 0 and at < f.get_length() - 8:
-				f.seek(at)
-				var idx = f.get_var()
-				if idx is Dictionary and String(idx.get("mark", "")) == CACHE_MARK and idx.get("cells") is Dictionary:
-					_in = f
-					_index = idx["cells"]
-					_houses = idx.get("houses", {})
-					cache_bytes = f.get_length()
-					dry = true
-					cache_state = "read"
+	if f != null and not _read_index(f, keys):
+		f.close()
+
+## A broken index or damaged detail must be rejected BEFORE casas.gd skips the houses' work.
+## Read the packed colf blocks once here. Transfer them to _fine as their squares come up.
+func _read_index(f: FileAccess, keys: Array) -> bool:
+	if f.get_length() <= 32:
+		return false
+	var head = f.get_var()
+	if not (head is Dictionary) or head.get("key") not in keys:
+		return false
+	var start := f.get_position()
+	f.seek(f.get_length() - 8)
+	var end := f.get_64()
+	if end < start or end >= f.get_length() - 8:
+		return false
+	f.seek(end)
+	var idx = f.get_var()
+	if not (idx is Dictionary) or f.get_position() != f.get_length() - 8 or idx.get("mark") != CACHE_MARK:
+		return false
+	if not (idx.get("cells") is Dictionary and idx.get("houses") is Dictionary and idx.get("fine") is Dictionary):
+		return false
+	var details: Dictionary = idx["fine"]
+	if hash(var_to_bytes(details)) != idx.get("fine_hash"):
+		return false
+	var seen := {}
+	for cell in idx["cells"]:
+		var offsets = idx["cells"][cell]
+		if not (cell is String and offsets is Array):
+			return false
+		for at in offsets:
+			if not (at is int) or at < start or at + 8 > end or seen.has(at):
+				return false
+			seen[at] = cell
+	if seen.size() != idx.get("made"):
+		return false
+	var source: FileAccess
+	if fine_on_disk and fine_from_index and not details.is_empty():
+		source = FileAccess.open(f.get_path_absolute(), FileAccess.READ)
+		if source != null and source.get_length() != f.get_length():
+			source = null
+	for cell in details:
+		var d = details[cell]
+		if not (d is Dictionary) or not d.has_all(["at", "c", "turn", "tris", "zs", "rs", "hash"]):
+			return false
+		if not (cell is String) or seen.get(d["at"]) != cell or not (d["c"] is Vector3 and d["c"].is_finite()) or not (d["turn"] is float and is_finite(d["turn"])):
+			return false
+		if not (d["tris"] is int and d["tris"] > 0):
+			return false
+		f.seek(d["at"])
+		var zs := f.get_32()
+		var rs := f.get_32()
+		if zs != d["zs"] or rs != d["rs"] or rs <= 0 or rs > MAX_RECORD or zs <= 0 or f.get_position() + zs > end:
+			return false
+		var z := f.get_buffer(zs)
+		if z.size() != zs or hash(z) != d["hash"]:
+			return false
+		if source == null:
+			d["z"] = z
+	# The optional section is backward compatible: missing or invalid metadata
+	# keeps the regular whole-town path, with no deferred wall records.
+	if _near_houses and Settings.lean() and MapData.town == "" and idx.has("walls"):
+		var candidate := Districts.new()
+		if candidate.open_cache(f, idx, seen, end):
+			districts = candidate
+	_fine_file = source
+	_in = f
+	_index = idx["cells"]
+	_index_end = end
+	_fine_index = details
+	_houses = idx["houses"]
+	cache_bytes = f.get_length()
+	dry = true
+	cache_state = "read"
+	if districts == null and fine_from_index and OS.get_cmdline_user_args().has("--casas-anticipadas"):
+		_reader = Reader.new()
+		_reader.begin(f.get_path_absolute(), end, _index, details)
+	return true
 
 ## a mesh just made, into the cache as the graphics card has it
-func _keep(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int) -> void:
+func _keep(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int, slab_start := -1) -> void:
 	var t0 := Time.get_ticks_usec()
-	var raw := var_to_bytes({"name": String(mi.name), "gk": gk, "turn": turn, "tris": tris, "s": mi.mesh.get("_surfaces")})
+	var record := {"name": String(mi.name), "gk": gk, "turn": turn, "tris": tris, "s": mi.mesh.get("_surfaces")}
+	if _bake_slabs and slab_start >= 0:
+		Slabs.capture(record, slab_start)
+	var raw := var_to_bytes(record)
 	var z := raw.compress(FileAccess.COMPRESSION_ZSTD)
 	if not _out_index.has(cell):
 		_out_index[cell] = []
-	_out_index[cell].append(_out.get_position())
+	var at := _out.get_position()
+	_out_index[cell].append(at)
 	_out.store_32(z.size())
 	_out.store_32(raw.size())
 	_out.store_buffer(z)
+	if (envio_out or _near_houses) and Districts.eligible(cell, gk):
+		_wall_index[at] = Districts.describe(cell, mi, gk, turn, tris, z, raw.size())
+	if gk is String and gk == "colf":
+		var center := mi.mesh.get_aabb().get_center()
+		_fine_index[cell] = {"at": at, "c": center, "turn": turn, "tris": tris, "zs": z.size(), "rs": raw.size(), "hash": hash(z)}
+		if fine_stream:                         # already packed for disk, no second readback and worker compression
+			_fine_hold(cell, mi, center, z, raw.size())
 	t_cache += Time.get_ticks_usec() - t0
 
 ## a square's meshes, out of the cache
@@ -191,13 +342,42 @@ func _flush_cached(cell: String) -> void:
 		return
 	_read[cell] = true
 	var t0 := Time.get_ticks_usec()
+	var detail: Dictionary = _fine_index.get(cell, {})
+	var ready: Dictionary = _reader.take(cell) if _reader != null else {}
 	for at in _index.get(cell, []):
-		_in.seek(int(at))
-		var zs := _in.get_32()
-		var rs := _in.get_32()
-		var zbuf := _in.get_buffer(zs)
-		var rec = bytes_to_var(zbuf.decompress(rs, FileAccess.COMPRESSION_ZSTD))
-		if not (rec is Dictionary) or not rec.has("s"):
+		var zbuf: PackedByteArray
+		var rs: int
+		var rec = ready.get(at)
+		if districts != null and districts.index.has(at):
+			var entry: Dictionary = districts.index[at]
+			var key: String = entry["kind"]
+			if key == "col" or _mats.has(key):
+				var proxy := MeshInstance3D.new()
+				_place(cell, proxy, key, entry["turn"], entry["tris"])
+				districts.attach(at, proxy)
+				continue
+		if at == detail.get("at"):
+			zbuf = detail.get("z", PackedByteArray())
+			rs = detail["rs"]
+			_fine_index.erase(cell)
+			if fine_from_index:
+				var placeholder := MeshInstance3D.new()
+				_place(cell, placeholder, "colf", detail["turn"], detail["tris"])
+				_fine_hold(cell, placeholder, detail["c"], zbuf, rs, detail)
+				_fine_deferred += rs
+				continue
+		elif rec == null:
+			_in.seek(int(at))
+			var zs := _in.get_32()
+			rs = _in.get_32()
+			if zs <= 0 or rs <= 0 or rs > MAX_RECORD or _in.get_position() + zs > _index_end:
+				cache_state = "broken: bad record size in %s" % cell
+				continue
+			zbuf = _in.get_buffer(zs)
+		if rec == null:
+			var raw := zbuf.decompress(rs, FileAccess.COMPRESSION_ZSTD)
+			rec = bytes_to_var(raw) if raw.size() == rs else null
+		if not (rec is Dictionary) or not rec.has_all(["s", "gk", "turn", "tris"]):
 			cache_state = "broken: a mesh of %s could not be read" % cell
 			continue
 		var gk = rec["gk"]
@@ -208,13 +388,13 @@ func _flush_cached(cell: String) -> void:
 		am.set("_surfaces", rec["s"])
 		var mi := MeshInstance3D.new()
 		mi.mesh = am
-		_place(cell, mi, gk, float(rec["turn"]), int(rec["tris"]))
+		_place(cell, mi, gk, float(rec["turn"]), int(rec["tris"]), rec)
 		if fine_stream and gk is String and gk == "colf":
-			_fine_hold(cell, mi, zbuf, rs)                # (the record as the cache has it, packed already)
+			_fine_hold(cell, mi, mi.mesh.get_aabb().get_center(), zbuf, rs)
 	t_cache += Time.get_ticks_usec() - t0
 
 ## a square's mesh into the town: its material, how far it is drawn from, its name, the way it is turned
-func _place(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int) -> void:
+func _place(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int, record = null) -> int:
 	var colour: bool = gk is String and (gk == "col" or gk == "colf")
 	mi.material_override = _col_mat if colour else _mats[gk]
 	if gk is String and gk == "colf":
@@ -225,14 +405,23 @@ func _place(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int) -> voi
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # the walls do. The shadows were a third of its frame)
 	world.add_child(mi)
 	made += 1
-	if str(gk).get_slice("@", 0) in ["acera", "asfalto", "solado", "grava"]:      # (the houses' own pavements, and what their forecourts and ways in are laid in (casas.gd explanada, vado, CIERRES solado/grava): nobody's figure is set down on them, MapData.sunk)
-		MapData.slabs_add(mi.mesh, Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO))
+	var slab_start := -1
 	var base_key: String = str(gk).get_slice("@", 0)
+	if base_key in ["acera", "asfalto", "solado", "grava"]:
+		var t0 := Time.get_ticks_usec()
+		slab_start = MapData.slab_count()
+		if _slab_cache and record != null and Slabs.restore(record):
+			_slab_hits += 1
+		else:
+			MapData.slabs_add(mi.mesh, Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO))
+		_slab_meshes += 1
+		_slab_us += Time.get_ticks_usec() - t0
 	var kind: String = base_key if colour else (base_key.left(1) if base_key.substr(1).is_valid_int() else base_key)
 	if not stats.has(kind):
 		stats[kind] = [0, 0]
 	stats[kind][0] += 1
 	stats[kind][1] += tris
+	return slab_start
 
 const TURN_STEP := 0.002          # radians: houses turned the same way to within this share a mesh of photo-textured pieces (brick: two centimetres over ten metres)
 const PLASTER_STEP := 0.05        # ...and of painted plaster, which has no lines to be seen out of true: within 3 degrees
@@ -248,6 +437,7 @@ class Group:
 
 func _init(w: Node3D) -> void:
 	world = w
+	world.tree_exiting.connect(finish_stream, CONNECT_ONE_SHOT)
 	_col_mat = StandardMaterial3D.new()
 	_col_mat.vertex_color_use_as_albedo = true
 	_col_mat.vertex_color_is_srgb = true          # (Parts.col is a colour as it is seen, as albedo_color takes it)
@@ -304,13 +494,13 @@ func add(casa: Node3D, key, m: Material, acc, fine := false) -> void:
 		gk = "%s@%d" % [str(key) if tinted.is_empty() else String(tinted[0]), roundi(turn / step)]
 	if dry:                                       # (its pieces are in the cache: only what they are drawn with is wanted of it)
 		if not plain and not _mats.has(gk):
-			_mats[gk] = _photo_mat(m) if tinted.is_empty() else _tint_mat(String(tinted[0]), m as StandardMaterial3D)
+			_mats[gk] = _group_material(m, tinted)
 		return
 	if not groups.has(gk):
 		groups[gk] = Group.new()
 		groups[gk].turn = turn
 		if not plain and not _mats.has(gk):
-			_mats[gk] = _photo_mat(m) if tinted.is_empty() else _tint_mat(String(tinted[0]), m as StandardMaterial3D)
+			_mats[gk] = _group_material(m, tinted)
 	var g: Group = groups[gk]
 	var xf: Transform3D = casa.transform
 	if local:
@@ -451,6 +641,26 @@ void fragment() {
 """
 static var _tint_shader: Shader
 static var one_face: bool = not OS.get_cmdline_user_args().has("--triplanar")
+## Local to one town. Rotation belongs to the node, tint to the vertices.
+## Only share exact matches of every uniform supplied by _tint_mat. Photo
+## materials have extra parameters and retain their own cache below.
+func _group_material(material: Material, tinted: Array) -> Material:
+	if tinted.is_empty():
+		return _photo_mat(material)
+	var kind := String(tinted[0])
+	var m := material as StandardMaterial3D
+	if not _share_tints:
+		return _tint_mat(kind, m)
+	var key := [kind, m.albedo_texture, m.normal_enabled, m.normal_texture, m.normal_scale,
+		m.ao_enabled, m.ao_texture, m.ao_light_affect, m.roughness, m.metallic_specular,
+		m.uv1_scale, m.uv1_triplanar_sharpness, m.emission_enabled, m.emission_energy_multiplier,
+		m.rim_enabled, m.rim, m.rim_tint]
+	if _shared_tints.has(key):
+		_tint_reuses += 1
+	else:
+		_shared_tints[key] = _tint_mat(kind, m)
+	return _shared_tints[key]
+
 static func _tint_mat(kind: String, m: StandardMaterial3D) -> ShaderMaterial:
 	if _tint_shader == null:
 		_tint_shader = Shader.new()
@@ -565,17 +775,22 @@ func flush(cell: String) -> void:
 				var am := ArrayMesh.new()
 				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 				mi.mesh = am
-		_place(cell, mi, gk, g.turn, g.v.size() / 3)
+		var slab_start := _place(cell, mi, gk, g.turn, g.v.size() / 3)
 		if _out != null:
-			_keep(cell, mi, gk, g.turn, g.v.size() / 3)
-		if fine_stream and gk is String and gk == "colf":
-			_fine_hold(cell, mi, PackedByteArray(), 0)
+			_keep(cell, mi, gk, g.turn, g.v.size() / 3, slab_start)
+		elif fine_stream and gk is String and gk == "colf":
+			_fine_hold(cell, mi, mi.mesh.get_aabb().get_center(), PackedByteArray(), 0)
 
 ## a square's small pieces off the card, kept packed (`z`: the packed record already, from the cache; empty: read back now)
-func _fine_hold(cell: String, mi: MeshInstance3D, z: PackedByteArray, rs: int) -> void:
-	var e := {"mi": mi, "c": mi.mesh.get_aabb().get_center(), "z": z, "rs": rs, "s": null, "task": -1}
+func _fine_hold(cell: String, mi: MeshInstance3D, center: Vector3, z: PackedByteArray, rs: int, detail := {}) -> void:
+	var e := {"mi": mi, "c": center, "z": z, "rs": rs, "s": null, "task": -1}
 	_fine[cell] = e
-	if z.is_empty():                              # (read back from the card: the only way to have it as the card takes it)
+	if _fine_file != null and not detail.is_empty():
+		e["file_at"] = int(detail["at"]) + 8
+		e["size"] = detail["zs"]
+		e["hash"] = detail["hash"]
+		_fine_disk_bytes += int(detail["zs"])
+	elif z.is_empty():                            # (read back from the card: the only way to have it as the card takes it)
 		# (no more than FINE_PENDING read back and waiting to be packed: while the town is built nothing else would let
 		# go of them, and all of them at once are the very memory this is to spare)
 		while _fine_pending.size() >= FINE_PENDING:
@@ -599,10 +814,40 @@ func _fine_pack(e: Dictionary) -> void:           # (a worker thread: nobody els
 	e["rs"] = raw.size()
 
 func _fine_unpack(e: Dictionary) -> void:         # (a worker thread too, or there and then)
-	var v = bytes_to_var((e["z"] as PackedByteArray).decompress(int(e["rs"]), FileAccess.COMPRESSION_ZSTD))
-	e["s"] = v.get("s") if v is Dictionary else v  # (from the cache: its whole record)
+	var z: PackedByteArray = e["z"]
+	if e.has("file_at"):
+		# Only the file cursor is shared. Keep hashing and decompression outside the lock.
+		_fine_lock.lock()
+		if _fine_file != null:
+			_fine_file.seek(e["file_at"])
+			z = _fine_file.get_buffer(e["size"])
+		_fine_lock.unlock()
+		if z.size() != e["size"] or hash(z) != e["hash"]:
+			e["retry"] = Time.get_ticks_msec() + 5000
+			push_warning("Could not reread a house detail block")
+			return
+	var raw := z.decompress(int(e["rs"]), FileAccess.COMPRESSION_ZSTD)
+	var v = bytes_to_var(raw) if raw.size() == e["rs"] else null
+	e["s"] = v.get("s") if v is Dictionary else v
+	if not (e["s"] is Array) or e["s"].is_empty():
+		e["s"] = null
+		e["retry"] = Time.get_ticks_msec() + 5000
+
+func finish_stream() -> void:
+	if _reader != null:
+		_reader.close()
+		_reader = null
+	if districts != null:
+		districts.close()
+	for e in _fine.values():
+		_fine_reap(e)
+	if _fine_file != null:
+		_fine_file.close()
+		_fine_file = null
 
 func _fine_put(e: Dictionary) -> void:
+	if e["s"] == null:
+		return
 	var am := ArrayMesh.new()
 	am.set("_surfaces", e["s"])
 	e["s"] = null
@@ -637,10 +882,12 @@ func stream(eye: Vector3, now := false) -> void:
 	for cell in _fine:
 		var e: Dictionary = _fine[cell]
 		if int(e["task"]) >= 0:
-			if not WorkerThreadPool.is_task_completed(int(e["task"])):
+			if not now and not WorkerThreadPool.is_task_completed(int(e["task"])):
 				continue
 			WorkerThreadPool.wait_for_task_completion(int(e["task"]))
 			e["task"] = -1
+		if t < int(e.get("retry", 0)):
+			continue
 		var mi: MeshInstance3D = e["mi"]
 		if not is_instance_valid(mi):
 			continue
@@ -664,6 +911,25 @@ func stream(eye: Vector3, now := false) -> void:
 			mi.mesh = null
 			fine_on -= 1
 
+func _write_index() -> void:
+	var at := _out.get_position()
+	_out.store_var({"mark": CACHE_MARK, "cells": _out_index, "made": made, "houses": _houses,
+		"fine": _fine_index, "fine_hash": hash(var_to_bytes(_fine_index)),
+		"walls": _wall_index, "walls_hash": hash(var_to_bytes(_wall_index))})
+	_out.store_64(at)
+
+func _curtain_fingerprint() -> void:
+	var cloth := preload("res://scripts/tela.gd").material()
+	var count := 0
+	var mix := 0
+	for house_node in world.get("casas"):
+		for node in house_node.get_children():
+			var mi := node as MeshInstance3D
+			if mi != null and mi.material_override == cloth:
+				count += 1
+				mix = hash([mix, house_node.id, mi.transform, mi.extra_cull_margin, var_to_bytes(mi.mesh.get("_surfaces"))])
+	print("buildings: curtains' fingerprint: %d of them, %d" % [count, mix])
+
 func flush_all() -> void:
 	for cell in _cells.keys():
 		flush(cell)
@@ -672,6 +938,12 @@ func flush_all() -> void:
 	if dry:
 		for cell in _index:                       # (none should be left: every square is read when its last house is built)
 			_flush_cached(String(cell))
+		if _reader != null:
+			_reader.close()
+			if OS.get_cmdline_user_args().has("--timing"):
+				print("buildings: ahead %d hits, %d fallback, %.2f ms waiting, %d bytes peak batch" % [
+					_reader.hits, _reader.misses, _reader.waits_us / 1000.0, _reader.peak_batch])
+			_reader = null
 		if _in != null:
 			_in.close()
 			_in = null
@@ -680,9 +952,7 @@ func flush_all() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(cache_path()))
 	elif _out != null:
 		var t0 := Time.get_ticks_usec()
-		var at := _out.get_position()
-		_out.store_var({"mark": CACHE_MARK, "cells": _out_index, "made": made, "houses": _houses})
-		_out.store_64(at)
+		_write_index()
 		cache_bytes = _out.get_position()
 		var whole: bool = _out.get_error() == OK      # (a full disk: better none than half of one)
 		_out.close()
@@ -697,3 +967,12 @@ func flush_all() -> void:
 				d.remove(name)
 			cache_state = "written" if d.rename(name + ".tmp", name) == OK else "broken: could not be put in its place"
 		t_cache += Time.get_ticks_usec() - t0
+	if OS.get_cmdline_user_args().has("--timing"):
+		if OS.get_cmdline_user_args().has("--lotes-huella"):
+			_curtain_fingerprint()
+		print("buildings: details on disk %d compressed bytes" % _fine_disk_bytes)
+		print("buildings: curtains %d, %d compressed bytes (%s)" % [curtains, curtain_bytes, cache_state])
+		print("buildings: streamed colf %d squares, %d raw bytes deferred on cache read" % [_fine.size(), _fine_deferred])
+		print("buildings: pavement cache %d/%d, %.2f ms" % [_slab_hits, _slab_meshes, _slab_us / 1000.0])
+		if _share_tints:
+			print("buildings: tinted materials %d shared, %d reused" % [_shared_tints.size(), _tint_reuses])

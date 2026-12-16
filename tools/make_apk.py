@@ -6,7 +6,7 @@
 
 0. the version: X.Y.Z goes into godot/project.godot (application/config/version, where the game can read it) and into
    the Android preset, as the name the phone shows (version/name) and as the number that tells it which build is
-   newer (version/code = X*10000 + Y*100 + Z, so 0.0.4 is 4 and 0.1.0 is 100: it must only ever go up);
+   newer (for a replacement of the same version, raise version/code in export_presets.cfg);
 1. Godot exports the "Android" preset (godot/export_presets.cfg), signed with the release keystore in
    C:/Users/luis_/Fable/tools/android (its password is in keystore_pass.txt there, and is never printed) -- from
    the Android copy of the project (tools/android_copia.py, dist/_android/godot: its 3D textures VRAM compressed,
@@ -71,8 +71,8 @@ def _version() -> str:
 VERSION = _version()
 if not re.fullmatch(r'\d+\.\d+\.\d+', VERSION):
     sys.exit('the version must be X.Y.Z, not %r' % VERSION)
-x, y, z = (int(n) for n in VERSION.split('.'))
-CODE = max(1, x * 10000 + y * 100 + z)
+from version_android import version_code
+CODE = version_code(VERSION, PRESETS)
 
 text = PROJECT.read_text(encoding='utf8')            # the project: application/config/version
 if re.search(r'^config/version=', text, re.M):
@@ -95,14 +95,15 @@ OUT.parent.mkdir(exist_ok=True)
 sys.path.insert(0, str(ROOT / 'tools'))
 import android_copia                                 # (after the version is written: the copy takes it from godot/)
 COPY = android_copia.prepare(LITE)
-import caches_envio                                  # (the ground, the dry plants and the houses made, inside the package: envio.gd)
-caches_envio.make(COPY, True, lite=LITE)
+android_copia.ship(COPY, lite=LITE)
 _kept = {}
 if PRUEBA:                                           # (only in the copy, and put back right after the export)
     LOGGING = ('\n\n[debug]\n\nfile_logging/enable_file_logging=true\nfile_logging/enable_file_logging.pc=true\n'
                'file_logging/log_path="%s"\n' % LOG_PATH)
     # (MATRI_ARGS: more of the game's own arguments, e.g. "--selftest --gpu-partes" to run a self-test mode on the phone)
-    ARGS = 'command_line/extra_args="-- --timing%s"' % ((' ' + os.environ['MATRI_ARGS']) if os.environ.get('MATRI_ARGS') else '')
+    ARGS = 'command_line/extra_args="-- --timing%s%s"' % (
+        '' if LITE else ' ' + android_copia.MOBILE_ARGS,
+        (' ' + os.environ['MATRI_ARGS']) if os.environ.get('MATRI_ARGS') else '')
     def _presets(t: str) -> str:
         if CAMUNAS:                                  # (the copy's Android preset only: Camuñas's data go in)
             head_c, sep_c, rest_c = t.partition('name="Android"')
@@ -211,11 +212,12 @@ with zipfile.ZipFile(OUT) as zin, zipfile.ZipFile(tmp, 'w', compression=zipfile.
         zout.writestr('assets/' + rel, content, compress_type=ctype)
 n = len(radio_entries)
 aligned = OUT.with_name('_aligned.apk')
-subprocess.run([str(BT / 'zipalign.exe'), '-f', '-p', '4', str(tmp), str(aligned)], check=True)
+subprocess.run([str(BT / 'zipalign.exe'), '-f', '-P', '16', '4', str(tmp), str(aligned)], check=True)
 signer = str(BT / 'apksigner.bat')
 subprocess.run([signer, 'sign', '--v1-signing-enabled', 'false', '--ks', str(AND / 'matritellus-release.keystore'), '--ks-key-alias', 'matritellus',
                 '--ks-pass', 'file:' + str(AND / 'keystore_pass.txt'), '--out', str(OUT), str(aligned)], env=env, check=True, shell=True)
 subprocess.run([signer, 'verify', str(OUT)], env=env, check=True, shell=True)
+subprocess.run([str(BT / 'zipalign.exe'), '-c', '-P', '16', '4', str(OUT)], check=True)
 # Verify every station and track from index.json is both in the APK and registered in assets.sparsepck
 with zipfile.ZipFile(OUT) as zchk:
     names = set(zchk.namelist())

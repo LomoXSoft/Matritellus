@@ -1,0 +1,218 @@
+extends "res://scripts/carga_pared.gd"
+## The saves are read by game.gd. This book only shows the checkpoint,
+## even if the player is still in a different town or a different game.
+const BOOK_LAYER := "PartidasCarga"
+const LEFT := 48
+const ROW := 94
+const FIRST := 88
+var loading := false
+var selected := -1
+var _book: Control
+var _page: Control
+var _rows: Array = []
+var _portraits: Array = []
+var _back: Label
+var _task: Label
+var _note: Label
+var _town: Label
+var _picture: Control
+var _figures: Texture2D
+var _who := ""
+var _clock := false
+var _turn: Tween
+var _foot: RichTextLabel
+
+## After the bridge all chapters share the same step. Show only errands
+## that the save has already revealed. Never call into the live NPCs.
+static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
+	if st.get("est_done", false) and not st.get("ju_done", false):
+		return ["ju_title", "juani", "log_ju_noche" if st.get("ju_on", false) else "obj_ju_meet"]
+	if not st.has("estacion") and not st.get("est_done", false):
+		if st.get("est_tres", false):
+			return ["est_title", "alberto", "obj_est_pagar" if pc >= station_cost else "obj_est_pc", station_cost]
+		if st.get("est_on", false):
+			var n := 0
+			for key in ["est_felipe", "est_eco", "est_alcalde"]:
+				if st.get(key, false):
+					n += 1
+			return ["est_title", "alberto", "obj_est_tres", n]
+		if st.get("est_called", false) or st.get("est_met", false):
+			return ["est_title", "alberto", "obj_est_meet"]
+	if (st.get("eco_called", false) or st.get("eco_met", false)) and not st.get("eco_done", false):
+		return ["eco_title", "ecoletas", "obj_ver_eco"]
+	if (st.get("xandro_called", false) or st.get("xandro_intro", false)) and not st.get("xandro_won", false):
+		return ["xandro_story_title", "xandro", "obj_ver_xandro"]
+	if st.has("koke") and not st.has("koke_ok") and not st.has("koke_done_h") and not st.get("xandro_won", false):
+		return ["koke_story_title", "koke", "obj_koke_coche" if st.has("koke_brief") else "obj_ver_koke"]
+	if st.get("casa") is Dictionary and st["casa"].get("st") == "paca":
+		return ["reg_herencia", "paca", "obj_casa_paca"]
+	return []
+
+func _ready() -> void:
+	super()
+	title(Loc.t("book_title"))
+	_book = panel(sheet, Rect2(176, 161, 1048, 444))
+	_book.pivot_offset = _book.size * 0.5
+	_book.rotation = -0.017
+	_book.draw.connect(_cover)
+	label(_book, Rect2(LEFT, 24, 437, 57), Loc.t("m_saves"), 35, INK, true)
+	for i in 3:
+		var y := FIRST + i * ROW
+		var row := panel(_book, Rect2(LEFT, y, 444, ROW))
+		row.draw.connect(_row.bind(row, i))
+		var number := label(row, Rect2(0, 17, 44, 44), str(i+1), 27)
+		var mission := label(row, Rect2(60, 2, 310, 46), "", 29, INK, true)
+		var data := label(row, Rect2(60, 46, 310, 32), "", 20, MUTED, true)
+		data.add_theme_font_override("font", ThemeDB.fallback_font)
+		_rows.append([row, number, mission, data])
+	_back = label(_book, Rect2(LEFT, 371, 440, 49), Loc.t("m_back"), 27, MUTED)
+	_page = panel(_book, Rect2(524, 0, 524, 444))
+	_page.draw.connect(_paper.bind(_page))
+	_task = label(_page, Rect2(48, 24, 429, 57), "", 36, BLUE, true)
+	_note = label(_page, Rect2(48, 88, 433, 130), "", 29, INK, true, true)
+	_note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_town = label(_page, Rect2(32, 353, 228, 53), "", 31, BLUE)
+	_town.rotation = -0.06
+	_picture = panel(_page, Rect2(43, 232, 428, 178))
+	_picture.draw.connect(_illustrate)
+	var rings := panel(_book, Rect2(497, 0, 54, 444))
+	rings.draw.connect(_rings.bind(rings))
+	_foot = RichTextLabel.new()
+	_foot.bbcode_enabled = true
+	_foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_foot.offset_top = -51
+	_foot.offset_bottom = -7
+	_foot.scroll_active = false
+	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_foot.add_theme_font_size_override("normal_font_size", 19)
+	_foot.add_theme_color_override("default_color", PAPER)
+	add_child(_foot)
+
+func row_at(pos: Vector2, items: Array) -> int:
+	if loading:
+		return -1
+	if Touch.on and selected in [0,1,2] and _foot.get_global_rect().has_point(pos) and absf(pos.x - size.x * 0.5) <= 165:
+		return selected
+	var p := _book.get_global_transform_with_canvas().affine_inverse() * pos
+	if p.x < 25 or p.x > 505:
+		return -1
+	if p.y >= 370 and p.y <= 429:
+		return 3
+	var i := floori((p.y - FIRST) / ROW)
+	return i if i >= 0 and i < 3 and items[i].has("do") else -1
+
+func show_slots(items: Array, pick: int, opening := false) -> void:
+	if loading:
+		return
+	loading = opening
+	_foot.text = Loc.t("loading") if loading else (Loc.t("menu_continue") if Touch.on else Loc.t("m_foot"))
+	_back.visible = not loading
+	_back.add_theme_color_override("font_color", BLUE if pick == 3 else MUTED)
+	if loading:
+		for frame in _portraits:
+			frame.queue_free()
+		_portraits.clear()
+	for i in 3:
+		var it: Dictionary = items[i]
+		var row: Array = _rows[i]
+		var enabled := it.has("summary")
+		var colour := BLUE if i == pick else (INK if enabled else MUTED)
+		row[1].add_theme_color_override("font_color", PAPER if i == pick else colour)
+		row[2].add_theme_color_override("font_color", colour)
+		fit(row[2], it["mission"], 29)
+		fit(row[3], it.get("summary", ""), 20)
+		row[0].queue_redraw()
+		if selected == -1 and not loading and enabled:
+			var face := Menu.Portrait.framed(it["face"], Vector2i(51, 63))
+			face.position = Vector2(378, 6)
+			row[0].add_child(face)
+			_portraits.append(face)
+	var changed := selected != pick
+	selected = pick
+	if pick == 3:
+		if not items.slice(0, 3).any(func(it): return it.has("summary")):
+			_task.text = Loc.t("m_empty")
+			_picture.hide()
+			_foot.text = ""
+		return
+	_page.visible = true
+	var current: Dictionary = items[pick]
+	_clock = current["camunas"]
+	_who = current["who"]
+	var town := "Camuñas" if _clock else "Madridejos"
+	_town.text = town
+	fit(_task, current["task"], 36)
+	fit(_note, current["objective"], 29)
+	_picture.queue_redraw()
+	if opening:
+		title(Loc.t("book_return") % town)
+		set_progress(0)
+	if changed or opening:
+		if _turn != null:
+			_turn.kill()
+		_page.scale.x = 0.96 if opening else 0.78
+		_page.modulate.a = 1.0 if opening else 0.38
+		_turn = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_turn.tween_property(_page, "scale:x", 1.0, 0.24)
+		_turn.tween_property(_page, "modulate:a", 1.0, 0.18)
+
+func _row(row: Control, i: int) -> void:
+	row.draw_circle(Vector2(22,39), 20, BLUE if i == selected else INK, i == selected, -1 if i == selected else 2, true)
+	if i == selected:
+		brush(row, 57, 78, 296)
+
+func _cover() -> void:
+	var r := Rect2(Vector2.ZERO, _book.size)
+	_book.draw_rect(Rect2(Vector2(4,8),r.size), Color(INK,0.17))
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(14)
+	sb.set_border_width_all(4)
+	sb.bg_color = Color("854c35")
+	sb.border_color = Color("5b3324")
+	_book.draw_style_box(sb, r)
+	_book.draw_rect(Rect2(14,14,1020,418), Color("dcc9ab"))
+	_paper(_book)
+	_book.draw_colored_polygon(PackedVector2Array([Vector2(70,426),Vector2(103,426),Vector2(103,474),Vector2(87,462),Vector2(70,474)]),RED)
+
+func _paper(c: Control) -> void:
+	var x := 14 if c == _book else 0
+	c.draw_rect(Rect2(x,13,510,413), PAPER)
+	for i in 10:
+		c.draw_line(Vector2(x,53+i*40), Vector2(x+510,53+i*40), Color(BLUE,0.16),1,true)
+	for j in 8:
+		c.draw_rect(Rect2(520-j*4 if c == _book else j*4,13,4,413), Color(INK, 0.12-j*0.015))
+
+func _rings(c: Control) -> void:
+	for i in 9:
+		var y := 46 + 44*i
+		c.draw_line(Vector2(6,y+2),Vector2(48,y+2),Color(INK,0.22),12)
+		c.draw_line(Vector2(5,y),Vector2(49,y),Color("755f49"),10)
+		c.draw_line(Vector2(6,y-1),Vector2(48,y-1),Color("dbc5a0"),6)
+		c.draw_line(Vector2(7,y-2),Vector2(47,y-2),PAPER,2)
+
+func _illustrate() -> void:
+	var c := _picture
+	if _clock:
+		# The Reloj and the blue skirting of the map's houses.
+		for x in [31, 126]:
+			c.draw_rect(Rect2(x,86,47,38), PAPER)
+			c.draw_rect(Rect2(x,86,47,38), INK,false,2)
+			c.draw_rect(Rect2(x,117,47,7),BLUE)
+			c.draw_rect(Rect2(x+16,104,14,20),INK)
+			c.draw_colored_polygon(PackedVector2Array([Vector2(x-4,86),Vector2(x+4,74),Vector2(x+43,74),Vector2(x+51,86)]),TILES[0])
+		c.draw_rect(Rect2(78,36,48,88),INK,false,2)
+		c.draw_arc(Vector2(102,61),16,0,TAU,32,INK,2,true)
+		c.draw_polyline(PackedVector2Array([Vector2(102,49),Vector2(102,61),Vector2(111,65)]),INK,2,true)
+		c.draw_rect(Rect2(87,13,30,23),INK,false,2)
+		c.draw_rect(Rect2(97,20,10,16),INK)
+		c.draw_colored_polygon(PackedVector2Array([Vector2(82,13),Vector2(102,-9),Vector2(122,13)]),RED)
+	else:
+		if _figures == null:
+			_figures = load(Menu.FIGURES)
+		c.draw_texture_rect(_figures,Rect2(23,1,160,120),false)
+	if _who != "":
+		c.draw_set_transform(Vector2(278,-9),0.105,Vector2.ONE)
+		var caption := String(Loc.t("n_" + _who)).get_slice(" (",0)
+		photo(c, _who, 128, caption)
+

@@ -34,9 +34,13 @@ var lanes_u: Array = []             # the walks running south (constant u) and e
 var lanes_v: Array = []
 var _t := 0.0
 var _day := -1
+var _links := {}                   # crossings and rows are fixed once the cemetery has been built
+var _row_centres := PackedVector2Array()
 
 func setup(game) -> void:
 	G = game
+	_links.clear()
+	_row_centres.clear()
 	cm = G.world.get("cementerio") if G.get("world") != null else null
 	if cm == null:
 		return
@@ -99,17 +103,29 @@ func _edge_ok(a: Vector2i, b: Vector2i) -> bool:
 		return lanes_v[a.y] in [86.0, 125.5] or a.y == 0 or a.y == lanes_v.size() - 1
 	return true
 
+## Keep the original search order for both shortest paths and random strolls.
+func _neighbours(c: Vector2i) -> Array:
+	if not _links.has(c):
+		var adjacent := []
+		for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			var nx: Vector2i = c + d
+			if nx.x >= 0 and nx.y >= 0 and nx.x < lanes_u.size() and nx.y < lanes_v.size() and _edge_ok(c, nx):
+				adjacent.append(nx)
+		_links[c] = adjacent
+	return _links[c]
+
 ## the crossings from one to the other, by the walks (breadth first over the grid)
 func _route(from: Vector2i, to: Vector2i) -> Array:
 	var prev := {from: from}
 	var todo: Array = [from]
-	while not todo.is_empty():
-		var c: Vector2i = todo.pop_front()
+	var head := 0
+	while head < todo.size():
+		var c: Vector2i = todo[head]
+		head += 1
 		if c == to:
 			break
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var nx: Vector2i = c + d
-			if nx.x < 0 or nx.y < 0 or nx.x >= lanes_u.size() or nx.y >= lanes_v.size() or prev.has(nx) or not _edge_ok(c, nx):
+		for nx: Vector2i in _neighbours(c):
+			if prev.has(nx):
 				continue
 			prev[nx] = c
 			todo.append(nx)
@@ -123,9 +139,12 @@ func _route(from: Vector2i, to: Vector2i) -> Array:
 	out.push_front(from)
 	return out
 
-## the crossing nearest a spot
+## Juani also uses this from the map, outside the regular walks.
 func _nearest(p: Vector2) -> Vector2i:
-	var f: Vector2 = _uv(p)
+	return _nearest_uv(_uv(p))
+
+## the crossing nearest a spot already in the cemetery frame
+func _nearest_uv(f: Vector2) -> Vector2i:
 	var best := Vector2i.ZERO
 	var bd := INF
 	for iu in range(lanes_u.size()):
@@ -153,10 +172,22 @@ func _uv(p: Vector2) -> Vector2:
 		q -= Vector2((e.x * jv.y - e.y * jv.x) / det, (ju.x * e.y - ju.y * e.x) / det)
 	return q
 
+func _nearby_rows(me: Vector2) -> Array:
+	if _row_centres.size() != cm.pair_rows.size():
+		_row_centres.clear()
+		for q in cm.pair_rows:
+			_row_centres.append(Vector2((float(q[0]) + float(q[1])) / 2.0, (float(q[2]) + float(q[3])) / 2.0))
+	var near := []
+	for i in range(_row_centres.size()):
+		if _row_centres[i].distance_to(me) < NEAR:
+			near.append(cm.pair_rows[i])
+	return near
+
 ## somewhere to go: a grave (into the aisle beside a row of them, from the walk at its end), or just another crossing
 func _plan(e: Dictionary) -> void:
 	var n = e["n"]
-	var here := _nearest(n.p)
+	var me := _uv(n.p)
+	var here := _nearest_uv(me)
 	var path: Array = []
 	if e.get("back") is Array:                         # (out of the aisle the way they came in, first)
 		path += (e["back"] as Array)
@@ -164,8 +195,7 @@ func _plan(e: Dictionary) -> void:
 		e.erase("back")
 	var face = null
 	if randf() < 0.75 and not cm.pair_rows.is_empty():
-		var me: Vector2 = _uv(n.p)                         # (a grave not far off: within 35 m if there is one)
-		var near: Array = cm.pair_rows.filter(func(q): return Vector2((float(q[0]) + float(q[1])) / 2.0, (float(q[2]) + float(q[3])) / 2.0).distance_to(me) < NEAR)
+		var near := _nearby_rows(me)
 		var pr: Array = (near if not near.is_empty() else cm.pair_rows).pick_random()
 		var top: bool = randf() < 0.5
 		var av: float = float(pr[2]) - 0.5 if top else float(pr[3]) + 0.5      # (the aisle, half a metre off the row)
@@ -205,11 +235,9 @@ func _plan(e: Dictionary) -> void:
 	else:                                              # (or on to the next crossing, or the one after)
 		var to := here
 		for k in range(1 + randi() % 2):
-			var steps: Array = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].filter(func(d):
-				var nx: Vector2i = to + d
-				return nx.x >= 0 and nx.y >= 0 and nx.x < lanes_u.size() and nx.y < lanes_v.size() and _edge_ok(to, nx))
+			var steps := _neighbours(to)
 			if not steps.is_empty():
-				to += steps.pick_random()
+				to = steps.pick_random()
 		for c in _route(here, to):
 			path.append(_node(c.x, c.y))
 	e["path"] = path

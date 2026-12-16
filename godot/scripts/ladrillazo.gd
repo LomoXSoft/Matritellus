@@ -415,6 +415,7 @@ func _game_over() -> void:
 		best = score
 		new_best = score > 0
 		G.stats["ladrillazo_mejor"] = best
+		G.diario.publish("maquina")
 	Sfx.jingle([392, 349, 311, 262, 196], 0.16)
 	Sfx.noise(0.4, -12.0)
 	Touch._context_tick()

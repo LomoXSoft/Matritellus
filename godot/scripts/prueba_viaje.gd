@@ -1115,10 +1115,16 @@ func _real(leg: int) -> void:
 				"leaving for the main menu from Camuñas brings Madridejos's title back (phase %s); the save says Camuñas" % g.phase)
 			g.chavisca = false
 			_next(3)
-			g._continue(0)
+			g.menu.open("slots")
+			var book = g.menu.book
+			T._check(book != null and book.selected == 0 and book._clock, "the book shows the Reloj for the Camuñas save")
+			await g._open_saved(0)
+			T._check(book != null and book.loading and book.get_parent().get_parent() == g.get_tree().root,
+				"the selected page stays up while changing towns")
 			await _wait_gone()
 		3:      # Camuñas again, from the title; back by the gate, in a car
 			await _settle()
+			T._check(not g.get_tree().root.has_node("PartidasCarga"), "the book closes after resuming in Camuñas")
 			var d: Dictionary = _file(false)
 			var at: Array = d.get("at", [0, 0, 0])
 			T._check(MapData.town == "camunas" and V.visiting() and V.arrived == "load" and g.player.p.distance_to(Vector2(float(at[0]), float(at[1]))) < 0.6,

@@ -65,6 +65,7 @@ var _wander_i := 0
 var _was_in_shop := false
 var _told := false                  # (the cashier has told you why she is banned, this time round)
 var _posters: Array = []
+var photo_from_package := false
 
 func setup(game) -> void:
 	G = game
@@ -391,8 +392,7 @@ func _finish(who) -> void:
 		G.side = null
 	G.money += PAY
 	G._refresh_counts()
-	G.hud.stamp(Loc.t("stamp_done"))
-	Sfx.jingle([523, 659, 784, 1047], 0.12)
+	G.diario.publish("pili")
 	G.folk.add("pili", 5)
 	G.add_pc(PC, true)
 	G._mission_done()
@@ -434,7 +434,14 @@ func _put_posters(t) -> void:
 
 func _poster_photo() -> void:
 	var img: Image = null
-	if DisplayServer.get_name() != "headless":
+	var args := OS.get_cmdline_user_args()
+	if args.has("--pili-envio") and not args.has("--sin-envio") and not args.has("--preparar"):
+		var before := Time.get_ticks_usec()
+		img = Portrait.read_fixed("res://envio/pili.foto", Vector2i(120, 148))
+		photo_from_package = img != null
+		if photo_from_package and args.has("--timing"):
+			print("boot: market portrait from package %.2f ms" % ((Time.get_ticks_usec() - before) * 0.001))
+	if img == null and DisplayServer.get_name() != "headless":
 		var vp: SubViewport = Portrait.viewport(PILI_LOOK, Vector2i(120, 148))
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		G.add_child(vp)
@@ -442,6 +449,8 @@ func _poster_photo() -> void:
 		await RenderingServer.frame_post_draw
 		img = vp.get_texture().get_image() if vp.get_texture() != null else null
 		vp.queue_free()
+		if args.has("--hornear-interiores") and args.has("--preparar"):
+			Portrait.write_fixed("pili", img, Vector2i(120, 148))
 	var tex := ImageTexture.create_from_image(poster_image(img))
 	for m in _posters:
 		(m as StandardMaterial3D).albedo_color = Color.WHITE

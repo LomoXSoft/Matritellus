@@ -24,7 +24,6 @@ CSC = r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 DIST = os.path.join(ROOT, 'dist')
 GAME = os.path.join(DIST, 'Matritellus')
 BUILD = os.path.join(DIST, '_build')
-USERDATA = os.path.join(os.environ.get('APPDATA', ''), 'Godot', 'app_userdata', 'Matritellus')
 
 def run(args, **kw):
     print('>', ' '.join(os.path.basename(a) if os.path.isabs(a) else a for a in args))
@@ -46,6 +45,7 @@ def assemble():
     shutil.copy2(os.path.join(ROOT, 'godot', 'icon.ico'), os.path.join(GAME, 'Matritellus.ico'))
     radio = os.path.join(ROOT, 'godot', 'radio')
     os.makedirs(os.path.join(GAME, 'radio'))
+    shutil.copytree(os.path.join(radio, 'eventos'), os.path.join(GAME, 'radio', 'eventos'))
     shutil.copy2(os.path.join(radio, 'LEEME.txt'), os.path.join(GAME, 'radio', 'LEEME.txt'))
     if os.path.exists(os.path.join(radio, 'entrada.txt')):            # which tunes the game may open with
         shutil.copy2(os.path.join(radio, 'entrada.txt'), os.path.join(GAME, 'radio', 'entrada.txt'))
@@ -56,12 +56,14 @@ def assemble():
     print('assembled', GAME, 'with', n - 1, 'stations')
 
 def pack():
+    from version_pc import version_label
     os.makedirs(BUILD, exist_ok=True)
     today = datetime.date.today()
     version = '%d.%d.%d.0' % (today.year, today.month, today.day)
     src = os.path.join(HERE, 'instalador', 'Instalador.cs')
     info = os.path.join(BUILD, 'version.cs')
     with open(info, 'w', encoding='utf8') as f:
+        f.write('[assembly: System.Reflection.AssemblyInformationalVersion("%s")]\n' % version_label())
         f.write('[assembly: System.Reflection.AssemblyVersion("%s")]\n[assembly: System.Reflection.AssemblyTitle("Matritellus")]\n'
                 '[assembly: System.Reflection.AssemblyProduct("Matritellus")]\n[assembly: System.Reflection.AssemblyCompany("LomoXGames")]\n' % version)
     ico = os.path.join(ROOT, 'godot', 'icon.ico')
@@ -83,7 +85,7 @@ def pack():
                 z.write(full, rel, zipfile.ZIP_STORED if rel.lower().endswith(('.ogg', '.mp3', '.png')) else zipfile.ZIP_DEFLATED)
                 total += os.path.getsize(full)
         z.write(un, 'Desinstalar.exe')
-        cache = os.path.join(USERDATA, 'ground.cache')
+        cache = os.path.join(ROOT, 'godot', 'envio', 'ground.cache')
         if os.path.exists(cache):                                     # the ground, cut already for this map
             z.write(cache, '_userdata/ground.cache', zipfile.ZIP_STORED)
             total += os.path.getsize(cache)

@@ -9,7 +9,7 @@ extends RefCounted
 ## - the shipped ground and plants carry the same fingerprint as the game's own (the map's, their version): they fit or not;
 ## - the houses' carry ship_key() (lotes.gd), made of res://envio/sello.txt, written by the same run of the tool that
 ##   made them from the same scripts, plus the renderer, packed or not, the engine and the game's version;
-## - each shipped file is copied once per sello (user://envio.txt): a copy that did not fit is not copied again;
+## - only a complete copy published in user:// uses its mark. A failed transfer can be retried;
 ## - never in the editor (its res://envio/ may be old), nor in the self-test, unless `--envio-prueba`, which uses its own
 ##   names in user:// ("envio_prueba_*"), so the real caches are not touched, and acts as a first start of a package.
 
@@ -50,17 +50,11 @@ static func fetch(name: String) -> bool:
 		return false
 	var t0 := Time.get_ticks_msec()
 	var dst := user_path(name)
-	var ok := _copy(src, dst + ".tmp")
-	var d := DirAccess.open("user://")
-	if ok and d != null:
-		if d.file_exists(dst.get_file()):
-			d.remove(dst.get_file())
-		ok = d.rename(dst.get_file() + ".tmp", dst.get_file()) == OK
-	elif d != null:
-		d.remove(dst.get_file() + ".tmp")
-	var f := FileAccess.open(_done_path(), FileAccess.WRITE)
-	if f != null:
-		f.store_string(done.strip_edges() + ("\n" if done.strip_edges() != "" else "") + mark + "\n")
+	var ok := _install(src, dst)
+	if ok:
+		var f := FileAccess.open(_done_path(), FileAccess.WRITE)
+		if f != null:
+			f.store_string(done.strip_edges() + ("\n" if done.strip_edges() != "" else "") + mark + "\n")
 	if OS.get_cmdline_user_args().has("--timing"):
 		print("envio: %s copied from the package in %d ms (%s)" % [name, Time.get_ticks_msec() - t0, "ok" if ok else "FAILED"])
 	return ok
@@ -68,17 +62,52 @@ static func fetch(name: String) -> bool:
 static func _done_path() -> String:
 	return "user://envio_prueba.txt" if trying else DONE
 
+static func _install(src: String, dst: String) -> bool:
+	var path := ProjectSettings.globalize_path(dst)
+	var old := path + ".prev"
+	var tmp := path + ".tmp"
+	if FileAccess.file_exists(old):
+		if not FileAccess.file_exists(path):
+			if DirAccess.rename_absolute(old, path) != OK:
+				return false
+		elif DirAccess.remove_absolute(old) != OK:
+			return false
+	if not _copy(src, tmp):
+		if FileAccess.file_exists(tmp):
+			DirAccess.remove_absolute(tmp)
+		return false
+	var replace := FileAccess.file_exists(path)
+	if replace and DirAccess.rename_absolute(path, old) != OK:
+		DirAccess.remove_absolute(tmp)
+		return false
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		if replace:
+			DirAccess.rename_absolute(old, path)
+		DirAccess.remove_absolute(tmp)
+		return false
+	if replace:
+		DirAccess.remove_absolute(old)
+	return true
+
 static func _copy(src: String, dst: String) -> bool:
 	var a := FileAccess.open(src, FileAccess.READ)
-	var b := FileAccess.open(dst, FileAccess.WRITE)
-	if a == null or b == null:
+	if a == null or a.get_length() == 0:
 		return false
-	var left := a.get_length()
+	var b := FileAccess.open(dst, FileAccess.WRITE)
+	if b == null:
+		return false
+	var size := a.get_length()
+	var left := size
 	while left > 0:
 		var n := mini(CHUNK, left)
-		b.store_buffer(a.get_buffer(n))
+		var block := a.get_buffer(n)
+		if block.size() != n:
+			return false
+		b.store_buffer(block)
+		if b.get_error() != OK:
+			return false
 		left -= n
-	var whole := a.get_error() == OK or a.get_error() == ERR_FILE_EOF
-	whole = whole and b.get_error() == OK
+	b.flush()
+	var whole := b.get_error() == OK and b.get_length() == size
 	b.close()
 	return whole

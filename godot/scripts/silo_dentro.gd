@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the Silo del Tío Anaranjao (silo.gd builds its wall and its gate on the Calle de San Agustín). The
 ## user, 21 November 2026: "Aparte de la fachada quiero que se pueda visitar por dentro (hay varias fotos 360 por
 ## dentro), con sus muebles y utensilios de como vivía antes la gente bajo tierra en la mancha". A set built far out in
@@ -238,6 +238,7 @@ func _hearth_tiles() -> Image:
 ## its gate in the street, where you come out to and which way you face there
 func build(world, at: Vector2, out: Vector2, heading: float) -> void:
 	W = world
+	_interior_materials([], ["esparto", "vichy_rojo", "vichy_azul", "mantel", "rosas", "rosas_cortina", "colcha_azul", "rayas", "damasco"])
 	door_out = at
 	out_spawn = out
 	out_h = heading

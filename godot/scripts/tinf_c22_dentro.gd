@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of «Tatuajes Veneno», the tattoo and piercing shop in the cut corner of house 22 of the Calle del
 ## Teniente Infante (tinf_c22.gd builds its front). The user, 6 December 2026, through Sistemas: «hacer tatuajes
 ## veneno por dentro con un tatuador [...] que se llame Kiko el Tatus». A set built far out in the fields, like the

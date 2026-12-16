@@ -15,6 +15,7 @@ extends Node
 ##                          turned and try again; a target behind them is reached with a three-point turn
 
 const CarS = preload("res://scripts/car.gd")
+const NpcS = preload("res://scripts/npc.gd")
 ## Far off, a neighbour's car goes along its lane on its own, without the physics (the user, 17 Nov 2026: "Si, coches
 ## lejanos sin física completa"; a car driving cost the engine about half a millisecond a tick wherever it was): this far
 ## from you, or this far when it is out of the picture; and back to a real car nearer than RAILS_BACK, or than
@@ -60,12 +61,17 @@ var _pool: Array = []         # cars left far behind, put away to be used again 
 const POOL := 10
 var _warm: Array = []         # one of each kind never pooled (patrol cars, the tow truck), built while loading and kept hidden (prewarm)
 var max_cars := MAX_CARS        # (the graphics option "traffic": fewer when it is light)
-var _obs: Array = []          # what there is to run into this tick: [position, radius, velocity, kind, owner]
-var _still: Array = []        # ...of which what stands still (asleep parked cars, the trailers): made again twice a second
+var _obs: Array:              # full snapshot for the self-test, parked obstacles first
+	get:
+		return _still + _moving
+var _moving: Array = []       # [position, radius, velocity, kind, owner], rebuilt every driving tick
+var _still: Array = []        # sleeping cars and trailers, rebuilt every 30 ticks
 var _still_t := 0
 const CELL := 38.0
 var lights = null               # the crossroads' traffic lights, once built (semaforos.gd): where a car must stop
-var _cells := {}              # the same, by map cell (Vector2i -> Array), so each car only looks at its surroundings
+var _cells := {}              # by map cell (Vector2i -> Array), so each car only looks at its surroundings
+var _still_cells := {}        # same lifetime as _still, even if an entry wakes up between two snapshots
+var split_index := not OS.get_cmdline_user_args().has("--trafico-indice-entero")
 
 func setup(game_) -> void:
 	game = game_
@@ -378,12 +384,17 @@ func has_patrol() -> bool:
 	return false
 
 # ---------------- what is out there ----------------
-func _add_vehicle(c, owner = null, vel = null) -> void:
-	var f := Vector2(sin(c.h), cos(c.h))
+func _add_vehicle(out: Array, c, owner = null, vel = null, at_light := false) -> void:
+	var h: float = c.h
+	var f := Vector2(sin(h), cos(h))
 	var rr: float = c.spec["wid"] * 0.55
-	var at := Vector2(c.global_position.x, c.global_position.z)
-	for k in [-c.off, c.off]:                # a car is two circles: nose and tail
-		_obs.append([at + f * k, rr, c.vel if vel == null else vel, VEHICLE, c if owner == null else owner])
+	var pos: Vector3 = c.global_position
+	var at := Vector2(pos.x, pos.z)
+	var offset: Vector2 = f * c.off
+	var speed: Vector2 = f if at_light else (c.vel if vel == null else vel)
+	var who = c if owner == null else owner
+	out.append([at - offset, rr, speed, VEHICLE, who])
+	out.append([at + offset, rr, speed, VEHICLE, who])
 
 ## (The user's 2K at 30-odd fps, 16 Nov 2026: working out every parked car's two circles, every tick, was most of what
 ## the traffic cost. Those asleep -- `freeze`, nowhere near you -- and the trailers do not move: they are worked out
@@ -391,69 +402,87 @@ func _add_vehicle(c, owner = null, vel = null) -> void:
 func _gather(pp: Vector2) -> void:
 	if _still_t <= 0:                          # (counted down every tick in tick(), gathered or not)
 		_still_t = 30
-		_obs.clear()
-		for o in game.cars:
-			if o.freeze and not o.running:
-				_add_vehicle(o)
+		_still.clear()
+		_still_cells.clear()
+		for o: CarS in game.cars:
+			if o.is_freeze_enabled() and not o.running:
+				_add_vehicle(_still, o)
 		for r in game.props.ramps:               # the trailers parked along the streets
 			var f := Vector2(sin(r["h"]), cos(r["h"]))
 			for k in [-2.6, 0.0, 2.6, 4.9]:
-				_obs.append([(r["p"] as Vector2) + f * k, 1.6, Vector2.ZERO, FIXED, null])
-		_still = _obs.duplicate()
-	_obs = _still.duplicate()
-	for o in game.cars:
-		if not (o.freeze and not o.running):
-			_add_vehicle(o)
+				_still.append([(r["p"] as Vector2) + f * k, 1.6, Vector2.ZERO, FIXED, null])
+	_moving.clear()
+	for o: CarS in game.cars:
+		if not (o.is_freeze_enabled() and not o.running):
+			_add_vehicle(_moving, o)
 	for e in list:                           # (one waiting at a red light counts as on its way: those behind queue, not overtake)
-		_add_vehicle(e["car"], null, Vector2(sin(e["car"].h), cos(e["car"].h)) if e.get("at_light", false) else null)
+		_add_vehicle(_moving, e["car"], null, null, e.get("at_light", false))
 	for e in game.police.cops:
-		_add_vehicle(e["car"])
+		_add_vehicle(_moving, e["car"])
 	for o in extra:
 		if is_instance_valid(o):
-			_add_vehicle(o)
+			_add_vehicle(_moving, o)
 	for job in game.tow.jobs:                # broken down, or on the hook (then it belongs to the truck pulling it)
 		if not is_instance_valid(job["car"]):
 			continue                             # (taken away by something else: tow.gd lets the job go on its next tick)
 		var truck = job["truck"]["car"] if job["truck"] != null else null
 		var pulling: bool = job["state"] == "tow" and truck != null and is_instance_valid(truck)
-		_add_vehicle(job["car"], truck if pulling else null, truck.vel if pulling else null)
+		_add_vehicle(_moving, job["car"], truck if pulling else null, truck.vel if pulling else null)
 	if game.in_car == null:
-		_obs.append([game.player.p, 0.7, Vector2.ZERO, PERSON, game.player])      # (you: the one person a car on a job still brakes for)
+		_moving.append([game.player.p, 0.7, Vector2.ZERO, PERSON, game.player])      # (you: the one person a car on a job still brakes for)
 	var multi: bool = not game.others.is_empty()
 	if multi:                                # (split screen: players 2..4 on foot are braked for as you are)
 		for sl in game.coop_local.slots:
 			var ch = sl.get("chara")
 			if ch != null and is_instance_valid(ch) and sl.get("car") == null and sl.get("passenger") == null:
-				_obs.append([ch.p, 0.7, Vector2.ZERO, PERSON, ch])
+				_moving.append([ch.p, 0.7, Vector2.ZERO, PERSON, ch])
 	var reach2: float = OBS_REACH * OBS_REACH if lean else INF
-	for n in game.npcs:
-		if n.visible and not n.away:
-			var d2: float = (n.p as Vector2).distance_squared_to(pp)
+	for n: NpcS in game.npcs:
+		if n.is_visible() and not n.away:
+			# Same XZ as chara.p, reading the global transform only once.
+			var at := n.global_position
+			var p := Vector2(at.x, at.z)
+			var d2: float = p.distance_squared_to(pp)
 			if multi:                            # (or near another player: still one pass)
-				d2 = minf(d2, game.others_d2(n.p))
+				d2 = minf(d2, game.others_d2(p))
 			if d2 < reach2:
-				_obs.append([n.p, 0.6, Vector2.ZERO, PERSON, null, n])      # (the neighbour last: game.can_run_over)
+				_moving.append([p, 0.6, Vector2.ZERO, PERSON, null, n])      # (the neighbour last: game.can_run_over)
 
 func _index() -> void:
-	_cells.clear()
-	for o in _obs:
-		var key := Vector2i(int(floor(o[0].x / CELL)), int(floor(o[0].y / CELL)))
-		var list = _cells.get(key)
-		if list == null:
-			_cells[key] = [o]
+	if not split_index:
+		_still_cells.clear()
+		_index_rows(_obs, _cells)
+		return
+	if _still_cells.is_empty() and not _still.is_empty():
+		_index_rows(_still, _still_cells)
+	_index_rows(_moving, _cells)
+
+func _index_rows(rows: Array, cells: Dictionary) -> void:
+	cells.clear()
+	for o in rows:
+		var p: Vector2 = o[0]
+		var key := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+		var bucket = cells.get(key)
+		if bucket == null:
+			cells[key] = [o]
 		else:
-			list.append(o)
+			bucket.append(o)
 
 ## everything within a cell or so of this spot
 func _around(p: Vector2) -> Array:
 	var out: Array = []
-	var cx := int(floor(p.x / CELL))
-	var cy := int(floor(p.y / CELL))
+	var cx := floori(p.x / CELL)
+	var cy := floori(p.y / CELL)
 	for ax in range(cx - 1, cx + 2):
 		for ay in range(cy - 1, cy + 2):
-			var list = _cells.get(Vector2i(ax, ay))
-			if list != null:
-				out.append_array(list)
+			# Preserve the old order within each cell, including ties at the bonnet.
+			var key := Vector2i(ax, ay)
+			var parked = _still_cells.get(key)
+			if parked != null:
+				out.append_array(parked)
+			var moving = _cells.get(key)
+			if moving != null:
+				out.append_array(moving)
 	return out
 
 ## is this thing standing still (so it has to be driven round rather than waited for)?
@@ -505,7 +534,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		_index()
 		gathered = true
 	var tick_dt := dt
-	for e in list.duplicate():
+	for e: Dictionary in list.duplicate():
 		dt = tick_dt
 		if lean and e.has("rail") and not e.get("rail_seen", true):      # (along its lane out of the picture: in bigger steps)
 			e["rail_acc"] = float(e.get("rail_acc", 0.0)) + dt
@@ -514,7 +543,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 			dt = e["rail_acc"]
 		e["rail_acc"] = 0.0
 		_probe_to("rail cars" if e.has("rail") else "cars driven")
-		var c = e["car"]
+		var c: CarS = e["car"]
 		var cp: Vector2 = c.p
 		var far := cp.distance_to(pp)
 		if not game.others.is_empty():               # (split screen: from the nearest player)
@@ -592,7 +621,8 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var half: float = c.spec["wid"] / 2.0
 		var nose: float = c.spec["len"] / 2.0
 		var lane := clampf(hw * 0.3, 0.6, 1.25)        # keep right
-		var f := Vector2(sin(c.h), cos(c.h))
+		var heading: float = c.h
+		var f := Vector2(sin(heading), cos(heading))
 		var side := Vector2(-f.y, f.x)
 		var speed: float = c.forward_speed()
 		var duty := on_duty(e)
@@ -607,7 +637,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var lo := 1e9
 		var hi := -1e9
 		var oncoming := false
-		for o in around:
+		for o: Array in around:
 			if o[4] == c:
 				continue
 			var rel: Vector2 = (o[0] as Vector2) - from
@@ -641,7 +671,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 				if walled:
 					continue
 				var clear := true
-				for st in standing:
+				for st: Array in standing:
 					if st[1] + st[2] > cand - half - 0.15 and st[1] - st[2] < cand + half + 0.15:
 						clear = false
 				if clear:
@@ -658,14 +688,14 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		e["lat"] = move_toward(float(e.get("lat", lane)), target, 3.2 * dt)
 		var dodging: bool = absf(float(e["lat"]) - lane) > 0.3
 		var aim: Vector2 = from + u * minf(length, along + (6.5 if dodging else 9.0)) + rightv * float(e["lat"])
-		var diff := angle_difference(c.h, atan2(aim.x - cp.x, aim.y - cp.y))
+		var diff := angle_difference(heading, atan2(aim.x - cp.x, aim.y - cp.y))
 		var steer := clampf(diff * 2.2, -1.0, 1.0)
 
 		# --- backing off: out of a wedge, or the first half of a three-point turn ---
 		if float(e.get("rev", 0.0)) > 0.0:
 			e["rev"] -= dt
 			var behind := false
-			for o in around:
+			for o: Array in around:
 				if o[4] == c:
 					continue
 				var rb: Vector2 = (o[0] as Vector2) - cp
@@ -687,7 +717,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var near_d := 1e9
 		var near: Array = []
 		var reach := nose + 7.0 + maxf(0.0, speed) * 0.7
-		for o in around:
+		for o: Array in around:
 			if o[4] == c:
 				continue
 			var rel2: Vector2 = (o[0] as Vector2) - cp

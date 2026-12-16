@@ -79,8 +79,7 @@ func _finish() -> void:
 	G.chismes.mission_over("pintadas")        # (the town will talk about it: chismes.gd)
 	G.folk.add("chiki", 50)
 	G.add_pc(3, true)                            # (a side mission: three Puntos Cívicos)
-	G.hud.stamp(Loc.t("stamp_done"))
-	Sfx.jingle([523, 659, 784, 1047], 0.12)
+	G.diario.publish("pintadas")
 	G._refresh_counts()
 
 ## Talking to her. Returns true if it was handled here (otherwise she chats as ever).

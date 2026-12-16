@@ -53,6 +53,7 @@ const SPECS := {
 }
 
 static var _puff_mesh: SphereMesh
+static var _bonnet_mesh: SphereMesh
 static var _head_on: StandardMaterial3D
 static var _tail_on: StandardMaterial3D
 
@@ -5550,16 +5551,9 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 		inner.add_child(model)
 		msize = model.get_meta("size")
 		Modelos.cloud(kind, model)          # (before its wheels go to their springs)
-	var box := BoxShape3D.new()
-	box.size = Vector3(wid, bh + cab * 0.8, length)
-	var cs := CollisionShape3D.new()
-	cs.shape = box
-	cs.position = Vector3(0, by + cab * 0.4, 0)
 	if model != null:                       # no taller than the car that is seen (nor than the car of boxes was: masts and stacks do not count)
 		var box_top: float = minf(by + bh / 2.0 + cab * 0.8, GROUND + msize.y)
 		var box_foot: float = minf(by - bh / 2.0, box_top - 0.55)
-		box.size.y = box_top - box_foot
-		cs.position.y = (box_top + box_foot) / 2.0
 		top = GROUND + msize.y
 		var st: Array = _stepped(Modelos.cloud(kind, model), box_foot, box_top)
 		profile = st[1]
@@ -5569,6 +5563,12 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 			part.position = sh[1]
 			add_child(part)
 	else:
+		# Only the fallback body needs the single box. A model uses the steps above.
+		var box := BoxShape3D.new()
+		box.size = Vector3(wid, bh + cab * 0.8, length)
+		var cs := CollisionShape3D.new()
+		cs.shape = box
+		cs.position = Vector3(0, by + cab * 0.4, 0)
 		profile = [[-length / 2.0, length / 2.0, cs.position.y + box.size.y / 2.0, wid / 2.0]]
 		add_child(cs)
 	if model == null:
@@ -5671,14 +5671,19 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 	smoke.initial_velocity_max = 2.2
 	smoke.scale_amount_min = 0.5
 	smoke.scale_amount_max = 1.1
-	var sm := SphereMesh.new()
-	sm.radius = 0.3; sm.height = 0.6; sm.radial_segments = 8; sm.rings = 4
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.2, 0.2, 0.22, 0.75)
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.material = smat
-	smoke.mesh = sm
+	# The particles are independent. Their geometry and material never change.
+	if _bonnet_mesh == null:
+		var sm := SphereMesh.new()
+		sm.radius = 0.3; sm.height = 0.6; sm.radial_segments = 8; sm.rings = 4
+		var smat := StandardMaterial3D.new()
+		smat.albedo_color = Color(0.2, 0.2, 0.22, 0.75)
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.material = smat
+		_bonnet_mesh = sm
+		_prepare_puff()
+		_puff_mesh.get_rid()
+	smoke.mesh = _bonnet_mesh
 	smoke.emitting = false
 	add_child(smoke)
 	# which bits are lamps: anything painted headlamp yellow or white, and the red ones behind
@@ -5926,7 +5931,7 @@ func _grua(hex: int, by: float) -> void:
 		inner.add_child(name)
 
 # ---------------- exhaust ----------------
-func _emitter(pos: Vector3, dir: Vector3, colour: Color, amount: int, life: float, speed: float, puff: float, rise: float) -> CPUParticles3D:
+static func _prepare_puff() -> void:
 	if _puff_mesh == null:
 		_puff_mesh = SphereMesh.new()
 		_puff_mesh.radius = 0.5; _puff_mesh.height = 1.0; _puff_mesh.radial_segments = 8; _puff_mesh.rings = 4
@@ -5935,6 +5940,9 @@ func _emitter(pos: Vector3, dir: Vector3, colour: Color, amount: int, life: floa
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.vertex_color_use_as_albedo = true
 		_puff_mesh.material = m
+
+func _emitter(pos: Vector3, dir: Vector3, colour: Color, amount: int, life: float, speed: float, puff: float, rise: float) -> CPUParticles3D:
+	_prepare_puff()
 	var e := CPUParticles3D.new()
 	e.position = pos
 	e.mesh = _puff_mesh
@@ -5992,7 +6000,8 @@ func doze(on: bool) -> void:
 
 ## Lights on or off. beam = it also throws real light on the road (cars that are being driven; parked ones only glow).
 func set_lights(on: bool, beam := false) -> void:
-	if on == lit and (not on or (_beam != null) == beam):
+	# The spot is kept for the next drive. It may exist while only the bulbs glow.
+	if on == lit and (_beam != null and _beam.visible) == (on and beam):
 		return
 	lit = on
 	if _head_on == null:
@@ -6294,26 +6303,38 @@ func drive(thr: float, steer: float, hand: bool, on_road: bool, dt: float, dirt 
 	if boosting:
 		max_v *= float(spec["turbo"]["max"])
 		push *= float(spec["turbo"]["acc"])
-	engine_force = 0.0
-	brake = 0.0
+	var force_next := 0.0
+	var brake_next := 0.0
 	if thr > 0.0:
 		if vf < -0.5:
-			brake = mass * 0.045
+			brake_next = mass * 0.045
 		else:
-			engine_force = push * thr * clampf(1.0 - vf / max_v, 0.0, 1.0)
+			force_next = push * thr * clampf(1.0 - vf / max_v, 0.0, 1.0)
 	elif thr < 0.0:
 		if vf > 0.8:
-			brake = mass * 0.05
+			brake_next = mass * 0.05
 		else:
-			engine_force = -push * 0.6 * clampf(1.0 + vf / (max_v * 0.4), 0.0, 1.0)
+			force_next = -push * 0.6 * clampf(1.0 + vf / (max_v * 0.4), 0.0, 1.0)
 	else:
-		brake = mass * 0.022                       # engine braking: rolls to a stop, and is hard to shunt along
+		brake_next = mass * 0.022                       # engine braking: rolls to a stop, and is hard to shunt along
 	if hand:
-		brake = mass * 0.07
-	brake *= tick_k()                              # (an impulse each tick for the engine: the same stop at 30 ticks as at 60)
+		brake_next = mass * 0.07
+	engine_force = force_next
+	if brake_next == 0.0:
+		brake = 0.0
+	else:
+		# Same impulse as tick_k(). At the two game rates the scale is exact.
+		# Custom --fisica rates need the original intermediate rounding in brake.
+		var hz := Engine.physics_ticks_per_second
+		brake = brake_next * 2.0 if hz == 30 else brake_next
+		if hz != 30 and hz != 60:
+			brake *= tick_k()
+	# Use the same precision as the wheel for exact comparisons of 1.1 and 2.8.
+	const REAR_GRIP := Vector2(2.8, 1.1)
+	var grip := REAR_GRIP.y if hand else REAR_GRIP.x
 	for w in wheels:
-		if not w.use_as_steering:
-			w.wheel_friction_slip = 1.1 if hand else 2.8     # handbrake breaks the rear loose: drifts
+		if not w.use_as_steering and w.wheel_friction_slip != grip:
+			w.wheel_friction_slip = grip                # handbrake breaks the rear loose: drifts
 	if absf(vf) > max_v and not airborne() and _ramp_cool <= 0.0:      # e.g. just left the road at speed (horizontal only, never kills a jump)
 		var flat_v := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
 		if flat_v.length() > 0.1:

@@ -56,9 +56,9 @@ const PLACES := [
 	["toros", "Plaza de toros vieja", "The old bullring", "Praça de touros velha", "古い闘牛場", "Vecchia arena dei tori"],
 	["molino", "Molino del Tío Gerardo", "Tío Gerardo's windmill", "Moinho do Tio Gerardo", "ヘラルドおじさんの風車", "Mulino di Zi' Gerardo"],
 	["calasanz", "Escuela infantil «S. José de Calasanz»", "«S. José de Calasanz» nursery school", "Escola infantil «S. José de Calasanz»", "「S・ホセ・デ・カラサンス」保育園", "Asilo «S. José de Calasanz»"],
-	["farmacia", "La farmacia de la Calle Real", "The chemist's on the Calle Real", "A farmácia da Calle Real", "レアル通りの薬局", "La farmacia della Calle Real"],
+	["farmacia", "La farmacia", "The pharmacy", "A farmácia", "薬局", "La farmacia"],
 	["real_garra", "Droguería Garra", "The Garra hardware shop", "Drogaria Garra", "ガラ雑貨店", "Mesticheria Garra"],
-	["palma_estanco", "El estanco de la Palma", "The tobacconist's on the Palma", "A tabacaria da Palma", "パルマ通りの煙草屋", "La tabaccheria della Palma"],
+	["palma_estanco", "El estanco", "The tobacconist’s", "A tabacaria", "タバコ屋", "La tabaccheria"],
 	["caridad", "Ermita de la Caridad", "Hermitage of the Caridad", "Ermida da Caridad", "カリダの礼拝堂", "Eremo della Caridad"],
 	["santaana", "Convento de Santa Ana", "Convent of Santa Ana", "Convento de Santa Ana", "サンタ・アナ修道院", "Convento di Santa Ana"],
 	["colegio", "El viejo colegio", "The old school", "A escola velha", "古い学校", "La vecchia scuola"],
@@ -67,7 +67,7 @@ const PLACES := [
 	["cuartel", "Cuartel de los Tricornios", "The Tricornios' barracks", "Quartel dos Tricórnios", "三角帽の屯所", "Caserma dei Tricorni"],
 	["rotonda", "Rotonda de los Tricornios", "The Tricornios' roundabout", "Rotunda dos Tricórnios", "三角帽のロータリー", "Rotonda dei Tricorni"],
 	["comunal", "Universidad Comunal y Papelería Rocas", "Universidad Comunal and Papelería Rocas", "Universidad Comunal e Papelería Rocas", "町民大学とロカス文具店", "Universidad Comunal e Papelería Rocas"],
-	["toledano", "Plazuela del Toledano", "Plazuela del Toledano", "Plazuela del Toledano", "トレダノ小広場", "Plazuela del Toledano"],
+	["toledano", "La plazuela", "The little square", "A praceta", "小広場", "La piazzetta"],
 	["cultura", "Casa Grande, biblioteca y escuela de música", "Casa Grande, library and music school", "Casa Grande, biblioteca e escola de música", "カサ・グランデ（図書館と音楽学校）", "Casa Grande, biblioteca e scuola di musica"],
 	["correos", "Correa", "Correa", "Correa", "コレア", "Correa"],
 	["bancosancho", "Banco Cantabria y Copistería Sancho Panza", "Banco Cantabria and Copistería Sancho Panza", "Banco Cantabria e Copistería Sancho Panza", "カンタブリア銀行とコピー屋サンチョ・パンサ", "Banco Cantabria e Copistería Sancho Panza"],
@@ -86,7 +86,7 @@ const PLACES := [
 	["maxiprecio", "MaxiPrecio", "MaxiPrecio", "MaxiPrecio", "マキシプレシオ", "MaxiPrecio"],
 	["merkocarry", "Merkocarry", "Merkocarry", "Merkocarry", "メルコキャリー", "Merkocarry"],
 	["noche", "Noche", "Noche", "Noche", "ノチェ", "Noche"],
-	["chinos", "Los chinos del Arroyuelo", "The Arroyuelo's Chinese shop", "O chinês do Arroyuelo", "アロユエロの雑貨屋", "I cinesi dell'Arroyuelo"],
+	["chinos", "El bazar", "The bazaar", "O bazar", "雑貨屋", "Il bazar"],
 	["todopizza", "Todopizza", "Todopizza", "Todopizza", "トドピザ", "Todopizza"],
 	["teledurum", "Tele Dürum", "Tele Dürum", "Tele Dürum", "テレ・デュルム", "Tele Dürum"],
 	["kebabdeluxe", "Kebab Deluxe", "Kebab Deluxe", "Kebab Deluxe", "ケバブ・デラックス", "Kebab Deluxe"],
@@ -113,8 +113,8 @@ const PLACES := [
 	["cristoprado", "Ermita del Cristo del Prado", "Hermitage of the Cristo del Prado", "Ermida do Cristo del Prado", "クリスト・デル・プラド礼拝堂", "Eremo del Cristo del Prado"],
 	["residencia", "La Residencia", "The old people's home", "O lar de idosos", "老人ホーム", "La casa di riposo"],
 	["paseo", "Parque del Paseo del Cristo", "Paseo del Cristo park", "Parque do Paseo del Cristo", "パセオ・デル・クリスト公園", "Parco del Paseo del Cristo"],
-	["requejo", "Cruz Verde y parque del Requejo", "Cruz Verde and the Requejo park", "Cruz Verde e parque do Requejo", "クルス・ベルデとレケホ公園", "Cruz Verde e parco del Requejo"],
-	["travesia", "Travesía del Clavel", "Travesía del Clavel", "Travesía del Clavel", "クラベル横丁", "Travesía del Clavel"],
+	["requejo", "El parque de la cruz", "The park by the cross", "O parque da cruz", "十字架の公園", "Il parco della croce"],
+	["travesia", "El atajo de las flores", "The flower shortcut", "O atalho das flores", "花の抜け道", "La scorciatoia dei fiori"],
 	["ferial", "Recinto ferial y mercadillo", "Fairground and market", "Recinto da feira e mercado", "祭り広場と青空市", "Recinto della fiera e mercato"],
 	["polideportivo", "Polideportivo Municipal", "Sports centre", "Pavilhão Municipal", "町営体育館", "Palazzetto dello sport"],
 	["camponuevo", "Campo nuevo de fútbol", "The new football ground", "O campo de futebol novo", "新しいサッカー場", "Il nuovo campo da calcio"],
@@ -129,10 +129,10 @@ const PLACES := [
 const REACH := {"torre_agua": 450.0, "toro": 450.0}
 ## places outside the world node (game.gd fields), same rows
 const PLACES_GAME := [
-	["bridge", "Puente viejo del Arroyuelo Medio", "The old bridge over the Arroyuelo Medio", "Ponte velha do Arroyuelo Medio", "アロユエロ・メディオの古い橋", "Ponte vecchio dell'Arroyuelo Medio"],
+	["bridge", "El puente del Alberto", "Alberto’s bridge", "A ponte do Alberto", "アルベルトの橋", "Il ponte di Alberto"],
 	["vip", "V.I.P.", "V.I.P.", "V.I.P.", "V.I.P.", "V.I.P."],
 	["recress", "Galaxy Recress", "Galaxy Recress", "Galaxy Recress", "ギャラクシー・レクレス", "Galaxy Recress"],           # (its front on the street: recress.gd sala)
-	["toro", "El toro de la A-4", "The bull on the A-4", "O touro da A-4", "A-4号線の牛", "Il toro della A-4"],      # (past the south edge, seen from the town: toro.gd WHERE)
+	["toro", "El toro de la carretera", "The roadside bull", "O touro da estrada", "道沿いの雄牛", "Il toro sulla strada"],
 ]
 
 var G
@@ -428,6 +428,44 @@ func place_node(field: String):
 func place_name(row: Array) -> String:
 	var i: int = {"es": 1, "pt": 3, "br": 3, "ja": 4, "it": 5}.get(Loc.lang, 2)        # [id, es, en, pt, ja, it]; the English where a row has no more
 	return String(row[i] if row.size() > i else row[2])
+
+## The save keeps the old sighting keys. In the address book give directions
+## by nearby landmarks, including for sightings saved before the redesign.
+func landmarks() -> Dictionary:
+	var points := {}
+	for row in places():
+		var key: String = row[0]
+		if not place_open(key) and key not in ["plaza","church","molino","ferial","estacion","cementerio","torre_agua"]:
+			continue
+		var point = trigger(key)
+		if point != null:
+			points[key] = [point[0],place_name(row)]
+	return points
+
+func nearby(pos: Vector2, points: Dictionary, skip := "") -> String:
+	var distance := INF
+	var label := ""
+	for field in points:
+		if field == skip:
+			continue
+		var d := pos.distance_squared_to(points[field][0])
+		if d < distance:
+			distance = d
+			label = points[field][1]
+	return label
+
+func neighbour_area(id: String, known: bool, points: Dictionary) -> String:
+	if known:
+		var n = G.named.get(id)
+		if is_instance_valid(n):
+			return nearby(n.home,points)
+	else:
+		var street := hint(id)
+		if street != "":
+			for road in MapData.roads:
+				if road.n == street and not road.p.is_empty():
+					return nearby(MapData.nodes[road.p[floori(road.p.size()*0.5)]],points)
+	return ""
 
 func place_open(field: String) -> bool:
 	return data()["places"].has(field)

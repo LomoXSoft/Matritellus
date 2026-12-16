@@ -1,4 +1,4 @@
-extends "res://scripts/obra.gd"
+extends "res://scripts/interior_cerca.gd"
 ## The inside of the parish church of El Salvador (iglesia.gd builds it in the town). The user, 14 December 2026, by
 ## Eventos: «Habría que hacer la iglesia por dentro también para las animaciones y escenas durante el sermón. Avisa a
 ## Pretil para que la haga, yo le paso las fotos por dentro», and to me, with five photographs and a video of it: «Te
@@ -292,6 +292,7 @@ func _lit(m: StandardMaterial3D, c: Color, how: float) -> void:
 
 func build(world) -> void:
 	W = world
+	_interior_materials([], ["oro", "oro_o", "oro_c", "cancel", "nervio", "vidriera", "luz"])
 	var ch = world.get("church")
 	if ch != null and ch.has_method("spot"):
 		door_out = ch.spot(-0.5, -11.2)

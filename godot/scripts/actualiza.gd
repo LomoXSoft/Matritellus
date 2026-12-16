@@ -86,6 +86,10 @@ func progress_text() -> String:
 func check() -> void:
 	if state != "idle":
 		return
+	if OS.has_feature("astra_lab"):
+		# Offline lab packages live beside Play and never offer a production installer.
+		state = "same"
+		return
 	if OS.has_feature("play") and platform_override == "":
 		# Google Play's package never asks GitHub (GitHub is often ahead of Play while Google reviews): Play itself is asked
 		# whether it has a newer version for this player (the user, 12 Dec 2026, through PublicarGooglePlay: «De acuerdo,

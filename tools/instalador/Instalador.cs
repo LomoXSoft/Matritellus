@@ -257,6 +257,9 @@ class Setup : Form
 
     static string Version()
     {
+        var label = (AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+            Assembly.GetExecutingAssembly(), typeof(AssemblyInformationalVersionAttribute));
+        if (label != null) return label.InformationalVersion;
         Version v = Assembly.GetExecutingAssembly().GetName().Version;
         return v.Major + "." + v.Minor.ToString("00") + "." + v.Build.ToString("00");
     }

@@ -249,6 +249,7 @@ func _game_over() -> void:
 		best = score
 		new_best = score > 0
 		G.stats["canaston_mejor"] = best
+		G.diario.publish("maquina")
 		var hall = G.recress.sala if G.get("recress") != null else null
 		if hall != null and hall.has_method("canaston_best"):
 			hall.canaston_best(best)

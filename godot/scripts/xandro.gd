@@ -2928,14 +2928,14 @@ func _pay_out(pos: int, rented: bool, r_idx: int, was_mission: bool) -> void:
 			G.stats["xandro_route"] = 1
 			G.folk.add("xandro", 10)
 			G.add_pc(STORY_PC, true)             # (the story's mission: its Puntos Cívicos)
-			G.hud.stamp(Loc.t("stamp_done"))
+			G.diario.publish("xandro")
 			var msg_key := "t_xandro_won_comm" if rented else "t_xandro_won_mission"
 			var msg: String = Loc.t(msg_key) % [pos, G.trabajos._eur(net)] if not rented else (Loc.t(msg_key) % [pos, G.trabajos._eur(net), G.trabajos._eur(int(pay["commission"]))])
 			G.hud.toast(msg, 6.5)
 		else:
 			G.stats["xandro_route"] = (r_idx + 1) % ROUTES.size()
 			G.folk.played("xandro")
-			G.hud.stamp(Loc.t("stamp_done"))
+			G.diario.publish("carrera")
 			if rented:
 				G.hud.toast(Loc.t("t_xandro_won_daily_comm") % [pos, G.trabajos._eur(net), G.trabajos._eur(int(pay["commission"]))], 6.0)
 			else:

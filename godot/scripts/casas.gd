@@ -127,8 +127,10 @@ func build(world, d: Dictionary) -> Node3D:
 	var lotes = W.get("lotes") if W != null else null
 	var own := has_method("_" + id)
 	var kept = lotes.house(id) if _dry else null
+	var cloth: Mesh
 	if kept != null:                              # (nothing but its pieces, and they are in the cache: as its building left it. lotes.gd)
 		replayed = true
+		cloth = kept.get("cloth")
 		for k in kept["v"]:
 			set(k, kept["v"][k])
 		for key in kept["k"]:
@@ -159,10 +161,13 @@ func build(world, d: Dictionary) -> Node3D:
 			_from_spec(_unpack(Short.HOUSES[id]))
 		elif TOWNS.has(MapData.town) and TOWNS[MapData.town].HOUSES.has(id):      # (a house of a town to travel to: its line is in that town's table)
 			_from_spec(_unpack(TOWNS[MapData.town].HOUSES[id]))
-		if watch and get_child_count() == 0 and not _tools.has("tela") and left == [W.hand_tags.size(), MapData.outlines.size()]:
+		if watch and get_child_count() == 0 and left == [W.hand_tags.size(), MapData.outlines.size()]:
 			var now := _changed(was)
 			if not now.has("!"):
-				lotes.keep_house(id, now, _tools.keys().filter(func(k): return not (k is int) and _tools[k] is Acc and not _tools[k].v.is_empty()))
+				if _tools.has("tela"):
+					cloth = (_tools["tela"] as SurfaceTool).commit()
+					_tools.erase("tela")
+				lotes.keep_house(id, now, _tools.keys().filter(func(k): return not (k is int) and _tools[k] is Acc and not _tools[k].v.is_empty()), cloth)
 	var t1 := Time.get_ticks_usec()
 	t_geom += t1 - t0
 	for key in _fine:
@@ -197,6 +202,12 @@ func build(world, d: Dictionary) -> Node3D:
 		if key is String and key == "tela":
 			mi.extra_cull_margin = 1.5              # (it moves out of where its mesh says it is)
 		add_child(mi)
+	if cloth != null:
+		var curtain := MeshInstance3D.new()
+		curtain.mesh = cloth
+		curtain.material_override = Tela.material()
+		curtain.extra_cull_margin = 1.5
+		add_child(curtain)
 	t_commit += Time.get_ticks_usec() - t1
 	_tools.clear()                                  # (the meshes are made: what they were made from goes. Kept, the town's houses held
 	return self                                     # 3.7 GB between them, and a phone closed the game while loading -- 16 Nov 2026)

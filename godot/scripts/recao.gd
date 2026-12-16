@@ -382,8 +382,7 @@ func _finish(n) -> void:
 	G.stats["recao_n"] = int(G.stats.get("recao_n", 0)) + 1
 	if active():
 		G.side = null
-	G.hud.stamp(Loc.t("stamp_done"))
-	Sfx.jingle([523, 659, 784, 1047], 0.12)
+	G.diario.publish("recao")
 	G.folk.add(who(), TRUST)
 	G.add_pc(PC, true)
 	G._mission_done()

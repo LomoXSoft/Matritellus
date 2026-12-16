@@ -12,6 +12,72 @@ var name_key := ""           # Loc key, or "" to use display_name
 var display_name := ""
 var name_i := -1               # an anonymous neighbour's name in Loc "nombres_<voice>" (game.gd generic_name)
 var look_data := {}             # the look it was made with (portraits)
+var pending_look := false
+
+# The ring's spectators and market sellers have identities and a place in
+# the simulation before they ever appear. Realise only their visual model
+# and its head collider here. No names, random looks or schedules are redrawn.
+var _seller_part := 0
+var _seller_options: Dictionary
+var _seller_eyes: Array
+
+## When a physics tick was skipped, only these small follow-ups may go
+## on the same frame as the preceding part. See Mercao._prepare_seller.
+func seller_can_pair() -> bool:
+	return _seller_part in [5, 9, 12]  # range limits, second shoe, final mask
+
+## The model remains a hidden child throughout. Quitting or changing scenes
+## between steps therefore frees every piece, including partially made ones.
+func seller_step() -> bool:
+	if not pending_look:
+		return true
+	if _seller_part == 0 and (inner != null or visible or not away):
+		prepare_appearance()
+		return true
+	match _seller_part:
+		0: _seller_options = _look_clothes(look_data)
+		1: _seller_eyes = _look_features(_seller_options)
+		2: _look_feet(_seller_options)
+		3: _look_hair(_seller_options)
+		4: _look_acc(_seller_options)
+		5: Parts.thin(vis)
+		6, 7, 8, 9, 10, 11:
+			if merge_ok and not track_layers:
+				_merge_pieces(_seller_eyes[0], _seller_eyes[1], _seller_part - 6)
+			else:
+				_seller_part = 11
+		12:
+			_look_mask(_seller_options)
+			_seller_options = {}
+			_seller_eyes = []
+			_seller_part = 0
+			prepare_appearance()
+			return true
+	_seller_part += 1
+	return false
+
+func prepare_appearance() -> void:
+	if not pending_look:
+		return
+	# Direct arrival, time jump, or a call from on_feet: finish before showing.
+	if _seller_part != 0:
+		while not seller_step():
+			pass
+		return
+	pending_look = false
+	if inner == null:
+		remove_child(vis)
+		set_look(look_data)
+		add_child(vis)
+	var old := transform
+	var lift := vis.position
+	transform = Transform3D.IDENTITY
+	vis.position = Vector3.ZERO
+	head_ball()
+	vis.position = lift
+	transform = old
+	Parts.thin(vis)
+	reset_physics_interpolation()
 var lines_key := ""          # Loc key holding several dialogues to cycle through
 var voice := "adult_m"       # a profile from Sfx.VOICES
 var line_i := 0
@@ -93,6 +159,7 @@ func fly_tick(dt: float) -> void:
 ## «Algunos dependientes (como la de la óptica) salen medio atrapados bajo el suelo», «Fátima si estaba hundida, como si
 ## sus pies atravesasen el suelo»): unseen there, nobody's tick got them up.
 func on_feet() -> void:
+	prepare_appearance()
 	if state == "fly" or state == "down":
 		state = "idle"
 	y = 0.0

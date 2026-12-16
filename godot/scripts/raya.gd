@@ -1,16 +1,7 @@
-extends Control
-## Noughts and crosses with the mayor while the town loads (the user, 17 Nov 2026: "un minijuego de bajísimos recursos
-## para que se entretengan", and of the three offered, "El tres en raya con el alcalde suena bien"). Plain 2D: nine
-## buttons, three labels, a timer. It lives on the loading screen (game.gd _ready) and goes with it.
-##
-##   You are the crosses, the mayor the noughts. You open the first game, he the next, and so on by turns.
-##   He plays well but not perfectly: three moves in ten he does not stop to think (a cell at random), so he can be beaten.
-##   The town's building is done a slice at a time (world.gd _houses), so the board answers between slices; a step
-##   that is not sliced (the ground, the people) holds it for a few seconds, and a click then counts when it is over.
-
-const YELLOW := Color("f2b632")
-const CREAM := Color(0.97, 0.95, 0.9)
-const CELL := 104
+extends "res://scripts/carga_pared.gd"
+## Three in a row on the wall while the town loads. Only the clipping rectangle
+## moves as the houses fill in. The board keeps working during _boot_breath.
+const CELL := 120
 const SLIP := 0.18               # how often he plays without thinking (0.3 until 29 Nov 2026, the user: "subir un poco la del tres en raya")
 const THINK := 0.55              # seconds he takes over a move
 const LINES := [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
@@ -24,58 +15,130 @@ var games := 0
 var rng := RandomNumberGenerator.new()
 var _cells: Array = []
 var _say: Label
-var _score: Label
 var _timer: Timer
+var _turn: Label
+var _wins: Label
+var _losses: Label
+var _work: Label
+var _clip: Control
+var _street: Control
+var _outline: Control
+var _fraction := 0.0
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	super()
 	rng.randomize()
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.offset_bottom = -110                  # (clear of "Loading…", the bar and the chores at the bottom)
-	add_child(center)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 14)
-	center.add_child(col)
-	_say = Label.new()
-	_say.custom_minimum_size = Vector2(560, 56)
-	_say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_say.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_say.add_theme_font_size_override("font_size", 19)
-	_say.add_theme_color_override("font_color", Color(1, 1, 1, 0.88))
-	col.add_child(_say)
-	var hold := CenterContainer.new()
-	col.add_child(hold)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	hold.add_child(grid)
-	for i in range(9):
+	title(Loc.t("raya_title"))
+	var mayor := panel(sheet, Rect2(187, 171, 158, 200))
+	mayor.pivot_offset = mayor.size * 0.5
+	mayor.rotation = -0.095
+	mayor.draw.connect(photo.bind(mayor, "alcalde", 158))
+	_say = label(sheet, Rect2(84, 380, 373, 151), "", 26, INK, false, true)
+	_say.rotation = -0.025
+	var grid := panel(sheet, Rect2(520, 149, 360, 360))
+	grid.draw.connect(_grid.bind(grid))
+	for i in 9:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(CELL, CELL)
-		b.add_theme_font_size_override("font_size", 64)
-		b.add_theme_stylebox_override("normal", _box(Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.28)))
-		b.add_theme_stylebox_override("hover", _box(Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.45)))
-		b.add_theme_stylebox_override("pressed", _box(Color(1, 1, 1, 0.12), YELLOW))
-		b.add_theme_stylebox_override("focus", _box(Color(1, 1, 1, 0.10), YELLOW))
-		b.add_theme_stylebox_override("disabled", _box(Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.28)))
+		b.position = Vector2(i % 3, i / 3) * CELL + Vector2(6, 6)
+		b.size = Vector2.ONE * (CELL - 12)
+		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("hover", _box(Color(BLUE, 0.08), Color.TRANSPARENT))
+		b.add_theme_stylebox_override("pressed", _box(Color(BLUE, 0.15), BLUE))
+		b.add_theme_stylebox_override("focus", _box(Color(BLUE, 0.06), BLUE))
+		b.draw.connect(_mark.bind(b, i))
 		b.pressed.connect(play.bind(i))
 		grid.add_child(b)
 		_cells.append(b)
-	_score = Label.new()
-	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_score.add_theme_font_size_override("font_size", 17)
-	_score.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	col.add_child(_score)
+	var score := panel(sheet, Rect2(949, 192, 352, 278))
+	score.pivot_offset = score.size * 0.5
+	score.rotation = 0.047
+	score.draw.connect(_table.bind(score))
+	label(score, Rect2(0, 0, 352, 56), Loc.t("raya_minutes"), 36)
+	label(score, Rect2(0, 66, 169, 50), Loc.t("raya_you"), 31, BLUE)
+	label(score, Rect2(182, 66, 170, 50), Loc.t("n_alcalde"), 31, RED)
+	_wins = label(score, Rect2(0, 118, 169, 90), "", 62, BLUE)
+	_losses = label(score, Rect2(182, 118, 170, 90), "", 62, RED)
+	_turn = label(score, Rect2(0, 222, 352, 52), "", 26)
+	_work = label(sheet, Rect2(344, 526, 712, 74), Loc.t("loading"), 27, MUTED, false, true)
+	_outline = panel(self, Rect2())
+	_outline.modulate.a = 0.19
+	_outline.draw.connect(_houses.bind(_outline))
+	_clip = panel(self, Rect2())
+	_clip.clip_contents = true
+	_street = panel(_clip, Rect2())
+	_street.draw.connect(_houses.bind(_street))
+	_fraction = 0.0
+	resized.connect(_street_layout)
+	_street_layout()
 	_timer = Timer.new()
 	_timer.one_shot = true
 	_timer.timeout.connect(_on_timer)
 	add_child(_timer)
 	new_game(true)
+
+func status(line: String) -> void:
+	fit(_work, Loc.t("loading") + "  " + line, 27)
+
+func _street_layout() -> void:
+	var k := sheet.scale.x
+	_outline.position = Vector2(0, size.y - 156 * k)
+	_outline.size = Vector2(size.x, 94 * k)
+	_clip.position = _outline.position
+	_street.size = _outline.size
+	_street.queue_redraw()
+	_outline.queue_redraw()
+	paint_street(_fraction * 100)
+
+func paint_street(value: float) -> void:
+	_fraction = value * 0.01
+	_clip.size = Vector2(size.x * _fraction, _outline.size.y)
+
+func _houses(c: Control) -> void:
+	var k := sheet.scale.x
+	if k <= 0.0:
+		return
+	var count := ceili(size.x / (40 * k))
+	for i in count:
+		c.draw_set_transform(Vector2(i * 40, 94) * k, 0, sheet.scale)
+		if i == int(count * 0.18):
+			_block(c, Rect2(7, -60, 26, 60), Color("c98a5a"))
+			c.draw_colored_polygon(PackedVector2Array([Vector2(5,-60), Vector2(20,-84), Vector2(35,-60)]), Color("454b5c"))
+			c.draw_line(Vector2(20,-83), Vector2(20,-93), INK, 2)
+			c.draw_line(Vector2(15,-89), Vector2(25,-89), INK, 2)
+			c.draw_rect(Rect2(15,-48,10,10), INK)
+			c.draw_circle(Vector2(20,-48), 5, INK)
+			continue
+		var h := int([19,26,15,20,31,23,17][(i * 5 + i / 5) % 7])
+		_block(c, Rect2(2,-h,36,h), PAPER)
+		var roof := PackedVector2Array([Vector2(-1,-h), Vector2(5,-h-9), Vector2(35,-h-9), Vector2(41,-h), Vector2(-1,-h)])
+		c.draw_colored_polygon(roof.slice(0,4), TILES[i % 4])
+		c.draw_polyline(roof, INK, 1.5, true)
+		c.draw_rect(Rect2(3,-5,34,5), BLUE)
+		c.draw_rect(Rect2(16,-12,8,12), INK)
+		if h > 20:
+			for x in [7,28]:
+				c.draw_rect(Rect2(x,-18,5,7), Color("617798"))
+
+func _block(c: Control, r: Rect2, colour: Color) -> void:
+	c.draw_rect(r, colour)
+	c.draw_rect(r, INK, false, 1.6)
+
+func _grid(c: Control) -> void:
+	for i in [120,240]:
+		c.draw_line(Vector2(i-2, 1), Vector2(i+2, 359), INK, 8, true)
+		c.draw_line(Vector2(2, i+2), Vector2(358, i-2), INK, 8, true)
+
+func _table(c: Control) -> void:
+	c.draw_line(Vector2(0,117),Vector2(352,117),INK,3,true)
+	c.draw_line(Vector2(176,65),Vector2(176,209),INK,3,true)
+
+func _mark(b: Button, i: int) -> void:
+	var p := b.size * 0.5
+	if board[i] == "O":
+		b.draw_arc(p, 35, 0, TAU, 56, RED, 10, true)
+	elif board[i] == "X":
+		for d in [Vector2(34, 34), Vector2(34, -34)]:
+			b.draw_line(p - d, p + d, BLUE, 10, true)
 
 ## a pad (the user, 17 Nov 2026: "con mando en game mode no se puede usar el tres en raya"): the first touch of it puts
 ## you on a free cell, and A plays there -- Godot's own "accept" is Enter and Space only, no pad button
@@ -137,6 +200,7 @@ func play(i: int) -> void:
 	if _settle():
 		return
 	turn = "O"
+	_show_score()
 	if rng.randf() < 0.35:
 		_line("alcalde_raya_piensa")
 	_timer.start(THINK)
@@ -164,6 +228,7 @@ func mayor_move() -> void:
 	if _settle():
 		return
 	turn = "X"
+	_show_score()
 	if is_inside_tree() and _cells.has(get_viewport().gui_get_focus_owner()) and board[_cells.find(get_viewport().gui_get_focus_owner())] != "":
 		_focus_free()                                  # (his nought went where you were: on to a free cell)
 	elif Controls.pad and is_inside_tree() and not _cells.has(get_viewport().gui_get_focus_owner()):
@@ -237,16 +302,14 @@ func _draw_board() -> void:
 				break
 	for i in range(9):
 		var b: Button = _cells[i]
-		b.text = board[i]
-		var c: Color = YELLOW if board[i] == "X" else CREAM
-		if not line.is_empty() and not line.has(i):
-			c.a = 0.35                     # (the three in a row stand out)
-		for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-			b.add_theme_color_override(k, c)
+		b.modulate.a = 0.35 if not line.is_empty() and not line.has(i) else 1.0
+		b.queue_redraw()
 
 func _show_score() -> void:
-	_score.text = Loc.t("raya_score") % [wins, losses]
+	_wins.text = str(wins)
+	_losses.text = str(losses)
+	fit(_turn, Loc.t("raya_again" if over else ("raya_your_turn" if turn == "X" else "raya_his_turn")), 26)
 
 func _line(key: String) -> void:
 	var said = Loc.t(key)
-	_say.text = Loc.t("n_alcalde") + ": " + String(said.pick_random() if said is Array else said)
+	fit(_say, Loc.t("n_alcalde") + " · " + String(said.pick_random() if said is Array else said), 26)

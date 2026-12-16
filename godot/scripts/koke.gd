@@ -707,7 +707,7 @@ func run_over() -> void:
 	if G.get("xandro") != null:
 		G.xandro.on_koke_done()
 	if fares > 0:
-		G.hud.stamp(Loc.t("stamp_done"))
+		G.diario.publish("koke" if was_story else "taxi")
 		G.hud.toast(Loc.t("t_kokas_over") % [fares, G.trabajos._eur(cash)], 6.0)
 		Sfx.jingle([523, 659, 784, 1047], 0.1)
 	else:

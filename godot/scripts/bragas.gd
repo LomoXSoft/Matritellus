@@ -241,8 +241,7 @@ func _finish(n) -> void:
 	G.stats["bragas_done"] = int(G.day_n)
 	if active():
 		G.side = null
-	G.hud.stamp(Loc.t("stamp_done"))
-	Sfx.jingle([523, 659, 784, 1047], 0.12)
+	G.diario.publish("bragas")
 	G.folk.add("josefa", TRUST)
 	G.add_pc(PC, true)
 	G._mission_done()

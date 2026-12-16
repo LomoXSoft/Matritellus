@@ -6,6 +6,7 @@ const FPS_CAPS := [0, 30, 60, 120, 144]         # 0 = no limit
 
 var path := "user://matritellus_settings.json"
 var testing := false
+var testing_boot := false          # --selftest --android-carga uses the normal mobile preset and boot path
 ## Matritellus Lite (the user, 5 Dec 2026: "Vamos a probar a añadir una versión Lite con los puntos 1 a 4", and then "Si a
 ## todos"): a package of its own for the humblest phones (tools/android_copia.py, the export feature "lite": the
 ## Compatibility renderer, the textures at half), or --lite to try it on a computer. Its graphics are Muy baja, always
@@ -214,6 +215,7 @@ func _ready() -> void:
 	if lite:
 		path = "user://matritellus_settings_lite.json"
 	testing = OS.get_cmdline_user_args().has("--selftest")
+	testing_boot = testing and OS.get_cmdline_user_args().has("--android-carga")
 	fresh = OS.get_cmdline_user_args().has("--idioma") if testing else not FileAccess.file_exists(path)
 	for bus in ["Music", "SFX"]:
 		AudioServer.add_bus()
@@ -227,9 +229,9 @@ func _ready() -> void:
 	if OS.has_feature("mobile") and (testing or not FileAccess.file_exists(path)):      # a phone, the first time: Low (the game asks a lot of one as it is)
 		# (and the self-test on a phone too, since 1 Dec 2026: High's first frames hung a mid-range phone's graphics card)
 		for key in GRAPHICS:
-			data[key] = PRESETS[LOW if testing else phone_pick][key]      # (8 Dec 2026: Muy baja on the cheaper ones)
+			data[key] = PRESETS[LOW if testing and not testing_boot else phone_pick][key]
 		data["window"] = 1
-		if not testing:
+		if not testing or testing_boot:
 			data["fps"] = 1                      # (30 frames at most: steadier, and a phone that heats less slows less)
 			data["movil_v"] = 2
 	if OS.has_feature("mobile"):                 # (and 30 ticks a second, also where the settings were saved before there was the choice)
@@ -323,6 +325,9 @@ func apply() -> void:
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
 	Engine.max_fps = FPS_CAPS[int(data["fps"])]
 	apply_ticks()
+	# Android owns the native surface, even with an older windowed PC save.
+	if OS.has_feature("mobile"):
+		data["window"] = 1
 	data["fullscreen"] = int(data["window"]) != 0
 	var game = get_tree().current_scene if get_tree() != null else null
 	if game != null and game.has_method("apply_graphics"):
