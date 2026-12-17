@@ -158,6 +158,12 @@ func _icon(board: Transform2D,id: String,model: Array,p: Vector2,k: float) -> vo
 				if kind=="nightstand":
 					_box(Rect2(-14,2,28,14),WOOD,2,line,2)
 					draw_circle(Vector2(0,8),2,light)
+		"trophy":
+			for x in [-12,12]:
+				draw_arc(Vector2(x,-7),6,0,TAU,16,GOLD,3)
+			_box(Rect2(-11,-15,22,18),GOLD,6,line,1)
+			draw_line(Vector2.ZERO,Vector2(0,12),GOLD,6)
+			_box(Rect2(-12,10,24,7),WOOD,2)
 		_:
 			var tall := kind in ["wardrobe","fridge","shelves"]
 			var w := 14 if tall else 21

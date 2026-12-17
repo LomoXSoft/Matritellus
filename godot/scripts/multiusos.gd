@@ -57,8 +57,20 @@ const STRIKE_WEEK := 1                  # ...this one of them
 const BENCH := [Vector2(26.6, 31.0), -PI / 2.0]      # a stone bench of the Plaza del Ayuntamiento (plaza.gd _bench), in its frame
 const LITTER_R := 70.0                  # litter before the shops this near you, the strike's week
 const LITTER_N := 6
-# his secrets: the user's (maruja, alcalde, edut, vasile, tomasa), then mine
-const SECRETS := ["maruja", "alcalde", "edut", "vasile", "tomasa", "rufiano", "koke", "ezequiel", "estanquera"]      # (not Marciano: the user, 9 Dec 2026, «quiero que sea un superviviente de la ruta del bacalao»)
+# Stable save ID -> neighbour he is muttering about. Several scraps can
+# concern the same person. Keep the nine original IDs in old saves.
+# Marciano stays out of these (9 Dec, «quiero que sea un superviviente de la ruta del bacalao»).
+const SECRETS := {
+	"maruja":"maruja", "alcalde":"alcalde", "edut":"edut", "vasile":"vasile", "tomasa":"tomasa",
+	"rufiano":"rufiano", "koke":"koke", "ezequiel":"ezequiel", "estanquera":"estanquera",
+	"hermana":"paca", "seguro":"felipe", "silbato":"julito", "paga":"sinai_padre", "cursillo":"arturito",
+	"album":"juani", "flores":"paca", "padres":"maruja", "pendientes":"paca",
+	"estraperlo":"", "pesetas":"", "cartas":"", "prismaticos":"eusebio",
+	"dentaduras":"ezequiel", "gafas":"ezequiel", "marcadas":"", "bici":"vasile", "patio":"arturito",
+	"ateo":"anselmo", "trajes":"venancio", "embargo":"edmundo", "basura":"ecoletas",
+	"firmas":"alberto", "geranios":"josefa", "suegra":"alcalde", "tarifa":"koke", "confesion":"tomasa",
+	"coronas":"paca", "furgoneta":"paca", "papeles":"maruja", "extras":""
+}
 const SECRET_P := 0.5                   # how often what he mutters is a secret
 
 var G
@@ -175,27 +187,76 @@ func _process(dt: float) -> void:
 		_say_t = randf_range(GRUMBLE[0], GRUMBLE[1])
 		var secret := secret_bark() if randf() < SECRET_P else ""
 		if secret != "":
-			n.bark(secret, 5.5)
+			n.bark(secret, clampf(secret.length() / 16.0, 5.5, 10.0))
 		else:
 			n.bark(Loc.t("multiusos_huelga_queja" if striking() else "multiusos_queja").pick_random(), 4.0)
 
-## a secret muttered: one about somebody you know and have not heard yet, then one not heard yet, then any ("" if none)
+## No clue is required to advance. Unlock each observation only after its
+## setup, including in saves from before the line existed.
+func available_secrets() -> Array:
+	var pool: Array = []
+	var story: bool = not G.chavisca and not G.coop
+	for id in SECRETS:
+		match id:
+			"firmas":
+				if not story or not G.stats.get("puente", false):
+					continue
+			"album":
+				if not story or not G.stats.get("ju_done", false):
+					continue
+			"padres":
+				if not story or not G.stats.get("careta_done", false):
+					continue
+			"coronas":
+				if not story or G.stats.get("trapos", "") != "done":
+					continue
+			"pendientes", "estraperlo", "pesetas", "cartas":
+				if not story or G.stats.get("mazo", "") != "done":
+					continue
+			"marcadas":
+				if int(G.stats.get("noria_hermanos", 0)) < 5:
+					continue
+			"patio":
+				if int(G.stats.get("petanca", 0)) < 6:
+					continue
+			# Chapters 15, 16 and 18. Stay silent until each mission ships and marks its ending.
+			"furgoneta":
+				if not story or G.stats.get("mis_muebles", "") != "done":
+					continue
+			"papeles":
+				if not story or G.stats.get("archivo_maruja", "") != "done":
+					continue
+			"extras":
+				if not story or G.stats.get("coartadas", "") != "done":
+					continue
+		pool.append(id)
+	return pool
+
 func secret_bark() -> String:
 	var s := _st()
-	var heard: Array = s.get("oidos", [])
-	var known: Array = []
-	var fresh: Array = []
-	for id in SECRETS:
+	# Retired lines must not count as heard replacements in existing saves.
+	var heard: Array = s.get("oidos", []).filter(func(key): return SECRETS.has(key))
+	var pool := available_secrets()
+	var known := []
+	var fresh := []
+	for id in pool:
 		if id in heard:
 			continue
 		fresh.append(id)
-		if G.get("folk") != null and G.folk != null and G.folk.knows(id):
+		if SECRETS[id]=="" or (G.folk!=null and G.folk.knows(SECRETS[id])):
 			known.append(id)
-	var id: String = String(known.pick_random() if not known.is_empty() else (fresh.pick_random() if not fresh.is_empty() else SECRETS.pick_random()))
-	if not (id in heard):
+	# Repeats never pre-empt newly unlocked lines or repeat the last one.
+	if pool.size()>1:
+		pool.erase(s.get("ultimo",""))
+	var options: Array = known if not known.is_empty() else (fresh if not fresh.is_empty() else pool)
+	if options.is_empty():
+		return ""
+	var id: String = options.pick_random()
+	if id not in heard:
 		heard.append(id)
 	s["oidos"] = heard
-	s["niega"] = float(G.day_n) * 24.0 + float(G.clock)      # (talk to him within the hour and he never said a thing)
+	s["ultimo"] = id
+	s["niega"] = float(G.day_n) * 24.0 + float(G.clock)
 	return String(Loc.t("multiusos_secreto_" + id))
 
 ## sitting on the bench, on strike

@@ -192,6 +192,9 @@ func key_items() -> Array:
 			"key": true,
 			"usable": true,
 		})
+	if G.stats.has("mazo") and not G.chavisca:
+		out.append({"id":"dibujo_mazo","icon":"agenda","name":Loc.t("mazo_draw"),
+			"desc":Loc.t("mazo_clue" if G.stats.mazo in ["entrega","done"] else "mazo_desc"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("trapos","")=="done" and not G.chavisca:
 		out.append({"id":"libreta_eufrasia","icon":"agenda","name":Loc.t("trapos_book"),
 			"desc":Loc.t("trapos_desc"),"qty":1,"key":true,"usable":true})
@@ -727,13 +730,13 @@ func _draw_dialog() -> void:
 
 func _footer() -> void:
 	var pad := Controls.pad
-	var hints := [["LB RB" if pad else "Tab","bag_tabs"],["← ↑ ↓ →","bag_select"]]
+	var hints := [[Controls.pad_label("lb")+" "+Controls.pad_label("rb") if pad else "Tab","bag_tabs"],["← ↑ ↓ →","bag_select"]]
 	if _pages() > 1 and not pad:
 		hints.append(["PgUp / PgDn","bag_page"])
 	if _hit.has("use"):
 		hints.append([Controls.glyph("ok"),"inv_use"])
 	if _hit.has("drop"):
-		hints.append(["X" if pad else ("Supr" if Loc.lang=="es" else "Del"),"inv_drop"])
+		hints.append([Controls.pad_label("x") if pad else ("Supr" if Loc.lang=="es" else "Del"),"inv_drop"])
 	hints.append([Controls.glyph("esc"),"tch_close"])
 	var width := 1372.0/hints.size()
 	for i in hints.size():

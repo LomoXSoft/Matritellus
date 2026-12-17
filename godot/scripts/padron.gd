@@ -504,7 +504,7 @@ func refresh() -> void:
 	_space_btn.visible = keys
 	if _hint != null:
 		_hint.visible = keys
-		_hint.text = Loc.t("pad_keys_hint") + (Loc.t("pad_keys_steam") if under_steam() else "")
+		_hint.text = Controls.pad_text(Loc.t("pad_keys_hint") + (Loc.t("pad_keys_steam") if under_steam() else ""))
 	_sign_btn.visible = not signed
 	if keys and not under_steam() and not (get_viewport().gui_get_focus_owner() is Button):
 		_first_key.grab_focus.call_deferred()

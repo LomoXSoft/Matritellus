@@ -8,7 +8,7 @@ const SCRAPS := {
 	"puente":["puente","alberto"], "herencia":["casa","paca"], "vizum":["movil_propio","josefa"],
 	"koke":["plaza","koke"], "xandro":["plaza","xandro"], "eco":["bolsas","ecoletas"],
 	"estacion":["estacion","alberto"], "juani":["camposanto","juani"], "careta":["plaza","eusebio"],
-	"trapos":["casa","maruja"],
+	"trapos":["casa","maruja"], "mazo":["agenda","josefa"],
 	"menu":["kebab","josefa"], "luis":["botella","luis"], "recress":["recress","alberto"],
 	"ajedrez":["plaza","alcalde"], "jamon":["jamon",""], "bragas":["bragas","josefa"],
 	"recao":["movil_propio",""], "trabajos":["plaza","faenas"], "casa":["casa","edmundo"],
@@ -52,6 +52,8 @@ func display(page: Dictionary) -> void:
 func _select(i: int) -> void:
 	super(i)
 	var pic: String = SCRAPS.get(rows[cursor].id,[""])[0]
+	if rows[cursor].id=="mazo" and rows[cursor].state=="done":
+		pic = "costura"
 	photo = null
 	if pic != "" and pic != "puente" and not pic in Inventory.ART:
 		photo = load("res://assets/diario/%s.png" % pic)

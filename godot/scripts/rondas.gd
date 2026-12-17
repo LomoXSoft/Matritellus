@@ -211,6 +211,8 @@ func _talking(n) -> bool:
 	return (G.dlg != null and G.dlg.get("from") == n) or (G._ask != null and G._ask.get("from") == n)
 
 func _centre_free(n) -> bool:
+	if is_instance_valid(n) and n.has_meta("pool_guest"):
+		return false
 	if not is_instance_valid(n) or n.voice not in ["old_f", "old_m"] or n.state not in ["idle", "walk"]:
 		return false
 	var id: String = n.id
@@ -305,6 +307,21 @@ func _centre_walk(n) -> void:
 	var c = G.world.centro_dia
 	var first: Vector2 = c.WALK[-2]
 	var last: Vector2 = c.WALK[-1]
+	if at_centre(n) and G.petanca!=null and G.petanca.watching(n):
+		var approach: Vector2 = G.petanca.Lane.spot(-2.61,6)
+		if n.p.distance_to(approach)<0.6:
+			n.walker = false
+			n.still = true
+			n.state = "idle"
+			n.h = atan2(G.petanca.Lane.RIGHT.x,G.petanca.Lane.RIGHT.y)
+			return
+		if not n.wpts.is_empty() and n.wpts.back()==approach:
+			return
+		if n.p.distance_to(first)<2.5:
+			n.wpts = [G.petanca.Lane.spot(-5,2.7),G.petanca.Lane.spot(-2.61,3.8),approach]
+			n.wi = 0
+			n.walker = true
+			return
 	if at_centre(n) and n.walker and not n.wpts.is_empty() and n.wpts.back() in [first, last]:
 		# Add the return leg before the normal walker runs out of points
 		# and picks a random street. Drop the already walked approach.
@@ -349,6 +366,8 @@ func tick(dt: float) -> void:
 		var n = G.named.get(id)
 		if n == null or not is_instance_valid(n):
 			continue
+		if n.has_meta("pool_guest"):
+			continue # The pool releases them as soon as a mission or event calls.
 		if not base.has(id):
 			base[id] = [n.home, n.still]             # (made after the rounds were: their spot as they stand now)
 		var home: Vector2 = base[id][0]

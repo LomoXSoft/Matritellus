@@ -145,6 +145,7 @@ func _finish() -> void:
 	G.add_pc(5)
 	G.hud.stamp(Loc.t("stamp_done"))
 	G.diario.publish("trapos")
+	G.chismes.mission_over("trapos")
 	G._mission_done()
 	G._save(G.save_si)
 	G._show_step()

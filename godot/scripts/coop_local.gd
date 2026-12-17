@@ -45,7 +45,7 @@ func devices_summary(count := 2) -> String:
 			return Loc.t("coop_split_pads2")
 		if pads.size() == 1:
 			return Loc.t("coop_split_pads1")
-		return Loc.t("coop_split_pads0")
+		return Loc.t("coop_split_pads0").replace("{move_keys}", Controls.movement_keys())
 	if pads.size() >= n:
 		return Loc.t("coop_split_pads_all") % n
 	return Loc.t("coop_split_pads_multi") % [n, pads.size(), n - 1]
@@ -868,7 +868,7 @@ func tick(dt: float) -> void:
 			if _p1_hint != null and (_p1_hint_text == "" or _ticks % HINT_EVERY == 0):
 				var p1d: int = Controls.split_p1_pad
 				var key_id: String = "coop_p1_hint_pad" if (p1d >= 0 and p1d < 90) else "coop_p1_hint_kb"
-				var formatted := Controls.fill_for(Loc.t(key_id), p1d, false, 18)
+				var formatted := Controls.fill_for(Loc.raw(key_id), p1d, false, 18)
 				if formatted != _p1_hint_text:
 					_p1_hint_text = formatted
 					_p1_hint.text = formatted
@@ -892,11 +892,11 @@ func _tick_slot(s: Dictionary, dt: float, show_ui: bool, frozen: bool) -> void:
 			var htxt := ""
 			if dev >= 0 and dev < 90:
 				var k_pad := "coop_p2_hint_pad" if slot_num == 2 else "coop_px_hint_pad"
-				htxt = Controls.fill_for(Loc.t(k_pad), dev, false, 18)
+				htxt = Controls.fill_for(Loc.raw(k_pad), dev, false, 18)
 			elif dev == 99:
-				htxt = Controls.fill_for(Loc.t("coop_px_hint_kb_full"), 99, false, 18)
+				htxt = Controls.fill_for(Loc.raw("coop_px_hint_kb_full").replace("{move_keys}", Controls.movement_keys()), 99, false, 18)
 			elif dev == -1:
-				htxt = Controls.fill_for(Loc.t("coop_p2_hint_kb"), -1, false, 18)
+				htxt = Controls.fill_for(Loc.raw("coop_p2_hint_kb"), -1, false, 18)
 			else:
 				htxt = String(Loc.t("coop_split_need_pad") % slot_num)
 			if htxt != String(s.get("hint_text", "")):

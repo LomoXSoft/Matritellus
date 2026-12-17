@@ -59,6 +59,18 @@ var windows := 0
 var doors := 0
 var garden := 0.0
 var walls_m := 0.0
+var _parking_outline := PackedVector2Array(P1)
+
+## The hand-built body replaces the cadastral footprint, so its back wall
+## is missing from MapData.room_at along the bend behind the funeral home.
+func parking_clear(point: Vector2, margin: float) -> bool:
+	if Geometry2D.is_point_in_polygon(point, _parking_outline):
+		return false
+	for i in P1.size():
+		var closest := Geometry2D.get_closest_point_to_segment(point, P1[i - 1], P1[i])
+		if point.distance_squared_to(closest) < margin * margin:
+			return false
+	return true
 
 ## builds the Tanatorio's pieces on the world; [] if the map is not the expected one (not rebaked yet)
 static func levantar(world) -> Array:

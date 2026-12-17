@@ -278,7 +278,10 @@ func _refresh() -> void:
 			state_lbl.text = Loc.t("coop_lobby_ready")
 			state_lbl.add_theme_color_override("font_color", Color("2b7a38"))
 			var icons := Controls.fill_for("<interact>  <punch>  <handbrake>", dev, false, 30)
-			var leave := ("\n[font_size=15][color=#7a6a58]%s[/color][/font_size]" % Loc.t("coop_lobby_leave_hint")) if i >= 1 else ""
+			var leave := ""
+			if i >= 1:
+				var key: String = Controls.glyph_for("esc", dev) if dev >= 0 and dev < 90 else Loc.t("key_backspace")
+				leave = "\n[font_size=15][color=#7a6a58]%s[/color][/font_size]" % Loc.t("coop_lobby_leave_hint").format({"leave": key})
 			body.text = icons + leave
 		else:
 			csb.bg_color = Color("e8e2d3")

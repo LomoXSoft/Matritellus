@@ -5,6 +5,7 @@ const Minimap = preload("res://scripts/minimap.gd")
 const Gauge = preload("res://scripts/gauge.gd")
 const Bits = preload("res://scripts/hud_bits.gd")
 const Foot = preload("res://scripts/hud_pie.gd")
+const StandbyCard = preload("res://scripts/hud_reposo.gd")
 const Notice = preload("res://scripts/avisos.gd")
 const Harvest = preload("res://scripts/hud_cosecha.gd")
 const Indicator = preload("res://scripts/hud_indicadores.gd")
@@ -115,12 +116,7 @@ var _fp_tw: Tween
 var _title_tw: Tween
 var _press_tw: Tween
 var box_slot: Control
-var box_you: ProgressBar
-var box_foe: ProgressBar
-var box_foe_name: Label
-var box_info: Label
-var box_aim: Label
-var box_cue: Label
+var ring: Control
 var box_controls: RichTextLabel
 var overlay: Control
 var ov_title: Label
@@ -129,11 +125,8 @@ var ov_sub: Label
 var ov_body: Label
 var ov_foot: RichTextLabel
 var play_ui: Control
-var car_hints_slot: Control              # vehicle controls card shown after 5 s stationary in a car (non-touch only)
-var car_hints_box: PanelContainer
-var _car_hints_title: Label
-var _car_hints_row1: HBoxContainer
-var _car_hints_row2: HBoxContainer
+var car_hints_slot: Control              # standby card on foot and in a vehicle (non-touch only)
+var car_hints_box: StandbyCard
 var _car_idle_on := false
 var _car_idle_fade := 0.0                # 0 normal HUD .. 1 HUD faded out (and controls shown on desktop/pad)
 var _car_idle_turbo := false
@@ -343,38 +336,13 @@ func _ready() -> void:
 	radio_box.modulate.a = 0.0
 
 
-	# boxing: your bar and his
-	var bx := _skinned("paper")
-	var bh := HBoxContainer.new()
-	bh.add_theme_constant_override("separation", 14)
-	box_aim = _label(17, INK)
-	var b1 := _bar(230, Color("5aa84f"))
-	box_you = b1[0]
-	box_you.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var vs := _label(19, TERRA)
-	vs.text = "VS"
-	var b2 := _bar(230, Color("e23b3b"))
-	box_foe = b2[0]
-	box_foe.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box_foe.fill_mode = ProgressBar.FILL_END_TO_BEGIN
-	box_foe_name = _label(17, INK)
-	for c in [box_aim, box_you, vs, box_foe, box_foe_name]:
-		bh.add_child(c)
-	var bv := VBoxContainer.new()
-	bv.add_theme_constant_override("separation", 4)
-	box_info = _label(15, TERRA)
-	box_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bv.add_child(box_info)
-	bv.add_child(bh)
-	box_cue = _label(23, TERRA)
-	box_cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bv.add_child(box_cue)
-	box_controls = _rich(15, INK)
+	# The ring draws its own board and projects the tell from Fonsi's glove.
+	ring = preload("res://scripts/hud_boxeo.gd").new()
+	box_slot = _slot(play_ui, ring, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 13)
+	box_controls = _rich(17, Foot.CREAM)
 	box_controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bv.add_child(box_controls)
-	bx.add_child(bv)
-	box_slot = _slot(play_ui, bx, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 12)
-	box_slot.visible = false
+	ring.add_child(box_controls)
+	box_slot.hide()
 
 	card_box = MissionTitle.new()
 	card_title = _label(46, Foot.Menu.ANIL)
@@ -413,29 +381,9 @@ func _ready() -> void:
 	stamp_box.modulate.a = 0.0
 	_hud_fade_nodes = [fx, obj_slot, indicator_slot, harvest_slot, tally_slot, street_slot, speed_slot, map_slot, prompt_slot]
 
-	# vehicle controls card: appears along the bottom after 5 s stationary inside a vehicle (desktop & gamepad only;
-	# touch screens already have situational buttons so they only fade the HUD)
-	car_hints_box = _skinned("paper")
-	var chv := VBoxContainer.new()
-	chv.add_theme_constant_override("separation", 7)
-	_car_hints_title = _label(14, TERRA)
-	_car_hints_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var ch_rule := ColorRect.new()
-	ch_rule.color = Color(0.29, 0.2, 0.14, 0.25)
-	ch_rule.custom_minimum_size = Vector2(220, 2)
-	ch_rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_car_hints_row1 = HBoxContainer.new()
-	_car_hints_row1.alignment = BoxContainer.ALIGNMENT_CENTER
-	_car_hints_row1.add_theme_constant_override("separation", 22)
-	_car_hints_row2 = HBoxContainer.new()
-	_car_hints_row2.alignment = BoxContainer.ALIGNMENT_CENTER
-	_car_hints_row2.add_theme_constant_override("separation", 22)
-	chv.add_child(_car_hints_title)
-	chv.add_child(ch_rule)
-	chv.add_child(_car_hints_row1)
-	chv.add_child(_car_hints_row2)
-	car_hints_box.add_child(chv)
-	car_hints_slot = _slot(root, car_hints_box, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_END, 20)
+	# Standby controls, on foot or at the wheel. Touch keeps its contextual buttons.
+	car_hints_box = StandbyCard.new()
+	car_hints_slot = _slot(root, car_hints_box, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_END, 23)
 	car_hints_box.modulate.a = 0.0
 	car_hints_slot.visible = false
 
@@ -1182,7 +1130,7 @@ func _process(dt: float) -> void:
 	if show_hints and _car_idle_on:
 		refresh_car_hints()
 	car_hints_slot.visible = show_hints
-	car_hints_box.modulate.a = _car_idle_fade * 0.96 if show_hints else 0.0
+	car_hints_box.modulate.a = _car_idle_fade if show_hints else 0.0
 
 ## stationary inside a vehicle > 5 s: hides the gameplay HUD, and on non-touch shows every vehicle control
 func set_car_idle(on: bool, has_turbo := false, has_autopilot := false, on_foot := false) -> void:
@@ -1203,66 +1151,7 @@ func refresh_car_hints() -> void:
 	if sig == _car_idle_sig:
 		return
 	_car_idle_sig = sig
-	_car_hints_title.text = Loc.t("foot_ctrl_title" if _car_idle_foot else "car_ctrl_title")
-	for row in [_car_hints_row1, _car_hints_row2]:
-		for ch in row.get_children():
-			row.remove_child(ch)
-			ch.queue_free()
-	if _car_idle_foot:                           # on foot (the user, 28 Nov 2026: standing still shows them, as in a car)
-		for item in [[["left"] if Controls.pad else ["forward", "left", "back", "right"], Loc.t("foot_ctrl_walk")], [["run"], Loc.t("foot_ctrl_run")],
-				[["handbrake"], Loc.t("foot_ctrl_jump")], [["interact"], Loc.t("foot_ctrl_use")], [["cam_mode"], Loc.t("car_ctrl_cam")]]:
-			_car_hints_row1.add_child(_car_hint_chip(item[0], item[1]))
-		for item in [[["punch"], Loc.t("foot_ctrl_punch")], [["inventory"], Loc.t("foot_ctrl_bag")], [["map"], Loc.t("foot_ctrl_map")], [["pause"], Loc.t("foot_ctrl_pause")]]:
-			_car_hints_row2.add_child(_car_hint_chip(item[0], item[1]))
-		return
-	var row1: Array = [
-		[["accel"] if Controls.pad else ["forward"], Loc.t("car_ctrl_accel")],
-		[["brake"] if Controls.pad else ["back"], Loc.t("car_ctrl_brake")],
-		[["left"] if Controls.pad else ["left", "right"], Loc.t("car_ctrl_steer")],
-		[["handbrake"], Loc.t("car_ctrl_handbrake")],
-	]
-	if _car_idle_turbo:
-		row1.append([["run"], Loc.t("car_ctrl_turbo")])
-	elif _car_idle_auto:
-		row1.append([["run"], Loc.t("car_ctrl_auto")])
-	var row2: Array = [
-		[["interact"], Loc.t("car_ctrl_exit")],
-		[["radio"], Loc.t("car_ctrl_radio")],
-		[["cam_mode"], Loc.t("car_ctrl_cam")],
-		[["horn"], Loc.t("car_ctrl_horn")],
-	]
-	for item in row1:
-		_car_hints_row1.add_child(_car_hint_chip(item[0], item[1]))
-	for item in row2:
-		_car_hints_row2.add_child(_car_hint_chip(item[0], item[1]))
-
-func _car_hint_chip(actions: Array, text: String) -> HBoxContainer:
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 5)
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for a in actions:
-		var act := String(a)
-		var path := Controls.icon(act)
-		if path != "":
-			var ic := _icon_rect(26)
-			_set_icon(ic, act)
-			hb.add_child(ic)
-		else:
-			var pill := _panel(CREAM, 6, 2, INK)
-			var sb := pill.get_theme_stylebox("panel") as StyleBoxFlat
-			sb.content_margin_left = 7; sb.content_margin_right = 7; sb.content_margin_top = 1; sb.content_margin_bottom = 2
-			sb.shadow_size = 0
-			pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var gl := _label(14, INK)
-			gl.text = Controls.glyph(act)
-			pill.add_child(gl)
-			hb.add_child(pill)
-	var lb := _label(16, INK)
-	lb.text = text
-	lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hb.add_child(lb)
-	return hb
+	car_hints_box.configure(_car_idle_foot, _car_idle_turbo, _car_idle_auto)
 
 ## the calendar leaf out for a while, errand or not (a pitillo: you watch the clock go round, fumar.gd)
 func show_day(seconds: float) -> void:
@@ -1351,7 +1240,12 @@ func saved_mark(text: String) -> void:
 ## Use the free space above the road. Follow the counters as they slide in and out,
 ## including the temporary +1 below the saffron flower.
 func _notice_top() -> float:
-	return 18.0 if toast_slot.low else _top_space(toast_slot.size.x)
+	if toast_slot.low:
+		return 18.0
+	var top := _top_space(toast_slot.size.x)
+	if box_slot.visible and is_instance_valid(ring.fight):
+		top = maxf(top, ring.notice_top())
+	return top
 
 func _top_space(width: float) -> float:
 	var top := 18.0
@@ -1934,20 +1828,17 @@ func phone(on: bool, who := "", status := "", look := {}, emergency := false) ->
 		phone_panel.setup(self)
 	phone_panel.display(who,status,look,emergency)
 
-func box(on: bool, foe_name: String) -> void:
+func box(on: bool, fight = null) -> void:
 	box_slot.visible = on
-	box_foe_name.text = foe_name
+	ring.fight = fight
 	if on:
+		# A vehicle description can still be on screen after entering from the Agenda.
+		if toast_slot.kind == &"info":
+			toast("")
 		box_help()
 	else:
 		clear_box_card()
-		box_info.text = ""
-		box_cue.text = ""
-		box_aim.text = ""
-
-func box_set(you: float, foe: float) -> void:
-	box_you.value = you
-	box_foe.value = foe
+		box_controls.hide()
 
 func box_help() -> void:
 	var hint := "box_hint_pad" if Controls.pad else "box_hint"
@@ -1955,11 +1846,6 @@ func box_help() -> void:
 
 func clear_box_card() -> void:
 	card_box.clear()
-
-func box_round(text: String, cue: String, low: bool) -> void:
-	box_info.text = text
-	box_cue.text = Loc.t(cue) if cue != "" else ""
-	box_aim.text = Loc.t("box_aim") % Loc.t("box_body" if low else "box_high")
 
 # ---------------- answers in a talk ----------------
 ## The answers to something you are asked in a talk, in a small bubble over the dialogue box's right-hand corner, a

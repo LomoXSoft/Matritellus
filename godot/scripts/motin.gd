@@ -379,8 +379,6 @@ func _fight() -> void:
 
 func _show() -> void:
 	var button: String = Loc.t("motin_hit") if Touch.on else Controls.glyph("punch")
-	if Controls.pad and not Touch.on and Controls.playstation():
-		button = "□"
 	var hint: String = Loc.t("motin_ready") if swing_phase == "ready" else Loc.t("motin_help") % button
 	G.hud.set_objective(G._tag(), (Loc.t("obj_motin") % score) + "\n" + hint)
 

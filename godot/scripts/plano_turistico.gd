@@ -95,8 +95,8 @@ func _tabs(m, r: Rect2) -> void:
 	var left := r.position.x + 12.0
 	var tab_width := minf(160,(r.size.x - 2*hint - (238.0 if Touch.on else 24.0))/3.0)
 	if hint > 0:
-		_text(m,plain,"LT" if Controls.pad else "Z",Rect2(left,12,hint,36),16,BLUE)
-		_text(m,plain,"RT" if Controls.pad else "X",Rect2(left+hint+3*tab_width,12,hint,36),16,BLUE)
+		_text(m,plain,Controls.pad_label("lt") if Controls.pad else "Z",Rect2(left,12,hint,36),16,BLUE)
+		_text(m,plain,Controls.pad_label("rt") if Controls.pad else "X",Rect2(left+hint+3*tab_width,12,hint,36),16,BLUE)
 	for i in range(3):
 		var active: bool = i == m.view
 		var height := 42.0 if active else 39.0
@@ -394,5 +394,8 @@ func draw(m, scale: float, origin: Vector2, path: PackedVector2Array) -> void:
 	_tabs(m,r)
 	_legend(m,r,scale,origin)
 	_landmarks(m,r,origin,scale,path)
-	var foot: String = Loc.t(("map_foot_mark" if m.marking else "map_foot")+("_touch" if Touch.on else ""))
+	var suffix := "_touch" if Touch.on else ("_pad" if Controls.pad else "")
+	var foot: String = Loc.t(("map_foot_mark" if m.marking else "map_foot") + suffix)
+	if not Touch.on:
+		foot = Controls.pad_text(foot) if Controls.pad else foot.format({"move_keys": Controls.movement_keys(), "map_key": Controls.key_name("map")})
 	_text(m,plain,foot,Rect2(EDGE,r.end.y+6,m.size.x-EDGE*2,bottom-7),16,IVORY)

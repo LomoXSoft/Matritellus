@@ -825,6 +825,11 @@ static func address(name: String) -> String:
 	return s
 
 func _line(speaker, other, phase: String) -> String:
+	var turns := String(speaker.id) + "_corrillo_verano"
+	if Loc.lang == "es" and Loc.TX.has(turns):
+		var index := ["hola", "resp", "charla", "adios"].find(phase)
+		if index >= 0:
+			return String(Loc.t(turns)[index]).replace("{otro}", address(other.shown_name()))
 	var key: String = OWN_CORRO.get(String(speaker.id), "corrillo_" + phase)
 	var pool = Loc.t(key)
 	if not (pool is Array) or pool.is_empty():

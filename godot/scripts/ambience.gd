@@ -84,15 +84,30 @@ func _load_stations() -> void:
 			files.sort()
 			entries.append({"dir": dir, "files": files})
 			n += 1
+	# Index all local tracks first so a station can also play one from a later folder.
+	var catalog := {}
+	for item in entries:
+		var folder := String(item["dir"])
+		var local_tracks: Array = []
+		for f in item["files"]:
+			if String(f).get_extension().to_lower() in ["ogg", "mp3", "wav"]:
+				var path := folder.path_join(String(f))
+				local_tracks.append(path)
+				catalog[folder.get_file().path_join(String(f))] = path
+		item["tracks"] = local_tracks
 	for idx in range(entries.size()):
 		var n := idx + 1
 		var dir := String(entries[idx]["dir"])
-		var st := {"name": "Radio %d" % n, "about": "", "logo": null, "tracks": [], "i": 0, "dir": dir}
+		var st := {"name": "Radio %d" % n, "about": "", "logo": null, "tracks": entries[idx]["tracks"], "i": 0, "dir": dir}
 		if FileAccess.file_exists(dir.path_join("emisora.json")):
 			var card = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("emisora.json")))
 			if card is Dictionary:
 				st["name"] = String(card.get("nombre", card.get("name", st["name"])))
 				st["about"] = String(card.get("descripcion", card.get("descripción", card.get("description", ""))))
+				if card.get("compartidas") is Array:
+					for ref in card["compartidas"]:
+						if ref is String and catalog.has(ref) and not st["tracks"].has(catalog[ref]):
+							st["tracks"].append(catalog[ref])
 		var logo_path := dir.path_join("logo.png")
 		if FileAccess.file_exists(logo_path):
 			var logo_bytes := FileAccess.get_file_as_bytes(logo_path)
@@ -100,10 +115,6 @@ func _load_stations() -> void:
 			if not logo_bytes.is_empty() and img.load_png_from_buffer(logo_bytes) == OK:
 				img.generate_mipmaps()
 				st["logo"] = ImageTexture.create_from_image(img)
-		var files: Array = entries[idx]["files"]
-		for f in files:
-			if String(f).get_extension().to_lower() in ["ogg", "mp3", "wav"]:
-				st["tracks"].append(dir.path_join(String(f)))
 		if st["tracks"].size() > 1:               # (a different one to start with every time you play)
 			st["i"] = randi() % st["tracks"].size()
 		st["since"] = _now() - randf_range(15.0, 170.0)      # (and on the air already: you catch it half way through)

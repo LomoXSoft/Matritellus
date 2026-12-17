@@ -430,7 +430,7 @@ func _footer() -> void:
 	if many:
 		if not Touch.on:
 			_panel(Rect2(1045,764,34,31),Color.TRANSPARENT,4,Color("fffcef99"),1)
-			_text("Y" if Controls.pad else "V",Rect2(1045,764,34,31),17,PAPER,sans)
+			_text(Controls.pad_label("y") if Controls.pad else "V",Rect2(1045,764,34,31),17,PAPER,sans)
 		_panel(Rect2(1096,766,26,26),PAPER,4)
 		if animate:
 			draw_polyline(PackedVector2Array([Vector2(1100,779),Vector2(1107,786),Vector2(1119,770)]),BLUE,4,true)

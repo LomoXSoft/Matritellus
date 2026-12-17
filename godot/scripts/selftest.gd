@@ -5988,6 +5988,8 @@ func _dron_checks() -> void:
 	await _frames(4)
 	_check(used and D.on and g.hud_hidden and not g.inventario.open and g.cam.far >= D.FAR - 1.0 and D.visible,
 		"used from the bag, the drone goes up: the HUD away, the bag shut, the camera's view long (%s %s %s %.0f)" % [str(used), str(D.on), str(g.hud_hidden), g.cam.far])
+	_check(D._view != null and D._view.is_visible_in_tree() and D._view.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		"the drone visor is on without intercepting flight controls")
 	var p0: Vector2 = g.player.p
 	var c0: Vector3 = D.pos
 	Input.action_press("forward")
@@ -6045,6 +6047,7 @@ func _dron_checks() -> void:
 	await _frames(20)
 	var back: bool = not D.on and not D.visible and g.hud_hidden == hud_was and absf(g.cam.far - far_was) < 0.5 and g.cam.global_position.distance_to(Vector3(g.player.p.x, MapData.height(g.player.p), g.player.p.y)) < 14.0
 	_check(back, "B brings the view back to you as it was: the drone down, the HUD as before, the camera by you (%s %s %s)" % [str(not D.on), str(g.hud_hidden == hud_was), str(g.cam.global_position)])
+	_check(D._view != null and not D._view.is_visible_in_tree() and not D.is_processing(), "the visor and radio interference are off after landing")
 	if had == null:
 		g.stats.erase("dron")
 	else:
@@ -17494,6 +17497,20 @@ func _plaza_checks(walk := false) -> void:
 		"the town hall and its square are built by hand: twenty arches, the garden, the fountain (%d pieces), and the town clock is on its gable" % (pz.pieces if pz != null else 0))
 	if pz == null or MapData.townhall.is_empty():
 		return
+	# All eight paved rings must present their front face to the sky, including on a cached plaza.
+	var paving_count := 0
+	var inverted := 0
+	for child in pz.get_children():
+		if not child is MeshInstance3D:
+			continue
+		var mat: Material = child.material_override
+		if mat is ShaderMaterial and mat.shader != null and mat.shader.code == pz.RING_SHADER:
+			paving_count += 1
+			var vertices: PackedVector3Array = child.mesh.get_faces()
+			for j in range(0, vertices.size(), 3):
+				if (vertices[j + 1] - vertices[j]).cross(vertices[j + 2] - vertices[j]).y >= 0.0:
+					inverted += 1
+	_check(paving_count == 8 and inverted == 0, "fountain and seven planters: %d paved rings, %d inverted triangles" % [paving_count, inverted])
 	var space := get_tree().root.get_world_3d().direct_space_state
 	var lv: float = pz.level
 	# one level floor from the back wall of the covered walk to the Calle de Zaragoza and the Calle de la Plaza, over the Arroyuelo
@@ -20449,15 +20466,21 @@ func _motin_checks(pictures := false) -> void:
 	var caller: String = g.phone_call["npc"] if g.phone_call != null else ""
 	g.interact()
 	await _skip_dialog()
-	_check(g.side != null and g.side["id"] == "ham" and not g.hud.timer_slot.visible, "the Thursday call has no clock any more")
-	went = await _riot_through()
+	_check(g.side != null and g.side["id"] == "ham" and g.police.muted and not g.hud.timer_slot.visible, "the Thursday call has no clock any more")
+	# A caller walking past Henry's can take the ham before the final dialogue has cleared.
+	var before_hams := int(g.stats.get("ham_done", 0))
+	var before_fights := int(g.stats.get("jamon_fights", 0))
 	purse = g.money
-	_check(went and g.side != null and g.side["stage"] == "bring" and g.police.muted, "the ham is fought for like any other Thursday's")
-	g.player.p = g.named[caller].p + Vector2(1.5, 1.0) if caller != "vip" else g.player.p
-	g.indoors = caller == "vip"
+	went = await _riot_through()
+	var handed_over: bool = g.side == null and int(g.stats.get("ham_done", 0)) == before_hams + 1 and g.money == purse + 20
+	var carrying: bool = g.side != null and g.side["stage"] == "bring" and g.side["who"] == caller and g.police.muted
+	_check(went and int(g.stats.get("jamon_fights", 0)) == before_fights + 1 and (carrying or handed_over), "the ham is fought for like any other Thursday's (caller %s, already delivered %s)" % [caller, handed_over])
+	if carrying:
+		g.player.p = g.named[caller].p + Vector2(1.5, 1.0) if caller != "vip" else g.player.p
+		g.indoors = caller == "vip"
 	await _frames(20)
 	g.indoors = false
-	_check(g.side == null and g.money == purse + 20, "and delivered: 20 euros")
+	_check(g.side == null and g.money == purse + 20 and int(g.stats.get("ham_done", 0)) == before_hams + 1 and not g.police.muted, "and delivered once: 20 euros")
 	await _skip_dialog()
 	# from the Agenda, whenever you like: no Puntos Cívicos
 	var pc_was: int = g.pc
@@ -22020,6 +22043,11 @@ func _cuatrolatas_checks(pictures := false) -> void:
 	c1.queue_free()
 	g.set_time(was_clock)
 
+func _idle_columns(expected: Array) -> bool:
+	var card = g.hud.car_hints_box
+	return card.columns.map(func(col): return col.size()) == expected \
+		and card.get_viewport_rect().encloses(card.get_global_rect())
+
 func _car_idle_checks(pictures := false) -> void:
 	var CarS = preload("res://scripts/car.gd")
 	var was_clock: float = g.clock
@@ -22048,15 +22076,15 @@ func _car_idle_checks(pictures := false) -> void:
 	await _frames(55)
 	var desk_ok: bool = g._car_idle_on and g.hud.speed_slot.modulate.a < 0.05 and g.hud.map_slot.modulate.a < 0.05 and g.hud.obj_slot.modulate.a < 0.05 \
 		and g.hud.car_hints_slot.visible and g.hud.car_hints_box.modulate.a > 0.9 \
-		and g.hud._car_hints_row1.get_child_count() == 4 and g.hud._car_hints_row2.get_child_count() == 4
-	_check(desk_ok, "after 5 s stationary on desktop, HUD fades out (a=%.2f) and vehicle controls card appears (4+4 controls)" % g.hud.speed_slot.modulate.a)
+		and _idle_columns([3, 2, 3])
+	_check(desk_ok, "after 5 s stationary on desktop, HUD fades out (a=%.2f) and vehicle controls card appears (3+2+3 controls)" % g.hud.speed_slot.modulate.a)
 	if pictures:
 		await _shot("car_idle_teclado")
 	# Switch to gamepad: card updates live
 	Controls.pad = true
 	Controls.device_changed.emit()
 	await _frames(10)
-	var pad_ok: bool = g.hud.car_hints_slot.visible and g.hud._car_hints_row1.get_child_count() == 4 and g.hud._car_hints_row2.get_child_count() == 4
+	var pad_ok: bool = g.hud.car_hints_slot.visible and _idle_columns([3, 2, 3])
 	_check(pad_ok, "switching to gamepad refreshes the vehicle controls card live")
 	if pictures:
 		await _shot("car_idle_mando")
@@ -23127,8 +23155,8 @@ func _standby_checks(pictures := false) -> void:
 	var before_ok: bool = g._car_idle_t > 0.2 and not g._car_idle_on and g.hud.map_slot.modulate.a > 0.9
 	g._car_idle_t = g.FOOT_IDLE_SECS - 0.1
 	await _frames(55)
-	var card_ok: bool = g._car_idle_on and g.hud.car_hints_slot.visible and g.hud._car_hints_title.text == Loc.t("foot_ctrl_title") 		and g.hud._car_hints_row1.get_child_count() == 5 and g.hud._car_hints_row2.get_child_count() == 4 and g.hud.map_slot.modulate.a < 0.05 and not g.arrow.visible
-	_check(before_ok and card_ok, "stand still on foot for %d s and, as in a car, the HUD fades and a card of what you do on foot comes up (%d+%d)" % [int(g.FOOT_IDLE_SECS), g.hud._car_hints_row1.get_child_count(), g.hud._car_hints_row2.get_child_count()])
+	var card_ok: bool = g._car_idle_on and g.hud.car_hints_slot.visible and g.hud.car_hints_box.title == Loc.t("foot_ctrl_title") 		and _idle_columns([3, 3, 3]) and g.hud.map_slot.modulate.a < 0.05 and not g.arrow.visible
+	_check(before_ok and card_ok, "stand still on foot for %d s and, as in a car, the HUD fades and a card of what you do on foot comes up (3 columns of 3)" % int(g.FOOT_IDLE_SECS))
 	var shot0: Array = g._idle_shot.duplicate()
 	var want0: Vector3 = (shot0[0] as Vector3).lerp(shot0[1], smoothstep(0.0, 1.0, g._idle_shot_t / g.IDLE_CUT)) if not shot0.is_empty() else Vector3.ZERO
 	_check(not shot0.is_empty() and g.cam.position.distance_to(want0) < 0.5, "and the camera goes off on a shot of its own, gliding slowly")
@@ -23193,7 +23221,7 @@ func _standby_checks(pictures := false) -> void:
 	g._car_idle_t = g.CAR_IDLE_SECS - 0.1
 	await _frames(40)
 	var car_off: float = g.cam.position.distance_to(c.global_position)
-	var car_ok: bool = g._car_idle_on and not g._idle_shot.is_empty() and car_off > 3.0 and g.hud._car_hints_title.text == Loc.t("car_ctrl_title")
+	var car_ok: bool = g._car_idle_on and not g._idle_shot.is_empty() and car_off > 3.0 and g.hud.car_hints_box.title == Loc.t("car_ctrl_title")
 	_check(car_ok, "in a car, even from the driver's seat, standing by is a shot of the car from outside (%.0f m off) with the car's own card" % car_off)
 	if pictures:
 		await _shot("standby_coche")
@@ -25501,6 +25529,8 @@ func _palabros_checks() -> void:
 	n.queue_free()
 	var apriet := 0
 	for k in Loc.TX:
+		if _ruz_formal(k):
+			continue
 		var es = Loc.TX[k].get("es")
 		if es != null and str(es).findn("apriet") >= 0:
 			apriet += 1
@@ -25510,10 +25540,24 @@ func _palabros_checks() -> void:
 	# «¡Engánchalo ande puedas!»: palabros.md)
 	var habla := RegEx.create_from_string("\\b(tienes|ad[oó]nde|d[oó]nde|por ande)\\b")
 	var said_wrong := PackedStringArray()
+	var informal := RegEx.create_from_string("(?i)(?<!\\pL)(pa|ti[eé]s|ande|mu|n[aá]|t[oó]|toa|toav[ií]a|semos|paece|tra[ií]o|m'an?|l'á|coño|joder|cabrón|hostia|mierda)(?!\\pL)")
+	var slips := PackedStringArray()
 	for k in Loc.TX:
 		var es = Loc.TX[k].get("es")
-		if es != null and habla.search(str(es).to_lower()) != null:
+		if _ruz_formal(k):
+			if informal.search(str(es)) != null:
+				slips.append(k)
+			continue
+		if not _control_instructions(k) and es != null and habla.search(str(es).to_lower()) != null:
 			said_wrong.append(k)
+	_check(slips.is_empty() and not _habla_fina("ruz_hija") and not _habla_fina("vs_hi_ruz_hija"),
+		"Beltrán, Puri and Fran keep their formal Spanish, Carlota her slang (%s)" % ", ".join(slips))
+	var family_ok := true
+	for id in RUZ_FORMAL + ["ruz_hija", "sinai_padre", "mariajo", "sinai_hijo", "miriam", "abraham", "victoria_heredia"]:
+		family_ok = family_ok and Loc.TX[id + "_corrillo_verano"].es.size() == 4 and not Loc.TX[id + "_aparte"].es.is_empty()
+	var tirades: Array = Loc.TX.piscina_mariajo.es
+	_check(family_ok and tirades.size() == 12 and tirades.all(func(lines): return lines.size() == 3),
+		"both summer families have four street turns and asides, Mariajo keeps twelve three-line tirades")
 	_check(said_wrong.is_empty(), "nobody says «tienes», «dónde» or «por ande» but «tiés» and «ande» (%s)" % (", ".join(said_wrong) if not said_wrong.is_empty() else "none"))
 	# The house rules of palabros.md for everyone who speaks Manchego: lé, la'é, l'á, participles in -ao/-ío after
 	# haber, pa, to/toa/tos/toas, na, vía, cá, semos, entoavía, enga, mu. What is in «» is someone else's words (a machine,
@@ -25968,7 +26012,7 @@ const HABLA_FINA := ["alcalde", "alcalde_", "inaug_alcalde_", "inaug_queda_", "c
 
 ## Who speaks as the old do («entoavía»): the old ones' pools and the named old neighbours (their voice is old_m/old_f
 ## in game.gd); a key is theirs if it is the name or begins with it and "_".
-const HABLA_VIEJA := ["generic_old", "whisper_old", "ouch_old", "luto_", "dolores", "genaro", "josefa", "madre_alcalde",
+const HABLA_VIEJA := ["arturito", "generic_old", "whisper_old", "ouch_old", "luto_", "dolores", "genaro", "josefa", "madre_alcalde",
 	"paca", "pili", "tomasa"]
 
 ## Who speaks as the children do: they keep «os» where everyone else says «sus» (the user, 8 Dec 2026: «para todos menos
@@ -25981,7 +26025,25 @@ func _habla_nina(k: String) -> bool:
 func _habla_vieja(k: String) -> bool:
 	return HABLA_VIEJA.any(func(p: String) -> bool: return k == p or k.begins_with(p if p.ends_with("_") else p + "_"))
 
+## The González de la Ruz adults speak standard Spanish. Carlota deliberately doesn't.
+const RUZ_FORMAL := ["ruz_padre", "ruz_madre", "ruz_hijo"]
+const RUZ_LINES := ["vs_oil", "vs_after_oil", "vs_fran0", "vs_fran1", "vs_fran2"]
+
+func _ruz_formal(k: String) -> bool:
+	if k in RUZ_LINES or k.begins_with("ruz_fino_"):
+		return true
+	for id in RUZ_FORMAL:
+		if k == id or k.begins_with(id + "_") or k.ends_with("_" + id):
+			return true
+	return false
+
+# Both control tables are menu instructions, outside the spoken dialect (guion/palabros.md).
+func _control_instructions(k: String) -> bool:
+	return k in ["howto_touch", "howto_keys"]
+
 func _habla_fina(k: String) -> bool:
+	if _control_instructions(k) or _ruz_formal(k):
+		return true
 	return HABLA_FINA.any(func(p: String) -> bool: return k == p or (p.ends_with("_") and k.begins_with(p)))
 
 
@@ -27033,7 +27095,7 @@ func _dev_side_checks() -> void:
 	g.menu.close()
 	_check(rows_ok and seen_all, "the page shows %d rows of its %d at a time, with a slider and how many more above and below, and going down it the chosen one is always shown (%s, %s)" % [win, page.size(), str(rows_ok), str(seen_all)])
 	var wants := {"menu": "josefa", "luis": "luis", "chiki": "chiki", "recress": "alberto", "ajedrez": "alcalde", "tomasa": "tomasa",
-		"casa": "paca", "faenas": "faenas", "pedido": "henry", "pili": "pili", "koke": "koke", "xandro": "xandro", "eco": "ecoletas", "cuartos": "cuartos", "careta": "maruja", "trapos": "maruja"}
+		"casa": "paca", "faenas": "faenas", "pedido": "henry", "pili": "pili", "koke": "koke", "xandro": "xandro", "eco": "ecoletas", "cuartos": "cuartos", "careta": "maruja", "trapos": "maruja", "mazo": "josefa"}
 	var bad: Array = []
 	var why: Array = []
 	for group in g.DEV_OTHERS:
@@ -35399,7 +35461,7 @@ func _mercao_checks() -> void:
 		for rc_who in [["venancio", "el Venancio"], ["vip", "el Fonsi"], ["maruja", "la Maruja"], ["kevin", "Kevin-José"], ["anselmo", "Don Anselmo"]]:
 			if g.named.has(rc_who[0]) and is_instance_valid(g.named[rc_who[0]]):
 				rc_names = rc_names and Md.name_of(g.named[rc_who[0]]) == String(rc_who[1])
-		_check(rc_lines and rc_n == 100 and rc_none == ["rodolfo", "vasile"] and rc_names,
+		_check(rc_lines and rc_n == 2 * (g.comunidad.roster().size() - 2) and rc_none == ["rodolfo", "vasile"] and rc_names,
 			"the errand in each neighbour's own words: %d of the Agenda have their call, thanks and scolding, filled with every one of the goods in Spanish and English %s (without: %s); their names inside a sentence %s"
 			% [rc_n / 2, rc_lines, ", ".join(rc_none), rc_names])
 		Md.quiet = true
@@ -37049,6 +37111,24 @@ func _creditos_checks() -> void:
 			await _shot("creditos_6_comojugar_ja")
 	Loc.lang = was_lang
 	_check(bad_langs.is_empty(), "pt, ja and it: four parts, the table whole, no line over another (bad: %s)" % [bad_langs])
+	var touch_before := Touch.on
+	Touch.on = true
+	bad_langs.clear()
+	for lg in Loc.LANGS:
+		Loc.lang = lg
+		M.rebuild()
+		await _frames(6)
+		var guide = M._scroll.get_child(0).get_child(0)
+		if guide.get_script() != preload("res://scripts/tutorial_tactil.gd") or guide._rows.size() != 6 or grid_of.call() != null:
+			bad_langs.append(lg)
+			continue
+		M.scroll_by(10000)
+		await _frames(2)
+		if M._scroll.scroll_vertical <= guide.size.y or guide.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			bad_langs.append(lg)
+	_check(bad_langs.is_empty(), "mobile help: six gestures, scroll through to the game tips in every language (bad: %s)" % [bad_langs])
+	Touch.on = touch_before
+	Loc.lang = was_lang
 	M.open("main")
 
 ## The safe start (the user, 7 Dec 2026, two players on Windows whose game closed as the loading ended): a start whose
@@ -39204,6 +39284,40 @@ func _box_wind(body: bool, heavy: bool, frames: int) -> void:
 	b.guard = false
 	b.t = frames * BOX_DT
 
+func _box_training() -> void:
+	var b = g.boxing
+	var old_touch := Touch.on
+	var old_pad := Controls.pad
+	var played := int(g.stats.get("box_fights",0))
+	Touch._show(true)
+	_check(b.state == "offer" and Touch._wanted().is_empty(), "first fight offers practice before enabling punches")
+	b.choose_training(true)
+	_box_ticks(130)
+	_check(b.lesson == 0 and b.guard and not b.foe_low, "Fonsi holds his high guard until the drill is solved")
+	b.act("punch")
+	_box_ticks(30)
+	_check(b.lesson == 0 and b.lesson_ok == 0.0, "a punch into his gloves cannot complete the drill")
+	b.act("toggle")
+	b.act("other")
+	_box_ticks(240)
+	_check(b.lesson == 1 and b.state == "wind" and b.t > 0, "correct punch advances to a waiting high swing")
+	_box_ticks(250, true)
+	_check(b.lesson == 2 and b.state == "wind" and b.foe_low, "high guard succeeds, high guard on a low swing waits")
+	b.act("toggle")
+	_box_ticks(240, true)
+	_check(b.lesson == 3 and b.dodge_now(), "the last drill waits inside the safe dodge window")
+	# Also test the very first physics step at which the cue offers a dodge.
+	b.t = b.DODGE_START + b.DODGE_SAFE - BOX_DT
+	b.act("left")
+	_box_ticks(100)
+	_check(b.can_counter() and b.hp == 100.0 and b.foe_hp == 100.0 and b.clock == b.ROUND_TIME, "free counter timing and no damage or clock during training")
+	b.act("punch")
+	_box_ticks(80)
+	_check(b.lesson == -1 and b.round_n == 1 and b.wins == 0 and b.losses == 0 and int(g.stats.get("box_fights",0)) == played and g.stats.get("box_intro_seen",false), "training starts a fresh, unscored first round")
+	Touch._show(old_touch)
+	Controls.pad = old_pad
+	Controls.device_changed.emit()
+
 func _box_rules() -> void:
 	var b = g.boxing
 	var pattern := []
@@ -39380,13 +39494,13 @@ func _box_inputs() -> void:
 	height_key.pressed = true
 	left_key.pressed = true
 	left_key.ctrl_pressed = true
-	Input.parse_input_event(height_key)
-	Input.parse_input_event(left_key)
+	Input.parse_input_event(height_key.duplicate())
+	Input.parse_input_event(left_key.duplicate())
 	Input.flush_buffered_events()
 	height_key.pressed = false
 	left_key.pressed = false
-	Input.parse_input_event(left_key)
-	Input.parse_input_event(height_key)
+	Input.parse_input_event(left_key.duplicate())
+	Input.parse_input_event(height_key.duplicate())
 	Input.flush_buffered_events()
 	_box_ticks(6)
 	_check(b.other_hand and b.punch_low and b.foe_hp == 94.0, "Ctrl and F tapped between physics steps still land one left to the body")
@@ -39394,16 +39508,16 @@ func _box_inputs() -> void:
 	height_key.pressed = true
 	guard_key.pressed = true
 	guard_key.ctrl_pressed = true
-	Input.parse_input_event(height_key)
-	Input.parse_input_event(guard_key)
+	Input.parse_input_event(height_key.duplicate())
+	Input.parse_input_event(guard_key.duplicate())
 	Input.flush_buffered_events()
 	_box_wind(true, false, 1)
 	_box_ticks(1, Input.is_action_pressed("back"))
 	_check(b.blocking and b.low and is_equal_approx(b.hp, 96.8), "holding Ctrl and the physical back key absorbs a body punch through InputMap")
 	guard_key.pressed = false
 	height_key.pressed = false
-	Input.parse_input_event(guard_key)
-	Input.parse_input_event(height_key)
+	Input.parse_input_event(guard_key.duplicate())
+	Input.parse_input_event(height_key.duplicate())
 	Input.flush_buffered_events()
 	for button in [JOY_BUTTON_X, JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_Y]:
 		b._begin_round()
@@ -39424,7 +39538,7 @@ func _box_inputs() -> void:
 	var sides := []
 	for strength in [-0.4, -0.85, -0.79, 0.0, 0.86, 0.0]:
 		motion.axis_value = strength
-		Input.parse_input_event(motion)
+		Input.parse_input_event(motion.duplicate())
 		Input.flush_buffered_events()
 		_box_ticks(1)
 		if is_equal_approx(b.dodge_age, BOX_DT):
@@ -39433,18 +39547,18 @@ func _box_inputs() -> void:
 	_check(sides == [-1, 1], "physical pad axis mapping needs a threshold crossing and a neutral release on each side")
 	b._begin_round()
 	shoulder.pressed = true
-	Input.parse_input_event(shoulder)
+	Input.parse_input_event(shoulder.duplicate())
 	motion.axis = JOY_AXIS_LEFT_Y
 	motion.axis_value = 0.95
-	Input.parse_input_event(motion)
+	Input.parse_input_event(motion.duplicate())
 	Input.flush_buffered_events()
 	_box_wind(true, true, 1)
 	_box_ticks(1, Input.is_action_pressed("back"))
 	_check(b.blocking and b.low and is_equal_approx(b.hp, 100.0 - b.HAYMAKER * 0.2), "holding pad down and LB covers a heavy body punch through InputMap")
 	shoulder.pressed = false
-	Input.parse_input_event(shoulder)
+	Input.parse_input_event(shoulder.duplicate())
 	motion.axis_value = 0.0
-	Input.parse_input_event(motion)
+	Input.parse_input_event(motion.duplicate())
 	Input.flush_buffered_events()
 	b._begin_round()
 	Touch._show(true)
@@ -39528,6 +39642,7 @@ func _box_routes() -> void:
 	g._choose(1)
 	await _skip_dialog()
 	_check(g.phase == "boxing" and b.active and g.vip_crowd[0].visible, "Josefa's phone challenge enters the V.I.P. ring")
+	_box_training()
 	_box_rules()
 	_box_inputs()
 	_box_two_rounds(false)
@@ -39536,7 +39651,7 @@ func _box_routes() -> void:
 	g.talk_to(g.named.vip)
 	g._choose(1)
 	await _skip_dialog()
-	_check(b.active and b.round_n == 1 and b.wins == 0 and b.losses == 0 and not b.touch_low and b.punch_age < 0.0, "a mission rematch starts with two fresh fighters")
+	_check(b.active and b.state != "offer" and b.round_n == 1 and b.wins == 0 and b.losses == 0 and not b.touch_low and b.punch_age < 0.0, "a mission rematch starts with two fresh fighters")
 	_box_two_rounds(true)
 	await _skip_dialog()
 	_check(_at("josefa_back") and int(g.unlocked.get("box", 0)) == 1 and g.stats.box_wins == 1, "winning the rematch returns Josefa's phone and unlocks box")
@@ -39583,7 +39698,7 @@ func _box_routes() -> void:
 		won += int(win)
 		_check(not b.active and not g.indoors and g.player.p.distance_to(origin) < 0.1 and g.phase == "play", "the Agenda returns to the exact outdoor origin after win=%s" % win)
 		_check(g.stats.box_fights == played and g.stats.box_wins == won and g.stats.box_best == record and record == 281 and g.pc == pc_before + 1, "record is rounds and remaining health; count each result once; no second civic point today")
-		_check(g.player._hl.scale.is_equal_approx(g.player.HAND_SIZE) and g.named.vip._hr.material_override == PartsS.mat(int(g.named.vip.look.get("skin", 0xf6c9a0))), "both fighters put their ring gloves away on returning to town")
+		_check(g.player._hl.scale.is_equal_approx(g.player.HAND_SIZE) and g.named.vip._hr.material_override == g.named.vip.FigureLight.finish(PartsS.mat(int(g.named.vip.look.get("skin", 0xf6c9a0)))), "both fighters put their ring gloves away on returning to town")
 		_check(not g.hud.box_slot.visible and not b.blocking and b.counter_left == 0.0 and b.dodge_age < 0.0 and g.player.vis.position.x == 0.0 and g.named.vip.inner.rotation == Vector3.ZERO and not g.vip_crowd[0].visible, "leaving clears the ring, fighters, off-balance pose, inputs and HUD")
 	if OS.get_cmdline_user_args().has("--guardado-anterior"):
 		var old_path := ProjectSettings.globalize_path("res://../tools/fixtures/boxeo_0_0_17.json")
@@ -39634,6 +39749,8 @@ func _hit_vip_checks() -> void:
 		_check(g.phase == "boxing" and g.boxing.active and g.hud.box_slot.visible and g.player.p.distance_to(g.vip.ring_me) < 1, "the cabinet starts Fonsi's match through the normal interact button")
 		if not g.boxing.active:
 			return
+		if g.boxing.state == "offer":
+			g.boxing.choose_training(false)
 		_box_two_rounds(won)
 		played += 1
 		wins += int(won)
@@ -39649,6 +39766,10 @@ func _box_photos() -> void:
 	g._use_door(true, g.vip)
 	g._vip_spar_go()
 	await _frames(32)
+	if g.boxing.state == "offer":
+		await _shot("fonsi_entreno")
+		_check(not g.hud.toast_slot.visible or g.hud.toast_slot.position.y >= 240, "the arrival notice cannot cover the training offer")
+		g.boxing.choose_training(false)
 	g.set_physics_process(false)
 	var b = g.boxing
 	b._begin_round()
@@ -39657,7 +39778,8 @@ func _box_photos() -> void:
 	await _shot("fonsi_aviso_alto")
 	var paper = g.hud.box_slot.get_child(0)
 	var screen := get_viewport().get_visible_rect()
-	_check(screen.encloses(paper.get_global_rect()) and g.hud.box_cue.text == Loc.t("box_warn_high") and g.hud.stowed > 0.99, "16:9 keyboard HUD, high warning and clear ring")
+	_check(screen.encloses(paper.get_global_rect()) and g.hud.ring.cue == Loc.t("box_warn_high") and g.hud.stowed > 0.99, "16:9 keyboard HUD, high warning and clear ring")
+	_check(not g.hud.toast_slot.visible or not paper.get_global_rect().intersects(g.hud.toast_slot.get_global_rect()), "the scoreboard stays readable after leaving the car")
 
 	DisplayServer.window_set_size(Vector2i(1200, 540))
 	Touch._show(true)
@@ -39675,7 +39797,7 @@ func _box_photos() -> void:
 			var centre: Vector2 = button.centre
 			var radius := Vector2.ONE * float(button.r)
 			fits = fits and screen.encloses(Rect2(centre - radius, radius * 2.0)) and not paper.get_global_rect().has_point(centre)
-	_check(fits and b.blocking and b.low and g.hud.box_cue.text == Loc.t("box_warn_body"), "20:9 English HUD and four touch buttons fit around the body tell and body guard")
+	_check(fits and b.blocking and b.low and g.hud.ring.cue == Loc.t("box_warn_body"), "20:9 English HUD and four touch buttons fit around the body tell and body guard")
 
 	Loc.lang = "es"
 	Touch._show(false)
@@ -39684,7 +39806,7 @@ func _box_photos() -> void:
 	b.act("right")
 	_box_ticks(10)
 	await _shot("fonsi_esquiva_contra")
-	_check(b.counter_left > 0.0 and g.hud.box_cue.text == Loc.t("box_dodge") and b.foe.inner.rotation.x > 0.2, "the missed swing exposes Fonsi and the counter cue")
+	_check(b.counter_left > 0.0 and g.hud.ring.cue == Loc.t("box_dodge") and b.foe.inner.rotation.x > 0.2, "the missed swing exposes Fonsi and the counter cue")
 	g.set_physics_process(true)
 
 func _box_manual() -> void:
@@ -50443,6 +50565,9 @@ func _run() -> void:
 		shots = OS.get_cmdline_user_args().has("--window")
 		await _frames(20)
 		await _multiusos_checks()
+		if OS.get_cmdline_user_args().has("--lore"):
+			await _chismes_checks()
+			_palabros_checks()
 		print("MULTIUSOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
@@ -50496,6 +50621,14 @@ func _run() -> void:
 		print("ECO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--mazo"):
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		await preload("res://scripts/prueba_mazo.gd").new().run(self,g)
+		print("MAZO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--trapos"):
 		g.menu.close()
 		g.phase = "free"
@@ -50504,12 +50637,36 @@ func _run() -> void:
 		print("TRAPOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--petanca"):
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await preload("res://scripts/prueba_petanca.gd").new().run(self,g,shots)
+		print("PETANCA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--sobremesa"):
 		g.menu.close()
 		g.phase = "free"
 		await _frames(20)
 		await preload("res://scripts/prueba_sobremesa.gd").new().run(self, g, shots)
 		print("SOBREMESA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--climatizada"):
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await preload("res://scripts/prueba_climatizada.gd").new().run(self,g,shots)
+		print("CLIMATIZADA %s (%d failed)" % ["OK" if fails == 0 else "FAILED",fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--piscinaverano"):
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await preload("res://scripts/prueba_piscina_verano.gd").new().run(self, g, shots)
+		print("PISCINAVERANO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--centrodia"):
@@ -51750,6 +51907,8 @@ func _run() -> void:
 	_check(g.phase == "boxing" and g.boxing.active and g.player.p.distance_to(g.vip.ring_me) < 0.3 and g.vip_crowd[0].visible, "challenging him takes you both to the ring in the back room, neighbours and all")
 	await _frames(60)
 	await _shot("d1_boxing")
+	if g.boxing.state == "offer":
+		g.boxing.choose_training(false)
 	_box_rules()
 	g.boxing.hp = 1.0
 	_box_wind(false, true, 3)
@@ -54156,11 +54315,13 @@ func _multiusos_checks() -> void:
 	# his secrets: every one once before any comes again, and he denies it if you talk to him then
 	M._st().erase("oidos")
 	var got := {}
-	for _k in range(M.SECRETS.size()):
+	var eligible: Array = M.available_secrets()
+	for _k in range(eligible.size()):
 		got[M.secret_bark()] = true
-	_check(got.size() == M.SECRETS.size(), "he mutters every secret of the town once before repeating one (%d)" % got.size())
+	_check(got.size() == eligible.size(), "he mutters every secret of the town once before repeating one (%d)" % got.size())
 	M.secret_bark()
 	_check((Loc.t("multiusos_niega") as Array).has(M.talk()), "talked to right after, he never said a thing")
+	preload("res://scripts/prueba_secretos.gd").new().run(self,g)
 	if shots:
 		M._st().erase("oidos")
 		n._bark_t = 0.0
@@ -54169,8 +54330,14 @@ func _multiusos_checks() -> void:
 		g.player.p = n.p + fc * 4.5 - Vector2(-fc.y, fc.x) * 2.5
 		g.player.sync()
 		await _frames(25)
-		var es: Vector2 = n.p + fc * 3.6 + Vector2(-fc.y, fc.x) * 2.2
-		await _view_at(MapData.at(es, 1.9), MapData.at(n.p, 1.5), "multiusos_secreto", 50.0)
+		var side := Vector2(-fc.y, fc.x) * 5.2 - fc * 3.2
+		var eye: Vector3 = n.global_position + Vector3(side.x, 2.5, side.y)
+		var focus: Vector3 = n.global_position + Vector3.UP * 1.95
+		await _view_at(eye, focus, "multiusos_secreto", 50.0)
+		if OS.get_cmdline_user_args().has("--lore") or OS.get_cmdline_user_args().has("--shots"):
+			for sid in ["seguro","pendientes","cartas","gafas","marcadas","patio"]:
+				n.bark(Loc.t("multiusos_secreto_"+sid),30.0)
+				await _view_at(eye, focus, "multiusos_"+sid, 50.0)
 		n._bark_t = 0.0
 	_check(Loc.t("multiusos") is Array and (Loc.t("multiusos") as Array).size() >= 3 and n.lines_key == "multiusos", "he has talks of his own")
 	_check(load("res://scripts/juani.gd").CONSERJE == M.LOOK and Loc.t("n_ju_conserje") == Loc.t("n_multiusos"), "the hunt's caretaker is him")
@@ -54220,7 +54387,9 @@ func _multiusos_checks() -> void:
 	M.settle()
 	await _frames(3)
 	var home0: Vector2 = n.home
-	g.player.p = n.p + Vector2(6.0, 0.0)
+	# The shop is random. Stand out on the pavement, not through its wall.
+	var pavement: Vector2 = M._out_of(M.at) if not (M.at is String) else Vector2.RIGHT
+	g.player.p = n.p + pavement * 6.0
 	g.player.sync()
 	M.chase_start("acera")
 	var d0: float = n.p.distance_to(g.player.p)
@@ -54645,6 +54814,26 @@ func _autoguardado_checks() -> void:
 	await _frames(6)
 	var coop_ok: bool = g.autosaves == n0 + 2 and not g._auto_due
 	g.coop = false
+	var bg_before: int = g.autosaves
+	for guard in ["off", "coop", "scene"]:
+		Settings.data["autoguardado"] = guard != "off"
+		g.coop = guard == "coop"
+		g.cine_lock = guard == "scene"
+		g._save_on_background()
+		g.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		_check(g.autosaves == bg_before, "background save respects " + guard)
+	g.cine_lock = false
+	g._open_pause()
+	_check(g.autosaves == bg_before + 1, "pause writes before Android can suspend the render thread")
+	g._save_on_background()
+	g._save_on_background()
+	var background = g._load_slot(g.slot)
+	_check(g.autosaves == bg_before + 1 and background is Dictionary and absf(float(background.get("clock", -1.0)) - g.clock) < 0.2, "one background checkpoint from the pause page")
+	g.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	g._close_pause()
+	g._save_on_background()
+	_check(g.autosaves == bg_before + 2, "resume enables a new background checkpoint during play")
+	g.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	# the setting on the Juego page, and its switch
 	var page: Array = g._menu_page("gameplay")["items"]
 	var row: Dictionary = {}

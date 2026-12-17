@@ -412,6 +412,14 @@ func _action(cmd: String,word: String,r: Rect2,ink := INK,enabled := true,marked
 		hits[cmd] = r
 	_pen(word,r.grow(-6),28,ink if enabled else Color("ad9f89"),marked and enabled)
 
+func _accept_key() -> String:
+	if Controls.pad:
+		return Controls.pad_label("a")
+	# The editor handles these shortcuts before the remappable action.
+	if Controls.keys.interact in [KEY_R, KEY_F, KEY_X, KEY_DELETE, KEY_Z, KEY_Q, KEY_TAB, KEY_A, KEY_D]:
+		return Controls.glyph("ok")
+	return Controls.glyph("interact")
+
 func _draw() -> void:
 	if not visible or size.x<=0 or size.y<=0:
 		return
@@ -488,7 +496,7 @@ func _card(wall: Rect2) -> void:
 		_label("10:00 – 14:00   ·   17:00 – 20:00",Rect2(772,455,440,42),22,BLUE)
 		_rule(771,542,442)
 		_action("back",Loc.t("mob_back"),Rect2(763,549,449,78),BLUE,true,true)
-		_footer(wall,[["X" if Controls.pad else "R",Loc.t("mob_turn")],["B" if Controls.pad else "Esc",Loc.t("mob_back")]],Loc.t("mob_touch_shop"))
+		_footer(wall,[[Controls.pad_label("x") if Controls.pad else "R",Loc.t("mob_turn")],[Controls.pad_label("b") if Controls.pad else "Esc",Loc.t("mob_back")]],Loc.t("mob_touch_shop"))
 		return
 	_label(Loc.t("trapos_measure") if claim else Loc.t("mob_have")%shop.owned(id),Rect2(762,202,460,35),19,MUTED)
 	_rule(771,257,442)
@@ -515,11 +523,11 @@ func _card(wall: Rect2) -> void:
 	_rule(771,542,442)
 	_action("back",Loc.t("mob_back"),Rect2(763,549,186,78))
 	_action("ok",accept,Rect2(966,549,246,78),BLUE,problem in ["","mob_write"],true)
-	var hints := [["X" if Controls.pad else "R",Loc.t("mob_turn")]]
+	var hints := [[Controls.pad_label("x") if Controls.pad else "R",Loc.t("mob_turn")]]
 	if multi:
 		hints.append(["← →",Loc.t("mob_quantity")])
-	hints.append(["A" if Controls.pad else Controls.glyph("interact"),accept])
-	hints.append(["B" if Controls.pad else "Esc",Loc.t("mob_back")])
+	hints.append([_accept_key(),accept])
+	hints.append([Controls.pad_label("b") if Controls.pad else "Esc",Loc.t("mob_back")])
 	_footer(wall,hints,Loc.t("mob_touch_shop"))
 
 func _plan_edges(frame: Rect2) -> void:
@@ -599,6 +607,8 @@ func _draw_tutorial() -> void:
 	var tip: String = Loc.t("trapos_tip_"+lesson)
 	if lesson=="move":
 		tip = Loc.t("trapos_tip_touch" if Touch.on else ("trapos_tip_pad" if Controls.pad else "trapos_tip_move"))
+		if Controls.pad and not Touch.on:
+			tip = Controls.pad_text(tip)
 	_pen("%d/3"%step,Rect2(42,568,75,55),32,accent,true)
 	draw_line(Vector2(122,570),Vector2(122,627),RULE)
 	_pen(title,Rect2(140,561,633,39),24,accent,false,true)
@@ -670,20 +680,20 @@ func _editor_footer(wall: Rect2) -> void:
 		hints.append(["↑ ↓",Loc.t("fit_hints")[1]])
 		hints.append(["← →",Loc.t("mob_room")])
 		var placed: bool = not items.is_empty() and items[selected].room!=""
-		hints.append(["A" if pad else Controls.glyph("interact"),Loc.t("mob_move" if placed else "mob_place")])
+		hints.append([_accept_key(),Loc.t("mob_move" if placed else "mob_place")])
 		if placed:
-			hints.append(["Y" if pad else "X",Loc.t("mob_pack")])
-		hints.append(["LB" if pad else "Z",Loc.t("mob_undo")])
-		hints.append(["Start" if pad else "F",Loc.t("mob_save")])
-		hints.append(["B" if pad else "Esc",Loc.t("mob_cancel")])
+			hints.append([Controls.pad_label("y") if pad else "X",Loc.t("mob_pack")])
+		hints.append([Controls.pad_label("lb") if pad else "Z",Loc.t("mob_undo")])
+		hints.append([Controls.pad_label("start") if pad else "F",Loc.t("mob_save")])
+		hints.append([Controls.pad_label("b") if pad else "Esc",Loc.t("mob_cancel")])
 	else:
 		hints.append(["↔ ↕",Loc.t("mob_move")])
-		hints.append(["X" if pad else "R",Loc.t("mob_turn")])
-		hints.append(["RB" if pad else "Q Tab",Loc.t("mob_room")])
+		hints.append([Controls.pad_label("x") if pad else "R",Loc.t("mob_turn")])
+		hints.append([Controls.pad_label("rb") if pad else "Q Tab",Loc.t("mob_room")])
 		if items[selected].room!="":
-			hints.append(["Y" if pad else "X",Loc.t("mob_pack")])
-		hints.append(["A" if pad else Controls.glyph("interact"),Loc.t("mob_put")])
-		hints.append(["B" if pad else "Esc",Loc.t("mob_back")])
+			hints.append([Controls.pad_label("y") if pad else "X",Loc.t("mob_pack")])
+		hints.append([_accept_key(),Loc.t("mob_put")])
+		hints.append([Controls.pad_label("b") if pad else "Esc",Loc.t("mob_back")])
 	if Touch.on:
 		guide = Loc.t("mob_grid")%[shop.plan.rooms[room].grid.x,shop.plan.rooms[room].grid.y] if _lesson()!="" else Loc.t("mob_touch_rooms")
 	_footer(wall,hints,guide)

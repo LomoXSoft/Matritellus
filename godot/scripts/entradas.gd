@@ -144,6 +144,12 @@ func shops() -> Array:
 		out.append(campo.dentro)
 		if campo.dentro.get("camino") != null:       # ...and its gate on the Camino: the same set, another way in and out (the user, 28 Nov 2026)
 			out.append(campo.dentro.camino)
+	var cubierta = G.world.get("climatizada") if G.world != null else null
+	if cubierta != null and cubierta.dentro != null:
+		out.append(cubierta.dentro)
+	var piscina = G.world.get("piscina_verano") if G.world != null else null
+	if piscina != null and piscina.dentro != null:
+		out.append(piscina.dentro)
 	var centro = G.world.get("centro_dia") if G.world != null else null
 	if centro != null and centro.dentro != null:
 		out.append(centro.dentro)
@@ -177,6 +183,8 @@ func set_at(p: Vector2):
 	for place in sets:
 		if place == null or not (place.get("in_door") is Vector2) or not (place.get("door_out") is Vector2):
 			continue
+		if place.has_method("contains") and place.contains(p): # open-air grounds can extend beyond SET_NEAR
+			return place
 		var d: float = p.distance_to(place.in_door)
 		if d < bd:
 			bd = d
@@ -199,6 +207,8 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["estacion", "dentro", "set_estacion"], ["veterinario", "dentro", "set_veterinario"], ["real_garra", "dentro", "set_garra"],
 	["palma_estanco", "dentro", "set_estanco"], ["mercamona", "tienda", "set_mercamona"], ["masahorro", "tienda", "set_masahorro"],
 	["vet2", "dentro", "set_vet2"],
+	["climatizada", "dentro", "set_climatizada"],
+	["piscina_verano", "dentro", "set_piscina_verano"],
 	["centro_dia", "dentro", "set_centro_dia"],
 	["iglesia_dentro", "puerta", "set_iglesia"],
 	["", "casa", "set_casa"]]
@@ -451,6 +461,9 @@ func enter_here():
 func enter() -> void:
 	var place = enter_here()
 	if place == null:
+		return
+	if place.has_method("request_entry"):
+		place.request_entry(G)
 		return
 	G._use_door(true, place)
 

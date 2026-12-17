@@ -695,7 +695,8 @@ func _disc_mesh(c: Vector2, r0: float, r1: float, y: float, material: Material, 
 		var d0 := Vector3(cos(a0), 0, sin(a0))
 		var d1 := Vector3(cos(a1), 0, sin(a1))
 		var o := Vector3(c.x, y, c.y)
-		for q in [o + d0 * r0, o + d1 * r1, o + d0 * r1, o + d0 * r0, o + d1 * r0, o + d1 * r1]:
+		# Clockwise from above, as in Obra._tri. Two-sided shading flips the normal on back faces.
+		for q in [o + d0 * r0, o + d0 * r1, o + d1 * r1, o + d0 * r0, o + d1 * r1, o + d1 * r0]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(q.x, q.z))
 			st.add_vertex(q)

@@ -25,7 +25,8 @@ const STEP_NEWS := {"deliver": "aceite", "wake": "velatorio", "josefa_back": "mo
 ## (and not only missions: what you do with the dogs, perros.gd _count; those have one text for everyone,
 ## chisme_<id>, the user's, 25 Nov 2026)
 const NEWS := ["aceite", "velatorio", "movil", "firmas", "puente", "menu", "pintadas", "recress", "sabotaje", "ajedrez",
-	"perros_atropello", "perros_caricias", "arreglo_toros", "arreglo_estacion", "arreglo_cavernas", "juani"]
+	"perros_atropello", "perros_caricias", "arreglo_toros", "arreglo_estacion", "arreglo_cavernas", "juani",
+	"careta", "trapos", "mazo", "hermanos_noria", "petanca"]
 
 var G
 
@@ -43,6 +44,24 @@ func mission_over(id: String) -> void:
 		return
 	q.append({"id": id, "n": 0})
 	G.stats["chismes"] = q
+
+## Older saves already past these missions should hear the occasional
+## comment, without queuing five "just happened" reactions on arrival.
+func restore_local_news() -> void:
+	var completed := {
+		"careta": G.stats.get("careta_done",false),
+		"trapos": G.stats.get("trapos","")=="done",
+		"mazo": G.stats.get("mazo","")=="done",
+		"hermanos_noria": int(G.stats.get("noria_hermanos",0))>=5,
+		"petanca": int(G.stats.get("petanca",0))>=6
+	}
+	var pending: Array = G.stats.get("chismes",[]).map(func(entry):return entry.id)
+	var pool: Array = G.stats.get("chismes_pool",[])
+	for id in completed:
+		if completed[id] and id not in pending and id not in pool:
+			pool.append(id)
+	if not pool.is_empty():
+		G.stats.chismes_pool = pool
 
 ## a step of the story is complete: if it ends a mission, that is news
 func step_done(step_id: String) -> void:

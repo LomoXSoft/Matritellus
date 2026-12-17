@@ -70,8 +70,8 @@ void vertex() {
 	v_plain = plain;
 	vec3 at = eye + vec3(dir.x, rise, dir.y) * 1000.0;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
-	// right at the far end of the depth (it runs backwards: 0 is the farthest), the nearest band a hair in front
-	POSITION.z = POSITION.w * 2e-6 * (3.0 - float(band));
+	// Reversed depth: the far clip plane is -1 in Compatibility, 0 in Forward+ and Mobile.
+	POSITION.z = POSITION.w * mix(CLIP_SPACE_FAR, 1.0, 2e-6 * (3.0 - float(band)));
 }
 
 void fragment() {
@@ -151,7 +151,7 @@ void vertex() {
 	v_hidden = dd < 2500.0 ? 9.0 : hide;
 	vec3 at = eye + (vec3(dir.x, v_rise, dir.y) + vec3(side.x, 0.0, side.y) * VERTEX.x * hk / dd) * 1000.0;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
-	POSITION.z = POSITION.w * 8e-6;
+	POSITION.z = POSITION.w * mix(CLIP_SPACE_FAR, 1.0, 8e-6);
 }
 
 void fragment() {

@@ -94,14 +94,9 @@ var _swing_launch := {}
 var _cam_p := Vector3.ZERO
 var _cam_l := Vector3.ZERO
 var _layer: CanvasLayer
-var _top: RichTextLabel
-var _hint: RichTextLabel
-var _res: RichTextLabel
-var _bar: ColorRect
-var _fill: ColorRect
+var _panel: Control
 var _line: MeshInstance3D
 var _paid := false
-var _lines: Array = []                       # how each turn went, under the result
 
 func setup(game) -> void:
 	G = game
@@ -633,10 +628,10 @@ func _set_up() -> void:
 	G.escenas.fade(0.0, 0.5)
 
 func _new_game() -> void:
+	# A quick rematch cuts straight back to the camera behind Felipe.
+	n.tick_bark(INF)
 	scores = {}
 	result = ""
-	_lines.clear()
-	_res.text = ""
 	_start_turn("felipe")
 
 func _start_turn(w: String) -> void:
@@ -662,12 +657,16 @@ func _next_throw() -> void:
 	if who == "tu":
 		stage = "aim"
 		_aim_clock = rng.randf() * AIM_PERIOD
+		aim = AIM_MAX * sin(_aim_clock * TAU / AIM_PERIOD)
+		_draw_line()
 	else:
 		stage = "anim"
 		_swing = 0.0
-	_hud()
 
 func _game(dt: float) -> void:
+	# The world tick pauses during perchos. Felipe still uses the shared NPC timer.
+	if G.phase == "perchos":
+		n.tick_bark(dt)
 	_press_cool = maxf(_press_cool - dt, 0.0)
 	_st += dt
 	_step(dt)
@@ -682,7 +681,6 @@ func _game(dt: float) -> void:
 			var ph: float = fmod(_pow_clock, POWER_PERIOD) / POWER_PERIOD
 			power = 1.0 - absf(ph * 2.0 - 1.0)
 			_draw_line()
-			_draw_bar()
 		"anim":
 			if _swing >= 0.0:
 				_swing_tick(dt, true)
@@ -697,27 +695,17 @@ func _game(dt: float) -> void:
 					else:
 						stage = "look"
 						_st = 0.0
-						_hud()
 			else:
 				_st = 0.0
 		"look":
 			if _st > 2.4:
 				_turn_over()
 	_camera(dt)
+	if _panel != null:
+		_panel.queue_redraw()
 
 func _turn_over() -> void:
-	var sc: Dictionary = score(who == "tu")
-	scores[who] = sc
-	var nm: String = Loc.t("pch_tu") if who == "tu" else short()
-	var line: String
-	if bool(sc["good"]):
-		line = Loc.t("pch_res_buena") % [nm, maxi(int(round(float(sc["best"]) * 100.0)), 1)]
-	elif bool(sc["knocked"]):
-		line = Loc.t("pch_res_mala") % nm
-	else:
-		line = Loc.t("pch_res_nada") % nm
-	_lines.append(line)
-	_res.text = "[center]" + "\n".join(_lines) + "[/center]"
+	scores[who] = score(who == "tu")
 	if who == "felipe":
 		_start_turn("tu")
 		return
@@ -728,10 +716,8 @@ func _finish() -> void:
 	stage = "end"
 	_st = 0.0
 	G.stats["perchos_partidas"] = int(G.stats.get("perchos_partidas", 0)) + 1
-	var big: String
 	match result:
 		"tu":
-			big = Loc.t("pch_fin_tu")
 			G.stats["perchos_ganadas"] = int(G.stats.get("perchos_ganadas", 0)) + 1
 			G.diario.publish("perchos")
 			if bet > 0:
@@ -740,19 +726,15 @@ func _finish() -> void:
 			Sfx.jingle([523, 659, 784], 0.1)
 			n.bark(Loc.t("pch_gana_tu").pick_random(), 5.0)
 		"felipe":
-			big = Loc.t("pch_fin_felipe")
 			if bet > 0:
 				G.money -= bet
 				G.hud.toast(Loc.t("t_pch_pierdes") % bet, 3.5)
 			Sfx.jingle([392, 330, 262], 0.12)
 			n.bark(Loc.t("pch_gana_felipe").pick_random(), 5.0)
 		_:
-			big = Loc.t("pch_fin_tablas")
 			n.bark(Loc.t("pch_tablas").pick_random(), 5.0)
 	_paid = true
 	G._refresh_counts()
-	_res.text = "[center][font_size=40]" + big + "[/font_size]\n" + "\n".join(_lines) + "[/center]"
-	_hud()
 
 ## one more, the same coin
 func again() -> void:
@@ -784,6 +766,7 @@ func leave() -> void:
 	if _layer != null and is_instance_valid(_layer):
 		_layer.queue_free()
 	_layer = null
+	_panel = null
 	G.phase = String(_was.get("phase", "play"))
 	G.cam_fixed = null
 	G.cam.fov = 55.0
@@ -813,7 +796,7 @@ func input(e: InputEvent) -> void:
 	if e.is_action_pressed("m_back") or e.is_action_pressed("pause"):
 		leave()
 		return
-	var pressed: bool = e.is_action_pressed("interact") or e.is_action_pressed("m_accept") or e.is_action_pressed("jump") \
+	var pressed: bool = e.is_action_pressed("interact") or e.is_action_pressed("m_accept") \
 		or (not Touch.on and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT)
 	if pressed and _press_cool <= 0.0:
 		_press_cool = 0.18
@@ -825,7 +808,7 @@ func press() -> void:
 		"aim":
 			stage = "power"
 			_pow_clock = 0.0
-			_hud()
+			power = 0.0
 		"power":
 			throw(aim, power, true)
 			thrown += 1
@@ -833,12 +816,15 @@ func press() -> void:
 			_st = 0.0
 			if _line != null:
 				_line.visible = false
-			_hud()
 		"end":
 			again()
 
 func touch_buttons() -> Array:
-	return [[Loc.t("pch_tch_otra") if stage == "end" else Loc.t("pch_tch_tirar"), "interact", "big"], [Loc.t("tch_back"), "m_back", ""]]
+	var buttons := [[Loc.t("tch_back"), "m_back", ""]]
+	if stage in ["aim", "power", "end"]:
+		var key := "pch_tch_fijar" if stage == "aim" else ("pch_tch_otra" if stage == "end" else "pch_tch_tirar")
+		buttons.push_front([Loc.t(key), "interact", "big"])
+	return buttons
 
 # ---------------- the camera ----------------
 func _aim_cam(snap: bool) -> void:
@@ -896,92 +882,31 @@ func _make_hud() -> void:
 	_layer = CanvasLayer.new()
 	_layer.layer = 6
 	G.add_child(_layer)
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(root)
-	_top = _label(root, 30, Rect2(0.0, 0.0, 1.0, 0.0), Rect2(0.0, 18.0, 0.0, 66.0))
-	_hint = _label(root, 26, Rect2(0.0, 1.0, 1.0, 1.0), Rect2(0.0, -66.0, 0.0, -16.0))
-	_res = _label(root, 30, Rect2(0.0, 0.0, 1.0, 0.0), Rect2(0.0, 72.0, 0.0, 260.0))
-	_bar = ColorRect.new()
-	_bar.color = Color(0.08, 0.08, 0.08, 0.75)
-	_bar.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	_bar.offset_left = -90.0
-	_bar.offset_right = -56.0
-	_bar.offset_top = -160.0
-	_bar.offset_bottom = 160.0
-	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_bar)
-	_fill = ColorRect.new()
-	_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.add_child(_fill)
-	_bar.visible = false
+	var panel := preload("res://scripts/hud_perchos.gd").new()
+	panel.match_game = self
+	_layer.add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_panel = panel
 	_line = MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(0.035, 0.004, 1.0)
+	bm.size = Vector3(0.059, 0.004, 1.0)
 	_line.mesh = bm
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(1.0, 0.85, 0.2, 0.75)
+	m.albedo_color = Color("2d4d8fe8")
 	_line.material_override = m
 	G.add_child(_line)
 	_line.visible = false
 
-## a line of text over the game: anchors (left, top, right, bottom) and offsets the same way
-func _label(root: Control, px: int, anchors: Rect2, offsets: Rect2) -> RichTextLabel:
-	var l := RichTextLabel.new()
-	l.bbcode_enabled = true
-	l.scroll_active = false
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	l.anchor_left = anchors.position.x
-	l.anchor_top = anchors.position.y
-	l.anchor_right = anchors.size.x
-	l.anchor_bottom = anchors.size.y
-	l.offset_left = offsets.position.x
-	l.offset_top = offsets.position.y
-	l.offset_right = offsets.size.x
-	l.offset_bottom = offsets.size.y
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("normal_font_size", px)
-	l.add_theme_constant_override("outline_size", 8)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	root.add_child(l)
-	return l
-
-func _hud() -> void:
-	if _top == null:
-		return
-	var pot: String = Loc.t("pch_bote") % (bet * 2) if bet > 0 else Loc.t("pch_bote_0")
-	var turn: String = Loc.t("pch_turno_tu" if who == "tu" else "pch_turno_felipe") % mini(thrown + (1 if stage in ["aim", "power", "anim"] else 0), PER)
-	_top.text = "[center]%s  ·  %s[/center]" % [turn, pot]
-	var keys: Array = []
-	match stage:
-		"aim":
-			keys.append(Controls.fill(Loc.t("pch_h_aim")))
-		"power":
-			keys.append(Controls.fill(Loc.t("pch_h_pow")))
-		"end":
-			keys.append(Controls.fill(Loc.t("pch_h_otra")))
-	keys.append(Controls.fill(Loc.t("pch_h_back")))
-	_hint.text = "[center]" + "     ".join(keys) + "[/center]"
-	_bar.visible = stage == "power"
-	if _line != null:
-		_line.visible = stage == "aim" or stage == "power"
-
+## Keep the near stretch in 3D, behind the player. The HUD projects the rest.
 func _draw_line() -> void:
 	if _line == null:
 		return
-	var a: Vector2 = dir.rotated(aim)
-	var len := s_of(tang0) + 1.0
-	var mid: Vector2 = raya + a * (len / 2.0)
-	_line.scale = Vector3(1.0, 1.0, len)
-	_line.position = Vector3(mid.x, gy(mid) + 0.02, mid.y)
-	_line.rotation = Vector3(0.0, _hd(a), 0.0)
+	var start := Vector3(raya.x, gy(raya) + 0.025, raya.y)
+	var tip := raya + dir.rotated(aim) * (s_of(tang0) * 0.55)
+	var end := Vector3(tip.x, gy(tip) + 0.025, tip.y)
+	_line.position = start.lerp(end, 0.5)
+	_line.look_at(end)
+	_line.scale = Vector3(1, 1, start.distance_to(end))
 	_line.visible = true
-
-func _draw_bar() -> void:
-	var h := 320.0 * power
-	_fill.position = Vector2(4.0, 320.0 - h)
-	_fill.size = Vector2(26.0, h)
-	_fill.color = Color(0.3, 0.85, 0.35).lerp(Color(0.95, 0.3, 0.2), power)

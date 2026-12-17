@@ -601,6 +601,7 @@ func _reward() -> void:
 	G.add_pc(PC)
 	G._refresh_counts()
 	G.diario.publish("careta")
+	G.chismes.mission_over("careta")
 	G._mission_done()
 	G._save(int(G.save_si))
 	G._show_step()

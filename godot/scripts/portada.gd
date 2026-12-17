@@ -22,6 +22,14 @@ func _mount(parent: Node, child: Control, rect: Rect2) -> void:
 
 func _picture(parent: Control, path: String, box: Rect2) -> TextureRect:
 	var pic := TextureRect.new()
+	# New in-game photos may precede the editor's first import on a development checkout.
+	if not ResourceLoader.exists(path+".png") and FileAccess.file_exists(path+".png"):
+		var photo := Image.load_from_file(path+".png")
+		if photo!=null:
+			pic.texture = ImageTexture.create_from_image(photo)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_mount(parent,pic,box)
+			return pic
 	pic.texture = load(path + ".png")
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_mount(parent, pic, box)

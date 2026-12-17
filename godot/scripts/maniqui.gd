@@ -28,6 +28,7 @@ extends RigidBody3D
 
 const Chara = preload("res://scripts/chara.gd")
 const Parts = preload("res://scripts/parts.gd")
+const FigureLight = preload("res://scripts/sombras_vecinos.gd")
 
 ## out of the creator's choices (creator.gd OPTIONS): what a shop's dummy would wear
 const HATS := ["cap", "beret", "straw", "parpusa", "fedora", "bombin", "pamela", "panoleta", "diadema", "beisbol", "beisbol_atras", "vaquero"]
@@ -193,14 +194,14 @@ func _whiten(root: Node) -> void:
 		if not (n is MeshInstance3D):
 			continue
 		var mi := n as MeshInstance3D
-		if mi.material_override == cheeks:
+		if FigureLight.matches(mi.material_override, cheeks):
 			mi.visible = false
-		elif mi.material_override == skin or mi.material_override == skin_vc:
+		elif FigureLight.matches(mi.material_override, skin) or FigureLight.matches(mi.material_override, skin_vc):
 			mi.material_override = _plastic
 		if mi.mesh != null:
 			for si in range(mi.mesh.get_surface_count()):
 				var sm := mi.get_surface_override_material(si)
-				if sm == skin or sm == skin_vc:
+				if FigureLight.matches(sm, skin) or FigureLight.matches(sm, skin_vc):
 					mi.set_surface_override_material(si, _plastic)
 
 ## how many of its pieces are white plastic, and how many of its face's are still shown (for the tests)
@@ -214,7 +215,7 @@ func whites() -> Vector2i:
 		todo.append_array(n.get_children())
 		if n is MeshInstance3D and (n as MeshInstance3D).material_override == _plastic:
 			white += 1
-		if n is MeshInstance3D and (n as MeshInstance3D).material_override == cheeks and n.visible:
+		if n is MeshInstance3D and FigureLight.matches((n as MeshInstance3D).material_override, cheeks) and n.visible:
 			face += 1
 		if n.has_meta("off") and (n as Node3D).visible:
 			face += 1

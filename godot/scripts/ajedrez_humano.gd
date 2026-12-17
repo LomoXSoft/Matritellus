@@ -117,6 +117,7 @@ var _tween: Tween
 func setup(game) -> void:
 	G = game
 	eng = Motor.new()
+	Controls.device_changed.connect(_refresh_keys)
 
 func _plaza():
 	if plaza == null and G.world != null:
@@ -1369,7 +1370,13 @@ func _refresh() -> void:
 	var last: Array = moves_said.slice(maxi(0, moves_said.size() - 6))
 	G.hud.rt(_l_moves, "  ".join(last) if not last.is_empty() else Loc.t("aj_no_moves"))
 	G.hud.rt(_l_said, "" if pvp else (("%s: «%s»" % [Loc.t("n_alcalde"), said]) if said != "" else ""))
-	G.hud.rt(_l_keys, Controls.fill(Loc.t("aj_keys_end") if result != "" else Loc.t("aj_keys")))
+	_refresh_keys()
+
+func _refresh_keys() -> void:
+	if not is_instance_valid(_l_keys):
+		return
+	var key := "aj_keys_touch" if Touch.on else ("aj_keys_pad" if Controls.pad else "aj_keys")
+	G.hud.rt(_l_keys, Loc.t("aj_keys_end" if result != "" else key))
 
 # ---------------- the marks on the squares ----------------
 const MARK_SHADER := "

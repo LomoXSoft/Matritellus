@@ -222,8 +222,18 @@ func _detalle(m: Dictionary) -> Array:
 						return [title, Loc.t("log_now")]
 					return [title, Loc.t("log_ju_noche")]
 			return [title, Loc.t("log_now")]
+		"rey_bomba","toalla_heredia":
+			if G.verano==null or not G.verano.available():
+				return []
+			return [title,G.verano.objective(String(m.id))]
+		"petanca":
+			return [title,G.petanca.objective()]
 		"hermanos_noria":
 			return [title,G.sobremesa.objective()]
+		"mazo":
+			if G.mazo==null or not G.mazo.available():
+				return []
+			return [title,G.mazo.objective()]
 		"trapos":
 			var st: String = G.trapos.stage()
 			if st in ["","wait"]:

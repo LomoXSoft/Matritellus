@@ -26,6 +26,10 @@ var _foot: RichTextLabel
 ## that the save has already revealed. Never call into the live NPCs.
 static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
 	var chapter := String(st.get("trapos",""))
+	if chapter=="done" and st.get("mazo","")!="done":
+		var step := String(st.get("mazo","josefa"))
+		var face := "josefa" if step in ["josefa","entrega"] else ("paca" if step=="paca" else "")
+		return ["mazo_title",face,"obj_mazo_"+step]
 	if chapter in ["maruja","paca","josefa","tienda","casa"]:
 		return ["trapos_title",chapter if chapter in ["maruja","paca","josefa"] else "", "obj_trapos_"+chapter]
 	if st.get("est_done", false) and not st.get("ju_done", false):

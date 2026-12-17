@@ -32,9 +32,8 @@ void vertex() {
 	vec3 eye = CAMERA_POSITION_WORLD;
 	vec3 at = eye + normalize(p - eye) * 1000.0;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(at, 1.0);
-	// near the far end of the depth (it runs backwards: 0 is the farthest): behind what the game draws to 1.5 km,
-	// in front of the mountains (sierras.gd: 2e-6 to 8e-6)
-	POSITION.z = POSITION.w * 1e-5;
+	// Just in front of the ridges and landmarks (sierras.gd), in each renderer's clip space.
+	POSITION.z = POSITION.w * mix(CLIP_SPACE_FAR, 1.0, 1e-5);
 	tuv = vec2(UV.x, 1.0 - UV.y);
 }
 void fragment() {

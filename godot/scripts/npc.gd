@@ -125,6 +125,12 @@ func bark(text: String, dur := 2.6) -> void:
 		_label.position = Vector3(0, 2.5 * size, 0)
 		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_label.width = 420
+		# Wenceslao mutters entire anecdotes while sweeping. Leave his face visible.
+		if lines_key == "multiusos":
+			_label.width = 560
+			_label.pixel_size = 0.0085
+			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			_label.position.y = 2.06 * size
 		add_child(_label)
 	_label.text = text
 	_label.visible = true

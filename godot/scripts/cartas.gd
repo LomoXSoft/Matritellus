@@ -511,7 +511,7 @@ func refresh() -> void:
 	_keys.visible = keys
 	_space_btn.visible = keys
 	_hint.visible = keys
-	_hint.text = Loc.t("carta_keys_hint") + (Loc.t("pad_keys_steam") if Padron.under_steam() else "")
+	_hint.text = Controls.pad_text(Loc.t("carta_keys_hint") + (Loc.t("pad_keys_steam") if Padron.under_steam() else ""))
 	_text.focus_mode = _text_focus()
 	if keys and not Padron.under_steam() and not (get_viewport().gui_get_focus_owner() is Button):
 		_first_key.grab_focus.call_deferred()

@@ -69,6 +69,10 @@ const ColegioPubS = preload("res://scripts/colegiopub.gd")
 const LapizS = preload("res://scripts/lapiz.gd")
 const MiguelAngelS = preload("res://scripts/miguelangel.gd")
 const ViveroS = preload("res://scripts/vivero.gd")
+const PiscinaVerano = preload("res://scripts/piscina_verano.gd")
+var piscina_verano: PiscinaVerano
+const Climatizada := preload("res://scripts/climatizada.gd")
+var climatizada: Climatizada
 const PolideportivoS = preload("res://scripts/polideportivo.gd")
 const CampoNuevoS = preload("res://scripts/camponuevo.gd")
 const EstacionS = preload("res://scripts/estacion.gd")
@@ -724,6 +728,10 @@ func _build_vivero() -> void:
 	vivero.build(self, hd)
 
 func _build_polideportivo() -> void:
+	piscina_verano = PiscinaVerano.new()
+	piscina_verano.build(self)
+	climatizada = Climatizada.new()
+	climatizada.build(self)
 	if MapData.polideportivo.is_empty(): # (a map baked before it: Catastro's box still stands there)
 		return
 	polideportivo = PolideportivoS.new() # (the Polideportivo Municipal: polideportivo.gd, and its inside polideportivo_dentro.gd)

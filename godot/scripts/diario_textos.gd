@@ -19,6 +19,9 @@ const NEWS := {
 	"trapos": ["trapos_title","aparador","eufrasia","APARECE EL APARADOR DE LA EUFRASIA",
 		"El mueble de la difunta ha aparecío en una tienda de segunda mano. Nadie recuerda haberlo sacao de su casa, aunque medio pueblo sabía dónde estaba.",
 		"«Yo de eso no sé na»,","La Eufrasia, en vida. El aparador, en Cash Mover.","aseguran catorce vecinos."],
+	"mazo": ["mazo_title","costura","","La plaza vuelve a abrir y la Josefa\nrecupera la máquina de coser",
+		"Tras años de abandono, Madridejos recupera su plaza de toros. La inauguración ha terminado con una devolución de mobiliario y tres vecinos que han preferido no hacer declaraciones.",
+		"«Yo venía a ver los toros».","La Josefa, la Reme y Modesto el Chato en la taquilla.","Un aficionado"],
 	"menu": ["josefa_menu_title","plaza","josefa","El menú llega a la mesa","Tras el revuelo en lo del Henry, la Josefa ya tiene su menú. Se abre el debate de si el pan cuenta como cubierto.","«A mí dame la punta»."],
 	"luis": ["luis_title","noche","luis","Don Luis gana clientela","Corren rumores sobre las salsas de la competencia. Don Luis, preguntao por la redacción, ha ofrecío una servilleta.","«¿Con todo?»."],
 	"recress": ["rec_title","recress","katakumba","Vuelven a abrir los Recress","Se encienden las máquinas y ya hay cola. Varios padres han entrao a buscar a sus hijos y ahora son los hijos los que esperan fuera.","«Una partida y nos vamos»."],
@@ -28,6 +31,15 @@ const NEWS := {
 	"bragas": ["bragas_title","plaza","josefa","Recao discreto en el mercao","La Josefa ya tiene lo que había encargao. Por deseo expreso de la interesada, este diario se abstiene de publicar la talla.","«Que no se entere nadie»."],
 	"pintadas": ["chiki_title","noche","chiki","La peña deja su firma","La Chiki da la faena por terminá. A juzgar por las manos de los presentes, casi toda la pintura ha ido a parar a la pared.","«Esto con dos lavaos se quita»."],
 	"casa": ["casa_title","casa","paca","¡La casa ya está pagá!","Liquidada la deuda de la herencia. Por primera vez desde que se abrió el testamento, el buzón da menos miedo que el tejao.","«La llave era lo más barato»."],
+	"rey_bomba": ["vs_bomb","verano_bomba","","Se vació la piscina.\nEl agua se quedó dentro",
+		"Los testigos del salto de 1987 coinciden por fin. Cuando Sinaí Heredia cayó al agua, el resto ya había salido a merendar. La repetición ha dejado una marca en el metro del socorrista y otra en el bocadillo del fotógrafo.",
+		"«Jolines, macho. Ha salido hasta el del flotador».","Reconstrucción del salto en el vaso grande.","Julito Tomate"],
+	"toalla_heredia": ["vs_towel","verano_familias","","Treinta años de disputa\ny una sola sombrilla",
+		"Los Heredia y los González de la Ruz han comparado dos fotos de 1996. Las dos familias tenían la sombra prometida. Una antes de comer y la otra después. El acuerdo se ha firmado con pan, tomate y aceite de la casa.",
+		"«Pa esto no hacía falta un notario, troncos».","Los González de la Ruz, junto al lugar de los hechos.","Carlota"],
+	"petanca": ["petanca_titulo","petanca","","El VAR llega a la petanca\n28 años tarde",
+		"El subcampeón de 1998 exige que se revise el milímetro que decidió la final. El árbitro, que era él mismo, se niega a declarar. El municipal de este año se ha resuelto sin incidentes.",
+		"«A mí que me mida otro».","Arturito el Bolas en la pista del centro de día.","Arturito el Bolas"],
 	"hermanos_noria": ["noria_titulo","del_alamo","","Dos hermanos hacen las paces\ntras cuarenta años de discusión",
 		"Una partida de tute ha servido para esclarecer una disputa familiar que se remontaba a finales de los setenta. Los hermanos ya han quedado para tomar café mañana.",
 		"«Las cuentas estaban bien. Lo que estaba mal era mi hermano».","Facundo y Raimundo Del Álamo, en el centro de día.","Facundo, el Bocachancla"],
@@ -56,13 +68,18 @@ const OIL := {
 static func failed(id: String) -> bool:
 	return id in ["oil","time"]
 
+static func _title(issue: Dictionary) -> String:
+	if issue.id=="mazo" and issue.get("previa",false):
+		return "Primer concurso de recortes y la Josefa\nrecupera la máquina de coser"
+	return NEWS[issue.id][3]
+
 static func headline(issue: Dictionary) -> String:
 	var id := String(issue.id)
 	if failed(id):
 		return Loc.t("fail_" + id + "_t")
 	var n := int(issue.get("n", 0))
 	if Loc.lang == "es":
-		return OIL[n][0] if id == "aceite" else String(NEWS[id][3]).replace("\n"," ")
+		return OIL[n][0] if id == "aceite" else _title(issue).replace("\n"," ")
 	if id == "aceite":
 		return Loc.t("di_oil") % n
 	return Loc.t(NEWS[id][0])
@@ -95,9 +112,12 @@ static func article(issue: Dictionary) -> Dictionary:
 			article_text.quote = Loc.t("eusebio_6") if n == 6 else Loc.t("eusebio_mid" if n >= 3 else "eusebio_low") % n
 			article_text.credit = Loc.t("n_eusebio")
 	elif Loc.lang == "es":
-		if "\n" in row[3]:
-			article_text.title = row[3].to_upper()
+		var title := _title(issue)
+		if "\n" in title:
+			article_text.title = title.to_upper()
 		article_text.body = row[4]
+		if id=="mazo" and issue.get("previa",false):
+			article_text.body = "El primer concurso de recortes de la plaza restaurada ha terminado con una devolución de mobiliario y tres vecinos que han preferido no hacer declaraciones."
 		article_text.quote = String(row[5]).strip_edges()
 		if row.size() >= 8:
 			article_text.caption = row[6]

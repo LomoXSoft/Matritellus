@@ -13,8 +13,10 @@ var keys: Dictionary = DEFAULT_KEYS.duplicate()
 ## device_changed tells whoever is showing such text to write it again.
 signal device_changed
 var pad := false
-const PAD_NAMES := {"interact": "(A)", "punch": "(X)", "box_punch_other": "(Y)", "box_low": "LB", "run": "RB", "handbrake": "(B)", "horn": "(Y)", "inventory": "(Y)", "radio": "cruceta →", "cam_mode": "cruceta ←", "map": "BACK", "pause": "START",
-	"forward": "stick ↑", "back": "stick ↓", "left": "stick ←", "right": "stick →", "ok": "(A)", "esc": "(B)"}
+# Plain labels use the same physical button ids as the illustrated prompts.
+const XB_LABELS := {"a":"A", "b":"B", "x":"X", "y":"Y", "lb":"LB", "rb":"RB", "lt":"LT", "rt":"RT", "start":"Start", "back":"Back", "rs":"RS"}
+const PS_LABELS := {"a":"×", "b":"○", "x":"□", "y":"△", "lb":"L1", "rb":"R1", "lt":"L2", "rt":"R2", "start":"Options", "back":"Share", "rs":"R ↔"}
+var _last_pad := 0
 var _token: RegEx
 
 ## The left stick in menus, boards and lists, as steps: one when it is pushed, then, held, one after STICK_FIRST and
@@ -86,11 +88,13 @@ func _input(e: InputEvent) -> void:
 		_stick(e)
 	var is_pad_btn: bool = e is InputEventJoypadButton and e.pressed
 	var is_pad_axis: bool = e is InputEventJoypadMotion and absf(e.axis_value) > 0.5
+	var previous_pad := active_pad()
 	var is_kb_mouse: bool = (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed)
 	if is_kb_mouse:
 		last_input_dev = 99
 	elif is_pad_btn or is_pad_axis:
 		last_input_dev = e.device
+		_last_pad = e.device
 	var now := pad
 	if split_mode:
 		if split_p1_pad == 99:
@@ -105,7 +109,7 @@ func _input(e: InputEvent) -> void:
 			now = true                          # (the buttons drawn on a touch screen are named as a pad's)
 		elif is_kb_mouse:
 			now = false
-	if now != pad:
+	if now != pad or (now and previous_pad != active_pad()):
 		pad = now
 		device_changed.emit()
 
@@ -146,7 +150,7 @@ func _split_kb_glyph(action: String) -> String:
 
 func glyph_for(action: String, dev: int) -> String:
 	if dev >= 0 and dev < 90:
-		return PAD_NAMES[action] if PAD_NAMES.has(action) else action
+		return _pad_glyph(action, dev)
 	if dev == -1:
 		return _split_kb_glyph(action)
 	return _kb_glyph(action)
@@ -155,8 +159,8 @@ func glyph_for(action: String, dev: int) -> String:
 func glyph(action: String) -> String:
 	if Touch.on:                            # (on a touch screen the button itself says what it does: no pad letters)
 		return ""
-	if pad and PAD_NAMES.has(action):
-		return PAD_NAMES[action]
+	if pad:
+		return _pad_glyph(action, active_pad())
 	return _kb_glyph(action)
 
 ## The pictures of the buttons (tools/make_botones.py): a key of the keyboard, the mouse, or a pad's button, whichever
@@ -175,11 +179,45 @@ func playstation_dev(dev := 0) -> bool:
 	if dev < 0 or dev >= 90:
 		return false
 	var name := Input.get_joy_name(dev).to_lower()
-	return name.contains("playstation") or name.contains("dualsense") or name.contains("dualshock") or name.contains("ps4") or name.contains("ps5") or name.contains("sony")
+	if name.contains("playstation") or name.contains("dualsense") or name.contains("dualshock") or name.contains("ps4") or name.contains("ps5") or name.contains("sony"):
+		return true
+	# Some Sony devices only report “Wireless Controller”. Only query a live device.
+	return name.contains("wireless controller") and dev in Input.get_connected_joypads() and Input.get_joy_guid(dev).substr(8, 4).to_lower() == "4c05"
+
+func active_pad() -> int:
+	if split_mode and split_p1_pad >= 0 and split_p1_pad < 90:
+		return split_p1_pad
+	return _last_pad
 
 func playstation() -> bool:
-	var dev: int = split_p1_pad if (split_mode and split_p1_pad >= 0 and split_p1_pad < 90) else 0
-	return playstation_dev(dev)
+	return playstation_dev(active_pad())
+
+func pad_label(button: String) -> String:
+	return (PS_LABELS if playstation() else XB_LABELS).get(button, button)
+
+## Plain text with fixed pad shortcuts, including the settings page on keyboard.
+func pad_text(value: String, dev := -1) -> String:
+	return value.format(PS_LABELS if playstation_dev(active_pad() if dev == -1 else dev) else XB_LABELS)
+
+func _pad_glyph(action: String, dev: int) -> String:
+	match action:
+		"forward": return "stick ↑"
+		"back": return "stick ↓"
+		"left": return "stick ←"
+		"right": return "stick →"
+		"radio": return Loc.t("key_dpad") + " →"
+		"cam_mode": return Loc.t("key_dpad") + " ←"
+	var button: String = PAD_ICONS.get(action, action)
+	if playstation_dev(dev):
+		return PS_LABELS.get(button, button)
+	var label: String = XB_LABELS.get(button, button)
+	return "(" + label + ")" if button in ["a", "b", "x", "y"] else label
+
+func movement_keys() -> String:
+	var names := PackedStringArray()
+	for action in ["forward", "left", "back", "right"]:
+		names.append(_kb_glyph(action))
+	return " ".join(names)
 
 func device_label(dev: int) -> String:
 	if dev == 99:
@@ -244,7 +282,9 @@ func icon_for(action: String, dev: int) -> String:
 		"punch":
 			return ICONS + "mouse_left.png"
 		"box_punch_other":
-			return ICONS + "mouse_right.png"
+			if keys[action] == DEFAULT_KEYS[action]:
+				return ICONS + "mouse_right.png"
+			key = OS.get_keycode_string(keys[action])
 		"drag":
 			return ICONS + "mouse_drag.png"
 		"tab_prev", "tab_next":
@@ -278,8 +318,7 @@ func icon(action: String) -> String:
 	if Touch.on:
 		return ""
 	if pad:
-		var dev: int = split_p1_pad if (split_mode and split_p1_pad >= 0 and split_p1_pad < 90) else 0
-		return _pad_icon_path(action, dev)
+		return _pad_icon_path(action, active_pad())
 	return icon_for(action, 99)
 
 func icon_bb_for(action: String, dev: int, h := ICON_H) -> String:
@@ -379,11 +418,26 @@ func set_split_mode(on: bool, count := 2, assigned_devs: Array = []) -> void:
 	build()
 
 func _ready() -> void:
-	Input.joy_connection_changed.connect(func(_id: int, _conn: bool):
-		if split_mode and split_assigned_devs.is_empty():
-			refresh_split_devices()
-			build())
+	var pads := Input.get_connected_joypads()
+	if not pads.is_empty():
+		_last_pad = pads[0]
+	Input.joy_connection_changed.connect(_joy_changed)
 	build()
+
+func _joy_changed(id: int, connected: bool) -> void:
+	var previous := active_pad()
+	var pads := Input.get_connected_joypads()
+	if connected and pads.size() == 1:
+		_last_pad = id
+	elif not connected and id == _last_pad:
+		_last_pad = 0 if pads.is_empty() else pads[0]
+	if split_mode and split_assigned_devs.is_empty():
+		refresh_split_devices()
+		build()
+	if not split_mode and not connected and pads.is_empty() and not Touch.on:
+		pad = false
+	if previous != active_pad() or id == active_pad():
+		device_changed.emit()
 
 func _key(code: int) -> InputEventKey:
 	var e := InputEventKey.new()
@@ -480,10 +534,12 @@ func rebind(action: String, keycode: int) -> void:
 			keys[other] = keys[action]
 	keys[action] = keycode
 	build()
+	device_changed.emit()
 
 func reset() -> void:
 	keys = DEFAULT_KEYS.duplicate()
 	build()
+	device_changed.emit()
 
 func load_keys(saved) -> void:
 	if saved is Dictionary:

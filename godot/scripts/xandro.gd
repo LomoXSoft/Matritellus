@@ -1788,6 +1788,9 @@ func _make_hud() -> void:
 	panel.rotation = deg_to_rad(-1.2)
 	_hud_box = panel
 	_hud_slot = G.hud._slot(G.hud.play_ui, panel, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, 16, 16)
+	Controls.device_changed.connect(_place_race_board)
+	G.hud.obj_box.resized.connect(_place_race_board)
+	_place_race_board()
 
 	_hud_banner = Label.new()
 	_hud_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -1822,8 +1825,20 @@ func _pop_banner(txt: String, col: Color, outline := Color("2b1b11")) -> void:
 	var tw: Tween = _hud_banner.create_tween()
 	tw.tween_property(_hud_banner, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+# Leave the pedals, shortcuts and temporary resource strip clear on phones.
+func _place_race_board() -> void:
+	_hud_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if Touch.on else Control.SIZE_SHRINK_END
+	_hud_slot.add_theme_constant_override("margin_left", 24 if Touch.on else 16)
+	var top := 16
+	if Touch.on:
+		top = G.hud.obj_slot.get_theme_constant("margin_top") + ceili(G.hud.obj_box.size.y) + 18
+	_hud_slot.add_theme_constant_override("margin_top", top)
+
 func _clear_hud() -> void:
+	if Controls.device_changed.is_connected(_place_race_board):
+		Controls.device_changed.disconnect(_place_race_board)
 	if _hud_slot != null and is_instance_valid(_hud_slot):
+		G.hud.obj_box.resized.disconnect(_place_race_board)
 		_hud_slot.queue_free()
 	if _hud_banner != null and is_instance_valid(_hud_banner):
 		_hud_banner.queue_free()

@@ -203,6 +203,7 @@ func run(t,g) -> void:
 	var printed: int = g.day_n
 	t._check(saved.stats.get("hemeroteca",[]).any(func(issue): return issue.id=="trapos" and int(issue.day)==printed),"The completion save includes today's issue")
 	t._check(q.done() and g.pc==pcs+5 and saved.stats.get("trapos")=="done" and saved.pc==g.pc,"Ledger and five points in save")
+	t._check(g.mazo.stage()=="josefa" and g._story_visit().front()==Loc.t("obj_mazo_josefa"),"The next story objective is to show Josefa the ledger")
 	var bag = g.inventario
 	bag.tab = 1
 	bag.show_bag()

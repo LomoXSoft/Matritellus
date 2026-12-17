@@ -21,11 +21,11 @@ extends Node
 ## anything and the pause page has no line of it. The plugins' own scripts are loaded by path, never named, so that a
 ## project without them still parses.
 ##
-## AdMob is only set going once the town is up (start(), from game.gd _boot_done), never while it loads: its web view
+## AdMob starts only on entering Premium, never during boot or ordinary play. Its web view
 ## runs in a process of its own, and on a phone short of memory, the game put away while it loaded, Android killed
 ## that process and Chromium the whole game with it (Optimización on the RMX5051, 13 Dec 2026, logs/home_z0_logcat.txt:
 ## «Render process ... kill (OOM or update) wasn't handed by all associated webviews, killing application»).
-## The European consent (UMP) is asked for once, when the ads are set going after the boot, if the phone is where it is needed;
+## The European consent (UMP) is asked for when opening Premium, if the phone is where it is needed;
 ## "Privacidad de los anuncios" in the Premium window asks again.
 
 const REWARD := 150
@@ -56,7 +56,9 @@ var daily_day := ""                              # the last day its DAILY euros 
 var price := ""                                  # the ad-free version's price as Play gives it ("0,99 €")
 var ad_ready := false                               # a rewarded ad is loaded and can be shown
 var consent_asked := false                       # the phone is where the consent form is needed (for the privacy line)
-var started := false                             # AdMob set going (start(): once the town is up)
+var started := false                             # Premium opened and AdMob initialization requested
+var _consent_pending := false
+var _loading := false
 var _admob: Node
 var _billing: Node
 var _showing := false                            # an ad is on the screen: from watch() until it is closed
@@ -99,12 +101,15 @@ func setup(game) -> void:
 		_billing.call("start_connection")
 
 
-## AdMob set going, once: then the consent, then a rewarded ad loaded (game.gd _boot_done, when the town is up)
+## A cached ad keeps a WebView alive. On the Realme a background renderer loss killed
+## the whole game, even in Golismeo. Leave ads dormant until the player opens Premium.
+## Billing still starts at boot to restore purchases and the daily reward.
 func start() -> void:
-	if started or _admob == null:
+	if started or _admob == null or golismeo() or premium:
 		return
 	started = true
-	_log("start: AdMob set going after the loading")
+	_consent_pending = true
+	_log("start: Premium opened")
 	_admob.call("initialize")
 
 
@@ -133,6 +138,7 @@ func _open() -> void:
 	pick = 0
 	if G != null and G.has_method("_goto"):
 		G._goto("premium")
+		start()
 
 
 func _pic(path: String) -> Texture2D:
@@ -252,8 +258,9 @@ func buy() -> void:
 
 
 func privacy() -> void:
-	if _admob == null:
+	if _admob == null or _consent_pending:
 		return
+	_consent_pending = true
 	_admob.call("reset_consent_info")
 	_admob.call("update_consent_info")
 
@@ -289,14 +296,15 @@ func _on_consent_info() -> void:
 	var st: int = int(c.get("status")) if c != null else 0
 	if st == 2 or st == 3:                       # (REQUIRED or OBTAINED: the phone is where consent is asked)
 		consent_asked = true
+		_rebuild()
 	if st == 2 and _admob.call("is_consent_form_available"):
 		_admob.call("load_consent_form")
 	else:
-		_load_ad()
+		_on_form_done()
 
 
 func _on_consent_failed(_e = null) -> void:
-	_load_ad()
+	_on_form_done()
 
 
 func _on_form_loaded() -> void:
@@ -304,21 +312,30 @@ func _on_form_loaded() -> void:
 
 
 func _on_form_done(_e = null) -> void:
+	_consent_pending = false
 	_load_ad()
 
 
 func _load_ad() -> void:
-	if _admob != null and started and not ad_ready and not premium:
-		_admob.call("load_rewarded_ad")
+	if _admob == null or not started or _consent_pending or _loading or ad_ready or premium or golismeo() or left() <= 0:
+		return
+	var consent = _admob.call("get_consent_status")
+	if consent == null or int(consent.get("status")) not in [1, 3]:    # NOT_REQUIRED or OBTAINED
+		return
+	_loading = true
+	_retry = 0.0
+	_admob.call("load_rewarded_ad")
 
 
 func _on_loaded(_info = null, _resp = null) -> void:
 	_log("loaded")
+	_loading = false
 	ad_ready = true
 
 
 func _on_load_failed(_info = null, _err = null) -> void:
 	_log("failed to load")
+	_loading = false
 	ad_ready = false
 	_retry = 60.0                                # (a minute, and again)
 

@@ -53,7 +53,7 @@ func build(world, at: Vector2, normal: Vector2) -> void:
 	_clock()
 	_table(CARDS,[0,1,2],0x207153)
 	_table(DOMINO,[3,4],0x307570)
-	_table(CAFE,[],0x9b443a)
+	_table(CAFE,[5],0x9b443a)
 	_cards()
 	_tiles()
 	_cup(CAFE+Vector2(-0.3,0.16),0.79)
@@ -178,7 +178,7 @@ func _coffee() -> void:
 	for i in 3:
 		var x := -4.43+i*1.15
 		box(x-0.49,1.49,0.117,0.98,0.89,0.023,[MILK,0xe6bf68,0xc0e1ce][i])
-		_text(["TUTE","BINGO","DOMINÓ"][i],Vector3(x,1.98,0.15),48,TEAL,0.0037)
+		_text(["CARTAS","BINGO","DOMINÓ"][i],Vector3(x,1.98,0.15),48,TEAL,0.0037)
 		for j in 3:
 			box(x-0.32,1.79-j*0.089,0.145,0.63-0.08*j,0.016,0.015,DARK)
 	home()
@@ -225,20 +225,24 @@ func _guest(i: int) -> void:
 func _populate(g) -> void:
 	for holder in guests:
 		var i: int = holder.get_meta("vecino")
-		var look: Dictionary = g._neighbour_look("old_f" if i in [1,3] else "old_m")
+		var look: Dictionary = g._neighbour_look("old_f" if i in [1,3,5] else "old_m")
 		look.erase("carro")
 		look["smoke"] = false
 		look["scale"] = 0.94
-		look["hair"] = [0xccccbd,0xddd4c2,0x98958d,0xf4f4f1,0x90908e][i]
-		look["shirt"] = [IRIS,RED,0x477450,0x965773,0x947049][i]
+		look["hair"] = [0xccccbd,0xddd4c2,0x98958d,0xf4f4f1,0x90908e,0x656060][i]
+		look["shirt"] = [IRIS,RED,0x477450,0x965773,0x947049,TEAL][i]
 		look["hat"] = "beret" if i==0 else ""
-		look["glasses"] = [2,0,1,4,0][i]
+		look["glasses"] = [2,0,1,4,0,2][i]
 		if i in [0,2]:
 			# The brothers keep the same faces on every visit.
 			look = {"shirt":IRIS if i==0 else 0x477450,"scale":0.94,"hair":0xccccbd if i==0 else 0x99978f,
 				"skin":0xe9b58c,"hat":"beret" if i==0 else "","hair_style":0 if i==0 else 3,
 				"glasses":2 if i==0 else 1,"face":1 if i==0 else 5,"top":6 if i==0 else 1,
 				"brows":1,"eye_color":0x2f6bb5 if i==0 else 0x382a20,"shoes":0x42382e}
+		if i==5:
+			holder.name = "Asuncion"
+			look = {"shirt":0x783c64,"scale":0.95,"hair":0x807778,"hair_style":1,"skin":0xf0b584,
+				"glasses":1,"face":0,"brows":6,"top":7,"lashes":1,"earrings":5,"shoes":0x38263a}
 		var who = Chara.new()
 		var figure: Node3D = who.sit(look,false)
 		who.free()
@@ -250,6 +254,17 @@ func _populate(g) -> void:
 		var head := figure.find_child("head",true,false)
 		if head is Node3D:
 			heads.append(head)
+
+var asun_at_cards := false
+
+func seat_asun(at_cards: bool) -> void:
+	if asun_at_cards==at_cards:
+		return
+	# Both seats stay occupied. Lola comes back for the tute game and the investigation.
+	var here := guests[1].transform
+	guests[1].transform = guests[5].transform
+	guests[5].transform = here
+	asun_at_cards = at_cards
 
 func _process(dt: float) -> void:
 	var g = W.get_parent()

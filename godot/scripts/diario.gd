@@ -27,6 +27,8 @@ func publish(id: String, n := 0) -> void:
 	var entry := {"id":id, "day":int(G.day_n)}
 	if id == "aceite":
 		entry["n"] = n
+	if id=="mazo" and G.stats.get("mazo_previa",false):
+		entry["previa"] = true
 	history.append(entry)
 	G.stats["hemeroteca"] = history
 	if Copy.failed(id):

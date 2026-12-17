@@ -309,6 +309,16 @@ func add(key: String, by := 1) -> void:
 ## b "" = somebody who is not in the town (or you), shown on a's card as soon as you have met them. From the
 ## relationship tree's family links (guion/relaciones.json): add a row when a link is added there.
 const KIN := [
+	["ruz_padre","",["Beltrán Ricardo González de la Ruz Martin-Delgado","Beltrán Ricardo González de la Ruz Martin-Delgado"]],
+	["ruz_madre","",["María Purificación De la Llave De la Llave","María Purificación De la Llave De la Llave"]],
+	["ruz_hijo","",["Borja Francisco González de la Ruz de la Llave","Borja Francisco González de la Ruz de la Llave"]],
+	["ruz_hija","",["Carlota Cayetana González de la Ruz de Llave","Carlota Cayetana González de la Ruz de Llave"]],
+	["ruz_padre","ruz_madre",["Casado con %s","Married to %s"],["Casada con %s","Married to %s"]],
+	["ruz_hijo","ruz_hija",["Hermano mayor de %s","Older brother of %s"],["Hermana pequeña de %s","Younger sister of %s"]],
+	["ruz_padre","ruz_hijo",["Padre de %s","Father of %s"],["Hijo de %s","Son of %s"]],
+	["ruz_padre","ruz_hija",["Padre de %s","Father of %s"],["Hija de %s","Daughter of %s"]],
+	["ruz_madre","ruz_hijo",["Madre de %s","Mother of %s"],["Hijo de %s","Son of %s"]],
+	["ruz_madre","ruz_hija",["Madre de %s","Mother of %s"],["Hija de %s","Daughter of %s"]],
 	["luis", "chiki", ["Hermano de %s", "%s's brother", "Irmão da %s", "%sのきょうだい", "Fratello di %s"], ["Hermana de %s", "%s's sister", "Irmã de %s", "%sのきょうだい", "Sorella di %s"]],
 	["alcalde", "alcaldesa", ["Casado con %s, treinta años ya", "Married thirty years to %s", "Casado com a %s, há trinta anos já", "%sと結婚して、もう三十年", "Sposato con %s, da trent'anni ormai"], ["Casada con %s, treinta años ya", "Married thirty years to %s", "Casada com o %s, há trinta anos já", "%sと結婚して、もう三十年", "Sposata con %s, da trent'anni ormai"]],
 	["foski", "pochi", ["Primo de %s", "%s's cousin", "Primo do %s", "%sのいとこ", "Cugino di %s"], ["Primo de %s", "%s's cousin", "Primo do %s", "%sのいとこ", "Cugino di %s"]],
@@ -345,6 +355,8 @@ func kin(id: String) -> Array:
 
 ## a name inside a sentence: "el Pochi", "la mujer del alcalde" (the article in small letters, as one says it)
 func _in_line(id: String) -> String:
+	if id.begins_with("ruz_"):
+		return name_of(id).get_slice(" ",0)
 	var nm := name_of(id)
 	if Loc.lang in ["pt", "br", "it"]:   # (the Portuguese lines carry the article themselves: «Irmão da %s»; the Italian none)
 		for art in ["El ", "La ", "O ", "A "]:

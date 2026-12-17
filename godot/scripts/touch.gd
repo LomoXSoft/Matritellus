@@ -130,6 +130,16 @@ func _navigation(g) -> bool:
 func _actions() -> Array:
 	return [[Loc.t("tch_ok"), "m_accept", "big"], [Loc.t("tch_back"), "m_back", ""]]
 
+# These full-screen activities take taps directly, including the first finger.
+func _activity_owns_touch(g) -> bool:
+	return g != null and (g.get("phase") in ["mazo","petanca"] or (g.get("gacha") != null and g.gacha.busy())
+		or (g.get("phase") == "boxing" and g.get("boxing") != null and g.boxing.get("state") == "offer"))
+
+func refresh_activity() -> void:
+	if on:
+		_cancel_contacts()
+		_context_tick()
+
 func _wanted() -> Array:
 	var g = _game()
 	if g == null or g.get("phase") == null:
@@ -149,6 +159,8 @@ func _wanted() -> Array:
 		return _actions()
 	if not g.get("_booted"):
 		return []                                 # the loading screen: nothing to press yet
+	if _activity_owns_touch(g):
+		return []
 	var phase: String = g.phase
 	if g.get("rescate") != null and g.rescate.on and g.rescate.stage == "dial":
 		return [["II","pause","top"]]
@@ -485,8 +497,10 @@ func _on_button(p: Vector2) -> bool:
 	return false
 
 func _input(e: InputEvent) -> void:
-	if _game()!=null and _game().get("phase") in ["muebles","sobremesa"] and (e is InputEventScreenDrag or (e is InputEventScreenTouch and e.pressed)):
-		return
+	if e is InputEventScreenDrag or (e is InputEventScreenTouch and e.pressed):
+		var scene = _game()
+		if scene != null and (scene.get("phase") in ["muebles","sobremesa"] or _activity_owns_touch(scene)) and _active_menu(scene) == null:
+			return
 	if e is InputEventJoypadButton and e.pressed and e.device >= 0:
 		if on:
 			_show(false)                 # a real pad has been picked up

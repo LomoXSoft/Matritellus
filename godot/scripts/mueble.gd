@@ -16,6 +16,20 @@ func build(id: String,collide := true) -> void:
 	var c: int = it[6]
 	var trim: int = it[7]
 	match it[2]:
+		"trophy":
+			drum(Vector3.ZERO,0.206,0.19,0.42,trim,12)
+			drum(Vector3.UP*0.42,0.212,0.207,0.049,c)
+			box(-0.1,0.19,-0.191,0.2,0.096,0.382,c)
+			drum(Vector3.UP*0.47,0.097,0.035,0.08,c)
+			drum(Vector3.UP*0.55,0.035,0.039,0.16,c)
+			drum(Vector3.UP*0.71,0.05,0.146,0.159,c)
+			drum(Vector3.UP*0.87,0.15,0.15,0.018,c)
+			drum(Vector3.UP*0.888,0.132,0.132,0.003,trim)
+			for side in [-1,1]:
+				bar(Vector3(side*0.065,0.74,0),Vector3(side*0.2,0.81,0),0.015,0.015,c)
+				bar(Vector3(side*0.2,0.81,0),Vector3(side*0.192,0.879,0),0.015,0.015,c)
+				bar(Vector3(side*0.192,0.879,0),Vector3(side*0.131,0.859,0),0.015,0.015,c)
+			height_m = 0.9
 		"sofa" when id=="pales":
 			_pallet(w,d,c,trim)
 		"sofa" when id=="damasco":

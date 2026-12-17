@@ -80,27 +80,34 @@ class Calendar extends Surface:
 		queue_redraw()
 
 	func _draw() -> void:
-		var r := Rect2(Vector2.ZERO, size)
 		box(self, Rect2(Vector2(1, 5), size), SHADE, 8)
 		box(self, Rect2(Vector2(0, 3), size), Color("dac8a6"), 7)
-		box(self, r, CREAM, 7)
+		box(self, Rect2(Vector2.ZERO, size), Menu.ANIL, 7)
+		if _task:
+			# The hand-painted edge of the menu's blue skirting, upside down.
+			box(self, Rect2(0, 48, size.x, size.y - 48), CREAM, 7)
+			var edge := PackedVector2Array()
+			for i in 41:
+				var x := size.x * i / 40.0
+				edge.append(Vector2(x, 47.0 - sin(i * 0.9) * 0.55 - sin(i * 0.31 + 2.0) * 0.68))
+			edge.append(Vector2(size.x, 58))
+			edge.append(Vector2(0, 58))
+			draw_colored_polygon(edge, CREAM)
+			draw_polyline(edge.slice(0, 41), CREAM, 1.0, true)
 		for x in [22, size.x - 22]:
-			draw_circle(Vector2(x, 8), 5, Color("d4bd9b"), true, -1, true)
+			draw_circle(Vector2(x, 8), 5, Color("304a89"), true, -1, true)
 			box(self, Rect2(x - 3, -9, 6, 19), Color("9b6141"), 3)
-		var mid := 24.0 + _day_width / 2.0
-		centered(self, paint_font(), _day, Vector2(mid, 25), 26, Menu.ANIL)
-		draw_colored_polygon(Transform2D(-0.02, Vector2(mid, 43)) * Menu.brush_stroke(_day_width + 6, 0, 0.44), Menu.ALMAGRE)
+		var cy := 25.0 if _task else 28.0
+		centered(self, paint_font(), _day, Vector2(24.0 + _day_width / 2.0, cy), 26, Color.WHITE)
 		if _time != "":
-			centered(self, ThemeDB.fallback_font, _time, Vector2(size.x - 18 - _time_width / 2, 27), 21, Menu.INK)
+			centered(self, ThemeDB.fallback_font, _time, Vector2(size.x - 18 - _time_width / 2, cy + 1), 21, Color.WHITE)
 			var clock := _time.split(":")
 			if clock.size() == 2:
-				var p := Vector2(size.x - 36 - _time_width, 27)
+				var p := Vector2(size.x - 36 - _time_width, cy + 1)
 				var minutes := float(clock[1])
-				draw_arc(p, 9, 0, TAU, 32, Menu.ALMAGRE, 2.1, true)
-				draw_line(p, p + Vector2.UP.rotated((float(clock[0]) + minutes / 60) * TAU / 12) * 5, Menu.ALMAGRE, 2, true)
-				draw_line(p, p + Vector2.UP.rotated(minutes * TAU / 60) * 7, Menu.ALMAGRE, 2, true)
-		if _task:
-			draw_line(Vector2(16, 48), Vector2(size.x - 16, 48), Color("e1d5bc"), 1, true)
+				draw_arc(p, 9, 0, TAU, 32, Color.WHITE, 2.1, true)
+				draw_line(p, p + Vector2.UP.rotated((float(clock[0]) + minutes / 60) * TAU / 12) * 5, Color.WHITE, 2, true)
+				draw_line(p, p + Vector2.UP.rotated(minutes * TAU / 60) * 7, Color.WHITE, 2, true)
 
 class Tile extends Surface:
 	func _init() -> void:

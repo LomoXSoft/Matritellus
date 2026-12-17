@@ -2,6 +2,7 @@ extends RefCounted
 const Home = preload("res://scripts/ajuar.gd")
 ## Stable IDs, name, model, price, width and depth in half metres, finish and trim.
 const HEIRLOOMS := {
+	"copa_petanca":["Copa municipal de petanca","Town pétanque cup","trophy",0,1,1,0xeeb53c,0x603827],
 	"aparador_eufrasia":["Aparador de la Eufrasia","Eufrasia’s sideboard","chest",0,3,1,0x86412a,0x472818],
 }
 # Only used to render the window. It cannot appear in stock or saved inventory.

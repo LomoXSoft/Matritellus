@@ -153,6 +153,7 @@ func _ready() -> void:
 	_box.add_child(_list)
 	_foot = _rich(15, Color("7a6a58"))
 	_box.add_child(_foot)
+	resized.connect(_resize_reading_page)
 	_box.resized.connect(queue_redraw)
 	_box.item_rect_changed.connect(queue_redraw)      # it also moves when its contents change (it is kept centred)
 	var rng := RandomNumberGenerator.new()
@@ -410,8 +411,16 @@ func rebuild() -> void:
 ## goes as a heading over its text (unless "heads" is false: the how-to), any other line on its own, a blank one leaves
 ## a gap; the lines carry the pictures of buttons (Controls.fill: a pad player's how-to); the wheel, the stick, the keys
 ## and a finger move it (_unhandled_input), and a rebuild of the page leaves it where it was.
+func _resize_reading_page() -> void:
+	if visible and Touch.on and is_instance_valid(_scroll):
+		rebuild()
+
 func _scroll_text(it: Dictionary) -> Control:
 	var wide := int(it.get("width", 800))
+	if Touch.on:
+		# Keep the centred text and its scrollbar inside the two tap zones.
+		var inset := maxf(Touch.MENU_CLEARANCES[0].x, Touch.BACK_CLEARANCE.x) + 8.0
+		wide = mini(wide, maxi(300, floori(size.x - 2.0 * inset)))
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.custom_minimum_size = Vector2(wide, int(it.get("height", 390)))
@@ -435,7 +444,11 @@ func _scroll_text(it: Dictionary) -> Control:
 	var w := wide - 36                          # (clear of the bar)
 	for line in it["scroll"]:
 		if line is Dictionary:                     # a heading of its own (and a line under it), or a table of two columns
-			if line.has("head"):
+			if line.has("gestures"):
+				var guide := preload("res://scripts/tutorial_tactil.gd").new()
+				guide.configure(line.gestures)
+				col.add_child(guide)
+			elif line.has("head"):
 				var hd := _text(24, INK)
 				hd.text = String(line["head"])
 				col.add_child(hd)

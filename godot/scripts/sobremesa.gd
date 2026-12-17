@@ -1,4 +1,4 @@
-extends "res://scripts/tapete.gd"
+extends "res://scripts/baraja_noria.gd"
 ## A second press on a seat opens its table. Walking away still gets up.
 var G
 var before := ""
@@ -33,7 +33,7 @@ func table() -> int:
 	return d.table_index(G.player.p)
 
 func prompt() -> String:
-	return Loc.t(["mesa_tute","mesa_domino","mesa_bingo"][table()])
+	return Loc.t(["mesa_cartas","mesa_domino","mesa_bingo"][table()])
 
 func stage() -> int:
 	return clampi(int(G.stats.get("noria_hermanos",0)),0,5)
@@ -57,6 +57,7 @@ func offer() -> void:
 	if not seated() or visible or G.phase not in ["free","play"]:
 		return
 	before = G.phase
+	G.hud.tally_pin("pause",false)
 	G.phase = "sobremesa"
 	G.dragging = false
 	old_mouse = Input.mouse_mode
@@ -77,6 +78,7 @@ func close(up := false) -> void:
 	if not visible:
 		return
 	hide()
+	G.world.centro_dia.dentro.seat_asun(false)
 	G.phase = before
 	G.hud.play_ui.visible = was_hud
 	_restore_view()
@@ -102,7 +104,23 @@ func _brothers_view(menu := false) -> void:
 	G.cam.global_position = room.global_transform*Vector3(p.x+2.64,1.88,p.y)
 	G.cam.look_at(room.global_transform*Vector3(p.x,1.25 if menu else 0.9,p.y+(1.24 if menu else 0.0)))
 
+func _selector(focus: String) -> void:
+	kind = 0
+	model = null
+	notice = ""
+	G.inside_of.seat_asun(true)
+	_brothers_view(true)
+	_show_page("select",focus)
+
+func _return_to_table() -> void:
+	if kind>=3 or (kind==0 and not mission_round):
+		_selector("game"+str(kind))
+	else:
+		_menu()
+
 func _menu() -> void:
+	kind = table()
+	G.inside_of.seat_asun(false)
 	_restore_view()
 	if kind==0:
 		_brothers_view(true)
@@ -150,6 +168,8 @@ func _more() -> void:
 
 func _start(story: bool) -> void:
 	mission_round = story
+	G.inside_of.seat_asun(kind>=3)
+	pending = -1
 	progress = false
 	settled = false
 	notice = ""
@@ -157,16 +177,31 @@ func _start(story: bool) -> void:
 		0: model = Tute.new()
 		1: model = Domino.new()
 		2: model = Bingo.new()
+		3,4: model = Brisca.new(kind==4)
+		5: model = Cinquillo.new()
+		6: model = Pocha.new()
 	_refresh()
 
 func _refresh() -> void:
 	if model.closed:
-		if kind==0 and model.trick.size()==4:
+		if kind in [0,3,4] and model.taker>=0:
 			_show_page("round","score")
 		else:
 			_finish()
 		return
 	match kind:
+		3,4:
+			_show_page("round","take" if model.taker>=0 else "card"+str(model.hands[0][0]))
+		5:
+			var valid: Array = model.legal()
+			_show_page("round","pass" if valid.is_empty() else "card"+str(valid[0]))
+		6:
+			match model.stage:
+				"length": _show_page("round","short")
+				"bid": _show_page("round","bid"+str(model.choices().front()))
+				"play": _show_page("round","card"+str(model.legal(model.hands[0])[0]))
+				"review": _show_page("round","take")
+				"tally": _show_page("round","continue")
 		0:
 			if model.trick.size()==4:
 				_show_page("round","take")
@@ -189,7 +224,7 @@ func _finish() -> void:
 		G.stats["noria_hermanos"] = kind+2
 	if not G.coop:
 		var records: Dictionary = G.stats.get("noria_partidas",{})
-		var key: String = ["tute","domino","bingo"][kind]
+		var key: String = KEYS[kind]
 		var rec: Array = records.get(key,[0,0])
 		rec[0] = int(rec[0])+1
 		if model.winner==0:
@@ -206,6 +241,7 @@ func _resolve() -> void:
 	G.stats["noria_hermanos"] = 5
 	G.add_pc(3,true)
 	G.diario.publish("hermanos_noria")
+	G.chismes.mission_over("hermanos_noria")
 	G._mission_done()
 	_save()
 	_story(4)
@@ -213,8 +249,12 @@ func _resolve() -> void:
 func back() -> void:
 	match screen:
 		"menu": close()
+		"select": _menu()
+		"asun": _selector("asun")
 		"round":
-			if model.closed:
+			if kind==6 and model.stage=="length":
+				_return_to_table()
+			elif model.closed:
 				_finish()
 			else:
 				_show_page("quit","stay")
@@ -222,9 +262,11 @@ func back() -> void:
 		"help":
 			if previous=="round":
 				_refresh()
+			elif previous=="select":
+				_selector("rules"+str(kind))
 			else:
 				_menu()
-		"result": _menu()
+		"result": _return_to_table()
 		"talk":
 			if page>0:
 				page -= 1
@@ -232,6 +274,19 @@ func back() -> void:
 			else:
 				_menu()
 		_: _menu()
+
+func _pocha_action(cmd: String) -> void:
+	if cmd in ["short","full"]:
+		model.start(cmd=="full")
+	elif cmd.begins_with("bid"):
+		model.bid(int(cmd.substr(3)))
+	elif cmd.begins_with("card"):
+		model.play(int(cmd.substr(4)))
+	elif cmd=="take":
+		model.collect()
+	elif cmd=="continue":
+		model.advance()
+	_refresh()
 
 func action(cmd: String) -> void:
 	if cmd=="back":
@@ -248,9 +303,38 @@ func action(cmd: String) -> void:
 			elif cmd=="banter" and done() and kind==0:
 				_story(5)
 			elif cmd=="play":
-				_start(false)
+				if kind==0:
+					_selector("game0")
+				else:
+					_start(false)
 			elif cmd=="up":
 				close(true)
+		"select":
+			if cmd=="asun":
+				remark = 0
+				cup_question = G.petanca.available() and G.petanca.stage()==2
+				_brothers_view()
+				_show_page("asun","chat5" if cup_question else "chat1")
+			elif cmd.begins_with("game") or cmd.begins_with("rules"):
+				var selected := int(cmd.right(1))
+				if selected not in CARD_GAMES:
+					return
+				kind = selected
+				if cmd.begins_with("rules"):
+					previous = screen
+					_show_page("help","back")
+				else:
+					_start(false)
+		"asun":
+			if cmd=="chat5" and cup_question:
+				remark = 5
+				cup_question = false
+				G.petanca.advance(3)
+				_show_page("asun","back")
+			elif cmd in ["chat1","chat2","chat3","chat4"]:
+				remark = int(cmd.right(1))
+				var next: String = ["","chat4","chat1","chat2","chat3"][remark]
+				_show_page("asun","chat5" if next=="chat3" and cup_question else next)
 		"talk":
 			if cmd=="more":
 				_more()
@@ -264,7 +348,7 @@ func action(cmd: String) -> void:
 			if cmd=="stay":
 				_refresh()
 			elif cmd=="leave":
-				_menu()
+				_return_to_table()
 		"choose":
 			if cmd in ["left","right"] and model.play(pending,0 if cmd=="left" else 1):
 				_refresh()
@@ -274,13 +358,21 @@ func action(cmd: String) -> void:
 			elif cmd=="up":
 				close(true)
 			else:
-				_menu()
+				_return_to_table()
 		"round":
 			notice = ""
 			if cmd=="score":
 				_finish()
-			elif kind==0:
-				if cmd=="take":
+			elif kind==6:
+				_pocha_action(cmd)
+			elif kind==5:
+				if cmd=="pass" or cmd.begins_with("card"):
+					model.play(-1 if cmd=="pass" else int(cmd.substr(4)))
+					_refresh()
+			elif kind in [0,3,4]:
+				if cmd=="swap" and kind!=0 and model.taker==0:
+					model.exchange()
+				elif cmd=="take":
 					model.collect()
 				elif cmd.begins_with("card"):
 					model.play(int(cmd.substr(4)))
@@ -354,11 +446,17 @@ func _draw() -> void:
 	var wall := board().affine_inverse()*Rect2(Vector2.ZERO,size)
 	match screen:
 		"menu":
-			var rec: Array = G.stats.get("noria_partidas",{}).get(["tute","domino","bingo"][kind],[0,0])
+			var rec: Array = G.stats.get("noria_partidas",{}).get(KEYS[kind],[0,0])
 			lobby(wall,story_here(),stage(),objective() if not G.coop else "",rec)
+		"select": card_menu(wall,G.stats.get("noria_partidas",{}))
+		"asun": chat(wall)
 		"talk": dialogue(wall,chapter,page,lines())
 		"judge": judge(wall)
-		"result": results(wall,objective() if progress else "",G.pc_on() and not G.coop)
+		"result":
+			if kind>=3:
+				card_result(wall,G.pc_on() and not G.coop)
+			else:
+				results(wall,objective() if progress else "",G.pc_on() and not G.coop)
 		"help": guide(wall)
 		"quit","choose","round":
 			felt(wall)
@@ -366,6 +464,9 @@ func _draw() -> void:
 				0: cards()
 				1: dominoes()
 				2: bingo()
+				3,4: brisca()
+				5: cinquillo()
+				6: pocha()
 			if screen!="round":
 				hits.clear()
 				popup(wall)

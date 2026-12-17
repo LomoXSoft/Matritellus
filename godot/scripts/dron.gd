@@ -17,10 +17,10 @@ extends CanvasLayer
 ##   - up: interact (E, A) or the right trigger; down: box_low (Ctrl, LB) or the left trigger;
 ##   - quicker: run (Shift, RB); the wheel sets the speed;
 ##   - back to the player: handbrake (B, Space) -- or m_back (Backspace) --; a phone has its own buttons (touch_buttons).
-## Over the picture: the height, where you are, and the street and point under the cross in the middle (to report it:
-## F12 still writes a bug report).
+## visor_dron.gd draws the flight display and, in developer mode, the inspection coordinates.
 
 const ComunidadS = preload("res://scripts/comunidad.gd")
+const Visor = preload("res://scripts/visor_dron.gd")
 
 const GIVER_SPOT := Vector2(-36.25, -281.9)    # before the garage of zaragoza_60, by the corner with the Travesía
 const GIVER_H := -2.0                          # (facing the street)
@@ -58,12 +58,8 @@ func setup(game) -> void:
 	G = game
 	layer = 87
 	visible = false
-	_view = Control.new()
-	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_view.draw.connect(_draw_view)
-	add_child(_view)
 	game.add_child(self)
+	set_process(false)
 	if MapData.town == "":                      # (Matritellus only: the corner is there)
 		n = G._make_npc("dronero", LOOK.duplicate(), "adult_m", GIVER_SPOT)
 		n.still = true
@@ -111,7 +107,11 @@ func set_on(v: bool) -> void:
 		return
 	on = v
 	visible = v
+	set_process(v)
 	if v:
+		if _view == null:
+			_view = Visor.new()
+			add_child(_view)
 		_was = {"hud": bool(G.hud_hidden), "foot_cam": int(G.foot_cam), "far": G.cam.far, "near": G.cam.near}
 		G.set_hud_hidden(true)
 		if G.foot_cam != 0:                     # (seen from the air: the body drawn, not only its shadow)
@@ -123,6 +123,7 @@ func set_on(v: bool) -> void:
 		pitch = clampf(asin(clampf(f.y, -1.0, 1.0)), -1.45, 1.3)
 		vel = Vector3.ZERO
 		t = 0.0
+		_view.queue_redraw()
 		_aim_t = 0.0
 		G.cam.far = maxf(G.cam.far, FAR)
 		G.cam.near = 0.1
@@ -138,6 +139,10 @@ func set_on(v: bool) -> void:
 		Sfx.beep(660.0, 0.05, 1, -16.0)
 	if Touch.on:
 		Touch._context_tick()
+
+## The flight tick stops behind menus, which are on a lower layer than this visor.
+func _process(_dt: float) -> void:
+	visible = not (G.paused or G.menu.visible or G.map_open or G.inventario.open)
 
 ## the keys while it is up (game.gd _unhandled_input hands them all here, but the pause and F12)
 func input(e: InputEvent) -> void:
@@ -215,42 +220,3 @@ func _aim() -> void:
 		aim_hit = d < 3000.0
 	_aim_street = ComunidadS.street_at(Vector2(aim_p.x, aim_p.z)) if aim_hit else ""
 	_here_street = ComunidadS.street_at(Vector2(pos.x, pos.z), 30.0)
-
-
-func _draw_view() -> void:
-	var s: Vector2 = _view.size
-	var u: float = s.y / 720.0
-	var white := Color(1, 1, 1, 0.9)
-	var shade := Color(0, 0, 0, 0.5)
-	var font: Font = ThemeDB.fallback_font
-	var m := 28.0 * u
-	var l := 34.0 * u
-	var w := 2.0 * u
-	for c in [[Vector2(m, m), Vector2(1, 1)], [Vector2(s.x - m, m), Vector2(-1, 1)], [Vector2(m, s.y - m), Vector2(1, -1)], [Vector2(s.x - m, s.y - m), Vector2(-1, -1)]]:
-		var p: Vector2 = c[0]
-		var d: Vector2 = c[1]
-		_view.draw_line(p, p + Vector2(d.x * l, 0), white, w)
-		_view.draw_line(p, p + Vector2(0, d.y * l), white, w)
-	var mid := s / 2.0
-	_view.draw_line(mid - Vector2(12 * u, 0), mid + Vector2(12 * u, 0), white, 1.5 * u)
-	_view.draw_line(mid - Vector2(0, 12 * u), mid + Vector2(0, 12 * u), white, 1.5 * u)
-	var fs := int(18 * u)
-	var lines: Array = [
-		"DRON  ·  " + Loc.t("dron_altura") % int(round(pos.y - MapData.height(Vector2(pos.x, pos.z)))) + "  ·  x" + str(snappedf(speed_k, 0.01)),
-		"%.1f, %.1f%s" % [pos.x, pos.z, ("  ·  " + _here_street) if _here_street != "" else ""],
-	]
-	if aim_hit:
-		lines.append("+ %.1f, %.1f, %.1f%s" % [aim_p.x, aim_p.z, aim_p.y, ("  ·  " + _aim_street) if _aim_street != "" else ""])
-	var y := m + 26 * u
-	for ln in lines:
-		var tw: float = font.get_string_size(String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_view.draw_rect(Rect2(Vector2(m + 44 * u, y - 19 * u), Vector2(tw + 16 * u, 26 * u)), shade)
-		_view.draw_string(font, Vector2(m + 52 * u, y), String(ln), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, white)
-		y += 30 * u
-	if t < HINT_SECS and not Touch.on:
-		var a: float = clampf((HINT_SECS - t) / 1.0, 0.0, 1.0)
-		var hint: String = Loc.t("dron_salir") % Controls.glyph("handbrake")
-		var hw: float = font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u)).x
-		var hp := Vector2(s.x / 2.0 - hw / 2.0, s.y - m - 24 * u)
-		_view.draw_rect(Rect2(hp - Vector2(12 * u, 25 * u), Vector2(hw + 24 * u, 34 * u)), Color(0, 0, 0, 0.5 * a))
-		_view.draw_string(font, hp, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, int(22 * u), Color(1, 1, 1, 0.95 * a))

@@ -32,6 +32,7 @@ const CLEAR := 0.3             # how far off the ground a walker is carried over
 
 const Parts = preload("res://scripts/parts.gd")
 const Brand = preload("res://scripts/brand.gd")
+const FigureLight := preload("res://scripts/sombras_vecinos.gd")
 
 var p: Vector2:
 	get:
@@ -725,6 +726,9 @@ func _look_mask(o: Dictionary) -> void:
 	var careta := String(o.get("careta", ""))
 	if careta != "":                             # (load, not preload: the festival's costumes know of this script, and few figures wear one)
 		load("res://scripts/camunas_fiesta_trajes.gd").careta_on(self, careta)
+	# Keep the independent studio lights in portrait and clothes previews.
+	if not is_inside_tree() or get_viewport() == get_tree().root:
+		FigureLight.dress(inner)
 
 ## What a neighbour's nickname shows (motes.gd; the user, 12 Dec 2026: «quizás podríamos añadir muletas o parches para
 ## una coja y un tuerto y cosas así»): a crutch under the right arm, a black patch over the right eye with its strap, a
@@ -1432,6 +1436,7 @@ static func _canas_mat(hex: int, level: int, vc: bool) -> ShaderMaterial:
 render_mode cull_disabled;
 uniform vec4 base;
 uniform vec4 grey;
+uniform float figure_rim = 0.35;
 uniform float amount;
 uniform float use_vc;
 varying vec3 op;
@@ -1456,7 +1461,7 @@ void fragment() {
 	c *= mix(vec3(1.0), vcol.rgb, use_vc);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	RIM = 0.35;
+	RIM = figure_rim;
 	RIM_TINT = 0.6;
 }
 """
@@ -1466,6 +1471,7 @@ void fragment() {
 		m.set_shader_parameter("grey", Parts.col(CANAS_GREY).srgb_to_linear())
 		m.set_shader_parameter("amount", float(CANAS_AMOUNT[clampi(level, 0, CANAS_AMOUNT.size() - 1)]))
 		m.set_shader_parameter("use_vc", 1.0 if vc else 0.0)
+		FigureLight.register(m)
 		_canas_mats[key] = m
 	return _canas_mats[key]
 
@@ -1480,6 +1486,7 @@ static func _sienes_mat(hex: int, vc: bool, head_off: Vector3) -> ShaderMaterial
 render_mode cull_disabled;
 uniform vec4 base;
 uniform vec4 grey;
+uniform float figure_rim = 0.35;
 uniform float use_vc;
 uniform vec3 head_off;
 varying vec3 hp;
@@ -1498,7 +1505,7 @@ void fragment() {
 	c *= mix(vec3(1.0), vcol.rgb, use_vc);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
-	RIM = 0.35;
+	RIM = figure_rim;
 	RIM_TINT = 0.6;
 }
 """
@@ -1508,6 +1515,7 @@ void fragment() {
 		m.set_shader_parameter("grey", Parts.col(0x9a968f).srgb_to_linear())
 		m.set_shader_parameter("use_vc", 1.0 if vc else 0.0)
 		m.set_shader_parameter("head_off", head_off)
+		FigureLight.register(m)
 		_sienes_mats[key] = m
 	return _sienes_mats[key]
 
@@ -3480,7 +3488,7 @@ func idle_tick(dt: float) -> void:
 
 ## Ring colours keep the fists visible against these big heads and the crowd.
 func box_gloves(colour := -1) -> void:
-	var mat := Parts.mat(int(look.get("skin", 0xf6c9a0)) if colour < 0 else colour)
+	var mat := FigureLight.finish(Parts.mat(int(look.get("skin", 0xf6c9a0)) if colour < 0 else colour))
 	for hand in [_hl, _hr]:
 		hand.material_override = mat
 		hand.scale = HAND_SIZE if colour < 0 else Vector3(0.18, 0.17, 0.20)

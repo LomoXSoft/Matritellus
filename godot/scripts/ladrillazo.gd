@@ -710,7 +710,7 @@ func _draw_screen() -> void:
 func _press_text() -> String:
 	if Touch.on:
 		return Loc.t("lz_touch_start")
-	return Loc.t("lz_press") % ("A" if Controls.pad else Controls.key_name("interact"))
+	return Loc.t("lz_press") % (Controls.pad_label("a") if Controls.pad else Controls.key_name("interact"))
 
 ## a dark board over the site with lines of text, and rows to pick under them
 func _over_board(b0: Vector2, bw: float, bh: float, k: float, texts: Array, rows: Array, dim: bool) -> void:
@@ -867,7 +867,7 @@ func _draw_panels(vs: Vector2, k: float, b0: Vector2, bw: float, bh: float, cs: 
 	if Touch.on:
 		hint = Loc.t("lz_hint_touch")
 	elif Controls.pad:
-		hint = Loc.t("lz_hint_pad")
+		hint = Controls.pad_text(Loc.t("lz_hint_pad"))
 	else:
 		hint = Loc.t("lz_hint_keys") % [Controls.key_name("left"), Controls.key_name("right"), Controls.key_name("forward"), Controls.key_name("back"), Controls.key_name("handbrake"), Controls.key_name("pause")]
 	var hs := int(15.0 * k)

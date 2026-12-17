@@ -23,6 +23,9 @@ Dentro de cada carpeta:
                  El nombre del fichero (sin el número de delante) es lo que sale en pantalla como canción que
                  suena: «01_Körnamenta - La Tijera.ogg» se anuncia como «Körnamenta - La Tijera».
 
+  compartidas    Lista opcional en emisora.json para añadir al final canciones de otra emisora sin copiar el audio.
+                 Ejemplo de Traktor FM: "compartidas": ["radio6/05_Vulcanicex - Baraja y Corta.ogg"]
+
 La carpeta _reserva guarda emisoras que de momento no suenan (Radio Matritellus, Kiss Mancha, Radio Olé Tú, Cadena
 Pipa), con su nombre, descripción y logo. Para recuperar una: cópiala fuera con el número siguiente (radio5, por
 ejemplo) y métele música.

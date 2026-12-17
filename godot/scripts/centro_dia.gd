@@ -22,6 +22,7 @@ var dentro: Sala
 var glazing := Node3D.new()
 var shade := Node3D.new()
 var point: Vector2
+var markers := []
 
 ## Drop only the two tiled roofs and the generic stone wall strips below
 ## them, before world batches them. No edit to the baked map or the streets.
@@ -333,6 +334,7 @@ func _plot() -> void:
 	_lay_map(court,0.039,"hormigon")
 	var sand := PackedVector2Array([Vector2(68.9,536.1),Vector2(83.2,540.7),Vector2(62.8,604),Vector2(55.8,601.7),Vector2(52.4,563)])
 	_lay_map(sand,0.063,0xdac6a0)
+	markers = preload("res://scripts/pista_petanca.gd").build(self)
 	for i in 6:
 		var p := Vector2(103.2,549.1)+Vector2(2.64,0.89)*i
 		_lay_map(PackedVector2Array([p,p+Vector2(0.1,0.03),p+Vector2(-1.78,5.51),p+Vector2(-1.88,5.48)]),0.065,0xfcf9df)

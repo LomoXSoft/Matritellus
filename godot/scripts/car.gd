@@ -5993,6 +5993,10 @@ func material_colour() -> int:
 func doze(on: bool) -> void:
 	if on == dozing:
 		return
+	# Don't freeze a parked body below the road after the suspension settles.
+	# Only sample the ground on the transition, never on every dormant frame.
+	if on and not running and global_position.y < MapData.height(p) - 0.2:
+		place(p, h)
 	dozing = on
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	freeze = on

@@ -11,6 +11,8 @@ const LIGHT := Color("b9e2cd")
 const ORANGE := Color("e77846")
 const BLACK := Color("241e1a")
 const SUITS := [Color("c2821d"),Color("aa352e"),Color("245e85"),Color("288056")]
+const KEYS := ["tute","domino","bingo","brisca","parejas","cinquillo","pocha"]
+const CARD_GAMES := [0,3,4,5,6]
 var screen := ""
 var kind := 0
 var pending := -1
@@ -27,7 +29,7 @@ func tr2(es: String,en: String) -> String:
 	return es if Loc.lang=="es" else en
 
 func title() -> String:
-	return Loc.t(["mesa_tute","mesa_domino","mesa_bingo"][kind])
+	return Loc.t("mesa_"+KEYS[kind])
 
 func _btn(id: String,text: String,r: Rect2,px := 24) -> void:
 	var on := id==cursor
@@ -42,7 +44,13 @@ func _paragraph(words: String,x: int,y: int,width: int,px: int,colour: Color) ->
 
 func _keys() -> void:
 	if not Touch.on:
-		_label(tr2("Cruceta · Elegir     A · Aceptar     B · Volver","D-pad · Select     A · Confirm     B · Back") if Controls.pad else tr2("Flechas · Elegir     E · Aceptar     Esc · Volver","Arrows · Select     E · Confirm     Esc · Back"),Rect2(290,671,700,34),18,LIGHT)
+		if screen in ["select","asun","menu"]:
+			_box(Rect2(385,666,510,44),DARK,16)
+		var choose: String = Loc.t("key_dpad" if Controls.pad else "key_arrows")
+		var accept := Controls.pad_label("a") if Controls.pad else Controls.glyph("interact")
+		var back := Controls.pad_label("b") if Controls.pad else "Esc"
+		var line := "%s · %s     %s · %s     %s · %s" % [choose, Loc.t("bag_select"), accept, Loc.t("tch_ok"), back, Loc.t("tch_back")]
+		_label(line,Rect2(392,671,496,34),18,LIGHT)
 
 func _cap(txt: String,r: Rect2) -> void:
 	_box(r,DARK,18)
@@ -53,8 +61,8 @@ func lobby(wall: Rect2,story: bool,step: int,objective: String,record: Array) ->
 	_box(Rect2(54,48,575,604),PAPER,20)
 	_ribbon(Vector2(558,48))
 	_label(tr2("CENTRO DE DÍA   /   LA NORIA","DAY CENTRE   /   LA NORIA"),Rect2(92,81,455,34),19,RED,true)
-	_pen(title(),Rect2(91,113,480,72),56,BLUE,false,true)
-	_label(tr2("%d partidas   ·   %d victorias","%d rounds   ·   %d wins")%record,Rect2(94,187,465,39),23,INK,true)
+	_pen(Loc.t("mesa_cartas") if kind==0 else title(),Rect2(91,113,480,72),56,BLUE,false,true)
+	_label("Tute  ·  Brisca  ·  Cinquillo  ·  La Pocha" if kind==0 else tr2("%d partidas   ·   %d victorias","%d rounds   ·   %d wins")%record,Rect2(94,187,465,39),23,INK,true)
 	_rule(94,236,493)
 	_label(Loc.t("noria_titulo") if objective!="" else tr2("Partida local","Local game"),Rect2(94,256,498,40),27,RED,true,true)
 	_paragraph(objective if objective!="" else tr2("En cooperativo puedes practicar por tu cuenta.","Practise on your own in co-op."),94,306,492,22,INK)
@@ -63,7 +71,7 @@ func lobby(wall: Rect2,story: bool,step: int,objective: String,record: Array) ->
 	elif step==5 and kind==0:
 		_btn("banter",tr2("Escuchar la bronca","Hear them bicker"),Rect2(92,392,497,62))
 	_btn("play",tr2("Partida libre","Free play"),Rect2(92,473,258,58))
-	_btn("help",tr2("Cómo jugar","How to play"),Rect2(364,473,225,58))
+	_btn("help",tr2("Reglas del tute","Tute rules") if kind==0 else tr2("Cómo jugar","How to play"),Rect2(364,473,225,58))
 	_btn("back",tr2("Quedarme","Stay seated"),Rect2(92,550,258,58))
 	_btn("up",tr2("Levantarme","Get up"),Rect2(364,550,225,58))
 	_keys()
@@ -115,9 +123,12 @@ func guide(wall: Rect2) -> void:
 		tr2("Tres jugadores. Siete fichas cada uno y siete en el pozo. Abre el doble más alto que se haya repartido o, en su defecto, la ficha con más puntos.\n\nElige una ficha levantada para casar uno de los dos extremos. Si encaja en ambos, elige el lado. Si no puedes jugar, roba hasta que puedas. Sin pozo, pasa.\n\nGana quien se quede sin fichas. Si los tres pasan seguidos, gana quien tenga menos puntos en la mano.","Three players get seven tiles each. Seven remain in the pile. The highest dealt double starts, or the heaviest tile if there are no doubles.\n\nMatch an end with a raised tile. Choose a side if either end works. Draw when stuck, or pass if the pile is empty.\n\nEmpty your hand to win. If all three pass, the fewest pips win."),
 		tr2("Un cartón de quince números por persona. Se cantan bolas del 1 al 90 sin repetir. El bombo avanza hasta que sale un número tuyo o alguien puede cantar premio.\n\nTacha en el cartón los números cantados. Puedes recuperar números anteriores. Pulsa «Otra bola» para seguir.\n\nUna fila completa canta línea automáticamente. Gana quien tache primero los quince números. Si coincidís en la misma bola, tienes la primera oportunidad.","One ticket each, fifteen numbers. Balls 1 to 90 are called once. The caller pauses on your numbers and potential prizes.\n\nMark called numbers on your ticket, including any you missed. Choose Next ball to continue.\n\nThe first full row calls a line automatically. First to mark all fifteen wins. You get first claim on a tie.")
 	]
-	_paragraph(rules[kind],166,176,939,24,INK)
+	_paragraph((rules[kind] if kind<3 else extra_rules()),166,176,939,24,INK)
 	_btn("back",tr2("Volver","Back"),Rect2(480,614,320,58))
 	_keys()
+
+func extra_rules() -> String:
+	return ""
 
 func results(wall: Rect2,objective: String,pc: bool) -> void:
 	draw_rect(wall,Color("062425e6"))
@@ -128,11 +139,11 @@ func results(wall: Rect2,objective: String,pc: bool) -> void:
 	if model.winner==-1:
 		text = tr2("Empate","Draw")
 	if model.winner>0:
-		text = [tr2("Ganan los hermanos","Brothers win"),tr2("Gana ","Winner · ")+("Petra" if model.winner==1 else "Paco"),tr2("Gana ","Winner · ")+_bname(model.winner)][kind]
+		text = [tr2("Ganan los Del Álamo","The Del Álamos win"),tr2("Gana ","Winner · ")+("Petra" if model.winner==1 else "Paco"),tr2("Gana ","Winner · ")+_bname(model.winner)][kind]
 	_pen(text,Rect2(210,142,860,86),61,BLUE,true)
 	var score := ""
 	if kind==0:
-		score = tr2("Lola y tú   %d   –   %d   Los hermanos","You & Lola   %d   –   %d   The brothers")%model.score
+		score = tr2("Lola y tú   %d   –   %d   Los Del Álamo","You & Lola   %d   –   %d   The brothers")%model.score
 		if model.tute!=-1:
 			score = "¡Tute!   ·   "+score
 	elif kind==1:
@@ -211,7 +222,7 @@ func _tname(i: int) -> String:
 	return [tr2("Tú","You"),"Facundo","Lola","Raimundo"][i]
 
 func cards() -> void:
-	_label(tr2("Lola y tú    %d    /    %d    Hermanos","You & Lola    %d    /    %d    Brothers")%model.score,Rect2(321,34,562,50),27,PAPER)
+	_label(tr2("Lola y tú    %d    /    %d    Del Álamo","You & Lola    %d    /    %d    Brothers")%model.score,Rect2(321,34,562,50),27,PAPER)
 	var suits := [tr2("Oros","Coins"),tr2("Copas","Cups"),tr2("Espadas","Swords"),tr2("Bastos","Clubs")]
 	_cap(tr2("BAZA   %d / 10","TRICK   %d / 10")%mini(10,model.round_n+int(model.trick.size()<4)),Rect2(61,131,208,42))
 	_box(Rect2(62,202,207,153),SEA,16)
@@ -219,7 +230,7 @@ func cards() -> void:
 	draw_circle(Vector2(166,276),29,PAPER)
 	_suit(Vector2(166,276),model.trump,1.03)
 	_pen(suits[model.trump],Rect2(69,309,194,41),25,GOLD)
-	_label(tr2("Sale %s","Lead · %s")%_tname(model.lead),Rect2(49,370,234,43),20,PAPER)
+	_label(tr2("Sales tú","You lead") if model.lead==0 else tr2("Sale %s","Lead · %s")%_tname(model.lead),Rect2(49,370,234,43),20,PAPER)
 	var positions := [Vector2(609,317),Vector2(488,242),Vector2(609,155),Vector2(730,242)]
 	for i in 4:
 		var j: int = (i-model.lead+4)%4

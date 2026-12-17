@@ -68,7 +68,7 @@ func run(t,g,shots: bool) -> void:
 		return
 	await t._frames(36)
 	t._check(_walk(g,[d.in_spawn,d.spot(0,3.08),d.spot(4.72,3.08),d.spot(4.72,5.05)]),"clear aisle to chair at card table")
-	t._check(d.visible and d.guests.size()==5 and d.heads.size()==5 and d.empty.size()==7,"five neighbours and seven free seats")
+	t._check(d.visible and d.guests.size()==6 and d.heads.size()==6 and d.empty.size()==6,"six neighbours and six free seats")
 	t._check(absf(MapData.foot(d.in_spawn)-d.level)<0.01,"inside at floor height")
 	await t._shot("centro_juego")
 	if shots:

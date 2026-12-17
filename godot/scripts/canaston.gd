@@ -708,12 +708,12 @@ func _draw_screen() -> void:
 func _press_text() -> String:
 	if Touch.on:
 		return Loc.t("cn_touch_start") % PRICE
-	return Loc.t("cn_press") % [PRICE, "A" if Controls.pad else Controls.key_name("interact")]
+	return Loc.t("cn_press") % [PRICE, Controls.pad_label("a") if Controls.pad else Controls.key_name("interact")]
 
 func _hint_text() -> String:
 	if Touch.on:
 		return Loc.t("cn_hint_touch")
-	return Loc.t("cn_hint") % ("A" if Controls.pad else Controls.key_name("interact"))
+	return Loc.t("cn_hint") % (Controls.pad_label("a") if Controls.pad else Controls.key_name("interact"))
 
 ## the hall behind: dark, with its lights out of focus
 func _draw_hall(vs: Vector2) -> void:

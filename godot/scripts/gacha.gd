@@ -29,7 +29,8 @@ const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "ma
 	"alberto", "chiki", "vip", "henry", "luis", "alcalde", "katakumba",
 	"alcaldesa", "nino_negro", "diurno", "nocturno", "feliciano",
 	"tomasa", "edmundo", "javi", "marciano", "maxi", "manuela", "koke", "fatima", "dalia", "pili", "ezequiel", "frank", "foski", "pochi",
-	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo", "solteron", "divorciado", "vasile", "rufiano", "lucia", "estanquera", "edut", "kiko", "felipe", "juani"]
+	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo", "solteron", "divorciado", "vasile", "rufiano", "lucia", "estanquera", "edut", "kiko", "felipe", "juani",
+	"sinai_padre", "mariajo", "sinai_hijo", "miriam", "abraham", "victoria_heredia", "julito"]
 const DOG := "res://assets/veterinario/cocker.glb"       # Rodolfo's figure: the clinic's cocker (Pretil's model), standing on all fours
 const DOG_K := 0.34
 const THUMB := Vector2i(96, 120)        # the photo of each one on the Agenda's page
@@ -230,6 +231,7 @@ func play(m) -> void:
 	G.stats["gacha"] = got
 	G.stats["gacha_n"] = int(G.stats.get("gacha_n", 0)) + 1
 	stage = "coin"
+	Touch.refresh_activity()
 	G.cine_lock = true
 	G.hud.cine(true)
 	var out: Vector2 = front(m)
@@ -322,6 +324,7 @@ func close() -> void:
 	G.cam_fixed = null
 	G.hud.cine(false)
 	G.cine_lock = false
+	Touch.refresh_activity()
 
 func _process(dt: float) -> void:
 	if _spin != null:
@@ -360,6 +363,8 @@ func owned() -> int:
 
 ## the name on the page: without what comes after it in brackets (the kiosk, the undertaker's...)
 static func short_name(id: String) -> String:
+	if id in ["sinai_padre","sinai_hijo"]:
+		return Loc.t("n_" + id)
 	return String(Loc.t("n_" + id)).split(" (")[0]
 
 ## the figure: the person as the game draws them, on a round black stand with a gilt edge

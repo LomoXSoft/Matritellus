@@ -605,16 +605,16 @@ func _footer() -> void:
 	if home or departments.size() > 1:
 		if home and not pad:
 			hints.append(["1–4",titles[0]])
-		hints.append(["LB RB" if pad else "Tab",titles[4]])
+		hints.append([Controls.pad_label("lb")+" "+Controls.pad_label("rb") if pad else "Tab",titles[4]])
 	hints.append(["← →",titles[1]])
 	if dyes.size() > 1:
-		hints.append(["LT RT" if pad else "Z X",Loc.t("arm_colour")])
-	hints.append(["RS" if pad else "Q E",titles[2]])
+		hints.append([Controls.pad_label("lt")+" "+Controls.pad_label("rt") if pad else "Z X",Loc.t("arm_colour")])
+	hints.append([Controls.pad_label("rs") if pad else "Q E",titles[2]])
 	hints.append(["R3" if pad else "V",Loc.t("fit_detail")])
 	if home:
-		hints.append(["Y" if pad else "R",Loc.t("fit_undo")])
-	hints.append(["A" if pad else Controls.glyph("ok"),titles[3]])
-	hints.append(["B" if pad else "Esc",Loc.t("c_back" if home else "arm_leave")])
+		hints.append([Controls.pad_label("y") if pad else "R",Loc.t("fit_undo")])
+	hints.append([Controls.pad_label("a") if pad else Controls.glyph("ok"),titles[3]])
+	hints.append([Controls.pad_label("b") if pad else "Esc",Loc.t("c_back" if home else "arm_leave")])
 	var w := 1390.0/hints.size()
 	for i in hints.size():
 		var x := 28+i*w
