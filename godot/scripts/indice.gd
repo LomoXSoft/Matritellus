@@ -30,7 +30,14 @@ var dragging := false
 var on_tape := false
 var finger := -1
 var start := Vector2.ZERO
-var _desk := preload("res://scripts/fondo_panoramico.gd").new()
+const PAPER := Color("fffcef")
+const CAL := Color("f8f5ec")
+const RULE := Color("dbcdb6")
+const NOTE := Color("294a83")
+const LABEL := Color("88513e")
+const TEXT := Color("2a221c")
+const BLUE := Color("3f5fae")
+var sans: Font = ThemeDB.fallback_font
 
 func _ready() -> void:
 	menu = get_parent()
@@ -52,7 +59,7 @@ func _ready() -> void:
 	strip.draw.connect(_draw_rows)
 	foot = menu._rich(20,CREAM)
 	foot.size = Vector2(1390,45)
-	foot.position = Vector2(25,762)
+	foot.position.x = 25
 	foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(foot)
 	menu.resized.connect(_layout)
@@ -63,9 +70,10 @@ func _layout() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	size = SIZE
-	var s := _desk.menu_scale(menu.size)
-	scale = Vector2.ONE*s
-	position = (menu.size-SIZE*s)*0.5
+	var layout := Touch.menu_layout(menu.size,SIZE,694 if menu._skin == "notebook" else 595,690)
+	scale = layout.get_scale()
+	position = layout.origin
+	foot.position.y = (menu.size.y-position.y)/scale.y-51
 	foot.visible = not Touch.on
 	queue_redraw()
 
@@ -202,15 +210,25 @@ func _text(value: String, r: Rect2, px: int, ink: Color, font: Font, left := fal
 		px = maxi(12,floori(px*r.size.x/w))
 	canvas.draw_string(font, Vector2(r.position.x,r.get_center().y+(font.get_ascent(px)-font.get_descent(px))*0.5),value,align,r.size.x,px,ink)
 
+func _rounded(box: Rect2, tint: Color, radius: int) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = tint
+	style.set_corner_radius_all(radius)
+	draw_style_box(style,box)
+
+func _draw_book_base() -> void:
+	# Continue the lime and the blue baseboard out to the viewport on wide phones.
+	var bounds := get_transform().affine_inverse()*Rect2(Vector2.ZERO,menu.size)
+	draw_rect(bounds,CAL)
+	var base := bounds.end.y-55
+	draw_rect(Rect2(bounds.position.x,base,bounds.size.x,56),BLUE)
+
 func _ribbon() -> void:
-	if maximum > 0:
-		draw_rect(track_rect,Color("94704044"))
+	if maximum>0:
 		var h := _thumb_height()
-		var pos := track_rect.position+Vector2(0,(track_rect.size.y-h)*scroll_y/maximum)
-		draw_rect(Rect2(pos,Vector2(track_rect.size.x,h-7)),RED)
-		for dy in [-2,2]:
-			draw_line(pos+Vector2(2,h/2+dy),pos+Vector2(10,h/2+dy),CREAM,1)
-		draw_colored_polygon(PackedVector2Array([pos+Vector2(0,h-8),pos+Vector2(0,h),pos+Vector2(6,h-6),pos+Vector2(12,h),pos+Vector2(12,h-8)]),RED)
+		var top := track_rect.position.y+(track_rect.size.y-h)*scroll_y/maximum
+		_rounded(Rect2(track_rect.get_center().x-3,track_rect.position.y,6,track_rect.size.y),RULE,3)
+		_rounded(Rect2(track_rect.get_center().x-4,top,8,h),BLUE,4)
 
 func _draw_rows() -> void:
 	strip.draw_set_transform(-list_rect.position-Vector2(0,scroll_y))

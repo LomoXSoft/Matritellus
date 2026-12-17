@@ -90,7 +90,7 @@ func spotted(c, pp: Vector2) -> void:
 	bust_t = 0.0
 	_streak = 0.0
 	_due = HEAD_START
-	game.hud.toast(Loc.t("t_turbo_seen"), 4.0)
+	game.hud.toast_warning(Loc.t("t_turbo_seen"), 4.0)
 	Sfx.jingle([880, 660, 880, 660], 0.18)
 
 ## The chase is on. You get a few seconds' start before the patrol cars actually turn up.
@@ -99,7 +99,7 @@ func _start_chase() -> void:
 	bust_t = 0.0
 	_streak = 0.0
 	_due = HEAD_START
-	game.hud.toast(Loc.t("t_chase"), 3.5)
+	game.hud.toast_warning(Loc.t("t_chase"), 3.5)
 	Sfx.jingle([880, 660, 880, 660], 0.18)
 
 ## Out of the town past the warning (limite.gd): everybody at once, with no head start. The heat full, two patrol cars
@@ -123,15 +123,19 @@ func one_more(pp: Vector2) -> void:
 ## the patrol cars turn up (until there are two of them)
 func arrive() -> void:
 	_due = 0.0
-	while cops.size() < 2:
+	# If there is no road nearby, let the next update retry once the player moves.
+	for i in range(cops.size(), 2):
 		_spawn(game.player.p)
+		if cops.size() == i:
+			_due = HEAD_START
+			break
 
 ## More than a hundred seconds without shaking them off: the Guardia Civil is sent for.
 func _call_tricornios(pp: Vector2) -> void:
 	elite = true
 	for i in range(3):
 		_spawn(pp, "tricornio", true)
-	game.hud.toast(Loc.t("t_tricornios"), 5.0)
+	game.hud.toast_warning(Loc.t("t_tricornios"), 5.0)
 	Sfx.jingle([392, 392, 523, 392, 523, 659], 0.16)
 
 func _end_chase() -> void:
@@ -167,7 +171,7 @@ func tick(dt: float, pp: Vector2, pvel: Vector2, in_car, frozen: bool, on_the_ga
 				arrive()
 		elif cops.size() < 2:                    # somebody has made off with a patrol car: send another
 			_due = HEAD_START
-			game.hud.toast(Loc.t("t_reinforce"), 3.0)
+			game.hud.toast_warning(Loc.t("t_reinforce"), 3.0)
 	seen = false
 	for e in cops:
 		var c = e["car"]

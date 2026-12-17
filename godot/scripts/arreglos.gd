@@ -82,7 +82,7 @@ func fix(quiet := false, which := "") -> void:
 		return
 	var cost: int = int(PLACES[id]["cost"])
 	if G.pc < cost:
-		G.hud.toast(Loc.t("t_puente_short") % [cost, G.pc], 4.0)
+		G.hud.toast_warning(Loc.t("t_puente_short") % [cost, G.pc], 4.0)
 		Sfx.beep(220.0, 0.2, 1, -12.0)
 		return
 	G.pc -= cost

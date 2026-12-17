@@ -225,61 +225,6 @@ class CarRadio extends Control:
 		_screen.draw_line(Vector2(4, 3), Vector2(LCD.size.x * 0.55, 3), Color(1, 1, 1, 0.12), 2.0)   # a shine on the glass
 
 
-## The little pictures chalked beside the tally: a coin, a saffron flower, somebody flat on the road, a spray can.
-class Icon extends Control:
-	var kind := "coin"
-
-	func _init(kind_ := "coin") -> void:
-		kind = kind_
-		custom_minimum_size = Vector2(26, 26)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var c := size / 2.0
-		match kind:
-			"coin":
-				draw_circle(c + Vector2(1, 2), 11.0, Color(0, 0, 0, 0.35))
-				draw_circle(c, 11.0, Color("b8860b"))
-				draw_circle(c, 9.0, Color("f2c230"))
-				draw_arc(c, 6.5, PI * 0.9, PI * 1.6, 8, Color(1, 1, 1, 0.7), 2.0, true)
-				var f := ThemeDB.fallback_font
-				draw_string(f, c + Vector2(-5, 5.5), "€", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("7a5a08"))
-			"saffron":
-				for k in range(6):
-					var a := k * TAU / 6.0 - PI / 2.0
-					var tip := c + Vector2(cos(a), sin(a)) * 11.0
-					var l := c + Vector2(cos(a - 0.5), sin(a - 0.5)) * 5.5
-					var r := c + Vector2(cos(a + 0.5), sin(a + 0.5)) * 5.5
-					draw_colored_polygon(PackedVector2Array([c, l, tip, r]), Color("9b5de5") if k % 2 == 0 else Color("b388f0"))
-				for k in range(3):                # the three red threads that are worth the money
-					var a2 := -PI / 2.0 + (k - 1) * 0.7
-					draw_line(c, c + Vector2(cos(a2), sin(a2)) * 8.0, Color("e63946"), 2.2, true)
-				draw_circle(c, 2.2, Color("f2c230"))
-			"pc":                                 # Puntos Cívicos: a rosette, as pinned on whoever does the town a good turn
-				for k in range(8):
-					var ra := k * TAU / 8.0
-					draw_circle(c + Vector2(cos(ra), sin(ra)) * 8.0, 4.2, Color("2f8f5b") if k % 2 == 0 else Color("3fae6f"))
-				draw_circle(c, 7.6, Color("f4f0e4"))
-				draw_arc(c, 7.6, 0, TAU, 20, Color("1f6b3a"), 1.5, true)
-				draw_string(ThemeDB.fallback_font, c + Vector2(-6.5, 3.5), "PC", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("1f6b3a"))
-			"bump":
-				draw_circle(c + Vector2(0, -1), 9.5, Color("f4f0e4"))
-				draw_arc(c + Vector2(0, -1), 9.5, 0, TAU, 20, Color("4a3424"), 1.5, true)
-				for sx in [-1.0, 1.0]:            # crosses for eyes
-					var e := c + Vector2(sx * 4.0, -3.0)
-					draw_line(e + Vector2(-2, -2), e + Vector2(2, 2), Color("4a3424"), 1.8, true)
-					draw_line(e + Vector2(-2, 2), e + Vector2(2, -2), Color("4a3424"), 1.8, true)
-				draw_arc(c + Vector2(0, 6), 4.0, PI * 1.15, PI * 1.85, 8, Color("4a3424"), 1.8, true)
-				draw_line(c + Vector2(3, 3), c + Vector2(5, 8), Color("e63946"), 2.5, true)          # the tongue
-			"spray":
-				draw_rect(Rect2(c.x - 5.0, c.y - 4.0, 11.0, 15.0), Color("e23b3b"))
-				draw_rect(Rect2(c.x - 5.0, c.y + 1.0, 11.0, 4.0), Color("f4f0e4"))
-				draw_rect(Rect2(c.x - 5.0, c.y - 4.0, 11.0, 15.0), Color("4a3424"), false, 1.5)
-				draw_rect(Rect2(c.x - 3.0, c.y - 8.0, 7.0, 4.0), Color("c9ced4"))
-				draw_rect(Rect2(c.x - 2.0, c.y - 11.0, 4.0, 3.0), Color("4a3424"))
-				for k in range(5):
-					draw_circle(c + Vector2(-6.0 - k * 1.6, -10.0 + sin(k * 2.1) * 3.0 - k * 0.5), 1.4 - k * 0.15, Color("f4f0e4"))
-
 ## A disc: whatever is put inside it only shows where the disc is (the minimap, on its plate).
 ## With a `view` (the minimap, since 9 Dec 2026), what is inside is drawn in that SubViewport of its own, at the
 ## screen's own pixels, and shown here as a disc: a polygon with its picture. Clipping it with clip_children made the
@@ -382,54 +327,99 @@ class PlateRim extends Control:
 			canvas.draw_circle(at, 8.5, Color("4a3424"), false, 1.2)
 			canvas.draw_string(ThemeDB.fallback_font, at + Vector2(-4.6, 4.8), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
-## The tail of a speech bubble: out of the top of the bubble, towards whoever is talking (or the phone they are on).
-class Pointer extends Control:
-	var bubble: Control
-	var at = null                 # where on the screen the speaker is (Vector2), or null: no tail
-	var left := 70.0              # how far in from the bubble's left end a tail out of its top may start (the name's tab is there)
-	var _was = null
-	var _left_was := 70.0
+## One outline for the dialogue and its tail. Work in the panel's own coordinates so
+## wrapping text, cinema bars and split-screen layout move the whole shape together.
+class Pointer extends Node2D:
+	const INK := Color("4a3424")
+	const STROKE := 3.2
+	const RADIUS := 20.0
+	const HALF_BASE := 17.0
+	var at = null                 # speaker in canvas coordinates, or null for a voice off screen
+	var left := 70.0              # room for the name tab
+	var right := 70.0             # room for answers
+	var _target = null
+	var _limits := Vector2.ZERO
+	var _paper: Texture2D
 
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		set_anchors_preset(Control.PRESET_FULL_RECT)
+	func _init(skin: StyleBoxTexture) -> void:
+		show_behind_parent = true
+		texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		# Tile just the paper from the same skin as the other HUD bubbles.
+		var image := skin.texture.get_image()
+		_paper = ImageTexture.create_from_image(image.get_region(Rect2i(22, 22, 28, 28)))
+
+	func _ready() -> void:
+		get_parent().resized.connect(queue_redraw)
 
 	func _process(_dt: float) -> void:
 		if not is_visible_in_tree():
 			return
-		if (at == null) != (_was == null) or (at != null and (at as Vector2).distance_to(_was) > 0.5) or left != _left_was:
-			_was = at
-			_left_was = left
+		var target = to_local(at) if at != null else null
+		if target != _target or _limits != Vector2(left, right):
+			_target = target
+			_limits = Vector2(left, right)
 			queue_redraw()
 
+	func _corner(points: PackedVector2Array, center: Vector2, start: float) -> void:
+		for i in range(9):
+			points.append(center + Vector2.from_angle(start + i * PI / 16.0) * (RADIUS - STROKE / 2.0))
+
+	func _tail(points: PackedVector2Array, target: Vector2, base: Vector2, along: Vector2, width := 0.0) -> void:
+		var delta := target - base
+		var reach := clampf(delta.length() - 26.0, 20.0, 92.0)
+		# Keep a shallow angle from folding the stroke back along the panel.
+		var offset := clampf(delta.normalized().dot(along), -0.8, 0.8)
+		var tip := base + (along * offset + along.orthogonal() * sqrt(1.0 - offset * offset)) * reach
+		if width > 0.0:
+			tip.x = clampf(tip.x, left - 22.0, width - right + 22.0)
+		points.append(base - along * HALF_BASE)
+		points.append(tip - along * 0.6)
+		points.append(tip + along * 0.6)
+		points.append(base + along * HALF_BASE)
+
+	func _outline(size: Vector2, target) -> PackedVector2Array:
+		var edge := STROKE / 2.0
+		var h := size.y - 6.0  # the skin leaves the last six pixels for its shadow
+		var side := -1
+		if target != null:
+			if target.y < -14.0:
+				if left + right <= size.x:
+					side = SIDE_TOP
+			elif target.x > size.x + 10.0:
+				side = SIDE_RIGHT
+			elif target.x < -10.0:
+				side = SIDE_LEFT
+		var points := PackedVector2Array()
+		var clearance := RADIUS + HALF_BASE + 2.0
+		_corner(points, Vector2(RADIUS, RADIUS), PI)
+		if side == SIDE_TOP:
+			# Move the root inwards for a speaker far to one side. Keep the
+			# original direction and reach even when the name tab is in the way.
+			var inset := minf(56.0, (size.x - left - right) * 0.5)
+			var x := clampf(target.x, left + inset, size.x - right - inset)
+			_tail(points, target, Vector2(x, edge), Vector2.RIGHT, size.x)
+		_corner(points, Vector2(size.x - RADIUS, RADIUS), -PI / 2.0)
+		if side == SIDE_RIGHT:
+			_tail(points, target, Vector2(size.x - edge, clampf(target.y, clearance, h - clearance)), Vector2.DOWN)
+		_corner(points, Vector2(size.x - RADIUS, h - RADIUS), 0.0)
+		_corner(points, Vector2(RADIUS, h - RADIUS), PI / 2.0)
+		if side == SIDE_LEFT:
+			_tail(points, target, Vector2(edge, clampf(target.y, clearance, h - clearance)), Vector2.UP)
+		return points
+
 	func _draw() -> void:
-		if at == null or bubble == null:
-			return
-		var box := Rect2(bubble.global_position - global_position, bubble.size)
-		var target: Vector2 = at
-		var foot: Vector2
-		var across: Vector2                           # along the edge the tail grows out of
-		if target.y < box.position.y - 14.0:          # above: out of the top
-			foot = Vector2(clampf(target.x, box.position.x + minf(left, box.size.x - 140.0), box.end.x - 70.0), box.position.y + 4.0)
-			across = Vector2(1, 0)
-		elif target.x > box.end.x + 10.0:             # beside it, on the right (the phone)
-			foot = Vector2(box.end.x - 4.0, clampf(target.y, box.position.y + 34.0, box.end.y - 38.0))
-			across = Vector2(0, 1)
-		elif target.x < box.position.x - 10.0:        # ...or on the left
-			foot = Vector2(box.position.x + 4.0, clampf(target.y, box.position.y + 34.0, box.end.y - 38.0))
-			across = Vector2(0, 1)
-		else:
-			return                                    # behind the bubble or under it: nothing to point at
-		var to := target - foot
-		var tip := foot + to.normalized() * clampf(to.length() - 26.0, 20.0, 92.0)
-		var lean := clampf((tip - foot).dot(across) * 0.25, -14.0, 14.0)       # the root leans the way it points
-		var a := foot + across * (-17.0 - lean)
-		var b := foot + across * (17.0 - lean)
-		var inward := (foot - tip).normalized() * 2.0
-		draw_colored_polygon(PackedVector2Array([tip, a, b]), Color(1.0, 0.992, 0.955, 0.9))
-		draw_line(a, tip, Color("4a3424"), 3.2, true)
-		draw_line(b, tip, Color("4a3424"), 3.2, true)
-		draw_line(a + across * 2.5 + inward, b - across * 2.5 + inward, Color("fffdf4"), 5.0)       # (rubs out the bubble's own line under it)
+		var bubble := get_parent() as Control
+		var points := _outline(bubble.size, to_local(at) if at != null else null)
+		var uv := PackedVector2Array()
+		for p in points:
+			uv.append(p / _paper.get_size())
+		var rim := points.duplicate()
+		rim.append(points[0])
+		draw_set_transform(Vector2(1.5, 4))
+		draw_polyline(rim, Color(0.16, 0.1, 0.06, 0.25), 5.0, true)
+		draw_set_transform(Vector2.ZERO)
+		draw_colored_polygon(points, Color(1, 1, 1, 0.9), uv, _paper)
+		draw_polyline(rim, INK, STROKE, true)
 
 ## What the edges of the screen do: streaks rushing past at speed, a glow of fire while the nitro burns, a red
 ## throb and a cracked windscreen when the car is on its last legs.

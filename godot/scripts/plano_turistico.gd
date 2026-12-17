@@ -2,22 +2,23 @@ extends RefCounted
 ## Paper and annotations for the full map only. All positions, routes, portraits
 ## and tracking decisions come from the same sources as the corner map.
 const MenuScript = preload("res://scripts/menu.gd")
-const INK := Color("402d20")
-const BLUE := Color("254774")
-const RED := Color("ac3924")
-const GREEN := Color("486950")
-const IVORY := Color("fff5d9")
-const RULE := Color("95744e")
+const INK := MenuScript.INK
+const BLUE := MenuScript.ANIL
+const RED := MenuScript.ALMAGRE
+const IVORY := Color("fffcef")
+const RULE := Color("d7cdb6")
 const SIDEBAR := 326.0
 const EDGE := 44.0
 const LEGENDS := ["plan_mill","plan_silo","plan_church","plan_square"]
-const TABS := [RED,BLUE,GREEN]
+const FACE_OFFSETS := [Vector2.ZERO,Vector2.UP,Vector2.RIGHT,Vector2.LEFT,Vector2.DOWN,
+	Vector2(1,-1),Vector2(-1,-1),Vector2(1,1),Vector2(-1,1),
+	Vector2(2,0),Vector2(-2,0),Vector2(0,-2),Vector2(0,2),
+	Vector2(2,1),Vector2(-2,1),Vector2(2,-1),Vector2(-2,-1),
+	Vector2(1,2),Vector2(-1,2),Vector2(1,-2),Vector2(-1,-2),
+	Vector2(2,2),Vector2(-2,2),Vector2(2,-2),Vector2(-2,-2)]
 const OFFSETS := [Vector2(0,-44),Vector2(-56,0),Vector2(56,0),Vector2(0,51),Vector2(-65,-50),Vector2(65,-50),Vector2(-65,50),Vector2(65,50),Vector2(-94,0),Vector2(94,0)]
 
-var paper: Texture2D = load("res://assets/testamento/mesa.png")
 var art: Texture2D = load("res://assets/plano/dibujos.png")
-var serif := SystemFont.new()
-var heavy := FontVariation.new()
 var pen := MenuScript.paint_font()
 var plain := ThemeDB.fallback_font
 var landmarks: Dictionary
@@ -26,14 +27,14 @@ var compass := Rect2()
 var key := Rect2()
 
 func _init() -> void:
-	serif.font_names = PackedStringArray(["Georgia","Noto Serif","Liberation Serif","DejaVu Serif","serif"])
-	serif.fallbacks = [plain]
-	heavy.base_font = serif
-	heavy.variation_embolden = 0.72
+	landmarks = landmark_points()
+
+static func landmark_points() -> Dictionary:
 	if MapData.town == "":
-		landmarks = {0:MapData.poi("Molino"),1:Vector2(517.5,313.3),2:MapData.poi("Divino Salvador"),3:MapData.poi("Plaza del Ayuntamiento")}
-	elif MapData.town == "camunas":
-		landmarks = {0:MapData.poi("Molino de la Unión"),2:MapData.poi("Nuestra Señora de la Asunción")}
+		return {0:MapData.poi("Molino"),1:Vector2(517.5,313.3),2:MapData.poi("Divino Salvador"),3:MapData.poi("Plaza del Ayuntamiento")}
+	if MapData.town == "camunas":
+		return {0:MapData.poi("Molino de la Unión"),2:MapData.poi("Nuestra Señora de la Asunción")}
+	return {}
 
 static func field(size: Vector2) -> Rect2:
 	return Rect2(EDGE + SIDEBAR,50,size.x - SIDEBAR - 2*EDGE,size.y - 94)
@@ -47,6 +48,8 @@ func control_at(p: Vector2) -> String:
 	return ""
 
 func _text(m: Control, font: Font, value: String, rect: Rect2, px: int, ink: Color, align := HORIZONTAL_ALIGNMENT_CENTER, floor_px := 13) -> void:
+	if Loc.lang == "ja" and Loc.cjk != null:
+		font = Loc.cjk
 	var w := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	while w > rect.size.x and px > floor_px:
 		px -= 1
@@ -65,95 +68,122 @@ func _text(m: Control, font: Font, value: String, rect: Rect2, px: int, ink: Col
 	m.draw_string(font, Vector2(rect.position.x,baseline).round(),value,align,rect.size.x,px,ink)
 
 func _note(m: Control, value: String, box: Rect2) -> void:
+	var font := Loc.cjk as Font if Loc.lang == "ja" and Loc.cjk != null else pen
 	for px in range(22,13,-1):
-		var dim := pen.get_multiline_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,box.size.x,px)
+		var dim := font.get_multiline_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,box.size.x,px)
 		if dim.y <= box.size.y or px == 14:
-			m.draw_multiline_string(pen,box.position + Vector2(0,pen.get_ascent(px)),value,HORIZONTAL_ALIGNMENT_LEFT,box.size.x,px,3,BLUE)
+			m.draw_multiline_string(font,box.position + Vector2(0,font.get_ascent(px)),value,HORIZONTAL_ALIGNMENT_LEFT,box.size.x,px,3,INK)
 			return
+
+func _panel(m: Control, rect: Rect2, fill: Color, radius: int, edge := Color.TRANSPARENT) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.set_corner_radius_all(radius)
+	if edge.a > 0:
+		style.border_color = edge
+		style.set_border_width_all(1)
+	m.draw_style_box(style,rect)
 
 func _button(m: Control, id: String, label: String, rect: Rect2, primary := false) -> void:
 	ctrl[id] = rect
-	m.draw_rect(Rect2(rect.position+Vector2(1,3),rect.size),Color("51331e53"))
-	m.draw_rect(rect,RED if primary else IVORY)
-	m.draw_rect(rect,RULE,false,1)
-	_text(m,pen if id=="center" else heavy,label,rect.grow(-4),24 if rect.size.x<60 else 18,IVORY if primary else BLUE)
+	_panel(m,Rect2(rect.position+Vector2(0,2),rect.size),Color("c9b797"),6)
+	_panel(m,rect,IVORY,6,RULE)
+	_text(m,pen if id in ["center","remove"] else plain,label,rect.grow(-4),24 if rect.size.x<60 else 20,RED if primary else BLUE)
 
 func _tabs(m, r: Rect2) -> void:
 	var hint := 0.0 if Touch.on else 36.0
 	var left := r.position.x + 12.0
-	var tab_width := minf(160,(r.size.x - 2*hint - (198.0 if Touch.on else 24.0))/3.0)
+	var tab_width := minf(160,(r.size.x - 2*hint - (238.0 if Touch.on else 24.0))/3.0)
 	if hint > 0:
-		_text(m,plain,"LT" if Controls.pad else "Z",Rect2(left,12,hint,36),16,IVORY)
-		_text(m,plain,"RT" if Controls.pad else "X",Rect2(left+hint+3*tab_width,12,hint,36),16,IVORY)
+		_text(m,plain,"LT" if Controls.pad else "Z",Rect2(left,12,hint,36),16,BLUE)
+		_text(m,plain,"RT" if Controls.pad else "X",Rect2(left+hint+3*tab_width,12,hint,36),16,BLUE)
 	for i in range(3):
 		var active: bool = i == m.view
-		var height := 42.0 if active else 35.0
-		var tab := Rect2(left+hint+i*tab_width,r.position.y-height,tab_width-5,height)
+		var height := 42.0 if active else 39.0
+		var tab := Rect2(left+hint+i*tab_width,r.position.y-height,tab_width-6,height)
 		m._tab_rects.append(tab)
 		var style := StyleBoxFlat.new()
-		style.bg_color = TABS[i]
-		style.corner_radius_top_left = 9
-		style.corner_radius_top_right = 9
+		style.bg_color = BLUE if active else Color("efe6cf")
+		style.corner_radius_top_left = 7
+		style.corner_radius_top_right = 7
 		m.draw_style_box(style,tab)
-		var label: String = Loc.t("map_view_%d" % i)
-		_text(m,heavy,("◆  " if active else "")+label,tab.grow(-4),18,IVORY)
-		if active:
-			m.draw_rect(Rect2(tab.position.x,tab.end.y-3,tab.size.x,3),Color("edc677"))
+		_text(m,pen,Loc.t("map_view_%d" % i),tab.grow(-3),22,IVORY if active else INK)
 
 func _tools_rect(m, r: Rect2) -> Rect2:
 	var width := 386.0 if m.tracked_id == "pin" and not m.marking else 207.0
 	return Rect2(r.end-Vector2(width+18,63),Vector2(width,46))
 
-func face_at(m, r: Rect2, site: Vector2, player: Vector2, radius: float) -> Vector2:
+func face_at(m, r: Rect2, site: Vector2, player: Vector2, radius: float, chosen := false) -> Vector2:
 	if not r.has_point(site):
 		return Vector2.INF
-	# Keep the entire disc on the paper. A short leader points back to the
-	# real location if the player or the bottom controls occupy it.
-	var safe := r.grow(-radius-5)
+	var safe := r.grow(-radius-6)
+	var anchor := site.clamp(safe.position,safe.end)
 	var tools := _tools_rect(m,r).grow(radius+6)
-	var at := site.clamp(safe.position,safe.end)
-	if tools.has_point(at):
-		at.y = tools.position.y-1
-	var labelled: bool = m.view > 0 and m.zoom >= 2.0
-	if not _space(m,at,player,labelled):
-		var anchor := at
-		for offset in [Vector2(39,0),Vector2(-39,0),Vector2(0,-54),Vector2(0,54),
-				Vector2(45,-51),Vector2(-45,-51),Vector2(45,51),Vector2(-45,51),
-				Vector2(76,0),Vector2(-76,0)]:
-			var shifted: Vector2 = anchor + offset
-			if safe.has_point(shifted) and not tools.has_point(shifted) and _space(m,shifted,player,labelled):
-				at = shifted
-				break
+	if tools.has_point(anchor):
+		anchor.y = tools.position.y-1
+	var at := Vector2.INF
+	var step := radius*2.0+12.0
+	# Keep the point on the street even if a portrait has to move aside.
+	for delta in FACE_OFFSETS:
+		var candidate: Vector2 = anchor + delta*step
+		if not safe.has_point(candidate) or tools.has_point(candidate):
+			continue
+		if Touch.on and Touch.blocks_tap(m.global_position+candidate):
+			continue
+		if _space(m,Rect2(candidate-Vector2.ONE*(radius+5),Vector2.ONE*(radius+5)*2),player):
+			at = candidate
+			break
+	if at == Vector2.INF:
+		return Vector2.INF
 	if at.distance_to(site) > radius:
-		m.draw_line(site,at,INK,1.6,true)
-		m.draw_circle(site,2.4,INK)
+		m.draw_line(site,at,BLUE if chosen else Color("735c40"),1.6,true)
+		m.draw_circle(site,3.0,BLUE if chosen else Color("735c40"))
 	return at
 
-func _space(m, at: Vector2, player: Vector2, labelled: bool) -> bool:
-	var box := Rect2(at-Vector2(17,17),Vector2(34,34))
-	if labelled:
-		box = box.grow_individual(9,0,9,17)
+func _space(m, box: Rect2, player: Vector2) -> bool:
 	if box.grow(14).has_point(player):
 		return false
 	for hit in m._giver_hits:
-		if box.grow(17).has_point(hit[0]) or (hit.size() > 3 and box.intersects(hit[3])):
+		if box.grow(hit[1]-1).has_point(hit[0]) or (hit.size() > 3 and box.intersects(hit[3])):
 			return false
 	return true
 
+func face_label(m, field_rect: Rect2, at: Vector2, player: Vector2, radius: float, person: Array, picked: bool) -> Rect2:
+	if not picked and m.zoom < 2.0:
+		return Rect2()
+	var name_text := String(person[4])
+	var font := pen if picked else plain
+	var px := 18 if picked else 13
+	var w := minf(170.0,font.get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+14)
+	var h := 26.0 if picked else 21.0
+	var x := clampf(at.x-w/2,field_rect.position.x+3,field_rect.end.x-w-3)
+	for y in [at.y+radius+6,at.y-radius-h-(17 if person[3] else 6)]:
+		var label := Rect2(x,y,w,h)
+		if not field_rect.grow(-2).encloses(label) or _tools_rect(m,field_rect).intersects(label):
+			continue
+		if not _space(m,label,player):
+			continue
+		_panel(m,label,IVORY,5)
+		_text(m,font,name_text,label.grow(-2),px,BLUE if picked else INK)
+		return label
+	return Rect2()
+
+func frame(m: Control, at: Vector2, radius: float, chosen: bool) -> void:
+	m.draw_circle(at,radius+4,IVORY if chosen else Color("b69f7a"),true,-1,true)
+	m.draw_circle(at,radius+3,BLUE if chosen else IVORY,true,-1,true)
+
 func portrait(m: Control, image: Texture2D, at: Vector2, radius: float) -> void:
-	# Marcas supplies square discs with transparent corners. A full portrait
-	# (e.g. from the menu) needs the same top-centred crop, never a stretch.
+	# Clip the top-centred portrait even when the source has opaque square corners.
 	var size := image.get_size()
-	if size.x == size.y:
-		m.draw_texture_rect(image,Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2.0),false)
-		return
 	var side := minf(size.x,size.y)
+	# Square photos from Marcas already have a black rim for the corner map.
+	var crop := side-10.0 if size == Vector2(64,64) else side
 	var points := PackedVector2Array()
 	var uv := PackedVector2Array()
 	for i in 32:
 		var ray := Vector2.from_angle(i*TAU/32)
 		points.append(at + ray*radius)
-		uv.append((Vector2(size.x,side)+ray*side)*0.5/size)
+		uv.append((Vector2(size.x,side)+ray*crop)*0.5/size)
 	m.draw_colored_polygon(points,Color.WHITE,uv,image)
 
 func _row_icon(m, row: Dictionary, at: Vector2, radius: float, chosen: bool) -> void:
@@ -169,7 +199,7 @@ func _row_icon(m, row: Dictionary, at: Vector2, radius: float, chosen: bool) -> 
 			if String(p[2]) == id.trim_prefix("npc:") and (p.size() <= 5 or not p[5]):
 				image = p[1]
 				break
-	m.draw_circle(at,radius+1.6,RED if chosen else RULE,true,-1,true)
+	m.draw_circle(at,radius+(2.6 if chosen else 1.6),BLUE if chosen else RULE,true,-1,true)
 	m.draw_circle(at,radius,IVORY,true,-1,true)
 	if image != null:
 		portrait(m,image,at,radius-1.5)
@@ -178,9 +208,7 @@ func _row_icon(m, row: Dictionary, at: Vector2, radius: float, chosen: bool) -> 
 		_text(m,plain,glyph,Rect2(at-Vector2.ONE*radius,Vector2.ONE*radius*2.0),int(radius*1.35),RED if chosen else BLUE)
 
 func _list(m, side: Rect2, distance: float) -> void:
-	m.draw_rect(side,Color("f6ebcc"))
-	m.draw_rect(side.grow(-10),RULE,false,1)
-	m.draw_rect(side.grow(-14),Color("b29a6e"),false,1)
+	m.draw_rect(side,IVORY)
 	var x := side.position.x + 25.0
 	var y := side.position.y + 21.0
 	var width := side.size.x - 50.0
@@ -189,10 +217,9 @@ func _list(m, side: Rect2, distance: float) -> void:
 	if MapData.town == "camunas":
 		town = "Camuñas"
 	_text(m,pen,town,Rect2(x,y+71,width,61),47,BLUE)
-	for h in [135,138,169,172]:
-		m.draw_line(Vector2(x,y+h),Vector2(x+width,y+h),RED,1)
-	_text(m,heavy,Loc.t("plan_title").to_upper(),Rect2(x,y+138,width,30),16,RED)
-	_text(m,heavy,Loc.t("map_missions" if m.view == 0 else "map_view_title_%d" % m.view),Rect2(x+2,y+177,width-53,33),16,BLUE,HORIZONTAL_ALIGNMENT_LEFT)
+	_text(m,plain,Loc.t("plan_title").to_upper(),Rect2(x,y+135,width,30),16,RED)
+	m.draw_line(Vector2(x,y+172),Vector2(x+width,y+172),RULE,1)
+	_text(m,plain,Loc.t("map_missions" if m.view == 0 else "map_view_title_%d" % m.view),Rect2(x+2,y+177,width-53,33),16,Color("76543f"),HORIZONTAL_ALIGNMENT_LEFT)
 	var count: int = m.missions.size()
 	var top := y + 216
 	var bottom := side.end.y - 123
@@ -211,19 +238,21 @@ func _list(m, side: Rect2, distance: float) -> void:
 		m._row_rects.append(rr)
 		var selected: bool = idx == m.map_sel
 		var tracked: bool = item.id == m.tracked_id and item.id != "none"
-		if selected or tracked:
-			m.draw_rect(rr,Color("efd7a3") if selected else Color("deebc8"))
-		m.draw_line(rr.position+Vector2(0,row_h),rr.end,RED if selected else Color("c2ae86"),2 if selected else 1)
-		var radius := minf(21,row_h*.38)
+		var radius := minf(21,row_h*.37)
 		_row_icon(m,item,Vector2(x+26,rr.get_center().y),radius,selected)
-		var box := Rect2(x+55,rr.position.y,width-69,row_h)
+		var box := Rect2(x+58,rr.position.y,width-69,row_h)
 		var who := String(item.get("sub",""))
 		if who != "" and row_h >= 48:
-			box.size.y = row_h*.55
-			_text(m,serif,who,Rect2(box.position.x,box.end.y,box.size.x,row_h*.39),15,INK,HORIZONTAL_ALIGNMENT_LEFT)
-		_text(m,heavy,String(item.get("title",item.label)),box,18,RED if selected else INK,HORIZONTAL_ALIGNMENT_LEFT,15)
+			box.size.y = row_h*.52
+			_text(m,plain,who,Rect2(box.position.x,box.end.y+2,box.size.x,row_h*.39),15,Color("655b50"),HORIZONTAL_ALIGNMENT_LEFT)
+		var label := String(item.get("title",item.label))
+		_text(m,pen,label,box,21,BLUE if selected else INK,HORIZONTAL_ALIGNMENT_LEFT,14)
 		if selected:
-			_text(m,plain,"›",Rect2(rr.end.x-17,rr.position.y,16,row_h),27,RED)
+			var w := minf(box.size.x,pen.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+8)
+			var under := Vector2(box.position.x+w*0.5,box.get_center().y+14)
+			m.draw_colored_polygon(Transform2D(MenuScript.LEAN,under)*MenuScript.brush_stroke(w,0,0.43),RED)
+		elif tracked:
+			m.draw_circle(Vector2(rr.end.x-4,rr.get_center().y),4,BLUE)
 	var item_note := String(Loc.t("plan_none"))
 	if m.marking:
 		item_note = Loc.t("plan_mark")
@@ -236,18 +265,15 @@ func _list(m, side: Rect2, distance: float) -> void:
 	if distance > 0.0 and not m.marking:
 		var km := "%.1f" % (distance/1000.0)
 		var length := (km.replace(".",",") if Loc.comma() else km)+" km" if distance>=1000 else "%d m" % roundi(distance)
-		_text(m,heavy,Loc.t("plan_distance") % ("≈ "+length),Rect2(x,detail+67,width,24),15,RED,HORIZONTAL_ALIGNMENT_LEFT)
+		_text(m,plain,Loc.t("plan_distance") % ("≈ "+length),Rect2(x,detail+67,width,24),15,RED,HORIZONTAL_ALIGNMENT_LEFT)
 
 func _folds(m: Control, rect: Rect2) -> void:
 	for p in [1.0/3.0,2.0/3.0]:
 		var x: float = rect.position.x + rect.size.x*p
-		for i in range(12):
-			var alpha := (12-i)*0.004
+		for i in range(6):
+			var alpha := (6-i)*0.008
 			m.draw_rect(Rect2(x-i*2-2,rect.position.y,2,rect.size.y),Color(0.32,0.19,0.08,alpha))
 			m.draw_rect(Rect2(x+i*2,rect.position.y,2,rect.size.y),Color(1,1,1,alpha*2))
-		m.draw_line(Vector2(x,rect.position.y),Vector2(x,rect.end.y),Color("80552c30"),1)
-	m.draw_rect(Rect2(rect.position.x,rect.get_center().y,rect.size.x,2),Color("724b2420"))
-	m.draw_rect(Rect2(rect.position.x,rect.get_center().y+2,rect.size.x,2),Color("fffbe459"))
 
 func _legend(m, r: Rect2, scale: float, origin: Vector2) -> void:
 	compass = Rect2(r.end.x-120,r.position.y+(44 if Touch.on else 13),103,112)
@@ -257,7 +283,13 @@ func _legend(m, r: Rect2, scale: float, origin: Vector2) -> void:
 	if m.target != null:
 		spots.append(origin + m.target * scale)
 	for hit in m._giver_hits:
-		spots.append(hit[0])
+		var frame_rect := Rect2(hit[0]-Vector2.ONE*hit[1],Vector2.ONE*hit[1]*2)
+		if hit.size() > 3 and hit[3].has_area():
+			frame_rect = frame_rect.merge(hit[3])
+		if frame_rect.intersects(compass):
+			compass = Rect2()
+		if frame_rect.intersects(key):
+			key = Rect2()
 	for pos in spots:
 		if compass.grow(18).has_point(pos):
 			compass = Rect2()
@@ -277,10 +309,9 @@ func _legend(m, r: Rect2, scale: float, origin: Vector2) -> void:
 		_button(m,"remove",Loc.t("plan_unpin"),Rect2(x-386,y,172,46),true)
 
 func _scale_key(m: Control, scale: float) -> void:
-	m.draw_rect(key,Color("fff4dcec"))
-	m.draw_rect(key,RULE,false,1)
-	_text(m,heavy,"● "+Loc.t("raya_you"),Rect2(key.position.x+4,key.position.y+2,62,27),16,BLUE)
-	_text(m,heavy,"━ "+Loc.t("plan_route"),Rect2(key.position.x+68,key.position.y+2,78,27),16,RED)
+	_panel(m,key,IVORY,5,RULE)
+	_text(m,plain,"● "+Loc.t("raya_you"),Rect2(key.position.x+4,key.position.y+2,62,27),16,BLUE)
+	_text(m,plain,"━ "+Loc.t("plan_route"),Rect2(key.position.x+68,key.position.y+2,78,27),16,RED)
 	var unit := 50
 	for length in [500,200,100,50,25]:
 		if length*scale <= 83:
@@ -289,14 +320,14 @@ func _scale_key(m: Control, scale: float) -> void:
 	var base := key.position+Vector2(11,45)
 	var end := base + Vector2(unit*scale,0)
 	m.draw_polyline([base+Vector2.UP*6,base,end,end+Vector2.UP*6],INK,2)
-	_text(m,serif,"%d m" % unit,Rect2(end.x+4,base.y-13,49,21),14,INK)
+	_text(m,plain,"%d m" % unit,Rect2(end.x+4,base.y-13,49,21),14,INK)
 
 func _landmarks(m, r: Rect2, origin: Vector2, scale: float, path: PackedVector2Array) -> void:
 	var blocked: Array[Rect2] = [compass,key,Rect2(r.get_center()-Vector2(14,14),Vector2(28,28))]
 	for box in ctrl.values():
 		blocked.append(box)
 	for hit in m._giver_hits:
-		blocked.append(Rect2(hit[0]-Vector2(19,19),Vector2(38,38)))
+		blocked.append(Rect2(hit[0]-Vector2.ONE*hit[1],Vector2.ONE*hit[1]*2))
 		if hit.size() > 3:
 			blocked.append(hit[3])
 	for p in [m.center,m.target]:
@@ -319,8 +350,8 @@ func _landmarks(m, r: Rect2, origin: Vector2, scale: float, path: PackedVector2A
 			var h := dim.y-19
 			m.draw_texture_rect_region(art,Rect2(box.position.x+(dim.x-h*1.11)*.5,box.position.y,h*1.11,h),Rect2(200*id,254,200,180))
 			var label := Rect2(box.position.x,box.end.y-20,dim.x,20)
-			m.draw_rect(label,Color("fff4d6ef"))
-			_text(m,heavy,Loc.t(LEGENDS[id]),label,15,INK,HORIZONTAL_ALIGNMENT_CENTER,11)
+			_panel(m,label,IVORY,4)
+			_text(m,pen,Loc.t(LEGENDS[id]),label,17,INK,HORIZONTAL_ALIGNMENT_CENTER,11)
 			blocked.append(box)
 			break
 
@@ -352,14 +383,12 @@ func draw(m, scale: float, origin: Vector2, path: PackedVector2Array) -> void:
 		distance += path[i].distance_to(path[i-1])/scale
 	# Mask the parts beyond the paper without another viewport or screen capture.
 	var bottom: float = m.size.y - r.end.y
-	var zoom := maxf(m.size.x/paper.get_width(),m.size.y/paper.get_height())
-	var offset: Vector2 = (paper.get_size()-m.size/zoom)*0.5
 	for strip in [Rect2(0,0,m.size.x,r.position.y),Rect2(0,r.end.y,m.size.x,bottom),
 			Rect2(0,r.position.y,EDGE,r.size.y),Rect2(r.end.x,r.position.y,EDGE,r.size.y)]:
-		var uv := Rect2(offset+strip.position/zoom,strip.size/zoom)
-		m.draw_texture_rect_region(paper,strip,uv)
-		m.draw_rect(strip,Color("1808004a"))
-	m.draw_rect(Rect2(EDGE,r.end.y,m.size.x-2*EDGE,4),Color("c4aa79"))
+		m.draw_rect(strip,MenuScript.LIME)
+	m.draw_rect(Rect2(EDGE,r.end.y,m.size.x-2*EDGE,3),Color("d4bd9b"))
+	m.draw_rect(Rect2(0,r.end.y+6,m.size.x,bottom-6),BLUE)
+	m.draw_rect(Rect2(EDGE,r.position.y,m.size.x-2*EDGE,r.size.y).grow(1),RULE,false,1)
 	_folds(m,r)
 	_list(m,side,distance)
 	_tabs(m,r)

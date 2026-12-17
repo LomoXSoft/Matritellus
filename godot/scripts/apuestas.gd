@@ -402,10 +402,13 @@ func _pick_town() -> String:
 	return String(towns.pick_random()[0])
 
 # ---------------- the Agenda ----------------
-func record_line() -> String:
+func record_data() -> Array:
 	var d := data()
 	var net: int = int(d.get("net", 0))
-	return Loc.t("log_cuartos") % [int(d.get("n", 0)), int(d.get("won", 0)), ("+" if net > 0 else "") + eur(net), rival()]
+	return [int(d.get("n", 0)), int(d.get("won", 0)), ("+" if net > 0 else "") + eur(net), rival()]
+
+func record_line() -> String:
+	return Loc.t("log_cuartos") % record_data()
 
 ## its row in the Agenda: where he is, and the arrow to him if there is a match on
 func from_agenda() -> void:

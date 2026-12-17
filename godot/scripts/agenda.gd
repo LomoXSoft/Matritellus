@@ -1,14 +1,11 @@
 extends "res://scripts/indice.gd"
 ## Paca's address book. The menu owns the actions, inventory and save state.
 const Copy = preload("res://scripts/diario_textos.gd")
-const WINE := Color("842438")
-const GOLD := Color("ffdb88")
-const PAPER := Color("fff7de")
+const WINE := Color("883044")
 const FACES := ["paca","josefa","loli","eusebio","anselmo","ramirez","maruja","venancio","dolores","genaro","kevin","alberto","chiki","vip","henry","luis","alcalde","katakumba","alcaldesa","nino_negro","diurno","nocturno","feliciano","tomasa","edmundo","javi","marciano","maxi","manuela","koke","fatima","pili","ezequiel","frank","foski","pochi","angelus","xandro","ecoletas","cuartos","solteron","divorciado","vasile","rufiano","lucia","estanquera","edut","juani"]
 const SHOTS := {"plaza":"plaza","estacion":"estacion","cementerio":"camposanto","recress":"recress"}
 const LETTERS := ["paca","eusebio","josefa","alberto","loli","maruja","henry","luis","vip"]
 const BAR := Rect2(673,621,506,57)
-var desk: Texture2D = load("res://assets/agenda/fondo.png")
 var pieces: Texture2D = load("res://assets/agenda/piezas.png")
 var skyline: Texture2D = load("res://assets/plano/dibujos.png")
 var scene: Texture2D
@@ -26,6 +23,11 @@ func _ready() -> void:
 	track_rect = Rect2(588,208,14,456)
 	row_height = 76
 	super()
+
+func _layout() -> void:
+	super()
+	if is_inside_tree() and not is_queued_for_deletion():
+		foot.visible = tab==3 or not Touch.on
 
 func display(page: Dictionary) -> void:
 	tab = page.tab
@@ -169,21 +171,14 @@ func _face(c: Control, r: Dictionary, box: Rect2) -> void:
 func _row(i: int) -> void:
 	var r: Dictionary = rows[i]
 	var y := 208+76*i
-	var tint := WINE if i == cursor else INK
-	if i == cursor:
-		strip.draw_rect(Rect2(105,y,473,76),Color("eac37f77"))
-		strip.draw_rect(Rect2(105,y,5,76),WINE)
-		_text("›",Rect2(548,y,28,75),29,WINE,heavy,false,false,strip)
-	strip.draw_line(Vector2(105,y+75),Vector2(578,y+75),Color("84704b66"))
-	var frame := Rect2(117,y+10,49,56)
-	strip.draw_rect(Rect2(119,y+13,49,56),Color("62412144"))
-	strip.draw_rect(frame,Color("fffdf2"))
+	strip.draw_line(Vector2(105,y+75),Vector2(578,y+75),Color("dbcdb687"))
+	var frame := Rect2(111,y+9,48,58)
 	if tab in [0,2]:
-		_face(strip,r,frame.grow(-3))
+		_face(strip,r,frame)
 	elif r.get("logo") != null:
-		strip.draw_texture_rect(r.logo,frame.grow(-3),false)
+		strip.draw_texture_rect(r.logo,frame,false)
 	else:
-		_text("%03d" % r.number if r.has("number") else "%02d" % (i+1),frame,20,WINE,serif,false,false,strip)
+		_text("%03d" % r.number if r.has("number") else "%02d" % (i+1),frame,18,menu.MUTED,sans,false,false,strip)
 	var value: String = r.get("amount","")
 	if r.has("call_back"):
 		value = "☎ "+Loc.t("ag_called")
@@ -193,28 +188,71 @@ func _row(i: int) -> void:
 		value = "◆"
 	elif r.get("n",0) > 1:
 		value = "×%d" % r.n
-	var space := 0 if value == "" else (126 if tab == 7 else 90)
+	var space := 0 if value == "" else (132 if tab == 7 else 100)
 	var title: String = r.get("headline",r.text)
-	var long_title := title.length() > 25 or tab == 6
-	_text(title,Rect2(181,y+5,364-space,65),20 if long_title else 25,tint,heavy if long_title else pen,true,true,strip)
-	_text(value,Rect2(550-space,y+5,space,65),17,WINE,heavy,false,true,strip)
+	var long_title := title.length()>25 or tab==6
+	var font: Font = sans if long_title else pen
+	if Loc.lang=="ja" and Loc.cjk!=null:
+		font = Loc.cjk
+	var px := 20 if long_title else 27
+	var label := Rect2(178,y+4,388-space,66)
+	var w := font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	if i==cursor:
+		var under := Vector2(label.position.x+minf(label.size.x,w)/2,y+(68 if w>label.size.x else 56))
+		var brush: PackedVector2Array = menu.brush_stroke(minf(label.size.x,w)+10,0,0.55)
+		strip.draw_colored_polygon(Transform2D(menu.LEAN,under)*brush,menu.ALMAGRE)
+	_text(title,label,px,BLUE if i==cursor else TEXT,font,true,true,strip)
+	_text(value,Rect2(574-space,y+5,space,65),17,WINE,sans,false,true,strip)
+
+func _sprig(at: Vector2, mirror: float) -> void:
+	draw_set_transform(at,0,Vector2(mirror,1))
+	var green := Color("63794c")
+	draw_polyline(PackedVector2Array([Vector2(24,18),Vector2(3,10),Vector2(-5,0),Vector2(-9,-12)]),green,2,true)
+	draw_line(Vector2(7,11),Vector2(18,-4),green,2,true)
+	for pos in [Vector2(-7,9),Vector2(-16,-1),Vector2(5,-3),Vector2(19,5)]:
+		draw_colored_polygon(PackedVector2Array([pos+Vector2(-7,3),pos+Vector2(-3,-3),pos+Vector2(6,-3),pos+Vector2(3,2)]),green)
+	for k in 5:
+		draw_circle(Vector2(-9,-12)+Vector2.UP.rotated(k*TAU/5)*7,5.5,RED,true,-1,true)
+	draw_circle(Vector2(-9,-12),4,Color("edb943"),true,-1,true)
+	draw_circle(Vector2(18,-5),5,Color("c85a42"),true,-1,true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _book() -> void:
+	_draw_book_base()
+	_rounded(Rect2(51,50,1189,680),Color("54233233"),20)
+	_rounded(Rect2(48,44,1189,680),WINE,20)
+	for x in [57,1228]:
+		draw_dashed_line(Vector2(x,62),Vector2(x,706),Color("dba89b"),2,6)
+	for y in [53,715]:
+		draw_dashed_line(Vector2(65,y),Vector2(1220,y),Color("dba89b"),2,6)
+	for k in sections.size():
+		var sel := k==tab
+		var box := Rect2(1195+(16 if sel else 0),104+k*72,199,64)
+		_rounded(Rect2(box.position+Vector2(0,2),box.size),Color("65403126"),8)
+		_rounded(box,BLUE if sel else Color("f1e4c9"),8)
+		_text(labels[k],box.grow_individual(-33,0,-8,0),24,PAPER if sel else TEXT,pen)
+	draw_rect(Rect2(72,693,1142,14),Color("d4bd9b"))
+	draw_rect(Rect2(72,704,1142,4),Color("fbefd5"))
+	_rounded(Rect2(71,63,552,637),PAPER,10)
+	_rounded(Rect2(623,63,591,637),PAPER,10)
+	draw_dashed_line(Vector2(623,74),Vector2(623,696),Color("c1a17f"),1.8,5)
+	draw_colored_polygon(PackedVector2Array([Vector2(123,696),Vector2(153,696),Vector2(153,749),Vector2(138,736),Vector2(123,749)]),menu.ALMAGRE)
+	for k in [-1,1]:
+		draw_line(Vector2(1364,53-11*k),Vector2(1386,53+11*k),WINE,3,true)
+	_sprig(Vector2(139,111),1)
+	_sprig(Vector2(542,111),-1)
+	_text(Loc.t("ag_title"),Rect2(166,82,349,55),37,WINE,pen)
+	draw_line(Vector2(106,141),Vector2(578,141),Color("cca595"))
+	_text(Loc.t(sections[tab]),Rect2(106,150,210,56),18,LABEL,sans,true)
+	_text(summary,Rect2(319,151,257,54),18,menu.MUTED,sans)
+	_ribbon()
+	if scroll_y+1 < maximum:
+		draw_polyline(PackedVector2Array([Vector2(330,676),Vector2(342,687),Vector2(354,676)]),BLUE,4,true)
 
 func _draw() -> void:
 	if rows.is_empty():
 		return
-	_desk.paint(self,position/scale)
-	draw_texture_rect(desk,Rect2(Vector2.ZERO,SIZE),false)
-	_text(Loc.t("ag_title"),Rect2(163,84,358,56),38,WINE,pen)
-	for k in range(sections.size()):
-		var sel := k == tab
-		var y := 104+k*72
-		draw_texture_rect_region(pieces,Rect2(1214,y,198 if sel else 174,70),Rect2(1226 if sel else 1048,8+k*72,177,70))
-		_text(labels[k],Rect2(1263 if sel else 1229,y+3,141,56),20,GOLD if sel else CREAM,heavy)
-	_text(Loc.t(sections[tab]),Rect2(106,150,210,56),20,WINE,heavy,true)
-	_text(summary,Rect2(324,151,251,54),18,BROWN,serif)
-	_ribbon()
-	if scroll_y+1 < maximum:
-		draw_polyline(PackedVector2Array([Vector2(330,676),Vector2(342,687),Vector2(354,676)]),WINE,4,true)
+	_book()
 	var r: Dictionary = rows[cursor]
 	var heading: String = Loc.t("ag_paper") if tab == 6 else Loc.t(sections[tab])
 	var badge := "N.º %02d" % r.get("number",cursor+1)
@@ -222,15 +260,14 @@ func _draw() -> void:
 		badge = Loc.t("log_radio_on")
 	if r.has("issue"):
 		badge = Loc.t("day_tag") % int(r.issue.get("day",0))
-	_text(heading.to_upper(),Rect2(670,92,341,42),18,WINE,heavy,true)
-	draw_rect(Rect2(1024,94,153,34),Color("f2dda7"))
-	_text(badge,Rect2(1029,94,143,34),18,WINE,heavy)
-	draw_line(Vector2(670,134),Vector2(1179,134),Color("b79873"))
+	_text(heading,Rect2(670,92,341,42),17,LABEL,sans,true)
+	_text(badge,Rect2(1029,94,143,34),18,menu.MUTED,sans)
+	draw_line(Vector2(670,141),Vector2(1179,141),RULE)
 	if r.has("empty"):
 		_note(Loc.t("ag_empty"),help if tab == 6 else Loc.t("ag_empty"),326)
 		return
 	if tab != 6:
-		_text(r.text,Rect2(671,140,504,65),39,INK,pen,true,true)
+		_text(r.text,Rect2(671,140,504,65),39,BLUE,pen,true,true)
 	match tab:
 		0: _folk(r)
 		1: _place(r)
@@ -244,20 +281,29 @@ func _draw() -> void:
 			_note(Loc.t("ag_notes"),Loc.t("ag_tally"),458)
 
 func _note(title: String, body: String, y: int, h := 138) -> void:
-	draw_set_transform(Vector2(673,y),deg_to_rad(1))
-	draw_texture_rect_region(pieces,Rect2(-6,-18,516,h+25),Rect2(470,684,516,154))
-	_text(title.to_upper(),Rect2(30,8,444,28),16,WINE,heavy,true)
-	_text(body,Rect2(30,35,453,h-44),23,INK,pen,true,true)
-	draw_set_transform(Vector2.ZERO)
+	_text(title,Rect2(673,y+1,506,30),17,LABEL,sans,true)
+	# Rule the paper according to the final size of the handwriting.
+	var f: Font = Loc.cjk if Loc.lang=="ja" and Loc.cjk!=null else pen
+	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var px := 23
+	var end_y := mini(y+h,564) if choosing else y+h
+	while px>12 and f.get_multiline_string_size(body,HORIZONTAL_ALIGNMENT_LEFT,506,px,-1,flags).y > end_y-y-34:
+		px -= 1
+	var baseline := y+34+f.get_ascent(px)
+	var rule := baseline+5
+	while rule<end_y+2:
+		draw_line(Vector2(673,rule),Vector2(1179,rule),Color("6480aa40"))
+		rule += f.get_height(px)
+	draw_multiline_string(f,Vector2(673,baseline),body,HORIZONTAL_ALIGNMENT_LEFT,506,px,-1,NOTE,flags)
 
 func _button(title: String, box: Rect2, tint: Color, focus := false) -> void:
-	draw_rect(Rect2(box.position+Vector2(0,4),box.size),tint.darkened(.4))
-	draw_rect(box,tint)
-	draw_rect(box.grow(-5),GOLD if focus else Color("ffebb69e"),false,3 if focus else 1)
-	_text(title,box.grow(-10),21,CREAM,heavy)
+	draw_line(box.position,Vector2(box.end.x,box.position.y),RULE)
+	_text(title,box.grow(-5),24,BLUE if tint==INK else tint,pen)
+	if focus:
+		draw_colored_polygon(Transform2D(menu.LEAN,box.get_center()+Vector2(0,20))*menu.brush_stroke(box.size.x-20,0,0.5),menu.ALMAGRE)
 
 func _big(value: String) -> void:
-	for y in [246,250,404,408]:
+	for y in [248,406]:
 		draw_line(Vector2(679,y),Vector2(1171,y),Color("bb8753"),1)
 	_text(value,Rect2(681,262,486,126),60,INK,pen,false,true)
 
@@ -267,21 +313,24 @@ func _folk(r: Dictionary) -> void:
 		_big("☎")
 		_note(Loc.t("ag_called"),r.text,449)
 	else:
-		draw_set_transform(Vector2(671,220),deg_to_rad(-4))
-		draw_texture_rect_region(pieces,Rect2(-7,-16,220,251),Rect2(1179,678,220,251))
+		draw_set_transform(Vector2(671,220),deg_to_rad(-2))
+		draw_rect(Rect2(2,4,184,222),Color("b3956633"))
+		draw_rect(Rect2(0,0,184,222).grow(1.5),RULE)
+		draw_rect(Rect2(0,0,184,222),Color("fffef6"))
+		draw_rect(Rect2(58,-7,68,17),Color("dfc795ac"))
 		_face(self,r,Rect2(9,9,166,204))
 		draw_set_transform(Vector2.ZERO)
-		_text(Loc.t("ag_area").to_upper(),Rect2(895,212,274,28),16,WINE,heavy,true)
+		_text(Loc.t("ag_area"),Rect2(895,212,274,28),17,LABEL,sans,true)
 		var where: String = r.get("area","")
 		if r.locked:
-			_text(r.lines[0],Rect2(895,245,275,133),26,INK,pen,true,true)
+			_text(r.lines[0],Rect2(895,245,275,133),26,TEXT,pen,true,true)
 			_note(Loc.t("ag_note"),Loc.t("ag_unknown"),459)
 		else:
-			_text(where if where != "" else Loc.t("com_no_hint"),Rect2(895,240,278,55),23,INK,pen,true,true)
+			_text(where if where != "" else Loc.t("com_no_hint"),Rect2(895,240,278,55),23,TEXT,pen,true,true)
 			if not r.kin.is_empty():
-				_text(Loc.t("ag_kin").to_upper(),Rect2(895,295,280,25),16,WINE,heavy,true)
-				_text(" · ".join(r.kin),Rect2(895,319,277,68),21,INK,pen,true,true)
-			_text(Loc.t("ag_trust").to_upper(),Rect2(895,386,275,24),16,WINE,heavy,true)
+				_text(Loc.t("ag_kin"),Rect2(895,295,280,25),17,LABEL,sans,true)
+				_text(" · ".join(r.kin),Rect2(895,319,277,68),21,TEXT,pen,true,true)
+			_text(Loc.t("ag_trust"),Rect2(895,386,275,24),17,LABEL,sans,true)
 			for k in range(5):
 				var color := Color("ceb785")
 				if r.gold:
@@ -289,8 +338,8 @@ func _folk(r: Dictionary) -> void:
 				elif roundi(r.trust*5) > k:
 					color = Color("bb3643")
 				_text("♥",Rect2(895+k*28,410,28,32),25,color,serif)
-			_text(r.value_text+"/100",Rect2(1045,409,125,34),20,WINE,heavy,true)
-			_text("ⓘ",Rect2(1141,386,30,30),20,WINE,serif)
+			_text(r.value_text+"/100",Rect2(1045,409,125,34),19,WINE,sans,true)
+			_text("ⓘ",Rect2(1141,386,30,30),20,WINE,sans)
 			if show_trust:
 				_note(Loc.t("ag_trust"),help,454,145)
 			else:
@@ -307,7 +356,7 @@ func _folk(r: Dictionary) -> void:
 
 func _place(r: Dictionary) -> void:
 	draw_set_transform(Vector2(689,241),deg_to_rad(-2))
-	draw_rect(Rect2(4,5,461,223),Color("52351544"))
+	draw_rect(Rect2(2,3,461,223),Color("52351524"))
 	draw_rect(Rect2(0,0,461,223),Color("fffefa"))
 	var box := Rect2(9,9,443,205)
 	if r.locked:
@@ -339,7 +388,16 @@ func _collection() -> void:
 	_note(Loc.t("log_gacha"),help,520,147)
 
 func _radio(r: Dictionary) -> void:
-	draw_texture_rect_region(pieces,Rect2(695,219,457,243),Rect2(0,674,457,243))
+	_rounded(Rect2(707,224,435,225),Color("925840"),12)
+	draw_rect(Rect2(725,240,399,66),Color("332321"))
+	for i in 41:
+		var at := 740+i*9.2
+		draw_line(Vector2(at,302),Vector2(at,286 if i%4==0 else 295),Color("dfa96b"),1.5)
+	for i in 6:
+		_text(str(88+i*4),Rect2(728+i*69,245,46,31),18,PAPER,sans)
+	draw_rect(Rect2(725,319,399,112),Color("c78d59"))
+	for at in [796,1052]:
+		draw_circle(Vector2(at,375),34,Color("55382a"),true,-1,true)
 	var x := 746+350.0*(cursor+0.5)/rows.size()
 	draw_line(Vector2(x,248),Vector2(x,304),Color("ef633d"),3)
 	if r.logo:
@@ -355,7 +413,7 @@ func _radio(r: Dictionary) -> void:
 func _event(r: Dictionary) -> void:
 	var lines: Array = r.lines
 	draw_set_transform(Vector2(724,254),deg_to_rad(-3))
-	draw_rect(Rect2(4,7,396,201),Color("4a31184d"))
+	draw_rect(Rect2(0,0,396,201).grow(1),RULE)
 	draw_rect(Rect2(0,0,396,201),Color("fffdf0"))
 	draw_rect(Rect2(0,0,396,56),WINE)
 	_text(lines[0] if not lines.is_empty() else day,Rect2(10,0,376,56),22,CREAM,heavy)
@@ -369,7 +427,7 @@ func _tale(r: Dictionary) -> void:
 
 func _news(r: Dictionary) -> void:
 	draw_set_transform(Vector2(675,162),deg_to_rad(-1))
-	draw_rect(Rect2(4,5,491,421),Color("56351d55"))
+	draw_rect(Rect2(0,0,491,421).grow(1.5),RULE)
 	draw_rect(Rect2(0,0,491,421),Color("fffae9"))
 	draw_texture_rect_region(pieces,Rect2(61,1,365,79),Rect2(490,850,455,80))
 	for y in [84,88,119,123]:

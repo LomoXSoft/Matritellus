@@ -236,6 +236,8 @@ func tick(dt: float, pp: Vector2) -> void:
 			n.home = _route(_route_i)
 		return
 	# done: from one shop's door to the next, a while at each
+	if G.rondas != null and G.rondas.at_centre(n):
+		return
 	_wander_t -= EVERY
 	if _wander_t <= 0.0:
 		_wander_t = WANDER_STAY

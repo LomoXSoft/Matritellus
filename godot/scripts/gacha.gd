@@ -213,11 +213,11 @@ func play(m) -> void:
 	if busy() or m == null:
 		return
 	if m.has_meta("rota") and bool(m.get_meta("rota")):      # (the abandoned bus station's: autobuses.gd)
-		G.hud.toast(Loc.t("t_gacha_rota"), 3.0)
+		G.hud.toast_warning(Loc.t("t_gacha_rota"), 3.0)
 		Sfx.beep(150.0, 0.2, 2, -14.0)
 		return
 	if G.money < PRICE:
-		G.hud.toast(Loc.t("t_gacha_broke"), 3.0)
+		G.hud.toast_warning(Loc.t("t_gacha_broke"), 3.0)
 		Sfx.beep(196.0, 0.14, 1, -16.0)
 		return
 	G.money -= PRICE

@@ -69,23 +69,31 @@ var force_from = null                          # (tests only: the truck sets out
 
 func _send_truck(job: Dictionary, pp: Vector2) -> void:
 	var cp: Vector2 = job["car"].p
+	var old = job["truck"]
 	for k in range(8):
-		var spot = MapData.random_node_near(cp, 70.0, 170.0) if force_from == null else MapData.nodes[MapData.nearest_node(force_from)]
+		var forced := force_from != null and old == null
+		var spot = MapData.nodes[MapData.nearest_node(force_from)] if forced else MapData.random_node_near(cp, 70.0, 170.0)
 		if spot == null:
 			return
 		var at: Vector2 = spot
-		if at.distance_to(pp) < 60.0 or game.sees(at):
+		if at.distance_to(pp) < 60.0 or game.others_d2(at) < 60.0 * 60.0 or game.sees(at):
 			continue                             # not where you would watch it pop out of thin air
+		if old != null and at.distance_to(old["car"].p) < 30.0:
+			continue                             # try another approach to the breakdown
 		var nodes := _route_to_car(at, cp)
 		if nodes.size() < 2:
 			continue
-		if force_from == null and not _room_at(MapData.nodes[nodes[0]]):
+		if not forced and not _room_at(MapData.nodes[nodes[0]]):
 			continue                                 # a car parked on that corner: it would come out on top of it, and stay there
 		var e: Dictionary = game.traffic.add("grua", 0, nodes[0], nodes[1])
 		e["route"] = nodes.slice(2)
 		e["job"] = true
 		job["truck"] = e
-		job["t"] = 0.0
+		if old != null:                          # keep the call and its age, only retire the stuck truck once another is on its way
+			game.traffic.list.erase(old)
+			old["car"].queue_free()
+		else:
+			job["t"] = 0.0
 		job["route_t"] = 6.0
 		job["close_t"] = 0.0
 		return
@@ -279,6 +287,12 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 				job["route_t"] -= dt
 				if job["route_t"] <= 0.0:
 					job["route_t"] = 6.0
+					# Traffic retires ordinary cars after four failed reversals at this distance.
+					# An assigned truck stays in traffic, so dispatch relief only out of everyone's sight.
+					if e["tries"] >= 4 and tc.p.distance_to(cp) > 14.0 and tc.p.distance_to(pp) > 60.0 and game.others_d2(tc.p) > 60.0 * 60.0 and not game.sees(tc.p):
+						_send_truck(job, pp)
+						if job["truck"] != e:
+							continue
 					e["route"] = _route_to_car(MapData.nodes[e["b"]], cp).slice(1)
 				var rel: Vector2 = cp - tc.p
 				var dist := rel.length()

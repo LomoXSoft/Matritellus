@@ -19,7 +19,8 @@ extends RefCounted
 ##   - Until the inside is built, she is not anywhere.
 ## Her look goes with the shop: the turquoise of its tiles and the cream of its awnings, her hair chestnut ("castaña").
 
-const PRICE := 20
+const Catalog = preload("res://scripts/catalogo_moda.gd")
+const PRICE := 15  # starting price
 const SHOE := 17                # the creator's options for the shoes and their colour (Creator.OPTIONS "shoe_type", "shoes")
 const SHOE_COLOUR := 18
 const LOOK := {
@@ -125,5 +126,5 @@ func _offer(who) -> void:
 ## onto the bench
 func try_on() -> void:
 	var f: Array = fitting()
-	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, PRICE, n, {"opt": SHOE, "col": SHOE_COLOUR, "title": "arm_shop_title_zapatos",
-		"poor": "manuela_poor", "bought": "manuela_bought", "bye": "manuela_bye", "have": "arm_have_zapatos", "have_btn": "arm_have_btn_zapatos"})
+	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, PRICE, n, Catalog.shop("pisacastana", SHOE, G.day_n).merged({"opt": SHOE, "col": SHOE_COLOUR, "title": "arm_shop_title_zapatos",
+		"poor": "manuela_poor", "bought": "manuela_bought", "bye": "manuela_bye", "have": "arm_have_zapatos", "have_btn": "arm_have_btn_zapatos"}))

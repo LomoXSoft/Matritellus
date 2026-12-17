@@ -392,7 +392,7 @@ func _hold_tick(dt: float) -> void:
 		_ring.set("red", true)
 		_ring.set("sub", String(Loc.t("inaug_falta")) % (c - G.pc))
 		Sfx.beep(220.0, 0.2, 1, -12.0)
-		G.hud.toast(Loc.t("t_puente_short") % [c, G.pc], 4.0)
+		G.hud.toast_warning(Loc.t("t_puente_short") % [c, G.pc], 4.0)
 		return
 	if k >= 1.0:
 		_ring.visible = false

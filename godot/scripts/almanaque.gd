@@ -2,17 +2,15 @@ extends Control
 ## The Eusebio calendar shares the sleep fade's clock. It owns no game state.
 const MenuScript = preload("res://scripts/menu.gd")
 const DURATION := 3.5
-const PAGE := Vector2(131,284)
-const TILT := -1.7 * PI / 180.0
-const BLUE := Color("233f5c")
-const RED := Color("ab3925")
-const INK := Color("533220")
+const PAGE := Vector2(132,281)
+const TILT := -PI / 180.0
+const BLUE := MenuScript.ANIL
+const RED := MenuScript.ALMAGRE
+const INK := MenuScript.INK
 
 var kitchen: Texture2D = load("res://assets/almanaque/cocina.png")
-var _desk := preload("res://scripts/fondo_panoramico.gd").new()
 var parts: Texture2D = load("res://assets/almanaque/piezas.png")
-var serif := SystemFont.new()
-var heavy := FontVariation.new()
+var digits_font: Font = ThemeDB.fallback_font
 var pen := MenuScript.paint_font()
 var before: int
 var after: int
@@ -24,10 +22,6 @@ func _init() -> void:
 	name = "Almanaque"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	serif.font_names = PackedStringArray(["Georgia","Noto Serif","Liberation Serif","DejaVu Serif","serif"])
-	serif.fallbacks = [ThemeDB.fallback_font]
-	heavy.base_font = serif
-	heavy.variation_embolden = 0.78
 
 func play(day: int, hour: String, advance: bool) -> void:
 	before = day
@@ -47,70 +41,72 @@ func _piece(src: Rect2, at: Vector2, tint := Color.WHITE) -> void:
 	draw_texture_rect_region(parts,Rect2(at,src.size),src,tint)
 
 func _window(light: float) -> void:
-	var sky := Vector2(829,-1)
-	_piece(Rect2(0,0,640,420),sky,Color(1,1,1,1.0-light))
-	var rise := smoothstep(0.57,2.93,t)
-	_piece(Rect2(650,0,440,440),sky+Vector2(102,201-184*rise),Color(1,1,1,light))
-	_piece(Rect2(0,946,640,140),sky+Vector2(t*7,100),Color(1,1,1,0.1+0.75*light))
-	_piece(Rect2(1100,0,160,80),sky+Vector2(65+t*44,50+10*sin(t)),Color(1,1,1,light))
+	# Transform all sky layers and the sail pivot from the SVG viewBox together.
+	var window := frame * Transform2D(0.0,Vector2(644.0/640,676.0/650),0,Vector2(796,-15))
+	draw_set_transform_matrix(window)
+	_piece(Rect2(0,0,640,420),Vector2.ZERO,Color(1,1,1,1.0-light))
+	var rise := smoothstep(0.69,3.32,t)
+	_piece(Rect2(650,0,440,440),Vector2(102,201-184*rise),Color(1,1,1,light))
+	var drift := t*8.0
+	_piece(Rect2(0,946,640-drift,140),Vector2(drift,100),Color(1,1,1,0.1+0.75*light))
+	_piece(Rect2(1100,0,160,80),Vector2(65+t*44,50+10*sin(t)),Color(1,1,1,light))
 	var tint := Color("686284").lerp(Color.WHITE,light)
-	_piece(Rect2(0,424,640,510),sky+Vector2(0,140),tint)
-	draw_set_transform_matrix(frame * Transform2D(deg_to_rad(t*18-36),sky+Vector2(120,277)))
+	_piece(Rect2(0,424,640,510),Vector2(0,140),tint)
+	draw_set_transform_matrix(window * Transform2D(deg_to_rad(t*18-36),Vector2(120,277)))
 	_piece(Rect2(1060,429,212,212),Vector2(-106,-106),tint)
 	draw_set_transform_matrix(frame)
-	var ray := 136.0*(1.0-light)
-	var top := Color(1.0,0.91,0.64,light*0.055)
-	var bottom := Color(1.0,0.91,0.64,light*0.26)
-	draw_polygon(PackedVector2Array([Vector2(0,388+ray),Vector2(902,0),Vector2(1440,0),
-		Vector2(1440,366+ray),Vector2(341,810),Vector2(0,810)]),
-		PackedColorArray([top,top,top,bottom,bottom,bottom]))
 	_piece(Rect2(650,445,380,390),Vector2(1060,310))
 
-func _line(font: Font, value: String, y: float, px: int, color: Color) -> void:
+func _line(font: Font, value: String, y: float, px: int, color: Color, curl := 0.0) -> void:
 	var width := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	if width > 488:
 		px = floori(px*488.0/width)
 	var base := y + (font.get_ascent(px)-font.get_descent(px))*0.5
-	draw_string(font,Vector2(14,base),value,HORIZONTAL_ALIGNMENT_CENTER,500,px,color)
+	if curl > 0.0:
+		# Keep the outgoing proverb inside the diagonal edge of the paper.
+		var x := 264.0 - font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x*0.5
+		draw_string(font,Vector2(x,base),value,HORIZONTAL_ALIGNMENT_LEFT,528+371-curl-base-x,px,color)
+	else:
+		draw_string(font,Vector2(14,base),value,HORIZONTAL_ALIGNMENT_CENTER,500,px,color)
 
 func _clock(hour: String, alpha: float) -> void:
-	var ink := Color(BLUE,alpha)
+	var ink := Color(RED,alpha)
 	var digits := hour.split(":")
 	var minutes := float(digits[1])
-	var dial := Vector2(131,181)
-	draw_arc(dial,32,0,TAU,64,ink,3.8,true)
+	var dial := Vector2(142,187)
+	draw_arc(dial,27,0,TAU,64,ink,3.0,true)
 	for i in 12:
-		draw_circle(dial+Vector2.from_angle(i*PI/6)*26,1.9,ink,true,-1,true)
-	draw_line(dial,dial+Vector2.UP.rotated((float(digits[0])+minutes/60)*PI/6)*16,ink,5,true)
-	draw_line(dial,dial+Vector2.UP.rotated(minutes*TAU/60)*22,ink,3,true)
-	draw_circle(dial,4,Color(RED,alpha),true,-1,true)
-	draw_string(heavy,Vector2(179,205),hour,HORIZONTAL_ALIGNMENT_CENTER,246,74,ink)
+		draw_circle(dial+Vector2.from_angle(i*PI/6)*22,1.6,ink,true,-1,true)
+	draw_line(dial,dial+Vector2.UP.rotated((float(digits[0])+minutes/60)*PI/6)*14,ink,4,true)
+	draw_line(dial,dial+Vector2.UP.rotated(minutes*TAU/60)*19,ink,3,true)
+	draw_circle(dial,3,ink,true,-1,true)
+	var base := dial.y + (digits_font.get_ascent(64)-digits_font.get_descent(64))*0.5
+	draw_string(digits_font,Vector2(185,base),hour,HORIZONTAL_ALIGNMENT_CENTER,226,64,Color(INK,alpha))
 
-func _page(day: int, hour: String) -> void:
-	var font: Font = Loc.cjk if Loc.lang == "ja" and Loc.cjk != null else heavy
-	_line(font,Loc.t("wd_%d" % day).to_upper(),87,77,RED)
+func _page(day: int, hour: String, curl := 0.0) -> void:
+	var font: Font = Loc.cjk if Loc.lang == "ja" and Loc.cjk != null else pen
+	var title: String = Loc.t("wd_%d" % day)
+	_line(font,title,84,68,BLUE)
+	var width := minf(490,font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,68).x+16)
+	draw_colored_polygon(Transform2D(MenuScript.LEAN,Vector2(264,129))*MenuScript.brush_stroke(width,0,0.7),RED)
 	if before == after:
 		var change := smoothstep(1.12,1.82,t)
 		_clock(bedtime,1.0-change)
 		_clock(hour,change)
 	else:
 		_clock(hour,1.0)
-	for y in [244,247]:
-		draw_line(Vector2(24,y),Vector2(241,y),Color("b3713d"),1.1,true)
-		draw_line(Vector2(287,y),Vector2(504,y),Color("b3713d"),1.1,true)
-	_line(ThemeDB.fallback_font,"✦",245,22,RED)
+	draw_line(Vector2(31,241),Vector2(minf(497,658-curl),241),Color("d7cdb6"),1.5,true)
 	var saying: String = Loc.raw("almanaque")[day]
-	var hand: Font = font if Loc.lang == "ja" else pen
-	if hand.get_string_size(saying,HORIZONTAL_ALIGNMENT_LEFT,-1,32).x > 545:
+	if font.get_string_size(saying,HORIZONTAL_ALIGNMENT_LEFT,-1,31).x > 465:
 		var middle := saying.length()/2
 		var l := saying.rfind(" ",middle)
 		var r := saying.find(" ",middle)
 		var split := l if r < 0 or middle-l <= r-middle else r
 		if split > 0:
-			_line(hand,saying.left(split),280,31,INK)
-			_line(hand,saying.substr(split+1),319,31,INK)
+			_line(font,saying.left(split),278,31,INK,curl)
+			_line(font,saying.substr(split+1),317,31,INK,curl)
 			return
-	_line(hand,saying,297,33,INK)
+	_line(font,saying,282,31,INK,curl)
 
 func _tear() -> void:
 	var lift := smoothstep(0.52,1.05,t)
@@ -119,15 +115,42 @@ func _tear() -> void:
 	var offset := Vector2(-138*fall,674*fall*fall)
 	var turn := TILT+deg_to_rad(-2*lift+26*fall)
 	draw_set_transform_matrix(frame*Transform2D(turn,Vector2(1,1.0-0.09*fold),0,PAGE+offset))
-	draw_rect(Rect2(-4,33,528,342),Color(0.29,0.14,0.04,0.26*lift))
-	_piece(Rect2(650,878,528,342),Vector2(0,29))
-	_page(before,bedtime)
-	if fold > 0.01:
-		var tip := Vector2(528,371)
-		var w := fold*138
-		var triangle := PackedVector2Array([tip-Vector2(w,0),tip-Vector2(0,w),tip-Vector2(w,w)])
-		draw_polygon(triangle,PackedColorArray([Color("faf1cb"),Color("dec193"),Color("fffbe6")]))
-		draw_colored_polygon(PackedVector2Array([tip-Vector2(w,0),tip-Vector2(0,w),tip]),Color("b58c55"))
+	var tip := Vector2(528,371)
+	var w := fold*182.0
+	var left := tip-Vector2(w,0)
+	var right := tip-Vector2(0,w)
+	var paper := PackedVector2Array([Vector2(0,29),Vector2(528,29),right,left,Vector2(0,371)])
+	draw_colored_polygon(Transform2D(0,Vector2(-3,4))*paper,Color(0.29,0.14,0.04,0.18*lift))
+	draw_colored_polygon(paper,Color("fffcef"))
+	_page(before,bedtime,w)
+	if w > 1:
+		draw_polygon(PackedVector2Array([left,right,tip-Vector2(w,w)]),
+			PackedColorArray([Color("f3e7cf"),Color("f3e7cf"),Color("d8c6a5")]))
+
+func _kitchen(margin: Vector2) -> void:
+	# Continue the painted wall and tile border on wider displays.
+	draw_rect(Rect2(-margin,Vector2(1440,810)+margin*2),MenuScript.LIME)
+	draw_rect(Rect2(-margin.x,744,1440+2*margin.x,66+margin.y),BLUE)
+	if margin.x > 0:
+		# The tile pattern repeats every 116 * 0.57 pixels. Continue its phase at the jamb.
+		var tile_width := 66.12
+		var shade := Rect2(9*tile_width,678,tile_width,66)
+		for i in ceili(margin.x/tile_width):
+			draw_texture_rect_region(kitchen,Rect2(-tile_width*(i+1),678,tile_width,66),shade)
+		var x := 1440.0
+		while x < 1440+margin.x:
+			var start := fmod(x,tile_width) if x == 1440 else 0.0
+			var w := tile_width-start
+			draw_texture_rect_region(kitchen,Rect2(x,678,w,66),Rect2(shade.position.x+start,678,w,66))
+			x += w
+		# Extend the same diagonal shaft of sunlight onto the extra wall.
+		var extra := minf(556,margin.x)
+		draw_colored_polygon(PackedVector2Array([Vector2(0,434),Vector2(0,744),
+			Vector2(-extra,744),Vector2(-extra,434+extra*0.554)]),Color("ffe5a94b"))
+		draw_rect(Rect2(1440,0,15,661),Color("995939"))
+		draw_rect(Rect2(1440,661,45,63),Color("995939"))
+		draw_rect(Rect2(1440,661,45,20),Color("d49b66"))
+	draw_texture(kitchen,Vector2.ZERO)
 
 func _draw() -> void:
 	var s := minf(size.y/810.0,size.x/1440.0)
@@ -136,9 +159,8 @@ func _draw() -> void:
 	var edge := (size-Vector2(1440,810)*s)*0.5
 	frame = Transform2D(0.0,Vector2.ONE*s,0,edge)
 	draw_set_transform_matrix(frame)
-	_desk.paint(self,edge/s)
-	draw_texture(kitchen,Vector2.ZERO)
-	var light := smoothstep(0.45,2.66,t)
+	_kitchen(edge/s)
+	var light := smoothstep(0.45,2.77,t)
 	_window(light)
 	draw_set_transform_matrix(frame * Transform2D(TILT,PAGE))
 	_page(after,"08:00")

@@ -10,6 +10,9 @@ var _last_frame := -1
 var _camera: Camera3D
 var aborted := false
 var _single := OS.get_cmdline_user_args().has("--pulso-unico")
+# Let Mobile prepare material pipelines in small groups as the town grows.
+# Keep the original rapid and single-pulse options for comparison.
+var _interval_ms := 6500 if OS.get_cmdline_user_args().has("--pulso-programado") else 550
 
 func start(game: Node3D) -> void:
 	view = SubViewport.new()
@@ -40,7 +43,7 @@ func request() -> void:
 		aborted = true
 		return
 	view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_next_ms = Time.get_ticks_msec() + 550
+	_next_ms = Time.get_ticks_msec() + _interval_ms
 	_last_frame = Engine.get_process_frames()
 	pulses += 1
 

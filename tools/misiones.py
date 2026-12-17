@@ -176,7 +176,7 @@ def main() -> int:
 
 def draw(ms: list) -> None:
     def tit(m):
-        t = re.search(r'^\t"%s": \{"es": "([^"]*)"' % re.escape(m["titulo"]),
+        t = re.search(r'^\t"%s":\s*\{"es":\s*"([^"]*)"' % re.escape(m["titulo"]),
                       (SCRIPTS / "loc.gd").read_text(encoding="utf-8"), re.M)
         return t.group(1) if t else m["titulo"]
     names = {m["id"]: tit(m) for m in ms}

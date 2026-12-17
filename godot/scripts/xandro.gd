@@ -2783,7 +2783,7 @@ func _finish(pos: int, abandoned: bool) -> void:
 	if abandoned:
 		_chased = false                          # (out of the car with them after you: the chase goes on, the race is over)
 		_cleanup_race()
-		G.hud.toast(Loc.t("t_xandro_aborted"), 5.0)
+		G.hud.toast_warning(Loc.t("t_xandro_aborted"), 5.0)
 		Sfx.beep(196.0, 0.4, 2, -12.0)
 		G._show_step()
 		return
@@ -2943,10 +2943,10 @@ func _pay_out(pos: int, rented: bool, r_idx: int, was_mission: bool) -> void:
 		Sfx.jingle([523, 659, 784, 1047], 0.09)
 	else:
 		if was_mission:
-			G.hud.toast(Loc.t("t_xandro_lost_mission") % pos, 6.5)
+			G.hud.toast_warning(Loc.t("t_xandro_lost_mission") % pos, 6.5)
 		else:
 			G.stats["xandro_route"] = (r_idx + 1) % ROUTES.size()
-			G.hud.toast(Loc.t("t_xandro_lost_daily") % pos, 6.0)
+			G.hud.toast_warning(Loc.t("t_xandro_lost_daily") % pos, 6.0)
 		Sfx.beep(196.0, 0.45, 3, -10.0, -80.0)
 
 func _return_player_to_garage(pcar, rented: bool) -> void:
@@ -3299,7 +3299,7 @@ func _finish_coop(pos: int, abandoned: bool) -> void:
 				lch.sync()
 	G._show_step()
 	if abandoned:
-		G.hud.toast(Loc.t("t_xandro_aborted"), 4.0)
+		G.hud.toast_warning(Loc.t("t_xandro_aborted"), 4.0)
 		Sfx.beep(196.0, 0.4, 2, -12.0)
 	else:
 		G.hud.toast(local_standings if local_standings != "" else (Loc.t("xandro_coop_finish") % [pos, tm]), 5.5)
@@ -3340,4 +3340,4 @@ func abort(silent := false) -> void:
 			pcar.queue_free()
 		_loan_car = null
 	if not silent:
-		G.hud.toast(Loc.t("t_xandro_aborted"), 4.0)
+		G.hud.toast_warning(Loc.t("t_xandro_aborted"), 4.0)

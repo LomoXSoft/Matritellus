@@ -290,7 +290,7 @@ func stick(s: Dictionary) -> void:
 	if n >= POSTERS:
 		_to("llamada")
 		_offered = false
-		G.hud.toast(Loc.t("t_rec_posters_done"), 4.0)
+		G.hud.toast(Loc.t("t_rec_posters_done"), 4.0, false, &"done")
 	show()
 
 # ---------------- talking ----------------

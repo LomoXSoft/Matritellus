@@ -3,6 +3,20 @@ extends Node
 var g
 var fails := 0
 
+# Observe the same values the street actually receives, before this test
+# node takes over from the loading board.
+static func watch_progress(game, bar: ProgressBar) -> void:
+	var audit := {"last": 0.0, "ordered": true, "actors": 0, "start": 100.0, "graphics": 0}
+	game.set_meta("load_audit", audit)
+	bar.value_changed.connect(func(value: float):
+		audit.ordered = audit.ordered and value > audit.last and audit.last < 100.0
+		if game._win_step == "actors":
+			audit.actors += 1
+			audit.start = minf(audit.start, value)
+		if not game.get_viewport().disable_3d and value < 100.0:
+			audit.graphics += 1
+		audit.last = value)
+
 func _ready() -> void:
 	g = get_parent()
 	_run.call_deferred()
@@ -26,6 +40,15 @@ func _run() -> void:
 func _android_boot_checks() -> void:
 	var lots = g.world.lotes
 	var flags := OS.get_cmdline_user_args()
+	var audit: Dictionary = g.get_meta("load_audit", {})
+	_check(not audit.is_empty() and audit.ordered and audit.last == 100.0 and g._boot_bar == null,
+		"street fills monotonically and reaches 100 at handover")
+	_check(not audit.is_empty() and audit.start < 80.0 and audit.actors >= 10,
+		"neighbours advance the street in batches before the final stretch")
+	if DisplayServer.get_name() != "headless":
+		_check(not audit.is_empty() and audit.graphics > 0, "first 3D frames advance the street before it fills")
+	if flags.has("--calentar"):
+		_check(not audit.is_empty() and audit.graphics >= 20, "day and night passes advance the street")
 	if flags.has("--compilar-carga"):
 		var probe = g._load_probe
 		_check(probe != null and probe.pulses > 0 and not probe.aborted and probe.max_objects == 0
@@ -33,6 +56,9 @@ func _android_boot_checks() -> void:
 			and get_viewport().get_camera_3d() == g.cam, "empty graphics probe released, main camera restored")
 		if flags.has("--pulso-unico"):
 			_check(probe != null and probe.pulses == 1, "only one graphics request before the town")
+		if flags.has("--pulso-programado"):
+			_check(probe != null and probe._interval_ms == 6500 and not probe._single,
+				"scheduled mobile graphics requests, at least 6.5 seconds apart")
 	if flags.has("--foto-envio"):
 		var shop = g.world.palma_estanco.dentro
 		_check(shop.photo_from_package and shop.photo_taken and shop.photo.material_override.albedo_texture.get_size() == Vector2(256, 316),

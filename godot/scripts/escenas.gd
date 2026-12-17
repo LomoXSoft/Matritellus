@@ -84,9 +84,7 @@ func _begin(shots: Array) -> void:
 	G.hud.cine(true)
 	G.hud.toast_slot.visible = false             # (no word left over from before the black: "El Seta Panda...")
 	G.hud._toast_t = 0.0
-	if G.hud._card_tween != null:                # (nor a mission's card still up)
-		G.hud._card_tween.kill()
-	G.hud.card_box.modulate.a = 0.0
+	G.hud.card_box.clear()
 	_shots = _clear_shots(shots)
 	_talk = null
 	_done = null

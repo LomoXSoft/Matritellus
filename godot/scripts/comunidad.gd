@@ -429,6 +429,49 @@ func place_name(row: Array) -> String:
 	var i: int = {"es": 1, "pt": 3, "br": 3, "ja": 4, "it": 5}.get(Loc.lang, 2)        # [id, es, en, pt, ja, it]; the English where a row has no more
 	return String(row[i] if row.size() > i else row[2])
 
+## Names on the enamel tile. Use the same landmarks as the tourist map, plus
+## public places already measured by _pass_by. Never use a road as a label.
+const Plan = preload("res://scripts/plano_turistico.gd")
+const PUBLIC_AREAS := ["ferial", "estacion", "cementerio", "camponuevo", "requejo", "toros", "caridad", "salud", "santaana"]
+var _map_places: Dictionary
+var _map_town := "-"
+var _area := ""
+
+func area_label(pos: Vector2) -> String:
+	if _map_town != MapData.town:
+		_map_town = MapData.town
+		_map_places = Plan.landmark_points()
+		_area = ""
+	var best := INF
+	var name := ""
+	var area := ""
+	for id in _map_places:
+		var key: String = Plan.LEGENDS[id]
+		var d := pos.distance_to(_map_places[id]) - (12.0 if _area == key else 0.0)
+		if d < best and d < (85.0 if key == "plan_square" else 65.0):
+			best = d
+			area = key
+			name = Loc.t(key)
+	for row in PLACES:
+		var key: String = row[0]
+		if key not in PUBLIC_AREAS or not _boxes.has(key):
+			continue
+		var place: Array = _boxes[key]
+		var d := pos.distance_to(place[0]) - (12.0 if _area == key else 0.0)
+		if d < best and d < float(place[1]) + 25.0:
+			best = d
+			area = key
+			name = place_name(row)
+	if name.is_empty():
+		var edge := MapData.town_radius + (-15.0 if _area == "outside" else 15.0)
+		if pos.distance_to(MapData.town_centre) > edge:
+			area = "outside"
+			name = Loc.t("hud_outskirts")
+		else:
+			name = "Camuñas" if MapData.town == "camunas" else "Madridejos"
+	_area = area
+	return name
+
 ## The save keeps the old sighting keys. In the address book give directions
 ## by nearby landmarks, including for sightings saved before the redesign.
 func landmarks() -> Dictionary:

@@ -207,7 +207,7 @@ func watch() -> void:
 	if not ad_ready or _admob == null:
 		_log("watch: none loaded yet")
 		start()                                  # (if it was not going yet: it loads one once the consent is through)
-		_toast(Loc.t("ad_none"))
+		_toast(Loc.t("ad_none"), &"warning")
 		_load_ad()
 		return
 	_showing = true
@@ -244,11 +244,11 @@ func buy() -> void:
 		_got_premium()
 		return
 	if _billing == null:
-		_toast(Loc.t("ad_buy_fail"))
+		_toast(Loc.t("ad_buy_fail"), &"warning")
 		return
 	var r = _billing.call("purchase", PRODUCT)
 	if r is Dictionary and int(r.get("response_code", 0)) != 0:
-		_toast(Loc.t("ad_buy_fail"))
+		_toast(Loc.t("ad_buy_fail"), &"warning")
 
 
 func privacy() -> void:
@@ -348,7 +348,7 @@ func _on_show_failed(_info = null, _err = null) -> void:
 	_showing = false
 	_paid = false
 	ad_ready = false
-	_toast(Loc.t("ad_none"))
+	_toast(Loc.t("ad_none"), &"warning")
 	_load_ad()
 
 
@@ -424,9 +424,9 @@ func _save() -> void:
 	c.save(cfg_path)
 
 
-func _toast(text: String) -> void:
+func _toast(text: String, kind: StringName = &"info") -> void:
 	if G != null and G.get("hud") != null:
-		G.hud.toast(text, 3.0, G.menu != null and G.menu.visible)
+		G.hud.toast(text, 3.0, G.menu != null and G.menu.visible, kind)
 
 
 ## the open menu again, if it is the pause page or the Premium window (an ad watched, the version bought)

@@ -175,7 +175,7 @@ func buy() -> void:
 	if not can_buy():
 		return
 	if G.money < PRICE:
-		G.hud.toast(Loc.t("bragas_no_money") % PRICE, 3.5)
+		G.hud.toast_warning(Loc.t("bragas_no_money") % PRICE, 3.5)
 		Sfx.beep(196.0, 0.18, 1, -14.0)
 		return
 	G.money -= PRICE
@@ -196,7 +196,7 @@ func _late() -> void:
 	if active():
 		G.side = null
 		G._show_step()
-	G.hud.toast(Loc.t("t_bragas_tarde"), 6.0)
+	G.hud.toast_warning(Loc.t("t_bragas_tarde"), 6.0)
 
 # ---------------- the errand's slot ----------------
 func show() -> void:

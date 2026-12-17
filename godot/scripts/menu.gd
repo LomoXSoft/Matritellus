@@ -101,7 +101,8 @@ var _skin := ""                 # "" the wall; "notebook" the Agenda (and the Co
 var book                        # partidas.gd, only while choosing a save
 var board                       # tablon.gd, shared by pause and its exit confirmation
 var libreta
-var preferencias                 # the settings and Premium notices pinned to the pause board
+var preferencias                 # wall settings and the separate Premium notices
+var minigames                    # one painted row per game, with a level selector
 var handset                      # active only while a caller is offering a job
 var flyer := 0
 var _prog_bar: ProgressBar
@@ -201,6 +202,9 @@ func open(id: String) -> void:
 	rebuild()
 
 func close() -> void:
+	if handset != null:
+		handset.hide_offer()
+		handset = null
 	visible = false
 	capture = null
 	_drop_book()
@@ -210,6 +214,13 @@ func close() -> void:
 		board = null
 	_drop_libreta()
 	_drop_preferencias()
+	_drop_minigames()
+
+func _drop_minigames() -> void:
+	if minigames != null:
+		minigames.hide()
+		minigames.queue_free()
+		minigames = null
 
 func _drop_preferencias() -> void:
 	if preferencias != null:
@@ -240,6 +251,13 @@ func rebuild() -> void:
 		return
 	var p: Dictionary = builder.call(page)
 	_items = p["items"]
+	if p.has("games"):
+		if minigames == null:
+			minigames = load("res://scripts/minijuegos.gd").new()
+			add_child(minigames)
+		_items = minigames.group(p.games,_items.back())
+	else:
+		_drop_minigames()
 	_back = p.get("back")
 	_title.text = p.get("title", "")
 	_title.visible = _title.text != ""
@@ -247,6 +265,8 @@ func rebuild() -> void:
 	_sub.visible = _sub.text != ""
 	_crest.visible = p.get("crest", false)
 	_skin = p.get("skin", "")
+	if handset != null and handset != p.get("handset"):
+		handset.hide_offer()
 	handset = p.get("handset")
 	_rich_text(_foot, p.get("foot", ""))
 	_dress_heads()
@@ -281,6 +301,13 @@ func rebuild() -> void:
 		queue_redraw()
 		return
 	_drop_preferencias()
+	if minigames != null:
+		_drop_book()
+		_drop_libreta()
+		_box.hide()
+		minigames.display(p)
+		queue_redraw()
+		return
 	if _skin in ["libreta","notebook"]:
 		_drop_book()
 		_box.hide()
@@ -297,6 +324,7 @@ func rebuild() -> void:
 	if handset != null:
 		_drop_book()
 		_box.hide()
+		handset.show_offer(_title.text, _items, sel)
 		queue_redraw()
 		return
 	if _skin == "tablon":
@@ -582,6 +610,9 @@ func _draw_wear(r: Rect2, plinth_y: float) -> void:
 	if right_w > 70.0:
 		_brick_patch(Vector2(rx0 + right_w * 0.62, r.position.y + 64.0), Vector2(minf(40.0, right_w * 0.22), 22.0), 14)
 		_crack(Vector2(rx0 + right_w * 0.2, r.position.y + 30.0), PI * 0.5 - 0.3, 52.0, 21)
+	if Touch.on and plinth_y > size.y - Touch.BACK_CLEARANCE.y:
+		rx1 = minf(rx1,size.x - Touch.BACK_CLEARANCE.x - 6.0)
+		right_w = rx1 - rx0
 	if right_w > 110.0:
 		if _figs == null and ResourceLoader.exists(FIGURES):
 			_figs = load(FIGURES)
@@ -669,7 +700,11 @@ func _draw_stroke() -> void:
 	var dense: bool = l.get_meta("dense", false)
 	var w := (r.size.x - 20.0) * GROW * 1.06
 	var y := r.size.y * 0.5 * GROW + (1.0 if dense else -9.0)     # (the close rows' letters hang below their box)
-	var k := 0.6 if dense else 1.0
+	draw_set_transform(c, LEAN, Vector2.ONE)
+	draw_colored_polygon(brush_stroke(w, y, 0.6 if dense else 1.0), Color(ALMAGRE, 0.92))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+static func brush_stroke(w: float, y: float, k: float) -> PackedVector2Array:
 	var top := PackedVector2Array()
 	var bot := PackedVector2Array()
 	var n := 24
@@ -681,9 +716,7 @@ func _draw_stroke() -> void:
 		top.append(Vector2(x, mid - th * 0.5))
 		bot.append(Vector2(x + 2.0, mid + th * 0.5))
 	bot.reverse()
-	draw_set_transform(c, LEAN, Vector2.ONE)
-	draw_colored_polygon(top + bot, Color(ALMAGRE, 0.92))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return top + bot
 
 func _redraw_when_laid_out() -> void:
 	if not is_inside_tree():
@@ -879,6 +912,8 @@ func _move(by: int) -> void:
 ## is in, the one whose middle is nearest -- not the first, which took a tap on the top of "Volver al menú principal"
 ## for "Salir del juego" above it
 func _row_at(pos: Vector2) -> int:
+	if minigames != null:
+		return minigames.row_at(pos)
 	if preferencias != null:
 		return preferencias.row_at(pos)
 	if handset != null:
@@ -959,7 +994,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if not _win_rows.is_empty() and e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		_move(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		var delta := -1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+		if preferencias != null:
+			preferencias.scroll_rows(delta)
+		else:
+			_move(delta)
 		get_viewport().set_input_as_handled()
 		return
 	var tap_pos := Vector2(-1.0, -1.0)
@@ -971,7 +1010,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if preferencias != null:
 			var step: int = preferencias.scroll_at(tap_pos)
 			if step != 0:
-				_move(step)
+				preferencias.scroll_rows(step)
 				get_viewport().set_input_as_handled()
 				return
 		for c in _list.get_children():
@@ -980,6 +1019,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 	if tap_pos.x >= 0.0:
+		if minigames != null and minigames.tap(tap_pos,e is InputEventMouseButton):
+			get_viewport().set_input_as_handled()
+			return
 		if page == "pause" and board != null and board.on_flyer(tap_pos):
 			next_flyer()
 			get_viewport().set_input_as_handled()
@@ -1000,8 +1042,11 @@ func _unhandled_input(e: InputEvent) -> void:
 				if visible and is_inside_tree():
 					rebuild()
 			elif it_c.has("left") and it_c.has("right"):
-				var mid_x := get_global_rect().get_center().x
-				(it_c["left"] if tap_pos.x < mid_x else it_c["right"]).call()
+				if preferencias != null:
+					preferencias.adjust_at(ci,tap_pos)
+				else:
+					var mid_x := get_global_rect().get_center().x
+					(it_c["left"] if tap_pos.x < mid_x else it_c["right"]).call()
 				Sfx.beep(600.0, 0.04, 1, -18.0)
 				rebuild()
 			elif it_c.has("right"):
@@ -1046,16 +1091,36 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _draw() -> void:
-	if not visible or book != null or preferencias != null:
+	if not visible or book != null:
+		return
+	if preferencias != null or minigames != null:
+		if page != "premium":
+			var panel = minigames if minigames != null else preferencias
+			var r_settings: Rect2 = panel.get_transform() * panel.WALL
+			if Touch.on and r_settings.position.x < Touch.MENU_CLEARANCES[0].x:
+				r_settings.end.y = minf(size.y-18,r_settings.end.y+65)
+			_draw_wall(r_settings,true)
 		return
 	if handset != null:
-		handset.draw_offer(self,_title.text,_items,sel)
 		return
-	if _skin in ["tablon","libreta","notebook"]:
+	if _skin == "tablon" and board != null:
+		var wall: Rect2 = board.get_transform() * board.WALL
+		# On narrower phones the D-pad occupies the wall's left margin.
+		# Give the figures room under the board instead.
+		if Touch.on and wall.position.x < Touch.MENU_CLEARANCES[0].x:
+			wall.end.y = minf(size.y-18,wall.end.y + 79)
+		_draw_wall(wall, true)
+		return
+	if _skin in ["libreta","notebook"]:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("351b0c"))
 		return
 	var side := maxf(70.0, (WALL_W - _box.size.x) * 0.5)
 	var r := Rect2(_box.global_position - global_position, _box.size).grow_individual(side, 38, side, PLINTH + 22.0)
+	_draw_wall(r)
+	_draw_stroke()
+	_draw_slider()
+
+func _draw_wall(r: Rect2, pause_wall := false) -> void:
 	draw_rect(Rect2(r.position + Vector2(10, 14), r.size), Color(0, 0, 0, 0.28))
 	# an uneven top edge, like a wall built by eye
 	var top := PackedVector2Array()
@@ -1081,15 +1146,36 @@ func _draw() -> void:
 		var sy := plinth.position.y + 12.0 + fposmod(k * 23.0, PLINTH - 34.0)
 		draw_rect(Rect2(sx, sy, 10.0 + fposmod(k * 7.0, 16.0), 3.0), Color(0.93, 0.92, 0.88, 0.5))
 	# stones showing through
+	var clear_width := r.size.x * 0.42 if pause_wall else _box.size.x * 0.5 + 40.0
 	for s in _stones:
 		var p := Vector2(r.position.x + 24 + s[0] * (r.size.x - 48), r.position.y + 34 + s[1] * (r.size.y - PLINTH - 72.0))
-		if absf(p.x - (r.position.x + r.size.x / 2)) < _box.size.x * 0.5 + 40.0 and p.y > r.position.y + 20:
+		if absf(p.x - r.get_center().x) < clear_width and p.y > r.position.y + 20:
 			continue                             # keep the lettering clear
 		draw_set_transform(p, 0.0, Vector2(s[3], 1.0))
 		draw_circle(Vector2.ZERO, s[2], Color("8a6f58"))
 		draw_circle(Vector2(-1.5, -1.5), s[2] * 0.6, Color("a58a70"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_draw_wear(r, plinth.position.y)
+	if pause_wall:
+		var s := r.size.x / WALL_W
+		for spot in [Vector2(45,228),Vector2(940,106),Vector2(935,390)]:
+			_brick_patch(r.position + spot*s, Vector2(53,29)*s, int(spot.x))
+		_crack(r.position + Vector2(80,19)*s, PI*0.6, 62*s, 11)
+		_crack(r.position + Vector2(812,12)*s, PI*0.44, 32*s, 21)
+		if _figs == null:
+			_figs = load(FIGURES)
+		var fig_size := Vector2(90,67.5)*s
+		var left := maxf(r.position.x, Touch.MENU_CLEARANCES[0].x+6) if Touch.on else r.position.x
+		if page in ["settings","minijuegos"]:
+			var right := r.end.x-94*s
+			if Touch.on:
+				right = minf(right,size.x-Touch.BACK_CLEARANCE.x-10)
+			var w := minf((165 if page=="minijuegos" else 216)*s,right-r.get_center().x-145*s)
+			if w >= 100*s:
+				left = right-w
+				fig_size = Vector2(w,w*0.75)
+		draw_texture_rect(_figs, Rect2(Vector2(left,plinth.position.y-fig_size.y), fig_size),false)
+	else:
+		_draw_wear(r, plinth.position.y)
 	# the row of clay tiles along the top
 	for i in range(top.size() - 1):
 		var a := top[i]
@@ -1101,5 +1187,3 @@ func _draw() -> void:
 		draw_arc(c, 11.0, PI, TAU, 10, Color("7d3f24"), 2.0)
 	draw_polyline(PackedVector2Array([wall[wall.size() - 2], wall[wall.size() - 1], top[0]]), Color("c9c2b2"), 2.0)
 	draw_line(top[top.size() - 1], wall[wall.size() - 2], Color("c9c2b2"), 2.0)
-	_draw_stroke()
-	_draw_slider()

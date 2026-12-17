@@ -322,7 +322,7 @@ func host_relay(url: String, on_ready := Callable()) -> void:
 		status = "error"
 		status_msg = Loc.t("coop_err_connect")
 		if G != null and G.hud != null:
-			G.hud.toast(status_msg, 4.0)
+			G.hud.toast_warning(status_msg, 4.0)
 		return
 	relay_url = target_url
 	save_profile()
@@ -346,7 +346,7 @@ func host_relay(url: String, on_ready := Callable()) -> void:
 		status_msg = Loc.t("coop_err_connect")
 		_ws = null
 		if G != null and G.hud != null:
-			G.hud.toast(status_msg, 4.0)
+			G.hud.toast_warning(status_msg, 4.0)
 
 func join_relay(url: String, code: String, on_ready := Callable()) -> void:
 	disconnect_net()
@@ -355,7 +355,7 @@ func join_relay(url: String, code: String, on_ready := Callable()) -> void:
 		status = "error"
 		status_msg = Loc.t("coop_err_connect")
 		if G != null and G.hud != null:
-			G.hud.toast(status_msg, 4.0)
+			G.hud.toast_warning(status_msg, 4.0)
 		return
 	relay_url = target_url
 	last_code = code.strip_edges().to_upper()
@@ -380,7 +380,7 @@ func join_relay(url: String, code: String, on_ready := Callable()) -> void:
 		status_msg = Loc.t("coop_err_connect")
 		_ws = null
 		if G != null and G.hud != null:
-			G.hud.toast(status_msg, 4.0)
+			G.hud.toast_warning(status_msg, 4.0)
 
 func _local_lan_ip() -> String:
 	for a in IP.get_local_addresses():
@@ -416,7 +416,7 @@ func host_direct(port := DEFAULT_PORT, on_ready := Callable()) -> int:
 		status = "error"
 		status_msg = Loc.t("coop_err_port")
 		if G != null and G.hud != null:
-			G.hud.toast(status_msg, 4.0)
+			G.hud.toast_warning(status_msg, 4.0)
 		return -1
 	_direct_port = bound_port
 	var lip := _local_lan_ip()
@@ -438,7 +438,7 @@ func join_direct(host_port: String, on_ready := Callable()) -> void:
 		status = "error"
 		status_msg = Loc.t("coop_err_connect")
 		if G != null and G.hud != null:
-			G.hud.toast(status_msg, 4.0)
+			G.hud.toast_warning(status_msg, 4.0)
 		return
 	direct_ip = clean
 	save_profile()
@@ -462,7 +462,7 @@ func join_direct(host_port: String, on_ready := Callable()) -> void:
 		status_msg = Loc.t("coop_err_connect")
 		_ws = null
 		if G != null and G.hud != null:
-			G.hud.toast(status_msg, 4.0)
+			G.hud.toast_warning(status_msg, 4.0)
 
 static func _valid_ws_url(url: String) -> bool:
 	var rest := ""
@@ -745,7 +745,7 @@ func _tick_ws_client(dt: float) -> void:
 			status = "error"
 			status_msg = Loc.t("coop_err_connect")
 			if G != null and G.hud != null:
-				G.hud.toast(status_msg, 4.0)
+				G.hud.toast_warning(status_msg, 4.0)
 			if G != null and G.menu != null and G.menu.visible:
 				G.menu.rebuild.call_deferred()
 		elif was_ok:
@@ -803,7 +803,7 @@ func _on_ws_packet(obj: Dictionary) -> void:
 			else:
 				status_msg = msg if msg != "" else Loc.t("coop_err_connect")
 			if G != null and G.hud != null:
-				G.hud.toast(status_msg, 4.0)
+				G.hud.toast_warning(status_msg, 4.0)
 			_ws = null
 			if G != null and G.menu != null and G.menu.visible:
 				G.menu.rebuild.call_deferred()
@@ -812,7 +812,7 @@ func _handle_unexpected_disconnect(reason: String) -> void:
 	var was_active := active
 	disconnect_net()
 	if G != null and G.hud != null:
-		G.hud.toast(reason, 5.0)
+		G.hud.toast_warning(reason, 5.0)
 	if was_active and G != null:
 		G._quit_to_menu()
 
@@ -961,7 +961,7 @@ func enter_passenger(c) -> bool:
 		return false
 	if car_has_remote_passenger(c):
 		if G.hud != null:
-			G.hud.toast(Loc.t("coop_seat_full"), 2.5)
+			G.hud.toast_warning(Loc.t("coop_seat_full"), 2.5)
 		return false
 	riding_as_passenger = c
 	G.player.knock_clear()

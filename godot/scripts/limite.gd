@@ -81,7 +81,7 @@ func _start(pp: Vector2) -> void:
 	_more_t = EVERY
 	G.police.boost = 1.0
 	G.police.all_out(pp)
-	G.hud.toast(Loc.t("t_limit_chase"), 4.5)
+	G.hud.toast_warning(Loc.t("t_limit_chase"), 4.5)
 
 ## another thirty seconds out: one more car, and all of them faster
 func _more(pp: Vector2) -> void:
@@ -89,7 +89,7 @@ func _more(pp: Vector2) -> void:
 	added += 1
 	G.police.boost = 1.0 + FASTER * added
 	G.police.one_more(pp)
-	G.hud.toast(Loc.t("t_limit_more"), 3.5)
+	G.hud.toast_warning(Loc.t("t_limit_more"), 3.5)
 	Sfx.jingle([392, 523, 659], 0.12)
 
 func _stop() -> void:

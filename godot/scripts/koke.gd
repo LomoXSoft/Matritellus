@@ -697,7 +697,7 @@ func run_over() -> void:
 	if fares > int(best[0]) or (fares == int(best[0]) and cash > int(best[1])):
 		G.stats["kokas_best"] = [fares, cash]
 	if was_story and fares < NEED:               # not enough: no story, no Xandro yet, and the yellow one there for another go
-		G.hud.toast(Loc.t("t_kokas_story_fail") % [fares, NEED, G.trabajos._eur(cash)], 7.0)
+		G.hud.toast_warning(Loc.t("t_kokas_story_fail") % [fares, NEED, G.trabajos._eur(cash)], 7.0)
 		Sfx.beep(220.0, 0.5, 3, -10.0, -150.0)
 		G._show_step()
 		return

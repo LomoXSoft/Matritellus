@@ -354,8 +354,7 @@ func _after_pause(what: String) -> void:
 		"turn_back":                             # his back to the boxes: the thirty seconds start
 			_stage("window")
 			t = WINDOW
-			G.hud.set_bottles(0)
-			G.hud.timer_slot.visible = true
+			G.hud.timer_slot.countdown(int(t), t < 10.0)
 			_man_to([_door_side()], "board_back")
 		"sit":
 			_board()
@@ -539,7 +538,7 @@ func fail(why: String) -> void:
 	else:
 		_release_lorry()
 	G.stats["luis_fails"] = int(G.stats.get("luis_fails", 0)) + 1
-	G.hud.toast(Loc.t("t_sab_fail_" + why), 6.0)
+	G.hud.toast_warning(Loc.t("t_sab_fail_" + why), 6.0)
 	Sfx.noise(0.5, -8.0)
 	Sfx.beep(220.0, 0.5, 3, -10.0, -150.0)
 	_stage("failed")
@@ -688,8 +687,7 @@ func tick(dt: float, pp: Vector2) -> void:
 			if stage == "window":
 				t -= dt
 				var left := maxf(0.0, t)
-				G.hud.timer_label.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
-				G.hud.timer_label.add_theme_color_override("font_color", Color("ff7b5c") if left < 10.0 else G.hud.CREAM)
+				G.hud.timer_slot.countdown(int(left), left < 10.0)
 				if left < 10.0 and int(left) != int(left + dt):
 					Sfx.beep(880.0, 0.07)
 				if t <= 0.0:
@@ -864,9 +862,8 @@ func _follow(dt: float, pp: Vector2) -> void:
 ## the clock while it is out of sight (hud's timer, as for the boxes): hidden the moment you have it back
 func _lost_clock() -> void:
 	var on: bool = stage == "follow" and lost > LOSE_SHOW
-	G.hud.timer_slot.visible = on
 	if not on:
+		G.hud.timer_slot.hide()
 		return
 	var left := maxf(0.0, LOSE_FOR + LOSE_SHOW - lost)
-	G.hud.timer_label.text = "%d:%02d" % [int(ceilf(left)) / 60, int(ceilf(left)) % 60]
-	G.hud.timer_label.add_theme_color_override("font_color", Color("ff7b5c") if left < 10.0 else G.hud.CREAM)
+	G.hud.timer_slot.countdown(ceili(left), left < 10.0)

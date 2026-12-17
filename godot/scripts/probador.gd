@@ -1,33 +1,34 @@
 extends Control
 ## The mirror and the open book. Only game.gd can change the outfit, inventory or balance.
 signal pick(action: String)
+var weekly := []
+var departments := []
+var sets := {}
 
 const Creator = preload("res://scripts/creator.gd")
 const Portrait = preload("res://scripts/portrait.gd")
 const Icon = preload("res://scripts/ropa_icono.gd")
 const Menu = preload("res://scripts/menu.gd")
-const GROUPS := [[15, 28, 29, 20], [17], [0, 14, 13, 32, 33], [12]]
-const SECTIONS := [15, 28, 29, 20, 17, 0, 14, 13, 32, 33, 12]
+const GROUPS := [[15, 34, 28, 29, 20], [17], [0, 14, 13, 32, 33], [12]]
+const SECTIONS := [15, 34, 28, 29, 20, 17, 0, 14, 13, 32, 33, 12]
 const FACE := [0, 12, 13, 30, 32]
 const COLOURS := {0: 1, 15: 2, 17: 18}
 const COLS := 4
 const PAGE := COLS * 2
 const SIZE := Vector2(1440, 810)
 const MIRROR := Rect2(131, 80, 384, 568)
-const CREAM := Color("fff0cc")
-const RED := Color("aa3420")
-const INK := Color("392518")
+const PAPER := Color("fffcef")
+const SAND := Color("efe6cf")
+const LINE := Color("d7cdb6")
+const BLUE := Menu.ANIL
+const RED := Menu.ALMAGRE
+const INK := Menu.INK
 const GREEN := Color("315945")
-const BLUE := Color("193a65")
 const LOGOS := {"arm_shop_title":"maxiprecio", "arm_shop_title_zapatos":"pisacastana", "arm_shop_title_gafas":"optica"}
 
-var serif := SystemFont.new()
-var heavy := FontVariation.new()
+var sans: Font = ThemeDB.fallback_font
 var pen: Font
-var background: Texture2D
-var _desk := preload("res://scripts/fondo_panoramico.gd").new()
 var logo: Texture2D
-var accent: Color
 var home: bool
 var shop_title := ""
 var owned_label := ""
@@ -61,10 +62,6 @@ var timer := Timer.new()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	serif.font_names = PackedStringArray(["Georgia","Noto Serif","Liberation Serif","DejaVu Serif","serif"])
-	serif.fallbacks = [ThemeDB.fallback_font]
-	heavy.base_font = serif
-	heavy.variation_embolden = 0.75
 	pen = Menu.paint_font()
 	names = Loc.t("c_values")
 	labels = Loc.t("fit_sections")
@@ -73,7 +70,7 @@ func _ready() -> void:
 		message = ""
 		queue_redraw())
 	add_child(timer)
-	Controls.device_changed.connect(queue_redraw)
+	Controls.device_changed.connect(_layout)
 	get_parent().resized.connect(_layout)
 	_layout()
 
@@ -83,26 +80,26 @@ func _exit_tree() -> void:
 
 func _layout() -> void:
 	size = SIZE
-	var area: Vector2 = get_parent().size
-	var s := minf(area.x / SIZE.x, area.y / SIZE.y)
-	scale = Vector2.ONE * s
-	position = (area - SIZE * s) * 0.5
+	var board := Touch.menu_layout(get_parent().size,SIZE,706,695)
+	scale = board.get_scale()
+	position = board.origin
 	queue_redraw()
 
 func present(sel: Array, was: Array, opt: int, choices: Array, col: int, colours: Array,
 		prices: Array, button: String, cash: int, shop) -> void:
-	if background == null:
+	if option == -1:
 		home = shop == null
-		accent = GREEN if home else BLUE
-		background = load("res://assets/probador/ropero.png" if home else "res://assets/probador/tienda.png")
 		if not home:
 			shop_title = Loc.t(shop.title)
 			owned_label = Loc.t(shop.have)
 			if LOGOS.has(shop.title):
 				logo = load("res://assets/%s/rotulo.png" % LOGOS[shop.title])
 		saved = was.duplicate()
+	weekly = [] if home else shop.weekly
+	departments = [] if home else shop.sections
 	free_pair = not home and shop.free != null
 	if option != opt:
+		message = ""
 		zoom = false
 		option = opt
 		for i in GROUPS.size():
@@ -148,7 +145,10 @@ func _camera() -> void:
 	if zoom:
 		distance = 3.6
 		y = 0.73
-		if option == 17:
+		if option == 34:
+			y = 0.42
+			distance = 3.1
+		elif option == 17:
 			y = 0.22
 			distance = 2.45
 			tilt = 0.42
@@ -180,6 +180,7 @@ func _photos() -> void:
 			continue
 		var sel := outfit.duplicate()
 		sel[option] = items[i]
+		Creator.match_bottom(sel,option)
 		var key := str(option, "/", sel)
 		photos[i] = key
 		if not icons.has(key):
@@ -257,7 +258,9 @@ func input_event(e: InputEvent) -> bool:
 		var key: int = e.physical_keycode
 		if home and key >= KEY_1 and key <= KEY_4:
 			id = "section_%d" % GROUPS[key - KEY_1][0]
-		elif home and key == KEY_TAB:
+		elif home and key >= KEY_F1 and key <= KEY_F3:
+			id = ("save_" if e.shift_pressed else "load_") + str(key - KEY_F1 + 1)
+		elif (home or departments.size() > 1) and key == KEY_TAB:
 			id = "prev" if e.shift_pressed else "next"
 		elif key == KEY_V:
 			id = "zoom"
@@ -269,7 +272,12 @@ func input_event(e: InputEvent) -> bool:
 		match e.button_index:
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
 				var prev: bool = e.button_index == JOY_BUTTON_LEFT_SHOULDER
-				id = ("prev" if prev else "next") if home else _page(-1 if prev else 1)
+				id = ("prev" if prev else "next") if home or departments.size() > 1 else _page(-1 if prev else 1)
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT:
+				if not home or not Input.is_joy_button_pressed(e.device, JOY_BUTTON_LEFT_STICK):
+					return false
+				var slot := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT].find(e.button_index)
+				id = ("save_" if Input.is_joy_button_pressed(e.device, JOY_BUTTON_X) else "load_") + str(slot+1)
 			JOY_BUTTON_RIGHT_STICK:
 				id = "zoom"
 			JOY_BUTTON_Y:
@@ -282,8 +290,9 @@ func input_event(e: InputEvent) -> bool:
 	if id in ["page_prev", "page_next"]:
 		id = _page(-1 if id == "page_prev" else 1)
 	if id in ["prev", "next"]:
-		var pos := SECTIONS.find(option) + (-1 if id == "prev" else 1)
-		id = "section_%d" % SECTIONS[posmod(pos, SECTIONS.size())]
+		var sections: Array = SECTIONS if home else departments
+		var pos := sections.find(option) + (-1 if id == "prev" else 1)
+		id = "section_%d" % sections[posmod(pos, sections.size())]
 	if id == "restore":
 		id = "undo"
 	if id == "zoom":
@@ -314,31 +323,31 @@ func _text(value: String, r: Rect2, px: int, ink: Color, font: Font, left := fal
 		px = maxi(12,floori(px*r.size.x/w))
 	draw_string(font, Vector2(r.position.x,r.get_center().y+(font.get_ascent(px)-font.get_descent(px))*0.5),value,align,r.size.x,px,ink)
 
-func _tilt(rect: Rect2, degrees: float) -> void:
-	var centre := rect.get_center()
-	draw_set_transform_matrix(Transform2D(deg_to_rad(degrees),centre).translated_local(-centre))
+func _panel(r: Rect2, fill: Color, radius := 7, edge := Color.TRANSPARENT, border := 0) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.set_corner_radius_all(radius)
+	box.border_color = edge
+	box.set_border_width_all(border)
+	draw_style_box(box,r)
 
-func _paper(rect: Rect2, fill: Color, edge: Color, width := 1.0) -> void:
-	draw_rect(Rect2(rect.position+Vector2(1,3),rect.size),Color("421e133b"))
-	draw_rect(rect,fill)
-	draw_rect(rect,edge,false,width,true)
+func _line(p: Vector2, width: float) -> void:
+	draw_colored_polygon(Transform2D(Menu.LEAN,p)*Menu.brush_stroke(width,0,0.5),RED)
 
 func _button(id: String, title: String, rect: Rect2, ink: Color) -> void:
 	hit[id] = rect
-	_paper(rect,ink,INK,2)
-	draw_dashed_line(rect.position+Vector2(5,5),rect.position+Vector2(rect.size.x-5,5),Color("e7b662"),1.5,4)
-	draw_dashed_line(rect.end-Vector2(5,5),rect.end-Vector2(rect.size.x-5,5),Color("e7b662"),1.5,4)
-	for x in [rect.position.x+5,rect.end.x-5]:
-		draw_dashed_line(Vector2(x,rect.position.y+7),Vector2(x,rect.end.y-7),Color("e7b662"),1.5,4)
-	_text(title,rect.grow(-8),26,CREAM,heavy)
+	_text(title,rect.grow(-5),31,ink,pen)
 
 func _draw() -> void:
-	if background == null:
+	if option == -1:
 		return
 	hit.clear()
-	_desk.paint(self,position/scale)
-	draw_texture(background,Vector2.ZERO)
+	var wall := Rect2(-position/scale,get_parent().size/scale)
+	draw_rect(wall,Menu.LIME)
+	draw_rect(Rect2(wall.position.x,wall.end.y-65,wall.size.x,65),BLUE)
 	_draw_mirror()
+	_panel(Rect2(629,35,780,686),Color("d4bd9b"))
+	_panel(Rect2(627,31,780,686),PAPER,7,LINE,1)
 	_draw_header()
 	_draw_sections()
 	for i in tags.size():
@@ -346,17 +355,52 @@ func _draw() -> void:
 	if home and items.size() <= 6:
 		_note()
 	_colours()
-	draw_dashed_line(Vector2(689,618),Vector2(1366,618),Color("ae7747"),1.5,6)
-	_button("back",Loc.t("c_back" if home else "arm_leave"),Rect2(689,633,201,54),accent)
-	_button("accept",action,Rect2(909,633,457,54),RED if home or tags[index-first] != owned_label else GREEN)
-	_footer()
+	draw_line(Vector2(670,620),Vector2(1366,620),LINE,1)
+	_button("back",Loc.t("c_back" if home else "arm_leave"),Rect2(670,631,212,62),INK)
+	_button("accept",action,Rect2(887,631,477,62),BLUE if home or tags[index-first] != owned_label else GREEN)
+	if not Touch.on:
+		draw_set_transform(Vector2(0,wall.end.y-SIZE.y))
+		_footer()
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 	if not message.is_empty():
 		var r := Rect2(98,486,450,75)
-		_tilt(r,-3)
-		_paper(r,CREAM,RED if poor else GREEN,3)
-		_text(message,r.grow(-8),24,RED if poor else GREEN,heavy,false,true)
+		_panel(r,PAPER,6,LINE,1)
+		_text(message,r.grow(-8),24,RED if poor else GREEN,sans,false,true)
 
 func _draw_mirror() -> void:
+	var wood := Color("995939")
+	var tone := Color("75855a") if home else Color("ad4932")
+	var dark := Color("536644") if home else Color("863828")
+	# Las puertas del ropero y las cortinas comparten la barra y el espejo.
+	draw_line(Vector2(41,104),Vector2(599,104),wood,9)
+	for side in [-1,1]:
+		var x := 43 if side < 0 else 487
+		draw_circle(Vector2(323+side*281,104),10,wood,true,-1,true)
+		if home:
+			_panel(Rect2(x,111,112,520),tone,6,dark,3)
+			_panel(Rect2(x+10,122,92,497),Color.TRANSPARENT,5,Color("abb68a"),2)
+			draw_circle(Vector2(x+56,465),9,Color("edc374"),true,-1,true)
+		else:
+			var base := Transform2D(0.0,Vector2(-side,1),0.0,Vector2(323+side*264,113))
+			for j in 4:
+				draw_circle(base*Vector2(13+j*26,-6),8,wood,false,3,true)
+			for j in 4:
+				var a := j*30
+				var fold := PackedVector2Array([Vector2(a-3,0),Vector2(a+33,0),Vector2(64+j*13,334),Vector2(a+36,510),Vector2(a+17,516),Vector2(a-4,510),Vector2(46+j*13,334)])
+				draw_colored_polygon(base*fold,tone if j%2==0 else dark)
+			_panel(Rect2(base*Vector2(42 if side<0 else 106,326),Vector2(64,20)),Color("e4b85e"),5)
+	_panel(Rect2(122,76,402,580),wood,130)
+	draw_rect(Rect2(122,405,402,250),wood)
+	_panel(Rect2(130,84,386,561),Color("d8e7e5"),124)
+	draw_rect(Rect2(130,400,386,245),Color("d8e7e5"))
+	draw_rect(Rect2(130,530,386,115),Color("e8dabf"))
+	draw_rect(Rect2(130,521,386,9),Color("afc8cf"))
+	draw_colored_polygon(PackedVector2Array([Vector2(131,322),Vector2(284,85),Vector2(330,85),Vector2(131,394)]),Color("ffffff66"))
+	draw_colored_polygon(PackedVector2Array([Vector2(131,422),Vector2(349,85),Vector2(363,85),Vector2(131,443)]),Color("ffffff66"))
+	if not zoom:
+		draw_set_transform(Vector2(323,617),0,Vector2(1,0.12))
+		draw_circle(Vector2.ZERO,112,Color("8e5f3b40"),true,-1,true)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 	if mirror != null:
 		var points := PackedVector2Array()
 		var uv := PackedVector2Array()
@@ -367,44 +411,51 @@ func _draw_mirror() -> void:
 		for p in points:
 			uv.append((p-MIRROR.position)/MIRROR.size)
 		draw_polygon(points,PackedColorArray([Color.WHITE]),uv,mirror.get_texture())
-	var sign := Rect2(224,16,198,62)
-	_tilt(sign,-1.5)
-	_text(Loc.t("arm_title" if home else "fit_store"),sign,36,CREAM,pen)
-	var label := Rect2(174,651,298,55)
-	_tilt(label,-2)
-	_text(names[option][items[index]],label,28,INK,pen)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	_text(Loc.t("arm_title" if home else "fit_store"),Rect2(124,4,398,64),43,INK,pen)
+	_line(Vector2(323,65),202)
+	_text(names[option][items[index]],Rect2(125,657,396,63),31,BLUE,pen)
 	for side in [-1,1]:
-		var p := Vector2(323 + side * 231,389)
+		var p := Vector2(323 + side * 247,389)
 		hit["turn_left" if side < 0 else "turn_right"] = Rect2(p-Vector2(39,39),Vector2(78,78))
-		draw_circle(p+Vector2(2,4),36,Color("421e134a"),true,-1,true)
-		draw_circle(p,35,CREAM,true,-1,true)
-		for radius in [30,33]:
-			draw_circle(p,radius,INK,false,1,true)
-		draw_arc(p+Vector2(0,5),15,PI,TAU,32,RED,3,true)
+		draw_circle(p,32,PAPER,true,-1,true)
+		draw_arc(p+Vector2(0,5),15,PI,TAU,32,BLUE,3,true)
 		var arrow := p+Vector2(side*15,6)
-		draw_polyline(PackedVector2Array([arrow+Vector2(-side*10,-4),arrow,arrow+Vector2(side*4,-11)]),RED,3,true)
+		draw_polyline(PackedVector2Array([arrow+Vector2(-side*10,-4),arrow,arrow+Vector2(side*4,-11)]),BLUE,3,true)
+	if home:
+		_panel(Rect2(10,110,133,227),PAPER,6,LINE,1)
+		_text(Loc.t("fit_sets"),Rect2(17,111,118,39),22,GREEN,pen)
+		for i in 3:
+			var slot := str(i+1)
+			var key := "F"+slot if not Touch.on and not Controls.pad else slot
+			var y := 152 + i*61
+			var r := Rect2(16,y,58,53)
+			hit["load_"+slot] = r
+			_panel(r,BLUE if sets.has(slot) else SAND,5)
+			var ink := PAPER if sets.has(slot) else INK
+			_text(key,Rect2(17,y,56,25),18,ink,sans)
+			_text(Loc.t("fit_load_set" if sets.has(slot) else "fit_empty_set"),Rect2(17,y+24,56,26),14,ink,sans)
+			r = Rect2(76,y,61,53)
+			hit["save_"+slot] = r
+			_text("+",Rect2(78,y,58,25),22,BLUE,sans)
+			_text(Loc.t("fit_store_set"),Rect2(78,y+24,58,26),14,BLUE,sans)
 	var z := Rect2(425,581,126,40)
 	hit.zoom = z.grow(6)
-	_paper(z,CREAM,INK)
-	draw_circle(Vector2(443,599),6,accent,false,2,true)
-	draw_line(Vector2(447,603),Vector2(454,610),accent,2,true)
-	_text(Loc.t("fit_full" if zoom else "fit_detail"),Rect2(458,581,86,40),19,accent,heavy)
+	_panel(z,PAPER,6,LINE,1)
+	draw_circle(Vector2(443,599),6,BLUE,false,2,true)
+	draw_line(Vector2(447,603),Vector2(454,610),BLUE,2,true)
+	_text(Loc.t("fit_full" if zoom else "fit_detail"),Rect2(458,581,86,40),19,BLUE,sans)
 
 func _draw_header() -> void:
-	var r := Rect2(692,56,208,74)
-	_tilt(r,-2)
+	var r := Rect2(671,49,195,77)
 	if logo != null:
-		_paper(r,Color("03786a") if option == 12 else Color.WHITE,Color("cdb398"))
+		if option == 12:
+			_panel(r,Color("03786a"))
 		var dims := logo.get_size()
 		dims *= minf(r.size.x/dims.x,r.size.y/dims.y)
 		draw_texture_rect(logo,Rect2(r.get_center()-dims*0.5,dims),false)
 	else:
-		_text(Loc.t("fit_house") if home else shop_title.get_slice("·",0).strip_edges(),Rect2(695,49,202,57),34,accent,pen)
-		_text("M A D R I D E J O S" if home else shop_title.get_slice("·",1),Rect2(695,102,202,27),16,accent,heavy)
-		draw_line(Vector2(692,130),Vector2(900,130),accent,2)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-	_text(Loc.t("fit_mine" if home else "fit_catalog"),Rect2(909,46,282,58),39,accent,heavy)
+		_text(Loc.t("fit_house") if home else shop_title.get_slice("·",0).strip_edges(),r,31,GREEN,pen)
+	_text(Loc.t("fit_mine" if home else "fit_catalog"),Rect2(883,37,306,58),39,INK,pen)
 	var motto := "fit_try"
 	if home:
 		motto = "fit_tip"
@@ -414,107 +465,112 @@ func _draw_header() -> void:
 		motto = "fit_gift" if free_pair else "fit_see"
 	elif option in [13,30,31,32]:
 		motto = "fit_profile"
-	_text(Loc.t(motto),Rect2(905,96,296,34),19,RED,pen)
-	r = Rect2(1209,55,157,74)
-	_tilt(r,2)
-	_paper(r,Color("213a31"),Color("c67535"),3)
-	_text(Loc.t("fit_home" if home else "fit_cash"),Rect2(1214,56,147,29),18,CREAM,pen)
-	_text(_count_text() if home else Loc.t("arm_price") % balance,Rect2(1217,79,141,45),34,Color("ffdc7f"),pen)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	_text(Loc.t(motto),Rect2(872,93,328,34),20,RED,pen)
+	_text(Loc.t("fit_home" if home else "fit_cash"),Rect2(1214,50,147,29),17,INK,sans)
+	_text(_count_text() if home else Loc.t("arm_price") % balance,Rect2(1206,78,163,45),29,BLUE,pen)
+
+func _draw_sections() -> void:
+	var x := 670
+	var tabs: Array = Loc.t("fit_tabs")
+	if home:
+		for i in GROUPS.size():
+			var w: int = [150,150,221,150][i]
+			var r := Rect2(x,144,w,46)
+			hit["section_%d" % GROUPS[i][0]] = r
+			_panel(r,BLUE if i == group else SAND,6)
+			var ink := PAPER if i == group else INK
+			if not Touch.on and not Controls.pad:
+				draw_rect(Rect2(x+10,157,19,21),ink,false,1.5,true)
+				_text(str(i+1),Rect2(x+10,157,19,21),15,ink,sans)
+				r = r.grow_individual(-29,0,0,0)
+			_text(tabs[i],r.grow(-5),23,ink,pen)
+			x += w+8
+		var sections: Array = GROUPS[group]
+		var width := (519.0 if items.size() > PAGE else 695.0) / sections.size()
+		for i in sections.size():
+			var opt: int = sections[i]
+			var rect := Rect2(670+i*width,192,width,44)
+			hit["section_%d" % opt] = rect
+			var name_text: String = Loc.t("c_names")[opt] if sections.size() == 1 else labels[SECTIONS.find(opt) - int(group == 2)]
+			_text(name_text,rect.grow(-4),18,BLUE if opt == option else INK,sans)
+			if opt == option:
+				_line(Vector2(rect.get_center().x,231),minf(width-24,112))
+	else:
+		if departments.size() > 1:
+			var width := 527.0 / departments.size()
+			for i in departments.size():
+				var opt: int = departments[i]
+				var r := Rect2(670+i*width,140,width-6,46)
+				hit["section_%d" % opt] = r
+				_panel(r,BLUE if opt == option else SAND,6)
+				var caption: String = labels[SECTIONS.find(opt)] if opt in GROUPS[0] else Loc.t("c_names")[opt]
+				_text(caption,r.grow(-5),23,PAPER if opt == option else INK,pen)
+		else:
+			_text(Loc.t("c_names")[option],Rect2(670,140,507,46),26,BLUE,pen,true)
+		if items.size() <= PAGE:
+			_text(_count_text(),Rect2(1218,140,149,43),19,INK,sans)
+	if items.size() > PAGE:
+		var y := 194 if home else 143
+		for step in [-1,1]:
+			var r := Rect2(1270+step*56,y,44,39)
+			hit["page_prev" if step < 0 else "page_next"] = r
+			_panel(r,BLUE,6)
+			_text("‹" if step < 0 else "›",r,33,PAPER,sans)
+		_text("%d/%d" % [1+floori(first/float(PAGE)),ceili(items.size()/float(PAGE))],Rect2(1260,y,65,41),19,BLUE,sans)
 
 func _count_text() -> String:
 	return Loc.t("fit_single") if items.size() == 1 else Loc.t("fit_count") % items.size()
 
-func _draw_sections() -> void:
-	var x := 691
-	var tabs: Array = Loc.t("fit_tabs")
-	if home:
-		for i in GROUPS.size():
-			var w: int = [149,149,218,148][i]
-			var r := Rect2(x,144,w,46)
-			hit["section_%d" % GROUPS[i][0]] = r
-			draw_rect(r,accent if i == group else Color("edd39e"))
-			draw_rect(r,Color("b38647"),false,1)
-			var ink := CREAM if i == group else INK
-			if not Touch.on and not Controls.pad:
-				draw_rect(Rect2(x+10,157,19,21),ink,false,1.5,true)
-				_text(str(i+1),Rect2(x+10,157,19,21),15,ink,serif)
-				r = r.grow_individual(-29,0,0,0)
-			_text(tabs[i],r.grow(-5),22,ink,heavy)
-			x += w+4
-		var sections: Array = GROUPS[group]
-		var width := (519.0 if items.size() > PAGE else 676.0) / sections.size()
-		for i in sections.size():
-			var opt: int = sections[i]
-			var rect := Rect2(691+i*width,192,width,44)
-			hit["section_%d" % opt] = rect
-			var name_text: String = Loc.t("c_names")[opt] if sections.size() == 1 else labels[SECTIONS.find(opt) - int(group == 2)]
-			_text(name_text,rect.grow(-4),19,RED if opt == option else INK,heavy)
-			if opt == option:
-				draw_rect(Rect2(rect.position.x+7,229,width-14,3),RED)
-	else:
-		draw_rect(Rect2(691,144,676,46),accent)
-		_text(shop_title,Rect2(701,144,656,46),25,CREAM,heavy)
-		_text(Loc.t("c_names")[option].to_upper(),Rect2(693,192,507,43),20,RED,heavy,true)
-		if items.size() <= PAGE:
-			_text(_count_text(),Rect2(1218,192,149,43),19,INK,serif)
-	draw_rect(Rect2(691,188,676,3),accent)
-	if items.size() > PAGE:
-		for step in [-1,1]:
-			var r := Rect2(1270+step*56,194,44,39)
-			hit["page_prev" if step < 0 else "page_next"] = r
-			draw_rect(r,accent)
-			_text("‹" if step < 0 else "›",r,33,CREAM,heavy)
-		_text("%d/%d" % [1+floori(first/float(PAGE)),ceili(items.size()/float(PAGE))],Rect2(1260,193,65,41),19,accent,heavy)
-
 func _card(i: int) -> void:
 	var n := first+i
-	var r := Rect2(691+i%COLS*172,241+floori(i/float(COLS))*159,159,147)
+	var h := 146 if home else 170
+	var top := 244 if home else 196
+	var r := Rect2(670+i%COLS*176,top+floori(i/float(COLS))*(h+12),165,h)
 	hit["pick_%d" % n] = r
 	var active := n == index
-	_paper(r,Color("fffaf0"),RED if active else Color("c6ae89"),3 if active else 1)
-	var photo := Rect2(r.position+Vector2(5,5),Vector2(149,93))
-	draw_rect(photo,Color("cedbd6"))
+	_panel(r,PAPER,7,BLUE if active else LINE,4 if active else 1)
+	var photo := Rect2(r.position+Vector2(8,6),Vector2(149,93))
 	if icons.has(photos.get(n)):
 		draw_texture_rect(icons[photos[n]],photo,false)
 	elif Creator.NOTHING.get(option) == items[n]:
-		_text("Ø",photo,44,Color("876443"),pen)
-	_text(names[option][items[n]],Rect2(r.position+Vector2(4,100),Vector2(151,45)),18,RED if active else INK,heavy,false,true)
-	var owned: bool = home or tags[i] == owned_label
-	var w := 81 if owned else 59
-	var ticket := Rect2(r.end-Vector2(w-2,77 if owned else 138),Vector2(w,27))
-	_tilt(ticket,-4 if owned else 6)
-	draw_rect(Rect2(ticket.position+Vector2(-1,2),ticket.size),Color("4129133a"))
-	draw_rect(ticket,GREEN if owned else Color("ffedb9"))
-	draw_circle(ticket.position+Vector2(6,13),2.6,Color("c89342"))
-	_text(tags[i],ticket.grow_individual(-10,0,-3,0),16,CREAM if owned else RED,heavy)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+		_text("Ø",photo,44,Color("827562"),pen)
+	_text(names[option][items[n]],Rect2(r.position+Vector2(6,98),Vector2(153,43)),17,BLUE if active else INK,sans,false,true)
+	if home:
+		if items[n] == saved[option]:
+			var ticket := Rect2(r.position+Vector2(85,7),Vector2(74,24))
+			_panel(ticket,GREEN,4)
+			_text(tags[i],ticket.grow(-2),15,PAPER,sans)
+		return
+	var special: bool = items[n] in weekly and tags[i] != owned_label
+	var row := Rect2(r.position+Vector2(6,140),Vector2(153,24))
+	if special:
+		var badge := Rect2(row.position,Vector2(99,24))
+		_panel(badge,RED,4)
+		_text(Loc.t("fit_week"),badge.grow(-2),15,PAPER,sans)
+		row = row.grow_individual(-100,0,0,0)
+	_text(tags[i],row,17,GREEN if tags[i] == owned_label else RED,sans)
 
 func _note() -> void:
-	var r := Rect2(691+maxi(0,items.size()-4)*172,405,325,129)
+	var r := Rect2(670+maxi(0,items.size()-4)*176,410,336,129)
 	hit.restore = r
-	_tilt(r,2)
-	_paper(r,Color("ffeaab"),Color("e2cc95"))
-	for y in range(433,534,25):
-		draw_line(Vector2(r.position.x+8,y),Vector2(r.end.x-8,y),Color("d4b67c88"))
-	draw_rect(Rect2(r.get_center().x-54,396,108,20),Color("dbbe76a6"))
+	_panel(r,SAND)
 	if snapshot != null:
 		draw_texture_rect(snapshot.get_texture(),Rect2(r.position+Vector2(8,10),Vector2(70,108)),false)
 	r = r.grow_individual(-73,0,0,0)
-	_text(Loc.t("fit_wearing").to_upper(),r.grow_individual(-10,-19,-10,-79),17,GREEN,heavy)
+	_text(Loc.t("fit_wearing").to_upper(),r.grow_individual(-10,-19,-10,-79),17,GREEN,sans)
 	_text(names[option][saved[option]],r.grow_individual(-12,-44,-12,-43),23,INK,pen)
-	_text(Loc.t("fit_restore"),r.grow_individual(-12,-87,-12,-9),17,RED,heavy)
+	_text(Loc.t("fit_restore"),r.grow_individual(-12,-87,-12,-9),17,RED,sans)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _colours() -> void:
 	if not dyes.is_empty():
-		_text(Loc.t("arm_colour"),Rect2(689,564,68,42),21,accent,heavy)
+		_text(Loc.t("arm_colour"),Rect2(689,564,68,42),21,BLUE,sans)
 		var selected := maxi(0,dyes.find(outfit[colour]))
 		var start := clampi(selected-2,0,maxi(0,dyes.size()-5))
 		var x := 763
 		if dyes.size() > 5:
 			hit.col_prev = Rect2(x,561,40,50)
-			_text("‹",hit.col_prev,34,accent,heavy)
+			_text("‹",hit.col_prev,34,BLUE,sans)
 			x += 40
 		for i in range(start,mini(start+5,dyes.size())):
 			var r := Rect2(x,567,36,36)
@@ -528,31 +584,26 @@ func _colours() -> void:
 			draw_rect(r,INK,false,1)
 			draw_rect(r.grow(-3),Color("ffffff99"),false,1)
 			if i == selected:
-				draw_rect(r.grow(4),INK,false,3)
+				draw_rect(r.grow(4),BLUE,false,3)
 			x += 47
 		if dyes.size() > 5:
 			hit.col_next = Rect2(x-4,561,40,50)
-			_text("›",hit.col_next,34,accent,heavy)
+			_text("›",hit.col_next,34,BLUE,sans)
 			x += 40
-		_text(names[colour][outfit[colour]],Rect2(x,561,1199-x,50),23,accent,pen,true)
+		_text(names[colour][outfit[colour]],Rect2(x,561,1199-x,50),23,BLUE,pen,true)
 	elif home:
-		_text(Loc.t("fit_match"),Rect2(698,561,465,52),23,accent,pen,true)
+		_text(Loc.t("fit_match"),Rect2(698,561,465,52),23,BLUE,pen,true)
 	if home:
 		hit.undo = Rect2(1210,559,156,55)
-		_text(Loc.t("fit_undo"),hit.undo,21,RED,heavy)
+		_text(Loc.t("fit_undo"),hit.undo,21,RED,sans)
 		draw_line(Vector2(1225,604),Vector2(1350,604),RED,2)
-	elif tags[index-first] != owned_label:
-		_text(Loc.t("fit_total")+" "+tags[index-first],Rect2(1202,561,166,50),24,RED,heavy)
 
 func _footer() -> void:
-	if Touch.on:
-		_text(Loc.t("fit_drag"),Rect2(32,751,1376,52),25,CREAM,pen)
-		return
 	var titles: Array = Loc.t("fit_hints")
 	var pad := Controls.pad
 	var hints := []
-	if home:
-		if not pad:
+	if home or departments.size() > 1:
+		if home and not pad:
 			hints.append(["1–4",titles[0]])
 		hints.append(["LB RB" if pad else "Tab",titles[4]])
 	hints.append(["← →",titles[1]])
@@ -568,7 +619,7 @@ func _footer() -> void:
 	for i in hints.size():
 		var x := 28+i*w
 		var key := Rect2(x,764,clampi(hints[i][0].length()*11+14,34,72),30)
-		draw_rect(key,CREAM)
-		_text(hints[i][0],key,16,INK,serif)
-		_text(hints[i][1],Rect2(key.end.x+6,757,w-key.size.x-12,44),19,CREAM,serif,true)
+		_panel(key,Color.TRANSPARENT,4,Color("fffcef99"),1)
+		_text(hints[i][0],key,16,PAPER,sans)
+		_text(hints[i][1],Rect2(key.end.x+6,757,w-key.size.x-12,44),17,PAPER,sans,true)
 

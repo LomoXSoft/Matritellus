@@ -668,6 +668,7 @@ func _maniquies() -> void:
 		var at := Vector2(p3.x, p3.z)
 		var n: Vector2 = faces["salvador"][1]
 		var mq = ManiquiS.new()
+		mq.store = "aldonza"
 		mq.setup(W, at, atan2(n.x, n.y) + float(s[1]), _gx(x) + WIN_SILL, false, true)
 		add_child(mq)
 		mannequins += 1

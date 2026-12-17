@@ -10,13 +10,14 @@ const COLS := 4
 const ROWS := 3
 const SLOTS := COLS * ROWS
 
-const CREAM := Color("ffedc5")
-const INK := Color("392516")
-const GREEN := Color("385135")
-const RED := Color("a8331e")
-const BLUE := Color("193b62")
+const Menu = preload("res://scripts/menu.gd")
+const CREAM := Color("fffcef")
+const INK := Menu.INK
+const GREEN := Color("495934")
+const RED := Menu.ALMAGRE
+const BLUE := Menu.ANIL
 const BOARD := Vector2(1440,810)
-const SHEET := Rect2(918,72,440,626)
+const SHEET := Rect2(920,69,440,642)
 const LABELS := ["inv_tab_obj","inv_tab_key"]
 # Row order in the atlas exported by tools/morral.mjs.
 const ART := [
@@ -28,7 +29,7 @@ const ART := [
 	"bacaladitos","bocata","jamon","otro","llave","bolsillo"
 ]
 const VERBS := {"cafe":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
-	"galletas_perro":"bag_feed","agenda":"bag_agenda","camara":"bag_camera"}
+	"galletas_perro":"bag_feed","agenda":"bag_agenda","camara":"bag_camera","libreta_eufrasia":"trapos_read"}
 
 var G
 var open := false
@@ -39,14 +40,11 @@ var _list_cache: Array = []
 var _hit := {}
 var _pending := ""
 var _confirm := false
-var _cloth: Texture2D
 var _pieces: Texture2D
-var _serif: SystemFont
-var _heavy: FontVariation
+var _sans: Font
 var _pen: Font
 var _notice := ""
 var _timer := Timer.new()
-var _desk := preload("res://scripts/fondo_panoramico.gd").new()
 
 func setup(game) -> void:
 	G = game
@@ -69,16 +67,9 @@ func toggle() -> void:
 func show_bag() -> void:
 	if open:
 		return
-	_cloth = load("res://assets/morral/lona.png")
 	_pieces = load("res://assets/morral/piezas.png")
-	if _serif == null:
-		_serif = SystemFont.new()
-		_serif.font_names = PackedStringArray(["Georgia","Noto Serif","Liberation Serif","DejaVu Serif","serif"])
-		_serif.fallbacks = [ThemeDB.fallback_font]
-		_heavy = FontVariation.new()
-		_heavy.base_font = _serif
-		_heavy.variation_embolden = 0.7
-		_pen = preload("res://scripts/menu.gd").paint_font()
+	_sans = ThemeDB.fallback_font
+	_pen = Menu.paint_font()
 	open = true
 	visible = true
 	sel = 0
@@ -98,9 +89,7 @@ func close() -> void:
 	_notice = ""
 	_hit.clear()
 	_timer.stop()
-	_cloth = null
 	_pieces = null
-	_desk.clear()
 	visible = false
 	G._hold_world(false)
 	if not G.paused and not Touch.on:
@@ -203,6 +192,9 @@ func key_items() -> Array:
 			"key": true,
 			"usable": true,
 		})
+	if G.stats.get("trapos","")=="done" and not G.chavisca:
+		out.append({"id":"libreta_eufrasia","icon":"agenda","name":Loc.t("trapos_book"),
+			"desc":Loc.t("trapos_desc"),"qty":1,"key":true,"usable":true})
 	# Peña neckerchief
 	var pena: String = Creator.PENAS[G.look_sel[11]] if G.look_sel.size() > 11 else ""
 	out.append({
@@ -353,6 +345,10 @@ func use_selected() -> bool:
 		if key != null and bool(key.get("usable", false)) and String(key["id"]) == "pitillo":
 			close()
 			return G.fumar.use()
+		if key != null and String(key["id"]) == "libreta_eufrasia":
+			close()
+			G.trapos.read_book()
+			return true
 		if key != null and String(key["id"]) == "agenda":
 			close()
 			G.open_agenda()
@@ -451,8 +447,7 @@ func _answer(discard: bool) -> void:
 		drop_selected()
 
 func _board() -> Transform2D:
-	var s := _desk.menu_scale(size)
-	return Transform2D(0.0, Vector2.ONE*s, 0.0, (size-BOARD*s)*0.5)
+	return Touch.menu_layout(size,BOARD,640,693)
 
 func _tap(p: Vector2) -> void:
 	for id in _hit:
@@ -553,28 +548,101 @@ func _tilt(rect: Rect2, degrees: float) -> Transform2D:
 	return Transform2D(deg_to_rad(degrees),centre).translated_local(-centre)
 
 static func art_region(id: String) -> Rect2:
-	var i := ART.find(id)
+	var i := ART.find("agenda" if id=="libreta_eufrasia" else id)
 	if i < 0:
 		i = ART.find("otro")
 	return Rect2((i%7)*224,floori(i/7.0)*224,224,224)
 
-func _icon(id: String, centre: Vector2, width: float, angle := 0.0, parent := Transform2D.IDENTITY) -> void:
+func _icon(id: String, centre: Vector2, width: float, angle := 0.0) -> void:
 	var r := Rect2(centre-Vector2.ONE*width*0.5,Vector2.ONE*width)
-	var src := art_region(id)
-	draw_set_transform_matrix(_board()*parent*_tilt(r,angle))
-	draw_texture_rect_region(_pieces,r,src)
-	draw_set_transform_matrix(_board()*parent)
+	if angle != 0:
+		draw_set_transform_matrix(_board()*_tilt(r,angle))
+	draw_texture_rect_region(_pieces,r,art_region(id))
+	if angle != 0:
+		draw_set_transform_matrix(_board())
 
-func _button(id: String, title: String, r: Rect2, ink: Color, parent := Transform2D.IDENTITY) -> void:
-	_hit[id] = parent*r
-	draw_rect(Rect2(r.position+Vector2(1,4),r.size),INK)
-	draw_rect(r,ink)
-	draw_rect(r,INK,false,2,true)
-	var seam := r.grow(-6)
-	var points := [seam.position,Vector2(seam.end.x,seam.position.y),seam.end,Vector2(seam.position.x,seam.end.y)]
-	for i in 4:
-		draw_dashed_line(points[i],points[(i+1)%4],Color("f9d99d"),1.4,5)
-	_text(title,r.grow(-10),26,CREAM,_heavy)
+func _box(r: Rect2, fill: Color, radius: int, edge := Color.TRANSPARENT, border := 0, bottom := -1) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.set_corner_radius_all(radius)
+	if bottom >= 0:
+		box.corner_radius_bottom_left = bottom
+		box.corner_radius_bottom_right = bottom
+	box.border_color = edge
+	box.set_border_width_all(border)
+	draw_style_box(box,r)
+
+func _underline(value: String, r: Rect2, px: int) -> void:
+	var font := Loc.cjk as Font if Loc.lang == "ja" and Loc.cjk != null else _pen
+	var w := minf(r.size.x,font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+14)
+	var centre := r.get_center()+Vector2(0,px*0.64)
+	draw_colored_polygon(Transform2D(Menu.LEAN,centre)*Menu.brush_stroke(w,0,0.5),RED)
+
+func _button(id: String, title: String, r: Rect2, ink: Color, selected := false) -> void:
+	_hit[id] = r
+	_text(title,r.grow(-6),29,ink,_pen)
+	if selected:
+		_underline(title,r.grow(-6),29)
+
+func _draw_bag() -> void:
+	var bag := Rect2(47,56,828,666)
+	var edge := Color("485533")
+	var brass := Color("f4c769")
+	_box(Rect2(286,12,348,176),Color.TRANSPARENT,170,Color("925937"),21)
+	_box(Rect2(bag.position+Vector2(3,6),bag.size),Color("5c48252e"),83,Color.TRANSPARENT,0,49)
+	_box(bag,Color("738050"),83,edge,5,49)
+	for x in [65,857]:
+		draw_dashed_line(Vector2(x,144),Vector2(x,686),Color("ded9ad99"),2,5)
+	draw_dashed_line(Vector2(82,704),Vector2(840,704),Color("ded9ad99"),2,5)
+	_box(Rect2(46,56,830,106),Color("88945b"),83,edge,5,14)
+	for x in [180,742]:
+		_box(Rect2(x-22,58,44,104),Color("9b5b39"),4,Color.TRANSPARENT,0,21)
+		_box(Rect2(x-30,79,60,40),Color.TRANSPARENT,7,brass,6)
+		draw_line(Vector2(x,95),Vector2(x,118),brass,6)
+		draw_circle(Vector2(x,137),6.5,brass,true,-1,true)
+	_box(Rect2(294,69,334,75),Color("fbf1d8"),8)
+	_box(Rect2(300,75,322,63),Color.TRANSPARENT,6,Color("d6bd93"),1)
+	_icon("azafran",Vector2(371,105),48)
+	_text(Loc.t("bag_title"),Rect2(400,73,202,66),38,GREEN,_pen)
+
+func _draw_tabs() -> void:
+	for i in 2:
+		var r := Rect2(92 if i == 0 else 239,183,135 if i == 0 else 193,60)
+		_hit["normal" if i == 0 else "key"] = r
+		_box(r,BLUE if i == tab else Color("f1e7c9"),8)
+		_text(Loc.t(LABELS[i]),r.grow(-7),26,CREAM if i == tab else INK,_pen)
+	var enabled := _pages() > 1
+	for side in [-1,1]:
+		var r := Rect2(711+side*64,183,62,60)
+		if enabled:
+			_hit["prev" if side < 0 else "next"] = r
+		_text("‹" if side < 0 else "›",r,42,CREAM if enabled else Color("fffcef77"),_sans)
+	_text("%d / %d" % [_page()+1,_pages()],Rect2(707,183,70,60),22,CREAM,_sans)
+
+func _draw_pocket(cell: int) -> void:
+	var r := Rect2(92+(cell%COLS)*188,264+floori(cell/float(COLS))*144,173,132)
+	var index := _page()*SLOTS+cell
+	var empty := index >= _list_cache.size()
+	var active := not empty and index == sel
+	if active:
+		_box(r.grow(4),CREAM,10,BLUE,4,26)
+	else:
+		if not empty:
+			_box(Rect2(r.position+Vector2(0,3),r.size),Color("4e5e3b"),6,Color.TRANSPARENT,0,22)
+		_box(r,Color("85915f") if empty else Color("c9cda6"),6,Color.TRANSPARENT,0,22)
+	var lip := Color("667648") if empty else Color("aab17c")
+	_box(Rect2(r.position,Vector2(r.size.x,6)),BLUE if active else lip,4,Color.TRANSPARENT,0,0)
+	if empty:
+		draw_circle(r.get_center(),3,Color("5a6940"))
+		return
+	var it: Dictionary = _list_cache[index]
+	_hit[str(index)] = r
+	_icon(it.id,r.get_center()+Vector2(0,-3 if active else 0),106 if active else 100)
+	if it.qty > 1:
+		var width := 24 + str(it.qty).length()*12
+		var ticket := Rect2(r.end-Vector2(width+7,36),Vector2(width,30))
+		_box(ticket,BLUE if active else CREAM,4)
+		_text("×%d" % it.qty,ticket,19,CREAM if active else INK,_sans)
 
 func _draw() -> void:
 	if not open:
@@ -582,81 +650,47 @@ func _draw() -> void:
 	_refresh_selection()
 	_hit.clear()
 	var board := _board()
+	draw_rect(Rect2(Vector2.ZERO,size),Menu.LIME)
+	var base := 65.0*board.get_scale().y
+	draw_rect(Rect2(0,size.y-base,size.x,base),BLUE)
 	draw_set_transform_matrix(board)
-	_desk.paint(self,board.origin/board.get_scale())
-	draw_texture(_cloth,Vector2.ZERO)
-	_icon("azafran",Vector2(343,111),58,-4)
-	_text(Loc.t("bag_title"),Rect2(374,74,239,67),42,GREEN,_pen)
-	for i in 2:
-		var r := Rect2(94+i*231,184,218 if i == 0 else 258,61)
-		_hit["normal" if i == 0 else "key"] = r
-		var src := Rect2(193,1344,256,77) if i == tab else Rect2(456,1344,261,77)
-		draw_texture_rect_region(_pieces,r.grow_individual(3,5,3,10),src)
-		_icon("bolsillo" if i == 0 else "llave",r.position+Vector2(29,30),34)
-		_text(Loc.t(LABELS[i]),r.grow_individual(-50,-6,-12,-6),25,INK if i == tab else CREAM,_heavy)
-	for side in [-1,1]:
-		var r := Rect2(693+side*75,188,54,51)
-		if _pages() > 1:
-			_hit["prev" if side < 0 else "next"] = r.grow(5)
-		draw_rect(r,Color("82431e") if _pages()>1 else Color("66442677"))
-		draw_rect(r.grow(-2),Color("c39758"),false,2)
-		_text("‹" if side < 0 else "›",r,39,CREAM if _pages()>1 else Color("bba579"),_heavy)
-	_text("%d / %d" % [_page()+1,_pages()],Rect2(674,184,92,57),24,CREAM,_heavy)
+	_draw_bag()
+	_draw_tabs()
 	for cell in SLOTS:
-		var r := Rect2(93+(cell%COLS)*188,267+floori(cell/float(COLS))*144,173,132)
-		var index := _page()*SLOTS+cell
-		if index >= _list_cache.size():
-			draw_circle(r.get_center(),4,Color("43352277"))
-			continue
-		var it: Dictionary = _list_cache[index]
-		_hit[str(index)] = r
-		if index == sel:
-			draw_texture_rect_region(_pieces,r.grow(8),Rect2(0,1342,189,148))
-		_icon(it.id,r.get_center()+Vector2(0,-2 if index == sel else 2),114 if index == sel else 107,-7 if cell%2 == 0 else 6)
-		if it.qty > 1:
-			var width := 28 + str(it.qty).length()*14
-			var ticket := Rect2(r.end-Vector2(width+9,37),Vector2(width,30))
-			draw_set_transform_matrix(_board()*_tilt(ticket,-4))
-			draw_rect(ticket,CREAM)
-			draw_rect(ticket,INK,false,1)
-			_text("×%d" % it.qty,ticket,21,INK,_heavy)
-			draw_set_transform_matrix(_board())
+		_draw_pocket(cell)
 	_draw_sheet()
-	draw_set_transform_matrix(_board())
-	_hit.close = Rect2(1350,22,64,64)
-	draw_circle(_hit.close.get_center(),31,RED,true,-1,true)
-	draw_circle(_hit.close.get_center(),31,CREAM,false,3,true)
-	_text("×",_hit.close,46,CREAM,_serif)
-	_footer()
+	_hit.close = Rect2(1370,8,64,64)
+	_text("×",_hit.close,38,GREEN,_sans)
+	if not Touch.on:
+		var footer := board
+		footer.origin.y = size.y - BOARD.y*board.get_scale().y
+		draw_set_transform_matrix(footer)
+		_footer()
+		draw_set_transform_matrix(board)
 	if _pending != "":
 		_draw_dialog()
 	elif not _notice.is_empty():
 		var r := Rect2(76,650,764,66)
-		draw_rect(r,Color("18332a"))
-		draw_rect(r,CREAM,false,2)
-		_text(_notice,r.grow(-8),23,CREAM,_heavy,false,true)
+		_box(r,CREAM,6,GREEN,2)
+		_text(_notice,r.grow(-8),23,INK,_sans,false,true)
 
 func _draw_sheet() -> void:
-	var tilt := _tilt(SHEET,1.4)
-	draw_set_transform_matrix(_board()*tilt)
-	_text(Loc.t("bag_pocket" if tab == 0 else "bag_important").to_upper(),Rect2(990,99,296,37),21,RED,_heavy)
-	for y in [137,141]:
-		draw_line(Vector2(957,y),Vector2(1319,y),RED,1.3,true)
+	_box(Rect2(SHEET.position+Vector2(2,4),SHEET.size),Color("d4bd9b"),6)
+	_box(SHEET,CREAM,6,Color("d6cbb9"),1)
+	_text(Loc.t("bag_pocket" if tab == 0 else "bag_important").to_upper(),Rect2(960,96,360,40),18,RED,_sans)
+	draw_line(Vector2(960,144),Vector2(1320,144),Color("cdbfa9"),1)
 	var it = _selected_item()
 	if it == null:
-		_icon("azafran",Vector2(1138,268),190,-6,tilt)
-		_text(Loc.t("inv_empty_obj" if tab == 0 else "inv_empty_key"),Rect2(953,365,370,200),26,INK,_serif,false,true)
-		_button("back",Loc.t("tch_close"),Rect2(947,608,382,60),BLUE,tilt)
+		_icon("azafran",Vector2(1140,268),190,-6)
+		_text(Loc.t("inv_empty_obj" if tab == 0 else "inv_empty_key"),Rect2(955,365,370,200),26,INK,_sans,false,true)
+		_button("back",Loc.t("tch_close"),Rect2(949,628,382,60),BLUE)
 		return
-	_icon(it.id,Vector2(1138,255),204,-7,tilt)
-	var stamp := Rect2(1241,316,78,40)
-	draw_set_transform_matrix(_board()*tilt*_tilt(stamp,7))
-	for n in [0,4]:
-		draw_rect(stamp.grow(-n),RED,false,1.5,true)
-	_text("× %d" % it.qty,stamp.grow(-5),23,RED,_heavy)
-	draw_set_transform_matrix(_board()*tilt)
-	_text(it.name,Rect2(946,365,384,61),37,BLUE,_pen)
-	_text(it.desc,Rect2(954,430,368,89),23,INK,_serif,false,true)
+	_icon(it.id,Vector2(1140,253),185,-4)
+	_text("× %d" % it.qty,Rect2(1228,309,104,40),22,INK,_sans)
+	var title := Rect2(948,359,384,61)
+	_text(it.name,title,37,BLUE,_pen)
+	_underline(it.name,title,37)
+	_text(it.desc,Rect2(956,431,368,98),21,INK,_sans,false,true)
 	var tech := tech_line(it.id).trim_prefix("(").trim_suffix(")")
 	if it.id == "agenda":
 		tech = Loc.t("bag_news")
@@ -666,38 +700,32 @@ func _draw_sheet() -> void:
 		tech = Loc.t("inv_key_lock")
 	elif tech == "" and it.id.begins_with("m_"):
 		tech = Loc.t("bag_market")
-	for y in [526,595]:
-		draw_dashed_line(Vector2(956,y),Vector2(1320,y),Color("af8154"),1.5,5)
-	_text(tech,Rect2(954,531,368,59),21,GREEN,_heavy,false,true)
+	_text(tech,Rect2(954,534,372,85),25,GREEN,_pen,false,true)
+	draw_line(Vector2(948,626),Vector2(1332,626),Color("cdbfa9"),1)
 	var usable: bool = it.get("usable",false)
 	var can_drop: bool = tab == 0 and it.get("droppable",false)
-	var r := Rect2(947,611,183 if can_drop else 382,60)
+	var r := Rect2(949,628,183 if can_drop else 382,60)
 	if usable:
-		_button("use",Loc.t(VERBS.get(it.id,"inv_use")),r,GREEN,tilt)
+		_button("use",Loc.t(VERBS.get(it.id,"inv_use")),r,BLUE)
 	else:
-		_button("back",Loc.t("tch_close"),r,BLUE,tilt)
+		_button("back",Loc.t("tch_close"),r,BLUE)
 	if can_drop:
-		_button("drop",Loc.t("inv_drop"),Rect2(1146,611,183,60),RED,tilt)
+		_button("drop",Loc.t("inv_drop"),Rect2(1148,628,183,60),RED)
 
 func _draw_dialog() -> void:
 	_hit.clear()
-	draw_rect(_board().affine_inverse()*Rect2(Vector2.ZERO,size),Color("251507bd"))
-	var r := Rect2(420,262,600,286)
-	draw_rect(r,CREAM)
-	draw_rect(r.grow(-10),Color("996735"),false,3)
-	_text(Loc.t("bag_ask"),Rect2(460,284,520,59),40,BLUE,_pen)
+	draw_rect(_board().affine_inverse()*Rect2(Vector2.ZERO,size),Color("251507ad"))
+	_box(Rect2(430,270,580,270),CREAM,8)
+	_text(Loc.t("bag_ask"),Rect2(460,300,520,59),40,BLUE,_pen)
 	var it = _selected_item()
-	_text(it.name,Rect2(453,352,534,42),27,INK,_heavy)
+	var label: String = it.name
 	if it.qty > 1:
-		_text(Loc.t("bag_amount") % it.qty,Rect2(453,397,534,36),23,INK,_serif)
-	_button("keep",Loc.t("bag_keep"),Rect2(460,451,248,61),BLUE)
-	_button("discard",Loc.t("bag_one" if it.qty > 1 else "inv_drop"),Rect2(732,451,248,61),RED)
-	draw_rect(_hit["discard" if _confirm else "keep"].grow(6),Color("db9323"),false,5)
+		label += " · " + Loc.t("bag_amount") % it.qty
+	_text(label,Rect2(456,365,528,60),22,INK,_sans,false,true)
+	_button("keep",Loc.t("bag_keep"),Rect2(460,443,248,61),BLUE,not _confirm)
+	_button("discard",Loc.t("bag_one" if it.qty > 1 else "inv_drop"),Rect2(732,443,248,61),RED,_confirm)
 
 func _footer() -> void:
-	if Touch.on:
-		_text(Loc.t("bag_touch"),Rect2(50,750,1340,55),25,CREAM,_pen)
-		return
 	var pad := Controls.pad
 	var hints := [["LB RB" if pad else "Tab","bag_tabs"],["← ↑ ↓ →","bag_select"]]
 	if _pages() > 1 and not pad:
@@ -710,6 +738,6 @@ func _footer() -> void:
 	var width := 1372.0/hints.size()
 	for i in hints.size():
 		var key := Rect2(34+i*width,763,17+12*hints[i][0].length(),33)
-		draw_rect(key,CREAM)
-		_text(hints[i][0],key,18,INK,_serif)
-		_text(Loc.t(hints[i][1]),Rect2(key.end.x+10,753,width-key.size.x-22,53),21,CREAM,_serif,true)
+		_box(key,Color.TRANSPARENT,4,Color("fffcef99"),1)
+		_text(hints[i][0],key,18,CREAM,_sans)
+		_text(Loc.t(hints[i][1]),Rect2(key.end.x+10,753,width-key.size.x-22,53),18,CREAM,_sans,true)

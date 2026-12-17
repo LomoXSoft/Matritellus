@@ -4,6 +4,12 @@ extends CanvasLayer
 const Minimap = preload("res://scripts/minimap.gd")
 const Gauge = preload("res://scripts/gauge.gd")
 const Bits = preload("res://scripts/hud_bits.gd")
+const Foot = preload("res://scripts/hud_pie.gd")
+const Notice = preload("res://scripts/avisos.gd")
+const Harvest = preload("res://scripts/hud_cosecha.gd")
+const Indicator = preload("res://scripts/hud_indicadores.gd")
+const MissionTitle = preload("res://scripts/hud_titulo.gd")
+const ResourceBar = preload("res://scripts/hud_recursos.gd")
 const Portrait = preload("res://scripts/portrait.gd")
 const INK := Color("4a3424")
 const CREAM := Color("fff6e0")
@@ -14,9 +20,13 @@ const INDIGO := Color("3b5fa8")
 var root: Control
 var obj_tag: Label
 var obj_text: Label
-var timer_slot: Control
-var timer_label: Label
-var bottle_rects: Array = []
+var indicator_slot: Control
+var indicator_strip: Indicator.Strip
+var timer_slot: Indicator
+var suspicion_slot: Indicator
+var meter_slot: Indicator
+var harvest: Harvest
+var harvest_slot: Control
 var counts: Label
 var street_slot: Control
 var street: Label
@@ -30,14 +40,14 @@ var prompt: RichTextLabel
 var prompt_bounds: Rect2 = Rect2()
 var _split_hud := false
 var _split_count := 2
-var toast_slot: Control
+var toast_slot: Notice
 var toast_label: RichTextLabel
 var limit_slot: Control                # out of town: the count-down to turn back (limite.gd)
 var limit_title: Label
 var limit_count: Label
 var limit_sub: Label
 var _toast_t := 0.0
-var card_box: Control
+var card_box: MissionTitle
 var fx                          # what speed, nitro and a wrecked car do to the edges of the screen (hud_bits.gd ScreenFx)
 var heat_arc                    # how fed up the police are: an arc over the map (hud_bits.gd HeatArc)
 var obj_box: Control            # the objective, top left
@@ -56,15 +66,13 @@ var street_box: Control
 var _street_name := ""
 var _street_tween: Tween
 var phone_panel                  # barrudo.gd, created at the first call
-var tally: Array = []           # the counters on the slate: [icon, label] for money, saffron, Puntos Cívicos, tags
-var _tally_was: Array = ["", "", "", ""]
-var _tally_vals: Array = []     # the numbers it showed last (to say how much each has gone up or down)
+var tally: ResourceBar
 var tally_slot: MarginContainer
 var bare := false               # the Modo Chavisca: no calendar, no slate and no minimap (the user, 23 Nov 2026: "Aquí no
                                 # hace falta saber la hora ni el dinero ni el azafrán que tienes. Ni tampoco el minimapa")
 var _tally_tween: Tween
 const TALLY_UP := -96           # where it waits, off the top of the screen
-const TALLY_DOWN := 16
+const TALLY_DOWN := 18
 var dlg_bubble: Control
 var dlg_pointer                 # its tail, reaching towards whoever is talking (hud_bits.gd Pointer)
 var stamp_box: Control          # the rubber stamp that comes down when an errand is done
@@ -74,7 +82,6 @@ var _save_tween: Tween
 var stamp_text: Label
 var _stamp_tween: Tween
 var _stamp_wait := ""          # a stamp waiting for the screen to come back from black
-var _card_tween: Tween
 var _tilts: Array = []          # [control, degrees]: boxes that hang a little crooked
 var radio_box                   # the car radio's front, with the station just tuned in and what is playing (hud_bits.gd CarRadio)
 var radio_slot: MarginContainer
@@ -137,14 +144,6 @@ var _hud_fade_nodes: Array = []
 var heat_bar: ProgressBar
 var heat_label: Label
 var heat_fill: StyleBoxFlat
-var suspicion_slot: Control
-var suspicion_label: Label
-var suspicion_bar: ProgressBar
-var suspicion_fill: StyleBoxFlat
-var meter_slot: Control         # a plain meter, top centre: how hot Javi's roast chicken still is (trabajos.gd)
-var meter_label: Label
-var meter_bar: ProgressBar
-var meter_fill: StyleBoxFlat
 var hp_bar: ProgressBar
 var hp_fill: StyleBoxFlat
 var bar_top: ColorRect
@@ -206,94 +205,34 @@ func _ready() -> void:
 	play_ui.add_child(fx)
 
 	# objective (top left) — the tag shows the day and the scripted moment, never a clock
-	var op := _skinned("calendar")         # the errand, on a leaf of a desk calendar: the day on the añil band, rings along the top
-	op.draw.connect(func(): Bits.rings(op))
+	var op := Foot.Calendar.new()
 	obj_box = op
-	var ov := VBoxContainer.new()
-	ov.add_theme_constant_override("separation", 4)
-	obj_tag = _label(15, Color("fff6e0"))
-	obj_text = _label(21, INK)
+	obj_tag = Label.new()  # retains the day and time while the leaf is put away
+	obj_tag.hide()
+	op.add_child(obj_tag)
+	obj_text = _label(18, Foot.Menu.INK)
 	obj_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	obj_text.custom_minimum_size = Vector2(360, 0)
-	ov.add_child(obj_tag); ov.add_child(obj_text); op.add_child(ov)
-	obj_slot = _slot(play_ui, op, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN)
+	obj_text.custom_minimum_size = Vector2(322, 0)
+	op.add_child(obj_text)
+	obj_slot = _slot(play_ui, op, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN, 16, 18)
+	obj_slot.add_theme_constant_override("margin_left", 24)
 
-	# timer + bottles (top centre)
-	var tp := _skinned("slate")
-	var tv := VBoxContainer.new()
-	timer_label = _label(46, CREAM)
-	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var hb := HBoxContainer.new()
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 5)
-	for i in range(6):
-		var r := ColorRect.new()
-		r.custom_minimum_size = Vector2(11, 24)
-		hb.add_child(r)
-		bottle_rects.append(r)
-	tv.add_child(timer_label); tv.add_child(hb); tp.add_child(tv)
-	timer_slot = _slot(play_ui, tp, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN)
-	timer_slot.visible = false
+	indicator_strip = Indicator.Strip.new()
+	timer_slot = Indicator.new()
+	suspicion_slot = Indicator.new()
+	meter_slot = Indicator.new()
+	for part in [timer_slot, suspicion_slot, meter_slot]:
+		indicator_strip.add_child(part)
+	indicator_slot = _slot(play_ui, indicator_strip, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 18)
 
-	# suspicion meter (top centre, below timer): used while tailing the kebab delivery van
-	var sup := _panel(Color("f5ebd6f0"), 14, 3, INK)
-	var suv := VBoxContainer.new()
-	suv.alignment = BoxContainer.ALIGNMENT_CENTER
-	suv.add_theme_constant_override("separation", 4)
-	suspicion_label = _label(15, INK)
-	suspicion_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	suspicion_label.text = Loc.t("sab_susp")
-	var sub := _bar(210, GOLD)
-	suspicion_bar = sub[0]
-	suspicion_fill = sub[1]
-	suspicion_bar.custom_minimum_size = Vector2(210, 14)
-	suv.add_child(suspicion_label)
-	suv.add_child(suspicion_bar)
-	sup.add_child(suv)
-	suspicion_slot = _slot(play_ui, sup, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 68)
-	suspicion_slot.visible = false
-	var mp := _panel(Color("f5ebd6f0"), 14, 3, INK)          # (the same look, in the same place)
-	var mv := VBoxContainer.new()
-	mv.alignment = BoxContainer.ALIGNMENT_CENTER
-	mv.add_theme_constant_override("separation", 4)
-	meter_label = _label(15, INK)
-	meter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var mb := _bar(210, GOLD)
-	meter_bar = mb[0]
-	meter_fill = mb[1]
-	meter_bar.custom_minimum_size = Vector2(210, 14)
-	mv.add_child(meter_label)
-	mv.add_child(meter_bar)
-	mp.add_child(mv)
-	meter_slot = _slot(play_ui, mp, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 68)
-	meter_slot.visible = false
+	# The harvest can be untimed. Job timers remain under their own scripts' control.
+	harvest = Harvest.new()
+	harvest_slot = _slot(play_ui, harvest, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 18)
+	harvest_slot.hide()
 
-	# counters (top right)
-	var cp := _skinned("slate")            # the tally, chalked up on the bar's slate
-	counts = _label(19, Color("f4f0e4"))   # (the old line of text: kept for whoever reads it, never shown)
-	var th := HBoxContainer.new()
-	th.add_theme_constant_override("separation", 6)
-	for kind in ["coin", "saffron", "pc", "spray"]:
-		var pic = Bits.Icon.new(kind)
-		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var num := _label(20, Color("f4f0e4"))
-		num.custom_minimum_size = Vector2(34, 0)
-		# "+15", "-100": how much it has just gone up or down. It hangs under the slate, outside it, big and outlined
-		var change := _label(30, Color("35f06a"))
-		change.add_theme_color_override("font_outline_color", Color("1a120c"))
-		change.add_theme_constant_override("outline_size", 10)
-		change.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		change.visible = false
-		play_ui.add_child(change)
-		th.add_child(pic)
-		th.add_child(num)
-		if kind != "spray":
-			var gap := Control.new()
-			gap.custom_minimum_size = Vector2(8, 0)
-			th.add_child(gap)
-		tally.append([pic, num, change])
-	cp.add_child(th)
-	tally_slot = _slot(play_ui, cp, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, 16, TALLY_UP)
+	counts = _label(19, Color("f4f0e4"))   # Legacy text summary, never shown.
+	tally = ResourceBar.new()
+	tally_slot = _slot(play_ui, tally, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN, 16, TALLY_UP)
 
 	# heat: how fed up the local police are with you. It is drawn as an arc over the map (further down); the label and
 	# the bar are kept, unseen, for whoever reads them.
@@ -303,10 +242,12 @@ func _ready() -> void:
 	heat_fill = hb1[1]
 
 	# street name (bottom centre)
-	var sp := _skinned("tile")             # the name of the street, on a tile like the ones on the corners
-	street = _label(18, Color("1e45a8"))
+	var sp := Foot.Tile.new()
+	street = _label(23, Foot.DEEP)
+	street.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	street.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	sp.add_child(street)
-	street_slot = _slot(play_ui, sp, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_END, 16)
+	street_slot = _slot(play_ui, sp, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_END, 22)
 	street_box = sp
 	sp.modulate.a = 0.0                    # (it only comes up for a moment as you turn into a street)
 
@@ -321,7 +262,9 @@ func _ready() -> void:
 		readout.hide()
 		play_ui.add_child(readout)
 	gauge = Gauge.new()
-	speed_slot = _slot(play_ui, gauge, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END, 10)
+	# Centre of the dial sits 135 px from the right, in line with Acelerar.
+	speed_slot = _slot(play_ui, gauge, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END, 9)
+	speed_slot.add_theme_constant_override("margin_right", 29)
 	speed_slot.visible = false
 
 	# minimap (bottom left)
@@ -369,11 +312,12 @@ func _ready() -> void:
 	prompt = pb["label"]
 	prompt_slot = pb["panel"]
 	play_ui.add_child(prompt_slot)
-	var top := _skinned("bubble")                 # (what the game tells you: the bubbles' paper white too, ink on it -- it was fired clay)
-	toast_label = _rich(21, INK)
-	top.add_child(toast_label)
-	toast_slot = _slot(play_ui, top, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 118)
-	toast_slot.visible = false
+	toast_slot = Notice.new()
+	play_ui.add_child(toast_slot)
+	toast_label = _rich(19, Notice.INK)
+	toast_label.fit_content = false
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_slot.add_child(toast_label)
 	# over the menus too: play_ui comes before the menu in root, and "Guardao" from the pause went under it (the user,
 	# 30 Nov 2026: «el mensaje de "guardao" salía detrás del menú de pausa y no se veía bien»)
 	toast_slot.z_index = 20
@@ -432,23 +376,15 @@ func _ready() -> void:
 	box_slot = _slot(play_ui, bx, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 12)
 	box_slot.visible = false
 
-	# moment / mission card
-	card_box = _skinned("poster")
-	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", -2)
-	card_sub = _rich(19, TERRA)
-	card_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	card_title = _label(40, INK)
+	card_box = MissionTitle.new()
+	card_title = _label(46, Foot.Menu.ANIL)
+	card_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var rule := ColorRect.new()                # a printer's rule between the two
-	rule.color = Color(0.29, 0.2, 0.14, 0.55)
-	rule.custom_minimum_size = Vector2(120, 2)
-	rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	cv.add_child(card_sub); cv.add_child(rule); cv.add_child(card_title)
-	card_box.add_child(cv)
-	_slot(play_ui, card_box, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN, 16, 150)
-	_tilts.append([card_box, -2.5])
-	card_box.modulate.a = 0.0
+	card_sub = _rich(22, Foot.Menu.INK)
+	card_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_box.add_child(card_title)
+	card_box.add_child(card_sub)
+	play_ui.add_child(card_box)
 
 	# the stamp: comes down in the middle of the screen when an errand is done
 	stamp_box = PanelContainer.new()
@@ -460,6 +396,8 @@ func _ready() -> void:
 	outer.set_content_margin_all(9)
 	stamp_box.add_theme_stylebox_override("panel", outer)
 	var inner_p := PanelContainer.new()
+	# _slot ignores the outer panel. The inner one also intercepts taps at zero alpha.
+	inner_p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var inner := StyleBoxFlat.new()
 	inner.bg_color = Color(0, 0, 0, 0)
 	inner.border_color = Color(0.78, 0.1, 0.1, 0.9)
@@ -473,7 +411,7 @@ func _ready() -> void:
 	_slot(play_ui, stamp_box, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER, 16, 150)
 	_tilts.append([stamp_box, -10.0])
 	stamp_box.modulate.a = 0.0
-	_hud_fade_nodes = [fx, obj_slot, timer_slot, suspicion_slot, meter_slot, tally_slot, street_slot, speed_slot, map_slot, prompt_slot]
+	_hud_fade_nodes = [fx, obj_slot, indicator_slot, harvest_slot, tally_slot, street_slot, speed_slot, map_slot, prompt_slot]
 
 	# vehicle controls card: appears along the bottom after 5 s stationary inside a vehicle (desktop & gamepad only;
 	# touch screens already have situational buttons so they only fade the HUD)
@@ -502,7 +440,14 @@ func _ready() -> void:
 	car_hints_slot.visible = false
 
 	# dialogue box
-	var dp := _skinned("bubble")               # a bubble; its tail (below) points at whoever is talking
+	var dp := PanelContainer.new()
+	var skin := _skin("bubble")
+	var padding := StyleBoxEmpty.new()
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		padding.set_content_margin(side, skin.get_content_margin(side))
+	dp.add_theme_stylebox_override("panel", padding)
+	dlg_pointer = Bits.Pointer.new(skin)
+	dp.add_child(dlg_pointer)
 	dp.custom_minimum_size = Vector2(780, 140)
 	dlg_bubble = dp
 	var dv := VBoxContainer.new()
@@ -546,10 +491,6 @@ func _ready() -> void:
 	bar_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bar_bottom)
 	dlg_slot = _slot(root, dp, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_END, DLG_MARGIN)
-	dlg_pointer = Bits.Pointer.new()
-	dlg_pointer.bubble = dp
-	dlg_slot.add_child(dlg_pointer)            # (inside the slot: shown and hidden with the bubble, drawn over its edge)
-	dlg_pointer.top_level = true
 	dlg_tag = PanelContainer.new()
 	dlg_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dlg_tag_text = _label(22, Color.WHITE)
@@ -748,7 +689,7 @@ func _skin(kind: String) -> StyleBoxTexture:
 	var img := Image.create(n, n + 6, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
-	var rad := 9.0 if kind == "slate" else (6.0 if kind in ["tile", "poster", "photo"] else (20.0 if kind == "bubble" else (8.0 if kind == "calendar" else (11.0 if kind == "pill" else 14.0))))
+	var rad := 9.0 if kind == "slate" else (6.0 if kind in ["tile", "photo"] else (20.0 if kind == "bubble" else (8.0 if kind == "calendar" else (11.0 if kind == "pill" else 14.0))))
 	for y in range(n + 6):
 		for x in range(n):
 			var px := Vector2(x + 0.5, y + 0.5)
@@ -808,17 +749,6 @@ func _skin(kind: String) -> StyleBoxTexture:
 						col = Color(0.985, 0.98, 0.96, 1.0).darkened(grain * 0.02)
 						if edge < 1.2:
 							col = Color(0.55, 0.5, 0.45, 1.0)
-					"poster":           # a fiestas poster: cream paper, a band of colour top and bottom, tape on the corners
-						col = Color(1.0, 0.955, 0.84, 0.98).darkened(grain * 0.05)
-						if px.y < 15.0 or px.y > n - 9.0:
-							col = Color(0.8, 0.22, 0.16, 1.0).darkened(grain * 0.08)
-						elif px.y < 18.0 or px.y > n - 12.0:
-							col = Color(0.95, 0.72, 0.2, 1.0)
-						if edge < 1.6:
-							col = Color(0.29, 0.2, 0.14, 1.0)
-						var tape := minf(absf((px.x + px.y) - 16.0), absf((n - px.x + px.y) - 16.0))      # across the two top corners
-						if tape < 5.5:
-							col = Color(0.93, 0.9, 0.7, 0.82).darkened(grain * 0.06)
 					"gold":             # a brass tag, for the key to press
 						col = Color(0.96, 0.72, 0.2, 0.97).darkened(grain * 0.04)
 						col = col.lightened(clampf(0.5 - px.y / n, 0.0, 1.0) * 0.3)
@@ -834,8 +764,6 @@ func _skin(kind: String) -> StyleBoxTexture:
 	sb.content_margin_left = 18; sb.content_margin_right = 18; sb.content_margin_top = 8; sb.content_margin_bottom = 15
 	if kind == "slate":
 		sb.content_margin_top = 10; sb.content_margin_bottom = 17
-	elif kind == "poster":
-		sb.content_margin_top = 22; sb.content_margin_bottom = 20; sb.content_margin_left = 34; sb.content_margin_right = 34
 	elif kind == "photo":
 		sb.content_margin_left = 6; sb.content_margin_right = 6; sb.content_margin_top = 6; sb.content_margin_bottom = 12
 	elif kind == "bubble":
@@ -1015,37 +943,22 @@ func set_heat(heat: float, chasing: bool, t: float, elite := false) -> void:
 	heat_fill.bg_color = (Color("2f6bff") if int(t * 5.0) % 2 == 0 else Color("e23b3b")) if chasing else GOLD
 
 func set_suspicion(level: float, on: bool) -> void:
-	if suspicion_slot == null:
-		return
-	suspicion_slot.visible = on
 	if not on:
+		suspicion_slot.hide()
 		return
-	var k := clampf(level, 0.0, 1.0)
-	suspicion_label.text = Loc.t("sab_susp")
-	suspicion_bar.value = k
-	if k >= 0.72:
-		suspicion_fill.bg_color = Color("d93829")
-	elif k >= 0.4:
-		suspicion_fill.bg_color = Color("e88a2a")
-	else:
-		suspicion_fill.bg_color = GOLD
+	var ink := Indicator.RED if level >= 0.72 else (Indicator.ORANGE if level >= 0.4 else Indicator.GOLD)
+	var title: String = Loc.t("sab_susp")
+	suspicion_slot.gauge(Indicator.Kind.EYES, title.left(1) + title.substr(1).to_lower(), level, ink)
 
-## A meter with its words over it, top centre (Javi's chicken going cold: trabajos.gd); `on` false hides it
-func set_meter(text: String, level: float, colour: Color, on: bool) -> void:
-	if meter_slot == null:
-		return
-	meter_slot.visible = on
-	if not on:
-		return
-	meter_label.text = text
-	meter_bar.value = clampf(level, 0.0, 1.0)
-	meter_fill.bg_color = colour
+func set_chicken(band: String, heat: float) -> void:
+	var ink := Indicator.RED if band == "caliente" else (Indicator.ORANGE if band == "templao" else Color("4478b6"))
+	meter_slot.gauge(Indicator.Kind.CHICKEN, Loc.t("pollo_meter_" + band), heat, ink)
 
 ## Who is talking: their name on a tab over the bubble's edge, the colour of what they wear (`colour`; null, a voice
 ## with no figure, leaves it almagre). dlg_name.text is always the name, though the label itself is no longer shown.
 func set_dlg_name(who: String, colour = null) -> void:
 	dlg_name.text = who
-	_tag_col = Color("7a2c2d") if phone_talking() else (colour if colour is Color else TERRA)
+	_tag_col = colour if colour is Color else TERRA
 	dress_tag()
 
 func dress_tag() -> void:
@@ -1091,68 +1004,36 @@ func phone_hit(p: Vector2) -> bool:
 		return true
 	if phone_panel.incoming and prompt_slot.visible and prompt_slot.get_global_rect().has_point(p):
 		return true
-	return phone_panel.key_at(p) in [0,1] and not phone_panel.dialling
+	var key: int = phone_panel.key_at(p)
+	return not phone_panel.dialling and (key in [0, 1] or (phone_panel.incoming and key == 2))
 
-## The tally on the slate. It waits off the top of the screen; when a number changes it comes down, says by how much
-## (green for more, red for less), stays a few seconds and goes back up.
-## (`pc` below zero: nobody has told you about Puntos Cívicos yet, and their place on the slate stays empty)
+## The strip slides in on a change and rests for a few seconds. Pinned during standby.
 func set_counts(money: int, saffron: int, pc: int, mine: int, walls: int) -> void:
-	var vals := [money, saffron, maxi(pc, 0), maxi(mine, 0)]
-	var now := ["%d €" % money, str(saffron), str(maxi(pc, 0)), "%d/%d" % [maxi(mine, 0), walls]]
-	tally[1][0].visible = saffron >= 0          # (none in the Modo Chavisca)
-	tally[1][1].visible = saffron >= 0
-	tally[2][0].visible = pc >= 0
-	tally[2][1].visible = pc >= 0
-	tally[3][0].visible = mine >= 0             # (the walls: not until La Chiki has given you a spray, pintadas.gd)
-	tally[3][1].visible = mine >= 0
-	var first: bool = _tally_vals.is_empty()
-	var moved := false
-	for i in range(4):
-		var num: Label = tally[i][1]
-		num.text = now[i]
-		_tally_was[i] = now[i]
-		if first or vals[i] == _tally_vals[i]:
-			continue
-		moved = true
-		var by: int = vals[i] - int(_tally_vals[i])
-		var change: Label = tally[i][2]
-		change.text = ("+%d" % by) if by > 0 else ("−%d" % -by)
-		change.add_theme_color_override("font_color", Color("35f06a") if by > 0 else Color("ff3b30"))
-		change.visible = true
-		change.reset_size()
-		change.pivot_offset = change.size / 2.0
-		change.scale = Vector2(1.8, 1.8)               # it lands with a bounce
-		var pop := change.create_tween()
-		pop.tween_property(change, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		if is_inside_tree():
-			for part in [tally[i][0], num]:
-				var c: Control = part
-				c.pivot_offset = c.size / 2.0
-				var tw := c.create_tween()
-				tw.tween_property(c, "scale", Vector2(1.5, 1.5), 0.08)
-				tw.tween_property(c, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_tally_vals = vals
-	if not moved or not is_inside_tree():
+	if not tally.update_counts([money, saffron, pc, mine], walls) or not is_inside_tree():
 		return
+	_slide_tally(true, not tally_pinned())
+
+func _slide_tally(down: bool, retract := false) -> void:
 	if _tally_tween != null:
 		_tally_tween.kill()
-	var from: int = tally_slot.get_theme_constant("margin_top")
+	if not is_inside_tree():
+		_tally_at(float(TALLY_DOWN if down else TALLY_UP))
+		return
+	var from := float(tally_slot.get_theme_constant("margin_top"))
 	_tally_tween = create_tween()
-	_tally_tween.tween_method(_tally_at, float(from), float(TALLY_DOWN), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_tally_tween.tween_interval(3.2)
-	if not tally_pinned():                       # (held down: it stays, and only the "+15" goes)
-		_tally_tween.tween_method(_tally_at, float(TALLY_DOWN), float(TALLY_UP), 0.4).set_ease(Tween.EASE_IN)
-	_tally_tween.tween_callback(func():
-		for entry in tally:
-			entry[2].visible = false)
+	if down:
+		_tally_tween.tween_method(_tally_at, from, float(TALLY_DOWN), 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		if retract:
+			_tally_tween.tween_interval(3.2)
+			from = TALLY_DOWN
+	if not down or retract:
+		_tally_tween.tween_method(_tally_at, from, float(TALLY_UP), 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _tally_at(y: float) -> void:
 	tally_slot.add_theme_constant_override("margin_top", int(y))
 
-## The slate held down on the screen, not only when a number changes (the user, 30 Nov 2026: "cuando la cámara de
-## standby en modo peatón se activa. Muestra el HUD de dinero, azafrán, P.C. - el menú de pausa también muestra este HUD
-## (encima de la capa del menú de pausa)"): "standby" (on foot, set_car_idle) and "pause" (game.gd, while the pause
-## menu is up: the slate goes over it, the last thing on the hud's root, and back among the rest afterwards).
+## Standby and pause can hold the bar independently. The main pause board
+## has its own list, populated from the same totals.
 var _tally_pins := {}
 
 func tally_pinned() -> bool:
@@ -1169,27 +1050,10 @@ func tally_pin(who: String, on: bool) -> void:
 	var home: Node = root if over else play_ui
 	if tally_slot.get_parent() != home:
 		tally_slot.reparent(home, false)
-		for entry in tally:
-			(entry[2] as Control).reparent(home, false)
 	if over:
 		root.move_child(tally_slot, -1)
-		for entry in tally:
-			root.move_child(entry[2], -1)
 	tally_slot.modulate.a = 1.0 if tally_pinned() else 1.0 - _car_idle_fade
-	if _tally_tween != null:
-		_tally_tween.kill()
-	if not is_inside_tree():
-		_tally_at(float(TALLY_DOWN if tally_pinned() else TALLY_UP))
-		return
-	var from: int = tally_slot.get_theme_constant("margin_top")
-	_tally_tween = create_tween()
-	if tally_pinned():
-		_tally_tween.tween_method(_tally_at, float(from), float(TALLY_DOWN), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	else:
-		_tally_tween.tween_method(_tally_at, float(from), float(TALLY_UP), 0.4).set_ease(Tween.EASE_IN)
-		_tally_tween.tween_callback(func():
-			for entry in tally:
-				entry[2].visible = false)
+	_slide_tally(tally_pinned())
 
 func set_hp(frac: float) -> void:
 	gauge.hp = frac
@@ -1197,20 +1061,42 @@ func set_hp(frac: float) -> void:
 	hp_fill.bg_color = Color("5aa84f") if frac > 0.5 else (Color("e8a23a") if frac > 0.25 else Color("e23b3b"))
 
 func _process(dt: float) -> void:
+	# On touch keep the strip clear of the calendar and the upper shortcuts.
+	var centred := Touch.on and not _tally_pins.has("pause")
+	var align := Control.SIZE_SHRINK_CENTER if centred else Control.SIZE_SHRINK_END
+	if tally.size_flags_horizontal != align:
+		tally.size_flags_horizontal = align
+	var offset := Vector2.ZERO
+	var timer_x := 0.0
+	var top := tally_slot.get_theme_constant("margin_top")
+	var opacity := 1.0
+	if centred and top > TALLY_UP:
+		var left := maxf(390.0, obj_box.get_global_rect().end.x + 12.0)
+		var available := root.size.x - 344.0 - left
+		var pair := indicator_strip.size.x + 14.0 + tally.size.x
+		if indicator_strip.size.x > 0 and pair <= available:
+			var start := clampf((root.size.x - pair) * 0.5, left, left + available - pair)
+			timer_x = roundf(start - (root.size.x - indicator_strip.size.x) * 0.5)
+			offset.x = roundf(start + pair - (root.size.x + tally.size.x) * 0.5)
+		elif harvest_slot.visible or indicator_strip.size.x > 0 or root.size.x < 1160:
+			# Fade in below the clock instead of sliding through it.
+			var below := TALLY_DOWN + 88.0
+			if harvest_slot.visible:
+				below = maxf(below, harvest.get_global_rect().end.y + 8.0)
+			offset.y = below - top
+			opacity = clampf(inverse_lerp(TALLY_UP, TALLY_DOWN, top), 0.0, 1.0)
+	if tally.modulate.a != opacity:
+		tally.modulate.a = opacity
+	if indicator_slot.position.x != timer_x:
+		indicator_slot.position.x = timer_x
+	if tally_slot.position != offset:
+		tally_slot.position = offset
 	if fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	if ans_box != null and ans_box.visible:
 		_place_answers()
 	if _stamp_wait != "" and fade.modulate.a <= 0.05:
 		stamp(_stamp_wait)
-	for entry in tally:                           # the amounts just added or taken away hang under their own number
-		var change: Label = entry[2]
-		if change.visible:
-			var pic: Control = entry[0]
-			var num: Control = entry[1]
-			var box: Control = tally_slot.get_child(0)
-			var mid: float = (pic.global_position.x + num.global_position.x + num.size.x) / 2.0
-			change.global_position = Vector2(mid - change.size.x / 2.0, box.global_position.y + box.size.y - 2.0)
 	# While somebody is talking, or a scene is playing between its black bars, the map and the errand are of no use and
 	# only take up room: off the screen they go, to the left, and back when it is over.
 	for slot in [obj_slot, tally_slot, map_slot]:
@@ -1232,13 +1118,14 @@ func _process(dt: float) -> void:
 	stowed = move_toward(stowed, 1.0 if away else 0.0, dt * 3.5)
 	if stowed != was:
 		var eased := stowed * stowed * (3.0 - 2.0 * stowed)
-		for slot in [obj_slot, map_slot]:
-			slot.add_theme_constant_override("margin_left", 16 - int(eased * STOW))
+		obj_slot.add_theme_constant_override("margin_left", 24 - int(eased * STOW))
+		map_slot.add_theme_constant_override("margin_left", 16 - int(eased * STOW))
 	# The leaf of the calendar is there while there is an errand on it. With nothing to do it is put away, and comes
 	# out for a few seconds whenever the day moves on (a new morning, noon, evening...), to say so.
 	var errand: bool = obj_text.text != ""
 	if obj_text.visible != errand:
 		obj_text.visible = errand
+	obj_box.update_leaf(obj_tag.text, errand)
 	var key: String = day_key if day_key != "" else obj_tag.text
 	if key != _day_shown:
 		_day_shown = key
@@ -1257,10 +1144,11 @@ func _process(dt: float) -> void:
 			dlg_tag.rotation_degrees = -3.0
 			dlg_tag.position = dlg_bubble.global_position + Vector2(34.0, -dlg_tag.size.y * 0.68)
 		dlg_pointer.left = (dlg_tag.size.x + 34.0 + 46.0) if dlg_tag.visible else 70.0      # (the tail grows out clear of the tab)
+		dlg_pointer.right = 70.0
+		if ans_box != null and ans_box.visible and ans_box.get_global_rect().end.y > dlg_bubble.global_position.y - 100.0:
+			dlg_pointer.right = maxf(70.0, dlg_bubble.get_global_rect().end.x - ans_box.global_position.x + 36.0)
 		dlg_more.modulate.a = 1.0 if dlg_ready else 0.0
 		var key_text: String = Loc.t("dlg_next")
-		if phone_talking():
-			key_text += " " + Loc.t("tch_go_on")
 		rt(dlg_key, key_text)
 		dlg_arrow.queue_redraw()
 	if creator_slot.visible:
@@ -1272,6 +1160,15 @@ func _process(dt: float) -> void:
 		_toast_t -= dt
 		if _toast_t <= 0.0:
 			toast_slot.visible = false
+		elif toast_slot.visible:
+			toast_slot.advance(dt, _toast_t, root.size, _notice_top())
+	if card_box.active:
+		var card_top := _top_space(card_box.size.x)
+		if toast_slot.visible and not toast_slot.low:
+			card_top = maxf(card_top, toast_slot.get_global_rect().end.y + 16)
+		if box_slot.visible:
+			card_top = maxf(card_top, box_slot.get_child(0).get_global_rect().end.y + 16)
+		card_box.advance(dt, root.size.x, card_top)
 	# stationary-in-car idle mode: fade gameplay HUD out, and on non-touch show the full vehicle controls card
 	var want_idle := 1.0 if _car_idle_on else 0.0
 	var idle_rate := 2.2 if _car_idle_on else 6.0
@@ -1375,13 +1272,14 @@ func set_objective(tag: String, text: String) -> void:
 	obj_tag.text = tag
 	obj_text.text = text
 
-## the name of the street you have just turned into: up for a moment, then gone
+## A new landmark appears briefly, then stays out of the way until the area changes.
 func show_street(name: String) -> void:
 	if name == _street_name:
 		return
 	_street_name = name
 	if name == "":
 		return
+	street.add_theme_font_override("font", Foot.Surface.paint_font())
 	street.text = name
 	if _street_tween != null:
 		_street_tween.kill()
@@ -1390,9 +1288,15 @@ func show_street(name: String) -> void:
 	_street_tween.tween_interval(2.6)
 	_street_tween.tween_property(street_box, "modulate:a", 0.0, 0.8)
 
-func set_bottles(n: int) -> void:
-	for i in range(bottle_rects.size()):
-		bottle_rects[i].color = Color("d8c53a") if i < n else Color(1, 1, 1, 0.18)
+## Pass weights in tenths of a kilo. Update harvest.set_clock() from the activity's
+## clock, and call harvest.collect() only for a newly credited pickup.
+func begin_harvest(kind: Harvest.Crop, tenths := 0, seconds := -1) -> void:
+	harvest.configure(kind, tenths, seconds)
+	harvest_slot.show()
+
+func end_harvest() -> void:
+	harvest_slot.hide()
+	harvest.set_process(false)
 
 ## out of town: turn back, `left` seconds to go
 func show_limit(left: float) -> void:
@@ -1407,9 +1311,19 @@ func hide_limit() -> void:
 
 ## back to the title in the middle of a game (game.gd _leave_game): nothing of it left up
 func quiet() -> void:
+	if _tally_tween != null:
+		_tally_tween.kill()
+	_tally_pins.clear()
+	tally.clear()
+	_tally_at(TALLY_UP)
+	if tally_slot.get_parent() != play_ui:
+		tally_slot.reparent(play_ui, false)
 	toast_slot.visible = false
 	_toast_t = 0.0
-	timer_slot.visible = false
+	timer_slot.hide()
+	suspicion_slot.hide()
+	meter_slot.hide()
+	end_harvest()
 	speed_slot.visible = false
 	dlg_slot.visible = false
 	set_prompt("")
@@ -1419,11 +1333,8 @@ func quiet() -> void:
 	hide_limit()
 	phone(false)
 	cine(false)
-	if _card_tween != null:
-		_card_tween.kill()
-	card_box.modulate.a = 0.0
+	card_box.clear()
 
-## low: at the foot of the screen, under the menu's wall, not on its title (a toast while the pause is up)
 ## the autosave's mark: in, a second and a half, out; no sound, no card in the way
 func saved_mark(text: String) -> void:
 	if _save_tween != null:
@@ -1437,11 +1348,41 @@ func saved_mark(text: String) -> void:
 	_save_tween.tween_interval(1.5)
 	_save_tween.tween_property(save_label, "modulate:a", 0.0, 0.5)
 
-func toast(text: String, dur := 3.0, low := false) -> void:
+## Use the free space above the road. Follow the counters as they slide in and out,
+## including the temporary +1 below the saffron flower.
+func _notice_top() -> float:
+	return 18.0 if toast_slot.low else _top_space(toast_slot.size.x)
+
+func _top_space(width: float) -> float:
+	var top := 18.0
+	var half := width * 0.5 + 9.0
+	var mid := root.size.x * 0.5
+	for slot in [indicator_slot, harvest_slot, tally_slot, obj_slot]:
+		if slot == indicator_slot and indicator_strip.size.x <= 0:
+			continue
+		if not slot.visible or slot.modulate.a < 0.01:
+			continue
+		var item: Control = slot.get_child(0)
+		var bounds := item.get_global_rect()
+		if bounds.end.x > mid - half and bounds.position.x < mid + half:
+			var gap := ResourceBar.CHANGE_SPACE if slot == tally_slot and tally.is_processing() else 10.0
+			top = maxf(top, bounds.end.y + gap)
+	return top
+
+## Low notices stay at the foot of the pause menu. A new signature updates the
+## current note in place instead of restarting its entrance.
+func toast(text: String, dur := 3.0, low := false, kind: StringName = &"info") -> void:
 	rt(toast_label, text)
-	toast_label.get_parent().size_flags_vertical = Control.SIZE_SHRINK_END if low else Control.SIZE_SHRINK_BEGIN
-	toast_slot.visible = true
+	if text.strip_edges().is_empty() or dur <= 0.0:
+		toast_slot.hide()
+		_toast_t = 0.0
+		return
+	toast_slot.present(toast_label, kind, low, toast_slot.visible and _toast_t > Notice.EXIT)
 	_toast_t = dur
+	toast_slot.advance(0.0, _toast_t, root.size, _notice_top())
+
+func toast_warning(text: String, dur := 3.0, low := false) -> void:
+	toast(text, dur, low, &"warning")
 
 ## the station just tuned in ({} = the radio has been switched off: the card goes away)
 func radio_card(st: Dictionary) -> void:
@@ -1471,16 +1412,14 @@ func radio_card(st: Dictionary) -> void:
 
 ## how far out of the bottom of the screen the radio is (the street's name keeps above it)
 func _radio_at(y: float) -> void:
+	gauge.radio_up = y > -int(radio_box.SIZE.y) and (root.size.x - radio_box.SIZE.x) * 0.5 < 500.0
 	radio_slot.add_theme_constant_override("margin_bottom", int(y))
-	street_slot.add_theme_constant_override("margin_bottom", maxi(16, int(y) + int(radio_box.SIZE.y) + 10))
+	street_slot.add_theme_constant_override("margin_bottom", maxi(22, int(y) + int(radio_box.SIZE.y) + 10))
 
 func make_prompt_bubble() -> Dictionary:
-	var pp := PanelContainer.new()
-	var tag: StyleBoxTexture = _skin("pill")
-	pp.add_theme_stylebox_override("panel", tag)
-	pp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pp.visible = false
-	var lbl := _rich(15, INK)
+	var pp := Foot.Hint.new()
+	var lbl := _rich(19, Foot.Menu.INK)
+	lbl.set_meta("font", 15)  # keep inline glyphs at their native height
 	pp.add_child(lbl)
 	return {"panel": pp, "label": lbl}
 
@@ -1510,6 +1449,9 @@ func set_prompt(text: String, at = null, below := false) -> void:
 	prompt_slot.visible = text != ""
 	var before := prompt.text
 	rt(prompt, text)
+	var ringing: bool = phone_panel != null and phone_panel.active and phone_panel.incoming
+	var marker: bool = Touch.on and not _split_hud and not ringing
+	prompt_slot.present(prompt, at != null and not ringing, below, marker)
 	if prompt.text != before:
 		prompt_slot.reset_size()
 	if text == "":
@@ -1522,27 +1464,17 @@ func set_prompt(text: String, at = null, below := false) -> void:
 	elif below:
 		want = (at as Vector2) + Vector2(-size.x * 0.5, 30.0)
 	else:
-		want = (at as Vector2) + Vector2(-size.x * 0.5, -size.y - 4.0)
+		want = (at as Vector2) + Vector2(-size.x * 0.5, -size.y - (4.0 if marker else 10.0))
 	var bot_pad := 42.0 if _split_hud else 60.0
 	want.x = clampf(want.x, bounds.position.x + 8.0, maxf(bounds.position.x + 8.0, bounds.end.x - size.x - 8.0))
 	want.y = clampf(want.y, bounds.position.y + 8.0, maxf(bounds.position.y + 8.0, bounds.end.y - size.y - bot_pad))
-	prompt_slot.position = want if not was else prompt_slot.position.lerp(want, 0.35)      # it follows without trembling
+	prompt_slot.position = want if not was or prompt.text != before else prompt_slot.position.lerp(want, 0.35)
 
 func show_card(title: String, sub: String) -> void:
 	card_title.text = title
 	rt(card_sub, sub)
-	card_sub.visible = sub != ""                 # (a mission's card is its title and nothing else: the day is in the corner)
-	if _card_tween != null:
-		_card_tween.kill()
-	card_box.pivot_offset = card_box.size / 2.0
-	card_box.scale = Vector2(1.7, 1.7)
-	card_box.modulate.a = 0.0
-	_card_tween = create_tween()               # slapped up on the wall, a little crooked; a few seconds, and it is gone
-	_card_tween.tween_property(card_box, "modulate:a", 1.0, 0.16)
-	_card_tween.parallel().tween_property(card_box, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_card_tween.tween_interval(3.2)
-	_card_tween.tween_property(card_box, "modulate:a", 0.0, 0.6)
-	_card_tween.parallel().tween_property(card_box, "scale", Vector2(0.92, 0.92), 0.6)
+	card_sub.visible = not sub.is_empty()
+	card_box.present(card_title, card_sub, root.size.x - 32)
 
 ## thump: the rubber stamp. It is all the notice an errand done gets, with the money going up on the slate: so if the
 ## screen is still black (coming back from a scene) it waits, and comes down once you can see it.
@@ -2022,9 +1954,7 @@ func box_help() -> void:
 	rt(box_controls, Loc.t("box_hint_touch" if Touch.on else hint))
 
 func clear_box_card() -> void:
-	if _card_tween != null:
-		_card_tween.kill()
-	card_box.modulate.a = 0.0
+	card_box.clear()
 
 func box_round(text: String, cue: String, low: bool) -> void:
 	box_info.text = text
@@ -2122,14 +2052,17 @@ func hide_answers() -> void:
 		ans_box.visible = false
 		_ans_hand.visible = false
 
-## over the dialogue box's top right-hand corner, a little in from its edge and a little over its top
+## Above the dialogue, leaving the right-hand edge clear for a phone call.
 func _place_answers() -> void:
 	var box: Rect2 = dlg_bubble.get_global_rect()
 	var want: Vector2 = ans_box.get_combined_minimum_size()
 	ans_box.size = want
 	var view: Vector2 = root.get_viewport_rect().size
-	var at := Vector2(box.end.x - want.x + 40.0, box.position.y - want.y + 26.0)
+	var at := Vector2(box.end.x - want.x - 18.0, box.position.y - want.y - 8.0)
 	at.x = clampf(at.x, 8.0, view.x - want.x - 8.0)
+	# If a long answer spans the name tab, leave room for both tab and tail below it.
+	if dlg_tag.visible and at.x < box.position.x + dlg_tag.size.x + 116.0:
+		at.y -= 96.0
 	at.y = maxf(8.0, at.y)
 	ans_box.global_position = at
 	if _ans_sel >= 0 and _ans_sel < _ans_rows.size():
@@ -2144,3 +2077,10 @@ func ans_rows_off(k: int) -> bool:
 ## on a touch screen: whether a finger put down here is on the answers (touch.gd)
 func answers_spot(p: Vector2) -> bool:
 	return ans_box != null and ans_box.visible and ans_box.get_global_rect().has_point(p)
+
+func answer_at(p: Vector2) -> int:
+	if answers_spot(p):
+		for k in _ans_rows.size():
+			if _ans_rows[k].get_global_rect().has_point(p):
+				return k
+	return -1

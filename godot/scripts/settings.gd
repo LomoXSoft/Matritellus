@@ -15,8 +15,8 @@ var testing_boot := false          # --selftest --android-carga uses the normal 
 var lite: bool = OS.has_feature("lite") or OS.get_cmdline_user_args().has("--lite")
 ## A phone's Muy baja goes further than a computer's (the user, 8 Dec 2026: "Sigue yendo muy lento en móviles de
 ## media-baja gama", and "1 y 2" to Optimización's proposals): what the Lite did, on the game's own renderer -- the town
-## drawn to 175 m in a fog, the hills away, half the anonymous neighbours (from the next start), and the 3D LEAN_TALL
-## pixels tall whatever the screen. Muy baja is told by its far neighbours ("gente" 0). --movil-ligero: on a computer.
+## drawn to 175 m in a fog, the hills away, half the anonymous neighbours (from the next start). Only Lite still
+## fixes the 3D height. Muy baja is told by its far neighbours ("gente" 0). --movil-ligero: on a computer.
 var lean_flag: bool = OS.get_cmdline_user_args().has("--movil-ligero")
 const LEAN_TALL := 540.0
 var lean_force := -1                             # (a self-test's say: 0 never, 1 always; -1 as above)
@@ -75,7 +75,7 @@ const Salida = preload("res://scripts/salida_android.gd")
 var safe_boot := false                           # (this start was put in Muy baja because the last one died)
 var boot_test := ""                              # (the self-test's own mark, so the real one is never touched)
 var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8, "music": 7, "sfx": 8, "lang": "es", "keys": {},
-	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1,
+	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 3, "traffic": 1,
 	"dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "filtro": 0, "dev": false,
 	"r9_camera": false, "r9_fx": false, "r9_rumble": true,
 	"temblor": true, "bright": 6, "warm": "", "fisica": 0, "medidor": false, "gente": 1, "luz": 2, "aviso_lento": false, "movil_v": 0,
@@ -113,20 +113,30 @@ var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8
 ##   luz        0 the light as it always was · 1 more depth (palette, two-tone shade, haze; Muy baja and Baja) ·
 ##              2 that and sun rays, warmer lamps (Media and up). A phone stays at 1 at most.
 const BRIGHT := [0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1]
-const SCALES := [50, 67, 75, 85, 100]
+const SCALES := [67, 75, 85, 100]
+const MIN_SHARPNESS := SCALES[0] / 100.0
+
+## Keep the 0.5.2 file numbering (1..4), including when downgrading.
+## The retired 0 (50%) loads as Baja. Menu indices start at zero.
+static func scale_from_disk(value: int) -> int:
+	return clampi(value - 1, 0, SCALES.size() - 1)
+
+static func scale_to_disk(index: int) -> int:
+	return clampi(index, 0, SCALES.size() - 1) + 1
+
 const DRAW := [0.6, 1.0, 1.6, 0.0]               # (0: no limit)
 const FOV := [45, 90]
 ## Ready-made sets: Low, Medium, High (the game as it always was, but for the sun's shadows), Ultra. The user, 16 Nov 2026:
 ## "Alto a 100 m, Muy Alto a 140 m" -- High draws the sun's shadows to 100 m (they cost a frame a fifth of its time at
 ## 140 m in 2K), Ultra to 140 m.
 const GRAPHICS := ["shadows", "textures", "draw", "fx", "aa", "ssao", "glow", "scale", "traffic", "dynres", "upscale", "lod", "occlusion", "silent", "gente", "luz"]
-## (Muy baja, first since 30 Nov 2026: no shadows, no smoothing, the 3D at half and the far neighbours fewer)
+## (Muy baja, first since 30 Nov 2026: no shadows, no smoothing, the 3D at 67 % and the far neighbours fewer)
 const PRESETS := [
 	{"shadows": 0, "textures": 1, "draw": 0, "fx": 0, "aa": 0, "ssao": false, "glow": false, "scale": 0, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 0, "luz": 1},
-	{"shadows": 1, "textures": 1, "draw": 0, "fx": 1, "aa": 0, "ssao": false, "glow": false, "scale": 2, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 1},
-	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 1, "ssao": false, "glow": true, "scale": 4, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
-	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
-	{"shadows": 3, "textures": 2, "draw": 2, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 4, "traffic": 1, "dynres": false, "upscale": 1, "lod": false, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
+	{"shadows": 1, "textures": 1, "draw": 0, "fx": 1, "aa": 0, "ssao": false, "glow": false, "scale": 1, "traffic": 0, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 1},
+	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 1, "ssao": false, "glow": true, "scale": 3, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
+	{"shadows": 2, "textures": 2, "draw": 1, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 3, "traffic": 1, "dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
+	{"shadows": 3, "textures": 2, "draw": 2, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 3, "traffic": 1, "dynres": false, "upscale": 1, "lod": false, "occlusion": true, "silent": false, "gente": 1, "luz": 2},
 ]
 
 const LOW := 1                                  # (where Low and High are in PRESETS)
@@ -135,7 +145,7 @@ const LOW := 1                                  # (where Low and High are in PRE
 ## shadows and smoothing are what a phone cannot pay). Its Media: Baja's short shadows (40 m, one split, game.gd), no
 ## smoothing nor glow, and the rest of a computer's Media: sharper textures, things drawn further, the 3D whole, all
 ## the smoke and rain, the traffic as it is. --presets-movil: a phone's sets on a computer.
-const PHONE_MEDIA := {"shadows": 1, "textures": 2, "draw": 1, "fx": 2, "aa": 0, "ssao": false, "glow": false, "scale": 4, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 1}
+const PHONE_MEDIA := {"shadows": 1, "textures": 2, "draw": 1, "fx": 2, "aa": 0, "ssao": false, "glow": false, "scale": 3, "traffic": 1, "dynres": true, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "gente": 1, "luz": 1}
 var phone_flag: bool = OS.get_cmdline_user_args().has("--presets-movil")
 func presets() -> Array:
 	return [PRESETS[0], PRESETS[1], PHONE_MEDIA] if OS.has_feature("mobile") or phone_flag else PRESETS
@@ -248,6 +258,8 @@ func _ready() -> void:
 			for k in data:
 				if d.has(k):
 					data[k] = d[k]
+			if d.has("scale"):
+				data["scale"] = scale_from_disk(int(d["scale"]))
 			if not d.has("luz"):                 # (saved before there was the choice: as its set would have it)
 				data["luz"] = 1 if int(data["shadows"]) <= 1 else 2
 			if not d.has("window"):              # (settings saved before there were three kinds of window)
@@ -293,6 +305,7 @@ func save() -> void:
 	if testing:
 		return
 	var out := data.duplicate()
+	out["scale"] = scale_to_disk(int(data["scale"]))
 	if fresh:
 		out["fresh"] = true                      # (the installer's run saves its shaders' key before anyone has played)
 	var f := FileAccess.open(path, FileAccess.WRITE)

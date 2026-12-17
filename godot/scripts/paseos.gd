@@ -145,9 +145,10 @@ func stroll(n, around: Vector2, r: float) -> bool:
 	return true
 
 ## along the streets to a point (seen, so not put there out of thin air): no beat, so after it they potter on
-func walk_to(n, goal: Vector2) -> void:
-	var pts: Array = []
-	for q in MapData.path(n.p, goal):
+func walk_to(n, goal: Vector2, via: Array = []) -> void:
+	# A private path can lead to the first point on the street graph.
+	var pts: Array = via.duplicate()
+	for q in MapData.path(n.p if via.is_empty() else via.back(), goal):
 		pts.append(G._pavement(q) if q != goal else goal)
 	n.beat = {}
 	if pts.is_empty():

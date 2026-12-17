@@ -219,16 +219,16 @@ func _draw_town() -> void:
 		_build_extras()
 	town_draws += 1
 	var k := maxf(_town_k, 0.0001)
-	var cols := [Color("66758c"), Color("2d3544"), Color("3e495c")] if dark_gps else [Color("fff8df"), Color("c5a06b"), Color("d2c49e")]
-	var blk_line := Color("273142") if dark_gps else Color("c1a47d")
+	var cols := [Color("66758c"), Color("2d3544"), Color("3e495c")] if dark_gps else [Color("fffef8"), Color("c5a06b"), Color("d2c49e")]
+	var blk_line := Color("273142") if dark_gps else Color("cfbd96")
 	var far := 20000.0                          # (the ground: well past anywhere the map can be moved to)
 	_town.draw_rect(Rect2(MapData.xmin - far, MapData.zmin - far, MapData.xmax - MapData.xmin + far * 2.0, MapData.zmax - MapData.zmin + far * 2.0),
-		Color("11161f") if dark_gps else Color("efe3c1"))
+		Color("11161f") if dark_gps else Color("f3edd6"))
 	if _blk_lines.size() > 1:                    # city blocks
 		_town.draw_multiline(_blk_lines, blk_line, 1.0 / k)
 	for rl in _road_lines:
 		var kind: int = rl[0]
-		var colour: Color = Color("f8d695") if kind == 0 and not dark_gps and rl[1] >= 4.0 else cols[kind]
+		var colour: Color = Color("f7d795") if kind == 0 and not dark_gps and rl[1] >= 4.0 else cols[kind]
 		_town.draw_multiline(rl[2], colour, maxf(2.0 if kind == 0 else 1.0, float(rl[1]) * 2.0 * k * 0.8) / k)
 	for ex in _extras_lines:                     # (off the town's plan: the zones' roads and outlines, zonas.gd _plan)
 		var ek: int = ex[0]
@@ -463,7 +463,7 @@ func _draw() -> void:
 				line.append((q - c) * k + half)
 		if full:
 			draw_polyline(line,Color("fff8e4"),9.0,true)
-			draw_polyline(line,Color("b53825"),5.5,true)
+			draw_polyline(line,Plano.RED,5.5,true)
 		elif dark_gps:
 			draw_polyline(line, Color(0.18, 0.58, 1.0, 0.35), 8.5, true)
 			draw_polyline(line, Color("389cff"), 4.0, true)
@@ -526,7 +526,8 @@ func _draw() -> void:
 		if layered:
 			_goal.show_at(Transform2D(spin - PI, mid) * Transform2D(0.0, tp), "door" if target_door else "goal")
 		elif full and not target_door:
-			plan.pin(self,tp+half)
+			if not bare:
+				plan.pin(self,tp+half)
 		elif target_door:          # (the person is inside: a door in the green, the way in -- entradas.gd)
 			var dc := tp + half
 			draw_circle(dc, 10.0, Color("4a3424"))
@@ -541,18 +542,38 @@ func _draw() -> void:
 	_giver_hits.clear()
 	var player_pos := (center - c)*k + half
 	if bare:                    # the people of the view: their photos, a green arrow over whoever has something for you now
-		var nfont: Font = ThemeDB.fallback_font
-		for pv in people:
-			var pat: Vector2 = ((pv[0] as Vector2) - c) * k + mid
-			var pr := 13.0
-			pat = plan.face_at(self,field,pat,player_pos,pr)
+		# Reserve space for the tracked face before placing the other neighbours.
+		var has_destination := false
+		var ordered := people
+		for i in ordered.size():
+			var id := String(ordered[i][2])
+			if tracked_id == id or tracked_id == "npc:"+id:
+				ordered = people.duplicate()
+				ordered.push_front(ordered.pop_at(i))
+				break
+		var placed := []
+		for pv in ordered:
+			var pid := String(pv[2])
+			if not pid.contains(":"):
+				pid = "npc:" + pid
+			var picked := tracked_id == pid
+			var pr := 21.0 if picked else (18.0 if zoom >= 2.0 else 13.0)
+			var site: Vector2 = ((pv[0] as Vector2) - c) * k + mid
+			var pat: Vector2 = plan.face_at(self,field,site,player_pos,pr,picked)
 			if pat == Vector2.INF:
 				continue
-			var pid := String(pv[2])
-			if not pid.contains(":"):              # (a neighbour's own id; a game's comes as "mg:<id>")
-				pid = "npc:" + pid
-			var picked: bool = tracked_id == pid
-			draw_circle(pat, pr + (4.0 if picked else 1.5), Color("38d64d") if picked else Color("1a1612"))
+			if picked:
+				has_destination = true
+			placed.append(pv)
+			_giver_hits.append([pat, pr + 6.0, pid, Rect2()])
+		# Draw portraits over all leader lines. Fit labels into the remaining gaps.
+		for i in placed.size():
+			var pv: Array = placed[i]
+			var hit: Array = _giver_hits[i]
+			var pat: Vector2 = hit[0]
+			var pr: float = hit[1]-6.0
+			var picked: bool = hit[2] == tracked_id
+			plan.frame(self,pat,pr,picked)
 			if pv.size() > 5 and bool(pv[5]):    # not met yet: a black shape, head and shoulders, on grey (comunidad.gd)
 				draw_circle(pat, pr - 1.0, Color("9a9086"))
 				draw_circle(pat + Vector2(0.0, -3.2), 4.6, Color("15110e"))
@@ -576,18 +597,10 @@ func _draw() -> void:
 				var tri := PackedVector2Array([tip, tip + Vector2(-6.0, -9.0), tip + Vector2(6.0, -9.0)])
 				draw_colored_polygon(tri, Color("38d64d"))
 				draw_polyline(tri + PackedVector2Array([tip]), Color("1a1612"), 1.2)
-			var label_rect := Rect2()
-			if zoom >= 2.0 or picked:          # (their names once you come closer, or for the one followed)
-				var nm := String(pv[4])
-				var nw: float = nfont.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-				var npos := pat + Vector2(-nw / 2.0, pr + 15.0)
-				npos.x = clampf(npos.x,field.position.x+4,field.end.x-nw-4)
-				if npos.y > field.end.y-7 or plan._tools_rect(self,field).intersects(Rect2(npos-Vector2(3,14),Vector2(nw+6,21))):
-					npos.y = pat.y - pr - (17.0 if bool(pv[3]) else 7.0)
-				label_rect = Rect2(npos-Vector2(3,14),Vector2(nw+6,21))
-				draw_string_outline(nfont, npos, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color("f8f2e2"))
-				draw_string(nfont, npos, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2a221c"))
-			_giver_hits.append([pat, pr + 6.0, pid, label_rect])
+			hit[3] = plan.face_label(self,field,pat,player_pos,pr,pv,picked)
+		# A route may point to a mission or a neighbour in another tab.
+		if not has_destination and target != null and not target_door:
+			plan.pin(self,(target-c)*k+half)
 	if not givers.is_empty() and not bare:
 		var turn := (spin - PI) if (round and not full) else 0.0
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -612,7 +625,10 @@ func _draw() -> void:
 				continue
 			var gid: String = String(gv[2]) if gv.size() > 2 else ""
 			var tracked_here: bool = full and gid != "" and tracked_id == "giver:" + gid
-			draw_circle(at, r + (4.0 if tracked_here else 1.5), Color("38d64d") if tracked_here else Color("1a1612"))
+			if full:
+				plan.frame(self,at,r,tracked_here)
+			else:
+				draw_circle(at,r+1.5,Color("1a1612"))
 			if full and gv[1] != null:
 				plan.portrait(self,gv[1],at,r)
 			elif gv[1] != null:
@@ -664,8 +680,8 @@ func _draw() -> void:
 			arrow.append(pp + v.rotated(PI - heading))
 		if full:
 			draw_circle(pp,13.0,Color.WHITE,true,-1,true)
-			draw_circle(pp,10.5,Color("254774"),true,-1,true)
-		draw_colored_polygon(arrow, Color("254774") if full else (Color("2ea4ff") if dark_gps else Color("e8553d")))
+			draw_circle(pp,10.5,Plano.BLUE,true,-1,true)
+		draw_colored_polygon(arrow, Plano.BLUE if full else (Color("2ea4ff") if dark_gps else Color("e8553d")))
 		draw_polyline(arrow + PackedVector2Array([arrow[0]]), Color.WHITE, 1.8 if dark_gps else 1.5, true)
 	if not round:
 		draw_rect(Rect2(Vector2.ZERO, sz), Color("4a3424"), false, 4.0)

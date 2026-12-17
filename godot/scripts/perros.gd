@@ -156,7 +156,7 @@ func buy() -> bool:
 		return false
 	if G.money < BISCUIT_PRICE:
 		if G.hud != null:
-			G.hud.toast(Loc.t("t_galletas_no_money") % BISCUIT_PRICE, 3.0)
+			G.hud.toast_warning(Loc.t("t_galletas_no_money") % BISCUIT_PRICE, 3.0)
 		Sfx.beep(196.0, 0.18, 1, -14.0)
 		return false
 	G.money -= BISCUIT_PRICE

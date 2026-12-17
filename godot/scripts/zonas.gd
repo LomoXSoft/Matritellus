@@ -809,7 +809,7 @@ func go() -> bool:
 		return false
 	var why := _blocked()
 	if why != "":
-		G.hud.toast(Loc.t(why), 2.4)
+		G.hud.toast_warning(Loc.t(why), 2.4)
 		return false
 	_cross(g)
 	return true

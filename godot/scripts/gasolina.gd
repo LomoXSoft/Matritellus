@@ -52,13 +52,13 @@ func drive(c, thr: float, dt: float) -> float:
 	if c.fuel <= 0.0:
 		if thr != 0.0 and _empty_told != c:
 			_empty_told = c
-			G.hud.toast(Loc.t("t_gasolina_vacio"), 5.0)
+			G.hud.toast(Loc.t("t_gasolina_vacio"), 5.0, false, &"reserve")
 			Sfx.beep(180.0, 0.25, 2, -12.0)
 		return 0.0
 	c.fuel = maxf(0.0, c.fuel - dt * absf(thr) / FUEL_SECS)
 	if c.fuel < LOW and _warned != c:
 		_warned = c
-		G.hud.toast(Loc.t("t_gasolina_poca"), 4.0)
+		G.hud.toast(Loc.t("t_gasolina_poca"), 4.0, false, &"reserve")
 		Sfx.beep(520.0, 0.08, 2, -14.0)
 	elif c.fuel >= LOW and _warned == c:
 		_warned = null
@@ -110,7 +110,7 @@ func honk(c) -> bool:
 	var full := cost(c, at)
 	var pay := mini(full, int(G.money))
 	if pay <= 0:
-		G.hud.toast(Loc.t("t_gasolina_sin"), 3.5)
+		G.hud.toast(Loc.t("t_gasolina_sin"), 3.5, false, &"reserve")
 		Sfx.beep(200.0, 0.2, 2, -12.0)
 		return true
 	var share: float = float(pay) / float(full)
@@ -121,7 +121,7 @@ func honk(c) -> bool:
 	_empty_told = null
 	at = null
 	Sfx.jingle([523, 659, 784], 0.09)
-	G.hud.toast(Loc.t("t_gasolina_lleno") % pay if share >= 0.999 else Loc.t("t_gasolina_algo") % pay, 4.0)
+	G.hud.toast(Loc.t("t_gasolina_lleno") % pay if share >= 0.999 else Loc.t("t_gasolina_algo") % pay, 4.0, false, &"fuel")
 	return true
 
 ## the stations that say where their pumps are

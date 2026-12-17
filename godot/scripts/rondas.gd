@@ -197,6 +197,143 @@ func where(kind: String) -> String:
 				return what
 	return "home"
 
+func at_centre(n) -> bool:
+	return _at.get(n.id, {}).get("kind") == "centro_dia"
+
+# One draw per visit. Neighbours outside ROUNDS have their own controllers:
+# borrow them only during leisure time and restore their walk afterwards.
+var _visitor := ""
+var _previous := ""
+var _visit_day := -1
+var _resume := {}
+
+func _talking(n) -> bool:
+	return (G.dlg != null and G.dlg.get("from") == n) or (G._ask != null and G._ask.get("from") == n)
+
+func _centre_free(n) -> bool:
+	if not is_instance_valid(n) or n.voice not in ["old_f", "old_m"] or n.state not in ["idle", "walk"]:
+		return false
+	var id: String = n.id
+	if wanted(n) or _talking(n) or n == G.target_npc or G.paseos.corrillo_with(n):
+		return false
+	if G.eventos != null and (G.eventos.calls(id) or G.eventos.guest_at(id) or G.eventos.keeper_at(id)):
+		return false
+	if G.motin != null and G.motin.has(n):
+		return false
+	if ROUNDS.has(id):
+		return not cementerio(id) and not _at.get(id, {}).get("walk", false)
+	if G.paseos.out(n):
+		if id in G.cartas.CLERKS:
+			var co = G.world.correos
+			if id == G.cartas.on_duty(G.clock, co != null and co.open_at(G.weekday, G.clock)):
+				return false
+		if id == "felipe" and G.perchos.is_open():
+			return false
+		return id in G.paseos.out_ids() and not G.paseos._wanted(n)
+	match id:
+		"vasile":
+			return not G.vasile.event_busy()
+		"pili":
+			return G.pili.met() and G.pili.done()
+		"tomasa":
+			return not G.tomasa._hold and (G.tomasa.done() or G.chavisca)
+		"cuartos":
+			return G.apuestas.unlocked() and not G.apuestas.playing and not G.apuestas.open_now()
+		"diurno", "nocturno", "felipe":
+			return false  # only on their off-duty walk, handled above
+	return true
+
+func _centre_pick() -> String:
+	var c = G.world.centro_dia
+	var open: bool = G.paseos.on and c != null and G.clock >= 17.5 and G.clock < 20.0 and c.open_at(G.weekday, G.clock)
+	var n = G.named.get(_visitor)
+	if is_instance_valid(n) and (_talking(n) or G.paseos.corrillo_with(n)):
+		return _visitor
+	if open and _visit_day == G.day_n and _centre_free(n):
+		return _visitor
+	if not _visitor.is_empty():
+		_previous = _visitor
+		_visitor = ""
+	if not _resume.is_empty() and not _return_guest():
+		return ""
+	if not open:
+		return ""
+	var pool: Array = []
+	for id in G.named:
+		if _centre_free(G.named[id]):
+			pool.append(id)
+	if pool.size() > 1:
+		pool.erase(_previous)
+	if not pool.is_empty():
+		_visitor = pool.pick_random()
+		_visit_day = G.day_n
+	return _visitor
+
+func _borrow_guest(n) -> void:
+	if _talking(n):
+		return
+	if _resume.is_empty():
+		G.paseos.untether(n)
+		_resume = {"id": n.id, "p": n.p, "home": n.home, "still": n.still, "speed": n.wspeed,
+			"beat": n.beat, "walker": n.walker, "out": G.paseos.out(n)}
+	_centre_walk(n)
+	# If an event takes Dolores directly from here it must inherit her street.
+	if n.id in ["dolores", "vasile"]:
+		n.beat = _resume.beat
+
+func _return_guest(force := false) -> bool:
+	var id: String = _resume.id
+	var n = G.named.get(id)
+	# Their owner may already have taken them to work or to an event.
+	if is_instance_valid(n) and at_centre(n) and not n.away and _resume.out == G.paseos.out(n) \
+			and not (G.eventos != null and (G.eventos.guest_at(id) or G.eventos.keeper_at(id))):
+		if not force and (_talking(n) or n.state in ["down", "fly"]):
+			return false
+		if n.state in ["idle", "walk"]:
+			if not _move(n, _resume.p, _resume.still, force):
+				return false
+			G.paseos.settle(n)
+			n.home = _resume.home
+			n.walker = _resume.walker
+			n.beat = _resume.beat
+			n.wspeed = _resume.speed
+	_at.erase(id)
+	_resume.clear()
+	return true
+
+func _centre_walk(n) -> void:
+	var c = G.world.centro_dia
+	var first: Vector2 = c.WALK[-2]
+	var last: Vector2 = c.WALK[-1]
+	if at_centre(n) and n.walker and not n.wpts.is_empty() and n.wpts.back() in [first, last]:
+		# Add the return leg before the normal walker runs out of points
+		# and picks a random street. Drop the already walked approach.
+		if n.wi == n.wpts.size() - 1:
+			var goal: Vector2 = n.wpts.back()
+			n.wpts = [goal, last if goal == first else first]
+			n.wi = 0
+		return
+	G.paseos.untether(n)
+	var via: Array = c.walk_from(n.p, true)
+	if not via.is_empty():
+		G.paseos.settle(n)
+		n.wpts = via
+		if via.size() == 1:
+			n.wpts.append(first)
+	elif n.p.distance_to(first) <= 25.0 or n.p.distance_to(G.player.p) < WALK_NEAR or G.sees(n.p):
+		G.paseos.walk_to(n, c.WALK[0])
+		n.wpts.append_array(c.WALK.slice(1))
+	else:
+		if not _move(n, first, false):
+			return
+		G.paseos.settle(n)
+		n.wpts = [first, last]
+	n.walker = true
+	n.still = false
+	n.wspeed = G.paseos.PACE.old
+	n.wtries = 0
+	_at[n.id] = {"kind": "centro_dia", "p": first, "until": INF}
+
 func tick(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
@@ -204,6 +341,9 @@ func tick(dt: float) -> void:
 	_t = EVERY
 	if not (G.phase == "play" or G.phase == "free"):
 		return
+	var guest := _centre_pick()
+	if guest != "" and not ROUNDS.has(guest):
+		_borrow_guest(G.named[guest])
 	var who: Dictionary = ROUNDS.merged(GOLISMEO) if bool(G.chavisca) else ROUNDS
 	for id in who:
 		var n = G.named.get(id)
@@ -212,7 +352,7 @@ func tick(dt: float) -> void:
 		if not base.has(id):
 			base[id] = [n.home, n.still]             # (made after the rounds were: their spot as they stand now)
 		var home: Vector2 = base[id][0]
-		if (G.dlg != null and G.dlg.get("from") == n) or (G._ask != null and G._ask.get("from") == n):
+		if _talking(n):
 			continue                             # (talking to you: not moved, not even home, wherever the camera is looking)
 		if wanted(n):
 			if _at.has(id) and n.state != "fly" and n.state != "down":
@@ -240,6 +380,9 @@ func tick(dt: float) -> void:
 			want = "cementerio"
 		if _event_calls(id, who[id], want):
 			want = "evento"
+		elif want not in ["home", "cementerio"] and id == guest:
+			_centre_walk(n)
+			continue
 		var night: bool = float(G.clock) >= NIGHT_FROM or float(G.clock) < NIGHT_TO
 		if want == "home" and who[id] != "kid" and (id in BARRIO or night) and G.paseos.on and G.paseos.hours():
 			want = "barrio"                      # (by day: about their own street, not stood at the door)
@@ -319,6 +462,11 @@ func bring_home(n) -> void:
 
 ## everybody back at their usual spot at once, seen or not (for the self-test, which moves people about itself)
 func home_all() -> void:
+	if not _resume.is_empty():
+		_return_guest(true)
+	_visitor = ""
+	_previous = ""
+	_visit_day = -1
 	for id in base:
 		var n = G.named.get(id)
 		if n != null and is_instance_valid(n):
@@ -331,8 +479,10 @@ func _move(n, to: Vector2, stand: bool, now := false) -> bool:
 	var far: bool = n.p.distance_to(to) > 25.0
 	if far and not now and n.p.distance_to(G.player.p) < WALK_NEAR and G.paseos.on 			and n.state != "busy" and n.state != "kebab" and n.state != "fly" and n.state != "down":
 		if not (n.walker and not n.wpts.is_empty() and (n.wpts[n.wpts.size() - 1] as Vector2).distance_to(to) < 1.5):
-			n.still = false                  # (near you they walk there along the streets, seen or not: from behind your back they
-			G.paseos.walk_to(n, to)          # vanished and appeared; the user, 5 Dec 2026, of La Chiki)
+			n.still = false                  # (walk even behind the player's back)
+			# Leave the fenced garden through its gate before following town streets.
+			var via: Array = G.world.centro_dia.walk_from(n.p, false) if at_centre(n) else []
+			G.paseos.walk_to(n, to, via)
 		return false
 	if far and not now and (G.sees(n.p) or G.sees(to)):
 		return false

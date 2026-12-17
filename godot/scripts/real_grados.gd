@@ -120,6 +120,7 @@ var ridge_y := 0.0                        # how high the tiles' ridge is, over i
 var clear_y := 0.0                        # the lowest thing that hangs over the street (the air conditioner's foot)
 var cut := false                          # the map's outline has the porch cut out of it (the bake's "porch"): it is walked into
 var lamp_y := 0.0                         # how high the lantern's foot is, over its floor
+var dentro
 var grados_open := true
 var clara_open := true
 var _ln := 0.0
@@ -304,6 +305,12 @@ func build(world, hd: Dictionary) -> void:
 	var sb := _solids()
 	solid(Vector3((GATE0 + GATE1) / 2.0, BAR_TOP / 2.0 - 0.1, -0.09), Vector3(GATE1 - GATE0, BAR_TOP + 0.4, 0.14))
 	_gate_solid = sb.get_child(sb.get_child_count() - 1) as CollisionShape3D
+	# Centre of the double door at the back of the walkable porch. Clara has its own entrance.
+	if fits and cut:
+		var threshold := spot(PIER + (GA0 + GA1) * 0.5, -PD)
+		dentro = preload("res://scripts/moda_sala.gd").new()
+		dentro.build(W, "real_grados", Vector2(2150,-175), threshold, out_of, CHAR, DOT)
+		dentro.out_spawn = threshold + out_of * 1.24
 	set_open(open_grados(0, 12.0), open_clara(0, 12.0))
 
 ## a place of the map, in this frame
@@ -794,6 +801,8 @@ func open_clara(day: int, hour: float) -> bool:
 ## open: the shop lit behind its glass; shut: its shutters down, dark. The gate stands open while either is open.
 func set_open(grados: bool, clara: bool, keep := false) -> void:
 	grados_open = grados
+	if dentro != null:
+		dentro.open = grados
 	clara_open = clara
 	var gate := grados or clara or keep
 	if _gate_solid != null:

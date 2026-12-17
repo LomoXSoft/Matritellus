@@ -8,9 +8,7 @@ extends "res://scripts/obra.gd"
 ##   4  a room more on the right (a sitting room);
 ##   5  an upper floor, reached by a door at the back (a flight of stairs behind it, and up there a study and a terrace
 ##      door).
-## The bed against the back wall and the wardrobe on the left wall are casa_dentro.gd's own, there in every state (the
-## game looks for them where they are), and so is your peña's graffiti over the bed: none of that is built here. Nobody
-## is modelled.
+## Loose furnishings, including those added by each renovation, live in mueble_casa.gd.
 ##
 ## The frame is casa_dentro.gd's: x to the right as you come in, +z deeper in, the street door at (0, 0); y = 0 the
 ## floor. The upper floor is not over the ground floor but further back (two floors cannot share a spot of the map:
@@ -32,7 +30,7 @@ const UPPER := Rect2(0.6, 10.8, 8.0, 6.0)           # the upper floor
 const WALL := 0.4                   # how thick a wall between two rooms is
 
 var state := 1
-var cfg := {}                       # what casa_dentro.gd lends it: "dia" (the day's light in the windows), "bed", "wardrobe" (their solids)
+var cfg := {}                       # what casa_dentro.gd lends it: "dia" (the day's light in the windows)
 var props := 0
 
 func _material(key) -> Material:
@@ -209,41 +207,11 @@ func _pane(at: Vector3, n: Vector3, w: float, h: float, frame := 0x5a3a22) -> vo
 	box(-w / 2.0 - 0.1, -0.06, 0.0, w + 0.2, 0.06, 0.16, "cal")
 	home()
 
-func _chair(at: Vector3, yaw: float, hex) -> void:
-	_put(at, yaw)
-	for sx in [-0.19, 0.19]:
-		box(sx - 0.02, 0.0, -0.19, 0.04, 0.44, 0.04, hex)
-		box(sx - 0.02, 0.0, 0.15, 0.04, 0.92, 0.04, hex)
-	box(-0.21, 0.44, -0.21, 0.42, 0.04, 0.4, 0xd9c27a)
-	for y in [0.62, 0.8]:
-		box(-0.19, y, 0.155, 0.38, 0.06, 0.025, hex)
-	home()
-	solid(at + Vector3(0, 0.3, 0), Vector3(0.45, 0.6, 0.45))
-
-func _table(at: Vector3, w: float, d: float, h: float, top, legs := 0x7a5232) -> void:
-	_put(at)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			box(sx * (w / 2.0 - 0.06) - 0.03, 0.0, sz * (d / 2.0 - 0.06) - 0.03, 0.06, h, 0.06, legs)
-	box(-w / 2.0, h - 0.05, -d / 2.0, w, 0.05, d, top)
-	home()
-	solid(at + Vector3(0, h / 2.0, 0), Vector3(w, h, d))
-
 func _picture(at: Vector3, n: Vector3, w: float, h: float, frame, inside) -> void:
 	_put(at, atan2(n.x, n.z))
 	box(-w / 2.0, -h / 2.0, 0.0, w, h, 0.03, frame)
 	box(-w / 2.0 + 0.04, -h / 2.0 + 0.04, 0.03, w - 0.08, h - 0.08, 0.004, inside)
 	home()
-
-func _plant(at: Vector3, tall: float) -> void:
-	_put(at)
-	drum(Vector3.ZERO, 0.15, 0.2, 0.36, 0xb0623a, 10)
-	for k in range(5):
-		var a := TAU * k / 5.0
-		ball(Vector3(cos(a) * 0.16, 0.36 + tall * (0.4 + 0.1 * (k % 2)), sin(a) * 0.16), 0.2, 0x3f7a3a, 1.3, 7, 4)
-	ball(Vector3(0, 0.36 + tall * 0.7, 0), 0.22, 0x4a8a44, 1.3, 7, 4)
-	home()
-	solid(at + Vector3(0, 0.4, 0), Vector3(0.45, 0.8, 0.45))
 
 ## a ceiling lamp with its shade, and its light
 func _lamp(at: Vector3, reach := 6.5) -> void:
@@ -292,17 +260,9 @@ func _main() -> void:
 		box(wx - 0.7, 2.22, 0.06, 1.4, 0.03, 0.05, 0x5a3a22)
 	if state < 2:                                    # (its old window on the right wall, there while that wall is)
 		_pane(Vector3(X1, 1.1, 3.2), Vector3(-1, 0, 0), 0.9, 0.95, 0x2f5a3a)
-	# the bed's and the wardrobe's solids (the pieces themselves are casa_dentro.gd's), a rug, a chair, a picture
-	for s in cfg.get("solids", []):
-		solid(s[0], s[1])
-	_chair(Vector3(X0 + 0.45, 0.0, 1.9 if state < 3 else 5.2), -PI / 2.0, 0x7a5232)
 	_picture(Vector3(X0 + 0.02, 1.7, 0.9 if state < 3 else 2.0), Vector3(1, 0, 0), 0.5, 0.4, 0x5a3a22, 0x8aa8c0)
 	_lamp(Vector3(0.0, TALL - 0.6, 3.0))
-	if state < 2:                                    # a small table and two chairs: all the room there is
-		_table(Vector3(1.9, 0.0, 2.0), 0.9, 0.9, 0.74, 0x8a6240)
-		_chair(Vector3(1.9, 0.0, 1.3), PI, 0x7a5232)
-		_chair(Vector3(2.6, 0.0, 2.0), PI / 2.0, 0x7a5232)
-		_plant(Vector3(X1 - 0.4, 0.0, 5.5), 0.9)
+	if state < 2:
 		return
 	# the kitchen along the back wall, right of the bed: cupboards under a worktop, the sink, the cooker, cupboards
 	# over them on a wall of white tiles, a fridge at the end
@@ -322,28 +282,6 @@ func _main() -> void:
 		drum(Vector3(kx0 + 2.05 + (i % 2) * 0.3, 0.912, D - 0.42 + (i >> 1) * 0.24), 0.09, 0.09, 0.006, 0x3a3a3e, 10)
 	box(kx0 + 0.2, 1.75, D - 0.36, kx1 - kx0 - 0.4, 0.7, 0.36, 0xf0ece2)        # the cupboards over it
 	solid(Vector3((kx0 + kx1) / 2.0, 0.45, D - 0.3), Vector3(kx1 - kx0, 0.9, 0.6))
-	if state < 5:                                    # the fridge (in the last state the door to the stairs is there)
-		box(6.2, 0.0, D - 0.66, 0.68, 1.85, 0.66, 0xe8eaec)
-		box(6.24, 1.15, D - 0.68, 0.6, 0.012, 0.02, 0x9a9da0)
-		solid(Vector3(6.54, 0.9, D - 0.33), Vector3(0.68, 1.85, 0.66))
-	else:
-		box(6.2, 0.0, 0.4, 0.68, 1.85, 0.66, 0xe8eaec)
-		box(6.24, 1.15, 1.06, 0.6, 0.012, 0.02, 0x9a9da0)
-		solid(Vector3(6.54, 0.9, 0.73), Vector3(0.68, 1.85, 0.66))
-	props += 4
-	# the table to eat at, its four chairs, its cloth; a dresser; a plant
-	_table(Vector3(4.3, 0.0, 2.6), 1.5, 0.9, 0.76, 0x8a6240)
-	box(3.6, 0.762, 2.2, 1.4, 0.008, 0.8, 0xe8dcc0)
-	for q in [[3.85, 1.95, PI], [4.75, 1.95, PI], [3.85, 3.25, 0.0], [4.75, 3.25, 0.0]]:
-		_chair(Vector3(float(q[0]), 0.0, float(q[1])), float(q[2]), 0x7a5232)
-	if state < 4:
-		box(WIDE - 0.45, 0.0, 1.6, 0.45, 0.95, 1.5, 0x7a5232)                   # the dresser on the right wall, plates on it
-		box(WIDE - 0.4, 0.95, 1.6, 0.4, 1.0, 1.5, 0x8a6240)
-		for k in range(3):
-			box(WIDE - 0.38, 1.1 + k * 0.3, 1.65, 0.02, 0.2, 1.4, 0xf4f1ea)
-		solid(Vector3(WIDE - 0.22, 1.0, 2.35), Vector3(0.45, 2.0, 1.5))
-		props += 1
-	_plant(Vector3(2.9, 0.0, 0.5), 1.0)
 	_lamp(Vector3(4.3, TALL - 0.6, 2.6))
 
 # ---------------- the bathroom ----------------
@@ -385,7 +323,6 @@ func _bath() -> void:
 	box(x1 - 0.06, 1.2, 2.3, 0.04, 0.03, 0.8, 0x9a9da0)                         # the rail and its towels
 	box(x1 - 0.08, 0.75, 2.35, 0.03, 0.47, 0.3, 0x3a7ab8)
 	box(x1 - 0.08, 0.8, 2.72, 0.03, 0.42, 0.3, 0xf0e6d0)
-	box(x0 + 2.0, 0.0, 2.9, 0.8, 0.012, 0.5, 0x3a7ab8)                           # the mat
 	props += 4
 	_lamp(Vector3((x0 + x1) / 2.0, TALL - 0.6, 2.0), 5.0)
 
@@ -405,33 +342,7 @@ func _sitting() -> void:
 	box(x0, 0.0, r.position.y, r.size.x, 0.1, 0.012, 0x7a5232)
 	box(x0, 0.0, r.end.y - 0.012, r.size.x, 0.1, 0.012, 0x7a5232)
 	_pane(Vector3((x0 + x1) / 2.0, 1.0, r.position.y), Vector3(0, 0, 1), 1.4, 1.15, 0x2f5a3a)
-	# the sofa against the back wall, an armchair, the low table on its rug
-	box(x0 + 0.7, 0.0, r.end.y - 0.95, 2.2, 0.42, 0.9, 0x6a7a4a)
-	box(x0 + 0.7, 0.42, r.end.y - 0.3, 2.2, 0.5, 0.25, 0x6a7a4a)
-	for sx in [x0 + 0.7, x0 + 2.68]:
-		box(sx, 0.42, r.end.y - 0.95, 0.22, 0.25, 0.9, 0x5a6a3e)
-	for k in range(2):
-		box(x0 + 1.0 + k * 0.95, 0.42, r.end.y - 0.9, 0.85, 0.12, 0.6, 0x7a8a58)
-	solid(Vector3(x0 + 1.8, 0.45, r.end.y - 0.5), Vector3(2.2, 0.9, 0.9))
-	_put(Vector3(x1 - 0.6, 0.0, r.end.y - 2.4), -PI / 2.0)
-	box(-0.45, 0.0, -0.4, 0.9, 0.4, 0.8, 0xb8683e)
-	box(-0.45, 0.4, 0.2, 0.9, 0.5, 0.2, 0xb8683e)
-	home()
-	solid(Vector3(x1 - 0.6, 0.45, r.end.y - 2.4), Vector3(0.8, 0.9, 0.9))
-	box(x0 + 0.8, 0.0, r.end.y - 3.0, 2.2, 0.012, 1.6, 0x8a3a2a)                 # the rug
-	_table(Vector3(x0 + 1.9, 0.0, r.end.y - 2.2), 1.0, 0.55, 0.4, 0x8a6240)
-	# the television on its sideboard, on the front wall side; shelves of books on the right wall
-	box(x0 + 1.0, 0.0, r.position.y + 0.05, 1.8, 0.5, 0.45, 0x5a3a26)
-	box(x0 + 1.25, 0.5, r.position.y + 0.2, 1.3, 0.75, 0.06, 0x1a1a1c)
-	box(x0 + 1.29, 0.54, r.position.y + 0.262, 1.22, 0.67, 0.004, "pantalla")
-	solid(Vector3(x0 + 1.9, 0.6, r.position.y + 0.28), Vector3(1.8, 1.2, 0.45))
-	box(x1 - 0.32, 0.0, 0.5, 0.32, 1.9, 1.6, 0x7a5232)
-	for k in range(4):
-		for b in range(7):
-			box(x1 - 0.3, 0.12 + k * 0.45, 0.56 + b * 0.21, 0.2, 0.3, 0.16, [0x8a2a2a, 0x2a5a8a, 0x3a7a4a, 0xc9a23a, 0x5a3a6a, 0xe8dcc0, 0x2a2a30][(b + k) % 7])
-	solid(Vector3(x1 - 0.16, 0.95, 1.3), Vector3(0.32, 1.9, 1.6))
 	_picture(Vector3(x0 + 1.8, 1.75, r.end.y - 0.02), Vector3(0, 0, -1), 0.9, 0.6, 0xc9a23a, 0x8ab0a0)
-	_plant(Vector3(x0 + 0.4, 0.0, r.end.y - 0.5), 1.1)
 	props += 6
 	_lamp(Vector3((x0 + x1) / 2.0, TALL - 0.6, 3.0))
 
@@ -473,27 +384,10 @@ func _upstairs() -> void:
 	_wall(Vector2(x1, z0), Vector2(x1, z1), UP, Vector3(-1, 0, 0), [], "cal")
 	for wx in [x0 + 2.0, x0 + 4.0, x0 + 6.0]:        # the terrace's glazed doors on the back wall
 		_pane(Vector3(wx, UP + 0.05, z1), Vector3(0, 0, -1), 1.1, 2.1, 0x2f5a3a)
-	# a desk and its lamp on the left, shelves over it; armchairs and a rug in the middle; plants; a chest
-	_table(Vector3(x0 + 0.6, UP, z0 + 2.6), 0.8, 1.6, 0.76, 0x8a6240)
-	box(x0 + 0.35, UP + 0.76, z0 + 2.2, 0.5, 0.012, 0.36, 0xf6f4ee)
-	box(x0 + 0.4, UP + 0.76, z0 + 3.1, 0.12, 0.3, 0.12, 0x2a5a8a)
-	ball(Vector3(x0 + 0.46, UP + 1.12, z0 + 3.16), 0.12, "luz", 0.8, 8, 4)
-	_chair(Vector3(x0 + 1.4, UP, z0 + 2.6), PI / 2.0, 0x7a5232)
+	# Fixed shelf over the writing desk.
 	box(x0, UP + 1.5, z0 + 1.8, 0.28, 0.04, 1.8, 0x7a5232)
 	for b in range(8):
 		box(x0 + 0.03, UP + 1.54, z0 + 1.86 + b * 0.2, 0.2, 0.26, 0.15, [0x8a2a2a, 0x2a5a8a, 0x3a7a4a, 0xc9a23a, 0x5a3a6a, 0xe8dcc0, 0x2a2a30, 0xb8683e][b])
-	box(x0 + 3.0, UP, z0 + 2.2, 2.6, 0.012, 1.9, 0x3a5a8a)                        # the rug
-	for q in [[x0 + 3.4, z0 + 3.9, PI], [x0 + 5.2, z0 + 3.9, PI]]:
-		_put(Vector3(float(q[0]), UP, float(q[1])), float(q[2]))
-		box(-0.45, 0.0, -0.4, 0.9, 0.4, 0.8, 0xb8683e)
-		box(-0.45, 0.4, 0.2, 0.9, 0.5, 0.2, 0xb8683e)
-		home()
-		solid(Vector3(float(q[0]), UP + 0.45, float(q[1])), Vector3(0.9, 0.9, 0.8))
-	_table(Vector3(x0 + 4.3, UP, z0 + 2.9), 0.9, 0.5, 0.4, 0x8a6240)
-	box(x1 - 0.5, UP, z0 + 0.6, 0.5, 0.55, 1.2, 0x6f4a2c)                         # a chest
-	solid(Vector3(x1 - 0.25, UP + 0.28, z0 + 1.2), Vector3(0.5, 0.55, 1.2))
-	_plant(Vector3(x1 - 0.45, UP, z1 - 0.5), 1.2)
-	_plant(Vector3(x0 + 0.45, UP, z1 - 0.5), 1.0)
 	_picture(Vector3(x1 - 0.02, UP + 1.7, z0 + 3.4), Vector3(-1, 0, 0), 0.8, 0.55, 0xc9a23a, 0xc0a878)
 	props += 5
 	_lamp(Vector3(x0 + 2.2, UP + TALL - 0.6, z0 + 3.0))

@@ -859,42 +859,26 @@ const SHOE := 17
 const SHOE_COLOUR := 18
 const GLASSES := 12
 const EARRINGS := 13
-## the clothes «de mujer» (places in the creator's list of clothes): flowered housecoat, cardigan, dress, housecoat,
-## cardigan and dress. The gitana has these and the gitano the rest: each sends you to the other for what is «not
-## for» their stall (the user: "son un poco sexistas al respecto"). The T-shirt, the polo neck and the sailor top are
-## at both.
-const TOPS_F := [7, 14, 20, 22, 23, 25, 26]      # (25, 26: the cloth coat and the mass dress; the Sunday jacket, 24, is the gitano's)
-## The Sunday clothes (the mass's, 14 Dec 2026; the user: 60, 60, 45 and 30 €): dearer than the rest, each at its own
-## price in the town's shop; here with the market's cut, as everything. The creator's value -> the shop's euros.
-const SUNDAY := {ROPA: {27: 60, 28: 60, 29: 45}, HAT: {"mantilla": 30}}
-## ...as the fitting room wants them: the place of each in the creator's list -> what this market asks for it
-static func sunday_prices(opt: int) -> Dictionary:
-	var out := {}
-	var vals: Array = Creator.OPTIONS[opt]["values"]
-	for v in (SUNDAY.get(opt, {}) as Dictionary):
-		var i := vals.find(v)
-		if i >= 0:
-			out[i] = price(int(SUNDAY[opt][v]))
-	return out
+const Catalog = preload("res://scripts/catalogo_moda.gd")
 
-## what a stall's fitting room leaves out, and what costs more than the rest in it: {skip, prices}
-static func fitting(id: String) -> Dictionary:
-	var out := {}
-	if not SELL.has(id) or String(SELL[id]["how"]) != "armario":
-		return out
-	var opt: int = int(SELL[id]["opt"])
-	var count: int = (Creator.OPTIONS[opt]["values"] as Array).size()
-	if id == "ropa_h":
-		out["skip"] = TOPS_F
-	elif id == "ropa_m":
-		out["skip"] = range(count).filter(func(i): return not (TOPS_F.has(i) or TOPS_BOTH.has(i)))
-	elif id == "merceria":
-		out["skip"] = range(count).filter(func(i): return not Creator.shop_only(opt, i))      # (the veil and nothing else)
-	var dear := sunday_prices(opt)
-	if not dear.is_empty():
-		out["prices"] = dear
-	return out
-const TOPS_BOTH := [0, 11, 17]
+static func fitting(id: String, day := 1) -> Dictionary:
+	if id == "merceria":
+		return Catalog.fitting({"mantilla": price(30)}, HAT)
+	if not Catalog.SHARED.has(id):
+		return {}
+	var opt := int(SELL[id].opt)
+	var pair: Array = Catalog.SHARED[id]
+	var base: Dictionary = Catalog.STOCK[pair[0]][opt]
+	var prices := {}
+	for v in pair[1]:
+		prices[v] = price(base[v])
+	if opt == ROPA:
+		for v in Catalog.MARKET:
+			if v in [31, 32, 33] or (v in [34, 38]) == (id == "ropa_m"):
+				prices[v] = Catalog.MARKET[v]
+		prices.merge(Catalog.stock("mercao", ROPA, day))
+	return Catalog.fitting(prices, opt, "mercao")
+
 const VOICES := {"manchego": "old_m", "manchega": "old_f", "moro": "adult_m", "mora": "adult_f", "gitano": "adult_m", "gitana": "adult_f"}
 const CRY := [2.5, 5.5]          # seconds between one cry and the next, while you are near
 const CRY_NEAR := 30.0
@@ -1141,6 +1125,7 @@ func _offer(n, id: String, g: String) -> void:
 				G.say(n.shown_name(), [Loc.t("mercao_sin_vizum_" + g).pick_random()], n.voice)
 				return
 			var q: String = "mercao_q_" + id if Loc.TX.has("mercao_q_" + id) else "mercao_q_armario_" + g      # (the mercería: its own, of the mass veil)
+			cost = fitting(id, G.day_n).prices.values().min()
 			G.ask(n, n.shown_name(), Loc.t(q) % cost, _or_sell(n, g, prev, [
 				[Loc.t("mercao_probar"), func():
 					G.phase = prev
@@ -1201,7 +1186,7 @@ func try_on(n, id: String, g: String) -> void:
 	for k in ["col", "have", "have_btn", "wear"]:
 		if sell.has(k):
 			kind[k] = sell[k]
-	kind.merge(fitting(id), true)
+	kind.merge(fitting(id, G.day_n), true)
 	G.open_shop_ropa(spot, float(s["ang"]), Vector2.ZERO, price(int(sell["shop"])), n, kind)
 
 # ================= the shoppers =================

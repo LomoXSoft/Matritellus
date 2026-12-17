@@ -222,6 +222,13 @@ func _detalle(m: Dictionary) -> Array:
 						return [title, Loc.t("log_now")]
 					return [title, Loc.t("log_ju_noche")]
 			return [title, Loc.t("log_now")]
+		"hermanos_noria":
+			return [title,G.sobremesa.objective()]
+		"trapos":
+			var st: String = G.trapos.stage()
+			if st in ["","wait"]:
+				return []
+			return [title, Loc.t("log_done" if st=="done" else "obj_trapos_"+st)]
 		"careta":
 			var C = G.get("careta")
 			if C == null:

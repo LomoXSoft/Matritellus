@@ -1,46 +1,38 @@
 extends Control
-## Artwork is local to the 1440 × 810 sheet. Use the same transforms for
-## drawing and input, including a rotated row and the tilted confirmation.
-const SIZE := Vector2(1440,810)
-const INK := Color("39291b")
-const BLUE := Color("203e61")
-const RED := Color("a83123")
-const CREAM := Color("fff3d4")
-const CHALK := Color("fff9dd")
-const GOLD := Color("f8d481")
+## The pause board shares the main menu's wall, font and painted selection.
+## All hit boxes use the same local coordinates and tilt as the papers.
+const SIZE := Vector2(1032,696)
+const WALL := Rect2(16,50,1000,605)
+const BOARD := Rect2(110,88,808,486)
+const SHEET := Rect2(136,113,361,436)
+const NOTE := Rect2(522,114,362,185)
+const COUNTS := Rect2(518,326,178,209)
+const NOTICE := Rect2(711,320,180,218)
+const DIALOG := Rect2(218,175,596,330)
+const PAPER := Color("fffcef")
+const BLUE := Color("3f5fae")
+const RED := Color("b0452a")
+const INK := Color("2a221c")
 const ADS := [0,1,0,2,0,1,3,0,4,0,0,2,0,0,5,0]
-const ICONS := ["m_resume","m_log","m_comunidad","m_save","m_settings","m_stuck","m_bug","m_quit","m_minigames","coop_players_btn","coop_chat_btn","coop_cfg_btn"]
 const STAT_KEYS := ["board_money","inv_n_azafran","board_pc","pintadas"]
-const SHEET := Rect2(83,49,610,673)
-const NOTICE := Rect2(1100,466,265,245)
-const DIALOG := Rect2(400,216,640,378)
-var cork: Texture2D = load("res://assets/tablon/corcho.png")
-var art: Texture2D = load("res://assets/tablon/papel.png")
-var serif := SystemFont.new()
-var heavy := FontVariation.new()
 var pen: Font
+var print_font: Font = ThemeDB.fallback_font
 var foot: RichTextLabel
 var photo: Texture2D
 var menu
 var data := {}
 var rows: Array = []
-var icons := {}
 var previous := 0
 var confirm := false
 var update_in := 1.0
-var _desk := preload("res://scripts/fondo_panoramico.gd").new()
 
 func _ready() -> void:
 	menu = get_parent()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	serif.font_names = PackedStringArray(["Georgia","Noto Serif","Liberation Serif","DejaVu Serif","serif"])
-	serif.fallbacks = [ThemeDB.fallback_font]
-	heavy.base_font = serif
-	heavy.variation_embolden = 0.72
 	pen = menu.paint_font()
-	foot = menu._rich(20,CREAM)
-	foot.size = Vector2(1390,45)
-	foot.position = Vector2(25,762)
+	foot = menu._rich(18,PAPER)
+	foot.size = Vector2(974,43)
+	foot.position = Vector2(29,601)
 	foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(foot)
 	menu.resized.connect(_layout)
@@ -51,10 +43,11 @@ func _layout() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	size = SIZE
-	var s := _desk.menu_scale(menu.size)
-	scale = Vector2.ONE*s
-	position = (menu.size-SIZE*s)*0.5
+	var layout := Touch.menu_layout(menu.size,SIZE,392,550)
+	scale = layout.get_scale()
+	position = layout.origin
 	foot.visible = not Touch.on
+	menu.queue_redraw()
 	queue_redraw()
 
 func display(page: Dictionary) -> void:
@@ -66,11 +59,6 @@ func display(page: Dictionary) -> void:
 			photo = load("res://assets/diario/%s.png" % facts.photo)
 		data = facts
 		rows = base.items
-		icons.clear()
-		for i in ICONS.size():
-			icons[Loc.t(ICONS[i])] = i
-		icons[Loc.t("coop_leave")] = 7
-		icons[Loc.t("m_dev")] = 4
 	previous = rows.size()-1 if confirm else menu.sel
 	var hints: String = page.foot
 	if not confirm and not Touch.on:
@@ -95,12 +83,12 @@ func _tilt(rect: Rect2, degrees: float) -> Transform2D:
 
 func _row(i: int, dialog: bool) -> Rect2:
 	if dialog:
-		return Rect2(448,367+i*67,544,58)
-	var h := 456.0/maxi(1,rows.size())
-	return Rect2(125,233+i*h,526,h)
+		return Rect2(246,292+i*63,540,62)
+	var h := 346.0/maxi(1,rows.size())
+	return Rect2(148,185+i*h,337,h)
 
 func _paper(dialog: bool) -> Transform2D:
-	return _tilt(DIALOG,-1.0) if dialog else _tilt(SHEET,-1.1)
+	return _tilt(DIALOG,-1.0) if dialog else _tilt(SHEET,-0.8)
 
 func row_rect(i: int) -> Rect2:
 	return (get_global_transform()*_paper(confirm))*_row(i,confirm)
@@ -132,121 +120,135 @@ func _text(value: String, r: Rect2, px: int, ink: Color, font: Font, left := fal
 		return
 	var w := font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 	if w > r.size.x:
-		px = maxi(12,floori(px*r.size.x/w))
+		px = maxi(9,floori(px*r.size.x/w))
 	draw_string(font,Vector2(r.position.x,r.get_center().y+(font.get_ascent(px)-font.get_descent(px))*0.5),value,align,r.size.x,px,ink)
+
+func _card(r: Rect2, color := PAPER) -> void:
+	draw_rect(Rect2(r.position+Vector2(2,4),r.size),Color("5c361f38"))
+	draw_rect(r,color)
+
+func _pin(p: Vector2, color := RED) -> void:
+	draw_circle(p+Vector2(0,2),7.5,Color("68312155"),true,-1,true)
+	draw_circle(p,7.5,color,true,-1,true)
+
+func _option(item: Dictionary, r: Rect2, active: bool, dialog: bool) -> void:
+	var label := String(item.text)
+	var premium := bool(item.get("shine",false))
+	if premium and not String(item.get("badge","")).is_empty():
+		label += "  ("+String(item.badge)+")"
+	var font: Font = Loc.cjk if Loc.lang == "ja" and Loc.cjk != null else pen
+	var px := mini(30,roundi(r.size.y*0.69))
+	if active:
+		px = roundi(px*menu.GROW)
+	var limit := r.size.x - (48 if premium else 12)
+	while px > 12 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > limit:
+		px -= 1
+	var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var t := _paper(dialog).translated_local(r.get_center())
+	if active:
+		t = t.rotated_local(menu.LEAN)
+	draw_set_transform_matrix(t)
+	var color := BLUE if active else INK
+	if premium:
+		_text("★",Rect2(-width/2-26,-15,24,30),20,Color("bf831c"),print_font)
+	if active:
+		var y := minf(r.size.y*0.49,px*0.69)
+		draw_colored_polygon(menu.brush_stroke(minf(width*1.14,r.size.x),y,px/55.0),RED)
+	_text(label,Rect2(-r.size*0.5,r.size),px,color,font)
 
 func _draw_sheet() -> void:
 	draw_set_transform_matrix(_paper(false))
-	_text(Loc.t("board_council") % data.town.to_upper(),Rect2(150,77,476,25),20,BLUE,heavy)
-	_text(Loc.t("m_pause"),Rect2(226,103,324,74),73,INK,heavy)
-	var stamp := Rect2(546,124,111,42)
-	draw_set_transform_matrix(_paper(false)*_tilt(stamp,-9))
-	draw_rect(stamp,RED,false,1.4,true)
-	draw_rect(stamp.grow(-4),RED,false,1,true)
-	_text(Loc.t("board_online" if data.live else "board_stamp"),stamp.grow(-6),19,RED,heavy)
-	draw_set_transform_matrix(_paper(false))
-	for y in [182,185,223,226]:
-		draw_line(Vector2(125,y),Vector2(651,y),Color("ad794d"),1,true)
-	var sub := String(data.sub)
-	_text(Loc.t("board_notice") if sub.is_empty() else sub,Rect2(126,185,523,38),23,RED,pen)
+	_card(SHEET)
+	_pin(Vector2(162,134))
+	_pin(Vector2(471,134))
+	_text(String(Loc.t("m_pause")).capitalize(),Rect2(161,121,311,57),44,INK,pen)
 	for i in rows.size():
-		var item: Dictionary = rows[i]
-		var r := _row(i,false)
-		var active := i == previous
-		var ink := CREAM if active else (RED if i == rows.size()-1 else BLUE)
-		if active:
-			var start := r.position
-			var h := r.size.y
-			draw_colored_polygon(PackedVector2Array([start+Vector2(-9,3),start+Vector2(125,1),start+Vector2(273,3),start+Vector2(535,0),start+Vector2(529,9),start+Vector2(537,12),start+Vector2(531,h-9),start+Vector2(536,h-2),start+Vector2(178,h-1),start+Vector2(56,h-2),start+Vector2(-11,h),start+Vector2(-5,h-10),start+Vector2(-9,h-12),start+Vector2(-5,9)]),RED)
-			_text("›",Rect2(612,r.position.y,35,h),30,ink,heavy)
-		elif i+1 < rows.size():
-			draw_line(Vector2(r.position.x,r.end.y),r.end,Color("cbae79"),1,true)
-		var label := String(item.text)
-		var n := int(icons.get(label,9))
-		var dim := minf(32,r.size.y*0.62)
-		var pos := Vector2(171,r.get_center().y)
-		if item.get("shine",false):
-			_text("★",Rect2(pos-Vector2(20,19),Vector2(40,38)),26,Color("d5981e") if not active else GOLD,ThemeDB.fallback_font)
-			if not String(item.get("badge","")).is_empty():
-				label += "  ("+String(item.badge)+")"
-		else:
-			draw_texture_rect_region(art,Rect2(pos-Vector2.ONE*dim/2,Vector2.ONE*dim),Rect2(990+n%3*65,1050+n/3*68,56,56),ink)
-		_text(label,Rect2(207,r.position.y,401,r.size.y),mini(29,int(r.size.y*0.54)),ink,heavy,true)
+		_option(rows[i],_row(i,false),i==previous,false)
 
 func _draw_note() -> void:
-	var note := _tilt(Rect2(736,178,596,247),-2.2)
+	var note := _tilt(NOTE,-1.3)
 	draw_set_transform_matrix(note)
-	_text(String(data.tag).to_upper(),Rect2(765,203,300,26),18,RED,heavy,true)
-	draw_line(Vector2(765,229),Vector2(1016,229),RED,1.1,true)
-	_text(data.title,Rect2(765,235,304,42),31,BLUE,heavy,true)
-	_text(data.task,Rect2(765,279,299,132),27,INK,pen,true,true)
-	var paper := Rect2(1078,200,287,222)
-	draw_set_transform_matrix(note*_tilt(paper,7.7))
-	draw_texture_rect_region(art,Rect2(1068,190,311,245),Rect2(0,1050,311,245))
-	var crop := photo.get_size()
-	crop.x = minf(crop.x,crop.y*263/155)
-	draw_texture_rect_region(photo,Rect2(1090,212,263,155),Rect2((photo.get_size()-crop)/2,crop))
-	_text(data.caption,Rect2(1090,368,263,48),24,INK,pen)
-	draw_set_transform_matrix(note*_tilt(paper,7.7)*_tilt(Rect2(1152,189,134,38),-7))
-	draw_rect(Rect2(1152,189,134,38),Color("ebcc82a6"))
+	_card(NOTE,Color("fff9e7"))
+	_pin(Vector2(635,126),BLUE)
+	_text(String(data.clock).capitalize(),Rect2(537,135,174,26),17,Color("745236"),print_font,true)
+	_text(data.title,Rect2(537,162,174,36),27,BLUE,pen,true)
+	var task := String(Loc.t("board_live")) if data.live else String(data.task)
+	_text(task,Rect2(537,201,173,88),19,INK,pen,true,true)
+	var pic := Rect2(721,128,166,155)
+	draw_set_transform_matrix(note*_tilt(pic,6))
+	_card(pic,Color("fffef7"))
+	var target := Rect2(728,135,152,112)
+	var crop := target.size*minf(photo.get_width()/target.size.x,photo.get_height()/target.size.y)
+	draw_texture_rect_region(photo,target,Rect2((photo.get_size()-crop)/2,crop))
+	_text(data.caption,Rect2(727,248,154,31),21,INK,pen)
+	_pin(Vector2(804,131),BLUE)
 
-func _slate() -> void:
-	draw_set_transform_matrix(_tilt(Rect2(734,470,325,240),1.5))
-	_text(Loc.t("board_inventory"),Rect2(748,479,297,44),30,GOLD,pen)
-	draw_line(Vector2(754,525),Vector2(1039,525),Color("ffefc19c"),2,true)
-	var y: float = 532.0+data.counts.count("")*19.5
+func _counts() -> void:
+	draw_set_transform_matrix(_tilt(COUNTS,1.7))
+	_card(COUNTS)
+	_pin(Vector2(607,339),Color("6b8654"))
+	_text(Loc.t("board_inventory"),Rect2(526,349,162,30),22,INK,pen)
+	var y: float = 383.0+data.counts.count("")*18
 	for i in data.counts.size():
 		var value := String(data.counts[i])
 		if value.is_empty():
 			continue
-		var label := String(Loc.t(STAT_KEYS[i]))
-		var w := minf(194,pen.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x+6)
-		_text(label,Rect2(753,y,w,37),25,CHALK,pen,true)
-		draw_dashed_line(Vector2(756+w,y+26),Vector2(957,y+26),Color("efeac06e"),2,3)
-		_text(value,Rect2(957,y,85,37),25,GOLD,pen)
-		y += 39
+		var amount := clampf(print_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+4,35,75)
+		_text(Loc.t(STAT_KEYS[i]),Rect2(529,y,152-amount,32),18,INK,pen,true)
+		_text(value,Rect2(684-amount,y,amount,32),16,BLUE,print_font)
+		draw_line(Vector2(529,y+32),Vector2(684,y+32),Color("7e9bc055"),1,true)
+		y += 36
 
 func _flyer() -> void:
 	draw_set_transform_matrix(_tilt(NOTICE,3))
 	var id: int = menu.flyer
 	var copy: Array = Loc.raw("board_ads")[id]
 	var heading: String = Loc.raw("board_head")[ADS[id]]
-	draw_texture_rect_region(art,Rect2(1084,460,300,260),Rect2(id%4*300,id/4*260,300,260))
-	_text(heading,Rect2(1111,484,243,40),31,RED,heavy)
-	for y in [523,526]:
-		draw_line(Vector2(1130,y),Vector2(1335,y),RED,1,true)
-	_text(copy[0],Rect2(1112,530,241,53),20,INK,heavy,false,true)
-	_text(copy[1],Rect2(1112,586,241,62),21,INK,pen,false,true)
+	var yellow := Color("ffe58f")
+	_card(Rect2(711,320,180,175),yellow)
+	_pin(Vector2(801,324),BLUE)
+	_text(heading,Rect2(717,335,168,34),24,RED,pen)
+	draw_line(Vector2(734,370),Vector2(868,370),RED,1,true)
+	_text(copy[0],Rect2(717,374,168,52),17,INK,print_font,false,true)
+	_text(copy[1],Rect2(717,429,168,60),17,INK,pen,false,true)
+	# Repeated pen marks suggest a phone number without using real digits.
+	for i in 8:
+		var x := 711.0+i*22.5
+		var torn := i == (id*3+1)%8
+		draw_rect(Rect2(x,496,21,6 if torn else 42),yellow)
+		if torn:
+			continue
+		for j in 3:
+			var p := Vector2(x+6,500+j*12)
+			var k := (id+j*3)%5
+			draw_polyline(PackedVector2Array([p+Vector2(1,k),p+Vector2(8,0),p+Vector2(4,5),p+Vector2(k,2),p+Vector2(2,8),p+Vector2(9,6+k),p+Vector2(6,10)]),Color("24427c"),1.2,true)
 
 func _dialog() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	draw_rect(get_transform().affine_inverse()*Rect2(Vector2.ZERO,menu.size),Color("24140ab0"))
+	draw_rect(get_transform().affine_inverse()*Rect2(Vector2.ZERO,menu.size),Color("24140aa0"))
 	draw_set_transform_matrix(_paper(true))
-	draw_texture_rect_region(art,DIALOG,Rect2(324,1050,640,285))
-	_text(menu._title.text,Rect2(446,252,548,47),40,BLUE,heavy)
-	_text(Loc.t("m_quit_confirm"),Rect2(432,302,576,58),27,INK,pen,false,true)
+	_card(DIALOG)
+	_pin(Vector2(240,195))
+	_pin(Vector2(792,195))
+	_text(menu._title.text,Rect2(258,188,516,52),39,INK,pen)
+	_text(Loc.t("m_quit_confirm"),Rect2(241,241,550,48),23,INK,pen,false,true)
 	for i in menu._items.size():
-		var r := _row(i,true)
-		draw_rect(r,RED if menu.sel == i else Color("dfbf89"))
-		_text(menu._items[i].text,r.grow(-5),25,CREAM if menu.sel == i else INK,heavy)
+		_option(menu._items[i],_row(i,true),menu.sel==i,true)
 
 func _draw() -> void:
 	if data.is_empty():
 		return
-	_desk.paint(self,position/scale)
-	draw_texture(cork,Vector2.ZERO)
+	_card(BOARD,Color("73462c"))
+	draw_rect(BOARD.grow(-2),Color("895634"))
+	draw_rect(BOARD.grow(-9),Color("d8aa74"))
 	_draw_sheet()
-	draw_set_transform_matrix(_tilt(Rect2(752,61,596,85),0.6))
-	_text(data.town,Rect2(792,66,210,74),38,CREAM,pen)
-	_text("✦",Rect2(1007,66,42,74),23,GOLD,ThemeDB.fallback_font)
-	_text(data.clock,Rect2(1057,66,241,74),25,CREAM,heavy)
 	_draw_note()
-	_slate()
+	_counts()
 	_flyer()
 	if confirm:
 		_dialog()
 	elif not String(data.report).is_empty():
-		draw_set_transform_matrix(Transform2D.IDENTITY)
-		draw_rect(Rect2(713,309,660,113),CREAM)
-		_text(data.report,Rect2(728,314,630,103),20,INK,serif,false,true)
+		draw_set_transform_matrix(_tilt(NOTE,-1.3))
+		_card(NOTE)
+		_text(data.report,NOTE.grow(-15),20,INK,print_font,false,true)
 

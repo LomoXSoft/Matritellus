@@ -490,7 +490,7 @@ func tick(dt: float) -> void:
 			var why := blocked()
 			if why != "" and _spin - _said > 4.0 and (G.phase == "play" or G.phase == "free"):
 				_said = _spin
-				G.hud.toast(Loc.t(why), 3.0)
+				G.hud.toast_warning(Loc.t(why), 3.0)
 		var reach := NEAR_CAR if car != null else NEAR_FOOT
 		if ahead > -0.5 and ahead < reach and across < float(g["post"]):
 			if car == null or (car.linear_velocity as Vector3).length() <= SLOW:
@@ -532,13 +532,13 @@ func go() -> bool:
 		return false
 	var why := blocked()
 	if why != "":
-		G.hud.toast(Loc.t(why), 2.6)
+		G.hud.toast_warning(Loc.t(why), 2.6)
 		return false
 	if h == _here:
 		_cross(h)
 		return true
 	if int(G.money) < fare():
-		G.hud.toast(Loc.t("t_viaje_sin") % fare(), 2.6)
+		G.hud.toast_warning(Loc.t("t_viaje_sin") % fare(), 2.6)
 		return false
 	# asked first: the bus sets you down on this very spot, and a press of habit must not cost a ticket and two loads
 	var before: String = G.phase
@@ -561,7 +561,7 @@ func _take_bus(before: String) -> void:
 	_stay(before)
 	var why := blocked()
 	if why != "" or int(G.money) < fare():
-		G.hud.toast(Loc.t(why) if why != "" else Loc.t("t_viaje_sin") % fare(), 2.6)
+		G.hud.toast_warning(Loc.t(why) if why != "" else Loc.t("t_viaje_sin") % fare(), 2.6)
 		return
 	buy_ticket(fare(), false)
 	Sfx.noise(0.8, -16.0)

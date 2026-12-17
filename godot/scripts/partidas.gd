@@ -25,6 +25,9 @@ var _foot: RichTextLabel
 ## After the bridge all chapters share the same step. Show only errands
 ## that the save has already revealed. Never call into the live NPCs.
 static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
+	var chapter := String(st.get("trapos",""))
+	if chapter in ["maruja","paca","josefa","tienda","casa"]:
+		return ["trapos_title",chapter if chapter in ["maruja","paca","josefa"] else "", "obj_trapos_"+chapter]
 	if st.get("est_done", false) and not st.get("ju_done", false):
 		return ["ju_title", "juani", "log_ju_noche" if st.get("ju_on", false) else "obj_ju_meet"]
 	if not st.has("estacion") and not st.get("est_done", false):
@@ -48,8 +51,15 @@ static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
 		return ["reg_herencia", "paca", "obj_casa_paca"]
 	return []
 
+func _layout() -> void:
+	var layout := Touch.menu_layout(size,SHEET,530,616)
+	sheet.scale = layout.get_scale()
+	sheet.position = layout.origin
+	queue_redraw()
+
 func _ready() -> void:
 	super()
+	Controls.device_changed.connect(_layout)
 	title(Loc.t("book_title"))
 	_book = panel(sheet, Rect2(176, 161, 1048, 444))
 	_book.pivot_offset = _book.size * 0.5

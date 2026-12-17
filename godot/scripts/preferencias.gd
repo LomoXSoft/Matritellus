@@ -1,22 +1,25 @@
 extends Control
-## The town board, close up. Both the rows and their hit tests use the same
-## 1280 × 720 sheet. Extend the cork under the touch controls on wide phones.
+## Settings use the menu's whitewashed wall and painted selection.
+## Premium keeps its own noticeboard and card layout.
+const WALL := Rect2(140,72,1000,605)
+const VOLUME_X := 652.0
+const STEP := 19.5
 const SIZE := Vector2(1280,720)
 const RED := Color("a83123")
 const BLUE := Color("203e61")
 const INK := Color("39291b")
 const CREAM := Color("fff3d4")
-const GOLD := Color("f8d481")
 const RULE := Color("cbae79")
-const UP := Rect2(1011,163,61,57)
-const DOWN := Rect2(1011,571,61,57)
+const UP := Rect2(994,164,54,49)
+const DOWN := Rect2(994,546,54,49)
 const PAGE_ROWS := 8
 
 var menu
-var cork: Texture2D = load("res://assets/tablon/corcho.png")
-var art: Texture2D = load("res://assets/tablon/papel.png")
-var photo: Texture2D = load("res://assets/diario/plaza.png")
-var figures: Texture2D = load("res://assets/menu/quijote_sancho.svg")
+var cork: Texture2D
+var art: Texture2D
+var photo: Texture2D
+var figures: Texture2D
+var heading := Rect2()
 var serif := SystemFont.new()
 var heavy := FontVariation.new()
 var pen: Font
@@ -45,17 +48,24 @@ func _ready() -> void:
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(sub)
 	menu.resized.connect(_layout)
+	Controls.device_changed.connect(_layout)
 	_layout()
 
 func _layout() -> void:
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
 	size = SIZE
-	var s := maxf(0.001,minf(menu.size.x/SIZE.x,menu.size.y/SIZE.y))
-	scale = Vector2.ONE*s
-	position = (menu.size-SIZE*s)*0.5
-	bounds = Rect2(-position/s,menu.size/s)
+	var layout := Touch.menu_layout(menu.size,SIZE,434,641) if menu.page == "premium" else Touch.menu_layout(menu.size,SIZE,409,598)
+	scale = layout.get_scale()
+	position = layout.origin
+	bounds = Rect2(-position/scale,menu.size/scale)
+	menu.queue_redraw()
 	queue_redraw()
 
 func display(data: Dictionary) -> void:
+	_layout()
+	foot.position.y = 672 if menu.page == "premium" else 622
+	sub.position.y = 110 if menu.page == "premium" else 147
 	menu._rich_text(foot,data.get("foot",""))
 	foot.visible = not Touch.on and not foot.text.is_empty()
 	var subtitle := String(data.get("sub",""))
@@ -69,6 +79,12 @@ func display(data: Dictionary) -> void:
 		card.free()
 	cards.clear()
 	var total: int = menu._items.size()
+	if menu.page == "premium":
+		if cork == null:
+			cork = load("res://assets/tablon/corcho.png")
+			art = load("res://assets/tablon/papel.png")
+			photo = load("res://assets/diario/plaza.png")
+			figures = load("res://assets/menu/quijote_sancho.svg")
 	if total > 0 and menu._items[0].has("duo"):
 		_duo(menu._items[0])
 		# Privacy is available only when the consent SDK offers it.
@@ -76,10 +92,10 @@ func display(data: Dictionary) -> void:
 			rows[i] = Rect2(332,641-(total-i)*54,616,52)
 	else:
 		# Keep room for readable labels and finger-sized controls on long pages.
-		var top := 155.0 if sub.visible else 125.0
+		var top := 190.0 if sub.visible else 166.0
 		var first := 0
 		var count := total
-		var width := 858.0
+		var width := 728.0
 		if total > PAGE_ROWS:
 			menu._win = PAGE_ROWS
 			# Hovering a visible row must not shift another row under the click.
@@ -90,11 +106,18 @@ func display(data: Dictionary) -> void:
 			menu._top = first
 			menu._win_rows = [first,PAGE_ROWS,total]
 			count = PAGE_ROWS
-			width = 790.0
-		var h := minf(110.0,(638.0-top)/maxi(1,count))
-		top += (638.0-top-count*h)*0.5
+			width = 708.0
+		var root: bool = menu.page == "settings"
+		var sound: bool = menu.page == "sound"
+		var h := minf(82.0 if sound else 64.0,(594.0-top)/maxi(1,count))
+		var gap := 23.0 if root else (13.0 if sound else 0.0)
+		top += (594.0-top-count*h-gap)*0.5
+		heading = Rect2(264,top-(104 if root else 73),752,65)
+		if sub.visible:
+			heading.position.y = 90
 		for i in count:
-			rows[first+i] = Rect2(211,top+i*h,width,h)
+			var y := top+i*h+(gap if i == count-1 else 0.0)
+			rows[first+i] = Rect2(458,y,364,h) if root else Rect2(276,y,width,h)
 	queue_redraw()
 
 func row_at(pos: Vector2) -> int:
@@ -111,6 +134,18 @@ func duo_at(pos: Vector2) -> int:
 		if card.get_global_rect().has_point(pos):
 			return int(card.get_meta("duo_k"))
 	return -1
+
+func scroll_rows(delta: int) -> void:
+	var start := clampi(menu._top+delta,0,menu._items.size()-PAGE_ROWS)
+	if start == menu._top:
+		return
+	menu._top = start
+	# Keep the focus on the same visible line while the list moves.
+	var last: int = menu._items.size()-1
+	if menu._items[last].get("plain",false):
+		last -= 1
+	menu.sel = clampi(menu.sel+delta,start,mini(start+PAGE_ROWS-1,last))
+	menu.rebuild()
 
 func scroll_at(pos: Vector2) -> int:
 	var point := get_global_transform().affine_inverse()*pos
@@ -180,7 +215,7 @@ func _draw_card(card: PanelContainer, c: Dictionary, active: bool) -> void:
 	card.draw_rect(btn,Color("dbd3c4") if off else (RED if active else ink))
 	_text(c.btn,btn.grow(-6),23,INK if off else CREAM,heavy,false,card)
 
-func _background() -> void:
+func _premium_background() -> void:
 	# The blank cork below the board's letter. Repeat at its native density;
 	# cropping a single 16:9 board would cut off the controls on wider screens.
 	draw_rect(bounds,Color("81451f"))
@@ -215,36 +250,11 @@ func _background() -> void:
 	draw_texture_rect_region(cork,Rect2(337,24,606,86),Rect2(753,61,594,84))
 	_text(menu._title.text,Rect2(388,28,504,77),39,CREAM,heavy)
 
-func _icon(i: int, centre: Vector2, ink: Color) -> void:
-	draw_set_transform(centre)
-	match i:
-		0:
-			draw_rect(Rect2(-22,-17,44,29),ink,false,4,true)
-			draw_line(Vector2(0,12),Vector2(0,19),ink,4)
-			draw_line(Vector2(-14,19),Vector2(14,19),ink,4)
-		1:
-			draw_colored_polygon(PackedVector2Array([Vector2(-20,-8),Vector2(-11,-8),Vector2(1,-19),Vector2(1,19),Vector2(-11,8),Vector2(-20,8)]),ink)
-			for radius in [12,21]:
-				draw_arc(Vector2.ZERO,radius,-0.83,0.83,16,ink,4,true)
-		2:
-			draw_texture_rect_region(art,Rect2(-27,-27,54,54),Rect2(1120,1186,56,56),ink)
-		3:
-			draw_polyline(PackedVector2Array([Vector2(-5,-13),Vector2(-20,0),Vector2(-5,13)]),ink,4,true)
-			draw_line(Vector2(-20,0),Vector2(20,0),ink,4,true)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-
-func _arrow(centre: Vector2, direction: Vector2, ink: Color) -> void:
-	var tip := centre + direction*6.0
-	var edge := centre - direction*5.0
-	var span := direction.orthogonal()*10.0
-	draw_polyline(PackedVector2Array([edge+span,tip,edge-span]),ink,4,true)
-
-func _row(i: int, r: Rect2) -> void:
+func _premium_row(i: int,r: Rect2) -> void:
 	var item: Dictionary = menu._items[i]
 	var active: bool = menu.sel == i
 	var back: bool = item.text == Loc.t("m_back")
 	var ink := CREAM if active else (RED if back else BLUE)
-	var y := r.get_center().y
 	var h := r.size.y
 	var w := r.size.x
 	if active:
@@ -253,55 +263,102 @@ func _row(i: int, r: Rect2) -> void:
 			start+Vector2(w-2,12),start+Vector2(w+5,h-3),start+Vector2(w*0.68,h-2),start+Vector2(-4,h-4),start+Vector2(1,h-12)]),RED)
 	elif i+1 < menu._items.size():
 		draw_line(Vector2(r.position.x,r.end.y),r.end,RULE,1,true)
+	_text(item.text,r.grow_individual(-62,0,-62,0),28,ink,heavy)
+	if back:
+		draw_set_transform(Vector2(r.position.x+43,r.get_center().y))
+		draw_polyline(PackedVector2Array([Vector2(-5,-13),Vector2(-20,0),Vector2(-5,13)]),ink,4,true)
+		draw_line(Vector2(-20,0),Vector2(20,0),ink,4,true)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _arrow(p: Vector2, d: Vector2, color: Color) -> void:
+	var side := d.orthogonal()*11
+	draw_colored_polygon(PackedVector2Array([p+d*11,p-d*9+side,p-d*9-side]),color)
+
+func _left_arrow() -> float:
+	return 611.0 if menu.page == "sound" else 656.0
+
+func adjust_at(i: int, pos: Vector2) -> void:
+	var item: Dictionary = menu._items[i]
+	var x := (get_global_transform().affine_inverse()*pos).x
+	if item.has("volume") and x >= VOLUME_X-4 and x <= VOLUME_X+STEP*10:
+		var level := clampi(roundi((x-VOLUME_X)/STEP+0.5),0,10)
+		Settings.step(item.volume,level-int(Settings.data[item.volume]),11)
+		return
+	var mid: float = (_left_arrow()+rows[i].end.x-24)*0.5
+	(item.left if x < mid else item.right).call()
+
+func _volume(y: float, level: int) -> void:
+	for k in 10:
+		var x := VOLUME_X+STEP*k
+		var h: float = [12.0,15.0,13.5][k%3]
+		var pts := PackedVector2Array([Vector2(x+3,y-h),Vector2(x+17,y-h+1),Vector2(x+12,y+h),Vector2(x-1,y+h-1)])
+		draw_colored_polygon(pts,menu.ANIL if k < level else Color("d9d4c7"))
+
+func _paint_label(label: String, rect: Rect2, px: int, active: bool, left: bool) -> void:
+	var font: Font = Loc.cjk if Loc.lang=="ja" and Loc.cjk != null else pen
+	if active:
+		px = roundi(px*menu.GROW)
+	while px>12 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>rect.size.x:
+		px -= 1
+	var w := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var centre := rect.get_center()
+	if left:
+		centre.x = rect.position.x+w*0.5
+	draw_set_transform(centre,menu.LEAN if active else 0.0)
+	if active:
+		var y := minf(rect.size.y*0.47,px*0.67)
+		draw_colored_polygon(menu.brush_stroke(w+minf(24,w*0.15),y,px/57.0),menu.ALMAGRE)
+	_text(label,Rect2(-rect.size/2,rect.size),px,menu.ANIL if active else menu.INK,font)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _row(i: int, r: Rect2) -> void:
+	var item: Dictionary = menu._items[i]
+	var active: bool = menu.sel == i
+	var y := r.get_center().y
+	var h := r.size.y
+	var w := r.size.x
 	if item.get("plain",false):
 		var font: Font = Loc.cjk if Loc.lang == "ja" and Loc.cjk != null else ThemeDB.fallback_font
 		var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 		var px := 16
 		while px > 12 and font.get_multiline_string_size(item.text,HORIZONTAL_ALIGNMENT_CENTER,w,px,-1,flags).y > h:
 			px -= 1
-		draw_multiline_string(font,r.position+Vector2(0,font.get_ascent(px)),item.text,HORIZONTAL_ALIGNMENT_CENTER,w,px,-1,INK,flags)
-	elif menu.page == "settings":
-		_icon(i,Vector2(311,y),ink)
-		_text(item.text,Rect2(382,r.position.y,562,h),37,ink,heavy,true)
-		if not back:
-			_arrow(Vector2(1007,y),Vector2.RIGHT,ink)
-	elif item.has("value"):
-		var px := 28 if h > 70 else 23
-		var x := r.position.x
-		var value := "…" if menu.capture != null and active else String(item.value)
-		var label_w := 282.0 if menu.page == "sound" else w*0.515
-		_text(item.text,Rect2(x+60,r.position.y,label_w,h),px,ink,heavy,true)
-		var value_box := Rect2(x+w*0.61,r.position.y,w*0.39-60,h)
-		if menu.page == "sound":
-			var level := value.get_slice("/",0).to_int()
-			for k in 10:
-				draw_rect(Rect2(x+354+k*24,y-12,19,24),(GOLD if active else BLUE) if k < level else Color("4c302341"))
-			value_box = Rect2(x+607,r.position.y,180,h)
-		_text(value,value_box,px,GOLD if active else INK,heavy)
-		if item.has("left"):
-			_arrow(Vector2(x+29,y),Vector2.LEFT,ink)
-			_arrow(Vector2(r.end.x-29,y),Vector2.RIGHT,ink)
-	elif item.has("do"):
-		_text(item.text,r.grow_individual(-62,0,-62,0),28,ink,heavy)
-		if back:
-			_icon(3,Vector2(r.position.x+43,y),ink)
-		elif menu.page in ["graphics","gameplay"]:
-			_arrow(Vector2(r.end.x-39,y),Vector2.RIGHT,ink)
-	else:
-		_text(item.text,r,22,ink,pen)
+		draw_multiline_string(font,r.position+Vector2(0,font.get_ascent(px)),item.text,HORIZONTAL_ALIGNMENT_CENTER,w,px,-1,menu.INK,flags)
+		return
+	if not item.has("value"):
+		var px := 37 if menu.page=="settings" and item.text!=Loc.t("m_back") else 30
+		_paint_label(item.text,r,px,active,false)
+		return
+	var ax := _left_arrow()
+	var bx := r.end.x-24
+	var px := 26 if h < 56 else 30
+	_paint_label(item.text,Rect2(r.position.x+16,r.position.y,ax-r.position.x-51,h),px,active,true)
+	var value := "…" if menu.capture != null and active else String(item.value)
+	var value_box := Rect2(ax+27,r.position.y,bx-ax-54,h)
+	if item.has("volume"):
+		_volume(y,int(Settings.data[item.volume]))
+		value_box = Rect2(851,r.position.y,bx-878,h)
+	_text(value,value_box,22 if h<56 else 24,menu.ANIL,ThemeDB.fallback_font)
+	if item.has("left"):
+		var ink: Color = menu.ANIL if active else menu.MUTED
+		_arrow(Vector2(ax,y),Vector2.LEFT,ink)
+		_arrow(Vector2(bx,y),Vector2.RIGHT,ink)
 
 func _draw() -> void:
-	_background()
+	if menu.page=="premium":
+		_premium_background()
+		for i in rows:
+			_premium_row(i,rows[i])
+		return
+	_text(menu._title.text.capitalize(),heading,58 if menu.page=="settings" else 46,menu.INK,pen)
 	for i in rows:
 		_row(i,rows[i])
 	if not menu._win_rows.is_empty():
-		var track := Rect2(1037,234,9,326)
+		var track := Rect2(1018,219,6,320)
 		var total := float(menu._win_rows[2])
 		var unit := track.size.y/total
-		draw_rect(track,RULE)
-		draw_rect(Rect2(track.position+Vector2(0,menu._top*unit),Vector2(9,PAGE_ROWS*unit)),RED)
-		for btn in [UP,DOWN]:
-			draw_rect(btn.grow(-5),BLUE)
-			_arrow(btn.get_center(),Vector2.UP if btn == UP else Vector2.DOWN,CREAM)
-		var count := int(total)-1 if menu._items.back().get("plain",false) else int(total)
-		_text("%d/%d" % [menu.sel+1,count],Rect2(965,59,107,48),21,BLUE,heavy)
+		draw_rect(track,Color("d9d4c7"))
+		draw_rect(Rect2(track.position+Vector2(0,menu._top*unit),Vector2(6,PAGE_ROWS*unit)),menu.ANIL)
+		var dim := Color("d9d4c7")
+		_arrow(UP.get_center(),Vector2.UP,dim if menu._top==0 else menu.ANIL)
+		_arrow(DOWN.get_center(),Vector2.DOWN,dim if menu._top+PAGE_ROWS>=total else menu.ANIL)

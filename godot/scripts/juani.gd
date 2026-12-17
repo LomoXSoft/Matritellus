@@ -294,7 +294,7 @@ func _put_off(why: String) -> void:
 	if active():
 		G.side = null
 	if why != "" and G.hud != null:
-		G.hud.toast(Loc.t(why), 4.0)
+		G.hud.toast_warning(Loc.t(why), 4.0)
 	G._show_step()
 
 func _clear() -> void:

@@ -444,7 +444,7 @@ func _sow() -> void:
 func _picked() -> void:
 	if active() and kind() == "jornal":
 		G.side["got"] = int(G.side.get("got", 0)) + 1
-		G.hud.toast(Loc.t("t_jornal_rosa") % [int(G.side["got"]), int(G.side.get("tot", FIELD_N))], 1.6)
+		_timer(true)
 		if int(G.side["got"]) >= int(G.side.get("tot", FIELD_N)):
 			_jornal_end()
 
@@ -634,7 +634,8 @@ func tick(dt: float, pp: Vector2) -> void:
 					G.side["t"] = FIELD_TIME
 					G.side["t0"] = FIELD_TIME
 					_sow()
-					G.hud.toast(Loc.t("t_jornal_go") % [FIELD_N, int(FIELD_TIME)], 5.0)
+					_timer(true)
+					G.hud.toast(Loc.t("t_jornal_go") % [int(G.side["tot"]), int(FIELD_TIME)], 5.0)
 					show()
 			else:
 				G.side["t"] = float(G.side["t"]) - dt
@@ -670,7 +671,7 @@ var _onfoot_t := -10.0
 func _onfoot() -> void:
 	if Time.get_ticks_msec() / 1000.0 - _onfoot_t > 6.0:
 		_onfoot_t = Time.get_ticks_msec() / 1000.0
-		G.hud.toast(Loc.t("t_faena_car"), 3.0)
+		G.hud.toast_warning(Loc.t("t_faena_car"), 3.0)
 
 # ---------------- the end of a job ----------------
 func _earn(k: String, pay: int) -> void:
@@ -753,7 +754,7 @@ func show() -> void:
 				G.hud.set_objective(G._tag(), Loc.t("obj_jornal_ir"))
 				G.set_target(G.side["to"], true)
 			else:
-				G.hud.set_objective(G._tag(), Loc.t("obj_jornal_coger") % FIELD_N)
+				G.hud.set_objective(G._tag(), Loc.t("obj_jornal_coger") % int(G.side.get("tot", FIELD_N)))
 				G.set_target(null, false)
 		"pedido", "pollo":
 			var who = _who()
@@ -875,26 +876,25 @@ func _timer(on: bool) -> void:
 	if not on:
 		if active() and (kind() == "kokas" or kind() in ["reparto", "jornal", "pedido", "pollo"] and G.side["stage"] in ["entrega", "coger", "pedido"]):
 			return
-		G.hud.set_meter("", 0.0, Color.WHITE, false)
+		G.hud.meter_slot.hide()
 		if G.hud.timer_slot.visible and not _timer_owner_other():
 			G.hud.timer_slot.visible = false
 		return
 	if kind() == "pollo":                        # the chicken's heat, not a clock
 		if G.hud.timer_slot.visible and not _timer_owner_other():
 			G.hud.timer_slot.visible = false
-		var band := pollo_band()
-		var col := Color("d93829") if band == "caliente" else (Color("e88a2a") if band == "templao" else Color("4a86c8"))
-		G.hud.set_meter(Loc.t("pollo_meter_" + band), pollo_heat(), col, true)
+		G.hud.set_chicken(pollo_band(), pollo_heat())
 		return
 	var t: float = maxf(0.0, float(G.side["t"]))
-	G.hud.timer_slot.visible = true
-	G.hud.set_bottles(0)
-	G.hud.timer_label.text = "%d:%02d" % [int(t) / 60, int(t) % 60]
-	G.hud.timer_label.add_theme_color_override("font_color", Color("ff7b5c") if t < 20.0 else G.hud.CREAM)
+	if kind() == "jornal":
+		G.hud.timer_slot.countdown(int(t), t < 20.0, G.hud.Indicator.Kind.SAFFRON, int(G.side["got"]), int(G.side.get("tot", FIELD_N)))
+	else:
+		G.hud.timer_slot.countdown(int(t), t < 20.0)
 
-## somebody else's countdown on screen (the story's delivery, the riot): leave it be
+## A delivery, the riot and the tailing mission manage their own clocks.
 func _timer_owner_other() -> bool:
-	return G.in_mission() and G.steps[G.si].get("type", "") == "deliver" or G.motin.busy()
+	return (G.in_mission() and G.steps[G.si].get("type", "") == "deliver") \
+		or G.motin.busy() or (G.sabotaje != null and G.sabotaje.active())
 
 ## lines with {calle} put in: the street nearest `p`
 func _with_street(lines: Array, p: Vector2) -> Array:

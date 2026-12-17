@@ -309,7 +309,7 @@ func _back(before: String) -> void:
 func give(what: String) -> bool:
 	var price: int = int(GOODS[what]["price"])
 	if G.money < price:
-		G.hud.toast(Loc.t("t_vino_no_money") % price, 3.0)
+		G.hud.toast_warning(Loc.t("t_vino_no_money") % price, 3.0)
 		Sfx.beep(196.0, 0.18, 1, -14.0)
 		return false
 	G.money -= price

@@ -294,7 +294,7 @@ def _import_mobile(project: pathlib.Path) -> None:
 
 MOBILE_ARGS = ('--sitios-cache --matojos-cerca --texturas-envio --suelo-origen --super-cerca '
                '--vecinos-tandas --vecinos-eventos --interiores-cerca --foto-envio --pili-envio '
-               '--compilar-carga --pulso-unico')
+               '--compilar-carga --pulso-programado')
 
 
 def ship(project: pathlib.Path, lite: bool = False) -> None:

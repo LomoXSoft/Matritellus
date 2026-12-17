@@ -33,7 +33,7 @@ const GO_FROM := 6.0                # she sets off with you between these hours
 const GO_TO := 12.5
 const PC := 5                       # the story's
 const TRUST := 10
-const OPT := 33                     # creator.gd OPTIONS: the mask (not in the creator: only this stall has them)
+const OPT := Creator.CARETA
 const MAKES := ["", "cuernos", "chata", "cerdo"]       # ...its values, as camunas_fiesta_trajes.gd calls them
 const PRICES := {1: 15, 2: 15, 3: 30}
 const SELLER := "pecado_caretas"
@@ -80,6 +80,10 @@ func now_h() -> float:
 
 func there() -> bool:
 	return MapData.town == TOWN
+
+## Only the Pecado tending this town's stall sells masks. Ownership travels with the player.
+func sells_masks(n) -> bool:
+	return there() and is_instance_valid(seller) and n == seller and story()
 
 ## a story's game, whichever town it is in (a visit runs as the Modo Golismeo whatever the save is: viaje.gd)
 func story() -> bool:
@@ -482,6 +486,8 @@ func talk(n) -> bool:
 		return false
 	var id := String(n.id)
 	if id == SELLER:
+		if not there() or n != seller:
+			return false
 		_talk_seller(n)
 		return true
 	if not unlocked():

@@ -263,6 +263,17 @@ var residencia                  # the old people's home beside it, built by hand
 var paseo                       # the long park of the Paseo del Cristo, from the Calle de los Arcos to the hermitage (paseo.gd)
 var cruce                       # the traffic lights, the mirror and the signs of the crossroads of the traffic lights (cruce.gd): its `heads`, `walk`, set_light() and set_walk() are what the traffic drives them by
 var beige                       # the two-storey house north of the Salvador, on its corner with the avenue at the crossroads of the traffic lights, built by hand on its house of the map (beige.gd)
+const ModaLocal = preload("res://scripts/moda_local.gd")
+const CentroDia = preload("res://scripts/centro_dia.gd")
+var centro_dia: CentroDia
+const Muebleria = preload("res://scripts/muebleria.gd")
+var cash_mover
+var alameda_decoracion
+var aldonza
+var koketa
+var amv
+var disfraces
+var romeral
 var maxiprecio                  # the clothes shop "MaxiPrecio" of the Calle de los Arcos (the HiperTextil Miniprecio), built by hand on its house of the map (maxiprecio.gd), with its hours and its inside
 var tetoqa                      # the accessories shop "Tetoqa" at the corner of Santa Ana and the Cristo (the real Tutoq), built by hand on its house of the map (tetoqa.gd), with its hours and its inside
 var rotonda_norte               # the roundabout at the north entrance: its brick gate, its board MADRIDEJOS, its jar, its island, built by hand (rotonda_norte.gd)
@@ -472,6 +483,7 @@ func _cam_setts() -> void:
 	cam_empedrado = CamEmpedrado.add(self)
 
 func _build_begin() -> void:
+	CentroDia.reserve()
 	audit = Settings.testing and not Settings.testing_boot
 	body = StaticBody3D.new()
 	body.collision_layer = L_WORLD
@@ -984,6 +996,18 @@ func _build_salvcervantes() -> void:
 		if String(hd["id"]) == SalvCervantesS.HOUSE:
 			salv_cervantes = SalvCervantesS.new()
 			salv_cervantes.build(self, hd)
+			if salv_cervantes.fits:
+				aldonza = ModaLocal.new()
+				var axis: Vector2 = salv_cervantes._m.direction_to(salv_cervantes._w)
+				aldonza.build(self, "aldonza", salv_cervantes._m, axis, SalvCervantesS.SHOP_A[1]-SalvCervantesS.SHOP_DOOR/2, Vector2(2150,-1040))
+		elif ModaLocal.PARCELS.has(hd.id):
+			var store = ModaLocal.new()
+			store.build_parcel(self, hd)
+			set(store.id, store)
+		elif Muebleria.PARCELS.has(hd.id):
+			var furniture = Muebleria.new()
+			furniture.build(self, hd)
+			set(furniture.id, furniture)
 
 func _build_tinftrece() -> void:
 	for hd in MapData.houses:        # (house 13 of the Calle del Teniente Infante and the churros bar, north side: tinf_trece.gd, on tinf_13)
@@ -1312,6 +1336,8 @@ func _build_noche() -> void:
 func _build_ferial() -> void:
 	ferial = FerialS.new()           # (the fairground and market: on the paths, roundabout and ground the map has; no rebake)
 	ferial.build(self)
+	centro_dia = CentroDia.new()
+	centro_dia.build(self)
 
 func _build_correos() -> void:
 	if MapData.correos.is_empty():     # (a map baked before it: Catastro's block, or Texturas's house, stands there)
@@ -2831,6 +2857,10 @@ func _trees() -> void:
 	var t0 := Time.get_ticks_msec()
 	var at := _trees_body_out()
 	for t in MapData.trees:
+		if CentroDia.replace_tree(t):
+			randf_range(0.8, 1.25)
+			randf()
+			continue
 		if RotondaEstacionS.no_tree(t):      # (the island of the bus station's roundabout has no tree: rotonda_estacion.gd; the dice are thrown all the same, so every other tree stays as it was)
 			randf_range(0.8, 1.25)
 			randf()

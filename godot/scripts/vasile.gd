@@ -154,6 +154,8 @@ func tick(dt: float) -> void:
 		_wake(true)
 	if not n.walker:
 		arm()
+	if G.rondas != null and G.rondas.at_centre(n):
+		return
 	_trip_t -= EVERY
 	if _trip_t <= 0.0:
 		_trip_t = randf_range(150.0, 320.0)

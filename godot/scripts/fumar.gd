@@ -67,7 +67,7 @@ func today() -> int:
 func use() -> bool:
 	var why := why_not()
 	if why != "":
-		G.hud.toast(Loc.t(why), 2.6)
+		G.hud.toast_warning(Loc.t(why), 2.6)
 		Sfx.beep(196.0, 0.12, 1, -14.0)
 		return false
 	G.stats["pitillos"] = charges() - 1

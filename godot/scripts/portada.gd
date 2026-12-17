@@ -96,7 +96,7 @@ func display(d: Dictionary, brief: bool, archive: bool) -> void:
 	_type(paper,Loc.t("di_edition").to_upper(),Rect2(812,149,278,39),18,side,true,false,HORIZONTAL_ALIGNMENT_RIGHT)
 	var title := _type(paper,d.title,Rect2(42,188,1048,122),88,INK,true)
 	# Compress a long headline a little, as a newspaper compositor would.
-	if title.get_theme_font_size("font_size") < 66:
+	if title.get_theme_font_size("font_size") < 66 and not "\n" in d.title:
 		title.size.x = 1330
 		title.pivot_offset = Vector2.ZERO
 		title.scale.x = 1048.0/1330
@@ -106,7 +106,15 @@ func display(d: Dictionary, brief: bool, archive: bool) -> void:
 				break
 		title.size.x = 1330
 	_picture(paper,DIR + d.scene,Rect2(42,327,552,278))
-	if d.person != "":
+	if d.person == "eufrasia":
+		# The photograph from the will already includes the frame and mourning ribbon.
+		var portrait := Control.new()
+		_mount(paper,portrait,Rect2(64,345,167,226))
+		portrait.rotation_degrees = -4
+		_picture(portrait,"res://assets/testamento/retrato",Rect2(-14,-12.5,205,262))
+		var nameplate := _type(portrait,Loc.t("story_photo"),Rect2(6,178,155,44),20,INK)
+		nameplate.add_theme_font_override("font",preload("res://scripts/menu.gd").paint_font())
+	elif d.person != "":
 		var path: String = "res://assets/menu/vecinos/" + d.person
 		if not ResourceLoader.exists(path + ".png"):
 			path = DIR + d.person

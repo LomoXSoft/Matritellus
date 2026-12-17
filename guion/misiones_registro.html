@@ -22,7 +22,7 @@ flowchart LR
   aceite[&quot;La crisis del aceite&quot;]:::historia
   velatorio[&quot;El velatorio&quot;]:::historia
   movil[&quot;El móvil de la Josefa&quot;]:::historia
-  puente[&quot;El puente de Arroyuelo Medio&quot;]:::historia
+  puente[&quot;El puente del Alberto&quot;]:::historia
   herencia[&quot;Hacienda somos todos&quot;]:::historia
   vizum[&quot;A falta de pan...&quot;]:::historia
   koke[&quot;El nuevo piloto del Kokas&quot;]:::historia
@@ -31,6 +31,7 @@ flowchart LR
   estacion[&quot;La Estación No Se Cierra&quot;]:::historia
   juani[&quot;La aparición del cementerio&quot;]:::historia
   careta[&quot;Una careta pa&#x27;l Eusebio&quot;]:::historia
+  trapos[&quot;Los trapos sucios de la Eufrasia&quot;]:::historia
   menu[&quot;El menú de la Josefa&quot;]:::encargo
   luis[&quot;En el amor y en kebab&quot;]:::encargo
   recress[&quot;Un torneo en los Galaxy Recress&quot;]:::encargo
@@ -46,6 +47,10 @@ flowchart LR
   pintadas[&quot;Las pintadas de las peñas&quot;]:::fondo
   azafran[&quot;El azafrán&quot;]:::fondo
   cacas[&quot;Las mierdas de perro&quot;]:::fondo
+  hermanos_noria[&quot;Las diez de últimas&quot;]:::encargo
+  tute[&quot;Tute&quot;]:::juego
+  domino[&quot;Dominó&quot;]:::juego
+  bingo[&quot;Bingo&quot;]:::juego
   box[&quot;Combate de boxeo&quot;]:::juego
   rina[&quot;Recoger el jamón asao&quot;]:::juego
   ajedrez_humano[&quot;Ajedrez humano&quot;]:::juego
@@ -69,6 +74,7 @@ flowchart LR
   eco --&gt; estacion
   estacion --&gt; juani
   juani --&gt; careta
+  careta --&gt; trapos
   movil --&gt; menu
   menu --&gt; luis
   puente --&gt; recress
@@ -97,8 +103,8 @@ flowchart LR
 <tr class='historia'><td>La crisis del aceite</td><td>historia</td><td>Tía Paca</td><td>—</td><td>al empezar la partida</td><td>5 € por botella, +10 confianza (Paca)</td></tr>
 <tr class='historia'><td>El velatorio</td><td>historia</td><td>Maruja</td><td>La crisis del aceite</td><td>al acabar el aceite: te la pasa el Eusebio, su marido</td><td>20 €, +10 confianza (Maruja)</td></tr>
 <tr class='historia'><td>El móvil de la Josefa</td><td>historia</td><td>Tía Paca (llamada)</td><td>El velatorio</td><td>a la mañana siguiente</td><td>+2500 y −2485 € (las pesetas), +10 confianza (Josefa); abre el negocio informática</td></tr>
-<tr class='historia'><td>El puente de Arroyuelo Medio</td><td>historia</td><td>Alberto</td><td>El móvil de la Josefa</td><td>al volver con Josefa</td><td>10 €; empiezan los Puntos Cívicos</td></tr>
-<tr class='historia'><td>Hacienda somos todos</td><td>historia</td><td>Tía Paca (llamada)</td><td>El puente de Arroyuelo Medio</td><td>15 min de juego después del puente: la Paca te cuenta la deuda y cómo ganar dinero</td><td>la deuda de la casa (10.000 €); abre los trabajos y la venta de azafrán</td></tr>
+<tr class='historia'><td>El puente del Alberto</td><td>historia</td><td>Alberto</td><td>El móvil de la Josefa</td><td>al volver con Josefa</td><td>10 €; empiezan los Puntos Cívicos</td></tr>
+<tr class='historia'><td>Hacienda somos todos</td><td>historia</td><td>Tía Paca (llamada)</td><td>El puente del Alberto</td><td>15 min de juego después del puente: la Paca te cuenta la deuda y cómo ganar dinero</td><td>la deuda de la casa (10.000 €); abre los trabajos y la venta de azafrán</td></tr>
 <tr class='historia'><td>A falta de pan...</td><td>historia</td><td>Josefa (llamada)</td><td>Hacienda somos todos</td><td>lejos de la Paca tras la charla del curro</td><td>20 € pa ropa decente; abre las tiendas de ropa</td></tr>
 <tr class='historia'><td>El nuevo piloto del Kokas</td><td>historia</td><td>Koke el Kokas (llamada)</td><td>A falta de pan...</td><td>1 h de juego después del Vizum</td><td>+5 PC; el taxi pasa a minijuego</td></tr>
 <tr class='historia'><td>La primera carrera del Xandro</td><td>historia</td><td>Xandro</td><td>El nuevo piloto del Kokas</td><td>al pasar el taxi; llama a las 4 h</td><td>+5 PC con el podio; carreras diarias</td></tr>
@@ -106,9 +112,10 @@ flowchart LR
 <tr class='historia'><td>La Estación No Se Cierra</td><td>historia</td><td>Alberto (llamada)</td><td>Mascarillas pa los abuelos</td><td>2 h de juego después del Ecoletas: llama el Alberto; convence a Felipe, al Ecoletas y al alcalde (+1 PC cada uno si te faltan los 30); junta 30 PC y paga en el cartel de la estación</td><td>la inauguración; +5 PC y +10 confianza (Alberto); abre la estación, sus autobuses y los perchos; 3 h después llama Koke a quejarse</td></tr>
 <tr class='historia'><td>La aparición del cementerio</td><td>historia</td><td>Juani La Apariciones (cementerio)</td><td>La Estación No Se Cierra</td><td>tras la estación (el Alberto la nombra al dar las gracias): habla con la Juani en el cementerio, te pregunta si crees en espíritus y te da su cámara; de noche (21:00–7:00) se caza: tres sombras en el centro de la cámara (una vieja, un perro, el conserje) y la escena del Tío Gerardo enharinado</td><td>+5 PC y +10 confianza (Juani); la cámara de vídeo (objeto clave: primera persona con REC)</td></tr>
 <tr class='historia'><td>Una careta pa&#x27;l Eusebio</td><td>historia</td><td>El Eusebio (por teléfono) y La Maruja (plaza)</td><td>La aparición del cementerio</td><td>tras la Juani, una mañana (7:00–10:00) llama el Eusebio: recoge a la Maruja en la plaza (antes de las 12:30) y llévala a Camuñas, en coche por la A-4 o en autobús (pagas los dos billetes); en la plaza del Reloj ve los Pecados y Danzantes (9:30–13:30); compra una careta en el puesto del Pecado (15, 15 y 30 €) y vuelve al kiosco. Si llegáis tarde, otra mañana</td><td>+5 PC y +10 confianza (Eusebio y Maruja); la careta comprada queda en tu armario y el Eusebio se la pone ese día</td></tr>
+<tr class='historia'><td>Los trapos sucios de la Eufrasia</td><td>historia</td><td>La Maruja (llamada y plaza)</td><td>Una careta pa&#x27;l Eusebio</td><td>desde la mañana siguiente a la careta (8–12), habla con la Maruja, la Josefa y la Paca. Identifica el aparador en Cash Mover y guarda la distribución con él colocado en casa.</td><td>+5 PC, aparador de la Eufrasia y la libreta de la difunta</td></tr>
 <tr class='encargo'><td>El menú de la Josefa</td><td>encargo</td><td>Josefa</td><td>El móvil de la Josefa</td><td>con el negocio informática</td><td>20 €, +10 confianza, 3 PC; abre los restaurantes</td></tr>
 <tr class='encargo'><td>En el amor y en kebab</td><td>encargo</td><td>Don Luis</td><td>El menú de la Josefa</td><td>con los restaurantes, con el kebab abierto</td><td>30 €, +10 confianza, 3 PC y un kebab</td></tr>
-<tr class='encargo'><td>Un torneo en los Galaxy Recress</td><td>encargo</td><td>Alberto</td><td>El puente de Arroyuelo Medio</td><td>con el puente abierto, o te llama 12 h después</td><td>200 €, 3 PC; abre el Recress y sus juegos</td></tr>
+<tr class='encargo'><td>Un torneo en los Galaxy Recress</td><td>encargo</td><td>Alberto</td><td>El puente del Alberto</td><td>con el puente abierto, o te llama 12 h después</td><td>200 €, 3 PC; abre el Recress y sus juegos</td></tr>
 <tr class='encargo'><td>Partidas en la cabeza</td><td>encargo</td><td>el alcalde</td><td>Un torneo en los Galaxy Recress</td><td>después del torneo</td><td>+5 confianza o nada; abre el ajedrez humano</td></tr>
 <tr class='encargo'><td>El jamón de los jueves</td><td>encargo</td><td>un vecino conocido (llamada)</td><td>El menú de la Josefa</td><td>los jueves de 8 a 12</td><td>20 €, +10 confianza, 3 PC</td></tr>
 <tr class='encargo'><td>Un paquete pa la Tomasa</td><td>encargo</td><td>Tomasa Malvora</td><td>—</td><td>con los chinos abiertos, desde el principio</td><td>10 €, +10 confianza, 3 PC y 3 pitillos</td></tr>
@@ -116,11 +123,15 @@ flowchart LR
 <tr class='encargo'><td>Los pollos de Javi</td><td>encargo</td><td>Javi</td><td>El menú de la Josefa</td><td>martes y domingos</td><td>30–150 € y +2 confianza</td></tr>
 <tr class='encargo'><td>Las bragas de la Josefa</td><td>encargo</td><td>Josefa (llamada)</td><td>A falta de pan...</td><td>un martes de 8 a 12 con El Mercao&#x27; vendiendo, después del Vizum</td><td>+3 PC y +10 confianza; cuenta que hay mercao todos los martes</td></tr>
 <tr class='encargo'><td>El recao del martes</td><td>encargo</td><td>un vecino conocido (llamada)</td><td>Las bragas de la Josefa</td><td>los martes de 9 a 13 con El Mercao&#x27; vendiendo, desde el martes siguiente a las bragas de la Josefa; hay hasta el miércoles por la noche</td><td>+3 PC y +10 confianza; si no llega antes del jueves, -5 confianza y una llamada</td></tr>
+<tr class='encargo'><td>Las diez de últimas</td><td>encargo</td><td>Facundo Del Álamo, el Bocachancla</td><td>—</td><td>en la mesa del tute del centro de día de la Noria</td><td>3 PC</td></tr>
 <tr class='fondo'><td>La herencia de la Eufrasia</td><td>fondo</td><td>Edmundo Monedero</td><td>Hacienda somos todos</td><td>pagada la deuda, una obra tras otra</td><td>la casa y sus obras</td></tr>
-<tr class='fondo'><td>Las pintadas de las peñas</td><td>fondo</td><td>Chiki</td><td>El puente de Arroyuelo Medio</td><td>al volver con Alberto con las firmas</td><td>+50 confianza, 3 PC</td></tr>
+<tr class='fondo'><td>Las pintadas de las peñas</td><td>fondo</td><td>Chiki</td><td>El puente del Alberto</td><td>al volver con Alberto con las firmas</td><td>+50 confianza, 3 PC</td></tr>
 <tr class='fondo'><td>El azafrán</td><td>fondo</td><td>el pueblo</td><td>—</td><td>siempre</td><td>6 € la rosa; 50 € en las tiendas de azafrán</td></tr>
 <tr class='fondo'><td>Las mierdas de perro</td><td>fondo</td><td>El Ecoletas</td><td>Mascarillas pa los abuelos</td><td>con las bolsas, cada día</td><td>+1 PC cada una</td></tr>
 <tr class='trabajo'><td>Trabajos (El de las faenas, en la plaza; Henry, menos los jueves)</td><td>trabajo</td><td>El de las faenas, Henry</td><td>Hacienda somos todos</td><td>siempre (Henry, menos los jueves)</td><td>solo dinero</td></tr>
+<tr class='juego'><td>Tute</td><td>juego</td><td>Centro de día</td><td>—</td><td>en la mesa con la baraja</td><td>1 PC por victoria con los puntos cívicos activos</td></tr>
+<tr class='juego'><td>Dominó</td><td>juego</td><td>Centro de día</td><td>—</td><td>en la mesa del dominó</td><td>1 PC por victoria con los puntos cívicos activos</td></tr>
+<tr class='juego'><td>Bingo</td><td>juego</td><td>Centro de día</td><td>—</td><td>en la mesa de la cafetería</td><td>1 PC por victoria con los puntos cívicos activos</td></tr>
 <tr class='juego'><td>Combate de boxeo</td><td>juego</td><td>Fonsi</td><td>El móvil de la Josefa</td><td>en el V.I.P. y la Agenda</td><td>1 PC la primera del día</td></tr>
 <tr class='juego'><td>Recoger el jamón asao</td><td>juego</td><td>Henry</td><td>El menú de la Josefa</td><td>jueves en la Cocina de Henry</td><td>1 PC la primera del día</td></tr>
 <tr class='juego'><td>Ajedrez humano</td><td>juego</td><td>el alcalde</td><td>Partidas en la cabeza</td><td>en la plaza</td><td>4/6/8/12 PC por victoria</td></tr>

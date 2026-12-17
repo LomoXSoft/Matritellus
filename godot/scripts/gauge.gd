@@ -1,18 +1,40 @@
 extends Control
 ## The dashboard, bottom right. Every kind of vehicle has its own instrument:
-##   classic   Seta Panda, Z15, the tow truck: a cream dial in a chrome ring, as fitted to anything sold before 1995
+##   classic   Seta Panda, Z15, the tow truck: a cream dial with a blue rim
 ##   tractor   Súper Hebro, Yondir: a big slow dial in the colour of the make; it tops out where the others start
 ##   sport     Omega Julietta, El Tunero: black face, white figures, a long scale and a red line... and under it the
 ##             nitro, a tube of fire: it burns down while you use it, burns OUT if you empty it, and fills again as
 ##             you drive fast
 ##   digital   Edison Model Y: no needle at all: figures on dark glass, a ring of segments, a battery
 ##   patrol    Los Pitufos' and Los Tricornios' cars: the classic dial with a blue ring and the lights on top
+##   fiambre   Volsvaguen Fiambre: chrome, black enamel and the white and violet wreath
 ## game.gd updates the dashboard every physics tick and calls refresh().
 
 const START := deg_to_rad(140.0)      # needle angle at 0 (screen angles: 0 = right, clockwise)
 const SWEEP := deg_to_rad(260.0)
 const INK := Color("4a3424")
 
+const AZUL := Color("233c71")
+const PAPEL := Color("fffbed")
+const ROJO := Color("b5422a")
+# Face, edge, lettering and corner radius of each nameplate.
+const PLATES := {
+	"panda": ["533623", "d4ad6d", "fff3d4", 4],
+	"z15": ["463023", "cda76b", "fff6e0", 1],
+	"cuatrolatas": ["263e56", "cfdbc9", "fff9df", 10],
+	"tractor": ["165483", "dfebf1", "fff7de", 2],
+	"yondir": ["195426", "f2c230", "fff6dc", 2],
+	"grua": ["322f2d", "e1ad38", "fff6e0", 1],
+	"tunero": ["17171a", "ea4141", "fffcf6", 0],
+	"julietta": ["591523", "e9bb89", "fff3dd", 8],
+	"kokas": ["f4c54b", "222026", "211f24", 1],
+	"edison": ["0c1218", "3bb7c4", "9fe8ff", 6],
+	"pitufo": ["1b3773", "bfddff", "fffdf7", 3],
+	"tricornio": ["134638", "cbb578", "fffde8", 3],
+	"fiambre": ["191922", "d4d4de", "fffbee", 0]
+}
+
+var model := ""
 var value := 0.0          # km/h
 var top := 140.0
 var style := "classic"
@@ -24,6 +46,7 @@ var boost := false        # the nitro is burning right now
 var burnt := false        # it burnt out: no use until it has filled a good way again
 var key := ""             # the key for this car's trick (nitro, autopilot): shown beside the dial while it can be used
 var key_show := false
+var radio_up := false
 var key_hot := false      # ...and bouncing when it is at its best (a full bottle)
 var auto := 0             # the Edison's autopilot: 0 off, 1 driving to the objective, 2 just driving
 var make_col := Color("3f8fd0")
@@ -92,7 +115,7 @@ void fragment() {
 "
 
 func _init() -> void:
-	custom_minimum_size = Vector2(W, 232.0) * BIG
+	custom_minimum_size = Vector2(W, 218.0) * BIG
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _cache:
 		for i in Part.size():
@@ -102,8 +125,9 @@ func _init() -> void:
 			add_child(layer)
 	_fire = ColorRect.new()
 	_fire.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fire.position = Vector2(10, 128) * BIG
-	_fire.size = Vector2(176, 100) * BIG
+	# In the brake column, directly below Turbo. Leave the wheel and plate clear.
+	_fire.position = Vector2(-162, 150)
+	_fire.size = Vector2(166, 80)
 	var sh := Shader.new()
 	sh.code = FIRE
 	_fire_mat = ShaderMaterial.new()
@@ -114,13 +138,14 @@ func _init() -> void:
 	_word = Label.new()                          # the lettering on the tube (over the fire)
 	_word.add_theme_font_size_override("font_size", 13)
 	_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_word.position = Vector2(10, 203) * BIG
-	_word.size = Vector2(176 * BIG, 20)
+	_word.position = Vector2(-174, 206)
+	_word.size = Vector2(190, 20)
 	_word.visible = false
 	add_child(_word)
 
 ## fits the dashboard to the car you have just got into
 func setup(spec: Dictionary, kind: String) -> void:
+	model = kind
 	title = String(spec.get("name", ""))
 	var fastest: float = float(spec["max"]) * 3.6
 	if spec.has("turbo"):
@@ -129,6 +154,8 @@ func setup(spec: Dictionary, kind: String) -> void:
 	if spec.get("tractor", false) or kind == "yondir" or kind == "tractor":
 		style = "tractor"
 		make_col = Color("2f8f3a") if kind == "yondir" else Color("3f8fd0")
+	elif kind == "fiambre":
+		style = "fiambre"
 	elif spec.get("sound", "") == "electric":
 		style = "digital"
 	elif spec.has("turbo"):
@@ -137,7 +164,7 @@ func setup(spec: Dictionary, kind: String) -> void:
 		style = "patrol"
 		make_col = Color("2f6bff") if kind == "pitufo" else Color("2f8f55")
 	var step := 10.0 if style == "tractor" else 20.0
-	top = ceilf((fastest + (6.0 if style == "tractor" else 18.0)) / step) * step
+	top = 100.0 if style == "fiambre" else ceilf((fastest + (6.0 if style == "tractor" else 18.0)) / step) * step
 	nitro = 1.0 if spec.has("turbo") else -1.0
 	_fire.visible = nitro >= 0.0
 	_word.visible = nitro >= 0.0
@@ -161,13 +188,13 @@ func _flush() -> void:
 	if _last.is_empty():                      # setup also changes the face, scale, name and colours
 		for layer in _layers:
 			layer.queue_redraw()
-	_changed(Part.KEY, [key, key_hot, nitro >= 0.0, _t] if key_show and key != "" else [])
+	_changed(Part.KEY, [key, key_hot, nitro >= 0.0, _t] if key_show and key != "" and not Touch.on else [])
 	_changed(Part.NUMBER, roundi(value))
 	_changed(Part.FUEL, [fuel, fuel >= 0.0 and fuel < 0.15 and int(_t * 3.0) % 2 == 1])
 	if style == "digital":
 		_changed(Part.TICKS, _lit())
 		_changed(Part.BATTERY, hp)
-		_changed(Part.AUTO, [auto, _t if auto != 0 else 0.0])
+		_changed(Part.AUTO, [auto, Loc.lang])
 		_layers[Part.SCAN].queue_redraw()
 	else:
 		_changed(Part.HEALTH, hp)
@@ -241,15 +268,61 @@ func _chapa(c: Vector2, r: float, back: Color) -> void:
 	if hp > 0.01:
 		_pen.draw_arc(c, r, a0 - (a0 - a1) * clampf(hp, 0.0, 1.0), a0, 14, col, 5.0, true)
 
-func _plate(text_col: Color, back: Color, rim: Color) -> void:
-	var w := maxf(96.0, ThemeDB.fallback_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 22.0)
-	var box := Rect2(W / 2.0 - w / 2.0, 2.0, w, 21.0)
-	_pen.draw_rect(Rect2(box.position + Vector2(1.5, 2.5), box.size), Color(0, 0, 0, 0.25))
-	_pen.draw_rect(box, back)
-	_pen.draw_rect(box, rim, false, 2.0)
-	for sx in [box.position.x + 6.0, box.end.x - 6.0]:          # two rivets
-		_pen.draw_circle(Vector2(sx, box.position.y + 10.5), 1.8, rim)
-	_text(Vector2(W / 2.0, 17.5), title, 13, text_col)
+func _box(rect: Rect2, color: Color, radius: int, edge := Color.TRANSPARENT, border := 0) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = color
+	box.set_corner_radius_all(radius)
+	box.set_border_width_all(border)
+	box.border_color = edge
+	_pen.draw_style_box(box, rect)
+
+func _plate() -> void:
+	var colors: Array = PLATES.get(model, PLATES.z15)
+	var back := Color(colors[0])
+	var edge := Color(colors[1])
+	var ink := Color(colors[2])
+	var font := ThemeDB.fallback_font
+	var px := 15
+	var trim := 19 if model in ["fiambre", "tunero", "grua", "kokas"] else 14
+	var cap := 228 if style == "patrol" else 205
+	while px > 10 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > cap - trim * 2:
+		px -= 1
+	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var w := clampf(tw + trim * 2, 98, cap)
+	var plate := Rect2((W - w) / 2.0, 189, w, 25)
+	if model == "fiambre" or model == "tunero":
+		var a := plate.position.x
+		var b := plate.end.x
+		var outline := PackedVector2Array([Vector2(a + 6, 189), Vector2(b, 189), Vector2(b - 6, 214), Vector2(a, 214)])
+		if model == "fiambre":
+			outline = PackedVector2Array([Vector2(a + 5, 189), Vector2(b - 5, 189), Vector2(b, 194), Vector2(b, 209),
+				Vector2(b - 5, 214), Vector2(a + 5, 214), Vector2(a, 209), Vector2(a, 194)])
+		_pen.draw_colored_polygon(outline, back)
+		outline.append(outline[0])
+		_pen.draw_polyline(outline, edge, 1.8, true)
+	else:
+		_box(Rect2(plate.position + Vector2(1, 2), plate.size), Color("2e231d55"), colors[3])
+		_box(plate, back, colors[3], edge, 2)
+	for side in [-1, 1]:
+		var at := Vector2(W / 2 + side * (w / 2 - 8), 201.5)
+		match model:
+			"kokas":
+				for k in 3:
+					for h in 2:
+						if (k + h) % 2 == 0:
+							_pen.draw_rect(Rect2(at + Vector2(h * 4 - 4, k * 4 - 6), Vector2(4, 4)), ink)
+			"grua", "tunero":
+				for off in [-2, 3]:
+					_pen.draw_line(at + Vector2(off - 2 - side * 2, 6), at + Vector2(off + 2 - side * 2, -6), edge, 2.4, true)
+			"fiambre", "julietta":
+				_pen.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -4), at + Vector2(2.6, 0), at + Vector2(0, 4), at + Vector2(-2.6, 0)]), Color("c9a0dc") if model == "fiambre" else edge)
+			"edison":
+				_box(Rect2(at - Vector2(1, 5), Vector2(2, 10)), edge, 1)
+			_:
+				_pen.draw_circle(at, 2.15, edge, true, -1, true)
+				_pen.draw_line(at + Vector2(-1, 0.5), at + Vector2(1, -0.5), back, 0.9, true)
+	var baseline := 201 + (font.get_ascent(px) - font.get_descent(px)) * 0.5
+	_pen.draw_string(font, Vector2(W / 2 - tw / 2, baseline).round(), title, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
 
 func _draw() -> void:
 	if not _cache:
@@ -265,9 +338,13 @@ func _paint(target: CanvasItem, part: int) -> void:
 	_pen.draw_set_transform(Vector2.ZERO, 0.0, Vector2(BIG, BIG))
 	var c := Vector2(W / 2.0, 104.0)
 	var r := 74.0
-	if _draws(Part.KEY) and key_show and key != "":
-		_keycap(Vector2(4.0, 213.0 if nitro >= 0.0 else 166.0))
+	if _draws(Part.KEY) and key_show and key != "" and not Touch.on:
+		_keycap(Vector2(-153, 201) if nitro >= 0.0 else Vector2(4, 166))
+	if _draws(Part.FACE) and model != "":
+		_plate()
 	match style:
+		"fiambre":
+			_draw_fiambre(c, r)
 		"digital":
 			_draw_digital(c, r)
 		"sport":
@@ -277,30 +354,33 @@ func _paint(target: CanvasItem, part: int) -> void:
 		_:
 			_draw_classic(c, r, style == "patrol")
 	if _draws(Part.FUEL) and fuel >= 0.0:
-		_fuel(Vector2(W / 2.0 + r + 14.0, c.y + 14.0))
+		_fuel(Vector2(197 if style == "digital" else 191, c.y))
 
 ## the tank: a little upright bar beside the dial, a pump drawn under it, red and blinking when it is nearly dry
 func _fuel(at: Vector2) -> void:
-	var h := 64.0
-	var box := Rect2(at.x - 5.0, at.y - h, 10.0, h)
-	_pen.draw_rect(Rect2(box.position + Vector2(1.5, 2.0), box.size), Color(0, 0, 0, 0.28))
-	_pen.draw_rect(box, Color("26221e"))
+	var funeral := style == "fiambre"
+	var paper := Color("191820") if funeral else PAPEL
+	var border := Color("d4d4de") if funeral else AZUL
+	_box(Rect2(at - Vector2(10, 44), Vector2(20, 88)), paper, 8, border, 2)
 	var low := fuel < 0.15
-	var col := Color("5aa84f") if fuel > 0.4 else (Color("e8a23a") if not low else Color("e23b3b"))
-	if not (low and int(_paint_time * 3.0) % 2 == 1):
-		var fh := (h - 4.0) * clampf(fuel, 0.0, 1.0)
-		_pen.draw_rect(Rect2(box.position.x + 2.0, box.end.y - 2.0 - fh, 6.0, fh), col)
-	_pen.draw_rect(box, Color("8a8f96"), false, 1.5)
-	var pump := Rect2(at.x - 6.0, at.y + 5.0, 9.0, 12.0)          # the pump: body, window, hose
-	_pen.draw_rect(pump, Color("fff6e0"))
-	_pen.draw_rect(Rect2(pump.position + Vector2(2.0, 2.0), Vector2(5.0, 3.5)), Color("26221e"))
-	_pen.draw_line(Vector2(pump.end.x, pump.position.y + 3.0), Vector2(pump.end.x + 3.0, pump.end.y - 1.0), Color("fff6e0"), 2.0, true)
+	var col := Color("4b8643") if fuel > 0.4 else (ROJO if low else Color("ce8724"))
+	var empty := Color("544c58") if funeral else Color("d9d6c6")
+	var blink := low and int(_paint_time * 3.0) % 2 == 1
+	for j in 8:
+		_box(Rect2(at + Vector2(-5, 12 - 7 * j), Vector2(10, 5)), col if not blink and fuel > j / 8.0 else empty, 1)
+	var pump := at + Vector2(-5, 24)
+	var ink := ROJO if low else (PAPEL if funeral else AZUL)
+	_box(Rect2(pump, Vector2(8, 12)), ink, 1)
+	_pen.draw_rect(Rect2(pump + Vector2(1.5, 2), Vector2(5, 4)), paper)
+	_pen.draw_polyline(PackedVector2Array([pump + Vector2(7, 7), pump + Vector2(10, 10), pump + Vector2(11, 9), pump + Vector2(11, 4), pump + Vector2(9, 2)]), ink, 1.4, true)
 
-## the key to press, as a key: sticking out to the left of the dashboard, its right edge at `at`
 func _keycap(at: Vector2) -> void:
 	var font := ThemeDB.fallback_font
 	var tw := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var w := maxf(34.0, tw + 20.0)
+	# On narrow screens the radio uses the space just left of the nitro tube.
+	if radio_up and nitro >= 0.0:
+		at = Vector2((_fire.position.x + _fire.size.x * 0.5) / BIG + w / 2.0, 115)
 	var bob := absf(sin(_paint_time * 5.0)) * (5.0 if key_hot else 1.5)
 	var box := Rect2(at.x - w, at.y - 15.0 - bob, w, 28.0)
 	var cap := StyleBoxFlat.new()
@@ -319,39 +399,76 @@ func _keycap(at: Vector2) -> void:
 		if gx > box.position.x + 3.0 and gx < box.end.x - 6.0:
 			_pen.draw_line(Vector2(gx, box.position.y + 4.0), Vector2(gx - 5.0, box.position.y + 20.0), Color(1, 1, 1, 0.7), 3.0, true)
 
+func _draw_fiambre(c: Vector2, r: float) -> void:
+	var black := Color("191820")
+	var silver := Color("dad9e0")
+	var ivory := Color("fff9e9")
+	var mauve := Color("c49dd9")
+	if _draws(Part.FACE):
+		_pen.draw_circle(c + Vector2(1, 4), r + 7, Color("28212455"), true, -1, true)
+		_pen.draw_circle(c, r + 7, black, true, -1, true)
+		_pen.draw_circle(c, r + 5, silver, true, -1, true)
+		_pen.draw_circle(c, r + 2, Color("73717e"), true, -1, true)
+		_pen.draw_circle(c, r, black, true, -1, true)
+		_pen.draw_arc(c, r - 2, 0, TAU, 104, Color("a489b7"), 1.25, true)
+		for k in 21:
+			var ray := Vector2.from_angle(START + SWEEP * k / 20.0)
+			var major := k % 4 == 0
+			_pen.draw_line(c + ray * 69, c + ray * (59 if major else (62 if k % 2 == 0 else 65)), ivory if major else Color("bfb4cf"), 2.6 if major else 1.4, true)
+			if major:
+				_text(c + ray * 47 + Vector2(0, 4), str(k * 5), 12, ivory)
+		# A small spray of white and violet flowers, drawn from the wreath on the car.
+		var crest := c + Vector2(0, -29)
+		for side in [-1, 1]:
+			_pen.draw_line(crest + Vector2(0, 5), crest + Vector2(side * 13, -2), Color("95ab91"), 1.35, true)
+			for j in 3:
+				var p := crest + Vector2(side * (4 + j * 4), 3 - j * 3)
+				_pen.draw_circle(p, 2.6 if j == 1 else 1.9, mauve if j == 1 else ivory, true, -1, true)
+		_pen.draw_line(crest + Vector2(0, -12), crest + Vector2(0, 3), silver, 2.2, true)
+		_pen.draw_line(crest + Vector2(-5, -7), crest + Vector2(5, -7), silver, 2.2, true)
+		_box(Rect2(c + Vector2(-21, 17), Vector2(42, 25)), Color("0c0b10"), 4, Color("928798"), 1)
+		_text(c + Vector2(0, 54), "km/h", 10, silver)
+	if _draws(Part.HEALTH):
+		_chapa(c, r - 9, Color("52475a"))
+	if _draws(Part.NUMBER):
+		_text(c + Vector2(0, 36), str(roundi(value)), 19, ivory)
+	if _draws(Part.NEEDLE):
+		var tip := Vector2.from_angle(START + SWEEP * clampf(value / top, 0, 1.04))
+		var normal := tip.orthogonal()
+		_pen.draw_colored_polygon(PackedVector2Array([c + tip * 65, c + normal * 3 - tip * 12, c - normal * 3 - tip * 12]), mauve)
+		_pen.draw_line(c + tip * 36, c + tip * 65, mauve, 1.3, true)
+	if _draws(Part.GLASS):
+		_pen.draw_circle(c, 6.6, silver, true, -1, true)
+		_pen.draw_circle(c, 4.2, black, true, -1, true)
+
 func _draw_classic(c: Vector2, r: float, patrol: bool) -> void:
 	if _draws(Part.FACE):
-		_plate(Color("fff6e0"), INK, Color("c9a66b"))
-		_pen.draw_circle(c + Vector2(2, 5), r + 6.0, Color(0, 0, 0, 0.28))                # its shadow on the dashboard
-		_pen.draw_circle(c, r + 6.0, make_col.darkened(0.25) if patrol else Color("7d8088"))     # the ring: chrome, or the force's colour
-		_pen.draw_arc(c, r + 4.5, deg_to_rad(190.0), deg_to_rad(330.0), 24, Color(1, 1, 1, 0.55), 2.0, true)
-		_pen.draw_circle(c, r + 1.5, INK)
-		_pen.draw_circle(c, r, Color("fff6e0"))
-		_pen.draw_circle(c, r * 0.62, Color("f6ead0"))
-		_pen.draw_arc(c, r - 7.0, START + SWEEP * 0.8, START + SWEEP, 16, Color("e23b3b"), 6.0, true)
-		_ticks(c, r, INK, 20.0, 40.0, 13)
+		var rim := make_col if patrol else AZUL
+		_pen.draw_circle(c + Vector2(1, 4), r + 7, Color("28212455"), true, -1, true)
+		_pen.draw_circle(c, r + 7, rim, true, -1, true)
+		_pen.draw_circle(c, r + 4, PAPEL, true, -1, true)
+		_pen.draw_arc(c, r + 1, 0, TAU, 92, rim, 1.3, true)
+		_pen.draw_arc(c, r - 7, START + SWEEP * 0.8, START + SWEEP, 22, ROJO, 5, true)
+		_ticks(c, r, AZUL, 20.0, 40.0, 13)
+		_text(c + Vector2(0, 55), "km/h", 10, AZUL)
+		_box(Rect2(c + Vector2(-21, 20), Vector2(42, 23)), Color("222c42"), 3, Color("b49762"), 1)
 	if _draws(Part.HEALTH):
-		_chapa(c, r - 9.0, Color(0.29, 0.2, 0.14, 0.25))
-	# the little window with the figure in it, like a mileometer
-	var win := Rect2(c.x - 24.0, c.y + 22.0, 48.0, 22.0)
-	if _draws(Part.WINDOW):
-		_pen.draw_rect(win, Color("26221e"))
-		_pen.draw_rect(win, Color("8a8f96"), false, 1.5)
+		_chapa(c, r - 10, Color("e3dbc6"))
 	if _draws(Part.NUMBER):
-		_text(Vector2(c.x, win.position.y + 17.0), "%03d" % int(round(value)), 16, Color("fff6e0"))
-	if _draws(Part.UNITS):
-		_text(Vector2(c.x, c.y - 22.0), "km/h", 11, Color(0.29, 0.2, 0.14, 0.7))
-	_needle(c, r, Color("d9643a"), INK)
+		_text(c + Vector2(0, 37), "%03d" % roundi(value), 17, PAPEL)
+	_needle(c, r, ROJO, AZUL)
 	if _draws(Part.GLASS):
-		_glass(c, r)
-	if _draws(Part.LIGHTS) and patrol:                                    # the lights, on top of the ring
-		var on := int(_paint_time * 4.0) % 2 == 0
-		_pen.draw_circle(c + Vector2(-20, -r - 4.0), 6.0, Color("2f6bff") if on else Color("16306e"))
-		_pen.draw_circle(c + Vector2(20, -r - 4.0), 6.0, Color("16306e") if on else Color("2f6bff"))
+		_pen.draw_circle(c, 6.2, AZUL, true, -1, true)
+		_pen.draw_circle(c, 2.4, PAPEL, true, -1, true)
+	if patrol and _draws(Part.LIGHTS):
+		for i in 2:
+			var p := c + Vector2(-22 + 44 * i, -75)
+			_box(Rect2(p - Vector2(11, 5), Vector2(22, 10)), Color("1c2a43"), 4)
+			var flash := int(_paint_time * 4.0) % 2 == i
+			_box(Rect2(p - Vector2(9, 3), Vector2(18, 6)), Color("71dcff") if flash else Color("2855ed"), 2)
 
 func _draw_tractor(c: Vector2, r: float) -> void:
 	if _draws(Part.FACE):
-		_plate(Color("fff6e0"), make_col.darkened(0.35), Color("f2c230"))
 		_pen.draw_circle(c + Vector2(2, 5), r + 7.0, Color(0, 0, 0, 0.28))
 		_pen.draw_circle(c, r + 7.0, make_col.darkened(0.2))                 # a fat ring in the colour of the make
 		_pen.draw_circle(c, r + 2.0, Color("f2c230") if make_col.g > make_col.b else Color("dfe6ee"))
@@ -373,7 +490,6 @@ func _draw_tractor(c: Vector2, r: float) -> void:
 
 func _draw_sport(c: Vector2, r: float) -> void:
 	if _draws(Part.FACE):
-		_plate(Color("f2efe6"), Color("17171a"), Color("e23b3b"))
 		_pen.draw_circle(c + Vector2(2, 5), r + 6.0, Color(0, 0, 0, 0.35))
 		_pen.draw_circle(c, r + 6.0, Color("3a3d42"))
 		_pen.draw_arc(c, r + 4.5, deg_to_rad(190.0), deg_to_rad(330.0), 24, Color(1, 1, 1, 0.4), 2.0, true)
@@ -396,14 +512,6 @@ func _draw_sport(c: Vector2, r: float) -> void:
 	if _draws(Part.GLASS):
 		_glass(c, r)
 
-func _auto_glow() -> StyleBoxFlat:
-	var g := StyleBoxFlat.new()
-	g.bg_color = Color(0, 0, 0, 0)
-	g.set_corner_radius_all(22)
-	g.border_color = Color(0.4, 1.0, 0.6, 0.5 + 0.3 * sin(_paint_time * 6.0))
-	g.set_border_width_all(3)
-	return g
-
 const SEGMENTS := 28
 
 func _lit() -> int:
@@ -412,7 +520,6 @@ func _lit() -> int:
 func _draw_digital(c: Vector2, r: float) -> void:
 	var box := Rect2(c.x - 86.0, c.y - 70.0, 172.0, 150.0)
 	if _draws(Part.FACE):
-		_plate(Color("9fe8ff"), Color("0c1218"), Color("3bb7c4"))
 		var glass := StyleBoxFlat.new()
 		glass.bg_color = Color(0.04, 0.07, 0.1, 0.86)
 		glass.set_corner_radius_all(22)
@@ -451,17 +558,18 @@ func _draw_digital(c: Vector2, r: float) -> void:
 				var cc := Color(0.3, 0.95, 0.6) if hp > 0.5 else (Color("e8a23a") if hp > 0.25 else Color("e23b3b"))
 				_pen.draw_rect(Rect2(bat.position.x + 3.0 + k * 12.6, bat.position.y + 3.0, 10.6, 10.0), cc)
 	if _draws(Part.AUTO):
-		if auto == 0:
-			_text(Vector2(c.x, c.y - 44.0), "AUTOPILOTO: NO", 9, Color(0.45, 0.8, 0.88, 0.8))
-		else:                                          # a little steering wheel turning by itself, and the word
-			var glow := Color(0.4, 1.0, 0.6, 0.65 + 0.35 * sin(_paint_time * 6.0))
-			_text(Vector2(c.x + 7.0, c.y - 44.0), "AUTOPILOTO: SÍ" if auto == 1 else "AUTOPILOTO: DE PASEO", 9, glow)
-			var wc := Vector2(c.x - (48.0 if auto == 1 else 66.0), c.y - 47.0)
-			_pen.draw_arc(wc, 5.0, 0.0, TAU, 14, glow, 1.5, true)
-			for k in range(3):
-				var wa := _paint_time * 2.5 + k * TAU / 3.0
-				_pen.draw_line(wc, wc + Vector2(cos(wa), sin(wa)) * 5.0, glow, 1.2, true)
-			_pen.draw_style_box(_auto_glow(), Rect2(c.x - 86.0, c.y - 70.0, 172.0, 150.0))
+		var col := Color("76efac") if auto > 0 else Color("85c2d2")
+		var word: String = Loc.t("dial_stroll" if auto == 2 else ("dial_route" if auto == 1 else "dial_manual"))
+		var font: Font = Loc.cjk if Loc.lang == "ja" and Loc.cjk != null else ThemeDB.fallback_font
+		var tw := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var at := c + Vector2((8 if auto > 0 else 0) - tw / 2, -25)
+		if auto > 0:
+			var wheel := Vector2(at.x - 12, c.y - 29)
+			_pen.draw_arc(wheel, 6, 0, TAU, 20, col, 1.6, true)
+			for a in [0, PI * 0.5, PI]:
+				_pen.draw_line(wheel, wheel + Vector2.from_angle(a) * 6, col, 1.4, true)
+		_pen.draw_string(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
+
 	if _draws(Part.SCAN):
 		var scan := fposmod(_paint_time * 0.35, 1.0)                 # a line of light going down the glass
 		_pen.draw_rect(Rect2(box.position.x + 4.0, box.position.y + 8.0 + scan * (box.size.y - 16.0), box.size.x - 8.0, 2.0), Color(0.6, 0.95, 1.0, 0.07))

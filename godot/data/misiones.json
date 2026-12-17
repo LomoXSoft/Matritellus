@@ -55,6 +55,11 @@
       "cuando": "tras la Juani, una mañana (7:00–10:00) llama el Eusebio: recoge a la Maruja en la plaza (antes de las 12:30) y llévala a Camuñas, en coche por la A-4 o en autobús (pagas los dos billetes); en la plaza del Reloj ve los Pecados y Danzantes (9:30–13:30); compra una careta en el puesto del Pecado (15, 15 y 30 €) y vuelve al kiosco. Si llegáis tarde, otra mañana",
       "premio": "+5 PC y +10 confianza (Eusebio y Maruja); la careta comprada queda en tu armario y el Eusebio se la pone ese día"},
 
+    {"id": "trapos", "dev": ["trapos"], "tipo": "historia", "titulo": "trapos_title", "da": "La Maruja (llamada y plaza)", "necesita": ["careta"], "golismeo": false,
+      "abierta": "stat:trapos", "hecha": "fn:trapos.done", "ahora": "fn:trapos.active", "detalle": "trapos", "script": "trapos", "marca": 19,
+      "cuando": "desde la mañana siguiente a la careta (8–12), habla con la Maruja, la Josefa y la Paca. Identifica el aparador en Cash Mover y guarda la distribución con él colocado en casa.",
+      "premio": "+5 PC, aparador de la Eufrasia y la libreta de la difunta"},
+
     {"id": "menu", "dev": ["menu"], "script": "game", "marca": 1, "tipo": "encargo", "titulo": "josefa_menu_title", "da": "Josefa", "necesita": ["movil"],
       "abierta": "negocio:informatica", "hecha": "stat:menu_done", "ahora": "lado:menu", "txt": "log_josefa_open",
       "ve": "negocio:informatica !fase:free | stat:menu_seen | stat:menu_done",
@@ -104,6 +109,15 @@
       "abierta": "stat:eco_done",
       "cuando": "con las bolsas, cada día", "premio": "+1 PC cada una"},
 
+    {"id": "hermanos_noria", "dev": [], "tipo": "encargo", "titulo": "noria_titulo", "da": "Facundo Del Álamo, el Bocachancla", "necesita": [],
+      "abierta": "!fn:sobremesa.multiplayer", "hecha": "fn:sobremesa.done", "ahora": "fn:sobremesa.active", "detalle": "hermanos_noria",
+      "cuando": "en la mesa del tute del centro de día de la Noria", "premio": "3 PC"},
+    {"id": "tute", "tipo": "juego", "titulo": "mesa_tute", "da": "Centro de día", "necesita": [], "repite": true,
+      "cuando": "en la mesa con la baraja", "premio": "1 PC por victoria con los puntos cívicos activos"},
+    {"id": "domino", "tipo": "juego", "titulo": "mesa_domino", "da": "Centro de día", "necesita": [], "repite": true,
+      "cuando": "en la mesa del dominó", "premio": "1 PC por victoria con los puntos cívicos activos"},
+    {"id": "bingo", "tipo": "juego", "titulo": "mesa_bingo", "da": "Centro de día", "necesita": [], "repite": true,
+      "cuando": "en la mesa de la cafetería", "premio": "1 PC por victoria con los puntos cívicos activos"},
     {"id": "box", "tipo": "juego", "titulo": "mg_box", "minijuego": "box", "da": "Fonsi", "necesita": ["movil"], "abierta": "juego:box",
       "cuando": "en el V.I.P. y la Agenda", "premio": "1 PC la primera del día"},
     {"id": "riña", "tipo": "juego", "titulo": "mg_jamon", "minijuego": "jamon", "da": "Henry", "necesita": ["menu"], "abierta": "juego:jamon",

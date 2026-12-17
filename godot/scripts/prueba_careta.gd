@@ -110,6 +110,18 @@ func _home() -> void:
 		and not (opt in Creator.TABS[0]) and not (opt in Creator.TABS[1]) and int(Creator.random()[opt]) == 0 and (Loc.t("c_names") as Array).size() == Creator.OPTIONS.size()
 		and (Loc.t("c_values") as Array).size() == Creator.OPTIONS.size() and (Loc.t("c_values")[opt] as Array).size() == 4 and (C.masks_owned() as Array).is_empty(),
 		"the mask is an option of the wardrobe alone, never the creator's (not on its pages, never at random), named in the texts, and none is yours to begin with")
+	# Even if a clothes shop requests the mask section, no sale is possible in Madridejos.
+	var before_money: int = g.money
+	var before_mask: int = g.look_sel[opt]
+	var before_shop = g.shop_ropa
+	g.shop_ropa = {"opt":opt,"who":g.tiendas_ropa.clerks.get("disfraces"),"prices":C.PRICES}
+	var blocked: bool = g.ropa_for_sale().is_empty()
+	for idx in C.PRICES:
+		g.look_sel[opt] = idx
+		g._shop_buy()
+	g.shop_ropa = before_shop
+	g.look_sel[opt] = before_mask
+	T._check(blocked and g.money == before_money and C.masks_owned().is_empty(), "Madridejos cannot list or sell any of the three Camunas masks")
 	# his call: a morning after Juani, your hands free
 	for i in range(3):                           # (whoever else is on the line first)
 		if g.phone_call == null:
@@ -304,6 +316,7 @@ func _there() -> void:
 		"the next morning at ten the Pecados y Danzantes are out (%d of them near; slate «%s») and the scene of them plays in her words (%s); then she wants the mask («%s», stage «%s», seen %s, scene on %s, locked %s)" % [seen_them, slate_on, str(scene), _slate(), C.stage(), str(g.stats.get("careta_visto", false)), str(g.escenas.on), str(g.cine_lock)])
 	# the stall: three masks, each at its price; the dear one bought and worn
 	var s = C.seller
+	T._check(C.sells_masks(s) and not C.sells_masks(m), "only the Pecado at the Camunas stall can sell masks")
 	g.money = 20
 	g.player.p = (s.p as Vector2) + Vector2(sin(s.h), cos(s.h)) * 2.2
 	g.player.sync()

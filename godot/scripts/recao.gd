@@ -395,7 +395,7 @@ func _fail() -> void:
 	var n = npc()
 	G.stats["recao_bronca"] = id
 	G.stats["recao_bronca_cosa"] = item()
-	G.hud.toast(es(String(Loc.t("t_recao_fail")) % [name_of(n), thing()]), 6.5)
+	G.hud.toast_warning(es(String(Loc.t("t_recao_fail")) % [name_of(n), thing()]), 6.5)
 	_clear()
 	G.folk.add(id, -(TRUST / 2))
 

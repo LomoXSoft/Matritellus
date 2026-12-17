@@ -20,6 +20,7 @@ extends RefCounted
 
 const Creator = preload("res://scripts/creator.gd")
 
+const Catalog = preload("res://scripts/catalogo_moda.gd")
 const PRICES := {"cara": 50, "manos": 40, "orejas": 20, "ceja": 20}      # (mine: the user has set no prices; clothes and glasses are 20)
 const EARRINGS := 13            # the creator's option for earrings (Creator.OPTIONS "earrings")
 const FIRST := "kiko"           # stats: the day you first talked to him
@@ -142,6 +143,8 @@ func try_on(what: String) -> void:
 			kind.merge({"opt": Creator.PIERCING, "wear": true, "have": "arm_have_piercing", "have_btn": "arm_have_btn_piercing"})
 		_:
 			kind.merge({"opt": EARRINGS, "wear": true, "have": "arm_have_pendientes", "have_btn": "arm_have_btn_pendientes"})
+	if what in ["orejas", "ceja"]:
+		kind.merge(Catalog.fitting(Catalog.STOCK.tinf_c22[kind.opt], kind.opt), true)
 	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, int(PRICES[what]), n, kind)
 	if G.phase == "armario" and n != null and is_instance_valid(n):      # (you stand before him: he would be between the camera and you)
 		_out_of_shot = true

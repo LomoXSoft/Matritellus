@@ -310,7 +310,7 @@ func fix_prompt() -> String:
 
 func fix(quiet := false) -> void:
 	if G.pc < FIX_COST:
-		G.hud.toast(Loc.t("t_puente_short") % [FIX_COST, G.pc], 4.0)
+		G.hud.toast_warning(Loc.t("t_puente_short") % [FIX_COST, G.pc], 4.0)
 		Sfx.beep(220.0, 0.2, 1, -12.0)
 		return
 	G.pc -= FIX_COST

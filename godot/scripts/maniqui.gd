@@ -49,6 +49,7 @@ const WINDOW_SCALE := 0.8                        # behind a shop's glass: a litt
 const RAD := 0.35                                # how close a car has to get (props.gd)
 const HEAT := 4.0                                # how much the police mind
 
+var store := ""
 var W
 var p: Vector2
 var day := -1000                                 # the day it is dressed for
@@ -60,6 +61,7 @@ var out := true                                  # whether the shop wants it out
 var away := false                                # taken in, the shop shut
 var trinkets := false                            # an accessories shop's: hat, earrings, necklace
 var window := false                              # behind a shop's glass: not street furniture
+var compact := false                             # small street displays still take hits, unlike those behind glass
 var shoes := false                               # a shoe shop's: showy shoes and a stand of the day's pair by it
 var _stand: Node3D
 const NOWHERE := -1.0e6                          # (its reach to props.gd while it is in: nothing gets that close)
@@ -78,14 +80,14 @@ func setup(world, at: Vector2, heading: float, y: float, with_trinkets := false,
 	freeze = true                                # (standing still until props.gd takes it in and something knocks it over)
 	collision_layer = 0 if window else 16           # (behind the glass: nothing bumps into it)
 	collision_mask = 0
+	var k := WINDOW_SCALE if window or compact else 1.0
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
-	cyl.radius = 0.3
-	cyl.height = 1.95
+	cyl.radius = 0.3 * k
+	cyl.height = 1.95 * k
 	cs.shape = cyl
-	cs.position.y = BASE + 0.975
+	cs.position.y = BASE + cyl.height * 0.5
 	add_child(cs)
-	var k := WINDOW_SCALE if window else 1.0
 	add_child(Parts.part("cyl", 0x2c2c2e, Vector3(0, BASE * 0.5, 0), Vector3(0.62 * k, BASE, 0.62 * k)))      # its base
 	add_child(Parts.part("cyl", 0xb9bcc0, Vector3(0, BASE + 0.004, 0), Vector3(0.2 * k, 0.008, 0.2 * k)))     # (the steel plate its foot is fixed to)
 	var game = W.get_parent() if W != null else null
@@ -119,6 +121,12 @@ func outfit(d: int) -> Dictionary:
 		o["shoe_type"] = SHOWY_SHOES[rng.randi() % SHOWY_SHOES.size()]
 		o["shoes"] = SHOES[rng.randi() % SHOES.size()]
 		o["stand_shoes"] = SHOES[rng.randi() % SHOES.size()]
+	if not store.is_empty():
+		var tops: Array = preload("res://scripts/catalogo_moda.gd").stock(store,15,d).keys()
+		o.top = tops[rng.randi() % tops.size()]
+		o.hat = ""
+		o.pendant = 0
+		o.glasses = 0
 	return o
 
 ## dresses it for day `d`: the figure made anew in that day's clothes
@@ -139,7 +147,7 @@ func dress(d: int) -> void:
 	who.free()
 	_whiten(figure)
 	figure.position.y = BASE
-	if window:
+	if window or compact:
 		figure.scale = Vector3.ONE * WINDOW_SCALE
 	add_child(figure)
 	if shoes:

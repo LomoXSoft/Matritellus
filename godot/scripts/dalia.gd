@@ -16,12 +16,12 @@ extends RefCounted
 ##     «Óptica Dalia», the printers got it wrong, and changing her name at the registry comes cheaper than a new board.
 ##   - Talked to again on a later day (stats RENAMED not yet set, a day after FIRST), she tells you she has sorted it
 ##     (dalia_renamed): from then on her name is «Calia (antes Dalia)» (name_shown(), the npc's name_key).
-##   - Then, or any other time, she offers glasses: the fitting room's screen with every pair (game.gd open_shop_ropa),
-##     PRICE each. No free pair (that is Fátima's).
+##   - Then, or any other time, she offers glasses: the fitting room's screen with Calia’s models (game.gd open_shop_ropa),
+##     Each model has its own price. No free pair (that is Fátima's).
 
-const PRICE := 20             # (as every pair in town till the user sets prices)
+const Catalog = preload("res://scripts/catalogo_moda.gd")
+const PRICE := 35  # starting price
 const GLASSES := 12             # the creator's option for glasses (Creator.OPTIONS "glasses")
-const SKIP := []                # (none: the pirate's patch too, as at the Corsa)
 const FIRST := "dalia"          # stats: the day you first talked to her
 const RENAMED := "dalia_calia"  # stats: the day she told you she is Calia now
 const NAME_KEY := "n_dalia"
@@ -141,9 +141,10 @@ func _offer(who) -> void:
 			G.say(who.shown_name(), [Loc.t("dalia_bye").pick_random()], who.voice)],
 	])
 
-## to the mirror, PRICE a pair
+## To the mirror with this shop’s catalogue.
 func try_on() -> void:
 	var f: Array = fitting()
-	var kind := {"opt": GLASSES, "col": -1, "skip": SKIP, "title": "arm_shop_title_calia",
+	var kind := {"opt": GLASSES, "col": -1, "title": "arm_shop_title_calia",
 		"poor": "dalia_poor", "bought": "dalia_bought", "bye": "dalia_bye", "have": "arm_have_gafas", "have_btn": "arm_have_btn_gafas"}
+	kind.merge(Catalog.shop("tinf_optica", 12, G.day_n), true)
 	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, PRICE, n, kind)

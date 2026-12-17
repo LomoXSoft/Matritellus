@@ -1,0 +1,120 @@
+extends RefCounted
+const Home = preload("res://scripts/ajuar.gd")
+## Stable IDs, name, model, price, width and depth in half metres, finish and trim.
+const HEIRLOOMS := {
+	"aparador_eufrasia":["Aparador de la Eufrasia","Eufrasia’s sideboard","chest",0,3,1,0x86412a,0x472818],
+}
+# Only used to render the window. It cannot appear in stock or saved inventory.
+const WINDOW_SOFA := ["Sofá de Tulio","Tulio’s sofa","sofa",0,4,2,0xb78056,0xd1dfc5]
+const ITEMS := {
+	"turquesa":["Sofá turquesa","Teal sofa","sofa",185,5,2,0x59878d,0xe3aa52],
+	"ceniza":["Sofá ceniza","Ash sofa","sofa",145,4,2,0x767479,0xe9dfc6],
+	"tejano":["Sofá vaquero","Denim sofa","sofa",125,3,2,0x455b85,0xf2ba62],
+	"cocina":["Silla de cocina","Kitchen chair","chair",16,1,1,0x6a7480,0xcaa174],
+	"coral":["Silla coral","Coral chair","chair",19,1,1,0xbd5e46,0x733c24],
+	"enea":["Silla de enea","Rush chair","chair",25,1,1,0xe4c26a,0x98603a],
+	"tele":["Mesa de televisión","TV table","table",44,3,2,0xcaa174,0x76513b],
+	"centro":["Mesa de centro","Coffee table","table",52,2,1,0x75513b,0x2b343a],
+	"arcón":["Arcón de pino","Pine chest","chest",76,3,1,0xc89055,0x824529],
+	"lectura":["Flexo de pie","Reading lamp","lamp",32,1,1,0xffcb65,0x374555],
+	"auxiliar":["Mesita auxiliar","Side table","round",28,1,1,0xdfb57b,0x9f653a],
+	"azul":["Puf azul","Blue pouffe","pouf",22,1,1,0x4267ae,0x243967],
+	"oliva":["Cama Oliva","Olive bed","bed",190,4,5,0x84965d,0xbf915a],
+	"infantil":["Cama juvenil","Junior bed","bed",99,2,4,0x5691b2,0xe3c68c],
+	"cobre":["Cama Cobre","Copper bed","bed",155,3,4,0xc8744e,0x744831],
+	"banco":["Banco de recibidor","Hall bench","bench",62,3,1,0xd39844,0x975e32],
+	"zapatos":["Zapatero","Shoe cabinet","chest",79,2,1,0xdcc29b,0x7d5535],
+	"cajones":["Cajonera","Drawer unit","chest",65,2,1,0x64819a,0xbb976a],
+	"bosque":["Silla Bosque","Forest chair","chair",95,1,1,0x21544f,0xb38a51],
+	"lino":["Silla de lino","Linen chair","chair",72,1,1,0xe7d2ab,0x855539],
+	"vino":["Silla de terciopelo","Velvet chair","chair",110,1,1,0x913e54,0xbd975c],
+	"cuero":["Butaca de cuero","Leather armchair","armchair",265,2,2,0xbd6d4b,0xecce8e],
+	"marfil":["Butaca marfil","Ivory armchair","armchair",315,2,2,0xe9d8bd,0x61877a],
+	"petroleo":["Butaca petróleo","Petrol armchair","armchair",380,2,2,0x275662,0xcc955c],
+	"jade":["Sofá Jade","Jade sofa","sofa",680,5,2,0x24594e,0xeac88b],
+	"azafran":["Sofá Azafrán","Saffron sofa","sofa",540,4,2,0xe1a943,0x843d39],
+	"granate":["Sofá Granate","Burgundy sofa","sofa",790,6,2,0x803945,0xffe6c6],
+	"nogal":["Consola de nogal","Walnut console","console",390,4,1,0x744026,0xd1a762],
+	"lacada":["Cómoda lacada","Lacquered chest","chest",480,3,1,0x36645b,0xc79a59],
+	"aparador":["Aparador de roble","Oak sideboard","chest",520,4,1,0xbc8453,0x79502c],
+	"luna":["Lámpara Luna","Moon lamp","lamp",98,1,1,0xffefd0,0xc69751],
+	"marmol":["Velador de mármol","Marble side table","round",125,2,2,0xeee3d1,0xc39c57],
+	"ocre":["Puf de terciopelo","Velvet pouffe","pouf",65,1,1,0xc89045,0x8c633e],
+	"imperial":["Cama Imperial","Imperial bed","bed",880,4,5,0x24544c,0x6d432a],
+	"alba":["Cama Alba","Dawn bed","bed",690,3,5,0xe4b179,0x88624d],
+	"anil":["Cama Añil","Indigo bed","bed",740,4,4,0x424e7e,0xb18a5c],
+	"pales":["Sofá de palés","Pallet sofa","sofa",115,3,2,0x358e93,0xc4915c],
+	"tijera":["Silla de tijera","Folding chair","chair",14,1,1,0xe3aa38,0x374658],
+	"vinilos":["Mueble para vinilos","Record console","records",89,2,1,0x995937,0x344c55],
+	"perchero":["Perchero de pie","Coat stand","coatstand",24,1,1,0x5b7977,0xd79449],
+	"forja":["Cama de forja","Iron bed","bed",139,3,4,0x5782ac,0x343b47],
+	"cubos":["Estantería modular","Cube shelving","shelves",69,3,1,0xc69762,0x34716b],
+	"husillos":["Silla de husillos","Spindle chair","chair",84,1,1,0xb86645,0x613b29],
+	"mecedora":["Mecedora de nogal","Walnut rocking chair","armchair",340,2,2,0xd9ac68,0x683923],
+	"damasco":["Diván Damasco","Damask chaise","sofa",610,4,2,0x8e3c56,0xc7964c],
+	"nacar":["Tocador Nácar","Pearl vanity","vanity",445,3,1,0xe9dbc6,0xb58248],
+	"trio":["Lámpara Trío","Trio floor lamp","globes",148,1,1,0xffe6af,0xae7e3c],
+	"serena":["Cama Serena","Serena bed","bed",815,4,5,0x286266,0xc19957]
+}
+const POOLS := {
+	"cash_mover":[["turquesa","ceniza","tejano","pales"],["cocina","coral","enea","tijera"],["tele","centro","arcón","vinilos"],["lectura","auxiliar","azul","perchero"],["oliva","infantil","cobre","forja"],["banco","zapatos","cajones","cubos"]],
+	"alameda_decoracion":[["bosque","lino","vino","husillos"],["cuero","marfil","petroleo","mecedora"],["jade","azafran","granate","damasco"],["nogal","lacada","aparador","nacar"],["luna","marmol","ocre","trio"],["imperial","alba","anil","serena"]]
+}
+const REPEAT := ["chair","lamp","round","pouf","coatstand","globes"]
+
+static func model(id: String) -> Array:
+	if id=="sofa_tulio":
+		return WINDOW_SOFA
+	return HEIRLOOMS[id] if HEIRLOOMS.has(id) else ITEMS[id]
+
+static func title(id: String) -> String:
+	var row: Array = Home.INFO[id] if Home.INFO.has(id) else model(id)
+	return row[0 if Loc.lang=="es" else 1]
+
+static func known(id: String) -> bool:
+	return ITEMS.has(id) or Home.INFO.has(id) or HEIRLOOMS.has(id)
+
+static func price(id: String) -> int:
+	return ITEMS[id][3]
+
+static func cells(id: String,r := 0) -> Vector2i:
+	if Home.INFO.has(id):
+		var dims: Vector3 = Home.INFO[id][2]
+		var grid := Vector2i(ceili(dims.x*2),ceili(dims.z*2))
+		return grid if r%2==0 else Vector2i(grid.y,grid.x)
+	var it: Array = model(id)
+	return Vector2i(it[4],it[5]) if r%2==0 else Vector2i(it[5],it[4])
+
+static func repeatable(id: String) -> bool:
+	return ITEMS.has(id) and ITEMS[id][2] in REPEAT
+
+## Shuffle each bay separately without touching the game's random sequence.
+## Reserve the first slot so adjacent cycles never repeat their boundary item.
+static func stock(shop: String,day: int,seed_value: int) -> Array:
+	var result := []
+	for pool in POOLS[shop]:
+		var key := "%s/%s/%s" % [seed_value,shop,pool[0]]
+		var count: int = pool.size()
+		if count<=2:
+			result.append(pool[posmod(day+key.hash(),count)])
+			continue
+		var cycle := floori(float(day)/count)
+		var digest := (key+str(cycle)).sha256_text()
+		var next := (key+str(cycle+1)).sha256_text()
+		var order := range(count)
+		var first := digest.left(6).hex_to_int()%count
+		order[0] = first
+		order[first] = 0
+		var rng := RandomNumberGenerator.new()
+		rng.seed = digest.substr(6,12).hex_to_int()
+		for i in range(count-1,1,-1):
+			var j := rng.randi_range(1,i)
+			var temp = order[i]
+			order[i] = order[j]
+			order[j] = temp
+		if order[-1]==next.left(6).hex_to_int()%count:
+			var last = order[-1]
+			order[-1] = order[-2]
+			order[-2] = last
+		result.append(pool[order[posmod(day,count)]])
+	return result

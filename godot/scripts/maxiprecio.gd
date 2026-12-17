@@ -236,6 +236,7 @@ func build(world, _hd: Dictionary) -> void:
 	dentro.build(world, _along(NW, SW, APEX.x) + _na * 1.25, _along(NW, SW, APEX.x) + _na * 3.2, atan2(_na.x, _na.y))
 	var mp := _along(NW, SW, MANIQUI.x) + _na * MANIQUI.y
 	maniqui = ManiquiS.new()
+	maniqui.store = "maxiprecio"
 	maniqui.setup(world, mp, atan2(_na.x, _na.y) - 0.35, MapData.foot(mp) - level)
 	add_child(maniqui)
 	set_open(open_at(0, 12.0))

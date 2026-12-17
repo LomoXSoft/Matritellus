@@ -350,12 +350,14 @@ func _band(hex: int, at_y: float, tall: float, extra := 0.007) -> void:
 	var y0 := at_y - tall / 2.0
 	var y1 := at_y + tall / 2.0
 	var key := "%d_%d_%d" % [int(round(y0 * 1000.0)), int(round(y1 * 1000.0)), int(round(extra * 1000.0))]
+	if int(look.get("top", 0)) >= 31 or int(look.get("bottom", 0)) > 0:
+		key = "new"+key
 	if not _band_meshes.has(key):
 		var c := CylinderMesh.new()
 		c.top_radius = (0.44 - (y1 - 0.245) * 0.18667) + extra
 		c.bottom_radius = (0.44 - (y0 - 0.245) * 0.18667) + extra
 		c.height = tall
-		c.radial_segments = 12
+		c.radial_segments = 24 if key.begins_with("new") else 12
 		c.rings = 1
 		_band_meshes[key] = c
 	var mi := MeshInstance3D.new()
@@ -558,6 +560,7 @@ func _look_clothes(o: Dictionary) -> Dictionary:
 	_tag_since("head", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	_clothes(top_id, o["shirt"], skin)
+	Confeccion.bottom(self, int(o.get("bottom", 0)), top_id)
 	_tag_since("top", _ti, _tn)
 	_layers(top_id)                              # (a toquilla and a mandil, over any top: 25 Nov 2026)
 	return o
@@ -685,6 +688,8 @@ func _look_acc(o: Dictionary) -> void:
 				_add("cyl", 0xf2c230, Vector3(0, 1.745, 0), Vector3(0.416, 0.034, 0.416))
 			else:
 				_add("cyl", band, Vector3(0, 1.745, 0), Vector3(0.412, 0.065, 0.412))
+		"lana", "visera", "cinta", "pescador", "copa":
+			Confeccion.hat(self, hat, hatc if hatc >= 0 else 0xc0392b)
 		"horns":
 			for sx in [-1.0, 1.0]:
 				_add("cone", 0x8a7a66, Vector3(sx * 0.25, 1.98, 0), Vector3(0.09, 0.4, 0.09))
@@ -895,6 +900,9 @@ func _foot(x: float, hex: int, kind: int, skin: int) -> Node3D:
 	if kind == BAREFOOT:                         # nothing on: the plain foot, a ball (the user: "pies estándar sin calzado (dos bolas)")
 		put.call("ball", skin, Vector3(0, -0.02, 0.02), Vector3(0.14, 0.11, 0.18))
 		return f
+	if kind >= 15 and kind <= 23:
+		Confeccion.shoe(put,kind,hex,skin,signf(x))
+		return f
 	var shoe_name := ""
 	if kind >= FIRST_CALZADO and kind - FIRST_CALZADO < CALZADO.size():
 		shoe_name = CALZADO[kind - FIRST_CALZADO]
@@ -919,7 +927,11 @@ func _foot(x: float, hex: int, kind: int, skin: int) -> Node3D:
 	return f
 
 # ---------------- clothes ----------------
+const Confeccion = preload("res://scripts/confeccion.gd")
 func _clothes(top: int, shirt: int, skin: int) -> void:
+	if top >= 31 and top <= 102:
+		Confeccion.top(self, top, shirt, skin)
+		return
 	if top == PENA_TEE:                          # the peña's T-shirt: plain, in the peña's colour (creator.gd look), its logo printed on the chest
 		_pena_print(int(look.get("pena", 0)))
 		return
@@ -1163,9 +1175,9 @@ static func pieza(name: String, cut := 0) -> Mesh:
 static func hat_cut(hat: String) -> int:
 	if hat == "panoleta" or hat == "mantilla":                        # (a headscarf covers it all, the sides and the back too: under a cap's cut the long
 		return 3                                 # hair came through it -- the user, 25 Nov 2026, "Algunos peinados clippean sobre la pañoleta")
-	if hat in ["beret", "straw", "tophat", "tricorn", "chef"]:
+	if hat in ["beret", "straw", "tophat", "tricorn", "chef", "lana", "copa", "pescador"]:
 		return 2
-	if hat == "cap" or (SOMBREROS.has(hat) and hat != "diadema"):
+	if hat in ["cap", "visera", "cinta"] or (SOMBREROS.has(hat) and hat != "diadema"):
 		return 1
 	return 0
 
@@ -1846,6 +1858,8 @@ func _mandil(hex: int, pad: float, top_id := 0) -> void:
 	var edge := Parts.col(hex)
 	var g100: int = int(round(_girth * 100.0))
 	var flare: float = 0.07 if int(look.get("top", 0)) in [22, REBECA_VESTIDO, VESTIDO_MISA, ABRIGO] else 0.0      # (a dress's skirt flares out: over it, not through it)
+	if top_id in Confeccion.DRESSES or int(look.get("bottom", 0)) in [5,6,7]:
+		flare = 0.18 if top_id == 68 else 0.115
 	var scode: int = _surf_code(top_id)
 	var p1000: int = int(round(pad * 1000.0)) + int(round(flare * 100.0)) * 10000 + scode * 1000000
 	var out := func(y: float) -> float:
@@ -2795,6 +2809,9 @@ func _beard(kind: int, hair_c: int, skin: int) -> void:
 func _glasses(kind: int, col := -1) -> void:
 	if kind <= 0:
 		return
+	if kind >= 12:
+		Confeccion.frames(self,kind)
+		return
 	if GAFAS.has(kind):                              # custom sculpted glasses/eyepatch meshes in their own colours
 		var gname: String = GAFAS[kind]
 		var gm := pieza(gname)
@@ -2940,11 +2957,16 @@ static func _tatu_cara_mesh(kind: int) -> ArrayMesh:
 			for i in range(3):
 				var x0: float = -3.0 + i * 2.5
 				_ink(st, 0.74, -6.0, [[x0, 4.8], [x0 + 1.2, 0.0], [x0 + 2.4, -4.8]], 0.0025, 0.0065)
+		9:
+			var stars := [[-6,1],[-3,5],[0,-1],[5,1],[9,6]]
+			_ink(st,0.66,-8.0,stars,0.003)
+			for star in stars:
+				_ink_dot(st,0.66,-8.0,star[0],star[1],0.012)
 	_tatu_meshes[kind] = st.commit()
 	return _tatu_meshes[kind]
 
 func _tatu_cara(kind: int) -> void:
-	if kind <= 0 or kind > 8:
+	if kind <= 0 or kind > 9:
 		return
 	_beard_mesh_on(_tatu_cara_mesh(kind), TINTA)
 
@@ -2960,13 +2982,18 @@ func _hand_mark(hand: Node3D, dir: Vector3, scl: Vector3, hex: int, kind := "bal
 	hand.add_child(m)
 
 func _tatu_manos(kind: int) -> void:
-	if kind <= 0 or kind > 6:
+	if kind <= 0 or kind > 7:
 		return
 	for hand in [_hl, _hr]:
 		if hand == null:
 			continue
 		var sx: float = signf(hand.position.x)
 		var dot := Vector3(0.16, 0.16, 0.06)
+		if kind == 7:
+			_hand_mark(hand,Vector3(0,0,1),Vector3.ONE*0.33,TINTA,"ring")
+			for i in 8:
+				var a := i*TAU/8
+				_hand_mark(hand,Vector3(sin(a)*0.63,cos(a)*0.63,1),dot,TINTA)
 		if kind == 1 or kind == 6:      # ink here and there on the backs (as Foski's)
 			for d in [Vector3(sx * 0.75, 0.6, 0.25), Vector3(sx * 0.9, 0.05, 0.42), Vector3(sx * 0.62, 0.3, -0.72), Vector3(sx * 0.3, 0.9, -0.3), Vector3(sx * 0.95, -0.3, -0.1)]:
 				_hand_mark(hand, d, dot, TINTA)
@@ -2993,6 +3020,11 @@ func _tatu_manos(kind: int) -> void:
 ## a piercing through the outer end of the left eyebrow (the user, 6 Dec 2026: «piercing en las cejas en plata y oro
 ## también, de aro y de punto»): a hoop through its lower edge, or a bar with a ball above and below it
 func _piercing(kind: int) -> void:
+	if kind == 5:
+		for a in [0.46,0.62]:
+			_acc("ring",PLATA,_head_pt(a,19.5,0.52),Vector3.ONE*0.034).rotation.z = PI/2.0
+	elif kind == 6:
+		_acc("cone",0x1d1922,_head_pt(0.51,21.0,0.54),Vector3(0.03,0.09,0.03)).rotation.x = 1.08
 	if kind <= 0 or kind > 4:
 		return
 	var metal: int = PLATA if kind % 2 == 1 else ORO
@@ -3007,6 +3039,9 @@ func _piercing(kind: int) -> void:
 		_acc("ball", metal, _head_pt(B, 17.0, 0.508), Vector3.ONE * 0.017)
 
 func _earrings(kind: int) -> void:
+	if kind >= 10:
+		Confeccion.ears(self, kind)
+		return
 	if kind <= 0:
 		return
 	var gold := 0xe6b422 if kind != 6 else 0xd8dde2           # (6: the same hoops, in silver)
@@ -3061,6 +3096,8 @@ func _earrings(kind: int) -> void:
 
 ## extra radial clearance (m) for tops so chains, ties, aprons, scarves, shawls and neckerchiefs never sink into them
 static func _top_pad(top_id: int) -> float:
+	if top_id >= 31 and top_id <= 102:
+		return Confeccion.pad(top_id)
 	match top_id:
 		ABRIGO:             return 0.080      # cloth coat: thick, with its collar
 		AMERICANA:          return 0.064      # Sunday jacket, as the suit's
@@ -3099,6 +3136,9 @@ func _neck_pad(top_id: int, over_shawl := false) -> float:
 
 # ---------------- round the neck ----------------
 func _pendant(kind: int, kerchief: int) -> void:
+	if kind >= 13:
+		Confeccion.neckwear(self, kind)
+		return
 	if kind <= 0:
 		return
 	var top_id: int = int(look.get("top", 0))
@@ -3209,7 +3249,7 @@ func _panuelo(pena: int, hex: int) -> void:
 ## colour) with the peña's logo printed across the chest, lying on the body (a cone) as the neckerchief lies on the back.
 const PENA_TEE := 21                         # top
 static var _print_mats := {}
-func _pena_print(pena: int) -> void:
+func _pena_print(pena: int, lift := 0.01) -> void:
 	var id: String = PANUELO_IDS[clampi(pena, 0, PANUELO_IDS.size() - 1)]
 	if not _print_mats.has(id):
 		var m := StandardMaterial3D.new()
@@ -3234,7 +3274,7 @@ func _pena_print(pena: int) -> void:
 	var at := func(u: float, v: float) -> Array:
 		var ang: float = (u - 0.5) * span
 		var yy: float = MID + (0.5 - v) * TALL
-		var rr: float = _r(yy) + 0.01
+		var rr: float = _r(yy) + lift
 		return [Vector3(sin(ang) * rr, yy, cos(ang) * rr), Vector2(u, v), Vector3(sin(ang), 0.19, cos(ang)).normalized()]
 	for row in range(ROWS):
 		for c in range(COLS):

@@ -19,11 +19,11 @@ extends RefCounted
 ##     time, she tests your eyes and says so (fatima_test); till you take a pair (stats GIFT) the mirror opens at 0 €,
 ##     and the moment you take one, the rest go back to PRICE.
 ##   - Until the inside is built, she is not anywhere.
-## PRICE: 20 € for now, as everything, until the user sets the prices.
+## PRICE is the opening price. Catalog sets the price for each model.
 
-const PRICE := 20             # (the user, 23 Nov 2026: "De momento todo a 20€ hasta que decida precios")
+const Catalog = preload("res://scripts/catalogo_moda.gd")
+const PRICE := 15  # starting price
 const GLASSES := 12             # the creator's option for glasses (Creator.OPTIONS "glasses")
-const SKIP := []                # (none: the pirate's patch too, "cosa de ojos")
 const GIFT := "fatima_regalo"   # stats: the day you took the pair she gave you
 const LOOK := {
 	"top": 24, "shirt": 0xf8f8f8, "skin": 0xf3cfae, "hair": 0x2a1c14, "hair_style": 22, "brows": 0,
@@ -129,11 +129,12 @@ func _offer(who) -> void:
 func gift_due() -> bool:
 	return not G.stats.has(GIFT)
 
-## to the mirror (free till you take the pair she gives you: then PRICE, and her line)
+## The first pair is free. Further pairs cost their listed prices.
 func try_on() -> void:
 	var f: Array = fitting()
-	var kind := {"opt": GLASSES, "col": -1, "skip": SKIP, "title": "arm_shop_title_gafas",
+	var kind := {"opt": GLASSES, "col": -1, "title": "arm_shop_title_gafas",
 		"poor": "fatima_poor", "bought": "fatima_bought", "bye": "fatima_bye", "have": "arm_have_gafas", "have_btn": "arm_have_btn_gafas"}
 	if gift_due():
 		kind["free"] = {"stat": GIFT, "then": PRICE, "line": "fatima_gift"}
+	kind.merge(Catalog.shop("optica", 12, G.day_n), true)
 	G.open_shop_ropa(f[0], f[1], Vector2.ZERO, 0 if gift_due() else PRICE, n, kind)

@@ -1,6 +1,6 @@
 extends RefCounted
 ## The edition is rebuilt from its facts when opened, including after a language change.
-## Section, scene, inset portrait, headline, report and pull quote.
+## Section, scene, inset portrait, headline, report, pull quote and optional caption and attribution.
 const NEWS := {
 	"aceite": ["m1", "almuerzo", ""],
 	"oil": ["m1", "botella", ""],
@@ -16,6 +16,9 @@ const NEWS := {
 	"estacion": ["est_title","estacion","alberto","¡La estación se queda abierta!","Celebración en la estación tras tanto viaje de despacho en despacho. El primero en llegar ha preguntao si todavía daba tiempo a irse.","«Ahora que abre, me quedo»."],
 	"juani": ["ju_title","camposanto","juani","La Juani vuelve con pruebas","La cámara ha vuelto del cementerio con una aparición grabá. En el pueblo hay dos bandos y los dos quieren ver la cinta otra vez.","«Ponlo despacio, que ese me suena»."],
 	"careta": ["careta_title","plaza","eusebio","El Eusebio ya tiene otra cara","Hay careta nueva en el kiosco. Los del almuerzo aseguran que, con tal de que siga apuntando lo que deben, le conocen igual.","«Por el bigote, mayormente»."],
+	"trapos": ["trapos_title","aparador","eufrasia","APARECE EL APARADOR DE LA EUFRASIA",
+		"El mueble de la difunta ha aparecío en una tienda de segunda mano. Nadie recuerda haberlo sacao de su casa, aunque medio pueblo sabía dónde estaba.",
+		"«Yo de eso no sé na»,","La Eufrasia, en vida. El aparador, en Cash Mover.","aseguran catorce vecinos."],
 	"menu": ["josefa_menu_title","plaza","josefa","El menú llega a la mesa","Tras el revuelo en lo del Henry, la Josefa ya tiene su menú. Se abre el debate de si el pan cuenta como cubierto.","«A mí dame la punta»."],
 	"luis": ["luis_title","noche","luis","Don Luis gana clientela","Corren rumores sobre las salsas de la competencia. Don Luis, preguntao por la redacción, ha ofrecío una servilleta.","«¿Con todo?»."],
 	"recress": ["rec_title","recress","katakumba","Vuelven a abrir los Recress","Se encienden las máquinas y ya hay cola. Varios padres han entrao a buscar a sus hijos y ahora son los hijos los que esperan fuera.","«Una partida y nos vamos»."],
@@ -25,6 +28,9 @@ const NEWS := {
 	"bragas": ["bragas_title","plaza","josefa","Recao discreto en el mercao","La Josefa ya tiene lo que había encargao. Por deseo expreso de la interesada, este diario se abstiene de publicar la talla.","«Que no se entere nadie»."],
 	"pintadas": ["chiki_title","noche","chiki","La peña deja su firma","La Chiki da la faena por terminá. A juzgar por las manos de los presentes, casi toda la pintura ha ido a parar a la pared.","«Esto con dos lavaos se quita»."],
 	"casa": ["casa_title","casa","paca","¡La casa ya está pagá!","Liquidada la deuda de la herencia. Por primera vez desde que se abrió el testamento, el buzón da menos miedo que el tejao.","«La llave era lo más barato»."],
+	"hermanos_noria": ["noria_titulo","del_alamo","","Dos hermanos hacen las paces\ntras cuarenta años de discusión",
+		"Una partida de tute ha servido para esclarecer una disputa familiar que se remontaba a finales de los setenta. Los hermanos ya han quedado para tomar café mañana.",
+		"«Las cuentas estaban bien. Lo que estaba mal era mi hermano».","Facundo y Raimundo Del Álamo, en el centro de día.","Facundo, el Bocachancla"],
 	"jamon": ["ham_title","plaza","henry","Llega el jamón de los jueves","La entrega ha terminao con éxito. Ya hay una barra de pan abierta de par en par.","«El cuscurro es mío»."],
 	"recao": ["recao_title","plaza","josefa","Recao del martes resuelto","Del puesto a su destino y con el cambio bien contao. El mercao sigue abierto por si falta algo.","«Si vuelves, tráeme perejil»."],
 	"trabajos": ["di_jobs","plaza","faenas","Otra faena despachá","Se ha cobrao el jornal. En la plaza preguntan si mañana habrá más trabajo.","«Mañana te digo»."],
@@ -56,7 +62,7 @@ static func headline(issue: Dictionary) -> String:
 		return Loc.t("fail_" + id + "_t")
 	var n := int(issue.get("n", 0))
 	if Loc.lang == "es":
-		return OIL[n][0] if id == "aceite" else NEWS[id][3]
+		return OIL[n][0] if id == "aceite" else String(NEWS[id][3]).replace("\n"," ")
 	if id == "aceite":
 		return Loc.t("di_oil") % n
 	return Loc.t(NEWS[id][0])
@@ -89,8 +95,13 @@ static func article(issue: Dictionary) -> Dictionary:
 			article_text.quote = Loc.t("eusebio_6") if n == 6 else Loc.t("eusebio_mid" if n >= 3 else "eusebio_low") % n
 			article_text.credit = Loc.t("n_eusebio")
 	elif Loc.lang == "es":
+		if "\n" in row[3]:
+			article_text.title = row[3].to_upper()
 		article_text.body = row[4]
 		article_text.quote = String(row[5]).strip_edges()
+		if row.size() >= 8:
+			article_text.caption = row[6]
+			article_text.credit = row[7]
 	elif Loc.TX.has("chisme_" + id + "_bien"):
 		article_text.body = " ".join(Loc.t("chisme_" + id + "_bien")[0])
 	return article_text

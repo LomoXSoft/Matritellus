@@ -55,10 +55,12 @@ static func needed() -> bool:
 		return false
 	return String(Settings.data.get("warm", "")) != key()
 
-## the whole thing; `say` shows a line under the loading bar
-func run(game, say: Callable) -> void:
+## Report completed camera passes, including both lighting conditions.
+var _progress: Callable
+
+func run(game, progress: Callable) -> void:
 	G = game
-	say.call(Loc.t("loading_warm"))
+	_progress = progress
 	var hour: float = G.clock                      # (the clock: G.time is the seconds since the start, and put back as an hour it left the title and the creator at five in the morning)
 	var start: Vector2 = G._start["p"]
 	var along: Vector2 = G._start.get("u", Vector2(0, 1))
@@ -67,6 +69,7 @@ func run(game, say: Callable) -> void:
 	await _museum(start, along)
 	_mark("museum")
 	await _hud()
+	_progress.call(0.20)
 	_mark("hud")
 	# Keep every camera position, including high and low views and both light
 	# conditions. Only trim repeated redraws of the same view behind the board.
@@ -78,6 +81,7 @@ func run(game, say: Callable) -> void:
 		if c is VehicleBody3D:
 			c.set_lights(true, true)
 	await _look_from(start - along * 4.0, start + along * 14.0, 4)
+	_progress.call(0.60)
 	_mark("lamps")
 	await _fly(start, 1 if _quick else 4)
 	_mark("night")
@@ -159,6 +163,7 @@ func _museum(start: Vector2, along: Vector2) -> void:
 	_mark("models")
 	for i in range(5):
 		await _look_from(start - along * (2.0 + i), start + along * 14.0, 3, 2.0 + 2.0 * float(i))
+		_progress.call(0.035 * (i + 1))
 
 ## what is on the screen while playing (the dials, the map, the notices): under the loading screen for a moment
 func _hud() -> void:
@@ -189,10 +194,13 @@ func _fly(start: Vector2, frames := 3, ring_step := 1) -> void:
 		var q = MapData.random_node_near(Vector2(cos(k * 0.785), sin(k * 0.785)) * rng.randf_range(200.0, 600.0), 0.0, 150.0)
 		if q != null:
 			spots.append(q)
+	var visited := 0
 	for p in spots:
 		var to: Vector2 = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized() * 25.0
 		await _look_from(p - to, p + to, frames, 7.0)
 		await _look_from(p, p + to * 2.0, frames, 30.0)
+		visited += 1
+		_progress.call((0.60 if _night else 0.20) + 0.37 * visited / spots.size())
 
 func _clear() -> void:
 	for c in _made:

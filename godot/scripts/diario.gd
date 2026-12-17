@@ -37,7 +37,10 @@ func publish(id: String, n := 0) -> void:
 func tick() -> bool:
 	if front != null:
 		return not reading
-	if pending.is_empty() or G.phase not in ["play","free"] or G.paused or G.menu.visible or G.map_open:
+	if pending.is_empty() or G.paused or G.menu.visible or G.map_open:
+		return false
+	# Wait for the brothers' final exchange. Dismissing the paper returns to the table.
+	if G.phase not in ["play","free"] and not (G.phase=="sobremesa" and G.sobremesa.screen=="menu" and pending.front().issue.id=="hermanos_noria"):
 		return false
 	if G.dlg != null or G.phone_call != null or G._ask != null or G.cine_lock or G.hud.fade.modulate.a > 0.1 \
 			or (G.inventario != null and G.inventario.open) or (G.cartas != null and G.cartas.writing) \

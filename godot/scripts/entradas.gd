@@ -102,24 +102,17 @@ func shops() -> Array:
 	var asd = G.world.get("asador") if G.world != null else null
 	if asd != null and asd.get("dentro") != null:  # the roast chicken shop "Javi" of the Calle de los Arcos (its set: asador_dentro.gd)
 		out.append(asd.dentro)
-	var mx = G.world.get("maxiprecio") if G.world != null else null
-	if mx != null and mx.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(mx.dentro)):   # the clothes shop "MaxiPrecio" of the Calle de los Arcos (its set: maxiprecio_dentro.gd; shut to you until Josefa's Vizum: tiendas_ropa.gd)
-		out.append(mx.dentro)
-	var tq = G.world.get("tetoqa") if G.world != null else null
-	if tq != null and tq.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(tq.dentro)):   # the accessories shop "Tetoqa" of Santa Ana and the Cristo (its set: tetoqa_dentro.gd; shut to you until Josefa's Vizum: tiendas_ropa.gd)
-		out.append(tq.dentro)
-	var pc = G.world.get("pisacastana") if G.world != null else null
-	if pc != null and pc.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(pc.dentro)):   # the shoe shop "Pisacastaña" of the Arcos and the Calle Argentina (its set: pisacastana_dentro.gd; shut to you until Josefa's Vizum: tiendas_ropa.gd)
-		out.append(pc.dentro)
-	var op = G.world.get("optica") if G.world != null else null
-	if op != null and op.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(op.dentro)):   # the optician "Óptica Corsa" of the Calle del Salvador (its set: optica_dentro.gd; shut to you until Josefa's Vizum: tiendas_ropa.gd)
-		out.append(op.dentro)
-	var tio = G.world.get("tinf_optica") if G.world != null else null
-	if tio != null and tio.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(tio.dentro)):   # the optician "Óptica Calia" of the Teniente Infante, Pretil's (its set: calia_dentro.gd; Dalia behind the counter, dalia.gd; shut like the Corsa until Josefa's Vizum)
-		out.append(tio.dentro)
-	var tv = G.world.get("tinf_c22") if G.world != null else null
-	if tv != null and tv.get("dentro") != null and not (G.get("tiendas_ropa") != null and G.tiendas_ropa.shut(tv.dentro)):   # the tattoo shop «Tatuajes Veneno» of the Teniente Infante, Pretil's (its set: tinf_c22_dentro.gd; Kiko el Tatus, kiko.gd; shut like the opticians until Josefa's Vizum)
-		out.append(tv.dentro)
+	if G.world != null:
+		for key in ["cash_mover","alameda_decoracion"]:
+			var showroom = G.world.get(key)
+			if showroom != null:
+				out.append(showroom.dentro)
+	# One registry for the map pins, Vizum gate and accessible shop interiors.
+	if G.world != null and (G.get("tiendas_ropa") == null or G.tiendas_ropa.unlocked()):
+		for id in preload("res://scripts/tiendas_ropa.gd").SHOPS:
+			var store = G.world.get(id)
+			if store != null and store.get("dentro") != null:
+				out.append(store.dentro)
 	var cvs = G.world.get("cuevas") if G.world != null else null
 	if cvs != null and cvs.get("dentro") != null:  # the «Sala Cavernas KAE» of the old road, once restored and only at night (its set: cuevas_dentro.gd)
 		out.append(cvs.dentro)
@@ -151,6 +144,9 @@ func shops() -> Array:
 		out.append(campo.dentro)
 		if campo.dentro.get("camino") != null:       # ...and its gate on the Camino: the same set, another way in and out (the user, 28 Nov 2026)
 			out.append(campo.dentro.camino)
+	var centro = G.world.get("centro_dia") if G.world != null else null
+	if centro != null and centro.dentro != null:
+		out.append(centro.dentro)
 	var igd = G.world.get("iglesia_dentro") if G.world != null else null
 	if igd != null and igd.get("puerta") != null:  # the parish church of El Salvador, free to visit when there is no mass (its set: iglesia_dentro.gd; Eventos's `misa` shuts it)
 		out.append(igd.puerta)
@@ -172,7 +168,7 @@ func way_to(p: Vector2) -> Vector2:
 ## the set a place off the map is in (null: a place in the town)
 func set_at(p: Vector2):
 	var sets: Array = shops()
-	for k in ["maxiprecio", "tetoqa", "pisacastana", "optica", "tinf_optica"]:      # (shops() leaves out the clothes shops still shut to you)
+	for k in preload("res://scripts/tiendas_ropa.gd").SHOPS:      # (shops() leaves out the clothes shops still shut to you)
 		var w = G.world.get(k) if G.world != null else null
 		if w != null and w.get("dentro") != null and not (w.dentro in sets):
 			sets.append(w.dentro)
@@ -194,12 +190,16 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["noche", "tienda", "set_noche"], ["chinos", "tienda", "set_chinos"], ["bancosancho", "tienda", "set_copisteria"],
 	["bancosancho", "banco", "set_banco"], ["correos", "tienda", "set_correa"], ["merkocarry", "tienda", "set_merkocarry"],
 	["merkocarry", "trasera", "set_merkocarry"], ["ferial", "aseos", "set_aseos"], ["silo", "dentro", "set_silo"],
-	["asador", "dentro", "set_asador"], ["maxiprecio", "dentro", "set_maxiprecio"], ["tetoqa", "dentro", "set_tetoqa"],
+	["asador", "dentro", "set_asador"], ["aldonza", "dentro", "moda_aldonza"], ["koketa", "dentro", "moda_koketa"],
+	["amv", "dentro", "moda_amv"], ["disfraces", "dentro", "moda_disfraces"], ["romeral", "dentro", "moda_romeral"], ["real_grados", "dentro", "moda_real_grados"],
+	["maxiprecio", "dentro", "set_maxiprecio"], ["tetoqa", "dentro", "set_tetoqa"],
+	["cash_mover", "dentro", "set_cash_mover"], ["alameda_decoracion", "dentro", "set_alameda_decoracion"],
 	["pisacastana", "dentro", "set_pisacastana"], ["optica", "dentro", "set_optica"], ["tinf_optica", "dentro", "set_calia"], ["tinf_c22", "dentro", "set_tatus"], ["cuevas", "dentro", "set_cuevas"],
 	["vivero", "dentro", "set_vivero"], ["polideportivo", "dentro", "set_poli"], ["camponuevo", "dentro", "set_campo"], ["camponuevo", "camino", "set_campo"],
 	["estacion", "dentro", "set_estacion"], ["veterinario", "dentro", "set_veterinario"], ["real_garra", "dentro", "set_garra"],
 	["palma_estanco", "dentro", "set_estanco"], ["mercamona", "tienda", "set_mercamona"], ["masahorro", "tienda", "set_masahorro"],
 	["vet2", "dentro", "set_vet2"],
+	["centro_dia", "dentro", "set_centro_dia"],
 	["iglesia_dentro", "puerta", "set_iglesia"],
 	["", "casa", "set_casa"]]
 
@@ -536,6 +536,14 @@ func camera(dt: float, pp: Vector2) -> bool:
 		var tall_them: float = float(who.look_data.get("scale", 1.0)) if who.get("look_data") != null else 1.0
 		want = Vector3(eye.x, floor_y + 1.8, eye.y)
 		look = Vector3(them.x, floor_y + 1.3 * tall_them, them.y)
+	elif G.indoors and G.sitting.has("return_to") and G.inside_of!=null and G.inside_of.has_method("table_view"):
+		var view: Array = G.inside_of.table_view(pp)
+		want = view[0]
+		look = view[1]
+	elif G.indoors and G.inside_of==G.casa and G.muebles!=null and (G.sitting.has("return_to") or G.muebles.sleeper!=null):
+		var frame: Array = G.muebles.rest_view()
+		want = frame[0]
+		look = frame[1]
 	else:
 		# in a corner of the door's wall, looking across the room on the slant (not straight down the line from the
 		# door, where you come in and where the way out stands), and sliding a little after you

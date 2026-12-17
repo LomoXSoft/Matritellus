@@ -1,0 +1,375 @@
+extends "res://scripts/tapizado.gd"
+## The same piece on the shop floor, on the receipt and in the player's room.
+const Cat = preload("res://scripts/catalogo_muebles.gd")
+const CREAM := 0xfff0d7
+var sku: String
+var height_m := 0.0
+## Seat tops or pillow centres in model space. The front is -Z in the editor.
+var places := PackedVector3Array()
+var bed := false
+
+func build(id: String,collide := true) -> void:
+	sku = id
+	var it: Array = Cat.model(id)
+	var w: float = it[4]*0.5-0.045
+	var d: float = it[5]*0.5-0.045
+	var c: int = it[6]
+	var trim: int = it[7]
+	match it[2]:
+		"sofa" when id=="pales":
+			_pallet(w,d,c,trim)
+		"sofa" when id=="damasco":
+			_chaise(w,d,c,trim)
+		"armchair" when id=="mecedora":
+			_rocker(c,trim)
+		"chair" when id in ["tijera","husillos"]:
+			_dining_chair(c,trim)
+		"records":
+			_records(w,d,c,trim)
+		"shelves":
+			_cubes(w,d,c,trim)
+		"vanity":
+			_vanity(w,d,c,trim)
+		"coatstand","globes":
+			_stand(c,trim)
+		"sofa","armchair":
+			var count: int = 1 if it[2]=="armchair" else (2 if w<2.1 else 3)
+			var span: float = (w-0.314)/count
+			_legs(w,d,0.19,0x44332a)
+			_pad(Vector3(0,0.224,0),Vector3(w,0.209,d),c)
+			for s in [-1,1]:
+				_pad(Vector3(s*(w/2-0.082),0.464,0),Vector3(0.164,0.494,d),c)
+			for j in count:
+				var x := span*(j-(count-1)*0.5)
+				var reach := maxf(0,w*0.5-0.55)
+				places.append(Vector3(clampf(x,-reach,reach),0.508,-0.266))
+				_pad(Vector3(x,0.413,-0.076),Vector3(span-0.008,0.19,d-0.155),c)
+				_pad(Vector3(x,0.751,0.311),Vector3(span-0.008,0.739,0.22),c,0.14)
+				if j==0 or j==count-1:
+					_pad(Vector3(x,0.685,0.051),Vector3(0.38,0.377,0.176),trim if j==0 else CREAM,0.22)
+			height_m = 1.13
+		"chair","bench":
+			if it[2]=="chair":
+				places.append(Vector3(0,0.509,-0.156))
+			else:
+				for x in [-0.35,0.35]:
+					places.append(Vector3(x,0.509,-0.06))
+			_legs(w,d,0.427,trim)
+			_pad(Vector3(0,0.452,0),Vector3(w,0.114,d),c)
+			height_m = 0.51
+			if it[2]=="chair":
+				for s in [-1,1]:
+					cbox(Vector3(0.178*s,0.648,0.17),Vector3(0.037,0.457,0.05),trim)
+				_pad(Vector3(0,0.834,0.17),Vector3(w,0.302,0.102),c,0.07)
+				height_m = 0.995
+		"table","console":
+			height_m = 0.814 if it[2]=="console" else 0.447
+			_legs(w,d,height_m-0.058,trim)
+			cbox(Vector3(0,height_m-0.032,0),Vector3(w,0.064,d),c)
+			if it[2]=="console":
+				cbox(Vector3(0,0.66,0),Vector3(w-0.066,0.177,d-0.04),c)
+				for s in [-1,1]:
+					cbox(Vector3(s*0.42,0.66,-d/2),Vector3(0.196,0.035,0.035),trim)
+		"chest":
+			height_m = 0.88 if id!="arcón" else 0.535
+			_legs(w,d,0.19,trim)
+			box(-w/2,0.115,-d/2+0.038,w,height_m-0.115,d-0.038,trim)
+			var rows := 3 if id=="cajones" else 1
+			var cols := 1 if rows>1 else (3 if w>1.5 else 2)
+			for i in cols:
+				for j in rows:
+					var wid := w/cols
+					var h := (height_m-0.15)/rows
+					box(-w/2+wid*i+0.012,0.126+j*h,-d/2+0.011,wid-0.024,h-0.015,0.032,c)
+					var handle := Vector3(-w/2+wid*(i+0.5),0.128+(j+0.59)*h,-d/2)
+					if id=="aparador_eufrasia" and i==0:  # viewer faces +Z, right is -X
+						var silver := 0xcdd8e1
+						cbox(handle,Vector3(0.184,0.021,0.028),silver)
+						ball(handle+Vector3(0.092,0,0),0.039,silver,1.15)
+					else:
+						cbox(handle+Vector3(0,0,0.0155),Vector3(0.14,0.028,0.031),0xe6bf78)
+		"bed":
+			bed = true
+			_bed_frame(w,d,c,trim)
+			_pad(Vector3(0,0.525,-0.054),Vector3(w,0.184,d-0.108),CREAM)
+			_pad(Vector3(0,0.605,-0.328),Vector3(w,0.178,d-0.66),c)
+			box(-w/2,0.689,-d/2+0.24,w,0.014,0.214,0xe0b065)
+			for j in (1 if w<1 else 2):
+				var pillow := Vector3(0 if w<1 else (j-0.5)*w*0.48,0.737,d/2-0.36)
+				places.append(pillow)
+				_pad(pillow,Vector3(minf(0.71,w*0.46),0.19,0.439),CREAM,0.25)
+		"round","pouf","lamp":
+			drum(Vector3.ZERO,0.205,0.179,0.069,trim)
+			if it[2]=="lamp":
+				drum(Vector3.UP*0.055,0.027,0.021,1.42,trim)
+				drum(Vector3.UP*1.294,0.217,0.158,0.33,c,24)
+				ball(Vector3.UP*1.307,0.093,CREAM)
+				height_m = 1.63
+			elif it[2]=="round":
+				drum(Vector3.UP*0.062,0.142,0.088,0.48,trim)
+				drum(Vector3.UP*0.53,w*0.5,w*0.5,0.064,c,24)
+				height_m = 0.594
+			else:
+				places.append(Vector3(0,0.444,0))
+				drum(Vector3.UP*0.065,0.218,0.224,0.308,c,20)
+				drum(Vector3.UP*0.373,0.224,0.224,0.012,trim,20)
+				drum(Vector3.UP*0.385,0.225,0.206,0.059,c,20)
+				height_m = 0.444
+	_commit()
+	for m in get_children():
+		m.layers = 1 << 10
+	if collide:
+		_make_body(w,d)
+
+func _pallet(w: float,d: float,c: int,wood: int) -> void:
+	for i in 2:
+		var y := 0.02+i*0.154
+		for x in [-0.62,0.0,0.62]:
+			cbox(Vector3(x,y+0.07,0),Vector3(0.126,0.14,d),wood)
+		for j in 6:
+			cbox(Vector3(0,y+0.14,(j-2.5)*0.16),Vector3(w,0.03,0.132),wood)
+	for x in [-0.62,0.62]:
+		cbox(Vector3(x,0.65,0.409),Vector3(0.094,0.71,0.093),wood)
+	for i in 4:
+		cbox(Vector3(0,0.44+i*0.165,0.349),Vector3(w,0.132,0.035),wood)
+	_pad(Vector3(0,0.431,-0.064),Vector3(w,0.194,d-0.134),c)
+	for x in [-0.35,0.35]:
+		_pad(Vector3(x,0.79,0.192),Vector3(0.688,0.62,0.207),c,0.13)
+		places.append(Vector3(x,0.528,-0.245))
+	_pad(Vector3(-0.49,0.698,-0.037),Vector3(0.34,0.34,0.16),0xe59840,0.2)
+	height_m = 1.12
+
+func _dining_chair(c: int,wood: int) -> void:
+	if sku=="tijera":
+		for x in [-0.195,0.195]:
+			bar(Vector3(x,0.012,-0.197),Vector3(x,0.47,0.17),0.033,0.039,wood)
+			bar(Vector3(x*0.82,0.012,0.194),Vector3(x*0.82,0.47,-0.184),0.035,0.038,wood)
+			bar(Vector3(x,0.448,0.152),Vector3(x,0.89,0.202),0.031,0.031,wood)
+			ball(Vector3(x,0.25,0),0.026,CREAM)
+		_pad(Vector3(0,0.46,0),Vector3(0.444,0.054,0.412),c)
+		_pad(Vector3(0,0.77,0.181),Vector3(0.419,0.193,0.047),c,0.1)
+		for x in [-0.149,0.149]:
+			ball(Vector3(x,0.77,0.156),0.013,wood)
+		height_m = 0.90
+	else:
+		_legs(0.418,0.42,0.44,wood)
+		drum(Vector3(0,0.419,0),0.22,0.222,0.054,wood,20)
+		drum(Vector3(0,0.473,0),0.208,0.193,0.043,c,20)
+		var prev := Vector3.ZERO
+		for i in range(-3,4):
+			var top := Vector3(i*0.066,1.056-0.01*i*i,0.197-0.009*i*i)
+			bar(Vector3(i*0.056,0.455,0.153-0.008*i*i),top,0.019,0.022,wood)
+			if i>-3:
+				bar(prev,top,0.052,0.056,wood)
+			prev = top
+		height_m = 1.09
+	places.append(Vector3(0,0.487 if sku=="tijera" else 0.516,-0.144))
+
+func _rocker(c: int,wood: int) -> void:
+	for x in [-0.37,0.37]:
+		var last := Vector3.ZERO
+		for i in range(-5,6):
+			var end := Vector3(x,0.032+0.005*i*i,i*0.09)
+			if i>-5:
+				bar(last,end,0.068,0.057,wood)
+			last = end
+		for z in [-0.238,0.238]:
+			bar(Vector3(x,0.057,z),Vector3(x,0.737,z*1.1),0.055,0.054,wood)
+		cbox(Vector3(x,0.744,-0.043),Vector3(0.102,0.068,0.696),wood)
+		bar(Vector3(x,0.381,0.215),Vector3(x,1.317,0.399),0.056,0.067,wood)
+	cbox(Vector3(0,0.393,-0.064),Vector3(0.774,0.074,0.684),wood)
+	_pad(Vector3(0,0.487,-0.083),Vector3(0.69,0.124,0.66),c)
+	_pad(Vector3(0,0.916,0.22),Vector3(0.689,0.853,0.172),c,0.195)
+	for x in [-0.15,0.15]:
+		for y in [0.86,1.11]:
+			ball(Vector3(x,y,0.132+0.198*(y-0.916)),0.023,wood)
+	cbox(Vector3(0,1.325,0.381),Vector3(0.813,0.082,0.078),wood)
+	places.append(Vector3(0,0.549,-0.221))
+	height_m = 1.37
+
+func _chaise(w: float,d: float,c: int,gold: int) -> void:
+	_legs(w-0.11,d-0.09,0.23,gold)
+	_pad(Vector3(0,0.258,0),Vector3(w,0.109,d),c)
+	cbox(Vector3(0,0.308,0),Vector3(w-0.026,0.032,d-0.023),gold)
+	_pad(Vector3(0,0.419,0),Vector3(w,0.203,d),c)
+	# The high end sweeps down to the open end. Piping follows the curve.
+	var prev := Vector3.ZERO
+	for i in 15:
+		var x := (i-7)*0.125
+		var h := 0.673+0.51*smoothstep(-0.74,0.76,x)
+		_pad(Vector3(x,(h+0.45)*0.5,0.341),Vector3(0.132,h-0.45,0.212),c)
+		var tip := Vector3(x,h,0.34)
+		if i>0:
+			bar(prev,tip,0.045,0.028,gold)
+		prev = tip
+	_pad(Vector3(0.838,0.666,0),Vector3(0.241,0.648,d),c)
+	_pad(Vector3(0.603,0.749,0.05),Vector3(0.396,0.432,0.207),0xe9b35f,0.23)
+	for x in [-0.449,0.243]:
+		places.append(Vector3(x,0.521,-0.227))
+	height_m = 1.21
+
+func _records(w: float,d: float,c: int,trim: int) -> void:
+	_legs(w,d,0.185,trim)
+	for y in [0.174,0.577]:
+		cbox(Vector3(0,y,0),Vector3(w,0.044,d),c)
+	for x in [-0.454,0.036,0.454]:
+		cbox(Vector3(x,0.375,0),Vector3(0.042,0.38,d),c)
+	for i in 14:
+		box(-0.426+i*0.03,0.197,-0.188,0.027,0.319+i%3*0.013,0.331,[CREAM,0xbd5438,trim,0xe6b048][i%4])
+	cbox(Vector3(0.244,0.376,-0.037),Vector3(0.359,0.322,0.351),trim)
+	cbox(Vector3(0.244,0.43,-0.219),Vector3(0.137,0.021,0.018),0xd6ac60)
+	cbox(Vector3(0,0.634,0),Vector3(0.733,0.071,0.427),trim)
+	drum(Vector3(-0.083,0.67,0),0.194,0.194,0.017,0x1e1e28,28)
+	drum(Vector3(-0.083,0.689,0),0.062,0.062,0.005,0xdf7942,20)
+	drum(Vector3(0.252,0.67,0.132),0.038,0.038,0.056,CREAM)
+	bar(Vector3(0.252,0.723,0.132),Vector3(0.192,0.713,-0.137),0.021,0.02,CREAM)
+	height_m = 0.73
+
+func _cubes(w: float,d: float,c: int,trim: int) -> void:
+	for i in 4:
+		cbox(Vector3(0,0.042+i*0.448,0),Vector3(w,0.051,d),c)
+		cbox(Vector3((i-1.5)*0.469,0.718,0),Vector3(0.046,1.38,d),c)
+	for cell in [Vector2(-1,0),Vector2(1,0),Vector2(0,1),Vector2(-1,2)]:
+		var at := Vector3(cell.x*0.469,0.244+cell.y*0.448,0)
+		cbox(at,Vector3(0.396,0.341,0.416),trim if cell.x else 0xb75938)
+		cbox(at+Vector3(0,0.079,-0.211),Vector3(0.11,0.034,0.015),0x293740)
+	for i in 6:
+		box(0.283+i*0.059,0.517,-0.16,0.055,0.237+0.032*(i%4),0.305,[0x534133,CREAM,0xe19a39][i%3])
+	height_m = 1.415
+
+func _stand(c: int,trim: int) -> void:
+	drum(Vector3.ZERO,0.216,0.194,0.051,trim,20)
+	if sku=="perchero":
+		drum(Vector3.UP*0.05,0.043,0.032,1.686,c)
+		ball(Vector3.UP*1.743,0.046,trim)
+		for i in 6:
+			var dir := Vector3(cos(i*PI/3),0,sin(i*PI/3))
+			var base := Vector3.UP*(1.217+0.251*(i%2))
+			var tip := base+dir*0.184+Vector3.UP*0.174
+			bar(base,tip,0.039,0.037,c)
+			ball(tip,0.043,trim)
+		height_m = 1.79
+	else:
+		drum(Vector3.UP*0.047,0.119,0.102,0.209,0x33403b)
+		for i in 3:
+			var at := Vector3(0.117*cos(i*TAU/3),0,0.117*sin(i*TAU/3))
+			var h := 0.967+0.274*i
+			drum(at+Vector3.UP*0.05,0.017,0.017,h,trim)
+			drum(at+Vector3.UP*h,0.042,0.062,0.103,trim)
+			ball(at+Vector3.UP*(h+0.2),0.112,c,1.14,16,10)
+		height_m = 1.85
+
+func _vanity(w: float,d: float,c: int,gold: int) -> void:
+	_legs(w,d,0.672,gold)
+	cbox(Vector3(0,0.716,0),Vector3(w,0.167,d),c)
+	for x in [-0.463,0.0,0.463]:
+		cbox(Vector3(x,0.716,-0.225),Vector3(0.449,0.136,0.024),0xc9afa1)
+		ball(Vector3(x,0.716,-0.25),0.027,gold)
+	for x in [-0.282,0.282]:
+		drum(Vector3(x,0.795,0.152),0.023,0.023,0.53,gold)
+	# The mirror faces the aisle (-Z). The gold rim is visible from both sides.
+	slab(oval(0,1.347,0.463,0.533,36),0.189,0.069,gold)
+	_xf = Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)
+	slab(oval(0,1.347,0.463,0.533,36),-0.119,0,gold)
+	slab(oval(0,1.347,0.418,0.485,36),-0.107,0,0xb7d4da)
+	for x in [-0.18,-0.058]:
+		bar(Vector3(x-0.118,1.29,-0.095),Vector3(x+0.118,1.627,-0.095),0.039,0.01,0xdaeeee)
+	home()
+	for x in [-0.58,-0.465]:
+		drum(Vector3(x,0.799,-0.085),0.05,0.049,0.114,0xab6570 if x<-0.5 else gold)
+		drum(Vector3(x,0.912,-0.085),0.024,0.024,0.041,gold)
+	height_m = 1.88
+
+func _bed_frame(w: float,d: float,c: int,trim: int) -> void:
+	height_m = 1.25
+	if sku=="forja":
+		box(-w/2,0.336,-d/2,w,0.129,d,trim)
+		for s in [-1,1]:
+			for t in [-1,1]:
+				var cap := 1.26 if t==1 else 0.687
+				var post := Vector3(s*(w/2-0.058),0,t*(d/2-0.054))
+				drum(post,0.031,0.031,cap,trim)
+				ball(post+Vector3.UP*cap,0.052,0xc1974f)
+		var prev := Vector3.ZERO
+		for i in range(-6,7):
+			var p := Vector3(i*(w/2-0.058)/6,1.398-0.0061*i*i,d/2-0.054)
+			bar(Vector3(p.x,0.41,p.z),p,0.024,0.024,trim)
+			if i>-6:
+				bar(prev,p,0.046,0.042,trim)
+			prev = p
+		height_m = 1.43
+	elif sku=="serena":
+		box(-w/2+0.035,0.048,-d/2+0.035,w-0.07,0.093,d-0.07,trim)
+		_pad(Vector3(0,0.292,0),Vector3(w,0.341,d),c)
+		for i in range(-5,6):
+			var h := 1.68-i*i*0.022
+			var x := i*w/11
+			_pad(Vector3(x,h*0.5,d/2-0.072),Vector3(w/11-0.005,h,0.14),c)
+			bar(Vector3(x-0.073,h,d/2-0.081),Vector3(x+0.073,h,d/2-0.081),0.025,0.025,trim)
+		height_m = 1.7
+	else:
+		box(-w/2,0.045,-d/2,w,0.42,d,trim)
+		box(-w/2,0.446,d/2-0.108,w,0.795,0.108,trim)
+
+func _make_body(w: float,d: float) -> void:
+	body = StaticBody3D.new()
+	body.collision_mask = 0
+	add_child(body)
+	if height_m>0:
+		var shape := CollisionShape3D.new()
+		var bounds := BoxShape3D.new()
+		bounds.size = Vector3(w,height_m,d)
+		shape.shape = bounds
+		shape.position.y = height_m*0.5
+		body.add_child(shape)
+
+func _legs(w: float,d: float,h: float,c: int) -> void:
+	for i in [-1,1]:
+		for j in [-1,1]:
+			var p := Vector3((w/2-0.047)*i,0,(d/2-0.047)*j)
+			bar(p,p+Vector3(-i*0.026,h,-j*0.026),0.053,0.053,c)
+
+## Temporary raised quilt, in the same fabric as this model. It rises only
+## over the occupied half and folds back just below the sleeper's chin.
+func cover(pillow: Vector3) -> Node3D:
+	var quilt := Node3D.new()
+	add_child(quilt)
+	var half := 0.87 if sku=="heredada" else Cat.cells(sku).x*0.25-0.018
+	var foot := -1.02 if sku=="heredada" else -Cat.cells(sku).y*0.25+0.022
+	var top := pillow.z-0.56
+	var fabric: int = 0xe7d9c6 if sku=="heredada" else Cat.ITEMS[sku][6]
+	var rows := [foot,foot+0.10,foot+0.24,foot+0.454]
+	for j in 8:
+		rows.append(lerpf(foot+0.454,top-0.14,(j+1)/8.0))
+	rows.append_array([top-0.115,top-0.022,top])
+	var previous := PackedVector3Array()
+	for j in rows.size():
+		var z: float = rows[j]
+		var loft := smoothstep(foot,pillow.z-1.39,z)
+		var colour: int = 0xe0b065 if j==3 else (CREAM if j>=12 else fabric)
+		var row := PackedVector3Array()
+		for i in 25:
+			var x := lerpf(-half,half,i/24.0)
+			var fall := 1.0-smoothstep(0.12,0.82,absf(x-pillow.x))
+			var fold := 0.045 if j in [12,13] else 0.0
+			var height := 0.716+fold+loft*fall*(0.44+0.19*smoothstep(pillow.z-1.4,top,z))
+			row.append(Vector3(x,height,z))
+		if j>0:
+			for i in 24:
+				var a := previous[i]
+				var b := previous[i+1]
+				quad(a,b,row[i+1],row[i],colour,(row[i]-a).cross(b-a).normalized())
+			for i in [0,24]:
+				var a := previous[i]
+				var b := row[i]
+				quad(a,b,Vector3(b.x,0.55,b.z),Vector3(a.x,0.55,a.z),colour,Vector3.LEFT if i==0 else Vector3.RIGHT)
+		if j==0 or j==rows.size()-1:
+			for i in 24:
+				var a := row[i]
+				var b := row[i+1]
+				quad(a,b,Vector3(b.x,0.605,z),Vector3(a.x,0.605,z),colour,Vector3.FORWARD if j==0 else Vector3.BACK)
+		previous = row
+	_commit_merged(quilt)
+	for part in quilt.get_children():
+		part.layers = 1 << 10
+	return quilt

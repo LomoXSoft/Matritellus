@@ -144,7 +144,7 @@ func _buy(who, id: String, before := "play") -> void:
 	if far:                                       # (to another town: and not in the middle of a mission, viaje.gd)
 		why = G.viaje.blocked()
 	if why != "":
-		G.hud.toast(Loc.t(why), 3.0)
+		G.hud.toast_warning(Loc.t(why), 3.0)
 		return
 	if not far:
 		G.money -= fare

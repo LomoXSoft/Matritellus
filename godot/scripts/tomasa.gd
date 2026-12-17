@@ -196,7 +196,7 @@ func buy() -> void:
 	if not can_buy():
 		return
 	if G.money < PRICE:
-		G.hud.toast(Loc.t("tomasa_no_money") % PRICE, 3.5)
+		G.hud.toast_warning(Loc.t("tomasa_no_money") % PRICE, 3.5)
 		Sfx.beep(196.0, 0.18, 1, -14.0)
 		return
 	G.money -= PRICE
@@ -242,6 +242,8 @@ func tick(dt: float, _pp: Vector2) -> void:
 		if _hold_t < 6.0:
 			return
 		_hold = false                            # (you walked away from her: she goes back to her round)
+	if G.rondas != null and G.rondas.at_centre(n):
+		return
 	_roam_t -= EVERY
 	if n.still or _roam_t <= 0.0:
 		_roam_t = ROAM

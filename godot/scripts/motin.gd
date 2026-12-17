@@ -372,8 +372,7 @@ func _fight() -> void:
 		f["bar"].visible = true
 		_bar(f)
 		var to: Vector2 = centre() - f["n"].p
-	G.hud.set_bottles(0)
-	G.hud.timer_slot.visible = true
+	G.hud.timer_slot.countdown(int(t), t < 10.0)
 	_show()
 	Sfx.noise(0.5, -8.0)
 	Sfx.jingle([659, 880, 659, 880], 0.09)
@@ -588,8 +587,7 @@ func _fight_tick(dt: float, pp: Vector2) -> void:
 		_over()
 		return
 	var left := maxf(0.0, t)
-	G.hud.timer_label.text = "%d:%02d" % [int(left) / 60, int(left) % 60]
-	G.hud.timer_label.add_theme_color_override("font_color", Color("ff7b5c") if left < 10.0 else G.hud.CREAM)
+	G.hud.timer_slot.countdown(int(left), left < 10.0)
 	if left < 10.0 and int(left) != int(left + dt):
 		Sfx.beep(880.0, 0.07)
 	if floor_t > 0.0:

@@ -42,7 +42,8 @@ var in_spawn: Vector2
 var open := true                # (your own house: always)
 var bed_spot: Vector2           # by the bed, where you lie down from
 var wardrobe_spot: Vector2      # in front of the wardrobe
-var props := 0                  # how many pieces of the kit were set out
+var bed_area := Rect2()
+var wardrobe_front := Vector2.RIGHT
 var state := 0                  # which of its six states it is in (set_state): 0 as inherited ... 5 with its upper floor
 var estados: Array = []         # the house after each work (casa_estado.gd), states 1 to 5 in order
 var back_door := Vector2.ZERO   # state 5: before the door at the back, in the room (ZERO in the others)
@@ -125,7 +126,6 @@ func build(game, world, at: Vector2, out: Vector2, heading: float) -> void:
 	bed_spot = INSIDE + Vector2(BED.x + BED_W / 2.0 + 0.6, BED.z - 1.3)          # (on the rug, on the side of the room)
 	wardrobe_spot = INSIDE + Vector2(WARDROBE.x + 0.62 + 0.75, WARDROBE.z)
 	_shell()
-	_furniture()
 	_bulb()
 	home()
 	_commit()
@@ -190,10 +190,7 @@ func _state_decks() -> void:
 
 ## the five houses after their works, built once in this same place and hidden; then the house as inherited
 func _states() -> void:
-	var lend := {"dia": _material("dia"), "solids": [
-		[Vector3(BED.x, 0.3, BED.z - BED_L / 2.0), Vector3(BED_W, 0.6, BED_L)],
-		[Vector3(BED.x + BED_W / 2.0 + 0.4, 0.3, D - 0.3), Vector3(0.5, 0.6, 0.5)],
-		[Vector3(WARDROBE.x + 0.31, 1.0, WARDROBE.z), Vector3(0.62, 2.0, WARDROBE_W)]]}
+	var lend := {"dia": _material("dia")}
 	for n in range(1, 6):
 		var e = EstadoS.new()
 		e.build(W, transform, n, lend)
@@ -203,8 +200,7 @@ func _states() -> void:
 
 ## Which of its six states the house is in (Sistemas: G.stats["casa"]["estado"], on loading a game and the morning a
 ## work is done): 0 as inherited (this room) · 1 done up · 2 enlarged · 3 a bathroom on the left · 4 a sitting room on
-## the right · 5 an upper floor behind the door at the back. The bed, the wardrobe, the street door and the graffiti
-## over the bed are where they were in all of them.
+## the right · 5 an upper floor behind the door at the back. Furniture is managed separately by muebles.gd.
 func set_state(n: int) -> void:
 	n = clampi(n, 0, 5)
 	if n == state:
@@ -267,14 +263,16 @@ func room_at(pp: Vector2) -> Dictionary:
 
 ## standing by the bed (a nap: game.gd _can_nap) / in front of the wardrobe
 func bed_near(p: Vector2) -> bool:
-	return p.distance_to(bed_spot) < 1.0 or _in_rect(p, Vector2(BED.x, BED.z - BED_L / 2.0), Vector2(BED_W / 2.0 + 0.75, BED_L / 2.0 + 0.6))
+	if not bed_spot.is_finite():
+		return false
+	var q := p-INSIDE
+	return p.distance_to(bed_spot)<0.85 or q.distance_to(q.clamp(bed_area.position,bed_area.end))<0.72
 
 func wardrobe_near(p: Vector2) -> bool:
-	return _in_rect(p, Vector2(WARDROBE.x + 0.95, WARDROBE.z), Vector2(0.75, WARDROBE_W / 2.0 + 0.25))
-
-func _in_rect(p: Vector2, mid: Vector2, half: Vector2) -> bool:
-	var q: Vector2 = p - INSIDE - mid
-	return absf(q.x) <= half.x and absf(q.y) <= half.y
+	if not wardrobe_spot.is_finite():
+		return false
+	var delta := p-wardrobe_spot
+	return absf(delta.dot(wardrobe_front))<0.55 and absf(delta.dot(wardrobe_front.orthogonal()))<1.04
 
 ## indoors: the sun does not reach any of this (its cull mask in game.gd leaves this layer out)
 func _indoors(n: Node) -> void:
@@ -334,27 +332,6 @@ func _shell() -> void:
 	for sx in [-1.0, 1.0]:
 		solid(Vector3(sx * (HALF + 0.2), TALL / 2.0, D / 2.0), Vector3(0.4, TALL, D + 0.8))
 	solid(Vector3(0, TALL + 0.1, D / 2.0), Vector3(2.0 * HALF + 0.8, 0.2, D + 0.8))
-
-func _furniture() -> void:
-	# the bed, its head against the back wall
-	var bed := _prop("mueble_bedDouble", Vector3(BED.x, 0.0, BED.z - BED_L / 2.0 - 0.02), 0.0, 0.0, BED_L)      # (the kit's bed has its head to +z)
-	if bed == Vector2.ZERO:                          # (no model: a plain bed of boxes, so that there is something to sleep in)
-		box(BED.x - BED_W / 2.0, 0.0, BED.z - BED_L - 0.02, BED_W, 0.42, BED_L, 0x8a6a48)
-		box(BED.x - BED_W / 2.0 + 0.04, 0.42, BED.z - BED_L + 0.02, BED_W - 0.08, 0.12, BED_L - 0.08, 0xf4f4f4)
-	solid(Vector3(BED.x, 0.3, BED.z - BED_L / 2.0), Vector3(BED_W, 0.6, BED_L))
-	# a bedside table by its head, a rug beside it
-	_prop("mueble_cabinetBedDrawerTable", Vector3(BED.x + BED_W / 2.0 + 0.4, 0.0, D - 0.32), 0.55, PI)
-	solid(Vector3(BED.x + BED_W / 2.0 + 0.4, 0.3, D - 0.3), Vector3(0.5, 0.6, 0.5))
-	_prop("mueble_lampRoundTable", Vector3(BED.x + BED_W / 2.0 + 0.4, 0.55, D - 0.32), 0.42, PI)
-	_prop("mueble_rugRounded", Vector3(BED.x + BED_W / 2.0 + 0.62, 0.004, D - 1.55), 0.0, PI / 2.0, 1.6)
-	# the wardrobe, on the left as you come in, its doors to the room: two of the kit's tall cupboards side by side
-	var wr := Vector2.ZERO
-	for sz in [-1.0, 1.0]:
-		wr = _prop("mueble_bookcaseClosedDoors", Vector3(WARDROBE.x + 0.33, 0.0, WARDROBE.z + sz * WARDROBE_W / 4.0), 2.05, PI / 2.0)
-	if wr == Vector2.ZERO:
-		box(WARDROBE.x + 0.02, 0.0, WARDROBE.z - WARDROBE_W / 2.0, 0.6, 2.05, WARDROBE_W, 0x8a6a48)
-	box(WARDROBE.x + 0.015, 2.065, WARDROBE.z - WARDROBE_W / 2.0 - 0.02, 0.66, 0.06, WARDROBE_W + 0.04, 0x8a7a5e)        # a board along the top, joining them
-	solid(Vector3(WARDROBE.x + 0.31, 1.0, WARDROBE.z), Vector3(0.62, 2.0, WARDROBE_W))
 
 ## the bare bulb in the middle of the ceiling, and the light it gives
 func _bulb() -> void:
@@ -504,7 +481,7 @@ func _matt(n: Node) -> void:
 
 ## A model of the kit stood on `pos` (the middle of its foot), `tall` metres high (or, with `long`, that long along its
 ## longer side), turned `yaw` about the upright. Returns how wide and deep it came out (x, z, before turning).
-func _prop(file: String, pos: Vector3, tall: float, yaw := 0.0, long := 0.0) -> Vector2:
+func _prop(parent: Node3D, file: String, pos: Vector3, tall: float, yaw := 0.0, long := 0.0) -> Vector2:
 	var path := DIR + file + ".glb"
 	if not ResourceLoader.exists(path):
 		path = ROCAS + file + ".glb"
@@ -527,6 +504,5 @@ func _prop(file: String, pos: Vector3, tall: float, yaw := 0.0, long := 0.0) -> 
 	model.position = -Vector3(ab.position.x + ab.size.x / 2.0, ab.position.y, ab.position.z + ab.size.z / 2.0)
 	sized.add_child(model)
 	holder.add_child(sized)
-	add_child(holder)
-	props += 1
+	parent.add_child(holder)
 	return Vector2(ab.size.x, ab.size.z) * k
