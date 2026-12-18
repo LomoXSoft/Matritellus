@@ -41,6 +41,12 @@ var _over: CenterContainer
 var _hint: Label              # under the keys, for a pad: what each button does
 var _sign_btn: Button
 var _space_btn: Button
+var _phone_keys: Control
+var _preview: Label
+var _abc: Button
+var _name_row: Control
+var _keyboard_wait := 0.0
+var _mobile := false
 var _signature                  # yours (a Firma)
 var _mayor                      # the mayor's, there from the start
 var _stamp: Label
@@ -61,8 +67,12 @@ func player_name() -> String:
 
 # ---------------- the sheet ----------------
 ## up it comes, empty; `then` runs once it is signed and stamped
-func open(then: Callable) -> void:
+func open(then: Callable, mobile := on_phone()) -> void:
 	_then = then
+	_mobile = mobile
+	_keyboard_wait = 0.0
+	_phone_keys = null
+	_abc = null
 	_in_folder = G.hud.get("ficha") != null
 	active = true
 	if not is_inside_tree():
@@ -76,7 +86,7 @@ func open(then: Callable) -> void:
 	_lift = 0.0
 	refresh()
 	_fit()
-	if not Controls.pad or on_phone() or under_steam():
+	if not Controls.pad or _mobile or under_steam():
 		_focus_name.call_deferred()
 
 ## Typing the name on every device (the user, 17 Nov 2026: on a phone, and with a pad in Linux's game mode, "el teclado
@@ -90,13 +100,28 @@ static func under_steam() -> bool:
 	return OS.get_name() == "Linux" and (OS.has_environment("SteamDeck") or OS.has_environment("SteamGameId") or OS.has_environment("SteamAppId"))
 
 func _focus_name() -> void:
-	if signed or _name == null or not is_inside_tree():
+	if not active or signed or _name == null or not is_inside_tree():
 		return
 	_name.grab_focus()
-	if on_phone():
-		DisplayServer.virtual_keyboard_show(_name.text, Rect2(), DisplayServer.KEYBOARD_TYPE_DEFAULT, MAX_LEN)
+	if _mobile:
+		_name.edit()
+		_name.caret_column = _name.text.length()
+		var caret := _name.caret_column
+		var bounds := _name.get_screen_transform() * Rect2(Vector2.ZERO, _name.size)
+		if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+			DisplayServer.virtual_keyboard_show(_name.text, bounds, DisplayServer.KEYBOARD_TYPE_DEFAULT, MAX_LEN, caret, caret)
+		_keyboard_wait = 1.0
 	elif under_steam() and Controls.pad:
 		OS.shell_open("steam://open/keyboard")         # (Steam's own keyboard, over the game: what it types goes in the name)
+
+## Mouse emulation is off. A real tap must also reopen a dismissed IME when the
+## field already owns focus. Keep the rest of the sheet on normal GUI input.
+func _input(e: InputEvent) -> void:
+	if not active or signed or not _mobile or _phone_keys.visible:
+		return
+	if e is InputEventScreenTouch and e.pressed and not e.canceled and _name_row.get_global_rect().grow(5).has_point(e.position):
+		get_viewport().set_input_as_handled()
+		_focus_name()
 
 ## A on a pad presses the key it is on (Godot's ui_accept is Enter and Space only: with a pad, the user's softlock)
 static func press_focused(under: Control) -> bool:
@@ -111,7 +136,7 @@ static func press_focused(under: Control) -> bool:
 func _fit() -> void:
 	if _center == null or not is_inside_tree():
 		return
-	var room: Vector2 = size if size.x > 0.0 else get_viewport_rect().size
+	var room: Vector2 = size if size.x > 0.0 and size.y > 0.0 else get_viewport_rect().size
 	_origin = Vector2.ZERO
 	if _in_folder:
 		var form: Rect2 = G.hud.ficha.FORM
@@ -127,10 +152,17 @@ func _fit() -> void:
 
 ## on a phone, up goes the sheet while its keyboard is out, so that the name you are writing shows above it
 func _process(delta: float) -> void:
-	if not active or _center == null or not on_phone():
+	if not active or _center == null or not _mobile:
 		return
 	var want := 0.0
-	var kb: float = float(DisplayServer.virtual_keyboard_get_height())
+	var kb := float(DisplayServer.virtual_keyboard_get_height()) if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) else 0.0
+	if _keyboard_wait > 0.0:
+		if kb > 0.0 or signed or not _name.text.is_empty():
+			_keyboard_wait = 0.0
+		else:
+			_keyboard_wait -= delta
+			if _keyboard_wait <= 0.0:
+				_show_keys()
 	if kb > 0.0 and _name.has_focus():
 		var win: float = maxf(1.0, float(DisplayServer.window_get_size().y))
 		var top: float = size.y - kb * size.y / win              # (where the keyboard begins, in the game's own measure)
@@ -200,9 +232,12 @@ func _build() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	var lab := _text(Loc.t("pad_name"), 26)
+	_name_row = row
 	lab.custom_minimum_size = Vector2(230, 0)
 	row.add_child(lab)
 	_name = LineEdit.new()
+	if _mobile:
+		_name.virtual_keyboard_show_on_focus = false
 	_name.max_length = MAX_LEN
 	_name.placeholder_text = Loc.t("pad_name_hint")
 	_name.custom_minimum_size = Vector2(420, 52)
@@ -310,12 +345,17 @@ func _build() -> void:
 	_space_btn = _key(Loc.t("pad_space"), _type.bind(" "), 4)
 	_space_btn.custom_minimum_size.y = 58
 	last.add_child(_space_btn)
+	if _mobile:
+		_abc = _key("ABC", _show_keys, 2)
+		_abc.custom_minimum_size.y = 58
+		last.add_child(_abc)
 	_sign_btn = _key(Loc.t("pad_sign"), sign_up, 0)
 	_sign_btn.custom_minimum_size = Vector2(280, 58)
 	_sign_btn.add_theme_font_size_override("font_size", 28)
 	last.add_child(_sign_btn)
 	under.add_child(last)
-	_wire_focus()
+	if not _mobile:
+		_wire_focus()
 	_hint = _text("", 17, INK if _in_folder else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	under.add_child(_hint)
 	var over := CenterContainer.new()               # (the stamp over the sheet, in the middle of the screen)
@@ -328,6 +368,78 @@ func _build() -> void:
 	_stamp_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.add_child(_stamp_hold)
 	_stamp_hold.add_child(_stamp)
+	if _mobile:
+		_build_phone_keys()
+
+## Keep the existing key layout, with full-size touch targets even on a narrow phone.
+func _build_phone_keys() -> void:
+	var shade := ColorRect.new()
+	_phone_keys = shade
+	shade.color = Color(0.07, 0.09, 0.14, 0.68)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.hide()
+	add_child(shade)
+	var middle := CenterContainer.new()
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(middle)
+	var panel := PanelContainer.new()
+	var paper := _box(Color("fff8e4"), TILE_BLUE, 4, 12)
+	paper.set_content_margin_all(18)
+	panel.add_theme_stylebox_override("panel", paper)
+	middle.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 10)
+	panel.add_child(stack)
+	var top := HBoxContainer.new()
+	stack.add_child(top)
+	_preview = _text("", 32, TILE_BLUE, HORIZONTAL_ALIGNMENT_CENTER)
+	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview.clip_text = true
+	top.add_child(_preview)
+	var dismiss := _key("×", _hide_keys)
+	dismiss.custom_minimum_size = Vector2(76, 62)
+	top.add_child(dismiss)
+	_keys.reparent(stack, false)
+	for row in _keys.get_children():
+		for key: Button in row.get_children():
+			key.custom_minimum_size = Vector2(154 if key.text == "⌫" else 74, 66)
+			key.add_theme_font_size_override("font_size", 28)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 16)
+	stack.add_child(actions)
+	_space_btn.reparent(actions, false)
+	_space_btn.custom_minimum_size = Vector2(350, 70)
+	var sign := _key(Loc.t("pad_sign"), sign_up)
+	sign.custom_minimum_size = Vector2(276, 70)
+	sign.add_theme_stylebox_override("normal", _box(TILE_BLUE, TILE_BLUE, 2, 8))
+	sign.add_theme_color_override("font_color", Color.WHITE)
+	actions.add_child(sign)
+	_keys.show()
+	_space_btn.show()
+
+func _show_keys() -> void:
+	if not _mobile or not active or signed:
+		return
+	_keyboard_wait = 0.0
+	_name.unedit()
+	_name.release_focus()
+	_hide_native()
+	_phone_keys.show()
+	_update_preview()
+
+func _hide_native() -> void:
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		DisplayServer.virtual_keyboard_hide()
+
+func _hide_keys() -> void:
+	_phone_keys.hide()
+
+func _update_preview() -> void:
+	if _mobile and _phone_keys.visible:
+		_preview.text = _name.text if not _name.text.is_empty() else Loc.t("pad_name_hint")
+		_preview.add_theme_color_override("font_color", TILE_BLUE)
+		_preview.add_theme_font_size_override("font_size", 32)
 
 ## Where the cross of a pad goes from each key (the user, 9 Dec 2026: «Si estás sobre el botón Firmar, Espacio o Borrar y
 ## le das a la derecha o izquierda, en vez de ir ahí la selección va hacia arriba ... Tampoco vuelve al lado izquierdo
@@ -495,13 +607,16 @@ func _key(t: String, on: Callable, wide := 1) -> Button:
 	b.pressed.connect(on)
 	return b
 
-## a pad, a keyboard or a finger: the letter keys are there only for a pad, and never on a phone (its own keyboard)
+## On mobiles the fallback has its own panel, independent of controller detection.
 func refresh() -> void:
 	if _keys == null or not is_inside_tree():
 		return
-	var keys: bool = Controls.pad and not signed and not on_phone()
-	_keys.visible = keys
-	_space_btn.visible = keys
+	var keys: bool = Controls.pad and not signed and not _mobile
+	if _mobile:
+		_abc.visible = not signed
+	else:
+		_keys.visible = keys
+		_space_btn.visible = keys
 	if _hint != null:
 		_hint.visible = keys
 		_hint.text = Controls.pad_text(Loc.t("pad_keys_hint") + (Loc.t("pad_keys_steam") if under_steam() else ""))
@@ -527,6 +642,7 @@ func _on_typed(t: String) -> void:
 		_name.text = out
 		_name.caret_column = mini(at, out.length())
 	_warn.modulate.a = 0.0
+	_update_preview()
 
 func _type(ch: String) -> void:
 	if signed or _name.text.length() >= MAX_LEN:
@@ -541,6 +657,7 @@ func rub_out() -> void:
 		return
 	_name.text = _name.text.substr(0, _name.text.length() - 1)
 	_name.caret_column = _name.text.length()
+	_update_preview()
 	Sfx.beep(330.0, 0.03, 1, -20.0)
 
 ## for the tests: what a keyboard would have typed
@@ -573,9 +690,18 @@ func sign_up() -> void:
 	var nm: String = _name.text.strip_edges().replace("  ", " ")
 	if nm.length() < 2:
 		_warn.modulate.a = 1.0
+		if _mobile:
+			_show_keys()
+			_preview.text = Loc.t("pad_empty")
+			_preview.add_theme_color_override("font_color", RED_INK)
+			_preview.add_theme_font_size_override("font_size", 18)
 		Sfx.beep(196.0, 0.15, 2, -14.0)
 		return
 	signed = true
+	if _mobile:
+		_hide_keys()
+		_keyboard_wait = 0.0
+		_hide_native()
 	_name.editable = false
 	_name.release_focus()
 	G.stats["nombre"] = nm
@@ -604,6 +730,9 @@ func sign_up() -> void:
 func close() -> void:
 	if not active:
 		return
+	if _mobile:
+		_keyboard_wait = 0.0
+		_hide_native()
 	active = false
 	visible = false
 	_in_folder = false

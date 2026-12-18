@@ -164,6 +164,7 @@ Versiones:
 | 0.5.2 | 16/12/2026 | [Hotfix de errores](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.2). Vuelven Aceptar y Volver a los menús táctiles, se añade una cruceta y se ajustan los fondos panorámicos. Incluye los cambios de carga y simulación y las nuevas interfaces desde la 0.5.0. |
 | 0.5.3 | 17/12/2026 | [Los trapos sucios de la Eufrasia](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.3). Nueva misión y encargo, muebles para decorar la casa, tiendas de moda y juegos en el centro de día. Cambios en la interfaz, la carga y los controles táctiles. |
 | 0.5.4 | 17/12/2026 | [Aquí se viene a descansar](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.4). Piscina de verano y visita a la climatizada, la historia de la Josefa, petanca, cartas y secretos de Wenceslao. Renovados el boxeo, los perchos y el visor del dron. En Android se protege el progreso al pausar y cambiar de aplicación. |
+| 0.5.5 | 18/12/2026 | [Teclado del padrón](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.5). En Android vuelve a abrirse al tocar «Nombre» y conserva lo que llevabas escrito. El botón «ABC» permite escribir y firmar con el teclado del juego. |
 
 ## Varias sesiones en la misma carpeta
 

@@ -3379,6 +3379,63 @@ func _valla_checks() -> void:
 		b.queue_free()
 	await _frames(2)
 
+func _padron_mobile_checks() -> void:
+	# Deliver real touch events, without turning on mouse emulation. No native IME on the test PC.
+	var P = g.padron
+	var tap := func(control: Control):
+		var point := control.get_global_rect().get_center()
+		for down in [true, false]:
+			var e := InputEventScreenTouch.new()
+			e.position = point
+			e.pressed = down
+			g.get_viewport().push_input(e, true)
+			await get_tree().process_frame
+	var was_touch := Touch.on
+	var old_pad := Controls.pad
+	Touch._show(true)
+	P.open(Callable(), true)
+	g.hud.hide_creator(true)
+	await _frames(5)
+	_check(P._name.is_editing() and P._abc.is_visible_in_tree(), "mobile name is editable with a visible ABC alternative")
+	P._keyboard_wait = 0.0
+	await _shot("padron_movil")
+	await tap.call(P._name)
+	_check(P._keyboard_wait > 0.0 and P._name.has_focus(), "a tap retries even with focus")
+	P.type_text("Ana")
+	P._keyboard_wait = 0.0
+	P._name.unedit()
+	await tap.call(P._name)
+	_check(P._name.is_editing() and P._name.caret_column == 3 and P._name.text == "Ana", "dismissed keyboard reopens keeping a partial name and caret")
+	P.type_text("")
+	await tap.call(P._name)
+	await _frames(38)
+	_check(P._phone_keys.visible and P._first_key.is_visible_in_tree(), "without a phone IME the touch keyboard opens")
+	var keys := {}
+	var fits := true
+	for b in P._phone_keys.find_children("*", "Button", true, false):
+		keys[b.text] = b
+		fits = fits and P.get_viewport_rect().encloses(b.get_global_rect())
+	_check(fits, "every touch key fits")
+	await tap.call(keys["×"])
+	_check(not P._phone_keys.visible, "can return to the name field")
+	await tap.call(P._abc)
+	await _frames(3)
+	await tap.call(keys[Loc.t("pad_sign")])
+	_check(P._phone_keys.visible and not P.signed, "empty signature keeps the mobile keys available")
+	for ch in ["A", "N", "Ñ", "⌫", "A", Loc.t("pad_space"), "M", "A", "R", "Í", "A"]:
+		await tap.call(keys[ch])
+	_check(P._name.text == "Ana María" and P._preview.text == P._name.text, "touch letters, erase, space and accents")
+	await _shot("padron_respaldo")
+	await tap.call(keys[Loc.t("pad_sign")])
+	_check(P.signed and P.player_name() == "Ana María" and not P._phone_keys.visible, "tap to sign without the system keyboard")
+	await _frames(78)
+	_check(not P.active, "sheet closes after the mobile signature")
+	g.stats.erase("nombre")
+	P.plaque()
+	Touch._show(was_touch)
+	Controls.pad = old_pad
+	g._refresh_creator()
+
 func _padron_checks(pictures := false) -> void:
 	var P = g.padron
 	var was_stats: Dictionary = g.stats.duplicate(true)
@@ -3386,6 +3443,8 @@ func _padron_checks(pictures := false) -> void:
 	var was_pad: bool = Controls.pad
 	g.look_sel = load("res://scripts/creator.gd").defaults()
 	g._start_creator()
+	if pictures:
+		await _padron_mobile_checks()
 	await _frames(10)
 	g._creator_input("accept")
 	g._creator_input("accept")

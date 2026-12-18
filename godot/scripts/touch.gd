@@ -499,6 +499,8 @@ func _on_button(p: Vector2) -> bool:
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenDrag or (e is InputEventScreenTouch and e.pressed):
 		var scene = _game()
+		if scene != null and scene.get("padron") != null and scene.padron.active:
+			return
 		if scene != null and (scene.get("phase") in ["muebles","sobremesa"] or _activity_owns_touch(scene)) and _active_menu(scene) == null:
 			return
 	if e is InputEventJoypadButton and e.pressed and e.device >= 0:
