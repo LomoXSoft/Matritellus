@@ -235,6 +235,12 @@ static func _take(path: String, pending: Dictionary) -> Resource:
 			return got
 	return load(path) if ResourceLoader.exists(path) else null
 
+## The game can be closed after prefetch and before setup attaches the room.
+static func finish_requests() -> void:
+	for path in _asked.keys():
+		ResourceLoader.load_threaded_get(path)
+	_asked.clear()
+
 static func prefetch() -> void:
 	if OS.get_cmdline_user_args().has("--recress-entero"):
 		return

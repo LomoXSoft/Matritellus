@@ -1,6 +1,6 @@
 extends RefCounted
 ## The places kept made (Optimización, Z1 of guion/plan_zonas.md; the user, 14 Dec 2026: «Sí, con el Paseo», after the
-## measure of sitios_medida.gd). With --sitios-cache a place built by hand is built once and kept in user://sitios/:
+## measure of sitios_medida.gd). On desktop exports or with --sitios-cache a place is built once and kept in user://sitios/:
 ## - its node and its solids' body, with every node under them as they were set, its meshes as the graphics card has
 ##   them, its solids' shapes;
 ## - its materials by the key the place gives them, made again on reading by the place's own _material() (so they are
@@ -20,6 +20,8 @@ const SHIPPING := "user://sitios_envio"
 const SHIPPED := "res://envio/sitios"
 const VERSION := 3
 const MAX_BYTES := 32 * 1024 * 1024
+const MAX_HEADER := 65536
+const BUILD_FLAGS := ["--colores-sueltos", "--cajas-viejas", "--todo", "--sin-medias"]
 ## Step -> world field and script basename. Keep this explicit: the file never picks a script.
 const PLACES := {
 	"_build_plaza": "plaza",
@@ -39,6 +41,23 @@ const PLACES := {
 	"_build_tinfsolar": "tinf_solar", "_build_vinx2": "vin_x2", "_build_real_valla": "real_valla",
 	"_build_real_palo": "real_palo",
 }
+## Desktop-only shells. Keep PLACES as the exact Android shipping manifest.
+## Rebuild interiors and adjoining structures after the validated shell is attached.
+const PC_PLACES := {
+	"_build_masahorro": "masahorro",
+	"_build_mercamona": "mercamona",
+	"_build_hostal": "hostal",
+}
+## These exteriors also recreate their live children at every boot.
+const PC_EXTERIORS := {
+	"_build_maxiprecio": "maxiprecio",
+	"_build_pisacastana": "pisacastana",
+	"_build_optica": "optica",
+	"_build_tetoqa": "tetoqa",
+	"_build_camponuevo": "camponuevo",
+	"_build_cementerio": "cementerio",
+}
+const PC_SHOPS := ["maxiprecio", "pisacastana", "optica", "tetoqa"]
 const FLAGS := {
 	"ies": ["res://assets/ies/bandera_region.png", "res://assets/ies/bandera_espana.png", "res://assets/ies/bandera_europa.png"],
 	"rotonda": ["res://assets/rotonda/bandera.png"],
@@ -68,6 +87,35 @@ static var _audit: bool = OS.get_cmdline_user_args().has("--sitios-huella")
 static var _baking: bool = OS.get_cmdline_user_args().has("--preparar") and OS.get_cmdline_user_args().has("--cache-envio")
 static var _ship_key := "?"
 static var _dir := DIR
+static var _stream := OS.get_cmdline_user_args().has("--sectores-visuales") and not OS.get_cmdline_user_args().has("--sin-sitios-visuales") and not OS.get_cmdline_user_args().has("--todo") and not OS.get_cmdline_user_args().has("--preparar") and not _audit
+
+static func _field(step: String) -> String:
+	if PC_EXTERIORS.has(step):
+		return PC_EXTERIORS[step]
+	return PC_PLACES[step] if PC_PLACES.has(step) else PLACES[step]
+
+static func _has_parcel(m: String) -> bool:
+	if _field(m) not in PC_SHOPS:
+		return true
+	# Match the world's parcel guard even on a hit. These four builders ignore hd.
+	var script = load(_script_path(m))
+	for hd in MapData.houses:
+		if String(hd["id"]) == script.HOUSE:
+			return true
+	return false
+
+static func _pc_shell(w: Node3D, step: String) -> void:
+	var place = load(_script_path(step)).new()
+	if step == "_build_cementerio" and is_same(MapData.decks, MapData._deck_list):
+		# Preserve the indexed snapshot while appending the cemetery floors.
+		MapData.decks = MapData.decks.duplicate(false)
+	place.build_exterior(w)
+	if step == "_build_hostal" and not place.fits:
+		place.free()
+		return
+	if step == "_build_hostal":
+		place.kerbs = load("res://scripts/tapia_solar.gd").prepare_kerbs()
+	w.set(_field(step), place)
 
 static func wrap(w: Node3D, l: Array, enabled: bool, audit: bool) -> Array:
 	if MapData.town != "":
@@ -77,11 +125,13 @@ static func wrap(w: Node3D, l: Array, enabled: bool, audit: bool) -> Array:
 		if Envio.trying:
 			_dir = "user://envio_prueba_sitios"
 		DirAccess.make_dir_recursive_absolute(SHIPPING if _baking else _dir)
+	var pc := OS.get_name() in ["Windows", "Linux"] and not _baking and not Envio.trying and not OS.get_cmdline_user_args().has("--sin-sitios-extra")
 	var out := []
 	for st in l:
 		var f: Callable = st[1]
 		var m := String(f.get_method())
-		if not PLACES.has(m):
+		var extra := pc and (PC_PLACES.has(m) or PC_EXTERIORS.has(m))
+		if not PLACES.has(m) and not extra:
 			out.append(st)
 			continue
 		out.append([st[0], func():
@@ -89,8 +139,16 @@ static func wrap(w: Node3D, l: Array, enabled: bool, audit: bool) -> Array:
 				return await f.call()
 			var path := "%s/%s.bin" % [_dir, m]
 			var result = null
-			if not enabled:
+			if not enabled or (extra and not _has_parcel(m)):
 				result = await f.call()
+			elif extra:
+				if (m == "_build_masahorro" and MapData.masahorro.is_empty()) or (m == "_build_mercamona" and MapData.mercamona.is_empty()):
+					return await f.call()
+				if not _read(w, m, path):
+					await _build_keep(w, m, path, _pc_shell.bind(w, m))
+				var live = w.get(_field(m))
+				if live != null:
+					live.finish_exterior()
 			elif _baking:
 				if ship_key() == "":
 					_say(m, "missing shipping key, building without saving")
@@ -108,7 +166,7 @@ static func wrap(w: Node3D, l: Array, enabled: bool, audit: bool) -> Array:
 
 ## Only on request: a digest also covering state that a mesh fingerprint cannot see.
 static func _audit_place(w: Node, m: String) -> void:
-	var place = w.get(PLACES[m])
+	var place = w.get(_field(m))
 	if place == null:
 		print("sitios-huella: %s absent" % m)
 		return
@@ -118,6 +176,25 @@ static func _audit_place(w: Node, m: String) -> void:
 		if not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) or nm in SKIP_VARS:
 			continue
 		var v = place.get(nm)
+		if PC_EXTERIORS.has(m):
+			if nm == "_lights":
+				v = v.map(func(l): return [l.transform, l.visible, l.light_color, l.light_energy])
+			elif nm in ["dentro", "camino"] and v != null:
+				v = [v.door_out, v.out_spawn, v.in_door, v.in_spawn, v.open]
+			elif nm == "dummies":
+				v = v.map(func(d): return _index_path(place, d))
+			elif nm == "_glow_mat" and v != null:
+				v = v.shader.code
+			elif nm == "_white_mm" and v != null:
+				v = v.instance_count
+		if m == "_build_masahorro" and nm == "vinas":
+			v = v.map(func(s): return MapData.segs.find(s))
+		elif m == "_build_hostal" and nm == "kerbs":
+			continue # implementation detail, its full output is in the decks
+		elif m in ["_build_masahorro", "_build_mercamona"] and nm == "tienda":
+			v = [v.door_out, v.out_spawn, v.in_door, v.in_spawn, v.keeper_spot, v.slot, v.open]
+		elif m == "_build_hostal" and nm == "solar":
+			v = v.map(func(t): return [t.run, t.fits, t.segments, t.pilasters])
 		if m == "_build_ies" and nm == "_flags":
 			v = v.map(func(flag): return _index_path(place, flag))
 		elif m == "_build_plaza" and nm == "_toys":
@@ -127,6 +204,10 @@ static func _audit_place(w: Node, m: String) -> void:
 	if place.body != null:
 		tops.append(place.body)
 	var lists := [Asientos.list, MapData.decks, MapData.outlines, MapData._wall_grid, MapData.sin_paso]
+	if PC_EXTERIORS.has(m):
+		var parent := w.get_parent()
+		if parent != null and parent.get("flowers") is Array:
+			lists.append(parent.flowers.map(func(f): return [f.get("id"), f.get("p"), f.get("hidden")]))
 	if m == "_build_plaza":
 		lists.append([w.extra_terrazas, _clock_indices(place, w)])
 	for nm in LISTS:
@@ -178,15 +259,15 @@ static func key() -> String:
 		return _key_s
 	_key_context = context
 	var args := OS.get_cmdline_user_args()
-	var parts: Array = [str(VERSION), Lotes.cache_key(), str(Parts.draw), str(Parts.detail), MapData.town]
-	for a in ["--colores-sueltos", "--cajas-viejas", "--todo"]:
+	var parts: Array = [str(VERSION), Lotes.places_key(), str(Parts.draw), str(Parts.detail), MapData.town]
+	for a in BUILD_FLAGS:
 		parts.append(a if args.has(a) else "")
 	if OS.has_feature("editor"):
 		for fn in DirAccess.get_files_at("res://scripts"):
 			if fn.ends_with(".gd"):
 				parts.append("%s:%d" % [fn, FileAccess.get_modified_time("res://scripts/" + fn)])
 	else:
-		for s in KEY_SCRIPTS + PLACES.values():
+		for s in KEY_SCRIPTS + PLACES.values() + (PC_PLACES.values() + PC_EXTERIORS.values() + ["tapia_solar"] if OS.get_name() in ["Windows", "Linux"] else []):
 			var p := "res://scripts/%s.gd" % s
 			parts.append(FileAccess.get_md5(p) + FileAccess.get_md5(p + "c"))
 	_key_s = "|".join(parts).md5_text()
@@ -206,7 +287,7 @@ static func ship_key() -> String:
 	if base == "":
 		return ""
 	var parts := [str(VERSION), base, RenderingServer.get_current_rendering_method()]
-	for a in ["--colores-sueltos", "--cajas-viejas", "--todo", "--sin-medias"]:
+	for a in BUILD_FLAGS:
 		parts.append(a if args.has(a) else "")
 	_ship_key = "|".join(parts).md5_text()
 	return _ship_key
@@ -233,7 +314,7 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 	var t0 := Time.get_ticks_usec()
 	var r = await f.call()
 	var dt := Time.get_ticks_usec() - t0
-	var place = w.get(String(PLACES[m]))
+	var place = w.get(_field(m))
 	if place == null:
 		_say(m, "built in %d ms: no place came of it" % (dt / 1000))
 		return r
@@ -248,6 +329,8 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 	var snap1 := _snapshot(w)
 	for k in snap1:
 		if not snap0.has(k) or snap0[k] != snap1[k]:
+			if (PC_PLACES.has(m) or PC_EXTERIORS.has(m)) and k in ["world._tex_cache", "world._noise"]:
+				continue # derived again by the place's own _material()
 			if m == "_build_plaza" and k in ["world._hands", "world.extra_terrazas", "world._tex_cache", "world._noise"]:
 				continue
 			if k == "world.tree_info" and m == "_build_paseo" and snap0[k][0] == snap1[k][0]:
@@ -302,6 +385,8 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 		var nm: String = p["name"]
 		if nm in SKIP_VARS:
 			continue
+		if m == "_build_masahorro" and nm == "vinas":
+			continue # map segment references are rebound in finish_exterior
 		var v = place.get(nm)
 		if m == "_build_ies" and nm == "_flags":
 			v = v.map(func(flag): return _index_path(place, flag))
@@ -328,7 +413,7 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 	var tails := {}
 	for nm in LISTS:
 		tails[nm] = (w.get(nm) as Array).slice(int(n0[nm]))
-	var data := {"script": (place.get_script() as Script).resource_path, "var": String(PLACES[m]), "recs": recs, "res": ctx["res"],
+	var data := {"script": (place.get_script() as Script).resource_path, "var": _field(m), "recs": recs, "res": ctx["res"],
 		"place_top": added.find(place), "body_top": added.find(body) if body != null else -1, "vars": vars, "refs": refs,
 		"outlines": MapData.outlines.slice(outlines0), "walks": MapData.sin_paso.slice(walks0), "before": before,
 		"decks": MapData.decks.slice(0, n_decks) if before else MapData.decks.slice(decks0),
@@ -344,29 +429,41 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 		_say(m, "data outside the pilot's size budget")
 		return r
 	var z := raw.compress(FileAccess.COMPRESSION_ZSTD)
-	var out := FileAccess.open(path + ".tmp", FileAccess.WRITE)
-	if out == null:
-		_say(m, "built in %d ms, not kept: %s cannot be written" % [dt / 1000, path])
-		return r
-	out.store_var({"v": VERSION, "key": ship_key() if _baking else key(), "step": m, "build_us": dt, "rs": raw.size(), "hash": hash(z), "fp": _fingerprint(added)})
-	out.store_32(z.size())
-	out.store_buffer(z)
-	out.flush()
-	var whole := not z.is_empty() and out.get_error() == OK
-	out.close()
-	var tmp := ProjectSettings.globalize_path(path + ".tmp")
-	if not whole or DirAccess.rename_absolute(tmp, ProjectSettings.globalize_path(path)) != OK:
-		DirAccess.remove_absolute(tmp)
-		_say(m, "could not publish the temporary file")
+	var head := {"v": VERSION, "key": ship_key() if _baking else key(), "step": m, "build_us": dt, "rs": raw.size(), "hash": hash(z), "fp": _fingerprint(added)}
+	if not _publish(path, head, z):
+		_say(m, "built in %d ms, not kept: %s could not be published" % [dt / 1000, path])
 		return r
 	if _baking:
 		print("sitios-envio: %s written" % m)
+	if _stream:
+		_capture(w, m, place, data, ctx["res_ids"])
 	var far := 0
 	for rc in recs:
 		if (rc["s"] as Dictionary).has("metadata/far0"):
 			far += 1
 	_say(m, "built in %d ms and kept (%.1f MB, %d nodes, %d of them with a far range, by value %s, filled first %s, written in %d ms)" % [dt / 1000, z.size() / 1048576.0, recs.size(), far, str(ctx["by_value"]), str(lazy), (Time.get_ticks_usec() - t1) / 1000])
 	return r
+
+## Keep the last complete file until a replacement fits the reader's limits
+## and is fully on disk. A failed write must never invalidate a usable site.
+static func _publish(path: String, head: Dictionary, z: PackedByteArray) -> bool:
+	var header := var_to_bytes(head)
+	var expected := 8 + header.size() + z.size()
+	if header.is_empty() or header.size() > MAX_HEADER or z.is_empty() or expected > MAX_BYTES:
+		return false
+	var tmp := ProjectSettings.globalize_path(path + ".%d.tmp" % OS.get_process_id())
+	var out := FileAccess.open(tmp, FileAccess.WRITE)
+	if out == null:
+		return false
+	# FileAccess.store_var writes the same size-prefixed representation.
+	var whole := out.store_32(header.size()) and out.store_buffer(header) and out.store_32(z.size()) and out.store_buffer(z)
+	out.flush()
+	whole = whole and out.get_error() == OK and out.get_length() == expected
+	out.close()
+	if whole and DirAccess.rename_absolute(tmp, ProjectSettings.globalize_path(path)) == OK:
+		return true
+	DirAccess.remove_absolute(tmp)
+	return false
 
 static func _say(m: String, what: String) -> void:
 	state[m] = what
@@ -519,6 +616,8 @@ static func _rec(node: Node, parent: int, recs: Array, ctx: Dictionary) -> void:
 		_rec(c, i, recs, ctx)
 
 static func _ref(v: Object, ctx: Dictionary, what: String) -> Array:
+	if v is SystemFont and ctx["place"].get_script().resource_path == "res://scripts/hostal.gd" and v.font_weight in [800, 900]:
+		return ["hostal_font", v.font_weight]
 	if ctx.has("shared") and ctx["shared"].has(v):
 		return ctx["shared"][v]
 	if v is Material:
@@ -636,7 +735,7 @@ static func _miss(ctx: Dictionary, what: String) -> void:
 # ---------------- reading it ----------------
 
 static func _script_path(m: String) -> String:
-	return "res://scripts/%s.gd" % PLACES[m]
+	return "res://scripts/%s.gd" % _field(m)
 
 ## the place out of its file, into the world as it would have been built; false (and nothing touched) if it cannot be
 static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
@@ -648,12 +747,16 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 	if f == null:
 		state[m] = "built: the kept one cannot be opened"
 		return false
-	if f.get_length() < 32 or f.get_length() > MAX_BYTES or f.get_32() > 65536:
+	var length := f.get_length()
+	var header_size := f.get_32() if length >= 32 else 0
+	if length > MAX_BYTES or header_size < 1 or header_size > MAX_HEADER or header_size + 8 >= length:
 		_say(m, "bad file length: built again")
 		return false
-	f.seek(0)
-	var head = f.get_var(false)
-	if not (head is Dictionary) or head.get("v") != VERSION or head.get("step") != m or head.get("key") != (ship_key() if shipped else key()):
+	var head = bytes_to_var(f.get_buffer(header_size))
+	if not (head is Dictionary and head.get("v") is int and head.get("step") is String and head.get("key") is String):
+		_say(m, "bad header: built again")
+		return false
+	if head["v"] != VERSION or head["step"] != m or head["key"] != (ship_key() if shipped else key()):
 		f.close()
 		_say(m, "different step, version or key: built again")
 		return false
@@ -663,12 +766,12 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 		return false
 	var z := f.get_buffer(zs)
 	f.close()
-	if z.size() != zs or hash(z) != head.get("hash") or not (head.get("fp") is Dictionary and head.get("build_us") is int):
+	if z.size() != zs or not (head.get("hash") is int and head.get("fp") is Dictionary and head.get("build_us") is int) or hash(z) != head["hash"]:
 		_say(m, "damaged file: built again")
 		return false
 	var raw := z.decompress(int(head["rs"]), FileAccess.COMPRESSION_ZSTD)
 	var data = bytes_to_var(raw) if raw.size() == int(head["rs"]) else null
-	if not (data is Dictionary) or data.get("script") != _script_path(m) or data.get("var") != PLACES[m] or not _valid_data(data):
+	if not (data is Dictionary) or data.get("script") != _script_path(m) or data.get("var") != _field(m) or not _valid_data(data):
 		_say(m, "the kept one could not be read: built again")
 		return false
 	var t_file := Time.get_ticks_usec() - t0
@@ -772,7 +875,7 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 			var packed = data["res"][index]["a"]
 			if packed is Array and packed.size() == 1 and packed[0] is Dictionary:
 				MapData.offer_floor(mi, packed[0])
-	w.set(PLACES[m], place)
+	w.set(_field(m), place)
 	if m == "_build_plaza":
 		w._hands = [hands]
 		w.extra_terrazas.append(data["terrace"])
@@ -792,6 +895,9 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 				MapData._grid_add(MapData._wall_grid, a.min(b), a.max(b), [a, b])
 	if data["before"]:
 		MapData.decks = data["decks"] + MapData.decks
+	elif m == "_build_cementerio" and is_same(MapData.decks, MapData._deck_list):
+		# Publish only after validating the complete place, in the same order as a build.
+		MapData.decks = MapData.decks + data["decks"]
 	else:
 		MapData.decks.append_array(data["decks"])
 	for k in data.get("lazy", []):
@@ -801,9 +907,27 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 			MapData.nearest_road(Vector2.ZERO)
 	for i in to_clear:
 		w.fell_tree(i)
+	if _stream:
+		var ids := {}
+		for i in ctx["res"].size():
+			var mesh = ctx["res"][i]
+			if mesh is ArrayMesh:
+				ids[mesh.get_instance_id()] = i
+		_capture(w, m, place, data, ids)
 	_say(m, "read in %d ms (file %d, nodes and meshes %d) against built %d ms; the same as kept: yes" % [(Time.get_ticks_usec() - t0) / 1000,
 		t_file / 1000, t_make / 1000, int(head["build_us"]) / 1000])
 	return true
+
+## Only after validation and publication. Reuse the serialized arrays instead
+## of reading meshes back from the graphics card or adding a second disk cache.
+static func _capture(w: Node3D, step: String, place: Node3D, data: Dictionary, ids: Dictionary) -> void:
+	if step == "_build_plaza" or PC_EXTERIORS.has(step) or not place.is_inside_tree():
+		return
+	var manager = w.get("sitios_visuales")
+	if manager == null:
+		manager = preload("res://scripts/sitios_visuales.gd").new()
+		w.set("sitios_visuales", manager)
+	manager.capture(step, place, data, ids)
 
 static func _discard(place: Node, tops: Array) -> void:
 	if not tops.has(place):
@@ -814,6 +938,82 @@ static func _discard(place: Node, tops: Array) -> void:
 const NODE_KINDS := ["Node3D", "StaticBody3D", "CollisionShape3D", "MeshInstance3D", "Label3D", "Sprite3D", "OccluderInstance3D"]
 const RES_KINDS := ["ArrayMesh", "BoxMesh", "SphereMesh", "CylinderMesh", "QuadMesh", "StandardMaterial3D",
 	"BoxShape3D", "CylinderShape3D", "ConvexPolygonShape3D", "ConcavePolygonShape3D", "SphereShape3D", "ArrayOccluder3D"]
+
+# The payload is local and writable. Reject stale or incomplete per-place inputs
+# before constructing any node or touching the world lists.
+static func _empty_array(fields: Dictionary, key: String) -> bool:
+	return fields.get(key) is Array and fields[key].is_empty()
+
+static func _valid_exterior(name: String, fields: Dictionary) -> bool:
+	if not (fields.get("level") is float and is_finite(fields["level"])):
+		return false
+	if name in PC_SHOPS:
+		if fields.get("dentro") != null or fields.get("maniqui") != null or fields.get("semaforo") != null:
+			return false
+		if fields.get("_shut") != null or fields.get("_open") != null or not _empty_array(fields, "_lights"):
+			return false
+		var normals: Array = {"maxiprecio": ["_na", "_nm", "_ng"], "pisacastana": ["_na", "_nw"],
+			"optica": ["_nf"], "tetoqa": ["_ns", "_nc", "_ne"]}[name]
+		for key in normals:
+			if not fields.get(key) is Vector2 or not (fields[key] as Vector2).is_finite():
+				return false
+		if name == "tetoqa":
+			if not _empty_array(fields, "dummies") or not fields.get("_slots") is Array:
+				return false
+			for slot in fields["_slots"]:
+				if not slot is Array or slot.size() != 4 or not slot.all(func(x): return x is float and is_finite(x)):
+					return false
+		return true
+	if name == "camponuevo":
+		if fields.get("dentro") != null or fields.get("camino") != null or not fields.get("plano") is bool or fields["plano"]:
+			return false
+		if not fields.get("_pc_collect") is bool or fields["_pc_collect"] or not _empty_array(fields, "_lights") or not fields.get("door") is Vector2:
+			return false
+		var spots = fields.get("_pc_spots")
+		if not spots is Array or spots.size() != 4 or not fields.get("towers") is int or fields["towers"] != 4:
+			return false
+		for i in spots.size():
+			var spot = spots[i]
+			if not spot is Array or spot.size() != 2 or not spot[0] is int or spot[0] != i:
+				return false
+			if not spot[1] is Transform3D or not (spot[1] as Transform3D).is_finite():
+				return false
+		return true
+	if name != "cementerio" or not _empty_array(fields, "saffron") or not _empty_array(fields, "_white"):
+		return false
+	if fields.get("_glow_mi") != null or fields.get("_glow_mat") != null or fields.get("_white_mm") != null:
+		return false
+	for key in ["_candle_at", "_vases", "trees_put"]:
+		if not fields.get(key) is Array or fields[key].is_empty():
+			return false
+	for point in fields["_candle_at"]:
+		if not point is Vector3 or not point.is_finite():
+			return false
+	for tree in fields["trees_put"]:
+		if not tree is Array or tree.size() != 5 or not tree[2] is int or tree[2] not in [0, 1, 2]:
+			return false
+		for i in [0, 1, 3, 4]:
+			if not tree[i] is float or not is_finite(tree[i]):
+				return false
+	var mm = fields.get("_mm")
+	if not mm is Dictionary or mm.size() != 12:
+		return false
+	for kind in ["base", "top", "stone", "book", "cross_v", "cross_h", "vase", "flower", "candle", "wax", "rip", "dep"]:
+		if not mm.get(kind) is Array or mm[kind].size() != 4:
+			return false
+		for quarter in mm[kind]:
+			if not quarter is Array:
+				return false
+			for piece in quarter:
+				if not piece is Array or piece.size() != 2 or not piece[0] is Transform3D or not piece[1] is Color:
+					return false
+	for v in fields["_vases"]:
+		if not v is Array or v.size() != 4 or not v[0] is Vector2 or not v[1] is float:
+			return false
+		if not v[2] is int or v[2] != 3 or not v[3] is int or v[3] < 0 or v[3] >= mm["flower"][3].size():
+			return false
+	return true
+
 
 ## Validate indices and dependencies before ClassDB sees any type from a writable file.
 static func _valid_data(data: Dictionary) -> bool:
@@ -830,6 +1030,21 @@ static func _valid_data(data: Dictionary) -> bool:
 		return false
 	for nm in LISTS:
 		if not (data["tails"].get(nm) is Array):
+			return false
+	if data.get("var") in PC_EXTERIORS.values():
+		if not data["refs"].is_empty() or not _valid_exterior(data["var"], data["vars"]):
+			return false
+	if data.get("var") == "cementerio":
+		var deck_count = data["vars"].get("decks")
+		if data["before"] or not (deck_count is int) or deck_count <= 0 or deck_count != data["decks"].size():
+			return false
+	if data.get("var") == "hostal":
+		if not (data["vars"].get("kerbs") is PackedFloat64Array) or data["vars"].get("fits") != true:
+			return false
+	if data.get("var") in ["masahorro", "mercamona"]:
+		if data["vars"].get("tienda") != null or not (data["vars"].get("door") is Vector2):
+			return false
+		if data["vars"].has("vinas") or not (data["vars"].get("parked", []) is Array) or not data["vars"].get("parked", []).is_empty():
 			return false
 	if data.get("var") == "ies":
 		var flags = data["vars"].get("_flags")
@@ -897,6 +1112,8 @@ static func _valid_ref(ref, available: int) -> bool:
 	if not (ref is Array) or ref.size() < 2:
 		return false
 	match ref[0]:
+		"hostal_font":
+			return ref.size() == 2 and ref[1] is int and ref[1] in [800, 900]
 		"toy":
 			return ref[1] in PLAY_PIECES
 		"part":
@@ -935,6 +1152,11 @@ static func _make_res(rr: Dictionary, ctx: Dictionary) -> Resource:
 
 static func _obj(ref: Array, ctx: Dictionary):
 	match String(ref[0]):
+		"hostal_font":
+			if ctx["place"].get_script().resource_path != "res://scripts/hostal.gd":
+				ctx["ok"] = false
+				return null
+			return ctx["place"].sign_font(ref[1])
 		"toy", "part", "paint", "rings":
 			if not ctx.has("toys"):
 				ctx["ok"] = false

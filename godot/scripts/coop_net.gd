@@ -885,6 +885,8 @@ func register_cars() -> void:
 			var cid := "c_%d" % i
 			car_by_id[cid] = c
 			id_by_car[c] = cid
+	if is_instance_valid(G.get("toti_movil")):
+		register_car_id("toti_movil", G.toti_movil)
 	if G.get("cuartel_coche") != null and G.cuartel_coche.get("car") != null:
 		var cc = G.cuartel_coche.car
 		if is_instance_valid(cc) and not id_by_car.has(cc):

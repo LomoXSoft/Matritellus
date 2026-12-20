@@ -109,7 +109,7 @@ func _schedule() -> void:
 			var n = people[i]
 			if n.state in ["down","fly","busy"]:
 				continue
-			var home: bool = VOICES[i]=="kid" and G.ninos!=null and not G.ninos.street_time()
+			var home: bool = n.is_minor() and G.ninos!=null and not G.ninos.street_time()
 			if n.away!=home and not G.sees(n.p):
 				n.away = home
 				n.visible = not home

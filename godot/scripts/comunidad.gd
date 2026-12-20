@@ -181,8 +181,40 @@ func loaded() -> void:
 		for id in G.folk.ids():
 			met[String(id)] = true
 		G.stats["com"] = {"met": met, "seen": {}, "places": {}}
+	# Older saves already record ordinary conversations by id, but these
+	# encounters took place outside G.named. Only infer meetings with evidence.
+	var records: Dictionary = G.stats.get("noria_partidas", {})
+	var chapter := int(G.stats.get("noria_hermanos", 0))
+	if chapter > 0:
+		meet("facundo", true)
+		meet("raimundo", true)
+	if chapter > 1:
+		meet("lola_tute", true)
+	for game in records:
+		if records[game] is Array and not records[game].is_empty() and int(records[game][0]) > 0:
+			meet_table(game, true)
+	if int(G.stats.get("petanca", 0)) >= 3:
+		meet("asuncion", true)
+	if int(G.stats.get("petanca", 0)) > 0 or int(G.stats.get("arturito_chat", 0)) > 0 or not G.stats.get("petanca_juegos", {}).is_empty():
+		meet("arturito", true)
+	var bullring := String(G.stats.get("mazo", ""))
+	if bullring in ["ensayo", "padre", "final", "maquina", "salida", "entrega", "done"]:
+		meet("nico", true)
+		meet("modesto", true)
+		meet("reme", true)
+	elif bullring in ["obra", "entradas"]:
+		meet("reme", true)
 	G.stats["agenda"] = true                     # (a game saved after the opening: Tía Paca gave it you then)
 	rebase()
+
+# The same seats count in a new game and in the records of an old save.
+func meet_table(game: String, quiet := false) -> void:
+	if game not in ["tute", "brisca", "parejas", "cinquillo", "pocha"]:
+		return
+	meet("lola_tute" if game == "tute" else "asuncion", quiet)
+	if game != "brisca":
+		meet("facundo", quiet)
+		meet("raimundo", quiet)
 
 ## the money and the broken things as they are now are not earned or broken now
 func rebase() -> void:
@@ -211,6 +243,8 @@ func meet(id: String, quiet := false) -> void:
 
 ## a woman: by her voice (the game keeps no other mark of it); Rodolfo and anybody not in the town, no
 func female(id: String) -> bool:
+	if id in ["asuncion", "lola_tute", "reme"]:
+		return true
 	var n = G.named.get(id)
 	return n != null and is_instance_valid(n) and String(n.voice).ends_with("_f")
 
@@ -309,6 +343,9 @@ func add(key: String, by := 1) -> void:
 ## b "" = somebody who is not in the town (or you), shown on a's card as soon as you have met them. From the
 ## relationship tree's family links (guion/relaciones.json): add a row when a link is added there.
 const KIN := [
+	["felipe","asuncion",["Casado con %s","Married to %s","Casado com %s","%sの夫","Sposato con %s"],["Casada con %s","Married to %s","Casada com %s","%sの妻","Sposata con %s"]],
+	["facundo","raimundo",["Hermano de %s","Brother of %s","Irmão de %s","%sの兄弟","Fratello di %s"],["Hermano de %s","Brother of %s","Irmão de %s","%sの兄弟","Fratello di %s"]],
+	["modesto","nico",["Padre de %s","Father of %s","Pai de %s","%sの父","Padre di %s"],["Hijo de %s","Son of %s","Filho de %s","%sの息子","Figlio di %s"]],
 	["ruz_padre","",["Beltrán Ricardo González de la Ruz Martin-Delgado","Beltrán Ricardo González de la Ruz Martin-Delgado"]],
 	["ruz_madre","",["María Purificación De la Llave De la Llave","María Purificación De la Llave De la Llave"]],
 	["ruz_hijo","",["Borja Francisco González de la Ruz de la Llave","Borja Francisco González de la Ruz de la Llave"]],
@@ -511,6 +548,49 @@ func nearby(pos: Vector2, points: Dictionary, skip := "") -> String:
 
 func neighbour_area(id: String, known: bool, points: Dictionary) -> String:
 	if known:
+		if GachaS.Centre.TABLE_LOOKS.has(id) or id == "arturito":
+			return place_name(["centro_dia","Centro de día","Day centre","Centro de dia","デイセンター","Centro diurno"])
+		if GachaS.Fair.NEIGHBOURS.values().has(id):
+			return Loc.t("inaug_sitio_toros")
+		if id == "marciano" and G.marciano != null:
+			var venue := "rize" if G.marciano.dance.is_empty() else "cuevas"
+			for row in PLACES:
+				if row[0] == venue:
+					return place_name(row)
+		if id == "ecoletas" and G.eco != null:
+			var venue: String = G.eco.venue
+			if venue == "casa":
+				return place_name(["casa","Descansando","Resting","A descansar","休憩中","A riposo"])
+			if venue == "paseo" and G.eco.local_walk:
+				venue = "plaza"
+			if venue == "banco":
+				venue = "paseo"
+			if venue == "mercao":
+				venue = "ferial"
+			for row in PLACES:
+				if row[0] == venue:
+					return place_name(row)
+		if id == "xandro" and G.xandro != null:
+			match G.xandro.venue:
+				"taller":
+					return "Talleres Xandro"
+				"casa":
+					return place_name(["casa","Descansando","Resting","A descansar","休憩中","A riposo"])
+				"gasolinera":
+					return place_name(["gasolinera","Gasolinera","Petrol station","Posto de combustível","ガソリンスタンド","Distributore"])
+			for row in PLACES:
+				if row[0] == G.xandro.venue:
+					return place_name(row)
+		if id == "koke" and G.koke != null:
+			if G.koke.venue == "kueva":
+				return "Sala Cavernas KAE · La Kueva"
+			for row in PLACES:
+				if row[0] == G.koke.venue:
+					return place_name(row)
+		if id == "emir_kaya":
+			return "Tele Dürum"
+		if id.begins_with("moda_"):
+			return Loc.t(id)
 		var n = G.named.get(id)
 		if is_instance_valid(n):
 			return nearby(n.home,points)

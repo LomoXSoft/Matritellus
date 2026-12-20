@@ -1,6 +1,6 @@
 extends RefCounted
 
-const MISSIONS := ["careta","trapos","mazo","hermanos_noria","petanca"]
+const MISSIONS := ["careta","trapos","mazo","hermanos_noria","petanca","sintrom"]
 
 func run(t,g) -> void:
 	var m = g.multiusos
@@ -35,9 +35,9 @@ func run(t,g) -> void:
 	g.stats.petanca = 6
 	g.stats.noria_hermanos = 5
 	pool = m.available_secrets()
-	t._check(pool.size()==37 and "marcadas" in pool and "patio" in pool and "furgoneta" not in pool and "papeles" not in pool and "extras" not in pool,"37 playable today including the deck and the patio")
+	t._check(pool.size()==37 and "marcadas" in pool and "patio" in pool and "furgoneta" not in pool and "papeles" not in pool and "extras" not in pool,"37 before Cavernas including the deck and the patio")
 	g.stats.multiusos.oidos = pool.duplicate()
-	for pair in [["mis_muebles","furgoneta"],["archivo_maruja","papeles"],["coartadas","extras"]]:
+	for pair in [["sintrom","furgoneta"],["archivo_maruja","papeles"],["coartadas","extras"]]:
 		g.stats[pair[0]] = "active"
 		var locked: bool = pair[1] not in m.available_secrets()
 		g.stats[pair[0]] = "done"
@@ -65,15 +65,15 @@ func run(t,g) -> void:
 	g.stats.chismes[0].n = 2
 	c.restore_local_news()
 	c.restore_local_news()
-	t._check(g.stats.chismes.size()==1 and g.stats.chismes[0].n==2 and g.stats.chismes_pool.size()==4 and "careta" not in g.stats.chismes_pool,"Restore past reactions without queuing old headlines or resetting attempts")
-	t._check(c.whispers().size()==5,"Five whispers on a late save")
+	t._check(g.stats.chismes.size()==1 and g.stats.chismes[0].n==2 and g.stats.chismes_pool.size()==MISSIONS.size()-1 and "careta" not in g.stats.chismes_pool,"Restore past reactions without queuing old headlines or resetting attempts")
+	t._check(c.whispers().size()==MISSIONS.size(),"All whispers on a late save")
 	g.stats = {}
 	c.restore_local_news()
 	t._check(c.whispers().is_empty(),"No whispers on a fresh save")
 	for id in MISSIONS:
 		c.mission_over(id)
 		c.mission_over(id)
-	t._check(g.stats.chismes.size()==5 and c.next_news(null)=="careta","Queue each new story once in order")
+	t._check(g.stats.chismes.size()==MISSIONS.size() and c.next_news(null)=="careta","Queue each new story once in order")
 	var keys := ["multiusos_niega"]
 	for id in m.SECRETS:
 		keys.append("multiusos_secreto_"+id)

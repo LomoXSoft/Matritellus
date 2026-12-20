@@ -112,8 +112,9 @@ func game_place(id: String):
 				return null
 			return G.recress.sala.door_out
 		"taxi":
-			if G.get("koke") != null and G.koke.spot != Vector2.ZERO:
-				return G.koke.spot
+			return G.koke.zone.p if G.get("koke") != null else null
+		"carreras":
+			return G.xandro.zone.p if G.get("xandro") != null else null
 		"apuestas":
 			if G.get("apuestas") != null:
 				return G.apuestas.spot()

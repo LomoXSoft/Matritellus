@@ -549,6 +549,7 @@ func _present(dt: float) -> void:
 	var pl = game.player
 	var dir := direction()
 	pl.p = _a
+	foe.p = _b
 	pl.h = atan2(dir.x, dir.y)
 	foe.h = atan2(-dir.x, -dir.y)
 	pl.guard = blocking

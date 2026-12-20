@@ -26,7 +26,7 @@ const STEP_NEWS := {"deliver": "aceite", "wake": "velatorio", "josefa_back": "mo
 ## chisme_<id>, the user's, 25 Nov 2026)
 const NEWS := ["aceite", "velatorio", "movil", "firmas", "puente", "menu", "pintadas", "recress", "sabotaje", "ajedrez",
 	"perros_atropello", "perros_caricias", "arreglo_toros", "arreglo_estacion", "arreglo_cavernas", "juani",
-	"careta", "trapos", "mazo", "hermanos_noria", "petanca"]
+	"careta", "trapos", "mazo", "hermanos_noria", "petanca", "sintrom", "archivo"]
 
 var G
 
@@ -52,6 +52,8 @@ func restore_local_news() -> void:
 		"careta": G.stats.get("careta_done",false),
 		"trapos": G.stats.get("trapos","")=="done",
 		"mazo": G.stats.get("mazo","")=="done",
+		"sintrom": G.stats.get("sintrom","")=="done",
+		"archivo": G.stats.get("archivo_maruja","")=="done",
 		"hermanos_noria": int(G.stats.get("noria_hermanos",0))>=5,
 		"petanca": int(G.stats.get("petanca",0))>=6
 	}

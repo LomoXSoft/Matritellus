@@ -14,6 +14,10 @@ const Parts = preload("res://scripts/parts.gd")
 const RecressS = preload("res://scripts/recress.gd")
 const SabotajeS = preload("res://scripts/sabotaje.gd")
 
+const Centre = preload("res://scripts/centro_dia_sala.gd")
+const Fair = preload("res://scripts/feria_mazo.gd")
+const Courier = preload("res://scripts/emir.gd")
+
 const PRICE := 1                        # euros a ball
 const REACH := 1.5                      # how close you stand to use one
 const GROUP := "gacha_machine"
@@ -30,7 +34,11 @@ const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "ma
 	"alcaldesa", "nino_negro", "diurno", "nocturno", "feliciano",
 	"tomasa", "edmundo", "javi", "marciano", "maxi", "manuela", "koke", "fatima", "dalia", "pili", "ezequiel", "frank", "foski", "pochi",
 	"angelus", "xandro", "ecoletas", "cuartos", "rodolfo", "solteron", "divorciado", "vasile", "rufiano", "lucia", "estanquera", "edut", "kiko", "felipe", "juani",
-	"sinai_padre", "mariajo", "sinai_hijo", "miriam", "abraham", "victoria_heredia", "julito"]
+	"sinai_padre", "mariajo", "sinai_hijo", "miriam", "abraham", "victoria_heredia", "julito",
+	"izan_pre", "ruben_macros", "julio_jogan", "toni_pato", "felisa_tesorera",
+	"ruz_padre", "ruz_madre", "ruz_hijo", "ruz_hija", "arturito", "multiusos",
+	"moda_aldonza", "moda_amv", "moda_disfraces", "moda_koketa", "moda_real_grados", "moda_romeral", "moda_tetoqa",
+	"asuncion", "facundo", "raimundo", "lola_tute", "reme", "modesto", "nico", "emir_kaya", "saturnino", "maximiliano", "jonathan", "moha"]
 const DOG := "res://assets/veterinario/cocker.glb"       # Rodolfo's figure: the clinic's cocker (Pretil's model), standing on all fours
 const DOG_K := 0.34
 const THUMB := Vector2i(96, 120)        # the photo of each one on the Agenda's page
@@ -346,6 +354,13 @@ func _input(e: InputEvent) -> void:
 func look_of(id: String) -> Dictionary:
 	if G != null and G.named.has(id) and is_instance_valid(G.named[id]) and G.named[id].look_data is Dictionary and not G.named[id].look_data.is_empty():
 		return G.named[id].look_data
+	if Centre.TABLE_LOOKS.has(id):
+		return Centre.TABLE_LOOKS[id]
+	if id == "emir_kaya":
+		return Courier.LOOK
+	var actor = Fair.NEIGHBOURS.find_key(id)
+	if actor != null:
+		return Fair.LOOKS[actor]
 	if RecressS.LOOKS.has(id):
 		return RecressS.LOOKS[id]
 	if id == "repartidor":
@@ -368,11 +383,22 @@ static func short_name(id: String) -> String:
 	return String(Loc.t("n_" + id)).split(" (")[0]
 
 ## the figure: the person as the game draws them, on a round black stand with a gilt edge
+static func dress_portrait(who, id: String) -> void:
+	if id == "maximiliano":
+		preload("res://scripts/maximiliano.gd").dress(who)
+	elif id == "saturnino":
+		preload("res://scripts/vecinos_patos.gd").dress(who)
+	elif id == "emir_kaya":
+		Courier.dress_courier(who)
+	elif id in ["modesto","nico"]:
+		Fair.dress(who, Fair.NEIGHBOURS.find_key(id))
+
 func figure(id: String) -> Node3D:
 	if id == "rodolfo":
 		return _dog_figure()
 	var who = Chara.new()
 	who.setup(look_of(id).duplicate())
+	dress_portrait(who,id)
 	if id == "luis" and G != null:
 		G.dress_luis(who)                            # (his apron and the grey at his temples)
 	var body: Node3D = who.vis

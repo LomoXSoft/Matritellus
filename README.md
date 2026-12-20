@@ -71,6 +71,8 @@ During the test, update from Play, not with the GitHub APK.
 | Android | `python tools/make_apk.py X.Y.Z` | `dist/Matritellus.apk`, firmado y con su versión |
 | Linux / Steam Machine | `python tools/make_linux.py` | `dist/Matritellus-Linux.tar.gz` |
 
+Para incluir las casas y los 41 emplazamientos comunes de Madridejos en el paquete de escritorio, añade `--casas-pc` al comando de Windows o Linux. La descarga aumenta y el equipo del jugador se ahorra construir esa geometría durante la preparación o al abrir una actualización sin preparar. El juego sigue generando los datos locales que falten. En Windows, `--keep --casas-pc` comprueba que el paquete ya incluya ambos conjuntos. Si procede de una exportación anterior, vuelve a generarlo sin `--keep`.
+
 - **Versión de Android:** `make_apk.py X.Y.Z` (desde la 0.0.4) escribe la versión en `godot/project.godot` (`application/config/version`) y en el preset de Android: el nombre que ve el móvil (`0.0.4`) y el número que le dice qué versión es más nueva (X·10000 + Y·100 + Z: la 0.0.4 es el 4). Sin número, usa el que ya hay en `project.godot`. El número solo puede subir: si baja, el móvil no deja instalar encima.
 - **Firma de Android:** la clave está **fuera del repo**, en `C:/Users/luis_/Fable/tools/android`. Su contraseña nunca se escribe en ningún archivo del proyecto.
 - **Linux:** el paquete lleva `instalar.sh`, `desinstalar.sh` y un `LEEME.txt`. Para jugar en la Steam Machine: descomprimir, ejecutar `instalar.sh` y en Steam: Añadir un juego que no es de Steam. `instalar.sh` (y el instalador de Windows) abren el juego una vez con `-- --preparar` para dejar escritas las cachés del pueblo y los sombreadores: el primer arranque ya no tarda más que los demás. Al publicar, probar `Matritellus.exe -- --preparar` con el juego exportado (debe cerrarse solo con código 0).
@@ -165,6 +167,7 @@ Versiones:
 | 0.5.3 | 17/12/2026 | [Los trapos sucios de la Eufrasia](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.3). Nueva misión y encargo, muebles para decorar la casa, tiendas de moda y juegos en el centro de día. Cambios en la interfaz, la carga y los controles táctiles. |
 | 0.5.4 | 17/12/2026 | [Aquí se viene a descansar](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.4). Piscina de verano y visita a la climatizada, la historia de la Josefa, petanca, cartas y secretos de Wenceslao. Renovados el boxeo, los perchos y el visor del dron. En Android se protege el progreso al pausar y cambiar de aplicación. |
 | 0.5.5 | 18/12/2026 | [Teclado del padrón](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.5). En Android vuelve a abrirse al tocar «Nombre» y conserva lo que llevabas escrito. El botón «ABC» permite escribir y firmar con el teclado del juego. |
+| 0.5.6 | 20/12/2026 | [¿Y tú de quién eres?](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.6). La ruta del Sintrom, los repartos de Correa y el concurso de Radio Patio. Nuevos vehículos, locales y rutinas de los vecinos. Carga más rápida en PC y mejoras en la recuperación de la caché en Android. |
 
 ## Varias sesiones en la misma carpeta
 

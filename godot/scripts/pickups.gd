@@ -51,6 +51,8 @@ const COLORS := {
 	"kebab": Color(1.0, 0.62, 0.18),
 	"azafran": Color(0.72, 0.34, 0.98),
 	"tabaco": Color(0.98, 0.78, 0.24),
+	"cajetilla": Color(0.98, 0.78, 0.24),
+	"pitillo": Color(0.98, 0.78, 0.24),
 	"pollo": Color(1.0, 0.66, 0.22),
 	"galletas_perro": Color(1.0, 0.72, 0.24),
 	"bacaladitos": Color(0.45, 0.82, 1.0),
@@ -352,7 +354,11 @@ func _build_mesh(kind: String) -> Node3D:
 			fl.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
 			fl.scale = Vector3.ONE * 1.4
 			holder.add_child(fl)
-		"tabaco":
+		"pitillo":
+			# One loose cigarette at the grocer's for Wenceslao.
+			holder.add_child(Parts.part("cyl", 0xf4f2ec, Vector3(0, 0.07, 0), Vector3(0.042, 0.40, 0.042)))
+			holder.add_child(Parts.part("cyl", 0xd99b4a, Vector3(0, -0.20, 0), Vector3(0.043, 0.14, 0.043)))
+		"tabaco", "cajetilla":
 			# Classic red-and-white hard cigarette pack with gold trim and one cigarette peeking out
 			holder.add_child(Parts.part("box", 0xf4f2ec, Vector3(0.0, -0.08, 0.0), Vector3(0.28, 0.26, 0.13)))
 			holder.add_child(Parts.part("box", 0xc82420, Vector3(0.0, 0.13, 0.0), Vector3(0.286, 0.16, 0.136)))

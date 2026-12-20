@@ -73,6 +73,11 @@ func begin() -> void:
 	for e in all:
 		e.begin()
 
+# Refresh the stalls and church without advancing side jobs or dialogue.
+func sync_hours() -> void:
+	for e in all:
+		e.sync_hours()
+
 func tick(dt: float) -> void:
 	for e in all:
 		e.tick(dt)

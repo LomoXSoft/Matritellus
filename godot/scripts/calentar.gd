@@ -49,6 +49,8 @@ static func key() -> String:
 		String(ProjectSettings.get_setting("application/config/version", ""))]
 
 static func needed() -> bool:
+	if Settings.skip_tour():
+		return false
 	if OS.get_cmdline_user_args().has("--calentar"):
 		return true
 	if Settings.testing or DisplayServer.get_name() == "headless":
@@ -66,15 +68,19 @@ func run(game, progress: Callable) -> void:
 	var along: Vector2 = G._start.get("u", Vector2(0, 1))
 	var first_draw := Engine.get_frames_drawn()
 	_mark()
+	Settings.boot_stage("models")
 	await _museum(start, along)
 	_mark("museum")
+	Settings.boot_stage("hud")
 	await _hud()
 	_progress.call(0.20)
 	_mark("hud")
 	# Keep every camera position, including high and low views and both light
 	# conditions. Only trim repeated redraws of the same view behind the board.
+	Settings.boot_stage("day")
 	await _fly(start, 1 if _quick else 3)
 	_mark("day")
+	Settings.boot_stage("lamps")
 	G.set_time(22.5)                              # the night: lanterns, lit windows, headlights
 	_night = true
 	for c in _made:
@@ -83,8 +89,10 @@ func run(game, progress: Callable) -> void:
 	await _look_from(start - along * 4.0, start + along * 14.0, 4)
 	_progress.call(0.60)
 	_mark("lamps")
+	Settings.boot_stage("night")
 	await _fly(start, 1 if _quick else 4)
 	_mark("night")
+	Settings.boot_stage("cleanup")
 	_night = false
 	G.set_time(hour)
 	if G.lights != null:

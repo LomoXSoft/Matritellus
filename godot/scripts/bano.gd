@@ -37,17 +37,28 @@ var _last_shower := -1
 var _splash: Node3D
 var _burst := 0.0
 var splash_height := 0.86
+var indoor: bool
+var gym
+
+func _init(covered := false) -> void:
+	indoor = covered
 
 func begin(game,site) -> void:
 	G = game
 	pool = site
 	G.pool_visit = self
 	games.attach(self)
+	if indoor:
+		gym = preload("res://scripts/gimnasio.gd").new(game,site)
 
 func finish() -> void:
 	if G==null:
 		return
-	G.verano.finish()
+	if not indoor:
+		G.verano.finish()
+	if gym!=null:
+		gym.finish()
+		gym = null
 	games.finish()
 	_restore()
 	for fx in [_drops,_splash]:
@@ -116,14 +127,21 @@ func _action() -> String:
 		if not _ladder(q).is_empty():
 			return "exit"
 		return "dive" if basin==0 else "float"
-	var story: String = G.verano.spot(q)
-	if story!="":
-		return story
-	var game := games.at(q)
-	if game!="":
-		return game
-	if pool.kiosk.near(q):
-		return "order" if pool.kiosk.serving() else "shut"
+	if gym!=null:
+		var exercise: String = gym.nearby(q)
+		if exercise!="":
+			return exercise
+	if not indoor:
+		var story: String = G.verano.spot(q)
+		if story!="":
+			return story
+		var game := games.at(q)
+		if game!="":
+			return game
+		if pool.kiosk.near(q):
+			return "order" if pool.kiosk.serving() else "shut"
+	elif _sprinkler(q)>=0:
+		return "shower" if suit>=0 else "need"
 	for c in cabins:
 		if q.distance_squared_to(c)<3.61:
 			return "change" if suit<0 else "dress"
@@ -131,7 +149,9 @@ func _action() -> String:
 		return "shower" if suit>=0 else "need"
 	var ladder := _ladder(q)
 	if not ladder.is_empty():
-		return "enter" if suit>=0 else "need"
+		if suit<0:
+			return "need"
+		return "ramp" if ladder.get("ramp",false) else "enter"
 	if G.near_npc!=null:
 		return ""
 	var edge := _edge(q)
@@ -146,9 +166,17 @@ func _action() -> String:
 	return "spread" if _grass(q) else ""
 
 func prompt() -> String:
+	if gym!=null and gym.active():
+		return "" if Touch.on else Loc.t("gym_do_"+gym.mode)
 	if games.mode!="":
 		return games.prompt()
 	var key := _action()
+	if key in ["bike","curl","press"]:
+		return Loc.t("gym_p_"+key)
+	if key=="ramp":
+		return Loc.t("cubierta_rampa")
+	if indoor and key=="small":
+		return Loc.t("cubierta_ensenanza")
 	if key in ["volley","games"]:
 		return Loc.t("vg_p_"+key)
 	if key=="surface":
@@ -156,12 +184,17 @@ func prompt() -> String:
 	return Loc.t("bath_"+key) if key!="" else ""
 
 func interact() -> bool:
+	if gym!=null and gym.active():
+		gym.action()
+		return true
 	if games.mode!="":
 		games.action()
 		return true
 	var key := _action()
 	var q := _at()
 	match key:
+		"bike","curl","press":
+			gym.offer(key)
 		"measure":
 			G.verano.observe()
 		"attempt","launch":
@@ -179,20 +212,24 @@ func interact() -> bool:
 			G._blink()
 			G.hud.toast(Loc.t("bath_ready"),2.5)
 		"need":
-			G.hud.toast(Loc.t("bath_lockers"),3.5)
+			G.hud.toast(Loc.t("cubierta_cambio" if indoor else "bath_lockers"),3.5)
 		"shower":
 			_shower(_sprinkler(q))
-		"enter":
+		"enter","ramp":
 			_climb(_ladder(q),false)
 		"exit":
 			_climb(_ladder(q),true)
 		"edge":
-			_menu("deck",["bomb","drop"] if towel==null else ["bomb"])
+			if indoor:
+				G.hud.toast(Loc.t("cubierta_borde"),3.0)
+			else:
+				_menu("deck",["bomb","drop"] if towel==null else ["bomb"])
 		"small","float":
-			G.hud.toast(Loc.t("bath_steps"),3.0)
+			G.hud.toast(Loc.t("cubierta_pie" if indoor else "bath_steps"),3.0)
 		"dive":
 			_under = BREATH
-			G.verano.dive(self)
+			if not indoor:
+				G.verano.dive(self)
 			Sfx.noise(0.25,-24.0)
 		"surface":
 			_under = 0
@@ -207,7 +244,12 @@ func interact() -> bool:
 	return true
 
 func input(e: InputEvent) -> bool:
-	if G.verano.pending and (e.is_action_pressed("handbrake") or e.is_action_pressed("punch")):
+	if gym!=null and gym.active():
+		if e.is_action_pressed("handbrake"):
+			gym.stop(true)
+			return true
+		return e.is_action_pressed("punch")
+	if not indoor and G.verano.pending and (e.is_action_pressed("handbrake") or e.is_action_pressed("punch")):
 		G.verano.cancel()
 		return true
 	if games.mode!="":
@@ -220,6 +262,11 @@ func input(e: InputEvent) -> bool:
 	if not e.is_action_pressed("handbrake"):
 		return false
 	if basin>=0 or resting or _crossing>0:
+		return true
+	if indoor and _edge(_at())>=0:
+		var ladder := _ladder(_at())
+		if suit>=0 and not ladder.is_empty():
+			_climb(ladder,false)
 		return true
 	if _edge(_at())==0 and suit>=0:
 		if _ladder(_at()).is_empty():
@@ -266,7 +313,7 @@ func _change(index: int) -> void:
 	suit = index
 	_wear()
 	G._blink()
-	G.hud.toast(Loc.t("bath_hint"),4.5)
+	G.hud.toast(Loc.t("cubierta_pista" if indoor else "bath_hint"),4.5)
 
 # The fourth meal can rebuild the player, including a meal from the bag.
 func refit() -> void:
@@ -283,11 +330,14 @@ func _wear() -> void:
 	outfit.merge({"top":0,"shirt":colors[0],"bottom":0,"hat":"","glasses":0,"shoe_type":G.player.BAREFOOT,"shoes":colors[1]},true)
 	var c = G.player
 	c.set_look(outfit)
+	var first: int = c.inner.get_child_count()
 	c._band(colors[1],0.351,0.225,0.014)
 	c._band(0xfff7e4,0.48,0.036,0.014)
 	c._band(0xfff7e4,0.757,0.056,0.012)
 	for side in [-1,1]:
 		c._strip(0xfff7e4,side*PI/2,0.258,0.45,0.03,0.019,0.01)
+	if c.physique!="":
+		c.Silhouette.fit_since(c,first)
 	c.FigureLight.dress(c.inner)
 	c.anim(false,0,0)
 	_worn = c.look
@@ -358,11 +408,11 @@ func _shower(i: int) -> void:
 	Sfx.noise(0.68,-29.0)
 
 func _climb(ladder: Dictionary,leaving: bool) -> void:
-	var side: int = ladder.side
+	var normal: Vector2 = ladder.normal if ladder.has("normal") else Vector2(ladder.side,0)
 	var edge: Vector2 = ladder.point
 	if not leaving:
 		basin = ladder.basin
-	_begin_crossing(edge+Vector2(side*(1.34 if leaving else -1.02),0),leaving,false)
+	_begin_crossing(edge+normal*(1.34 if leaving else -1.02),leaving,false)
 
 func _bomb() -> void:
 	var q := _at()
@@ -414,10 +464,13 @@ func _splash_at(q: Vector2) -> void:
 	Sfx.noise(0.37,-14.0)
 
 func travel(mv: Vector2,speed: float,dt: float) -> bool:
+	if gym!=null and gym.active():
+		gym.tick(dt)
+		return true
 	if games.mode!="":
 		games.travel(mv,dt)
 		return true
-	if G.verano.pending:
+	if not indoor and G.verano.pending:
 		if mv.length_squared()<=0.01:
 			G.player.h = pool.in_h
 			return true
@@ -440,17 +493,26 @@ func travel(mv: Vector2,speed: float,dt: float) -> bool:
 					G.verano.splash()
 				else:
 					Sfx.noise(0.16,-25.0)
-				G.hud.toast(Loc.t("bath_swim" if basin==0 else "bath_steps"),3.8)
+				var hint := "bath_swim" if basin==0 else "bath_steps"
+				if indoor:
+					hint = "cubierta_calles" if basin==0 else "cubierta_pie"
+				G.hud.toast(Loc.t(hint),3.8)
 		return true
 	swim_move(mv,clampf(speed*0.49,1.5,3.8),dt)
-	G.verano.underwater(self)
+	if not indoor:
+		G.verano.underwater(self)
 	return true
 
 func swim_move(mv: Vector2,speed: float,dt: float) -> void:
+	var start: Vector2 = G.player.p
 	var rect: Rect2 = pool.basins[basin]
 	var q: Vector2 = pool._to_frame(G.player.p+mv*dt*speed)
+	if indoor and basin==0:
+		q = pool.lane_step(_at(),q)
 	var margin := 0.72 if basin==0 else 0.66
 	_place(q.clamp(rect.position+Vector2.ONE*margin,rect.end-Vector2.ONE*margin))
+	if mv.length_squared()>0.01:
+		G.fisico.distance(start.distance_to(G.player.p),G.fisico.SWIM)
 	_pace = move_toward(_pace,clampf(mv.length(),0,1),dt*3.2)
 	_stroke += dt*(1.9+_pace*4.8)
 	_under = maxf(0,_under-dt)
@@ -476,6 +538,9 @@ func pose(dt: float) -> void:
 	_time += dt
 	_effects(dt)
 	refit()
+	if gym!=null and gym.active():
+		gym.pose()
+		return
 	if games.mode!="":
 		games.pose(dt)
 		if games.mode=="volley":
@@ -529,7 +594,8 @@ func swimmer_pose(c,surface: float,lift: float,pace: float,stroke: float,depth: 
 	for s in [-1,1]:
 		var hand = c._hl if s<0 else c._hr
 		var wave := stroke+PI if s<0 else stroke
-		var tip := Vector3(s*(0.56+0.15*sin(stroke)*pace),0.145+0.079*pace*sin(wave),0.12+0.57*pace*cos(wave))
+		var reach_x: float = 0.56 if c.physique=="" else c._hx+0.08
+		var tip := Vector3(s*(reach_x+0.15*sin(stroke)*pace),0.145+0.079*pace*sin(wave),0.12+0.57*pace*cos(wave))
 		tip.y -= DIVE_DEPTH*depth
 		var in_water: Vector3 = local*(tip-c.inner.position)
 		hand.position = Vector3(s*0.4,0.65,0.14).lerp(in_water,surface)
@@ -537,6 +603,9 @@ func swimmer_pose(c,surface: float,lift: float,pace: float,stroke: float,depth: 
 		foot.position.z = sin(wave)*0.19*pace
 
 func camera(dt: float,pp: Vector2) -> bool:
+	if gym!=null and gym.active():
+		gym.camera()
+		return true
 	if games.mode!="":
 		games.camera()
 		return true
@@ -544,7 +613,14 @@ func camera(dt: float,pp: Vector2) -> bool:
 		return false
 	var f := Vector2(sin(G.cam_yaw),cos(G.cam_yaw))
 	var behind := pp-f*lerpf(4.85,2.68,_depth)
-	var eye := Vector3(behind.x,pool.level+2.94+_depth*2.9,behind.y)
+	var height := 2.94+_depth*2.9
+	if indoor:
+		# Keep the eye between the wall and the swimmer and below the ducts.
+		var bounds: Rect2 = pool.basins[basin].grow(1.86)
+		var eye_local: Vector2 = pool._to_frame(behind).clamp(bounds.position,bounds.end)
+		behind = pool.spot(eye_local.x,eye_local.y)
+		height = minf(height,3.54)
+	var eye := Vector3(behind.x,pool.level+height,behind.y)
 	var aim := Vector3(pp.x+0.5*f.x,pool.level+0.48,pp.y+0.5*f.y)
 	var w := 1.0-exp(-8.0*dt)
 	G.cam_pos = G.cam_pos.lerp(eye,w)

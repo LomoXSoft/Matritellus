@@ -117,6 +117,10 @@ func _icon(board: Transform2D,id: String,model: Array,p: Vector2,k: float) -> vo
 	var light := Color("ffe6af")
 	draw_set_transform_matrix(board*Transform2D(0,Vector2.ONE*k,0,p))
 	match kind:
+		"pot","bear","ball","doll","cactus":
+			var icon = preload("res://scripts/dibujo_mercao.gd").texture(id)
+			if icon != null:
+				draw_texture_rect(icon,Rect2(-27,-27,54,54),false)
 		"bed":
 			_box(Rect2(-20,-17,40,30),WOOD,4,line,2)
 			_box(Rect2(-17,-13,34,11),PAPER,4,line,1)

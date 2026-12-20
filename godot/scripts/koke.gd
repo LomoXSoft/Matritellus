@@ -2,11 +2,11 @@ extends RefCounted
 ## Koke el Kokas and his taxis (the user, 23 November 2026): "cuarentón pasado de vueltas, le puede la fiesta y las
 ## drogas y tiene una flota de Z15 tuneadas con las que trabaja de taxista". An hour of game time after Josefa's Vizum
 ## he rings: his last partner is in a coma ("por ostiarse con el taxi a 140 en la fachada de un colegio"), and he
-## offers you the job. The fleet stands on the fairground (the user's choice, 23 Nov), and he with it.
+## offers you the job. The fleet stands on the fairground. He stays there for the first job and follows his own timetable afterwards.
 ##
 ## The job, once a day: a run against the clock in the yellow Z15 with the flames and the nitro (car.gd "kokas",
 ## koke_marcas.gd). Its rules are the arcade taxi games' (no game's name, look or sound of theirs: only how it plays):
-##   - the moment you get in the run starts: one clock for the whole shift, START seconds, and an arrow to the first
+##   - the accepted shift starts: one clock for the whole shift, START seconds, and an arrow to the first
 ##     fare. Neighbours stand waving with a ring at their feet whose colour says how far they are going: red near,
 ##     yellow further, green across town;
 ##   - stop by one and they get in and say where. Dropped where they asked, they pay a base by the distance plus a
@@ -67,6 +67,9 @@ var spot := Vector2.ZERO        # where the yellow one stands, and its heading
 var spot_h := 0.0
 var side_sg := 1.0              # which edge of the path the row stands against (Koke on the earth beyond it)
 var _t := 0.0
+var post: Vector2
+var venue := "ferial"
+var dance := {}
 var _chat_i := 0
 var _rung := false              # (asked for, this session: a load asks again if it was never answered)
 # the run
@@ -93,6 +96,7 @@ func setup(game) -> void:
 	n = G._make_npc("koke", LOOK.duplicate(), "adult_m", spot)
 	n.still = true
 	_settle()
+	zone.setup(G, stop_point(), true)
 
 static func _perp(u: Vector2) -> Vector2:
 	return Vector2(-u.y, u.x)
@@ -146,7 +150,10 @@ func _settle() -> void:
 	_put(car, spot)
 	for k in range(fleet.size()):
 		_put(fleet[k], spot - _u * 5.2 * (k + 1))
-	n.p = spot + _perp(_u) * side_sg * 2.6
+	post = spot + _perp(_u) * side_sg * 2.6 + _u * 2.8
+	if venue != "ferial":
+		return
+	n.p = post
 	n.home = n.p
 	n.h = spot_h + PI / 2.0
 	n.sync()
@@ -229,43 +236,127 @@ func radio_flip():
 	return Ambience.stations[Ambience.station - 1]
 
 # ---------------- the arrow over the yellow one ----------------
-## Only the yellow Z15 starts the run, and the others of the fleet look much the same: while the day's run is there for
-## you, the green arrow of whoever has a mission (marcas.gd) turns over it, bigger and seen from further (the user, 5 Dec
-## 2026: "solo se activa con la Z15 amarilla, que se marque con una flecha o algo, ya que te puedes subir a otra y
-## rayarte porque no empieza la misión").
-const ARROW_FAR := 70.0          # seen from this far, fully from ARROW_NEAR
-const ARROW_NEAR := 45.0
-const ARROW_UP := 3.1            # its tip over the car's foot (the TAXI sign on the roof under it)
-var _arrow: MeshInstance3D = null
-var _arrow_on := false           # (worked out once a second, in tick)
-var _arrow_spin := 0.0
+## Fixed by the taxi rank even when the yellow Z15 is on the other side of town.
+var zone := preload("res://scripts/zona_actividad.gd").new()
 
-func _car_arrow(dt: float) -> void:
-	var on: bool = _arrow_on and car != null and is_instance_valid(car) and G.in_car != car and G.dlg == null and not G.cine_lock \
-		and (G.phase == "play" or G.phase == "free")
-	if not on:
-		if _arrow != null and is_instance_valid(_arrow):
-			_arrow.visible = false
+func stop_point() -> Vector2:
+	return spot + _u * 0.25 + _perp(_u) * side_sg * 3.25
+
+func stop_open() -> bool:
+	return (not G.chavisca or G.coop) and called() and (passed() or G.stats.has("koke_brief"))
+
+func use_stop() -> void:
+	if not stop_open() or not available() or not G.trabajos._free():
 		return
-	if _arrow == null or not is_instance_valid(_arrow):
-		if G.get("marcas") == null:
+	if n.away or n.p.distance_to(zone.p) > 8.0:
+		G.phone_call = {"npc":"koke", "lines":"rank_pickup", "plain":true, "after":start_shift}
+		G._answer_call()
+	else:
+		start_shift()
+
+## The hour before his call is his journey back. Only the first three fares
+## need him at the fairground. Later shifts belong to the van.
+func story_pending() -> bool:
+	return not G.chavisca and not passed() and (G.stats.has("vizum") or called())
+
+func _destination() -> String:
+	if story_pending() or G.rondas.wanted(n):
+		return "ferial"
+	var h: float = G.clock
+	if h >= 23.0 or h < 6.0:
+		var hall = G.fiesta
+		if hall != null and hall.on and hall.dentro != null and hall.open():
+			return "kueva" if h >= 3.0 and h < 6.0 else "cuevas"
+		return "paseo" if h >= 1.0 and h < 6.0 else "bar"
+	if h < 10.0:
+		var cafe = G.world.rize
+		return "rize" if cafe != null and cafe.open_at(G.weekday, h) else "desayuno"
+	if h >= 14.0 and h < 17.0:
+		var day := int(G.day_n)
+		if day % 3 == 0 and G.world.toti != null and G.world.toti.open_at(G.weekday, h):
+			return "toti"
+		return "henry" if day % 3 == 1 else "kebab"
+	return "bar" if h >= 21.0 else "ferial"
+
+func _outside(where: String) -> Vector2:
+	match where:
+		"ferial":
+			return post
+		"rize":
+			return G._pavement(G.world.rize.door)
+		"toti":
+			return G._pavement(G.world.toti.door)
+		"henry", "kebab":
+			if G.places.has(where):
+				return G._pavement(G.places[where]["p"])
+		"bar", "desayuno":
+			var terraces: Array = []
+			for t in G.props.terrazas:
+				if not t is Dictionary or not t.has("p"):
+					continue
+				var owner = t.get("owner")
+				if owner == null or not owner.has_method("open_at") or owner.open_at(G.weekday, G.clock):
+					terraces.append(t["p"])
+			if not terraces.is_empty():
+				if where == "desayuno" or G.paseos.horarios._watched(n):
+					return G._pavement(G.paseos.horarios.closest(terraces, post if where == "desayuno" else n.p))
+				return G._pavement(terraces[posmod(int(G.day_n), terraces.size())])
+	return G.rondas.zones["square"].front()
+
+func sync_routine(force := false) -> void:
+	if not is_instance_valid(n) or n.away or n.state not in ["idle", "walk"]:
+		return
+	if G.rondas._talking(n) or G.paseos.corrillo_with(n):
+		return
+	var H = G.paseos.horarios
+	var next := _destination()
+	var end: float = {"cuevas":3.0, "kueva":6.0, "paseo":6.0, "desayuno":10.0, "rize":10.0,
+		"toti":17.0, "henry":17.0, "kebab":17.0, "bar":1.0}.get(next, 21.0)
+	var back: Vector2 = post if next in ["desayuno","rize","toti","henry","kebab"] else Vector2.INF
+	if force:
+		H.clear(n.id)
+	elif back.is_finite() and dance.is_empty() and H.return_due(n, back, end):
+		next = "ferial"
+	if not force and next == venue and (not n.walker or (venue == "paseo" and not H.walking(n))):
+		if H.trips.has(n.id):
+			H.cancel(n)
+		return
+	var hall = G.fiesta
+	var inside := next in ["cuevas", "kueva"]
+	var to: Vector2
+	var facing := spot_h + PI / 2.0
+	if inside:
+		var seat = hall.koke_spot(next == "kueva")
+		if seat == null:
 			return
-		_arrow = G.marcas._new_arrow()          # (a child of marcas.gd's, but not in its list: placed here)
-		_arrow.scale = Vector3.ONE * 1.6
-	var you: Vector2 = G.in_car.p if G.in_car != null else G.player.p
-	var k := clampf((ARROW_FAR - car.p.distance_to(you)) / (ARROW_FAR - ARROW_NEAR), 0.0, 1.0)
-	_arrow.visible = k > 0.01
-	if not _arrow.visible:
+		to = seat
+		var stage: Vector2 = hall.dentro.dj_spot
+		facing = PI if next == "kueva" else atan2(stage.x - to.x, stage.y - to.y)
+	else:
+		to = H.destination(n, next, _outside)
+	var move: int = H.PLACE if force else H.trip(n, next, to, end, next == "ferial", back, [], inside or not dance.is_empty())
+	if move == H.WAIT:
 		return
-	_arrow_spin += dt * 2.2
-	_arrow.global_position = car.global_position + Vector3(0.0, ARROW_UP + sin(_arrow_spin * 1.3) * 0.1, 0.0)
-	_arrow.rotation = Vector3(0.0, _arrow_spin, 0.0)
-	(_arrow.material_override as StandardMaterial3D).albedo_color.a = k
+	var on_foot: bool = move == H.HERE
+	G.paseos.untether(n)
+	G.paseos.settle(n)
+	n.hand_at = null
+	n.inner.rotation.z = 0.0
+	n.h = facing
+	n.still = true
+	n.state = "idle"
+	n.home = to
+	if not on_foot:
+		n.tick_bark(INF)
+		G.paseos._put(n, to)
+	venue = next
+	dance = {"n":n, "h":facing, "ph":1.2, "sway":0.4, "arm":true, "jump":false, "last":0} if inside else {}
+	if venue == "paseo":
+		G.paseos.stroll(n, to, 110.0)
 
-# ---------------- his call ----------------
 func tick(dt: float) -> void:
 	_radio_tick()
-	_car_arrow(dt)
+	zone.update_marker(G, stop_open() and not running(), available())
 	if _said != null and is_instance_valid(_said):
 		_said_t -= dt
 		if _said_t <= 0.0:
@@ -281,13 +372,15 @@ func tick(dt: float) -> void:
 	if not _settled and G.get("props") != null and not G.props.terrazas.is_empty() and not running() and G.in_car != car:
 		_find_spot()
 		_settle()
-	if G.stats.has("vizum") and not called() and not _rung and (G.phase == "free" or (G.phase == "play" and not G.in_mission())) and G.dlg == null:      # (after the bridge the phase stays "play": it used to wait for a night's sleep)
+		zone.place(stop_point())
+	if G.paseos.on and G.phase in ["play", "free"]:
+		sync_routine()
+	if not G.chavisca and G.stats.has("vizum") and not called() and not _rung and (G.phase == "free" or (G.phase == "play" and not G.in_mission())) and G.dlg == null:      # (after the bridge the phase stays "play": it used to wait for a night's sleep)
 		if not G.stats.has("vizum_h"):
 			G.stats["vizum_h"] = now_h() - CALL_AFTER_H         # (a game saved before 23 Nov, the Vizum long had: he rings now)
 		if now_h() >= float(G.stats["vizum_h"]) + CALL_AFTER_H:
 			_rung = true
 			G.llamadas.ring({"npc": "koke", "lines": "koke_call", "plain": true, "free_hands": true, "valid": func(): return not called(), "after": _hired})
-	_arrow_on = not G.chavisca and available() and G.trabajos != null and G.trabajos._free()      # (available: not under way)
 	if not running():
 		_bring_back()
 
@@ -320,14 +413,24 @@ func talk(who) -> bool:
 		return false
 	var lines: Array
 	var briefed := false
-	if not called():
-		lines = [Loc.t("koke_stranger").pick_random()]
-	elif running():
+	if running():
 		lines = [Loc.t("koke_busy").pick_random()]
-	elif available() and not passed() and not G.stats.has("koke_brief"):
+	elif not G.chavisca and available() and not passed() and not G.stats.has("koke_brief"):
 		G.stats["koke_brief"] = true             # (the first time face to face: how it goes; the call only asks you over)
 		lines = Loc.t("koke_brief")
 		briefed = true
+	elif venue != "ferial" or G.chavisca:
+		var shift: bool = not G.chavisca and passed() and available()
+		if shift and _chat_i % 2 == 0:
+			lines = Loc.t("koke_away") if car.p.distance_to(spot) < 12.0 else Loc.t("koke_map")
+		elif not dance.is_empty() and (shift or _chat_i % 2 == 0):
+			lines = Loc.t("koke_party")
+		else:
+			var chats: Array = Loc.t("koke_chat")
+			lines = chats[_chat_i % chats.size()]
+		_chat_i += 1
+	elif not called():
+		lines = [Loc.t("koke_stranger").pick_random()]
 	elif available():
 		lines = Loc.t("koke_hello")
 	elif passed() and int(G.stats.get("koke_dia", -1)) == int(G.day_n):
@@ -336,34 +439,27 @@ func talk(who) -> bool:
 		var pool: Array = Loc.t("koke_chat")
 		lines = pool[_chat_i % pool.size()]
 		_chat_i += 1
-	G.say(who.shown_name(), lines, who.voice)
+	G.say(who.shown_name(), lines, who.voice, null, who)
 	if briefed and G.side == null:
-		G._show_step()                           # (his rules heard: the story's arrow from him to the yellow one, game.gd _story_visit)
+		G._show_step()                           # (his rules heard: the story's arrow from him to the rank, game.gd _story_visit)
 	return true
 
-## for the marks (marcas.gd): Koke, while the day's run is there for you
+## Once he has explained the job, only the yellow van needs an arrow.
 func givers(free_hands: bool) -> Array:
-	if free_hands and available() and n != null and is_instance_valid(n):
+	if free_hands and not G.chavisca and available() and not passed() and not G.stats.has("koke_brief") and is_instance_valid(n):
 		return [n]
 	return []
 
-## getting into the yellow one (game.gd, before _enter_car): never refused since 7 Dec 2026 (the user: «Me gustaría que te
-## pudieras subir a las furgonetas del Kokas y conducirlas sin tener que hablar con él, lo único que no activarían misión y
-## serían rompibles y llamarían la atención de la policía como los vehículos normales"). With the day's run there for you
-## and your hands free it starts it, as always (entered); otherwise it is a car like any other: no run, it can be broken,
-## and the police see what you do with it. Left about, it goes back by the fleet when nobody sees (_bring_back).
-func refuses(_c) -> bool:
-	return false
-
+## All three vans are ordinary vehicles outside an explicitly accepted shift.
 func _bark_koke(line: String) -> void:
 	if n != null and is_instance_valid(n) and n.p.distance_to(G.player.p) < 40.0:
 		n.bark(line, 3.5)
 	else:
 		G.hud.toast(line, 3.0)
 
-## you are in a car (game.gd _enter_car): the yellow one, and the run is there for you -- off it goes
-func entered(c) -> void:
-	if c != car or not available() or not G.trabajos._free():      # (on another job or mission: just a car to drive)
+## Re-entering the van during a shift never restarts its clock.
+func _start_run() -> void:
+	if G.in_car != car or not available() or not G.trabajos._free():
 		return
 	var first: bool = not passed()
 	if not first and not bool(G.get("coop")):
@@ -399,7 +495,7 @@ func _fill_waiting() -> void:
 	var have: Array = _waiting.map(func(w): return w["n"])
 	var pool: Array = []
 	for o in G.npcs:
-		if not is_instance_valid(o) or o.id != "" or o.away or not o.visible or o.voice == "kid" or o.voice == "goat" or o in have:
+		if not is_instance_valid(o) or o.id != "" or o.away or not o.visible or o.is_minor() or o.voice == "goat" or o in have:
 			continue
 		if not (o.state in ["idle", "walk"]):
 			continue
@@ -726,12 +822,16 @@ func _story_after() -> void:
 	var after = G.apuestas.on_koke_call if G.get("apuestas") != null else null
 	G.llamadas.ring({"npc": "koke", "lines": "koke_story_ok", "plain": true, "once": true, "free_hands": true, "after": after})
 
-## the Agenda's minigame (Missions.MINIGAMES "kokas"): to the yellow one, and in -- the run starts as it always does
-func from_agenda() -> void:
+## Only the rank and the unlocked Agenda entry can start the clock.
+func start_shift() -> void:
+	if not stop_open() or not G.trabajos._free():
+		G.hud.toast(Loc.t("log_not_now"), 4.0)
+		return
 	if not available():
 		G.hud.toast(Loc.t("koke_tomorrow").pick_random() if called() else Loc.t("log_not_now"), 4.0)
 		return
-	if car == null or not is_instance_valid(car):
+	if not is_instance_valid(car) or (G.coop and G.coop_mgr != null and G.coop_mgr.car_has_remote_driver(car)):
+		G.hud.toast(Loc.t("log_not_now"), 4.0)
 		return
 	if G.in_car != null:
 		G.in_car.set_speed(Vector2.ZERO)
@@ -743,6 +843,7 @@ func from_agenda() -> void:
 	G.player.p = G._free_side(car)
 	G.player.sync()
 	G._enter_car(car)
+	_start_run()
 
 ## the objective and the arrow
 func run_show() -> void:

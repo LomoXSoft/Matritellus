@@ -30,7 +30,7 @@ extends RefCounted
 const WALK_FROM := 0.0          # off-duty walks: round the clock
 const WALK_TO := 24.0
 const SHOP_R := 150.0           # how far from their shop they wander
-const PACE := {"old": 0.95, "kid": 1.45}       # walking speed by voice kind (else ADULT)
+const PACE := {"old": 0.95, "kid": 1.45, "young": 1.35}
 const ADULT := 1.15
 const EVERY := 2.0
 
@@ -53,7 +53,7 @@ const TETHER_R := 10.0
 const NEAR_YOU := 6.0
 const STAY_POST := [10.0, 25.0]             # seconds at their spot between outings
 const STAY_OUT := [4.0, 9.0]                # seconds at each stop
-const NO_TETHER := ["vasile", "pochi", "foski", "edut", "dolores", "goat", "multiusos",
+const NO_TETHER := ["ecoletas", "vasile", "pochi", "foski", "edut", "dolores", "goat", "multiusos",
 	"cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]      # (at their tills and doors: mostrador.gd)      # (multiusos: sweeping at shut doors, multiusos.gd)
 ## the breaks: [from, to] hour windows; a quarter of an hour in them, drawn by name and day; to a bar within BAR_R m
 const BREAKS := [[10.75, 11.75], [17.0, 18.0]]
@@ -69,6 +69,7 @@ const NO_CORRO := ["goat", "cajera_noche", "cajera_mercamona", "cajera_masahorro
 const OWN_CORRO := {"vasile": "vasile_corrillo", "edut": "edut_corrillo", "chino": "chino_corrillo", "alcalde": "alcalde_corrillo"}
 
 var G
+var horarios := preload("res://scripts/horarios.gd").new()
 var on := true
 var _out := {}                  # id -> their post's state, while out for a walk with their shop shut
 var _beats := {}                # "x,z,r" -> the beat (road node -> true)
@@ -83,6 +84,8 @@ var _fetch := {}                # id -> true while walking back to their shop be
 
 func setup(game) -> void:
 	G = game
+	horarios.G = game
+	horarios.reset()
 	on = not OS.get_cmdline_user_args().has("--selftest")
 	_out.clear()
 	_beats.clear()
@@ -135,8 +138,7 @@ func stroll(n, around: Vector2, r: float) -> bool:
 	n.beat = b
 	n.walker = true
 	n.still = false
-	var v := String(n.voice)
-	n.wspeed = float(PACE.get("old" if v.begins_with("old") else ("kid" if v == "kid" else ""), ADULT))
+	n.wspeed = float(PACE.get(n.age_group, ADULT))
 	n.wpts = []
 	n.wa = -1
 	n.wb = -1
@@ -145,11 +147,16 @@ func stroll(n, around: Vector2, r: float) -> bool:
 	return true
 
 ## along the streets to a point (seen, so not put there out of thin air): no beat, so after it they potter on
-func walk_to(n, goal: Vector2, via: Array = []) -> void:
-	# A private path can lead to the first point on the street graph.
+func route(start: Vector2, goal: Vector2, via: Array = []) -> Array:
 	var pts: Array = via.duplicate()
-	for q in MapData.path(n.p if via.is_empty() else via.back(), goal):
+	for q in MapData.path(start if via.is_empty() else via.back(), goal):
 		pts.append(G._pavement(q) if q != goal else goal)
+	return pts
+
+func walk_to(n, goal: Vector2, via: Array = []) -> void:
+	follow_route(n, goal, route(n.p, goal, via))
+
+func follow_route(n, goal: Vector2, pts: Array) -> void:
 	n.beat = {}
 	if pts.is_empty():
 		pts = [goal]
@@ -197,7 +204,7 @@ func take(n, near: Vector2, keeper := true) -> bool:
 	if not on or not hours() or near == Vector2.ZERO or n.state == "fly" or n.state == "down" or n.state == "busy":
 		return false
 	var at: Vector2 = G._pavement(near)
-	if (not n.away and G.sees(n.p)) or G.sees(at):
+	if (not n.away and G.watching_spawn(n.p)) or G.watching_spawn(at):
 		return true                              # (later, where nobody sees them go)
 	untether(n)
 	_out[String(n.id)] = {"p": n.p, "home": n.home, "h": n.h, "y": n.y, "still": n.still, "set_down": n.set_down,
@@ -218,7 +225,7 @@ func back(n) -> bool:
 	if n == null or not _out.has(String(n.id)):
 		return false
 	var s: Dictionary = _out[String(n.id)]
-	if G.sees(n.p) or G.sees(s["p"]):
+	if G.watching_spawn(n.p) or G.watching_spawn(s["p"]):
 		return false
 	_end(n)
 	return true
@@ -317,12 +324,16 @@ func tick(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
+	sync_hours(true)
+
+func sync_hours(chat := false) -> void:
 	_t = EVERY
 	_shops()
 	_terraces()
 	if on and (G.phase == "play" or G.phase == "free"):
 		_tether_all()
-		_corro_find()
+		if chat:
+			_corro_find()
 	if _out.is_empty() or (on and hours()):
 		return
 	for id in _out.keys():                       # (the walks turned off: whoever is out goes home, unseen)
@@ -348,7 +359,7 @@ func _terraces() -> void:
 		for n in t.get("folk", []):
 			if n == null or not is_instance_valid(n) or n.state == "fly" or n.state == "down":
 				continue
-			if n.away == (not open) or G.sees(n.p):
+			if n.away == (not open) or G.watching_spawn(n.p):
 				continue
 			n.away = not open
 			n.visible = open
@@ -426,6 +437,12 @@ func _wanted(n) -> bool:
 # ---------------- the tether: about their spot ----------------
 ## held at their spot: talking, wanted, or you near
 func _held(n, post: Vector2) -> bool:
+	if horarios.walking(n):
+		return true
+	if n.id == "xandro" and G.xandro.on_duty():
+		return true
+	if n.id == "koke" and G.koke.story_pending():
+		return true
 	if (G.dlg != null and G.dlg.get("from") == n) or (G._ask != null and G._ask.get("from") == n) or G.talk_npc == n:
 		return true
 	if _wanted(n):
@@ -463,6 +480,12 @@ func _route(id: String, n, post: Vector2, h: float) -> Array:
 				var r := clampf(post.distance_to(c), 3.0, 9.0)
 				var sg := 1.0 if randf() < 0.5 else -1.0
 				out = _ring(post, c, r, atan2(post.x - c.x, post.y - c.y), [0.6 * sg, 1.2 * sg], true)
+		"xandro":
+			var car = G.xandro.parked_near(post)
+			if car != null:
+				var c: Vector2 = car.p
+				var a := atan2(post.x - c.x, post.y - c.y)
+				out = _ring(post, c, 3.2, a, [0.55,1.1,1.65,2.2,2.75], true)
 		"koke":                                  # round his taxi
 			var car = G.koke.car if G.get("koke") != null and G.koke != null else null
 			if car != null and is_instance_valid(car):
@@ -699,6 +722,8 @@ func _home(n, t: Dictionary) -> void:
 # ---------------- the breaks ----------------
 ## is it their quarter of an hour for a coffee or a smoke? then off to the nearest bar (true when they go)
 func _break_due(id: String, n, t: Dictionary, post: Vector2) -> bool:
+	if id in ["koke","xandro"]: # their working hours include their own breaks
+		return false
 	var h := float(G.clock)
 	for b in range(BREAKS.size()):
 		var w: Array = BREAKS[b]
@@ -770,6 +795,10 @@ func corrillo_with(n) -> bool:
 	return _talking(n)
 
 func _free_for_corro(id: String, n) -> bool:
+	if id == "ecoletas" and (G.eco.on_duty() or G.eco.occupied()):
+		return false
+	if id == "xandro" and G.xandro.on_duty():
+		return false
 	if n == null or not is_instance_valid(n) or n.away or n.state != "idle" or id in NO_CORRO or _talking(n):
 		return false
 	if (G.dlg != null and G.dlg.get("from") == n) or G.talk_npc == n:
@@ -805,6 +834,25 @@ func start_corrillo(a, b) -> void:
 	_last_t[String(a.id)] = G.time
 	_last_t[String(b.id)] = G.time
 	var c := {"a": a, "b": b, "t": 0.0, "said": 0, "lines": []}
+	if key == "ecoletas|koke" and G.eco.venue == "ferial":
+		c.a = G.eco.n
+		c.b = G.koke.n
+		c.scripted = Loc.t("eco_koke")
+	if key == "ecoletas|marciano" and G.eco.venue == "rize":
+		c.a = G.marciano.n
+		c.b = G.eco.n
+		c.scripted = Loc.t("eco_marciano")
+	if key == "koke|xandro" and G.xandro.venue == "ferial":
+		c.a = G.koke.n
+		c.b = G.xandro.n
+		c.scripted = Loc.t("xandro_koke")
+	if key == "koke|marciano" and G.koke.venue == "cuevas" and not G.marciano.dance.is_empty():
+		c.a = G.marciano.n
+		c.b = G.koke.n
+		c.scripted = Loc.t("koke_marciano")
+		for m in [a, b]:
+			m.hand_at = null
+			m.inner.rotation.z = 0.0
 	for m in [a, b]:
 		m.state = "busy"
 	_talks.append(c)
@@ -860,9 +908,9 @@ func _corro_tick(dt: float) -> void:
 			if due >= int(c["said"]) and int(c["said"]) < 4:
 				var phase: String = ["hola", "resp", "charla", "adios"][int(c["said"])]
 				var who = a if int(c["said"]) % 2 == 0 else b
-				var line := _line(who, b if who == a else a, phase)
+				var line := String(c.scripted[int(c.said)]) if c.has("scripted") else _line(who, b if who == a else a, phase)
 				if line != "":
-					who.bark(line, CORRO_GAP + 0.4)
+					who.bark(line, CORRO_GAP - 0.15 if c.has("scripted") else CORRO_GAP + 0.4)
 					c["lines"].append(line)
 					heard.append(line)
 					if heard.size() > 8:

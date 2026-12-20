@@ -183,8 +183,7 @@ var _n_racers := 0
 var _parked_at: Dictionary = {}    # route point index -> the parked cars on the stretch that ends there (race start)
 var _moved_away: Array = []        # parked cars taken off a narrow street of a closed route for the race (put back after)
 var _win := PackedFloat32Array()   # one rival's look ahead: [ahead, across, half width, speed along] per thing
-var _cp_cur: MeshInstance3D
-var _cp_next: MeshInstance3D
+var _lights := preload("res://scripts/luces_carrera.gd").new()
 var _hud_slot: Control
 var _hud_box: PanelContainer
 var _hud_pos: Label
@@ -208,16 +207,15 @@ var _coop_prog_tx := 0.0
 func setup(game) -> void:
 	G = game
 	var gar = _find_garage()
-	var spot: Vector2
 	if gar != null:
 		gar_pos = gar.mouth
 		gar_out = gar.out.normalized()
 		gar_right = gar.right.normalized()
-		spot = gar.mouth + gar_out * 4.2 - gar_right * 5.2
-	else:
-		spot = gar_pos + gar_out * 4.2 - gar_right * 5.2
+	# Leave the space below the flags clear for the player.
+	post = gar_pos + gar_out * 2.4 - gar_right * 8.0
+	zone.setup(G, gar_pos + gar_out * 3.2 - gar_right * 5.2, false)
 	_init_start_road()
-	n = G._make_npc("xandro", LOOK.duplicate(), "adult_m", spot)
+	n = G._make_npc("xandro", LOOK.duplicate(), "adult_m", post)
 	n.still = true
 	n.h = atan2(gar_out.x, gar_out.y)
 	n.sync()
@@ -297,10 +295,168 @@ func current_route_idx() -> int:
 			i = (i + 1) % ROUTES.size()
 	return i
 
+## One organiser, a permanent grid and a garage to return to even if he was out.
+var zone := preload("res://scripts/zona_actividad.gd").new()
+var post: Vector2
+var venue := "taller"
+var _comment_at := 0.0
+
+func on_duty() -> bool:
+	return running() or not _x_was.is_empty() or (not G.chavisca and not mission_won())
+
+func at_garage() -> bool:
+	return not n.away and n.p.distance_to(zone.p) < 9.0
+
+func _plan() -> String:
+	if (not G.chavisca and not mission_won()) or (not n.away and G.rondas.wanted(n)):
+		return "taller"
+	var h: float = G.clock
+	if h >= 2.0 and h < 7.0:
+		return "casa"
+	if h >= 7.0 and h < 9.0:
+		return "cafe"
+	if h >= 9.0 and h < 14.0:
+		return "plaza" if G.weekday == 6 and h >= 11.0 else "taller"
+	if h >= 14.0 and h < 16.0:
+		return "henry" if int(G.day_n) % 2 == 0 else "comida"
+	if h >= 16.0 and h < 20.0:
+		if G.weekday != 6:
+			return "taller"
+		return "toti" if G.world.toti != null and G.world.toti.open_at(G.weekday,h) else "plaza"
+	if h >= 20.0 and h < 22.0:
+		return "ferial" if h < 21.0 or G.gasolina.pumps.is_empty() else "gasolinera"
+	return "bar"
+
+func _destination(place: String) -> Vector2:
+	match place:
+		"taller":
+			return post
+		"ferial":
+			return G.koke.post + G.koke._perp(G.koke._u) * G.koke.side_sg * 1.85
+		"gasolinera":
+			var pumps: Array = G.gasolina.pumps
+			return G._pavement(pumps[int(G.day_n) % pumps.size()].p)
+		"henry":
+			if G.places.has("henry"):
+				return G._pavement(G.places.henry.p)
+		"toti":
+			return G._pavement(G.world.toti.door)
+		"plaza":
+			return G.rondas.zones.square.front()
+	# The terrace stays even when its customers go home. Choose an open one.
+	var tables: Array = []
+	for t in G.props.terrazas:
+		if not t is Dictionary or not t.has("p"):
+			continue
+		var owner = t.get("owner")
+		if owner == null or not owner.has_method("open_at") or owner.open_at(G.weekday,G.clock):
+			tables.append(t.p)
+	if tables.is_empty():
+		return G.rondas.zones.square.front()
+	if place == "cafe" or G.paseos.horarios._watched(n):
+		return G._pavement(G.paseos.horarios.closest(tables, post if place == "cafe" else n.p))
+	return G._pavement(tables[posmod(int(G.day_n) + place.length(), tables.size())])
+
+func _arrive(place: String, to: Vector2, walk_last := false) -> void:
+	G.paseos.untether(n)
+	G.paseos.settle(n)
+	n.away = false
+	n.visible = true
+	n.state = "idle"
+	n.still = true
+	n.home = to
+	n.h = atan2(gar_out.x, gar_out.y)
+	if not walk_last:
+		n.tick_bark(INF) # A remark from the previous venue should stay there.
+		G.paseos._put(n, to)
+	venue = place
+
+func sync_routine(force := false) -> void:
+	if not is_instance_valid(n) or not (G.chavisca or unlocked()) or running() or not _x_was.is_empty():
+		return
+	if not force and (G.cine_lock or G.escenas.on or G.rondas._talking(n) or G.paseos.corrillo_with(n) or n.state not in ["idle","walk"]):
+		return
+	if n.away and venue != "casa" and not force:
+		return
+	var H = G.paseos.horarios
+	var next := _plan()
+	var end: float = {"cafe":9.0, "henry":16.0, "comida":16.0, "ferial":21.0, "gasolinera":22.0,
+		"bar":2.0, "plaza":14.0 if G.clock < 14.0 else 20.0, "toti":20.0}.get(next, 20.0)
+	var back: Vector2 = post if next == "cafe" or (next in ["henry","comida"] and G.weekday != 6) else Vector2.INF
+	if force:
+		H.clear(n.id)
+	elif back.is_finite() and not n.away and H.return_due(n, back, end):
+		next = "taller"
+	if not force and next == venue and not n.walker:
+		if H.trips.has(n.id):
+			H.cancel(n)
+		return
+	if next == "casa":
+		if not force and G.sees(n.p):
+			return
+		H.clear(n.id)
+		G.paseos.untether(n)
+		G.paseos.settle(n)
+		n.away = true
+		n.visible = false
+		venue = next
+		return
+	var to: Vector2 = H.destination(n, next, _destination)
+	if not force and n.away and next == "cafe" and not H.fits(to, post, n.wspeed, end):
+		next = "taller"
+		to = post
+	if not force and n.away and G.sees(to):
+		return
+	var move: int = H.PLACE if force or n.away else H.trip(n, next, to, end, next == "taller", back)
+	if move != H.WAIT:
+		_arrive(next, to, move == H.HERE)
+
+## The same short outings and speech bubbles as the other neighbours.
+func parked_near(point: Vector2):
+	var best = null
+	var distance := 6.5
+	for c in G.cars:
+		if not is_instance_valid(c) or c.vel.length() > 0.1:
+			continue
+		var d: float = c.p.distance_to(point)
+		if d < distance:
+			distance = d
+			best = c
+	return best
+
+func _comment() -> void:
+	if n.away or n.walker or n.state != "idle" or G.time < _comment_at or G.player.p.distance_to(n.p) > 16.0 or G.dlg != null or G.cine_lock or running():
+		return
+	if n.is_barking():
+		return
+	if G.recadera != null:
+		for bike in G.recadera.bikes:
+			if bike.model in ["rula","apreta"] and bike.global_position.distance_squared_to(n.global_position) < 36.0:
+				n.bark(Loc.t("xandro_bike"), 3.2)
+				_comment_at = G.time + 45.0
+				return
+	var c = parked_near(n.p)
+	if c == null:
+		return
+	var lines: Array = Loc.t("xandro_motor")
+	var line: String = lines[0] if c.hp < 35.0 else (lines[1] if c.kind == "panda" else lines.slice(2).pick_random())
+	n.bark(line, 3.2)
+	_comment_at = G.time + 45.0
+
+func use_stop() -> void:
+	if not available() or not G.trabajos._free():
+		return
+	if G.coop:
+		open_coop_menu()
+	elif at_garage():
+		G.talk_to(n)
+	else:
+		talk(n, true)
+
 func place_npc() -> void:
 	if n == null or not is_instance_valid(n):
 		return
-	var show := unlocked()
+	var show: bool = unlocked() or G.chavisca
 	n.away = not show
 	n.visible = show
 
@@ -310,6 +466,8 @@ func restore() -> void:
 	if G.stats.has("koke_ok") and not G.stats.has("koke_done_h"):
 		G.stats["koke_done_h"] = now_h()
 	place_npc()
+	if G.paseos.on:
+		sync_routine(true)
 
 ## Called from koke.gd when a taxi shift finishes
 func on_koke_done() -> void:
@@ -320,22 +478,27 @@ func on_koke_done() -> void:
 	place_npc()
 
 func givers(free_hands: bool) -> Array:
-	if free_hands and available() and n != null and is_instance_valid(n) and not n.away:
+	if free_hands and not mission_won() and not met() and available() and n != null and is_instance_valid(n) and not n.away:
 		return [n]
 	return []
 
 # ---------------- 4-hour phone call ----------------
 func tick(dt: float) -> void:
+	zone.update_marker(G, unlocked() and not running(), available())
 	_t -= dt
 	if _t > 0.0:
 		return
 	_t = 1.0
+	if G != null and G.paseos.on and G.phase in ["play","free"] and (G.chavisca or unlocked()):
+		sync_routine()
+		if (G.chavisca or mission_won()) and G.phone_call == null:
+			_comment()
 	if G == null or G.chavisca:
 		return
 	if unlocked():
 		if not G.stats.has("koke_done_h"):
 			G.stats["koke_done_h"] = now_h()
-		if n != null and is_instance_valid(n) and n.away and not running():
+		if n != null and is_instance_valid(n) and n.away and venue != "casa" and not running():
 			place_npc()
 	if unlocked() and not met() and not called() and not _rung and (G.phase == "free" or (G.phase == "play" and not G.in_mission())) and G.dlg == null:
 		if now_h() >= float(G.stats["koke_done_h"]) + CALL_AFTER_H:
@@ -363,7 +526,7 @@ func find_player_seta():
 	if G.in_car != null and is_instance_valid(G.in_car) and String(G.in_car.kind) == "panda" and G.in_car != _loan_car:
 		return G.in_car
 	var pp: Vector2 = G.player.p
-	var np: Vector2 = n.p if n != null and is_instance_valid(n) else pp
+	var np: Vector2 = post
 	var best = null
 	var bd := 25.0
 	for c in G.cars:
@@ -389,8 +552,13 @@ func prize_for(pos: int, rented: bool) -> Dictionary:
 	var comm: int = int(round(float(gross) * LOAN_COMMISSION)) if rented else 0
 	return {"gross": gross, "commission": comm, "net": gross - comm}
 
-func talk(who) -> bool:
-	if who == null or who.id != "xandro" or not unlocked():
+func talk(who, by_phone := false) -> bool:
+	if who == null or who.id != "xandro":
+		return false
+	if G.chavisca and not G.coop:
+		G.say(who.shown_name(), [Loc.t("xandro_motor").pick_random()], who.voice, null, who)
+		return true
+	if not unlocked():
 		return false
 	if running():
 		G.say(who.shown_name(), Loc.t("xandro_busy"), who.voice)
@@ -411,7 +579,7 @@ func talk(who) -> bool:
 	var fee: int = entry_fee()
 	var r_idx: int = current_route_idx()
 	var route_name: String = Loc.t(String(ROUTES[r_idx]["name_key"]))
-	var first_time: bool = not met()
+	var first_time: bool = not met() and not mission_won()
 	var prev: String = G.phase if G.phase != "talking" else "play"
 	if first_time:
 		G.folk.meet("xandro")
@@ -423,19 +591,26 @@ func talk(who) -> bool:
 		var key: String = "xandro_daily" if mission_won() else "xandro_retry"
 		var lines: Array = (Loc.t(key) as Array).map(func(l):
 			return String(l).replace("{ruta}", route_name).replace("{nota}", note))
-		G.say(who.shown_name(), lines, who.voice, func():
-			_offer_choice(who, own_car, rented, fee, r_idx, route_name, false, prev))
+		var offer := _offer_choice.bind(who, own_car, rented, fee, r_idx, route_name, false, prev, by_phone)
+		if by_phone:
+			lines.push_front(Loc.t("xandro_answer"))
+			G.phone_call = {"npc":"xandro","say":lines,"plain":true,"question":offer}
+			G._answer_call()
+		else:
+			G.say(who.shown_name(), lines, who.voice, offer, who)
 	return true
 
-func _offer_choice(who, own_car, rented: bool, fee: int, r_idx: int, route_name: String, first_time: bool, prev: String) -> void:
+func _offer_choice(who, own_car, rented: bool, fee: int, r_idx: int, route_name: String, first_time: bool, prev: String, by_phone := false) -> void:
 	if fee > 0 and G.money < fee:
-		G.say(who.shown_name(), Loc.t("xandro_poor") % fee, who.voice)
+		G.say(who.shown_name(), Loc.t("xandro_poor") % fee, who.voice, G._hang_up if by_phone else null, who)
 		return
 	var q_key: String = "xandro_q_daily" if mission_won() else ("xandro_q_retry" if fee == 0 else "xandro_q_mission")
 	var q_text: String = String(Loc.t(q_key)).replace("{ruta}", route_name)
 	var yes_lbl: String = Loc.t("xandro_opt_yes_free") if fee == 0 else (Loc.t("xandro_opt_yes_paid") % fee)
 	G.ask(who, who.shown_name(), q_text, [
 		[yes_lbl, func():
+			if by_phone:
+				G._hang_up()
 			G.phase = prev
 			if fee > 0:
 				G.money -= fee
@@ -448,7 +623,7 @@ func _offer_choice(who, own_car, rented: bool, fee: int, r_idx: int, route_name:
 		[Loc.t("xandro_opt_no"), func():
 			G.phase = prev
 			if not first_time:
-				G.say(who.shown_name(), Loc.t("xandro_decline"), who.voice)],
+				G.say(who.shown_name(), Loc.t("xandro_decline"), who.voice, G._hang_up if by_phone else null, who)],
 	])
 
 # ---------------- Graph routing on MapData ----------------
@@ -1589,6 +1764,7 @@ func _xandro_home() -> void:
 
 func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 	abort(true)
+	_arrive("taller", post)
 	_route = get_route(r_idx)
 	_measure_walls(_route)
 	var laps: int = int(_route["laps"])
@@ -1706,39 +1882,13 @@ func _spawn_tractor_cameo(pts: PackedVector2Array) -> void:
 	_tractor_wp = idx + 1
 
 func _make_beacons() -> void:
-	_clear_beacons()
-	_cp_cur = Parts.holo_beacon(Color(0.98, 0.76, 0.18, 0.54), 5.2, 34.0, 1.4)
-	_cp_next = Parts.holo_beacon(Color(0.28, 0.76, 1.0, 0.28), 4.2, 24.0, 0.9)
-	_cp_cur.visible = false
-	_cp_next.visible = false
-	G.add_child(_cp_cur)
-	G.add_child(_cp_next)
+	_lights.create(G)
 
 func _update_beacons() -> void:
-	if _cp_cur == null or not is_instance_valid(_cp_cur):
-		return
-	if _cp_i < _checkpoints.size():
-		var p: Vector2 = _checkpoints[_cp_i]
-		var is_finish := (_cp_i == _checkpoints.size() - 1)
-		var mat := _cp_cur.material_override as ShaderMaterial
-		var col := Color(0.28, 0.95, 0.36, 0.58) if is_finish else Color(0.98, 0.76, 0.18, 0.54)
-		mat.set_shader_parameter("base_color", col)
-		_cp_cur.global_position = MapData.at(p, 17.0)
-		_cp_cur.visible = true
-	else:
-		_cp_cur.visible = false
-	if _cp_i + 1 < _checkpoints.size():
-		_cp_next.global_position = MapData.at(_checkpoints[_cp_i + 1], 12.0)
-		_cp_next.visible = true
-	else:
-		_cp_next.visible = false
+	_lights.show_point(_checkpoints, _cp_i)
 
 func _clear_beacons() -> void:
-	for b in [_cp_cur, _cp_next]:
-		if b != null and is_instance_valid(b):
-			b.queue_free()
-	_cp_cur = null
-	_cp_next = null
+	_lights.clear()
 
 func _make_hud() -> void:
 	_clear_hud()
@@ -1912,16 +2062,23 @@ func _player_progress() -> float:
 	return float(_cp_s[_cp_i]) - next_d
 
 func _compute_pos() -> int:
+	# At the final checkpoint the player's progress is a sentinel. Only
+	# finishers count now, including cars already removed from the road.
+	var finished := not _checkpoints.is_empty() and _cp_i >= _checkpoints.size()
 	var my_prog := _player_progress()
 	var pos := 1
 	for r in _rivals:
-		if float(r.get("progress", -1.0)) > my_prog:
+		if r.has("fin_t") or (not finished and float(r.get("progress", -1.0)) > my_prog):
 			pos += 1
 	if _coop_race:
 		var my_pid: int = G.coop_mgr.my_id if (G.get("coop_mgr") != null and G.coop_mgr.connected) else 1
-		for pid in _coop_prog:
-			if int(pid) != my_pid and float(_coop_prog[pid]) > my_prog:
+		for pid in _coop_finishes:
+			if int(pid) != my_pid and float(_coop_finishes[pid].time) <= _race_t:
 				pos += 1
+		if not finished:
+			for pid in _coop_prog:
+				if int(pid) != my_pid and not _coop_finishes.has(pid) and float(_coop_prog[pid]) > my_prog:
+					pos += 1
 	return pos
 
 func _drive_ai(r: Dictionary, dt: float) -> void:
@@ -2816,7 +2973,10 @@ func _finish(pos: int, abandoned: bool) -> void:
 ## the first three: you where you came, the rivals by how far round they got
 func _podium_order(pos: int) -> Array:
 	var rv: Array = _rivals.filter(func(r): return is_instance_valid(r["car"]))
-	rv.sort_custom(func(a, b): return float(a.get("progress", -1.0)) > float(b.get("progress", -1.0)))
+	rv.sort_custom(func(a, b):
+		if a.has("fin_t") or b.has("fin_t"):
+			return float(a.get("fin_t", INF)) < float(b.get("fin_t", INF))
+		return float(a.get("progress", -1.0)) > float(b.get("progress", -1.0)))
 	var out: Array = []
 	for r in rv:
 		out.append({"look": r["look"], "voice": String(r["voice"])})
@@ -2967,7 +3127,7 @@ func _pay_out(pos: int, rented: bool, r_idx: int, was_mission: bool) -> void:
 func _return_player_to_garage(pcar, rented: bool) -> void:
 	if G.player == null:
 		return
-	var stand_spot: Vector2 = (n.p + gar_out * 2.2) if (n != null and is_instance_valid(n)) else _start_proj
+	var stand_spot: Vector2 = post + gar_out * 2.2
 	if rented:
 		if G.in_car != null:
 			G._exit_car()
@@ -3135,6 +3295,7 @@ func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
 		G.coop_local.exit_all_vehicles()
 	if G.get("coop_mgr") != null and G.coop_mgr.riding_as_passenger != null:
 		G.coop_mgr.exit_passenger()
+	_arrive("taller", post)
 	_coop_race = true
 	_coop_race_id = race_id
 	_coop_humans = humans.duplicate()
@@ -3302,7 +3463,7 @@ func _finish_coop(pos: int, abandoned: bool) -> void:
 			lparts.append("%d.º %s (%.1fs)" % [li + 1, String(lrows[li]["name"]), float(lrows[li]["time"])])
 		local_standings = " · ".join(lparts)
 	_cleanup_race()
-	var stand_spot: Vector2 = (n.p + gar_out * 2.2) if (n != null and is_instance_valid(n)) else _start_proj
+	var stand_spot: Vector2 = post + gar_out * 2.2
 	if G.player != null:
 		G.player.p = stand_spot
 		G.player.sync()

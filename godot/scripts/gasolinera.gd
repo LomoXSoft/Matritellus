@@ -472,3 +472,8 @@ func surtidores() -> Array:
 	for pz: float in PUMPS:                                          # (west of the island, off the service lane that runs east of it)
 		out.append({"p": _w(Vector2(ISLE_X - 0.65 - 1.25, pz)), "key": "llana_sp95"})
 	return out
+
+## Keep the pump providers in scene order across arrivals and changes of town.
+func _enter_tree() -> void:
+	if not is_in_group(&"matritellus_fuel_stations"):
+		add_to_group(&"matritellus_fuel_stations")

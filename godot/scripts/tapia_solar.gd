@@ -41,7 +41,7 @@ var n := Vector2.ZERO           # out of it, to the street
 var len_run := 0.0
 
 ## builds the two runs on the world; [] if the map is not the expected one
-static func levantar(world) -> Array:
+static func levantar(world, kerbs := PackedFloat64Array()) -> Array:
 	var found := 0
 	for hd in MapData.houses:
 		var hid := String(hd["id"])
@@ -60,7 +60,7 @@ static func levantar(world) -> Array:
 	var out: Array = []
 	for k in range(RUNS.size()):
 		var t = load("res://scripts/tapia_solar.gd").new()
-		t.build_run(world, k)
+		t.build_run(world, k, kerbs)
 		out.append(t)
 	return out
 
@@ -109,7 +109,7 @@ func _material(key) -> Material:
 	_mats[key] = m
 	return m
 
-func build_run(world, k: int) -> void:
+func build_run(world, k: int, kerbs := PackedFloat64Array()) -> void:
 	W = world
 	run = k
 	a0 = RUNS[k][0]
@@ -140,7 +140,7 @@ func build_run(world, k: int) -> void:
 			_stretch(marks[i], marks[i + 1])
 		for i in range(marks.size() - 1):
 			_pilaster(marks[i], 0.32, 0.155)
-		_acera()
+		_acera(kerbs)
 	home()
 	_commit()
 
@@ -259,12 +259,31 @@ var slab_decks: Array = []
 func _slab_y(s: float, d: float) -> float:
 	return MapData.height(_at(s, d)) - level + SLAB_UP
 
-func _acera() -> void:
+## Only the road search is expensive. Replay its widths at full precision,
+## then place the real paving and decks in their normal construction order.
+static func prepare_kerbs() -> PackedFloat64Array:
+	var origin: Vector2 = RUNS[1][0]
+	var end: Vector2 = RUNS[1][1]
+	var length := origin.distance_to(end)
+	var axis := (end - origin) / length
+	var outward := Vector2(-axis.y, axis.x)
+	var k := maxi(1, int(ceil(length / 2.0)))
+	var widths := PackedFloat64Array()
+	for i in range(k + 1):
+		widths.append(_to_kerb(origin, axis, outward, length * i / k))
+	return widths
+
+func _acera(kerbs: PackedFloat64Array) -> void:
 	var k := maxi(1, int(ceil(len_run / 2.0)))
+	var use_kept := kerbs.size() == k + 1
+	for width in kerbs:
+		if not is_finite(width) or width < 0.15 or width > 12.1:
+			use_kept = false
+			break
 	var prev: Array = []
 	for i in range(k + 1):
 		var s := len_run * i / k
-		var row := [s, _to_kerb(s)]
+		var row := [s, kerbs[i] if use_kept else _to_kerb(a0, u, n, s)]
 		if not prev.is_empty() and (float(prev[1]) > 0.45 or float(row[1]) > 0.45):
 			var s0: float = prev[0]
 			var d0: float = prev[1]
@@ -288,10 +307,10 @@ func _acera() -> void:
 
 ## how far out from the wall at s the slabs go: straight out, until KERB_GAP short of the asphalt (straight out, not
 ## to the nearest street: at the corner the Máximo's asphalt is nearer, and the Santa Ana's pavement left a wedge of dirt)
-func _to_kerb(s: float) -> float:
+static func _to_kerb(origin: Vector2, axis: Vector2, outward: Vector2, s: float) -> float:
 	var d := 0.15
 	while d < 12.0:
-		var q := _at(s, d + 0.1)
+		var q := origin + axis * s + outward * (d + 0.1)
 		var nr: Dictionary = MapData.nearest_road(q)
 		if not nr.is_empty() and q.distance_to(nr["p"]) - MapData.fitted_hw(nr["seg"]) < KERB_GAP:
 			break

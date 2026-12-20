@@ -12,7 +12,7 @@ extends Node
 ##     own mission wants them (the chino while Tomasa's tobacco is to be bought, the fishmonger while Pili's fish is).
 ##   - Who sells what (shops()): the estanco tobacco (once Tomasa's errand is done, estanquera.gd stocked); los chinos
 ##     tobacco (the same), Don Sifón and coffee; the Noche and the Merkocarry Don Sifón and coffee; the Mercamona and the
-##     MasAhorro Don Sifón; the Rize and the Onis Café coffee. Tobacco: a pack of three pitillos, 6 €; Don Sifón 8 €
+##     MasAhorro Don Sifón; the Rize and the Onis Café coffee. Tobacco: sealed packs, 6 €, singles at los chinos, 1 €; Don Sifón 8 €
 ##     (vasile.gd); a coffee 1 €.
 ##   - The cashiers and waiters with no name of their own (CLERKS): there while their place is open, gone (where nobody
 ##     sees it) when it shuts. The Noche's behind its till; the others before their doors till their shops are built
@@ -25,7 +25,8 @@ extends Node
 
 const Till = preload("res://scripts/caja.gd")
 const GOODS := {
-	"tabaco": {"price": 6, "name": "venta_n_tabaco", "tag": "venta_tag_tabaco"},      # (the window: «Tabaco», «3 pitillos · 6 €»)
+	"cajetilla": {"price": 6, "name": "inv_n_cajetilla"},
+	"pitillo": {"price": 1, "name": "inv_n_pitillo"},
 	"vino": {"price": 8, "name": "inv_n_vino"},
 	"cafe": {"price": 1, "name": "inv_n_cafe"},
 }
@@ -119,12 +120,13 @@ func shops() -> Array:
 	var est = G.get("estanquera")
 	if est != null and est.n != null and est._inside() != null:
 		out.append({"id": "estanco", "place": est._shop(), "set": est._inside(), "clerk": est.n,
-			"goods": ["tabaco"] if est.stocked() else [], "slot": est._sale(), "in": true})
+			"goods": ["cajetilla"] if est.stocked() else [], "slot": est._sale(), "in": true})
 	var tom = G.get("tomasa")
 	if w.get("chinos") != null and w.chinos.get("tienda") != null and tom != null:
 		var g: Array = ["vino", "cafe"]
 		if tom.done() and not bool(G.chavisca):
-			g.push_front("tabaco")
+			g.push_front("pitillo")
+			g.push_front("cajetilla")
 		out.append({"id": "chinos", "place": w.chinos, "set": w.chinos.tienda, "clerk": tom.keeper, "goods": g,
 			"slot": w.chinos.tienda.tobacco_spot, "in": true})
 	if w.get("noche") != null and w.noche.get("tienda") != null:
@@ -236,12 +238,13 @@ func _window(n, s: Dictionary, before: String) -> void:
 	G.hud.root.add_child(till)
 	till.pick.connect(input)
 	var clerk: String = Loc.t("till_clerk") if s.id == "chinos" else n.shown_name()
-	till.configure(s.id,clerk,s.goods,GOODS)
+	till.selling = s.get("selling", false)
+	till.configure(s.id,clerk,s.goods,s.get("catalog", GOODS))
 	_draw_window()
 
 func _draw_window(direction := 0, paid := false) -> void:
 	var id: String = win.s.goods[win.at]
-	var count: int = G.fumar.charges() if id == "tabaco" else int(G.stats.get("inv",{}).get(id,0))
+	var count: int = G.fumar.charges() if id == "pitillo" else int(G.stats.get("inv",{}).get(id,0))
 	till.display(win.at,G.money,count,win.receipt,direction,paid)
 
 func input(what: String) -> void:
@@ -256,13 +259,17 @@ func input(what: String) -> void:
 			at = posmod(at + direction,goods.size())
 		"accept":
 			var id: String = goods[at]
-			var paid := give(id)
+			var paid: bool = win.s.trade.call(id) if win.s.has("trade") else give(id)
 			if paid:
 				win.bought += 1
 				var receipt: Dictionary = win.receipt
 				var units := int(receipt.get(id,0)) + 1
 				receipt.erase(id)
 				receipt[id] = units
+				if win.s.has("trade"):
+					Sfx.beep(660.0, 0.06, 1, -16.0)
+			elif win.s.has("trade"):
+				Sfx.beep(196.0, 0.12, 1, -14.0)
 			elif is_instance_valid(win.n):
 				win.n.bark(String((Loc.t("venta_pobre") as Array).pick_random()),3.0)
 			_draw_window(0,paid)
@@ -296,6 +303,10 @@ func close() -> void:
 	var n = w["n"]
 	if n == null or not is_instance_valid(n):
 		return
+	if w.s.id == "mercao":
+		var greeting := "adios" if w.bought == 0 else ("hasta" if w.s.selling else "vendido")
+		n.bark(Loc.t("mercao_%s_%s" % [greeting, n.get_meta("mercao_voice","manchego")]).pick_random(), 2.8)
+		return
 	var key := "venta_adios"
 	if int(w["bought"]) > 0:
 		key = "chino_paid" if n.id == "chino" else ("estanquera_paid" if n.id == "estanquera" else "venta_gracias")
@@ -315,9 +326,12 @@ func give(what: String) -> bool:
 	G.money -= price
 	G._refresh_counts()
 	match what:
-		"tabaco":
-			G.fumar.give(G.fumar.PACK)
-			G.hud.toast(Loc.t("t_pitillos") % G.fumar.PACK, 3.0)
+		"cajetilla":
+			G.inventario.add_item("cajetilla")
+			G.hud.toast(Loc.t("maq_bought"), 2.6)
+		"pitillo":
+			G.fumar.give(1)
+			G.hud.toast(Loc.t("inv_n_pitillo") + " ×1", 2.6)
 		"vino":
 			G.inventario.add_item("vino", 1)
 			G.hud.toast(Loc.t("t_vino_buy"), 2.8)
@@ -354,13 +368,20 @@ func _claimed(s: Dictionary) -> bool:
 func _tag(want: String, s: Dictionary) -> String:
 	return "mision_%s_%s" % [want, String(s["id"])]
 
+## Wenceslao wants one cigarette. Offer the cheapest available format at each counter.
+func _product(want: String, s: Dictionary) -> String:
+	if want == "tabaco":
+		return "pitillo" if s.goods.has("pitillo") else "cajetilla"
+	return want
+
 func _slots() -> void:
 	if G.get("pickups") == null or G.pickups == null:
 		return
 	var want := mission_want()
 	var keep := {}
 	for s in shops():
-		if want == "" or not (want in s["goods"]) or _claimed(s):
+		var product := _product(want, s)
+		if want == "" or not (product in s["goods"]) or _claimed(s):
 			continue
 		var tag := _tag(want, s)
 		var shown: bool = open(s) and at_work(s)
@@ -370,8 +391,8 @@ func _slots() -> void:
 				it = x
 		if it == null and shown:
 			var at: Vector2 = s["slot"]
-			var name_key: String = "inv_n_pitillo" if want == "tabaco" else String(GOODS[want]["name"])
-			it = G.pickups.spawn("tabaco" if want == "tabaco" else want, at, {"tag": tag, "auto": false, "indoors": bool(s["in"]),
+			var name_key: String = String(GOODS[product]["name"])
+			it = G.pickups.spawn(product, at, {"tag": tag, "auto": false, "indoors": bool(s["in"]),
 				"caption": Loc.t(name_key), "label": Loc.t(name_key)})
 			if it.get("p") is Vector2 and (it["p"] as Vector2).distance_to(at) > 0.01:      # (put out with you near, pickups.gd moves a thing off you: not this)
 				it["p"] = at
@@ -392,7 +413,7 @@ func _near_slot() -> Array:
 	if want == "" or G.player == null or G.in_car != null or G.get("pickups") == null or G.pickups == null:
 		return []
 	for s in shops():
-		if not (want in s["goods"]) or _claimed(s) or bool(s["in"]) != bool(G.indoors) or (s["in"] and G.inside_of != s["set"]):
+		if not (_product(want, s) in s["goods"]) or _claimed(s) or bool(s["in"]) != bool(G.indoors) or (s["in"] and G.inside_of != s["set"]):
 			continue
 		if G.player.p.distance_to(s["slot"]) >= REACH or not open(s) or not at_work(s):
 			continue
@@ -404,7 +425,7 @@ func can_take() -> bool:
 
 func take_prompt() -> String:
 	var ns := _near_slot()
-	return Loc.t("p_buy_cosa") % int(GOODS[ns[1]]["price"]) if not ns.is_empty() else ""
+	return Loc.t("p_buy_cosa") % int(GOODS[_product(ns[1], ns[0])]["price"]) if not ns.is_empty() else ""
 
 func take_spot() -> Vector3:
 	var ns := _near_slot()
@@ -415,7 +436,7 @@ func take_spot() -> Vector3:
 
 func take() -> bool:
 	var ns := _near_slot()
-	if ns.is_empty() or not give(String(ns[1])):
+	if ns.is_empty() or not give(_product(ns[1], ns[0])):
 		return false
 	for x in G.pickups.items.duplicate():
 		if String(x.get("tag", "")).begins_with("mision_" + String(ns[1]) + "_"):

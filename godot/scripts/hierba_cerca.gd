@@ -30,6 +30,12 @@ var _done := {}                # Vector2i (block) -> PackedFloat32Array: its tuf
 var _at := Vector2i(1 << 30, 1 << 30)
 var _want: Array = []          # the blocks round the camera, nearest first
 var _missing := 0
+# Per-block start times, only for the current buffer. The opaque shader
+# uses the spare colour alpha as age, never as surface transparency.
+const FADE_SECONDS := 0.38
+var _appeared := {}
+var _elapsed := 0.0
+var _since_upload := 1.0
 var _since := 0
 var _noise: FastNoiseLite
 var _r := RandomNumberGenerator.new()
@@ -50,6 +56,89 @@ var _late_near: Array = []     # ...those round the camera (the ones a tuft is t
 var _kids := -1                # how many children the world had when they were last looked for
 var _late_t := 0.0             # (seconds since the sets were last measured, out among them)
 var _jumped := false          # (the camera has just jumped: into a set, perhaps; they are looked for again)
+var _forecast := OS.get_cmdline_user_args().has("--sectores") and not OS.get_cmdline_user_args().has("--sin-hierba-previa")
+var _target := Vector2.INF
+var _upcoming: Array[Vector2i] = []
+var _prepared := {}
+var _future_row := 0
+var _future_out: Array = []
+var _signature := 0.0
+var _prepared_hits := 0
+var _visual := false
+var _other := {}               # extra split-screen cells -> camera centres, in XZ
+var _other_cut := false
+
+func snapshot() -> Dictionary:
+	return {"enabled": _visual and not _off(), "views": 1 + _other.size(), "wanted": _want.size(),
+		"missing": _missing, "tufts": count, "prefetched": _prepared.size(), "hits": _prepared_hits}
+
+# All cameras draw from one buffer and share one generation budget. Replan
+# only when a camera changes cell, arrives or leaves, as in single player.
+func _update_views(primary: Vector2i) -> bool:
+	var game = _m.world.get_parent()
+	var cameras = game.get("other_cams") if game != null else null
+	_other_cut = false
+	if not (cameras is Array) or cameras.is_empty():
+		if _other.is_empty():
+			return false
+		_other.clear()
+		return true
+	var current := {}
+	for cam in cameras:
+		if not is_instance_valid(cam) or not cam.is_inside_tree():
+			continue
+		var centre := Vector2(cam.global_position.x, cam.global_position.z)
+		var key := Vector2i((centre / BLOCK).floor())
+		if key != primary:
+			current[key] = centre
+	var changed := current.size() != _other.size() or not _other.has_all(current.keys())
+	if changed:
+		for cell: Vector2i in current:
+			if not _other.has(cell) and not _other.keys().any(func(last): return (cell - last).length_squared() <= 9):
+				_other_cut = true
+				break
+	_other = current
+	return changed
+
+## Anticipate only a known town shot. Keep the forecast separate so cancelled
+## shots never change the current MultiMesh or its outstanding block count.
+func _prepare_shot(stop: int, camera: Vector2) -> void:
+	if _m.world.lotes == null or _m.world.lotes.districts == null:
+		return
+	var eye: Vector3 = _m.world.lotes.districts.destination
+	var c := Vector2(eye.x, eye.z)
+	if not c.is_finite() or c.length() > 900.0 or c.distance_to(camera) < _radius + _jump_near + BLOCK:
+		_target = Vector2.INF
+		_prepared.clear()
+		return
+	if c != _target or _signature != _late_sig():
+		_target = c
+		_signature = _late_sig()
+		_prepared.clear()
+		_upcoming.clear()
+		_future_row = 0
+		_future_out = []
+		var centre := Vector2i((c / BLOCK).floor())
+		var n := ceili(_jump_near / BLOCK)
+		for x in range(-n, n + 1):
+			for y in range(-n, n + 1):
+				var b := centre + Vector2i(x, y)
+				if not _done.has(b) and (Vector2(b) + Vector2.ONE * 0.5).distance_to(c / BLOCK) <= _jump_near / BLOCK:
+					_upcoming.append(b)
+	if _upcoming.is_empty():
+		return
+	var current := _late_near
+	_late_near = _late
+	while not _upcoming.is_empty() and Time.get_ticks_usec() < stop:
+		var b: Vector2i = _upcoming.back()
+		_row(b, _future_row, _future_out)
+		_future_row += 1
+		if _future_row == int(BLOCK):
+			_prepared[b] = PackedFloat32Array(_future_out)
+			_upcoming.pop_back()
+			_future_row = 0
+			_future_out = []
+	_late_near = current
 
 func _late_sig() -> float:
 	var sig := 0.0
@@ -73,6 +162,10 @@ func _ready() -> void:
 	if (_m._blocks as Dictionary).is_empty():
 		_m._index()                            # (from the cache matojos.gd does not need it, this does)
 	var phone := OS.has_feature("mobile")
+	var args := OS.get_cmdline_user_args()
+	_visual = args.has("--sectores-visuales") and not args.has("--todo") and MapData.town == ""
+	if _visual:
+		_forecast = not args.has("--sin-hierba-previa") and not args.has("--sin-prediccion")
 	_radius = RADIUS_PHONE if phone else RADIUS_PC
 	_max = MAX_PHONE if phone else MAX_PC
 	_budget = BUDGET_PHONE if phone else BUDGET_USEC
@@ -87,10 +180,27 @@ func _ready() -> void:
 	mm.use_colors = true
 	mm.mesh = _mesh()
 	multimesh = mm
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = 1.0
+	# The buffer still streams in 8 m squares, but each plant grows in
+	# from its own root. No transparent pass or per-frame CPU rebuild.
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float edge;
+uniform float since_upload = 1.0;
+void vertex() {
+	float d = distance(MODEL_MATRIX[3].xz, CAMERA_POSITION_WORLD.xz);
+	float k = 1.0 - smoothstep(edge * 0.57, edge, d);
+	VERTEX *= k * smoothstep(0.0, 1.0, COLOR.a + since_upload);
+}
+void fragment() {
+	vec3 c = COLOR.rgb;
+	ALBEDO = OUTPUT_IS_SRGB ? c : c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
+	ROUGHNESS = 1.0;
+}
+"""
+	mat.set_shader_parameter("edge", _radius - BLOCK * 1.5)
 	material_override = mat
 
 ## none on the Lite, at Muy baja ("gente" 0), nor on a phone below Media (its "fx" under 2)
@@ -118,8 +228,13 @@ func _process(dt: float) -> void:
 	if cam == null:
 		return
 	visible = true
+	_elapsed += dt
+	if _since_upload < 1.0:
+		_since_upload = minf(1.0, _since_upload + dt / FADE_SECONDS)
+		(material_override as ShaderMaterial).set_shader_parameter("since_upload",_since_upload)
 	var p := cam.global_position
 	var k := Vector2i(floori(p.x / BLOCK), floori(p.z / BLOCK))
+	var views_changed := _visual and _update_views(k)
 	var jump := absi(k.x - _at.x) > 3 or absi(k.y - _at.y) > 3      # (a jump: the game loaded, a rescue, a cut of the camera)
 	if jump or _last == Vector3.INF or dt <= 0.0:
 		_speed = 0.0
@@ -129,30 +244,39 @@ func _process(dt: float) -> void:
 		_vel = _vel.lerp(Vector2(p.x - _last.x, p.z - _last.z) / dt, 0.15)
 	_last = p
 	_late_t += dt
-	if _late_t > 2.0 and Vector2(p.x, p.z).length() > 900.0 and k == _at:      # (out at a set: it may be built on after you came in, the Cavernas's hall)
+	if _late_t > 2.0 and k == _at and not views_changed and (Vector2(p.x, p.z).length() > 900.0 or (not _other.is_empty() and _other.values().any(func(q): return q.length() > 900.0))):
 		_late_t = 0.0
 		_kids = -1
 		_jumped = false
 		_plan(Vector2(p.x, p.z))
-	if k != _at:
+	if k != _at or views_changed:
 		_at = k
-		_jumped = jump
+		_jumped = jump or _other_cut
 		_plan(Vector2(p.x, p.z))
-		if jump and _missing > 0:
+		# Cosmetic blades can fade in over the next few frames. A sudden
+		# camera cut must not force 20 procedural blocks on the same frame.
+		if jump and not _visual and _missing > 0:
 			var t0 := Time.get_ticks_usec()
 			var n := _missing
 			for b in _want:                  # (the near ones at once then, as everything else is put up at such a moment;
 				if Vector2((b.x + 0.5) * BLOCK, (b.y + 0.5) * BLOCK).distance_to(Vector2(p.x, p.z)) > _jump_near:
 					break                        #  the rest a few a frame, as when walking: ~2 ms a block on the PC)
 				if not _done.has(b):
-					_done[b] = _work(b)
+					if _prepared.has(b) and _signature == _late_sig():
+						_done[b] = _prepared[b]
+						_prepared_hits += 1
+					else:
+						_done[b] = _work(b)
 					_missing -= 1
 			n -= _missing
-			_write()
+			_write(true)
 			if OS.is_debug_build():          # (the measure, for the tests; not in the exported game)
 				print("hierba cerca: %d blocks at once in %.1f ms, %d tufts so far (at most %d), %d blocks to go" % [n, (Time.get_ticks_usec() - t0) / 1000.0, count, _max, _missing])
+	var budget := _budget if _speed < FAST else _budget / 2
+	var stop := Time.get_ticks_usec() + budget
+	if _forecast and _other.is_empty():
+		_prepare_shot(stop - budget / 5, Vector2(p.x, p.z))
 	if _missing > 0:                             # (in a car: those ahead first -- _plan --, at half the budget)
-		var stop := Time.get_ticks_usec() + (_budget if _speed < FAST else _budget / 2)
 		while _missing > 0 and Time.get_ticks_usec() < stop:
 			if _cur == null or _done.has(_cur) or not _want.has(_cur):
 				_cur = null
@@ -183,28 +307,58 @@ func _plan(c: Vector2) -> void:
 		_kids = kids
 		var was := _late_sig()
 		_late = _m.late_places(c)
+		for other: Vector2 in _other.values():
+			if other.length() > 900.0:
+				_late = _m.late_places(other)
 		if _late_sig() != was:
+			_cur = null
 			for b in _done.keys():
 				var r := Rect2(Vector2(b.x, b.y) * BLOCK, Vector2(BLOCK, BLOCK))
 				if _late.any(func(e): return (e[2] as Rect2).intersects(r)):
 					_done.erase(b)
 	var reach := Rect2(c - Vector2.ONE * (_radius + BLOCK * 2.0), Vector2.ONE * (_radius + BLOCK * 2.0) * 2.0)
-	_late_near = _late.filter(func(e): return (e[2] as Rect2).intersects(reach))
+	if _other.is_empty():
+		_late_near = _late.filter(func(e): return (e[2] as Rect2).intersects(reach))
+	else:
+		var reaches := [reach]
+		for other: Vector2 in _other.values():
+			reaches.append(Rect2(other - reach.size * 0.5, reach.size))
+		_late_near = _late.filter(func(e):
+			for area: Rect2 in reaches:
+				if area.intersects(e[2]):
+					return true
+			return false)
 	var n := int(ceil(_radius / BLOCK))
 	var list: Array = []
 	var ahead := c                             # (in a car: nearest to where it will be in a moment first)
-	if _speed >= FAST and _vel.length() > 0.1:
+	if _other.is_empty() and _speed >= FAST and _vel.length() > 0.1:
 		ahead = c + _vel.normalized() * minf(_speed * 1.2, _radius * 0.6)
-	for bx in range(_at.x - n, _at.x + n + 1):
-		for bz in range(_at.y - n, _at.y + n + 1):
-			var mid := Vector2((bx + 0.5) * BLOCK, (bz + 0.5) * BLOCK)
-			var d := mid.distance_to(c)
-			if d < _radius + BLOCK * 0.71:
-				list.append([mid.distance_to(ahead), Vector2i(bx, bz)])
+	var ranks := {}
+	var centres := _other.duplicate()
+	centres[_at] = c
+	for at: Vector2i in centres:
+		var eye: Vector2 = centres[at]
+		var goal := ahead if at == _at else eye
+		for bx in range(at.x - n, at.x + n + 1):
+			for bz in range(at.y - n, at.y + n + 1):
+				var mid := Vector2((bx + 0.5) * BLOCK, (bz + 0.5) * BLOCK)
+				if mid.distance_to(eye) < _radius + BLOCK * 0.71:
+					var cell := Vector2i(bx, bz)
+					if _other.is_empty():
+						list.append([mid.distance_to(goal), cell])
+					else:
+						ranks[cell] = minf(ranks.get(cell, INF), mid.distance_to(goal))
+	for cell in ranks:
+		list.append([ranks[cell], cell])
 	list.sort_custom(func(a, b): return a[0] < b[0])
 	_want = list.map(func(e): return e[1])
+	if _visual and not _prepared.is_empty() and _signature == _late_sig():
+		for b in _prepared:
+			if _want.has(b) and not _done.has(b):
+				_done[b] = _prepared[b]
+				_prepared_hits += 1
 	_missing = _want.filter(func(b): return not _done.has(b)).size()
-	_write()                                   # (what it has, round the new spot: in a car the far ones drop out so)
+	_write(_visual and _jumped)
 	if _done.size() > KEEP:                    # (forget the farthest)
 		var keep := {}
 		for b in _want:
@@ -213,13 +367,28 @@ func _plan(c: Vector2) -> void:
 		_done = keep
 
 ## the buffer again, from the blocks within reach, nearest first, up to the most there may be
-func _write() -> void:
+func _write(immediate := false) -> void:
 	var buf := PackedFloat32Array()
+	var showing := {}
+	var fading := false
 	for b in _want:
 		var part: PackedFloat32Array = _done.get(b, PackedFloat32Array())
 		if (buf.size() + part.size()) / 16 > _max:
 			break
+		if part.is_empty():
+			continue
+		var start: float = _elapsed - FADE_SECONDS if immediate else _appeared.get(b,_elapsed)
+		showing[b] = start
+		var offset := buf.size()
 		buf.append_array(part)
+		var age := (_elapsed - start) / FADE_SECONDS
+		if age < 1.0:
+			fading = true
+			for i in range(offset+15,buf.size(),16):
+				buf[i] = age
+	_appeared = showing
+	_since_upload = 0.0 if fading else 1.0
+	(material_override as ShaderMaterial).set_shader_parameter("since_upload",_since_upload)
 	count = buf.size() / 16
 	multimesh.instance_count = count
 	if count > 0:

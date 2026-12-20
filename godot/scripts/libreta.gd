@@ -8,7 +8,7 @@ const SCRAPS := {
 	"puente":["puente","alberto"], "herencia":["casa","paca"], "vizum":["movil_propio","josefa"],
 	"koke":["plaza","koke"], "xandro":["plaza","xandro"], "eco":["bolsas","ecoletas"],
 	"estacion":["estacion","alberto"], "juani":["camposanto","juani"], "careta":["plaza","eusebio"],
-	"trapos":["casa","maruja"], "mazo":["agenda","josefa"],
+	"trapos":["casa","maruja"], "mazo":["agenda","josefa"], "sintrom":["sintrom","paca"], "archivo":["archivo","maruja"],
 	"menu":["kebab","josefa"], "luis":["botella","luis"], "recress":["recress","alberto"],
 	"ajedrez":["plaza","alcalde"], "jamon":["jamon",""], "bragas":["bragas","josefa"],
 	"recao":["movil_propio",""], "trabajos":["plaza","faenas"], "casa":["casa","edmundo"],
@@ -194,7 +194,10 @@ func _photo(pic: String, who: String, card: Dictionary) -> void:
 	draw_rect(frame.grow(1.5),RULE)
 	draw_rect(frame,Color("fffdf2"))
 	var box := Rect2(10,10,245,156)
-	if pic == "puente":
+	if card.get("photo") is Texture2D:
+		draw_rect(box,Color("f1e6ce"))
+		draw_texture_rect(card.photo,Rect2(69,10,126,156),false)
+	elif pic == "puente":
 		_piece(Rect2(0,0,490,312),box)
 	elif photo:
 		var w := photo.get_height()*box.size.aspect()
@@ -207,6 +210,8 @@ func _photo(pic: String, who: String, card: Dictionary) -> void:
 			draw_texture_rect_region(objects,Rect2(59,13,147,147),Inventory.art_region(pic))
 	var portrait: bool = who != "" and (card.has("signed_count") or card.has("debt") or card.state == "play" or card.has("progress"))
 	var caption: String = Loc.t("n_"+who) if portrait else card.title
+	if card.id=="pili_diaria":
+		caption = Loc.t("n_pili")
 	if pic in Inventory.ART and pic != "agenda":
 		caption = Loc.t("inv_n_"+pic)
 	_text(caption,Rect2(15,166,152 if portrait else 234,43),23,TEXT,pen,true)
@@ -236,7 +241,7 @@ func _info(card: Dictionary, who: String) -> void:
 		_text(card.debt,Rect2(12,48,210,77),42,INK,pen)
 		_text(Loc.t("n_edmundo"),Rect2(10,128,214,58),23,BROWN,pen)
 	elif card.has("progress"):
-		_text(card.title.to_upper(),title,17,LABEL,sans)
+		_text(Loc.t("booklet_who").to_upper() if card.id=="pili_diaria" else card.title.to_upper(),title,17,LABEL,sans)
 		_text(card.progress,Rect2(12,44,210,154),26,INK,pen,false,true)
 	elif card.state == "play":
 		_text(Loc.t("booklet_record").to_upper(),title,17,LABEL,sans)

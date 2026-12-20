@@ -105,6 +105,7 @@ func _fighter(at: Vector2) -> Dictionary:
 	var n = G.spawn_neighbour(at, true)
 	if n.voice == "kid":                         # (no children in this)
 		n.voice = "adult_m"
+		n.set_age()
 		n.look_data["scale"] = 1.0
 		n.set_look(n.look_data)
 	n.state = "busy"

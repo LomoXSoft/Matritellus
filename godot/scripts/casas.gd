@@ -207,6 +207,8 @@ func build(world, d: Dictionary) -> Node3D:
 		curtain.mesh = cloth
 		curtain.material_override = Tela.material()
 		curtain.extra_cull_margin = 1.5
+		if kept != null and kept.has("floor_cloth"):
+			MapData.offer_curtain(curtain, kept["floor_cloth"])
 		add_child(curtain)
 	t_commit += Time.get_ticks_usec() - t1
 	_tools.clear()                                  # (the meshes are made: what they were made from goes. Kept, the town's houses held
@@ -270,6 +272,23 @@ func _local(p: Vector2) -> Vector2:
 ## a place given along the front and out from it, on the map
 func spot(x: float, z: float) -> Vector2:
 	return o + u * x + out * z
+
+# The secondary fronts here turn onto the lamp rather than continuing
+# along the street used by the map. Like the other individual houses
+# they also build their own details on a warm house cache.
+const FarolaFronts = preload("res://scripts/fachadas_farola.gd")
+
+func _nav_14() -> void:
+	FarolaFronts.new().build(self)
+
+func _paz_sa8() -> void:
+	FarolaFronts.new().build(self)
+
+func _paz_18() -> void:
+	FarolaFronts.new().build(self)
+
+func _paz_25() -> void:
+	FarolaFronts.new().build(self)
 
 # ---------------- materials ----------------
 func _tool(key):

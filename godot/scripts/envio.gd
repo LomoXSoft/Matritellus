@@ -28,36 +28,59 @@ static func user_path(name: String) -> String:
 static func sello() -> String:
 	if _sello == "?":
 		_sello = ""
-		if (not OS.has_feature("editor") or trying or OS.get_cmdline_user_args().has("--cache-envio")) and FileAccess.file_exists(DIR + "sello.txt"):
+		var args := OS.get_cmdline_user_args()
+		# PC also bakes the room bounds, independently of the house package.
+		var baking := args.has("--cache-envio") or (args.has("--preparar") and args.has("--hornear-interiores"))
+		if (not OS.has_feature("editor") or trying or baking) and FileAccess.file_exists(DIR + "sello.txt"):
 			var f := FileAccess.open(DIR + "sello.txt", FileAccess.READ)
 			if f != null:
 				_sello = f.get_as_text().strip_edges()
 	return _sello
 
-## the shipped `name` copied to user_path(name), if there is one and it was not copied before for this package: true
-## if it was (then read it again)
+## Called only after the local reader rejected the cache. In older installations the
+## receipt is an append-only history. After A -> B -> A, B replaced A on disk even
+## though both receipts are present. Only the last one for this file still counts.
 static func fetch(name: String) -> bool:
 	if sello() == "" or OS.get_cmdline_user_args().has("--sin-envio") or MapData.town != "":      # (what is shipped is Madridejos's)
 		return false
 	var src := DIR + name
 	if not FileAccess.file_exists(src):
 		return false
-	var mark := name + " " + sello()
-	var done := ""
+	var dst := user_path(name)
+	var prefix := name + " "
+	var mark := prefix + sello()
+	var previous := ""
+	var keep := PackedStringArray()
 	if FileAccess.file_exists(_done_path()):
-		done = FileAccess.get_file_as_string(_done_path())
-	if mark in done.split("\n"):
+		for entry: String in FileAccess.get_file_as_string(_done_path()).split("\n", false):
+			var line := entry.strip_edges()
+			if line.begins_with(prefix):
+				previous = line
+			elif not line.is_empty():
+				keep.append(line)
+	if previous == mark and _same_size(src, dst):
 		return false
 	var t0 := Time.get_ticks_msec()
-	var dst := user_path(name)
 	var ok := _install(src, dst)
 	if ok:
 		var f := FileAccess.open(_done_path(), FileAccess.WRITE)
 		if f != null:
-			f.store_string(done.strip_edges() + ("\n" if done.strip_edges() != "" else "") + mark + "\n")
+			keep.append(mark)
+			f.store_string("\n".join(keep) + "\n")
 	if OS.get_cmdline_user_args().has("--timing"):
 		print("envio: %s copied from the package in %d ms (%s)" % [name, Time.get_ticks_msec() - t0, "ok" if ok else "FAILED"])
 	return ok
+
+## A receipt cannot stand in for a missing or truncated copy. Cache format and
+## fingerprint validation stay with the reader, including after a fresh copy.
+static func _same_size(src: String, dst: String) -> bool:
+	if not FileAccess.file_exists(dst):
+		return false
+	var local := FileAccess.open(dst, FileAccess.READ)
+	if local == null or local.get_length() == 0:
+		return false
+	var packed := FileAccess.open(src, FileAccess.READ)
+	return packed != null and packed.get_length() == local.get_length()
 
 static func _done_path() -> String:
 	return "user://envio_prueba.txt" if trying else DONE

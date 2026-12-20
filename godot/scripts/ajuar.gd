@@ -63,7 +63,7 @@ const SETS := {
 }
 
 static func rug(sku: String) -> bool:
-	return INFO.has(sku) and INFO[sku][2].y==0
+	return sku == "m_alfombra" or (INFO.has(sku) and INFO[sku][2].y==0)
 
 static func furnish(items: Array,stage: int,rooms: Dictionary) -> void:
 	var existing := {}

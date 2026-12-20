@@ -74,6 +74,10 @@ func _material(key) -> Material:
 	return m
 
 func build(world) -> void:
+	build_exterior(world)
+	finish_exterior()
+
+func build_exterior(world) -> void:
 	W = world
 	var data: Dictionary = MapData.mercamona
 	var o := Vector2(data["o"][0], data["o"][1]) if data.has("o") else O
@@ -98,10 +102,12 @@ func build(world) -> void:
 	_car_park()
 	home()
 	_commit()
+
+func finish_exterior() -> void:
 	_build_shut()
 	var bz := transform.basis.z
 	tienda = SuperS.new()
-	tienda.build(world, "MERCAMONA", GREEN, SET_AT, spot(11.6, 0.25), spot(11.6, 2.4), atan2(bz.x, bz.z), 1211)
+	tienda.build(W, "MERCAMONA", GREEN, SET_AT, spot(11.6, 0.25), spot(11.6, 2.4), atan2(bz.x, bz.z), 1211)
 	tienda.open = is_open
 	_tell_map()
 

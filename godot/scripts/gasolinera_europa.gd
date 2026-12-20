@@ -435,3 +435,8 @@ func surtidores() -> Array:
 		return []
 	return [{"p": _w(Vector2(float(ISLES[0]) - 1.9, PUMP_Z)), "key": "europa_sp95"},                              # (west of the first island)
 		{"p": _w(Vector2((float(ISLES[0]) + float(ISLES[1])) / 2.0, PUMP_Z)), "key": "europa_sp95"}]          # (between the two)
+
+## Keep the pump providers in scene order across arrivals and changes of town.
+func _enter_tree() -> void:
+	if not is_in_group(&"matritellus_fuel_stations"):
+		add_to_group(&"matritellus_fuel_stations")

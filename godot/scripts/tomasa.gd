@@ -10,9 +10,10 @@ extends RefCounted
 ##   - Inside los chinos, the shopkeeper ("El chino") speaks with infinitive verbs and warns you not to steal
 ##     anything because he is watching you.
 ##   - (the user, 21 November 2026) Done for the first time, she asks you to have one with her. Yes or no, you smoke
-##     it -- the game showing you what a pitillo does (fumar.gd: six hours go by, the camera up at the sky) -- and
-##     she gives you three, a key item. From then on the tobacco shelf sells packs of three (buy).
+##     it -- the game showing you what a pitillo does (fumar.gd: one hour goes by, the camera up at the sky) -- and
+##     she gives you three loose cigarettes. The shop then sells packs and singles.
 
+const GIFT := 3                 # loose cigarettes, independent of the size of a retail pack
 const PRICE := 6
 const PAY := 10
 const EVERY := 1.2
@@ -96,7 +97,7 @@ func restore() -> void:
 		n.look_data = lk
 		n.set_look(lk)
 		if G.fumar != null and not G.fumar.known():       # (saved between handing her the pack and her three)
-			G.fumar.give(G.fumar.PACK)
+			G.fumar.give(GIFT)
 	if st == "buy" or st == "give":
 		G.side = {"id": "tomasa", "who": "tomasa", "stage": st}
 		if st == "buy":
@@ -169,7 +170,7 @@ func _spawn_tobacco() -> void:
 		"label": Loc.t("inv_n_tabaco"),
 	})
 
-## (after her errand, packs of three: bought by talking to the chino, mostrador.gd, the user, 10 Dec 2026)
+## (after her errand, packs and singles: bought by talking to the chino, mostrador.gd, the user, 10 Dec 2026)
 
 func in_shop() -> bool:
 	var t = _tienda()
@@ -384,8 +385,8 @@ func _offer_smoke(who) -> void:
 func _smoke_with(who, lines_key: String) -> void:
 	G.say(who.shown_name(), Loc.t(lines_key), who.voice, func():
 		G.fumar.start(func():
-			G.fumar.give(G.fumar.PACK)
-			G.hud.toast(Loc.t("t_pitillos") % G.fumar.PACK, 3.5)
+			G.fumar.give(GIFT)
+			G.hud.toast(Loc.t("t_pitillos") % GIFT, 3.5)
 			Sfx.jingle([659, 784, 1047], 0.1)
 			_hold = false
 			n.still = false

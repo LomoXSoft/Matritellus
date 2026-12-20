@@ -22,6 +22,7 @@ var ramps: Array = []
 var spray: Array = []        # walls La Chiki told you of, not yours yet (pintadas.gd hinted)
 var saffron_shops: Array = [] # the saffron sellers, once Tía Paca has told you of them (azafran.gd): a saffron circle each
 var clothes_shops: Array = [] # the clothes, accessories and shoe shops, once Josefa's Vizum has opened them: [{p, kind}] (tiendas_ropa.gd)
+var race_lights: Array = [] # Ordered checkpoints, no connecting path.
 var race_route := PackedVector2Array() # street race circuit / sprint polyline (xandro.gd)
 var race_cars: Array = []     # street race rival dots: [[Vector2 pos, Color col], ...] (xandro.gd)
 var coop_players: Array = []  # co-op peer dots: [{p, name, color, indoors}, ...] (coop.gd)
@@ -516,6 +517,14 @@ func _draw() -> void:
 		var rcp: Vector2 = ((rc[0] as Vector2) - c) * k + half
 		draw_circle(rcp, 5.2, Color("141210"))
 		draw_circle(rcp, 3.8, rc[1] as Color)
+	for light in race_lights:
+		var offset: Vector2 = (light[0] - c) * k
+		if not full:
+			offset = offset.limit_length(sz.x / 2.0 - 20.0)
+		var point := offset + half
+		draw_circle(point, 8.0, Color("211914"))
+		draw_circle(point, 6.0, light[1])
+		draw_circle(point, 2.1, Color.WHITE)
 	var layered := _use_icons and round and not full and not dark_gps and coop_players.is_empty()
 	_show_layers(layered, givers.size())
 	if target != null:

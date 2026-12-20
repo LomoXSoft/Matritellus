@@ -39,7 +39,7 @@ var _rng := RandomNumberGenerator.new()
 ## No collision, deck, counter, light, mission slot or cashier is deferred.
 const STOCK_NEAR := 65.0
 const STOCK_BUDGET_US := 1500
-var _defer_goods := OS.get_cmdline_user_args().has("--super-cerca")
+var _defer_goods := OS.get_cmdline_user_args().has("--super-cerca") or preload("res://scripts/precarga_pc.gd").enabled
 var _shelves := []
 var _next_shelf := 0
 var _packets := []

@@ -31,6 +31,9 @@ var door_open := false
 var bays := 0                   # parking bays painted along the north wall
 var bay_spots: Array = []       # ...and each of them: [its middle on the map, the heading of a car in it with its nose to the wall, how deep it is] (Eventos's cars of the mass read it)
 static var _wall_img: ImageTexture
+const WALL_W := 128
+const WALL_H := 256
+const WALL_BYTES := WALL_W * WALL_H * 3
 
 func build(world) -> void:
 	W = world
@@ -109,8 +112,49 @@ func _text(parent: Node3D, s: String, pos: Vector3, px: int, hex: int) -> Label3
 func _wall_texture() -> ImageTexture:
 	if _wall_img != null:
 		return _wall_img
-	var w := 128
-	var h := 256
+	var data: PackedByteArray
+	var args := OS.get_cmdline_user_args()
+	if OS.get_name() in ["Windows", "Linux"] and W != null and W._cache_sitios and MapData.town == "" \
+			and not args.has("--sin-sitios-extra") and not args.has("--cache-envio") and not args.has("--envio-prueba"):
+		var script_path: String = get_script().resource_path
+		var digest := FileAccess.get_md5(script_path) + FileAccess.get_md5(script_path + "c")
+		if not digest.is_empty():
+			var key := str(Engine.get_version_info()["hex"]) + "|" + digest
+			data = _wall_pixels("user://sitios/iglesia.pared", key)
+	if data.is_empty():
+		data = _paint_wall()
+	var img := Image.create_from_data(WALL_W, WALL_H, false, Image.FORMAT_RGB8, data)
+	img.generate_mipmaps()
+	_wall_img = ImageTexture.create_from_image(img)
+	return _wall_img
+
+## Cache only RGB bytes. Doors, clocks and the nave's live colliders still build normally.
+func _wall_pixels(path: String, key: String) -> PackedByteArray:
+	var timing := OS.get_cmdline_user_args().has("--timing")
+	var t := Time.get_ticks_usec()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f != null:
+		if f.get_length() > WALL_BYTES + 8 and f.get_length() <= WALL_BYTES + 520:
+			var size := f.get_32()
+			if size + 8 + WALL_BYTES == f.get_length():
+				var head = bytes_to_var(f.get_buffer(size))
+				if head is Dictionary and head.get("key") == key and f.get_32() == WALL_BYTES:
+					var data := f.get_buffer(WALL_BYTES)
+					if data.size() == WALL_BYTES and hash(data) == head.get("hash"):
+						if timing:
+							print("iglesia-pared: read ", Time.get_ticks_usec()-t, " us")
+						return data
+		f.close()
+	var raw := _paint_wall()
+	var cache = load("res://scripts/sitios_cache.gd")
+	var saved: bool = cache._publish(path, {"key":key, "hash":hash(raw)}, raw)
+	if timing:
+		print("iglesia-pared: painted ", Time.get_ticks_usec()-t, " us, kept ", saved)
+	return raw
+
+func _paint_wall() -> PackedByteArray:
+	var w := WALL_W
+	var h := WALL_H
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4141
 	var cw := 8                                 # stones about a foot across
@@ -193,10 +237,7 @@ func _wall_texture() -> ImageTexture:
 			data[o] = int(clampf(col.r, 0.0, 1.0) * 255.0)
 			data[o + 1] = int(clampf(col.g, 0.0, 1.0) * 255.0)
 			data[o + 2] = int(clampf(col.b, 0.0, 1.0) * 255.0)
-	var img := Image.create_from_data(w, h, false, Image.FORMAT_RGB8, data)
-	img.generate_mipmaps()
-	_wall_img = ImageTexture.create_from_image(img)
-	return _wall_img
+	return data
 
 func _nave() -> void:
 	var mat := StandardMaterial3D.new()

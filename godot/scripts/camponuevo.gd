@@ -204,7 +204,19 @@ func _material(key) -> Material:
 	_mats[key] = m
 	return m
 
+var _pc_spots := []
+var _pc_collect := false
+
 func build(world) -> void:
+	_build_ground(world)
+	finish_exterior()
+
+func build_exterior(world) -> void:
+	_pc_collect = true
+	_build_ground(world)
+	_pc_collect = false
+
+func _build_ground(world) -> void:
 	W = world
 	at = O
 	level = MapData.height(map_at(WICKET_U, GATE_V + 2.5))
@@ -215,6 +227,13 @@ func build(world) -> void:
 	_outside()
 	home()
 	_commit()
+
+func finish_exterior() -> void:
+	var world = W
+	for spot in _pc_spots:
+		_install_lamp(spot[1])
+		move_child(_lights.back(), spot[0])
+	_pc_spots.clear()
 	dentro = load("res://scripts/camponuevo_dentro.gd").new()      # (the arrow stands before the wicket, in the gate's recess)
 	dentro.build_set(world, door, map_at(WICKET_U, SOUTH + 0.8), atan2(EV.x, EV.y))      # (out on the pavement before the recess, your back to the gate: the game's camera, behind you, has room over the gate)
 	dentro.open = true                                 # (no hours: the user asked for a way in, and gave none)
@@ -822,10 +841,20 @@ func _tower(c: Vector2) -> void:
 			box(-1.0 + i * 0.75, 0.12 + j * 0.45, 0.22, 0.5, 0.28, 0.012, "foco")
 	_xf = keep
 	solid(Vector3(c.x, g + 1.5, c.y), Vector3(1.0, 3.6, 1.0))
-	var lamp := SpotLight3D.new()                       # (no shadows: a new light never casts one)
 	var from := head + Vector3(0, 0.5, 0)
 	var aim := Vector3(c.x * 0.3, g, c.y * 0.3)
-	lamp.transform = Transform3D(Basis.looking_at(aim - from, Vector3.UP), from)      # (in the place's own frame)
+	var xf := Transform3D(Basis.looking_at(aim - from, Vector3.UP), from)      # (in the place's own frame)
+	if _pc_collect:
+		_pc_spots.append([get_child_count() + _pc_spots.size(), xf])
+	else:
+		_install_lamp(xf)
+	towers += 1
+	if not plano:
+		yard.append(map_at(c.x, c.y))
+
+func _install_lamp(xf: Transform3D) -> void:
+	var lamp := SpotLight3D.new()                       # (no shadows: a new light never casts one)
+	lamp.transform = xf
 	lamp.light_color = Color(1.0, 0.97, 0.9)
 	lamp.light_energy = 8.0
 	lamp.spot_range = 110.0
@@ -835,9 +864,6 @@ func _tower(c: Vector2) -> void:
 	lamp.visible = false
 	add_child(lamp)
 	_lights.append(lamp)
-	towers += 1
-	if not plano:
-		yard.append(map_at(c.x, c.y))
 
 ## the floodlights: on from dusk to midnight
 func _process(_delta: float) -> void:

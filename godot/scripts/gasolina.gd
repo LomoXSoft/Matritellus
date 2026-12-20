@@ -132,13 +132,29 @@ func _find() -> void:
 	var seen := {}
 	for e in pumps:
 		seen[e["p"]] = true
-	for n in _walk(w, 3):
+	for n in _stations(w):
 		for s in n.call("surtidores"):
 			var p: Vector2 = s["p"]
 			if seen.has(p):
 				continue
 			seen[p] = true
 			_ring(p, String(s.get("key", "gasolina")))
+
+## Match the original four levels below the world. The search stops at
+## the first provider on a branch, even if it has another one as a child.
+func _stations(w: Node) -> Array:
+	if not w.is_inside_tree():
+		return _walk(w, 3)
+	var stations := []
+	for candidate: Node in w.get_tree().get_nodes_in_group(&"matritellus_fuel_stations"):
+		var parent := candidate.get_parent()
+		var depth := 1
+		while parent != null and parent != w and depth < 4 and not parent.has_method("surtidores"):
+			parent = parent.get_parent()
+			depth += 1
+		if parent == w and candidate.has_method("surtidores"):
+			stations.append(candidate)
+	return stations
 
 func _walk(n: Node, depth: int) -> Array:
 	var out: Array = []

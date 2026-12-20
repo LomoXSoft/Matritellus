@@ -192,6 +192,11 @@ func g_uv(u: float, v: float) -> float:
 	return MapData.height(map_at(u, v)) - level
 
 func build(world) -> bool:
+	build_exterior(world)
+	finish_exterior()
+	return true
+
+func build_exterior(world) -> void:
 	W = world
 	_frame()
 	level = MapData.height(map_at(0.0, HALL_N + MID))
@@ -215,6 +220,9 @@ func build(world) -> bool:
 	_roadside()
 	home()
 	_commit()
+
+# Live flowers, grave multimeshes, shaders and tree indices are per run.
+func finish_exterior() -> void:
 	_saffron()
 	_grave_meshes()
 	_candle_glow()
@@ -222,7 +230,6 @@ func build(world) -> bool:
 	if not trees_put.is_empty():
 		W.add_trees(trees_put)
 	_whitewash(first)
-	return true
 
 ## Each moment (zonas.gd tick): the candles' glow by the night, and the whitewash of a tree a car has felled gone with
 ## it (and back with it the next day)

@@ -8,6 +8,10 @@ var _cache := {}
 var _engine: AudioStreamPlayer
 var _car: AudioStreamWAV
 var _tractor: AudioStreamWAV
+var _mobileta: AudioStreamWAV
+var _avispino: AudioStreamWAV
+var _rula: AudioStreamWAV
+var _apreta: AudioStreamWAV
 var _electric: AudioStreamWAV
 var _rev := 0.7
 ## Real recordings of horns, skids and engines (CC0: tools/sonidos_origen/CREDITOS.txt; cut by tools/sonidos_vehiculos.py).
@@ -183,11 +187,14 @@ func _ready() -> void:
 	_engine = AudioStreamPlayer.new()
 	_engine.stream = _make_engine(false)
 	_tractor = _make_engine(true)
+	_mobileta = _two_stroke("mobileta")
+	_avispino = _two_stroke("avispino")
+	_rula = _two_stroke("rula")
+	_apreta = _two_stroke("apreta")
 	_electric = _make_electric()
 	_car = _engine.stream
 	_engine.volume_db = -80.0
 	add_child(_engine)
-	_engine.play()
 	_skid = AudioStreamPlayer.new()
 	add_child(_skid)
 	for i in range(2):
@@ -320,14 +327,21 @@ func _make_trombone() -> AudioStreamWAV:
 func _make_engine(diesel: bool) -> AudioStreamWAV:
 	var f0 := 24.0 if diesel else 32.0           # whole cycles per second, so the loop joins up cleanly
 	var n := RATE
-	var parts: Array = []                        # [frequency, amplitude, phase]
+	# Double precision, as in the original Variant triples. Preserve the
+	# sample order and the three multiplications/parentheses exactly.
+	var angular := PackedFloat64Array()
+	var amplitudes := PackedFloat64Array()
+	var phases := PackedFloat64Array()
 	for k in range(1, 26):
 		var a := 1.0 / pow(float(k), 0.9 if diesel else 0.75)
 		if k % 2 == 0:
 			a *= 1.9                             # firing order: even harmonics dominate
 		if k > 14:
 			a *= 0.5
-		parts.append([f0 * k, a, randf() * TAU])
+		angular.append(TAU * (f0 * k))
+		amplitudes.append(a)
+		phases.append(randf() * TAU)
+	var count := angular.size()
 	var throb_hz := f0 / 2.0
 	var throb := 0.55 if diesel else 0.22
 	var raw := PackedFloat32Array()
@@ -336,8 +350,8 @@ func _make_engine(diesel: bool) -> AudioStreamWAV:
 	for i in range(n):
 		var t := float(i) / RATE
 		var x := 0.0
-		for q in parts:
-			x += q[1] * sin(TAU * q[0] * t + q[2])
+		for j in range(count):
+			x += amplitudes[j] * sin(angular[j] * t + phases[j])
 		x *= 1.0 - throb * 0.5 * (1.0 + sin(TAU * throb_hz * t))
 		x = tanh(x * 0.55)                       # a bit of grit
 		raw[i] = x
@@ -385,19 +399,95 @@ func _make_electric() -> AudioStreamWAV:
 	w.loop_end = n
 	return w
 
-## on = someone is driving; speed in m/s; throttle 0..1; sound = "car" | "diesel" (tractors) | "electric"
+## A little two-stroke. Uneven exhaust pulses with a short, rattling decay.
+func _two_stroke(model: String) -> AudioStreamWAV:
+	var brisk := model == "avispino"
+	var enduro := model == "rula"
+	var sport := model == "apreta"
+	var w := AudioStreamWAV.new()
+	var data := PackedByteArray()
+	data.resize(RATE * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 274
+	for i in RATE:
+		var t := float(i) / RATE
+		var cycle := 46.0*t + 0.019*sin(TAU*11.0*t) if brisk else 39.0*t + 0.045*sin(TAU*7.0*t)
+		if sport:
+			cycle = 58.0*t + 0.016*sin(TAU*9.0*t)
+		elif enduro:
+			cycle = 51.0*t + 0.027*sin(TAU*8.0*t)
+		var phase := fposmod(cycle, 1.0)
+		var burst := sin(TAU*phase*2.0) + 0.58*sin(TAU*phase*5.0) + 0.32*sin(TAU*phase*12.0)
+		burst += rng.randf_range(-0.2, 0.2)
+		if sport:
+			burst += 0.59*sin(TAU*phase*3.0) + 0.39*sin(TAU*phase*8.0)
+			burst *= exp(-2.85*phase) * (1.0 + 0.06*sin(TAU*t*15.0))
+		elif enduro:
+			burst += 0.74*sin(TAU*phase*4.0) + 0.37*sin(TAU*phase*9.0)
+			burst *= exp(-3.1*phase) * (1.0 + 0.13*sin(TAU*t*6.0))
+		elif brisk:
+			burst += 0.45*sin(TAU*phase*7.0)
+			burst *= exp(-3.9*phase) * (1.0 + 0.08*sin(TAU*t*13.0))
+		else:
+			burst *= exp(-4.3*phase) * (1.0 + 0.16*sin(TAU*t*9.0))
+		data.encode_s16(i*2, int(14500.0*tanh(burst)))
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = RATE
+	return w
+
+# The instrument and the exhaust change gears at the same indicated speed.
+func apreta_gear(kmh: float) -> int:
+	var indicated := roundi(kmh)
+	return 0 if indicated < 1 else mini(6, 1 + indicated / 12)
+
+func moped_loop(model: String) -> AudioStreamWAV:
+	if model in ["chispas","paseito"]:
+		return _electric
+	if model == "apreta":
+		return _apreta
+	if model == "rula":
+		return _rula
+	return _avispino if model == "avispino" else _mobileta
+
+## on = someone is driving; speed in m/s; throttle 0..1
 ## (`kind`: the make of car, which picks its recorded engine; without one, or for the electric Edison, the synthetic sound)
 func engine(on: bool, speed: float, throttle := 0.0, sound := "car", kind := "") -> void:
 	var diesel := sound == "diesel"
 	var want: AudioStream = _tractor if diesel else (_electric if sound == "electric" else _car)
+	var moped := sound in ["mobileta", "avispino", "rula", "apreta", "chispas", "paseito"]
+	if moped:
+		want = moped_loop(sound)
 	var recorded: AudioStream = sample(ENGINES[kind], true) if ENGINES.has(kind) and sound != "electric" else null
 	if recorded != null:
 		want = recorded
 	if _engine.stream != want:
 		_engine.stream = want
-		_engine.play()
 	if not on:
 		_engine.volume_db = -80.0
+		# A moped can cough during ignition. Keep its loop in sync until dismount.
+		if not moped and _engine.playing:
+			_engine.stop()
+		return
+	if not _engine.playing:
+		_engine.play()
+	if sound in ["chispas","paseito"]:
+		_engine.pitch_scale = 0.55 + 0.125*speed + 0.065*throttle
+		_engine.volume_db = -36.0 + 1.15*speed + 3.0*throttle
+		return
+	if moped:
+		var pitch := 0.86 + 0.117 * speed + throttle * 0.45
+		if sound == "apreta":
+			var changes := maxi(0, apreta_gear(speed * 3.6) - 1)
+			pitch = 0.78 + speed * 0.192 - 0.46 * changes + throttle * 0.39
+		elif sound == "rula":
+			var shift := minf(4.0, floorf(speed / 3.5))
+			pitch = 0.85 + speed * 0.21 - 0.52 * shift + throttle * 0.44
+		_rev = lerpf(_rev, pitch, 0.13)
+		_engine.pitch_scale = _rev
+		_engine.volume_db = -16.0 + throttle * 5.0
 		return
 	if sound == "electric":             # no gears, no idle: silent standing still, a rising whisper on the move
 		_rev = lerpf(_rev, 0.5 + speed / 24.0 + throttle * 0.06, 0.15)

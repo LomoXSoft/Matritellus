@@ -237,7 +237,7 @@ func _free_cards(t,g,ui,d) -> void:
 		return
 	_press(ui,"asun",true)
 	await t._frames(3)
-	t._check(ui.screen=="asun" and ui.remark==0 and not ui.hits.has("chat3"),"Meet Asunción at the card table")
+	t._check(g.comunidad.met("asuncion") and ui.screen=="asun" and ui.remark==0 and not ui.hits.has("chat3"),"Meet Asunción at the card table")
 	await t._shot("noria_asuncion")
 	for i in [1,4,3,2]:
 		t._check(ui.cursor=="chat"+str(i) and ui.hits.has(ui.cursor),"Available question "+str(i))
@@ -437,6 +437,7 @@ func run(t,g,shots: bool) -> void:
 	t.get_tree().process_frame.disconnect(t._read_news)
 	ui.action("last")
 	ui._resolve()
+	t._check(g.comunidad.met("facundo") and g.comunidad.met("raimundo") and g.comunidad.met("lola_tute"),"Tute partners in the Agenda")
 	t._check(ui.done() and g.pc==score+3 and g.registro().estado(entry)=="hecha","three civic points only once")
 	var saved = g._load_slot(0)
 	t._check(int(saved.stats.noria_hermanos)==5,"resolution saved")

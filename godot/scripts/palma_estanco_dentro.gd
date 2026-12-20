@@ -408,7 +408,7 @@ func _take_photo() -> void:
 	if DisplayServer.get_name() == "headless" or photo == null:
 		return
 	var args := OS.get_cmdline_user_args()
-	if args.has("--foto-envio") and not args.has("--sin-envio") and not args.has("--preparar"):
+	if (args.has("--foto-envio") or preload("res://scripts/precarga_pc.gd").enabled) and not args.has("--sin-envio") and not args.has("--preparar"):
 		var before := Time.get_ticks_usec()
 		if _read_photo():
 			photo_from_package = true

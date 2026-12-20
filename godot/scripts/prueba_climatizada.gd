@@ -4,7 +4,10 @@ func run(t,g,shots: bool) -> void:
 	var street = g.world.climatizada
 	var p = street.dentro
 	var summer = g.world.piscina_verano.dentro
+	g.fondo_casa.ocio_quiet = true
 	g.chavisca = false
+	g.day_n = 0
+	g.stats.erase(p.PASS_KEY)
 	g.weekday = 1
 	g.set_time(13)
 	g.player.p = street.spot(-8,street.DOOR)
@@ -47,7 +50,27 @@ func run(t,g,shots: bool) -> void:
 	t._check(g.entradas.enter_here()==summer,"Summer door still reaches the outdoor facility")
 	await checks._arrow(t,g,p,false)
 	t._check(g.entradas.enter_here()==p,"Entrance arrow")
+	g.money = 0
+	g._refresh_counts()
 	g.interact()
+	t._check(g._ask!=null and g._ask.sel==2 and not g.indoors,"Insufficient money leaves only cancel")
+	if g._ask==null:
+		return
+	g._choose(0)
+	t._check(g._ask!=null and not g.stats.has(p.PASS_KEY),"No ticket on credit")
+	g._choose(2)
+	g.money = 21
+	g._refresh_counts()
+	await checks._arrow(t,g,p,false)
+	g.interact()
+	if g._ask==null:
+		t._check(false,"Ticket menu before admission")
+		return
+	if shots:
+		await t._frames(88)
+		await t._shot("cubierta_taquilla")
+	g._choose(0)
+	t._check(g.money==20 and p.taquilla.remaining(g)==1 and summer.taquilla.remaining(g)==0,"Daily swim costs one euro and only admits to this pool")
 	await t._frames(12)
 	t._check(g.inside_of==p and p.visible and p.body!=null and p.body.collision_layer==1,"Indoor pool active")
 	if g.inside_of!=p:
@@ -74,18 +97,170 @@ func run(t,g,shots: bool) -> void:
 		await _photo(t,g,p,"aprendizaje",[30.95,1.83,21.94],[47.5,1.8,12.7],59)
 		await _photo(t,g,p,"gradas",[29.5,2.17,5.84],[53.1,1.96,0.31],53)
 	var count: int = p.get_child_count()
-	g.set_time(22.5)
+	await _swimming(t,g,p,shots)
 	await checks._arrow(t,g,p,true)
 	g.interact()
 	await t._frames(10)
-	t._check(not g.indoors and not p.visible and p.body.collision_layer==0 and p.site.r2==0 and g.player.p.distance_to(p.out_spawn)<0.35,"Return even after closing, deck and collisions disabled")
-	g.set_time(12)
+	t._check(not g.indoors and not p.visible and p.body.collision_layer==0 and p.site.r2==0 and g.player.p.distance_to(p.out_spawn)<0.35,"Return to parking, deck and collisions disabled")
 	await checks._arrow(t,g,p,false)
 	g.interact()
 	await t._frames(8)
-	t._check(g.inside_of==p and p.get_child_count()==count and p.site.r2>0,"No duplicated furnishings on second entry")
+	t._check(g.inside_of==p and p.get_child_count()==count and p.site.r2>0 and g.money==20,"Same-day return without new charge or duplicate furnishings")
+	await checks._arrow(t,g,p,true)
+	g.interact()
+	g.day_n = 1
+	g.weekday = 5
+	g.set_time(12)
+	g.stats["piscina_verano_pase"] = {"start":1,"days":30}
+	await checks._arrow(t,g,p,false)
+	g.interact()
+	t._check(g._ask!=null and not g.indoors and p.taquilla.remaining(g)==0 and summer.taquilla.remaining(g)==30,"Yesterday's ticket expires and the summer pass remains separate")
+	if g._ask==null:
+		return
+	g._choose(1)
+	var saved = g._load_slot(g.slot)
+	t._check(saved!=null and int(saved.money)==0 and int(saved.stats[p.PASS_KEY].start)==1 and int(saved.stats[p.PASS_KEY].days)==30 and int(saved.stats.piscina_verano_pase.days)==30,"Both passes and wallet saved together")
+	t._check(g.indoors and g.money==0 and p.taquilla.remaining(g)==30,"Monthly pass costs twenty euros and includes purchase day")
+	var clothes: Dictionary = g.player.look.duplicate(true)
+	var b = p.bath
+	b._change(2)
+	b._place(Vector2(34.84,-8.55))
+	g.interact()
+	await t._frames(35)
+	b._place(Vector2(46,-6))
+	g.interact()
+	await t._frames(16)
+	t._check(b.basin==0 and b._under>0,"Diving before closing")
+	g.set_time(17.79)
+	await t._frames(4)
+	t._check(g.indoors and p.taquilla._warning_day==g.day_n,"Last swim warning on Saturday")
+	g.set_time(18.05)
+	await t._frames(8)
+	t._check(not g.indoors and not p.visible and not p.is_processing() and g.pool_visit==null and b.basin<0 and b.suit<0 and g.player.look==clothes and g.player.p.distance_to(p.out_spawn)<0.35,"Closing underwater restores the player and street clothes")
+	if saved!=null:
+		g.stats = saved.stats.duplicate(true)
+	g.day_n = 30
+	g.set_time(13)
+	await checks._arrow(t,g,p,false)
+	g.interact()
+	t._check(g.inside_of==p and g.money==0 and p.taquilla.remaining(g)==1,"Day 30 after save reload")
+	await checks._arrow(t,g,p,true)
+	g.interact()
+	g.day_n = 31
+	await checks._arrow(t,g,p,false)
+	g.interact()
+	t._check(g._ask!=null and not g.indoors and p.taquilla.remaining(g)==0,"Pass expires on day 31")
+	if g._ask!=null:
+		g._choose(2)
+	g.chavisca = true
+	g.set_time(23)
+	await checks._arrow(t,g,p,false)
+	g.interact()
+	t._check(g.indoors and g.money==0 and p.taquilla.remaining(g)==0,"Exploration mode visits without a ticket")
 	if g.indoors:
 		g._use_door(false,p)
+
+func _swimming(t,g,p,shots: bool) -> void:
+	var b = p.bath
+	var c = g.player
+	var clothes: Dictionary = c.look.duplicate(true)
+	var wardrobe: Array = g.look_sel.duplicate(true)
+	t._check(g.pool_visit==b and b.water.size()==2 and b.ladders.size()==9 and b.showers.size()==5,"Indoor swim geometry")
+	b._place(Vector2(34.84,-8.55))
+	g.interact()
+	t._check(b._action()=="need" and b.basin<0,"Street clothes stay dry")
+	for side in [-1,1]:
+		b._place(Vector2(13.18,5.1*side))
+		c.sync()
+		g.interact()
+		t._check(g._ask!=null,"Dressing room "+str(side))
+		if g._ask==null:
+			return
+		g._choose(3)
+		t._check(b.suit<0 and c.look==clothes,"Cancel leaves outfit unchanged")
+	g.interact()
+	g._choose(0)
+	t._check(b.suit==0 and g._slot_data(g.save_si).look==wardrobe,"Temporary suit leaves wardrobe unchanged")
+	b._place(Vector2(19.88,8.9))
+	c.sync()
+	await t._frames(7)
+	t._check(b.showered and b._spray>0 and b._drops.visible,"Locker room shower")
+	b._place(Vector2(34.84,-8.55))
+	c.sync()
+	g.interact()
+	await t._frames(36)
+	t._check(b.basin==0 and b._crossing==0 and b._action()=="exit" and absf(b._at().y+6.23)<0.05,"Descent on the short axis")
+	if b.basin!=0:
+		return
+	g.cam_yaw = p.in_h
+	Input.action_press("forward")
+	await t._frames(12)
+	Input.action_release("forward")
+	t._check(b._at().x>35.05,"Swim using standard player input")
+	b._place(Vector2(40,-6.02))
+	for i in 16:
+		b.travel(Vector2.DOWN,6,0.05)
+	t._check(b._at().y< -5.23,"Lane rope holds along the length")
+	b._place(Vector2(34.3,-6.02))
+	for i in 32:
+		b.travel(Vector2.DOWN,6,0.05)
+	t._check(b._at().y> -2.25,"Can switch lanes at the turn")
+	c.h = p.in_h
+	for i in 55:
+		b.travel(Vector2.RIGHT,6,0.05)
+		b.pose(0.05)
+	c.sync()
+	t._check(b._at().x>42 and b._action()=="dive" and c.inner.rotation.x>0.95,"Length stroke and dive prompt")
+	if shots:
+		await _swimmer(t,g,p,"nadar",Vector3(45.65,1.51,-3.6),Vector3(42.4,0.39,-1.3))
+	g.interact()
+	await t._frames(18)
+	t._check(b._under>0 and b._depth>0.95 and b._action()=="surface" and b.water[0].get_shader_parameter("submerged")>0.9,"Diver visible below surface")
+	if shots:
+		await t._shot("cubierta_inmersion")
+	g.interact()
+	await t._frames(19)
+	t._check(b._under==0 and b._depth==0,"Early surface")
+	g.interact()
+	for i in 160:
+		b.travel(Vector2.RIGHT,6,0.05)
+		b.pose(0.05)
+	t._check(b._depth==0 and b._under==0 and b._at().x<58,"Automatic resurfacing and end wall")
+	b._place(Vector2(56.16,6.65))
+	g.interact()
+	await t._frames(36)
+	t._check(b.basin<0 and b._at().y>9,"Exit to dry deck across lane pool")
+	b._place(Vector2(33.76,17.75))
+	t._check(b._action()=="ramp","Teaching pool handrail prompt")
+	g.interact()
+	await t._frames(36)
+	t._check(b.basin==1 and b._at().x>36,"Ramp entry on long axis")
+	b._place(Vector2(39.8,17.75))
+	c.sync()
+	g.interact()
+	await t._frames(6)
+	t._check(b._action()=="float" and b._under==0 and b.games.mode=="" and b.towel==null,"Teaching pool float without summer activities")
+	if shots:
+		await _swimmer(t,g,p,"flotar",Vector3(43.1,1.68,16.75),Vector3(39.8,0.48,17.75))
+	b._place(Vector2(46.16,20.44))
+	g.interact()
+	await t._frames(36)
+	t._check(b.basin<0 and b._at().y>22,"Teaching pool ladder exit")
+	b._place(Vector2(15,-5.04))
+	g.interact()
+	t._check(b.suit<0 and not b.showered and c.look==clothes,"Dress in the other locker room")
+
+func _swimmer(t,g,p,title: String,eye: Vector3,focus: Vector3) -> void:
+	var fov: float = g.cam.fov
+	g.phase = "selfshot"
+	g.hud.play_ui.visible = false
+	g.cam.position = p.transform*eye
+	g.cam.look_at(p.transform*focus)
+	g.cam.fov = 46.0
+	await t._shot("cubierta_"+title)
+	g.cam.fov = fov
+	g.phase = "free"
+	g.hud.play_ui.visible = true
 
 func _photo(t,g,p,title: String,eye: Array,aim: Array,fov: float) -> void:
 	g.phase = "selfshot"

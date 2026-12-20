@@ -80,6 +80,17 @@ func prepare_appearance() -> void:
 	reset_physics_interpolation()
 var lines_key := ""          # Loc key holding several dialogues to cycle through
 var voice := "adult_m"       # a profile from Sfx.VOICES
+const Ages := preload("res://scripts/edades.gd")
+var age_years := -1
+var age_group := Ages.ADULT
+
+func set_age() -> void:
+	age_years = int(Ages.YEARS.get(id,look_data.get("age_years",-1)))
+	age_group = Ages.group(age_years,voice)
+
+func is_minor() -> bool:
+	return age_group==Ages.CHILD or (age_years>=0 and age_years<18)
+
 var line_i := 0
 var state := "idle"          # idle | walk | fly | down
 var t := 0.0
@@ -125,16 +136,43 @@ func bark(text: String, dur := 2.6) -> void:
 		_label.position = Vector3(0, 2.5 * size, 0)
 		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_label.width = 420
-		# Wenceslao mutters entire anecdotes while sweeping. Leave his face visible.
-		if lines_key == "multiusos":
+		# Longer remarks grow upward, clear of the face and the courier's helmet.
+		var pizza := id in ["reparto_toti","reparto_miguelangel"]
+		if lines_key == "multiusos" or id == "emir_kaya" or pizza:
 			_label.width = 560
 			_label.pixel_size = 0.0085
 			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-			_label.position.y = 2.06 * size
+			_label.position.y = 2.81 if pizza else (2.36 if id == "emir_kaya" else 2.06 * size)
+		if get_meta("mercao", "") == "estraperlo":
+			# Leave the talk prompt over the cap, below his short aside.
+			_label.position.y = 3.17 * size
+			_label.pixel_size = 0.0068
+			_label.width = 530
 		add_child(_label)
 	_label.text = text
 	_label.visible = true
 	_bark_t = dur
+	if state=="down":
+		_dazed_label()
+
+func _dazed_label() -> void:
+	if not _stars or not _stars.visible:
+		return
+	if not _label.has_meta("before_daze"):
+		_label.set_meta("before_daze",[_label.pixel_size,_label.width,_label.vertical_alignment,_label.position])
+		_label.pixel_size = 0.0068
+		_label.width = 675
+		_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_label.position = vis.transform * (_stars.position + _stars.basis.y*0.49)
+
+func _restore_label() -> void:
+	if _label and _label.has_meta("before_daze"):
+		var previous: Array = _label.get_meta("before_daze")
+		_label.pixel_size = previous[0]
+		_label.width = previous[1]
+		_label.vertical_alignment = previous[2]
+		_label.position = previous[3]
+		_label.remove_meta("before_daze")
 
 func is_barking() -> bool:
 	return _bark_t > 0.0
@@ -144,6 +182,7 @@ func tick_bark(dt: float) -> void:
 		_bark_t -= dt
 		if _bark_t <= 0.0:
 			_label.visible = false
+			_restore_label()
 
 # ================= knocked over: the flight and the landing (the poses: chara.gd) =================
 # The user, 30 Nov 2026: "Quedaría más natural si fueses sobre su cintura y botasen un poco" -- the flight turns about
@@ -197,6 +236,15 @@ func floor_now(face_up := true) -> void:
 	spin = 0.0
 	tumble_pose(fall_a)
 
+## Cars and two-wheelers give the owner the same extra second on the ground.
+func robbed() -> void:
+	floor_now(true)
+	fall_t -= 1.0
+	t = down_for() + 1.0
+	sync()
+	dazed(true)
+	reset_physics_interpolation()
+
 ## One step on the ground. Returns true once they are back on their feet.
 func down_tick(dt: float) -> bool:
 	fall_t += dt
@@ -208,4 +256,10 @@ func down_tick(dt: float) -> bool:
 		fall_t -= DOWN_ROLL
 		_rise_pose(PI / 2.0)
 		inner.reset_physics_interpolation()
-	return fall_pose(fall_t, fall_up, _fall_from)
+	var done := fall_pose(fall_t, fall_up, _fall_from)
+	if is_barking():
+		if _stars and _stars.visible:
+			_dazed_label()
+		else:
+			_restore_label()
+	return done

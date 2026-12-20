@@ -874,12 +874,12 @@ func _goods(s: Dictionary, rng: RandomNumberGenerator) -> void:
 		"ropa_h":
 			_rail(-hw, hw, 2.05, -d + 0.35, CLOTHES_M, rng)
 			_heaps(-hw, hw, CLOTHES_M, rng, 5)
-			_card("TODO %d €" % pr if pr > 0 else "TODO 2", -hw + 0.5)
+			_card("DESDE %d €" % pr if pr > 0 else "OFERTAS", -hw + 0.5)
 			_card("CAMISAS", hw - 0.7)
 		"ropa_m":
 			_rail(-hw, hw, 2.05, -d + 0.35, CLOTHES_F, rng)
 			_heaps(-hw, hw, CLOTHES_F, rng, 6)
-			_card("TODO %d €" % pr if pr > 0 else "TODO 2", hw - 0.5)
+			_card("DESDE %d €" % pr if pr > 0 else "OFERTAS", hw - 0.5)
 			_card("REBAJAS", -hw + 0.7)
 		"bragas":
 			_rail(-hw, hw, 2.05, -d + 0.35, PASTEL, rng, true)
@@ -888,7 +888,7 @@ func _goods(s: Dictionary, rng: RandomNumberGenerator) -> void:
 			_card("2 x 3 €", -hw + 0.5)
 		"zapatos":
 			_shoes(-hw, hw, rng)
-			_card("PAR %d €" % pr if pr > 0 else "PAR 10 €", hw - 0.6)
+			_card("DESDE %d €" % pr if pr > 0 else "ZAPATOS", hw - 0.6)
 		"cinturones":
 			_belts(-hw, hw, d, rng)
 			_card("1/2 PRECIO", 0.0)
@@ -939,7 +939,7 @@ func _goods(s: Dictionary, rng: RandomNumberGenerator) -> void:
 				bar(Vector3(-1.5, sy, 0.0), Vector3(1.5, sy, 0.0), 0.02, 0.02, TUBE)
 				for i in range(7):
 					ball(Vector3(-1.2 + i * 0.4, sy, 0.0), 0.12, [0xb8742a, 0xa8641f, 0xc8843a][(i + row) % 3], 0.8, 6, 4)
-			_card("RACIÓN %d €" % pr if pr > 0 else "POLLOS", -1.2)
+			_card("POLLO %d €" % pr if pr > 0 else "POLLOS", -1.2)
 		"telas":
 			_cloth(-hw, hw, d, rng)
 			_card("METRO 2 €", 0.0)
@@ -980,7 +980,7 @@ func _goods(s: Dictionary, rng: RandomNumberGenerator) -> void:
 		"melones":
 			_melons(-hw, hw, rng)
 			_card("MELONES", -hw + 0.7)
-			_card("RAJA %d €" % pr if pr > 0 else "SANDÍAS", hw - 0.7)
+			_card("MELÓN %d €" % pr if pr > 0 else "SANDÍAS", hw - 0.7)
 		"dulces":
 			_pastries(-hw, hw, rng)
 			_card("TORTAS", -hw + 0.6)

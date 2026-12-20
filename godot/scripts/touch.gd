@@ -130,9 +130,12 @@ func _navigation(g) -> bool:
 func _actions() -> Array:
 	return [[Loc.t("tch_ok"), "m_accept", "big"], [Loc.t("tch_back"), "m_back", ""]]
 
+func _scooter_race(g) -> bool:
+	return g!=null and g.get("phase")=="paseitos" and g.maximiliano.panel.stage in ["count","run"]
+
 # These full-screen activities take taps directly, including the first finger.
 func _activity_owns_touch(g) -> bool:
-	return g != null and (g.get("phase") in ["mazo","petanca"] or (g.get("gacha") != null and g.gacha.busy())
+	return g != null and (g.get("phase") in ["mazo","petanca","recreo","sintrom","archivo"] or (g.get("phase")=="paseitos" and not _scooter_race(g)) or (g.get("gacha") != null and g.gacha.busy())
 		or (g.get("phase") == "boxing" and g.get("boxing") != null and g.boxing.get("state") == "offer"))
 
 func refresh_activity() -> void:
@@ -186,6 +189,8 @@ func _wanted() -> Array:
 			return []                         # the envelope and the sheets take the taps themselves
 		"flyover", "cutscene", "failed", "end":
 			return [[Loc.t("tch_go_on"), "interact", "big"]]
+		"paseitos":
+			return [[Loc.t("tch_accel"),"forward","big"],[Loc.t("tch_brake"),"back",""],[Loc.t("handbrake_race"),"handbrake",""],["II","pause","top"]]
 		"rally":
 			return g.rally.touch_buttons()
 		"boxing":
@@ -232,7 +237,14 @@ func _wanted() -> Array:
 			return []                      # tap the call bubble or the phone itself
 		return [[Loc.t("tch_go_on"), "interact", "big"]]
 	var out: Array = []
+	if g.get("pool_visit")!=null and g.pool_visit.gym!=null and g.pool_visit.gym.active():
+		return [[Loc.t("gym_touch_"+g.pool_visit.gym.mode),"interact","big"],[Loc.t("gym_out"),"handbrake",""],["II","pause","top"]]
 	var prompt: String = _prompt_words(g)
+	if _cycling(g):
+		var motor: bool = g.recadera.riding.motor
+		return [[Loc.t("tch_accel" if motor else "bici_pedal"), "forward", "big"], [Loc.t("tch_brake"), "back", ""],
+			[Loc.t("tch_get_out"), "interact", ""], [Loc.t("bici_timbre" if g.recadera.riding.uses_bell() else "tch_horn"), "horn", ""],
+			[Loc.t("tch_camera"), "cam_mode", "top"], [Loc.t("tch_map"), "map", "top"], ["II", "pause", "top"]]
 	if g.get("in_car") != null:
 		# At the wheel (the user, 14 November 2026): a pedal to go, the big one; the other a brake that, once the car has
 		# stopped, is reverse (the game's own "back" does just that: it says which it is now); and the stick only steers.
@@ -274,9 +286,12 @@ func _prompt_words(g) -> String:
 		t = t.substr(1).strip_edges()
 	return t.replace("  ", " ")
 
+func _cycling(g) -> bool:
+	return g.get("recadera") != null and g.recadera.riding != null
+
 func _context_tick() -> void:
 	var g0 = _game()
-	if _stick_fb and g0 != null and g0.get("in_car") != null:
+	if _stick_fb and g0 != null and (g0.get("in_car") != null or _cycling(g0)):
 		Input.action_release("forward")           # (got in with the stick pushed: it does not drive the car on its own)
 		Input.action_release("back")
 		_stick_fb = false
@@ -294,11 +309,12 @@ func _context_tick() -> void:
 	# Accept and Back use the very same slots as Interact and Jump, even
 	# when opening the menu in a car or while the map is up.
 	var in_car: bool = not nav and g != null and g.get("in_car") != null
-	var main := s - (Vector2(135,320) if in_car else FOOT_INSET)
+	var pedals := in_car or (not nav and g != null and (_cycling(g) or _scooter_race(g)))
+	var main := s - (Vector2(135,320) if pedals else FOOT_INSET)
 	# When driving, clear the vertical lane directly above Acelerar for the slide-to-lock padlock target.
 	var arc: Array = (
 		[main + JUMP_OFFSET, main + Vector2(-185, -130), main + Vector2(0, -235), main + Vector2(-185, 179)]
-		if in_car else
+		if pedals else
 		[main + JUMP_OFFSET, main + Vector2(-140, -135), main + Vector2(10, -200), main + Vector2(-290, -90)]
 	)
 	var n_arc := 0
@@ -678,7 +694,7 @@ func _move_stick(p: Vector2) -> void:
 	var x := radial.x
 	var y := radial.y
 	var g = _game()
-	var wheel_only: bool = g != null and (g.get("in_car") != null or g.phase == "rally") and _active_menu(g) == null
+	var wheel_only: bool = g != null and (g.get("in_car") != null or _cycling(g) or g.phase in ["rally","paseitos"]) and _active_menu(g) == null
 	for pair in [["right", maxf(x, 0.0)], ["left", maxf(-x, 0.0)], ["back", maxf(y, 0.0)], ["forward", maxf(-y, 0.0)]]:
 		if wheel_only and (pair[0] == "back" or pair[0] == "forward"):
 			continue                              # (at the wheel the stick only steers: the pedals are buttons, and hold those two)

@@ -31,6 +31,8 @@ func setup(game) -> void:
 	n.state = "busy"
 	_dress()
 	home()
+	n.away = true
+	n.visible = false
 
 func setup_panel() -> void:
 	panel = preload("res://scripts/petanca_panel.gd").new()
@@ -194,18 +196,25 @@ func clear() -> void:
 	accumulator = 0.0
 	n.hand_at = null
 
-func _process(dt: float) -> void:
-	if not G._booted or G.phase not in ["free","play"] or G.paused or G.menu.visible or G.dlg!=null:
-		return
+func sync_hours() -> bool:
 	var c = G.world.centro_dia
 	var on: bool = c!=null and c.open_at(G.weekday,G.clock)
 	if n.away==on:
+		# Wait for the court to leave every player's view before changing shift.
+		if G.watching_spawn(Lane.ORIGIN) or G.watching_spawn(Lane.spot(0, 5)):
+			return not n.away
 		n.away = not on
 		n.visible = on
 		if not on:
 			clear()
 		else:
 			home()
+	return on
+
+func _process(dt: float) -> void:
+	if not G._booted or G.phase not in ["free","play"] or G.paused or G.menu.visible or G.dlg!=null:
+		return
+	var on := sync_hours()
 	_visit(dt,on)
 	if not on or G.indoors or G.player.p.distance_squared_to(Lane.ORIGIN)>3600:
 		return

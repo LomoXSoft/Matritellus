@@ -203,9 +203,10 @@ static func actors(G) -> void:
 	var folk_n: int = clampi(int(MapData.town_len / 500.0), 24, G.NEIGHBOURS_LITE if Settings.lean() else G.NEIGHBOURS)
 	for i in range(folk_n if not walk.is_empty() else 0):
 		var kind: int = G.NEIGHBOUR_MIX[i % G.NEIGHBOUR_MIX.size()]
-		var n = G._add_npc("", G._neighbour_look(G.NEIGHBOUR_VOICES[kind]), G.NEIGHBOUR_VOICES[kind], walk.pick_random().a, randf_range(-4.0, 4.0))
+		var n = G._add_npc("", G.street_look(i), G.NEIGHBOUR_VOICES[kind], walk.pick_random().a, randf_range(-4.0, 4.0))
 		n.lines_key = "generic"
 		n.line_i = randi() % 1000
+		n.set_meta("street_index",i)
 		n.display_name = str(kind)
 		n.walker = i % 6 != 0
 		n.wside = 1.0 if randf() < 0.5 else -1.0

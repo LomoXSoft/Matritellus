@@ -121,6 +121,10 @@ func _round(img: Image, n) -> Texture2D:
 			out.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(out)
 
+func sync_hours() -> void:
+	_t = 0.0
+	tick(0.0, G.player.p)
+
 func tick(dt: float, pp: Vector2) -> void:
 	_t -= dt
 	if _t <= 0.0:

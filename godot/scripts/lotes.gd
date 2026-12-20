@@ -24,7 +24,11 @@ const Districts = preload("res://scripts/barrios.gd")
 const Slabs = preload("res://scripts/aceras_lotes.gd")
 var districts: Districts
 var _wall_index := {}
-var _near_houses: bool = OS.get_cmdline_user_args().has("--barrios") and not OS.get_cmdline_user_args().has("--todo")
+var _sectors := (OS.get_cmdline_user_args().has("--sectores") or OS.get_cmdline_user_args().has("--sectores-visuales")) and packed
+var _near_houses: bool = (_sectors or OS.get_cmdline_user_args().has("--barrios")) and not OS.get_cmdline_user_args().has("--todo")
+## A phone can rebuild locally after a rejected seed. Keep the optional wall
+## directory even when this launch draws the whole town, just like the installer.
+var _index_walls := packed and MapData.town == ""
 const CELL := 128.0                # the plain colours, where nearly all the triangles are: squares small enough to leave out of the picture
 const CELL_BIG := 512.0           # the rest -- painted walls, brick, wood, each colour and way round its own mesh -- few triangles, many meshes
 ## On a phone, the plain colours' meshes packed (Sistemas, 28 Nov 2026; the user: lower the video memory "solo para
@@ -60,6 +64,7 @@ const FINE_OUT := 140.0
 const FINE_EVERY := 150
 var _fine := {}                   # square -> {"mi": its MeshInstance3D, "c": its box's centre, "z": packed, "rs": unpacked size, "s": unpacked, waiting, "task": its WorkerThreadPool task or -1}
 var _fine_next := 0
+var _fine_eyes := PackedVector3Array()
 var fine_on := 0                  # of them, on the card now (the self-test)
 var _last := {}                  # square ("s:x:y" small, "b:x:y" big) -> the last house in it (its index in MapData.houses)
 
@@ -84,15 +89,19 @@ var stats := {}                   # (--timing) kind of material -> [meshes, tria
 const CACHE := "user://casas.cache"
 const CACHE_MARK := "MATRITELLUS-CASAS-2"
 const MAX_RECORD := 128 * 1024 * 1024
-const CACHE_SCRIPTS := ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_data", "barrios"]
+const CACHE_SCRIPTS := ["casas", "casas_calles", "fachadas_farola", "lotes", "parts", "texturas", "tela", "map_data", "barrios"]
 ## The package may bring it made (envio.gd; Android, 5 Dec 2026): tools/caches_envio.py runs the game with `--preparar
 ## --cache-envio`, which builds the houses afresh and writes them to user://casas_envio.cache under ship_key() instead
 ## of cache_key() (an exported game's scripts are compiled, the editor's are not: their fingerprints never meet). A game
-## whose own cache does not fit copies the shipped one in once, and reads either fingerprint from then on.
+## with a valid local cache keeps it. Desktop exports read the seed in place. Mobile installs its own copy.
 const Envio = preload("res://scripts/envio.gd")
 static var envio_out: bool = OS.get_cmdline_user_args().has("--cache-envio")
-var _slab_cache := OS.get_cmdline_user_args().has("--aceras-cache")
-var _bake_slabs := _slab_cache and envio_out and OS.get_cmdline_user_args().has("--preparar")
+# The desktop installer writes the local cache, without --cache-envio.
+# Keep the package baker and other towns opt-in. A first run without an
+# installer writes the same local records so later boots can reuse them.
+var _desktop_slabs := not envio_out and OS.get_name() in ["Windows", "Linux"] and MapData.town == ""
+var _slab_cache := (_desktop_slabs or OS.get_cmdline_user_args().has("--aceras-cache")) and not OS.get_cmdline_user_args().has("--sin-aceras-cache")
+var _bake_slabs := _slab_cache and (_desktop_slabs or (envio_out and OS.get_cmdline_user_args().has("--preparar")))
 var _slab_hits := 0
 var _slab_meshes := 0
 var _slab_us := 0
@@ -104,6 +113,9 @@ var cache_state := "off"          # "off", "read", "writing", "written", or "bro
 var t_cache := 0                  # microseconds spent reading or writing it
 var cache_bytes := 0
 var _in: FileAccess
+const PC_HOUSES := "res://envio/casas.cache"
+const PC_BROKEN := "user://casas_envio_rechazada.txt"
+var _pc_seed := false
 const Reader = preload("res://scripts/lectura_lotes.gd")
 var _reader: Reader
 var _index := {}                  # square -> [where each of its meshes is in the file]
@@ -111,6 +123,7 @@ var _fine_index := {}             # one colf per small square, indexed without o
 var _fine_deferred := 0           # (--timing) bytes that did not have to be unpacked to build the town
 var _index_end := 0               # end of the record area, before the index
 var _out: FileAccess
+var _temp_path: String
 var _out_index := {}
 var _read := {}                   # squares already read
 var _houses := {}                 # house id -> {"v": what its building left in its variables, "k": its materials' keys}: those that are
@@ -139,7 +152,7 @@ func keep_house(id: String, vars: Dictionary, keys: Array, cloth: Mesh = null) -
 		curtain_bytes += z.size()
 	_houses[id] = record
 
-func _curtain(meta) -> ArrayMesh:
+func _curtain(meta, replay: Dictionary) -> ArrayMesh:
 	if not restore_cloth or _in == null or not (meta is Array) or meta.size() != 4:
 		return null
 	for value in meta:
@@ -164,6 +177,9 @@ func _curtain(meta) -> ArrayMesh:
 		return null
 	curtains += 1
 	curtain_bytes += zs
+	# Only the transient replay dictionary, never the persistent house index.
+	if MapData.floor_reuse and MapData.town == "" and surfaces[0].get("format") == MapData.CLOTH_FORMAT:
+		replay["floor_cloth"] = surfaces[0]
 	return am
 
 ## what was kept of a house that is nothing but its pieces (null: build it)
@@ -171,18 +187,41 @@ func house(id: String):
 	var h = _houses.get(id)
 	if h != null:
 		if h.has("cloth"):
-			var mesh := _curtain(h["cloth"])
+			h = h.duplicate(false)
+			var mesh := _curtain(h["cloth"], h)
 			if mesh == null:
 				return null  # regenerate all house state, including the cloth, as on a miss
-			h = h.duplicate(false)
 			h["cloth"] = mesh
 		replayed += 1
 	return h
 
+## Desktop exports can reuse local Madridejos geometry across game updates.
+## Older exports or a mismatched manifest retain the version and file dates.
+static func _pc_fingerprints() -> PackedStringArray:
+	if envio_out or OS.has_feature("editor") or OS.get_name() not in ["Windows", "Linux"] or MapData.town != "" or OS.get_cmdline_user_args().has("--sin-envio"):
+		return PackedStringArray()
+	var file := FileAccess.open("res://envio/huellas_pc.txt", FileAccess.READ)
+	if file == null or file.get_length() > 512:
+		return PackedStringArray()
+	var fields := file.get_as_text().strip_edges().split("|")
+	if fields.size() != 4 or fields[0] != "PC1" or fields[1] == "" or fields[1] != Envio.sello():
+		return PackedStringArray()
+	for i in [2, 3]:
+		if fields[i].length() != 64 or not fields[i].is_valid_hex_number(false):
+			return PackedStringArray()
+	return fields
+
+static func places_key() -> String:
+	var base := cache_key()
+	var pc := _pc_fingerprints()
+	return base if pc.is_empty() else base + "|sites:" + pc[3]
+
 static func cache_key() -> String:
 	if envio_out:
 		return ship_key()
-	var parts: Array = [CACHE_MARK, str(ProjectSettings.get_setting("application/config/version", "")), str(Engine.get_version_info().get("string", "")),
+	var pc := _pc_fingerprints()
+	var revision := str(ProjectSettings.get_setting("application/config/version", "")) if pc.is_empty() else "pc1:" + pc[2]
+	var parts: Array = [CACHE_MARK, revision, str(Engine.get_version_info().get("string", "")),
 		RenderingServer.get_current_rendering_method(), FileAccess.get_md5(MapData.data_file("map.json")), str(CELL), str(CELL_BIG), "packed" if packed else "plain", "yeso%d" % (CELL if plaster_small else CELL_BIG)]
 	for s in CACHE_SCRIPTS:                       # (an exported game has them compiled: .gdc)
 		var p := "res://scripts/%s.gd" % s
@@ -192,7 +231,7 @@ static func cache_key() -> String:
 		parts.append(FileAccess.get_md5(pt) + FileAccess.get_md5(pt + "c"))
 	Tex.pick("render")
 	parts.append(str(Tex._picks))
-	if not OS.has_feature("editor"):              # (and the game's own files: a rebuilt game is another game)
+	if pc.is_empty() and not OS.has_feature("editor"):
 		var exe := OS.get_executable_path()
 		if exe != "" and FileAccess.file_exists(exe):
 			parts.append("%d:%d" % [FileAccess.get_modified_time(exe), FileAccess.get_modified_time(exe.get_basename() + ".pck")])
@@ -222,23 +261,43 @@ func cache_begin(use: bool) -> void:
 		if sk != "":
 			keys.append(sk)
 		_open_cache(keys)
-		if not dry and Envio.fetch("casas.cache"):
-			_open_cache(keys)
+		if not dry and sk != "":
+			if OS.has_feature("precarga_pc") and not Envio.trying:
+				# Keep local PC1 first. Never install a second copy, even on a key mismatch.
+				if _can_read_pc_seed():
+					_open_cache([sk], PC_HOUSES)
+			elif Envio.fetch("casas.cache"):
+				_open_cache(keys)
 	if not dry:
-		_out = FileAccess.open(cache_path() + ".tmp", FileAccess.WRITE)
+		_temp_path = ProjectSettings.globalize_path(cache_path()) + ".%d.tmp" % OS.get_process_id()
+		_out = FileAccess.open(_temp_path, FileAccess.WRITE)
 		if _out != null:
 			_out.store_var({"key": key})
 			cache_state = "writing"
 	t_cache += Time.get_ticks_usec() - t0
 
-func _open_cache(keys: Array) -> void:
-	var f := FileAccess.open(cache_path(), FileAccess.READ)
-	if f != null and not _read_index(f, keys):
+func _can_read_pc_seed() -> bool:
+	if not FileAccess.file_exists(PC_HOUSES) or OS.get_cmdline_user_args().has("--sin-casas-envio"):
+		return false
+	if _pc_fingerprints().is_empty():
+		return false
+	var marker := FileAccess.open(PC_BROKEN, FileAccess.READ)
+	return marker == null or marker.get_length() > 128 or marker.get_as_text() != Envio.sello()
+
+func _open_cache(keys: Array, seed_path := "") -> void:
+	var f := FileAccess.open(cache_path() if seed_path == "" else seed_path, FileAccess.READ)
+	if f == null:
+		return
+	if not _read_index(f, keys, seed_path):
 		f.close()
+		return
+	_pc_seed = seed_path != ""
+	if _pc_seed and OS.get_cmdline_user_args().has("--timing"):
+		print("buildings: houses read directly from PCK")
 
 ## A broken index or damaged detail must be rejected BEFORE casas.gd skips the houses' work.
 ## Read the packed colf blocks once here. Transfer them to _fine as their squares come up.
-func _read_index(f: FileAccess, keys: Array) -> bool:
+func _read_index(f: FileAccess, keys: Array, seed_path := "") -> bool:
 	if f.get_length() <= 32:
 		return false
 	var head = f.get_var()
@@ -271,7 +330,7 @@ func _read_index(f: FileAccess, keys: Array) -> bool:
 		return false
 	var source: FileAccess
 	if fine_on_disk and fine_from_index and not details.is_empty():
-		source = FileAccess.open(f.get_path_absolute(), FileAccess.READ)
+		source = FileAccess.open(f.get_path_absolute() if seed_path == "" else seed_path, FileAccess.READ)
 		if source != null and source.get_length() != f.get_length():
 			source = null
 	for cell in details:
@@ -294,9 +353,9 @@ func _read_index(f: FileAccess, keys: Array) -> bool:
 			d["z"] = z
 	# The optional section is backward compatible: missing or invalid metadata
 	# keeps the regular whole-town path, with no deferred wall records.
-	if _near_houses and Settings.lean() and MapData.town == "" and idx.has("walls"):
+	if _near_houses and (_sectors or Settings.lean()) and MapData.town == "" and idx.has("walls"):
 		var candidate := Districts.new()
-		if candidate.open_cache(f, idx, seen, end):
+		if candidate.open_cache(f, idx, seen, end, seed_path):
 			districts = candidate
 	_fine_file = source
 	_in = f
@@ -307,9 +366,13 @@ func _read_index(f: FileAccess, keys: Array) -> bool:
 	cache_bytes = f.get_length()
 	dry = true
 	cache_state = "read"
-	if districts == null and fine_from_index and OS.get_cmdline_user_args().has("--casas-anticipadas"):
+	# Consume the installer's records in their original order. Only the
+	# decompression of up to two cells runs ahead of the scene thread.
+	var flags := OS.get_cmdline_user_args()
+	var local_pc := not envio_out and MapData.town == "" and OS.get_name() in ["Windows", "Linux"]
+	if districts == null and fine_from_index and not flags.has("--sin-casas-anticipadas") and (local_pc or flags.has("--casas-anticipadas")):
 		_reader = Reader.new()
-		_reader.begin(f.get_path_absolute(), end, _index, details)
+		_reader.begin(f, end, _index, details, seed_path)
 	return true
 
 ## a mesh just made, into the cache as the graphics card has it
@@ -327,7 +390,7 @@ func _keep(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int, slab_st
 	_out.store_32(z.size())
 	_out.store_32(raw.size())
 	_out.store_buffer(z)
-	if (envio_out or _near_houses) and Districts.eligible(cell, gk):
+	if (envio_out or _near_houses or _index_walls) and Districts.eligible(cell, gk):
 		_wall_index[at] = Districts.describe(cell, mi, gk, turn, tris, z, raw.size())
 	if gk is String and gk == "colf":
 		var center := mi.mesh.get_aabb().get_center()
@@ -351,7 +414,8 @@ func _flush_cached(cell: String) -> void:
 		if districts != null and districts.index.has(at):
 			var entry: Dictionary = districts.index[at]
 			var key: String = entry["kind"]
-			if key == "col" or _mats.has(key):
+			# Keep wall shadow casters even outside the camera disc, including at sunrise.
+			if key == "col" or (not _sectors and _mats.has(key)):
 				var proxy := MeshInstance3D.new()
 				_place(cell, proxy, key, entry["turn"], entry["tris"])
 				districts.attach(at, proxy)
@@ -783,7 +847,7 @@ func flush(cell: String) -> void:
 
 ## a square's small pieces off the card, kept packed (`z`: the packed record already, from the cache; empty: read back now)
 func _fine_hold(cell: String, mi: MeshInstance3D, center: Vector3, z: PackedByteArray, rs: int, detail := {}) -> void:
-	var e := {"mi": mi, "c": center, "z": z, "rs": rs, "s": null, "task": -1}
+	var e := {"mi": mi, "c": center, "z": z, "rs": rs, "s": null, "task": -1, "retry": 0}
 	_fine[cell] = e
 	if _fine_file != null and not detail.is_empty():
 		e["file_at"] = int(detail["at"]) + 8
@@ -868,35 +932,56 @@ func _lean(arrays: Array, flags: int) -> ArrayMesh:
 	im.generate_lods(25.0, 60.0, [])
 	return im.get_mesh()
 
-## the camera is at `eye`: the small pieces near it onto the card, those far off let go of
-func stream(eye: Vector3, now := false) -> void:
+## Never evict a detail needed by another player. Camera cuts bypass the
+## 150 ms poll but only wait for the newly visible meshes, not all jobs.
+func stream(eye: Vector3, now := false, cameras: Array = []) -> void:
 	if _fine.is_empty():
 		return
 	var t := Time.get_ticks_msec()
-	if t < _fine_next and not now:
+	if cameras.is_empty() and not now and t < _fine_next and _fine_eyes.size() == 1 and eye.distance_squared_to(_fine_eyes[0]) < 36.0:
 		return
+	var eyes := PackedVector3Array([eye])
+	for camera in cameras:
+		if is_instance_valid(camera) and camera.is_inside_tree() and camera.global_position != eye:
+			eyes.append(camera.global_position)
+	if t < _fine_next and not now:
+		var moved := eyes.size() != _fine_eyes.size()
+		if not moved:
+			for i in eyes.size():
+				if eyes[i].distance_squared_to(_fine_eyes[i]) >= 36.0:
+					moved = true
+					break
+		if not moved:
+			return
+	_fine_eyes = eyes
 	_fine_next = t + FINE_EVERY
 	_fine_pending.clear()                         # (the town is built: stream() itself waits for the tasks from now on)
 	var puts := 0                                 # (at "no limit", every square at once: a few each time, not a freeze)
 	var started := 0
+	var ahead := districts.prediction if districts != null else Vector3.ZERO
+	var shot := districts.destination if districts != null else Vector3.INF
 	for cell in _fine:
 		var e: Dictionary = _fine[cell]
-		if int(e["task"]) >= 0:
-			if not now and not WorkerThreadPool.is_task_completed(int(e["task"])):
-				continue
-			WorkerThreadPool.wait_for_task_completion(int(e["task"]))
-			e["task"] = -1
-		if t < int(e.get("retry", 0)):
-			continue
 		var mi: MeshInstance3D = e["mi"]
 		if not is_instance_valid(mi):
 			continue
 		var r: float = mi.visibility_range_end        # (0: drawn from any distance -- every one kept on the card)
 		var d: float = eye.distance_to(e["c"])        # (visibility ranges go by the distance to the box's centre)
+		for i in range(1, eyes.size()):
+			d = minf(d, eyes[i].distance_to(e["c"]))
+		var urgent := now or (r > 0.0 and d < r + 8.0)
+		if int(e["task"]) >= 0:
+			if not urgent and not WorkerThreadPool.is_task_completed(int(e["task"])):
+				continue
+			_fine_reap(e)
+		if t < int(e.get("retry", 0)):
+			continue
 		if mi.mesh == null:
-			if not (r <= 0.0 or d < r + FINE_IN):
+			var prepare := (ahead != Vector3.ZERO and (eye + ahead).distance_to(e["c"]) < r + 28.0) \
+				or (shot.is_finite() and shot.distance_to(e["c"]) < r + 16.0)
+			if not (r <= 0.0 or d < r + FINE_IN or prepare):
 				e["s"] = null                         # (unpacked for nothing: the camera went off again)
-			elif now or (r > 0.0 and d < r + 8.0):    # in the picture already, or about to: there and then
+			elif urgent:    # in the picture already, or about to: there and then
 				if e["s"] == null:
 					_fine_unpack(e)
 				_fine_put(e)
@@ -907,7 +992,7 @@ func stream(eye: Vector3, now := false) -> void:
 			elif started < 3:
 				e["task"] = WorkerThreadPool.add_task(_fine_unpack.bind(e))
 				started += 1
-		elif r > 0.0 and d > r + FINE_OUT:
+		elif r > 0.0 and d > r + FINE_OUT and (not shot.is_finite() or shot.distance_to(e["c"]) >= r + 16.0):
 			mi.mesh = null
 			fine_on -= 1
 
@@ -949,23 +1034,28 @@ func flush_all() -> void:
 			_in = null
 		if cache_state.begins_with("broken"):     # (never again from this one: the next run builds the town and keeps it anew)
 			push_warning("The houses' cache is " + cache_state)
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(cache_path()))
+			if _pc_seed:
+				# A late failure cannot replay the skipped houses. Rebuild locally on next start.
+				var marker := FileAccess.open(PC_BROKEN, FileAccess.WRITE)
+				if marker != null:
+					marker.store_string(Envio.sello())
+					marker.close()
+			else:
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(cache_path()))
 	elif _out != null:
 		var t0 := Time.get_ticks_usec()
 		_write_index()
+		_wall_index.clear()  # serialized, no longer needed by the writer
 		cache_bytes = _out.get_position()
-		var whole: bool = _out.get_error() == OK      # (a full disk: better none than half of one)
+		_out.flush()
+		var whole: bool = _out.get_error() == OK and _out.get_length() == cache_bytes
 		_out.close()
 		_out = null
-		var d := DirAccess.open("user://")
-		var name := cache_path().get_file()
-		if d != null and not whole:
-			d.remove(name + ".tmp")
-			cache_state = "broken: could not be written whole"
-		elif d != null:
-			if d.file_exists(name):
-				d.remove(name)
-			cache_state = "written" if d.rename(name + ".tmp", name) == OK else "broken: could not be put in its place"
+		if whole and DirAccess.rename_absolute(_temp_path, ProjectSettings.globalize_path(cache_path())) == OK:
+			cache_state = "written"
+		else:
+			DirAccess.remove_absolute(_temp_path)
+			cache_state = "broken: could not be put in its place" if whole else "broken: could not be written whole"
 		t_cache += Time.get_ticks_usec() - t0
 	if OS.get_cmdline_user_args().has("--timing"):
 		if OS.get_cmdline_user_args().has("--lotes-huella"):

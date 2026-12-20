@@ -30,8 +30,9 @@ LOGS = os.path.join(ROOT, "logs")
 
 def others_running() -> bool:
     try:
-        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Godot*", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=20).stdout
-        return "Godot" in out
+        # tasklist uses the local Windows code page even when Python runs in UTF-8 mode.
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Godot*", "/FO", "CSV", "/NH"], capture_output=True, timeout=20).stdout
+        return any(row.lower().startswith(b'"godot') for row in out.splitlines())
     except Exception:
         return False
 

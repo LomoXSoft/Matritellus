@@ -11,6 +11,18 @@ const INK := 0x283641
 const LAP := Rect2(33,-7.25,25,15)
 const SCHOOL := Rect2(35,14,13,7.5)
 const SITE := [Vector2(0,-11),Vector2(63,-11),Vector2(63,11.5),Vector2(53,24.5),Vector2(27,24.5),Vector2(24,16),Vector2(0,16)]
+const PASS_KEY := "piscina_climatizada_pase"
+const TURN := 2.5
+const LANE := 2.5
+var taquilla := preload("res://scripts/piscina_verano_taquilla.gd").new(PASS_KEY)
+var bath := preload("res://scripts/bano.gd").new(true)
+var basins := [LAP,SCHOOL]
+var crew
+var swimmers
+var bikes: Array[Dictionary] = []
+var enter_key: String:
+	get:
+		return "p_entrar" if golismeo() or taquilla.remaining(W.get_parent())>0 else "verano_prompt"
 var door_out: Vector2
 var out_spawn: Vector2
 var out_h: float
@@ -48,6 +60,26 @@ func setup(world,door: Vector2,spawn: Vector2) -> void:
 	site = _poly_deck(PackedVector2Array(SITE),level)
 	radius2 = site.r2
 	visible = false
+	process_priority = 100
+	set_process(false)
+
+func request_entry(g) -> void:
+	taquilla.request(g,self)
+
+func _process(_dt: float) -> void:
+	var g = W.get_parent()
+	if not g.indoors or g.inside_of!=self:
+		prepare_visit(false)
+		return
+	taquilla.closing(g,self)
+
+# The last 2.5 metres at each end are open for turning and changing lanes.
+func lane_step(previous: Vector2,target: Vector2) -> Vector2:
+	if target.x>LAP.position.x+TURN and target.x<LAP.end.x-TURN:
+		var lane := clampi(floori((previous.y-LAP.position.y)/LANE),0,5)
+		var lower := LAP.position.y+lane*LANE
+		target.y = clampf(target.y,lower+0.52,lower+LANE-0.52)
+	return target
 
 func room_at(_p: Vector2) -> Dictionary:
 	return {} # Orbit camera with wall avoidance, including in the changing rooms.
@@ -64,6 +96,19 @@ func prepare_visit(on: bool) -> void:
 	site.r2 = radius2 if on else 0.0
 	body.collision_layer = 1 if on else 0
 	visible = on
+	if on:
+		bath.begin(W.get_parent(),self)
+		if crew!=null:
+			crew.visit(true)
+		if swimmers!=null:
+			swimmers.visit(true)
+	else:
+		if crew!=null:
+			crew.visit(false)
+		if swimmers!=null:
+			swimmers.visit(false)
+		bath.finish()
+	set_process(on)
 
 func _block(x: float,z: float,w: float,d: float,h: float,key) -> void:
 	box(x,0,z,w,h,d,key)
@@ -86,7 +131,7 @@ func _build() -> void:
 			box(-0.02,-0.1,-0.21,w+0.04,h+0.1,0.218,RED)
 			for j in int(w/1.5):
 				box(j*1.5,0,0.01,0.018,3.8,0.021,WINE)
-			box(0,3.82,0.015,w,h-3.82,0.13,0xb6b6af)
+			box(0.034,3.82,0.015,w-0.068,h-3.84,0.13,0xb6b6af)
 		home()
 	_roof()
 	_lobby()
@@ -110,28 +155,28 @@ func _glazing(w: float,h: float) -> void:
 		box(x,0,0,0.078,h,0.15,WINE)
 		# Soft silhouettes of the trees outside the lower panes.
 		box(x,0.19,-0.025,size,0.53,0.02,0x9ca992)
-		box(x,2.8,0,size,h-2.8,0.055,"shade")
+		box(x+0.037,2.8,0.018,size-0.061,h-2.822,0.043,"shade")
 		for y in [2.77,3.9,5.02,6.14]:
 			if y<h:
-				box(x,y,0.08,size,0.065,0.09,0xb0a594)
+				box(x+0.038,y,0.08,size-0.067,0.065,0.09,0xb0a594)
 		if j%3==0:
 			bar(Vector3(x,2.84,0.14),Vector3(x+size,h,0.14),0.065,0.066,0xaa9b88)
 
 func _roof() -> void:
 	# Two longitudinal pitches and a translucent band above the teaching pool.
 	for x in [0,12]:
-		box(x,5.2,-11,12.05,0.16,27,0xdedbd0)
+		box(x-0.037,5.2,-11.032,12.091,0.16,27.067,0xdedbd0)
 	for i in 24:
-		box(i,4.94,-11,0.132,0.29,27,TIMBER)
+		box(i+0.043,4.94,-10.97,0.132,0.29,26.94,TIMBER)
 	for z in [-9.4,-2.1,2.1,10.3,15.2]:
-		box(0,4.48,z,24,0.52,0.32,TIMBER)
+		box(0.053,4.48,z,23.91,0.52,0.32,TIMBER)
 		for x in [3.4,8.8,14.4,19.5]:
 			box(x,4.35,z+0.01,2.37,0.083,0.23,"tube")
-	box(24,6.6,-11,39,0.2,22.55,0xdad7ca)
-	box(24,5.17,-11,0.21,1.53,22.55,0xcdccc4)
-	box(24,5.18,11.42,39,1.43,0.11,"shade")
+	box(23.95,6.6,-11.06,39.12,0.2,22.68,0xdad7ca)
+	box(24.022,5.17,-11.035,0.21,1.57,22.615,0xcdccc4)
+	box(24.07,5.18,11.42,38.91,1.46,0.11,"shade")
 	for x in [26,32,38,44,50,56]:
-		box(x,5.18,11.36,0.18,1.43,0.17,FRAME)
+		box(x,5.15,11.34,0.18,1.51,0.215,FRAME)
 		box(x,0.92,-10.9,1.37,0.9,0.063,TILE)
 		for j in 4:
 			box(x+0.12,1.12+j*0.15,-10.8,1.04,0.068,0.028,0x348099 if j<3 else WINE)
@@ -143,19 +188,19 @@ func _roof() -> void:
 		var c := wing[0]
 		tri(Vector3(a.x,5.15,a.y),Vector3(b.x,5.15,b.y),Vector3(c.x,5.15,c.y),0xe5ddcb,Vector3.DOWN)
 	for i in 22:
-		box(24,6.32,-10.65+i,39,0.295,0.16,TIMBER)
+		box(24.082,6.32,-10.65+i,38.87,0.295,0.16,TIMBER)
 	for i in 13:
 		box(26.9,4.88,11.7+i,35.6-i*0.77,0.3,0.14,TIMBER)
 	for i in 7:
 		var x := 25.5+6.05*i
 		box(x,5.39,-11,0.35,1.0,22.62,TIMBER)
-		box(x,5.36,-11,0.36,0.065,22.62,FRAME)
+		box(x-0.018,5.36,-10.97,0.386,0.065,22.57,FRAME)
 		var d := minf(13.0,(63-x)*1.3)
 		box(x,4.24,11.36,0.37,0.72,d,TIMBER)
 		_block(x-0.045,11.1,0.44,0.46,6.52,TIMBER)
 		for z in [-8.7,1,9.7]:
 			box(x-0.046,5.03,z,0.45,0.33,0.36,INK)
-			box(x-0.027,4.99,z,0.41,0.05,0.34,"tube")
+			box(x-0.027,4.99,z+0.018,0.41,0.05,0.322,"tube")
 		box(x+0.02,3.1,10.92,0.32,0.54,0.2,INK)
 		box(x+0.05,3.16,10.9,0.26,0.37,0.03,0x4e565d)
 	_duct(Vector3(29,4.09,-10.85),Vector3(29,4.09,10.32))
@@ -251,12 +296,19 @@ func _lockers(s: int) -> void:
 	var lo := -11.0 if s<0 else 2.0
 	var hi := -2.0 if s<0 else 11.0
 	var mid := (lo+hi)/2
+	for x in [13.1,15.46,17.4]:
+		bath.cabins.append(Vector2(x,s*5.45))
+		bath.cabins.append(Vector2(x,s*8.95))
+	bath.cabins.append(Vector2(21.54,mid))
+	for i in 3:
+		if i<2 or s>0:
+			bath.showers.append(Vector2(19.88+1.4*i,s*8.9))
 	_block(11,lo,0.24,9,4.42,RED)
 	_block(23.8,lo,0.24,9,4.42,RED)
 	_block(11,lo if s>0 else hi-0.2,1.2,0.2,3.64,RED)
 	_block(14.55,lo if s>0 else hi-0.2,6.12,0.2,3.64,RED)
 	_block(22.96,lo if s>0 else hi-0.2,1.04,0.2,3.64,RED)
-	_block(11,lo if s<0 else hi-0.16,13,0.16,4.35,TILE)
+	_block(11.075,lo+0.052 if s<0 else hi-0.212,12.88,0.16,4.35,TILE)
 	box(11,3.64,s*1.9-0.079,13,1.54,0.158,"shade")
 	box(11,2.74,s*1.91-0.08,13,0.9,0.16,RED)
 	_label("VESTUARIO "+("1" if s<0 else "2"),10.97,2.18,mid,0.005)
@@ -269,7 +321,7 @@ func _lockers(s: int) -> void:
 	for i in 4:
 		var col := 11.48+i*2.83
 		box(col,2.38,end+0.25-s*0.59,2.73,1.68,0.11,"shade")
-		box(col+1.29,2.38,end+0.25-s*0.59,0.089,1.68,0.14,CHROME)
+		box(col+1.29,2.35,end+0.23-s*0.59,0.089,1.74,0.16,CHROME)
 	for i in 8:
 		box(11.24,1.5,mid-3.3+i*0.88,0.107,0.107,0.37,TILE)
 		box(11.36,1.54,mid-3.19+i*0.88,0.055,0.09,0.055,CHROME)
@@ -310,7 +362,7 @@ func _gym() -> void:
 	_block(11,10.96,0.24,4.84,4.45,RED)
 	_block(11.26,11.01,12.71,4.71,4.5,0xbfb8ab)
 	box(0,0.012,7.36,11,0.023,8.4,0xd7b26e)
-	box(0.03,0.83,8.1,0.12,3.47,7.47,"day")
+	box(0.03,0.83,8.1,0.14,3.47,7.47,"day")
 	for i in 5:
 		box(0.15,0.83,8.1+1.83*i,0.11,3.51,0.066,CHROME)
 	box(0.08,0.05,15.55,10.88,4.48,0.17,0xefe9dc)
@@ -325,16 +377,14 @@ func _gym() -> void:
 		var z := 9.5+3.46*floorf(i/3.0)
 		for offset in [-0.53,0.53]:
 			box(x-0.38,0.05,z+offset,0.76,0.102,0.08,INK)
-		bar(Vector3(x,0.14,z-0.53),Vector3(x,0.14,z+0.53),0.12,0.12,TILE)
+		bar(Vector3(x,0.14,z-0.49),Vector3(x,0.14,z+0.56),0.12,0.12,TILE)
 		bar(Vector3(x,0.12,z-0.42),Vector3(x,0.96,z+0.37),0.12,0.12,TILE)
 		bar(Vector3(x,0.1,z+0.36),Vector3(x,1.29,z-0.44),0.09,0.09,INK)
 		box(x-0.18,0.94,z+0.19,0.36,0.12,0.36,INK)
-		box(x-0.14,1.26,z-0.51,0.28,0.1,0.19,0x394659)
-		box(x-0.09,1.36,z-0.48,0.18,0.019,0.11,0x8cddcd)
+		box(x-0.14,1.25,z-0.51,0.28,0.136,0.19,0x394659)
+		box(x-0.09,1.37,z-0.48,0.18,0.035,0.11,0x8cddcd)
+		bikes.append(preload("res://scripts/gimnasio_modelo.gd").make_bike(self,x,z))
 		for s in [-1,1]:
-			var end := Vector3(x+0.15*s,0.42+0.16*s,z+0.11)
-			bar(Vector3(x,0.42,z+0.03),end,0.046,0.044,CHROME)
-			cbox(end,Vector3(0.13,0.046,0.17),INK)
 			bar(Vector3(x+s*0.29,1.28,z-0.48),Vector3(x+s*0.29,1.42,z-0.27),0.065,0.067,INK)
 		box(x-0.32,1.27,z-0.48,0.64,0.096,0.079,INK)
 		for j in 14:
@@ -355,7 +405,7 @@ func _pool(r: Rect2,lanes: bool) -> void:
 	var w := r.size.x
 	var d := r.size.y
 	box(x-0.58,0.008,z-0.58,w+1.16,0.042,d+1.16,TILE)
-	box(x-0.23,0.05,z-0.23,w+0.46,0.036,d+0.46,0x78b5c5)
+	box(x-0.23,0.034,z-0.23,w+0.46,0.052,d+0.46,0x78b5c5)
 	# Project a rippled image of the overhead timber and high windows into
 	# the surface, without another viewport or screen-space reflections.
 	var key := "lengths" if lanes else "teaching"
@@ -364,19 +414,20 @@ func _pool(r: Rect2,lanes: bool) -> void:
 	water.set_shader_parameter("span",r.size)
 	water.set_shader_parameter("lanes",lanes)
 	_mats[key] = water
+	bath.water.append(water)
 	quad(Vector3(x,0.102,z),Vector3(x+w,0.102,z),Vector3(x+w,0.102,z+d),Vector3(x,0.102,z+d),key,Vector3.UP,[Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN])
 	solid(Vector3(r.get_center().x,1.3,r.get_center().y),Vector3(w,2.65,d))
 	for side in [0,1]:
 		for i in int(w*5):
-			box(x+i*0.2,0.05,z-0.52+(d+0.26)*side,0.022,0.008,0.245,0xa9aea8)
+			box(x+i*0.2,0.016,z-0.52+(d+0.795)*side,0.022,0.049,0.245,0xa9aea8)
 		for j in int(d*5):
-			box(x-0.52+(w+0.26)*side,0.05,z+j*0.2,0.245,0.008,0.022,0xa9aea8)
-		_ladder(x+1.84,z+side*d,side*2-1)
-		_ladder(x+w-1.84,z+side*d,side*2-1)
+			box(x-0.52+(w+0.795)*side,0.016,z+j*0.2,0.245,0.049,0.022,0xa9aea8)
+		_ladder(x+1.84,z+side*d,side*2-1,0 if lanes else 1)
+		_ladder(x+w-1.84,z+side*d,side*2-1,0 if lanes else 1)
 	if lanes:
 		for i in range(1,6):
-			for j in 50:
-				var col := 0xd13843 if j<9 or j>40 or j%5==0 else 0xfff7f1
+			for j in range(5,45):
+				var col := 0xd13843 if j<10 or j>39 or j%5==0 else 0xfff7f1
 				bar(Vector3(x+j*0.5,0.153,z+i*2.5),Vector3(x+(j+1)*0.5,0.153,z+i*2.5),0.105,0.105,col)
 		# Pool hoist seat and pivot.
 		drum(Vector3(40,0,-7.95),0.12,0.09,1.68,CHROME)
@@ -385,12 +436,14 @@ func _pool(r: Rect2,lanes: bool) -> void:
 		box(39.7,0.85,-7.16,0.6,0.54,0.11,TILE)
 		solid(Vector3(40,0.9,-7.76),Vector3(0.65,1.75,1.02))
 	else:
+		bath.ladders.append({"point":Vector2(x,r.get_center().y),"normal":Vector2.LEFT,"basin":1,"ramp":true})
 		for rail in [17.12,18.43]:
 			bar(Vector3(34.15,0,rail),Vector3(34.15,1.1,rail),0.064,0.064,CHROME)
 			bar(Vector3(34.15,1.1,rail),Vector3(35,1.1,rail),0.064,0.064,CHROME)
 			bar(Vector3(35,1.1,rail),Vector3(36.8,0.1,rail),0.064,0.064,CHROME)
 
-func _ladder(x: float,z: float,s: int) -> void:
+func _ladder(x: float,z: float,s: int,index: int) -> void:
+	bath.ladders.append({"point":Vector2(x,z),"normal":Vector2(0,s),"basin":index})
 	for offset in [-0.31,0.31]:
 		var last := Vector3(x+offset,0.02,z+s*0.63)
 		for i in 11:
@@ -405,7 +458,7 @@ func _gallery() -> void:
 	# Raked visitor seating facing the turning end of the long pool.
 	for i in 5:
 		box(24.11,0,-10.65,4.14-i*0.78,0.35+i*0.38,8.48,0xb7b2ac)
-		box(28.21-i*0.78,0.29+i*0.38,-10.65,0.076,0.06,8.48,0x666666)
+		box(28.21-i*0.78,0.29+i*0.38,-10.61,0.076,0.076,8.4,0x666666)
 	solid(Vector3(26.19,1,-6.43),Vector3(4.21,2.1,8.55))
 	for i in 8:
 		box(28.36,0,-10.45+i*1.16,0.05,1.37,0.05,CHROME)
@@ -432,6 +485,6 @@ func _gallery() -> void:
 		_block(x,24.16,0.94,0.17,1.79,0x319cbd)
 	# Shadow joints of the poolside slabs.
 	for i in 37:
-		box(24.1+i,0.001,-11,0.015,0.004,22.45,0x788385)
+		box(24.1+i,-0.015,-10.98,0.015,0.028,22.43,0x788385)
 	for j in 23:
-		box(24,0.001,j-10.6,38.94,0.004,0.013,0x788385)
+		box(24.034,-0.015,j-10.6,38.91,0.028,0.013,0x788385)

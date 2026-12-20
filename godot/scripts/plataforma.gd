@@ -204,7 +204,7 @@ func givers(_free_hands: bool) -> Array:
 			var out: Array = []
 			for id in THREE:
 				var n = G.named.get(id)
-				if not won(id) and n != null and is_instance_valid(n) and not n.away and n.visible:
+				if not won(id) and n != null and is_instance_valid(n) and not n.away and (n.visible or id == "ecoletas"):
 					out.append(n)
 			return out
 	return []
@@ -272,6 +272,8 @@ func _talk_meet(a) -> void:
 
 func _begin() -> void:
 	G.stats["est_on"] = true
+	if G.paseos.on:
+		G.eco.sync_routine()
 	var a = alberto()
 	G.say(a.shown_name(), Loc.t("est_go"), a.voice, func():
 		G.side = {"id": "estacion", "stage": "tres", "who": ""}

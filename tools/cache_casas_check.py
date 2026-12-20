@@ -60,8 +60,8 @@ def tell_apart(a: list, b: list) -> str:
 
 
 def godot_running() -> bool:
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Godot*"], capture_output=True, text=True).stdout
-    return "godot" in out.lower()
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Godot*", "/FO", "CSV", "/NH"], capture_output=True, timeout=20).stdout
+    return any(row.lower().startswith(b'"godot') for row in out.splitlines())
 
 
 def boot(flag: str, log: Path, window: bool, movil: bool = False) -> str:

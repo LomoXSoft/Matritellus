@@ -659,3 +659,8 @@ func surtidores() -> Array:
 	if pumps == 0 or fill_spot == Vector2.ZERO:
 		return []
 	return [{"p": fill_spot, "key": "labradores_sp95"}]
+
+## Keep the pump providers in scene order across arrivals and changes of town.
+func _enter_tree() -> void:
+	if not is_in_group(&"matritellus_fuel_stations"):
+		add_to_group(&"matritellus_fuel_stations")

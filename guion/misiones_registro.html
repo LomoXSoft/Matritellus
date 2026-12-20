@@ -33,6 +33,8 @@ flowchart LR
   careta[&quot;Una careta pa&#x27;l Eusebio&quot;]:::historia
   trapos[&quot;Los trapos sucios de la Eufrasia&quot;]:::historia
   mazo[&quot;A Dios rogando y con el mazo dando&quot;]:::historia
+  sintrom[&quot;La ruta del Sintrom&quot;]:::historia
+  archivo[&quot;¿Y tú de quién eres?&quot;]:::historia
   menu[&quot;El menú de la Josefa&quot;]:::encargo
   luis[&quot;En el amor y en kebab&quot;]:::encargo
   recress[&quot;Un torneo en los Galaxy Recress&quot;]:::encargo
@@ -40,6 +42,7 @@ flowchart LR
   jamon[&quot;El jamón de los jueves&quot;]:::encargo
   tomasa[&quot;Un paquete pa la Tomasa&quot;]:::encargo
   pili[&quot;Los bacaladitos de la Pili&quot;]:::encargo
+  pili_diaria[&quot;Que no salga de aquí&quot;]:::encargo
   javi[&quot;Los pollos de Javi&quot;]:::encargo
   bragas[&quot;Las bragas de la Josefa&quot;]:::encargo
   recao[&quot;El recao del martes&quot;]:::encargo
@@ -50,6 +53,7 @@ flowchart LR
   cacas[&quot;Las mierdas de perro&quot;]:::fondo
   rey_bomba[&quot;El rey de la bomba&quot;]:::encargo
   toalla_heredia[&quot;Hay clases y «clases»&quot;]:::encargo
+  bego[&quot;La última noche de la Bego&quot;]:::encargo
   petanca[&quot;Por un milímetro&quot;]:::encargo
   hermanos_noria[&quot;Las diez de últimas&quot;]:::encargo
   tute[&quot;Tute&quot;]:::juego
@@ -80,12 +84,15 @@ flowchart LR
   juani --&gt; careta
   careta --&gt; trapos
   trapos --&gt; mazo
+  mazo --&gt; sintrom
+  sintrom --&gt; archivo
   movil --&gt; menu
   menu --&gt; luis
   puente --&gt; recress
   recress --&gt; ajedrez
   menu --&gt; jamon
   herencia --&gt; pili
+  pili --&gt; pili_diaria
   menu --&gt; javi
   vizum --&gt; bragas
   bragas --&gt; recao
@@ -93,6 +100,7 @@ flowchart LR
   herencia --&gt; casa
   puente --&gt; pintadas
   eco --&gt; cacas
+  sintrom --&gt; bego
   movil --&gt; box
   menu --&gt; rina
   ajedrez --&gt; ajedrez_humano
@@ -119,6 +127,8 @@ flowchart LR
 <tr class='historia'><td>Una careta pa&#x27;l Eusebio</td><td>historia</td><td>El Eusebio (por teléfono) y La Maruja (plaza)</td><td>La aparición del cementerio</td><td>tras la Juani, una mañana (7:00–10:00) llama el Eusebio: recoge a la Maruja en la plaza (antes de las 12:30) y llévala a Camuñas, en coche por la A-4 o en autobús (pagas los dos billetes); en la plaza del Reloj ve los Pecados y Danzantes (9:30–13:30); compra una careta en el puesto del Pecado (15, 15 y 30 €) y vuelve al kiosco. Si llegáis tarde, otra mañana</td><td>+5 PC y +10 confianza (Eusebio y Maruja); la careta comprada queda en tu armario y el Eusebio se la pone ese día</td></tr>
 <tr class='historia'><td>Los trapos sucios de la Eufrasia</td><td>historia</td><td>La Maruja (llamada y plaza)</td><td>Una careta pa&#x27;l Eusebio</td><td>desde la mañana siguiente a la careta (8–12), habla con la Maruja, la Josefa y la Paca. Identifica el aparador en Cash Mover y guarda la distribución con él colocado en casa.</td><td>+5 PC, aparador de la Eufrasia y la libreta de la difunta</td></tr>
 <tr class='historia'><td>A Dios rogando y con el mazo dando</td><td>historia</td><td>La Josefa</td><td>Los trapos sucios de la Eufrasia</td><td>Tras leer la libreta, coteja los recibos de la Josefa, ayuda a Reme la Taquillera, participa en los recortes y recupera la máquina de coser.</td><td>5 PC, concurso de recortes y portada en la hemeroteca</td></tr>
+<tr class='historia'><td>La ruta del Sintrom</td><td>historia</td><td>Tía Paca</td><td>A Dios rogando y con el mazo dando</td><td>Desde la mañana siguiente a la máquina, de 8 a 14. Comisión del centro de día, tres apoyos y fiesta en Cavernas de 18 a 23.</td><td>5 PC, ficha del ropero y lista, turnos de barra, ropero y baile, tardeo de los domingos y encargo de Bego</td></tr>
+<tr class='historia'><td>¿Y tú de quién eres?</td><td>historia</td><td>Diurno Correa</td><td>La ruta del Sintrom</td><td>Dos días después del tardeo, de lunes a viernes de 8 a 14. Recoge las cartas, reparte con Salva y Chechu y participa en Radio Patio.</td><td>5 PC, calco de la Maruja, portada, dos repartos de Correa y concurso en el Centro de Información Juvenil</td></tr>
 <tr class='encargo'><td>El menú de la Josefa</td><td>encargo</td><td>Josefa</td><td>El móvil de la Josefa</td><td>con el negocio informática</td><td>20 €, +10 confianza, 3 PC; abre los restaurantes</td></tr>
 <tr class='encargo'><td>En el amor y en kebab</td><td>encargo</td><td>Don Luis</td><td>El menú de la Josefa</td><td>con los restaurantes, con el kebab abierto</td><td>30 €, +10 confianza, 3 PC y un kebab</td></tr>
 <tr class='encargo'><td>Un torneo en los Galaxy Recress</td><td>encargo</td><td>Alberto</td><td>El puente del Alberto</td><td>con el puente abierto, o te llama 12 h después</td><td>200 €, 3 PC; abre el Recress y sus juegos</td></tr>
@@ -126,18 +136,20 @@ flowchart LR
 <tr class='encargo'><td>El jamón de los jueves</td><td>encargo</td><td>un vecino conocido (llamada)</td><td>El menú de la Josefa</td><td>los jueves de 8 a 12</td><td>20 €, +10 confianza, 3 PC</td></tr>
 <tr class='encargo'><td>Un paquete pa la Tomasa</td><td>encargo</td><td>Tomasa Malvora</td><td>—</td><td>con los chinos abiertos, desde el principio</td><td>10 €, +10 confianza, 3 PC y 3 pitillos</td></tr>
 <tr class='encargo'><td>Los bacaladitos de la Pili</td><td>encargo</td><td>La Pili</td><td>Hacienda somos todos</td><td>después de la herencia, de 8 a 22</td><td>50 € y 30 PC</td></tr>
+<tr class='encargo'><td>Que no salga de aquí</td><td>encargo</td><td>La Pili</td><td>Los bacaladitos de la Pili</td><td>Una vez al día, de 8 a 22 h, desde el día siguiente a Los bacaladitos de la Pili</td><td>5 PC y 2 de confianza</td></tr>
 <tr class='encargo'><td>Los pollos de Javi</td><td>encargo</td><td>Javi</td><td>El menú de la Josefa</td><td>martes y domingos</td><td>30–150 € y +2 confianza</td></tr>
 <tr class='encargo'><td>Las bragas de la Josefa</td><td>encargo</td><td>Josefa (llamada)</td><td>A falta de pan...</td><td>un martes de 8 a 12 con El Mercao&#x27; vendiendo, después del Vizum</td><td>+3 PC y +10 confianza; cuenta que hay mercao todos los martes</td></tr>
 <tr class='encargo'><td>El recao del martes</td><td>encargo</td><td>un vecino conocido (llamada)</td><td>Las bragas de la Josefa</td><td>los martes de 9 a 13 con El Mercao&#x27; vendiendo, desde el martes siguiente a las bragas de la Josefa; hay hasta el miércoles por la noche</td><td>+3 PC y +10 confianza; si no llega antes del jueves, -5 confianza y una llamada</td></tr>
 <tr class='encargo'><td>El rey de la bomba</td><td>encargo</td><td>Julito Tomate</td><td>—</td><td>Con el socorrista de la piscina de verano durante el baño</td><td>3 PC y confianza con Julito y Sinaí</td></tr>
 <tr class='encargo'><td>Hay clases y «clases»</td><td>encargo</td><td>Mariajo Heredia</td><td>—</td><td>Con Mariajo en el césped de la piscina de verano</td><td>3 PC y confianza con Mariajo y Puri</td></tr>
+<tr class='encargo'><td>La última noche de la Bego</td><td>encargo</td><td>Bego la del Ropero</td><td>La ruta del Sintrom</td><td>Tras el tardeo, hablar con Bego en el guardarropa, hacer la foto en la azotea y entregársela abajo</td><td>2 PC</td></tr>
 <tr class='encargo'><td>Por un milímetro</td><td>encargo</td><td>Arturito el Bolas</td><td>—</td><td>Pista de petanca del jardín del centro de día, durante la apertura</td><td>3 PC, bolas de oro y copa</td></tr>
 <tr class='encargo'><td>Las diez de últimas</td><td>encargo</td><td>Facundo Del Álamo, el Bocachancla</td><td>—</td><td>en la mesa de cartas del centro de día, junto a la calle de la Noria</td><td>3 PC</td></tr>
 <tr class='fondo'><td>La herencia de la Eufrasia</td><td>fondo</td><td>Edmundo Monedero</td><td>Hacienda somos todos</td><td>pagada la deuda, una obra tras otra</td><td>la casa y sus obras</td></tr>
 <tr class='fondo'><td>Las pintadas de las peñas</td><td>fondo</td><td>Chiki</td><td>El puente del Alberto</td><td>al volver con Alberto con las firmas</td><td>+50 confianza, 3 PC</td></tr>
 <tr class='fondo'><td>El azafrán</td><td>fondo</td><td>el pueblo</td><td>—</td><td>siempre</td><td>6 € la rosa; 50 € en las tiendas de azafrán</td></tr>
 <tr class='fondo'><td>Las mierdas de perro</td><td>fondo</td><td>El Ecoletas</td><td>Mascarillas pa los abuelos</td><td>con las bolsas, cada día</td><td>+1 PC cada una</td></tr>
-<tr class='trabajo'><td>Trabajos (El de las faenas, en la plaza; Henry, menos los jueves)</td><td>trabajo</td><td>El de las faenas, Henry</td><td>Hacienda somos todos</td><td>siempre (Henry, menos los jueves)</td><td>solo dinero</td></tr>
+<tr class='trabajo'><td>Trabajos (El de las faenas, en la plaza; Henry, menos los jueves)</td><td>trabajo</td><td>El de las faenas, Henry, Salva y Chechu</td><td>Hacienda somos todos</td><td>Henry descansa los jueves. En Correa, cartas a pie y paquetes en moto desde la misión 16, de lunes a viernes de 8 a 20.</td><td>solo dinero</td></tr>
 <tr class='juego'><td>Tute</td><td>juego</td><td>Centro de día</td><td>—</td><td>en la mesa con la baraja</td><td>1 PC por victoria con los puntos cívicos activos</td></tr>
 <tr class='juego'><td>Dominó</td><td>juego</td><td>Centro de día</td><td>—</td><td>en la mesa del dominó</td><td>1 PC por victoria con los puntos cívicos activos</td></tr>
 <tr class='juego'><td>Bingo</td><td>juego</td><td>Centro de día</td><td>—</td><td>en la mesa de la cafetería</td><td>1 PC por victoria con los puntos cívicos activos</td></tr>
@@ -150,7 +162,7 @@ flowchart LR
 <tr class='juego'><td>Las apuestas de El Cuartos</td><td>juego</td><td>Julianito El Cuartos</td><td>El nuevo piloto del Kokas</td><td>campo nuevo 10:00–23:00, un partido al día</td><td>cuota por población, hasta 500 €</td></tr>
 <tr class='sistema'><td>Las tiendas de ropa</td><td>sistema</td><td>las tiendas de ropa</td><td>A falta de pan...</td><td>tras el Vizum</td><td>ropa</td></tr>
 <tr class='sistema'><td>Vender azafrán</td><td>sistema</td><td>las tiendas de azafrán</td><td>Hacienda somos todos</td><td>tras la charla del curro</td><td>50 € la rosa</td></tr>
-<tr class='sistema'><td>Los pitillos</td><td>sistema</td><td>los chinos del Arroyuelo</td><td>Un paquete pa la Tomasa</td><td>3 por 6 €</td><td>pasan 6 horas</td></tr>
+<tr class='sistema'><td>Los pitillos</td><td>sistema</td><td>los chinos del Arroyuelo</td><td>Un paquete pa la Tomasa</td><td>20 por 6 € o 1 suelto por 1 €</td><td>pasan 6 horas</td></tr>
 <tr class='sistema'><td>Cartas desde Correa</td><td>sistema</td><td>Correa</td><td>—</td><td>de lunes a viernes de 8 a 20</td><td>confianza al día siguiente</td></tr>
 <tr class='sistema'><td>Las máquinas de bolas</td><td>sistema</td><td>las máquinas de bolas</td><td>—</td><td>siempre</td><td>las figuras de los vecinos</td></tr>
 </table>

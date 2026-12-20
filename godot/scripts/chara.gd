@@ -116,6 +116,8 @@ var _carro: Node3D = null  # the shopping trolley an old neighbour pulls along (
 var _carro_k := 0.0        # 0 stood upright beside them .. 1 tipped back on its wheels, pulled along
 const CARRO_TIP := 0.68    # how far it leans back when pulled (radians from upright)
 const CARRO_LONG := 0.72   # from its axle to its handle
+const YouthWear := preload("res://scripts/jovenes.gd")
+var _handheld: Node3D
 var _phone: Node3D
 var punch := 0.0          # > 0 while throwing a punch (seconds left)
 var look: Dictionary = {}  # what they were last made to look like
@@ -212,6 +214,8 @@ func hop_more(dt: float) -> void:
 		hop_k = minf(1.0, hop_k + dt * 2.2)
 var _hx := 0.46            # how far out the hands hang (further on a wider body)
 var _girth := 1.0
+const Silhouette := preload("res://scripts/silueta.gd")
+var physique := ""
 
 func setup(o: Dictionary) -> void:
 	setup_body()
@@ -282,7 +286,7 @@ func sit(o: Dictionary, driving: bool) -> Node3D:
 	_fr.visible = not driving
 	if not driving:
 		for f in [_fl, _fr]:
-			f.position = Vector3(f.position.x * 0.85, 0.27, 0.4)
+			f.position = Vector3(f.position.x * 0.85, 0.27, 0.54 if physique==Silhouette.TERNESCO else 0.4)
 			f.rotation.x = -0.35
 	# everything from the neck down leans back about the hips; everything above goes with the neck, and stays upright
 	var torso := Node3D.new()
@@ -308,8 +312,9 @@ func sit(o: Dictionary, driving: bool) -> Node3D:
 		_hl.position = Vector3(-0.3, 0.74, 0.8)
 		_hr.position = Vector3(0.3, 0.74, 0.8)
 	else:
-		_hl.position = Vector3(-0.2, 0.5, 0.36)
-		_hr.position = Vector3(0.2, 0.5, 0.36)
+		var lap := 0.71 if physique==Silhouette.TERNESCO else 0.36
+		_hl.position = Vector3(-0.2, 0.5, lap)
+		_hr.position = Vector3(0.2, 0.5, lap)
 	var todo: Array = [vis]
 	while not todo.is_empty():          # (inside a car nobody's own shadow is missed, and there are many of these parts)
 		var n: Node = todo.pop_back()
@@ -504,6 +509,7 @@ func set_look(o: Dictionary) -> void:
 	_look_feet(o)
 	_look_hair(o)
 	_look_acc(o)
+	_handheld = YouthWear.dress(self,o) if o.has("youth_style") else null
 	Parts.thin(vis)
 	if merge_ok and not track_layers:
 		_merge_pieces(eyes[0], eyes[1])
@@ -527,7 +533,8 @@ func _look_clothes(o: Dictionary) -> Dictionary:
 	neck = Node3D.new()
 	inner.add_child(neck)
 	var skin: int = o.get("skin", 0xf6c9a0)
-	_girth = float(o.get("build", 1.0))
+	physique = Silhouette.profile(o)
+	_girth = float(o.get("build", 1.0)) if physique=="" else 1.0
 	var top_id: int = int(o.get("top", 0))
 	_hx = _r(0.68) + 0.096 + _top_pad(top_id) * _girth * 0.62
 	var body_hex: int = o["shirt"]
@@ -557,13 +564,30 @@ func _look_clothes(o: Dictionary) -> Dictionary:
 	_add("body", body_hex, Vector3(0, 0.62, 0), Vector3(_girth, 1.0, _girth))
 	_tag_since("body", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
-	_add("head", skin, Vector3(0, 1.38, 0), Vector3.ONE)
+	var skull := _add("head", skin, Vector3(0, 1.38, 0), Vector3.ONE)
+	if physique==Silhouette.TERNESCO:
+		skull.mesh = Silhouette.cheeks(skull.mesh,0.0)
 	_tag_since("head", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	_clothes(top_id, o["shirt"], skin)
 	Confeccion.bottom(self, int(o.get("bottom", 0)), top_id)
 	_tag_since("top", _ti, _tn)
 	_layers(top_id)                              # (a toquilla and a mandil, over any top: 25 Nov 2026)
+	if physique!="":
+		Silhouette.fit_since(self,1) # The neck is the first child.
+		var ease := _top_pad(top_id)
+		if physique==Silhouette.TERNESCO and top_id in [22,29,34,44,61,63,65,68,74,84,86,87,88]:
+			ease += 0.033 # room for the waist sash
+		if int(o.get("toquilla",-1))>=0:
+			ease += 0.079
+		if int(o.get("mandil",-1))>=0 or int(o.get("pendant",0))==8:
+			ease += 0.028
+		_hx = Silhouette.hand_x(physique,ease)
+		if physique==Silhouette.MAZAO:
+			var sleeve: int = skin if top_id in [8,22,49,51,89] else Confeccion.fabric_colour(top_id,o["shirt"])
+			for side in [-1,1]:
+				var shoulder := _add("ball",sleeve,Vector3(side*0.531,0.835,0),Vector3(0.164,0.151,0.199))
+				shoulder.rotation.z = -side*0.35
 	return o
 
 func _look_features(o: Dictionary) -> Array:
@@ -588,7 +612,12 @@ func _look_features(o: Dictionary) -> Array:
 	for sx in [-1.0, 1.0]:
 		if sx < 0.0 and int(o.get("tatu_cara", 0)) == 4:
 			continue                                 # (the tribal covers that cheek)
-		_acc("ball", 0xf59a8c, Vector3(sx * 0.3, 1.27, 0.37), Vector3(0.09, 0.06, 0.04))
+		if physique==Silhouette.TERNESCO:
+			if String(o.get("careta",""))!="":
+				continue
+			_acc("ball",0xf59a8c,Vector3(sx*0.326,1.255,0.374),Vector3(0.108,0.067,0.044))
+		else:
+			_acc("ball", 0xf59a8c, Vector3(sx * 0.3, 1.27, 0.37), Vector3(0.09, 0.06, 0.04))
 	_nose(int(o.get("nose", 0)), skin)
 	var brows: int = o.get("brows", 3)
 	var brow_c: int = int(o.get("brow_color", -1))
@@ -609,12 +638,19 @@ func _look_feet(o: Dictionary) -> void:
 	var ankle: int = o.get("socks", skin)            # (socks under sandals or slides: the foot shows in their colour)
 	var shod: int = int(o.get("shoe_type", FIRST_CALZADO))     # (neighbours who say nothing of it: the new trainers, as the user asked on 16 Nov 2026)
 	var fx: float = 0.17 * lerpf(1.0, _girth, 0.55)
+	if physique!="":
+		fx = 0.229 if physique==Silhouette.TERNESCO else 0.186
 	_fl = _foot(-fx, shoes, shod, ankle)
 	_fr = _foot(fx, shoes, shod, ankle)
 	_hl = Parts.part("ball", skin, Vector3(-_hx, 0.68, 0), HAND_SIZE)
 	_hl.name = "hand_l"
 	_hr = Parts.part("ball", skin, Vector3(_hx, 0.68, 0), HAND_SIZE)
 	_hr.name = "hand_r"
+	if physique!="":
+		for hand in [_hl,_hr]:
+			hand.scale = Silhouette.hand_size(physique)
+		for foot in [_fl,_fr]:
+			foot.scale.x = 1.16 if physique==Silhouette.TERNESCO else 1.065
 	for n in [_fl, _fr, _hl, _hr]:
 		inner.add_child(n)
 	_tatu_manos(int(o.get("tatu_manos", 0)))
@@ -630,7 +666,15 @@ func _look_hair(o: Dictionary) -> void:
 		var style_id: int = int(o.get("hair_style", 0))
 		var n0 := neck.get_child_count()
 		var i0 := inner.get_child_count()
-		_hair(style_id, hair, skin, hat_cut(hat))
+		var open_top := hat in ["visera","cinta"]
+		var tufts := style_id in [6,CUATRO_PELOS]
+		if o.get("youth_crop",false) and hat=="":
+			YouthWear.crop(self,hair)
+		else:
+			_hair(style_id, hair, skin, 0 if open_top and tufts else hat_cut(hat))
+		# Keep the sides tucked under the band, with hair above the opening.
+		if open_top and not tufts and style_id not in [3,10,CALVO,RASURADO,CORTITO]:
+			_add("dome",hair,Vector3(0,1.732,0),Vector3(0.407,0.192,0.407))
 		_tag_since("hair", i0, n0)
 		var canas_lvl: int = int(o.get("canas", 0))
 		var has_fade: bool = style_id == 8 or (PELOS_CORTOS.has(style_id) and bool((PELOS_CORTOS[style_id] as Array)[1]))
@@ -706,14 +750,23 @@ func _look_acc(o: Dictionary) -> void:
 	_tag_since("glasses", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	_earrings(int(o.get("earrings", 0)))
+	if physique==Silhouette.TERNESCO:
+		# Move the whole earring, including its clasp, to the wider temple.
+		for i in range(_tn,neck.get_child_count()):
+			var jewel := neck.get_child(i) as Node3D
+			var extra := 0.014 if int(o.get("earrings",0))>=10 else 0.024
+			jewel.position.x += signf(jewel.position.x)*extra
 	_tag_since("earrings", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
+	var neckwear_start := _ti
 	_pendant(int(o.get("pendant", 0)), int(o.get("kerchief", 0xd23b3b)))
 	_tag_since("pendant", _ti, _tn)
 	if int(o.get("panuelo", 0)) == 1:
 		_ti = inner.get_child_count(); _tn = neck.get_child_count()
 		_panuelo(int(o.get("pena", 0)), int(o.get("kerchief", 0xd23b3b)))
 		_tag_since("panuelo", _ti, _tn)
+	if physique!="":
+		Silhouette.fit_since(self,neckwear_start)
 	if String(o.get("mote_se_ve", "")) != "":
 		_mote_se_ve(String(o["mote_se_ve"]))
 	if bool(o.get("smoke", false)):
@@ -1179,7 +1232,7 @@ static func pieza(name: String, cut := 0) -> Mesh:
 static func hat_cut(hat: String) -> int:
 	if hat == "panoleta" or hat == "mantilla":                        # (a headscarf covers it all, the sides and the back too: under a cap's cut the long
 		return 3                                 # hair came through it -- the user, 25 Nov 2026, "Algunos peinados clippean sobre la pañoleta")
-	if hat in ["beret", "straw", "tophat", "tricorn", "chef", "lana", "copa", "pescador"]:
+	if hat in ["beret", "straw", "tophat", "tricorn", "chef", "lana", "gorro_joven", "copa", "pescador"]:
 		return 2
 	if hat in ["cap", "visera", "cinta"] or (SOMBREROS.has(hat) and hat != "diadema"):
 		return 1
@@ -1994,7 +2047,7 @@ func _barba3(hex: int) -> void:
 			var a_side: float = 1.0 - smoothstep(1.36, 1.72, side)         # softer profile taper (not a hard vertical block)
 			return a_top * a_side, -75.0, 12.0)
 	var mi := MeshInstance3D.new()
-	mi.mesh = _barba3_mesh
+	mi.mesh = Silhouette.cheeks(_barba3_mesh) if physique==Silhouette.TERNESCO else _barba3_mesh
 	if not _barba3_mats.has(hex):                  # (in the beard's colour: the hair's, see-through)
 		var m := _shave_mat.duplicate() as StandardMaterial3D
 		m.albedo_color = Color(Parts.col(hex), 0.55)
@@ -2714,7 +2767,7 @@ static func _add_face_tube(st: SurfaceTool, pts: Array, rx: Array, ry: Array, cl
 
 func _beard_mesh_on(mesh: ArrayMesh, hair_c: int) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	mi.mesh = Silhouette.cheeks(mesh) if physique==Silhouette.TERNESCO else mesh
 	mi.material_override = Parts.mat(hair_c)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	neck.add_child(mi)
@@ -2722,7 +2775,9 @@ func _beard_mesh_on(mesh: ArrayMesh, hair_c: int) -> void:
 func _beard(kind: int, hair_c: int, skin: int) -> void:
 	if kind >= FIRST_BARBA:
 		if kind - FIRST_BARBA < BARBAS.size():
-			_pieza_on(BARBAS[kind - FIRST_BARBA], hair_c)
+			var piece := _pieza_on(BARBAS[kind - FIRST_BARBA], hair_c)
+			if physique==Silhouette.TERNESCO and piece!=null:
+				piece.mesh = Silhouette.cheeks(piece.mesh)
 		return
 	match kind:
 		1:      # moustache (0.0.22: curved to hug the sphere instead of a flat floating box)
@@ -2842,7 +2897,10 @@ func _glasses(kind: int, col := -1) -> void:
 			var a: float = lerpf(0.55, 1.48, t)
 			var py: float = lerpf(1.415, 1.215, t) - 0.035 * sin(t * PI)
 			var rr: float = sqrt(maxf(0.04, 0.514 * 0.514 - (py - 1.38) * (py - 1.38)))
-			_acc("ball", frame, Vector3(sin(a) * rr, py, cos(a) * rr), Vector3.ONE * 0.011)
+			var point := Vector3(sin(a)*rr,py,cos(a)*rr)
+			if physique==Silhouette.TERNESCO:
+				point = Vector3.UP*1.38+Silhouette.cheek_point(point-Vector3.UP*1.38)
+			_acc("ball", frame, point, Vector3.ONE * 0.011)
 		return
 	for sx in [-1.0, 1.0]:
 		var ex: float = sx * 0.17
@@ -3161,6 +3219,8 @@ func _pendant(kind: int, kerchief: int) -> void:
 				var src := m.surface_get_material(0)
 				var c: Color = (src as BaseMaterial3D).albedo_color if src is BaseMaterial3D else Color(0.5, 0.5, 0.5)
 				var mi := _wear(cname, (int(c.r * 255.0) << 16) | (int(c.g * 255.0) << 8) | int(c.b * 255.0), false)
+				if mi!=null and physique!="" and cname=="cuello_camara":
+					mi.set_meta("camera_strap",true)
 				var base_p: float = cpad if cname in ["cuello_pajarita", "cuello_gargantilla"] else pad
 				var eff_pad: float = base_p + (0.048 if (cname == "cuello_delantal" and (top_id in [22, REBECA_VESTIDO, VESTIDO_MISA] or int(look.get("mandil", -1)) >= 0)) else 0.0)
 				if mi != null and eff_pad > 0.0:
@@ -3387,6 +3447,8 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 	var fl := Vector3(float(_fl.get_meta("x0")), 0.13 + maxf(0.0, s) * 0.1 + kick * maxf(0.0, c) * maxf(0.0, -s), 0.05 + s * stride)
 	var fr := Vector3(float(_fr.get_meta("x0")), 0.13 + maxf(0.0, -s) * 0.1 + kick * maxf(0.0, -c) * maxf(0.0, s), 0.05 - s * stride)
 	var hx := _hx * (1.0 - rk * 0.2)             # running arms: in close, elbows bent, hip to chest against the feet
+	if physique!="":
+		hx = _hx*(1.0-rk*0.05)
 	var hl := Vector3(-hx, 0.68 + rk * (0.09 + 0.13 * maxf(0.0, -s)), -s * (0.2 + rk * 0.1))
 	var hr := Vector3(hx, 0.68 + rk * (0.09 + 0.13 * maxf(0.0, s)), s * (0.2 + rk * 0.1))
 	var twist := -RUN_TWIST * rk * s             # the shoulders go round with the arm that is forward; the hips do not
@@ -3395,7 +3457,9 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		fr = fr.rotated(Vector3.UP, -twist)
 	var lean := RUN_LEAN * rk + SURGE_LEAN * surge + (0.14 if rub_t > 0.0 else 0.0)      # (bent a little over a sore back)
 	var tilt := Vector3(lean, twist, 0.0)
-	if absf(tilt.x) < 0.002 and absf(tilt.y) < 0.002:
+	if physique==Silhouette.TERNESCO and moving:
+		tilt.z = 0.056*c*(1.0-0.42*rk)
+	if absf(tilt.x) < 0.002 and absf(tilt.y) < 0.002 and absf(tilt.z) < 0.002:
 		tilt = Vector3.ZERO
 	if not vis.rotation.is_equal_approx(tilt):
 		vis.rotation = tilt
@@ -3409,6 +3473,10 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		sq = Vector3.ONE
 	if not inner.scale.is_equal_approx(sq):
 		inner.scale = sq
+	if _handheld!=null:
+		_handheld.visible = not (guard or phone or hand_at!=null or rub_t>0 or punch>0 or bat_t>0)
+		if _handheld.visible:
+			hr = YouthWear.grip(look.item,sin(_walk)*0.029 if moving else 0.0)
 	if guard:
 		hl = Vector3(-0.2, 1.16, 0.44)
 		hr = Vector3(0.2, 1.16, 0.44)
@@ -3491,7 +3559,8 @@ func box_gloves(colour := -1) -> void:
 	var mat := FigureLight.finish(Parts.mat(int(look.get("skin", 0xf6c9a0)) if colour < 0 else colour))
 	for hand in [_hl, _hr]:
 		hand.material_override = mat
-		hand.scale = HAND_SIZE if colour < 0 else Vector3(0.18, 0.17, 0.20)
+		var bare := HAND_SIZE if physique=="" else Silhouette.hand_size(physique)
+		hand.scale = bare if colour < 0 else Vector3(0.18, 0.17, 0.20)
 
 ## Final hand positions for the ring, after the ordinary standing animation.
 func box_hands(left: Vector3, right: Vector3) -> void:
@@ -3634,12 +3703,15 @@ func _hand_down(side: float) -> Vector3:
 ## node as it was, the hands where they hang).
 func fall_pose(t: float, face_up: bool, from_a: float, sc := 1.0) -> bool:
 	var flat := -PI / 2.0 if face_up else PI / 2.0
-	dazed(t < (DOWN_LIE + (DOWN_ROLL * 0.5 if face_up else 0.0)) * sc and t > DOWN_SETTLE * sc * 0.5)
+	# A robbed driver starts flat, with an extra hold before the normal fall clock.
+	var settled := t > DOWN_SETTLE * sc * 0.5 or is_equal_approx(from_a,flat)
 	if t < DOWN_SETTLE * sc:                             # coming down flat
 		tumble_pose(lerp_angle(from_a, flat, _ease(t / (DOWN_SETTLE * sc))))
+		dazed(settled)
 		return false
 	if t < DOWN_LIE * sc:
 		tumble_pose(flat)
+		dazed(true)
 		_hl.position = Vector3(-_hx - 0.16, WAIST, 0.0)
 		_hr.position = Vector3(_hx + 0.16, WAIST, 0.0)
 		return false
@@ -3650,9 +3722,11 @@ func fall_pose(t: float, face_up: bool, from_a: float, sc := 1.0) -> bool:
 		var waist := Vector3(0.0, LIE_Y, 0.0)
 		var turn := Basis(Vector3.FORWARD, -r)
 		inner.transform = Transform3D(turn, waist - turn * waist) * inner.transform
+		dazed(r < PI*0.5)
 		_hl.position = Vector3(-_hx - 0.1, WAIST + 0.1, 0.0)
 		_hr.position = Vector3(_hx + 0.1, WAIST + 0.1, 0.0)
 		return false
+	dazed(false)
 	if t < DOWN_PUSH * sc:                               # a push up on both hands
 		_rise_pose(lerpf(PI / 2.0, PUSHED, _ease(t / (DOWN_PUSH * sc))))
 		_hl.position = _hand_down(-1.0)
@@ -3694,7 +3768,7 @@ func dazed(on: bool) -> void:
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var q := QuadMesh.new()
-		q.size = Vector2(0.27, 0.27)
+		q.size = Vector2(0.32, 0.32)
 		q.material = mat
 		for k in range(3):
 			var s := MeshInstance3D.new()
@@ -3702,14 +3776,26 @@ func dazed(on: bool) -> void:
 			s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_stars.add_child(s)
 		vis.add_child(_stars)
+	var starting := not _stars.visible or _star_t==0.0
 	_stars.visible = true
-	var head: Vector3 = inner.transform * Vector3(0.0, 1.38, 0.0)
-	_stars.position = Vector3(head.x, head.y + 0.34, head.z)
+	# Keep the halo above the silhouette, including from the high driving
+	# camera. Depth testing still lets a wall hide the stars.
+	var head: Vector3 = inner.transform * neck.transform * Vector3(0.0,1.38,0.0)
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var axes := Basis.IDENTITY
+	if camera:
+		var view := vis.to_local(camera.global_position)-head
+		if view.length_squared()>0.01:
+			var up := vis.global_basis.inverse()*camera.global_basis.y
+			axes = Basis.looking_at(-view,up)
+	_stars.transform = Transform3D(axes,head+axes.y*1.03)
 	_star_t += get_process_delta_time()      # (game time too, its own: lying down there may be no anim())
 	var a0 := _star_t * 4.2
 	for k in range(3):
 		var a := a0 + TAU * k / 3.0
-		(_stars.get_child(k) as Node3D).position = Vector3(cos(a) * 0.36, sin(a * 2.0 + k) * 0.05, sin(a) * 0.36)
+		(_stars.get_child(k) as Node3D).position = Vector3(cos(a)*0.61,sin(a)*0.20,sin(a)*0.36)
+	if starting:
+		_stars.reset_physics_interpolation()
 
 static func _star_texture() -> ImageTexture:
 	if _star_tex != null:

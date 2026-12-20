@@ -805,11 +805,28 @@ const FloorCache = preload("res://scripts/suelo_cache.gd")
 var floor_cache: FloorCache
 
 ## --suelo-origen: static meshes whose source positions are available before
-## the first floor scan. Keep only a signature, never an ArrayMesh or arrays.
+## the first floor scan. Keep signatures, plus bounded local geometry on Android.
 ## Add --suelo-origen-cotejar to read back as usual and compare every token.
 var floor_origin := _origin_enabled()
 var _origin_audit := OS.get_cmdline_user_args().has("--suelo-origen-cotejar")
 var _origins := {}         # node id -> [mesh id, transform bytes, signature, vertices, serial, site, format]
+# Android only, while collecting the first Madridejos floor. Keep the
+# original --suelo-origen-cotejar pass independent of this optimization.
+const CLOTH_FORMAT := 34360254719
+const SMALL_BYTES := 1048576
+const SHAPE_BYTES := 524288
+const MAX_SHAPES := 128
+var _mobile_sources := floor_origin and OS.get_name() == "Android"
+var floor_reuse := _mobile_sources and not _origin_audit and not OS.get_cmdline_user_args().has("--suelo-lecturas-desactivar")
+var _reuse_audit := floor_reuse and OS.get_cmdline_user_args().has("--suelo-lecturas-auditar")
+var _reuse_shapes := floor_reuse and not OS.get_cmdline_user_args().has("--suelo-lecturas-sin-formas")
+var _shape_pool := {}
+var _shape_bytes := 0
+var _small_bytes := 0
+var _reuse_hits := [0, 0, 0]      # small meshes, restored cloth, repeated primitive
+var _reuse_checked := [0, 0, 0]
+var _reuse_reads := 0
+
 var _origin_serial := 0
 var _origin_used := [0, 0]
 var _origin_tris := 0
@@ -829,6 +846,107 @@ static func _origin_enabled() -> bool:
 			return false
 	return FileAccess.file_exists(FloorCache.FILE)
 
+## Casas builds the curtain before world._houses attaches the house.
+## Drop the handed-off bytes if the mesh changes before tree_entered.
+func offer_curtain(mi: MeshInstance3D, surface: Dictionary) -> void:
+	if not floor_reuse or town != "" or built_runs != 0:
+		return
+	var pending := [surface]
+	var cancel := func(): pending.clear()
+	if mi.mesh.changed.connect(cancel, CONNECT_ONE_SHOT) != OK:
+		return
+	mi.tree_entered.connect(_attach_curtain.bind(mi, mi.mesh.get_instance_id(), pending, cancel), CONNECT_ONE_SHOT)
+
+func _attach_curtain(mi: MeshInstance3D, mesh_id: int, pending: Array, cancel: Callable) -> void:
+	if pending.is_empty():
+		return
+	if mi.mesh == null or mi.mesh.get_instance_id() != mesh_id:
+		pending.clear()
+		return
+	mi.mesh.changed.disconnect(cancel)
+	offer_floor(mi, pending.pop_back())
+
+func _reuse_error(kind: int) -> void:
+	_origin_errors += 1
+	push_error("floor reuse: %s differs from renderer" % ["small", "cloth", "primitive"][kind])
+
+func _check_source(scan: FaceScan, m: Mesh, row: Array, kind: int) -> bool:
+	if _reuse_audit:
+		_reuse_reads += 1
+		var live := m.surface_get_arrays(0)
+		if live.size() != Mesh.ARRAY_MAX or not (live[Mesh.ARRAY_VERTEX] is PackedVector3Array) or live[Mesh.ARRAY_INDEX] != null:
+			_reuse_error(kind)
+			return false
+		var v: PackedVector3Array = live[Mesh.ARRAY_VERTEX]
+		if kind == 0:
+			if v != row[7]:
+				_reuse_error(kind)
+				return false
+		elif FloorCache.signature(scan.xf * v, PackedInt32Array()) != row[2]:
+			_reuse_error(kind)
+			return false
+		_reuse_checked[kind] += 1
+	_reuse_hits[kind] += 1
+	return true
+
+## Local positions and winding only. The node's transform, materials, UVs,
+## culling and the wind shader are never shared or replaced by the floor.
+static func _shape_key(m: Mesh) -> PackedByteArray:
+	var prim := m as PrimitiveMesh
+	if prim == null or prim.add_uv2 or m.get_script() != null or m.get_surface_count() != 1:
+		return PackedByteArray()
+	var key: Array
+	match m.get_class():
+		"SphereMesh":
+			var s := m as SphereMesh
+			key = ["s", s.radius, s.height, s.radial_segments, s.rings, s.is_hemisphere]
+		"CylinderMesh":
+			var c := m as CylinderMesh
+			key = ["c", c.top_radius, c.bottom_radius, c.height, c.radial_segments, c.rings, c.cap_top, c.cap_bottom]
+		"BoxMesh":
+			var b := m as BoxMesh
+			key = ["b", b.size, b.subdivide_width, b.subdivide_height, b.subdivide_depth]
+		_:
+			return PackedByteArray()
+	key.append(prim.flip_faces)
+	return var_to_bytes(key)
+
+func _floor_geometry(m: Mesh, surface: int) -> Array:
+	var token := _shape_key(m) if _reuse_shapes and surface == 0 else PackedByteArray()
+	var cached = _shape_pool.get(token) if not token.is_empty() else null
+	if cached != null and not _reuse_audit:
+		_reuse_hits[2] += 1
+		return cached
+	_reuse_reads += 1
+	var arr := m.surface_get_arrays(surface)
+	if cached != null:
+		if arr.size() != Mesh.ARRAY_MAX or arr[Mesh.ARRAY_VERTEX] != cached[Mesh.ARRAY_VERTEX] or arr[Mesh.ARRAY_INDEX] != cached[Mesh.ARRAY_INDEX]:
+			_reuse_error(2)
+			_shape_pool.erase(token)
+			_reuse_shapes = false
+			return arr
+		_reuse_checked[2] += 1
+		_reuse_hits[2] += 1
+		return arr
+	if token.is_empty() or _shape_pool.size() >= MAX_SHAPES or arr.size() != Mesh.ARRAY_MAX:
+		return arr
+	if not (arr[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+		return arr
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx = arr[Mesh.ARRAY_INDEX]
+	if v.is_empty() or (idx != null and not (idx is PackedInt32Array)):
+		return arr
+	var count: int = idx.size() if idx != null else v.size()
+	var cost := v.size() * 12 + (count * 4 if idx != null else 0)
+	if count > 0 and count % 3 == 0 and cost + _shape_bytes <= SHAPE_BYTES:
+		var geom := []
+		geom.resize(Mesh.ARRAY_MAX)
+		geom[Mesh.ARRAY_VERTEX] = v
+		geom[Mesh.ARRAY_INDEX] = idx
+		_shape_pool[token] = geom
+		_shape_bytes += cost
+	return arr
+
 func offer_floor(mi: MeshInstance3D, source) -> void:
 	if not floor_origin or built_runs != 0 or town != "" or not mi.is_inside_tree():
 		return
@@ -843,7 +961,10 @@ func _capture_floor(mi: MeshInstance3D, source) -> void:
 	if m == null or m.get_surface_count() != 1 or m.surface_get_primitive_type(0) != Mesh.PRIMITIVE_TRIANGLES:
 		return
 	var n := m.surface_get_array_len(0)
-	if n < FloorCache.MIN_VERTICES or n > 150000 or n % 3 != 0 or m.surface_get_array_index_len(0) != 0:
+	var tiny := n < FloorCache.MIN_VERTICES
+	if tiny and (not floor_reuse or n < 3 or _small_bytes + n * 12 > SMALL_BYTES):
+		return
+	if n > 150000 or n % 3 != 0 or m.surface_get_array_index_len(0) != 0:
 		return
 	if (m.surface_get_format(0) & (Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)) != 0:
 		return
@@ -864,23 +985,34 @@ func _capture_floor(mi: MeshInstance3D, source) -> void:
 			return
 		v = a[Mesh.ARRAY_VERTEX]
 	elif source is Dictionary:
-		v = _site_positions(source, n)
+		var cloth := floor_reuse and m.surface_get_format(0) == CLOTH_FORMAT
+		if floor_reuse and source.get("format") != m.surface_get_format(0):
+			return
+		v = _site_positions(source, n, cloth)
 	if v.size() != n:
 		return
 	var id := mi.get_instance_id()
 	var mesh_id := m.get_instance_id()
-	# Signals point to the autoload and bind integers only. No retained mesh.
-	if m.changed.connect(_origin_changed.bind(id, mesh_id, _origin_serial + 1), CONNECT_ONE_SHOT) != OK:
+	# Godot treats two binds of the same method as one signal connection.
+	# Give each instance its own callback. Capture IDs only, never the mesh.
+	var serial := _origin_serial + 1
+	var invalidate := func(): _origin_changed(id, mesh_id, serial)
+	if m.changed.connect(invalidate, CONNECT_ONE_SHOT) != OK:
 		return
 	_origin_serial += 1
-	_origins[id] = [mesh_id, var_to_bytes(xf), FloorCache.signature(xf * v, PackedInt32Array()), n, _origin_serial,
-			source is Dictionary, m.surface_get_format(0)]
+	var token := "" if tiny else FloorCache.signature(xf * v, PackedInt32Array())
+	_origins[id] = [mesh_id, var_to_bytes(xf), token, n, _origin_serial, source is Dictionary, m.surface_get_format(0)]
+	if tiny:
+		_origins[id].append(v.duplicate())
+		_small_bytes += n * 12
 
-## Only the three specific uncompressed single-precision layouts verified on
+## Only the specific uncompressed single-precision layouts verified on
 ## the mobile package. Positions are a contiguous prefix, not 20-byte strides.
-static func _site_positions(s: Dictionary, n: int) -> PackedVector3Array:
+static func _site_positions(s: Dictionary, n: int, cloth := false) -> PackedVector3Array:
 	var none := PackedVector3Array()
-	if s.get("format") not in [34359738375, 34359738383, 34359738391] or s.get("primitive") != Mesh.PRIMITIVE_TRIANGLES:
+	if s.get("format") not in [34359738375, 34359738383, 34359738391] and not (cloth and s.get("format") == CLOTH_FORMAT):
+		return none
+	if s.get("primitive") != Mesh.PRIMITIVE_TRIANGLES:
 		return none
 	if s.get("vertex_count") != n or s.get("index_count", 0) != 0 or s.has("index_data"):
 		return none
@@ -920,6 +1052,13 @@ func _finish_origins() -> void:
 			_origin_rejected, _origin_us * 0.001, _origin_peak * 0.001])
 		if _origin_audit:
 			print("floor origin audit: %d obra, %d sites checked" % _origin_by_source)
+	if OS.get_name() == "Android" and (_floor_timing or _reuse_audit):
+		print("floor reuse: enabled=%s audit=%s shapes=%s hits=%s checked=%s errors=%d reads=%d small=%d shapes_bytes=%d unique=%d" % [
+			floor_reuse and town == "", _reuse_audit, _reuse_shapes, _reuse_hits, _reuse_checked,
+			_origin_errors, _reuse_reads, _small_bytes, _shape_bytes, _shape_pool.size()])
+	_shape_pool.clear()
+	_mobile_sources = false
+	floor_reuse = false
 	_origins.clear()
 	floor_origin = false
 
@@ -1131,11 +1270,20 @@ func _begin_faces(mi: MeshInstance3D) -> FaceScan:
 		_origin_rejected += 1
 		return scan
 	scan.from_site = row[5]
+	if row.size() == 8:
+		# Below the baking threshold: rasterize as usual, with local positions
+		# from capture. The serial still invalidates interrupted scans.
+		if _check_source(scan, mi.mesh, row, 0):
+			scan.origin_serial = row[4]
+			scan.local = row[7]
+		return scan
 	if _origin_audit:
 		scan.origin_token = row[2]
 		return scan    # regular path, full readback and independent SHA-256
 	if not floor_cache.records.has(row[2]):
 		_origin_rejected += 1
+		return scan
+	if floor_reuse and row[5] and row[6] == CLOTH_FORMAT and not _check_source(scan, mi.mesh, row, 1):
 		return scan
 	scan.source = floor_cache
 	scan.source.profile = _floor_timing
@@ -1216,6 +1364,7 @@ func built_step(budget_ms: float = BUILT_STEP_MS) -> void:
 		built_holding = false
 		_finish_origins()
 		if _floor_timing:
+			print("floor ready: %d ms, pass %d, %.3f ms work" % [Time.get_ticks_msec(), built_runs, built_work_ms])
 			if floor_cache != null:
 				floor_cache.report()
 			print("floor work us (read, transform, triangles, commit): total %s, peak %s" % [_floor_us, _floor_peak])
@@ -1235,7 +1384,7 @@ func _scan_faces(scan: FaceScan, m: Mesh, deadline: int) -> bool:
 	# search tree inside the mesh for good (on a phone, 435 MB of the town's long meshes held at the first figure's
 	# placing: the system's keyboard took minutes to come up over the Padrón's sheet; the user, 10 Dec 2026)
 	var cutoff := deadline if _slice_floor else 0
-	if scan.origin_serial != 0:
+	if scan.origin_serial != 0 and scan.lookup != null:
 		var tris := scan.origin_count / 3
 		if scan.source.lookup_step(scan.lookup, scan.vertices, scan.indices, scan.cells, tris, cutoff) == FloorCache.Result.PENDING:
 			return false
@@ -1257,7 +1406,8 @@ func _scan_faces(scan: FaceScan, m: Mesh, deadline: int) -> bool:
 					return false
 				scan.deferred = false
 				var read_at := Time.get_ticks_usec() if _floor_timing else 0
-				var arr := m.surface_get_arrays(scan.surface)
+				var use_sources := _mobile_sources and town == "" and floor_cache != null and not floor_cache.baking
+				var arr := _floor_geometry(m, scan.surface) if use_sources else m.surface_get_arrays(scan.surface)
 				if _floor_timing:
 					_floor_measure(0, read_at)
 				if arr.is_empty() or arr[Mesh.ARRAY_VERTEX] == null:

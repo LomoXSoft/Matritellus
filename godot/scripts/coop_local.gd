@@ -233,7 +233,7 @@ func _make_vp_cell(w3d: World3D, fov: float, audio_on: bool) -> Dictionary:
 	var cam := Camera3D.new()
 	cam.fov = fov
 	cam.near = 0.3
-	cam.far = 1600.0
+	cam.far = G.cam.far if G.cam != null else 1600.0
 	vp.add_child(cam)
 	cam.make_current()
 	return {"rect": tr, "vp": vp, "cam": cam}
@@ -401,6 +401,9 @@ func _build_viewports() -> void:
 	var c1 := _make_vp_cell(w3d, fov, true)
 	_vp1 = c1["vp"]
 	_cam1 = c1["cam"]
+	# The first cell mirrors the main camera at render time. Interpolate
+	# the source once instead of interpolating the mirror a second time.
+	_cam1.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_rect1 = c1["rect"]
 
 	var cells: Array = []
@@ -837,7 +840,7 @@ func force_enter_car(s: Dictionary, c) -> void:
 func _process(_delta: float) -> void:
 	if not active or G == null or _cam1 == null or G.cam == null:
 		return
-	_cam1.global_transform = G.cam.global_transform
+	_cam1.global_transform = G.cam.get_global_transform_interpolated()
 	_cam1.fov = G.cam.fov
 	_cam1.near = G.cam.near
 	_cam1.far = G.cam.far
@@ -1306,6 +1309,8 @@ func _update_slot_cam(s: Dictionary, dt: float) -> void:
 	var ch = s.get("chara")
 	if cam == null or not is_instance_valid(cam) or ch == null or not is_instance_valid(ch):
 		return
+	if G.cam != null and cam.far != G.cam.far:
+		cam.far = G.cam.far
 	var c = s.get("car") if s.get("car") != null else s.get("passenger")
 	var pp: Vector2 = _slot_pos(s)
 	var dist := 9.0 if c != null else 5.2

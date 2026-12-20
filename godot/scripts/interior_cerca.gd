@@ -6,7 +6,7 @@ extends "res://scripts/obra.gd"
 const NEAR_DOOR := 30.0
 const INSIDE_RADIUS := 55.0
 const BUDGET_US := 1800
-static var _interiors := OS.get_cmdline_user_args().has("--interiores-cerca") and not OS.get_cmdline_user_args().has("--preparar")
+static var _interiors := preload("res://scripts/precarga_pc.gd").enabled or (OS.get_cmdline_user_args().has("--interiores-cerca") and not OS.get_cmdline_user_args().has("--preparar"))
 static var _frame := -1
 static var _spent_us := 0
 

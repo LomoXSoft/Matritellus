@@ -133,7 +133,7 @@ class Setup : Form
         Controls.Add(title);
 
         blurb = new Label();
-        blurb.Text = "Versión de prueba (" + Version() + ").\nSe instala solo para ti, sin permisos de administrador. Ocupa unos " + Megas() + " MB.";
+        blurb.Text = "Versión " + Version() + " · Unos " + Megas() + " MB, solo para ti.\nAl instalar, el juego se abrirá para preparar Madridejos y se cerrará solo al terminar.";
         blurb.ForeColor = INK;
         blurb.SetBounds(174, 80, 368, 74);
         Controls.Add(blurb);
@@ -193,10 +193,25 @@ class Setup : Form
             if (auto_update)
                 WaitForGameExit(wait_pid, work.ReportProgress);
             Install(dir, (bool)e.Argument, work.ReportProgress);
-            if (!(auto_update && auto_launch))       // (updated from the game, which opens straight after: that start does it)
-                Prepare(dir, work.ReportProgress);
+            // An in-game update launches straight into the new version. That one start prepares the town.
+            if (!auto_launch)
+            {
+                work.ReportProgress(1000, Preparation.Running);
+                e.Result = Prepare(dir);
+            }
         };
-        work.ProgressChanged += delegate(object o, ProgressChangedEventArgs e) { bar.Value = Math.Min(1000, e.ProgressPercentage); status.Text = (string)e.UserState; };
+        work.ProgressChanged += delegate(object o, ProgressChangedEventArgs e)
+        {
+            if (e.UserState is Preparation)
+            {
+                bar.Style = ProgressBarStyle.Marquee;
+                blurb.Text = "El juego se abre para preparar Madridejos.\nLa ventana se cerrará sola al terminar.\nPuede tardar hasta 5 minutos.";
+                status.Text = "Preparando el pueblo para que luego cargue antes…";
+                return;
+            }
+            bar.Value = Math.Min(1000, e.ProgressPercentage);
+            status.Text = (string)e.UserState;
+        };
         work.RunWorkerCompleted += Finished;
     }
 
@@ -405,9 +420,10 @@ class Setup : Form
     /// al instalar/actualizar"). Whatever goes wrong here, the game is installed all the same: it would only do this
     /// itself the first time.
     const int PREPARE_FOR = 300;                     // seconds at most
-    static void Prepare(string dir, Action<int, object> tell)
+    enum Preparation { Running, Ready, Cancelled, TimedOut, Incomplete }
+
+    static Preparation Prepare(string dir)
     {
-        tell(1000, "Preparando el pueblo para que luego cargue antes (solo esta vez, un minuto o así)…");
         try
         {
             ProcessStartInfo run = new ProcessStartInfo(Path.Combine(dir, "Matritellus.exe"), "-- --preparar");
@@ -415,13 +431,37 @@ class Setup : Form
             run.UseShellExecute = false;
             using (Process p = Process.Start(run))
             {
-                if (!p.WaitForExit(PREPARE_FOR * 1000))
+                if (p.WaitForExit(PREPARE_FOR * 1000))
                 {
-                    try { p.Kill(); } catch (Exception) { }
+                    if (p.ExitCode == 0) return Preparation.Ready;
+                    if (p.ExitCode == 3) return Preparation.Cancelled;
+                    return Preparation.Incomplete;
                 }
+                p.Kill();
+                p.WaitForExit(5000);
+                return Preparation.TimedOut;
             }
         }
-        catch (Exception) { }
+        catch (Win32Exception) { return Preparation.Incomplete; }
+        catch (InvalidOperationException) { return Preparation.Incomplete; }
+    }
+
+    void ShowPreparationResult(Preparation result)
+    {
+        bar.Style = ProgressBarStyle.Blocks;
+        bar.Value = 1000;
+        status.ForeColor = TERRA;
+        if (result == Preparation.Ready)
+        {
+            blurb.Text = "Madridejos ya está preparado.\nEl juego se ha cerrado como estaba previsto.";
+            status.Text = "¡Apañao! Ya puedes jugar.";
+            return;
+        }
+        string reason = "No se pudo terminar de preparar el pueblo.";
+        if (result == Preparation.TimedOut) reason = "Se alcanzó el límite de 5 minutos.";
+        if (result == Preparation.Cancelled) reason = "Se ha cancelado la preparación.";
+        blurb.Text = reason + "\nPuedes jugar. Lo que falte se preparará al abrir el juego y esa carga puede tardar más.";
+        status.Text = "Juego instalado. Preparación pendiente.";
     }
 
     static void Shortcut(string link, string target, string icon)
@@ -449,13 +489,19 @@ class Setup : Form
                 MessageBox.Show(this, "No se ha podido actualizar:\n\n" + e.Error.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            bar.Value = 1000;
-            status.Text = "¡Apañao! Abriendo el juego…";
             if (auto_launch)
             {
+                bar.Value = 1000;
+                status.Text = "¡Apañao! Abriendo el juego…";
                 ProcessStartInfo play = new ProcessStartInfo(Path.Combine(dir, "Matritellus.exe"));
                 play.WorkingDirectory = dir;
                 Process.Start(play);
+            }
+            else if ((Preparation)e.Result != Preparation.Ready)
+            {
+                ShowPreparationResult((Preparation)e.Result);
+                close.Visible = close.Enabled = true;
+                return;
             }
             Close();
             return;
@@ -470,9 +516,7 @@ class Setup : Form
             return;
         }
         done = true;
-        bar.Value = 1000;
-        status.Text = "¡Apañao! Ya está instalao.";
-        status.ForeColor = TERRA;
+        ShowPreparationResult((Preparation)e.Result);
         go.Text = "Jugar";
         go.Enabled = true;
     }
@@ -541,7 +585,7 @@ class Setup : Form
                     WaitForGameExit(wait_pid, delegate(int n, object what) { });
                 Install(dir, on_desktop, delegate(int n, object what) { });
                 if (!launch)
-                    Prepare(dir, delegate(int n, object what) { });
+                    Prepare(dir);
                 if (launch)
                 {
                     ProcessStartInfo play = new ProcessStartInfo(Path.Combine(dir, "Matritellus.exe"));

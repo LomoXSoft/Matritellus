@@ -180,6 +180,8 @@ func _kueva_tick(dt: float) -> void:
 		return
 	# the regulars dance too, all but Ángelus (the user, 28 Nov 2026: "Abajo de Cavernas deberían bailar también, menos
 	# Ángelus"): to the beat as on the floor upstairs, but heavier -- hunched, a slow turn, an arm up now and then
+	if G.koke != null and G.koke.venue == "kueva":
+		_dancer(G.koke.dance, G.player.p)
 	_slow += dt
 	for e in people:
 		if e["kind"] != "kueva":
@@ -259,10 +261,12 @@ func _staff_in(here: bool, late := false) -> void:
 			n.sync()
 
 ## is it a night at the hall, now?
-func open() -> bool:
+func open(respect_hours := false) -> bool:
 	if sala == null or sala.get("restored") != true:
 		return false
-	if G.chavisca:                               # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+	if G.chavisca and not respect_hours:                               # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
+		return true
+	if sala.has_method("tardeo") and sala.tardeo():
 		return true
 	if sala.has_method("opens"):         # (the hall's own rule, if it has one: cuevas.gd)
 		return bool(sala.opens(int(G.weekday), float(G.clock)))
@@ -373,6 +377,22 @@ func unique_spots() -> Array:
 		return []
 	return _unique_all().filter(func(p): return not G.named.values().any(func(n): return is_instance_valid(n) and not n.away and n.p.distance_to(p) < 1.3))
 
+## Leave Marciano's place free even if Koke arrives first. Neither belongs
+## to the anonymous crowd that is removed on closing.
+func koke_spot(downstairs: bool):
+	var spots: Array = _in("kueva_spots") if downstairs else _unique_all()
+	if spots.is_empty():
+		return null
+	var choices: Array = spots if downstairs else [spots.front() + Vector2(1.75, 0.0)]
+	for p in choices:
+		if downstairs and p == angelus_spot():
+			continue
+		if people.any(func(e): return is_instance_valid(e.n) and e.n.p.distance_to(p) < 1.3):
+			continue
+		if not G.named.values().any(func(n): return is_instance_valid(n) and not n.away and n.id != "koke" and n.p.distance_to(p) < 1.3):
+			return p
+	return null
+
 ## is this spot one of the hall's for the unique ones? (rondas.gd: they leave when the night is over)
 func is_mine(p: Vector2) -> bool:
 	return sala != null and _unique_all().any(func(q): return q.distance_to(p) < 0.5)
@@ -431,13 +451,15 @@ func _town_spot() -> Vector2:
 ## the night's people in or out, when nobody is looking (`force`: now, looking or not -- the self-test)
 func sync(force := false) -> void:
 	var want := open()
-	if want == on or (not force and _seen()):
-		return
-	if want:
-		_fill()
-	else:
-		_clear()
-	on = want
+	if want != on and (force or (want and G.sintrom!=null and G.sintrom.afternoon()) or not _seen()):
+		if want:
+			_fill()
+		else:
+			_clear()
+		on = want
+	# A conversation, a visible spot or a full floor may have deferred his visit.
+	if G.marciano != null:
+		G.marciano.sync_venue(self, force)
 
 func _clear() -> void:
 	_staff_in(false)
@@ -456,7 +478,7 @@ func _clear() -> void:
 func _fill() -> void:
 	_clear()
 	nights += 1
-	var voices: Array = VOICES.duplicate()
+	var voices: Array = (["old_f","old_m","old_f"] if G.sintrom!=null and G.sintrom.afternoon() else VOICES.duplicate())
 	voices.shuffle()
 	var k := 0
 	# at the door, having a smoke, in a ring
@@ -529,23 +551,29 @@ func _dance(dt: float) -> void:
 	var pp: Vector2 = G.player.p
 	_dj(dt, pp)
 	for e in people:
-		if e["kind"] != "baile":
-			continue
-		var n = e["n"]
-		if not is_instance_valid(n) or n.away or n.state != "idle" or n.p.distance_squared_to(pp) > NEAR * NEAR:
-			continue
-		if G.talk_npc == n or (G.dlg != null and G.dlg.get("from") == n):       # (talking to you: they stop for it)
-			n.hand_at = null
-			n.inner.rotation.z = 0.0
-			continue
-		var b: float = _beat * PI + float(e["ph"])
-		n.h = float(e["h"]) + sin(b * 0.5) * float(e["sway"])
-		n.inner.rotation.z = sin(b) * 0.06
-		n.hand_at = Vector3(0.44, 1.18 + absf(sin(b)) * 0.2, 0.1) if e["arm"] else null
-		if e["jump"] and int(_beat) != int(e["last"]) and int(_beat) % 4 == 0:
-			n.hop()
-		e["last"] = int(_beat)
-		n.sync()
+		if e["kind"] == "baile":
+			_dancer(e, pp)
+	if G.marciano != null and not G.marciano.dance.is_empty():
+		_dancer(G.marciano.dance, pp)
+	if G.koke != null and G.koke.venue == "cuevas":
+		_dancer(G.koke.dance, pp)
+
+func _dancer(e: Dictionary, pp: Vector2) -> void:
+	var n = e["n"]
+	if not is_instance_valid(n) or n.away or n.state != "idle" or n.p.distance_squared_to(pp) > NEAR * NEAR:
+		return
+	if G.talk_npc == n or (G.dlg != null and G.dlg.get("from") == n):
+		n.hand_at = null
+		n.inner.rotation.z = 0.0
+		return
+	var b: float = _beat * PI + float(e["ph"])
+	n.h = float(e["h"]) + sin(b * 0.5) * float(e["sway"])
+	n.inner.rotation.z = sin(b) * 0.06
+	n.hand_at = Vector3(0.44, 1.18 + absf(sin(b)) * 0.2, 0.1) if e["arm"] else null
+	if e["jump"] and int(_beat) != int(e["last"]) and int(_beat) % 4 == 0:
+		n.hop()
+	e["last"] = int(_beat)
+	n.sync()
 
 ## Frank Málaga at the decks: nodding from side to side to what he plays, a hand in the air half of the time, and a
 ## shout to the floor now and then while you are in the hall to hear it

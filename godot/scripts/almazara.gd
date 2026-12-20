@@ -805,6 +805,9 @@ func _tanks() -> void:
 	_front()
 	for q in [[64.0, 4.0, 2.2, 1.4], [70.0, 6.5, 3.0, 1.1], [77.5, 4.5, 1.6, 1.8], [82.0, 7.0, 2.4, 1.0]]:
 		box(q[0], top, -q[1] - q[2] / 2.0, q[2], q[3], q[2] * 0.7, 0x7a8086)
+	# Exhaust above the low works, visible from El Ecoletas's inspection stop.
+	drum(Vector3(67.0, top, -5.0), 0.47, 0.35, 4.4, 0x747c7f, 12)
+	drum(Vector3(67.0, top + 4.3, -5.0), 0.42, 0.42, 0.16, 0x383e41, 12)
 	bar(Vector3(59.0, top + 0.5, -5.2), Vector3(64.0, top + 0.5, -5.2), 0.18, 0.18, "acero")
 	bar(Vector3(59.0, top + 0.5, -5.2), Vector3(59.0, top + 2.4, -5.2), 0.18, 0.18, "acero")
 	home()

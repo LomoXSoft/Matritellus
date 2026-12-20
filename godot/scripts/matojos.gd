@@ -94,6 +94,16 @@ func _index() -> void:
 		var r: PackedVector2Array = ring
 		if r.size() >= 3:
 			_grid_put(_blocks, r, r)
+	# Zone roads extend beyond the town's segment grid. Use the same
+	# centreline and width as the asphalt, including a verge for leaning tufts.
+	if MapData.town == "":
+		for zone in load("res://scripts/zonas.gd").ZONES:
+			var a: Vector2 = zone.road_from
+			var b: Vector2 = zone.road_to
+			var along := (b - a).normalized()
+			var side := along.orthogonal() * (float(zone.road_hw) + 0.9)
+			var strip := PackedVector2Array([a-along-side,a-along+side,b+along+side,b+along-side])
+			_grid_put(_blocks,strip,strip)
 	for pr in PAVED_RINGS:
 		var rr := PackedVector2Array()
 		for i in range(0, pr.size(), 2):
@@ -127,7 +137,8 @@ var restored_plants := false
 func _index_places() -> void:
 	var args := OS.get_cmdline_user_args()
 	var baking := args.has("--hornear-interiores")
-	if not baking and args.has("--interiores-cerca") and MapData.town == "" and not args.has("--sin-envio") and Envio.sello() != "":
+	var staged := args.has("--interiores-cerca") or preload("res://scripts/precarga_pc.gd").enabled
+	if not baking and staged and MapData.town == "" and not args.has("--sin-envio") and Envio.sello() != "":
 		var path := Envio.DIR + ROOM_BOUNDS
 		if FileAccess.file_exists(path):
 			var source := FileAccess.open(path, FileAccess.READ)
@@ -148,7 +159,7 @@ func _index_places() -> void:
 		if output != null:
 			output.store_var({"stamp": Envio.sello(), "rooms": _room_rects})
 			output.close()
-	if (baking or args.has("--interiores-cerca")) and args.has("--timing"):
+	if (baking or staged) and args.has("--timing"):
 		print("dry plants: %d indoor bounds" % _room_rects.size())
 
 ## [inverse transform, local Rect2 grown a metre] of a place built by hand, from its meshes (null: none yet)
@@ -215,6 +226,10 @@ func _candidates() -> Array:
 	return _cands
 
 func _consider(c: Node) -> bool:
+	# A landscaped park beyond 900 m is still outdoors. _index_places
+	# keeps weeds out as usual, but the room pass must leave its trees alone.
+	if c.has_meta("landscaped_outdoors"):
+		return false
 	var sc = c.get_script()
 	if sc == null or not (c is Node3D):
 		return false
@@ -839,6 +854,13 @@ func _put(bufs: Dictionary, kind: int, at: Vector2, y: float, b: Basis, c: Color
 	var o := Vector3(at.x - (key.x + 0.5) * CELL, y, at.y - (key.y + 0.5) * CELL)
 	(bufs[key] as Array).append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, c.r, c.g, c.b, 1.0])
 
+# Fade whole distant batches before their draw-distance cut. Nearby
+# detail uses its own per-plant transition in hierba_cerca.gd.
+static func plant_range(mi: MultiMeshInstance3D) -> void:
+	Parts._range(mi,FAR)
+	mi.visibility_range_end_margin = 24.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
 func _show(bufs: Dictionary) -> void:
 	var ts0 := Time.get_ticks_msec()
 	var meshes := [_tuft_mesh(), _bush_mesh(), _mata_mesh(), _alcorque_mesh(), _verde_mesh()]
@@ -852,8 +874,13 @@ func _show(bufs: Dictionary) -> void:
 	avenue_trees = 0
 	var timing := OS.get_cmdline_user_args().has("--timing")
 	var args := OS.get_cmdline_user_args()
-	_streaming = args.has("--matojos-cerca") and not args.has("--preparar") and Parts.draw > 0.0 and int(Settings.data.get("draw", 1)) != 3
-	if _streaming:
+	_visual = args.has("--sectores-visuales") and not args.has("--todo") and MapData.town == ""
+	_predict = _visual and not args.has("--sin-prediccion") and not args.has("--sin-hierba-previa")
+	var eligible := (args.has("--matojos-cerca") or _visual) and not args.has("--preparar")
+	_streaming = eligible and Parts.draw > 0.0 and int(Settings.data.get("draw", 1)) != 3
+	# Starting with unlimited distance still needs the recipes when the
+	# player later selects a finite range and revisits a released square.
+	if _streaming or (eligible and _visual):
 		_store_meshes = meshes
 		_store_mat = mat
 	var tw := [0, 0, 0, 0, 0]               # (--timing: usec in making the MultiMesh, its buffer, the node, add_child, the range)
@@ -887,7 +914,10 @@ func _show(bufs: Dictionary) -> void:
 		var u3 := Time.get_ticks_usec()
 		add_child(mi)
 		var u4 := Time.get_ticks_usec()
-		Parts._range(mi, 220.0 if key.z >= 3 else FAR)          # (the trees' pits and the green patches: ground, seen from afar)
+		if key.z >= 3:
+			Parts._range(mi,220.0)
+		else:
+			plant_range(mi)
 		if timing:
 			var u5 := Time.get_ticks_usec()
 			tw[0] += u1 - u0; tw[1] += u2 - u1; tw[2] += u3 - u2; tw[3] += u4 - u3; tw[4] += u5 - u4
@@ -910,6 +940,15 @@ var _resident := {}
 var _waiting := []
 var _views := []
 var _last_draw := -1.0
+var _visual := false
+var _predict := false
+var _hint := Vector2.INF
+var _prefetched := 0
+
+func snapshot() -> Dictionary:
+	return {"enabled": _visual, "streaming": _streaming,
+		"resident": _resident.size() if _streaming else _far.size(), "total": _far.size(),
+		"waiting": _waiting.size(), "prefetched": _prefetched, "views": _views.size()}
 
 func _materialize(key: Vector3i) -> void:
 	var row: Array = _far[key]
@@ -928,7 +967,7 @@ func _materialize(key: Vector3i) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3((key.x + 0.5) * CELL, 0.0, (key.y + 0.5) * CELL)
 	add_child(mi)
-	Parts._range(mi, FAR)
+	plant_range(mi)
 	row[0] = mi
 	_resident[key] = true
 
@@ -944,20 +983,37 @@ func _follow_cameras() -> void:
 	if others is Array:
 		for c in others:
 			if is_instance_valid(c) and c.is_inside_tree():
-				points.append(Vector2(c.global_position.x, c.global_position.z))
-	_stream_at(points)
+				var p := Vector2(c.global_position.x, c.global_position.z)
+				if not points.has(p):
+					points.append(p)
+	var hint := Vector2.INF
+	if _predict and points.size() == 1 and world != null:
+		var lots = world.get("lotes")
+		if lots != null and lots.districts != null:
+			var shot: Vector3 = lots.districts.destination
+			var lead: Vector3 = lots.districts.prediction
+			if shot.is_finite():
+				hint = Vector2(shot.x, shot.z)
+			elif lead.length_squared() > CHECK_STEP * CHECK_STEP:
+				hint = points[0] + Vector2(lead.x, lead.z)
+	_stream_at(points, hint)
 
-func _stream_at(points: Array) -> void:
+func _stream_at(points: Array, hint := Vector2.INF) -> void:
 	if Parts.draw <= 0.0:                           # switched to unlimited in the graphics menu
 		for key in _far:
 			_materialize(key)
 		_streaming = false
 		_waiting.clear()
 		_resident.clear()
+		_views.clear()
+		_hint = Vector2.INF
+		_last_draw = -1.0
 		return
 	if points.is_empty():
 		return
 	var refresh := _last_draw != Parts.draw or points.size() != _views.size()
+	if hint.is_finite() != _hint.is_finite() or (hint.is_finite() and hint.distance_squared_to(_hint) >= CHECK_STEP * CHECK_STEP):
+		refresh = true
 	if not refresh:
 		for i in points.size():
 			if (points[i] as Vector2).distance_squared_to(_views[i]) >= CHECK_STEP * CHECK_STEP:
@@ -965,10 +1021,11 @@ func _stream_at(points: Array) -> void:
 				break
 	if refresh:
 		_views = points.duplicate()
+		_hint = hint
 		_last_draw = Parts.draw
 		_waiting.clear()
 		var needed := {}
-		var now := FAR * Parts.draw + 4.0 + CHECK_STEP  # range margin and movement until next check
+		var now := FAR * Parts.draw + 24.0 + CHECK_STEP  # range margin and movement until next check
 		var ahead := now + CELL
 		for p: Vector2 in points:
 			for x in range(floori((p.x - ahead) / CELL), floori((p.x + ahead) / CELL) + 1):
@@ -978,6 +1035,14 @@ func _stream_at(points: Array) -> void:
 					var gap := (mid - p).abs()
 					if not needed.get(cell, false):
 						needed[cell] = maxf(gap.x, gap.y) <= now + CELL * 0.5
+		# A predicted view only uses the four optional uploads per frame.
+		# Keep all current views mandatory, even if the prediction changes.
+		if hint.is_finite():
+			for x in range(floori((hint.x - now) / CELL), floori((hint.x + now) / CELL) + 1):
+				for z in range(floori((hint.y - now) / CELL), floori((hint.y + now) / CELL) + 1):
+					var cell := Vector2i(x, z)
+					if not needed.has(cell):
+						needed[cell] = false
 		for key in _resident.keys():
 			if not needed.has(Vector2i(key.x, key.y)):
 				var mi: MultiMeshInstance3D = _far[key][0]
@@ -995,7 +1060,10 @@ func _stream_at(points: Array) -> void:
 				else:
 					_waiting.append(key)
 	for i in mini(_waiting.size(), 4):
-		_materialize(_waiting.pop_back())
+		var key: Vector3i = _waiting.pop_back()
+		_materialize(key)
+		if _resident.has(key):
+			_prefetched += 1
 
 ## The squares' plants off the floors of whatever the game builds after them -- a shop's set far off the map, a place
 ## put up later --: they were worked out (and kept) before those were there (the user, 9 Dec 2026, «Matojos: aparecen
@@ -1005,6 +1073,13 @@ var _pruned_at := -1
 var _pruned_decks := -1
 var _prune_t := 0.0
 func _process(dt: float) -> void:
+	if not _streaming and _visual and not _store_meshes.is_empty() and Parts.draw > 0.0 and int(Settings.data.get("draw", 1)) != 3:
+		# Rebuild the live set once. The normal camera pass releases distant
+		# nodes and keeps any already in range without creating duplicates.
+		for key in _far:
+			if _far[key][0] != null:
+				_resident[key] = true
+		_streaming = true
 	if _streaming:
 		_follow_cameras()
 	_prune_t += dt
@@ -1070,7 +1145,7 @@ func _near_layer() -> void:
 ## Worked out once and kept (as world.gd keeps the ground's sheets): again only when the map, the places built by
 ## hand or VERSION change; the self-test uses the same (where they grow is no test's business, and it saves seconds a run).
 const CACHE := "user://matojos.cache"
-const VERSION := 31         # (31: none on the houses' pavements, floors laid by hand, decks or in the garages' bays; 29: the hostal's gravel out to the road, the paving before tur_7801; 28: the gravel before the hostal of the Carretera Antigua, ate_10g; 27: one more forecourt; 26: the forecourts of the Carretera Antigua, PAVED_RINGS; 25: and on west to x -316 between the house's back and the office, Pretil 6 Dec; 24: that yard reaches the house's east wall, x -302; 23: Plásticos Gaspar's paved yard, PAVED_YARDS; 22: no green patches round those naves; 21: the trees and weeds round the naves south of the stream, 6 Dec 2026; 19, 20: the batch C's trees, olive grove and green ground by the bridge, 6 Dec 2026; 11, 12: the Viñas gardens, 13-17: the Camino de las Sierras, 5 Dec 2026, 18: its first dirt track by hand, 6 Dec; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
+const VERSION := 32         # (32: zone roads; 31: none on the houses' pavements, floors laid by hand, decks or in the garages' bays; 29: the hostal's gravel out to the road, the paving before tur_7801; 28: the gravel before the hostal of the Carretera Antigua, ate_10g; 27: one more forecourt; 26: the forecourts of the Carretera Antigua, PAVED_RINGS; 25: and on west to x -316 between the house's back and the office, Pretil 6 Dec; 24: that yard reaches the house's east wall, x -302; 23: Plásticos Gaspar's paved yard, PAVED_YARDS; 22: no green patches round those naves; 21: the trees and weeds round the naves south of the stream, 6 Dec 2026; 19, 20: the batch C's trees, olive grove and green ground by the bridge, 6 Dec 2026; 11, 12: the Viñas gardens, 13-17: the Camino de las Sierras, 5 Dec 2026, 18: its first dirt track by hand, 6 Dec; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
 
 func _key() -> String:
 	var sig := 0.0

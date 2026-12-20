@@ -20,13 +20,66 @@ phone). The ground and the plants are the game's own caches in user://, which th
 
 envio/ is never in the history (.gitignore): it is made again for each package.
 """
-import hashlib, os, pathlib, re, shutil, subprocess, sys, time
+import hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
+from tempfile import TemporaryDirectory
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GODOT = 'C:/Users/luis_/Fable/tools/godot/Godot_v4.7.2-stable_win64_console.exe'
 BAKE_HOME = os.environ.get('MATRI_BAKE_APPDATA') or os.environ.get('APPDATA', '')
 USER = pathlib.Path(BAKE_HOME) / 'Godot' / 'app_userdata' / 'Matritellus'
 SCRIPTS = ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_data", "world", "matojos", "envio", "suelo_cache", "barrios"]
+
+
+# The house batches contain geometry, material keys and replayable house state.
+# Sites may also retain state derived from previously built places and assets.
+# Keep these sets separate so editing a shop doesn't invalidate all the houses.
+PC_HOUSE_SCRIPTS = (*SCRIPTS, 'aceras_lotes', 'campo', 'lectura_lotes', 'prevision_sectores')
+
+
+def pc_house_scripts(project: pathlib.Path) -> set[str]:
+    # Read the runtime list from the very copy being packaged. New facade
+    # generators must invalidate the houses as soon as Lotes registers them.
+    source = (project / 'scripts/lotes.gd').read_text('utf8')
+    declared = re.search(r'^const CACHE_SCRIPTS := (\[.*?\])', source, re.M | re.S)
+    if not declared:
+        raise ValueError('Missing CACHE_SCRIPTS in lotes.gd')
+    names = json.loads(declared[1])
+    if not names or not all(isinstance(s, str) and re.fullmatch(r'[a-z0-9_]+', s) for s in names):
+        raise ValueError('Invalid CACHE_SCRIPTS in lotes.gd')
+    return set(PC_HOUSE_SCRIPTS).union(names)
+
+
+def _fingerprint(project: pathlib.Path, paths) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(paths, key=lambda p: p.relative_to(project).as_posix()):
+        digest.update(path.relative_to(project).as_posix().encode('utf8') + b'\0')
+        with path.open('rb') as f:
+            digest.update(hashlib.file_digest(f, 'sha256').digest())
+    return digest.hexdigest()
+
+
+def write_pc_fingerprints(project: pathlib.Path) -> None:
+    """Make reusable local cache keys for Madridejos at export time only."""
+    project = pathlib.Path(project)
+    dest = project / 'envio' / 'huellas_pc.txt'
+    dest.unlink(missing_ok=True)
+    houses = {project / 'scripts' / (s + '.gd') for s in pc_house_scripts(project)}
+    houses.update(project / 'data' / n for n in ('map.json', 'aceras_suelos.json'))
+    houses.update((project / 'assets' / 'texturas').rglob('set.json'))
+    table = project / 'envio' / 'casas_calles.tab'
+    if table.is_file():
+        houses.add(table)
+    sites = set((project / 'scripts').rglob('*.gd'))
+    sites.update((project / 'data').glob('*.json'))
+    sites.update(p for p in (project / 'assets').rglob('*') if p.is_file())
+    # Bind this manifest to its own export. The stamp is checked at runtime
+    # but is deliberately absent from both persistent keys.
+    stamp = (project / 'envio' / 'sello.txt').read_text('utf8').strip()
+    if not stamp or '\n' in stamp or '|' in stamp or len(stamp) > 128:
+        raise ValueError('Invalid PC export stamp')
+    a = _fingerprint(project, houses)
+    b = _fingerprint(project, sites - houses)
+    dest.write_text(f'PC1|{stamp}|{a}|{b}\n', encoding='utf8', newline='\n')
 
 
 def expected_places(project: pathlib.Path) -> set[str]:
@@ -43,6 +96,17 @@ def expected_places(project: pathlib.Path) -> set[str]:
 
 def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = False, sitios: bool = False,
          interiores: bool = False) -> None:
+    if movil or os.environ.get('MATRI_BAKE_APPDATA'):
+        _make(project, movil, casas, lite, sitios, interiores, BAKE_HOME, USER)
+        return
+    # PC exports must never borrow a player's graphics, warm-up key or files.
+    # Keep temporary data outside res:// so it cannot enter the exported pack.
+    with TemporaryDirectory(prefix='pc_bake_', dir=project.resolve().parent) as profile:
+        user = pathlib.Path(profile) / 'Godot' / 'app_userdata' / 'Matritellus'
+        _make(project, movil, casas, lite, sitios, interiores, profile, user)
+
+
+def _make(project, movil, casas, lite, sitios, interiores, profile, user):
     casas = casas or movil
     if sitios and not casas:
         raise ValueError('the place pilot depends on the house package key, add --movil or --casas')
@@ -62,12 +126,16 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
     kind = 'lite' if lite else 'movil' if movil else 'pc'
     sello = '%s-%s-%s' % (time.strftime('%Y%m%d%H%M%S'), kind, h.hexdigest()[:12])
     (out / 'sello.txt').write_text(sello + '\n', encoding='utf8', newline='\n')
-    made = USER / 'casas_envio.cache'
+    made = user / 'casas_envio.cache'
     if made.exists():
         made.unlink()
     args = [GODOT, '--path', str(project), '--resolution', '1280x720']
     args += ['--rendering-method', 'gl_compatibility'] if lite else ['--rendering-method', 'mobile'] if movil else []
     args += ['--', '--preparar', '--timing', '--hornear-suelo'] + (['--cache-envio'] if casas else []) + (['--mallas-movil'] if movil else [])
+    if not movil and not lite:
+        args.append('--solo-horneado-pc')
+        if casas:
+            args.append('--aceras-cache')
     if sitios:
         args.append('--sitios-cache')
     if interiores:
@@ -75,7 +143,7 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
     t0 = time.time()
     try:
         r = subprocess.run(args, cwd=str(project), capture_output=True, text=True, encoding='utf8', errors='replace',
-                           env=dict(os.environ, APPDATA=BAKE_HOME), timeout=900)
+                           env=dict(os.environ, APPDATA=profile), timeout=900)
         log = r.stdout + r.stderr
         code = r.returncode
     except subprocess.TimeoutExpired:
@@ -86,17 +154,17 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
     try:
         if code != 0 or not said or 'broken' in said[-1] or (casas and 'written' not in said[-1]):
             raise RuntimeError('the run failed (%s, exit %s): see logs/caches_envio_*.log' % (said[-1] if said else 'no preparar line', code))
-        floor = USER / 'suelo_envio.cache'
+        floor = user / 'suelo_envio.cache'
         if not floor.is_file() or 'floor cache: packed ' not in log:
             raise RuntimeError('missing or invalid floor cache')
         shutil.move(str(floor), str(out / 'suelo.cache'))
         if interiores:
-            rooms = USER / 'interiores_envio.rect'
+            rooms = user / 'interiores_envio.rect'
             if not rooms.is_file() or 'dry plants: 15 indoor bounds' not in log:
                 raise RuntimeError('missing or incomplete indoor bounds')
             shutil.move(str(rooms), str(out / 'interiores.rect'))
             for key, width, height in (('tomasa', 256, 316), ('pili', 120, 148)):
-                portrait = USER / (key + '_envio.foto')
+                portrait = user / (key + '_envio.foto')
                 if not portrait.is_file() or f'prebuilt portrait: {key} {portrait.stat().st_size} bytes' not in log:
                     raise RuntimeError(f'missing portrait {key}')
                 png = portrait.read_bytes()
@@ -107,7 +175,7 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
         # remember() records the keys actually requested while building the
         # town. A first installation can request them early like a reopening.
         if movil:
-            textures = USER / 'texturas_arranque.txt'
+            textures = user / 'texturas_arranque.txt'
             if textures.is_file():
                 keys = [k for k in textures.read_text(encoding='utf8').splitlines()
                         if re.fullmatch(r'[\w-]+/[\w-]+', k)
@@ -122,18 +190,20 @@ def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = F
             directory = out / 'sitios'
             directory.mkdir()
             for name in places:
-                src = USER / 'sitios_envio' / (name + '.cache')
+                src = user / 'sitios_envio' / (name + '.cache')
                 if not src.is_file() or src.stat().st_size < 32:
                     raise RuntimeError('missing or empty place: ' + name)
                 shutil.copyfile(src, directory / src.name)
         for name in ('ground.cache', 'matojos.cache'):
-            if not (USER / name).exists():
-                raise RuntimeError('no %s in %s' % (name, USER))
-            shutil.copy2(USER / name, out / name)
+            if not (user / name).exists():
+                raise RuntimeError('no %s in %s' % (name, user))
+            shutil.copy2(user / name, out / name)
         if casas:
             if not made.exists():
                 raise RuntimeError('no casas_envio.cache was written')
             shutil.move(str(made), str(out / 'casas.cache'))
+        if not movil and not lite:
+            write_pc_fingerprints(project)
     except Exception:
         shutil.rmtree(out, ignore_errors=True)
         raise

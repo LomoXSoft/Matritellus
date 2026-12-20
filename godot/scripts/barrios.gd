@@ -15,12 +15,16 @@ const MAX_RECORD := 128 * 1024 * 1024
 
 class Block:
 	var rect := Rect2()
+	var bounds := AABB()
+	var bounded := true
 	var records: Array = []
 	var nodes: Array[MeshInstance3D] = []
 	var task := -1
 	var loaded := false
 	var pending := false
 	var gap := INF
+	var priority := INF
+	var predicted := false
 	var bytes := 0
 	var touched := 0
 	var retry := 0
@@ -37,12 +41,27 @@ var peak_usec := 0
 var peak_at := Vector3.ZERO
 var last_us := 0
 var waits := 0
+var prediction := Vector3.ZERO
+var _planned := Vector3.ZERO
+var destination := Vector3.INF
+var _aim := Vector3.INF
+var _next_planes: Array = []
+var _visual := OS.get_cmdline_user_args().has("--sectores-visuales")
+var _sectors := OS.get_cmdline_user_args().has("--sectores") or _visual
+var _ahead := 55.0 if _sectors else AHEAD
+var _keep := 120.0 if _sectors else KEEP
+var _motion := preload("res://scripts/prevision_sectores.gd").new()
+var _predict := _sectors and not OS.get_cmdline_user_args().has("--sin-prediccion")
+var _prefetched := 0
+var _dropped := 0
 var _source: FileAccess
 var _lock := Mutex.new()
 var _views: Array = []
+var _planes: Array = []
+var _radius_bound := 0.0
 var _warming := false
 var _turn := 0
-var reuse_bytes := 0 if OS.get_cmdline_user_args().has("--barrios-sin-reserva") else REUSE_BYTES
+var reuse_bytes := 0 if OS.get_cmdline_user_args().has("--barrios-sin-reserva") else (108 * 1024 * 1024 if _sectors else REUSE_BYTES)
 var _queue: Array[Block] = []
 var _tasks: Array[Block] = []
 var _closed := false
@@ -55,15 +74,16 @@ static func eligible(cell: String, key) -> bool:
 static func describe(cell: String, mi: MeshInstance3D, key, turn: float, tris: int, z: PackedByteArray, raw_size: int) -> Dictionary:
 	var box := mi.transform * mi.mesh.get_aabb()
 	return {"cell": cell, "kind": key, "turn": turn, "tris": tris, "zs": z.size(),
-		"rs": raw_size, "hash": hash(z), "rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z)}
+		"rs": raw_size, "hash": hash(z), "rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z),
+		"bounds": box}
 
 # Verify the entire directory against the main index before skipping any work.
 # A second handle keeps the cursor independent of the fine-detail stream.
-func open_cache(f: FileAccess, idx: Dictionary, seen: Dictionary, end: int) -> bool:
+func open_cache(f: FileAccess, idx: Dictionary, seen: Dictionary, end: int, seed_path := "") -> bool:
 	var entries = idx.get("walls")
 	if not (entries is Dictionary) or entries.is_empty() or hash(var_to_bytes(entries)) != idx.get("walls_hash"):
 		return false
-	var src := FileAccess.open(f.get_path_absolute(), FileAccess.READ)
+	var src := FileAccess.open(f.get_path_absolute() if seed_path == "" else seed_path, FileAccess.READ)
 	if src == null or src.get_length() != f.get_length():
 		return false
 	for at in entries:
@@ -76,6 +96,12 @@ func open_cache(f: FileAccess, idx: Dictionary, seen: Dictionary, end: int) -> b
 			return false
 		if not (e["rect"] is Rect2 and e["rect"].is_finite() and e["rect"].size.x >= 0.0 and e["rect"].size.y >= 0.0):
 			return false
+		if e.has("bounds"):
+			if not e["bounds"] is AABB or not e["bounds"].is_finite() or e["bounds"].size.y < 0:
+				return false
+			var box: AABB = e["bounds"]
+			if e["rect"] != Rect2(box.position.x, box.position.z, box.size.x, box.size.z):
+				return false
 		if not (e["tris"] is int and e["tris"] > 0 and e["turn"] is float and is_finite(e["turn"])):
 			return false
 		src.seek(at)
@@ -96,6 +122,11 @@ func attach(at: int, mi: MeshInstance3D) -> void:
 	if not blocks.has(name):
 		blocks[name] = Block.new()
 	var b: Block = blocks[name]
+	if record.has("bounds"):
+		b.bounds = record["bounds"] if b.nodes.is_empty() else b.bounds.merge(record["bounds"])
+		_radius_bound = maxf(_radius_bound, b.bounds.get_center().length() + b.bounds.size.length() * 0.5)
+	else:
+		b.bounded = false
 	b.rect = record["rect"] if b.nodes.is_empty() else b.rect.merge(record["rect"])
 	b.nodes.append(mi)
 	b.records.append(at)
@@ -145,12 +176,15 @@ func _put(b: Block) -> void:
 		Parts.thin(mi)
 	b.surfaces = []
 	b.loaded = true
+	if b.predicted:
+		_prefetched += 1
 	b.retry = 0
 	live_bytes += b.bytes
 	peak_bytes = maxi(peak_bytes, live_bytes)
 	resident += 1
 
 func _drop(b: Block) -> void:
+	_dropped += 1
 	for mi in b.nodes:
 		mi.mesh = null
 	b.loaded = false
@@ -171,7 +205,18 @@ static func camera_view(camera: Camera3D) -> Vector3:
 # frames. The first active view is always synchronised, even after a cut.
 func prime(p: Vector2) -> void:
 	_warming = true
-	update([Vector3(p.x, 270.0, p.y)])
+	# Stage a mobile far plane while the loading board still covers the scene.
+	update([Vector3(p.x, 485.0 if _sectors and not Settings.lean() else 270.0, p.y)])
+
+## The next shot is a hint, never a second mandatory view. A cancelled
+## sequence discards the hint without joining background tasks prematurely.
+func anticipate(eye := Vector3.INF, target := Vector3.INF) -> void:
+	if not _predict or (destination == eye and _aim == target):
+		return
+	destination = eye
+	_aim = target
+	_next_planes.clear()
+	_views.clear()
 
 func follow(cam: Camera3D, others: Array) -> void:
 	if _closed or cam == null:
@@ -180,10 +225,57 @@ func follow(cam: Camera3D, others: Array) -> void:
 		_warming = false
 		_views.clear()
 	var views := [camera_view(cam)]
+	var planes := [cam.get_frustum()] if _visual else []
+	# Transform a copy of the active lens to the announced pose. Never turn
+	# the live camera or treat a hint as an additional mandatory view.
+	if _visual and destination.is_finite() and _aim.is_finite() and _next_planes.is_empty():
+		var ray := _aim - destination
+		if ray.cross(Vector3.UP).length_squared() > 0.000001:
+			var pose := Transform3D(Basis.looking_at(ray), destination)
+			var change := pose * cam.get_camera_transform().affine_inverse()
+			for plane: Plane in planes[0]:
+				_next_planes.append(change * plane)
 	for other in others:
 		if other != cam and is_instance_valid(other) and other.is_inside_tree():
 			views.append(camera_view(other))
-	update(views)
+			if _visual:
+				planes.append(other.get_frustum())
+	if _predict:
+		if views.size() == 1:
+			prediction = _motion.sample(views[0], Time.get_ticks_usec())
+		else:
+			prediction = Vector3.ZERO
+			_motion.reset()
+	update(views, false, planes)
+
+## Only non-shadow-casting colour batches enter this path. Each outward
+## plane gives a lower bound on the gap to the camera's visible volume.
+## Straddling a boundary always keeps the entire block. Old indices have
+## no 3D bounds and use the enclosing disc for every camera as before.
+static func _gap(b: Block, eye: Vector3, planes: Array, offset := Vector3.ZERO) -> float:
+	var gap := distance(b.rect, eye + offset)
+	if not b.bounded or planes.size() != 6:
+		return gap
+	var center := b.bounds.get_center() - offset
+	var half := b.bounds.size * 0.5
+	for plane: Plane in planes:
+		gap = maxf(gap, plane.distance_to(center) - plane.normal.abs().dot(half))
+	return gap
+
+func _turned(planes: Array) -> bool:
+	if planes.size() != _planes.size():
+		return true
+	for i in planes.size():
+		if planes[i].size() != _planes[i].size():
+			return true
+		for j in planes[i].size():
+			var before: Plane = _planes[i][j]
+			var after: Plane = planes[i][j]
+			# Bound the change in signed distance at every vertex, including
+			# a stationary camera changing zoom, pitch or split-screen aspect.
+			if absf(after.d - before.d) + (after.normal - before.normal).length() * _radius_bound >= STEP:
+				return true
+	return false
 
 static func distance(rect: Rect2, view: Vector3) -> float:
 	var p := Vector2(view.x, view.z)
@@ -200,28 +292,44 @@ func _changed(views: Array) -> bool:
 			return true
 	return false
 
-func update(views: Array, force := false) -> void:
+func update(views: Array, force := false, planes: Array = []) -> void:
 	if _closed or views.is_empty():
 		return
 	var begin_us := Time.get_ticks_usec() if _diagnose else 0
 	var now := Time.get_ticks_msec()
-	if force or _changed(views):
+	if force or _changed(views) or _turned(planes) or prediction.distance_squared_to(_planned) >= 16.0 * 16.0:
 		_views = views.duplicate()
+		_planes = planes
+		_planned = prediction
 		_queue.clear()
 		var spare: Array[Block] = []
 		var projected := live_bytes
+		var shot := Vector3(destination.x, views[0].y, destination.z)
+		var preparing := destination.is_finite() and views.size() == 1
+		if preparing and _visual and _next_planes.is_empty():
+			shot.y = minf(shot.y, 300.0)
 		_turn += 1
 		for b: Block in blocks.values():
 			b.gap = INF
-			for view: Vector3 in views:
-				b.gap = minf(b.gap, distance(b.rect, view))
+			for i in views.size():
+				var gap := distance(b.rect, views[i]) if planes.is_empty() else _gap(b, views[i], planes[i])
+				b.gap = minf(b.gap, gap)
+			# Preserve the safety ring. Predictions can never outrank a visible block.
+			b.priority = b.gap
+			if b.gap >= EDGE and _planned != Vector3.ZERO:
+				var ahead := distance(b.rect, views[0] + _planned) if planes.is_empty() else _gap(b, views[0], planes[0], _planned)
+				b.priority = minf(b.gap, maxf(EDGE, ahead + 32.0))
+			if preparing and b.gap >= EDGE:
+				var future := _gap(b, shot, _next_planes)
+				b.priority = minf(b.priority, maxf(EDGE, future + _ahead - 20.0))
+			b.predicted = b.gap >= _ahead and b.priority < _ahead
 			b.pending = false
-			if b.gap < AHEAD:
+			if b.priority < _ahead:
 				b.touched = _turn
 			if b.loaded:
-				if b.gap > KEEP:
+				if b.gap > _keep and not b.predicted:
 					spare.append(b)
-			elif b.gap < AHEAD and now >= b.retry:
+			elif b.priority < _ahead and now >= b.retry:
 				b.pending = true
 				_queue.append(b)
 				projected += b.bytes
@@ -235,7 +343,7 @@ func update(views: Array, force := false) -> void:
 					break
 				_drop(old)
 				projected -= old.bytes
-		_queue.sort_custom(func(a: Block, b: Block): return a.gap < b.gap)
+		_queue.sort_custom(func(a: Block, b: Block): return a.priority < b.priority)
 	elif _waiting_retry:
 		_waiting_retry = false
 		for b: Block in blocks.values():
@@ -262,7 +370,7 @@ func update(views: Array, force := false) -> void:
 	for b: Block in _tasks.duplicate():
 		if not WorkerThreadPool.is_task_completed(b.task):
 			continue
-		if b.pending and put:
+		if b.pending and put and not (_warming and _sectors) and not (_visual and destination.is_finite() and views.size() == 1):
 			continue
 		_join(b)
 		if b.pending:
@@ -286,6 +394,12 @@ func _schedule() -> void:
 				_tasks.append(b)
 				if _tasks.size() >= MAX_WORKERS:
 					break
+
+func snapshot() -> Dictionary:
+	return {"blocks": blocks.size(), "resident": resident, "live_bytes": live_bytes,
+		"total_bytes": total_bytes, "peak_bytes": peak_bytes, "waits": waits, "misses": misses,
+		"peak_us": peak_usec, "last_us": last_us, "queued": _queue.size(), "workers": _tasks.size(),
+		"prefetched": _prefetched, "dropped": _dropped, "cuts": _motion.cuts, "lead_m": prediction.length()}
 
 func report() -> void:
 	if _diagnose:

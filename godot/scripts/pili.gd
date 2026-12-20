@@ -59,6 +59,7 @@ var _chasing := false
 var _bark_t := 0.0
 var _bark_i := 0
 var _after_i := 0
+var daily := preload("res://scripts/pili_diaria.gd").new()
 var _cajera_i := 0
 var _wander_t := 0.0
 var _wander_i := 0
@@ -66,9 +67,11 @@ var _was_in_shop := false
 var _told := false                  # (the cashier has told you why she is banned, this time round)
 var _posters: Array = []
 var photo_from_package := false
+var book_photo: Texture2D
 
 func setup(game) -> void:
 	G = game
+	daily.G = game
 	n = G._make_npc("pili", PILI_LOOK.duplicate(), "old_f", _kerb(ARROYO[0]))
 	n.still = true
 	n.home = n.p
@@ -110,6 +113,7 @@ func met() -> bool:
 	return fc == null or not bool(fc.get("_tour"))
 
 func restore() -> void:
+	daily.serial += 1
 	_chasing = false
 	_told = false
 	if G.pickups != null:
@@ -236,8 +240,16 @@ func tick(dt: float, pp: Vector2) -> void:
 			n.home = _route(_route_i)
 		return
 	# done: from one shop's door to the next, a while at each
-	if G.rondas != null and G.rondas.at_centre(n):
+	if (G.rondas != null and G.rondas.at_centre(n)) or G.paseos.out(n) or n.has_meta("pool_guest"):
+		_chasing = false
 		return
+	if daily.ready() and met():
+		_chase_tick(pp,true)
+		if _chasing:
+			return
+	elif _chasing:
+		_chasing = false
+		_wander_t = 0.0
 	_wander_t -= EVERY
 	if _wander_t <= 0.0:
 		_wander_t = WANDER_STAY
@@ -246,10 +258,12 @@ func tick(dt: float, pp: Vector2) -> void:
 		n.home = doors[_wander_i]
 
 ## "si estás cerca del NPC te perseguirá andando y murmurándote que tiene que hablar contigo, oye tú y tal"
-func _chase_tick(pp: Vector2) -> void:
+func _chase_tick(pp: Vector2, gossip := false) -> void:
 	var free_hands: bool = G.side == null and not G.in_mission() and G.comida.faint == null
 	var d: float = n.p.distance_to(pp)
 	var can: bool = free_hands and G.in_car == null and not G.indoors and (G.phase == "play" or G.phase == "free")
+	if gossip and (not G.sitting.is_empty() or G.phone_call!=null or G.in_cutscene() or n.state not in ["idle","walk"]):
+		can = false
 	if not _chasing:
 		if can and d < CHASE_NEAR:
 			_chasing = true
@@ -258,14 +272,21 @@ func _chase_tick(pp: Vector2) -> void:
 			return
 	if not can or d > CHASE_GIVE_UP:
 		_chasing = false
-		n.home = _route(_route_i)
+		if gossip:
+			_wander_t = 0.0
+		else:
+			n.home = _route(_route_i)
 		return
 	var to_her: Vector2 = (n.p - pp).normalized() if d > 0.01 else Vector2.RIGHT
 	n.home = pp + to_her * 1.5                  # (right up to you, not into you)
+	if gossip and d<2.6:
+		# The interact prompt replaces the shout when the player is in reach.
+		n.tick_bark(BARK_EVERY)
+		return
 	_bark_t -= EVERY
 	if _bark_t <= 0.0:
 		_bark_t = BARK_EVERY
-		var pool: Array = Loc.t("pili_chase")
+		var pool: Array = Loc.t("pili_diaria_oye" if gossip else "pili_chase")
 		n.bark(pool[_bark_i % pool.size()], 3.2)
 		_bark_i += 1
 
@@ -278,6 +299,11 @@ func givers(free_hands: bool) -> Array:
 	var st := stage()
 	if st == "give":
 		return [n]
+	# Offer the daily locally even before the next pursuit tick. Do not
+	# reserve her all day or she would never visit the day centre.
+	if st == "done" and free_hands and daily.ready() and met() and G.player!=null and not G.indoors:
+		if (_chasing or G.player.p.distance_squared_to(n.p)<CHASE_NEAR*CHASE_NEAR) and not G.paseos.out(n) and not n.has_meta("pool_guest") and not (G.rondas!=null and G.rondas.at_centre(n)):
+			return [n]
 	if st == "" and free_hands:
 		return [n]
 	return []
@@ -351,6 +377,11 @@ func talk(who) -> bool:
 		G.say(who.shown_name(), Loc.t("pili_wait"), who.voice)
 		return true
 	if st == "done":
+		_wander_t = 0.0
+		if daily.ready() and met() and G.side==null and not G.in_mission() and G.comida.faint==null:
+			who.tick_bark(BARK_EVERY)
+			daily.start(who)
+			return true
 		var pool: Array = Loc.t("pili_after")
 		var lines: Array = pool[_after_i % pool.size()]
 		_after_i += 1
@@ -390,6 +421,10 @@ func _decline(who) -> void:
 ## "me has traído los bacaladitos? bendito seas" ... "…." ... "esto es una puta panga?" -- and +50 €, +30 P.C.
 func _finish(who) -> void:
 	_set_stage("done")
+	# Let the fish story end before her next approach, including a replay.
+	if not G.stats.has(daily.KEY):
+		G.stats[daily.KEY] = {}
+	G.stats[daily.KEY]["day"] = G.day_n
 	if active():
 		G.side = null
 	G.money += PAY
@@ -437,7 +472,7 @@ func _put_posters(t) -> void:
 func _poster_photo() -> void:
 	var img: Image = null
 	var args := OS.get_cmdline_user_args()
-	if args.has("--pili-envio") and not args.has("--sin-envio") and not args.has("--preparar"):
+	if (args.has("--pili-envio") or preload("res://scripts/precarga_pc.gd").enabled) and not args.has("--sin-envio") and not args.has("--preparar"):
 		var before := Time.get_ticks_usec()
 		img = Portrait.read_fixed("res://envio/pili.foto", Vector2i(120, 148))
 		photo_from_package = img != null
@@ -453,6 +488,8 @@ func _poster_photo() -> void:
 		vp.queue_free()
 		if args.has("--hornear-interiores") and args.has("--preparar"):
 			Portrait.write_fixed("pili", img, Vector2i(120, 148))
+	if img!=null and not img.is_empty():
+		book_photo = ImageTexture.create_from_image(img)
 	var tex := ImageTexture.create_from_image(poster_image(img))
 	for m in _posters:
 		(m as StandardMaterial3D).albedo_color = Color.WHITE

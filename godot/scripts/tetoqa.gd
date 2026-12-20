@@ -175,6 +175,10 @@ func _material(key) -> Material:
 	return m
 
 func build(world, _hd: Dictionary) -> void:
+	build_exterior(world)
+	finish_exterior()
+
+func build_exterior(world) -> void:
 	W = world
 	_ns = _outward(B, A)
 	_nc = _outward(C, B)
@@ -227,6 +231,11 @@ func build(world, _hd: Dictionary) -> void:
 	_roof_over(_up, rby, "tiles_tetoqa")
 	home()
 	_commit()
+
+func finish_exterior() -> void:
+	var world = W
+	var ring := _ring()
+	var mid := B.lerp(C, 0.5)
 	_states()
 	_ring_solids(ring, 12.0)
 	door = mid + _nc * 1.2

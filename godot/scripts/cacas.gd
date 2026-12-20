@@ -81,6 +81,28 @@ func opened() -> void:
 	spread()
 	G.hud.toast(Loc.t("t_cacas_on"), 6.0)
 
+const DOOR_CLEAR := 4.0
+
+func _entrances() -> Array:
+	var points := []
+	for place in G.entradas.shops():
+		points.append(place.door_out)
+		points.append(G.entradas.spot(place,false))
+	# Walk-in businesses, including those without a separate interior.
+	for id in G.paseos.HOURS:
+		if not is_instance_valid(G.named.get(id)):
+			continue
+		var at: Vector2 = G.paseos._hours_door(id, G.named[id])
+		if at != Vector2.ZERO:
+			points.append(at)
+	return points
+
+static func _by_door(p: Vector2, doors: Array) -> bool:
+	for door: Vector2 in doors:
+		if p.distance_squared_to(door) < DOOR_CLEAR * DOOR_CLEAR:
+			return true
+	return false
+
 func spread() -> void:
 	day = int(G.day_n)
 	var before: Array = list.map(func(c): return c["p"])
@@ -94,6 +116,7 @@ func spread() -> void:
 		G.stats["cacas_dia"] = day
 		G.stats["cacas_hoy"] = 0
 	var want: int = maxi(0, N - int(G.stats.get("cacas_hoy", 0)))
+	var doors := _entrances()
 	var made := 0
 	var tries := 0
 	while made < want and tries < N * 30:
@@ -109,6 +132,8 @@ func spread() -> void:
 		var off: float = s.hw + randf_range(0.45, 0.9)
 		var fp: Vector2 = mid + side * off
 		if MapData.room_at(mid) < off + 0.45 or MapData.road_edge_dist(fp) < 0.3 or MapData.room_at(fp) > HOUSES:
+			continue
+		if _by_door(fp,doors):
 			continue
 		if before.any(func(q): return (q as Vector2).distance_squared_to(fp) < AWAY * AWAY):
 			continue
@@ -177,8 +202,10 @@ func _take(i: int) -> void:
 	list.remove_at(i)
 	G.stats["cacas"] = int(G.stats.get("cacas", 0)) + 1
 	G.stats["cacas_hoy"] = int(G.stats.get("cacas_hoy", 0)) + 1
+	var message: String = Loc.t("t_caca").pick_random()
 	if int(G.stats["cacas_hoy"]) <= PC_DIA:      # (P.C. for the day's first PC_DIA only: the economy's review, 8 Dec 2026)
 		G.add_pc(1, true)
-	G.hud.toast(Loc.t("t_caca").pick_random(), 2.4)
+		message += " +1 P.C."
+	G.hud.toast(message, 2.4)
 	Sfx.noise(0.12, -16.0)
 	Sfx.jingle([523, 659], 0.06)

@@ -670,3 +670,8 @@ func surtidores() -> Array:
 	var su0 := float(ISLAND_U[0]) - ISLAND_W / 2.0 - 1.25           # (beside the first island, on the shop's side)...
 	var su1 := (float(ISLAND_U[0]) + float(ISLAND_U[1])) / 2.0      # (...and between the two)
 	return [{"p": CO + CU * su0 + CV * sv, "key": "pedroprix_sp95"}, {"p": CO + CU * su1 + CV * sv, "key": "pedroprix_sp95"}]
+
+## Keep the pump providers in scene order across arrivals and changes of town.
+func _enter_tree() -> void:
+	if not is_in_group(&"matritellus_fuel_stations"):
+		add_to_group(&"matritellus_fuel_stations")

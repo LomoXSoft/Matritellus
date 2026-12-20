@@ -8,8 +8,8 @@ extends RefCounted
 ##     Saturday 9-14; in the Modo Golismeo always); shut, out for a walk round its door, as every keeper (paseos.gd).
 ##   - Middle-aged, blonde mop of curls, a burgundy cardigan over a cream top, earrings.
 ##   - Tobacco, bought by talking to her since 10 Dec 2026 (mostrador.gd; sale_spot is the estanco's slot for a mission's
-##     thing): a pack of three pitillos for 6 €, the same pack as at los chinos (fumar.gd
-##     give); its tag is its name only and its button «Comprar (6 €)» (the user, 29 Nov 2026). Only once Tomasa Malvora's
+##     thing): a sealed pack of twenty for 6 €, the same pack as at los chinos (fumar.gd open_pack).
+##     Only once Tomasa Malvora's
 ##     errand is done (the user, 1 Dec 2026: "Después de la misión de la Tomasa, antes que diga que está esperando a que le
 ##     repartan el tabaco, que hay una señora que se ha llevado las cajetillas de medio pueblo y están sin stock"):
 ##     till then no pack, and her talks are those (Loc "estanquera_sin"). In the Modo Golismeo there are no sales.
@@ -20,7 +20,7 @@ const LOOK := {
 	"eyes": 0, "eye_color": 0x4a6a8a, "lashes": 1, "earrings": 1, "face": 0, "glasses": 0, "build": 1.05, "scale": 0.95,
 	"hat": "",
 }
-const PRICE := 6                # a pack of three pitillos, as at los chinos (tomasa.gd PRICE)
+const PRICE := 6                # a sealed pack of twenty, as at los chinos (tomasa.gd PRICE)
 
 var G
 var n                           # La Estanquera (npc.gd)

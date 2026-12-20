@@ -388,6 +388,7 @@ func _ground(z: Dictionary) -> void:
 ## where the eye reaches and fewer as they go, so its edge is never seen. Never on the road, by a gate, on the map, or
 ## on what is the place's own (place.keep_off: the cemetery, its square and its trees). The same ones every time.
 const Matojos = preload("res://scripts/matojos.gd")
+const ScrubCache = preload("res://scripts/zonas_matas.gd")
 const PartsZ = preload("res://scripts/parts.gd")
 const SCRUB_PAST := 200.0               # dry plants this far past the circle (drawn 120 m away, times 1.6 at the most)...
 const SCRUB_FADE := 80.0                # ...thinning out over the last of it
@@ -470,8 +471,8 @@ func _plant_ok(p: Vector2, gap: float, off: Dictionary, gate_ps: Array) -> bool:
 func _scrub(z: Dictionary) -> void:
 	if OS.get_cmdline_user_args().has("--sin-matojos") or G.world == null:      # (as the town's: to compare what they cost)
 		return
+	var started := Time.get_ticks_usec()
 	var c: Vector2 = z["centre"]
-	var rad: float = z["radius"]
 	var place = G.world.get(String(z["place"])) if z.has("place") else null
 	var keep: bool = place != null and place.has_method("keep_off")
 	var off_plant: Array = place.keep_off(false, 0.5) if keep else []
@@ -486,6 +487,36 @@ func _scrub(z: Dictionary) -> void:
 		off_plant = off_plant + (af.keep_off(false, 0.5) as Array)
 		off_tree = off_tree + (af.keep_off(true, 4.0) as Array)
 	var gate_ps: Array = _gate_spots(z)
+	# Only existing trees near this zone can affect the deterministic layout.
+	# Build the same occupancy grid on both paths, including on a cache hit.
+	var taken := {}
+	for t in G.world.tree_info:
+		var tp: Vector2 = t["p"]
+		if tp.distance_to(c) < TREES_TO + 20.0:
+			_take_at(taken, tp)
+	var file := ScrubCache.path(z)
+	var key := PackedByteArray()
+	var layout := {}
+	var state := "off"
+	if file != "":
+		var av = autovias.get(z["id"])
+		key = ScrubCache.fingerprint([z, off_plant, foot, off_tree, gate_ps, taken, av._grid if av != null else null])
+		layout = ScrubCache.read(file, key)
+		state = "hit"
+	if layout.is_empty():
+		layout = await _grow_scrub(z, off_plant, foot, off_tree, gate_ps, taken)
+		if file != "":
+			state = "written" if ScrubCache.write(file, key, layout) else "not saved"
+	var layout_us := Time.get_ticks_usec() - started
+	_show_scrub(z, layout["bufs"], layout["spots"])
+	scrub_trees.append_array(layout["trees"])
+	if OS.get_cmdline_user_args().has("--timing"):
+		print("zona-matas: %s %s layout %.2f ms total %.2f ms, %d plants %d trees" % [
+			z["id"], state, layout_us * 0.001, (Time.get_ticks_usec() - started) * 0.001, scrub_n, layout["trees"].size()])
+
+func _grow_scrub(z: Dictionary, off_plant: Array, foot: Array, off_tree: Array, gate_ps: Array, taken: Dictionary) -> Dictionary:
+	var c: Vector2 = z["centre"]
+	var rad: float = z["radius"]
 	var plant_grid := _outlines(off_plant)
 	var foot_grid := _outlines(foot)
 	var tree_grid := _outlines(off_tree)
@@ -561,43 +592,15 @@ func _scrub(z: Dictionary) -> void:
 			var o := Vector3(at.x - (key.x + 0.5) * SCRUB_CELL, y, at.y - (key.y + 0.5) * SCRUB_CELL)
 			(bufs[key] as Array).append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, col.r, col.g, col.b, 1.0])
 	await G._boot_breath()
-	var meshes := [Matojos._tuft_mesh(), Matojos._bush_mesh(), Matojos._mata_mesh()]
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = 1.0
-	var holder := Node3D.new()
-	holder.name = "zona_%s_matas" % z["id"]
-	holder.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # (Optimización, 6 Dec 2026: each MultiMeshInstance3D under interpolation costs ~0.1 ms to enter the tree, ~1.2 ms on phones; the scrub never moves)
-	add_child(holder)
 	for key in bufs:
-		var kk: Vector3i = key
-		var buf := PackedFloat32Array(bufs[key])
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = meshes[kk.z]
-		mm.instance_count = buf.size() / 16
-		mm.buffer = buf
-		scrub_n += mm.instance_count
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position = Vector3((kk.x + 0.5) * SCRUB_CELL, 0.0, (kk.y + 0.5) * SCRUB_CELL)
-		mi.set_meta("ps", PackedVector2Array(spots[key]))        # (its plants' places, in the buffer's order: the self-test)
-		holder.add_child(mi)
-		PartsZ._range(mi, 120.0)
+		bufs[key] = PackedFloat32Array(bufs[key])
+		spots[key] = PackedVector2Array(spots[key])
 	# the trees: one try in each square of 32 m (matojos.gd's rule: in stands, with open land between), fewer far off
 	var tnoise := FastNoiseLite.new()
 	tnoise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	tnoise.seed = 2512
 	tnoise.frequency = 1.0 / 140.0
-	var taken := {}
-	for t in G.world.tree_info:
-		var tp: Vector2 = t["p"]
-		if tp.distance_to(c) < TREES_TO + 20.0:
-			_take_at(taken, tp)
+	var trees := []
 	var cell := 32.0
 	var nt := int(ceil(2.0 * TREES_TO / cell))
 	for i in range(nt):
@@ -623,8 +626,37 @@ func _scrub(z: Dictionary) -> void:
 			if by_gate or _near_taken(taken, p):
 				continue
 			var kind := 3 if tn > 0.3 and kind_roll < 0.8 else (1 if kind_roll < 0.7 else 0)      # pines where the stands are thickest; olives most
-			scrub_trees.append([p.x, p.y, kind, size, turn])
+			trees.append([p.x, p.y, kind, size, turn])
 			_take_at(taken, p)
+	return {"bufs": bufs, "spots": spots, "trees": trees}
+
+func _show_scrub(z: Dictionary, bufs: Dictionary, spots: Dictionary) -> void:
+	var meshes := [Matojos._tuft_mesh(), Matojos._bush_mesh(), Matojos._mata_mesh()]
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 1.0
+	var holder := Node3D.new()
+	holder.name = "zona_%s_matas" % z["id"]
+	holder.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(holder)
+	for kk: Vector3i in bufs:
+		var buf: PackedFloat32Array = bufs[kk]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = meshes[kk.z]
+		mm.instance_count = buf.size() / 16
+		mm.buffer = buf
+		scrub_n += mm.instance_count
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3((kk.x + 0.5) * SCRUB_CELL, 0.0, (kk.y + 0.5) * SCRUB_CELL)
+		mi.set_meta("ps", spots[kk])
+		holder.add_child(mi)
+		Matojos.plant_range(mi)
 
 func _take_at(taken: Dictionary, p: Vector2) -> void:
 	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
@@ -694,12 +726,16 @@ func hush() -> bool:
 	var z = zone_at(G.player.p)
 	return z != null and bool(z.get("night_hush", false))
 
-func _tick_wind(dt: float) -> void:
+func prepare_wind() -> void:
 	if _wind == null:
 		_wind = AudioStreamPlayer.new()
 		_wind.bus = "SFX"
 		_wind.volume_db = -60.0
 		add_child(_wind)
+
+func _tick_wind(dt: float) -> void:
+	if _wind == null:
+		prepare_wind()
 	var held: bool = bool(G.get("paused")) or bool(G.get("map_open"))
 	if _wind.playing:
 		_wind.stream_paused = held

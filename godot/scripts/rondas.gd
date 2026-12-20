@@ -21,8 +21,8 @@ const ROUNDS := {
 	"alcalde": "mayor",
 }
 ## In the Modo Golismeo, also those whose only post is a mission's (the user, 29 Nov 2026: unique NPCs without a
-## fixed job walk about there): Koke at the fairground, El de las faenas, El Ecoletas
-const GOLISMEO := {"koke": "adult", "faenas": "adult", "ecoletas": "adult"}
+## fixed job walk about there): El de las faenas
+const GOLISMEO := {"faenas": "adult"}
 ## Walking, not standing (the user, 29 Nov 2026: "Todos los NPCs únicos ... que no estén en una posición concreta
 ## (Misión, evento, ...) están dando vueltas por ahí no?"; paseos.gd): at these places they walk the streets round
 ## them; at a bar, a pub, the kebabs, the arcade or the cemetery they stay put, being there for it. By day (paseos.gd
@@ -37,7 +37,7 @@ const PATROL := {"ramirez": 220.0}
 ## niños"): from NIGHT_FROM to NIGHT_TO everybody's "home" hours are a walk about their street, the workers' too
 const NIGHT_FROM := 22.0
 const NIGHT_TO := 8.0
-const BARRIO := ["paca", "josefa", "maruja", "alberto", "chiki", "ramirez", "koke", "faenas", "ecoletas"]
+const BARRIO := ["paca", "josefa", "maruja", "alberto", "chiki", "ramirez", "faenas"]
 const WALK_NEAR := 120.0                  # nearer you than this, someone off somewhere walks there instead of being put there unseen
 const AFTER_PROTEST := ["alberto", "chiki"]      # (at the bridge until their demonstration is over)
 const EVERY := 3.0              # seconds between looks
@@ -172,30 +172,34 @@ func _recress_open() -> bool:
 	return G.recress != null and G.recress.done() and G.recress.open_hours(G.clock) and not (zones.get("recreativos", []) as Array).is_empty()
 
 ## where a kind of neighbour goes at this hour
-func where(kind: String) -> String:
-	if kind == "kid":
-		return "park" if G.ninos != null and G.ninos.street_time() and G.clock >= 9.0 and G.clock < 21.5 else "home"
+func _slot(kind: String) -> Array:
 	var h: float = G.clock
 	for row in PLAN[kind]:
-		for hh in [h, h + 24.0]:
-			if hh >= float(row[0]) and hh < float(row[1]):
-				var what: String = row[2]
-				match what:
-					"out_old":
-						var r := randf()
-						return "square" if r < 0.4 else ("church" if r < 0.75 else "salud")
-					"salud_or_church":
-						return "salud" if randf() < 0.45 else "church"
-					"square_or_bar":
-						return "square" if randf() < 0.5 else "bar"
-					"pub_or_bar":
-						return "pub" if randf() < 0.5 else "bar"
-					"recreativos_or_bar":
-						return "recreativos" if (_recress_open() and randf() < 0.6) else "bar"
-					"pub_or_rec":
-						return "recreativos" if (_recress_open() and randf() < 0.5) else "pub"
-				return what
-	return "home"
+		if (h >= row[0] and h < row[1]) or (h + 24 >= row[0] and h + 24 < row[1]):
+			return row
+	return [0.0, 24.0, "home"]
+
+func where(kind: String, id := "") -> String:
+	if kind == "kid":
+		return "park" if G.ninos != null and G.ninos.street_time() and G.clock >= 9.0 and G.clock < 21.5 else "home"
+	var row := _slot(kind)
+	var day := int(G.day_n) - int(G.clock < row[0])
+	# A choice belongs to the whole window, including the part past midnight.
+	var r := posmod(hash([id, day, row[0]]), 1000) / 1000.0
+	match row[2]:
+		"out_old":
+			return "square" if r < 0.4 else ("church" if r < 0.75 else "salud")
+		"salud_or_church":
+			return "salud" if r < 0.45 else "church"
+		"square_or_bar":
+			return "square" if r < 0.5 else "bar"
+		"pub_or_bar":
+			return "pub" if r < 0.5 else "bar"
+		"recreativos_or_bar":
+			return "recreativos" if _recress_open() and r < 0.6 else "bar"
+		"pub_or_rec":
+			return "recreativos" if _recress_open() and r < 0.5 else "pub"
+	return row[2]
 
 func at_centre(n) -> bool:
 	return _at.get(n.id, {}).get("kind") == "centro_dia"
@@ -223,7 +227,7 @@ func _centre_free(n) -> bool:
 	if G.motin != null and G.motin.has(n):
 		return false
 	if ROUNDS.has(id):
-		return not cementerio(id) and not _at.get(id, {}).get("walk", false)
+		return not cementerio(id) and not G.paseos.horarios.walking(n)
 	if G.paseos.out(n):
 		if id in G.cartas.CLERKS:
 			var co = G.world.correos
@@ -355,90 +359,127 @@ func tick(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
+	if G.phase == "play" or G.phase == "free":
+		sync()
+
+func sync() -> void:
 	_t = EVERY
-	if not (G.phase == "play" or G.phase == "free"):
-		return
 	var guest := _centre_pick()
 	if guest != "" and not ROUNDS.has(guest):
 		_borrow_guest(G.named[guest])
 	var who: Dictionary = ROUNDS.merged(GOLISMEO) if bool(G.chavisca) else ROUNDS
 	for id in who:
 		var n = G.named.get(id)
-		if n == null or not is_instance_valid(n):
+		if is_instance_valid(n):
+			_visit(n, id, who[id], guest)
+
+func intent(id: String, kind: String, guest: String) -> Array:
+	var want := where(kind, id)
+	var slot := _slot(kind)
+	var end: float = slot[1]
+	if G.clock < slot[0]:
+		end -= 24.0
+	if kind == "kid" and want == "park":
+		end = 21.5
+	if want != "home" and cementerio(id):
+		want = "cementerio"
+		end = minf(end, 2.0 * (floorf(G.clock / 2.0) + 1.0))
+	if _event_calls(id, kind, want):
+		want = "evento"
+	elif want not in ["home", "cementerio"] and id == guest:
+		return ["centro_dia", 20.0, slot]
+	var night: bool = G.clock >= NIGHT_FROM or G.clock < NIGHT_TO
+	if want == "home" and kind != "kid" and (id in BARRIO or night) and G.paseos.on and G.paseos.hours():
+		want = "barrio"
+	return [want, end, slot]
+
+# The next daytime post may be several outings away. Night walks end at
+# eight even for a shift whose "home" row straddles midnight.
+func _next_post(kind: String) -> float:
+	var first := INF
+	for row in PLAN[kind]:
+		if row[2] != "home":
 			continue
-		if n.has_meta("pool_guest"):
-			continue # The pool releases them as soon as a mission or event calls.
-		if not base.has(id):
-			base[id] = [n.home, n.still]             # (made after the rounds were: their spot as they stand now)
-		var home: Vector2 = base[id][0]
-		if _talking(n):
-			continue                             # (talking to you: not moved, not even home, wherever the camera is looking)
-		if wanted(n):
-			if _at.has(id) and n.state != "fly" and n.state != "down":
-				if _move(n, home, bool(base[id][1])):
-					_at.erase(id)
-					G.paseos.settle(n)
-				elif G.paseos.strolling(n):
-					G.paseos.walk_to(n, home)        # (seen out on their walk: home along the streets, not from thin air)
-			continue
-		var pend: Dictionary = _at.get(id, {})
-		if bool(pend.get("walk", false)):            # on their way there on foot (_move, near you): there once near it
-			var pk: String = String(pend["kind"])
-			if n.p.distance_to(pend["p"]) <= 25.0 or not n.walker:
-				if _move(n, pend["p"], pk == "home" and bool(base[id][1])):
-					G.paseos.settle(n)
-					if pk == "home":
-						_at.erase(id)
-					else:
-						pend.erase("walk")
-						if STROLL.has(pk) and G.paseos.on:
-							G.paseos.stroll(n, pend["p"], float(STROLL[pk]))
-			continue
-		var want := where(who[id])
-		if want != "home" and cementerio(id):
-			want = "cementerio"
-		if _event_calls(id, who[id], want):
-			want = "evento"
-		elif want not in ["home", "cementerio"] and id == guest:
-			_centre_walk(n)
-			continue
-		var night: bool = float(G.clock) >= NIGHT_FROM or float(G.clock) < NIGHT_TO
-		if want == "home" and who[id] != "kid" and (id in BARRIO or night) and G.paseos.on and G.paseos.hours():
-			want = "barrio"                      # (by day: about their own street, not stood at the door)
-		var now: Dictionary = _at.get(id, {"kind": "home", "p": home, "until": 0.0})
-		if want == String(now["kind"]) and (want == "home" or G.time < float(now["until"])) and not _party_over(now):
-			continue
-		var to: Vector2 = home
-		if want == "barrio":
-			if String(now["kind"]) != "home" and not _move(n, home, false):
+		for offset in [-24.0, 0.0]:
+			var start := maxf(row[0] + offset, NIGHT_TO)
+			if start >= minf(row[1] + offset, NIGHT_FROM):
 				continue
-			if G.paseos.stroll(n, home, float(PATROL.get(id, BARRIO_R))):
-				_at[id] = {"kind": "barrio", "p": home, "until": INF}
-			else:
+			first = minf(first, start if start > G.clock else start + 24.0)
+	return first
+
+func _visit(n, id: String, kind: String, guest: String) -> void:
+	if n.has_meta("pool_guest") or _talking(n) or n.state not in ["idle", "walk"]:
+		return
+	if not base.has(id):
+		base[id] = [n.home, n.still]
+	var home: Vector2 = base[id][0]
+	var H = G.paseos.horarios
+	if wanted(n):
+		if _at.has(id) or H.trips.has(id):
+			H.cancel(n)
+			if _move(n, home, bool(base[id][1])):
 				_at.erase(id)
-			continue
-		if want != "home":
-			var options: Array = _spots(want).filter(func(q): return q != now["p"])
-			if options.is_empty():
-				options = _spots(want)
-			if options.is_empty():
-				continue
-			to = options.pick_random()
-			if STROLL.has(want) and G.paseos.on:      # (a few steps apart, not all of them on one spot when they set off)
-				to = G._pavement(to + Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0)))
-		if not _move(n, to, want == "home" and bool(base[id][1])):
-			if want == "home" and G.paseos.strolling(n):
-				G.paseos.walk_to(n, home)            # (seen out on their walk at nightfall: home along the streets)
-			elif n.walker and n.beat.is_empty() and not n.wpts.is_empty() and (n.wpts[n.wpts.size() - 1] as Vector2).distance_to(to) < 1.5:
-				_at[id] = {"kind": want, "p": to, "until": INF if want == "home" else G.time + randf_range(STAY[0], STAY[1]), "walk": true}
-			continue
-		G.paseos.settle(n)
-		if want == "home":
-			_at.erase(id)
+				G.paseos.settle(n)
+			else:
+				_at[id] = {"kind":"return", "p":home, "until":0.0}
+		return
+	var plan := intent(id, kind, guest)
+	var want: String = plan[0]
+	var end: float = plan[1]
+	var slot: Array = plan[2]
+	if want == "centro_dia":
+		H.cancel(n)
+		_centre_walk(n)
+		return
+	var back := Vector2.INF
+	var back_hour := -1.0
+	if want != "home" and id not in BARRIO:
+		back = home
+		back_hour = 21.5 if kind == "kid" else _next_post(kind)
+		if H.return_due(n, home, back_hour):
+			want = "home"
+	var current: Dictionary = _at.get(id, {"kind":"home", "p":home, "until":INF})
+	if want == current.kind and not _party_over(current) and G.time < current.until:
+		var displaced: bool = want == "home" and H.walking(n) and n.p.distance_to(home) > H.ARRIVAL
+		if not displaced:
+			if H.trips.has(id):
+				H.cancel(n)
+			return
+	var to := home
+	var previous: Dictionary = H.trips.get(id, {})
+	if want not in ["home", "barrio"]:
+		if previous.get("key") == want and not _party_over({"p":previous.to}):
+			to = previous.to
 		else:
-			_at[id] = {"kind": want, "p": to, "until": G.time + randf_range(STAY[0], STAY[1])}
+			var options := _spots(want)
+			if options.is_empty():
+				H.cancel(n)
+				return
+			to = options[posmod(hash([id, G.day_n, slot[0]]), options.size())]
+			if G.paseos.on and n.p.distance_to(G.player.p) < WALK_NEAR:
+				for point: Vector2 in options:
+					if n.p.distance_squared_to(point) < n.p.distance_squared_to(to):
+						to = point
 			if STROLL.has(want) and G.paseos.on:
-				G.paseos.stroll(n, to, float(STROLL[want]))
+				to = G._pavement(to + Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0)))
+	var via: Array = G.world.centro_dia.walk_from(n.p, false) if at_centre(n) else []
+	var inside: bool = G.fiesta != null and (G.fiesta.is_mine(to) or G.fiesta.is_mine(n.p))
+	var move: int = H.trip(n, want, to, end, want == "home", back, via, inside, back_hour)
+	if move == H.WAIT:
+		return
+	G.paseos.untether(n)
+	G.paseos.settle(n)
+	if move == H.PLACE:
+		G.paseos._put(n, to)
+	n.home = to
+	n.still = bool(base[id][1]) if want == "home" else true
+	if want == "home":
+		_at.erase(id)
+		return
+	var until: float = INF if want == "barrio" else G.time + randf_range(STAY[0], STAY[1])
+	_at[id] = {"kind":want, "p":to, "until":until}
+	if G.paseos.on and (want == "barrio" or STROLL.has(want)):
+		G.paseos.stroll(n, to, float(PATROL.get(id, BARRIO_R) if want == "barrio" else STROLL[want]))
 
 ## The spots of a kind of place, now: the town's own and, among the pubs, the Sala Cavernas KAE while its night is on
 ## (fiesta.gd; the user, 25 Nov 2026: "y únicos, con la misma posibilidad que los demás locales según NPC"): one more
@@ -475,6 +516,7 @@ func _party_over(now: Dictionary) -> bool:
 func bring_home(n) -> void:
 	if n == null or not base.has(n.id):
 		return
+	G.paseos.horarios.clear(n.id)
 	_move(n, base[n.id][0], bool(base[n.id][1]), true)
 	G.paseos.settle(n)
 	_at.erase(n.id)
@@ -487,6 +529,7 @@ func home_all() -> void:
 	_previous = ""
 	_visit_day = -1
 	for id in base:
+		G.paseos.horarios.clear(id)
 		var n = G.named.get(id)
 		if n != null and is_instance_valid(n):
 			_move(n, base[id][0], bool(base[id][1]), true)
@@ -503,7 +546,7 @@ func _move(n, to: Vector2, stand: bool, now := false) -> bool:
 			var via: Array = G.world.centro_dia.walk_from(n.p, false) if at_centre(n) else []
 			G.paseos.walk_to(n, to, via)
 		return false
-	if far and not now and (G.sees(n.p) or G.sees(to)):
+	if far and not now and (G.watching_spawn(n.p) or G.watching_spawn(to)):
 		return false
 	if far:
 		n.on_feet()                      # (knocked over where they were: up again where they go, npc.gd)

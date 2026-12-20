@@ -165,6 +165,8 @@ func linea(m: Dictionary) -> Array:
 func _detalle(m: Dictionary) -> Array:
 	var title: String = Loc.t(String(m["titulo"]))
 	match String(m["detalle"]):
+		"pili_diaria":
+			return [title, G.pili.daily.note()] if not G.chavisca else []
 		"recress":
 			var r = G.recress
 			var txt: String = Loc.t("log_done") if r.done() else (Loc.t("log_now") if r.active() else (Loc.t("log_rec_money") if r.stage() == "dinero" else Loc.t("log_rec_open")))
@@ -230,6 +232,12 @@ func _detalle(m: Dictionary) -> Array:
 			return [title,G.petanca.objective()]
 		"hermanos_noria":
 			return [title,G.sobremesa.objective()]
+		"bego":
+			return [title,G.sintrom.photo_objective()] if G.sintrom!=null and G.sintrom.done() else []
+		"archivo":
+			return [title,G.archivo.objective()] if G.archivo!=null and G.archivo.available() else []
+		"sintrom":
+			return [title,G.sintrom.objective()] if G.sintrom!=null and G.sintrom.available() else []
 		"mazo":
 			if G.mazo==null or not G.mazo.available():
 				return []

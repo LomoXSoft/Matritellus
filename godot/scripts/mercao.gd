@@ -13,6 +13,7 @@ extends RefCounted
 ## Each layer of the market (mercao_puestos.gd) comes and goes only where nobody is looking, like the night's people
 ## of the Sala Cavernas (fiesta.gd); looked at for a long while, it changes behind a short fade.
 
+const Goods = preload("res://scripts/genero_mercao.gd")
 const Puestos = preload("res://scripts/mercao_puestos.gd")
 const VasileS = preload("res://scripts/vasile.gd")
 const PerrosS = preload("res://scripts/perros.gd")
@@ -716,8 +717,10 @@ func _layer(key: String):
 	if not layers.has(key):
 		for s: Dictionary in stalls:                  # (the price on the cards of those that sell)
 			var sold := String(s.get("como", s["id"]))
-			if SELL.has(sold):
-				s["precio"] = price(int(SELL[sold]["shop"]))
+			if Goods.STALLS.has(sold) and sold != "merceria":
+				s["precio"] = retail_price(Goods.STALLS[sold][0])
+			elif SELL.has(sold):
+				s["precio"] = fitting(sold, G.day_n).prices.values().min()
 		var n = Puestos.new()
 		n.build(G.world, key, stalls, [] if lean() else back)      # (no motorhomes, heaps or lorry in Muy baja and on phones)
 		n.set_on(false)
@@ -805,6 +808,11 @@ func begin() -> void:
 	bragas.restore()
 	recao.restore()
 
+func sync_hours() -> void:
+	if not stalls.is_empty():
+		_signs()
+		sync()
+
 func tick(dt: float) -> void:
 	_prepare_seller(dt, Engine.get_process_frames())
 	_turn(dt)
@@ -815,8 +823,7 @@ func tick(dt: float) -> void:
 	_t = EVERY
 	if stalls.is_empty():
 		return
-	_signs()
-	sync()
+	sync_hours()
 	_cries(EVERY)
 	_tend()
 	bragas.tick()
@@ -830,24 +837,14 @@ func tick(dt: float) -> void:
 ## their goods and sell only while the market is open.
 
 ## what a stall sells of what the town's shops sell, and what it costs there: "armario" opens the fitting room's
-## screen on a creator's option (game.gd open_shop_ropa; only with Josefa's Vizum, like the shops), "comida" is eaten
-## on the spot, "vino", "galletas" and "pitillos" go to your pockets. A stall that is not here only talks.
+## screen on a creator's option (game.gd open_shop_ropa; only with Josefa's Vizum, like the shops), Goods.STALLS lists
+## all items delivered to the bag, including meals and decorations.
 const SELL := {
 	"ropa_h": {"how": "armario", "shop": 20, "opt": ROPA},
 	"ropa_m": {"how": "armario", "shop": 20, "opt": ROPA},
 	"zapatos": {"how": "armario", "shop": 20, "opt": SHOE, "col": SHOE_COLOUR, "have": "arm_have_zapatos", "have_btn": "arm_have_btn_zapatos"},
 	"gafas": {"how": "armario", "shop": 20, "opt": GLASSES, "col": -1, "have": "arm_have_gafas", "have_btn": "arm_have_btn_gafas"},
 	"bisuteria": {"how": "armario", "shop": 20, "opt": EARRINGS, "col": -1, "wear": true, "have": "arm_have_pendientes", "have_btn": "arm_have_btn_pendientes"},
-	"fruta": {"how": "comida", "shop": 5},
-	"churros": {"how": "comida", "shop": 5},
-	"helados": {"how": "comida", "shop": 5},
-	"bocadillos": {"how": "comida", "shop": 5},
-	"pollos": {"how": "comida", "shop": 5},
-	"quesos": {"how": "comida", "shop": 5},
-	"frutos_secos": {"how": "comida", "shop": 5},
-	"melones": {"how": "comida", "shop": 5},
-	"dulces": {"how": "comida", "shop": 5},
-	"aceitunas": {"how": "comida", "shop": 5},
 	"vino": {"how": "vino", "shop": 8},
 	"animales": {"how": "galletas", "shop": 5},
 	"estraperlo": {"how": "pitillos", "shop": 6},
@@ -915,6 +912,8 @@ func _prepare_seller(dt: float, frame: int) -> void:
 
 var tout_spot := Vector2.ZERO    # where the one with the tobacco «de estraperlo» stands, past the last stall
 var _cry := 3.0
+var _tout
+var _offered_nearby := false
 var _chat := {}
 
 ## 15 % off, rounded up to the whole euro, and never less than a euro off (the user, 6 Dec 2026): 5 -> 4, 6 -> 5, 8 -> 7, 20 -> 17
@@ -938,7 +937,9 @@ func _make_people() -> void:
 		people.append(e)
 	if tout_spot != Vector2.ZERO:
 		var dir: Vector2 = street("E")[1]
-		people.append({"n": _seller("estraperlo", "gitano", tout_spot, atan2(-dir.x, -dir.y)), "id": "estraperlo", "txt": "estraperlo", "who": "gitano"})
+		var facing := Vector2(dir.y, -dir.x) - dir * 0.45
+		_tout = _seller("estraperlo", "gitano", tout_spot, atan2(facing.x, facing.y))
+		people.append({"n": _tout, "id": "estraperlo", "txt": "estraperlo", "who": "gitano"})
 
 ## where a stall's seller stands: beside the trailer, or behind the table (one of a pair's, a step towards the other)
 static func seller_spot(s: Dictionary) -> Vector2:
@@ -1031,8 +1032,7 @@ func _seller(id: String, who: String, at: Vector2, h: float, txt := ""):
 			look.merge({"skin": 0xd49a6a, "hair": 0x111111, "hair_style": [16, 21, 2].pick_random(), "earrings": 2, "pendant": 1, "top": 22, "estampado": 2,
 				"shirt": [0xb23a3a, 0xe8553d, 0x26262b].pick_random(), "hat": "", "eye_color": 0x2a1c14, "lashes": 2}, true)
 	if id == "estraperlo":
-		look["top"] = 20                          # (an anorak, open, and what he sells inside it)
-		look["hat"] = "cap"
+		look.merge({"top": 20, "shirt": 0x25445f, "hat": "cap", "hat_color": 0xa82d27, "pendant": 0}, true)
 	randomize()
 	var n = G._make_npc("", look, voice, at, true)
 	n.name_key = "n_mercao_" + txt
@@ -1044,6 +1044,7 @@ func _seller(id: String, who: String, at: Vector2, h: float, txt := ""):
 	n.away = true
 	n.visible = false
 	n.set_meta("mercao", txt)                     # (what they say and sell)
+	n.set_meta("mercao_voice", group(who))
 	n.set_meta("mercao_puesto", id)               # (their own stall)
 	n.sync()
 	return n
@@ -1054,14 +1055,41 @@ func seller(id: String):                      # (of either stall of a pair: the 
 			return e["n"]
 	return null
 
+## A couple of packs peeking out of his own jacket. Keep them on the bobbing
+## torso and out of the shared clothing model, including on deferred sellers.
+func _jacket_pocket(n) -> void:
+	if n.inner.has_node("Bolsillo"):
+		return
+	var pocket := Node3D.new()
+	pocket.name = "Bolsillo"
+	var angle := -0.38
+	var radius: float = n._r_at(0.58, angle) + 0.045
+	pocket.position = Vector3(sin(angle) * radius, 0.58, cos(angle) * radius)
+	pocket.rotation = Vector3(-0.18, angle, 0)
+	n.inner.add_child(pocket)
+	for side in [-1, 1]:
+		var pack := Node3D.new()
+		pack.position = Vector3(side * 0.059, 0.047 - side * 0.014, 0.0)
+		pack.rotation.z = -side * 0.09
+		pocket.add_child(pack)
+		pack.add_child(Parts.part("box", 0xfff4da, Vector3.ZERO, Vector3(0.105, 0.148, 0.048)))
+		pack.add_child(Parts.part("box", 0xc52e24 if side < 0 else 0x296f89, Vector3(0, 0.052, 0), Vector3(0.106, 0.052, 0.05)))
+		pack.add_child(Parts.part("box", 0xe7b756, Vector3(0, 0.018, 0.025), Vector3(0.083, 0.009, 0.003)))
+	pocket.add_child(Parts.part("box", 0x183149, Vector3(0, -0.043, 0.011), Vector3(0.273, 0.144, 0.07)))
+	pocket.add_child(Parts.part("box", 0x476882, Vector3(0, 0.019, 0.045), Vector3(0.274, 0.021, 0.015)))
+
 ## at their stalls, or gone with their vans
 func _staff(here: bool) -> void:
+	if not here:
+		_offered_nearby = false
 	for e in people:
 		var n = e["n"]
 		if n == null or not is_instance_valid(n):
 			continue
 		if here:
 			n.prepare_appearance()
+			if n == _tout:
+				_jacket_pocket(n)
 		n.away = not here
 		n.visible = here
 		if here:
@@ -1073,10 +1101,23 @@ func _staff(here: bool) -> void:
 ## one of those near you cries their goods
 func _cries(dt: float) -> void:
 	_cry -= dt
-	if _cry > 0.0 or not open() or G.dlg != null or G._ask != null or G.indoors or not (G.phase == "play" or G.phase == "free"):
+	if not open() or G.dlg != null or G._ask != null or G.indoors or not (G.phase == "play" or G.phase == "free"):
+		return
+	# He speaks to a passer-by, not across the whole street. Re-arm only after leaving.
+	if is_instance_valid(_tout) and not _tout.away:
+		var distance: float = _tout.p.distance_to(G.player.p)
+		if distance > 10.0:
+			_offered_nearby = false
+		elif distance < 4.5 and not _offered_nearby and G.in_car == null and not _tout.is_barking():
+			_offered_nearby = true
+			var line: String = Loc.t("mercao_chisteo") % price(SELL.estraperlo.shop) if G.fumar.known() else Loc.t("mercao_grito_estraperlo").pick_random()
+			_tout.bark(line, 3.4)
+			_cry = 3.5
+			return
+	if _cry > 0.0:
 		return
 	_cry = randf_range(CRY[0], CRY[1])
-	var near: Array = people.filter(func(e): return is_instance_valid(e["n"]) and not e["n"].away and not e["n"].is_barking() and e["n"].p.distance_to(G.player.p) < CRY_NEAR)
+	var near: Array = people.filter(func(e): return e["n"] != _tout and is_instance_valid(e["n"]) and not e["n"].away and not e["n"].is_barking() and e["n"].p.distance_to(G.player.p) < CRY_NEAR)
 	if near.is_empty():
 		return
 	var e: Dictionary = near.pick_random()
@@ -1104,77 +1145,94 @@ func talk(n) -> bool:
 	var pool: Array = Loc.t("mercao_habla_" + id)
 	var lines: Array = pool[int(_chat.get(id, 0)) % pool.size()]
 	_chat[id] = int(_chat.get(id, 0)) + 1
-	if SELL.has(id):
-		G.say(n.shown_name(), lines, n.voice, func(): _offer(n, id, g))
-	elif not sellable().is_empty():                 # (a stall that only talks: its talk, and then what you bring to sell)
-		G.say(n.shown_name(), lines, n.voice, func(): _sale_ask(n, g, G.phase))
-	else:
-		G.say(n.shown_name(), lines, n.voice)
+	G.say(n.shown_name(), lines, n.voice, func(): _offer(n, id, g))
 	return true
 
 func _offer(n, id: String, g: String) -> void:
-	var sell: Dictionary = SELL[id]
-	var cost := price(int(sell["shop"]))
 	var prev: String = G.phase
-	var bye := func():
+	var options := []
+	var question: String = Loc.t("puesto_ask")
+	var sell: Dictionary = SELL.get(id, {})
+	var locked := false
+	if sell.get("how", "") == "armario":
+		if G.chavisca or int(G.stats.get("vizum", 0)) >= 1 or (G.tiendas_ropa != null and G.tiendas_ropa.unlocked()):
+			var q: String = "mercao_q_" + id if Loc.TX.has("mercao_q_" + id) else "mercao_q_armario_" + g
+			question = Loc.t(q) % fitting(id, G.day_n).prices.values().min()
+			options.append([Loc.t("mercao_probar"), func():
+				G.phase = prev
+				try_on(n, id, g)])
+		else:
+			locked = true
+			question = Loc.t("mercao_sin_vizum_" + g).pick_random()
+	if id == "estraperlo" and not G.fumar.known():
+		locked = true
+		question = Loc.t("mercao_no_fumas")
+	elif Goods.STALLS.has(id):
+		var first: String = Goods.STALLS[id][0]
+		var cost := retail_price(first)
+		if sell.get("how", "") != "armario" and Loc.TX.has("mercao_q_" + id):
+			question = Loc.t("mercao_q_" + id) % cost
+		var label: String = Loc.t("mercao_comprar") % cost if Goods.STALLS[id].size() == 1 else Loc.t("venta_comprar")
+		options.append([label, _counter.bind(n, id, false, prev)])
+	if locked and options.is_empty() and sellable().is_empty():
+		G.say(n.shown_name(), [question], n.voice)
+		return
+	options.append([Loc.t("mercao_vender"), _counter.bind(n, id, true, prev)])
+	options.append([Loc.t("mercao_no"), func():
 		G.phase = prev
-		G.say(n.shown_name(), [Loc.t("mercao_adios_" + g).pick_random()], n.voice)
-	match String(sell["how"]):
-		"armario":
-			if not (bool(G.chavisca) or (G.tiendas_ropa != null and G.tiendas_ropa.unlocked())):      # (as the town's shops: not before Josefa's Vizum)
-				G.say(n.shown_name(), [Loc.t("mercao_sin_vizum_" + g).pick_random()], n.voice)
-				return
-			var q: String = "mercao_q_" + id if Loc.TX.has("mercao_q_" + id) else "mercao_q_armario_" + g      # (the mercería: its own, of the mass veil)
-			cost = fitting(id, G.day_n).prices.values().min()
-			G.ask(n, n.shown_name(), Loc.t(q) % cost, _or_sell(n, g, prev, [
-				[Loc.t("mercao_probar"), func():
-					G.phase = prev
-					try_on(n, id, g)],
-				[Loc.t("mercao_no"), bye]]))
-		"pitillos":
-			if not G.fumar.known():                  # (you have never smoked: not his customer yet)
-				G.say(n.shown_name(), [Loc.t("mercao_no_fumas")], n.voice)
-				return
-			_ask_buy(n, id, g, cost, prev, bye)
-		_:
-			_ask_buy(n, id, g, cost, prev, bye)
+		G.say(n.shown_name(), [Loc.t("mercao_adios_" + g).pick_random()], n.voice)])
+	G.ask(n, n.shown_name(), question, options)
 
-func _ask_buy(n, id: String, g: String, cost: int, prev: String, bye: Callable) -> void:
-	G.ask(n, n.shown_name(), Loc.t("mercao_q_" + id) % cost, _or_sell(n, g, prev, [
-		[Loc.t("mercao_comprar") % cost, func():
-			G.phase = prev
-			buy(n, id, g)],
-		[Loc.t("mercao_no"), bye]]))
+static func retail_price(id: String) -> int:
+	match id:
+		"vino": return price(SELL.vino.shop)
+		"galletas_perro": return price(SELL.animales.shop)
+		"cajetilla": return price(SELL.estraperlo.shop)
+	if Goods.PRICES.has(id):
+		return Goods.PRICES[id]
+	return int(RecaoS.goods_of(id).get("price", 0))
 
-## food, wine, biscuits or pitillos, paid for: true if it was sold
-func buy(n, id: String, g: String) -> bool:
-	var sell: Dictionary = SELL[id]
-	var cost := price(int(sell["shop"]))
-	if G.money < cost:
-		Sfx.beep(196.0, 0.18, 1, -14.0)
-		G.say(n.shown_name(), [Loc.t("mercao_pobre_" + g).pick_random()], n.voice)
+func _available(n, stall_id: String) -> bool:
+	return is_instance_valid(n) and not n.away and open() and n == seller(stall_id) and not G.indoors
+
+func _counter(n, stall_id: String, selling: bool, prev: String) -> void:
+	G.phase = prev
+	if not _available(n, stall_id):
+		return
+	var catalog := {}
+	if selling:
+		for t in sellable():
+			catalog[t.id] = {"name":"inv_n_" + t.id, "price":t.euros, "units":t.n}
+		if catalog.is_empty():
+			G.say(n.shown_name(), [Loc.t("puesto_none")], n.voice)
+			return
+	else:
+		for id in Goods.STALLS[stall_id]:
+			catalog[id] = {"name":"inv_n_" + id, "price":retail_price(id), "units":PerrosS.BISCUIT_PACK if id == "galletas_perro" else 1}
+	G.mostrador._window(n, {"id":"mercao", "goods":catalog.keys(), "catalog":catalog,
+		"selling":selling, "trade":trade.bind(n, stall_id, selling)}, prev)
+
+## Revalidate against live stock and wallet at the moment of payment.
+func trade(id: String, n, stall_id: String, selling: bool) -> bool:
+	if not _available(n, stall_id):
+		return false
+	if selling:
+		for t in sellable():
+			if t.id == id:
+				G.inventario.remove_item(id, t.n)
+				G.money += t.euros
+				G._refresh_counts()
+				return true
+		return false
+	if id not in Goods.STALLS.get(stall_id, []) or (id == "cajetilla" and not G.fumar.known()):
+		return false
+	var cost := retail_price(id)
+	if cost < 1 or G.money < cost:
 		return false
 	G.money -= cost
-	G._refresh_counts()
 	G.stats["mercao"] = int(G.stats.get("mercao", 0)) + 1
-	match String(sell["how"]):
-		"comida":
-			Sfx.jingle([784, 659], 0.09)
-			G.say(n.shown_name(), [Loc.t("mercao_vendido_" + g).pick_random()], n.voice, G.comida.eat)
-		"vino":
-			G.inventario.add_item(VasileS.ITEM, 1)
-			G.hud.toast(Loc.t("t_vino_buy"), 2.8)
-			Sfx.jingle([523, 659, 784], 0.08)
-		"galletas":
-			G.inventario.add_item(PerrosS.BISCUIT_ID, PerrosS.BISCUIT_PACK)
-			G.hud.toast(Loc.t("t_galletas_buy") % PerrosS.BISCUIT_PACK, 2.8)
-			Sfx.jingle([659, 784, 1047], 0.08)
-		"pitillos":
-			G.fumar.give(G.fumar.PACK)
-			G.hud.toast(Loc.t("t_pitillos") % G.fumar.PACK, 3.0)
-			Sfx.jingle([659, 784, 1047], 0.08)
-	if String(sell["how"]) != "comida":
-		n.bark(Loc.t("mercao_vendido_" + g).pick_random(), 3.2)
+	G.inventario.add_item(id, PerrosS.BISCUIT_PACK if id == "galletas_perro" else 1)
+	G._refresh_counts()
 	return true
 
 ## the fitting room's screen in the middle of the street, before the stall: what it has, at the market's price
@@ -1699,22 +1757,23 @@ func _saffron_sync(force := false) -> void:
 ## Any stall's seller buys what is in your pockets that is not a key item, for half what it costs new (the user, 7 Dec
 ## 2026, of the errand's things: «se puede vender por la mitad de lo que se compró»; and asked where: «En cualquier
 ## vendedor del puesto se puede vender objetos no clave»). After a stall's own talk, or as one more answer where it
-## asks you to buy: «Vender algo», then a thing at a time, «Vender <cosa> (N €)», until you say no.
-## WORTH: id -> [how many go at a time, what those cost new] for what the shops sell (a brick of Don Sifón 8 €, a
-## pitillo 2 € of a pack of three at 6, two dog biscuits 2 € of a pack of five at 5, the kebab in your pocket 5 €, as
+## asks you to buy: «Vender algo» opens a separate till with the entire list of eligible lots.
+## WORTH: id -> [how many go at a time, what those cost new] for what the shops sell (a brick of Don Sifón 8 €,
+## ten pitillos 3 € of a pack of twenty at 6, two dog biscuits 2 € of a pack of five at 5, the kebab in your pocket 5 €, as
 ## one at the kebab house: comida.gd PRICE -- the user, asked: «El kebab si se puede vender» --, so 3 €: a half that
 ## is not whole is rounded up, the kebab's and any other, «Hmm, mejor por 3€. Mejor redondeamos a la mitad alta»); the
 ## errand's goods by their own price (recao.gd GOODS). Saffron is not theirs to buy: the market has
 ## its own buyer for it, who pays twice the town's price (the saffron buyer, above). Henry's ham and anything else of a
 ## mission is a key item, not in the bag's list of things, and is never sold (the user: «No se venden, son objetos de
 ## misión (objetos clave) desaparecen al completarla o al fracasarla»).
-const WORTH := {"vino": [1, 8], "pitillo": [1, 2], "galletas_perro": [2, 2], "kebab": [1, 5]}
-const SELL_LIST := 4            # how many things the question holds at a time (the rest come up as those go)
+const WORTH := {"vino": [1, 8], "pitillo": [10, 3], "cajetilla": [1, 6], "galletas_perro": [2, 2], "kebab": [1, 5]}
 
 ## what a stall gives for it: [how many go at a time, euros], or nothing if it is not taken
 func sale_of(id: String) -> Array:
 	var good: Dictionary = RecaoS.goods_of(id)
 	var w: Array = [1, int(good["price"])] if not good.is_empty() else WORTH.get(id, [])
+	if Goods.PRICES.has(id):
+		w = [1, Goods.PRICES[id]]
 	if w.is_empty() or int(w[1]) < 1:
 		return []
 	return [int(w[0]), int(ceil(float(w[1]) / 2.0))]      # (the half, rounded up)
@@ -1730,45 +1789,10 @@ func sellable() -> Array:
 			out.append({"id": String(it["id"]), "name": String(it["name"]) + (" ×%d" % int(s[0]) if int(s[0]) > 1 else ""), "n": int(s[0]), "euros": int(s[1])})
 	return out
 
-## a stall's question with «Vender algo» before its last answer, when you carry something it would take
-func _or_sell(n, g: String, prev: String, options: Array) -> Array:
-	if not sellable().is_empty():
-		options.insert(options.size() - 1, [Loc.t("mercao_vender"), func(): _sale_ask(n, g, prev)])
-	return options
-
-func _sale_ask(n, g: String, prev: String) -> void:
-	var things: Array = sellable()
-	if things.is_empty() or n == null or not is_instance_valid(n):
-		G.phase = prev
-		return
-	var options: Array = []
-	for t: Dictionary in things.slice(0, SELL_LIST):
-		options.append([String(Loc.t("mercao_vende")) % [String(t["name"]), int(t["euros"])], func(): sell(n, g, t, prev)])
-	options.append([Loc.t("mercao_no"), func():
-		G.phase = prev
-		G.say(n.shown_name(), [Loc.t("mercao_adios_" + g).pick_random()], n.voice)])
-	G.ask(n, n.shown_name(), Loc.t("mercao_q_vender_" + g), options)
-
-## one of them out of your pockets for half its price, and the question again with what is left
-func sell(n, g: String, t: Dictionary, prev: String) -> void:
-	G.phase = prev
-	var have := 0
-	for it in G.inventario.normal_items():
-		if String(it["id"]) == String(t["id"]):
-			have = int(it["qty"])
-	if have < int(t["n"]):
-		return
-	G.inventario.remove_item(String(t["id"]), int(t["n"]))
-	G.money += int(t["euros"])
-	G._refresh_counts()
-	Sfx.jingle([784, 659, 523], 0.07)
-	G.hud.toast(String(Loc.t("t_recao_sold")) % [String(t["name"]), int(t["euros"])], 3.5)
-	_sale_ask(n, g, prev)
-
 func givers(free_hands: bool) -> Array:
 	return (bragas.givers(free_hands) if bragas != null else []) + (recao.givers(free_hands) if recao != null else [])
 
-func sale_on() -> bool:                         # (sale_*: `buy` is the stalls' own, above)
+func sale_on() -> bool:                         # (sale_* is Josefa's errand, not a regular transaction)
 	return bragas != null and bragas.can_buy()
 
 func sale_buy() -> void:

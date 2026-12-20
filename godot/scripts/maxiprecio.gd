@@ -203,6 +203,10 @@ func _material(key) -> Material:
 	return m
 
 func build(world, _hd: Dictionary) -> void:
+	build_exterior(world)
+	finish_exterior()
+
+func build_exterior(world) -> void:
 	W = world
 	_na = _outward(NW, SW)
 	_nm = _outward(MS, NW)
@@ -221,6 +225,9 @@ func build(world, _hd: Dictionary) -> void:
 	_back_and_roof()
 	home()
 	_commit()
+
+func finish_exterior() -> void:
+	var world = W
 	_states()
 	_ring_solids([SW, NW, NE, E1, E2, SE], 14.0)
 	face(NW, SW)

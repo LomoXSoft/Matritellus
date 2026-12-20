@@ -5,13 +5,14 @@ const AHEAD := 2
 const LIMIT := 8 * 1024 * 1024
 
 class Batch:
+	var cursor: FileAccess
 	var cell: String
 	var offsets: Array
 	var job := -1
 	var records := {}
 	var bytes := 0
 
-var _path: String
+var _free: Array[FileAccess] = []
 var _end: int
 var _queue: Array[Batch] = []
 var _jobs := {}
@@ -21,9 +22,18 @@ var hits := 0
 var misses := 0
 var peak_batch := 0
 
-func begin(path: String, end: int, cells: Dictionary, details: Dictionary) -> void:
-	_path = path
+func begin(source: FileAccess, end: int, cells: Dictionary, details: Dictionary, seed_path := "") -> void:
 	_end = end
+	# Another process can publish a replacement while we are driving the
+	# load. Pin both readers before starting any jobs, with the same index
+	# and header as the scene thread. On mismatch use its original handle.
+	var saved := source.get_position()
+	for i in AHEAD:
+		var cursor := FileAccess.open(source.get_path_absolute() if seed_path == "" else seed_path, FileAccess.READ)
+		if cursor == null or cursor.get_length() != source.get_length() or not _matches(source, cursor, 0, mini(end, 4096)) or not _matches(source, cursor, end, source.get_length() - end):
+			break
+		_free.append(cursor)
+	source.seek(saved)
 	# Cells were written in the order in which the last house of each was
 	# finished. A different order only affects the hit rate.
 	for key in cells:
@@ -36,19 +46,29 @@ func begin(path: String, end: int, cells: Dictionary, details: Dictionary) -> vo
 			_queue.append(b)
 	_fill()
 
+func _matches(source: FileAccess, cursor: FileAccess, start: int, count: int) -> bool:
+	source.seek(start)
+	cursor.seek(start)
+	while count > 0:
+		var size := mini(count, 65536)
+		var expected := source.get_buffer(size)
+		if expected.size() != size or cursor.get_buffer(size) != expected:
+			return false
+		count -= size
+	return count == 0
+
 func _fill() -> void:
-	while _next < _queue.size() and _jobs.size() < AHEAD:
+	while _next < _queue.size() and not _free.is_empty():
 		var b := _queue[_next]
 		_next += 1
 		if b.offsets.is_empty():
 			continue
+		b.cursor = _free.pop_back()
 		_jobs[b.cell] = b
 		b.job = WorkerThreadPool.add_task(_decode.bind(b))
 
 func _decode(b: Batch) -> void:
-	var file := FileAccess.open(_path, FileAccess.READ)
-	if file == null:
-		return
+	var file := b.cursor
 	for offset: int in b.offsets:
 		if offset < 0 or offset + 8 > _end:
 			continue
@@ -67,7 +87,6 @@ func _decode(b: Batch) -> void:
 		if mesh is Dictionary and mesh.has_all(["s", "gk", "turn", "tris"]):
 			b.records[offset] = mesh
 			b.bytes += rs
-	file.close()
 
 func take(cell: String) -> Dictionary:
 	if not _jobs.has(cell):
@@ -82,6 +101,8 @@ func take(cell: String) -> Dictionary:
 	var start := Time.get_ticks_usec()
 	WorkerThreadPool.wait_for_task_completion(b.job)
 	waits_us += Time.get_ticks_usec() - start
+	_free.append(b.cursor)
+	b.cursor = null
 	_jobs.erase(cell)
 	var ready := b.records
 	b.records = {}
@@ -94,6 +115,10 @@ func take(cell: String) -> Dictionary:
 func close() -> void:
 	for b: Batch in _jobs.values():
 		WorkerThreadPool.wait_for_task_completion(b.job)
+		b.cursor.close()
+	for cursor in _free:
+		cursor.close()
+	_free.clear()
 	_jobs.clear()
 	_queue.clear()
 	_next = 0

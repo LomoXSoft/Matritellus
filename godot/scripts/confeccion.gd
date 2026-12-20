@@ -87,6 +87,13 @@ static func pocket(c, a: float, y: float, colour: int, trim: int, lift: float) -
 	c._strip(trim,a,y+0.031,y+0.062,0.14*c._girth,lift+0.008,0.016)
 	c._dot(GOLD,a,y+0.04,0.013,0.5,lift+0.034)
 
+# Costumes with fixed fabric also override the shirt colour on the sleeves.
+static func fabric_colour(k: int,colour: int) -> int:
+	match k:
+		98: return 0xffc124
+		99: return 0x222134
+	return colour
+
 static func top(c, k: int, colour: int, skin: int) -> void:
 	var g: float = c._girth
 	var dark: int = c._mix(colour,INK,0.48)
@@ -101,8 +108,7 @@ static func top(c, k: int, colour: int, skin: int) -> void:
 	if k == 69:
 		c._band(skin,0.5,0.16,0.003)
 		c._band(INK,0.335,0.19,0.006)
-	if k in [98,99]:
-		colour = 0xffc124 if k==98 else 0x222134
+	colour = fabric_colour(k,colour)
 	cloth(c,k,colour,pad0)
 	if k>=97:
 		_special(c,k,colour,lift)
@@ -352,8 +358,15 @@ static func ears(c, k: int) -> void:
 			if k == 11:
 				c._acc("box",GOLD,p+Vector3(s*j*0.026,-0.05-0.071*j,0),Vector3(0.033,0.103,0.026)).rotation.z = s*0.48
 			elif k == 12:
-				c._acc("box",0x397547,p+Vector3(0,-0.046,0),Vector3(0.012,0.109,0.014)).rotation.z = 0.55 if j else -0.55
-				c._acc("ball",0xc42e47,p+Vector3(0.042 if j else -0.042,-0.105,0),Vector3.ONE*0.043)
+				if c.physique==c.Silhouette.TERNESCO:
+					# Let the pair hang diagonally away from the cheek.
+					var drop := Vector3(s*(0.055 if j else -0.015),-0.105,-0.025 if j else 0.025)
+					var stem = c._acc("box",0x397547,p+drop*0.5,Vector3(0.012,drop.length(),0.014))
+					stem.quaternion = Quaternion(Vector3.DOWN,drop.normalized())
+					c._acc("ball",0xc42e47,p+drop,Vector3.ONE*0.043)
+				else:
+					c._acc("box",0x397547,p+Vector3(0,-0.046,0),Vector3(0.012,0.109,0.014)).rotation.z = 0.55 if j else -0.55
+					c._acc("ball",0xc42e47,p+Vector3(0.042 if j else -0.042,-0.105,0),Vector3.ONE*0.043)
 			else:
 				c._acc("ball",0x86dbed,p+Vector3(0,-0.06-0.083*j,0),Vector3(0.034,0.055,0.034))
 
@@ -370,8 +383,16 @@ static func neckwear(c, k: int) -> void:
 				var t := j/17.0
 				c._dot(GOLD if k==18 else col,lerpf(0.83,a,t),lerpf(0.975,y,t),0.032,0.5,pad+0.009)
 		var at: Vector3 = Vector3(sin(a),0,cos(a))*(c._r(y)+pad+0.032)+Vector3.UP*y
-		c._acc("box",col,at,Vector3(0.338,0.182,0.128)).rotation.y = a
-		c._acc("box",GOLD,at+Vector3(sin(a)*0.07,0.024,cos(a)*0.07),Vector3(0.244,0.019,0.019)).rotation.y = a
+		if c.physique!="":
+			# Only the strap bends. Keep the case and zip together at its end.
+			var out := Vector3(sin(a),0,cos(a))
+			at = c.Silhouette.mount(c.physique,at-out*0.032)+out*0.043
+		var bag = c._acc("box",col,at,Vector3(0.338,0.182,0.128))
+		var zip = c._acc("box",GOLD,at+Vector3(sin(a)*0.07,0.024,cos(a)*0.07),Vector3(0.244,0.019,0.019))
+		for piece in [bag,zip]:
+			piece.rotation.y = a
+			if c.physique!="":
+				piece.set_meta("fitted_rigid",true)
 	elif k == 15:
 		for j in 24:
 			var a := TAU*j/24

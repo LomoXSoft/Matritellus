@@ -219,9 +219,9 @@ func available_secrets() -> Array:
 			"patio":
 				if int(G.stats.get("petanca", 0)) < 6:
 					continue
-			# Chapters 15, 16 and 18. Stay silent until each mission ships and marks its ending.
+			# Cavernas opens the van story. Chapters 16 and 18 have their own flags.
 			"furgoneta":
-				if not story or G.stats.get("mis_muebles", "") != "done":
+				if not story or G.stats.get("sintrom", "")!="done":
 					continue
 			"papeles":
 				if not story or G.stats.get("archivo_maruja", "") != "done":
@@ -341,12 +341,13 @@ func _st() -> Dictionary:
 func has_it(want: String) -> bool:
 	if want == CAFE:
 		return int((G.stats.get("inv", {}) as Dictionary).get(CAFE, 0)) > 0
-	return (G.fumar != null and G.fumar.charges() > 0) or int((G.stats.get("inv", {}) as Dictionary).get("tabaco", 0)) > 0
+	var inv: Dictionary = G.stats.get("inv", {})
+	return (G.fumar != null and (G.fumar.charges() > 0 or int(inv.get("cajetilla", 0)) > 0)) or int(inv.get("tabaco", 0)) > 0
 
 func _take(want: String) -> void:
 	if want == CAFE:
 		G.inventario.remove_item(CAFE, 1)
-	elif G.fumar != null and G.fumar.charges() > 0:
+	elif G.fumar != null and (G.fumar.charges() > 0 or G.fumar.open_pack()):
 		G.inventario.remove_item("pitillo", 1)
 	else:
 		G.inventario.remove_item("tabaco", 1)

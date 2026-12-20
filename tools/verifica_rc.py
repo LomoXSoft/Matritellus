@@ -21,16 +21,23 @@ def require(ok, label):
         raise ValueError(label)
 
 
-def index(stream):
+def index(stream, *, desktop_offsets=None):
     header = stream.read(40)
     require(header[:8] == b'GDPC\x04\x00\x00\x00', 'PCK format')
-    stream.seek(struct.unpack_from('<Q', header, 32)[0])
+    base, directory = struct.unpack_from('<QQ', header, 24)
+    if desktop_offsets is not None:
+        require(struct.unpack_from('<I', header, 20)[0] == 2 and 40 <= base <= directory,
+                'Expected a standalone desktop PCK with relative offsets')
+    stream.seek(directory)
     count, = struct.unpack('<I', stream.read(4))
     records = {}
     for _ in range(count):
         size, = struct.unpack('<I', stream.read(4))
         path = stream.read(size).rstrip(b'\0').decode()
-        _, length, digest, _ = struct.unpack('<QQ16sI', stream.read(36))
+        offset, length, digest, flags = struct.unpack('<QQ16sI', stream.read(36))
+        if desktop_offsets is not None:
+            require(flags == 0 and base + offset + length <= directory, 'Invalid desktop entry '+path)
+            desktop_offsets[path] = base + offset
         require(path not in records, 'duplicate ' + path)
         records[path] = (length, digest)
     for name in SCRIPTS:
@@ -99,20 +106,27 @@ def mobile(play):
 
 def desktop(linux):
     folder = DIST / ('Matritellus-Linux' if linux else 'Matritellus')
-    with (folder / 'Matritellus.pck').open('rb') as f:
-        records = index(f)
+    from actores_pc.prepara_pc import verify_export
+    from actores_pc.tablas_pc import match_payload
+    records = verify_export(folder, 'Linux' if linux else 'Windows Desktop', index=index)
+    for name in ('sello.txt', 'huellas_pc.txt', 'interiores.rect', 'tomasa.foto', 'pili.foto'):
+        require(records.get('envio/' + name, (0,))[0] > 0, 'PC: missing ' + name)
     if linux:
         with tarfile.open(DIST / 'Matritellus-Linux.tar.gz') as t:
             files = {m.name.removeprefix('Matritellus/'): m for m in t if m.isfile()}
             for name in ('instalar.sh', 'desinstalar.sh', 'Matritellus.x86_64'):
                 require(files[name].mode & 0o111, name)
             require(files['icon.png'].size > 0, 'missing icon')
+            for name in ('Matritellus.pck', 'ground.cache'):
+                match_payload(t.extractfile(files[name]), folder/name)
             radio(files, lambda k: t.extractfile(files[k]).read())
     else:
         with zipfile.ZipFile(DIST / '_build/payload.zip') as z:
             require(z.testzip() is None, 'Windows ZIP')
             for k in ('Matritellus.exe', 'Matritellus.ico', 'Desinstalar.exe', '_userdata/ground.cache'):
                 require(z.getinfo(k).file_size > 0, k)
+            for name in ('Matritellus.pck', '_userdata/ground.cache'):
+                match_payload(z.open(name), folder/name)
             radio(z.namelist(), z.read)
     return {k: v for k, v in records.items() if k.startswith(('scripts/', 'assets/', 'data/'))}
 

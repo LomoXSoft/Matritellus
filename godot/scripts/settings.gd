@@ -6,6 +6,9 @@ const FPS_CAPS := [0, 30, 60, 120, 144]         # 0 = no limit
 
 var path := "user://matritellus_settings.json"
 var testing := false
+## An installer can time out or be cancelled. It must neither consume a real
+## crash marker nor leave one that lowers the player's graphics on next boot.
+var installer_boot := OS.get_cmdline_user_args().has("--preparar") and not OS.has_feature("mobile")
 var testing_boot := false          # --selftest --android-carga uses the normal mobile preset and boot path
 ## Matritellus Lite (the user, 5 Dec 2026: "Vamos a probar a añadir una versión Lite con los puntos 1 a 4", and then "Si a
 ## todos"): a package of its own for the humblest phones (tools/android_copia.py, the export feature "lite": the
@@ -72,6 +75,8 @@ const BOOT_MARK := "user://arranque_en_curso.txt"
 ## was left (13 Dec 2026, ImportarCoconia on the RMX5051: Home pressed while the town loads, and Android closing the
 ## game it no longer shows; its notice of being put away never came, the thread busy building). salida_android.gd.
 const Salida = preload("res://scripts/salida_android.gd")
+const AndroidBoot = preload("res://scripts/arranque_android.gd")
+var android_boot: AndroidBoot
 var safe_boot := false                           # (this start was put in Muy baja because the last one died)
 var boot_test := ""                              # (the self-test's own mark, so the real one is never touched)
 var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8, "music": 7, "sfx": 8, "lang": "es", "keys": {},
@@ -196,7 +201,15 @@ func first_and_safe(died: bool, nobody_chose: bool, adapter := -1) -> bool:
 	return true
 
 ## the safe start's mark: left while the town is built and first drawn, taken away when that went well
-func boot_mark(on: bool) -> void:
+func boot_mark(on: bool, warm_key := "") -> void:
+	if installer_boot and boot_test == "":
+		return
+	if android_boot != null and boot_test == "":
+		if on:
+			android_boot.begin(warm_key, testing_boot and OS.get_cmdline_user_args().has("--simular-fallo-grafico"))
+		else:
+			android_boot.finish()
+		return
 	if testing and boot_test == "":
 		return
 	var p := boot_test if boot_test != "" else BOOT_MARK
@@ -206,6 +219,13 @@ func boot_mark(on: bool) -> void:
 			f.store_string(Time.get_datetime_string_from_system())
 	elif FileAccess.file_exists(p):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+func boot_stage(stage: String) -> void:
+	if android_boot != null:
+		android_boot.checkpoint(stage)
+
+func skip_tour() -> bool:
+	return android_boot != null and android_boot.skip_tour
 
 ## the last start died loading: its mark is still there, and Android does not say the game was put away or closed
 ## by the player after the mark was left (a crash or a hang always is a death; where Android cannot tell, the mark
@@ -288,7 +308,13 @@ func _ready() -> void:
 					data[key] = PHONE_MEDIA[key]
 		data["movil_v"] = 2
 		moved = true
-	if not testing and (first_and_safe(boot_died(), fresh) or moved):
+	if OS.has_feature("android"):
+		if not testing:
+			android_boot = AndroidBoot.new(BOOT_MARK, "user://arranque_android.json")
+		elif testing_boot and OS.get_cmdline_user_args().has("--prueba-recuperacion"):
+			android_boot = AndroidBoot.new("user://prueba_arranque_en_curso.txt", "user://prueba_arranque_android.json")
+	var died := not testing and not installer_boot and (android_boot.failed if android_boot != null else boot_died())
+	if not testing and (first_and_safe(died, fresh) or moved):
 		save()
 	if lite:                                    # (Muy baja, whatever was saved)
 		for key in GRAPHICS:

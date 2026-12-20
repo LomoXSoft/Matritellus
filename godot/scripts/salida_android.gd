@@ -52,9 +52,15 @@ static func _ask() -> Dictionary:
 	var list = am.getHistoricalProcessExitReasons(pkg, 0, LOOK_AT)
 	if list == null:
 		return none
+	# Java List.get(index) collides with Object.get in Godot 4.7.2. It
+	# returned null even with a nonempty history on the RMX5051. Iterate
+	# the Java list directly and keep the native Array path too.
+	var entries = null if list is Array else list.iterator()
+	if not list is Array and entries == null:
+		return none
 	var n: int = (list as Array).size() if list is Array else int(list.size())
-	for i in n:                                      # (the newest first)
-		var e = (list as Array)[i] if list is Array else list.get(i)
+	for i in mini(n, LOOK_AT):                       # (the newest first)
+		var e = (list as Array)[i] if list is Array else entries.next()
 		if e == null or String(e.getProcessName()) != pkg:
 			continue                                 # (a process of the web view's, the ads': not the game)
 		return {"known": true, "reason": int(e.getReason()), "importance": int(e.getImportance()), "status": int(e.getStatus()), "time_ms": int(e.getTimestamp())}

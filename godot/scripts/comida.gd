@@ -2,7 +2,8 @@ extends Node
 ## Food, and what it does to you (the user's rules, 13 November 2026; guion/kebab_luis_diseno.md).
 ##
 ## You can eat. Eat more than three times in the same day of the game -- the fourth meal -- and you go up to the next
-## girth (Anchuras in the character creator: 0.86, 1.0, 1.2). Do that when you are already the widest there is and you
+## girth (Anchuras: 0.86, 1.0, 1.2). In solo play fisico.gd tracks the original build and excess.
+## Do that when you are already the widest in the creator and you
 ## "faint": the screen swims like a drunk's, you cannot walk straight, every ten seconds of walking you go head over
 ## heels, and after fifty seconds it all goes black and you come to at the health centre (at its main door: game.gd,
 ## faint_spot. Until the centre was built, the user's choice was the pavement in front of your own house).
@@ -102,19 +103,27 @@ func eat() -> String:
 	if meals != 4:
 		G.hud.toast(Loc.t("t_eat").pick_random(), 2.4)
 		return ""
-	if width() >= WIDTHS.size() - 1:
+	var before := width()
+	if not G.coop:
+		G.fisico.excess(G.fisico.MEAL)
+	if before >= WIDTHS.size() - 1:
 		_faint_begin()
 		return "faint"
-	G.look_sel[BUILD] = WIDTHS[width() + 1]
-	G._apply_look()
-	G.hud.toast(Loc.t("t_fatter"), 5.0)
+	if G.coop:
+		G.look_sel[BUILD] = WIDTHS[before + 1]
+		G._apply_look()
+	if width()==before:
+		G.hud.toast(Loc.t("t_eat").pick_random(),2.4)
+		return ""
+	if G.player.physique=="":
+		G.hud.toast(Loc.t("t_fatter"), 5.0)
 	Sfx.jingle([392, 330, 262], 0.14)
 	return "wider"
 
 func _faint_begin() -> void:
 	faint = {"t": 0.0, "walked": 0.0, "fall": -1.0, "dir": Vector2.ZERO}
 	_rect.visible = true
-	G.hud.toast(Loc.t("t_faint"), 5.0)
+	G.hud.toast(Loc.t("body_ternesco" if G.player.physique=="ternesco" else "t_faint"), 5.0)
 	Sfx.beep(300.0, 1.2, 3, -12.0, -180.0)
 
 ## on the ground, or on the way there: your legs are not yours

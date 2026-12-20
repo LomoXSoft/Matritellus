@@ -2,6 +2,10 @@
 dist/Matritellus-Linux.tar.gz, one file to pass around.
 
     python tools/make_linux.py
+    python tools/make_linux.py --casas-pc
+
+The second command includes prebuilt Madridejos houses and common sites in the
+PCK for preparation and updates that skip it. The download is larger.
 
 What it does:
   1. Godot exports the "Linux" preset (godot/export_presets.cfg) with the Linux template installed on this machine:
@@ -46,22 +50,39 @@ Icon=$DEST/icon.png
 Terminal=false
 Categories=Game;
 EOD
-# el juego se abre una vez para construir el pueblo y dejarlo guardado (casas, suelo, matojos, sombreadores): el primer
-# arranque de verdad ya no tarda más que los demás (Luis, 29/11/2026). Si falla, el juego queda instalado igual.
-echo "Preparando el pueblo para que luego cargue antes (solo esta vez, un minuto o así)…"
+# Una instalación manual prepara el pueblo aquí. La actualización desde el juego ya lo hace al relanzarlo.
+avisar() {
+  echo "$1"
+  if [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v notify-send >/dev/null; then
+    notify-send "Matritellus" "$1" || true
+  fi
+}
 args=()
 if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
   args=(--headless --audio-driver Dummy)
 fi
 if command -v timeout >/dev/null; then
-  ( cd "$DEST" && timeout 300 "$DEST/Matritellus.x86_64" "${args[@]}" -- --preparar >/dev/null 2>&1 ) || true
+  if (( ${#args[@]} )); then
+    echo "Preparando Madridejos sin pantalla. Puede tardar hasta 5 minutos."
+  else
+    avisar "Preparando Madridejos. El juego se cerrará solo al terminar. Puede tardar hasta 5 minutos."
+  fi
+  code=0
+  ( cd "$DEST" && timeout -k 5s 300s "$DEST/Matritellus.x86_64" "${args[@]}" -- --preparar >/dev/null 2>&1 ) || code=$?
+  case "$code" in
+    0) aviso="Madridejos ya está preparado." ;;
+    3) aviso="Se ha cancelado la preparación. El juego preparará lo que falte al abrirlo." ;;
+    124) aviso="Se alcanzó el límite de 5 minutos. El juego preparará lo que falte al abrirlo." ;;
+    *) aviso="Preparación incompleta. El juego preparará lo que falte al abrirlo." ;;
+  esac
 else
-  ( cd "$DEST" && "$DEST/Matritellus.x86_64" "${args[@]}" -- --preparar >/dev/null 2>&1 ) || true
+  # Sin límite de tiempo garantizado es mejor dejar esta tarea opcional para el primer arranque.
+  aviso="Sin la herramienta timeout, el juego preparará Madridejos al abrirlo por primera vez."
 fi
 echo
 echo "Matritellus instalado en $DEST"
+avisar "Juego instalado. $aviso"
 echo "Para jugar desde el Modo Juego: Steam > Añadir un juego que no es de Steam > Matritellus."
-command -v notify-send >/dev/null && notify-send "Matritellus" "Instalado. Añádelo a Steam como juego que no es de Steam." || true
 '''
 
 DESINSTALAR = r'''#!/bin/bash
@@ -84,7 +105,8 @@ LEEME = '''Matritellus para Linux (SteamOS: Steam Machine o Steam Deck; o cualqu
 Instalar
   1. Descomprime Matritellus-Linux.tar.gz (en SteamOS: en el Modo Escritorio, clic derecho > Extraer).
   2. Ejecuta instalar.sh (doble clic, o desde una terminal: ./instalar.sh).
-     Abre el juego un momento para preparar el pueblo y se cierra solo: así luego carga antes.
+     El juego se abrirá para preparar Madridejos y se cerrará solo al terminar.
+     Si no termina en 5 minutos, podrás jugar igualmente. La primera carga puede tardar más.
   3. En Steam: Añadir un juego > Añadir un juego que no es de Steam > Matritellus. Ya sale en el Modo Juego.
 
 Se juega con el mando. Las partidas se guardan en ~/.local/share/godot/app_userdata/Matritellus.
@@ -109,9 +131,9 @@ def assemble():
     if os.path.isdir(GAME):
         shutil.rmtree(GAME)
     os.makedirs(GAME)
-    import caches_envio, pathlib                         # (the ground and the dry plants made, inside the package: envio.gd)
-    caches_envio.make(pathlib.Path(ROOT) / 'godot', False)
-    run([GODOT, '--headless', '--path', os.path.join(ROOT, 'godot'), '--export-release', 'Linux', os.path.join(GAME, 'Matritellus.x86_64')])
+    from actores_pc.prepara_pc import export_pc
+    # --casas-pc ships prebuilt geometry inside the desktop PCK.
+    export_pc(ROOT, GAME, 'Linux', GODOT, run, houses='--casas-pc' in sys.argv)
     for need in ('Matritellus.x86_64', 'Matritellus.pck'):
         if not os.path.exists(os.path.join(GAME, need)):
             sys.exit('export left no ' + need)
@@ -127,9 +149,6 @@ def assemble():
     while os.path.isdir(os.path.join(radio, 'radio%d' % n)):          # (the stations in use: not the ones parked in _reserva)
         shutil.copytree(os.path.join(radio, 'radio%d' % n), os.path.join(GAME, 'radio', 'radio%d' % n))
         n += 1
-    cache = os.path.join(ROOT, 'godot', 'envio', 'ground.cache')
-    if os.path.exists(cache):
-        shutil.copy2(cache, os.path.join(GAME, 'ground.cache'))
     print('assembled', GAME, 'with', n - 1, 'stations')
 
 def pack():

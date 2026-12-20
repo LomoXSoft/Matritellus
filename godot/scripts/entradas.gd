@@ -153,6 +153,18 @@ func shops() -> Array:
 	var centro = G.world.get("centro_dia") if G.world != null else null
 	if centro != null and centro.dentro != null:
 		out.append(centro.dentro)
+	var juvenil = G.world.get("juventud") if G.world!=null else null
+	if juvenil!=null and juvenil.dentro!=null:
+		out.append(juvenil.dentro)
+	var hotel = G.world.get("trasgo") if G.world!=null else null
+	if hotel!=null and hotel.dentro!=null:
+		out.append(hotel.dentro)
+	var vinas = G.world.get("reencuentro") if G.world!=null else null
+	if vinas!=null and vinas.dentro!=null:
+		out.append(vinas.dentro)
+	var tapas = G.world.get("taperia") if G.world!=null else null
+	if tapas!=null and tapas.dentro!=null:
+		out.append(tapas.dentro)
 	var igd = G.world.get("iglesia_dentro") if G.world != null else null
 	if igd != null and igd.get("puerta") != null:  # the parish church of El Salvador, free to visit when there is no mass (its set: iglesia_dentro.gd; Eventos's `misa` shuts it)
 		out.append(igd.puerta)
@@ -169,6 +181,10 @@ const SET_NEAR := 60.0
 
 func way_to(p: Vector2) -> Vector2:
 	var place = set_at(p)
+	# The DJ end of Cavernas is closer to the stairs than the street.
+	# Its roof entrance is only usable by a player already on the roof.
+	if place != null and place.get("set_id") == "cuevas" and place.get("hall") != null and not place.open:
+		return place.hall.door_out
 	return place.door_out if place != null else p
 
 ## the set a place off the map is in (null: a place in the town)
@@ -210,6 +226,10 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["climatizada", "dentro", "set_climatizada"],
 	["piscina_verano", "dentro", "set_piscina_verano"],
 	["centro_dia", "dentro", "set_centro_dia"],
+	["juventud", "dentro", "set_juventud"],
+	["trasgo", "dentro", "set_trasgo"],
+	["reencuentro", "dentro", "set_reencuentro"],
+	["taperia", "dentro", "set_taperia"],
 	["iglesia_dentro", "puerta", "set_iglesia"],
 	["", "casa", "set_casa"]]
 
@@ -534,8 +554,13 @@ func camera(dt: float, pp: Vector2) -> bool:
 	var want: Vector3
 	var look: Vector3
 	var who = _talking_to(pp)
-	talk_cam = who != null
-	if who != null:
+	var cabinet = G._ask.get("cabinet") if G._ask!=null else null
+	talk_cam = who!=null or cabinet!=null
+	if is_instance_valid(cabinet):
+		var focus: Array = cabinet.view()
+		want = focus[0]
+		look = focus[1]
+	elif who != null:
 		# the two of you, from beside: at the side of the line between you that looks back towards the door (there
 		# is room there), a little behind you, their face about two metres off
 		var them: Vector2 = who.p

@@ -47,7 +47,10 @@ func _android_boot_checks() -> void:
 		"neighbours advance the street in batches before the final stretch")
 	if DisplayServer.get_name() != "headless":
 		_check(not audit.is_empty() and audit.graphics > 0, "first 3D frames advance the street before it fills")
-	if flags.has("--calentar"):
+	if Settings.skip_tour():
+		_check(Settings.android_boot.stage == "title" and Settings.data["warm"] == "" and not g.CalentarS.needed(),
+			"recovered launch reached title without claiming a completed shader tour")
+	elif flags.has("--calentar"):
 		_check(not audit.is_empty() and audit.graphics >= 20, "day and night passes advance the street")
 	if flags.has("--compilar-carga"):
 		var probe = g._load_probe
@@ -159,10 +162,31 @@ func _android_boot_checks() -> void:
 	preload("res://scripts/prueba_guardado_seguro.gd").new().run(self)
 	if OS.get_cmdline_user_args().has("--ruta-corta"):
 		await _route()
+		if flags.has("--ruta-sectores"):
+			await preload("res://scripts/prueba_sectores.gd").new().run(self, g)
+		if OS.get_name() == "Android" and flags.has("--comprobar-suelo"):
+			await _check_android_floor()
 	if flags.has("--vecinos-eventos"):
 		await _event_models()
 	if flags.has("--interiores-cerca"):
 		await _visit_room()
+
+func _check_android_floor() -> void:
+	# Outside the timed drive. The desktop sector test does not run on mobile.
+	if not is_instance_valid(g.in_car) or not is_instance_valid(g.zonas) or MapData.built_holding:
+		_check(false, "street floor ready for the first wheel query")
+		return
+	var deadline := MapData._built_at + MapData.BUILT_AGAIN + 0.1
+	while MapData.built_runs == 1 and Time.get_ticks_msec() * 0.001 < deadline:
+		await get_tree().process_frame
+	MapData.drawn_depth(g.in_car.p)
+	var roots: int = g.world.get_child_count() + g.zonas.get_child_count()
+	var cells := MapData._built.keys()
+	cells.sort()
+	var digest := preload("res://scripts/suelo_cache.gd").digest(var_to_bytes(cells))
+	print("floor coverage: ", digest.hex_encode(), " runs ", MapData.built_runs, " roots ", roots)
+	_check(MapData.built_runs == 1 and MapData._built_n == roots and is_instance_valid(g.zonas._wind)
+			and MapData.built_left == 0 and cells.size() > 100000, "stable street floor after first drive")
 
 func _visit_room() -> void:
 	var visited := 0

@@ -191,6 +191,15 @@ func _material(key) -> Material:
 	return m
 
 func build(world) -> void:
+	build_exterior(world)
+	finish_exterior()
+
+func _link_vinas() -> void:
+	for s in MapData.segs:
+		if String(s.road["n"]) == "Calle de las Viñas":
+			vinas.append(s)
+
+func build_exterior(world) -> void:
 	W = world
 	_frame(0.0)
 	var top := -1e9
@@ -199,9 +208,7 @@ func build(world) -> void:
 	_frame(top + 0.14)
 	level = top + 0.14
 	W.add_child(self)
-	for s in MapData.segs:
-		if String(s.road["n"]) == "Calle de las Viñas":
-			vinas.append(s)
+	_link_vinas()
 	door = spot(12.5, 2.0)
 	_front()
 	_shopfront()
@@ -221,10 +228,15 @@ func build(world) -> void:
 	_gate()
 	home()
 	_commit()
+
+## Live references, the interior and its doors must always belong to this world.
+func finish_exterior() -> void:
+	if vinas.is_empty():
+		_link_vinas()
 	var bz := transform.basis.z
 	var mid: float = GL0 + 1.5 * (GL1 - GL0) / 9.0      # (the way in: the second bay of the glass, its automatic door)
 	tienda = SuperS.new()
-	tienda.build(world, NAME, 0xd6202a, SET_AT, spot(mid, SHOP + 0.2), spot(mid, 1.8), atan2(bz.x, bz.z), 1212)
+	tienda.build(W, NAME, 0xd6202a, SET_AT, spot(mid, SHOP + 0.2), spot(mid, 1.8), atan2(bz.x, bz.z), 1212)
 	_tell_map()
 	set_open(open_at(0, 12.0))
 
@@ -1068,6 +1080,14 @@ func set_open(on: bool) -> void:
 
 # ---------------- what the map should know ----------------
 func _tell_map() -> void:
+	# The map treats the forecourt as a service road. Keep the approach clear
+	# for the Avispino and the crossing up to the first regular parking row.
+	# Both cached and freshly built shops register their live map data here.
+	if W.get("sin_muebles") != null:
+		var forecourt := Rect2(spot(0.0, WALK), Vector2.ZERO)
+		for corner in [spot(WIDE, WALK), spot(WIDE, 12.0), spot(0.0, 12.0)]:
+			forecourt = forecourt.expand(corner)
+		W.sin_muebles.append(forecourt)
 	MapData.outlines.append(outline)
 	if not MapData._wall_grid.is_empty():
 		for i in range(outline.size()):

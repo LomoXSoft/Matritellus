@@ -19,10 +19,12 @@ const MOTION := Rect2(1088,748,318,60)
 const SIGNS := {"noche":"Noche","rize":"Cafetería Rize","merkocarry":"Merkocarry",
 	"mercamona":"Mercamona","masahorro":"MasAhorro","onis":"Onis Café"}
 const LOGOS := {"noche":"noche/logo","rize":"rize/rotulo"}
-const DESCRIPTIONS := {"cafe":"inv_d_cafe","tabaco":"till_pack","vino":"till_wine"}
-const EFFECTS := {"cafe":"till_coffee","tabaco":"inv_t_pitillo","vino":"inv_t_vino"}
+const DESCRIPTIONS := {"cafe":"inv_d_cafe","cajetilla":"till_pack","pitillo":"till_loose","vino":"till_wine"}
+const EFFECTS := {"cafe":"till_coffee","cajetilla":"inv_t_cajetilla","pitillo":"inv_t_pitillo","vino":"inv_t_vino"}
 
 static var animate := true
+var selling := false
+var exhausted := false
 var stock: Array
 var catalog: Dictionary
 var selected := ""
@@ -88,7 +90,9 @@ func configure(id: String, clerk: String, goods: Array, info: Dictionary) -> voi
 		logo = load("res://assets/%s.png" % LOGOS[shop])
 
 func _name(id: String) -> String:
-	return Loc.t(catalog[id].name)
+	var label: String = Loc.t(catalog[id].name)
+	var units: int = catalog[id].get("units",1)
+	return label + (" ×%d" % units if units>1 else "")
 
 func _price(id: String) -> int:
 	return int(catalog[id].price)
@@ -114,7 +118,12 @@ func display(index: int, money: int, count: int, receipt: Dictionary, step: int,
 		var last := lines.slice(-2)
 		lines = [[Loc.t("till_older"),spent-last[0][1]-last[1][1]]] + last
 	printing = 0.22 if animate and paid else 0.0
-	if paid:
+	exhausted = selling and count < int(catalog[selected].get("units",1))
+	if selling:
+		stamp = Loc.t("puesto_sold" if paid else "puesto_pick")
+		if exhausted:
+			stamp = Loc.t("puesto_end" if stock.size() == 1 else "puesto_gone")
+	elif paid:
 		stamp = Loc.t("till_ok")
 	elif balance < _price(selected):
 		stamp = Loc.t("till_poor")
@@ -164,6 +173,8 @@ func _toggle() -> void:
 
 func _action(id: String) -> void:
 	_release()
+	if id == "accept" and exhausted:
+		return
 	pick.emit(id)
 
 func _pointer_event(e: InputEvent) -> void:
@@ -258,7 +269,7 @@ func _curve(t: float, x1: float, y1: float, x2: float, y2: float) -> float:
 func _product(id: String, pose: Vector4, opacity: float) -> void:
 	var pivot := Vector2(464+pose.x,427+pose.y)
 	draw_set_transform(pivot,deg_to_rad(pose.w),Vector2.ONE*pose.z)
-	draw_texture_rect_region(pieces,Rect2(-152,-267.52,304,304),Bag.art_region(id),Color(1,1,1,opacity))
+	Bag.draw_item(self,pieces,id,Rect2(-152,-267.52,304,304),Color(1,1,1,opacity))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _carousel() -> void:
@@ -313,11 +324,12 @@ func _draw() -> void:
 	draw_rect(wall,Menu.LIME)
 	draw_rect(Rect2(wall.position.x,wall.end.y-65,wall.size.x,65),BLUE)
 	var title := Rect2(93,9,742,71)
-	_text(Loc.t("till_title"),title,48,INK,pen)
-	_underline(Loc.t("till_title"),title,48)
+	var heading: String = Loc.t("puesto_sell_title" if selling else "till_title")
+	_text(heading,title,48,INK,pen)
+	_underline(heading,title,48)
 	_text(seller,Rect2(94,81,740,34),22,Color("725e4d"),pen)
 	_panel(Rect2(58,122,812,423),Color("d4bd9b"),11)
-	_panel(BOARD,Color("325349"),11,Color("995939"),10)
+	_panel(BOARD,Color("354667" if selling else "325349"),11,Color("995939"),10)
 	_panel(Rect2(101,522,54,9),PAPER,2)
 	draw_set_transform(Vector2(464,469),0,Vector2(1,0.16))
 	draw_circle(Vector2.ZERO,165,Color("955638"),true,-1,true)
@@ -359,10 +371,14 @@ func _draw_note() -> void:
 	var r := Rect2(212,570,630,46)
 	_text(title,r,32,BLUE,pen,true)
 	_underline(title,r,32,true)
-	if DESCRIPTIONS.has(selected):
-		_text(Loc.t(DESCRIPTIONS[selected]),Rect2(212,619,640,45),20,INK,sans,true,true)
-	if EFFECTS.has(selected):
-		_text(Loc.t(EFFECTS[selected]),Rect2(212,664,640,43),22,Color("315945"),pen,true,true)
+	var desc: String = DESCRIPTIONS.get(selected, "inv_d_"+selected)
+	var effect: String = EFFECTS.get(selected, Bag.Goods.effect(selected))
+	if Loc.TX.has(desc):
+		_text(Loc.t(desc),Rect2(212,619,640,45),20,INK,sans,true,true)
+	elif catalog[selected].get("units",1)>1:
+		_text(Loc.t("puesto_batch") % catalog[selected].units,Rect2(212,619,640,45),20,INK,sans,true,true)
+	if effect!="":
+		_text(Loc.t(effect),Rect2(212,664,640,43),22,Color("315945"),pen,true,true)
 
 func _row(y: float, title: String, n: int, ink := INK) -> void:
 	_text(title,Rect2(987,y,245,26),20,ink,mono,true)
@@ -391,21 +407,27 @@ func _draw_till() -> void:
 	for i in 22:
 		var p := Vector2(967+i*16.4,571)
 		draw_colored_polygon(PackedVector2Array([p,p+Vector2(8,9),p+Vector2(16.4,0)]),PAPER)
-	_text(Loc.t("till_ticket").to_upper(),Rect2(987,248,322,31),21,INK,digits)
+	_text(Loc.t("puesto_ticket" if selling else "till_ticket").to_upper(),Rect2(987,248,322,31),21,INK,digits)
 	for y in [286,387,435]:
 		draw_dashed_line(Vector2(987,y),Vector2(1309,y),Color("7a6a58"),1.5,6)
 	if lines.is_empty():
-		_text(Loc.t("till_empty"),Rect2(987,300,322,69),20,Color("756653"),mono)
+		_text(Loc.t("puesto_empty" if selling else "till_empty"),Rect2(987,300,322,69),20,Color("756653"),mono)
 	for i in lines.size():
 		_row(294+i*29,lines[i][0],lines[i][1])
-	_row(399,Loc.t("till_paid").to_upper(),spent)
+	_row(399,Loc.t("puesto_paid" if selling else "till_paid").to_upper(),spent)
 	var cost := _price(selected)
-	_row(444,Loc.t("till_cost"),cost)
-	_row(473,Loc.t("till_short" if cost>balance else "till_left"),absi(balance-cost),RED if cost>balance else Color("1f513e"))
+	if selling:
+		if not exhausted:
+			_row(444,Loc.t("puesto_cost"),cost)
+			_row(473,Loc.t("puesto_total"),balance+cost,Color("1f513e"))
+	else:
+		_row(444,Loc.t("till_cost"),cost)
+		_row(473,Loc.t("till_short" if cost>balance else "till_left"),absi(balance-cost),RED if cost>balance else Color("1f513e"))
 	_text(stamp,Rect2(979,509,336,52),24,RED,pen)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	_text(Loc.t("arm_leave"),LEAVE.grow(-6),30,INK,pen)
-	_text(Loc.t("arm_buy") % cost,BUY.grow(-6),30,BLUE,pen)
+	if not exhausted:
+		_text(Loc.t("puesto_sell_btn" if selling else "arm_buy") % cost,BUY.grow(-6),30,BLUE,pen)
 
 func _footer_offset() -> Vector2:
 	return Vector2(0,(get_parent().size.y-position.y)/scale.y-SIZE.y)
@@ -420,7 +442,8 @@ func _footer() -> void:
 		var hints := []
 		if many:
 			hints.append(["← →",Loc.t("fit_hints")[2]])
-		hints.append([Controls.glyph("ok"),Loc.t("venta_comprar")])
+		if not exhausted:
+			hints.append([Controls.glyph("ok"),Loc.t("puesto_sell" if selling else "venta_comprar")])
 		hints.append([Controls.glyph("esc"),Loc.t("arm_leave")])
 		for i in hints.size():
 			var key := Rect2(38+i*300,764,24+hints[i][0].length()*12,31)

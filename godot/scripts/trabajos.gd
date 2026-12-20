@@ -625,6 +625,8 @@ func tick(dt: float, pp: Vector2) -> void:
 					_fail("faena_fail_reparto")
 		"kokas":                         # Koke el Kokas's taxi (koke.gd)
 			G.koke.run_tick(dt, pp)
+		"cartas","paquetes":
+			G.archivo.post.tick(dt)
 		"xandro":                        # Xandro's street races (xandro.gd)
 			G.xandro.run_tick(dt, pp)
 		"jornal":
@@ -712,6 +714,8 @@ func _fail(key: String) -> void:
 func abort() -> void:
 	if not active():
 		return
+	if kind() in ["cartas","paquetes"]:
+		G.archivo.post.clear()
 	if kind() == "kokas":
 		G.koke.run_over()
 		return
@@ -747,6 +751,8 @@ func show() -> void:
 				G.set_target(G.side["to"], true)
 		"kokas":
 			G.koke.run_show()
+		"cartas","paquetes":
+			G.archivo.post.show()
 		"xandro":
 			G.xandro.run_show()
 		"jornal":
@@ -874,7 +880,7 @@ func _order_item():
 
 func _timer(on: bool) -> void:
 	if not on:
-		if active() and (kind() == "kokas" or kind() in ["reparto", "jornal", "pedido", "pollo"] and G.side["stage"] in ["entrega", "coger", "pedido"]):
+		if active() and (kind() in ["kokas","paquetes"] or kind() in ["reparto", "jornal", "pedido", "pollo"] and G.side["stage"] in ["entrega", "coger", "pedido"]):
 			return
 		G.hud.meter_slot.hide()
 		if G.hud.timer_slot.visible and not _timer_owner_other():

@@ -19,6 +19,12 @@ const PAPEL := Color("fffbed")
 const ROJO := Color("b5422a")
 # Face, edge, lettering and corner radius of each nameplate.
 const PLATES := {
+	"mobileta": ["195483", "b3c3ca", "fffbed", 9],
+	"paseito": ["243759", "56e2cc", "fffbed", 9],
+	"chispas": ["203147", "56e2cc", "fffbed", 9],
+	"apreta": ["282833", "ed3e29", "fffbed", 0],
+	"rula": ["16409d", "ffcc35", "fffbed", 0],
+	"avispino": ["a42a20", "ffcf80", "fffbed", 4],
 	"panda": ["533623", "d4ad6d", "fff3d4", 4],
 	"z15": ["463023", "cda76b", "fff6e0", 1],
 	"cuatrolatas": ["263e56", "cfdbc9", "fff9df", 10],
@@ -165,6 +171,16 @@ func setup(spec: Dictionary, kind: String) -> void:
 		make_col = Color("2f6bff") if kind == "pitufo" else Color("2f8f55")
 	var step := 10.0 if style == "tractor" else 20.0
 	top = 100.0 if style == "fiambre" else ceilf((fastest + (6.0 if style == "tractor" else 18.0)) / step) * step
+	if kind in ["mobileta", "avispino"]:
+		top = 60.0
+	elif kind == "rula":
+		style = "enduro"
+	elif kind in ["chispas","paseito"]:
+		style = "scooter"
+		top = 20.0 if kind=="paseito" else 25.0
+	elif kind == "apreta":
+		style = "road_sport"
+		top = 100.0
 	nitro = 1.0 if spec.has("turbo") else -1.0
 	_fire.visible = nitro >= 0.0
 	_word.visible = nitro >= 0.0
@@ -247,7 +263,9 @@ func _needle(c: Vector2, r: float, col: Color, hub: Color) -> void:
 		_pen.draw_circle(c, 8.0, hub)
 		_pen.draw_circle(c - Vector2(2, 2), 2.6, Color(1, 1, 1, 0.5))
 
-func _ticks(c: Vector2, r: float, col: Color, every: float, numbers: float, px: int) -> void:
+func _ticks(c: Vector2, r: float, col: Color, every: float, numbers: float, px: int, label_radius := 0.0) -> void:
+	if label_radius <= 0.0:
+		label_radius = r - 27.0
 	var minor := every / 2.0
 	var i := 0.0
 	while i <= top + 0.01:
@@ -256,7 +274,7 @@ func _ticks(c: Vector2, r: float, col: Color, every: float, numbers: float, px: 
 		var major := is_zero_approx(fmod(i, every))
 		_pen.draw_line(c + d * (r - (14.0 if major else 8.0)), c + d * (r - 3.0), col, 2.6 if major else 1.3, true)
 		if major and is_zero_approx(fmod(i, numbers)):
-			_text(c + d * (r - 27.0) + Vector2(0, 5), str(int(i)), px, col)
+			_text(c + d * label_radius + Vector2(0, 5), str(int(i)), px, col)
 		i += minor
 
 ## the bodywork, as an arc in the gap at the foot of the dial
@@ -283,14 +301,14 @@ func _plate() -> void:
 	var ink := Color(colors[2])
 	var font := ThemeDB.fallback_font
 	var px := 15
-	var trim := 19 if model in ["fiambre", "tunero", "grua", "kokas"] else 14
+	var trim := 19 if model in ["fiambre", "tunero", "grua", "kokas", "rula", "apreta"] else 14
 	var cap := 228 if style == "patrol" else 205
 	while px > 10 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > cap - trim * 2:
 		px -= 1
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var w := clampf(tw + trim * 2, 98, cap)
 	var plate := Rect2((W - w) / 2.0, 189, w, 25)
-	if model == "fiambre" or model == "tunero":
+	if model in ["fiambre", "tunero", "rula", "apreta"]:
 		var a := plate.position.x
 		var b := plate.end.x
 		var outline := PackedVector2Array([Vector2(a + 6, 189), Vector2(b, 189), Vector2(b - 6, 214), Vector2(a, 214)])
@@ -311,7 +329,7 @@ func _plate() -> void:
 					for h in 2:
 						if (k + h) % 2 == 0:
 							_pen.draw_rect(Rect2(at + Vector2(h * 4 - 4, k * 4 - 6), Vector2(4, 4)), ink)
-			"grua", "tunero":
+			"grua", "tunero", "rula", "apreta":
 				for off in [-2, 3]:
 					_pen.draw_line(at + Vector2(off - 2 - side * 2, 6), at + Vector2(off + 2 - side * 2, -6), edge, 2.4, true)
 			"fiambre", "julietta":
@@ -343,6 +361,12 @@ func _paint(target: CanvasItem, part: int) -> void:
 	if _draws(Part.FACE) and model != "":
 		_plate()
 	match style:
+		"scooter":
+			_draw_scooter(c)
+		"road_sport":
+			_draw_road_sport(c, r)
+		"enduro":
+			_draw_enduro(c, r)
 		"fiambre":
 			_draw_fiambre(c, r)
 		"digital":
@@ -441,18 +465,87 @@ func _draw_fiambre(c: Vector2, r: float) -> void:
 		_pen.draw_circle(c, 6.6, silver, true, -1, true)
 		_pen.draw_circle(c, 4.2, black, true, -1, true)
 
+func _draw_scooter(c: Vector2) -> void:
+	var mint := Color("56e2cc")
+	var at := c + Vector2(0, 32)
+	if _draws(Part.FACE):
+		_box(Rect2(at + Vector2(-68,-41),Vector2(138,89)), Color("15192977"), 23)
+		_box(Rect2(at + Vector2(-69,-44),Vector2(138,89)), Color("172538"), 23, PAPEL, 3)
+		_box(Rect2(at + Vector2(-61,-36),Vector2(122,73)), Color("0d1927"), 17, Color("385769"), 1)
+		var bolt := PackedVector2Array()
+		for p in [Vector2(3,-11), Vector2(-7,1), Vector2(-1,1), Vector2(-4,11), Vector2(7,-3), Vector2(1,-3)]:
+			bolt.append(at + Vector2(33,-14) + p)
+		_pen.draw_colored_polygon(bolt, mint)
+		_text(at + Vector2(33,13), "km/h", 13, PAPEL)
+	if _draws(Part.NUMBER):
+		_text(at + Vector2(-18,13), "%02d" % roundi(value), 43, mint)
+		for j in 10:
+			var lit := j < roundi(10.0 * value / top)
+			_box(Rect2(at + Vector2(-49+j*10,22),Vector2(8,5)), mint if lit else Color("2c4354"), 2)
+
+func _draw_road_sport(c: Vector2, r: float) -> void:
+	var red := Color("df3225")
+	var graphite := Color("272736")
+	var lcd := Color("ffcb73")
+	if _draws(Part.FACE):
+		_pen.draw_circle(c + Vector2(1,4), r+7, Color("28212455"), true, -1, true)
+		_pen.draw_circle(c, r+7, graphite, true, -1, true)
+		_pen.draw_circle(c, r+3, PAPEL, true, -1, true)
+		_pen.draw_arc(c, r, START + SWEEP*0.72, START + SWEEP, 24, red, 6, true)
+		_ticks(c, r, graphite, 10.0, 20.0, 12, 51.0)
+		_text(c + Vector2(0,-20), "RS", 15, red)
+		_box(Rect2(c + Vector2(-26,27), Vector2(52,25)), graphite, 4)
+		_box(Rect2(c + Vector2(-24,29), Vector2(29,21)), lcd, 2)
+		_text(c + Vector2(0,65), "km/h", 11, graphite)
+	if _draws(Part.NUMBER):
+		var gear := Sfx.apreta_gear(value)
+		_text(c + Vector2(-10,46), "%02d" % roundi(value), 17, graphite)
+		_text(c + Vector2(15,46), "N" if gear == 0 else str(gear), 17, Color("83ffad") if gear == 0 else PAPEL)
+	_needle(c, r, red, graphite)
+
+func _draw_enduro(c: Vector2, r: float) -> void:
+	var yellow := Color("ffcc35")
+	var blue := Color("16409d")
+	if _draws(Part.FACE):
+		_pen.draw_circle(c + Vector2(1, 4), r + 7, Color("28212455"), true, -1, true)
+		_pen.draw_circle(c, r + 7, blue, true, -1, true)
+		_pen.draw_circle(c, r + 3, Color("18233a"), true, -1, true)
+		_pen.draw_arc(c, r, START, START + SWEEP * 0.75, 58, yellow, 3, true)
+		_pen.draw_arc(c, r, START + SWEEP * 0.75, START + SWEEP, 22, Color("fc5536"), 5, true)
+		_ticks(c, r, PAPEL, 10.0, 10.0, 13)
+		_text(c + Vector2(0, -18), "RR", 13, yellow)
+		_box(Rect2(c + Vector2(-21, 20), Vector2(42, 23)), yellow, 2)
+		_text(c + Vector2(0, 55), "km/h", 10, PAPEL)
+	if _draws(Part.NUMBER):
+		_text(c + Vector2(0, 37), "%02d" % roundi(value), 18, AZUL)
+	_needle(c, r, yellow, blue)
+
 func _draw_classic(c: Vector2, r: float, patrol: bool) -> void:
 	if _draws(Part.FACE):
 		var rim := make_col if patrol else AZUL
+		if model == "mobileta":
+			rim = Color("778d9e")
+		elif model == "avispino":
+			rim = Color("aa3125")
 		_pen.draw_circle(c + Vector2(1, 4), r + 7, Color("28212455"), true, -1, true)
 		_pen.draw_circle(c, r + 7, rim, true, -1, true)
 		_pen.draw_circle(c, r + 4, PAPEL, true, -1, true)
 		_pen.draw_arc(c, r + 1, 0, TAU, 92, rim, 1.3, true)
-		_pen.draw_arc(c, r - 7, START + SWEEP * 0.8, START + SWEEP, 22, ROJO, 5, true)
-		_ticks(c, r, AZUL, 20.0, 40.0, 13)
+		_pen.draw_arc(c, r - 7, START + SWEEP * (0.75 if model == "avispino" else 0.8), START + SWEEP, 22, ROJO, 5, true)
+		if model == "avispino":
+			_ticks(c, r, AZUL, 10.0, 10.0, 13)
+			for j in 3:
+				var p := c + Vector2(j * 7 - 9, -25)
+				_pen.draw_line(p, p + Vector2(5, -8), ROJO if j != 1 else Color("da962e"), 3, true)
+		elif model == "mobileta":
+			_ticks(c, r, AZUL, 10.0, 10.0, 13)
+			for y in [-31, -27]:
+				_pen.draw_line(c + Vector2(-13, y), c + Vector2(13, y), Color("195483"), 2, true)
+		else:
+			_ticks(c, r, AZUL, 20.0, 40.0, 13)
 		_text(c + Vector2(0, 55), "km/h", 10, AZUL)
 		_box(Rect2(c + Vector2(-21, 20), Vector2(42, 23)), Color("222c42"), 3, Color("b49762"), 1)
-	if _draws(Part.HEALTH):
+	if _draws(Part.HEALTH) and model not in ["mobileta", "avispino"]:
 		_chapa(c, r - 10, Color("e3dbc6"))
 	if _draws(Part.NUMBER):
 		_text(c + Vector2(0, 37), "%03d" % roundi(value), 17, PAPEL)

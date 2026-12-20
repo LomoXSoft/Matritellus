@@ -44,7 +44,9 @@ var index := 0
 var first := 0
 var tags: Array
 var colour := -1
+var owned_dyes := {}
 var dyes: Array
+var physique := ""
 var outfit: Array
 var saved: Array
 var hit := {}
@@ -121,26 +123,36 @@ func present(sel: Array, was: Array, opt: int, choices: Array, col: int, colours
 			if home:
 				snapshot = _portrait(saved,Vector2i(74,114))
 		elif changed:
-			mirror.get_child(2).set_look(Creator.look(sel))
+			mirror.get_child(2).set_look(_look(sel))
 		_camera()
 		_photos()
 	queue_redraw()
 
+func _look(sel: Array) -> Dictionary:
+	var o := Creator.look(sel)
+	if physique!="":
+		o.physique = physique
+	return o
+
 func _portrait(sel: Array, pixels: Vector2i) -> SubViewport:
-	var vp := Portrait.viewport(Creator.look(sel), pixels, true)
+	var vp := Portrait.viewport(_look(sel), pixels, true)
 	vp.transparent_bg = true
 	vp.get_child(0).environment.background_mode = Environment.BG_CLEAR_COLOR
 	# These stills render once. They need the final pose on that very frame.
 	vp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(vp)
+	if physique!="" and pixels.x==74:
+		var cam := vp.get_camera_3d()
+		cam.fov = 31.0
 	return vp
 
 func _camera() -> void:
 	if mirror == null:
 		return
-	var y := 1.14
-	var distance := 5.55
+	var distance := 6.25 if physique=="ternesco" else (5.95 if physique=="mazao" else 5.55)
+	# Keep the feet on the painted shadow when widening the frame.
+	var y := 1.14*distance/5.55
 	var tilt := 0.1
 	if zoom:
 		distance = 3.6
@@ -180,11 +192,16 @@ func _photos() -> void:
 			continue
 		var sel := outfit.duplicate()
 		sel[option] = items[i]
+		if home and COLOURS.has(option):
+			var dye_slot: int = COLOURS[option]
+			var palette: Array = owned_dyes.get(items[i], [])
+			if not palette.is_empty() and not sel[dye_slot] in palette:
+				sel[dye_slot] = palette[0]
 		Creator.match_bottom(sel,option)
-		var key := str(option, "/", sel)
+		var key := str(physique, "/", option, "/", sel)
 		photos[i] = key
 		if not icons.has(key):
-			pending[key] = Creator.look(sel)
+			pending[key] = _look(sel)
 	if not drawing:
 		_draw_pending()
 

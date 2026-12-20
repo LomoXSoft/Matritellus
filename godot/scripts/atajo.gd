@@ -361,7 +361,36 @@ func _physics_process(dt: float) -> void:
 			var near_p := Geometry2D.get_closest_point_to_segment(q, back, front)
 			if near_p.distance_to(q) < float(t["r"]) + 0.95:
 				fling(i, c)
+	var bike = game.get("recadera")
+	if bike != null and bike.on_motorbike() and not bike.jump.active() and bike.speed > 1.2:
+		_motorbike(bike, me, dt)
 	_count_pass(me)
+
+# Anticipate the front wheel by one physics step: on the following tick
+# Recadera tests the road ahead before moving. Leave a gate intact if the
+# rider is skimming along the wall or actually flying over it.
+func _motorbike(bike, at: Vector2, dt: float) -> void:
+	var f := Vector2(sin(bike.pilot.h), cos(bike.pilot.h))
+	var axle: float = bike.riding.wheelbase * 0.5
+	var ahead := axle + 0.62 + float(bike.speed) * dt * 2.0
+	for g in gates:
+		if g.broken:
+			continue
+		var rel: Vector2 = at - g.mid
+		var normal_speed: float = f.dot(g.n)
+		var dn: float = rel.dot(g.n)
+		if dn * normal_speed >= 0.0 or absf(normal_speed) < 0.25:
+			continue
+		var reach := -dn / normal_speed
+		if reach > ahead or absf((rel + f * reach).dot(g.along)) > g.half:
+			continue
+		var need: float = g.in_speed if dn < 0.0 else g.out_speed
+		if bike.speed > need:
+			smash(g, bike)
+	for i in things.size():
+		var t: Dictionary = things[i]
+		if not t.gone and Geometry2D.get_closest_point_to_segment(t.p, at - f * axle, at + f * axle).distance_to(t.p) < t.r + 0.39:
+			fling(i, bike)
 
 func _process(dt: float) -> void:
 	if broken_day < 0 or game == null or not is_instance_valid(game):
@@ -407,11 +436,11 @@ func smash(g: Dictionary, c) -> void:
 		k += 1
 	# the police mind it as they mind a builder's fence knocked over (the user, 12 Dec 2026, through Sistemas: «sube el
 	# heat level igual que golpear una valla por ejemplo»; props.gd gives a fence 3): once a gate, your car's only
-	if c == game.in_car and game.get("police") != null and game.police.has_method("add_heat"):
+	if (c == game.in_car or c == game.get("recadera")) and game.get("police") != null and game.police.has_method("add_heat"):
 		game.police.add_heat(HEAT)
 	Sfx.noise(0.5, -1.0)
 	Sfx.beep(62.0, 0.35, 1, -4.0, -25.0)
-	if c == game.in_car:
+	if c == game.in_car or c == game.get("recadera"):
 		game.shake = maxf(float(game.shake), 0.35)
 
 ## a car over a thing: it flies along an arc ahead of the car and to the side, spinning, and lies where it lands
@@ -631,11 +660,11 @@ func _burst_breach(g: Dictionary, c) -> void:
 			burst(Vector3(mid.x, float(g["foot"]) + 1.3, mid.y), Vector3(al.x, 0, al.y), w, 1.3, fwd, 16, [0xebe7dc, 0xd8d2c4, 0x9a8a78], Vector2(0.15, 0.4), 0.06, 0.9, 0.8)
 		_:
 			burst(Vector3(mid.x, float(g["foot"]) + 1.2, mid.y), Vector3(al.x, 0, al.y), w, 1.2, fwd, 18, [0xa8563a, 0x8a4a32, 0xc9b9a0, 0x9a948a], Vector2(0.18, 0.3), 0.09, 0.9, 0.8)
-	if c == game.in_car and float(g["heat"]) > 0.0 and game.get("police") != null and game.police.has_method("add_heat"):
+	if (c == game.in_car or c == game.get("recadera")) and float(g["heat"]) > 0.0 and game.get("police") != null and game.police.has_method("add_heat"):
 		game.police.add_heat(float(g["heat"]))
 	Sfx.noise(0.6, 2.0)
 	Sfx.beep(48.0, 0.4, 1, -2.0, -25.0)
-	if c == game.in_car:
+	if c == game.in_car or c == game.get("recadera"):
 		game.shake = maxf(float(game.shake), 0.45)
 	if g.has("on_break"):
 		(g["on_break"] as Callable).call(c)

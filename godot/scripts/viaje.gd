@@ -688,6 +688,7 @@ func _visit_dict() -> Dictionary:
 		if MASK < lk.size() and MASK < on.size() and int(lk[MASK]) != int(on[MASK]):
 			lk[MASK] = int(on[MASK])
 			d["look"] = lk
+	G.fisico.pack_visit(d)
 	d["town"] = MapData.town
 	var p: Vector2 = G.player.p if G.player != null else Vector2.ZERO
 	d["at"] = [p.x, p.y, float(G.cam_yaw)]
@@ -794,6 +795,10 @@ func _begin_visit(d: Dictionary, from_slot: int) -> void:
 	G.stats = (d.get("stats", {}) as Dictionary).duplicate(true)      # (your name; nothing of it goes back)
 	G.stats.erase("agenda")                      # (Tía Paca's Agenda is of Madridejos's people: none of them here)
 	G.menu.close()
+	var meals = d.get("meals")
+	if meals is Array and meals.size()==2:
+		G.comida.day = int(meals[0])
+		G.comida.meals = int(meals[1])
 	G.look_sel = Creator.clean(d.get("look"))
 	G._apply_look()
 	G.money = int(d.get("money", 0))

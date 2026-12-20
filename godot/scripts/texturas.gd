@@ -89,10 +89,15 @@ static func warm() -> int:
 				_asked[path] = true
 	return _asked.size()
 
-static func remember() -> void:
+## Match outstanding requests even if the player closed the installer early.
+## Do not replace the list of useful textures with a partial one on cancellation.
+static func finish_requests() -> void:
 	for path in _asked.keys():                  # (asked for ahead and never wanted this time: let them go)
 		ResourceLoader.load_threaded_get(path)
 	_asked.clear()
+
+static func remember() -> void:
+	finish_requests()
 	var keys: Array = _tex.keys()
 	keys.sort()
 	var text := "

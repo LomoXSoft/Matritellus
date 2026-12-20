@@ -47,7 +47,8 @@ func run(t) -> void:
 	var logo := Logo.new()
 	g.add_child(logo)
 	var left := Vector2(220, 280)
-	var right := Vector2(720, 260)
+	# The expanded viewport can put x=720 on the walking half of an ultrawide screen.
+	var right := Vector2(vp.get_visible_rect().size.x * 0.65, 260)
 	_tap(1, left, true)
 	t._check(not logo._done and Touch._stick_id < 0, "an early tap on the logo neither skips it nor starts the stick")
 	_tap(1, left, false)

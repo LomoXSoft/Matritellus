@@ -49,13 +49,13 @@ const NOT_THEM := ["vasile"]
 const NIGHT_PEOPLE := ["ezequiel", "frank", "angelus"]
 
 ## what they may ask for: the thing (its pocket name and words: Loc inv_n_/inv_d_/recao_cosa_ + id), the kind of
-## stall that sells it and what it costs. Even prices: sold, it gives back half. They are stalls that only talked.
+## stall that sells it and what it costs. Even prices: sold, it gives back half. The same prices apply at the retail counter.
 const GOODS := [
 	{"id": "m_cinturon", "stall": "cinturones", "price": 6},
 	{"id": "m_alfombra", "stall": "alfombras", "price": 20},
 	{"id": "m_cremallera", "stall": "merceria", "price": 2},
 	{"id": "m_hule", "stall": "telas", "price": 6},
-	{"id": "m_calcetines", "stall": "calcetines", "price": 4},
+	{"id": "m_calcetines", "stall": "calcetines", "price": 2},
 	{"id": "m_manta", "stall": "mantas", "price": 14},
 	{"id": "m_sarten", "stall": "menaje", "price": 10},
 	{"id": "m_bacalao", "stall": "bacalao", "price": 8},

@@ -33,7 +33,7 @@ const STREETS := {
 			["sign", 0, 153.0, 153.0, 1.0, 1, -0.45, "along"],            # no way in up the Travesía
 			["cuba", 0, 72.0, 72.0, 1.0, 1, 1.5, "back"],                 # a skip of rubble outside the house being done up, at the
 			                                                              # left kerb: here the line runs along the left-hand houses
-			["cuba", 0, 200.0, 200.0, 1.0, -1, 2.3, "back"],              # a builder's skip by a heap of sand: the ramp
+			["cuba", 0, 200.0, 200.0, 1.0, -1, 0.95, "back"],             # clear the projecting wall at Real 54 for the full width of the boards
 			["noparking", 1, 225.0, 225.0, 1.0, -1, -0.45, "along"],      # at the corner of the side street
 			["espejo", 0, 268.0, 268.0, 1.0, -1, -0.5, "road"],           # the mirror of the blind corner
 			["noparking", 1, 287.0, 287.0, 1.0, 1, -0.45, "along"],      # at the corner of the Calle del Palo

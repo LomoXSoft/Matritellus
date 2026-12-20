@@ -79,6 +79,7 @@ var door_feet: Array = []           # [the door's middle on the map, its sill ov
 var tops := {}                      # what stands where how high (self-test): name -> [map point, top over the level]
 var sign_text := ""
 var solar: Array = []                # the wall of the walled plot behind (tapia_solar.gd: one place for each run)
+var kerbs := PackedFloat64Array()
 var _u := Vector2.ZERO              # along the front, south to north
 var _n := Vector2.ZERO              # out of it, to the road
 
@@ -134,6 +135,11 @@ func _material(key) -> Material:
 	return m
 
 func build(world) -> void:
+	build_exterior(world)
+	if fits:
+		finish_exterior()
+
+func build_exterior(world) -> void:
 	W = world
 	var hd: Dictionary = {}
 	var hc: Dictionary = {}
@@ -174,9 +180,11 @@ func build(world) -> void:
 	_chimenea()
 	home()
 	_commit()
+
+func finish_exterior() -> void:
 	# the wall round the walled plot behind, along the Calle de Santa Ana (the user, 7/12: «faltaría el muro de ladrillo
 	# que lo rodea»): places of their own, turned along each run (tapia_solar.gd)
-	solar = load("res://scripts/tapia_solar.gd").levantar(W)
+	solar = load("res://scripts/tapia_solar.gd").levantar(W, kerbs)
 
 # ---------------- shared ----------------
 ## a front from a to b with +z out towards `out`; returns its length
@@ -225,6 +233,12 @@ func _muro(ln: float, y0: float, top: float, holes: Array, key, drop: float, low
 	box(-0.04, top - 0.06 - drop, -0.3, ln + 0.08, 0.06, 0.36, CORNISA)
 
 # ---------------- the block ----------------
+func sign_font(weight: int) -> SystemFont:
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Arial Black", "Impact", "DejaVu Sans", "sans-serif"] if weight == 900 else ["Arial", "DejaVu Sans", "sans-serif"])
+	font.font_weight = weight
+	return font
+
 func _bloque() -> void:
 	var ln := _cara(F_S, F_N, _n)                   # (x from the south end, +z out to the road)
 	var holes: Array = []
@@ -234,9 +248,7 @@ func _bloque() -> void:
 	for i in range(holes.size()):
 		_ventana_alta(holes[i], ["cristal", "cristal", "cristal", "verde", "verde", "persiana"][i])
 	# «CAMAS», painted in outlined letters
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Arial Black", "Impact", "DejaVu Sans", "sans-serif"])
-	font.font_weight = 900
+	var font := sign_font(900)
 	var px := 128
 	var wide: float = font.get_string_size("CAMAS", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var l := _text("CAMAS", Vector3(CAMAS_AT, CAMAS_Y, 0.012), px, 0xe0d9c8, CAMAS_W / maxf(wide, 1.0))
@@ -456,9 +468,7 @@ func _tapia() -> void:
 		box(a - 0.03, PIER_H, -0.21, b - a + 0.06, 0.05, 0.42, "ladrillo")
 	_cancela()
 	# two «SE VENDE» boards tied to the lattice
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Arial", "DejaVu Sans", "sans-serif"])
-	font.font_weight = 800
+	var font := sign_font(800)
 	for s: float in BOARDS:
 		box(s - 0.21, 1.33, 0.053, 0.42, 0.3, 0.01, 0xf4f2ec)
 		var t := _text("SE VENDE", Vector3(s, 1.48, 0.066), 48, 0xc02a1e, 0.0011)

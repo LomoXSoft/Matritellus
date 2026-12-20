@@ -200,6 +200,12 @@ func _put_away(c) -> void:
 	_pool.append(c)
 
 func clear() -> void:
+	if game.recadera.neighbour != null:
+		game.recadera.neighbour.reset()
+		for slot in game.recadera.youth:
+			slot.reset()
+		for delivery in game.recadera.couriers:
+			delivery.reset()
 	_still_t = 0
 	for e in list:
 		if not e.get("auto", false):             # (the player's own car on autopilot is not ours to scrap)
@@ -407,11 +413,18 @@ func _gather(pp: Vector2) -> void:
 		for o: CarS in game.cars:
 			if o.is_freeze_enabled() and not o.running:
 				_add_vehicle(_still, o)
+		var island = game.world.get("barrio_farola")
+		if island != null:
+			_still.append([island.CENTRE, island.RADIUS, Vector2.ZERO, FIXED, null])
 		for r in game.props.ramps:               # the trailers parked along the streets
 			var f := Vector2(sin(r["h"]), cos(r["h"]))
 			for k in [-2.6, 0.0, 2.6, 4.9]:
 				_still.append([(r["p"] as Vector2) + f * k, 1.6, Vector2.ZERO, FIXED, null])
 	_moving.clear()
+	for errand in [game.recadera.neighbour] + game.recadera.couriers + game.recadera.youth:
+		if errand != null and errand.rider != null:
+			var cyclist = errand.rider
+			_moving.append([cyclist.p, 0.87, Vector2(sin(cyclist.h), cos(cyclist.h)) * errand.speed, VEHICLE, cyclist])
 	for o: CarS in game.cars:
 		if not (o.is_freeze_enabled() and not o.running):
 			_add_vehicle(_moving, o)
@@ -522,17 +535,35 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 	if list.size() < max_cars and _spawn_t <= 0.0:
 		_spawn_t = 0.7
 		_spawn(pp)
-	if list.is_empty():
+	var errand = game.recadera.neighbour if not game.coop and not frozen else null
+	var cycling: bool = errand != null and errand.ready_to_ride(dt)
+	var deliveries := []
+	if not game.coop and not frozen:
+		for slot in game.recadera.youth:
+			if slot.ready_to_ride(dt):
+				deliveries.append(slot)
+		for delivery in game.recadera.couriers:
+			if delivery.ready_to_ride(dt):
+				if delivery.distant(pp):
+					delivery.tick(dt, pp)
+				else:
+					deliveries.append(delivery)
+	var delivering := not deliveries.is_empty()
+	if list.is_empty() and not cycling and not delivering:
 		return
 	probe_us["ticks"] = float(probe_us.get("ticks", 0.0)) + 1.0
 	var gathered := false
 	_still_t -= 1                                  # (the cars standing still are looked at again every 30 ticks, as before
-	if not lean:                                   # 3 Dec 2026, though nothing is gathered on a tick with no car driven)
+	if not lean or cycling or delivering:
 		_probe_to("gather")
 		_gather(pp)
 		_probe_to("index")
 		_index()
 		gathered = true
+		if cycling:
+			errand.tick(dt, pp)
+		for delivery in deliveries:
+			delivery.tick(dt, pp)
 	var tick_dt := dt
 	for e: Dictionary in list.duplicate():
 		dt = tick_dt

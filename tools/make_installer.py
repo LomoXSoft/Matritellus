@@ -2,6 +2,10 @@
 
     python tools/make_installer.py            export, assemble, pack
     python tools/make_installer.py --keep     pack what is already in dist/Matritellus (no new export)
+    python tools/make_installer.py --casas-pc include prebuilt Madridejos houses and common sites in the PCK
+
+The optional geometry is used during preparation and updates that skip it. The download
+is larger. With --keep --casas-pc the existing PCK must already contain both sets.
 
 What it does:
   1. exports the game's data from the Godot project (godot/export_presets.cfg) to dist/Matritellus/Matritellus.pck;
@@ -9,9 +13,7 @@ What it does:
   3. zips that folder, with the uninstaller and the ready-cut ground (so the first start is not slow), and compiles
      tools/instalador/Instalador.cs around the zip with the C# compiler that comes with Windows.
 
-The engine that goes in is the same Godot program the game is developed and tested with: the export templates
-installed on this machine are only the Linux ones. With the Windows template (windows_release_x86_64.exe from Godot's
-export templates) the game would be some 90 MB smaller; point TEMPLATE at it if it is ever installed.
+The installer uses the Windows release template when installed and falls back to the editor executable.
 """
 import datetime, os, shutil, subprocess, sys, zipfile
 
@@ -38,9 +40,9 @@ def assemble():
     if os.path.isdir(GAME):
         shutil.rmtree(GAME)
     os.makedirs(GAME)
-    import caches_envio, pathlib                         # (the ground and the dry plants made, inside the package: envio.gd)
-    caches_envio.make(pathlib.Path(ROOT) / 'godot', False)
-    run([GODOT_CONSOLE, '--headless', '--path', os.path.join(ROOT, 'godot'), '--export-pack', 'Windows Desktop', os.path.join(GAME, 'Matritellus.pck')])
+    from actores_pc.prepara_pc import export_pc
+    # --casas-pc ships prebuilt geometry inside the desktop PCK.
+    export_pc(ROOT, GAME, 'Windows Desktop', GODOT_CONSOLE, run, houses='--casas-pc' in sys.argv)
     shutil.copy2(TEMPLATE if os.path.exists(TEMPLATE) else GODOT, os.path.join(GAME, 'Matritellus.exe'))
     shutil.copy2(os.path.join(ROOT, 'godot', 'icon.ico'), os.path.join(GAME, 'Matritellus.ico'))
     radio = os.path.join(ROOT, 'godot', 'radio')
@@ -56,6 +58,8 @@ def assemble():
     print('assembled', GAME, 'with', n - 1, 'stations')
 
 def pack():
+    from actores_pc.prepara_pc import verify_export
+    verify_export(GAME, 'Windows Desktop', houses=True if '--casas-pc' in sys.argv else None)
     from version_pc import version_label
     os.makedirs(BUILD, exist_ok=True)
     today = datetime.date.today()
@@ -82,13 +86,9 @@ def pack():
                 if rel.lower().endswith('.console.exe') or rel.startswith('shots/'):
                     continue
                 # (music is compressed already: stored as it is)
-                z.write(full, rel, zipfile.ZIP_STORED if rel.lower().endswith(('.ogg', '.mp3', '.png')) else zipfile.ZIP_DEFLATED)
+                z.write(full, rel, zipfile.ZIP_STORED if rel.lower().endswith(('.ogg', '.mp3', '.png', '.cache')) else zipfile.ZIP_DEFLATED)
                 total += os.path.getsize(full)
         z.write(un, 'Desinstalar.exe')
-        cache = os.path.join(ROOT, 'godot', 'envio', 'ground.cache')
-        if os.path.exists(cache):                                     # the ground, cut already for this map
-            z.write(cache, '_userdata/ground.cache', zipfile.ZIP_STORED)
-            total += os.path.getsize(cache)
     print('payload: %.0f MB unpacked, %.0f MB zipped' % (total / 2 ** 20, os.path.getsize(payload) / 2 ** 20))
     # a small logo for the window
     from PIL import Image

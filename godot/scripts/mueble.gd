@@ -16,6 +16,8 @@ func build(id: String,collide := true) -> void:
 	var c: int = it[6]
 	var trim: int = it[7]
 	match it[2]:
+		"pot","rug","bear","ball","doll","cactus":
+			_market_piece(id,w,d,c,trim)
 		"trophy":
 			drum(Vector3.ZERO,0.206,0.19,0.42,trim,12)
 			drum(Vector3.UP*0.42,0.212,0.207,0.049,c)
@@ -134,6 +136,93 @@ func build(id: String,collide := true) -> void:
 		m.layers = 1 << 10
 	if collide:
 		_make_body(w,d)
+
+func _market_piece(id: String,w: float,d: float,c: int,trim: int) -> void:
+	match id:
+		"m_alfombra":
+			for i in 4:
+				var inset := i * 0.045
+				box(-w/2+inset,i*0.002,-d/2+inset,w-2*inset,0.008,d-2*inset,[c,trim,0x354355,c][i])
+			for x in [-0.51,0.0,0.51]:
+				for i in 7:
+					var z := (i-3)*0.065
+					cbox(Vector3(x,0.016,z),Vector3(0.52-absf(z)*2,0.004,0.065),trim)
+				cbox(Vector3(x,0.02,0),Vector3(0.13,0.004,0.13),0x354355)
+			for side in [-1,1]:
+				for i in 20:
+					cbox(Vector3(side*w*0.5,0.004,(i-9.5)*0.067),Vector3(0.042,0.006,0.027),trim)
+		"m_cactus":
+			drum(Vector3.ZERO,0.10,0.147,0.196,trim)
+			drum(Vector3.UP*0.196,0.163,0.163,0.05,0xfba254)
+			drum(Vector3.UP*0.246,0.141,0.141,0.004,0x664234)
+			ball(Vector3.UP*0.397,0.09,c,2.1)
+			for sx in [-1,1]:
+				bar(Vector3(sx*0.04,0.36,0),Vector3(sx*0.136,0.39,0),0.061,0.06,c)
+				ball(Vector3(sx*0.136,0.438,0),0.048,0x79ad4e,1.77)
+				ball(Vector3(sx*0.136,0.529,0),0.028,0xef536e)
+			ball(Vector3.UP*0.59,0.045,0xffcd38)
+			height_m = 0.63
+		"m_muneca":
+			drum(Vector3.UP*0.05,0.155,0.092,0.197,c)
+			drum(Vector3.UP*0.073,0.151,0.146,0.016,CREAM)
+			ball(Vector3.UP*0.372,0.139,trim)
+			ball(Vector3(0,0.42,0.017),0.152,0x683f31,0.8)
+			for side in [-1,1]:
+				ball(Vector3(side*0.137,0.394,0),0.063,0x683f31)
+				ball(Vector3(side*0.112,0.462,-0.024),0.034,c)
+				ball(Vector3(side*0.046,0.36,-0.128),0.014,0x352320)
+				ball(Vector3(side*0.071,0.331,-0.11),0.019,0xf18678,0.65)
+				ball(Vector3(side*0.069,0.04,-0.126),0.05,0x553229,0.8)
+				ball(Vector3(side*0.128,0.159,0),0.047,trim,1.45)
+			height_m = 0.55
+		"m_oso":
+			ball(Vector3(0,0.17,0),0.139,c,1.14)
+			ball(Vector3(0,0.18,-0.062),0.096,trim)
+			ball(Vector3(0,0.386,0),0.159,c,0.94)
+			for sign_x in [-1,1]:
+				var sx := float(sign_x)
+				ball(Vector3(sx*0.118,0.495,0),0.062,c)
+				ball(Vector3(sx*0.118,0.495,-0.026),0.042,trim)
+				ball(Vector3(sx*0.057,0.408,-0.145),0.016,0x261d1e)
+				ball(Vector3(sx*0.142,0.196,-0.033),0.064,c,1.42)
+				ball(Vector3(sx*0.101,0.075,-0.103),0.078,c)
+				ball(Vector3(sx*0.101,0.075,-0.145),0.048,trim)
+				ball(Vector3(sx*0.034,0.28,-0.128),0.038,0xa72a35,0.65)
+			ball(Vector3(0,0.35,-0.115),0.079,trim,0.79)
+			ball(Vector3(0,0.372,-0.19),0.023,0x34212a,0.7)
+			height_m = 0.55
+		"m_pelota":
+			for i in 16:
+				var a := PI*i/16
+				var b := PI*(i+1)/16
+				drum(Vector3.UP*0.21*(1-cos(a)),0.21*sin(a),0.21*sin(b),0.21*(cos(a)-cos(b)),[c,CREAM,trim,0x3875a0,trim,CREAM,c][clampi(floori((i-1)/2.0),0,6)],18)
+			height_m = 0.42
+		_:
+			var vase := id=="m_claveles"
+			var herb := id=="m_albahaca"
+			drum(Vector3.ZERO,0.105,0.144,0.184,trim)
+			drum(Vector3.UP*0.184,0.144,0.065 if vase else 0.154,0.066,trim)
+			var rim := 0.07 if vase else 0.16
+			drum(Vector3.UP*0.25,rim,rim,0.03,trim)
+			drum(Vector3.UP*0.28,rim-0.014,rim-0.014,0.004,0x593321)
+			drum(Vector3.UP*0.15,0.14,0.142,0.012,CREAM)
+			for j in 7:
+				var a := j*2.4
+				var radial := Vector3(cos(a),0,sin(a))
+				var end := Vector3.UP*(0.62-0.022*j+(0.119 if vase else 0.0)) + radial*sqrt(j/6.0)*0.144
+				var start := Vector3.UP*0.259
+				bar(start,end,0.012,0.012,0x45723d)
+				for k in 3:
+					var leaf := start.lerp(end,0.30+k*0.23) + radial*(0.032 if k!=1 else -0.035)
+					ball(leaf,0.073 if herb else 0.054,[0x41733d,0x72a63c,0x54934a][(j+k)%3],0.46,7,4)
+				if herb:
+					ball(end,0.062,0x82b744,0.49,7,4)
+				else:
+					for k in 5:
+						var t := a+k*TAU/5.0
+						ball(end+Vector3(cos(t),0,sin(t))*0.036,0.033,c if k%2 else (0xffaca7 if vase else 0xff5237),0.89,6,4)
+					ball(end+Vector3.UP*0.02,0.023,0xffcf57,0.8,6,4)
+			height_m = 0.79 if vase else 0.67
 
 func _pallet(w: float,d: float,c: int,wood: int) -> void:
 	for i in 2:

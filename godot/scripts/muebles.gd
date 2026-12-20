@@ -278,6 +278,17 @@ func problem(quantity: int) -> String:
 		return "mob_funds"
 	return ""
 
+## Move one already-paid decoration into the same saved collection as shop furniture.
+func store_from_bag(id: String) -> bool:
+	if not Cat.MARKET.has(id) or state.is_empty() or not is_same(state,G.stats.get("muebles")):
+		return false
+	if int(G.stats.get("inv",{}).get(id,0)) < 1:
+		return false
+	G.inventario.remove_item(id,1)
+	state.items.append({"uid":int(state.next),"sku":id,"room":"","x":0,"z":0,"turn":0})
+	state.next = int(state.next)+1
+	return true
+
 func buy(quantity: int) -> String:
 	var error := problem(quantity)
 	if error!="":

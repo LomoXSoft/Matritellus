@@ -51,10 +51,10 @@ static func near(p: Vector2, game, reach := 1.4) -> Dictionary:
 	return best
 
 ## somebody already there
-static func _taken(at: Vector2, game) -> bool:
+static func _taken(at: Vector2, game, except_npc = null) -> bool:
 	if game == null or game.get("npcs") == null:
 		return false
 	for n in game.npcs:
-		if is_instance_valid(n) and not n.away and n.visible and (n.p as Vector2).distance_to(at) < 0.6:
+		if is_instance_valid(n) and n != except_npc and not n.away and n.visible and (n.p as Vector2).distance_to(at) < 0.6:
 			return true
 	return false

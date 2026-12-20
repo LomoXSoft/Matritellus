@@ -74,6 +74,27 @@ func run(t,g,shots: bool) -> void:
 	g.stats.erase("petanca")
 	g.stats.erase("petanca_juegos")
 	g.muebles.restore()
+	# Both changes of shift should wait until the court is out of shot.
+	var eye: Transform3D = g.cam.global_transform
+	var aim := MapData.at(Lane.ORIGIN,1.2)
+	g.cam.global_position = aim + Vector3(0,3,-4)
+	g.cam.look_at(aim)
+	g.cam.reset_physics_interpolation()
+	g.set_time(17)
+	q.n.away = true
+	q.n.visible = false
+	q._process(0.0)
+	t._check(q.n.away and not q.n.visible, "Arturito does not appear on a watched court")
+	g.cam.look_at(g.cam.global_position+Vector3(0,1,-1))
+	g.cam.reset_physics_interpolation()
+	q._process(0.0)
+	t._check(not q.n.away, "Arturito reaches the court out of view")
+	g.cam.look_at(aim)
+	g.cam.reset_physics_interpolation()
+	g.set_time(2)
+	q._process(0.0)
+	t._check(not q.n.away, "Arturito does not disappear in view at closing")
+	g.cam.global_transform = eye
 	g.set_time(17)
 	g.player.p = Lane.spot(0,-2.3)
 	g.player.sync()

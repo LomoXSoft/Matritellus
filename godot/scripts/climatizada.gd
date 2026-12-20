@@ -47,7 +47,8 @@ func _sheet(a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:
 	quad(a,b,c,d,CAP,Vector3.UP)
 	quad(a,b,c,d,0xb7aa96,Vector3.DOWN)
 	for pair in [[a,b],[b,c],[c,d],[d,a]]:
-		bar(pair[0],pair[1],0.19,0.25,0xbbbab0)
+		var extra: Vector3 = pair[0].direction_to(pair[1])*0.028
+		bar(pair[0]-extra,pair[1]+extra,0.19,0.25,0xbbbab0)
 
 func _shell() -> void:
 	for i in BORDER.size()-1:
@@ -102,12 +103,12 @@ func _shell() -> void:
 
 func _screen(from: float,to: float) -> void:
 	var w := to-from
-	box(from,0.04,0,w,2.77,0.09,POST)
+	box(from+0.015,0.04,-0.016,w-0.03,2.77,0.106,POST)
 	for j in 17:
 		box(from,0.12+j*0.158,0.088,w,0.106,0.102,RED)
 	for j in int(w/1.82)+1:
-		box(from+j*1.82,0,0.17,0.065,2.91,0.085,EDGE)
-	box(from,2.80,0,w,0.095,0.22,EDGE)
+		box(from+0.018+j*1.82,0,0.17,0.065,2.91,0.085,EDGE)
+	box(from-0.017,2.79,-0.032,w+0.034,0.105,0.252,EDGE)
 	box(from,-1.7,-0.04,w,1.8,0.28,"cement")
 
 func _front() -> void:
@@ -137,7 +138,7 @@ func _front() -> void:
 	for i in 5:
 		box(-11.05+0.964*i,0,-1.77,0.072,2.9,0.1,POST)
 	for y in [0.05,1.04,2.38,2.87]:
-		box(-11.03,y,-1.77,3.92,0.073,0.11,RED)
+		box(-11.03,y,-1.745,3.92,0.073,0.099,RED)
 	for i in 12:
 		box(-10.86+i*0.306,1.41,-1.741,0.185,0.04,0.025,CAP)
 	for x in [-10.54,-7.77]:
@@ -212,7 +213,7 @@ func _forecourt() -> void:
 		var x: float = -10.52-(z+14)*0.062
 		var p := Vector3(x,ground(x,z),z)
 		drum(p,0.71,0.69,0.116,"bordillo",15)
-		drum(p,0.2,0.14,2.94,0x614831,8)
+		drum(p+Vector3.UP*0.06,0.2,0.14,2.88,0x614831,8)
 		solid(p+Vector3.UP*1.5,Vector3(0.39,3,0.39))
 		for j in 4:
 			var branch := Vector3(cos(j*1.58),0.65,sin(j*1.58))

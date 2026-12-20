@@ -1442,12 +1442,20 @@ func _open_hall() -> void:
 	kata.sync()
 	for i in [3, 4, 5]:                          # (not at 6: that is LADRILLAZO's, and somebody stood where you play it)
 		var c: Array = sala.cabinets[i]
-		var n = G.spawn_neighbour(c[0], true)
+		# The two neighbouring cabinets on the right form a pair.
+		var look := {}
+		if i in [3,5]:
+			look = preload("res://scripts/jovenes.gd").model((4 if i==3 else 5)+2*posmod(G.day_n,2))
+			look.item = ""
+			look.voice_i = G.NEIGHBOUR_VOICES.find("adult_m" if i==3 else "adult_f")
+		var n = G.spawn_neighbour(c[0], true,look)
 		n.state = "busy"
 		n.p = c[0]
 		n.h = float(c[1])
 		n.global_position.y = MapData.foot(c[0])
 		n.sync()
+		if i in [3,5]:
+			n.set_meta("pandilla","arcade")
 		_regulars.append(n)
 
 ## The Recress open: a game of Tokken 9 at any machine is against the machine (harder the more games you win in a row).

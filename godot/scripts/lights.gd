@@ -57,6 +57,8 @@ var _glow_mat: ShaderMaterial
 var _glow_of := {}                   # spot index -> its glow's instance
 var _glow_dirty := false
 var _far_seen := Vector2(-1, -1)     # (Parts.draw, Parts.detail) last put to the heads and the glow
+var _hybrid                          # optional single-camera Madridejos experiment
+var _hybrid_active := false
 
 ## a soft round glow that always faces the camera, a few pixels wide however far off, and fading in only past where the
 ## lamp's own glass stops being drawn (near0..near1); one draw call for all of them. An instance scaled to nothing is a
@@ -87,6 +89,8 @@ void fragment() {
 
 func setup(game_) -> void:
 	game = game_
+	if MapData.town == "" and OS.get_cmdline_user_args().has("--luz-hibrida"):
+		_hybrid = load("res://scripts/luz_hibrida.gd").new(self)
 	_glass = StandardMaterial3D.new()
 	_glass.albedo_color = Color(0.93, 0.9, 0.8)
 	_glass.emission_enabled = true
@@ -183,6 +187,8 @@ func _lanterns() -> void:
 ## 2026). Every lamp post gets a glow too, for past where its glass is drawn.
 func add_lamp(p: Vector3, body: Node3D = null, glass: Array = []) -> void:
 	_add_spot(p)
+	if _hybrid != null:
+		_hybrid.dirty = true
 	var i := spots.size() - 1
 	_lamps.append(i)
 	_glow_dirty = true
@@ -281,6 +287,8 @@ func _watch_broken() -> void:
 		if up == bool(e[2]):
 			continue
 		e[2] = up
+		if _hybrid != null:
+			_hybrid.dirty = true
 		if _glow != null and _glow.multimesh != null and _glow_of.has(i):
 			_glow.multimesh.set_instance_transform(int(_glow_of[i]), _glow_at(i, up))
 		for gm in e[1]:
@@ -303,11 +311,26 @@ func add_shop(p: Vector3, colour := WARM, reach := 13.0, energy := 2.2) -> void:
 	l.light_energy = 0.0
 	l.visible = false
 	l.distance_fade_enabled = true
-	l.distance_fade_begin = 110.0
-	l.distance_fade_length = 30.0
+	_shop_range(l)
 	add_child(l)
 	_shop.append([l, energy])
 	_last_on = -1.0
+
+func _shop_range(l: OmniLight3D) -> void:
+	l.distance_fade_begin = 24.0 if _hybrid_active else 110.0
+	l.distance_fade_length = 20.0 if _hybrid_active else 30.0
+
+func _hybrid_mode() -> void:
+	var use: bool = MapData.town == "" and not game.indoors and not game.coop and game.other_cams.is_empty()
+	if use == _hybrid_active:
+		return
+	_hybrid_active = use
+	_snap = true
+	_t = 0.0
+	for s in _shop:
+		_shop_range(s[0])
+	_last_on = -1.0
+	set_night(night)
 
 ## how far the night has fallen (0..1): the lanterns come on with it
 func set_night(n: float) -> void:
@@ -321,6 +344,8 @@ func set_night(n: float) -> void:
 	var retint := hot != _last_hot or _last_on < 0.0
 	_last_on = on
 	_last_hot = hot
+	if _hybrid != null:
+		_hybrid.set_light(on if _hybrid_active else 0.0, WARM2 if hot else WARM, hot)
 	var plaza := Parts.mat(0xfff1c4)
 	if retint:
 		var tint := WARM2 if hot else WARM
@@ -349,6 +374,8 @@ func set_night(n: float) -> void:
 ## every frame at night: each real light up or down (on its way to another lantern it goes dark first), dimmed by how
 ## far its lantern is; now and then: the share-out (_choose)
 func tick(dt: float, around: Vector2) -> void:
+	if _hybrid != null:
+		_hybrid_mode()
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.4
@@ -366,6 +393,8 @@ func tick(dt: float, around: Vector2) -> void:
 
 ## how many of the pool are used: fewer on a phone or at Muy baja (its far neighbours fewer: settings.gd "gente" 0)
 func _cap() -> int:
+	if _hybrid_active:
+		return 6
 	return POOL_LOW if OS.has_feature("mobile") or int(Settings.data.get("gente", 1)) == 0 else POOL
 
 func _put(j: int, s: int) -> void:
@@ -460,6 +489,8 @@ func _choose(around: Vector2) -> void:
 	var snap := _snap or around.distance_to(_picked) > JUMP
 	_snap = false
 	_picked = around
+	if _hybrid_active and _base > 0.0:
+		_hybrid.sync(around, candidates, spots)
 	for j in range(_pool.size()):                # (one on a lamp knocked down goes out at once; a phone's share of the pool)
 		if snap or j >= cap or (_spot[j] >= 0 and not standing(_spot[j])):
 			_release(j)
@@ -505,3 +536,30 @@ func _choose(around: Vector2) -> void:
 func set_level(lv: int) -> void:
 	level = lv
 	set_night(night)
+
+## Snapshot for the PC comparisons. Counts visible nodes, before frustum and distance culling.
+func hybrid_stats() -> Dictionary:
+	var lit := 0
+	var shops := 0
+	var in_range := 0
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var broken := 0
+	for l in _pool:
+		if l.visible:
+			lit += 1
+	for s in _shop:
+		var l: OmniLight3D = s[0]
+		if l.visible:
+			shops += 1
+			if cam != null and l.global_position.distance_to(cam.global_position) < l.distance_fade_begin + l.distance_fade_length:
+				in_range += 1
+	for i in _lamp_of:
+		if not standing(i):
+			broken += 1
+	return {
+		"enabled": _hybrid != null, "active": _hybrid_active, "cap": _cap(),
+		"lit": lit, "shops": shops, "broken": broken, "night": night,
+		"shops_in_range": in_range if cam != null else -1,
+		"patches": _hybrid.count() if _hybrid_active else 0,
+		"rebuilds": _hybrid.rebuilds if _hybrid != null else 0,
+	}

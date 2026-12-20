@@ -521,6 +521,15 @@ func _shell() -> void:
 
 ## the door from inside, the way out's green sign over it, the red carpet; the cloakroom at its left, the toilets' door
 ## in the right wall
+var maquinas_bar
+
+func prepare_visit(on: bool) -> void:
+	if on and maquinas_bar==null:
+		maquinas_bar = preload("res://scripts/maquinas_bar.gd").new()
+		maquinas_bar.build(self,2,Vector2(-11.21,5.94))
+	elif not on and maquinas_bar!=null:
+		maquinas_bar.reset()
+
 func _entrance() -> void:
 	box(-1.7, 0.0, 0.0, 3.4, 2.75, 0.12, "negro")                               # the door's surround, flat among the rock
 	for leaf in range(2):

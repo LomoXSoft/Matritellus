@@ -168,17 +168,17 @@ uniform float height = 68.0;
 uniform float rot_speed = 1.1;
 
 varying float v_h;
-varying float v_ang;
+varying vec2 v_rad;
 
 void vertex() {
 	v_h = clamp((VERTEX.y + height * 0.5) / max(height, 0.001), 0.0, 1.0);
-	v_ang = atan(VERTEX.x, VERTEX.z);
+	v_rad = VERTEX.xz;
 }
 
 void fragment() {
 	float sky_fade = pow(clamp(1.0 - v_h, 0.0, 1.0), 1.35) * smoothstep(1.0, 0.72, v_h);
 	float base_ring = exp(-v_h * 16.0) * 0.95;
-	float beams = 0.45 + 0.55 * sin(v_ang * 6.0 - TIME * rot_speed * 2.5 + v_h * 7.5);
+	float beams = 0.45 + 0.55 * sin(atan(v_rad.x,v_rad.y) * 6.0 - TIME * rot_speed * 2.5 + v_h * 7.5);
 	float scan = 0.80 + 0.20 * sin(v_h * height * 2.2 - TIME * 4.5);
 	float pulse = pow(0.5 + 0.5 * sin(v_h * 14.0 - TIME * 2.2), 5.0) * 0.55;
 	float ndotv = abs(dot(normalize(NORMAL), normalize(VIEW)));

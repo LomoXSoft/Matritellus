@@ -174,6 +174,9 @@ func tick(dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
+	sync_hours()
+
+func sync_hours() -> void:
 	_t = EVERY
 	_sync()
 

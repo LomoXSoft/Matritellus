@@ -222,6 +222,19 @@ func _guest(i: int) -> void:
 	guests.append(holder)
 	add_child(holder)
 
+# The same neighbours sit at the table and appear in the Agenda.
+const TABLE_LOOKS := {
+	"facundo":{"shirt":IRIS,"scale":0.94,"hair":0xccccbd,"skin":0xe9b58c,"hat":"beret","hair_style":0,
+		"glasses":2,"face":1,"top":6,"brows":1,"eye_color":0x2f6bb5,"shoes":0x42382e},
+	"raimundo":{"shirt":0x477450,"scale":0.94,"hair":0x99978f,"skin":0xe9b58c,"hat":"","hair_style":3,
+		"glasses":1,"face":5,"top":1,"brows":1,"eye_color":0x382a20,"shoes":0x42382e},
+	"asuncion":{"shirt":0x783c64,"scale":0.95,"hair":0x807778,"hair_style":1,"skin":0xf0b584,
+		"glasses":1,"face":0,"brows":6,"top":7,"lashes":1,"earrings":5,"shoes":0x38263a},
+	"lola_tute":{"shirt":RED,"scale":0.94,"hair":0xddd4c2,"hair_style":1,"skin":0xf0b584,
+		"glasses":0,"face":2,"top":7,"lashes":1,"shoes":0x42382a}
+}
+const TABLE_SEATS := {0:"facundo",1:"lola_tute",2:"raimundo",5:"asuncion"}
+
 func _populate(g) -> void:
 	for holder in guests:
 		var i: int = holder.get_meta("vecino")
@@ -233,16 +246,10 @@ func _populate(g) -> void:
 		look["shirt"] = [IRIS,RED,0x477450,0x965773,0x947049,TEAL][i]
 		look["hat"] = "beret" if i==0 else ""
 		look["glasses"] = [2,0,1,4,0,2][i]
-		if i in [0,2]:
-			# The brothers keep the same faces on every visit.
-			look = {"shirt":IRIS if i==0 else 0x477450,"scale":0.94,"hair":0xccccbd if i==0 else 0x99978f,
-				"skin":0xe9b58c,"hat":"beret" if i==0 else "","hair_style":0 if i==0 else 3,
-				"glasses":2 if i==0 else 1,"face":1 if i==0 else 5,"top":6 if i==0 else 1,
-				"brows":1,"eye_color":0x2f6bb5 if i==0 else 0x382a20,"shoes":0x42382e}
+		if TABLE_SEATS.has(i):
+			look = TABLE_LOOKS[TABLE_SEATS[i]].duplicate()
 		if i==5:
 			holder.name = "Asuncion"
-			look = {"shirt":0x783c64,"scale":0.95,"hair":0x807778,"hair_style":1,"skin":0xf0b584,
-				"glasses":1,"face":0,"brows":6,"top":7,"lashes":1,"earrings":5,"shoes":0x38263a}
 		var who = Chara.new()
 		var figure: Node3D = who.sit(look,false)
 		who.free()

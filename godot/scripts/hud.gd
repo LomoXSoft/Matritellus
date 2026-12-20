@@ -131,6 +131,7 @@ var _car_idle_on := false
 var _car_idle_fade := 0.0                # 0 normal HUD .. 1 HUD faded out (and controls shown on desktop/pad)
 var _car_idle_turbo := false
 var _car_idle_auto := false
+var _bench_idle := false
 var _car_idle_foot := false     # (standing still on foot: the card shows what you do on foot)
 var _car_idle_sig := ""
 var _hud_fade_nodes: Array = []
@@ -1122,7 +1123,7 @@ func _process(dt: float) -> void:
 	var idle_rate := 2.2 if _car_idle_on else 6.0
 	var prev_fade := _car_idle_fade
 	_car_idle_fade = move_toward(_car_idle_fade, want_idle, dt * idle_rate)
-	var show_hints: bool = (not _split_hud) and (not Touch.on) and _car_idle_fade > 0.01 and play_ui.visible and not bigmap.visible and not dlg_slot.visible and not overlay.visible and bar_top.offset_bottom <= 1.0
+	var show_hints: bool = not _bench_idle and (not _split_hud) and (not Touch.on) and _car_idle_fade > 0.01 and play_ui.visible and not bigmap.visible and not dlg_slot.visible and not overlay.visible and bar_top.offset_bottom <= 1.0
 	if _car_idle_fade != prev_fade:
 		var hud_a := 1.0 - _car_idle_fade
 		for n in _hud_fade_nodes:
@@ -1133,14 +1134,15 @@ func _process(dt: float) -> void:
 	car_hints_box.modulate.a = _car_idle_fade if show_hints else 0.0
 
 ## stationary inside a vehicle > 5 s: hides the gameplay HUD, and on non-touch shows every vehicle control
-func set_car_idle(on: bool, has_turbo := false, has_autopilot := false, on_foot := false) -> void:
+func set_car_idle(on: bool, has_turbo := false, has_autopilot := false, on_foot := false, bench := false) -> void:
 	_car_idle_on = on
 	_car_idle_turbo = has_turbo
 	_car_idle_auto = has_autopilot
 	if on:
 		_car_idle_foot = on_foot
-	tally_pin("standby", on and on_foot)         # (on foot: the money, the saffron and the P.C. on the screen meanwhile)
-	if on and not Touch.on:
+		_bench_idle = bench
+	tally_pin("standby", on and on_foot and not bench)         # (on foot: the money, the saffron and the P.C. on the screen meanwhile)
+	if on and not bench and not Touch.on:
 		refresh_car_hints()
 
 ## builds/updates the vehicle controls card for the active input device, language, keybinds and car capabilities
@@ -1338,13 +1340,15 @@ func set_split_hud(on: bool, count := 2) -> void:
 
 ## `at`: where on the screen the thing it is about is (null: nowhere in particular, so bottom centre);
 ## `below`: hang under that spot (your own feet, your own car) instead of over it (somebody's head)
-func set_prompt(text: String, at = null, below := false) -> void:
+func set_prompt(text: String, at = null, below := false, driving := false) -> void:
 	var was: bool = prompt_slot.visible
 	prompt_slot.visible = text != ""
 	var before := prompt.text
 	rt(prompt, text)
 	var ringing: bool = phone_panel != null and phone_panel.active and phone_panel.incoming
 	var marker: bool = Touch.on and not _split_hud and not ringing
+	# Keep the action available to Touch._prompt_words, but don't paint a marker on our own car.
+	prompt_slot.self_modulate.a = 0.0 if driving and marker and at != null else 1.0
 	prompt_slot.present(prompt, at != null and not ringing, below, marker)
 	if prompt.text != before:
 		prompt_slot.reset_size()

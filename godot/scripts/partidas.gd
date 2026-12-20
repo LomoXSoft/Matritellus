@@ -25,6 +25,10 @@ var _foot: RichTextLabel
 ## After the bridge all chapters share the same step. Show only errands
 ## that the save has already revealed. Never call into the live NPCs.
 static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
+	if st.has("archivo_maruja") and st.archivo_maruja!="done":
+		return ["ar_title","maruja","obj_ar_"+String(st.archivo_maruja)]
+	if st.has("sintrom") and st.sintrom!="done":
+		return ["sin_title","paca","obj_sin_"+String(st.sintrom)]
 	var chapter := String(st.get("trapos",""))
 	if chapter=="done" and st.get("mazo","")!="done":
 		var step := String(st.get("mazo","josefa"))

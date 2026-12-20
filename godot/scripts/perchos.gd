@@ -410,7 +410,7 @@ func _process(dt: float) -> void:
 	if _t <= 0.0:
 		_t = 2.0
 		_sync(false)
-	if n.away or G.paseos.out(n) or raya == Vector2.ZERO:
+	if n.away or G.paseos.out(n) or raya == Vector2.ZERO or n.state != "busy" or not is_open():
 		return
 	if G.phase == "ajedrez" or G.phase == "tokken" or G.phase == "boxing" or G.paused:
 		return
@@ -418,27 +418,43 @@ func _process(dt: float) -> void:
 
 ## there in his hours, out walking (unseen) out of them
 func _sync(force_it: bool) -> void:
+	if active or _talking() or n.state in ["down", "fly"] or G.paseos.corrillo_with(n):
+		return
 	var fresh := false
 	if raya == Vector2.ZERO and park() != null and (park().perchos_raya as Vector2) != Vector2.ZERO:
 		_read_run(park())                         # (the park laid its run after he was made: to it now)
 		fresh = true
-	var want: bool = is_open() and raya != Vector2.ZERO
-	if fresh and want and not n.away and not G.paseos.out(n):
+	var want: bool = raya != Vector2.ZERO and (is_open() or G.paseos._wanted(n))
+	if G.paseos.out(n):
+		# A solo round can end halfway up the run. Always resume at the line.
+		if not want or G.sees(spot_throw()) or not G.paseos.back(n):
+			return
 		_home()
-	if not want:
-		if not force_it and raya != Vector2.ZERO and G.paseos.take(n, spot_throw()):
-			_tidy()
-			return                               # (off for a walk round the town: paseos.gd)
+	elif not want:
+		if not force_it and raya != Vector2.ZERO:
+			# Only this script owns the on-duty lock. take() may defer the
+			# handoff while either end is visible, in which case keep it.
+			var previous: String = n.state
+			if previous == "busy":
+				n.state = "idle"
+			var accepted: bool = G.paseos.take(n, spot_throw(), false)
+			if not G.paseos.out(n):
+				n.state = previous
+			if accepted:
+				_tidy()
+				return
 		if not n.away and (force_it or not G.sees(n.p)):
 			n.away = true
 			n.visible = false
 			_tidy()
 		return
-	if G.paseos.out(n) and not G.paseos.back(n):
-		return
-	if n.away and (force_it or not G.sees(n.p)):
+	elif n.away:
+		if not force_it and G.sees(spot_throw()):
+			return
 		n.away = false
 		n.visible = true
+		_home()
+	elif fresh:
 		_home()
 	n.state = "busy"
 
@@ -453,6 +469,7 @@ func _home() -> void:
 	_solo_t = rng.randf_range(2.0, 5.0)
 
 func _tidy() -> void:
+	_swing = -1.0
 	_clear_all()
 	_solo = "rest"
 	n.hand_at = null
@@ -566,7 +583,7 @@ func _bark(key: String, chance: float) -> void:
 # ---------------- his talk ----------------
 ## talked to: a game if the run can be played, his piece otherwise (game.gd talk_to); true if it was his
 func talk(who_n) -> bool:
-	if who_n != n or active:
+	if who_n != n or active or not is_open() or G.paseos.out(n):
 		return false
 	if not can_play():
 		G.say(n.shown_name(), Loc.t("felipe_cerrao").pick_random(), n.voice)

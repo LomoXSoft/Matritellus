@@ -227,6 +227,8 @@ func _line(lines: Array,finish: Callable) -> void:
 		return
 	var row: Array = lines.pop_front()
 	var id: String = row[0]
+	if Feria.NEIGHBOURS.has(id):
+		G.comunidad.meet(Feria.NEIGHBOURS[id])
 	var who := _names(id)
 	match row[1]:
 		"mazo_d_familia_3":
@@ -351,6 +353,7 @@ func _finish() -> void:
 		return
 	_release()
 	G.stats.mazo = "done"
+	G.stats.mazo_dia = G.day_n
 	G.add_pc(5)
 	G.hud.stamp(Loc.t("stamp_done"))
 	G.diario.publish("mazo")

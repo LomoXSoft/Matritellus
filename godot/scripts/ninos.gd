@@ -142,11 +142,11 @@ func street_time() -> bool:
 		return false
 	return int(G.weekday) >= 5 or G.clock < SCHOOL[0] or G.clock >= SCHOOL[1]
 
-## the children of the street: the anonymous ones with a child's voice, out and about, and the Niño Negro
+## the children of the street: anonymous minors, out and about, and the Niño Negro
 func _street_kids() -> Array:
 	var out: Array = []
 	for n in G.npcs:
-		if n.voice != "kid" or n.has_meta("crio") or not (n.id == "" or n.id == "nino_negro") or n.state == "fly" or n.state == "down":
+		if not n.is_minor() or n.has_meta("crio") or not (n.id == "" or n.id == "nino_negro") or n.state == "fly" or n.state == "down":
 			continue
 		if n.id == "" and n.still:                # (one of a crowd standing somewhere: not out and about)
 			continue
@@ -155,7 +155,7 @@ func _street_kids() -> Array:
 
 func _street(out: bool) -> void:
 	for n in _street_kids():
-		if n.away == (not out) or G.sees(n.p):
+		if n.away == (not out) or G.watching_spawn(n.p):
 			continue
 		if G.dlg != null and G.dlg.get("from") == n:
 			continue

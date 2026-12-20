@@ -368,6 +368,7 @@ func run(t,g) -> void:
 	await _skip(t,g)
 	await t._frames(14)
 	t._check(q.done() and g.pc==pc+5 and g.registro().estado(entry)=="hecha","Return and award")
+	t._check(g.comunidad.met("reme") and g.comunidad.met("modesto") and g.comunidad.met("nico"),"The three bullring neighbours are in the Agenda")
 	q._finish()
 	t._check(g.pc==pc+5 and _issues(g).size()==1,"No duplicate award or news")
 	t._check(g.diario.front!=null and not g.diario.reading,"A full newspaper at the end")

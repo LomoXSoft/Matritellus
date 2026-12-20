@@ -295,9 +295,13 @@ func set_open(on: bool) -> void:
 		_door_shut.visible = not is_open
 		_door_open.visible = is_open
 
+func tardeo() -> bool:
+	var town = W.get_parent() if W!=null else null
+	return town!=null and town.get("sintrom")!=null and town.sintrom.afternoon()
+
 func _process(_delta: float) -> void:
 	var hour := _hour()
-	var want: bool = restored and (opens(_day(), hour) or golismeo())
+	var want: bool = restored and (opens(_day(), hour) or golismeo() or tardeo())
 	if want != is_open:
 		set_open(want)
 	var dark: bool = hour >= 20.0 or hour < 7.5

@@ -16,6 +16,8 @@ const INK := Menu.INK
 const GREEN := Color("495934")
 const RED := Menu.ALMAGRE
 const BLUE := Menu.ANIL
+const Goods = preload("res://scripts/genero_mercao.gd")
+const ProduceArt = preload("res://scripts/dibujo_mercao.gd")
 const BOARD := Vector2(1440,810)
 const SHEET := Rect2(920,69,440,642)
 const LABELS := ["inv_tab_obj","inv_tab_key"]
@@ -28,7 +30,7 @@ const ART := [
 	"bragas","m_alfombra","m_cremallera","m_hule","m_bacalao","pollo","medio",
 	"bacaladitos","bocata","jamon","otro","llave","bolsillo"
 ]
-const VERBS := {"cafe":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
+const VERBS := {"cajetilla":"bag_unseal","cafe":"bag_drink","vino":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
 	"galletas_perro":"bag_feed","agenda":"bag_agenda","camara":"bag_camera","libreta_eufrasia":"trapos_read"}
 
 var G
@@ -39,6 +41,11 @@ var _mouse_was := Input.MOUSE_MODE_CAPTURED
 var _list_cache: Array = []
 var _hit := {}
 var _pending := ""
+var _preview_minute := -1
+var _smokes := 0:
+	set(value):
+		_smokes = value
+		set_process(value > 0)
 var _confirm := false
 var _pieces: Texture2D
 var _sans: Font
@@ -48,6 +55,7 @@ var _timer := Timer.new()
 
 func setup(game) -> void:
 	G = game
+	set_process(false)
 	_timer.one_shot = true
 	_timer.timeout.connect(func():
 		_notice = ""
@@ -85,6 +93,7 @@ func close() -> void:
 	if not open:
 		return
 	open = false
+	_smokes = 0
 	_pending = ""
 	_notice = ""
 	_hit.clear()
@@ -165,7 +174,7 @@ func normal_items() -> Array:
 			"name": Loc.t("inv_n_" + key_id) if Loc.TX.has("inv_n_" + key_id) else key_id,
 			"desc": Loc.t("inv_d_" + key_id) if Loc.TX.has("inv_d_" + key_id) else "",
 			"qty": qty,
-			"usable": key_id in ["kebab", "jamon_taper", "bocata", "galletas_perro", "cafe"],
+			"usable": key_id in Goods.MEALS or key_id in Goods.HOME or key_id in ["cajetilla", "kebab", "jamon_taper", "bocata", "galletas_perro", "cafe"] or (key_id=="vino" and not G.coop),
 			"droppable": true,
 		})
 	return out
@@ -192,6 +201,10 @@ func key_items() -> Array:
 			"key": true,
 			"usable": true,
 		})
+	if G.stats.get("archivo_maruja","")=="done" and not G.chavisca:
+		out.append({"id":"calco_maruja","icon":"agenda","name":Loc.t("ar_token"),"desc":Loc.t("ar_clue"),"qty":1,"key":true,"usable":false})
+	if G.stats.get("sintrom","")=="done" and not G.chavisca:
+		out.append({"id":"ficha_sintrom","icon":"agenda","name":Loc.t("sin_token"),"desc":Loc.t("sin_clue"),"qty":1,"key":true,"usable":false})
 	if G.stats.has("mazo") and not G.chavisca:
 		out.append({"id":"dibujo_mazo","icon":"agenda","name":Loc.t("mazo_draw"),
 			"desc":Loc.t("mazo_clue" if G.stats.mazo in ["entrega","done"] else "mazo_desc"),"qty":1,"key":true,"usable":false})
@@ -342,12 +355,43 @@ static func tech_line(id: String) -> String:
 func _selected_item():
 	return _list_cache[sel] if sel >= 0 and sel < _list_cache.size() else null
 
+# The town clock keeps running while the bag is open.
+func _process(_delta: float) -> void:
+	var minute := floori(G.clock * 60.0)
+	if minute != _preview_minute:
+		_preview_minute = minute
+		queue_redraw()
+
+func _choose_smokes() -> bool:
+	if not G.fumar.can_use():
+		close()
+		return false
+	_smokes = 1
+	_hit.clear()
+	queue_redraw()
+	return true
+
+func _smoke_action(id: String) -> void:
+	match id:
+		"less": _smokes = maxi(1, _smokes - 1)
+		"more": _smokes = mini(G.fumar.available(), _smokes + 1)
+		"back":
+			_smokes = 0
+			_hit.clear()
+		"close": close()
+		"smoke":
+			var amount := _smokes
+			close()
+			G.fumar.use(amount)
+			return
+		_: return
+	queue_redraw()
+
 func use_selected() -> bool:
 	if tab != 0:
 		var key = _selected_item()
 		if key != null and bool(key.get("usable", false)) and String(key["id"]) == "pitillo":
-			close()
-			return G.fumar.use()
+			return _choose_smokes()
 		if key != null and String(key["id"]) == "libreta_eufrasia":
 			close()
 			G.trapos.read_book()
@@ -369,11 +413,35 @@ func use_selected() -> bool:
 		return false
 	var id: String = String(it["id"])
 	if id == "pitillo":
-		close()
-		return G.fumar.use()
+		return _choose_smokes()
+	if id in Goods.MEALS or id in Goods.HOME:
+		var left: int = G.stats.get("inv",{}).get(id,0)
+		if left < 1:
+			return false
+		if left == 1 and G.stats.get("recao") == "give" and G.stats.get("recao_cosa") == id:
+			_tell(Loc.t("puesto_reserved"))
+			return false
+		if id in Goods.HOME:
+			if G.muebles == null or not G.muebles.store_from_bag(id):
+				_tell(Loc.t("mob_write"))
+				return false
+			_tell(Loc.t("mob_delivered") % it.name)
+			return true
+	if id == "cajetilla":
+		if not G.fumar.open_pack():
+			return false
+		_tell(Loc.t("bag_unsealed")%G.fumar.PACK)
+		return true
 	if id == "cafe" and G.get("mostrador") != null and G.mostrador != null:      # drunk: a quarter faster for a day (mostrador.gd)
 		close()
 		return G.mostrador.drink()
+	if id=="vino":
+		if G.coop or int(G.stats.get("inv",{}).get(id,0))<1:
+			return false
+		remove_item(id,1)
+		close()
+		G.fisico.drink()
+		return true
 	if id == "galletas_perro":
 		if G.perros != null:
 			var dog = G.perros.near(G.player.p, 4.5)
@@ -456,6 +524,9 @@ func _tap(p: Vector2) -> void:
 	for id in _hit:
 		if not _hit[id].has_point(p):
 			continue
+		if _smokes > 0:
+			_smoke_action(id)
+			return
 		if _pending != "":
 			_answer(id == "discard")
 			return
@@ -477,12 +548,21 @@ func input(e: InputEvent) -> void:
 			return
 		if e is InputEventMouseButton and e.button_index != MOUSE_BUTTON_LEFT:
 			if _pending == "" and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-				_flip(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+				if _smokes > 0:
+					_smoke_action("more" if e.button_index == MOUSE_BUTTON_WHEEL_UP else "less")
+				else:
+					_flip(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 			return
 		_tap((_board().affine_inverse() * get_global_transform().affine_inverse()) * e.position)
 		return
 	var back := e.is_action_pressed("inventory") or e.is_action_pressed("pause") or e.is_action_pressed("m_back")
 	var accept := e.is_action_pressed("m_accept") or e.is_action_pressed("interact")
+	if _smokes > 0:
+		if back or accept:
+			_smoke_action("back" if back else "smoke")
+		elif e.is_action_pressed("m_left", true) or e.is_action_pressed("m_right", true):
+			_smoke_action("more" if e.is_action_pressed("m_right", true) else "less")
+		return
 	if _pending != "":
 		if back or accept:
 			_answer(not back and _confirm)
@@ -551,16 +631,24 @@ func _tilt(rect: Rect2, degrees: float) -> Transform2D:
 	return Transform2D(deg_to_rad(degrees),centre).translated_local(-centre)
 
 static func art_region(id: String) -> Rect2:
-	var i := ART.find("agenda" if id=="libreta_eufrasia" else id)
+	id = Goods.ATLAS.get(id,id)
+	var i := ART.find("tabaco" if id=="cajetilla" else ("agenda" if id=="libreta_eufrasia" else id))
 	if i < 0:
 		i = ART.find("otro")
 	return Rect2((i%7)*224,floori(i/7.0)*224,224,224)
+
+static func draw_item(canvas: CanvasItem, atlas: Texture2D, id: String, r: Rect2, tint := Color.WHITE) -> void:
+	var icon := ProduceArt.texture(id)
+	if icon != null:
+		canvas.draw_texture_rect(icon,r,false,tint)
+	else:
+		canvas.draw_texture_rect_region(atlas,r,art_region(id),tint)
 
 func _icon(id: String, centre: Vector2, width: float, angle := 0.0) -> void:
 	var r := Rect2(centre-Vector2.ONE*width*0.5,Vector2.ONE*width)
 	if angle != 0:
 		draw_set_transform_matrix(_board()*_tilt(r,angle))
-	draw_texture_rect_region(_pieces,r,art_region(id))
+	draw_item(self,_pieces,id,r)
 	if angle != 0:
 		draw_set_transform_matrix(_board())
 
@@ -614,6 +702,13 @@ func _draw_tabs() -> void:
 		_hit["normal" if i == 0 else "key"] = r
 		_box(r,BLUE if i == tab else Color("f1e7c9"),8)
 		_text(Loc.t(LABELS[i]),r.grow(-7),26,CREAM if i == tab else INK,_pen)
+	if not G.coop:
+		var body: Dictionary = G.stats.get("fisico",{})
+		for i in 2:
+			var field := "fitness" if i==0 else "excess"
+			var row := Rect2(444,181+31*i,160,29)
+			_box(row,CREAM,6)
+			_text(Loc.t("body_"+field)+"  %d%%" % int(body.get(field,0)),row,18,BLUE if i==0 else RED,_sans)
 	var enabled := _pages() > 1
 	for side in [-1,1]:
 		var r := Rect2(711+side*64,183,62,60)
@@ -690,12 +785,19 @@ func _draw_sheet() -> void:
 		return
 	_icon(it.id,Vector2(1140,253),185,-4)
 	_text("× %d" % it.qty,Rect2(1228,309,104,40),22,INK,_sans)
+	if _smokes > 0:
+		_draw_smokes()
+		return
 	var title := Rect2(948,359,384,61)
 	_text(it.name,title,37,BLUE,_pen)
 	_underline(it.name,title,37)
 	_text(it.desc,Rect2(956,431,368,98),21,INK,_sans,false,true)
 	var tech := tech_line(it.id).trim_prefix("(").trim_suffix(")")
-	if it.id == "agenda":
+	if it.id in Goods.MEALS or it.id in Goods.HOME:
+		tech = Loc.t(Goods.effect(it.id))
+	elif it.id=="vino" and not G.coop:
+		tech = Loc.t("body_drink")
+	elif it.id == "agenda":
 		tech = Loc.t("bag_news")
 	elif it.id == "panuelo":
 		tech = Loc.t("bag_scarf")
@@ -709,11 +811,30 @@ func _draw_sheet() -> void:
 	var can_drop: bool = tab == 0 and it.get("droppable",false)
 	var r := Rect2(949,628,183 if can_drop else 382,60)
 	if usable:
-		_button("use",Loc.t(VERBS.get(it.id,"inv_use")),r,BLUE)
+		var verb: String = "puesto_store" if it.id in Goods.HOME else ("bag_eat" if it.id in Goods.MEALS else VERBS.get(it.id,"inv_use"))
+		_button("use",Loc.t(verb),r,BLUE)
 	else:
 		_button("back",Loc.t("tch_close"),r,BLUE)
 	if can_drop:
 		_button("drop",Loc.t("inv_drop"),Rect2(1148,628,183,60),RED)
+
+func _draw_smokes() -> void:
+	var name_key := "inv_n_pitillo" if _smokes == 1 else "pitillos_tag_buy"
+	var label := "%d %s" % [_smokes, Loc.t(name_key).to_lower()]
+	var title := Rect2(1020,358,240,73)
+	_text(label,title,37,BLUE,_pen)
+	_underline(label,title,37)
+	for side in [-1,1]:
+		var r := Rect2(1140 + side * 156 - 36,354,72,82)
+		var enabled: bool = _smokes > 1 if side < 0 else _smokes < G.fumar.available()
+		_hit["less" if side < 0 else "more"] = r
+		var c := r.get_center()
+		draw_colored_polygon(PackedVector2Array([c + Vector2(11*side,0),c + Vector2(-9*side,14),c + Vector2(-9*side,-14)]), BLUE if enabled else Color("cdc3b3"))
+	_text(tech_line("pitillo").trim_prefix("(").trim_suffix(")"),Rect2(954,438,372,66),20,INK,_sans,false,true)
+	_text(G.rest_target(_smokes),Rect2(954,521,372,77),32,GREEN,_pen)
+	draw_line(Vector2(948,626),Vector2(1332,626),Color("cdbfa9"),1)
+	_button("smoke",Loc.t("smoke_verb"),Rect2(949,628,183,60),BLUE,true)
+	_button("back",Loc.t("tch_back"),Rect2(1148,628,183,60),RED)
 
 func _draw_dialog() -> void:
 	_hit.clear()
@@ -738,6 +859,8 @@ func _footer() -> void:
 	if _hit.has("drop"):
 		hints.append([Controls.pad_label("x") if pad else ("Supr" if Loc.lang=="es" else "Del"),"inv_drop"])
 	hints.append([Controls.glyph("esc"),"tch_close"])
+	if _smokes > 0:
+		hints = [["← →","bag_select"],[Controls.glyph("ok"),"smoke_verb"],[Controls.glyph("esc"),"tch_back"]]
 	var width := 1372.0/hints.size()
 	for i in hints.size():
 		var key := Rect2(34+i*width,763,17+12*hints[i][0].length(),33)

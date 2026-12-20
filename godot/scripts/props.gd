@@ -4,13 +4,16 @@ extends Node3D
 
 const Parts = preload("res://scripts/parts.gd")
 const AcerasAltas = preload("res://scripts/aceras_altas.gd")
+const Furniture = preload("res://scripts/mobiliario_sectores.gd")
+var _furniture: Furniture
+var _placing := false
 const CELL := 8.0
 
 var game
 var world
 var _grid := {}           # Vector2i -> Array of standing props
 var _tree_grid := {}      # Vector2i -> Array of tree indices
-var ramps: Array = []     # {p: Vector2, h: float}
+var ramps: Array = []     # Pose and dimensions of each rideable wedge, including temporary ones.
 var repairs: Array = []   # {p: Vector2, node: Node3D}
 var broken_count := 0
 const Creator = preload("res://scripts/creator.gd")
@@ -36,11 +39,16 @@ func setup(game_, world_) -> void:
 		if i % 1024 == 1023:
 			await game._boot_breath()
 	await game._boot_breath()
+	var args := OS.get_cmdline_user_args()
+	if MapData.town == "" and args.has("--sectores-visuales") and not args.has("--todo"):
+		_furniture = Furniture.new()
+		_placing = true
 	await _place_terrazas()
 	await game._boot_breath(0.25)
 	await _place_tags()
 	await game._boot_breath(0.55)
 	await _place_furniture()
+	_placing = false # Later additions belong to missions and use their normal lifetime.
 	await game._boot_breath(0.85)
 	await _place_ramps()
 	await game._boot_breath()
@@ -133,6 +141,7 @@ func _reach(b: Node, q: Vector2) -> float:
 ## (`on_floor`: it stands on what is walked on there -- the floor of a raised square, say -- and not on the ground under it)
 func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := false) -> RigidBody3D:
 	var b := RigidBody3D.new()
+	var make := not _placing or _furniture.needs_model(kind, variant)
 	var size := Vector3.ONE
 	var rad := 0.55        # how close a car has to get to knock it over
 	var half := 0.0        # a long thing (a fence): this far either way along its heading, and rad is then from that line
@@ -144,32 +153,35 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 		"sign":
 			size = Vector3(0.3, 2.6, 0.3)
 			b.mass = 15.0
-			b.add_child(Parts.part("cyl", 0x9aa0a6, Vector3(0, 1.2, 0), Vector3(0.045, 2.4, 0.045)))
-			var face: int = [0xd23b2e, 0xf4f4f0, 0x2f6bff, 0xd23b2e, 0x2f6bff][variant]
-			var rim: int = [0xf4f4f0, 0xd23b2e, 0xd23b2e, 0xf4f4f0, 0xd23b2e][variant]
-			if variant == 4:                          # (no parking: the red bar aslant across the blue -- the mouth of Camuñas's Calle Cristo, camunas_plaza.gd)
-				var bar := Parts.part("box", 0xd23b2e, Vector3(0, 2.25, 0.085), Vector3(0.6, 0.075, 0.02))
-				bar.rotation.z = -PI / 4.0
-				b.add_child(bar)
-			for layer in [[rim, 0.36, 0.0], [face, 0.33 if variant == 3 else 0.28, 0.02]]:
-				var disc := Parts.part("cyl", layer[0], Vector3(0, 2.25, 0.04 + layer[2]), Vector3(layer[1], 0.03, layer[1]))
-				disc.rotation.x = PI / 2.0
-				b.add_child(disc)
-			if variant == 3:                          # (no entry: the white bar across the red -- Pretil, 2 Dec 2026, real_torre.gd's corner)
-				b.add_child(Parts.part("box", 0xf4f4f0, Vector3(0, 2.25, 0.085), Vector3(0.46, 0.11, 0.02)))
+			if make:
+				b.add_child(Parts.part("cyl", 0x9aa0a6, Vector3(0, 1.2, 0), Vector3(0.045, 2.4, 0.045)))
+				var face: int = [0xd23b2e, 0xf4f4f0, 0x2f6bff, 0xd23b2e, 0x2f6bff][variant]
+				var rim: int = [0xf4f4f0, 0xd23b2e, 0xd23b2e, 0xf4f4f0, 0xd23b2e][variant]
+				if variant == 4:                          # (no parking: the red bar aslant across the blue -- the mouth of Camuñas's Calle Cristo, camunas_plaza.gd)
+					var bar := Parts.part("box", 0xd23b2e, Vector3(0, 2.25, 0.085), Vector3(0.6, 0.075, 0.02))
+					bar.rotation.z = -PI / 4.0
+					b.add_child(bar)
+				for layer in [[rim, 0.36, 0.0], [face, 0.33 if variant == 3 else 0.28, 0.02]]:
+					var disc := Parts.part("cyl", layer[0], Vector3(0, 2.25, 0.04 + layer[2]), Vector3(layer[1], 0.03, layer[1]))
+					disc.rotation.x = PI / 2.0
+					b.add_child(disc)
+				if variant == 3:                          # (no entry: the white bar across the red -- Pretil, 2 Dec 2026, real_torre.gd's corner)
+					b.add_child(Parts.part("box", 0xf4f4f0, Vector3(0, 2.25, 0.085), Vector3(0.46, 0.11, 0.02)))
 		"bench":
 			size = Vector3(1.7, 0.85, 0.55)
 			b.mass = 45.0
-			b.add_child(Parts.part("box", 0x8a5a2b, Vector3(0, 0.45, 0.05), Vector3(1.7, 0.08, 0.45)))
-			b.add_child(Parts.part("box", 0x8a5a2b, Vector3(0, 0.75, -0.2), Vector3(1.7, 0.35, 0.07)))
-			for sx in [-0.7, 0.7]:
-				b.add_child(Parts.part("box", 0x33363b, Vector3(sx, 0.22, 0), Vector3(0.08, 0.45, 0.5)))
+			if make:
+				b.add_child(Parts.part("box", 0x8a5a2b, Vector3(0, 0.45, 0.05), Vector3(1.7, 0.08, 0.45)))
+				b.add_child(Parts.part("box", 0x8a5a2b, Vector3(0, 0.75, -0.2), Vector3(1.7, 0.35, 0.07)))
+				for sx in [-0.7, 0.7]:
+					b.add_child(Parts.part("box", 0x33363b, Vector3(sx, 0.22, 0), Vector3(0.08, 0.45, 0.5)))
 		"bin":
 			size = Vector3(0.5, 0.9, 0.5)
 			b.mass = 10.0
 			heat = 3.0
-			b.add_child(Parts.part("cyl", 0x3f7d4a, Vector3(0, 0.45, 0), Vector3(0.24, 0.85, 0.24)))
-			b.add_child(Parts.part("cyl", 0x2c5a35, Vector3(0, 0.88, 0), Vector3(0.27, 0.06, 0.27)))
+			if make:
+				b.add_child(Parts.part("cyl", 0x3f7d4a, Vector3(0, 0.45, 0), Vector3(0.24, 0.85, 0.24)))
+				b.add_child(Parts.part("cyl", 0x2c5a35, Vector3(0, 0.88, 0), Vector3(0.27, 0.06, 0.27)))
 		"container":      # the big bins of the kerb: 0 beige with a green lid, 1 yellow (packaging), 2 blue (paper), 3 green
 			size = Vector3(1.5, 1.45, 1.05)
 			b.mass = 70.0
@@ -177,22 +189,23 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 			rad = 1.0
 			var tub: int = [0xd9cfa8, 0xf0c21c, 0x2f63b5, 0x3f7d4a][variant % 4]
 			var lid: int = [0x55b54a, 0xf0c21c, 0x2f63b5, 0x2c5a35][variant % 4]
-			b.add_child(Parts.part("box", tub, Vector3(0, 0.62, 0), Vector3(1.45, 0.95, 0.95)))
-			b.add_child(Parts.part("box", tub, Vector3(0, 0.2, 0), Vector3(1.25, 0.18, 0.8)))
-			var top := Parts.part("box", lid, Vector3(0, 1.22, -0.04), Vector3(1.5, 0.3, 1.02))
-			top.rotation.x = -0.12
-			b.add_child(top)
-			b.add_child(Parts.part("box", 0x2a2c30, Vector3(0, 0.75, 0.49), Vector3(0.14, 1.0, 0.06)))      # the bar the lorry lifts it by
-			for sx in [-0.55, 0.55]:
-				b.add_child(Parts.part("box", 0xf4f4f0, Vector3(sx, 0.5, 0.485), Vector3(0.12, 0.3, 0.02)))
-				b.add_child(Parts.part("box", 0xd23b2e, Vector3(sx, 0.5, 0.49), Vector3(0.12, 0.08, 0.02)))
-				b.add_child(Parts.part("cyl", 0x2a2c30, Vector3(sx, 0.07, 0.3), Vector3(0.07, 0.14, 0.07)))
-				b.add_child(Parts.part("cyl", 0x2a2c30, Vector3(sx, 0.07, -0.3), Vector3(0.07, 0.14, 0.07)))
-			if variant % 4 == 1:                      # (the yellow ones have their two round mouths)
-				for sx in [-0.38, 0.38]:
-					var mouth := Parts.part("cyl", 0xf08a1c, Vector3(sx, 1.2, 0.5), Vector3(0.16, 0.04, 0.16))
-					mouth.rotation.x = PI / 2.0
-					b.add_child(mouth)
+			if make:
+				b.add_child(Parts.part("box", tub, Vector3(0, 0.62, 0), Vector3(1.45, 0.95, 0.95)))
+				b.add_child(Parts.part("box", tub, Vector3(0, 0.2, 0), Vector3(1.25, 0.18, 0.8)))
+				var top := Parts.part("box", lid, Vector3(0, 1.22, -0.04), Vector3(1.5, 0.3, 1.02))
+				top.rotation.x = -0.12
+				b.add_child(top)
+				b.add_child(Parts.part("box", 0x2a2c30, Vector3(0, 0.75, 0.49), Vector3(0.14, 1.0, 0.06)))      # the bar the lorry lifts it by
+				for sx in [-0.55, 0.55]:
+					b.add_child(Parts.part("box", 0xf4f4f0, Vector3(sx, 0.5, 0.485), Vector3(0.12, 0.3, 0.02)))
+					b.add_child(Parts.part("box", 0xd23b2e, Vector3(sx, 0.5, 0.49), Vector3(0.12, 0.08, 0.02)))
+					b.add_child(Parts.part("cyl", 0x2a2c30, Vector3(sx, 0.07, 0.3), Vector3(0.07, 0.14, 0.07)))
+					b.add_child(Parts.part("cyl", 0x2a2c30, Vector3(sx, 0.07, -0.3), Vector3(0.07, 0.14, 0.07)))
+				if variant % 4 == 1:                      # (the yellow ones have their two round mouths)
+					for sx in [-0.38, 0.38]:
+						var mouth := Parts.part("cyl", 0xf08a1c, Vector3(sx, 1.2, 0.5), Vector3(0.16, 0.04, 0.16))
+						mouth.rotation.x = PI / 2.0
+						b.add_child(mouth)
 		"maceton":        # the big planters of the pedestrian Calle Real (the user, 1 Dec 2026, via Pretil: «los Macetónes deberían
 							# estar en la calle, que se puedan atropeyar como los contenedores»): a low dark bowl ~0.9 m across, a green
 							# shrub on it; variant 1: a shrub a shade darker and rounder; variant 2 (Pretil, 2 Dec 2026, for the Pastelería
@@ -243,14 +256,15 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 			b.mass = 12.0
 			heat = 2.0
 			rad = 0.35
-			if variant == 2:
-				b.add_child(Parts.part("cyl", 0x2f7d4a, Vector3(0, 0.4, 0), Vector3(0.06, 0.8, 0.06)))
-				for band_y in [0.52, 0.68]:
-					b.add_child(Parts.part("cyl", 0xf2f2ee, Vector3(0, band_y, 0), Vector3(0.064, 0.07, 0.064)))
-				b.add_child(Parts.part("ball", 0x2f7d4a, Vector3(0, 0.8, 0), Vector3(0.12, 0.06, 0.12)))
-			else:
-				b.add_child(Parts.part("cyl", [0xe6b422, 0x33363b][variant % 2], Vector3(0, 0.42, 0), Vector3(0.055, 0.84, 0.055)))
-				b.add_child(Parts.part("cyl", [0xc99a18, 0xb5202a][variant % 2], Vector3(0, 0.7, 0), Vector3(0.06, 0.08, 0.06)))
+			if make:
+				if variant == 2:
+					b.add_child(Parts.part("cyl", 0x2f7d4a, Vector3(0, 0.4, 0), Vector3(0.06, 0.8, 0.06)))
+					for band_y in [0.52, 0.68]:
+						b.add_child(Parts.part("cyl", 0xf2f2ee, Vector3(0, band_y, 0), Vector3(0.064, 0.07, 0.064)))
+					b.add_child(Parts.part("ball", 0x2f7d4a, Vector3(0, 0.8, 0), Vector3(0.12, 0.06, 0.12)))
+				else:
+					b.add_child(Parts.part("cyl", [0xe6b422, 0x33363b][variant % 2], Vector3(0, 0.42, 0), Vector3(0.055, 0.84, 0.055)))
+					b.add_child(Parts.part("cyl", [0xc99a18, 0xb5202a][variant % 2], Vector3(0, 0.7, 0), Vector3(0.06, 0.08, 0.06)))
 		"psign":          # the blue square of a car park; variant 1: with the plate of a bay for the disabled under it
 			size = Vector3(0.5, 2.7, 0.2)
 			b.mass = 15.0
@@ -272,18 +286,19 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 		"noparking":      # no parking: blue, ringed and crossed in red; variant 1: with the plate that says when
 			size = Vector3(0.5, 2.7, 0.2)
 			b.mass = 15.0
-			b.add_child(Parts.part("cyl", 0x9aa0a6, Vector3(0, 1.25, 0), Vector3(0.04, 2.5, 0.04)))
-			for layer in [[0xd23b2e, 0.3, 0.0], [0x1f55c4, 0.23, 0.012]]:
-				var disc := Parts.part("cyl", layer[0], Vector3(0, 2.3, 0.04 + layer[2]), Vector3(layer[1], 0.03, layer[1]))
-				disc.rotation.x = PI / 2.0
-				b.add_child(disc)
-			var bar := Parts.part("box", 0xd23b2e, Vector3(0, 2.3, 0.075), Vector3(0.52, 0.06, 0.02))
-			bar.rotation.z = -PI / 4.0
-			b.add_child(bar)
-			if variant == 1:
-				b.add_child(Parts.part("box", 0xf4f4f0, Vector3(0, 1.78, 0.05), Vector3(0.5, 0.34, 0.03)))
-				for k in range(3):
-					b.add_child(Parts.part("box", 0x33363b if k > 0 else 0xd23b2e, Vector3(0, 1.87 - k * 0.09, 0.07), Vector3(0.4, 0.035, 0.01)))
+			if make:
+				b.add_child(Parts.part("cyl", 0x9aa0a6, Vector3(0, 1.25, 0), Vector3(0.04, 2.5, 0.04)))
+				for layer in [[0xd23b2e, 0.3, 0.0], [0x1f55c4, 0.23, 0.012]]:
+					var disc := Parts.part("cyl", layer[0], Vector3(0, 2.3, 0.04 + layer[2]), Vector3(layer[1], 0.03, layer[1]))
+					disc.rotation.x = PI / 2.0
+					b.add_child(disc)
+				var bar := Parts.part("box", 0xd23b2e, Vector3(0, 2.3, 0.075), Vector3(0.52, 0.06, 0.02))
+				bar.rotation.z = -PI / 4.0
+				b.add_child(bar)
+				if variant == 1:
+					b.add_child(Parts.part("box", 0xf4f4f0, Vector3(0, 1.78, 0.05), Vector3(0.5, 0.34, 0.03)))
+					for k in range(3):
+						b.add_child(Parts.part("box", 0x33363b if k > 0 else 0xd23b2e, Vector3(0, 1.87 - k * 0.09, 0.07), Vector3(0.4, 0.035, 0.01)))
 		"heart":          # the big heart that plastic bottle tops are thrown into, for some good cause
 			size = Vector3(1.1, 1.3, 0.45)
 			b.mass = 30.0
@@ -301,11 +316,12 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 			b.mass = 25.0
 			heat = 3.0
 			rad = 0.9
-			for k in range(4):
-				for sz in [-0.2, 0.2]:
-					b.add_child(Parts.part("cyl", 0x8a8f94, Vector3(-0.75 + k * 0.5, 0.38, sz), Vector3(0.025, 0.76, 0.025)))
-				b.add_child(Parts.part("box", 0x8a8f94, Vector3(-0.75 + k * 0.5, 0.76, 0), Vector3(0.05, 0.05, 0.45)))
-			b.add_child(Parts.part("box", 0x8a8f94, Vector3(0, 0.03, 0), Vector3(1.9, 0.05, 0.06)))
+			if make:
+				for k in range(4):
+					for sz in [-0.2, 0.2]:
+						b.add_child(Parts.part("cyl", 0x8a8f94, Vector3(-0.75 + k * 0.5, 0.38, sz), Vector3(0.025, 0.76, 0.025)))
+					b.add_child(Parts.part("box", 0x8a8f94, Vector3(-0.75 + k * 0.5, 0.76, 0), Vector3(0.05, 0.05, 0.45)))
+				b.add_child(Parts.part("box", 0x8a8f94, Vector3(0, 0.03, 0), Vector3(1.9, 0.05, 0.06)))
 		"valla":          # a yellow works fence; variant 1: with the plate of the firm on it (blank); variant 2: green (below)
 			heat = 3.0
 			rad = 0.25
@@ -414,22 +430,24 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 			size = Vector3(0.85, 0.76, 0.85)
 			b.mass = 12.0
 			heat = 4.0
-			b.add_child(Parts.part("cyl", 0xd9dde2, Vector3(0, 0.74, 0), Vector3(0.45, 0.04, 0.45)))
-			b.add_child(Parts.part("cyl", 0x8a8f94, Vector3(0, 0.37, 0), Vector3(0.04, 0.72, 0.04)))
-			b.add_child(Parts.part("cyl", 0x8a8f94, Vector3(0, 0.02, 0), Vector3(0.26, 0.03, 0.26)))
-			if variant % 2 == 0:      # somebody's caña and a bottle
-				b.add_child(Parts.part("cyl", 0x5a7a1e, Vector3(0.14, 0.87, 0.06), Vector3(0.035, 0.22, 0.035)))
-			b.add_child(Parts.part("cyl", 0xe8b93a, Vector3(-0.12, 0.83, -0.1), Vector3(0.04, 0.13, 0.04)))
+			if make:
+				b.add_child(Parts.part("cyl", 0xd9dde2, Vector3(0, 0.74, 0), Vector3(0.45, 0.04, 0.45)))
+				b.add_child(Parts.part("cyl", 0x8a8f94, Vector3(0, 0.37, 0), Vector3(0.04, 0.72, 0.04)))
+				b.add_child(Parts.part("cyl", 0x8a8f94, Vector3(0, 0.02, 0), Vector3(0.26, 0.03, 0.26)))
+				if variant % 2 == 0:      # somebody's caña and a bottle
+					b.add_child(Parts.part("cyl", 0x5a7a1e, Vector3(0.14, 0.87, 0.06), Vector3(0.035, 0.22, 0.035)))
+				b.add_child(Parts.part("cyl", 0xe8b93a, Vector3(-0.12, 0.83, -0.1), Vector3(0.04, 0.13, 0.04)))
 		"chair":
 			size = Vector3(0.45, 0.82, 0.45)
 			b.mass = 4.0
 			heat = 2.0
 			rad = 0.45
-			b.add_child(Parts.part("box", 0xc4c8cc, Vector3(0, 0.45, 0), Vector3(0.42, 0.04, 0.42)))
-			b.add_child(Parts.part("box", 0xc4c8cc, Vector3(0, 0.66, -0.2), Vector3(0.42, 0.34, 0.04)))
-			for lx in [-0.18, 0.18]:
-				for lz in [-0.18, 0.18]:
-					b.add_child(Parts.part("box", 0x8a8f94, Vector3(lx, 0.22, lz), Vector3(0.03, 0.45, 0.03)))
+			if make:
+				b.add_child(Parts.part("box", 0xc4c8cc, Vector3(0, 0.45, 0), Vector3(0.42, 0.04, 0.42)))
+				b.add_child(Parts.part("box", 0xc4c8cc, Vector3(0, 0.66, -0.2), Vector3(0.42, 0.34, 0.04)))
+				for lx in [-0.18, 0.18]:
+					for lz in [-0.18, 0.18]:
+						b.add_child(Parts.part("box", 0x8a8f94, Vector3(lx, 0.22, lz), Vector3(0.03, 0.45, 0.03)))
 		"parasol":
 			size = Vector3(0.25, 2.3, 0.25)
 			b.mass = 8.0
@@ -471,6 +489,8 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 				for px in [-3.8, 3.8]:
 					for pz in [-1.5, 1.5]:
 						b.add_child(Parts.part("cyl", 0x8a8f94, Vector3(px, 1.2, pz), Vector3(0.05, 2.4, 0.05)))
+	if _placing:
+		_furniture.register(b, p, kind, variant)
 	if shapes.is_empty():
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
@@ -514,6 +534,8 @@ func forget(b) -> void:
 			_down.erase(d)
 
 func _knock(b: RigidBody3D, v: Vector3) -> void:
+	if _furniture != null:
+		_furniture.loose(b, true)
 	_grid[_key(b.get_meta("p"))].erase(b)
 	if not b.has_meta("home"):
 		b.set_meta("home", b.transform)
@@ -548,11 +570,38 @@ func _tidy(b, knocks: int) -> void:      # (b untyped: it may be freed before th
 func _process(dt: float) -> void:
 	if game == null:
 		return
+	if _furniture != null and game._booted:
+		follow_sectors()
 	_mend_t -= dt
 	if _mend_t > 0.0:
 		return
 	_mend_t = MEND_EVERY
 	mend(false)
+
+func follow_sectors() -> void:
+	if _furniture == null or _placing:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		camera = game.cam
+	if camera == null or not camera.is_inside_tree():
+		return
+	var at := camera.global_position
+	var eyes := PackedVector2Array([Vector2(at.x, at.z)])
+	for other in game.other_cams:
+		if is_instance_valid(other) and other != camera and other.is_inside_tree():
+			var q: Vector3 = other.global_position
+			eyes.append(Vector2(q.x, q.z))
+	var districts = world.lotes.districts if world.lotes != null else null
+	if districts == null:
+		_furniture.update(eyes)
+	else:
+		var lead: Vector3 = districts.prediction
+		var shot: Vector3 = districts.destination
+		_furniture.update(eyes, Vector2(lead.x, lead.z), Vector2(shot.x, shot.z))
+
+func sector_snapshot() -> Dictionary:
+	return _furniture.snapshot() if _furniture != null else {}
 
 ## puts back what was knocked down on an earlier day and nobody is looking at (all of it: `anyway`, for the tests)
 func mend(anyway: bool) -> int:
@@ -573,6 +622,8 @@ func mend(anyway: bool) -> int:
 		b.collision_layer = 16
 		b.collision_mask = 0
 		b.transform = b.get_meta("home")
+		if _furniture != null:
+			_furniture.loose(b, false)
 		b.visible = true
 		if b.is_inside_tree():
 			b.reset_physics_interpolation()
@@ -1153,13 +1204,8 @@ func _place_ramps() -> void:
 	for req in world.extra_ramps:               # the builders' skips seen in the street photos (after the trailers: the first ramp stays a trailer)
 		_skip(req[0], float(req[1]))
 
-## A builder's skip at the kerb, heaped with rubble, and the scaffold boards somebody propped against it to wheel the
-## barrow up (the user's idea, 14 November 2026: a ramp that looks as if it had every right to be there). Drive up the
-## boards, over the rubble and off the far end.
-func _skip(p: Vector2, heading: float) -> void:
-	var w := 2.3
-	var l := 8.2
-	var hh := 1.45
+# Common solid and registration for permanent and temporary jumps.
+func _wedge(w: float, l: float, hh: float) -> StaticBody3D:
 	var pts := PackedVector3Array([Vector3(-w / 2, 0, -l / 2), Vector3(w / 2, 0, -l / 2), Vector3(-w / 2, 0, l / 2), Vector3(w / 2, 0, l / 2), Vector3(-w / 2, hh, l / 2), Vector3(w / 2, hh, l / 2)])
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
@@ -1169,6 +1215,24 @@ func _skip(p: Vector2, heading: float) -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
+	return body
+
+func _place_wedge(body: StaticBody3D, p: Vector2, heading: float, w: float, l: float, hh: float) -> void:
+	var up := MapData.normal(p)                  # standing on the slope of the street
+	var fwd := Vector3(sin(heading), 0.0, cos(heading))
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	body.transform = Transform3D(Basis(up.cross(fwd), up, fwd), MapData.at(p))
+	add_child(body)
+	ramps.append({"p": p, "h": heading, "body": body, "width": w, "length": l, "height": hh})
+
+## A builder's skip at the kerb, heaped with rubble, and the scaffold boards somebody propped against it to wheel the
+## barrow up (the user's idea, 14 November 2026: a ramp that looks as if it had every right to be there). Drive up the
+## boards, over the rubble and off the far end.
+func _skip(p: Vector2, heading: float) -> void:
+	var w := 2.3
+	var l := 8.2
+	var hh := 1.45
+	var body := _wedge(w, l, hh)
 	var run := sqrt(l * l + hh * hh)
 	var tilt := Node3D.new()       # what lies on the slope: +z runs up it, from the road (-run/2) to the top (+run/2)
 	tilt.position = Vector3(0, hh / 2.0, 0)
@@ -1233,27 +1297,15 @@ func _skip(p: Vector2, heading: float) -> void:
 		body.add_child(brace)
 	body.add_child(Parts.part("cone", 0xd9c08a, Vector3(hw + 0.9, 0.35, sz - 0.6), Vector3(1.1, 0.7, 1.3)))
 	body.add_child(Parts.part("cone", 0xd9c08a, Vector3(hw + 0.5, 0.2, sz - 1.6), Vector3(0.7, 0.4, 0.8)))
-	var up := MapData.normal(p)                  # standing on the slope of the street
-	var fwd := Vector3(sin(heading), 0.0, cos(heading))
-	fwd = (fwd - up * fwd.dot(up)).normalized()
-	body.transform = Transform3D(Basis(up.cross(fwd), up, fwd), MapData.at(p))
-	add_child(body)
-	ramps.append({"p": p, "h": heading, "skip": true})
+	_place_wedge(body, p, heading, w, l, hh)
+	ramps.back()["skip"] = true
 
 ## A tipping trailer left "conveniently" parked at the kerb: the bed is tipped up, the tailgate is down on the road
 ## and the front board went missing years ago. Drive up the back of it and off the top.
 func _trailer(p: Vector2, heading: float, hh := 1.5) -> StaticBody3D:      # (hh: how high its bed is tipped at the front)
 	var w := 3.0
 	var l := 7.5
-	var pts := PackedVector3Array([Vector3(-w / 2, 0, -l / 2), Vector3(w / 2, 0, -l / 2), Vector3(-w / 2, 0, l / 2), Vector3(w / 2, 0, l / 2), Vector3(-w / 2, hh, l / 2), Vector3(w / 2, hh, l / 2)])
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var shape := ConvexPolygonShape3D.new()
-	shape.points = pts
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	body.add_child(cs)
+	var body := _wedge(w, l, hh)
 	var steel := 0xbfc4c9          # galvanised
 	var dark := 0x7d848b
 	var run := sqrt(l * l + hh * hh)
@@ -1290,12 +1342,7 @@ func _trailer(p: Vector2, heading: float, hh := 1.5) -> StaticBody3D:      # (hh
 	var jockey := Parts.part("cyl", 0x2b2b30, Vector3(0.2, 0.11, l / 2.0 + 1.3), Vector3(0.11, 0.07, 0.11))
 	jockey.rotation.z = PI / 2.0
 	body.add_child(jockey)
-	var up := MapData.normal(p)                  # standing on the slope of the street
-	var fwd := Vector3(sin(heading), 0.0, cos(heading))
-	fwd = (fwd - up * fwd.dot(up)).normalized()
-	body.transform = Transform3D(Basis(up.cross(fwd), up, fwd), MapData.at(p))
-	add_child(body)
-	ramps.append({"p": p, "h": heading})
+	_place_wedge(body, p, heading, w, l, hh)
 	return body
 
 # ================= repair points (talleres and gasolineras) =================

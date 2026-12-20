@@ -165,6 +165,10 @@ func _material(key) -> Material:
 	return m
 
 func build(world, _hd: Dictionary) -> void:
+	build_exterior(world)
+	finish_exterior()
+
+func build_exterior(world) -> void:
 	W = world
 	var e: Vector2 = RING[FRONT]
 	var w: Vector2 = RING[FRONT + 1]
@@ -201,6 +205,13 @@ func build(world, _hd: Dictionary) -> void:
 	_roof_over(_up, rby, "tiles_optica")
 	home()
 	_commit()
+
+func finish_exterior() -> void:
+	var world = W
+	var e: Vector2 = RING[FRONT]
+	var w: Vector2 = RING[FRONT + 1]
+	var mid := w.lerp(e, 0.5)
+	var ring: Array = RING.duplicate()
 	_states()
 	_ring_solids(ring, 12.0)
 	var dx := BAY.position.x + DOOR_W / 2.0

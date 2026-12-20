@@ -162,6 +162,15 @@ func _line() -> void:
 
 # ---------------- the wall ----------------
 ## how far along the wall each of its corners is
+func _join(s: float,lens: PackedFloat32Array,n: Vector2) -> Vector2:
+	if s<0.005 or s>lens[-1]-0.005:
+		return n
+	var a: Vector2 = _at(s-0.002,lens)[1]
+	var b: Vector2 = _at(s+0.002,lens)[1]
+	var bisector := (a+b).orthogonal().normalized()
+	var dot := bisector.dot(n)
+	return bisector/dot if absf(dot)>0.5 else n
+
 func _lengths() -> PackedFloat32Array:
 	var out := PackedFloat32Array([0.0])
 	for i in range(wall.size() - 1):
@@ -194,11 +203,11 @@ func _wall() -> void:
 		s += 0.05
 	# the holes: the gate, and the barred windows either side of it and along the south side
 	var holes: Array = [[gs - GATE_W / 2.0, gs + GATE_W / 2.0, 0.0, GATE_H, "gate"]]
-	for w in [[gs - 3.6, 1.2], [gs + 2.5, 0.7], [gs + 6.2, 1.1], [gs + 9.0, 1.1], [gs + 12.4, 1.1]]:
+	for w in [[gs - 3.6, 1.2], [gs + 2.5, 0.7], [gs + 5.3, 0.94], [gs + 8.18, 0.94], [gs + 11.46, 0.94]]:
 		var ws: float = w[0]
 		var ww: float = w[1]
 		if ws - ww / 2.0 > 0.8 and ws + ww / 2.0 < total - 0.8:
-			holes.append([ws - ww / 2.0, ws + ww / 2.0, 1.0, 1.0 + minf(ww, 1.1), "window"])
+			holes.append([ws - ww / 2.0, ws + ww / 2.0, 0.78, 0.78 + minf(ww+0.14, 1.14), "window"])
 			windows += 1
 	var marks: Array = [0.0, total]
 	for i in range(1, lens.size() - 1):
@@ -219,6 +228,9 @@ func _wall() -> void:
 		var n := Vector2(u.y, -u.x)
 		if n.dot(a2) < 0.0:                             # (out, away from the yard's middle)
 			n = -n
+		# Both runs share their outer corner, even on the tight bend by the lamp.
+		var end0 := _join(s0,lens,n)
+		var end1 := _join(s1,lens,n)
 		var ga := ground(a2.x, a2.y)
 		var gb := ground(b2.x, b2.y)
 		var lo := 0.0
@@ -230,14 +242,15 @@ func _wall() -> void:
 		var top_a := ga + WALL_H
 		var top_b := gb + WALL_H
 		for side in [1.0, -1.0]:                        # its two faces
-			var o: Vector2 = n * (THICK / 2.0) * side
+			var o: Vector2 = end0 * (THICK / 2.0) * side
+			var ob: Vector2 = end1 * (THICK / 2.0) * side
 			var nn := Vector3(n.x * side, 0, n.y * side)
 			if hi <= 0.0:
-				quad(Vector3(a2.x + o.x, ga - 0.4, a2.y + o.y), Vector3(b2.x + o.x, gb - 0.4, b2.y + o.y), Vector3(b2.x + o.x, top_b, b2.y + o.y), Vector3(a2.x + o.x, top_a, a2.y + o.y), WHITE, nn)
+				quad(Vector3(a2.x + o.x, ga - 0.4, a2.y + o.y), Vector3(b2.x + ob.x, gb - 0.4, b2.y + ob.y), Vector3(b2.x + ob.x, top_b, b2.y + ob.y), Vector3(a2.x + o.x, top_a, a2.y + o.y), WHITE, nn)
 			else:
-				quad(Vector3(a2.x + o.x, ga + hi, a2.y + o.y), Vector3(b2.x + o.x, gb + hi, b2.y + o.y), Vector3(b2.x + o.x, top_b, b2.y + o.y), Vector3(a2.x + o.x, top_a, a2.y + o.y), WHITE, nn)
+				quad(Vector3(a2.x + o.x, ga + hi, a2.y + o.y), Vector3(b2.x + ob.x, gb + hi, b2.y + ob.y), Vector3(b2.x + ob.x, top_b, b2.y + ob.y), Vector3(a2.x + o.x, top_a, a2.y + o.y), WHITE, nn)
 				if lo > 0.0:
-					quad(Vector3(a2.x + o.x, ga - 0.4, a2.y + o.y), Vector3(b2.x + o.x, gb - 0.4, b2.y + o.y), Vector3(b2.x + o.x, gb + lo, b2.y + o.y), Vector3(a2.x + o.x, ga + lo, a2.y + o.y), WHITE, nn)
+					quad(Vector3(a2.x + o.x, ga - 0.4, a2.y + o.y), Vector3(b2.x + ob.x, gb - 0.4, b2.y + ob.y), Vector3(b2.x + ob.x, gb + lo, b2.y + ob.y), Vector3(a2.x + o.x, ga + lo, a2.y + o.y), WHITE, nn)
 		if hi > 0.0:                                    # the hole's sill and its head, through the wall
 			for y in ([lo, hi] if lo > 0.0 else [hi]):
 				var yy: float = y
@@ -256,8 +269,15 @@ func _wall() -> void:
 		var ridge_a := Vector3(a2.x, top_a + 0.17, a2.y)
 		var ridge_b := Vector3(b2.x, top_b + 0.17, b2.y)
 		for side in [1.0, -1.0]:
-			var o2: Vector2 = n * 0.32 * side
-			roof([ridge_a, ridge_b, Vector3(b2.x + o2.x, top_b, b2.y + o2.y), Vector3(a2.x + o2.x, top_a, a2.y + o2.y)])
+			var o2: Vector2 = end0 * 0.32 * side
+			var ob2: Vector2 = end1 * 0.32 * side
+			roof([ridge_a, ridge_b, Vector3(b2.x + ob2.x, top_b, b2.y + ob2.y), Vector3(a2.x + o2.x, top_a, a2.y + o2.y)])
+			var nt := maxi(1,roundi((s1-s0)/0.186))
+			for k in nt:
+				var f := (k+0.5)/nt
+				var tile := ridge_a.lerp(ridge_b,f)
+				var across := o2.lerp(ob2,f)
+				bar(tile,tile+Vector3(across.x,-0.17,across.y),0.104,0.077,0xb87e59 if k%3 else 0xc49974)
 		if hi <= 0.0 or lo > 0.0:
 			var mid := (a2 + b2) / 2.0
 			solid(Vector3(mid.x, (ga + gb) / 2.0 + WALL_H / 2.0, mid.y), Vector3(s1 - s0 + 0.05, WALL_H + 0.6, THICK), -atan2(u.y, u.x))

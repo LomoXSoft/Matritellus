@@ -1,6 +1,16 @@
 extends RefCounted
 const Home = preload("res://scripts/ajuar.gd")
 ## Stable IDs, name, model, price, width and depth in half metres, finish and trim.
+const MARKET := {
+	"m_cactus":["Cactus","Cactus","cactus",2,1,1,0x56984a,0xd66a33],
+	"m_muneca":["Muñeca de trapo","Rag doll","doll",6,1,1,0xbc4d59,0xffd5a5],
+	"m_geranio":["Geranio","Geranium","pot",2,1,1,0xe73947,0xb45630],
+	"m_albahaca":["Albahaca","Basil","pot",2,1,1,0x6daa38,0x357383],
+	"m_claveles":["Jarrón de claveles","Carnation vase","pot",6,1,1,0xf1789b,0x426aa0],
+	"m_alfombra":["Alfombra del mercao","Market rug","rug",20,4,3,0x96403a,0xffd999],
+	"m_oso":["Oso de peluche","Teddy bear","bear",8,1,1,0xbb743f,0xf6d8a1],
+	"m_pelota":["Pelota de colores","Striped ball","ball",3,1,1,0xe85044,0xffcb50],
+}
 const HEIRLOOMS := {
 	"copa_petanca":["Copa municipal de petanca","Town pétanque cup","trophy",0,1,1,0xeeb53c,0x603827],
 	"aparador_eufrasia":["Aparador de la Eufrasia","Eufrasia’s sideboard","chest",0,3,1,0x86412a,0x472818],
@@ -64,19 +74,23 @@ const POOLS := {
 const REPEAT := ["chair","lamp","round","pouf","coatstand","globes"]
 
 static func model(id: String) -> Array:
+	if MARKET.has(id):
+		return MARKET[id]
 	if id=="sofa_tulio":
 		return WINDOW_SOFA
 	return HEIRLOOMS[id] if HEIRLOOMS.has(id) else ITEMS[id]
 
 static func title(id: String) -> String:
+	if MARKET.has(id):
+		return Loc.t("inv_n_"+id)
 	var row: Array = Home.INFO[id] if Home.INFO.has(id) else model(id)
 	return row[0 if Loc.lang=="es" else 1]
 
 static func known(id: String) -> bool:
-	return ITEMS.has(id) or Home.INFO.has(id) or HEIRLOOMS.has(id)
+	return MARKET.has(id) or ITEMS.has(id) or Home.INFO.has(id) or HEIRLOOMS.has(id)
 
 static func price(id: String) -> int:
-	return ITEMS[id][3]
+	return model(id)[3]
 
 static func cells(id: String,r := 0) -> Vector2i:
 	if Home.INFO.has(id):

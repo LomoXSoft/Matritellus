@@ -42,7 +42,7 @@ var closed_key: String:
 		return "verano_sd" if W.get_parent().weekday>=5 else "verano_lv"
 var enter_key: String:
 	get:
-		return "verano_prompt" if TicketOffice.remaining(W.get_parent())==0 else "p_entrar"
+		return "verano_prompt" if taquilla.remaining(W.get_parent())==0 else "p_entrar"
 var al_aire := true
 var shown := false
 var site: Dictionary

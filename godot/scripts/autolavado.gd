@@ -597,3 +597,8 @@ func surtidores() -> Array:
 		var sq := Vector2((0.12 + sbw / 2.0 + 0.3 - 0.6) / 2.0, 2.7)
 		out.append({"p": TE + su * sq.x + Vector2(-su.y, su.x) * sq.y, "key": "lavado_sp95"})
 	return out
+
+## Keep the pump providers in scene order across arrivals and changes of town.
+func _enter_tree() -> void:
+	if not is_in_group(&"matritellus_fuel_stations"):
+		add_to_group(&"matritellus_fuel_stations")

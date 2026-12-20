@@ -14,6 +14,9 @@ const API := "https://api.github.com/repos/LomoXSoft/Matritellus/releases/latest
 const HOME := "https://github.com/LomoXSoft/Matritellus/"            # the only place a link may lead to
 const TIMEOUT := 8.0
 const BOOT_WAIT := 3.0
+const PLAY_STORE := "https://play.google.com/store/apps/details?id=com.lomoxgames.matritellus"
+const PLAY_RETRY := 8.0
+const PLAY_REFRESH_MS := 60000
 const SUMS_NAME := "SHA256SUMS.txt"
 const DL_DIR := "user://actualiza"
 const HASH_CHUNK := 16 * 1024 * 1024                                 # 16 MB per frame when hashing on disk
@@ -27,7 +30,7 @@ var asset_name := ""            # filename of the platform installer asset
 var asset_size := 0             # declared byte size of that asset
 var sums_link := ""             # URL of SHA256SUMS.txt in the same release
 var expected_sha := ""          # 64-char hex digest expected for asset_name
-var state := "idle"             # idle | asking | newer | same | failed
+var state := "idle"             # idle | asking | newer | same | failed | in_progress
 var dl_state := "idle"          # idle | sums | downloading | verifying | ready | installing | error
 var dl_error := ""
 var dl_path := ""               # absolute path of the downloaded installer/tarball
@@ -45,6 +48,10 @@ var _dl_http: HTTPRequest
 var _cancel_token := 0
 var play := false               # the answer came from Google Play's own updates (the Play package: MatriUpdate, tools/play_update)
 var _gp = null                  # ...its Android plugin
+var _gp_can_start := false
+var _gp_attempt := 0
+var _gp_sent_ms := 0
+var _gp_timer: Timer
 var _gp_immediate := false      # Play lets it be done at once (its own full screen) rather than downloaded while you play
 
 func setup(game) -> void:
@@ -90,19 +97,13 @@ func check() -> void:
 		# Offline lab packages live beside Play and never offer a production installer.
 		state = "same"
 		return
-	if OS.has_feature("play") and platform_override == "":
-		# Google Play's package never asks GitHub (GitHub is often ahead of Play while Google reviews): Play itself is asked
-		# whether it has a newer version for this player (the user, 12 Dec 2026, through PublicarGooglePlay: «De acuerdo,
-		# que lo añada»). A game Play did not install (a cable install) gets "not available" or a failure: not a word then.
+	if is_play_build():
 		if Engine.has_singleton("MatriUpdate") and not dry:
-			_gp = Engine.get_singleton("MatriUpdate")
-			_gp.connect("update_info", _play_info)
-			_gp.connect("update_failed", _play_failed)
-			_gp.connect("update_state", _play_state)
-			state = "asking"
-			_gp.check()
+			_bind_play(Engine.get_singleton("MatriUpdate"))
+			_ask_play()
 		else:
-			state = "same"
+			state = "failed"
+			push_warning("MatriUpdate: plugin unavailable")
 		return
 	state = "asking"
 	_http = HTTPRequest.new()
@@ -156,22 +157,93 @@ func read(d: Dictionary) -> void:
 func available() -> bool:
 	return state == "newer"
 
+func is_play_build() -> bool:
+	return OS.has_feature("play") and not OS.has_feature("astra_lab") and platform_override == ""
+
+func _bind_play(plugin: Object) -> void:
+	_gp = plugin
+	_gp.connect("update_info", _play_info, CONNECT_DEFERRED)
+	_gp.connect("update_failed", _play_failed, CONNECT_DEFERRED)
+	_gp.connect("update_state", _play_state, CONNECT_DEFERRED)
+	_gp.connect("update_result", _play_result, CONNECT_DEFERRED)
+	_gp_timer = Timer.new()
+	_gp_timer.one_shot = true
+	_gp_timer.ignore_time_scale = true
+	_gp_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_gp_timer)
+	_gp_timer.timeout.connect(_play_timeout)
+
+func _ask_play() -> void:
+	if _gp == null or state == "asking" or available() or dl_state != "idle":
+		return
+	_gp_attempt += 1
+	_gp_sent_ms = Time.get_ticks_msec()
+	state = "asking"
+	_gp_timer.start(TIMEOUT)
+	_gp.check()
+
+func _play_timeout() -> void:
+	if state == "asking":
+		_play_failed("timeout")
+	elif state == "failed" and _gp_attempt < 2:
+		_ask_play()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and _gp != null and state in ["same", "failed"] \
+			and Time.get_ticks_msec() - _gp_sent_ms >= PLAY_REFRESH_MS:
+		_gp_attempt = 0
+		_ask_play()
+
+func open_store() -> void:
+	opened = PLAY_STORE
+	if not dry and OS.shell_open(PLAY_STORE) != OK:
+		push_warning("MatriUpdate: could not open Google Play")
+
 ## Play's answer: UpdateAvailability (2 = there is one), the version code it has (X*10000+Y*100+Z, make_apk.py), and
 ## whether it may be done at once or downloaded while you play
 func _play_info(availability: int, code: int, immediate: bool, flexible: bool) -> void:
-	if availability == 2 and code > _code_of(mine) and (immediate or flexible):
+	# A late successful reply can still recover a timeout. Never let a stale
+	# second response dismiss an offer the player is already looking at.
+	if available():
+		return
+	if _gp_timer != null:
+		_gp_timer.stop()
+	if not dry:
+		print("MatriUpdate: availability=%d code=%d immediate=%s flexible=%s" % [availability, code, immediate, flexible])
+	if availability == 2 and code > _code_of(mine):
 		play = true
 		_gp_immediate = immediate
+		_gp_can_start = immediate or flexible
 		latest = "%d.%d.%d" % [code / 10000, (code / 100) % 100, code % 100]
 		link = "play"
 		state = "newer"
 		if G != null:
 			G.update_found()
+	elif availability == 0:
+		_play_failed("unknown availability")
+	elif availability == 3:
+		# The Android plugin resumes the update already in progress.
+		state = "in_progress"
 	else:
 		state = "same"
 
-func _play_failed(_why: String) -> void:
-	state = "same"
+func _play_failed(why: String) -> void:
+	if state != "asking":
+		return
+	state = "failed"
+	if not dry:
+		push_warning("MatriUpdate: check %d failed (%s)" % [_gp_attempt, why.left(180)])
+	if _gp_timer != null:
+		_gp_timer.stop()
+		if _gp_attempt < 2:
+			_gp_timer.start(PLAY_RETRY)
+
+func _play_result(result: int) -> void:
+	# RESULT_CANCELED (0) is a deliberate choice. Do not reopen Play.
+	if result == 1 and play:
+		open_store()
+	elif state == "in_progress" and result != -1:
+		state = "failed"
 
 ## a download while you play (flexible): 11 = downloaded, then "Instalar y reiniciar" asks Play to put it in
 func _play_state(status: int) -> void:
@@ -191,8 +263,11 @@ static func _code_of(v: String) -> int:
 ## "Actualizar" on Android or browser fallback: open the release/asset in the system browser
 func go() -> void:
 	if play:                                  # (Google Play's own update screen, or its download while you play)
-		if _gp != null and not dry:
-			_gp.start(_gp_immediate)
+		if _gp_can_start and _gp != null and not dry:
+			_gp_can_start = false  # each AppUpdateInfo is single-use
+			if _gp.start(_gp_immediate):
+				return
+		open_store()
 		return
 	opened = link
 	if link != "" and not dry:

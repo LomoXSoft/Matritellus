@@ -139,6 +139,8 @@ func _save() -> void:
 		save_failed = not G._save(G.save_si)
 
 func _story(index: int) -> void:
+	G.comunidad.meet("facundo")
+	G.comunidad.meet("raimundo")
 	chapter = index
 	_brothers_view()
 	if index==5:
@@ -167,6 +169,7 @@ func _more() -> void:
 		_start(true)
 
 func _start(story: bool) -> void:
+	G.comunidad.meet_table(KEYS[kind])
 	mission_round = story
 	G.inside_of.seat_asun(kind>=3)
 	pending = -1
@@ -284,6 +287,8 @@ func _pocha_action(cmd: String) -> void:
 		model.play(int(cmd.substr(4)))
 	elif cmd=="take":
 		model.collect()
+		if model.stage=="tally" and G.sintrom!=null:
+			G.sintrom.support("pocha")
 	elif cmd=="continue":
 		model.advance()
 	_refresh()
@@ -311,6 +316,7 @@ func action(cmd: String) -> void:
 				close(true)
 		"select":
 			if cmd=="asun":
+				G.comunidad.meet("asuncion")
 				remark = 0
 				cup_question = G.petanca.available() and G.petanca.stage()==2
 				_brothers_view()

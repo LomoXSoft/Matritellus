@@ -7,6 +7,7 @@ const SUN := 0xf6c653
 const WHITE := 0xfff0cc
 const IRON := 0x29262a
 const OAK := 0x925332
+const NEIGHBOURS := {"r":"reme", "m":"modesto", "n":"nico"}
 const LOOKS := {
 	"r":{"shirt":0x287a72,"hair":0xaaa19b,"hair_style":1,"glasses":1,"earrings":5,"top":7,"nose":1,"scale":0.95,"skin":0xf0b584,"lashes":1},
 	"m":{"shirt":0xf8e4ba,"hair":0x878681,"hair_style":10,"hat":"beret","face":4,"brows":1,"top":6,"skin":0xe7a674,"shoes":0x412f22,"build":1.1},
@@ -60,13 +61,16 @@ static func guest(parent,id: String,at: Vector3,face: float,look: Dictionary) ->
 	actor.position = at
 	actor.h = face
 	actor.sync()
+	dress(actor,id)
+	return actor
+
+static func dress(actor, id: String) -> void:
 	if id=="m":
 		# A very long, rounded nose. Keep both eyes clear from the front.
 		actor._acc("ball",0xd98b5f,Vector3(0,1.35,0.594),Vector3(0.103,0.098,0.195)).rotation.x = 0.18
 		actor._acc("ball",0xe39769,Vector3(0,1.315,0.73),Vector3(0.116,0.093,0.108))
 	if id=="n":
 		actor._acc("box",0x182535,Vector3(-0.385,0.73,0.052),Vector3(0.14,0.092,0.13))
-	return actor
 
 func build(place) -> void:
 	ring = place

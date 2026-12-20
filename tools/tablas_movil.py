@@ -1,6 +1,7 @@
 """Materializa las tablas de una copia de exportación, sin modificar los originales."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -38,10 +39,33 @@ static var {key}: Dictionary:
 '''
 
 
-def pack(game, godot):
+def _desktop_copy(game):
+    """Only direct children of the private, disposable PC build directory."""
+    if (game.name != 'godot' or game.parent.parent != ROOT / 'dist/_build'
+            or not re.fullmatch(r'pc_[a-z0-9_]{8}', game.parent.name)):
+        raise ValueError('Ubicación temporal de escritorio no válida')
+    for folder in (game / 'scripts', game / 'envio'):
+        if not folder.is_dir() or folder.resolve() != folder:
+            raise ValueError('Carpeta temporal enlazada o ausente')
+    for name in TABLES:
+        path = game / 'scripts' / (name + '.gd')
+        if not path.is_file() or path.resolve() != path or path.stat().st_nlink != 1:
+            raise ValueError('Falta una copia independiente de ' + name)
+    outputs = [game.parent / f for f in ('tablas.json', 'tablas_compile.log', 'tablas_verify.log')]
+    outputs.extend(game / 'envio' / (name + '.tab') for name in TABLES)
+    outputs.append(game / 'envio/tablas_pc.json')
+    if any(p.exists() or p.is_symlink() for p in outputs):
+        raise ValueError('El directorio temporal ya contiene tablas o registros')
+
+
+def pack(game, godot, *, desktop=False):
     game = Path(game).resolve()
     exports = (ROOT / 'dist/_android/godot', ROOT / 'dist/_android_play/godot')
-    if (game not in exports and not game.is_relative_to(ROOT / 'logs')) or not (game / 'envio').is_dir():
+    env = None
+    if desktop:
+        _desktop_copy(game)
+        env = dict(os.environ, APPDATA=str(game.parent), LOCALAPPDATA=str(game.parent))
+    elif (game not in exports and not game.is_relative_to(ROOT / 'logs')) or not (game / 'envio').is_dir():
         raise ValueError('Solo se puede preparar una copia de exportación con su envío.')
     files = {name: game / 'scripts' / (name + '.gd') for name in TABLES}
     original = {k: v.read_text(encoding='utf8') for k, v in files.items()}
@@ -58,7 +82,7 @@ def pack(game, godot):
             log = lab / ('tablas_' + step + '.log')
             args = [str(godot), '--headless', '--path', str(temp), '--script', 'res://run.gd', '--', '--' + step]
             with log.open('w', encoding='utf8') as out:
-                subprocess.run(args, stdout=out, stderr=subprocess.STDOUT, timeout=90, check=True)
+                subprocess.run(args, stdout=out, stderr=subprocess.STDOUT, timeout=90, check=True, env=env)
             data = log.read_text(encoding='utf8', errors='replace')
             if 'ERROR:' in data or 'tables: all' not in data:
                 raise RuntimeError(f'Revisar {log}')
