@@ -20,7 +20,15 @@ var angle := 0.0
 var power := 0.0
 var clock := 0.0
 var precision := 0.0
-var hold := ""
+var target := Vector2.ZERO
+const NO_DRAG := -2
+const MOUSE_DRAG := -1
+var drag := NO_DRAG
+var motion := 0.0
+var focus := Vector2.ZERO
+const PERFECT := 0.15
+const WATCH_LIMIT := PI * 0.22
+const WATCH_SPEED := 1.65
 var elapsed := 0.0
 var shooter
 var visitors := []
@@ -75,11 +83,13 @@ func _show(next: String) -> void:
 	state = next
 	clock = 0.0
 	cursor = 0
-	hold = ""
+	drag = NO_DRAG
 	hits.clear()
 	queue_redraw()
 
 func _clear_players() -> void:
+	for person in [G.player,q.n]:
+		person.neck.rotation.y = 0.0
 	if is_instance_valid(shooter):
 		shooter.hand_at = null
 	if is_instance_valid(held_ball):
@@ -127,6 +137,8 @@ func start(which: String) -> void:
 	_clear_players()
 	stage_won = false
 	mode = which
+	focus = Vector2.ZERO
+	motion = 0.0
 	game = Match.new(13 if mode=="full" else 5,mode=="pairs")
 	if mode in ["pairs","semi"]:
 		_extra({"shirt":0x394780,"hair":0xccccbd,"skin":0xe9b58c,"hat":"beret","glasses":2,"face":1,"top":6,"scale":0.94})
@@ -170,13 +182,15 @@ func _turn() -> void:
 			game.deal()
 			game.team = 0
 	shooter = _seat(game.actor())
+	_stand(shooter,0,0,0)
 	var waiting := 0
 	for person in [G.player,q.n]+visitors:
-		if person==shooter:
-			_stand(person,0,0,0)
-		else:
-			_stand(person,2.53 if waiting%2==0 else -2.57,0.42+waiting*0.68,(-1 if waiting%2==0 else 1)*0.49)
-			waiting += 1
+		person.neck.rotation.y = 0.0
+		if person==shooter: continue
+		var place: Vector2 = [Vector2(3.75,0.6),Vector2(-2.61,3.75),Vector2(2.62,3.85)][waiting]
+		# The sides face inwards, slightly towards the throwing circle.
+		_stand(person,place.x,place.y,-signf(place.x)*1.96)
+		waiting += 1
 	angle = 0
 	power = 0
 	precision = 0
@@ -190,18 +204,64 @@ func _turn() -> void:
 	if game.actor()==0:
 		style = chosen_style
 		_show("aim")
+		_aim(Vector2(0.82,6.6))
+		_view(0.0)
 	else:
 		var plan := game.bot(0.78 if mode=="final" else (0.32 if mode=="semi" else 0.49))
 		style = plan[0]
 		angle = plan[1]
 		power = plan[2]
 		_show("cpu")
-	_camera(Vector3(1.34,3.15,-3.25),Vector3(0,0.15,4.6),42)
+		_camera(Vector3(2.95,5.8,-6.65),Vector3(0,0.37,2.7),43)
 
-func _camera(eye: Vector3,target: Vector3,fov: float) -> void:
+func _aim(p: Vector2) -> void:
+	target = p.clamp(Vector2(-1.88,0.65),Vector2(1.88,13.35))
+	power = target.length()
+	angle = atan2(target.x,target.y)
+
+func _place(pos: Vector2) -> void:
+	var ray: Vector3 = G.cam.project_ray_normal(pos)
+	var origin: Vector3 = G.cam.project_ray_origin(pos)
+	if ray.y>=-0.01: return
+	var at := Lane.at(0,0,0)
+	var hit := origin + ray*((at.y-origin.y)/ray.y)
+	# The lane follows the terrain, so intersect the actual surface.
+	for i in 4:
+		var ground := MapData.height(Vector2(hit.x,hit.z))+0.091
+		hit = origin + ray*((ground-origin.y)/ray.y)
+	var d := Vector2(hit.x-at.x,hit.z-at.z)
+	_aim(Vector2(d.dot(Lane.RIGHT),d.dot(Lane.AXIS)))
+
+func _view(dt: float) -> void:
+	var bearing := atan2(Lane.AXIS.x,Lane.AXIS.y)
+	shooter.h = lerp_angle(shooter.h,bearing-angle,1.0-exp(-8*dt))
+	shooter.sync()
+	shooter.look_at_spot(Lane.spot(target.x,target.y),dt)
+	_wind(0.24+0.19*sin(motion*3.1))
+	if drag!=NO_DRAG: return
+	focus = focus.lerp(target,1-exp(-2.2*dt))
+	var swing := sin(motion*0.85)*0.46
+	_camera(Vector3(2.95+swing-focus.x*0.4,5.48+focus.y*0.05,-6.65),Vector3(focus.x*0.26,0.37,2.1+focus.y*0.09),43)
+
+func _watch_throw(dt: float) -> void:
+	# Leave the stance fixed. Only the thrown boule can draw a glance,
+	# never the reticle, the wind-up or a different boule after a hit.
+	var tracking: bool = state=="flight" and game.balls.back().live
+	var ball: Vector3 = game.balls.back().p
+	for person in [G.player,q.n]+visitors:
+		if person==shooter: continue
+		var yaw := 0.0
+		if tracking:
+			var to_ball: Vector2 = Lane.spot(ball.x,ball.z)-person.p
+			yaw = clampf(angle_difference(person.h,atan2(to_ball.x,to_ball.y)),-WATCH_LIMIT,WATCH_LIMIT)
+		var neck: Node3D = person.neck
+		neck.rotation.y = move_toward(neck.rotation.y,yaw,WATCH_SPEED*dt)
+		person.anim(false,dt,0)
+
+func _camera(eye: Vector3,look: Vector3,fov: float) -> void:
 	G.cam.fov = fov
 	G.cam.global_position = Lane.at(eye.x,eye.y,eye.z)
-	G.cam.look_at(Lane.at(target.x,target.y,target.z))
+	G.cam.look_at(Lane.at(look.x,look.y,look.z))
 
 func _wind(progress: float) -> void:
 	var hand := Vector3(0.39,0.65,-0.36).lerp(Vector3(0.39,0.84,0.54),progress)
@@ -257,17 +317,21 @@ func _next() -> void:
 	_turn()
 
 func tick(dt: float) -> void:
+	if state in ["aim","precision","cpu","swing","flight"]:
+		motion += dt
+		_watch_throw(dt)
+	if state in ["aim","precision"]:
+		if state=="aim" and drag==NO_DRAG:
+			var move := Input.get_vector("left","right","back","forward")
+			if is_zero_approx(move.x): move.x = Input.get_axis("m_left","m_right")
+			if is_zero_approx(move.y) and Controls.pad: move.y = Input.get_axis("m_down","m_up")
+			move = move.limit_length()
+			_aim(target+move*Vector2(1.8,3.8)*dt)
+		_view(dt)
+		queue_redraw()
+		if state=="aim": return
 	clock += dt
 	match state:
-		"aim":
-			var axis := Input.get_axis("m_left","m_right")
-			if is_zero_approx(axis):
-				axis = Input.get_axis("left","right")
-			if hold in ["left","right"]:
-				axis = -1 if hold=="left" else 1
-			angle = clampf(angle+axis*dt*0.19,-0.6,0.6)
-		"power":
-			power = 0.6+pingpong(clock*6.8,13.4)
 		"precision":
 			precision = sin(clock*4.3-PI/2)
 		"cpu":
@@ -295,12 +359,12 @@ func tick(dt: float) -> void:
 	queue_redraw()
 
 func action(cmd: String) -> void:
-	if cmd=="back":
+	if cmd in ["back","reaim"]:
 		if state=="menu" or (state=="review" and game.complete):
 			close()
 		elif state in ["rules","quit"]:
 			_show(resume)
-		elif state in ["power","precision"]:
+		elif state=="precision":
 			_show("aim")
 		else:
 			resume = state
@@ -331,17 +395,12 @@ func action(cmd: String) -> void:
 				resume = "aim"
 				_show("rules")
 			elif cmd=="fire":
-				power = 0.6
-				_show("power")
-			elif cmd in ["left","right"]:
-				angle = clampf(angle+(0.005 if cmd=="right" else -0.005),-0.6,0.6)
-				hold = cmd
-		"power":
-			if cmd=="release":
-				_show("precision")
 				precision = -1
+				_show("precision")
 		"precision":
 			if cmd=="fire":
+				if absf(precision)<=PERFECT:
+					precision = 0
 				angle += precision*[0.033,0.042,0.055,0.064][style]
 				_launch()
 		"review":
@@ -351,33 +410,33 @@ func action(cmd: String) -> void:
 
 func input(e: InputEvent) -> void:
 	if e is InputEventMouseButton or e is InputEventScreenTouch:
-		if e.device==InputEvent.DEVICE_ID_EMULATION:
-			return
+		if e.device==InputEvent.DEVICE_ID_EMULATION: return
 		if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT:
 			if e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:
 				action("back")
 			return
-		if e is InputEventScreenTouch and e.canceled:
-			hold = ""
-			if state=="power":
-				_show("aim")
-			return
-		if not e.pressed:
-			hold = ""
-			if state=="power":
-				action("release")
+		var finger: int = e.index if e is InputEventScreenTouch else MOUSE_DRAG
+		if not e.pressed or (e is InputEventScreenTouch and e.canceled):
+			if drag==finger: drag = NO_DRAG
 			return
 		var point := board().affine_inverse()*get_global_transform().affine_inverse()*Vector2(e.position)
 		for cmd in hits:
 			if hits[cmd].has_point(point):
 				action(cmd)
 				return
+		if state=="aim" and drag==NO_DRAG:
+			drag = finger
+			_place(e.position)
+		return
+	if state=="aim" and drag!=NO_DRAG and ((e is InputEventScreenDrag and e.index==drag) or (e is InputEventMouseMotion and drag==MOUSE_DRAG)):
+		_place(e.position)
 		return
 	if e.is_action_pressed("m_back") or e.is_action_pressed("pause"):
 		action("back")
-	elif e.is_action_released("m_accept") or e.is_action_released("interact"):
-		if state=="power":
-			action("release")
+	elif state=="aim" and e.is_action_pressed("inventory"):
+		action("style")
+	elif state=="aim" and e.is_action_pressed("map"):
+		action("help")
 	elif e.is_action_pressed("m_accept") or e.is_action_pressed("interact"):
 		match state:
 			"aim","precision": action("fire")
@@ -385,11 +444,6 @@ func input(e: InputEvent) -> void:
 			"menu": action(MODES[cursor])
 			"quit": action("back" if cursor==0 else "leave")
 			"rules": action("back")
-	elif state=="aim":
-		if e.is_action_pressed("m_up"):
-			action("style")
-		elif e.is_action_pressed("m_down"):
-			action("help")
 	elif state in ["menu","quit"]:
 		var change := int(e.is_action_pressed("m_down") or e.is_action_pressed("m_right"))-int(e.is_action_pressed("m_up") or e.is_action_pressed("m_left"))
 		cursor = posmod(cursor+change,MODES.size() if state=="menu" else 2)
@@ -418,19 +472,7 @@ func _draw() -> void:
 			var labels := [tr2("Rápida  ·  5 puntos","Quick  ·  5 points"),tr2("Completa  ·  13 puntos","Full  ·  13 points"),tr2("Por parejas  ·  5 puntos","Doubles  ·  5 points"),tr2("Entrenamiento libre","Practice"),tr2("Campeonato municipal","Town cup"),tr2("Cómo jugar","How to play"),tr2("Volver","Back")]
 			for i in MODES.size():
 				_button(MODES[i],labels[i],Rect2(90,200+i*65,438,53),cursor==i)
-		"rules":
-			draw_rect(wall,Color("08272175"))
-			_sheet(Rect2(152,55,976,592))
-			_pen(tr2("Arrimar o tirar","Point or shoot"),Rect2(210,81,860,67),48,BLUE)
-			_rule(200,158,880)
-			var es := ["Tres bolas por persona. Tira el equipo que va perdiendo el punto. Cuando se acaban las bolas, cada una más cerca del boliche que la mejor del rival suma un punto.","Elige rodada para que ruede mucho, media altura para arrimar o plomada para dejarla casi clavada. Con el tiro puedes sacar una bola contraria. Si ocupas su sitio, ¡carreau!","Apunta con las flechas. Mantén pulsado para cargar, suelta a la distancia deseada y pulsa otra vez en el centro para afinar. La línea indica el vuelo hasta el primer contacto.","Si sale el boliche se anula la mano, salvo que solo un equipo conserve bolas. Entonces suma las que le queden."]
-			var en := ["Three boules each. The side not holding the point plays. Each boule closer to the jack than the best opposing one scores one point.","Roll for distance, lob to get close, or throw high to land softly. Shoot to knock an opponent away. If you take their spot, that’s a carreau!","Aim with arrows. Hold to charge, release for distance, press again in the middle for accuracy. The line shows flight to the first bounce.","A dead jack voids the end unless only one team has boules left. That team scores one point for each remaining boule."]
-			for i in 4:
-				var p := Vector2(247,195+i*96)
-				draw_circle(p+Vector2(-28,0),17,GREEN)
-				_label(str(i+1),Rect2(p+Vector2(-46,-17),Vector2(36,34)),18,PAPER)
-				draw_multiline_string(ThemeDB.fallback_font,p,tr2(es[i],en[i]),HORIZONTAL_ALIGNMENT_LEFT,822,19,3,INK)
-			_button("back",tr2("Volver","Back"),Rect2(480,557,320,58),true)
+		"rules": _rules()
 		"quit":
 			draw_rect(wall,Color("10292785"))
 			_sheet(Rect2(289,237,702,238))
@@ -440,7 +482,25 @@ func _draw() -> void:
 		_:
 			_play()
 
+func _rules() -> void:
+	draw_rect(board().affine_inverse()*Rect2(Vector2.ZERO,size),Color("09282599"))
+	_sheet(Rect2(164,90,952,540))
+	_pen(tr2("Cómo jugar","How to play"),Rect2(190,112,900,60),46,BLUE)
+	var hints := [
+		tr2("Arrima tu bola al boliche rojo. Si el rival está más cerca, vuelves a tirar mientras te queden bolas.","Get closest to the red jack. Throw again if your opponent is closer and you have boules left."),
+		tr2("Mueve la mira con el dedo, el ratón o el mando. Los puntos blancos indican el vuelo y los amarillos, lo que rodará sin chocar.","Drag or use the stick. White dots show flight. Yellow dots predict the roll without collisions."),
+		tr2("Cambia la técnica para rodar, salvar obstáculos o golpear otra bola. Elige Afinar y lanza cuando el indicador pase por el verde.","Change technique to roll, clear an obstacle or hit a boule. Choose Ready and throw in the green zone."),
+		tr2("Al terminar la mano, suma un punto por cada bola de tu equipo más cerca del boliche que la mejor del rival.","At the end, score one point for each boule closer than the opponent’s best.")]
+	for i in hints.size():
+		draw_circle(Vector2(221,215+i*86),19,GREEN)
+		_label(str(i+1),Rect2(201,195+i*86,40,40),20,PAPER)
+		draw_multiline_string(ThemeDB.fallback_font,Vector2(258,213+i*86),hints[i],HORIZONTAL_ALIGNMENT_LEFT,810,21,3,INK)
+	_button("back",tr2("Volver","Back"),Rect2(490,545,300,58),true)
+
 func _play() -> void:
+	if state in ["aim","precision"]:
+		_aim_hud()
+		return
 	var round_name: String = {"case":Loc.t("petanca_titulo"),"practice":tr2("Entrenamiento","Practice"),"semi":tr2("Semifinal","Semi-final"),"final":"Final","pairs":tr2("Parejas","Doubles")}.get(mode,tr2("Petanca","Pétanque"))
 	_box(Rect2(32,23,1216,79),DEEP,21,Color("d9b677"),2)
 	_pen(round_name,Rect2(60,31,264,61),34,PAPER,false,true)
@@ -463,55 +523,85 @@ func _play() -> void:
 		_box(Rect2(456,598,368,66),GREEN,18)
 		_pen(title,Rect2(467,601,346,56),31,PAPER)
 		return
-	_path()
-	var p: Vector3 = game.balls[0].p
-	var jack := Vector2(p.x,p.z).length()
-	_box(Rect2(42,126,259,92),DEEP,15)
-	_label(tr2("BOLICHE   %.2f m","JACK   %.2f m")%jack,Rect2(52,134,239,35),19,GOLD)
-	var side := game.holds()
-	var label := tr2("Abres la mano","You open") if side<0 else tr2("Punto tuyo","Your point") if side==0 else tr2("Punto rival","Rival’s point")
-	_label(label,Rect2(52,168,239,36),20,PAPER)
-	var styles := [tr2("Rodada","Roll"),tr2("Media altura","Lob"),tr2("Plomada","High lob"),tr2("Tiro","Shoot")]
-	_box(Rect2(33,534,1214,155),DEEP,22)
-	if state=="aim":
-		_button("left","◀",Rect2(56,558,92,76))
-		_button("right","▶",Rect2(163,558,92,76))
-		_button("style",styles[style],Rect2(283,558,265,76))
-		_button("help",tr2("Reglas","Rules"),Rect2(573,558,162,76))
-		_label(tr2("Apuntar             ↑ Técnica             ↓ Reglas","Aim                  ↑ Style              ↓ Rules") if not Touch.on else tr2("Dirección                 Técnica","Direction                 Style"),Rect2(56,640,678,40),17,CHALK)
-	else:
-		var steady := state=="precision"
-		_label(tr2("Clava el centro","Hit the centre") if steady else tr2("Fuerza    %.2f m","Power    %.2f m")%power,Rect2(64,551,632,34),21,PAPER)
-		_box(Rect2(77,599,638,24),GREEN,10)
-		var x := 396.0 if steady else 77+638*jack/14
-		_box(Rect2(x-18,599,36,24),OLIVE if not steady else Color("6dc780"),5)
-		draw_line(Vector2(x,592),Vector2(x,629),GOLD,3)
-		var now := 396+precision*319 if steady else 77+638*power/14
-		draw_circle(Vector2(now,611),13,PAPER)
-		_label(styles[style],Rect2(98,636,585,37),18,CHALK)
-	var fire := tr2("Mantén para cargar","Hold to charge") if state=="aim" else (tr2("Suelta","Release") if state=="power" else tr2("¡Lanza!","Throw!"))
-	_button("fire",fire,Rect2(778,559,431,75),true)
-	_label(Loc.t("key_hold_touch") if Touch.on else (Controls.pad_label("a") if Controls.pad else Controls.glyph("interact")+"  /  "+Controls.glyph("ok")),Rect2(780,637,429,41),18,PAPER)
 
 func _screen(p: Vector3) -> Vector2:
 	return board().affine_inverse()*get_global_transform().affine_inverse()*G.cam.unproject_position(Lane.at(p.x,p.y,p.z))
 
-func _path() -> void:
+func _guide() -> void:
+	var p: Vector3 = game.balls[0].p
+	var jack := _screen(p)
+	var v := Match.velocity(style,angle,power)
+	var duration: float = Match.TIMES[style]
+	var bounce := Match.START+v*duration-Vector3.UP*4.905*duration*duration
+	var end := Vector3(target.x,Match.R,target.y)
+	var ring := _screen(end)
+	var head := _screen(Vector3(0,1.42,0))
+	for i in range(1,21):
+		var t := duration*i/20.0
+		var dot := _screen(Match.START+v*t-Vector3.UP*4.905*t*t)
+		if dot.distance_to(head)<68: continue
+		draw_circle(dot,3.8,DEEP)
+		draw_circle(dot,2.7,PAPER)
+	var steps := 0 if style==3 else ceili(ring.distance_to(_screen(bounce))/13)
+	for i in steps:
+		var dot := _screen(bounce.lerp(end,float(i)/steps))
+		draw_circle(dot,4.6,DEEP)
+		draw_circle(dot,3.1,GOLD)
+	for i in 2:
+		var colour := DEEP if i==0 else GOLD
+		var width := 6.0 if i==0 else 3.0
+		draw_arc(ring,15,0,TAU,48,colour,width,true)
+		for dir in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+			draw_line(ring+dir*9,ring+dir*21,colour,width,true)
+	var tag := Rect2(jack+Vector2(74,-83),Vector2(112,32))
+	draw_line(jack+Vector2(13,-9),tag.position+Vector2(4,22),RED,2,true)
+	_box(tag,RED,9)
+	_label(tr2("Boliche","Jack"),tag,18,PAPER)
+	draw_arc(jack,9,0,TAU,32,PAPER,2,true)
+	draw_circle(jack,5,RED)
+
+func _aim_hud() -> void:
+	_guide()
+	_box(Rect2(26,26,282,93),DEEP,16,CHALK,1)
+	if mode=="practice":
+		_label(tr2("Entrenamiento","Practice"),Rect2(43,74,241,34),20,CHALK,true)
+	for side in (1 if mode=="practice" else 2):
+		_label(_team(side),Rect2(43,34+side*39,193,26),18,PAPER,true)
+		var count: int = game.left[side]
+		for i in count:
+			draw_circle(Vector2(50+i*15,64+side*39),4.6,GOLD if side==0 else CHALK)
+		_label(str(game.score[side]),Rect2(240,36+side*39,50,32),24,GOLD)
+	_button("back",tr2("Salir","Exit"),Rect2(1114,26,138,55))
+	_box(Rect2(350,26,580,59),PAPER,14)
+	var goal := tr2("Deja tu bola más cerca del boliche que el rival","Get closer to the jack than your opponent")
+	if mode=="practice": goal = tr2("Intenta dejar tu bola junto al boliche","Try to stop your boule near the jack")
+	_pen(goal,Rect2(362,27,556,54),27,BLUE)
 	var jack: Vector3 = game.balls[0].p
-	var centre := _screen(jack)
-	draw_arc(centre,15,0,TAU,32,PAPER,2,true)
-	draw_line(centre-Vector2(0,21),centre-Vector2(0,38),GOLD,3,true)
-	var dist := power if state!="aim" else Vector2(jack.x,jack.z).length()
-	var v := Match.velocity(style,angle,dist)
-	for i in range(1,26):
-		var t: float = Match.TIMES[style]*i/25
-		var point := Match.START+v*t-Vector3.UP*4.905*t*t
-		var pixel := _screen(point)
-		draw_circle(pixel,3.6 if i<25 else 8.5,DEEP)
-		draw_circle(pixel,2.4 if i<25 else 6.5,GOLD if i==25 else PAPER)
-	var guide := _screen(Vector3(sin(angle)*dist,0.06,cos(angle)*dist))
-	draw_line(guide-Vector2(0,9),guide+Vector2(0,9),DEEP,4)
-	draw_line(guide-Vector2(9,0),guide+Vector2(9,0),DEEP,4)
+	_box(Rect2(26,132,282,43),PAPER,10)
+	_label(tr2("Boliche  %.2f m     Mira  %.2f m","Jack  %.2f m     Aim  %.2f m")%[Vector2(jack.x,jack.z).length(),power],Rect2(31,132,272,43),17,INK)
+	var key := "" if Touch.on else Controls.glyph("interact")+"   "
+	_box(Rect2(26,594,1228,101),DEEP,18,CHALK,1)
+	if state=="aim":
+		var names := [tr2("Rodada","Roll"),tr2("Media altura","Lob"),tr2("Plomada","High lob"),tr2("Tiro","Shoot")]
+		var details := [tr2("Rueda mucho","Long roll"),tr2("Bota y rueda","Bounce and roll"),tr2("Apenas rueda","Stops quickly"),tr2("Golpea otra bola","Hit a boule")]
+		_button("style",("" if Touch.on else Controls.glyph("inventory")+"  ")+names[style],Rect2(46,605,259,52))
+		_label(details[style],Rect2(47,659,259,29),17,CHALK)
+		var instruction := tr2("Arrastra la mira o usa las flechas","Drag to aim or use the arrows")
+		if Touch.on: instruction = tr2("Arrastra la mira para elegir dónde dejarla","Drag to choose where to stop")
+		elif Controls.pad: instruction = tr2("Mueve el stick para elegir dónde dejarla","Move the stick to aim")
+		if style==3: instruction = tr2("Apunta a la bola que quieras sacar","Aim at the boule you want to knock out")
+		_label(instruction,Rect2(324,607,481,40),21,PAPER)
+		_label(tr2("Blanco · vuelo","White · flight"),Rect2(324,646,241,34),18,PAPER)
+		_label(tr2("Mira · impacto","Target · impact") if style==3 else tr2("Amarillo · rodadura","Yellow · roll"),Rect2(565,646,240,34),18,GOLD)
+		_button("help",("" if Touch.on else Controls.glyph("map")+"  ")+tr2("Reglas","Rules"),Rect2(832,611,146,67))
+		_button("fire",key+tr2("Afinar","Ready"),Rect2(998,611,234,67),true)
+	else:
+		_button("reaim",tr2("Recolocar","Re-aim"),Rect2(46,611,207,67))
+		_label(tr2("Lanza cuando la bola pase por la zona verde","Throw as the marker crosses the green"),Rect2(280,602,682,42),22,PAPER)
+		_box(Rect2(300,651,642,22),GREEN,10)
+		_box(Rect2(621-321*PERFECT,651,642*PERFECT,22),Color("74d882"),6)
+		draw_circle(Vector2(621+precision*321,662),14,PAPER)
+		_button("fire",key+tr2("¡Lanza!","Throw!"),Rect2(998,611,234,67),true)
 
 func _review() -> void:
 	var winner := game.first if game.ended else game.holds()

@@ -59,7 +59,6 @@ var name_boards := 0                       # how many times its name and its tra
 var _shop := {}                            # what game.gd is told the car stands in: {p, garage} (as props.gd's repair points)
 var _spanner: Node3D                       # the spanner turning over where the car goes
 var _asked := false                        # the price told to the car that is in the bay
-var _served := false                       # ...and that car mended: nothing more till it goes out
 var outlines: Array = []                   # what is drawn of it on the map's plan: [kind, PackedVector2Array] (zonas.gd hands them to the minimap)
 var _pads: Array = []                      # what the dry plants keep off, on the map
 
@@ -296,7 +295,7 @@ func _workshop() -> void:
 ## car in the doorway), and their offer to a car stopped in its bay -- the price told once, and game.gd told the car
 ## stands in a garage (at_shop, at_garage: it puts them out each time it drives the car, having found none of its own
 ## there), so the prompt, the horn, the shutter coming down, the mending and the paint and the bill are game.gd's own,
-## the same as anywhere. Once mended, nothing more is offered till the car goes out.
+## the same as anywhere. The driver may order paint after a repair.
 func tick(dt: float) -> void:
 	if taller == null or G == null or G.get("player") == null or G.player == null:
 		return
@@ -317,13 +316,11 @@ func tick(dt: float) -> void:
 		blocked = true
 	taller.tick(dt, blocked)
 	if mine:
-		_served = true
 		return
 	if car == null or not bool(taller.holds(car.p, 0.0)):         # (nobody in the bay: the next one is told afresh)
-		_served = false
 		_asked = false
 		return
-	if _served or mend != null:
+	if mend != null:
 		return
 	var speed: float = (car.vel as Vector2).length()
 	if not bool(taller.holds(car.p, float(car.spec["len"]))) or speed >= 2.5:      # (right in, and stopped: as props.gd repair_at)
@@ -332,11 +329,12 @@ func tick(dt: float) -> void:
 		return
 	if not _asked:
 		_asked = true
-		var price: int = int(G._service_price(car))
-		G.hud.toast(Loc.t("t_garage_ask") % price, 4.5)
 		Sfx.beep(660.0, 0.07, 1, -16.0)
 	G.at_shop = _shop
 	G.at_garage = true
+
+func bike_bay(pp: Vector2):
+	return _shop if taller and taller.holds(pp,2.1) else null
 
 ## Before it: the concrete apron along its front, and trodden earth from that to the road's edge, a little past both
 ## its ends (PNOA: lorries and vans stand all over it)

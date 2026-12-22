@@ -12,16 +12,20 @@ extends RefCounted
 const MARK := 25
 
 var game
+var amistad
 var data := {}      # id -> {t: 0..100, floor: the highest mark reached, hi: day last greeted, hit: day last hurt, played: bool}
 
 func setup(game_) -> void:
 	game = game_
+	amistad = preload("res://scripts/amistad.gd").new(game_)
 
 func reset() -> void:
 	data = {}
+	amistad.reset()
 
 func restore(saved) -> void:
 	data = saved if saved is Dictionary else {}
+	amistad.reset()
 
 func knows(id: String) -> bool:
 	return data.has(id)
@@ -61,7 +65,12 @@ func greet(id: String, day: int) -> bool:
 	if not data.has(id) or int(data[id]["hi"]) == day:
 		return false
 	data[id]["hi"] = day
-	add(id, 3)
+	if id=="gachitas":
+		var first: bool = not data[id].get("introduced",false)
+		data[id].introduced = true
+		add(id,30 if first else 10)
+	else:
+		add(id, 3)
 	return true
 
 ## hit or run over: only people you know keep count, and only once a day

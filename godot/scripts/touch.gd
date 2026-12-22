@@ -135,7 +135,7 @@ func _scooter_race(g) -> bool:
 
 # These full-screen activities take taps directly, including the first finger.
 func _activity_owns_touch(g) -> bool:
-	return g != null and (g.get("phase") in ["mazo","petanca","recreo","sintrom","archivo"] or (g.get("phase")=="paseitos" and not _scooter_race(g)) or (g.get("gacha") != null and g.gacha.busy())
+	return g != null and (g.get("phase") in ["mazo","petanca","perdices","recreo","sintrom","archivo","olivas","recuerdos","concierto","roscon"] or (g.get("phase")=="paseitos" and not _scooter_race(g)) or (g.get("gacha") != null and g.gacha.busy())
 		or (g.get("phase") == "boxing" and g.get("boxing") != null and g.boxing.get("state") == "offer"))
 
 func refresh_activity() -> void:
@@ -180,7 +180,7 @@ func _wanted() -> Array:
 			return []
 		"ending":
 			return [[Loc.t("tch_go_on"), "m_accept", "big"]]
-		"creator", "armario", "compra", "muebles", "sobremesa":
+		"creator", "armario", "compra", "muebles", "sobremesa", "garaje_casa", "taller":
 			# none of ours: the creator's panel has its own buttons (Siguiente on Lustre; Volver and Así me quedo on
 			# Pintas: hud.gd), and a finger presses them. One of ours over the same spot took a single tap twice.
 			# The fitting room handles its own buttons and pages too.
@@ -517,7 +517,7 @@ func _input(e: InputEvent) -> void:
 		var scene = _game()
 		if scene != null and scene.get("padron") != null and scene.padron.active:
 			return
-		if scene != null and (scene.get("phase") in ["muebles","sobremesa"] or _activity_owns_touch(scene)) and _active_menu(scene) == null:
+		if scene != null and (scene.get("phase") in ["muebles","sobremesa","garaje_casa","taller"] or _activity_owns_touch(scene)) and _active_menu(scene) == null:
 			return
 	if e is InputEventJoypadButton and e.pressed and e.device >= 0:
 		if on:

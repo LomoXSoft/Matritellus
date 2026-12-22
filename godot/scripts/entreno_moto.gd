@@ -1,6 +1,7 @@
 extends RefCounted
 ## Jonathan's free practice and head-to-head race. Only the ordered destinations matter, even if
 ## the rider misses every ramp and goes all the way around the block.
+const Cup = preload("res://scripts/copa_mototruca.gd")
 const Driver = preload("res://scripts/piloto_mototruca.gd")
 const Lights = preload("res://scripts/luces_carrera.gd")
 const Ramps = preload("res://scripts/rampas_moto.gd")
@@ -14,6 +15,9 @@ const LIMIT := 180.0
 var lights := Lights.new()
 var ramps := Ramps.new()
 var active := false
+var stage := -1
+var points: Array = POINTS
+var origin := START
 var index := 0
 var elapsed := 0.0
 var edition := 0
@@ -37,6 +41,7 @@ func offer(g, n) -> bool:
 	n.tick_bark(30)
 	var opts := [[Loc.t("moto_practice"), _choose.bind(g,n,prior,"go")],
 		[Loc.t("moto_duel"), _choose.bind(g,n,prior,"duel")],
+		[Loc.t("cup_title") % Cup.progress(g), _choose.bind(g,n,prior,"cup")],
 		[Loc.t("maxi_hablar"), _choose.bind(g,n,prior,"chat")],
 		[Loc.t("moto_later"), _choose.bind(g,n,prior,"leave")]]
 	var invite: String = Loc.t("moto_invite")
@@ -51,33 +56,38 @@ func _choose(g, n, prior: String, action: String) -> void:
 	if action == "chat":
 		g.talk_npc = n
 		g._chat(n,{})
+	elif action=="cup":
+		Cup.menu(g,self)
 	elif action in ["go","duel"] and g.recadera.available():
 		start(g,action=="duel")
 
-func start(g, duel := false, route := -1) -> void:
-	if active:
+func start(g, duel := false, route := -1, heat := -1) -> void:
+	if active or heat>=Cup.NAMES.size() or (heat>=0 and (not duel or heat>Cup.progress(g))):
 		return
+	stage = heat
+	origin = Cup.EAST if stage==Cup.REVERSE else START
+	points = Cup.course(stage,POINTS)
 	_return = {"p":g.player.p,"h":g.player.h,"yaw":g.cam_yaw,"pos":g.cam_pos,"look":g.cam_look,"beacon":g.beacon.visible}
 	active = true
 	_started = false
 	index = 0
 	elapsed = 0.0
 	result = ""
-	_previous = START
+	_previous = origin
 	_leading = false
 	countdown = 3.0 if duel else 0.0
 	g.beacon.hide()
 	g.arrow.hide()
 	MapData.clear_route()
-	ramps.setup(g, edition, START)
+	ramps.setup(g, edition if stage<0 else stage, origin, stage==Cup.REVERSE)
 	edition += 1
 	lights.create(g)
 	_advance_lights(g)
 	_loan = Rula.new(Rula.Livery.RED_27)
 	Fleet.build_ride(g.recadera, _loan, false)
-	var f := (POINTS.back() as Vector2) - START
+	var f := (Vector2(115,-164.6) if stage==Cup.REVERSE else (POINTS.back() as Vector2)) - origin
 	var heading := atan2(f.x,f.y)
-	_loan.global_transform = Transform3D(Basis(Vector3.UP,heading),Vector3(START.x,MapData.foot(START),START.y))
+	_loan.global_transform = Transform3D(Basis(Vector3.UP,heading),Vector3(origin.x,MapData.foot(origin),origin.y))
 	g.recadera.mount(_loan)
 	g.recadera._clear_hint()
 	g.player.reset_physics_interpolation()
@@ -93,9 +103,12 @@ func start(g, duel := false, route := -1) -> void:
 			choice = (choice+1+randi_range(0,1))%3
 		if route>=0:
 			choice = route
-		_last_line = choice
+		if stage>=0:
+			choice = Driver.Line.PALLETS if stage==Cup.FINAL else Driver.Line.STREET
+		else:
+			_last_line = choice
 		rival = Driver.new()
-		rival.setup(g,self,choice,randf()<0.35)
+		rival.setup(g,self,choice,randf()<0.35 if stage<0 else stage==Cup.SPRINT)
 		_banner = Label.new()
 		_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_banner.add_theme_font_override("font",Menu.paint_font())
@@ -110,7 +123,7 @@ func start(g, duel := false, route := -1) -> void:
 		_banner.offset_right = 225
 		_banner.offset_top = 124
 		_banner.text = "3"
-		g.hud.toast(Loc.t("moto_grid"),2.8)
+		g.hud.toast(Loc.t("cup_grid")%Loc.t(Cup.NAMES[stage]) if stage>=0 else Loc.t("moto_grid"),2.8)
 	else:
 		g.hud.toast(Loc.t("moto_free_line"), 4.0)
 	_board(g)
@@ -118,7 +131,7 @@ func start(g, duel := false, route := -1) -> void:
 		Touch.refresh_activity()
 
 func _advance_lights(g) -> void:
-	lights.show_point(POINTS,index)
+	lights.show_point(points,index)
 	var markers := []
 	for light in [lights.upcoming,lights.current]:
 		if light.visible:
@@ -142,11 +155,17 @@ func _board(g) -> void:
 	_refresh()
 
 func _refresh() -> void:
-	var mark: String = Loc.t("moto_finish") if index == POINTS.size()-1 else "%s %d/%d" % [Loc.t("xandro_cp"),index+1,POINTS.size()]
+	var mark: String = Loc.t("moto_finish") if index == points.size()-1 else "%s %d/%d" % [Loc.t("xandro_cp"),index+1,points.size()]
 	_label.text = "  %s   ·   %02d:%02d.%d  " % [mark, floori(elapsed/60.0), floori(elapsed)%60, floori(elapsed*10.0)%10]
+	if stage>=0:
+		var heat: String = Loc.t("cup_title") % (stage+1)
+		if stage==Cup.FINAL:
+			heat += "  ·  "+Loc.t("cup_lap") % (1 if index<POINTS.size() else 2)
+		_label.text = "  "+heat+"  \n"+_label.text
 	if rival:
 		if countdown>0:
-			_label.text += "\n  El Clavel  "
+			if stage<0:
+				_label.text += "\n  El Clavel  "
 			return
 		var rank := "1/2" if _leading else "2/2"
 		_label.text += "\n  " + (Loc.t("moto_retired") if rival.retired else Loc.t("moto_rank") % rank) + "  "
@@ -166,21 +185,25 @@ func _duel_tick(g, dt: float) -> void:
 	var before := rival.p
 	rival.tick(dt)
 	var theirs := false
-	var ours: bool = g.player.p.distance_squared_to(POINTS[index])<=RADIUS*RADIUS
-	if not rival.retired and rival.riding and rival.p.distance_squared_to(POINTS[rival.index])<=RADIUS*RADIUS:
+	var ours: bool = g.player.p.distance_squared_to(points[index])<=RADIUS*RADIUS
+	if not rival.retired and rival.riding and rival.p.distance_squared_to(points[rival.index])<=RADIUS*RADIUS:
 		rival.index += 1
-		theirs = rival.index==POINTS.size()
+		theirs = rival.index==points.size()
 	if ours:
 		index += 1
-		if index<POINTS.size():
+		if index<points.size():
 			_advance_lights(g)
-	if theirs or index==POINTS.size():
+			if stage==Cup.FINAL and index==POINTS.size():
+				g.hud.toast(Loc.t("cup_last"),2.0)
+	if theirs or index==points.size():
 		var win := not theirs
-		if theirs and index==POINTS.size():
+		if theirs and index==points.size():
 			# Fraction of the final tick to the edge of the finish circle.
-			var goal: Vector2 = POINTS.back()
+			var goal: Vector2 = points.back()
 			win = Geometry2D.segment_intersects_circle(_previous,g.player.p,goal,RADIUS) <= Geometry2D.segment_intersects_circle(before,rival.p,goal,RADIUS)
-		if win:
+		if stage>=0:
+			result = Cup.finish(g,stage,maxi(1,roundi(elapsed*1000.0))) if win else "cup_lost"
+		elif win:
 			var ms := roundi(elapsed*1000.0)
 			var best := ms < int(g.stats.get("mototruca_ms",999999))
 			g.stats["mototruca_ms"] = mini(ms,int(g.stats.get("mototruca_ms",999999)))
@@ -191,7 +214,7 @@ func _duel_tick(g, dt: float) -> void:
 		close(g,win)
 		return
 	_previous = g.player.p
-	_leading = rival.retired or index>rival.index or (index==rival.index and _previous.distance_squared_to(POINTS[index]) <= rival.p.distance_squared_to(POINTS[index]))
+	_leading = rival.retired or index>rival.index or (index==rival.index and _previous.distance_squared_to(points[index]) <= rival.p.distance_squared_to(points[index]))
 	if ours or floori((elapsed-dt)*10) != floori(elapsed*10):
 		var dot := [[rival.p,Color("1765fa")]]
 		g.hud.minimap.race_cars = dot
@@ -219,9 +242,9 @@ func tick(g, dt: float, frozen: bool) -> void:
 	if elapsed >= LIMIT:
 		close(g, false)
 		return
-	if g.player.p.distance_squared_to(POINTS[index]) <= RADIUS * RADIUS:
+	if g.player.p.distance_squared_to(points[index]) <= RADIUS * RADIUS:
 		index += 1
-		if index == POINTS.size():
+		if index == points.size():
 			close(g, true)
 			return
 		_advance_lights(g)
@@ -266,11 +289,17 @@ func close(g, finished := false, restore := true) -> void:
 		g.cam_yaw = _return.yaw
 		g.cam_pos = _return.pos
 		g.cam_look = _return.look
-		if result != "":
+		if stage>=0:
+			if result!="" and g.recadera.available() and not g.police.chasing:
+				Cup.menu(g,self,Loc.t(result)%elapsed)
+			else:
+				g.hud.toast(Loc.t(result)%elapsed if result!="" else Loc.t("cup_end"),4.0)
+		elif result != "":
 			g.hud.toast(Loc.t(result) % elapsed,5.0)
 		else:
 			g.hud.toast(Loc.t("moto_result") % elapsed if finished else Loc.t("moto_end"), 4.0)
 		g._input_lock = 0.25
+	stage = -1
 	_return = {}
 	if Touch.on:
 		Touch.refresh_activity()

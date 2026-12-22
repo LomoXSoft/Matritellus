@@ -94,6 +94,7 @@ func place(at: Vector2, stand: bool, now := false) -> void:
 
 ## what he says to you: his Thursday, or how far off it is, or the bell
 func talk(who) -> void:
+	if G.folk.amistad.chat(who): return
 	var key := "feliciano_jueves" if G.weekday == 3 else "feliciano_semana"
 	if randf() < BELL:
 		key = "feliciano_campana"

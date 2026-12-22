@@ -153,8 +153,10 @@ func _front() -> void:
 				_window(r)
 			"gate":
 				_gate(r)
+				_parking_plate(r)
 			"garage":
 				_garage(r)
+				_parking_plate(r)
 	for r: Rect2 in ups:
 		_balcony(r)
 	if state >= 1:
@@ -215,6 +217,15 @@ func _window(r: Rect2) -> void:
 
 ## the corral's gate: grey planks hanging tired on their hinges, then mended and oiled, then a gate of two leaves
 ## framed in white like the door and the window
+func _parking_plate(r: Rect2) -> void:
+	# Enamel parking sign on the right leaf, above the diagonal brace.
+	var x := r.get_center().x+0.38
+	var z := -DEEP+0.175
+	box(x,1.30,z,0.48,0.48,0.025,0xfffaeb)
+	box(x+0.024,1.324,z+0.025,0.432,0.432,0.006,0x184582)
+	for a in [[0.134,0.07,0.066,0.34],[0.2,0.35,0.14,0.06],[0.29,0.20,0.06,0.15],[0.2,0.18,0.14,0.06]]:
+		box(x+a[0],1.30+a[1],z+0.032,a[2],a[3],0.005,0xfffaeb)
+
 func _gate(r: Rect2) -> void:
 	var old := state == 0
 	var key = "madera_vieja" if old else "madera"

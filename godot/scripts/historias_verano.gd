@@ -96,6 +96,7 @@ func _advance(id: String,stage: int) -> void:
 		G.add_pc(3,true)
 		for who in (["julito","sinai_padre"] if id==BOMB else ["mariajo","ruz_madre"]):
 			G.folk.add(who,5)
+		G.chismes.mission_over(id)
 		G.diario.publish(id)
 		G._mission_done()
 	else:

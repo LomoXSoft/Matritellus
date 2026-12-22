@@ -16,7 +16,7 @@ const NEXT := Rect2(686,250,122,128)
 const LEAVE := Rect2(960,603,131,75)
 const BUY := Rect2(1104,603,250,75)
 const MOTION := Rect2(1088,748,318,60)
-const SIGNS := {"noche":"Noche","rize":"Cafetería Rize","merkocarry":"Merkocarry",
+const SIGNS := {"frutera_cajal":"Frutas y Verduras","frutero_zaragoza":"Frutería","noche":"Noche","rize":"Cafetería Rize","merkocarry":"Merkocarry",
 	"mercamona":"Mercamona","masahorro":"MasAhorro","onis":"Onis Café"}
 const LOGOS := {"noche":"noche/logo","rize":"rize/rotulo"}
 const DESCRIPTIONS := {"cafe":"inv_d_cafe","cajetilla":"till_pack","pitillo":"till_loose","vino":"till_wine"}

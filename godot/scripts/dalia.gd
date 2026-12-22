@@ -124,6 +124,7 @@ func talk(who) -> bool:
 		n.name_key = name_key()
 		lines = Loc.t("dalia_renamed")
 	else:
+		if G.folk.amistad.chat(who,_offer.bind(who)): return true
 		var pool: Array = Loc.t("dalia_chat_calia") if renamed() else Loc.t("dalia_chat")
 		lines = pool[_chat_i % pool.size()]
 		_chat_i += 1

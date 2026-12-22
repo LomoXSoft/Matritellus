@@ -83,11 +83,15 @@ func talk(n) -> bool:
 	var d = G.world.get(id).dentro
 	if G.inside_of != d or not unlocked():
 		return false
+	if not G.folk.amistad.chat(n,_browse.bind(n,d,id)):
+		_browse(n,d,id)
+	return true
+
+func _browse(n,d,id: String) -> void:
 	var opt: int = Catalog.STOCK[id].keys()[0]
 	var kind := Catalog.shop(id,opt,G.day_n)
 	kind.merge({"title":"moda_"+id, "opt":opt, "col":2 if opt==15 else -1, "poor":"moda_poor", "bought":"moda_bought", "bye":"moda_bye"})
 	G.open_shop_ropa(d.probador_spot,d.probador_h,Vector2.ZERO,kind.prices.values().min(),n,kind)
-	return true
 
 func unlocked() -> bool:
 	return G != null and (G.stats.has("vizum") or bool(G.get("coop")))

@@ -205,10 +205,13 @@ func _window_s(x: float, z: float, y: float, w: float, h: float, frame: int, gla
 	_blk(_flat(glass), x - 0.09, x, z - w / 2.0, z + w / 2.0, y, y + h)
 
 # ---------------- the ground ----------------
+static func yard_material(world) -> StandardMaterial3D:
+	return world._tmat(0xb3aea4, "asphalt", 5.0)
+
 func _ground() -> void:
 	var L: float = MapData.coop["len"]
 	var D: float = MapData.coop["depth"]
-	_blk(W._tmat(0xb3aea4, "asphalt", 5.0), -8.0, L, WALL, D, -0.3, 0.015)               # the yards: worn concrete
+	_blk(yard_material(W), -8.0, L, WALL, D, -0.3, 0.015)               # the yards: worn concrete
 	# the chequered pavement of the avenue, kerb and all
 	_blk(_checks(0xe7dbc8, 0xb7857c, 0.42), -40.0, L + 10.0, KERB, WALL - 0.15, -0.2, 0.03)
 	_blk(_flat(0x9a968e), -40.0, L + 10.0, KERB - 0.16, KERB, -0.2, 0.05)

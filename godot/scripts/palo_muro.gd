@@ -405,30 +405,18 @@ func _acera(x0: float, x1: float, runs: Array = []) -> void:
 	for run in spans:
 		_plazas(float(spans[run][0]), float(spans[run][1]))
 
-## where along [a, b] of the Arroyuelo there are bays: all of it but the landings of the zebra crossings world.gd paints
-## at every junction (its _zebras: 4.6 m from the junction, 2.6 m wide, across the whole street), which stay pavement
+## Project the actual crossings on the Arroyuelo, including the margin
+## between the outer bars and the kerb, before laying out the parking bays.
 func _runs(a: float, b: float, ln: float) -> Array:
 	zebra_spans.clear()
-	for s in MapData.segs:
-		var h: String = s.road["h"]
-		if s.road["k"] != 0 or h.begins_with("motorway") or h == "service":
-			continue
-		var d: Vector2 = s.b - s.a
-		var length := d.length()
-		var hw := MapData.fitted_hw(s)
-		if length < 14.0 or hw < 2.4:
-			continue
-		var u := d / length
-		var nn := Vector2(-u.y, u.x)
-		for end: Array in [[s.na, s.a, 1.0], [s.nb, s.b, -1.0]]:
-			if MapData.degree(end[0]) < 3:
-				continue
-			var c: Vector2 = (end[1] as Vector2) + u * float(end[2]) * 4.6
-			var t := (c - _fa).dot(_fd)
-			var out := (c - _fa).dot(_fo)
-			if out > 0.0 and out < 15.0 and t > -3.0 and t < ln + 3.0:
-				var half := 1.3 * absf(u.dot(_fd)) + hw * absf(nn.dot(_fd)) + ZEBRA_CLEAR
-				zebra_spans.append([t - half, t + half])
+	for z in W.pasos.crossings:
+		var offset: Vector2 = z.centre - _fa
+		var t := offset.dot(_fd)
+		var out := offset.dot(_fo)
+		if out > 0.0 and out < 15.0 and t > -3.0 and t < ln + 3.0:
+			var u: Vector2 = z.along
+			var half: float = W.pasos.HALF * absf(u.dot(_fd)) + z.width * absf(u.cross(_fd)) + ZEBRA_CLEAR
+			zebra_spans.append([t - half, t + half])
 	var runs: Array = [[a, b]]
 	for z: Array in zebra_spans:
 		var kept: Array = []

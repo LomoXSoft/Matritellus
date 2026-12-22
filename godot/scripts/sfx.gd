@@ -17,14 +17,14 @@ var _rev := 0.7
 ## Real recordings of horns, skids and engines (CC0: tools/sonidos_origen/CREDITOS.txt; cut by tools/sonidos_vehiculos.py).
 ## Each make of car has its own engine and its own horns; the synthetic sounds above stay as the fallback.
 const VEH := "res://assets/audio/vehiculos/"
-const ENGINES := {"panda": "motor_mini", "cuatrolatas": "motor_mini", "pitufo": "motor_peugeot107", "z15": "motor_vw_t4", "kokas": "motor_escape_roto", "tractor": "motor_tractor", "yondir": "motor_maquinaria",
+const ENGINES := {"primo": "motor_vw_t4", "brofost": "motor_vw_t4", "panda": "motor_mini", "cuatrolatas": "motor_mini", "pitufo": "motor_peugeot107", "z15": "motor_vw_t4", "kokas": "motor_escape_roto", "tractor": "motor_tractor", "yondir": "motor_maquinaria",
 	"tunero": "motor_escape_roto", "julietta": "motor_peugeot308", "grua": "motor_iveco", "tricornio": "motor_peugeot308"}
 ## (the Julietta had the Aston Martin's, but that recording is one car going past, revving up: looped, it sounded like
 ## an engine starting over and over, even flat out -- the user, 15 Nov 2026. A steady idle, pitched up, instead)
 const ENGINE_PITCH := {"julietta": 1.22, "cuatrolatas": 0.90}
 ## (the Z15's and the Kokas's "claxon_furgoneta_1" is gone: it is mostly the street's noise, and pressed it sounded like
 ## traffic going by with no horn in it -- the user, 1 Dec 2026)
-const HORNS := {"panda": ["claxon_coche_1", "claxon_coche_3", "claxon_coche_4"], "cuatrolatas": ["claxon_coche_1", "claxon_coche_3"], "pitufo": ["claxon_coche_2"], "z15": ["claxon_autobus", "claxon_pickup_1"], "kokas": ["claxon_coche_5", "claxon_coche_1"],
+const HORNS := {"primo": ["claxon_coche_2"], "brofost": ["claxon_pickup_1"], "panda": ["claxon_coche_1", "claxon_coche_3", "claxon_coche_4"], "cuatrolatas": ["claxon_coche_1", "claxon_coche_3"], "pitufo": ["claxon_coche_2"], "z15": ["claxon_autobus", "claxon_pickup_1"], "kokas": ["claxon_coche_5", "claxon_coche_1"],
 	"tractor": ["claxon_tractor", "claxon_tractor_protesta_1"], "yondir": ["claxon_aire"], "tunero": ["claxon_coche_5", "claxon_coche_2"],
 	"edison": ["claxon_coche_5"], "julietta": ["claxon_coche_4"], "grua": ["claxon_pickup_1", "claxon_pickup_2", "claxon_pickup_3"], "tricornio": ["claxon_coche_3"], "fiambre": ["claxon_autobus"]}
 const SCREECHES := ["frenazo_1", "frenazo_2", "frenazo_3", "frenazo_4", "frenazo_5"]
@@ -521,6 +521,7 @@ const ACCENTED := {"á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": 
 ##   flat     true = no stress, no rising questions (chanting)
 ##   cadence  true = the last two vowels of every line step down, like the end of a recited prayer
 const VOICES := {
+	"nicasio": {"f0": 143.0, "shape": 1.07, "speed": 36.0, "len": 0.083, "jitter": 0.065, "shake": 0.0, "shake_hz": 0.0},
 	"kid":     {"f0": 300.0, "shape": 1.30, "speed": 36.0, "len": 0.075, "jitter": 0.09, "shake": 0.0, "shake_hz": 0.0},
 	"adult_m": {"f0": 125.0, "shape": 1.00, "speed": 30.0, "len": 0.095, "jitter": 0.05, "shake": 0.0, "shake_hz": 0.0},
 	"adult_f": {"f0": 215.0, "shape": 1.16, "speed": 31.0, "len": 0.095, "jitter": 0.06, "shake": 0.0, "shake_hz": 0.0},

@@ -81,6 +81,7 @@ func run(t,g,shots: bool) -> void:
 	g.cam.look_at(aim)
 	g.cam.reset_physics_interpolation()
 	g.set_time(17)
+	q.restore()
 	q.n.away = true
 	q.n.visible = false
 	q._process(0.0)
@@ -96,6 +97,7 @@ func run(t,g,shots: bool) -> void:
 	t._check(not q.n.away, "Arturito does not disappear in view at closing")
 	g.cam.global_transform = eye
 	g.set_time(17)
+	q._process(0.0)
 	g.player.p = Lane.spot(0,-2.3)
 	g.player.sync()
 	await t._frames(18)
@@ -122,36 +124,84 @@ func run(t,g,shots: bool) -> void:
 	ui.action("pairs")
 	await t._frames(3)
 	t._check(ui.game.pairs and ui.game.left==[6,6],"Two teams")
+	ui.game.balls[0].p = Vector3(-0.18,Match.JACK,9.3)
+	q.draw_balls(ui.game)
 	await t._shot("petanca_parejas")
+	var watchers: Array = [q.n]+ui.visitors
 	var finger := InputEventScreenTouch.new()
+	finger.pressed = true
+	finger.position = g.cam.unproject_position(Lane.at(-1.3,0,4.2))
+	ui.input(finger)
+	t._check(ui.target.distance_to(Vector2(-1.3,4.2))<0.09,"Touch selects a spot on the court")
+	var swipe := InputEventScreenDrag.new()
+	swipe.position = g.cam.unproject_position(Lane.at(1.05,0,9.3))
+	ui.input(swipe)
+	ui.tick(0.5)
+	finger.pressed = false
+	ui.input(finger)
+	t._check(ui.target.distance_to(Vector2(1.05,9.3))<0.09 and ui.drag==ui.NO_DRAG,"Drag across the court and release")
+	var saved_aim: Vector2 = ui.target
 	finger.pressed = true
 	finger.position = ui.get_global_transform()*(ui.board()*ui.hits.fire.get_center())
 	ui.input(finger)
-	ui.tick(1.0)
 	finger.pressed = false
 	ui.input(finger)
+	t._check(ui.state=="precision" and is_equal_approx(ui.power,saved_aim.length()),"Touch starts precision directly at the selected distance")
+	ui.action("reaim")
+	t._check(ui.state=="aim" and ui.target==saved_aim and ui.game.left==[6,6],"Re-aim without spending a boule")
+	ui.action("help")
+	ui.action("back")
+	t._check(ui.state=="aim" and ui.target==saved_aim,"Reading the rules preserves aim")
+	ui._aim(Vector2(0.13,9.05))
+	ui.action("fire")
 	ui.tick(0.35)
-	t._check(ui.state=="precision" and ui.power>6.0,"Touch hold and release")
+	t._check(watchers.all(func(person):
+		var inward: Vector2 = Lane.RIGHT * -signf((person.p-Lane.ORIGIN).dot(Lane.RIGHT))
+		return Vector2(sin(person.h),cos(person.h)).dot(inward)>0.88 and is_zero_approx(person.neck.rotation.y)
+	),"Spectators face inward without following the reticle")
 	await t._shot("petanca_punteria")
+	ui.precision = 0.12
 	var button := InputEventJoypadButton.new()
 	button.button_index = JOY_BUTTON_A
 	button.pressed = true
 	ui.input(button)
-	t._check(ui.state=="swing","Precision on the gamepad")
+	t._check(ui.state=="swing" and ui.precision==0,"A gamepad throw inside the green zone is accurate")
+	var followed := false
 	for i in 200:
 		if ui.state=="review":
 			break
 		ui.tick(0.05)
-	t._check(ui.state=="review","First shot settles")
+		if ui.state=="flight" and watchers.all(func(person): return absf(person.neck.rotation.y)>0.05):
+			followed = true
+	t._check(followed,"All spectators track the moving boule after release")
+	t._check(ui.state=="review" and ui.game.balls.size()==2,"First shot settles")
 	await t._shot("petanca_medida")
+	ui.action("next")
+	t._check(ui.state=="cpu" and ui.shooter==q.n,"Arturito takes the next turn")
 	ui.close()
-	t._check(g.phase=="free" and not ui.visible,"Back to town")
+	t._check(g.phase=="free" and not ui.visible and is_zero_approx(q.n.neck.rotation.y),"Back to town")
 	ui.open("practice")
-	var up := InputEventKey.new()
-	up.physical_keycode = KEY_UP
-	up.pressed = true
-	ui.input(up)
-	t._check(ui.style==2,"Keyboard switches to high lob")
+	var change := InputEventAction.new()
+	change.action = "inventory"
+	change.pressed = true
+	ui.input(change)
+	t._check(ui.style==2,"Bound technique action switches to high lob")
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = g.cam.unproject_position(Lane.at(-0.9,0,9.0))
+	mouse.pressed = true
+	ui.input(mouse)
+	mouse.pressed = false
+	ui.input(mouse)
+	t._check(ui.target.distance_to(Vector2(-0.9,9.0))<0.09,"Mouse aiming in practice")
+	await t._shot("petanca_entrenamiento")
+	ui.action("fire")
+	ui.action("fire")
+	for i in 200:
+		if ui.state=="review": break
+		ui.tick(0.05)
+	ui.action("next")
+	t._check(ui.state=="aim" and ui.game.left[0]==2 and ui.shooter==g.player,"Practice keeps the thrower for the next boule")
 	ui.close()
 	_rules(t)
 	var record: Dictionary = g.registro().una("petanca")
@@ -270,6 +320,24 @@ func run(t,g,shots: bool) -> void:
 	q._visit(0.1,true)
 	t._check(v.vis.visible and q.watch==null,"Single visitor resumes his walk")
 	t._palabros_checks()
+	g.chavisca = true
+	g.set_time(2.0)
+	g.player.p = q.zone.p
+	g.player.sync()
+	q.restore()
+	await t._frames(8)
+	t._check(g._activity_here()==q and q.zone.ready_today,"Green circle for petanca out of hours")
+	g._input_lock = 0
+	g.interact()
+	await t._frames(5)
+	t._check(g.hud.phone_talking() and g.dlg!=null,"Ring Arturito from the court")
+	await t._skip_dialog(false)
+	await t._frames(21)
+	t._check(q.called and q.at_court() and g._ask!=null,"Same organiser offers a game after the call")
+	if g._ask!=null:
+		g._ask_pick(0)
+		t._check(ui.state=="menu","Golismeo offers free play after the call")
+		ui.close()
 
 func _lines(g) -> void:
 	for i in 20:
@@ -283,10 +351,8 @@ func _end_game(ui) -> void:
 	ui.game.score = [4,4]
 	ui.game.left = [1,0]
 	ui.game.balls[0].p = Vector3(0,Match.JACK,8)
-	ui.angle = 0
+	ui._aim(Vector2(0,7.7))
 	ui.action("fire")
-	ui.power = 7.7
-	ui.action("release")
 	ui.precision = 0
 	ui.action("fire")
 	for i in 200:

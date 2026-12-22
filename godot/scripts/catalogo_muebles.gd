@@ -73,7 +73,15 @@ const POOLS := {
 }
 const REPEAT := ["chair","lamp","round","pouf","coatstand","globes"]
 
+const NAVIDAD := {
+	"na_abeto":["Abeto","Fir","festive",42,2,2,0x19563e,0xd13631],
+	"na_flor":["Flor de Pascua","Poinsettia","festive",9,1,1,0x316542,0xc22332],
+	"na_portal":["Portal de Belén","Nativity","festive",28,2,1,0x875534,0xeabb63],
+	"na_velas":["Centro de velas","Candles","festive",12,1,1,0x185437,0xb42b22]
+}
+
 static func model(id: String) -> Array:
+	if NAVIDAD.has(id): return NAVIDAD[id]
 	if MARKET.has(id):
 		return MARKET[id]
 	if id=="sofa_tulio":
@@ -81,13 +89,14 @@ static func model(id: String) -> Array:
 	return HEIRLOOMS[id] if HEIRLOOMS.has(id) else ITEMS[id]
 
 static func title(id: String) -> String:
+	if NAVIDAD.has(id): return Loc.t(id)
 	if MARKET.has(id):
 		return Loc.t("inv_n_"+id)
 	var row: Array = Home.INFO[id] if Home.INFO.has(id) else model(id)
 	return row[0 if Loc.lang=="es" else 1]
 
 static func known(id: String) -> bool:
-	return MARKET.has(id) or ITEMS.has(id) or Home.INFO.has(id) or HEIRLOOMS.has(id)
+	return NAVIDAD.has(id) or MARKET.has(id) or ITEMS.has(id) or Home.INFO.has(id) or HEIRLOOMS.has(id)
 
 static func price(id: String) -> int:
 	return model(id)[3]

@@ -59,6 +59,7 @@ static func start(w) -> Node3D:
 var _blocks := {}           # Vector2i cell -> [ring...] (the blocks of houses)
 var _areas := {}            # Vector2i cell -> [[ring, kind]...]
 var _places: Array = []     # [inverse transform, local Rect2 grown a metre] of each place built by hand
+var _post_bounds: Array[Rect2] = []
 var _indexed := {}          # instance id -> true: the places built by hand already in _places (late_places: the rest)
 const GRID := 32.0
 
@@ -90,6 +91,11 @@ const PAVED_RINGS := [[882.7, 99.8, 882.5, 98.8, 882.4, 97.8, 882.3, 96.9, 882.2
 func _index() -> void:
 	if not MapData._floors_loaded:               # (the floors laid by hand, data/aceras_suelos.json: _ground_ok keeps off them)
 		MapData._floors_load()
+	# Nearby grass queries use the block grid, never a scan of all the posts.
+	for bounds in _post_bounds:
+		var ring := PackedVector2Array([bounds.position, Vector2(bounds.end.x, bounds.position.y),
+			bounds.end, Vector2(bounds.position.x, bounds.end.y)])
+		_grid_put(_blocks, ring, ring)
 	for ring in MapData.outlines:
 		var r: PackedVector2Array = ring
 		if r.size() >= 3:
@@ -104,6 +110,10 @@ func _index() -> void:
 			var side := along.orthogonal() * (float(zone.road_hw) + 0.9)
 			var strip := PackedVector2Array([a-along-side,a-along+side,b+along+side,b+along-side])
 			_grid_put(_blocks,strip,strip)
+		# Open landscaped ground, independent of solid building outlines.
+		for plot in world.street_plots:
+			if plot.has("cleared"):
+				_grid_put(_blocks,plot.cleared,plot.cleared)
 	for pr in PAVED_RINGS:
 		var rr := PackedVector2Array()
 		for i in range(0, pr.size(), 2):
@@ -148,6 +158,15 @@ func _index_places() -> void:
 					_room_rects = record["rooms"]
 	for c in world.get_children():
 		if c is Node3D and _hand_built(c):
+			# The street signs and lamps share a parent across several districts.
+			# A single bounding box would clear 1.8 km² between unrelated posts.
+			if c == world.get("senales_urbanas"):
+				for post in c.get_children():
+					if post is RigidBody3D:
+						var p: Vector3 = post.global_position
+						_post_bounds.append(Rect2(Vector2(p.x, p.z), Vector2.ZERO).grow(1.2))
+				_indexed[c.get_instance_id()] = true
+				continue
 			var r = _place_rect(c)
 			if r != null:            # (one with nothing built in it yet, the Sala Cavernas's inside: late_places, once it has)
 				if baking and c.has_method("_draw_interior"):
@@ -373,6 +392,19 @@ var _alcorques: Array = []      # [Vector2 pos, float heading] for the square tr
 const TREE_GAP := 7.0
 var _t0 := 0
 
+func _plant_trees() -> void:
+	world.add_trees(trees)
+	# Hand-planted groves are appended last in plot order. Fit the same
+	# instance transforms on both a cache hit and a fresh planting.
+	if MapData.town=="":
+		var first: int = world.tree_info.size()
+		for i in range(world.street_plots.size()-1,-1,-1):
+			var plot: Dictionary = world.street_plots[i]
+			if plot.has("grove"):
+				first -= plot.grove.size()
+				if plot.has("fit_trees"):
+					plot.fit_trees.call(world,first,plot.grove)
+
 func step() -> bool:
 	var stop := Time.get_ticks_usec() + 12000
 	if _phase == 0:
@@ -387,7 +419,7 @@ func step() -> bool:
 			_near_layer()
 			var t3 := Time.get_ticks_msec()
 			trees = cached["trees"]
-			world.add_trees(trees)
+			_plant_trees()
 			_phase = 2
 			ready_done = true
 			if OS.get_cmdline_user_args().has("--timing"):
@@ -463,11 +495,16 @@ func step() -> bool:
 		for i in range(0, OLIVAR_TC.size(), 4):
 			trees.append([OLIVAR_TC[i], OLIVAR_TC[i + 1], 1, OLIVAR_TC[i + 2], OLIVAR_TC[i + 3], true])     # (an olive, with its fruit if the world takes it)
 			_take(Vector2(OLIVAR_TC[i], OLIVAR_TC[i + 1]))
+		if MapData.town == "":
+			for plot in world.street_plots:
+				for ht in plot.get("grove",[]):
+					trees.append(ht.duplicate())
+					_take(Vector2(ht[0],ht[1]))
 		var bufs := _plant(_kept, _rng)
 		_add_alcorques(bufs)
 		_show(bufs)
 		_near_layer()
-		world.add_trees(trees)
+		_plant_trees()
 		_save(bufs)
 		_phase = 2
 		ready_done = true
@@ -571,6 +608,9 @@ func _in_block(p: Vector2) -> bool:
 	return false
 
 func _in_place_pad(p: Vector2, pad: float) -> bool:
+	for bounds in _post_bounds:
+		if bounds.grow(pad).has_point(p):
+			return true
 	for pl in _places:
 		var l: Vector3 = (pl[0] as Transform3D) * Vector3(p.x, 0.0, p.y)
 		if (pl[1] as Rect2).grow(pad).has_point(Vector2(l.x, l.z)):
@@ -1145,14 +1185,17 @@ func _near_layer() -> void:
 ## Worked out once and kept (as world.gd keeps the ground's sheets): again only when the map, the places built by
 ## hand or VERSION change; the self-test uses the same (where they grow is no test's business, and it saves seconds a run).
 const CACHE := "user://matojos.cache"
-const VERSION := 32         # (32: zone roads; 31: none on the houses' pavements, floors laid by hand, decks or in the garages' bays; 29: the hostal's gravel out to the road, the paving before tur_7801; 28: the gravel before the hostal of the Carretera Antigua, ate_10g; 27: one more forecourt; 26: the forecourts of the Carretera Antigua, PAVED_RINGS; 25: and on west to x -316 between the house's back and the office, Pretil 6 Dec; 24: that yard reaches the house's east wall, x -302; 23: Plásticos Gaspar's paved yard, PAVED_YARDS; 22: no green patches round those naves; 21: the trees and weeds round the naves south of the stream, 6 Dec 2026; 19, 20: the batch C's trees, olive grove and green ground by the bridge, 6 Dec 2026; 11, 12: the Viñas gardens, 13-17: the Camino de las Sierras, 5 Dec 2026, 18: its first dirt track by hand, 6 Dec; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
+const VERSION := 58         # (58: individual street posts; 56–57: Ruiseñor, 55: street floors; 54: raised verges and field; 53: Reyes Católicos and Nueva; 51: Oasis courts; 48: Turleque verges and pines; 46: Cervantes neighbors; 45: Monjas and six infills; 44: Clavel, Cipreses y cierres; 43: Travesía de las Viñas, cierre del callejón; 41: Cipreses gates and builder's yard; 39: Arroyuelo Medio orchards; 37: Santo and Huertos enclosures; 36: Úrsula rear courts and Ugena park; 35: Ugena garden and street enclosures; 34: Plaza de la Magdalena; 33: Sueños playground and new street plots; 32: zone roads; 31: none on the houses' pavements, floors laid by hand, decks or in the garages' bays; 29: the hostal's gravel out to the road, the paving before tur_7801; 28: the gravel before the hostal of the Carretera Antigua, ate_10g; 27: one more forecourt; 26: the forecourts of the Carretera Antigua, PAVED_RINGS; 25: and on west to x -316 between the house's back and the office, Pretil 6 Dec; 24: that yard reaches the house's east wall, x -302; 23: Plásticos Gaspar's paved yard, PAVED_YARDS; 22: no green patches round those naves; 21: the trees and weeds round the naves south of the stream, 6 Dec 2026; 19, 20: the batch C's trees, olive grove and green ground by the bridge, 6 Dec 2026; 11, 12: the Viñas gardens, 13-17: the Camino de las Sierras, 5 Dec 2026, 18: its first dirt track by hand, 6 Dec; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
 
 func _key() -> String:
 	var sig := 0.0
+	for bounds in _post_bounds:
+		sig += bounds.position.x * 0.37 + bounds.position.y * 0.11
 	for pl in _places:
 		var r: Rect2 = pl[1]
 		sig += r.position.x * 0.37 + r.position.y * 0.11 + r.size.x + r.size.y * 3.0
-	return "%d|%s|%d|%.1f" % [VERSION, FileAccess.get_md5(MapData.data_file("map.json")), _places.size(), sig]
+	var slabs := FileAccess.get_md5("res://data/aceras_enlaces.json") if MapData.town == "" else ""
+	return "%d|%s|%d|%.1f" % [VERSION, FileAccess.get_md5(MapData.data_file("map.json")), _places.size(), sig] + slabs
 
 const Envio = preload("res://scripts/envio.gd")      # (the package may bring it made: envio.gd)
 func _load() -> Dictionary:

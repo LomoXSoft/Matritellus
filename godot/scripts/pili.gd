@@ -382,6 +382,7 @@ func talk(who) -> bool:
 			who.tick_bark(BARK_EVERY)
 			daily.start(who)
 			return true
+		if G.folk.amistad.chat(who): return true
 		var pool: Array = Loc.t("pili_after")
 		var lines: Array = pool[_after_i % pool.size()]
 		_after_i += 1
@@ -429,6 +430,7 @@ func _finish(who) -> void:
 		G.side = null
 	G.money += PAY
 	G._refresh_counts()
+	G.chismes.mission_over("pili")
 	G.diario.publish("pili")
 	G.folk.add("pili", 5)
 	G.add_pc(PC, true)

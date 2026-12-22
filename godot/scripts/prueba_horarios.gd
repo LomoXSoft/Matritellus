@@ -35,6 +35,20 @@ func run(t, game) -> bool:
 	g.eventos.set_paused(false)
 	g.eventos.get_event("mercao").recao.quiet = true
 	t._check(ids.size() == 16 and ids.all(func(id): return is_instance_valid(g.named.get(id))), "16 neighbours on the town map")
+	if OS.get_cmdline_user_args().has("--cuartos-fotos"):
+		await _cuartos_photos(t)
+		return true
+	if OS.get_cmdline_user_args().has("--petanca-vida"):
+		await _arturito(t)
+		return true
+	if OS.get_cmdline_user_args().has("--juani-vida"):
+		_juani(t)
+		if OS.get_cmdline_user_args().has("--juani-arco"):
+			await _juani_gate(t)
+		return true
+	_cuartos(t)
+	if OS.get_cmdline_user_args().has("--cuartos-vida"):
+		return true
 	_edges(t)
 	if OS.get_cmdline_user_args().has("--regresos"):
 		ids = ["alcalde","ecoletas"]
@@ -273,3 +287,326 @@ func _priority(t) -> void:
 	g.side = {"id":"estacion","stage":"tres","who":""}
 	g.eco.sync_routine()
 	t._check(g.eco.n in g.plataforma.givers(false), "Alberto gets El Ecoletas even overnight after a full week")
+
+# Run separately from the other neighbours so the market and its stalls
+# belong to this day. Leave no bets unlocked for the rest of the test.
+func _cuartos(t) -> void:
+	var a = g.apuestas
+	var n = a.n
+	var before := [g.day_n,g.weekday,g.clock,g.player.p,g.unlocked.get("apuestas"),g.chavisca,g.time]
+	g.unlocked.apuestas = 1
+	for near in [false,true]:
+		g.chavisca = near
+		g.clock = 0.0
+		g.day_n = 0
+		g.weekday = 0
+		g.player.p = Vector2(7000,7000)
+		a.sync_routine(true)
+		var visited := {}
+		var walking := 0
+		var blocked := 0
+		var jumps_seen := 0
+		var per_day := int(g.day_seconds)
+		for second in 7 * per_day:
+			g.time += 1
+			g.day_n = second / per_day
+			g.weekday = g.day_n
+			g.clock = (second % per_day) * 24.0 / per_day
+			if not n.away and _step(n):
+				walking += 1
+			var outside: bool = a.venue not in a.ROOMS and not n.away
+			g.player.p = n.p + Vector2(4,1) if near and outside else Vector2(7000,7000)
+			var start: Vector2 = n.p
+			a.sync_routine()
+			if near and outside and not n.away and a.venue not in a.ROOMS and start.distance_to(n.p)>2.6:
+				jumps_seen += 1
+			if second % 60 == 0 and not near and a.givers(true).has(n) != (g.clock>=10 and g.clock<23):
+				blocked += 1
+			if n.away or n.walker or a.venue=="casa" or a.venue!=a._plan() or n.p.distance_to(n.home)>1.0:
+				continue
+			var slot := str(g.weekday)+"/"+str(a.venue)
+			visited[slot] = visited.get(slot,0)+1
+		var misses := []
+		for day in 7:
+			for task in a.WEEK[day]:
+				var key := str(day)+"/"+str(task)
+				if task!="casa" and visited.get(key,0)<h.VISIT:
+					misses.append(key)
+		print("CUARTOS near=",near," walking_s=",walking," seconds=",visited," missing=",misses)
+		t._check(misses.is_empty() and visited.size()==13, "Julianito completes all 13 weekly activities, near="+str(near))
+		t._check(blocked==0 and jumps_seen==0, "Julianito has no street jumps or missed bets, near="+str(near))
+	g.chavisca = false
+	g.weekday = 1
+	g.clock = 11.0
+	var old_stats: Dictionary = g.stats.duplicate(true)
+	g.stats.recao_quien = n.id
+	g.stats.recao = "give"
+	a.sync_routine(true)
+	t._check(not n.away and a.venue=="barrio" and g.marcas.source(n)==n.p and a.zone.p!=n.p, "An errand points to the recipient, not the betting zone")
+	g.stats = old_stats
+	g.weekday = 0
+	g.clock = 11.0
+	g.player.p = Vector2(7000,7000)
+	a._arrive("campo",a.spot(),true)
+	a._called = true
+	a.sync_routine()
+	g.clock += 0.3
+	a.sync_routine()
+	t._check(not a._called and a.venue=="loteria" and a.n==n and g.marcas.source(n)==a.zone.p, "Leaving the ground sends the same neighbour back to today's activity")
+	g.day_n = before[0]
+	g.weekday = before[1]
+	g.clock = before[2]
+	g.player.p = before[3]
+	g.chavisca = before[5]
+	g.time = before[6]
+	if before[4]==null:
+		g.unlocked.erase("apuestas")
+	else:
+		g.unlocked.apuestas = before[4]
+	h.clear(n.id)
+	a.place_npc()
+
+func _cuartos_photos(t) -> void:
+	t.shots = true
+	g.unlocked.apuestas = 1
+	var a = g.apuestas
+	var centre = g.world.centro_dia.dentro
+	var bar = g.world.reencuentro.dentro
+	var kiosk = g.rufiano.kiosk()
+	a._quiet_until = g.time + 60.0
+	var normal: Vector2 = kiosk.seller_spot.direction_to(kiosk.buyer_spot)
+	var lateral := Vector2(-normal.y,normal.x)
+	for entry in [[0,11.0,null,"loteria"],[4,11.0,bar,"reencuentro"],[4,18.0,centre,"cartas"]]:
+		g.weekday = entry[0]
+		g.set_time(entry[1])
+		g.rufiano._sync(true)
+		var room = entry[2]
+		if room != null:
+			g._use_door(true,room)
+		else:
+			g.player.p = kiosk.buyer_spot+normal*3.0
+			g.player.sync()
+		a.sync_routine(true)
+		await t._frames(42)
+		t._check(absf(angle_difference(a.n.h,a.idle_heading)) < 0.2, "Facing the activity at "+entry[3])
+		t._check(a.venue==entry[3] and a.n.visible and a._cards.visible==(room==centre), "Julianito at "+entry[3])
+		var eye: Vector2 = kiosk.buyer_spot+normal*2.25+lateral*4.3
+		var point: Vector2 = a.n.p-normal*0.6
+		if room==centre:
+			eye = centre.ORIGIN+Vector2(1.02,2.38)
+			point = centre.ORIGIN+Vector2(3.13,5.10)
+		elif room==bar:
+			eye = bar.origin+Vector2(-4.4,1.14)
+			point = bar.origin+Vector2(-6.37,5.02)
+		await preload("res://scripts/prueba_centro_dia.gd").new()._photo(t,g,"cuartos_"+entry[3],eye,point,2.43,1.08,54.0)
+		if room!=null:
+			g._use_door(false,room)
+
+func _juani(t) -> void:
+	var j = g.juani
+	var n = j.n
+	var mass = g.eventos.get_event("misa")
+	mass.gente.on = true
+	mass.off = false
+	var previous_time: float = g.time
+	g.stats.est_done = true
+	g.stats.erase("ju_done")
+	g.stats.ju_on = true
+	g.weekday = 4
+	g.clock = 21.0
+	j.restore()
+	j.sync_routine()
+	t._check(j.givers(true).has(n) and not j._rushing and not mass.gente.attendees().has(n), "Friday at night the pending hunt keeps Juani at the cemetery")
+	g.stats.erase("ju_on")
+	for near in [false,true]:
+		g.chavisca = near
+		g.stats.ju_done = not near
+		g.day_n = 0
+		g.weekday = 0
+		g.clock = 0.0
+		g.player.p = Vector2(7000,7000)
+		j.restore()
+		var visits := {}
+		var rush := 0
+		var sprint_outside := 0
+		var pop := 0
+		var per_day := int(g.day_seconds)
+		var prev := ""
+		for second in 7 * per_day:
+			g.time += 1
+			g.day_n = second / per_day
+			g.weekday = g.day_n
+			g.clock = (second % per_day) * 24.0 / per_day
+			if not n.away:
+				_step(n)
+			var watching: bool = near and not n.away
+			g.player.p = n.p + Vector2(4,1) if watching else Vector2(7000,7000)
+			var start: Vector2 = n.p
+			j.sync_routine()
+			if watching and not n.away and j.venue!="compras" and start.distance_to(n.p)>2.6:
+				pop += 1
+			if n.wspeed > 2.6:
+				if g.weekday == 4 and g.clock >= 21.0 and j.cm.to_frame(n.p).x >= -1.0 and n.walker:
+					rush += 1
+				else:
+					sprint_outside += 1
+			if j.venue == "cementerio" and n.still:
+				j._rounds(1.0)
+			if prev != j.venue:
+				print("JUANI day=",g.weekday," hour=",snappedf(g.clock,0.01)," at=",j.venue, " p=",n.p)
+				prev = j.venue
+			if n.away or n.walker or j.venue=="casa" or j.venue!=j._plan():
+				continue
+			var key := str(g.weekday)+"/"+str(j.venue)
+			visits[key] = visits.get(key,0)+1
+		var missing := []
+		for day in 7:
+			for place in j.WEEK[day]:
+				if place != "casa" and visits.get(str(day)+"/"+place,0) < h.VISIT:
+					missing.append(str(day)+"/"+place)
+		print("JUANI near=",near," visits=",visits," missing=",missing," running_s=",rush," pop=",pop)
+		t._check(missing.is_empty() and visits.size()==11, "Juani completes her weekly visits, near="+str(near))
+		t._check(pop==0 and sprint_outside==0 and (not near or rush>0) and n.wspeed==j._pace, "Friday rush only inside the cemetery and no jumps, near="+str(near))
+		t._check(mass.gente.attendees().has(n.id), "Mass has the same Juani, near="+str(near))
+		g.weekday = 2
+		g.clock = 18.0
+		t._check(r.intent("paca","old","")[0]=="square" and j._plan()=="paca","Wednesday meeting in the square")
+	g.weekday = 6
+	g.clock = 11.0
+	g.day_n = 6
+	j.sync_routine(true)
+	g.clock = 12.0
+	mass.gente._named_sync(g.clock,true)
+	var entered: bool = mass.gente.held.get(n.id,{}).get("stage")=="inside"
+	var seat: Vector2 = n.p
+	j.sync_routine()
+	t._check(entered and n.p == seat, "Sunday mass seats Juani and keeps control")
+	g.clock = 13.3
+	mass.gente._named_sync(g.clock,true)
+	mass.gente._named_sync(g.clock,true)
+	t._check(not mass.gente.held.has(n.id) and n.p.distance_to(seat)>1.0,"Juani leaves mass with the congregation")
+	g.chavisca = false
+	g.stats.erase("ju_done")
+	g.time = previous_time
+	j.restore()
+	t._check(not n.away and j.venue=="cementerio" and j.givers(true).has(n) and n.p.distance_to(g.luto._node(3,4))<2.0, "Loading an earlier story restores her by the graves")
+
+func _juani_gate(t) -> void:
+	var j = g.juani
+	var n = j.n
+	var cm = j.cm
+	g.stats.ju_done = true
+	g.weekday = 4
+	g.day_n = 4
+	g.set_time(20.6)
+	var from: Vector2 = g.luto._node(0,4)
+	var outward: Vector2 = cm.gate_out.direction_to(cm.gate_in)
+	var side := Vector2(-outward.y,outward.x)
+	g.player.p = from+side*2.7
+	g.player.sync()
+	j.restore()
+	j._arrive("cementerio",from,true)
+	j._wait = 99
+	j._bark_t = 99
+	g.hud.play_ui.visible = false
+	g.player.visible = false
+	t.shots = OS.get_cmdline_user_args().has("--window")
+	var eye: Vector2 = from+outward*4.5+side*3.1
+	await t._view_at(MapData.at(eye,1.8), MapData.at(from,1.2),"juani_antes",49.0)
+	g.set_time(21.0)
+	j.sync_routine()
+	t._check(j._rushing and n.wspeed==j.HURRY and n.wpts.has(cm.gate_out) and n.wpts.has(cm.gate_in),"Friday route goes through the arch")
+	await t._frames(61)
+	var target: Vector2 = cm.gate_out + outward*4.4
+	eye = cm.gate_in+outward*0.9+side*0.65
+	await t._view_at(MapData.at(eye,1.55),MapData.at(target,1.20),"juani_prisa",57.0)
+	var running: bool = n.run_k>0.1
+	var crossed := false
+	for i in 330:
+		await t._frames(5)
+		if i % 30 == 0:
+			print("JUANI gate ",cm.to_frame(n.p)," speed=",n.wspeed," leg=",n.wi," of ",n.wpts.size()," venue=",j.venue)
+		running = running or n.run_k>0.1
+		if n.p.distance_to(cm.gate_in)<1.9:
+			crossed = true
+		if not j._rushing and j.venue == "parada":
+			break
+	t._check(crossed and running and not j._rushing and n.wspeed==j._pace, "Real physics through arch, then walking again (position %s, gate %s)" % [n.p,cm.gate_in])
+	t._check(j.venue == "parada" and n.p.distance_to(cm.bus_stop) < 2.6, "Juani reaches the shelter on foot (remaining %.2f m)" % n.p.distance_to(cm.bus_stop))
+
+func _arturito(t) -> void:
+	var q = g.petanca
+	var n = q.n
+	var per_day := int(g.day_seconds)
+	for near in [false,true]:
+		g.chavisca = near
+		g.day_n = 0
+		g.weekday = 0
+		g.clock = 0
+		g.player.p = Vector2(7000,7000)
+		q.restore()
+		var stops := {}
+		var absent := 0
+		var pops := 0
+		for second in 7 * per_day:
+			g.time += 1
+			g.day_n = second / per_day
+			g.weekday = g.day_n
+			g.clock = (second % per_day) * 24.0 / per_day
+			if not n.away:
+				_step(n)
+			var watching: bool = near and not n.away
+			g.player.p = n.p + Vector2(4,1) if watching else Vector2(7000,7000)
+			var start: Vector2 = n.p
+			var prev: String = q.venue
+			q.sync_hours()
+			if watching and not n.away and start.distance_to(n.p)>2.6 and prev not in ["facundo","desayuno"] and q.venue not in ["facundo","desayuno"]:
+				pops += 1
+			if q.shift() and (not q.at_court() or n.p.distance_to(q.Lane.ORIGIN)>2.6):
+				if absent<3: print("late ",g.weekday," ",g.clock," ",n.p," ",q.venue," ",n.state," ",n.walker)
+				absent += 1
+			if q.venue not in ["pista","casa"] and not n.walker and not n.away:
+				var k: String = str(g.weekday)+q.venue
+				stops[k] = stops.get(k,0)+1
+		print("Arturito, follower=",near," ",stops," missed seconds=",absent," pops=",pops)
+		t._check(absent==0 and pops==0,"All twelve shifts covered without visible jumps, follower="+str(near))
+		for k in ["0terraza","1ropa","2desayuno","3perchos","4terraza","5paseo","5facundo"]:
+			t._check(stops.get(k,0)>=30,"Arturito visit "+k)
+	g.clock = 19.95
+	q.restore()
+	q.panel.open("practice")
+	g.clock = 20.25
+	q.sync_hours()
+	t._check(q.at_court(),"A game runs past closing without losing Arturito")
+	q.panel.close()
+	g.player.p = q.zone.p
+	q.sync_hours()
+	t._check(n.walker and not n.away,"Arturito leaves on foot after the last game")
+	g.time += 2
+	g.player.p = Vector2(7000,7000)
+	q.sync_hours()
+	t._check(q.can_call(),"Golismeo can phone Arturito out of hours")
+	g.chavisca = false
+	t._check(not q.can_call(),"Story mode respects closing")
+
+	if OS.get_cmdline_user_args().has("--petanca-verja"):
+		g.weekday = 1
+		g.day_n = 1
+		g.set_time(9.4)
+		g.player.p = q.Lane.spot(0,-4.0)
+		g.player.sync()
+		q.restore()
+		g.set_time(9.47)
+		q.sync_hours()
+		t._check(n.walker and not n.away, "Walk to the morning shift when the player is at the court")
+		var gate: Vector2 = q.entrance()[2]
+		var crossed := false
+		var jumped := false
+		for i in 310:
+			var start: Vector2 = n.p
+			await t._frames(6)
+			if start.distance_to(n.p)>1.5: jumped = true
+			if n.p.distance_to(gate)<1.9: crossed = true
+			if q.at_court() and n.p.distance_to(q.Lane.ORIGIN)<0.7: break
+		print("Arturito gate ",crossed," pop ",jumped," at ",n.p," hour ",g.clock," leg ",n.wi," of ",n.wpts.size())
+		t._check(crossed and not jumped and q.at_court() and g.clock<10.0, "Real physics through gate before opening")

@@ -119,31 +119,35 @@ var away := false            # riding in the player's car
 var aparte = null            # the set off the map they stand in (apartes.gd), null in the town
 var _label: Label3D
 var _bark_t := 0.0
+var wave_left := 0.0
+
+## Overlay the empty left hand on the usual walking pose. The phone,
+## shopping trolley and other carried items stay in the right hand.
+func wave_pose() -> void:
+	if _hl == null or state not in ["idle","walk"] or guard or phone:
+		wave_left = 0.0
+		return
+	var elapsed := 1.45-wave_left
+	var blend := smoothstep(0.0,0.28,elapsed)*smoothstep(0.0,0.34,wave_left)
+	var angle := sin(elapsed*13.0)
+	var raised := Vector3(-_hx-0.18-angle*0.095,1.39-absf(angle)*0.035,0.32)
+	_hl.position = _hl.position.lerp(raised,blend)
 
 func shown_name() -> String:
 	return Loc.t(name_key) if name_key != "" else display_name
 
 func bark(text: String, dur := 2.6) -> void:
 	if _label == null:
-		_label = Label3D.new()
-		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_label.no_depth_test = true
-		_label.pixel_size = 0.011
-		_label.font_size = 34
-		_label.outline_size = 12
-		_label.modulate = Color(1, 1, 1)
-		_label.outline_modulate = Color(0.29, 0.2, 0.14)
+		_label = preload("res://scripts/murmullo.gd").new()
 		_label.position = Vector3(0, 2.5 * size, 0)
-		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_label.width = 420
 		# Longer remarks grow upward, clear of the face and the courier's helmet.
 		var pizza := id in ["reparto_toti","reparto_miguelangel"]
-		if lines_key == "multiusos" or id == "emir_kaya" or pizza:
+		if lines_key == "multiusos" or id in ["emir_kaya","juani","arturito","brofost","primo"] or pizza:
 			_label.width = 560
 			_label.pixel_size = 0.0085
 			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 			_label.position.y = 2.81 if pizza else (2.36 if id == "emir_kaya" else 2.06 * size)
-		if get_meta("mercao", "") == "estraperlo":
+		if get_meta("mercao", "") == "estraperlo" or id in ["primo","brofost"]:
 			# Leave the talk prompt over the cap, below his short aside.
 			_label.position.y = 3.17 * size
 			_label.pixel_size = 0.0068
@@ -178,6 +182,8 @@ func is_barking() -> bool:
 	return _bark_t > 0.0
 
 func tick_bark(dt: float) -> void:
+	if wave_left>0.0:
+		wave_left = maxf(0.0,wave_left-dt)
 	if _bark_t > 0.0:
 		_bark_t -= dt
 		if _bark_t <= 0.0:

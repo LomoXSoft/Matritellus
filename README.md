@@ -168,6 +168,7 @@ Versiones:
 | 0.5.4 | 17/12/2026 | [Aquí se viene a descansar](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.4). Piscina de verano y visita a la climatizada, la historia de la Josefa, petanca, cartas y secretos de Wenceslao. Renovados el boxeo, los perchos y el visor del dron. En Android se protege el progreso al pausar y cambiar de aplicación. |
 | 0.5.5 | 18/12/2026 | [Teclado del padrón](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.5). En Android vuelve a abrirse al tocar «Nombre» y conserva lo que llevabas escrito. El botón «ABC» permite escribir y firmar con el teclado del juego. |
 | 0.5.6 | 20/12/2026 | [¿Y tú de quién eres?](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.6). La ruta del Sintrom, los repartos de Correa y el concurso de Radio Patio. Nuevos vehículos, locales y rutinas de los vecinos. Carga más rápida en PC y mejoras en la recuperación de la caché en Android. |
+| 0.6.0 | Candidata | Navidad en Madridejos y el álbum de Chema el Cronista. La parte de la Eufrasia, la Copa Mototrucá, garaje, pintura y nuevos encargos. Mejoras en las calles, el alumbrado, el tráfico y los controles táctiles. |
 
 ## Varias sesiones en la misma carpeta
 

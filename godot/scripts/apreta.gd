@@ -109,13 +109,13 @@ func build(_crate: bool) -> void:
 		var lens = ball(LENS,0.778,0.861,0.112*s,0.071,0.04,0.076)
 		lens.rotation.y = -0.5*s
 		ball(GOLD,0.545,0.867,0.226*s,0.038,0.018,0.017)
-	P.merge_under(frame)
+	_merge_shell(frame)
 	_group(mirror,Vector3(0.48,0.93,0),frame)
 	for s in [-1,1]:
 		bar(DARK,Vector3(0.487,0.923,0.156*s),Vector3(0.424,1.094,0.309*s),0.012)
 		ball(DARK,0.423,1.092,0.31*s,0.044,0.043,0.083)
 		ball(CHROME,0.399,1.092,0.31*s,0.026,0.034,0.07)
-	P.merge_under(mirror)
+	_merge_shell(mirror)
 	frame.add_child(beam)
 	beam.position = Vector3(0.854,0.862,0)
 	beam.rotation = Vector3(-0.14,-PI/2,0)
@@ -141,7 +141,7 @@ func build(_crate: bool) -> void:
 		bar(IRON,Vector3(0.276,0.949,0.231*s),Vector3(0.229,bar_height,0.357*s),0.025)
 	box(stripe,HALF+0.083,TYRE+0.053,0.066,0.042,0.084,0.032,-0.46)
 	mud(paint,HALF,TYRE+0.055,0.15,0.64,3.0)
-	P.merge_under(fork)
+	_merge_shell(fork)
 	for x in [-HALF,HALF]:
 		var wheel := Node3D.new()
 		wheels.append(wheel)

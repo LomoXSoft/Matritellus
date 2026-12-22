@@ -252,6 +252,7 @@ func _race(t,g,q,key: String) -> void:
 			await _race_photo(t,g,p,prefix+("fuente" if key=="cristo" else "final"))
 	print("Copa ",key," time ",p.result_time," distances ",p.me.s," / ",p.maxi.s," hits ",p.hits)
 	t._check(peak>4 and peak<=20.0/3.6+0.001,"speed bounded by motor")
+	t._check(g.stats.get("chismes",[]).filter(func(item):return item.id=="paseito").size()==1,"One Paseíto story across all tracks")
 	t._check(p.stage=="result" and p.won and p.record and g.stats.get("maxi_wins",0)==wins+1 and p.me.lap==p.track.laps and p.me.next==p.checkpoints.size(),"win after every checkpoint and save time")
 	if t.shots:
 		p.queue_redraw()

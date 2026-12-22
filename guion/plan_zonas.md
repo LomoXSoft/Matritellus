@@ -721,6 +721,19 @@ Nuevo: `esqueleto.gd` (con `toledo_15.gd` y `arroyuelo_55.gd`) no deja nada fuer
     - En la 0.5.0 va en el paquete, pero no hace nada sin `--sitios-cache`.
     - Para la 0.5.1 se amplía sitio por sitio con Pretil.
     - Se enciende cuando ahorre al menos 5–8 s en el Realme y haya pasado allí una tanda completa de pruebas, incluido el primer arranque tras actualizar.
+- **La vuelta de Camuñas en el Realme** (0.5.0, 15 dic; ImportarCoconia; `logs/realme_20261215_vuelta_camunas_arreglo.log` y `…_logcat.log`):
+  - Con el arreglo de Sistemas ya no se congela. Antes eran 5,0 s de golpe, con 1726 mallas para el final.
+  - Ahora se esperan 13,56 s bajo el mapa del viaje, desde «pipelines» hasta `_boot_done` (bucle de `game.gd` ~953). De ellos, 7611 ms son trabajo («going over the faces», 132.626 casillas), y unos 6 s se van en fotogramas.
+  - El motivo: el 3D vuelve en `game.gd:940`, antes de `_settle_pipelines`, y en cada fotograma se dibuja el pueblo entero detrás del mapa, que tapa la pantalla. Son unos 33 ms por fotograma, además de los 40 ms de `VIAJE_BUILT_MS`, a lo largo de ~185 fotogramas.
+  - **Para la 0.5.1** (decisión del usuario, que transmitió Sistemas el 15 dic: «Publícala así, el cambio para la 0.5.1»):
+    - poner `get_viewport().disable_3d = true` justo antes de `while MapData.built_holding:` y `false` al salir, antes de `_booted = true`;
+    - se espera bajar de 13,6 a unos 8 s;
+    - `game.gd` es de Sistemas: avisarle antes y probarlo con el viaje en el PC y una vuelta en el Realme.
+  - Los 7,6 s de trabajo siguen. Para acercarlos a 0 habría que guardar las casillas entre viajes o calcularlas durante la escena de llegada; eso va con la caché de sitios.
+- **La misa en el Realme** (Eventos, 14–15 dic; `logs/movil/misa_realme_2320.log` y `…_0030.log`):
+  - todo el mundo se sienta en 135–234 ms, en un fotograma y con la pantalla en negro;
+  - los 5 coches salen uno por fotograma, a 4–28 ms cada uno;
+  - la prueba `misa` da 43/0 tras corregir la cuenta del gentío en el móvil.
 - **Después, si aún faltara:** con los sitios en la caché, retrasar los lejanos sí sale barato. Leer un sitio cuesta lo que pesan sus mallas y se puede repartir malla a malla bajo el menú, sin tirones.
 - **Dónde va:**
   - los ganchos para guardar y leer, en `obra.gd`, que es de Pretil y lo decide Pretil;

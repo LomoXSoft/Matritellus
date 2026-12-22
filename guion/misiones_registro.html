@@ -35,6 +35,7 @@ flowchart LR
   mazo[&quot;A Dios rogando y con el mazo dando&quot;]:::historia
   sintrom[&quot;La ruta del Sintrom&quot;]:::historia
   archivo[&quot;¿Y tú de quién eres?&quot;]:::historia
+  olivas[&quot;La parte de la Eufrasia&quot;]:::historia
   menu[&quot;El menú de la Josefa&quot;]:::encargo
   luis[&quot;En el amor y en kebab&quot;]:::encargo
   recress[&quot;Un torneo en los Galaxy Recress&quot;]:::encargo
@@ -63,8 +64,10 @@ flowchart LR
   rina[&quot;Recoger el jamón asao&quot;]:::juego
   ajedrez_humano[&quot;Ajedrez humano&quot;]:::juego
   recress_juegos[&quot;Las máquinas del Recress&quot;]:::juego
+  aceituna[&quot;Coger aceituna&quot;]:::juego
   taxi[&quot;El taxi del Kokas&quot;]:::juego
   carreras[&quot;Las Carreras Callejeras&quot;]:::juego
+  perdices[&quot;A salto de mata&quot;]:::juego
   apuestas[&quot;Las apuestas de El Cuartos&quot;]:::juego
   ropa[&quot;Las tiendas de ropa&quot;]:::sistema
   venta_azafran[&quot;Vender azafrán&quot;]:::sistema
@@ -86,6 +89,7 @@ flowchart LR
   trapos --&gt; mazo
   mazo --&gt; sintrom
   sintrom --&gt; archivo
+  archivo --&gt; olivas
   movil --&gt; menu
   menu --&gt; luis
   puente --&gt; recress
@@ -105,6 +109,7 @@ flowchart LR
   menu --&gt; rina
   ajedrez --&gt; ajedrez_humano
   recress --&gt; recress_juegos
+  archivo --&gt; aceituna
   koke --&gt; taxi
   xandro --&gt; carreras
   koke --&gt; apuestas
@@ -129,6 +134,7 @@ flowchart LR
 <tr class='historia'><td>A Dios rogando y con el mazo dando</td><td>historia</td><td>La Josefa</td><td>Los trapos sucios de la Eufrasia</td><td>Tras leer la libreta, coteja los recibos de la Josefa, ayuda a Reme la Taquillera, participa en los recortes y recupera la máquina de coser.</td><td>5 PC, concurso de recortes y portada en la hemeroteca</td></tr>
 <tr class='historia'><td>La ruta del Sintrom</td><td>historia</td><td>Tía Paca</td><td>A Dios rogando y con el mazo dando</td><td>Desde la mañana siguiente a la máquina, de 8 a 14. Comisión del centro de día, tres apoyos y fiesta en Cavernas de 18 a 23.</td><td>5 PC, ficha del ropero y lista, turnos de barra, ropero y baile, tardeo de los domingos y encargo de Bego</td></tr>
 <tr class='historia'><td>¿Y tú de quién eres?</td><td>historia</td><td>Diurno Correa</td><td>La ruta del Sintrom</td><td>Dos días después del tardeo, de lunes a viernes de 8 a 14. Recoge las cartas, reparte con Salva y Chechu y participa en Radio Patio.</td><td>5 PC, calco de la Maruja, portada, dos repartos de Correa y concurso en el Centro de Información Juvenil</td></tr>
+<tr class='historia'><td>La parte de la Eufrasia</td><td>historia</td><td>El Eusebio</td><td>¿Y tú de quién eres?</td><td>Tras el archivo, llama al Eusebio, habla con él o acércate al olivo del kiosco. Compra el hato en la calle Real.</td><td>5 PC, albarán de la Eufrasia, parte de la cosecha, portada y jornadas libres</td></tr>
 <tr class='encargo'><td>El menú de la Josefa</td><td>encargo</td><td>Josefa</td><td>El móvil de la Josefa</td><td>con el negocio informática</td><td>20 €, +10 confianza, 3 PC; abre los restaurantes</td></tr>
 <tr class='encargo'><td>En el amor y en kebab</td><td>encargo</td><td>Don Luis</td><td>El menú de la Josefa</td><td>con los restaurantes, con el kebab abierto</td><td>30 €, +10 confianza, 3 PC y un kebab</td></tr>
 <tr class='encargo'><td>Un torneo en los Galaxy Recress</td><td>encargo</td><td>Alberto</td><td>El puente del Alberto</td><td>con el puente abierto, o te llama 12 h después</td><td>200 €, 3 PC; abre el Recress y sus juegos</td></tr>
@@ -157,8 +163,10 @@ flowchart LR
 <tr class='juego'><td>Recoger el jamón asao</td><td>juego</td><td>Henry</td><td>El menú de la Josefa</td><td>jueves en la Cocina de Henry</td><td>1 PC la primera del día</td></tr>
 <tr class='juego'><td>Ajedrez humano</td><td>juego</td><td>el alcalde</td><td>Partidas en la cabeza</td><td>en la plaza</td><td>4/6/8/12 PC por victoria</td></tr>
 <tr class='juego'><td>Las máquinas del Recress</td><td>juego</td><td>el Recress</td><td>Un torneo en los Galaxy Recress</td><td>Recress abierto 15:00–02:00</td><td>Tokken 9, RALLY 9, Hit The VIP, el reto a Katakumba69</td></tr>
+<tr class='juego'><td>Coger aceituna</td><td>juego</td><td>El Eusebio</td><td>¿Y tú de quién eres?</td><td>En el kiosco o por teléfono, reservando el día siguiente</td><td>Parte de la cosecha, marcas y logros</td></tr>
 <tr class='juego'><td>El taxi del Kokas</td><td>juego</td><td>Koke el Kokas</td><td>El nuevo piloto del Kokas</td><td>una vez al día</td><td>lo que cobres</td></tr>
 <tr class='juego'><td>Las Carreras Callejeras</td><td>juego</td><td>Xandro</td><td>La primera carrera del Xandro</td><td>una carrera al día, de noche</td><td>500 / 200 / 100 €</td></tr>
+<tr class='juego'><td>A salto de mata</td><td>juego</td><td>Saturnino «Perdigones»</td><td>—</td><td>En el Parque de los Patos tras conocer a Saturnino</td><td>Hasta 50 € y 5 P.C. al día en Historia, solo dinero en Golismeo. Récord y logro El rey del coto</td></tr>
 <tr class='juego'><td>Las apuestas de El Cuartos</td><td>juego</td><td>Julianito El Cuartos</td><td>El nuevo piloto del Kokas</td><td>campo nuevo 10:00–23:00, un partido al día</td><td>cuota por población, hasta 500 €</td></tr>
 <tr class='sistema'><td>Las tiendas de ropa</td><td>sistema</td><td>las tiendas de ropa</td><td>A falta de pan...</td><td>tras el Vizum</td><td>ropa</td></tr>
 <tr class='sistema'><td>Vender azafrán</td><td>sistema</td><td>las tiendas de azafrán</td><td>Hacienda somos todos</td><td>tras la charla del curro</td><td>50 € la rosa</td></tr>

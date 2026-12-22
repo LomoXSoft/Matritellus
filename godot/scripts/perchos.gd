@@ -586,6 +586,7 @@ func talk(who_n) -> bool:
 	if who_n != n or active or not is_open() or G.paseos.out(n):
 		return false
 	if not can_play():
+		if G.folk.amistad.chat(n): return true
 		G.say(n.shown_name(), Loc.t("felipe_cerrao").pick_random(), n.voice)
 		return true
 	var before: String = G.phase

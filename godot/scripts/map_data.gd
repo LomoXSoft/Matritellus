@@ -198,6 +198,14 @@ func _read() -> void:
 	wall_y = data.get("wall_y", [])
 	looks = data.get("looks", [])
 	houses = data.get("houses", [])
+	# The house cache tracks the survey and builder in lotes.gd and caches_envio.py.
+	if town == "":
+		preload("res://scripts/medianeras.gd").apply(houses)
+		# Heights at the eaves (54) and front gable (74).
+		for house: Dictionary in houses:
+			if house.id in ["clavel_54","clavel_74"]:
+				house.clavel = true
+				house.h = 6.89 if house.id == "clavel_54" else 7.0005
 	var rel: Dictionary = data.get("relief", {})
 	if not rel.is_empty():
 		rg = float(rel["g"]); rx0 = float(rel["x0"]); rz0 = float(rel["z0"])

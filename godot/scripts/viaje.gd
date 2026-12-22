@@ -650,7 +650,10 @@ func _mode() -> bool:
 	return bool(base.get("chavisca", false)) if visiting() else bool(G.chavisca)
 
 func _car_of(c) -> Dictionary:
-	return {"kind": String(c.kind), "paint": int(c.paint), "hp": float(c.hp), "fuel": float(c.fuel)}
+	var data := {"kind": String(c.kind), "paint": int(c.paint), "original":c.factory_paint, "metal":c.metallic, "hp": float(c.hp), "fuel": float(c.fuel)}
+	if c.has_meta("garaje_casa"):
+		data["personal"] = true
+	return data
 
 ## what of MapData.viaje goes on from trip to trip (the self-test's own)
 func _kept() -> Dictionary:
@@ -846,7 +849,7 @@ func _drive_in(cd: Dictionary, p: Vector2, h: float, enter := true):
 	if not CarS.SPECS.has(kind):
 		kind = "z15"
 	var c = null
-	if G.paca_car != null and is_instance_valid(G.paca_car) and String(G.paca_car.kind) == kind and MapData.town == "":
+	if G.paca_car != null and is_instance_valid(G.paca_car) and String(G.paca_car.kind) == kind and MapData.town == "" and not cd.get("personal",false):
 		c = G.paca_car
 		if G.in_car != null and G.in_car != c:
 			G.in_car.set_speed(Vector2.ZERO)
@@ -856,10 +859,23 @@ func _drive_in(cd: Dictionary, p: Vector2, h: float, enter := true):
 		if G.in_car != null:
 			G.in_car.set_speed(Vector2.ZERO)
 			G._exit_car()
-		c = CarS.new()
-		G.add_child(c)
-		c.setup(kind, int(cd.get("paint", 0xf4f4f0)), p, h)
-		G.cars.append(c)
+		if cd.get("personal",false):
+			c = G.garaje_casa.returning(kind,p,h)
+		if c == null:
+			c = CarS.new()
+			G.add_child(c)
+			c.setup(kind, int(cd.get("paint", 0xf4f4f0)), p, h)
+			G.cars.append(c)
+			if cd.get("personal",false):
+				c.set_meta("garaje_casa",true)
+				c.set_meta("keep",true)
+	if not G.cop_car(c):
+		if c!=G.paca_car:
+			c.factory_paint = int(cd.get("original",c.factory_paint))
+			if kind=="yondir":
+				c.factory_paint = CarS.Modelos.yondir_paint(c.factory_paint)
+		if int(cd.get("paint",c.paint))!=c.paint or cd.get("metal",false)!=c.metallic:
+			c.repaint(int(cd.paint),cd.get("metal",false))
 	c.hp = clampf(float(cd.get("hp", c.hp)), 1.0, float(c.spec["hp"]))
 	c.fuel = clampf(float(cd.get("fuel", 1.0)), 0.0, 1.0)
 	c.set_speed(Vector2.ZERO)

@@ -567,6 +567,7 @@ func talk(who, by_phone := false) -> bool:
 		open_coop_menu()
 		return true
 	if mission_won() and int(G.stats.get("xandro_dia", -1)) == int(G.day_n):
+		if not by_phone and G.folk.amistad.chat(who): return true
 		var pool: Array = Loc.t("xandro_done_today")
 		G.say(who.shown_name(), pool[_chat_i % pool.size()], who.voice)
 		_chat_i += 1
@@ -3103,6 +3104,7 @@ func _pay_out(pos: int, rented: bool, r_idx: int, was_mission: bool) -> void:
 			G.stats["xandro_route"] = 1
 			G.folk.add("xandro", 10)
 			G.add_pc(STORY_PC, true)             # (the story's mission: its Puntos Cívicos)
+			G.chismes.mission_over("xandro")
 			G.diario.publish("xandro")
 			var msg_key := "t_xandro_won_comm" if rented else "t_xandro_won_mission"
 			var msg: String = Loc.t(msg_key) % [pos, G.trabajos._eur(net)] if not rented else (Loc.t(msg_key) % [pos, G.trabajos._eur(net), G.trabajos._eur(int(pay["commission"]))])
@@ -3115,6 +3117,7 @@ func _pay_out(pos: int, rented: bool, r_idx: int, was_mission: bool) -> void:
 				G.hud.toast(Loc.t("t_xandro_won_daily_comm") % [pos, G.trabajos._eur(net), G.trabajos._eur(int(pay["commission"]))], 6.0)
 			else:
 				G.hud.toast(Loc.t("t_xandro_won_daily") % [pos, G.trabajos._eur(net)], 6.0)
+		G.garaje_casa.podium(r_idx,ROUTES.size())
 		Sfx.jingle([523, 659, 784, 1047], 0.09)
 	else:
 		if was_mission:

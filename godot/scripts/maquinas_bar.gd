@@ -28,6 +28,7 @@ var flight := 0.0
 var flipping := false
 var host
 var G
+var with_tobacco := true
 var model: int
 var values := [0,2,4]
 var faces: Array[Label3D] = []
@@ -52,7 +53,7 @@ func build(room,kind: int,where: Vector2,angle := PI/2) -> void:
 	name = "MaquinasBar"
 	room.add_child(self)
 	transform = Transform3D(Basis(Vector3.UP,angle),Vector3(where.x,0,where.y))
-	for x in [0.0,OFFSET]:
+	for x in ([0.0,OFFSET] if with_tobacco else [0.0]):
 		room.solid(transform*Vector3(x,1.04,0.416),Vector3(1.024,2.08,0.854),angle)
 	for key in ["lit","rim"]:
 		var m := StandardMaterial3D.new()
@@ -62,8 +63,9 @@ func build(room,kind: int,where: Vector2,angle := PI/2) -> void:
 		m.emission_energy_multiplier = 0.72
 		_mats[key] = m
 	_slots()
-	_xf.origin.x = OFFSET
-	_tobacco()
+	if with_tobacco:
+		_xf.origin.x = OFFSET
+		_tobacco()
 	home()
 	_commit()
 	for m in get_children():
@@ -150,6 +152,8 @@ func near() -> int:
 	var q := Vector2(point.x,point.z)
 	if q.y<0.76 or q.y>2.05 or q.x< -0.64 or q.x>OFFSET+0.64:
 		return -1
+	if not with_tobacco:
+		return 0 if q.x<=0.64 else -1
 	return 0 if q.x<OFFSET/2 else 1
 
 func prompt() -> String:

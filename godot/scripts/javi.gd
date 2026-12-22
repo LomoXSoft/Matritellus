@@ -109,6 +109,7 @@ func talk(who) -> bool:
 		else:
 			G.trabajos.order_offer(who, "pollo", "javi_pollo")
 		return true
+	if G.folk.amistad.chat(who): return true
 	var pool: Array = Loc.t("javi_chat" if known() else "javi_hello")
 	var lines: Array = pool[_chat_i % pool.size()]
 	_chat_i += 1

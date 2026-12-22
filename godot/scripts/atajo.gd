@@ -1,6 +1,6 @@
 extends Node3D
 ## Shortcuts ("atajos"): a way through a block that is shut by one thing always the same, so that the player learns to
-## know it -- a rusted sheet-metal gate, cracked -- and that a car going at it hard bursts open; behind it, a yard full of
+## know it -- a rusted sheet-metal gate, cracked -- and that a car pushes open; behind it, a yard full of
 ## garden things and washing on the line that fly off as you go through, with no weight to them (the user, 12 Dec
 ## 2026: «Un camino bloqueado por barreras rompibles que permiten atajar una calle», «Podríamos poner mesas/sillas de
 ## jardín y cuerdas de tender con ropa, que no afecten a la velocidad ni tengan físicas, solo que salgan atropelladas
@@ -11,9 +11,8 @@ extends Node3D
 ##
 ## The kit: a place (atajo_clavel.gd...) makes one of these, gives it its gates (gate(a, b): the gap's two ends on the
 ## map) and its things (silla, mesa, cubo, maceta, piscina, tendedero), and leaves the rest to it:
-##   - a gate is a wall on foot and to a car going slowly; a car coming at it faster than SMASH bursts it: its solid
-##     goes away before the car touches it (no speed lost, no damage), its two leaves fly off ahead of the car and lie
-##     flat on the ground;
+##   - a gate stops pedestrians, but never applies a collision impulse to a car. Contact with the
+##     actual bodywork knocks down the leaves, gently at parking speed;
 ##   - the things have no body at all: a car that comes over one sends it flying along an arc, spinning, and it lies
 ##     where it lands; a shirt off the line rides on the car's bonnet a moment before it slides off;
 ##   - the next day, when nobody is looking, all of it is back as it was (as the street's furniture, props.gd mend);
@@ -30,7 +29,7 @@ extends Node3D
 ## "rompa" la entrada y salga por detrás»).
 
 const Parts = preload("res://scripts/parts.gd")
-const SMASH := 6.0                  # m/s (about 22 km/h): slower than this, the gate is a wall
+const SMASH := 6.0                  # m/s (about 22 km/h): hard hit for cars; minimum to break a gate on a motorbike
 const GATE_H := 2.1                 # how tall the leaves are
 const NEAR := 150.0                 # nothing is looked at with the player further than this
 const MOUTH := 3.2                  # how close to a gate's middle counts as going through it
@@ -60,6 +59,7 @@ var smashes := 0            # (the self-test: gates burst, things sent flying, s
 var flung := 0
 var found_runs := 0
 var _body: StaticBody3D
+var _gates_body: StaticBody3D
 var _last_mouth := -1
 var _last_t := -100.0
 var _clock := 0.0
@@ -80,6 +80,12 @@ static func make(world, id_: String) -> Node3D:
 	a._body.collision_layer = 1
 	a._body.collision_mask = 0
 	a.add_child(a._body)
+	# Same layers as street furniture. Keep the Sopiss ramp and solid
+	# shopfront on the world body, separate from the sheet-metal gates.
+	a._gates_body = StaticBody3D.new()
+	a._gates_body.collision_layer = 16
+	a._gates_body.collision_mask = 0
+	a.add_child(a._gates_body)
 	return a
 
 ## [found, all]: the shortcuts the player has found by going through, of all the town's
@@ -130,10 +136,11 @@ func gate(a: Vector2, b: Vector2, into: Vector2) -> Dictionary:
 	Parts.merge_under(posts)
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(width, 2.6, 0.3)
+	bs.size = Vector3(width, GATE_H, 0.10)
 	cs.shape = bs
-	cs.transform = Transform3D(root.transform.basis, root.transform.origin + Vector3(0, 1.3, 0))
-	_body.add_child(cs)
+	# The road need not meet the gate at right angles.
+	cs.transform = Transform3D(Basis(Vector3.UP, -along.angle()), root.transform.origin + Vector3.UP * (GATE_H / 2.0))
+	_gates_body.add_child(cs)
 	var g := {"root": root, "leaves": leaves, "homes": homes, "shape": cs, "mid": mid, "along": along, "n": n, "half": width / 2.0, "broken": false,
 		"kind": "gate", "mouth": true, "in_speed": SMASH, "out_speed": SMASH}
 	gates.append(g)
@@ -317,6 +324,19 @@ func _recentre() -> void:
 	centre = sum / maxf(1.0, k)
 
 # ================= what happens =================
+# Test the finite panel against the car's own collision shapes, including
+# the height of the bumper. No radius or speed-dependent reach for gates.
+func _touches(g: Dictionary, c) -> bool:
+	var panel: CollisionShape3D = g.shape
+	var probe := PhysicsShapeQueryParameters3D.new()
+	probe.shape = panel.shape
+	probe.transform = panel.global_transform
+	probe.collision_mask = 2
+	for contact in get_world_3d().direct_space_state.intersect_shape(probe):
+		if contact.collider == c:
+			return true
+	return false
+
 func _physics_process(dt: float) -> void:
 	if game == null or not is_instance_valid(game) or game.get("player") == null:
 		return
@@ -333,23 +353,31 @@ func _physics_process(dt: float) -> void:
 		var v3: Vector3 = c.linear_velocity
 		var v := Vector2(v3.x, v3.z)
 		var speed := v.length()
-		if speed < 1.2:
+		if speed < 0.05:
 			continue
 		for g in gates:
 			if g["broken"]:
 				continue
 			var rel: Vector2 = cp - (g["mid"] as Vector2)
-			var dn: float = rel.dot(g["n"])
-			var da: float = rel.dot(g["along"])
-			var towards: bool = dn * v.dot(g["n"]) < 0.0
-			if not towards or absf(da) > float(g["half"]) + 0.9:
+			if rel.length_squared() > pow(float(g.half) + 7.0, 2):
 				continue
-			var need: float = float(g.get("in_speed", SMASH)) if dn < 0.0 else float(g.get("out_speed", SMASH))
+			if g.kind == "gate":
+				var normal: Vector2 = g.along.orthogonal()
+				if rel.dot(normal)*v.dot(normal) < 0.0 and _touches(g,c):
+					smash(g,c)
+				continue
+			# Keep the shop's lead time for the ramp, breakable walls and alarm.
+			var dn: float = rel.dot(g.n)
+			if dn*v.dot(g.n) >= 0.0 or absf(rel.dot(g.along)) > g.half + 0.9:
+				continue
+			var need: float = g.in_speed if dn<0.0 else g.out_speed
 			if speed > need and absf(dn) < 2.6 + speed * 0.1:
-				smash(g, c)
-			elif speed > 1.5 and absf(dn) < 2.7 and g.has("bump") and _clock - float(g.get("bumped", -10.0)) > 2.0:
-				g["bumped"] = _clock                       # (too slow: it holds, and the place hears of it)
-				(g["bump"] as Callable).call(c, speed)
+				smash(g,c)
+			elif speed > 1.5 and absf(dn) < 2.7 and g.has("bump") and _clock - float(g.get("bumped",-10.0)) > 2.0:
+				g.bumped = _clock
+				(g.bump as Callable).call(c,speed)
+		if speed < 1.2:
+			continue
 		var fwd := Vector2(sin(float(c.h)), cos(float(c.h)))
 		var front := cp + fwd * 1.6
 		var back := cp - fwd * 1.6
@@ -407,7 +435,7 @@ func _player_p() -> Vector2:
 		return game.in_car.p
 	return game.player.p
 
-## a car comes at a gate hard enough: its solid goes before the car reaches it, its leaves fly ahead of it
+## Only the animation, sound and shake depend on how hard the car hit.
 func smash(g: Dictionary, c) -> void:
 	if String(g.get("kind", "gate")) != "gate":
 		_burst_breach(g, c)
@@ -419,6 +447,7 @@ func smash(g: Dictionary, c) -> void:
 	_broke()
 	var flat := Vector3(v3.x, 0, v3.z)
 	var spd := flat.length()
+	var gentle := spd <= SMASH
 	var fwd := flat / maxf(spd, 0.01)
 	var side := fwd.cross(Vector3.UP)
 	var k := 0
@@ -429,15 +458,20 @@ func smash(g: Dictionary, c) -> void:
 		leaf.global_transform = start
 		var sgn := -1.0 if k == 0 else 1.0
 		var go := fwd * clampf(spd * 0.55, 4.0, 11.0) + side * sgn * randf_range(0.8, 2.2) * (1.0 if (g["along"] as Vector2).dot(Vector2(side.x, side.z)) >= 0.0 else -1.0)
+		if gentle:
+			go = fwd * (0.55 + spd * 0.16)
 		var land := _land(start.origin + Vector3(0, 0.3, 0), go)
 		# lying flat, its face up, turned as it fell
 		var rest := Basis(Vector3.UP, randf_range(-0.6, 0.6) + atan2(fwd.x, fwd.z)) * Basis(Vector3.RIGHT, -PI / 2.0)
-		_fly(leaf, start, Transform3D(rest, land + Vector3(0, 0.05 + k * 0.06, 0)), randf_range(1.2, 2.0), 0.75)
+		_fly(leaf, start, Transform3D(rest, land + Vector3(0, 0.05 + k * 0.06, 0)), 0.06 if gentle else randf_range(1.2, 2.0), 0.75, 0.0 if gentle else 1.5)
 		k += 1
 	# the police mind it as they mind a builder's fence knocked over (the user, 12 Dec 2026, through Sistemas: «sube el
 	# heat level igual que golpear una valla por ejemplo»; props.gd gives a fence 3): once a gate, your car's only
 	if (c == game.in_car or c == game.get("recadera")) and game.get("police") != null and game.police.has_method("add_heat"):
 		game.police.add_heat(HEAT)
+	if gentle:
+		Sfx.noise(0.26, -9.0)
+		return
 	Sfx.noise(0.5, -1.0)
 	Sfx.beep(62.0, 0.35, 1, -4.0, -25.0)
 	if c == game.in_car or c == game.get("recadera"):

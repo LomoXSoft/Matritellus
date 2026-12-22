@@ -225,7 +225,21 @@ func _bajo(k: int, w: float, foot: float) -> void:
 		if float(gap[0]) - from > 0.05:
 			var top: float = maxf(_under(from), _under(float(gap[0]))) + 0.8
 			box(from, -3.0, 0.0, float(gap[0]) - from, 3.0 + top, 0.02, DADO)
+			if house == "sancho_n" and k == 0 and from == 0.0:
+				_join_passage(foot, top)
 		from = float(gap[1])
+
+# The north front starts 13 cm beyond the end of the covered walk.
+# Return just behind both wall skins, without extending either solid.
+func _join_passage(foot: float, dado_top: float) -> void:
+	var pier := _here(preload("res://scripts/cajal_5.gd").MOUTH[1])
+	if pier.x >= 0.0 or pier.x < -0.25 or absf(pier.y) > 0.04:
+		return
+	var left := pier.x - INSET - 0.04
+	var width := 0.04 - left
+	box(left, -3.0, -0.23, width, 3.0 + foot + GF, 0.22, "revoco")
+	box(left, foot + GF, -0.23, width, TALL - GF - 0.025, 0.22, "crema")
+	box(left, -3.0, -0.04, width, 3.0 + dado_top, 0.05, DADO)
 
 ## The two floors above: windows with their blinds, one in three with a small balcony of iron
 func _alto(k: int, w: float, foot: float) -> void:

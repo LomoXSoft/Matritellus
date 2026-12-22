@@ -5,11 +5,14 @@ Data: guion/relaciones.json (people, links, loose ends). Photos: guion/fotos/<id
 The page is one self-contained file (photos embedded) so it can be opened anywhere.
 
     python tools/make_relaciones.py
+    python tools/make_relaciones.py --check   # check the Agenda, tree and photos without writing
 """
+import argparse
 import base64
 import html
 import json
 import os
+import re
 from datetime import date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,10 +50,34 @@ def wrap(text, width):
     return lines
 
 
+def check_agenda(people):
+    # The tree also includes relatives and unnamed roles outside the collection.
+    path = os.path.join(ROOT, "godot", "scripts", "gacha.gd")
+    with open(path, encoding="utf-8-sig") as f:
+        source = re.sub(r"(?m)#.*$", "", f.read())
+    catalog = re.search(r"const\s+FIGURES\s*:=\s*(\[.*?\])", source, re.S)
+    if not catalog:
+        raise ValueError("No se encontró FIGURES en gacha.gd")
+    ids = json.loads(re.sub(r",\s*\]", "]", catalog.group(1)))
+    if not ids or len(ids) != len(set(ids)):
+        raise ValueError("El catálogo está vacío o contiene identificadores repetidos")
+    missing = sorted(set(ids) - people.keys())
+    no_pic = [pid for pid in ids if pid in people and
+              (not people[pid].get("foto") or not photo(pid))]
+    if missing or no_pic:
+        raise ValueError(f"Faltan en el árbol {missing}. Faltan retratos de {no_pic}.")
+    print(f"Agenda y figuritas · {len(ids)} fichas con retrato en el árbol")
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true", help="Validar el catálogo y el árbol sin generar HTML")
+    args = parser.parse_args()
     with open(DATA, encoding="utf8") as f:
         data = json.load(f)
     people = {p["id"]: p for p in data["people"]}
+    if len(people) != len(data["people"]):
+        raise ValueError("Hay identificadores repetidos en relaciones.json")
     for link in data["links"]:
         assert link["a"] in people and link["b"] in people, link
         assert link["kind"] in KINDS, link
@@ -59,6 +86,9 @@ def main():
         spot = tuple(p["pos"])
         assert spot not in spots, "two people on the same square: %s and %s" % (spots[spot], p["id"])
         spots[spot] = p["id"]
+    if args.check:
+        check_agenda(people)
+        return
 
     def at(pid):
         c, r = people[pid]["pos"]
@@ -221,7 +251,7 @@ code { font-family: Consolas, monospace; font-size: .92em; }
 <ul class="cabos">%(cabos)s</ul>
 <footer>Documento de trabajo, no forma parte del juego. Sale de <code>guion/relaciones.json</code> con
 <code>python tools/make_relaciones.py</code>; las fotos, del propio juego (<code>--selftest --portraits</code>).
-El texto gris de cada relación es la clave del diálogo donde se dice (<code>godot/scripts/loc.gd</code>).</footer>
+El texto gris indica la fuente de cada relación. Para comprobar la Agenda y los retratos ejecuta <code>python tools/make_relaciones.py --check</code>.</footer>
 </main>
 </body>
 </html>

@@ -75,9 +75,12 @@ func setup(game) -> void:
 	layer = 65
 	set_process_input(false)
 
-func start() -> void:
-	if mode != "" or not G.recress.at_rally(G.player.p):
+var return_spot: Vector2
+
+func start(guest_cabinet := false) -> void:
+	if mode != "" or (not guest_cabinet and not G.recress.at_rally(G.player.p)):
 		return
+	return_spot = G.player.p if guest_cabinet else G.recress.sala.rally_seat
 	_former_phase = G.phase
 	_former_3d = G.get_viewport().disable_3d
 	_former_mouse = Input.mouse_mode
@@ -237,7 +240,7 @@ func close() -> void:
 	G.get_viewport().disable_3d = _former_3d
 	Car.held = _former_held
 	PhysicsServer3D.space_set_active(G.get_viewport().world_3d.space,_town_active)
-	G.player.p = G.recress.sala.rally_seat
+	G.player.p = return_spot
 	G.player.sync()
 	Input.mouse_mode = _former_mouse
 	G._input_lock = 0.18

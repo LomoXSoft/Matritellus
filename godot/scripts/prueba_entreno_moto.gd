@@ -132,6 +132,9 @@ func run(t,g) -> void:
 	var gate: Dictionary = yard.gate_avenida
 	var old: Array = g.props.ramps.duplicate()
 	t._check(not g.entreno_moto.active and g.hud.minimap.race_lights.is_empty(), "no markers before accepting")
+	if OS.get_cmdline_user_args().has("--copamoto"):
+		await preload("res://scripts/prueba_copa_moto.gd").new().run(t,g)
+		return
 	if OS.get_cmdline_user_args().has("--duelo"):
 		await preload("res://scripts/prueba_mototruca.gd").new().run(t,g)
 		return
@@ -142,10 +145,10 @@ func run(t,g) -> void:
 	var cash: int = g.money
 	var riders: int = r.mounts.size()
 	g.talk_to(n)
-	t._check(g._ask != null and g._ask.options.size() == 4, "Jonathan offers free practice, duel, chat and exit")
+	t._check(g._ask != null and g._ask.options.size() == 5, "Jonathan offers free practice, duel, cup, chat and exit")
 	if not g._ask:
 		return
-	g._ask_pick(3)
+	g._ask_pick(4)
 	t._check(g.phase=="free" and not e.active and g.props.ramps==old, "declining keeps the street unchanged")
 	g.talk_to(n)
 	g._ask_pick(0)

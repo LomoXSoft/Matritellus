@@ -85,6 +85,7 @@ func talk(who) -> bool:
 		G.stats["edut_verdad"] = int(G.day_n)
 		G.say(name, Loc.t("edut_verdad"), n.voice)
 		return true
+	if G.folk.amistad.chat(n): return true
 	var key: String = "edut_manchego" if G.stats.has("edut_verdad") else "edut"
 	var talks: Array = Loc.t(key)
 	var k: int = int(G.stats.get(key + "_i", 0))

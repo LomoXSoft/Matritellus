@@ -268,6 +268,8 @@ func prompt(b: Bike) -> String:
 	return Loc.t(b.model + "_montar")
 
 func interact() -> bool:
+	if riding and G.mending!=null:
+		return true
 	if riding:
 		if speed > 0.3 or jump.active():
 			_stopping = true

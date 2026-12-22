@@ -279,7 +279,7 @@ static func hat(c, kind: String, col: int) -> void:
 			c._add("cyl",col,Vector3(0,1.94,0),Vector3(0.409,0.41,0.409))
 			c._add("cyl",trim,Vector3(0,1.81,0),Vector3(0.415,0.074,0.415))
 		"lana":
-			c._add("ball",col,Vector3(0,1.7,0),Vector3(0.47,0.345,0.47))
+			c._add("dome",col,Vector3(0,1.73,0),Vector3(0.47,0.315,0.47))
 			c._add("cyl",c._mix(col,INK,0.32),Vector3(0,1.73,0),Vector3(0.487,0.142,0.487))
 			c._add("ball",CREAM,Vector3(0,2.073,0),Vector3.ONE*0.098)
 		"pescador":

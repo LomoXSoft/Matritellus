@@ -3,6 +3,7 @@ extends Control
 
 const Plano = preload("res://scripts/plano_turistico.gd")
 var full := false
+var parade  # Itinerario de Reyes, sólo en el plano grande y el día del desfile.
 var plan
 var zoom := 1.0              # (the whole town: how much closer, and how far from its middle; game.gd _map_nav)
 var pan := Vector2.ZERO
@@ -95,6 +96,12 @@ func _glyph(at: Vector2, r: float, pts: Array) -> void:
 
 func _shop_icon(at: Vector2, r: float, kind: String) -> void:
 	match kind:
+		"motor":
+			_coin(at,r)
+			draw_rect(Rect2(at-Vector2(0.65,0.12)*r,Vector2(1.3,0.44)*r),INK)
+			draw_polyline(PackedVector2Array([at+Vector2(-0.49,-0.05)*r,at+Vector2(-0.32,-0.45)*r,at+Vector2(0.32,-0.45)*r,at+Vector2(0.49,-0.05)*r]),INK,1.8,true)
+			for s in [-1,1]:
+				draw_circle(at+Vector2(0.41*s,0.34)*r,0.17*r,INK)
 		"ropa":
 			_coin(at, r)
 			_glyph(at, r, SHIRT)
@@ -452,6 +459,8 @@ func _draw() -> void:
 			if not full and zpts[zi].distance_squared_to(c) > reach:
 				continue
 			draw_line((zpts[zi] - c) * k + half, (zpts[zi + 1] - c) * k + half, zcol, zwide)
+	if full and is_instance_valid(parade) and parade.G.clock<parade.END:
+		plan.parade_route(self,k,half-c*k)
 	var pts: PackedVector2Array = MapData.route_pts
 	var line := PackedVector2Array()
 	if pts.size() > 1:

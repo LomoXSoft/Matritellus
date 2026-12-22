@@ -1,6 +1,7 @@
 extends RefCounted
 ## Jonathan steers the blue Rula. Only he uses this list of bends. The
 ## player and the race judge know only the five ordered checkpoints.
+const Cup = preload("res://scripts/copa_mototruca.gd")
 const Rula = preload("res://scripts/rula.gd")
 const Fleet = preload("res://scripts/recados.gd")
 const Jump = preload("res://scripts/salto_moto.gd")
@@ -27,6 +28,7 @@ var jumped := false
 var retired := false
 var _hold := 0.0
 var _reaction := 0.22
+var _cruise := 12.6
 var _engine: AudioStreamPlayer3D
 var _stuck := 0.0
 var _home := {}
@@ -40,6 +42,12 @@ func setup(game, course, choice: int, error: bool) -> void:
 	G = game
 	line = choice
 	mistake = error
+	if course.stage==Cup.SPRINT:
+		_cruise = 10.1
+	elif course.stage==Cup.REVERSE:
+		_cruise = 11.4
+	elif course.stage==Cup.FINAL:
+		_cruise = 11.9
 	pilot = G.named.jonathan
 	_home = {"at":pilot.global_transform,"h":pilot.h,"y":pilot.y,"vis":pilot.vis.transform,
 		"away":pilot.away,"shown":pilot.visible,"mask":pilot.collision_mask,"neck":pilot.neck.transform,
@@ -51,7 +59,7 @@ func setup(game, course, choice: int, error: bool) -> void:
 	pilot.y = 0.0
 	pilot.collision_mask = G.ON_FOOT_MASK
 	pilot.neck.rotation = Vector3.ZERO
-	riding = Rula.new(Rula.Livery.BLUE_06)
+	riding = Rula.new(Rula.Livery.BLUE_06,course.stage>=0)
 	_bike = riding
 	Fleet.build_ride(G.recadera,riding,false)
 	riding.stand.hide()
@@ -63,7 +71,7 @@ func setup(game, course, choice: int, error: bool) -> void:
 	riding.add_child(_engine)
 	_engine.play()
 	pilot.h = G.player.h
-	pilot.p = course.START + Vector2(cos(pilot.h),-sin(pilot.h))*1.65
+	pilot.p = course.origin + Vector2(cos(pilot.h),-sin(pilot.h))*1.65
 	_plan(course)
 	_reserve(course)
 	_pose()
@@ -87,8 +95,20 @@ func _free_hands() -> void:
 
 func _plan(course) -> void:
 	path.append(p)
+	if course.stage==Cup.REVERSE:
+		path.append_array(PackedVector2Array([Vector2(115,-164.6),Vector2(126,-162.1),Vector2(136.7,-158),
+			course.POINTS[1],Vector2(178.2,-217.5),course.POINTS[0],Vector2(134.1,-232.1),Cup.CROSS]))
+		_north(course)
+		return
 	path.append(Vector2(54.1,-235.6))
-	if line == Line.PALLETS:
+	_loop(course,line)
+	if course.stage==Cup.FINAL:
+		path.append(Vector2(59.6,-231.5))
+		# Second pass takes the street instead of jumping back through the yard.
+		_loop(course,Line.STREET)
+
+func _loop(course, approach: int) -> void:
+	if approach == Line.PALLETS:
 		path.append(Vector2(72,-222.5))
 		path.append(Vector2(81,-219.85))
 		path.append(Vector2(98,-217.8))
@@ -96,11 +116,11 @@ func _plan(course) -> void:
 		path.append(Vector2(73,-222))
 		path.append(Vector2(78,-217.9))
 		path.append(Vector2(87.5,-216.7))
-	if line == Line.STREET:
+	if approach == Line.STREET:
 		path.append(Vector2(89.3,-220.6))
 		path.append(Vector2(86.7,-241.5))
 	else:
-		if line == Line.GATE:
+		if approach == Line.GATE:
 			path.append(Vector2(97,-217.5))
 		# Follow the curve between the back walls, then swing onto Clavel.
 		var lane: Array = G.world.atajo_clavel.path
@@ -118,8 +138,13 @@ func _plan(course) -> void:
 	path.append(Vector2(126,-162.1))
 	path.append(Vector2(115,-164.6))
 	path.append(course.POINTS[2])
+	if course.stage==Cup.SPRINT:
+		return
 	path.append(Vector2(90,-216.3))
 	path.append(Vector2(86.7,-241.5))
+	_north(course)
+
+func _north(course) -> void:
 	path.append(Vector2(86,-259))
 	path.append(Vector2(84.2,-278))
 	path.append(course.POINTS[3])
@@ -129,6 +154,8 @@ func _plan(course) -> void:
 func _reserve(course) -> void:
 	# Leave the rest of the town running. Include both approaches to
 	# Clavel regardless of which one Jonathan picked this time.
+	if course.stage==Cup.FINAL:
+		course.ramps.clear_corner(G.props)
 	_prior = G.traffic.closed
 	_closed = _prior.duplicate()
 	var lanes := [path, PackedVector2Array([Vector2(87,-217),Vector2(86.7,-241.5),Vector2(134.1,-232.1)])]
@@ -161,10 +188,10 @@ func _pace(turn: float) -> float:
 	if _hold > 0.0:
 		return 0.0
 	if line == Line.PALLETS and p.x<97.0 and index==0 and bend<=4:
-		return riding.top_speed
+		return minf(riding.top_speed,60.0/3.6)
 	if _gate_exit>0 and bend<=_gate_exit and p.x>89.0:
 		return 7.9 # keep above the gate threshold until the rear wheel clears it
-	var limit := 12.6
+	var limit := _cruise
 	if bend < path.size()-1:
 		var angle := absf((path[bend]-path[bend-1]).angle_to(path[bend+1]-path[bend]))
 		var corner := lerpf(limit,4.6,smoothstep(0.16,1.30,angle))

@@ -235,6 +235,8 @@ func _finish() -> void:
 			G.add_pc(1)
 		records[key] = rec
 		G.stats["noria_partidas"] = records
+		for id in G.comunidad.table_neighbours(key):
+			G.folk.amistad.encounter(id,true)
 		_save()
 	_show_page("result","up" if progress else "again")
 

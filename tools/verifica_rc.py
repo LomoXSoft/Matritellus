@@ -1,5 +1,6 @@
 """Verify the shipped Godot 4.7.2 game and both mobile profiles after building."""
 from pathlib import Path
+import hashlib
 import struct
 import sys
 import tarfile
@@ -12,8 +13,23 @@ import tablas_movil
 DIST = android_copia.ROOT / 'dist'
 SCRIPTS = ('game agenda almanaque barrudo carga_pared diario diario_textos ficha_vecindad '
            'inventario libreta mostrador plano_turistico probador tablon testamento npc mercao '
-           'fondo_panoramico preferencias partidas menu touch settings intro').split()
+           'fondo_panoramico preferencias partidas menu touch settings intro '
+           'olivas recuerdos luces_navidad cabalgata roscon_reyes garaje_casa copa_mototruca '
+           'caza_perdiz amistad corrillos gachitas brofost primo medianeras luces_real').split()
 IMAGES = 'agenda almanaque diario ficha libreta morral mostrador plano probador tablon testamento'.split()
+CHRISTMAS = ('aguinaldo banda banda_cabalgata banda_faroles desfile_copos desfile_estrella '
+             'desfile_mantecaos desfile_nevada desfile_parchis desfile_regalos desfile_reyes '
+             'desfile_trineo palmas patio patio_escarcha patio_recreo ronda ronda_botella ronda_lumbre sala').split()
+ART = ('diario/olivas.png', 'recuerdos/navidad.png', 'brofost/rotulo.svg',
+       'brofost/helados.svg', 'primo/primo_pri.svg', 'primo/primo_arm.svg')
+
+
+def new_assets():
+    for name in ['navidad/' + track + '.ogg' for track in CHRISTMAS] + list(ART):
+        key = 'assets/' + name
+        # Godot derives the imported basename from the full resource path.
+        suffix = hashlib.md5(('res://' + key).encode()).hexdigest()
+        yield key, '.godot/imported/' + Path(key).name + '-' + suffix + '.'
 
 
 def require(ok, label):
@@ -47,7 +63,13 @@ def index(stream, *, desktop_offsets=None):
     for name in ('envio/ground.cache', 'envio/suelo.cache', 'envio/matojos.cache', 'data/map.json',
                  'data/camunas/map.json', 'project.binary'):
         require(records[name][0], name)
-    require(not any(k.startswith(('scripts/selftest.gd', 'shots/')) for k in records), 'test data')
+    require(not any(k.startswith(('scripts/selftest.gd', 'scripts/prueba_', 'shots/')) for k in records), 'test data')
+    for key in ('data/aceras_enlaces.json', 'data/medianeras.json', 'scripts/luces_real.gdshader'):
+        require(key in records and records[key][0] > 0, 'missing ' + key)
+    for key, prefix in new_assets():
+        require(key + '.import' in records, 'missing import ' + key)
+        require(any(k.startswith(prefix) and records[k][0] for k in records), 'missing payload ' + key)
+    print(len(CHRISTMAS), 'Christmas tracks and', len(ART), 'new images verified')
     print(count, 'PCK paths, all visual groups present')
     return records
 

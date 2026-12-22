@@ -310,6 +310,7 @@ func talk(who) -> bool:
 		G.say(who.shown_name(), Loc.t("tomasa_wait"), who.voice)
 		return true
 	if st == "done":
+		if G.folk.amistad.chat(who): return true
 		var pool: Array = Loc.t("tomasa_after")
 		var lines: Array = pool[_after_i % pool.size()]
 		_after_i += 1
@@ -354,6 +355,7 @@ func _finish(who) -> void:
 		G.side = null
 	G.money += PAY
 	G._refresh_counts()
+	G.chismes.mission_over("tomasa")
 	G.diario.publish("tomasa")
 	G.folk.add("tomasa", 10)
 	G.add_pc(3, true)

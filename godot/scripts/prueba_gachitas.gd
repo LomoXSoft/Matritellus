@@ -1,0 +1,201 @@
+extends RefCounted
+
+func _finish(g) -> void:
+	for i in 18:
+		if g.dlg==null: break
+		g.dlg.cool = 0
+		g.dialog_advance()
+
+func _talk(g,c) -> void:
+	g.talk_to(c.n)
+	_finish(g)
+
+func run(t,g) -> void:
+	g.dev_blind = true
+	g.phase = "free"
+	g.phone_call = null
+	g.hud.phone(false)
+	g.dlg = null
+	g._ask = null
+	g.talk_npc = null
+	g.chavisca = false
+	g.day_n = 5
+	g.weekday = 2
+	g.set_time(12)
+	g.set_rain(false,1e9)
+	g.mostrador.settle()
+	var c = g.gachitas
+	t._check(c.n.look.get("earrings")==3 and c.n.look.get("hoop_color")==0xd8dde2,"Gachitas wears one silver hoop")
+	var original = preload("res://scripts/perro_dorado.gd").new()
+	original.hide()
+	g.add_child(original)
+	original.pose_at(0.2,1.0,false)
+	t._check(original.name=="PerroDorado" and c.dog.name=="Croqueta" and original.legs.size()==4 and c.dog.legs.size()==4,"Original golden and Croqueta have independent models")
+	original.queue_free()
+	var editor = preload("res://scripts/creator.gd")
+	var sel = editor.defaults()
+	sel[16] = 2 # Lustre: Hermoso
+	sel[2] = 2 # White t-shirt
+	var outfit = editor.look(sel)
+	t._check(c.n.look.build==outfit.build and c.n.look.top==outfit.top and c.n.look.shirt==outfit.shirt,"Gachitas wears the standard white T-shirt on the creator's Hermoso build")
+	var lang = Loc.lang
+	var fits := true
+	for opt in [0,5,8,12]:
+		var options: Array = editor.OPTIONS[opt].values
+		var idx: int = options.find(c.LOOK[editor.OPTIONS[opt].key])
+		sel[opt] = idx
+		fits = fits and idx>=0 and not editor.skipped(opt,idx)
+		for locale in ["es","en","pt","br","it","ja"]:
+			Loc.lang = locale
+			fits = fits and Loc.t("c_values")[opt].size()==options.size()
+	Loc.lang = lang
+	t._check(fits and editor.clean(sel)==sel,"Four selectable features with matching labels in all creator languages")
+	g.paseos.interrupt(c.n)
+	c.n.away = true
+	c.schedule()
+	var sites := []
+	var clear := true
+	for day in 12:
+		var s = c.choose_site(day)
+		if not sites.has(s): sites.append(s)
+		clear = clear and c.clear_ground(s)
+	print("GACHITAS daily ",sites)
+	t._check(sites.size()>4 and clear and sites.has(c.PARK),"Room for the fire in different outdoor places")
+	t._check(c.venue=="cook" and not c.n.away and c.dish==5,"One outdoor meal")
+	g.player.p = c.site + Vector2(0,1.58)
+	g.player.sync()
+	c._process(0.06)
+	t._check(g.marcas.givers().has(c.n),"Map tracks the outdoor cook before the first encounter")
+	var money = g.money
+	_talk(g,c)
+	t._check(g._ask!=null and g.folk.trust(c.ID)==30,"First encounter")
+	g._ask_pick(0)
+	_finish(g)
+	_talk(g,c)
+	t._check(c._today("eat") and g.money==money and g.folk.trust(c.ID)==40,"Free meal once per day")
+	g._ask_pick(0)
+	_finish(g)
+	g._ask_pick(0)
+	_finish(g)
+	t._check(c.active() and g.money==money+5 and c.givers(true).has(c.n),"Errand, five euros in advance")
+	var shops := true
+	for id in ["frutera_cajal","frutero_zaragoza","mercamona","masahorro","merkocarry"]:
+		var shop = g.mostrador.shop(id)
+		if shop.is_empty() or shop.clerk==null:
+			print("GACHITAS missing ",id)
+			shops = false
+			continue
+		shops = shops and shop.goods.has("m_tomate") and shop.goods.has("m_pimientos") and shop.goods.has("m_calabacin")
+		if id.begins_with("frut"):
+			t._check(g.mostrador.talk(shop.clerk),"Can trade at "+id)
+			g._ask_pick(0)
+			g.mostrador.input("pick_%d"%shop.goods.find("m_tomate" if id=="frutera_cajal" else "m_pimientos"))
+			g.mostrador.input("accept")
+			g.mostrador.input("back")
+		else:
+			shops = shops and shop.goods.has("m_almortas") and shop.goods.has("m_huevos")
+	t._check(shops and c._has("m_tomate")+c._has("m_pimientos")==2 and g.money==money,"Buy the ingredients at the two greengrocers, also stocked at supermarkets")
+	_talk(g,c)
+	g._ask_pick(0)
+	_finish(g)
+	t._check(c.done() and c._has("m_tomate")+c._has("m_pimientos")==0 and g.folk.trust(c.ID)==80,"Hand in once, earn 40 friendship")
+	t._check(not g.marcas.givers().has(c.n),"Quest marker clears")
+	t._check(not c._guests.is_empty(),"Neighbours join the meal")
+	for i in 80: c._party_tick(0.1)
+	t._check(c._guests.any(func(v): return v.said and v.n.p.distance_to(v.to)<0.1),"A guest walks up and chats")
+	c._party_tick(27)
+	g.player.p = c.dog.p
+	for i in 8: g._find_interaction()
+	t._check(g.near_dog==c.dog.d and g.near_npc==null,"The closest interaction belongs to Croqueta")
+	c.pet()
+	t._check(g.folk.trust(c.ID)==85 and c.dog.d.heart_t>0,"Pet Croqueta")
+	c.dog.follow(4,c.n.p,c.dog.p,c.n.p,false,true)
+	g.inventario.add_item("galletas_perro")
+	c.pet()
+	g._ask_pick(1)
+	t._check(not g.perros.has_biscuits() and g.stats.get("perros_galletas",0)==1,"Give a biscuit")
+	var first = c.site
+	c._plan()
+	t._check(first==c.site and c.dish==5,"Reload keeps today's fire and recipe")
+	g.day_n += 1
+	c.n.away = true
+	c.venue = ""
+	c.schedule()
+	g.player.p = c.site+Vector2(0,1.4)
+	g.player.sync()
+	c._process(0.08)
+	t._check(c.dish==0 and c.venue=="cook","Pisto tomorrow")
+	_talk(g,c)
+	g._ask_pick(0)
+	_finish(g)
+	t._check(g.armario_owned()["29"].has(7),"100 friendship triggers reward automatically")
+	c.award()
+	g.look_sel[29] = 7
+	g._apply_look()
+	t._check(g.player.look.mandil==c.Chara.GACHITAS,"Wear the gingham apron")
+	t._check(g.folk.golden(c.ID) and g.armario_owned()["29"].count(7)==1,"The matching apron once at full friendship")
+	g.inventario.add_item("m_calabacin")
+	_talk(g,c)
+	g._ask_pick(0)
+	_finish(g)
+	t._check(c._today("extra") and c._has("m_calabacin")==0,"Extra ingredient for today's pisto")
+	g.set_time(20)
+	var ch = g.named.chiki
+	ch.away = false
+	ch.state = "idle"
+	ch.aparte = null
+	c.n.away = true
+	c.venue = ""
+	c.schedule()
+	t._check(c.venue=="chiki" and c.n.p.distance_to(ch.p)<2.6 and not c.pan.visible and c.dog.p.distance_to(c.n.p)<2.2,"Evening at Chiki's, with dog and without fire")
+	g.set_time(23)
+	g.player.p = c.PARK
+	c.schedule()
+	t._check(not c.pan.visible and c.n.away,"No unattended fire at night")
+	if t.shots:
+		g.phase = "selfshot"
+		g.set_time(12)
+		c.dish = 1
+		c._at(c.PARK,"cook")
+		g.player.p = c.PARK+Vector2(0,4)
+		g.player.sync()
+		g.lights.tick(0.5,c.PARK)
+		g.player.hide()
+		g.hud.play_ui.hide()
+		for label in g.floats: label.hide()
+		c.n.show()
+		c.n.tick_bark(30)
+		c.dog.d.heart_t = 0
+		if c.dog.d.heart!=null: c.dog.d.heart.hide()
+		c.dog.show()
+		c.dog.rotation.y = -0.42
+		c.dog.pose_at(0.6,0.0,true)
+		c.n.anim(false,0.1,0)
+		c._animate(0.15,false)
+		var ctr: Vector3 = c.n.global_position+Vector3(0.5,1.05,0.56)
+		await t._view_at(ctr+Vector3(1.51,0.85,4.54),ctr,"gachitas_patos",39.0)
+		c.dog.rotation.y = -0.22
+		c.dog.pose_at(0.04,0.0,true)
+		var focus_dog: Vector3 = c.dog.global_position+Vector3(0,0.66,0.14)
+		await t._view_at(focus_dog+Vector3(0.35,0.66,3.8),focus_dog,"croqueta_parque",26.0)
+		c.dish = 0
+		c._at(c.site,"cook")
+		g.player.p = c.site+Vector2(-1.54,0.24)
+		g.player.h = 0.44
+		g.player.sync()
+		g.player.show()
+		g.player.reset_physics_interpolation()
+		g.lights.tick(0.5,c.site)
+		c.dog.rotation.y = -0.68
+		c.dog.pose_at(1,0.0,true)
+		c.n.anim(false,0.1,0)
+		c._animate(0.15,false)
+		c.n.anim(false,0.1,0)
+		c._animate(0.15,true)
+		g.player.hide()
+		var focus: Vector3 = c.n.global_position+Vector3(0.50,1.01,0.3)
+		await t._view_at(focus+Vector3(0.23,0.56,4.23),focus,"gachitas_retrato",34.0)
+		g.player.show()
+		c._animate(0.15,false)
+		ctr = c.n.global_position+Vector3(0,1.11,0.54)
+		await t._view_at(ctr+Vector3(0.5,0.89,5.6),ctr,"gachitas_delantal",35.0)

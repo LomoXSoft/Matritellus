@@ -610,8 +610,8 @@ func _look_features(o: Dictionary) -> Array:
 			ready_eye = template[0].get_ref()
 	var eh := _eyes(eyes, eye_c, lashes, skin, ready_eye != null)
 	for sx in [-1.0, 1.0]:
-		if sx < 0.0 and int(o.get("tatu_cara", 0)) == 4:
-			continue                                 # (the tribal covers that cheek)
+		if eyes == 9 or (sx < 0.0 and int(o.get("tatu_cara", 0)) == 4):
+			continue                                 # Plain oval eyes omit blush. The tribal tattoo covers that cheek.
 		if physique==Silhouette.TERNESCO:
 			if String(o.get("careta",""))!="":
 				continue
@@ -681,6 +681,8 @@ func _look_hair(o: Dictionary) -> void:
 		if canas_lvl > 0 and not (canas_lvl == 4 and has_fade):
 			_canas(int(hair), canas_lvl, neck.get_children().slice(n0) + inner.get_children().slice(i0))
 
+static var _panama_crown: CylinderMesh
+
 func _look_acc(o: Dictionary) -> void:
 	var hair = o.get("hair", 0x4a3424)
 	var hair_c: int = hair if hair != null else 0x4a3424
@@ -724,6 +726,22 @@ func _look_acc(o: Dictionary) -> void:
 			for k in range(6):
 				var a := k * TAU / 6.0
 				_add("ball", 0xf8f8f6, Vector3(sin(a) * 0.20, 2.01, cos(a) * 0.20), Vector3(0.27, 0.18, 0.27))
+		"panama":
+			var straw := 0xf0cd83
+			var ribbon: int = o.get("hat_band",0x785034)
+			_add("cyl",straw,Vector3(0,1.688,0),Vector3(0.656,0.026,0.64))
+			_add("ring_thin",straw,Vector3(0,1.689,0),Vector3(0.669,0.23,0.652))
+			if _panama_crown == null:
+				_panama_crown = CylinderMesh.new()
+				_panama_crown.radial_segments = 24
+				_panama_crown.rings = 1
+				_panama_crown.bottom_radius = 0.455
+				_panama_crown.top_radius = 0.383
+				_panama_crown.height = 0.314
+			_add("cyl",straw,Vector3(0,1.849,0),Vector3.ONE).mesh = _panama_crown
+			_add("cyl",ribbon if ribbon>=0 else 0xc0392b,Vector3(0,1.745,0),Vector3(0.467,0.055,0.467))
+			if ribbon<0:
+				_add("cyl",0xf2c230,Vector3(0,1.745,0),Vector3(0.478,0.028,0.478))
 		"straw":                                     # (down onto the head where it is as wide as the crown: it used to sit up on top, 16 Nov 2026)
 			_add("cyl", 0xe6c56a, Vector3(0, 1.69, 0), Vector3(0.78, 0.04, 0.78))
 			_add("cyl", 0xe6c56a, Vector3(0, 1.79, 0), Vector3(0.4, 0.22, 0.4))
@@ -733,6 +751,12 @@ func _look_acc(o: Dictionary) -> void:
 				_add("cyl", 0xf2c230, Vector3(0, 1.745, 0), Vector3(0.416, 0.034, 0.416))
 			else:
 				_add("cyl", band, Vector3(0, 1.745, 0), Vector3(0.412, 0.065, 0.412))
+		"invierno", "duende":
+			var cloth := 0xc52b37 if hat=="invierno" else 0x137152
+			var edge := 0xfff1d7 if hat=="invierno" else 0xc42e30
+			_add("cone",cloth,Vector3(0,1.997,0),Vector3(0.502,0.486,0.502))
+			_add("cyl",edge,Vector3(0,1.745,0),Vector3(0.525,0.17,0.525))
+			_add("ball",0xfff1d7 if hat=="invierno" else 0xffc537,Vector3(0,2.23,0),Vector3.ONE*0.097)
 		"lana", "visera", "cinta", "pescador", "copa":
 			Confeccion.hat(self, hat, hatc if hatc >= 0 else 0xc0392b)
 		"horns":
@@ -749,7 +773,7 @@ func _look_acc(o: Dictionary) -> void:
 	_glasses(int(o.get("glasses", 0)), int(o.get("glasses_color", -1)))
 	_tag_since("glasses", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
-	_earrings(int(o.get("earrings", 0)))
+	_earrings(int(o.get("earrings", 0)), int(o.get("hoop_color", -1)))
 	if physique==Silhouette.TERNESCO:
 		# Move the whole earring, including its clasp, to the wider temple.
 		for i in range(_tn,neck.get_child_count()):
@@ -1227,12 +1251,12 @@ static func pieza(name: String, cut := 0) -> Mesh:
 		_piezas[name] = got
 	return _piezas[name][clampi(cut, 0, 2)]
 
-## how much of the hair a hat leaves: 0 all of it, 1 what is under a cap's rim, 2 what is under a higher hat's, 3 none
+## how much of the hair a hat leaves: 0 all of it, 1 what is under a cap's rim, 2 what is under a higher hat's, 3 only the fringe
 ## (a headscarf)
 static func hat_cut(hat: String) -> int:
 	if hat == "panoleta" or hat == "mantilla":                        # (a headscarf covers it all, the sides and the back too: under a cap's cut the long
 		return 3                                 # hair came through it -- the user, 25 Nov 2026, "Algunos peinados clippean sobre la pañoleta")
-	if hat in ["beret", "straw", "tophat", "tricorn", "chef", "lana", "gorro_joven", "copa", "pescador"]:
+	if hat in ["beret", "straw", "panama", "tophat", "tricorn", "chef", "invierno", "duende", "lana", "gorro_joven", "copa", "pescador"]:
 		return 2
 	if hat in ["cap", "visera", "cinta"] or (SOMBREROS.has(hat) and hat != "diadema"):
 		return 1
@@ -1395,7 +1419,7 @@ func _cardi_fronts(girth: float, lift: float) -> ArrayMesh:
 static var _mata_mesh := {}
 func _mata(hair: int, cut: int) -> void:
 	if cut > 0:
-		_add("ball", hair, Vector3(0, 1.44, -0.04), Vector3(0.495, 0.34, 0.495))
+		_under_hat(hair,cut)
 	else:
 		_add("ball", hair, Vector3(0, 1.5, -0.06), Vector3(0.5, 0.42, 0.5))
 	var key: int = clampi(cut, 0, 2)
@@ -1667,6 +1691,7 @@ func _print_on(mi: MeshInstance3D, hex: int) -> void:
 ## with a band of embroidered flowers under the bust and two pockets with flowers along their tops (-1: none). Both go
 ## over whatever top is worn, the shawl over the apron.
 const TOQUILLA_CELL := 0.085                     # one tile of the shawl's mesh (two holes, staggered), metres
+const GACHITAS := 0xdf4659
 const GINGHAM_TILE := 0.07                       # two checks of the apron
 static func _surf_code(top_id: int) -> int:
 	if top_id in [12, 20]:
@@ -1750,7 +1775,7 @@ static func _cloth_grid(cols: int, rows: int, rim: float) -> Array:
 	return grid
 
 static var _shells := {}
-func _shell(key: String, cols: int, rows: int, at: Callable, edge := Color(1, 1, 1), rim := 0.0, v_uv := false) -> ArrayMesh:
+func _shell(key: String, cols: int, rows: int, at: Callable, edge := Color(1, 1, 1), rim := 0.0, v_uv := false, u_uv := false) -> ArrayMesh:
 	if _shells.has(key):
 		return _shells[key]
 	var grid := _cloth_grid(cols, rows, rim)
@@ -1779,7 +1804,7 @@ func _shell(key: String, cols: int, rows: int, at: Callable, edge := Color(1, 1,
 			var cs := cos(q.x)
 			verts[point] = Vector3(sn * r, q.y, cs * r)
 			norms[point] = Vector3(sn * sl_cos, sl_sin, cs * sl_cos)
-			uvs[point] = Vector2(q.x * r, (1.0 - v) if v_uv else -q.y)
+			uvs[point] = Vector2(1.0-u if u_uv else q.x * r, (1.0 - v) if v_uv else -q.y)
 			colours[point] = edge if border[point] else Color.WHITE
 			point += 1
 	var arr := []
@@ -1889,7 +1914,7 @@ func _mandil(hex: int, pad: float, top_id := 0) -> void:
 				var b: bool = (py % 16) < 8
 				img.set_pixel(px, py, c if (a and b) else (white.lerp(c, 0.5) if (a or b) else white))
 		img.generate_mipmaps()
-		_ging[hex] = _cloth(ImageTexture.create_from_image(img), Color(1, 1, 1), Vector2(GINGHAM_TILE, GINGHAM_TILE))
+		_ging[hex] = _cloth(ImageTexture.create_from_image(img), Color(1, 1, 1), Vector2.ONE * (GINGHAM_TILE*1.65 if hex==GACHITAS else GINGHAM_TILE))
 	if _flores_tex == null:
 		var W := 64
 		var H := 16
@@ -1941,6 +1966,15 @@ func _mandil(hex: int, pad: float, top_id := 0) -> void:
 		return Vector3(PI + ang, y, out.call(y) + 0.020 + _extra_surface(top_id, PI + ang, y))
 	_put_shell(_shell("mf_%d_%d" % [g100, p1000], 28, 10, front, edge, 0.018), ging)
 	_put_shell(_shell("mb_%d_%d" % [g100, p1000], 22, 10, back, edge, 0.02), ging)
+	if hex == GACHITAS:
+		if not _ging.has("croqueta"):
+			_ging.croqueta = _cloth(preload("res://scripts/mandil_gachitas.gd").pockets(),Color.WHITE,Vector2.ONE,true)
+		var pups := func(u: float, v: float) -> Vector3:
+			var ang: float = lerpf(-0.88,0.88,u)
+			var y: float = lerpf(0.35,0.657,v)
+			return Vector3(ang,y,out.call(y)+0.029+_extra_surface(top_id,ang,y))
+		_put_shell(_shell("gc_%d_%d" % [g100,p1000],24,8,pups,Color.WHITE,0.0,true,true),_ging.croqueta)
+		return
 	var flores: Material = _cloth(_flores_tex, Color(1, 1, 1), Vector2(0.24, 1.0)) if not _ging.has("flores") else _ging["flores"]
 	_ging["flores"] = flores
 	var band := func(u: float, v: float) -> Vector3:
@@ -2184,6 +2218,82 @@ func _degradado(hex: int) -> void:
 	neck.add_child(mi)
 
 # ---------------- hair ----------------
+# The old 0.495-radius hair ball sat inside the 0.50-radius skull.
+# Follow the head from a parted fringe down past the temples to the nape.
+# Keep the edge tucked under the brim, with just the front showing in a scarf.
+static var _under_hat_meshes := {}
+
+static func _under_hat_mesh(fit: String) -> ArrayMesh:
+	if _under_hat_meshes.has(fit):
+		return _under_hat_meshes[fit]
+	var scarf := fit=="scarf"
+	var lining := fit=="lining"
+	var upper := 0.46 if fit in ["scarf","high","lining","backwards"] else (0.30 if fit in ["wool","panama"] else 0.236)
+	var radius := 0.511 if scarf or lining else 0.522
+	var arc := deg_to_rad(76.0) if scarf else PI
+	var steps := 20 if scarf else 44
+	const ROWS := 7
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in steps+1:
+		var a := lerpf(-arc,arc,float(i)/steps)
+		var side := absf(a)
+		var fringe := 0.274+0.033*cos(5.0*a-1.0)-0.02*sin(8.0*a)
+		var low := lerpf(fringe,-0.01,smoothstep(0.65,1.35,side))
+		low -= 0.085*exp(-pow((side-1.26)/0.14,2.0))
+		low = lerpf(low,-0.24+0.012*cos(10*a),smoothstep(1.47,2.56,side))
+		# The backwards cap has an opening above the strap.
+		if fit=="backwards": low = minf(low,0.192)
+		if fit=="panama":
+			low = lerpf(0.344,low,smoothstep(0.78,1.18,side))
+		# The imported cuts have open edges between locks. Keep a thin layer
+		# inside the hairstyle, clear of the eyebrows, ears and nape.
+		if lining:
+			low = lerpf(0.211+0.006*cos(5*a),0.018,smoothstep(0.30,1.56,side))
+		low = minf(low,upper-0.01)
+		# A little volume over the ears hides the ends of the glasses' arms.
+		var temple := 0.0 if scarf or lining else 0.02*exp(-pow((side-1.54)/0.28,2.0))
+		for j in ROWS+1:
+			var t := clampf(float(j-1)/(ROWS-2),0,1)
+			var r := 0.478 if j==0 or j==ROWS else radius+temple*(1.0-t*t)
+			var y := lerpf(low,upper,t)
+			if lining:
+				# Equal angular spacing keeps even the uppermost faces outside the skull.
+				y = radius*sin(lerpf(asin(low/radius),asin(upper/radius),t))
+			var w := sqrt(r*r-y*y)
+			var v := Vector3(w*sin(a),y,w*cos(a))
+			st.set_normal(v.normalized())
+			st.add_vertex(Vector3.UP*1.38+v)
+			if i>0 and j>0:
+				var p := i*(ROWS+1)+j
+				for index in [p-ROWS-2,p,p-1,p-ROWS-2,p-ROWS-1,p]:
+					st.add_index(index)
+	var mesh := st.commit()
+	_under_hat_meshes[fit] = mesh
+	return mesh
+
+func _under_hat(hair: int, cut: int, lining := false) -> void:
+	var hat := String(look.get("hat",""))
+	var fit := "cap"
+	if lining:
+		fit = "lining"
+	elif cut==3:
+		fit = "scarf"
+	elif hat=="panama":
+		fit = "panama"
+	elif hat=="beisbol_atras":
+		fit = "backwards"
+	elif hat in ["beret","tricorn","tophat","chef","copa"]:
+		fit = "high"
+	elif cut==2 or hat in ["visera","cinta"]:
+		fit = "wool"
+	var locks := MeshInstance3D.new()
+	locks.mesh = _under_hat_mesh(fit)
+	if physique==Silhouette.TERNESCO:
+		locks.mesh = Silhouette.cheeks(locks.mesh)
+	locks.material_override = Parts.mat(hair)
+	neck.add_child(locks)
+
 ## Custom short/men's hairstyles (tools/creador/pelos_cortos.py): [asset_name, has_degradado_sides].
 ## Faded styles draw _degradado(hair) on the sides and hide the top mesh under any hat; full-cap styles swap to gorro/gorro_alto.
 const PELOS_CORTOS := {
@@ -2200,7 +2310,10 @@ const PELOS_CORTOS := {
 }
 
 func _hair(style: int, hair: int, skin: int, cut: int) -> void:
-	if cut >= 3:                            # under a headscarf: none of it shows
+	if cut >= 3:
+		# Keep bulky styles and knots inside the cloth. Never fill a shaved or bald forehead.
+		if style not in [3,6,8,10,14,40,CALVO,RASURADO,CORTITO,CUATRO_PELOS] and not (PELOS_CORTOS.has(style) and PELOS_CORTOS[style][1]):
+			_under_hat(hair,cut)
 		return
 	var hatted := cut > 0
 	if style == CALVO:                      # nothing on top at all
@@ -2214,11 +2327,13 @@ func _hair(style: int, hair: int, skin: int, cut: int) -> void:
 	if style == CUATRO_PELOS:
 		_cuatro_pelos(hair, cut)
 		return
-	if style == RULOS:
-		var rcut: int = 1 if (cut == 2 and String(look.get("hat", "")) != "beret") else cut
-		if rcut == 1 and cut == 2:
-			_add("dome", hair, Vector3(0, 1.56, -0.02), Vector3(0.468, 0.24, 0.468))
-		_rulos(hair, rcut)
+	if style == RULOS or (style>=FIRST_PELO and style<FIRST_PELO+PELOS.size()):
+		# Keep the original locks and tails. A flat dome used to leave a strip
+		# of skin between their cut edges and the brim, especially on the sides.
+		if hatted: _under_hat(hair,cut,true)
+		var pcut := 1 if cut==2 and look.get("hat","")!="beret" else cut
+		if style==RULOS: _rulos(hair,pcut)
+		else: _pieza_on(PELOS[style-FIRST_PELO],hair,pcut)
 		return
 	if style == MATA:
 		_mata(hair, cut)
@@ -2230,20 +2345,17 @@ func _hair(style: int, hair: int, skin: int, cut: int) -> void:
 		if bool(spec[1]):
 			_degradado(fade_hex)
 		if not bool(spec[1]) or not hatted:
-			_pieza_on(String(spec[0]), hair, cut)
+			# The high variant follows the scalp right up to the crown, including
+			# the receding hairline. A visor or band leaves that part visible.
+			var high: bool = look.get("hat","") in ["visera","cinta"]
+			_pieza_on(String(spec[0]), hair, 2 if high else cut)
 		return
-	if style >= FIRST_PELO:
-		if style - FIRST_PELO < PELOS.size():
-			var pname: String = PELOS[style - FIRST_PELO]
-			var pcut: int = 1 if (cut == 2 and String(look.get("hat", "")) != "beret") else cut
-			if pcut == 1 and cut == 2 and pname != "pelo_rapao_fino":
-				_add("dome", hair, Vector3(0, 1.56, -0.02), Vector3(0.468, 0.24, 0.468))
-			_pieza_on(pname, hair, pcut)
-		return
+	if style >= FIRST_PELO: return
 	if style == 3:                          # shaved close, the scalp showing through. The creator no longer offers it (the user, 17 Nov 2026: it cuts
-		var s3_pos := Vector3(0, 1.44, -0.04) if hatted else Vector3(0, 1.53, -0.05)
-		var s3_scl := Vector3(0.495, 0.34, 0.495) if hatted else Vector3(0.506, 0.37, 0.506)
-		_add("ball", _mix(hair, skin, 0.35), s3_pos, s3_scl)      # through the head; Rasurao instead), but the neighbours who wear it keep it
+		if hatted:
+			_cortito(_mix(hair, skin, 0.35))
+		else:
+			_add("ball", _mix(hair, skin, 0.35), Vector3(0, 1.53, -0.05), Vector3(0.506, 0.37, 0.506))      # through the head; Rasurao instead), but the neighbours who wear it keep it
 	elif style == 6:
 		_rasurado(hair)                     # shaved close on the sides (the see-through grey, as the shaved head)
 	elif style == 10:
@@ -2254,7 +2366,7 @@ func _hair(style: int, hair: int, skin: int, cut: int) -> void:
 			_pieza_on("pelo_tupe", hair)
 	elif style != 4 or hatted:
 		if hatted:
-			_add("ball", hair, Vector3(0, 1.44, -0.04), Vector3(0.495, 0.34, 0.495))
+			_under_hat(hair,cut)
 		else:
 			_add("ball", hair, Vector3(0, 1.5, -0.06), Vector3(0.5, 0.42, 0.5))            # the ordinary head of hair
 			_add("dome", hair, Vector3(0, 1.665, 0.0), Vector3(0.43, 0.232, 0.43))      # ...and over the crown and the top of the forehead
@@ -2440,12 +2552,19 @@ func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false
 			ew = 0.098; eh = 0.120; brow_eh = 0.120; ey = 1.420
 		8:                                       # De listo (clean flat-top D-shaped eye + sly side-eye)
 			ew = 0.088; eh = 0.086; brow_eh = 0.078; ey = 1.416; gaze_x = 0.024
+		9:
+			brow_eh = 0.125
 	if already_built:
 		return brow_eh
 
 	for sx in [-1.0, 1.0]:
 		var ex: float = sx * 0.17
 		var tilt: float = sx * eye_tilt
+		if kind == 9:                            # Simple ink ovals, flush against the face.
+			_eacc("ball",eye_c,Vector3(sx*0.178,1.409,0.465),Vector3(0.048,0.078,0.022)).rotation.y = sx*0.36
+			if lashes>0:
+				_add_lashes(sx,sx*0.178,1.409,0.048,0.078,lashes,0.0,true)
+			continue
 		if kind == 4:                            # glossy dark button eye with subtle colour rim & dual highlights
 			_eacc("ball", 0x17110d, Vector3(ex, ey, 0.464), Vector3(ew, eh, 0.044))
 			_eacc("ball", eye_c, Vector3(ex, ey - 0.002, 0.482), Vector3(ew * 0.74, eh * 0.74, 0.030))
@@ -2772,7 +2891,44 @@ func _beard_mesh_on(mesh: ArrayMesh, hair_c: int) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	neck.add_child(mi)
 
+# A narrow beard from temple to temple, with a separate, parted moustache.
+static var _perfilada: ArrayMesh
+static func _barba_perfilada() -> ArrayMesh:
+	if _perfilada != null:
+		return _perfilada
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts := []
+	var widths := []
+	var depths := []
+	for i in range(-20,21):
+		var t := i/20.0
+		var b := 1.39*t
+		var e := -54.0 + 51.0*pow(absf(t),2.75)
+		pts.append(_head_pt(b,e,0.508))
+		widths.append(lerpf(0.074,0.023,pow(absf(t),1.6)))
+		depths.append(0.018)
+	_add_face_tube(st,pts,widths,depths)
+	# A small, flat tuft at the centre of the chin.
+	_add_face_tube(st,[_head_pt(0,-36),_head_pt(0,-42),_head_pt(0,-49)],
+		[0.029,0.036,0.038],[0.012,0.012,0.012])
+	for side in [-1,1]:
+		pts.clear()
+		widths.clear()
+		depths.clear()
+		for row in [[0.008,-13.6,0.012],[0.055,-13.8,0.028],[0.146,-15.0,0.034],
+				[0.224,-16.8,0.031],[0.286,-19.2,0.021],[0.34,-22.3,0.004]]:
+			pts.append(_head_pt(side*row[0],row[1],0.511))
+			widths.append(row[2])
+			depths.append(minf(0.018,row[2]))
+		_add_face_tube(st,pts,widths,depths)
+	_perfilada = st.commit()
+	return _perfilada
+
 func _beard(kind: int, hair_c: int, skin: int) -> void:
+	if kind == 13:
+		_beard_mesh_on(_barba_perfilada(),hair_c)
+		return
 	if kind >= FIRST_BARBA:
 		if kind - FIRST_BARBA < BARBAS.size():
 			var piece := _pieza_on(BARBAS[kind - FIRST_BARBA], hair_c)
@@ -2871,6 +3027,15 @@ func _beard(kind: int, hair_c: int, skin: int) -> void:
 ## `col`: a colour of their own for the frames (Tomasa's pink cat's eyes: the user, 23 Nov 2026); -1, the model's own
 func _glasses(kind: int, col := -1) -> void:
 	if kind <= 0:
+		return
+	if kind == 18:
+		var ink := col if col>=0 else 0x292327
+		for sx in [-1.0,1.0]:
+			_acc("ring_thin",ink,Vector3(sx*0.184,1.407,0.504),Vector3.ONE*0.152).rotation = Vector3(PI/2,sx*0.15,0)
+			_acc("box",ink,Vector3(sx*0.358,1.448,0.483),Vector3(0.076,0.032,0.022))
+			var arm := _acc("box",ink,Vector3(sx*0.457,1.448,0.234),Vector3(0.024,0.031,0.526))
+			arm.rotation.y = -sx*0.28
+			_acc("ball",ink,Vector3(sx*0.023,1.448,0.529),Vector3(0.032,0.012,0.011)).rotation.z = -sx*0.29
 		return
 	if kind >= 12:
 		Confeccion.frames(self,kind)
@@ -3104,7 +3269,7 @@ func _piercing(kind: int) -> void:
 		_acc("ball", metal, _head_pt(B, 25.0, 0.508), Vector3.ONE * 0.017)      # (a bit bigger: the silver one got lost on light skin)
 		_acc("ball", metal, _head_pt(B, 17.0, 0.508), Vector3.ONE * 0.017)
 
-func _earrings(kind: int) -> void:
+func _earrings(kind: int, hoop_color := -1) -> void:
 	if kind >= 10:
 		Confeccion.ears(self, kind)
 		return
@@ -3118,7 +3283,7 @@ func _earrings(kind: int) -> void:
 			1:
 				_acc("ball", gold, Vector3(sx * 0.502, 1.275, 0.025), Vector3.ONE * 0.041)
 			2, 3, 6:                       # hoops oriented parallel to the cheek (slightly angled forward to read from front & side)
-				var hoop := _acc("ring", gold, Vector3(sx * 0.502, 1.215, 0.022), Vector3.ONE * 0.072)
+				var hoop := _acc("ring", gold if hoop_color < 0 else hoop_color, Vector3(sx * 0.502, 1.215, 0.022), Vector3.ONE * 0.072)
 				hoop.rotation = Vector3(0.0, sx * 0.36, PI / 2.0)
 			4:                             # drop earrings: gold stud, slender cylindrical wire, ruby teardrop
 				_acc("ball", gold, Vector3(sx * 0.502, 1.275, 0.025), Vector3.ONE * 0.032)

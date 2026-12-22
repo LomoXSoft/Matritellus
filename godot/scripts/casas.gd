@@ -1500,7 +1500,7 @@ func panel_door(x: float, y: float, w: float, h: float, face: float, col: int) -
 	box(x - 0.04, y, z - 0.02, 0.04, h, 0.1, dark)
 	box(x + w, y, z - 0.02, 0.04, h, 0.1, dark)
 
-func _opening(kind: String, r: Rect2, o: Dictionary, face: float, y: float) -> void:
+func _opening(kind: String, r: Rect2, o: Dictionary, face: float, y: float, fitted := false) -> void:
 	var x := r.position.x
 	var w := r.size.x
 	match kind:
@@ -1584,7 +1584,9 @@ func _opening(kind: String, r: Rect2, o: Dictionary, face: float, y: float) -> v
 					panel_door(x, y, w, h, face, int(o.get("c", 0x6b4424)))
 			if String(o.get("g", "")) == "tijera":
 				tijera(x, y, w, h, face)
-			box(x - 0.05, y - 0.6, face - 0.3, w + 0.1, 0.65, 0.42, 0xb9b2a6)                 # the doorstep
+			# One jamb can be at the end of a raised pavement.
+			var depth := 1.15 if fitted else 0.6
+			box(x - 0.05, y - depth, face - 0.3, w + 0.1, depth + 0.05, 0.42, 0xb9b2a6)
 			if o.has("s"):
 				surround(Rect2(x, y, w, h), face, _mat(o["s"]), float(o.get("sb", 0.13)), true)
 		"shop":
@@ -1618,7 +1620,10 @@ func _opening(kind: String, r: Rect2, o: Dictionary, face: float, y: float) -> v
 					studded_doors(x, y, w, gh, face, int(o.get("c", 0x6b4424)))
 				_:
 					sheet_door(x, y, w, gh, face, int(o.get("c", 0x6a7278)), 0.35)
-			box(x - 0.05, y - 0.6, face - 0.3, w + 0.1, 0.6, 0.4, 0x9a958c)                   # its threshold
+			if fitted:
+				_drive_sill(x, w, face)
+			else:
+				box(x - 0.05, y - 0.6, face - 0.3, w + 0.1, 0.6, 0.4, 0x9a958c)
 			if o.has("s"):
 				surround(Rect2(x, y, w, gh), face, _mat(o["s"]), float(o.get("sb", 0.15)), true)
 
@@ -1649,6 +1654,97 @@ func _rhythm(f: Dictionary, L: float, ground: bool, room := 1e9) -> Array:
 		res.append(["win", (k + 0.5) / n, tmpl[2], tmpl[3], tmpl[4], o])
 	return res
 
+# A plot has one datum, often taken from the high end of a much deeper
+# building. Use the finished street level for ordinary ground-floor openings.
+# Only the baked terrain and raised pavements are available on a cold build.
+const Pavements = preload("res://scripts/aceras_altas.gd")
+const HIGH_SILL := 0.48
+static var _report_sills := OS.get_cmdline_user_args().has("--umbrales")
+
+func _street_y(x: float, z: float) -> float:
+	var p := _on_map(x, z)
+	var ground := MapData.height(p) - base
+	if ground < -HIGH_SILL:
+		var raised := Pavements.top_at(p)
+		if is_finite(raised):
+			ground = maxf(ground, raised - base)
+	return ground
+
+# Keep the levels of authored passages, stairs and shopfronts. Sample both
+# jambs as well as the centre so a sloping pavement won't bury the threshold.
+func _sills(ops: Array, L: float, face: float, floor_spec: Dictionary) -> Dictionary:
+	var levels := {}
+	if MapData.town != "" or not Short.HOUSES.has(id) or floor_spec.has("stairs"):
+		return levels
+	for op in ops:
+		if op[0] != "door" and op[0] != "gar":
+			continue
+		var opts: Dictionary = op[-1] if op[-1] is Dictionary else {}
+		if opts.get("k", "") in ["hueco", "void"]:
+			continue
+		var x := float(op[1]) * L
+		var p := _on_map(x, face + 0.12)
+		if MapData.height(p) - base >= -HIGH_SILL or _in_old_bed(p):
+			continue
+		var half := float(op[2]) * 0.5
+		var mid := _street_y(x, face + 0.12)
+		var left := _street_y(x - half, face + 0.12)
+		var right := _street_y(x + half, face + 0.12)
+		var high := maxf(mid, maxf(left, right))
+		if high >= -HIGH_SILL:
+			continue
+		var sill := high + 0.035 if op[0] == "door" else mid + 0.04
+		# A wall corner at exactly FOOT is reserved for automatic extrusion.
+		if absf(sill - 0.6 - FOOT) < 0.002:
+			sill += 0.004
+		levels[op[1]] = sill
+		if _report_sills:
+			print("UMBRAL %s %s %.3f %.3f %.3f %.3f %.3f" % [id, op[0], x, left, mid, right, sill])
+	return levels
+
+# The old FOOT sentinel extrudes a wall downwards. Below that level the
+# wall needs actual cuts for the new holes, all the way to the lowest jamb.
+func _street_bottom(L: float, levels: Dictionary) -> float:
+	var bottom := FOOT
+	if not levels.is_empty():
+		for v: float in levels.values():
+			bottom = minf(bottom, v - 0.65)
+		if bottom < FOOT:
+			var steps := ceili(L)
+			for i in steps + 1:
+				bottom = minf(bottom, MapData.height(_on_map(i * L / steps, 0.0)) - base - FOOT_SINK)
+	return bottom
+
+# Set the frame of the whole assembly, including its doorstep, ironwork,
+# curtain and wooden leaves (the latter are built at local zero).
+func _fit_opening(item: Array, face: float, y: float) -> void:
+	var r: Rect2 = item[1]
+	var sill: float = item[3]
+	if sill == 0.0:
+		_opening(item[0], r, item[2], face, y)
+		return
+	var before := _xf
+	_xf.origin.y += sill
+	r.position.y -= sill
+	_opening(item[0], r, item[2], face, 0.0, true)
+	_xf = before
+
+# The panels stay square. A short concrete apron meets the sloping footway
+# across both leaves. The far edge dips into the pavement, not above it.
+func _drive_sill(x: float, width: float, face: float) -> void:
+	var z := face + 0.21
+	var prev := Vector3.ZERO
+	for i in 3:
+		var u := x + width * (0.5 * i)
+		var edge := Vector3(u, _street_y(u, z) - _xf.origin.y + 0.015, z)
+		var inner := Vector3(u, 0, face - 0.225)
+		if i > 0:
+			quad(Vector3(prev.x, 0, inner.z), inner, edge, prev, 0x9a958c, Vector3.UP)
+			quad(prev, edge, Vector3(edge.x, -0.65, z), Vector3(prev.x, -0.65, z), 0x887f73, Vector3.BACK)
+		if i != 1:
+			quad(inner, edge, Vector3(u, -0.65, z), Vector3(u, -0.65, inner.z), 0x887f73, Vector3.RIGHT * (i - 1))
+		prev = edge
+
 ## one front, `L` long, in the frame that is set: returns how far its top floor stands out
 func _facade(L: float, spec: Dictionary, side := false) -> float:
 	var floors: Array = spec["floors"]
@@ -1669,6 +1765,18 @@ func _facade(L: float, spec: Dictionary, side := false) -> float:
 			panels = (spec["flank"][i] as Dictionary).get("panels", [])
 		var holes: Array = []
 		var items: Array = []
+		var levels := _sills(ops, L, fly, f) if i == 0 else {}
+		# If the entire ground floor is high, bring its windows and skirting
+		# down together. Keep the roof at its surveyed height.
+		var course := 0.0
+		if not levels.is_empty() and panels.is_empty() and ops.all(func(a): return a[0] == "win" or levels.has(a[1])):
+			course = maxf(levels.values().max(), maxf(_street_y(0.0, fly + 0.12), _street_y(L, fly + 0.12)))
+			course = 0.0 if course > -HIGH_SILL else course
+			# Share the extra height between storeys instead of making a
+			# double-height blank strip immediately above a lowered doorway.
+			if n > 1 and course < -1.0 and not side and not spec.has("flank"):
+				gh += course * (n - 1) / n
+				h = gh
 		for op in ops:
 			var kind: String = op[0]
 			var w: float = op[2]
@@ -1684,11 +1792,13 @@ func _facade(L: float, spec: Dictionary, side := false) -> float:
 					r = Rect2(xc - w / 2.0, y + 0.45, w, float(op[3]) - 0.45)
 				_:
 					r = Rect2(xc - w / 2.0, y - 0.6, w, float(op[3]) + 0.6)
+			var sill: float = levels.get(op[1], 0.0) if kind in ["door", "gar"] else 0.0
+			r.position.y += course if kind == "win" else sill
 			holes.append(r)
-			items.append([kind, r, o])
+			items.append([kind, r, o, sill])
 		var key = _mat(f.get("wall", spec.get("wall", 0xf2efe6)))
 		var thick := fly + 0.3
-		var y0 := -1.4 if i == 0 else y
+		var y0 := _street_bottom(L, levels) if i == 0 else y
 		var pl = f.get("plinth", null)
 		var cuts: Array = [[0.0, L, key, pl, 0.0, 0.0]]       # its stretches: its own render, and any paño of another
 		for pn in panels:
@@ -1712,12 +1822,12 @@ func _facade(L: float, spec: Dictionary, side := false) -> float:
 			var co: float = c[4]                     # (out=: a body that stands out of the wall, a bay of brick up the front)
 			var cr: float = minf(float(c[5]), co) if co > 0.0 else 0.0      # (r=: its two front corners rounded)
 			if cpl != null:
-				wall(c[0] + cr, c[1] - cr, y0, y + float(cpl[0]), fly + co + 0.035, thick + co + 0.035, holes, _mat(cpl[1]))
-				wall(c[0] + cr, c[1] - cr, y + float(cpl[0]), y + h, fly + co, thick + co, holes, c[2])
+				wall(c[0] + cr, c[1] - cr, y0, y + course + float(cpl[0]), fly + co + 0.035, thick + co + 0.035, holes, _mat(cpl[1]))
+				wall(c[0] + cr, c[1] - cr, y + course + float(cpl[0]), y + h, fly + co, thick + co, holes, c[2])
 			else:
 				wall(c[0] + cr, c[1] - cr, y0, y + h, fly + co, thick + co, holes, c[2])
 			if cr > 0.0:
-				var bands: Array = [[y0, y + h, c[2], 0.0]] if cpl == null else [[y0, y + float(cpl[0]), _mat(cpl[1]), 0.035], [y + float(cpl[0]), y + h, c[2], 0.0]]
+				var bands: Array = [[y0, y + h, c[2], 0.0]] if cpl == null else [[y0, y + course + float(cpl[0]), _mat(cpl[1]), 0.035], [y + course + float(cpl[0]), y + h, c[2], 0.0]]
 				for bd in bands:
 					var e: float = bd[3]
 					_round(c[0] + cr, fly + co - cr, cr + e, 180.0, 90.0, bd[0], bd[1], bd[2])
@@ -1749,7 +1859,7 @@ func _facade(L: float, spec: Dictionary, side := false) -> float:
 			for c in cuts:                           # (an opening in a body that stands out is set in its face)
 				if float(c[4]) > 0.0 and (it[1] as Rect2).get_center().x > float(c[0]) and (it[1] as Rect2).get_center().x < float(c[1]):
 					oface = fly + float(c[4])
-			_opening(it[0], it[1], it[2], oface, y)
+			_fit_opening(it, oface, y)
 		# what hangs on the wall: the front's own, or on the long side to another street what its "lado" lines say
 		var deco: Dictionary = f if not side else ((spec["flank"][i] as Dictionary) if _flank and spec.has("flank") and i < (spec["flank"] as Array).size() else {})
 		if not deco.is_empty():
@@ -2094,6 +2204,8 @@ func _plain(a: Vector2, b: Vector2, nrm: Vector2, y0: float, key, cap := 1e9) ->
 ## a piece of the ground floor that stands `z` in front of the front, from x0 to x1: the front's own openings there
 func _step(x0: float, x1: float, z: float, gh: float, spec: Dictionary) -> void:
 	var f: Dictionary = spec["floors"][0]
+	var levels := _sills(f.get("open", []), length, z, f)
+	var bottom := _street_bottom(length, levels)
 	var holes: Array = []
 	var items: Array = []
 	for op in f.get("open", []):
@@ -2113,17 +2225,19 @@ func _step(x0: float, x1: float, z: float, gh: float, spec: Dictionary) -> void:
 				r = Rect2(xc - w / 2.0, 0.45, w, float(op[3]) - 0.45)
 			_:
 				r = Rect2(xc - w / 2.0, -0.6, w, float(op[3]) + 0.6)
+		var sill: float = levels.get(op[1], 0.0) if kind in ["door", "gar"] else 0.0
+		r.position.y += sill
 		holes.append(r)
-		items.append([kind, r, o])
+		items.append([kind, r, o, sill])
 	var key = _mat(f.get("wall", spec.get("wall", 0xf2efe6)))
 	var pl = f.get("plinth", null)
 	if pl != null:
-		wall(x0, x1, -1.4, float(pl[0]), z + 0.035, 0.335, holes, _mat(pl[1]))
+		wall(x0, x1, bottom, float(pl[0]), z + 0.035, 0.335, holes, _mat(pl[1]))
 		wall(x0, x1, float(pl[0]), gh, z, 0.3, holes, key)
 	else:
-		wall(x0, x1, -1.4, gh, z, 0.3, holes, key)
+		wall(x0, x1, bottom, gh, z, 0.3, holes, key)
 	for it in items:
-		_opening(it[0], it[1], it[2], z, 0.0)
+		_fit_opening(it, z, 0.0)
 	box(x0 - 0.05, gh - 0.02, -0.05, x1 - x0 + 0.1, 0.16, z + 0.15, 0xd9d2c2)          # its flat top: the floor of the terrace above
 
 ## The pavement in front of a front `L` long (in the frame that is set): slabs from the foot of the wall out to the

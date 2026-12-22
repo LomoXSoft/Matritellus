@@ -119,7 +119,7 @@ func _clamp_pitch(p: Vector2) -> Vector2:
 func tick(dt: float) -> void:
 	if campo == null:
 		return
-	if host != null and host.n != null and is_instance_valid(host.n) and campo.shown and host.n.visible:
+	if host != null and host.n != null and is_instance_valid(host.n) and campo.shown and host.n.visible and host.at_ground():
 		host.n.global_position.y = float(campo.level)      # (the ground's floor: its decks are off while it is hidden)
 	var want: bool = inside() and (on or playing_hour()) or film
 	if want != on:

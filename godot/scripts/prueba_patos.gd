@@ -1,6 +1,9 @@
 extends RefCounted
 
 func run(t,g) -> void:
+	if OS.get_cmdline_user_args().has("--perdices"):
+		await preload("res://scripts/prueba_perdices.gd").new().run(t,g)
+		return
 	g.phase = "selfshot"
 	g.set_time(13.45)
 	g.rain = 0.0
@@ -116,6 +119,8 @@ func _visits(t,g,lake) -> void:
 			break
 		g.dlg.cool = 0
 		g.dialog_advance()
+	if g._ask!=null:
+		g._ask_pick(2)
 	_place(g,place)
 	t._check(park.can_feed() and g.near_npc==null,"feed interaction at water")
 	g.interact()
@@ -147,6 +152,8 @@ func _visits(t,g,lake) -> void:
 	g.phase = "selfshot"
 	if not t.shots:
 		return
+	g.set_time(18.25)
+	park.sync_visit(true)
 	lake.set_process(false)
 	park._cycle = 1.17
 	park._watch(0.04)

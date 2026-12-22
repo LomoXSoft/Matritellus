@@ -466,6 +466,7 @@ func talk(who) -> bool:
 func _talk_him() -> void:
 	var name: String = n.shown_name()
 	if done():
+		if G.folk.amistad.chat(n): return
 		var pool: Array = Loc.t("eco_chat")
 		G.say(name, [pool.pick_random()], n.voice)
 		return
@@ -596,6 +597,7 @@ func _reward() -> void:
 		G.add_pc(PC, true)
 		G.money += PAY                           # (the economy's review, the user, 8 Dec 2026, «Vale a todo»)
 		G._refresh_counts()
+		G.chismes.mission_over("eco")
 		G.diario.publish("eco")
 		G._mission_done()
 		if G.get("cacas") != null:

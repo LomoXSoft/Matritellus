@@ -1,5 +1,7 @@
 # Eventos
 
+La [Navidad y los recuerdos de Chema el Cronista](navidad.md) tienen su propio calendario anual y una semana opcional de juego fuera de temporada.
+
 Sesión Eventos (bifurcación de Sistemas, 6 dic 2026). Este documento es una **propuesta**: no hay nada construido todavía.
 
 Un Evento es una situación especial que cambia durante un rato el aspecto y el comportamiento del juego. Regla de Luis para todos: mientras dura, los vecinos únicos que no tengan que estar en otro sitio (trabajando, en una misión) participan en él.
@@ -174,6 +176,22 @@ Lo mínimo, copiando el modelo de las noches de la Sala Cavernas (`fiesta.gd`):
 5. Pitillos: ¿sin puesto, o de estraperlo?
 
 ## 5. Lo construido (6 dic 2026)
+
+### Comprar y vender en los puestos · 19/12/2026
+
+[Catálogo con fotos, precios de compra y reventa](mercao.html). Las 33 personas que atienden el mercao tienen género. Se mantienen los probadores de los puestos de moda. La mercería ofrece tanto el velo de misa como los artículos de costura. Si hay un recado pendiente, se atiende primero.
+
+- Tras el saludo, «Comprar» y «Vender algo» abren la caja. Las flechas o un gesto lateral cambian de artículo. El ticket acumula lo pagado o cobrado. En la venta se ven todos los lotes que el puesto acepta. Si se agota uno queda bloqueado para evitar cobrarlo dos veces.
+- La mochila guarda los productos de alimentación hasta que se consumen. Cada ración cuenta como una comida. Un pollo entero cuesta 4 € y medio, 2 €. Los objetos de reparto tienen identificadores distintos.
+- Desde Objetos, «Al trastero» manda una unidad a casa. Geranio, albahaca, cactus, claveles, alfombra, pelota, oso y muñeca usan la misma cuadrícula que el mobiliario. Una vez en el trastero ya no figuran en la mochila para revenderlos.
+- Los artículos para recados se pueden comprar también fuera de la misión. Los calcetines cuestan 2 € por tres pares como anuncia el cartel. Los dos lotes de ropa interior cuestan 3 y 5 €. Los paquetes de mercancía textil son objetos de mochila.
+- Prueba específica con `python tools/run_tests.py mercao puestos shots cache-casas`.
+
+### El del tabaco · 19/12/2026
+
+Los martes de 8 a 23 h se coloca justo después del último puesto de la fila oeste del pasillo este. Lleva gorra roja y anorak azul con dos cajetillas asomando del bolsillo. Cuando pasas a pie a menos de 4,5 m te chista una vez. Hay que alejarse más de 10 m para que vuelva a hacerlo. Tras el recado de Tomasa vende la cajetilla de 20 por 5 €. [Ver el aviso y la compra](reencuentro.html#estraperlo).
+
+Prueba con `python tools/run_tests.py mercao estraperlo shots cache-casas`.
 
 Archivos: `godot/scripts/eventos.gd` (la lista de eventos y su reloj), `mercao.gd` (el evento: fases, sitios, vendedores, venta) y `mercao_puestos.gd` (lo que se ve, por capas). Prueba: `python tools/run_tests.py mercao` (con `shots --window` saca fotos en `godot/shots/mercao_*.png`).
 

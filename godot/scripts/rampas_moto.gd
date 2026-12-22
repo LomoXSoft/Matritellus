@@ -6,14 +6,32 @@ const Oil = preload("res://scripts/aceite_saltos.gd")
 var rows: Array = []
 var hitch
 var parked := []
+var corner := []
 
-func setup(g, edition: int, start: Vector2) -> void:
+# At the lap line the kerbside furniture cuts across the turn into
+# Travesía de Alemania. Reserve just this patch for the two-lap final.
+func clear_corner(props) -> void:
+	var turn := Vector2(54,-239)
+	var cell: Vector2i = props._key(turn)
+	for i in range(-1,2):
+		for j in range(-1,2):
+			var items: Array = props._grid.get(cell+Vector2i(i,j),[])
+			for body in items.duplicate():
+				if body.get_meta("kind")=="valla" and body.freeze and body.visible and body.collision_layer==16 and props._reach(body,turn)<2.5:
+					corner.append(body)
+					items.erase(body)
+					body.hide()
+					body.collision_layer = 0
+
+func setup(g, edition: int, start: Vector2, reverse_straight := false) -> void:
 	# The far side of the first jump is the actual Clavel yard. The high
 	# lip is just short of the avenue. Keep the opposite lane open.
 	var props = g.props
 	_build(props, Vector2(81.0,-219.85), Vector2(1,0.12), "pallets", 2.55)
 	rows.append(props.ramps.back())
 	var f := Vector2(-40.5,-9.4).normalized()
+	if reverse_straight:
+		f = -f
 	var at := Vector2(123.0,-161.18) + Vector2(f.y,-f.x) * 1.55
 	if edition % 3 == 0:
 		props._skip(at, atan2(f.x,f.y))
@@ -43,6 +61,12 @@ func setup(g, edition: int, start: Vector2) -> void:
 	g.traffic._still_t = 0
 
 func clear(g) -> void:
+	for body in corner:
+		if is_instance_valid(body):
+			g.props._cell_add(g.props._grid,body.get_meta("p"),body)
+			body.collision_layer = 16
+			body.show()
+	corner.clear()
 	if hitch:
 		hitch.clear()
 		hitch = null

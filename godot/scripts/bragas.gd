@@ -241,6 +241,7 @@ func _finish(n) -> void:
 	G.stats["bragas_done"] = int(G.day_n)
 	if active():
 		G.side = null
+	G.chismes.mission_over("bragas")
 	G.diario.publish("bragas")
 	G.folk.add("josefa", TRUST)
 	G.add_pc(PC, true)

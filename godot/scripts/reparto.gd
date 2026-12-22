@@ -86,6 +86,9 @@ func _addresses() -> void:
 
 # Unlike a pedestrian, a rider needs a legal return trip too, including temporary closures.
 func _path(start: int, end: int) -> Array:
+	return street_path(start,end,_open)
+
+static func street_path(start: int, end: int, allowed: Callable) -> Array:
 	if start < 0 or end < 0 or start == end:
 		return []
 	var queue := [start]
@@ -95,7 +98,7 @@ func _path(start: int, end: int) -> Array:
 		var a: int = queue[cursor]
 		cursor += 1
 		for b: int in MapData.neighbours(a):
-			if previous.has(b) or not _open(a,b):
+			if previous.has(b) or not allowed.call(a,b):
 				continue
 			previous[b] = a
 			if b == end:

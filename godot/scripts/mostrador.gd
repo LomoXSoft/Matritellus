@@ -24,18 +24,22 @@ extends Node
 ##     starts the 24 hours again (it does not add up). A tab by the map says how long it has left.
 
 const Till = preload("res://scripts/caja.gd")
+const Produce = preload("res://scripts/genero_mercao.gd")
 const GOODS := {
 	"cajetilla": {"price": 6, "name": "inv_n_cajetilla"},
 	"pitillo": {"price": 1, "name": "inv_n_pitillo"},
 	"vino": {"price": 8, "name": "inv_n_vino"},
 	"cafe": {"price": 1, "name": "inv_n_cafe"},
 }
+var goods_catalog := GOODS.duplicate()
 const CAFE_HOURS := 24.0
 const CAFE_SPEED := 1.25
 const REACH := 2.0               # how near a slot's thing you have to be to buy it
 const EVERY := 0.5
 ## the cashiers and waiters with no name (the user's answers, 10 Dec 2026): [look, voice]
 const CLERKS := {
+	"frutera_cajal": [{"top":0,"shirt":0xfdf6ec,"mandil":0x2f9a4a,"hair":0x5c3122,"hair_style":15,"lashes":1},"adult_f"],
+	"frutero_zaragoza": [{"top":0,"shirt":0x768fa7,"mandil":0x2f5fb8,"hair":0x533428,"face":8,"hair_style":1},"adult_m"],
 	"cajera_noche": [{"top": 0, "shirt": 0xd8202c, "skin": 0xeab38c, "hair": 0x2b1d16, "hair_style": 1, "brows": 1, "lashes": 1,
 		"face": 0, "build": 1.0, "hat": ""}, "adult_f"],
 	"cajera_mercamona": [{"top": 0, "shirt": 0x2e8b3d, "skin": 0xf1c7a3, "hair": 0x8a5a2b, "hair_style": 35, "brows": 0, "lashes": 1,
@@ -58,6 +62,8 @@ var _had_cafe := false
 
 func setup(game) -> void:
 	G = game
+	for id in Produce.GREENS + Produce.GROCERIES:
+		goods_catalog[id] = {"price":preload("res://scripts/mercao.gd").retail_price(id),"name":"inv_n_"+id}
 	for id in CLERKS:
 		var post: Array = _post(String(id))
 		if post.is_empty():
@@ -81,6 +87,17 @@ func _post(id: String) -> Array:
 	if w == null:
 		return []
 	match id:
+		"frutera_cajal":
+			if w.get("cajal_5") != null and w.cajal_5.fits:
+				var p: Vector2 = w.cajal_5.spot(2.7,0.84)
+				var d: Vector2 = w.cajal_5.spot(2.7,1.84)-p
+				return [p,atan2(d.x,d.y)]
+		"frutero_zaragoza":
+			for house in MapData.houses:
+				if house.id == "zaragoza_34":
+					var u := Vector2(house.u[0],house.u[1]).normalized()
+					var out := Vector2(-u.y,u.x)
+					return [Vector2(house.o[0],house.o[1])+u*(0.28*house.len)+out*0.78,atan2(out.x,out.y)]
 		"cajera_noche":
 			if w.get("noche") != null and w.noche.get("tienda") != null:
 				var t = w.noche.tienda
@@ -117,6 +134,9 @@ func shops() -> Array:
 	var w = _w()
 	if w == null:
 		return out
+	for id in ["frutera_cajal","frutero_zaragoza"]:
+		if clerks.has(id):
+			out.append({"id":id,"place":null,"set":null,"clerk":clerks[id],"goods":Produce.GREENS,"slot":clerks[id].home,"in":false})
 	var est = G.get("estanquera")
 	if est != null and est.n != null and est._inside() != null:
 		out.append({"id": "estanco", "place": est._shop(), "set": est._inside(), "clerk": est.n,
@@ -135,12 +155,12 @@ func shops() -> Array:
 	var pili = G.get("pili")
 	if w.get("merkocarry") != null and w.merkocarry.get("tienda") != null and pili != null:
 		out.append({"id": "merkocarry", "place": w.merkocarry, "set": w.merkocarry.tienda, "clerk": pili.cajera,
-			"goods": ["vino", "cafe"], "slot": w.merkocarry.tienda.counter_front, "in": true})
+			"goods": ["vino", "cafe"] + Produce.GREENS + Produce.GROCERIES, "slot": w.merkocarry.tienda.counter_front, "in": true})
 	for sid in ["mercamona", "masahorro"]:
 		var su = w.get(sid)
 		if su != null and su.get("tienda") != null:
 			out.append({"id": sid, "place": su, "set": su.tienda, "clerk": clerks.get("cajera_" + sid),
-				"goods": ["vino"], "slot": su.tienda.slot, "in": true})
+				"goods": ["vino"] + Produce.GREENS + Produce.GROCERIES, "slot": su.tienda.slot, "in": true})
 	if w.get("vet2") != null and w.vet2.get("dentro") != null:      # (nothing sold by talking: the dog biscuits turn by his counter, perros.gd)
 		out.append({"id": "vet2", "place": w.vet2, "set": w.vet2.dentro, "clerk": clerks.get("dependiente_vet"),
 			"goods": [], "slot": w.vet2.dentro.galletas, "in": true})
@@ -159,6 +179,8 @@ func shop(id: String) -> Dictionary:
 	return {}
 
 func open(s: Dictionary) -> bool:
+	if s.id in ["frutera_cajal","frutero_zaragoza"]:
+		return G.weekday != 6 and (8 <= G.clock and G.clock < 14 or G.weekday != 5 and 17 <= G.clock and G.clock < 20.5)
 	if String(s["id"]) == "estanco":
 		return bool(G.estanquera.open())
 	var place = s["place"]
@@ -239,7 +261,7 @@ func _window(n, s: Dictionary, before: String) -> void:
 	till.pick.connect(input)
 	var clerk: String = Loc.t("till_clerk") if s.id == "chinos" else n.shown_name()
 	till.selling = s.get("selling", false)
-	till.configure(s.id,clerk,s.goods,s.get("catalog", GOODS))
+	till.configure(s.id,clerk,s.goods,s.get("catalog", goods_catalog))
 	_draw_window()
 
 func _draw_window(direction := 0, paid := false) -> void:
@@ -303,7 +325,7 @@ func close() -> void:
 	var n = w["n"]
 	if n == null or not is_instance_valid(n):
 		return
-	if w.s.id == "mercao":
+	if w.s.id in ["mercao","navidad"]:
 		var greeting := "adios" if w.bought == 0 else ("hasta" if w.s.selling else "vendido")
 		n.bark(Loc.t("mercao_%s_%s" % [greeting, n.get_meta("mercao_voice","manchego")]).pick_random(), 2.8)
 		return
@@ -318,7 +340,7 @@ func _back(before: String) -> void:
 
 ## pay for it and have it: false without the money
 func give(what: String) -> bool:
-	var price: int = int(GOODS[what]["price"])
+	var price: int = int(goods_catalog[what]["price"])
 	if G.money < price:
 		G.hud.toast_warning(Loc.t("t_vino_no_money") % price, 3.0)
 		Sfx.beep(196.0, 0.18, 1, -14.0)
@@ -338,11 +360,14 @@ func give(what: String) -> bool:
 		"cafe":
 			G.inventario.add_item("cafe", 1)
 			G.hud.toast(Loc.t("t_cafe_buy"), 2.8)
+		_:
+			G.inventario.add_item(what)
 	Sfx.jingle([523, 659, 784], 0.08)
 	return true
 
 func _chat(n, before: String) -> void:
 	_back(before)
+	if G.folk.amistad.chat(n): return
 	_through = n
 	G.talk_to(n)
 

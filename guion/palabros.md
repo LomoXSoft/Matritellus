@@ -92,7 +92,8 @@ tos / toas», «na», «vía», «cá», «semos», «entoavía», «enga» y «
 Luis, 17-11-2026: «mu bien», «el mu jeta»). No las vigila en:
 
 - **Lo que va entre «»:** son palabras de otro (el traductor del repartidor, el GPS, el título de la película).
-- **Quien habla fino a propósito:** el alcalde, que habla como un político, sin manchego.
+- **Quien habla fino a propósito:** el alcalde, que habla como un político, y Beltrán, Puri y Fran González de la Ruz. Los tres usan castellano cuidado, con «para», «dónde», «somos» y participios completos. Los padres tratan de usted al jugador y Fran tutea con educación. Carlota mantiene su jerga de macarra de los ochenta.
+- **Los Heredia** mezclan el manchego de casa con voces calós como «gachó» y «parné». Mariajo acumula reproches en tres tiempos, Sinaí padre protesta entre ronquidos, los pequeños se pican, Abraham le suelta tacos a la consola y Victoria liquida la conversación en dos frases. Véase [el guion de la piscina](verano_en_la_piscina.md).
 - **Lo que no es habla:** los menús, los objetivos, las pantallas de la recreativa, la placa, el «Para:» de la carta.
 - **Dos frases que solo lo parecen:** «Igual para el coche» (de parar) y «la casa de al lao».
 - **Lo que Luis escribió tal cual:** «Noooo, que vaaa, muy normal todo» (la respuesta al alcalde, `guion/ajedrez.md`).
@@ -244,9 +245,16 @@ calor y casi me desmayo.»
 Seis frases con ellas, aprobadas (Luis, 28-11-2026: «Molan todas»): amancebaos y espuertas en `generic_old` y
 `generic_kid`, el baío en `generic_old`, el desazón en `generic`.
 
-## El campo: aceituna, vendimia y comer fuera (contado por el autor)
+## El campo: aceituna, vendimia, pistachos y comer fuera (contado por el autor)
 
-Salen en las frases de la pantalla de carga (loc.gd «loading_chores»).
+**Cuadrillas y faenas** (Luis, 16-12-2026). Para los anuncios del [tablón del pueblo](maquetas/pausa.html) y las conversaciones entre vecinos.
+
+- **Aceituneros** — quienes van a coger aceituna. «A la Loli le faltan dos aceituneros pa completar la cuadrilla».
+- **Vendimiaores** — quienes van a vendimiar, a coger la uva. Así se dice «vendimiadores» en el pueblo, sin la d de «-dores». «¿Han salío ya los vendimiaores?».
+- **Chuponar** — quitar los **chupones**, las ramas bajeras de las olivas. Aquí se llama **oliva** al árbol. «Mañana vía chuponar las olivas del cerro».
+- **Plantar pistachos** — poner los árboles en la tierra. «Mi primo anda buscando gente pa plantar pistachos».
+
+**Enseres, faenas y comidas** de las frases de la pantalla de carga (`loc.gd`, «loading_chores»).
 
 - **Lenzones** — mantas o lonas grandes y pesadas que se tienden debajo del olivo para recoger la aceituna que se
   tira. «Echando los lenzones al remolque».

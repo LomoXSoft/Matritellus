@@ -381,6 +381,7 @@ var iglesia_dentro             # the inside of the parish church, a set in the f
 var tinf_optica
 var tinf_farmacia
 var tinf_mural                 # the walled corner of the Teniente Infante and the avenue, painted (tinf_mural.gd)
+var empanada
 var vinas_parque               # the playground of the Calle de las Viñas, across from the MasAhorro (vinas_parque.gd)
 var vin_x2                     # the block of flats on the corner of the Viñas and the Requejo, vin_x2 (vin_x2.gd)
 var palo_muro                  # the wall of the empty plot across the Calle del Palo from the nursery school (palo_muro.gd)
@@ -391,6 +392,9 @@ var salv_cervantes             # the corner block of the Salvador and the Cervan
 var salv_atrio                 # the brick between the Calle del Salvador and the parish church, and its three stone posts (salv_atrio.gd)
 var arcos_piedra               # the old stone building of the Calle de los Arcos, arcos_133a + arcos_133b (arcos_piedra.gd)
 var vallas_juan_carlos
+var rotonda_terradas
+var cerveceria_terradas
+var avenida_terradas
 var pancartas                   # the fair banners hung across the streets, all saying one thing (pancarta.gd, data/pancarta.json)
 var estacion_parque             # the park behind the bus station, between the Calle del Cristo and the Travesía del Cristo, laid by hand over the map's ground: no rebake (estacion_parque.gd)
 var camponuevo                  # the football ground north of it, "el campo nuevo", built by hand; the one you walk in is a set of its own by the green arrow at its gate (camponuevo.gd, camponuevo_dentro.gd)
@@ -1241,6 +1245,8 @@ func _build_vinx2() -> void:
 func _build_vinasparque() -> void:   # (the playground across from the MasAhorro, on the map's lawn: vinas_parque.gd, no house of the map)
 	vinas_parque = VinasParqueS.new()
 	vinas_parque.build(self)
+	empanada = preload("res://scripts/empanada.gd").new()
+	empanada.build(self)
 
 func _build_tinfmural() -> void:   # (the painted wall round the yard at the corner of the Teniente Infante and the avenue: tinf_mural.gd, no house of the map)
 	tinf_mural = TinfMuralS.new()
@@ -1261,6 +1267,12 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 	pancartas.build(self)
 	vallas_juan_carlos = preload("res://scripts/vallas_juan_carlos.gd").new()
 	vallas_juan_carlos.build(self)
+	rotonda_terradas = preload("res://scripts/rotonda_terradas.gd").new()
+	rotonda_terradas.build(self)
+	cerveceria_terradas = preload("res://scripts/cerveceria_terradas.gd").new()
+	cerveceria_terradas.build(self)
+	avenida_terradas = preload("res://scripts/avenida_terradas.gd").new()
+	avenida_terradas.build(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
@@ -1497,6 +1509,10 @@ func _build_campo() -> void:
 	if campo == null and not OS.get_cmdline_user_args().has("--sin-campo"):     # (without them: to compare what they cost)
 		campo = Campo.start(self)
 
+var senales_urbanas
+var glorieta_santa_ana
+var salida_santa_ana
+
 func _build_details() -> void:
 	if load("res://scripts/obra.gd").no_write:      # (SOLO MEDIDA, T1: the places were built without their geometry -- stop here, before the dry plants write their cache)
 		print("boot: --obra-sin-escribir: the places are done; stopping before the details")
@@ -1506,6 +1522,15 @@ func _build_details() -> void:
 	if MapData.town == "":
 		Toro.add(self)              # the Osborne bull on the A-4, past the south edge (toro.gd)
 	if MapData.town == "":
+		glorieta_santa_ana = preload("res://scripts/quijote_sancho.gd").new()
+		glorieta_santa_ana.build(self)
+		salida_santa_ana = preload("res://scripts/salida_santa_ana.gd").new()
+		salida_santa_ana.build(self)
+		senales_urbanas = preload("res://scripts/senales_urbanas.gd").new()
+		if pasos!=null:
+			senales_urbanas.layout = pasos.crossings
+			pasos = null
+		senales_urbanas.build(self)
 		Empedrado.add(self)         # the setts and brick of the pedestrian Calle Real (empedrado.gd); Camuñas's are laid with its ground (_cam_setts)
 
 func _shape(shape: Shape3D, pos: Vector3, on: StaticBody3D = null) -> void:
@@ -1705,6 +1730,9 @@ func _flat(verts: PackedVector3Array, idx: PackedInt32Array, hex: int, y: float,
 		return
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
+	# A local overlay like the bed of Arroyuelo Medio is not part of
+	# the road ribbons. Register its clipped footprint, not its bounds.
+	var over_asphalt := tex == "asphalt" and y > 0.001 and y <= 0.15
 	if colors == null:
 		var laid := _laid_sheet(verts, idx, y)
 		if laid[0].is_empty():
@@ -1734,6 +1762,8 @@ func _flat(verts: PackedVector3Array, idx: PackedInt32Array, hex: int, y: float,
 	if colors == null:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	if over_asphalt:
+		MapData.slabs_add(m, mi.transform)
 
 # Cutting every street and field to the ground takes a few seconds, and the answer only changes when the map does: so
 # it is kept from one run to the next in user://ground.cache, under the fingerprint of the map it was made for.
@@ -1746,7 +1776,7 @@ var _sheets_new := false
 func _cache_key() -> String:
 	if MapData.town != "":      # (a town to travel to: its own count -- 2: Camuñas's setts and concrete have their sheets)
 		return "3|%s2|" % MapData.town + FileAccess.get_md5(MapData.data_file("map.json"))
-	return "3|" + FileAccess.get_md5(MapData.data_file("map.json"))
+	return "4|" + FileAccess.get_md5(MapData.data_file("map.json"))
 
 func _load_sheets() -> void:
 	_sheets = []
@@ -2129,8 +2159,12 @@ func _terrain() -> void:
 	ground.set_faces(faces)
 	_shape(ground, Vector3.ZERO)
 
+var pasos   # the final paint layout, also used to keep parking bays clear
+
 ## a broken white line down the middle of the streets wide enough for two lanes
 func _lane_marks() -> void:
+	if MapData.town == "":
+		pasos = preload("res://scripts/pasos_cebra.gd").new()
 	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
 	for s in MapData.segs:
@@ -2150,6 +2184,9 @@ func _lane_marks() -> void:
 		while at + 2.0 <= stop:
 			var a: Vector2 = s.a + u * at
 			var b: Vector2 = a + u * 2.0
+			if pasos != null and pasos.blocks_dash(a, b):
+				at += 5.0
+				continue
 			var q := v.size()
 			for w in [a + n, a - n, b - n, b + n]:
 				v.append(Vector3(w.x, 0, w.y))
@@ -2162,6 +2199,11 @@ func _lane_marks() -> void:
 func _zebras() -> void:
 	var v := PackedVector3Array()
 	var idx := PackedInt32Array()
+	if pasos != null:
+		pasos.paint(v, idx)
+		_flat(v, idx, 0xf4f1e8, ROAD_Y + 0.2)
+		return
+	# Camuñas keeps its own rules for the streets with coloured paving.
 	for s in MapData.segs:
 		var h: String = s.road["h"]
 		if s.road["k"] != 0 or h.begins_with("motorway") or h == "service":
@@ -2384,7 +2426,15 @@ func _buildings() -> bool:
 	_plan_houses()
 	return false
 
+const StreetFaces := preload("res://scripts/frentes_urbanos.gd")
+var street_faces := {}
+var street_plots := []
+
 func _build_blocks() -> void:
+	street_faces.clear()
+	var roof_walls := StreetFaces.roof_walls()
+	var revised_roofs := {}
+	StreetFaces.prepare_retrofits(roof_walls,revised_roofs)
 	_t_buildings = Time.get_ticks_msec()
 	var tints := [0xfffaf0, 0xfffaf0, 0xfff3dc, 0xf7ead0, 0xffe9d6, 0xfdf0c8, 0xeaf2f5, 0xf9e0c0, 0xf3f3ee]
 	var roof_cols := [0xc9603a, 0xb9552f, 0xd4744a, 0xa84e2e, 0xbe6a45, 0x9aa3a8]
@@ -2452,6 +2502,16 @@ func _build_blocks() -> void:
 			uvs[b] = Vector2(0, floors * (top - f1) / h); uvs[b + 1] = Vector2(u1, floors * (top - f2) / h); uvs[b + 2] = Vector2(u1, 0); uvs[b + 3] = Vector2(0, 0)
 			for k in range(4):
 				norms[b + k] = n; cols[b + k] = c; uv2[b + k] = Vector2(floors, (floorf(fposmod(x1 * 0.37 + z1 * 0.73, 1.0) * 4096.0) + 0.5) / 4096.0)
+			# Leave these six indices at zero. Only the automatic paint is
+			# omitted. The actual wall remains available to other systems.
+			var ends := Vector4(x1,z1,x2,z2)
+			var roof_end := ends==StreetFaces.CIP_END or ends==StreetFaces.NAVE_END
+			if StreetFaces.FACES.has(ends) and StreetFaces.RETROFITS.has(StreetFaces.FACES[ends][0]):
+				roof_end = true
+			if roof_walls.has(ends) and not roof_end:
+				continue
+			if MapData.town == "" and (not roof_end or roof_walls.has(ends)) and StreetFaces.select_face(street_faces,ends,h,base):
+				continue
 			var q := i * 6
 			idx[q] = b; idx[q + 1] = b + 1; idx[q + 2] = b + 2; idx[q + 3] = b; idx[q + 4] = b + 2; idx[q + 5] = b + 3
 		var arr := []
@@ -2480,6 +2540,10 @@ func _build_blocks() -> void:
 	var fi := PackedInt32Array()
 	var fc := PackedColorArray()
 	for r in MapData.roofs_flat:
+		if StreetFaces.replaces(revised_roofs,street_faces,r,2):
+			continue
+		if street_faces.has("cipreses_ochre") and r==StreetFaces.CIP_FLAT:
+			continue
 		var pts := PackedVector2Array()
 		for i in range(2, r.size(), 2):
 			pts.append(Vector2(r[i], r[i + 1]))
@@ -2502,6 +2566,10 @@ func _build_blocks() -> void:
 	# --- gable roofs on the parts that are honest rectangles ---
 	var gables := []
 	for r in MapData.roofs_gable:
+		if StreetFaces.replaces(revised_roofs,street_faces,r,0):
+			continue
+		if street_faces.has("dulcinea_nave") and r==StreetFaces.NAVE_GABLE:
+			continue
 		var basis := Basis(Vector3.UP, -float(r[4])) * Basis.from_scale(Vector3(r[2] + 0.5, minf(3.0, r[3] * 0.3), r[3] + 0.5))
 		gables.append([Transform3D(basis, Vector3(r[0], r[5], r[1])), roof_c[int(r[6])] if photo == "" else _roof_shade(roof_c[int(r[6])])])
 	var roof_shader := Shader.new()
@@ -2513,6 +2581,7 @@ func _build_blocks() -> void:
 		rm.set_shader_parameter("repeat", float(Tex.info(photo)["metres"]))
 	_multimesh(_roof_mesh(), rm, gables)
 
+	street_plots = StreetFaces.plan_plots()
 	# --- collision: a wall around every city block ---
 	var cps := ConcavePolygonShape3D.new()
 	cps.backface_collision = true
@@ -2567,6 +2636,15 @@ func _plan_houses() -> void:
 		# kept from one run to the next (lotes.gd): not in the self-test, which builds the real thing; on phones too since
 		# 1 Dec 2026 (the user: «Guardar las casas en caché también en el móvil», some 30 s of each boot there)
 		lotes.cache_begin(not args.has("--sin-cache-casas") and (args.has("--cache-casas") or not audit))
+	for plot in street_plots:
+		add_child(StreetFaces.new().build(self,plot))
+	for face in street_faces.values():
+		add_child(StreetFaces.new().build(self,face))
+	for joint in StreetFaces.joint_specs():
+		add_child(StreetFaces.new().build(self,joint))
+	for infill in StreetFaces.enclosed_specs():
+		add_child(StreetFaces.new().build(self,infill))
+
 
 ## (--timing --mundo-huella) Every mesh made in code in the whole game, by where it hangs in the scene, into
 ## user://mundo_huella.txt: to tell whether a change to HOW things are built left them as they were (compare the
@@ -2617,6 +2695,10 @@ func _houses() -> bool:
 	var t0 := Time.get_ticks_msec()
 	while _house_i < MapData.houses.size():
 		var casa = CasasS.new()
+		if MapData.houses[_house_i].get("clavel",false):
+			casa.set_script(preload("res://scripts/casas_clavel.gd"))
+		elif MapData.houses[_house_i].get("fit_corner",false):
+			casa.set_script(StreetFaces.FittedHouse)
 		casas.append(casa.build(self, MapData.houses[_house_i]))
 		add_child(casa)
 		if lotes != null:
@@ -2626,6 +2708,12 @@ func _houses() -> bool:
 			return true
 	if lotes != null:
 		lotes.flush_all()
+		if Settings.testing and OS.get_cmdline_user_args().has("--aceras-base"):
+			var dump := FileAccess.open("user://aceras_base.bin", FileAccess.WRITE)
+			if dump != null:
+				dump.store_buffer(MapData._slab_v.to_byte_array())
+				dump.close()
+				print("ACERAS BASE ", MapData.slab_count())
 		if OS.get_cmdline_user_args().has("--timing"):
 			print("buildings: the houses' meshes merged square by square: %d meshes; their cache: %s, %d MB, %d ms, %d houses not worked out (%d kept so)" % [lotes.made, lotes.cache_state, lotes.cache_bytes / 1000000, lotes.t_cache / 1000, lotes.replayed, lotes._houses.size()])
 			if args_has_huella():
@@ -2933,7 +3021,7 @@ func _trees() -> void:
 	var t0 := Time.get_ticks_msec()
 	var at := _trees_body_out()
 	for t in MapData.trees:
-		if CentroDia.replace_tree(t) or ParquePatos.replace_tree(t):
+		if CentroDia.replace_tree(t) or ParquePatos.replace_tree(t) or StreetFaces.Ruisenor.replaces(Vector2(t[0],t[1])):
 			randf_range(0.8, 1.25)
 			randf()
 			continue
@@ -2942,6 +3030,7 @@ func _trees() -> void:
 			randf()
 			continue
 		_tree_add(t[0], t[1], int(t[2]), randf_range(0.8, 1.25), randf() * TAU, t.size() > 3 and int(t[3]) == 1)
+	preload("res://scripts/aceras_enlaces.gd").build(self)
 	_trees_body_back(at)
 	var t1 := Time.get_ticks_msec()
 	_tree_meshes()
@@ -3162,6 +3251,8 @@ func _windmill() -> void:
 
 ## night 0..1; awake = the share of windows with a light on (most of them in the evening, few in the small hours)
 func set_night(night: float, awake: float) -> void:
+	if rotonda_terradas != null:
+		rotonda_terradas.set_night(night)
 	for sm in facade_mats:
 		sm.set_shader_parameter("night", night)
 		sm.set_shader_parameter("awake", awake)
@@ -3169,6 +3260,8 @@ func set_night(night: float, awake: float) -> void:
 # ---------------- the town clock (on the town hall pediment, built in plaza.gd) ----------------
 ## hours as a decimal (17.25 = quarter past five)
 func set_clock(hours: float) -> void:
+	if cerveceria_terradas != null:
+		cerveceria_terradas.set_clock(hours)
 	for pair in _hands:
 		pair[0].rotation.z = -fmod(hours, 12.0) / 12.0 * TAU
 		pair[1].rotation.z = -fmod(hours, 1.0) * TAU

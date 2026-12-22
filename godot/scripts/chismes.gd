@@ -16,6 +16,7 @@ extends Node
 ## kind of person they are -- glad of things (bien), against everything (mal), or not caring (igual). Loc keys
 ## chisme_<mission>_<character>. Saved in stats: chismes (the queue: [{id, n: chances used}]), chismes_pool.
 
+const MotoCup = preload("res://scripts/copa_mototruca.gd")
 const CHANCES := [1.0, 0.5, 0.25, 0.1]
 const CHARACTERS := ["bien", "mal", "igual"]
 ## how often each character comes up, by the kind of neighbour (the old grumble more, the children care less)
@@ -26,7 +27,9 @@ const STEP_NEWS := {"deliver": "aceite", "wake": "velatorio", "josefa_back": "mo
 ## chisme_<id>, the user's, 25 Nov 2026)
 const NEWS := ["aceite", "velatorio", "movil", "firmas", "puente", "menu", "pintadas", "recress", "sabotaje", "ajedrez",
 	"perros_atropello", "perros_caricias", "arreglo_toros", "arreglo_estacion", "arreglo_cavernas", "juani",
-	"careta", "trapos", "mazo", "hermanos_noria", "petanca", "sintrom", "archivo"]
+	"careta", "trapos", "mazo", "hermanos_noria", "petanca", "sintrom", "archivo", "olivas",
+	"herencia", "vizum", "koke", "xandro", "eco", "casa", "jamon", "tomasa", "pili", "pili_diaria",
+	"javi", "bragas", "recao", "bego", "rey_bomba", "toalla_heredia", "mototruca", "paseito", "perdices", "pisto"]
 
 var G
 
@@ -46,16 +49,43 @@ func mission_over(id: String) -> void:
 	G.stats["chismes"] = q
 
 ## Older saves already past these missions should hear the occasional
-## comment, without queuing five "just happened" reactions on arrival.
+## comment, without queuing "just happened" reactions on arrival.
 func restore_local_news() -> void:
+	var s: Dictionary = G.stats
+	var house = s.get("casa", {})
+	var stage: String = house.get("st", "") if house is Dictionary else ""
 	var completed := {
-		"careta": G.stats.get("careta_done",false),
-		"trapos": G.stats.get("trapos","")=="done",
-		"mazo": G.stats.get("mazo","")=="done",
-		"sintrom": G.stats.get("sintrom","")=="done",
-		"archivo": G.stats.get("archivo_maruja","")=="done",
-		"hermanos_noria": int(G.stats.get("noria_hermanos",0))>=5,
-		"petanca": int(G.stats.get("petanca",0))>=6
+		"herencia": s.get("curro",false) or stage in ["deuda","propia"],
+		"casa": stage == "propia",
+		# Co-op opens the taxi, shops and races without playing the story.
+		"vizum": not G.coop and s.has("vizum"),
+		"koke": not G.coop and G.koke.passed(),
+		"xandro": not G.coop and s.get("xandro_won",false),
+		"eco": s.get("eco_done",false),
+		"jamon": int(s.get("ham_done",0)) > 0,
+		"tomasa": s.get("tomasa","") == "done",
+		"pili": s.get("pili","") == "done",
+		"pili_diaria": s.get("pili_cotilleos",{}).has("last"),
+		"javi": int(s.get("trabajos",{}).get("pollo",0)) > 0,
+		"bragas": s.has("bragas_done"),
+		"recao": int(s.get("recao_n",0)) > 0 or s.has("recao_hecho"),
+		# The rooftop snapshot alone is not enough. The cloakroom hand-in
+		# persists even when the venue isn't accessible in the current mode.
+		"bego": s.get("sintrom","") == "done" and int(s.get("sin_bego",0)) == 3,
+		"rey_bomba": G.verano.bomb_done(),
+		"toalla_heredia": G.verano.towel_done(),
+		"pisto": s.get("pisto","")=="done",
+		"mototruca": MotoCup.progress(G) == MotoCup.NAMES.size(),
+		"paseito": int(s.get("maxi_wins",0)) > 0,
+		"perdices": s.has("perdices_dia") or s.get("rey_del_coto",false),
+		"careta": s.get("careta_done",false),
+		"trapos": s.get("trapos","")=="done",
+		"mazo": s.get("mazo","")=="done",
+		"sintrom": s.get("sintrom","")=="done",
+		"archivo": s.get("archivo_maruja","")=="done",
+		"olivas": s.get("olivas","")=="done",
+		"hermanos_noria": int(s.get("noria_hermanos",0))>=5,
+		"petanca": int(s.get("petanca",0))>=6
 	}
 	var pending: Array = G.stats.get("chismes",[]).map(func(entry):return entry.id)
 	var pool: Array = G.stats.get("chismes_pool",[])

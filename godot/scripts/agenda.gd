@@ -330,7 +330,8 @@ func _folk(r: Dictionary) -> void:
 			if not r.kin.is_empty():
 				_text(Loc.t("ag_kin"),Rect2(895,295,280,25),17,LABEL,sans,true)
 				_text(" · ".join(r.kin),Rect2(895,319,277,68),21,TEXT,pen,true,true)
-			_text(Loc.t("ag_trust"),Rect2(895,386,275,24),17,LABEL,sans,true)
+			var rank: String = Loc.t("amistad_niveles")[int(r.get("bond",0))]
+			_text(Loc.t("ag_trust")+" · "+rank,Rect2(895,386,244,24),17,LABEL,sans,true)
 			for k in range(5):
 				var color := Color("ceb785")
 				if r.gold:
@@ -342,6 +343,8 @@ func _folk(r: Dictionary) -> void:
 			_text("ⓘ",Rect2(1141,386,30,30),20,WINE,sans)
 			if show_trust:
 				_note(Loc.t("ag_trust"),help,454,145)
+			elif r.get("confidence_note","")!="":
+				_note(Loc.t("amistad_titulo"),r.confidence_note,459)
 			else:
 				var key: String = r.who if r.who in LETTERS else ("gold" if r.gold else ("talk" if r.trust >= 0.25 else "hello"))
 				_note(Loc.t("ag_note"),Loc.t("ag_"+key),459)

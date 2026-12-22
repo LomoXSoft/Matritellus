@@ -125,7 +125,7 @@ else:
     orig_ep = ep.read_text(encoding='utf8')
     head_ep, sep_ep, rest_ep = orig_ep.partition('name="Android"')
     if sep_ep:
-        new_rest_ep = re.sub(r'^exclude_filter="([^"]*)"', lambda m: 'exclude_filter="%s, scripts/selftest.gd"' % m.group(1) if m.group(1) else 'exclude_filter="scripts/selftest.gd"', rest_ep, count=1, flags=re.M)
+        new_rest_ep = re.sub(r'^exclude_filter="([^"]*)"', lambda m: 'exclude_filter="%s"' % ', '.join(p for p in (m.group(1), 'scripts/selftest.gd', 'scripts/prueba_*.gd') if p), rest_ep, count=1, flags=re.M)
         if new_rest_ep != rest_ep:
             _kept[ep] = orig_ep
             ep.write_text(head_ep + sep_ep + new_rest_ep, encoding='utf8', newline='\n')

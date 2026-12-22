@@ -79,6 +79,7 @@ uniform vec3 from1 : source_color;
 uniform vec3 to1 : source_color;
 uniform float two = 0.0;
 uniform float pale = 0.0;
+uniform float metal_finish = 0.0;
 const vec3 LUM = vec3(0.299, 0.587, 0.114);
 float like(vec3 c, vec3 f) {
 	vec3 cc = c - dot(c, LUM);
@@ -89,17 +90,21 @@ float like(vec3 c, vec3 f) {
 void fragment() {
 	vec3 c = texture(tex, UV).rgb;
 	vec3 o = c;
+	float coated = 0.0;
 	if (pale > 0.5) {
 		if (length(c - dot(c, LUM)) < 0.05 && dot(c, LUM) > 0.5) {
+			coated = metal_finish;
 			o = to0 * clamp(dot(c, LUM) / 0.88, 0.5, 1.15);
 		}
 	} else if (like(c, from0) > 0.92) {
+		coated = metal_finish;
 		o = to0 * clamp(dot(c, LUM) / max(dot(from0, LUM), 0.01), 0.25, 1.3);
 	} else if (two > 0.5 && like(c, from1) > 0.92) {
 		o = to1 * clamp(dot(c, LUM) / max(dot(from1, LUM), 0.01), 0.25, 1.3);
 	}
 	ALBEDO = o;
-	ROUGHNESS = 0.8;
+	ROUGHNESS = mix(0.8,0.24,coated);
+	METALLIC = 0.62*coated;
 }
 """
 
@@ -493,36 +498,7 @@ static func make_from(table: Dictionary, kind: String, spec: Dictionary, paint: 
 			if glassy:
 				mi.set_surface_override_material(s, pane_mat)
 				continue
-			var done := false
-			for mname in m.get("mats", {}):
-				if nm.begins_with(mname):
-					var hex: int = m["mats"][mname]
-					var key := "%s|%s|%x" % [m["glb"], nm, paint if hex == OWN else hex]
-					if not _mats.has(key):
-						var pm: StandardMaterial3D = sm.duplicate()
-						pm.albedo_color = _hex(paint if hex == OWN else hex)
-						pm.cull_mode = BaseMaterial3D.CULL_DISABLED
-						_mats[key] = pm
-					mi.set_surface_override_material(s, _mats[key])
-					done = true
-			if done or sm.albedo_texture == null or not m.has("hue"):
-				continue
-			var hk := "%s|%s|hue|%x" % [m["glb"], nm, paint]
-			if not _mats.has(hk):
-				if _hue_shader == null:
-					_hue_shader = Shader.new()
-					_hue_shader.code = HUE_SHADER
-				var hm := ShaderMaterial.new()
-				hm.shader = _hue_shader
-				hm.set_shader_parameter("tex", sm.albedo_texture)
-				var hue: Array = m["hue"]
-				for k in range(mini(2, hue.size())):
-					hm.set_shader_parameter("from%d" % k, _hex(hue[k][0]))
-					hm.set_shader_parameter("to%d" % k, _hex(paint if hue[k][1] == OWN else hue[k][1]))
-				hm.set_shader_parameter("two", 1.0 if hue.size() > 1 else 0.0)
-				hm.set_shader_parameter("pale", 1.0 if m.get("pale", false) else 0.0)
-				_mats[hk] = hm
-			mi.set_surface_override_material(s, _mats[hk])
+			_coat(mi,s,sm,m,kind,paint,false,true)
 		root.add_child(mi)
 	src.free()
 	var size := box.size * grow
@@ -596,55 +572,84 @@ static func make_from(table: Dictionary, kind: String, spec: Dictionary, paint: 
 			_extras(root, "tricornio", size)
 	return root
 
-## Repaints a built car model in place with a new colour (garages).
-static func repaint(kind: String, root: Node3D, paint: int) -> void:
-	if root == null:
+const Y_GREEN := 0x2f8a3a
+const Y_YELLOW := 0xf2c81e
+
+static func yondir_paint(colour: int) -> int:
+	return Y_YELLOW if colour==Y_YELLOW else Y_GREEN
+
+# The same material rules for the factory, the preview and the drivable car.
+# The Yondir's Part42 surfaces are the rims and trade colours with the cab.
+static func _coat(mi: MeshInstance3D,s: int,sm: StandardMaterial3D,m: Dictionary,kind: String,paint: int,metal: bool,building: bool) -> void:
+	var nm := String(sm.resource_name)
+	if kind=="yondir":
+		paint = yondir_paint(paint)
+		metal = false
+	for mname in m.get("mats",{}):
+		if not nm.begins_with(mname):
+			continue
+		var hex: int = m.mats[mname]
+		if hex==OWN:
+			hex = paint
+		elif kind=="yondir" and mname=="Part42Mtl":
+			hex = Y_GREEN if paint==Y_YELLOW else Y_YELLOW
+		elif not building:
+			return
+		var key := "%s|%s|%x|%d"%[m.glb,nm,hex,int(metal)]
+		if not _mats.has(key):
+			var pm: StandardMaterial3D = sm.duplicate()
+			pm.albedo_color = _hex(hex)
+			pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			if metal:
+				pm.metallic = 0.62
+				pm.roughness = 0.24
+				pm.clearcoat_enabled = true
+				pm.clearcoat = 0.75
+			_mats[key] = pm
+		mi.set_surface_override_material(s,_mats[key])
 		return
-	var table: Dictionary = SK if String(root.get_meta("table", "sk")) == "sk" else CLOSER
+	if sm.albedo_texture==null or not m.has("hue"):
+		return
+	var hk := "%s|%s|hue|%x|%d"%[m.glb,nm,paint,int(metal)]
+	if not _mats.has(hk):
+		if _hue_shader==null:
+			_hue_shader = Shader.new()
+			_hue_shader.code = HUE_SHADER
+		var hm := ShaderMaterial.new()
+		hm.shader = _hue_shader
+		hm.set_shader_parameter("tex",sm.albedo_texture)
+		var hue: Array = m.hue
+		for k in range(mini(2,hue.size())):
+			hm.set_shader_parameter("from%d"%k,_hex(hue[k][0]))
+			hm.set_shader_parameter("to%d"%k,_hex(paint if hue[k][1]==OWN else hue[k][1]))
+		hm.set_shader_parameter("two",1.0 if hue.size()>1 else 0.0)
+		hm.set_shader_parameter("pale",1.0 if m.get("pale",false) else 0.0)
+		hm.set_shader_parameter("metal_finish",1.0 if metal else 0.0)
+		_mats[hk] = hm
+	mi.set_surface_override_material(s,_mats[hk])
+
+static func repaint(kind: String,root: Node3D,paint: int,metal := false) -> void:
+	if root==null or kind in ["pitufo","tricornio"]:
+		return
+	var table: Dictionary = SK if String(root.get_meta("table","sk"))=="sk" else CLOSER
 	if not table.has(kind):
 		return
 	var m: Dictionary = table[kind]
-	for c in root.get_children():
+	var parts := root.get_children()
+	if kind=="yondir":
+		for wheel in root.get_meta("wheels",[]):
+			if is_instance_valid(wheel) and wheel.get_parent()!=root:
+				parts.append(wheel)
+	for c in parts:
 		if not (c is MeshInstance3D):
 			continue
 		var mi := c as MeshInstance3D
-		if mi.mesh == null or String(mi.name).begins_with("wheel") or String(mi.name).begins_with("luz"):
+		if mi.mesh==null or (kind!="yondir" and String(mi.name).begins_with("wheel")) or String(mi.name).begins_with("luz"):
 			continue
-		for s in range(mi.mesh.get_surface_count()):
-			var mat = mi.mesh.surface_get_material(s)
-			if not (mat is StandardMaterial3D):
-				continue
-			var sm: StandardMaterial3D = mat
-			var nm := String(sm.resource_name)
-			var done := false
-			for mname in m.get("mats", {}):
-				if nm.begins_with(mname) and int(m["mats"][mname]) == OWN:
-					var key := "%s|%s|%x" % [m["glb"], nm, paint]
-					if not _mats.has(key):
-						var pm: StandardMaterial3D = sm.duplicate()
-						pm.albedo_color = _hex(paint)
-						pm.cull_mode = BaseMaterial3D.CULL_DISABLED
-						_mats[key] = pm
-					mi.set_surface_override_material(s, _mats[key])
-					done = true
-			if done or sm.albedo_texture == null or not m.has("hue"):
-				continue
-			var hk := "%s|%s|hue|%x" % [m["glb"], nm, paint]
-			if not _mats.has(hk):
-				if _hue_shader == null:
-					_hue_shader = Shader.new()
-					_hue_shader.code = HUE_SHADER
-				var hm := ShaderMaterial.new()
-				hm.shader = _hue_shader
-				hm.set_shader_parameter("tex", sm.albedo_texture)
-				var hue: Array = m["hue"]
-				for k in range(mini(2, hue.size())):
-					hm.set_shader_parameter("from%d" % k, _hex(hue[k][0]))
-					hm.set_shader_parameter("to%d" % k, _hex(paint if hue[k][1] == OWN else hue[k][1]))
-				hm.set_shader_parameter("two", 1.0 if hue.size() > 1 else 0.0)
-				hm.set_shader_parameter("pale", 1.0 if m.get("pale", false) else 0.0)
-				_mats[hk] = hm
-			mi.set_surface_override_material(s, _mats[hk])
+		for s in mi.mesh.get_surface_count():
+			var sm := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if sm:
+				_coat(mi,s,sm,m,kind,paint,metal,false)
 
 ## Every point of a car's bodywork (not its wheels), where the car has it: for finding its nose, its roof, its lamps.
 ## (Worked out once for each kind of car: ask before anything is moved out of `root`.)

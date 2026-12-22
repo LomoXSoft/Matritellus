@@ -284,6 +284,10 @@ func build(world) -> void:
 	_east()
 	home()
 	_commit()
+	_finish_park()
+	_plays()
+
+func _finish_park() -> void:
 	# the lamps' panels at night: a node of their own, shown by the clock
 	_lit = Node3D.new()
 	_lit.name = "Farolas encendidas"
@@ -295,7 +299,6 @@ func build(world) -> void:
 	_commit_merged(_lit)
 	set_lit(false)
 	MapData.decks = floor_decks + MapData.decks       # (a new array: MapData indexes its decks again)
-	_plays()
 
 # ---------------- the plan ----------------
 func _outline() -> void:
@@ -665,7 +668,7 @@ func _rider(at: Vector2, body_col: int, trim: int) -> void:
 	ball(Vector3(at.x + 0.42, g + 0.88, at.y), 0.17, body_col, 1.0, 10, 6)
 	bar(Vector3(at.x + 0.22, g + 0.92, at.y - 0.18), Vector3(at.x + 0.22, g + 0.92, at.y + 0.18), 0.03, 0.03, trim)
 	var w := _p(at.x, at.y)
-	solid_world(Vector3(w.x, g + 0.5, w.y), Vector3(0.9, 1.0, 0.35), atan2(-U.y, U.x))
+	solid_world(Vector3(w.x, g + 0.5, w.y), Vector3(0.9, 1.0, 0.35), atan2(-fu.y, fu.x))
 	toys += 1
 
 ## the purple tower: four posts, its deck, a tunnel, a periscope on top, a slide and a ramp
@@ -731,16 +734,16 @@ func _tower() -> void:
 	toys += 1
 
 ## the swing: an A-frame at each end of the beam, two seats on chains
-func _swing(c := SWING) -> void:
+func _swing(c := SWING, paint := SWING_COL) -> void:
 	_enc()
 	var g := _g(_p(c.x, c.y)) + L_RUBBER
 	var top := g + 2.3
 	var half := 1.4
-	bar(Vector3(c.x - half - 0.1, top, c.y), Vector3(c.x + half + 0.1, top, c.y), 0.09, 0.09, SWING_COL)
+	bar(Vector3(c.x - half - 0.1, top, c.y), Vector3(c.x + half + 0.1, top, c.y), 0.09, 0.09, paint)
 	for ex: float in [-half, half]:
 		for sv: float in [-1.0, 1.0]:
 			var foot := Vector3(c.x + ex * 1.12, g - 0.05, c.y + sv * 0.95)
-			bar(Vector3(c.x + ex, top, c.y), foot, 0.08, 0.08, SWING_COL)
+			bar(Vector3(c.x + ex, top, c.y), foot, 0.08, 0.08, paint)
 			var fw := _p(foot.x, foot.z)
 			solid_world(Vector3(fw.x, g + 0.6, fw.y), Vector3(0.12, 1.2, 0.12), 0.0)
 	for sx: float in [-0.6, 0.6]:
@@ -1353,6 +1356,9 @@ func _plays() -> void:
 			wz["seats"].append({"p": _p(sx, 0.0), "f": fv})
 		zones.append(wz)
 		_east()
+	_prepare_zones(zones)
+
+func _prepare_zones(zones: Array) -> void:
 	for z: Dictionary in zones:
 		var rb: PackedVector2Array = z["rubber"]
 		var c := _centre(rb)

@@ -343,6 +343,7 @@ func talk(who) -> bool:
 		G.ask(n, n.shown_name(), Loc.t("vasile_dar_q").pick_random(), [[Loc.t("vasile_op_dar"), _give.bind(before2)],
 			[Loc.t("vasile_op_no_dar"), _keep.bind(before2)]])
 		return true
+	if G.folk.amistad.chat(n): return true
 	# now and then, every third talk, something very deep (the user, 29 Nov 2026: "frases super profundas sobre la vida
 	# y el existencialismo y porqué no hay que dejar que una sociedad caiga en el comunismo", with a burp or a joke at the end)
 	var k: int = int(G.stats.get("vasile_charlas", 0)) + 1

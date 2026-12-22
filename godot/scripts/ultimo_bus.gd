@@ -1,5 +1,5 @@
 extends "res://scripts/maquinas_bar.gd"
-## Only in La Partida. Two decks of reels share their artwork with
+## In La Partida and El Pelotazo. Two decks of reels share their artwork with
 ## the enlarged display. A transfer exchanges one pair, never rerolls.
 const GLASS := 0x12293a
 const TRIM := 0xe9bc65

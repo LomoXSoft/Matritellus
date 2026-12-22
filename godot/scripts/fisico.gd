@@ -115,11 +115,14 @@ func excess(points: int) -> bool:
 	d.last_excess = G.day_n
 	return _update(d)
 
-func drink() -> void:
+func drink(glass := "") -> void:
 	new_day()
 	var d := _record()
 	d.wine = int(d.wine)+1
-	if d.wine==1:
+	if glass!="":
+		if d.wine==1 or not excess(WINE):
+			G.hud.toast(Loc.t("pr_first" if d.wine==1 else "pr_round")%glass,3.5)
+	elif d.wine==1:
 		G.hud.toast(Loc.t("body_wine"),3.5)
 	elif not excess(WINE):
 		G.hud.toast(Loc.t("body_wine_more"),3.5)

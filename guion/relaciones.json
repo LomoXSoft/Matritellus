@@ -562,7 +562,7 @@
     5
    ],
    "role": "Fiestero de los ochenta, con bigote, hermoso y tupé negro. Dice que los jóvenes de hoy no saben lo que es una fiesta; cuenta las locuras de los 80 y la ruta del bacalao.",
-   "where": "Enfrente de la cafetería del callejón de la Avenida de Juan Carlos I.",
+   "where": "Frente a la Cafetería Rize. En Historia y Golismeo va a bailar a la Sala Cavernas KAE las noches del jueves al domingo, de 23:00 a 06:00, si está restaurada y queda sitio en la pista.",
    "notes": "De momento solo charla, sin misión. Pedido por el usuario el 21/11/2026."
   },
   {
@@ -610,7 +610,7 @@
     7
    ],
    "role": "Cuarentón pasado de vueltas: le pueden la fiesta y las drogas. Tiene una flota de Z15 tuneadas y trabaja de taxista. Su último compañero está en coma (se estampó con el taxi a 140 contra la fachada de un colegio).",
-   "where": "Con su flota en el recinto ferial, junto a la Z15 amarilla de las llamas y el nitro.",
+   "where": "En el ferial de 10 a 14 y de 17 a 21. Desayuna fuera, come por el pueblo y sale de noche. En Cavernas se junta con Marciano y a las tres baja a La Kueva. Desde el Vizum de Josefa hasta completar los tres primeros viajes te espera junto a las Z15.",
    "notes": "Pedido por el usuario el 23/11/2026. Te llama una hora de juego después del Vizum de la Josefa. Su taxi, una vez al día y contrarreloj, sustituye al taxi de El de las faenas. A los Pitufos y a los Tricornios les pasa hierba, y por eso le dejan en paz."
   },
   {
@@ -634,7 +634,7 @@
     3
    ],
    "role": "Vecina pesadísima, cotilla, parlanchina y sin filtro: te cuenta cosas demasiado personales y te pregunta otras peores. Lleva su carro de la compra de cuadros rojo. Te manda a por sus bacaladitos a la caja del Merkocarry, donde le tienen prohibida la entrada, y resulta que es una panga: te manda a tomar por culo, pero te da 50 € y 30 P.C.",
-   "where": "Aparece tras la charla de la herencia. Con el recado por hacer, anda por la Calle del Arroyuelo Medio y te persigue si te acercas («¡Oye, tú!»); con el recado en marcha, espera en su casa, por la Magdalena; después, da vueltas por tiendas, súpers y bares (nunca el Merkocarry).",
+   "where": "Aparece tras la charla de la herencia. Con el recado por hacer, anda por la Calle del Arroyuelo Medio y te persigue si te acercas («¡Oye, tú!»); con el recado en marcha, espera en su casa, por la Magdalena; después, da vueltas por tiendas, súpers y bares (nunca el Merkocarry). Desde el día siguiente, entre las 8 y las 22 h, te persigue para contarte una intimidad en «Que no salga de aquí».",
    "notes": "«¿Esto es una puta panga? ¿Qué te crees, que por vivir en la Magdalena comemos carroña?» Pedida por el usuario el 25/11/2026, con foto de referencia."
   },
   {
@@ -717,9 +717,9 @@
     6,
     8
    ],
-   "role": "El del taller de la carretera de Villacañas, Talleres Xandro. Hace «algo así como de mánager» de las carreras de noche: te ficha por haberte visto «conduciendo a toa leche por el pueblo». Camisa de cuadros abrochada hasta arriba, gorra blanca, gafas de sol y perilla.",
-   "where": "A la puerta de Talleres Xandro (carretera de Villacañas), desde tu primer turno en el taxi de Koke.",
-   "notes": "Entró el 26/11/2026 (versión 0.2.4), sin firma en la documentación (no lo hizo Sistemas; probablemente Antigravity); el visto bueno de Luis tampoco consta. Aparece tras el primer turno del taxi de Koke y, si no vas a verle, te llama a las 4 horas de juego. No sale en el Modo Golismeo. Apuntado aquí el 27/11/2026 desde xandro.gd y loc.gd."
+   "role": "El mecánico de Talleres Xandro. Hace «algo así como de mánager» de las carreras de noche: te ficha por haberte visto «conduciendo a toa leche por el pueblo». Camisa de cuadros abrochada hasta arriba, gorra blanca, gafas de sol y perilla.",
+   "where": "En el taller hasta tu primer podio. Después trabaja en dos turnos, salvo el domingo. Al salir visita a Koke en el ferial, se pasa por la gasolinera y se va de bares.",
+   "notes": "En Historia, si no vas al taller, te llama cuatro horas después de superar el taxi de Koke. Puedes convocarlo desde las banderas del taller. En Golismeo hace vida de pueblo sin activar la misión."
   },
   {
    "id": "ecoletas",
@@ -730,7 +730,7 @@
     8
    ],
    "role": "Concejal de Medioambiente, ecologista, con coleta y gafas y ropa de cáñamo marrón reciclada. Paz y amor, los chacras, el karma; se insinúa que fuma porros (la «alergia al romero» de los ojos rojos, el incienso, las galletas de un amigo, el papel de liar «pa apuntar los acordes», el hambre repentina), pero nunca se dice.",
-   "where": "Bajo los soportales del ayuntamiento, junto al tablón de anuncios, en cuanto ganas la primera carrera de Xandro.",
+   "where": "Bajo los soportales hasta pagar las 15 mascarillas y cuando Alberto necesita su firma. Después alterna el Paseo, el Ayuntamiento, las terrazas y la almazara. Los martes visita el mercadillo y los domingos, el parque de la cruz. En Golismeo hace vida de pueblo desde el principio.",
    "notes": "Personaje del usuario, 28/11/2026 (Sistemas). Si no vas a verle, te llama a las 2 horas de juego. Su misión, la de historia tras la primera carrera de Xandro: repartir 15 mascarillas a los viejos por los humos de la almazara de los González de la Ruz (10 P.C.). Después te pide que recojas las mierdas de perro del pueblo (+1 P.C. cada una). Su aspecto es provisional, sin visto bueno."
   },
   {
@@ -760,7 +760,7 @@
   {
    "id": "rodolfo",
    "name": "Rodolfo",
-   "foto": false,
+   "foto": true,
    "pos": [
     10,
     2
@@ -837,7 +837,7 @@
     5,
     6
    ],
-   "role": "La estanquera del estanco de la Calle de la Palma 1: mediana edad, rubia rizada. Vende tabaco (paquetes de tres pitillos a 6 €) después del recado de Tomasa; antes está sin existencias porque «una señora se ha llevao las cajetillas de medio pueblo», y habla de sellos, Bonoloto, mecheros y papel de liar. En la pared tiene la foto de Tomasa Malvora tachada: prohibido su paso.",
+   "role": "La estanquera del estanco de la Calle de la Palma 1: mediana edad, rubia rizada. Vende cajetillas de 20 pitillos a 6 € después del recado de Tomasa; antes está sin existencias porque «una señora se ha llevao las cajetillas de medio pueblo», y habla de sellos, Bonoloto, mecheros y papel de liar. En la pared tiene la foto de Tomasa Malvora tachada: prohibido su paso.",
    "where": "Tras el mostrador del estanco de la Palma (L–V 9–14 y 17–20:30, sábado 9–14). Con el estanco cerrado pasea cerca de su puerta.",
    "notes": "Pedida por el usuario el 1/12/2026 a través de Pretil («NPC: La Estanquera, mediana edad, rubia rizada. Comentarios genéricos de dependienta de estanco de momento»). Estanco e interior de Pretil (palma_estanco.gd, palma_estanco_dentro.gd), figura y venta de Sistemas (estanquera.gd). Aspecto aprobado por el usuario («Me mola su aspecto», 1/12/2026)."
   },
@@ -856,7 +856,7 @@
   {
    "id": "dalia",
    "name": "Dalia (luego Calia, antes Dalia)",
-   "foto": false,
+   "foto": true,
    "pos": [
     9,
     8
@@ -868,7 +868,7 @@
   {
    "id": "kiko",
    "name": "Kiko el Tatus",
-   "foto": false,
+   "foto": true,
    "pos": [
     9,
     9
@@ -900,6 +900,414 @@
    "role": "Mujer de mediana edad, supersticiosa, con toquilla y una cruz al cuello; reza entre dientes. Cuenta que vio en el cementerio una aparición con barba entre los cipreses («podría ser Jesucristo») y quiere pruebas para que dejen de llamarla loca.",
    "where": "Dando vueltas por los paseos del cementerio a todas horas, rezando.",
    "notes": "Diseño del usuario, 9/12/2026: la misión que sigue a «La Estación No Se Cierra» (juani.gd). Te pregunta si crees en espíritus, te da su cámara de vídeo (objeto clave: primera persona con REC) y de noche (21:00–7:00) cazáis tres sombras (una vieja, un perro, el conserje). Al final aparece una figura blanca: gritáis y salís corriendo sin saber qué era (es el Tío Gerardo enharinado). Premio: +5 PC, +10 de confianza y la cámara. Aspecto mío, sin visto bueno."
+  },
+  {
+   "id": "sinai_padre",
+   "name": "Sinaí Heredia (Padre)",
+   "foto": true,
+   "pos": [
+    1,
+    9
+   ],
+   "role": "Padre de los cuatro Heredia. Duerme al sol y protagoniza la leyenda del salto de 1987.",
+   "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
+   "notes": "Familia Heredia, piscina de verano."
+  },
+  {
+   "id": "mariajo",
+   "name": "Mariajo Heredia",
+   "foto": true,
+   "pos": [
+    3,
+    9
+   ],
+   "role": "Madre de los cuatro Heredia. Conserva una foto de 1996 de cuando salía del turno de la fábrica a comer junto a la piscina.",
+   "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
+   "notes": "Luis sitúa a los Heredia en una familia gitana de clase obrera. En Hay clases y «clases» se disputa la sombra con Puri."
+  },
+  {
+   "id": "sinai_hijo",
+   "name": "Sinaí Heredia (Hijo)",
+   "foto": true,
+   "pos": [
+    0,
+    10
+   ],
+   "role": "El pequeño de los dos Sinaí. Da vueltas alrededor de sus padres.",
+   "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
+   "notes": "Familia Heredia, piscina de verano."
+  },
+  {
+   "id": "miriam",
+   "name": "Miriam Heredia",
+   "foto": true,
+   "pos": [
+    1,
+    10
+   ],
+   "role": "Corre con su hermano pequeño alrededor de las toallas.",
+   "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
+   "notes": "Familia Heredia, piscina de verano."
+  },
+  {
+   "id": "abraham",
+   "name": "Abraham Heredia",
+   "foto": true,
+   "pos": [
+    2,
+    10
+   ],
+   "role": "El mediano. Nada le distrae de la consola.",
+   "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
+   "notes": "Familia Heredia, piscina de verano."
+  },
+  {
+   "id": "victoria_heredia",
+   "name": "Victoria Heredia",
+   "foto": true,
+   "pos": [
+    3,
+    10
+   ],
+   "role": "La mayor. Toma el sol y parece no enterarse de nada. Es la única que llama Fran a Borja sin que él se lo pida.",
+   "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
+   "notes": "Familia Heredia, piscina de verano."
+  },
+  {
+   "id": "julito",
+   "name": "Julito Tomate",
+   "foto": true,
+   "pos": [
+    0,
+    8
+   ],
+   "role": "Socorrista veinteañero. Se pone rojo al sol. Investiga el salto de Sinaí.",
+   "where": "Junto al vaso grande y de ronda por el recinto durante el baño.",
+   "notes": "Gorra y bañador rojos, camiseta blanca, pecas y silbato."
+  },
+  {
+   "id": "ruz_padre",
+   "name": "Beltrán González de la Ruz",
+   "foto": true,
+   "pos": [
+    5,
+    9
+   ],
+   "role": "Beltrán Ricardo González de la Ruz Martin-Delgado. Dueño de la almazara familiar. Testigo del salto del 87. Lleva un bigote castaño fino y recortado.",
+   "where": "En la piscina de verano junto a la manta verde. Fuera de horario, de paseo por la zona de la almazara.",
+   "notes": "Los González de la Ruz son una familia acomodada del pueblo, dueña de los aceites locales."
+  },
+  {
+   "id": "ruz_madre",
+   "name": "Puri De la Llave",
+   "foto": true,
+   "pos": [
+    6,
+    9
+   ],
+   "role": "María Purificación De la Llave De la Llave. Conserva el catálogo de aceites de la cosecha de 1996.",
+   "where": "En la piscina de verano junto a la manta verde. Fuera de horario, de paseo por la zona de la almazara.",
+   "notes": "En Hay clases y «clases» defiende que la sombra de la sombrilla pertenece a su familia."
+  },
+  {
+   "id": "ruz_hijo",
+   "name": "Borja González de la Ruz",
+   "foto": true,
+   "pos": [
+    4,
+    10
+   ],
+   "role": "Borja Francisco González de la Ruz de la Llave. El hijo mayor prefiere que lo llamen Fran.",
+   "where": "En la piscina de verano junto a la manta verde. Fuera de horario, de paseo por la zona de la almazara.",
+   "notes": "Secreto de guion. Está enamorado de Victoria. No confirmar si ella le corresponde."
+  },
+  {
+   "id": "ruz_hija",
+   "name": "Carlota González de la Ruz",
+   "foto": true,
+   "pos": [
+    6,
+    10
+   ],
+   "role": "Carlota Cayetana González de la Ruz de Llave. La hija pequeña tiene rizos rubios y ojos azules.",
+   "where": "En la piscina de verano junto a la manta verde. Fuera de horario, de paseo por la zona de la almazara.",
+   "notes": "Habla como una macarra de película de los ochenta. Descubre la clave de las fotografías."
+  },
+  {
+   "id": "felipe",
+   "name": "Felipe El Perchos",
+   "foto": true,
+   "pos": [
+    0,
+    11
+   ],
+   "role": "Se ocupa de la pista de perchos y juega contigo o por su cuenta.",
+   "where": "En la pista de siete de la mañana a nueve de la noche.",
+   "notes": "Sus anécdotas y las de Asunción dejan entrever que están casados."
+  },
+  {
+   "id": "asuncion",
+   "name": "Asunción la Malfollá",
+   "foto": true,
+   "pos": [
+    1,
+    11
+   ],
+   "role": "Compañera de brisca y habitual de las partidas del centro de día.",
+   "where": "En el centro de día, en la mesa de cartas o junto a ella.",
+   "notes": "En la investigación de la copa conserva la foto que hizo en Consuegra."
+  },
+  {
+   "id": "arturito",
+   "name": "Arturito el Bolas",
+   "foto": true,
+   "pos": [
+    1,
+    12
+   ],
+   "role": "Organiza la petanca y el campeonato municipal. Protagoniza «Por un milímetro».",
+   "where": "En la pista del centro de día.",
+   "notes": "La historia de la copa lleva a Asunción y a Vasile."
+  },
+  {
+   "id": "facundo",
+   "name": "Facundo Del Álamo",
+   "foto": true,
+   "pos": [
+    2,
+    11
+   ],
+   "role": "El Bocachancla. Uno de los hermanos de «Las diez de últimas».",
+   "where": "En el tapete de La Noria.",
+   "notes": "Con boina y gafas. Se sienta a la izquierda según se mira desde la silla del jugador."
+  },
+  {
+   "id": "raimundo",
+   "name": "Raimundo Del Álamo",
+   "foto": true,
+   "pos": [
+    3,
+    11
+   ],
+   "role": "El Alma de la fiesta. Hermano de Facundo.",
+   "where": "En el tapete de La Noria.",
+   "notes": "Juega con su hermano en las partidas por parejas."
+  },
+  {
+   "id": "lola_tute",
+   "name": "Lola del tute",
+   "foto": true,
+   "pos": [
+    2,
+    12
+   ],
+   "role": "Compañera del jugador en el tute contra los Del Álamo.",
+   "where": "En el centro de día.",
+   "notes": "Se cambia de sitio con Asunción. La ficha de la dependienta de Disfraces va por separado."
+  },
+  {
+   "id": "multiusos",
+   "name": "Wenceslao El Multiusos",
+   "foto": true,
+   "pos": [
+    0,
+    12
+   ],
+   "role": "Empleado municipal de gorra, mono vaquero y bigote. Se sabe los secretos de medio pueblo.",
+   "where": "Entre los distintos puntos de trabajo del Ayuntamiento.",
+   "notes": "También tiene días de huelga y encargos de café."
+  },
+  {
+   "id": "reme",
+   "name": "Reme la Taquillera",
+   "foto": true,
+   "pos": [
+    9,
+    11
+   ],
+   "role": "Atiende la taquilla y participa en la historia de la máquina de coser.",
+   "where": "En la plaza de toros y en la escena de la devolución.",
+   "notes": "La taquilla de la estación tiene otros empleados."
+  },
+  {
+   "id": "nico",
+   "name": "Nico el Quiebros",
+   "foto": true,
+   "pos": [
+    10,
+    11
+   ],
+   "role": "Nicolás quiere ser recortador y que su padre lo vea desde primera fila.",
+   "where": "En la plaza de toros, en el ensayo y el concurso.",
+   "notes": "También interviene en las repeticiones del concurso."
+  },
+  {
+   "id": "modesto",
+   "name": "Modesto el Chato",
+   "foto": true,
+   "pos": [
+    10,
+    12
+   ],
+   "role": "Modesto Mariblanca. Padre de Nico, con boina y una nariz que asoma por la ventanilla.",
+   "where": "En la plaza de toros y junto a los corrales.",
+   "notes": "Tiene sitio en el callejón desde hace años."
+  },
+  {
+   "id": "izan_pre",
+   "name": "Izan el Preentreno",
+   "foto": true,
+   "pos": [
+    4,
+    11
+   ],
+   "role": "Habitual del gimnasio. Hasta a por el pan va al trote para que no se le enfríen los músculos.",
+   "where": "En el gimnasio y de paseo al salir.",
+   "notes": "Comparte el circuito de entrenamiento con Rubén y Julio."
+  },
+  {
+   "id": "ruben_macros",
+   "name": "Rubén el Macros",
+   "foto": true,
+   "pos": [
+    5,
+    11
+   ],
+   "role": "Cuenta los pasos con una aplicación que ha probado con el galgo de su tío.",
+   "where": "En el gimnasio y de paseo al salir.",
+   "notes": "Su madre le prepara pisto para dos."
+  },
+  {
+   "id": "julio_jogan",
+   "name": "Julio Jogan",
+   "foto": true,
+   "pos": [
+    6,
+    11
+   ],
+   "role": "El Candao de la Mancha. Recuerda su época de luchador en las ferias.",
+   "where": "En el gimnasio y de paseo al salir.",
+   "notes": "Cuenta cómo ganó su medalla en 1978."
+  },
+  {
+   "id": "toni_pato",
+   "name": "Toñi el Pato",
+   "foto": true,
+   "pos": [
+    7,
+    11
+   ],
+   "role": "Albañil y nadador. Su madre tiene su propia teoría sobre el mote.",
+   "where": "En la piscina cubierta y de paseo al salir.",
+   "notes": "Entrena haciendo largos."
+  },
+  {
+   "id": "felisa_tesorera",
+   "name": "Felisa la Tesorera",
+   "foto": true,
+   "pos": [
+    8,
+    11
+   ],
+   "role": "Jubilada de la oficina y tesorera de la cofradía de San Juan.",
+   "where": "En aquagym en la piscina cubierta y de paseo al salir.",
+   "notes": "Lleva dos monederos para separar las cuentas."
+  },
+  {
+   "id": "emir_kaya",
+   "name": "Emir Kaya",
+   "foto": true,
+   "pos": [
+    9,
+    12
+   ],
+   "role": "Repartidor de Tele Dürum. Lleva casco de bicicleta y mochila cuadrada.",
+   "where": "En patinete entre el local y los destinos de los pedidos.",
+   "notes": "La ficha se descubre al presenciar una entrega de cerca. El proveedor de los kebabs es otra persona."
+  },
+  {
+   "id": "moda_aldonza",
+   "name": "Aldonza",
+   "foto": true,
+   "pos": [
+    2,
+    13
+   ],
+   "role": "Atiende en Modas Aldonza.",
+   "where": "Tras el mostrador durante el horario de apertura.",
+   "notes": "La tienda se desbloquea con el Vizum de la Josefa."
+  },
+  {
+   "id": "moda_koketa",
+   "name": "Vero",
+   "foto": true,
+   "pos": [
+    3,
+    13
+   ],
+   "role": "Atiende en Kroketa.",
+   "where": "Tras el mostrador durante el horario de apertura.",
+   "notes": "La tienda se desbloquea con el Vizum de la Josefa."
+  },
+  {
+   "id": "moda_amv",
+   "name": "Ana",
+   "foto": true,
+   "pos": [
+    4,
+    13
+   ],
+   "role": "Atiende en Creaciones ANB.",
+   "where": "Tras el mostrador durante el horario de apertura.",
+   "notes": "La tienda se desbloquea con el Vizum de la Josefa."
+  },
+  {
+   "id": "moda_disfraces",
+   "name": "Lola",
+   "foto": true,
+   "pos": [
+    5,
+    13
+   ],
+   "role": "Atiende en Disfraces.",
+   "where": "Tras el mostrador durante el horario de apertura.",
+   "notes": "La tienda se desbloquea con el Vizum de la Josefa. Tiene su propia ficha, distinta de Lola del tute."
+  },
+  {
+   "id": "moda_romeral",
+   "name": "Dani Romero",
+   "foto": true,
+   "pos": [
+    6,
+    13
+   ],
+   "role": "Atiende en Mega Textil Romero.",
+   "where": "Tras el mostrador durante el horario de apertura.",
+   "notes": "La tienda se desbloquea con el Vizum de la Josefa."
+  },
+  {
+   "id": "moda_real_grados",
+   "name": "Celia",
+   "foto": true,
+   "pos": [
+    7,
+    13
+   ],
+   "role": "Atiende en 50 Grados.",
+   "where": "Tras el mostrador durante el horario de apertura.",
+   "notes": "La tienda se desbloquea con el Vizum de la Josefa."
+  },
+  {
+   "id": "moda_tetoqa",
+   "name": "Tere",
+   "foto": true,
+   "pos": [
+    8,
+    13
+   ],
+   "role": "Atiende en Tetoqa.",
+   "where": "Tras el mostrador durante el horario de apertura.",
+   "notes": "La tienda se desbloquea con el Vizum de la Josefa."
   }
  ],
  "links": [
@@ -1280,6 +1688,14 @@
    "source": "koke_call"
   },
   {
+   "a": "marciano",
+   "b": "koke",
+   "kind": "trato",
+   "label": "noches de Cavernas",
+   "detail": "Marciano recuerda que antes cerraban cuando venía el del pan. Koke pone la furgoneta para llevarlos a todos a casa.",
+   "source": "koke_marciano"
+  },
+  {
    "a": "tu",
    "b": "koke",
    "kind": "negocio",
@@ -1336,6 +1752,14 @@
    "source": "pochi"
   },
   {
+   "a": "koke",
+   "b": "xandro",
+   "kind": "trato",
+   "label": "el ruido de la amarilla",
+   "detail": "En el ferial Koke le consulta por un ruido al pasar de ciento cuarenta. Xandro tiene claro quién necesita el arreglo.",
+   "source": "xandro_koke"
+  },
+  {
    "a": "tu",
    "b": "xandro",
    "kind": "negocio",
@@ -1350,6 +1774,22 @@
    "label": "le dio tu número",
    "detail": "El Ecoletas, al llamarte: «Tu número me lo ha dao el Alberto, que aquí tó el mundo tié el Guasap de tó el mundo».",
    "source": "eco_call"
+  },
+  {
+   "a": "ecoletas",
+   "b": "koke",
+   "kind": "trato",
+   "label": "los humos de la amarilla",
+   "detail": "En el ferial le pregunta cuánto contamina la furgoneta. Koke quiere saber si cuenta el nitro.",
+   "source": "eco_koke"
+  },
+  {
+   "a": "ecoletas",
+   "b": "marciano",
+   "kind": "trato",
+   "label": "el romero del bolsillo",
+   "detail": "En el Rize, Marciano reconoce las hierbas de los ribazos. El Ecoletas insiste en que es romero.",
+   "source": "eco_marciano"
   },
   {
    "a": "tu",
@@ -1486,6 +1926,238 @@
    "label": "su mujer",
    "detail": "«Acércame a la Maruja, mi mujer, al tanatorio.» Lleva toa la mañana dándole la brasa.",
    "source": "eusebio_maruja"
+  },
+  {
+   "a": "julito",
+   "b": "sinai_padre",
+   "kind": "trato",
+   "label": "el salto",
+   "detail": "Julito contrasta la marca del salto de 1987.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "sinai_padre",
+   "b": "mariajo",
+   "kind": "familia",
+   "label": "pareja",
+   "detail": "Sinaí y Mariajo tienen cuatro hijos.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "sinai_padre",
+   "b": "sinai_hijo",
+   "kind": "familia",
+   "label": "",
+   "detail": "Hijo de Sinaí y Mariajo.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "mariajo",
+   "b": "sinai_hijo",
+   "kind": "familia",
+   "label": "",
+   "detail": "Hijo de Sinaí y Mariajo.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "sinai_padre",
+   "b": "miriam",
+   "kind": "familia",
+   "label": "",
+   "detail": "Hija de Sinaí y Mariajo.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "mariajo",
+   "b": "miriam",
+   "kind": "familia",
+   "label": "",
+   "detail": "Hija de Sinaí y Mariajo.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "sinai_padre",
+   "b": "abraham",
+   "kind": "familia",
+   "label": "",
+   "detail": "Hijo de Sinaí y Mariajo.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "mariajo",
+   "b": "abraham",
+   "kind": "familia",
+   "label": "",
+   "detail": "Hijo de Sinaí y Mariajo.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "sinai_padre",
+   "b": "victoria_heredia",
+   "kind": "familia",
+   "label": "",
+   "detail": "Hija de Sinaí y Mariajo.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "mariajo",
+   "b": "victoria_heredia",
+   "kind": "familia",
+   "label": "",
+   "detail": "Hija de Sinaí y Mariajo.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "ruz_padre",
+   "b": "ruz_madre",
+   "kind": "familia",
+   "label": "matrimonio",
+   "detail": "Beltrán y Puri son los padres de Borja y Carlota.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "ruz_padre",
+   "b": "ruz_hijo",
+   "kind": "familia",
+   "label": "",
+   "detail": "Borja es el hijo mayor.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "ruz_padre",
+   "b": "ruz_hija",
+   "kind": "familia",
+   "label": "",
+   "detail": "Carlota es la hija pequeña.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "ruz_madre",
+   "b": "ruz_hijo",
+   "kind": "familia",
+   "label": "",
+   "detail": "Borja es el hijo mayor.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "ruz_madre",
+   "b": "ruz_hija",
+   "kind": "familia",
+   "label": "",
+   "detail": "Carlota es la hija pequeña.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "ruz_hijo",
+   "b": "victoria_heredia",
+   "kind": "trato",
+   "label": "en secreto",
+   "detail": "Borja está enamorado en secreto de Victoria. Ella se da cuenta de que el libro está al revés.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "mariajo",
+   "b": "ruz_madre",
+   "kind": "trato",
+   "label": "la sombra",
+   "detail": "Dos fotografías, una en el álbum y otra en el catálogo, prueban que ambas familias disfrutaban de la misma sombra.",
+   "source": "Luis · piscina de verano · 17/12/2026"
+  },
+  {
+   "a": "felipe",
+   "b": "asuncion",
+   "kind": "familia",
+   "label": "casados",
+   "detail": "Asunción y Felipe aluden a su matrimonio en las conversaciones de cartas y perchos.",
+   "source": "Centro de día y perchos"
+  },
+  {
+   "a": "asuncion",
+   "b": "arturito",
+   "kind": "trato",
+   "label": "la foto",
+   "detail": "Asunción conserva una foto de Arturito y Vasile en Consuegra.",
+   "source": "Por un milímetro"
+  },
+  {
+   "a": "arturito",
+   "b": "vasile",
+   "kind": "trato",
+   "label": "la copa",
+   "detail": "Vasile conoce la historia de la copa de Arturito.",
+   "source": "Por un milímetro"
+  },
+  {
+   "a": "asuncion",
+   "b": "facundo",
+   "kind": "trato",
+   "label": "cartas",
+   "detail": "Asunción juega contra los Del Álamo en la brisca por parejas.",
+   "source": "La Noria"
+  },
+  {
+   "a": "facundo",
+   "b": "raimundo",
+   "kind": "familia",
+   "label": "hermanos",
+   "detail": "Los hermanos Del Álamo juegan juntos en La Noria.",
+   "source": "Las diez de últimas"
+  },
+  {
+   "a": "lola_tute",
+   "b": "facundo",
+   "kind": "trato",
+   "label": "tute",
+   "detail": "Lola hace pareja con el jugador frente a los hermanos Del Álamo.",
+   "source": "La Noria"
+  },
+  {
+   "a": "modesto",
+   "b": "nico",
+   "kind": "familia",
+   "label": "padre e hijo",
+   "detail": "Nico quiere que su padre, Modesto Mariblanca, lo vea recortar.",
+   "source": "Plaza de toros"
+  },
+  {
+   "a": "reme",
+   "b": "nico",
+   "kind": "trato",
+   "label": "entradas",
+   "detail": "Nico pide a Reme una entrada de primera fila para su padre.",
+   "source": "Plaza de toros"
+  },
+  {
+   "a": "reme",
+   "b": "josefa",
+   "kind": "trato",
+   "label": "costura",
+   "detail": "Las dos hablan de la deuda de Eufrasia y de la máquina de coser.",
+   "source": "Plaza de toros"
+  },
+  {
+   "a": "izan_pre",
+   "b": "ruben_macros",
+   "kind": "trato",
+   "label": "gimnasio",
+   "detail": "Coinciden en el circuito del gimnasio.",
+   "source": "Gimnasio"
+  },
+  {
+   "a": "ruben_macros",
+   "b": "julio_jogan",
+   "kind": "trato",
+   "label": "gimnasio",
+   "detail": "Comparten las estaciones de entrenamiento.",
+   "source": "Gimnasio"
+  },
+  {
+   "a": "toni_pato",
+   "b": "felisa_tesorera",
+   "kind": "trato",
+   "label": "piscina",
+   "detail": "Toñi hace largos mientras Felisa va a aquagym en la misma piscina.",
+   "source": "Piscina cubierta"
   }
  ],
  "cabos": [
@@ -1495,7 +2167,7 @@
   "Don Anselmo, el teniente Torrezón, el tío Gerardo y la cabra no tienen parentescos ni tratos dichos en los diálogos (aunque todos tienen su manera de firmar, o de no firmar, por el puente).",
   "La Chiki: no se sabe de quién es hija ni dónde vive (es hermana de Don Luis; los dos descienden de Nazario, no se dice cómo). La madre del Alberto (dueña de la hucha) no tiene nombre.",
   "Los hijos de la Tomasa y el chino del Arroyuelo no tienen nombre.",
-  "Los dos hijos de la Pili (treinta años, siguen en casa) y la Laura la mamporrera, que se murió ayer, hija de José Julián el mamporrero, solo se nombran.",
+  "Los dos hijos varones de la Pili tienen treinta años y siguen en casa. El mayor ha dejado a su novia y el chico ha echado a su madre del grupo familiar. Solo se nombran, igual que la difunta Laura la mamporrera, hija de José Julián el mamporrero.",
   "Xandro aparece cuando acabas el primer turno del taxi de Koke, pero ninguno de los dos nombra al otro: no se sabe qué trato tienen. Tampoco dice quién le ha dado tu número.",
   "Los González de la Ruz, los de la almazara, solo se nombran (el Ecoletas culpa a sus humos de que los viejos «estén cayendo como moscas»).",
   "Los dueños de bares de Madridejos (la Rize y los que vengan) no quieren a Vasile: bebe mucho y paga poco, y en la Rize lo echaron por sacar su brick. Cuando haya dueños con nombre, enlazarlos con él.",

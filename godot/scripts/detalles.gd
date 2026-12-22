@@ -127,6 +127,16 @@ const STREETS := {
 			["container", 2, 15.5, 15.5, 1.0, 1, 3.1, "road"],
 		],
 	},
+	"Calle del Arroyuelo Medio · Huertos": {
+		# Recycling bay past the crossing, set back into the tree strip.
+		"line": [Vector2(-201.8, -375.1), Vector2(-166.5, -309.9)],
+		"things": [
+			["container", 3, 7.5, 7.5, 1.0, 1, 4.86, "road"],
+			["container", 2, 9.2, 10.9, 1.7, 1, 4.86, "road"],
+			["container", 1, 12.6, 14.3, 1.7, 1, 4.86, "road"],
+			["container", 0, 16.0, 16.0, 1.0, 1, 4.86, "road"],
+		],
+	},
 }
 
 static var placed := 0

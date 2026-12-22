@@ -101,6 +101,7 @@ func talk(who) -> bool:
 		G.folk.meet("kiko")
 		lines = Loc.t("kiko_hello")
 	else:
+		if G.folk.amistad.chat(who,_offer.bind(who)): return true
 		var pool: Array = Loc.t("kiko_chat")
 		lines = pool[_chat_i % pool.size()]
 		_chat_i += 1

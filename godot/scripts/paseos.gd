@@ -53,19 +53,21 @@ const TETHER_R := 10.0
 const NEAR_YOU := 6.0
 const STAY_POST := [10.0, 25.0]             # seconds at their spot between outings
 const STAY_OUT := [4.0, 9.0]                # seconds at each stop
-const NO_TETHER := ["ecoletas", "vasile", "pochi", "foski", "edut", "dolores", "goat", "multiusos",
-	"cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]      # (at their tills and doors: mostrador.gd)      # (multiusos: sweeping at shut doors, multiusos.gd)
+const NO_TETHER := ["gachitas", "arturito", "juani", "cuartos", "ecoletas", "vasile", "pochi", "foski", "edut", "dolores", "goat", "multiusos",
+	"frutera_cajal", "frutero_zaragoza", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]      # (at their tills and doors: mostrador.gd)      # (multiusos: sweeping at shut doors, multiusos.gd)
 ## the breaks: [from, to] hour windows; a quarter of an hour in them, drawn by name and day; to a bar within BAR_R m
 const BREAKS := [[10.75, 11.75], [17.0, 18.0]]
 const BAR_R := 120.0
 const BAR_STAY := [30.0, 50.0]
 ## the corrillos
+const CORRO_SCAN := 0.45                    # catch two walkers even when heading opposite ways
+const CORRO_RELEASE := 4.0                  # avoid re-rolling on the edge of the encounter
 const CORRO_R := 2.6                        # this near, two of them stop for a word
 const CORRO_NEAR := 70.0                    # only within this of you (nobody to see them otherwise)
 const CORRO_PAIR := 300.0                   # seconds before the same two stop again
 const CORRO_EACH := 90.0                    # ...and before either stops with anybody
 const CORRO_GAP := 2.8                      # seconds between their lines
-const NO_CORRO := ["goat", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]                  # (El Pochi as well since the user, 9 Dec 2026: «Sin excepciones»)
+const NO_CORRO := ["goat", "frutera_cajal", "frutero_zaragoza", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]                  # (El Pochi as well since the user, 9 Dec 2026: «Sin excepciones»)
 const OWN_CORRO := {"vasile": "vasile_corrillo", "edut": "edut_corrillo", "chino": "chino_corrillo", "alcalde": "alcalde_corrillo"}
 
 var G
@@ -76,6 +78,9 @@ var _beats := {}                # "x,z,r" -> the beat (road node -> true)
 var _t := 0.0
 var _teth := {}                 # id -> the tether's state: post, h, set (the home we gave them), state, until, route, i...
 var _inner := {}                # "id x,z" -> their spot is inside a building (no tether)
+var stories := preload("res://scripts/corrillos.gd").new()
+var _crossed := {}
+var _scan := 0.0
 var _talks: Array = []          # the corrillos under way: {a, b, t, said, keep}
 var _pair_t := {}               # "a|b" -> G.time of their last corrillo
 var _last_t := {}               # id -> G.time of their last corrillo
@@ -92,6 +97,10 @@ func setup(game) -> void:
 	_teth.clear()
 	_inner.clear()
 	_talks.clear()
+	_crossed.clear()
+	stories.last.clear()
+	stories.recent.clear()
+	_scan = 0.0
 	_pair_t.clear()
 	_last_t.clear()
 
@@ -149,6 +158,8 @@ func stroll(n, around: Vector2, r: float) -> bool:
 ## along the streets to a point (seen, so not put there out of thin air): no beat, so after it they potter on
 func route(start: Vector2, goal: Vector2, via: Array = []) -> Array:
 	var pts: Array = via.duplicate()
+	if not pts.is_empty() and pts.back() == goal:
+		return pts # A complete approach through a private entrance, off the road graph.
 	for q in MapData.path(start if via.is_empty() else via.back(), goal):
 		pts.append(G._pavement(q) if q != goal else goal)
 	return pts
@@ -321,10 +332,14 @@ func tick(dt: float) -> void:
 	if G == null:
 		return
 	_corro_tick(dt)
+	_scan -= dt
+	if on and _scan <= 0.0 and G.phase in ["play", "free"] and not G.cine_lock:
+		_scan = CORRO_SCAN
+		_corro_find()
 	_t -= dt
 	if _t > 0.0:
 		return
-	sync_hours(true)
+	sync_hours()
 
 func sync_hours(chat := false) -> void:
 	_t = EVERY
@@ -794,65 +809,153 @@ func _talking(n) -> bool:
 func corrillo_with(n) -> bool:
 	return _talking(n)
 
+func _in_dialogue(n) -> bool:
+	return G.talk_npc == n or (G.dlg != null and G.dlg.get("from") == n) or (G._ask != null and G._ask.get("from") == n)
+
 func _free_for_corro(id: String, n) -> bool:
+	if not is_instance_valid(n) or n.away or n.state not in ["idle", "walk"] or id in NO_CORRO or _in_dialogue(n):
+		return false
+	if id == "arturito" and (n.walker or G.petanca.at_court()):
+		return false
 	if id == "ecoletas" and (G.eco.on_duty() or G.eco.occupied()):
 		return false
 	if id == "xandro" and G.xandro.on_duty():
 		return false
-	if n == null or not is_instance_valid(n) or n.away or n.state != "idle" or id in NO_CORRO or _talking(n):
-		return false
-	if (G.dlg != null and G.dlg.get("from") == n) or G.talk_npc == n:
-		return false
-	if G.get("vasile") != null and G.vasile != null and G.vasile.n == n and bool(G.vasile.asleep):
+	if G.vasile != null and G.vasile.n == n and G.vasile.asleep:
 		return false
 	return G.time - float(_last_t.get(id, -9999.0)) > CORRO_EACH
 
+func _street_free(n) -> bool:
+	for c in _talks:
+		if n.p.distance_squared_to(c.a.p) < 36.0 or n.p.distance_squared_to(c.b.p) < 36.0:
+			return false # Leave room to read the other conversation.
+	if not n.visible or n.is_barking() or n.wave_left > 0 or n.phone or n.guard or n.hand_at != null or n == G.target_npc:
+		return false
+	if n.id not in ["","gachitas"] and (_wanted(n) or _fetch.has(n.id) or horarios.walking(n)):
+		return false
+	for tag in ["pool_guest", "pandilla", "natacion", "gym_regular", "park_guest", "trasgo_guest", "deluxe_diner", "heredia_pool"]:
+		if n.has_meta(tag):
+			return false
+	return true
+
+func _corro_id(n) -> String:
+	return n.id if n.id != "" else "#" + str(n.get_instance_id())
+
+func _pair(a, b) -> String:
+	var x := _corro_id(a)
+	var y := _corro_id(b)
+	return x + "|" + y if x < y else y + "|" + x
+
+# Scheduled meetings have their own poses (including the dance floor) and always go first.
+func _appointment(key: String) -> bool:
+	match key:
+		"ecoletas|koke": return G.eco.venue == "ferial"
+		"ecoletas|marciano": return G.eco.venue == "rize"
+		"koke|xandro": return G.xandro.venue == "ferial"
+		"koke|marciano": return G.koke.venue == "cuevas" and not G.marciano.dance.is_empty()
+	return false
+
+func _velocity(n) -> Vector2:
+	if n.still:
+		return (n.home - n.p).normalized() if n.home.distance_to(n.p) > 0.6 else Vector2.ZERO
+	if n.walker:
+		if n.wi >= 0 and n.wi < n.wpts.size():
+			return (n.wpts[n.wi] - n.p).normalized() * n.wspeed
+		return Vector2(sin(n.h),cos(n.h)) * n.wspeed
+	if n.state == "walk":
+		return (n.tgt - n.p).normalized() * 1.3
+	return Vector2.ZERO
+
+func _encounter(a, b, key: String, roll: float) -> bool:
+	if _crossed.has(key):
+		return false
+	var va := _velocity(a)
+	var vb := _velocity(b)
+	var moving := va != Vector2.ZERO or vb != Vector2.ZERO
+	if moving and (va - vb).dot(b.p - a.p) <= 0.0:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(a.global_position + Vector3.UP*1.1, b.global_position + Vector3.UP*1.1, 1)
+	if not G.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+		return false
+	# A missed roll lasts until they really part, even if they stop at a corner.
+	_crossed[key] = [a,b]
+	var chance := 0.85 if a.id == "gachitas" or b.id == "gachitas" else (0.25 if moving else 1.0)
+	if stories.snub(key, G.stats):
+		chance *= 0.4
+	return roll < chance
+
 func _corro_find() -> void:
+	for key in _crossed.keys():
+		var pair: Array = _crossed[key]
+		if not is_instance_valid(pair[0]) or not is_instance_valid(pair[1]) or pair[0].away or pair[1].away or pair[0].p.distance_squared_to(pair[1].p) > CORRO_RELEASE * CORRO_RELEASE:
+			_crossed.erase(key)
 	if _talks.size() >= 2 or G.player == null:
 		return
 	var near: Array = []
-	for id in G.named:
-		var n = G.named[id]
-		if _free_for_corro(String(id), n) and n.p.distance_to(G.player.p) < CORRO_NEAR:
+	for n in G.npcs:
+		if n.p.distance_squared_to(G.player.p) > CORRO_NEAR*CORRO_NEAR:
+			continue
+		if not (n.has_meta("street_index") or (n.id != "" and G.named.get(n.id) == n)):
+			continue
+		if _free_for_corro(_corro_id(n), n):
 			near.append(n)
-	for i in range(near.size()):
+	var candidates := []
+	for i in near.size():
+		var a = near[i]
 		for j in range(i + 1, near.size()):
-			var a = near[i]
 			var b = near[j]
-			if a.p.distance_to(b.p) > CORRO_R:
+			if a.p.distance_squared_to(b.p) > CORRO_R * CORRO_R:
 				continue
-			var key := "%s|%s" % ([a.id, b.id] if String(a.id) < String(b.id) else [b.id, a.id])
+			var key := _pair(a,b)
 			if G.time - float(_pair_t.get(key, -9999.0)) < CORRO_PAIR:
 				continue
-			start_corrillo(a, b)
+			if _appointment(key):
+				start_corrillo(a,b)
+				return
+			if not _crossed.has(key) and _street_free(a) and _street_free(b):
+				candidates.append([a,b,key,a.p.distance_squared_to(G.player.p)])
+	candidates.sort_custom(func(x,y): return x[3] < y[3])
+	for pair in candidates:
+		if _encounter(pair[0],pair[1],pair[2],randf()):
+			start_corrillo(pair[0],pair[1])
 			return
 
 ## the two of them stop for a word (also the self-test)
 func start_corrillo(a, b) -> void:
-	var key := "%s|%s" % ([a.id, b.id] if String(a.id) < String(b.id) else [b.id, a.id])
+	var key := _pair(a, b)
 	_pair_t[key] = G.time
-	_last_t[String(a.id)] = G.time
-	_last_t[String(b.id)] = G.time
+	_last_t[_corro_id(a)] = G.time
+	_last_t[_corro_id(b)] = G.time
 	var c := {"a": a, "b": b, "t": 0.0, "said": 0, "lines": []}
-	if key == "ecoletas|koke" and G.eco.venue == "ferial":
-		c.a = G.eco.n
-		c.b = G.koke.n
-		c.scripted = Loc.t("eco_koke")
-	if key == "ecoletas|marciano" and G.eco.venue == "rize":
-		c.a = G.marciano.n
-		c.b = G.eco.n
-		c.scripted = Loc.t("eco_marciano")
-	if key == "koke|xandro" and G.xandro.venue == "ferial":
-		c.a = G.koke.n
-		c.b = G.xandro.n
-		c.scripted = Loc.t("xandro_koke")
-	if key == "koke|marciano" and G.koke.venue == "cuevas" and not G.marciano.dance.is_empty():
-		c.a = G.marciano.n
-		c.b = G.koke.n
-		c.scripted = Loc.t("koke_marciano")
-		for m in [a, b]:
-			m.hand_at = null
-			m.inner.rotation.z = 0.0
+	if _appointment(key):
+		match key:
+			"ecoletas|koke":
+				c.a = G.eco.n
+				c.b = G.koke.n
+				c.scripted = Loc.t("eco_koke")
+			"ecoletas|marciano":
+				c.a = G.marciano.n
+				c.b = G.eco.n
+				c.scripted = Loc.t("eco_marciano")
+			"koke|xandro":
+				c.a = G.koke.n
+				c.b = G.xandro.n
+				c.scripted = Loc.t("xandro_koke")
+			"koke|marciano":
+				c.a = G.marciano.n
+				c.b = G.koke.n
+				c.scripted = Loc.t("koke_marciano")
+				for m in [a, b]:
+					m.hand_at = null
+					m.inner.rotation.z = 0.0
+	if G.folk!=null:
+		G.folk.amistad.conversation(c,randf())
+	if not c.has("scripted"):
+		stories.choose(c, key, G)
+		var other := address(G.generic_name(c.b))
+		c.scripted = c.scripted.map(func(line): return String(line).replace("{otro}",other))
+	# Keep the waypoint, timer and path intact. Only pause locomotion.
+	c.resume = [c.a.state,c.b.state]
 	for m in [a, b]:
 		m.state = "busy"
 	_talks.append(c)
@@ -872,17 +975,22 @@ static func address(name: String) -> String:
 			break
 	return s
 
-func _line(speaker, other, phase: String) -> String:
-	var turns := String(speaker.id) + "_corrillo_verano"
-	if Loc.lang == "es" and Loc.TX.has(turns):
-		var index := ["hola", "resp", "charla", "adios"].find(phase)
-		if index >= 0:
-			return String(Loc.t(turns)[index]).replace("{otro}", address(other.shown_name()))
-	var key: String = OWN_CORRO.get(String(speaker.id), "corrillo_" + phase)
-	var pool = Loc.t(key)
-	if not (pool is Array) or pool.is_empty():
-		return ""
-	return String(pool.pick_random()).replace("{otro}", address(other.shown_name()))
+func interrupt(n) -> void:
+	for c in _talks:
+		if c.a == n or c.b == n:
+			_finish_corro(c)
+			return
+
+func _finish_corro(c: Dictionary) -> void:
+	_talks.erase(c)
+	for i in 2:
+		var n = c.a if i == 0 else c.b
+		if not is_instance_valid(n):
+			continue
+		if n.is_barking() and n._label != null and n._label.text in c.lines:
+			n.tick_bark(30.0)
+		if n.state == "busy":
+			n.state = c.resume[i] if not n.away else "idle"
 
 ## the lines said in the corrillos under way (the self-test)
 func corrillo_lines() -> Array:
@@ -896,7 +1004,7 @@ func _corro_tick(dt: float) -> void:
 		var a = c["a"]
 		var b = c["b"]
 		var gone: bool = not is_instance_valid(a) or not is_instance_valid(b) or a.state != "busy" or b.state != "busy" \
-			or (G.dlg != null and (G.dlg.get("from") == a or G.dlg.get("from") == b)) or a.away or b.away
+			or _in_dialogue(a) or _in_dialogue(b) or a.away or b.away or a.p.distance_squared_to(b.p) > CORRO_RELEASE * CORRO_RELEASE
 		if not gone:
 			c["t"] = float(c["t"]) + dt
 			for m in [[a, b], [b, a]]:
@@ -906,11 +1014,10 @@ func _corro_tick(dt: float) -> void:
 				m[0].sync()
 			var due: int = int(float(c["t"]) / CORRO_GAP)
 			if due >= int(c["said"]) and int(c["said"]) < 4:
-				var phase: String = ["hola", "resp", "charla", "adios"][int(c["said"])]
 				var who = a if int(c["said"]) % 2 == 0 else b
-				var line := String(c.scripted[int(c.said)]) if c.has("scripted") else _line(who, b if who == a else a, phase)
+				var line := String(c.scripted[int(c.said)])
 				if line != "":
-					who.bark(line, CORRO_GAP - 0.15 if c.has("scripted") else CORRO_GAP + 0.4)
+					who.bark(line, CORRO_GAP - 0.15)
 					c["lines"].append(line)
 					heard.append(line)
 					if heard.size() > 8:
@@ -918,7 +1025,4 @@ func _corro_tick(dt: float) -> void:
 				c["said"] = int(c["said"]) + 1
 			if float(c["t"]) < CORRO_GAP * 4.0 + 0.6:
 				continue
-		_talks.erase(c)
-		for m in [a, b]:
-			if is_instance_valid(m) and m.state == "busy":
-				m.state = "idle"
+		_finish_corro(c)

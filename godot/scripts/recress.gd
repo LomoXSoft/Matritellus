@@ -1373,6 +1373,7 @@ func _finished() -> void:
 	_inside_people.clear()
 	_walkers.clear()
 	_to("hecho")
+	G.comunidad.meet("alcaldesa")
 	sala.set_state("abierto")
 	_open_hall()
 	G.side = null

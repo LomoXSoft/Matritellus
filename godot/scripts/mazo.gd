@@ -228,7 +228,7 @@ func _line(lines: Array,finish: Callable) -> void:
 	var row: Array = lines.pop_front()
 	var id: String = row[0]
 	if Feria.NEIGHBOURS.has(id):
-		G.comunidad.meet(Feria.NEIGHBOURS[id])
+		G.folk.amistad.encounter(Feria.NEIGHBOURS[id])
 	var who := _names(id)
 	match row[1]:
 		"mazo_d_familia_3":
@@ -346,6 +346,8 @@ func solved(mode: String) -> void:
 			_booth()
 			_say(["marca"],_weight)
 		"libre","practica","racha":
+			for id in Feria.NEIGHBOURS.values():
+				G.folk.amistad.encounter(id,true)
 			_release()
 
 func _finish() -> void:

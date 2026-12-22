@@ -383,6 +383,7 @@ var _armario_was: Array = []    # what you had on when you opened the wardrobe (
 var _armario_back := "play"     # the phase before it was opened
 var armario_row := 1
 var vecinos_patos
+var gachitas
 var pandillas
 var entreno_moto := preload("res://scripts/entreno_moto.gd").new()
 var verano                     # Summer stories and the oil mill family.
@@ -428,6 +429,9 @@ var npcs: Array = []
 var named := {}
 var flowers: Array = []
 var places := {}
+const TallerPanel = preload("res://scripts/taller_panel.gd")
+var taller_panel: TallerPanel
+var garaje_casa := preload("res://scripts/garaje_casa.gd").new()
 var paca_car
 const TotiMovilS = preload("res://scripts/toti_movil.gd")
 var toti_movil: TotiMovilS
@@ -513,6 +517,8 @@ var trapos
 var mazo
 var sintrom
 var archivo
+var olivas
+var recuerdos
 var sobremesa
 var petanca
 var maximiliano
@@ -993,6 +999,10 @@ func _ready() -> void:
 		props = PropsS.new()
 		add_child(props)
 		await props.setup(self, world)
+		if world.avenida_terradas!=null:
+			world.avenida_terradas.register(self)
+		if world.senales_urbanas!=null:
+			world.senales_urbanas.register(self)
 		for gar in garages:
 			props.add_garage(gar)], ["lights", _setup_lights], ["the rest", _boot_rest], ["traffic cars", func(): traffic.prewarm()]])
 	var warming_needed := CalentarS.needed()
@@ -1499,9 +1509,16 @@ func _boot_rest() -> void:
 	inventario.setup(self)
 	muebles = MueblesS.new()
 	muebles.setup(self)
+	garaje_casa.setup(self)
+	taller_panel = TallerPanel.new()
+	hud.root.add_child(taller_panel)
+	taller_panel.setup(garaje_casa)
 	mazo = preload("res://scripts/mazo.gd").new(self)
 	sintrom = preload("res://scripts/sintrom.gd").new(self)
 	archivo = preload("res://scripts/archivo.gd").new(self)
+	olivas = preload("res://scripts/olivas.gd").new(self)
+	if MapData.town=="":
+		recuerdos = preload("res://scripts/recuerdos.gd").new(self)
 	sobremesa = preload("res://scripts/sobremesa.gd").new()
 	sobremesa.setup(self)
 	Controls.device_changed.connect(_on_device)
@@ -1856,50 +1873,55 @@ static func moment_of(h: float) -> String:
 		return "afternoon"
 	return "evening"
 
-func _apply_sky() -> void:
+## Same exterior lighting in the town and in isolated outdoor viewports.
+## Only the main scene advances schedules, lamps and the rest of the town.
+static func apply_daylight(view, hour: float) -> Array:
 	var k := 0
-	while k < SKY.size() - 2 and clock >= SKY[k + 1][0]:
+	while k < SKY.size() - 2 and hour >= SKY[k + 1][0]:
 		k += 1
 	var a: Array = SKY[k]
 	var b: Array = SKY[k + 1]
-	var t := clampf((clock - a[0]) / maxf(0.001, b[0] - a[0]), 0.0, 1.0)
+	var t := clampf((hour - a[0]) / maxf(0.001, b[0] - a[0]), 0.0, 1.0)
 	var top: Color = (a[3] as Color).lerp(b[3], t)
 	var hor: Color = (a[4] as Color).lerp(b[4], t)
-	if clock >= SUNRISE and clock <= SUNSET:
-		var d := (clock - SUNRISE) / (SUNSET - SUNRISE)
+	if hour >= SUNRISE and hour <= SUNSET:
+		var d := (hour - SUNRISE) / (SUNSET - SUNRISE)
 		# Up in the east, over the south at midday, down in the west. (The light shines down the lamp's -z; the map's x is
 		# east and its z south. It was lerpf(-100, 100): the sun came up in the west and set in the east -- found by the
 		# Petril session against the convent's photos, the user, 14 November 2026.)
-		sun.rotation_degrees = Vector3(-maxf(3.0, 72.0 * sin(d * PI)), lerpf(100.0, -100.0, d), 0.0)
+		view.sun.rotation_degrees = Vector3(-maxf(3.0, 72.0 * sin(d * PI)), lerpf(100.0, -100.0, d), 0.0)
 	else:
-		sun.rotation_degrees = Vector3(-48.0, 150.0, 0.0)              # the moon
-	sun.light_color = (a[1] as Color).lerp(b[1], t)
-	sun.light_energy = lerpf(a[2], b[2], t)
-	sky_mat.sky_top_color = top
-	sky_mat.sky_horizon_color = hor
-	sky_mat.ground_horizon_color = hor
+		view.sun.rotation_degrees = Vector3(-48.0, 150.0, 0.0)              # the moon
+	view.sun.light_color = (a[1] as Color).lerp(b[1], t)
+	view.sun.light_energy = lerpf(a[2], b[2], t)
+	view.sky_mat.sky_top_color = top
+	view.sky_mat.sky_horizon_color = hor
+	view.sky_mat.ground_horizon_color = hor
 	# shade takes its colour from the sky; by day much of it is the white of the town's own walls bouncing back, so
 	# white render in the shade still reads white (the user's rule), while the night stays blue
-	var day := smoothstep(SUNRISE - 0.3, SUNRISE + 1.2, clock) * (1.0 - smoothstep(SUNSET - 1.2, SUNSET + 0.3, clock))
-	env.ambient_light_color = hor.lerp(top, 0.25).lerp(Color.WHITE, lerpf(0.35, 0.72, day))
-	env.ambient_light_energy = lerpf(a[5], b[5], t)
-	env.fog_light_color = hor
-	if luz_fx != null:                           # level 1-2: their own palette, shade in two tones, haze (luz.gd); 0 and indoors: as above
-		var th: Array = luz_fx.apply(clock, day)
+	var day := smoothstep(SUNRISE - 0.3, SUNRISE + 1.2, hour) * (1.0 - smoothstep(SUNSET - 1.2, SUNSET + 0.3, hour))
+	view.env.ambient_light_color = hor.lerp(top, 0.25).lerp(Color.WHITE, lerpf(0.35, 0.72, day))
+	view.env.ambient_light_energy = lerpf(a[5], b[5], t)
+	view.env.fog_light_color = hor
+	if view.luz_fx != null:                           # level 1-2: their own palette, shade in two tones, haze (luz.gd); 0 and indoors: as above
+		var th: Array = view.luz_fx.apply(hour, day)
 		if th.size() == 2:
 			top = th[0]
 			hor = th[1]
-	world.set_clock(clock)
-	moment = moment_of(clock)
-	# overhead: clouds change colour, the moon and the stars come out; down here the lamps come on
-	sky_fx.update(clock, top, hor)
-	sierras.paint(top, hor, sky_fx.night)
-	var dark: float = sky_fx.night
-	if clock < SUNRISE or clock > SUNSET:        # the night light comes from wherever the moon is
-		var from: Vector3 = sky_fx.moon_dir()
+	view.sky_fx.update(hour, top, hor)
+	if hour < SUNRISE or hour > SUNSET:        # the night light comes from wherever the moon is
+		var from: Vector3 = view.sky_fx.moon_dir()
 		if from != Vector3.ZERO:
 			from.y = maxf(from.y, 0.42)
-			sun.global_basis = Basis.looking_at(-from.normalized(), Vector3.UP)
+			view.sun.global_basis = Basis.looking_at(-from.normalized(), Vector3.UP)
+	return [top, hor]
+
+func _apply_sky() -> void:
+	var colours := apply_daylight(self, clock)
+	world.set_clock(clock)
+	moment = moment_of(clock)
+	var dark: float = sky_fx.night
+	sierras.paint(colours[0], colours[1], dark)
 	# most windows are lit in the evening; by the small hours only the odd one
 	var awake := 0.62 if clock > 12.0 else lerpf(0.12, 0.3, smoothstep(5.0, 6.5, clock))
 	if clock > 23.0:
@@ -1925,6 +1947,8 @@ func _setup_lights() -> void:
 	lights.setup(self)
 	if luz_fx != null:
 		lights.set_level(luz_fx.level)
+	if MapData.town == "" and not OS.get_cmdline_user_args().has("--sin-alumbrado"):
+		preload("res://scripts/alumbrado.gd").new().build(self)
 	for p in world.lamp_spots:
 		lights.add_lamp(p)
 	for e in world.lamp_bodies:                  # (the ones that can be knocked down: dark while they are, world.gd)
@@ -2985,6 +3009,9 @@ func _setup_places_and_actors() -> void:
 		vecinos_patos = preload("res://scripts/vecinos_patos.gd").new()
 		add_child(vecinos_patos)
 		vecinos_patos.setup(self)
+		gachitas = preload("res://scripts/gachitas.gd").new()
+		add_child(gachitas)
+		gachitas.setup(self)
 	if world.climatizada!=null:
 		var regulars = preload("res://scripts/gymbros.gd").new()
 		add_child(regulars)
@@ -4261,6 +4288,8 @@ func _step_key() -> String:
 	var k := "%d" % si
 	if side != null:
 		k += "|%s|%s|%s" % [side.get("id", ""), side.get("kind", ""), side.get("stage", "")]
+	elif olivas!=null and olivas.available():
+		k += "|olivas|"+olivas.stage()
 	elif archivo!=null and archivo.available():
 		k += "|archivo|"+archivo.stage()
 	elif sintrom!=null and sintrom.available():
@@ -4291,8 +4320,9 @@ func _guide_target():
 		var gid := track_pick.substr(6)
 		var n = named.get(gid)
 		if n != null and is_instance_valid(n) and marcas != null and (n in marcas._list):
-			var r = vip.door_out if gid == "vip" and vip != null else _reach(n.p)
-			guide_door = r != n.p
+			var point: Vector2 = marcas.source(n)
+			var r = _reach(point)
+			guide_door = r != point
 			return r
 		track_pick = "auto"
 	if track_pick.begins_with("mg:"):             # (a game picked in the Minijuegos view: where it is played)
@@ -4344,6 +4374,8 @@ func _follow_casa() -> void:
 	hud.toast(Loc.t("t_casa_follow"), 3.0)
 
 func _story_card() -> String:
+	if olivas!=null and olivas.active():
+		return "ol_title"
 	if archivo!=null and archivo.active():
 		return "ar_title"
 	if sintrom!=null and sintrom.active():
@@ -4381,7 +4413,7 @@ func _map_missions() -> Array:
 		out.append(active)
 	if marcas != null:
 		for n in marcas.givers():
-			var np: Vector2 = vip.door_out if n.id == "vip" and vip != null else _reach(n.p)
+			var np: Vector2 = _reach(marcas.source(n))
 			out.append({"id": "giver:" + n.id, "label": n.shown_name(), "p": np})
 	if fondo_casa != null and fondo_casa.trackable():
 		var atm = fondo_casa.nearest_atm(player.p if in_car == null else in_car.p)
@@ -4528,7 +4560,7 @@ func _set_map(open: bool) -> void:
 		hud.bigmap.marking = false
 	if open:                                     # (the shops' marks at once: the map's tick may not run while it is open)
 		hud.bigmap.saffron_shops = azafran.marks() if azafran != null else []
-		hud.bigmap.clothes_shops = (tiendas_ropa.marks() if tiendas_ropa != null else []) + (eventos.marks() if eventos != null else [])
+		hud.bigmap.clothes_shops = (tiendas_ropa.marks() if tiendas_ropa != null else []) + (eventos.marks() if eventos != null else []) + ([] if coop else garaje_casa.marks)
 	if not _coop_live_net():
 		_hold_world(open)
 	if open:
@@ -4954,7 +4986,7 @@ func _dev_jump(first: int) -> void:
 const DEV_OTHERS := [
 	["dev_sec_side", [["menu", "josefa_menu_title"], ["luis", "luis_title"], ["jueves", "ham_title"], ["chiki", "chiki_title"],
 		["recress", "rec_title"], ["ajedrez", "aj_title"], ["tomasa", "tomasa_title"], ["pili", "pili_title"], ["pili_diaria", "pili_diaria"], ["javi", "reg_javi"], ["bragas", "bragas_title"], ["recao", "recao_title"]]],
-	["dev_sec_after", [["vizum", "reg_vizum"], ["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["estacion", "est_title"], ["juani", "ju_title"], ["careta", "careta_title"], ["trapos", "trapos_title"], ["mazo", "mazo_title"], ["sintrom", "sin_title"], ["archivo", "ar_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
+	["dev_sec_after", [["vizum", "reg_vizum"], ["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["estacion", "est_title"], ["juani", "ju_title"], ["careta", "careta_title"], ["trapos", "trapos_title"], ["mazo", "mazo_title"], ["sintrom", "sin_title"], ["archivo", "ar_title"], ["olivas", "ol_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
 	["dev_sec_bg", [["casa", "casa_title"], ["obras", "dev_obras"], ["azafran", "log_saffron_title"], ["cacas", "reg_cacas"]]],      # (every entry of the register has its jump: data/misiones.json "dev", tools/misiones.py checks it)
 	["dev_sec_jobs", [["faenas", "n_faenas"], ["pedido", "faena_title_pedido"]]],
 ]
@@ -4978,7 +5010,7 @@ const DEV_AFTER_KEYS := ["koke", "koke_ok", "koke_done_h", "koke_dia", "xandro_i
 	"eco_seen", "eco_called", "eco_met", "eco_on", "eco_masks", "eco_done", "cuartos",
 	"est_seen", "est_called", "est_met", "est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung", "est_listo", "est_open_h",
 	"est_done", "est_done_h", "est_koke", "ju_seen", "ju_met", "ju_cree", "ju_on", "camara", "ju_done", "ju_done_h", "ju_vistas",
-	"careta_called", "careta_on", "careta_tarde", "careta_visto", "careta_cual", "careta_done", "careta_done_h", "careta_dia", "trapos", "mazo", "mazo_previa", "mazo_sol", "mazo_dia", "sintrom", "sin_dia", "sin_turnos", "sin_apoyos", "sin_bego", "archivo_maruja", "ar_best", "ar_prize"]
+	"careta_called", "careta_on", "careta_tarde", "careta_visto", "careta_cual", "careta_done", "careta_done_h", "careta_dia", "trapos", "mazo", "mazo_previa", "mazo_sol", "mazo_dia", "sintrom", "sin_dia", "sin_turnos", "sin_apoyos", "sin_bego", "archivo_maruja", "ar_best", "ar_prize", "olivas", "ol_turno", "ol_hato", "ol_historial", "ol_logros"]
 
 ## Straight to a mission off the story: the story done (free roam after the bridge), whatever that mission needs
 ## opened and not yet done, the time it wants, and you beside whoever gives it. Saved as it is, like a jump in the story.
@@ -5093,7 +5125,7 @@ func _dev_side(id: String) -> void:
 			stats["koke_done_h"] = llamadas.now() - 5.0
 			stats["eco_seen"] = llamadas.now() - 3.0
 			unlocked["kokas"] = maxi(1, int(unlocked.get("kokas", 0)))
-		"koke", "xandro", "eco", "cuartos", "estacion", "juani", "careta", "trapos", "mazo", "sintrom", "archivo":     # (after the bridge, one after the other: Josefa's Vizum, Koke's call, his taxi, Xandro's race, the Ecoletas)
+		"koke", "xandro", "eco", "cuartos", "estacion", "juani", "careta", "trapos", "mazo", "sintrom", "archivo", "olivas":     # (after the bridge, one after the other: Josefa's Vizum, Koke's call, his taxi, Xandro's race, the Ecoletas)
 			for k in DEV_AFTER_KEYS:
 				stats.erase(k)
 			stats["menu_done"] = true
@@ -5118,7 +5150,7 @@ func _dev_side(id: String) -> void:
 				folk.meet("ecoletas")
 				who = "ecoletas"
 				hour = 11.0
-			if id in ["estacion", "juani", "careta", "trapos", "mazo", "sintrom", "archivo"]:            # (El Ecoletas's masks done, Alberto's call heard: he waits at the station's door; plataforma.gd)
+			if id in ["estacion", "juani", "careta", "trapos", "mazo", "sintrom", "archivo","olivas"]:            # (El Ecoletas's masks done, Alberto's call heard: he waits at the station's door; plataforma.gd)
 				stats["xandro_intro"] = true
 				stats["xandro_won"] = true
 				stats["eco_seen"] = llamadas.now() - 30.0
@@ -5133,17 +5165,17 @@ func _dev_side(id: String) -> void:
 				folk.meet("alberto")
 				who = "alberto"
 				hour = 11.0
-			if id in ["careta", "trapos", "mazo", "sintrom", "archivo"]:                    # (the station open and the Juani's night over: Eusebio's call heard, Maruja at her place in the square, in the morning; careta.gd)
+			if id in ["careta", "trapos", "mazo", "sintrom", "archivo","olivas"]:                    # (the station open and the Juani's night over: Eusebio's call heard, Maruja at her place in the square, in the morning; careta.gd)
 				for k in ["est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung", "est_listo", "est_done", "est_koke", "estacion", "ju_met", "ju_done", "camara"]:
 					stats[k] = true
 				stats["est_done_h"] = llamadas.now() - 40.0
 				stats["ju_seen"] = llamadas.now() - 30.0
 				stats["ju_done_h"] = llamadas.now() - 12.0
 				stats["careta_called"] = true
-				if id in ["trapos","mazo","sintrom", "archivo"]:
+				if id in ["trapos","mazo","sintrom", "archivo","olivas"]:
 					stats["careta_done"] = true
 					stats["careta_dia"] = day_n-1
-					stats["trapos"] = "done" if id in ["mazo","sintrom", "archivo"] else "maruja"
+					stats["trapos"] = "done" if id in ["mazo","sintrom", "archivo","olivas"] else "maruja"
 					if stats.casa.get("st","") in ["","paca"]:
 						stats.casa.st = "deuda"
 						stats.casa.debe = FondoCasaS.DEBT
@@ -5155,17 +5187,22 @@ func _dev_side(id: String) -> void:
 				who = "josefa" if id=="mazo" else "maruja"
 				if id=="mazo":
 					pc = maxi(pc,15)
-				if id in ["sintrom","archivo"]:
+				if id in ["sintrom","archivo","olivas"]:
 					stats.mazo = "done"
 					stats.mazo_dia = day_n-1
 					pc = maxi(pc,30)
 					who = "paca"
-				if id=="archivo":
+				if id in ["archivo","olivas"]:
 					stats.sintrom = "done"
 					stats.sin_dia = day_n-2
 					day = 1
 					who = ""
-				hour = 10.5 if id in ["sintrom","archivo"] else 8.5
+				if id=="olivas":
+					stats.archivo_maruja = "done"
+					money = maxi(money,120)
+					who = "eusebio"
+					folk.meet("eusebio")
+				hour = 10.5 if id in ["sintrom","archivo","olivas"] else 8.5
 			if id == "juani":                                # (the station opened and Alberto's thanks heard: the Juani at the cemetery, at night; juani.gd)
 				for k in ["est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung", "est_listo", "est_done", "est_koke"]:
 					stats[k] = true
@@ -5460,6 +5497,10 @@ func _leave_game() -> void:
 		sintrom.reset()
 	if archivo!=null:
 		archivo.reset()
+	if recuerdos!=null:
+		recuerdos.reset()
+	if olivas!=null:
+		olivas.reset()
 	if mazo!=null:
 		mazo.reset()
 	game_run += 1
@@ -5510,7 +5551,10 @@ func _leave_game() -> void:
 	cine_lock = false
 	cam_fixed = null
 	_mg = {}
+	if mending:
+		mending.garage.busy = false
 	mending = null
+	taller_panel.close()
 	if autopilot != null:
 		_autopilot_off("")
 	_stop_air_cine(true)
@@ -5525,6 +5569,9 @@ func _leave_game() -> void:
 		cacas.clear()
 	set_target(null, false)
 	_drop_car()
+	traffic.brofost.reset()
+	traffic.primo.reset()
+	garaje_casa.clear()
 	if paca_car != null and is_instance_valid(paca_car) and not _paca_boot.is_empty():
 		paca_car.repair()
 		paca_car.place(_paca_boot[0], _paca_boot[1])
@@ -5724,6 +5771,7 @@ func _saved_step(d: Dictionary) -> int:
 	return step
 
 func _slot_data(step: int) -> Dictionary:
+	garaje_casa.snapshot()
 	return {"day_n": day_n, "folk": folk.data, "weekday": weekday, "clock": clock, "unlocked": unlocked, "stats": stats, "si": step, "look": look_sel, "money": money, "saffron": saffron, "bumped": bumped, "retries": retries,
 		"delivered": delivered, "delivery_time": delivery_time, "meals": [comida.day, comida.meals], "pc": pc, "chavisca": chavisca}
 
@@ -6490,6 +6538,7 @@ func clock_text() -> String:
 	return "%02d:%02d" % [mins / 60, mins % 60]
 
 func start_game(from_step := 0) -> void:
+	garaje_casa.clear()
 	entreno_moto.close(self, false, false)
 	if pandillas:
 		pandillas.reset()
@@ -6568,6 +6617,8 @@ func start_game(from_step := 0) -> void:
 		fiesta.begin()                           # (the Sala Cavernas: restored if this game paid for it, and always in the Modo Chavisca)
 	if koke != null and paseos.on:
 		koke.sync_routine(true)
+	if petanca != null:
+		petanca.restore()
 	if arreglos != null:
 		arreglos.begin()                         # (and the old bullring the same)
 	if inaug != null:
@@ -6592,7 +6643,10 @@ func start_game(from_step := 0) -> void:
 		paca_car.place(at["p"], atan2(at["u"].x, at["u"].y))
 		_enter_car(paca_car)
 		cam_yaw = paca_car.h
+	garaje_casa.restore()
 	begin_step(from_step)
+	if recuerdos!=null:
+		recuerdos.refresh()
 
 ## The column of light is for where you have to get to with the car: something or somebody to drop, a run against the
 ## clock, a load to pick up. Going to see somebody, to be given something or hand it over is the green arrow over
@@ -7007,7 +7061,7 @@ func _dining_here():
 	if inside_of is RestaurantRoom:
 		return inside_of
 	if not indoors and not sitting.is_empty():
-		for restaurant in [world.reencuentro,world.trasgo]:
+		for restaurant in [world.reencuentro,world.trasgo,world.cerveceria_terradas]:
 			if restaurant!=null and restaurant.table_for(player.p)>=0:
 				return restaurant.dentro
 	return null
@@ -7338,7 +7392,7 @@ func refresh_after_rest() -> void:
 		if verano.pool.visitors.G != null:
 			verano.pool.visitors._sync()
 	if paseos.on:
-		for neighbour in [koke, xandro, eco]:
+		for neighbour in [koke, xandro, eco, apuestas, juani]:
 			if neighbour != null:
 				neighbour.sync_routine()
 	if rondas != null:
@@ -7542,6 +7596,8 @@ func ropa_for_sale() -> Array:
 	var featured := []
 	var weekly := []
 	for i in range((Creator.OPTIONS[opt]["values"] as Array).size()):
+		if opt==0 and Creator.OPTIONS[opt]["values"][i] in ["invierno","duende"]: continue
+		if opt==29 and Creator.OPTIONS[opt].values[i]==Creator.CharaS.GACHITAS: continue
 		if (not Creator.skipped(opt, i) or Creator.shop_only(opt, i)) and not (Creator.NOTHING.has(opt) and i == int(Creator.NOTHING[opt])) 				and not (shop_ropa != null and (shop_ropa.get("skip", []) as Array).has(i)):
 			if shop_ropa != null and i in shop_ropa.get("weekly", []):
 				weekly.append(i)
@@ -7949,6 +8005,8 @@ func _agenda_page(id: String) -> Dictionary:
 				var card := {"id":m.id,"title":title,"state":"done" if done else "active","note":""}
 				if done and m.id in ["aceite","velatorio","movil","puente"]:
 					card.note = Loc.t("booklet_"+m.id)
+				elif done and m.id=="olivas":
+					card.note = Loc.t("ol_clue")
 				elif done and m.id=="archivo":
 					card.note = Loc.t("ar_clue")
 				elif done and m.id=="sintrom":
@@ -8053,6 +8111,16 @@ func open_agenda() -> void:
 	if not menu.visible:
 		_open_pause()
 	menu.open("com_folk")
+## Both the street phone and the Agenda use the same outgoing calls.
+func outgoing_calls() -> Array:
+	var rows := []
+	if olivas!=null and olivas.available():
+		rows.append({"caller":"eusebio","text":Loc.t("ol_call"),"do":olivas.dial})
+	for r in recalls:
+		if named.has(r.npc):
+			rows.append({"caller":r.npc,"text":Loc.t("log_call_back")%named[r.npc].shown_name(),"do":_call_back.bind(r)})
+	return rows
+
 func _comunidad_page(id: String) -> Dictionary:
 	var n: int = COMUNIDAD.find(id)
 	var turn_l: Callable = _goto.bind(COMUNIDAD[(n + COMUNIDAD.size() - 1) % COMUNIDAD.size()])
@@ -8061,9 +8129,9 @@ func _comunidad_page(id: String) -> Dictionary:
 	var points: Dictionary = comunidad.landmarks() if n in [0,1] else {}
 	match COMUNIDAD[n]:
 		"com_folk":                                  # the neighbours: a card each, "???" and a black shape until you have talked to them
-			for r in recalls:                        # somebody you said no to on the phone: ring them (from the Agenda's old page)
-				if named.has(r["npc"]):
-					items.append({"caller":r.npc,"text": Loc.t("log_call_back") % named[r["npc"]].shown_name(), "do": _call_back.bind(r), "size": 19, "left": turn_l, "right": turn_r})
+			for row in outgoing_calls():
+				row.merge({"size":19,"left":turn_l,"right":turn_r})
+				items.append(row)
 			items.append(_plain(Loc.t("com_folk_count") % [comunidad.count_met(), ComunidadS.roster().size()], 15))
 			if gacha != null:
 				gacha._take_photos()                     # (their photos: the gumball figures', taken the first time either page is opened)
@@ -8137,6 +8205,8 @@ func _folk_card(who: String, turn_l: Callable, turn_r: Callable, points: Diction
 		var t: int = folk.trust(who)
 		it["trust"] = t / 100.0
 		it["gold"] = folk.golden(who)
+		it["bond"] = folk.amistad.level(who)
+		it["confidence_note"] = folk.amistad.note(who)
 		it["value_text"] = str(t)
 		var nb = named.get(who)
 		if nb != null and is_instance_valid(nb) and not nb.away:
@@ -8338,7 +8408,16 @@ func _update_dialog(dt: float) -> void:
 			Sfx.voice(ch, prof, lift, left + 1 if left < 2 else 0)
 
 func talk_to(n, chat_only := false) -> void:
+	paseos.interrupt(n)
+	if n.wave_left>0:
+		n.tick_bark(30.0)
 	comunidad.talked(n)                          # (in person: in the Comunidad once the talk is over, comunidad.gd)
+	if n==traffic.brofost.driver:
+		traffic.brofost.chat()
+		return
+	if n==traffic.primo.driver:
+		traffic.primo.chat()
+		return
 	if vasile != null and vasile.asleep_talk(n):      # (Vasile asleep on his bench: a mumble, nothing more; vasile.gd)
 		return
 	var face := atan2(player.p.x - n.p.x, player.p.y - n.p.y)
@@ -8367,6 +8446,19 @@ func talk_to(n, chat_only := false) -> void:
 		return
 	if verano!=null and not chat_only and phase in ["play","free"] and verano.talk(n):
 		return
+	if gachitas!=null and n==gachitas.n and not chat_only and phase in ["play","free"]:
+		if phase=="play" and si>=0 and steps[si].get("type","")=="sign":
+			_ask_signature(n)
+		else:
+			gachitas.talk()
+		return
+	if vecinos_patos!=null and n==vecinos_patos.hunter and not chat_only and not coop and phase in ["play","free"] \
+			and not indoors and not in_car and not recadera.riding and not police.chasing and phone_call==null:
+		if phase=="play" and si>=0 and steps[si].get("type","")=="sign":
+			_ask_signature(n)
+		else:
+			vecinos_patos.talk()
+		return
 	if n.id == "jonathan" and not chat_only and phase in ["play","free"]:
 		if phase == "play" and si >= 0 and steps[si].get("type","") == "sign":
 			_ask_signature(n)
@@ -8379,6 +8471,15 @@ func talk_to(n, chat_only := false) -> void:
 			return
 		if maximiliano.talk(n):
 			return
+	if recuerdos!=null and n==recuerdos.chema and phase in ["play","free"]:
+		if not chat_only and phase=="play" and si>=0 and steps[si].get("type","")=="sign":
+			_ask_signature(n)
+		else:
+			recuerdos.meet(chat_only)
+		return
+	if olivas!=null and n.id=="eusebio" and not chat_only and olivas.ready():
+		olivas.meet(n)
+		return
 	if petanca!=null and not chat_only and phase in ["play","free"] and petanca.talk(n):
 		return
 	if mazo!=null and not chat_only and phase in ["play","free"] and mazo.talk(n):
@@ -8570,9 +8671,13 @@ func _chat(n, s: Dictionary) -> void:
 		# Each joke is one conversation. Use the same rotation as other neighbours.
 		said = said.map(func(line): return [line])
 	var at_event: Array = eventos.line_of(n) if eventos != null and not n.has_meta("protest") else []
+	if at_event.is_empty() and key=="generic" and recuerdos!=null and recuerdos.chatter<=2 and recuerdos.near_lights(n.p) and not n.is_minor():
+		at_event = [[recuerdos.next_joke()]]
 	if not at_event.is_empty():                        # (standing at an event: their word about it, every other talk; eventos.gd)
 		said = at_event
 		key = "evento"
+	elif folk.amistad.chat(n):
+		return
 	if key == "generic":
 		var v: String = String(n.voice)
 		var sex_key := "generic_f" if v.ends_with("_f") else "generic_m"
@@ -8938,6 +9043,9 @@ func _enter_car(c) -> void:
 	in_car = c
 	c.doze(false)
 	c.set_soap(true)                             # (it slides off walls it only grazes: car.gd _soap)
+	if traffic != null:
+		traffic.brofost.entered(c)
+		traffic.primo.entered(c)
 	if cuartel_coche != null:
 		cuartel_coche.entered(c)                     # (the Tricornios' own, from their door: stealing it, as in _steal)
 	if fiambre != null:
@@ -9271,17 +9379,53 @@ func honk() -> void:
 	if gasolina != null and gasolina.honk(in_car):           # (at a pump: the horn fills the tank, gasolina.gd)
 		return
 	if at_garage and mending == null and _can_garage(in_car, at_shop):
-		var cost := mini(money, _service_price(in_car))
-		_just_mended_shop = at_shop
+		_service_horn(in_car,at_shop)
+
+func _bike_bay():
+	if entreno_moto.active or not recadera.on_motorbike() or absf(recadera.speed)>=0.4 or recadera.jump.active() or mending!=null:
+		return null
+	for shop in props.repairs:
+		if shop.has("garage") and shop.garage.holds(player.p,2.1):
+			return shop
+	if zonas:
+		for edge in zonas.afueras.values():
+			var bay = edge.bike_bay(player.p)
+			if bay!=null:
+				return bay
+	return null
+
+func _service_horn(v,where: Dictionary) -> void:
+	var cycle: bool = v is TallerPanel.Bike
+	if mending!=null or not is_instance_valid(v) or (not cycle and cop_car(v)):
+		return
+	if police.chasing:
+		# No picker, no delay behind the shutter. Keep the existing pay-
+		# what-you-have rule for a getaway even with an empty wallet.
+		var bill: int = mini(money,10 if cycle else _service_price(v))
+		_mended(v,bill)
 		at_garage = false
-		var gar = at_shop.get("garage") if at_shop != null else null
-		if gar == null:                          # at the kerb: done on the spot
-			_mended(in_car, cost)
+	elif not where.has("garage"):
+		# Kerbside repairs at petrol stations have no paint booth.
+		_just_mended_shop = where
+		at_garage = false
+		_mended(v,mini(money,_service_price(v)),{"key":"repair"})
+	elif phase in ["play","free"] and dlg==null and not cine_lock:
+		Sfx.horn_up()
+		taller_panel.inspect(v,where)
+
+func _work_order(v,where: Dictionary,job: Dictionary) -> void:
+	if not is_instance_valid(v) or mending!=null or money<job.cost:
+		return
+	if v is TallerPanel.Bike:
+		if v!=recadera.riding or _bike_bay()!=where:
 			return
-		mending = {"garage": gar, "car": in_car, "cost": cost, "t": 0.0, "clank": 0.3}      # indoors: down comes the shutter first
-		gar.busy = true
-		cam_fixed = gar.view()
-		Sfx.noise(0.6, -15.0)
+	elif v!=in_car or cop_car(v) or not where.garage.holds(v.p,v.spec.len):
+		return
+	at_garage = false
+	mending = {"garage":where.garage,"car":v,"cost":job.cost,"job":job,"t":0.0,"clank":0.3}
+	where.garage.busy = true
+	cam_fixed = where.garage.view()
+	Sfx.noise(0.6,-15.0)
 
 var _just_mended_shop = null
 const CAR_FLOWER_R := 2.2          # a flower this near the car's middle is under it
@@ -9291,27 +9435,42 @@ static func jump_prize(metres: float) -> int:
 	return ceili(metres * 0.5 - 0.0001)
 
 func _can_garage(c, shop) -> bool:
-	if shop == null or mending != null or shop == _just_mended_shop or cop_car(c):
+	if shop == null or mending != null or (shop == _just_mended_shop and not police.chasing) or cop_car(c):
 		return false
-	return c.hp < c.spec["hp"] or police.heat > 0.0 or police.chasing or shop.has("garage")
+	return c.hp < c.spec["hp"] or police.chasing or shop.has("garage")
 
 func _service_price(c) -> int:
 	var p := repair_price(c)
 	return p if c.hp < c.spec["hp"] else maxi(p, 10)
 
-func _mended(c, cost: int) -> void:
-	var had_heat: bool = police.heat > 0.0 or police.chasing
+func _mended(c,cost: int,job := {}) -> void:
+	var cycle: bool = c is TallerPanel.Bike
+	if not cycle and cop_car(c):
+		return
+	var quick := job.is_empty()
+	var respray: bool = quick or job.key!="repair"
+	if money<cost:
+		hud.toast_warning(Loc.t("gar_funds")%str(cost-money),3.0)
+		return
 	money -= cost
-	c.repair()
-	c.repaint()
-	if had_heat:
+	if not cycle and (quick or not respray):
+		c.repair()
+	if respray:
+		c.repaint(TallerPanel.random_paint(c) if quick else int(job.paint),false if quick else bool(job.metal))
+		if c==in_car:
+			# The cab has paint-coloured trim of its own.
+			c.set_rosary(true)
+	garaje_casa.snapshot()
+	var cleared: bool = respray and (police.heat>0.0 or police.chasing)
+	if cleared:
 		police.reset()
 	_refresh_counts()
-	Sfx.jingle([523, 784], 0.1)
-	if had_heat:
-		hud.toast(Loc.t("t_repair_heat") % cost if cost > 0 else Loc.t("t_repair_heat_free"), 3.8)
+	if cleared:
+		hud.toast(Loc.t("t_repair_heat") % cost if cost > 0 else Loc.t("t_repair_heat_free"),3.8)
+	elif respray:
+		hud.toast(Loc.t("paint_done")%cost,3.5)
 	else:
-		hud.toast(Loc.t("t_repair") % cost if cost > 0 else Loc.t("t_repair_free"), 3.5)
+		hud.toast(Loc.t("t_repair") % cost if cost > 0 else Loc.t("t_repair_free"),3.5)
 
 ## The garages you drive into: the shutter goes up when you come, and comes down while they mend the car.
 func _garages_tick(dt: float, pp: Vector2) -> void:
@@ -9329,7 +9488,7 @@ func _garages_tick(dt: float, pp: Vector2) -> void:
 	if mending == null:
 		return
 	var at = mending["garage"]
-	if in_car != mending["car"]:                 # (a checkpoint, a fight, anything that takes you out of the car)
+	if (in_car if in_car!=null else recadera.riding) != mending["car"]:                 # (a checkpoint, a fight, anything that takes you out of the car)
 		at.busy = false
 		mending = null
 		cam_fixed = null
@@ -9345,7 +9504,7 @@ func _garages_tick(dt: float, pp: Vector2) -> void:
 		else:
 			Sfx.beep(randf_range(620.0, 1150.0), 0.05, 1, -15.0)
 	if mending["t"] >= 2.6:
-		_mended(mending["car"], mending["cost"])
+		_mended(mending.car,mending.cost,mending.job)
 		at.busy = false
 		mending = null
 		cam_fixed = null
@@ -9421,6 +9580,8 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 		if gasolina != null:                     # (an empty tank: no push; gasolina.gd)
 			thr = gasolina.drive(c, thr, dt)
 		c.drive(thr, steer, hand, on_road, dt, on_road and _dirt_hit())
+		if world.atajo_sopiss != null and not hand:
+			world.atajo_sopiss.guide(c, dt, steer)
 	# street furniture and trees give way (and the neighbours notice)
 	var hit: Array = props.sweep(c)
 	_knock_heat(hit, dt)
@@ -9468,10 +9629,12 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 		_cop_refused = shop
 		hud.toast_warning(Loc.t("t_garage_cop").pick_random(), 3.8)
 		Sfx.beep(260.0, 0.12, 2, -14.0)
+	var at_shop_prior = at_shop
 	at_shop = shop
 	var could: bool = _can_garage(c, shop)
-	if could and not at_garage:              # just pulled in: they tell you the price, and how to say yes
-		hud.toast(Loc.t("t_garage_ask") % _service_price(c), 4.5)
+	if could and not at_garage and shop!=at_shop_prior:
+		if not shop.has("garage"):
+			hud.toast(Loc.t("t_garage_ask") % _service_price(c), 4.5)
 		Sfx.beep(660.0, 0.07, 1, -16.0)
 	at_garage = could
 	if c.last_impact > 0.0:
@@ -9635,8 +9798,28 @@ func _unhandled_input(e: InputEvent) -> void:
 		maximiliano.panel.input(e)
 		get_viewport().set_input_as_handled()
 		return
+	if phase=="perdices":
+		vecinos_patos.hunt.input(e)
+		get_viewport().set_input_as_handled()
+		return
 	if phase=="petanca":
 		petanca.panel.input(e)
+		get_viewport().set_input_as_handled()
+		return
+	if phase=="concierto":
+		recuerdos.concert.input(e)
+		get_viewport().set_input_as_handled()
+		return
+	if phase=="roscon":
+		recuerdos.breakfast.input(e)
+		get_viewport().set_input_as_handled()
+		return
+	if phase=="recuerdos":
+		recuerdos.panel.input(e)
+		get_viewport().set_input_as_handled()
+		return
+	if phase=="olivas":
+		olivas.panel.input(e)
 		get_viewport().set_input_as_handled()
 		return
 	if phase=="archivo":
@@ -9657,6 +9840,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if phase=="sobremesa":
 		sobremesa.input(e)
+		get_viewport().set_input_as_handled()
+		return
+	if phase=="taller":
+		taller_panel.input(e)
+		get_viewport().set_input_as_handled()
+		return
+	if phase=="garaje_casa":
+		garaje_casa.panel.input(e)
 		get_viewport().set_input_as_handled()
 		return
 	if phase=="muebles":
@@ -9860,6 +10051,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				archivo.post.deliver(true)
 			else:
 				recadera.ring()
+				var bay = _bike_bay()
+				if bay!=null:
+					_service_horn(recadera.riding,bay)
 		elif e.is_action_pressed("interact"):
 			recadera.interact()
 		elif e.is_action_pressed("cam_mode"):
@@ -9981,8 +10175,16 @@ func in_cutscene() -> bool:
 
 ## One hit test for the prompt and the action. Repairs still use the horn in the garage.
 func _activity_here():
-	if in_car != null or indoors or phone_call != null or dlg != null or _ask != null or not sitting.is_empty() or phase not in ["play","free"]:
+	if in_car != null or phone_call != null or dlg != null or _ask != null or not sitting.is_empty() or phase not in ["play","free"]:
 		return null
+	if indoors:
+		return apuestas if apuestas != null and apuestas.zone.contains(player.p) and apuestas.available() else null
+	if petanca!=null and petanca.zone.contains(player.p) and petanca.can_call():
+		return petanca
+	if vecinos_patos!=null and vecinos_patos.zone.contains(player.p) and vecinos_patos.post_open():
+		return vecinos_patos
+	if olivas!=null and olivas.zone!=null and olivas.zone.contains(player.p) and olivas.ready():
+		return olivas
 	if koke != null and koke.zone.contains(player.p) and koke.available() and koke.stop_open():
 		return koke
 	if xandro != null and xandro.zone.contains(player.p) and xandro.available():
@@ -9996,6 +10198,39 @@ func interact() -> void:
 		return                                   # (a match being filmed: straight to the result)
 	if in_cutscene():                            # (the user, 30 Nov 2026: "hay que bloquear el botón de acción durante las
 		return                                   #  cinemáticas, puedo hablar con personajes que tengo cerca mientras duran")
+	if world.avenida_terradas!=null and world.avenida_terradas.booth.near(self):
+		world.avenida_terradas.booth.use(self)
+		return
+	if recuerdos!=null and recuerdos.breakfast.near():
+		recuerdos.breakfast.open()
+		return
+	if recuerdos!=null and recuerdos.street!=null and recuerdos.street.watching:
+		recuerdos.street.toggle()
+		return
+	if recuerdos!=null and recuerdos.concert.at_door():
+		recuerdos.concert.enter()
+		return
+	if recuerdos!=null and recuerdos.round_kids!=null and recuerdos.round_kids.near():
+		recuerdos.round_kids.ask()
+		return
+	if recuerdos!=null and recuerdos.market!=null and recuerdos.market.near_index()>=0:
+		recuerdos.market.talk()
+		return
+	if recuerdos!=null and recuerdos.balcony!=null and recuerdos.balcony.can_watch():
+		recuerdos.balcony.toggle()
+		return
+	if recuerdos!=null and recuerdos.parade!=null and not recuerdos.parade.sweet().is_empty():
+		recuerdos.parade.pick()
+		return
+	if recuerdos!=null and recuerdos.street!=null and recuerdos.street.can_watch():
+		recuerdos.street.toggle()
+		return
+	if recuerdos!=null and recuerdos.at_post():
+		recuerdos.letter()
+		return
+	if olivas!=null and olivas.at_shop():
+		olivas.shop()
+		return
 	if archivo!=null and archivo.here()!="":
 		archivo.interact()
 		return
@@ -10017,6 +10252,8 @@ func interact() -> void:
 		stand_up()
 	elif phone_call != null and not phone_call["on"]:
 		_answer_call()
+	elif garaje_casa.here():
+		garaje_casa.panel.open()
 	elif recadera.interact():
 		return
 	elif inside_of!=null and world.juventud!=null and inside_of==world.juventud.dentro and inside_of.interact():
@@ -10071,6 +10308,8 @@ func interact() -> void:
 		entradas.leave()
 	elif entradas.enter_here() != null:          # on the green arrow by a set's door, outside: in (entradas.gd)
 		entradas.enter()
+	elif garaje_casa.buying()!="":
+		garaje_casa.panel.open(inside_of)
 	elif _can_dress():                           # at home, in front of the wardrobe
 		_open_armario()
 	elif mazo!=null and mazo.near():
@@ -10097,7 +10336,9 @@ func interact() -> void:
 	elif vecinos_patos!=null and vecinos_patos.can_feed():
 		vecinos_patos.feed()
 	elif near_dog != null and perros != null:
-		if perros.can_feed(near_dog):
+		if gachitas!=null and near_dog.root==gachitas.dog:
+			gachitas.pet()
+		elif perros.can_feed(near_dog):
 			perros.feed(near_dog)
 		else:
 			perros.pet(near_dog)
@@ -10390,7 +10631,7 @@ func _find_interaction() -> void:
 		near_dog = perros.near(player.p)
 	var bd := 3.2 * 3.2
 	for n in npcs:
-		if n.away or n.state == "fly" or n.state == "down" or n.has_meta("deluxe_diner"):
+		if n.away or n.state == "fly" or n.state == "down" or n.has_meta("deluxe_diner") or n.has_meta("gc_guest"):
 			continue
 		var d: float = n.p.distance_squared_to(player.p)
 		if d < bd:
@@ -10406,6 +10647,14 @@ func _find_interaction() -> void:
 			if c.p.distance_squared_to(player.p) < CAR_FIRST * CAR_FIRST:
 				near_npc = null
 				break
+	if gachitas!=null and gachitas.dog_near(player.p) and (near_npc==null or (near_npc!=target_npc and player.p.distance_squared_to(gachitas.dog.p)<bd)):
+		near_npc = null
+		near_dog = gachitas.dog.d
+	if near_npc==null and not indoors and sitting.is_empty():
+		if traffic.brofost.can_chat(player.p):
+			near_npc = traffic.brofost.driver
+		elif traffic.primo.can_chat(player.p):
+			near_npc = traffic.primo.driver
 	if near_npc == null:
 		bd = 16.0
 		for c in cars:
@@ -10591,7 +10840,7 @@ func _process(_delta: float) -> void:
 			" roots ", MapData._built_n, " scan_ms ", MapData.built_ms, " cells ", MapData._built.size())
 	if _booted:
 		# The pool and other open-air sets still see the sun after a door transition.
-		Chara.FigureLight.set_outside(sun.shadow_enabled and clock >= SUNRISE and clock < SUNSET
+		Chara.FigureLight.set_outside(phase != "concierto" and sun.shadow_enabled and clock >= SUNRISE and clock < SUNSET
 			and (not indoors or (inside_of != null and inside_of.get("al_aire") == true)))
 		_house_views()
 		if _event_models and _next_fan < vip_crowd.size() and phase in ["play", "free"] and player.p.distance_squared_to(vip.door_out) < 70.0 * 70.0:
@@ -10617,6 +10866,8 @@ func _physics_process(delta: float) -> void:
 func _tick_game(delta: float) -> void:
 	if not _booted:
 		return
+	if phase=="taller":
+		return
 	if recadera.riding and not recadera.available():
 		recadera.dismount(false)
 	if phase == "trailer":
@@ -10631,8 +10882,22 @@ func _tick_game(delta: float) -> void:
 	if phase=="paseitos":
 		maximiliano.panel.tick(dt)
 		return
+	if phase=="perdices":
+		vecinos_patos.hunt.tick(dt)
+		return
 	if phase=="petanca":
 		petanca.panel.tick(dt)
+		return
+	if phase=="concierto":
+		recuerdos.concert.tick(dt)
+		return
+	if phase=="roscon":
+		return
+	if phase=="recuerdos":
+		recuerdos.panel.tick(dt)
+		return
+	if phase=="olivas":
+		olivas.panel.tick(dt)
 		return
 	if phase=="archivo":
 		archivo.panel.tick(dt)
@@ -10646,7 +10911,7 @@ func _tick_game(delta: float) -> void:
 	if phase=="recreo":
 		inside_of.panel.tick(dt)
 		return
-	if phase=="muebles" or phase=="sobremesa":
+	if phase in ["muebles","sobremesa","garaje_casa"]:
 		return
 	apartes.tick(dt)                 # (every phase: a scene or a picture may put you or the camera in a set)
 	_prof_t = Time.get_ticks_usec()
@@ -10870,7 +11135,7 @@ func _tick_game(delta: float) -> void:
 	var ph := 0.0
 	_sub("input")
 	if recadera.riding:
-		if entreno_moto.countdown>0:
+		if entreno_moto.countdown>0 or mending!=null:
 			recadera.tick(dt,0.0,0.0,true)
 		else:
 			recadera.tick(dt, iy, -ix, frozen or Input.is_action_pressed("handbrake"))
@@ -11150,6 +11415,12 @@ func _tick_game(delta: float) -> void:
 		sintrom.tick(dt)
 	if archivo!=null:
 		archivo.tick(dt)
+	if vecinos_patos!=null:
+		vecinos_patos.update_post()
+	if olivas!=null:
+		olivas.tick()
+	if recuerdos!=null:
+		recuerdos.tick(dt)
 	if camara != null:
 		camara.tick(dt)
 		_sub("camara")
@@ -11334,7 +11605,12 @@ func _tick_game(delta: float) -> void:
 				pr = gasolina.prompt(in_car)
 			elif at_garage:
 				var sp := _service_price(in_car)
-				pr = Loc.t("p_repair") % sp if money >= sp else Loc.t("p_repair_tab") % [sp, money]
+				if police.chasing:
+					pr = Loc.t("paint_escape")
+				elif at_shop.has("garage"):
+					pr = Loc.t("paint_here")%sp if in_car.hp<in_car.spec.hp else Loc.t("paint_bike")
+				else:
+					pr = Loc.t("p_repair") % sp if money >= sp else Loc.t("p_repair_tab") % [sp, money]
 			elif in_car.hp < in_car.spec["hp"] or police.heat > 0.0 or police.chasing:
 				for gar in garages:              # at the door with a dented or wanted car: they do not work in the street
 					if pp.distance_to(gar.mouth) < 16.0 and not gar.holds(pp, 0.0):
@@ -11343,6 +11619,26 @@ func _tick_game(delta: float) -> void:
 			pr = Loc.t("coop_exit_car")
 		elif not sitting.is_empty():             # sat on a bench: up
 			pr = sobremesa.prompt() if sobremesa!=null and sobremesa.seated() else Loc.t("p_levantarse")
+		elif recuerdos!=null and recuerdos.breakfast.near():
+			pr = Loc.t("na_cake")[0]
+		elif recuerdos!=null and recuerdos.street!=null and recuerdos.street.watching:
+			pr = Loc.t("na_leave")
+		elif recuerdos!=null and recuerdos.concert.at_door():
+			pr = recuerdos.concert.prompt()
+		elif recuerdos!=null and recuerdos.round_kids!=null and recuerdos.round_kids.near():
+			pr = Loc.t("nc_kids")
+		elif recuerdos!=null and recuerdos.market!=null and recuerdos.market.near_index()>=0:
+			pr = recuerdos.market.prompt()
+		elif recuerdos!=null and recuerdos.balcony!=null and recuerdos.balcony.can_watch():
+			pr = Loc.t("na_leave" if recuerdos.balcony.watching else "na_watch")
+		elif recuerdos!=null and recuerdos.parade!=null and not recuerdos.parade.sweet().is_empty():
+			pr = Loc.t("na_sweet")
+		elif recuerdos!=null and recuerdos.street!=null and recuerdos.street.can_watch():
+			pr = Loc.t("na_watch_street")
+		elif recuerdos!=null and recuerdos.at_post():
+			pr = Loc.t("na_post")
+		elif olivas!=null and olivas.at_shop():
+			pr = Loc.t("ol_shop")
 		elif archivo!=null and archivo.here()!="":
 			pr = archivo.prompt()
 		elif sintrom!=null and sintrom.here()!="":
@@ -11377,6 +11673,8 @@ func _tick_game(delta: float) -> void:
 			pr = entradas.enter_text()           # ("Entrar", or the place's own word: «Entrar a misa»; Pretil, entradas.gd)
 		elif entradas.shut_here() != null:     # (entradas) at the door of a shut shop: "Cerrao. Vuelve más tarde"
 			pr = entradas.shut_text()
+		elif garaje_casa.buying()!="":
+			pr = Loc.t("gar_view")%garaje_casa.title(garaje_casa.buying())
 		elif _can_dress():
 			pr = Loc.t("p_armario")
 		elif mazo!=null and mazo.near():
@@ -11389,18 +11687,30 @@ func _tick_game(delta: float) -> void:
 			pr = Loc.t("p_aj_play")
 		elif activity != null:
 			activity_prompt = true
-			pr = Loc.t("rank_start" if activity == koke else ("race_join" if xandro.at_garage() else "race_phone"))
+			if activity==vecinos_patos:
+				pr = Loc.t("caza_puesto")
+			elif activity==petanca:
+				pr = Loc.t("arturito_llamar")
+			elif activity==apuestas:
+				pr = Loc.t("cuartos_join" if apuestas.at_ground() else "cuartos_phone")
+			elif activity==xandro:
+				pr = Loc.t("race_join" if xandro.at_garage() else "race_phone")
+			else:
+				pr = Loc.t("ol_game" if activity==olivas else "rank_start")
 		elif near_npc != null:
 			pr = Loc.t("p_talk")                 # (who it is you can see: the tag hangs over their head)
 		elif vecinos_patos!=null and vecinos_patos.can_feed():
 			pr = Loc.t("p_patos")
 		elif near_dog != null:
-			pr = Loc.t("p_feed") if (perros != null and perros.can_feed(near_dog)) else Loc.t("p_pet")
+			if gachitas!=null and near_dog.root==gachitas.dog:
+				pr = Loc.t("gc_pat")
+			else:
+				pr = Loc.t("p_feed") if (perros != null and perros.can_feed(near_dog)) else Loc.t("p_pet")
 		elif near_car != null:
 			if coop and coop_mgr != null and coop_mgr.car_has_remote_driver(near_car):
 				pr = Loc.t("coop_ride_along")
 			elif near_steal != null or (cuartel_coche != null and near_car == cuartel_coche.car) \
-					or (near_car == toti_movil and not toti_movil.taken and not near_car.flipped()):
+					or ((traffic.brofost.parked(near_car) or traffic.primo.parked(near_car) or (near_car == toti_movil and not toti_movil.taken)) and not near_car.flipped()):
 				pr = Loc.t("p_steal")
 			else:
 				pr = Loc.t("p_push") % (near_car.pushes + 1) if near_car.flipped() else Loc.t("p_drive")
@@ -11459,6 +11769,9 @@ func _tick_game(delta: float) -> void:
 	if not frozen and near_npc == null and arreglos != null and arreglos.can_fix():
 		pr = arreglos.prompt()
 		about = null
+	if not frozen and world.avenida_terradas!=null and world.avenida_terradas.booth.near(self):
+		pr = Loc.t("cab_use")
+		about = null
 	var restaurant = _dining_here() if not frozen else null
 	if restaurant!=null:
 		var dining: String = restaurant.prompt()
@@ -11487,9 +11800,17 @@ func _tick_game(delta: float) -> void:
 	if police.bust_t > 0.4:
 		pr = Loc.t("t_bust_count") % int(ceil(police.BUST_SECONDS - police.bust_t))
 		about = null
-	var bike = recadera.nearby() if not frozen else null
+	var by_gate := not frozen and garaje_casa.here()
+	var bike = recadera.nearby() if not frozen and not by_gate else null
+	if by_gate:
+		pr = Loc.t("gar_here")
+		about = null
 	if recadera.riding:
 		pr = Loc.t("moto_stop" if entreno_moto.active else "p_out") if recadera.speed < 0.4 else ""
+		if mending!=null:
+			pr = Loc.t("p_mending")
+		elif not frozen and _bike_bay()!=null:
+			pr = Loc.t("paint_escape" if police.chasing else "paint_bike")
 		about = null
 	elif bike != null:
 		pr = recadera.prompt(bike)
@@ -11500,6 +11821,9 @@ func _tick_game(delta: float) -> void:
 		var spot: Vector3
 		if recadera.riding:
 			spot = player.global_position
+		elif by_gate:
+			spot = MapData.at(garaje_casa.gate,2.4)
+			under = false
 		elif bike != null:
 			spot = bike.global_position + Vector3.UP * 1.32
 		elif buy_tab:
@@ -11581,7 +11905,7 @@ func _tick_game(delta: float) -> void:
 		mm.ramps = props.ramps.map(func(e): return e["p"])
 		mm.spray = pintadas.hinted() if pintadas != null else []
 		mm.saffron_shops = azafran.marks() if azafran != null else []
-		mm.clothes_shops = (tiendas_ropa.marks() if tiendas_ropa != null else []) + (eventos.marks() if eventos != null else [])      # (and an event that is on: eventos.gd)
+		mm.clothes_shops = (tiendas_ropa.marks() if tiendas_ropa != null else []) + (eventos.marks() if eventos != null else []) + ([] if coop else garaje_casa.marks)      # (and an event that is on: eventos.gd)
 		mm.coop_players = coop_mgr.map_marks() if (coop and coop_mgr != null) else []
 		mm.blink = int(time * 5.0) % 2 == 0
 		if map_open and map_view > 0:            # (their faces: the photos come a few at a time)
@@ -11726,6 +12050,10 @@ func sees(p: Vector2, reach := 240.0) -> bool:
 func trust_changed(id: String, by: int, now: int, gold: bool) -> void:
 	var who: String = folk_name(id)
 	if gold:
+		if id=="gachitas" and gachitas!=null:
+			gachitas.award()
+			Sfx.jingle([784,988,1175,1568],0.1)
+			return
 		hud.toast(Loc.t("t_trust_gold") % who, 6.0)
 		Sfx.jingle([784, 988, 1175, 1568, 1976], 0.1)
 		return
@@ -11748,6 +12076,8 @@ func folk_name(id: String) -> String:
 		return named[id].shown_name()
 	if id == PerrosS.RODOLFO:
 		return Loc.t("rodolfo_name")
+	if comunidad!=null and comunidad.in_guide(id):
+		return comunidad.name_of(id)
 	return id
 
 func float_number(n, by: int) -> void:
@@ -11809,6 +12139,8 @@ func _story_visit() -> Array:
 		return juani.visit()
 	if careta != null and careta.unlocked() and not careta.done():      # (Maruja at her place in the square, once Eusebio has rung)
 		return careta.visit()
+	if olivas!=null and olivas.available():
+		return olivas.visit()
 	if archivo!=null and archivo.available():
 		return archivo.visit()
 	if sintrom!=null and sintrom.available():
@@ -12038,6 +12370,7 @@ func _side_over(won: bool) -> void:
 			in_car.set_speed(in_car.vel * 0.2)
 		money += MENU_PAY                        # (twenty euros for a ham delivered)
 		_refresh_counts()
+		chismes.mission_over("jamon")
 		diario.publish("jamon")
 		Sfx.jingle([523, 659, 784, 1047], 0.12)
 		folk.add(who, 10)
@@ -12220,15 +12553,17 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		_cat_to("whisper")
 	# now and then somebody you have just walked past mutters about you
 	_whisper_t -= dt
+	if folk.amistad.passing(dt,pp):
+		_whisper_t = maxf(_whisper_t,4.0)
 	if _whisper_t <= 0.0 and in_car == null and dlg == null:
 		_whisper_t = 1.0
 		var facing := Vector2(sin(player.h), cos(player.h))
 		for n in npcs:
 			if n.has_meta("natacion"):
 				continue # No street gossip in the middle of a length.
-			if eco != null and n == eco.n and (eco.occupied() or paseos.corrillo_with(n)):
+			if (n.state == "busy" and paseos.corrillo_with(n)) or (eco != null and n == eco.n and eco.occupied()):
 				continue
-			if n.has_meta("park_guest") or n.id in ["saturnino","maximiliano"]:
+			if n.has_meta("park_guest") or n.has_meta("gc_guest") or n.id in ["saturnino","maximiliano","gachitas"]:
 				continue
 			if n.has_meta("trasgo_guest"):
 				continue # Diners have their own table talk.
@@ -12359,6 +12694,7 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		var limbs: bool = shown and (not mid or (i + _npc_tick) % 3 == 0)
 		var adt: float = ndt * (3.0 if mid else 1.0)
 		var bob: bool = d2 < 15.0 * 15.0 or cine_lock      # (in a scene the camera may be anywhere: everyone breathes)
+		var focused: bool = n.id == "cuartos" and apuestas.focused()
 		if n.state == "fly":                     # (turning about the waist, and a bounce or two: npc.gd, the user, 30 Nov 2026)
 			n.vy -= 22.0 * ndt
 			n.y += n.vy * ndt
@@ -12410,7 +12746,9 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 				if limbs:
 					n.anim(true, adt, 0.0, bob)
 			elif n.still or (dlg != null and dlg.get("from") == n):      # those with a place to keep, and whoever you are talking to, stand
-				if d_p < 9.0:
+				if focused:
+					n.h = lerp_angle(n.h, apuestas.idle_heading, 1.0 - exp(-6.0 * ndt))
+				elif d_p < 9.0:
 					n.h = lerp_angle(n.h, atan2(pp.x - n.p.x, pp.y - n.p.y), 1.0 - exp(-6.0 * ndt))
 				if limbs:
 					n.anim(false, adt, 0.0, bob)
@@ -12456,7 +12794,7 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 								n.wa = -1
 								n.wb = -1
 					if limbs:
-						n.anim(true, adt, 0.0, bob)
+						n.anim(true, adt, n.wspeed if n.id == "juani" else 0.0, bob)
 			elif n.state == "walk":
 				var dv: Vector2 = n.tgt - n.p
 				n.t -= ndt
@@ -12487,8 +12825,10 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 					n.tgt = _potter_goal(n)
 		# Whoever you go by turns their head to look at you, and goes on with what they were doing: nobody stops in the
 		# street (or in the middle of the road) to stare. The head turns as far as a neck does; the body is its own affair.
+		if n.wave_left>0 and limbs:
+			n.wave_pose()
 		if shown and not mid and n.voice != "goat":
-			n.look_at_spot(pp if d2 < 81.0 and (n.state == "idle" or n.state == "walk") else null, ndt)
+			n.look_at_spot(pp if not focused and d2 < 81.0 and (n.state == "idle" or n.state == "walk") else null, ndt)
 		n.sync()
 
 ## Where a neighbour pottering about one spot goes next: a few steps from it, with nothing in the way there and for a
@@ -12607,7 +12947,7 @@ func _ghost(n, on: bool) -> void:
 		if is_instance_valid(m):
 			(m as GeometryInstance3D).transparency = GHOST if on else 0.0
 
-func _clear_lens(on: bool, hide_player := true) -> void:
+func _clear_lens(on: bool, hide_player := true, reverse_shot := false) -> void:
 	if not hide_player or not on:                # (the riot's see-through ones: cleared whenever the riot's camera is not on)
 		_ghost_lens(on and not hide_player)
 	if not hide_player:
@@ -12625,7 +12965,7 @@ func _clear_lens(on: bool, hide_player := true) -> void:
 		var to_player: Vector2 = player.p - eye
 		var direction := to_player.normalized()
 		var distance := to_player.length()
-		var scan := 2.0 if hide_player else 5.0
+		var scan := 2.0 if hide_player and not reverse_shot else 5.0
 		for n in (npcs + [player] if hide_player else npcs):
 			if not is_instance_valid(n) or not n.visible:
 				continue
@@ -12634,6 +12974,12 @@ func _clear_lens(on: bool, hide_player := true) -> void:
 			var at: Vector3 = n.global_position
 			if absf(c.x - at.x) > scan or absf(c.z - at.z) > scan:
 				continue
+			if reverse_shot:
+				# Dejar libre la vista del chiquillo aunque alguien cruce el pasillo.
+				var point := cam.to_local(at+Vector3.UP)
+				if point.z<0 and point.z>-3.3 and absf(point.x)<1.17:
+					close.append(n)
+					continue
 			if not hide_player:
 				# Big hats can cover the whole avatar even when the lens is outside the head.
 				var offset := Vector2(at.x, at.z) - eye
@@ -12965,6 +13311,16 @@ func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
 	if dron != null and dron.on:                 # the drone up: the camera where you fly it (dron.gd)
 		view_fixed = false
 		dron.camera(dt)
+		return
+	if recuerdos!=null and recuerdos.street!=null and recuerdos.street.watching:
+		view_fixed = true
+		recuerdos.street.camera()
+		_clear_lens(true,true,true)
+		return
+	if recuerdos!=null and recuerdos.balcony!=null and recuerdos.balcony.watching:
+		view_fixed = true
+		recuerdos.balcony.camera()
+		_clear_lens(true,true,recuerdos.balcony.reverse_shot())
 		return
 	view_fixed = cam_fixed != null
 	if cam_fixed != null:                        # standing outside, watching the shutter

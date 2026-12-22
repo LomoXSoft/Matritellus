@@ -3,6 +3,12 @@ extends Node
 ## small reusable cast per visit. Saturnino is always the same named NPC.
 const Parts = preload("res://scripts/parts.gd")
 const HIDE := Vector2(-181.62,-1489.31)
+# The circle meets the path in front of the shrubs, clear of the bench.
+const POST := HIDE + Vector2(1.46,0.48)
+const PARTRIDGE := '<path d="M37 145L14 109L72 120Q105 98 144 100L150 72C146 17 232 19 228 74L248 88L218 97Q208 199 123 200Q66 200 37 145Z" fill="#c38657" stroke="#fff9df" stroke-width="21" stroke-linejoin="round"/>' + \
+	'<path d="M37 145L14 109L72 120Q105 98 144 100L150 72C146 17 232 19 228 74L248 88L218 97Q208 199 123 200Q66 200 37 145Z" fill="#daaa79" stroke="#192d4a" stroke-width="8" stroke-linejoin="round"/>' + \
+	'<path d="M149 72Q190 46 224 66L216 96Q183 159 149 72Z" fill="#fff9df" stroke="#192d4a" stroke-width="9"/><path d="M223 72L243 87L216 93Z" fill="#e24f2e"/><circle cx="200" cy="72" r="13" fill="#db4728"/><circle cx="200" cy="72" r="7" fill="#192d4a"/>' + \
+	'<path d="M49 138Q114 84 150 133Q111 177 49 138Z" fill="#86503b" stroke="#192d4a" stroke-width="7"/><path d="M111 160l9 23m12-28 11 25m9-35 12 23" stroke="#192d4a" stroke-width="9" stroke-linecap="round"/>'
 const LOOK := {"hat":"cap","hat_color":0x53612c,"shirt":0xc37232,"top":3,"hair":0x89847a,
 	"hair_style":10,"brows":1,"face":4,"skin":0xe4aa74,"build":1.19,"eyes":2,
 	"eye_color":0x5c4823,"shoe_type":1,"shoes":0x453526}
@@ -26,6 +32,7 @@ const PLAY_PARENT := Vector2(-117.65,-1542.9)
 var G
 var lake
 var hunter
+var zone := preload("res://scripts/zona_actividad.gd").new()
 var guests := {}
 var _call: Node3D
 var _sound: AudioStreamWAV
@@ -47,6 +54,7 @@ func setup(game) -> void:
 	hunter.still = true
 	hunter.h = PI*0.5
 	hunter.sync()
+	zone.setup(G,POST,false,PARTRIDGE)
 	_call = dress(hunter)
 	_hold(0)
 
@@ -106,15 +114,205 @@ func _quack() -> void:
 		_sound.data = bytes
 	Sfx._play(_sound,-11.0-minf(16.0,hunter.p.distance_to(G.player.p)),1.0 if _cycle<1.6 else 0.86)
 
-func _watch(dt: float) -> void:
+# A first meeting belongs at the pond even when the save starts at night.
+# Once introduced, use the same neighbourhood walks as the other locals.
+var venue := "pond"
+var at_pond: bool:
+	get: return venue=="pond"
+var hunt
+var _coffee: Node3D
+var _call_index := {}
+
+func _plan() -> String:
+	var hour: float = G.clock
+	if not G.comunidad.met(hunter.id) or (hour>=15 and hour<21):
+		return "pond"
+	if hour>=9 and hour<10.5 and G.world.rize!=null and G.world.rize.open_at(G.weekday,hour):
+		return "coffee"
+	# Santa Ana is up the A-4, beyond the playable area.
+	if hour>=10.5 and hour<11.5 and G.weekday in [1,5]:
+		return "shop"
+	if hour>=11.5 and hour<13 and G.world.centro_dia!=null and G.world.centro_dia.open_at(G.weekday,hour):
+		return "centre"
+	return "town"
+
+func _spot(place: String) -> Vector2:
+	match place:
+		"pond": return HIDE
+		"coffee":
+			var cafe = G.world.rize
+			var d: Vector2 = (cafe.CS-cafe.CN).normalized()
+			return cafe.CN+d*6.7+Vector2(-d.y,d.x)*2.29
+		"centre": return G.world.centro_dia.WALK[-2]
+		_: return G.world.plaza.spot(-8,12)
+
+func _free_hunter() -> bool:
 	var n = hunter
-	if n.away or n.state in ["fly","down"] or n.p.distance_squared_to(G.player.p)>38*38:
+	return (not n.away or venue=="shop") and n.state not in ["down","fly"] and G.target_npc!=n \
+		and not G.paseos.corrillo_with(n) and not G.paseos.out(n) and (G.motin==null or not G.motin.has(n)) \
+		and not (G.side!=null and G.side.get("who","")==n.id)
+
+func sync_hunter() -> void:
+	var n = hunter
+	if G.dlg!=null or G._ask!=null or G.phone_call!=null or not _free_hunter():
 		return
-	if n.state=="idle" and n.p.distance_to(HIDE)<0.65:
+	var place := _plan()
+	if place==venue:
+		if venue=="centre":
+			G.rondas._centre_walk(n)
+		return
+	if not G.indoors:
+		if not n.away and (G.watching_spawn(n.p) or (not G.dev_blind and n.p.distance_squared_to(G.player.p)<16.0)):
+			return
+		if place!="shop" and G.watching_spawn(_spot(place)):
+			return
+	_place_hunter(place)
+
+func _place_hunter(place: String) -> void:
+	var n = hunter
+	if G.near_npc==n:
+		G.near_npc = null
+	if venue=="centre":
+		G.rondas.leave_centre(n)
+	G.paseos.untether(n)
+	G.paseos.settle(n)
+	venue = place
+	_call.visible = at_pond
+	if place=="coffee" and _coffee==null:
+		_coffee = G.pickups._build_mesh("cafe")
+		_coffee.rotation.z = 0
+		_coffee.scale = Vector3.ONE*0.83
+		n.inner.add_child(_coffee)
+		n.FigureLight.dress(_coffee)
+	if _coffee!=null:
+		_coffee.visible = place=="coffee"
+	n.still = place in ["pond","coffee","shop"]
+	n.state = "busy" if n.still else "idle"
+	if place=="shop":
+		_hide(n)
+		return
+	n.away = false
+	n.home = _spot(place)
+	if at_pond and G.player.p.distance_to(HIDE)<1.1:
+		n.home = HIDE+Vector2(-1.15,0) if G.player.p.x>=HIDE.x else HIDE+Vector2(1.15,0)
+	n.h = 0.38 if place=="coffee" else PI*0.5
+	n.neck.rotation.y = 0
+	_reply = 0
+	_cycle = 0
+	n.tick_bark(30)
+	G.paseos._put(n,n.home)
+	n.anim(false,0.0,0)
+	if at_pond:
+		_hold(0)
+	elif place=="coffee":
+		_breakfast(0)
+	elif place=="centre":
+		G.rondas._centre_walk(n)
+	else:
+		G.paseos.stroll(n,n.home,185.0)
+	n.sync()
+	n.reset_physics_interpolation()
+
+func _breakfast(dt: float) -> void:
+	var n = hunter
+	if n.away or n.state in ["fly","down"]:
+		_coffee.hide()
+		return
+	if n.state=="idle" and n.p.distance_to(n.home)<0.65:
 		n.state = "busy"
 	if n.state!="busy":
 		return
-	var talking: bool = G.dlg!=null and G.dlg.get("from")==n
+	_coffee.show()
+	_cycle = fmod(_cycle+dt,9.0)
+	var sip := smoothstep(2.0,2.7,_cycle)*(1-smoothstep(3.2,3.8,_cycle))
+	if G.rondas._talking(n):
+		sip = 0
+		var to: Vector2 = G.player.p-n.p
+		n.h = lerp_angle(n.h,atan2(to.x,to.y),minf(1,dt*6))
+	else:
+		n.h = lerp_angle(n.h,0.38,minf(1,dt*3))
+	n.anim(false,dt,0)
+	var hand := Vector3(-0.52,0.71,0.46).lerp(Vector3(-0.24,1.11,0.76),sip)
+	n.box_hands(hand,Vector3(0.54,0.55,0.18))
+	_coffee.position = hand+Vector3(0.17,0.05,0.04)
+	_coffee.rotation.x = -0.5*sip
+	n.sync()
+
+func hunt_unlocked() -> bool:
+	return not G.coop and G.comunidad.met(hunter.id)
+
+func post_open() -> bool:
+	return (not at_pond or hunter.away) and hunt_unlocked()
+
+func update_post() -> void:
+	var open := post_open()
+	zone.update_marker(G,open,open and not G.police.chasing and not G.recadera.riding and _free_hunter())
+
+func use_stop() -> void:
+	if G.phone_call!=null or G.dlg!=null or G._ask!=null or not post_open() or not _free_hunter():
+		return
+	if not G.trabajos._free() or G.police.chasing or G.recadera.riding:
+		return
+	var lines: Array = Loc.t("caza_llama_"+venue)
+	var index: int = _call_index.get(venue,0)
+	var answer: String = lines[index]
+	_call_index[venue] = (index+1)%lines.size()
+	G.phone_call = {"npc":hunter.id,"say":[answer],"plain":true,"after":_called_hunt}
+	G._answer_call()
+
+func _called_hunt() -> void:
+	_start_hunt()
+	# The full-screen hunt covers his return. His normal schedule resumes
+	# as soon as the player is away and the move is out of sight.
+	if _free_hunter():
+		_place_hunter("pond")
+
+func talk() -> void:
+	var n = hunter
+	if not G.comunidad.met(n.id):
+		var intro: Array = Loc.t("saturnino")[0].duplicate()
+		intro.append(Loc.t("caza_presenta"))
+		n.line_i = 1
+		G.say(n.shown_name(),intro,n.voice,_offer,n)
+		return
+	_offer()
+
+func _offer() -> void:
+	var n = hunter
+	var prior: String = G.phase
+	var invitation: String = {"pond":"caza_invita","coffee":"caza_cafe","centre":"caza_centro"}.get(venue,"caza_pueblo")
+	var line: String = Loc.t(invitation)
+	var opts := [[Loc.t("caza_ir"),_choose.bind(prior,"hunt")],[Loc.t("maxi_hablar"),_choose.bind(prior,"chat")],[Loc.t("moto_later"),_choose.bind(prior,"leave")]]
+	G.ask(n,n.shown_name(),line,opts)
+
+func _choose(prior: String,what: String) -> void:
+	G.phase = prior
+	G.talk_npc = null
+	if what=="chat":
+		G.talk_npc = hunter
+		G._chat(hunter,{})
+	elif what=="hunt":
+		_start_hunt()
+
+func _start_hunt() -> void:
+	if hunt==null:
+		hunt = preload("res://scripts/caza_perdiz.gd").new()
+		G.hud.root.add_child(hunt)
+		hunt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hunt.open(G)
+	update_post()
+
+func _watch(dt: float) -> void:
+	if not at_pond:
+		return
+	var n = hunter
+	if n.away or n.state in ["fly","down"] or n.p.distance_squared_to(G.player.p)>38*38:
+		return
+	if n.state=="idle" and n.p.distance_to(n.home)<0.65:
+		n.state = "busy"
+	if n.state!="busy":
+		return
+	var talking: bool = (G.dlg!=null and G.dlg.get("from")==n) or (G._ask!=null and G._ask.get("from")==n)
 	n.anim(false,dt,0)
 	if talking:
 		_hold(0)
@@ -245,6 +443,7 @@ func _hide(n) -> void:
 	n.tick_bark(30)
 
 func sync_visit(immediate := false) -> void:
+	sync_hunter()
 	var total := count_wanted()
 	_near = not G.indoors and Rect2(-271,-1640,329,264).has_point(G.player.p)
 	if not _near:
@@ -340,6 +539,8 @@ func _process(dt: float) -> void:
 	_wait -= dt
 	if _wait<=0 and G.dlg==null and G._ask==null:
 		sync_visit()
+	if venue=="coffee" and not G.indoors and not G.map_open and hunter.p.distance_squared_to(G.player.p)<38*38:
+		_breakfast(dt)
 	if not _near:
 		return
 	if G.indoors or G.map_open or (G.inventario!=null and G.inventario.open):

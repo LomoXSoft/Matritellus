@@ -128,8 +128,12 @@ class Tables(unittest.TestCase):
             payload[code]=b'GDSC'+name.encode()
             payload[code[:-1]+'.remap']=f'[remap]\n\npath="res://{code}"\n'.encode()
         for key in ('envio/ground.cache','envio/suelo.cache','envio/matojos.cache','data/map.json',
-                    'data/camunas/map.json','project.binary'):
+                    'data/camunas/map.json','project.binary','data/aceras_enlaces.json','data/medianeras.json',
+                    'scripts/luces_real.gdshader'):
             payload[key]=b'data'
+        for key,prefix in self.rc.new_assets():
+            payload[key+'.import']=b'import'
+            payload[prefix+'fixture']=b'payload'
         for name in self.rc.SCRIPTS:
             payload[f'scripts/{name}.gdc']=b'GDSC'
         for name in self.rc.IMAGES:
@@ -181,6 +185,15 @@ class Tables(unittest.TestCase):
                       +string('fp')+struct.pack('<II',27,0))
             payload = bytes.fromhex('28b52ffd') + b'fixture'
             (folder/(name+'.cache')).write_bytes(struct.pack('<I',len(header))+header+struct.pack('<I',len(payload))+payload)
+
+    def test_release_content(self):
+        _, payload = self.build()
+        music = next(k for k in payload if k.startswith('.godot/imported/desfile_reyes.ogg-'))
+        for key in ('scripts/luces_real.gdshader', 'data/medianeras.json', music, 'assets/diario/olivas.png.import'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'missing'):
+                self.check({k:v for k,v in payload.items() if k != key})
+        with self.assertRaisesRegex(ValueError, 'test data'):
+            self.check(payload | {'scripts/prueba_navidad.gdc': b'GDSC'})
 
     def test_house_seed(self):
         (self.src.parent/'project.godot').write_text('config/version="1.2.3"\n','utf8')
@@ -307,7 +320,7 @@ class Tables(unittest.TestCase):
         for directory in ('assets','data','.godot/imported'):
             (source/directory).mkdir(parents=True)
         for key in ('.godot/.gdignore','.godot/global_script_class_cache.cfg',
-                    '.godot/uid_cache.bin','data/map.json','data/aceras_suelos.json','project.godot'):
+                    '.godot/uid_cache.bin','data/map.json','data/aceras_suelos.json','data/medianeras.json','project.godot'):
             (source/key).write_bytes(b'fixture')
         (source/'export_presets.cfg').write_text((REPO/'godot/export_presets.cfg').read_text('utf8'),'utf8')
         for name in set(cache.PC_HOUSE_SCRIPTS) - set(t.TABLES):

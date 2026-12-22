@@ -416,6 +416,7 @@ func snapshot() -> void:
 	_save()
 
 func _gift() -> void:
+	G.chismes.mission_over("bego")
 	G.stats.sin_bego = 3
 	G.add_pc(2,true)
 	release()

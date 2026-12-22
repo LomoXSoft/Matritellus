@@ -709,7 +709,7 @@ func tick(dt: float, pp: Vector2) -> void:
 ## scene, the user, 30 Nov 2026: "La cinemática del repartidor del kebab hace desaparecer mi coche"), Tía Paca's, the
 ## Panda at the door
 func _keep(car) -> bool:
-	return car == G.in_car or car == _yours or car == G.paca_car or car == panda
+	return car == G.in_car or car == _yours or car == G.paca_car or car == panda or car == G.garaje_casa.live
 
 ## the lorry itself is not to be taken (the user, 30 Nov 2026: "Haría que no le puedas robar el coche")
 func is_lorry(car) -> bool:

@@ -29,6 +29,34 @@ static func _line(path: String,col := "fff0bc",w := 3) -> String:
 static func _picture(id: String) -> String:
 	var s := ""
 	match id:
+		"m_cebolla":
+			s = _p("M49 10 Q51 25 68 31 C103 49 81 86 50 86 C14 86 2 47 29 32 Q45 24 49 10","e09a51")
+			s += _line("M47 29 Q21 54 41 76 M55 34 Q72 57 57 78","ffdda2",5)
+			s += _line("M47 85 L41 91 M51 85 V93 M55 85 L61 91","663c26")
+		"m_ajo":
+			s = _p("M49 39 L39 11 L50 7 L58 42","e6d994")
+			for i in [0,4,1,3,2]:
+				s += _o(22+i*14,57,15,19+7*(2-abs(i-2)),"fff4db" if i%2==0 else "e5cbdd")
+			s += _line("M49 45 Q42 60 49 72","d9b9be")
+		"m_patata":
+			for pos in [[34,40],[66,51],[36,68]]:
+				var x: int = pos[0]
+				var y: int = pos[1]
+				s += _o(x,y,25,18,"d7a456")+_o(x+9,y-3,1,1,"7d5329")+_o(x-7,y+6,1,1,"865e2b")
+				s += _line("M%d %d l8 -3"%[x-15,y-6])
+		"m_calabacin":
+			s = _p("M73 23 L82 8 L92 17 L81 31 C60 91 19 103 10 76 C3 48 53 59 73 23","427b38")
+			s += _line("M23 70 Q54 64 72 35","b3d56d",5)+_line("M69 23 L81 32","facf58",5)
+		"m_huevos":
+			s = _p("M7 48 L19 18 H83 L93 48 L80 80 H19 Z","89b9b8")
+			for j in 2:
+				for i in 3:
+					s += _o(25+i*25,34+j*21,12,17,"f4c18b" if (i+j)%2==0 else "fff4d8")
+			s += _p("M8 57 L27 66 L50 59 L73 66 L92 57 L84 83 H16 Z","6bacac")
+		"m_almortas":
+			s = _p("M24 10 H77 L73 25 L82 82 L74 90 H19 L24 25 Z","efd39a")
+			s += _line("M26 21 H74 M24 81 H77","ac4436",6)+_o(50,52,21,21,"fffae5")
+			s += _p("M35 57 L47 40 L54 46 L61 41 L66 57 Q52 70 35 57","cb9e52")
 		"m_geranio","m_albahaca","m_claveles":
 			var flowers := id != "m_albahaca"
 			for i in 3:

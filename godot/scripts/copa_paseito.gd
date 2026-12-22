@@ -382,7 +382,10 @@ func _finish(time: float,victory: bool) -> void:
 	if record:
 		G.stats[track.key] = ms
 	if won:
+		G.chismes.mission_over("paseito")
 		G.stats["maxi_wins"] = int(G.stats.get("maxi_wins",0))+1
+		if G.garaje_casa.maxi_won():
+			G.garaje_casa.prize("supersonico")
 	if won and not G.chavisca and not OS.get_cmdline_user_args().has("--selftest"):
 		G._save(G.save_si)
 

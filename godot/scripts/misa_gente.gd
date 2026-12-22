@@ -291,7 +291,7 @@ func _free(q: Vector2) -> bool:
 		var o = e["n"]
 		if is_instance_valid(o) and ((o.p as Vector2).distance_to(q) < SPOT_GAP or (e.get("spot", Vector2.INF) as Vector2).distance_to(q) < SPOT_GAP):
 			return false
-	for id in ATTEND + [PRIEST]:
+	for id in attendees() + [PRIEST]:
 		var n = G.named.get(id)
 		if n != null and is_instance_valid(n) and ((n.p as Vector2).distance_to(q) < SPOT_GAP or (n.home as Vector2).distance_to(q) < SPOT_GAP):
 			return false
@@ -331,6 +331,11 @@ func guest_spot(id: String):
 		return pitch()
 	return null
 
+func attendees() -> Array:
+	if G.juani != null and G.juani.free_time():
+		return ATTEND + ["juani"]
+	return ATTEND
+
 ## does the mass call this neighbour? Only those who go (and Don Anselmo after it, kept by the doorway)
 func calls(id: String) -> bool:
 	if not on or M.phase() == "":
@@ -339,7 +344,7 @@ func calls(id: String) -> bool:
 		return true
 	if id == PRIEST:
 		return _priest == "out" or (M.escena != null and M.escena.on and _priest == "inside")
-	if not (id in ATTEND):
+	if not (id in attendees()):
 		return false
 	if id == "josefa" and G.get("bragas") != null and G.bragas != null and G.bragas.keeps_home():
 		return false                                  # (she cannot leave the house: bragas.gd)
@@ -430,7 +435,7 @@ func hand_in() -> Array:
 	while gone_in.size() < size():
 		gone_in.append(_look())
 	var b: Array = M.bounds()
-	for id: String in ATTEND:
+	for id: String in attendees():
 		var n = G.named.get(id)
 		if n == null or not is_instance_valid(n) or (G.rondas != null and G.rondas.wanted(n)):
 			held.erase(id)
@@ -763,7 +768,7 @@ func _put(n, to: Vector2, h = null) -> void:
 # ---------------- those with a name ----------------
 func _named_sync(h: float, force: bool) -> void:
 	var b: Array = M.bounds()
-	for id: String in ATTEND:
+	for id: String in attendees():
 		var n = G.named.get(id)
 		if n == null or not is_instance_valid(n):
 			held.erase(id)
@@ -967,7 +972,7 @@ func _say(id: String, n, key: String) -> bool:
 func outside() -> int:
 	var b: Array = M.bounds()
 	var k: int = crowd.filter(func(e): return is_instance_valid(e["n"])).size()
-	for id in ATTEND + [PRIEST]:
+	for id in attendees() + [PRIEST]:
 		var n = G.named.get(id)
 		if n == null or not is_instance_valid(n):
 			continue

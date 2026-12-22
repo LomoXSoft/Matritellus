@@ -883,13 +883,26 @@ func _hall_dress(r: Node3D) -> void:
 			_bx(Transform3D(Basis(), at + Vector3(0.0, 0.015, 0.0)), Vector3(0.62, 0.02, 0.62), 0xa64dff, 1.6)
 	# a driving machine in the corner by the door, its red seat in front of it
 	var drv := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(-(W - 0.45), 0.0, 1.45))    # (it faces across the hall)
+	var seat := drv * Vector3(0.0, 0.42, 1.25)
+	rally_seat = INSIDE + Vector2(seat.x, seat.z)
+	driving_cabinet(r,drv)
+	var probe := ReflectionProbe.new()                                                 # (the floor shines with the neon)
+	probe.size = Vector3(W * 2.0, H, D)
+	probe.position = Vector3(0.0, H / 2.0, D / 2.0)
+	probe.box_projection = true
+	probe.interior = true
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR                                # (no daylight in here: a dim violet instead of the sky's)
+	probe.ambient_color = Color(0.1, 0.07, 0.16)
+	r.add_child(probe)
+
+## The same racing cabinet can be built in another room without moving the arcade seat.
+func driving_cabinet(r: Node3D,drv: Transform3D) -> void:
 	_bx(drv * Transform3D(Basis(), Vector3(0.0, 0.85, 0.0)), Vector3(1.1, 1.7, 0.6), 0x141419)
 	_bx(drv * Transform3D(Basis(), Vector3(0.0, 1.88, 0.05)), Vector3(1.1, 0.3, 0.5), 0xff3df0, 1.4)
 	for sx in [-0.555, 0.555]:
 		_bx(drv * Transform3D(Basis(), Vector3(sx, 0.85, 0.3)), Vector3(0.018, 1.7, 0.018), 0x3df2ff, 2.2)
 	_bx(drv * Transform3D(Basis(), Vector3(0.0, 0.07, 1.0)), Vector3(0.7, 0.14, 1.4), 0x1c1c22)
-	var seat := drv * Vector3(0.0, 0.42, 1.25)
-	rally_seat = INSIDE + Vector2(seat.x, seat.z)
 	_bx(drv * Transform3D(Basis(), Vector3(0.0, 0.42, 1.25)), Vector3(0.55, 0.14, 0.5), 0xc8202a)
 	_bx(drv * Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0.0, 0.85, 1.52)), Vector3(0.55, 0.85, 0.14), 0xc8202a)
 	_bx(drv * Transform3D(Basis(), Vector3(0.0, 0.25, 1.25)), Vector3(0.3, 0.3, 0.3), 0x1c1c22)
@@ -902,15 +915,6 @@ func _hall_dress(r: Node3D) -> void:
 	var m := _screen(dc, Vector3(0.0, 1.32, 0.31), Vector2(0.9, 0.62), 0.0, 7.7)
 	m.set_shader_parameter("on", 1.0)
 	_text(dc, "SUPER RACING HD", Vector3(0.0, 1.88, 0.31), 26, 0x111111)      # (was RALLY 9: the user, 9 Dec 2026)
-	var probe := ReflectionProbe.new()                                                 # (the floor shines with the neon)
-	probe.size = Vector3(W * 2.0, H, D)
-	probe.position = Vector3(0.0, H / 2.0, D / 2.0)
-	probe.box_projection = true
-	probe.interior = true
-	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR                                # (no daylight in here: a dim violet instead of the sky's)
-	probe.ambient_color = Color(0.1, 0.07, 0.16)
-	r.add_child(probe)
 
 ## a little alien of lit squares on a wall: its middle `c` in the frame `xf`, `pix` metres to a square
 func _pixel_alien(xf: Transform3D, c: Vector2, pix: float, hex: int) -> void:

@@ -112,14 +112,29 @@ func a_punto(m: Dictionary) -> bool:
 
 ## (the story) done, and everything before it too: the story goes one after the other, so a stat left over -- the
 ## self-test's, an old save's -- does not make Koke's run done while the bridge is still to come
-func _hecha_en_orden(m: Dictionary) -> bool:
+func _hecha_en_orden(m: Dictionary, checked: Dictionary = {}) -> bool:
+	if checked.has(m.id):
+		return checked[m.id]
 	if not hecha(m):
 		return false
 	for id in m.get("necesita", []):
 		var n := una(String(id))
-		if n.is_empty() or not _hecha_en_orden(n):
+		if n.is_empty() or not _hecha_en_orden(n, checked):
 			return false
 	return true
+
+## The whole story, including chapters after the bridge and those still
+## shown as ???. Check only completion, without opening any mission.
+func progreso_historia() -> float:
+	var story := de_tipo("historia")
+	# Reuse prerequisites within this count only, never across saves or talks.
+	var checked := {}
+	var done := 0
+	for m in story:
+		checked[m.id] = _hecha_en_orden(m, checked)
+		if checked[m.id]:
+			done += 1
+	return float(done) / maxi(1, story.size())
 
 ## "hecha", "ahora" (under way), "abierta" (yours to start), or "" (not come to you yet)
 func estado(m: Dictionary) -> String:
@@ -224,6 +239,8 @@ func _detalle(m: Dictionary) -> Array:
 						return [title, Loc.t("log_now")]
 					return [title, Loc.t("log_ju_noche")]
 			return [title, Loc.t("log_now")]
+		"pisto":
+			return [title,G.gachitas.objective()] if G.gachitas!=null else []
 		"rey_bomba","toalla_heredia":
 			if G.verano==null or not G.verano.available():
 				return []
@@ -234,6 +251,8 @@ func _detalle(m: Dictionary) -> Array:
 			return [title,G.sobremesa.objective()]
 		"bego":
 			return [title,G.sintrom.photo_objective()] if G.sintrom!=null and G.sintrom.done() else []
+		"olivas":
+			return [title,G.olivas.objective()] if G.olivas!=null and G.olivas.available() else []
 		"archivo":
 			return [title,G.archivo.objective()] if G.archivo!=null and G.archivo.available() else []
 		"sintrom":

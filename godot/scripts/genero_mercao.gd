@@ -3,7 +3,7 @@ extends RefCounted
 ## the very same object. Story deliveries (Josefa, Javi) keep separate IDs.
 const STALLS := {
 	"fruta": ["m_melocoton","m_naranja","m_tomate"],
-	"verdura": ["m_acelgas","m_tomate","m_espinaca","m_pimientos"],
+	"verdura": ["m_acelgas","m_tomate","m_espinaca","m_pimientos","m_ajo","m_cebolla","m_patata","m_calabacin"],
 	"bacalao": ["m_bacalao","m_aceitunas"],
 	"churros": ["m_churros","m_porra","m_chocolate"],
 	"helados": ["m_helado","m_polo","m_horchata"],
@@ -33,7 +33,10 @@ const STALLS := {
 }
 ## The twelve errand prices come from Recao.GOODS. Established market
 ## prices for tobacco, biscuits and wine are calculated by Mercao.price.
+const GREENS := ["m_tomate","m_pimientos","m_cebolla","m_ajo","m_patata","m_calabacin","m_melocoton","m_naranja","m_acelgas","m_espinaca"]
+const GROCERIES := ["m_huevos","m_almortas","m_chorizo","m_queso","m_pimenton","m_aceitunas","m_bacalao"]
 const PRICES := {
+	"m_cebolla": 1, "m_ajo": 1, "m_patata": 2, "m_calabacin": 2, "m_huevos": 3, "m_almortas": 3,
 	"m_espinaca": 2,
 	"m_pimientos": 3,
 	"m_cacahuetes": 2,
@@ -95,6 +98,8 @@ const HOME := ["m_geranio","m_albahaca","m_oso","m_pelota","m_alfombra","m_clave
 const ATLAS := {"m_espinaca":"m_acelgas","m_bocachorizo":"bocata","m_curcuma":"m_pimenton","m_ras":"m_pimenton","m_pienso":"galletas_perro","m_pollo":"pollo","m_medio":"medio","m_bragas":"bragas","m_bragas4":"bragas","m_lomo":"bocata","m_panceta":"bocata","m_comino":"m_pimenton"}
 
 static func effect(id: String) -> String:
+	if id in ["m_cebolla","m_ajo","m_patata","m_calabacin","m_huevos","m_almortas"]:
+		return "gc_ingredient"
 	if id in MEALS:
 		return "puesto_eat"
 	if id in HOME:

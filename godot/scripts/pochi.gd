@@ -152,7 +152,7 @@ func _insult(dt: float) -> void:
 	_bark -= dt
 	if _bark > 0.0:
 		return
-	if n.away or not n.visible or n.state == "fly" or n.state == "down" or G.dlg != null or G.in_car != null or G.indoors \
+	if n.away or not n.visible or n.state in ["fly","down","busy"] or G.dlg != null or G.in_car != null or G.indoors \
 			or (G.phase != "play" and G.phase != "free") or n.p.distance_to(G.player.p) > NEAR:
 		_bark = 1.0
 		return

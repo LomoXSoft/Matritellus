@@ -199,6 +199,8 @@ static func _audit_place(w: Node, m: String) -> void:
 			v = v.map(func(flag): return _index_path(place, flag))
 		elif m == "_build_plaza" and nm == "_toys":
 			v = _toy_positions(place)
+		elif m == "_build_plaza" and nm == "balcony_poles":
+			v = v.map(func(pole): return pole.get_index())
 		vars[nm] = _index_path(place, v) if v is Node and place.is_ancestor_of(v) else v
 	var tops := [place]
 	if place.body != null:
@@ -392,6 +394,8 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 			v = v.map(func(flag): return _index_path(place, flag))
 		elif m == "_build_plaza" and nm == "_toys":
 			v = _toy_positions(place)
+		elif m == "_build_plaza" and nm == "balcony_poles":
+			continue # Typed node references are rebound after the balcony is reconstructed.
 		if v is Node and (place as Node).is_ancestor_of(v):
 			refs[nm] = _index_path(place, v)
 		elif v is Object or _has_object(v):
@@ -420,6 +424,7 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 		"tails": tails, "seats": Asientos.list.slice(seats0), "solids": Obra.n_solids - solids0, "felled": int(place.get("felled")) if place.get("felled") != null else -1, "lazy": lazy}
 	if m == "_build_plaza":
 		data["clock"] = _clock_indices(place, w)
+		data["poles"] = place.balcony_poles.map(func(pole): return pole.get_index())
 		data["terrace"] = w.extra_terrazas.back()
 	if not _valid_data(data):
 		_say(m, "unsupported data: not kept")
@@ -512,7 +517,7 @@ static func _by_index(root: Node, at: Array) -> Node:
 		n = n.get_child(int(i))
 	return n
 
-## Only the clock pivots and the seven playground meshes carry live links
+## The clock pivots, three flagpoles and seven playground meshes carry live links
 ## before the game starts. Children are spawned later by plaza._process.
 static func _clock_indices(place: Node, w: Node) -> Array:
 	if w._hands.size() != 1 or w._hands[0].size() != 2:
@@ -574,6 +579,13 @@ static func _link_plaza(place: Node, data: Dictionary, meshes: Dictionary, hands
 		if pivot == null or pivot in hands or pivot.get_child_count() != 1 or not pivot.get_child(0) is MeshInstance3D:
 			return false
 		hands.append(pivot)
+	for at in data["poles"]:
+		var pole := _by_index(place, [at]) as Node3D
+		if pole == null or pole in place.balcony_poles or pole.get_child_count() != 2:
+			return false
+		if not pole.get_child(0) is MeshInstance3D or not pole.get_child(1) is MeshInstance3D:
+			return false
+		place.balcony_poles.append(pole)
 	return true
 
 ## signal connections, and nodes with a script of their own (not the place), under a node
@@ -827,7 +839,7 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 	var hands := []
 	if m == "_build_plaza" and not _link_plaza(place, data, ctx["toys"], hands):
 		_discard(place, tops)
-		_say(m, "incomplete playground or clock: built again")
+		_say(m, "incomplete playground, clock or flagpoles: built again")
 		return false
 	if m == "_build_ies":
 		var flags := []
@@ -1051,6 +1063,11 @@ static func _valid_data(data: Dictionary) -> bool:
 		if not (flags is Array) or flags.size() != FLAGS["ies"].size() or not flags.all(func(at): return at is Array):
 			return false
 	if data.get("var") == "plaza":
+		if data["vars"].has("balcony_poles") or data["refs"].has("balcony_poles"):
+			return false
+		var poles = data.get("poles")
+		if not poles is Array or poles.size() != 3 or not poles.all(func(i): return i is int and i >= 0):
+			return false
 		if not data.get("clock") is Array or data["clock"].size() != 2 or not data["clock"].all(func(i): return i is int):
 			return false
 		var terrace = data.get("terrace")

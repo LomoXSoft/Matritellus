@@ -53,6 +53,10 @@ var bumps := 0
 var _tape_body: StaticBody3D
 var _part_tools := {}
 var _clock2 := 0.0
+var _drive_path: Array[Vector2] = []
+var _drive_runs: Array[float] = []
+var _leaving_id := 0
+var _leaving_frame := -1
 var c7                                       # the world's tinf_c7 (its level: the passage's ceiling)
 var walls_opened := 0                        # (the self-test) stretches of the blocks' outer wall the lane goes through
 var opened_at: Array = []                    # (the self-test) their ends
@@ -222,6 +226,15 @@ func build(world) -> void:
 	fout_b = CORNER
 	pass_h = PASS_H
 	_lane()
+	# Retain the S after the garage for steering only. The physical
+	# lane, openings, furniture and paths on foot end where they did.
+	_drive_path.assign(path)
+	_drive_runs.assign(runs)
+	var outward := (path[-1]-path[-3]).normalized()
+	for pt in centre_line():
+		if (pt-path[-1]).dot(outward)>0.25:
+			_drive_runs.append(_drive_runs[-1]+pt.distance_to(_drive_path[-1]))
+			_drive_path.append(pt)
 	_sides()
 	_floors_and_ceilings()
 	_commit()
@@ -698,6 +711,72 @@ func _garden() -> void:
 	s.silla(tp - (wt[2] as Vector2) * 0.75, -1.9, true)
 
 # ================= while it plays =================
+# The player follows the same centre line the builders cut through the
+# walls. No new solids in the office, no change to walking or traffic.
+func guide(car, dt: float, steer := 0.0) -> void:
+	if path.size() < 3 or car.freeze or car.flipped():
+		return
+	var p: Vector2 = car.p
+	var frame := Engine.get_physics_frames()
+	# Only carry a car already leaving the yard around the church.
+	# Crossing the street, swapping cars or pulling the handbrake releases it.
+	var leaving: bool = car.get_instance_id() == _leaving_id and frame == _leaving_frame + 1
+	var line := _drive_path if leaving else path
+	var distances := _drive_runs if leaving else runs
+	if p.distance_squared_to(path[0]) > (distances[-1]+4.0)**2:
+		return
+	var v: Vector2 = car.vel
+	var speed := v.length()
+	if speed < 0.6:
+		return
+	var nearest := 0
+	var best := INF
+	for i in line.size():
+		var d := line[i].distance_squared_to(p)
+		if d < best:
+			best = d
+			nearest = i
+	var tangent := (line[mini(nearest+1,line.size()-1)]-line[maxi(nearest-1,0)]).normalized()
+	var along := v.dot(tangent)
+	if absf(along) < speed*0.68:
+		return
+	var travel := signf(along)
+	var delta := p-line[nearest]
+	var run := distances[nearest]+delta.dot(tangent)
+	var side := delta.dot(tangent.orthogonal())
+	if absf(side) > halves[mini(nearest,halves.size()-1)] or run < -3.2 or run > distances[-1]+3.2:
+		return
+	if run < 0 and travel > 0 and not front.broken and speed <= SHOP_SPEED:
+		return
+	if absf(car.global_position.y-_floor_y(line[nearest])) > 1.3:
+		return
+	var strength := 1.0
+	if travel > 0:
+		if run > runs[-1]-5.0 and (leaving or run < runs[-1]):
+			if run > runs[-1]+2.5:
+				strength = smoothstep(2.0,10.0,_drive_runs[-1]-run) * (1.0-smoothstep(0.15,0.8,absf(steer)))
+				if strength <= 0.0: return
+			_leaving_id = car.get_instance_id()
+			_leaving_frame = frame
+		elif run >= runs[-1]:
+			return
+	else:
+		strength = smoothstep(-2.8,-0.6,run)
+		if strength <= 0.0: return
+	var aim := tangent*travel - tangent.orthogonal()*clampf(side*0.38,-0.48,0.48)
+	var correction := clampf(v.angle_to(aim)*(1-exp(-18.0*dt))*strength,-1.9/speed,1.9/speed)
+	# Leave wheel and suspension impulses intact.
+	var change := v.rotated(correction)-v
+	car.apply_central_impulse(Vector3(change.x,0,change.y) * car.mass)
+	var heading := Vector2(sin(car.h),cos(car.h))
+	if heading.dot(v)<0: heading = -heading
+	var yaw := -heading.angle_to(aim)
+	var spin: float = car.angular_velocity.y
+	var inv: float = car.get_inverse_inertia_tensor().y.y
+	if inv > 0.0:
+		var turn := (clampf(yaw*9.0,-2.8,2.8)-spin)*strength*(1-exp(-15.0*dt))
+		car.apply_torque_impulse(Vector3.UP * (turn/inv))
+
 func _physics_process(dt: float) -> void:
 	_clock2 += dt
 	if shortcut == null or front.is_empty():

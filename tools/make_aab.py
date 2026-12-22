@@ -130,7 +130,7 @@ head, sep, rest = t.partition('name="Android"')
 assert sep, 'no Android preset in the copy'
 rest = re.sub(r'^version/code=.*$', 'version/code=%d' % CODE, rest, count=1, flags=re.M)
 rest = re.sub(r'^version/name=.*$', 'version/name="%s"' % VERSION, rest, count=1, flags=re.M)
-rest = re.sub(r'^exclude_filter="([^"]*)"', lambda m: 'exclude_filter="%s"' % ', '.join(p for p in (m.group(1), 'scripts/selftest.gd') if p), rest, count=1, flags=re.M)
+rest = re.sub(r'^exclude_filter="([^"]*)"', lambda m: 'exclude_filter="%s"' % ', '.join(p for p in (m.group(1), 'scripts/selftest.gd', 'scripts/prueba_*.gd') if p), rest, count=1, flags=re.M)
 ep.write_text(head + sep + rest, encoding='utf8', newline='\n')
 
 OUT.parent.mkdir(exist_ok=True)

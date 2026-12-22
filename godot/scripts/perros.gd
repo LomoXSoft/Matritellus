@@ -257,13 +257,13 @@ func rodolfo_act() -> String:
 			Sfx.noise(0.08, -16.0))
 	elif what == "hello":
 		G.stats["rodolfo_hola"] = day
-	_rodolfo_bark(inside.dog, head, what == "biscuit")
 	if what == "hello":
 		G.folk.add(RODOLFO, RODOLFO_HELLO)
 	elif what == "biscuit":
 		G.folk.add(RODOLFO, RODOLFO_BISCUIT)
 	if what == "hello" or what == "biscuit":
 		G.comunidad.meet(RODOLFO)                 # (his hello is his talk: in the Comunidad, comunidad.gd)
+	_rodolfo_bark(inside.dog, head, what == "biscuit")
 	return what
 
 ## two little barks, a hop on his stool and a heart over his head
@@ -276,8 +276,13 @@ func _rodolfo_bark(dog: Node3D, head, late: bool) -> void:
 			return
 		dog.position.y = _rod_base_y
 		var tw := dog.create_tween()
-		tw.tween_property(dog, "position:y", _rod_base_y + 0.07, 0.1).set_ease(Tween.EASE_OUT)
+		var bond: int = G.folk.amistad.level(RODOLFO)
+		var height := 0.07 + 0.015*bond
+		tw.tween_property(dog, "position:y", _rod_base_y + height, 0.1).set_ease(Tween.EASE_OUT)
 		tw.tween_property(dog, "position:y", _rod_base_y, 0.14).set_ease(Tween.EASE_IN)
+		if bond>=3:
+			tw.tween_property(dog,"position:y",_rod_base_y+height*0.65,0.09).set_delay(0.02).set_ease(Tween.EASE_OUT)
+			tw.tween_property(dog,"position:y",_rod_base_y,0.12).set_ease(Tween.EASE_IN)
 		_rodolfo_heart(dog, head)
 	if wait > 0.0:
 		G.get_tree().create_timer(wait).timeout.connect(func():
@@ -302,7 +307,7 @@ func _rodolfo_heart(dog: Node3D, head) -> void:
 		_rod_heart.shaded = false
 		set_node.add_child(_rod_heart)
 	_rod_heart.global_position = Vector3(head) - Vector3(0.0, 0.25, 0.0)
-	_rod_heart.scale = Vector3.ONE * 0.65
+	_rod_heart.scale = Vector3.ONE * (0.65+0.12*G.folk.amistad.level(RODOLFO))
 	_rod_heart.modulate = Color(1, 1, 1, 1)
 	_rod_heart.visible = true
 	var tw := _rod_heart.create_tween()

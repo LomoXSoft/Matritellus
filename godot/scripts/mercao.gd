@@ -1621,6 +1621,8 @@ const WORD_AFAR := ["xandro", "ecoletas", "cuartos", "faenas", "marciano", "nino
 
 func word_key(n) -> String:
 	var id := String(n.id)
+	if id == "cuartos" and G.apuestas.venue in ["campo","mercao"]:
+		return "" # Use the match dialogue or his bargaining line here.
 	if WORD_THERE.has(id):
 		var b: Array = bounds()
 		if (n.p as Vector2).distance_to(b[0]) > float(b[1]) + 8.0:

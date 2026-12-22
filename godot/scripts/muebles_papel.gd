@@ -117,6 +117,37 @@ func _icon(board: Transform2D,id: String,model: Array,p: Vector2,k: float) -> vo
 	var light := Color("ffe6af")
 	draw_set_transform_matrix(board*Transform2D(0,Vector2.ONE*k,0,p))
 	match kind:
+		"festive":
+			match id:
+				"na_abeto":
+					_box(Rect2(-6,9,12,11),WOOD,2,line,1)
+					for y in [-8,0,9]:
+						var w: float = 13.0+y*0.49
+						draw_colored_polygon(PackedVector2Array([Vector2(0,y-13),Vector2(w,y+4),Vector2(-w,y+4)]),c)
+						draw_circle(Vector2(5,y+1),2.3,GOLD)
+						draw_circle(Vector2(-4,y+2),2.2,RED)
+					draw_circle(Vector2(0,-20),3.7,GOLD)
+				"na_flor":
+					_box(Rect2(-10,3,20,15),WOOD,4,line,1)
+					for i in 6:
+						var v := Vector2.RIGHT.rotated(i*TAU/6)
+						draw_circle(v*13-Vector2.UP*4,5,c)
+						draw_circle(v*8+Vector2.UP*5,6,RED)
+					draw_circle(Vector2.UP*5,4,GOLD)
+				"na_velas":
+					for i in 3:
+						var x := i*12-12
+						_box(Rect2(x-4,-3-i*5,8,15+i*5),RED,2,line,1)
+						draw_circle(Vector2(x,-7-i*5),3,GOLD)
+					_box(Rect2(-22,8,44,10),c,5,line,1)
+				"na_portal":
+					draw_polyline(PackedVector2Array([Vector2(-23,-5),Vector2(0,-19),Vector2(23,-5)]),c,4)
+					for side in [-1,1]:
+						draw_line(Vector2(18*side,-9),Vector2(18*side,14),line,3)
+						draw_circle(Vector2(side*9,3),5,BLUE if side>0 else OLIVE)
+						draw_circle(Vector2(side*9,-3),4,GOLD)
+					_box(Rect2(-23,11,46,5),WOOD,2,line,1)
+					draw_circle(Vector2(0,7),5,light)
 		"pot","bear","ball","doll","cactus":
 			var icon = preload("res://scripts/dibujo_mercao.gd").texture(id)
 			if icon != null:

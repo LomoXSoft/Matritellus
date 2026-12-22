@@ -62,6 +62,7 @@ func sync_venue(hall, force: bool) -> void:
 func talk(who) -> bool:
 	if who == null or who.id != "marciano":
 		return false
+	if G.folk.amistad.chat(who): return true
 	var pool: Array = Loc.t("marciano_talk")
 	G.say(who.shown_name(), pool[_i % pool.size()], who.voice, null, who)
 	_i += 1

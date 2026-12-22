@@ -81,7 +81,7 @@ func build(_crate: bool) -> void:
 		box(stripe,CASE_X,1.34,0.335*s,0.68,0.045,0.039)
 		box(stripe,CASE_X+s*0.321,1.34,0,0.038,0.045,0.664)
 	box(LIGHT,CASE_X,0.929,0,0.671,0.017,0.699)
-	P.merge_under(frame)
+	_merge_shell(frame)
 	# Both couriers inherit a stand. The delivery model has no visible
 	# kickstand, but it still needs a parent when the vehicle is freed.
 	frame.add_child(stand)
@@ -93,7 +93,7 @@ func build(_crate: bool) -> void:
 	box(paint,CASE_X,1.391,0,0.701,0.066,0.721)
 	box(stripe,CASE_X,1.368,0,0.71,0.024,0.73)
 	box(DARK,-0.493,1.348,0,0.026,0.077,0.098)
-	P.merge_under(lid)
+	_merge_shell(lid)
 	_logo(lid,Vector3(CASE_X,1.426,0)-HINGE,Vector3(-PI/2,0,0),0.582)
 	for s in [1,-1]:
 		var peg := P.part("box",DARK,Vector3(0.031,0.282,s*0.186),Vector3(0.126,0.047,0.161))
@@ -111,13 +111,13 @@ func build(_crate: bool) -> void:
 	box(paint,0.397,1.092,0,0.204,0.172,0.371,0.071)
 	box(CHROME,0.492,1.101,0,0.041,0.132,0.269,0.071)
 	box(LIGHT,0.516,1.102,0,0.013,0.106,0.241,0.071)
-	P.merge_under(fork)
+	_merge_shell(fork)
 	_group(mirror,Vector3(0.32,bar_height,0),fork)
 	for s in [-1,1]:
 		bar(IRON,Vector3(0.314,bar_height,s*0.192),Vector3(0.415,1.369,s*0.365),0.012)
 		ball(DARK,0.415,1.368,s*0.365,0.038,0.061,0.086)
 		ball(CHROME,0.395,1.368,s*0.365,0.024,0.052,0.076)
-	P.merge_under(mirror)
+	_merge_shell(mirror)
 	_headlight(Vector3(0.54,1.1,0))
 	for x in [-0.61,0.61]:
 		var wheel := Node3D.new()

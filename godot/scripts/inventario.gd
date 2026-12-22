@@ -201,6 +201,13 @@ func key_items() -> Array:
 			"key": true,
 			"usable": true,
 		})
+	if G.folk.amistad.revealed("ruz_padre"):
+		out.append({"id":"reserva_ruz","icon":"aceite","name":Loc.t("amistad_aceite"),
+			"desc":Loc.t("amistad_etiqueta"),"qty":1,"key":true,"usable":false})
+	if G.stats.get("ol_hato",false) and not G.chavisca:
+		out.append({"id":"hato_campo","icon":"agenda","name":Loc.t("ol_hato"),"desc":Loc.t("ol_kit"),"qty":1,"key":true,"usable":false})
+	if G.stats.get("olivas","")=="done" and not G.chavisca:
+		out.append({"id":"albaran_eufrasia","icon":"agenda","name":Loc.t("ol_old"),"desc":Loc.t("ol_clue"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("archivo_maruja","")=="done" and not G.chavisca:
 		out.append({"id":"calco_maruja","icon":"agenda","name":Loc.t("ar_token"),"desc":Loc.t("ar_clue"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("sintrom","")=="done" and not G.chavisca:

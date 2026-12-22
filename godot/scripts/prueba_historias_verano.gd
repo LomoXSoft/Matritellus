@@ -152,6 +152,7 @@ func run(t,g,p,shots: bool,shoot: Callable) -> void:
 	_talk(g,j)
 	var saved = g._load_slot(g.slot)
 	t._check(v.bomb_done() and g.pc==old.pc+3 and int(g.stats.get("pc_owed",0))==3 and g.stats.get("verano_salpicon",0)>=2.7,"Stories measured splash and Julito payoff once")
+	t._check(saved!=null and [v.TOWEL,v.BOMB].all(func(id):return saved.stats.get("chismes",[]).any(func(item):return item.id==id)),"Both pool stories queue gossip on disk")
 	t._check(saved!=null and int(saved.stats.get(v.BOMB,0))==6 and int(saved.stats.get(v.TOWEL,0))==5 and g.diario.issues().filter(func(row):return row.id in [v.BOMB,v.TOWEL]).size()==2,"Stories two saved conclusions and newspaper editions")
 	await t._frames(12)
 	g.stats.erase(v.TEETH)

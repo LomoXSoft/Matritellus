@@ -690,6 +690,8 @@ func _paid(pay: int, what: String, pc := 0) -> void:
 		pay = maxi(5, int(round(pay * 0.5 / 5.0)) * 5)
 	G.stats["curros_dia"] = [int(G.day_n), n_hoy + 1]
 	_earn(kind(), pay)
+	if kind() == "pollo":
+		G.chismes.mission_over("javi")
 	G.diario.publish("javi" if kind() == "pollo" else "trabajos")
 	G.side = null
 	_timer(false)

@@ -26,6 +26,14 @@ func setup(game) -> void:
 	G = game
 	_arrow_mesh = _make_arrow()
 
+## The activity stays at the ground even when the neighbour goes out.
+func source(n) -> Vector2:
+	if n.id == "cuartos" and not G.apuestas.receiving():
+		return G.apuestas.zone.p
+	if n.id == "vip" and G.get("vip") != null:
+		return G.vip.door_out
+	return n.p
+
 ## the neighbours who have a mission for you right now
 func givers() -> Array:
 	var out: Array = []
@@ -140,7 +148,7 @@ func tick(dt: float, pp: Vector2) -> void:
 				_arrows[n] = _new_arrow()
 		var marks: Array = []
 		for n in _list:
-			marks.append([G.vip.door_out if n.id == "vip" and G.get("vip") != null else G._reach(n.p), photo(n), n.id])      # (Fonsi is in his shop's own set, far off the map: on it, at its door; anybody else in a set, at its door in the town too)
+			marks.append([G._reach(source(n)), photo(n), n.id])      # (Fonsi is in his shop's own set, far off the map: on it, at its door; anybody else in a set, at its door in the town too)
 		G.hud.minimap.givers = marks
 		G.hud.bigmap.givers = marks
 	_spin += dt * 2.2
@@ -153,7 +161,7 @@ func tick(dt: float, pp: Vector2) -> void:
 			continue
 		var d: float = (n.p as Vector2).distance_to(pp)
 		var k := clampf((FAR - d) / (FAR - NEAR), 0.0, 1.0)
-		a.visible = k > 0.01 and n.visible and not hide_all
+		a.visible = k > 0.01 and n.visible and not hide_all and (n.id != "cuartos" or G.apuestas.receiving())
 		if not a.visible:
 			continue
 		var tall: float = float(n.look_data.get("scale", 1.0))

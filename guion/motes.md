@@ -1,5 +1,7 @@
 # Motes con historia: las seis listas (12-12-2026)
 
+Para bautizar a nuevos vecinos, consultar también los [100 apellidos de Madridejos](apellidos_madridejos.md).
+
 Luis (12-12-2026): motes de pueblo con mala ostia y con su porqué; los críos también crueles; si el mote es del cuerpo,
 que se vea; una página «Motes» en la Agenda. Tono aprobado con la muestra (`motes_muestra.md`), con «El Pirata» en vez
 de «El Lince». Cada uno sustituye, en su mismo sitio, a uno de los nombres flojos de `nombres_<voz>` en `loc.gd`.

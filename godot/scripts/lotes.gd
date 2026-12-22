@@ -89,7 +89,7 @@ var stats := {}                   # (--timing) kind of material -> [meshes, tria
 const CACHE := "user://casas.cache"
 const CACHE_MARK := "MATRITELLUS-CASAS-2"
 const MAX_RECORD := 128 * 1024 * 1024
-const CACHE_SCRIPTS := ["casas", "casas_calles", "fachadas_farola", "lotes", "parts", "texturas", "tela", "map_data", "barrios"]
+const CACHE_SCRIPTS := ["casas", "casas_calles", "casas_clavel", "frentes_urbanos", "turleque", "oasis_deportes", "reyes_nueva", "ruisenor", "fachadas_farola", "lotes", "parts", "texturas", "tela", "map_data", "barrios", "medianeras", "aceras_altas"]
 ## The package may bring it made (envio.gd; Android, 5 Dec 2026): tools/caches_envio.py runs the game with `--preparar
 ## --cache-envio`, which builds the houses afresh and writes them to user://casas_envio.cache under ship_key() instead
 ## of cache_key() (an exported game's scripts are compiled, the editor's are not: their fingerprints never meet). A game
@@ -223,6 +223,8 @@ static func cache_key() -> String:
 	var revision := str(ProjectSettings.get_setting("application/config/version", "")) if pc.is_empty() else "pc1:" + pc[2]
 	var parts: Array = [CACHE_MARK, revision, str(Engine.get_version_info().get("string", "")),
 		RenderingServer.get_current_rendering_method(), FileAccess.get_md5(MapData.data_file("map.json")), str(CELL), str(CELL_BIG), "packed" if packed else "plain", "yeso%d" % (CELL if plaster_small else CELL_BIG)]
+	if MapData.town == "" and pc.is_empty():
+		parts.append(FileAccess.get_md5("res://data/medianeras.json"))
 	for s in CACHE_SCRIPTS:                       # (an exported game has them compiled: .gdc)
 		var p := "res://scripts/%s.gd" % s
 		parts.append(FileAccess.get_md5(p) + FileAccess.get_md5(p + "c"))
@@ -457,10 +459,24 @@ func _flush_cached(cell: String) -> void:
 			_fine_hold(cell, mi, mi.mesh.get_aabb().get_center(), zbuf, rs)
 	t_cache += Time.get_ticks_usec() - t0
 
+# Floors laid by the street builders are merged into the same lots as
+# houses. Register their base meshes in both live and cached builds. Do
+# not include paint, litter or any of the general wall/colour batches.
+const STREET_FLOORS := [
+	"rui_stone", "rc_soil", "rc_sward", "rc_scrub", "tur_soil", "tur_tracks",
+	"oas_park", "oas_sand", "mag_pavers", "cc_cement", "tv_concrete",
+	"ld_paving", "ld_earth", "suenos_check", "cesped", "monjas_soil"
+]
+
 ## a square's mesh into the town: its material, how far it is drawn from, its name, the way it is turned
 func _place(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int, record = null) -> int:
 	var colour: bool = gk is String and (gk == "col" or gk == "colf")
 	mi.material_override = _col_mat if colour else _mats[gk]
+	# The tracks and verges follow the very same heightfield. Independent
+	# coarse LODs can lift the field above the tracks at aerial distances.
+	if gk is String and gk.begins_with("rc_"):
+		mi.lod_bias = 16.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if gk is String and gk == "colf":
 		Parts._range(mi, FINE_FAR)                # (the draw distance option goes for it as for the town's other small things)
 	mi.name = "lote_%s_%s" % [cell.replace(":", "_"), str(gk).replace("@", "_")]
@@ -471,7 +487,9 @@ func _place(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int, record
 	made += 1
 	var slab_start := -1
 	var base_key: String = str(gk).get_slice("@", 0)
-	if base_key in ["acera", "asfalto", "solado", "grava"]:
+	# The custom verges and field are close to road height. Register just
+	# their base layers so cars and walkers skip the 18 cm bare-earth dip.
+	if base_key in ["acera", "asfalto", "solado", "grava"] or base_key in STREET_FLOORS:
 		var t0 := Time.get_ticks_usec()
 		slab_start = MapData.slab_count()
 		if _slab_cache and record != null and Slabs.restore(record):

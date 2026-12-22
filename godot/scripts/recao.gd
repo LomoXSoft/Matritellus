@@ -382,6 +382,7 @@ func _finish(n) -> void:
 	G.stats["recao_n"] = int(G.stats.get("recao_n", 0)) + 1
 	if active():
 		G.side = null
+	G.chismes.mission_over("recao")
 	G.diario.publish("recao")
 	G.folk.add(who(), TRUST)
 	G.add_pc(PC, true)

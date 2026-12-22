@@ -159,7 +159,12 @@ func wanted(n) -> bool:
 	return n.away or n.state == "fly" or n.state == "down" or n.state == "busy"
 
 ## is this one at the cemetery in these two hours? (the same answer all through them, so they stay there a while)
+func _meeting_juani(id: String) -> bool:
+	return id == "paca" and G.weekday == 2 and G.clock >= 17.0 and G.clock < 21.0 and G.juani != null and G.juani.free_time()
+
 func cementerio(id: String) -> bool:
+	if _meeting_juani(id):
+		return false
 	var kind: String = ROUNDS.get(id, "")
 	if kind == "kid" or kind == "" or (zones.get("cementerio", []) as Array).is_empty():
 		return false
@@ -180,6 +185,8 @@ func _slot(kind: String) -> Array:
 	return [0.0, 24.0, "home"]
 
 func where(kind: String, id := "") -> String:
+	if _meeting_juani(id):
+		return "square"
 	if kind == "kid":
 		return "park" if G.ninos != null and G.ninos.street_time() and G.clock >= 9.0 and G.clock < 21.5 else "home"
 	var row := _slot(kind)
@@ -214,7 +221,13 @@ var _resume := {}
 func _talking(n) -> bool:
 	return (G.dlg != null and G.dlg.get("from") == n) or (G._ask != null and G._ask.get("from") == n)
 
+func leave_centre(n) -> void:
+	if at_centre(n):
+		_at.erase(n.id)
+
 func _centre_free(n) -> bool:
+	if is_instance_valid(n) and n.id=="saturnino":
+		return false # His own morning visit ends before the afternoon hunt.
 	if is_instance_valid(n) and n.has_meta("pool_guest"):
 		return false
 	if not is_instance_valid(n) or n.voice not in ["old_f", "old_m"] or n.state not in ["idle", "walk"]:
@@ -227,7 +240,7 @@ func _centre_free(n) -> bool:
 	if G.motin != null and G.motin.has(n):
 		return false
 	if ROUNDS.has(id):
-		return not cementerio(id) and not G.paseos.horarios.walking(n)
+		return not _meeting_juani(id) and not cementerio(id) and not G.paseos.horarios.walking(n)
 	if G.paseos.out(n):
 		if id in G.cartas.CLERKS:
 			var co = G.world.correos
@@ -243,8 +256,8 @@ func _centre_free(n) -> bool:
 			return G.pili.met() and G.pili.done()
 		"tomasa":
 			return not G.tomasa._hold and (G.tomasa.done() or G.chavisca)
-		"cuartos":
-			return G.apuestas.unlocked() and not G.apuestas.playing and not G.apuestas.open_now()
+		"arturito", "cuartos":
+			return false # Their own schedules already cover the day centre.
 		"diurno", "nocturno", "felipe":
 			return false  # only on their off-duty walk, handled above
 	return true
@@ -460,7 +473,7 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 				for point: Vector2 in options:
 					if n.p.distance_squared_to(point) < n.p.distance_squared_to(to):
 						to = point
-			if STROLL.has(want) and G.paseos.on:
+			if STROLL.has(want) and G.paseos.on and not _meeting_juani(id):
 				to = G._pavement(to + Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0)))
 	var via: Array = G.world.centro_dia.walk_from(n.p, false) if at_centre(n) else []
 	var inside: bool = G.fiesta != null and (G.fiesta.is_mine(to) or G.fiesta.is_mine(n.p))
@@ -478,7 +491,7 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 		return
 	var until: float = INF if want == "barrio" else G.time + randf_range(STAY[0], STAY[1])
 	_at[id] = {"kind":want, "p":to, "until":until}
-	if G.paseos.on and (want == "barrio" or STROLL.has(want)):
+	if G.paseos.on and (want == "barrio" or STROLL.has(want)) and not _meeting_juani(id):
 		G.paseos.stroll(n, to, float(PATROL.get(id, BARRIO_R) if want == "barrio" else STROLL[want]))
 
 ## The spots of a kind of place, now: the town's own and, among the pubs, the Sala Cavernas KAE while its night is on
@@ -544,6 +557,8 @@ func _move(n, to: Vector2, stand: bool, now := false) -> bool:
 			n.still = false                  # (walk even behind the player's back)
 			# Leave the fenced garden through its gate before following town streets.
 			var via: Array = G.world.centro_dia.walk_from(n.p, false) if at_centre(n) else []
+			if at_centre(n) and G.petanca!=null and G.petanca.watching(n) and n.p.distance_to(G.petanca.Lane.spot(-3.65,6))<2.0:
+				via = G.petanca.from_bench()
 			G.paseos.walk_to(n, to, via)
 		return false
 	if far and not now and (G.watching_spawn(n.p) or G.watching_spawn(to)):

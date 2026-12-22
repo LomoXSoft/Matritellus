@@ -5,6 +5,8 @@ const DIGITS := ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "a
 var number := 0
 const AVISPINO := "avispino"
 var paint := 0x7d919e
+var factory_paint := -1
+var metallic := false
 var stripe := 0x195483
 var bar_height := 1.145
 var _rolling := false
@@ -32,6 +34,37 @@ func _init(kind := "mobileta") -> void:
 		paint = 0xc32a1e
 		stripe = 0xffd285
 		bar_height = 1.102
+
+# Keep just the painted panels as a separate surface in the merged
+# frame. Override that surface per instance, preserving decals and trim.
+func _merge_shell(group: Node3D) -> void:
+	factory_paint = paint
+	P.merge_under(group,[],false,P.mat(factory_paint))
+
+static func coat(target: Node3D,original: int,colour: int,metal: bool) -> void:
+	var base := P.mat(original)
+	var finish := P.mat(colour)
+	if metal:
+		finish = finish.duplicate()
+		finish.metallic = 0.62
+		finish.roughness = 0.24
+		finish.clearcoat_enabled = true
+		finish.clearcoat = 0.75
+	for mi in target.find_children("*","MeshInstance3D",true,false):
+		if not mi.mesh:
+			continue
+		if mi.material_override==base or mi.has_meta("body_paint"):
+			mi.set_meta("body_paint",true)
+			mi.material_override = finish
+			continue
+		for surface in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(surface)==base:
+				mi.set_surface_override_material(surface,finish)
+
+func repaint(colour: int,metal := false) -> void:
+	coat(self,factory_paint,colour,metal)
+	paint = colour
+	metallic = metal
 
 func build(_crate: bool) -> void:
 	add_child(frame)
@@ -75,7 +108,7 @@ func build(_crate: bool) -> void:
 	rod(IRON, -0.553, 0.298, -0.682, 0.56, 0.009, 0.071)
 	box(RED, -0.765, 0.558, 0, 0.073, 0.06, 0.12)
 	rod(CHROME, -0.72, 0.537, -0.586, 0.673, 0.012)
-	P.merge_under(frame)
+	_merge_shell(frame)
 	for s in [1, -1]:
 		var peg := P.part("box", DARK, Vector3(0.013, 0.269, s*0.18), Vector3(0.097, 0.04, 0.156))
 		frame.add_child(peg)
@@ -100,12 +133,12 @@ func build(_crate: bool) -> void:
 	else:
 		rod(IRON, 0.388, 0.927, 0.488, 0.927, 0.077)
 		rod(LIGHT, 0.488, 0.927, 0.501, 0.927, 0.065)
-	P.merge_under(fork)
+	_merge_shell(fork)
 	_group(mirror, Vector3(0.32, bar_height, 0.207), fork)
 	bar(CHROME, origin, Vector3(0.415, 1.365, 0.332), 0.011)
 	ball(DARK, 0.415, 1.365, 0.332, 0.034, 0.067, 0.067)
 	ball(CHROME, 0.395, 1.365, 0.332, 0.018, 0.059, 0.059)
-	P.merge_under(mirror)
+	_merge_shell(mirror)
 	_headlight(Vector3(0.54, 0.953, 0) if model == AVISPINO else Vector3(0.51, 0.927, 0))
 	for x in [-0.556, 0.556]:
 		var wheel := Node3D.new()

@@ -69,7 +69,7 @@ const SECRETS := {
 	"dentaduras":"ezequiel", "gafas":"ezequiel", "marcadas":"", "bici":"vasile", "patio":"arturito",
 	"ateo":"anselmo", "trajes":"venancio", "embargo":"edmundo", "basura":"ecoletas",
 	"firmas":"alberto", "geranios":"josefa", "suegra":"alcalde", "tarifa":"koke", "confesion":"tomasa",
-	"coronas":"paca", "furgoneta":"paca", "papeles":"maruja", "extras":""
+	"coronas":"paca", "furgoneta":"paca", "papeles":"maruja", "tractor":"eusebio", "extras":""
 }
 const SECRET_P := 0.5                   # how often what he mutters is a secret
 
@@ -223,6 +223,8 @@ func available_secrets() -> Array:
 			"furgoneta":
 				if not story or G.stats.get("sintrom", "")!="done":
 					continue
+			"tractor":
+				if not story or G.stats.get("olivas","")!="done": continue
 			"papeles":
 				if not story or G.stats.get("archivo_maruja", "") != "done":
 					continue

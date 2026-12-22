@@ -322,8 +322,9 @@ func _scale_key(m: Control, scale: float) -> void:
 	m.draw_polyline([base+Vector2.UP*6,base,end,end+Vector2.UP*6],INK,2)
 	_text(m,plain,"%d m" % unit,Rect2(end.x+4,base.y-13,49,21),14,INK)
 
-func _landmarks(m, r: Rect2, origin: Vector2, scale: float, path: PackedVector2Array) -> void:
+func _landmarks(m, r: Rect2, origin: Vector2, scale: float, path: PackedVector2Array,parade_boxes: Array) -> void:
 	var blocked: Array[Rect2] = [compass,key,Rect2(r.get_center()-Vector2(14,14),Vector2(28,28))]
+	blocked.append_array(parade_boxes)
 	for box in ctrl.values():
 		blocked.append(box)
 	for hit in m._giver_hits:
@@ -393,9 +394,91 @@ func draw(m, scale: float, origin: Vector2, path: PackedVector2Array) -> void:
 	_list(m,side,distance)
 	_tabs(m,r)
 	_legend(m,r,scale,origin)
-	_landmarks(m,r,origin,scale,path)
+	var boxes := _parade_key(m,r,scale,origin) if is_instance_valid(m.parade) else []
+	_landmarks(m,r,origin,scale,path,boxes)
 	var suffix := "_touch" if Touch.on else ("_pad" if Controls.pad else "")
 	var foot: String = Loc.t(("map_foot_mark" if m.marking else "map_foot") + suffix)
 	if not Touch.on:
 		foot = Controls.pad_text(foot) if Controls.pad else foot.format({"move_keys": Controls.movement_keys(), "map_key": Controls.key_name("map")})
 	_text(m,plain,foot,Rect2(EDGE,r.end.y+6,m.size.x-EDGE*2,bottom-7),16,IVORY)
+
+# El trazo va bajo las rutas de navegación. La Estrella y la corona son tinta
+# del plano, no destinos seleccionables ni marcas en el minimapa.
+const AMBER := Color("ffcb51")
+func parade_route(m,scale: float,origin: Vector2) -> void:
+	var c = m.parade
+	c.prepare_route()
+	# Medir los trazos sobre la curva real incluye también el giro final por Zaragoza.
+	var start: float = c.royal_route.marks[352]
+	var end: float = c.royal_route.length-9.0
+	var dashes := PackedVector2Array()
+	while start<end:
+		dashes.append(origin+c.royal_route.point(start)*scale)
+		dashes.append(origin+c.royal_route.point(minf(end,start+9.0/scale))*scale)
+		start += 14.0/scale
+	m.draw_multiline(dashes,Color("89502a"),5.5,true)
+	m.draw_multiline(dashes,AMBER,3.2,true)
+
+func _badge(m,at: Vector2,crown: bool) -> void:
+	m.draw_circle(at,14,IVORY,true,-1,true)
+	m.draw_circle(at,12,RED if crown else BLUE,true,-1,true)
+	var pts := PackedVector2Array()
+	if not crown and m.parade.noel:
+		for j in 6:
+			var ray := Vector2.UP.rotated(j*PI/3)
+			m.draw_line(at,at+ray*10,IVORY,2.0,true)
+			for side in [-1,1]:
+				m.draw_line(at+ray*5,at+ray*7.5+ray.orthogonal()*side*2.7,IVORY,1.4,true)
+		return
+	if crown and m.parade.noel:
+		m.draw_rect(Rect2(at-Vector2(7,4),Vector2(14,11)),IVORY)
+		m.draw_rect(Rect2(at-Vector2(8,6),Vector2(16,3)),AMBER)
+		m.draw_line(at-Vector2(0,6),at+Vector2(0,7),AMBER,2.4)
+		for s in [-1,1]: m.draw_circle(at+Vector2(s*2.7,-7),2.65,AMBER,false,1.5,true)
+		return
+	if crown:
+		for p in [Vector2(-9,-5),Vector2(-4,0),Vector2(0,-7),Vector2(4,0),Vector2(9,-5),Vector2(6,5),Vector2(-6,5)]:
+			pts.append(at+p)
+		m.draw_line(at+Vector2(-6,7),at+Vector2(6,7),AMBER,1.3,true)
+	else:
+		for j in 10: pts.append(at+Vector2.UP.rotated(j*PI/5)*(4.6 if j%2 else 10))
+	m.draw_colored_polygon(pts,AMBER)
+
+func _parade_key(m,r: Rect2,scale: float,origin: Vector2) -> Array:
+	var c = m.parade
+	var pins := []
+	var player: Vector2 = origin+m.center*scale
+	if c.active:
+		if c.G.clock<c.OPENING_END: pins.append([c.route.point(c.lead_s),false])
+		pins.append([c.royal_route.point(c.royal_s),true])
+	var taken := []
+	for pin in pins:
+		var site: Vector2 = origin+pin[0]*scale
+		if not r.grow(-3).has_point(site): continue
+		for delta in FACE_OFFSETS:
+			var pos: Vector2 = site+delta*30
+			var box := Rect2(pos-Vector2.ONE*15,Vector2.ONE*30)
+			if not r.encloses(box) or _tools_rect(m,r).intersects(box) or not _space(m,box,player): continue
+			if box.intersects(compass) or box.intersects(key) or box.grow(12).has_point(r.get_center()): continue
+			if m.target!=null and box.grow(16).has_point(origin+m.target*scale): continue
+			if not taken.is_empty() and taken[0].intersects(box): continue
+			if pos!=site:
+				m.draw_line(site,pos,INK,1.5,true)
+				m.draw_circle(site,3,INK)
+			_badge(m,pos,pin[1])
+			taken.append(box)
+			break
+	var card := Rect2(r.position+Vector2(17,0),Vector2(250,69))
+	for dy in [0,82,164,246]:
+		card.position.y = r.end.y-156-dy
+		if card.position.y<r.position.y+88: break
+		if not _space(m,card,player) or taken.any(func(b):return card.intersects(b)): continue
+		if m.target!=null and card.grow(18).has_point(origin+m.target*scale): continue
+		_panel(m,card,IVORY,9,RED)
+		_badge(m,card.position+Vector2(23,19),false)
+		_badge(m,card.position+Vector2(23,50),true)
+		_text(m,pen,Loc.t("na_noel_title" if c.noel else "na_route_title"),Rect2(card.position+Vector2(41,5),Vector2(200,29)),22,RED)
+		_text(m,plain,c.next_view(),Rect2(card.position+Vector2(41,34),Vector2(200,27)),16,BLUE)
+		taken.append(card)
+		break
+	return taken

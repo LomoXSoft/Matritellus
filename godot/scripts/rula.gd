@@ -14,7 +14,9 @@ const TRACK := 0.647
 var front_roll := 0.0
 var panel: int
 
-func _init(livery: Livery = Livery.BLUE_06) -> void:
+var tuned := false
+
+func _init(livery: Livery = Livery.BLUE_06, competition := false) -> void:
 	super("rula")
 	var colours: Dictionary = COLOURS[livery]
 	paint = colours.base
@@ -24,6 +26,11 @@ func _init(livery: Livery = Livery.BLUE_06) -> void:
 	title = "La Rula RR"
 	top_speed = 60.0 / 3.6
 	thrust = Vector2(6.1, 3.75)
+	tuned = competition and livery==Livery.BLUE_06
+	if tuned:
+		title = "Rula RR Mototrucá"
+		top_speed = 72.0 / 3.6
+		thrust = Vector2(6.7,4.2)
 	start_delay = 0.14
 	horn_hz = 627.0
 	saddle = Vector3(-0.15, 0.953, 0)
@@ -62,7 +69,7 @@ func build(_crate: bool) -> void:
 	rod(0x87523b, 0.172, 0.603, 0.299, 0.523, 0.039, 0.122)
 	ball(0xb68051, 0.149, 0.591, 0.15, 0.199, 0.068, 0.062).rotation.z = -0.28
 	rod(0x87523b, 0.014, 0.625, -0.511, 0.769, 0.03, 0.143)
-	rod(CHROME, -0.426, 0.744, -0.859, 0.885, 0.058, 0.158)
+	rod(LEMON if tuned else CHROME, -0.426, 0.744, -0.859, 0.885, 0.058, 0.158)
 	rod(DARK, -0.843, 0.88, -0.909, 0.901, 0.037, 0.158)
 	# Long black saddle rising into the tank, matching plastics and stripe.
 	box(paint, -0.566, 0.887, 0, 0.72, 0.06, 0.207, -0.151)
@@ -80,7 +87,7 @@ func build(_crate: bool) -> void:
 		box(WHITE, 0.213, 0.761, 0.171*s, 0.21, 0.016, 0.006, 0.54)
 		box(paint, -0.303, 0.79, 0.108*s, 0.512, 0.159, 0.053, 0.05)
 		_plate(s)
-	P.merge_under(frame)
+	_merge_shell(frame)
 	for s in [1, -1]:
 		var peg := P.part("box", DARK, Vector3(-0.093, 0.398, s*0.181), Vector3(0.094, 0.041, 0.162))
 		frame.add_child(peg)
@@ -105,12 +112,12 @@ func build(_crate: bool) -> void:
 	axle(IRON, 0.37, 1.063, 0.035, 0.257)
 	bars(0.372, 1.064, 0.388, bar_height-1.064)
 	axle(stripe, 0.325, 1.141, 0.026, 0.255)
-	P.merge_under(fork)
+	_merge_shell(fork)
 	_group(mirror, Vector3(0.31, bar_height, 0.213), fork)
 	bar(DARK, origin, Vector3(0.335, 1.308, 0.355), 0.011)
 	ball(DARK, 0.335, 1.308, 0.355, 0.028, 0.052, 0.081)
 	ball(CHROME, 0.32, 1.308, 0.355, 0.017, 0.045, 0.07)
-	P.merge_under(mirror)
+	_merge_shell(mirror)
 	_headlight(Vector3(0.59, 1.027, 0))
 	_wheel(-TRACK, REAR, frame)
 	_wheel(TRACK, FRONT, fork)
@@ -121,7 +128,7 @@ func _wheel(x: float, radius: float, parent: Node3D) -> void:
 	wheels.append(wheel)
 	_group(wheel, Vector3(x, radius, 0), parent)
 	hoop(RUBBER, x, radius, 0, radius-0.065, 0.055)
-	hoop(CHROME, x, radius, 0, radius-0.123, 0.016)
+	hoop(LEMON if tuned else CHROME, x, radius, 0, radius-0.123, 0.021 if tuned else 0.016)
 	for j in 24:
 		var a := TAU*j/24.0
 		var d := Vector2.from_angle(a)

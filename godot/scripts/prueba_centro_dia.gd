@@ -225,15 +225,17 @@ func _afternoon(t,g,c,shots: bool) -> void:
 	t._check(not r.at_centre(clerk) and not g.paseos.out(clerk) and clerk.still and clerk.p.distance_to(clerk.home)<0.1,"Nocturno back on shift")
 	var unlocked: Dictionary = g.unlocked.duplicate()
 	g.unlocked.apuestas = 1
+	g.weekday = 3
 	g.apuestas.place_npc()
 	g.marcas._list = _others(g,"cuartos")
 	g.stats.cuartos = {"next":g.apuestas.now_h()+1}
 	var bettor = g.named.cuartos
 	r.tick(99)
-	t._check(r.at_centre(bettor),"Julianito between matches")
+	t._check(not r._centre_free(bettor) and g.apuestas.venue=="centro" and bettor.p==c.WALK[-1],"Julianito visits on Thursday without entering the guest draw")
 	g.stats.cuartos.next = -1
 	r.tick(99)
-	t._check(not r.at_centre(bettor) and bettor.p.distance_to(g.apuestas.spot())<1,"Julianito back for betting")
+	t._check(g.apuestas.open_now() and bettor.p==c.WALK[-1],"Opening bets does not interrupt the visit")
+	g.weekday = 0
 	g.unlocked = unlocked
 	g.apuestas.place_npc()
 	g.stats = old_stats

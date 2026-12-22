@@ -31,6 +31,10 @@ const SPECS := {
 		"colors": [0x6fb7e6, 0xe6c229, 0xf4f4f0, 0x8d99ae, 0xf3e2b3, 0x3b5fa8, 0xef7f1a, 0x8a6a48, 0xef8fa9, 0x26262b]},
 	"cuatrolatas": {"name": "Renol 4L", "offroad": 0.88, "max": 22.0, "acc": 6.5, "turn": 0.55, "mass": 850.0, "hp": 100.0, "len": 3.65, "wid": 1.65, "body": 0.72, "cab": 0.62, "cab_len": 2.1, "cab_z": -0.45, "wheel": 0.35,
 		"smoke": 1.5, "colors": [0xf2f0e6, 0xe8a818, 0xc82220, 0xc4683c, 0xc9b478, 0x6aa6d4, 0x5c7c48]},
+	"primo": {"name": "Primo Armazón", "max": 26.0, "acc": 5.3, "turn": 0.53, "mass": 1920.0, "hp": 211.0, "len": 5.4, "wid": 2.09, "body": 0.86, "cab": 1.31, "cab_len": 1.26, "cab_z": 1.21, "wheel": 0.38,
+		"sound": "diesel", "smoke": 2.25, "rack_z": -1.0, "colors": [0x35485d]},
+	"brofost": {"name": "Brofost", "max": 22.0, "acc": 4.1, "turn": 0.53, "mass": 2140.0, "hp": 230.0, "len": 5.4, "wid": 2.09, "body": 0.86, "cab": 1.31, "cab_len": 1.26, "cab_z": 1.21, "wheel": 0.38,
+		"sound": "diesel", "smoke": 2.25, "rack_z": -1.0, "colors": [0xf6f6f1]},
 	"z15": {"name": "Z15", "offroad": 0.9, "dirt": 1.0, "max": 24.4, "acc": 5.2, "turn": 0.5, "mass": 1150.0, "hp": 175.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
 		"smoke": 2.4, "colors": [0xf4f4f0, 0xc9ced3, 0x1f1f24]},
 	"tractor": {"name": "Súper Hebro 555", "max": 11.0, "acc": 4.5, "turn": 0.6, "mass": 2800.0, "hp": 400.0, "len": 3.5, "wid": 1.9, "body": 0.9, "cab": 0.0, "cab_len": 1.25, "cab_z": -0.75, "wheel": 0.5, "offroad": 1.0,
@@ -59,6 +63,8 @@ static var _tail_on: StandardMaterial3D
 
 var kind := ""
 var paint := 0
+var factory_paint := 0
+var metallic := false
 var spec: Dictionary
 var r := 1.0             # rough radius, for bumping villagers and street furniture
 var off := 1.0           # nose/tail offset of those bump circles
@@ -5526,6 +5532,7 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 	if spec.has("colors") and not (hex in spec["colors"]):       # each make only comes in its own colours
 		hex = spec["colors"].pick_random()
 	paint = hex
+	factory_paint = paint
 	hp = spec["hp"]
 	r = spec["wid"] * 0.6
 	off = spec["len"] * 0.27
@@ -5630,6 +5637,8 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 				var cap := Parts.part("cyl", hub, Vector3(sx * (fat / 2.0 - 0.03), 0, 0), Vector3(wr * big * 0.55, 0.1, wr * big * 0.55))
 				cap.rotation.z = PI / 2.0
 				w.add_child(cap)
+				if kind in ["brofost","primo"]:
+					preload("res://scripts/furgoneta_body.gd").rim(w,sx)
 			add_child(w)
 			wheels.append(w)
 
@@ -5703,6 +5712,10 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 ## The bodywork made of boxes, as every car was before it had a model (and still is where it has none). Returns how
 ## high it stands.
 func _box_body(hex: int, by: float, top: float) -> float:
+	if kind == "primo":
+		return preload("res://scripts/primo_body.gd").new().build(self)
+	if kind == "brofost":
+		return preload("res://scripts/brofost_body.gd").new().build(self)
 	var wid: float = spec["wid"]; var length: float = spec["len"]; var bh: float = spec["body"]; var cab: float = spec["cab"]
 	var black := 0x26262b
 	if not spec.get("custom", false):
@@ -6072,14 +6085,16 @@ func place(pos: Vector2, heading: float) -> void:
 # ---------------- down onto the drawn earth ----------------
 ## The user, 1 Dec 2026: «El tunero parece que flota en tierra». Every car stands on the physics' ground, the level of
 ## the asphalt; off the streets the town draws its earth, its fields and its tracks lower (MapData.drawn_depth: up to
-## 18 cm), and the car was seen that much over them. What is seen of it goes down by the least depth under its four
-## wheels (`dip`), little by little; its body, its springs, its jumps and everything that asks where it is stay as they
-## were. The model and the cockpit are under `inner`, which goes down; the tyres turn with their VehicleWheel3D, so the
-## first time a car goes down they are moved to a holder under `inner` that takes the wheel's place each physics tick
+## 18 cm). The car settles by the least depth under its four wheels or rises by their mean pavement height.
+## Only the model and cockpit move under `inner`. The body, springs and jumps stay as they were.
+## The tyres turn with their VehicleWheel3D, so the first time a car shifts vertically they are moved
+## to a holder under `inner` that takes the wheel's place each physics tick
 ## (the wheels' own transforms are set before this runs). Never on a circuit (arcade), and only near the camera.
 const DIP_EVERY := 0.25         # how often the ground under the wheels is looked at (seconds)
 const DIP_RATE := 0.6           # how fast it settles (metres a second)
 const DIP_NEAR := 140.0         # farther from the camera than this it is left as it is
+# Signed visual offset. Positive on the low ground sheets, negative on
+# raised paving. The rigid body and all four springs stay on the terrain.
 var dip := 0.0
 var _dip_want := 0.0
 var _dip_t := 0.0
@@ -6094,13 +6109,22 @@ func _dip_tick(dt: float) -> void:
 		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 		if cam != null and cam.global_position.distance_to(global_position) < DIP_NEAR:
 			var want := 1.0
+			var lift := 0.0
 			for w in wheels:
-				want = minf(want, MapData.drawn_depth(Vector2(w.global_position.x, w.global_position.z)))
-			_dip_want = want if not wheels.is_empty() else 0.0
+				var patch := Vector2(w.global_position.x, w.global_position.z)
+				var depth := MapData.drawn_depth(patch)
+				want = minf(want, depth)
+				if depth == 0.0:
+					# Share the pavement lift between the tyres. A single
+					# wheel brushing a kerb must not lift the whole vehicle.
+					var rise := MapData._up(patch)
+					if rise > 0.0 and not MapData.on_deck(patch):
+						lift += rise
+			_dip_want = want - lift / wheels.size() if not wheels.is_empty() else 0.0
 	if dip != _dip_want:
 		dip = move_toward(dip, _dip_want, DIP_RATE * dt)
 		inner.position.y = -dip
-		if _hubs.is_empty() and dip > 0.0:
+		if _hubs.is_empty() and dip != 0.0:
 			_make_hubs()
 	for pair in _hubs:
 		if is_instance_valid(pair[0]):
@@ -6161,7 +6185,10 @@ func repair() -> void:
 	smoke.emitting = false
 
 ## Gives the car a fresh coat of paint (always a different colour from its current one).
-func repaint(new_hex := -1) -> int:
+func repaint(new_hex := -1,metal := false) -> int:
+	if kind in ["pitufo","tricornio"]:
+		return paint
+	metallic = metal and kind!="yondir"
 	var pool: Array = []
 	var own: Array = spec.get("colors", [])
 	for col in (own if own.size() >= 2 else RESPRAY):
@@ -6170,9 +6197,15 @@ func repaint(new_hex := -1) -> int:
 	if pool.is_empty():
 		pool = RESPRAY.duplicate()
 	var chosen: int = new_hex if new_hex >= 0 else int(pool.pick_random())
+	if kind=="yondir":
+		chosen = Modelos.yondir_paint(new_hex) if new_hex>=0 else (Modelos.Y_GREEN if paint==Modelos.Y_YELLOW else Modelos.Y_YELLOW)
 	paint = chosen
-	if model != null:
-		Modelos.repaint(kind, model, paint)
+	if kind in ["brofost","primo"]:
+		var coat: StandardMaterial3D = inner.get_node(kind.capitalize()).enamel
+		coat.albedo_color = Parts.col(paint)
+		coat.metallic = 0.52 if metallic else 0.0
+	elif model != null:
+		Modelos.repaint(kind, model, paint, metallic)
 	else:
 		var pmat: StandardMaterial3D = Parts.mat(paint)
 		for ch in inner.get_children():

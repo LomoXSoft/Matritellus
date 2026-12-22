@@ -188,7 +188,20 @@ func tick(dt: float) -> void:
 	for c in letters():
 		if c.get("done", false) or now < float(c["due"]) or G.llamadas.pending(String(c["to"])):
 			continue
-		if not G.named.has(String(c["to"])):
+		var id: String = c["to"]
+		if id in G.folk.amistad.BY_POST:
+			# Table players, couriers and the bullring cast answer in writing.
+			var previous: int = G.folk.amistad.level(id)
+			_received(c)
+			if G.folk.amistad.level(id)>previous:
+				G.comunidad.note(Loc.t("amistad_correo") % G.comunidad.name_of(id))
+			else:
+				var replies: Array = Loc.t("carta_bien_x" if c["good"] else "carta_mal_x")
+				var reply: Array = Loc.speaker(replies[int(c.get("k",0))%replies.size()],G.comunidad.female(id))
+				G.comunidad.note(G.comunidad.name_of(id)+"  ·  "+String(reply[0]))
+			G._save(G.save_si)
+			return
+		if not G.named.has(id):
 			c["done"] = true                 # (nobody of that name in this town now)
 			continue
 		_ring(c)
@@ -206,14 +219,23 @@ func _ring(c: Dictionary) -> void:
 	if not (pool is Array):                  # (nobody wrote them calls of their own: the town's)
 		pool = Loc.t("carta_bien_x" if c["good"] else "carta_mal_x")
 	var said: Array = Loc.speaker(pool[int(c.get("k", 0)) % pool.size()], who.voice.ends_with("_f"))
-	G.llamadas.ring({"npc": id, "say": said, "plain": true, "after": _received.bind(c), "valid": func(): return not c.get("done", false)})
+	# A reply is another chance to catch up with a neighbour who is
+	# normally busy at the counter. Never deliver a gift over the phone.
+	var story: int = G.folk.amistad.pending(id) if c["good"] else 0
+	if story==3 and (G.folk.amistad.GIFTS.has(id) or id=="izan_pre"):
+		story = 0
+	if story>0:
+		said = said + [Loc.t("amistad_voz_"+id)[story-1]]
+	G.llamadas.ring({"npc": id, "say": said, "plain": true, "after": _received.bind(c,story), "valid": func(): return not c.get("done", false)})
 
 ## the call is over: their trust goes up or down
-func _received(c: Dictionary) -> void:
+func _received(c: Dictionary, story := 0) -> void:
 	if c.get("done", false):
 		return
 	c["done"] = true
 	G.folk.add(String(c["to"]), int(c.get("gain", UP if c["good"] else DOWN)))
+	if story>0:
+		G.folk.amistad._finish(c["to"],story)
 
 # ---------------- at the window ----------------
 ## talking to whichever is on (game.gd talk_to): his greeting, and Hablar / Enviar una carta / Salir in the bubble
@@ -239,11 +261,16 @@ func can_send() -> bool:
 
 ## whom you can write to: the people with a name of their own you know, in the Agenda's order
 func recipients() -> Array:
-	return G.folk.ids().filter(func(id): return G.named.has(id) and id != "goat" and G.named[id].voice != "goat")
+	var result: Array = G.folk.ids().filter(func(id): return G.named.has(id) and id != "goat" and G.named[id].voice != "goat")
+	for id in G.folk.amistad.BY_POST:
+		if G.comunidad.met(id) and id not in result:
+			result.append(id)
+	return result
 
 ## Hablar: his next story (the two of them tell the same six, each his way)
 func _story(n) -> void:
 	G.phase = _before
+	if G.folk.amistad.chat(n): return
 	var key: String = "mili_" + String(n.id)
 	var k: int = int(G.stats.get(key, 0)) % STORIES
 	G.stats[key] = (k + 1) % STORIES
@@ -485,7 +512,7 @@ func _show_to() -> void:
 	if _to == null or _to_list.is_empty():
 		return
 	var id: String = _to_list[_to_i % _to_list.size()]
-	_to.text = G.named[id].shown_name() if G.named.has(id) else id
+	_to.text = G.folk_name(id)
 
 func to_id() -> String:
 	return String(_to_list[_to_i % _to_list.size()]) if not _to_list.is_empty() else ""

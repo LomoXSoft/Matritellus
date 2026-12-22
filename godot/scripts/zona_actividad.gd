@@ -29,13 +29,13 @@ func _logo(taxi: bool) -> String:
 			svg += '</g><circle cx="0" cy="-106" r="8" fill="#c74a30" stroke="#fffae8" stroke-width="4"/></g>'
 	return svg + "</svg>"
 
-func setup(game, point: Vector2, taxi: bool) -> void:
+func setup(game, point: Vector2, taxi: bool, art := "") -> void:
 	hide()
 	game.add_child(self)
 	place(point)
 	add_child(ring)
 	var img := Image.new()
-	img.load_svg_from_string(_logo(taxi), 2.0)
+	img.load_svg_from_string(_logo(taxi) if art=="" else SVG+art+"</svg>", 2.0)
 	img.generate_mipmaps()
 	icon.texture = ImageTexture.create_from_image(img)
 	icon.pixel_size = 1.65 / img.get_width()
@@ -49,8 +49,8 @@ func place(point: Vector2) -> void:
 	p = point
 	position = Vector3(p.x, MapData.foot(p) + 0.09, p.y)
 
-func update_marker(game, unlocked: bool, available: bool) -> void:
-	visible = unlocked and not game.indoors and not game.hud_hidden and not game.cine_lock and game.phase in ["play","free"]
+func update_marker(game, unlocked: bool, available: bool, interior := false) -> void:
+	visible = unlocked and game.indoors == interior and not game.hud_hidden and not game.cine_lock and game.phase in ["play","free"]
 	ready_today = visible and available and game.trabajos._free()
 	if not visible:
 		return

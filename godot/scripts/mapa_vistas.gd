@@ -18,7 +18,7 @@ const VIEWS := 3
 const GAMES := 2
 ## who runs each game (their photo on the map) and where it is played, by the register's id
 const GAME_FACE := {"box": "vip", "riña": "henry", "ajedrez_humano": "alcalde", "recress_juegos": "katakumba", "taxi": "koke",
-	"carreras": "xandro", "apuestas": "cuartos"}
+	"carreras": "xandro", "aceituna":"eusebio", "apuestas": "cuartos", "perdices": "saturnino"}
 const NOT_NEIGHBOURS := ["goat", "dronero"]      # (El del dron: not pointed out, the user, 12 Dec 2026: dron.gd)
 const PHOTOS_A_GO := 3          # new photos asked for at a time (a SubViewport each: marcas.gd photo), not 48 at once
 
@@ -111,13 +111,17 @@ func game_place(id: String):
 			if G.get("recress") == null or G.recress.sala == null:
 				return null
 			return G.recress.sala.door_out
+		"perdices":
+			return G.vecinos_patos.zone.p if G.get("vecinos_patos")!=null else null
+		"aceituna":
+			return G.olivas.marker() if G.get("olivas")!=null else null
 		"taxi":
 			return G.koke.zone.p if G.get("koke") != null else null
 		"carreras":
 			return G.xandro.zone.p if G.get("xandro") != null else null
 		"apuestas":
 			if G.get("apuestas") != null:
-				return G.apuestas.spot()
+				return G.apuestas.zone.p
 	var n = G.named.get(String(GAME_FACE.get(id, "")))          # (anybody else: wherever they stand)
 	if n != null and is_instance_valid(n) and not bool(n.away):
 		return G._reach(n.p)

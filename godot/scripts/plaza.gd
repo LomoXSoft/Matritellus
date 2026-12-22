@@ -56,6 +56,8 @@ var water: Vector2              # the fountain, on the map
 var _low := 0.0                 # the Arroyuelo, from the square's level (about -SUNK; near 0 on a map baked before that)
 var _lamps: Array = []
 
+var balcony_poles: Array[Node3D] = []
+
 func build(world) -> void:
 	W = world
 	var th: Dictionary = MapData.townhall
@@ -511,6 +513,7 @@ func _hall() -> void:
 		pole.position = Vector3(flags[i][0], H1 + 1.05, 0.9)
 		pole.rotation.x = 0.5
 		add_child(pole)
+		balcony_poles.append(pole)
 		pole.add_child(Parts.part("cyl", 0x3a3a3a, Vector3(0, 1.2, 0), Vector3(0.025, 2.4, 0.025)))
 		var stripes: Array = flags[i][1]
 		var across: bool = flags[i][2]              # bands one over another, or halves side by side

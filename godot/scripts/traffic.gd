@@ -73,8 +73,15 @@ var _cells := {}              # by map cell (Vector2i -> Array), so each car onl
 var _still_cells := {}        # same lifetime as _still, even if an entry wakes up between two snapshots
 var split_index := not OS.get_cmdline_user_args().has("--trafico-indice-entero")
 
+const Brofost = preload("res://scripts/brofost.gd")
+const Primo = preload("res://scripts/primo.gd")
+var brofost: Brofost
+var primo: Primo
+
 func setup(game_) -> void:
 	game = game_
+	brofost = Brofost.new(game)
+	primo = Primo.new(game)
 
 ## While the game loads: a car of each of the commoner makes, built and put away, so that the first ones to drive into
 ## view do not have to be built there and then (that was a hitch each time).
@@ -114,7 +121,7 @@ func _rails(e: Dictionary, c, cp: Vector2, far: float, dt: float) -> bool:
 	var want: bool
 	if on:
 		want = not (far < RAILS_BACK or (seen and far < RAILS_FROM - 20.0))
-		if not want and not _clear_of_cars(c, cp):
+		if not want and not room_for_car(cp, c.spec["len"], c):
 			want = true                               # (it would land on top of another: one more tick along the lane)
 	else:
 		want = far > RAILS_FROM or (far > RAILS_HIDDEN and not seen)
@@ -139,8 +146,8 @@ func _off_rails(e: Dictionary, c) -> void:
 	c.linear_velocity = f * v
 	c.angular_velocity = Vector3.ZERO
 
-func _clear_of_cars(c, cp: Vector2) -> bool:
-	var room: float = float(c.spec["len"]) * 0.5 + 2.2
+func room_for_car(cp: Vector2, length_m: float, c = null) -> bool:
+	var room := length_m * 0.5 + 2.2
 	for o in game.cars:
 		if is_instance_valid(o) and o != c and o.visible and (o.p as Vector2).distance_squared_to(cp) < room * room:
 			return false
@@ -200,6 +207,10 @@ func _put_away(c) -> void:
 	_pool.append(c)
 
 func clear() -> void:
+	if brofost != null and not brofost.taken:
+		brofost.reset()
+	if primo != null and not primo.taken:
+		primo.reset()
 	if game.recadera.neighbour != null:
 		game.recadera.neighbour.reset()
 		for slot in game.recadera.youth:
@@ -265,9 +276,13 @@ func adopt(c, goal = null) -> Dictionary:
 func release(e: Dictionary) -> void:
 	list.erase(e)
 
-## puts a neighbour's car on the road at junction a, heading for junction b
-func add(kind: String, hex: int, a: int, b: int) -> Dictionary:
+## Ambient traffic can try again on the next spawn. Scripted drivers choose
+## their own sites and expect a car back even when repositioning it immediately.
+func add(kind: String, hex: int, a: int, b: int, check_room := false) -> Dictionary:
 	var u: Vector2 = (MapData.nodes[b] - MapData.nodes[a]).normalized()
+	var start: Vector2 = MapData.nodes[a] + Vector2(-u.y, u.x)
+	if check_room and not room_for_car(start, CarS.SPECS[kind]["len"]):
+		return {}
 	var c = null
 	for old in _pool:                            # one of that make that was put away, if there is one (any colour: hex 0)
 		if is_instance_valid(old) and old.kind == kind and hex == 0:
@@ -280,12 +295,12 @@ func add(kind: String, hex: int, a: int, b: int) -> Dictionary:
 		c.repair()
 		c.flip_told = false
 		c.last_impact = 0.0
-		c.place(MapData.nodes[a] + Vector2(-u.y, u.x) * 1.0, atan2(u.x, u.y))
+		c.place(start, atan2(u.x, u.y))
 		c.reset_physics_interpolation()
 	else:
 		c = CarS.new()
 		game.add_child(c)
-		c.setup(kind, hex, MapData.nodes[a] + Vector2(-u.y, u.x) * 1.0, atan2(u.x, u.y))
+		c.setup(kind, hex, start, atan2(u.x, u.y))
 		c.seat(game.officer_look(kind) if (kind == "pitufo" or kind == "tricornio") else game.driver_look(), 0, true)
 	var e := {"car": c, "a": a, "b": b, "wait": 0.0, "honk": 0.0, "lat": 1.0, "stuck": 0.0, "rev": 0.0, "rs": 1.0, "tries": 0}
 	list.append(e)
@@ -309,11 +324,15 @@ func _clear_parked(car) -> void:
 ## Keys are the two ends of a stretch, either way round (closed_key). No new car comes out on them, and those on them
 ## are taken away when nobody is looking.
 var closed := {}
+# Los cortes móviles se retiran sin tocar los de carreras, Mototruca o Sabotaje.
+var parade := {}
 static func closed_key(a: int, b: int) -> int:
 	return mini(a, b) * 100000 + maxi(a, b)
 
 func is_closed(a: int, b: int) -> bool:
-	return not closed.is_empty() and closed.has(closed_key(a, b))
+	if closed.is_empty() and parade.is_empty(): return false
+	var key := closed_key(a, b)
+	return closed.has(key) or parade.has(key)
 
 ## Cars driven by somebody else that the town's must see all the same (xandro.gd's rivals and its tractor, which are not
 ## in game.cars): set and cleared by whoever drives them.
@@ -380,7 +399,7 @@ func _spawn(pp: Vector2) -> void:
 		kind = "julietta"
 	if not game.police.chasing and not has_patrol() and randf() < 0.3:
 		kind = "pitufo"                     # one of Los Pitufos doing the rounds: harmless, unless it sees a turbo
-	add(kind, 0, a, b)
+	add(kind, 0, a, b, true)
 
 ## is one of Los Pitufos out on its beat?
 func has_patrol() -> bool:
@@ -539,6 +558,9 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 	var cycling: bool = errand != null and errand.ready_to_ride(dt)
 	var deliveries := []
 	if not game.coop and not frozen:
+		if MapData.town == "" and max_cars > 0:
+			brofost.tick(dt, pp)
+			primo.tick(dt, pp)
 		for slot in game.recadera.youth:
 			if slot.ready_to_ride(dt):
 				deliveries.append(slot)
@@ -651,7 +673,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var hw: float = MapData.fitted_hw(s)
 		var half: float = c.spec["wid"] / 2.0
 		var nose: float = c.spec["len"] / 2.0
-		var lane := clampf(hw * 0.3, 0.6, 1.25)        # keep right
+		var lane: float = e.get("kerb", clampf(hw * 0.3, 0.6, 1.25))   # keep right, pull over at a delivery
 		var heading: float = c.h
 		var f := Vector2(sin(heading), cos(heading))
 		var side := Vector2(-f.y, f.x)
@@ -772,7 +794,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var stop := false
 		var honk := false
 		e["at_light"] = false
-		if lights != null and not duty and not auto:          # a red light ahead (semaforos.gd): brake for the line, and wait at it
+		if lights != null and not duty and (not auto or e.has("delivery")):          # a red light ahead (semaforos.gd): brake for the line, and wait at it
 			var lg: float = lights.gap(e, cp, nose, speed)
 			if lg >= 0.0:
 				want = minf(want, sqrt(2.0 * 3.0 * maxf(0.0, lg - 0.5)) + 0.3)      # (braking at 3 m/s² to stop at it)

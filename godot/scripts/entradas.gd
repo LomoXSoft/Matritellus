@@ -103,6 +103,8 @@ func shops() -> Array:
 	if asd != null and asd.get("dentro") != null:  # the roast chicken shop "Javi" of the Calle de los Arcos (its set: asador_dentro.gd)
 		out.append(asd.dentro)
 	if G.world != null:
+		if not G.coop and G.get("garaje_casa")!=null:
+			out.append_array(G.garaje_casa.shops.values())
 		for key in ["cash_mover","alameda_decoracion"]:
 			var showroom = G.world.get(key)
 			if showroom != null:
@@ -165,6 +167,9 @@ func shops() -> Array:
 	var tapas = G.world.get("taperia") if G.world!=null else null
 	if tapas!=null and tapas.dentro!=null:
 		out.append(tapas.dentro)
+	var bar = G.world.get("cerveceria_terradas") if G.world!=null else null
+	if bar!=null and bar.dentro!=null:
+		out.append(bar.dentro)
 	var igd = G.world.get("iglesia_dentro") if G.world != null else null
 	if igd != null and igd.get("puerta") != null:  # the parish church of El Salvador, free to visit when there is no mass (its set: iglesia_dentro.gd; Eventos's `misa` shuts it)
 		out.append(igd.puerta)
@@ -230,12 +235,15 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["trasgo", "dentro", "set_trasgo"],
 	["reencuentro", "dentro", "set_reencuentro"],
 	["taperia", "dentro", "set_taperia"],
+	["cerveceria_terradas", "dentro", "set_prorroga"],
 	["iglesia_dentro", "puerta", "set_iglesia"],
 	["", "casa", "set_casa"]]
 
 ## "en el banco" for someone inside the bank's set; "" in the town, or in a set with no words yet
 func where_words(p: Vector2) -> String:
 	var place = set_at(p)
+	if place and place.get("enter_key")!=null and str(place.enter_key).begins_with("gar_enter_"):
+		return Loc.t("gar_set_"+place.id)
 	if place == null:
 		return ""
 	for e in SET_WORDS:
@@ -249,6 +257,8 @@ func where_words(p: Vector2) -> String:
 
 ## canonical set id for a place inside a set ("" outside)
 func set_id_of(place) -> String:
+	if place and place.get("enter_key")!=null and str(place.enter_key).begins_with("gar_enter_"):
+		return "gar_set_"+place.id
 	if place == null:
 		return ""
 	for e in SET_WORDS:
@@ -262,6 +272,9 @@ func set_id_of(place) -> String:
 
 ## exterior door position in town for a given set_id (used to show co-op peers who are indoors on the map)
 func door_of_set_id(sid: String, fallback: Vector2) -> Vector2:
+	if sid.begins_with("gar_set_"):
+		var room = G.garaje_casa.shops.get(sid.trim_prefix("gar_set_"))
+		return room.door_out if room else fallback
 	if sid == "":
 		return fallback
 	for e in SET_WORDS:

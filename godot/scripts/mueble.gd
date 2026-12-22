@@ -16,6 +16,7 @@ func build(id: String,collide := true) -> void:
 	var c: int = it[6]
 	var trim: int = it[7]
 	match it[2]:
+		"festive": _festive(id,c,trim)
 		"pot","rug","bear","ball","doll","cactus":
 			_market_piece(id,w,d,c,trim)
 		"trophy":
@@ -476,3 +477,51 @@ func cover(pillow: Vector3) -> Node3D:
 	for part in quilt.get_children():
 		part.layers = 1 << 10
 	return quilt
+
+func _festive(id: String,c: int,trim: int) -> void:
+	var gold := 0xffc54a
+	match id:
+		"na_abeto":
+			drum(Vector3.ZERO,0.16,0.21,0.32,0x924936)
+			for j in 4:
+				var r := 0.46-j*0.075
+				var y := 0.26+0.29*j
+				drum(Vector3.UP*y,r,0.008,0.58,c if j%2==0 else 0x246649,14)
+				for k in 9:
+					var v := Vector3(r*0.86,y+0.076,0).rotated(Vector3.UP,k*TAU/9+j)
+					ball(v,0.044,gold if (j+k)%2 else trim)
+			for j in 5:
+				var end := Vector3.UP.rotated(Vector3.BACK,j*TAU/5)*0.14
+				bar(Vector3.UP*1.74,Vector3.UP*1.74+end,0.046,0.046,gold)
+			height_m = 1.88
+		"na_flor":
+			drum(Vector3.ZERO,0.097,0.131,0.22,0xb65d39)
+			drum(Vector3.UP*0.18,0.14,0.14,0.04,gold)
+			for j in 3:
+				for k in 7:
+					var v := Vector3(0.135-j*0.025,0.26+0.068*j,0).rotated(Vector3.UP,k*TAU/7+j)
+					ball(v,0.085,c if j==0 else trim,0.44,7,4)
+			ball(Vector3.UP*0.409,0.043,gold)
+			height_m = 0.46
+		"na_velas":
+			drum(Vector3.ZERO,0.18,0.22,0.053,gold)
+			for k in 13:
+				var v := Vector3(0.164,0.075,0).rotated(Vector3.UP,k*TAU/13)
+				ball(v,0.06,c,0.8)
+				if k%2: ball(v+Vector3.UP*0.04,0.028,trim)
+			for j in 3:
+				var v := Vector3(0.075,0.049,0).rotated(Vector3.UP,j*TAU/3)
+				drum(v,0.046,0.046,0.12+0.06*j,trim)
+				ball(v+Vector3.UP*(0.15+0.06*j),0.018,gold,2.1)
+			height_m = 0.36
+		"na_portal":
+			box(-0.45,0,-0.21,0.9,0.055,0.42,c)
+			for side in [-1,1]:
+				box(0.37*side-0.025,0,0.10,0.05,0.48,0.06,c)
+				bar(Vector3(side*0.45,0.43,0),Vector3(0,0.62,0),0.045,0.42,c)
+				drum(Vector3(side*0.197,0.05,0),0.1,0.045,0.23,0x4275ab if side>0 else 0x547353)
+				ball(Vector3(side*0.197,0.33,0),0.085,0xffcf99)
+			ball(Vector3(0,0.605,-0.19),0.065,trim)
+			ball(Vector3(0,0.125,-0.098),0.11,CREAM,0.65)
+			ball(Vector3(-0.072,0.181,-0.098),0.049,0xffcf99)
+			height_m = 0.67

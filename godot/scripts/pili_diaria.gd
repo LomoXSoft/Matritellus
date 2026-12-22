@@ -74,6 +74,7 @@ func _finish(id: int,token: int) -> void:
 		return
 	data.bag.pop_back()
 	data["day"] = G.day_n
+	G.chismes.mission_over("pili_diaria")
 	data["last"] = id
 	var unlock: bool = data.bag.is_empty() and not data.get("badge",false)
 	if unlock:

@@ -19,6 +19,7 @@ const NEWS := {
 	"trapos": ["trapos_title","aparador","eufrasia","APARECE EL APARADOR DE LA EUFRASIA",
 		"El mueble de la difunta ha aparecío en una tienda de segunda mano. Nadie recuerda haberlo sacao de su casa, aunque medio pueblo sabía dónde estaba.",
 		"«Yo de eso no sé na»,","La Eufrasia, en vida. El aparador, en Cash Mover.","aseguran catorce vecinos."],
+	"olivas": ["ol_title","olivas","","Una familia de Madridejos consigue repartir una herencia sin dejarse de hablar"],
 	"archivo": ["ar_title","archivo","","Dos mellizas nacidas en días distintos\nprovocan una crisis en la radio local"],
 	"sintrom": ["sin_title","sintrom","","El IMSERSO toma Cavernas"],
 	"mazo": ["mazo_title","costura","","La plaza vuelve a abrir y la Josefa\nrecupera la máquina de coser",
@@ -77,6 +78,7 @@ static func _title(issue: Dictionary) -> String:
 
 static func headline(issue: Dictionary) -> String:
 	var id := String(issue.id)
+	if id=="olivas": return Loc.t("ol_news")
 	if id=="archivo": return Loc.t("ar_news")
 	if id=="sintrom":
 		return Loc.t("sin_news")
@@ -97,7 +99,12 @@ static func article(issue: Dictionary) -> Dictionary:
 	var article_text := {"scene":row[1], "person":row[2], "title":headline(issue), "section":section,
 		"bad":failed(id), "lead":Loc.t("mission_done"), "caption":section, "credit":Loc.t("di_staff"),
 		"quote":Loc.t("di_word"), "body":Loc.t("di_report") % section}
-	if id=="archivo":
+	if id=="olivas":
+		article_text.body = Loc.t("ol_report")
+		article_text.quote = Loc.t("ol_quote")
+		article_text.caption = Loc.t("ol_caption")
+		article_text.credit = Loc.t("n_paca")
+	elif id=="archivo":
 		article_text.body = Loc.t("ar_report")
 		article_text.quote = Loc.t("ar_quote")
 		article_text.caption = Loc.t("ar_caption")

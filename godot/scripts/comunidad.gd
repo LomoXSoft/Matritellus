@@ -197,6 +197,8 @@ func loaded() -> void:
 		meet("asuncion", true)
 	if int(G.stats.get("petanca", 0)) > 0 or int(G.stats.get("arturito_chat", 0)) > 0 or not G.stats.get("petanca_juegos", {}).is_empty():
 		meet("arturito", true)
+	if G.stats.get("recress",{}).get("stage","")=="hecho":
+		meet("alcaldesa",true)
 	var bullring := String(G.stats.get("mazo", ""))
 	if bullring in ["ensayo", "padre", "final", "maquina", "salida", "entrega", "done"]:
 		meet("nico", true)
@@ -209,12 +211,16 @@ func loaded() -> void:
 
 # The same seats count in a new game and in the records of an old save.
 func meet_table(game: String, quiet := false) -> void:
+	for id in table_neighbours(game):
+		meet(id,quiet)
+
+static func table_neighbours(game: String) -> Array:
 	if game not in ["tute", "brisca", "parejas", "cinquillo", "pocha"]:
-		return
-	meet("lola_tute" if game == "tute" else "asuncion", quiet)
-	if game != "brisca":
-		meet("facundo", quiet)
-		meet("raimundo", quiet)
+		return []
+	var people := ["lola_tute" if game=="tute" else "asuncion"]
+	if game!="brisca":
+		people.append_array(["facundo","raimundo"])
+	return people
 
 ## the money and the broken things as they are now are not earned or broken now
 func rebase() -> void:
@@ -361,6 +367,7 @@ const KIN := [
 	["foski", "pochi", ["Primo de %s", "%s's cousin", "Primo do %s", "%sのいとこ", "Cugino di %s"], ["Primo de %s", "%s's cousin", "Primo do %s", "%sのいとこ", "Cugino di %s"]],
 	["alberto", "josefa", ["Sobrino de una prima segunda de %s", "Nephew of a second cousin of %s", "Sobrinho de uma prima em segundo grau da %s", "%sのはとこの甥", "Nipote di una cugina di secondo grado di %s"], ["Una prima segunda suya es tía de %s", "A second cousin of hers is %s's aunt", "Uma prima em segundo grau dela é tia do %s", "はとこの一人が%sのおば", "Una sua cugina di secondo grado è zia di %s"]],
 	["paca", "", ["Tu tía: prima segunda de tu madre, «o algo»", "Your aunt: your mother's second cousin, «or summat»", "A tua tia: prima em segundo grau da tua mãe, «ou coisa que o valha»", "あんたのおば：母ちゃんのはとこ、「かなんか」", "Tua zia: cugina di secondo grado di tua madre, «o quarcosa der genere»"]],
+	["chema", "", ["Cronista del pueblo. Lleva toda la vida con la cámara a cuestas.", "Town chronicler. Never without his camera.", "Cronista da vila. Anda sempre com a máquina fotográfica.", "町の記録係。いつもカメラを持ち歩いている。", "Cronista del paese. Sempre con la macchina fotografica."]],
 	["eusebio", "", ["Tu primo, dice Tía Paca (de qué grado, ni ella lo sabe)", "Your cousin, says Tía Paca (how far removed, not even she knows)", "O teu primo, diz a Tia Paca (de que grau, nem ela sabe)", "あんたのいとこだって、パカおばさんが言う（何親等かは本人も知らねえ）", "Tuo cugino, dice Zi' Paca (di che grado, nemmeno lei lo sa)"]],
 	["alcalde", "", ["Su madre aún va a verle a los torneos", "His mother still goes to watch him at the tournaments", "A mãe dele ainda o vai ver aos torneios", "母親がいまだに大会を見に来る", "Sua madre va ancora a vederlo ai tornei"]],
 	["henry", "", ["La receta es de su madre", "The recipe is his mother's", "A receita é da mãe dele", "レシピは母親のもの", "La ricetta è di sua madre"]],

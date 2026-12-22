@@ -420,6 +420,7 @@ func talk(who) -> bool:
 		lines = Loc.t("koke_brief")
 		briefed = true
 	elif venue != "ferial" or G.chavisca:
+		if G.folk.amistad.chat(who): return true
 		var shift: bool = not G.chavisca and passed() and available()
 		if shift and _chat_i % 2 == 0:
 			lines = Loc.t("koke_away") if car.p.distance_to(spot) < 12.0 else Loc.t("koke_map")
@@ -798,6 +799,7 @@ func run_over() -> void:
 		G._show_step()
 		return
 	if was_story:
+		G.chismes.mission_over("koke")
 		G.stats["koke_ok"] = true
 		G.stats["koke_dia"] = int(G.day_n)       # (and that was today's)
 	if G.get("xandro") != null:

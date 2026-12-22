@@ -825,24 +825,12 @@ func knows_me(who: String) -> bool:
 		return G.folk.trust(n.id) >= KNOWN
 	return town_share() >= TOWN_SHARE
 
-## how much of the story's missions are done (missions.gd STEPS: from each card to the next; "log": false is no mission)
+## Use the same story and prerequisites as the Agenda. Free play starts
+## at the end of the opening chain, with the player already a local.
 func town_share() -> float:
-	var steps: Array = G.steps
-	var total := 0
-	var done := 0
-	for i in range(steps.size()):
-		var s: Dictionary = steps[i]
-		if not s.has("card") or s.get("log", true) == false:
-			continue
-		var last := i
-		for j in range(i + 1, steps.size()):
-			if steps[j].has("card") or String(steps[j].get("type", "")) == "tbc":
-				break
-			last = j
-		total += 1
-		if int(G.si) > last:
-			done += 1
-	return float(done) / maxf(1.0, float(total))
+	if G.chavisca or G.coop:
+		return 1.0 if G.si >= G._idx("tbc") else 0.0
+	return G.registro().progreso_historia()
 
 ## what `who` says, with your name where they would have called you "hijo" or "hermosa" -- if they know it
 func by_name(lines: Array, who: String) -> Array:

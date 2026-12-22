@@ -87,5 +87,6 @@ func _handoff() -> void:
 	parcel.position = hand.position
 	parcel.visible = stop_time > 0.55 and stop_time < 3.25
 	# Meet him by witnessing a handoff up close, never from across town.
-	if parcel.visible and not G.indoors and not G.comunidad.met(emir.id) and rider.p.distance_to(G.player.p) <= 6.0 and G.sees(rider.p):
-		G.comunidad.meet(emir.id)
+	if parcel.visible and not G.indoors and rider.p.distance_to(G.player.p) <= 6.0 \
+			and int(G.folk.data.get(emir.id,{}).get("hi",-1))!=G.day_n and G.sees(rider.p):
+		G.folk.amistad.encounter(emir.id)

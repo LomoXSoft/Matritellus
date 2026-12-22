@@ -6,19 +6,19 @@ extends RefCounted
 const CharaS = preload("res://scripts/chara.gd")
 
 const OPTIONS := [
-	{"key": "hat", "values": ["cap", "beret", "straw", "", "parpusa", "fedora", "bombin", "pamela", "panoleta", "diadema", "beisbol", "beisbol_atras", "vaquero", "chef", "mantilla", "visera", "lana", "copa", "pescador", "cinta"]},      # (4 on: from free models, chara.gd SOMBREROS; 13: chef hat)
+	{"key": "hat", "values": ["cap", "beret", "straw", "", "parpusa", "fedora", "bombin", "pamela", "panoleta", "diadema", "beisbol", "beisbol_atras", "vaquero", "chef", "mantilla", "visera", "lana", "copa", "pescador", "cinta", "invierno", "duende", "panama"]},      # (4 on: from free models, chara.gd SOMBREROS; 13: chef hat)
 	{"key": "hat_color", "values": [0x1f9a55, 0xc0392b, 0x2f6bb5, 0xe6b422, 0x26262b, -1]},      # a cap's colour, or the band round a straw hat (-1: red and gold)
 	{"key": "shirt", "values": [0xe8553d, 0x3b5fa8, 0xf8f8f8, 0x7fb069, 0xe6c229, 0x26262b, 0xef8fa9, 0x9d4edd, 0xef7f1a, 0x2a9d8f, 0x8a6a48, 0x8d99ae]},
 	{"key": "skin", "values": [0xfbd7b5, 0xf6c9a0, 0xe9b58c, 0xc98e5f, 0x8d5a3b]},
 	{"key": "hair", "values": [0x5a3a22, 0x2a1c14, 0xd9a441, 0xb5451b, 0xd9d9de, null, 0x3b6fd9, 0xe86aa6, 0x9a9aa0]},
-	{"key": "eyes", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8]},
+	{"key": "eyes", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
 	{"key": "eye_color", "values": [0x2a1c14, 0x111111, 0x2f6bb5, 0x3f7d4a, 0xb9812e, 0x7d8a96, 0x7b52ab]},
 	{"key": "brows", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8]},                  # (4-5: from free models, chara.gd CEJAS; 6-8: expressive curved brows)
-	{"key": "face", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},       # beards (see chara.gd; 9 on: from free models, BARBAS)
+	{"key": "face", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]},       # beards (see chara.gd; 9 on: from free models, BARBAS)
 	{"key": "gender", "values": [0, 1]},          # 0 man, 1 woman: only changes how people talk to you
 	{"key": "hair_style", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45]},     # (13 on: from free models, chara.gd PELOS; 17 buzz cut in hair colour; 31 curlers; 32 bald; 33 shaved grey; 34 four hairs; 35 mop of curls; 36-45 custom short/men's styles, PELOS_CORTOS)
 	{"key": "pena", "values": [0, 1, 2, 3, 4, 5]},      # your peña (crew): see PENAS
-	{"key": "glasses", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]},
+	{"key": "glasses", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]},
 	{"key": "earrings", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]},
 	{"key": "pendant", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]},          # (6 on: custom neckwear, chara.gd CUELLO)
 	{"key": "top", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102]},     # (27-29: the Sunday clothes, shops only) (21: the peña's T-shirt, the wardrobe's; 22 dress, 23 Hawaiian shirt, 24 lab/work coat)     # (11 on: from free models, chara.gd ROPA; 9 and 10 are neighbours' own)
@@ -35,7 +35,7 @@ const OPTIONS := [
 	{"key": "nose", "values": [0, 1, 2]},               # none, a pink button, a button
 	{"key": "estampado", "values": [0, 1, 2, 3]},       # the print on a dress: plain, little flowers, polka dots, checks
 	{"key": "toquilla", "values": [-1, 0x1b1b1f, 0x6a2433, 0x4a3a5e, 0x2b3352, 0x7a7d80, 0xe6dfcf, 0xb08a4a, 0x8a5a3a, 0x3f5e45]},      # a crocheted shawl (25 Nov 2026): none, black, wine, plum, navy, grey, cream, mustard, brown, green
-	{"key": "mandil", "values": [-1, 0x2f5fb8, 0xd23b3b, 0xe87aa8, 0x2f9a4a, 0x26262b, 0x6a4fb0]},      # a gingham apron: none, blue, red, pink, green, black, purple
+	{"key": "mandil", "values": [-1, 0x2f5fb8, 0xd23b3b, 0xe87aa8, 0x2f9a4a, 0x26262b, 0x6a4fb0, CharaS.GACHITAS]},      # a gingham apron: none, blue, red, pink, green, black, purple
 	{"key": "tatu_cara", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},       # a tattoo on the face (6 Dec 2026, chara.gd _tatu_cara): changed later at Tatuajes Veneno
 	{"key": "tatu_manos", "values": [0, 1, 2, 3, 4, 5, 6, 7]},           # ...and on the hands, with rings (chara.gd _tatu_manos)
 	{"key": "piercing", "values": [0, 1, 2, 3, 4, 5, 6]},                   # in the eyebrow: silver or gold, a hoop or a bar (chara.gd _piercing; in the wardrobe, as earrings)
@@ -72,8 +72,11 @@ const SHAVED := 33
 ## ropa_for_sale) and once bought they are in the wardrobe. The Sunday clothes of the mass (14 Dec 2026): the jacket,
 ## the cloth coat, the mass dress and the veil.
 const SHOP_ONLY_VALUES := {15: [27, 28, 29], 0: ["mantilla"]}
-const FIRST_SHOP := {0: 15, 12: 12, 13: 10, 14: 13, 15: 27, 17: 15, 30: 9, 31: 7, 32: 5, 34: 1}
+const FIRST_SHOP := {29: 7, 0: 15, 12: 12, 13: 10, 14: 13, 15: 27, 17: 15, 30: 9, 31: 7, 32: 5, 34: 1}
 static func shop_only(option: int, index: int) -> bool:
+	# Creator pieces appended after the shop items to keep saved indices stable.
+	if (option==0 and index==22) or (option==12 and index==18):
+		return false
 	return index >= int(FIRST_SHOP.get(option, 999)) or (SHOP_ONLY_VALUES.has(option) and OPTIONS[option]["values"][index] in SHOP_ONLY_VALUES[option])
 
 static func skipped(option: int, index: int) -> bool:
@@ -248,7 +251,7 @@ static func look(sel: Array) -> Dictionary:
 		o[OPTIONS[i]["key"]] = OPTIONS[i]["values"][sel[i]]
 	if o["hat"] == "cap":
 		o["emblem"] = 0x1f9a55 if o["hat_color"] == 0xe6b422 else 0xf2c230
-	if o["hat"] == "straw":
+	if o["hat"] in ["straw","panama"]:
 		o["hat_band"] = o["hat_color"]
 	o["kerchief"] = KERCHIEFS[o["pena"]]
 	if int(o["top"]) >= 91 and int(o["top"]) <= 96:

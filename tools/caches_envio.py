@@ -33,7 +33,7 @@ SCRIPTS = ["casas", "casas_calles", "lotes", "parts", "texturas", "tela", "map_d
 # The house batches contain geometry, material keys and replayable house state.
 # Sites may also retain state derived from previously built places and assets.
 # Keep these sets separate so editing a shop doesn't invalidate all the houses.
-PC_HOUSE_SCRIPTS = (*SCRIPTS, 'aceras_lotes', 'campo', 'lectura_lotes', 'prevision_sectores')
+PC_HOUSE_SCRIPTS = (*SCRIPTS, 'aceras_lotes', 'campo', 'lectura_lotes', 'prevision_sectores', 'medianeras')
 
 
 def pc_house_scripts(project: pathlib.Path) -> set[str]:
@@ -64,7 +64,7 @@ def write_pc_fingerprints(project: pathlib.Path) -> None:
     dest = project / 'envio' / 'huellas_pc.txt'
     dest.unlink(missing_ok=True)
     houses = {project / 'scripts' / (s + '.gd') for s in pc_house_scripts(project)}
-    houses.update(project / 'data' / n for n in ('map.json', 'aceras_suelos.json'))
+    houses.update(project / 'data' / n for n in ('map.json', 'aceras_suelos.json', 'medianeras.json'))
     houses.update((project / 'assets' / 'texturas').rglob('set.json'))
     table = project / 'envio' / 'casas_calles.tab'
     if table.is_file():
