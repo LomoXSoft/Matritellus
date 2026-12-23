@@ -47,8 +47,20 @@ var p: Vector2:
 var linear_velocity: Vector3:
 	get: return Vector3(sin(G.player.h), 0.0, cos(G.player.h)) * speed
 
+# ...and what the people and the dogs in its way are measured against (game.gd _run_into, perros.gd).
+var vel: Vector2:
+	get: return Vector2(sin(G.player.h), cos(G.player.h)) * speed
+var h: float:
+	get: return G.player.h
+var off := 0.45
+var r := 0.3
+
 func on_motorbike() -> bool:
 	return riding is Moped
+
+# Anything with an engine except the elders' scooters.
+func runs_people_over() -> bool:
+	return riding != null and riding.motor and not (riding is Mobility)
 
 var _bell_left := 0.0
 var _ratchet := 0.0
@@ -325,6 +337,7 @@ func mount(b: Bike) -> void:
 	G._reset_car_idle()
 	G._look_idle = 1.5
 	riding = b
+	fell = null
 	b.stand.hide()
 	player.global_position = b.global_position
 	if b is Mobility or b in stolen:
@@ -455,7 +468,12 @@ func advance(state, dt: float, input: float, turn: float, driving: bool, braking
 			return 0.0
 	else:
 		var ahead: Vector3 = Vector3(f.x, 0.0, f.y) * (state.riding.wheelbase * 0.5 - 0.06 + state.speed * dt)
-		if state.speed > 0.0 and player.test_move(player.global_transform.translated(Vector3.UP * 0.24), ahead):
+		var hit := KinematicCollision3D.new()
+		if state.speed > 0.0 and player.test_move(player.global_transform.translated(Vector3.UP * 0.24), ahead, hit):
+			var n := Vector2(hit.get_normal().x, hit.get_normal().z).normalized()
+			if state == self and speed >= THROW_FROM and runs_people_over() and n.dot(f) < -0.6:
+				_thrown(f, n)
+				return 0.0
 			state.speed = 0.0
 		player.walk(f, state.speed)
 	player.sync()
@@ -470,6 +488,63 @@ func advance(state, dt: float, input: float, turn: float, driving: bool, braking
 	state.riding.pose(distance, 1.0 if driving else 0.0, state.steer)
 	state.riding.seat_rider(player, state.speed, dt)
 	return distance
+
+## Into something head-on at a fair speed: off you go (a tester's idea, 23 Dec 2026: "que te caigas de la moto y salgas
+## volando"). Over a parked car, a bench or a low fence when there is room to land behind it, back off a wall
+## otherwise. Slower than that, or along a wall, the bike only stops.
+const THROW_FROM := 5.5
+const FALL_GRAVITY := 22.0          # chara.gd knock_tick
+var fell = null                     # the bike you were thrown off
+var thrown := 0                     # how many times (for the tests)
+
+func _thrown(f: Vector2, n: Vector2) -> void:
+	var player = G.player
+	var impact := speed
+	var b := riding
+	dismount(false)
+	fell = b
+	thrown += 1
+	var up := clampf(4.6 + impact * 0.26, 5.5, 9.0)
+	var air := 2.0 * up / FALL_GRAVITY
+	var over := 0.0
+	for k in [1.0, 0.85, 0.7, 0.55]:
+		var d := clampf(impact * 0.72, 4.0, 11.0) * float(k)
+		if d >= 2.6 and _room_beyond(f * d):
+			over = d
+			break
+	if over > 0.0:
+		player.knock_launch(f * (over / air), up, -9.0)
+		player.knock_over = true
+	else:
+		player.knock_launch(f.bounce(n) * clampf(impact * 0.3, 1.8, 4.0), up * 0.8, -7.0)
+	G.shake = maxf(G.shake, clampf(impact / 22.0, 0.3, 0.7))
+	Sfx.noise(0.3, -11.0)
+	Sfx.beep(420.0, 0.22, 2, -17.0, -210.0)
+
+# A clear way through at chest height and open, level ground to come down on.
+func _room_beyond(way: Vector2) -> bool:
+	var player = G.player
+	var to: Vector2 = player.p + way
+	if absf(MapData.foot(to) - player.global_position.y) > 0.6:
+		return false
+	var from: Transform3D = player.global_transform
+	if player.test_move(from.translated(Vector3.UP * 1.65), Vector3(way.x, 0.0, way.y)):
+		return false
+	from.origin = Vector3(to.x, MapData.foot(to) + 0.2, to.y)
+	return not player.test_move(from, Vector3.UP * 0.05, null, 0.02, true)
+
+## A race or a delivery on a lent bike goes on after a fall: back in the saddle once you are up. True while it waits.
+func remount(b) -> bool:
+	if fell == null or not is_instance_valid(fell) or fell != b or riding:
+		return false
+	if G.player.is_knocked():
+		return true
+	fell = null
+	if not available() or G.player.global_position.distance_to(b.global_position) > 14.0:
+		return false
+	mount(b)
+	ignition = 0.0
+	return true
 
 func engine(throttle: float) -> void:
 	if riding.electric:

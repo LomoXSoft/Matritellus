@@ -59,6 +59,9 @@ func _run(t, g, row: Dictionary, index: int, mode: String, photo := "") -> float
 	var distance := 0.0
 	var tap := 0.0
 	var captured := false
+	var money: int = g.money
+	var slow := 1.0
+	var r_flown := 0.0
 	var b = r.riding
 	if not b:
 		return 0.0
@@ -75,6 +78,7 @@ func _run(t, g, row: Dictionary, index: int, mode: String, photo := "") -> float
 			if not r.jump.flying and not photo.is_empty() and not captured and (g.player.p - row.p).dot(f) > 0.0:
 				captured = true
 				await _photo(t,g,photo+"_subida",Vector3(6,1.9,1.7))
+		slow = minf(slow, Engine.time_scale)
 		if r.jump.flying:
 			if not airborne:
 				airborne = true
@@ -89,7 +93,7 @@ func _run(t, g, row: Dictionary, index: int, mode: String, photo := "") -> float
 				elif mode == "neutral":
 					Input.action_release("forward")
 			if mode == "tap" and tap > 0.0:
-				tap -= 1.0 / Engine.physics_ticks_per_second
+				tap -= Engine.time_scale / Engine.physics_ticks_per_second
 				if tap <= 0.0:
 					Input.action_release("back")
 					t._check(r.slope < 0.0, "a tap dips the front")
@@ -99,6 +103,8 @@ func _run(t, g, row: Dictionary, index: int, mode: String, photo := "") -> float
 			peak = maxf(peak,g.player.global_position.y - MapData.foot(g.player.p))
 			distance = launch.distance_to(g.player.p)
 		elif climbed and not r.jump.active():
+			if r_flown == 0.0:
+				r_flown = r.jump.air_from.distance_to(g.player.p)      # (one step on at most)
 			if mode == "stop":
 				break
 			if not grounded and r.jump.compression() == 0.0:
@@ -133,6 +139,10 @@ func _run(t, g, row: Dictionary, index: int, mode: String, photo := "") -> float
 	else:
 		t._check(airborne and peak > 1.48 and compressed and r.riding == b and r.speed > 5.0, "flight, suspension and clean landing " + b.model)
 		t._check(b._rest_y.is_empty() and grounded, "wheels and rider back on ground")
+		for k in 40:
+			await g.get_tree().physics_frame
+		t._check(slow < 0.7 and Engine.time_scale > 0.99 and not g.air_cine, "slow motion in the air, gone on the ground (%.2f)" % slow)
+		t._check(absi(g.money - money - g.jump_prize(r_flown)) <= 1 and absf(r_flown - distance) < 0.7, "jump paid (%d for %.1f m)" % [g.money - money, r_flown])
 	r.dismount(false)
 	b.global_transform = r.parking[index]
 	return distance
@@ -234,7 +244,14 @@ func run(t,g) -> void:
 		Input.action_press("forward")
 		await t._frames(24)
 		Input.action_release("forward")
-		t._check(not r.jump.active() and r.speed < 0.1 and g.player.p.distance_to(p) > 1.45, "high end and sides stay solid")
+		# (at this speed it throws you: over the trailer or back, never up its high end nor into it)
+		t._check(not r.jump.active() and r.speed < 0.1 and g.player.is_knocked() and r.bikes[10].global_position.distance_to(MapData.at(p)) > 1.45, "high end and sides stay solid, and throw the rider")
+		for k in 260:
+			await g.get_tree().physics_frame
+			if not g.player.is_knocked():
+				break
+		await t._frames(2)
+		t._check(not g.player.test_move(g.player.global_transform.translated(Vector3.UP * 0.25), Vector3.UP * 0.05, null, 0.02, true), "on its feet in the clear after it")
 		r.dismount(false)
 		r.bikes[10].global_transform = r.parking[10]
 	# A wall across the flight path must remain solid even with the ramp exempted.

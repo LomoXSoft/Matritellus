@@ -118,6 +118,27 @@ func run(t,g) -> void:
 	t._check(post.loan!=null and post.loan==g.recadera.riding,"On Correa bike")
 	if post.loan==null: return
 	await t._frames(14)
+	# Thrown off on the round (23 Dec 2026): the round waits, and you are back on the same bike.
+	var bike = post.loan
+	var ahead := Vector2(sin(g.player.h),cos(g.player.h))
+	var block: StaticBody3D = preload("res://scripts/prueba_motogolpes.gd").new()._box(g,g.player.p+ahead*3.2,Vector3(3,4,0.4))
+	block.rotation.y = g.player.h
+	await t._frames(2)
+	var falls: int = g.recadera.thrown
+	g.recadera.ignition = 0.0
+	g.recadera.speed = 9.0
+	Input.action_press("forward")
+	for k in 90:
+		await g.get_tree().physics_frame
+		if g.player.is_knocked(): break
+	Input.action_release("forward")
+	t._check(g.recadera.thrown==falls+1 and g.recadera.riding==null,"Thrown off the Correa bike")
+	block.queue_free()
+	for k in 300:
+		await g.get_tree().physics_frame
+		if g.recadera.riding!=null: break
+	t._check(q.stage()=="paquetes" and g.side!=null and post.loan==bike and g.recadera.riding==bike,"The round goes on, back on the bike")
+	if post.loan==null: return
 	g.hud.card_box.hide()
 	g.diario.clear()
 	await t._shot("ar_moto")

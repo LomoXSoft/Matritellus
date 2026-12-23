@@ -1,0 +1,539 @@
+diff --git a/drivers/gles3/rasterizer_canvas_gles3.cpp b/drivers/gles3/rasterizer_canvas_gles3.cpp
+index e4971ae..ac62ed4 100644
+--- a/drivers/gles3/rasterizer_canvas_gles3.cpp
++++ b/drivers/gles3/rasterizer_canvas_gles3.cpp
+@@ -1515,7 +1515,7 @@ void RasterizerCanvasGLES3::_render_batch(Light *p_lights, uint32_t p_index, Ren
+ 				uint32_t vertex_count = mesh_storage->mesh_surface_get_vertices_drawn_count(surface);
+ 
+ 				if (use_index_buffer) {
+-					glDrawElementsInstanced(primitive_gl, vertex_count, mesh_storage->mesh_surface_get_index_type(surface), nullptr, instance_count);
++					glDrawElementsInstanced(primitive_gl, vertex_count, mesh_storage->mesh_surface_get_index_type(surface), CAST_INT_TO_UCHAR_PTR(mesh_storage->mesh_surface_get_index_buffer_offset(surface, 0)), instance_count);
+ 				} else {
+ 					glDrawArraysInstanced(primitive_gl, 0, vertex_count, instance_count);
+ 				}
+diff --git a/drivers/gles3/rasterizer_scene_gles3.cpp b/drivers/gles3/rasterizer_scene_gles3.cpp
+index bf41012..152c750 100644
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -3989,7 +3989,7 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
+ 					glDrawElementsInstanced(GL_LINES, count, GL_UNSIGNED_INT, nullptr, inst->instance_count);
+ 				} else {
+ 					if (use_index_buffer) {
+-						glDrawElementsInstanced(primitive_gl, count, mesh_storage->mesh_surface_get_index_type(mesh_surface), nullptr, inst->instance_count);
++						glDrawElementsInstanced(primitive_gl, count, mesh_storage->mesh_surface_get_index_type(mesh_surface), CAST_INT_TO_UCHAR_PTR(mesh_storage->mesh_surface_get_index_buffer_offset(mesh_surface, surf->lod_index)), inst->instance_count);
+ 					} else {
+ 						glDrawArraysInstanced(primitive_gl, 0, count, inst->instance_count);
+ 					}
+@@ -4000,7 +4000,7 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
+ 					glDrawElements(GL_LINES, count, GL_UNSIGNED_INT, nullptr);
+ 				} else {
+ 					if (use_index_buffer) {
+-						glDrawElements(primitive_gl, count, mesh_storage->mesh_surface_get_index_type(mesh_surface), nullptr);
++						glDrawElements(primitive_gl, count, mesh_storage->mesh_surface_get_index_type(mesh_surface), CAST_INT_TO_UCHAR_PTR(mesh_storage->mesh_surface_get_index_buffer_offset(mesh_surface, surf->lod_index)));
+ 					} else {
+ 						glDrawArrays(primitive_gl, 0, count);
+ 					}
+diff --git a/drivers/gles3/storage/mesh_arena.h b/drivers/gles3/storage/mesh_arena.h
+new file mode 100644
+index 0000000..a7bd27b
+--- /dev/null
++++ b/drivers/gles3/storage/mesh_arena.h
+@@ -0,0 +1,178 @@
++#pragma once
++
++// Matritellus: small static mesh buffers share big ones. The graphics driver gives every GL buffer a memory mapping of
++// its own, and a process may only hold so many (65530 on Android): a town of small meshes reached it, and the next 2D
++// polygon got no memory and crashed inside the Adreno driver. Nothing that is drawn changes, only where it is kept.
++
++#ifdef GLES3_ENABLED
++
++#include "drivers/gles3/storage/utilities.h"
++
++#include "core/templates/hash_map.h"
++#include "core/templates/local_vector.h"
++
++#include "platform_gl.h"
++
++namespace GLES3 {
++
++class MeshArena {
++	static constexpr uint32_t PAGE = 1024 * 1024;
++	static constexpr uint32_t LARGEST = 64 * 1024; // Anything bigger keeps a buffer of its own.
++	static constexpr uint32_t ALIGN = 16;
++	static constexpr uint64_t FRAMES = 4; // The GPU may still be reading what was freed this recently.
++
++	struct Hole {
++		uint32_t offset;
++		uint32_t size;
++	};
++	struct Page {
++		GLuint buffer = 0;
++		GLenum target = 0;
++		uint32_t used = 0;
++		uint32_t largest = 0;
++		LocalVector<Hole> holes; // By offset, never touching each other.
++	};
++	struct Old {
++		GLuint buffer;
++		uint32_t offset;
++		uint32_t size;
++		uint64_t frame;
++	};
++
++	LocalVector<Page *> pages;
++	HashMap<GLuint, Page *> by_buffer;
++	LocalVector<Old> old;
++	uint32_t old_head = 0;
++
++	static uint32_t _round(uint32_t p_size) { return (p_size + ALIGN - 1) & ~(ALIGN - 1); }
++
++	static void _measure(Page *p_page) {
++		p_page->largest = 0;
++		for (const Hole &h : p_page->holes) {
++			p_page->largest = MAX(p_page->largest, h.size);
++		}
++	}
++
++	void _give_back(const Old &p_old) {
++		Page **found = by_buffer.getptr(p_old.buffer);
++		ERR_FAIL_NULL(found);
++		Page *page = *found;
++		uint32_t i = 0;
++		while (i < page->holes.size() && page->holes[i].offset < p_old.offset) {
++			i++;
++		}
++		page->holes.insert(i, Hole{ p_old.offset, p_old.size });
++		if (i + 1 < page->holes.size() && page->holes[i].offset + page->holes[i].size == page->holes[i + 1].offset) {
++			page->holes[i].size += page->holes[i + 1].size;
++			page->holes.remove_at(i + 1);
++		}
++		if (i > 0 && page->holes[i - 1].offset + page->holes[i - 1].size == page->holes[i].offset) {
++			page->holes[i - 1].size += page->holes[i].size;
++			page->holes.remove_at(i);
++		}
++		page->used -= p_old.size;
++		_measure(page);
++		if (page->used == 0) {
++			by_buffer.erase(page->buffer);
++			pages.erase(page);
++			Utilities::get_singleton()->buffer_free_data(page->buffer);
++			memdelete(page);
++		}
++	}
++
++	void _collect(uint64_t p_frame) {
++		while (old_head < old.size() && old[old_head].frame + FRAMES < p_frame) {
++			_give_back(old[old_head]);
++			old_head++;
++		}
++		if (old_head == old.size()) {
++			old.clear();
++			old_head = 0;
++		} else if (old_head > 1024) {
++			LocalVector<Old> rest;
++			for (uint32_t i = old_head; i < old.size(); i++) {
++				rest.push_back(old[i]);
++			}
++			old = rest;
++			old_head = 0;
++		}
++	}
++
++public:
++	~MeshArena() {
++		for (Page *page : pages) {
++			Utilities::get_singleton()->buffer_free_data(page->buffer);
++			memdelete(page);
++		}
++	}
++
++	// Keeps the data in a shared buffer and leaves that buffer bound to the target. False: it needs one of its own.
++	bool add(GLenum p_target, const uint8_t *p_data, uint32_t p_size, uint64_t p_frame, GLuint &r_buffer, uint32_t &r_offset) {
++		if (p_size == 0 || p_size > LARGEST) {
++			return false;
++		}
++		_collect(p_frame);
++		const uint32_t size = _round(p_size);
++		Page *page = nullptr;
++		for (uint32_t i = pages.size(); i > 0; i--) { // The newest first: the older ones are full.
++			if (pages[i - 1]->target == p_target && pages[i - 1]->largest >= size) {
++				page = pages[i - 1];
++				break;
++			}
++		}
++		if (page == nullptr) {
++			page = memnew(Page);
++			page->target = p_target;
++			page->holes.push_back(Hole{ 0, PAGE });
++			page->largest = PAGE;
++			glGenBuffers(1, &page->buffer);
++			glBindBuffer(p_target, page->buffer);
++			Utilities::get_singleton()->buffer_allocate_data(p_target, page->buffer, PAGE, nullptr, GL_STATIC_DRAW, "Mesh arena");
++			pages.push_back(page);
++			by_buffer[page->buffer] = page;
++		} else {
++			glBindBuffer(p_target, page->buffer);
++		}
++		for (uint32_t i = 0; i < page->holes.size(); i++) {
++			Hole &h = page->holes[i];
++			if (h.size < size) {
++				continue;
++			}
++			r_buffer = page->buffer;
++			r_offset = h.offset;
++			h.offset += size;
++			h.size -= size;
++			if (h.size == 0) {
++				page->holes.remove_at(i);
++			}
++			break;
++		}
++		page->used += size;
++		_measure(page);
++
++		// Nobody is reading this stretch, so there is nothing to wait for.
++		void *to = glMapBufferRange(p_target, r_offset, p_size, GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
++		if (to != nullptr) {
++			memcpy(to, p_data, p_size);
++			if (glUnmapBuffer(p_target)) {
++				return true;
++			}
++		}
++		glBufferSubData(p_target, r_offset, p_size, p_data);
++		return true;
++	}
++
++	// False: that buffer is not one of the shared ones.
++	bool remove(GLuint p_buffer, uint32_t p_offset, uint32_t p_size, uint64_t p_frame) {
++		if (!by_buffer.has(p_buffer)) {
++			return false;
++		}
++		old.push_back(Old{ p_buffer, p_offset, _round(p_size), p_frame });
++		_collect(p_frame);
++		return true;
++	}
++};
++
++} // namespace GLES3
++
++#endif // GLES3_ENABLED
+diff --git a/drivers/gles3/storage/mesh_storage.cpp b/drivers/gles3/storage/mesh_storage.cpp
+index 420702a..a64cf3a 100644
+--- a/drivers/gles3/storage/mesh_storage.cpp
++++ b/drivers/gles3/storage/mesh_storage.cpp
+@@ -218,9 +218,11 @@ void MeshStorage::mesh_add_surface(RID p_mesh, const RenderingServerTypes::Surfa
+ 	s->format = new_surface.format;
+ 	s->primitive = new_surface.primitive;
+ 
++	const bool dynamic = s->format & RSE::ARRAY_FLAG_USE_DYNAMIC_UPDATE;
++	// Skinned and blended meshes are read by the skeleton pass from the start of their buffers: they keep their own.
++	const bool shared = !dynamic && !mesh->blend_shape_count && !new_surface.skin_data.size();
++
+ 	if (new_surface.vertex_data.size()) {
+-		glGenBuffers(1, &s->vertex_buffer);
+-		glBindBuffer(GL_ARRAY_BUFFER, s->vertex_buffer);
+ 		// If we have an uncompressed surface that contains normals, but not tangents, we need to differentiate the array
+ 		// from a compressed array in the shader. To do so, we allow the normal to read 4 components out of the buffer
+ 		// But only give it 2 components per normal. So essentially, each vertex reads the next normal in normal.zw.
+@@ -232,18 +234,16 @@ void MeshStorage::mesh_add_surface(RID p_mesh, const RenderingServerTypes::Surfa
+ 			Vector<uint8_t> new_vertex_data;
+ 			new_vertex_data.resize_initialized(new_surface.vertex_data.size() + sizeof(uint16_t) * 2);
+ 			memcpy(new_vertex_data.ptrw(), new_surface.vertex_data.ptr(), new_surface.vertex_data.size());
+-			GLES3::Utilities::get_singleton()->buffer_allocate_data(GL_ARRAY_BUFFER, s->vertex_buffer, new_vertex_data.size(), new_vertex_data.ptr(), (s->format & RSE::ARRAY_FLAG_USE_DYNAMIC_UPDATE) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW, "Mesh vertex buffer");
++			_mesh_buffer_add(GL_ARRAY_BUFFER, shared, new_vertex_data.ptr(), new_vertex_data.size(), dynamic, "Mesh vertex buffer", s->vertex_buffer, s->vertex_buffer_offset);
+ 			s->vertex_buffer_size = new_vertex_data.size();
+ 		} else {
+-			GLES3::Utilities::get_singleton()->buffer_allocate_data(GL_ARRAY_BUFFER, s->vertex_buffer, new_surface.vertex_data.size(), new_surface.vertex_data.ptr(), (s->format & RSE::ARRAY_FLAG_USE_DYNAMIC_UPDATE) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW, "Mesh vertex buffer");
++			_mesh_buffer_add(GL_ARRAY_BUFFER, shared, new_surface.vertex_data.ptr(), new_surface.vertex_data.size(), dynamic, "Mesh vertex buffer", s->vertex_buffer, s->vertex_buffer_offset);
+ 			s->vertex_buffer_size = new_surface.vertex_data.size();
+ 		}
+ 	}
+ 
+ 	if (new_surface.attribute_data.size()) {
+-		glGenBuffers(1, &s->attribute_buffer);
+-		glBindBuffer(GL_ARRAY_BUFFER, s->attribute_buffer);
+-		GLES3::Utilities::get_singleton()->buffer_allocate_data(GL_ARRAY_BUFFER, s->attribute_buffer, new_surface.attribute_data.size(), new_surface.attribute_data.ptr(), (s->format & RSE::ARRAY_FLAG_USE_DYNAMIC_UPDATE) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW, "Mesh attribute buffer");
++		_mesh_buffer_add(GL_ARRAY_BUFFER, shared, new_surface.attribute_data.ptr(), new_surface.attribute_data.size(), dynamic, "Mesh attribute buffer", s->attribute_buffer, s->attribute_buffer_offset);
+ 		s->attribute_buffer_size = new_surface.attribute_data.size();
+ 	}
+ 
+@@ -264,9 +264,7 @@ void MeshStorage::mesh_add_surface(RID p_mesh, const RenderingServerTypes::Surfa
+ 
+ 	if (new_surface.index_count) {
+ 		bool is_index_16 = new_surface.vertex_count <= 65536 && new_surface.vertex_count > 0;
+-		glGenBuffers(1, &s->index_buffer);
+-		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s->index_buffer);
+-		GLES3::Utilities::get_singleton()->buffer_allocate_data(GL_ELEMENT_ARRAY_BUFFER, s->index_buffer, new_surface.index_data.size(), new_surface.index_data.ptr(), GL_STATIC_DRAW, "Mesh index buffer");
++		_mesh_buffer_add(GL_ELEMENT_ARRAY_BUFFER, shared, new_surface.index_data.ptr(), new_surface.index_data.size(), false, "Mesh index buffer", s->index_buffer, s->index_buffer_offset);
+ 		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0); //unbind
+ 		s->index_count = new_surface.index_count;
+ 		s->index_buffer_size = new_surface.index_data.size();
+@@ -276,9 +274,7 @@ void MeshStorage::mesh_add_surface(RID p_mesh, const RenderingServerTypes::Surfa
+ 			s->lod_count = new_surface.lods.size();
+ 
+ 			for (int i = 0; i < new_surface.lods.size(); i++) {
+-				glGenBuffers(1, &s->lods[i].index_buffer);
+-				glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s->lods[i].index_buffer);
+-				GLES3::Utilities::get_singleton()->buffer_allocate_data(GL_ELEMENT_ARRAY_BUFFER, s->lods[i].index_buffer, new_surface.lods[i].index_data.size(), new_surface.lods[i].index_data.ptr(), GL_STATIC_DRAW, "Mesh index buffer LOD[" + itos(i) + "]");
++				_mesh_buffer_add(GL_ELEMENT_ARRAY_BUFFER, shared, new_surface.lods[i].index_data.ptr(), new_surface.lods[i].index_data.size(), false, "Mesh index buffer LOD[" + itos(i) + "]", s->lods[i].index_buffer, s->lods[i].index_buffer_offset);
+ 				glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0); //unbind
+ 				s->lods[i].edge_length = new_surface.lods[i].edge_length;
+ 				s->lods[i].index_count = new_surface.lods[i].index_data.size() / (is_index_16 ? 2 : 4);
+@@ -450,11 +446,27 @@ void MeshStorage::mesh_add_surface(RID p_mesh, const RenderingServerTypes::Surfa
+ 	mesh->material_cache.clear();
+ }
+ 
++void MeshStorage::_mesh_buffer_add(GLenum p_target, bool p_shared, const uint8_t *p_data, uint32_t p_size, bool p_dynamic, const String &p_name, GLuint &r_buffer, uint32_t &r_offset) {
++	r_offset = 0;
++	if (p_shared && mesh_arena.add(p_target, p_data, p_size, RSG::rasterizer->get_frame_number(), r_buffer, r_offset)) {
++		return;
++	}
++	glGenBuffers(1, &r_buffer);
++	glBindBuffer(p_target, r_buffer);
++	GLES3::Utilities::get_singleton()->buffer_allocate_data(p_target, r_buffer, p_size, p_data, p_dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW, p_name);
++}
++
++void MeshStorage::_mesh_buffer_free(GLuint p_buffer, uint32_t p_offset, uint32_t p_size) {
++	if (!mesh_arena.remove(p_buffer, p_offset, p_size, RSG::rasterizer->get_frame_number())) {
++		GLES3::Utilities::get_singleton()->buffer_free_data(p_buffer);
++	}
++}
++
+ void MeshStorage::_mesh_surface_clear(Mesh *mesh, int p_surface) {
+ 	Mesh::Surface &s = *mesh->surfaces[p_surface];
+ 
+ 	if (s.vertex_buffer != 0) {
+-		GLES3::Utilities::get_singleton()->buffer_free_data(s.vertex_buffer);
++		_mesh_buffer_free(s.vertex_buffer, s.vertex_buffer_offset, s.vertex_buffer_size);
+ 		s.vertex_buffer = 0;
+ 	}
+ 
+@@ -466,7 +478,7 @@ void MeshStorage::_mesh_surface_clear(Mesh *mesh, int p_surface) {
+ 	}
+ 
+ 	if (s.attribute_buffer != 0) {
+-		GLES3::Utilities::get_singleton()->buffer_free_data(s.attribute_buffer);
++		_mesh_buffer_free(s.attribute_buffer, s.attribute_buffer_offset, s.attribute_buffer_size);
+ 		s.attribute_buffer = 0;
+ 	}
+ 
+@@ -476,7 +488,7 @@ void MeshStorage::_mesh_surface_clear(Mesh *mesh, int p_surface) {
+ 	}
+ 
+ 	if (s.index_buffer != 0) {
+-		GLES3::Utilities::get_singleton()->buffer_free_data(s.index_buffer);
++		_mesh_buffer_free(s.index_buffer, s.index_buffer_offset, s.index_buffer_size);
+ 		s.index_buffer = 0;
+ 	}
+ 
+@@ -492,7 +504,7 @@ void MeshStorage::_mesh_surface_clear(Mesh *mesh, int p_surface) {
+ 	if (s.lod_count) {
+ 		for (uint32_t j = 0; j < s.lod_count; j++) {
+ 			if (s.lods[j].index_buffer != 0) {
+-				GLES3::Utilities::get_singleton()->buffer_free_data(s.lods[j].index_buffer);
++				_mesh_buffer_free(s.lods[j].index_buffer, s.lods[j].index_buffer_offset, s.lods[j].index_buffer_size);
+ 				s.lods[j].index_buffer = 0;
+ 			}
+ 		}
+@@ -547,7 +559,7 @@ void MeshStorage::mesh_surface_update_vertex_region(RID p_mesh, int p_surface, i
+ 	const uint8_t *r = p_data.ptr();
+ 
+ 	glBindBuffer(GL_ARRAY_BUFFER, mesh->surfaces[p_surface]->vertex_buffer);
+-	glBufferSubData(GL_ARRAY_BUFFER, p_offset, data_size, r);
++	glBufferSubData(GL_ARRAY_BUFFER, mesh->surfaces[p_surface]->vertex_buffer_offset + p_offset, data_size, r);
+ 	glBindBuffer(GL_ARRAY_BUFFER, 0);
+ }
+ 
+@@ -562,7 +574,7 @@ void MeshStorage::mesh_surface_update_attribute_region(RID p_mesh, int p_surface
+ 	const uint8_t *r = p_data.ptr();
+ 
+ 	glBindBuffer(GL_ARRAY_BUFFER, mesh->surfaces[p_surface]->attribute_buffer);
+-	glBufferSubData(GL_ARRAY_BUFFER, p_offset, data_size, r);
++	glBufferSubData(GL_ARRAY_BUFFER, mesh->surfaces[p_surface]->attribute_buffer_offset + p_offset, data_size, r);
+ 	glBindBuffer(GL_ARRAY_BUFFER, 0);
+ }
+ 
+@@ -592,7 +604,7 @@ void MeshStorage::mesh_surface_update_index_region(RID p_mesh, int p_surface, in
+ 	const uint8_t *r = p_data.ptr();
+ 
+ 	glBindBuffer(GL_ARRAY_BUFFER, mesh->surfaces[p_surface]->index_buffer);
+-	glBufferSubData(GL_ARRAY_BUFFER, p_offset, data_size, r);
++	glBufferSubData(GL_ARRAY_BUFFER, mesh->surfaces[p_surface]->index_buffer_offset + p_offset, data_size, r);
+ 	glBindBuffer(GL_ARRAY_BUFFER, 0);
+ }
+ 
+@@ -624,7 +636,7 @@ RenderingServerTypes::SurfaceData MeshStorage::mesh_get_surface(RID p_mesh, int
+ 	RenderingServerTypes::SurfaceData sd;
+ 	sd.format = s.format;
+ 	if (s.vertex_buffer != 0) {
+-		sd.vertex_data = Utilities::buffer_get_data(GL_ARRAY_BUFFER, s.vertex_buffer, s.vertex_buffer_size);
++		sd.vertex_data = Utilities::buffer_get_data(GL_ARRAY_BUFFER, s.vertex_buffer, s.vertex_buffer_size, s.vertex_buffer_offset);
+ 
+ 		// When using an uncompressed buffer with normals, but without tangents, we have to trim the padding.
+ 		if (!(s.format & RSE::ARRAY_FLAG_COMPRESS_ATTRIBUTES) && (s.format & RSE::ARRAY_FORMAT_NORMAL) && !(s.format & RSE::ARRAY_FORMAT_TANGENT)) {
+@@ -633,7 +645,7 @@ RenderingServerTypes::SurfaceData MeshStorage::mesh_get_surface(RID p_mesh, int
+ 	}
+ 
+ 	if (s.attribute_buffer != 0) {
+-		sd.attribute_data = Utilities::buffer_get_data(GL_ARRAY_BUFFER, s.attribute_buffer, s.attribute_buffer_size);
++		sd.attribute_data = Utilities::buffer_get_data(GL_ARRAY_BUFFER, s.attribute_buffer, s.attribute_buffer_size, s.attribute_buffer_offset);
+ 	}
+ 
+ 	if (s.skin_buffer != 0) {
+@@ -645,14 +657,14 @@ RenderingServerTypes::SurfaceData MeshStorage::mesh_get_surface(RID p_mesh, int
+ 	sd.primitive = s.primitive;
+ 
+ 	if (sd.index_count) {
+-		sd.index_data = Utilities::buffer_get_data(GL_ELEMENT_ARRAY_BUFFER, s.index_buffer, s.index_buffer_size);
++		sd.index_data = Utilities::buffer_get_data(GL_ELEMENT_ARRAY_BUFFER, s.index_buffer, s.index_buffer_size, s.index_buffer_offset);
+ 	}
+ 
+ 	sd.aabb = s.aabb;
+ 	for (uint32_t i = 0; i < s.lod_count; i++) {
+ 		RenderingServerTypes::SurfaceData::LOD lod;
+ 		lod.edge_length = s.lods[i].edge_length;
+-		lod.index_data = Utilities::buffer_get_data(GL_ELEMENT_ARRAY_BUFFER, s.lods[i].index_buffer, s.lods[i].index_buffer_size);
++		lod.index_data = Utilities::buffer_get_data(GL_ELEMENT_ARRAY_BUFFER, s.lods[i].index_buffer, s.lods[i].index_buffer_size, s.lods[i].index_buffer_offset);
+ 		sd.lods.push_back(lod);
+ 	}
+ 
+@@ -1024,25 +1036,28 @@ void MeshStorage::_mesh_surface_generate_version_for_input_mask(Mesh::Surface::V
+ 			glDisableVertexAttribArray(i);
+ 			continue;
+ 		}
++		uint32_t base = 0;
+ 		if (i <= RSE::ARRAY_TANGENT) {
+ 			attribs[i].stride = (i == RSE::ARRAY_VERTEX) ? position_stride : normal_tangent_stride;
+ 			if (mis) {
+ 				glBindBuffer(GL_ARRAY_BUFFER, mis->vertex_buffers[p_current_vertex_buffer]);
+ 			} else {
+ 				glBindBuffer(GL_ARRAY_BUFFER, s->vertex_buffer);
++				base = s->vertex_buffer_offset;
+ 			}
+ 		} else if (i <= RSE::ARRAY_CUSTOM3) {
+ 			attribs[i].stride = attributes_stride;
+ 			glBindBuffer(GL_ARRAY_BUFFER, s->attribute_buffer);
++			base = s->attribute_buffer_offset;
+ 		} else {
+ 			attribs[i].stride = skin_stride;
+ 			glBindBuffer(GL_ARRAY_BUFFER, s->skin_buffer);
+ 		}
+ 
+ 		if (attribs[i].integer) {
+-			glVertexAttribIPointer(i, attribs[i].size, attribs[i].type, attribs[i].stride, CAST_INT_TO_UCHAR_PTR(attribs[i].offset));
++			glVertexAttribIPointer(i, attribs[i].size, attribs[i].type, attribs[i].stride, CAST_INT_TO_UCHAR_PTR(base + attribs[i].offset));
+ 		} else {
+-			glVertexAttribPointer(i, attribs[i].size, attribs[i].type, attribs[i].normalized, attribs[i].stride, CAST_INT_TO_UCHAR_PTR(attribs[i].offset));
++			glVertexAttribPointer(i, attribs[i].size, attribs[i].type, attribs[i].normalized, attribs[i].stride, CAST_INT_TO_UCHAR_PTR(base + attribs[i].offset));
+ 		}
+ 		glEnableVertexAttribArray(i);
+ 	}
+@@ -1055,7 +1070,7 @@ void MeshStorage::_mesh_surface_generate_version_for_input_mask(Mesh::Surface::V
+ 				glBindBuffer(GL_ARRAY_BUFFER, s->vertex_buffer);
+ 			}
+ 
+-			glVertexAttribPointer(i + 16, attribs[i].size, attribs[i].type, attribs[i].normalized, attribs[i].stride, CAST_INT_TO_UCHAR_PTR(attribs[i].offset));
++			glVertexAttribPointer(i + 16, attribs[i].size, attribs[i].type, attribs[i].normalized, attribs[i].stride, CAST_INT_TO_UCHAR_PTR((mis ? 0 : s->vertex_buffer_offset) + attribs[i].offset));
+ 			glEnableVertexAttribArray(i + 16);
+ 		}
+ 	}
+diff --git a/drivers/gles3/storage/mesh_storage.h b/drivers/gles3/storage/mesh_storage.h
+index d9ab1b7..bdfdd6a 100644
+--- a/drivers/gles3/storage/mesh_storage.h
++++ b/drivers/gles3/storage/mesh_storage.h
+@@ -44,6 +44,8 @@
+ 
+ #include <platform_gl.h>
+ 
++#include "drivers/gles3/storage/mesh_arena.h"
++
+ namespace GLES3 {
+ 
+ struct MeshInstance;
+@@ -69,6 +71,8 @@ struct Mesh {
+ 		uint32_t vertex_buffer_size = 0;
+ 		uint32_t attribute_buffer_size = 0;
+ 		uint32_t skin_buffer_size = 0;
++		uint32_t vertex_buffer_offset = 0; // Where it starts, in a shared buffer (mesh_arena.h).
++		uint32_t attribute_buffer_offset = 0;
+ 
+ 		// Cache vertex arrays so they can be created
+ 		struct Version {
+@@ -88,6 +92,7 @@ struct Mesh {
+ 		GLuint index_buffer = 0;
+ 		uint32_t index_count = 0;
+ 		uint32_t index_buffer_size = 0;
++		uint32_t index_buffer_offset = 0;
+ 
+ 		struct Wireframe {
+ 			GLuint index_buffer = 0;
+@@ -101,6 +106,7 @@ struct Mesh {
+ 			float edge_length = 0.0;
+ 			uint32_t index_count = 0;
+ 			uint32_t index_buffer_size = 0;
++			uint32_t index_buffer_offset = 0;
+ 			GLuint index_buffer = 0;
+ 		};
+ 
+@@ -254,6 +260,9 @@ private:
+ 	mutable RID_Owner<Mesh, true> mesh_owner;
+ 
+ 	void _mesh_surface_generate_version_for_input_mask(Mesh::Surface::Version &v, Mesh::Surface *s, uint64_t p_input_mask, bool p_uses_motion_vectors, MeshInstance::Surface *mis = nullptr, int p_current_vertex_buffer = 0, int p_prev_vertex_buffer = 0);
++	MeshArena mesh_arena;
++	void _mesh_buffer_add(GLenum p_target, bool p_shared, const uint8_t *p_data, uint32_t p_size, bool p_dynamic, const String &p_name, GLuint &r_buffer, uint32_t &r_offset);
++	void _mesh_buffer_free(GLuint p_buffer, uint32_t p_offset, uint32_t p_size);
+ 	void _mesh_surface_clear(Mesh *mesh, int p_surface);
+ 
+ 	/* Mesh Instance API */
+@@ -415,6 +424,12 @@ public:
+ 		}
+ 	}
+ 
++	_FORCE_INLINE_ uint32_t mesh_surface_get_index_buffer_offset(void *p_surface, uint32_t p_lod) const {
++		Mesh::Surface *s = reinterpret_cast<Mesh::Surface *>(p_surface);
++
++		return p_lod == 0 ? s->index_buffer_offset : s->lods[p_lod - 1].index_buffer_offset;
++	}
++
+ 	_FORCE_INLINE_ GLuint mesh_surface_get_index_buffer_wireframe(void *p_surface) const {
+ 		Mesh::Surface *s = reinterpret_cast<Mesh::Surface *>(p_surface);
+ 
+diff --git a/drivers/gles3/storage/utilities.cpp b/drivers/gles3/storage/utilities.cpp
+index 383d38c..fbf8d1b 100644
+--- a/drivers/gles3/storage/utilities.cpp
++++ b/drivers/gles3/storage/utilities.cpp
+@@ -120,7 +120,7 @@ Utilities::~Utilities() {
+ 	}
+ }
+ 
+-Vector<uint8_t> Utilities::buffer_get_data(GLenum p_target, GLuint p_buffer, uint32_t p_buffer_size) {
++Vector<uint8_t> Utilities::buffer_get_data(GLenum p_target, GLuint p_buffer, uint32_t p_buffer_size, uint32_t p_offset) {
+ 	Vector<uint8_t> ret;
+ 
+ 	if (p_buffer_size == 0) {
+@@ -133,10 +133,10 @@ Vector<uint8_t> Utilities::buffer_get_data(GLenum p_target, GLuint p_buffer, uin
+ #if defined(__EMSCRIPTEN__)
+ 	{
+ 		uint8_t *w = ret.ptrw();
+-		godot_webgl2_glGetBufferSubData(p_target, 0, p_buffer_size, w);
++		godot_webgl2_glGetBufferSubData(p_target, p_offset, p_buffer_size, w);
+ 	}
+ #else
+-	void *data = glMapBufferRange(p_target, 0, p_buffer_size, GL_MAP_READ_BIT);
++	void *data = glMapBufferRange(p_target, p_offset, p_buffer_size, GL_MAP_READ_BIT);
+ 	ERR_FAIL_NULL_V(data, Vector<uint8_t>());
+ 	{
+ 		uint8_t *w = ret.ptrw();
+diff --git a/drivers/gles3/storage/utilities.h b/drivers/gles3/storage/utilities.h
+index a0b953b..a34a77e 100644
+--- a/drivers/gles3/storage/utilities.h
++++ b/drivers/gles3/storage/utilities.h
+@@ -79,7 +79,7 @@ public:
+ 	~Utilities();
+ 
+ 	// Buffer size is specified in bytes
+-	static Vector<uint8_t> buffer_get_data(GLenum p_target, GLuint p_buffer, uint32_t p_buffer_size);
++	static Vector<uint8_t> buffer_get_data(GLenum p_target, GLuint p_buffer, uint32_t p_buffer_size, uint32_t p_offset = 0);
+ 
+ 	// Allocate memory with glBufferData. Does not handle resizing.
+ 	_FORCE_INLINE_ void buffer_allocate_data(GLenum p_target, GLuint p_id, uint32_t p_size, const void *p_data, GLenum p_usage, String p_name = "") {

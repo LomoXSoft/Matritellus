@@ -222,7 +222,7 @@ func _duel_tick(g, dt: float) -> void:
 		_refresh()
 
 func tick(g, dt: float, frozen: bool) -> void:
-	if g.recadera.riding != _loan:
+	if g.recadera.riding != _loan and not g.recadera.remount(_loan):   # (thrown off against something: the clock runs on)
 		if g.player.is_knocked() and g.phase in ["free","play"]:
 			return
 		close(g, false, g.phase in ["free","play"] and not g.indoors and not g.cine_lock and not g.in_car)

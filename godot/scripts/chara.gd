@@ -3568,6 +3568,10 @@ func _stand(q: Vector2, was: float, air: float, final: bool) -> float:
 
 ## move without sliding (thrown through the air). Returns true if it hit something.
 func shove(delta_pos: Vector2) -> bool:
+	if knock_over:
+		p += delta_pos
+		global_position.y = MapData.foot(p)
+		return false
 	global_position.y = MapData.foot(p) + CLEAR
 	var hit := move_and_collide(Vector3(delta_pos.x, 0.0, delta_pos.y)) != null
 	global_position.y = MapData.foot(p)
@@ -4027,7 +4031,11 @@ var knock_cool := 0.0
 func is_knocked() -> bool:
 	return knock_state != ""
 
+## thrown clean over whatever is in front (off a motorbike: recadera.gd), until the first touch of the ground
+var knock_over := false
+
 func knock_launch(vel2: Vector2, vy0: float, spin0: float) -> void:
+	knock_over = false
 	knock_state = "fly"
 	knock_vel = vel2
 	knock_vy = vy0
@@ -4043,6 +4051,7 @@ func knock_launch(vel2: Vector2, vy0: float, spin0: float) -> void:
 func knock_clear() -> void:
 	var was := is_knocked() or fall_t > 0.0 or fall_a != 0.0
 	knock_state = ""
+	knock_over = false
 	knock_vel = Vector2.ZERO
 	knock_vy = 0.0
 	knock_spin = 0.0
@@ -4069,6 +4078,7 @@ func knock_tick(dt: float, on_land := Callable()) -> bool:
 			knock_vel *= -0.3
 		if y <= 0.0 and knock_vy < 0.0:
 			y = 0.0
+			knock_over = false
 			var hard := knock_vy < -3.0
 			if on_land.is_valid():
 				on_land.call(p, hard)

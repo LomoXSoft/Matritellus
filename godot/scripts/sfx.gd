@@ -14,6 +14,7 @@ var _rula: AudioStreamWAV
 var _apreta: AudioStreamWAV
 var _electric: AudioStreamWAV
 var _rev := 0.7
+var _gas := 0.0
 ## Real recordings of horns, skids and engines (CC0: tools/sonidos_origen/CREDITOS.txt; cut by tools/sonidos_vehiculos.py).
 ## Each make of car has its own engine and its own horns; the synthetic sounds above stay as the fallback.
 const VEH := "res://assets/audio/vehiculos/"
@@ -407,6 +408,8 @@ func _two_stroke(model: String) -> AudioStreamWAV:
 	var w := AudioStreamWAV.new()
 	var data := PackedByteArray()
 	data.resize(RATE * 2)
+	var raw := PackedFloat32Array()
+	raw.resize(RATE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 274
 	for i in RATE:
@@ -430,7 +433,17 @@ func _two_stroke(model: String) -> AudioStreamWAV:
 			burst *= exp(-3.9*phase) * (1.0 + 0.08*sin(TAU*t*13.0))
 		else:
 			burst *= exp(-4.3*phase) * (1.0 + 0.16*sin(TAU*t*9.0))
-		data.encode_s16(i*2, int(14500.0*tanh(burst)))
+		raw[i] = tanh(burst)
+	# The silencer (a tester, 23 Dec 2026: on headphones the raw exhaust hurt as soon as you opened up): two gentle
+	# low passes. The tail goes through first, so the loop's seam stays smooth.
+	var soft := 1.0 - exp(-TAU * 600.0 / RATE)
+	var a := 0.0
+	var b := 0.0
+	for i in range(-1500, RATE):
+		a += soft * (raw[posmod(i, RATE)] - a)
+		b += soft * (a - b)
+		if i >= 0:
+			data.encode_s16(i*2, int(15900.0*b))
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = RATE
 	w.data = data
@@ -485,9 +498,11 @@ func engine(on: bool, speed: float, throttle := 0.0, sound := "car", kind := "")
 		elif sound == "rula":
 			var shift := minf(4.0, floorf(speed / 3.5))
 			pitch = 0.85 + speed * 0.21 - 0.52 * shift + throttle * 0.44
-		_rev = lerpf(_rev, pitch, 0.13)
+		# (less of a scream at full revs, and the throttle swells instead of jumping: as loud as the cars, no more)
+		_rev = lerpf(_rev, 0.86 + (pitch - 0.86) * 0.62, 0.13)
+		_gas = lerpf(_gas, throttle, 0.08)
 		_engine.pitch_scale = _rev
-		_engine.volume_db = -16.0 + throttle * 5.0
+		_engine.volume_db = -19.0 + _gas * 3.0
 		return
 	if sound == "electric":             # no gears, no idle: silent standing still, a rising whisper on the move
 		_rev = lerpf(_rev, 0.5 + speed / 24.0 + throttle * 0.06, 0.15)

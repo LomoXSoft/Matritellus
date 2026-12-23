@@ -188,7 +188,7 @@ func tick(dt: float) -> void:
 			G.trabajos.abort()
 			G._show_step()
 		return
-	if G.recadera.riding!=loan:
+	if G.recadera.riding!=loan and not G.recadera.remount(loan):
 		finish(false)
 		return
 	G.side.t -= dt

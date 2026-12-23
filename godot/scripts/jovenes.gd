@@ -17,7 +17,9 @@ const GIRLS := [0,2,5,7]
 const ALTERNATE := [0x92a6bd,0x743c32,0xc67476,0x29443f,0x293950,0x315e84,0x493445,0x503745]
 
 static func outfit(slot: int,cycle: int) -> Dictionary:
-	var index: int = {3:1,6:0,10:3,17:2}[slot]+4*(cycle%2)
+	# Slots 3 and 10 have a man's voice and name, 6 and 17 a woman's (game.gd NEIGHBOUR_MIX): both sets
+	# must agree (a tester, 23 Dec 2026: plainly a girl, and called Iván).
+	var index: int = ({3:1,6:0,10:3,17:2} if cycle%2==0 else {3:4,6:5,10:6,17:7})[slot]
 	var o := model(index)
 	if cycle>=2:
 		o.shirt = ALTERNATE[index] if cycle<4 else [0xb89176,0x33605b,0x6a556f,0x303443][index%4]

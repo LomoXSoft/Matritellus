@@ -46,7 +46,7 @@ func setup(g, edition: int, start: Vector2, reverse_straight := false) -> void:
 	# As in Xandro's closed courses, restore each parked car's original
 	# collision layer and visibility. Moving traffic still uses the streets.
 	for car in g.cars:
-		if not is_instance_valid(car) or not car.visible or car.running or not car.is_freeze_enabled() or car.has_meta("keep"):
+		if not is_instance_valid(car) or not car.visible or car.running or not at_rest(car) or car.has_meta("keep"):
 			continue
 		for row in rows:
 			if car.p.distance_squared_to(start) < 36.0 or g._near_jump(car.p,row.p,row.h):
@@ -59,6 +59,11 @@ func setup(g, edition: int, start: Vector2, reverse_straight := false) -> void:
 		hitch.setup(g)
 		hitch._hitch_tractor(body, at, f, 0)
 	g.traffic._still_t = 0
+
+## a parked car, asleep or not: those within some 65 m of you are kept awake (game.gd _doze_cars), and one by the start
+## was left in the rival's way (23 Dec 2026)
+func at_rest(car) -> bool:
+	return car.is_freeze_enabled() or car.vel.length_squared() < 0.05
 
 func clear(g) -> void:
 	for body in corner:

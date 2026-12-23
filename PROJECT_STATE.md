@@ -1,5 +1,22 @@
 # Estado del proyecto
 
+## Publicada la 0.6.2 · 23/12/2026
+
+Android 602, etiqueta `v0.6.2`. Los cuatro paquetes, las notas y las sumas están en `dist/v0.6.2/`. Prueba completa: 1.586 bien, 0 fallos.
+
+- **Cierre en móviles Adreno:** cada búfer de malla era un mapeo de memoria del proceso y Android admite 65.530; la 0.6.1 llegaba a unos 64.500. `tools/android_canvas.py` aplica ahora también `tools/android_mallas.patch` (las mallas estáticas pequeñas comparten búferes de 1 MB). Con la misma ruta en el Realme: la 0.6.1 se cerró 2 de 2 veces; con la biblioteca nueva, 4 pasadas de 6 minutos y dos veces Camuñas ida y vuelta (repetido con la biblioteca final) sin cierres, y un máximo de unos 20.400. El móvil del jugador al que se le cerraba completó la prueba (23.297 como máximo). Los dos son Adreno 810. El APK final, jugado a mano 17 minutos en el Realme, sin cierres.
+- **Cómo se empaqueta:** `logs/release062/rc.py` (copia congelada en C:/Users/luis_/MatriRC062). Antes del paquete de Android hacen falta `rc.py import` y `plantilla.py`: `--install-android-build-template` solo actúa junto a una exportación, así que `android_canvas.prepare` no la instala. Pendiente para la 0.6.3 arreglarlo ahí (cambiar ese archivo cambia el sello de la biblioteca y obliga a compilarla otra vez).
+- **Fallo conocido:** los campos al oeste de la avenida de la Constitución salen sin matas secas. Arreglo de una línea de Pretil, para la 0.6.3.
+
+## Lo que encontró una tester: motos y nombres · 23/12/2026 · Aprobado · para la 0.6.2
+
+- **Nombres:** en `jovenes.gd` el segundo juego de ropa de los jóvenes iba con la voz (y el nombre) del otro sexo. Ahora cada hueco usa un aspecto de su sexo.
+- **Ruido:** los motores de las motos pasan por un filtro suave y suben menos de tono y de volumen al acelerar (`sfx.gd`: `_two_stroke`, `engine`). Antes sonaban más fuerte y agudas que los coches.
+- **En moto como en coche** (`game.gd`, `_ride_town`, `_run_into`, `_pay_jump`, `_flowers_under`): azafrán al pasar por encima (también en bici), saltos pagados a 0,5 €/m, cámara lenta en el aire y atropellos con las mismas consecuencias.
+- **Caídas** (`recadera.gd`, `_thrown`): choque de frente a 20 km/h o más, sales volando; por encima si el obstáculo es bajo y hay sitio detrás, rebotado si es una pared. Con moto prestada (carreras, Correa) te vuelves a montar solo (`remount`) y el reloj sigue.
+- **Rival de Jonathan:** se atascaba a veces con un coche aparcado cerca de la salida, que el despeje del circuito no quitaba (`rampas_moto.gd`, `at_rest`).
+- Pruebas: `motogolpes` (nueva), `saltomoto`, `entrenomoto`, `entrenomoto duelo`, `entrenomoto copamoto`, `recadera`, `moteros`, `jovenes`, `archivo` (reparto de Correa con caída). Sin probar: el móvil.
+
 ## El norte de la avenida de la Constitución · 23/12/2026 · Aprobado · para la 0.6.2
 
 Pretil, tercera zona de la comparación con Street View. `avenida_norte.gd`: 52 árboles (posiciones de la ortofoto del IGN, con `add_trees`), margen de tierra con 44 adelfas y 16 farolas en el lado oeste, seto de la mediana junto a la rotonda y tapia de bloques del solar de (184, -1279) a (258, -1294). No planta donde ya hay árbol del pueblo ni de los tramos de `entradas_norte.gd`. Tres árboles no caben. El margen baja al campo con un talud, y `matojos.gd` pasa a VERSION 78. Prueba: `python tools/run_tests.py avenidanorte` (9/0); `frentes manzanas rutas-manzanas cache-casas esfera-cache` 2911/0. Sin azafrán. No medido en móvil.

@@ -9491,8 +9491,93 @@ var _just_mended_shop = null
 const CAR_FLOWER_R := 2.2          # a flower this near the car's middle is under it
 var _cop_refused = null          # the garage that has just said no to a police car (once each time you pull in)
 
+var jump_money := 0                              # what the jumps have paid (for the tests)
+func _pay_jump(metres: float) -> void:
+	var prize := jump_prize(metres)
+	money += prize
+	jump_money += prize
+	_refresh_counts()
+	hud.toast(Loc.t("t_jump_paid") % [int(metres), prize], 3.0)
+	Sfx.jingle([659, 784, 1047], 0.08)
+	shake = 0.3
+
+func _flowers_under(at: Vector2, reach: float) -> void:
+	if not (phase == "play" or phase == "free") or dlg != null or chavisca:
+		return
+	for i in range(flowers.size()):
+		var flower: Dictionary = flowers[i]
+		if not flower.get("gone", false) and (flower["p"] as Vector2).distance_squared_to(at) < reach * reach and _flower_there(i):
+			_take_flower(i)
+			break
+
+## On two wheels the town answers as it does to a car (a tester, 23 Dec 2026): saffron under the wheels, money for a
+## jump, and whoever is in the way of a motorbike goes flying.
+const BIKE_FLOWER_R := 1.5
+func _ride_town() -> void:
+	if recadera.riding == null:
+		return
+	if recadera.jump.flown > 0.0:
+		if recadera.jump.flown > 4.0:
+			_pay_jump(recadera.jump.flown)
+		recadera.jump.flown = 0.0
+	if recadera.jump.active():
+		return
+	_flowers_under(player.p, BIKE_FLOWER_R)
+	if recadera.runs_people_over() and recadera.speed > 0.5:
+		var before := bumped
+		_run_into(recadera)
+		if bumped > before:
+			recadera.speed *= 0.7
+		if perros != null:
+			perros.check_car(recadera, true)
+
 static func jump_prize(metres: float) -> int:
 	return ceili(metres * 0.5 - 0.0001)
+
+## people in front of what you drive: a car, or a motorbike (recadera.gd has the same p, h, vel, off and r)
+func _run_into(c) -> void:
+	# villagers: fast = they fly, slow = they get nudged aside
+	var v: float = c.vel.length()
+	# Check the back while reading positions for the front. Any contact at
+	# either end keeps the full second pass, including changes made by the first.
+	var axis := Vector2(sin(c.h), cos(c.h))
+	var back: Vector2 = c.p + axis * -c.off
+	var check_back := false
+	var hit_d2: float = (c.r + 0.5) * (c.r + 0.5)
+	for end in 2:
+		if end == 1 and not check_back:
+			break
+		var q: Vector2 = c.p + axis * c.off if end == 0 else c.p + Vector2(sin(c.h), cos(c.h)) * -c.off
+		for n: NpcS in npcs:
+			if n.away or n.state == "fly" or n.state == "down":
+				continue
+			var here := n.p
+			var nv := here - q
+			if nv.length_squared() > hit_d2:
+				if not check_back and here.distance_squared_to(back) <= hit_d2:
+					check_back = true
+				continue
+			check_back = true
+			if v > 4.5:
+				n.state = "fly"
+				n.vel = c.vel * 0.9 + nv
+				n.vy = 5.0 + v * 0.35
+				n.spin = randf_range(6.0, 14.0) * (1.0 if randf() < 0.5 else -1.0)
+				bumped += 1
+				folk.hurt(n.id, day_n)
+				side_bump()
+				police.add_heat(22.0)
+				_refresh_counts()
+				shake = 0.35
+				if phase == "play" and steps[si].has("passenger"):
+					hud.toast(Loc.t("t_maruja_bump").pick_random(), 3.5)
+				Sfx.noise(0.15, -14.0)
+				Sfx.beep(500.0, 0.25, 2, -12.0, 500.0)
+				n.bark(_hit_line("car", n), 3.5)
+			else:
+				n.p = q + nv.normalized() * (c.r + 0.55)
+				if v > 1.0 and not n.is_barking():
+					n.bark(Loc.t(Loc.street_voice(n.id, "shove")).pick_random(), 1.8)
 
 func _can_garage(c, shop) -> bool:
 	if shop == null or mending != null or (shop == _just_mended_shop and not police.chasing) or cop_car(c) or c.gold_edition:
@@ -9662,22 +9747,11 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 	if c.last_air > 0.0:
 		var flown: float = c.air_from.distance_to(c.p)
 		if c.last_air > 0.45 and flown > 4.0:
-			var prize := jump_prize(flown)
-			money += prize
-			_refresh_counts()
-			hud.toast(Loc.t("t_jump_paid") % [int(flown), prize], 3.0)
-			Sfx.jingle([659, 784, 1047], 0.08)
-			shake = 0.3
+			_pay_jump(flown)
 		c.last_air = 0.0
 	# a saffron flower under the wheels: taken as you drive over it (the user, 30 Nov 2026: "que los azafranes cuando vas
 	# en coche y pases por encima se recogan automáticamente")
-	if (phase == "play" or phase == "free") and dlg == null and not chavisca:
-		var at_car: Vector2 = c.p
-		for i in range(flowers.size()):
-			var flower: Dictionary = flowers[i]
-			if not flower.get("gone", false) and (flower["p"] as Vector2).distance_squared_to(at_car) < CAR_FLOWER_R * CAR_FLOWER_R and _flower_there(i):
-				_take_flower(i)
-				break
+	_flowers_under(c.p, CAR_FLOWER_R)
 	if gasolina != null:                         # the pump the car is stopped at (gasolina.gd)
 		gasolina.check(c)
 	# taller / gasolinera
@@ -9705,48 +9779,8 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 			_crash(c, c.last_impact)
 			c.crash_cool = 0.35
 		c.last_impact = 0.0
-	# villagers: fast = they fly, slow = they get nudged aside
+	_run_into(c)
 	var v: float = c.vel.length()
-	# Check the back while reading positions for the front. Any contact at
-	# either end keeps the full second pass, including changes made by the first.
-	var axis := Vector2(sin(c.h), cos(c.h))
-	var back: Vector2 = c.p + axis * -c.off
-	var check_back := false
-	var hit_d2: float = (c.r + 0.5) * (c.r + 0.5)
-	for end in 2:
-		if end == 1 and not check_back:
-			break
-		var q: Vector2 = c.p + axis * c.off if end == 0 else c.p + Vector2(sin(c.h), cos(c.h)) * -c.off
-		for n: NpcS in npcs:
-			if n.away or n.state == "fly" or n.state == "down":
-				continue
-			var here := n.p
-			var nv := here - q
-			if nv.length_squared() > hit_d2:
-				if not check_back and here.distance_squared_to(back) <= hit_d2:
-					check_back = true
-				continue
-			check_back = true
-			if v > 4.5:
-				n.state = "fly"
-				n.vel = c.vel * 0.9 + nv
-				n.vy = 5.0 + v * 0.35
-				n.spin = randf_range(6.0, 14.0) * (1.0 if randf() < 0.5 else -1.0)
-				bumped += 1
-				folk.hurt(n.id, day_n)
-				side_bump()
-				police.add_heat(22.0)
-				_refresh_counts()
-				shake = 0.35
-				if phase == "play" and steps[si].has("passenger"):
-					hud.toast(Loc.t("t_maruja_bump").pick_random(), 3.5)
-				Sfx.noise(0.15, -14.0)
-				Sfx.beep(500.0, 0.25, 2, -12.0, 500.0)
-				n.bark(_hit_line("car", n), 3.5)
-			else:
-				n.p = q + nv.normalized() * (c.r + 0.55)
-				if v > 1.0 and not n.is_barking():
-					n.bark(Loc.t(Loc.street_voice(n.id, "shove")).pick_random(), 1.8)
 	if coop and coop_mgr != null and bool(coop_mgr.cfg.get("friendly_fire", true)) and not indoors:
 		var local_set := String(coop_mgr.my_set_id())
 		for o in [c.off, -c.off]:
@@ -11210,6 +11244,7 @@ func _tick_game(delta: float) -> void:
 			recadera.tick(dt,0.0,0.0,true)
 		else:
 			recadera.tick(dt, iy, -ix, frozen or Input.is_action_pressed("handbrake"))
+			_ride_town()
 		speed = recadera.speed
 		if recadera.riding and recadera.riding.motor:
 			hud.speed_slot.visible = not foot_fp() and not hud._split_hud
@@ -13149,7 +13184,7 @@ func set_foot_cam(mode: int, notify := false) -> void:
 
 ## through your own eyes right now: on foot, outside, and nothing that wants you seen
 func foot_fp() -> bool:
-	return foot_cam == 1 and not _on_bench() and in_car == null and not (coop and coop_mgr != null and coop_mgr.riding_as_passenger != null) and not indoors and player != null and not player.is_knocked() and not (motin != null and motin.fighting()) \
+	return foot_cam == 1 and not air_cine and not _on_bench() and in_car == null and not (coop and coop_mgr != null and coop_mgr.riding_as_passenger != null) and not indoors and player != null and not player.is_knocked() and not (motin != null and motin.fighting()) \
 		and not (motin != null and motin.floored()) and comida.faint == null and phone_call == null and _ask == null
 
 ## through your own eyes: the HUD and the objective's marks away, and the line at the foot once you stand still
@@ -13231,11 +13266,16 @@ func _stop_air_cine(instant := false) -> void:
 			cam.near = 0.05 if car_cam == 1 else 0.3
 
 func _update_air_cine(real_dt: float) -> void:
-	var can_air: bool = in_car != null and not indoors and not paused and not menu.visible and not map_open \
+	var bike: bool = in_car == null and (recadera.on_motorbike() or (air_cine and player != null and player.is_knocked()))
+	var can_air: bool = (in_car != null or bike) and not indoors and not paused and not menu.visible and not map_open \
 		and mending == null and dlg == null and not cine_lock and cam_fixed == null and (phase == "play" or phase == "free")
 	if not can_air:
 		if air_cine or Engine.time_scale < 0.999:
 			_stop_air_cine(true)
+		return
+	if bike:
+		_bike_air_cine(real_dt)
+		_ease_air_cine(real_dt)
 		return
 	var c = in_car
 	var ground_y: float = MapData.foot(c.p)
@@ -13262,6 +13302,26 @@ func _update_air_cine(real_dt: float) -> void:
 			_air_land_t = 0.0
 			if _air_cine_pos.distance_to(c.global_position) > 36.0:
 				_air_cine_pos = _pick_air_cine_spot(c)
+	_ease_air_cine(real_dt)
+
+## the same shot for a motorbike off a ramp (recadera.gd, salto_moto.gd): from the take-off till it lands or throws you
+func _bike_air_cine(real_dt: float) -> void:
+	var up: bool = recadera.jump.flying
+	if not air_cine:
+		if up and recadera.jump.air_time >= 0.06 and recadera.speed > 4.5:
+			air_cine = true
+			_air_land_t = 0.0
+			_air_side = -_air_side
+			_air_cine_pos = _pick_air_cine_spot(recadera)
+			cam.near = 0.3
+	elif up:
+		_air_land_t = 0.0
+	else:
+		_air_land_t += real_dt
+		if _air_land_t >= (0.7 if player.is_knocked() else 0.22):
+			air_cine = false
+
+func _ease_air_cine(real_dt: float) -> void:
 	var want_scale: float = AIR_SLOW_SCALE if air_cine else 1.0
 	if absf(Engine.time_scale - want_scale) > 0.002:
 		Engine.time_scale = move_toward(Engine.time_scale, want_scale, real_dt * (3.5 if air_cine else 4.8))
@@ -13362,16 +13422,17 @@ func _shot_open(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> boo
 func _pick_air_cine_spot(c) -> Vector3:
 	var dir2: Vector2 = c.vel.normalized() if c.vel.length() > 1.5 else Vector2(sin(c.h), cos(c.h))
 	var right2 := Vector2(-dir2.y, dir2.x) * _air_side
-	var focus: Vector3 = c.global_position + Vector3(0.0, 0.9, 0.0)
+	var at: Vector3 = c.global_position if c != recadera else player.global_position
+	var focus: Vector3 = at + Vector3(0.0, 0.9, 0.0)
 	for mult in [1.0, -1.0]:
 		var cand2: Vector2 = c.p + dir2 * 11.5 + right2 * (7.5 * mult)
 		var gy: float = MapData.height(cand2)
-		var cand := Vector3(cand2.x, maxf(gy + 1.5, c.global_position.y - 0.4), cand2.y)
+		var cand := Vector3(cand2.x, maxf(gy + 1.5, at.y - 0.4), cand2.y)
 		var cleared := _cam_spot_clear(focus, cand)
 		if cleared.distance_to(focus) >= 4.5:
 			cleared.y = maxf(cleared.y, MapData.height(Vector2(cleared.x, cleared.z)) + 0.8)
 			return cleared
-	var fallback: Vector3 = c.global_position - Vector3(dir2.x * 9.0, -2.2, dir2.y * 9.0)
+	var fallback: Vector3 = at - Vector3(dir2.x * 9.0, -2.2, dir2.y * 9.0)
 	fallback.y = maxf(fallback.y, MapData.height(Vector2(fallback.x, fallback.z)) + 1.0)
 	return fallback
 
@@ -13473,10 +13534,11 @@ func _update_camera(dt: float, pp: Vector2, speed: float, _cl: float) -> void:
 		_idle_camera(dt, pp)
 		return
 	# --- Stunt-jump airborne slow-motion cinematic camera ---
-	if in_car != null and air_cine:
+	if air_cine:
 		cam.near = 0.3
-		var car_focus: Vector3 = in_car.global_position + Vector3(0.0, 0.75, 0.0)
-		var drift: Vector3 = Vector3(in_car.linear_velocity.x, 0.0, in_car.linear_velocity.z) * (dt * 0.14)
+		var flyer: Vector3 = in_car.linear_velocity if in_car != null else recadera.linear_velocity
+		var car_focus: Vector3 = (in_car if in_car != null else player).global_position + Vector3(0.0, 0.75, 0.0)
+		var drift: Vector3 = Vector3(flyer.x, 0.0, flyer.z) * (dt * 0.14)
 		_air_cine_pos += drift
 		_air_cine_pos.y = maxf(_air_cine_pos.y, MapData.height(Vector2(_air_cine_pos.x, _air_cine_pos.z)) + 0.85)
 		cam_pos = _air_cine_pos

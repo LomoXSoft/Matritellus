@@ -70,9 +70,13 @@ func run(t,g) -> void:
 	var n = g.named.jonathan
 	var at: Vector2 = n.p
 	var hand: bool = n._handheld != null and n._handheld.visible
-	var cash: int = g.money
+	var cash: int = g.money - g.jump_money
 	var closures = g.traffic.closed
 	var ramps: Array = g.props.ramps.duplicate()
+	# A parked car on the route and awake, as those near you are.
+	var stray = g._park_near(Vector2(86.9,-239.5),0.0,"panda",0xffffff)
+	if stray != null:
+		stray.doze(false)
 	g.talk_to(n)
 	t._check(g._ask!=null and g._ask.options[1][0]==Loc.t("moto_duel"),"challenge at the meeting")
 	g._ask_pick(1)
@@ -86,6 +90,7 @@ func run(t,g) -> void:
 	t._check(not n._handheld or not n._handheld.visible,"phone stowed on grid")
 	if t.shots:
 		await t._shot("duelo_salida")
+	t._check(stray != null and not stray.visible and stray.collision_layer == 0,"an awake parked car is cleared from the route")
 	if OS.get_cmdline_user_args().has("--enpista"):
 		await _race(t,g)
 		t._check(not n._handheld or n._handheld.visible==hand,"handheld restored after live duel")
@@ -118,6 +123,9 @@ func run(t,g) -> void:
 				var f := Vector3(sin(n.h),0,cos(n.h))
 				if n.test_move(n.global_transform.translated(Vector3.UP*0.24),f,hit,0.001,true):
 					print("obstacle ",hit.get_collider().get_path()," ",hit.get_position())
+					var c = hit.get_collider()
+					if "kind" in c:
+						print("obstacle is ",c.kind," at ",c.p," running ",c.running," parked ",c.is_freeze_enabled()," shown ",c.visible," metas ",c.get_meta_list())
 				print("slow ",d.p," aim ",d.path[d.bend]," angle ",n.h)
 			if d.speed>2:
 				waiting = false
@@ -137,7 +145,7 @@ func run(t,g) -> void:
 	for point in e.POINTS:
 		g.player.p = point
 		e.tick(g,1.0/60,false)
-	t._check(e.result=="moto_record" and g.stats.get("mototruca_wins",0)==1 and g.money==cash,"victory and free record")
+	t._check(e.result=="moto_record" and g.stats.get("mototruca_wins",0)==1 and g.money-g.jump_money==cash,"victory and free record")
 	e.start(g,true)
 	g.recadera.interact()
 	e.tick(g,1.0/60,false)

@@ -12,6 +12,9 @@ var _safe := Vector3.ZERO
 var _nose := 0.0
 var _settle := 0.0
 var _stroke := 0.0
+var air_from := Vector2.ZERO
+var air_time := 0.0
+var flown := 0.0        # metres of the last clean jump, until the game has paid it
 
 func active() -> bool:
 	return not ramp.is_empty()
@@ -125,6 +128,8 @@ func _climb(r, dt: float) -> void:
 	if local.z >= half and _rollback == 0.0:
 		player.h = ramp.h
 		flying = true
+		air_from = player.p
+		air_time = 0.0
 		_nose = r.slope
 		vertical = r.speed * tangent.y
 		r.speed *= cos(r.slope)
@@ -139,6 +144,7 @@ func _flight(r, dt: float, f: Vector2, input: float) -> void:
 	# the brake through the entire jump can send the rider over the bars.
 	_nose = lerpf(_nose, -0.11 + 0.24 * maxf(0.0, input) + 1.13 * minf(0.0, input), 1.0 - exp(-2.2 * dt))
 	r.slope = _nose
+	air_time += dt
 	var q: Vector2 = player.p + f * (r.speed * dt)
 	var ground := MapData.foot(q)
 	var y: float = player.global_position.y + dt * (vertical - 0.5 * GRAVITY * dt)
@@ -177,6 +183,8 @@ func _flight(r, dt: float, f: Vector2, input: float) -> void:
 	_settle = REBOUND
 	r.slope = road
 	_release(player)
+	if air_time > 0.45:
+		flown = air_from.distance_to(player.p)
 	Sfx.noise(0.07, -23.0)
 
 func _crash(r, f: Vector2) -> void:

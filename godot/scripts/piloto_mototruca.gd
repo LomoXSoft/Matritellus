@@ -167,7 +167,7 @@ func _reserve(course) -> void:
 				var s = MapData.nearest_road(a.move_toward(b,j)).seg
 				_closed[G.traffic.closed_key(s.na,s.nb)] = true
 			for c in G.cars:
-				if not is_instance_valid(c) or not c.visible or c.running or not c.is_freeze_enabled() or c.has_meta("keep"):
+				if not is_instance_valid(c) or not c.visible or c.running or not course.ramps.at_rest(c) or c.has_meta("keep"):
 					continue
 				if Geometry2D.get_closest_point_to_segment(c.p,a,b).distance_squared_to(c.p)<13.0:
 					course.ramps.parked.append([c,c.collision_layer])

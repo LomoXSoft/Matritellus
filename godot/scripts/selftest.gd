@@ -6385,6 +6385,10 @@ func _recadera_checks() -> void:
 		else:
 			await _frames(45 if b.model == "avispino" else (68 if b.motor else 38))
 		var moved: float = pos.distance_to(g.player.p)
+		if moved <= 0.32:                        # (what is in the way: a car or a neighbour of this day's draw)
+			var stop := KinematicCollision3D.new()
+			if g.player.test_move(g.player.global_transform.translated(Vector3.UP * 0.24), Vector3(sin(g.player.h), 0.0, cos(g.player.h)) * 1.2, stop):
+				print("exit blocked by ", stop.get_collider().get_path(), " at ", stop.get_position(), " ", stop.get_collider().get_meta_list())
 		_check(moved > 0.32 and ride.speed > 0, "clear exit %d (%.2f m)" % [i, moved])
 		if b.motor:
 			var red: bool = b.model == "avispino"
@@ -6407,6 +6411,7 @@ func _recadera_checks() -> void:
 				var anchor: Vector3 = g.player.neck.transform * collar
 				_check(anchor.distance_to(collar) < 0.1 and tucked.y < upright.y and tucked.z > upright.z, "Apreta tuck moves forward and down with the collar")
 				b.seat_rider(g.player, ride.speed)
+			ride.speed = minf(ride.speed, 4.0)       # (on its way to a wall: any faster and it throws the rider)
 			if i in [6, 8, 10, 12, 14]:
 				g.set_time(22.5)
 				Input.action_release("forward")
@@ -51012,6 +51017,11 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--entrenomoto"):
 		await preload("res://scripts/prueba_entreno_moto.gd").new().run(self,g)
 		print("ENTRENOMOTO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--motogolpes"):
+		await preload("res://scripts/prueba_motogolpes.gd").new().run(self,g)
+		print("MOTOGOLPES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--saltomoto"):

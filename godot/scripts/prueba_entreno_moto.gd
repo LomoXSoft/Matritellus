@@ -41,7 +41,7 @@ func _jump(t,g,row: Dictionary,n: int,key: String) -> void:
 	var airborne := false
 	var seen := false
 	Input.action_press("forward")
-	for k in 410:
+	for k in 700:                              # (the jump itself in slow motion)
 		await g.get_tree().physics_frame
 		if not r.riding:
 			break
@@ -142,7 +142,7 @@ func run(t,g) -> void:
 		await _streets(t,g)
 		return
 	var before: Vector2 = g.player.p
-	var cash: int = g.money
+	var cash: int = g.money - g.jump_money
 	var riders: int = r.mounts.size()
 	g.talk_to(n)
 	t._check(g._ask != null and g._ask.options.size() == 5, "Jonathan offers free practice, duel, cup, chat and exit")
@@ -153,7 +153,7 @@ func run(t,g) -> void:
 	g.talk_to(n)
 	g._ask_pick(0)
 	await t._frames(6)
-	t._check(e.active and r.riding == e._loan and e.index == 0 and g.money == cash, "free loan Rula")
+	t._check(e.active and r.riding == e._loan and e.index == 0 and g.money - g.jump_money == cash, "free loan Rula")
 	if not e.active:
 		return
 	t._check(g.props.ramps.size() == old.size()+3 and e.ramps.rows.size()==3, "three temporary ramps")
@@ -237,4 +237,4 @@ func run(t,g) -> void:
 	t._check(r.jump.flying, "interruption test reaches takeoff")
 	e.close(g)
 	t._check(not r.riding and not r.jump.active() and g.props.ramps==old and not row.body in g.player.get_collision_exceptions(), "interrupted jump clears the exception before freeing the ramp")
-	t._check(g.player.p.distance_to(before)<0.4 and g.money==cash, "back at conversation without a charge")
+	t._check(g.player.p.distance_to(before)<0.4 and g.money - g.jump_money == cash, "back at conversation without a charge")
