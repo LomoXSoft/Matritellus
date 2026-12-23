@@ -395,7 +395,7 @@ func input(e: InputEvent) -> void:
 func _dimensions(id: String,r := 0) -> String:
 	var xy := Cat.cells(id,r)
 	var metres := "%.1f × %.1f m"%[xy.x*0.5,xy.y*0.5]
-	return "%d × %d %s   ·   "%[xy.x,xy.y,Loc.t("mob_cells")]+(metres.replace(".",",") if Loc.lang=="es" else metres)
+	return "%d × %d %s   ·   "%[xy.x,xy.y,Loc.t("mob_cells")]+(metres.replace(".",",") if Loc.comma() else metres)
 
 func _arrow(cmd: String,r: Rect2,d: Vector2,enabled := true) -> void:
 	if enabled:
@@ -470,7 +470,7 @@ func _showroom(store: String) -> void:
 	_sheet(turn)
 	_action("turn","↻  "+Loc.t("mob_turn"),turn,BLUE)
 	_sheet(Rect2(40,565,660,71))
-	_pen("Calle del Santo, 10" if store=="tulio" else Loc.t("mob_send"),Rect2(56,568,628,63),27,OLIVE)
+	_pen("Calle del Santo" if store=="tulio" else Loc.t("mob_send"),Rect2(56,568,628,63),27,OLIVE)
 
 func _card(wall: Rect2) -> void:
 	var claim := not heirloom.is_empty()

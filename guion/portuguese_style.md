@@ -131,3 +131,4 @@ Use these forms in new lines, so the game keeps one voice:
   and «presunto», «azeite», «caixas» only where the Spanish is coloured (else ponte → placa, presuntinho, azeitinho,
   caixotes); «feira» never alone for the market.
 - **Name tags** carry the article («A Josefa», «O Alberto»); greetings drop it (paseos.address, «O »/«A » in Portuguese).
+- **Settled for 0.6.2 (23 Dec 2026):** trastero = *arrecadação*; socorrista = *nadador-salvador*. Cards: brisca = *bisca*, baza = *vaza*, triunfo = *trunfo*, palo = *naipe*, robar = *comprar*, las diez de últimas = *as dez da última*; suits *Ouros, Copas, Espadas, Paus*. Pétanque: *boliche*; throws *rolada, meia altura, portada, tiro*. Bull dodging: suerte = *sorte*, cogida = *colhida*; the bulls' names are translated (*Tourinha, Berlinde, O Cobrador, Má-Sombra, O Notário, Despejo, Herdeiro*). Nicknames of neighbours stay in Spanish (Reme la Taquillera, Modesto el Chato).

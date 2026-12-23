@@ -1,6 +1,5 @@
 extends "res://scripts/muebles_papel.gd"
 ## Common drawing surface and clickable bounds, in landscape coordinates.
-const Story = preload("res://scripts/hermanos_noria.gd")
 const Tute = preload("res://scripts/tute.gd")
 const Domino = preload("res://scripts/domino.gd")
 const Bingo = preload("res://scripts/bingo.gd")
@@ -25,8 +24,8 @@ func board() -> Transform2D:
 	var k := minf(size.x/1280.0,size.y/720.0)
 	return Transform2D(Vector2.RIGHT*k,Vector2.DOWN*k,(size-Vector2(1280,720)*k)*0.5)
 
-func tr2(es: String,en: String) -> String:
-	return es if Loc.lang=="es" else en
+func tl(key: String) -> String:
+	return Loc.t(key)
 
 func title() -> String:
 	return Loc.t("mesa_"+KEYS[kind])
@@ -60,20 +59,20 @@ func lobby(wall: Rect2,story: bool,step: int,objective: String,record: Array) ->
 	draw_rect(wall,Color("071d2294"))
 	_box(Rect2(54,48,575,604),PAPER,20)
 	_ribbon(Vector2(558,48))
-	_label(tr2("CENTRO DE DÍA   /   LA NORIA","DAY CENTRE   /   LA NORIA"),Rect2(92,81,455,34),19,RED,true)
+	_label(tl("jg_centro_de_dia_la_noria"),Rect2(92,81,455,34),19,RED,true)
 	_pen(Loc.t("mesa_cartas") if kind==0 else title(),Rect2(91,113,480,72),56,BLUE,false,true)
-	_label("Tute  ·  Brisca  ·  Cinquillo  ·  La Pocha" if kind==0 else tr2("%d partidas   ·   %d victorias","%d rounds   ·   %d wins")%record,Rect2(94,187,465,39),23,INK,true)
+	_label(tl("jg_juegos") if kind==0 else tl("jg_partidas_victorias")%record,Rect2(94,187,465,39),23,INK,true)
 	_rule(94,236,493)
-	_label(Loc.t("noria_titulo") if objective!="" else tr2("Partida local","Local game"),Rect2(94,256,498,40),27,RED,true,true)
-	_paragraph(objective if objective!="" else tr2("En cooperativo puedes practicar por tu cuenta.","Practise on your own in co-op."),94,306,492,22,INK)
+	_label(Loc.t("noria_titulo") if objective!="" else tl("jg_partida_local"),Rect2(94,256,498,40),27,RED,true,true)
+	_paragraph(objective if objective!="" else tl("jg_en_cooperativo_puedes_practicar_por"),94,306,492,22,INK)
 	if story:
-		_btn("story",tr2("Hablar con Facundo","Talk to Facundo") if step==0 else (tr2("Resolver el caso","Solve the case") if step==4 else tr2("Seguir la investigación","Continue investigating")),Rect2(92,392,497,62))
+		_btn("story",tl("jg_hablar_con_facundo") if step==0 else (tl("jg_resolver_el_caso") if step==4 else tl("jg_seguir_la_investigacion")),Rect2(92,392,497,62))
 	elif step==5 and kind==0:
-		_btn("banter",tr2("Escuchar la bronca","Hear them bicker"),Rect2(92,392,497,62))
-	_btn("play",tr2("Partida libre","Free play"),Rect2(92,473,258,58))
-	_btn("help",tr2("Reglas del tute","Tute rules") if kind==0 else tr2("Cómo jugar","How to play"),Rect2(364,473,225,58))
-	_btn("back",tr2("Quedarme","Stay seated"),Rect2(92,550,258,58))
-	_btn("up",tr2("Levantarme","Get up"),Rect2(364,550,225,58))
+		_btn("banter",tl("jg_escuchar_la_bronca"),Rect2(92,392,497,62))
+	_btn("play",tl("jg_partida_libre"),Rect2(92,473,258,58))
+	_btn("help",tl("jg_reglas_del_tute") if kind==0 else tl("jg_como_jugar"),Rect2(364,473,225,58))
+	_btn("back",tl("jg_quedarme"),Rect2(92,550,258,58))
+	_btn("up",tl("jg_levantarme"),Rect2(364,550,225,58))
 	_keys()
 
 func dialogue(wall: Rect2,chapter: int,page: int,pages: Array) -> void:
@@ -85,32 +84,32 @@ func dialogue(wall: Rect2,chapter: int,page: int,pages: Array) -> void:
 		var w := 715 if i==0 else 457
 		_box(Rect2(x,344,w,231),PAPER if i==0 else Color("e1f1e7"),16)
 		_box(Rect2(x+25,326,w-50,55),BLUE if i==0 else SEA,12)
-		_pen(Story.NAMES[i],Rect2(x+35,327,w-70,53),29,PAPER)
+		_pen(Loc.t("noria_nombres")[i],Rect2(x+35,327,w-70,53),29,PAPER)
 		_paragraph(exchange[i],x+27,396,w-55,23 if i==0 else 26,INK)
-	_btn("back",tr2("Atrás","Back"),Rect2(45,597,211,61))
-	var more := tr2("Siguiente","Next")
+	_btn("back",tl("jg_atras"),Rect2(45,597,211,61))
+	var more := tl("jg_siguiente")
 	if page+1==pages.size():
-		more = [tr2("Repartir","Deal"),tr2("Mover fichas","Play dominoes"),tr2("Coger cartón","Take ticket"),tr2("Ver la libreta","See scorebook"),tr2("Volver","Back"),tr2("Volver","Back")][chapter]
+		more = [tl("jg_repartir"),tl("jg_mover_fichas"),tl("jg_coger_carton"),tl("jg_ver_la_libreta"),tl("jg_volver"),tl("jg_volver")][chapter]
 	_btn("more",more,Rect2(924,597,312,61))
 	if chapter==4:
-		_cap(tr2("CASO RESUELTO   ·   +3 P.C.","CASE CLOSED   ·   +3 CP"),Rect2(450,601,380,54))
+		_cap(tl("jg_caso_resuelto_3_p_c"),Rect2(450,601,380,54))
 	_keys()
 
 func judge(wall: Rect2) -> void:
 	draw_rect(wall,Color("0b2729d9"))
 	_sheet(Rect2(180,46,920,579))
 	_ribbon(Vector2(1036,46))
-	_pen(tr2("La libreta de Facundo","Facundo’s scorebook"),Rect2(230,70,820,63),42,BLUE)
-	_label(tr2("Última baza de ayer   ·   Ganó Raimundo","Yesterday’s last trick   ·   Raimundo won"),Rect2(210,144,860,36),24,INK)
+	_pen(tl("jg_la_libreta_de_facundo"),Rect2(230,70,820,63),42,BLUE)
+	_label(tl("jg_ultima_baza_de_ayer_gano"),Rect2(210,144,860,36),24,INK)
 	for i in 4:
 		_card(Vector2(339+i*94,195),[0,1,2,4][i],0.73)
 	_pen("0 + 10",Rect2(725,203,214,89),54,RED,true)
-	_label(tr2("¿De dónde salen esos diez tantos?","Where did the extra ten come from?"),Rect2(201,306,878,52),26,INK)
-	_btn("zero",tr2("Se los ha inventado Raimundo.","Raimundo made them up."),Rect2(277,371,726,60))
-	_btn("last",tr2("Son las diez de últimas. La cuenta cuadra.","Ten for the last trick. It adds up."),Rect2(277,444,726,60))
-	_btn("seven",tr2("El siete vale diez cuando es triunfo.","A trump seven is worth ten."),Rect2(277,517,726,60))
+	_label(tl("jg_de_donde_salen_esos_diez"),Rect2(201,306,878,52),26,INK)
+	_btn("zero",tl("jg_se_los_ha_inventado_raimundo"),Rect2(277,371,726,60))
+	_btn("last",tl("jg_son_las_diez_de_ultimas"),Rect2(277,444,726,60))
+	_btn("seven",tl("jg_el_siete_vale_diez_cuando"),Rect2(277,517,726,60))
 	_label(notice,Rect2(110,628,1060,42),22,GOLD)
-	_btn("back",tr2("Volver","Back"),Rect2(16,54,145,54),20)
+	_btn("back",tl("jg_volver"),Rect2(16,54,145,54),20)
 	_keys()
 
 func guide(wall: Rect2) -> void:
@@ -119,12 +118,12 @@ func guide(wall: Rect2) -> void:
 	_ribbon(Vector2(1072,54))
 	_pen(title(),Rect2(166,84,942,70),49,BLUE,false,true)
 	var rules := [
-		tr2("Juegas con Lola contra los hermanos. Una mano de 10 bazas. Cada cual echa una carta. Solo puedes jugar las que están levantadas.\n\nSigue el palo y supera la carta ganadora si puedes. Si no tienes ese palo, juega triunfo y supera el suyo si es posible. Si no puedes pisarlo, descarta cualquiera.\n\nDe más a menos, as (11), tres (10), rey (4), caballo (3), sota (2), 7, 6, 5, 4 y 2. Al ganar baza, rey y caballo cantan solos 20 o 40 en triunfo. Cuatro reyes o caballos cantan tute y ganan. La última baza suma 10 y desempata.","You and Lola play the brothers for ten tricks. Play a raised card. Follow suit and beat the winning card if possible. If void, trump or overtrump. If you cannot overtrump, discard any card.\n\nHigh to low, ace (11), three (10), king (4), knight (3), jack (2), 7, 6, 5, 4, 2. Win a trick and a king and knight in hand automatically score 20, or 40 in trumps. Four kings or four knights win outright. Last trick scores 10 and breaks a tie."),
-		tr2("Tres jugadores. Siete fichas cada uno y siete en el pozo. Abre el doble más alto que se haya repartido o, en su defecto, la ficha con más puntos.\n\nElige una ficha levantada para casar uno de los dos extremos. Si encaja en ambos, elige el lado. Si no puedes jugar, roba hasta que puedas. Sin pozo, pasa.\n\nGana quien se quede sin fichas. Si los tres pasan seguidos, gana quien tenga menos puntos en la mano.","Three players get seven tiles each. Seven remain in the pile. The highest dealt double starts, or the heaviest tile if there are no doubles.\n\nMatch an end with a raised tile. Choose a side if either end works. Draw when stuck, or pass if the pile is empty.\n\nEmpty your hand to win. If all three pass, the fewest pips win."),
-		tr2("Un cartón de quince números por persona. Se cantan bolas del 1 al 90 sin repetir. El bombo avanza hasta que sale un número tuyo o alguien puede cantar premio.\n\nTacha en el cartón los números cantados. Puedes recuperar números anteriores. Pulsa «Otra bola» para seguir.\n\nUna fila completa canta línea automáticamente. Gana quien tache primero los quince números. Si coincidís en la misma bola, tienes la primera oportunidad.","One ticket each, fifteen numbers. Balls 1 to 90 are called once. The caller pauses on your numbers and potential prizes.\n\nMark called numbers on your ticket, including any you missed. Choose Next ball to continue.\n\nThe first full row calls a line automatically. First to mark all fifteen wins. You get first claim on a tie.")
+		tl("jg_juegas_con_lola_contra_los"),
+		tl("jg_tres_jugadores_siete_fichas_cada"),
+		tl("jg_un_carton_de_quince_numeros")
 	]
 	_paragraph((rules[kind] if kind<3 else extra_rules()),166,176,939,24,INK)
-	_btn("back",tr2("Volver","Back"),Rect2(480,614,320,58))
+	_btn("back",tl("jg_volver"),Rect2(480,614,320,58))
 	_keys()
 
 func extra_rules() -> String:
@@ -135,52 +134,52 @@ func results(wall: Rect2,objective: String,pc: bool) -> void:
 	_sheet(Rect2(166,66,948,537))
 	_ribbon(Vector2(1038,66))
 	_label(title().to_upper(),Rect2(230,98,820,36),23,RED)
-	var text := tr2("Has ganado","You won") if model.winner==0 else tr2("Fin de la partida","Game over")
+	var text := tl("jg_has_ganado") if model.winner==0 else tl("jg_fin_de_la_partida")
 	if model.winner==-1:
-		text = tr2("Empate","Draw")
+		text = tl("jg_empate")
 	if model.winner>0:
-		text = [tr2("Ganan los Del Álamo","The Del Álamos win"),tr2("Gana ","Winner · ")+("Petra" if model.winner==1 else "Paco"),tr2("Gana ","Winner · ")+_bname(model.winner)][kind]
+		text = [tl("jg_ganan_los_del_alamo"),tl("jg_gana")%(tl("jg_petra") if model.winner==1 else tl("jg_paco")),tl("jg_gana")%_bname(model.winner)][kind]
 	_pen(text,Rect2(210,142,860,86),61,BLUE,true)
 	var score := ""
 	if kind==0:
-		score = tr2("Lola y tú   %d   –   %d   Los Del Álamo","You & Lola   %d   –   %d   The brothers")%model.score
+		score = tl("jg_lola_y_tu_los_del")%model.score
 		if model.tute!=-1:
-			score = "¡Tute!   ·   "+score
+			score = tl("jg_tute")+"   ·   "+score
 	elif kind==1:
-		score = tr2("En mano      Tú  %d     ·     Petra  %d     ·     Paco  %d","Pips left     You  %d     ·     Petra  %d     ·     Paco  %d")%model.totals
+		score = tl("jg_en_mano_tu_petra_paco")%model.totals
 	else:
-		score = tr2("Línea   %s     ·     Bingo   %s","Line   %s     ·     Bingo   %s")%[_bname(model.line),_bname(model.winner)]
+		score = tl("jg_linea_bingo")%[_bname(model.line),_bname(model.winner)]
 	_label(score,Rect2(205,245,870,54),29,INK)
 	if pc and model.winner==0:
-		_pen(tr2("+1 P.C.","+1 CP"),Rect2(210,306,860,48),32,OLIVE)
+		_pen(tl("jg_1_p_c"),Rect2(210,306,860,48),32,OLIVE)
 	_rule(253,366,774)
-	_label(objective if objective!="" else tr2("¿Echamos otra?","Another round?"),Rect2(217,384,846,64),24,INK)
-	_btn("again",tr2("Repetir","Again"),Rect2(225,481,244,67))
-	_btn("menu",tr2("Mesa","Table"),Rect2(494,481,245,67))
-	_btn("up",tr2("Levantarme","Get up"),Rect2(764,481,292,67))
+	_label(objective if objective!="" else tl("jg_echamos_otra"),Rect2(217,384,846,64),24,INK)
+	_btn("again",tl("jg_repetir"),Rect2(225,481,244,67))
+	_btn("menu",tl("jg_mesa"),Rect2(494,481,245,67))
+	_btn("up",tl("jg_levantarme"),Rect2(764,481,292,67))
 	_keys()
 
 func popup(wall: Rect2) -> void:
 	draw_rect(wall,Color("061f23b9"))
 	_sheet(Rect2(269,222,742,268))
 	if screen=="quit":
-		_pen(tr2("¿Dejar la partida?","Quit the round?"),Rect2(293,244,694,64),39,BLUE)
-		_label(tr2("Conservarás las rondas ya terminadas.","Finished rounds are kept."),Rect2(298,315,684,42),23,INK)
-		_btn("stay",tr2("Seguir","Resume"),Rect2(324,384,303,63))
-		_btn("leave",tr2("Abandonar","Quit"),Rect2(651,384,303,63))
+		_pen(tl("jg_dejar_la_partida"),Rect2(293,244,694,64),39,BLUE)
+		_label(tl("jg_conservaras_las_rondas_ya_terminadas"),Rect2(298,315,684,42),23,INK)
+		_btn("stay",tl("jg_seguir"),Rect2(324,384,303,63))
+		_btn("leave",tl("jg_abandonar"),Rect2(651,384,303,63))
 	else:
-		_pen(tr2("¿En qué extremo?","Which end?"),Rect2(302,246,676,61),37,BLUE)
+		_pen(tl("jg_en_que_extremo"),Rect2(302,246,676,61),37,BLUE)
 		_tile(Vector2(640,343),pending,0.87)
-		_btn("left",tr2("Inicio   ·   %d","Start   ·   %d")%(model.chain.front()/10),Rect2(324,388,303,63))
-		_btn("right",tr2("Final   ·   %d","End   ·   %d")%(model.chain.back()%10),Rect2(651,388,303,63))
+		_btn("left",tl("jg_inicio")%(model.chain.front()/10),Rect2(324,388,303,63))
+		_btn("right",tl("jg_final")%(model.chain.back()%10),Rect2(651,388,303,63))
 
 func felt(wall: Rect2) -> void:
 	draw_rect(wall,DARK)
 	_box(Rect2(15,13,1250,643),FELT,28,Color("be9c62"),3)
 	draw_dashed_line(Vector2(43,102),Vector2(1237,102),Color("7dafa0"),1.6,6)
 	_pen(title(),Rect2(54,24,268,69),42,PAPER,false,true)
-	_btn("help",tr2("Reglas","Rules"),Rect2(956,32,137,51),21)
-	_btn("back",tr2("Salir","Leave"),Rect2(1106,32,123,51),21)
+	_btn("help",tl("jg_reglas"),Rect2(956,32,137,51),21)
+	_btn("back",tl("jg_salir"),Rect2(1106,32,123,51),21)
 	_keys()
 
 func _suit(p: Vector2,s: int,k: float) -> void:
@@ -219,18 +218,18 @@ func _card(p: Vector2,c: int,k: float,on := false) -> void:
 		_label(["S","C","R"][n-10],Rect2(p+Vector2(48,4)*k,Vector2(31,31)*k),int(19*k),DARK)
 
 func _tname(i: int) -> String:
-	return [tr2("Tú","You"),"Facundo","Lola","Raimundo"][i]
+	return [tl("jg_tu"),tl("jg_facundo"),tl("jg_lola"),tl("jg_raimundo")][i]
 
 func cards() -> void:
-	_label(tr2("Lola y tú    %d    /    %d    Del Álamo","You & Lola    %d    /    %d    Brothers")%model.score,Rect2(321,34,562,50),27,PAPER)
-	var suits := [tr2("Oros","Coins"),tr2("Copas","Cups"),tr2("Espadas","Swords"),tr2("Bastos","Clubs")]
-	_cap(tr2("BAZA   %d / 10","TRICK   %d / 10")%mini(10,model.round_n+int(model.trick.size()<4)),Rect2(61,131,208,42))
+	_label(tl("jg_lola_y_tu_del_alamo")%model.score,Rect2(321,34,562,50),27,PAPER)
+	var suits := [tl("jg_oros"),tl("jg_copas"),tl("jg_espadas"),tl("jg_bastos")]
+	_cap(tl("jg_baza_10")%mini(10,model.round_n+int(model.trick.size()<4)),Rect2(61,131,208,42))
 	_box(Rect2(62,202,207,153),SEA,16)
-	_label(tr2("Triunfo","Trumps"),Rect2(68,207,195,36),21,LIGHT)
+	_label(tl("jg_triunfo"),Rect2(68,207,195,36),21,LIGHT)
 	draw_circle(Vector2(166,276),29,PAPER)
 	_suit(Vector2(166,276),model.trump,1.03)
 	_pen(suits[model.trump],Rect2(69,309,194,41),25,GOLD)
-	_label(tr2("Sales tú","You lead") if model.lead==0 else tr2("Sale %s","Lead · %s")%_tname(model.lead),Rect2(49,370,234,43),20,PAPER)
+	_label(tl("jg_sales_tu") if model.lead==0 else tl("jg_sale")%_tname(model.lead),Rect2(49,370,234,43),20,PAPER)
 	var positions := [Vector2(609,317),Vector2(488,242),Vector2(609,155),Vector2(730,242)]
 	for i in 4:
 		var j: int = (i-model.lead+4)%4
@@ -244,17 +243,17 @@ func cards() -> void:
 	if model.trick.size()==4:
 		_pen(_tname(model.taker)+"  +"+str(model.taken),Rect2(929,150,297,53),29,GOLD)
 		if model.tute!=-1:
-			_label(tr2("¡Tute!","Tute!"),Rect2(901,205,323,39),25,PAPER)
+			_label(tl("jg_tute"),Rect2(901,205,323,39),25,PAPER)
 		elif model.round_n==10:
-			_label(tr2("Incluye 10 de últimas","Includes last 10"),Rect2(907,205,317,39),22,PAPER)
+			_label(tl("jg_incluye_10_de_ultimas"),Rect2(907,205,317,39),22,PAPER)
 		else:
 			for j in model.songs.size():
 				var song: Array = model.songs[j]
 				_label("%s +%d · %s"%[_tname(song[0]),song[2],suits[song[1]]],Rect2(935,204+j*36,282,36),21,PAPER)
-		_btn("score" if model.closed else "take",tr2("Resultado","Score") if model.closed else tr2("Recoger","Collect"),Rect2(950,307,252,65))
+		_btn("score" if model.closed else "take",tl("jg_resultado") if model.closed else tl("jg_recoger"),Rect2(950,307,252,65))
 	else:
-		_pen(tr2("Tu turno","Your turn"),Rect2(924,188,292,56),33,GOLD)
-		_label(tr2("Elige una carta levantada","Pick a raised card"),Rect2(922,249,296,49),21,PAPER)
+		_pen(tl("jg_tu_turno"),Rect2(924,188,292,56),33,GOLD)
+		_label(tl("jg_elige_una_carta_levantada"),Rect2(922,249,296,49),21,PAPER)
 	var hand: Array = model.hands[0]
 	var legal: Array = model.legal(hand) if model.trick.size()<4 else []
 	for i in hand.size():
@@ -291,16 +290,16 @@ func _tile(p: Vector2,v: int,k: float,on := false) -> void:
 	_pips(p+Vector2(27,0)*k,v%10,k)
 
 func dominoes() -> void:
-	_label(tr2("Petra  %d     ·     Pozo  %d     ·     Paco  %d","Petra  %d     ·     Pile  %d     ·     Paco  %d")%[model.hands[1].size(),model.pool.size(),model.hands[2].size()],Rect2(317,34,565,52),25,PAPER)
-	_cap(tr2("INICIO","START"),Rect2(49,135,150,43))
-	_cap(tr2("FINAL","END"),Rect2(1081,135,150,43))
+	_label(tl("jg_petra_pozo_paco")%[model.hands[1].size(),model.pool.size(),model.hands[2].size()],Rect2(317,34,565,52),25,PAPER)
+	_cap(tl("jg_inicio_start"),Rect2(49,135,150,43))
+	_cap(tl("jg_final_end"),Rect2(1081,135,150,43))
 	if not model.chain.is_empty():
 		for j in 2:
 			var p := Vector2(125+j*1030,237)
 			draw_circle(p,42,GOLD)
 			_label(str(model.chain.front()/10 if j==0 else model.chain.back()%10),Rect2(p-Vector2(39,39),Vector2(78,78)),47,DARK)
 	else:
-		_label(tr2("Abre con la ficha destacada","Start with the highlighted tile"),Rect2(298,193,684,52),27,PAPER)
+		_label(tl("jg_abre_con_la_ficha_destacada"),Rect2(298,193,684,52),27,PAPER)
 	for i in model.chain.size():
 		var row: int = i/7
 		var col: int = i%7 if row%2==0 else 6-i%7
@@ -313,14 +312,14 @@ func dominoes() -> void:
 		_tile(pos,tile if row%2==0 else (tile%10)*10+tile/10,0.98)
 	for i in mini(3,model.moves.size()):
 		var move: Array = model.moves[model.moves.size()-1-i]
-		var who: String = [tr2("Tú","You"),"Petra","Paco"][move[0]]
-		_label(who+"  ·  "+(tr2("pasa","pass") if move[1]<0 else "%d–%d"%[move[1]/10,move[1]%10]),Rect2(415+230*(1-i),421,220,40),21,LIGHT if i else PAPER)
+		var who: String = [tl("jg_tu"),tl("jg_petra"),tl("jg_paco")][move[0]]
+		_label(who+"  ·  "+(tl("jg_pasa") if move[1]<0 else "%d–%d"%[move[1]/10,move[1]%10]),Rect2(415+230*(1-i),421,220,40),21,LIGHT if i else PAPER)
 	var hand: Array = model.hands[0]
 	var valid: Array = model.legal()
 	if valid.is_empty():
-		_btn("draw",tr2("Pasar","Pass") if model.pool.is_empty() else tr2("Robar","Draw"),Rect2(1039,359,182,60))
+		_btn("draw",tl("jg_pasar") if model.pool.is_empty() else tl("jg_robar"),Rect2(1039,359,182,60))
 	else:
-		_label(tr2("Tu turno","Your turn"),Rect2(1045,347,171,56),25,GOLD)
+		_label(tl("jg_tu_turno"),Rect2(1045,347,171,56),25,GOLD)
 	for i in hand.size():
 		var cmd := "tile"+str(hand[i])
 		var pos := Vector2(640+((i%8)-(mini(8,hand.size()-8*(i/8))-1)*0.5)*137,(560 if hand.size()<=8 else 511+(i/8)*77))
@@ -335,10 +334,10 @@ func dominoes() -> void:
 			_box(r,Color("103b3975"),6)
 
 func _bname(i: int) -> String:
-	return [tr2("Tú","You"),"Facundo","Raimundo"][i] if i>=0 else "—"
+	return [tl("jg_tu"),tl("jg_facundo"),tl("jg_raimundo")][i] if i>=0 else "—"
 
 func bingo() -> void:
-	_label(tr2("Línea   %s       ·       Bolas   %d / 90","Line   %s       ·       Drawn   %d / 90")%[_bname(model.line),model.drawn.size()],Rect2(305,34,610,50),25,PAPER)
+	_label(tl("jg_linea_bolas_90")%[_bname(model.line),model.drawn.size()],Rect2(305,34,610,50),25,PAPER)
 	for i in model.last.size():
 		var p := Vector2(170+i*124,207)
 		var radius := 72 if i==0 else 42
@@ -346,7 +345,7 @@ func bingo() -> void:
 		draw_circle(p,radius,GOLD if i==0 else LIGHT)
 		draw_circle(p,radius*0.79,PAPER)
 		_label(str(model.last[i]),Rect2(p-Vector2(radius,radius),Vector2(2*radius,2*radius)),65 if i==0 else 41,RED if i==0 else DARK)
-	_btn("next",tr2("Otra bola","Next ball"),Rect2(795,168,325,72),30)
+	_btn("next",tl("jg_otra_bola"),Rect2(795,168,325,72),30)
 	_sheet(Rect2(69,304,910,293))
 	for i in 3:
 		for j in 9:
@@ -368,4 +367,4 @@ func bingo() -> void:
 	for i in 3:
 		_label(_bname(i),Rect2(1022,316+92*i,185,39),21,LIGHT)
 		_pen("%d / 15"%model.count_on(i),Rect2(1022,351+92*i,185,42),27,GOLD if i==0 else PAPER)
-	_label(notice if notice!="" else tr2("Tacha las bolas cantadas antes de pedir otra.","Mark called numbers before drawing another ball."),Rect2(71,602,1155,47),21,GOLD if notice!="" else LIGHT)
+	_label(notice if notice!="" else tl("jg_tacha_las_bolas_cantadas_antes"),Rect2(71,602,1155,47),21,GOLD if notice!="" else LIGHT)

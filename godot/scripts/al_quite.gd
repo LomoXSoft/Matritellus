@@ -3,26 +3,14 @@ extends RefCounted
 enum Move { LEFT, RIGHT, JUMP, BACK, ANGEL, FLIP }
 enum Bull { CART, BOLINDRE, RECAUDADOR, MALASOMBRA, NOTARIO, DESAHUCIO, HEREDERO }
 const BASE := [50,50,100,150,200,300]
-const NAMES := ["Izquierda","Derecha","Salto","De espaldas","Ángel","Mortal"]
-const NAMES_EN := ["Left","Right","Jump","Back turn","Angel","Flip"]
 const KEYS := ["←","→","↑","↓","↑ mantener","↑ ↑"]
-const BULLS := ["Carretón","Bolindre","El Recaudador","Malasombra","El Notario","Desahucio","Heredero"]
 const COATS := [0x875032,0x985032,0x312522,0x615857,0xc58b51,0x241d21,0x772d26]
 const SIZE := [1.0,0.86,0.98,0.95,1.05,1.16,1.08]
 const SPEED := [5.2,6.9,10.2,8.35,9.3,9.75,11.8]
-const TIPS := [
-	["Prueba sin miedo. El de los cuernos es de madera.","Try anything. The horns are wooden."],
-	["Pequeño y de paso corto. Deja que se acerque.","Small and steady. Let him come close."],
-	["Cuando crees que ya has pagao, vuelve. Acelera al final.","Thought you’d paid up? He speeds up at the end."],
-	["Hace un amago y se para. Espera al segundo arreón.","He feints and stops. Wait for the second rush."],
-	["Se lo piensa. Luego viene con prisas.","Takes his time. Then he’s in a hurry."],
-	["Mira qué cruz tiene. Si saltas, afina mucho.","A big one. Jumping needs precise timing."],
-	["Amaga y acelera. Algo había de heredar.","He feints and speeds up. It runs in the family."]]
 enum Landing { STUCK, CLEAN, CLOSE, WOBBLE, FALL }
 const SECONDS := [0.0,0.0,1.5,1.2,1.0,0.8]
 const LIMITS := [0.115,0.28,0.48,0.74]
 const FACTOR := [1.30,1.0,0.8,0.6,0.3]
-const LABELS := [["Clavado","Stuck it"],["Limpio","Clean"],["Apurado","Close"],["Tambaleo","Wobble"],["Costalazo","Flat out"]]
 const RESCUE_SECONDS := 0.65
 const FLIGHT := 1.12
 const IDEAL := 0.42
@@ -293,11 +281,11 @@ static func grade(offset: float) -> int:
 	return Landing.FALL
 
 func landing_name() -> String:
-	return LABELS[landing][0 if Loc.lang=="es" else 1]
+	return Loc.t("jg_caidas")[landing]
 
 func factor_text() -> String:
 	var number := "%.2f"%FACTOR[landing]
-	return "×"+(number.replace(".",",") if Loc.lang=="es" else number)
+	return "×"+(number.replace(".",",") if Loc.comma() else number)
 
 func _step(dt: float) -> void:
 	if rescuing:
@@ -351,10 +339,10 @@ func best_value() -> int:
 	return pass_n-1 if mode=="racha" else score
 
 func name_of(i: int) -> String:
-	return NAMES[i] if Loc.lang=="es" else NAMES_EN[i]
+	return Loc.t("jg_suertes")[i]
 
 func bull_name() -> String:
-	return "Cart" if training and Loc.lang!="es" else BULLS[kind]
+	return Loc.t("jg_toros")[kind]
 
 func tip() -> String:
-	return TIPS[kind][0 if Loc.lang=="es" else 1]
+	return Loc.t("jg_toro_consejo")[kind]

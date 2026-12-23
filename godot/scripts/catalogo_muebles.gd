@@ -56,7 +56,7 @@ const ITEMS := {
 	"anil":["Cama Añil","Indigo bed","bed",740,4,4,0x424e7e,0xb18a5c],
 	"pales":["Sofá de palés","Pallet sofa","sofa",115,3,2,0x358e93,0xc4915c],
 	"tijera":["Silla de tijera","Folding chair","chair",14,1,1,0xe3aa38,0x374658],
-	"vinilos":["Mueble para vinilos","Record console","records",89,2,1,0x995937,0x344c55],
+	"vinilos":["Mueble pa vinilos","Record console","records",89,2,1,0x995937,0x344c55],
 	"perchero":["Perchero de pie","Coat stand","coatstand",24,1,1,0x5b7977,0xd79449],
 	"forja":["Cama de forja","Iron bed","bed",139,3,4,0x5782ac,0x343b47],
 	"cubos":["Estantería modular","Cube shelving","shelves",69,3,1,0xc69762,0x34716b],
@@ -92,8 +92,7 @@ static func title(id: String) -> String:
 	if NAVIDAD.has(id): return Loc.t(id)
 	if MARKET.has(id):
 		return Loc.t("inv_n_"+id)
-	var row: Array = Home.INFO[id] if Home.INFO.has(id) else model(id)
-	return row[0 if Loc.lang=="es" else 1]
+	return Loc.t("mueble_"+id.replace("ó","o"))       # (the names in the tables are only there to read them by)
 
 static func known(id: String) -> bool:
 	return NAVIDAD.has(id) or MARKET.has(id) or ITEMS.has(id) or Home.INFO.has(id) or HEIRLOOMS.has(id)

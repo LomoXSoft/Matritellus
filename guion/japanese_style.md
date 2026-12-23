@@ -128,3 +128,4 @@ Use these forms in new lines, so the game keeps one voice:
   Spanish itself names (Vileda, Hello Kitty, Real Madrid) are kept as the Spanish has them.
 - **Signs the English leaves in Spanish** («EL PUENTE NO SE TOCA», the day names, «Casa de %s») are in Japanese, so a
   Japanese player can read them: 橋に手を出すな, 「%sの家」.
+- **Settled for 0.6.2 (23 Dec 2026):** furniture: 模様替え, 置く, しまう, 元に戻す. Al quite = 牛かわし. el Chato = 鼻ぺちゃ, Abraham = アブラアム, Nico el Quiebros = ひらりのニコ. Cards: baza = トリック, triunfo = 切り札, mano = 回, bidding = 宣言, suits 金貨・聖杯・剣・棍棒. Pétanque: the jack is ビュット (never 目玉); throws 転がし・中投げ・高投げ・ぶつけ. The bulls: 牛の台車, ビー玉, 取り立て屋, 凶運, 公証人, 立ち退き, 跡取り. Facundo is 「大口たたき」 and Raimundo 「宴会の花形」.

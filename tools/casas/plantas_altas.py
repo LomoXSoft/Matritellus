@@ -9,7 +9,7 @@ lists the openings that come within that much of the top too. Boards, patches an
 windows are not looked at: casas.gd keeps them under the wall's top itself (25 Nov 2026). For each house the worst floor is printed:
     (excess, id, height, floors, list, floor, kind, reach, floor height, top floor?)"""
 import json, re, sys
-P = 'X:/MatritellusGPT/'
+P = __file__.replace('\\', '/').rsplit('/tools/', 1)[0] + '/'
 USUAL = {'win': [1.1, 1.0, 1.2], 'bal': [1.1, 2.2], 'door': [1.1, 2.3], 'gar': [2.8, 2.6], 'shop': [3.0, 2.6], 'arc': [1.6, 0.1, 2.4]}
 
 

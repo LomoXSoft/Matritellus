@@ -17,7 +17,7 @@ const INK := Color(0.07, 0.07, 0.08)
 const RED_INK := Color(0.78, 0.1, 0.12)
 const TILE_BLUE := Color(0.12, 0.25, 0.58)
 ## the words people use to call you while they do not know your name (resolved for you already: "hija", not "{hijo|hija}")
-const CALLS := ["hijo", "hija", "hermoso", "hermosa", "majo", "maja", "galán", "reina", "bonico", "bonica", "guapo", "guapa",
+const CALLS := ["hijo", "hija", "hermoso", "hermosa", "majo", "maja", "galán", "reina", "bonito", "bonita", "guapo", "guapa",
 	"niño", "niña", "chiquillo", "chiquilla", "socio", "socia", "amigo", "amiga", "vecino", "vecina", "forastero", "forastera"]
 ## the sheet's keys for a pad, laid out as a QWERTY keyboard (the user, 17 Nov 2026: "Cambiaría el teclado del juego por
 ## distribución Qwerty"), the Ñ after the L as on a Spanish one; "<" is rub out

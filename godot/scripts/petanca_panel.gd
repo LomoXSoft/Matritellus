@@ -47,8 +47,8 @@ func setup(service) -> void:
 	Controls.device_changed.connect(queue_redraw)
 	hide()
 
-func tr2(es: String,en: String) -> String:
-	return es if Loc.lang=="es" else en
+func tl(key: String) -> String:
+	return Loc.t(key)
 
 func board() -> Transform2D:
 	var k := minf(size.x/1280.0,size.y/720.0)
@@ -160,12 +160,12 @@ func _seat(i: int):
 
 func _name(i: int) -> String:
 	if i==0:
-		return tr2("Tú","You")
-	return "Facundo" if mode=="semi" or i==3 else ("Arturito" if i==1 else "Asunción")
+		return tl("jg_tu")
+	return tl("jg_facundo") if mode=="semi" or i==3 else (tl("jg_arturito") if i==1 else tl("jg_asuncion"))
 
 func _team(i: int) -> String:
 	if mode=="pairs":
-		return tr2("Tú y Asunción","You & Asunción") if i==0 else "Arturito y Facundo"
+		return tl("jg_tu_y_asuncion") if i==0 else tl("jg_arturito_y_facundo")
 	return _name(i)
 
 func _stand(actor,x: float,z: float,yaw: float) -> void:
@@ -284,18 +284,18 @@ func _measure() -> void:
 	q.markers(game.score)
 	line = ""
 	if not game.balls[0].live:
-		line = tr2("Boliche fuera","Dead jack")
+		line = tl("jg_boliche_fuera")
 	elif game.car:
-		line = "¡Carreau!"
+		line = tl("jg_carreau")
 	elif not game.balls.back().live:
-		line = tr2("Fuera de pista","Out of bounds")
+		line = tl("jg_fuera_de_pista")
 	elif game.strike:
-		line = tr2("¡Bola desplazada!","Knocked it away!")
+		line = tl("jg_bola_desplazada")
 	elif game.hit:
-		line = tr2("¡Toque!","Contact!")
+		line = tl("jg_toque")
 	if mode!="practice" and shooter==G.player and (game.hit or randf()<0.22):
 		if line=="":
-			line = "Arturito  ·  "+Loc.t("arturito_tiros").pick_random()
+			line = tl("jg_arturito")+"  ·  "+Loc.t("arturito_tiros").pick_random()
 	var p: Vector3 = game.balls[0].p
 	p.x = clampf(p.x,-1.7,1.7)
 	p.z = clampf(p.z,0,12.7)
@@ -466,42 +466,42 @@ func _draw() -> void:
 			draw_rect(wall,Color("08272145"))
 			_sheet(Rect2(54,39,513,640))
 			_ribbon(Vector2(496,39))
-			_label(tr2("CENTRO DE DÍA   /   MADRIDEJOS","DAY CENTRE   /   MADRIDEJOS"),Rect2(93,68,389,34),18,RED,true)
-			_pen(tr2("Petanca","Pétanque"),Rect2(90,99,406,70),57,BLUE,false,true)
+			_label(tl("jg_centro_de_dia_madridejos"),Rect2(93,68,389,34),18,RED,true)
+			_pen(tl("jg_petanca"),Rect2(90,99,406,70),57,BLUE,false,true)
 			_rule(92,181,430)
-			var labels := [tr2("Rápida  ·  5 puntos","Quick  ·  5 points"),tr2("Completa  ·  13 puntos","Full  ·  13 points"),tr2("Por parejas  ·  5 puntos","Doubles  ·  5 points"),tr2("Entrenamiento libre","Practice"),tr2("Campeonato municipal","Town cup"),tr2("Cómo jugar","How to play"),tr2("Volver","Back")]
+			var labels := [tl("jg_rapida_5_puntos"),tl("jg_completa_13_puntos"),tl("jg_por_parejas_5_puntos"),tl("jg_entrenamiento_libre"),tl("jg_campeonato_municipal"),tl("jg_como_jugar"),tl("jg_volver")]
 			for i in MODES.size():
 				_button(MODES[i],labels[i],Rect2(90,200+i*65,438,53),cursor==i)
 		"rules": _rules()
 		"quit":
 			draw_rect(wall,Color("10292785"))
 			_sheet(Rect2(289,237,702,238))
-			_pen(tr2("¿Dejamos la partida?","Leave this game?"),Rect2(320,262,640,74),44,BLUE)
-			_button("back",tr2("Seguir","Stay"),Rect2(338,365,280,62),cursor==0)
-			_button("leave",tr2("Salir","Leave"),Rect2(662,365,280,62),cursor==1)
+			_pen(tl("jg_dejamos_la_partida"),Rect2(320,262,640,74),44,BLUE)
+			_button("back",tl("jg_seguir_stay"),Rect2(338,365,280,62),cursor==0)
+			_button("leave",tl("jg_salir"),Rect2(662,365,280,62),cursor==1)
 		_:
 			_play()
 
 func _rules() -> void:
 	draw_rect(board().affine_inverse()*Rect2(Vector2.ZERO,size),Color("09282599"))
 	_sheet(Rect2(164,90,952,540))
-	_pen(tr2("Cómo jugar","How to play"),Rect2(190,112,900,60),46,BLUE)
+	_pen(tl("jg_como_jugar"),Rect2(190,112,900,60),46,BLUE)
 	var hints := [
-		tr2("Arrima tu bola al boliche rojo. Si el rival está más cerca, vuelves a tirar mientras te queden bolas.","Get closest to the red jack. Throw again if your opponent is closer and you have boules left."),
-		tr2("Mueve la mira con el dedo, el ratón o el mando. Los puntos blancos indican el vuelo y los amarillos, lo que rodará sin chocar.","Drag or use the stick. White dots show flight. Yellow dots predict the roll without collisions."),
-		tr2("Cambia la técnica para rodar, salvar obstáculos o golpear otra bola. Elige Afinar y lanza cuando el indicador pase por el verde.","Change technique to roll, clear an obstacle or hit a boule. Choose Ready and throw in the green zone."),
-		tr2("Al terminar la mano, suma un punto por cada bola de tu equipo más cerca del boliche que la mejor del rival.","At the end, score one point for each boule closer than the opponent’s best.")]
+		tl("jg_arrima_tu_bola_al_boliche"),
+		tl("jg_mueve_la_mira_con_el"),
+		tl("jg_cambia_la_tecnica_para_rodar"),
+		tl("jg_al_terminar_la_mano_suma")]
 	for i in hints.size():
 		draw_circle(Vector2(221,215+i*86),19,GREEN)
 		_label(str(i+1),Rect2(201,195+i*86,40,40),20,PAPER)
 		draw_multiline_string(ThemeDB.fallback_font,Vector2(258,213+i*86),hints[i],HORIZONTAL_ALIGNMENT_LEFT,810,21,3,INK)
-	_button("back",tr2("Volver","Back"),Rect2(490,545,300,58),true)
+	_button("back",tl("jg_volver"),Rect2(490,545,300,58),true)
 
 func _play() -> void:
 	if state in ["aim","precision"]:
 		_aim_hud()
 		return
-	var round_name: String = {"case":Loc.t("petanca_titulo"),"practice":tr2("Entrenamiento","Practice"),"semi":tr2("Semifinal","Semi-final"),"final":"Final","pairs":tr2("Parejas","Doubles")}.get(mode,tr2("Petanca","Pétanque"))
+	var round_name: String = {"case":Loc.t("petanca_titulo"),"practice":tl("jg_entrenamiento"),"semi":tl("jg_semifinal"),"final":tl("jg_final_final"),"pairs":tl("jg_parejas")}.get(mode,tl("jg_petanca"))
 	_box(Rect2(32,23,1216,79),DEEP,21,Color("d9b677"),2)
 	_pen(round_name,Rect2(60,31,264,61),34,PAPER,false,true)
 	if mode!="practice":
@@ -511,15 +511,15 @@ func _play() -> void:
 			for i in game.left[side]:
 				draw_circle(Vector2(424+side*431+(i-(game.left[side]-1)*0.5)*20,79),7,GOLD if side==0 and q.done() else (PAPER if side==0 else Color("92b3dc")))
 		_pen("%d    /    %d"%game.score,Rect2(537,26,206,49),33,GOLD)
-		_label(tr2("A %d  ·  Mano %d","To %d  ·  End %d")%[game.target,game.number],Rect2(520,67,240,27),16,CHALK)
+		_label(tl("jg_a_mano")%[game.target,game.number],Rect2(520,67,240,27),16,CHALK)
 	else:
-		_label(tr2("Tres bolas por tanda   ·   Sin rival","Three boules per end   ·   Solo"),Rect2(335,31,604,60),22,PAPER)
-	_button("back",tr2("Salir","Exit"),Rect2(1082,35,142,52))
+		_label(tl("jg_tres_bolas_por_tanda_sin"),Rect2(335,31,604,60),22,PAPER)
+	_button("back",tl("jg_salir_exit"),Rect2(1082,35,142,52))
 	if state=="review":
 		_review()
 		return
 	if state in ["flight","swing","cpu"]:
-		var title := tr2("Tiras tú","Your throw") if shooter==G.player else tr2("Tira ","Throw · ")+_name(game.actor())
+		var title := tl("jg_tiras_tu") if shooter==G.player else tl("jg_tira")%_name(game.actor())
 		_box(Rect2(456,598,368,66),GREEN,18)
 		_pen(title,Rect2(467,601,346,56),31,PAPER)
 		return
@@ -556,7 +556,7 @@ func _guide() -> void:
 	var tag := Rect2(jack+Vector2(74,-83),Vector2(112,32))
 	draw_line(jack+Vector2(13,-9),tag.position+Vector2(4,22),RED,2,true)
 	_box(tag,RED,9)
-	_label(tr2("Boliche","Jack"),tag,18,PAPER)
+	_label(tl("jg_boliche"),tag,18,PAPER)
 	draw_arc(jack,9,0,TAU,32,PAPER,2,true)
 	draw_circle(jack,5,RED)
 
@@ -564,58 +564,58 @@ func _aim_hud() -> void:
 	_guide()
 	_box(Rect2(26,26,282,93),DEEP,16,CHALK,1)
 	if mode=="practice":
-		_label(tr2("Entrenamiento","Practice"),Rect2(43,74,241,34),20,CHALK,true)
+		_label(tl("jg_entrenamiento"),Rect2(43,74,241,34),20,CHALK,true)
 	for side in (1 if mode=="practice" else 2):
 		_label(_team(side),Rect2(43,34+side*39,193,26),18,PAPER,true)
 		var count: int = game.left[side]
 		for i in count:
 			draw_circle(Vector2(50+i*15,64+side*39),4.6,GOLD if side==0 else CHALK)
 		_label(str(game.score[side]),Rect2(240,36+side*39,50,32),24,GOLD)
-	_button("back",tr2("Salir","Exit"),Rect2(1114,26,138,55))
+	_button("back",tl("jg_salir_exit"),Rect2(1114,26,138,55))
 	_box(Rect2(350,26,580,59),PAPER,14)
-	var goal := tr2("Deja tu bola más cerca del boliche que el rival","Get closer to the jack than your opponent")
-	if mode=="practice": goal = tr2("Intenta dejar tu bola junto al boliche","Try to stop your boule near the jack")
+	var goal := tl("jg_deja_tu_bola_mas_cerca")
+	if mode=="practice": goal = tl("jg_intenta_dejar_tu_bola_junto")
 	_pen(goal,Rect2(362,27,556,54),27,BLUE)
 	var jack: Vector3 = game.balls[0].p
 	_box(Rect2(26,132,282,43),PAPER,10)
-	_label(tr2("Boliche  %.2f m     Mira  %.2f m","Jack  %.2f m     Aim  %.2f m")%[Vector2(jack.x,jack.z).length(),power],Rect2(31,132,272,43),17,INK)
+	_label(tl("jg_boliche_m_mira_m")%[Vector2(jack.x,jack.z).length(),power],Rect2(31,132,272,43),17,INK)
 	var key := "" if Touch.on else Controls.glyph("interact")+"   "
 	_box(Rect2(26,594,1228,101),DEEP,18,CHALK,1)
 	if state=="aim":
-		var names := [tr2("Rodada","Roll"),tr2("Media altura","Lob"),tr2("Plomada","High lob"),tr2("Tiro","Shoot")]
-		var details := [tr2("Rueda mucho","Long roll"),tr2("Bota y rueda","Bounce and roll"),tr2("Apenas rueda","Stops quickly"),tr2("Golpea otra bola","Hit a boule")]
+		var names := [tl("jg_rodada"),tl("jg_media_altura"),tl("jg_plomada"),tl("jg_tiro")]
+		var details := [tl("jg_rueda_mucho"),tl("jg_bota_y_rueda"),tl("jg_apenas_rueda"),tl("jg_golpea_otra_bola")]
 		_button("style",("" if Touch.on else Controls.glyph("inventory")+"  ")+names[style],Rect2(46,605,259,52))
 		_label(details[style],Rect2(47,659,259,29),17,CHALK)
-		var instruction := tr2("Arrastra la mira o usa las flechas","Drag to aim or use the arrows")
-		if Touch.on: instruction = tr2("Arrastra la mira para elegir dónde dejarla","Drag to choose where to stop")
-		elif Controls.pad: instruction = tr2("Mueve el stick para elegir dónde dejarla","Move the stick to aim")
-		if style==3: instruction = tr2("Apunta a la bola que quieras sacar","Aim at the boule you want to knock out")
+		var instruction := tl("jg_arrastra_la_mira_o_usa")
+		if Touch.on: instruction = tl("jg_arrastra_la_mira_para_elegir")
+		elif Controls.pad: instruction = tl("jg_mueve_el_stick_para_elegir")
+		if style==3: instruction = tl("jg_apunta_a_la_bola_que")
 		_label(instruction,Rect2(324,607,481,40),21,PAPER)
-		_label(tr2("Blanco · vuelo","White · flight"),Rect2(324,646,241,34),18,PAPER)
-		_label(tr2("Mira · impacto","Target · impact") if style==3 else tr2("Amarillo · rodadura","Yellow · roll"),Rect2(565,646,240,34),18,GOLD)
-		_button("help",("" if Touch.on else Controls.glyph("map")+"  ")+tr2("Reglas","Rules"),Rect2(832,611,146,67))
-		_button("fire",key+tr2("Afinar","Ready"),Rect2(998,611,234,67),true)
+		_label(tl("jg_blanco_vuelo"),Rect2(324,646,241,34),18,PAPER)
+		_label(tl("jg_mira_impacto") if style==3 else tl("jg_amarillo_rodadura"),Rect2(565,646,240,34),18,GOLD)
+		_button("help",("" if Touch.on else Controls.glyph("map")+"  ")+tl("jg_reglas"),Rect2(832,611,146,67))
+		_button("fire",key+tl("jg_afinar"),Rect2(998,611,234,67),true)
 	else:
-		_button("reaim",tr2("Recolocar","Re-aim"),Rect2(46,611,207,67))
-		_label(tr2("Lanza cuando la bola pase por la zona verde","Throw as the marker crosses the green"),Rect2(280,602,682,42),22,PAPER)
+		_button("reaim",tl("jg_recolocar"),Rect2(46,611,207,67))
+		_label(tl("jg_lanza_cuando_la_bola_pase"),Rect2(280,602,682,42),22,PAPER)
 		_box(Rect2(300,651,642,22),GREEN,10)
 		_box(Rect2(621-321*PERFECT,651,642*PERFECT,22),Color("74d882"),6)
 		draw_circle(Vector2(621+precision*321,662),14,PAPER)
-		_button("fire",key+tr2("¡Lanza!","Throw!"),Rect2(998,611,234,67),true)
+		_button("fire",key+tl("jg_lanza"),Rect2(998,611,234,67),true)
 
 func _review() -> void:
 	var winner := game.first if game.ended else game.holds()
-	var title := tr2("Sin punto","No point")
+	var title := tl("jg_sin_punto")
 	if winner>=0:
-		title = _team(winner)+("   +%d"%game.points if game.ended else tr2("   ·   Punto","   ·   Point"))
+		title = _team(winner)+("   +%d"%game.points if game.ended else tl("jg_punto"))
 	if game.complete:
-		title = tr2("¡Victoria!","Victory!") if stage_won else tr2("Gana el rival","Defeat")
+		title = tl("jg_victoria") if stage_won else tl("jg_gana_el_rival")
 		if mode=="semi" and stage_won:
-			title = tr2("¡A la final!","To the final!")
+			title = tl("jg_a_la_final")
 		elif mode=="final" and stage_won:
-			title = tr2("¡Campeón municipal!","Town champion!")
+			title = tl("jg_campeon_municipal")
 	if mode=="practice":
-		title = tr2("Entrenamiento","Practice")
+		title = tl("jg_entrenamiento")
 	_box(Rect2(36,130,302,210),DEEP,16)
 	_pen(title,Rect2(53,141,268,60),32,GOLD)
 	for i in 2:
@@ -632,15 +632,15 @@ func _review() -> void:
 			draw_arc(p,21,0,TAU,40,GOLD if i==winner else PAPER,2,true)
 	var text := line
 	if game.complete and not stage_won and mode in ["semi","final"]:
-		text = tr2("Puedes volver a intentarlo con Arturito.","Try again with Arturito.")
+		text = tl("jg_puedes_volver_a_intentarlo_con")
 	elif game.complete and stage_won and mode=="final" and not cup:
-		text = tr2("Bolas de oro   ·   Copa municipal   ·   3 P.C.","Golden boules   ·   Town cup   ·   3 civic points")
+		text = tl("jg_bolas_de_oro_copa_municipal")
 	elif game.ended and text=="":
-		text = tr2("Fin de la mano","End of the round")
+		text = tl("jg_fin_de_la_mano")
 	if text!="":
 		_box(Rect2(37,577,833,85),PAPER,14)
 		_pen(text,Rect2(58,584,791,69),28,INK)
-	var action_name := tr2("Seguir","Next")
+	var action_name := tl("jg_seguir_next")
 	if game.complete:
-		action_name = tr2("A la final","To the final") if stage_won and mode=="semi" else tr2("Terminar","Finish")
+		action_name = tl("jg_a_la_final_to_the_final") if stage_won and mode=="semi" else tl("jg_terminar")
 	_button("next",action_name,Rect2(913,582,320,70),true)

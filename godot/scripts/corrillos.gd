@@ -8,6 +8,7 @@ const PAIRS := {
 	"loli|moda_aldonza": ["loli","loli_aldonza"],
 	"boyo|chino": ["boyo","boyo_pilas"],
 	"chiki|gachitas": ["gachitas","visita","gc_chiki"],
+	"gachitas|henry": ["gachitas","gc_henry","gc_henry_mandil"],
 	"gachitas|paca": ["gachitas","pote","gc_paca"],
 	"gachitas|maximiliano": ["maximiliano","maxicome","gc_maximiliano"],
 	"gachitas|saturnino": ["saturnino","pato","gc_saturnino"],

@@ -1,6 +1,6 @@
 """The Catastro parts of some parcels, in a house's frame.  python partes.py <house id> <rc> [<rc> ...]"""
 import json, re, sys, zipfile, math, numpy as np
-P='X:/MatritellusGPT/'
+P=__file__.replace('\\', '/').rsplit('/tools/', 1)[0] + '/'
 src=open(P+'tools/bake_godot.py',encoding='utf-8').read()
 i=src.index('def utm30_to_local'); j=src.index('# ======', i+10)
 ns={'np':np,'math':math,'LAT0':39.4690,'LON0':-3.5335,'KX':math.cos(math.radians(39.4690))*111320.0,'KZ':110574.0}

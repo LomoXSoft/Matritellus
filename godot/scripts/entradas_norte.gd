@@ -3,6 +3,7 @@ extends "res://scripts/obra.gd"
 # Outer approaches. The two yards use the same boundary for navigation,
 # collisions and rendering. The three verges are walkable terrain overlays.
 const Turleque := preload("res://scripts/turleque.gd")
+const Sierras := preload("res://scripts/fincas_sierras.gd")
 const BLUE := 0x2858ae
 const GREEN := 0x255444
 const STEEL := 0x616d77
@@ -48,6 +49,7 @@ static func plans() -> Array:
 	result.append(_verge("isleta",EN,Vector2(238.4,-1461.1),9.35,[
 		[9,6.45,3,1.2],[27,6.5,3,1.13],[54,6.8,0,0.86],[69,6.45,3,1.14]]))
 	result.back()["fit_trees"] = _parking_trees
+	result.append_array(Sierras.plans())
 	return result
 
 static func _parking_trees(world,first: int,grove: Array) -> void:
@@ -59,6 +61,10 @@ static func _parking_trees(world,first: int,grove: Array) -> void:
 			tree["outdoor_verge"] = true
 
 func build(world,site: Dictionary) -> Node3D:
+	if site.has("sierras"):
+		var plot: Node3D = Sierras.new().build(world,site)
+		queue_free()
+		return plot
 	W = world
 	set_meta("landscaped_outdoors",true)
 	name = "Entrada_"+site.id

@@ -231,7 +231,7 @@ func _entradas_norte(t,g,space,cast) -> void:
 		if not tree.down:
 			standing[tree.p] = true
 	for site in g.world.street_plots:
-		if not site.has("approach"):
+		if not site.has("approach") or site.has("sierras"):
 			continue
 		plots += 1
 		for row in site.get("grove",[]):
@@ -269,6 +269,43 @@ func _entradas_norte(t,g,space,cast) -> void:
 			[[-108.29,-864],[-80.54,-1029]]]:
 		t._check(_walk(space,cast,path)<0 and _walk_body(g.player,path),"north | through route "+str(path[0]))
 
+# The country plots by the Camino de las Sierras (fincas_sierras.gd): every edge shut to a walker,
+# both lanes and the track open, trees standing off the lanes.
+func _fincas_sierras(t,g,space,cast) -> void:
+	var standing := {}
+	for tree in g.world.tree_info:
+		if not tree.down:
+			standing[tree.p] = true
+	var plots := 0
+	for site in g.world.street_plots:
+		if not site.has("sierras"):
+			continue
+		plots += 1
+		var up := 0
+		for row in site.grove:
+			if standing.has(Vector2(row[0],row[1])):
+				up += 1
+		t._check(up==site.grove.size(),"%s | %d of %d trees standing"%[site.id,up,site.grove.size()])
+		var ring: PackedVector2Array = site.boundary
+		t._check(MapData.outlines.count(ring)==1 and MapData.sin_paso.has(ring),site.id+" | navigation")
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i+1)%ring.size()]
+			var offset := a.direction_to(b).orthogonal()*0.95
+			var closed := true
+			var steps := ceili(a.distance_to(b)/0.65)
+			for k in steps:
+				var p := a.lerp(b,(k+0.5)/steps)
+				if _walk(space,cast,[_point(p+offset),_point(p-offset)])<0:
+					closed = false
+					break
+			t._check(closed,"%s | edge %d shut"%[site.id,i])
+	t._check(plots==4,"fincas de las Sierras | four plots")
+	for path in [[[-673.6,797.5],[-712.0,787.0],[-764.0,767.2],[-800.0,755.0],[-846.0,740.8]],
+			[[-655.2,710.6],[-709.0,691.0],[-736.6,680.2]],
+			[[-653.2,707.0],[-665.8,750.2],[-674.0,797.0]]]:
+		t._check(_walk(space,cast,path)<0 and _walk_body(g.player,path),"fincas | open lane from "+str(path[0]))
+
 func run(t,g) -> void:
 	_snapshot(t,g)
 	if not OS.get_cmdline_user_args().has("--rutas-manzanas"):
@@ -280,6 +317,7 @@ func run(t,g) -> void:
 	var keep: int = g.player.collision_mask
 	g.player.collision_mask = 1
 	_entradas_norte(t,g,space,cast)
+	_fincas_sierras(t,g,space,cast)
 	var ramp := Vector2(-2.620,-68.561)
 	var ground := MapData.foot(ramp)
 	t._check(absf(ground-2.895)<0.02,"Parto garage slope")

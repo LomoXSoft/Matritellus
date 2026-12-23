@@ -246,6 +246,13 @@ func _free_cards(t,g,ui,d) -> void:
 		t._check(ui.remark==i,"Asunción reply "+str(i))
 		if i==1:
 			await t._shot("noria_felipe")
+	var first_fond: int = ui.fond
+	ui.action("chat1")
+	await t._frames(3)
+	ui.action("chat3")
+	await t._frames(3)
+	t._check(Loc.t("asuncion_charla").size()==6 and ui.remark==3 and ui.fond==first_fond+1,"Asked twice whether she loves him, Asunción has two answers")
+	await t._shot("noria_cenutrio")
 	ui.back()
 	for k in [3,4,5,6]:
 		var tag: String = ui.KEYS[k]

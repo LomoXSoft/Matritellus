@@ -756,6 +756,7 @@ func _exit_tree() -> void:
 		RecressS.Sala.finish_requests()
 
 func _board_frame() -> void:
+	preload("res://scripts/letras.gd").arrange()     # (the signs' letters come in since the last one share their sheets, before they are drawn)
 	if _load_probe != null:
 		_load_probe.request()
 	var before := Time.get_ticks_usec()
@@ -1024,6 +1025,7 @@ func _ready() -> void:
 	# as it had got, every piece at its fullest -- small pieces are only kept from far away once it is all up (thin,
 	# below) -- and with the streets added since 0.0.10 one such frame took a phone's graphics card so long that its
 	# driver gave it up ("Vulkan device was lost") and the game with it. The 3D comes back on once everything is built.
+	preload("res://scripts/letras.gd").start(self)
 	get_viewport().disable_3d = true
 	_graphics_mark("start")
 	if OS.get_cmdline_user_args().has("--compilar-carga") and not preparing and DisplayServer.get_name() != "headless" and MapData.town == "" and not MapData.viaje.has("from") and RenderingServer.get_current_rendering_method() == "mobile":
@@ -1257,6 +1259,8 @@ func _settle_pipelines(cold: bool) -> void:
 var luces_corte: Node = null
 var siluetas: Node = null
 
+const SKY_GROUND := Color(0.55, 0.47, 0.33)
+
 ## The graphics options (settings.gd), put into effect: called when the game is up and each time one of them changes.
 func apply_graphics() -> void:
 	if not _booted and not _warming:
@@ -1338,15 +1342,13 @@ func apply_graphics() -> void:
 		env.fog_density = 0.022
 		env.fog_sky_affect = 1.0
 	elif Settings.lean():                        # Matritellus Lite, a phone's Muy baja (settings.gd lean): the town drawn to 175 m, a fog from
-		cam.far = 175.0                          # 90 m that is whole at 170, and the hills away (beyond it all)
+		cam.far = 175.0                          # 90 m that is whole at 170 (the hills stay, behind it all)
 		env.fog_mode = Environment.FOG_MODE_DEPTH
 		env.fog_depth_begin = 90.0
 		env.fog_depth_end = 170.0
 		env.fog_depth_curve = 1.0
 		env.fog_density = 1.0
-		env.fog_sky_affect = 1.0
-		if sierras != null:
-			sierras.visible = false
+		env.fog_sky_affect = 0.12                # (the sky, its clouds and the hills over it: sky.gd set_near, the user, 23 Dec 2026)
 	elif techo:                                  # a phone's Baja and Media (the user, 11 Dec 2026, "300 m"): the town drawn
 		cam.far = 300.0                          # to 300 m, a fog from 160 m that is whole at 290 (the hills stay, behind it
 		env.fog_mode = Environment.FOG_MODE_DEPTH    # all): driving 27 -> 37 fps at Baja, 19 -> 31 at Media (RMX5051)
@@ -1354,7 +1356,7 @@ func apply_graphics() -> void:
 		env.fog_depth_end = 290.0
 		env.fog_depth_curve = 1.0
 		env.fog_density = 1.0
-		env.fog_sky_affect = 0.5
+		env.fog_sky_affect = 0.12                # (0.5 until 23 Dec 2026: half the sky under the fog)
 	if (techo or siluetas != null) and MapData.town == "":      # (the water tower and the bull still seen from afar under it: siluetas.gd; Madridejos's)
 		if siluetas == null:
 			siluetas = preload("res://scripts/siluetas.gd").new()
@@ -1399,6 +1401,7 @@ func apply_graphics() -> void:
 		luz_fx.silent = bool(d.get("silent", false)) or Settings.lean() or (techo and not bool(d.get("silent", false)))      # (Lite: its depth fog kept as it is, as the Silent Hill's)
 		luz_fx._was_on = true                     # (the fog and the glow set afresh either way)
 		luz_fx.set_level(lv)
+		sky_fx.set_near((Settings.lean() or techo) and not bool(d.get("silent", false)))
 		_apply_sky()
 	if coop_local != null and coop_local.active:
 		coop_local.sync_viewport_settings()
@@ -1790,7 +1793,7 @@ func _update_install() -> void:
 # ================= setup =================
 func _setup_sky() -> void:
 	sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.ground_bottom_color = Color(0.55, 0.47, 0.33)
+	sky_mat.ground_bottom_color = SKY_GROUND
 	sky_mat.energy_multiplier = 1.12
 	sky_mat.sky_curve = 0.1                 # the deep blue comes further down towards the roofs
 	sky_fx = SkyS.new()
@@ -1914,6 +1917,10 @@ static func apply_daylight(view, hour: float) -> Array:
 		if th.size() == 2:
 			top = th[0]
 			hor = th[1]
+	# under the horizon, past where a phone draws the ground: the fog's own colour (it was a strip of sand by night)
+	view.sky_mat.ground_bottom_color = view.env.fog_light_color if view.sky_fx.near_on else SKY_GROUND
+	if view.sky_fx.near_on:
+		view.sky_mat.ground_horizon_color = view.env.fog_light_color
 	view.sky_fx.update(hour, top, hor)
 	if hour < SUNRISE or hour > SUNSET:        # the night light comes from wherever the moon is
 		var from: Vector3 = view.sky_fx.moon_dir()

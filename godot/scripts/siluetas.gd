@@ -8,7 +8,7 @@ extends Node3D
 ## cut it and whatever stands nearer still hides it. The real ones come back as soon as the ceiling is off.
 
 const SWAP := 175.0          # (the fog begins at 160: here the real one is nearly clear, and the stand-in lightly hazed)
-const NEAR := 285.0          # (the ceiling is 300)
+const NEAR := 255.0          # (the ceiling is 300, and a phone's clouds are drawn from 259: sky.gd set_near)
 const HAZE_K := 0.0006       # its haze, 1 - exp(-k * metres): a quarter at 500 m, nearly half at 1 km
 const TORRE_AT := Vector2(-974.0, 2011.05)       # torreagua.gd WHERE
 const TORRE_TURN := 6.0
@@ -22,7 +22,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 uniform vec3 haze : source_color;
 uniform vec3 sun_dir = vec3(0.4, 0.8, 0.3);
 uniform float night = 0.0;
-uniform float near = 285.0;
+uniform float near = 255.0;
 uniform float haze_k = 0.0006;
 varying float v_far;
 varying float v_shade;

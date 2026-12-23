@@ -18599,6 +18599,11 @@ func _plaza_checks(walk := false) -> void:
 	_check(absf(stage - lv - 1.0) < 0.02 and not floor_hit.is_empty() and absf((floor_hit["position"] as Vector3).y - lv) < 0.05,
 		"the bandstand's floor is a metre up, and where the ground under the square went down with the street its floor is solid all the same")
 	# what must stop you: the town hall behind its walk, a pier, the fountain's wall, the bar, the bandstand, a planter, the fence of the playground
+	# (the season's stalls and tree stand in the square from 21 December to 7 January, by the real calendar: they are not the square's, so the rays pass them by)
+	var plaza_season: Array[RID] = []
+	if g.recuerdos != null:
+		for guest in g.recuerdos.seasonal_root.find_children("*", "CollisionObject3D", true, false):
+			plaza_season.append((guest as CollisionObject3D).get_rid())
 	var blocked := 0
 	var ways: Array = [[Vector2(-1.5, -1.6), Vector2(-1.5, -6.0)], [Vector2(0.0, 3.0), Vector2(0.0, -2.0)], [pz.FOUNTAIN + Vector2(8.0, 0.0), pz.FOUNTAIN], [Vector2(-16.0, 54.5), Vector2(-26.0, 54.5)],
 		[pz.STAND + Vector2(9.0, -9.0), pz.STAND], [Vector2(2.0, 18.0), Vector2(2.0, 26.0)], [pz.PLAY + Vector2(-2.0, -12.0), pz.PLAY + Vector2(-2.0, -4.0)], [Vector2(-36.0, 20.0), Vector2(-26.0, 20.0)]]
@@ -18606,7 +18611,7 @@ func _plaza_checks(walk := false) -> void:
 		var a: Vector2 = pz.spot(way[0].x, way[0].y)
 		var b: Vector2 = pz.spot(way[1].x, way[1].y)
 		var h: float = minf(MapData.foot(a), MapData.foot(b)) + 0.3          # (at the height of the shins of whoever comes from the lower end)
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a.x, h, a.y), Vector3(b.x, h, b.y), 1)).is_empty():
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a.x, h, a.y), Vector3(b.x, h, b.y), 1, plaza_season)).is_empty():
 			blocked += 1
 		else:
 			print("  plaza: nothing in the way from %s to %s at %.2f" % [str(way[0]), str(way[1]), h - lv])
@@ -18617,7 +18622,7 @@ func _plaza_checks(walk := false) -> void:
 	for lane in lanes:
 		var a2: Vector2 = pz.spot(lane[0].x, lane[0].y)
 		var b2: Vector2 = pz.spot(lane[1].x, lane[1].y)
-		if space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a2.x, lv + 0.9, a2.y), Vector3(b2.x, lv + 0.9, b2.y), 1)).is_empty():
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(a2.x, lv + 0.9, a2.y), Vector3(b2.x, lv + 0.9, b2.y), 1, plaza_season)).is_empty():
 			open += 1
 	_check(blocked == ways.size() and open == lanes.size(), "its walls, piers, planters and fences are solid (%d of %d ways blocked) and its arches and paths are open (%d of %d)" % [blocked, ways.size(), open, lanes.size()])
 	var nearest := 99.0
@@ -26839,12 +26844,12 @@ func _palabros_checks() -> void:
 		"both summer families have four street turns and asides, Mariajo keeps twelve three-line tirades")
 	_check(said_wrong.is_empty(), "nobody says «tienes», «dónde» or «por ande» but «tiés» and «ande» (%s)" % (", ".join(said_wrong) if not said_wrong.is_empty() else "none"))
 	# The house rules of palabros.md for everyone who speaks Manchego: lé, la'é, l'á, participles in -ao/-ío after
-	# haber, pa, to/toa/tos/toas, na, vía, cá, semos, entoavía, enga, mu. What is in «» is someone else's words (a machine,
-	# a GPS, a film), and HABLA_FINA is who and what does not speak Manchego on purpose.
+	# haber, pa, to/toa/tos/toas, na, vía, cá, semos, entoavía, enga, mu. What is in «» counts too, but for the texts of
+	# COMILLAS_FINAS (a machine, a GPS, a sign), and HABLA_FINA is who and what does not speak Manchego on purpose.
 	var reglas := {
-		"-ao/-ío": "(?<!\\pL)(he|has|ha|hemos|habéis|han|había|habías|habíamos|habíais|habían|habría|habrías|habrían|haber|hubiera|hubieras|habrá|habré|habrás|habiendo)\\s+\\pL+(ado|ada|ados|adas|ido|ida|idos|idas|ído|ída|ídos|ídas)(?!\\pL)",
+		"-ao/-ío": "(?<!\\pL)(he|has|ha|hemos|habéis|han|había|habías|habíamos|habíais|habían|habría|habrías|habrían|haber|haya|hayas|hayáis|hayan|hayamos|hubiera|hubieras|hubieran|hubiese|hubieses|hubiesen|habrá|habré|habrás|habrán|habiendo)\\s+\\pL+(ado|ada|ados|adas|ido|ida|idos|idas|ído|ída|ídos|ídas)(?!\\pL)",
 		"lé/la'é/l'á": "(?<!\\pL)(lo he|la he|le ha)(?!\\pL)",
-		"pa": "(?<!\\pL)(?<!se )(?<!te )para(?!\\pL)",      # («se para», «te para»: the verb)
+		"pa": "(?<!\\pL)(?<!\\bse )(?<!\\bte )para(?!\\pL)",      # («se para», «te para»: the verb)
 		"to/tos": "(?<!\\pL)tod[oa]s?(?!\\pL)",
 		"na": "(?<!\\pL)nada(?!\\pL)",
 		"vía": "(?<!\\pL)voy a(?!\\pL)",
@@ -26855,15 +26860,19 @@ func _palabros_checks() -> void:
 		"mu": "(?<!\\pL)muy(?!\\pL)",
 		"te se": "(?<!\\pL)se t(e(?!\\pL)|['’])",
 		"vide": "(?<!\\pL)vi(?!\\pL)",
-		"paece": "(?<!\\pL)parec(?!í[oa]s?(?!\\pL))",
+		"paece": "(?<!\\pL)parec(?!íos?(?!\\pL))",
 		"d'ande": "(?<!\\pL)de ande(?!\\pL)",
 		"amoto": "(?<!\\pL)motos?(?!\\pL)",
 		"tó/toa": "(?<!\\pL)to(?![\\pL'’])",
-		"cerquillo": "(?<!\\pL)(?<!el )bordillos?(?!\\pL)",
+		"cerquillo": "(?<!\\pL)bordillos?(?!\\pL)",
 		"ná": "(?<!\\pL)na(?![\\pL'’])",
 		"sentío": "(?<!\\pL)sentido(?!\\pL)",
-		"m'a/m'an": "(?<!\\pL)me han?(?!\\pL)",     # («M'an dicho que eres rápido»: the user, 28 Nov 2026)
+		"m'a/m'an": "(?<!\\pL)(me han?|[ml]['’]han?)(?!\\pL)",     # («M'an dicho que eres rápido»: the user, 28 Nov 2026)
 		"míala": "(?<!\\pL)míra(l[aoe]s?|me|te|nos|se)(?!\\pL)",     # («Y míala ahora», and míame, míate, míalo: the user, 13 Dec 2026)
+		"-ito/-illo": "(?<!\\pL)(igual|despac|tostad|minut|rat|bon|sol|poqu|agust|sombr|cos|cas|chiquit|tont|cuant|content|calent|baj|quietec|olor|vueltec|pobret|tort|moment|cach|caramel|cigarr|eur|favorc|mead|pantall|partid|tempran|tranquil)ic[oa]s?(?!\\pL)",     # (-ico is not said in Madridejos: the user, 13 and 23 Dec 2026)
+		"no tan antiguo": "(?<!\\pL)(agora|tami[eé]n|agüel[oa]s?|en cuanti|naide)(?!\\pL)",     # (only Tío Gerardo keeps «naide»: the user, 23 Dec 2026)
+		"ca uno": "(?<!\\pL)cá (uno|una|vez|día|zagal|corona)(?!\\pL)",     # («cá» is «casa de», «ca» is «cada»)
+		"cerrao": "(?<!\\pL)(cerrad[oa]s?|colorad[oa]s?|cuñados?)(?!\\pL)",
 		"sus": "(?<!\\pL)os(?!\\pL)"}     # («Sus creéis que sois mu listos», for all but the children: the user, 8 Dec 2026)
 	for r in reglas:
 		reglas[r] = RegEx.create_from_string(reglas[r])
@@ -26875,10 +26884,14 @@ func _palabros_checks() -> void:
 		var es = Loc.TX[k].get("es")
 		if es == null or _habla_fina(String(k)):
 			continue
-		var text := quoted.sub(str(es).to_lower(), "", true)
+		var text := str(es).replace("El Bordillo", "").to_lower()      # (the peña keeps its name)
+		if _comillas_finas(String(k)):
+			text = quoted.sub(text, "", true)
 		var nino := _habla_nina(String(k))
 		for r in reglas:
 			if r == "sus" and nino:
+				continue
+			if r == "no tan antiguo" and String(k).ends_with("_genaro"):
 				continue
 			var m: RegExMatch = reglas[r].search(text)
 			if m != null:
@@ -26889,6 +26902,21 @@ func _palabros_checks() -> void:
 			broken.append("%s «entoavía» (toavía: only the old say entoavía)" % k)
 		elif viejo and toavia.search(text) != null:
 			broken.append("%s «toavía» (entoavía: an old one speaks)" % k)
+	# the newspaper's Spanish is in diario_textos.gd, not in loc.gd: every headline, report and quote
+	var Diario = load("res://scripts/diario_textos.gd")
+	var printed: Array = []
+	for id in Diario.NEWS:
+		var row: Array = Diario.NEWS[id]
+		for i in range(3, row.size()):
+			printed.append(["diario %s" % id, String(row[i])])
+	for oil in Diario.OIL:
+		for line in Diario.OIL[oil]:
+			printed.append(["diario aceite %d" % oil, String(line)])
+	for p in printed:
+		for r in reglas:
+			var m: RegExMatch = reglas[r].search(String(p[1]).to_lower())
+			if m != null:
+				broken.append("%s «%s» (%s)" % [p[0], m.get_string(), r])
 	_check(broken.is_empty(), "everyone who speaks Manchego keeps the house rules of palabros.md (%s)" % ("; ".join(broken) if not broken.is_empty() else "all of them"))
 
 ## The Japanese version (loc_ja.gd, guion/japanese_style.md; the user, 1 Dec 2026: «manteniendo el toque pueblerino
@@ -27298,6 +27326,14 @@ const HABLA_VIEJA := ["arturito", "generic_old", "whisper_old", "ouch_old", "lut
 ## niños»); a key is theirs if it is the name or begins with it and "_".
 const HABLA_NINOS := ["generic_kid", "crio_grito", "kevin", "nino_negro"]
 
+## The texts whose «» are not a neighbour's words but a machine's, a GPS's, a menu's or a name's. A key ending in "_" is
+## a prefix.
+const COMILLAS_FINAS := ["arranque_seguro", "movil_lento", "movil_lento_", "t_auto_here", "amistad_voz_alcalde", "amistad_etiqueta",
+	"gar_enter_errejota", "gar_set_errejota", "carta_bien_repartidor", "carta_mal_repartidor", "arabe", "firma_no_repartidor"]
+
+func _comillas_finas(k: String) -> bool:
+	return COMILLAS_FINAS.any(func(p: String) -> bool: return k == p or (p.ends_with("_") and k.begins_with(p)))
+
 func _habla_nina(k: String) -> bool:
 	return HABLA_NINOS.any(func(p: String) -> bool: return k == p or k.begins_with(p + "_"))
 
@@ -27318,7 +27354,7 @@ func _ruz_formal(k: String) -> bool:
 
 # Both control tables are menu instructions, outside the spoken dialect (guion/palabros.md).
 func _control_instructions(k: String) -> bool:
-	return k in ["howto_touch", "howto_keys"]
+	return k in ["howto_touch", "howto_keys"] or k.begins_with("jg_")      # (jg_: the buttons and rules of the card tables, pétanque and the bullring; what people say there is jgv_)
 
 func _habla_fina(k: String) -> bool:
 	if _control_instructions(k) or _ruz_formal(k):
@@ -46352,6 +46388,21 @@ func _run() -> void:
 		print("ALUMBRADO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--avenidanorte"):  # the north of the Avenida de la Constitucion (avenida_norte.gd)
+		await preload("res://scripts/prueba_avenida_norte.gd").new().run(self,g)
+		print("AVENIDANORTE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--zurbaran"):      # the flats of the Calle de Zurbaran (zurbaran.gd)
+		await preload("res://scripts/prueba_zurbaran.gd").new().run(self,g)
+		print("ZURBARAN %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--paseosur"):      # the end of the Paseo del Cristo (paseo_sur.gd)
+		await preload("res://scripts/prueba_paseo_sur.gd").new().run(self,g)
+		print("PASEOSUR %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--senales-urbanas"):
 		preload("res://scripts/prueba_senales.gd").new().run(self,g)
 		print("SENALES URBANAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
@@ -53437,6 +53488,9 @@ func _run() -> void:
 		print("AUTOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	for a in OS.get_cmdline_user_args():      # (--idioma=ja with shots: the pictures of a mode in another language; its Spanish checks fail then)
+		if a.begins_with("--idioma="):
+			Loc.lang = a.get_slice("=", 1)
 	if OS.get_cmdline_user_args().has("--olivas"):
 		g.menu.close()
 		g.phase = "free"

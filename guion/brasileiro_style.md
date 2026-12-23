@@ -154,8 +154,9 @@ grown-ups (Feliciano, Henry, Kebab Luis, la Chiki…).
 - **Game words:** ¡APAÑAO! → **AJEITADO!**; carreras (Xandro's) → *rachas*; jornal → *diária na roça*; faena → *bico*;
   «¿CUÁL MACHACAS?» → «QUAL VOCÊ VAI ATROPELAR?»; el cartel (coloured) → *cartaz*, a shop's sign (not) → *letreiro*.
 - **Food and cards:** chorizo → *linguiça*; pipas → *amendoim*; churros «porras» → *churro grosso*; vino de honor →
-  *coquetel* with *coxinhas*; brisca → *buraco*; tute → *bisca*; mus stays mus, the kids' card game is *truco*.
+  *coquetel* with *coxinhas*; brisca → *bisca*; tute → *tute*; mus stays mus, the kids' card game is *truco*.
 - **Nicknames** (`nombres_*`, `motes_*`): rebuilt with their joke and no article in the lists (Paco Apalpa-Jegue, Hugo
   Meleca, Dedo-Duro, Caça-Níquel, Mão-de-Vaca, Zé-Mané).
 - **Weekdays** may be written whole (*terça-feira*): `-feira` is in SIN_COLOR, so it never turns blue as the market.
 - **{Puesto}** with a capital where the English starts a sentence with it (recao.gd fills both).
+- **Settled for 0.6.2 (23 Dec 2026):** no European Portuguese anywhere (tu/teu, *guardou-te*, *a* + infinitive): 841 entries added between 0.5.0 and 0.6.1 were rewritten. ropero = *chapelaria*; ferial = *terreno da festa* (never *feira*); centro de día = *centro-dia*; botijo = *moringa*; albarán = *nota de entrega*; trastero = *depósito*. Now that the card tables have words: brisca = ***bisca***, tute = ***tute***. Baza = *vaza*, triunfo = *trunfo*, suits *Ouros, Copas, Espadas, Paus*. Pétanque's jack = *bolim*. Nicknames are translated here (Reme da Bilheteria, Asunción Mal-Comida, Nico Ginga, Facundo o Boca de Caçapa, Raimundo o Alma da Festa); the bulls too (*Carretão, Bolinha de Gude, O Cobrador, Mau-Olhado, O Tabelião, Despejo, Herdeiro*).

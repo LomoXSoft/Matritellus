@@ -108,7 +108,18 @@ func run(t,g,shots: bool) -> void:
 		g.entradas.leave()
 		t._check(not g.indoors and g.player.p.distance_to(d.out_spawn)<0.05,id+" can leave after closing")
 		await t._frames(26)
+	_names(t)
 	await _home(t,g)
+
+## Every piece takes its name from the language files (Cat.title), and it is the one written in its table.
+func _names(t) -> void:
+	var bad := []
+	for id in Cat.ITEMS.keys()+Cat.HEIRLOOMS.keys()+Cat.Home.INFO.keys()+["sofa_tulio"]:
+		var row: Array = Cat.Home.INFO[id] if Cat.Home.INFO.has(id) else Cat.model(id)
+		var tx = Loc.TX.get("mueble_"+String(id).replace("ó","o"))
+		if tx==null or tx.es!=row[0] or tx.en!=row[1] or Cat.title(id).begins_with("mueble_"):
+			bad.append(id)
+	t._check(bad.is_empty(),"furniture names come from the language files %s"%[bad])
 
 const Cat = preload("res://scripts/catalogo_muebles.gd")
 

@@ -93,7 +93,7 @@ func objective() -> String:
 
 func save() -> void:
 	if not G._save(G.save_si):
-		G.hud.toast("No se pudo guardar en disco." if Loc.lang=="es" else "Could not save to disk.",4)
+		G.hud.toast(Loc.t("jg_no_se_pudo_guardar_en"),4)
 
 func advance(step: int) -> void:
 	if available() and stage()==step-1:
@@ -116,11 +116,11 @@ func talk(who) -> bool:
 	n.anim(false,0.016,0.0)
 	var options := []
 	if available() and not done():
-		var label: String = [Loc.t("petanca_titulo"),"A cinco","¿La copa?","¿Vasile?","La foto","La final"][stage()] if Loc.lang=="es" else [Loc.t("petanca_titulo"),"To five","The cup?","Vasile?","The photo","Final"][stage()]
+		var label: String = Loc.t("petanca_titulo") if stage()==0 else Loc.t("petanca_opciones")[stage()-1]
 		options.append([label,_choose.bind("story")])
-	options.append(["Jugar" if Loc.lang=="es" else "Play",_choose.bind("free")])
-	options.append(["Charlar" if Loc.lang=="es" else "Chat",_choose.bind("talk")])
-	options.append(["Adiós" if Loc.lang=="es" else "Bye",_choose.bind("leave")])
+	options.append([Loc.t("jg_jugar"),_choose.bind("free")])
+	options.append([Loc.t("jg_charlar"),_choose.bind("talk")])
+	options.append([Loc.t("jg_adios"),_choose.bind("leave")])
 	G.ask(n,n.shown_name(),Loc.t("arturito_hola"),options)
 	return true
 
@@ -135,7 +135,7 @@ func _choose(what: String) -> void:
 				0: _say("inicio",_start_case)
 				1: panel.open("case")
 				2: _say("mechero")
-				3: G.say(n.shown_name(),"Enséñale la foto al Vasile, a ver si s'acuerda." if Loc.lang=="es" else "Show Vasile the photo. See if he remembers.",n.voice)
+				3: G.say(n.shown_name(),Loc.t("jg_ensenale_la_foto_al_vasile"),n.voice)
 				4: _say("foto",panel.open.bind("semi"))
 				5: _say("final",panel.open.bind("final"))
 		"free": panel.open("menu")

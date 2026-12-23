@@ -397,6 +397,11 @@ var vallas_juan_carlos
 var rotonda_terradas
 var cerveceria_terradas
 var avenida_terradas
+const PaseoSurS := preload("res://scripts/paseo_sur.gd")
+var paseo_sur: Array = []           # the end of the Paseo del Cristo, past the sports ground of Oasis: its two sides and the way out to the fields (paseo_sur.gd)
+const ZurbaranS := preload("res://scripts/zurbaran.gd")
+var zurbaran                    # the flats of the Calle de Zurbarán round their yard (zurbaran.gd)
+var avenida_norte               # the trees, shrubs and lamps of the north of the Avenida de la Constitución (avenida_norte.gd)
 var pancartas                   # the fair banners hung across the streets, all saying one thing (pancarta.gd, data/pancarta.json)
 var estacion_parque             # the park behind the bus station, between the Calle del Cristo and the Travesía del Cristo, laid by hand over the map's ground: no rebake (estacion_parque.gd)
 var camponuevo                  # the football ground north of it, "el campo nuevo", built by hand; the one you walk in is a set of its own by the green arrow at its gate (camponuevo.gd, camponuevo_dentro.gd)
@@ -1285,6 +1290,12 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 	cerveceria_terradas.build(self)
 	avenida_terradas = preload("res://scripts/avenida_terradas.gd").new()
 	avenida_terradas.build(self)
+	if MapData.town == "":
+		paseo_sur = PaseoSurS.build_all(self)
+		zurbaran = ZurbaranS.new()
+		zurbaran.build(self)
+		avenida_norte = preload("res://scripts/avenida_norte.gd").new()
+		avenida_norte.build(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
@@ -2525,6 +2536,10 @@ func _build_blocks() -> void:
 				roof_end = true
 			if roof_walls.has(ends) and not roof_end:
 				continue
+			if ZurbaranS.hides(ends):         # (the generic block of the Calle de Zurbarán: zurbaran.gd)
+				continue
+			if PaseoSurS.hides(ends):          # (the sheds at the end of the Paseo del Cristo: paseo_sur.gd stands there)
+				continue
 			if MapData.town == "" and (not roof_end or roof_walls.has(ends)) and StreetFaces.select_face(street_faces,ends,h,base):
 				continue
 			var q := i * 6
@@ -2555,7 +2570,7 @@ func _build_blocks() -> void:
 	var fi := PackedInt32Array()
 	var fc := PackedColorArray()
 	for r in MapData.roofs_flat:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,2):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r):
 			continue
 		if street_faces.has("cipreses_ochre") and r==StreetFaces.CIP_FLAT:
 			continue
@@ -2581,7 +2596,7 @@ func _build_blocks() -> void:
 	# --- gable roofs on the parts that are honest rectangles ---
 	var gables := []
 	for r in MapData.roofs_gable:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,0):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,0) or ZurbaranS.hides_gable(r):
 			continue
 		if street_faces.has("dulcinea_nave") and r==StreetFaces.NAVE_GABLE:
 			continue

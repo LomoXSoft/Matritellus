@@ -14,7 +14,15 @@ const STAR_SHADER := "
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform float night = 0.0;
+uniform float reach = 0.0;
 void vertex() {
+	if (reach > 0.0) {      // brought in along its own line from the eye (set_near): the same on the screen, the farther still behind
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 to = w - CAMERA_POSITION_WORLD;
+		float d = length(to);
+		w = CAMERA_POSITION_WORLD + to / d * reach * (0.9 + 0.1 * clamp(d / 2600.0, 0.0, 1.0));
+		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+	}
 	// each star has its own moment to come out (INSTANCE_CUSTOM.x) and its own twinkle (y)
 	float out_at = INSTANCE_CUSTOM.x;
 	float lit = smoothstep(out_at, out_at + 0.18, night);
@@ -45,6 +53,33 @@ void fragment() {
 	ALBEDO = mix(belly_col, top_col, smoothstep(-0.55, 0.6, up));
 }
 "
+## The sky on a phone (Optimización, 23 Dec 2026; the user: «Queda muy fea al no verse el cielo»): it draws the town only
+## to 175 or 300 m, in a fog that covers where it stops, and the clouds, the stars and the moon stand far beyond. With
+## set_near they are drawn just inside what the camera sees, in their own places on the screen, out of the fog: the town
+## still hides them. Measured on the user's RMX5051 at Muy baja: 1 ms a frame at the most.
+const CLOUD_NEAR_SHADER := "
+shader_type spatial;
+render_mode unshaded, cull_back, fog_disabled;
+uniform vec3 top_col = vec3(1.0);
+uniform vec3 belly_col = vec3(0.85);
+uniform float reach = 0.0;
+void vertex() {
+	if (reach > 0.0) {      // brought in along its own line from the eye (set_near): the same on the screen, the farther still behind
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 to = w - CAMERA_POSITION_WORLD;
+		float d = length(to);
+		w = CAMERA_POSITION_WORLD + to / d * reach * (0.9 + 0.1 * clamp(d / 2600.0, 0.0, 1.0));
+		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+	}
+}
+void fragment() {
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	ALBEDO = mix(belly_col, top_col, smoothstep(-0.55, 0.6, up));
+}
+"
+var near_on := false
+var _reach := 0.0                # how far they are drawn now, a little short of the camera's own end
+var _cloud_near: ShaderMaterial
 var _cloud_at: Array = []      # per cloud: [Vector3 centre (relative to the field), Array of [offset, scale]]
 var _wind := Vector3(5.5, 0, 2.0)
 var _cloud_wait := 0
@@ -243,11 +278,17 @@ func update(hour: float, top: Color, horizon: Color) -> void:
 	var lit := Color(1.0, 0.72, 0.52).lerp(horizon, 0.35)
 	var dark := Color(0.16, 0.18, 0.28)
 	_cloud_mat.albedo_color = day.lerp(lit, glow * 0.85).lerp(dark, night * 0.92)
+	if _cloud_near != null and level == 0:          # (flat, as they are at that level)
+		var flat := Vector3(_cloud_mat.albedo_color.r, _cloud_mat.albedo_color.g, _cloud_mat.albedo_color.b)
+		_cloud_near.set_shader_parameter("top_col", flat)
+		_cloud_near.set_shader_parameter("belly_col", flat)
 	if level > 0 and _cloud_sh != null:             # (luz.gd: white tops and grey-blue bellies by day, red bellies at sunset)
 		var top_c := Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.78, 0.62), glow * 0.8).lerp(dark, night * 0.9)
 		var belly_c := Color(0.8, 0.84, 0.92).lerp(top, 0.08).lerp(Color(0.96, 0.4, 0.26).lerp(horizon, 0.25), glow * 0.95).lerp(dark * 0.8, night * 0.92)
-		_cloud_sh.set_shader_parameter("top_col", Vector3(top_c.r, top_c.g, top_c.b))
-		_cloud_sh.set_shader_parameter("belly_col", Vector3(belly_c.r, belly_c.g, belly_c.b))
+		for m: ShaderMaterial in [_cloud_sh, _cloud_near]:
+			if m != null:
+				m.set_shader_parameter("top_col", Vector3(top_c.r, top_c.g, top_c.b))
+				m.set_shader_parameter("belly_col", Vector3(belly_c.r, belly_c.g, belly_c.b))
 	_stars.visible = night > 0.02
 	_star_mat.set_shader_parameter("night", night)
 	# the moon comes up in the east as the light goes, crosses, and goes down before sunrise
@@ -281,6 +322,8 @@ func moon_dir() -> Vector3:
 
 # ---------------- every frame ----------------
 func tick(dt: float, cam: Vector3, around: Vector2) -> void:
+	if near_on:
+		_follow()
 	_cloud_wait -= 1
 	_cloud_dt += dt
 	if _cloud_wait <= 0:
@@ -292,9 +335,10 @@ func tick(dt: float, cam: Vector3, around: Vector2) -> void:
 	_stars.global_position = cam
 	if _moon.visible:
 		var dir: Vector3 = _moon.get_meta("dir", Vector3.UP)
-		_moon.global_position = cam + dir * 1150.0
+		_moon.global_position = cam + dir * (_reach if near_on else 1150.0)
 		_moon.look_at(cam, Vector3.UP)
 		_moon.rotate_object_local(Vector3.UP, PI)
+		_moon.scale = Vector3.ONE * (_reach / 1150.0 if near_on else 1.0)
 	for f in _flocks:
 		if not f["node"].visible:
 			continue
@@ -327,4 +371,30 @@ func set_level(lv: int) -> void:
 		_cloud_sh = ShaderMaterial.new()
 		_cloud_sh.shader = sh
 	if _clouds != null:
-		_clouds.material_override = _cloud_sh if lv > 0 else _cloud_mat
+		_clouds.material_override = _cloud_near if near_on else (_cloud_sh if lv > 0 else _cloud_mat)
+
+## a phone's sky (above), on or off: game.gd apply_graphics says, before the sky's colours are set
+func set_near(on: bool) -> void:
+	near_on = on
+	if on and _cloud_near == null:
+		var sh := Shader.new()
+		sh.code = CLOUD_NEAR_SHADER
+		_cloud_near = ShaderMaterial.new()
+		_cloud_near.shader = sh
+	_bird_mat.disable_fog = on                      # (dark against the sky, as they are)
+	_reach = 0.0
+	if on:
+		_follow()
+	else:
+		_star_mat.set_shader_parameter("reach", 0.0)
+	set_level(level)
+
+## as far as the camera in use draws (the drone's and the scenes' see farther)
+func _follow() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var r: float = (cam.far if cam != null else 175.0) * 0.96
+	if absf(r - _reach) < 0.5:
+		return
+	_reach = r
+	_star_mat.set_shader_parameter("reach", r)
+	_cloud_near.set_shader_parameter("reach", r)

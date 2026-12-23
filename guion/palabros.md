@@ -84,14 +84,14 @@ Y más (Luis, 23-11-2026), también en boca de todos:
 - **Golismero / golismera:** el cotilla (abajo, en «Cómo es la gente»). La Maruja: «Que no soy golismera, {hermoso|hermosa}.
   Yo archivo.»
 - **«Moto» → «amoto»:** **«me he comprao una amoto»**; los mayores lo contraen: **«me' comprao una amoto»**.
-- La prueba `palabros` avisa también si algún texto dice «se te», «vi», «parec…» (menos «parecío»), «de ande», «moto», «to» o «na» sin tilde, «sentido» o «bordillo» (menos la peña El Bordillo). «Para» sin «pa» solo vale como verbo: «se para», «te para».
+- La prueba `palabros` avisa también si algún texto dice «se te», «vi», «parec…» (menos «parecío»), «de ande», «moto», «to» o «na» sin tilde, «sentido» o «bordillo» (menos la peña El Bordillo), y desde el 23-12-2026 también «haya / hubieran» + participio, «m'ha», «l'han», los diminutivos en -ico, «cá uno», «cerrado», «colorado», «cuñado» y los textos del periódico (`diario_textos.gd`). «Para» sin «pa» solo vale como verbo: «se para», «te para».
 
 Y la prueba `palabros` vigila también las reglas de la casa (Luis, 17-11-2026: el Niño Negro Gordo de Pueblo se las
 saltaba): «lé», «la'é», «l'á», el participio en -ao / -ío detrás de «haber» («he leío», «ha ganao»), «pa», «to / toa /
 tos / toas», «na», «vía», «cá», «semos», «entoavía», «enga» y «mu» (por «muy»,
 Luis, 17-11-2026: «mu bien», «el mu jeta»). No las vigila en:
 
-- **Lo que va entre «»:** son palabras de otro (el traductor del repartidor, el GPS, el título de la película).
+- **Lo que va entre «» cuando lo dice una máquina, un menú o un letrero** (el traductor del repartidor, el GPS): los textos de `COMILLAS_FINAS`, en `selftest.gd`. Lo que un vecino cita de otro sí se vigila desde el 23-12-2026.
 - **Quien habla fino a propósito:** el alcalde, que habla como un político, y Beltrán, Puri y Fran González de la Ruz. Los tres usan castellano cuidado, con «para», «dónde», «somos» y participios completos. Los padres tratan de usted al jugador y Fran tutea con educación. Carlota mantiene su jerga de macarra de los ochenta.
 - **Los Heredia** mezclan el manchego de casa con voces calós como «gachó» y «parné». Mariajo acumula reproches en tres tiempos, Sinaí padre protesta entre ronquidos, los pequeños se pican, Abraham le suelta tacos a la consola y Victoria liquida la conversación en dos frases. Véase [el guion de la piscina](verano_en_la_piscina.md).
 - **Lo que no es habla:** los menús, los objetivos, las pantallas de la recreativa, la placa, el «Para:» de la carta.
@@ -238,6 +238,8 @@ o persona).
 **Los riñones** (el usuario, 15/11/2026): así se llama a la espalda cuando duele, la parte baja sobre todo.
 «Me duelen los riñones de estar agachao todo el día.» · «Menudo golpe me di en los riñones la semana pasada.»
 
+**«Tiene más mierda que un jamón»** (Luis, 23-12-2026): de algo muy sucio.
+
 **El desazón** (Luis, 28-11-2026): cuando a un niño o a un animal le molestan los dientes y lo muerde todo; se dice
 en masculino. «Uy, cómo muerde el juguete. Menudo desazón tiene.»
 **Baío**, no «vahído» (Luis, 28-11-2026): el mareo de cuando casi te desmayas. «El otro día me dio un baío del
@@ -289,6 +291,9 @@ Seis frases con ellas, aprobadas (Luis, 28-11-2026: «Molan todas»): amancebaos
 | golismero / golismera | cotilla: el que todo lo curiosea y se mete en lo de los demás (Luis, 23-11-2026) |
 | lanterillo | viejo, dicho con retintín |
 | medios | mellizos |
+| apechusque | mareo, bajón o indisposición repentina (Luis, 23-12-2026): «ayer me dio un apechusque al ver el recibo de la luz» |
+| cenutrio / cenutria | tosco, bruto o poco avispado; según el tono, cariño o pulla (Luis, 23-12-2026) |
+| desaborío / desaboría | seco, antipático o que desprecia lo que se le ofrece (Luis, 23-12-2026): «¡No seas desaborío, que te pongo un plato monillo!» |
 | monillo / monilla | pequeño, de tamaño o de estatura (Luis, 13-12-2026): «¡Qué chico más pequeño!» → **«¡Qué chico más monillo!»**; «el hombre ese que es muy bajito» → **«el hombre ese que es mu monillo»**. No quiere decir «bonito» |
 | ir monono | ir borracho |
 | salicón | arisco, poco sociable |
@@ -341,7 +346,9 @@ vinculado a José Mota». **La excepción es «a ver si me comprendes»**: se di
 alguno la tiene de coletilla.
 
 **No se dice en Madridejos** (Luis): «la mi mujer» (el artículo delante del posesivo); «la viajera» por el autobús de
-línea; el diminutivo en **-ico** («lastimica»). Allí se dice **-ito**, y también **-illo**.
+línea; el diminutivo en **-ico** («lastimica»). Allí se dice **-ito**, y también **-illo**. El 23-12-2026 Luis aprobó quitarlo de todo el juego, también a los Heredia; solo queda el «ahorica» que aprende Vasile.
+
+**Aprobado por Luis el 23-12-2026, tras el repaso de todo el juego:** «ca» es «cada» («ca uno», «ca vez») y «cá» es «casa de»; los carteles dicen «Cerrao» y «Cerrá»; fuera «agüela», «agora», «tamién», «en cuanti» y «naide» (este último solo lo conserva el Tío Gerardo); «aluego» se queda; «voy al» no pasa a «vía al».
 
 | Palabro | Qué quiere decir |
 |---|---|

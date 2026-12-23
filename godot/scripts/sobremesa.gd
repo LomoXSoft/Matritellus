@@ -144,15 +144,15 @@ func _story(index: int) -> void:
 	chapter = index
 	_brothers_view()
 	if index==5:
-		last_row = (last_row+1)%Story.AGAIN.size()
+		last_row = (last_row+1)%Loc.t("noria_otra").size()
 	page = 0
 	notice = ""
 	_show_page("talk","more")
 
 func lines() -> Array:
 	if chapter==5:
-		return [(Story.AGAIN if Loc.lang=="es" else Story.AGAIN_EN)[last_row]]
-	return (Story.PAGES if Loc.lang=="es" else Story.EN)[chapter]
+		return [Loc.t("noria_otra")[last_row]]
+	return Loc.t("noria_pagina_%d"%chapter)
 
 func _more() -> void:
 	page += 1
@@ -341,6 +341,9 @@ func action(cmd: String) -> void:
 				_show_page("asun","back")
 			elif cmd in ["chat1","chat2","chat3","chat4"]:
 				remark = int(cmd.right(1))
+				if remark==3:
+					fond = int(G.stats.get("asuncion_fond",0))
+					G.stats.asuncion_fond = fond+1
 				var next: String = ["","chat4","chat1","chat2","chat3"][remark]
 				_show_page("asun","chat5" if next=="chat3" and cup_question else next)
 		"talk":
@@ -350,7 +353,7 @@ func action(cmd: String) -> void:
 			if cmd=="last":
 				_resolve()
 			else:
-				notice = tr2("Raimundo  ·  «Ni un tanto en las cartas. ¿Qué baza era?»","Raimundo  ·  “No points on the cards. Which trick was it?”")
+				notice = tl("jgv_raimundo_ni_un_tanto_en")
 				queue_redraw()
 		"quit":
 			if cmd=="stay":
@@ -402,7 +405,7 @@ func action(cmd: String) -> void:
 					model.advance()
 				elif cmd.begins_with("num"):
 					if not model.mark(int(cmd.substr(3))):
-						notice = tr2("Esa bola todavía no ha salido.","That ball hasn’t been called yet.")
+						notice = tl("jg_esa_bola_todavia_no_ha")
 				_refresh()
 
 func input(e: InputEvent) -> void:
@@ -479,4 +482,4 @@ func _draw() -> void:
 				hits.clear()
 				popup(wall)
 	if save_failed:
-		_label(tr2("No se pudo guardar en disco.","Could not save to disk."),Rect2(350,675,580,40),22,RED)
+		_label(tl("jg_no_se_pudo_guardar_en"),Rect2(350,675,580,40),22,RED)

@@ -124,6 +124,7 @@ func build(game,diff: int) -> void:
 	luz_fx.fog_base = G.luz_fx.fog_base
 	luz_fx.silent = G.luz_fx.silent
 	luz_fx.set_level(G.luz_fx.level)
+	sky_fx.set_near(G.sky_fx.near_on)          # (a phone's: its clouds within what this camera draws)
 	daylight(G.clock)
 	_land()
 	for i in 4:
