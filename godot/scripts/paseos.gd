@@ -54,7 +54,7 @@ const NEAR_YOU := 6.0
 const STAY_POST := [10.0, 25.0]             # seconds at their spot between outings
 const STAY_OUT := [4.0, 9.0]                # seconds at each stop
 const NO_TETHER := ["gachitas", "arturito", "juani", "cuartos", "ecoletas", "vasile", "pochi", "foski", "edut", "dolores", "goat", "multiusos",
-	"frutera_cajal", "frutero_zaragoza", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]      # (at their tills and doors: mostrador.gd)      # (multiusos: sweeping at shut doors, multiusos.gd)
+	"frutera_cajal", "frutero_zaragoza", "boyo", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]      # (at their tills and doors: mostrador.gd)      # (multiusos: sweeping at shut doors, multiusos.gd)
 ## the breaks: [from, to] hour windows; a quarter of an hour in them, drawn by name and day; to a bar within BAR_R m
 const BREAKS := [[10.75, 11.75], [17.0, 18.0]]
 const BAR_R := 120.0
@@ -79,6 +79,7 @@ var _t := 0.0
 var _teth := {}                 # id -> the tether's state: post, h, set (the home we gave them), state, until, route, i...
 var _inner := {}                # "id x,z" -> their spot is inside a building (no tether)
 var stories := preload("res://scripts/corrillos.gd").new()
+var loli := preload("res://scripts/turnos_loli.gd").new()
 var _crossed := {}
 var _scan := 0.0
 var _talks: Array = []          # the corrillos under way: {a, b, t, said, keep}
@@ -98,6 +99,7 @@ func setup(game) -> void:
 	_inner.clear()
 	_talks.clear()
 	_crossed.clear()
+	loli.reset()
 	stories.last.clear()
 	stories.recent.clear()
 	_scan = 0.0
@@ -207,7 +209,7 @@ static func door_of(place) -> Vector2:
 
 ## Their shop has shut: true when they are out for a walk round it (or will be, once nobody sees them go), false when
 ## the owner script should hide them as it always did (the self-test, nowhere to put them).
-func take(n, near: Vector2, keeper := true) -> bool:
+func take(n, near: Vector2, keeper := true, from_street := false) -> bool:
 	if G == null or n == null or not is_instance_valid(n):
 		return false
 	if _out.has(String(n.id)):
@@ -215,7 +217,7 @@ func take(n, near: Vector2, keeper := true) -> bool:
 	if not on or not hours() or near == Vector2.ZERO or n.state == "fly" or n.state == "down" or n.state == "busy":
 		return false
 	var at: Vector2 = G._pavement(near)
-	if (not n.away and G.watching_spawn(n.p)) or G.watching_spawn(at):
+	if not from_street and ((not n.away and G.watching_spawn(n.p)) or G.watching_spawn(at)):
 		return true                              # (later, where nobody sees them go)
 	untether(n)
 	_out[String(n.id)] = {"p": n.p, "home": n.home, "h": n.h, "y": n.y, "still": n.still, "set_down": n.set_down,
@@ -225,10 +227,69 @@ func take(n, near: Vector2, keeper := true) -> bool:
 	n.state = "idle"
 	n.y = 0.0
 	n.set_down = true
-	_put(n, at)
+	if not from_street:
+		_put(n, at)
 	if not stroll(n, at, SHOP_R):
 		n.still = false
 	return true
+
+## The door has already been accepted. During the blackout, bring back
+## only the keeper of this room. Keep every other outing and shift intact.
+func entering(place) -> void:
+	if G.tiendas_ropa != null and G.tiendas_ropa.entering(place):
+		return
+	for shop in [G.javi, G.maxi, G.lucia, G.estanquera, G.manuela, G.fatima, G.dalia, G.kiko, G.taquilla]:
+		if shop == null or shop._inside() != place:
+			continue
+		if not (shop._open() if shop == G.javi else shop.open()):
+			return
+		var n = shop.n
+		if shop == G.taquilla and not shop.shift_of(n):
+			n = shop.n2
+		if is_instance_valid(n):
+			if out(n):
+				recall(n)
+				n.away = true # let the shop set its own counter spot and facing
+			shop.tick(1.0)
+		return
+	if G.cartas != null and place == G.cartas._shop():
+		var duty: String = G.cartas.on_duty(G.clock, G.world.correos.is_open)
+		if G.cartas.clerks.has(duty):
+			recall(G.cartas.clerks[duty])
+			G.cartas._shifts()
+		return
+	var bank = G.world.get("bancosancho")
+	if bank != null and place == bank.banco:
+		if G.fondo_casa != null and G.fondo_casa._bank_open():
+			recall(G.fondo_casa.edmundo)
+			G.fondo_casa._place_edmundo()
+		return
+	for id in SHOPS:
+		var store = G.world.get(SHOPS[id][0])
+		if store != null and place == store.tienda:
+			recall(G.named.get(id))
+			return
+	if place == G.vip and on_duty("vip"):
+		recall(G.named.get("vip"))
+	elif G.world.merkocarry != null and place in [G.world.merkocarry.tienda, G.world.merkocarry.trasera] and on_duty("pescadera"):
+		recall(G.named.get("pescadera"))
+	elif G.fiesta != null and place == G.fiesta.dentro and G.fiesta.on:
+		for n in [G.fiesta.ezequiel, G.fiesta.frank, G.fiesta.angelus]:
+			recall(n)
+		G.fiesta._staff_in(true)
+	elif G.mostrador != null:
+		G.mostrador._clerks_tick(place)
+
+func recall(n) -> void:
+	if not is_instance_valid(n) or not out(n):
+		return
+	interrupt(n)
+	horarios.clear(n.id)
+	if G.eventos != null:
+		G.eventos._keepers.erase(n.id)
+	release(n)
+	n.away = false
+	n.visible = true
 
 ## Back to work: the walk over (only where nobody sees them go nor arrive) and their post's state given back. True
 ## when the owner script should now place them at their post.
@@ -306,6 +367,13 @@ func walk_again(n) -> void:
 		n.still = false
 
 func _end(n) -> void:
+	if n.id == "loli":
+		if G.recadera != null and G.recadera.loli != null:
+			G.recadera.loli.home()
+		horarios.clear(n.id)
+		loli.reset()
+	if n.id == "moda_amv" and G.recadera.ana != null and G.recadera.ana.on_trip:
+		G.recadera.ana.home()
 	var s: Dictionary = _out[String(n.id)]
 	_out.erase(String(n.id))
 	_fetch.erase(String(n.id))
@@ -331,6 +399,8 @@ func _put(n, to: Vector2) -> void:
 func tick(dt: float) -> void:
 	if G == null:
 		return
+	if G.recadera != null and G.recadera.loli != null and G.recadera.loli.rider != null:
+		G.recadera.loli.follow(dt,G.clock < 7.5 or G.clock > 20.0)
 	_corro_tick(dt)
 	_scan -= dt
 	if on and _scan <= 0.0 and G.phase in ["play", "free"] and not G.cine_lock:
@@ -406,7 +476,9 @@ func _shops() -> void:
 			continue
 		var door := _hours_door(id, n)
 		var open: bool = hours_open(id, int(G.weekday), float(G.clock)) or bool(G.chavisca)
-		if _wanted(n):
+		if id == "loli":
+			loli.tick(self,n,door,open)
+		elif _wanted(n):
 			fetch(n, door)
 		elif open:
 			back(n)
@@ -440,6 +512,8 @@ func _wanted(n) -> bool:
 		return true
 	if G.phase == "play" and G.si >= 0 and G.si < G.steps.size():
 		var s: Dictionary = G.steps[G.si]
+		if n.id == "loli" and s.get("id","") in ["paca","load","deliver"]:
+			return true
 		for k in ["npc", "passenger", "who"]:
 			if String(s.get(k, "")) == String(n.id):
 				return true
@@ -815,6 +889,10 @@ func _in_dialogue(n) -> bool:
 func _free_for_corro(id: String, n) -> bool:
 	if not is_instance_valid(n) or n.away or n.state not in ["idle", "walk"] or id in NO_CORRO or _in_dialogue(n):
 		return false
+	if id == "loli" and (loli.activity == "volver" or _fetch.has(id)):
+		return false
+	if id == "boyo" and (not out(n) or G.mostrador.boyo.activity == "volver" or _fetch.has(id)):
+		return false
 	if id == "arturito" and (n.walker or G.petanca.at_court()):
 		return false
 	if id == "ecoletas" and (G.eco.on_duty() or G.eco.occupied()):
@@ -895,7 +973,7 @@ func _corro_find() -> void:
 	for n in G.npcs:
 		if n.p.distance_squared_to(G.player.p) > CORRO_NEAR*CORRO_NEAR:
 			continue
-		if not (n.has_meta("street_index") or (n.id != "" and G.named.get(n.id) == n)):
+		if not (n.has_meta("street_index") or n.has_meta("courier_rest") or (n.id != "" and G.named.get(n.id) == n)):
 			continue
 		if _free_for_corro(_corro_id(n), n):
 			near.append(n)
@@ -952,7 +1030,7 @@ func start_corrillo(a, b) -> void:
 		G.folk.amistad.conversation(c,randf())
 	if not c.has("scripted"):
 		stories.choose(c, key, G)
-		var other := address(G.generic_name(c.b))
+		var other := address(G.generic_name(c.b), c.b.id)
 		c.scripted = c.scripted.map(func(line): return String(line).replace("{otro}",other))
 	# Keep the waypoint, timer and path intact. Only pause locomotion.
 	c.resume = [c.a.state,c.b.state]
@@ -961,7 +1039,10 @@ func start_corrillo(a, b) -> void:
 	_talks.append(c)
 
 ## who it is, as you would call them in the street: without the article nor what they do ("El Henry" -> "Henry")
-static func address(name: String) -> String:
+static func address(name: String, id := "") -> String:
+	# Only the neighbour speaking to them uses this name. Keep the public name on the tag.
+	if id != "" and Loc.TX.has("voc_" + id):
+		return Loc.t("voc_" + id)
 	var s := name
 	var cut := s.find(" (")
 	if cut > 0:

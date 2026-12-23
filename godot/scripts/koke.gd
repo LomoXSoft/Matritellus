@@ -260,7 +260,7 @@ func story_pending() -> bool:
 	return not G.chavisca and not passed() and (G.stats.has("vizum") or called())
 
 func _destination() -> String:
-	if story_pending() or G.rondas.wanted(n):
+	if story_pending() or G.rondas.wanted(n) or (G.autos!=null and G.autos.at_rank()):
 		return "ferial"
 	var h: float = G.clock
 	if h >= 23.0 or h < 6.0:

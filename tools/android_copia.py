@@ -292,9 +292,12 @@ def _import_mobile(project: pathlib.Path) -> None:
     sys.exit('Android import left %d textures without the requested GPU format: %s' % (len(pending), sample))
 
 
+# Pass engine options before "--" in both distribution channels. Keep the
+# full game and its quality settings, independently of the Lite preset.
+ANDROID_ENGINE = '--rendering-method gl_compatibility --rendering-driver opengl3'
 MOBILE_ARGS = ('--sitios-cache --matojos-cerca --texturas-envio --suelo-origen --super-cerca '
                '--vecinos-tandas --vecinos-eventos --interiores-cerca --foto-envio --pili-envio '
-               '--compilar-carga --pulso-programado')
+               '--compilar-carga --pulso-programado --sectores-visuales --barrios-sin-reserva')
 
 
 def ship(project: pathlib.Path, lite: bool = False) -> None:
@@ -306,6 +309,9 @@ def ship(project: pathlib.Path, lite: bool = False) -> None:
     caches_envio.make(project, movil=True, lite=lite, sitios=not lite, interiores=not lite)
     if lite:
         return
+    if os.getenv('MATRI_DEPURAR') != '1':
+        import android_canvas
+        android_canvas.prepare(project, GODOT)
     if not (project / 'envio/texturas.txt').stat().st_size:
         raise ValueError('Missing startup texture list')
     tablas_movil.pack(project, GODOT)
@@ -315,7 +321,7 @@ def ship(project: pathlib.Path, lite: bool = False) -> None:
     if not sep or marker not in body or 'envio/*' not in body.split(marker)[0] or 'command_line/extra_args=' in body:
         raise ValueError('Review the Android preset before exporting')
     body = body.replace('envio/*', 'envio/*, envio/sitios/*', 1)
-    body = body.replace(marker, marker + f'command_line/extra_args="-- {MOBILE_ARGS}"\n', 1)
+    body = body.replace(marker, marker + f'command_line/extra_args="{ANDROID_ENGINE} -- {MOBILE_ARGS}"\n', 1)
     preset.write_text(head + sep + body, 'utf8', newline='\n')
 
 

@@ -49,7 +49,7 @@ func _at(id: String,at: Vector2,normal: Vector2,height: float,width: float) -> v
 # Usamos la puerta exterior aunque el negocio esté cerrado por horario o historia.
 const ENTRIES := {
 	"comunal":["tienda",0.35,3.04,2.6], "noche":["tienda",-0.35,2.74,2.1],
-	"chinos":["tienda",0.15,2.42,2.6], "correos":["tienda",0.3,2.48,2.2],
+	"boyo":["tienda",0,2.27,1.6], "chinos":["tienda",0.15,2.42,2.6], "correos":["tienda",0.3,2.48,2.2],
 	"bancosancho":["tienda",-0.45,2.44,1.6], "sancho_banco":["banco",-0.45,2.48,2.4],
 	"merkocarry":["tienda",0.25,2.83,3.8], "mercamona":["tienda",0.25,3.04,4.2],
 	"masahorro":["tienda",-0.25,2.68,3.8],

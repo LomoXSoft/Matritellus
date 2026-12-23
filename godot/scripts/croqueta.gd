@@ -104,16 +104,21 @@ func _build_model() -> void:
 			Parts.merge_under(leg)
 			legs.append(leg)
 			add_child(leg)
-	_piece(body,0xfffcf4,Vector3(0,0.164,0.401),Vector3(0.401,0.149,0.292),0,"ring_thin")
-	var loop = Parts.part("ring_thin",0xa2a19d,Vector3(0,0.14,0.694),Vector3.ONE*0.025)
+	# Collar tucked under the ears, dipping towards the tag below the chin.
+	var collar := Parts.part("ring_thin",0xe1dacb,Vector3(0,0.131,0.422),Vector3(0.388,0.145,0.332))
+	collar.rotation.x = 0.49
+	body.add_child(collar)
+	var clasp := Vector3(0,-0.033,0.693)
+	var loop := Parts.part("ring_thin",0xa2a19d,clasp,Vector3.ONE*0.025)
 	loop.rotation.z = PI/2
 	body.add_child(loop)
-	var tag = Parts.part("cyl",0xbfc6c9,Vector3(0,0.066,0.702),Vector3(0.061,0.018,0.061))
+	var medallion := clasp+Vector3(0,-0.074,0.004)
+	var tag := Parts.part("cyl",0xbfc6c9,medallion,Vector3(0.061,0.018,0.061))
 	tag.rotation.x = PI/2
 	body.add_child(tag)
-	_piece(body,0x69757c,Vector3(0,0.055,0.713),Vector3(0.019,0.015,0.006))
+	_piece(body,0x69757c,medallion+Vector3(0,-0.011,0.011),Vector3(0.019,0.015,0.006))
 	for i in [-1,0,1]:
-		_piece(body,0x69757c,Vector3(0.023*i,0.084-0.008*abs(i),0.714),Vector3(0.008,0.01,0.005))
+		_piece(body,0x69757c,medallion+Vector3(0.023*i,0.018-0.008*abs(i),0.012),Vector3(0.008,0.01,0.005))
 	Parts.merge_under(body)
 	body.add_child(head)
 	head.position = Vector3(0,0.409,0.43)

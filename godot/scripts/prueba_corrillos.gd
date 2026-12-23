@@ -37,6 +37,19 @@ func run(t,g) -> void:
 	t._check(complete and count >= 50, "%d four-turn scenes in each language" % count)
 	# Cover all villagers loaded into this town, including off-duty workers.
 	var cook = g.named.gachitas
+	# Familiar names belong to direct speech only. The boy keeps his full nickname in the Agenda.
+	Loc.lang = "es"
+	var nicknames := {"alcalde":"Fede","alcaldesa":"Vicky","ecoletas":"Rober","nino_negro":"Enzo"}
+	for id in nicknames:
+		# Virginia only spawns during the Recress scene. Check her public name
+		# from the same translation key until the actor exists.
+		var public_name: String = Loc.t("n_alcaldesa") if id=="alcaldesa" and not g.named.has(id) else g.named[id].shown_name()
+		var familiar: String = p.address(public_name,id)
+		var greeting: String = Loc.t("cruce_gc_"+id)[0]
+		t._check(familiar == nicknames[id] and greeting.contains("{otro}") and public_name != familiar,
+			"Gachitas calls %s by the familiar name %s" % [public_name,familiar])
+	t._check(g.named.nino_negro.shown_name() == "Niño Negro Gordo de Pueblo", "Enzo keeps his full nickname on screen")
+	Loc.lang = lang
 	var missing := []
 	var neighbours := 0
 	for id in g.named:

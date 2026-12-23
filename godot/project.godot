@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Matritellus"
-config/version="0.6.0"
+config/version="0.6.1"
 run/main_scene="res://main.tscn"
 run/main_scene.precarga_pc="res://inicio_pc.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")

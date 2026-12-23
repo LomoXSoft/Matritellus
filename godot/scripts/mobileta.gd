@@ -67,9 +67,7 @@ func repaint(colour: int,metal := false) -> void:
 	metallic = metal
 
 func build(_crate: bool) -> void:
-	add_child(frame)
-	frame.rotation.y = -PI/2
-	_group(frame)
+	_build_frame()
 	mud(paint, -0.556, 0.349, 0.112, 0.75, 3.55)
 	rod(paint, -0.35, 0.72, -0.237, 0.36, 0.076)
 	rod(paint, 0.44, 0.662, 0.346, 0.976, 0.064)
@@ -182,7 +180,7 @@ func _headlight(at: Vector3) -> void:
 	beam.hide()
 
 func pose(distance: float, _effort: float, steer: float) -> void:
-	roll = fposmod(roll - distance / TYRE, TAU)
+	roll = fposmod(roll - distance / (TYRE * FRAME_SCALE), TAU)
 	for w in wheels:
 		w.rotation.z = roll
 	fork.rotation.y = steer
@@ -200,7 +198,7 @@ func suspension(drop: float) -> void:
 		for wheel in wheels:
 			_rest_y.append(wheel.position.y)
 	for i in wheels.size():
-		wheels[i].position.y = _rest_y[i] + drop
+		wheels[i].position.y = _rest_y[i] + drop / FRAME_SCALE
 	if drop == 0.0:
 		_rest_y.clear()
 

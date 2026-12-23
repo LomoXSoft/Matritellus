@@ -13,6 +13,13 @@ const RULE := Color("cbae79")
 const UP := Rect2(994,164,54,49)
 const DOWN := Rect2(994,546,54,49)
 const PAGE_ROWS := 8
+const NO_TAP := Vector2(-1,-1)
+var finger := -1
+var touch_start := Vector2.ZERO
+var start_top := 0
+var moved := false
+var volume_row := -1
+var preview := 0
 
 var menu
 var cork: Texture2D
@@ -55,9 +62,9 @@ func _layout() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	size = SIZE
-	var layout := Touch.menu_layout(menu.size,SIZE,434,641) if menu.page == "premium" else Touch.menu_layout(menu.size,SIZE,409,598)
-	scale = layout.get_scale()
-	position = layout.origin
+	var area: Vector2 = menu.size
+	scale = Vector2.ONE * maxf(0.001,minf(area.x/SIZE.x,area.y/SIZE.y))
+	position = (area-SIZE*scale)*0.5
 	bounds = Rect2(-position/scale,menu.size/scale)
 	menu.queue_redraw()
 	queue_redraw()
@@ -70,8 +77,7 @@ func display(data: Dictionary) -> void:
 	foot.visible = not Touch.on and not foot.text.is_empty()
 	var subtitle := String(data.get("sub",""))
 	if Touch.on and menu.page == "controls":
-		# Touch hides pad pictograms. Use the label on the actual button.
-		subtitle = String(Loc.raw("k_sub")).replace("<ok>",Loc.t("tch_ok"))
+		subtitle = Loc.t("k_touch")
 	menu._rich_text(sub,subtitle)
 	sub.visible = not sub.text.is_empty()
 	rows.clear()
@@ -193,17 +199,18 @@ func _duo(item: Dictionary) -> void:
 func _draw_card(card: PanelContainer, c: Dictionary, active: bool) -> void:
 	var w := card.size.x
 	var ink := Color("845110") if c.get("gold",false) else BLUE
-	var picture := Rect2(10,10,w-20,123)
+	var extra := 20 if c.lines.size()>5 else 0
+	var picture := Rect2(10,10,w-20,123-extra)
 	card.draw_rect(picture,c.bg)
 	var pic: Texture2D = c.get("tex")
 	if pic != null:
 		var ts := pic.get_size()
-		var dim := ts*minf((w-32)/ts.x,113.0/ts.y)
+		var dim := ts*minf((w-32)/ts.x,(picture.size.y-10.0)/ts.y)
 		card.draw_texture_rect(pic,Rect2(picture.get_center()-dim*0.5,dim),false)
-	_text(c.title,Rect2(14,132,w-28,52),32,ink,pen,false,card)
-	var line_h := 102.0/maxi(3,c.lines.size())
+	_text(c.title,Rect2(14,132-extra,w-28,52),32,ink,pen,false,card)
+	var line_h := (102.0+extra)/maxi(3,c.lines.size())
 	for i in c.lines.size():
-		_text(c.lines[i],Rect2(17,184+i*line_h,w-34,line_h),20,INK,serif,false,card)
+		_text(c.lines[i],Rect2(17,184-extra+i*line_h,w-34,line_h),20,INK,serif,false,card)
 	if c.has("pips"):
 		for i in c.pips.size():
 			var at := Vector2(w*0.5+(i-(c.pips.size()-1)*0.5)*29.0,235)
@@ -277,11 +284,81 @@ func _arrow(p: Vector2, d: Vector2, color: Color) -> void:
 func _left_arrow() -> float:
 	return 611.0 if menu.page == "sound" else 656.0
 
+func close_at() -> Vector2:
+	return Vector2(1109,55) if menu.page == "premium" else Vector2(1130,85)
+
+func _level(x: float) -> int:
+	return clampi(roundi((x-VOLUME_X)/STEP+0.5),0,10)
+
+# Hold actions until release. A swipe through rows must never change a setting.
+func touch_tap(e: InputEvent) -> Vector2:
+	var point: Vector2 = get_global_transform().affine_inverse()*e.position
+	if e is InputEventScreenTouch and e.pressed and not e.canceled and finger == -1:
+		finger = e.index
+		touch_start = point
+		start_top = menu._top
+		moved = false
+		volume_row = -1
+		var i := row_at(e.position)
+		if i >= 0 and menu._items[i].has("volume") and point.x >= VOLUME_X-4 and point.x <= VOLUME_X+STEP*10:
+			volume_row = i
+			preview = _level(point.x)
+			queue_redraw()
+		return NO_TAP
+	if e.index != finger:
+		return NO_TAP
+	if e is InputEventScreenTouch and e.canceled:
+		finger = -1
+		volume_row = -1
+		queue_redraw()
+		return NO_TAP
+	var delta := point-touch_start
+	moved = moved or delta.length() > 19
+	if volume_row >= 0:
+		if absf(delta.y) > rows[volume_row].size.y*0.55:
+			volume_row = -1
+		else:
+			preview = _level(point.x)
+		queue_redraw()
+	elif moved and not menu._win_rows.is_empty() and menu.capture == null and WALL.has_point(touch_start):
+		var height: float = rows[menu._top].size.y
+		var dest := clampi(start_top-roundi(delta.y/height),0,menu._items.size()-PAGE_ROWS)
+		if dest != menu._top:
+			scroll_rows(dest-menu._top)
+	if e is InputEventScreenDrag:
+		return NO_TAP
+	finger = -1
+	if volume_row >= 0:
+		var key: String = menu._items[volume_row].volume
+		menu.sel = volume_row
+		volume_row = -1
+		Settings.step(key,preview-int(Settings.data[key]),11)
+		menu.rebuild()
+		return NO_TAP
+	if moved:
+		return NO_TAP
+	if touch_start.distance_to(close_at()) <= 50 and point.distance_to(close_at()) <= 50:
+		if menu.capture != null:
+			menu.capture = null
+			menu.rebuild()
+		else:
+			menu.open(menu._back)
+		return NO_TAP
+	var pos := get_global_transform()*touch_start
+	var index := row_at(pos)
+	if index != row_at(e.position) or duo_at(pos) != duo_at(e.position):
+		return NO_TAP
+	if index >= 0 and menu._items[index].has("left") and not menu._items[index].has("duo") and touch_start.x < _left_arrow()-38:
+		menu.sel = index
+		queue_redraw()
+		return NO_TAP
+	return pos
+
 func adjust_at(i: int, pos: Vector2) -> void:
 	var item: Dictionary = menu._items[i]
 	var x := (get_global_transform().affine_inverse()*pos).x
 	if item.has("volume") and x >= VOLUME_X-4 and x <= VOLUME_X+STEP*10:
-		var level := clampi(roundi((x-VOLUME_X)/STEP+0.5),0,10)
+		var level := _level(x)
 		Settings.step(item.volume,level-int(Settings.data[item.volume]),11)
 		return
 	var mid: float = (_left_arrow()+rows[i].end.x-24)*0.5
@@ -336,7 +413,9 @@ func _row(i: int, r: Rect2) -> void:
 	var value := "…" if menu.capture != null and active else String(item.value)
 	var value_box := Rect2(ax+27,r.position.y,bx-ax-54,h)
 	if item.has("volume"):
-		_volume(y,int(Settings.data[item.volume]))
+		if volume_row == i:
+			value = "%d / 10" % preview
+		_volume(y,preview if volume_row == i else int(Settings.data[item.volume]))
 		value_box = Rect2(851,r.position.y,bx-878,h)
 	_text(value,value_box,22 if h<56 else 24,menu.ANIL,ThemeDB.fallback_font)
 	if item.has("left"):
@@ -349,7 +428,12 @@ func _draw() -> void:
 		_premium_background()
 		for i in rows:
 			_premium_row(i,rows[i])
-		return
+	elif not rows.is_empty():
+		_draw_settings()
+	if Touch.on:
+		menu.draw_touch_close(self,close_at())
+
+func _draw_settings() -> void:
 	_text(menu._title.text.capitalize(),heading,58 if menu.page=="settings" else 46,menu.INK,pen)
 	for i in rows:
 		_row(i,rows[i])

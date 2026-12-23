@@ -50,6 +50,8 @@ var inner: Node3D          # bobbing / tumbling
 var neck: Node3D           # the head and all that goes on it: it turns on its own, a little, to look at things
 const NECK := 1.0          # whatever is put on at this height or above goes on the head
 const NECK_TURN := 1.25    # how far the head turns either way (radians): about seventy degrees, never right round
+var _shoe_grade := Vector2.ZERO
+var _shoes_tilted := false
 var _fl: Node3D
 var _fr: Node3D
 const HAND_SIZE := Vector3(0.12, 0.12, 0.12)
@@ -1010,7 +1012,7 @@ func _foot(x: float, hex: int, kind: int, skin: int) -> Node3D:
 # ---------------- clothes ----------------
 const Confeccion = preload("res://scripts/confeccion.gd")
 func _clothes(top: int, shirt: int, skin: int) -> void:
-	if top >= 31 and top <= 102:
+	if top >= 31 and top <= Confeccion.MANCHEGA:
 		Confeccion.top(self, top, shirt, skin)
 		return
 	if top == PENA_TEE:                          # the peña's T-shirt: plain, in the peña's colour (creator.gd look), its logo printed on the chest
@@ -3327,7 +3329,7 @@ func _earrings(kind: int, hoop_color := -1) -> void:
 
 ## extra radial clearance (m) for tops so chains, ties, aprons, scarves, shawls and neckerchiefs never sink into them
 static func _top_pad(top_id: int) -> float:
-	if top_id >= 31 and top_id <= 102:
+	if top_id >= 31 and top_id <= Confeccion.MANCHEGA:
 		return Confeccion.pad(top_id)
 	match top_id:
 		ABRIGO:             return 0.080      # cloth coat: thick, with its collar
@@ -3688,6 +3690,22 @@ func anim(moving: bool, dt: float, speed: float, bob := true) -> void:
 		fr.y += up * 0.12
 		hl.y += up * 0.25
 		hr.y += up * 0.25
+	# Keep the torso upright. Offset each ankle independently during the
+	# stride, and rotate the soles into the slope in the character's frame.
+	if _shoe_grade!=Vector2.ZERO and _hop<=0 and _drop<=0 and y<=0 and set_down:
+		var grade := _shoe_grade.rotated(h)
+		var normal := Vector3(-grade.x,1.0,-grade.y).normalized()
+		var angle := Quaternion(Vector3.UP,normal)
+		var ankle := 0.13*(1.0/normal.y-1.0)
+		fl.y += grade.dot(Vector2(fl.x,fl.z))+ankle
+		fr.y += grade.dot(Vector2(fr.x,fr.z))+ankle
+		_fl.quaternion = angle
+		_fr.quaternion = angle
+		_shoes_tilted = true
+	elif _shoes_tilted:
+		_fl.quaternion = Quaternion.IDENTITY
+		_fr.quaternion = Quaternion.IDENTITY
+		_shoes_tilted = false
 	if not _fl.position.is_equal_approx(fl):
 		_fl.position = fl
 	if not _fr.position.is_equal_approx(fr):
@@ -3772,6 +3790,7 @@ var _sunk_p := Vector2.INF
 var _sunk_gen := 0              # (MapData.built_gen when it was last worked out)
 func _sink() -> float:
 	if not set_down or Engine.get_process_frames() - MapData.sunk_hold_at < 3:
+		_shoe_grade = Vector2.ZERO
 		_sunk = 0.0
 		_sunk_want = 0.0
 		_sunk_p = Vector2.INF
@@ -3788,13 +3807,21 @@ func _sink() -> float:
 	if q.distance_squared_to(_sunk_p) > 0.0009:
 		var first: bool = _sunk_p == Vector2.INF
 		_sunk_p = q
-		var on_ground: bool = absf(global_position.y - MapData.height(q)) < 0.004
-		_sunk_want = MapData.sunk(q) if on_ground else 0.0
+		var ground := MapData.height(q)
+		var on_ground := absf(global_position.y-ground)<0.004
 		var was_drawn := _sunk_drawn
 		_sunk_drawn = false
-		if on_ground and _sunk_want == 0.0:
-			_sunk_want = -MapData.drawn_depth(q)
-			_sunk_drawn = _sunk_want != 0.0
+		_shoe_grade = Vector2.ZERO if on_ground else MapData.shoe_grade(q)
+		var up := global_position.y-ground
+		var pavement := on_ground or (up>0.0 and up<0.11 and absf(MapData._up(q)-up)<0.004 and not MapData.on_deck(q))
+		var measured := MapData.walk_surface(q,ground) if pavement else -INF
+		if is_finite(measured):
+			_sunk_want = measured-up
+		else:
+			_sunk_want = MapData.sunk(q) if on_ground else 0.0
+			if on_ground and _sunk_want == 0.0:
+				_sunk_want = -MapData.drawn_depth(q)
+				_sunk_drawn = _sunk_want != 0.0
 		if first or absf(_sunk - _sunk_want) > 0.3 or not (was_drawn or _sunk_drawn):
 			_sunk = _sunk_want
 	if _sunk != _sunk_want:

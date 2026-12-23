@@ -36,7 +36,7 @@ func run(t,g,M,shots: bool) -> void:
 			seen[id] = true
 			shop.input("right")
 		shop.input("back")
-	t._check(missed.is_empty() and seen.size()==70,"all %d traders, %d distinct goods with art, names, prices and no resale profit. Missing %s"%[M.people.size(),seen.size(),str(missed)])
+	t._check(missed.is_empty() and seen.size()==74 and seen.has_all(["m_ajo","m_cebolla","m_patata","m_calabacin"]),"all %d traders, %d distinct goods with art, names, prices and no resale profit. Missing %s"%[M.people.size(),seen.size(),str(missed)])
 	g.stats.inv = {}
 	g.stats.vizum = 1
 	var wrong_stall: bool = not M.trade("m_pollo",M.seller("flores"),"flores",false)

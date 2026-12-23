@@ -34,12 +34,14 @@ func build(world) -> void:
 			[907.86,214.65,1],[886.85,212.68,1],[864.41,247.92,1]]:
 		_lamp(Vector2(row[0],row[1]),row[2])
 	for plot in W.street_plots:
-		if plot.id in ["turleque","reyes_nueva"]:
+		if plot.id in ["turleque","reyes_nueva","vista_alegre","don_pedro"] or (plot.id=="borde_solar" and plot.has("lamps")):
 			for row in plot.lamps:
 				_lamp(row[0],1,row[1])
-		if plot.id in ["turleque","ruisenor"]:
+		if plot.id in ["turleque","ruisenor","arroyuelo_oliva","vista_alegre","lepanto_paz","tapia_cristo","don_pedro"]:
 			for row in plot.signs:
 				_place(row[0],row[1],row[2])
+				if plot.id=="arroyuelo_oliva":
+					posts.back().position.y = MapData.foot(row[0])
 			fixed = posts.size()
 
 func _post(p: Vector2, height: float, radius: float, y: float) -> RigidBody3D:
@@ -68,7 +70,7 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 			if child is MeshInstance3D or child is Label3D:
 				mast.add_child(child.duplicate())
 		return
-	if kind in ["hump","limit"]:
+	if kind in ["hump","limit","thirty"]:
 		drum(Vector3(0,-0.09,0),0.041,0.038,2.52,METAL,8)
 		if kind=="hump":
 			_xf.origin = Vector3(0,2.64,0.071)
@@ -77,7 +79,7 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 			slab(Transform2D.IDENTITY.scaled(Vector2.ONE*0.733)*triangle,0.032,0,WHITE)
 			slab(PackedVector2Array([Vector2(-0.23,-0.127),Vector2(-0.12,-0.087),Vector2(-0.066,-0.014),
 				Vector2(0,0.009),Vector2(0.066,-0.014),Vector2(0.12,-0.087),Vector2(0.23,-0.127)]),0.045,0,IRON)
-		else:
+		elif kind=="limit":
 			cbox(Vector3(0,1.88,0.059),Vector3(1.0,1.11,0.034),0xebc94a)
 		_xf.origin = Vector3(0,1.88,0.09)
 		slab(oval(0,0,0.391,0.391,24),0.018,0.037,RED)
@@ -116,7 +118,13 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 	else:
 		drum(Vector3.ZERO,0.044,0.036,2.33,METAL,8)
 		_xf.origin = Vector3(0,2.174,0.051)
-		if kind=="yield":
+		if kind=="stop":
+			var octagon := Transform2D(PI/8,Vector2.ZERO)*oval(0,0,0.437,0.437,8)
+			slab(octagon,0.021,0.043,WHITE)
+			_plate_back(octagon)
+			slab(Transform2D.IDENTITY.scaled(Vector2.ONE*0.91)*octagon,0.034,0,RED)
+			_words(mast,"STOP",0,0,0.62,0.21,WHITE)
+		elif kind=="yield":
 			var shape := PackedVector2Array([Vector2(-0.49,0.283),Vector2(0,-0.551),Vector2(0.49,0.283)])
 			slab(shape,0.016,0.04,RED)
 			slab(Transform2D.IDENTITY.scaled(Vector2.ONE*0.73)*shape,0.03,0,WHITE)
@@ -130,6 +138,7 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 				cbox(Vector3(0.14,-0.084,0.047),Vector3(0.06,0.228,0.016),WHITE)
 				cbox(Vector3(0.048,-0.166,0.047),Vector3(0.24,0.061,0.016),WHITE)
 			else:
+				_plate_back(oval(0,0,0.394,0.394,24))
 				cbox(Vector3(0,0,0.048),Vector3(0.52,0.119,0.014),WHITE)
 		else:
 			cbox(Vector3.ZERO,Vector3(0.8,0.8,0.042),METAL)
@@ -148,6 +157,16 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 		home()
 	_commit_merged(mast)
 	_models[kind] = mast
+
+# The reverse is seen from the other road at the junction.
+func _plate_back(shape: PackedVector2Array) -> void:
+	var c := Vector3(0,0,-0.022)
+	for i in shape.size():
+		var a := shape[i-1]
+		var b := shape[i]
+		tri(c,Vector3(a.x,a.y,c.z),Vector3(b.x,b.y,c.z),METAL,Vector3.FORWARD)
+	for dy in [-0.18,0.18]:
+		cbox(Vector3(0,dy,-0.031),Vector3(0.51,0.043,0.018),0x6d7278)
 
 func _words(mast: Node3D, words: String, x: float,y: float, w: float,h:=0.211, ink:=IRON) -> void:
 	var font := _letra()

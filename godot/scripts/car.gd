@@ -33,6 +33,8 @@ const SPECS := {
 		"smoke": 1.5, "colors": [0xf2f0e6, 0xe8a818, 0xc82220, 0xc4683c, 0xc9b478, 0x6aa6d4, 0x5c7c48]},
 	"primo": {"name": "Primo Armazón", "max": 26.0, "acc": 5.3, "turn": 0.53, "mass": 1920.0, "hp": 211.0, "len": 5.4, "wid": 2.09, "body": 0.86, "cab": 1.31, "cab_len": 1.26, "cab_z": 1.21, "wheel": 0.38,
 		"sound": "diesel", "smoke": 2.25, "rack_z": -1.0, "colors": [0x35485d]},
+	"gaseosas": {"name": "La Gaseosas", "max": 21.0, "acc": 4.3, "turn": 0.53, "mass": 2650.0, "hp": 255.0, "len": 6.4, "wid": 2.14, "body": 1.0, "cab": 1.56, "cab_len": 1.45, "cab_z": 2.02, "wheel": 0.43,
+		"sound": "diesel", "smoke": 2.25, "rack_z": -1.0, "colors": [0xf6f6f1]},
 	"brofost": {"name": "Brofost", "max": 22.0, "acc": 4.1, "turn": 0.53, "mass": 2140.0, "hp": 230.0, "len": 5.4, "wid": 2.09, "body": 0.86, "cab": 1.31, "cab_len": 1.26, "cab_z": 1.21, "wheel": 0.38,
 		"sound": "diesel", "smoke": 2.25, "rack_z": -1.0, "colors": [0xf6f6f1]},
 	"z15": {"name": "Z15", "offroad": 0.9, "dirt": 1.0, "max": 24.4, "acc": 5.2, "turn": 0.5, "mass": 1150.0, "hp": 175.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
@@ -71,6 +73,8 @@ var off := 1.0           # nose/tail offset of those bump circles
 var crash_cool := 0.0
 var hp := 100.0          # bodywork: 0 = it will not move again until repaired
 var fuel := 1.0          # the tank, 0..1: full on every car; only the one you drive spends it (gasolina.gd)
+const Gold = preload("res://scripts/z15_oro.gd")
+var gold_edition := false
 var unbreakable := false # takes no damage at all (Koke's taxi while its run lasts: koke.gd); the knocks are still counted
 var knocks := 0          # how many times it has been hurt (or would have been, if unbreakable)
 var inner: Node3D
@@ -96,7 +100,7 @@ var _pipe_at = null        # on a model: where its upright exhaust ends
 var riders: Array = [{}, {}]      # the looks of whoever is at the wheel and of whoever sits beside them ({} = nobody)
 var _rider_nodes: Array = [null, null]
 var _fp_hide_head := false        # true in first-person driving mode: hide driver's head so POV sits above shoulders
-var _rosary_root: Node3D = null   # interior rearview mirror + swinging silver rosary (Z15 only, spawned while player rides)
+var _rosary_root: Node3D = null   # interior rearview mirror + swinging rosary (Z15 only, spawned while player rides)
 var _fp_only: Array = []          # pieces of a cockpit seen only in 1st person (the Z15's headliner pokes out of its roof from outside: the user, 25 Nov 2026)
 var _rosary_piv: Node3D = null    # upper beaded loop + medallion pivot
 var _rosary_drop: Node3D = null   # lower pendant + crucifix secondary follow-through pivot
@@ -175,7 +179,7 @@ static var _ros_silver: StandardMaterial3D
 static var _ros_pearl: StandardMaterial3D
 static var _ros_detail: StandardMaterial3D
 static var _ros_mirror: StandardMaterial3D
-static var _dash_dial_tex: ImageTexture
+static var _dash_dials := {}
 static var _dash_rim_mesh: TorusMesh
 static var _hebro_rim_mesh: TorusMesh
 static var _hebro_bezel_mesh: TorusMesh
@@ -374,7 +378,7 @@ func driver_pov() -> Transform3D:
 	var world_eye: Vector3 = inner.to_global(local_eye) if inner != null else to_global(local_eye)
 	return Transform3D(cam_b, world_eye)
 
-## Interior rearview mirror + swinging silver rosary + iconic C15 dashboard with live speedometer (the user, 24 Nov 2026):
+## Interior rearview mirror + swinging rosary + iconic C15 dashboard with live speedometer (the user, 24 Nov 2026):
 ## spawned ONLY while the player is driving a Z15 (z15 / kokas) and freed on exit so idle vans cost zero resources.
 func set_rosary(on: bool) -> void:
 	if _rosary_root != null and is_instance_valid(_rosary_root):
@@ -496,6 +500,7 @@ func set_rosary(on: bool) -> void:
 		_ros_silver.albedo_color = Color(0.84, 0.86, 0.90)
 		_ros_silver.metallic = 0.86
 		_ros_silver.roughness = 0.22
+	if _ros_pearl == null:
 		_ros_pearl = StandardMaterial3D.new()
 		_ros_pearl.albedo_color = Color(0.94, 0.95, 0.97)
 		_ros_pearl.metallic = 0.45
@@ -504,6 +509,7 @@ func set_rosary(on: bool) -> void:
 		_ros_detail.albedo_color = Color(0.62, 0.65, 0.70)
 		_ros_detail.metallic = 0.78
 		_ros_detail.roughness = 0.35
+	if _ros_mirror == null:
 		_ros_mirror = StandardMaterial3D.new()
 		_ros_mirror.albedo_color = Color(0.36, 0.40, 0.46)
 		_ros_mirror.metallic = 0.42
@@ -588,7 +594,11 @@ func set_rosary(on: bool) -> void:
 	_rosary_piv.position = Vector3(0.0, -0.020, 0.012)
 	_rosary_root.add_child(_rosary_piv)
 
-	# Upper beaded loop (6 pearly beads per side + silver links down to the oval medallion)
+	# Local to this cab. The dashboard chrome and other vans still share their silver.
+	var metal: Material = Gold.gold() if gold_edition else _ros_silver
+	var bead: Material = metal if gold_edition else _ros_pearl
+	var relief: Material = Parts.mat(0xffdb72) if gold_edition else _ros_detail
+	# Upper beaded loop (6 beads per side + links down to the oval medallion)
 	var loop_pts: Array = [
 		Vector2(0.011, -0.006),
 		Vector2(0.027, -0.022),
@@ -601,32 +611,37 @@ func set_rosary(on: bool) -> void:
 		var prev := Vector3(0.0, 0.0, 0.0)
 		for pt in loop_pts:
 			var cur := Vector3((pt as Vector2).x * sgn, (pt as Vector2).y, 0.0)
-			_rosary_piv.add_child(_ros_link(prev, cur))
-			_rosary_piv.add_child(_ros_part("ball", _ros_pearl, cur, Vector3(0.0072, 0.0072, 0.0072)))
+			_rosary_piv.add_child(_ros_link(prev, cur, metal))
+			_rosary_piv.add_child(_ros_part("ball", bead, cur, Vector3(0.0072, 0.0072, 0.0072)))
 			prev = cur
-		_rosary_piv.add_child(_ros_link(prev, Vector3(0.0, -0.120, 0.0)))
+		_rosary_piv.add_child(_ros_link(prev, Vector3(0.0, -0.120, 0.0), metal))
 
-	# Oval silver medallion (centerpiece)
-	_rosary_piv.add_child(_ros_part("ball", _ros_silver, Vector3(0.0, -0.125, 0.0), Vector3(0.012, 0.017, 0.0035)))
-	_rosary_piv.add_child(_ros_part("ball", _ros_detail, Vector3(0.0, -0.125, -0.0022), Vector3(0.008, 0.012, 0.0022)))
+	# Oval medallion (centerpiece)
+	_rosary_piv.add_child(_ros_part("ball", metal, Vector3(0.0, -0.125, 0.0), Vector3(0.012, 0.017, 0.0035)))
+	var inset := _ros_part("ball", Parts.mat(0x162d46) if gold_edition else relief, Vector3(0.0, -0.125, -0.0022), Vector3(0.008, 0.012, 0.0022))
+	_rosary_piv.add_child(inset)
+	if gold_edition:
+		var star := Gold.honor_star()
+		star.position = inset.position
+		_rosary_piv.add_child(star)
 
-	# Secondary follow-through pivot below the medallion (single drop bead + ornate silver crucifix)
+	# Secondary follow-through pivot below the medallion (single drop bead + ornate crucifix)
 	_rosary_drop = Node3D.new()
 	_rosary_drop.name = "RosaryDrop"
 	_rosary_drop.position = Vector3(0.0, -0.141, 0.0)
 	_rosary_piv.add_child(_rosary_drop)
-	_rosary_drop.add_child(_ros_link(Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.044, 0.0)))
-	_rosary_drop.add_child(_ros_part("ball", _ros_pearl, Vector3(0.0, -0.022, 0.0), Vector3(0.0078, 0.0078, 0.0078)))
+	_rosary_drop.add_child(_ros_link(Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.044, 0.0), metal))
+	_rosary_drop.add_child(_ros_part("ball", bead, Vector3(0.0, -0.022, 0.0), Vector3(0.0078, 0.0078, 0.0078)))
 
-	# Silver crucifix at the bottom of the drop
+	# Crucifix at the bottom of the drop
 	var cy := -0.072
-	_rosary_drop.add_child(_ros_part("box", _ros_silver, Vector3(0.0, cy, 0.0), Vector3(0.0075, 0.056, 0.0042)))
-	_rosary_drop.add_child(_ros_part("box", _ros_silver, Vector3(0.0, cy + 0.010, 0.0), Vector3(0.038, 0.0075, 0.0042)))
+	_rosary_drop.add_child(_ros_part("box", metal, Vector3(0.0, cy, 0.0), Vector3(0.0075, 0.056, 0.0042)))
+	_rosary_drop.add_child(_ros_part("box", metal, Vector3(0.0, cy + 0.010, 0.0), Vector3(0.038, 0.0075, 0.0042)))
 	# Ornate cross tips + subtle central corpus relief
 	for tip in [Vector3(0.0, cy + 0.029, 0.0), Vector3(0.0, cy - 0.029, 0.0), Vector3(-0.020, cy + 0.010, 0.0), Vector3(0.020, cy + 0.010, 0.0)]:
-		_rosary_drop.add_child(_ros_part("ball", _ros_silver, tip, Vector3(0.0052, 0.0052, 0.0036)))
-	_rosary_drop.add_child(_ros_part("box", _ros_detail, Vector3(0.0, cy + 0.002, -0.0024), Vector3(0.0045, 0.022, 0.0022)))
-	_rosary_drop.add_child(_ros_part("box", _ros_detail, Vector3(0.0, cy + 0.010, -0.0024), Vector3(0.018, 0.0040, 0.0022)))
+		_rosary_drop.add_child(_ros_part("ball", metal, tip, Vector3(0.0052, 0.0052, 0.0036)))
+	_rosary_drop.add_child(_ros_part("box", relief, Vector3(0.0, cy + 0.002, -0.0024), Vector3(0.0045, 0.022, 0.0022)))
+	_rosary_drop.add_child(_ros_part("box", relief, Vector3(0.0, cy + 0.010, -0.0024), Vector3(0.018, 0.0040, 0.0022)))
 	# 4 accumulated horizontal Spanish ITV stickers in the upper-right windscreen corner of the Z15 (classic work van!)
 	var itv_cols := [0xd62824, 0xe8d028, 0x34a842, 0xd62824]
 	for ii in range(4):
@@ -4886,9 +4901,9 @@ static func _build_r4_cofrade(idx: int) -> Node3D:
 	return root
 
 ## Procedural 256x128 Veglia-style Citroën C15 instrument cluster texture (0-120 km/h dial + odometer + fuel/temp bars)
-static func _build_dash_dial_tex() -> ImageTexture:
-	if _dash_dial_tex != null:
-		return _dash_dial_tex
+static func _build_dash_dial_tex(limit: int) -> ImageTexture:
+	if _dash_dials.has(limit):
+		return _dash_dials[limit]
 	var w := 256
 	var h := 128
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
@@ -4914,9 +4929,9 @@ static func _build_dash_dial_tex() -> ImageTexture:
 			var d := Vector2(px - cx, py - cy).length()
 			if d <= rad:
 				img.set_pixel(px, py, ring if d > rad - 2.2 else face)
-	# Speedometer ticks: 0 to 120 km/h across -125 deg to +125 deg (0 deg = straight UP)
-	for kmh in range(0, 125, 5):
-		var frac := float(kmh) / 120.0
+	# 120 km/h on the original dial, 160 on the gold van.
+	for kmh in range(0, limit + 1, 5):
+		var frac := float(kmh) / limit
 		var ang := deg_to_rad(lerpf(-125.0, 125.0, frac))
 		var major := kmh % 20 == 0
 		var mid := kmh % 10 == 0
@@ -4968,8 +4983,8 @@ static func _build_dash_dial_tex() -> ImageTexture:
 		for py in range(92, 106):
 			for px in range(lx0, lx0 + 13):
 				img.set_pixel(px, py, lamps[li])
-	_dash_dial_tex = ImageTexture.create_from_image(img)
-	return _dash_dial_tex
+	_dash_dials[limit] = ImageTexture.create_from_image(img)
+	return _dash_dials[limit]
 
 ## Iconic 80s Citroën C15 grey plastic dashboard, hooded speedometer with live needle, vents, cassette radio & single-spoke wheel
 func _build_z15_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
@@ -4985,6 +5000,13 @@ func _build_z15_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 	var m_slat := Parts.mat(0x44484f)       # air vent louvers & trim frames
 	var m_trim := Parts.mat(0x9ca2aa)       # light silver-grey trim bar & wheel spoke
 	var m_wheel := Parts.mat(0x363a40)      # steering wheel rim & hub
+
+	if gold_edition:
+		_dash_max_kmh = 160.0
+		m_top = Parts.mat(0x1e1c20)
+		m_face = Parts.mat(0x313035)
+		m_roll = Parts.mat(0x19191b)
+		m_trim = Parts.mat(Gold.PAINT)
 
 	# 1) Full-width C15 dashboard shelf + dark firewall backing (no gaps under dash) + rounded top brow roll (split around the instrument binnacle so dial is 100% clear)
 	_dash_root.add_child(_ros_part("box", m_top, Vector3(0.0, 0.022, 0.10), Vector3(1.46, 0.036, 0.32)))
@@ -5074,10 +5096,10 @@ func _build_z15_dash(eye_x: float, eye_y: float, eye_z: float) -> void:
 	dial_holder.rotation.x = deg_to_rad(-10.0)
 	bin.add_child(dial_holder)
 	_dash_dial_mat = StandardMaterial3D.new()
-	_dash_dial_mat.albedo_texture = _build_dash_dial_tex()
+	_dash_dial_mat.albedo_texture = _build_dash_dial_tex(int(_dash_max_kmh))
 	_dash_dial_mat.roughness = 0.45
 	_dash_dial_mat.emission_enabled = true
-	_dash_dial_mat.emission_texture = _build_dash_dial_tex()
+	_dash_dial_mat.emission_texture = _dash_dial_mat.albedo_texture
 	_dash_dial_mat.emission_energy_multiplier = 0.35
 	var dial_quad := MeshInstance3D.new()
 	var qm := QuadMesh.new()
@@ -5205,13 +5227,13 @@ static func _make_itv_sticker(hex_col: int) -> MeshInstance3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
-static func _ros_link(a: Vector3, b: Vector3) -> MeshInstance3D:
+static func _ros_link(a: Vector3, b: Vector3, metal: Material) -> MeshInstance3D:
 	var d := b - a
-	var mi := _ros_part("cyl", _ros_silver, (a + b) * 0.5, Vector3(0.0020, maxf(0.002, d.length()), 0.0020))
+	var mi := _ros_part("cyl", metal, (a + b) * 0.5, Vector3(0.0020, maxf(0.002, d.length()), 0.0020))
 	if d.length_squared() > 1e-6:
 		var up := d.normalized()
 		var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-		mi.basis = Basis(side, up, side.cross(up).normalized()).scaled(mi.scale)
+		mi.basis = Basis(side, up, side.cross(up).normalized()).scaled_local(mi.scale)
 	return mi
 
 func _step_rosary(dt: float) -> void:
@@ -5526,9 +5548,13 @@ func top_at(q: Vector2) -> float:
 			return (global_transform * Vector3(local.x, float(sc[2]), local.z)).y
 	return -INF
 
-func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
+func setup(kind_: String, hex: int, pos: Vector2, heading: float, gold := false) -> void:
 	kind = kind_
-	spec = SPECS[kind]
+	gold_edition = gold and kind == "z15"
+	spec = Gold.spec(SPECS.z15) if gold_edition else SPECS[kind]
+	if gold_edition:
+		unbreakable = true
+		metallic = true
 	if spec.has("colors") and not (hex in spec["colors"]):       # each make only comes in its own colours
 		hex = spec["colors"].pick_random()
 	paint = hex
@@ -5552,12 +5578,14 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 	inner = Node3D.new()
 	add_child(inner)
 	var msize := Vector3.ZERO
-	if Modelos.SK.has(kind) and not old_look:
+	if Modelos.SK.has(kind) and (gold_edition or not old_look):
 		model = Modelos.make_from(Modelos.SK, kind, spec, hex)
 		model.position.y = GROUND
 		inner.add_child(model)
 		msize = model.get_meta("size")
 		Modelos.cloud(kind, model)          # (before its wheels go to their springs)
+		if gold_edition:
+			Gold.dress(model)
 	if model != null:                       # no taller than the car that is seen (nor than the car of boxes was: masts and stacks do not count)
 		var box_top: float = minf(by + bh / 2.0 + cab * 0.8, GROUND + msize.y)
 		var box_foot: float = minf(by - bh / 2.0, box_top - 0.55)
@@ -5637,7 +5665,7 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 				var cap := Parts.part("cyl", hub, Vector3(sx * (fat / 2.0 - 0.03), 0, 0), Vector3(wr * big * 0.55, 0.1, wr * big * 0.55))
 				cap.rotation.z = PI / 2.0
 				w.add_child(cap)
-				if kind in ["brofost","primo"]:
+				if kind in ["brofost","primo","gaseosas"]:
 					preload("res://scripts/furgoneta_body.gd").rim(w,sx)
 			add_child(w)
 			wheels.append(w)
@@ -5712,6 +5740,8 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float) -> void:
 ## The bodywork made of boxes, as every car was before it had a model (and still is where it has none). Returns how
 ## high it stands.
 func _box_body(hex: int, by: float, top: float) -> float:
+	if kind == "gaseosas":
+		return preload("res://scripts/gaseosas_body.gd").new().build(self)
 	if kind == "primo":
 		return preload("res://scripts/primo_body.gd").new().build(self)
 	if kind == "brofost":
@@ -6009,7 +6039,9 @@ func doze(on: bool) -> void:
 	# Don't freeze a parked body below the road after the suspension settles.
 	# Only sample the ground on the transition, never on every dormant frame.
 	if on and not running and global_position.y < MapData.height(p) - 0.2:
-		place(p, h)
+		# A garage drive can legitimately run below the original terrain.
+		if global_position.y < MapData.foot(p) - 0.2:
+			place(p, h)
 	dozing = on
 	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	freeze = on
@@ -6186,7 +6218,7 @@ func repair() -> void:
 
 ## Gives the car a fresh coat of paint (always a different colour from its current one).
 func repaint(new_hex := -1,metal := false) -> int:
-	if kind in ["pitufo","tricornio"]:
+	if gold_edition or kind in ["pitufo","tricornio"]:
 		return paint
 	metallic = metal and kind!="yondir"
 	var pool: Array = []
@@ -6200,7 +6232,7 @@ func repaint(new_hex := -1,metal := false) -> int:
 	if kind=="yondir":
 		chosen = Modelos.yondir_paint(new_hex) if new_hex>=0 else (Modelos.Y_GREEN if paint==Modelos.Y_YELLOW else Modelos.Y_YELLOW)
 	paint = chosen
-	if kind in ["brofost","primo"]:
+	if kind in ["brofost","primo","gaseosas"]:
 		var coat: StandardMaterial3D = inner.get_node(kind.capitalize()).enamel
 		coat.albedo_color = Parts.col(paint)
 		coat.metallic = 0.52 if metallic else 0.0

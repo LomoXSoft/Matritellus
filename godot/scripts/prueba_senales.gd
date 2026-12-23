@@ -43,7 +43,7 @@ func run(t,g) -> void:
 				correct = correct and not g.traffic.one_way_ok(src.x,src.y)
 				u = -u
 			correct = correct and Vector2(sin(b.rotation.y),cos(b.rotation.y)).dot(u)>0.99
-	t._check(types.get("walk",0)>8 and types.get("no",0)>0 and signs.fixed==23 and types.get("yield",0)>=6 and types.get("hump",0)==2 and types.get("limit",0)==1,"street furniture %s"%str(types))
+	t._check(types.get("walk",0)>8 and types.get("no",0)>0 and signs.fixed==33 and types.get("stop",0)==2 and types.get("thirty",0)==1 and types.get("yield",0)>=7 and types.get("hump",0)==2 and types.get("limit",0)==1,"street furniture %s"%str(types))
 	t._check(correct and standing,"standing breakable signs matching the traffic directions")
 	t._check(spacing>1.55 and closest>2.65 and margin>0.3,"posts %.2f m apart or more, %.2f m from centre lines at the fork, %.2f m outside asphalt elsewhere"%[spacing,closest,margin])
 	t._check(street.islands==5 and street.bars==52 and street.trees.size()==17,"five painted refuges, six crossings and two rows of trees")
@@ -55,7 +55,7 @@ func run(t,g) -> void:
 			if seg.road.k==0 and MapData.seg_point(seg,root).distance_squared_to(root)<9.0:
 				safe = false
 	t._check(safe,"all new trunks at least three metres from traffic axes")
-	t._check(signs.lamps==22 and signs.layout.is_empty(),"Santa Ana, Turleque and Reyes Católicos lamp posts and temporary crossing data released")
+	t._check(signs.lamps==31 and signs.layout.is_empty(),"Santa Ana, Turleque, Reyes Católicos, Ortega, Vista Alegre, Consuegra and Don Pedro lamp posts and temporary crossing data released")
 	var post: RigidBody3D = signs.posts[0]
 	var before := post.global_transform
 	var hit: Array = g.props.punch(post.get_meta("p"),Vector2.RIGHT)

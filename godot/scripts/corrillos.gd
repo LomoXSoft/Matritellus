@@ -2,6 +2,11 @@ extends RefCounted
 ## Each scene has a fixed first speaker and four alternating bubbles.
 ## Pair keys are alphabetical. The first speaker need not be.
 const PAIRS := {
+	"loli|ruz_padre": ["loli","loli_ruz"],
+	"loli|ruz_madre": ["ruz_madre","loli_puri"],
+	"loli|moda_amv": ["loli","loli_ana"],
+	"loli|moda_aldonza": ["loli","loli_aldonza"],
+	"boyo|chino": ["boyo","boyo_pilas"],
 	"chiki|gachitas": ["gachitas","visita","gc_chiki"],
 	"gachitas|paca": ["gachitas","pote","gc_paca"],
 	"gachitas|maximiliano": ["maximiliano","maxicome","gc_maximiliano"],
@@ -17,7 +22,7 @@ const PAIRS := {
 	"josefa|paca": ["josefa","audio"],
 	"maruja|pili": ["pili","secreto","medias"],
 	"izan_pre|ruben_macros": ["izan_pre","pesas"],
-	"jonathan|moha": ["jonathan","ruido"],
+	"jonathan|moha": ["jonathan","cuesta_rula","aparcamiento_patin","gasto_patin","ruido"],
 	"felisa_tesorera|toni_pato": ["toni_pato","largos"],
 	"maximiliano|saturnino": ["saturnino","reclamo"],
 	"koke|xandro": ["koke","taxi"],
@@ -39,7 +44,8 @@ const GACHITAS_STREET := {
 	"old":["gc_ajos_old","gc_pan_old"],
 }
 const VOICES := {
-	"vasile":"euro","edut":"cabras","chino":"tienda","alcalde":"instancia",
+	"loli":"loli_aceite",
+	"boyo":"boyo_cambio","vasile":"euro","edut":"cabras","chino":"tienda","alcalde":"instancia",
 	"ruz_padre":"cortesia","ruz_madre":"cortesia","ruz_hijo":"cortesia","ruz_hija":"bronca",
 	"mariajo":"marido","sinai_padre":"sueno","victoria_heredia":"pasota","abraham":"nivel"
 }

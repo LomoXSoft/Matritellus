@@ -29,6 +29,22 @@ static func mesh(kind: String) -> Mesh:
 			var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 18; s.rings = 10; m = s
 		"ball":
 			var s2 := SphereMesh.new(); s2.radius = 1.0; s2.height = 2.0; s2.radial_segments = 12; s2.rings = 6; m = s2
+		"pollard":
+			# A clipped crown with rounded corners. Keep the sphere's topology
+			# and its UVs, project the vertices onto x^4 + y^4 + z^4 = 1.
+			var data := mesh("ball").surface_get_arrays(0)
+			var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+			for i in points.size():
+				var p := points[i]
+				var square := p*p
+				points[i] = p/pow(square.length_squared(),0.25)
+				normals[i] = (p*square).normalized()
+			data[Mesh.ARRAY_VERTEX] = points
+			data[Mesh.ARRAY_NORMAL] = normals
+			var clipped := ArrayMesh.new()
+			clipped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+			m = clipped
 		"dome":
 			var hs := SphereMesh.new(); hs.radius = 1.0; hs.height = 1.0; hs.is_hemisphere = true; hs.radial_segments = 20; hs.rings = 8; m = hs
 		"cone":

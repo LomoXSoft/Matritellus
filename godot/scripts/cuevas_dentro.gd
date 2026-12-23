@@ -556,13 +556,15 @@ func _entrance() -> void:
 			var t1 := (k + 1) / 6.0
 			bar(Vector3(sx * 1.25, 0.9 - 0.22 * sin(PI * t0), lerpf(1.3, 3.9, t0)), Vector3(sx * 1.25, 0.9 - 0.22 * sin(PI * t1), lerpf(1.3, 3.9, t1)), 0.035, 0.035, 0x7a1f26)
 	# the cloakroom: a counter across a corner by the door, coats on a rail behind it
-	box(5.0, 0.0, 0.0, 0.12, 2.3, 1.9, "negro")
+	box(5.0, 0.0, 0.0, 0.12, 2.3, 2.44, "negro")
 	box(5.0, 0.0, 0.0, 4.6, 2.9, 0.6, "negro")                                   # (its back wall: flat, before the rock)
-	box(5.12, 0.0, 1.45, 4.4, 1.0, 0.4, 0x4a3324)
-	box(5.06, 1.0, 1.39, 4.52, 0.05, 0.52, 0x2c2420)
+	box(5.12, 0.0, 1.99, 4.4, 1.0, 0.4, 0x4a3324)
+	box(5.06, 1.0, 1.93, 4.52, 0.05, 0.52, 0x2c2420)
 	bar(Vector3(5.3, 1.85, 0.95), Vector3(9.4, 1.85, 0.95), 0.03, 0.03, 0xb8bcc0)
 	var x := 5.5
 	while x < 9.3:
+		# Leave a working bay for Bego, including the width of her earrings.
+		if x>6.56 and x<8.06: x = 8.06
 		var tall := 0.75 + 0.3 * _roll(int(x * 10.0), 2, 11)
 		box(x, 1.8 - tall, 0.74, 0.07 + 0.05 * _roll(int(x * 10.0), 3, 11), tall, 0.42, _colour(COATS))
 		bar(Vector3(x + 0.04, 1.8, 0.95), Vector3(x + 0.04, 1.87, 0.95), 0.012, 0.012, 0xb8bcc0)
@@ -570,7 +572,7 @@ func _entrance() -> void:
 	_sign("GUARDARROPA", Vector3(7.3, 2.5, 0.62), 0.0, 40, Color(1.0, 0.86, 0.5), 0.0045, 4)
 	for k in range(5):                                                           # its numbered tags, on the wall
 		box(9.3, 1.2 + 0.14 * k, 0.6, 0.16, 0.09, 0.012, 0xd8cfae)
-	solid(Vector3(7.3, 0.6, 1.0), Vector3(4.8, 1.2, 1.9))
+	solid(Vector3(7.3, 0.6, 1.25), Vector3(4.8, 1.2, 2.4))
 	# the toilets, in the right wall: a door that does not open
 	box(-HALF, 0.0, 2.2, 0.62, 2.7, 1.9, "negro")
 	box(-HALF + 0.62, 0.0, 2.65, 0.045, 2.05, 0.9, 0x5a5e68)

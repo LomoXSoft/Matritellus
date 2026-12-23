@@ -346,12 +346,8 @@ func _build_mesh(kind: String) -> Node3D:
 				holder.add_child(Parts.part("ball", 0xf1e6d0, Vector3(0.3, 0.1, sx * 0.1), Vector3(0.05, 0.05, 0.05)))
 		"azafran":                                   # the town's saffron flower (game.gd): a stem, five purple petals, the red stigma
 			holder.rotation.z = 0.0
-			var fl := Node3D.new()
+			var fl := saffron_mesh()
 			fl.position = Vector3(0.0, -0.45, 0.0)
-			fl.add_child(Parts.part("cyl", 0x5f9c4a, Vector3(0, 0.3, 0), Vector3(0.03, 0.6, 0.03)))
-			for k in range(5):
-				fl.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(k * 1.257) * 0.12, 0.66, sin(k * 1.257) * 0.12), Vector3(0.11, 0.2, 0.11)))
-			fl.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
 			fl.scale = Vector3.ONE * 1.4
 			holder.add_child(fl)
 		"pitillo":
@@ -548,3 +544,11 @@ func tick(dt: float, pp: Vector2) -> void:
 				continue
 			fstep = dt * FAR_EVERY
 		_spin_dressed(f, fstep)
+
+static func saffron_mesh() -> Node3D:
+	var fl := Node3D.new()
+	fl.add_child(Parts.part("cyl", 0x5f9c4a, Vector3(0, 0.3, 0), Vector3(0.03, 0.6, 0.03)))
+	for k in range(5):
+		fl.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(k * 1.257) * 0.12, 0.66, sin(k * 1.257) * 0.12), Vector3(0.11, 0.2, 0.11)))
+	fl.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.74, 0), Vector3(0.05, 0.13, 0.05)))
+	return fl

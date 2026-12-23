@@ -3,6 +3,13 @@ extends "res://scripts/casas.gd"
 ## walls in place for gameplay, occlusion, graffiti, lights and collision.
 ## Endpoints in bake order, looking from behind the wall (right to left).
 const FACES := {
+	Vector4(-350.3,-48.38,-345.48,-57.29): ["toledano_ocho",4.0],
+	Vector4(455.49,-340.3,446.86,-340.25): ["suceso_ladrillo",5.5],
+	Vector4(446.86,-340.25,446.81,-349.88): ["suceso_lateral",5.5],
+	Vector4(465.34,-340.36,455.49,-340.3): ["suceso_panel",5.5],
+	Vector4(471.35,-341.44,465.34,-340.36): ["suceso_medio",5.5],
+	Vector4(484.94,-343.67,477.08,-342.24): ["suceso_remate",4.08],
+	Vector4(477.08,-342.24,471.35,-341.44): ["suceso_este",5.5],
 	Vector4(-520.67,-404.08,-528.01,-404.24): ["mag_crema",7.18],
 	Vector4(87.48,57.25,92.34,58.42): ["salvador_low",4.08],
 	Vector4(-50.43,-50.16,-56.35,-53.85): ["colon_slope",6.94],
@@ -49,6 +56,9 @@ const CHALK := 0xe9e3d6
 const PLINTH := 0x92664e
 
 static func select_face(targets: Dictionary, ends: Vector4, h: float, y: float) -> bool:
+	if Calles.FRONTS.has(ends):
+		var face: Array = Calles.FRONTS[ends]
+		return is_equal_approx(h,face[2]) and is_equal_approx(y,face[3])
 	if not FACES.has(ends):
 		return false
 	var rule: Array = FACES[ends]
@@ -444,6 +454,8 @@ static func roof_walls() -> Dictionary:
 		var nave := _front_edges(NAVE_RING,0,4.08)
 		if _intact(3,nave):
 			result.merge(nave)
+	if _intact(2,Rollo.sides()):
+		result.merge(Rollo.sides())
 	return result
 
 var covered_area := 0.0
@@ -627,7 +639,10 @@ func _cipreses_ochre() -> void:
 	_cab(left+0.012,0.38,0.251,0.46)
 
 # Two painted fronts. The original, unobstructed tag surfaces stay at z=0.
-const PAINT_AREAS := {"estrella_chaflan":Vector2(2.90,5.83),"comisario_stone":Vector2(3.12,5.42)}
+func _toledano_ocho() -> void:
+	Solares.Segunda.toledano(self)
+
+const PAINT_AREAS := {"toledano_ocho":Vector2(2.57,6.43),"estrella_chaflan":Vector2(2.90,5.83),"comisario_stone":Vector2(3.12,5.42)}
 
 func _estrella_chaflan() -> void:
 	var brick := "brick_buff"
@@ -1016,7 +1031,14 @@ func _cerro_tres() -> void:
 	box(1.73,2.6,0,2.71,0.157,0.124,0xbfa382)
 	_roof_edge(3.23,0.241)
 
-# Both short sides of Travesia del Rollo share a roof and coping.
+const Rollo := preload("res://scripts/travesia_rollo.gd")
+
+func _rollo_apron() -> void:
+	_mats["rollo_concrete"] = W._tmat(0x999189,"asphalt",2.5)
+	_tools["rollo_concrete"] = Acc.new()
+	Rollo.new().build(self)
+
+# Both short sides opposite no. 4 share a roof and coping.
 func _rollo_turn() -> void:
 	var high := Rect2(1.52,2.08,1.37,0.829)
 	wall(0,length,FOOT,top,0,0.265,[high],"brick_red")
@@ -1533,7 +1555,7 @@ const REVIEWED_CORNERS := {
 	"amargura_b720":Vector2(13.86,0.419), "madrid_2":Vector2(13.87,0.399),
 	"delicias_36d":Vector2(6.99,0.376), "romero_d16":Vector2(12.55,-0.373),
 	"sjd_27d":Vector2(13.55,-0.345), "jx_44":Vector2(10.85,0.339),
-	"dja_l13":Vector2(15.44,0.320), "monjas_b813":Vector2(17.45,0.315),
+	"monjas_b813":Vector2(17.45,0.315),
 	"toledo_x13":Vector2(9.89,-0.314), "real_67":Vector2(6.58,-0.286),
 	"cip_x1":Vector2(21.86,0.264), "romero_5":Vector2(8.12,0.221),
 	"clavel_19":Vector2(14.24,-0.212), "valencia_37":Vector2(13.01,-0.204),
@@ -1768,6 +1790,7 @@ static func plan_plots() -> Array:
 	_cierres_plan(result)
 	_lindes_plan(result)
 	_patio_plan(result)
+	_repaso_plan(result)
 	_infill_plan(result)
 	_school_plan(result)
 	_turleque_plan(result)
@@ -1781,6 +1804,17 @@ static func plan_plots() -> Array:
 	var rui := Ruisenor.plan()
 	_register_plot(PackedVector2Array(Ruisenor.GARDEN))
 	result.append(rui)
+	_register_plot(PackedVector2Array(Oliva.HOUSE))
+	result.append(Oliva.plan())
+	result.append(VistaAlegre.plan())
+	result.append(DonPedro.plan())
+	for corner in Esquinas.plans()+Esquinas.second_plans()+Cerradas.corner_plans():
+		_register_plot(corner.outline)
+		result.append(corner)
+	for site in Entradas.plans():
+		if site.has("boundary"):
+			_register_plot(site.boundary)
+		result.append(site)
 	return result
 
 static func _register_plot(poly: PackedVector2Array) -> void:
@@ -1793,25 +1827,128 @@ static func _register_plot(poly: PackedVector2Array) -> void:
 				MapData._grid_add(MapData._wall_grid,p.min(q),p.max(q),[p,q])
 	MapData.keep_walk_clear(poly)
 
-# The drawing spans a recess in the footprint on these three houses.
-# Original front length and the two distances along it, in metres. Only
-# overlap the returns by 10 cm. A gap between buildings may be a public lane.
+# Measured distances along each drawn facade. Multiple recesses can share
+# one house. Keep each span separate and leave the rest of the outline alone.
+# Values are the original length followed by occupied intervals, in metres.
 const DRAWN_FRONTS := {
-	"santo_3": Vector3(41.0,23.25,35.63),
-	"segadores_20": Vector3(16.37,5.58,14.08),
-	"vpa_13": Vector3(18.4,6.48,11.31)
+	"santo_3": [41.0,Vector2(23.25,35.63)],
+	"segadores_20": [16.37,Vector2(5.58,14.08)],
+	"vpa_13": [18.4,Vector2(6.48,11.31)],
+	"stana_28": [34.66,Vector2(11.02,21.5)],
+	"argentina_31": [9.6,Vector2(0,5.5)],
+	"tri_e143": [39.32,Vector2(16.77,19.81)],
+	"dul_18": [28.28,Vector2(6.31,17.45)],
+	"dul_5": [24.99,Vector2(4.73,12.24)],
+	"sap_6": [28.13,Vector2(10.91,17.87)],
+	"cip_m119": [24.256234,Vector2(2.66,4.32),Vector2(13.47,18.64)],
+	"co_m123": [45.51,Vector2(0,7.13)],
+	"segadores_2": [17.0,Vector2(7.27,14.76)],
+	"flo_x2v": [14.96,Vector2(5.45,7.76)],
+	"vin_rs65": [14.67,Vector2(3.74,8.6)],
+	"pas_4": [12.67,Vector2(4.95,10.07)],
+	"cvd_3x": [12.09,Vector2(6.13,7.69)],
+	"rza_a24i": [8.95,Vector2(7.5,8.95)],
+	"jx_2s": [24.04,Vector2(4.72,7.04),Vector2(12.58,15.87)],
+	"vm_t3": [12.73,Vector2(9.42,12.62)],
+	"car_18": [10.91,Vector2(0,2.73)],
+	"bds_6": [21.7,Vector2(3.34,6.66)],
+	"bds_6a": [13.99,Vector2(5.38,9.38)]
 }
+
+# Rosa 6, 8 and 10. The outline of the row includes the front gates,
+# but omits the low side walls built by Casas._rosa. Use the same
+# setback for each end, including the longer wall beside the front door.
+static func rosa_returns(house: Dictionary) -> Array:
+	var spec: Array = Short.ROSAS[house.id]
+	var a := Vector2(house.o[0],house.o[1])
+	var u := Vector2(house.u[0],house.u[1]).normalized()
+	var out := -u.orthogonal()
+	var result := []
+	for side in 2:
+		var forward: bool = (side==0)==(spec[0]=="L")
+		var depth: float = spec[2] if forward else spec[3]
+		var start := a+u*(0.0 if side==0 else float(house.len)-0.12)
+		var rear := start+out*depth
+		var front := start-out*0.2
+		result.append(PackedVector2Array([front,front+u*0.12,rear+u*0.12,rear]))
+	return result
+
+const RUI_LEFT := Vector2(614.03,586.09)
+const RUI_GATE := Vector2(619.34,575.29)
+const RUI_YARD := [RUI_LEFT,RUI_GATE,Vector2(617.91,574.56),Vector2(612.53,585.4)]
 
 static func _seal_drawn_fronts() -> void:
 	for house in MapData.houses:
+		if house.id == "parto_b301":
+			for ring in preload("res://scripts/portal_parto.gd").boundaries(house):
+				_register_plot(ring)
+		if house.id in ["rosa_6","rosa_8","rosa_10"]:
+			for ring in rosa_returns(house):
+				_register_plot(ring)
 		if not DRAWN_FRONTS.has(house.id):
 			continue
-		var span: Vector3 = DRAWN_FRONTS[house.id]
-		if not is_equal_approx(house.len,span.x):
+		var spans: Array = DRAWN_FRONTS[house.id]
+		if not is_equal_approx(house.len,spans[0]):
 			continue
 		var a := Vector2(house.o[0],house.o[1])
 		var u := Vector2(house.u[0],house.u[1]).normalized()
-		_register_plot(_finca_strip(a+u*span.y,a+u*span.z,0.18))
+		for i in range(1,spans.size()):
+			var span: Vector2 = spans[i]
+			_register_plot(_finca_strip(a+u*span.x,a+u*span.y,0.18))
+
+const Tapias := preload("res://scripts/tapias_repaso.gd")
+
+const Calles := preload("res://scripts/calles_recuperadas.gd")
+
+func _calle_recuperada() -> void:
+	Calles.new().build(self)
+
+const Solares := preload("res://scripts/solares_bordes.gd")
+
+func _suceso_ladrillo() -> void:
+	Solares.warehouse(self,false)
+
+func _suceso_lateral() -> void:
+	Solares.warehouse(self,false)
+
+func _suceso_panel() -> void:
+	Solares.warehouse(self,true)
+
+func _suceso_medio() -> void:
+	Solares.warehouse(self,false)
+
+func _suceso_remate() -> void:
+	Solares.warehouse(self,false)
+
+func _suceso_este() -> void:
+	Solares.warehouse(self,false)
+
+func _borde_solar() -> void:
+	Solares.new().build(self)
+
+static func _repaso_plan(result: Array) -> void:
+	for plot in Calles.plans():
+		for ring in plot.rings:
+			_register_plot(ring)
+		result.append(plot)
+	for plot in Solares.plans():
+		for ring in plot.rings:
+			_register_plot(ring)
+		result.append(plot)
+	var rollo := Rollo.plan()
+	result.append(rollo)
+	for number in Tapias.FRONTS:
+		var row: Array = Tapias.FRONTS[number]
+		var line: Array = row[0]
+		var a: Vector2 = line[0]
+		for i in line.size()-1:
+			var u: Vector2 = line[i].direction_to(line[i+1])
+			_register_plot(_finca_strip(line[i]-u*0.02,line[i+1]+u*0.02,0.31))
+		result.append({"id":"tapia_repaso","number":number,"o":a,"u":a.direction_to(line[1]),
+			"base":MapData.height(a),"len":a.distance_to(line[1]),"h":row[1]})
+
+func _tapia_repaso() -> void:
+	Tapias.new().build(self)
 
 # Juan XXIII meets Valencia. Both low wings still stand in the November
 # 2024 panoramas, although the building layer leaves this parcel empty.
@@ -1856,15 +1993,15 @@ static func _valencia_roma_plan(result: Array) -> void:
 		"base":MapData.height(ROMA_TURN),"fence":fence,"shell":shell,"shed":shed})
 
 # A staggered grey blockwork texture for the western part of the enclosure.
-func _val_blocks() -> void:
+func _val_blocks(grey := false) -> void:
 	var img := Image.create(256,256,false,Image.FORMAT_RGB8)
-	img.fill(Color("867762"))
+	img.fill(Color("cbc7be" if grey else "867762"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1987
 	for row in 8:
 		for col in 5:
 			var x := 64*col-32*(row%2)
-			var c := Color("bdac96").darkened(rng.randf_range(0,0.12))
+			var c := Color("a6a6a3" if grey else "bdac96").darkened(rng.randf_range(0,0.12))
 			img.fill_rect(Rect2i(x+1,row*32+1,62,30),c)
 			img.fill_rect(Rect2i(x+1,row*32+1,62,1),c.lightened(0.13))
 	for i in 5500:
@@ -1876,8 +2013,10 @@ func _val_blocks() -> void:
 	mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 1.0
-	_mats["val_blocks"] = mat
-	_tools["val_blocks"] = Acc.new()
+	# Lots batch by material key, so grey blocks must stay separate.
+	var key := "grey_blocks" if grey else "val_blocks"
+	_mats[key] = mat
+	_tools[key] = Acc.new()
 
 # The asphalt and the town's paving are below the wall. Bridge the
 # remaining gap only as far as the existing pavement.
@@ -3205,9 +3344,12 @@ func _play_surface() -> void:
 					_ground(v1.x,v1.y,0.015),_ground(v0.x,v0.y,0.015),"grava",Vector3.UP)
 
 # Paving on Sueños and Ilusión, cut diagonally at the common kerb.
-func _play_walk() -> void:
+func _checker_material() -> void:
 	_mats["suenos_check"] = W._tmat(0xfaf6ee,"damero_r",1.85)
 	_tools["suenos_check"] = Acc.new()
+
+func _play_walk() -> void:
+	_checker_material()
 	var p: PackedVector2Array = def.cleared
 	var a := _local(p[0])
 	var b := _local(p[1])
@@ -3800,7 +3942,7 @@ static func _five_plan(result: Array) -> void:
 
 # Level lintels and inset doors, even where the pavement drops along the
 # frontage. The metal ribs, latch and wicket are detail in the near batch.
-func _finca_door(x: float,w: float,y: float,colour: int,wicket := false,boards := false) -> void:
+func _finca_door(x: float,w: float,y: float,colour: int,wicket := false,boards := false,ribbed := false) -> void:
 	var sill := _ground(x+w*0.5,0,0.05).y
 	var h := y-sill
 	var frame := 0x443930 if boards else 0x484c4b
@@ -3809,11 +3951,12 @@ func _finca_door(x: float,w: float,y: float,colour: int,wicket := false,boards :
 		box(j,sill-0.27,-0.15,0.055,h+0.27,0.09,frame)
 	box(x,y-0.06,-0.15,w,0.06,0.09,frame)
 	var n := ceili((h if boards else w)/(0.18 if boards else 0.094))
+	var rib := _dark(colour,0.16) if ribbed else colour
 	for i in range(1,n):
 		if boards:
 			box(x+0.05,sill+i*h/n,-0.145,w-0.1,0.01,0.014,0x623720)
 		else:
-			box(x+i*w/n,sill-0.19,-0.145,0.023,h+0.14,0.028,colour)
+			box(x+i*w/n,sill-0.19,-0.145,0.023,h+0.14,0.028,rib)
 	if not boards and w>1.3:
 		box(x+w*0.5,sill-0.19,-0.116,0.028,h+0.14,0.028,frame)
 	var knob := x+w*0.49
@@ -4577,6 +4720,49 @@ const AR_VERGE := [
 	[5,13.85,1.08]]
 const AR_GATE := 4.65
 
+const Esquinas := preload("res://scripts/esquinas_pendientes.gd")
+
+const Cerradas := preload("res://scripts/esquinas_cerradas.gd")
+
+func _arroyuelo_bajo_19() -> void:
+	Cerradas.new().build_corner(self)
+
+func _clavel_82() -> void:
+	Cerradas.new().build_corner(self)
+
+func _monjas_porche() -> void:
+	Esquinas.new().draw(self)
+
+func _juan_cocheras() -> void:
+	Esquinas.new().draw(self)
+
+func _lindero_consuegra() -> void:
+	Esquinas.new().draw(self)
+
+func _patio_florido() -> void:
+	Esquinas.new().draw(self)
+
+func _lepanto_paz() -> void:
+	Esquinas.new().draw(self)
+
+func _tapia_cristo() -> void:
+	Esquinas.new().draw(self)
+
+const DonPedro := preload("res://scripts/don_pedro.gd")
+
+func _don_pedro() -> void:
+	DonPedro.new().draw(self)
+
+const VistaAlegre := preload("res://scripts/vista_alegre.gd")
+
+func _vista_alegre() -> void:
+	VistaAlegre.draw(self)
+
+const Oliva := preload("res://scripts/arroyuelo_oliva.gd")
+
+func _arroyuelo_oliva() -> void:
+	Oliva.draw(self)
+
 const Ruisenor := preload("res://scripts/ruisenor.gd")
 
 func _ruisenor() -> void:
@@ -4592,6 +4778,7 @@ const Oasis := preload("res://scripts/oasis_deportes.gd")
 func _pistas_oasis() -> void:
 	Oasis.new().draw(self)
 
+const Entradas := preload("res://scripts/entradas_norte.gd")
 const Turleque := preload("res://scripts/turleque.gd")
 
 static func _turleque_plan(result: Array) -> void:
@@ -6031,10 +6218,12 @@ const INFILL_HOUSES := {
 	261:[Vector2(-155.24,79.25),Vector2(-155.14,81.78),6.31,Vector2(-148.72,81.36),Vector2(-148.72,78.61)],
 	265:[Vector2(-75.11,-346.14),Vector2(-68.50,-339.57),6.52,Vector2(-65.59,-345.82),Vector2(-72.79,-350.06)],
 	300:[Vector2(-140.28,-435.77),Vector2(-142.74,-437.38),3.54,Vector2(-145.21,-433.49),Vector2(-142.70,-431.89)],
-	476:[Vector2(638.23,-252.63),Vector2(636.87,-248.68),6.22,Vector2(644.21,-249.47),Vector2(644.02,-252.91)]
+	476:[Vector2(638.23,-252.63),Vector2(636.87,-248.68),6.22,Vector2(644.21,-249.47),Vector2(644.02,-252.91)],
+	487:[RUI_GATE,Vector2(621.76,570.4),3.12,Vector2(615.92,567.57),Vector2(613.67,572.08)]
 }
 
 static func _infill_plan(result: Array) -> void:
+	_register_plot(PackedVector2Array(RUI_YARD))
 	for number in INFILL_HOUSES:
 		var row: Array = INFILL_HOUSES[number]
 		var a: Vector2 = row[0]
@@ -6252,6 +6441,51 @@ func _infill_cobo(s: float,y: float) -> void:
 	box(-0.04,s+2.69,-0.05,length+0.08,0.17,0.112,"brick_brown")
 	_finca_wire(length,s+2.66,0.013)
 
+# The green garage fits between the enclosed stair and the barred windows
+# of number 48. The gate and rail sit on the same street line as both houses.
+func _infill_ruisenor(s: float,y: float) -> void:
+	var white := "r"+str(0xf6f1e4)
+	var gold := "r"+str(0xe2bc48)
+	_infill_shell(y,white,0.64)
+	var x := 0.3
+	var d := 2.71
+	var lintel := s+2.55
+	var holes := [Rect2(x,FOOT,d,lintel-FOOT)]
+	_infill_window(holes,3.54,s+1.01,1.30,1.31,0.24,true,0xe3d3b6)
+	wall(0,length,FOOT,s+0.67,0,0.27,holes,gold)
+	wall(0,length,s+0.67,y-0.15,0,0.27,holes,white)
+	_finca_door(x,d,lintel,0x27623c)
+	for a in [x-0.09,x+d]:
+		box(a,FOOT,0,0.09,lintel-FOOT+0.08,0.062,0xd1ad46)
+	box(x-0.09,lintel,0,d+0.18,0.085,0.062,0xcea13c)
+	_finca_wire(length,y-0.29,0.013)
+	_court_walk(length)
+	_yard_frame(RUI_LEFT,RUI_GATE-RUI_LEFT)
+	var w := RUI_LEFT.distance_to(RUI_GATE)
+	var iron := 0x332e2b
+	var low := _ground(w*0.5,0,0.65).y
+	# Match the doorway and the foot of the stairs with a small iron gate.
+	var gate := w-3.54
+	for span in [Vector2(0,gate),Vector2(gate+1.26,w)]:
+		var l: float = span.x
+		var width: float = span.y-l
+		box(l,FOOT,-0.23,width,low-FOOT,0.23,"stone")
+		box(l,low,-0.27,width,0.065,0.31,0x9a583b)
+		var bays := ceili(width/2.2)
+		for j in bays+1:
+			box(l+width*j/bays-0.027,low,-0.15,0.054,1.04,0.055,iron)
+		var bars := ceili(width/0.152)
+		for j in bars:
+			box(l+width*(j+0.5)/bars,low+0.06,-0.13,0.023,0.94,0.025,iron)
+		for level in [low+0.14,low+0.89]:
+			box(l,level,-0.145,width,0.037,0.048,iron)
+	box(gate,FOOT,-0.16,1.26,low-FOOT+0.04,0.073,0x873822)
+	for j in 10:
+		box(gate+0.062+j*0.126,low,-0.135,0.026,0.99,0.031,iron)
+	box(gate,low+0.89,-0.14,1.26,0.038,0.05,iron)
+	box(gate+1.06,low+0.31,-0.12,0.19,0.052,0.073,iron)
+	_xf = Transform3D.IDENTITY
+
 func _infill_house(n: int) -> void:
 	var s := _ground(length*0.5,0,0.055).y
 	var y := s+top
@@ -6263,6 +6497,7 @@ func _infill_house(n: int) -> void:
 		265: _infill_travesia(s,y)
 		300: _infill_santo(s,y)
 		476: _infill_cobo(s,y)
+		487: _infill_ruisenor(s,y)
 
 static func _patio_plan(result: Array) -> void:
 	for number in PATIO_WALLS.keys()+DETAILED_PATIOS.keys():
@@ -6423,8 +6658,8 @@ func _court_base(x: float,d: float,h: float,key) -> void:
 	box(x+d,FOOT,0,length-x-d,h-FOOT,0.023,key)
 
 # Sloping sheet with side returns, back wall and a shaded underside.
-func _court_cover(y: float,depth: float,key) -> void:
-	var w := length
+func _court_cover(y: float,depth: float,key,span := -1.0) -> void:
+	var w := length if span<0 else span
 	var roof := PackedVector3Array([Vector3(-0.04,y,0.21),Vector3(w+0.04,y,0.21),
 		Vector3(w+0.04,y+0.31,-depth),Vector3(-0.04,y+0.31,-depth)])
 	_tile_plane(roof,false,"uralita")

@@ -29,6 +29,8 @@ const GOODS := {
 	"cajetilla": {"price": 6, "name": "inv_n_cajetilla"},
 	"pitillo": {"price": 1, "name": "inv_n_pitillo"},
 	"vino": {"price": 8, "name": "inv_n_vino"},
+	"roster": {"price": 2, "name": "inv_n_roster"},
+	"gaseosa": {"price": 1, "name": "inv_n_gaseosa"},
 	"cafe": {"price": 1, "name": "inv_n_cafe"},
 }
 var goods_catalog := GOODS.duplicate()
@@ -38,6 +40,7 @@ const REACH := 2.0               # how near a slot's thing you have to be to buy
 const EVERY := 0.5
 ## the cashiers and waiters with no name (the user's answers, 10 Dec 2026): [look, voice]
 const CLERKS := {
+	"boyo": [{"top":1,"shirt":0x236b61,"hair":0x261910,"skin":0xbd8055,"build":.86,"hair_style":13,"brows":1,"face":0,"hat":""},"adult_m"],
 	"frutera_cajal": [{"top":0,"shirt":0xfdf6ec,"mandil":0x2f9a4a,"hair":0x5c3122,"hair_style":15,"lashes":1},"adult_f"],
 	"frutero_zaragoza": [{"top":0,"shirt":0x768fa7,"mandil":0x2f5fb8,"hair":0x533428,"face":8,"hair_style":1},"adult_m"],
 	"cajera_noche": [{"top": 0, "shirt": 0xd8202c, "skin": 0xeab38c, "hair": 0x2b1d16, "hair_style": 1, "brows": 1, "lashes": 1,
@@ -55,6 +58,8 @@ const CLERKS := {
 }
 
 var G
+var boyo
+var watching
 var clerks := {}                 # id -> their figure (npc.gd)
 var _t := 0.0
 var _through = null              # «Hablar»: the clerk whose own talk goes on (talk() lets them by once)
@@ -62,7 +67,7 @@ var _had_cafe := false
 
 func setup(game) -> void:
 	G = game
-	for id in Produce.GREENS + Produce.GROCERIES:
+	for id in Produce.GREENS + Produce.GROCERIES + ["m_horchata","m_chocolate"]:
 		goods_catalog[id] = {"price":preload("res://scripts/mercao.gd").retail_price(id),"name":"inv_n_"+id}
 	for id in CLERKS:
 		var post: Array = _post(String(id))
@@ -76,6 +81,9 @@ func setup(game) -> void:
 		n.visible = false
 		n.sync()
 		clerks[id] = n
+		if id=="boyo":
+			boyo = preload("res://scripts/catalogo_boyo.gd").new()
+			boyo.setup(G,n,G.world.boyo.tienda)
 
 # ---------------- the shops ----------------
 func _w():
@@ -87,6 +95,9 @@ func _post(id: String) -> Array:
 	if w == null:
 		return []
 	match id:
+		"boyo":
+			if w.get("boyo")!=null:
+				return [w.boyo.tienda.keeper_spot,PI/2]
 		"frutera_cajal":
 			if w.get("cajal_5") != null and w.cajal_5.fits:
 				var p: Vector2 = w.cajal_5.spot(2.7,0.84)
@@ -137,6 +148,9 @@ func shops() -> Array:
 	for id in ["frutera_cajal","frutero_zaragoza"]:
 		if clerks.has(id):
 			out.append({"id":id,"place":null,"set":null,"clerk":clerks[id],"goods":Produce.GREENS,"slot":clerks[id].home,"in":false})
+	if boyo!=null:
+		# No recibe objetos de misión. Su surtido se calcula al abrir la sección.
+		out.append({"id":"boyo","place":w.boyo,"set":boyo.inside,"clerk":boyo.clerk,"goods":[],"slot":boyo.inside.counter_front,"in":true})
 	var est = G.get("estanquera")
 	if est != null and est.n != null and est._inside() != null:
 		out.append({"id": "estanco", "place": est._shop(), "set": est._inside(), "clerk": est.n,
@@ -218,6 +232,9 @@ func talk(n) -> bool:
 		_through = null
 		return false
 	var s := _shop_of(n)
+	if boyo!=null and n==boyo.clerk and boyo._present() and open(s) and G.in_car==null:
+		boyo.talk(G.phase)
+		return true
 	if s.is_empty() or (s["goods"] as Array).is_empty() or not open(s) or not at_work(s) or _busy(n) or G.in_car != null:
 		return false
 	var before: String = G.phase
@@ -328,6 +345,9 @@ func close() -> void:
 	if w.s.id in ["mercao","navidad"]:
 		var greeting := "adios" if w.bought == 0 else ("hasta" if w.s.selling else "vendido")
 		n.bark(Loc.t("mercao_%s_%s" % [greeting, n.get_meta("mercao_voice","manchego")]).pick_random(), 2.8)
+		return
+	if n.id=="gaseosas":
+		n.bark(Loc.t("gaseosas_paid" if w.bought else "gaseosas_bye"), 3.2)
 		return
 	var key := "venta_adios"
 	if int(w["bought"]) > 0:
@@ -475,18 +495,25 @@ func now_h() -> float:
 func coffee_left() -> float:
 	return maxf(0.0, float(G.stats.get("cafe_hasta", -1.0)) - now_h())
 
-## on foot: a quarter faster while the coffee lasts
+func roster_left() -> float:
+	return maxf(0.0,float(G.stats.get("roster_hasta",-1.0))-now_h())
+
+# The stronger drink takes priority. Both clocks run independently.
 func speed() -> float:
+	if roster_left()>0.0: return 1.4
 	return CAFE_SPEED if coffee_left() > 0.0 else 1.0
 
 ## drunk from the bag
-func drink() -> bool:
-	if int((G.stats.get("inv", {}) as Dictionary).get("cafe", 0)) <= 0:
+func drink(id := "cafe") -> bool:
+	if id not in ["cafe","roster"] or int(G.stats.get("inv", {}).get(id, 0)) <= 0:
 		return false
-	G.inventario.remove_item("cafe", 1)
-	G.stats["cafe_hasta"] = now_h() + CAFE_HOURS
-	_had_cafe = true
-	G.hud.toast(Loc.t("t_cafe_bebido"), 3.2)
+	G.inventario.remove_item(id, 1)
+	if id=="roster":
+		G.stats["roster_hasta"] = now_h() + 6.0
+	else:
+		G.stats["cafe_hasta"] = now_h() + CAFE_HOURS
+		_had_cafe = true
+	G.hud.toast(Loc.t("t_"+id+"_bebido"), 3.2)
 	Sfx.jingle([392, 523, 659], 0.07)
 	return true
 
@@ -499,27 +526,47 @@ func _process(dt: float) -> void:
 		return
 	_t = EVERY
 	_clerks_tick()
+	if boyo!=null: boyo.tick(EVERY)
 	_slots()
 	var left := coffee_left()
 	if G.hud != null and G.hud.has_method("set_cafe"):
-		G.hud.set_cafe(left)
+		var energy := roster_left()
+		G.hud.set_cafe(energy if energy>0 else left,energy>0)
 	if _had_cafe and left <= 0.0:
 		G.hud.toast(Loc.t("t_cafe_pasa"), 2.8)
 	_had_cafe = left > 0.0
 
 ## the cashiers and waiters with no name: at their post while their place is open, gone when it shuts (unseen)
-func _clerks_tick() -> void:
+func _clerks_tick(entering = null) -> void:
+	var stores := shops()
+	watching = null
+	var room = entering if entering!=null else (G.inside_of if G.indoors else null)
+	if room!=null:
+		for store in stores:
+			if store.set==room and store.clerk!=null:
+				watching = store.clerk
+				break
+		# Otros mostradores con vendedor propio, fuera del catálogo común.
+		if watching==null:
+			for shop in [G.javi,G.maxi,G.lucia,G.estanquera,G.manuela,G.fatima,G.dalia,G.kiko,G.taquilla]:
+				if shop!=null and shop._inside()==room:
+					watching = shop.n2 if shop==G.taquilla and not shop.shift_of(shop.n) else shop.n
+					break
+			if G.world.get("bancosancho")!=null and G.world.bancosancho.tienda==room:
+				watching = G.named.get("copista")
 	for id in clerks:
 		var n = clerks[id]
 		if not is_instance_valid(n) or G.talk_npc == n:
 			continue
 		var s := {}
-		for x in shops():
+		for x in stores:
 			if x["clerk"] == n:
 				s = x
-		if s.is_empty():
+		if s.is_empty() or (entering != null and entering != s["set"]):
 			continue
 		var here: bool = open(s)
+		if id == "boyo" and boyo.outside(here,entering == s["set"]):
+			continue
 		var seen: bool = (G.indoors and G.inside_of == s["set"]) if s["in"] else (not G.indoors and G.sees(n.p, 120.0))
 		if here == (not n.away) or seen:
 			continue
@@ -539,6 +586,9 @@ func settle() -> void:
 		var n = clerks[id]
 		for x in shops():
 			if x["clerk"] == n:
+				if id == "boyo" and G.paseos != null:
+					G.paseos.recall(n)
+					boyo.reset_walk()
 				var here: bool = open(x)
 				var post: Array = _post(String(id))
 				n.away = not here

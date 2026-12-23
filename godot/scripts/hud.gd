@@ -843,12 +843,12 @@ func _label(font_size: int, color: Color) -> Label:
 
 ## puts a widget in a full-screen margin wrapper so it hugs a corner/edge and resizes with its content
 ## the coffee's tab over the map: the game's hours it has left (none: away)
-func set_cafe(hours: float) -> void:
+func set_cafe(hours: float, roster := false) -> void:
 	if cafe_tab == null:
 		return
 	cafe_tab.visible = hours > 0.0 and not bare
 	if cafe_tab.visible:
-		cafe_label.text = Loc.t("hud_cafe") % ceili(hours)
+		cafe_label.text = Loc.t("hud_roster" if roster else "hud_cafe") % ceili(hours)
 
 func _slot(parent: Control, w: Control, hflag: int, vflag: int, margin_bottom := 16, margin_top := 16) -> Control:
 	var m := MarginContainer.new()

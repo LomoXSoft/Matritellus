@@ -4,6 +4,8 @@ const Parts = preload("res://scripts/parts.gd")
 const CREAM := 0xfff3d9
 const INK := 0x202235
 const GOLD := 0xe7b54a
+const MANCHEGA := 103
+const BLACK_WOOL := 0x19191e
 const PRINTS := [31,32,33,34,35,36,37,38,42,47,49,50,51,52,54,55,56,57,61,62,65,68,70,71,72,73,74,75,76,79,80,81,82,83,84,85,86,87,88,89,90]
 const DRESSES := [61,65,68,74,87]
 const COATS := [34,38,48,63,66,84]
@@ -28,13 +30,15 @@ static func cut(k: int, lift: float) -> ArrayMesh:
 	var hem := 0.24
 	if skirt or k in COATS:
 		hem = 0.16 if k in [68,87] else 0.21
+	elif k == MANCHEGA:
+		hem = 0.175
 	elif k == 69:
 		hem = 0.56
 	elif k == 70:
 		hem = 0.205
 	var high := 0.48 if low else 0.995
-	var cols := 48 if skirt else 24
-	var rows := 12 if k == 58 else 4
+	var cols := 48 if skirt or k == MANCHEGA else 24
+	var rows := 12 if k in [58,MANCHEGA] else 4
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in range(-1,rows+2):
@@ -59,7 +63,18 @@ static func cut(k: int, lift: float) -> ArrayMesh:
 				radius -= 0.035
 			st.set_uv(Vector2(u,1.0-t))
 			st.set_normal(Vector3(sin(a),0.19+flare,cos(a)).normalized())
-			st.add_vertex(Vector3(sin(a)*radius,y,cos(a)*radius))
+			var point := Vector3(sin(a)*radius,y,cos(a)*radius)
+			if k == MANCHEGA and j <= 1:
+				# Two rounded trouser hems, joined under the body. Keep the same UVs
+				# across the fold so the stripes meet on both sides of the inseam.
+				var fold := pow(absf(cos(a)),24.0)
+				if j == 1:
+					point.z *= 1.0-0.045*fold
+				else:
+					point.x *= 0.88
+					point.z *= 0.82-0.45*fold
+					point.y += 0.066*fold
+			st.add_vertex(point)
 			if i > 0 and j >= 0:
 				var p := (j+1)*(cols+1)+i
 				for v in [p-cols-2,p-1,p,p-cols-2,p,p-cols-1]:
@@ -67,9 +82,43 @@ static func cut(k: int, lift: float) -> ArrayMesh:
 	cuts[key] = st.commit()
 	return cuts[key]
 
+# One repeat of the woven bands. The two rows of interlocking gold lozenges
+# run all the way around the torso, with an integer number of repeats at the seam.
+static func manchega() -> StandardMaterial3D:
+	if prints.has(MANCHEGA):
+		return prints[MANCHEGA]
+	var img := Image.create(64,256,false,Image.FORMAT_RGBA8)
+	img.fill(Parts.col(BLACK_WOOL))
+	# Mirror the coloured bands around the two woven gold borders.
+	for stripe in [[5,3,0xecc34c],[15,23,0x195bb0],[38,23,0x009d73],
+			[61,23,0xd20938],[84,6,0xfffcf0],[95,2,0xf5d569],
+			[118,2,0xf5d569],[125,3,0xfffcf0]]:
+		for y in [stripe[0],256-stripe[0]-stripe[1]]:
+			img.fill_rect(Rect2i(0,y,64,stripe[1]),Parts.col(stripe[2]))
+	var thread := Color("ffdb58")
+	for centre in [107,148]:
+		for x in 64:
+			for y in range(-9,10):
+				var dx := absf(fposmod(x+8,16)-8)
+				if absf(dx+absf(y)-7.5)<2.6 or dx+absf(y)<2:
+					img.set_pixel(x,centre+y,thread)
+	# Fine alternating warp and weft soften into the ground colour at gameplay distance.
+	for y in 256:
+		for x in 64:
+			if (x+y)%4==0:
+				img.set_pixel(x,y,img.get_pixel(x,y).darkened(0.11))
+	img.generate_mipmaps()
+	var fabric := StandardMaterial3D.new()
+	fabric.albedo_texture = ImageTexture.create_from_image(img)
+	fabric.uv1_scale = Vector3(8,1,1)
+	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fabric.roughness = 1.0
+	prints[MANCHEGA] = fabric
+	return fabric
+
 static func cloth(c, k: int, colour: int, lift: float) -> void:
 	var scale3 := Vector3(c._girth,1,c._girth)
-	c._put_shell(cut(k,lift),Parts.mat(colour)).scale = scale3
+	c._put_shell(cut(k,lift),manchega() if k==MANCHEGA else Parts.mat(colour)).scale = scale3
 	if k not in PRINTS:
 		return
 	if not prints.has(k):
@@ -92,6 +141,7 @@ static func fabric_colour(k: int,colour: int) -> int:
 	match k:
 		98: return 0xffc124
 		99: return 0x222134
+		MANCHEGA: return BLACK_WOOL
 	return colour
 
 static func top(c, k: int, colour: int, skin: int) -> void:
@@ -240,6 +290,13 @@ static func _special(c, k: int, colour: int, lift: float) -> void:
 			else:
 				c._strip(CREAM,0,0.255,0.921,0.03,lift)
 				pocket(c,-0.48,0.7,colour,CREAM,lift)
+		MANCHEGA:
+			# Short zip above the pattern, with a brass pull. No placket through the border.
+			c._strip(BLACK_WOOL,0,0.807,0.976,0.036*g,lift,0.012)
+			c._strip(GOLD,0,0.84,0.932,0.010*g,lift+0.008,0.006)
+			c._dot(GOLD,0,0.824,0.019,0.55,lift+0.013)
+			for a in [0.0,PI]:
+				c._strip(BLACK_WOOL,a,0.254,0.386,0.018*g,lift-0.006,0.009)
 		102:
 			for s in [-1,1]:
 				pocket(c,s*0.58,0.415,colour,CREAM,lift)
@@ -250,7 +307,7 @@ static func _special(c, k: int, colour: int, lift: float) -> void:
 			c._dot(CREAM,0.19,0.58,0.055,0.9,lift+0.016)
 
 static func bottom(c, k: int, top_id: int) -> void:
-	if k <= 0 or k > 8:
+	if k <= 0 or k > 8 or top_id == MANCHEGA:
 		return
 	var colour: int = [0,0x345989,0x865633,0x303141,0x253147,0x76344b,0xa5303b,0x486598,0x4d5539][k]
 	var lift: float = maxf(0.031,c._top_pad(top_id)+0.01)

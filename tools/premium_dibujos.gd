@@ -5,10 +5,10 @@ extends SceneTree
 ##
 ##   anuncio.png   an old television on its legs, the colour bars on the screen, its two-whisker aerial, and a pile of
 ##                 euros beside it, one standing up showing its €
-##   honor.png     the «Vecino de honor» medal on its añil ribbon, before a little whitewashed house with a green door
+##   honor.png     the «Vecino de honor» medal on its añil ribbon, beside the garage Z15 and the wardrobe’s Mono manchego
 ##
 ## Run (it needs a window: it waits for drawn frames):
-##   Godot_v4.7.2-stable_win64_console.exe --path godot --script X:/MatritellusGPT/tools/premium_dibujos.gd
+##   Godot_v4.7.2-stable_win64_console.exe --rendering-method mobile --path godot --script ../tools/premium_dibujos.gd
 
 const OUT := "res://assets/premium/"
 const SIZE := Vector2i(1024, 640)
@@ -16,7 +16,8 @@ const SAVE := Vector2i(512, 320)
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	await _shot("anuncio.png", _tv)
+	if not OS.get_cmdline_user_args().has("--honor"):
+		await _shot("anuncio.png", _tv)
 	await _shot("honor.png", _medal)
 	print("PREMIUM DIBUJOS OK")
 	quit()
@@ -175,26 +176,19 @@ func _tv(vp: Node, cam: Camera3D) -> void:
 	cam.fov = 40.0
 
 ## the medal: a gold disc, a paler one on it and a star on that, hanging from a clasp on two straps of añil edged in
-## gold; behind it, the little whitewashed house with its green door and its roof of tiles
+## gold beside the garage reward
 func _medal(vp: Node, cam: Camera3D) -> void:
 	var gold := _mat(Color("f2c230"), 0.35, 0.3)
 	var pale := _mat(Color("f7dc7a"), 0.3, 0.35)
 	var anil := _mat(Color("3f5fae"), 0.0, 0.6)
-	var white := _mat(Color("f4f1ea"), 0.0, 0.8)
-	var tiles := _mat(Color("b9552f"), 0.0, 0.7)
-	var green := _mat(Color("2f5a3a"), 0.0, 0.6)
-	var house := Node3D.new()
-	house.position = Vector3(-1.5, 0, -1.4)
-	house.rotation_degrees.y = 24.0
-	vp.add_child(house)
-	_box(house, Vector3(2.2, 1.5, 1.4), Vector3(0, 0.75, 0), white)
-	_box(house, Vector3(2.24, 0.3, 1.44), Vector3(0, 0.15, 0), anil)               # the indigo skirting
-	_box(house, Vector3(0.45, 0.85, 0.04), Vector3(-0.4, 0.43, 0.71), green)       # the door
-	_box(house, Vector3(0.45, 0.45, 0.04), Vector3(0.5, 0.95, 0.71), green)        # the window
-	for s in [-1.0, 1.0]:                                # the roof, two slopes of tiles
-		_box(house, Vector3(2.4, 0.08, 0.9), Vector3(0, 1.75, s * 0.36), tiles, Vector3(s * 32.0, 0, 0))
+	var Car = load("res://scripts/car.gd")
+	var van = Car.Modelos.make_from(Car.Modelos.SK,"z15",Car.SPECS.z15,Car.Gold.PAINT)
+	Car.Gold.dress(van)
+	van.rotation.y = -1.02
+	van.position = Vector3(-0.54,0,0)
+	vp.add_child(van)
 	var m := Node3D.new()
-	m.position = Vector3(0.55, 1.15, 0.6)
+	m.position = Vector3(-3.16,1.22,1.01)
 	m.rotation_degrees = Vector3(0, -12, 0)
 	vp.add_child(m)
 	for s in [-1.0, 1.0]:                                # the straps
@@ -219,5 +213,14 @@ func _medal(vp: Node, cam: Camera3D) -> void:
 	star.material = gold
 	star.position = Vector3(0, -0.25, 0.17)
 	m.add_child(star)
-	_aim(cam, Vector3(0.0, 1.75, 5.4), Vector3(-0.3, 1.5, 0.0))
-	cam.fov = 42.0
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var suit = load("res://scripts/chara.gd").new()
+	suit.inner = Node3D.new()
+	suit.add_child(suit.inner)
+	suit._clothes(suit.Confeccion.MANCHEGA,suit.Confeccion.BLACK_WOOL,0)
+	suit.position = Vector3(2.70,0.03,0.48)
+	suit.rotation_degrees = Vector3(-8,-14,-6)
+	suit.scale = Vector3.ONE*2.15
+	vp.add_child(suit)
+	cam.size = 5.25
+	_aim(cam, Vector3(0.0, 3.4, 8.0), Vector3(0, 1.25, 0.0))

@@ -294,8 +294,8 @@
    "name": "Una cabra",
    "foto": true,
    "pos": [
-    7,
-    5
+    0,
+    6
    ],
    "role": "Beeeh. Ha visto cosas de noche por las viñas.",
    "where": "Suelta.",
@@ -351,25 +351,25 @@
   },
   {
    "id": "alcalde",
-   "name": "El alcalde",
+   "name": "Federico El Alcalde",
    "foto": true,
    "pos": [
     9,
     3
    ],
-   "role": "El alcalde del pueblo. Habla en «político», sin acento manchego: muchas palabras y ninguna cosa.",
-   "where": "En la puerta del ayuntamiento (provisional: aún sin nombre ni aspecto propios).",
+   "role": "Los vecinos le llaman Fede. Habla en «político», sin acento manchego: muchas palabras y ninguna cosa.",
+   "where": "En la puerta del ayuntamiento.",
    "notes": "En el torneo de los Galaxy Recress resulta ser DoomAssasin78, tricampeón manchego de Tokken 2 en los ochenta. Pierde contra ti… o se deja."
   },
   {
    "id": "alcaldesa",
-   "name": "La mujer del alcalde",
+   "name": "Virginia «La primera dama»",
    "foto": true,
    "pos": [
     10,
     3
    ],
-   "role": "Lleva treinta años casada con él y nunca le había visto perder al Tokken.",
+   "role": "Los vecinos la llaman Vicky. Lleva treinta años casada con Federico y nunca le había visto perder al Tokken.",
    "where": "Sale en la escena de noche a la puerta de los recreativos.",
    "notes": "«Creo que el pueblo se va a animar mucho a partir de ahora…»"
   },
@@ -441,7 +441,7 @@
     0,
     5
    ],
-   "role": "Niño hermoso, de piel muy oscura. Solo habla de ir a la piscina a comer salchipapas, de la bici todo el día y de sus bocadillos (panceta, tortilla, crema de cacao, chopped) y por qué le gusta cada uno.",
+   "role": "Los vecinos le llaman Enzo. Conserva el apodo completo en la ficha y en los rótulos. Niño hermoso, de piel muy oscura. Solo habla de ir a la piscina a comer salchipapas, de la bici todo el día y de sus bocadillos (panceta, tortilla, crema de cacao, chopped) y por qué le gusta cada uno.",
    "where": "Junto a la valla del parque infantil de la plaza, por el lado de la plaza, mirando dentro.",
    "notes": "Harto de que su madre le diga lo gordo que está: «¡Que no estoy gordo, que estoy hermoso!», como dice su abuela. Ni la madre ni la abuela salen en el juego."
   },
@@ -453,7 +453,7 @@
     9,
     6
    ],
-   "role": "Funcionario de Correa, la oficina de correos (nombre provisional). Mayor, curtido y alegre: atiende la ventanilla de 8 a 14 y cuenta sus batallitas de la mili como si hubieran sido las mejores vacaciones de su vida.",
+   "role": "Funcionario de Correa, la oficina de correos. Mayor, curtido y alegre: atiende la ventanilla de 8 a 14 y cuenta sus batallitas de la mili como si hubieran sido las mejores vacaciones de su vida.",
    "where": "Detrás de la primera ventanilla de Correa, por dentro, de 8:00 a 14:00 entre semana.",
    "notes": "Con él se manda una carta al día a cualquier vecino con nombre que conozcas; le llega al día siguiente y te llama (+5 de confianza si es amable, -3 si no). Escribía en la mili las cartas de amor de medio cuartel."
   },
@@ -465,7 +465,7 @@
     10,
     6
    ],
-   "role": "Funcionario de Correa (nombre provisional). Mayor, curtido, malhablado, chulesco y vacilón: cuenta las mismas historias de la mili que el Diurno, pero como fueron de verdad, según él, y a base de tacos.",
+   "role": "Funcionario de Correa. Mayor, curtido, malhablado, chulesco y vacilón: cuenta las mismas historias de la mili que el Diurno, pero como fueron de verdad, según él, y a base de tacos.",
    "where": "Detrás de la primera ventanilla de Correa, por dentro, de 14:00 a 20:00 entre semana.",
    "notes": "Se pidió el turno de tarde para no coincidir con el Diurno. Tampoco puede ver un melón."
   },
@@ -723,13 +723,13 @@
   },
   {
    "id": "ecoletas",
-   "name": "El Ecoletas",
+   "name": "Roberto El Ecoletas",
    "foto": true,
    "pos": [
     5,
     8
    ],
-   "role": "Concejal de Medioambiente, ecologista, con coleta y gafas y ropa de cáñamo marrón reciclada. Paz y amor, los chacras, el karma; se insinúa que fuma porros (la «alergia al romero» de los ojos rojos, el incienso, las galletas de un amigo, el papel de liar «pa apuntar los acordes», el hambre repentina), pero nunca se dice.",
+   "role": "Los vecinos le llaman Rober. Concejal de Medioambiente, ecologista, con coleta y gafas y ropa de cáñamo marrón reciclada. Paz y amor, los chacras, el karma; se insinúa que fuma porros (la «alergia al romero» de los ojos rojos, el incienso, las galletas de un amigo, el papel de liar «pa apuntar los acordes», el hambre repentina), pero nunca se dice.",
    "where": "Bajo los soportales hasta pagar las 15 mascarillas y cuando Alberto necesita su firma. Después alterna el Paseo, el Ayuntamiento, las terrazas y la almazara. Los martes visita el mercadillo y los domingos, el parque de la cruz. En Golismeo hace vida de pueblo desde el principio.",
    "notes": "Personaje del usuario, 28/11/2026 (Sistemas). Si no vas a verle, te llama a las 2 horas de juego. Su misión, la de historia tras la primera carrera de Xandro: repartir 15 mascarillas a los viejos por los humos de la almazara de los González de la Ruz (10 P.C.). Después te pide que recojas las mierdas de perro del pueblo (+1 P.C. cada una). Su aspecto es provisional, sin visto bueno."
   },
@@ -1308,6 +1308,66 @@
    "role": "Atiende en Tetoqa.",
    "where": "Tras el mostrador durante el horario de apertura.",
    "notes": "La tienda se desbloquea con el Vizum de la Josefa."
+  },
+  {
+   "id": "gachitas",
+   "name": "Gachitas",
+   "foto": true,
+   "pos": [
+    7,
+    5
+   ],
+   "role": "Cocinero de Consuegra. Enciende la lumbre donde le pilla y siempre hace comida de sobra. Croqueta le sigue a todas partes.",
+   "where": "Cocina al aire libre. Los martes monta su puesto en el mercao sin pedir permiso. Por la tarde visita a la Chiki.",
+   "notes": "Prepara una receta al día. Al alcanzar la máxima amistad te regala su delantal."
+  },
+  {
+   "id": "maximiliano",
+   "name": "Maximiliano «Supersónico»",
+   "foto": true,
+   "pos": [
+    3,
+    12
+   ],
+   "role": "Conduce su Paseíto con la bombona de oxígeno a cuestas. Tiene muy malas pulgas.",
+   "where": "Por la mañana hace recados. Por la tarde alterna entre el paseo del Cristo, la avenida Reina Sofía y la plaza del Ayuntamiento.",
+   "notes": "El circuito de la carrera depende de dónde te lo encuentres."
+  },
+  {
+   "id": "saturnino",
+   "name": "Saturnino «Perdigones»",
+   "foto": true,
+   "pos": [
+    5,
+    12
+   ],
+   "role": "Cazero con un reclamo de patos. Te propone cazar perdices.",
+   "where": "Está en el parque de los patos hasta que lo conoces. Después vuelve de tres a nueve de la tarde.",
+   "notes": "Por las mañanas suele pasar por la Rize o el centro de día."
+  },
+  {
+   "id": "jonathan",
+   "name": "Jonathan «Mototrucá»",
+   "foto": true,
+   "pos": [
+    7,
+    12
+   ],
+   "role": "Tiene 19 años y le pierde trucar la moto.",
+   "where": "Va a las quedadas del paseo y de la plaza del Ayuntamiento.",
+   "notes": "Puedes ganar su moto en la Copa de Jonathan Mototrucá."
+  },
+  {
+   "id": "moha",
+   "name": "Moha «el Moro»",
+   "foto": true,
+   "pos": [
+    8,
+    12
+   ],
+   "role": "Tiene 20 años y va en patinete eléctrico.",
+   "where": "Va a las quedadas del paseo y de la plaza del Ayuntamiento.",
+   "notes": "Suele llevar una lata de Roster Energy."
   }
  ],
  "links": [
@@ -2158,6 +2218,30 @@
    "label": "piscina",
    "detail": "Toñi hace largos mientras Felisa va a aquagym en la misma piscina.",
    "source": "Piscina cubierta"
+  },
+  {
+   "a": "gachitas",
+   "b": "chiki",
+   "kind": "familia",
+   "label": "pareja",
+   "detail": "Gachitas y la Chiki son pareja.",
+   "source": "Luis · 22/12/2026"
+  },
+  {
+   "a": "maximiliano",
+   "b": "saturnino",
+   "kind": "familia",
+   "label": "primos segundos",
+   "detail": "Maximiliano y Saturnino son primos segundos.",
+   "source": "Luis · 22/12/2026"
+  },
+  {
+   "a": "jonathan",
+   "b": "moha",
+   "kind": "trato",
+   "label": "rivales",
+   "detail": "Jonathan presume de lo que corre la Rula y de cómo sube las cuestas. Moha defiende el Chispas porque gasta menos y lo aparca en cualquier parte.",
+   "source": "Luis · 22/12/2026"
   }
  ],
  "cabos": [

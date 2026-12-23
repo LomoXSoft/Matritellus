@@ -47,7 +47,7 @@ func inspect(v,where: Dictionary) -> void:
 		preview.add_child(model)
 		model.transform = Transform3D.IDENTITY
 		_frame_model(2.12,1.37,true)
-	elif v.kind in ["brofost","primo"]:
+	elif v.kind in ["brofost","primo","gaseosas"]:
 		# Procedural vans have no SK model. Build fresh panels and enamel
 		# in the turntable's own world, independent of the parked van.
 		var van := Car.new()

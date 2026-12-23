@@ -75,7 +75,7 @@ func _lit(c: Color, how: float) -> StandardMaterial3D:
 	m.emission_energy_multiplier = how
 	return m
 
-func build(world, shown: String, at: Vector2, out: Vector2, heading: float) -> void:
+func build(world, shown: String, at: Vector2, out: Vector2, heading: float, site := INSIDE) -> void:
 	W = world
 	_name = shown
 	door_out = at
@@ -84,27 +84,27 @@ func build(world, shown: String, at: Vector2, out: Vector2, heading: float) -> v
 	var top := -1e9
 	for dx in range(-int(HALF) - 2, int(HALF) + 3):
 		for dz in range(-2, int(D) + 3):
-			top = maxf(top, MapData.height(INSIDE + Vector2(dx, dz)))
+			top = maxf(top, MapData.height(site + Vector2(dx, dz)))
 	level = top + 0.03
 	var ring := PackedVector2Array([
-		INSIDE + Vector2(-HALF - 0.6, -0.6),
-		INSIDE + Vector2(HALF + 0.6, -0.6),
-		INSIDE + Vector2(HALF + 0.6, D + 0.6),
-		INSIDE + Vector2(-HALF - 0.6, D + 0.6),
+		site + Vector2(-HALF - 0.6, -0.6),
+		site + Vector2(HALF + 0.6, -0.6),
+		site + Vector2(HALF + 0.6, D + 0.6),
+		site + Vector2(-HALF - 0.6, D + 0.6),
 	])
 	MapData.decks.append({
-		"o": INSIDE + Vector2(0.0, D / 2.0),
+		"o": site + Vector2(0.0, D / 2.0),
 		"poly": ring,
 		"r2": (HALF + 2.0) * (HALF + 2.0) + (D / 2.0 + 2.0) * (D / 2.0 + 2.0),
 		"top": level,
 	})
-	transform = Transform3D(Basis.IDENTITY, Vector3(INSIDE.x, level, INSIDE.y))
+	transform = Transform3D(Basis.IDENTITY, Vector3(site.x, level, site.y))
 	W.add_child(self)
-	in_door = INSIDE + Vector2(0.0, 0.45)
-	in_spawn = INSIDE + Vector2(0.0, 2.0)
-	counter_front = INSIDE + Vector2(-2.1, 2.8)
-	keeper_spot = INSIDE + Vector2(-3.8, 2.8)
-	tobacco_spot = INSIDE + Vector2(1.9, 7.8)
+	in_door = site + Vector2(0.0, 0.45)
+	in_spawn = site + Vector2(0.0, 2.0)
+	counter_front = site + Vector2(-2.1, 2.8)
+	keeper_spot = site + Vector2(-3.8, 2.8)
+	tobacco_spot = site + Vector2(1.9, 7.8)
 	_rng.seed = 2011
 	_shell()
 	_counter()

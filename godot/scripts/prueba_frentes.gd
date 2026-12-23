@@ -16,6 +16,12 @@ const CORNERS := [
 
 func run(t,g) -> void:
 	var world = g.world
+	if OS.get_cmdline_user_args().has("--boyo"):
+		await preload("res://scripts/prueba_boyo.gd").new().run(t,g)
+		return
+	if OS.get_cmdline_user_args().has("--don-pedro"):
+		await preload("res://scripts/prueba_apoyos.gd").new().don_pedro(t,g)
+		return
 	if OS.get_cmdline_user_args().has("--apoyos"):
 		var audit := preload("res://scripts/prueba_apoyos.gd").new()
 		if t.shots:
@@ -58,7 +64,12 @@ func run(t,g) -> void:
 	var fincas := {}
 	var survey := preload("res://scripts/prueba_manzanas.gd").new()
 	survey.check_drawn_fronts(t,world)
+	survey.check_low_walls(t,world)
 	var patios := {}
+	var rollo_aprons := 0
+	var lot_sites := {}
+	var lanes := {}
+	var boundaries := {}
 	var magdalena := 0
 	var plots := {}
 	var enclosed := {}
@@ -66,6 +77,30 @@ func run(t,g) -> void:
 	var n := 0
 	for child in world.get_children():
 		if child.get_script() != preload("res://scripts/frentes_urbanos.gd"):
+			continue
+		if child.id=="calle_recuperada":
+			t._check(child.boxes>0 and not lanes.has(child.def.street),"visible lane "+child.def.street)
+			lanes[child.def.street] = true
+			var area: PackedVector2Array = child.def.cleared
+			var mid := (area[0]+area[1]+area[2]+area[3])*.25
+			t._check(absf(MapData._up(mid)-child.Calles.ROAD)<.001 and MapData.drawn_depth(mid)==0.0,"wheel support "+child.def.street)
+			for ring in child.def.rings:
+				t._check(MapData.outlines.has(ring),"solid gate "+child.def.street)
+			continue
+		if child.id=="borde_solar":
+			var k: String = child.def.site
+			t._check(not lot_sites.has(k) and child.boxes>0,"visible plot "+k)
+			lot_sites[k] = true
+			for ring in child.def.rings:
+				t._check(MapData.outlines.has(ring),"solid boundary "+k)
+			continue
+		if child.id=="rollo_apron":
+			rollo_aprons += 1
+			survey.check_rollo(t,child)
+			continue
+		if child.id=="tapia_repaso":
+			boundaries[child.def.number] = true
+			survey.check_boundary(t,child)
 			continue
 		if child.id=="patio_manzana":
 			t._check(not patios.has(child.def.number),"unique yard "+str(child.def.number))
@@ -115,9 +150,27 @@ func run(t,g) -> void:
 			cipreses += 1
 			_check_cipreses(t,child)
 			continue
+		if child.id in ["arroyuelo_bajo_19","clavel_82"]:
+			t._check(child.boxes>60 and MapData.outlines.has(child.def.outline),child.id+" | closed house")
+			continue
+		if child.id in ["monjas_porche","juan_cocheras","lindero_consuegra"]:
+			t._check(child.boxes>18 and MapData.outlines.has(child.def.outline),child.id+" | second batch matches plot")
+			continue
+		if child.id in ["patio_florido","lepanto_paz","tapia_cristo"]:
+			t._check(child.boxes>35 and MapData.outlines.has(child.def.outline),child.id+" | new corner matches plot")
+			continue
+		if child.id in ["arroyuelo_oliva","vista_alegre"]:
+			continue
 		if child.id=="ruisenor":
 			rui = child.get_node("PlazoletaRuisenor")
 			_check_ruisenor(t,child)
+			continue
+		if child.id=="don_pedro":
+			var junction = child.get_node("DonPedro")
+			t._check(child.def.lamps.size()==3 and child.def.signs.size()==3 and junction.BAYS.size()==3,
+				"Don Pedro | street lights, signs and parking")
+			t._check(child.find_children("*","CollisionShape3D",true,false).is_empty(),
+				"Don Pedro | no extra barriers at the corner")
 			continue
 		if child.id=="reyes_nueva":
 			nueva = child.get_node("MargenesReyes")
@@ -188,6 +241,70 @@ func run(t,g) -> void:
 				if child.o.distance_to(Vector2(w[i+2],w[i+3]))<0.005 and child.spot(child.length,0).distance_to(Vector2(w[i],w[i+1]))<0.005 and is_equal_approx(w[i+4],child.top) and is_equal_approx(child.base,MapData.wall_y[style][i/7]):
 					matches += 1
 		t._check(matches==1,"original wall, height and alignment "+child.id)
+	t._check(lot_sites.size()==13 and lot_sites.has("ugena") and lot_sites.has("naves"),"thirteen distinct sites")
+	var space = world.get_world_3d().direct_space_state
+	var cast = survey._player_shape()
+	# Walk around the chamfer (including the old projecting end), along
+	# both warehouses and up to the peña wall. Probe the three gates too.
+	for path in [[[-402.56,-588.83],[-395.35,-589.94],[-391.15,-594.41],[-405,-605.08],[-414.04,-611.87]],
+			[[-390,-592],[-389,-591.21]],
+			[[300.78,-682.23],[290.66,-661.93],[286.17,-652.94]],
+			[[-347.96,-55.04],[-348.86,-53.36],[-349.97,-51.33]]]:
+		t._check(survey._walk(space,cast,path)<0,"open pavement "+str(path[0]))
+		survey.pavements.append(["fachada "+str(path[0]),path])
+	for path in [[[-392.71,-591.30],[-395.21,-593.59]],[[295,-674],[299,-672]],[[290,-667],[295,-664.5]]]:
+		t._check(survey._walk(space,cast,path)>0,"closed garage "+str(path[0]))
+	for site in world.StreetFaces.Solares.Cierres.SITES:
+		var line: Array = world.StreetFaces.Solares.Cierres.SITES[site]
+		var a: Vector2 = line[0]
+		var b: Vector2 = line[1]
+		t._check(lot_sites.has(site),"built courtyard "+site)
+		survey._check_span(t,world,a,a.direction_to(b),a.distance_to(b),site,0.22)
+		var land := PackedVector2Array(line)
+		var clear := true
+		for flower in g.flowers:
+			if Geometry2D.is_point_in_polygon(flower.p,land):
+				clear = false
+		for shop in g.entradas.shops():
+			if shop!=null and Geometry2D.is_point_in_polygon(shop.door_out,land):
+				clear = false
+		t._check(clear,"no flowers or shop doors enclosed at "+site)
+	# Follow the frontage past both gates, including the seam with Los Sorpasso.
+	var cine: Array = world.StreetFaces.Solares.Cierres.Cine.SITE
+	var along: Vector2 = cine[0].direction_to(cine[1])
+	var into_street := Vector2(-along.y,along.x)
+	var walk := [survey._point(cine[0]-along+into_street),survey._point(cine[1]+along*7.7+into_street)]
+	survey.pavements.append(["amarguillo paseo",walk])
+	t._check(survey._walk_body(g.player,walk),"Amarguillo | walk from brick garage to the paseo")
+	for x in [3.45,24.78]:
+		var gate: Vector2 = cine[0]+along*x
+		t._check(not survey._walk_body(g.player,[survey._point(gate+into_street),survey._point(gate-into_street)]),"Amarguillo | closed gate "+str(x))
+	var turn := [[558.10,145.33],[563.48,129.77],[561.57,127.10],[556.65,125.42]]
+	survey.pavements.append(["soledad chaflan",turn])
+	t._check(survey._walk(space,cast,turn)<0,"Soledad around the wicket to Vazquez de Mella")
+	t._check(survey._walk(space,cast,[[563.1,128.05],[561.03,129.83]])>0,"Soledad closed wicket")
+	t._check(survey._walk(space,cast,[[-90.9,-582.2],[-84.4,-580.1]])>0,"Socorro side wall")
+	t._check(lanes.size()==4,"four recovered lanes")
+	for path in [[[-375.22, -477.22], [-338.16, -540.16]],
+			[[-367.95, -480.09], [-336.65, -532.49]],
+			[[-376.73, -484.89], [-345.42, -537.29]],
+			[[412.19, -222.8], [432.68, -286.59]],
+			[[417.16, -227.51], [434.0, -279.87]],
+			[[410.88, -229.52], [427.71, -281.88]],
+			[[722.69, 372.43], [760.91, 390.92]],
+			[[726.85, 377.63], [754.25, 390.94]],
+			[[729.35, 372.4], [756.75, 385.71]],
+			[[638.95, 546.29], [675.17, 563.88]],
+			[[643.4, 550.89], [668.82, 563.23]],
+			[[645.31, 546.95], [670.73, 559.29]]]:
+		t._check(survey._walk(space,cast,path)<0,"open lane "+str(path[0]))
+		survey.pavements.append(["calle "+str(path[0]),path])
+	for path in [[[762.4,-182.2],[774,-182.2]],[[299.34,-693.26],[290,-694]],[[490,-331],[489,-349]]]:
+		t._check(survey._walk(space,cast,path)>0,"enclosed property "+str(path[0]))
+	for path in [[[449,-319.9],[450,-337]],[[242,-856],[240,-878]],[[550,712],[537,708]]]:
+		t._check(survey._walk(space,cast,path)<0,"open ground "+str(path[0]))
+	t._check(rollo_aprons==1,"one open apron at Travesía del Rollo")
+	t._check(boundaries.size()==world.StreetFaces.Tapias.FRONTS.size(),"all surveyed street boundaries")
 	t._check(patios.size()==world.StreetFaces.PATIO_WALLS.size()+world.StreetFaces.DETAILED_PATIOS.size()+world.StreetFaces.INFILL_HOUSES.size(),"all yard frontages built")
 	t._check(cierres.size()==18,"fourteen infills, three lanes and the San Rafael turn")
 	_corner_checks(t,world)
@@ -207,6 +324,8 @@ func run(t,g) -> void:
 	t._check(plots.size()==world.StreetFaces.STREET_PLOTS.size(),"all seven lots present")
 	t._check(enclosed.size()==world.StreetFaces.INFILLS.size(),"enclosed plots "+str(enclosed.keys()))
 	t._check(seen.size()==world.StreetFaces.JOINS.size(),"all joins present "+str(seen.keys()))
+	t._check(world.find_children("DonPedro","",true,false).size()==1,"Don Pedro | unique junction")
+	preload("res://scripts/prueba_apoyos.gd").check_pavements(t)
 	t._check(n==faces.size(),"all street faces present once")
 	var sancho := OS.get_cmdline_user_args().has("--junta-sancho")
 	if sancho:
@@ -215,10 +334,185 @@ func run(t,g) -> void:
 		await t._frames(6)
 		await t._sancho_checks()
 		_check_north_seam(t,world.sancho_lados["sancho_n"])
+	if OS.get_cmdline_user_args().has("--oliva"):
+		_check_oliva(t,g)
+		preload("res://scripts/prueba_senales.gd").new().run(t,g)
+	if OS.get_cmdline_user_args().has("--esquina-palma"):
+		_check_esquina_palma(t,g)
+	if OS.get_cmdline_user_args().has("--vista-alegre"):
+		_check_vista_alegre(t,g)
+		preload("res://scripts/prueba_senales.gd").new().run(t,g)
 	if OS.get_cmdline_user_args().has("--ruisenor"):
 		t._check(rui!=null,"Ruiseñor | forecourt opposite school")
 		await t._cpsana_checks()
 		preload("res://scripts/prueba_senales.gd").new().run(t,g)
+	if OS.get_cmdline_user_args().has("--aspas"):
+		_check_aspas(t,g)
+	if OS.get_cmdline_user_args().has("--tanda1"):
+		_check_tanda1(t,g,survey)
+		preload("res://scripts/prueba_senales.gd").new().run(t,g)
+	if OS.get_cmdline_user_args().has("--tanda2"):
+		_check_tanda2(t,g,survey)
+	if OS.get_cmdline_user_args().has("--tanda3"):
+		_check_tanda3(t,g,survey)
+	if OS.get_cmdline_user_args().has("--tanda2") or OS.get_cmdline_user_args().has("--tanda3"):
+		preload("res://scripts/prueba_senales.gd").new().run(t,g)
+	if OS.get_cmdline_user_args().has("--tres-cierres") and t.shots:
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = false
+		g.set_time(11.0)
+		g.set_rain(false,1e9)
+		for v in [[0, -32, -620, 2.4, -32, -638, 1.8, 58],
+			[1, -88, -569, 2, -79, -580, 1.5, 59],
+			[2, 566, 135, 2, 554, 140, 1.6, 64],
+			[3, -92, -569, 24, -79, -580, 1, 62],
+			[4, -33.76, -619.25, 1.85, -25.7, -629.4, 1.7, 67],
+			[5, -90.98, -570.59, 1.85, -83.8, -579.3, 1.7, 67],
+			[6, 563.58, 148.26, 1.85, 549.3, 138.8, 1.7, 67],
+			[7, -36, -601, 25, -25, -634, 1, 60],
+			[8, 584, 166, 35, 546, 138, 1, 56],
+			[9, -31.11, -612.86, 14.0, -25.7, -629.4, 1.3, 64],
+			[10, -88.1, -564.3, 13, -83.8, -579.3, 1.3, 64],
+			[11, 572.17, 146.36, 19.9, 549.3, 138.8, 1.3, 64],
+			[12, -34, -620.12, 1.76, -30.43, -624.87, 1.95, 62],
+			[13, -24.5, -616.17, 1.77, -35.01, -626.61, 1.82, 57],
+			[14, -77.6, -566.9, 1.86, -76.78, -572.72, 1.64, 76],
+			[15, -68, -565.48, 1.79, -82, -574.42, 1.72, 58],
+			[16, 567.53, 125.36, 1.84, 561, 129.1, 1.68, 70],
+			[17, 562.4, 147.2, 1.73, 560.84, 134.84, 1.84, 61],
+			[18, 566.21, 122.58, 15, 554.2, 136.02, 1.7, 64],
+			[19, -85.63, -569.6, 1.9, -77.57, -573.3, 1.5, 65]]:
+			await t._view_at(MapData.at(Vector2(v[1],v[2]),v[3]),MapData.at(Vector2(v[4],v[5]),v[6]),"vista_v2cier"+str(v[0]),v[7])
+	if OS.get_cmdline_user_args().has("--dos-frentes") and t.shots:
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = false
+		g.set_time(11.0)
+		g.set_rain(false,1e9)
+		for v in [[0, -317, -448, 2, -317, -434, 1.5, 60],
+			[1, 251, -232, 2, 254, -249, 1.5, 65],
+			[2, -304.35, -444.61, 1.85, -313.1, -436.9, 1.7, 67],
+			[3, 258.3, -231.51, 1.85, 255.7, -249.1, 1.7, 67],
+			[4, -323, -471, 32, -315, -432, 1, 57],
+			[5, 282, -221, 26, 256, -242, 1, 61],
+			[6, -306.1, -451.3, 13, -313.1, -436.9, 1.3, 64],
+			[7, 265.56, -225.92, 20.9, 255.7, -249.1, 1.3, 64],
+			[8, -319.1, -448.1, 1.77, -316.0, -442.9, 1.65, 66],
+			[9, -313.46, -445.81, 1.75, -318, -444, 1.66, 68],
+			[10, 248.9, -230.1, 1.85, 246.1, -232.82, 1.63, 70],
+			[11, 252, -232, 1.84, 252, -235.9, 1.63, 68],
+			[12, -312.8, -447.6, 2, -315.95, -442.92, 1.83, 73],
+			[13, 254, -229, 2, 250, -234.65, 1.78, 72]]:
+			await t._view_at(MapData.at(Vector2(v[1],v[2]),v[3]),MapData.at(Vector2(v[4],v[5]),v[6]),"vista_v2dos"+str(v[0]),v[7])
+	if OS.get_cmdline_user_args().has("--cine-amarguillo"):
+		g.menu.close()
+		g.phase = "free"
+		g.player.visible = true
+		await t._frames(6)
+		await t._sorpasso_checks()
+	if OS.get_cmdline_user_args().has("--cine-amarguillo") and t.shots:
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = false
+		g.set_time(11.0)
+		g.set_rain(false,1e9)
+		for v in [[0, 354.74, 593.28, 1.85, 343.9, 582.5, 1.7, 67],
+			[1, 366.9, 554, 32, 346, 580, 1.2, 54],
+			[2, 362.45, 592.25, 17.4, 343.9, 582.5, 1.3, 64],
+			[3, 392, 588, 46, 349, 574, 1.2, 58],
+			[4, 344, 620, 42, 343, 573, 0.5, 62],
+			[5, 360.269, 577.374, 1.83, 355.912, 574.919, 2.1, 62],
+			[6, 350.398, 596.706, 1.9, 345.321, 594.532, 1.99, 60],
+			[7, 360.931, 573.834, 1.85, 352.163, 581.862, 1.76, 64],
+			[8, 352.814, 592.442, 2.4, 351.213, 583.622, 2.2, 66],
+			[9, 357.219, 574.898, 2.32, 356.359, 574.092, 2.38, 44],
+			[10, 367.456, 593.53, 21, 350.737, 584.502, 2, 68],
+			[11, 347.605, 598.721, 1.8, 349.93, 585.997, 1.9, 62],
+			[12, 364.434, 565.872, 2.1, 354.539, 577.462, 2, 55],
+			[13, 361.059, 579.279, 1.68, 356.439, 573.943, 2.1, 59]]:
+			await t._view_at(MapData.at(Vector2(v[1],v[2]),v[3]),MapData.at(Vector2(v[4],v[5]),v[6]),"vista_v2cine"+str(v[0]),v[7])
+	if OS.get_cmdline_user_args().has("--tres-fachadas") and t.shots:
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = false
+		g.set_time(11.0)
+		g.set_rain(false,1e9)
+		for v in [[0, -369, -42, 2.1, -347.9, -52.8, 2.9, 45],
+			[1, -396, -586, 1.8, -393, -596, 1.8, 60],
+			[2, -384, -592, 1.8, -410, -599, 1.8, 62],
+			[3, 287, -672, 2, 308, -672, 1.7, 60],
+			[4, -355, -54, 2.3, -347.8, -52.8, 3.0, 66],
+			[5, -409, -590, 27, -410, -600, 1, 63],
+			[6, -352.98, -58.8, 1.85, -347.89, -52.84, 2.45, 67],
+			[7, 293.01, -680.22, 1.85, 309.1, -667.0, 1.7, 67],
+			[8, -397.02, -606.36, 1.85, -407.9, -599.6, 1.7, 67],
+			[9, 276, -700, 39, 313, -666, 2, 58],
+			[10, -377, -635, 28, -411, -599, 1, 55],
+			[11, -360, -61, 18, -347, -53, 2, 55],
+			[12, 282.09, -680.72, 25.1, 309.1, -667.0, 1.3, 64],
+			[13, -397.39, -613.26, 13.8, -407.9, -599.6, 1.3, 64],
+			[14, -357.1, -58, 2, -347.9, -52.8, 3.35, 55],
+			[15, -388, -587.4, 1.98, -394, -592.5, 2.4, 62],
+			[16, 291.25, -672.4, 2, 297.2, -670.1, 2.74, 86],
+			[17, 286.1, -665.92, 1.8, 292.45, -671, 2.32, 73],
+			[18, 312, -682, 38, 311, -669, 2, 57],
+			[19, -386, -569, 24, -402, -597, 0.3, 58]]:
+			await t._view_at(MapData.at(Vector2(v[1],v[2]),v[3]),MapData.at(Vector2(v[4],v[5]),v[6]),"vista_v2fac"+str(v[0]),v[7])
+	if OS.get_cmdline_user_args().has("--cuatro-calles") and t.shots:
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = false
+		g.set_time(11.0)
+		g.set_rain(false,1e9)
+		for v in [[0, -379.1, -476.7, 40.7, -355.9, -508.6, 0.2, 68],
+			[100, -373.1, -477.2, 2.05, -355.9, -508.6, 1.53, 64],
+			[200, -338.7, -540.0, 2.05, -355.9, -508.6, 1.53, 64],
+			[300, -362.92, -497.85, 1.8, -364.26, -509.99, 1.84, 72],
+			[400, -349.64, -517.94, 1.8, -350.54, -505.89, 1.84, 72],
+			[18, 407.5, -223.1, 35.1, 422.7, -254.4, 0.2, 68],
+			[118, 413.2, -224.6, 2.05, 422.7, -254.4, 1.53, 64],
+			[218, 432.2, -284.2, 2.05, 422.7, -254.4, 1.53, 64],
+			[318, 422.69, -247.79, 1.8, 420.62, -261.05, 1.84, 72],
+			[418, 423.44, -263.3, 1.8, 425.81, -250.99, 1.84, 72],
+			[11, 724.8, 368.1, 19.7, 742.0, 381.9, 0.2, 68],
+			[111, 725.0, 373.8, 2.05, 742.0, 381.9, 1.53, 64],
+			[211, 759.0, 390.0, 2.05, 742.0, 381.9, 1.53, 64],
+			[311, 731.75, 375.88, 1.8, 739.04, 383.81, 1.84, 72],
+			[411, 745.31, 384.59, 1.8, 737.12, 376.23, 1.84, 72],
+			[23, 641.8, 542.2, 17.7, 657.5, 555.4, 0.2, 68],
+			[123, 641.9, 547.8, 2.05, 657.5, 555.4, 1.53, 64],
+			[223, 673.1, 563.0, 2.05, 657.5, 555.4, 1.53, 64],
+			[323, 649.57, 550.44, 1.8, 655.46, 556.63, 1.84, 72],
+			[423, 660.39, 557.92, 1.8, 652.71, 550.85, 1.84, 72]]:
+			await t._view_at(MapData.at(Vector2(v[1],v[2]),v[3]),MapData.at(Vector2(v[4],v[5]),v[6]),"vista_v2now"+str(v[0]),v[7])
+	if OS.get_cmdline_user_args().has("--pisadas"):
+		if OS.get_cmdline_user_args().has("--manzanas"):
+			await survey.run(t,g)
+		await preload("res://scripts/prueba_pisadas.gd").new().run(t,g,survey)
+		return
+	if OS.get_cmdline_user_args().has("--cinco-solares") and t.shots:
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = false
+		g.set_time(11.0)
+		g.set_rain(false,1e9)
+		for v in [[2,455.69,-317.28,1.8,466,-339,1.4,61],
+			[21,438,-313.0,1.8,468,-341,1.45,55],
+			[22,461,-302,35,461,-335,0,55],
+			[168,762.48,-182.2,1.76,774,-193,1.41,63],
+			[169,761.7,-202.5,1.8,770,-179,1.49,62],
+			[170,740,-183,39,771,-183,0,55],
+			[126,241.43,-856.53,1.8,243,-882,1.15,61],
+			[231,217.94,-887.2,1.8,244,-894,1.42,61],
+			[127,218,-827,33,241,-873,0,53],
+			[37,551.14,712.28,1.78,532,718,1.7,62],
+			[38,547,724,1.7,538,704,1.5,56],
+			[39,575,717,36,534,708,0,54],
+			[203,299.34,-693.26,1.8,284,-690,1.41,61],
+			[204,291,-675,1.75,294,-696,1.52,57],
+			[205,333,-674,46,276,-696,0,54]]:
+			await t._view_at(MapData.at(Vector2(v[1],v[2]),v[3]),MapData.at(Vector2(v[4],v[5]),v[6]),"vista_sol5a"+str(v[0]),v[7])
 	if OS.get_cmdline_user_args().has("--manzanas"):
 		await survey.run(t,g)
 		return
@@ -242,6 +536,141 @@ func run(t,g) -> void:
 	g.set_rain(false,1e9)
 	g.set_physics_process(false)
 	cam.current = true
+	if OS.get_cmdline_user_args().has("--tanda3"):
+		await _route_photos(t,g,cam,[
+			["t3_avenida",-279.0,129.44,2.50,-268.4,115.76,4.76,51],
+			["t3_a",-276.5,126.55,2.52,-268.35,114.64,3.54,57],
+			["t3_a2",-267.4,125.3,2.18,-269.3,117.18,3.68,65],
+			["t3_a3",-278.31,113.22,2.25,-270,115.5,3.82,65],
+			["t3_a4",-283.36,134.77,22,-267.5,114.32,2.1,43],
+			["t3_a5",-267.44,114.46,33,-267.44,114.36,0,49],
+			["t3_a6",-274.52,118.84,1.8,-271.88,112.0,2,68],
+			["t3_a7",-260.11,124.47,2.13,-272,118.43,3.52,53],
+			["t3_c",662.39,-77.76,2.52,651.62,-69.38,3.5,60],
+			["t3_c2",652.02,-79.52,2.35,650.18,-72.4,3.35,73],
+			["t3_c3",660,-62.12,2.31,652.27,-66.1,3.05,64],
+			["t3_c4",669.7,-84.62,22,650.9,-68.2,2,46],
+			["t3_c5",650.9,-69.41,33,650.9,-69.51,0,49],
+			["t3_c6",659.86,-69.4,1.82,654.22,-67.30,2.14,64],
+			["t3_c7",657.59,-55.03,2.17,653.42,-68.85,3.29,53]])
+		cam.queue_free()
+		return
+	if OS.get_cmdline_user_args().has("--tanda2"):
+		await _route_photos(t,g,cam,[
+			["t2_m",-522.4,-525.75,2.52,-532.15,-515.32,3.33,61],
+			["t2_m2",-532.3,-526.55,2.35,-533.58,-517.69,3.58,66],
+			["t2_m3",-522.34,-510.62,2.1,-531.61,-512.58,3.35,66],
+			["t2_m4",-512.1,-531.5,23,-535.12,-513.68,1.8,46],
+			["t2_m5",-519.57,-499.2,2.3,-532.4,-510.9,3.1,52],
+			["t2_t",-534.2,-590.25,2.52,-526.8,-606.22,2.6,60],
+			["t2_t2",-507.04,-594.6,2.52,-526,-599.4,2.83,57],
+			["t2_t3",-539.31,-609.83,2.5,-531.4,-618.2,3.27,66],
+			["t2_t4",-552.3,-580.1,28,-525.5,-608.54,1.6,50],
+			["t2_t5",-538.46,-601.74,2.15,-529.28,-612.7,3.46,64],
+			["t2_j",478.38,-75.09,2.52,464.9,-68.93,2.02,58],
+			["t2_j2",471.13,-55.58,2.52,463.02,-68.46,2.15,59],
+			["t2_j3",473.2,-67.24,2.1,465.1,-68.83,1.84,62],
+			["t2_j4",480,-90.1,21,461.25,-67.92,1.3,47],
+			["t2_j5",458.71,-80.6,2.27,460.54,-72.19,1.92,65]])
+		cam.queue_free()
+		return
+	if OS.get_cmdline_user_args().has("--tanda1"):
+		await _route_photos(t,g,cam,[
+			["t1_fl",-614.1,66.23,2.52,-624,65.35,2.94,68],
+			["t1_fl2",-621.75,76.43,2.5,-627.1,66.4,3.54,64],
+			["t1_fl3",-622.93,54.98,2.4,-626,65.4,2.62,65],
+			["t1_fl4",-604.95,70.52,2.4,-621.9,63.85,3.25,43],
+			["t1_fl5",-604,62.2,24,-626,64,0,50],
+			["t1_fl6",-626,64.1,34,-626,64,0,55],
+			["t1_le",615.41,336.62,2.52,626.8,328.94,3.86,66],
+			["t1_le2",625.89,338.1,2.43,626,331,3.92,83],
+			["t1_le3",616.95,323.8,2.52,626.7,327.5,3.89,76],
+			["t1_le4",619.59,314.23,2.53,627.9,326.12,3.64,58],
+			["t1_le5",611,344.6,20,627,326,1.3,46],
+			["t1_le6",627,326.15,31,627,326,0,55],
+			["t1_le7",616.56,335.1,1.8,621.53,331.87,2.7,61],
+			["t1_le8",611.6,339,2.47,626.8,328.94,3.69,49],
+			["t1_cr",308.98,410.27,2.52,298,402,3.33,72],
+			["t1_cr2",309.73,400.58,2.5,301,399.34,2.78,81],
+			["t1_cr3",311.76,391.78,2.5,302.65,391.32,3.43,79],
+			["t1_cr4",314.36,382.61,2.45,302.18,388.95,3.61,64],
+			["t1_cr5",298.56,409.61,2.5,299.5,402,2.89,77],
+			["t1_cr6",302.69,378.2,2.52,304,386.45,3.26,75],
+			["t1_cr7",311.27,420.61,2.4,305.8,404.7,3.39,50],
+			["t1_cr8",321.25,413,26,298.2,396,1.6,49],
+			["t1_cr9",298,396.1,40,298,396,0,55]])
+		return
+	if OS.get_cmdline_user_args().has("--aspas"):
+		await _route_photos(t,g,cam,[
+			["asp_cruce",-531.6,-527.5,2.52,-514,-519.3,3.8,53],
+			["asp_entrada",-525.23,-507.02,2.1,-514.6,-504.42,4.27,57],
+			["asp_placa",-519.87,-509.9,1.9,-515.54,-507.78,1.88,54],
+			["asp_escaparates",-519.06,-503.72,1.72,-513.87,-502.4,1.74,53],
+			["asp_turleque",-524.14,-524.7,2.5,-512.62,-515.72,3.8,56],
+			["asp_finca",-523.26,-516.98,2.13,-514.76,-510.07,4.47,56],
+			["asp_hierro",-522.2,-505.9,6.51,-514.5,-504.88,6.21,46],
+			["asp_costado",-517.27,-495.5,2.16,-514.52,-506.94,3.78,57],
+			["asp_real",-531.58,-527.5,2.53,-514.22,-521.69,2.98,60.4],
+			["asp_angulo",-522.86,-512.75,2.1,-514.12,-506.93,3.88,57],
+			["asp_chaflan",-522.4,-521.63,2.23,-511.38,-512.24,4.76,51],
+			["asp_porton",-519.55,-519.27,1.73,-513.21,-513.95,2.02,52],
+			["asp_frente",-506.4,-522.32,3.81,-504.6,-513.7,4.34,61],
+			["asp_tejas",-524.6,-528.26,22.3,-507.14,-507.61,3.78,48],
+			["asp_planta",-506,-507,33,-506,-508,0,57],
+			["asp_luces",-523.2,-515.4,2.18,-512.39,-507.82,3.33,55]])
+		cam.queue_free()
+		return
+	if OS.get_cmdline_user_args().has("--vista-alegre"):
+		await _route_photos(t,g,cam,[
+			["va_boca",806.93,691.18,2.52,792.42,689.32,2.52,60.4],
+			["va_norte",806.93,691.18,2.52,811.14,669.43,2.52,60.4],
+			["va_salida",780.35,689.9,1.96,803.17,691.67,1.28,56],
+			["va_naves",792.3,692.6,2.03,805.6,685,1.7,62],
+			["va_giro",813.15,700.8,2.26,798.12,684.45,1.75,52],
+			["va_pretil",807.42,680.5,1.88,810.63,655.14,2.34,55],
+			["va_regreso",815.03,648.73,2.48,803.38,686,1.63,47],
+			["va_bosque",779.1,687.38,2.13,792.43,680.56,1.17,60],
+			["va_lateral",823.5,677,12,796.58,678.3,1,55],
+			["va_alta",821,702,39,798,670,1,61],
+			["va_planta",795,671,72,795,670,0,58],
+			["va_ceda",791.4,691.7,3.8,805,691.5,0.2,54],
+			["va_noche",811.3,695.1,2.12,798,686,1.7,59]])
+		cam.queue_free()
+		return
+	if OS.get_cmdline_user_args().has("--esquina-palma"):
+		await _route_photos(t,g,cam,[
+			["ep_cruce",-173.88,-143.19,2.52,-162.47,-146.9,2.52,60.4],
+			["ep_oliva",-180.35,-146.22,2.27,-166.4,-144.08,3.05,45],
+			["ep_chaflan",-170.8,-140.42,1.97,-165.27,-144.3,3.19,66],
+			["ep_palma",-161.67,-133.94,1.92,-161.17,-141.28,3.41,62],
+			["ep_porton",-153.05,-129.3,2.27,-163.2,-142.87,2.75,47],
+			["ep_arroyuelo",-166.65,-157.23,1.95,-164.6,-146.4,2.89,57],
+			["ep_acera",-165.6,-152.42,1.98,-165.07,-143.9,2.25,66],
+			["ep_calle",-170.3,-150.2,1.75,-160,-144.61,2.35,57],
+			["ep_balcon",-170.76,-138.8,5.25,-163.55,-144.8,4.52,44],
+			["ep_tejas",-177.6,-135.7,17.4,-161.13,-143.3,1.8,53],
+			["ep_planta",-161.1,-142,25,-161.1,-143,0,58]])
+		cam.queue_free()
+		return
+	if OS.get_cmdline_user_args().has("--oliva"):
+		await _route_photos(t,g,cam,[
+			["oli_sur",-173.88,-143.19,2.52,-176.78,-131.55,2.52,60.4],
+			["oli_palma",-173.88,-143.19,2.52,-162.47,-146.9,2.52,60.4],
+			["oli_norte",-174.7,-143,2.22,-162.32,-164.2,2.12,57],
+			["oli_rev",-195.4,-93.9,2.16,-181.6,-126.5,2.08,54],
+			["oli_top",-179,-130,53,-179,-131,0,66],
+			["oli_alta",-155,-178,20,-184.5,-120,0.3,53],
+			["oli_baja",-180.8,-128.52,1.63,-193.91,-98.7,1.8,53],
+			["oli_izq",-173.1,-134.9,1.98,-182.8,-111.5,2.1,57],
+			["oli_dcha",-184.3,-135.4,1.98,-191.9,-117.7,2.2,59],
+			["oli_e",-189.2,-138.8,6,-176.7,-124.7,1.5,63],
+			["oli_o",-168.3,-121.4,6,-195,-122,1.5,63],
+			["oli_toledo",-157.3,-173.7,2.14,-177.15,-138.9,2,54],
+			["oli_cen",-184.7,-119.3,29,-184.7,-120.3,0.1,73],
+			["oli_pie",-190.04,-106.5,1.71,-176,-142,2,53],
+			["oli_lado",-186.27,-149.4,2.2,-170,-140,1.8,65]])
+		cam.queue_free()
+		return
 	if OS.get_cmdline_user_args().has("--ruisenor"):
 		for i in rui.BAYS.size():
 			rui.park_next(g)
@@ -1348,6 +1777,321 @@ func _cipreses_views(t,cam: Camera3D) -> void:
 		await RenderingServer.frame_post_draw
 		t.get_viewport().get_texture().get_image().save_jpg("res://shots/tapias_%s.jpg"%v[0],0.96)
 
+func _check_vista_alegre(t,g) -> void:
+	var v = g.world.StreetFaces.VistaAlegre
+	var out_ok := true
+	for i in range(v.MOUTH,v.FIRST):
+		out_ok = out_ok and MapData.drivable(MapData.seg_between(i+1,i)) and g.traffic.one_way_ok(i+1,i) and not g.traffic.one_way_ok(i,i+1)
+	t._check(out_ok and MapData.one_way_says(301,300)==0,"Vista Alegre | last block exit only")
+	var way := [296,590,591,2258,2257,1298,1297,1296,3203,1310,3200,3201,3202,300]
+	var unavailable := []
+	for i in way.size()-1:
+		var s = MapData.seg_between(way[i],way[i+1])
+		if s==null or not MapData.drivable(s) or not g.traffic.one_way_ok(way[i],way[i+1]):
+			unavailable.append(way[i])
+	t._check(unavailable.is_empty(),"Vista Alegre | inbound access via Rafael Alberti, blocked links "+str(unavailable))
+	# The survey starts at the title, before the first normal traffic tick.
+	g.semaforos.tick(0.0)
+	var lights = g.traffic.lights
+	t._check(lights!=null,"Vista Alegre | traffic controller registered")
+	if lights==null:
+		return
+	var driver := {"a":298,"b":297}
+	var nose := 2.0
+	var near: Vector2 = v.street(v.LINE+nose+0.22,-1.05)
+	for lap in 2:
+		driver.a = 298
+		driver.b = 297
+		var approach: float = lights.gap(driver,v.street(26.0,-1.05),nose,9.0)
+		driver.a = 297
+		driver.b = 296
+		var gap: float = lights.gap(driver,near,nose,2.1)
+		lights.held(driver,0.5)
+		var waited: bool = lights.gap(driver,near,nose,0.0)>=0
+		lights.held(driver,0.72)
+		t._check(approach>15 and absf(gap-0.22)<0.01 and waited and lights.gap(driver,near,nose,0.0)<0,
+			"Vista Alegre | approach, full stop and release, lap "+str(lap+1))
+	t._check(lights.gap({"a":296,"b":590},v.road(1.0,1.0),nose,8.0)<0,"Vista Alegre | no stop on highway")
+	var layout: Dictionary = v.plan()
+	for row in layout.signs:
+		var found := 0
+		for mast in g.world.senales_urbanas.posts:
+			if Vector2(mast.position.x,mast.position.z).distance_to(row[0])<0.08 and mast.get_meta("panel")==row[2] and Vector2(sin(mast.rotation.y),cos(mast.rotation.y)).dot(row[1])>0.99:
+				found += 1
+		t._check(found==1,"Vista Alegre | facing "+row[2])
+	var planted := 0
+	for tree in g.world.tree_info:
+		var p: Vector2 = tree.p
+		if p.distance_squared_to(v.O)>80*80:
+			continue
+		for row in layout.grove:
+			if p.distance_to(Vector2(row[0],row[1]))<0.04:
+				planted += 1
+	t._check(planted==layout.grove.size(),"Vista Alegre | trees on site "+str(planted))
+	var survey = preload("res://scripts/prueba_manzanas.gd").new()
+	var cast = survey._player_shape()
+	var space = g.world.get_world_3d().direct_space_state
+	cast.collision_mask = 1|8|16
+	for sign_side: int in [-1,1]:
+		var blocked := []
+		for i in 121:
+			var p: Vector2 = v.street(7.5+i*0.2,sign_side*4.34)
+			cast.transform = Transform3D(Basis(),Vector3(p.x,MapData.foot(p)+0.87,p.y))
+			if not space.intersect_shape(cast,1).is_empty():
+				blocked.append(p)
+		t._check(blocked.is_empty(),"Vista Alegre | pavement %d obstacles %s" % [sign_side,blocked])
+	for area in [[15,8.32,true],[19,-7.41,true],[28,-7.41,false]]:
+		var p: Vector2 = v.road(area[0],area[1])
+		cast.transform = Transform3D(Basis(),Vector3(p.x,MapData.foot(p)+0.87,p.y))
+		t._check(space.intersect_shape(cast,1).is_empty()!=area[2],"Vista Alegre | rail or gap "+str(area))
+
+func _check_tanda3(t,g,survey) -> void:
+	var space = g.world.get_world_3d().direct_space_state
+	var cast = survey._player_shape()
+	for plot in g.world.StreetFaces.Cerradas.corner_plans():
+		var ring: PackedVector2Array = plot.outline
+		t._check(MapData.outlines.count(ring)==1 and MapData.sin_paso.has(ring),plot.id+" | closed plot")
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i+1)%ring.size()]
+			var gaps := []
+			for j in 41:
+				cast.transform = Transform3D(Basis(),MapData.at(a.lerp(b,j/40.0),0.84))
+				if space.intersect_shape(cast,1).is_empty():
+					gaps.append(j)
+			t._check(gaps.is_empty(),"%s | wall %s gaps %s" % [plot.id,a,gaps])
+	# These two old survey lines entered private lots. Check the first
+	# contact at the street, independently of props or the walls behind.
+	for run in [
+			[[-274.989,119.122],[-270.772,118.185],[-264.572,108.885]],
+			[[658.538,-66.297],[654.312,-67.193],[643.152,-58.513]]]:
+		var hit: float = survey._walk(space,cast,run)
+		t._check(hit>2.0 and hit<4.3,"Tanda 3 | closed facade from "+str(run[0])+" at "+str(hit))
+	cast.collision_mask = 1|8|16
+	for run in [
+			[[-272.4,116.3],[-271.7,120.99],[-264.1,120.41]],
+			[[649.1,-75.5],[656.63,-73.25],[653.74,-58.8]]]:
+		survey.pavements.append(["tanda3",run])
+		var blocked: float = survey._walk(space,cast,run)
+		t._check(blocked<0,"Tanda 3 | walk from "+str(run[0])+" blocked at "+str(blocked))
+
+func _check_tanda2(t,g,survey) -> void:
+	var space = g.world.get_world_3d().direct_space_state
+	var cast = survey._player_shape()
+	var join: Vector2 = g.world.StreetFaces.Esquinas.Survey.MONJAS_JOIN
+	t._check(MapData.houses.any(func(h): return h.id=="cip_m119" and Vector2(h.o[0],h.o[1]).distance_to(join)<0.02),"Monjas | old roof ends against upper floor")
+	for plot in g.world.StreetFaces.Esquinas.second_plans():
+		var p: PackedVector2Array = plot.outline
+		t._check(MapData.outlines.count(p)==1 and MapData.sin_paso.has(p),plot.id+" | closed plot")
+		var n: int = {"monjas_porche":3,"juan_cocheras":2,"lindero_consuegra":1}[plot.id]
+		for i in n:
+			var out := -p[i].direction_to(p[i+1]).orthogonal()
+			cast.collision_mask = 1
+			var holes := []
+			for j in 51:
+				var pos := p[i].lerp(p[i+1],j/50.0)+out*0.085
+				cast.transform = Transform3D(Basis(),MapData.at(pos,0.84))
+				if space.intersect_shape(cast,1).is_empty():
+					holes.append(j)
+			t._check(holes.is_empty(),"%s | wall %d gaps %s" % [plot.id,i,holes])
+		for row in plot.grove:
+			var pos := Vector2(row[0],row[1])
+			t._check(g.world.tree_info.any(func(tree): return tree.p.distance_to(pos)<0.05),"Consuegra | tree on sidewalk "+str(pos))
+	cast.collision_mask = 1|8|16
+	for run in [
+			[Vector2(-526.21,-504.47),Vector2(-528.53,-516.03),Vector2(-532.77,-519.3),Vector2(-534.9,-519.85)],
+			[Vector2(467.18,-62.41),Vector2(468.98,-71.55),Vector2(459.16,-76.38)],
+			[Vector2(-531.0,-600.49),Vector2(-505,-596.88)],
+			[Vector2(-530,-603),Vector2(-519,-608),Vector2(-509,-604)]]:
+		var path := []
+		for pt in run:
+			path.append(survey._point(pt))
+		survey.pavements.append(["tanda2",path])
+		var blocked: float = survey._walk(space,cast,path)
+		t._check(blocked<0,"Tanda 2 | walk from "+str(run[0])+" blocked at "+str(blocked))
+
+func _check_tanda1(t,g,survey) -> void:
+	var space = g.world.get_world_3d().direct_space_state
+	var cast = survey._player_shape()
+	for plot in g.world.StreetFaces.Esquinas.plans():
+		var p: PackedVector2Array = plot.outline
+		var n: int = {"patio_florido":2,"lepanto_paz":3,"tapia_cristo":4}[plot.id]
+		t._check(MapData.outlines.count(p)==1 and MapData.sin_paso.has(p),plot.id+" | closed private plot")
+		for row in plot.signs:
+			var found := 0
+			for mast in g.world.senales_urbanas.posts:
+				if Vector2(mast.position.x,mast.position.z).distance_to(row[0])<0.08 and mast.get_meta("panel")==row[2] and Vector2(sin(mast.rotation.y),cos(mast.rotation.y)).dot(row[1].normalized())>0.99:
+					found += 1
+			t._check(found==1 and MapData.road_edge_dist(row[0])>0.23,plot.id+" | one post on pavement "+row[2])
+		var corner = g.world.StreetFaces.Esquinas.Survey
+		if plot.id=="lepanto_paz":
+			var wall: Vector2 = corner.LE_FRONT.direction_to(p[0])
+			t._check(absf(wall.cross(p[0].direction_to(p[1])))<0.01,"Lepanto | neighbour flush with terrace")
+			for model in g.world.casas:
+				if model.id=="dja_l13":
+					t._check(model.spot(model.length,0).distance_to(corner.LE_FRONT)<0.05,"Lepanto | Don Juan front ends on new corner")
+					break
+			p = p.slice(0,n+1)
+			p.insert(0,corner.LE_FRONT+wall*2.35)
+			n += 1
+		if plot.id=="tapia_cristo":
+			t._check(absf(p[3].direction_to(p[4]).cross(p[4].direction_to(corner.CR_SIDE)))<0.03,"Cristo | house in line with boundary")
+			p = p.slice(0,n+1)
+			p.append(corner.CR_SIDE)
+			p.append(corner.CR_FRONT)
+			p.append(corner.CR_FRONT.move_toward(corner.CR_NEIGHBOR,2.0))
+			n += 3
+		var path := []
+		for i in n:
+			var axis := p[i].direction_to(p[i+1])
+			var out := -axis.orthogonal()
+			var gaps := []
+			cast.collision_mask = 1
+			for j in 51:
+				var pos := p[i].lerp(p[i+1],j/50.0)+out*0.095
+				cast.transform = Transform3D(Basis(),MapData.at(pos,0.84))
+				if space.intersect_shape(cast,1).is_empty():
+					gaps.append(j)
+			t._check(gaps.is_empty(),"%s | wall %d gaps %s" % [plot.id,i,gaps])
+			# Round the corner and continue on the next stretch without
+			# clipping the wall or having to go round a post via the road.
+			if i==0:
+				path.append(survey._point(p[i]+axis*0.67+out*0.69))
+			else:
+				var prev := -p[i-1].direction_to(p[i]).orthogonal()
+				path.append(survey._point(p[i]+(prev+out)*0.69/(1+prev.dot(out))))
+			if i==n-1:
+				path.append(survey._point(p[i+1]-axis*0.67+out*0.69))
+		cast.collision_mask = 1|8|16
+		survey.pavements.append(["tanda1",path])
+		var blocked: float = survey._walk(space,cast,path)
+		t._check(blocked<0,plot.id+" | pavement, blocked at "+str(blocked))
+		for pos in path:
+			t._check(MapData.road_edge_dist(Vector2(pos[0],pos[1]))>0.37,plot.id+" | pavement width "+str(pos))
+
+func _check_aspas(t,g) -> void:
+	var model = null
+	for h in g.world.casas:
+		if h.id=="cip_x2":
+			model = h
+			break
+	t._check(model!=null,"Aspas | corner house present")
+	if model==null:
+		return
+	var signs := []
+	for label in model.find_children("*","Label3D",true,false):
+		signs.append(label.text.replace(" ",""))
+	t._check(signs.has("ASESORÍALASASPAS") and signs.has("9"),"Aspas | office and portal")
+	var ring := PackedVector2Array()
+	for v in model.pieces[0].ring:
+		ring.append(model.spot(v.x,v.y))
+	var space = g.world.get_world_3d().direct_space_state
+	var cast = preload("res://scripts/prueba_manzanas.gd").new()._player_shape()
+	# Walk along both streets and across the mouth of the recess. The
+	# closed office door itself is one metre further back than the rail.
+	for edge in [[3,2],[2,1],[1,0],[0,14],[14,13],[16,15]]:
+		var a := ring[edge[0]]
+		var b := ring[edge[1]]
+		var out := -a.direction_to(b).orthogonal()
+		for wall in [false,true]:
+			if (wall and edge[0]==0) or (not wall and edge[0]==16):
+				continue
+			var failed := []
+			cast.collision_mask = 1 if wall else (1|8|16)
+			for i in 41:
+				var p := a.lerp(b,i/40.0)+out*(0.09 if wall else 0.69)
+				cast.transform = Transform3D(Basis(),Vector3(p.x,MapData.foot(p)+0.87,p.y))
+				if space.intersect_shape(cast,1).is_empty()==wall:
+					failed.append(i)
+			t._check(failed.is_empty(),"Aspas | %s %d gaps or obstructions %s" % ["facade" if wall else "walk",edge[0],failed])
+
+func _check_esquina_palma(t,g) -> void:
+	var layout = g.world.StreetFaces.Oliva
+	var ring := PackedVector2Array(layout.HOUSE)
+	t._check(MapData.outlines.count(ring)==1,"Palma | a single footprint at the corner")
+	var space = g.world.get_world_3d().direct_space_state
+	var survey = preload("res://scripts/prueba_manzanas.gd").new()
+	var cast = survey._player_shape()
+	# Include the ends of the walls in the collision check.
+	for i in 2:
+		var a := ring[i]
+		var b := ring[i+1]
+		var out := -a.direction_to(b).orthogonal()
+		var gaps := []
+		for j in 41:
+			var p := a.lerp(b,j/40.0)+out*0.09
+			cast.transform = Transform3D(Basis(),Vector3(p.x,MapData.foot(p)+0.87,p.y))
+			if space.intersect_shape(cast,1).is_empty():
+				gaps.append(p)
+		t._check(gaps.is_empty(),"Palma | wall %d gaps %s" % [i,gaps])
+	# Come down off the high walk. Round the tree on the house side, then
+	# follow the turn around the projecting corner of Palma 18 to its door.
+	var path := PackedVector2Array([layout.at(-15.55,5.86),layout.at(-11.50,5.86),
+		Vector2(-166.85,-143.29),Vector2(-166.55,-142.68),Vector2(-166.10,-142.35),
+		Vector2(-159.23,-137.93),Vector2(-158.38,-136.50),Vector2(-157.93,-135.97),
+		Vector2(-155.54,-134.72)])
+	cast.collision_mask = 1|8|16
+	for i in path.size()-1:
+		var a := path[i]
+		var b := path[i+1]
+		var n := ceili(a.distance_to(b)/0.14)
+		var hits := []
+		for j in n+1:
+			var p := a.lerp(b,float(j)/n)
+			cast.transform = Transform3D(Basis(),Vector3(p.x,MapData.foot(p)+0.87,p.y))
+			if space.intersect_shape(cast,1).is_empty():
+				continue
+			hits.append(p)
+		t._check(hits.is_empty(),"Palma | walk %d blocked %s" % [i,hits])
+
+func _check_oliva(t,g) -> void:
+	var world = g.world
+	var layout = world.StreetFaces.Oliva
+	var count := 0
+	var high := 0
+	var cells := {}
+	var first := -1
+	for i in world.tree_info.size():
+		var tree: Dictionary = world.tree_info[i]
+		var p: Vector2 = tree.p
+		if tree.kind!=4 or p.distance_to(layout.O)>50:
+			continue
+		if first<0:
+			first = i
+		count += 1
+		cells[tree.lm] = true
+		var floor_y := MapData.foot(p)
+		if layout.High.on(p):
+			high += 1
+		t._check(absf(tree.shape.position.y-2.0-floor_y)<0.02 and MapData.road_edge_dist(p)>0.42,
+			"Oliva | trunk on pavement "+str(p))
+	t._check(count==19 and high==18 and cells.size()==2,"Oliva | %d trees, %d on high pavements, %d canopy batches"%[count,high,cells.size()])
+	if first>=0 and DisplayServer.get_name()!="headless":
+		var tree: Dictionary = world.fell_tree(first)
+		var gone: Transform3D = tree.lm.get_instance_transform(tree.leaf_i)
+		world.unfell_tree(first)
+		t._check(gone.origin.y<-40 and tree.lm.get_instance_transform(tree.leaf_i).is_equal_approx(tree.xf_l),
+			"Oliva | clipped crown restored after collision")
+	var space = world.get_world_3d().direct_space_state
+	var cast = preload("res://scripts/prueba_manzanas.gd").new()._player_shape()
+	cast.collision_mask = 1|8|16
+	# The shared ground-level survey runs below the deck on this street.
+	# Follow the actual floor along both pavements and across the two garage openings.
+	for route in [[6.5,5.45,47.0,5.45],[6.9,-5.43,35.8,-5.43],[35.8,-5.43,47.0,-5.25],
+			[-13.65,5.5,-29.1,5.5],[19.44,4.0,19.44,6.1],[29.37,-4.0,29.37,-5.98],
+			[3.0,-4.9,3.0,4.9]]:
+		var a: Vector2 = layout.at(route[0],route[1])
+		var b: Vector2 = layout.at(route[2],route[3])
+		var steps := ceili(a.distance_to(b)/0.22)
+		var blocked := Vector2.ZERO
+		for i in steps+1:
+			var p := a.lerp(b,float(i)/steps)
+			cast.transform = Transform3D(Basis(),Vector3(p.x,MapData.foot(p)+0.87,p.y))
+			if not space.intersect_shape(cast,1).is_empty():
+				blocked = p
+				break
+		t._check(blocked==Vector2.ZERO,"Oliva | pass "+str(route)+" obstacle "+str(blocked))
+
 func _check_ruisenor(t,h) -> void:
 	var space = h.get_world_3d().direct_space_state
 	var access = preload("res://scripts/prueba_manzanas.gd").new()
@@ -1599,7 +2343,7 @@ func _turleque_views(t,g,cam: Camera3D) -> void:
 
 func _route_photos(t,g,cam: Camera3D,views: Array) -> void:
 	for v in views:
-		if v[0]=="tur_noche":
+		if v[0] in ["tur_noche","va_noche","asp_luces"]:
 			g.set_time(22.5)
 			g.lights._snap = true
 			g.lights.tick(0.55,Vector2(v[1],v[2]))

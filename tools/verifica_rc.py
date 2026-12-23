@@ -15,12 +15,18 @@ SCRIPTS = ('game agenda almanaque barrudo carga_pared diario diario_textos ficha
            'inventario libreta mostrador plano_turistico probador tablon testamento npc mercao '
            'fondo_panoramico preferencias partidas menu touch settings intro '
            'olivas recuerdos luces_navidad cabalgata roscon_reyes garaje_casa copa_mototruca '
-           'caza_perdiz amistad corrillos gachitas brofost primo medianeras luces_real').split()
+           'caza_perdiz amistad corrillos gachitas brofost primo medianeras luces_real '
+           'noche_autos recuerdo_taxi z15_oro bici_ana mobileta_loli turnos_loli turnos_moda '
+           'gaseosas gaseosas_body descanso_reparto boyo boyo_dentro catalogo_boyo '
+           'cine_amarguillo vista_alegre villacanas_motor entradas_norte don_pedro '
+           'atajo_gallinero arroyuelo_oliva calles_recuperadas cierres_segunda cipreses_aspas '
+           'esquinas_cerradas esquinas_pendientes fachadas_segunda portal_parto solares_bordes '
+           'tapias_repaso travesia_rollo').split()
 IMAGES = 'agenda almanaque diario ficha libreta morral mostrador plano probador tablon testamento'.split()
 CHRISTMAS = ('aguinaldo banda banda_cabalgata banda_faroles desfile_copos desfile_estrella '
              'desfile_mantecaos desfile_nevada desfile_parchis desfile_regalos desfile_reyes '
              'desfile_trineo palmas patio patio_escarcha patio_recreo ronda ronda_botella ronda_lumbre sala').split()
-ART = ('diario/olivas.png', 'recuerdos/navidad.png', 'brofost/rotulo.svg',
+ART = ('diario/autos.png', 'premium/honor.png', 'diario/olivas.png', 'recuerdos/navidad.png', 'brofost/rotulo.svg',
        'brofost/helados.svg', 'primo/primo_pri.svg', 'primo/primo_arm.svg')
 
 
@@ -64,7 +70,8 @@ def index(stream, *, desktop_offsets=None):
                  'data/camunas/map.json', 'project.binary'):
         require(records[name][0], name)
     require(not any(k.startswith(('scripts/selftest.gd', 'scripts/prueba_', 'shots/')) for k in records), 'test data')
-    for key in ('data/aceras_enlaces.json', 'data/medianeras.json', 'scripts/luces_real.gdshader'):
+    for key in ('data/aceras_enlaces.json', 'data/aceras_repaso.json', 'data/aceras_suelos.json',
+                'data/misiones.json', 'data/medianeras.json', 'scripts/luces_real.gdshader'):
         require(key in records and records[key][0] > 0, 'missing ' + key)
     for key, prefix in new_assets():
         require(key + '.import' in records, 'missing import ' + key)
@@ -84,6 +91,7 @@ def radio(files, read):
 
 
 def mobile(play):
+    import android_canvas
     project = android_copia.COPY_PLAY if play else android_copia.COPY
     tablas_movil.verify(project)
     for src in (android_copia.SRC / 'scripts').glob('*.gd'):
@@ -92,6 +100,9 @@ def mobile(play):
     with zipfile.ZipFile(DIST / ('Matritellus.aab' if play else 'Matritellus.apk')) as z:
         names = z.namelist()
         require(len(names) == len(set(names)) and z.testzip() is None, 'invalid ZIP')
+        native = ('base/' if play else '') + 'lib/arm64-v8a/' + android_canvas.LIB
+        require(android_canvas.build_id(z.read(native)) == android_canvas.build_id(android_canvas.template()),
+                'Android canvas template mismatch')
         sparse, = [k for k in names if k.endswith('assets/assets.sparsepck')]
         prefix = sparse[:-len('assets.sparsepck')]
         with z.open(sparse) as f:
@@ -107,7 +118,7 @@ def mobile(play):
             n, = struct.unpack_from('<I', raw, pos)
             args.append(raw[pos+4:pos+4+n].decode())
             pos += 4 + n
-        opts = ['--'] + android_copia.MOBILE_ARGS.split()
+        opts = android_copia.ANDROID_ENGINE.split() + ['--'] + android_copia.MOBILE_ARGS.split()
         require(args[:len(opts)] == opts and not set(args).intersection(
             ('--timing', '--respiros', '--selftest', '--envio-prueba', '--perfil-grafico')), args)
         update = any(b'Lorg/matritellus/update/MatriUpdate;' in z.read(k) for k in names if k.endswith('.dex'))

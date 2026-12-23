@@ -27,7 +27,7 @@ const STEP_NEWS := {"deliver": "aceite", "wake": "velatorio", "josefa_back": "mo
 ## chisme_<id>, the user's, 25 Nov 2026)
 const NEWS := ["aceite", "velatorio", "movil", "firmas", "puente", "menu", "pintadas", "recress", "sabotaje", "ajedrez",
 	"perros_atropello", "perros_caricias", "arreglo_toros", "arreglo_estacion", "arreglo_cavernas", "juani",
-	"careta", "trapos", "mazo", "hermanos_noria", "petanca", "sintrom", "archivo", "olivas",
+	"careta", "trapos", "mazo", "hermanos_noria", "petanca", "sintrom", "archivo", "olivas", "autos",
 	"herencia", "vizum", "koke", "xandro", "eco", "casa", "jamon", "tomasa", "pili", "pili_diaria",
 	"javi", "bragas", "recao", "bego", "rey_bomba", "toalla_heredia", "mototruca", "paseito", "perdices", "pisto"]
 
@@ -84,6 +84,7 @@ func restore_local_news() -> void:
 		"sintrom": s.get("sintrom","")=="done",
 		"archivo": s.get("archivo_maruja","")=="done",
 		"olivas": s.get("olivas","")=="done",
+		"autos": s.get("autos","")=="done",
 		"hermanos_noria": int(s.get("noria_hermanos",0))>=5,
 		"petanca": int(s.get("petanca",0))>=6
 	}

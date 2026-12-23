@@ -78,6 +78,8 @@ func shops() -> Array:
 		var su = G.world.get(sid) if G.world != null else null
 		if su != null and su.get("tienda") != null:
 			out.append(su.tienda)
+	if G.world!=null and G.world.get("boyo")!=null:
+		out.append(G.world.boyo.tienda)
 	var ch = G.world.get("chinos") if G.world != null else null
 	if ch != null and ch.get("tienda") != null:   # los chinos del Arroyuelo (its set: chinos_dentro.gd)
 		out.append(ch.tienda)
@@ -216,7 +218,7 @@ func set_at(p: Vector2):
 ## proposal 2 of 28 Nov 2026, the user: "Venga y 2 y 3 también". Each set and the words for it, by where the game
 ## keeps it: [what it hangs from ("" the game itself, else a key of the world), its field, the words' key].
 const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], ["comunal", "tienda", "set_rocas"],
-	["noche", "tienda", "set_noche"], ["chinos", "tienda", "set_chinos"], ["bancosancho", "tienda", "set_copisteria"],
+	["noche", "tienda", "set_noche"], ["chinos", "tienda", "set_chinos"], ["boyo", "tienda", "set_boyo"], ["bancosancho", "tienda", "set_copisteria"],
 	["bancosancho", "banco", "set_banco"], ["correos", "tienda", "set_correa"], ["merkocarry", "tienda", "set_merkocarry"],
 	["merkocarry", "trasera", "set_merkocarry"], ["ferial", "aseos", "set_aseos"], ["silo", "dentro", "set_silo"],
 	["asador", "dentro", "set_asador"], ["aldonza", "dentro", "moda_aldonza"], ["koketa", "dentro", "moda_koketa"],

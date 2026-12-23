@@ -135,7 +135,7 @@ func run(t,g) -> void:
 	c.place(g._paca_boot[0],g._paca_boot[1])
 	g.money = 800
 	await t._frames(4)
-	for kind in ["pitufo","tricornio","yondir","tractor","brofost","primo"]:
+	for kind in ["pitufo","tricornio","yondir","tractor","brofost","primo","gaseosas"]:
 		c = Car.new()
 		g.add_child(c)
 		c.setup(kind,Car.SPECS[kind].colors[0],pos,h)
@@ -164,7 +164,7 @@ func run(t,g) -> void:
 			_check_rims(t,c,Models.Y_YELLOW)
 		else:
 			_tap(g,"horn")
-			var van: bool = kind in ["brofost","primo"]
+			var van: bool = kind in ["brofost","primo","gaseosas"]
 			if van:
 				t._check(ui.visible and ui.model is Car and ui.model!=c,kind+" independent preview")
 				if not ui.visible or not (ui.model is Car):

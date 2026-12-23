@@ -24,6 +24,8 @@ const GREEN := Color(0.55, 1.0, 0.55)
 var G
 var on := false
 var night_shot := false
+const ZOOM_STEPS := [1.0, 1.5, 2.0, 3.0, 4.0]
+var zoom_step := 0
 var aim := false                      # the centre square (the hunt)
 var meter := -1.0                     # 0..1 the meter under it (the hunt), -1 none
 var t := 0.0                          # how long it has been recording
@@ -233,8 +235,35 @@ func can() -> bool:
 	return G.in_car == null and not G.indoors and G.player != null and G.phone_call == null and G.dlg == null \
 		and (G.phase == "play" or G.phase == "free")
 
+func handle_input(e: InputEvent) -> bool:
+	if not on or not can() or G.paused or G.map_open or G.cine_lock:
+		return false
+	if e.is_action_pressed("cam_mode"):
+		return toggle()
+	if e.is_action_pressed("radio"):
+		_night(not night_shot)
+		Sfx.beep(990.0 if night_shot else 660.0, 0.04, 1, -18.0)
+		return true
+	var step := 0
+	if e.is_action_pressed("visor_in"):
+		step = 1
+	elif e.is_action_pressed("visor_out"):
+		step = -1
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			step = 1
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			step = -1
+	if step == 0:
+		return false
+	zoom_step = clampi(zoom_step + step, 0, ZOOM_STEPS.size() - 1)
+	return true
+
 func toggle() -> bool:
 	if on:
+		# During the hunt first-person mode automatically raises the camera.
+		if breath_on:
+			_was_cam = 0
 		set_on(false)
 		return true
 	if not can():
@@ -250,6 +279,7 @@ func set_on(v: bool, night := -1) -> void:
 		return
 	on = v
 	visible = v
+	zoom_step = 0
 	t = 0.0
 	if v:
 		_was_cam = int(G.foot_cam)
@@ -259,6 +289,7 @@ func set_on(v: bool, night := -1) -> void:
 		Sfx.beep(1320.0, 0.05, 1, -16.0)
 	else:
 		_night(false)
+		G.cam.fov = float(Settings.data["fov"])
 		aim = false
 		meter = -1.0
 		sub = ""
@@ -301,6 +332,10 @@ func tick(dt: float) -> void:
 	if not G.foot_fp() or G.in_car != null or G.indoors:      # (in the car, through a door, a call: put away)
 		set_on(false)
 		return
+	# Magnify the lens only. Leave the third-person follow distance alone.
+	var base := float(Settings.data["fov"])
+	var target := rad_to_deg(2.0 * atan(tan(deg_to_rad(base) * 0.5) / float(ZOOM_STEPS[zoom_step])))
+	G.cam.fov = lerpf(G.cam.fov, target, 1.0 - exp(-15.0 * dt)) if absf(G.cam.fov - target) > 0.01 else target
 	t += dt
 	sub_t = maxf(0.0, sub_t - dt)
 	flash_a = maxf(0.0, flash_a - dt * 1.6)
@@ -311,9 +346,13 @@ func tick(dt: float) -> void:
 	_grain.position = Vector2(randf_range(-64, 0), randf_range(-64, 0))
 	_view.queue_redraw()
 
+func _readout(font: Font, pos: Vector2, text: String, px: int) -> void:
+	_view.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color(0,0,0,0.42))
+	_view.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color.WHITE)
+
 func _draw_view() -> void:
 	var s: Vector2 = _view.size
-	var u: float = s.y / 720.0
+	var u: float = minf(s.y / 720.0, s.x / 900.0)
 	var white := Color(1, 1, 1, 0.9)
 	var m := 34.0 * u
 	var l := 46.0 * u
@@ -323,14 +362,30 @@ func _draw_view() -> void:
 		var d: Vector2 = c[1]
 		_view.draw_line(p, p + Vector2(d.x * l, 0), white, w)
 		_view.draw_line(p, p + Vector2(0, d.y * l), white, w)
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = Loc.cjk if Loc.lang == "ja" and Loc.cjk != null else ThemeDB.fallback_font
 	var fs := int(26 * u)
 	if fmod(t, 1.0) < 0.6:
 		_view.draw_circle(Vector2(m + 30 * u, m + 30 * u), 9.0 * u, Color(0.95, 0.12, 0.1))
-	_view.draw_string(font, Vector2(m + 48 * u, m + 40 * u), "REC", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, white)
+	_readout(font, Vector2(m + 48 * u, m + 40 * u), "REC", fs)
 	var secs := int(t)
 	var tc := "%02d:%02d:%02d" % [secs / 3600, (secs / 60) % 60, secs % 60]
-	_view.draw_string(font, Vector2(s.x - m - 170 * u, m + 40 * u), tc, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, white)
+	var time_x := m + 134*u if Touch.on else s.x - m - 170*u
+	_readout(font, Vector2(time_x, m + 40 * u), tc, fs)
+	var zoom := "×%s" % str(ZOOM_STEPS[zoom_step])
+	if Loc.comma():
+		zoom = zoom.replace(".",",")
+	if Touch.on:
+		_readout(font, Vector2(m+30*u,m+78*u), zoom, fs)
+	else:
+		var wheel: String = Loc.t("key_dpad")+" ↑↓" if Controls.pad else Loc.t("visor_wheel")
+		var hint := "%s  %s     %s  %s     %s  %s" % [Controls.glyph("cam_mode"),Loc.t("tch_close"),Controls.glyph("radio"),Loc.t("visor_night"),wheel,zoom]
+		var width := maxf(1, s.x - 460*u)
+		var px := int(18*u)
+		var tw := font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		if tw > width:
+			px = maxi(10, floori(px * width / tw))
+		_view.draw_rect(Rect2((s.x-minf(tw,width))/2-12*u,m+6*u,minf(tw,width)+24*u,42*u),Color(0,0,0,0.5))
+		_view.draw_string(font,Vector2((s.x-width)/2,m+34*u),hint,HORIZONTAL_ALIGNMENT_CENTER,width,px,white)
 	# the battery, bottom right
 	var b0 := Vector2(s.x - m - 74 * u, s.y - m - 40 * u)
 	_view.draw_rect(Rect2(b0, Vector2(52 * u, 22 * u)), white, false, 2.0 * u)
@@ -338,7 +393,7 @@ func _draw_view() -> void:
 	for i in range(3):
 		_view.draw_rect(Rect2(b0 + Vector2((4 + i * 16) * u, 4 * u), Vector2(12 * u, 14 * u)), white)
 	if night_shot:
-		_view.draw_string(font, Vector2(m + 10 * u, s.y - m - 20 * u), "NIGHT", HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * u), white)
+		_readout(font, Vector2(m + 10 * u, s.y - m - 20 * u), "NIGHT", int(20 * u))
 	# the breath: how long it can still be held, and (while hunting) which button holds it
 	if aim or holding or hold_left < HOLD_MAX:
 		var hb := Vector2(m + 10 * u, s.y - m - 62 * u)

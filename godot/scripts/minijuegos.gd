@@ -6,6 +6,13 @@ const WALL := Rect2(140,72,1000,605)
 const LEFT := Rect2(682,252,60,66)
 const RIGHT := Rect2(967,252,60,66)
 const FACTS := Rect2(686,206,337,276)
+const CLOSE := Vector2(1130,85)
+const PLAY := Rect2(458,607,364,82)
+const NO_TAP := Vector2(-1,-1)
+var finger := -1
+var start := Vector2.ZERO
+var start_sel := -1
+var moved := false
 var menu
 var pen: Font
 var foot: RichTextLabel
@@ -30,9 +37,9 @@ func _layout() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	size = SIZE
-	var t := Touch.menu_layout(menu.size,SIZE,394,585)
-	position = t.origin
-	scale = t.get_scale()
+	var area: Vector2 = menu.size
+	scale = Vector2.ONE * maxf(0.001,minf(area.x/SIZE.x,area.y/SIZE.y))
+	position = (area-SIZE*scale)*0.5
 	foot.visible = not Touch.on
 	menu.queue_redraw()
 	queue_redraw()
@@ -69,10 +76,41 @@ func display(page: Dictionary) -> void:
 	foot.visible = not Touch.on
 	queue_redraw()
 
-func accept_label() -> String:
-	if menu.sel < 0 or menu.sel >= menu._items.size()-1:
-		return Loc.t("tch_back")
-	return Loc.t("mg_hint_btn" if menu._items[menu.sel].has("hint") else "mg_play_btn")
+func _can_play() -> bool:
+	var row: Dictionary = menu._items[menu.sel]
+	return row.has("levels") and not row.has("hint")
+
+func _change_level(direction: int) -> void:
+	_turn(direction)
+	Sfx.beep(600.0,0.04,1,-18.0)
+	menu.rebuild()
+
+func touch_tap(e: InputEvent) -> Vector2:
+	var p: Vector2 = get_global_transform().affine_inverse()*e.position
+	if e is InputEventScreenTouch and e.pressed and not e.canceled and finger == -1:
+		finger = e.index
+		start = p
+		start_sel = menu.sel
+		moved = false
+		return NO_TAP
+	if e.index != finger:
+		return NO_TAP
+	var delta := p-start
+	moved = moved or delta.length() >= 22
+	if e is InputEventScreenDrag:
+		return NO_TAP
+	finger = -1
+	if e.canceled or start_sel != menu.sel:
+		return NO_TAP
+	if moved:
+		# A level swipe consumes the whole gesture, even if it ends over Play.
+		if FACTS.has_point(start) and menu._items[menu.sel].has("left") and absf(delta.x) > maxf(70,absf(delta.y)*1.35):
+			_change_level(1 if delta.x < 0 else -1)
+		return NO_TAP
+	var pos := get_global_transform()*start
+	if row_at(pos) != row_at(e.position):
+		return NO_TAP
+	return pos
 
 func _turn(direction: int) -> void:
 	var row: Dictionary = menu._items[menu.sel]
@@ -96,6 +134,11 @@ func row_rect(i: int) -> Rect2:
 
 func row_at(pos: Vector2) -> int:
 	var p := get_global_transform().affine_inverse()*pos
+	if Touch.on:
+		if p.distance_to(CLOSE) <= 50:
+			return menu._items.size()-1
+		if PLAY.has_point(p) and _can_play():
+			return menu.sel
 	for i in menu._items.size():
 		if row_rect(i).has_point(p):
 			return i
@@ -105,12 +148,13 @@ func tap(pos: Vector2, mouse: bool) -> bool:
 	var p := get_global_transform().affine_inverse()*pos
 	var row: Dictionary = menu._items[menu.sel]
 	if row.has("left") and (LEFT.has_point(p) or RIGHT.has_point(p)):
-		_turn(-1 if LEFT.has_point(p) else 1)
-		menu.rebuild()
+		_change_level(-1 if LEFT.has_point(p) else 1)
 		return true
 	var i := row_at(pos)
-	if mouse or i < 0 or i == menu._items.size()-1:
-		return false # standard Back action
+	if mouse or i < 0 or i == menu.sel or i == menu._items.size()-1:
+		return false # Confirm the existing selection, or go back.
+	hint_time = 0.0
+	Sfx.beep(520.0,0.04,1,-18.0)
 	menu.sel = i
 	menu.rebuild()
 	return true
@@ -210,3 +254,7 @@ func _draw() -> void:
 	for i in menu._items.size():
 		_row(i)
 	_details(menu._items[menu.sel])
+	if Touch.on:
+		menu.draw_touch_close(self,CLOSE)
+		if _can_play():
+			_label(Loc.t("mg_play_btn")+"  ›",PLAY,34,Color("fffcef"),pen)

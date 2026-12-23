@@ -50,6 +50,10 @@ var physique := ""
 var outfit: Array
 var saved: Array
 var hit := {}
+var _finger := -1
+var _start := Vector2.ZERO
+var _pressed := ""
+var _dragged := false
 var zoom := false
 var angle := 0.0
 var mirror: SubViewport
@@ -82,9 +86,11 @@ func _exit_tree() -> void:
 
 func _layout() -> void:
 	size = SIZE
-	var board := Touch.menu_layout(get_parent().size,SIZE,706,695)
-	scale = board.get_scale()
-	position = board.origin
+	# Both the shop and home wardrobe have their own controls on the sheet.
+	var area: Vector2 = get_parent().size
+	scale = Vector2.ONE * minf(area.x / SIZE.x, area.y / SIZE.y)
+	position = (area - SIZE * scale) * 0.5
+	_finger = -1
 	queue_redraw()
 
 func present(sel: Array, was: Array, opt: int, choices: Array, col: int, colours: Array,
@@ -258,15 +264,51 @@ func _page(step: int) -> String:
 	var page := posmod(floori(first / float(PAGE)) + step, pages)
 	return "pick_%d" % mini(items.size() - 1, page * PAGE + index % PAGE)
 
+func _gesture(e: InputEvent) -> String:
+	var p: Vector2 = get_global_transform().affine_inverse() * e.position
+	if e is InputEventScreenTouch and e.pressed and not e.canceled:
+		if _finger == -1 and spot(e.position) != "turn":
+			_finger = e.index
+			_start = p
+			_pressed = _at(p)
+			_dragged = false
+		return ""
+	if _finger != e.index:
+		return ""
+	var delta := p - _start
+	_dragged = _dragged or delta.length() > 22.0
+	if e is InputEventScreenDrag:
+		return ""
+	_finger = -1
+	if e.canceled:
+		return ""
+	if not _dragged:
+		return _pressed if _at(_start) == _pressed else ""
+	# Never turn a drag over Buy, Save or Wear into a tap.
+	if absf(delta.x) < 82.0 or absf(delta.x) < absf(delta.y) * 1.5:
+		return ""
+	var step := 1 if delta.x < 0 else -1
+	if _pressed.begins_with("group_"):
+		return "group_%d" % posmod(group + step, GROUPS.size())
+	if _pressed.begins_with("section_"):
+		return "next" if step > 0 else "prev"
+	if Rect2(665,240 if home else 193,710,315 if home else 360).has_point(_start):
+		return _page(step)
+	return ""
+
 func input_event(e: InputEvent) -> bool:
 	var id := ""
-	if e is InputEventMouseButton or e is InputEventScreenTouch:
-		if not e.pressed or (e is InputEventScreenTouch and e.canceled):
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		id = _gesture(e)
+	elif e is InputEventMouseButton:
+		if not e.pressed:
 			return false
-		if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if e.device == InputEvent.DEVICE_ID_EMULATION:
+			return true
+		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			id = _page(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 		else:
-			if e is InputEventMouseButton and e.button_index != MOUSE_BUTTON_LEFT:
+			if e.button_index != MOUSE_BUTTON_LEFT:
 				return false
 			if spot(e.position) == "turn":
 				return false
@@ -304,6 +346,8 @@ func input_event(e: InputEvent) -> bool:
 				return false
 	else:
 		return false
+	if id.begins_with("group_"):
+		id = "section_%d" % GROUPS[int(id.get_slice("_",1))][0]
 	if id in ["page_prev", "page_next"]:
 		id = _page(-1 if id == "page_prev" else 1)
 	if id in ["prev", "next"]:
@@ -486,6 +530,9 @@ func _draw_header() -> void:
 	_text(Loc.t("fit_home" if home else "fit_cash"),Rect2(1214,50,147,29),17,INK,sans)
 	_text(_count_text() if home else Loc.t("arm_price") % balance,Rect2(1206,78,163,45),29,BLUE,pen)
 
+func _chevron(c: Vector2, side: int, ink: Color) -> void:
+	draw_polyline(PackedVector2Array([c + Vector2(-4*side,-8), c + Vector2(4*side,0), c + Vector2(-4*side,8)]),ink,4,true)
+
 func _draw_sections() -> void:
 	var x := 670
 	var tabs: Array = Loc.t("fit_tabs")
@@ -493,7 +540,7 @@ func _draw_sections() -> void:
 		for i in GROUPS.size():
 			var w: int = [150,150,221,150][i]
 			var r := Rect2(x,144,w,46)
-			hit["section_%d" % GROUPS[i][0]] = r
+			hit["group_%d" % i] = r
 			_panel(r,BLUE if i == group else SAND,6)
 			var ink := PAPER if i == group else INK
 			if not Touch.on and not Controls.pad:
@@ -514,14 +561,18 @@ func _draw_sections() -> void:
 				_line(Vector2(rect.get_center().x,231),minf(width-24,112))
 	else:
 		if departments.size() > 1:
-			var width := 527.0 / departments.size()
+			# Dejar sitio para los nombres en un bazar con muchos departamentos.
+			var columns := ceili(departments.size()/2.0) if departments.size()>5 else departments.size()
+			var width := 527.0 / columns
 			for i in departments.size():
 				var opt: int = departments[i]
 				var r := Rect2(670+i*width,140,width-6,46)
+				if departments.size()>5:
+					r = Rect2(670+(i%columns)*width,130+floori(i/float(columns))*32,width-5,30)
 				hit["section_%d" % opt] = r
 				_panel(r,BLUE if opt == option else SAND,6)
 				var caption: String = labels[SECTIONS.find(opt)] if opt in GROUPS[0] else Loc.t("c_names")[opt]
-				_text(caption,r.grow(-5),23,PAPER if opt == option else INK,pen)
+				_text(caption,r.grow(-3 if departments.size()>5 else -5),20 if departments.size()>5 else 23,PAPER if opt == option else INK,pen)
 		else:
 			_text(Loc.t("c_names")[option],Rect2(670,140,507,46),26,BLUE,pen,true)
 		if items.size() <= PAGE:
@@ -530,9 +581,9 @@ func _draw_sections() -> void:
 		var y := 194 if home else 143
 		for step in [-1,1]:
 			var r := Rect2(1270+step*56,y,44,39)
-			hit["page_prev" if step < 0 else "page_next"] = r
+			hit["page_prev" if step < 0 else "page_next"] = r.grow(6) if Touch.on else r
 			_panel(r,BLUE,6)
-			_text("‹" if step < 0 else "›",r,33,PAPER,sans)
+			_chevron(r.get_center(),step,PAPER)
 		_text("%d/%d" % [1+floori(first/float(PAGE)),ceili(items.size()/float(PAGE))],Rect2(1260,y,65,41),19,BLUE,sans)
 
 func _count_text() -> String:
@@ -587,7 +638,7 @@ func _colours() -> void:
 		var x := 763
 		if dyes.size() > 5:
 			hit.col_prev = Rect2(x,561,40,50)
-			_text("‹",hit.col_prev,34,BLUE,sans)
+			_chevron(hit.col_prev.get_center(),-1,BLUE)
 			x += 40
 		for i in range(start,mini(start+5,dyes.size())):
 			var r := Rect2(x,567,36,36)
@@ -605,7 +656,7 @@ func _colours() -> void:
 			x += 47
 		if dyes.size() > 5:
 			hit.col_next = Rect2(x-4,561,40,50)
-			_text("›",hit.col_next,34,BLUE,sans)
+			_chevron(hit.col_next.get_center(),1,BLUE)
 			x += 40
 		_text(names[colour][outfit[colour]],Rect2(x,561,1199-x,50),23,BLUE,pen,true)
 	elif home:

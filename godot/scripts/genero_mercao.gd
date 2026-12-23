@@ -93,7 +93,7 @@ const PRICES := {
 	"m_comino": 2,
 	"m_monedero": 5,
 }
-const MEALS := ["m_espinaca","m_pimientos","m_cacahuetes","m_garrapinas","m_gominolas","m_bocachorizo","m_chocolate","m_horchata","m_te","m_mantecao","m_flor","m_melocoton","m_naranja","m_tomate","m_churros","m_porra","m_helado","m_polo","m_lomo","m_panceta","m_pollo","m_medio","m_queso","m_chorizo","m_pipas","m_quicos","m_melon","m_sandia","m_rosquillas","m_torta","m_aceitunas","m_berenjena","m_acelgas","m_bacalao"]
+const MEALS := ["gaseosa","m_espinaca","m_pimientos","m_cacahuetes","m_garrapinas","m_gominolas","m_bocachorizo","m_chocolate","m_horchata","m_te","m_mantecao","m_flor","m_melocoton","m_naranja","m_tomate","m_churros","m_porra","m_helado","m_polo","m_lomo","m_panceta","m_pollo","m_medio","m_queso","m_chorizo","m_pipas","m_quicos","m_melon","m_sandia","m_rosquillas","m_torta","m_aceitunas","m_berenjena","m_acelgas","m_bacalao"]
 const HOME := ["m_geranio","m_albahaca","m_oso","m_pelota","m_alfombra","m_claveles","m_cactus","m_muneca"]
 const ATLAS := {"m_espinaca":"m_acelgas","m_bocachorizo":"bocata","m_curcuma":"m_pimenton","m_ras":"m_pimenton","m_pienso":"galletas_perro","m_pollo":"pollo","m_medio":"medio","m_bragas":"bragas","m_bragas4":"bragas","m_lomo":"bocata","m_panceta":"bocata","m_comino":"m_pimenton"}
 

@@ -29,6 +29,17 @@ static func _line(path: String,col := "fff0bc",w := 3) -> String:
 static func _picture(id: String) -> String:
 	var s := ""
 	match id:
+		"roster":
+			s = _p("M31 12 H69 L73 23 V79 L68 89 Q50 94 32 89 L27 79 V23 Z","232731")
+			s += _o(50,13,19,5,"b8c5c6")+_o(46,12,5,1.8,"727983")
+			s += _line("M32 24 V76","505667",4)+_line("M32 84 Q50 89 68 84","cbd1d7")
+			s += _p("M33 35 L65 24 L64 39 L54 49 L66 66 L55 62 L47 52 L36 71 L44 39 L52 35 L50 44 L57 34 Z","b2fa27")
+			s += _line("M38 76 L62 70","b2fa27",2)
+		"gaseosa":
+			s = _p("M42 13 H58 L59 32 Q71 40 71 50 V86 Q50 94 29 86 V50 Q29 40 41 32 Z","96dbda")
+			s += _line("M37 78 V47 L47 30 V20","e5ffff",5)
+			s += _p("M29 51 L71 46 V69 L29 74 Z","ce333c")+_o(49,60,8,8,"fff7d4")
+			s += _p("M40 17 V8 H60 V17 Z","fff3d4")+_line("M40 11 L36 23 H64 L60 11","73777c",3)
 		"m_cebolla":
 			s = _p("M49 10 Q51 25 68 31 C103 49 81 86 50 86 C14 86 2 47 29 32 Q45 24 49 10","e09a51")
 			s += _line("M47 29 Q21 54 41 76 M55 34 Q72 57 57 78","ffdda2",5)

@@ -3,6 +3,20 @@ extends RefCounted
 ## grid as drawn_depth, including ground outside the pavement tests.
 const STEP := MapData.DRAWN_CELL
 const MIN_SINK := 0.075
+
+# A kerb and the adjacent road often use different vertical offsets.
+# The optional last column is the car's visible surface in that case.
+const Pedro := preload("res://scripts/don_pedro.gd")
+const NORTH := [
+	["baha",-57.66,-976.251,-16,-57.901,-986.614,17,0.0],
+	["tembl",-143.406,-790.181,17,-145.35,-783.455,-17],
+	["turfin",-650.853,-955.351,166,-653.424,-968.107,166],
+	["con144",67.514,-977.781,-159,64.803,-971.859,159],
+	["con164",253.824,-1514.627,-171,251.318,-1499.838,171],
+	["pdr",-743.65,-23.688,118,-738.472,-14.297,62,0.007],
+	["pdrbay",-755.64,-20.37,-62,-753.16,-19.176,62],
+	["salida",-735.465,-0.613,-126,-737.6,6.096,-11]
+]
 const SITES := [
 	["tur",-577.75,-674.25,110,-575.75,-678.25,22],
 	["mag",-518.75,-395.75,77,-518.75,-391.25,90],
@@ -24,6 +38,8 @@ const SITES := [
 # Ground offsets measured from the visible triangles, independent of the
 # baked table. A four-centimetre tolerance includes unraised shallow soil.
 const SURFACE := {
+	"baha":-0.06,"tembl":0.014,"turfin":-0.024,"con144":0.052,"con164":0.058,
+	"pdr":0.052,"pdrbay":Pedro.BAY_Y,"salida":Pedro.LANE_Y,
 	"tur":-0.024,"mag":0.086,"oas":0.009,"cip":0.063,"raf":0.063,
 	"tv":0.061,"sil":0.062,"tol":0.087,"jc":0.068,"cons":0.035,
 	"ana":0.090,"sue":0.052,"rosa":0.081,"peso":0.130,"reyes":-0.037,"arro":0.012,
@@ -181,6 +197,8 @@ func probe(t,g,sites: Array) -> void:
 		await _photo(t,"zona_"+row[0])
 		if row.size()<7:
 			continue
+		if row.size()>7:
+			level = row[7]
 		var q := Vector2(row[4],row[5])
 		var heading := deg_to_rad(row[6])
 		var side := Vector2(cos(heading),-sin(heading))
@@ -242,3 +260,94 @@ func _photo(t,label: String) -> Image:
 	var picture: Image = t.get_viewport().get_texture().get_image()
 	picture.save_jpg("res://shots/apoyo_"+label+".jpg",0.95)
 	return picture
+
+# Three tracks per pavement. Include the transitions near kerbs and tree pits
+# (up to 14 mm above the tiles), independently of the windowed photo run.
+static func check_pavements(t) -> void:
+	# The former six-centimetre dip must not reappear beneath the new
+	# gravel shoulders and paving, including when lots load from cache.
+	const Vista = preload("res://scripts/vista_alegre.gd")
+	for side in [-1,1]:
+		var dips := 0
+		for i in range(8,35):
+			for p in [Vista.street(i,side*4.4),Vista.road(i,side*6.4)]:
+				if MapData.sunk(p)<-0.001:
+					dips += 1
+		t._check(dips==0,"support | Vista Alegre side %d, %d sunken spots"%[side,dips])
+	for row in [
+		["con144",Vector2(74.3,-1013.2),Vector2(42,-929),4,86,[5.2,6.2,6.7]],
+		["con164",Vector2(250.9,-1536.4),Vector2(238.4,-1461.1),3,74,[5.3,6.8,8.1]],
+		["pdr",Pedro.O,Pedro.FORK,9,65,[4.0,3.69,4.55]]]:
+		var origin: Vector2 = row[1]
+		var along := origin.direction_to(row[2])
+		var worst := 0.0
+		for i in range(row[3],row[4]):
+			for d in row[5]:
+				var p := origin + along*i + along.orthogonal()*float(d)
+				worst = maxf(worst,absf(MapData._up(p)-SURFACE[row[0]]))
+		t._check(worst<0.02,"support | %s pavement, worst difference %.3f m"%[row[0],worst])
+
+func don_pedro(t,g) -> void:
+	var dp = g.world.find_child("DonPedro",true,false)
+	t._check(dp!=null,"Don Pedro | street in scene")
+	if dp==null:
+		return
+	dp.set_process(false)
+	var survey := preload("res://scripts/prueba_manzanas.gd").new()
+	var space = g.world.get_world_3d().direct_space_state
+	var cast := survey._player_shape()
+	cast.collision_mask = 1|16
+	var routes := {
+		"Yébenes":[dp.street(64,0),dp.street(-26,0)],
+		"Los Ángeles":[dp.angeles(32,0),dp.angeles(7,0),dp.O],
+		"sur":[dp.south(36,0),dp.FORK],
+		"acera":[dp.street(8,-4.21),dp.street(55,-4.21)],
+	}
+	for key in routes:
+		var line: Array = survey._line(routes[key])
+		t._check(survey._walk(space,cast,line)<0 and survey._walk_body(g.player,line),"Don Pedro | free "+key)
+	if not t.shots:
+		return
+	await probe(t,g,NORTH)
+	g.player.visible = false
+	g.set_time(11.0)
+	for i in dp.BAYS.size():
+		dp.park_next(g)
+	var cam := Camera3D.new()
+	g.add_child(cam)
+	cam.current = true
+	cam.position = MapData.at(dp.street(15,0),1.2)
+	cam.look_at(MapData.at(dp.street(18,4),0.7))
+	await t._frames(65)
+	for bay in dp.BAYS:
+		var p: Vector2 = dp.street(bay[0],bay[1])
+		var ok := 0
+		for car in g.cars:
+			if not is_instance_valid(car) or car.p.distance_to(p)>0.6 or car.running:
+				continue
+			for wheel in car.wheels:
+				var centre: Vector3 = wheel.global_position
+				var patch := Vector2(centre.x,centre.z)
+				var gap: float = centre.y-wheel.wheel_radius-car.dip-MapData.height(patch)-Pedro.BAY_Y
+				print("DON PEDRO wheel ",patch," gap ",gap)
+				if absf(gap)<0.035 and is_zero_approx(MapData.drawn_depth(patch)):
+					ok += 1
+		t._check(ok==4,"Don Pedro | "+str(bay[2])+" four wheels on the parking strip")
+	var number := 0
+	for v in [
+		[-747,-20.68,2.2,-767,-31.6,2,63],[-764,-33.16,2.45,-735,-13.7,2.2,64],
+		[-729,-11,2.52,-737,-4,1.87,69],[-760,-45.7,2.35,-766,-29,2.1,62],
+		[-719.9,-6.2,2.2,-744,-19,2.1,68],[-735,-1,2.6,-730,-18,1.9,70],
+		[-744,7,38,-749,-22,0,66],[-767,-30,2.15,-793,-45,1.9,63],
+		[-742,-19,2.4,-749,-15,2,66],[-771,-34,2.3,-756,-47,2.3,68],
+		[-769,-16,19,-755,-29,0,66],[-751,-42,62,-737,-15,0,68],
+		[-735,-17,2.14,-718,-4,2,62],[-755,-47,2.4,-765,-32,2.2,68],
+		[-764,-33.16,2.2,-752,-50,2.3,64],[-732,-26,20,-734,-8,0,54],
+		[-746,-21,1.12,-751,-18,0.82,57]]:
+		cam.position = MapData.at(Vector2(v[0],v[1]),v[2])
+		cam.look_at(MapData.at(Vector2(v[3],v[4]),v[5]))
+		cam.fov = v[6]
+		await t._frames(12)
+		await t._shot("vista_vpda%02d"%number)
+		number += 1
+	cam.queue_free()

@@ -30,6 +30,8 @@ func setup(service) -> void:
 	shop = service
 	G = shop.G
 	ids = shop.STOCK.keys()
+	if G.anuncios:
+		G.anuncios.honor_unlocked.connect(queue_redraw)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hide()
@@ -119,10 +121,14 @@ func choose(key: String) -> void:
 	else:
 		var kind: String = shop.kind(id)
 		var spec: Dictionary = shop.Car.SPECS[kind]
+		if id == shop.GOLD_VAN:
+			spec = shop.Car.Gold.spec(spec)
 		speed = spec.max
 		power = spec.acc
 		model = Models.make_from(Models.SK,kind,spec,col)
-		if not dealer and shop.condition(id).get("metal",false):
+		if id == shop.GOLD_VAN:
+			shop.Car.Gold.dress(model)
+		elif not dealer and shop.condition(id).get("metal",false):
 			Models.repaint(kind,model,col,true)
 		preview.add_child(model)
 		var extent: Vector3 = model.get_meta("size")
@@ -161,6 +167,9 @@ func _turn(angle: float) -> void:
 	preview.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 
+func _can_see_premium() -> bool:
+	return id == shop.GOLD_VAN and G.anuncios != null and G.anuncios.on() and not G.anuncios.golismeo()
+
 func action(key: String) -> void:
 	if not visible:
 		return
@@ -185,6 +194,11 @@ func action(key: String) -> void:
 				close()
 				return
 			if not dealer and not shop.owns(id):
+				if _can_see_premium():
+					close()
+					G._open_pause()
+					G.anuncios._open(true)
+					return
 				var dealer_id: String = shop.STOCK[id].get("shop","")
 				close()
 				if shop.shops.has(dealer_id):
@@ -295,9 +309,10 @@ func _bay() -> void:
 		draw_rect(Rect2(687,320+24*j,41,3),PAPER)
 	draw_rect(Rect2(655,303,105,10),NAVY)
 	var locked: bool = G.phase=="garaje_casa" and dealer==null and not shop.owns(id)
-	draw_texture_rect(preview.get_texture(),PHOTO,false,Color("273642") if locked else Color.WHITE)
+	var tint := Color("fff0ce") if id == shop.GOLD_VAN else Color("273642")
+	draw_texture_rect(preview.get_texture(),PHOTO,false,tint if locked else Color.WHITE)
 	if locked:
-		_padlock(PHOTO.get_center())
+		_padlock(Vector2(691,209) if id == shop.GOLD_VAN else PHOTO.get_center())
 	draw_rect(Rect2(44,553,728,65),NAVY)
 	_bay_controls()
 
@@ -341,10 +356,12 @@ func _draw() -> void:
 			if (i+j)%2==0:
 				draw_rect(Rect2(42+16*i,21+16*j,16,16),GOLD)
 	_pen(dealer.row[0] if dealer else Loc.t("gar_title"),Rect2(124,0,454,88),46,PAPER,false,true)
-	var count: int = ids.filter(func(k): return shop.owns(k)).size()
-	var progress: String = Loc.t("gar_count")%[count,ids.size()]
+	# A bonus never reduces completion for an existing collection.
+	var total := ids.size()-1
+	var count: int = ids.filter(func(k): return k!=shop.GOLD_VAN and shop.owns(k)).size()
+	var progress: String = Loc.t("gar_count")%[count,total]
 	if not dealer:
-		progress += "  ·  %d%%"%floori(100.0*count/ids.size())
+		progress += "  ·  %d%%"%floori(100.0*count/total)
 	_label(progress,Rect2(590,0,332,88),22,SKY)
 	_label(Loc.t("gar_wallet"),Rect2(935,0,125,88),20,PAPER)
 	_pen(Euro._eur(G.money),Rect2(1060,0,185,88),32,GOLD)
@@ -363,6 +380,8 @@ func _draw() -> void:
 	_pen(title,Rect2(838,178,370,66),42,NAVY,false,true)
 	if id==shop.DEFAULT:
 		_label(Loc.t("gar_default"),Rect2(840,233,368,38),21,BLUE,true)
+	elif id==shop.GOLD_VAN and (not mine or id!=shop.live_id) and cost==0:
+		_pen(Loc.t("ad_honor"),Rect2(840,230,365,45),30,Color("926018"),false,true)
 	elif not mine and not dealer:
 		var store: String = shop.STOCK[id].get("shop","")
 		var where: String = shop.STORES[store][0] if store!="" else Loc.t("gar_special")
@@ -375,13 +394,20 @@ func _draw() -> void:
 		var store_key := "" if Touch.on else (Controls.pad_label("y")+"   " if Controls.pad else "G   ")
 		_label(store_key+Loc.t("gar_save"),hits.store,19,BLUE)
 	_rule(839,283,366)
-	_stat(296,Loc.t("gar_speed"),"%d km/h" % roundi(speed*3.6),speed/37)
+	var speed_text := "%d km/h" % roundi(speed*3.6)
+	if id == shop.GOLD_VAN:
+		speed_text = "%d / %d km/h" % [shop.Car.Gold.TOP,shop.Car.Gold.BOOST]
+	_stat(296,Loc.t("oro_speed" if id == shop.GOLD_VAN else "gar_speed"),speed_text,speed/37)
 	_stat(357,Loc.t("gar_power"),"%.1f m/s²"%power,power/12)
 	var info := ""
 	if confirm:
 		info = Loc.t("gar_after")%Euro._eur(G.money-cost)
 	elif dealer:
 		info = Loc.t("gar_delivered" if mine else "gar_home")
+	elif id == shop.GOLD_VAN and cost==0:
+		info = Loc.t("oro_perks")
+		if mine:
+			info += "  ·  %s %d%%" % [Loc.t("gar_fuel"),roundi(100*shop.condition(id).get("fuel",1.0))]
 	elif not mine:
 		var row: Dictionary = shop.STOCK[id]
 		info = Loc.t("gar_hint_"+row.prize) if row.has("prize") else (Loc.t("gar_always") if G.chavisca else Loc.t("gar_hours"))
@@ -406,6 +432,8 @@ func _draw() -> void:
 	var caption: String = Loc.t("gar_take" if mine else "gar_buy_new")
 	if dealer and mine:
 		caption = Loc.t("gar_back")
+	elif not mine and _can_see_premium():
+		caption = Loc.t("ad_premium")
 	elif not mine and not dealer:
 		caption = Loc.t("gar_route" if shop.STOCK[id].has("shop") else "gar_back")
 	elif mine and cost>0:

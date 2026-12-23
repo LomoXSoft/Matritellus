@@ -12,6 +12,9 @@ const LOOK := {"hat":"panama","hat_band":0x795137,
 const EXTRA := ["m_calabacin","m_almortas","m_ajo","m_patata","m_cebolla","m_pimenton","m_huevos"]
 const ID := "gachitas"
 const QUEST := "pisto"
+const PRICE := 2
+var crates: Node3D
+var heading := 0.0
 const PAN_OFFSET := Vector2(0.71,0.82)
 # Leave room for her snout when she turns to watch the food.
 const DOG_OFFSET := Vector2(1.64,-0.43)
@@ -150,13 +153,22 @@ func choose_site(day: int) -> Vector2:
 			return pos
 	return PARK
 
+func _market():
+	var m = G.eventos.get_event("mercao") if G.eventos!=null else null
+	return m if m!=null and m.open() and m.cook_spot.is_finite() else null
+
+func _cooking() -> bool:
+	return venue in ["cook","mercao"]
+
 func _plan() -> void:
 	var day: int = G.day_n
 	if int(G.stats.get("gc_day",-1))!=day or not G.stats.has("gc_site"):
 		var point := choose_site(day)
 		G.stats.gc_day = day
 		G.stats.gc_site = [point.x,point.y]
-		G.stats.gc_plate = 0 if int(G.stats.get("gc_pisto_day",-1))==day else posmod(day,EXTRA.size())
+		# A daily cycle of seven would put the same dish on sale every Tuesday.
+		var turn := floori(day/7.0) if _market()!=null else day
+		G.stats.gc_plate = 0 if int(G.stats.get("gc_pisto_day",-1))==day else posmod(turn,EXTRA.size())
 	site = Vector2(G.stats.gc_site[0],G.stats.gc_site[1])
 	dish = int(G.stats.gc_plate)
 	_camp_day = day
@@ -167,7 +179,7 @@ func _chiki():
 		return null
 	return ch
 
-func _at(p: Vector2, where: String) -> void:
+func _at(p: Vector2, where: String, angle := 0.0) -> void:
 	G.paseos.horarios.cancel(n)
 	G.paseos.settle(n)
 	n.still = true
@@ -175,27 +187,38 @@ func _at(p: Vector2, where: String) -> void:
 	n.visible = true
 	n.state = "idle"
 	n.home = p
-	n.h = 0.0
+	heading = angle
+	n.h = heading
 	G.paseos._put(n,p)
 	venue = where
 	destination = p
-	_set_table(where=="cook")
-	dog.reset_at(p+DOG_OFFSET,p)
+	_set_table(_cooking())
+	dog.reset_at(p+DOG_OFFSET.rotated(-heading),p)
 	_line_at = clock+3
 
 func _set_table(on: bool) -> void:
 	spoon.visible = on
 	pan.visible = on
+	if on and venue=="mercao":
+		if crates==null:
+			crates = Fire.market_crates(PRICE)
+			add_child(crates)
+		crates.position = n.position
+		crates.rotation.y = heading
+	if crates!=null:
+		crates.visible = on and venue=="mercao"
 	if on:
 		pan.serve(dish)
-		var point: Vector2 = n.home+PAN_OFFSET
+		pan.rotation.y = heading
+		var point: Vector2 = n.home+PAN_OFFSET.rotated(-heading)
 		pan.position = Vector3(point.x,MapData.foot(point),point.y)
 
 func schedule() -> void:
 	if n.state in ["down","fly"] or G.paseos.corrillo_with(n) or G.target_npc==n or G.dlg!=null or G._ask!=null or (G.motin!=null and G.motin.has(n)):
 		return
-	if G.clock<8 or G.clock>=22:
-		if venue=="cook":
+	var market = _market()
+	if market==null and (G.clock<8 or G.clock>=22):
+		if _cooking():
 			_set_table(false)
 			venue = "rest"
 		if not n.away and not G.watching_spawn(n.p):
@@ -209,9 +232,10 @@ func schedule() -> void:
 		return
 	if _camp_day!=G.day_n or not G.stats.has("gc_site") or not _today("day") or site!=Vector2(G.stats.gc_site[0],G.stats.gc_site[1]):
 		_plan()
-	var ch = _chiki() if G.clock>=19 else null
-	var going := "chiki" if ch!=null else "cook"
-	var goal := site
+	var ch = _chiki() if market==null and G.clock>=19 else null
+	var going := "mercao" if market!=null else ("chiki" if ch!=null else "cook")
+	var goal: Vector2 = market.cook_spot if market!=null else site
+	var angle: float = market.cook_heading if market!=null else 0.0
 	if ch!=null:
 		if venue=="chiki" and n.p.distance_to(ch.p)<2.6:
 			return
@@ -220,7 +244,7 @@ func schedule() -> void:
 		return
 	if n.away:
 		if venue=="" or not G.watching_spawn(goal):
-			_at(goal,going)
+			_at(goal,going,angle)
 		return
 	# Street walking while watched, off-screen catch-up otherwise. Keep the
 	# very same walker and waypoint list through every chat along the way.
@@ -228,14 +252,14 @@ func schedule() -> void:
 	if n.p.distance_to(PARK)<4.0 and goal.distance_to(PARK)>80:
 		via = [Vector2(-57,-1531),Vector2(-56,-1502),Vector2(-16,-1496)]
 	var h = G.paseos.horarios
-	var result: int = h.trip(n,ID+"_"+going,goal,22.0 if going=="chiki" else 19.0,true,Vector2.INF,via)
+	var result: int = h.trip(n,ID+"_"+going,goal,23.0 if market!=null else (22.0 if going=="chiki" else 19.0),true,Vector2.INF,via)
 	if result==h.WAIT:
 		if n.walker:
 			venue = "walk"
 			destination = goal
 			_set_table(false)
 		return
-	_at(goal,going)
+	_at(goal,going,angle)
 
 func givers(free: bool) -> Array:
 	if n.away or not free or not can_offer():
@@ -261,7 +285,10 @@ func _offer() -> void:
 		G.stats.gc_apron = false
 		_say(Loc.t("gc_gift"),_offer)
 		return
-	if venue=="cook" and not _today("eat"):
+	if venue=="mercao" and _market()!=null:
+		line = Loc.t("gc_pitch") % [recipe(),PRICE]
+		opts.append([Loc.t("gc_buy") % [recipe(),PRICE],_choose.bind(prior,"buy")])
+	elif venue=="cook" and not _today("eat"):
 		opts.append([Loc.t("gc_eat")%recipe(),_choose.bind(prior,"eat")])
 	if active():
 		var have := _has("m_tomate")+_has("m_pimientos")==2
@@ -269,7 +296,7 @@ func _offer() -> void:
 		opts.append([Loc.t("gc_hand" if have else "gc_remind"),_choose.bind(prior,"hand" if have else "remind")])
 	elif can_offer():
 		opts.append([Loc.t("gc_title"),_choose.bind(prior,"start")])
-	elif done() and venue=="cook" and not _today("extra") and _has(EXTRA[dish])>0:
+	elif done() and _cooking() and not _today("extra") and _has(EXTRA[dish])>0:
 		opts.append([Loc.t("gc_give")%Loc.t("inv_n_"+EXTRA[dish]),_choose.bind(prior,"extra")])
 	opts.append([Loc.t("venta_hablar"),_choose.bind(prior,"chat")])
 	opts.append([Loc.t("moto_later"),_choose.bind(prior,"leave")])
@@ -279,6 +306,19 @@ func _choose(prior: String, action: String) -> void:
 	G.phase = prior
 	G.talk_npc = null
 	match action:
+		"buy":
+			if venue!="mercao" or _market()==null:
+				_say(Loc.t("gc_packed"))
+				return
+			if G.money<PRICE:
+				_say(Loc.t("gc_short"))
+				return
+			G.money -= PRICE
+			G._refresh_counts()
+			G.stats.mercao = int(G.stats.get("mercao",0))+1
+			G.comida.eat()
+			_daily("eat",10)
+			_say(Loc.t("gc_sold").pick_random())
 		"eat":
 			if venue=="cook" and not _today("eat"):
 				G.comida.eat()
@@ -298,7 +338,7 @@ func _choose(prior: String, action: String) -> void:
 				G.stats.gc_pisto_day = G.day_n+1
 				G.folk.add(ID,40)
 				G.chismes.mission_over(QUEST)
-				if venue=="cook":
+				if _cooking():
 					_say(Loc.t("gc_surprise"),_party)
 				else:
 					_say(Loc.t("gc_surprise_out"))
@@ -422,7 +462,7 @@ func _animate(dt: float, talking: bool) -> void:
 		spoon.position = n._hr.position
 		spoon.basis = Basis(Vector3.FORWARD,0.52)
 		return
-	n.h = lerp_angle(n.h,0.0,1.0-exp(-dt*5))
+	n.h = lerp_angle(n.h,heading,1.0-exp(-dt*5))
 	n._hr.position = hand
 	spoon.position = hand
 	var tip := Vector3(PAN_OFFSET.x+cos(k)*0.178,0.622,PAN_OFFSET.y+sin(k)*0.134)
@@ -442,19 +482,21 @@ func _process(dt: float) -> void:
 	if not _guests.is_empty(): _party_tick(dt)
 	var close: bool = not n.away and not G.indoors and n.p.distance_squared_to(G.player.p)<75*75
 	dog.visible = close
-	pan.visible = close and venue=="cook"
+	pan.visible = close and _cooking()
+	if crates!=null:
+		crates.visible = close and venue=="mercao"
 	if not close: return
 	var chatting: bool = G.paseos.corrillo_with(n)
 	var busy: bool = chatting or n.state in ["down","fly"] or G.talk_npc==n or G.dlg!=null or G._ask!=null
-	if venue=="cook":
+	if _cooking():
 		_animate(dt,busy)
-	var goal: Vector2 = n.p+DOG_OFFSET
-	var watch: Vector2 = n.p+PAN_OFFSET if venue=="cook" else n.p
+	var goal: Vector2 = n.p+DOG_OFFSET.rotated(-heading)
+	var watch: Vector2 = n.p+PAN_OFFSET.rotated(-heading) if _cooking() else n.p
 	var p: Vector2 = G.player.p
 	if dog.d.heart_t>0 or (not n.walker and G.player.look.get("mandil",-1)==Chara.GACHITAS and p.distance_to(n.p)<4.0 and G.paseos._clear(dog.p,p)):
 		watch = p
 		goal = p+p.direction_to(n.p)*0.88
-	dog.follow(dt,n.p,goal,watch,n.walker,venue=="cook")
+	dog.follow(dt,n.p,goal,watch,n.walker,_cooking())
 	if chatting: _talking = true
 	if busy: return
 	if _talking:
@@ -467,8 +509,8 @@ func _process(dt: float) -> void:
 		var ch = _chiki()
 		if ch!=null and n.p.distance_to(ch.p)<2.6:
 			n.h = lerp_angle(n.h,atan2(ch.p.x-n.p.x,ch.p.y-n.p.y),dt*4)
-	if venue=="cook" and clock>=_line_at and n.p.distance_squared_to(p)<14*14 and not n.is_barking():
+	if _cooking() and clock>=_line_at and n.p.distance_squared_to(p)<14*14 and not n.is_barking():
 		_line_at = clock+randf_range(24,41)
-		var lines: Array = Loc.t("gachitas_aparte")
-		n.bark(lines[_line%lines.size()],3.5)
+		var lines: Array = Loc.t("gc_cries" if venue=="mercao" else "gachitas_aparte")
+		n.bark(String(lines[_line%lines.size()]).replace("{plato}",recipe()),3.5)
 		_line += 1

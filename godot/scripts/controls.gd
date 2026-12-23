@@ -506,6 +506,8 @@ func build() -> void:
 	_bind("run", _split_events([_key(keys["run"])], [_pad(JOY_BUTTON_RIGHT_SHOULDER, p1d)], p1_pad_only, p1_kb_only))
 	_bind("handbrake", _split_events([_key(keys["handbrake"])], [_pad(JOY_BUTTON_B, p1d)], p1_pad_only, p1_kb_only))
 	_bind("horn", _split_events([_key(keys["horn"])], [_pad(JOY_BUTTON_Y, p1d)], p1_pad_only, p1_kb_only))
+	_bind("visor_in", _split_events([_key(KEY_KP_ADD)], [_pad(JOY_BUTTON_DPAD_UP, p1d)], p1_pad_only, p1_kb_only))
+	_bind("visor_out", _split_events([_key(KEY_KP_SUBTRACT)], [_pad(JOY_BUTTON_DPAD_DOWN, p1d)], p1_pad_only, p1_kb_only))
 	_bind("radio", _split_events([_key(keys["radio"])], [_pad(JOY_BUTTON_DPAD_RIGHT, p1d)], p1_pad_only, p1_kb_only))
 	_bind("cam_mode", _split_events([_key(keys["cam_mode"])], [_pad(JOY_BUTTON_DPAD_LEFT, p1d), _pad(JOY_BUTTON_RIGHT_STICK, p1d)], p1_pad_only, p1_kb_only))
 	_bind("map", _split_events([_key(keys["map"]), _key(KEY_TAB)], [_pad(JOY_BUTTON_BACK, p1d)], p1_pad_only, p1_kb_only))

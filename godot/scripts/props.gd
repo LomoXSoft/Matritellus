@@ -684,6 +684,8 @@ func _fell(i: int, c) -> void:
 	b.collision_layer = 32
 	b.collision_mask = 1 | 32          # falls on the ground and other debris; cars drive over the wreck
 	b.position = MapData.at(t["p"], 1.5)
+	if k == 4:
+		b.position.y = MapData.foot(t["p"]) + 1.5
 	add_child(b)
 	var v: Vector3 = c.linear_velocity
 	var flat := Vector3(v.x, 0, v.z)
@@ -976,6 +978,15 @@ func _place_tags() -> void:
 			if _against_wall(at + n * 1.2):
 				continue
 			var base: float = float(wy[i]) if i < wy.size() else MapData.height(at + n * 0.4)
+			# A replacement may have less paintable space than the original
+			# sheet door. Keep the candidate, its centre and the seeded order.
+			if style == 4:
+				var faces = world.StreetFaces
+				var face: Array = faces.FACES.get(Vector4(a.x,a.y,b.x,b.y),[])
+				if not face.is_empty() and faces.PAINT_AREAS.has(face[0]) and world.street_faces.has(face[0]):
+					var span: Vector2 = faces.PAINT_AREAS[face[0]]
+					var centre := b.distance_to(at)
+					best[1] = minf(best[1],2.0*minf(centre-span.x,span.y-centre))
 			cands.append([at, n, float(best[1]), maxf(base, MapData.height(at + n * 0.4))])
 	if cands.is_empty():
 		return

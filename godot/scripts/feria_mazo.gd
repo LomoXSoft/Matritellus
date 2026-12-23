@@ -78,11 +78,12 @@ func build(place) -> void:
 	booth = group(self,Vector3(23.7,0.04,19.5))
 	booth.rotation.y = 0.88
 	var b := booth
-	part(b,"box",0x296451,Vector3(0,0.48,-0.16),Vector3(2.84,0.94,1.25))
+	part(b,"box",0x296451,Vector3(0,0.48,0.36),Vector3(2.84,0.94,0.42))
 	for x in [-1.34,1.34]:
 		for z in [-0.74,-0.22]:
 			part(b,"box",OAK,Vector3(x,1.5,z),Vector3(0.095,2.38,0.095))
-	part(b,"box",OAK,Vector3(0,0.95,0),Vector3(2.94,0.10,1.36))
+	part(b,"box",OAK,Vector3(0,0.95,0.36),Vector3(2.94,0.10,0.64))
+	part(b,"box",OAK,Vector3(0,0.12,-0.42),Vector3(2.55,0.24,1.10))
 	for i in 13:
 		part(b,"box",RED if i%2==0 else WHITE,Vector3((i-6)*0.245,2.53,0),Vector3(0.245,0.12,2.02),Vector3(0.14,0,0))
 		part(b,"box",RED if i%2==0 else WHITE,Vector3((i-6)*0.245,2.27,0.98),Vector3(0.245,0.25,0.05))
@@ -181,8 +182,8 @@ func arrange(st: String,restored: bool) -> void:
 	lid.rotation.z = 0
 	pedal.rotation.x = -0.21
 	cart.visible = st in ["ensayo","padre"]
-	if st in ["reme","obra","entradas","maquina","salida"]:
-		var offs := Vector3(0,0.16,-0.16) if restored else Vector3(0,0,0.6)
+	if st in ["reme","obra","entradas","maquina","salida","done"]:
+		var offs := Vector3(0,0.24,-0.46) if restored else Vector3(0,0,0.6)
 		_put("r",booth.transform*offs,booth.rotation.y)
 	if st=="salida":
 		_put("r",booth.transform*Vector3(0,0,3.35),booth.rotation.y)

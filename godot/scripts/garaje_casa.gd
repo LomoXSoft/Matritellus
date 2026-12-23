@@ -6,6 +6,7 @@ const Front = preload("res://scripts/casa_fachada.gd")
 const Moped = preload("res://scripts/mobileta.gd")
 const Rides = preload("res://scripts/recados.gd")
 const DEFAULT := "z15"
+const GOLD_VAN := Car.Gold.ID
 const Rula = preload("res://scripts/rula.gd")
 const Maxi = preload("res://scripts/supersonico.gd")
 const STOCK := {
@@ -21,6 +22,7 @@ const STOCK := {
 	"tunero":{"price":4800,"shop":"xandro","paints":[0x7d3fc4,0x1f1f24]},
 	"edison":{"price":8500,"shop":"motor","colour":0xf4f4f0},
 	"julietta":{"price":12000,"shop":"motor","colour":0xd42027},
+	GOLD_VAN:{"kind":"z15","colour":Car.Gold.PAINT},
 	"racing":{"prize":"xandro","kind":"tunero","colour":0xe6b422,"title":"Tunero Competición"},
 	"supersonico":{"prize":"maxi","bike":true,"title":"Paseíto Supersónico"},
 	"mototruca":{"prize":"jonathan","bike":true,"title":"Rula RR Mototrucá"},
@@ -30,7 +32,7 @@ const STORES := {
 	"renol":["Renol Comerciales",0xf4bb25,"atn_3006",11.18],
 	"agro":["Agro Mancha",0x335682,"atq_305",14.64],
 	"valdeacero":["Valdeacero Ocasión",0x2573bc,"",-2.35],
-	"xandro":["Xandro Sport",0xa3d435,"",-12.9],
+	"xandro":["Xandro Sport",0xa3d435,"",-10.36],
 	"errejota":["Errejota Motos",0xf8c126,"",5.1],
 }
 var shops := {}
@@ -41,6 +43,22 @@ var live
 var live_id := ""
 var gate: Vector2
 var house
+var _gold_remarks := {}
+
+# Only the four actual neighbours, and only if free to speak. One aside per day each.
+func gold_remark(at: Vector2) -> bool:
+	for id in ["maruja","paca","koke","ecoletas"]:
+		var n = G.named.get(id)
+		if not n or n.away or not n.visible or n.state not in ["idle","walk"] or n.phone or n.is_barking():
+			continue
+		if n.p.distance_squared_to(at)>100.0 or _gold_remarks.get(id)==G.day_n:
+			continue
+		if id=="ecoletas" and G.eco!=null and G.eco.occupied():
+			continue
+		n.bark(Loc.t("oro_"+id),3.4)
+		_gold_remarks[id] = G.day_n
+		return true
+	return false
 
 func setup(game) -> void:
 	G = game
@@ -63,6 +81,9 @@ func state() -> Dictionary:
 	return G.stats.get("garaje",{})
 
 func owns(id: String) -> bool:
+	# A restored purchase applies to every slot. Never trust a save's owned list for this reward.
+	if id == GOLD_VAN:
+		return G.anuncios != null and G.anuncios.premium
 	return id==DEFAULT or (STOCK.has(id) and id in state().get("owned",[]))
 
 func selected() -> String:
@@ -70,7 +91,7 @@ func selected() -> String:
 	return id if owns(id) else DEFAULT
 
 func grant(id: String) -> bool:
-	if not STOCK.has(id) or owns(id):
+	if id == GOLD_VAN or not STOCK.has(id) or owns(id):
 		return false
 	var d := state()
 	var owned: Array = d.get("owned",[])
@@ -86,6 +107,8 @@ func kind(id: String) -> String:
 	return STOCK[id].get("kind",id)
 
 func title(id: String) -> String:
+	if id == GOLD_VAN:
+		return Loc.t("oro_title")
 	if STOCK[id].has("title"):
 		return STOCK[id].title
 	if is_bike(id):
@@ -198,12 +221,16 @@ func condition(id: String) -> Dictionary:
 	return state().get("cars",{}).get(id,{})
 
 func original(id: String) -> int:
+	if id == GOLD_VAN:
+		return Car.Gold.PAINT
 	var row: Dictionary = STOCK[id]
 	var base: int = row.get("colour",row.get("paints",[0])[0])
 	var colour_id := int(state().get("paints",{}).get(id,base))
 	return Car.Modelos.yondir_paint(colour_id) if id=="yondir" else colour_id
 
 func colour(id: String) -> int:
+	if id == GOLD_VAN:
+		return Car.Gold.PAINT
 	var value := int(condition(id).get("paint",original(id)))
 	return Car.Modelos.yondir_paint(value) if id=="yondir" else value
 
@@ -255,6 +282,7 @@ func _despawn() -> void:
 
 func restore() -> void:
 	clear()
+	_gold_remarks.clear()
 	if panel and G.paca_car:
 		var van: Dictionary = state().get("cars",{}).get(DEFAULT,{})
 		G.paca_car.repaint(int(van.get("paint",STOCK[DEFAULT].colour)),van.get("metal",false))
@@ -340,9 +368,9 @@ func _spawn(id: String,bay: Dictionary):
 		var old := condition(id)
 		live = Car.new()
 		G.add_child(live)
-		live.setup(kind(id),original(id),bay.p,bay.h)
+		live.setup(kind(id),original(id),bay.p,bay.h,id == GOLD_VAN)
 		live.factory_paint = original(id)
-		if live.paint!=colour(id) or old.get("metal",false):
+		if not live.gold_edition and (live.paint!=colour(id) or old.get("metal",false)):
 			live.repaint(colour(id),old.get("metal",false))
 		live.set_meta("keep",true)
 		live.set_meta("garaje_casa",true)
@@ -357,7 +385,9 @@ func _spawn(id: String,bay: Dictionary):
 
 # A trip carries the ownership tag, never infer it from the make of
 # a passing car. Reuse the parked copy when returning to Madridejos.
-func returning(id: String,p: Vector2,h: float):
+func returning(id: String,p: Vector2,h: float,gold := false):
+	if gold != (selected() == GOLD_VAN):
+		return null
 	if not panel or kind(selected())!=id or selected()==DEFAULT or is_bike(selected()):
 		return null
 	if not is_instance_valid(live):

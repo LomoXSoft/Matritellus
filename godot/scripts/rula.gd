@@ -44,9 +44,7 @@ func _plate(side: int) -> void:
 	_race_number(side, cx, 0.803, 0.146)
 
 func build(_crate: bool) -> void:
-	add_child(frame)
-	frame.rotation.y = -PI/2
-	_group(frame)
+	_build_frame()
 	# Swingarm, chain and the single rear shock.
 	for s in [-1, 1]:
 		box(IRON, -0.375, 0.403, 0.087*s, 0.59, 0.067, 0.036, 0.246)
@@ -143,8 +141,8 @@ func _wheel(x: float, radius: float, parent: Node3D) -> void:
 	P.merge_under(wheel)
 
 func pose(distance: float, _effort: float, steer: float) -> void:
-	roll = fposmod(roll - distance / REAR, TAU)
-	front_roll = fposmod(front_roll - distance / FRONT, TAU)
+	roll = fposmod(roll - distance / (REAR * FRAME_SCALE), TAU)
+	front_roll = fposmod(front_roll - distance / (FRONT * FRAME_SCALE), TAU)
 	wheels[0].rotation.z = roll
 	wheels[1].rotation.z = front_roll
 	fork.rotation.y = steer

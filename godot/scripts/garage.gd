@@ -134,6 +134,7 @@ func build(def: Dictionary) -> void:
 		_front_errejota(float(def["left"]), float(def["right"]))
 	elif id == "xandro":
 		_front_xandro(float(def["left"]), float(def["right"]))
+		preload("res://scripts/villacanas_motor.gd").new().build(self, def)
 	elif id == "df":
 		_front_df(float(def["left"]), float(def["right"]))
 	elif id == "nave":
@@ -148,7 +149,7 @@ func build(def: Dictionary) -> void:
 		var q := mouth + right * x + out * z
 		return Vector3(q.x, 0.0, q.y)
 	var hw := w / 2.0
-	var corners: Array = [at.call(-hw, 1.3), at.call(hw, 1.3), at.call(hw, -d), at.call(-hw, -d)]
+	var corners: Array = [at.call(-hw, MapData.GARAGE_APRON), at.call(hw, MapData.GARAGE_APRON), at.call(hw, -d), at.call(-hw, -d)]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in [0, 1, 2, 0, 2, 3]:
@@ -449,7 +450,7 @@ func _front_xandro(left: float, right_: float) -> void:
 	_box(_f, 0xc0392b, Vector3(0, door_h + 0.5, z + 0.07), Vector3(door_w + 0.7, 0.7, 0.07))
 	# the lettering: TALLERES in pale capitals on the left, the name big, green and askew over the middle
 	_text(_f, "TALLERES", Vector3(-left + (left + mid) * 0.36, tall - 1.5, z + 0.07), 215, 0xd9dce2)
-	var name_tag := _text(_f, "XANDRO", Vector3(mid + 2.0, tall + 0.25, z + 0.09), 560, lime)
+	var name_tag := _text(_f, "XANDRO", Vector3(mid + 2.0, tall + 0.18, z + 0.09), 475, lime)
 	name_tag.rotation.z = 0.1
 	name_tag.outline_size = 34
 	name_tag.outline_modulate = Parts.col(0x5a8f12)
@@ -551,6 +552,8 @@ func _chequered(foot: Vector3, wide: float, high: float) -> void:
 
 ## concrete in front, as far as the road, so the doorway is not a step up from a pavement
 func _forecourt(left: float, right_: float) -> void:
+	if id == "xandro":
+		return   # the triangular forecourt follows the road in villacanas_motor.gd
 	if id == "df":                                    # a narrow street in town: just the dropped kerb
 		return
 	if id == "nave":                                  # the concrete apron all along the avenue front, as in the photos

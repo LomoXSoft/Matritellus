@@ -89,7 +89,7 @@ var stats := {}                   # (--timing) kind of material -> [meshes, tria
 const CACHE := "user://casas.cache"
 const CACHE_MARK := "MATRITELLUS-CASAS-2"
 const MAX_RECORD := 128 * 1024 * 1024
-const CACHE_SCRIPTS := ["casas", "casas_calles", "casas_clavel", "frentes_urbanos", "turleque", "oasis_deportes", "reyes_nueva", "ruisenor", "fachadas_farola", "lotes", "parts", "texturas", "tela", "map_data", "barrios", "medianeras", "aceras_altas"]
+const CACHE_SCRIPTS := ["casas", "casas_calles", "casas_clavel", "frentes_urbanos", "don_pedro", "turleque", "oasis_deportes", "reyes_nueva", "ruisenor", "arroyuelo_oliva", "vista_alegre", "cipreses_aspas", "esquinas_pendientes", "esquinas_cerradas", "tapias_repaso", "travesia_rollo", "solares_bordes", "fachadas_segunda", "cierres_segunda", "cine_amarguillo", "sorpasso", "calles_recuperadas", "portal_parto", "fachadas_farola", "lotes", "parts", "texturas", "tela", "map_data", "barrios", "medianeras", "aceras_altas"]
 ## The package may bring it made (envio.gd; Android, 5 Dec 2026): tools/caches_envio.py runs the game with `--preparar
 ## --cache-envio`, which builds the houses afresh and writes them to user://casas_envio.cache under ship_key() instead
 ## of cache_key() (an exported game's scripts are compiled, the editor's are not: their fingerprints never meet). A game
@@ -247,8 +247,12 @@ static func ship_key() -> String:
 	if Envio.sello() == "":
 		return ""
 	Tex.pick("render")
+	# Only the Android canvas differs. The 3D cache is baked by the stock editor.
+	var engine := str(Engine.get_version_info().get("string", ""))
+	if engine == "4.7.2-stable (matritellus)":
+		engine = "4.7.2-stable (official)"
 	return "|".join([CACHE_MARK, "envio", Envio.sello(), str(ProjectSettings.get_setting("application/config/version", "")),
-		str(Engine.get_version_info().get("string", "")), RenderingServer.get_current_rendering_method().replace("gl_compatibility", "mobile"),
+		engine, RenderingServer.get_current_rendering_method().replace("gl_compatibility", "mobile"),
 		FileAccess.get_md5(MapData.data_file("map.json")), str(CELL), str(CELL_BIG), "packed" if packed else "plain", "yeso%d" % (CELL if plaster_small else CELL_BIG), str(Tex._picks)])
 
 ## before the houses are built: is there a cache for this town as it is? If not, one is begun
@@ -463,6 +467,9 @@ func _flush_cached(cell: String) -> void:
 # houses. Register their base meshes in both live and cached builds. Do
 # not include paint, litter or any of the general wall/colour batches.
 const STREET_FLOORS := [
+	"va_gravel", "va_dirt", "va_grass", "va_tiles", "va_needles",
+	"lane_road", "lane_walk",
+	"dp_road", "dp_bay", "dp_tiles", "dp_cut", "dp_verge",
 	"rui_stone", "rc_soil", "rc_sward", "rc_scrub", "tur_soil", "tur_tracks",
 	"oas_park", "oas_sand", "mag_pavers", "cc_cement", "tv_concrete",
 	"ld_paving", "ld_earth", "suenos_check", "cesped", "monjas_soil"
@@ -474,7 +481,7 @@ func _place(cell: String, mi: MeshInstance3D, gk, turn: float, tris: int, record
 	mi.material_override = _col_mat if colour else _mats[gk]
 	# The tracks and verges follow the very same heightfield. Independent
 	# coarse LODs can lift the field above the tracks at aerial distances.
-	if gk is String and gk.begins_with("rc_"):
+	if gk is String and (gk.begins_with("rc_") or gk.begins_with("dp_")):
 		mi.lod_bias = 16.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if gk is String and gk == "colf":

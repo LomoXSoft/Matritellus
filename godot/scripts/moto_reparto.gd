@@ -36,9 +36,7 @@ func _logo(parent: Node3D, at: Vector3, angles: Vector3, width: float) -> void:
 	face.rotation = angles
 
 func build(_crate: bool) -> void:
-	add_child(frame)
-	frame.rotation.y = -PI/2
-	_group(frame)
+	_build_frame()
 	# Pressed spine, apron, side covers and horizontally mounted engine.
 	rod(DARK,-0.36,0.68,-0.093,0.325,0.089)
 	rod(stripe,-0.105,0.312,0.357,0.777,0.078)

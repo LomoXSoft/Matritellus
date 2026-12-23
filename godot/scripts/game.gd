@@ -518,6 +518,7 @@ var mazo
 var sintrom
 var archivo
 var olivas
+var autos
 var recuerdos
 var sobremesa
 var petanca
@@ -934,6 +935,7 @@ func _ready() -> void:
 	anuncios = AnunciosS.new()                 # (nothing at all but in the Google Play package: anuncios.gd)
 	add_child(anuncios)
 	anuncios.setup(self)
+	anuncios.honor_unlocked.connect(_honor_wardrobe)
 	# A new install: its language first, on a screen of its own, before anything else is said (the user, 1 Dec 2026:
 	# "antes de siquiera detectar la nueva versión, ver si es una instalación nueva y pedir seleccionar idioma")
 	if Settings.fresh and not is_trailer and not preparing:
@@ -1517,6 +1519,7 @@ func _boot_rest() -> void:
 	sintrom = preload("res://scripts/sintrom.gd").new(self)
 	archivo = preload("res://scripts/archivo.gd").new(self)
 	olivas = preload("res://scripts/olivas.gd").new(self)
+	autos = preload("res://scripts/noche_autos.gd").new(self)
 	if MapData.town=="":
 		recuerdos = preload("res://scripts/recuerdos.gd").new(self)
 	sobremesa = preload("res://scripts/sobremesa.gd").new()
@@ -1621,11 +1624,14 @@ func _notification(what: int) -> void:
 			return
 		Settings.boot_mark(false)
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_slow["t0"] = -1
 		if what == NOTIFICATION_APPLICATION_PAUSED and Settings.android_boot != null:
 			Settings.android_boot.pause(true)
 		if OS.has_feature("android") and is_node_ready():
 			_save_on_background()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		# The frame counter stops while Android is showing a different app.
+		_slow["t0"] = -1
 		if what == NOTIFICATION_APPLICATION_RESUMED and Settings.android_boot != null:
 			Settings.android_boot.pause(false)
 		if not paused:
@@ -4288,6 +4294,8 @@ func _step_key() -> String:
 	var k := "%d" % si
 	if side != null:
 		k += "|%s|%s|%s" % [side.get("id", ""), side.get("kind", ""), side.get("stage", "")]
+	elif autos!=null and autos.active():
+		k += "|autos|"+autos.stage()
 	elif olivas!=null and olivas.available():
 		k += "|olivas|"+olivas.stage()
 	elif archivo!=null and archivo.available():
@@ -4374,6 +4382,7 @@ func _follow_casa() -> void:
 	hud.toast(Loc.t("t_casa_follow"), 3.0)
 
 func _story_card() -> String:
+	if autos!=null and autos.active(): return "au_title"
 	if olivas!=null and olivas.active():
 		return "ol_title"
 	if archivo!=null and archivo.active():
@@ -4986,7 +4995,7 @@ func _dev_jump(first: int) -> void:
 const DEV_OTHERS := [
 	["dev_sec_side", [["menu", "josefa_menu_title"], ["luis", "luis_title"], ["jueves", "ham_title"], ["chiki", "chiki_title"],
 		["recress", "rec_title"], ["ajedrez", "aj_title"], ["tomasa", "tomasa_title"], ["pili", "pili_title"], ["pili_diaria", "pili_diaria"], ["javi", "reg_javi"], ["bragas", "bragas_title"], ["recao", "recao_title"]]],
-	["dev_sec_after", [["vizum", "reg_vizum"], ["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["estacion", "est_title"], ["juani", "ju_title"], ["careta", "careta_title"], ["trapos", "trapos_title"], ["mazo", "mazo_title"], ["sintrom", "sin_title"], ["archivo", "ar_title"], ["olivas", "ol_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
+	["dev_sec_after", [["vizum", "reg_vizum"], ["koke", "mg_kokas"], ["xandro", "xandro_story_title"], ["eco", "eco_title"], ["estacion", "est_title"], ["juani", "ju_title"], ["careta", "careta_title"], ["trapos", "trapos_title"], ["mazo", "mazo_title"], ["sintrom", "sin_title"], ["archivo", "ar_title"], ["olivas", "ol_title"], ["autos", "au_title"], ["cuartos", "mg_apuestas"]]],      # (the user, 28 Nov 2026: "Faltan misiones ... como la de el Cuartos o Koke")
 	["dev_sec_bg", [["casa", "casa_title"], ["obras", "dev_obras"], ["azafran", "log_saffron_title"], ["cacas", "reg_cacas"]]],      # (every entry of the register has its jump: data/misiones.json "dev", tools/misiones.py checks it)
 	["dev_sec_jobs", [["faenas", "n_faenas"], ["pedido", "faena_title_pedido"]]],
 ]
@@ -5010,7 +5019,7 @@ const DEV_AFTER_KEYS := ["koke", "koke_ok", "koke_done_h", "koke_dia", "xandro_i
 	"eco_seen", "eco_called", "eco_met", "eco_on", "eco_masks", "eco_done", "cuartos",
 	"est_seen", "est_called", "est_met", "est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung", "est_listo", "est_open_h",
 	"est_done", "est_done_h", "est_koke", "ju_seen", "ju_met", "ju_cree", "ju_on", "camara", "ju_done", "ju_done_h", "ju_vistas",
-	"careta_called", "careta_on", "careta_tarde", "careta_visto", "careta_cual", "careta_done", "careta_done_h", "careta_dia", "trapos", "mazo", "mazo_previa", "mazo_sol", "mazo_dia", "sintrom", "sin_dia", "sin_turnos", "sin_apoyos", "sin_bego", "archivo_maruja", "ar_best", "ar_prize", "olivas", "ol_turno", "ol_hato", "ol_historial", "ol_logros"]
+	"careta_called", "careta_on", "careta_tarde", "careta_visto", "careta_cual", "careta_done", "careta_done_h", "careta_dia", "trapos", "mazo", "mazo_previa", "mazo_sol", "mazo_dia", "sintrom", "sin_dia", "sin_turnos", "sin_apoyos", "sin_bego", "archivo_maruja", "ar_best", "ar_prize", "olivas", "ol_turno", "ol_hato", "ol_historial", "ol_logros", "autos", "autos_dia"]
 
 ## Straight to a mission off the story: the story done (free roam after the bridge), whatever that mission needs
 ## opened and not yet done, the time it wants, and you beside whoever gives it. Saved as it is, like a jump in the story.
@@ -5125,7 +5134,7 @@ func _dev_side(id: String) -> void:
 			stats["koke_done_h"] = llamadas.now() - 5.0
 			stats["eco_seen"] = llamadas.now() - 3.0
 			unlocked["kokas"] = maxi(1, int(unlocked.get("kokas", 0)))
-		"koke", "xandro", "eco", "cuartos", "estacion", "juani", "careta", "trapos", "mazo", "sintrom", "archivo", "olivas":     # (after the bridge, one after the other: Josefa's Vizum, Koke's call, his taxi, Xandro's race, the Ecoletas)
+		"koke", "xandro", "eco", "cuartos", "estacion", "juani", "careta", "trapos", "mazo", "sintrom", "archivo", "olivas", "autos":     # (after the bridge, one after the other: Josefa's Vizum, Koke's call, his taxi, Xandro's race, the Ecoletas)
 			for k in DEV_AFTER_KEYS:
 				stats.erase(k)
 			stats["menu_done"] = true
@@ -5150,7 +5159,7 @@ func _dev_side(id: String) -> void:
 				folk.meet("ecoletas")
 				who = "ecoletas"
 				hour = 11.0
-			if id in ["estacion", "juani", "careta", "trapos", "mazo", "sintrom", "archivo","olivas"]:            # (El Ecoletas's masks done, Alberto's call heard: he waits at the station's door; plataforma.gd)
+			if id in ["estacion", "juani", "careta", "trapos", "mazo", "sintrom", "archivo","olivas","autos"]:            # (El Ecoletas's masks done, Alberto's call heard: he waits at the station's door; plataforma.gd)
 				stats["xandro_intro"] = true
 				stats["xandro_won"] = true
 				stats["eco_seen"] = llamadas.now() - 30.0
@@ -5165,17 +5174,17 @@ func _dev_side(id: String) -> void:
 				folk.meet("alberto")
 				who = "alberto"
 				hour = 11.0
-			if id in ["careta", "trapos", "mazo", "sintrom", "archivo","olivas"]:                    # (the station open and the Juani's night over: Eusebio's call heard, Maruja at her place in the square, in the morning; careta.gd)
+			if id in ["careta", "trapos", "mazo", "sintrom", "archivo","olivas","autos"]:                    # (the station open and the Juani's night over: Eusebio's call heard, Maruja at her place in the square, in the morning; careta.gd)
 				for k in ["est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung", "est_listo", "est_done", "est_koke", "estacion", "ju_met", "ju_done", "camara"]:
 					stats[k] = true
 				stats["est_done_h"] = llamadas.now() - 40.0
 				stats["ju_seen"] = llamadas.now() - 30.0
 				stats["ju_done_h"] = llamadas.now() - 12.0
 				stats["careta_called"] = true
-				if id in ["trapos","mazo","sintrom", "archivo","olivas"]:
+				if id in ["trapos","mazo","sintrom", "archivo","olivas","autos"]:
 					stats["careta_done"] = true
 					stats["careta_dia"] = day_n-1
-					stats["trapos"] = "done" if id in ["mazo","sintrom", "archivo","olivas"] else "maruja"
+					stats["trapos"] = "done" if id in ["mazo","sintrom", "archivo","olivas","autos"] else "maruja"
 					if stats.casa.get("st","") in ["","paca"]:
 						stats.casa.st = "deuda"
 						stats.casa.debe = FondoCasaS.DEBT
@@ -5187,22 +5196,28 @@ func _dev_side(id: String) -> void:
 				who = "josefa" if id=="mazo" else "maruja"
 				if id=="mazo":
 					pc = maxi(pc,15)
-				if id in ["sintrom","archivo","olivas"]:
+				if id in ["sintrom","archivo","olivas","autos"]:
 					stats.mazo = "done"
 					stats.mazo_dia = day_n-1
 					pc = maxi(pc,30)
 					who = "paca"
-				if id in ["archivo","olivas"]:
+				if id in ["archivo","olivas","autos"]:
 					stats.sintrom = "done"
 					stats.sin_dia = day_n-2
 					day = 1
 					who = ""
-				if id=="olivas":
+				if id in ["olivas","autos"]:
 					stats.archivo_maruja = "done"
 					money = maxi(money,120)
 					who = "eusebio"
 					folk.meet("eusebio")
-				hour = 10.5 if id in ["sintrom","archivo","olivas"] else 8.5
+				if id=="autos":
+					stats.olivas = "done"
+					stats.ol_hato = true
+					stats.toros_arreglada = true
+					stats.cavernas = true
+					who = "koke"
+				hour = 10.5 if id in ["sintrom","archivo","olivas","autos"] else 8.5
 			if id == "juani":                                # (the station opened and Alberto's thanks heard: the Juani at the cemetery, at night; juani.gd)
 				for k in ["est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung", "est_listo", "est_done", "est_koke"]:
 					stats[k] = true
@@ -5493,6 +5508,7 @@ var _boot_unlocked := {}
 ## shop; the counters, the day and the clock as a boot leaves them; the HUD bare. Nothing is saved here.
 func _leave_game() -> void:
 	diario.clear()
+	if autos!=null: autos.reset()
 	if sintrom!=null:
 		sintrom.reset()
 	if archivo!=null:
@@ -5571,6 +5587,7 @@ func _leave_game() -> void:
 	_drop_car()
 	traffic.brofost.reset()
 	traffic.primo.reset()
+	traffic.gaseosas.reset()
 	garaje_casa.clear()
 	if paca_car != null and is_instance_valid(paca_car) and not _paca_boot.is_empty():
 		paca_car.repair()
@@ -5811,6 +5828,8 @@ func _continue(from_slot: int) -> void:
 	comunidad.loaded()                           # (a game from before the Comunidad: whoever it knew, met)
 	menu.close()
 	look_sel = Creator.clean(d.get("look"))
+	if look_sel[ROPA] == Creator.manchega_index and not (anuncios != null and anuncios.premium):
+		look_sel[ROPA] = Creator.OPTIONS[ROPA].values.find(Creator.PENA_TEE)
 	_apply_look()
 	padron.plaque()                              # ("Casa de ..." over your door, if the save has your name)
 	money = int(d.get("money", 0))
@@ -7074,10 +7093,12 @@ func _use_door(into: bool, place = null) -> void:
 		place = inside_of if inside_of != null else vip
 	if place.has_method("prepare_visit"):
 		place.prepare_visit(into)
+	_blink()
+	if into and paseos != null:
+		paseos.entering(place)
 	indoors = into
 	inside_of = place if into else null
 	_door_cool = 1.0
-	_blink()
 	Sfx.jingle([1319, 1047], 0.16)
 	player.p = place.in_spawn if into else place.out_spawn
 	player.h = 0.0 if into else place.out_h
@@ -7361,6 +7382,8 @@ func refresh_after_rest() -> void:
 		recress._keep_hours()
 	if cartas != null:
 		cartas._shifts()
+	if mostrador != null:
+		mostrador._clerks_tick()
 	# Each shop polls its opening hours at most half a second apart.
 	_tick_shopkeepers(0.55)
 	if tomasa != null:
@@ -7497,6 +7520,11 @@ func _can_dress() -> bool:
 		and (muebles==null or not muebles.at_editor()) and casa.wardrobe_near(player.p)
 
 # ---------------- the wardrobe (the user, 16 November 2026) ----------------
+func _honor_wardrobe() -> void:
+	# A restore can finish while the player is already browsing their clothes.
+	if phase == "armario" and shop_ropa == null:
+		_refresh_armario()
+
 ## "El armario solo tendrá el lustre que selecciona el jugador en el creador de personaje + el pañuelo de la peña":
 ## what you chose in the creator's Pintas, each with taking it off where that can be done, and your peña's neckerchief
 ## (Creator.WARDROBE). What you own is stats["armario"]: option -> the values you have (clothes shops will add to it).
@@ -7517,6 +7545,14 @@ func armario_owned() -> Dictionary:
 			var at: int = Creator.OPTIONS[opt]["values"].find(v)
 			if at >= 0 and not ((own[str(opt)] as Array).has(at)):
 				own[str(opt)].append(at)
+	# Honor is attached to the purchase, not to an individual save or its dye list.
+	var tops: Array = own[str(ROPA)]
+	if anuncios != null and anuncios.premium:
+		if Creator.manchega_index not in tops:
+			tops.append(Creator.manchega_index)
+	else:
+		while Creator.manchega_index in tops:
+			tops.erase(Creator.manchega_index)
 	# Old saves only know a list of models and a shared palette per slot.
 	# Snapshot those combinations once, before the next purchase changes either.
 	if not (stats.get("tintes") is Dictionary):
@@ -7804,6 +7840,7 @@ func _armario_input(what: String) -> void:
 				var value := int(sets[slot].get(str(item), -1))
 				if value in have[str(item)]:
 					look_sel[item] = value
+			Creator.match_bottom(look_sel, ROPA) # A saved one-piece takes precedence, even on the trousers tab.
 	elif not home and what.begins_with("section_"):
 		opt = int(what.substr(8))
 		if opt not in shop_ropa.sections:
@@ -8005,6 +8042,8 @@ func _agenda_page(id: String) -> Dictionary:
 				var card := {"id":m.id,"title":title,"state":"done" if done else "active","note":""}
 				if done and m.id in ["aceite","velatorio","movil","puente"]:
 					card.note = Loc.t("booklet_"+m.id)
+				elif done and m.id=="autos":
+					card.note = Loc.t("au_clue")
 				elif done and m.id=="olivas":
 					card.note = Loc.t("ol_clue")
 				elif done and m.id=="archivo":
@@ -8412,11 +8451,17 @@ func talk_to(n, chat_only := false) -> void:
 	if n.wave_left>0:
 		n.tick_bark(30.0)
 	comunidad.talked(n)                          # (in person: in the Comunidad once the talk is over, comunidad.gd)
+	if n.has_meta("courier_rest"):
+		n.get_meta("courier_rest").chat()
+		return
 	if n==traffic.brofost.driver:
 		traffic.brofost.chat()
 		return
 	if n==traffic.primo.driver:
 		traffic.primo.chat()
+		return
+	if n==traffic.gaseosas.driver:
+		traffic.gaseosas.chat()
 		return
 	if vasile != null and vasile.asleep_talk(n):      # (Vasile asleep on his bench: a mumble, nothing more; vasile.gd)
 		return
@@ -8477,6 +8522,7 @@ func talk_to(n, chat_only := false) -> void:
 		else:
 			recuerdos.meet(chat_only)
 		return
+	if autos!=null and not chat_only and n.id=="koke" and autos.meet(): return
 	if olivas!=null and n.id=="eusebio" and not chat_only and olivas.ready():
 		olivas.meet(n)
 		return
@@ -8649,7 +8695,7 @@ func _chat(n, s: Dictionary) -> void:
 	var key: String = n.lines_key
 	match n.id:
 		"paca": key = "paca_coop" if s.get("id", "") in ["loli", "load"] else ("paca_kiosk" if s.get("type", "") == "deliver" else "paca_idle")
-		"loli": key = "loli_busy" if s.get("type", "") == "deliver" else "loli_idle"
+		"loli": key = "loli_busy" if s.get("type", "") == "deliver" else paseos.loli.chat_key(self,n)
 		"eusebio": key = "eusebio_wait" if (si <= _idx("deliver") and phase == "play") or chavisca else "eusebio_done"
 		"josefa": key = "josefa_no_more" if stats.has("menu_done") else "josefa_idle"
 		"henry": key = "henry_idle"
@@ -8678,6 +8724,10 @@ func _chat(n, s: Dictionary) -> void:
 		key = "evento"
 	elif folk.amistad.chat(n):
 		return
+	elif key == "loli_indicio":
+		stats["loli_albaran"] = true
+	elif key == "loli_turno":
+		said = [Loc.t("loli_idle")] + said
 	if key == "generic":
 		var v: String = String(n.voice)
 		var sex_key := "generic_f" if v.ends_with("_f") else "generic_m"
@@ -9007,6 +9057,8 @@ func _show_bottles() -> void:
 		c.show_bottles(bottles if c == in_car else 0)
 
 func _refresh_counts() -> void:
+	if inventario != null and inventario.open:
+		inventario.queue_redraw()
 	hud.counts.text = "%d €      %s  %d      %s  %d      %s  %d/%d" % [money, Loc.t("saffron"), saffron, Loc.t("bumped"), bumped,
 		Loc.t("pintadas"), props.tags_owned(look_sel[11]), props.tags.size()]
 	hud.set_counts(money, -1 if chavisca else saffron, pc if pc_on() else -1, props.tags_owned(look_sel[11]) if pintadas != null and pintadas.unlocked() else -1, props.tags.size())
@@ -9046,6 +9098,7 @@ func _enter_car(c) -> void:
 	if traffic != null:
 		traffic.brofost.entered(c)
 		traffic.primo.entered(c)
+		traffic.gaseosas.entered(c)
 	if cuartel_coche != null:
 		cuartel_coche.entered(c)                     # (the Tricornios' own, from their door: stealing it, as in _steal)
 	if fiambre != null:
@@ -9396,7 +9449,7 @@ func _bike_bay():
 
 func _service_horn(v,where: Dictionary) -> void:
 	var cycle: bool = v is TallerPanel.Bike
-	if mending!=null or not is_instance_valid(v) or (not cycle and cop_car(v)):
+	if mending!=null or not is_instance_valid(v) or (not cycle and (cop_car(v) or v.gold_edition)):
 		return
 	if police.chasing:
 		# No picker, no delay behind the shutter. Keep the existing pay-
@@ -9419,7 +9472,7 @@ func _work_order(v,where: Dictionary,job: Dictionary) -> void:
 	if v is TallerPanel.Bike:
 		if v!=recadera.riding or _bike_bay()!=where:
 			return
-	elif v!=in_car or cop_car(v) or not where.garage.holds(v.p,v.spec.len):
+	elif v!=in_car or cop_car(v) or v.gold_edition or not where.garage.holds(v.p,v.spec.len):
 		return
 	at_garage = false
 	mending = {"garage":where.garage,"car":v,"cost":job.cost,"job":job,"t":0.0,"clank":0.3}
@@ -9435,7 +9488,7 @@ static func jump_prize(metres: float) -> int:
 	return ceili(metres * 0.5 - 0.0001)
 
 func _can_garage(c, shop) -> bool:
-	if shop == null or mending != null or (shop == _just_mended_shop and not police.chasing) or cop_car(c):
+	if shop == null or mending != null or (shop == _just_mended_shop and not police.chasing) or cop_car(c) or c.gold_edition:
 		return false
 	return c.hp < c.spec["hp"] or police.chasing or shop.has("garage")
 
@@ -9445,7 +9498,7 @@ func _service_price(c) -> int:
 
 func _mended(c,cost: int,job := {}) -> void:
 	var cycle: bool = c is TallerPanel.Bike
-	if not cycle and cop_car(c):
+	if not cycle and (cop_car(c) or c.gold_edition):
 		return
 	var quick := job.is_empty()
 	var respray: bool = quick or job.key!="repair"
@@ -9625,6 +9678,9 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 	if shop == null:
 		_just_mended_shop = null
 		_cop_refused = null
+	elif c.gold_edition and shop != _cop_refused:
+		_cop_refused = shop
+		hud.toast(Loc.t("oro_taller"),3.5)
 	elif cop_car(c) and shop != _cop_refused:    # a police car at the garage: not on your life
 		_cop_refused = shop
 		hud.toast_warning(Loc.t("t_garage_cop").pick_random(), 3.8)
@@ -9901,6 +9957,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if dron != null and dron.on and not map_open and not e.is_action_pressed("pause") and not e.is_action_pressed("map"):
 		dron.input(e)                             # (the drone up: its own keys; the pause, the map and F12 still work: dron.gd)
+		return
+	if camara != null and camara.handle_input(e):
+		get_viewport().set_input_as_handled()
 		return
 	if map_open and _map_tools(e):
 		return
@@ -10227,6 +10286,9 @@ func interact() -> void:
 		return
 	if recuerdos!=null and recuerdos.at_post():
 		recuerdos.letter()
+		return
+	if autos!=null and autos.here()!="":
+		autos.interact()
 		return
 	if olivas!=null and olivas.at_shop():
 		olivas.shop()
@@ -10655,6 +10717,8 @@ func _find_interaction() -> void:
 			near_npc = traffic.brofost.driver
 		elif traffic.primo.can_chat(player.p):
 			near_npc = traffic.primo.driver
+		elif traffic.gaseosas.can_chat(player.p):
+			near_npc = traffic.gaseosas.driver
 	if near_npc == null:
 		bd = 16.0
 		for c in cars:
@@ -11419,6 +11483,7 @@ func _tick_game(delta: float) -> void:
 		vecinos_patos.update_post()
 	if olivas!=null:
 		olivas.tick()
+	if autos!=null: autos.tick()
 	if recuerdos!=null:
 		recuerdos.tick(dt)
 	if camara != null:
@@ -11567,7 +11632,7 @@ func _tick_game(delta: float) -> void:
 		arrow_mat.set_shader_parameter("hurry", close)
 		arrow_mat.set_shader_parameter("see", 0.5 if in_car != null else 1.0)
 		arrow_rim.albedo_color.a = 0.45 if in_car != null else 1.0
-		arrow_far.text = ("%d m" % int(round(left / 5.0) * 5.0)) if left >= 12.0 else ""      # (on top of it: the arrow pointing down says enough)
+		arrow_far.text = ("%d m" % int(round(left / 5.0) * 5.0)) if left >= 12.0 and not (autos!=null and autos.driving and koke.said()!="") else ""      # (on top of it: the arrow pointing down says enough)
 
 	_mark("route and arrow")
 	var real_dt: float = minf(delta / maxf(Engine.time_scale, 0.05), 0.05)
@@ -11637,6 +11702,8 @@ func _tick_game(delta: float) -> void:
 			pr = Loc.t("na_watch_street")
 		elif recuerdos!=null and recuerdos.at_post():
 			pr = Loc.t("na_post")
+		elif autos!=null and autos.here()!="":
+			pr = autos.prompt()
 		elif olivas!=null and olivas.at_shop():
 			pr = Loc.t("ol_shop")
 		elif archivo!=null and archivo.here()!="":
@@ -11710,7 +11777,7 @@ func _tick_game(delta: float) -> void:
 			if coop and coop_mgr != null and coop_mgr.car_has_remote_driver(near_car):
 				pr = Loc.t("coop_ride_along")
 			elif near_steal != null or (cuartel_coche != null and near_car == cuartel_coche.car) \
-					or ((traffic.brofost.parked(near_car) or traffic.primo.parked(near_car) or (near_car == toti_movil and not toti_movil.taken)) and not near_car.flipped()):
+					or ((traffic.brofost.parked(near_car) or traffic.primo.parked(near_car) or traffic.gaseosas.parked(near_car) or (near_car == toti_movil and not toti_movil.taken)) and not near_car.flipped()):
 				pr = Loc.t("p_steal")
 			else:
 				pr = Loc.t("p_push") % (near_car.pushes + 1) if near_car.flipped() else Loc.t("p_drive")
@@ -12139,6 +12206,7 @@ func _story_visit() -> Array:
 		return juani.visit()
 	if careta != null and careta.unlocked() and not careta.done():      # (Maruja at her place in the square, once Eusebio has rung)
 		return careta.visit()
+	if autos!=null and autos.active(): return autos.visit()
 	if olivas!=null and olivas.available():
 		return olivas.visit()
 	if archivo!=null and archivo.available():
@@ -12162,6 +12230,9 @@ func _story_waits() -> bool:
 
 ## the main story has started up again: whatever else you were doing is dropped
 func _side_drop() -> void:
+	if side["id"]=="autos":
+		autos.abort()
+		return
 	if side["id"] == "luis":
 		sabotaje.abort(true)
 		return
@@ -12228,6 +12299,9 @@ func _ham_start(who: String) -> void:
 func _side_show() -> void:
 	if side == null:
 		return
+	if side["id"]=="autos":
+		autos.guide()
+		return
 	if side["id"] == "luis":
 		sabotaje.show()
 		return
@@ -12280,6 +12354,9 @@ func leaf_refresh() -> void:
 
 ## ...and what the main story wants, once the side mission is out of the way
 func _show_step() -> void:
+	if autos!=null and autos.driving and side!=null and side.id=="autos":
+		autos.guide()
+		return
 	var s: Dictionary = steps[si]
 	if phase == "free" or s["type"] == "tbc":
 		var casa_leaf: String = fondo_casa.leaf() if fondo_casa != null and not chavisca else ""      # (the bridge leads on to the inheritance: fondo_casa.gd)
@@ -12317,6 +12394,9 @@ func side_bump() -> void:
 	pass
 
 func _side_tick(dt: float, pp: Vector2) -> void:
+	if side["id"]=="autos":
+		autos.drive(dt)
+		return
 	if side["id"] == "careta" or side["id"] == "luis" or side["id"] == "recress" or side["id"] == "tomasa" or side["id"] == "pili" or side["id"] == "trabajo" or side["id"] == "eco" or side["id"] == "bragas" or side["id"] == "recao" or side["id"] == "estacion" or side["id"] == "juani":
 		return
 	if side["stage"] == "bat":                   # (nothing at Henry's until you have the bat: _bat_taken)
@@ -12555,6 +12635,10 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 	_whisper_t -= dt
 	if folk.amistad.passing(dt,pp):
 		_whisper_t = maxf(_whisper_t,4.0)
+	if _whisper_t <= 0.0 and in_car != null and in_car.gold_edition and dlg == null and not police.chasing:
+		_whisper_t = 0.35
+		if absf(in_car.forward_speed()) > 1.0 and garaje_casa.gold_remark(in_car.p):
+			_whisper_t = 12.0
 	if _whisper_t <= 0.0 and in_car == null and dlg == null:
 		_whisper_t = 1.0
 		var facing := Vector2(sin(player.h), cos(player.h))
@@ -12565,6 +12649,7 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 				continue
 			if n.has_meta("park_guest") or n.has_meta("gc_guest") or n.id in ["saturnino","maximiliano","gachitas"]:
 				continue
+			if n.id=="boyo": continue # Sus apartes dependen de si alguien está mirando.
 			if n.has_meta("trasgo_guest"):
 				continue # Diners have their own table talk.
 			if n.has_meta("pandilla"):
@@ -12748,6 +12833,10 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 			elif n.still or (dlg != null and dlg.get("from") == n):      # those with a place to keep, and whoever you are talking to, stand
 				if focused:
 					n.h = lerp_angle(n.h, apuestas.idle_heading, 1.0 - exp(-6.0 * ndt))
+				elif indoors and mostrador!=null and (n==mostrador.watching or n.id.begins_with("moda_")):
+					# Orientar primero la cabeza. El cuerpo acompaña sólo al salir del ángulo cómodo.
+					var turn_to := angle_difference(n.h,atan2(pp.x-n.p.x,pp.y-n.p.y))
+					n.h += (turn_to-clampf(turn_to,-.55,.55))*(1.0-exp(-4.5*ndt))
 				elif d_p < 9.0:
 					n.h = lerp_angle(n.h, atan2(pp.x - n.p.x, pp.y - n.p.y), 1.0 - exp(-6.0 * ndt))
 				if limbs:
@@ -12794,7 +12883,7 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 								n.wa = -1
 								n.wb = -1
 					if limbs:
-						n.anim(true, adt, n.wspeed if n.id == "juani" else 0.0, bob)
+						n.anim(true, adt, n.wspeed if n.id == "juani" or n.id == "gaseosas" else 0.0, bob)
 			elif n.state == "walk":
 				var dv: Vector2 = n.tgt - n.p
 				n.t -= ndt
@@ -12827,8 +12916,9 @@ func _update_npcs(dt: float, pp: Vector2) -> void:
 		# street (or in the middle of the road) to stare. The head turns as far as a neck does; the body is its own affair.
 		if n.wave_left>0 and limbs:
 			n.wave_pose()
-		if shown and not mid and n.voice != "goat":
-			n.look_at_spot(pp if not focused and d2 < 81.0 and (n.state == "idle" or n.state == "walk") else null, ndt)
+		var serving: bool = indoors and n.still and mostrador!=null and (n==mostrador.watching or n.id.begins_with("moda_"))
+		if shown and (not mid or serving) and n.voice != "goat":
+			n.look_at_spot(pp if not focused and (d2 < 81.0 or serving) and (n.state == "idle" or n.state == "walk") else null, ndt)
 		n.sync()
 
 ## Where a neighbour pottering about one spot goes next: a few steps from it, with nothing in the way there and for a

@@ -43,11 +43,13 @@ const STAFF := {
 	"koketa": {"top":78,"shirt":0x2d233a,"hair_style":6,"earrings":11,"hair":0xc34a55},
 }
 var clerks := {}
+var shifts := preload("res://scripts/turnos_moda.gd").new()
 var G
 var remaining := 0.0
 
 func setup(game) -> void:
 	G = game
+	shifts.G = game
 	for id in STAFF:
 		var store = G.world.get(id)
 		if store == null or store.dentro == null:
@@ -61,7 +63,23 @@ func setup(game) -> void:
 		clerks[id] = clerk
 	tick(0.0)
 
+func entering(place) -> bool:
+	for id in clerks:
+		if G.world.get(id).dentro != place:
+			continue
+		if place.open:
+			var n = clerks[id]
+			shifts.activity.erase(n.id)
+			shifts.arrived.erase(n.id)
+			G.paseos.recall(n)
+			n.away = false
+			n.visible = true
+		return true
+	return false
+
 func tick(dt: float) -> void:
+	if G.recadera.ana != null and G.recadera.ana.rider != null:
+		G.recadera.ana.follow(dt)
 	remaining -= dt
 	if remaining > 0.0:
 		return
@@ -69,6 +87,9 @@ func tick(dt: float) -> void:
 	for id in clerks:
 		var d = G.world.get(id).dentro
 		var n = clerks[id]
+		if shifts.WEEK.has(id):
+			shifts.tick(id,n,d)
+			continue
 		var away: bool = not d.open and G.inside_of != d
 		if n.away != away:
 			n.away = away

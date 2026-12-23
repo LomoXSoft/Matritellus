@@ -8,7 +8,7 @@ const SCRAPS := {
 	"puente":["puente","alberto"], "herencia":["casa","paca"], "vizum":["movil_propio","josefa"],
 	"koke":["plaza","koke"], "xandro":["plaza","xandro"], "eco":["bolsas","ecoletas"],
 	"estacion":["estacion","alberto"], "juani":["camposanto","juani"], "careta":["plaza","eusebio"],
-	"trapos":["casa","maruja"], "mazo":["agenda","josefa"], "sintrom":["sintrom","paca"], "archivo":["archivo","maruja"], "olivas":["olivas","eusebio"],
+	"trapos":["casa","maruja"], "mazo":["agenda","josefa"], "sintrom":["sintrom","paca"], "archivo":["archivo","maruja"], "olivas":["olivas","eusebio"], "autos":["autos","koke"],
 	"menu":["kebab","josefa"], "luis":["botella","luis"], "recress":["recress","alberto"],
 	"ajedrez":["plaza","alcalde"], "jamon":["jamon",""], "bragas":["bragas","josefa"],
 	"recao":["movil_propio",""], "trabajos":["plaza","faenas"], "casa":["casa","edmundo"],
@@ -60,7 +60,7 @@ func _select(i: int) -> void:
 	queue_redraw()
 
 func _tap(p: Vector2) -> void:
-	if p.distance_to(CLOSE) < 42:
+	if _close_hit(p,CLOSE):
 		menu.open("pause")
 	elif Rect2(TAB_X,10,4*TAB_STEP,79).has_point(p):
 		_turn(floori((p.x-TAB_X)/TAB_STEP))
@@ -109,9 +109,7 @@ func _notebook() -> void:
 		draw_circle(b,7,Color("67563e"),true,-1,true)
 		draw_line(a,b,Color("ac9774"),8,true)
 	draw_colored_polygon(PackedVector2Array([Vector2(207,691),Vector2(237,691),Vector2(237,742),Vector2(222,730),Vector2(207,742)]),menu.ALMAGRE)
-	for k in [-1,1]:
-		var d := Vector2(11,k*11)
-		draw_line(CLOSE-d,CLOSE+d,OLIVE,3,true)
+	_draw_close(CLOSE,OLIVE)
 
 func _draw() -> void:
 	if rows.is_empty():

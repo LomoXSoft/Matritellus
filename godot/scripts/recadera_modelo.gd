@@ -2,6 +2,9 @@ extends Node3D
 ## La Recadera. Authored side-on (+X forward), with the wheels, fork and crank
 ## kept separate when batching the rest of the painted parts.
 const P = preload("res://scripts/parts.gd")
+# Scale the artwork around ground level. Keep the handling and turning radius
+# independent of the illustrated proportions of the riders.
+const FRAME_SCALE := 1.12
 const RADIUS := 0.351
 const CRANK := Vector3(-0.06, 0.314, 0)
 const STEM := Vector3(0.39, 0.75, 0)
@@ -55,7 +58,9 @@ func drive_step(state, dt: float, at: Vector2, heading: float, input: float, tur
 		state.speed = move_toward(state.speed, 0.0, (9.5 if motor else 7.8) * dt)
 	state.steer = lerpf(state.steer, clampf(turn, -1.0, 1.0) * lerpf(0.65, 0.155 if motor and not electric else 0.31, ratio), 1.0 - exp(-9.0 * dt))
 	# Pivot on the planted foot at walking pace, even when a wall stops the wheel.
-	var yaw_rate := lerpf(turn * 1.65, float(state.speed) * tan(state.steer) / wheelbase, smoothstep(0.0, 1.65, state.speed))
+	# Ground probes use the real axle spacing, steering keeps its original tuning.
+	var steering_base := wheelbase / frame.scale.x
+	var yaw_rate := lerpf(turn * 1.65, float(state.speed) * tan(state.steer) / steering_base, smoothstep(0.0, 1.65, state.speed))
 	return yaw_rate
 
 func uses_bell() -> bool:
@@ -65,7 +70,9 @@ func uses_bell() -> bool:
 func seat_rider(person, speed: float, _dt := 0.0) -> void:
 	var body := global_basis * Basis(Vector3.RIGHT, lerpf(rider_pitch.x, rider_pitch.y, speed / top_speed))
 	person.vis.global_basis = body.scaled(Vector3.ONE * person.size)
-	person.vis.global_position = frame.to_global(saddle) - person.vis.global_basis.y * 0.245
+	# The lower part of the flared outfit straddles the saddle.
+	var hip := 0.36 if motor else 0.405
+	person.vis.global_position = frame.to_global(saddle) - person.vis.global_basis.y * hip
 	var local: Transform3D = person.inner.global_transform.affine_inverse()
 	person._hl.position = local * grip(1.0)
 	person._hr.position = local * grip(-1.0)
@@ -76,10 +83,15 @@ func seat_rider(person, speed: float, _dt := 0.0) -> void:
 			contact = contact.lerp(to_global(Vector3(-0.4, 0, -0.06)), 1.0 - smoothstep(0.0, 0.95, speed))
 		foot.position = local * contact + Vector3(0, 0.135, -0.035)
 
-func build(crate: bool) -> void:
+func _build_frame() -> void:
 	add_child(frame)
 	frame.rotation.y = -PI/2
+	frame.scale = Vector3.ONE * FRAME_SCALE
+	wheelbase *= FRAME_SCALE
 	_group(frame)
+
+func build(crate: bool) -> void:
+	_build_frame()
 	for a in [[-0.55, 0.351, -0.21, 0.84], [-0.55, 0.351, -0.06, 0.314], [-0.06, 0.314, -0.21, 0.84], [-0.06, 0.314, 0.392, 0.75], [-0.21, 0.83, 0.337, 0.884], [0.39, 0.74, 0.306, 0.974]]:
 		rod(OLIVE, a[0], a[1], a[2], a[3], 0.019)
 	for i in [-1, 1]:
@@ -146,7 +158,7 @@ func build(crate: bool) -> void:
 	P.thin(self)
 
 func pose(distance: float, effort: float, steer: float) -> void:
-	roll = fposmod(roll - distance / RADIUS, TAU)
+	roll = fposmod(roll - distance / (RADIUS * FRAME_SCALE), TAU)
 	for w in wheels:
 		w.rotation.z = roll
 	phase = fposmod(phase - distance * effort * TAU / 4.1, TAU)

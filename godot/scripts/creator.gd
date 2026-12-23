@@ -21,7 +21,7 @@ const OPTIONS := [
 	{"key": "glasses", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]},
 	{"key": "earrings", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]},
 	{"key": "pendant", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]},          # (6 on: custom neckwear, chara.gd CUELLO)
-	{"key": "top", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102]},     # (27-29: the Sunday clothes, shops only) (21: the peña's T-shirt, the wardrobe's; 22 dress, 23 Hawaiian shirt, 24 lab/work coat)     # (11 on: from free models, chara.gd ROPA; 9 and 10 are neighbours' own)
+	{"key": "top", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, CharaS.Confeccion.MANCHEGA]},     # (27-29: the Sunday clothes, shops only) (21: the peña's T-shirt, the wardrobe's; 22 dress, 23 Hawaiian shirt, 24 lab/work coat)     # (11 on: from free models, chara.gd ROPA; 9 and 10 are neighbours' own)
 	{"key": "build", "values": [1.0, 0.86, 1.2]},
 	{"key": "shoe_type", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]},       # canvas, boots, alpargatas, flip-flops; 4 bare feet; 5..14 custom shoes (chara.gd CALZADO)
 	{"key": "shoes", "values": [0x4a3424, 0x1b1b1f, 0xf8f8f8, 0xb23a3a, 0x3b5fa8, 0x3f7d4a, 0xe6c229, 0xef8fa9]},
@@ -53,10 +53,11 @@ const TABS := [
 const WARDROBE_ONLY := [20, 33, 34]
 ## values of an option that only the wardrobe has (the user, 16 November 2026: "Aparte del pañuelo el armario también
 ## tiene una camiseta básica con el logo de la peña y su color principal"): the creator passes them by
+static var manchega_index: int = OPTIONS[15].values.find(CharaS.Confeccion.MANCHEGA)
 const WARDROBE_ONLY_VALUES := {15: [21]}
 const PENA_TEE := 21                                # top: the peña's T-shirt (its colour is the peña's: look)
 static func wardrobe_only(option: int, index: int) -> bool:
-	return WARDROBE_ONLY_VALUES.has(option) and OPTIONS[option]["values"][index] in WARDROBE_ONLY_VALUES[option]
+	return (option==15 and index==manchega_index) or (WARDROBE_ONLY_VALUES.has(option) and OPTIONS[option]["values"][index] in WARDROBE_ONLY_VALUES[option])
 
 ## values kept for old saves that the creator no longer offers: the three days' beard as a beard (the user, 16 November
 ## 2026: "quitaría la barba de 3 días como barba y la pondría como un check aparte de si o no, y que sea del mismo color
@@ -75,7 +76,7 @@ const SHOP_ONLY_VALUES := {15: [27, 28, 29], 0: ["mantilla"]}
 const FIRST_SHOP := {29: 7, 0: 15, 12: 12, 13: 10, 14: 13, 15: 27, 17: 15, 30: 9, 31: 7, 32: 5, 34: 1}
 static func shop_only(option: int, index: int) -> bool:
 	# Creator pieces appended after the shop items to keep saved indices stable.
-	if (option==0 and index==22) or (option==12 and index==18):
+	if (option==0 and index==22) or (option==12 and index==18) or (option==15 and index==manchega_index):
 		return false
 	return index >= int(FIRST_SHOP.get(option, 999)) or (SHOP_ONLY_VALUES.has(option) and OPTIONS[option]["values"][index] in SHOP_ONLY_VALUES[option])
 
@@ -153,7 +154,7 @@ static func not_used(sel: Array, option: int) -> bool:
 		18:
 			return sel[17] == 4
 		2:
-			return top == PENA_TEE or (top >= 91 and top <= 96) or top in [98,99]
+			return top == PENA_TEE or (top >= 91 and top <= 96) or top in [98,99,CharaS.Confeccion.MANCHEGA]
 		21:
 			return top_parts(top) < 2
 		22:
@@ -232,6 +233,9 @@ static func clean(sel) -> Array:
 		out[23] = 1
 	if OPTIONS[10]["values"][out[10]] == CROPPED:     # (the old cropped hair: the shaved head it looks like now)
 		out[10] = OPTIONS[10]["values"].find(SHAVED)
+	# A save from the shirt version may still have trousers selected.
+	if out[15] == manchega_index:
+		out[34] = 0
 	return out
 
 ## One-piece outfits cover the waist. For a separate skirt/trousers preview the peña shirt is always available.
@@ -239,7 +243,7 @@ static func match_bottom(sel: Array, opt: int) -> void:
 	if sel[34] == 0:
 		return
 	var top: int = OPTIONS[15].values[sel[15]]
-	if top in [22,25,29] or top in CharaS.Confeccion.DRESSES:
+	if top in [22,25,29,CharaS.Confeccion.MANCHEGA] or top in CharaS.Confeccion.DRESSES:
 		if opt == 34:
 			sel[15] = OPTIONS[15].values.find(PENA_TEE)
 		else:
@@ -256,6 +260,9 @@ static func look(sel: Array) -> Dictionary:
 	o["kerchief"] = KERCHIEFS[o["pena"]]
 	if int(o["top"]) >= 91 and int(o["top"]) <= 96:
 		o["shirt"] = KERCHIEFS[int(o["top"]) - 91]
+	if int(o["top"]) == CharaS.Confeccion.MANCHEGA:
+		o["shirt"] = CharaS.Confeccion.BLACK_WOOL
+		o["bottom"] = 0
 	if int(o["top"]) == PENA_TEE:                     # (the peña's T-shirt is in the peña's colour)
 		o["shirt"] = KERCHIEFS[o["pena"]]
 	return o

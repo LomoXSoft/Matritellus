@@ -251,6 +251,8 @@ func _detalle(m: Dictionary) -> Array:
 			return [title,G.sobremesa.objective()]
 		"bego":
 			return [title,G.sintrom.photo_objective()] if G.sintrom!=null and G.sintrom.done() else []
+		"autos":
+			return [title,G.autos.objective()] if G.autos!=null and G.autos.available() else []
 		"olivas":
 			return [title,G.olivas.objective()] if G.olivas!=null and G.olivas.available() else []
 		"archivo":

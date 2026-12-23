@@ -132,7 +132,7 @@ func handle(e: InputEvent) -> bool:
 	return super(e)
 
 func _tap(p: Vector2) -> void:
-	if p.distance_to(Vector2(1375,53)) < 42:
+	if _close_hit(p,Vector2(1375,53)):
 		menu.open("pause")
 	elif Rect2(1214,101,200,576).has_point(p):
 		_turn(floori((p.y-101)/72.0))
@@ -237,8 +237,7 @@ func _book() -> void:
 	_rounded(Rect2(623,63,591,637),PAPER,10)
 	draw_dashed_line(Vector2(623,74),Vector2(623,696),Color("c1a17f"),1.8,5)
 	draw_colored_polygon(PackedVector2Array([Vector2(123,696),Vector2(153,696),Vector2(153,749),Vector2(138,736),Vector2(123,749)]),menu.ALMAGRE)
-	for k in [-1,1]:
-		draw_line(Vector2(1364,53-11*k),Vector2(1386,53+11*k),WINE,3,true)
+	_draw_close(Vector2(1375,53),WINE)
 	_sprig(Vector2(139,111),1)
 	_sprig(Vector2(542,111),-1)
 	_text(Loc.t("ag_title"),Rect2(166,82,349,55),37,WINE,pen)

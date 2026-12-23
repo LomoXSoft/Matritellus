@@ -6,7 +6,7 @@ const PARTNERS := ["paca","asuncion","arturito","felipe","venancio"]
 const GAMES := ["baile","barra","ropero"]
 const VOTES := ["pocha","petanca","tute","perchos","bingo"]
 const ACTIVE := ["fiesta","gusano","abrigo"]
-const SPOTS := {"baile":Vector2(0,6.6),"barra":Vector2(-7.3,12.5),"ropero":Vector2(7.25,2.7)}
+const SPOTS := {"baile":Vector2(0,6.6),"barra":Vector2(-7.3,12.5),"ropero":Vector2(7.25,3.35)}
 var G
 var panel
 var scene
@@ -72,7 +72,7 @@ func shifts() -> Array:
 
 func afternoon() -> bool:
 	var st := stage()
-	return (st in ACTIVE or (st=="done" and (G.weekday==6 or int(G.stats.get("sin_dia",-1))==G.day_n))) and G.clock>=18.0 and G.clock<23.0
+	return (st in ACTIVE or (st=="done" and (G.weekday==6 or int(G.stats.get("sin_dia",-1))==G.day_n or G.stats.get("autos","")=="bego" or int(G.stats.get("autos_dia",-1))==G.day_n))) and G.clock>=18.0 and G.clock<23.0
 
 func objective() -> String:
 	var st := stage()

@@ -1,5 +1,17 @@
 extends RefCounted
 
+func _parking_intact(r) -> bool:
+	# Ana's bicycle and Loli's Mobileta have their own permanent places.
+	var expected: Array = r.private_parking.duplicate()
+	expected.append(r.ana)
+	expected.append(r.loli)
+	if r.owners.size() != expected.size():
+		return false
+	for bike in expected:
+		if not is_instance_valid(bike) or not r.owners.has(bike) or r.mounts.count(bike) != 1:
+			return false
+	return true
+
 func _beside(g,b,side: float) -> void:
 	g.player.global_position = b.global_position+b.basis.x*(1.09*side)
 	g.player.sync()
@@ -42,7 +54,7 @@ func run(t,g) -> void:
 	g.set_time(23.5)
 	t._check(not a._hours(),"no new riders at night")
 	g.set_time(17.25)
-	t._check(r.bays.size()==8 and r.owners.size()==r.private_parking.size(),"eight real places, randomized parking")
+	t._check(r.bays.size()==8 and _parking_intact(r),"eight real places, randomized parking, Ana and Loli")
 	t._check(r.bikes.size()==17 and r.bikes.all(func(b):return not r.owners.has(b)) and r.couriers.all(func(c):return not r.mounts.has(c.bike)),"loan bikes and deliveries excluded")
 	var b = r.private_parking[0]
 	var saved: Transform3D = b.transform
@@ -173,11 +185,22 @@ func run(t,g) -> void:
 	g.player.p = hub
 	r.reset()
 	g.police.reset()
-	t._check(r.stolen.is_empty() and r.owners.size()==r.private_parking.size(),"reset cleans up thefts")
+	t._check(r.stolen.is_empty() and _parking_intact(r),"reset cleans up thefts")
+	# Discard the traffic snapshot from the thefts. With dev_blind set, the
+	# camera check always succeeds, even for a visible spawn.
+	g.traffic.clear()
+	g.dev_blind = false
 	for s in r.youth:
 		s.wait = 9999
+	var origins := [hub,g.world.ies.FRONT_S,g.world.paseo.O,g.world.climatizada.ORIGIN]
 	for i in 40:
-		if a._spawn(hub):
+		var origin: Vector2 = origins[i/10]
+		if i%10 == 0:
+			g.player.p = origin
+			g.player.sync()
+			g.traffic._gather(origin)
+			g.traffic._index()
+		if a._spawn(origin):
 			break
 	t._check(a.rider!=null and not g.sees(a.rider.p),"real street spawn out of view")
 	if a.rider:
@@ -189,8 +212,9 @@ func run(t,g) -> void:
 		g.traffic.clear()
 		var friend = r.youth[1]
 		for i in 60:
-			var origin: Vector2 = [hub,g.world.ies.FRONT_S,g.world.paseo.O,g.world.climatizada.ORIGIN][i/15]
+			var origin: Vector2 = origins[i/15]
 			g.player.p = origin
+			g.player.sync()
 			g.traffic._gather(origin)
 			g.traffic._index()
 			if a._spawn(origin) and (a.mate or a._pair(origin)):
@@ -213,4 +237,4 @@ func run(t,g) -> void:
 				t._check(r.interact() and a.mate==null and a.rider and not friend.rider,"taking the leader leaves the other rider in traffic")
 				r.dismount()
 	g.traffic.clear()
-	t._check(r.youth.all(func(s):return not s.rider) and r.owners.size()==r.private_parking.size(),"traffic clearing preserves parking")
+	t._check(r.youth.all(func(s):return not s.rider) and _parking_intact(r),"traffic clearing preserves parking")

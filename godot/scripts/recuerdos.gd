@@ -8,6 +8,7 @@ var G
 var chema
 var camera_mount := Node3D.new()
 var panel
+var seasonal_root := Node3D.new()
 var scene
 var market
 var concert
@@ -29,6 +30,10 @@ var invite_id := ""
 
 func _init(game) -> void:
 	G = game
+	# MapData watches the world's immediate children to detect structural changes.
+	# Temporary lights and stalls must not invalidate the town's baked floor.
+	seasonal_root.name = "Recuerdos"
+	G.world.add_child(seasonal_root)
 	panel = preload("res://scripts/panel_recuerdos.gd").new()
 	G.hud.root.add_child(panel)
 	panel.setup(self)
@@ -133,7 +138,7 @@ func refresh() -> void:
 		if id!="":
 			current = id
 			scene = ALBUM[id].scene.new()
-			G.world.add_child(scene)
+			seasonal_root.add_child(scene)
 			scene.build(G.world.plaza)
 			# Si dan las doce justo dentro del cercado, dejar libre la salida.
 			if id=="navidad":

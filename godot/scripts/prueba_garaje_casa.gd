@@ -333,3 +333,72 @@ func run(t,g) -> void:
 	g.stats.erase("garaje")
 	a.restore()
 	t._check(a.selected()=="z15" and not a.owns("tractor") and not a.owns("panda") and a.live==null,"no carryover")
+	await _gold(t,g)
+
+func _gold(t,g) -> void:
+	var a = g.garaje_casa
+	var ui = a.panel
+	var ads = g.anuncios
+	var prior := [ads.premium,ads.fake,ads.cfg_path]
+	ads.fake = true
+	ads.premium = false
+	ads.cfg_path = "user://prueba_oro_%d.cfg" % Time.get_ticks_usec()
+	var jumpsuit: int = g.Creator.manchega_index
+	var worn: Array = g.look_sel.duplicate()
+	var wardrobe: Array = g.armario_owned()["15"]
+	wardrobe.append(jumpsuit)
+	t._check(jumpsuit not in g.armario_owned()["15"] and jumpsuit not in g.ropa_for_sale() and g.Creator.skipped(15,jumpsuit),"Mono manchego requires Honor even with a copied wardrobe")
+	t._check(Loc.t("ad_manchega") in ads.cards()[1].lines,"Honor lists the jumpsuit before purchase")
+	var id: String = a.GOLD_VAN
+	var cash: int = g.money
+	g.stats.garaje = {"owned":[id],"selected":id}
+	a.restore()
+	t._check(a.selected()=="z15" and not a.owns(id) and not a.grant(id) and a.live==null,"save data cannot unlock Premium")
+	g.stats.erase("garaje")
+	_gate(g)
+	ui.open()
+	ui.choose(id)
+	t._check(a.take(id,true)=="" and a.live==null and not a.owns(id) and ui._can_see_premium(),"gold preview is locked")
+	await _shot(t,"oro_bloqueada")
+	ads.buy()
+	var outfit := worn.duplicate()
+	outfit[15] = jumpsuit
+	t._check(g.armario_owned()["15"].count(jumpsuit)==1 and g.look_sel==worn and jumpsuit not in g.ropa_for_sale(),"Honor adds the jumpsuit once, keeps current outfit and leaves shop stock intact")
+	t._check(g.Creator.not_used(outfit,2) and g.Creator.look(g.Creator.clean(outfit)).top==g.Creator.CharaS.Confeccion.MANCHEGA,"Mono manchego has a fixed fabric and survives outfit reload")
+	t._check(a.owns(id) and a.selected()=="z15" and not g.stats.has("garaje") and Loc.t("ad_gold_van") in ads.cards()[0].lines,"purchase applies to an existing slot without replacing Paca")
+	await _shot(t,"oro")
+	ui.action("ok")
+	var c = a.live
+	t._check(c!=null and c==g.in_car and c!=g.paca_car and g.money==cash,"gold van delivered at no euro cost")
+	if c:
+		var hp: float = c.hp
+		c.damage(hp*10)
+		c.repaint(0xff0000)
+		t._check(c.hp==hp and c.knocks>0 and not c.broken() and c.paint==a.Car.Gold.PAINT and not g._can_garage(c,{"garage":true}),"impacts counted but cannot wreck or respray the gold van")
+		t._check(roundi(c.spec.max*3.6)==110 and roundi(c.spec.max*c.spec.turbo.max*3.6)==155 and not g.paca_car.spec.has("turbo") and not g.paca_car.unbreakable,"only the gold edition has the upgraded spec")
+		c.turbo = true
+		c.drive(1.0,0.0,false,true,0.25)
+		t._check(c.boosting and c.nitro<1.0,"the ordinary nitro control draws from the tank")
+		c.fuel = 0.41
+		c.nitro = 0.23
+		c.burnt = true
+		var trip: Dictionary = g.viaje._car_of(c)
+		g._drop_car()
+		g.viaje._drive_in(trip,c.p,c.h,false)
+		t._check(a.live==c and c.burnt and is_equal_approx(c.nitro,0.23) and c.gold_edition,"gold edition survives a road trip")
+		a.snapshot()
+		g.stats.garaje = JSON.parse_string(JSON.stringify(g.stats.garaje))
+		ads.premium = false
+		t._check(jumpsuit not in g.armario_owned()["15"],"Without Honor the jumpsuit stays locked")
+		ads._on_purchases({"response_code":0,"purchases":[{"product_ids":[ads.PRODUCT],"purchase_state":ads.PURCHASED,"is_acknowledged":true}]})
+		a.restore()
+		t._check(g.armario_owned()["15"].count(jumpsuit)==1 and Loc.t("ad_manchega") in ads.cards()[0].lines,"Purchase restoration also restores the jumpsuit")
+		t._check(a.live and a.live.gold_edition and is_equal_approx(a.live.fuel,0.41) and a.live.burnt and is_equal_approx(a.live.nitro,0.23),"restored purchase and reloaded garage keep fuel and nitro")
+	a.clear()
+	g.stats.erase("garaje")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ads.cfg_path))
+	ads.premium = prior[0]
+	ads.fake = prior[1]
+	ads.cfg_path = prior[2]
+	g.armario_owned()
+	ads.honor_plaque()

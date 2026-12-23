@@ -115,11 +115,17 @@ func _android_boot_checks() -> void:
 		if OS.get_cmdline_user_args().has("--matojos-cerca"):
 			var weeds = g.world.matojos
 			if flags.has("--interiores-cerca"):
-				_check(weeds._room_rects.size() == 15 and weeds.restored_plants, "full indoor bounds keep vegetation cache valid")
+				_check(weeds._room_rects.has("boyo_dentro") and weeds.restored_plants, "Boyo and restored vegetation cache")
 				var pending := 0
+				var interiors := {}
 				for room in g.world.get_children():
-					if room.has_method("_draw_interior") and not room.get("_ops").is_empty():
+					if not room.has_method("_draw_interior"):
+						continue
+					interiors[room.get_script().resource_path.get_file().get_basename()] = true
+					if not room.get("_ops").is_empty():
 						pending += 1
+				_check(weeds._room_rects.size() == interiors.size() and weeds._room_rects.has_all(interiors.keys()),
+					"packaged indoor bounds match the world")
 				_check(pending > 0, "interiors awaiting approach %d" % pending)
 			_check(weeds != null and weeds._streaming and weeds.count > 0 and weeds._resident.size() < weeds._far.size(),
 				"vegetation buffers retained with only nearby blocks resident")

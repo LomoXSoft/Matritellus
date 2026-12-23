@@ -25,7 +25,7 @@ func _init(livery: Livery = Livery.GRAPHITE_50) -> void:
 	start_delay = 0.24
 	horn_hz = 572.0
 	saddle = Vector3(-0.233, 0.814, 0)
-	rider_pitch = Vector2(0.18, 0.40)
+	rider_pitch = Vector2(0.23, 0.58)
 	wheelbase = HALF * 2.0
 	bar_height = 0.969
 
@@ -59,9 +59,7 @@ func _shell(colour: int, sections: Array) -> void:
 	root.add_child(mi)
 
 func build(_crate: bool) -> void:
-	add_child(frame)
-	frame.rotation.y = -PI/2
-	_group(frame)
+	_build_frame()
 	# Exposed alloy swingarm, chain and underseat exhaust.
 	for s in [-1,1]:
 		box(IRON,-0.397,0.36,0.099*s,0.56,0.072,0.037,0.242)
@@ -167,8 +165,15 @@ func grip(side: float) -> Vector3:
 	return fork.to_global(Vector3(0.251,bar_height,side*0.304)-STEM)
 
 func seat_rider(person, speed: float, dt := 0.0) -> void:
-	super.seat_rider(person,speed,dt)
-	person.neck.rotation.x = -0.65 * lerpf(rider_pitch.x,rider_pitch.y,speed/top_speed)
+	speed = clampf(speed, 0.0, top_speed)
+	super.seat_rider(person, speed, dt)
+	var pace := speed / top_speed
+	# The head mesh is authored in body space. Counter-rotate about the collar
+	# so it travels with the shoulders as the rider tucks behind the fairing.
+	var collar: Vector3 = Vector3.UP * person.NECK
+	person.neck.rotation.x = -0.82 * lerpf(rider_pitch.x, rider_pitch.y, pace)
+	person.neck.position = collar - person.neck.basis * collar - Vector3.UP * lerpf(0.045, 0.085, pace)
 
 func unseat(person) -> void:
 	person.neck.rotation.x = 0.0
+	person.neck.position = Vector3.ZERO

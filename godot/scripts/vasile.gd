@@ -16,9 +16,8 @@ extends RefCounted
 ##   «se comprarán hablando con el dependiente»; the MaxiPrecio, where "Maxi Precio también" had it, sells clothes);
 ##   it goes in your bag (inventory "vino") and is given by talking to him: the first of the day +10 of his trust,
 ##   another the same day he keeps without a point more; after a drink he sways and hiccups for a while.
-##   Where: always on the move with nowhere to go, round the old centre and off to its parks and churches now and then
-##   (the user: "casco + parques/iglesias"); from 01:00 to 09:00 (the user, 30 Nov 2026: "Que duerma mejor de 01:00 a 9:00";
-##   23:00 to 07:00 before) asleep on the nearest bench, eyes shut and Zs rising,
+##   One place per waking day. He walks there at his own pace and keeps to the streets around it
+##   until bedtime. From 01:00 to 09:00 asleep on the nearest bench, eyes shut and Zs rising,
 ##   or, when it rains, in a doorway (the user: "Se va a un portal"). In the Modo Golismeo all the same.
 
 const LOOK := {"top": 24, "shirt": 0x5e4a33, "shirt2": 0x8a8478, "detail": 0x3a2e22, "skin": 0xe2a986, "hair": 0xc9c6c0,
@@ -26,9 +25,8 @@ const LOOK := {"top": 24, "shirt": 0x5e4a33, "shirt2": 0x8a8478, "detail": 0x3a2
 	"scale": 0.97, "shoes": 0x3a2e24, "shoe_type": 1, "hat": ""}
 const PACE := 0.95              # metres a second: nowhere to be
 const DRUNK_PACE := 0.7
-const CENTRE := Vector2(-70.0, 15.0)     # the old centre, between the square and the Divino Salvador
-const CASCO_R := 380.0
-## the parks and churches he wanders off to (MapData.poi names), all within ~650 m of the centre
+const RADIUS := 80.0
+const OUTING := "vasile_paseo"   # saved with the game, including across interruptions and midnight
 const PLACES := ["Plaza del Ayuntamiento", "Iglesia del Divino Salvador", "Antiguo convento de San Francisco",
 	"Parque de la Caridad", "Cruz en honor", "Jardines Asodema", "Parque trasero Asodema", "Iglesia de Santa Ana",
 	"Convento de Santa Ana", "Parque del Cerro", "Parque Infantil", "Parque del Recinto Ferial", "Parque del Paseo del Cristo",
@@ -47,7 +45,9 @@ const Parts = preload("res://scripts/parts.gd")
 var G
 var n                           # himself (npc.gd)
 var _t := 0.0
-var _trip_t := 90.0             # seconds until he sets off to a park or a church
+var _place := ""
+var _zone := {}
+var _anchor := -1
 var asleep := false
 var _bed := {}                  # where he sleeps tonight: {"p" feet, "h" heading, "y" lift, "seat" (bench) or not}
 var _going := 0.0               # walking to his bed: seconds on the way (0 = not going)
@@ -60,7 +60,6 @@ func setup(game) -> void:
 	var at: Vector2 = G._pavement(MapData.poi("Iglesia del Divino Salvador") + Vector2(-25.0, 10.0))
 	n = G._make_npc("vasile", LOOK.duplicate(), "old_m", at)
 	n.still = false
-	n.beat = beat()
 	arm()
 	dress(n)
 
@@ -72,50 +71,51 @@ func arm() -> void:
 		n.wa = -1
 		n.wb = -1
 
-## The road nodes he keeps to: the old centre's streets (not the main roads nor the tracks); those of the way to each
-## of his parks and churches and round them are added one place a tick after (_grow: no time taken from the loading).
-var _ok := {}
-var _todo: Array = []
-func beat() -> Dictionary:
-	_ok = {}
-	for r in MapData.roads:
-		if String(r["h"]) in NO_ROADS:
-			continue
-		for i in r["p"]:
-			_ok[i] = true
-	var out := {}
-	for i in _ok:
-		if MapData.nodes[i].distance_to(CENTRE) < CASCO_R:
-			out[i] = true
-	_todo = PLACES.duplicate()
-	return out
+## Midnight belongs to the walk that started the previous morning. Do not draw
+## at setup: the player may still be choosing a save slot.
+func _destination() -> String:
+	var day := int(G.day_n) - (1 if G.clock < SLEEP_FROM else 0)
+	var plan: Dictionary = G.stats.get(OUTING, {})
+	if plan.get("day") == null or int(plan.day) != day or not plan.get("place", "") in PLACES:
+		plan = {"day": day, "place": PLACES.pick_random()}
+		G.stats[OUTING] = plan
+	return plan.place
 
-func _grow() -> void:
-	var to: Vector2 = MapData.poi(String(_todo.pop_back()))
-	if to == Vector2.ZERO:
+## Only connected streets around today's landmark. The approach is a separate
+## sidewalk route, so the walker cannot wander back down it after arrival.
+func _select(place: String) -> void:
+	if _place == place:
 		return
-	for i in _ok:
-		if MapData.nodes[i].distance_to(to) < 70.0:
-			n.beat[i] = true
-	for q in MapData.path(CENTRE, to):
-		var k: int = MapData.nearest_node(q)
-		if k >= 0:
-			n.beat[k] = true
+	_place = place
+	var centre := MapData.poi(place)
+	_anchor = MapData.nearest_node(centre)
+	_zone = {}
+	var pending := [_anchor]
+	_zone[_anchor] = true
+	while not pending.is_empty():
+		var a: int = pending.pop_back()
+		for b: int in MapData.neighbours(a):
+			if _zone.has(b) or MapData.nodes[b].distance_to(centre) > RADIUS:
+				continue
+			var seg = MapData.seg_between(a, b)
+			if seg == null or seg.road["h"] in NO_ROADS:
+				continue
+			_zone[b] = true
+			pending.append(b)
 
-## for eventos.gd, which takes him to an event and brings him back: his beat anew, where he is put back, and the
-## hours he is not to be called (his bench)
+## eventos.gd returns him off camera. Keep the same outing after the market or mass.
 func street() -> Dictionary:
-	return beat()
+	return _zone
 
 func start() -> Vector2:
+	if not _sleep_hour():
+		_select(_destination())
+	if _anchor >= 0:
+		return G._pavement(MapData.nodes[_anchor])
 	return G._pavement(MapData.poi("Iglesia del Divino Salvador") + Vector2(-25.0, 10.0))
 
 func event_busy() -> bool:
 	return asleep or _going > 0.0 or _sleep_hour()
-
-## every place of his reached (the self-test)
-func grown() -> bool:
-	return _todo.is_empty()
 
 func _sleep_hour() -> bool:
 	return G.clock >= SLEEP_FROM and G.clock < SLEEP_TO      # (01:00 to 09:00: both on the same side of midnight)
@@ -123,8 +123,6 @@ func _sleep_hour() -> bool:
 func tick(dt: float) -> void:
 	if n == null or not is_instance_valid(n):
 		return
-	if not _todo.is_empty():
-		_grow()
 	if asleep:
 		_pose()                                  # (a talk turns them to you, a knock sends them flying: back as he lay)
 		_zzz(dt)
@@ -152,38 +150,20 @@ func tick(dt: float) -> void:
 		return
 	if asleep or _going > 0.0:
 		_wake(true)
-	if not n.walker:
-		arm()
 	if G.rondas != null and G.rondas.at_centre(n):
 		return
-	_trip_t -= EVERY
-	if _trip_t <= 0.0:
-		_trip_t = randf_range(150.0, 320.0)
-		_trip()
-
-## off to one of his parks or churches, the long way round as it comes
-func _trip() -> void:
-	var far: Array = []
-	for name in PLACES:
-		var to: Vector2 = MapData.poi(name)
-		if to != Vector2.ZERO and to.distance_to(n.p) > 120.0 and not _todo.has(name):
-			far.append(to)
-	if far.is_empty():
+	if n.away or n.state == "busy":
 		return
-	_walk_to(G._pavement(far.pick_random()))
-
-func _walk_to(goal: Vector2) -> void:
-	var pts: Array = []
-	for q in MapData.path(n.p, goal):
-		pts.append(G._pavement(q) if q != goal else goal)
-	if pts.is_empty():
+	_select(_destination())
+	if n.walker and is_same(n.beat, _zone) and not n.wpts.is_empty():
 		return
-	n.walker = true
-	n.wpts = pts
-	n.wi = 0
-	n.wa = -1
-	n.wb = MapData.nearest_node(goal)
-	n.wtries = 0
+	# Waking up, starting a new day or resuming after another routine.
+	arm()
+	n.still = false
+	n.wstuck = 0.0
+	G.paseos.walk_to(n, G._pavement(MapData.nodes[_anchor]))
+	n.wb = _anchor
+	n.beat = _zone
 
 # ---------------- the night ----------------
 ## Tonight's bed: the nearest bench within 300 m (rain or not, under a roof there is none: a doorway when it rains),
@@ -220,7 +200,7 @@ func _to_bed() -> void:
 		_lie()                                   # (nobody watching: he is there already)
 		return
 	_going = 0.01
-	_walk_to(_bed["p"])
+	G.paseos.walk_to(n, _bed["p"])
 
 func _lie() -> void:
 	_going = 0.0

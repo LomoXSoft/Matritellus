@@ -29,6 +29,10 @@ var bikes: Array[Bike] = []
 # The three fixed bays plus the actual machines used by the passing elders.
 var scooters: Array[Mobility] = []
 var mounts: Array[Bike] = []
+const AnaBike = preload("res://scripts/bici_ana.gd")
+var ana: AnaBike
+const LoliMoped = preload("res://scripts/mobileta_loli.gd")
+var loli: LoliMoped
 var riding: Bike
 var speed := 0.0
 var steer := 0.0
@@ -58,7 +62,8 @@ func setup(game) -> void:
 	if MapData.town != "" or G.world.plaza == null:
 		return
 	var plaza = G.world.plaza
-	_park(plaza, -10.5, 14.5, 10.5, -2.5, false)
+	# Keep both sides accessible outside the seasonal letter box interaction radius.
+	_park(plaza, -10.5, 15.2, 10.5, -2.5, false)
 	_park(plaza, 11.6, 14.5, -11.6, 2.5, true)
 	# The town hall hoops have a solid box across them. Leave the handlebars clear.
 	_park(plaza, 25.35, 5.65, -0.85, 1, false)
@@ -98,6 +103,14 @@ func setup(game) -> void:
 		var gate: Vector2 = G.world.parque_patos.GATE+Vector2(-2.87,6.51)
 		var origin: Vector2 = G.world.parque_patos.spot(0,0)
 		_park(G.world.parque_patos,gate.x-origin.x,gate.y-origin.y,-0.13,1,false,Mobility.new(0xb32940,true))
+	if G.world.amv != null:
+		ana = AnaBike.new()
+		Neighbour.build_ride(self,ana,false)
+		ana.setup(G.world.amv)
+	if G.named.has("loli") and not MapData.coop.is_empty():
+		loli = LoliMoped.new()
+		Neighbour.build_ride(self,loli,false)
+		loli.setup()
 	neighbour = Neighbour.new()
 	add_child(neighbour)
 	neighbour.setup(G)
@@ -177,6 +190,11 @@ func unregister_private(b: Bike) -> void:
 	mounts.erase(b)
 
 func _take_private(b: Bike) -> void:
+	if b == loli:
+		loli.taken = true
+	if b == ana:
+		ana.taken = true
+		ana.on_trip = false
 	var source = owners[b]
 	if source:
 		source.take_ride()
@@ -201,6 +219,17 @@ func reset() -> void:
 		return
 	dismount(false)
 	visible = not G.coop
+	if loli != null:
+		unregister_private(loli)
+		loli.taken = false
+		if G.named.has("loli") and G.named.loli.has_meta("loli_robo"):
+			G.named.loli.remove_meta("loli_robo")
+		loli.home()
+		register_private(loli,null)
+	if ana != null:
+		unregister_private(ana)
+		ana.reset_bike()
+		register_private(ana,null)
 	if neighbour:
 		neighbour.reset()
 		for slot in youth:
@@ -245,7 +274,7 @@ func nearby() -> Bike:
 	var best: Bike
 	var reach := REACH * REACH
 	for b in mounts:
-		if not b.visible:
+		if not b.visible or (b == ana and ana.rider != null) or (b == loli and loli.rider != null):
 			continue
 		var d2: float = player.global_position.distance_squared_to(b.global_position)
 		if d2 > reach or (owners.get(b)!=null and owners[b].speed>=5.0):

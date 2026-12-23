@@ -23,6 +23,8 @@ const ALL_RED := 1.5
 const NIGHT := [1.0, 7.0]            # hours of blinking amber
 const BLINK := 0.6                   # seconds on, seconds off
 const LOOK := 45.0                   # metres before the line a car starts minding the light
+const Vista := preload("res://scripts/vista_alegre.gd")
+const VISTA_STOP := -2 # independent of the indices of the lights
 const STOP_SIGNS := ["avenida", "arcos"]      # (cruce.gd heads' "name"): a STOP sign beside the light, minded when it blinks
 const STOP_FOR := 1.2                # seconds stood at a STOP before going on
 const BRAKE := 4.5                   # m/s²: on amber, a car that cannot stop at its line this hard goes through
@@ -119,6 +121,15 @@ func gap(e: Dictionary, cp: Vector2, nose: float, speed: float) -> float:
 	var dark := blinking()
 	var a: int = e["a"]
 	var b: int = e["b"]
+	# At Vista Alegre the STOP applies all day. Start braking on the
+	# preceding link, since a lorry is already close when it changes link.
+	if (b==Vista.MOUTH and a==297 or b==297 and a==298) and MapData.town=="":
+		var distance := (cp-Vista.O).dot(Vista.WEST.normalized())-Vista.LINE-nose
+		if distance>=-0.3 and distance<=LOOK:
+			return _stop_gap(e,VISTA_STOP,distance)
+	elif e.get("stop_at",-1)==VISTA_STOP:
+		e.erase("stop_at")
+		e["held"] = 0.0
 	var prev: int = int(e.get("prev", -1))
 	for hi in range(heads.size()):
 		var h: Dictionary = heads[hi]
@@ -138,12 +149,7 @@ func gap(e: Dictionary, cp: Vector2, nose: float, speed: float) -> float:
 		if dark:                           # (blinking amber: only a STOP sign stops it, once)
 			if not (String(h.get("name", "")) in STOP_SIGNS):
 				return -1.0
-			if g > 8.0:
-				e.erase("stop_done")
-			if int(e.get("stop_done", -1)) == hi:
-				return -1.0
-			e["stop_at"] = hi
-			return maxf(g, 0.0)
+			return _stop_gap(e,hi,g)
 		var s := state(int(h.get("group", 0)))
 		if s == "verde" or s == "off":
 			return -1.0
@@ -152,9 +158,17 @@ func gap(e: Dictionary, cp: Vector2, nose: float, speed: float) -> float:
 		return maxf(g, 0.0)
 	return -1.0
 
-## for traffic.gd: a car is standing at its line. At a STOP in the small hours, a moment, and on it goes.
+func _stop_gap(e: Dictionary, index: int, distance: float) -> float:
+	if distance>8.0:
+		e.erase("stop_done")
+	if int(e.get("stop_done",-1))==index:
+		return -1.0
+	e["stop_at"] = index
+	return maxf(distance,0.0)
+
+## for traffic.gd: a car is standing at its line. A moment at a STOP, then on it goes.
 func held(e: Dictionary, dt: float) -> void:
-	if not blinking() or not e.has("stop_at"):
+	if not e.has("stop_at") or (e["stop_at"]!=VISTA_STOP and not blinking()):
 		e["held"] = 0.0
 		return
 	e["held"] = float(e.get("held", 0.0)) + dt

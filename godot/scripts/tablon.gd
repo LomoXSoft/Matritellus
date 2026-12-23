@@ -25,6 +25,12 @@ var rows: Array = []
 var previous := 0
 var confirm := false
 var update_in := 1.0
+const NO_TAP := Vector2(-1,-1)
+var finger := -1
+var touch_start := Vector2.ZERO
+var start_row := -1
+var start_ad := false
+var moved := false
 
 func _ready() -> void:
 	menu = get_parent()
@@ -43,14 +49,16 @@ func _layout() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	size = SIZE
-	var layout := Touch.menu_layout(menu.size,SIZE,392,550)
-	scale = layout.get_scale()
-	position = layout.origin
+	var area: Vector2 = menu.size
+	scale = Vector2.ONE * maxf(0.001,minf(area.x/SIZE.x,area.y/SIZE.y))
+	position = (area-SIZE*scale)*0.5
 	foot.visible = not Touch.on
 	menu.queue_redraw()
 	queue_redraw()
 
 func display(page: Dictionary) -> void:
+	if confirm != (menu.page == "quit_confirm"):
+		finger = -1
 	confirm = menu.page == "quit_confirm"
 	if not confirm or data.is_empty():
 		var base: Dictionary = menu.builder.call("pause") if confirm else page
@@ -93,7 +101,43 @@ func _paper(dialog: bool) -> Transform2D:
 func row_rect(i: int) -> Rect2:
 	return (get_global_transform()*_paper(confirm))*_row(i,confirm)
 
+func close_at() -> Vector2:
+	return Vector2(835,157) if confirm else Vector2(981,65)
+
+# Keep the original target through the cooperative board's live updates.
+func touch_tap(e: InputEvent) -> Vector2:
+	var p: Vector2 = get_global_transform().affine_inverse()*e.position
+	if e is InputEventScreenTouch and e.pressed and not e.canceled:
+		if finger == -1 or finger == e.index:
+			finger = e.index
+			touch_start = p
+			start_row = row_at(e.position)
+			start_ad = on_flyer(e.position)
+			moved = false
+		return NO_TAP
+	if e.index != finger:
+		return NO_TAP
+	var delta := p-touch_start
+	moved = moved or delta.length() >= 20
+	if e is InputEventScreenDrag:
+		return NO_TAP
+	finger = -1
+	if e.canceled:
+		return NO_TAP
+	if start_ad:
+		if not moved and on_flyer(e.position):
+			menu.next_flyer()
+		elif absf(delta.x) > maxf(54,absf(delta.y)*1.35):
+			menu.next_flyer(1 if delta.x < 0 else -1)
+		return NO_TAP
+	if moved or start_row < 0 or start_row != row_at(e.position):
+		return NO_TAP
+	return e.position
+
 func row_at(pos: Vector2) -> int:
+	# The first action is Resume on the board and Stay on the exit notice.
+	if Touch.on and (get_global_transform().affine_inverse()*pos).distance_to(close_at()) <= 50:
+		return 0
 	var local := (get_global_transform()*_paper(confirm)).affine_inverse()*pos
 	for i in menu._items.size():
 		if _row(i,confirm).grow_individual(10,0,10,0).has_point(local):
@@ -101,7 +145,7 @@ func row_at(pos: Vector2) -> int:
 	return -1
 
 func on_flyer(pos: Vector2) -> bool:
-	return NOTICE.has_point((get_global_transform()*_tilt(NOTICE,3)).affine_inverse()*pos)
+	return not confirm and NOTICE.has_point((get_global_transform()*_tilt(NOTICE,3)).affine_inverse()*pos)
 
 func _text(value: String, r: Rect2, px: int, ink: Color, font: Font, left := false, wrap := false) -> void:
 	if value.is_empty():
@@ -251,4 +295,7 @@ func _draw() -> void:
 		draw_set_transform_matrix(_tilt(NOTE,-1.3))
 		_card(NOTE)
 		_text(data.report,NOTE.grow(-15),20,INK,print_font,false,true)
+	if Touch.on:
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		menu.draw_touch_close(self,close_at())
 

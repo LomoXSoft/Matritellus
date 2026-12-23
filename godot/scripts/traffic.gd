@@ -75,13 +75,16 @@ var split_index := not OS.get_cmdline_user_args().has("--trafico-indice-entero")
 
 const Brofost = preload("res://scripts/brofost.gd")
 const Primo = preload("res://scripts/primo.gd")
+const Gaseosas = preload("res://scripts/gaseosas.gd")
 var brofost: Brofost
 var primo: Primo
+var gaseosas: Gaseosas
 
 func setup(game_) -> void:
 	game = game_
 	brofost = Brofost.new(game)
 	primo = Primo.new(game)
+	gaseosas = Gaseosas.new(game)
 
 ## While the game loads: a car of each of the commoner makes, built and put away, so that the first ones to drive into
 ## view do not have to be built there and then (that was a hitch each time).
@@ -211,6 +214,8 @@ func clear() -> void:
 		brofost.reset()
 	if primo != null and not primo.taken:
 		primo.reset()
+	if gaseosas != null and not gaseosas.taken:
+		gaseosas.reset()
 	if game.recadera.neighbour != null:
 		game.recadera.neighbour.reset()
 		for slot in game.recadera.youth:
@@ -561,6 +566,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		if MapData.town == "" and max_cars > 0:
 			brofost.tick(dt, pp)
 			primo.tick(dt, pp)
+			gaseosas.tick(dt, pp)
 		for slot in game.recadera.youth:
 			if slot.ready_to_ride(dt):
 				deliveries.append(slot)

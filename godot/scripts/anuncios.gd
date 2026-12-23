@@ -51,6 +51,7 @@ var cfg_path := "user://anuncios.cfg"
 var fake := false                                # self-test: no plugins, every ad "watched" at once
 var day := ""                                    # the day `seen` counts
 var seen := 0
+signal honor_unlocked
 var premium := false                             # the ad-free version is bought (kept, and asked of Play at each boot)
 var daily_day := ""                              # the last day its DAILY euros were given
 var price := ""                                  # the ad-free version's price as Play gives it ("0,99 €")
@@ -134,8 +135,8 @@ func pause_item() -> Dictionary:
 	return {"text": Loc.t("ad_premium"), "do": _open, "shine": true, "badge": str(n) if n > 0 else ""}
 
 
-func _open() -> void:
-	pick = 0
+func _open(honor := false) -> void:
+	pick = 1 if honor and not premium else 0
 	if G != null and G.has_method("_goto"):
 		G._goto("premium")
 		start()
@@ -150,7 +151,7 @@ func _pic(path: String) -> Texture2D:
 ## the Premium window (menu.gd's "duo"): the ad's card and the ad-free version's, or that one alone once it is yours
 func cards() -> Array:
 	var honor := {"tex": _pic(PIC_HONOR), "bg": Color("faeeda"), "gold": true, "btn_col": Color("b8860b"),
-		"lines": [Loc.t("ad_honor_1"), Loc.t("ad_honor_2") % [DAILY, PC_DAILY]]}
+		"lines": [Loc.t("ad_honor_1"), Loc.t("ad_gold_van"), Loc.t("ad_manchega"), Loc.t("ad_honor_2") % [DAILY, PC_DAILY]]}
 	if premium:
 		honor["title"] = Loc.t("ad_honor_yes")
 		honor["lines"].append(Loc.t("ad_today_got") if daily_day == today() else Loc.t("ad_today_next"))
@@ -413,6 +414,7 @@ func _got_premium() -> void:
 	ad_ready = false
 	_save()
 	if first:
+		honor_unlocked.emit()
 		_toast(Loc.t("ad_bought") % [DAILY, PC_DAILY])
 		if G != null and G.get("phase") == "play":
 			daily()

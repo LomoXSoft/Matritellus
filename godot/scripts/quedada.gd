@@ -15,6 +15,7 @@ var elapsed := 0.0
 var cycle := 0
 var turn := -1
 var lines: Array
+var rivals := []
 var phone
 var action := ""
 
@@ -29,6 +30,16 @@ func _init(game,place: String,people: Array,center: Vector2,f: Vector2) -> void:
 func _next_lines() -> void:
 	var all: Array = Loc.t("pandilla_"+kind)
 	lines = all[posmod(G.day_n+cycle,all.size())]
+	# Keep their street dialogue in the right mouths even in a group of five.
+	rivals.clear()
+	if kind in ["paseo","plaza"] and cycle % 3 == 0:
+		var j = G.named.get("jonathan")
+		var m = G.named.get("moha")
+		if j in members and m in members:
+			rivals = [j,m]
+			var topics: Array = preload("res://scripts/corrillos.gd").PAIRS["jonathan|moha"]
+			var index: int = G.day_n + floori(cycle / 3.0) + (1 if kind=="plaza" else 0)
+			lines = Loc.t("cruce_" + topics[1 + posmod(index,topics.size()-1)])
 	turn = -1
 	phone = null
 	for n in members:
@@ -45,7 +56,12 @@ func _pulse(start: float,end: float) -> float:
 func tick(dt: float) -> void:
 	if members.size()<2 or not members.all(is_instance_valid):
 		return
-	if phone and not members.has(phone):
+	if not rivals.is_empty() and (rivals[0] not in members or rivals[1] not in members):
+		# Don't hand the missing rival's next line to another member.
+		elapsed = 0.0
+		cycle += 1
+		_next_lines()
+	elif phone and not members.has(phone):
 		_next_lines()
 	var interrupted := G.dlg!=null or G._ask!=null or G.talk_npc!=null
 	if not interrupted:
@@ -55,7 +71,7 @@ func tick(dt: float) -> void:
 			cycle += 1
 			_next_lines()
 	var step := floori(elapsed/GAP)
-	var speaker = members[(step+cycle)%members.size()]
+	var speaker = members[(step+cycle)%members.size()] if rivals.is_empty() else rivals[step%2]
 	if not interrupted and step!=turn and dt>0 and mid.distance_squared_to(G.player.p)<13*13:
 		turn = step
 		if step<lines.size() and not speaker.is_barking():

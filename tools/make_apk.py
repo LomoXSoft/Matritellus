@@ -101,7 +101,8 @@ if PRUEBA:                                           # (only in the copy, and pu
     LOGGING = ('\n\n[debug]\n\nfile_logging/enable_file_logging=true\nfile_logging/enable_file_logging.pc=true\n'
                'file_logging/log_path="%s"\n' % LOG_PATH)
     # (MATRI_ARGS: more of the game's own arguments, e.g. "--selftest --gpu-partes" to run a self-test mode on the phone)
-    ARGS = 'command_line/extra_args="-- --timing%s%s"' % (
+    ARGS = 'command_line/extra_args="%s-- --timing%s%s"' % (
+        '' if LITE else android_copia.ANDROID_ENGINE + ' ',
         '' if LITE else ' ' + android_copia.MOBILE_ARGS,
         (' ' + os.environ['MATRI_ARGS']) if os.environ.get('MATRI_ARGS') else '')
     def _presets(t: str) -> str:

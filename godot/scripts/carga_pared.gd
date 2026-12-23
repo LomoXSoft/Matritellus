@@ -13,6 +13,7 @@ var sheet: Control
 var heading: Label
 var stroke: Control
 var progress := 1.0
+var top_crack := true
 var _portrait: Texture2D                 # keep the texture alive after the draw callback
 
 func _ready() -> void:
@@ -130,6 +131,8 @@ func _draw() -> void:
 		var origin := Vector2(44 if side == 0 else w - 108, 136 if side == 0 else h - 204)
 		for p in [Vector2.ZERO, Vector2(26, 0), Vector2(13, 12), Vector2(39, 12), Vector2(0, 24), Vector2(26, 24)]:
 			draw_rect(Rect2(origin + p, Vector2(23, 10)), TILES[2] if p.y != 12 else RED)
+		if side == 1 and not top_crack:
+			continue
 		draw_set_transform(Vector2(70 if side == 0 else w - 88, h - 309 if side == 0 else 76) * k, 0, sheet.scale)
 		draw_polyline(PackedVector2Array([Vector2.ZERO, Vector2(-8, 15), Vector2(3, 34), Vector2(-1, 50), Vector2(11, 73), Vector2(5, 92)]), MUTED, 1.2, true)
 		draw_line(Vector2(-1, 50), Vector2(16, 60), MUTED, 1.2, true)

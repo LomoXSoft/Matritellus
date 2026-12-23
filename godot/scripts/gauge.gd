@@ -27,6 +27,7 @@ const PLATES := {
 	"avispino": ["a42a20", "ffcf80", "fffbed", 4],
 	"panda": ["533623", "d4ad6d", "fff3d4", 4],
 	"primo": ["25384a","1bd6ff","fffdf7",4],
+	"gaseosas": ["126568","ffd455","fffdf7",4],
 	"brofost": ["17376d","71d6ff","fffdf7",4],
 	"z15": ["463023", "cda76b", "fff6e0", 1],
 	"cuatrolatas": ["263e56", "cfdbc9", "fff9df", 10],
@@ -303,7 +304,7 @@ func _plate() -> void:
 	var ink := Color(colors[2])
 	var font := ThemeDB.fallback_font
 	var px := 15
-	var trim := 19 if model in ["primo", "brofost", "fiambre", "tunero", "grua", "kokas", "rula", "apreta"] else 14
+	var trim := 19 if model in ["primo", "brofost", "gaseosas", "fiambre", "tunero", "grua", "kokas", "rula", "apreta"] else 14
 	var cap := 228 if style == "patrol" else 205
 	while px > 10 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > cap - trim * 2:
 		px -= 1
@@ -329,6 +330,9 @@ func _plate() -> void:
 			"primo":
 				_pen.draw_polyline(PackedVector2Array([at+Vector2(5,-2),at+Vector2(1,1),at+Vector2(-4,-2)]),edge,2.1,true)
 				_pen.draw_polyline(PackedVector2Array([at+Vector2(-4,2),at+Vector2(-4,-3),at+Vector2(1,-3)]),edge,1.8,true)
+			"gaseosas":
+				_pen.draw_circle(at + Vector2(-2,2),3.0,edge,false,1.5,true)
+				_pen.draw_circle(at + Vector2(2,-3),1.8,edge)
 			"brofost":
 				for i in 3:
 					var v := Vector2.UP.rotated(i*PI/3.0)*5.0
@@ -535,6 +539,9 @@ func _draw_classic(c: Vector2, r: float, patrol: bool) -> void:
 		if model == "primo":
 			rim = Color("25384a")
 			_pen.draw_arc(c,r+9,START,START+SWEEP,64,Color("1bd6ff"),4,true)
+		elif model == "gaseosas":
+			rim = Color("126568")
+			_pen.draw_arc(c,r+9,START,START+SWEEP,64,Color("ffd455"),4,true)
 		elif model == "brofost":
 			rim = Color("17376d")
 			_pen.draw_arc(c,r+9,START,START+SWEEP,64,Color("71d6ff"),4,true)

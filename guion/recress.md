@@ -98,7 +98,7 @@ Y además, en el mismo mensaje:
 ## Decisiones mías, por confirmar
 
 - **Por teléfono**: la llamada de las 12 horas no repite la escena; Alberto te pide que vayas a verle y allí te la cuenta.
-- **Nombres provisionales**: «El alcalde», «La de la copistería», «La mujer del alcalde», «Una señora mayor» (su madre:
+- **Nombres provisionales**: «La de la copistería», «Una señora mayor» (su madre:
   no se dice hasta el «Mamá, por favor») y «El comentarista».
 - **El GIF 4** recuerda mucho a Pikachu y a Agumon (Pokémon y Digimon). En las pantallas de fondo está puesto porque lo
   mandaste; si el juego va a venderse, mejor quitarlo: se borra el GIF, se vuelve a pasar `tools/make_pantallas.py` y se

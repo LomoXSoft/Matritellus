@@ -2,8 +2,8 @@ extends Control
 ## Letters, sent from Correa (the user, 16 November 2026: "Nueva mecánica: Envío de cartas").
 ##
 ##   - Correa, the post office (correos.gd, Pretil's), is open from 8:00 to 20:00 on weekdays, with two clerks behind
-##     its first window: Diurno Correa the first six hours, Nocturno Correa the other six (provisional names, the
-##     user's). Old men, civil servants, weathered; they did their military service together and tell the same stories
+##     its first window: Diurno Correa the first six hours, Nocturno Correa the other six.
+##     Old men, civil servants, weathered; they did their military service together and tell the same stories
 ##     from very different sides: Diurno cheerful and jolly, Nocturno surly and touchy.
 ##   - Talking to whichever is on: a bubble over his greeting (game.gd ask) with Hablar (his stories of the mili and of
 ##     when they were young, one after another), Enviar una carta and Salir.

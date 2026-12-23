@@ -27,6 +27,9 @@ var scroll_y := 0.0
 var maximum := 0.0
 var drag_from := 0.0
 var dragging := false
+var moved := false
+const TOUCH_CLOSE := Vector2(1374,51)
+const CLOSE_HIT := Rect2(TOUCH_CLOSE - Vector2(50,50),Vector2(100,100))
 var on_tape := false
 var finger := -1
 var start := Vector2.ZERO
@@ -70,9 +73,9 @@ func _layout() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	size = SIZE
-	var layout := Touch.menu_layout(menu.size,SIZE,694 if menu._skin == "notebook" else 595,690)
-	scale = layout.get_scale()
-	position = layout.origin
+	var area: Vector2 = menu.size
+	scale = Vector2.ONE * minf(area.x / SIZE.x,area.y / SIZE.y)
+	position = (area-SIZE*scale)*0.5
 	foot.position.y = (menu.size.y-position.y)/scale.y-51
 	foot.visible = not Touch.on
 	queue_redraw()
@@ -105,6 +108,7 @@ func _thumb_height() -> float:
 
 func _drag(pos: Vector2) -> void:
 	var delta := pos-start
+	moved = moved or delta.length() >= 24
 	if on_tape:
 		_scroll(drag_from+delta.y*maximum/(track_rect.size.y-_thumb_height()))
 	elif list_rect.has_point(start) and (dragging or (absf(delta.y)>12 and absf(delta.y)>absf(delta.x))):
@@ -114,6 +118,7 @@ func _drag(pos: Vector2) -> void:
 func _begin(pos: Vector2) -> void:
 	start = pos
 	dragging = false
+	moved = false
 	on_tape = maximum > 0 and track_rect.grow(10).has_point(pos)
 	if on_tape:
 		var h := _thumb_height()
@@ -137,18 +142,18 @@ func handle(e: InputEvent) -> bool:
 		_drag(get_global_transform().affine_inverse()*e.position)
 	elif e is InputEventScreenTouch:
 		var pos: Vector2 = get_global_transform().affine_inverse()*e.position
-		if e.pressed and finger == -1:
+		if e.pressed and not e.canceled and finger == -1:
 			_begin(pos)
 			finger = e.index
-		elif not e.pressed and finger == e.index:
+		elif (not e.pressed or e.canceled) and finger == e.index:
 			finger = -1
 			if not e.canceled:
 				var delta := pos-start
 				_drag(pos)
 				if not dragging and not on_tape:
-					if delta.length() < 24:
-						_tap(pos)
-					elif absf(delta.x) > maxf(36,absf(delta.y)):
+					if not moved:
+						_tap(start)
+					elif absf(delta.x) > maxf(70,1.35*absf(delta.y)):
 						_turn(tab-signi(roundi(delta.x)))
 	elif e is InputEventMouseMotion and finger == -2:
 		_drag(get_global_transform().affine_inverse()*e.position)
@@ -215,6 +220,17 @@ func _rounded(box: Rect2, tint: Color, radius: int) -> void:
 	style.bg_color = tint
 	style.set_corner_radius_all(radius)
 	draw_style_box(style,box)
+
+func _close_hit(p: Vector2, desktop: Vector2) -> bool:
+	return CLOSE_HIT.has_point(p) if Touch.on else p.distance_to(desktop) < 42
+
+func _draw_close(desktop: Vector2, ink: Color) -> void:
+	if Touch.on:
+		menu.draw_touch_close(self,TOUCH_CLOSE)
+	else:
+		for side in [-1,1]:
+			var d := Vector2(11,side*11)
+			draw_line(desktop-d,desktop+d,ink,3,true)
 
 func _draw_book_base() -> void:
 	# Continue the lime and the blue baseboard out to the viewport on wide phones.

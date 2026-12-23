@@ -26,6 +26,60 @@ static func spoon(parent) -> Node3D:
 	Parts.merge_under(ladle)
 	return ladle
 
+# An improvised counter. Only built on the first market day.
+static func market_crates(price: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CajasGachitas"
+	for i in 3:
+		var box := Node3D.new()
+		root.add_child(box)
+		box.position = [Vector3(-1.23,0,0.22),Vector3(-1.23,0.39,0.22),Vector3(-1.30,0,1.02)][i]
+		box.rotation.y = [0.03,-0.05,0.18][i]
+		part(box,"box",0x915c35,Vector3(0,0.03,0),Vector3(1,0.06,0.64))
+		for s in [-1,1]:
+			for j in 3:
+				var wood := 0xd69551 if (i+j)%2 else 0xc07b40
+				part(box,"box",wood,Vector3(0,0.112+j*0.114,s*0.306),Vector3(1,0.094,0.032))
+				part(box,"box",wood,Vector3(0.484*s,0.112+j*0.114,0),Vector3(0.034,0.094,0.60))
+			for z in [-1,1]:
+				part(box,"box",0x9b5934,Vector3(0.429*s,0.195,0.261*z),Vector3(0.068,0.39,0.065))
+		if i==1:
+			part(box,"box",0xebdbad,Vector3(0,0.395,0),Vector3(1.05,0.04,0.67))
+			for j in 5:
+				part(box,"cyl",0xfff8de,Vector3(0.24,0.438+j*0.038,0.044),Vector3(0.162,0.026,0.162))
+				part(box,"ring_thin",0x456791,Vector3(0.24,0.453+j*0.038,0.044),Vector3(0.15,0.13,0.15))
+			for j in 3:
+				part(box,"ball",0xe7a34d,Vector3(-0.2,0.49+j*0.095,-0.135+j*0.12),Vector3(0.20,0.084,0.10)).rotation.z = 0.18*j
+		elif i==2:
+			part(box,"box",0x677637,Vector3(0,0.27,0),Vector3(0.89,0.1,0.52))
+			for j in 12:
+				var p := Vector3((j%4-1.5)*0.20,0.382+0.03*sin(j*4),floori(j/4.0)*0.165-0.15)
+				part(box,"ball",0xc93c23 if j%3 else 0xe85a26,p,Vector3(0.102,0.092,0.1))
+				part(box,"ball",0x49722e,p+Vector3.UP*0.089,Vector3(0.043,0.012,0.034))
+	var board := Node3D.new()
+	root.add_child(board)
+	board.position = Vector3(-1.37,1.31,-0.12)
+	board.rotation.z = 0.066
+	part(board,"box",0x996537,Vector3(0,-0.58,-0.06),Vector3(0.065,1.36,0.052))
+	part(board,"box",0x845326,Vector3.ZERO,Vector3(1.42,0.66,0.059))
+	part(board,"box",0xf1d29a,Vector3(0,0,0.03),Vector3(1.39,0.62,0.012))
+	for s in [-1,1]:
+		part(board,"box",0xf9e5bc,Vector3(0.63*s,0.25,0.04),Vector3(0.235,0.064,0.009)).rotation.z = -s*0.67
+	Parts.merge_under(root)
+	for i in 2:
+		var label := Label3D.new()
+		label.text = "GACHITAS" if i==0 else "RACIÓN  %d €" % price
+		label.font_size = 64
+		label.pixel_size = 0.0039 if i==0 else 0.00335
+		label.outline_size = 2
+		label.modulate = Parts.col(0x352d4d if i==0 else 0x9d2519)
+		label.outline_modulate = label.modulate
+		label.rotation.z = 0.066
+		label.position = Vector3(-1.37,1.31+(0.137 if i==0 else -0.126),-0.072)
+		label.visibility_range_end = 38.0
+		root.add_child(label)
+	return root
+
 func _ready() -> void:
 	name = "Lumbre"
 	var iron := 0x27232a

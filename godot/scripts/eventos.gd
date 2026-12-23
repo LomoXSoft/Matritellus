@@ -490,6 +490,12 @@ func _keeper_calling(id: String, n):
 		return null
 	if G.get("motin") != null and G.motin != null and G.motin.has(n):
 		return null
+	# Loli takes her own moped to the fairground and walks to the olives.
+	if id == "loli" and (G.paseos.loli.activity in ["patos","mercao","cafe"] or G.paseos.horarios.walking(n)):
+		return null
+	# Fashion outings own their market trip and must be back before opening.
+	if id.begins_with("moda_") and G.tiendas_ropa.shifts.activity.get(id) != "misa":
+		return null
 	for e in all:
 		if e.has_method("unique_spots") and e.has_method("calls") and e.open() and e.calls(id):
 			return e

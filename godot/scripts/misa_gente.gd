@@ -332,9 +332,14 @@ func guest_spot(id: String):
 	return null
 
 func attendees() -> Array:
+	var people := ATTEND.duplicate()
 	if G.juani != null and G.juani.free_time():
-		return ATTEND + ["juani"]
-	return ATTEND
+		people.append("juani")
+	if G.tiendas_ropa != null:
+		for id in G.tiendas_ropa.shifts.activity:
+			if G.tiendas_ropa.shifts.activity[id] == "misa":
+				people.append(id)
+	return people
 
 ## does the mass call this neighbour? Only those who go (and Don Anselmo after it, kept by the doorway)
 func calls(id: String) -> bool:

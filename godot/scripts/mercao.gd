@@ -151,6 +151,11 @@ var _fading := false
 
 func setup(game) -> void:
 	G = game
+	_aisles = ring()
+	_near_aisles = Rect2(_aisles[0],Vector2.ZERO)
+	for point in _aisles:
+		_near_aisles = _near_aisles.expand(point)
+	_near_aisles = _near_aisles.grow(6.1)
 	_place()
 	_make_people()
 	_murmur_make()
@@ -267,6 +272,7 @@ func _accept(unit: Array, layout: Layout) -> void:
 	stalls.append_array(unit)
 
 func _place() -> void:
+	cook_spot = Vector2.INF
 	stalls.clear()
 	_by_id.clear()
 	if _ferial() == null:
@@ -300,6 +306,24 @@ func _place() -> void:
 	_vasile_h = atan2(-wout.x, -wout.y)
 	_back_lot(obstacles)
 	_bin_spots(obstacles)
+	_cook_gap(obstacles)
+
+# He takes what remains between two awnings, after every licensed pitch,
+# van and bin has been placed. Nothing is added to the traders' register.
+func _cook_gap(layout: Layout) -> void:
+	for row in ["We","Wo","Eo","Ee"]:
+		var previous := {}
+		for s: Dictionary in stalls:
+			if s.fila!=row:
+				continue
+			if not previous.is_empty() and previous.p.distance_to(s.p)>=W+GAP-0.01:
+				# Keep the tripod and the front crate behind the raised kerb.
+				var p: Vector2 = Puestos.spot_of(previous,0,-2.2).lerp(Puestos.spot_of(s,0,-2.2),0.5)
+				if not layout.blocked(p,2.4) and _bin_free(p,row,layout) and not bins.any(func(b): return b.p.distance_to(p)<3.3):
+					cook_spot = p
+					cook_heading = s.ang
+					return
+			previous = s
 
 # ---------------- behind the stalls ----------------
 ## What stands on the ground behind the vans, all round the outside of the ring and between the west street and the
@@ -910,6 +934,8 @@ func _prepare_seller(dt: float, frame: int) -> void:
 		_seller_skipped = 0
 		_next_seller += 1
 
+var cook_spot := Vector2.INF
+var cook_heading := 0.0
 var tout_spot := Vector2.ZERO    # where the one with the tobacco «de estraperlo» stands, past the last stall
 var _cry := 3.0
 var _tout
@@ -1306,13 +1332,77 @@ func lean() -> bool:
 		return lean_as == 1
 	return level() == 0 or OS.has_feature("mobile")
 
-func crowd_size() -> int:
+func crowd_limit() -> int:
 	if not open():
 		return 0
 	var n: int = CROWD_LEVEL[level()]
 	if OS.has_feature("mobile"):
 		n = mini(n, CROWD_PHONE)
 	return n if crowd_cap < 0 else mini(n, crowd_cap)
+
+## The budget is for shoppers. Vendors are separate, as are passers-by
+## on the middle street. Count each neighbour once, even while arriving.
+var _aisles: Array
+var _near_aisles: Rect2
+var _named_count := 0
+
+func _in_aisle(p: Vector2) -> bool:
+	if not _near_aisles.has_point(p):
+		return false
+	for i in range(1, _aisles.size()):
+		if Geometry2D.get_closest_point_to_segment(p,_aisles[i-1],_aisles[i]).distance_squared_to(p) <= 36.0:
+			return true
+	return false
+
+func named_shoppers() -> int:
+	if not open():
+		return 0
+	var count := 0
+	var trips: Dictionary = G.paseos.horarios.trips
+	for n in G.named.values():
+		if not is_instance_valid(n) or n.away:
+			continue
+		if _in_aisle(n.p):
+			count += 1
+			continue
+		var trip: Dictionary = trips.get(n.id,{})
+		if trip.get("mode") in ["walk","travel"] and _in_aisle(trip.to):
+			count += 1
+	return count
+
+func crowd_size() -> int:
+	return maxi(0, crowd_limit() - named_shoppers())
+
+## Keep visible shoppers in place. If there is no unseen shopper to
+## replace, wait before offering another optional spot.
+func room_for_shopper() -> bool:
+	var left := crowd_size()
+	if left <= 0:
+		return false
+	var needed := crowd.size() - left + 1
+	if needed <= 0:
+		return true
+	for entry in crowd:
+		var n = entry.n
+		if not is_instance_valid(n) or (n.p.distance_to(G.player.p) > CROWD_AWAY and not G.sees(n.p)):
+			needed -= 1
+			if needed == 0:
+				return true
+	return false
+
+## Several visitors can choose a spot during one frame. Balance once their
+## moves and reservations are recorded, before drawing the next frame.
+var _balance_pending := false
+
+func _after_arrivals() -> void:
+	if not _balance_pending:
+		_balance_pending = true
+		_balance.call_deferred()
+
+func _balance() -> void:
+	_balance_pending = false
+	if open():
+		_trim_shoppers(false)
 
 ## a spot of the way between the stalls, down either side street or round the bend: `at` metres round the ring, or
 ## anywhere along it; or not far from `around`
@@ -1344,8 +1434,9 @@ func _shopper(at: Vector2):
 	return n
 
 ## as many as this hour has (`force`: at once, looked at or not: a game beginning, the self-test)
-func _crowd(force := false) -> void:
-	var want := crowd_size()
+func _trim_shoppers(force: bool) -> int:
+	_named_count = named_shoppers()
+	var want := maxi(0, crowd_limit() - _named_count)
 	var pp: Vector2 = G.player.p
 	var i := crowd.size() - 1
 	while i >= 0:
@@ -1356,9 +1447,12 @@ func _crowd(force := false) -> void:
 			G.npcs.erase(n)
 			n.queue_free()
 			crowd.remove_at(i)
-			if not force:
-				break
 		i -= 1
+	return want
+
+func _crowd(force := false) -> void:
+	var want := _trim_shoppers(force)
+	var pp: Vector2 = G.player.p
 	var tries := 160 if force else 1
 	while crowd.size() < want and tries > 0:
 		tries -= 1
@@ -1481,7 +1575,7 @@ const MURMUR_PITCH := [1.0, 0.93, 1.06, 0.97, 1.03]
 var _murmurs: Array = []         # AudioStreamPlayer3D
 
 func murmur_on() -> bool:
-	return open() and not crowd.is_empty()
+	return open() and (not crowd.is_empty() or _named_count > 0)
 
 func _murmur_make() -> void:
 	if stalls.is_empty() or not ResourceLoader.exists(MURMUR):
@@ -1513,7 +1607,7 @@ func _hear(dt: float) -> void:
 	if _murmurs.is_empty():
 		return
 	var on_: bool = murmur_on() and G.phase in ["play", "free", "talking", "failed", "flyover", "cutscene"] and not G.paused and not G.map_open
-	var few: float = clampf(float(crowd.size()) / float(CROWD), 0.3, 1.0)       # (fewer people, less of it)
+	var few: float = clampf(float(crowd.size() + _named_count) / float(CROWD), 0.3, 1.0)       # (fewer people, less of it)
 	for p: AudioStreamPlayer3D in _murmurs:
 		var want: float = MURMUR_DB + linear_to_db(few) if on_ and p.global_position.distance_to(G.player.global_position) < MURMUR_HEARD + 10.0 else -60.0
 		p.volume_db = move_toward(p.volume_db, want, 30.0 * dt)
@@ -1535,8 +1629,15 @@ func calls(id: String) -> bool:
 		return false
 	if recao.keeps_home(id):                       # (the one who rings this Tuesday cannot go: that is why they ring; recao.gd)
 		return false
+	# Keep the general morning invitations and afternoon rotations. Between
+	# shifts the co-op is too far for this trip. After work she gets a turn.
+	if id == "loli" and (14.0 <= G.clock and G.clock < 16.0 or G.clock >= 19.5):
+		return G.clock >= 19.5
 	if id == "josefa" and bragas.keeps_home():      # (she cannot leave the house, she says: not until you have brought her knickers; bragas.gd)
 		return false
+	# Ana has a single window between shifts, across two general rotations.
+	if id == "moda_amv" and G.clock >= 14.0 and G.clock < 17.0:
+		return true
 	if float(G.clock) < ALL_UNTIL:
 		return true
 	var ids: Array = G.named.keys()
@@ -1547,6 +1648,9 @@ func calls(id: String) -> bool:
 ## where they stand: before the stalls, a spot each
 func unique_spots() -> Array:
 	var out: Array = []
+	if not room_for_shopper():
+		return out
+	_after_arrivals()
 	for s: Dictionary in stalls:
 		for x in [-0.9, 0.9]:
 			var q: Vector2 = Puestos.spot_of(s, x, 2.0)
@@ -1885,6 +1989,7 @@ func guest_spot(id: String):
 
 func guest_came(id: String, n) -> void:
 	if id == "vasile":
+		_after_arrivals()
 		n.h = _vasile_h
 		n.sync()
 		_vasile_box(true)

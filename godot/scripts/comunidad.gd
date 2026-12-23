@@ -86,6 +86,7 @@ const PLACES := [
 	["maxiprecio", "MaxiPrecio", "MaxiPrecio", "MaxiPrecio", "マキシプレシオ", "MaxiPrecio"],
 	["merkocarry", "Merkocarry", "Merkocarry", "Merkocarry", "メルコキャリー", "Merkocarry"],
 	["noche", "Noche", "Noche", "Noche", "ノチェ", "Noche"],
+	["boyo", "Cá Boyo", "Boyo’s", "Boyo", "ボヨ", "Da Boyo"],
 	["chinos", "El bazar", "The bazaar", "O bazar", "雑貨屋", "Il bazar"],
 	["todopizza", "Todopizza", "Todopizza", "Todopizza", "トドピザ", "Todopizza"],
 	["teledurum", "Tele Dürum", "Tele Dürum", "Tele Dürum", "テレ・デュルム", "Tele Dürum"],
@@ -345,7 +346,7 @@ func add(key: String, by := 1) -> void:
 	G.stats[key] = int(G.stats.get(key, 0)) + by
 
 # ---------------- the family ----------------
-## [a, b, a's line, b's line] (Spanish, English, Portuguese, Japanese): what each one's card says of the other, shown once you have met both;
+## [a, b, a's line, b's line] (Spanish, English, Portuguese, Japanese, Italian): what each one's card says of the other, shown once you have met both;
 ## b "" = somebody who is not in the town (or you), shown on a's card as soon as you have met them. From the
 ## relationship tree's family links (guion/relaciones.json): add a row when a link is added there.
 const KIN := [
@@ -363,6 +364,9 @@ const KIN := [
 	["ruz_madre","ruz_hijo",["Madre de %s","Mother of %s"],["Hijo de %s","Son of %s"]],
 	["ruz_madre","ruz_hija",["Madre de %s","Mother of %s"],["Hija de %s","Daughter of %s"]],
 	["luis", "chiki", ["Hermano de %s", "%s's brother", "Irmão da %s", "%sのきょうだい", "Fratello di %s"], ["Hermana de %s", "%s's sister", "Irmã de %s", "%sのきょうだい", "Sorella di %s"]],
+	["gachitas", "chiki", ["Pareja de %s", "%s’s partner", "Companheiro da %s", "%sの恋人", "Compagno di %s"], ["Pareja de %s", "%s’s partner", "Companheira do %s", "%sの恋人", "Compagna di %s"]],
+	["jonathan", "moha", ["Rival de %s", "%s’s rival", "Rival de %s", "%sのライバル", "Rivale di %s"], ["Rival de %s", "%s’s rival", "Rival de %s", "%sのライバル", "Rivale di %s"]],
+	["maximiliano", "saturnino", ["Primo segundo de %s", "%s’s second cousin", "Primo em segundo grau de %s", "%sのはとこ", "Cugino di secondo grado di %s"], ["Primo segundo de %s", "%s’s second cousin", "Primo em segundo grau de %s", "%sのはとこ", "Cugino di secondo grado di %s"]],
 	["alcalde", "alcaldesa", ["Casado con %s, treinta años ya", "Married thirty years to %s", "Casado com a %s, há trinta anos já", "%sと結婚して、もう三十年", "Sposato con %s, da trent'anni ormai"], ["Casada con %s, treinta años ya", "Married thirty years to %s", "Casada com o %s, há trinta anos já", "%sと結婚して、もう三十年", "Sposata con %s, da trent'anni ormai"]],
 	["foski", "pochi", ["Primo de %s", "%s's cousin", "Primo do %s", "%sのいとこ", "Cugino di %s"], ["Primo de %s", "%s's cousin", "Primo do %s", "%sのいとこ", "Cugino di %s"]],
 	["alberto", "josefa", ["Sobrino de una prima segunda de %s", "Nephew of a second cousin of %s", "Sobrinho de uma prima em segundo grau da %s", "%sのはとこの甥", "Nipote di una cugina di secondo grado di %s"], ["Una prima segunda suya es tía de %s", "A second cousin of hers is %s's aunt", "Uma prima em segundo grau dela é tia do %s", "はとこの一人が%sのおば", "Una sua cugina di secondo grado è zia di %s"]],
@@ -377,7 +381,7 @@ const KIN := [
 	["luis", "", ["Descendiente, no se sabe cómo, de Nazario", "A descendant, nobody knows quite how, of Nazario", "Descendente, não se sabe bem como, de Nazario", "どういうわけか、ナサリオの子孫", "Discendente, non si sa come, di Nazario"]],
 ]
 
-## the lines of family on somebody's card
+## Relationships on each neighbour's card
 func kin(id: String) -> Array:
 	var out: Array = []
 	var col: int = {"es": 0, "pt": 2, "br": 2, "ja": 3, "it": 4}.get(Loc.lang, 1)      # (a language with no column of its own: the English)

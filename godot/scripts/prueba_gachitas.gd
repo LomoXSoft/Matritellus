@@ -199,3 +199,85 @@ func run(t,g) -> void:
 		c._animate(0.15,false)
 		ctr = c.n.global_position+Vector3(0,1.11,0.54)
 		await t._view_at(ctr+Vector3(0.5,0.89,5.6),ctr,"gachitas_delantal",35.0)
+	await _mercao(t,g,c)
+
+func _mercao(t,g,c) -> void:
+	g.phase = "free"
+	g.day_n = 8
+	g.weekday = 1
+	g.set_time(7.5)
+	g.stats.bragas = "done"
+	var m = g.eventos.get_event("mercao")
+	m.recao.quiet = true
+	g.eventos.set_paused(false)
+	g.player.p = c.PARK
+	c.schedule()
+	t._check(not c.pan.visible and m.cook_spot.is_finite(),"A gap between stalls, no early sales")
+	if not m.cook_spot.is_finite():
+		return
+	g.set_time(12)
+	m.sync(true)
+	c.n.away = true
+	c.venue = ""
+	c.schedule()
+	var at: Vector2 = m.cook_spot
+	var out := Vector2.DOWN.rotated(-c.heading)
+	var right := out.orthogonal()
+	g.player.p = at+out*2.15
+	g.player.sync()
+	c._process(0.05)
+	for i in 8: g._find_interaction()
+	t._check(g.near_npc==c.n,"Customers can reach Gachitas from the aisle")
+	print("Gachitas market ",at," h=",c.heading," by ",m.stalls.filter(func(s):return at.distance_to(s.p)<7).map(func(s):return s.id))
+	t._check(c.venue=="mercao" and c.n.p.distance_to(at)<0.1 and c.pan.visible and c.crates.visible and c.dog.visible and m.seller("gachitas")==null,"One unofficial cook with dog, crates and fire")
+	t._check(m.stalls.all(func(s):return at.distance_to(s.p)>4.4) and m.bins.all(func(b):return at.distance_to(b.p)>3.2),"No overlap with traders or bins")
+	g.money = c.PRICE-1
+	var before: int = g.comida.today()
+	_talk(g,c)
+	t._check(g._ask!=null and g._ask.options[0][0]==Loc.t("gc_buy")%[c.recipe(),c.PRICE],"The menu sells the dish on the fire")
+	g._ask_pick(0)
+	_finish(g)
+	t._check(g.money==c.PRICE-1 and g.comida.today()==before and not c._today("eat"),"Not enough money, no meal")
+	g.money = 12
+	var sales := int(g.stats.get("mercao",0))
+	for i in 2:
+		_talk(g,c)
+		g._ask_pick(0)
+		_finish(g)
+	t._check(g.money==12-2*c.PRICE and g.comida.today()==before+2 and c._today("eat") and g.stats.get("mercao")==sales+2,"Two paid servings count as meals and market sales")
+	var plate = c.dish
+	c._plan()
+	t._check(c.dish==plate and c.pan.recipe==plate,"Same dish after a reload")
+	if t.shots:
+		g.phase = "selfshot"
+		g.player.hide()
+		g.hud.play_ui.hide()
+		for label in g.floats: label.hide()
+		g.lights.tick(0.5,at)
+		c.n.tick_bark(30)
+		c.n.h = c.heading
+		c.n.anim(false,0.1,0)
+		c._animate(0.15,false)
+		c.dog.reset_at(at+c.DOG_OFFSET.rotated(-c.heading),at+out*2.7)
+		c.dog.pose_at(1,0.0,true)
+		var center: Vector3 = c.n.global_position+Vector3(out.x,0, out.y)*0.45+Vector3.UP*1.03
+		var forward := Vector3(out.x,0,out.y)
+		var side := Vector3(right.x,0,right.y)
+		await t._view_at(center+forward*5.25+side*0.88+Vector3.UP*1.04,center,"gachitas_mercao",36.0)
+		await t._view_at(center+forward*8.6+side*2.9+Vector3.UP*5.7,center,"gachitas_hueco",54.0)
+		g.phase = "free"
+		g.player.show()
+	g.set_time(22.5)
+	c.schedule()
+	t._check(c.venue=="mercao","Tuesday dinner at the market")
+	_talk(g,c)
+	g.set_time(23)
+	g._ask_pick(0)
+	_finish(g)
+	g.player.p = c.PARK
+	c.schedule()
+	t._check(g.money==12-2*c.PRICE and not c.pan.visible and not c.crates.visible,"Closing while the offer is open cancels the sale and packs up")
+	g.day_n += 7
+	g.set_time(11)
+	c._plan()
+	t._check(c.dish!=plate,"Menu changes between Tuesdays")

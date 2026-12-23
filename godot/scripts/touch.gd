@@ -77,26 +77,6 @@ func _ready() -> void:
 func _size() -> Vector2:
 	return _pad.get_viewport_rect().size
 
-## Fit the paper, never the buttons. Its interactive region extends from
-## the centre by half_width and down to bottom in the original artwork.
-func menu_layout(area: Vector2, sheet: Vector2, half_width: float, bottom: float) -> Transform2D:
-	var s := minf(area.x / sheet.x, area.y / sheet.y)
-	var y_limit := area.y
-	if on:
-		# Each control can sit either beside or below the active region.
-		# First fit the largest sheet, then centre it within the remaining height.
-		for clearance in MENU_CLEARANCES:
-			var side: float = (area.x * 0.5 - clearance.x - 6.0) / half_width
-			var above: float = (area.y - clearance.y - 6.0) / bottom
-			s = minf(s, maxf(side, above))
-		for clearance in MENU_CLEARANCES:
-			if area.x * 0.5 - s * half_width < clearance.x + 5.0:
-				y_limit = minf(y_limit,area.y - clearance.y - 6.0)
-	s = maxf(s, 0.001)
-	var origin := (area - sheet * s) * 0.5
-	origin.y = minf(origin.y, maxf(0.0, y_limit - s * bottom))
-	return Transform2D(0.0, Vector2.ONE*s, 0.0, origin)
-
 func _game():
 	return get_tree().current_scene
 
@@ -143,22 +123,25 @@ func refresh_activity() -> void:
 		_cancel_contacts()
 		_context_tick()
 
+func _direct_menu(menu) -> bool:
+	return (menu.get("handset") != null or menu.get("libreta") != null or menu.get("book") != null
+		or menu.get("preferencias") != null or menu.get("minigames") != null
+		or (menu.get("board") != null and menu.board.visible))
+
 func _wanted() -> Array:
 	var g = _game()
 	if g == null or g.get("phase") == null:
 		return []
+	if g.get("inventario") != null and g.inventario.open:
+		return []  # The bag handles taps and swipes directly.
 	if g.get("diario") != null and g.diario.front != null:
 		return []
 	if (g.get("coop_ui") != null and g.coop_ui.active) or (g.get("coop_lobby") != null and g.coop_lobby.active):
 		return []
 	var menu = _active_menu(g)
 	if menu != null:
-		if menu.get("handset") != null:
-			return []  # tap the two answers or the handset keys directly
-		if menu.get("book") != null and menu.book.loading:
+		if _direct_menu(menu):
 			return []
-		if menu.get("minigames") != null:
-			return [[menu.minigames.accept_label(),"m_accept","big"],[Loc.t("tch_back"),"m_back",""]]
 		return _actions()
 	if not g.get("_booted"):
 		return []                                 # the loading screen: nothing to press yet
@@ -219,8 +202,6 @@ func _wanted() -> Array:
 	var bus = g.get_node_or_null("BusEscena")
 	if bus != null and bus.on:                    # (a bus scene, bus_escena.gd: Saltar once it has been seen, nothing the first time)
 		return [[Loc.t("tch_bus_saltar"), "interact", "big"]] if bus.can_skip else []
-	if g.get("inventario") != null and g.inventario.open:
-		return _actions()
 	if g.get("hud_hidden") == true and menu == null and not g.get("map_open"):
 		return []
 	if g.get("map_open"):
@@ -262,12 +243,16 @@ func _wanted() -> Array:
 		out.append([Loc.t("tch_radio"), "radio", "top"])
 		out.append([Loc.t("tch_camera"), "cam_mode", "top"])
 	else:
+		var cmr = g.get("camara")
+		if cmr != null and cmr.on:
+			return [[Loc.t("tch_aguantar"),"box_low","big"], [Loc.t("tch_jump"),"handbrake",""],
+				[prompt,"interact",""] if prompt != "" else [Loc.t("motin_hit"),"punch",""],
+				["Zoom +","visor_in","lens"], ["Zoom −","visor_out","lens"],
+				[Loc.t("tch_close"),"cam_mode","top"], [Loc.t("visor_night"),"radio","top","night_on" if cmr.night_shot else "night_off"],
+				[Loc.t("tch_bag"),"inventory","top"], [Loc.t("tch_map"),"map","top"], ["II","pause","top"]]
 		if prompt != "":
 			out.append([prompt, "interact", "big"])
 		out.append([Loc.t("tch_jump"), "handbrake", ""])
-		var cmr = g.get("camara")
-		if cmr != null and cmr.on:
-			out.append([Loc.t("tch_aguantar"), "box_low", ""])      # (the video camera up: hold the breath, camara.gd)
 		out.append([Loc.t("motin_hit"), "punch", ""])
 		out.append([Loc.t("tch_bag"), "inventory", "top"])
 		out.append([Loc.t("tch_camera"), "cam_mode", "top"])       # (behind you, or through your own eyes)
@@ -330,15 +315,20 @@ func _context_tick() -> void:
 		if i < want.size():
 			var kind: String = want[i][2]
 			b["label"] = want[i][0]
+			b["icon"] = want[i][3] if want[i].size() > 3 else next_action
 			b["action"] = want[i][1]
 			b["big"] = kind == "big"
-			b["small"] = kind == "top"
+			b["small"] = kind in ["top","lens"]
 			if not nav and kind == "big" and g != null and g.get("map_open") and b["action"] == "m_accept":
 				b["centre"] = Vector2(s.x-147,45)
 				b["r"] = 43.0
 			elif kind == "big":
 				b["centre"] = main
 				b["r"] = MAIN_R
+			elif kind == "lens":
+				var radius := clampf((s.y - 340.0) / 5.0, 34.0, 50.0)
+				b["centre"] = Vector2(s.x-72, 104 + radius * (1 if next_action == "visor_in" else 3.4))
+				b["r"] = radius
 			elif kind == "top":
 				b["centre"] = Vector2(s.x - 50.0 - n_top * 82.0, 48.0)
 				b["r"] = 34.0
@@ -368,14 +358,14 @@ func _dpad_mode() -> bool:
 		return false
 	var menu = _active_menu(g)
 	if menu != null:
-		return menu.get("handset") == null and (menu.get("book") == null or not menu.book.loading)
+		return not _direct_menu(menu)
 	if not g.get("_booted"):
 		return false
 	if g.get("padron") != null and g.padron.active:
 		return false
 	if g.get("cartas") != null and g.cartas.writing:
 		return false
-	return g.get("phase") in ["creator", "armario", "compra"] or (g.get("inventario") != null and g.inventario.open)
+	return g.get("phase") in ["creator", "compra"]
 
 func _dpad_centre() -> Vector2:
 	return Vector2(DPAD_INSET.x, _size().y - DPAD_INSET.y)
@@ -562,14 +552,12 @@ func _input(e: InputEvent) -> void:
 				_pad.queue_redraw()
 				return
 			var am = _active_menu(_game())
-			if _nav and am != null and (am.get("board") != null and am.board.visible or am.get("book") != null):
+			if am != null and _direct_menu(am):
 				return  # a tap or drag on the paper must not create a second stick
 			if am == null:
 				var ui = _game().get("hud") if _game() != null else null
 				if ui != null and ui.has_method("phone_hit") and ui.phone_hit(e.position):
 					return
-			if am != null and (am.get("libreta") != null or am.get("handset") != null or am.get("minigames") != null):
-				return
 			if am != null and am.has_method("_row_at") and am._row_at(e.position) >= 0:
 				return
 			var spot := _creator_spot(e.position)
@@ -775,7 +763,7 @@ func _pad_state() -> Array:
 	for b in _buttons:
 		var tsb: TouchScreenButton = b["node"]
 		if tsb.visible:
-			s.append_array([b["centre"], b["r"], b["label"], b["big"], b["small"], tsb.is_pressed()])
+			s.append_array([b["centre"], b["r"], b["label"], b.get("icon"), b["big"], b["small"], tsb.is_pressed()])
 		else:
 			s.append(false)
 	return s
@@ -825,7 +813,7 @@ func _draw_pad() -> void:
 		var is_gas := i == gi
 		var held := tsb.is_pressed() or (is_gas and (_gas_id >= 0 or _gas_lock))
 		var latched: bool = (is_gas and _gas_lock) or (b.action == "run" and _pilot_on())
-		_pad.button(b.action, b.label, c, r, b.big, b.small, held, latched)
+		_pad.button(b.get("icon",b.action), b.label, c, r, b.big, b.small, held, latched)
 		if is_gas and _gas_lock:
 			_draw_lock(c + Vector2(0.0, -r * 0.52), true, _pad.DEEP)
 	if gi >= 0 and _gas_id >= 0 and not _gas_tapped_locked:

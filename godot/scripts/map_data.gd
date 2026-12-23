@@ -94,6 +94,7 @@ var puente: Dictionary = {}      # the old bridge of the Arroyuelo Medio's (puen
 var aceras: Array = []          # high pavements on walls of rubble (aceras_altas.gd): [{street, side, h, w, pts: [[x, z, nx, nz, top, node a, node b, f], ...]}]; empty on a map baked without them
 var decks: Array = []            # things people walk over: {o, ax: along it, half, wide (half-width), top: its height, ramp} (the old bridge)
 var _blocked := {}               # stretches of street no car can use (Seg -> true)
+const GARAGE_APRON := 1.3        # paved distance in front of the shutter, also reserved before garages spawn
 var garages: Array = []          # the garages you drive into: {id, m: doorway [x, z], n: out into the street, w, d, left, right}
 var areas: Array = []
 var trees: Array = []
@@ -219,6 +220,8 @@ func _read() -> void:
 		for i in range(0, o.size(), 2):
 			ring.append(Vector2(o[i], o[i + 1]))
 		outlines.append(ring)
+	if town == "":
+		preload("res://scripts/medianeras.gd").align_corners(houses,outlines)
 	areas = data["areas"]
 	trees = data["trees"]
 	pois = data["pois"]
@@ -322,7 +325,8 @@ func _grid_add(grid: Dictionary, lo: Vector2, hi: Vector2, item) -> void:
 ## stretch of that street between them one way, driving from the first to the second. The last block of the Calle de
 ## Santa Ana, from the Calle del Romero to the crossroads of the traffic lights, runs only towards the crossroads (two
 ## lanes coming in, no entry at its mouth: Pretil in Street View, 2024; the user, 22 Nov 2026: "Solo el último tramo").
-const ONE_WAY_FIX := [["Calle de Santa Ana", 969, 974]]
+# Only the final block from Miguel Hernández to the old highway is exit-only.
+const ONE_WAY_FIX := [["Calle de Santa Ana", 969, 974], ["Calle de Vista Alegre", 300, 296]]
 var _ow_fix := {}                  # Vector2i(a, b) -> +1 that way allowed, -1 against
 
 func _fix_one_way() -> void:
@@ -620,8 +624,64 @@ var ups := {}                     # Vector2i(square) -> metres over the ground
 var lift_on := true               # (the self-test turns it off while it works out what goes in the file)
 var _floors_loaded := false
 
+# Exact surface of the recently surveyed pavements. A visual correction only:
+# keep the original collision terrain, raised decks and NPC paths. The optional
+# index is built offline by prueba_pisadas from the static meshes in these cells.
+const WALK_CELL := 2.0
+var _walk_cells := {}
+var _walk_faces := PackedVector3Array()
+
+func load_walk_surfaces() -> void:
+	_walk_cells.clear()
+	_walk_faces.clear()
+	var path := data_file("aceras_repaso.json")
+	if not FileAccess.file_exists(path):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not data is Dictionary or data.get("cell",0)!=WALK_CELL or not data.has("xyz"):
+		return
+	_walk_faces = Marshalls.base64_to_raw(data.xyz).to_vector3_array()
+	for row in data.cells:
+		_walk_cells[Vector2i(row[0],row[1])] = PackedInt32Array(row.slice(2))
+
+# Only opt-in decks with a continuous slope tilt the shoes.
+func shoe_grade(p: Vector2) -> Vector2:
+	var cell = _deck_cells.get(Vector2i(floori(p.x / DECK_CELL), floori(p.y / DECK_CELL)))
+	if cell != null:
+		for i in (cell as PackedInt32Array):
+			var d: Dictionary = decks[i]
+			if d.get("fit_shoes",false) and Geometry2D.is_point_in_polygon(p,d.poly):
+				return d.grad
+	return Vector2.ZERO
+
+func walk_surface(p: Vector2,ground: float) -> float:
+	var ids = _walk_cells.get(Vector2i(floori(p.x/WALK_CELL),floori(p.y/WALK_CELL)))
+	if ids == null:
+		return -INF
+	var surface := -INF
+	for i in (ids as PackedInt32Array):
+		var a := _walk_faces[i]
+		var b := _walk_faces[i+1]
+		var c := _walk_faces[i+2]
+		# Include shared edges and vertices. At a terrain grid corner the
+		# foot can be exactly on the boundary of every paving triangle.
+		var ab := (b.x-a.x)*(p.y-a.z)-(b.z-a.z)*(p.x-a.x)
+		var bc := (c.x-b.x)*(p.y-b.z)-(c.z-b.z)*(p.x-b.x)
+		if ab*bc < 0.0:
+			continue
+		var ca := (a.x-c.x)*(p.y-c.z)-(a.z-c.z)*(p.x-c.x)
+		if ca*ab < 0.0 or ca*bc < 0.0:
+			continue
+		var n := (b-a).cross(c-a)
+		if absf(n.y)>0.00001:
+			surface = maxf(surface,a.y-((p.x-a.x)*n.x+(p.y-a.z)*n.z)/n.y)
+	if absf(surface-ground)>0.085:
+		return -INF
+	return surface-ground
+
 func _floors_load() -> void:
 	_floors_loaded = true
+	load_walk_surfaces()
 	floors.clear()
 	ups.clear()
 	_floors_ok = false
@@ -1895,6 +1955,15 @@ func path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	if a < 0 or b < 0:
 		out.append(to)
 		return out
+	var ids := node_path(a,b)
+	for i in range(1,ids.size()):
+		out.append(nodes[ids[i]])
+	out.append(to)
+	return out
+
+## The same A* by distance, optionally restricted to streets a vehicle can take.
+func node_path(a: int,b: int,allowed := Callable()) -> Array:
+	var restricted := allowed.is_valid()
 	var goal: Vector2 = nodes[b]
 	var g := {a: 0.0}
 	var came := {}
@@ -1926,6 +1995,8 @@ func path(from: Vector2, to: Vector2) -> PackedVector2Array:
 			var v: int = adj[k]
 			var nd: float = gu + adj[k + 1]
 			if not g.has(v) or nd < g[v]:
+				if restricted and not allowed.call(u,v):
+					continue
 				g[v] = nd
 				came[v] = u
 				heap.append([nd + nodes[v].distance_to(goal), v])
@@ -1939,13 +2010,13 @@ func path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	var chain: Array = []
 	var n := b
 	while came.has(n) and chain.size() < 800:
-		chain.append(nodes[n])
+		chain.append(n)
 		n = came[n]
+	if n != a:
+		return []
+	chain.append(a)
 	chain.reverse()
-	for q in chain:
-		out.append(q)
-	out.append(to)
-	return out
+	return chain
 
 ## the road nodes one street-segment away from this one
 func neighbours(node: int) -> Array:

@@ -14,7 +14,7 @@ to user:// the first time (envio.gd).
 How: a new mark (envio/sello.txt) is written first; then the game is run once from that very project with `--preparar`
 (the installers' run: the town built, its caches written, and away) and `--cache-envio`, so the houses are built afresh
 and written to user://casas_envio.cache under the mark (lotes.gd ship_key), not over the game's own casas.cache. With
---movil the run is the phone's: the mobile renderer and `--mallas-movil` (packed meshes, as lotes.gd makes them on a
+--movil the run is the phone's: the Compatibility renderer and `--mallas-movil` (packed meshes, as lotes.gd makes them on a
 phone). The ground and the plants are the game's own caches in user://, which that run has just checked against the map
 (or made). If anything fails, envio/ is emptied and the tool stops with an error: a package never ships an old cache.
 
@@ -82,6 +82,21 @@ def write_pc_fingerprints(project: pathlib.Path) -> None:
     dest.write_text(f'PC1|{stamp}|{a}|{b}\n', encoding='utf8', newline='\n')
 
 
+INDOOR_SCRIPTS = frozenset(name + '_dentro' for name in (
+    'iglesia', 'noche', 'merkocarry', 'boyo', 'chinos', 'silo', 'maxiprecio', 'tetoqa',
+    'pisacastana', 'optica', 'vivero', 'polideportivo', 'estacion', 'real_garra', 'calia', 'tinf_c22'))
+
+
+def verify_indoor_bounds(rooms: pathlib.Path, log: str) -> None:
+    # Godot stores the script basenames as UTF-8 keys in the rooms dictionary.
+    if not rooms.is_file() or not 0 < rooms.stat().st_size < 65536:
+        raise RuntimeError('missing or invalid indoor bounds')
+    names = {s.decode('ascii') for s in re.findall(rb'[a-z0-9_]+_dentro', rooms.read_bytes())}
+    if names != INDOOR_SCRIPTS or f'dry plants: {len(INDOOR_SCRIPTS)} indoor bounds' not in log.splitlines():
+        raise RuntimeError(f'incomplete indoor bounds: missing {sorted(INDOOR_SCRIPTS - names)}, '
+                           f'unexpected {sorted(names - INDOOR_SCRIPTS)}; see caches_envio log')
+
+
 def expected_places(project: pathlib.Path) -> set[str]:
     """Use the allowlist embedded in the exact project being baked."""
     source = (project / "scripts" / "sitios_cache.gd").read_text(encoding="utf8")
@@ -130,7 +145,9 @@ def _make(project, movil, casas, lite, sitios, interiores, profile, user):
     if made.exists():
         made.unlink()
     args = [GODOT, '--path', str(project), '--resolution', '1280x720']
-    args += ['--rendering-method', 'gl_compatibility'] if lite else ['--rendering-method', 'mobile'] if movil else []
+    # sitios_cache.gd keys shipped places by rendering method.
+    if movil or lite:
+        args += ['--rendering-method', 'gl_compatibility']
     args += ['--', '--preparar', '--timing', '--hornear-suelo'] + (['--cache-envio'] if casas else []) + (['--mallas-movil'] if movil else [])
     if not movil and not lite:
         args.append('--solo-horneado-pc')
@@ -160,8 +177,7 @@ def _make(project, movil, casas, lite, sitios, interiores, profile, user):
         shutil.move(str(floor), str(out / 'suelo.cache'))
         if interiores:
             rooms = user / 'interiores_envio.rect'
-            if not rooms.is_file() or 'dry plants: 15 indoor bounds' not in log:
-                raise RuntimeError('missing or incomplete indoor bounds')
+            verify_indoor_bounds(rooms, log)
             shutil.move(str(rooms), str(out / 'interiores.rect'))
             for key, width, height in (('tomasa', 256, 316), ('pili', 120, 148)):
                 portrait = user / (key + '_envio.foto')

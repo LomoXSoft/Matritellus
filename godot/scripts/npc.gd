@@ -142,17 +142,23 @@ func bark(text: String, dur := 2.6) -> void:
 		_label.position = Vector3(0, 2.5 * size, 0)
 		# Longer remarks grow upward, clear of the face and the courier's helmet.
 		var pizza := id in ["reparto_toti","reparto_miguelangel"]
-		if lines_key == "multiusos" or id in ["emir_kaya","juani","arturito","brofost","primo"] or pizza:
+		if lines_key == "multiusos" or id in ["emir_kaya","juani","arturito","brofost","primo","gaseosas"] or pizza:
 			_label.width = 560
 			_label.pixel_size = 0.0085
 			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 			_label.position.y = 2.81 if pizza else (2.36 if id == "emir_kaya" else 2.06 * size)
-		if get_meta("mercao", "") == "estraperlo" or id in ["primo","brofost"]:
+		if get_meta("mercao", "") == "estraperlo" or id in ["primo","brofost","gaseosas"]:
 			# Leave the talk prompt over the cap, below his short aside.
 			_label.position.y = 3.17 * size
 			_label.pixel_size = 0.0068
 			_label.width = 530
+		if id in ["moda_amv","moda_aldonza","boyo"]:
+			_label.width = 530
+			_label.pixel_size = 0.0068
+			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		add_child(_label)
+	if id == "moda_amv":
+		_label.position.y = 2.45 * size + maxf(0.0,vis.position.y)
 	_label.text = text
 	_label.visible = true
 	_bark_t = dur

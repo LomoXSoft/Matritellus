@@ -73,6 +73,12 @@ func open(id: String) -> void:
 	show()
 	page = "intro" if id in q.GAMES else id
 	t = 0
+	flash_end = 0
+	if id=="resguardos":
+		coats = [2,0,3,1]
+		step = 0
+		clients.clear()
+		flash = ""
 	if id=="foto":
 		snapped = false
 		snapshot_scene = q.rooftop()
@@ -286,6 +292,10 @@ func action(i: int) -> void:
 				"barra": _pour(i)
 				"ropero": _give(i)
 		"result","apoyos": close()
+		"resguardos": _file(i)
+		"carreras":
+			close()
+			G.autos.ticket()
 		"list":
 			close()
 			q.found()
@@ -329,7 +339,10 @@ func input(e: InputEvent) -> void:
 			if page=="play" and station=="baile":
 				action(i)
 			else:
-				cursor = posmod(cursor+(-1 if i in [0,2] else 1),maxi(1,hits.size()-1))
+				var change := -1 if i in [0,2] else 1
+				cursor = posmod(cursor+change,maxi(1,hits.size()-1))
+				if page=="resguardos":
+					while cursor in clients: cursor = posmod(cursor+change,4)
 				queue_redraw()
 			return
 	if e.is_action_pressed("interact") or e.is_action_pressed("m_accept"):
@@ -357,6 +370,8 @@ func _draw() -> void:
 		_rule(160,175,960)
 	_button(-1,"×",Rect2(1127,79,67,61))
 	match page:
+		"resguardos": _old_coats()
+		"carreras": _trips()
 		"intro": _intro()
 		"apoyos":
 			var votes: Array = q.supports()
@@ -406,7 +421,7 @@ func _draw() -> void:
 		"foto":
 			draw_rect(Rect2(180,109,920,470),Color.WHITE,false,3)
 			_button(0,Loc.t("sin_ok" if snapped else "sin_foto"),Rect2(455,597,370,74))
-	if t<flash_end:
+	if page!="resguardos" and t<flash_end:
 		_box(Rect2(386,26,508,62),WINE,10)
 		_label(flash,Rect2(399,29,482,55),30,PAPER)
 
@@ -489,3 +504,62 @@ func _rack() -> void:
 	else:
 		_button(coats.size(),Loc.t("sin_without"),Rect2(160,551,470,72))
 		_button(coats.size()+1,Loc.t("sin_hint"),Rect2(644,551,474,72))
+
+# Resguardos de las fiestas. Las fotos y las horas se conservan a la vista.
+const PORTRAITS = preload("res://assets/agenda/piezas.png")
+const OWNERS := ["paca","josefa","alcalde","ecoletas"]
+const TAGS := ["20:56","20:58","20:59","21:00"]
+
+func _file(i: int) -> void:
+	if i<0 or i>=4 or i in clients: return
+	if coats[step]!=i:
+		_flash(Loc.t("au_wrong"))
+		flash_end = t+2.25
+		return
+	clients.append(i)
+	step += 1
+	flash_end = 0
+	Sfx.beep(670,0.07)
+	if step==4:
+		close()
+		G.autos.matched()
+	else:
+		cursor = 0
+		while cursor in clients: cursor += 1
+		queue_redraw()
+
+func _old_coats() -> void:
+	_label(Loc.t("au_match"),Rect2(144,186,992,42),27,INK)
+	var id: int = coats[step]
+	_box(Rect2(277,246,726,119),SAND,10,RULE,2)
+	_pen("N.º "+str(41+step),Rect2(296,252,174,88),41,WINE)
+	_coat(Vector2(568,300),CASINGS[id%2],id,0.77)
+	_label(Loc.t("au_buttons")%(id+1),Rect2(653,249,320,56),26,INK)
+	_label(TAGS[step],Rect2(653,297,320,52),26,JADE)
+	for i in 4:
+		var r := Rect2(161+i*243,391,225,199)
+		var taken := i in clients
+		var sel := i==cursor and not taken
+		_box(r,Color("d8e6d9") if taken else PAPER,6,JADE if taken else (WINE if sel else RULE),5 if sel else 2)
+		if sel: draw_rect(Rect2(r.position+Vector2(7,7),Vector2(211,8)),GOLD)
+		var k: int = [0,1,16,38][i]
+		draw_texture_rect_region(PORTRAITS,Rect2(r.position+Vector2(14,32),Vector2(92,113)),Rect2(k%10*104,k/10*128,100,123))
+		if taken:
+			_pen("✓",Rect2(r.position+Vector2(114,28),Vector2(99,98)),59,JADE)
+			_label(TAGS[clients.find(i)],Rect2(r.position+Vector2(109,108),Vector2(108,43)),22,JADE)
+		else:
+			_coat(r.position+Vector2(162,91),CASINGS[i%2],i,0.79)
+		_label(Loc.t("n_"+OWNERS[i]),Rect2(r.position+Vector2(9,148),Vector2(207,45)),23,INK)
+		hits[i] = r
+	_label(flash if t<flash_end else str(step)+" / 4",Rect2(130,603,1020,48),24,WINE)
+
+func _trips() -> void:
+	_box(Rect2(226,201,828,306),Color("f1e0bb"),7,WINE,3)
+	_pen(Loc.t("au_stub"),Rect2(240,212,794,54),34,WINE)
+	for i in 4:
+		var y := 274+i*55
+		_rule(267,y,746)
+		_label(G.autos.TIMES[i],Rect2(276,y,161,53),24,JADE)
+		_label(Loc.t("au_origins")[i],Rect2(443,y,337,53),25,INK,true)
+		_pen(G.autos.AMOUNTS[i]+" €",Rect2(804,y,190,53),31,WINE)
+	_button(0,Loc.t("au_keep"),Rect2(346,548,588,72))

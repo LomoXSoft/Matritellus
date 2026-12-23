@@ -75,6 +75,7 @@ func run(t,g) -> void:
 		return
 	var group = q.current
 	t._check(group.kind=="paseo" and group.members.size() in [2,3,4,5] and group.members.has(g.named.moha) and group.members.has(g.named.jonathan),"both locals visit in the afternoon")
+	t._check(group.rivals == [g.named.jonathan,g.named.moha] and group.lines.size()==4,"Only the two riders trade their opening jabs")
 	_advance(group,3)
 	t._check(group.action=="video" and group.phone and group.phone._hr.position.z>0.7,"showing an actual phone")
 	t._check(group.members.front()._fl.position.z>0.4 and not g.Asientos.near(q.bench.c,g,0.12),"real bench occupied with feet raised")

@@ -57,6 +57,18 @@ func shortcut(kind: String, p: Vector2, r: float, caption: String, held: bool) -
 			draw_arc(Vector2(-5, 2), 4, 0, TAU, 20, DEEP, 2, true)
 			for y in [-1, 4]:
 				draw_line(Vector2(2, y), Vector2(9, y), DEEP, 2, true)
+		"night_on", "night_off":
+			draw_circle(Vector2.ZERO, 12, DEEP, true, -1, true)
+			draw_circle(Vector2(5,-5), 10, CREAM, true, -1, true)
+			if kind == "night_on":
+				draw_circle(Vector2(9,8), 4, Color("23904b"), true, -1, true)
+		"visor_in", "visor_out":
+			var lens := Vector2(-3,-3)
+			draw_arc(lens, 10.5, 0, TAU, 36, DEEP, 2.4, true)
+			draw_line(Vector2(4,4), Vector2(13,13), DEEP, 3.5, true)
+			draw_line(lens-Vector2(6,0), lens+Vector2(6,0), DEEP, 2.2, true)
+			if kind == "visor_in":
+				draw_line(lens-Vector2(0,6), lens+Vector2(0,6), DEEP, 2.2, true)
 		"close":
 			for s in [-1, 1]:
 				draw_line(Vector2(-9, -9 * s), Vector2(9, 9 * s), DEEP, 3, true)
@@ -133,7 +145,7 @@ func button_text(value: String, p: Vector2, r: float, big: bool, col: Color) -> 
 
 func button(action: String, caption: String, p: Vector2, r: float, big: bool, small: bool, held := false, locked := false) -> void:
 	if small:
-		shortcut("close" if action == "map" and caption == Loc.t("tch_close") else action, p, r, caption, held)
+		shortcut("close" if action in ["map","cam_mode"] and caption == Loc.t("tch_close") else action, p, r, caption, held)
 	elif big:
 		var face := Color("f7e1a6") if held else Color(CREAM, 0.95)
 		disc(p, r, Color("d8edc1") if locked else face, DEEP)

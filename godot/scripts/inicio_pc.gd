@@ -9,6 +9,7 @@ const Intro = preload("res://scripts/intro.gd")
 const _MAIN_RESOURCES := [
 	preload("res://scripts/climatizada_agua.gdshader"),
 	preload("res://assets/fuentes/KaushanScript-Regular.ttf"),
+	preload("res://assets/agenda/piezas.png"),
 	preload("res://assets/kebab/mueble_pottedPlant.glb"),
 	preload("res://assets/casa/mueble_lampRoundTable.glb"),
 	preload("res://assets/toti/rotulo.png"),

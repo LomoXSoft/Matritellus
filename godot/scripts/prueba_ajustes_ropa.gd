@@ -280,8 +280,19 @@ func _hat_hair(t,vp: SubViewport,shots: bool) -> void:
 
 func run(t,g,shots: bool) -> void:
 	_list()
+	var saved := Cr.defaults()
+	saved[15] = Cr.manchega_index
+	saved[34] = 6
+	var worn := Cr.clean(saved)
+	t._check(worn[34]==0 and Cr.look(worn).top==Ch.Confeccion.MANCHEGA and Cr.look(saved).bottom==0,"Old shirt outfits migrate to the jumpsuit without a skirt")
+	worn[34] = 1
+	Cr.match_bottom(worn,15)
+	t._check(worn[34]==0 and worn[15]==Cr.manchega_index,"The jumpsuit replaces trousers")
+	worn[34] = 2
+	Cr.match_bottom(worn,34)
+	t._check(worn[34]==2 and Cr.look(worn).top==Cr.PENA_TEE,"Choosing separate trousers removes the jumpsuit")
 	t._check(_all_stock(),"Every store, weekly and market item is represented")
-	t._check(coverage[33].size()==3 and coverage[15].size()==99,"Three masks and all tops")
+	t._check(coverage[33].size()==3 and coverage[15].size()==Cr.OPTIONS[15].values.size(),"Three masks and all tops")
 	g.phase = "selfshot"
 	var vp := _studio(g)
 	t._check(_crowns(vp),"Open hats keep hair on top and respect shaved and bald heads")

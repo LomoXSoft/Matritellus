@@ -1030,7 +1030,8 @@ def coop_keeps_clear(x, z, near=8.0):
 GARAGES = [
     {'id': 'valdeacero', 'a': (143.57, 472.07), 'b': (149.05, 474.08), 'street': (151.3, 461.2), 'door': 0.0, 'w': 0.0, 'd': 9.0},
     {'id': 'errejota', 'a': (248.44, -506.1), 'b': (260.92, -524.97), 'street': (275.0, -518.0), 'door': 0.0, 'w': 8.4, 'd': 12.0},
-    {'id': 'xandro', 'a': (373.21, -594.13), 'b': (391.87, -610.94), 'street': (360.0, -615.0), 'door': 7.2, 'w': 8.4, 'd': 12.0},
+    # Villacañas 14, not the bodega at 12. The front follows the short end of 4697037, oblique to the road.
+    {'id': 'xandro', 'a': (447.56, -661.15), 'b': (445.79, -641.08), 'street': (431.0, -650.0), 'door': 5.2, 'w': 8.4, 'd': 12.0},
     {'id': 'df', 'a': (72.42, -45.29), 'b': (90.73, -38.89), 'street': (82.0, -36.0), 'door': 1.6, 'w': 8.4, 'd': 11.0, 'strip': 1.6},
     # the green nave of the Av. de la Constitucion by the Polideportivo (house key cons_125: a is the south end of its
     # wall on the avenue, b the north one), a workshop now (the user, 7 Dec 2026: "eso ahora es un taller, asi haria que
@@ -1217,6 +1218,7 @@ def add_part(g, bid, floors, look=None, hand=None, nave=False, h_cero=None):
     if bid in BRICK_BLOCKS and floors_c >= 3: style, h = 6, floors_c * 3.0 + 0.9      # (its low outbuildings stay ordinary)
     if hand: h = HOUSES[hand]['h']
     if h_cero is not None: h = float(h_cero)
+    if bid == '4697037VJ5649N': h = 6.8    # Talleres Xandro, eaves (garage.gd)
     parts.append({'poly': g, 'h': h, 'floors': floors_c, 'style': style, 'tint': (crc >> 4) % 9, 'roofc': (crc >> 12) % 5, 'bid': bid, 'look': look, 'hand': hand})
 
 for pid, floors, v in raw:
@@ -1512,6 +1514,16 @@ if calasanz:        # the nursery school and its yard (calasanz.gd). The street 
     _cu = CALASANZ['u']; _cg = (CALASANZ['o'][0] + _cu[0] * 12.0 - _cu[1] * 7.0, CALASANZ['o'][1] + _cu[1] * 12.0 + _cu[0] * 7.0)
     terrace(calasanz_zone.buffer(1.0), float(hfun(*_cg)) + 0.25)
 for gdef, mouth in zip(garages, garage_mouths):       # the garages: the bay and its forecourt
+    if gdef['id'] == 'xandro':
+        # Keep the bodega and the original starting grid at their old level.
+        terrace(frame_rect((377.19, -597.72), (-0.743, 0.6693), (-0.6693, -0.743), -22.76, 8.36, -14, 13))
+        # Level only the six underlying samples of the repair bay. The
+        # triangular car park follows the slope up to the road.
+        pad = Polygon([(437,-653),(463,-653),(463,-639),(437,-639)])
+        # Take the height at the corner nearest the road, so that levelling the
+        # bay doesn't lower the racing line on the Villacañas road.
+        RH[shapely.contains(pad, rpts)] = float(hfun(438.0, -652.0))
+        continue
     n = gdef['n']; terrace(frame_rect(gdef['m'], (n[1], -n[0]), n, -gdef['left'] - 3, gdef['right'] + 3, -gdef['d'] - 2, 13))
 for cx_, cz_, rad in ((195.6, 84.4, 10.0), (-99.8, -82.9, 9.0), (1800.0, -1350.0, 45.0)):      # V.I.P.'s front, Henry's, and the set of V.I.P.'s inside
     # (Henry's terrace stays where the shop first stood, two doors on: it levels the shop's real place too, 16 m off,
@@ -1844,6 +1856,7 @@ for k in range(len(ex1)):
         hand_edges.setdefault(int(eown[k]), []).append([r2(ex1[k]), r2(ez1[k]), r2(ex2[k]), r2(ez2[k]), int(hidden[k]), int(_front[k])])
 for k in np.nonzero(~hidden)[0]:
     p = parts[eown[k]]
+    if p['bid'] == '4697037VJ5649N': continue  # garage.gd draws the whole shed, including the bay
     if p.get('hand'): continue
     st = p['style']
     lk = p.get('look')
@@ -1865,7 +1878,7 @@ for name, hd in HOUSES.items():
                    'base': r2(max(p['base'] for p in mine)), 'pieces': pieces})
     print('house', name, 'front %.2f m, floor at %.2f' % (ln_, houses[-1]['base']), '(%d parts)' % len(mine))
 for p in parts:
-    if p.get('hand'): continue
+    if p.get('hand') or p['bid'] == '4697037VJ5649N': continue
     g = p['poly']; rect = g.minimum_rotated_rectangle
     rc = np.asarray(rect.exterior.coords)
     a, b = rc[1] - rc[0], rc[2] - rc[1]

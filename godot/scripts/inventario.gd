@@ -9,6 +9,7 @@ const Creator = preload("res://scripts/creator.gd")
 const COLS := 4
 const ROWS := 3
 const SLOTS := COLS * ROWS
+const SCARF := 20  # Same clothing option as the wardrobe.
 
 const Menu = preload("res://scripts/menu.gd")
 const CREAM := Color("fffcef")
@@ -16,6 +17,7 @@ const INK := Menu.INK
 const GREEN := Color("495934")
 const RED := Menu.ALMAGRE
 const BLUE := Menu.ANIL
+const Tally = preload("res://scripts/hud_recursos.gd")
 const Goods = preload("res://scripts/genero_mercao.gd")
 const ProduceArt = preload("res://scripts/dibujo_mercao.gd")
 const BOARD := Vector2(1440,810)
@@ -30,7 +32,7 @@ const ART := [
 	"bragas","m_alfombra","m_cremallera","m_hule","m_bacalao","pollo","medio",
 	"bacaladitos","bocata","jamon","otro","llave","bolsillo"
 ]
-const VERBS := {"cajetilla":"bag_unseal","cafe":"bag_drink","vino":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
+const VERBS := {"roster":"bag_drink","gaseosa":"bag_drink","m_chocolate":"bag_drink","m_horchata":"bag_drink","cajetilla":"bag_unseal","cafe":"bag_drink","vino":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
 	"galletas_perro":"bag_feed","agenda":"bag_agenda","camara":"bag_camera","libreta_eufrasia":"trapos_read"}
 
 var G
@@ -40,6 +42,11 @@ var sel := 0                    # absolute index, even on later pages
 var _mouse_was := Input.MOUSE_MODE_CAPTURED
 var _list_cache: Array = []
 var _hit := {}
+var _finger := -1
+var _start := Vector2.ZERO
+var _dragged := false
+const TAP_SLOP := 22.0
+const SWIPE_DISTANCE := 82.0
 var _pending := ""
 var _preview_minute := -1
 var _smokes := 0:
@@ -48,6 +55,8 @@ var _smokes := 0:
 		set_process(value > 0)
 var _confirm := false
 var _pieces: Texture2D
+var _scarf_logo: Texture2D
+var _scarf_club := -1
 var _sans: Font
 var _pen: Font
 var _notice := ""
@@ -55,6 +64,7 @@ var _timer := Timer.new()
 
 func setup(game) -> void:
 	G = game
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	set_process(false)
 	_timer.one_shot = true
 	_timer.timeout.connect(func():
@@ -93,6 +103,7 @@ func close() -> void:
 	if not open:
 		return
 	open = false
+	_finger = -1
 	_smokes = 0
 	_pending = ""
 	_notice = ""
@@ -174,13 +185,25 @@ func normal_items() -> Array:
 			"name": Loc.t("inv_n_" + key_id) if Loc.TX.has("inv_n_" + key_id) else key_id,
 			"desc": Loc.t("inv_d_" + key_id) if Loc.TX.has("inv_d_" + key_id) else "",
 			"qty": qty,
-			"usable": key_id in Goods.MEALS or key_id in Goods.HOME or key_id in ["cajetilla", "kebab", "jamon_taper", "bocata", "galletas_perro", "cafe"] or (key_id=="vino" and not G.coop),
+			"usable": key_id in Goods.MEALS or key_id in Goods.HOME or key_id in ["cajetilla", "kebab", "jamon_taper", "bocata", "galletas_perro", "cafe", "roster"] or (key_id=="vino" and not G.coop),
 			"droppable": true,
 		})
 	return out
 
+func _club() -> int:
+	return clampi(int(G.look_sel[11]),0,Creator.PENAS.size()-1) if G.look_sel.size() > 11 else 0
+
+func _wearing_scarf() -> bool:
+	return G.look_sel.size() > SCARF and G.look_sel[SCARF] == 1
+
 func key_items() -> Array:
-	var out: Array = []
+	# Read-only balances share the HUD totals. The normal pocket still handles
+	# individual flowers for trading and discarding.
+	var out: Array = [{"id":"euros", "icon":"euros", "name":Loc.t("inv_n_euros"),
+		"desc":Loc.t("inv_d_euros"), "qty":G.money, "key":true, "amount":Tally.number(G.money) + " €"}]
+	if not G.chavisca:
+		out.append({"id":"azafran", "icon":"azafran", "name":Loc.t("inv_n_azafran"),
+			"desc":Loc.t("inv_d_azafran"), "qty":G.saffron, "key":true, "amount":"×" + Tally.number(G.saffron)})
 	# Phone: always carried
 	out.append({
 		"id": "movil_propio",
@@ -206,6 +229,8 @@ func key_items() -> Array:
 			"desc":Loc.t("amistad_etiqueta"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("ol_hato",false) and not G.chavisca:
 		out.append({"id":"hato_campo","icon":"agenda","name":Loc.t("ol_hato"),"desc":Loc.t("ol_kit"),"qty":1,"key":true,"usable":false})
+	if G.stats.get("autos","") in ["reme","cuenta","viaje1","viaje2","viaje3","viaje4","done"] and not G.chavisca:
+		out.append({"id":"entrada_autos","icon":"agenda","name":Loc.t("au_ticket"),"desc":Loc.t("au_clue" if G.stats.autos=="done" else "au_back"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("olivas","")=="done" and not G.chavisca:
 		out.append({"id":"albaran_eufrasia","icon":"agenda","name":Loc.t("ol_old"),"desc":Loc.t("ol_clue"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("archivo_maruja","")=="done" and not G.chavisca:
@@ -219,12 +244,13 @@ func key_items() -> Array:
 		out.append({"id":"libreta_eufrasia","icon":"agenda","name":Loc.t("trapos_book"),
 			"desc":Loc.t("trapos_desc"),"qty":1,"key":true,"usable":true})
 	# Peña neckerchief
-	var pena: String = Creator.PENAS[G.look_sel[11]] if G.look_sel.size() > 11 else ""
+	var pena: String = Creator.PENAS[_club()]
 	out.append({
 		"id": "panuelo",
 		"icon": "panuelo",
 		"name": Loc.t("inv_n_panuelo"),
 		"desc": String(Loc.t("inv_d_panuelo")) % pena,
+		"usable": true,
 		"qty": 1,
 		"key": true,
 	})
@@ -399,6 +425,13 @@ func use_selected() -> bool:
 		var key = _selected_item()
 		if key != null and bool(key.get("usable", false)) and String(key["id"]) == "pitillo":
 			return _choose_smokes()
+		if key != null and key.id == "panuelo":
+			if G.look_sel.size() <= SCARF:
+				G.look_sel = Creator.clean(G.look_sel)
+			G.look_sel[SCARF] = int(not _wearing_scarf())
+			G._apply_look()
+			close()
+			return true
 		if key != null and String(key["id"]) == "libreta_eufrasia":
 			close()
 			G.trapos.read_book()
@@ -439,9 +472,9 @@ func use_selected() -> bool:
 			return false
 		_tell(Loc.t("bag_unsealed")%G.fumar.PACK)
 		return true
-	if id == "cafe" and G.get("mostrador") != null and G.mostrador != null:      # drunk: a quarter faster for a day (mostrador.gd)
+	if id in ["cafe","roster"] and G.get("mostrador") != null and G.mostrador != null:
 		close()
-		return G.mostrador.drink()
+		return G.mostrador.drink(id)
 	if id=="vino":
 		if G.coop or int(G.stats.get("inv",{}).get(id,0))<1:
 			return false
@@ -525,7 +558,43 @@ func _answer(discard: bool) -> void:
 		drop_selected()
 
 func _board() -> Transform2D:
-	return Touch.menu_layout(size,BOARD,640,693)
+	var fit := minf(size.x / BOARD.x, size.y / BOARD.y)
+	return Transform2D(0.0, Vector2.ONE * fit, 0.0, (size - BOARD * fit) * 0.5)
+
+func _swipe(step: int) -> void:
+	if _pending != "" or _smokes > 0:
+		return
+	# On the tabs, switch pockets directly. In the grid, page through each pocket first.
+	var next_page := _page() + step
+	if _start.y >= 254 and next_page >= 0 and next_page < _pages():
+		_flip(step)
+	elif tab + step in [0, 1]:
+		_switch(tab + step)
+		if step < 0 and _start.y >= 254 and _pages() > 1:
+			sel = (_pages() - 1) * SLOTS
+
+func _touch(e: InputEvent) -> void:
+	var p: Vector2 = _board().affine_inverse() * (get_global_transform().affine_inverse() * e.position)
+	if e is InputEventScreenTouch and e.pressed and not e.canceled:
+		if _finger == -1:
+			_finger = e.index
+			_start = p
+			_dragged = false
+		return
+	if e.index != _finger:
+		return
+	var diff := p - _start
+	_dragged = _dragged or diff.length() > TAP_SLOP
+	if e is InputEventScreenDrag:
+		return
+	_finger = -1
+	if e.canceled:
+		return
+	# Commit on release so a swipe starting over Use or Discard never presses it.
+	if not _dragged:
+		_tap(_start)
+	elif absf(diff.x) >= SWIPE_DISTANCE and absf(diff.x) > 1.5 * absf(diff.y):
+		_swipe(1 if diff.x < 0 else -1)
 
 func _tap(p: Vector2) -> void:
 	for id in _hit:
@@ -550,10 +619,13 @@ func _tap(p: Vector2) -> void:
 func input(e: InputEvent) -> void:
 	if not open:
 		return
-	if e is InputEventMouseButton or e is InputEventScreenTouch:
-		if not e.pressed or (e is InputEventScreenTouch and e.canceled):
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		_touch(e)
+		return
+	if e is InputEventMouseButton:
+		if not e.pressed or e.device == InputEvent.DEVICE_ID_EMULATION:
 			return
-		if e is InputEventMouseButton and e.button_index != MOUSE_BUTTON_LEFT:
+		if e.button_index != MOUSE_BUTTON_LEFT:
 			if _pending == "" and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 				if _smokes > 0:
 					_smoke_action("more" if e.button_index == MOUSE_BUTTON_WHEEL_UP else "less")
@@ -651,11 +723,56 @@ static func draw_item(canvas: CanvasItem, atlas: Texture2D, id: String, r: Rect2
 	else:
 		canvas.draw_texture_rect_region(atlas,r,art_region(id),tint)
 
+func _coins(centre: Vector2, width: float) -> void:
+	var edge := Color("754222")
+	var radius := width * 0.30
+	for i in 2:
+		var p := centre + Vector2(0.13,-0.10) * width * (1 if i == 0 else -1)
+		draw_circle(p + Vector2.DOWN*radius*0.12, radius*1.05, edge, true, -1, true)
+		draw_circle(p, radius*1.05, edge, true, -1, true)
+		draw_circle(p, radius, Color("f5bb48"), true, -1, true)
+		draw_arc(p, radius*0.91, PI, 1.65*PI, 22, Color("fff0a5"), radius*0.09, true)
+		draw_circle(p, radius*0.73, Color("a86e32"), true, -1, true)
+		draw_circle(p, radius*0.67, Color("fff1cb"), true, -1, true)
+		_text("€",Rect2(p-Vector2.ONE*radius,Vector2.ONE*2*radius),roundi(radius*1.35),edge,_sans)
+
+func _scarf(centre: Vector2, width: float) -> void:
+	var club := _club()
+	var cloth: Color = Creator.PENA_COLORS[club]
+	var edge := Color("472810")
+	var stroke := width * 0.028
+	var triangle := PackedVector2Array([centre + Vector2(-0.41,-0.23)*width,
+		centre + Vector2(0,0.42)*width, centre + Vector2(0.41,-0.23)*width])
+	draw_colored_polygon(triangle,cloth)
+	draw_polyline(triangle,edge,stroke,true)
+	# Roll the top edge of the cloth, leaving room below it for the peña's graffiti.
+	var fold := PackedVector2Array()
+	for i in 17:
+		var x := (i - 8) / 8.0
+		fold.append(centre + Vector2(0.46*x, -0.22-0.09*x*x)*width)
+	for i in 17:
+		var x := (8 - i) / 8.0
+		fold.append(centre + Vector2(0.415*x, -0.10-0.08*x*x)*width)
+	draw_colored_polygon(fold,cloth.lightened(0.36))
+	fold.append(fold[0])
+	draw_polyline(fold,edge,stroke,true)
+	if _scarf_club != club:
+		_scarf_logo = load("res://assets/penas/%s.png" % Creator.PENA_IDS[club])
+		_scarf_club = club
+	var patch := _scarf_logo.get_size()
+	patch *= width * minf(0.37 / patch.x,0.26 / patch.y)
+	draw_texture_rect(_scarf_logo,Rect2(centre + Vector2.DOWN*width*0.045 - patch*0.5,patch),false)
+
 func _icon(id: String, centre: Vector2, width: float, angle := 0.0) -> void:
 	var r := Rect2(centre-Vector2.ONE*width*0.5,Vector2.ONE*width)
 	if angle != 0:
 		draw_set_transform_matrix(_board()*_tilt(r,angle))
-	draw_item(self,_pieces,id,r)
+	if id == "euros":
+		_coins(centre, width)
+	elif id == "panuelo":
+		_scarf(centre, width)
+	else:
+		draw_item(self,_pieces,id,r)
 	if angle != 0:
 		draw_set_transform_matrix(_board())
 
@@ -717,11 +834,18 @@ func _draw_tabs() -> void:
 			_box(row,CREAM,6)
 			_text(Loc.t("body_"+field)+"  %d%%" % int(body.get(field,0)),row,18,BLUE if i==0 else RED,_sans)
 	var enabled := _pages() > 1
+	if Touch.on and not enabled:
+		return
 	for side in [-1,1]:
 		var r := Rect2(711+side*64,183,62,60)
 		if enabled:
-			_hit["prev" if side < 0 else "next"] = r
-		_text("‹" if side < 0 else "›",r,42,CREAM if enabled else Color("fffcef77"),_sans)
+			_hit["prev" if side < 0 else "next"] = r.grow(6) if Touch.on else r
+		var c := r.get_center()
+		if Touch.on:
+			draw_circle(c,26,CREAM,true,-1,true)
+		var ink := BLUE if Touch.on else (CREAM if enabled else Color("fffcef77"))
+		var chevron := PackedVector2Array([c + Vector2(-4*side,-8), c + Vector2(4*side,0), c + Vector2(-4*side,8)])
+		draw_polyline(chevron,ink,4.5,true)
 	_text("%d / %d" % [_page()+1,_pages()],Rect2(707,183,70,60),22,CREAM,_sans)
 
 func _draw_pocket(cell: int) -> void:
@@ -743,11 +867,12 @@ func _draw_pocket(cell: int) -> void:
 	var it: Dictionary = _list_cache[index]
 	_hit[str(index)] = r
 	_icon(it.id,r.get_center()+Vector2(0,-3 if active else 0),106 if active else 100)
-	if it.qty > 1:
-		var width := 24 + str(it.qty).length()*12
+	if it.has("amount") or it.qty > 1:
+		var label: String = it.get("amount","×%d" % it.qty)
+		var width := mini(159, 16 + ceili(_sans.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x))
 		var ticket := Rect2(r.end-Vector2(width+7,36),Vector2(width,30))
 		_box(ticket,BLUE if active else CREAM,4)
-		_text("×%d" % it.qty,ticket,19,CREAM if active else INK,_sans)
+		_text(label,ticket,19,CREAM if active else INK,_sans)
 
 func _draw() -> void:
 	if not open:
@@ -764,9 +889,13 @@ func _draw() -> void:
 	for cell in SLOTS:
 		_draw_pocket(cell)
 	_draw_sheet()
-	_hit.close = Rect2(1370,8,64,64)
-	_text("×",_hit.close,38,GREEN,_sans)
-	if not Touch.on:
+	if Touch.on:
+		var c := Vector2(1340,82)
+		_hit.close = Rect2(c - Vector2(50,50),Vector2(100,100))
+		Menu.draw_touch_close(self,c)
+	else:
+		_hit.close = Rect2(1370,8,64,64)
+		_text("×",_hit.close,38,GREEN,_sans)
 		var footer := board
 		footer.origin.y = size.y - BOARD.y*board.get_scale().y
 		draw_set_transform_matrix(footer)
@@ -790,8 +919,12 @@ func _draw_sheet() -> void:
 		_text(Loc.t("inv_empty_obj" if tab == 0 else "inv_empty_key"),Rect2(955,365,370,200),26,INK,_sans,false,true)
 		_button("back",Loc.t("tch_close"),Rect2(949,628,382,60),BLUE)
 		return
-	_icon(it.id,Vector2(1140,253),185,-4)
-	_text("× %d" % it.qty,Rect2(1228,309,104,40),22,INK,_sans)
+	if it.has("amount"):
+		_icon(it.id,Vector2(1140,231),165,-4)
+		_text(it.amount,Rect2(952,315,376,43),31,INK,_sans)
+	else:
+		_icon(it.id,Vector2(1140,253),185,-4)
+		_text("× %d" % it.qty,Rect2(1228,309,104,40),22,INK,_sans)
 	if _smokes > 0:
 		_draw_smokes()
 		return
@@ -807,7 +940,7 @@ func _draw_sheet() -> void:
 	elif it.id == "agenda":
 		tech = Loc.t("bag_news")
 	elif it.id == "panuelo":
-		tech = Loc.t("bag_scarf")
+		tech = Loc.t("bag_scarf_on" if _wearing_scarf() else "bag_scarf")
 	elif tech == "" and tab == 1:
 		tech = Loc.t("inv_key_lock")
 	elif tech == "" and it.id.begins_with("m_"):
@@ -818,7 +951,9 @@ func _draw_sheet() -> void:
 	var can_drop: bool = tab == 0 and it.get("droppable",false)
 	var r := Rect2(949,628,183 if can_drop else 382,60)
 	if usable:
-		var verb: String = "puesto_store" if it.id in Goods.HOME else ("bag_eat" if it.id in Goods.MEALS else VERBS.get(it.id,"inv_use"))
+		var verb: String = "puesto_store" if it.id in Goods.HOME else VERBS.get(it.id,"bag_eat" if it.id in Goods.MEALS else "inv_use")
+		if it.id == "panuelo":
+			verb = "bag_take_off" if _wearing_scarf() else "bag_wear"
 		_button("use",Loc.t(verb),r,BLUE)
 	else:
 		_button("back",Loc.t("tch_close"),r,BLUE)

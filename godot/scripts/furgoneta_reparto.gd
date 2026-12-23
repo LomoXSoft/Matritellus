@@ -5,7 +5,11 @@ const VanBody = preload("res://scripts/furgoneta_body.gd")
 const Npc = preload("res://scripts/npc.gd")
 const Courier = preload("res://scripts/reparto.gd")
 const Parts = preload("res://scripts/parts.gd")
-const HOURS := [9.5,10.5,11.5,12.5,13.25,14.0,16.0,17.0,18.0,19.0,20.0]
+# Departure times, by index in DAYS. On Saturday the lunch trip becomes the exit.
+const HOURS := [6.0,7.75,9.5,11.25,13.0,13.75,16.0,17.333333,18.666666,20.0,20.75]
+const OUT := 10
+const Rest = preload("res://scripts/descanso_reparto.gd")
+var rest: Rest
 var kind: String
 var look: Dictionary
 var days: Array
@@ -42,6 +46,7 @@ func _init(game, model: String, uniform: Dictionary, rounds: Array, lunch: Vecto
 	days = rounds
 	lunch_at = lunch
 	loading_z = cargo_z
+	rest = Rest.new(game,model,uniform,lunch)
 
 func _allowed(a: int,b: int) -> bool:
 	var s = MapData.seg_between(a,b)
@@ -117,6 +122,7 @@ func _release() -> void:
 		entry = {}
 
 func reset() -> void:
+	rest.reset()
 	_release()
 	if is_instance_valid(driver): driver.queue_free()
 	if is_instance_valid(van) and van != G.in_car:
@@ -282,7 +288,7 @@ func _small_talk(dt: float,pp: Vector2) -> bool:
 	if pause>0.0 or driver.is_barking():
 		if told>0 and driver.wave_left>0: driver.wave_pose()
 		return told>0
-	if told>0 and (kind=="primo" or told>=story.size()):
+	if told>0 and (kind!="brofost" or told>=story.size()):
 		finished = true
 		return false
 	if not _in_reach(pp,7.0 if kind=="brofost" else 4.5):
@@ -354,8 +360,8 @@ func _handoff(dt: float,pp: Vector2) -> void:
 				phase = "wait"
 				timer = 0.0
 		"wait":
-			if G.clock >= HOURS[slot+1]-0.28:
-				_leave(slot+1)
+			var next := _slot()
+			if next > slot: _leave(next)
 
 func parked(c) -> bool:
 	return is_instance_valid(van) and c == van and not taken and driver.visible
@@ -385,18 +391,22 @@ func _stolen(dt: float,pp: Vector2) -> void:
 		if timer>4.0 and not G.sees(driver.p) and driver.p.distance_to(pp)>14: driver.hide()
 	if day != G.day_n and G.in_car != van and _unseen(pp): reset()
 
+func working() -> bool:
+	return G.weekday!=6 and G.clock>=HOURS[0] and G.clock<(14.0 if G.weekday==5 else 21.0)
+
 func _slot() -> int:
+	if not working() or (G.weekday==5 and G.clock>=HOURS[5]): return OUT
 	var result := 0
-	while result+1 < HOURS.size() and G.clock>=HOURS[result+1]-(0.0 if HOURS[result+1]==16.0 else 0.28):
+	while result<OUT and G.clock>=HOURS[result+1]:
 		result += 1
 	return result
 
 # Join the road upstream, beyond the player's view, even if they are
 # waiting right at today's first customer. Follow only legal approaches.
 func _join(target: Dictionary, pp: Vector2, index: int) -> void:
-	var road := MapData.nearest_road(Vector2(-4.9,-665)) if G.clock < 9.25 else MapData.nearest_road(target.p)
-	var a: int = road.seg.na if G.clock < 9.25 else target.a
-	var b: int = road.seg.nb if G.clock < 9.25 else target.b
+	var road := MapData.nearest_road(Vector2(-4.9,-665)) if G.clock < HOURS[0]+0.25 else MapData.nearest_road(target.p)
+	var a: int = road.seg.na if G.clock < HOURS[0]+0.25 else target.a
+	var b: int = road.seg.nb if G.clock < HOURS[0]+0.25 else target.b
 	var end: Vector2 = road.p
 	var seen := {b:true}
 	for step in 10:
@@ -423,11 +433,36 @@ func _join(target: Dictionary, pp: Vector2, index: int) -> void:
 		b = a
 		a = previous
 
+# When the shift ends in view, take the box back to the cab and drive
+# out instead of making either the courier or the vehicle disappear.
+func _finish_shift(dt: float,pp: Vector2) -> void:
+	if _unseen(pp):
+		reset()
+	elif driver.visible:
+		if phase!="return":
+			body.open_cargo(0.0)
+			driver.tick_bark(30.0)
+			phase = "return"
+		_handoff(dt,pp)
+	elif slot!=OUT:
+		_leave(OUT)
+	elif phase=="driving":
+		_drive(dt,pp)
+
 func tick(dt: float,pp: Vector2) -> void:
+	if is_instance_valid(driver) and G.talk_npc==driver: return
+	if not is_instance_valid(van) and phase!="": reset()
+	if taken: _stolen(dt,pp)
+	if not working():
+		if is_instance_valid(van) and not taken:
+			_finish_shift(dt,pp)
+			if is_instance_valid(van): return
+		if not taken or not driver.visible: rest.tick(dt)
+		return
+	if not rest.leave() or taken: return
 	retry -= dt
 	if not is_instance_valid(van):
-		if phase!="": reset()
-		if retry>0 or G.clock<9.0 or G.clock>=HOURS[-1]-0.28: return
+		if retry>0 or _slot()==OUT: return
 		retry = 1.0
 		addresses()
 		var index := _slot()
@@ -436,13 +471,9 @@ func tick(dt: float,pp: Vector2) -> void:
 		if not _allowed(target.a,target.b): return
 		_join(target,pp,index)
 		if not is_instance_valid(van): return
-	if taken:
-		_stolen(dt,pp)
-		return
-	if day!=G.day_n or G.clock<9.0 or G.clock>=20.0 or (last_time>=0 and absf(G.clock-last_time)>0.6):
+	if day!=G.day_n or (last_time>=0 and absf(G.clock-last_time)>0.6):
 		if _unseen(pp):
 			reset()
-			last_time = -1.0
 			return
 	last_time = G.clock
 	if phase=="stranded":

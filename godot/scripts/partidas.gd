@@ -5,6 +5,12 @@ const BOOK_LAYER := "PartidasCarga"
 const LEFT := 48
 const ROW := 94
 const FIRST := 88
+const CLOSE := Vector2(1335,78)
+const CONTINUE := 4  # 0..2 preview a save, 3 goes back.
+var _resume: Label
+var _finger := -1
+var _start := Vector2.ZERO
+var _target := -1
 var loading := false
 var selected := -1
 var _book: Control
@@ -27,6 +33,9 @@ var _foot: RichTextLabel
 static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
 	if st.has("ol_turno") or st.get("olivas","")=="hato":
 		return ["ol_title","eusebio","ol_resume" if st.has("ol_turno") else ("ol_call" if st.get("ol_hato",false) else "ol_shop")]
+	if st.get("olivas","")=="done" and st.get("autos","")!="done":
+		var clue := String(st.get("autos","koke"))
+		return ["au_title","koke","au_"+clue if clue in ["koke","bego","reme","cuenta"] else "au_cuenta"]
 	if st.has("archivo_maruja") and st.archivo_maruja!="done":
 		return ["ar_title","maruja","obj_ar_"+String(st.archivo_maruja)]
 	if st.has("sintrom") and st.sintrom!="done":
@@ -62,14 +71,25 @@ static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
 	return []
 
 func _layout() -> void:
-	var layout := Touch.menu_layout(size,SHEET,530,616)
-	sheet.scale = layout.get_scale()
-	sheet.position = layout.origin
+	super()
+	if _resume != null:
+		_resume.position.y = (size.y - sheet.position.y) / sheet.scale.y - 62
+
+func _controls() -> void:
+	_finger = -1
+	_back.visible = not loading and not Touch.on
+	_foot.visible = loading or not Touch.on
+	_resume.visible = Touch.on and not loading and selected in [0,1,2]
+	top_crack = not Touch.on or loading  # Leave the corner clear for the close button.
 	queue_redraw()
+	sheet.queue_redraw()
+
+func _close_icon() -> void:
+	if Touch.on and not loading:
+		Menu.draw_touch_close(sheet,CLOSE)
 
 func _ready() -> void:
 	super()
-	Controls.device_changed.connect(_layout)
 	title(Loc.t("book_title"))
 	_book = panel(sheet, Rect2(176, 161, 1048, 444))
 	_book.pivot_offset = _book.size * 0.5
@@ -108,26 +128,55 @@ func _ready() -> void:
 	_foot.add_theme_font_size_override("normal_font_size", 19)
 	_foot.add_theme_color_override("default_color", PAPER)
 	add_child(_foot)
+	_resume = label(sheet,Rect2(510,658,380,62),Loc.t("menu_continue")+"  ›",34,PAPER)
+	sheet.draw.connect(_close_icon)
+	Controls.device_changed.connect(_controls)
+	_layout()
+	_controls()
 
-func row_at(pos: Vector2, items: Array) -> int:
+func row_at(pos: Vector2, items: Array, preview := false) -> int:
 	if loading:
 		return -1
-	if Touch.on and selected in [0,1,2] and _foot.get_global_rect().has_point(pos) and absf(pos.x - size.x * 0.5) <= 165:
-		return selected
+	if Touch.on:
+		if (sheet.get_global_transform_with_canvas().affine_inverse() * pos).distance_to(CLOSE) <= 50:
+			return 3
+		if _resume.visible and _resume.get_global_rect().grow(10).has_point(pos):
+			return CONTINUE if preview else selected
 	var p := _book.get_global_transform_with_canvas().affine_inverse() * pos
 	if p.x < 25 or p.x > 505:
 		return -1
-	if p.y >= 370 and p.y <= 429:
+	if _back.visible and p.y >= 370 and p.y <= 429:
 		return 3
 	var i := floori((p.y - FIRST) / ROW)
 	return i if i >= 0 and i < 3 and items[i].has("do") else -1
+
+# Only commit a tap on release, on the same target. The highlighted row confirms the preview.
+func touch_target(e: InputEvent, items: Array) -> int:
+	if e is InputEventScreenDrag:
+		if e.index == _finger and e.position.distance_to(_start) > 24:
+			_target = -1
+		return -1
+	if e.canceled:
+		if e.index == _finger:
+			_finger = -1
+		return -1
+	var hit := row_at(e.position,items,true)
+	if e.pressed:
+		if _finger == -1:
+			_finger = e.index
+			_start = e.position
+			_target = hit
+	elif _finger == e.index:
+		_finger = -1
+		if hit == _target and e.position.distance_to(_start) <= 24:
+			return hit
+	return -1
 
 func show_slots(items: Array, pick: int, opening := false) -> void:
 	if loading:
 		return
 	loading = opening
-	_foot.text = Loc.t("loading") if loading else (Loc.t("menu_continue") if Touch.on else Loc.t("m_foot"))
-	_back.visible = not loading
+	_foot.text = Loc.t("loading") if loading else Loc.t("m_foot")
 	_back.add_theme_color_override("font_color", BLUE if pick == 3 else MUTED)
 	if loading:
 		for frame in _portraits:
@@ -150,6 +199,7 @@ func show_slots(items: Array, pick: int, opening := false) -> void:
 			_portraits.append(face)
 	var changed := selected != pick
 	selected = pick
+	_controls()
 	if pick == 3:
 		if not items.slice(0, 3).any(func(it): return it.has("summary")):
 			_task.text = Loc.t("m_empty")

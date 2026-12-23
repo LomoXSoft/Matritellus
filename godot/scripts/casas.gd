@@ -278,6 +278,12 @@ func spot(x: float, z: float) -> Vector2:
 # they also build their own details on a warm house cache.
 const FarolaFronts = preload("res://scripts/fachadas_farola.gd")
 
+func _cip_x2() -> void:
+	if pieces.size()!=1 or pieces[0].ring.size()!=17:
+		_from_spec(_unpack(Short.HOUSES[id]))
+		return
+	preload("res://scripts/cipreses_aspas.gd").new().draw(self)
+
 func _nav_14() -> void:
 	FarolaFronts.new().build(self)
 
@@ -2254,7 +2260,7 @@ func _acera_tool() -> void:
 			_tools["acera"] = Acc.new()
 		_mats["acera"] = W._tmat(0xdcd5c8, "pavement", 2.0)
 
-func _acera(L: float, vados: Array = []) -> void:
+func _acera(L: float, vados: Array = [], kerb := true) -> void:
 	_acera_tool()
 	var n := maxi(1, int(ceil(L / 2.0)))
 	var xs: Array = []
@@ -2287,7 +2293,8 @@ func _acera(L: float, vados: Array = []) -> void:
 			pavement += 1
 			continue
 		quad(a, b, c, d2, "acera", Vector3.UP)
-		quad(_ground(xs[i], deep[i] - 0.2, 0.05), _ground(xs[i + 1], deep[i + 1] - 0.2, 0.05), _ground(xs[i + 1], deep[i + 1] + 0.02, 0.05), _ground(xs[i], deep[i] + 0.02, 0.05), 0xb9b4a8, Vector3.UP)       # the kerb
+		if kerb:
+			quad(_ground(xs[i], deep[i] - 0.2, 0.05), _ground(xs[i + 1], deep[i + 1] - 0.2, 0.05), _ground(xs[i + 1], deep[i + 1] + 0.02, 0.05), _ground(xs[i], deep[i] + 0.02, 0.05), 0xb9b4a8, Vector3.UP)       # the kerb
 		pavement += 1
 
 ## a forecourt before a front set back from the road ("explanada"): from the foot of the wall out to the street's own
@@ -4117,3 +4124,7 @@ const SPECS := {
 			{"wall": 0xe9d9a8, "plinth": [0.9, 0xc9702a], "open": [["win", 0.25, 1.4, 0.9, 1.4, {"g": "bars", "d": 0.0}], ["door", 0.51, 0.9, 2.2, {"c": 0x8a4a28}], ["win", 0.75, 0.6, 1.1, 1.0, {"g": "bars"}]]},
 			{"wall": 0xe9d9a8, "terrace": [0.08, 0.98, 0.8, -1, 0xe8e2d0], "open": [["bal", 0.24, 1.1, 2.1, {"nb": true, "b": 0xe8e4dc, "d": 0.6}], ["win", 0.72, 1.0, 1.0, 1.1, {}]]}]},
 }
+
+func _parto_b301() -> void:
+	_from_spec(_unpack(Short.HOUSES[id]))
+	preload("res://scripts/portal_parto.gd").new().build(self)

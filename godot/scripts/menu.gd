@@ -194,13 +194,24 @@ func _plaque(bg: Color, border: int) -> StyleBoxFlat:
 	sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 2; sb.content_margin_bottom = 3
 	return sb
 
+static func draw_touch_close(canvas: CanvasItem, c: Vector2) -> void:
+	canvas.draw_circle(c + Vector2(0,3),42,Color("55281038"),true,-1,true)
+	canvas.draw_circle(c,42,Color("fffcef"),true,-1,true)
+	canvas.draw_circle(c,38,ALMAGRE,true,-1,true)
+	for side in [-1,1]:
+		var arm := Vector2(15,15*side)
+		canvas.draw_line(c-arm,c+arm,Color("fffcef"),7,true)
+
 func open(id: String) -> void:
+	var direct := Touch._direct_menu(self)
 	page = id
 	sel = -1
 	_top = 0
 	_scroll_y = 0.0
 	visible = true
 	rebuild()
+	if Touch.on and direct != Touch._direct_menu(self):
+		Touch._context_tick()
 
 func close() -> void:
 	if handset != null:
@@ -950,6 +961,19 @@ func _row_at(pos: Vector2) -> int:
 func _unhandled_input(e: InputEvent) -> void:
 	if not visible or (book != null and book.loading):
 		return
+	if book != null and (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		get_viewport().set_input_as_handled()
+		var target: int = book.touch_target(e,_items)
+		if target == -1:
+			return
+		if target < 3 and target != book.selected:
+			sel = target
+			Sfx.beep(520.0, 0.04, 1, -18.0)
+			book.show_slots(_items,sel)
+		else:
+			Sfx.beep(700.0, 0.06, 1, -16.0)
+			_items[sel if target == book.CONTINUE else target]["do"].call()
+		return
 	if e is InputEventScreenTouch and e.pressed and (e.canceled or (Touch.on and Touch.blocks_tap(e.position))):
 		return
 	if libreta != null:
@@ -965,6 +989,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			_items[sel]["do"].call()
 			get_viewport().set_input_as_handled()
 			return
+	var tap_pos := Vector2(-1.0, -1.0)
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		var panel = minigames if minigames != null else preferencias
+		if _skin == "tablon":
+			panel = board
+		if panel != null:
+			get_viewport().set_input_as_handled()
+			tap_pos = panel.touch_tap(e)
+			if tap_pos.x < 0:
+				return
 	if capture != null:                           # waiting for a key to bind
 		if e is InputEventKey and e.pressed and not e.echo:
 			var cb: Callable = capture
@@ -1014,7 +1048,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			_move(delta)
 		get_viewport().set_input_as_handled()
 		return
-	var tap_pos := Vector2(-1.0, -1.0)
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		tap_pos = e.position
 	elif e is InputEventScreenTouch and e.pressed:
@@ -1109,20 +1142,12 @@ func _draw() -> void:
 	if preferencias != null or minigames != null:
 		if page != "premium":
 			var panel = minigames if minigames != null else preferencias
-			var r_settings: Rect2 = panel.get_transform() * panel.WALL
-			if Touch.on and r_settings.position.x < Touch.MENU_CLEARANCES[0].x:
-				r_settings.end.y = minf(size.y-18,r_settings.end.y+65)
-			_draw_wall(r_settings,true)
+			_draw_wall(panel.get_transform() * panel.WALL,true)
 		return
 	if handset != null:
 		return
 	if _skin == "tablon" and board != null:
-		var wall: Rect2 = board.get_transform() * board.WALL
-		# On narrower phones the D-pad occupies the wall's left margin.
-		# Give the figures room under the board instead.
-		if Touch.on and wall.position.x < Touch.MENU_CLEARANCES[0].x:
-			wall.end.y = minf(size.y-18,wall.end.y + 79)
-		_draw_wall(wall, true)
+		_draw_wall(board.get_transform() * board.WALL,true)
 		return
 	if _skin in ["libreta","notebook"]:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("351b0c"))
@@ -1177,11 +1202,9 @@ func _draw_wall(r: Rect2, pause_wall := false) -> void:
 		if _figs == null:
 			_figs = load(FIGURES)
 		var fig_size := Vector2(90,67.5)*s
-		var left := maxf(r.position.x, Touch.MENU_CLEARANCES[0].x+6) if Touch.on else r.position.x
+		var left := r.position.x
 		if page in ["settings","minijuegos"]:
 			var right := r.end.x-94*s
-			if Touch.on:
-				right = minf(right,size.x-Touch.BACK_CLEARANCE.x-10)
 			var w := minf((165 if page=="minijuegos" else 216)*s,right-r.get_center().x-145*s)
 			if w >= 100*s:
 				left = right-w

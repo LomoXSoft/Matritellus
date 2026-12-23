@@ -79,6 +79,11 @@
       "cuando": "Tras el archivo, llama al Eusebio, habla con él o acércate al olivo del kiosco. Compra el hato en la calle Real.",
       "premio": "5 PC, albarán de la Eufrasia, parte de la cosecha, portada y jornadas libres"},
 
+    {"id": "autos", "dev": ["autos"], "tipo": "historia", "titulo": "au_title", "da": "Koke el Kokas", "necesita": ["olivas"], "golismeo": false,
+      "abierta": "fn:autos.available", "hecha": "fn:autos.done", "ahora": "fn:autos.active", "detalle": "autos",
+      "cuando": "Tras la cooperativa, habla con el Koke en el ferial. Pasa por el ropero de Cavernas y la taquilla de la plaza de toros.",
+      "premio": "5 PC, entrada con las carreras y portada en la hemeroteca"},
+
     {"id": "menu", "dev": ["menu"], "script": "game", "marca": 1, "tipo": "encargo", "titulo": "josefa_menu_title", "da": "Josefa", "necesita": ["movil"],
       "abierta": "negocio:informatica", "hecha": "stat:menu_done", "ahora": "lado:menu", "txt": "log_josefa_open",
       "ve": "negocio:informatica !fase:free | stat:menu_seen | stat:menu_done",

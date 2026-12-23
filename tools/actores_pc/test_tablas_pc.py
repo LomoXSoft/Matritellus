@@ -129,7 +129,7 @@ class Tables(unittest.TestCase):
             payload[code[:-1]+'.remap']=f'[remap]\n\npath="res://{code}"\n'.encode()
         for key in ('envio/ground.cache','envio/suelo.cache','envio/matojos.cache','data/map.json',
                     'data/camunas/map.json','project.binary','data/aceras_enlaces.json','data/medianeras.json',
-                    'scripts/luces_real.gdshader'):
+                    'data/aceras_repaso.json','data/aceras_suelos.json','data/misiones.json','scripts/luces_real.gdshader'):
             payload[key]=b'data'
         for key,prefix in self.rc.new_assets():
             payload[key+'.import']=b'import'
@@ -189,7 +189,8 @@ class Tables(unittest.TestCase):
     def test_release_content(self):
         _, payload = self.build()
         music = next(k for k in payload if k.startswith('.godot/imported/desfile_reyes.ogg-'))
-        for key in ('scripts/luces_real.gdshader', 'data/medianeras.json', music, 'assets/diario/olivas.png.import'):
+        for key in ('scripts/luces_real.gdshader', 'data/medianeras.json', 'data/aceras_repaso.json',
+                    'data/aceras_suelos.json', 'data/misiones.json', music, 'assets/diario/olivas.png.import'):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'missing'):
                 self.check({k:v for k,v in payload.items() if k != key})
         with self.assertRaisesRegex(ValueError, 'test data'):

@@ -35,6 +35,9 @@ func run(t, game) -> bool:
 	g.eventos.set_paused(false)
 	g.eventos.get_event("mercao").recao.quiet = true
 	t._check(ids.size() == 16 and ids.all(func(id): return is_instance_valid(g.named.get(id))), "16 neighbours on the town map")
+	if OS.get_cmdline_user_args().has("--loli-vida"):
+		_loli(t)
+		return true
 	if OS.get_cmdline_user_args().has("--cuartos-fotos"):
 		await _cuartos_photos(t)
 		return true
@@ -66,6 +69,174 @@ func run(t, game) -> bool:
 	return true
 
 # A short walk at normal speed, including physics and arrival in game.gd.
+func _loli(t) -> void:
+	var p = g.paseos
+	var n = g.named.loli
+	var plan = p.loli
+	var market = g.eventos.get_event("mercao")
+	g.chavisca = false
+	g.coop = false
+	g.player.p = Vector2(7000,7000)
+	p.recall(n)
+	p.untether(n)
+	var post: Vector2 = n.p
+	var bike = g.recadera.loli
+	t._check(bike!=null and not bike.taken and g.recadera.owners.has(bike) and bike.spot().distance_to(post)<4,"Loli | Mobileta propia en la cooperativa")
+	for key in ["patos","cafe","mercao"]:
+		var bay: Vector2 = bike.bay(key,g)
+		var outbound: Array = bike.road_path(g,bike.depot,bay)
+		var back: Array = bike.road_path(g,bay,bike.depot)
+		print("LOLI ",key," ",bay," desde ",bike.depot," ida ",h._duration(bike.depot,outbound,1.0)," vuelta ",h._duration(bay,back,1.0))
+		t._check(not outbound.is_empty() and not back.is_empty(),"Loli | calles abiertas de ida y vuelta "+key)
+	g.weekday = 1
+	g.set_time(10.0)
+	g.eventos.sync_hours()
+	p._shops()
+	t._check(market.calls("loli") and not p.out(n),"Loli | el trabajo tiene prioridad sobre el mercado")
+	g.set_time(14.5)
+	t._check(not market.calls("loli"),"Loli | no cruza el pueblo entre turnos")
+	g.set_time(20.0)
+	g.eventos.sync_hours()
+	g.phase = "play"
+	for step in ["paca","loli","load","deliver"]:
+		g.si = g._idx(step)
+		p._shops()
+		t._check(not p.out(n) and p._wanted(n) and plan.chat_key(g,n)=="loli_turno","Loli | disponible en "+step)
+	g.si = g._idx("maruja")
+	g.stats.erase("loli_albaran")
+	g.stats.erase("olivas")
+	g.stats.erase("ol_turno")
+	g._chat(n,{})
+	t._check(g.dlg!=null and g.dlg.lines==[Loc.t("loli_indicio")] and plan.chat_key(g,n)=="loli_turno","Loli | indicio de una frase y una vez")
+	g.dlg = null
+	g.talk_npc = null
+	g.phase = "free"
+	g.stats.erase("loli_albaran")
+	g.stats.olivas = "done"
+	t._check(plan.chat_key(g,n)=="loli_turno","Loli | no adelantar una trama ya resuelta")
+	market.recao.quiet = false
+	g.stats.recao_elegido = g.day_n
+	g.stats.recao_quien = "loli"
+	g.stats.erase("recao_hecho")
+	p._shops()
+	t._check(not market.calls("loli") and not p.out(n),"Loli | se queda si te manda al mercao")
+	market.recao.quiet = true
+	p._shops()
+	g.eventos.keepers_sync(true)
+	t._check(market.calls("loli") and plan.arrived and bike.spot().distance_to(bike.bay("mercao",g))<1 and n.p.distance_to(market.stall("aceitunas").p)<10.0,"Loli | puesto de aceitunas después de trabajar")
+	g.weekday = 4
+	g.set_time(21.3)
+	g.eventos.sync_hours()
+	g.eventos.keepers_sync(true)
+	p._shops()
+	var table: Vector2 = g.tiendas_ropa.shifts._table("aldonza","terraza")
+	t._check(p.out(n) and n.p.distance_to(table)<2 and plan.chat_key(g,n)=="loli_cafe","Loli | café del viernes en la mesa de Aldonza")
+	g.marcas._list = [n]
+	p._shops()
+	t._check(not p.out(n) and n.p.distance_to(post)<0.1 and n.still,"Loli | vuelve a la cooperativa por una misión")
+	g.marcas._list.clear()
+	g.weekday = 4
+	g.set_time(22.4)
+	g.player.p = post
+	p._shops()
+	t._check(not plan.arrived and bike.rider==null and bike.spot().distance_to(bike.depot)<1 and not h.walking(n),"Loli | no arranca si ya no llega al café")
+	for target in ["mercao","cafe"]:
+		p.recall(n)
+		g.weekday = 1 if target == "mercao" else 4
+		g.set_time(19.5)
+		g.eventos.sync_hours()
+		g.player.p = post
+		p._shops()
+		var drove := false
+		var stopped := false
+		var until := 23.0 if target=="mercao" else 22.5
+		while g.clock<until and not plan.arrived:
+			g.player.p = n.p+Vector2(3,0)
+			plan.tick(p,n,post,false)
+			if bike.rider==n:
+				drove = true
+				bike.follow(1.0,true)
+			elif drove:
+				stopped = true
+			_step(n)
+			g.clock += 24.0/g.day_seconds
+			g.time += 1
+		print("LOLI ",target," hora ",g.clock," llega ",plan.arrived," pos ",n.p," moto ",bike.spot()," pendiente ",h.trips.get(n.id,{}))
+		t._check(drove and stopped and plan.arrived and plan.activity==target and n.wspeed<2.0 and g.clock<until,"Loli | moto y acceso a pie "+target)
+		g.set_time(until)
+		p._shops()
+		var rode_back := false
+		for sec in 600:
+			g.player.p = n.p+Vector2(3,0)
+			plan.tick(p,n,post,false)
+			if bike.rider == n:
+				rode_back = true
+			_step(n)
+			g.clock = fposmod(g.clock+24.0/g.day_seconds,24.0)
+			g.time += 1
+			if plan.arrived: break
+		t._check(rode_back and bike.rider==null and bike.spot().distance_to(bike.depot)<1 and plan.arrived,"Loli | recoge la moto y vuelve "+target)
+		p.recall(n)
+	g.weekday = 6
+	g.set_time(9.0)
+	g.eventos.sync_hours()
+	g.player.p = post
+	p._shops()
+	var walked := 0.0
+	var ridden := 0.0
+	while g.clock<19 and not plan.arrived:
+		g.player.p = n.p+Vector2(3,0)
+		plan.tick(p,n,post,false)
+		var prev: Vector2 = n.p
+		_step(n)
+		if bike.rider==n:
+			ridden += prev.distance_to(n.p)
+			bike.follow(1.0,false)
+		else:
+			walked += prev.distance_to(n.p)
+		g.clock += 24.0/g.day_seconds
+		g.time += 1
+	print("LOLI parque ",ridden,"m en moto ",walked,"m a pie hora ",g.clock," a ",n.p.distance_to(g.world.parque_patos.LAKE),"m del centro del estanque")
+	t._check(plan.arrived and plan.chat_key(g,n)=="loli_patos" and ridden>500 and walked>120 and g.clock<13 and bike.rider==null and n.p.distance_to(g.world.parque_patos.LAKE)<16,"Loli | andando por la entrada del parque hasta el estanque")
+	var bank: Vector2 = n.p
+	for second in 70:
+		plan.tick(p,n,post,false)
+		_step(n)
+		g.clock += 24.0/g.day_seconds
+		g.time += 1
+	t._check(n.p.distance_to(bank)>15 and n.p.distance_to(g.vecinos_patos.CIRCUIT[8])<1.0,"Loli | paseo por la orilla")
+	var stolen: Vector2 = bike.spot()
+	g.recadera._take_private(bike)
+	t._check(bike.taken and not g.recadera.owners.has(bike),"Loli | puede perder la moto aparcada")
+	g.set_time(19.0)
+	p._shops()
+	t._check(n.walker and g.world.parque_patos.GATE in n.wpts,"Loli | vuelve por la puerta del parque")
+	g.player.p = Vector2(7000,7000)
+	g.weekday = 0
+	g.set_time(8.0)
+	p._shops()
+	t._check(not p.out(n) and n.p.distance_to(post)<0.1,"Loli | lunes de vuelta en la báscula")
+	t._check(bike.spot()==stolen and bike.rider==null and bike.taken,"Loli | sin duplicar la Mobileta robada")
+	g.set_time(14.5)
+	p._shops()
+	t._check(p.out(n) and plan.chat_key(g,n)=="loli_calle","Loli | paseo de barrio entre turnos")
+	g.chavisca = true
+	p._shops()
+	t._check(not p.out(n) and plan.chat_key(g,n)=="loli_turno","Loli | respeta el modo Golismeo")
+	g.chavisca = false
+	g.weekday = 6
+	g.set_time(9.0)
+	g.player.p = post
+	p._shops()
+	while g.clock<19 and not plan.arrived:
+		g.player.p = n.p+Vector2(3,0)
+		plan.tick(p,n,post,false)
+		_step(n)
+		g.clock += 24.0/g.day_seconds
+		g.time += 1
+	print("LOLI sin moto hora ",g.clock," a ",n.p)
+	t._check(plan.arrived and plan.activity=="patos" and g.clock>15 and n.wspeed<2.0 and bike.taken and bike.rider==null and bike.spot()==stolen,"Loli | sin moto va andando al estanque")
+
 func _street(t) -> void:
 	var n = g.named.maruja
 	var plaza = g.world.plaza

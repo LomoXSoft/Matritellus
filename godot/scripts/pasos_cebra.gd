@@ -138,9 +138,11 @@ func _init() -> void:
 		var hw := MapData.fitted_hw(s)
 		if hw < 2.4 or s.a.distance_squared_to(s.b) < 196.0:
 			continue
-		if MapData.degree(s.na) >= 3:
+		# There are no zebra bars at Vista Alegre's exit onto the highway.
+		# The stop line is drawn by the street plot.
+		if s.na != 296 and MapData.degree(s.na) >= 3:
 			crossings.append(Crossing.new(s.na, s.nb, hw))
-		if MapData.degree(s.nb) >= 3:
+		if s.nb != 296 and MapData.degree(s.nb) >= 3:
 			crossings.append(Crossing.new(s.nb, s.na, hw))
 	# Nearly parallel arms share one mouth (e.g. the two halves of Santa
 	# Ana). Resolve them first, then move perpendicular crossings apart.

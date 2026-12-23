@@ -122,9 +122,12 @@ const ROUTES := [
 
 var G
 var n                              # Xandro NPC
-var gar_pos := Vector2(377.19, -597.72)
-var gar_out := Vector2(-0.6693, -0.743)
-var gar_right := Vector2(0.743, -0.6693)
+# Project the original start marker onto the same segment for solo and co-op.
+# The meeting point and the return parking space follow the workshop at no. 14.
+const GRID_MARK := Vector2(377.19, -597.72)
+var gar_pos := Vector2(446.22, -645.94)
+var gar_out := Vector2(-0.9961, -0.0879)
+var gar_right := Vector2(-0.0879, 0.9961)
 var _start_ne := -1                # Graph node toward Abox-Oil / Antigua Madrid-Cádiz
 var _start_sw := -1                # Graph node toward Errejota / Reyes Católicos
 var _start_proj := Vector2(371.9, -603.7)
@@ -230,12 +233,12 @@ func _find_garage():
 func _init_start_road() -> void:
 	var best_seg = null
 	var best_d := 1e9
-	var best_q := gar_pos
+	var best_q := GRID_MARK
 	for s in MapData.segs:
 		if not MapData.drivable(s) or s.hw * 2.0 < 6.5:
 			continue
-		var q: Vector2 = MapData.seg_point(s, gar_pos)
-		var d: float = q.distance_to(gar_pos)
+		var q: Vector2 = MapData.seg_point(s, GRID_MARK)
+		var d: float = q.distance_to(GRID_MARK)
 		if d < best_d:
 			best_d = d
 			best_seg = s
@@ -3127,6 +3130,22 @@ func _pay_out(pos: int, rented: bool, r_idx: int, was_mission: bool) -> void:
 			G.hud.toast_warning(Loc.t("t_xandro_lost_daily") % pos, 6.0)
 		Sfx.beep(196.0, 0.45, 3, -10.0, -80.0)
 
+# Leave the repair lane, the showroom door and the flag circle clear.
+func _return_bay(pcar) -> Vector2:
+	for distance in [6.8, 9.6, 12.4, 4.0, 15.2]:
+		var place: Vector2 = gar_pos + gar_out * distance + gar_right * 6.25
+		var free := true
+		for c in G.cars:
+			if not is_instance_valid(c) or c == pcar or c.is_queued_for_deletion():
+				continue
+			var rel: Vector2 = c.p - place
+			if absf(rel.dot(gar_right)) < 4.6 and absf(rel.dot(gar_out)) < 2.55:
+				free = false
+				break
+		if free:
+			return place
+	return gar_pos - gar_right * 5.6 + gar_out * 7.6
+
 func _return_player_to_garage(pcar, rented: bool) -> void:
 	if G.player == null:
 		return
@@ -3142,7 +3161,7 @@ func _return_player_to_garage(pcar, rented: bool) -> void:
 	elif pcar != null and is_instance_valid(pcar):
 		if G.in_car == pcar:
 			G._exit_car()
-		pcar.place(_start_proj - _start_u * 4.0, _start_h)
+		pcar.place(_return_bay(pcar), atan2(-gar_right.x, -gar_right.y))
 		pcar.park()
 		pcar.set_speed(Vector2.ZERO)
 		G.player.p = stand_spot
@@ -3474,7 +3493,7 @@ func _finish_coop(pos: int, abandoned: bool) -> void:
 		for li2 in range(G.coop_local.slots.size()):
 			var lch = G.coop_local.slots[li2].get("chara")
 			if lch != null and is_instance_valid(lch):
-				lch.p = stand_spot + Vector2(2.0 * float(li2 + 1), 0.0)
+				lch.p = stand_spot - gar_right * (1.55 * float(li2 + 1))
 				lch.sync()
 	G._show_step()
 	if abandoned:

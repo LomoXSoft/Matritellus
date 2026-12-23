@@ -59,8 +59,8 @@ func build(owner_service,where: String) -> void:
 		marks.centro = label(Vector3(0,2.44,4.55),Loc.t("sin_committee"),0.005)
 		_inside(self)
 		return
-	guest("bego",7.36,1.27,0.0)
-	coat = Fair.group(self,Vector3(6.18,1.1,1.23))
+	guest("bego",7.36,1.34,0.0)
+	coat = Fair.group(self,Vector3(6.18,1.1,1.47))
 	for i in 9:
 		Fair.part(coat,"ball",0x865139 if i%2 else 0x985e3b,Vector3((i-4)*0.084,0.28,0),Vector3(0.083,0.51-absf(i-4)*0.034,0.16))
 	for i in [-1,1]:
@@ -124,8 +124,8 @@ func shot(k: String) -> void:
 		from = Vector3(0,1.92,0.85)
 		to = Vector3(0,1.13,4.6)
 	elif k=="ropero":
-		from = Vector3(6.94,1.79,4.43)
-		to = Vector3(6.91,1.2,1.18)
+		from = Vector3(7.7,2.1,5.08)
+		to = Vector3(7.97,1.03,1.18)
 	elif k=="gusano":
 		from = Vector3(0.3,2.34,2.25)
 		to = Vector3(0,0.84,7.23)
