@@ -3,7 +3,7 @@ extends SceneTree
 # number types and repeated keys. Only the data declaration enters this lab.
 const TABLES := {
 	"casas_calles": "HOUSES", "loc": "TX", "loc_br": "BR", "loc_it": "IT",
-	"loc_ja": "JA", "loc_pt": "PT"
+	"loc_ja": "JA", "loc_pt": "PT", "loc_cas": "CAS"
 }
 
 func _initialize() -> void:

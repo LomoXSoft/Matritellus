@@ -105,14 +105,22 @@ def site_paths(project, houses):
     return {SITES + name + '.cache' for name in expected_places(project)}
 
 
+def look_stamp():
+    """aspecto.gd::stamp() as shipped: every part of the look that is on by default."""
+    text = (tables.ROOT / 'godot/scripts/aspecto.gd').read_text('utf8')
+    found = re.search(r'^\t\t_on = (\{"[^}]+\})$', text, re.M)
+    require(found, 'Missing look stamp')
+    return ','.join(k for k, on in json.loads(found[1]).items() if on).encode()
+
+
 def verify_sites(records, read, house_key):
     """Validate the v3 package keys and envelope without deserializing game objects."""
     names = {p for p in records if p.casefold().startswith(SITES)}
     require(names == site_paths(tables.ROOT / 'godot', house_key), 'Obsolete PC receipt or wrong site set')
     if not names:
         return {}
-    # sitios_cache.gd::ship_key includes the actual renderer and four empty BUILD_FLAGS.
-    key = hashlib.md5(b'3|' + house_key + b'|forward_plus||||').hexdigest()
+    # sitios_cache.gd::ship_key includes the actual renderer, four empty BUILD_FLAGS and the look.
+    key = hashlib.md5(b'3|' + house_key + b'|forward_plus|||||' + look_stamp()).hexdigest()
 
     def string(value):
         data = value.encode('utf8')

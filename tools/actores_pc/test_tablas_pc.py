@@ -164,11 +164,12 @@ class Tables(unittest.TestCase):
             if not path.exists():
                 path.write_bytes(source)
             self.assertEqual(path.read_bytes(),source)
+            (directory/'aspecto.gd').write_bytes((REPO/'godot/scripts/aspecto.gd').read_bytes())
         self.assertIn(b'const VERSION := 3\n', source.replace(b'\r\n',b'\n'))
         self.assertIn(b'const BUILD_FLAGS := ["--colores-sueltos", "--cajas-viejas", "--todo", "--sin-medias"]', source)
         seed = self.house_blob()
         house_key = seed[32:32+struct.unpack_from('<I',seed,28)[0]]
-        key = hashlib.md5(b'|'.join([b'3',house_key,b'forward_plus',b'',b'',b'',b''])).hexdigest()
+        key = hashlib.md5(b'|'.join([b'3',house_key,b'forward_plus',b'',b'',b'',b'',b'suelo,arboles,luz'])).hexdigest()
 
         def string(s):
             return struct.pack('<II',4,len(s))+s.encode()+bytes(-len(s)%4)
@@ -329,7 +330,8 @@ class Tables(unittest.TestCase):
         (self.src/'lotes.gd').write_bytes(b'const CACHE_SCRIPTS := ["casas"]')
         (source/'project.godot').write_text('config/version="1.2.3"\n', 'utf8')
         (source/'data/map.json').write_bytes(b'data')
-        (self.src/'sitios_cache.gd').write_bytes((REPO/'godot/scripts/sitios_cache.gd').read_bytes())
+        for name in ('sitios_cache.gd','aspecto.gd'):
+            (self.src/name).write_bytes((REPO/'godot/scripts'/name).read_bytes())
         originals={p.name:p.read_bytes() for p in self.src.glob('*.gd')}
         old=[]
         def bake(project,mobile,interiores,casas,sitios):
