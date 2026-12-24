@@ -293,7 +293,7 @@ func _note() -> void:
 	for i in 5:
 		var y := 208+65*i
 		_rule(165,y+32,950)
-		_pen(NOTE[i],Rect2(241,y-31,798,60),43,INK)
+		_pen(Loc.own(NOTE[i]),Rect2(241,y-31,798,60),43,INK)
 		for j in 16:
 			var p := Vector2(240+j*50,y)
 			if not ready_note and not shaded.has(16*i+j):

@@ -213,7 +213,7 @@ func _flush() -> void:
 	if style == "digital":
 		_changed(Part.TICKS, _lit())
 		_changed(Part.BATTERY, hp)
-		_changed(Part.AUTO, [auto, Loc.lang])
+		_changed(Part.AUTO, [auto, Loc.code()])
 		_layers[Part.SCAN].queue_redraw()
 	else:
 		_changed(Part.HEALTH, hp)

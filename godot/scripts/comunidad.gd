@@ -385,7 +385,7 @@ const KIN := [
 func kin(id: String) -> Array:
 	var out: Array = []
 	var col: int = {"es": 0, "pt": 2, "br": 2, "ja": 3, "it": 4}.get(Loc.lang, 1)      # (a language with no column of its own: the English)
-	var pick := func(l: Array) -> String: return String(l[col] if l.size() > col else l[1])
+	var pick := func(l: Array) -> String: return Loc.own(String(l[col] if l.size() > col else l[1]))
 	for row in KIN:
 		var a: String = row[0]
 		var b: String = row[1]

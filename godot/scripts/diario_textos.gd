@@ -75,7 +75,7 @@ static func failed(id: String) -> bool:
 static func _title(issue: Dictionary) -> String:
 	if issue.id=="mazo" and issue.get("previa",false):
 		return "Primer concurso de recortes y la Josefa\nrecupera la máquina de coser"
-	return NEWS[issue.id][3]
+	return Loc.own(NEWS[issue.id][3])
 
 static func headline(issue: Dictionary) -> String:
 	var id := String(issue.id)
@@ -88,7 +88,7 @@ static func headline(issue: Dictionary) -> String:
 		return Loc.t("fail_" + id + "_t")
 	var n := int(issue.get("n", 0))
 	if Loc.lang == "es":
-		return OIL[n][0] if id == "aceite" else _title(issue).replace("\n"," ")
+		return Loc.own(OIL[n][0]) if id == "aceite" else _title(issue).replace("\n"," ")
 	if id == "aceite":
 		return Loc.t("di_oil") % n
 	return Loc.t(NEWS[id][0])
@@ -130,7 +130,7 @@ static func article(issue: Dictionary) -> Dictionary:
 	elif id == "aceite":
 		article_text.lead = Loc.t("di_full" if n == 6 else "di_some") % n
 		if Loc.lang == "es":
-			var oil: Array = OIL[n]
+			var oil: Array = OIL[n].map(func(s): return Loc.own(s))
 			article_text.body = oil[1]
 			article_text.caption = oil[2]
 			article_text.quote = oil[3]
@@ -144,10 +144,10 @@ static func article(issue: Dictionary) -> Dictionary:
 		var title := _title(issue)
 		if "\n" in title:
 			article_text.title = title.to_upper()
-		article_text.body = row[4]
+		article_text.body = Loc.own(row[4])
 		if id=="mazo" and issue.get("previa",false):
-			article_text.body = "El primer concurso de recortes de la plaza restaurada ha terminao con una devolución de mobiliario y tres vecinos que han preferío no hacer declaraciones."
-		article_text.quote = String(row[5]).strip_edges()
+			article_text.body = Loc.own("El primer concurso de recortes de la plaza restaurada ha terminao con una devolución de mobiliario y tres vecinos que han preferío no hacer declaraciones.")
+		article_text.quote = Loc.own(String(row[5])).strip_edges()
 		if row.size() >= 8:
 			article_text.caption = row[6]
 			article_text.credit = row[7]

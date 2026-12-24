@@ -38,6 +38,7 @@ en `selftest.gd`).
 Y dos más (Luis, 12-11-2026):
 
 - **«vía»** en vez de «voy a».
+- **«viacé'»** en vez de «voy a hacer» (Luis, 24-12-2026): «Viacé' lo justo». Con el pronombre detrás, junto y sin apóstrofo: «viacerme la permanente».
 - **«cá»** en vez de «casa de».
 - Ejemplo: «Voy a casa de Julián» → **«vía cá Julián»**.
 

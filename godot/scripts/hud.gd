@@ -1149,7 +1149,7 @@ func set_car_idle(on: bool, has_turbo := false, has_autopilot := false, on_foot 
 func refresh_car_hints() -> void:
 	if car_hints_slot == null or Touch.on:
 		return
-	var sig := "%s|%s|%s|%s|%s|%s|%s" % [Controls.pad, Controls.playstation(), Loc.lang, _car_idle_turbo, _car_idle_auto, str(Controls.keys), _car_idle_foot]
+	var sig := "%s|%s|%s|%s|%s|%s|%s" % [Controls.pad, Controls.playstation(), Loc.code(), _car_idle_turbo, _car_idle_auto, str(Controls.keys), _car_idle_foot]
 	if sig == _car_idle_sig:
 		return
 	_car_idle_sig = sig

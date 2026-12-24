@@ -9047,3 +9047,39 @@ Worldbuilding. El usuario dio la frase y las tres palabras, y aprobó las diez p
 - `cruce_gc_henry_mandil` es una clave nueva: el segundo cruce de Gachitas y Henry, que se turna con el de siempre (`PAIRS` de `corrillos.gd`). Los cruces son de cuatro bocadillos; los dos últimos («¿Y cuándo lo lavas?» / «Los viernes. Los jueves hay jamón.») los añadió Worldbuilding.
 - Asunción solo habla en la mesa de cartas. Su frase es la segunda respuesta a «¿Le quieres?» y se turna con la primera (`fond` en `baraja_noria.gd`, `G.stats.asuncion_fond` en `sobremesa.gd`). Es el sexto elemento de `asuncion_charla`; `remark==5` sigue siendo la foto de Arturito.
 - Las palabras están en `guion/palabros.md`.
+
+## 24/12/2026 · Los cinnamon rolls de la Chiki · Para la versión siguiente a la 0.6.2
+
+Worldbuilding. Lo pidió el usuario (la Chiki no guisa nunca, se defiende con sus «cinnamon rolls» y Gachitas no sabe cómo decirle que saben a mierda) y aprobó las tres escenas. En los seis idiomas; ya son 6413 claves.
+
+- `cruce_gc_chiki_rolls` y `cruce_gc_chiki_perra`: claves nuevas, dos cruces más de Gachitas y la Chiki, que se turnan con `visita` y `gc_chiki` (`PAIRS` de `corrillos.gd`).
+- `gachitas`: una charla más al final de la lista (tres frases). Ahí sí lo dice.
+- `prueba_corrillos.gd`: la prueba hacía dos encuentros por vecino y ahora hace uno por escena. Exige que salgan todas las de la pareja.
+
+## 24/12/2026 · «A Dios rogando…» se entiende mejor · Para la versión siguiente a la 0.6.2
+
+Worldbuilding. Una tester no entendió la historia y contaba la plaza de toros y la máquina de coser como dos misiones. El manchego no era más cerrado que en el resto: faltaban los enlaces. El usuario aprobó los ocho cambios. En los seis idiomas; ya son 6414 claves.
+
+- `loc.gd` y los otros cuatro: `mazo_d_luto_0` (la Josefa nombra a la Eufrasia y te pide que le busques la máquina), `mazo_d_reme_0` y `mazo_d_ayuda_0` (Reme la bajará cuando abra la plaza), `mazo_d_familia_8` y `_9` (qué es un recortador), `mazo_d_salida_0` (Reme remata la pista), `mazo_d_entrega_3` (la cuenta antes del chiste), `obj_mazo_paca`, `obj_mazo_obra` y `mazo_clue`.
+- `mazo_d_traer_0`: clave nueva. Reme se va a por la máquina antes del ensayo (`_calendar` de `mazo.gd`).
+- `mazo_d_ayuda_0` se lee como pregunta: solo sale su primer texto, así que tiene que ir en uno.
+- `guion/a_dios_rogando.md` al día.
+
+## 24/12/2026 · «Viacé'» y dos «tié» de la Paca · Para la versión siguiente a la 0.6.2
+
+Worldbuilding, a petición del usuario. Solo cambia el español.
+
+- `paca_intro`: «te tié apartás» y «Tié velocidad insistida».
+- «Voy a hacer» es «viacé'»: `moda_amv_recao_mal` y `chechu_recogida`; con pronombre, «viacerme la permanente» (una vecina mayor). La regla está en `guion/palabros.md` y la vigila el modo `palabros` de `selftest.gd`.
+
+## 24/12/2026 · «Español (castellano)», un idioma más · Para la versión siguiente a la 0.6.2
+
+Worldbuilding. Lo pidió el usuario porque a los de fuera les cuesta seguir algunos diálogos. El manchego es el original y el que sale por defecto; el castellano se elige en Ajustes o al arrancar por primera vez.
+
+- Código `"cas"` en `Loc.LANGS`. Por dentro `Loc.lang` sigue siendo `"es"` y `Loc.cas` vale `true`: así funciona todo lo que pregunta por `"es"`. Donde haga falta distinguirlos (cachés, ajustes), usa `Loc.code()`.
+- `godot/scripts/loc_cas.gd` guarda solo las claves que cambian. Las demás salen en manchego. Las frases que viven fuera de `loc.gd` (el periódico, los parentescos de la Agenda) pasan por `Loc.own()`.
+- Cambian la ortografía, la gramática y las palabras de aquí. Se quedan los chistes, los insultos, los motes, los nombres, las coletillas, los rótulos en 3D, las preguntas del concurso sobre palabras del pueblo y los audios de Radio Patio.
+- **Cada texto manchego nuevo o cambiado hay que pasarlo también:** `python tools/cas_merge.py --check` dice cuáles faltan, `--draft lote.json` hace un borrador, se repasa a mano y `python tools/cas_merge.py lote.json` lo mete. Si en castellano se dice igual, se mete igual. `tools/cas_visto.json` recuerda de qué manchego salió cada clave.
+- Prueba: `python tools/run_tests.py castellano shots`.
+- Selector del primer arranque (`lang_pick` de `game.gd`): solo los nombres de los idiomas, sin frases de ejemplo. Arriba sale una sola palabra, en el idioma marcado («Idioma», «Language», «言語», «Lingua»), y cambia al moverse. Así lo pidió el usuario. Lo comprueba el modo `idioma`.
+- Opcional para el móvil: añadir `'loc_cas': 'CAS'` a `TABLES` en `tools/tablas_movil.py`. Sin eso funciona igual.

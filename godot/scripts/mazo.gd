@@ -22,6 +22,7 @@ const LINES := {
 	"sol": [["r","mazo_d_sol_0"]],
 	"familia": [["n","mazo_d_familia_0"],["r","mazo_d_familia_1"],["n","mazo_d_familia_2"],["r","mazo_d_familia_3"],["m","mazo_d_familia_4"],["r","mazo_d_familia_5"],["m","mazo_d_familia_6"],["n","mazo_d_familia_7"],["m","mazo_d_familia_8"],["n","mazo_d_familia_9"],["m","mazo_d_familia_10"],["n","mazo_d_familia_11"],["m","mazo_d_familia_12"],["n","mazo_d_familia_13"],["m","mazo_d_familia_14"]],
 	"fecha": [["r","mazo_d_fecha_0"]],
+	"traer": [["r","mazo_d_traer_0"]],
 	"misa": [["n","mazo_d_misa_0"],["m","mazo_d_misa_1"],["n","mazo_d_misa_2"],["m","mazo_d_misa_3"],["n","mazo_d_misa_4"],["m","mazo_d_misa_5"]],
 	"ensayo": [["m","mazo_d_ensayo_0"],["n","mazo_d_ensayo_1"],["m","mazo_d_ensayo_2"],["n","mazo_d_ensayo_3"]],
 	"falta": [["n","mazo_d_falta_0"]],
@@ -321,7 +322,8 @@ func _accept() -> void:
 	delay = 1.65
 
 func _calendar() -> void:
-	var next := _advance.bind("ensayo")
+	# Reme says why she leaves: the machine has to stay in the story during the ring scenes.
+	var next := _say.bind(["traer"],_advance.bind("ensayo"))
 	_question("r","fecha","calendar",_say.bind(["misa"],next),"start",next)
 
 func _weight() -> void:

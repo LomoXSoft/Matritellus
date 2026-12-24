@@ -26902,6 +26902,7 @@ func _palabros_checks() -> void:
 			if m != null:
 				broken.append("%s «%s» (%s)" % [k, m.get_string(), r])
 		# «entoavía» is the old ones' word; the rest say «toavía» (the user, 28 Nov 2026)
+		"viacé'": "(?<!\\pL)(vía|voy a) hacer(?!\\pL)|(?<!\\pL)(vía|voy a) hacer([mts]e|l[aoe]s?|nos|sus)(?!\\pL)",     # («Viacé' lo justo», «viacerme la permanente»: the user, 24 Dec 2026)
 		var viejo := _habla_vieja(String(k))
 		if not viejo and entoavia.search(text) != null:
 			broken.append("%s «entoavía» (toavía: only the old say entoavía)" % k)
@@ -42724,6 +42725,14 @@ func _run() -> void:
 			if arg.begins_with("--role="):
 				live_role = arg.substr(7)
 			elif arg.begins_with("--relay="):
+	if OS.get_cmdline_user_args().has("--castellano"):    # neutral Spanish: nothing missing, stale or still Manchego (+ shots: pictures)
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await preload("res://scripts/prueba_castellano.gd").new().run(self, g)
+		print("CASTELLANO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 				live_relay = arg.substr(8)
 			elif arg.begins_with("--sync-file="):
 				live_sync = arg.substr(12)
@@ -43939,10 +43948,15 @@ func _run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--idioma"):        # a new install asks for its language first (the user, 1 Dec 2026); logs/idioma_eleccion.png
 		var offer: Array = g.lang_offer
-		var names: Array = offer[2] if offer.size() == 3 else []
+		var names: Array = offer[2] if offer.size() == 4 else []
 		var want_first: String = "es" if OS.get_locale_language() in ["es", "ca", "gl", "eu", "ast"] else ("ja" if OS.get_locale_language() == "ja" else "en")
-		_check(names.size() == 3 and String(names[0]).begins_with("Español") and names[1] == "English" and names[2] == "日本語" and offer[0] == want_first and int(offer[1]) == Loc.LANGS.find(want_first),
-			"a new install is asked its language before anything else: %s, the system's (%s) chosen to start with (%s)" % [str(names), OS.get_locale_language(), str(offer.slice(0, 2)) if offer.size() == 3 else "none"])
+		_check(names.size() == Loc.LANGS.size() and String(names[0]).contains("manchego") and String(names[1]).contains("castellano") and names[2] == "English" and names[3] == "日本語" and offer[0] == want_first and int(offer[1]) == Loc.LANGS.find(want_first),
+			"a new install is asked its language before anything else: %s, the system's (%s) chosen to start with (%s)" % [str(names), OS.get_locale_language(), str(offer.slice(0, 2)) if offer.size() == 4 else "none"])
+		var heads := {}
+		for h in (offer[3] if offer.size() == 4 else []):
+			heads[h[0]] = h[1]
+		_check(heads == {"es": "Idioma", "cas": "Idioma", "en": "Language", "ja": "言語", "pt": "Idioma", "it": "Lingua", "br": "Idioma"} and not names.any(func(n): return String(n).contains("vas")),
+			"the heading is only in the language it is on, and changes with it (%s)" % str(heads))
 		_check(g.lang_picked == "en" and Loc.lang == "en" and String(Settings.data["lang"]) == "en" and not Settings.fresh and Loc.t("s_lang") == "Language",
 			"English chosen: the game speaks it from then on (%s, %s, %s) and does not ask again" % [g.lang_picked, Loc.lang, Loc.t("s_lang")])
 		print("IDIOMA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])

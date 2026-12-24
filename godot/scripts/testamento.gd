@@ -175,7 +175,7 @@ func _write() -> void:
 	var parts := String(Loc.t("prologue")[page]).split("\n\n", true, 1)
 	var words := parts[0]
 	if Loc.lang == "es":
-		var accent: String = ["la Eufrasia", "una casa vieja", "tejao a ratos", "es tuya"][page]
+		var accent: String = ["la Eufrasia", "una casa vieja", Loc.own("tejao a ratos"), "es tuya"][page]
 		words = words.replace(accent, "[b]" + accent + "[/b]")
 	body.text = words
 	var limit := 112 if parts.size() > 1 else 192

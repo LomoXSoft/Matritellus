@@ -1732,8 +1732,11 @@ func _pick_language() -> void:
 			await RenderingServer.frame_post_draw
 			var dir := ProjectSettings.globalize_path("res://../logs")
 			get_viewport().get_texture().get_image().save_png(dir + "/idioma_eleccion.png")
-		lang_offer = [first, _boot_menu.sel, _boot_menu._items.map(func(it): return String(it.get("text", "")))]
-		_boot_menu._items[1]["do"].call()
+		lang_offer = [first, _boot_menu.sel, _boot_menu._items.map(func(it): return String(it.get("text", ""))), []]
+		for k in range(Loc.LANGS.size()):
+			_boot_menu._move(1)
+			lang_offer[3].append([Loc.LANGS[_boot_menu.sel], _boot_menu._title.text])
+		_boot_menu._items[Loc.LANGS.find("en")]["do"].call()
 	while not _boot_continue:
 		await get_tree().process_frame
 	_boot_menu.queue_free()
@@ -3540,10 +3543,12 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("m_quit"), "do": _quit_app})
 			return {"title": "", "sub": Loc.t("m_place"), "crest": true, "items": items, "foot": Loc.t("m_foot")}      # (no name on its plaque: it has just faded in and out over the town, the user, 14 Nov 2026)
 		"lang_pick":                             # a new install: which language (_pick_language)
-			var names := {"es": "Español (manchego)", "en": "English", "ja": "日本語", "pt": "Português (alentejano)", "it": "Italiano (ciociaro)", "br": "Português do Brasil (caipira)"}
+			var names := {"es": "Español (manchego)", "cas": "Español (castellano)", "en": "English", "ja": "日本語", "pt": "Português (alentejano)", "it": "Italiano (ciociaro)", "br": "Português do Brasil (caipira)"}
 			for code in Loc.LANGS:
 				items.append({"text": names.get(code, code), "do": _lang_chosen.bind(code)})
-			return {"title": "Idioma · Language · Língua · Lingua · 言語", "items": items, "foot": "",
+			# (over the list, only the word of the one it is on, and it changes as you move: the user, 24 Dec 2026)
+			var words := {"en": "Language", "ja": "言語", "it": "Lingua"}
+			return {"title": words.get(Loc.LANGS[clampi(_active_menu().sel, 0, Loc.LANGS.size() - 1)], "Idioma"), "items": items, "foot": "",
 				"back": func(): _lang_chosen(Loc.LANGS[clampi(_active_menu().sel, 0, Loc.LANGS.size() - 1)])}     # (back: the one it is on)
 		"update":                                # a newer version is out (actualiza.gd)
 			var sub_txt: String = Loc.t("upd_sub") % [actualiza.latest, actualiza.mine]

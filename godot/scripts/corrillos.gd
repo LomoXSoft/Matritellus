@@ -7,7 +7,7 @@ const PAIRS := {
 	"loli|moda_amv": ["loli","loli_ana"],
 	"loli|moda_aldonza": ["loli","loli_aldonza"],
 	"boyo|chino": ["boyo","boyo_pilas"],
-	"chiki|gachitas": ["gachitas","visita","gc_chiki"],
+	"chiki|gachitas": ["gachitas","visita","gc_chiki","gc_chiki_rolls","gc_chiki_perra"],
 	"gachitas|henry": ["gachitas","gc_henry","gc_henry_mandil"],
 	"gachitas|paca": ["gachitas","pote","gc_paca"],
 	"gachitas|maximiliano": ["maximiliano","maxicome","gc_maximiliano"],

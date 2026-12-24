@@ -117,7 +117,7 @@ func fit_caption(value: String, r: float, big: bool) -> Dictionary:
 
 func button_text(value: String, p: Vector2, r: float, big: bool, col: Color) -> void:
 	# Moving the stick repaints the whole overlay. Shape each caption just once.
-	var key := "%s|%s|%s|%s" % [Loc.lang, r, big, value]
+	var key := "%s|%s|%s|%s" % [Loc.code(), r, big, value]
 	if not _captions.has(key):
 		if _captions.size() >= 96:
 			_captions.clear()

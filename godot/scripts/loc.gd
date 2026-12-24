@@ -3,12 +3,16 @@ extends Node
 ## loc_ja.gd (guion/japanese_style.md), "pt" (Portuguese, Alentejo voices) in loc_pt.gd (guion/portuguese_style.md),
 ## "it" (Italian, Ciociaria voices) in loc_it.gd (guion/italian_style.md), and "br" (Brazilian Portuguese, caipira
 ## voices) in loc_br.gd (guion/brasileiro_style.md; a key it does not have shows the Portuguese of loc_pt.gd):
-## a key they do not have yet shows the English.
+## a key they do not have yet shows the English. "cas" (neutral Spanish, the user, 24 Dec 2026: «Pásalo todo al
+## castellano») is the same Spanish with loc_cas.gd over it: only the keys that change, written by tools/cas_merge.py;
+## python tools/cas_merge.py --check says which Manchego texts are new or changed and have no Castilian yet.
 ## A value is a String, an Array of lines (one dialogue) or an Array of Arrays (several dialogues to cycle).
 
+var cas := false          # neutral Spanish chosen: `lang` is "es" all the same, so whatever asks for Spanish needs to know nothing
 var lang := "es":
 	set(v):
-		lang = v
+		cas = v == "cas"
+		lang = "es" if cas else v
 		if v == "ja":
 			_cjk_font()
 		elif cjk != null and TranslationServer.get_locale() == "ja":
@@ -16,7 +20,8 @@ var lang := "es":
 var fem := false          # the player's gender: picks the second half of every {masculine|feminine} pair in the text
 var _names := {}             # (per language)
 var _forces := {}
-const LANGS := ["es", "en", "ja", "pt", "it", "br"]
+const LANGS := ["es", "cas", "en", "ja", "pt", "it", "br"]
+const CAS_SRC = preload("res://scripts/loc_cas.gd")
 const JA_SRC = preload("res://scripts/loc_ja.gd")
 const PT_SRC = preload("res://scripts/loc_pt.gd")
 const IT_SRC = preload("res://scripts/loc_it.gd")
@@ -53,7 +58,17 @@ func raw(key: String):
 		return IT_SRC.IT.get(key, e["en"])
 	if lang == "br":                        # (Brazil: what has no caipira yet, in the Portuguese of Portugal, then the English)
 		return BR_SRC.BR.get(key, PT_SRC.PT.get(key, e["en"]))
+	if cas:                                 # (Castilian: what reads the same is not repeated there)
+		return CAS_SRC.CAS.get(key, e["es"])
 	return e[lang]
+
+## the language chosen, "cas" apart from "es": for what is kept per language
+func code() -> String:
+	return "cas" if cas else lang
+
+## a Spanish line written outside this table (the newspaper, the Agenda's families), in the Spanish chosen
+func own(line: String) -> String:
+	return CAS_SRC.SUELTOS.get(line, line) if cas else line
 
 ## "es" or "en": for what depends on the language and has no Japanese or Portuguese of its own (key names, English
 ## lists), those take the English (the decimal comma: comma())
@@ -163,7 +178,10 @@ const OBJECTS := {
 ## Where a word of PLACES or OBJECTS means something else, that bit is left without colour (Worldbuilding, 17 Nov 2026):
 ## the boxer's dental bridge, the mayor's dog's pool, the ham of Paca's will, oil in a recipe, the town hall as the
 ## council and not the building, «¿me la firmas?» (to sign), Consuegra's market. The exact words of the texts, es and en.
-const SIN_COLOR := ["nadie la firma", "que tiene puente", "perro tiene piscina", "jamón de la herencia", "hueso del jamón", "es un jamón", "estrujao, aceite", "sagrás: el aceite", "el aceite empape", "Me la firmas", "Start: firma", "perdío las cajas", "mercadillo de Consuegra", "cinta y carteles", "imán del ayuntamiento", "centralita del ayuntamiento", "que el ayuntamiento entero", "joder al ayuntamiento", "los del ayuntamiento", "cosas del ayuntamiento", "contra el Ayuntamiento", "una vez el Ayuntamiento", "cinta del Ayuntamiento", "Cosas del Ayuntamiento rotas",
+const CAS_PLACES := ["mercado"]                                 # (Castilian: besides the "es" ones)
+const CAS_OBJECTS := ["jamón asado", "móvil arreglado"]
+const SIN_COLOR := ["estrujado, aceite", "sagradas: el aceite", "perdido las cajas", "el cartel lo tiene",      # (these four in Castilian)
+	"nadie la firma", "que tiene puente", "perro tiene piscina", "jamón de la herencia", "hueso del jamón", "es un jamón", "estrujao, aceite", "sagrás: el aceite", "el aceite empape", "Me la firmas", "Start: firma", "perdío las cajas", "mercadillo de Consuegra", "cinta y carteles", "imán del ayuntamiento", "centralita del ayuntamiento", "que el ayuntamiento entero", "joder al ayuntamiento", "los del ayuntamiento", "cosas del ayuntamiento", "contra el Ayuntamiento", "una vez el Ayuntamiento", "cinta del Ayuntamiento", "Cosas del Ayuntamiento rotas",
 	"el cartel lo tié", "El aceite lo cambio", "El del tabaco", "Pssst... tabaco", "Dulces de convento, sin el convento",      # (El Mercao': a stall's sign, the churros' oil, the tobacco «de estraperlo», convent sweets)
 	"got a bridge", "dog has a pool", "ham in my will", "ham bone", "It’s a ham", "squashed in, oil", "here: olive oil", "lost the boxes", "market in Consuegra", "town hall magnet", "town hall switchboard", "whole town hall", "screw the town hall", "against the town hall",
 	"like a ham", "change the oil", "out of the oil", "The tobacco man", "I’ve got tobacco", "Pssst... tobacco", "Convent sweets, without the convent",
@@ -227,12 +245,13 @@ func rich(text: String) -> String:
 			_hush = RegEx.create_from_string("~~([^~]+)~~")
 		text = _hush.sub(text, HUSH_A + "$1" + HUSH_B, true)
 	# mission objects marked as if by hand; places put aside, so that no name inside one ("Cocina de Henry") goes red
-	if not _objects.has(lang):
-		_objects[lang] = _words_rx(OBJECTS.get(lang, OBJECTS["es"]), lang == "ja")
-		_places[lang] = _words_rx(PLACES.get(lang, PLACES["es"]), lang == "ja")
-	text = _outside_marks(text, _objects[lang], func(rx: RegEx, s: String): return rx.sub(s, "*$1*", true))
+	var here := code()
+	if not _objects.has(here):
+		_objects[here] = _words_rx(OBJECTS.get(lang, OBJECTS["es"]) + (CAS_OBJECTS if cas else []), lang == "ja")
+		_places[here] = _words_rx(PLACES.get(lang, PLACES["es"]) + (CAS_PLACES if cas else []), lang == "ja")
+	text = _outside_marks(text, _objects[here], func(rx: RegEx, s: String): return rx.sub(s, "*$1*", true))
 	var put_aside: Array = []
-	text = _outside_marks(text, _places[lang], func(rx: RegEx, s: String) -> String:
+	text = _outside_marks(text, _places[here], func(rx: RegEx, s: String) -> String:
 		var o := ""
 		var a := 0
 		for m in rx.search_all(s):
@@ -729,7 +748,8 @@ const TX := {
 	"s_music": {"es": "Música", "en": "Music"},
 	"s_sfx": {"es": "Efectos y ambiente", "en": "Effects and ambience"},
 	"s_lang": {"es": "Idioma", "en": "Language"},
-	"s_lang_es": {"es": "Manchego", "en": "Manchego"},
+	"s_lang_es": {"es": "Español (manchego)", "en": "Español (manchego)"},
+	"s_lang_cas": {"es": "Español (castellano)", "en": "Español (castellano)"},
 	"s_lang_en": {"es": "English", "en": "English"},
 	"s_lang_ja": {"es": "日本語", "en": "日本語"},
 	"s_lang_pt": {"es": "Português (alentejano)", "en": "Português (alentejano)"},
@@ -2648,7 +2668,7 @@ const TX := {
 	"moda_aldonza_recao_mal": {"es": [["Te pedí {cosa} y aquí sigo, de plantón.", "¡Y eso que la que se casaba no era yo!"]], "en": [["I asked for {cosa} and you left me standing at the altar.", "I wasn’t even the bride!"]]},
 	"moda_amv_recao": {"es": [["Ana, la de ANB. Tengo que estampar cuarenta camisetas de peña.", "Hazme un favor. Pídele {cosa} a {puesto}.", "Ahí va el Vizum de {euros} €. Pásate antes del jueves."]], "en": [["Ana from ANB. I’ve got forty festival shirts to print.", "Do me a favour and get {cosa} from {puesto}.", "Sending {euros} € by Vizum. Drop it off before Thursday."]]},
 	"moda_amv_recao_ok": {"es": [["¡Gracias! ¿Sabes cómo se llama la peña?", "«Los Últimos». Pos acaban de encargarme otras veinte."]], "en": [["Thanks! Guess what the club’s called.", "“The Last Ones”. They’ve just ordered another twenty."]]},
-	"moda_amv_recao_mal": {"es": [["¿Tanto te costaba traerme {cosa}?", "Te vía hacer una camiseta de «Yo también cobro por no hacer ná»."]], "en": [["Was it that hard to bring me {cosa}?", "I’m printing you a shirt. “I get paid to do nothing too.”"]]},
+	"moda_amv_recao_mal": {"es": [["¿Tanto te costaba traerme {cosa}?", "Te viacé' una camiseta de «Yo también cobro por no hacer ná»."]], "en": [["Was it that hard to bring me {cosa}?", "I’m printing you a shirt. “I get paid to do nothing too.”"]]},
 	"moda_disfraces_recao": {"es": [["Soy la Lola, la de Disfraces. Hay un zagal atascao en un traje de pulpo.", "Mientras le saco, cómprame {cosa} a {puesto}.", "Te hago un Vizum de {euros} €. Tráemelo antes del jueves."]], "en": [["Lola from the costume shop. There’s a lad stuck in an octopus suit.", "While I get him out, buy me {cosa} from {puesto}.", "I’ll send {euros} € by Vizum. Bring it over before Thursday."]]},
 	"moda_disfraces_recao_ok": {"es": [["¡Gracias! El zagal ya está fuera.", "Y dentro del pulpo había otro."]], "en": [["Thanks! The lad’s out now.", "Found another one inside the octopus."]]},
 	"moda_disfraces_recao_mal": {"es": [["Te di los cuartos pa {cosa}. ¿Y tú qué has hecho?", "¡Disfrazarte de persona de fiar!"]], "en": [["I gave you the money for {cosa}. Best costume I’ve seen all year.", "You had me convinced you were trustworthy!"]]},
@@ -2828,7 +2848,7 @@ const TX := {
 	"gc_fat": {"es":["¡Anda, si se ha dao la vuelta sola!","La mitad es pelo. La otra mitad, pan.","¡Ráscale detrás de la oreja, que ahí hace motor!"],"en":["Look, she rolled over all by herself!","Half fur, half bread.","Scratch behind her ear. That starts the engine!"]},
 	"gc_biscuit": {"es":["¡Croqueta! ¿Otra vez sin masticar?","¿Has visto la galleta? Yo tampoco."],"en":["Croqueta! Didn’t chew again?","Did you see the biscuit? Me neither."]},
 	"gc_ingredient": {"es":"Ingrediente de cocina","en":"Cooking ingredient"},
-	"gachitas": {"es":[["¿Tú de quién eres? Espera, que te pongo otra cucharada y me lo cuentas desde los abuelos."],["En Consuegra es pote. Aquí le llamáis mojete. Lo que me habéis discutío y lo poco que habéis dejao."],["M'a dicho una señora que no me ponga debajo de su ventana.","Se conoce que le da corte bajar en bata. Le he subío un plato y he comío con ella."],["A la Chiki le gusta mucho la soledad. Yo voy tos los días a hacerle compañía hasta que se le pase."]],"en":[["Whose family are you from? Have another spoonful. Start with the grandparents."],["We call it pote in Consuegra. You call it mojete. All that arguing and not a bite left."],["A lady asked me to move away from her window.","Too shy to come down in her robe, I expect. Took her a plate and ate upstairs with her."],["Chiki likes her solitude. I go round daily to keep her company till it passes."]]},
+	"gachitas": {"es":[["¿Tú de quién eres? Espera, que te pongo otra cucharada y me lo cuentas desde los abuelos."],["En Consuegra es pote. Aquí le llamáis mojete. Lo que me habéis discutío y lo poco que habéis dejao."],["M'a dicho una señora que no me ponga debajo de su ventana.","Se conoce que le da corte bajar en bata. Le he subío un plato y he comío con ella."],["A la Chiki le gusta mucho la soledad. Yo voy tos los días a hacerle compañía hasta que se le pase."],["La Chiki dice que sí que guisa, que m'a hecho cinnamon rolls. Que son unos rollos, pero en inglés.", "Saben a mierda. Y no sé cómo decírselo, que la criatura me mira mientras mastico.", "Le he dicho que sabían a algo que yo ya conocía. Y m'a hecho otra bandeja."]],"en":[["Whose family are you from? Have another spoonful. Start with the grandparents."],["We call it pote in Consuegra. You call it mojete. All that arguing and not a bite left."],["A lady asked me to move away from her window.","Too shy to come down in her robe, I expect. Took her a plate and ate upstairs with her."],["Chiki likes her solitude. I go round daily to keep her company till it passes."],["Chiki swears she does cook. Says she made me cinnamon rolls. That’s buns, but posh.", "They taste like shit. And I don’t know how to tell her, with the poor love watching me chew.", "I said they tasted of something I’d come across before. So she made me another tray."]]},
 	"gachitas_aparte": {"es":["¡Tú, el que va con prisa! ¡Siéntate!","¡Croqueta, que te he visto hacer cola dos veces!","¿Que vas a comer a tu casa? ¿Y si vamos tos?","¡Fuera menester que traigas silla! ¡Si cabe otro aquí!"],"en":["You in a hurry! Sit down!","Croqueta! I saw you queue twice!","Eating at home? Shall we all come?","Bring a chair? Nonsense! We can squeeze you in!"]},
 	"amistad_voz_gachitas": {"es":["¿Cómo te llamabas, corazón? Es pa marcarte la cuchara.","Ya sé cuánto pan te gusta. He cortao el doble.","La Croqueta te ha oío venir antes que yo. Y mira que estoy pendiente.","Tú aquí ya no pides permiso. Levantas el paño y mojas."],"en":["Your name, love? To mark your spoon.","I know how much bread you like. I sliced twice that.","Croqueta heard you before I did. And I was listening.","You don’t ask any more. Lift the cloth and dig in."]},
 	"amistad_hola_gachitas": {"es":["¡Que ya viene! ¡Hazle hueco!","¡Croqueta, mira quién está aquí!"],"en":["Here they come! Make room!","Croqueta, look who’s here!"]},
@@ -2949,6 +2969,8 @@ const TX := {
 	"cruce_gc_multiusos": {"es":["Wenceslao, ¿te sujeto la escoba?","Sí, que vía por café. No me barras.","¡Fuera menester que barras tú estando yo!","Ahora tengo dos montones y un amigo."],"en":["Wenceslao, hold your broom for you?","Yes, I’m getting coffee. Don’t sweep.","Can’t let you sweep when I’m here!","Now I’ve got two piles and a friend."]},
 	"cruce_gc_chema": {"es":["Chema, ¿me sacas con la perra?","Ya sus saqué en las fiestas.","¿Y por qué salgo con la boca abierta?","Llevo seis años esperando a que la cierres."],"en":["Chema, take a picture of me and the dog?","I did at the fair.","Why’s my mouth open in it?","I’ve waited six years for you to shut it."]},
 	"cruce_gc_chiki": {"es":["Chiki, hoy no te entretengo.","Gracias, que tengo prisa.","Te lo cuento según andamos.","¿Y si corro?"],"en":["Chiki, I won’t hold you up today.","Thanks, I’m in a hurry.","I’ll tell you as we walk.","What if I run?"]},
+	"cruce_gc_chiki_rolls": {"es":["¡Chiki, si tú no has guisao en tu vida!", "¿Cómo que no? ¿Y los cinnamon rolls que te di?", "Ah, sí. Saben a… a… ¿Tú los has catao?", "Soy artista, Gachitas. Yo no me como mi obra."],"en":["Chiki, you’ve never cooked a thing in your life!", "Haven’t I? What about the cinnamon rolls I gave you?", "Oh, yeah. They taste of… of… Have you tried them?", "I’m an artist, Gachitas. I don’t eat my own work."]},
+	"cruce_gc_chiki_perra": {"es":["Chiki, que no enciendes la lumbre ni pa calentarte.", "¡Oye, que hice cinnamon rolls!", "Ya… La Croqueta, que se come tó, los ha enterrao.", "¿Pa luego? ¡Ay, qué mona!"],"en":["Chiki, you won’t light a stove even to keep warm.", "Hey, I made cinnamon rolls!", "Right… Croqueta eats anything, and she buried them.", "For later? Aw, how cute!"]},
 	"cruce_gc_paca": {"es":["Paca, traigo la receta de mi madre.","¿De su puño y letra?","Sí. Al final pone «hasta que tú veas».","Anda, la mía también acababa ahí."],"en":["Paca, I brought Mum’s recipe.","In her handwriting?","Yes. Ends with “till it looks right”.","Funny, mine always ended there too."]},
 	"cruce_gc_maximiliano": {"es":["¡Aparta a la perra, que llevo prisa!","Si está detrás de ti, Maxi.","¡Pues la estoy viendo delante!","Es que te ha dao otra vuelta."],"en":["Move that dog, I’m in a hurry!","She’s behind you, Maxi.","Then why can I see her in front?!","She’s lapped you again."]},
 	"cruce_gc_saturnino": {"es":["¿Tú sabes estar cinco minutos callao?","¿Seguidos, Saturnino?","Seguidos.","¿Cuentan estos que llevamos hablando?"],"en":["Can you keep quiet for five minutes?","In a row, Saturnino?","In a row.","Does this bit while we’re talking count?"]},
@@ -4905,9 +4927,9 @@ const TX := {
 	"paca_intro": {
 		"es": ["¡Ay, {hermoso|hermosa}! Tiés cara de calcetín hervío. Enga, por lo menos estás {despierto|despierta}.",
 			"Al bar de tu primo Eusebio se l'á acabao el aceite. Y un bar en La Mancha sin aceite es un cuarto ande los hombres esperan a morirse.",
-			"Tira pa la Cooperativa, por la carretera de arriba. La Loli te tiene apartás seis botellas.",
+			"Tira pa la Cooperativa, por la carretera de arriba. La Loli te tié apartás seis botellas.",
 			"Aluego las llevas al kiosco de la Plaza del Ayuntamiento. En cuanto las cargues tiés DOS minutos, que los del almuerzo se amotinan.",
-			"La última vez se comieron una silla. Coge mi furgoneta, la Z15 blanca. Tiene velocidad insistida: hay que insistirle pa que acelere."],
+			"La última vez se comieron una silla. Coge mi furgoneta, la Z15 blanca. Tié velocidad insistida: hay que insistirle pa que acelere."],
 		"en": ["Ay, {lad|lass}—face like a boiled sock you’ve got. Still, awake at least.",
 			"Your cousin Eusebio’s bar’s clean out of olive oil. A bar in La Mancha with no oil’s just a room where blokes sit waitin’ to peg it.",
 			"Head up to the Cooperativa, out the north-east road. Loli’s put six bottles aside for you.",
@@ -5827,7 +5849,7 @@ const TX := {
 			["Esta mañana en misa el cura ha estao más largo que un día sin pan.", "Con el frío que hacía en los bancos, creía que me quedaba allí tiesa."],
 			["El pisto manchego no tié misterio ninguno: paciencia y buen aceite.", "El que le echa tomate de bote merece que lo encierren."],
 			["Cuando vienen mis nietos les doy un billete a escondías de su madre.", "Que pa eso están las abuelas, pa malcriar un poco."],
-			["Los jueves vía hacerme la permanente.", "Así aguanto toa la semana decente, aunque sople el solano."],
+			["Los jueves viacerme la permanente.", "Así aguanto toa la semana decente, aunque sople el solano."],
 			["¿Tú has visto qué faldas llevan las muchachas ahora?", "Si se agachan a recoger un euro enseñan hasta el bautizo."],
 			["Tengo tres macetas de geranios que son la envidia de la calle.", "La del tercero me los mira con mala cara porque los suyos se le secan."],
 			["Pa que unas torrijas salgan jugosas, el pan tié que ser del día anterior.", "Y bien bañás en leche con canela, no como las cosas secas de las tiendas."],
@@ -9122,7 +9144,7 @@ const TX := {
 	"faena_title_cartas": {"es":"Correa · Cartas a pie","en":"Correa · Postal round"},
 	"faena_title_paquetes": {"es":"Correa · Paquetes en amoto","en":"Correa · Motorbike deliveries"},
 	"salva_reparto": {"es":["¡Carta! ¡Y esta vez viene pagá!","¿Quién será la del remite?","¡Ay, si esto al trasluz se lee de cine!"],"en":["Mail! Postage paid for once!","Who’s she on the return address?","Perfectly legible against the light!"]},
-	"chechu_recogida": {"es":["Llevo los avisos ya firmaos.","Vía hacer lo justo. Como ayer."],"en":["Already signed the slips.","Bare minimum. Same as yesterday."]},
+	"chechu_recogida": {"es":["Llevo los avisos ya firmaos.","Viacé' lo justo. Como ayer."],"en":["Already signed the slips.","Bare minimum. Same as yesterday."]},
 	"chechu_reparto": {"es":["¡Correa! ¡Que voy con prisa!","¡Hala, uno menos!"],"en":["Correa! Hurry up!","One less!"]},
 	"chechu_cafe": {"es":["¡Uno con leche, que estoy de servicio!","Tengo cinco minutos. Ponme dos."],"en":["White coffee, I’m on duty!","I’ve got five minutes. Make it two."]},
 	"chechu_aviso": {"es":["¡Ausente! Y mañana, también.","¿Pa qué vía llamar? A ver si va a estar."],"en":["Nobody home! Same again tomorrow.","Why knock? They might answer."]},
@@ -9347,9 +9369,9 @@ const TX := {
 	"murmullo_sintrom": {"es": "Ahí va quien llevó a la Paca de discotecas…", "en": "There goes the one who took Paca clubbing…"},
 	"mazo_title": {"es": "A Dios rogando y con el mazo dando", "en": "Trust in God and keep swinging"},
 	"obj_mazo_josefa": {"es": "Enséñale la libreta a la Josefa", "en": "Show Josefa the ledger"},
-	"obj_mazo_paca": {"es": "Pregúntale a la Paca por la máquina", "en": "Ask Paca about the sewing machine"},
+	"obj_mazo_paca": {"es": "Pregúntale a la Paca por la máquina de la Josefa", "en": "Ask Paca about Josefa’s sewing machine"},
 	"obj_mazo_reme": {"es": "Busca a Reme la Taquillera junto a la plaza de toros", "en": "Find Reme outside the bullring"},
-	"obj_mazo_obra": {"es": "Restaura la plaza de toros · 15 P.C.", "en": "Restore the bullring · 15 CP"},
+	"obj_mazo_obra": {"es": "Arregla la plaza de toros y Reme bajará la máquina · 15 P.C.", "en": "Fix up the bullring and Reme will bring the machine · 15 CP"},
 	"obj_mazo_entradas": {"es": "Ayuda a Reme a repartir las entradas", "en": "Help Reme sort out the tickets"},
 	"obj_mazo_ensayo": {"es": "Entra al ruedo y ensaya con Nico", "en": "Meet Nico in the ring for practice"},
 	"obj_mazo_padre": {"es": "Busca al Chato junto a los corrales", "en": "Find Modesto by the bull pens"},
@@ -9374,19 +9396,19 @@ const TX := {
 	"mazo_repeat": {"es": "¿Otra tanda de recortes?", "en": "Another round in the ring?"},
 	"mazo_calendar": {"es": "¿El día veinte?", "en": "The twentieth?"},
 	"mazo_start": {"es": "¡A la plaza!", "en": "To the ring!"},
-	"mazo_clue": {"es": "La Paca le llevó la máquina a Reme aquella noche. Le dijo que la Eufrasia ya tenía una eléctrica nueva. Reme se enteró de la muerte al día siguiente.", "en": "Paca took the machine to Reme that night. She said Eufrasia had bought an electric one. Reme heard of her death the next morning."},
+	"mazo_clue": {"es": "La noche que murió la Eufrasia, la Paca le llevó la máquina a Reme. Le dijo que tu tía tenía una eléctrica nueva. De la muerte, ni palabra.", "en": "The night Eufrasia died, Paca took the machine to Reme. She said your aunt had a new electric one. Of the death, not a word."},
 	"mazo_hint": {"es": "Dos iniciales. La raya llega hasta la bisagra.", "en": "Two initials. The scratch reaches the hinge."},
 	"mazo_d_inicio_0": {"es": ["Anda, guarda un momento la libreta. Mira tú lo que tengo yo.","~~Saca tres recibos de la estampa de su marido.~~","Al principio los guardaba en el costurero. Pero es que en el costurero acabé guardando las pastillas. Y las pastillas las tenía con los botones.","Aquí, como a este le doy un beso toas las noches, sé ande están."], "en": ["Put the ledger away a minute. Look what I’ve got.","~~She unfolds three receipts tucked behind her husband’s memorial card.~~","I used to keep them in the sewing box. Then I put my pills in there. And the pills were in with the buttons.","This way I know where they are. I kiss him goodnight every night."]},
 	"mazo_d_cuenta_0": {"es": ["¿Has visto lo que pone que le debo?"], "en": ["See what she says I owe her?"]},
 	"mazo_d_deuda_0": {"es": ["Eso le dije yo. ¿D'ande se ha sacao usté las dieciocho?"], "en": ["That’s what I said. Where did you get eighteen thousand from?"]},
 	"mazo_d_callar_0": {"es": ["Yo también me quedé así. Anda, mira la fecha de este."], "en": ["I was speechless too. Look at the date on this one."]},
-	"mazo_d_luto_0": {"es": ["Me salió con que los dos primeros pagos eran por la espera. Que del dinero le había devuelto doce.","Le dije que si llego a saber lo que cobraba por esperar, al que dejo esperando es al muerto.","~~La Josefa alisa la estampa con el pulgar.~~","Yo aquel día le habría firmao lo que me hubiera puesto delante. Y ella lo sabía.","Se quedó la máquina de coser de mi madre en prenda. De pedal, en su mueble. Con esa máquina me hice yo el vestido de novia.","Y el bajo de la falda negra me lo tuve que coger con imperdibles.","Mi madre grabó sus iniciales bajo la tapa. Se le escapó la punta hasta la bisagra. Toma, que te lo dibujo."], "en": ["She said the first two payments were for making her wait. Only twelve thousand counted towards the loan.","Had I known what she charged for waiting, I’d have kept the dead man waiting instead.","~~Josefa smooths the card with her thumb.~~","That day I’d have signed anything she put in front of me. And she knew it.","She kept Mum’s sewing machine as security. A treadle machine in its own cabinet. I made my wedding dress on it.","And I had to hem my mourning skirt with safety pins.","Mum carved her initials under the lid. Her knife slipped all the way to the hinge. Here, I’ll draw it for you."]},
+	"mazo_d_luto_0": {"es": ["Tu tía la Eufrasia me salió con que los dos primeros pagos eran por la espera. Que del dinero le había devuelto doce.", "Le dije que si llego a saber lo que cobraba por esperar, al que dejo esperando es al muerto.", "~~La Josefa alisa la estampa con el pulgar.~~", "Yo aquel día le habría firmao lo que me hubiera puesto delante. Y ella lo sabía.", "Se quedó con la máquina de coser de mi madre hasta que le pagara tó. Y ya ves tú si le pagué.", "Es de pedal, con su mueble. Con ella me hice yo el vestido de novia.", "Y el bajo de la falda negra me lo tuve que coger con imperdibles.", "Mi madre grabó sus iniciales bajo la tapa. Se le escapó la punta hasta la bisagra. Toma, que te lo dibujo.", "Si das con ella, tráemela. Pregúntale a la Paca, que a esa no se le escapa un mueble."], "en": ["Your aunt Eufrasia said the first two payments were for making her wait. Only twelve thousand counted towards the loan.", "Had I known what she charged for waiting, I’d have kept the dead man waiting instead.", "~~Josefa smooths the card with her thumb.~~", "That day I’d have signed anything she put in front of me. And she knew it.", "She kept Mum’s sewing machine till I’d paid it all off. And you can see whether I paid.", "It’s a treadle, in its own cabinet. I made my wedding dress on it.", "And I had to hem my mourning skirt with safety pins.", "Mum carved her initials under the lid. Her knife slipped all the way to the hinge. Here, I’ll draw it for you.", "If you find it, bring it back to me. Ask Paca. No furniture gets past that one."]},
 	"mazo_d_paca_0": {"es": ["De pedal tiene una la Reme la Taquillera. La vide el otro día en su casa."], "en": ["Reme at the ticket booth has a treadle one. Saw it at her place the other day."]},
 	"mazo_d_seguro_0": {"es": ["¡Anda que si es de pedal! Mira cómo me dejó el pie."], "en": ["Of course it has a treadle! Look at my foot."]},
 	"mazo_d_cojera_0": {"es": ["Me pillé el pie con el dichoso pedal."], "en": ["Got my foot caught under the blasted treadle."]},
 	"mazo_d_pie_0": {"es": ["¿Que qué hacía yo con el pie ahí metío? El gilipollas. Anda, tira."], "en": ["What was my foot doing there? Making an idiot of me. Off you go."]},
-	"mazo_d_reme_0": {"es": ["A tu tía le tengo apartá una de sombra. La de siempre.","Por cierto, te acompaño en el sentimiento. Qué bien cantó la chica de la guitarra en el entierro.","¿La máquina de coser? Una buenísima. La tengo en casa. Tengo que traerla pa rematar las almohadillas del tendío."], "en": ["I’ve saved your aunt a seat in the shade. Her usual.","Sorry for your loss, by the way. That girl with the guitar sang beautifully at the funeral.","The sewing machine? A beauty. It’s at home. I need it here to finish the seat cushions."]},
-	"mazo_d_ayuda_0": {"es": ["¿Me echas una mano con la plaza?"], "en": ["Give me a hand with the bullring?"]},
+	"mazo_d_reme_0": {"es": ["A tu tía le tengo apartá una de sombra. La de siempre.", "Por cierto, te acompaño en el sentimiento. Qué bien cantó la chica de la guitarra en el entierro.", "¿La máquina de coser? Una buenísima. La tengo en casa, pero pesa un quintal. El día que abramos la plaza la bajo, pa rematar las almohadillas."], "en": ["I’ve saved your aunt a seat in the shade. Her usual.", "Sorry for your loss, by the way. That girl with the guitar sang beautifully at the funeral.", "The sewing machine? A beauty. It’s at home, but it’s a brute to shift. I’ll bring it down the day we open the bullring, to finish the seat cushions."]},
+	"mazo_d_ayuda_0": {"es": ["Cuanto antes abramos, antes la ves. ¿Me echas una mano con la plaza?"], "en": ["The sooner we open, the sooner you’ll see it. Give me a hand with the bullring?"]},
 	"mazo_d_luego_0": {"es": ["¿Te guardo el sitio?"], "en": ["Shall I save you a seat?"]},
 	"mazo_d_sombra_0": {"es": ["¡Oye! Que si quieres sombra, me acaba de quedar una."], "en": ["Hey! If you want shade, a seat just freed up."]},
 	"mazo_d_obra_0": {"es": ["En el cartel de la puerta pone lo que cuesta el arreglo. Con quince puntos cívicos abrimos."], "en": ["Look at the sign by the door. Fifteen civic points and we’re open."]},
@@ -9400,14 +9422,15 @@ const TX := {
 	"mazo_d_familia_5": {"es": ["~~Mira por debajo de la ventanilla.~~","Tú sí."], "en": ["~~She looks under the counter.~~","You are."]},
 	"mazo_d_familia_6": {"es": ["Nicolás, tu padre tiene un sitio en el callejón desde antes de que tú tuvieras dientes."], "en": ["Nicolás, I had a place behind that barrier before you had teeth."]},
 	"mazo_d_familia_7": {"es": ["Pues siéntese en el callejón. Pero venga."], "en": ["Then sit there. Just come."]},
-	"mazo_d_familia_8": {"es": ["Pruébatelo. Te he sacao dos dedos de la taleguilla."], "en": ["Try it on. I let the breeches out an inch."]},
-	"mazo_d_familia_9": {"es": ["Padre, que yo quiero ser recortaor."], "en": ["Dad, I want to dodge bulls."]},
+	"mazo_d_familia_8": {"es": ["Pruébate el traje de luces. Te he sacao dos dedos de la taleguilla."], "en": ["Try on the matador’s suit. I let the breeches out an inch."]},
+	"mazo_d_familia_9": {"es": ["Padre, que yo quiero ser recortaor. Sin capa ni espada. Esquivar al toro a cuerpo limpio."], "en": ["Dad, I want to dodge bulls. No cape, no sword. Just me and my legs."]},
 	"mazo_d_familia_10": {"es": ["Ya. De chico querías ser una excavadora."], "en": ["Right. As a kid you wanted to be a digger."]},
 	"mazo_d_familia_11": {"es": ["¿Cuántos de mi quinta quieren ser toreros? El toreo se acaba, padre. El futuro son los recortes."], "en": ["How many lads my age want to be matadors? Bullfighting’s dying out. Dodging is the future."]},
 	"mazo_d_familia_12": {"es": ["¿Y te tiene que avisar el reloj de que viene el toro?"], "en": ["Does your watch tell you when the bull’s coming?"]},
 	"mazo_d_familia_13": {"es": ["Hay que estar más fuerte y tener más maña. Usté le mueve el trapo y el toro se va al trapo. Yo le muevo la cintura y la tengo que quitar de ahí con el toro encima."], "en": ["It takes more strength and skill. You wave a cape and the bull follows it. I move my hips and have to get them out of the way."]},
 	"mazo_d_familia_14": {"es": ["Llevas seis meses corriendo detrás de un reloj y de momento va ganando el reloj."], "en": ["You’ve spent six months chasing a watch. The watch is winning."]},
 	"mazo_d_fecha_0": {"es": ["¿Qué día le pongo al concurso? El veinte de noviembre me lo ha tachao tu padre."], "en": ["What date shall I put down? Your dad crossed out the twentieth of November."]},
+	"mazo_d_traer_0": {"es": ["Tú vete al ruedo con el Nico, que yo mientras vía por la máquina de coser."], "en": ["You go and join Nico in the ring. I’ll fetch the sewing machine meanwhile."]},
 	"mazo_d_misa_0": {"es": ["¿Otra vez la misa de Franco?"], "en": ["Another mass for Franco?"]},
 	"mazo_d_misa_1": {"es": ["Yo a Franco no lo echo de menos. A ver si te enteras."], "en": ["I don’t miss Franco. Get that through your head."]},
 	"mazo_d_misa_2": {"es": ["¿Y quién la ha encargao?"], "en": ["Who arranged it then?"]},
@@ -9432,11 +9455,11 @@ const TX := {
 	"mazo_d_dos_0": {"es": ["La Paca y yo. Le pillé un pie con el pedal."], "en": ["Paca and me. Caught her foot under the treadle."]},
 	"mazo_d_hielo_0": {"es": ["¿Se le nota mucho? ¡Mira que le dije que se pusiera hielo! Menudo viaje le di con el pedal."], "en": ["Is it that bad? I told her to put ice on it. That treadle caught her good."]},
 	"mazo_d_noche_0": {"es": ["Me la trajo la Paca la noche que se murió tu tía.","Me dijo «Échame una mano, que pesa la condená». Y yo, «¿La máquina?». Y ella, «¿Pues quién va a ser, Reme?»."], "en": ["Paca brought it the night your aunt died.","She said “Give me a hand, the old thing weighs a ton.” I said “The machine?” She said “Who else, Reme?”"]},
-	"mazo_d_salida_0": {"es": ["Oye.","Cuando te he dicho que fue la noche que se murió tu tía… Yo eso lo sé ahora.","Yo me enteré a la mañana siguiente, cuando tocaron a muerto.","Aquella noche la Paca me dijo que tu tía se había comprao una eléctrica."], "en": ["Hey.","When I said it was the night your aunt died… I know that now.","I only found out the next morning, when the bells tolled.","That night Paca said your aunt had bought an electric one."]},
+	"mazo_d_salida_0": {"es": ["Oye.", "Cuando te he dicho que fue la noche que se murió tu tía… Yo eso lo sé ahora.", "Yo me enteré a la mañana siguiente, cuando tocaron las campanas a muerto.", "Aquella noche la Paca me dijo que tu tía se había comprao una eléctrica.", "Digo yo una cosa. ¿No es mucha casualidad que la Paca le sacara la máquina la misma noche que se murió?"], "en": ["Hey.", "When I said it was the night your aunt died… I know that now.", "I only found out the next morning, when the bells tolled for her.", "That night Paca said your aunt had bought an electric one.", "Here’s a thought. Bit of a coincidence, isn’t it? Paca taking the machine out of there the very night she died?"]},
 	"mazo_d_entrega_0": {"es": ["Hay que aflojarle esto una miaja o cuando das pa atrás te se hace un gurruño."], "en": ["Loosen this a touch or it tangles when you reverse."]},
 	"mazo_d_entrega_1": {"es": ["¿Ves?"], "en": ["See?"]},
 	"mazo_d_entrega_2": {"es": ["~~La Josefa pasa la mano por la tapa. Unos segundos de pedal.~~"], "en": ["~~Josefa runs a hand over the lid and steps on the treadle.~~"]},
-	"mazo_d_entrega_3": {"es": ["Doce, veinticuatro, treinta y seis… Pero si te dio treinta.","¡Josefa, que te debía dinero la Eufrasia a ti!"], "en": ["Twelve, twenty-four, thirty-six… But she lent you thirty.","Josefa, Eufrasia owed you money!"]},
+	"mazo_d_entrega_3": {"es": ["Doce, doce y doce, treinta y seis mil. ¡Pero si te prestó treinta!", "¡Josefa, que has pagao seis mil de más! ¡Que te debía dinero la Eufrasia a ti!"], "en": ["Twelve and twelve and twelve, thirty-six thousand. But she only lent you thirty!", "Josefa, you paid six thousand too much! Eufrasia owed you money!"]},
 	"mazo_d_entrega_4": {"es": ["Las seis mil se las perdoné el día del entierro."], "en": ["I forgave the six thousand on the day of the funeral."]},
 	"mazo_d_entrega_5": {"es": ["¿Perdonaste a la Eufrasia?"], "en": ["You forgave Eufrasia?"]},
 	"mazo_d_entrega_6": {"es": ["Las seis mil."], "en": ["The six thousand."]},

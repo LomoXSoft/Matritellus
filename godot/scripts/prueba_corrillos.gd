@@ -61,13 +61,14 @@ func run(t,g) -> void:
 		var scene: String = "gc_" + id
 		var row: Array = s.PAIRS.get(key_gc,["gachitas",scene])
 		var seen := []
-		for order in 2:
-			var talk := {"a":cook if order==0 else neighbour,"b":neighbour if order==0 else cook}
+		# One meeting per scene, and at least one from each side: every scene of the pair has to come up.
+		for turn in maxi(2,row.size()-1):
+			var talk := {"a":cook if turn%2==0 else neighbour,"b":neighbour if turn%2==0 else cook}
 			s.choose(talk,key_gc,g)
 			if talk.a.id!=row[0] or talk.topic not in row.slice(1) or not talk.scripted is Array or talk.scripted.size()!=4:
 				missing.append(id)
 			seen.append(talk.topic)
-		if scene not in seen:
+		if scene not in seen or not row.slice(1).all(func(one): return one in seen):
 			missing.append(id)
 	t._check(missing.is_empty(),"Gachitas has personal scenes for %d neighbours in either order. Missing %s" % [neighbours,missing])
 	var passer = preload("res://scripts/npc.gd").new()
