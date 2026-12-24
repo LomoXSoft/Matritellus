@@ -55,6 +55,8 @@ var _heads: Array = []               # the pieces of the knockable ones' heads (
 var _glow: MultiMeshInstance3D       # a soft glow over each, past where its own glass is drawn
 var _glow_mat: ShaderMaterial
 var _glow_of := {}                   # spot index -> its glow's instance
+var _arms_of := {}                   # spot index -> where each head is, for a lamp with several arms (one light in the middle, a glow at each)
+var _more_of := {}                   # ...and the instances of the glows after the first
 var _glow_dirty := false
 var _far_seen := Vector2(-1, -1)     # (Parts.draw, Parts.detail) last put to the heads and the glow
 var _hybrid                          # optional single-camera Madridejos experiment
@@ -194,6 +196,12 @@ func add_lamp(p: Vector3, body: Node3D = null, glass: Array = []) -> void:
 	_glow_dirty = true
 	if body != null:
 		_lamp_of[i] = [body, glass, true]
+		var arms: Array = []
+		for gm in glass:
+			if gm is Node3D and Vector2(gm.global_position.x - p.x, gm.global_position.z - p.z).length() > 0.5:
+				arms.append(gm.global_position)
+		if arms.size() > 1 and arms.size() == glass.size():
+			_arms_of[i] = arms
 		# its glass, and the biggest other piece up there (the lantern's hat, the disc's shell): the rest of the head --
 		# corners, rim, collars, a draw call each -- goes as Parts.thin says, too small to miss
 		var hat: MeshInstance3D = null
@@ -258,16 +266,30 @@ func _build_glow() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = quad
-	mm.instance_count = _lamps.size()
+	var total := _lamps.size()
+	for i in _arms_of:
+		total += _arms_of[i].size() - 1
+	mm.instance_count = total
 	_glow_of.clear()
+	_more_of.clear()
+	var next := _lamps.size()
 	for k in range(_lamps.size()):
 		var i: int = _lamps[k]
 		_glow_of[i] = k
 		mm.set_instance_transform(k, _glow_at(i, standing(i)))
+		if _arms_of.has(i):
+			_more_of[i] = []
+			for j in range(1, _arms_of[i].size()):
+				mm.set_instance_transform(next, _glow_at(i, standing(i), j))
+				_more_of[i].append(next)
+				next += 1
 	_glow.multimesh = mm
 
-func _glow_at(i: int, lit: bool) -> Transform3D:
-	return Transform3D(Basis() if lit else Basis.from_scale(Vector3.ZERO), spots[i])
+func _glow_at(i: int, lit: bool, arm := 0) -> Transform3D:
+	if _arms_of.has(i):
+		return Transform3D(Basis() if lit else Basis.from_scale(Vector3.ZERO), _arms_of[i][arm])
+	var up: float = game.world.lamp_glow_up.get(spots[i], 0.0)          # (a tall mast: its light hangs under its lamps)
+	return Transform3D(Basis() if lit else Basis.from_scale(Vector3.ZERO), spots[i] + Vector3.UP * up)
 
 ## whether the lantern at spot i stands (one that cannot be knocked down always does)
 func standing(i: int) -> bool:
@@ -291,6 +313,8 @@ func _watch_broken() -> void:
 			_hybrid.dirty = true
 		if _glow != null and _glow.multimesh != null and _glow_of.has(i):
 			_glow.multimesh.set_instance_transform(int(_glow_of[i]), _glow_at(i, up))
+			for j in range(_more_of.get(i, []).size()):
+				_glow.multimesh.set_instance_transform(int(_more_of[i][j]), _glow_at(i, up, j + 1))
 		for gm in e[1]:
 			if not is_instance_valid(gm):
 				continue

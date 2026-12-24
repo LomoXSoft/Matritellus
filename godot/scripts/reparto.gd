@@ -204,6 +204,10 @@ func distant(pp: Vector2) -> bool:
 	return rider != null and rider.p.distance_squared_to(pp) > FAR_SQ
 
 func tick(dt: float, pp: Vector2) -> void:
+	if rider and spill > 0.0:
+		driver.tick_bark(dt)
+		_spill_tick(dt, pp)
+		return
 	if not rider:
 		if not _spawn(pp):
 			wait = 6.0

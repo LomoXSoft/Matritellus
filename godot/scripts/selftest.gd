@@ -17564,7 +17564,7 @@ func _cuevas_checks() -> void:
 			blocked += 1
 		else:
 			print("  cuevas: nothing in the way from %s to %s" % [str(way[0]), str(way[1])])
-	var free: bool = not ray.call(Vector2(5.0, 1.7), Vector2(30.0, 1.7), 0.9) and not ray.call(Vector2(45.9, 14.0), Vector2(45.9, 3.4), 1.4) and not ray.call(Vector2(20.0, 26.0), Vector2(20.0, 1.2), 1.2)
+	var free: bool = not ray.call(Vector2(5.0, 1.7), Vector2(30.0, 1.7), 0.9) and not ray.call(Vector2(45.9, 14.0), Vector2(45.9, 3.4), 1.4) and not ray.call(Vector2(cv.DOOR_X, 26.0), Vector2(cv.DOOR_X, 1.2), 1.2) and not ray.call(Vector2(28.0, 26.0), Vector2(28.0, 1.2), 1.2)      # (straight to its door, and past the trailer of explanadas_n4.gd)
 	_check(blocked == ways.size() and free, "its front, its doors, the bar, the terrace, the ramp, the fence and the sheds stop you (%d of %d); the pavement, the lot before it and the car shelter are free" % [blocked, ways.size()])
 	var nearest := 99.0
 	for q in cv.yard:
@@ -19060,20 +19060,20 @@ func _relief_checks() -> void:
 	var curb_posts := {}
 	var curb_counts := {}
 	for plot in W.street_plots:
-		if plot.id in ["turleque", "reyes_nueva", "vista_alegre", "don_pedro"] or (plot.id == "borde_solar" and plot.has("lamps")):
+		if plot.id in ["turleque", "reyes_nueva", "vista_alegre", "don_pedro"] or (plot.has("lamps") and (plot.id == "borde_solar" or plot.has("acceso"))):
 			var street_id: String = plot.site if plot.id == "borde_solar" else plot.id
 			curb_counts[street_id] = plot.lamps.size()
 			for row in plot.lamps:
 				curb_posts[row[0]] = true
-	var expected_curbs := {"turleque": 9, "reyes_nueva": 4, "vista_alegre": 3, "don_pedro": 3, "ortega": 2, "ugena": 1}
-	_check(curb_counts == expected_curbs and curb_posts.size() == 22,
+	var expected_curbs := {"turleque": 9, "reyes_nueva": 4, "vista_alegre": 3, "don_pedro": 3, "ortega": 2, "ugena": 1, "acceso_norte": 7}
+	_check(curb_counts == expected_curbs and curb_posts.size() == 29,
 		"distinct curb lamps by street (%s)" % str(curb_counts))
 	var supports := {}
 	for i in urban.posts.size():
 		var post: RigidBody3D = urban.posts[i]
 		var anchor: Vector2 = post.get_meta("p")
 		# The first 18 are Santa Ana's surveyed panels.
-		supports[post] = MapData.at(anchor, 0.005 if i < 18 else MapData.sunk(anchor))
+		supports[post] = post.get_meta("pie") if post.has_meta("pie") else MapData.at(anchor, 0.005 if i < 18 else MapData.sunk(anchor))
 	for lamp in W.lamp_bodies:
 		if lamp.body.get_parent() == urban:
 			var anchor: Vector2 = lamp.body.get_meta("p")
@@ -21755,7 +21755,9 @@ func _ruta_checks(pictures := false) -> void:
 	var mj = g.world.get("matojos")
 	if mj != null and mj.ready_done:
 		var ave_n: int = int(mj.avenue_trees)
-		_check(ave_n >= 250, "the old Madrid–Cádiz pavements are lined with shade trees where there are no constructions (%d trees in alcorques)" % ave_n)
+		# (297 until 0.6.2, 211 since 0.6.3: about 60 went with the south access, which has none (acceso_sur.gd sin_arboles),
+		# and the rest with the forecourts of the N-IV, which plant their own)
+		_check(ave_n >= 190, "the old Madrid–Cádiz pavements are lined with shade trees where there are no constructions (%d trees in alcorques)" % ave_n)
 		# An open stretch between Turleque and Santa Ana used to fall inside
 		# one giant rectangle around every street sign in town.
 		var avenue_point := Vector2(700.665, -421.168)
@@ -26840,9 +26842,11 @@ func _radio_live_checks() -> void:
 ## Several checks one after another in the same town, so that it is loaded once. Only checks that leave the town as they
 ## found it: the texts, and the scripts that look at places. The others end the run by themselves and go on their own.
 const LOTE_TEXTOS := ["palabros", "castellano", "italiano", "portugues", "brasileiro", "japones"]
-const LOTE_SITIOS := {"frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4",
+const LOTE_SITIOS := {"frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4",
 	"caminohondo": "prueba_camino_hondo", "avenidanorte": "prueba_avenida_norte", "zurbaran": "prueba_zurbaran",
-	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel"}
+	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel",
+	"accesosur": "prueba_acceso",
+	"manzanas": "prueba_manzanas", "senales": "prueba_senales"}
 
 func _lote(asked: PackedStringArray) -> void:
 	var names: Array = []
@@ -26860,6 +26864,7 @@ func _lote(asked: PackedStringArray) -> void:
 			"portugues": await _portugues_checks()
 			"brasileiro": await _brasileiro_checks()
 			"japones": await _japones_checks()
+			"cuevas": await _cuevas_checks()
 			_:
 				if LOTE_SITIOS.has(n):
 					await load("res://scripts/%s.gd" % LOTE_SITIOS[n]).new().run(self, g)
@@ -41391,6 +41396,7 @@ func _tour_camera_checks() -> void:
 							nm = "%s/%s [%s]" % [c.get_parent().name, nm, (up.get_script().resource_path.get_file() if up != null else "-")]
 						where += " cam (%.1f, %.1f, %.1f)" % [(cam as Vector3).x, (cam as Vector3).y, (cam as Vector3).z]
 						where += " hit %s at (%.1f, %.1f, %.1f)" % [nm, (hit["position"] as Vector3).x, (hit["position"] as Vector3).y, (hit["position"] as Vector3).z]
+				where += " of %s, facing (%.2f, %.2f), cams (%.1f, %.1f, %.1f) (%.1f, %.1f, %.1f)" % [str(t.get("owner", "?")), n.x, n.y, s[0].x, s[0].y, s[0].z, s[1].x, s[1].y, s[1].z]
 				where += " face %s %s" % [face.call(s[0]), face.call(s[1])]
 		# the places as they were before (7 m out towards the nearest street, along it 2.5 m either way)
 		var p: Vector2 = t["p"]
@@ -46490,6 +46496,11 @@ func _run() -> void:
 		print("ALUMBRADO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--resto-n4"):  # the rest of the old Madrid–Cádiz road (resto_n4.gd)
+		await preload("res://scripts/prueba_resto_n4.gd").new().run(self,g)
+		print("RESTO-N4 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--explanadasn4"):  # the forecourts by the Mercamona (explanadas_n4.gd)
 		await preload("res://scripts/prueba_explanadas_n4.gd").new().run(self,g)
 		print("EXPLANADASN4 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
@@ -51152,6 +51163,12 @@ func _run() -> void:
 		print("MOTOGOLPES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--atropellos"):
+		shots = OS.get_cmdline_user_args().has("--window")
+		await preload("res://scripts/prueba_atropellos.gd").new().run(self,g)
+		print("ATROPELLOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--saltomoto"):
 		await preload("res://scripts/prueba_saltomoto.gd").new().run(self,g)
 		print("SALTOMOTO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
@@ -51301,6 +51318,18 @@ func _run() -> void:
 		g.phase = "selfshot"
 		g.hud.cine(false)
 		g.dlg = null
+		var bar_c: Vector2 = g.props.terrazas[1]["p"]
+		var bar_y := MapData.height(bar_c)
+		var was: Array = [Vector3(bar_c.x + 13, bar_y + 6.5, bar_c.y + 9), Vector3(bar_c.x - 9, bar_y + 4.0, bar_c.y + 11), Vector3(bar_c.x, bar_y + 1.2, bar_c.y)]
+		var air := get_tree().root.get_world_3d().direct_space_state
+		print("LLEGADA the terrace shot: before %s clear %s, now %s" % [str(was), str(g._path_clear(air, was)), str(g._fly_shots[2])])
+		for sh_k in [["antes", was], ["iglesia", g._fly_shots[0]], ["plaza", g._fly_shots[1]], ["terraza", g._fly_shots[2]], ["molino", g._fly_shots[3]]]:
+			for step in [0.0, 0.5, 1.0]:
+				g.cam.position = (sh_k[1][0] as Vector3).lerp(sh_k[1][1], step)
+				g.cam.look_at(sh_k[1][2])
+				await _frames(12)
+				await _shot("llegada_%s_%d" % [sh_k[0], int(step * 10)])
+		_check(g._path_clear(air, g._fly_shots[2]), "the opening's terrace is seen all along the camera's glide, a metre off any wall")
 		for step in [0.0, 0.6, 1.0]:
 			g.cam.position = (last[0] as Vector3).lerp(last[1], step)
 			g.cam.look_at(last[2])

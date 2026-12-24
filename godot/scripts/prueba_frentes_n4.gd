@@ -43,8 +43,12 @@ func run(t, g) -> void:
 	bad = ""
 	for q: Array in [[S.at(112.0, 6.4), S.at(112.0, 22.0)], [S.at(127.0, 6.4), S.at(127.0, 22.0)], [S.at(76.5, 6.2), S.at(76.5, 20.0)], [S.at(66.0, -6.6), S.at(86.0, -6.6)],
 			[S.at(150.0, 11.6), S.at(195.0, 11.6)], [S.at(160.0, -9.0), S.at(215.0, -9.0)]]:
-		if t._parcel_wall(space, q[0], q[1]):
-			bad += " (%.0f, %.0f)" % [q[0].x, q[0].y]
+		var y: float = maxf(MapData.height(q[0]), MapData.height(q[1])) + 1.0
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(q[0].x, y, q[0].y), Vector3(q[1].x, y, q[1].y))
+		ray.exclude = g.cars.filter(func(c): return is_instance_valid(c)).map(func(c): return c.get_rid())      # (the neighbours' cars stand in their bays: _tend_cars)
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty():
+			bad += " (%.0f, %.0f) by %s of %s at %s" % [q[0].x, q[0].y, hit["collider"].name, hit["collider"].get_parent().name, hit["position"]]
 	for sg in MapData.segs:
 		if int(sg.road["k"]) == 1 and Rect2(836, 560, 14, 110).has_point((sg.a + sg.b) / 2.0) and t._parcel_wall(space, sg.a, sg.b):
 			bad += " track"

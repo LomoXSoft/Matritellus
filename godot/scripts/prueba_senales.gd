@@ -22,6 +22,7 @@ func run(t,g) -> void:
 	var closest := INF
 	var margin := INF
 	var spacing := INF
+	var twins := []                      # the two discs side by side on each splitter of the south access (acceso_sur.gd)
 	var correct := true
 	for i in signs.posts.size():
 		var b: RigidBody3D = signs.posts[i]
@@ -30,7 +31,11 @@ func run(t,g) -> void:
 		types[k] = types.get(k,0)+1
 		standing = standing and b.freeze and b.get_meta("kind","")=="sign" and b.collision_layer==16
 		for j in i:
-			spacing = minf(spacing,b.position.distance_to(signs.posts[j].position))
+			var apart: float = b.position.distance_to(signs.posts[j].position)
+			if b.has_meta("pie") and signs.posts[j].has_meta("pie") and k=="keep" and signs.posts[j].get_meta("panel")=="no" and apart<1.55:
+				twins.append(apart)
+				continue
+			spacing = minf(spacing,apart)
 		if i<signs.fixed:
 			for seg in MapData.segs:
 				if seg.road.k==0:
@@ -43,9 +48,10 @@ func run(t,g) -> void:
 				correct = correct and not g.traffic.one_way_ok(src.x,src.y)
 				u = -u
 			correct = correct and Vector2(sin(b.rotation.y),cos(b.rotation.y)).dot(u)>0.99
-	t._check(types.get("walk",0)>8 and types.get("no",0)>0 and signs.fixed==33 and types.get("stop",0)==2 and types.get("thirty",0)==1 and types.get("yield",0)>=7 and types.get("hump",0)==2 and types.get("limit",0)==1,"street furniture %s"%str(types))
+	t._check(types.get("walk",0)>8 and types.get("no",0)>0 and signs.fixed==46 and types.get("stop",0)==2 and types.get("thirty",0)==1 and types.get("yield",0)>=7 and types.get("hump",0)==2 and types.get("limit",0)==1,"street furniture %s"%str(types))
 	t._check(correct and standing,"standing breakable signs matching the traffic directions")
 	t._check(spacing>1.55 and closest>2.65 and margin>0.3,"posts %.2f m apart or more, %.2f m from centre lines at the fork, %.2f m outside asphalt elsewhere"%[spacing,closest,margin])
+	t._check(twins.size()==3 and twins.min()>0.95,"south access | the pairs of discs on the splitters %s"%str(twins))
 	t._check(street.islands==5 and street.bars==52 and street.trees.size()==17,"five painted refuges, six crossings and two rows of trees")
 	t._check(monument.discs==4 and MapData.on_deck(monument.CENTRE+Vector2(4.5,0)) and MapData.on_deck(monument.CENTRE+Vector2(2,0)),"four roundels and walkable stone tiers")
 	var safe: bool = street.has_meta("landscaped_outdoors")
@@ -55,7 +61,7 @@ func run(t,g) -> void:
 			if seg.road.k==0 and MapData.seg_point(seg,root).distance_squared_to(root)<9.0:
 				safe = false
 	t._check(safe,"all new trunks at least three metres from traffic axes")
-	t._check(signs.lamps==31 and signs.layout.is_empty(),"Santa Ana, Turleque, Reyes Católicos, Ortega, Vista Alegre, Consuegra and Don Pedro lamp posts and temporary crossing data released")
+	t._check(signs.lamps==38 and signs.layout.is_empty(),"Santa Ana, Turleque, Reyes Católicos, Ortega, Vista Alegre, Consuegra, Don Pedro and south access lamp posts and temporary crossing data released")
 	var post: RigidBody3D = signs.posts[0]
 	var before := post.global_transform
 	var hit: Array = g.props.punch(post.get_meta("p"),Vector2.RIGHT)

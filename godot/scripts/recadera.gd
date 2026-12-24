@@ -448,6 +448,21 @@ func tick(dt: float, input: float, turn: float, brake: bool) -> void:
 	if _stopping and speed < 0.3 and not jump.active():
 		dismount()
 
+## Whoever is riding about the town -- bikes, scooters, motorbikes, the elders' electric chairs -- in front of the car or
+## the motorbike you drive (game.gd _run_into). The one hit, or null.
+func hit_rider(c):
+	if neighbour == null:
+		return null
+	for errand in [neighbour] + couriers + youth:
+		if errand.rider == null or errand.spill > 0.0 or not errand.rider.visible or errand.bike == c:
+			continue
+		for o in [c.off, -c.off]:
+			var from: Vector2 = errand.rider.p - (c.p + Vector2(sin(c.h), cos(c.h)) * o)
+			if from.length_squared() <= (c.r + 0.65) * (c.r + 0.65):
+				errand.knock_off(c.vel, from)
+				return errand
+	return null
+
 # A rival supplies steering and throttle, never a prescribed travel time.
 # The same sweep, wheelbase, suspension and riding pose serve both riders.
 func advance(state, dt: float, input: float, turn: float, driving: bool, braking: bool, stopping := false) -> float:

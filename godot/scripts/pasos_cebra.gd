@@ -130,6 +130,8 @@ func _index(z: Crossing) -> void:
 				_cells[key] = []
 			_cells[key].append(z)
 
+const AccesoSur := preload("res://scripts/acceso_sur.gd")
+
 func _init() -> void:
 	for s in MapData.segs:
 		var h: String = s.road["h"]
@@ -140,9 +142,10 @@ func _init() -> void:
 			continue
 		# There are no zebra bars at Vista Alegre's exit onto the highway.
 		# The stop line is drawn by the street plot.
-		if s.na != 296 and MapData.degree(s.na) >= 3:
+		# The south access has one zebra only, drawn by its own plot (acceso_sur.gd).
+		if s.na != 296 and MapData.degree(s.na) >= 3 and not AccesoSur.sin_paso(s.a):
 			crossings.append(Crossing.new(s.na, s.nb, hw))
-		if s.nb != 296 and MapData.degree(s.nb) >= 3:
+		if s.nb != 296 and MapData.degree(s.nb) >= 3 and not AccesoSur.sin_paso(s.b):
 			crossings.append(Crossing.new(s.nb, s.na, hw))
 	# Nearly parallel arms share one mouth (e.g. the two halves of Santa
 	# Ana). Resolve them first, then move perpendicular crossings apart.

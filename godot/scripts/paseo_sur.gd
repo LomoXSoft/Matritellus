@@ -251,7 +251,8 @@ func _farola(s: float, z: float) -> void:
 	var pane := Parts.part("box", 0xfff2ca, Vector3(0, 7.585, to * 1.75), Vector3(0.18, 0.035, 0.5))
 	mast.add_child(pane)
 	_commit_merged(mast)
-	W.lamp_bodies.append({"at": mast.global_position + Vector3.UP * 7.5, "body": mast, "glass": [pane], "rad": 0.28})
+	# the light is the lamp's head, out on its arm (the user, 24 Dec 2026: «La luz de las farolas no viene de las bombillas»)
+	W.lamp_bodies.append({"at": pane.global_position + Vector3.DOWN * 0.1, "body": mast, "glass": [pane], "rad": 0.28})
 	masts.append(mast)
 	feet.append(spot(s, z))
 

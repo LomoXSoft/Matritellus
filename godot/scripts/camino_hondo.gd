@@ -23,6 +23,7 @@ const SOUTH := [Vector2(418.75, -338.63), FRONT_END]
 ## the front of panels across the road: its south-east end, its north-west one, and where its side meets the shed's
 const PANELS := [Vector2(361.9, -367.7), Vector2(352.0, -377.1)]
 const PANELS_IN := Vector2(357.0, -356.85)
+const SHUT_TAG := Vector2(357.09, -367.61)       # the wall of the peñas' paint (props.gd) that the panels left inside the yard
 const PLOT_WALL := [Vector2(365.4, -351.8), Vector2(357.15, -356.75)]
 
 const SHED := [Vector2(365.52, -351.65), Vector2(372.89, -349.55), Vector2(371.67, -345.51), Vector2(369.77, -344.76), Vector2(363.61, -345.55)]
@@ -424,6 +425,13 @@ func _walls_under(p: Array, key, top: Callable, lid = "fibro") -> void:
 		roof(t, lid)
 
 # ---------------- across the road ----------------
+## where that paint hangs now: on the side wall of pale blocks, towards the open plot and near the road.
+## [the old wall, the middle of the new one, outwards, metres of plain wall]
+static func tag_wall() -> Array:
+	var d := (PANELS[0] - PANELS_IN).normalized()
+	var out := Vector2(-d.y, d.x)
+	return [SHUT_TAG, PANELS_IN + d * 8.0 + out * THICK / 2.0, out, 5.0]
+
 func _panels_front() -> void:
 	var a: Vector2 = PANELS[0]
 	var b: Vector2 = PANELS[1]
@@ -531,7 +539,7 @@ func _lamps() -> void:
 		for l: Vector3 in W.lamp_spots:
 			taken = taken or Vector2(l.x, l.z).distance_to(best) < 12.0
 		for l: Dictionary in W.lamp_bodies:
-			taken = taken or Vector2(l["at"].x, l["at"].z).distance_to(best) < 12.0
+			taken = taken or Vector2(l["body"].global_position.x, l["body"].global_position.z).distance_to(best) < 12.0
 		if not taken:
 			_lamp(best)
 
@@ -565,7 +573,8 @@ func _lamp(p: Vector2) -> void:
 	var pane := Parts.part("box", 0xfff2ca, Vector3(0, 6.7, 1.25), Vector3(0.17, 0.035, 0.46))
 	mast.add_child(pane)
 	_commit_merged(mast)
-	W.lamp_bodies.append({"at": mast.global_position + Vector3.UP * 6.6, "body": mast, "glass": [pane], "rad": 0.26})
+	# the light is the lamp's head, out on its arm (the user, 24 Dec 2026: «La luz de las farolas no viene de las bombillas»)
+	W.lamp_bodies.append({"at": pane.global_position + Vector3.DOWN * 0.1, "body": mast, "glass": [pane], "rad": 0.26})
 	masts.append(mast)
 	feet.append(p)
 

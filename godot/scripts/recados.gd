@@ -41,6 +41,10 @@ var stuck := 0.0
 var last_motor := false
 var next_moped := 1
 var exhaust := AudioStreamPlayer3D.new()
+var spill := 0.0                    # seconds since your car knocked them off (0: riding)
+var spills := 0                     # how many times (for the tests)
+var _slide := Vector2.ZERO          # what is left of the machine's skid along the ground
+var _side := 1.0                    # which way it went over
 
 func setup(game) -> void:
 	G = game
@@ -122,6 +126,9 @@ func _process(_dt: float) -> void:
 	exhaust.stream_paused = G.paused or G.indoors or G.phase not in ["free", "play", "talking"]
 
 func reset() -> void:
+	if spill > 0.0 and rider:
+		rider.knock_clear()
+	spill = 0.0
 	exhaust.stop()
 	set_process(false)
 	if rider:
@@ -307,7 +314,72 @@ func ready_to_ride(dt: float) -> bool:
 			_warm_next()
 	return wait <= 0.0
 
+## Run into by your car at some speed (a player's idea, 24 Dec 2026: «que si voy conduciendo un coche pueda chocarme con
+## motoristas y salgan volando»; the user: «Aplicable a patinetes, bicis y sillas eléctricas»): the rider flies as anybody
+## on foot does, the machine goes over and skids, and once they are up they walk back to it and ride on.
+func knock_off(hit: Vector2, from: Vector2) -> void:
+	spill = 0.001
+	spills += 1
+	speed = 0.0
+	stuck = 0.0
+	exhaust.stop()
+	if bike.motor:
+		bike.unseat(rider)
+	bike.pose(0.0, 0.0, 0.0)
+	rider.vis.position = Vector3.ZERO
+	rider.vis.rotation = Vector3.ZERO
+	var right := Vector2(cos(rider.h), -sin(rider.h))
+	_side = -1.0 if right.dot(hit) > 0.0 else 1.0
+	_slide = hit.limit_length(14.0) * 0.55
+	rider.knock_launch(hit * 0.9 + from, 5.0 + hit.length() * 0.35, randf_range(6.0, 14.0) * (1.0 if randf() < 0.5 else -1.0))
+
+func _spill_tick(dt: float, pp: Vector2) -> void:
+	spill += dt
+	stuck = 0.0
+	if rider.p.distance_to(pp) > 118.0 and not G.sees(rider.p) and not G.sees(Vector2(bike.global_position.x, bike.global_position.z)):
+		reset()
+		wait = _interval()
+		return
+	# the machine: over on its side, and along the ground until it stops or meets something
+	var at := Vector2(bike.global_position.x, bike.global_position.z)
+	if _slide.length() > 0.2:
+		var step := _slide * dt
+		var eye := Vector3(at.x, MapData.foot(at) + 0.45, at.y)
+		var ahead := Vector3(step.x, 0.0, step.y) + Vector3(_slide.x, 0.0, _slide.y).normalized() * 0.8
+		if G.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + ahead, G.ON_FOOT_MASK, [rider.get_rid()])).is_empty():
+			at += step
+			_slide = _slide.move_toward(Vector2.ZERO, 11.0 * dt)
+		else:
+			_slide = Vector2.ZERO
+	var over := smoothstep(0.0, 0.34, spill)
+	bike.basis = Basis(Vector3.UP, bike.rotation.y) * Basis(Vector3.BACK, _side * 1.42 * over)
+	bike.global_position = Vector3(at.x, MapData.foot(at) + (0.36 if bike is Mobility else 0.2) * over, at.y)
+	if rider.is_knocked():
+		rider.knock_tick(dt)
+		return
+	# up again: back to it on foot, and on with the ride
+	var way := at - rider.p
+	if way.length() > 1.05 and spill < 16.0:
+		var f := way.normalized()
+		rider.h = rotate_toward(rider.h, atan2(f.x, f.y), dt * 7.0)
+		rider.walk(f, 2.7)
+		rider.sync()
+		rider.anim(true, dt, 2.7)
+		return
+	spill = 0.0
+	rider.p = at
+	rider.h = bike.rotation.y
+	rider.global_position.y = MapData.foot(at)
+	rider.reset_physics_interpolation()
+	_place(0.0, 0.0, 0.0)
+	bike.reset_physics_interpolation()
+	if bike.motor:
+		exhaust.play()
+
 func tick(dt: float, pp: Vector2) -> void:
+	if rider and spill > 0.0:
+		_spill_tick(dt, pp)
+		return
 	if not rider:
 		if not _spawn(pp):
 			wait = randf_range(4.0, 9.0)

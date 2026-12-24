@@ -181,7 +181,7 @@ func tick(dt: float,pp: Vector2) -> void:
 	if not rider:
 		return
 	driver.tick_bark(dt)
-	if said or age<1.6 or driver.p.distance_squared_to(pp)>13*13:
+	if said or spill>0.0 or age<1.6 or driver.p.distance_squared_to(pp)>13*13:
 		return
 	if mate and slot==0 and driver.p.distance_squared_to(mate.driver.p)<100:
 		driver.bark(Loc.t("moto_colegas").pick_random())

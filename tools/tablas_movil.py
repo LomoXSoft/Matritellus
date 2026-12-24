@@ -9,7 +9,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 TABLES = {'casas_calles': 'HOUSES', 'loc': 'TX', 'loc_br': 'BR',
-          'loc_it': 'IT', 'loc_ja': 'JA', 'loc_pt': 'PT'}
+          'loc_it': 'IT', 'loc_ja': 'JA', 'loc_pt': 'PT',
+          'loc_cas': 'CAS'}
 ROOT = Path(__file__).resolve().parents[1]
 
 

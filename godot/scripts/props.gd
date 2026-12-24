@@ -1028,6 +1028,19 @@ func _place_tags() -> void:
 	picked.resize(by_hand + (picked.size() - by_hand) / Creator.PENAS.size() * Creator.PENAS.size())   # (as many for every peña)
 	for k in range(picked.size()):           # (the photos' walls dealt round, then the spread ones round again)
 		tags.append(_make_tag(picked[k], (k if k < by_hand else k - by_hand) % Creator.PENAS.size(), rng))
+	# One wall was shut into a yard by a place built later: its tag, the same one (its number is in the saved games, and
+	# the others are dealt from the same list), hangs on another wall close by.
+	if world.camino_hondo != null:
+		var to: Array = world.camino_hondo.tag_wall()
+		for t in tags:
+			if ((t["p"] as Vector2) - (t["n"] as Vector2) * 1.1).distance_to(to[0]) < 1.5:
+				var wall: Vector2 = to[1]
+				var out: Vector2 = to[2]
+				t["p"] = wall + out * 1.1
+				t["n"] = out
+				t["at"] = Vector3(wall.x + out.x * 0.035, MapData.height(wall + out * 0.4), wall.y + out.y * 0.035)
+				t["room"] = float(to[3]) * 0.9
+				_style_tag(t)
 
 func _make_tag(cand: Array, owner: int, rng: RandomNumberGenerator) -> Dictionary:
 	var mid: Vector2 = cand[0]

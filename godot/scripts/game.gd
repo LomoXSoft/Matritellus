@@ -6298,7 +6298,7 @@ func _start_flyover() -> void:
 	_fly_shots = [
 		shot.call(church, Vector2(-150, 110), 95.0, Vector2(40, 90), 60.0, 8.0),
 		shot.call(plaza, Vector2(45, 40), 26.0, Vector2(-30, 30), 15.0, 5.0),
-		shot.call(bar, Vector2(13, 9), 6.5, Vector2(-9, 11), 4.0, 1.2),
+		_terraza_shot(bar, shot),
 		shot.call(mill, Vector2(60, 40), 22.0, Vector2(-45, 40), 14.0, 7.0),
 		shot.call(home, Vector2(-70, -80), 55.0, Vector2(-7, -8), 4.5, 1.4),
 	]
@@ -6318,6 +6318,40 @@ func _start_flyover() -> void:
 	_fly_in_reach()
 	_fly_i = -1
 	say(Loc.t("n_narrator"), Loc.t("flyover"), "old_m", _start_cutscene)
+
+## The opening's look at a bar's tables, with no house in the way: the camera went by a fixed path round whichever terrace
+## came second in the list, and since the one by the church is built by hand that was through a wall (the user, 24 Dec
+## 2026: «graba una terraza cerca de la iglesia del Salvador, el problema es que clippea por dentro y se ve rara»). The
+## same move is tried turned round the tables, then round the other terraces, nearest first.
+func _terraza_shot(bar: Vector2, shot: Callable) -> Array:
+	var space := get_world_3d().direct_space_state
+	var spots: Array = [bar]
+	for t in props.terrazas:
+		if not spots.has(t["p"]):
+			spots.append(t["p"])
+	spots.sort_custom(func(a, b): return a.distance_squared_to(bar) < b.distance_squared_to(bar))
+	for c: Vector2 in spots:
+		for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
+			var sh: Array = shot.call(c, Vector2(13, 9).rotated(turn), 6.5, Vector2(-9, 11).rotated(turn), 4.0, 1.2)
+			if _path_clear(space, sh):
+				return sh
+	return shot.call(bar, Vector2(13, 9), 6.5, Vector2(-9, 11), 4.0, 1.2)
+
+## a camera's glide [from, to, what it looks at] keeps a metre off every wall and sees what it looks at all along
+func _path_clear(space: PhysicsDirectSpaceState3D, sh: Array) -> bool:
+	var ball := SphereShape3D.new()
+	ball.radius = 1.0
+	var near := PhysicsShapeQueryParameters3D.new()
+	near.shape = ball
+	near.collision_mask = 1
+	if not _shot_open(space, sh[0], sh[1]):
+		return false
+	for i in 9:
+		var eye: Vector3 = (sh[0] as Vector3).lerp(sh[1], i / 8.0)
+		near.transform = Transform3D(Basis(), eye)
+		if not space.intersect_shape(near, 1).is_empty() or _shot_clear(space, sh[2], eye) < 0.8:
+			return false
+	return true
 
 ## A phone draws the town 175 or 300 m out, in a fog that is whole there (apply_graphics): seen from farther off, the
 ## opening's first shot was nearly white (0.6.2 on a Realme, 23 Dec 2026). There, each shot comes in along its own line
@@ -9603,6 +9637,18 @@ func _run_into(c) -> void:
 				n.p = q + nv.normalized() * (c.r + 0.55)
 				if v > 1.0 and not n.is_barking():
 					n.bark(Loc.t(Loc.street_voice(n.id, "shove")).pick_random(), 1.8)
+	if v > 4.5 and recadera != null:             # (whoever goes by on two wheels, or on an electric chair: recados.gd)
+		var errand = recadera.hit_rider(c)
+		if errand != null:
+			bumped += 1
+			side_bump()
+			police.add_heat(22.0)
+			_refresh_counts()
+			shake = 0.35
+			Sfx.noise(0.2, -12.0)
+			Sfx.beep(500.0, 0.25, 2, -12.0, 500.0)
+			if errand.rider.has_method("bark"):
+				errand.rider.bark(_hit_line("car", errand.rider), 3.5)
 
 func _can_garage(c, shop) -> bool:
 	if shop == null or mending != null or (shop == _just_mended_shop and not police.chasing) or cop_car(c) or c.gold_edition:

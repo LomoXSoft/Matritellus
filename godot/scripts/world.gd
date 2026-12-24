@@ -395,6 +395,7 @@ var salv_atrio                 # the brick between the Calle del Salvador and th
 var arcos_piedra               # the old stone building of the Calle de los Arcos, arcos_133a + arcos_133b (arcos_piedra.gd)
 var vallas_juan_carlos
 var rotonda_terradas
+var acceso_sur                      # the roundabout of the old road (acceso_sur.gd): its mast is lit at night
 var cerveceria_terradas
 var avenida_terradas
 const PaseoSurS := preload("res://scripts/paseo_sur.gd")
@@ -406,6 +407,7 @@ const CaminoHondoS := preload("res://scripts/camino_hondo.gd")
 var camino_hondo                # the walls of the Camino Hondo (camino_hondo.gd)
 var frentes_n4: Array = []       # the fronts of the old Madrid–Cádiz road at Pedro Salinas (frentes_n4.gd)
 var explanadas_n4: Array = []   # the forecourts by the Mercamona (explanadas_n4.gd)
+var resto_n4: Array = []   # the rest of the old Madrid–Cádiz road and the corner of the Cipreses (resto_n4.gd)
 var pancartas                   # the fair banners hung across the streets, all saying one thing (pancarta.gd, data/pancarta.json)
 var estacion_parque             # the park behind the bus station, between the Calle del Cristo and the Travesía del Cristo, laid by hand over the map's ground: no rebake (estacion_parque.gd)
 var camponuevo                  # the football ground north of it, "el campo nuevo", built by hand; the one you walk in is a set of its own by the green arrow at its gate (camponuevo.gd, camponuevo_dentro.gd)
@@ -419,6 +421,7 @@ var casa_fuera                  # the house you inherit, Calle de Alemania 5, in
 var silo                        # the Silo del Tío Anaranjao, its wall and gate on the Calle de San Agustín (silo.gd; its inside: silo_dentro.gd)
 var facade_mats: Array = []     # the house fronts' materials (their windows light up at night)
 var lamp_spots: Array = []      # Vector3: lamp posts built by hand (the plaza), for lights.gd to switch on
+var lamp_glow_up := {}          # one of lamp_spots -> metres over it where its far glow is drawn (a tall mast whose light hangs lower than its lamps)
 ## street lamps that can be knocked down (the user, 1 Dec 2026: "destructibles y que se apaguen al romperlas"):
 ## {at: Vector3 where the light hangs, body: a frozen RigidBody3D with its own shapes, glass: [MeshInstance3D] lit at
 ## night, optional rad, heat}. game._setup_lights hands the body to props.gd (adopt: cars and fists knock it over, put
@@ -1304,6 +1307,7 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 		camino_hondo.build(self)
 		frentes_n4 = preload("res://scripts/frentes_n4.gd").build_all(self)
 		explanadas_n4 = preload("res://scripts/explanadas_n4.gd").build_all(self)
+		resto_n4 = preload("res://scripts/resto_n4.gd").build_all(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
@@ -2220,6 +2224,9 @@ func _lane_marks() -> void:
 		while at + 2.0 <= stop:
 			var a: Vector2 = s.a + u * at
 			var b: Vector2 = a + u * 2.0
+			if MapData.town == "" and StreetFaces.Entradas.AccesoSur.sin_rayas((a + b) * 0.5):      # (it paints its own: acceso_sur.gd)
+				at += 5.0
+				continue
 			if pasos != null and pasos.blocks_dash(a, b):
 				at += 5.0
 				continue
@@ -3303,6 +3310,8 @@ func _windmill() -> void:
 func set_night(night: float, awake: float) -> void:
 	if rotonda_terradas != null:
 		rotonda_terradas.set_night(night)
+	if acceso_sur != null:
+		acceso_sur.set_night(night)
 	for sm in facade_mats:
 		sm.set_shader_parameter("night", night)
 		sm.set_shader_parameter("awake", awake)

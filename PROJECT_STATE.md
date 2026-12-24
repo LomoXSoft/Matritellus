@@ -1,5 +1,38 @@
 # Estado del proyecto
 
+## Choques con quien va sobre ruedas, farolas y presentación · 24/12/2026 · para la 0.6.3
+
+- **Choques:** el coche o la moto de quien juega, a más de 4,5 m/s, tira a vecinos en bici o silla, jóvenes y repartidores (`recadera.hit_rider`, `recados.knock_off` y `_spill_tick`). Se levantan, vuelven a montar y siguen. Su prueba es `atropellos`.
+- **Farolas:** la luz sale de cada bombilla; las de varios brazos llevan un brillo por brazo (`lights._arms_of`). Lo comprueba `alumbrado`.
+- **Presentación:** el plano de la terraza se elige con `_terraza_shot`, que busca un recorrido libre de paredes. Lo comprueba `llegada`.
+
+## El resto de la N-IV y la esquina de Cipreses · 24/12/2026 · Aprobado · para la 0.6.3
+
+Pretil, séptima zona de la comparación con Street View (Luis: «Visto bueno, sin azafran»). Sin commit. `resto_n4.gd` (parte de `explanadas_n4.gd`), ocho tramos en cuatro puntos: (902,133), (397,-1133), (493,-912) y (-821,-536).
+
+- **El taller y la venta:** explanada con parterres, plátanos y coches; enfrente, la valla del solar y el patio del restaurante.
+- **La casa de los tractores:** casa de ladrillo, nave de maquinaria, patio con nueve tractores de adorno y nave alta, donde solo había campo; tres cipreses ante el café-bar.
+- **Las furgonetas y las naves:** explanadas a los dos lados. La fachada beis y las oficinas van delante de `tri_e147` y `tri_e145`, sin tocar `casas_calles.gd`.
+- **La esquina de Cipreses:** portón verde, senda de tierra, tapia de ladrillo y contenedores.
+- Es decorado: no se entra ni se conducen los tractores. Rótulos solo de oficios. Los coches existen con el jugador o la cámara a menos de 260 m.
+- La terraza del bar cercano, que el juego coloca solo, pasa de la zona de (500,-912) a (535,-836).
+- `matojos.gd`, VERSION 87. `data/aceras_suelos.json` sin rehacer (Sistemas, antes de publicar).
+- **Farolas (24/12, tarde):** 21 en tres grupos propios, `luces_norte`, `luces_sur` y `luces_cipreses`, donde las tiene Street View; antes eran seis, cinco de ellas mal situadas. Los grupos no limpian matas ni árboles a su alrededor. `matojos.gd`, VERSION 88. Prueba `resto-n4`: 12/0.
+- Pruebas en ASTRA (24/12): una sola carga, `lote=resto-n4,frentesn4,explanadasn4,accesosur,senales,frentes,manzanas rutas-manzanas cache-casas`, 3253/0.
+- Dibujos en PC: entre 25 y 183 más por imagen. Sin medir en el móvil.
+- Informe: [guion/vuelta_resto_n4.html](guion/vuelta_resto_n4.html).
+
+## El acceso sur por la carretera antigua · 24/12/2026 · Aprobado · para la 0.6.3
+
+Texturas, punto 11 de la tercera vuelta (Luis: «Visto bueno»). La glorieta de la carretera antigua con la variante y sus cuatro ramas: arcenes, líneas y guardarraíles en lugar de acera y árboles de paseo; cuatro isletas pintadas con bordillo verde y blanco; el centro con canto rodado, el monumento y el mástil de luces; un solo paso de cebra, el del lado del pueblo. Sin azafrán. Las calles y los carriles del mapa no cambian.
+
+- **Archivos:** `acceso_sur.gd` (parte de `variante_sur.gd`) y `acceso_trazo.gd`, los contornos, sacados de `map.json` y de la ortofoto. Se cuelga de `entradas_norte.gd`.
+- **Enganches:** `sin_paso` en `pasos_cebra.gd`, `sin_rayas` en `world.gd _lane_marks`, `sin_arboles` en `matojos.gd` (VERSION 86). Las señales y las siete farolas las pone `senales_urbanas.gd`: cualquier parcela con la clave `acceso` puede llevar `lamps`.
+- **Prueba:** `accesosur`, con tráfico de verdad dando vueltas. En `LOTE_SITIOS` están también `manzanas` y `senales`. En ASTRA (24/12): `lote=frentes,manzanas,senales,accesosur` 3222 bien y 3 fallos, los tres por las cuentas fijas de `prueba_senales.gd` (señales y farolas del pueblo); puestas al día, `lote=senales` 14/0.
+- 77 dibujos entre las cuatro parcelas. Sin medir en el móvil. De noche, visto: la luz del mástil cuelga a 8,6 m para llegar al empedrado y su resplandor de lejos va arriba, con los focos (`world.lamp_glow_up`, que lee `lights.gd`; en las demás farolas suma 0). Fotos: `lote=accesosur fotos-noche --window`; `accesosur` 20/0.
+- **Falta, con la release:** `aceras_suelos.json` (los arcenes tapan aceras: unas 33.700 casillas nuevas) y la prueba completa.
+- Informe: [guion/vuelta_acceso_sur.html](guion/vuelta_acceso_sur.html).
+
 ## Las explanadas del Mercamona y el Super Family · 24/12/2026 · Aprobado · para la 0.6.3
 
 Pretil, sexta zona de la comparación con Street View (Luis: «Visto bueno y a por las siguientes»). Sin azafrán. `explanadas_n4.gd` (parte de `frentes_n4.gd`, que gana cuatro funciones para compartir los coches) entre el Mercamona y la estación abandonada: explanadas, bordillos con plátanos, farolas, coches de clientes, muro con portón y remolque.

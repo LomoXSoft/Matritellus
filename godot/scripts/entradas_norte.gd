@@ -6,6 +6,7 @@ const Turleque := preload("res://scripts/turleque.gd")
 const Sierras := preload("res://scripts/fincas_sierras.gd")
 const Variante := preload("res://scripts/variante_sur.gd")
 const Amarguillo := preload("res://scripts/amarguillo.gd")
+const AccesoSur := preload("res://scripts/acceso_sur.gd")
 const BLUE := 0x2858ae
 const GREEN := 0x255444
 const STEEL := 0x616d77
@@ -54,6 +55,7 @@ static func plans() -> Array:
 	result.append_array(Sierras.plans())
 	result.append_array(Variante.plans())
 	result.append_array(Amarguillo.plans())
+	result.append_array(AccesoSur.plans())
 	return result
 
 static func _parking_trees(world,first: int,grove: Array) -> void:
@@ -66,7 +68,7 @@ static func _parking_trees(world,first: int,grove: Array) -> void:
 
 func build(world,site: Dictionary) -> Node3D:
 	if site.has("sierras") or site.has("variante"):
-		var plot: Node3D = (Sierras if site.has("sierras") else (Amarguillo if site.has("rio") else Variante)).new().build(world,site)
+		var plot: Node3D = (Sierras if site.has("sierras") else (Amarguillo if site.has("rio") else (AccesoSur if site.has("acceso") else Variante))).new().build(world,site)
 		queue_free()
 		return plot
 	W = world

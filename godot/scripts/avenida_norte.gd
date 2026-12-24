@@ -261,7 +261,7 @@ func _lamp_fits(p: Vector2) -> bool:
 		if Vector2(l.x, l.z).distance_to(p) < 14.0:
 			return false
 	for l: Dictionary in W.lamp_bodies:
-		if Vector2(l["at"].x, l["at"].z).distance_to(p) < 14.0:
+		if Vector2(l["body"].global_position.x, l["body"].global_position.z).distance_to(p) < 14.0:
 			return false
 	for q: Vector2 in shrubs:
 		if q.distance_to(p) < 1.3:
@@ -291,6 +291,7 @@ func _farola(p: Vector2, to: Vector2) -> void:
 	var pane := Parts.part("box", 0xfff2ca, Vector3(0, 7.925, 1.75), Vector3(0.18, 0.035, 0.5))
 	mast.add_child(pane)
 	_commit_merged(mast)
-	W.lamp_bodies.append({"at": mast.global_position + Vector3.UP * 7.8, "body": mast, "glass": [pane], "rad": 0.28})
+	# the light is the lamp's head, out on its arm (the user, 24 Dec 2026: «La luz de las farolas no viene de las bombillas»)
+	W.lamp_bodies.append({"at": pane.global_position + Vector3.DOWN * 0.1, "body": mast, "glass": [pane], "rad": 0.28})
 	masts.append(mast)
 	feet.append(p)

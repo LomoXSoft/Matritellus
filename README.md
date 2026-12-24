@@ -175,7 +175,9 @@ Versiones:
 | 0.5.5 | 18/12/2026 | [Teclado del padrón](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.5). En Android vuelve a abrirse al tocar «Nombre» y conserva lo que llevabas escrito. El botón «ABC» permite escribir y firmar con el teclado del juego. |
 | 0.5.6 | 20/12/2026 | [¿Y tú de quién eres?](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.5.6). La ruta del Sintrom, los repartos de Correa y el concurso de Radio Patio. Nuevos vehículos, locales y rutinas de los vecinos. Carga más rápida en PC y mejoras en la recuperación de la caché en Android. |
 | 0.6.0 | 22/12/2026 | [Navidad en Madridejos](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.6.0) y el álbum de Chema el Cronista. La parte de la Eufrasia, la Copa Mototrucá, garaje, pintura y nuevos encargos. Mejoras en las calles, el alumbrado, el tráfico y los controles táctiles. |
-| 0.6.1 | Candidata | La noche de los cochecillos largos. La Mobileta de la Loli, la bici de Ana, el reparto de gaseosas y nuevas rutinas. Más calles, fachadas y pasos entre manzanas. Mejoras en los menús táctiles y en el arranque en PC. |
+| 0.6.1 | 23/12/2026 | [La noche de los cochecillos largos](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.6.1). La Mobileta de la Loli, la bici de Ana, el reparto de gaseosas y nuevas rutinas. Más calles, fachadas y pasos entre manzanas. Mejoras en los menús táctiles y en el arranque en PC. |
+| 0.6.2 | 23/12/2026 | [Caídas, saltos y azafrán en moto](https://github.com/LomoXSoft/Matritellus/releases/tag/v0.6.2). Cuatro zonas rehechas, los idiomas al día y un cierre corregido en Android. |
+| 0.6.3 | 24/12/2026 | El aspecto nuevo de las calles, el río Amarguillo, el acceso sur y la N-IV. Español (castellano). Choques con motos, bicis y sillas eléctricas. Sin manchas de color en Android. |
 
 ## Varias sesiones en la misma carpeta
 

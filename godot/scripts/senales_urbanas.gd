@@ -34,14 +34,17 @@ func build(world) -> void:
 			[907.86,214.65,1],[886.85,212.68,1],[864.41,247.92,1]]:
 		_lamp(Vector2(row[0],row[1]),row[2])
 	for plot in W.street_plots:
-		if plot.id in ["turleque","reyes_nueva","vista_alegre","don_pedro"] or (plot.id=="borde_solar" and plot.has("lamps")):
+		if plot.id in ["turleque","reyes_nueva","vista_alegre","don_pedro"] or (plot.has("lamps") and (plot.id=="borde_solar" or plot.has("acceso"))):
 			for row in plot.lamps:
 				_lamp(row[0],1,row[1])
-		if plot.id in ["turleque","ruisenor","arroyuelo_oliva","vista_alegre","lepanto_paz","tapia_cristo","don_pedro"]:
+		if plot.id in ["turleque","ruisenor","arroyuelo_oliva","vista_alegre","lepanto_paz","tapia_cristo","don_pedro","acceso_glorieta"]:
 			for row in plot.signs:
 				_place(row[0],row[1],row[2])
 				if plot.id=="arroyuelo_oliva":
 					posts.back().position.y = MapData.foot(row[0])
+				elif plot.has("acceso"):          # on a splitter's kerbed top, or in the dirt beside the road
+					posts.back().position.y = MapData.foot(row[0]) if MapData.on_deck(row[0]) else MapData.at(row[0],-0.05).y
+					posts.back().set_meta("pie",posts.back().position)
 			fixed = posts.size()
 
 func _post(p: Vector2, height: float, radius: float, y: float) -> RigidBody3D:
@@ -200,7 +203,7 @@ func _lamp(p: Vector2, arms: int, facing := Vector2.ZERO) -> void:
 		glasses.append(pane)
 		home()
 	_commit_merged(mast)
-	var bulb: Vector3 = mast.global_position+Vector3.UP*8.74 if facing==Vector2.ZERO else glasses[0].global_position
+	var bulb: Vector3 = mast.global_position+Vector3.UP*8.74 if arms>1 else glasses[0].global_position
 	W.lamp_bodies.append({"at":bulb,"body":mast,"glass":glasses,"rad":0.255})
 	lamps += 1
 

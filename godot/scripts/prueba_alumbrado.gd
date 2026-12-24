@@ -108,6 +108,25 @@ func _check_street(t,g) -> void:
 		g.props.mend(true)
 		lamps._watch_broken()
 		t._check(pole.freeze and glass.material_override==before,"up and lit after repair")
+	# the light of every lamp that falls is at its bulbs, not on its mast (the user, 24 Dec 2026)
+	var off := ""
+	for i in lamps._lamp_of:
+		var e: Array = lamps._lamp_of[i]
+		var panes: Array = e[1]
+		if panes.is_empty() or not lamps._standing(e[0]):
+			continue
+		var mid := Vector2.ZERO
+		for gm in panes:
+			mid += Vector2(gm.global_position.x,gm.global_position.z)/panes.size()
+		var wrong: bool = mid.distance_to(Vector2(lamps.spots[i].x,lamps.spots[i].z))>0.35
+		for gm in panes:
+			var near := INF
+			for j in lamps._arms_of.get(i,[0]).size():
+				near = minf(near,lamps._glow_at(i,true,j).origin.distance_to(gm.global_position))
+			wrong = wrong or near>0.6
+		if wrong:
+			off += " %s (%.0f, %.0f)"%[e[0].get_parent().name,e[0].global_position.x,e[0].global_position.z]
+	t._check(off=="","the light of the %d lamps that fall is at their bulbs (%d with several arms)%s"%[lamps._lamp_of.size(),lamps._arms_of.size(),off.left(600)])
 	lamps.set_night(0.0)
 	t._check(lamps._glass.emission_energy_multiplier==0,"lantern glow off at noon")
 	lamps.set_night(old)
