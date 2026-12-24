@@ -92,6 +92,7 @@ const FiestaS = preload("res://scripts/fiesta.gd")
 const EventosS = preload("res://scripts/eventos.gd")
 const ArreglosS = preload("res://scripts/arreglos.gd")
 const ActualizaS = preload("res://scripts/actualiza.gd")
+const SubirCalidadS = preload("res://scripts/subir_calidad.gd")
 const AnunciosS = preload("res://scripts/anuncios.gd")
 const FondoCasaS = preload("res://scripts/fondo_casa.gd")
 const TrabajosS = preload("res://scripts/trabajos.gd")
@@ -501,6 +502,7 @@ var fiesta                      # the night crowd of the Sala Cavernas KAE, at i
 var pecados                     # Camuñas: the Pecados y Danzantes in the clock's square, every morning (camunas_fiesta.gd); null in Madridejos
 var eventos                     # the Events: special situations that change the game for a while (eventos.gd; the first, El Mercao': mercao.gd)
 var arreglos                    # places restored with Puntos Cívicos before their doors: the old bullring (arreglos.gd)
+var subir                       # a phone with room to spare is offered better graphics, once (subir_calidad.gd; off)
 var actualiza                   # is there a newer version out? asked when the game is opened (actualiza.gd)
 var anuncios                    # the Google Play version's ads, only when asked for, and its ad-free purchase (anuncios.gd)
 var marciano                    # Marciano, across from the café: the eighties and the ruta del bacalao (marciano.gd)
@@ -933,6 +935,8 @@ func _ready() -> void:
 	actualiza = ActualizaS.new()
 	add_child(actualiza)
 	actualiza.setup(self)
+	subir = SubirCalidadS.new()
+	subir.setup(self)
 	anuncios = AnunciosS.new()                 # (nothing at all but in the Google Play package: anuncios.gd)
 	add_child(anuncios)
 	anuncios.setup(self)
@@ -6215,6 +6219,7 @@ func _start_chavisca_flyover() -> void:
 	var aim: Vector2 = player.p + to_door * 0.6
 	var gy: float = MapData.height(player.p)
 	_fly_shots.append([Vector3(high.x, gy + 55.0, high.y), Vector3(stand.x, gy + 2.3, stand.y), Vector3(aim.x, gy + 1.5, aim.y)])
+	_fly_in_reach()
 	_fly_i = -1
 	say(Loc.t("n_narrator"), Loc.t("flyover_chavisca"), "old_m", func():
 		hud.cine(false)
@@ -6305,8 +6310,21 @@ func _start_flyover() -> void:
 		var aim: Vector2 = home + to_door * 1.2
 		_fly_shots[_fly_shots.size() - 1] = [Vector3(high.x, MapData.height(home) + 55.0, high.y), Vector3(stand.x, MapData.height(home) + 2.3, stand.y),
 			Vector3(aim.x, MapData.height(home) + 1.7, aim.y)]
+	_fly_in_reach()
 	_fly_i = -1
 	say(Loc.t("n_narrator"), Loc.t("flyover"), "old_m", _start_cutscene)
+
+## A phone draws the town 175 or 300 m out, in a fog that is whole there (apply_graphics): seen from farther off, the
+## opening's first shot was nearly white (0.6.2 on a Realme, 23 Dec 2026). There, each shot comes in along its own line
+## towards what it looks at, to where the fog begins. A computer's flight stays as it was.
+func _fly_in_reach() -> void:
+	if env.fog_mode != Environment.FOG_MODE_DEPTH:
+		return
+	for sh in _fly_shots:
+		for i in 2:
+			var out: Vector3 = sh[i] - sh[2]
+			if out.length() > env.fog_depth_begin:
+				sh[i] = sh[2] + out.normalized() * env.fog_depth_begin
 
 func _start_cutscene() -> void:
 	if world.lotes != null and world.lotes.districts != null:
@@ -8951,6 +8969,7 @@ func _dust_make() -> void:
 		e.color_ramp = fade
 		e.emitting = false
 		add_child(e)
+		Parts.still(e)
 		_dust.append(e)
 
 ## Somebody knocked over hitting the ground, on bare earth: a puff of dust (my idea 2, the user's yes, 30 Nov 2026).
@@ -8962,6 +8981,7 @@ func land_dust(q: Vector2, hard := true) -> void:
 	_dust_make()
 	var e: CPUParticles3D = _dust[2 + land_puffs % 2]
 	e.amount = 12 if hard else 7
+	Parts.still(e)
 	e.global_position = Vector3(q.x, MapData.foot(q) + 0.05, q.y)
 	e.restart()
 	land_puffs += 1
@@ -10944,6 +10964,7 @@ func _process(_delta: float) -> void:
 		print("floor-pass: ", _floor_pass, " at ", Time.get_ticks_msec(), " ms phase ", phase,
 			" roots ", MapData._built_n, " scan_ms ", MapData.built_ms, " cells ", MapData._built.size())
 	if _booted:
+		subir.frame()
 		# The pool and other open-air sets still see the sun after a door transition.
 		Chara.FigureLight.set_outside(phase != "concierto" and sun.shadow_enabled and clock >= SUNRISE and clock < SUNSET
 			and (not indoors or (inside_of != null and inside_of.get("al_aire") == true)))

@@ -5723,6 +5723,7 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float, gold := false)
 	smoke.mesh = _bonnet_mesh
 	smoke.emitting = false
 	add_child(smoke)
+	Parts.still(smoke)
 	# which bits are lamps: anything painted headlamp yellow or white, and the red ones behind
 	for m in inner.get_children():
 		if m is MeshInstance3D:
@@ -6009,6 +6010,7 @@ func _emitter(pos: Vector3, dir: Vector3, colour: Color, amount: int, life: floa
 	e.color_ramp = fade
 	e.emitting = false
 	add_child(e)
+	Parts.still(e)
 	return e
 
 ## the engine catches: a cloud out of the exhaust (a big black one on tractors and the Z15), then a thin haze as it goes
@@ -6520,9 +6522,7 @@ func _ramp_launch(_dt: float) -> void:
 	var dir := flat_v / spd
 	var nose := p + Vector2(sin(h), cos(h)) * (float(spec["len"]) * 0.42)
 	var car_y := global_position.y
-	for d in MapData.decks:
-		if not d.has("ramp"):
-			continue
+	for d in MapData.ramps():
 		var o: Vector2 = d["o"]
 		var ax: Vector2 = d["ax"]
 		if dir.dot(ax) < 0.35:

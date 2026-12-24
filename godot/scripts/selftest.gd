@@ -51019,6 +51019,17 @@ func _run() -> void:
 		print("ENTRENOMOTO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--camaras"):
+		shots = shots or OS.get_cmdline_user_args().has("--shots")
+		await preload("res://scripts/prueba_camaras.gd").new().run(self,g)
+		print("CAMARAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--subircalidad"):
+		await preload("res://scripts/prueba_subir_calidad.gd").new().run(self,g)
+		print("SUBIRCALIDAD %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--motogolpes"):
 		await preload("res://scripts/prueba_motogolpes.gd").new().run(self,g)
 		print("MOTOGOLPES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])

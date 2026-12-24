@@ -1170,6 +1170,7 @@ func _cannon(parent: Node3D, pos: Vector3) -> CPUParticles3D:
 	grad.colors = PackedColorArray([Color("ff3df0"), Color("3df2ff"), Color("ffd23f"), Color("5dff7a"), Color("ff6b3d"), Color("ffffff")])
 	p.color_initial_ramp = grad
 	parent.add_child(p)
+	Parts.still(p)
 	return p
 
 ## everybody's confetti at once

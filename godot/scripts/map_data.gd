@@ -454,9 +454,11 @@ const DECK_CELL := 16.0
 var _deck_cells := {}
 var _deck_list = null
 var _deck_n := -1
+var _ramps: Array = []           # those with a "ramp", in the same order (ramps)
 
 func _index_decks() -> void:
 	_deck_cells.clear()
+	_ramps = decks.filter(func(d): return d.has("ramp"))
 	_deck_list = decks
 	_deck_n = decks.size()
 	for i in range(decks.size()):
@@ -482,6 +484,12 @@ func _index_decks() -> void:
 				var arr: PackedInt32Array = _deck_cells[key]
 				arr.append(i)
 				_deck_cells[key] = arr
+
+## the decks a fast car can take off from (car.gd _ramp_launch): it went through all of them, 1,260 and more, each step
+func ramps() -> Array:
+	if not is_same(decks, _deck_list) or decks.size() != _deck_n:
+		_index_decks()
+	return _ramps
 
 ## whether a deck holds the spot (the same search as foot())
 func on_deck(p: Vector2) -> bool:

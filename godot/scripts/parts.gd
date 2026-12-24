@@ -117,6 +117,13 @@ static func _range(n: GeometryInstance3D, far: float) -> void:
 		n.visibility_range_end_margin = 40.0
 		n.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
+## A smoke that is not puffing draws nothing. Godot 4.7 puts every puff on show each time `amount` is set, and their memory
+## is not filled in until the first one is let go: on an Adreno phone, huge shapes in impossible colours (the Realme, 24 Dec
+## 2026), and on any computer some thirty invisible balls a car. To be called whenever `amount` has been set.
+static func still(p: CPUParticles3D) -> void:
+	if not p.emitting:
+		RenderingServer.multimesh_set_visible_instances(p.get_base(), 0)
+
 static func _puffs(p: CPUParticles3D) -> void:
 	if not p.has_meta("amount0"):
 		p.set_meta("amount0", p.amount)
@@ -125,6 +132,7 @@ static func _puffs(p: CPUParticles3D) -> void:
 	if p.amount != want:
 		p.amount = want
 	p.mesh = p.get_meta("mesh0") if fx > 0.0 else null
+	still(p)
 
 ## the graphics options have changed: everything already built is put to them
 static func retune(root: Node) -> void:
