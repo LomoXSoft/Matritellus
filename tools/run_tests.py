@@ -2,6 +2,8 @@
 
     python tools/run_tests.py                     the full run (headless, ~12 min)
     python tools/run_tests.py sabotaje traza      one mode, with its extra flags (--selftest --sabotaje --traza)
+    python tools/run_tests.py textos              the texts and the languages, all in one load of the town
+    python tools/run_tests.py lote=textos,frentesn4   several checks in one load (names in selftest.gd: LOTE_TEXTOS, LOTE_SITIOS)
     python tools/run_tests.py radio shots         a picture mode, in a window (1280x720)
     python tools/run_tests.py grua --repeat 3     the same mode three times (for intermittent failures)
     options: --timeout SECONDS (default 1500 for the full run, 600 for a mode), --window, --headless,
@@ -150,6 +152,8 @@ def main() -> int:
         else:
             modes.append(a.lstrip("-"))
         i += 1
+    if modes and modes[0] == "textos":
+        modes[0] = "lote=textos"
     if modes:                                    # (a mode the self-test does not know runs the whole of it instead: say so)
         main_mode = modes[0].split("=")[0]
         with open(os.path.join(ROOT, "godot", "scripts", "selftest.gd"), encoding="utf-8") as f:
@@ -157,6 +161,9 @@ def main() -> int:
         if '"--%s"' % main_mode not in src and '"--%s=' % main_mode not in src:
             print('unknown mode "%s": selftest.gd has no "--%s" (see the has("--...") lines in _run)' % (main_mode, main_mode))
             return 2
+        alone = [m for m in modes[1:] if '\n\tif OS.get_cmdline_user_args().has("--%s"):' % m in src]
+        if alone:                                # (a mode ends the run: a second one was left out without a word)
+            print("note: only one mode runs per launch, so one of %s is left out; use lote=a,b for several" % ", ".join([main_mode] + alone))
         if not window and not forced_headless and needs_window(src, main_mode, modes):
             window = True
             print("(a picture mode: it runs in a window; headless it would print nothing until the timeout. --headless to force it)")

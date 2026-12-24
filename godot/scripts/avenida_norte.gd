@@ -43,6 +43,7 @@ func build(world) -> void:
 	W = world
 	name = "AvenidaNorte"
 	what = "the north of the Avenida de la Constitución"
+	set_meta("weeds_by_ring", true)          # (matojos.gd: the box round the whole avenue would leave the open fields bare)
 	W.add_child(self)
 	_mats["tierra_avenida"] = W._tmat(0xb39470, "tierra", 2.6)
 	_mats["adelfa"] = W._tmat(0x4f7a3c, "leaf", 1.1)

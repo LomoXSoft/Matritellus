@@ -4,6 +4,8 @@ extends "res://scripts/obra.gd"
 # collisions and rendering. The three verges are walkable terrain overlays.
 const Turleque := preload("res://scripts/turleque.gd")
 const Sierras := preload("res://scripts/fincas_sierras.gd")
+const Variante := preload("res://scripts/variante_sur.gd")
+const Amarguillo := preload("res://scripts/amarguillo.gd")
 const BLUE := 0x2858ae
 const GREEN := 0x255444
 const STEEL := 0x616d77
@@ -50,6 +52,8 @@ static func plans() -> Array:
 		[9,6.45,3,1.2],[27,6.5,3,1.13],[54,6.8,0,0.86],[69,6.45,3,1.14]]))
 	result.back()["fit_trees"] = _parking_trees
 	result.append_array(Sierras.plans())
+	result.append_array(Variante.plans())
+	result.append_array(Amarguillo.plans())
 	return result
 
 static func _parking_trees(world,first: int,grove: Array) -> void:
@@ -61,8 +65,8 @@ static func _parking_trees(world,first: int,grove: Array) -> void:
 			tree["outdoor_verge"] = true
 
 func build(world,site: Dictionary) -> Node3D:
-	if site.has("sierras"):
-		var plot: Node3D = Sierras.new().build(world,site)
+	if site.has("sierras") or site.has("variante"):
+		var plot: Node3D = (Sierras if site.has("sierras") else (Amarguillo if site.has("rio") else Variante)).new().build(world,site)
 		queue_free()
 		return plot
 	W = world

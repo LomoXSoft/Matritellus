@@ -2258,7 +2258,7 @@ func _acera_tool() -> void:
 			_tools["acera"] = old_st
 		else:
 			_tools["acera"] = Acc.new()
-		_mats["acera"] = W._tmat(0xdcd5c8, "pavement", 2.0)
+		_mats["acera"] = W.AspectoS.paving(W._tmat(0xdcd5c8, "pavement", 2.0))
 
 func _acera(L: float, vados: Array = [], kerb := true) -> void:
 	_acera_tool()

@@ -38,6 +38,12 @@ During the test, update from Play, not with the GitHub APK.
 
 - Jugar desde el proyecto: `play.bat`. Usa Godot en `C:\Users\luis_\Fable\tools\godot\`.
 - **Forma de lanzar las pruebas:** `python tools/run_tests.py [modo …] [--window] [--repeat N] [--timeout S]`. Es una sola llamada que espera al final, guarda el registro completo en `logs/` y saca un resumen corto. Si hay un error de sintaxis, corta enseguida. Estado y normas de trabajo en `PROJECT_STATE.md`.
+- **Cuántas pruebas pasar (Luis, 24/12/2026: «Siento que entre todas las sesiones hay muchísimas pruebas y algunas redundantes»):**
+  1. Mientras se trabaja, solo la prueba de lo que se ha tocado. Si hacen falta varias, en una sola carga del pueblo: `python tools/run_tests.py lote=frentesn4,explanadasn4`. Los nombres que admite están en `LOTE_TEXTOS` y `LOTE_SITIOS` (`selftest.gd`); un sitio nuevo con su `prueba_*.gd` se añade a `LOTE_SITIOS`. Dos modos sueltos en la misma llamada no valen: solo se pasa uno.
+  2. Al instalar en el juego, una única pasada conjunta. Si otra sesión ya ha probado los mismos archivos y no han cambiado, vale su resultado.
+  3. Textos e idiomas, juntos y una vez, al terminar la tanda: `python tools/run_tests.py textos`.
+  4. Fotos: una tanda de antes y otra de después. Más, solo si hay algo que corregir.
+  5. Antes de publicar, la prueba completa, una vez. Ahí se rehace también lo que depende de todos los sitios, como `data/aceras_suelos.json`; lo hace Sistemas.
 - Prueba completa: tarda unos 10 minutos; lánzala en segundo plano.
 
   ```bash
@@ -81,7 +87,7 @@ Para incluir las casas y los 41 emplazamientos comunes de Madridejos en el paque
 
 1. **Prueba completa en verde.** Si hay otras sesiones trabajando en la carpeta, avísalas antes: no se lanzan dos pruebas completas a la vez.
    - **Y la caché de las casas:** `python tools/cache_casas_check.py` (unos 4 minutos). El juego real lee de disco las mallas de las casas (`user://casas.cache`, `godot/scripts/lotes.gd`) y la prueba completa no: construye el pueblo de verdad. Esta comprobación arranca tres veces (sin caché, escribiéndola y leyéndola) y exige que el pueblo quede idéntico.
-   - **Y los suelos sobre las aceras:** `python tools/run_tests.py aceras-suelos --timeout 900` (algo más de un minuto). El juego baja la figura de la gente hasta la acera del mapa, que se dibuja 6 cm bajo el nivel al que se pisa, salvo donde un sitio hecho a mano tiende su propio suelo encima (`godot/data/aceras_suelos.json`). Si dice que el archivo no está al día, se regenera con `python tools/run_tests.py aceras-suelos escribe --timeout 900` y se vuelve a pasar. Lo mismo tras tocar un suelo a ras de calle en un sitio hecho a mano.
+   - **Y los suelos sobre las aceras:** `python tools/run_tests.py aceras-suelos --timeout 900` (algo más de un minuto). El juego baja la figura de la gente hasta la acera del mapa, que se dibuja 6 cm bajo el nivel al que se pisa, salvo donde un sitio hecho a mano tiende su propio suelo encima (`godot/data/aceras_suelos.json`). Si dice que el archivo no está al día, se regenera con `python tools/run_tests.py aceras-suelos escribe --timeout 900` y se vuelve a pasar. Lo mismo tras tocar un suelo a ras de calle en un sitio hecho a mano. **Desde el 24/12/2026 se hace una sola vez, antes de publicar, con todos los sitios dentro (Sistemas).**
 2. **Los tres instaladores**, construidos desde ese mismo estado. El de Android, con el número de la versión: `python tools/make_apk.py X.Y.Z`. **Primero el de Android**: es el que escribe la versión en `project.godot`, y los otros dos la llevan dentro (el aviso de versión nueva y la caché de las casas la leen).
 3. **Commit y etiqueta.** La versión se numera `X.Y.Z` y la etiqueta es `vX.Y.Z`.
 

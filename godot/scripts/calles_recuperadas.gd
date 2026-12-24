@@ -117,7 +117,7 @@ func build(builder) -> void:
 	street = h.def.street
 	# Keep these two surfaces identifiable when the houses are merged.
 	# The shared ground survey reads them back in both cache modes.
-	h._mats["lane_walk"] = h.W._tmat(0xdcd5c8,"pavement",2.0)
+	h._mats["lane_walk"] = h.W.AspectoS.paving(h.W._tmat(0xdcd5c8,"pavement",2.0))
 	h._mats["lane_road"] = h.W._tmat(0x77727a,"asphalt",3.0)
 	h._tools["lane_walk"] = h.Acc.new()
 	h._tools["lane_road"] = h.Acc.new()

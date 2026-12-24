@@ -23,8 +23,8 @@ extends "res://scripts/interior_cerca.gd"
 ## nave's middle because of the tower, here it is in the middle, since nobody sees both at once.
 ## Headings (`*_h`) as the other sets' `clerk_h`: atan2(dir.x, dir.z) in the world. Spots are places of the town.
 
-const INSIDE := Vector2(-970.0, 30.0)           # where the set is: no street within 150 m, no house within 180, no tree of the map
-                                                # within 115, no field within 90, the other sets 465 m off or more; flat (0.2 m)
+const INSIDE := Vector2(1500.0, -820.0)         # where the set is: no street within 170 m, no house within 165 m, no tree of the map
+                                                # within 90, no field within 85, the other sets 305 m off or more; flat (0.4 m). At (-970, 30) until 24 Dec 2026: the Amarguillo runs there
 const HW := 12.0                                # half its width
 const NAVE := 38.0                              # from the west wall to the east one
 const COLS_X := 4.8                             # the columns' line, either side of the middle

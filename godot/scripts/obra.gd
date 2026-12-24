@@ -18,6 +18,7 @@ extends Node3D
 
 const Parts = preload("res://scripts/parts.gd")
 const Tex = preload("res://scripts/texturas.gd")
+const AspectoS = preload("res://scripts/aspecto.gd")
 
 const DEEP := 0.34                  # how far in the windows sit
 const STONE := 0xd2bba4             # pale dressed stone
@@ -456,6 +457,10 @@ static func _ball_grid(sides: int, rings: int, squash: float) -> Array:
 func ball(mid: Vector3, r: float, key, squash := 1.0, sides := 12, rings := 7) -> void:
 	pieces += 1
 	if sides <= 0 or rings <= 0:
+		return
+	if r >= 0.6 and key is String and AspectoS.LEAFY.has(key) and AspectoS.on("arboles"):
+		if not no_write:
+			AspectoS.leafy(_tool(key), _xf, mid, r, squash)
 		return
 	var grid := _ball_grid(sides, rings, squash)
 	var points: PackedVector3Array = grid[0]

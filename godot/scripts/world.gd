@@ -402,6 +402,10 @@ var paseo_sur: Array = []           # the end of the Paseo del Cristo, past the 
 const ZurbaranS := preload("res://scripts/zurbaran.gd")
 var zurbaran                    # the flats of the Calle de Zurbarán round their yard (zurbaran.gd)
 var avenida_norte               # the trees, shrubs and lamps of the north of the Avenida de la Constitución (avenida_norte.gd)
+const CaminoHondoS := preload("res://scripts/camino_hondo.gd")
+var camino_hondo                # the walls of the Camino Hondo (camino_hondo.gd)
+var frentes_n4: Array = []       # the fronts of the old Madrid–Cádiz road at Pedro Salinas (frentes_n4.gd)
+var explanadas_n4: Array = []   # the forecourts by the Mercamona (explanadas_n4.gd)
 var pancartas                   # the fair banners hung across the streets, all saying one thing (pancarta.gd, data/pancarta.json)
 var estacion_parque             # the park behind the bus station, between the Calle del Cristo and the Travesía del Cristo, laid by hand over the map's ground: no rebake (estacion_parque.gd)
 var camponuevo                  # the football ground north of it, "el campo nuevo", built by hand; the one you walk in is a set of its own by the green arrow at its gate (camponuevo.gd, camponuevo_dentro.gd)
@@ -1296,6 +1300,10 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 		zurbaran.build(self)
 		avenida_norte = preload("res://scripts/avenida_norte.gd").new()
 		avenida_norte.build(self)
+		camino_hondo = CaminoHondoS.new()
+		camino_hondo.build(self)
+		frentes_n4 = preload("res://scripts/frentes_n4.gd").build_all(self)
+		explanadas_n4 = preload("res://scripts/explanadas_n4.gd").build_all(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
@@ -1738,6 +1746,7 @@ func _tmat(hex: int, kind: String, metres: float) -> StandardMaterial3D:
 	m.uv1_scale = Vector3.ONE / metres
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.roughness = 1.0
+	AspectoS.dress(m, hex, kind, metres)
 	return m
 
 # ---------------- flat stuff ----------------
@@ -1780,7 +1789,7 @@ func _flat(verts: PackedVector3Array, idx: PackedInt32Array, hex: int, y: float,
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
-	mi.material_override = mat
+	mi.material_override = AspectoS.paving(mat) if tex == "pavement" and hex == 0xdcd5c8 and photo == null else mat
 	mi.position.y = y
 	if colors == null:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2137,6 +2146,7 @@ func _terrain() -> void:
 			idx[q] = a; idx[q + 1] = a + 1; idx[q + 2] = c; idx[q + 3] = a; idx[q + 4] = c; idx[q + 5] = a + nx
 			faces[q] = verts[a]; faces[q + 1] = verts[a + 1]; faces[q + 2] = verts[c]; faces[q + 3] = verts[a]; faces[q + 4] = verts[c]; faces[q + 5] = verts[a + nx]
 			q += 6
+	preload("res://scripts/variante_cauce.gd").carve(verts,norms,idx,faces)      # (first: it takes triangles out)
 	preload("res://scripts/portal_parto.gd").lower_drive(verts,norms,idx,faces)
 	# beyond the map the land just carries on level to the horizon
 	var far := 9000.0
@@ -2538,6 +2548,8 @@ func _build_blocks() -> void:
 				continue
 			if ZurbaranS.hides(ends):         # (the generic block of the Calle de Zurbarán: zurbaran.gd)
 				continue
+			if CaminoHondoS.hides(ends):       # (two sheds of the Camino Hondo: camino_hondo.gd)
+				continue
 			if PaseoSurS.hides(ends):          # (the sheds at the end of the Paseo del Cristo: paseo_sur.gd stands there)
 				continue
 			if MapData.town == "" and (not roof_end or roof_walls.has(ends)) and StreetFaces.select_face(street_faces,ends,h,base):
@@ -2570,7 +2582,7 @@ func _build_blocks() -> void:
 	var fi := PackedInt32Array()
 	var fc := PackedColorArray()
 	for r in MapData.roofs_flat:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r) or CaminoHondoS.hides_roof(r):
 			continue
 		if street_faces.has("cipreses_ochre") and r==StreetFaces.CIP_FLAT:
 			continue
@@ -2596,7 +2608,7 @@ func _build_blocks() -> void:
 	# --- gable roofs on the parts that are honest rectangles ---
 	var gables := []
 	for r in MapData.roofs_gable:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,0) or ZurbaranS.hides_gable(r):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,0) or ZurbaranS.hides_gable(r) or CaminoHondoS.hides_gable(r):
 			continue
 		if street_faces.has("dulcinea_nave") and r==StreetFaces.NAVE_GABLE:
 			continue
@@ -3084,17 +3096,18 @@ func add_trees(list: Array) -> void:
 	_tree_meshes(first)
 
 ## how tall the trunk of a tree of that kind stands (props.gd's falling one too)
+const AspectoS = preload("res://scripts/aspecto.gd")      # (the look of 0.6.3, approved 23 Dec 2026; --sin-aspecto to compare)
 static func trunk_h(k: int) -> float:
 	return [2.4, 1.3, 1.0, 4.2, 2.65][k]
 
 ## the crown of a tree of that kind and size, from its foot: [mesh, middle up from the foot, scale]
 static func crown(k: int, s: float) -> Array:
 	match k:
-		0: return ["ball", 2.2 + 1.9 * s, Vector3(2.2, 2.1, 2.2) * s]
+		0: return ["frondosa" if AspectoS.on("arboles") else "ball", 2.2 + 1.9 * s, Vector3(2.2, 2.1, 2.2) * s]
 		1: return ["olive", 1.2 + 1.2 * s, Vector3(2.0, 1.35, 2.0) * s]           # (campo.gd's olive crown, turned at random per tree)
 		2: return ["cone", 0.6 + 3.6 * s, Vector3(1.1, 7.2 * s, 1.1)]
 		4: return ["pollard", 2.26 + 1.36 * s, Vector3(1.63, 1.36, 1.80) * s]
-	return ["ball", 4.0 + 0.75 * s, Vector3(4.2, 1.7, 4.2) * s]          # the umbrella pine: a broad flat crown high on a bare trunk
+	return ["pino" if AspectoS.on("arboles") else "ball", 4.0 + 0.75 * s, Vector3(4.2, 1.7, 4.2) * s]          # the umbrella pine: a broad flat crown high on a bare trunk
 
 ## The body a trunk there belongs to: one for each TREE_CELL square of the town, under tree_body. With every trunk of
 ## the town in one body, taking the town down waited on it: each trunk taken off makes the engine go through all those
@@ -3176,7 +3189,7 @@ func _tree_meshes(first := 0) -> void:
 		t["ti"] = trunks[sq].size()
 		t["leaf_i"] = leaves[sq][k].size()
 		trunks[sq].append([gone if t["down"] else t["xf_t"], Color.WHITE])
-		leaves[sq][k].append([gone if t["down"] else t["xf_l"], Color.WHITE])
+		leaves[sq][k].append([gone if t["down"] else t["xf_l"], AspectoS.tint(t["p"]) if AspectoS.on("arboles") else Color.WHITE])
 		t["fi"] = -1
 		if t.get("fruit", false) and not Settings.lite:      # (Matritellus Lite: no olives on the trees, as no grapes on the vines)
 			if not fruits.has(sq):
@@ -3193,13 +3206,14 @@ func _tree_meshes(first := 0) -> void:
 	var canopy := []
 	for k in TREE_COL.size():
 		canopy.append(_tmat(TREE_COL[k], "leaf", 1.6))
+		canopy[k].vertex_color_use_as_albedo = AspectoS.on("arboles")
 	var mms := {}
 	for sq in trunks:
 		for old in _tree_mis.get(sq, []):
 			old.queue_free()
 		_tree_mis[sq] = []
 		var n := _tree_root.get_child_count()
-		mms[sq] = [_multimesh(Parts.mesh("cyl"), Parts.mat(0x7a5536), trunks[sq], _tree_root), [null, null, null, null, null]]
+		mms[sq] = [_multimesh(Parts.mesh("tronco" if AspectoS.on("arboles") else "cyl"), Parts.mat(0x695745 if AspectoS.on("arboles") else 0x7a5536), trunks[sq], _tree_root), [null, null, null, null, null]]
 		for k in TREE_COL.size():
 			if leaves[sq][k].is_empty():
 				continue

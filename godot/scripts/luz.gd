@@ -39,6 +39,11 @@ const SKY := [
 ]
 const BOUNCE_TINT := Color(1.0, 0.8, 0.58)       # the sunlit street and walls, ochre and white, throwing the sun back up
 const BOUNCE_K := 0.3                            # its strength, of the sun's
+## The day of the 0.6.3 look (aspecto.gd, approved 23 Dec 2026; --sin-aspecto to compare): the sun no higher than 56
+## degrees, so that houses throw their shade over the street at noon too; less flat fill, a paler sky towards the
+## horizon, and on a computer a tighter, darker contact shade that shows on sunlit ground as well.
+const AspectoS = preload("res://scripts/aspecto.gd")
+const SUN_TOP := 56.0
 
 ## Sun rays: for each pixel, a few steps towards the sun on the screen, counting how many of them land on open sky
 ## (the depth buffer at the far plane). Added on top, warm; strongest near the sun, nothing with the sun behind you.
@@ -139,6 +144,10 @@ func plain() -> void:
 	_ray_strength = 0.0
 	if _was_on:
 		_was_on = false
+		if AspectoS.on("luz"):
+			G.env.ssao_radius = 1.6
+			G.env.ssao_intensity = 1.8
+			G.env.ssao_light_affect = 0.0
 		G.env.fog_density = fog_base
 		G.env.fog_sun_scatter = 0.0
 		G.env.glow_hdr_threshold = 1.35
@@ -153,6 +162,10 @@ func apply(clock: float, day: float) -> Array:
 		plain()
 		return []
 	_was_on = true
+	var body := AspectoS.on("luz")
+	if body and clock >= SUNRISE and clock <= SUNSET:
+		var d := (clock - SUNRISE) / (SUNSET - SUNRISE)
+		G.sun.rotation_degrees = Vector3(-maxf(3.0, SUN_TOP * sin(d * PI)), lerpf(100.0, -100.0, d), 0.0)
 	var k := 0
 	while k < SKY.size() - 2 and clock >= SKY[k + 1][0]:
 		k += 1
@@ -163,6 +176,14 @@ func apply(clock: float, day: float) -> Array:
 	var hor: Color = (a[4] as Color).lerp(b[4], t)
 	var sun_col: Color = (a[1] as Color).lerp(b[1], t)
 	var sun_e: float = lerpf(a[2], b[2], t)
+	if body:
+		top = top.lerp(Color(0.24, 0.50, 0.86), 0.45 * day)
+		hor = hor.lerp(Color(0.80, 0.87, 0.93), 0.35 * day * (1.0 - _bell(clock, 20.0, 2.5)))
+		sun_col = sun_col.lerp(Color(1.0, 0.92, 0.78), 0.4 * day * (1.0 - _bell(clock, 20.0, 3.0)))
+		sun_e *= 1.0 + 0.10 * day
+		G.env.ssao_radius = 1.1
+		G.env.ssao_intensity = 2.6
+		G.env.ssao_light_affect = 0.22
 	G.sun.light_color = sun_col
 	G.sun.light_energy = sun_e
 	G.sky_mat.sky_top_color = top
@@ -170,7 +191,7 @@ func apply(clock: float, day: float) -> Array:
 	G.sky_mat.ground_horizon_color = hor
 	# the flat fill: cooler and less of it than level 0's (the warm part of the shade comes from the bounce)
 	G.env.ambient_light_color = hor.lerp(top, 0.4).lerp(Color.WHITE, lerpf(0.35, 0.5, day))
-	G.env.ambient_light_energy = lerpf(a[5], b[5], t)
+	G.env.ambient_light_energy = lerpf(a[5], b[5], t) * (1.0 - 0.14 * day if body else 1.0)
 	# the bounce: up off the sunlit ground towards the walls that turn their back on the sun
 	var up_sun := clock > SUNRISE and clock < SUNSET
 	bounce.visible = up_sun and day > 0.01

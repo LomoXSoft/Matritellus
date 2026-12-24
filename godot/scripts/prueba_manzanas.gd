@@ -231,7 +231,7 @@ func _entradas_norte(t,g,space,cast) -> void:
 		if not tree.down:
 			standing[tree.p] = true
 	for site in g.world.street_plots:
-		if not site.has("approach") or site.has("sierras"):
+		if not site.has("approach") or site.has("sierras") or site.has("variante"):
 			continue
 		plots += 1
 		for row in site.get("grove",[]):
@@ -318,6 +318,7 @@ func run(t,g) -> void:
 	g.player.collision_mask = 1
 	_entradas_norte(t,g,space,cast)
 	_fincas_sierras(t,g,space,cast)
+	preload("res://scripts/prueba_variante.gd").run(self,t,g,space,cast)
 	var ramp := Vector2(-2.620,-68.561)
 	var ground := MapData.foot(ramp)
 	t._check(absf(ground-2.895)<0.02,"Parto garage slope")

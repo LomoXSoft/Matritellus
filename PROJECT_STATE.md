@@ -1,5 +1,57 @@
 # Estado del proyecto
 
+## Las explanadas del Mercamona y el Super Family · 24/12/2026 · Aprobado · para la 0.6.3
+
+Pretil, sexta zona de la comparación con Street View (Luis: «Visto bueno y a por las siguientes»). Sin azafrán. `explanadas_n4.gd` (parte de `frentes_n4.gd`, que gana cuatro funciones para compartir los coches) entre el Mercamona y la estación abandonada: explanadas, bordillos con plátanos, farolas, coches de clientes, muro con portón y remolque.
+
+- **Super Family** (nombre de Luis): rótulo, cartel del carrito y tienda a la vista por la puerta; es decorado, no se entra. Las letras son de `rotulo_super.gd`, que genera `tools/super_family/letras.py` sin usar ninguna fuente. En `casas_calles.gd`, `ats_sup` deja el hueco (`gar .32 k=hueco`) y ya no lleva rótulo.
+- `matojos.gd`, VERSION 85.
+- Pruebas en ASTRA (24/12): `explanadasn4` 8/0; `frentes manzanas rutas-manzanas cache-casas esfera-cache` 3189/0; `frentesn4` 9/0.
+- Entre 28 y 91 dibujos más por imagen. Sin medir en el móvil.
+- Informe: [guion/vuelta_explanadas_n4.html](guion/vuelta_explanadas_n4.html).
+
+## El aspecto nuevo de las calles · 24/12/2026 · Aprobado · para la 0.6.3
+
+Visto bueno de Luis el 23/12 («Me gusta. Visto bueno. Se ve bastante mejor») sobre `guion/aspecto_063.html`.
+
+- **Qué es:** `aspecto.gd`, encendido por defecto. `--sin-aspecto` lo apaga y `--aspecto=suelo,arboles,luz` deja solo las partes nombradas.
+- **Aceras:** cada tramo lleva losa o damero según las fotos de sus casas (568 casas en 56 calles), siempre a lo largo de la calle. Lo dice `assets/aspecto/aceras_mapa.png`, que hace `tools/aceras_mapa.py LOGS/aceras`; las etiquetas se corrigen allí. La imagen va sin pérdida y sin mipmaps. Las aceras de los sitios hechos a mano no cambian.
+- **Asfalto, árboles y luz:** `tools/aspecto_tex.py` hace las texturas; las copas nuevas están en `aspecto.gd` (calles) y en `obra.gd ball` (sitios a mano); el sol de mediodía, en `luz.gd`.
+- **PC:** unas 0,4 ms más de gráfica por fotograma, 0,6 en el Paseo del Cristo (1280×720, pueblo quieto; `vistas=... medir`, `logs/aspecto063/pc_*.txt`).
+- **Pruebas:** `prueba-aspecto` 10/0 (y 2/0 apagado), `aceras` 8/0, `suelos` 1/0, `paseo` 3/0. La referencia de `suelos` no conocía los suelos con `pisa` del río; corregida.
+- **Realme (Optimización, 24/12):** con y sin el aspecto va igual en Muy baja, Baja y Media; unos 15 MB más de texturas.
+- **Falta:** la prueba completa, con la release. Las palmeras siguen como estaban.
+- **No importar todo ASTRA con `--import`:** procesa las 7.000 capturas de `godot/shots`. Las texturas nuevas se importan en un proyecto mínimo con las mismas rutas.
+
+## El río Amarguillo entero · 24/12/2026 · Aprobado · para la 0.6.3
+
+Texturas. Cauce hundido de un borde del mapa al otro: punto 10 de la tercera vuelta (variante sur), tramo 1 («Visto bueno al tramo 1») y tramos 2, 3 y 4 («Visto bueno a todo»). Puentes de la avenida de Juan Carlos I, Camino de las Sierras, Paseo del Cristo, variante, carretera antigua (tres arcos, las dos caras) y A-4; pasos del Camino de Consuegra y del camino del este; un vado; sendas, casetas, torres de la luz y árboles.
+
+- **Archivos:** `variante_cauce.gd` cava el relieve y da el suelo (`tablas()` lista los trozos en orden); `amarguillo_trazo.gd` trae las orillas calcadas de la ortofoto; `variante_sur.gd` y `amarguillo.gd` son lo que se ve. Se cuelgan de `entradas_norte.gd` y de `_terrain` en `world.gd`.
+- **Pisadas:** un suelo de `MapData.decks` con `pisa` da su altura exacta (dos líneas en `MapData.foot`). Todo el cauce son 217 suelos de 1476.
+- **Interior de la iglesia, movido:** `iglesia_dentro.gd`, `INSIDE` pasa de (-970, 30) a (1500, -820), porque el río pasa por el sitio antiguo. De acuerdo con Pretil y aprobado por Luis. Por dentro es igual. Nadie debe poner un decorado sobre el río.
+- `avenida_terradas.gd`: los árboles que caían encima del puente ya no se plantan. `matojos.gd`, VERSION 84.
+- Pruebas en ASTRA: `frentes manzanas rutas-manzanas cache-casas esfera-cache` 3189 bien y 0 fallos; `iglesiadentro` 12/0; `apartes` 4/0; `terradas avenida` 74/0; `misa` 43/0 (24/12).
+- Sin medir en el móvil (Optimización lo tiene en su lista) y sin la prueba completa del juego.
+- Por debajo de los puentes no se pasa: los cierra una pared invisible.
+- Informes: [guion/vuelta_variante_sur.html](guion/vuelta_variante_sur.html), [guion/vuelta_rio_amarguillo_1.html](guion/vuelta_rio_amarguillo_1.html) y [guion/vuelta_rio_amarguillo_2_3_4.html](guion/vuelta_rio_amarguillo_2_3_4.html).
+
+## Los pisos y el taller de la N-IV · 23/12/2026 · Aprobado · para la 0.6.3
+
+Pretil, quinta zona de la comparación con Street View (Luis: «Visto bueno sin azafrán»). `frentes_n4.gd` (usa las piezas de `camino_hondo.gd`), en el cruce de la carretera antigua con Pedro Salinas: fachada este de los pisos (delante de `psa_e3`, cuya ficha no cambia), explanada con coches de vecinos (tres de día, cinco de noche) y cuatro contenedores, taller ocre con patio, cañaveral, línea eléctrica, vía de servicio y explanada de camiones. Los árboles de la acera que pidió Luis se quitan solo delante de los pisos y el taller y en el cañaveral. `matojos.gd`, VERSION 82.
+
+- Prueba: `python tools/run_tests.py frentesn4`. Entre 55 y 65 dibujos más por imagen. Sin medir en el móvil.
+- El costado norte de los pisos sigue liso.
+- Informe: [guion/vuelta_pisos_n4.html](guion/vuelta_pisos_n4.html).
+
+## Las tapias del Camino Hondo · 23/12/2026 · Aprobado · para la 0.6.3
+
+Pretil, cuarta zona de la comparación con Street View (Luis: «Visto bueno»). `camino_hondo.gd`: tapia de bloques del solar con su caseta, sus portones y sus naves, frente de paneles, cobertizo, nave de ladrillo, senda, postes y farolas entre (330, -430) y (440, -300). Sin azafrán ni pintadas. `cho_30` pasa a `["obra"]` en `casas_calles.gd` (de acuerdo con Texturas; la ficha antigua está en `logs/pendiente_063/camino_hondo/LEEME.md`). La calzada sigue más estrecha que la real.
+
+- **Matas secas de la avenida de la Constitución:** arreglado el fallo conocido de la 0.6.2 (`weeds_by_ring` en `avenida_norte.gd`). `matojos.gd`, VERSION 79.
+- Pruebas: `python tools/run_tests.py caminohondo` y `avenidanorte`. Sin medir en el móvil.
+- Informe: [guion/vuelta_camino_hondo.html](guion/vuelta_camino_hondo.html).
+
 ## Publicada la 0.6.2 · 23/12/2026
 
 Android 602, etiqueta `v0.6.2`. Los cuatro paquetes, las notas y las sumas están en `dist/v0.6.2/`. Prueba completa: 1.586 bien, 0 fallos.

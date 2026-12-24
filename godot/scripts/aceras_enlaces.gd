@@ -27,7 +27,7 @@ static func build(w) -> void:
 	floor_node.mesh = mesh
 	var stone: StandardMaterial3D = w._tmat(0xdcd5c8, "pavement", 2.0)
 	stone.cull_mode = BaseMaterial3D.CULL_DISABLED
-	floor_node.material_override = stone
+	floor_node.material_override = w.AspectoS.paving(stone)
 	floor_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w.add_child(floor_node)
 	MapData.slabs_add(mesh, Transform3D.IDENTITY)

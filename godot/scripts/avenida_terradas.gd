@@ -168,6 +168,7 @@ func _divider() -> void:
 func _plant() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 54021
+	var on_bridge := []
 	for side: int in [-1,1]:
 		var x := 14.1 if side==1 else 26.35
 		var previous := 0.0
@@ -180,6 +181,10 @@ func _plant() -> void:
 					benches.append(spot(between,_mid(between)+_width(between)+1.93))
 				previous = x
 				trees.append([p.x,p.y,0,rng.randf_range(1.08,1.62),rng.randf()*TAU])
+				if x>291.0:                                # (the bridge of the Amarguillo: amarguillo.gd)
+					on_bridge.append(trees.back())
+					x += rng.randf_range(8.15,10.57)
+					continue
 				var at := _v(x,z,0.078)
 				cbox(at,Vector3(1.13,0.018,1.13),0x926e50)
 				for s: int in [-1,1]:
@@ -191,6 +196,8 @@ func _plant() -> void:
 	trees.append([pine.x,pine.y,3,1.07,0.29])
 	# Vary the profile of the same low-cost street tree. Keep each
 	# instance's rest transform for the usual falling and repair cycle.
+	for tree in on_bridge:
+		trees.erase(tree)
 	var first: int = W.tree_info.size()
 	W.add_trees(trees)
 	for i in range(first,W.tree_info.size()-1):

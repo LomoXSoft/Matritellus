@@ -6,6 +6,7 @@ const Creator = preload("res://scripts/creator.gd")
 const CarS = preload("res://scripts/car.gd")
 const PartsS = preload("res://scripts/parts.gd")
 const ObraS = preload("res://scripts/obra.gd")
+const TEST_DAY := 20261110                     # (the real calendar's day in every check: _set_day)
 
 var g
 var fails := 0
@@ -13,6 +14,7 @@ var shots := false
 
 func _ready() -> void:
 	g = get_parent()
+	_set_day()
 	# Scripted routes continue past successful editions. Retries and archive reads are explicit.
 	get_tree().process_frame.connect(_read_news)
 	g.dwell = 0.0                                  # (a mission's circle counts at once here; _reglas_checks tries the two seconds)
@@ -21,6 +23,20 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless" and not interactive:      # (a test's window takes no keys: whatever is being typed on the PC meanwhile went to it, and pressed through its menus)
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 	_run.call_deferred()
+
+## The checks run on a day with no holidays whatever today is: on 24 Dec and 5 Jan Maruja rings about the parade
+## (recuerdos.gd) and `misa` and `terradas` failed. --fecha=1224 (month and day, or 20261224) picks another day, --fecha=hoy
+## the real one, for pictures of the town at Christmas; the checks of the holidays (navidad, cabalgata) set their own.
+func _set_day() -> void:
+	if g.recuerdos == null:
+		return
+	var day := TEST_DAY
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--fecha="):
+			day = arg.trim_prefix("--fecha=").to_int()
+	if day > 0:
+		g.recuerdos.calendar = func(): return day
+		g.recuerdos.check_time = 0.0
 
 func _read_news() -> void:
 	if g.diario.front != null and not g.diario.reading and g.phase != "failed":
@@ -1589,6 +1605,8 @@ func _foot_every(p: Vector2) -> float:
 		var rel: Vector2 = p - (d["o"] as Vector2)
 		if d.has("poly"):
 			if rel.length_squared() < float(d["r2"]) and Geometry2D.is_point_in_polygon(p, d["poly"]):
+				if d.has("pisa"):          # (the bed of the river: its own heights, as in MapData.foot)
+					return (d["pisa"] as Callable).call(d, p)
 				return float(d["top"]) + (rel.dot(d["grad"]) if d.has("grad") else 0.0)
 			continue
 		var ax: Vector2 = d["ax"]
@@ -1599,6 +1617,32 @@ func _foot_every(p: Vector2) -> float:
 				return lerpf(float(d["low"]), float(d["top"]), clampf((float(d["half"]) + s) / float(d["ramp"]), 0.0, 1.0))
 			return lerpf(h, float(d["top"]), clampf((float(d["half"]) - a) / float(d["ramp"]), 0.0, 1.0))
 	return h
+
+## (--vistas=... --medir) the frame from one fixed camera, the town standing still: 240 frames as fast as they go
+func _medir_vista(label: String) -> void:
+	Engine.max_fps = 0
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	get_tree().paused = true
+	await _frames(90)
+	var gpu: Array = []
+	var cpu: Array = []
+	var whole: Array = []
+	var last := Time.get_ticks_usec()
+	for i in range(240):
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		whole.append((now - last) / 1000.0)
+		last = now
+		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu())
+	for l: Array in [gpu, cpu, whole]:
+		l.sort()
+	print("MEDIDA %s gpu %.2f cpu %.2f frame %.2f p95 %.2f draws %d tris %d vram %d" % [label, gpu[120], cpu[120], whole[120], whole[228],
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)])
+	get_tree().paused = false
 
 func _bench() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -26793,6 +26837,36 @@ func _radio_live_checks() -> void:
 
 ## Worldbuilding in what people say (guion/palabros.md): the old neighbours have sayings of their own in the Manchego of
 ## their day; «apretar» is said without its diphthong; and the man whose web the words come from is in the credits.
+## Several checks one after another in the same town, so that it is loaded once. Only checks that leave the town as they
+## found it: the texts, and the scripts that look at places. The others end the run by themselves and go on their own.
+const LOTE_TEXTOS := ["palabros", "castellano", "italiano", "portugues", "brasileiro", "japones"]
+const LOTE_SITIOS := {"frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4",
+	"caminohondo": "prueba_camino_hondo", "avenidanorte": "prueba_avenida_norte", "zurbaran": "prueba_zurbaran",
+	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel"}
+
+func _lote(asked: PackedStringArray) -> void:
+	var names: Array = []
+	for n in asked:
+		for m in (LOTE_TEXTOS if n == "textos" else [n]):
+			if not names.has(m):
+				names.append(m)
+	for n: String in names:
+		var before := fails
+		print("LOTE: %s" % n)
+		match n:
+			"palabros": _palabros_checks()
+			"castellano": await preload("res://scripts/prueba_castellano.gd").new().run(self, g)
+			"italiano": await _italiano_checks()
+			"portugues": await _portugues_checks()
+			"brasileiro": await _brasileiro_checks()
+			"japones": await _japones_checks()
+			_:
+				if LOTE_SITIOS.has(n):
+					await load("res://scripts/%s.gd" % LOTE_SITIOS[n]).new().run(self, g)
+				else:
+					_check(false, "lote does not know «%s»: run it on its own, or add it to LOTE_SITIOS" % n)
+		print("LOTE: %s, %d failed" % [n, fails - before])
+
 func _palabros_checks() -> void:
 	var pools_ok := true
 	for k in ["generic_old", "whisper_old", "ouch_old", "ruta_colesterol"]:
@@ -26858,6 +26932,7 @@ func _palabros_checks() -> void:
 		"to/tos": "(?<!\\pL)tod[oa]s?(?!\\pL)",
 		"na": "(?<!\\pL)nada(?!\\pL)",
 		"vía": "(?<!\\pL)voy a(?!\\pL)",
+		"viacé'": "(?<!\\pL)(vía|voy a) hacer(?!\\pL)|(?<!\\pL)(vía|voy a) hacer([mts]e|l[aoe]s?|nos|sus)(?!\\pL)",     # («Viacé' lo justo», «viacerme la permanente»: the user, 24 Dec 2026)
 		"cá": "(?<!\\pL)casa de(?!\\pL)",
 		"semos": "(?<!\\pL)somos(?!\\pL)",
 		"entoavía": "(?<!\\pL)todavía(?!\\pL)",
@@ -26902,7 +26977,6 @@ func _palabros_checks() -> void:
 			if m != null:
 				broken.append("%s «%s» (%s)" % [k, m.get_string(), r])
 		# «entoavía» is the old ones' word; the rest say «toavía» (the user, 28 Nov 2026)
-		"viacé'": "(?<!\\pL)(vía|voy a) hacer(?!\\pL)|(?<!\\pL)(vía|voy a) hacer([mts]e|l[aoe]s?|nos|sus)(?!\\pL)",     # («Viacé' lo justo», «viacerme la permanente»: the user, 24 Dec 2026)
 		var viejo := _habla_vieja(String(k))
 		if not viejo and entoavia.search(text) != null:
 			broken.append("%s «entoavía» (toavía: only the old say entoavía)" % k)
@@ -42665,6 +42739,15 @@ func _run() -> void:
 		print("VUELCOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	for lote_arg in OS.get_cmdline_user_args():           # several checks in ONE load of the town (the user, 24 Dec 2026): lote=textos,frentesn4 (see _lote)
+		if lote_arg.begins_with("--lote="):
+			g.menu.close()
+			g.phase = "free"
+			await _frames(20)
+			await _lote(lote_arg.trim_prefix("--lote=").split(",", false))
+			print("LOTE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+			get_tree().quit(1 if fails > 0 else 0)
+			return
 	if OS.get_cmdline_user_args().has("--japones"):       # the Japanese version: font, shapes, fallback, colours (+ shots: pictures)
 		g.menu.close()
 		g.phase = "free"
@@ -42679,6 +42762,14 @@ func _run() -> void:
 		await _frames(20)
 		await _portugues_checks()
 		print("PORTUGUES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--castellano"):    # neutral Spanish: nothing missing, stale or still Manchego (+ shots: pictures)
+		g.menu.close()
+		g.phase = "free"
+		await _frames(20)
+		await preload("res://scripts/prueba_castellano.gd").new().run(self, g)
+		print("CASTELLANO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--brasileiro"):   # the Brazilian version: shapes, fallback to the Portuguese, colours (+ shots: pictures)
@@ -42725,14 +42816,6 @@ func _run() -> void:
 			if arg.begins_with("--role="):
 				live_role = arg.substr(7)
 			elif arg.begins_with("--relay="):
-	if OS.get_cmdline_user_args().has("--castellano"):    # neutral Spanish: nothing missing, stale or still Manchego (+ shots: pictures)
-		g.menu.close()
-		g.phase = "free"
-		await _frames(20)
-		await preload("res://scripts/prueba_castellano.gd").new().run(self, g)
-		print("CASTELLANO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
-		get_tree().quit(1 if fails > 0 else 0)
-		return
 				live_relay = arg.substr(8)
 			elif arg.begins_with("--sync-file="):
 				live_sync = arg.substr(12)
@@ -46405,6 +46488,26 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--alumbrado"):
 		await preload("res://scripts/prueba_alumbrado.gd").new().run(self,g)
 		print("ALUMBRADO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--explanadasn4"):  # the forecourts by the Mercamona (explanadas_n4.gd)
+		await preload("res://scripts/prueba_explanadas_n4.gd").new().run(self,g)
+		print("EXPLANADASN4 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--frentesn4"):  # the fronts of the old Madrid–Cádiz road (frentes_n4.gd)
+		await preload("res://scripts/prueba_frentes_n4.gd").new().run(self,g)
+		print("FRENTESN4 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--prueba-aspecto"):  # the look of 0.6.3 (aspecto.gd)
+		await preload("res://scripts/prueba_aspecto.gd").new().run(self,g)
+		print("ASPECTO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--caminohondo"):  # the walls of the Camino Hondo (camino_hondo.gd)
+		await preload("res://scripts/prueba_camino_hondo.gd").new().run(self,g)
+		print("CAMINOHONDO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--avenidanorte"):  # the north of the Avenida de la Constitucion (avenida_norte.gd)
@@ -51291,6 +51394,9 @@ func _run() -> void:
 				if label.begins_with("pj"):          # (a view named pj...: the player stands at what is looked at, a step this side of it)
 					g.player.p = to + (from - to).normalized() * 0.55
 				await _frames(12)
+				if OS.get_cmdline_user_args().has("--medir"):          # (what a frame costs from there, with everything standing still, instead of its picture)
+					await _medir_vista(label)
+					continue
 				await _shot("vista_%s" % label)
 			print("VISTAS OK")
 			get_tree().quit(0)

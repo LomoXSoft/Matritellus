@@ -77,6 +77,7 @@ const Obra = preload("res://scripts/obra.gd")
 const Asientos = preload("res://scripts/asientos.gd")
 const Lotes = preload("res://scripts/lotes.gd")
 const Parts = preload("res://scripts/parts.gd")
+const AspectoS = preload("res://scripts/aspecto.gd")
 const Envio = preload("res://scripts/envio.gd")
 
 static var state := {}                  # step -> what happened to it this boot ("read in 20 ms", "built and kept", "built: ...")
@@ -272,6 +273,8 @@ static func key() -> String:
 		for s in KEY_SCRIPTS + PLACES.values() + (PC_PLACES.values() + PC_EXTERIORS.values() + ["tapia_solar"] if OS.get_name() in ["Windows", "Linux"] else []):
 			var p := "res://scripts/%s.gd" % s
 			parts.append(FileAccess.get_md5(p) + FileAccess.get_md5(p + "c"))
+	if AspectoS.stamp() != "":          # (the trees of the 0.6.3 look are other meshes)
+		parts.append(AspectoS.stamp())
 	_key_s = "|".join(parts).md5_text()
 	return _key_s
 
@@ -291,6 +294,8 @@ static func ship_key() -> String:
 	var parts := [str(VERSION), base, RenderingServer.get_current_rendering_method()]
 	for a in BUILD_FLAGS:
 		parts.append(a if args.has(a) else "")
+	if AspectoS.stamp() != "":
+		parts.append(AspectoS.stamp())
 	_ship_key = "|".join(parts).md5_text()
 	return _ship_key
 

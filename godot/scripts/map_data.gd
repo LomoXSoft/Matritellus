@@ -526,6 +526,8 @@ func foot(p: Vector2) -> float:
 		var rel: Vector2 = p - (d["o"] as Vector2)
 		if d.has("poly"):
 			if rel.length_squared() < float(d["r2"]) and Geometry2D.is_point_in_polygon(p, d["poly"]):
+				if d.has("pisa"):                        # (the bed of the river, height by height: variante_cauce.gd)
+					return (d["pisa"] as Callable).call(d, p)
 				return float(d["top"]) + (rel.dot(d["grad"]) if d.has("grad") else 0.0)
 			continue
 		var ax: Vector2 = d["ax"]

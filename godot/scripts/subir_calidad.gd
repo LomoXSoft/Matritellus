@@ -12,9 +12,9 @@ extends RefCounted
 ## «Dejarlo así» is never asked again (the user, the same day), nor is anyone who has set the graphics by hand. Whoever
 ## says yes is watched for a quarter of an hour of play: if the phone does not hold it, down a step, and it says so.
 ##
-## OFF until the user says so: --subir-calidad turns it on (on a computer too).
+## On since 24 Dec 2026, once seen on the Realme (the user's word). Only on phones; --subir-calidad wakes it in a self-test.
 
-const ON := false
+const ON := true
 ## A frame's cost at Muy baja, Baja and a phone's Media, Muy baja being 1: driving on the RMX5051 with no limit, 24 Dec 2026,
 ## 0.6.3 with its new look: 25.0, 29.1 and 32.2 ms of work (it was 1, 2.2 and 3.2 on 9 Dec), and a little over.
 const COST := [1.0, 1.2, 1.35]

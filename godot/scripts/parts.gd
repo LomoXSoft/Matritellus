@@ -59,6 +59,10 @@ static func mesh(kind: String) -> Mesh:
 			m = load("res://scripts/campo.gd").olive_crown()
 		"olive_fruit":  # its olives, drawn with the crown's own transform (campo.gd; world.gd's trees with fruit)
 			m = load("res://scripts/campo.gd").olive_fruit()
+		"frondosa", "pino":     # (aspecto.gd: the crowns and trunks of the 0.6.3 look)
+			m = load("res://scripts/aspecto.gd").crown_mesh(kind)
+		"tronco":
+			m = load("res://scripts/aspecto.gd").trunk_mesh()
 		_:
 			m = BoxMesh.new()
 	_meshes[kind] = m

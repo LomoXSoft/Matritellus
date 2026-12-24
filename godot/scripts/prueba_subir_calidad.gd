@@ -78,7 +78,7 @@ func run(tt, gg) -> void:
 	g.set_physics_process(false)
 	g.set_process(false)
 
-	t._check(S.new() != null and not S.ON, "it is off until the phone's figures are in")
+	t._check(S.new() != null and S.ON, "it is on (for phones: a computer is never asked)")
 	# what each phone can do
 	t._check(S.what_fits(25.0, 0).is_empty(), "the Realme, as measured, is offered nothing")
 	var f: Dictionary = S.what_fits(12.5, 0)
