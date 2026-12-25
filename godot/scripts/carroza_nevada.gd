@@ -64,7 +64,7 @@ func build(parade) -> void:
 	add_child(request)
 	request.hide()
 	request.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	song.install(trailer,preload("res://assets/navidad/desfile_nevada.ogg"),1.49)
+	song.install(trailer,load("res://assets/navidad/desfile_nevada.ogg"),1.49)
 
 func quiet() -> void:
 	song.stop()

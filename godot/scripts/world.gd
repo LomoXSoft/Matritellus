@@ -408,6 +408,13 @@ var camino_hondo                # the walls of the Camino Hondo (camino_hondo.gd
 var frentes_n4: Array = []       # the fronts of the old Madrid–Cádiz road at Pedro Salinas (frentes_n4.gd)
 var explanadas_n4: Array = []   # the forecourts by the Mercamona (explanadas_n4.gd)
 var resto_n4: Array = []   # the rest of the old Madrid–Cádiz road and the corner of the Cipreses (resto_n4.gd)
+var suspiro                 # the walls, the white house and the garden of Villa La Mancha, Calle del Suspiro (suspiro.gd)
+var rosa                    # the passage of the Calle de la Rosa, its walls, garden and lane (rosa.gd)
+var prolongacion := []              # the Prolongación de Santa Ana, its east side: the walls, the public branch up to the track, the naves (prolongacion.gd, one node a part)
+const TraserasS := preload("res://scripts/traseras_bodega.gd")
+var traseras_bodega := []           # behind the depot of Villacañas: the yard and its tanks, the walls of the back street (traseras_bodega.gd, one node a part)
+var industrial_antigua := []        # the west side of the old Madrid road: walls, the round tank, the peat yard (industrial_antigua.gd, one node a part)
+var salida_villacanas := []         # the way out to Villacañas past the petrol station: trees, yard, the grey nave (salida_villacanas.gd, one node a part)
 var pancartas                   # the fair banners hung across the streets, all saying one thing (pancarta.gd, data/pancarta.json)
 var estacion_parque             # the park behind the bus station, between the Calle del Cristo and the Travesía del Cristo, laid by hand over the map's ground: no rebake (estacion_parque.gd)
 var camponuevo                  # the football ground north of it, "el campo nuevo", built by hand; the one you walk in is a set of its own by the green arrow at its gate (camponuevo.gd, camponuevo_dentro.gd)
@@ -1308,6 +1315,14 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 		frentes_n4 = preload("res://scripts/frentes_n4.gd").build_all(self)
 		explanadas_n4 = preload("res://scripts/explanadas_n4.gd").build_all(self)
 		resto_n4 = preload("res://scripts/resto_n4.gd").build_all(self)
+		suspiro = preload("res://scripts/suspiro.gd").new()
+		suspiro.build(self)
+		rosa = preload("res://scripts/rosa.gd").new()
+		rosa.build(self)
+		prolongacion = preload("res://scripts/prolongacion.gd").build_all(self)
+		traseras_bodega = TraserasS.build_all(self)
+		industrial_antigua = preload("res://scripts/industrial_antigua.gd").build_all(self)
+		salida_villacanas = preload("res://scripts/salida_villacanas.gd").build_all(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
@@ -1547,6 +1562,9 @@ func _build_campo() -> void:
 var senales_urbanas
 var glorieta_santa_ana
 var salida_santa_ana
+var santo                       # the trees and the bed of the Calle del Santo (santo.gd)
+var crecida                     # the river's rise and the water of the Arroyuelos when it rains (crecida.gd)
+var bulevar                     # the median, lamps and trees of the Calle de Santa Ana (bulevar.gd)
 
 func _build_details() -> void:
 	if load("res://scripts/obra.gd").no_write:      # (SOLO MEDIDA, T1: the places were built without their geometry -- stop here, before the dry plants write their cache)
@@ -1561,12 +1579,18 @@ func _build_details() -> void:
 		glorieta_santa_ana.build(self)
 		salida_santa_ana = preload("res://scripts/salida_santa_ana.gd").new()
 		salida_santa_ana.build(self)
+		bulevar = preload("res://scripts/bulevar.gd").new()
+		bulevar.build(self)         # (after it and before the crossings are let go: its median is open at them)
 		senales_urbanas = preload("res://scripts/senales_urbanas.gd").new()
 		if pasos!=null:
 			senales_urbanas.layout = pasos.crossings
 			pasos = null
 		senales_urbanas.build(self)
 		Empedrado.add(self)         # the setts and brick of the pedestrian Calle Real (empedrado.gd); Camuñas's are laid with its ground (_cam_setts)
+		crecida = preload("res://scripts/crecida.gd").new(get_parent())
+		add_child(crecida)          # (nothing of it is made until it rains)
+		santo = preload("res://scripts/santo.gd").new()
+		santo.build(self)           # (after them: its trees stand on the bake's high pavements)
 
 func _shape(shape: Shape3D, pos: Vector3, on: StaticBody3D = null) -> void:
 	var cs := CollisionShape3D.new()
@@ -1812,7 +1836,7 @@ var _sheets_new := false
 func _cache_key() -> String:
 	if MapData.town != "":      # (a town to travel to: its own count -- 2: Camuñas's setts and concrete have their sheets)
 		return "3|%s2|" % MapData.town + FileAccess.get_md5(MapData.data_file("map.json"))
-	return "4|" + FileAccess.get_md5(MapData.data_file("map.json"))
+	return "4|" + FileAccess.get_md5(MapData.data_file("map.json")) + FileAccess.get_md5("res://data/asfalto_bordillos.json")
 
 func _load_sheets() -> void:
 	_sheets = []
@@ -1988,6 +2012,30 @@ func _ribbon(kind: int, extra: float, hex: int, y: float, fit := false, tex := "
 				idx.append(q + o)
 	_flat(v, idx, hex, y, null, tex, metres)
 
+## The map paints a flat pavement 1.6 m wide along every street; where a real one, with its kerb, begins a little further
+## back, there were two, and the line of the first was nobody's kerb (the user, 25 Dec 2026: «la línea de la acera no
+## corresponde con la verdadera acera»). There the asphalt goes on up to the kerb. Measured from the finished town: rows of
+## [the road's edge x, z, the kerb x, z] in data/asfalto_bordillos.json (`run_tests.py "calzada perfiles"` writes the floors).
+func _to_the_kerbs() -> void:
+	var path := MapData.data_file("asfalto_bordillos.json")
+	if not FileAccess.file_exists(path):
+		return
+	var v := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for strip in JSON.parse_string(FileAccess.get_file_as_string(path)):
+		for i in range(strip.size()):
+			var q: Array = strip[i]
+			var n := v.size()
+			v.append(Vector3(q[0], 0, q[1]))
+			v.append(Vector3(q[2], 0, q[3]))
+			if i > 0:                    # (each triangle turning the way the streets' do: the other way it is seen from behind, dark)
+				for t in [[n - 2, n - 1, n], [n, n - 1, n + 1]]:
+					var a: Vector3 = v[t[0]]
+					if (v[t[1]].x - a.x) * (v[t[2]].z - a.z) - (v[t[1]].z - a.z) * (v[t[2]].x - a.x) < 0.0:
+						t.reverse()
+					idx.append_array(t)
+	_flat(v, idx, 0x77727a, 0.002, null, "asphalt", 3.0)
+
 func _ground() -> void:
 	for job in _ground_list():
 		(job[1] as Callable).call()
@@ -2001,7 +2049,7 @@ func _ground_list() -> Array:
 		["pavements", _ribbon.bind(0, 3.2, 0xdcd5c8, ROAD_Y + 0.12, false, "pavement", 2.0)],              # (run under the buildings where streets are tight)
 		["footpaths", _ribbon.bind(2, 0.0, 0xe8dcc0, ROAD_Y + 0.15, false, "pavement", 2.4)],             # footpaths / plazas
 		["asphalt", _ribbon.bind(0, 0.0, 0x77727a, ROAD_Y + 0.18, true, "asphalt", 3.0)],                # fitted between the real facades
-		["lane marks", _lane_marks], ["zebras", _zebras]])
+		["asphalt to the kerbs", _to_the_kerbs], ["lane marks", _lane_marks], ["zebras", _zebras]])
 	if MapData.town != "":
 		jobs.append(["setts", _cam_setts])
 	jobs.append(["cache saved", _save_sheets])
@@ -2555,6 +2603,8 @@ func _build_blocks() -> void:
 				continue
 			if ZurbaranS.hides(ends):         # (the generic block of the Calle de Zurbarán: zurbaran.gd)
 				continue
+			if TraserasS.quita(ends):          # (two sheds of the back street of Villacañas: traseras_bodega.gd)
+				continue
 			if CaminoHondoS.hides(ends):       # (two sheds of the Camino Hondo: camino_hondo.gd)
 				continue
 			if PaseoSurS.hides(ends):          # (the sheds at the end of the Paseo del Cristo: paseo_sur.gd stands there)
@@ -2589,7 +2639,7 @@ func _build_blocks() -> void:
 	var fi := PackedInt32Array()
 	var fc := PackedColorArray()
 	for r in MapData.roofs_flat:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r) or CaminoHondoS.hides_roof(r):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r) or CaminoHondoS.hides_roof(r) or TraserasS.quita_techo(r):
 			continue
 		if street_faces.has("cipreses_ochre") and r==StreetFaces.CIP_FLAT:
 			continue
@@ -2610,7 +2660,10 @@ func _build_blocks() -> void:
 	if photo != "":
 		for i in range(fc.size()):              # (each roof keeps only how light or dark it was: the tiles bring the colour)
 			fc[i] = _roof_shade(fc[i])
-	_flat(fv, fi, 0xffffff, 0.0, fc, "tiles", 1.5, Tex.mat(photo, Color.WHITE, false) if photo != "" else null)
+	var flat_m: StandardMaterial3D = Tex.mat(photo, Color.WHITE, false) if photo != "" else null
+	_flat(fv, fi, 0xffffff, 0.0, fc, "tiles", 1.5, flat_m)
+	if flat_m != null:
+		AspectoS.dress_tiles(flat_m)          # (after _flat, which gives the material its own colour)
 
 	# --- gable roofs on the parts that are honest rectangles ---
 	var gables := []
@@ -2626,6 +2679,7 @@ func _build_blocks() -> void:
 	var rm := ShaderMaterial.new()
 	rm.shader = roof_shader
 	rm.set_shader_parameter("tex", _tex("tiles") if photo == "" else Tex.tex(photo, "color"))
+	AspectoS.dress_gables(rm)
 	if photo != "":
 		rm.set_shader_parameter("repeat", float(Tex.info(photo)["metres"]))
 	_multimesh(_roof_mesh(), rm, gables)
@@ -3083,6 +3137,7 @@ func _trees() -> void:
 			continue
 		_tree_add(t[0], t[1], int(t[2]), randf_range(0.8, 1.25), randf() * TAU, t.size() > 3 and int(t[3]) == 1)
 	preload("res://scripts/aceras_enlaces.gd").build(self)
+	preload("res://scripts/aceras_esquinas.gd").build(self)
 	_trees_body_back(at)
 	var t1 := Time.get_ticks_msec()
 	_tree_meshes()

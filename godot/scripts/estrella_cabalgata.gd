@@ -47,7 +47,7 @@ func build(parade) -> void:
 		ball(Vector3.UP*1.01,0.082,TIPS)
 		ball(Vector3.DOWN*0.21,0.062,PINK)
 		_commit_merged(baton)
-	var tune := preload("res://assets/navidad/desfile_copos.ogg") if parade.noel else preload("res://assets/navidad/desfile_estrella.ogg")
+	var tune: AudioStream = load("res://assets/navidad/desfile_copos.ogg") if parade.noel else load("res://assets/navidad/desfile_estrella.ogg")
 	song.install(self,tune,1.25)
 	clack.stream = _wood()
 	clack.unit_size = 6.5

@@ -39,6 +39,7 @@ void fragment() {
 
 var game
 var night := 0.0               # 0 by day .. 1 in the dead of night
+var gloom := 0.0               # 0 .. 1 clouds before and in the rain: grey and swollen (tormenta.gd)
 var _clouds: MultiMeshInstance3D
 var _cloud_mat: StandardMaterial3D
 var _cloud_sh: ShaderMaterial    # (luz.gd level 1-2: the top and the belly each their own colour)
@@ -143,13 +144,14 @@ func _make_clouds() -> void:
 func _place_clouds(cam: Vector3) -> void:
 	var mm := _clouds.multimesh
 	var i := 0
+	var swell := Vector3(1.0 + 2.2 * gloom, 1.0 + 0.6 * gloom, 1.0 + 3.0 * gloom)      # (they close up over the town as it clouds over)
 	for c in _cloud_at:
 		var centre: Vector3 = c[0]
 		# wrap round the camera, so the field never runs out
 		var rel := Vector3(wrapf(centre.x - cam.x, -FIELD, FIELD), centre.y, wrapf(centre.z - cam.z, -FIELD, FIELD))
 		var edge := 1.0 - smoothstep(FIELD * 0.82, FIELD, maxf(absf(rel.x), absf(rel.z)))      # shrink away at the rim instead of popping
 		for part in c[1]:
-			var s: Vector3 = (part[1] as Vector3) * maxf(0.001, edge)
+			var s: Vector3 = (part[1] as Vector3) * maxf(0.001, edge) * swell
 			mm.set_instance_transform(i, Transform3D(Basis.from_scale(s), Vector3(cam.x + rel.x, 0, cam.z + rel.z) + Vector3(0, rel.y, 0) + (part[0] as Vector3)))
 			i += 1
 
@@ -277,20 +279,23 @@ func update(hour: float, top: Color, horizon: Color) -> void:
 	var day := Color(1.0, 1.0, 1.0).lerp(top, 0.06)
 	var lit := Color(1.0, 0.72, 0.52).lerp(horizon, 0.35)
 	var dark := Color(0.16, 0.18, 0.28)
-	_cloud_mat.albedo_color = day.lerp(lit, glow * 0.85).lerp(dark, night * 0.92)
+	var lum := lerpf(1.0, 0.2, night)
+	var wet_top := Color(0.62 * lum, 0.64 * lum, 0.67 * lum)
+	var wet_belly := Color(0.27 * lum, 0.29 * lum, 0.33 * lum)
+	_cloud_mat.albedo_color = day.lerp(lit, glow * 0.85).lerp(dark, night * 0.92).lerp(wet_top.lerp(wet_belly, 0.5), gloom * 0.95)
 	if _cloud_near != null and level == 0:          # (flat, as they are at that level)
 		var flat := Vector3(_cloud_mat.albedo_color.r, _cloud_mat.albedo_color.g, _cloud_mat.albedo_color.b)
 		_cloud_near.set_shader_parameter("top_col", flat)
 		_cloud_near.set_shader_parameter("belly_col", flat)
 	if level > 0 and _cloud_sh != null:             # (luz.gd: white tops and grey-blue bellies by day, red bellies at sunset)
-		var top_c := Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.78, 0.62), glow * 0.8).lerp(dark, night * 0.9)
-		var belly_c := Color(0.8, 0.84, 0.92).lerp(top, 0.08).lerp(Color(0.96, 0.4, 0.26).lerp(horizon, 0.25), glow * 0.95).lerp(dark * 0.8, night * 0.92)
+		var top_c := Color(1.0, 1.0, 1.0).lerp(Color(1.0, 0.78, 0.62), glow * 0.8).lerp(dark, night * 0.9).lerp(wet_top, gloom * 0.95)
+		var belly_c := Color(0.8, 0.84, 0.92).lerp(top, 0.08).lerp(Color(0.96, 0.4, 0.26).lerp(horizon, 0.25), glow * 0.95).lerp(dark * 0.8, night * 0.92).lerp(wet_belly, gloom * 0.95)
 		for m: ShaderMaterial in [_cloud_sh, _cloud_near]:
 			if m != null:
 				m.set_shader_parameter("top_col", Vector3(top_c.r, top_c.g, top_c.b))
 				m.set_shader_parameter("belly_col", Vector3(belly_c.r, belly_c.g, belly_c.b))
-	_stars.visible = night > 0.02
-	_star_mat.set_shader_parameter("night", night)
+	_stars.visible = night * (1.0 - gloom) > 0.02
+	_star_mat.set_shader_parameter("night", night * (1.0 - gloom))
 	# the moon comes up in the east as the light goes, crosses, and goes down before sunrise
 	var up := 0.0
 	if hour >= 19.5:
@@ -299,7 +304,7 @@ func update(hour: float, top: Color, horizon: Color) -> void:
 		up = (hour + 4.5) / 11.5
 	else:
 		up = -1.0
-	var shown := smoothstep(MOON_IN, MOON_FULL, night)            # only at night: it fades in with the dark
+	var shown := smoothstep(MOON_IN, MOON_FULL, night) * (1.0 - gloom)            # only at night: it fades in with the dark
 	if moon_fixed != Vector3.ZERO:
 		up = maxf(up, 0.0)
 	_moon_up = up >= 0.0
@@ -314,7 +319,7 @@ func update(hour: float, top: Color, horizon: Color) -> void:
 		_moon_mat.albedo_color = c
 		_sea_mat.albedo_color = Color(0.82, 0.8, 0.72, shown)
 	for f in _flocks:
-		f["node"].visible = night < 0.55
+		f["node"].visible = night < 0.55 and gloom < 0.8
 
 ## where the moon is in the sky right now (a direction), or Vector3.ZERO if it is not up
 func moon_dir() -> Vector3:

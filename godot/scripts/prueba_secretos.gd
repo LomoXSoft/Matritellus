@@ -37,12 +37,12 @@ func run(t,g) -> void:
 	pool = m.available_secrets()
 	t._check(pool.size()==37 and "marcadas" in pool and "patio" in pool and "furgoneta" not in pool and "papeles" not in pool and "extras" not in pool,"37 before Cavernas including the deck and the patio")
 	g.stats.multiusos.oidos = pool.duplicate()
-	for pair in [["sintrom","furgoneta"],["archivo_maruja","papeles"],["coartadas","extras"]]:
+	for pair in [["sintrom","furgoneta"],["archivo_maruja","papeles"],["olivas","tractor"],["coartadas","extras"]]:
 		g.stats[pair[0]] = "active"
 		var locked: bool = pair[1] not in m.available_secrets()
 		g.stats[pair[0]] = "done"
 		t._check(locked and m.secret_bark()==Loc.t("multiusos_secreto_"+pair[1]),"Unlock only after "+pair[0])
-	t._check(m.available_secrets().size()==40 and m.SECRETS.size()==40,"All 40 after chapter 18")
+	t._check(m.available_secrets().size()==41 and m.SECRETS.size()==41,"All 41 after chapter 18")
 	g.stats.multiusos.oidos = []
 	var said := {}
 	for i in m.SECRETS.size():
@@ -64,9 +64,11 @@ func run(t,g) -> void:
 	c.mission_over("careta")
 	g.stats.chismes[0].n = 2
 	c.restore_local_news()
+	var once: Array = g.stats.chismes_pool.duplicate()
 	c.restore_local_news()
-	t._check(g.stats.chismes.size()==1 and g.stats.chismes[0].n==2 and g.stats.chismes_pool.size()==MISSIONS.size()-1 and "careta" not in g.stats.chismes_pool,"Restore past reactions without queuing old headlines or resetting attempts")
-	t._check(c.whispers().size()==MISSIONS.size(),"All whispers on a late save")
+	var late: Array = g.stats.chismes_pool      # (the six here, and chapters 16 and 17, whose flags the secrets have set above)
+	t._check(g.stats.chismes.size()==1 and g.stats.chismes[0].n==2 and late==once and late.all(func(id):return late.count(id)==1) and MISSIONS.slice(1).all(func(id):return id in late) and "olivas" in late and "careta" not in late,"Restore past reactions without queuing old headlines or resetting attempts")
+	t._check(c.whispers().size()==late.size()+1 and late.all(func(id):return Loc.t("murmullo_"+id) in c.whispers()),"All whispers on a late save")
 	g.stats = {}
 	c.restore_local_news()
 	t._check(c.whispers().is_empty(),"No whispers on a fresh save")

@@ -1751,6 +1751,14 @@ ACERAS_ALTAS = [
     ('Calle del Arroyuelo Medio', 'E', (-176.9, -137.8), (-193.4, -98.65), 0.45, {'fronts': True}),                                       # 12 to 6 and the house behind the town hall
     ('Calle del Arroyuelo Medio', 'W', (-177.1, -137.3), (-193.4, -98.65), 0.4, {'fronts': True, 'deep': 9.0}),                           # 47 to 41
     ('Calle del Arroyuelo Medio', 'W', (-197.35, -89.45), (-210.7, -62.55), 0.4, {'fronts': True}),                                         # 17, 15
+    # The Calle del Santo above its Travesía (the tour with Street View, 24 December 2026; Street View, November 2024):
+    # both pavements stand on walls of rubble, some half a metre, up to the park of San Sebastián; the west one is cut by
+    # a way up half way along, the east one by a gate. Below the Travesía they are plain kerbs.
+    # (each stops short of the crossings the game paints at the side streets' mouths, with room for its steps)
+    ('Calle del Santo', 'W', (-121.9, -384.24), (-112.55, -398.07), 0.45, {'fronts': True, 'deep': 9.0}),      # nos. 41, 43
+    ('Calle del Santo', 'W', (-110.86, -400.56), (-106.15, -407.5), 0.5, {'fronts': True, 'deep': 9.0}),       # 45
+    ('Calle del Santo', 'E', (-109.74, -402.2), (-106.15, -407.5), 0.4, {'fronts': True, 'deep': 9.0}),        # 58
+    ('Calle del Santo', 'E', (-98.0, -419.67), (-89.4, -432.67), 0.5, {'fronts': True, 'deep': 9.0}),          # 60, 62
 ]
 def _first_wall(c, n, rings=()):
     """How far from a spot, going the way n, the first wall of a house stands (None: none within 16 m). `rings`: the

@@ -2,7 +2,9 @@ extends Node3D
 ## The other bridge of the Calle del Arroyuelo Medio: not the old brick one (puente.gd) but the red-and-white steel
 ## footbridge beside the Plaza del Ayuntamiento. It is one whole span that lives on the plaza's side of the street,
 ## lying along the kerb; when it rains and the old stream runs again it turns on its red base, swings out across
-## the street and rests its other end on the far pavement.
+## the street and rests its other end on the far pavement. (The user, 25 Dec 2026: «En la vida real el puente blanco y
+## rojo de la plaza se gira 90° para que la gente pueda cruzar Arroyuelo sin mojarse cuando sube el agua».) It stays
+## across until the water has gone down too, and while it does the stretch is closed to cars.
 ##
 ## Where it stands is as the user showed it on 12 November 2026 (photos of the place): on the plaza's side, a
 ## little up the street from where the Calle del Mirador comes in.
@@ -26,9 +28,14 @@ var down := 0.0                 # 0 put away along the kerb .. 1 across the stre
 var seg
 var _span: Node3D
 var _away := 0.0                # the span's turn when it is put away
+var G
+var _solid: StaticBody3D        # what cars run into while it is across
+var _shape: CollisionShape3D
+var _key := -1                  # the stretch it closes (traffic.closed)
 var _deck = null                # what people walk on, while it is across (in MapData.decks)
 
 func build(game) -> void:
+	G = game
 	u = (UP - NEAR).normalized()                    # up the street, away from the Mirador's corner
 	across = Vector2(u.y, -u.x)
 	if across.dot(MapData.poi("Plaza del Ayuntamiento") - NEAR) < 0.0:
@@ -89,15 +96,89 @@ func build(game) -> void:
 			_span.add_child(Parts.part("box", WHITE, Vector3(bx, 0.26, z), Vector3(bay * 0.72, 0.04, 0.04)))
 			for j in range(6):
 				_span.add_child(Parts.part("box", WHITE, Vector3(bx + (j - 2.5) * bay * 0.72 / 6.0, 0.49, z), Vector3(0.035, 0.46, 0.035)))
+	# for cars only, on a layer nobody else looks at: whoever walks goes over it (or gets wet), whichever seat they play from
+	_solid = StaticBody3D.new()
+	_solid.collision_layer = 64
+	_solid.collision_mask = 0
+	_shape = CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(ln, 1.6, WIDE)
+	_shape.shape = box
+	_shape.position = Vector3(x_mid, 0.3, 0)
+	_shape.disabled = true
+	_solid.add_child(_shape)
+	_span.add_child(_solid)
+	_key = mini(seg.na, seg.nb) * 100000 + maxi(seg.na, seg.nb)      # (traffic.gd closed_key)
 	_pose()
 
-## it swings out while it rains and goes back to the kerb when it has stopped
-func tick(dt: float, raining: bool) -> void:
-	var want := 1.0 if raining else 0.0
+## is there a car in the quarter of a circle the span sweeps, from the kerb up the street to straight across?
+func _in_the_way():
+	for c in G.cars:
+		if not is_instance_valid(c):
+			continue
+		var d: Vector2 = (c.p as Vector2) - base
+		var side: float = -d.dot(across)
+		var along: float = d.dot(u)
+		if side > 0.6 and side < half * 2.0 - 0.4 and along > -3.2 and d.length() < half * 2.0 + 1.5:
+			return c
+	return null
+
+## one left parked there goes a little further up the street, if nobody is looking: whosever it is, none is lost
+func _move_on(c) -> void:
+	if c == G.in_car or c.running or G.coop or c.has_meta("keep") or G.sees(c.p):
+		return
+	for k in range(8):
+		var r: Dictionary = MapData.nearest_road(p + u * (half * 2.0 + 6.0 + k * 5.0))
+		if r.is_empty() or not MapData.drivable(r["seg"]):
+			continue
+		var along: Vector2 = r["u"]
+		var out := Vector2(-along.y, along.x)
+		if out.dot(across) > 0.0:                # (against the kerb across from the square's)
+			out = -out
+		var at: Vector2 = r["p"] + out * maxf(0.0, minf(r["seg"].hw - 1.25, MapData.side_room(r) - 1.7))
+		if G.sees(at) or G.cars.any(func(o): return is_instance_valid(o) and o != c and (o.p as Vector2).distance_to(at) < 6.0):
+			continue
+		c.place(at, atan2(along.x, along.y))
+		return
+
+func _close_street(on: bool) -> void:
+	MapData.shut(seg, on)                      # (the ways worked out from now on go round it: the GPS, the autopilot, the tow truck)
+	var T = G.get("traffic")
+	if T == null:
+		return
+	if on:
+		T.swung[_key] = true
+	else:
+		T.swung.erase(_key)
+
+## put away at once, with nobody looking: back at the title, or a game loaded
+func reset() -> void:
+	down = 0.0
+	_pose()
+	_shape.disabled = true
+	_close_street(false)
+	if _deck != null:
+		MapData.decks.erase(_deck)
+		_deck = null
+
+## it swings out when the water comes and goes back to the kerb when it has gone
+func tick(dt: float, wet: bool) -> void:
+	if wet and G.get("traffic") != null and G.traffic.parade.has(_key):      # (not across the floats of a parade)
+		wet = false
+	var want := 1.0 if wet else 0.0
+	if wet:
+		_close_street(true)
 	if down == want:
+		return
+	var car = _in_the_way() if wet and down < 0.6 else null
+	if car != null:                            # (it waits, also halfway, for as long as there is a car in its way; later it is a wall already)
+		_move_on(car)
 		return
 	down = move_toward(down, want, dt / 6.0)
 	_pose()
+	_shape.disabled = not (wet and down > 0.6)
+	if down == 0.0:
+		_close_street(false)
 	var usable := down > 0.97
 	if usable and _deck == null:
 		# (up its steps from the far pavement, and level from there to the raised pavement on the square's side)

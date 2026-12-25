@@ -74,6 +74,7 @@ const PuenteS = preload("res://scripts/puente.gd")
 const PasarelaS = preload("res://scripts/pasarela.gd")
 const SkyS = preload("res://scripts/sky.gd")
 const LuzS = preload("res://scripts/luz.gd")
+const TormentaS = preload("res://scripts/tormenta.gd")
 const SierrasS = preload("res://scripts/sierras.gd")
 const LightsS = preload("res://scripts/lights.gd")
 const MenuS = preload("res://scripts/menu.gd")
@@ -283,9 +284,14 @@ var mending = null              # a car being mended behind the shutter: {garage
 var bridge                      # the old bridge over the Arroyuelo Medio (puente.gd)
 var pasarela                    # the red-and-white steel one that is let down when it rains (pasarela.gd)
 var raining := false            # a shower: now and then, for a while
+var road_wet := 0.0             # the same of the road: wet in no time, a minute to dry (car.gd wet)
 var rain := 0.0                 # how hard, 0..1 (it comes on and goes off over a few seconds)
-var _rain_left := 0.0           # seconds until the weather thinks again
+var _rain_left := 0.0           # seconds that what set_rain asked for still lasts (then the day's own weather: _rain_today)
+const RAIN_DAY := 0.10          # (the user, 24 Dec 2026: «Un 10% al día de probabilidad de lluvia estaría bien»)
+var rain_rolls := not OS.get_cmdline_user_args().has("--selftest")      # (off in the self-test but where it tests it: --lluvia)
 var _rain_fx: CPUParticles3D
+var crecida = null              # the water of the river and of the Arroyuelos when it rains (hondo(p, true): how deep it is on the street there)
+var tormenta                    # the sky of a rainy day: clouds, grey light, the odd flash (tormenta.gd)
 var protesters: Array = []      # the neighbours at the demonstration by it (gone once that mission is over and you are far away)
 var _protest_over := false
 var _chant_t := 4.0
@@ -1866,6 +1872,9 @@ func _setup_sky() -> void:
 	luz_fx = LuzS.new()
 	add_child(luz_fx)
 	luz_fx.setup(self)
+	tormenta = TormentaS.new()
+	add_child(tormenta)
+	tormenta.setup(self)
 
 func apply_moment(m: String, _instant := true) -> void:
 	set_time(CLOCK_HOURS[m])
@@ -1937,7 +1946,11 @@ static func apply_daylight(view, hour: float) -> Array:
 	return [top, hor]
 
 func _apply_sky() -> void:
+	if tormenta != null:
+		sky_fx.gloom = tormenta.cloud if not under_roof() else 0.0
 	var colours := apply_daylight(self, clock)
+	if tormenta != null:
+		colours = tormenta.paint(colours)
 	world.set_clock(clock)
 	moment = moment_of(clock)
 	var dark: float = sky_fx.night
@@ -2058,6 +2071,8 @@ var _park_extra: Array = []
 # Random parking must leave the approach and landing clear. The street
 # skips are known before the first cars spawn, trailers come later.
 func _ramp_lane(at: Vector2) -> bool:
+	if at.distance_to(PasarelaS.NEAR.move_toward(PasarelaS.UP, 11.0)) < 16.0:      # (nor where the footbridge by the square swings when it rains)
+		return true
 	if props != null:
 		for row in props.ramps:
 			if _near_jump(at, row.p, row.h):
@@ -5632,7 +5647,8 @@ func _leave_game() -> void:
 	save_si = 0
 	_protest_over = false
 	firmas = null
-	set_rain(false, 1e9)
+	set_rain(false, 0.0)
+	_dry_up()
 	set_time(9.0)
 	hud.quiet()
 	hud.play_ui.visible = false
@@ -5914,36 +5930,101 @@ func indoors_busy() -> bool:
 func frozen_now() -> bool:
 	return phase != "play" and phase != "free"
 
-## makes it rain, or stop (the weather itself decides now and then: _weather_tick)
+## makes it rain, or stop, for a while (the weather itself decides once a day: _rain_today)
 func set_rain(on: bool, for_seconds := 240.0) -> void:
 	raining = on
 	_rain_left = for_seconds
 
-## A shower now and then: one time in four that the weather thinks again, for two to five minutes. While it rains
-## the drops come down round the camera and the steel bridge of the Arroyuelo Medio is let down across the street.
+## the hours one day's shower comes and goes, or Vector2.ZERO on the nine days in ten with none
+static func rain_of(dice: RandomNumberGenerator) -> Vector2:
+	if dice.randf() >= RAIN_DAY:
+		return Vector2.ZERO
+	var from := dice.randf_range(7.0, 18.0)
+	return Vector2(from, from + dice.randf_range(3.0, 6.0))
+
+const ParadeS = preload("res://scripts/cabalgata.gd")
+func _parade_day() -> bool:
+	return recuerdos != null and recuerdos.parade != null and recuerdos.parade.scheduled(recuerdos.today, stats.get(recuerdos.KEY, {}))
+
+## Is it time for today's shower? The dice are thrown once for each day and kept with the game (stats), so that loading
+## it again brings the same weather. The first day is always dry.
+func _rain_today() -> bool:
+	if not rain_rolls:
+		return false
+	var plan = stats.get("lluvia")
+	if not (plan is Array) or plan.size() != 3 or int(plan[0]) != day_n:
+		var dice := RandomNumberGenerator.new()
+		dice.randomize()
+		var hours := rain_of(dice) if day_n > 0 else Vector2.ZERO
+		var kept = stats.get("lluvia_mañana")
+		if kept is Array and kept.size() == 3 and int(kept[0]) == day_n:      # (yesterday's, put off for the parade)
+			hours = Vector2(float(kept[1]), float(kept[2]))
+		stats.erase("lluvia_mañana")
+		plan = [day_n, hours.x, hours.y]
+		stats["lluvia"] = plan
+	# It never rains on the parade (the user, 25 Dec 2026: «Que no llueva durante la cabalgata, como excepción», «Si toca
+	# lluvia durante la cabalgata la pasamos al día siguiente»): a shower that would reach it falls the day after instead.
+	# (An hour before it sets off, too: the clouds have to clear.)
+	if float(plan[2]) > ParadeS.START - 1.0 and float(plan[1]) < ParadeS.END and _parade_day():
+		stats["lluvia_mañana"] = [day_n + 1, plan[1], plan[2]]
+		plan = [day_n, 0.0, 0.0]
+		stats["lluvia"] = plan
+	return clock >= float(plan[1]) and clock < float(plan[2])
+
+## not a drop left, nor a wet road, nor the bridge across: back at the title
+func _dry_up() -> void:
+	rain = 0.0
+	road_wet = 0.0
+	tormenta.reset()
+	if _rain_fx != null:
+		_rain_fx.emitting = false
+		_rain_fx.restart()
+		_rain_fx.emitting = false
+		Parts.still(_rain_fx)
+	if pasarela != null:
+		pasarela.reset()
+
+## somewhere the rain does not reach (the sets, but for those open to the sky: the football ground, the summer pool)
+func under_roof() -> bool:
+	return indoors and not (inside_of != null and inside_of.get("al_aire") == true)
+
+## the same, and what has a roof out in the town: the rain stops and is heard on it (the sky stays as it is)
+func sheltered() -> bool:
+	if under_roof():
+		return true
+	var cam := get_viewport().get_camera_3d()
+	return cam != null and not indoors and world.mercamona != null and world.mercamona.covered(cam.global_position)
+
+## The day's weather: one day in ten it rains for three to six hours (six to twelve minutes). While it rains the drops come down round the camera and the steel bridge of the Arroyuelo Medio is let down across the street.
 func _weather_tick(dt: float) -> void:
 	if coop and coop_mgr != null:
 		raining = bool(coop_mgr.cfg.get("rain", raining))
 	else:
 		_rain_left -= dt
 		if _rain_left <= 0.0:
-			raining = false                          # (no showers of its own for now: the user asked for the rain to be taken out. set_rain still makes it rain)
-			_rain_left = randf_range(120.0, 300.0)
+			raining = _rain_today()
+	if recuerdos != null and recuerdos.parade != null and recuerdos.parade.active:      # (asked for by hand, or in the co-op room: not on the parade either)
+		raining = false
 	rain = move_toward(rain, 1.0 if raining else 0.0, dt / 5.0)
+	road_wet = move_toward(road_wet, rain, dt / (10.0 if rain > road_wet else 60.0))
+	tormenta.tick(dt, stats.get("lluvia") if rain_rolls and _rain_left <= 0.0 and not coop else null)
 	if _rain_fx == null:
 		_rain_fx = CPUParticles3D.new()
 		var drop := BoxMesh.new()
-		drop.size = Vector3(0.025, 0.7, 0.025)
+		drop.size = Vector3(0.013, 0.62, 0.013)
 		var wet := StandardMaterial3D.new()
 		wet.albedo_color = Color(0.78, 0.86, 0.95, 0.5)
 		wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wet.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # (none across your face like a pole)
+		wet.distance_fade_min_distance = 1.8
+		wet.distance_fade_max_distance = 5.0
 		drop.material = wet
 		_rain_fx.mesh = drop
-		_rain_fx.amount = 900
+		_rain_fx.amount = 1500
 		_rain_fx.lifetime = 0.9
 		_rain_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		_rain_fx.emission_box_extents = Vector3(26.0, 0.5, 26.0)
+		_rain_fx.emission_box_extents = Vector3(22.0, 0.5, 22.0)
 		_rain_fx.direction = Vector3(0.08, -1.0, 0.0)
 		_rain_fx.spread = 2.0
 		_rain_fx.gravity = Vector3.ZERO
@@ -5952,13 +6033,19 @@ func _weather_tick(dt: float) -> void:
 		_rain_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_rain_fx.emitting = false
 		add_child(_rain_fx)
+		_rain_fx.set_meta("least", 0.2)
 		Parts.thin(_rain_fx)                     # (as many drops as the particles option allows)
-	_rain_fx.emitting = rain > 0.05 and not indoors
+	_rain_fx.emitting = rain > 0.05 and not sheltered()
+	var pelt := lerpf(1.0, 1.35, tormenta.hard)       # (longer, faster drops at the hardest of it: no more of them)
+	_rain_fx.scale_amount_min = pelt
+	_rain_fx.scale_amount_max = pelt * 1.15
+	_rain_fx.initial_velocity_min = 24.0 * pelt
+	_rain_fx.initial_velocity_max = 28.0 * pelt
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		_rain_fx.global_position = cam.global_position + Vector3(0.0, 14.0, 0.0)
 	if pasarela != null:
-		pasarela.tick(dt, raining)
+		pasarela.tick(dt, raining or (crecida != null and crecida.hondo(pasarela.p, true) > 0.03))      # (and until the street has drained)
 
 ## Whoever you are taking somewhere (a step's "passenger") follows you about on foot, a couple of paces behind, and
 ## rides beside you when you drive (_enter_car seats them; _exit_car lets them out).
@@ -9468,7 +9555,7 @@ func _autopilot_tick(dt: float, hands: bool) -> void:
 		_auto_t -= dt
 		if _auto_t <= 0.0 and (autopilot.get("route", []) as Array).size() < 2:      # keep it pointed at wherever the errand is now
 			_auto_t = 2.0
-			autopilot["route"] = traffic.route_nodes(MapData.nodes[autopilot["b"]], target).slice(1)
+			autopilot["route"] = traffic.route_nodes(MapData.nodes[autopilot["b"]], target, true).slice(1)
 
 ## the station has gone on to its next tune: say what it is, if you are in the car listening
 func _song_changed(st: Dictionary) -> void:
@@ -9795,6 +9882,7 @@ func _drive_car(c, dt: float, thr: float, steer: float, hand: bool) -> void:
 		var on_road: bool = MapData.road_edge_dist(c.p) < 1.6
 		if gasolina != null:                     # (an empty tank: no push; gasolina.gd)
 			thr = gasolina.drive(c, thr, dt)
+		c.wet = road_wet
 		c.drive(thr, steer, hand, on_road, dt, on_road and _dirt_hit())
 		if world.atajo_sopiss != null and not hand:
 			world.atajo_sopiss.guide(c, dt, steer)
@@ -10951,6 +11039,8 @@ func _update_audio(dt: float) -> void:
 		for t in props.terrazas:
 			_terraza_d = minf(_terraza_d, (t["p"] as Vector2).distance_to(ear))
 	var in_world: bool = phase in ["play", "free", "talking", "failed", "flyover", "cutscene", "boxing", "ajedrez", "perchos"] and not paused and not map_open
+	Ambience.fall(dt, rain, tormenta.hard if tormenta != null else 0.0, sheltered() or (in_car != null and car_cam == 1),
+		(in_world or phase == "smoke") and not (indoors and inside_of != null and inside_of.get("own_music") == true))
 	Ambience.town(dt, moment, _terraza_d, in_world and not (zonas != null and zonas.hush()))      # (no crickets nor dogs there either)
 
 ## The game's tick, timed as a whole while something is timing it (the hitch log, the meter, selftest --tirones):
@@ -11040,9 +11130,14 @@ func _physics_process(delta: float) -> void:
 	_tick_game(delta)
 	tick_us += Time.get_ticks_usec() - t0
 
+const OWN_SCREEN := ["taller", "trailer", "paseitos", "perdices", "petanca", "concierto", "roscon", "recuerdos", "olivas", "archivo", "sintrom", "mazo",
+	"recreo", "muebles", "sobremesa", "garaje_casa", "rally", "ladrillazo", "canaston"]
+
 func _tick_game(delta: float) -> void:
 	if not _booted:
 		return
+	if phase in OWN_SCREEN:                      # (a game or a page of its own: the town's rain is not heard there)
+		Ambience.fall(minf(delta, 0.05), 0.0, 0.0, false, false)
 	if phase=="taller":
 		return
 	if recadera.riding and not recadera.available():
@@ -11111,6 +11206,7 @@ func _tick_game(delta: float) -> void:
 			tokken.tick(dt)
 		return
 	if phase == "ajedrez" or phase == "perchos":          # (ajedrez) a game on the square's board, or of perchos (perchos.gd): the town waits, drawn as it was (each runs itself)
+		_weather_tick(dt)
 		_advance_clock(dt)          # ...but not the clock: a game of chess is a long one, and can take a whole day (the user, 16 Nov 2026)
 		sky_fx.tick(dt, cam.global_position, player.p)
 		if lights != null:
@@ -11219,6 +11315,7 @@ func _tick_game(delta: float) -> void:
 		return
 	if phase == "smoke":            # a pitillo: the camera up at the sky while the hours go by (fumar.gd)
 		fumar.tick(dt)
+		_weather_tick(dt)
 		return
 	if phase == "cutscene":
 		_update_dialog(dt)
@@ -11229,6 +11326,7 @@ func _tick_game(delta: float) -> void:
 		return
 	if phase == "boxing":           # the fight has its own rules and its own camera
 		_update_npcs(dt, player.p)
+		_weather_tick(dt)
 		boxing.tick(dt, Input.is_action_pressed("back") or Input.is_action_pressed("box_guard"))
 		if phase != "boxing":       # the result has already restored the camera and player position
 			return

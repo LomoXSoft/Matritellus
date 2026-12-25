@@ -75,6 +75,7 @@ func open(id: String) -> void:
 	t = 0
 	flash_end = 0
 	if id=="resguardos":
+		portraits = load("res://assets/agenda/piezas.png")
 		coats = [2,0,3,1]
 		step = 0
 		clients.clear()
@@ -98,6 +99,7 @@ func close() -> void:
 	G._input_lock = 0.2
 	Input.mouse_mode = old_mouse
 	hide()
+	portraits = null
 	Touch.refresh_activity()
 	hits.clear()
 
@@ -506,7 +508,7 @@ func _rack() -> void:
 		_button(coats.size()+1,Loc.t("sin_hint"),Rect2(644,551,474,72))
 
 # Resguardos de las fiestas. Las fotos y las horas se conservan a la vista.
-const PORTRAITS = preload("res://assets/agenda/piezas.png")
+var portraits: Texture2D         # (5,4 MB: only while the tickets are on the screen)
 const OWNERS := ["paca","josefa","alcalde","ecoletas"]
 const TAGS := ["20:56","20:58","20:59","21:00"]
 
@@ -543,7 +545,7 @@ func _old_coats() -> void:
 		_box(r,Color("d8e6d9") if taken else PAPER,6,JADE if taken else (WINE if sel else RULE),5 if sel else 2)
 		if sel: draw_rect(Rect2(r.position+Vector2(7,7),Vector2(211,8)),GOLD)
 		var k: int = [0,1,16,38][i]
-		draw_texture_rect_region(PORTRAITS,Rect2(r.position+Vector2(14,32),Vector2(92,113)),Rect2(k%10*104,k/10*128,100,123))
+		draw_texture_rect_region(portraits,Rect2(r.position+Vector2(14,32),Vector2(92,113)),Rect2(k%10*104,k/10*128,100,123))
 		if taken:
 			_pen("✓",Rect2(r.position+Vector2(114,28),Vector2(99,98)),59,JADE)
 			_label(TAGS[clients.find(i)],Rect2(r.position+Vector2(109,108),Vector2(108,43)),22,JADE)

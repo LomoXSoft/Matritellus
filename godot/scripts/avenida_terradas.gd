@@ -26,8 +26,7 @@ func build(world) -> void:
 	_mats["grey"] = W._tmat(0xcfc3af,"pavement",1.94)
 	_mats["rose"] = W._tmat(0xc99284,"pavement",1.68)
 	_mats["grit"] = W._tmat(0xc9b89d,"asphalt",1.2)
-	_mats["road"] = W._tmat(0x888280,"asphalt",3.0)
-	_mats["bay"] = W._tmat(0xb5a490,"asphalt",2.5)
+	_mats["road"] = W._tmat(0x77727a,"asphalt",3.0)      # (as the streets it runs into: it was paler, and it showed at both ends)
 	# The two one-way centre lines converge before the side track.
 	var stations := [-4.1,0.0,12.0,174.0,205.0,221.0,229.0,238.0,248.0,285.0,303.0]
 	for i in stations.size()-1:
@@ -47,8 +46,8 @@ func build(world) -> void:
 			if side>0 and a>=229 and a<238:
 				continue
 			_lay(a,b,edge_a,edge_a+side*span,edge_b,edge_b+side*span,0.068,"rose" if a<12 else "grey")
-			if a>=12 and b<=205:
-				_lay(a,b,edge_a,edge_a-2.12*side,edge_b,edge_b-2.12*side,0.052,"bay")
+			# (no paler lane for the parked cars: level with the road and in the pavement's colour, it looked like a pavement
+			# that did not meet its kerb: the user, 25 Dec 2026)
 			_kerb(a,b,edge_a,edge_b,side)
 	# Connect both pavements to the existing bar terrace and the planted island.
 	_lay(0,12,-9.6,-10.48,-9.6,-9.79,0.067,"rose")

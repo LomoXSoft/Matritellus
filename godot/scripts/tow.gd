@@ -181,7 +181,7 @@ func deliver(job: Dictionary) -> void:
 	var which := 1.0 if (at - (r["p"] as Vector2)).dot(Vector2(-u.y, u.x)) >= 0.0 else -1.0
 	c.freeze = false
 	c.collision_layer = 2
-	c.collision_mask = 1 | 2 | 8 | 32
+	c.collision_mask = 1 | 2 | 8 | 32 | 64
 	c.place((r["p"] as Vector2) + Vector2(-u.y, u.x) * side * which, atan2(u.x, u.y))
 	c.repair()
 	c.park()
@@ -221,7 +221,7 @@ func _let_go(job: Dictionary) -> void:
 	if c.freeze:
 		c.freeze = false
 		c.collision_layer = 2
-		c.collision_mask = 1 | 2 | 8 | 32
+		c.collision_mask = 1 | 2 | 8 | 32 | 64
 		c.place(Vector2(c.global_position.x, c.global_position.z), c.h)
 		c.park()
 

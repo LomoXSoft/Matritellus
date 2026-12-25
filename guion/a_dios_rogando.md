@@ -48,7 +48,7 @@ Al desdoblar el primer recibo se ve la foto del marido. La Josefa le da la vuelt
 La Josefa alisa la estampa con el pulgar. La siguiente frase avanza al pulsar la acción.
 
 > **Josefa** —Yo aquel día le habría firmao lo que me hubiera puesto delante. Y ella lo sabía.  
-> **Josefa** —Se quedó con la máquina de coser de mi madre hasta que le pagara tó. Y ya ves tú si le pagué.  
+> **Josefa** —Se quedó con la máquina de coser de mi madre hasta que le pagara tó. Y ya ves tú si le pagué. Que hasta me grababa ca vez que iba, con la cámara de la entrada.  
 > **Josefa** —Es de pedal, con su mueble. Con ella me hice yo el vestido de novia.  
 > **Josefa** —Y el bajo de la falda negra me lo tuve que coger con imperdibles.
 

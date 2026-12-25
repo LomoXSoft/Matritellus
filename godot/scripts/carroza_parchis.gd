@@ -47,7 +47,7 @@ func build() -> void:
 	trailer.add_child(die)
 	die.position = Vector3(0,2.14,0.2)
 	dice(die,1.32)
-	song.install(trailer,preload("res://assets/navidad/desfile_parchis.ogg"),1.6)
+	song.install(trailer,load("res://assets/navidad/desfile_parchis.ogg"),1.6)
 
 func dice(holder: Node3D,edge: float) -> void:
 	cbox(Vector3.ZERO,Vector3.ONE*edge,CREAM)

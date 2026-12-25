@@ -1169,6 +1169,7 @@ func _drive_slot_car(s: Dictionary, c, dt: float, thr: float, steer: float, hand
 		c.drive(0.0, 0.0, true, true, dt)
 		return
 	var on_road: bool = MapData.road_edge_dist(c.p) < 1.6
+	c.wet = G.road_wet
 	c.drive(thr, steer, hand, on_road, dt, on_road and G._dirt_hit())
 	G._turbo(c, dt)
 	var hit: Array = G.props.sweep(c)

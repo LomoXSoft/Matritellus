@@ -2,13 +2,14 @@ extends RefCounted
 ## The look of 0.6.3 (the user, 23 Dec 2026: «Poco esfuerzo en lo que más impresiona. La luz, los materiales, los
 ## árboles y el suelo se ven en todas las calles»). Pieces every street shares. APPROVED by the user on 23 Dec 2026
 ## («Me gusta. Visto bueno. Se ve bastante mejor»), so they are on; to compare:   --sin-aspecto   turns all of them
-## off,   --aspecto=suelo,arboles,luz   leaves only those named
+## off,   --aspecto=suelo,arboles,luz,fachadas   leaves only those named
 ##
 ##   suelo    the asphalt and the slabs of world.gd's _tmat in larger painted pictures (tools/aspecto_tex.py): 16 and 8 m
 ##            before they repeat instead of 3 and 2, with grit, a repair here and there, each slab of its own shade
 ##   arboles  crowns made of lobes in place of the 12-sided balls, darker in their hollows and below, with loose leaves
 ##            breaking the outline on a computer; each tree of a slightly different green; tapered trunks with branches
 ##   luz      see luz.gd
+##   fachadas the wear of the houses' walls and the age of their tiles (0.6.4, APPROVED by the user on 24 Dec 2026)
 
 const Parts = preload("res://scripts/parts.gd")
 const ROADS := [0x77727a, 0x6f6c73, 0x6a686e, 0x6a6b6c]      # (the greys the streets and the car parks are laid in)
@@ -19,7 +20,7 @@ static var _texs := {}
 static func on(what: String) -> bool:
 	if not _read:
 		_read = true
-		_on = {"suelo": true, "arboles": true, "luz": true}
+		_on = {"suelo": true, "arboles": true, "luz": true, "fachadas": true}
 		for a: String in OS.get_cmdline_user_args():
 			if a == "--sin-aspecto":
 				_on = {}
@@ -35,13 +36,25 @@ static func phone() -> bool:
 
 static func _pic(name: String) -> Texture2D:
 	if not _texs.has(name):
-		_texs[name] = load("res://assets/aspecto/%s.png" % name)
+		var path := "res://assets/aspecto/%s.png" % name
+		if ResourceLoader.exists(path):
+			_texs[name] = load(path)
+		else:                                     # (a new picture, not brought into the project yet)
+			var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+			img.generate_mipmaps()
+			_texs[name] = ImageTexture.create_from_image(img)
 	return _texs[name]
+
+## a grey of asphalt, new or worn: all of them wear the same picture, each with its own shade (the user, 25 Dec 2026: «el
+## asfalto es distinto y creo que puede ser un problema extendido en otras zonas»: those not in ROADS kept the old one)
+static func greyish(hex: int) -> bool:
+	var c := Color.hex((hex << 8) | 0xff)
+	return hex in ROADS or (c.s < 0.12 and c.v > 0.28 and c.v < 0.66)
 
 ## world.gd _tmat's material for that colour and texture, dressed for the new look (the same material, the same cost)
 static func dress(m: StandardMaterial3D, hex: int, kind: String, metres: float) -> void:
 	var slab := kind == "pavement"
-	if not on("suelo") or not (slab or (kind == "asphalt" and hex in ROADS)):
+	if not on("suelo") or not (slab or (kind == "asphalt" and greyish(hex))):
 		return
 	m.albedo_texture = _pic("acera" if slab else "asfalto")
 	# (a tile of 'pavement' is 4 x 4 slabs and the new picture 16 x 16: every place keeps the size of its slabs)
@@ -123,6 +136,118 @@ static func paving(plain: Material) -> Material:
 		_paving.set_shader_parameter("cream", Parts.col(0xeae0cc))
 		_paving.set_shader_parameter("dark", Parts.col(0x94604f))
 	return _paving
+
+# ---------------- the houses' walls and roofs ----------------
+## (0.6.4, the user, 24 Dec 2026: «De acuerdo» to a trial, «Visto bueno» the same day)
+## The merged houses' one shader (lotes.gd TINT_SHADER) with the wear of the real fronts: dust and damp at the foot,
+## the rain's streaks, blotches of sun, and on a few of them the paint gone. How worn a house is goes by where it
+## stands: most are well kept, as in the photos. All that can be is worked out at the corners; a pixel pays one read.
+const WEAR_HEAD := """
+uniform sampler2D wear_pic : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wear_ground : filter_linear, repeat_disable;
+uniform vec4 wear_where;          // (the ground's first corner and one over its size)
+uniform vec4 wear_k;              // (how much of: dirt, bare patches, dulling, blotches)
+varying vec3 wear_at;             // (along the wall, up it from the ground, how worn)
+varying float wear_wall;
+// (how much each stain darkens: written for light counted as it is; the Compatibility renderer of the phones counts the
+// colours as they are seen, where the same factor would look about twice as dark: 24 Dec 2026, seen in the pictures)
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+const vec3 WEAR_DAMP = vec3(0.805, 0.775, 0.730);
+const float WEAR_SPOTS = 0.45;
+const float WEAR_RIM = 0.14;
+const vec2 WEAR_PLASTER = vec2(0.877, 0.230);
+#else
+const vec3 WEAR_DAMP = vec3(0.62, 0.57, 0.50);
+const float WEAR_SPOTS = 1.0;
+const float WEAR_RIM = 0.28;
+const vec2 WEAR_PLASTER = vec2(0.75, 0.50);
+#endif
+
+vec3 worn(vec3 c, vec3 w, vec3 at, float wall) {
+	float g = dot(c, vec3(0.30, 0.59, 0.11));
+	c = mix(c, vec3(g) * vec3(1.10, 1.0, 0.88), wear_k.z);
+	float up = at.y;
+	float a = at.z;
+	c *= 1.0 + (w.r - 0.5) * wear_k.w * WEAR_SPOTS * (0.6 + a);
+	float foot = smoothstep(1.35, 0.0, up + (w.r - 0.5) * 1.6) * (0.60 + 0.40 * a);
+	float rain = w.g * smoothstep(0.6, 3.2, up) * (0.50 + 0.50 * a);
+	c *= mix(vec3(1.0), WEAR_DAMP, clamp((foot * 0.80 + rain * 0.85) * wear_k.x, 0.0, 1.0) * wall);
+	float dust = smoothstep(0.42, 0.0, up + (w.b - 0.5) * 0.35) * 0.45 * wear_k.x * wall;
+	c = mix(c, WEAR_DUST, dust);
+	float line = 1.02 - (0.10 + 0.30 * smoothstep(1.6, 0.0, up)) * smoothstep(0.55, 1.0, a) * wear_k.y * wall;
+	float bare = smoothstep(line, line + 0.012, w.b);
+	float edge = smoothstep(line - 0.03, line, w.b) - bare;
+	c = mix(c, WEAR_BARE * (WEAR_PLASTER.x + WEAR_PLASTER.y * w.r), bare);
+	return c * (1.0 - WEAR_RIM * edge);
+}
+"""
+const WEAR_VERTEX := """
+	vec3 wear_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float wear_floor = textureLod(wear_ground, (wear_p.xz - wear_where.xy) * wear_where.zw, 0.0).r;
+	wear_at.x = (abs(NORMAL.x) > abs(NORMAL.z) ? VERTEX.z : VERTEX.x);
+	wear_at.y = wear_p.y - wear_floor;
+	wear_at.z = textureLod(wear_pic, floor(wear_p.xz / 9.0) * vec2(0.37, 0.61), 5.0).r;
+	wear_at.z = smoothstep(0.30, 0.80, wear_at.z);
+	wear_wall = 1.0 - smoothstep(0.3, 0.7, abs(NORMAL.y));
+"""
+static var _ground: ImageTexture
+static var _ground_of = null      # (the town it is of: a trip to another brings its own)
+
+static func wear_code(code: String) -> String:
+	var c := code.replace("void vertex() {", WEAR_HEAD + "\nvoid vertex() {")
+	c = c.replace("\ttint = COLOR.rgb * base_col;", "\ttint = COLOR.rgb * base_col;" + WEAR_VERTEX)
+	c = c.replace("ALBEDO = lin(tint * tint_k) * albedo_tex.rgb;",
+		"vec3 wear_w = texture(wear_pic, vec2(wear_at.x, -wear_at.y) / 6.0).rgb;\n\tALBEDO = worn(lin(tint * tint_k) * albedo_tex.rgb, wear_w, wear_at, wear_wall);")
+	c = c.replace("EMISSION = lin(tint * glow_k) * albedo_tex.rgb * emission_energy;",
+		"EMISSION = worn(lin(tint * glow_k) * albedo_tex.rgb, wear_w, wear_at, wear_wall) * emission_energy;")
+	# (the two colours it mixes in, as the renderer at hand counts light: lotes.gd lin())
+	return c.replace("WEAR_DUST", "lin(vec3(0.66, 0.57, 0.46))").replace("WEAR_BARE", "lin(vec3(0.70, 0.62, 0.52))")
+
+static func wear(sm: ShaderMaterial, kind: String) -> void:
+	if _ground == null or _ground_of != MapData.town:
+		_ground_of = MapData.town
+		var nx := maxi(2, MapData.rnx)
+		var nz := maxi(2, MapData.rnz)
+		var im := Image.create(nx, nz, false, Image.FORMAT_RH)
+		for j in range(MapData.rnz):
+			for i in range(MapData.rnx):
+				im.set_pixel(i, j, Color(MapData.rh[j * MapData.rnx + i], 0, 0))
+		_ground = ImageTexture.create_from_image(im)
+	sm.set_shader_parameter("wear_pic", _pic("desgaste"))
+	sm.set_shader_parameter("wear_ground", _ground)
+	# (a corner of the ground's grid is the middle of its pixel)
+	var wide := Vector2(maxi(2, MapData.rnx), maxi(2, MapData.rnz)) * MapData.rg
+	sm.set_shader_parameter("wear_where", Vector4(MapData.rx0 - MapData.rg * 0.5, MapData.rz0 - MapData.rg * 0.5, 1.0 / wide.x, 1.0 / wide.y))
+	sm.set_shader_parameter("wear_k", {"r": Vector4(1.0, 1.0, 0.0, 0.24), "w": Vector4(0.5, 0.0, 0.0, 0.12)}.get(kind, Vector4(0.9, 0.0, 0.22, 0.30)))
+
+## the clay tiles' own age over their photo: browner and greyer than new ones, no two stretches alike, with lichen
+static func dress_tiles(m: StandardMaterial3D) -> void:
+	if not on("fachadas"):
+		return
+	if phone():
+		m.albedo_color = m.albedo_color * Color(0.64, 0.76, 0.88)
+		return
+	m.detail_enabled = true
+	m.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	m.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	m.detail_albedo = _pic("tejas_edad")
+	m.uv2_triplanar = true
+	m.uv2_world_triplanar = true
+	m.uv2_scale = Vector3.ONE / 11.0
+
+## ...and those of the plain gables (world.gd ROOF_SHADER)
+static func dress_gables(sm: ShaderMaterial) -> void:
+	if not on("fachadas"):
+		return
+	var c: String = sm.shader.code
+	if phone():
+		c = c.replace(".rgb * COLOR.rgb;", ".rgb * COLOR.rgb * vec3(0.64, 0.76, 0.88);")
+	else:
+		c = c.replace("varying vec2 metres;", "uniform sampler2D age : source_color, filter_linear_mipmap, repeat_enable;\nvarying vec2 metres;\nvarying vec2 wide;")
+		c = c.replace("void vertex() {", "void vertex() {\n\twide = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz / 11.0;")
+		c = c.replace(".rgb * COLOR.rgb;", ".rgb * COLOR.rgb * texture(age, wide).rgb;")
+	sm.shader.code = c
+	sm.set_shader_parameter("age", _pic("tejas_edad"))
 
 # ---------------- trees ----------------
 ## the lobes of a crown, in the unit ball's frame: [middle, radius] each. The crown's outside is as far out as the

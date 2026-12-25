@@ -12,3 +12,22 @@ aullido_coro.ogg  --  "Wolves - Yellowstone National Park" de Nivatius  --  CC0 
                  Una manada aullando. De sus 35,7 s se usan 4,8 (del 19,5 al 24,3), en mono, con un filtro de
                  graves, la entrada y la salida fundidas y el volumen igualado, pasado a ogg con ffmpeg. Es el aullido
                  de todos los Pecados a la vez: al empezar cada tanda de carreras y al irse (godot/scripts/camunas_fiesta.gd).
+
+lluvia.ogg, lluvia_fuerte.ogg  --  "Rain (loopable)" de Ylmir (4.ogg y 2.ogg)  --  CC0 (dominio publico)
+                 https://opengameart.org/content/rain-loopable
+                 Lluvia grabada desde una ventana, floja y fuerte.
+
+lluvia_techo.ogg  --  "Rain on window loop" de alxl  --  CC0 (dominio publico; tambien CC-BY y OGA-BY)
+                 https://opengameart.org/content/rain-on-window-loop
+                 Lluvia contra un cristal: la que se oye bajo techo.
+
+Las tres, en mono, con un filtro de graves, el volumen igualado y el final fundido con el principio, pasadas a ogg
+con tools/lluvia_son.py.
+
+arroyo.ogg  --  "River High Flow" del "CC0 Nature / Rain / Water Ambiences" de AustralWaves (yorgen)  --  CC0 (dominio publico)
+                 https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min
+                 El agua que baja por los Arroyuelos cuando llueve.
+
+rodada.ogg  --  "40 CC0 water / splash / slime SFX" de rubberduck, sobre el mismo rio  --  CC0 (dominio publico)
+                 https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+                 Las ruedas de un coche por esa agua. Las dos, en mono y en bucle, hechas con tools/crecida_son.py.

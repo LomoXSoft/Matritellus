@@ -86,6 +86,7 @@ const MASONRY := {
 	"brick_salmon": [Color(1.22, 1.06, 0.96), 1.15],    # ...and the pinker one of its foot
 	"brick_rose": [Color(1.2, 1.3, 1.5), 1.15],        # the pale pink facing brick of houses built since 2005
 	"brick_buff": [Color(1.14, 1.26, 1.34), 1.15],      # buff, nearly grey: the facing brick of the 2000s on the Calle de Colón
+	"brick_blanco": [Color(1.5, 1.9, 2.2), 1.15],       # whitish facing brick (the Calle Michel Bert, Street View 2013)
 	"brick_pardo": [Color(0.9, 0.98, 1.0), 1.15],       # the dull brown-tan of the 1990s and 2000s (Calle del Clavel 54, 55)
 	"brick_tostado": [Color(0.88, 0.84, 0.86), 1.15],   # salmon gone brown: the terraces of 1987 at the end of the Calle del Clavel
 }
@@ -359,6 +360,7 @@ func _tool(key):
 			elif name == "tiles" and Tex.pick(name) != "":
 				var pm: StandardMaterial3D = Tex.mat(Tex.pick(name), Color.WHITE, true, 1.6)       # (its UVs are in units of 1.6 m)
 				pm.cull_mode = BaseMaterial3D.CULL_DISABLED
+				W.AspectoS.dress_tiles(pm)
 				m = pm
 			elif name == "tiles":           # the roof (this one has its own UVs: the tiles run down the slope)
 				var tm := StandardMaterial3D.new()
@@ -1063,7 +1065,7 @@ static func _word(s: String):
 ##     win <at> [w sill h]      bal <at> [w h]      door <at> [w h]      gar <at> [w h]      shop <at> [w h]
 ##     arc <at> [w sill h]   (an arched bay set into the wall, a loggia: s= its ring, sb= how wide, d= how deep, bal=iron a rail,
 ##                            f=<colour> a window of wood inside it, g=bars its iron; sq=1 a square top: a porch or doorway
-##                            let into the house, gh=<m> a low iron gate across it, bd=<colour> a door at its back)
+##                            let into the house, gh=<m> a low iron gate across it, bd=<colour> a door at its back, bg=<colour> a garage gate)
 ##     sign <from> <to> <colour> <WORDS_LIKE_THIS> <letters' colour>      awn <from> <to> <colour>
 ##     ter <from> <to> <deep> <awning colour or -1> [railing colour]
 ##     teja <from> <to> [deep] [y=<m>]   (a tejadillo: a strip of tiled roof leaning out over the doors, its foot y up the wall)
@@ -1547,6 +1549,8 @@ func _opening(kind: String, r: Rect2, o: Dictionary, face: float, y: float, fitt
 			if o.has("bd"):                      # bd=<colour>: the house's own door at the back of it
 				var dw := minf(0.95, w - 0.3)
 				panel_door(x + (w - dw) / 2.0, sy, dw, minf(2.2, r.size.y - 0.2), face - dd + 0.25, int(o["bd"]))      # (it sits 0.2 back from what it is given)
+			if o.has("bg"):                      # bg=<colour>: a sectional garage door at the back of it
+				sect_door(x + 0.03, sy, w - 0.06, r.size.y - 0.08, face - dd + 0.25, int(o["bg"]))
 			var n := 16
 			var ring = _mat(o.get("s", "brick"))
 			var sb := float(o.get("sb", 0.16))
@@ -2294,7 +2298,29 @@ func _acera(L: float, vados: Array = [], kerb := true) -> void:
 			continue
 		quad(a, b, c, d2, "acera", Vector3.UP)
 		if kerb:
-			quad(_ground(xs[i], deep[i] - 0.2, 0.05), _ground(xs[i + 1], deep[i + 1] - 0.2, 0.05), _ground(xs[i + 1], deep[i + 1] + 0.02, 0.05), _ground(xs[i], deep[i] + 0.02, 0.05), 0xb9b4a8, Vector3.UP)       # the kerb
+			var cut: Array = []                  # (half a metre at a time: does the pavement go on past it to the corner? MapData.on_corner)
+			for h in range(-1, 5):
+				var th := (h + 0.5) / 4.0
+				var out_x := lerpf(xs[i], xs[i + 1], th)
+				var out_z := lerpf(deep[i], deep[i + 1], th)
+				cut.append(MapData.on_corner(_on_map(out_x, out_z + 0.1)) or MapData.on_corner(_on_map(out_x, out_z + 0.3)))
+			for h in range(1, 5):                # (nor a lone bit of it between two that are left out)
+				if not cut[h] and cut[h - 1] and cut[h + 1]:
+					cut[h] = true
+			cut = cut.slice(1, 5)
+			var from := 0
+			for h in range(1, 5):
+				if h < 4 and cut[h] == cut[from]:
+					continue
+				var xa: float = lerpf(xs[i], xs[i + 1], from / 4.0)
+				var xb: float = lerpf(xs[i], xs[i + 1], h / 4.0)
+				var da: float = lerpf(deep[i], deep[i + 1], from / 4.0)
+				var db: float = lerpf(deep[i], deep[i + 1], h / 4.0)
+				if cut[from]:
+					quad(_ground(xa, da - 0.2, 0.03), _ground(xb, db - 0.2, 0.03), _ground(xb, db + 0.06, 0.03), _ground(xa, da + 0.06, 0.03), "acera", Vector3.UP)
+				else:
+					quad(_ground(xa, da - 0.2, 0.05), _ground(xb, db - 0.2, 0.05), _ground(xb, db + 0.02, 0.05), _ground(xa, da + 0.02, 0.05), 0xb9b4a8, Vector3.UP)       # the kerb
+				from = h
 		pavement += 1
 
 ## a forecourt before a front set back from the road ("explanada"): from the foot of the wall out to the street's own
@@ -3076,7 +3102,7 @@ func _sie_pl_y() -> void:
 ## (from the left end), the house goes back to p[3]: a recess of darker render where a stair climbs to the door. p[4] is
 ## where the house ends behind. Over a garage half below the street, two floors of ochre with white blinds and white
 ## balustrades; deep eaves on wooden brackets; one roof with its ridge along the street. In the yard: a paved floor,
-## its low terracotta wall with white railing gates, a tiled pergola over the gate to the stair.
+## its low terracotta wall with white railing gates, a little gabled roof of tiles over the gate to the stair (25 Dec 2026).
 func _rosa(p: Array) -> void:
 	var W: float = length
 	var H: float = top
@@ -3124,7 +3150,14 @@ func _rosa(p: Array) -> void:
 	rail(tx + 0.5, f2 + 0.5, 1.15, Fr, 0.85, true)
 	for k in range(5):                                                             # the stair up to the door
 		box(dx - 0.15, -1.4, Fr, 1.25, 1.4 + 0.22 * (k + 1), 0.32 * (5 - k), 0xc9b4a0)
-	box(dx - 0.2, 0.0, Fr, 0.05, 1.95, 1.6, rail_c)                                # its white handrail
+	for x in [dx - 0.27, dx + 1.1]:                                                # its two parapets, going down with it, with a white coping
+		var y0 := 2.05
+		var y1 := 1.12
+		var z1: float = Fr + 1.72
+		for q in [[x, -1.0], [x + 0.12, 1.0]]:
+			quad(Vector3(q[0], -1.4, Fr), Vector3(q[0], -1.4, z1), Vector3(q[0], y1, z1), Vector3(q[0], y0, Fr), ter, Vector3(q[1], 0, 0))
+		quad(Vector3(x, -1.4, z1), Vector3(x + 0.12, -1.4, z1), Vector3(x + 0.12, y1, z1), Vector3(x, y1, z1), ter, Vector3(0, 0, 1))
+		_liston(Vector3(x + 0.06, y0 + 0.03, Fr), Vector3(x + 0.06, y1 + 0.03, z1 + 0.05), 0.2, 0.07, white)
 	# the side of the forward block, over the recess
 	var sn := Vector3(1.0 if left else -1.0, 0, 0)
 	quad(Vector3(xs, -1.4, Fr), Vector3(xs, -1.4, Ff), Vector3(xs, H, Ff), Vector3(xs, H, Fr), och, sn)
@@ -3186,20 +3219,45 @@ func _rosa(p: Array) -> void:
 		box(g[0], 0.05, -0.18, g[1] - g[0], 0.05, 0.05, rail_c)
 		box(g[0], 1.28, -0.18, g[1] - g[0], 0.05, 0.05, rail_c)
 	box(pg1 + 0.05, 0.35, -0.27, 0.5, 0.75, 0.12, white)                           # the meter box in the wall
-	# --- the pergola over the gate to the stair: white posts, a strip of tiles ---
-	var q0: float = pg0 - 0.45
-	var q1: float = pg1 + 0.45
-	for x in [q0, q1 - 0.12]:
-		for z in [-0.28, -2.2]:
-			box(x, 0.0, z - 0.12, 0.12, 2.8, 0.12, rail_c)
-	for z in [-0.4, -2.32]:                                                       # its two beams, the posts' tops joined
-		box(q0, 2.7, z, q1 - q0, 0.12, 0.12, rail_c)
-	for k in range(5):                                                             # the rafters under the tiles
-		box(q0 + 0.05 + (q1 - q0 - 0.1) * k / 4.0, 2.82, -2.32, 0.06, 0.08, 2.0, rail_c)
-	quad(Vector3(q0 - 0.1, 2.82, 0.05), Vector3(q1 + 0.1, 2.82, 0.05), Vector3(q1 + 0.1, 3.12, -2.45), Vector3(q0 - 0.1, 3.12, -2.45), "tiles", Vector3(0, 1, 0.12),
-		[Vector2(q0 / 1.6, 1.6), Vector2(q1 / 1.6, 1.6), Vector2(q1 / 1.6, 0), Vector2(q0 / 1.6, 0)])
+	# --- the porch over the gate to the stair: a little roof of tiles in two slopes on white struts, up from its pillars ---
+	var q0: float = pg0 - 0.62
+	var q1: float = pg1 + 0.62
+	var qz := -0.12                                                                # (its ridge, over the wall)
+	var ey := 2.1
+	var ry := 2.5
+	for x in [pg0 - 0.15, pg1 + 0.15]:
+		_liston(Vector3(x, 1.45, qz), Vector3(x, ry - 0.06, qz), 0.08, 0.08, white)
+		_liston(Vector3(x, ey - 0.09, qz - 0.72), Vector3(x, ey - 0.09, qz + 0.72), 0.07, 0.08, white)
+		for s in [-1.0, 1.0]:
+			_liston(Vector3(x, ey - 0.09, qz + s * 0.72), Vector3(x, ry - 0.06, qz), 0.07, 0.08, white)
+			_liston(Vector3(x, 1.47, qz), Vector3(x, ey - 0.09, qz + s * 0.45), 0.07, 0.07, white)
+	for s in [-1.0, 1.0]:
+		var o := Vector3(0, 0.055, 0)
+		var e0 := Vector3(q0, ey - 0.05, qz + s * 0.82)
+		var e1 := Vector3(q1, ey - 0.05, qz + s * 0.82)
+		var t0 := Vector3(q0, ry, qz)
+		var t1 := Vector3(q1, ry, qz)
+		var u: float = (q1 - q0) / 1.6
+		quad(e0 + o, e1 + o, t1 + o, t0 + o, "tiles", Vector3(0, 0.83, s * 0.56), [Vector2(0, 0.58), Vector2(u, 0.58), Vector2(u, 0), Vector2(0, 0)])
+		quad(e0, e1, t1, t0, white, Vector3(0, -0.83, s * -0.56))                    # (its boards, seen from under it)
+		quad(e0, e1, e1 + o, e0 + o, 0xb0603e, Vector3(0, 0, s))
+	_liston(Vector3(q0, ry + 0.06, qz), Vector3(q1, ry + 0.06, qz), 0.17, 0.08, 0xb0603e)
 	boxes += 2
 	_acera(W)
+
+## a straight batten from a to b, slanted or not, `w` wide across and `h` thick, in the house's own mesh
+func _liston(a: Vector3, b: Vector3, w: float, h: float, key) -> void:
+	var d := (b - a).normalized()
+	var side := d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.BACK).normalized()
+	var up := side.cross(d).normalized()
+	var s := side * w / 2.0
+	var u := up * h / 2.0
+	quad(a - s + u, a + s + u, b + s + u, b - s + u, key, up)
+	quad(a - s - u, a + s - u, b + s - u, b - s - u, key, -up)
+	quad(a + s - u, a + s + u, b + s + u, b + s - u, key, side)
+	quad(a - s - u, a - s + u, b - s + u, b - s - u, key, -side)
+	quad(a - s - u, a + s - u, a + s + u, a - s + u, key, -d)
+	quad(b - s - u, b + s - u, b + s + u, b - s + u, key, d)
 
 ## a bar from one point to another (the lattice of a mast), as a node of its own
 func _strut(a: Vector3, b: Vector3, thick: float, hex: int) -> void:

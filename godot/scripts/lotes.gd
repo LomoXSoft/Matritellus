@@ -225,6 +225,7 @@ static func cache_key() -> String:
 		RenderingServer.get_current_rendering_method(), FileAccess.get_md5(MapData.data_file("map.json")), str(CELL), str(CELL_BIG), "packed" if packed else "plain", "yeso%d" % (CELL if plaster_small else CELL_BIG)]
 	if MapData.town == "" and pc.is_empty():
 		parts.append(FileAccess.get_md5("res://data/medianeras.json"))
+		parts.append("plain corners" if MapData.corners().is_empty() else FileAccess.get_md5("res://data/aceras_esquinas_pisar.json"))      # (the kerbs casas.gd leaves out)
 	for s in CACHE_SCRIPTS:                       # (an exported game has them compiled: .gdc)
 		var p := "res://scripts/%s.gd" % s
 		parts.append(FileAccess.get_md5(p) + FileAccess.get_md5(p + "c"))
@@ -634,6 +635,7 @@ func _tinted(key, m: Material) -> Array:
 ## house's own axes, its relief and its shading; for plaster, a fifth as bright again in the shade -- emission --, for
 ## wood a soft rim of light), only the colour comes from each corner. The colour is worked out as Godot does a
 ## material's own (sRGB to linear), so that it comes out the same.
+const AspectoS = preload("res://scripts/aspecto.gd")
 const TINT_SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
@@ -757,6 +759,8 @@ static func _tint_mat(kind: String, m: StandardMaterial3D) -> ShaderMaterial:
 		# three times mixed -- the user's phone is held back by what each pixel costs. `--triplanar`: as before.)
 		_tint_shader.code = TINT_SHADER.replace("shader_type spatial;", "shader_type spatial;
 #define ONE_FACE") if one_face else TINT_SHADER
+		if AspectoS.on("fachadas"):
+			_tint_shader.code = AspectoS.wear_code(_tint_shader.code)
 	var sm := ShaderMaterial.new()
 	sm.shader = _tint_shader
 	sm.set_shader_parameter("texture_albedo", m.albedo_texture)
@@ -778,6 +782,8 @@ static func _tint_mat(kind: String, m: StandardMaterial3D) -> ShaderMaterial:
 		sm.set_shader_parameter("tint_k", 1.15)
 		sm.set_shader_parameter("rim", m.rim if m.rim_enabled else 0.0)
 		sm.set_shader_parameter("rim_tint", m.rim_tint)
+	if AspectoS.on("fachadas"):
+		AspectoS.wear(sm, kind)
 	return sm
 
 ## The other photo materials of the merged houses (brick, stone, tiles laid on by the house's axes: texturas.gd mat),

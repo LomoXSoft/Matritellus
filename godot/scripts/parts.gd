@@ -132,10 +132,11 @@ static func _puffs(p: CPUParticles3D) -> void:
 	if not p.has_meta("amount0"):
 		p.set_meta("amount0", p.amount)
 		p.set_meta("mesh0", p.mesh)
-	var want := maxi(1, roundi(int(p.get_meta("amount0")) * fx))
+	var share := maxf(fx, float(p.get_meta("least", 0.0)))      # (the rain always has a few drops, or it would rain unseen)
+	var want := maxi(1, roundi(int(p.get_meta("amount0")) * share))
 	if p.amount != want:
 		p.amount = want
-	p.mesh = p.get_meta("mesh0") if fx > 0.0 else null
+	p.mesh = p.get_meta("mesh0") if share > 0.0 else null
 	still(p)
 
 ## the graphics options have changed: everything already built is put to them

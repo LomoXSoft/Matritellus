@@ -43,6 +43,7 @@ const STORY_PC := 5             # the first race won: a main mission's Puntos CÃ
 ## a little more in it than yours (AI_BOOST: a Panda tops at 25 m/s and its pull fades near it, so they could never
 ## quite keep up), more still when you lead by a lot, a little less when it is far ahead of you.
 const AI_PACES := [1.04, 1.02, 1.0, 0.99, 0.97, 0.955, 0.94]      # each one's skill: its top speed, and its bends (as the root)
+const BulevarS := preload("res://scripts/bulevar.gd")
 const AI_LANES := [-1.5, 1.5, -0.5, 0.5, -2.2, 2.2, 0.0]          # where across the road each keeps, nothing in the way (m)
 const AI_BOOST := 1.07          # their cars' speed_boost (car.gd)
 const AI_BOOST_MAX := 1.12      # ...you a long way ahead of it
@@ -114,7 +115,7 @@ const ROUTES := [
 			Vector2(-488.0, -81.0), Vector2(-524.0, 36.0), Vector2(-578.0, 96.0), Vector2(-541.1, 130.8), [Vector2(-491.3, 115.2), "r"]]},      # (to the Caridad's)
 	{"id": "estacion", "name_key": "xandro_route_5", "laps": 1, "closed": false,
 		"via": [Vector2(701.0, -192.0), Vector2(474.0, -75.0), Vector2(462.0, -4.0), Vector2(448.0, 55.0), Vector2(430.0, 144.0),
-			Vector2(498.0, 158.0), Vector2(647.0, 184.0), Vector2(630.0, 273.0), Vector2(550.0, 264.0), Vector2(533.0, 327.0),
+			Vector2(498.0, 158.0), Vector2(646.0, 191.0), Vector2(630.0, 273.0), Vector2(550.0, 264.0), Vector2(533.0, 327.0),
 			Vector2(544.0, 445.0), Vector2(536.0, 512.0), Vector2(460.0, 496.0), Vector2(426.0, 578.0), Vector2(399.0, 560.0),      # (round the block the Bienvenida's shortcut cuts, it gone through from its far end...)
 			Vector2(372.2, 556.3), Vector2(349.0, 601.0), Vector2(300.0, 725.0), Vector2(291.0, 644.0), Vector2(337.0, 538.0)],      # (...to the station's roundabout, and on to the line on the straight back north)
 		"atajos": [{"id": "bienvenida", "rev": true, "b": Vector2(372.2, 556.3)}]},
@@ -1514,8 +1515,8 @@ func _measure_walls(rd: Dictionary) -> void:
 			var d := 0.0
 			while d <= upto:
 				var at: Vector2 = a + u * d
-				l_min = minf(l_min, _wall_ray(space, at, -right))
-				r_min = minf(r_min, _wall_ray(space, at, right))
+				l_min = minf(l_min, minf(_wall_ray(space, at, -right), BulevarS.hasta(at, -right)))
+				r_min = minf(r_min, minf(_wall_ray(space, at, right), BulevarS.hasta(at, right)))
 				d += 2.0
 		cl[k] = l_min
 		cr[k] = r_min
@@ -1541,6 +1542,28 @@ func _wall_ray(space: PhysicsDirectSpaceState3D, p: Vector2, side: Vector2) -> f
 		var hp: Vector3 = hit["position"]
 		return Vector2(hp.x, hp.z).distance_to(p)
 	return 9.0
+
+## (the self-test's) what a car that crawls with the needle at the top is touching, by its own shapes
+func _held_by(c) -> String:
+	var out := "(%.1f, %.1f) %.2f m over the ground, up %.2f, v %s, %d wheels down" % [c.p.x, c.p.y, c.global_position.y - MapData.height(c.p), c.global_basis.y.y, str(c.linear_velocity),
+		c.wheels.filter(func(w): return w.is_in_contact()).size()]
+	var space: PhysicsDirectSpaceState3D = c.get_world_3d().direct_space_state
+	for cs in c.get_children():
+		if not (cs is CollisionShape3D) or cs.disabled or cs.shape == null:
+			continue
+		var sq := PhysicsShapeQueryParameters3D.new()
+		sq.shape = cs.shape
+		sq.transform = cs.global_transform
+		sq.collision_mask = c.collision_mask
+		sq.margin = 0.05
+		sq.exclude = [c.get_rid()]
+		for h in space.intersect_shape(sq, 6):
+			var co = h["collider"]
+			var info: Dictionary = space.get_rest_info(sq)
+			out += " | %s %s of %s layer %d at %s rest %s" % [co.get_class(), co.name, co.get_parent().name, co.collision_layer, str(co.global_position), str(info.get("normal", ""))]
+			if co.has_meta("kind"):
+				out += " kind " + str(co.get_meta("kind"))
+	return out
 
 ## (the self-test's) a rival about to be put back: which rule, where across the road, what solid is round it and how
 ## near the others, the posted Tricornio, the tractor, your car, Xandro's crowd and the parked cars are
@@ -2120,7 +2143,21 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 		r["prog_t"] = 0.0
 	else:
 		r["prog_t"] = float(r.get("prog_t", 0.0)) + dt      # (rocking to and fro at a wall, backing off and in again: no further round)
-	if c.flipped() or float(r["stuck_t"]) > 4.5 or float(r["prog_t"]) > 8.0:
+	# held by something it drags or scrapes along: the needle at the top and the car at a walk (25 Dec 2026, the last one in
+	# the ferial: 25 m/s and 40 m in half a minute). It moves a little, so neither rule above sees it.
+	r["crawl_t"] = float(r.get("crawl_t", 0.0)) + dt
+	if float(r["crawl_t"]) >= 1.0:
+		var going: float = c.forward_speed()
+		var held_back: bool = going > 8.0 and c.p.distance_to(r.get("crawl_p", c.p)) < going * float(r["crawl_t"]) * 0.35 and r.has("crawl_p")
+		r["crawl_n"] = int(r.get("crawl_n", 0)) + 1 if held_back else 0
+		r["crawl_t"] = 0.0
+		r["crawl_p"] = c.p
+	var crawling: bool = int(r.get("crawl_n", 0)) >= 3
+	if crawling:
+		r["crawl_n"] = 0
+		if r.has("resc_at"):
+			print("ARRASTRE %s: %s" % [String(_route.get("id", "")), _held_by(c)])
+	if c.flipped() or crawling or float(r["stuck_t"]) > 4.5 or float(r["prog_t"]) > 8.0:
 		if r.has("resc_at"):                     # (the self-test's: what held it, before it is moved)
 			if not r.has("resc_why"):
 				r["resc_why"] = []
@@ -2282,7 +2319,7 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 		if d < -1.0:
 			continue
 		allow = minf(allow, sqrt(vlim[k] * vlim[k] + 2.0 * A_BRAKE * maxf(0.0, d - 3.0)))
-	var want: float = minf(25.0 * boost * skill * (0.9 if dirt else 1.0), allow * sqrt(skill) * (1.0 + (boost - AI_BOOST) * 0.5))
+	var want: float = minf(25.0 * CarS.pace * boost * skill * (0.9 if dirt else 1.0), allow * sqrt(skill) * (1.0 + (boost - AI_BOOST) * 0.5) * (1.0 - 0.1 * float(G.road_wet)))
 
 	# What is ahead: the other racers, the tractor, the police and any car of the town's still about (this tick's
 	# _movers), and the cars parked on the stretches just ahead (_parked_at)

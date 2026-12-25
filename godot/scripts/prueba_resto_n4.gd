@@ -67,7 +67,7 @@ func run(t, g) -> void:
 		for e: Array in q.trees_put:
 			if MapData.road_edge_dist(Vector2(e[0], e[1])) < 0.5:
 				bad += " tree (%.0f, %.0f)" % [e[0], e[1]]
-	t._check(lamps == 21 and planted == 49 and bad == "", "%d lamps and %d trees off the asphalt%s" % [lamps, planted, bad])
+	t._check(lamps == 21 and planted == 52 and bad == "", "%d lamps and %d trees off the asphalt%s" % [lamps, planted, bad])
 	# the lamps stand clear of everything, light the town at night, and none is on a zebra crossing or before a door
 	bad = ""
 	var doors := ""
@@ -76,7 +76,8 @@ func run(t, g) -> void:
 	ball.radius = 0.4
 	var near := PhysicsShapeQueryParameters3D.new()
 	near.shape = ball
-	var bars: Array = g.world.senales_urbanas.layout
+	var bars: Array = preload("res://scripts/pasos_cebra.gd").new().crossings      # (worked out again: the world lets its list go)
+	t._check(bars.size() > 100, "%d zebra crossings to look at" % bars.size())
 	for q in parts:
 		for mast in q.masts:
 			var p := Vector2(mast.global_position.x, mast.global_position.z)
@@ -87,7 +88,7 @@ func run(t, g) -> void:
 			if not g.world.lamp_bodies.any(func(l): return l["body"] == mast):
 				bad += " %s (%.0f, %.0f) unlit" % [q.parte, p.x, p.y]
 			for z in bars:
-				if z.centre.distance_to(p) < 12.0 and absf(z.along.dot(p - z.centre)) < z.half_length + 0.3 and absf(z.along.orthogonal().dot(p - z.centre)) < z.span() + 0.3:
+				if z.centre.distance_to(p) < 12.0 and absf(z.along.dot(p - z.centre)) < 1.3 + 0.3 and absf(z.along.orthogonal().dot(p - z.centre)) < z.span() + 0.3:
 					bad += " %s (%.0f, %.0f) on a crossing" % [q.parte, p.x, p.y]
 			var way: Vector2 = -Vector2(mast.global_basis.z.x, mast.global_basis.z.z).normalized()
 			if t._parcel_wall(space, p + way * 0.3, p + way * 1.5):

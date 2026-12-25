@@ -381,6 +381,11 @@ func _forecourt() -> void:
 		box(q.x + 0.72, g3, q.y - 0.2, 0.08, 0.4, 0.4, 0x3a3d40)
 
 # ---------------- the car park ----------------
+## whether `q` is in the part of it that runs in under the shop (it does not rain there)
+func covered(q: Vector3) -> bool:
+	var v := transform.affine_inverse() * q
+	return v.y < -0.2 and v.x > un and v.x < 79.0 and v.z < BACK and v.z > -39.0
+
 func _car_park() -> void:
 	var under: Array = [Vector2(un, -43.0), Vector2(79, -43.0), Vector2(79, BACK), Vector2(un, BACK)]
 	_drape(under, "asfalto", 0.035, 2.5)

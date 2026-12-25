@@ -1,5 +1,229 @@
 # Estado del proyecto
 
+## Jersey de botones y sobrecamisa · 25/12/2026 · Fotos, reparto y precios aprobados · Fuera de la 0.6.4 («A la 0.6.5»)
+
+**Visto bueno a las fotos (25/12):** quien dirige el juego, «Visto bueno a las fotos de las prendas». Vale para las dos prendas tal como salen en las fotos, con el arreglo de la cadena. Después, «Visto bueno también al reparto y los precios»: el jersey en Modas Aldonza y Mega Textil Romero a 45 €, la sobrecamisa en Kroketa y Mega Textil Romero a 35 €. Lo que solo se ve dentro del juego sigue abierto para la 0.6.5.
+
+Retiradas del juego el 25/12 a las 16:01. Los diez guiones y `cas_visto.json` con las prendas están en `logs/release064/prendas065/`: para volver a ponerlas, pasar solo sus líneas, sin copiar los ficheros enteros. Fable dejó para eso un parche único, `prendas_065.py`, en la carpeta de notas compartidas de las sesiones (fuera del repositorio): sin argumentos ensaya y no escribe; ensayado el 25/12 sobre el juego sin las prendas, da exactamente los cinco guiones guardados; los otros cinco idiomas van después con sus herramientas, como dice su cabecera.
+
+Fable, historia (quien dirige el juego: «Espera, ropa a medida. Y además distribuyela en las tiendas de madridejos donde encajen»). Sin commit.
+
+- **Dos prendas de arriba nuevas**, cosidas en `confeccion.gd` sin modelos ni imágenes: 104 «Jersey de botones» (cuello redondo de canalé y tres botones dorados en cada hombro) y 105 «Sobrecamisa» (lisa, abierta sobre camiseta blanca, con cuello, botones y dos bolsillos de tapa). Admiten cualquier color.
+- **Solo de tienda:** van al final de la lista de prendas de `creator.gd`, detrás del mono manchego, así que el creador y el aspecto al azar las pasan por alto y las partidas guardadas no se mueven.
+- **Tiendas** (`catalogo_moda.gd`, en `STOCK`): el jersey en Modas Aldonza y Mega Textil Romero, 45 €; la sobrecamisa en Kroketa y Mega Textil Romero, 35 €.
+- **`chara.gd`:** el tope de las prendas de confección pasa de `Confeccion.MANCHEGA` a `Confeccion.ULTIMA`. Una prenda nueva por encima de la 105 tiene que subir `ULTIMA`.
+- **Nombres** en los seis idiomas (`c_values`): `loc.gd` a mano; castellano, japonés, portugués, italiano y brasileño con sus herramientas, que dan su visto bueno.
+- **Para qué:** visten a la presentadora y al concursante de los recuerdos del concurso. Esas dos figuras son aspectos guardados en `guion/fable/figuras/looks.json`; todavía no están en el juego.
+- **Arreglo del colgante (25/12, 15:44):** quien dirige el juego vio que «en cuerpo ancho sobrecamisa verde la parte blanca se come parte del colgante en cruz». La camiseta blanca era una sola pieza plana que sobresalía del cuerpo y tapaba la cadena. Ahora son cinco tiras estrechas pegadas a la tela, que siguen la curva; cadena, medalla y perlas quedan por encima. Solo cambia la rama `SOBRECAMISA` de `_special` en `confeccion.gd`.
+- Pruebas en ASTRA (25/12), 0 fallos: `moda`, 199, y `ajustesropa`, 64, repetidas con el arreglo puesto; `textos`, 42, de antes del arreglo, que no toca textos.
+- **Visto en fotos con el arreglo:** con cruz, medalla, cadena y perlas en cuerpo ancho, normal y pequeño; sin pantalón ni falda; con falda; en los cuerpos ternesco y mazao; de espaldas. Sin fallos a la vista. Muy ampliada, la camiseta deja ver unas rayas finas donde se juntan las tiras.
+- **Sin ver:** los colgantes sobre los cuerpos ternesco y mazao, que son los más anchos, y el pañuelo y las demás piezas de cuello sobre la sobrecamisa. Las cinco tiras de la camiseta se solapan a la misma altura: hay que mirar que no parpadeen con la figura en movimiento, en el probador y en el móvil; si lo hacen, el remedio es escalonar las tiras alternas un milímetro o hacer la camiseta de una sola pieza curva.
+- **La cruz del colgante, para la 0.6.5 (quien dirige el juego: «Para la 0.6.5»):** en cuerpos anchos parece una T, porque la cadena baja con `build` y tapa el brazo de arriba. Visto solo con `build` 1,3 y las dos prendas nuevas; que pase con otra ropa sale de cuentas, no de fotos, así que antes de aplicar nada hay que fotografiar la misma prenda ya existente en `build` 1,0, 1,2 y 1,3: se aplica si en el ancho se lee una T y en el normal no. El turno de Godot con las dos prendas, los colgantes y las pruebas serán unos 25–30 minutos. Arreglo preparado y sin aplicar: `cruz_065.py`, en la carpeta de notas compartidas de las sesiones, junto a `prendas_065.py`. Incluye la medalla, que cuelga de la misma cadena y por las cuentas quedaría ensartada por el medio (con `--solo-cruz` se queda fuera); el resto de piezas de cuello están miradas y no se tocan (los dos pañuelos merecen una foto en cuerpo ancho). Figuras para las fotos de antes y después: `guion/fable/figuras/looks_colgantes_065.json`. Toca `_pendant` en `chara.gd`, que es código general: la cruz y la medalla bajan lo que baja la cadena; con `build` 1,0 o menos no cambia nada; con más, se mueve en todas las figuras (Marciano, «dolores», Juani, Tomasa, vecinos al azar y quien elija el cuerpo ancho del creador). Godot no ha leído esas líneas.
+- **Falta, ya en la 0.6.5:** verlas en el probador de las tiendas y en el móvil. Fable solo pasó esas tres pruebas, no la pasada completa. `guion/catalogo_moda.html` está sin rehacer.
+- Fotos de antes y después, de frente y de espaldas: [guion/fable/figuras.html](guion/fable/figuras.html); la misma página en imágenes, `guion/fable/figuras/pagina_1.png` a `pagina_5.png`, y el colgante antes y después en `guion/fable/figuras/colgante_antes_despues.png`. Reparto y precios: [guion/tiendas_moda.md](guion/tiendas_moda.md).
+
+## Calle Michel Bert · 25/12/2026 · Aprobado · para la 0.6.4
+
+Texturas, tramos sin hacer (Luis: «Visto bueno»). Sin commit.
+
+- **21 casas y dos tapias**, ids `mbt_*`, según Street View: fichas en `casas_calles.gd` y `tools/casas/calles.json`, y sus huellas en `map.json` (puestas por diferencia, sin horneado completo).
+- **Cinco fachadas en una sola línea** (`mbt_e01` a `mbt_e05`): el Catastro dibuja un escalón de 1,2 m que en la calle no existe.
+- **`casas.gd`:** opción `bg=<color>` de `arc` (puerta de cochera al fondo del hueco) y ladrillo `brick_blanco`, también en `texturas.gd`.
+- **Rutas a pie 9 y 11 cerradas** en `godot/shots/manzanas_rutas.json` (fuera de git): las tapias cierran esos dos huecos.
+- Rehechos `aceras_esquinas.json` y `aceras_esquinas_pisar.json`.
+- Pruebas en ASTRA, 0 fallos: `casas solo=` once de ellas, 4; `calzada perfiles`, 1; `calzada franjas`, 2; `lote=rosa,manzanas rutas-manzanas cache-casas`, 1245.
+- **Falta:** medirlo en el móvil y verlo de noche; `data/aceras_suelos.json` (Sistemas, antes de publicar). Sin hacer: las buhardillas de una casa larga y la acera ajedrezada.
+- Fotos de antes y después: [guion/michel_bert.html](guion/michel_bert.html).
+
+## La Calle de la Rosa · 25/12/2026 · Aprobado · para la 0.6.4
+
+Pretil, vuelta con Street View (Luis: «Visto bueno. Pon un azafrán en el callejón y cerramos esto»). Sin commit.
+
+- **`rosa.gd`:** el pasaje peatonal de la curva entre dos tapias, con dos bolardos, el jardín, el callejón hasta la Calle del Santo, los patios de `rosa_12` y `rosa_15` y dos farolas. A pie se cruza de una calle a otra; un coche entra al callejón, pero no pasa al pasaje.
+- **`casas.gd`, solo `_rosa()`** (con permiso de Texturas): tejadillos a dos aguas sobre las cancelas y pretiles en las escaleras de los ocho adosados. Añade `_liston`.
+- **Azafrán escondido** en el callejón, id `rosa`. El total se cuenta solo.
+- **Inventado:** la casa del fondo del callejón y las tapias traseras de los dos patios no se ven desde la calle.
+- **Rutas a pie 115, 116 y 125 cerradas** en `godot/shots/manzanas_rutas.json` (fuera de git): cruzaban los dos patios y el jardín.
+- `matojos.gd`, VERSION 96. Rehechos `aceras_esquinas.json` y `aceras_esquinas_pisar.json`.
+- Pruebas en ASTRA (25/12), 0 fallos: `lote=rosa,manzanas rutas-manzanas cache-casas`, 1245; `calzada perfiles`, 1; `calzada franjas`, 2; `textos`, 42; `multiusos lore`, 70.
+- Sin medir en el móvil y sin fotos de noche. `data/aceras_suelos.json` sin rehacer (Sistemas, antes de publicar).
+- Informe: [guion/vuelta_calle_rosa.html](guion/vuelta_calle_rosa.html).
+
+## Tiendas del Teniente Infante · 25/12/2026 · Aprobado · para la 0.6.4
+
+Texturas (Luis: «Visto bueno»). Sin commit.
+
+- Siete edificios rehechos según Street View en `casas_calles.gd`: `tinf_b001`, `tinf_b002`, `tinf_b015`, `tinf_5`, `tinf_6`, `tinf_7` y `cajal_15`. No cambian ni el mapa ni las huellas.
+- Fotos de antes y después: [guion/teniente_infante.html](guion/teniente_infante.html).
+- Pruebas en ASTRA, 0 fallos: `casas solo=` los siete, 4; `manzanas rutas-manzanas cache-casas`, 1234; `calzada franjas`, 1.
+- **Falta:** medirlo en el Realme y verlo de noche. El pavimento ajedrezado, el bordillo amarillo y los bolardos están propuestos, sin respuesta de Luis.
+
+## Menos memoria: radio, Tokken, resguardos y Navidad · 25/12/2026 · para la 0.6.4
+
+Optimización, puntos 1 y 5 de `guion/fable/rendimiento_movil.md`. Sin commit. Ninguna imagen cambia.
+
+- **Radio** (`ambience.gd`, `_files`): al leer una canción nueva se sueltan las que no son la actual de ninguna emisora; quedan 7 como mucho. No se puede soltar la actual de una emisora: `_anchor()` compara el objeto y, al dar la vuelta al dial, sonaría otra canción.
+- **Tokken** (`tokken.gd`, `_unload_soon`): los dibujos se sueltan 60 s después de la última partida, nunca en medio de una.
+- **Resguardos** (`panel_sintrom.gd`): su imagen se carga al abrirlos y se suelta al cerrar.
+- **Navidad** (cinco carrozas, `estrella_cabalgata.gd` y `ronda_navidad.gd`): la música se carga cuando hace falta, no al arrancar.
+- **Se quedan como estaban:** `aceras_mapa.png`, que ya ocupa un byte por punto, y los paneles 2D en ASTC, que decide Luis.
+- Pruebas en una copia de ASTRA con el mismo código (25/12), 0 fallos: `emisoras` 6, `tokken` 11, `sintrom` 50, `cabalgata` 138, `navidad` 229, `lluvia` 44.
+- **En el Realme** (25/12, copia de las 14:32): la radio guarda 7 canciones de 40 (24 ms la lectura más lenta) y Tokken suelta 16 MB de imágenes al minuto. Tirones al abrir: Tokken 138 ms la primera vez y los resguardos 118 ms. El juego ocupa 2,4-2,5 GB y no crece en seis minutos; el ahorro total no está medido.
+- **Lo demás de esa sesión:** el motor compilado con `optimize=speed` empata con el actual, así que no se cambia. Seis minutos sin cierres (20.587 mapas de 65.530). La crecida cuesta unos 2 ms en Muy baja. Truenos y relámpagos ya no paran el juego; quedan 416 ms al empezar a llover y 229 ms al nublarse. Luis lo deja para la 0.6.5.
+
+## Coches, carreras y asfalto hasta el bordillo · 25/12/2026 · para la 0.6.4
+
+- **Velocidad:** todos los vehículos de motor corren un 10 % más de punta (`car.gd`, `pace` 1,1; `pedal` 1,21) y frenan en el mismo espacio. Bicis y patinetes conservan la suya. Como los saltos se pagan por metro, pagan algo más.
+- **Aquaplaning:** en mojado se pierde agarre según `aqua` [1,0, 0,8] y a ratos el coche flota (`_float_in`). Solo le pasa a quien juega.
+- **Coches enganchados** (`car.gd`, `_unhook_tick`): dos coches encajados a velocidad avanzaban 2 cm por paso con el motor a tope, porque `continuous_cd` los paraba en el primer contacto. Al que marca más de 6 m/s y no se mueve en tres pasos se le quita un cuarto de segundo. Prueba: `velocidad enganche` (54 parejas a tres velocidades, y una pared fina hasta 216 km/h).
+- **Carreras** (`xandro.gd`): los rivales respetan la mediana del bulevar (`bulevar.gd`, `hasta`) y hay un rescate para el que se arrastra. En la ruta 5, siete coches se amontonan a veces en la curva de (537, 508): 1 de 4 repeticiones se pasó del máximo de recolocaciones (4 y el máximo es 3). No hay ningún obstáculo ahí (`calzada topes`).
+- **Piloto automático** (`traffic.gd`, `route_nodes(..., legal)`): ya no entra a contramano. La línea del GPS no mira los sentidos únicos, así que el coche puede apartarse de ella.
+- **Asfalto hasta el bordillo** (`world.gd`, `_to_the_kerbs`; `data/asfalto_bordillos.json`, 63 franjas y 1.248 m): el asfalto llega a la acera de verdad, pero una franja se descarta entera si deja menos de 0,55 m de acera. Prueba: `calzada franjas`; hay que repetirla si cambia el ancho de una calle o una casa junto a ella.
+- **La acera levantada llega a la calle** (`aceras_esquinas.gd`; `data/aceras_esquinas.json` y `data/aceras_esquinas_pisar.json`, hechos con `tools/aceras_esquinas.py`): donde una casa tiene acera levantada y el mapa seguía con la suya, 9 cm más baja, la levantada continúa hasta el asfalto y rodea la esquina con su bordillo. `casas.gd` (`_acera`) no pinta el bordillo que quedaría en medio (`MapData.on_corner`, que también impide que se hundan los pies). Va en 104 cuadros de 160 m: 95.000 triángulos en todo el pueblo, 0,12 s de carga en el PC. Los huecos cortos se rellenan; los tramos largos sin acera levantada y los suelos hechos a mano se quedan como estaban.
+  - **Si cambian casas o calles:** `run_tests.py calzada perfiles` (mide los suelos sin estas piezas), `python tools/aceras_esquinas.py` (unos dos minutos) y `run_tests.py calzada franjas`.
+  - Las aceras de `palo_muro.gd`, `residencia.gd` y otros sitios a mano ponen su propio bordillo y no pasan por `on_corner`. `--sin_esquinas` enseña el pueblo sin ellas.
+- **Lluvia a cubierto** (`game.gd`, `sheltered`): no llueve en la parte del aparcamiento de Mercamona que va bajo la tienda. El trueno tiene reproductor propio y nada lo corta.
+- **Aceras y bordillos aprobados** el 25/12 («Visto bueno»; [guion/aceras_064.html](guion/aceras_064.html)). Falta rehacer `data/aceras_suelos.json` antes de publicar y medir en el Realme.
+- **Se queda como está:** la lista de fallos de lectura está en `guion/fable/fallos_064.md`. Siguen abiertos S5 (en pantalla partida solo llueve alrededor del puesto 1), O2, O3, O5, O6, O7, O8, O9 y P8, todos leves.
+
+## La crecida del Amarguillo y los Arroyuelos · 25/12/2026 · Aprobado · para la 0.6.4
+
+Pretil (Luis: «Confirmo», a instalarla en el juego). Sin commit.
+
+- **`crecida.gd`:** cuando llueve, el río sube hasta 1,5 m dentro de su cauce y por Arroyuelo Alto, Medio y Bajo bajan de 4 a 17 cm de agua. Sube en 55 s y se va en dos minutos y medio. No se construye nada hasta la primera lluvia (unos 0,3 s, en otro hilo).
+- `hondo(p)` da la profundidad en un punto; con `hondo(p, true)` cuenta también bajo la pasarela, y así sabe `pasarela.gd` cuándo recogerse.
+- **Coches:** el agua los frena con una fuerza puesta desde `crecida.gd`; `car.gd` no se toca. Vale para el jugador, el tráfico, la policía y los rivales de Xandro, que no están en ninguna lista común y se añaden aparte en `_coches()`.
+- **Sonido:** `arroyo.ogg` y `rodada.ogg`, grabaciones CC0 en bucle hechas con `tools/crecida_son.py`; créditos en `assets/audio/CREDITOS.txt`.
+- **Enganches:** `world.gd` (después de `Empedrado.add`) y `LOTE_SITIOS` de `selftest.gd`. Para fotos y carreras con agua: `crecida=1`.
+- Pruebas en ASTRA (25/12): `lote=crecida`, 24/0; `xandro_rutas ruta=1 crecida=1` (Avenidas, 186 m de agua), 10/0, los siete rivales llegan, en 206 s frente a 197 en seco; `lluvia`, 44/0; `lote=bulevar`, 12/0; `velocidad enganche`, 6/0.
+- Un utilitario a fondo pasa del 93 al 68-72 % de su punta con 6 cm. A Koke, los 978 m inundados a fondo le cuestan 13 s. El tráfico, que va despacio, no pierde tiempo.
+- **Falta:** medir en el móvil y escuchar los sonidos dentro del juego.
+- Informe: [guion/crecida_amarguillo.html](guion/crecida_amarguillo.html).
+
+## Fray Petronilo y el Clavel · 25/12/2026 · Aprobado · para la 0.6.4
+
+Texturas, vuelta con Street View (Luis: «Visto bueno»). Sin commit.
+
+- **Nueve edificios** redescritos en `casas_calles.gd`: `clavel_103`, `fpc_x2`, `fpc_33`, `fpc_35`, `fpc_cl103`, `clavel_55`, `clavel_57`, `clavel_59` y `clavel_28`.
+- **Dos alturas, a mano** en `map.json` y `tools/casas/calles.json`: `clavel_103` baja de 12 a 9 m y `clavel_57` sube de 6,4 a 9 m. Sin rehorneado: una horneada completa no reproduce hoy el `map.json`.
+- No cambian plantas, calzada ni aceras. Ningún material ni cartel nuevo; se quita el de alquiler de los pisos rojos.
+- Pruebas en ASTRA (25/12): `casas solo=` las nueve, 4/0; `lote=manzanas rutas-manzanas cache-casas`, 1234/0; `calzada franjas`, 1/0.
+- Sin medir en el móvil y sin fotos de noche.
+- Informe: [guion/petronilo_clavel.html](guion/petronilo_clavel.html).
+
+## Salida a Villacañas · 25/12/2026 · Aprobado · para la 0.6.4
+
+Texturas, punto 15 y último de la tercera vuelta (Luis: «Visto bueno. Siguiente»). Sin commit.
+
+- **`salida_villacanas.gd`**, tres partes: `arboleda` (hilera de árboles, murete, quitamiedos, tapia blanca y portón junto a la gasolinera), `campo` (boca del camino, montones, farolas y caminos de labor) y `nave_ne` (nave gris y su patio, que el Catastro aún no tiene). Sin rehorneado.
+- **No se tocan** la gasolinera, su marcador azul, la rotonda con sus dos carreras ni los pasos de cebra.
+- **Diferencias a propósito:** el quitamiedos va detrás de la acera y falta una pareja de bandas blancas, que caería entre los dos pasos de cebra.
+- `matojos.gd` sube una versión. Entre 39 y 94 dibujos más por imagen.
+- Pruebas en ASTRA (25/12): una sola carga, `lote=salida-ne,industrial,manzanas rutas-manzanas cache-casas`, 1249/0. `matojos.gd`, VERSION 95.
+- Sin medir en el móvil y sin fotos de noche.
+- Informe: [guion/salida_villacanas.html](guion/salida_villacanas.html).
+
+## Carretera antigua, el lado de las naves · 25/12/2026 · Aprobado · para la 0.6.4
+
+Texturas, punto 14 de la tercera vuelta (Luis: «Visto bueno al punto 14»). Sin commit.
+
+- **`industrial_antigua.gd`**, tres partes: `tapiales` (la finca del depósito redondo), `solar` (el campo abierto y el solar de placas de hormigón) y `turbera` (el muro largo y los montones de turba). Solo a poniente; la calzada, los árboles y el lado de los cultivos no cambian. Sin rehorneado.
+- **Cuatro carreras pasan por la recta:** nada nuevo con choque a menos de 11 m del centro de la calzada; `prueba_industrial.gd` lo vigila.
+- **Corrige el punto 13:** `SENDA` de `traseras_bodega.gd` se queda en su primer tramo. Seguía la línea del Catastro; la ortofoto pone la tapia junto al camino de tierra, y ahí está ahora, en `industrial_antigua.gd`. `prueba_traseras.gd` pide 35 muros en vez de 40, porque los otros han pasado al archivo nuevo.
+- `matojos.gd`, VERSION 94. Entre 50 y 74 dibujos más por imagen.
+- Pruebas en ASTRA (25/12): una sola carga, `lote=industrial,traseras,manzanas rutas-manzanas cache-casas`, 1253/0.
+- Sin medir en el móvil, sin fotos de noche y sin correr una carrera entera.
+- Informe: [guion/carretera_antigua.html](guion/carretera_antigua.html).
+
+## La Calle del Santo · 25/12/2026 · Aprobado · para la 0.6.4
+
+Pretil, vuelta con Street View (Luis: «Visto bueno a calle del santo también»). Sin commit y sin azafrán.
+
+- **Aceras altas:** de la Travesía al parque de San Sebastián, cuatro tramos nuevos sobre muro de piedra (0,40 a 0,50 m) en `ACERAS_ALTAS` de `tools/bake_godot.py`. Se cortan antes de los pasos de cebra.
+- **`map.json`:** solo lleva esos cuatro tramos y el suelo de `santo_41` y `santo_43`, pasados a mano. Un horneado completo hoy no reproduce el `map.json` que hay: cambian 286 contornos y `parto_b301`.
+- **`santo.gd`:** 16 árboles recortados (uno más no cabía) y el arriate frente al parque. Se construye después de `Empedrado.add`, porque los árboles se apoyan en las aceras altas.
+- `matojos.gd`, VERSION 93. `prueba_santo.gd` pasa también la prueba de todas las aceras altas del pueblo.
+- Pruebas en ASTRA (25/12): `lote=santo,suspiro,manzanas rutas-manzanas cache-casas`, 1252 bien y 1 fallo: el jugador no subió a la acera del Arroyuelo Bajo junto a (-281, 121), que no se ha tocado. Repetida `lote=santo`, 10/0. Parece un empujón de alguien que pasaba; no está confirmado.
+- Sin medir en el móvil. `data/aceras_suelos.json` sin rehacer (Sistemas, antes de publicar).
+- Informe: [guion/vuelta_calle_santo.html](guion/vuelta_calle_santo.html).
+
+## Lluvia, un 10 % cada día · 25/12/2026 · para la 0.6.4
+
+Lo decidió Luis el 24/12 («Un 10% al día de probabilidad de lluvia estaría bien»). Sin commit.
+
+- **`game.gd`** (`rain_of`, `_rain_today`, `_weather_tick`): se tira una vez por día de juego y se guarda en `stats["lluvia"]` = [día, desde, hasta], así que cargar la partida no cambia el tiempo. Empieza entre las 7 y las 18 h y dura de 3 a 6 horas de juego (de 6 a 12 minutos reales). El primer día es seco.
+- `set_rain` sigue mandando durante el tiempo que se le pida; en cooperativo manda la opción de la sala.
+- **En las pruebas no llueve solo** (`rain_rolls`), salvo en la suya: `lluvia`, 30/0 (con `--window` saca las fotos del cielo).
+- **Cielo** (`tormenta.gd`, `sky.gd`; pedido por Luis el 25/12): se nubla hora y media de juego antes, se abre en una hora, y en lo más fuerte hay relámpagos suaves, algún rayo lejano y su trueno. No guarda nada: sale del reloj.
+- **Puente rojo y blanco** (`pasarela.gd`): gira 90° al llover y no se recoge hasta que la calle se vacía (`crecida.hondo(p, true)`). Mientras tanto cierra su tramo en `traffic.closed` y es sólido para los coches. Espera hasta 20 s si hay uno debajo.
+- **Sonido** (`ambience.gd` `fall()`, `tools/lluvia_son.py`): grabaciones reales CC0; al arreciar se pasa de la floja a la fuerte, y bajo techo o al volante en primera persona suena la del cristal. Pájaros y grillos callan.
+- **Falta:** medir en el Realme. La crecida del río y de los Arroyuelos ya está puesta (`crecida.gd`, arriba).
+
+## Santa Ana y la Calle del Suspiro · 24/12/2026 · Aprobado · para la 0.6.4
+
+Pretil, vuelta con Street View (Luis: «Visto bueno sin azafrán y siguiente»). Sin commit.
+
+- **`bulevar.gd`, la Calle de Santa Ana entre Fray Petronilo y el Ruiseñor:** mediana baja de 13 cm con adoquín y césped, abierta en los pasos de cebra; 14 farolas de dos brazos y 66 árboles recortados (dos más no cabían). Un coche la pasa por encima botando. Entre las dos líneas de la calle no salen papeleras.
+- **`suspiro.gd`, la Calle del Suspiro:** tapia de bloques con «SE VENDE», casa blanca con patio y nave, segundo solar y Villa La Mancha (nombre de Luis), con el jardín abierto por el portón grande. `MapData.keep_walk_clear` a lo largo de los frentes, para que los vecinos no den con las tapias.
+- Enganches en `world.gd` y en `LOTE_SITIOS` (`bulevar`, `suspiro`). `matojos.gd`, VERSION 92, con dos anillos en `PAVED_RINGS`. Sin rehorneado y sin azafrán.
+- Pruebas en ASTRA (24/12): una sola carga, `lote=bulevar,suspiro,resto-n4,prolongacion,traseras,manzanas`, 59/0.
+- Sin medir en el móvil. `data/aceras_suelos.json` sin rehacer (Sistemas, antes de publicar).
+- Informe: [guion/vuelta_santaana_suspiro.html](guion/vuelta_santaana_suspiro.html).
+
+## Villacañas, la trasera de la bodega · 24/12/2026 · Aprobado · para la 0.6.4
+
+Texturas, punto 13 de la tercera vuelta (Luis: «Visto bueno»). Sin commit. `traseras_bodega.gd` (parte de `prolongacion.gd`) y `traseras_trazo.gd`, el suelo del patio y los depósitos. Cinco partes, donde había campo y naves sueltas:
+
+- **`calle`:** el muro largo con chapa ondulada encima, desde la nave grande de la bodega hasta el callejón.
+- **`patio`:** 68 depósitos de acero. Está cerrado; no se entra.
+- **`callejon`:** el portón marrón, la finca de ladrillo con su portón verde, el camino de tierra y las naves de ladrillo claro.
+- **`este`:** la tapia gris, la nave de bloques, la de las placas solares, la blanca y azul y el solar de los pilares.
+- **`frente`:** el portón marrón que cierra el patio por la carretera de Villacañas.
+- **Sin rehorneado:** dos bloques del mapa quedan sin pintar (`quita` y `quita_techo` en `world.gd`) y se rehacen en el mismo sitio; su colisión es la del mapa.
+- **Vecinos:** `MapData.keep_walk_clear` les hace rodear las farolas, las dos naves, el chaflán y la tapia del solar.
+- **Sin tocar:** la fachada de la bodega, Talleres Xandro y su punto de encuentro, la gasolinera de los labradores y las fachadas `vlc_*`. Sin azafrán.
+- `matojos.gd`, VERSION 91. `data/aceras_suelos.json` sin rehacer (Sistemas, antes de publicar).
+- Pruebas en ASTRA (24/12): una sola carga, `lote=traseras,prolongacion,manzanas rutas-manzanas cache-casas`, 1254/0.
+- Dibujos en PC, medidos en la copia: entre 65 y 103 más por imagen. Sin medir en el móvil y sin fotos de noche.
+- Informe: [guion/traseras_bodega.html](guion/traseras_bodega.html).
+
+## Fachadas y tejados envejecidos · 24/12/2026 · Aprobado · para la 0.6.4
+
+Visto bueno de Luis el 24/12 sobre [guion/fachadas_064.html](guion/fachadas_064.html). Sin commit.
+
+- **Qué es:** la parte `fachadas` de `aspecto.gd`, encendida por defecto. `--aspecto=suelo,arboles,luz` da el aspecto de la 0.6.3 y `--sin-aspecto` lo apaga todo.
+- **Paredes** (`lotes.gd`, `wear_code`): humedad y polvo al pie, chorretones, manchas y pintura caída, según la altura sobre el suelo y la zona del pueblo. Vale para todas las casas normales; los sitios hechos a mano no cambian.
+- **Tejas** (`dress_tiles`, `dress_gables`): en PC, una capa parda y desigual; en móvil, solo un tono.
+- **Texturas:** `desgaste.png` y `tejas_edad.png`, de `tools/fachadas_tex.py`, importadas en un proyecto mínimo.
+- **Modo móvil:** el renderizador Compatibility cuenta los colores como se ven, y las manchas salían casi el doble de oscuras. Llevan constantes propias (`WEAR_DAMP` y siguientes).
+- **PC** (1280×720): entre 0,2 y 0,5 ms más de gráfica por fotograma en la calle, y 1 ms desde lo alto. En modo móvil en el PC, sin diferencia clara.
+- **Pruebas:** `prueba-aspecto` 12/0; con `sin-aspecto`, 3/0 (antes de los últimos retoques para móvil).
+- **Sin explicar:** una pasada en modo móvil en el PC se cerró sin guardar fotos (`logs/fachadas064/f_movil_con_fallo.log`, 24/12 21:34). Las otras cinco con fachadas acabaron bien.
+- **Falta:** medir en el Realme (Optimización).
+
+## Repaso de la N-IV: dos farolas y tres árboles · 24/12/2026 · para la 0.6.4
+
+Pretil, cola que quedó de la 0.6.3. Sin commit.
+
+- **`frentes_n4.gd`:** las dos farolas de `campo` pasan a donde las tiene Street View, en (836,512) y (844,544).
+- **`resto_n4.gd`:** vuelven los tres árboles de la carretera que quitaban las cajas de las parcelas, en (437,-1058), (392,-1161) y (514,-848). Son 52 en total.
+- **`prueba_resto_n4.gd`:** la comprobación de pasos de cebra no miraba ninguno, porque `senales_urbanas.layout` está vacía tras la carga. Ahora los calcula `pasos_cebra.gd` (959) y las 21 farolas de `resto_n4.gd` quedan fuera.
+- `matojos.gd`, VERSION 90. `data/aceras_suelos.json` sin rehacer (Sistemas, antes de publicar).
+- Pruebas en ASTRA: `lote=resto-n4,frentesn4,prolongacion`, 30 bien y 0 fallos. Aquí ya pasa el fallo de `resto-n4` que anota la ficha siguiente.
+
+## La prolongación de Santa Ana, lado este · 24/12/2026 · Aprobado · para la 0.6.4
+
+Texturas, punto 12 de la tercera vuelta (Luis: «Visto bueno»). Sin commit. `prolongacion.gd` (parte de `resto_n4.gd`) y `prolongacion_trazo.gd`, los contornos. Cinco tramos frente a la fila de casas, donde había campo:
+
+- **`tapias`:** la acera y las tapias desde la última nave hasta los solares.
+- **`ramal`:** la calle pública que sube al camino de tierra, con asfalto, bordillos, isleta y farolas. Se anda y se conduce por ella, pero no es calle del mapa: el tráfico no la usa.
+- **`nave`, `patios` y `traseras`:** la nave blanca y azul, las tapias ocres, la nave blanca, el garaje de ladrillo y las naves de detrás. Es decorado: no se entra y los portones no se abren.
+- No hay rehorneado: los bloques del mapa siguen dentro de los muros nuevos. Cinco farolas y tres árboles. Sin azafrán.
+- `matojos.gd`, VERSION 89. `data/aceras_suelos.json` sin rehacer (Sistemas, antes de publicar).
+- Pruebas en ASTRA (24/12): una sola carga, `lote=prolongacion,resto-n4,manzanas rutas-manzanas cache-casas`, 1254 bien y 1 fallo. El fallo es de `resto-n4` (cuenta de árboles): Pretil cambió sus archivos durante la carga. Repetido por Pretil con la versión nueva y `prolongacion` en el mismo lote: 30/0.
+- Dibujos en PC, medidos en la copia: entre 128 y 147 más por imagen. Sin medir en el móvil y sin fotos de noche.
+- Informe: [guion/prolongacion_santa_ana.html](guion/prolongacion_santa_ana.html).
+
 ## Choques con quien va sobre ruedas, farolas y presentación · 24/12/2026 · para la 0.6.3
 
 - **Choques:** el coche o la moto de quien juega, a más de 4,5 m/s, tira a vecinos en bici o silla, jóvenes y repartidores (`recadera.hit_rider`, `recados.knock_off` y `_spill_tick`). Se levantan, vuelven a montar y siguen. Su prueba es `atropellos`.

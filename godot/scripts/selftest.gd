@@ -480,7 +480,7 @@ func _jabon_checks() -> void:
 	# a facade: from the middle of a street, straight across, one that runs on 12 m behind and 25 m ahead
 	var wall = null
 	for s in MapData.segs:
-		if String(s.road.get("n", "")) == "" or s.a.distance_to(s.b) < 70.0 or wall != null:
+		if String(s.road.get("n", "")) == "" or s.a.distance_to(s.b) < 70.0 or wall != null or _with_median(s):
 			continue
 		var u: Vector2 = (s.b - s.a).normalized()
 		var mid: Vector2 = (s.a + s.b) / 2.0
@@ -499,6 +499,16 @@ func _jabon_checks() -> void:
 			if d0 < 4.0 or n0.length() < 0.9 or absf(n0.normalized().dot(side)) < 0.97:
 				continue
 			if hits.all(func(r): return absf((r["position"] as Vector3).distance_to(MapData.at(mid + u * u.dot(Vector2(r["position"].x, r["position"].z) - mid), 1.0)) - d0) < 0.6):
+				# (and room for the run-up: it sets off 9 m from the wall, up to 20 m back)
+				var foot := Vector2(hits[1]["position"].x, hits[1]["position"].z)
+				var room := true
+				for back in [-21.0, -16.0, -11.0, -5.0, 0.0]:
+					for high in [0.45, 1.0]:
+						var w0: Vector3 = MapData.at(foot + u * back - side * 0.6, high)
+						var w1: Vector3 = MapData.at(foot + u * back - side * 11.0, high)
+						room = room and space.intersect_ray(PhysicsRayQueryParameters3D.create(w0, w1, 1)).is_empty()
+				if not room:
+					continue
 				wall = {"p": Vector2(hits[1]["position"].x, hits[1]["position"].z), "n": -side, "t": u, "street": String(s.road["n"])}
 				break
 	_check(wall != null, "a long straight facade to drive at (%s)" % ("" if wall == null else wall["street"]))
@@ -1759,12 +1769,19 @@ func _bench() -> void:
 ")
 
 ## a long, wide, straight stretch of street with nothing built close to it: somewhere to measure things
-func _clear_street():
+## plain: not the boulevard of Santa Ana, whose median has lamps down the middle of the street (its own driving: prueba_bulevar.gd)
+func _clear_street(plain := false):
 	for s in MapData.segs:
+		if plain and _with_median(s):
+			continue
 		if MapData.drivable(s) and s.road["k"] == 0 and s.a.distance_to(s.b) > 95.0 and MapData.fitted_hw(s) >= 3.4 and s.a.length() < 900.0 and float(MapData.clr[s.na]) > 5.0 and float(MapData.clr[s.nb]) > 5.0:
 			_tow_away(s)
 			return s
 	return null
+
+func _with_median(s) -> bool:
+	var x: float = (s.a.x + s.b.x) / 2.0
+	return String(s.road.get("n", "")) == "Calle de Santa Ana" and x > 498.0 and x < 838.0
 
 ## Keep random walkers from crossing a measured run or pushing a fallen
 ## player. Leave other people's schedules and the youth roster intact.
@@ -2105,7 +2122,7 @@ func _tow_checks(opposite := false) -> void:
 
 ## neighbours at the wheel: getting round what is standing in the road, and out of trouble
 func _traffic_checks() -> void:
-	var seg = _clear_street()
+	var seg = _clear_street(true)
 	if seg == null:
 		_check(false, "a street to try the traffic on")
 		return
@@ -18760,7 +18777,7 @@ func _autopilot_checks() -> void:
 		g.in_car.set_speed(Vector2.ZERO)
 		g._exit_car()
 		await _frames(3)
-	var run = _clear_street()
+	var run = _clear_street(true)
 	var ru: Vector2 = (run.b - run.a).normalized()
 	var car = CarS.new()
 	g.add_child(car)
@@ -19550,6 +19567,8 @@ func _mayhem_checks() -> void:
 	var furthest := 0.0
 	var by_hand := func(t) -> bool:                # (the walls a house's photos show painted: world.hand_tags, Texturas -- where they are)
 		var mid: Vector2 = (t["p"] as Vector2) - (t["n"] as Vector2) * 1.1
+		if g.world.camino_hondo != null and mid.distance_to(g.world.camino_hondo.tag_wall()[1]) < 0.2:      # (the one props.gd moves to another wall)
+			return true
 		return g.world.hand_tags.any(func(h): return (h[0] as Vector2).distance_to(mid) < 0.2)
 	for t in g.props.tags:
 		if not by_hand.call(t):
@@ -26842,7 +26861,7 @@ func _radio_live_checks() -> void:
 ## Several checks one after another in the same town, so that it is loaded once. Only checks that leave the town as they
 ## found it: the texts, and the scripts that look at places. The others end the run by themselves and go on their own.
 const LOTE_TEXTOS := ["palabros", "castellano", "italiano", "portugues", "brasileiro", "japones"]
-const LOTE_SITIOS := {"frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4",
+const LOTE_SITIOS := {"rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
 	"caminohondo": "prueba_camino_hondo", "avenidanorte": "prueba_avenida_norte", "zurbaran": "prueba_zurbaran",
 	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel",
 	"accesosur": "prueba_acceso",
@@ -31351,7 +31370,7 @@ func _tierra_checks() -> void:
 		c.place(start, atan2(u.x, u.y))
 		c.doze(false)
 		await _frames(10)
-		var top: float = float(c.spec["max"])
+		var top: float = float(c.spec["max"]) * c.pace      # (every car goes a tenth faster than its card since 25 Dec 2026)
 		c.set_speed(u * top * 0.97)
 		var hz := float(Engine.physics_ticks_per_second)
 		for i in range(roundi(hz * 1.4)):
@@ -38379,6 +38398,7 @@ func _misa_checks() -> void:
 		ge_lv.append(Ge.size())
 	Ge.level_as = 4
 	var ge_want := [Ge.want(6.9), Ge.want(7.0), Ge.want(9.0), Ge.want(11.0), Ge.want(11.5)]
+	Ge.level_as = 0 if Settings.lite else 4      # (--lite: as many as Muy baja has)
 	var ge_lv_ok: Array = [10, 16, 22, 25, 25]
 	if OS.has_feature("mobile"):
 		ge_lv_ok = ge_lv_ok.map(func(k): return mini(int(k), Ge.CROWD_PHONE))
@@ -38594,6 +38614,71 @@ func _misa_checks() -> void:
 	var ge_left13: int = Ge.crowd.size()
 	_check(ge_jumps == [0, 0] and ge_n0 >= 1 and Ge.tally["door"] * 10 >= ge_n0 * 7 and ge_most >= 5,
 		"watched as it happens: of %d waiting, %d walked in at the doorway, %d went by the clock (%d of them in sight), nobody jumping on the way in or out %s; out at one, %d about at most, %d still about at twenty to two (%d and %d frames)" % [ge_n0, Ge.tally["door"], Ge.tally["clock"], Ge.tally["clock_seen"], str(ge_jumps), ge_most, ge_left13, ge_fr_in, ge_fr])
+	# you stood in a gap between the posts while they go in, and while they come out: round you or by the other gap, no jump
+	var pg_cases := [[0, false], [1, false], [0, true], [1, true]]      # [the gap, holding your ground: put back whenever they push you aside]
+	if OS.get_cmdline_user_args().has("--repite"):              # (a hop there was one time in eight, 24 Dec)
+		pg_cases += [[0, true], [1, true], [0, true], [1, true], [0, true], [1, true]]
+	for pg_case: Array in pg_cases:
+		var pg_gap: int = pg_case[0]
+		var pg_firm: bool = pg_case[1]
+		var pg_res := []
+		for pg_leg: String in ["in", "out"]:
+			g.player.p = g._pavement(mi_ch.spot(0.0, 0.0) + Vector2(-420.0, -380.0))
+			g.player.sync()
+			await _frames(4)
+			g.set_time(11.1 if pg_leg == "in" else 12.9)
+			Ge.reset()
+			var pg_n0: int = Ge.crowd.size()
+			var pg_me: Vector2 = Ge.mouth(pg_gap)
+			var pg_to: Vector2 = Ge.apron(pg_gap) - pg_me
+			g.player.p = pg_me
+			g.player.h = atan2(pg_to.x, pg_to.y)
+			g.player.sync()
+			g.set_time(11.0 + 18.0 / 60.0 if pg_leg == "in" else 13.0)
+			Ge.tally = {"door": 0, "clock": 0, "clock_seen": 0}
+			Ge.settled.clear()
+			var pg_end: float = 11.0 + 53.0 / 60.0 if pg_leg == "in" else 13.0 + 25.0 / 60.0
+			var pg_last := {}
+			var pg_jumps := 0
+			var pg_near := 99.0
+			var pg_most := 0
+			var pg_held := {}                            # who -> seconds held within three metres of you
+			var pg_fr := 0
+			Engine.time_scale = 4.0
+			while g.clock < pg_end and pg_fr < 9000:
+				await get_tree().process_frame
+				pg_fr += 1
+				if pg_firm:
+					g.player.p = pg_me
+					g.player.sync()
+				var pg_dt: float = get_process_delta_time()
+				pg_most = maxi(pg_most, Ge.crowd.size())
+				for pg_e in Ge.crowd:
+					var pg_w = pg_e["n"]
+					if not is_instance_valid(pg_w) or not (String(pg_e["state"]) in ["in", "out"]):
+						continue
+					var pg_k: int = pg_w.get_instance_id()
+					var pg_d: float = (pg_w.p as Vector2).distance_to(g.player.p)
+					pg_near = minf(pg_near, pg_d)
+					if pg_last.has(pg_k):
+						var pg_step: float = (pg_w.p as Vector2).distance_to(pg_last[pg_k])
+						if pg_step > maxf(0.8, pg_dt * 2.5):
+							pg_jumps += 1
+							print("  ..    you in gap %d, %s: a jump of %.1f m, from %s to %s" % [pg_gap, pg_leg, pg_step, str(Ge.local(pg_last[pg_k])), str(Ge.local(pg_w.p))])
+						if pg_d < 3.0 and pg_step < 0.4 * pg_dt:
+							pg_held[pg_k] = float(pg_held.get(pg_k, 0.0)) + pg_dt
+					pg_last[pg_k] = pg_w.p
+			Engine.time_scale = 1.0
+			var pg_stuck: int = Ge.crowd.filter(func(e): return String(e["state"]) == pg_leg).size()
+			var pg_worst: float = 0.0 if pg_held.is_empty() else float(pg_held.values().max())
+			pg_res.append([pg_jumps, pg_stuck, int(Ge.tally["clock_seen"])])
+			print("  ..    you in gap %d, %s: %d waiting, %d about at most; by the doorway %d, by the clock %d (%d in sight); %d jumps; %d left on the way; held by you %d of them, %.1f s the longest; nearest %.2f m; you moved %.2f m; short of their spot %d (%d frames)"
+				% [pg_gap, pg_leg + (" (holding your ground)" if pg_firm else ""), pg_n0, pg_most, Ge.tally["door"], Ge.tally["clock"], Ge.tally["clock_seen"], pg_jumps, pg_stuck, pg_held.size(), pg_worst, pg_near, (g.player.p as Vector2).distance_to(pg_me), Ge.settled.size(), pg_fr])
+		_check(pg_res == [[0, 0, 0], [0, 0, 0]], "you stood in the posts' gap %d while they go in and come out: no jump, nobody left on the way, nobody gone in your sight (%s; %s)" % [pg_gap, "holding your ground" if pg_firm else "pushed aside", str(pg_res)])
+	Ge.clear(true)
+	g.player.p = mi_ch.spot(-9.0, -6.0)
+	g.player.sync()
+	await _frames(3)
 	# out of mass to the spot where one kept hopping 1.1 m (one run in five, 14 Dec): there or short of it, and no jump
 	g.set_time(13.25)
 	Ge.settled.clear()
@@ -38740,7 +38825,7 @@ func _misa_checks() -> void:
 			g.stats.erase(k)
 		g.stats["misa_sermon"] = 0
 		Ge.on = true
-		Ge.level_as = 4
+		Ge.level_as = 0 if Settings.lite else 4      # (--lite: as many as Muy baja has)
 		g.phase = "free"
 		var es_side = g.side
 		g.side = null
@@ -38926,7 +39011,7 @@ func _misa_checks() -> void:
 				if (l as Light3D).visible and (l as Light3D).light_energy > 0.0:
 					co_lit += 1
 		var co_kinds: Array = Co.cars.map(func(e): return String(e["car"].kind))
-		_check(co_before == 0 and co_one == 1 and co_n == co_want and co_n >= 1 and co_ok and co_lit == 0 and not co_kinds.has("tractor"),
+		_check(co_before == 0 and co_one == 1 and co_n == co_want and co_n >= 1 and co_ok and co_lit == 0 and not co_kinds.has("tractor") and not co_kinds.has("yondir"),
 			"the cars in the church's bays: none at ten (%d), one a frame (%d after one), %d of %d by eleven (level's %d, %d bays clear of the lanes of %d), frozen and none of the game's (%s), no light on (%d): %s"
 			% [co_before, co_one, co_n, co_want, Co.want(), co_bays.size(), (mi_ch.bay_spots as Array).size(), str(co_ok), co_lit, str(co_kinds)])
 		print("  ..    the mass's cars: %d made in %.1f ms" % [Co._made_n, Co._made_t])
@@ -46501,6 +46586,26 @@ func _run() -> void:
 		print("RESTO-N4 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
+	if OS.get_cmdline_user_args().has("--industrial"):
+		await preload("res://scripts/prueba_industrial.gd").new().run(self,g)
+		print("INDUSTRIAL %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--salida-ne"):
+		await preload("res://scripts/prueba_salida_villacanas.gd").new().run(self,g)
+		print("SALIDA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--traseras"):
+		await preload("res://scripts/prueba_traseras.gd").new().run(self,g)
+		print("TRASERAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--prolongacion"):
+		await preload("res://scripts/prueba_prolongacion.gd").new().run(self,g)
+		print("PROLONGACION %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--explanadasn4"):  # the forecourts by the Mercamona (explanadas_n4.gd)
 		await preload("res://scripts/prueba_explanadas_n4.gd").new().run(self,g)
 		print("EXPLANADASN4 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
@@ -46509,6 +46614,21 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--frentesn4"):  # the fronts of the old Madrid–Cádiz road (frentes_n4.gd)
 		await preload("res://scripts/prueba_frentes_n4.gd").new().run(self,g)
 		print("FRENTESN4 %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--calzada"):    # floors of another colour laid over the streets (prueba_calzada.gd)
+		await preload("res://scripts/prueba_calzada.gd").new().run(self,g)
+		print("CALZADA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--velocidad"):  # every make's real top speed, its brakes, and the wet road (car.gd pace, wet)
+		await preload("res://scripts/prueba_velocidad.gd").new().run(self,g)
+		print("VELOCIDAD %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--lluvia"):  # one day in ten it rains (game.gd _rain_today)
+		await preload("res://scripts/prueba_lluvia.gd").new().run(self,g)
+		print("LLUVIA %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--prueba-aspecto"):  # the look of 0.6.3 (aspecto.gd)
@@ -50482,7 +50602,7 @@ func _run() -> void:
 		get_tree().quit(0)
 		return
 	if OS.get_cmdline_user_args().has("--auto"):          # the Edison's autopilot
-		shots = true
+		shots = DisplayServer.get_name() != "headless"
 		g.menu.close()
 		g.phase = "free"
 		g.hud.play_ui.visible = true

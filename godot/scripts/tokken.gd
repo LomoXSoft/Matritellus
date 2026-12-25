@@ -211,6 +211,8 @@ var _font_at: Dictionary = {}
 var _art := {}                   # fighter -> {tex, face}
 var _stages := {}                # n -> texture
 var _icons := {}
+var _plays := 0                  # games begun and left: _unload only acts if it is still the same
+const KEEP_S := 60.0             # the pictures (13 MB) stay this long after a game, for another one
 var _tiles: Array = []           # where the portraits of the choosing screen are, for a finger or the mouse
 var _exit_rect := Rect2()        # clickable "Salir" button on the choosing screen
 var _mouse_was := Input.MOUSE_MODE_CAPTURED
@@ -239,10 +241,24 @@ func _load() -> void:
 	for n in Datos.STAGES:
 		_stages[n] = load(ART + "fondo_%d.png" % n)
 
+func _unload_soon() -> void:
+	_plays += 1
+	if is_inside_tree():
+		get_tree().create_timer(KEEP_S).timeout.connect(_unload.bind(_plays))
+
+func _unload(play: int) -> void:
+	if play != _plays or active:
+		return
+	_font = null
+	_font_at = {}
+	_art.clear()
+	_stages.clear()
+
 # ================= in and out =================
 ## A match. o: {"foe": a fighter ("": any), "foe_tag": who is playing it, "ai": one of AI, "stage": which (0: the
 ## foe's own)}. `done` is called with whether you won.
 func start(o: Dictionary, done: Callable) -> void:
+	_plays += 1
 	_load()
 	opts = o
 	_done = done
@@ -325,10 +341,12 @@ func _finish() -> void:
 	G.get_viewport().disable_3d = false
 	G.phase = _phase_was
 	Input.mouse_mode = _mouse_was
+	_unload_soon()
 	_done.call(won)
 
 ## Walk away from the machine before starting the match (no win, no loss, no streak reset).
 func _cancel() -> void:
+	_unload_soon()
 	active = false
 	visible = false
 	paused = false

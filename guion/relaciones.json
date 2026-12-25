@@ -11,7 +11,7 @@
    ],
    "role": "Tu tía abuela segunda. Murió con 97 años «y mu mala leche».",
    "where": "No sale: es la herencia que te trae al pueblo.",
-   "notes": "En el pueblo eres «el/la de la Eufrasia»."
+   "notes": "En el pueblo eres «el/la de la Eufrasia». El Multiusos cuenta que tuvo una hermana, ya muerta. Que esa hermana es la madre de la Paca está decidido el 25/12/2026; en el juego aún no se dice."
   },
   {
    "id": "padre",
@@ -46,7 +46,7 @@
     2
    ],
    "role": "Vienes de la capital a por la herencia de la Eufrasia.",
-   "where": "Vives en casa de la tía Paca.",
+   "where": "Vives en la casa que heredas de la Eufrasia: una casa vieja en Madridejos, con corral.",
    "notes": "Aspecto, nombre y peña los elige el jugador. La foto es el personaje por defecto."
   },
   {
@@ -58,8 +58,8 @@
     2
    ],
    "role": "Te acoge y te manda los recados. Dueña de la Z15 blanca.",
-   "where": "Su casa (punto de partida y donde duermes).",
-   "notes": "«Prima segunda de tu madre, o algo. Aquí semos tos primos»."
+   "where": "Te recibe en la casa que heredas; luego la encuentras «ande siempre, al lao de casa».",
+   "notes": "«Prima segunda de tu madre, o algo. Aquí semos tos primos». Es hija de la hermana de la Eufrasia: decidido el 25/12/2026, en el juego aún no se dice."
   },
   {
    "id": "josefa",
@@ -131,7 +131,7 @@
    ],
    "role": "Lleva el bar del kiosco. Sin aceite no hay tostás. Indomable: no le manda ni su madre.",
    "where": "Kiosco de la Plaza del Ayuntamiento.",
-   "notes": "La Paca le llama «tu primo Eusebio». Casado con la Maruja."
+   "notes": "Primo lejano tuyo: la Paca le llama «tu primo Eusebio». Casado con la Maruja."
   },
   {
    "id": "loli",
@@ -1408,16 +1408,16 @@
    "b": "paca",
    "kind": "familia",
    "label": "tía",
-   "detail": "La llamas tía; te tiene en su casa.",
+   "detail": "La llamas tía: «prima segunda de tu madre, o algo». Te recibe en la casa que heredas y te pone a hacer recados.",
    "source": "paca (presentación)"
   },
   {
    "a": "tu",
    "b": "eusebio",
    "kind": "familia",
-   "label": "primo (dice la Paca)",
-   "detail": "La Paca dice «tu primo Eusebio». Grado sin concretar.",
-   "source": "paca_intro"
+   "label": "primo lejano",
+   "detail": "La Paca dice «tu primo Eusebio». Es primo lejano: decidido el 25/12/2026, en el juego aún no se dice por qué rama.",
+   "source": "paca_intro · guion/historia_eufrasia.md (25/12/2026)"
   },
   {
    "a": "paca",
@@ -1678,10 +1678,10 @@
   {
    "a": "eufrasia",
    "b": "paca",
-   "kind": "trato",
-   "label": "le cuenta lo de Hacienda",
-   "detail": "La Paca te cuenta que la Eufrasia defraudaba a Hacienda: la casa debe 10.000 €.",
-   "source": "casa_paca"
+   "kind": "familia",
+   "label": "tía y sobrina",
+   "detail": "La Paca es hija de la hermana de la Eufrasia: decidido el 25/12/2026, en el juego aún no se dice. El Multiusos cuenta que la Eufrasia cobraba intereses a su hermana, ya muerta, y después a los hijos. Es la Paca quien te cuenta que la Eufrasia defraudaba a Hacienda: la casa debe 10.000 €.",
+   "source": "guion/historia_eufrasia.md (25/12/2026) · multiusos_secreto_hermana · casa_paca"
   },
   {
    "a": "tu",
@@ -2245,7 +2245,8 @@
   }
  ],
  "cabos": [
-  "El Eusebio: «tu primo» según la Paca, pero no se dice por qué rama.",
+  "El Eusebio es primo lejano tuyo (decidido el 25/12/2026), pero en el juego no se dice por qué rama: la Paca lo deja para «otro día, que pa eso hay que sacar el álbum grande».",
+  "La Paca es hija de la hermana de la Eufrasia (decidido el 25/12/2026): en el juego todavía no lo dice nadie, y la hermana no tiene nombre.",
   "La hija / el hijo del Fonsi, la prima segunda de la Josefa, el abuelo de Kevin-José, la panadera y la madre del Henry no tienen nombre.",
   "De la familia del Alberto en la plataforma (nueve) no se conoce a nadie todavía.",
   "Don Anselmo, el teniente Torrezón, el tío Gerardo y la cabra no tienen parentescos ni tratos dichos en los diálogos (aunque todos tienen su manera de firmar, o de no firmar, por el puente).",

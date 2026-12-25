@@ -36,7 +36,7 @@ const TOWNS := ["camunas"]            # the towns to travel to ("" is Madridejos
 const ALLOW := ["money", "clock", "weekday", "day_n"]      # what a visit may change in the save
 ## ...and, in a story's game, these of its stats: what was bought here (the wardrobe), the hidden saffron found here, and
 ## the errand that travels with you (careta.gd: every key of its own begins with ALLOW_PRE); and the mask you have on
-const ALLOW_STATS := ["armario", "ropa_comprada", "saffron_hidden"]
+const ALLOW_STATS := ["armario", "ropa_comprada", "saffron_hidden", "lluvia", "lluvia_mañana"]      # (and the day's weather)
 const ALLOW_PRE := "careta_"
 const MASK := 33                      # creator.gd OPTIONS: the mask (careta.gd's stall sells them)
 const HOME := "madridejos"            # how the save says Madridejos (a save with no town is of wherever it was made)

@@ -13,12 +13,18 @@ var stations: Array = []         # one per folder: {name, about, logo: Texture2D
                                  #   since: when that tune began, on the clock of _now()}
 var station := 1                 # 1..stations.size(), or 0 = radio off
 var _cache := {}
+var _files := {}                 # tunes read from the disk (_file_stream), only those still wanted
 var _players: Array = []         # two music players, for crossfading
 var _active := 0
 var _track := ""
 var _crickets: AudioStreamPlayer
 var _murmur: AudioStreamPlayer
+var _rain: AudioStreamPlayer          # on the street...
+var _rain_hard: AudioStreamPlayer     # ...the downpour (another recording, not the same one louder)...
+var _rain_roof: AudioStreamPlayer     # ...and from under a roof (real recordings, CREDITOS.txt)
+var _wet := 0.0                       # how much it is raining (the birds and the crickets keep quiet)
 var _shots: Array = []
+var _boom: AudioStreamPlayer        # the thunder's own: four seconds long, and a dog or two would cut it short
 var _next_shot := 0
 var _bird_t := 3.0
 var _dog_t := 12.0
@@ -34,17 +40,23 @@ func _ready() -> void:
 	_load_stations()
 	_crickets = _loop_player("crickets")
 	_murmur = _loop_player("murmur")
+	_rain = _loop_player("lluvia")
+	_rain_hard = _loop_player("lluvia_fuerte")
+	_rain_roof = _loop_player("lluvia_techo")
 	for i in range(3):
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		add_child(p)
 		_shots.append(p)
+	_boom = AudioStreamPlayer.new()
+	_boom.bus = "SFX"
+	add_child(_boom)
 
 ## the pause: the music (the radio too) and the town's sounds wait where they are, and go on afterwards
 var _held: Array = []
 func hold(on: bool) -> void:
 	if on:
-		for p in _players + [_crickets, _murmur, _spot] + _shots:
+		for p in _players + [_crickets, _murmur, _rain, _rain_hard, _rain_roof, _spot, _boom] + _shots:
 			if p != null and p.playing and not p.stream_paused:
 				p.stream_paused = true
 				_held.append(p)
@@ -122,8 +134,17 @@ func _load_stations() -> void:
 	station = mini(station, stations.size())
 
 ## a tune from a file on disk or inside the Android APK, as it is (nothing imported)
+## Every song heard used to stay (2,3 MB each, 105 MB after a long drive). Now, as one is read, those no longer wanted
+## go: what each station is on stays, the very same object (_anchor asks for it, and the dial turns without reading).
 func _file_stream(path: String, loop: bool) -> AudioStream:
-	if not _cache.has(path):
+	if not _files.has(path):
+		var on_air := {}
+		for st: Dictionary in stations:
+			if not st["tracks"].is_empty():
+				on_air[st["tracks"][int(st["i"]) % st["tracks"].size()]] = true
+		for old: String in _files.keys():
+			if not on_air.has(old):
+				_files.erase(old)
 		var made: AudioStream = null
 		var bytes := FileAccess.get_file_as_bytes(path)
 		if not bytes.is_empty():
@@ -136,8 +157,8 @@ func _file_stream(path: String, loop: bool) -> AudioStream:
 					var mp3 := AudioStreamMP3.new()
 					mp3.data = bytes
 					made = mp3
-		_cache[path] = made
-	var s: AudioStream = _cache[path]
+		_files[path] = made
+	var s: AudioStream = _files[path]
 	if s is AudioStreamWAV:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD if loop else AudioStreamWAV.LOOP_DISABLED
 		s.loop_begin = 0
@@ -311,6 +332,14 @@ func entry_tune() -> String:
 		entry = String(all.pick_random()) if not all.is_empty() else "-"
 	return entry
 
+## sounds that will be wanted soon, read meanwhile on another thread
+func ask(names: Array) -> void:
+	for n: String in names:
+		for path: String in [DIR + n + ".wav", DIR + n + ".ogg"]:
+			if not _cache.has(n) and ResourceLoader.exists(path):
+				ResourceLoader.load_threaded_request(path)
+				break
+
 func _stream(name: String, loop: bool) -> AudioStream:
 	if name == "entrada":
 		var tune := entry_tune()
@@ -326,6 +355,10 @@ func _stream(name: String, loop: bool) -> AudioStream:
 		s = load(path)
 	elif FileAccess.file_exists(path):
 		s = AudioStreamWAV.load_from_file(path)
+	elif ResourceLoader.exists(DIR + name + ".ogg"):      # (recordings: long loops, lighter this way)
+		s = load(DIR + name + ".ogg")
+	if s is AudioStreamOggVorbis:
+		s.loop = loop
 	if s is AudioStreamWAV and loop:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
@@ -410,8 +443,10 @@ func _shot(name: String, db: float, pitch: float) -> void:
 	var s := _stream(name, false)
 	if s == null:
 		return
-	var p: AudioStreamPlayer = _shots[_next_shot]
-	_next_shot = (_next_shot + 1) % _shots.size()
+	var p := _boom
+	if not name.begins_with("trueno"):
+		p = _shots[_next_shot]
+		_next_shot = (_next_shot + 1) % _shots.size()
 	p.stream = s
 	p.volume_db = db
 	p.pitch_scale = pitch
@@ -424,7 +459,9 @@ func town(dt: float, moment: String, terraza: float, on: bool) -> void:
 	var night := moment == "night"
 	var dusk := moment == "evening"
 	var want_crickets := -60.0
-	if on and night:
+	if _wet > 0.4:
+		pass                              # (not in the rain)
+	elif on and night:
 		want_crickets = -21.0
 	elif on and dusk:
 		want_crickets = -29.0
@@ -432,7 +469,7 @@ func town(dt: float, moment: String, terraza: float, on: bool) -> void:
 	_fade(_murmur, lerpf(-19.0, -42.0, clampf((terraza - 4.0) / 24.0, 0.0, 1.0)) if (on and terraza < 28.0 and not night) else -60.0, dt)
 	if not on:
 		return
-	if not night and not dusk:            # birds, a way off
+	if not night and not dusk and _wet <= 0.4:            # birds, a way off (in the rain they shelter)
 		_bird_t -= dt
 		if _bird_t <= 0.0:
 			_bird_t = randf_range(1.5, 7.0)
@@ -441,6 +478,19 @@ func town(dt: float, moment: String, terraza: float, on: bool) -> void:
 	if _dog_t <= 0.0:
 		_dog_t = randf_range(18.0, 55.0)
 		_shot("dog_%d" % (randi() % 4), randf_range(-30.0, -23.0), randf_range(0.85, 1.15))
+
+## The rain (the user, 25 Dec 2026: «Si, también a la lluvia»). Call every frame: amount 0..1 (game.gd `rain`), hard 0..1
+## (tormenta.gd), roofed = you are under a roof; on = false mutes it, as in town().
+func fall(dt: float, amount: float, hard: float, roofed: bool, on: bool) -> void:
+	_wet = amount
+	var db := -60.0
+	if on and amount > 0.02:
+		db = lerpf(-18.5, -14.5, hard) + linear_to_db(clampf(amount, 0.02, 1.0))
+	# as it gets worse one recording gives way to the other (even in power: no dip halfway)
+	var out := db > -60.0 and not roofed
+	_fade(_rain, maxf(-60.0, db + linear_to_db(maxf(0.001, cos(hard * PI / 2.0)))) if out else -60.0, dt)
+	_fade(_rain_hard, maxf(-60.0, db + linear_to_db(maxf(0.001, sin(hard * PI / 2.0)))) if out else -60.0, dt)
+	_fade(_rain_roof, db - 3.0 if roofed and db > -60.0 else -60.0, dt)
 
 func _fade(p: AudioStreamPlayer, db: float, dt: float) -> void:
 	p.volume_db = move_toward(p.volume_db, db, 40.0 * dt)

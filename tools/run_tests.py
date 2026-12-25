@@ -6,6 +6,8 @@
     python tools/run_tests.py lote=textos,frentesn4   several checks in one load (names in selftest.gd: LOTE_TEXTOS, LOTE_SITIOS)
     python tools/run_tests.py radio shots         a picture mode, in a window (1280x720)
     python tools/run_tests.py grua --repeat 3     the same mode three times (for intermittent failures)
+    python tools/run_tests.py moda                loads the houses from the game's own cache (FAST below: modes that never
+                                                  look at how a house or a place is built). --lento: everything built afresh
     options: --timeout SECONDS (default 1500 for the full run, 600 for a mode), --window, --headless,
              --driver NAME (Godot's --rendering-driver: vulkan, d3d12, opengl3; the Steam Machine's Linux is vulkan)
 
@@ -40,6 +42,27 @@ def others_running() -> bool:
 
 
 DRIVER = ""
+
+# Modes about texts, clothes, missions, menus and people: they load the town as the real game does, with the houses and the
+# places it keeps made (user://casas.cache, user://sitios; both made again by themselves when their scripts or data
+# change). NEVER here: whatever looks at walls, floors, pavements, plots or overlaps (casas, manzanas, calzada, zfight,
+# frentes, aceras...): with the cache a house has no pieces of its own, and such a check would pass having seen nothing.
+# The full run (no mode) always builds everything. Only from the game's own folder: a working copy shares user:// with it,
+# and each would throw the other's cache away. Measured 25 Dec 2026 with the texts: 124 s built, 73 s from the cache.
+FAST = {"textos", "palabros", "castellano", "italiano", "portugues", "brasileiro", "japones", "multiusos", "moda", "ajustesropa",
+    "portraits", "vistas", "chismes", "comunidad", "misiones-mapa", "cartas", "llamadas", "emisoras", "radio", "tokken", "economia"}
+FAST_FLAGS = ["cache-casas", "sitios-cache"]
+
+
+def fast_flags(modes: list) -> list:
+    """The flags for a quick load, or none if any of the checks asked for is not known to do without the houses' pieces."""
+    if not modes or os.path.basename(ROOT).lower() != "matritellusastra":
+        return []
+    main, _, value = modes[0].partition("=")
+    asked = value.split(",") if main == "lote" else [main]
+    if not all(a in FAST for a in asked):
+        return []
+    return [f for f in FAST_FLAGS if f not in modes]
 
 
 def run_once(modes: list, window: bool, timeout: float) -> int:
@@ -136,12 +159,15 @@ def main() -> int:
     forced_headless = "--headless" in argv
     repeat = 1
     timeout = None
+    slow = False
     modes = []
     i = 0
     while i < len(argv):
         a = argv[i]
         if a in ("--window", "--headless"):
             pass
+        elif a == "--lento":
+            slow = True
         elif a == "--repeat":
             repeat = int(argv[i + 1]); i += 1
         elif a == "--timeout":
@@ -167,6 +193,10 @@ def main() -> int:
         if not window and not forced_headless and needs_window(src, main_mode, modes):
             window = True
             print("(a picture mode: it runs in a window; headless it would print nothing until the timeout. --headless to force it)")
+    quick = [] if slow else fast_flags(modes)
+    if quick:
+        print("(houses and places from the cache, as in the real game; --lento to build them)")
+        modes += quick
     if timeout is None:
         timeout = 600.0 if modes else 1500.0
     worst = 0
@@ -174,6 +204,8 @@ def main() -> int:
         if repeat > 1:
             print("[%d/%d] " % (k + 1, repeat), end="")
         worst = max(worst, run_once(modes, window, timeout))
+    if worst and quick and modes[0].split("=")[0] != "vistas":
+        print("(loaded from the cache: before looking for the cause, run it again with --lento)")
     return worst
 
 

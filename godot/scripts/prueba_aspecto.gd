@@ -17,6 +17,21 @@ func run(t, g) -> void:
 		elif m is StandardMaterial3D and m == g.world._tmat(0xdcd5c8, "pavement", 2.0):
 			plain += 1
 	print("ASPECTO %d pavement meshes read the map, %d plain" % [paved, plain])
+	# the houses' fronts and roofs (0.6.4): their one shader carries the wear, and knows the ground under them
+	var worn := 0
+	var fresh := 0
+	var seen := {}
+	for mi in g.world.find_children("lote_*", "MeshInstance3D", true, false):
+		var hm = mi.material_override
+		if hm == null or seen.has(hm):
+			continue
+		seen[hm] = true
+		if hm is ShaderMaterial and hm.shader == g.world.lotes._tint_shader:
+			if hm.get_shader_parameter("wear_pic") != null:
+				worn += 1
+			else:
+				fresh += 1
+	t._check((worn == 0 and fresh > 0) if off else (worn > 0 and fresh == 0), "the houses' walls are %s (%d worn materials, %d not)" % ["as they were" if off else "worn", worn, fresh])
 	if off:
 		t._check(paved == 0 and A.stamp() == "", "nothing reads the pavement map")
 		return
@@ -28,6 +43,15 @@ func run(t, g) -> void:
 	t._check(tex.get_size() == Vector2(im.get_size()), "and it is imported at that size")
 	var imp := FileAccess.get_file_as_string("res://assets/aspecto/aceras_mapa.png.import")
 	t._check(imp.contains("compress/mode=0") and imp.contains("mipmaps/generate=false"), "lossless and with no mipmaps, or the bytes would not be what was written")
+	var ground: Image = A._ground.get_image()
+	var far := 0.0
+	for p: Vector2 in CHEQUERED + SLABS:
+		var c := (p - Vector2(MapData.rx0, MapData.rz0)) / MapData.rg
+		var f := c - c.floor()
+		var i := Vector2i(c.floor())
+		var h := lerpf(lerpf(ground.get_pixel(i.x, i.y).r, ground.get_pixel(i.x + 1, i.y).r, f.x), lerpf(ground.get_pixel(i.x, i.y + 1).r, ground.get_pixel(i.x + 1, i.y + 1).r, f.x), f.y)
+		far = maxf(far, absf(h - MapData.height(p)))
+	t._check(far < 0.15, "the damp starts at the street's own height (%.2f m off at worst)" % far)
 	var bad := []
 	for p: Vector2 in CHEQUERED + SLABS:
 		var c := Vector2i((p - Vector2(where["o"][0], where["o"][1])).floor())

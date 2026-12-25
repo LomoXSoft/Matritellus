@@ -226,8 +226,33 @@ var _held := false        # parked and tied to where it stopped (see _physics_pr
 var _held_at := Vector2.ZERO
 var last_air := 0.0      # length (s) of the jump that just ended; game.gd reads and clears it
 var _prev_v := Vector3.ZERO
+## Two cars that lean into each other at speed held each other: Jolt sweeps a body with continuous_cd along its way and
+## stops it at the first touch, and one that starts the tick a hair inside the other goes 2 cm a tick with the needle at
+## 80 km/h (rivals crept so for minutes). One held like that goes without the sweep for a moment, and they come apart.
+static var unhook := true         # (the self-test's: false = as it was)
+const HOOK_TICKS := 3
+const UNHOOK_T := 0.25
+var _hook_n := 0
+var _hook_t := 0.0
+var _hook_at := Vector3.ZERO
 var _flipped := 0.0
 var pushes := 0          # shoves received while lying flipped (three put it back on its wheels)
+## Every make goes a tenth faster than it did, and pulls that much harder (the user, 25 Dec 2026: «deberíamos subir todos
+## los vehículos su velocidad punta un 10%»). The figures in SPECS are what a car would do with nothing against it: the
+## air keeps it well under them (a Panda, 90 km/h there, did 75), so they stay, and it comes nearer to them. The pedal
+## brakes a fifth harder, to stop in the same room. Not on the rally's circuits (arcade).
+static var pace := 1.1
+static var pedal := 1.21
+## Aquaplaning: `wet` is how wet the road is under a car you drive (game.gd road_wet). From some 45 km/h the tyres hold
+## less, and now and then they float for a moment: it goes wide in the bends and pulls a little to one side.
+const AQUA_FROM := 12.5
+const AQUA_FULL := 21.0
+static var aqua := [1.0, 0.8]      # how much of it the front tyres feel, and the back ones
+var wet := 0.0
+var float_t := 0.0             # seconds left of the puddle in hand
+var _float_in := 2.0           # ...and of fast going until the next one
+var _float_pull := 0.0
+var _loss := 0.0
 var speed_boost := 1.0   # top speed and pull, times this (the police chasing you out of town: limite.gd)
 var flip_told := false
 var last_impact := 0.0   # set when the speed changed violently this physics tick; game.gd reads and clears it
@@ -5567,7 +5592,7 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float, gold := false)
 	var black := 0x26262b
 	mass = spec["mass"]
 	collision_layer = 2
-	collision_mask = 1 | 2 | 8 | 32            # world, cars, trees, loose debris
+	collision_mask = 1 | 2 | 8 | 32 | 64       # world, cars, trees, loose debris, and what only stops cars (pasarela.gd)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.25, 0)          # low, so it corners flat instead of rolling over
 	angular_damp = 0.6
@@ -6185,6 +6210,24 @@ func wheel_meshes(w: Node) -> Array:
 			return (pair[1] as Node).get_children()
 	return w.get_children()
 
+func _unhook_tick(dt: float) -> void:
+	var moved := global_position.distance_squared_to(_hook_at)
+	_hook_at = global_position
+	if _hook_t > 0.0:
+		_hook_t -= dt
+		if _hook_t <= 0.0:
+			continuous_cd = true
+		return
+	var due := _prev_v.length_squared() * dt * dt         # (how far it should have gone, squared: a third of it is held)
+	if unhook and _prev_v.length_squared() > 36.0 and moved < due * 0.1:
+		_hook_n += 1
+		if _hook_n >= HOOK_TICKS:
+			_hook_n = 0
+			_hook_t = UNHOOK_T
+			continuous_cd = false
+	else:
+		_hook_n = 0
+
 func set_speed(v: Vector2) -> void:
 	linear_velocity = Vector3(v.x, 0.0, v.y)
 	_prev_v = linear_velocity
@@ -6339,6 +6382,25 @@ static func top_share(sp: Dictionary, on_road: bool, dirt := false) -> float:
 		return float(sp.get("dirt", DIRT_SHARE))
 	return 1.0
 
+func _aquaplaning(vf: float, dt: float) -> void:
+	_loss = 0.0
+	if wet <= 0.05 or arcade or bool(spec.get("tractor", false)):
+		float_t = 0.0
+		return
+	var fast := smoothstep(AQUA_FROM, AQUA_FULL, absf(vf))
+	if fast <= 0.0:
+		float_t = 0.0
+		return
+	if float_t > 0.0:
+		float_t -= dt
+	else:
+		_float_in -= dt * fast
+		if _float_in <= 0.0:
+			_float_in = randf_range(2.5, 6.0)
+			float_t = randf_range(0.45, 0.85)
+			_float_pull = randf_range(0.010, 0.018) * (1.0 if randf() < 0.5 else -1.0)
+	_loss = wet * fast * (0.75 if float_t > 0.0 else 0.35)
+
 ## thr: -1..1 (forward/back), steer: -1..1 (positive = left), hand: handbrake. Call every physics tick.
 ## dirt: on a dirt track (game.gd on_dirt), see top_share.
 func drive(thr: float, steer: float, hand: bool, on_road: bool, dt: float, dirt := false) -> void:
@@ -6347,8 +6409,11 @@ func drive(thr: float, steer: float, hand: bool, on_road: bool, dt: float, dirt 
 	var vf := forward_speed()
 	# off the road most cars drop to 55 % of their top speed; "offroad" in the spec overrides that
 	# (the Z15 barely notices, the tractors do not notice at all); on a dirt track 90 % (top_share)
-	var max_v: float = spec["max"] * speed_boost * top_share(spec, on_road, dirt)
-	var push: float = spec["acc"] * mass * speed_boost
+	var quick := speed_boost * (1.0 if arcade else pace)
+	var max_v: float = spec["max"] * quick * top_share(spec, on_road, dirt)
+	var push: float = spec["acc"] * mass * quick
+	_aquaplaning(vf, dt)
+	var foot := (1.0 if arcade else pedal) * (1.0 - 0.45 * _loss)
 	if broken() or flipped():
 		thr = 0.0
 		hand = true
@@ -6367,8 +6432,8 @@ func drive(thr: float, steer: float, hand: bool, on_road: bool, dt: float, dirt 
 				burnt = true                     # that was the lot: it coughs, and you are on your own for a while
 				boosting = false
 		else:
-			var pace: float = clampf((vf / float(spec["max"]) - 0.5) / 0.4, 0.0, 1.0)      # nothing under half speed, all of it near the top
-			nitro = minf(1.0, nitro + dt / NITRO_FILL * pace)
+			var near: float = clampf((vf / (float(spec["max"]) * pace) - 0.5) / 0.4, 0.0, 1.0)      # nothing under half speed, all of it near the top
+			nitro = minf(1.0, nitro + dt / NITRO_FILL * near)
 			if burnt and nitro >= NITRO_BACK:
 				burnt = false
 	if boosting:
@@ -6378,12 +6443,12 @@ func drive(thr: float, steer: float, hand: bool, on_road: bool, dt: float, dirt 
 	var brake_next := 0.0
 	if thr > 0.0:
 		if vf < -0.5:
-			brake_next = mass * 0.045
+			brake_next = mass * 0.045 * foot
 		else:
 			force_next = push * thr * clampf(1.0 - vf / max_v, 0.0, 1.0)
 	elif thr < 0.0:
 		if vf > 0.8:
-			brake_next = mass * 0.05
+			brake_next = mass * 0.05 * foot
 		else:
 			force_next = -push * 0.6 * clampf(1.0 + vf / (max_v * 0.4), 0.0, 1.0)
 	else:
@@ -6403,16 +6468,19 @@ func drive(thr: float, steer: float, hand: bool, on_road: bool, dt: float, dirt 
 	# Use the same precision as the wheel for exact comparisons of 1.1 and 2.8.
 	const REAR_GRIP := Vector2(2.8, 1.1)
 	var grip := REAR_GRIP.y if hand else REAR_GRIP.x
+	grip = snappedf(grip * (1.0 - float(aqua[1]) * _loss), 0.05) if _loss > 0.0 else grip
+	var front := snappedf(3.2 * (1.0 - float(aqua[0]) * _loss), 0.05) if _loss > 0.0 else 3.2
 	for w in wheels:
-		if not w.use_as_steering and w.wheel_friction_slip != grip:
-			w.wheel_friction_slip = grip                # handbrake breaks the rear loose: drifts
+		var hold: float = front if w.use_as_steering else grip
+		if absf(w.wheel_friction_slip - hold) > 0.001:
+			w.wheel_friction_slip = hold                # handbrake breaks the rear loose: drifts
 	if absf(vf) > max_v and not airborne() and _ramp_cool <= 0.0:      # e.g. just left the road at speed (horizontal only, never kills a jump)
 		var flat_v := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
 		if flat_v.length() > 0.1:
 			apply_central_force(-flat_v.normalized() * mass * 6.0)
 	# steering gets gentler with speed, and eases towards its target
 	var lock: float = spec["turn"] * lerpf(1.0, 0.3, clampf(absf(vf) / 28.0, 0.0, 1.0))
-	steering = move_toward(steering, steer * lock, 2.6 * dt)
+	steering = move_toward(steering, steer * lock + (_float_pull if float_t > 0.0 else 0.0), 2.6 * dt)
 
 func _physics_process(dt: float) -> void:
 	awake_t = maxf(0.0, awake_t - dt)
@@ -6424,6 +6492,7 @@ func _physics_process(dt: float) -> void:
 		_ramp_cool = maxf(0.0, _ramp_cool - dt)
 	if not arcade and not freeze:
 		_ramp_launch(dt)
+		_unhook_tick(dt)
 	var dv := (linear_velocity - _prev_v)
 	dv.y = 0.0
 	if dv.length() > 3.0 and _ramp_cool <= 0.0:

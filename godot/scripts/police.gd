@@ -233,12 +233,12 @@ func tick(dt: float, pp: Vector2, pvel: Vector2, in_car, frozen: bool, on_the_ga
 		e["off"] = off
 		var steer := clampf(off * 2.6, -1.0, 1.0)
 		# --- how fast: flat out when the way is clear, but never faster than they can stop or take the corner ---
-		var top: float = c.spec["max"] * boost * (1.0 if e["sees"] else (0.92 if ace else 0.8))             # searching is slower than chasing
+		var top: float = c.spec["max"] * CarS.pace * boost * (1.0 if e["sees"] else (0.92 if ace else 0.8))             # searching is slower than chasing
 		var v := top
 		if clear < reach - 0.5:
 			v = minf(v, sqrt(2.0 * 9.5 * maxf(0.0, clear - nose - 1.4)))
 		v = minf(v, lerpf(top, 8.0, clampf((absf(diff) - 0.15) / 0.9, 0.0, 1.0)))          # turning: slow in, fast out
-		v = minf(v, _corner_speed(e, cp, top))
+		v = minf(v, _corner_speed(e, cp, top) * (1.0 - 0.1 * game.road_wet))      # (they mind the wet road)
 		v = maxf(v, 3.5)
 		var thr := clampf((v - speed) * 0.55, -1.0, 1.0)
 		if thr < 0.0 and speed < v + 2.5:

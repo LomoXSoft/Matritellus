@@ -36,7 +36,7 @@ func build() -> void:
 	for i in 3: _seat(i)
 	for i in 4: _page(i)
 	for i in COUNT*4: _sweet(i)
-	var tune := preload("res://assets/navidad/desfile_trineo.ogg") if noel else preload("res://assets/navidad/desfile_reyes.ogg")
+	var tune: AudioStream = load("res://assets/navidad/desfile_trineo.ogg") if noel else load("res://assets/navidad/desfile_reyes.ogg")
 	song.install(trailer,tune,1.94)
 	add_child(callout)
 	callout.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM

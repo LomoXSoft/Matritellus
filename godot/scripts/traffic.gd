@@ -232,9 +232,15 @@ func clear() -> void:
 			c.queue_free()
 	_pool.clear()
 
-## the string of junctions from one place to another
-func route_nodes(from: Vector2, to: Vector2) -> Array:
+## the string of junctions from one place to another. legal: down no one-way street the wrong way, as the autopilot goes
+## (unless there is no other way there); without it, as the cars on a job do, the shortest.
+func route_nodes(from: Vector2, to: Vector2, legal := false) -> Array:
 	var out: Array = [MapData.nearest_node(from)]
+	if legal:
+		var ids: Array = MapData.node_path(out[0], MapData.nearest_node(to), func(a: int, b: int) -> bool:
+			return MapData.one_way_says(a, b) >= 0 and MapData.drivable(MapData.seg_between(a, b)))
+		if not ids.is_empty():
+			return ids
 	for q in MapData.path(from, to):
 		var n: int = MapData.nearest_node(q)
 		if n == out[-1]:
@@ -261,9 +267,11 @@ func adopt(c, goal = null) -> Dictionary:
 			var at: Vector2 = MapData.nodes[end[0]]
 			var far: float = c.p.distance_to(at)
 			var last := at
-			for q in MapData.path(at, goal):
-				far += q.distance_to(last)
-				last = q
+			for n in route_nodes(at, goal, true):
+				far += MapData.nodes[n].distance_to(last)
+				last = MapData.nodes[n]
+			if MapData.one_way_says(s.na if end[0] == s.nb else s.nb, end[0]) < 0:
+				far += 500.0                                # (the wrong way down a one-way street: only if there is no other)
 			if (at - c.p).dot(facing) < 0.0:
 				far += 25.0                                 # (turning round costs something)
 			if far < best:
@@ -274,7 +282,7 @@ func adopt(c, goal = null) -> Dictionary:
 		b = s.na
 	var e := {"car": c, "a": a, "b": b, "wait": 0.0, "honk": 0.0, "lat": 1.0, "stuck": 0.0, "rev": 0.0, "rs": 1.0, "tries": 0, "auto": true, "pace": 1.3}
 	if goal != null:
-		e["route"] = route_nodes(MapData.nodes[b], goal).slice(1)
+		e["route"] = route_nodes(MapData.nodes[b], goal, true).slice(1)
 	list.append(e)
 	return e
 
@@ -331,13 +339,15 @@ func _clear_parked(car) -> void:
 var closed := {}
 # Los cortes móviles se retiran sin tocar los de carreras, Mototruca o Sabotaje.
 var parade := {}
+# ...and the stretch the footbridge by the square lies across when it rains (pasarela.gd): that one stops cars for real
+var swung := {}
 static func closed_key(a: int, b: int) -> int:
 	return mini(a, b) * 100000 + maxi(a, b)
 
 func is_closed(a: int, b: int) -> bool:
-	if closed.is_empty() and parade.is_empty(): return false
+	if closed.is_empty() and parade.is_empty() and swung.is_empty(): return false
 	var key := closed_key(a, b)
-	return closed.has(key) or parade.has(key)
+	return closed.has(key) or parade.has(key) or swung.has(key)
 
 ## Cars driven by somebody else that the town's must see all the same (xandro.gd's rivals and its tractor, which are not
 ## in game.cars): set and cleared by whoever drives them.
@@ -647,6 +657,11 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 			while not route.is_empty() and best < 0:
 				var nxt: int = route.pop_front()
 				var sr = MapData.seg_between(e["b"], nxt) if nxt != e["b"] else null
+				if sr != null and swung.has(closed_key(e["b"], nxt)) and not e.get("round", false):      # (the footbridge has come across since: another way there)
+					e["round"] = true
+					route = route_nodes(MapData.nodes[e["b"]], MapData.nodes[route.back() if not route.is_empty() else nxt], e.get("auto", false))
+					e["route"] = route
+					continue
 				if sr != null and MapData.drivable(sr):
 					best = nxt
 			for o in (opts if best < 0 else []):

@@ -37,7 +37,7 @@ func build(parade) -> void:
 	_oven()
 	_signs()
 	_crew(parade)
-	song.install(trailer,preload("res://assets/navidad/desfile_mantecaos.ogg"),1.54)
+	song.install(trailer,load("res://assets/navidad/desfile_mantecaos.ogg"),1.54)
 	engine.stream = Sfx.sample("motor_tractor",true)
 	engine.unit_size = 6.0
 	engine.max_distance = 31

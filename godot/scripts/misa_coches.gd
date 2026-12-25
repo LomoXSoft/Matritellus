@@ -133,14 +133,18 @@ func taken(bay: Array) -> bool:
 			return true
 	return false
 
+## a tractor of any make (the Hebro and the Yondir)
+static func _tractor(kind: String) -> bool:
+	return bool((CarS.SPECS.get(kind, {}) as Dictionary).get("tractor", false))
+
 func _make(bay: Array) -> void:
 	var t0 := Time.get_ticks_usec()
 	var kind: String = G._park_make()
 	for _k in range(6):
-		if kind != "tractor":
+		if not _tractor(kind):
 			break
 		kind = G._park_make()
-	if kind == "tractor":
+	if _tractor(kind):
 		kind = "panda"
 	var c = CarS.new()
 	G.world.add_child(c)

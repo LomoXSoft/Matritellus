@@ -67,11 +67,11 @@ func _create() -> void:
 	lyric.visibility_range_end = 17
 	lyric.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lyric.width = 530
-	voice.stream = preload("res://assets/navidad/aguinaldo.ogg")
+	voice.stream = load("res://assets/navidad/aguinaldo.ogg")
 	band = Ensemble.new()
 	add_child(band)
 	band.build("banda",true)
-	brass.stream = preload("res://assets/navidad/banda.ogg")
+	brass.stream = load("res://assets/navidad/banda.ogg")
 	band.position = Vector3(CORNER.x,MapData.foot(CORNER),CORNER.y)
 	band.rotation.y = -1.25
 	_place(WALL_START+along*path+outward*1.86)

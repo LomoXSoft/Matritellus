@@ -44,6 +44,7 @@ const ASIDE := 1.1
 const SETTLE := 2.0                              # out of mass and stuck this near their spot: there will do
 const POSTS := 1.7                               # this near a gap's middle: carried through if held
 const HELD := 0.4                                # held this long between the posts: carried
+const YIELD := 0.4                               # ...and by you, stood in their way, this much longer first
 const WALK := 1.6                                # (game.gd's pace for those walking to their spot)
 const SACRISTY := Vector2(12.3, -34.0)           # its south-east corner and a step (the church's frame): east and north of it, round it
 const APRON := 1.3                               # the way squared this far out of the posts
@@ -643,7 +644,9 @@ func _advance(n, path: Array, rec: Dictionary, dt: float) -> void:
 		path.pop_front()
 	n.home = path[0]
 	# between the posts (a metre from one to the next; two may meet in a gap): whoever a post or the one ahead has held
-	# for HELD seconds is carried on at a walk until past them: what game.gd's step leaves short of it, and not through you
+	# for HELD seconds is carried on at a walk until past them: what game.gd's step leaves short of it. You in their way they
+	# wait for, YIELD seconds, then past you at the same walk (they shoulder you aside as anybody does, game.gd): before its
+	# 1.5 s, or it would put them on their next point in a hop
 	if dt > 0.0 and ((n.p as Vector2).distance_to(mouth(0)) < POSTS or (n.p as Vector2).distance_to(mouth(1)) < POSTS):
 		if not (rec.get("zp") is Vector2):
 			rec["zp"] = n.p
@@ -657,13 +660,15 @@ func _advance(n, path: Array, rec: Dictionary, dt: float) -> void:
 				rec["carry"] = bool(rec["carry"]) or (n.p as Vector2).distance_to(rec["zw"]) < WALK * float(rec["zt"]) * 0.3
 				rec["zw"] = n.p
 				rec["zt"] = 0.0
-			if bool(rec["carry"]) and (n.p as Vector2).distance_to(path[0]) > WALK * dt and (G.player.p as Vector2).distance_to(n.p) > 1.2:
+			var by_you: bool = (G.player.p as Vector2).distance_to(n.p) <= 1.2
+			rec["zy"] = float(rec.get("zy", 0.0)) + dt if by_you and bool(rec["carry"]) else 0.0
+			if bool(rec["carry"]) and (n.p as Vector2).distance_to(path[0]) > WALK * dt and (not by_you or float(rec["zy"]) >= YIELD):
 				if stepped < WALK * dt:
 					n.p = (n.p as Vector2) + ((path[0] as Vector2) - (n.p as Vector2)).normalized() * (WALK * dt - stepped)
 				n.wstuck = 0.0
 			rec["zp"] = n.p
 	elif rec.has("zp"):
-		for k in ["zp", "zw", "zt", "carry"]:
+		for k in ["zp", "zw", "zt", "carry", "zy"]:
 			rec.erase(k)
 	rec["st"] = float(rec.get("st", 0.0)) + dt
 	if float(rec["st"]) < STUCK_T:

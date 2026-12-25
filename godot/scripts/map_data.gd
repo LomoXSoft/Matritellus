@@ -271,6 +271,33 @@ func _measure_town() -> void:
 	town_reach = far[far.size() - 1]
 
 ## how high the ground is at a spot
+## Where one stands on the pavements carried out to the street (data/aceras_esquinas_pisar.json; aceras_esquinas.gd lays
+## them), empty where there are none: another town, `--sin_esquinas` (the pictures before) and `--perfiles` (the floors they are made from).
+var _corners = null          # the bits, 128 bytes to a square
+var _corner_cells := {}      # square of 8 m -> where its 32 x 32 bits begin in them
+func corners() -> PackedByteArray:
+	if _corners == null:
+		_corners = PackedByteArray()
+		var args := OS.get_cmdline_user_args()
+		if FileAccess.file_exists("res://data/aceras_esquinas_pisar.json") and not args.has("--sin_esquinas") and not args.has("--perfiles"):
+			var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/aceras_esquinas_pisar.json"))
+			_corners = Marshalls.base64_to_raw(data["puntos"])
+			var keys := Marshalls.base64_to_raw(data["casillas"]).to_int32_array()
+			for i in range(0, keys.size(), 2):
+				_corner_cells[Vector2i(keys[i], keys[i + 1])] = i * 64
+	return _corners if town == "" else PackedByteArray()
+
+## ...and whether a spot is on one of them, to 25 cm: there nobody's feet sink to the map's flat pavement (sunk), and a
+## house's kerb would run across the middle of the pavement (casas.gd)
+func on_corner(p: Vector2) -> bool:
+	if corners().is_empty():
+		return false
+	var at: int = _corner_cells.get(Vector2i(floori(p.x / 8.0), floori(p.y / 8.0)), -1)
+	if at < 0:
+		return false
+	var bit := (floori(p.y * 4.0) & 31) * 32 + (floori(p.x * 4.0) & 31)
+	return (_corners[at + (bit >> 3)] >> (bit & 7)) & 1 == 1
+
 func height(p: Vector2) -> float:
 	if rnx == 0:
 		return 0.0
@@ -436,6 +463,21 @@ func block(s: Seg) -> void:
 		for k in range(0, a.size(), 2):
 			if a[k] == pair[1]:
 				a[k + 1] = float(a[k + 1]) + 500.0
+
+## the same, but for a while: a street shut and opened again (the footbridge across the Arroyuelo Medio when it rains)
+var _shut := {}
+func shut(s: Seg, on: bool) -> void:
+	if on == _shut.has(s):
+		return
+	if on:
+		_shut[s] = true
+	else:
+		_shut.erase(s)
+	for pair in [[s.na, s.nb], [s.nb, s.na]]:
+		var a: Array = _adj[pair[0]]
+		for k in range(0, a.size(), 2):
+			if a[k] == pair[1]:
+				a[k + 1] = float(a[k + 1]) + (500.0 if on else -500.0)
 
 ## how high somebody on foot stands at a spot: the ground, or the deck of a bridge if they are on one (its steps
 ## carry them up from the ground at either end)
@@ -737,22 +779,22 @@ func slabs_add(mesh: Mesh, xf: Transform3D) -> void:
 			var a3: Vector3 = vs[ix[i]] if ix != null else vs[i]
 			var b3: Vector3 = vs[ix[i + 1]] if ix != null else vs[i + 1]
 			var c3: Vector3 = vs[ix[i + 2]] if ix != null else vs[i + 2]
-			var a := Vector2(a3.x, a3.z)
-			var b := Vector2(b3.x, b3.z)
-			var c := Vector2(c3.x, c3.z)
-			var lo: Vector2 = a.min(b).min(c) - Vector2(grow, grow)
-			var hi: Vector2 = a.max(b).max(c) + Vector2(grow, grow)
-			var t := _slab_v.size() / 3
-			_slab_v.append(a); _slab_v.append(b); _slab_v.append(c)
-			_slab_box.append(lo.x); _slab_box.append(lo.y); _slab_box.append(hi.x); _slab_box.append(hi.y)
-			for cx in range(floori(lo.x / SLAB_CELL), floori(hi.x / SLAB_CELL) + 1):
-				for cy in range(floori(lo.y / SLAB_CELL), floori(hi.y / SLAB_CELL) + 1):
-					var key := Vector2i(cx, cy)
-					if not _slab_cells.has(key):
-						_slab_cells[key] = PackedInt32Array()
-					var cell: PackedInt32Array = _slab_cells[key]
-					cell.append(t)
-					_slab_cells[key] = cell
+			_slab_one(Vector2(a3.x, a3.z), Vector2(b3.x, b3.z), Vector2(c3.x, c3.z), grow)
+
+func _slab_one(a: Vector2, b: Vector2, c: Vector2, grow: float) -> void:
+	var lo: Vector2 = a.min(b).min(c) - Vector2(grow, grow)
+	var hi: Vector2 = a.max(b).max(c) + Vector2(grow, grow)
+	var t := _slab_v.size() / 3
+	_slab_v.append(a); _slab_v.append(b); _slab_v.append(c)
+	_slab_box.append(lo.x); _slab_box.append(lo.y); _slab_box.append(hi.x); _slab_box.append(hi.y)
+	for cx in range(floori(lo.x / SLAB_CELL), floori(hi.x / SLAB_CELL) + 1):
+		for cy in range(floori(lo.y / SLAB_CELL), floori(hi.y / SLAB_CELL) + 1):
+			var key := Vector2i(cx, cy)
+			if not _slab_cells.has(key):
+				_slab_cells[key] = PackedInt32Array()
+			var cell: PackedInt32Array = _slab_cells[key]
+			cell.append(t)
+			_slab_cells[key] = cell
 
 func slab_count() -> int:
 	return _slab_v.size() / 3
@@ -1577,6 +1619,8 @@ func _faces_cells(v: PackedVector3Array, idx: PackedInt32Array, cells: Dictionar
 func sunk(p: Vector2, plain := false) -> float:
 	if _sk_cells == null:
 		_sunk_index()
+	if not plain and on_corner(p):
+		return 0.0
 	var list = _sk_cells.get(Vector2i(floori(p.x / SUNK_CELL), floori(p.y / SUNK_CELL)))
 	if list == null:
 		return 0.0

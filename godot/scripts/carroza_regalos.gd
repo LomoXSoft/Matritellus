@@ -47,7 +47,7 @@ func build() -> void:
 		var ray := Vector3.UP.rotated(Vector3.BACK,k*TAU/5)
 		bar(Vector3.UP*2.16,Vector3.UP*2.16+ray*0.362,0.122,0.115,LAMPS)
 	_commit_merged(fir)
-	song.install(trailer,preload("res://assets/navidad/desfile_regalos.ogg"),1.52)
+	song.install(trailer,load("res://assets/navidad/desfile_regalos.ogg"),1.52)
 
 func roll(route,s: float,night: float) -> void:
 	place(route,s,night)

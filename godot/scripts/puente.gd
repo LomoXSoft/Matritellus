@@ -183,12 +183,14 @@ func kerb() -> float:
 	return hw + 0.75
 
 # ---------------- the bed and its pavements ----------------
-## The bed of the old stream: concrete from wall to wall, from the Calle del Santo to past the bridge.
+## The bed of the old stream, from wall to wall, from the Calle del Santo to past the bridge. It was laid in pale concrete,
+## as in the pictures of 2009, until the user (25 Dec 2026: «hay que arreglar el suelo debajo del puente viejo, el asfalto
+## es distinto»): now in the street's own asphalt.
 func _bed() -> void:
 	var v := PackedVector3Array()
 	for q in [spot(-hw, -44.0), spot(hw, -44.0), spot(hw, 11.6), spot(-2.3, 8.0), spot(-hw, 7.2)]:      # (below the bridge: as far as the asphalt of Matías Pérez)
 		v.append(Vector3(q.x, 0.0, q.y))
-	W._flat(v, PackedInt32Array([0, 1, 2, 0, 2, 3, 0, 3, 4]), 0xb7b0a1, 0.012, null, "asphalt", 5.0)
+	W._flat(v, PackedInt32Array([0, 1, 2, 0, 2, 3, 0, 3, 4]), 0x77727a, 0.012, null, "asphalt", 3.0)
 
 ## a wall of rubble from a to b on the floor plan, its top at ya and yb, faced on the side `out`, under its coping
 func _wall(a: Vector2, b: Vector2, ya: float, yb: float, out: Vector2, coping := true) -> void:

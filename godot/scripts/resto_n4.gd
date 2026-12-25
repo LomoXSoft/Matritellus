@@ -26,14 +26,15 @@ const SHED_E := [Vector2(520.2, -935.4), Vector2(532.0, -940.9), Vector2(541.0, 
 const BEIGE := [Vector2(467.51, -907.09), Vector2(458.18, -928.96)]       # (tri_e147's side to the road)
 const GAP := [Vector2(472.05, -889.98), Vector2(467.51, -907.09)]
 const OFFICES := [Vector2(481.39, -868.15), Vector2(472.05, -889.98)]     # (tri_e145's)
-## [along (the z of the road's middle), out, size]: the plane trees
+## [along (the z of the road's middle), out, size]: the plane trees (the ones at -1158.3, -1055.2 and -850.7 are the
+## avenue's own, put back: the boxes of these plots took them away)
 const ARBOLES := {
 	"taller": [[45.5, 6.7, 1.0], [59.7, 6.8, 1.2], [76.5, 6.9, 1.2], [88.0, 6.9, 1.4], [92.5, 6.8, 1.25], [131.6, 6.9, 1.05], [161.4, 6.8, 1.15], [173.9, 6.8, 1.2]],
 	"valla": [[50.0, -6.4, 0.9], [64.0, -6.4, 0.95], [76.6, -6.4, 1.1], [89.3, -6.4, 1.2], [106.0, -6.4, 1.55], [126.7, -6.4, 0.95], [133.5, -6.4, 0.9]],
 	"venta": [[159.5, -6.4, 1.1], [181.0, -6.4, 0.75]],
-	"maquinaria": [[-1137.4, -6.7, 1.05], [-1122.0, -6.8, 1.1], [-1101.5, -6.7, 0.9], [-1092.0, -6.7, 1.15], [-1084.5, -6.7, 1.2], [-1070.0, -6.8, 1.2]],
+	"maquinaria": [[-1158.3, -6.9, 1.05], [-1055.2, -6.9, 1.1], [-1137.4, -6.7, 1.05], [-1122.0, -6.8, 1.1], [-1101.5, -6.7, 0.9], [-1092.0, -6.7, 1.15], [-1084.5, -6.7, 1.2], [-1070.0, -6.8, 1.2]],
 	"isleta": [], "esquina": [],
-	"reparto": [[-934.7, 6.8, 1.15], [-922.6, 6.8, 1.1], [-914.8, 6.9, 1.45], [-886.0, 6.9, 1.5], [-875.2, 6.8, 1.1], [-863.6, 6.9, 1.3]],
+	"reparto": [[-934.7, 6.8, 1.15], [-922.6, 6.8, 1.1], [-914.8, 6.9, 1.45], [-886.0, 6.9, 1.5], [-875.2, 6.8, 1.1], [-863.6, 6.9, 1.3], [-850.7, 6.7, 1.1]],
 	"naves": [[-964.5, -7.0, 1.2], [-953.3, -7.0, 1.1], [-940.8, -7.0, 1.0], [-931.0, -7.0, 0.8], [-907.0, -7.0, 0.95], [-897.0, -7.0, 0.85]]}
 ## The street lamps, each where Street View has it (24 Dec 2026: taken from two photos or more, by where they cross). In
 ## places of their own that clear nothing round them (matojos.gd): in the others the box round them would grow with
