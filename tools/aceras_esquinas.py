@@ -170,6 +170,9 @@ if __name__=='__main__':
         if near: KB.append(AND(r[2],OR(*near).buffer(.32,join_style=2)))
     F=[f for f in parts(G(OR(*F).simplify(.03))) if f.area>.5]
     KB=parts(G(OR(*KB).buffer(.008,join_style=2).buffer(-.008,join_style=2).simplify(.015)))
+    # the slivers of bare earth between two pavements that are not in line, and corners left open (Texturas, 25 Dec 2026)
+    F=parts(G(OR(*F,*[G(Polygon(p).buffer(.05,join_style=2)) for n,p in json.load(open('tools/casas/cunas_acera.json',encoding='utf-8')) if not n.startswith('bordillo')])))
+    KB=parts(G(OR(*KB,*[G(Polygon(p)) for n,p in json.load(open('tools/casas/cunas_acera.json',encoding='utf-8')) if n.startswith('bordillo')])))
     m=PAV[kind]&(EL>=-.02)&(EL<.2); near=shapely.STRtree(F); hid=[]
     for t in np.flatnonzero(m):
         q=Polygon(np.column_stack([X[t],Z[t]]))

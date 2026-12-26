@@ -5,6 +5,11 @@ const CREAM := 0xfff3d9
 const INK := 0x202235
 const GOLD := 0xe7b54a
 const MANCHEGA := 103
+## Tops made after the jumpsuit go above it: saved wardrobes store positions.
+const JERSEY_HOMBRO := 104
+const SOBRECAMISA := 105
+const ULTIMA := 105
+const TEE := 0xf3f1ea
 const BLACK_WOOL := 0x19191e
 const PRINTS := [31,32,33,34,35,36,37,38,42,47,49,50,51,52,54,55,56,57,61,62,65,68,70,71,72,73,74,75,76,79,80,81,82,83,84,85,86,87,88,89,90]
 const DRESSES := [61,65,68,74,87]
@@ -305,6 +310,42 @@ static func _special(c, k: int, colour: int, lift: float) -> void:
 			c._band(CREAM,0.584,0.067,lift/g+0.005)
 			c._strip(CREAM,0.21,0.33,0.61,0.049,lift+0.016)
 			c._dot(CREAM,0.19,0.58,0.055,0.9,lift+0.016)
+		JERSEY_HOMBRO:
+			# Round neck and hem in rib, three brass buttons along each shoulder.
+			var rib: int = c._mix(colour,CREAM,0.16) if Parts.col(colour).get_luminance() < 0.3 else c._mix(colour,INK,0.2)
+			c._band(rib,0.962,0.056,lift/g+0.008)
+			c._band(rib,0.272,0.05,lift/g+0.008)
+			# Not under a neckerchief (the fiestas' or the pena's): its roll lies on the shoulder seam and the buttons' tips came through it.
+			if int(c.look.get("pendant",0)) != 5 and int(c.look.get("panuelo",0)) != 1:
+				for s in [-1,1]:
+					for j in 3:
+						c._dot(GOLD,s*(0.36+j*0.17),0.925-j*0.02,0.024,0.6,lift+0.014)
+		SOBRECAMISA:
+			# Plain overshirt worn open over a white T-shirt. Buttons on the wearer's left front.
+			var edge: int = c._mix(colour,INK,0.4)
+			var fold: int = c._mix(colour,CREAM,0.16)
+			var button: int = c._mix(colour,CREAM,0.5)
+			# Over trousers or a skirt the fronts stop at the waistband.
+			var low := 0.495 if int(c.look.get("bottom",0)) > 0 else 0.262
+			# Everything lies close to the cloth, so a chain, a medal or pearls stay on top of it.
+			var base: float = lift-0.009*g
+			# The collar stand shows at the sides and the back; the T-shirt and the points hide it in front.
+			c._band(fold,0.966,0.05,base/g+0.004)
+			# The T-shirt front in five narrow strips that follow the curve of the body.
+			for i in range(-2,3):
+				c._strip(TEE,i*0.108,low,0.99,0.056*g,base+0.006,0.008)
+			for s in [-1,1]:
+				c._strip(edge,s*0.29,low,0.93,0.034*g,base+0.009,0.01)
+				var a: float = s*0.43
+				var radius: float = c._r(0.9)+lift
+				var point = c._acc("box",fold,Vector3(sin(a)*radius,0.9,cos(a)*radius),Vector3(0.105*g,0.135,0.036))
+				point.rotation = Vector3(-c._slope(),a,-s*0.42)
+				c._strip(edge,s*0.66,0.715,0.737,0.118*g,lift+0.004,0.014)
+				c._dot(button,s*0.66,0.7,0.014,0.55,lift+0.012)
+			for j in 4:
+				var by := 0.82-j*0.105
+				if by > low+0.03:
+					c._dot(button,0.29,by,0.017,0.55,lift+0.004*g+0.016)
 
 static func bottom(c, k: int, top_id: int) -> void:
 	if k <= 0 or k > 8 or top_id == MANCHEGA:

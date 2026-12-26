@@ -2608,15 +2608,15 @@ func _tester_checks() -> void:
 	g.set_rain(false, 1e9)                        # (whatever the weather was doing: dry, and no more showers of its own while the test runs)
 	for k in range(260):
 		g._weather_tick(1.0 / 30.0)
-	var dry: bool = ps != null and ps.down == 0.0 and not MapData.decks.any(func(d): return d["o"] == ps.p) and MapData.road_edge_dist(ps.p) < 1.0
+	var dry: bool = ps != null and ps.down == 0.0 and not MapData.decks.any(func(d): return d["o"] == ps.p and float(d["half"]) > 0.0) and MapData.road_edge_dist(ps.p) < 1.0
 	g.set_rain(true)
 	for k in range(260):
 		g._weather_tick(1.0 / 30.0)
-	var wet: bool = ps != null and ps.down == 1.0 and g.rain == 1.0 and MapData.decks.any(func(d): return d["o"] == ps.p) and MapData.foot(ps.p) > MapData.height(ps.p) + 0.5
+	var wet: bool = ps != null and ps.down == 1.0 and g.rain == 1.0 and MapData.decks.any(func(d): return d["o"] == ps.p and float(d["half"]) > 0.0) and MapData.foot(ps.p) > MapData.height(ps.p) + 0.5
 	g.set_rain(false, 1e9)
 	for k in range(260):
 		g._weather_tick(1.0 / 30.0)
-	_check(dry and wet and ps.down == 0.0 and g.rain == 0.0 and not MapData.decks.any(func(d): return d["o"] == ps.p),
+	_check(dry and wet and ps.down == 0.0 and g.rain == 0.0 and not MapData.decks.any(func(d): return d["o"] == ps.p and float(d["half"]) > 0.0),
 		"the steel bridge stands folded while it is dry, comes down across the street when it rains (and can be walked over), and goes back up after (dry %s, wet %s)" % [dry, wet])
 	# home
 	var home: Vector2 = g.places["home"]["p"]
@@ -3878,7 +3878,7 @@ func _aceras_checks() -> void:
 		MapData.sunk(probe + Vector2(0.00001 * i, 0.0))
 	print("  ..    MapData.sunk by a house's pavement: %.1f microseconds a call; houses' cache %s" % [(Time.get_ticks_usec() - t_us) / 2000.0, str(g.world.lotes.cache_state) if g.world.lotes != null else "no lots"])
 	var stale := 0
-	for c in MapData.floors:
+	for c in MapData.floors.lista():
 		var q := (Vector2(c) + Vector2(0.5, 0.5)) * MapData.FLOOR_CELL
 		if MapData.sunk(q, true) == 0.0 and MapData.sunk(q + Vector2(0.2, 0.2), true) == 0.0 and MapData.sunk(q - Vector2(0.2, 0.2), true) == 0.0:
 			stale += 1
@@ -3900,6 +3900,7 @@ func _aceras_meshes(root: Node, out: Array) -> void:
 ## - Those of the hand-built places, from 4.5 cm under the ground to 15 over, at a spot where the streets alone would
 ##   set a figure down and no deck holds people up, are the squares kept in data/aceras_suelos.json: MapData leaves
 ##   people there at the ground's level, as before. --escribe writes the file; without it the file has to be current.
+##   The town is the one the game opens on: `aceras-suelos escribe`, `aceras-suelos escribe pueblo=camunas`.
 ##   (The houses' own pavements are not in it: MapData reads them from their meshes each time the town is built.)
 ## - And the test of it all: with everything MapData.sunk knows, nowhere is a figure set down under a face of anything.
 func _aceras_suelos(write: bool) -> void:
@@ -3970,6 +3971,7 @@ func _aceras_suelos(write: bool) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var best_b: Dictionary = _suelos_altos()
+	_suelos_tarde_dice(best_a)
 	_suelos_estados(g.world, flipped)
 	await get_tree().physics_frame
 	var up_a: Dictionary = _suelos_celdas(best_a)
@@ -3990,37 +3992,29 @@ func _aceras_suelos(write: bool) -> void:
 		if not MapData.floors.has(c):
 			missing += 1
 	var extra := 0
-	for c in MapData.floors:
+	for c in MapData.floors.lista():
 		if not cells.has(c):
 			extra += 1
 	if write:
-		var flat: Array = []
-		var keys: Array = cells.keys()
-		keys.sort()
-		for c in keys:
-			flat.append(c.x)
-			flat.append(c.y)
-		var up_flat: Array = []
-		var up_keys: Array = ups.keys()
-		up_keys.sort()
-		for c in up_keys:
-			up_flat.append(c.x)
-			up_flat.append(c.y)
-			up_flat.append(ups[c])
 		var f := FileAccess.open(MapData.data_file("aceras_suelos.json"), FileAccess.WRITE)      # (the town loaded: never Madridejos's over Camuñas's, ImportarCoconia 12 Dec 2026)
-		f.store_string(JSON.stringify({"cell": MapData.FLOOR_CELL, "cells": flat, "up": up_flat}) + "\n")
+		f.store_string(JSON.stringify({"cell": MapData.FLOOR_CELL, "cells": MapData.Cuadros.de(cells).escribe(), "up": MapData.Cuadros.de(ups, false).escribe()}) + "\n")
 		f.close()
 		print("ACERAS SUELOS: written, %d squares (%d new, %d gone), %d to stand people on; run it again without --escribe for the test of it" % [cells.size(), missing, extra, ups.size()])
 		return
+	var back = MapData.Cuadros.new()
+	var back_up = MapData.Cuadros.new(false)
+	var read_back: bool = back.lee(JSON.parse_string(JSON.stringify(MapData.Cuadros.de(cells).escribe()))) and back_up.lee(JSON.parse_string(JSON.stringify(MapData.Cuadros.de(ups, false).escribe())))
+	_check(read_back and back.size() == cells.size() and back.lista().all(func(c): return cells.has(c)) and back_up.size() == ups.size() and back_up.lista().all(func(c): return back_up.at(c) == int(ups.get(c, -1))),
+		"the squares come back out of the file's own form as they went in (%d and %d)" % [back.size(), back_up.size()])
 	var up_missing := 0
 	var up_wrong := 0
 	for c in ups:
 		if not MapData.ups.has(c):
 			up_missing += 1
-		elif absf(float(MapData.ups[c]) * 1000.0 - float(ups[c])) > 2.0:
+		elif absi(MapData.ups.at(c) - int(ups[c])) > 2:
 			up_wrong += 1
 	var up_extra := 0
-	for c in MapData.ups:
+	for c in MapData.ups.lista():
 		if not ups.has(c):
 			up_extra += 1
 	_check(up_missing == 0 and up_wrong == 0 and up_extra == 0, "the floors to stand people on in data/aceras_suelos.json are current (%d missing, %d at another height, %d there for nothing: --aceras-suelos --escribe writes it again)" % [up_missing, up_wrong, up_extra])
@@ -4028,20 +4022,27 @@ func _aceras_suelos(write: bool) -> void:
 	# feet more than 3 cm under it (the edges of a narrow walk, a corner: a square is stood on when most of it is floor),
 	# and how many spots of those squares that are not floor have the feet up in the air
 	var off := 0
+	var wide := 0                            # (the spots in squares that are mostly floor, and how many of them are left over the feet)
+	var off_wide := 0
 	for k in best_a:
 		var q := (Vector2(k) + Vector2(0.5, 0.5)) * 0.25
+		var stood: bool = ups.has(Vector2i(floori(k.x / 2.0), floori(k.y / 2.0)))
+		if stood:
+			wide += 1
 		if float(best_a[k]) - (MapData.foot(q) - MapData.height(q)) > 0.03:
 			off += 1
+			if stood:
+				off_wide += 1
 	var air := 0
-	for c in MapData.ups:
+	for c in MapData.ups.lista():
 		for dx in [0, 1]:
 			for dz in [0, 1]:
 				var k := Vector2i(c.x * 2 + dx, c.y * 2 + dz)
 				if not best_a.has(k):
 					air += 1
 	print("  ..    with the floors stood on: %.0f m2 of floor still over the feet by more than 3 cm, %.0f m2 of their squares' edges stood on in the air (before: %.0f m2 over the feet)" % [off * 0.0625, air * 0.0625, best_a.size() * 0.0625])
-	_check((MapData.ups.size() > 1000 or MapData.town != "") and (off * 3 < best_a.size() or off <= 8) and (air * 4 < MapData.ups.size() * 4 or air <= 8),      # (a town with hardly any such floors: half a square metre at most, nothing to measure a share by)
-		 "people stand on the hand-built places' low floors: of %.0f m2 of floor 3.5 to 15 cm up, %.0f m2 left over the feet (%.0f m2 of edges in the air; squares %d / %d / %d)" % [best_a.size() * 0.0625, off * 0.0625, air * 0.0625, best_a.size(), off, air])
+	_check((MapData.ups.size() > 1000 or MapData.town != "") and ((off * 3 < best_a.size() or off <= 8) if MapData.town == "" else (wide > 0 and off_wide * 3 < wide)) and (air * 4 < MapData.ups.size() * 4 or air <= 8),      # (a small town's low floors are nearly all strips a hand wide, which no square is: Camuñas, 57 m2 of them; there the share is of the squares that are floor, and there has to be one)
+		 "people stand on the hand-built places' low floors: of %.0f m2 of floor 3.5 to 15 cm up, %.0f m2 left over the feet (%.0f m2 of edges in the air; squares %d / %d / %d; in squares mostly floor, %d of %d; %.0f m2 left out, in strips narrower than a square)" % [best_a.size() * 0.0625, off * 0.0625, air * 0.0625, best_a.size(), off, air, off_wide, wide, (best_a.size() - wide) * 0.0625])
 	_check(missing == 0 and extra == 0, "data/aceras_suelos.json is current: every square a hand-built place lays over a pavement, and no other (%d missing, %d there for nothing: --aceras-suelos --escribe writes it again)" % [missing, extra])
 	# (The houses leave a few: a doorstep or a garage's ramp out on a pavement where the house lays no slabs of its own,
 	# 232 spots of 25 cm in the whole town on 27 Nov 2026. Feet were 5 cm into those before; they are no floor.)
@@ -4064,7 +4065,10 @@ func _aceras_suelos(write: bool) -> void:
 ## not shown -- the ruin of a place restored -- is not walked on). Vector2i(spot) -> metres over the ground.
 const SUELO_BAJO := 0.035
 const SUELO_ALTO := 0.10
-const SUELO_NO := ["agua", "seto",
+const SUELO_TOPE := 0.155
+const SUELO_ALTOS := ["colegio.gd", "explanadas_n4.gd", "resto_n4.gd", "paseo.gd", "masahorro.gd", "salida_santa_ana.gd", "cristoprado.gd", "comunal.gd", "atajo_bienvenida.gd", "merkocarry.gd", "mercamona.gd"]      # (their floors go up to SUELO_TOPE: the N-IV's yards are laid at 10.5 cm; the rest, read by Pretil, 25 Dec 2026)
+var _suelos_tarde := {}        # spot of 25 cm -> the script whose floor is between SUELO_ALTO and SUELO_TOPE there
+const SUELO_NO := ["agua", "water", "seto",
 	"cn_pav", "cn_cemento", "cn_cesped_a", "cn_cesped_b", "cn_tenis", "cn_tenis_rojo", "cn_raya", "cn_raya7", "cn_franja"]      # (the floors inside the football ground's walls, in the town: nobody gets in there; the one you walk in is a set with its own deck -- camponuevo.gd, 28 Nov 2026)
 const SUELO_FUERA := ["casa_fuera.gd", "camponuevo_dentro.gd"]     # (six fronts, one shown at a time, each with its own steps and yard: set_state)
 func _suelos_altos() -> Dictionary:
@@ -4095,7 +4099,11 @@ func _suelos_altos() -> Dictionary:
 		elif ob == null or ob == g.world or not shown:
 			continue
 		var scr: Script = ob.get_script()
-		var upper := 0.15 if merged or (scr!=null and scr.resource_path.get_file()=="colegio.gd") else SUELO_ALTO
+		var upper := SUELO_ALTO
+		if scr != null and scr.resource_path.get_file() in SUELO_ALTOS:
+			upper = SUELO_TOPE
+		elif merged:
+			upper = 0.15
 		if scr != null and scr.resource_path.get_file() in SUELO_FUERA:
 			continue
 		if not merged and "_mats" in ob and mi.material_override != null:      # (water and hedges are not walked on: Pretil, 27 Nov 2026)
@@ -4151,12 +4159,12 @@ func _suelos_altos() -> Dictionary:
 							continue
 						var h: float = MapData.height(q)
 						var rel: float = a.y + (b.y - a.y) * u + (c.y - a.y) * v - h
-						if rel < SUELO_BAJO or rel > upper:
+						if rel < SUELO_BAJO or rel > maxf(upper, SUELO_TOPE):
 							continue
 						if plain and _aceras_indoors(q):
 							continue
 						var key := Vector2i(kx, kz)
-						if float(best.get(key, -1.0)) >= rel:
+						if float(best.get(key, -1.0)) >= rel or (rel > upper and _suelos_tarde.has(key)):
 							continue
 						if absf(MapData.foot(q) - h) >= 0.004:       # (a deck: it says where people stand there)
 							continue
@@ -4165,9 +4173,36 @@ func _suelos_altos() -> Dictionary:
 						for hit in space.intersect_point(pq, 4):
 							if hit["collider"] is StaticBody3D:
 								inside = true
-						if not inside:
+						if inside:
+							continue
+						if rel > upper:
+							_suelos_tarde[key] = [scr.resource_path.get_file() if scr != null else "?", rel]
+						else:
 							best[key] = rel
 	return best
+
+## The floors a little too high for the file (10 to 15 cm, outside the merged batches): feet and wheels sink into them,
+## and no check said so (Pretil, 25 Dec 2026: explanadas_n4.gd at 10.5 cm). By whose they are, squares of 50 cm and one of them.
+func _suelos_tarde_dice(best: Dictionary) -> void:
+	var acc := {}
+	for k in _suelos_tarde:
+		if best.has(k):
+			continue
+		var c := Vector2i(floori(k.x / 2.0), floori(k.y / 2.0))
+		acc[c] = int(acc.get(c, 0)) + 1
+	var by := {}
+	for k in _suelos_tarde:
+		var c := Vector2i(floori(k.x / 2.0), floori(k.y / 2.0))
+		if int(acc.get(c, 0)) >= 3:
+			var w: Dictionary = by.get_or_add(_suelos_tarde[k][0], {})
+			w[c] = float(_suelos_tarde[k][1])
+	print("ACERAS SUELOS: floors 10 to 15 cm up, too high for the file: %d places" % by.size())
+	for who in by:
+		var spots: Array = (by[who] as Dictionary).keys()
+		var one: Vector2i = spots[spots.size() / 2]
+		var hs: Array = (by[who] as Dictionary).values()
+		hs.sort()
+		print("  (too high) %-28s %5d squares, half of them under %.1f cm, one at (%.1f, %.1f)" % [who, spots.size(), hs[hs.size() / 2] * 100.0, one.x * 0.5 + 0.25, one.y * 0.5 + 0.25])
 
 ## the squares of FLOOR_CELL (four spots of 25 cm) three or four of whose spots are floor: how high, in millimetres
 func _suelos_celdas(best: Dictionary) -> Dictionary:
@@ -18809,7 +18844,17 @@ func _autopilot_checks() -> void:
 	var took := 0.0
 	var hurt: float = car.hp
 	var d0: float = car.p.distance_to(goal)
+	var seen := {}
+	var heat_was: float = g.police.heat
+	var bumped_was: int = g.bumped
+	var bumped_at_first: int = bumped_was
 	while g.autopilot != null and took < 90.0:
+		if g.police.heat > heat_was + 1.0:      # (who has the police been called for: the car is meant to hurt nobody)
+			var by: Array = g.npcs.filter(func(m): return not m.away and m.p.distance_to(car.p) < 9.0).map(func(m): return "%s %s %s %.1f m" % [m.id if m.id != "" else "-", m.voice, m.state, m.p.distance_to(car.p)])
+			print("  ..    heat %.0f -> %.0f after %.1f s, %d people hit, at %s, %.1f m/s, barge %s; near: %s; toast %s" % [heat_was, g.police.heat, took, g.bumped - bumped_was, car.p, car.vel.length(), g.autopilot.get("barge", false), by, g.hud.toast_label.text])
+			bumped_was = g.bumped
+		heat_was = g.police.heat
+		seen = {"idle": g.autopilot.get("idle", 0.0), "tries": g.autopilot["tries"], "route": (g.autopilot.get("route", []) as Array).size(), "in_car": g.in_car == car, "listed": g.traffic.list.has(g.autopilot), "chase": g.police.chasing, "waits_for": g.autopilot.get("dbg"), "fed_up": g.autopilot.get("fed_up", 0.0), "wait": g.autopilot.get("wait"), "stuck": g.autopilot.get("stuck"), "rev": g.autopilot.get("rev")}
 		await get_tree().physics_frame
 		g.target = goal
 		took += 1.0 / 60.0
@@ -18817,6 +18862,10 @@ func _autopilot_checks() -> void:
 			await _shot("auto_driving")
 	_check(g.autopilot == null and car.p.distance_to(goal) < 16.0 and car.hp >= hurt - 1.0 and not car.flipped(),
 		"left alone it drives itself there: %.0f m of streets and corners in %.0f s, without a scratch, and stops %.0f m from the spot (it started %.0f m away)" % [way, took, car.p.distance_to(goal), d0])
+	if car.p.distance_to(goal) >= 16.0:
+		print("  ..    round it: ", g.npcs.filter(func(m): return not m.away and m.p.distance_to(car.p) < 7.0).map(func(m): return [m.id, m.voice, m.state, m.p, m.is_barking(), g.can_run_over(m)]), "; heading ", Vector2(sin(car.h), cos(car.h)))
+		print("  ..    the autopilot let go: %s, car at %s vel %.1f hp %.0f flipped %s; goal %s; toast %s" % [seen, car.p, car.vel.length(), car.hp, car.flipped(), goal, g.hud.toast_label.text])
+	_check(g.bumped <= bumped_at_first + 1, "and does not run over those standing by the kerb (%d knocked down; one may step out in front of it)" % (g.bumped - bumped_at_first))
 	# with nowhere to go it just drives; a touch of the wheel and it is yours again
 	g.target = null
 	car.place(run.a + ru * 8.0 + Vector2(-ru.y, ru.x) * 1.0, atan2(ru.x, ru.y))
@@ -18832,6 +18881,7 @@ func _autopilot_checks() -> void:
 		fastest = maxf(fastest, car.vel.length())
 	var strolled: float = car.p.distance_to(from)
 	if strolled <= 12.0:
+		print("  ..    the stroll: chasing %s, heat %s, in the car %s, toast %s" % [g.police.chasing, g.police.get("heat"), g.in_car == car, g.hud.toast_label.text])
 		_print_ahead(car, "autopilot stroll")
 	var mode: int = g.hud.gauge.auto
 	var on_then: bool = g.autopilot != null
@@ -18943,7 +18993,8 @@ func _relief_checks() -> void:
 	# (700 since 3 Dec 2026, with 824: Pretil's Salvador 15-21 and the farmhouse, Texturas' batches)
 	# (600 since 7 Dec 2026, with 676: Texturas' tanda34 and Pretil's hostal)
 	# (500 since 9 Dec 2026, with 583: Texturas' annexes behind approved houses)
-	_check(aw["fronts"] > 500 and aw["odd"] < aw["fronts"] * 0.01 and aw["high"] < 4.0 and aw["deep"] < 0.8,
+	# (400 since 25 Dec 2026, with 425: the seven stretches of 0.6.5 built by hand)
+	_check(aw["fronts"] > 400 and aw["odd"] < aw["fronts"] * 0.01 and aw["high"] < 4.0 and aw["deep"] < 0.8,
 		"houses meet their street: of %d fronts, %d (%.1f %%) have the floor over 1.6 m above the pavement or 0.4 m under it; the worst are %.1f m above (at %.0f, %.0f) and %.1f m under (at %.0f, %.0f)"
 		% [aw["fronts"], aw["odd"], 100.0 * aw["odd"] / maxf(1.0, aw["fronts"]), aw["high"], aw["high_at"].x, aw["high_at"].y, aw["deep"], aw["deep_at"].x, aw["deep_at"].y])
 	# --- a level terrace under everything built by hand
@@ -21779,7 +21830,23 @@ func _ruta_checks(pictures := false) -> void:
 		_check(ave_n >= 190, "the old Madrid–Cádiz pavements are lined with shade trees where there are no constructions (%d trees in alcorques)" % ave_n)
 		# An open stretch between Turleque and Santa Ana used to fall inside
 		# one giant rectangle around every street sign in town.
+		var wide: float = mj._places.reduce(func(m, pl): return maxf(m, (pl[1] as Rect2).get_area()), 0.0)
+		print("  ..    the largest box kept clear of plants round a place built by hand: %.0f m2" % wide)
 		var avenue_point := Vector2(700.665, -421.168)
+		# (what keeps the trees off: the places built by hand whose box takes in a bit of the avenue)
+		for c in g.world.get_children():
+			if c is Node3D and mj._hand_built(c) and c.get_script() != mj.HighPavements and not c.has_meta("weeds_by_ring") and c != g.world.get("senales_urbanas"):
+				var box = mj._place_rect(c)
+				if box == null:
+					continue
+				var over := 0
+				for bp in R.beat:
+					var q: Vector2 = bp if bp is Vector2 else MapData.nodes[bp]
+					var l: Vector3 = (box[0] as Transform3D) * Vector3(q.x, 0.0, q.y)
+					if (box[1] as Rect2).grow(4.5).has_point(Vector2(l.x, l.z)):
+						over += 1
+				if over > 0:
+					print("  ..    on the avenue: %s (%s), %d of %d points, box %s" % [c.name, c.get_script().resource_path.get_file(), over, R.beat.size(), box[1]])
 		_check(mj.trees.any(func(t): return Vector2(t[0], t[1]).distance_to(avenue_point) < 1.0),
 			"the central stretch of Madrid–Cádiz still has its roadside tree between distant street signs")
 	if R == null or R.points.is_empty():
@@ -26861,7 +26928,7 @@ func _radio_live_checks() -> void:
 ## Several checks one after another in the same town, so that it is loaded once. Only checks that leave the town as they
 ## found it: the texts, and the scripts that look at places. The others end the run by themselves and go on their own.
 const LOTE_TEXTOS := ["palabros", "castellano", "italiano", "portugues", "brasileiro", "japones"]
-const LOTE_SITIOS := {"rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
+const LOTE_SITIOS := {"fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
 	"caminohondo": "prueba_camino_hondo", "avenidanorte": "prueba_avenida_norte", "zurbaran": "prueba_zurbaran",
 	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel",
 	"accesosur": "prueba_acceso",
@@ -42624,7 +42691,7 @@ func _run() -> void:
 		print("FOCO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(int(fails > 0))
 		return
-	if OS.get_cmdline_user_args().has("--camunas"):      # the game opened on a town to travel to (prueba_camunas.gd; with pueblo=camunas)
+	if OS.get_cmdline_user_args().has("--camunas") or (MapData.town != "" and OS.get_cmdline_user_args().has("--aceras-suelos")):      # the game opened on a town to travel to (prueba_camunas.gd; with pueblo=camunas)
 		await preload("res://scripts/prueba_camunas.gd").new().run(self)
 		print("CAMUNAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
@@ -50607,6 +50674,15 @@ func _run() -> void:
 		g.phase = "free"
 		g.hud.play_ui.visible = true
 		await _frames(20)
+		if OS.get_cmdline_user_args().has("--tras"):      # after what goes before it in the full run
+			await _driving_checks()
+			await _jabon_checks()
+			await _relief_checks()
+			await _church_checks()
+			await _petril_checks()
+			_looks_checks()
+			_casas_checks()
+			_tester_checks()
 		await _autopilot_checks()
 		print("AUTO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(0)
@@ -59312,6 +59388,34 @@ func _moda_checks() -> void:
 				g._armario_input("accept")
 				g._armario_input("accept")
 				_check(reject and g.money == 0 and g._shop_owns(item) and g._so()==opt, "%s / %d: price, insufficient funds, purchase and duplicate" % [id,opt])
+			# The two tops of 0.6.5 (25 Dec 2026), bought by name where they are stocked: the name and the price the sheet shows,
+			# refused a euro short, then the money gone and the garment in the wardrobe. Yours already from another shop
+			# (Mega Textil Romero comes after the other two): in another colour, which is a purchase of its own.
+			for top065 in [c.CharaS.Confeccion.JERSEY_HOMBRO, c.CharaS.Confeccion.SOBRECAMISA]:
+				if not (cat.STOCK[id].get(15, {}) as Dictionary).has(top065):
+					continue
+				var name065: String = "Jersey de botones" if top065 == c.CharaS.Confeccion.JERSEY_HOMBRO else "Sobrecamisa"
+				var at065: int = c.OPTIONS[15].values.find(top065)
+				g._armario_input("section_15")
+				var sale065: Array = g.ropa_for_sale()
+				var price065: int = cat.stock(id,15,g.day_n)[top065]
+				g._armario_input("pick_%d" % sale065.find(at065))
+				var tries065 := 0
+				while g._shop_owns(at065) and tries065 < 12:
+					g._armario_input("col_next")
+					tries065 += 1
+				var label065: String = String(Loc.t("c_values")[15][at065])
+				var shown065: bool = (sale065.has(at065) and int(g.look_sel[15]) == at065 and (Loc.lang != "es" or Loc.cas or label065 == name065)
+						and String(g.hud.probador.action).contains(str(price065)))
+				g.money = price065-1
+				g._armario_input("accept")
+				var short065: bool = g.money == price065-1 and not g._shop_owns(at065)
+				g.money = price065+3
+				g._armario_input("accept")
+				var paid065: bool = (g.money == 3 and g._shop_owns(at065) and (g.armario_owned()["15"] as Array).has(at065)
+						and String(g.hud.probador.message).contains(label065))
+				g._armario_input("accept")
+				_check(shown065 and short065 and paid065 and g.money == 3, "%s sells the %s by name at %d: refused a euro short, paid once, in the wardrobe" % [id,name065,price065])
 			g._armario_input("section_%d" % cat.STOCK[id].keys()[0])
 			g.money = 300
 			var sample := int({"disfraces":4, "real_grados":4, "amv":1}.get(id,3))

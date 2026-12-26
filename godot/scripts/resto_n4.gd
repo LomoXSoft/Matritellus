@@ -13,9 +13,11 @@ extends "res://scripts/explanadas_n4.gd"
 ##   esquina     the Calle de los Cipreses' corner: the white yard's gate, the dirt track, the brick wall, the bins
 ## The houses are casas_calles.gd's (ate_*, atr_*, atq_*, tri_*, cip_t60): what goes on them here stands in front.
 
-const TRAMOS := ["taller", "valla", "venta", "maquinaria", "isleta", "reparto", "naves", "esquina", "luces_norte", "luces_sur", "luces_cipreses"]
+const TRAMOS := ["taller", "valla", "venta", "maquinaria", "isleta", "reparto", "naves", "esquina", "luces_norte", "luces_sur", "luces_cipreses", "luces_alto", "luces_tinaja"]
 ## the middle of the road, from the north down (the map's own bends)
-const VIA := [Vector2(361.2, -1214.3), Vector2(390.6, -1147.1), Vector2(402.9, -1118.9), Vector2(438.8, -1036.9), Vector2(460.4, -987.7), Vector2(466.3, -974.4), Vector2(476.0, -951.8), Vector2(510.4, -873.0), Vector2(560.0, -759.0),
+const VIA := [Vector2(292.7, -1824.1), Vector2(286.3, -1782.4), Vector2(280.6, -1741.1), Vector2(278.3, -1721.3), Vector2(276.4, -1701.7), Vector2(275.1, -1681.4), Vector2(274.3, -1661.4), Vector2(273.7, -1641.0), Vector2(273.3, -1620.7), Vector2(274.4, -1581.3), Vector2(275.2, -1567.3),
+	Vector2(276.8, -1543.6), Vector2(277.8, -1531.7), Vector2(279.4, -1514.5), Vector2(281.7, -1496.0), Vector2(284.2, -1477.6), Vector2(285.5, -1467.8), Vector2(287.2, -1457.8), Vector2(291.6, -1434.0), Vector2(295.9, -1413.0), Vector2(301.6, -1386.9), Vector2(308.3, -1360.1), Vector2(320.1, -1319.1), Vector2(326.0, -1300.7), Vector2(330.4, -1288.7), Vector2(339.0, -1265.7), Vector2(346.1, -1249.0),
+	Vector2(361.2, -1214.3), Vector2(390.6, -1147.1), Vector2(402.9, -1118.9), Vector2(438.8, -1036.9), Vector2(460.4, -987.7), Vector2(466.3, -974.4), Vector2(476.0, -951.8), Vector2(510.4, -873.0), Vector2(560.0, -759.0),
 	Vector2(887.6, 15.4), Vector2(893.4, 46.0), Vector2(896.0, 64.4), Vector2(897.9, 80.4), Vector2(899.5, 93.2), Vector2(901.1, 108.5), Vector2(902.0, 124.3), Vector2(902.6, 142.5), Vector2(902.4, 170.3), Vector2(902.0, 183.2), Vector2(900.0, 200.0)]
 const FENCE := [Vector2(408.7, -1150.6), Vector2(432.0, -1094.0), Vector2(470.6, -1110.6)]      # the dealer's: along the road, then along the field
 const HOUSE := [Vector2(415.2, -1148.5), Vector2(424.35, -1131.2), Vector2(432.0, -1135.2), Vector2(422.85, -1152.5)]
@@ -39,10 +41,13 @@ const ARBOLES := {
 ## The street lamps, each where Street View has it (24 Dec 2026: taken from two photos or more, by where they cross). In
 ## places of their own that clear nothing round them (matojos.gd): in the others the box round them would grow with
 ## them and fell the avenue. [along, out]; the Cipreses' ones are points, on the west side of the street down to the
-## Labradores (photos of 2013).
+## Labradores (photos of 2013). "luces_alto" and "luces_tinaja" (25 Dec 2026) carry the row on to the end of the road, on
+## this side and on the other of the roundabout with the jar.
 const FAROLAS := {
 	"luces_norte": [[-1209.7, 6.6], [-1181.7, -7.2], [-1153.0, 6.6], [-1123.4, -7.4], [-1096.8, 6.4], [-1068.5, -7.2], [-1051.3, 6.4], [-1011.9, -7.2], [-983.4, 6.6],
 		[-958.1, -7.4], [-927.6, 6.4], [-899.2, -7.2], [-868.8, 6.4]],
+	"luces_alto": [[-1500.0, 6.6], [-1472.0, -7.2], [-1447.0, 6.6], [-1406.0, -7.2], [-1383.0, 6.6], [-1350.0, -7.2], [-1320.0, 6.6], [-1295.0, -7.2], [-1266.0, 6.6], [-1243.0, -7.2]],
+	"luces_tinaja": [[-1810.0, -7.2], [-1778.0, 6.6], [-1752.0, -7.2], [-1725.0, 6.6], [-1694.0, -7.2], [-1669.0, 6.6], [-1641.0, -7.2], [-1613.0, 6.6]],
 	"luces_sur": [[48.1, 7.2], [78.1, -7.2], [104.0, 6.5], [138.3, -7.0], [169.3, 6.2]],
 	"luces_cipreses": [Vector2(-834.6, -527.4), Vector2(-838.9, -521.9), Vector2(-858.6, -496.2)]}
 const CIPRESES := [Vector2(-827.1, -530.0), Vector2(-860.1, -487.0), 3.75]
@@ -107,7 +112,7 @@ func build_part(world, which: String) -> void:
 	net.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats["malla"] = net
 	for i in range(1, VIA.size()):
-		if i != 9:                                # (the town's whole length lies between those two)
+		if (VIA[i] as Vector2).distance_to(VIA[i - 1]) < 400.0:      # (the town's whole length lies between two of them)
 			lane.append([VIA[i - 1], VIA[i], 5.5])
 	if parte == "luces_cipreses":
 		lane = [CIPRESES]

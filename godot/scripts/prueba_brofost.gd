@@ -116,10 +116,13 @@ func run(t, primo := false, gaseosas := false) -> void:
 	await t._frames(8)
 	t._check(g.near_car==c and b.parked(c),"steal prompt during handoff")
 	var steals := int(g.stats.get("com_steals",0))
+	g.police.reset()
+	var heat_before: float = g.police.heat
 	g.interact()
 	await t._frames(5)
 	t._check(g.in_car==c and b.taken and int(g.stats.get("com_steals",0))==steals+1 and (b.fridge==null or not b.fridge.playing),"theft, no duplicate")
 	if g.in_car!=c: return
+	t._check(absf(g.police.heat-heat_before-20.0)<1.0 and not g.police.chasing,"taking it while the driver is at a door calls the police as a parked motorbike does (%.0f)" % g.police.heat)
 	t._check(g.hud.gauge.model==b.kind and g.hud.gauge.title==c.spec.name,"personalised instruments")
 	await t._shot(b.kind+"_conduciendo")
 	g._exit_car()

@@ -541,6 +541,7 @@ func on_duty(e: Dictionary) -> bool:
 	return (e.has("job") and not e.get("towing", false)) or e.get("duty", false)
 
 const FED_UP := 6.0              # seconds a car waits for somebody stood in its way before it loses patience
+const PAST_PEOPLE := 3.2         # your own car on autopilot, beside somebody (game._run_into: up to 4.5 they are only pushed aside)
 const BARGE := 7.0               # and then it goes at them at this, m/s (game._duty_hits sends them flying past 4.5)
 
 ## somebody stood in the road a car that has lost its patience simply goes at (game.can_run_over: not while you are
@@ -791,11 +792,16 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var near_d := 1e9
 		var near: Array = []
 		var reach := nose + 7.0 + maxf(0.0, speed) * 0.7
+		var brushing := false                          # (your own car on autopilot, about to pass within a hand of somebody)
 		for o: Array in around:
 			if o[4] == c:
 				continue
 			var rel2: Vector2 = (o[0] as Vector2) - cp
 			var ahead := rel2.dot(f)
+			# Yours knocks down whoever it brushes at any speed (game._run_into: c.r + 0.5 round each end), those by the
+			# kerb and on two wheels too, and it is you the police come for (26 Dec 2026: four neighbours one after another).
+			if auto and (o[3] == PERSON or (o[3] == VEHICLE and o[4] != null and not (o[4] is CarS))) and ahead > -c.off - c.r - 0.8 and ahead < reach + o[1] and absf(rel2.dot(side)) < c.r + (2.6 if absf(diff) > 0.2 else 0.8):      # (wider round a corner: it swings towards them)
+				brushing = true
 			if ahead < 0.4 or ahead > reach + o[1]:
 				continue
 			# somebody walking along the pavement is not in the way, however close to the kerb the car runs
@@ -812,6 +818,8 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var want := CRUISE * float(e.get("pace", 1.0)) * (0.55 if absf(diff) > 0.35 else 1.0) * (0.7 if c.spec.get("tractor", false) else 1.0)
 		if dodging:
 			want = minf(want, 4.5)
+		if brushing:
+			want = minf(want, PAST_PEOPLE)
 		var stop := false
 		var honk := false
 		e["at_light"] = false
@@ -834,7 +842,9 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 			e["barge"] = false
 		if not near.is_empty():
 			var shy: bool = near[3] == PERSON and fed_up      # (the one who will not shift)
-			if shy and _runs_over(near):
+			if shy and auto and _runs_over(near):
+				want = minf(want, PAST_PEOPLE)                 # (yours on autopilot shoves them aside at a walk: nobody is knocked down)
+			elif shy and _runs_over(near):
 				e["barge"] = true                              # (game._duty_hits does the rest)
 				want = BARGE
 			elif near[3] == PERSON and not shy:

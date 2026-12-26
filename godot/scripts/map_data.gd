@@ -515,7 +515,8 @@ func _index_decks() -> void:
 			var o: Vector2 = d["o"]
 			var ax: Vector2 = d["ax"]
 			var side := Vector2(-ax.y, ax.x) * float(d["wide"])
-			for q in [o + ax * float(d["half"]) + side, o + ax * float(d["half"]) - side, o - ax * float(d["half"]) + side, o - ax * float(d["half"]) - side]:
+			var end: Vector2 = ax * float(d.get("reach", d["half"]))      # ("reach": one that comes and goes, pasarela.gd)
+			for q in [o + end + side, o + end - side, o - end + side, o - end - side]:
 				lo = lo.min(q)
 				hi = hi.max(q)
 		for cx in range(floori(lo.x / DECK_CELL), floori(hi.x / DECK_CELL) + 1):
@@ -598,7 +599,8 @@ const PAVEMENT_OUT := 3.2         # (world.gd: the pavements' ribbon is the stre
 const SUNK_RAMP := 0.25
 const SUNK_CELL := 10.0
 const FLOOR_CELL := 0.5           # `floors`: squares this size where something built lies over the pavement's sheet
-var floors := {}                  # Vector2i(square) -> true (data/aceras_suelos.json, written by the self-test's --aceras-suelos)
+const Cuadros = preload("res://scripts/cuadros.gd")
+var floors := Cuadros.new()       # the squares that are, a bit each (data/aceras_suelos.json, written by the self-test's --aceras-suelos)
 var floors_off := false           # the houses were not merged (--casas-sueltas): where their slabs are is not known, nobody is set down
 var _floors_ok := false           # data/aceras_suelos.json was read. Without it, or without a slab of the houses' known, nobody is set down
                                   # either: better 6 cm up in the air, as it was, than as much again into every floor laid over a pavement
@@ -672,7 +674,7 @@ func _sunk_index() -> void:
 ## each square of FLOOR_CELL, from data/aceras_suelos.json too (the self-test's --aceras-suelos works it out from the
 ## places' own meshes: 3.5 to 10 cm up, covering most of the square, out of any solid, the same in every state a place
 ## can be in). foot() stands people there; a deck still goes first.
-var ups := {}                     # Vector2i(square) -> metres over the ground
+var ups := Cuadros.new(false)     # millimetres over the ground, a byte a square
 var lift_on := true               # (the self-test turns it off while it works out what goes in the file)
 var _floors_loaded := false
 
@@ -734,8 +736,8 @@ func walk_surface(p: Vector2,ground: float) -> float:
 func _floors_load() -> void:
 	_floors_loaded = true
 	load_walk_surfaces()
-	floors.clear()
-	ups.clear()
+	floors = Cuadros.new()
+	ups = Cuadros.new(false)
 	_floors_ok = false
 	var f := FileAccess.open(data_file("aceras_suelos.json"), FileAccess.READ)
 	if f == null:
@@ -743,13 +745,10 @@ func _floors_load() -> void:
 	var got = JSON.parse_string(f.get_as_text())
 	if not (got is Dictionary) or float(got.get("cell", 0.0)) != FLOOR_CELL:
 		return
-	var c: Array = got.get("cells", [])
-	_floors_ok = true
-	for i in range(0, c.size() - 1, 2):
-		floors[Vector2i(int(c[i]), int(c[i + 1]))] = true
-	var u: Array = got.get("up", [])
-	for i in range(0, u.size() - 2, 3):
-		ups[Vector2i(int(u[i]), int(u[i + 1]))] = float(u[i + 2]) / 1000.0
+	if not (got.get("cells") is Dictionary and got.get("up") is Dictionary):
+		push_error("data/aceras_suelos.json is in the old form, a list of squares: python tools/suelos_bits.py")
+		return
+	_floors_ok = floors.lee(got["cells"]) and ups.lee(got["up"])
 
 func _up(p: Vector2) -> float:
 	if not lift_on:
@@ -758,7 +757,7 @@ func _up(p: Vector2) -> float:
 		_floors_load()
 	if ups.is_empty():
 		return 0.0
-	return float(ups.get(Vector2i(floori(p.x / FLOOR_CELL), floori(p.y / FLOOR_CELL)), 0.0))
+	return ups.at(Vector2i(floori(p.x / FLOOR_CELL), floori(p.y / FLOOR_CELL))) / 1000.0
 
 func slabs_clear() -> void:
 	_slab_v.clear()

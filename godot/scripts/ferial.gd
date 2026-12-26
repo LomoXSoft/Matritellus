@@ -256,8 +256,23 @@ func _fair_segs() -> Array:
 			out.append(s)
 	return out
 
+## the end of a kerb that stops in the open, closed (it is hollow): `d`, the way it was going
+func _kerb_end(p: Vector2, d: Vector2) -> void:
+	var n := Vector2(-d.y, d.x) * 0.075
+	var y := _g(p) + 0.12
+	quad(Vector3(p.x - n.x, y - 0.3, p.y - n.y), Vector3(p.x + n.x, y - 0.3, p.y + n.y), Vector3(p.x + n.x, y, p.y + n.y), Vector3(p.x - n.x, y, p.y - n.y), KERB, Vector3(d.x, 0, d.y))
+
+## is any of this bit of kerb over the asphalt of a road, other than the one it goes along (`own`)?
+func _in_road(p0: Vector2, p1: Vector2, own) -> bool:
+	for t in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		var p := p0.lerp(p1, t)
+		for s in MapData._seg_grid.get(Vector2i(MapData._cell(p.x), MapData._cell(p.y)), []):
+			if s != own and (int(s.road["k"]) == 0 or int(s.road.get("paved", 0)) == 4) and MapData.seg_point(s, p).distance_to(p) < MapData.fitted_hw(s) - 0.03:
+				return true
+	return false
+
 ## a kerb along a line on the map: its top 0.12 over the ground, 0.15 wide; left out where it would cross another road
-func _kerb_line(a: Vector2, b: Vector2) -> void:
+func _kerb_line(a: Vector2, b: Vector2, own = null) -> void:
 	var L := a.distance_to(b)
 	if L < 0.05:
 		return
@@ -269,6 +284,11 @@ func _kerb_line(a: Vector2, b: Vector2) -> void:
 		var p1 := a.lerp(b, float(i + 1) / k)
 		var mid := (p0 + p1) / 2.0
 		if MapData.road_edge_dist(mid) < -0.6:                 # (inside another road's asphalt: a mouth, a crossing)
+			continue
+		if own != null and _in_road(p0, p1, own):                         # (cut where the other road begins, not up to a metre past it)
+			if p0.distance_to(p1) > 0.2:
+				for q in range(8):
+					_kerb_line(p0.lerp(p1, q / 8.0), p0.lerp(p1, (q + 1) / 8.0), own)
 			continue
 		var y0 := _g(p0) + 0.12
 		var y1 := _g(p1) + 0.12
@@ -331,8 +351,8 @@ func _kerbs() -> void:
 	for s in _fair_segs():
 		var d: Vector2 = (s.b - s.a).normalized()
 		var n := Vector2(-d.y, d.x) * (MapData.fitted_hw(s) + 0.075)
-		_kerb_line(s.a + n, s.b + n)
-		_kerb_line(s.a - n, s.b - n)
+		_kerb_line(s.a + n, s.b + n, s)
+		_kerb_line(s.a - n, s.b - n, s)
 
 # ---------------- the fountain ----------------
 ## a ring between two radii at height y, facing up
@@ -601,6 +621,11 @@ func _huerta(s: float, out: float) -> Vector2:
 	var u := (HUERTA_B - HUERTA_A).normalized()
 	return HUERTA_A + u * s + Vector2(u.y, -u.x) * out
 
+## where the line `out` metres into the park from the Paseo meets the one `out` metres from the Huerta: [metres along each]
+func _corner(out: float) -> Vector2:
+	var at: Vector2 = Geometry2D.line_intersects_line(_paseo(0.0, out), PASEO_B - PASEO_A, _huerta(0.0, out), HUERTA_B - HUERTA_A)
+	return Vector2(at.distance_to(_paseo(0.0, out)), at.distance_to(_huerta(0.0, out)))
+
 ## the half circle of the fountain's square, its middle on the Paseo's pavement: a point at angle a (0 along the Paseo
 ## eastwards, PI westwards, PI / 2 into the park) and radius r
 func _round(a: float, r: float) -> Vector2:
@@ -655,10 +680,15 @@ func _park() -> void:
 	for p in PARK_TREES:
 		_tree(p, 8.5 + fmod(p.x * 0.37 + p.y * 0.11, 2.5))
 	# the pavements of the Paseo and of the Calle de la Huerta along the park: chequered tiles, red and white, and a kerb
-	_lay(PackedVector2Array([_paseo(21.0, 3.9), _paseo(80.0, 3.9), _paseo(80.0, PAVEMENT + 0.05), _paseo(21.0, PAVEMENT + 0.05)]), -0.058, "baldosa")
-	_kerb_line(_paseo(21.0, 3.83), _paseo(80.0, 3.83))
-	_lay(PackedVector2Array([_huerta(4.0, 3.9), _huerta(64.0, 3.9), _huerta(64.0, PAVEMENT + 0.05), _huerta(4.0, PAVEMENT + 0.05)]), -0.058, "baldosa")
-	_kerb_line(_huerta(4.0, 3.83), _huerta(64.0, 3.83))
+	# (they meet at the corner and end there: the user, 25 Dec 2026, «bordes que se pasan de largo»)
+	var c_kerb := _corner(3.83)
+	var c_out := _corner(3.9)
+	var c_in := _corner(PAVEMENT + 0.05)
+	_lay(PackedVector2Array([_paseo(21.0, 3.9), _paseo(c_out.x, 3.9), _paseo(c_in.x, PAVEMENT + 0.05), _paseo(21.0, PAVEMENT + 0.05)]), -0.058, "baldosa")
+	_kerb_line(_paseo(21.0, 3.83), _paseo(c_kerb.x - 0.075, 3.83))
+	_lay(PackedVector2Array([_huerta(4.0, 3.9), _huerta(c_out.y, 3.9), _huerta(c_in.y, PAVEMENT + 0.05), _huerta(4.0, PAVEMENT + 0.05)]), -0.058, "baldosa")
+	_kerb_line(_huerta(4.0, 3.83), _huerta(c_kerb.y + 0.075, 3.83))
+	_kerb_end(_huerta(c_kerb.y + 0.075, 3.83), (HUERTA_B - HUERTA_A).normalized())
 	for s2 in [30.0, 40.0, 56.0, 66.0]:                                        # the trees in their pits on the Paseo's pavement
 		_tree(_paseo(s2, 4.6), 9.0, true)
 	_kiosk()

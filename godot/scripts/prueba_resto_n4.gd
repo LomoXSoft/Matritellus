@@ -67,7 +67,7 @@ func run(t, g) -> void:
 		for e: Array in q.trees_put:
 			if MapData.road_edge_dist(Vector2(e[0], e[1])) < 0.5:
 				bad += " tree (%.0f, %.0f)" % [e[0], e[1]]
-	t._check(lamps == 21 and planted == 52 and bad == "", "%d lamps and %d trees off the asphalt%s" % [lamps, planted, bad])
+	t._check(lamps == 39 and planted == 52 and bad == "", "%d lamps and %d trees off the asphalt%s" % [lamps, planted, bad])
 	# the lamps stand clear of everything, light the town at night, and none is on a zebra crossing or before a door
 	bad = ""
 	var doors := ""

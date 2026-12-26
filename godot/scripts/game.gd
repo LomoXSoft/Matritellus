@@ -1175,6 +1175,8 @@ func _ready() -> void:
 		_boot_part(1.0)
 		if timing:
 			print("boot: shaders made  %5d ms" % (Time.get_ticks_msec() - t_warm))
+	if DisplayServer.get_name() != "headless":
+		await _ensaya_lluvia()
 	_warming = false
 	if (not Settings.testing or Settings.testing_boot) and DisplayServer.get_name() != "headless":
 		Settings.boot_stage("settle")
@@ -5977,10 +5979,7 @@ func _dry_up() -> void:
 	road_wet = 0.0
 	tormenta.reset()
 	if _rain_fx != null:
-		_rain_fx.emitting = false
-		_rain_fx.restart()
-		_rain_fx.emitting = false
-		Parts.still(_rain_fx)
+		_no_drops()
 	if pasarela != null:
 		pasarela.reset()
 
@@ -5994,6 +5993,58 @@ func sheltered() -> bool:
 		return true
 	var cam := get_viewport().get_camera_3d()
 	return cam != null and not indoors and world.mercamona != null and world.mercamona.covered(cam.global_position)
+
+func _no_drops() -> void:
+	_rain_fx.emitting = false
+	_rain_fx.restart()
+	_rain_fx.emitting = false
+	Parts.still(_rain_fx)
+
+func _make_drops() -> void:
+	_rain_fx = CPUParticles3D.new()
+	var drop := BoxMesh.new()
+	drop.size = Vector3(0.013, 0.62, 0.013)
+	var wet := StandardMaterial3D.new()
+	wet.albedo_color = Color(0.78, 0.86, 0.95, 0.5)
+	wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wet.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # (none across your face like a pole)
+	wet.distance_fade_min_distance = 1.8
+	wet.distance_fade_max_distance = 5.0
+	drop.material = wet
+	_rain_fx.mesh = drop
+	_rain_fx.amount = 1500
+	_rain_fx.lifetime = 0.9
+	_rain_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_rain_fx.emission_box_extents = Vector3(22.0, 0.5, 22.0)
+	_rain_fx.direction = Vector3(0.08, -1.0, 0.0)
+	_rain_fx.spread = 2.0
+	_rain_fx.gravity = Vector3.ZERO
+	_rain_fx.initial_velocity_min = 24.0
+	_rain_fx.initial_velocity_max = 28.0
+	_rain_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rain_fx.emitting = false
+	add_child(_rain_fx)
+	_rain_fx.set_meta("least", 0.2)
+	Parts.thin(_rain_fx)                     # (as many drops as the particles option allows)
+
+## All that the rain brings -- the drops, the water of the streets and of the river, its splashes, the bolt -- drawn for
+## three frames behind the loading board. A phone's graphics card works out how to draw each new thing the moment it is
+## first seen, and with the first drops everything is new (Optimización, 25 Dec 2026).
+func _ensaya_lluvia() -> void:
+	if _rain_fx == null:
+		_make_drops()
+	var bits: Array = crecida.ensaya(cam) if crecida != null else []
+	tormenta.ensaya(cam)
+	_rain_fx.global_position = cam.global_position + Vector3(0.0, 14.0, 0.0)
+	_rain_fx.preprocess = _rain_fx.lifetime          # (all the way down already in the first frame)
+	_rain_fx.emitting = true
+	for i in 3:
+		await get_tree().process_frame
+	for n: Node in bits:
+		n.queue_free()
+	_rain_fx.preprocess = 0.0
+	_no_drops()
 
 ## The day's weather: one day in ten it rains for three to six hours (six to twelve minutes). While it rains the drops come down round the camera and the steel bridge of the Arroyuelo Medio is let down across the street.
 func _weather_tick(dt: float) -> void:
@@ -6009,32 +6060,7 @@ func _weather_tick(dt: float) -> void:
 	road_wet = move_toward(road_wet, rain, dt / (10.0 if rain > road_wet else 60.0))
 	tormenta.tick(dt, stats.get("lluvia") if rain_rolls and _rain_left <= 0.0 and not coop else null)
 	if _rain_fx == null:
-		_rain_fx = CPUParticles3D.new()
-		var drop := BoxMesh.new()
-		drop.size = Vector3(0.013, 0.62, 0.013)
-		var wet := StandardMaterial3D.new()
-		wet.albedo_color = Color(0.78, 0.86, 0.95, 0.5)
-		wet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		wet.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		wet.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA      # (none across your face like a pole)
-		wet.distance_fade_min_distance = 1.8
-		wet.distance_fade_max_distance = 5.0
-		drop.material = wet
-		_rain_fx.mesh = drop
-		_rain_fx.amount = 1500
-		_rain_fx.lifetime = 0.9
-		_rain_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		_rain_fx.emission_box_extents = Vector3(22.0, 0.5, 22.0)
-		_rain_fx.direction = Vector3(0.08, -1.0, 0.0)
-		_rain_fx.spread = 2.0
-		_rain_fx.gravity = Vector3.ZERO
-		_rain_fx.initial_velocity_min = 24.0
-		_rain_fx.initial_velocity_max = 28.0
-		_rain_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_rain_fx.emitting = false
-		add_child(_rain_fx)
-		_rain_fx.set_meta("least", 0.2)
-		Parts.thin(_rain_fx)                     # (as many drops as the particles option allows)
+		_make_drops()
 	_rain_fx.emitting = rain > 0.05 and not sheltered()
 	var pelt := lerpf(1.0, 1.35, tormenta.hard)       # (longer, faster drops at the hardest of it: no more of them)
 	_rain_fx.scale_amount_min = pelt
@@ -9535,6 +9561,9 @@ func _autopilot_off(why: String) -> void:
 		Sfx.jingle([988, 784], 0.07)
 		hud.toast(Loc.t(why), 3.0, false, &"warning" if why in ["t_auto_chase", "t_auto_stuck"] else &"info")
 
+## (12 s until 26 Dec 2026: it gave up half way through turning round in a narrow street, behind a stopped scooter)
+const AUTO_PATIENCE := 25.0
+
 ## hands on anything and it lets go; at the door of where you were going, it stops and says so
 func _autopilot_tick(dt: float, hands: bool) -> void:
 	if autopilot == null:
@@ -9546,7 +9575,7 @@ func _autopilot_tick(dt: float, hands: bool) -> void:
 		_autopilot_off("t_auto_off")
 	elif police.chasing:
 		_autopilot_off("t_auto_chase")
-	elif c.flipped() or float(autopilot.get("idle", 0.0)) > 12.0 or int(autopilot["tries"]) >= 5:
+	elif c.flipped() or float(autopilot.get("idle", 0.0)) > AUTO_PATIENCE or int(autopilot["tries"]) >= 5:
 		_autopilot_off("t_auto_stuck")
 	elif target != null and (target as Vector2).distance_to(c.p) < 13.0:
 		_autopilot_off("t_auto_here")

@@ -32,7 +32,12 @@ var G
 var _solid: StaticBody3D        # what cars run into while it is across
 var _shape: CollisionShape3D
 var _key := -1                  # the stretch it closes (traffic.closed)
-var _deck = null                # what people walk on, while it is across (in MapData.decks)
+## What people walk on while it is across. It is in MapData.decks from the start, LEJOS long while the span is put away
+## (nobody, nor any car, is ever on it) but looked for where it will be ("reach"): put in and taken out each time, the
+## list changed length, and the grid of all the town's floors, the weeds on them and the lamps' pools of light were gone
+## over again, all in the frame in which the span came to rest (Optimización, 25 Dec 2026).
+var _deck: Dictionary
+const LEJOS := -1000.0
 
 func build(game) -> void:
 	G = game
@@ -109,6 +114,9 @@ func build(game) -> void:
 	_solid.add_child(_shape)
 	_span.add_child(_solid)
 	_key = mini(seg.na, seg.nb) * 100000 + maxi(seg.na, seg.nb)      # (traffic.gd closed_key)
+	# (up its steps from the far pavement, and level from there to the raised pavement on the square's side)
+	_deck = {"o": p, "ax": across, "half": LEJOS, "reach": half + 0.9, "wide": WIDE / 2.0 - 0.1, "top": top, "ramp": 0.9, "low": MapData.height(p - across * (half + 0.9))}
+	MapData.decks.append(_deck)
 	_pose()
 
 ## is there a car in the quarter of a circle the span sweeps, from the kerb up the street to straight across?
@@ -157,9 +165,7 @@ func reset() -> void:
 	_pose()
 	_shape.disabled = true
 	_close_street(false)
-	if _deck != null:
-		MapData.decks.erase(_deck)
-		_deck = null
+	_deck["half"] = LEJOS
 
 ## it swings out when the water comes and goes back to the kerb when it has gone
 func tick(dt: float, wet: bool) -> void:
@@ -179,14 +185,7 @@ func tick(dt: float, wet: bool) -> void:
 	_shape.disabled = not (wet and down > 0.6)
 	if down == 0.0:
 		_close_street(false)
-	var usable := down > 0.97
-	if usable and _deck == null:
-		# (up its steps from the far pavement, and level from there to the raised pavement on the square's side)
-		_deck = {"o": p, "ax": across, "half": half + 0.9, "wide": WIDE / 2.0 - 0.1, "top": top, "ramp": 0.9, "low": MapData.height(p - across * (half + 0.9))}
-		MapData.decks.append(_deck)
-	elif not usable and _deck != null:
-		MapData.decks.erase(_deck)
-		_deck = null
+	_deck["half"] = _deck["reach"] if down > 0.97 else LEJOS
 
 func _pose() -> void:
 	var t: float = smoothstep(0.0, 1.0, down)

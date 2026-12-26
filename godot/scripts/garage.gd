@@ -551,6 +551,9 @@ func _chequered(foot: Vector3, wide: float, high: float) -> void:
 		_box(_f, 0x17171a, foot + Vector3((-0.25 if r % 2 == 0 else 0.25) * wide, (r + 0.5) * half, 0.03), Vector3(half, half, 0.012))
 
 ## concrete in front, as far as the road, so the doorway is not a step up from a pavement
+## how far out from the shutter the paving of each reaches (matojos.gd: no dry plants through it); 11 m the rest
+const FORECOURT := {"xandro": 1.3, "df": 1.3, "nave": 6.0, "valdeacero": 4.0}
+
 func _forecourt(left: float, right_: float) -> void:
 	if id == "xandro":
 		return   # the triangular forecourt follows the road in villacanas_motor.gd

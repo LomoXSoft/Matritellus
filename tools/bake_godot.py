@@ -482,6 +482,12 @@ for m in re.finditer(r'<bu-ext2d:Building gml:id="ES\.SDGC\.BU\.([^"]+)">(.*?)</
     u = re.search(r'<bu-ext2d:currentUse>([^<]*)<', m.group(2)); y = re.search(r'<bu-core2d:beginning>(\d{4})', m.group(2))
     use_of[m.group(1)] = u.group(1) if u else ''; year_of[m.group(1)] = int(y.group(1)) if y else 0
 raw = []   # (building part id, floors, ring as Nx2 array in UTM)
+# the row of eight between the two lanes behind the Calle del Doctor Fleming: boxes of their own in calles.json (flm_w*, flm_e*)
+FLEMING_FUERA = {'4487124VJ5648N', '4487125VJ5648N', '4487126VJ5648N', '4487127VJ5648N', '4487128VJ5648N', '4487129VJ5648N', '4487130VJ5648N', '4487131VJ5648N'}
+# plots left out whole, because the houses that stand on them are described as boxes of their own (rc null in calles.json):
+# the four blocks round a sunken way in, at the east end of the town (alb_p1..p4: two arms, the back of the court and the
+# taller body on the lower street, one plot of a single ring in Catastro). Texturas, 25 Dec 2026.
+FUERA = {'5288311VJ5658N', '5288312VJ5658N', '5288313VJ5658N', '5288314VJ5658N'}
 # tools/casas/cero_plantas.json: {"<part id>": {"floors": 1, "nave": true, "h": 3.5}} -- parts Catastro has with no floors above
 # the ground that the orthophoto shows roofed (sheds, naves, covered yards: Texturas, 13 Dec 2026, Luis: «levantar edificios pendientes,
 # que encajen bien con los colindantes»). They are raised last, as ordinary parts, cut against everything already standing.
@@ -499,7 +505,10 @@ for m in re.finditer(r'<bu-ext2d:BuildingPart gml:id="ES\.SDGC\.BU\.([^"]+)">(.*
         for ring in re.findall(r'<gml:exterior>.*?<gml:posList[^>]*>([^<]+)</gml:posList>', m.group(2), re.S):
             v = np.array(ring.split(), dtype=float).reshape(-1, 2)
             if len(v) >= 4: cero_raw.append((m.group(1), v))
+    if m.group(1).split('_')[0] in FUERA: continue
+    if m.group(1).split('_')[0] in FLEMING_FUERA: continue
     if floors < 1: continue                       # yards, pools, basements only
+    if m.group(1) in ('4586001VJ5648N_part4', '4586001VJ5648N_part5'): continue      # (the long store of the Calle de la Huerta, drawn inside the map's roadway: pcs_8 and pcs_9 in calles.json. Texturas, 25 Dec 2026)
     for ring in re.findall(r'<gml:exterior>.*?<gml:posList[^>]*>([^<]+)</gml:posList>', m.group(2), re.S):
         v = np.array(ring.split(), dtype=float).reshape(-1, 2)
         if len(v) >= 4: raw.append((m.group(1), floors, v))
@@ -1299,7 +1308,7 @@ FRONT_REACH, FRONT_SURE, FRONT_TOL, FRONT_ROAD = 3.0, 1.9, 0.5, 2.1
 _gd = lambda f: open(os.path.join(HERE, '..', 'godot', 'scripts', f), encoding='utf-8').read()
 _cc, _cg = _gd('casas_calles.gd'), _gd('casas.gd')
 _own_build = set(re.findall(r'"([a-z0-9_]+)":\s*\["obra"\]', _cc)) | (set(re.findall(r'^func _([a-z0-9_]+)\(\) -> void:', _cg, re.M)) & set(HOUSES))
-for _t in ('ADOSADOS', 'ROSAS', 'HILERA21'):
+for _t in ('ADOSADOS', 'ROSAS', 'HILERA21', 'PORCHES'):
     _own_build |= set(re.findall(r'"([a-z0-9_]+)":', re.search(r'^const %s := \{(.*)$' % _t, _cc, re.M).group(1)))
 def _sweep(g, vx, vz):
     """every point of g carried along (vx, vz): g, g moved, and what each of its edges sweeps on the way"""
@@ -1719,6 +1728,9 @@ if os.path.exists(_puente_gd) and 'const READY := true' in open(_puente_gd, enco
 # W, N or S: where it lies from the middle of the street), where it begins and ends (spots by the street: the stretch
 # between where they fall on it), and how high its floor stands over the middle of the road.
 ACERAS_ALTAS = [
+    # The north pavement of the row at the east end (Street View, November 2024): some 0.7 m over the road on a concrete
+    # kerb, with beds behind it (tramo_este.gd) and flights of four steps. Texturas, 25 Dec 2026.
+    (None, 'S', (956.35, 287.69), (1063.73, 347.88), 0.8, {'street': 'Tramo del este', 'fronts': True, 'deep': 9.0, 'nivela': False, 'steps': [(968.27, 298.73), (988.51, 310.07), (1011.1, 322.74), (1025.49, 330.81)]}),
     ('Calle del Arroyuelo Bajo', 'E', (-252.0, 14.0), (-268.0, 50.0), 0.35),       # nos. 1, 5, 7
     ('Calle del Arroyuelo Bajo', 'E', (-271.0, 56.0), (-276.0, 114.0), 0.7),       # the walled plot (11), 13, 15, 17
     ('Calle del Arroyuelo Bajo', 'E', (-266.0, 140.0), (-268.0, 208.0), 0.45),     # 23 to 37
@@ -1835,7 +1847,7 @@ for _item in ACERAS_ALTAS:
     if _opt.get('steps'): aceras[-1]['steps'] = [[r2(x_), r2(z_)] for x_, z_ in _opt['steps']]
     # the houses along it: their fronts on this side, between its ends, go up to its floor
     _sl = LineString([(q[0], q[1]) for q in _pts])
-    for i, ks in _by_part.items():
+    for i, ks in ([] if _opt.get('nivela') is False else _by_part.items()):      # ('nivela': False -- its houses keep the level of the lower street behind them)
         tops = []
         for k in ks:
             m_ = Point((ex1[k] + ex2[k]) / 2, (ez1[k] + ez2[k]) / 2)
@@ -1850,6 +1862,10 @@ for _item in ACERAS_ALTAS:
             parts[i]['base'] = float(max(tops))
             _aceras_n += 1
 print('high pavements: %d stretches, %d parts of houses set level with them' % (len(aceras), _aceras_n))
+# 'base': <level> on a house: its floor stands there whatever its streets say (a store between two streets, its gate on the
+# upper one at the ground: the other gate goes down to its own street, casas.gd _sills). Texturas, 25 Dec 2026.
+for p in parts:
+    if p.get('hand') and 'base' in HOUSES[p['hand']]: p['base'] = float(HOUSES[p['hand']]['base'])
 _fr = np.array([p.get('front_range', 0.0) for p in parts])
 print('houses that face a street: %d (%d took a new level from it); the street falls >0.6 m along the front of %d, >1 m of %d, >1.5 m of %d' % (len(_by_part), _moved, (_fr > 0.6).sum(), (_fr > 1).sum(), (_fr > 1.5).sum()))
 heights = np.array([p['base'] + p['h'] for p in parts])

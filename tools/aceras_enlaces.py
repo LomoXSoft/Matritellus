@@ -12,6 +12,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
+import suelos_bits
 from shapely import (Point, Polygon, STRtree, area, box, constrained_delaunay_triangles,
                      get_parts, points, polygons, union_all)
 
@@ -62,7 +63,7 @@ def build():
     paved = union_all(streets + blocks + list(slabs[area(slabs) > 0.0001]), grid_size=0.005)
     roads, walls = STRtree(streets), STRtree(blocks)
     floors = json.loads((DATA / "aceras_suelos.json").read_text(encoding="utf-8"))
-    handmade = STRtree(points((np.array(floors["cells"]).reshape(-1, 2) + 0.5) * floors["cell"]))
+    handmade = STRtree(points((np.array(suelos_bits.squares(floors)) + 0.5) * floors["cell"]))
     protected = ribbons(data, 1, 0.2) + ribbons(data, 2, 0)
     protected += [polygon(a["p"]) for a in data["areas"] if a["k"] in (0, 1, 2, 5) and len(a["p"]) >= 6]
     # The setbacks of the terraced houses, gardens on Sierras, a walled

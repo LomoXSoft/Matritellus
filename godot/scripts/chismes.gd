@@ -51,6 +51,8 @@ func mission_over(id: String) -> void:
 ## Older saves already past these missions should hear the occasional
 ## comment, without queuing "just happened" reactions on arrival.
 func restore_local_news() -> void:
+	if MapData.town != "":                      # (another town: no Koke, no summer and no news of Madridejos there)
+		return
 	var s: Dictionary = G.stats
 	var house = s.get("casa", {})
 	var stage: String = house.get("st", "") if house is Dictionary else ""

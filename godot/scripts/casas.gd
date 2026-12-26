@@ -154,6 +154,8 @@ func build(world, d: Dictionary) -> Node3D:
 			_cierre(Short.CIERRES[id] as Array)
 		elif Short.HILERA21.has(id):
 			_hilera21(String(Short.HILERA21[id]))
+		elif Short.PORCHES.has(id):
+			_porche(Short.PORCHES[id] as Array)
 		elif TRY.has(id):
 			_from_spec(_unpack(TRY[id]))
 		elif SPECS.has(id):
@@ -1037,6 +1039,8 @@ var _hx1 := 0.0
 var _flank := false             # the side front being built is the house's longest to another street (its notices: lado=1)
 var _ring := PackedVector2Array()     # the outline of the piece of the plot whose walls are being built (_plain: its corners)
 var _roof_key := "tiles"        # what the sloping roof is laid in: "tiles", or "uralita" (the line "uralita")
+var _bordillos: Array = []       # where its kerb is drawn back ("bordillo" lines): [x, z, r, at its left end, at its right]
+var _acera_max := 11.0          # how far off the road its pavement may reach (an "acera" line)
 var _alero := -1                # the eaves' course of tiles painted with lime, this colour ("cal", or the line "alero=<colour>"); -1: bare tiles
 var _pretil_c := -1               # a flat roof's parapet pierced in a lattice of this colour (the line "pretil=<colour>"); -1: a plain one
 var _pretil_h := 0.7            # ...and how high it stands over the coping
@@ -1094,6 +1098,12 @@ static func _word(s: String):
 ## pavement wherever the house's pavement does not reach (a front more than 11 m from the road), with no kerb: the way in
 ## for a car to a nave or a shop set back from the road (the Carretera Antigua, the user, 6 Dec 2026). A line
 ## "vado <from> <to>" lays the house's own pavement in asphalt there, with no kerb, before a garage door.
+## A line "bordillo <x> <z> <r> <a> <b>" draws the kerb back in front of the wall whose middle is within <r> m of that
+## spot of the map: <a> metres at its left end, <b> at its right (where the pavements at both sides have theirs further
+## in than the road's edge: the user, 25 Dec 2026, «hay algunas aceras que parecen hechas a trozos»).
+## A line "acera <far>" lets its pavement reach a road up to <far> m off (11 if it does not say). A line
+## "losa <x0> <x1> <x2> <x3> <z>" paves a gap beside the front: from x0..x1 at <z> m out from its wall's line to x2..x3
+## at the road's edge, kerb and all (_tapa_hueco).
 ## A line "pend <rise per metre>" pitches its roof steeper than the town's 0.27 (0.1-0.8; 0.45 an old tiled roof seen from
 ## the road, the Carretera Antigua, 6 Dec 2026).
 ## A line "uralita" lays the roof in grey corrugated fibre cement instead of tiles (naves, farms, stores: the user,
@@ -1159,6 +1169,22 @@ static func _unpack(a: Array) -> Dictionary:
 				if not spec.has("vados"):
 					spec["vados"] = []
 				spec["vados"].append([String(vw[1]).to_float(), String(vw[2]).to_float()])
+			continue
+		if line.begins_with("bordillo "):       # the kerb drawn back before one wall (see the docs)
+			var bw := line.split(" ", false)
+			if bw.size() > 5:
+				if not spec.has("bordillos"):
+					spec["bordillos"] = []
+				spec["bordillos"].append([bw[1].to_float(), bw[2].to_float(), bw[3].to_float(), bw[4].to_float(), bw[5].to_float()])
+			continue
+		if line.begins_with("acera ") or line.begins_with("losa "):      # how far off the road may be, and a gap beside the front (see the docs)
+			var aw := line.split(" ", false)
+			if aw[0] == "acera" and aw.size() > 1:
+				spec["acera_max"] = aw[1].to_float()
+			elif aw[0] == "losa" and aw.size() > 5:
+				if not spec.has("losas"):
+					spec["losas"] = []
+				spec["losas"].append([aw[1].to_float(), aw[2].to_float(), aw[3].to_float(), aw[4].to_float(), aw[5].to_float()])
 			continue
 		if line.begins_with("pend ") and line.substr(5).strip_edges().is_valid_float():    # a steeper (or flatter) roof than the town's 0.27 (Texturas, 6 Dec 2026:
 			spec["pend"] = clampf(line.substr(5).strip_edges().to_float(), 0.1, 0.8)    # the long old tiled buildings of the Carretera Antigua «salen planos desde la calle»)
@@ -2209,6 +2235,14 @@ func _plain(a: Vector2, b: Vector2, nrm: Vector2, y0: float, key, cap := 1e9) ->
 		var qy: float = minf(cap, _roof_at(pts[i + 1].x, pts[i + 1].y) - 0.04)
 		if maxf(py, qy) <= y0 + 0.02:
 			continue
+		if minf(py, qy) < y0 - 0.02:              # (where the roof comes down to the foot of this wall -- a side that goes on past the eaves, over a terrace -- it stops: drawn on, its slope stood up over the roof like a sail)
+			var cut: Vector2 = p.lerp(q, (y0 - py) / (qy - py))
+			if py < qy:
+				p = cut
+				py = y0
+			else:
+				q = cut
+				qy = y0
 		quad(Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, maxf(qy, y0), q.y), Vector3(p.x, maxf(py, y0), p.y), key, n3)
 
 ## a piece of the ground floor that stands `z` in front of the front, from x0 to x1: the front's own openings there
@@ -2267,19 +2301,25 @@ func _acera_tool() -> void:
 func _acera(L: float, vados: Array = [], kerb := true) -> void:
 	_acera_tool()
 	var n := maxi(1, int(ceil(L / 2.0)))
+	var _mete: Array = []
+	for r: Array in _bordillos:
+		if _on_map(L / 2.0, 0.0).distance_to(Vector2(r[0], r[1])) < float(r[2]):
+			_mete = [float(r[3]), float(r[4])]
 	var xs: Array = []
 	var deep: Array = []
 	for i in range(n + 1):
 		var x := L * i / n
 		var at := _on_map(x, 0.3)
 		var d: float = MapData.road_edge_dist(at) + 0.3
+		if d > 0.5 and not _mete.is_empty():
+			d -= lerpf(_mete[0], _mete[1], x / L)
 		if _in_old_bed(at):                 # (the bed the old bridge crosses, and its raised pavements, are puente.gd's to pave)
 			d = 0.0
 		elif MapData.road_hit != null and int(MapData.road_hit.road["k"]) == 1:
 			d = 0.0                         # (a dirt track: bare earth to the wall's foot, where the weeds grow -- matojos.gd)
 			# (the tracks that are asphalt are streets since the bake: ASPHALT_TRACKS in tools/bake_godot.py)
 		xs.append(x)
-		deep.append(d if d > 0.5 and d < 11.0 else 0.0)
+		deep.append(d if d > 0.5 and d < _acera_max else 0.0)
 	for i in range(n):
 		if deep[i] <= 0.0 or deep[i + 1] <= 0.0:
 			continue
@@ -2321,6 +2361,30 @@ func _acera(L: float, vados: Array = [], kerb := true) -> void:
 				else:
 					quad(_ground(xa, da - 0.2, 0.05), _ground(xb, db - 0.2, 0.05), _ground(xb, db + 0.02, 0.05), _ground(xa, da + 0.02, 0.05), 0xb9b4a8, Vector3.UP)       # the kerb
 				from = h
+		pavement += 1
+
+## a gap in the pavement beside the front ("losa"): from xa..xb at z out to xc..xd at the road's edge, with its kerb
+func _tapa_hueco(xa: float, xb: float, xc: float, xd: float, z: float) -> void:
+	_acera_tool()
+	var n := maxi(1, int(ceil(absf(xd - xc) / 1.5)))
+	var rows: Array = []
+	for i in range(n + 1):
+		var far := lerpf(xc, xd, float(i) / n)
+		var d: float = MapData.road_edge_dist(_on_map(far, 0.3)) + 0.3
+		if d < z + 0.4 or d > _acera_max + 2.0:
+			return
+		rows.append([lerpf(xa, xb, float(i) / n), far, d])
+	for i in range(n):
+		var p: Array = rows[i]
+		var q: Array = rows[i + 1]
+		var m := 3
+		for k in range(m):
+			var a := float(k) / m
+			var b := float(k + 1) / m
+			quad(_ground(lerpf(p[0], p[1], a), lerpf(z, p[2] - 0.2, a), 0.03), _ground(lerpf(q[0], q[1], a), lerpf(z, q[2] - 0.2, a), 0.03), _ground(lerpf(q[0], q[1], b), lerpf(z, q[2] - 0.2, b), 0.03), _ground(lerpf(p[0], p[1], b), lerpf(z, p[2] - 0.2, b), 0.03), "acera", Vector3.UP)
+		var on: bool = MapData.on_corner(_on_map((float(p[1]) + float(q[1])) / 2.0, (float(p[2]) + float(q[2])) / 2.0 + 0.2))
+		var lift := 0.03 if on else 0.05
+		quad(_ground(p[1], p[2] - 0.2, lift), _ground(q[1], q[2] - 0.2, lift), _ground(q[1], q[2] + 0.02, lift), _ground(p[1], p[2] + 0.02, lift), "acera" if on else 0xb9b4a8, Vector3.UP)
 		pavement += 1
 
 ## a forecourt before a front set back from the road ("explanada"): from the foot of the wall out to the street's own
@@ -2365,6 +2429,8 @@ func _from_spec(spec: Dictionary) -> void:
 	var eaves := String(spec.get("eaves", "tiles"))
 	_flat_roof = eaves == "flat"
 	_slope = float(spec.get("pend", SLOPE))
+	_bordillos = spec.get("bordillos", [])
+	_acera_max = float(spec.get("acera_max", 11.0))
 	var roof_in := String(spec.get("roof", ""))
 	_roof_key = roof_in if (roof_in == "uralita" or roof_in.begins_with("chapa_")) else "tiles"
 	_gable = -1 if eaves == "pinon<" else (1 if eaves == "pinon>" else 0)
@@ -2395,6 +2461,8 @@ func _from_spec(spec: Dictionary) -> void:
 	var zf := _facade(L, spec)
 	if not spec.get("tierra", false):
 		_acera(L, spec.get("vados", []))
+		for lo: Array in spec.get("losas", []):
+			_tapa_hueco(lo[0], lo[1], lo[2], lo[3], lo[4])
 	for ex in spec.get("explanadas", []):
 		_explanada(L, float(ex[1]) * L, float(ex[2]) * L, String(ex[0]), float(ex[3]))
 	_ez = _eaves(L, zf, eaves)
@@ -2466,6 +2534,10 @@ func _from_spec(spec: Dictionary) -> void:
 					box(-0.05, top - 0.05, 0.0, ln + 0.1, 0.11, 0.14, 0xc9a07a)
 				_xf = Transform3D.IDENTITY
 				_plain(a, b, nrm, top - 0.02, side_key)
+			elif floors.size() > 1 and maxf(a.y, b.y) > 0.6 and minf(a.y, b.y) < -0.6 and maxf(a.x, b.x) < L + 0.6 and minf(a.x, b.x) > -0.6:
+				var at_front: Vector2 = a.lerp(b, a.y / (a.y - b.y))      # (beside the terrace over a low piece in front: no higher than its floor)
+				_plain(a, at_front, nrm, -1.4, side_key, gh if a.y > 0.0 else 1e9)
+				_plain(at_front, b, nrm, -1.4, side_key, gh if b.y > 0.0 else 1e9)
 			else:
 				_plain(a, b, nrm, -1.4, side_key)
 		# --- the roof over this piece of the plot ---
@@ -3645,6 +3717,173 @@ func _hilera21(side: String) -> void:
 	box(mx, 0.35, -0.47, 0.36, 0.55, 0.06, 0xf2f0ea)                             # the meter box in its pillar
 	box(mx + 0.04, 0.4, -0.48, 0.28, 0.45, 0.012, 0xdad6cc)
 	_acera(W)
+
+## The twenty houses of one kind in the little estate at the north end of the Avenida de la Constitución, 2018-2020
+## (casas_calles.gd, PORCHES; Catastro's parts and Street View, November 2024). As you face one with its garage at the
+## right (`side` "R"; "L" the other way round): two floors of tan brick on a foot of grey stone; at the garage's end the
+## ground floor is let in 1.7 m, an open porch with two steps and a floor of red clay, a round white pillar on a white
+## block at its corner and a low brick wall to the garage's way in; the white door and a little barred window at its
+## back, a balcony over it; beside it a barred window under another; then the garage, a storey high, 1.7 m back, tiled.
+## `p`: side, how wide the two floors are, how wide the porch, how deep the house, 1 if another stands against its other
+## end (their roofs are one), that end's wall in the plan ([] a straight one) and the windows in it [from the front, wide,
+## sill, high, 1 with bars].
+func _porche(p: Array) -> void:
+	var L: float = length
+	var H: float = top
+	var m: bool = String(p[0]) == "L"
+	var b: float = p[1]
+	var p0: float = b - float(p[2])
+	var D: float = p[3]
+	var joint: bool = int(p[4]) == 1
+	var left: Array = p[5] if not (p[5] as Array).is_empty() else [[0.0, 0.0], [0.0, -D]]
+	var brick := "brick_pardo"
+	var stone := "stone"
+	var white := 0xf0eee8
+	var pipe := 0x4a3226
+	var clay := 0x9a5a44
+	var dp := 1.7                                        # the porch's depth
+	var fy := 0.36                                       # its floor
+	var cy := 2.62                                       # its ceiling
+	var X := func(x: float, w := 0.0) -> float: return L - x - w if m else x
+	var V := func(x: float, y: float, z: float) -> Vector3: return Vector3(L - x if m else x, y, z)
+	var B := func(x: float, y: float, z: float, w: float, h: float, d: float, key) -> void: box(L - x - w if m else x, y, z, w, h, d, key)
+	var R := func(x: float, y: float, w: float, h: float) -> Rect2: return Rect2(L - x - w if m else x, y, w, h)
+	var A := func(x0: float, x1: float, y0: float, y1: float, z: float, holes: Array, key) -> void:
+		wall(L - x1 if m else x0, L - x0 if m else x1, y0, y1, z, 0.25, holes, key)
+	var nx: float = -1.0 if m else 1.0
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(id)
+	# --- the front beside the porch: a barred window under another ---
+	var narrow: bool = p0 < 1.9
+	var ww: float = minf(1.25, p0 - 0.8)
+	var wx: float = (p0 - ww) / 2.0
+	var bx: float = p0 + (b - p0) / 2.0
+	A.call(0.0, p0, FOOT, H, 0.0, [] if narrow else [R.call(wx, 1.0, ww, 1.35), R.call(wx, 3.8, ww, 1.25)], brick)
+	A.call(p0, b, cy, H, 0.0, [R.call(bx - 0.6, 3.02, 1.2, 2.05)], brick)
+	if not narrow:
+		window(X.call(wx, ww), 1.0, ww, 1.35, 0.0, r.randf_range(0.35, 1.0))
+		grille(X.call(wx, ww), 1.0, ww, 1.35, 0.0)
+		window(X.call(wx, ww), 3.8, ww, 1.25, 0.0, r.randf_range(0.5, 1.0))
+	window(X.call(bx - 0.6, 1.2), 3.02, 1.2, 2.05, 0.0, r.randf_range(0.5, 1.0))
+	balcony(X.call(bx), 3.0, 1.75, 0.0, 0.42)
+	B.call(0.0, FOOT, 0.0, p0, 0.45 - FOOT, 0.03, stone)
+	B.call(0.05, 0.45, 0.0, 0.09, H - 0.45, 0.08, pipe)
+	# --- the porch ---
+	A.call(p0, b, FOOT, cy, -dp, [R.call(p0 + 0.15, fy, 0.95, 2.05), R.call(b - 1.45, fy + 0.85, 1.0, 1.1)], brick)
+	panel_door(X.call(p0 + 0.15, 0.95), fy, 0.95, 2.05, -dp, white)
+	window(X.call(b - 1.45, 1.0), fy + 0.85, 1.0, 1.1, -dp, r.randf_range(0.3, 1.0))
+	grille(X.call(b - 1.45, 1.0), fy + 0.85, 1.0, 1.1, -dp)
+	quad(V.call(p0, FOOT, -dp), V.call(p0, FOOT, 0.0), V.call(p0, cy, 0.0), V.call(p0, cy, -dp), brick, Vector3(nx, 0, 0))
+	quad(V.call(p0, cy, -dp), V.call(b, cy, -dp), V.call(b, cy, 0.0), V.call(p0, cy, 0.0), 0xe9e6dd, Vector3(0, -1, 0))
+	B.call(p0, cy - 0.05, 0.0, b - p0 + 0.03, 0.18, 0.03, 0xe2ddd0)                       # the pale edge of the floor above
+	B.call(b, cy - 0.05, -dp, 0.03, 0.18, dp, 0xe2ddd0)
+	B.call(p0, FOOT, -dp, b - p0, fy - FOOT, dp, clay)                                    # its floor and its step
+	B.call(p0, FOOT, 0.0, b - p0 - 0.45, fy / 2.0 - FOOT, 0.32, clay)
+	B.call(b - 0.42, FOOT, -0.4, 0.42, 1.12 - FOOT, 0.42, white)                          # the pillar on its block
+	B.call(b - 0.45, 1.12, -0.43, 0.48, 0.06, 0.48, 0xe2ddd0)
+	for k in 4:
+		_round(X.call(b - 0.21), -0.19, 0.15, 90.0 * k, 90.0 * (k + 1), 1.18, cy - 0.06, white)
+	B.call(b - 0.38, cy - 0.12, -0.36, 0.34, 0.1, 0.34, white)
+	B.call(b - 0.2, FOOT, -dp, 0.2, 0.9 - FOOT, dp - 0.4, brick)                          # the low wall to the garage's way in
+	B.call(b - 0.23, 0.9, -dp, 0.26, 0.05, dp - 0.4, 0xe2ddd0)
+	# --- the two floors' other walls ---
+	quad(V.call(b, cy, -dp), V.call(b, cy, 0.0), V.call(b, H, 0.0), V.call(b, H, -dp), brick, Vector3(nx, 0, 0))
+	quad(V.call(b, FOOT, -D), V.call(b, FOOT, -dp), V.call(b, H, -dp), V.call(b, H, -D), brick, Vector3(nx, 0, 0))
+	var end: Array = left[-1]
+	quad(V.call(end[0], FOOT, -D), V.call(b, FOOT, -D), V.call(b, H, -D), V.call(end[0], H, -D), brick, Vector3(0, 0, -1))
+	boxes += 5
+	for i in left.size() - 1:
+		var f: Vector3 = V.call(left[i][0], 0.0, left[i][1])
+		var g: Vector3 = V.call(left[i + 1][0], 0.0, left[i + 1][1])
+		var q0: Vector3 = f if m else g                   # (its left end as you face it)
+		var q1: Vector3 = g if m else f
+		var d := (q1 - q0).normalized()
+		var long := q0.distance_to(q1)
+		var holes: Array = []
+		var mine: Array = []
+		for o_: Array in p[6]:
+			if int(o_[5]) == i:
+				var hx: float = float(o_[0]) if m else long - float(o_[0]) - float(o_[1])
+				holes.append(Rect2(hx, o_[2], o_[1], o_[3]))
+				mine.append([hx, o_])
+		_xf = Transform3D(Basis(d, Vector3.UP, d.cross(Vector3.UP)), q0)
+		wall(0.0, long, FOOT, H, 0.0, 0.25, holes, brick)
+		if not joint:
+			box(0.0, FOOT, 0.0, long, 0.45 - FOOT, 0.03, stone)
+		for e: Array in mine:
+			window(e[0], e[1][2], e[1][1], e[1][3], 0.0, r.randf_range(0.4, 1.0))
+			if int(e[1][4]) == 1:
+				grille(e[0], e[1][2], e[1][1], e[1][3], 0.0)
+		_xf = Transform3D.IDENTITY
+	# --- their roof: a ridge along the street up to the house it stands against, or down the middle of one that stands alone ---
+	var plan := PackedVector2Array()
+	for q: Array in left:
+		plan.append(Vector2(q[0], q[1]))
+	plan.append(Vector2(b, -D))
+	plan.append(Vector2(b, 0.0))
+	var over: Array = Geometry2D.offset_polygon(Geometry2D.convex_hull(plan), 0.4, Geometry2D.JOIN_MITER)
+	var rim: PackedVector2Array = over[0]
+	var cx: float = (left[0][0] + float(end[0]) + 2.0 * b) / 4.0
+	var r0 := Vector2(cx, -b / 2.0)
+	var r1 := Vector2(cx, -D + b / 2.0)
+	var ry: float = H + (b / 2.0 + 0.4) * SLOPE
+	if joint:
+		r0 = Vector2(0.0, -D / 2.0)
+		r1 = Vector2(b - 4.0, -D / 2.0)
+		ry = H + (D / 2.0 + 0.4) * SLOPE
+		for i in rim.size():
+			rim[i].x = maxf(rim[i].x, 0.0)
+	var under: Array = []
+	for i in rim.size():
+		var a: Vector2 = rim[i]
+		var c: Vector2 = rim[(i + 1) % rim.size()]
+		if a.distance_to(c) < 0.02:
+			continue
+		var n2 := (c - a).normalized().orthogonal()
+		if n2.dot((a + c) / 2.0 - (r0 + r1) / 2.0) < 0.0:
+			n2 = -n2
+		var n3 := Vector3(n2.x * nx, 0.0, n2.y)
+		var ra := Geometry2D.get_closest_point_to_segment(a, r0, r1)
+		var rc := Geometry2D.get_closest_point_to_segment(c, r0, r1)
+		if joint and a.x < 0.01 and c.x < 0.01:
+			continue
+		var e := (c - a).normalized()
+		var uv := func(q: Vector2) -> Vector2: return Vector2((q - a).dot(e), -absf((q - a).dot(n2))) / 1.6
+		var up := (n3 * 0.27 + Vector3.UP).normalized()
+		if ra.distance_to(rc) < 0.05:
+			tri(V.call(a.x, H, a.y), V.call(c.x, H, c.y), V.call(ra.x, ry, ra.y), "tiles", up, [uv.call(a), uv.call(c), uv.call(ra)])
+		else:
+			quad(V.call(a.x, H, a.y), V.call(c.x, H, c.y), V.call(rc.x, ry, rc.y), V.call(ra.x, ry, ra.y), "tiles", up, [uv.call(a), uv.call(c), uv.call(rc), uv.call(ra)])
+		quad(V.call(a.x, H - 0.1, a.y), V.call(c.x, H - 0.1, c.y), V.call(c.x, H, c.y), V.call(a.x, H, a.y), 0x7a4a34, n3)
+		boxes += 2
+	if joint:                                             # (its gable against the other, whose floor may stand a hand lower)
+		tri(V.call(0.0, H, -D), V.call(0.0, H, 0.0), V.call(0.0, ry, -D / 2.0), brick, Vector3(-nx, 0, 0))
+		boxes += 1
+	for i in range(1, rim.size() - 1):
+		tri(V.call(rim[0].x, H - 0.1, rim[0].y), V.call(rim[i].x, H - 0.1, rim[i].y), V.call(rim[i + 1].x, H - 0.1, rim[i + 1].y), 0x8a6a52, Vector3(0, -1, 0))
+	if not joint:                                         # a chimney of the same brick
+		B.call(cx - 0.3, H + 0.2, -D * 0.62, 0.6, ry - H + 0.75, 0.6, brick)
+		B.call(cx - 0.38, ry + 0.95, -D * 0.62 - 0.08, 0.76, 0.08, 0.76, 0x5a4a40)
+	# --- the garage ---
+	var gh := 2.62
+	var gm := -(dp + D) / 2.0
+	var gy: float = gh + (D - dp) / 2.0 * SLOPE
+	var gw: float = minf(2.45, L - b - 0.35)
+	var gx: float = b + (L - b - gw) / 2.0
+	A.call(b, L, FOOT, gh, -dp, [R.call(gx, 0.0, gw, 2.15)], brick)
+	sect_door(X.call(gx, gw), 0.0, gw, 2.15, -dp, white)
+	quad(V.call(L, FOOT, -D), V.call(L, FOOT, -dp), V.call(L, gh, -dp), V.call(L, gh, -D), brick, Vector3(nx, 0, 0))
+	tri(V.call(L, gh, -D), V.call(L, gh, -dp), V.call(L, gy, gm), brick, Vector3(nx, 0, 0))
+	quad(V.call(b, FOOT, -D), V.call(L, FOOT, -D), V.call(L, gh, -D), V.call(b, gh, -D), brick, Vector3(0, 0, -1))
+	var gr: float = (dp + gm - 0.4) / -1.6
+	var gu: float = (L - b) / 1.6
+	quad(V.call(b, gh - 0.02, -dp + 0.4), V.call(L, gh - 0.02, -dp + 0.4), V.call(L, gy, gm), V.call(b, gy, gm), "tiles", Vector3(0, 1, 0.27).normalized(), [Vector2(0, gr), Vector2(gu, gr), Vector2(gu, 0), Vector2(0, 0)])
+	quad(V.call(b, gh - 0.02, -D - 0.3), V.call(L, gh - 0.02, -D - 0.3), V.call(L, gy, gm), V.call(b, gy, gm), "tiles", Vector3(0, 1, -0.27).normalized(), [Vector2(0, gr), Vector2(gu, gr), Vector2(gu, 0), Vector2(0, 0)])
+	B.call(b + 0.004, gh - 0.13, -dp, L - b - 0.004, 0.11, 0.4, 0x7a4a34)
+	boxes += 6
+	_acera(L)
+	_acera_tool()                                         # ...and the pavement goes on in, up to its gate
+	quad(_ground(X.call(b), -dp, 0.034), _ground(X.call(L), -dp, 0.034), _ground(X.call(L), 0.0, 0.034), _ground(X.call(b), 0.0, 0.034), "acera", Vector3.UP)
 
 ## Calle de las Monjas 10, and beside it the brick arch of the yard between it and the block of the 2 (Street View,
 ## November 2024; the user, 21 November 2026: "Falta el arco de ladrillo con patio interior. Tendrá la portada abierta y

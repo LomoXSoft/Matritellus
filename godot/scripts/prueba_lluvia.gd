@@ -60,7 +60,7 @@ func run(t, g) -> void:
 	t._check(asked and not g.raining, "set_rain rules for its time and no longer")
 
 	_sound(t, g)
-	_bridge(t, g)
+	await _bridge(t, g)
 	_parade(t, g)
 	await _sky(t, g)
 	g.rain_rolls = false
@@ -99,6 +99,48 @@ func _sound(t, g) -> void:
 	play.call(0.0, 0.0, false)
 	t._check(mute and not A._rain.playing and not A._rain_hard.playing and not A._rain_roof.playing and A._wet == 0.0, "none in the menus nor when it has stopped")
 
+## walks you from one spot to another by your own legs: [how far short, the lowest over the ground in the middle of the
+## street, the biggest step up or down, the highest over the ground]
+func _cross(t, g, from: Vector2, to: Vector2) -> Array:
+	g.player.p = from
+	g.player.sync()
+	await t._frames(3)
+	var low := 1e9
+	var high := -1e9
+	var step := 0.0
+	var y: float = MapData.foot(g.player.p)
+	for i in 900:
+		var d: Vector2 = to - g.player.p
+		if d.length() < 0.3:
+			break
+		g.player.walk(d.normalized(), 3.0)
+		await t.get_tree().physics_frame
+		var f: float = MapData.foot(g.player.p)
+		var up: float = f - MapData.height(g.player.p)
+		step = maxf(step, absf(f - y))
+		y = f
+		high = maxf(high, up)
+		if g.player.p.distance_to(g.pasarela.p) < g.pasarela.half - 0.5:
+			low = minf(low, up)
+	return [g.player.p.distance_to(to), low, step, high]
+
+## how many spots round the bridge stand at another height because of its deck: none while it is put away
+func _unseen(B) -> int:
+	var all: Array = MapData.decks
+	var spots: Array = []
+	for i in range(-56, 57):
+		for j in range(-56, 57):
+			spots.append(B.p + Vector2(i, j) * 0.25)
+	var with_it: Array = spots.map(func(q): return MapData.foot(q))
+	MapData.decks = all.filter(func(d): return not is_same(d, B._deck))
+	var without: Array = spots.map(func(q): return MapData.foot(q))
+	MapData.decks = all
+	var n := 0
+	for i in spots.size():
+		if absf(with_it[i] - without[i]) > 0.0001:
+			n += 1
+	return n
+
 ## the red-and-white bridge by the square: a quarter turn across the street when the water comes (pasarela.gd)
 class Water:
 	var deep := 0.0
@@ -124,8 +166,18 @@ func _bridge(t, g) -> void:
 	turn.call(false, 8.0)
 	t._check(B.down == 0.0 and absf(rad_to_deg(absf(wrapf(B._span.rotation.y, -PI, PI))) - 90.0) < 1.0, "dry: along the kerb, a quarter turn away (%.1f)" % rad_to_deg(B._span.rotation.y))
 	water.deep = 0.1
-	turn.call(true, 8.0)
+	turn.call(true, 3.0)
+	t._check(B.down > 0.3 and B.down < 0.7 and _unseen(B) == 0, "half way round nobody stands on it yet (%.2f)" % B.down)
+	turn.call(true, 5.0)
+	t._check(_unseen(B) > 50, "its deck is there once it is across")
 	t._check(B.down == 1.0 and absf(B._span.rotation.y) < 0.001 and MapData.foot(B.p) > MapData.height(B.p) + 0.5, "rain: across the street, and walked over")
+	var was_at: Vector2 = g.player.p
+	var people: Array = t._clear_walkers(B.p, 30.0)
+	var far_end: Vector2 = B.p - B.across * (B.half + 1.8)
+	var near_end: Vector2 = B.p + B.across * (B.half + 0.5)
+	for way in [[far_end, near_end, "from the far pavement to the square"], [near_end, far_end, "and back"]]:
+		var got: Array = await _cross(t, g, way[0], way[1])
+		t._check(got[0] < 0.5 and got[1] > B.DECK - 0.1 and got[2] < 0.3, "the bridge is walked %s: %.2f m short of the end, never lower than %.2f m over the street, no step of more than %.2f m" % [way[2], got[0], got[1], got[2]])
 	t._check(g.traffic.is_closed(B.seg.na, B.seg.nb) and not B._shape.disabled, "closed to cars meanwhile")
 	t._check((g.ON_FOOT_MASK & B._solid.collision_layer) == 0 and (g.cars[0].collision_mask & B._solid.collision_layer) != 0, "it stops cars and nobody on foot, whichever seat they play from")
 	var around: Array = g.traffic.route_nodes(MapData.nodes[B.seg.na], MapData.nodes[B.seg.nb])
@@ -140,6 +192,12 @@ func _bridge(t, g) -> void:
 	turn.call(false, 8.0)
 	t._check(B.down == 0.0 and not g.traffic.is_closed(B.seg.na, B.seg.nb) and B._shape.disabled and MapData.foot(B.p) < MapData.height(B.p) + 0.3, "drained: back to the kerb and the street open")
 	t._check(g.traffic.route_nodes(MapData.nodes[B.seg.na], MapData.nodes[B.seg.nb]).size() == 2, "and the straight way is the way again")
+	t._check(_unseen(B) == 0, "put away it leaves no floor behind, neither across the street nor where it lies")
+	var street: Array = await _cross(t, g, B.p + B.u * 5.0, B.p - B.u * 5.0)
+	t._check(street[0] < 0.5 and street[3] < 0.3, "and one walks down the street through where it was, on the ground (%.2f m short, %.2f m up at most)" % [street[0], street[3]])
+	t._restore_walkers(people)
+	g.player.p = was_at
+	g.player.sync()
 	g.traffic.parade[B._key] = true
 	turn.call(true, 8.0)
 	t._check(B.down == 0.0, "not across a parade")

@@ -9,8 +9,9 @@ extends Node3D
 ## lifts them all by `subida`, 0 to 1, so nothing is built again while the water moves. What is not clear of the
 ## ground is not drawn (it would flicker with it): the hollows fill first and the water spreads from them.
 ##
-## It reads the game's rain (G.raining) and changes nothing of it. A dry game costs nothing: the meshes are made the
-## first time the water comes up, on another thread. Nobody's floor changes: people, cars and dogs stand on the street
+## It reads the game's rain (G.raining) and changes nothing of it. A dry game costs nothing: the meshes are worked out
+## on another thread when the first clouds come, minutes before the first drop, and put up a few a frame.
+## Nobody's floor changes: people, cars and dogs stand on the street
 ## and on the river's bed as always, with the water round them; it holds the cars back, they splash, and it is heard.
 ## hondo(p) says how much of it there is at a spot.
 
@@ -102,6 +103,8 @@ var listo := false                  # the meshes are there
 var piezas := 0
 var _task := -1
 var _made: Dictionary = {}
+var _cola: Array = []               # the meshes still to be put up: [arrays, material]
+const DE_UNA := 3                   # ...how many a frame
 var _mats: Array[ShaderMaterial] = []
 var _calles: Array = []             # [spot, half the width there, how deep at its middle, along], every PASO metres
 var _rio: Array = []                # [one bank, the other, level when it is all the way up, bed, whether its run ends there]
@@ -180,50 +183,93 @@ static func _tira(c) -> float:
 			n += 1
 	return float(c.spec["acc"]) * maxi(1, n)
 
+var _gota: QuadMesh = null           # a drop of the splashes, with its material
+func _hacer_gota() -> void:
+	if _gota != null:
+		return
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.billboard_keep_scale = true
+	var soft := GradientTexture2D.new()          # (a soft round drop: square ones looked like bits of paper)
+	soft.width = 32
+	soft.height = 32
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(0.5, 0.0)
+	soft.gradient = Gradient.new()
+	soft.gradient.set_color(0, Color(1, 1, 1, 1))
+	soft.gradient.set_color(1, Color(1, 1, 1, 0))
+	m.albedo_texture = soft
+	_gota = QuadMesh.new()
+	_gota.size = Vector2(0.3, 0.3)
+	_gota.material = m
+
+func _chorro() -> CPUParticles3D:
+	_hacer_gota()
+	var swell := Curve.new()                     # small as it leaves the wheel, open as it falls
+	swell.add_point(Vector2(0.0, 0.5))
+	swell.add_point(Vector2(1.0, 1.0))
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	fade.add_point(0.55, Color(1, 1, 1, 0.85))
+	var e := CPUParticles3D.new()
+	e.mesh = _gota
+	e.amount = 90
+	e.lifetime = 0.5
+	e.local_coords = false
+	e.spread = 11.0
+	e.scale_amount_curve = swell
+	e.color_ramp = fade
+	e.gravity = Vector3(0, -12.0, 0)
+	e.scale_amount_min = 0.25
+	e.scale_amount_max = 1.7
+	e.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	e.color = Color(0.83, 0.82, 0.75, 0.95)
+	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	e.emitting = false
+	return e
+
+## A bit of each water and a splash in front of the camera, for the few frames behind the loading board in which all
+## that the rain brings is drawn for the first time (game.gd _ensaya_lluvia, which takes them away again).
+func ensaya(cam: Camera3D) -> Array:
+	_materiales()
+	var out: Array = []
+	for m in _mats:
+		var l := _lista()
+		var c := []
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			c.append([Vector3(q.x, 0.0, q.y), q, Vector2.ZERO])
+		_tri(l, c[0], c[1], c[2])
+		_tri(l, c[0], c[2], c[3])
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(l))
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		G.add_child(mi)
+		mi.global_transform = Transform3D(cam.global_basis * Basis(Vector3.RIGHT, PI / 2.0), cam.global_position - cam.global_basis.z * 12.0)      # (its face to the camera)
+		out.append(mi)
+	var e := _chorro()
+	e.preprocess = 0.25                          # (already under way in the first frame)
+	e.direction = Vector3.UP
+	e.initial_velocity_min = 2.0
+	e.initial_velocity_max = 3.0
+	G.add_child(e)
+	Parts.thin(e)
+	e.global_position = cam.global_position - cam.global_basis.z * 12.0
+	e.emitting = true
+	out.append(e)
+	return out
+
 func _salpica() -> void:
 	if _sprays.is_empty():
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		m.vertex_color_use_as_albedo = true
-		m.billboard_keep_scale = true
-		var soft := GradientTexture2D.new()          # (a soft round drop: square ones looked like bits of paper)
-		soft.width = 32
-		soft.height = 32
-		soft.fill = GradientTexture2D.FILL_RADIAL
-		soft.fill_from = Vector2(0.5, 0.5)
-		soft.fill_to = Vector2(0.5, 0.0)
-		soft.gradient = Gradient.new()
-		soft.gradient.set_color(0, Color(1, 1, 1, 1))
-		soft.gradient.set_color(1, Color(1, 1, 1, 0))
-		m.albedo_texture = soft
-		var drop := QuadMesh.new()
-		drop.size = Vector2(0.3, 0.3)
-		drop.material = m
-		var swell := Curve.new()                     # small as it leaves the wheel, open as it falls
-		swell.add_point(Vector2(0.0, 0.5))
-		swell.add_point(Vector2(1.0, 1.0))
-		var fade := Gradient.new()
-		fade.set_color(0, Color(1, 1, 1, 1))
-		fade.set_color(1, Color(1, 1, 1, 0))
-		fade.add_point(0.55, Color(1, 1, 1, 0.85))
 		for k in SALPICAN * 2:                 # (one a side)
-			var e := CPUParticles3D.new()
-			e.mesh = drop
-			e.amount = 90
-			e.lifetime = 0.5
-			e.local_coords = false
-			e.spread = 11.0
-			e.scale_amount_curve = swell
-			e.color_ramp = fade
-			e.gravity = Vector3(0, -12.0, 0)
-			e.scale_amount_min = 0.25
-			e.scale_amount_max = 1.7
-			e.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-			e.color = Color(0.83, 0.82, 0.75, 0.95)
-			e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			e.emitting = false
+			var e := _chorro()
 			add_child(e)
 			Parts.thin(e)
 			Parts.still(e)
@@ -314,18 +360,14 @@ func _process(dt: float) -> void:
 		_salpica()
 		_suena(dt)
 	var want := (1.0 if G.raining else 0.0) if fuerza < 0.0 else fuerza
+	if not listo:
+		_prepara(want > 0.0)
 	if subida == want and (want == 0.0 or listo):
 		return
 	if not listo:
-		if want == 0.0 and _task < 0:
+		if want == 0.0:
 			subida = 0.0
-			return
-		if _task < 0:
-			_task = WorkerThreadPool.add_task(_hacer)
-			return
-		if not WorkerThreadPool.is_task_completed(_task):
-			return
-		_poner()
+		return
 	if fuerza >= 0.0:
 		subida = fuerza
 	else:
@@ -346,9 +388,11 @@ func _lleva() -> float:
 func pon(level: float) -> void:
 	fuerza = level
 	if not listo:
-		if _task < 0:
-			_hacer()
-		_poner()
+		if _cola.is_empty():
+			if _task < 0:
+				_hacer()
+			_recoge()
+		_coloca(_cola.size())
 	if level >= 0.0:
 		subida = level
 		_nivel()
@@ -400,54 +444,83 @@ func _hacer() -> void:
 	var out := {"rio": [], "calles": [], "filas": [], "puntos": []}
 	_hacer_rio(out)
 	_hacer_calles(out)
+	var grid := {}
+	for i in out.puntos.size() - 1:
+		if not out.puntos[i][3]:
+			_apunta(grid, [0, i], [out.puntos[i][0], out.puntos[i + 1][0]], ANCHO * 0.5)
+	for i in out.filas.size() - 1:
+		if not out.filas[i][4]:
+			_apunta(grid, [1, i], [out.filas[i][0], out.filas[i][1], out.filas[i + 1][0], out.filas[i + 1][1]], 0.0)
+	out["grid"] = grid
 	_made = out
 
-func _poner() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-	_rio = _made.filas
-	_calles = _made.puntos
+## The water made ready little by little: worked out on another thread as soon as the sky clouds over (or it rains with
+## no warning: asked for by hand, the co-op room), then a few of its meshes put up each frame: not all at once at the
+## first drop (Optimización, 25 Dec 2026).
+func _prepara(ya: bool) -> void:
+	if _cola.is_empty():
+		if _task < 0:
+			if ya or G.tormenta != null and G.tormenta.cloud > 0.0:
+				_task = WorkerThreadPool.add_task(_hacer)
+			return
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		_recoge()
+		return                          # (its first meshes the next frame)
+	_coloca(DE_UNA)
+
+func _materiales() -> void:
+	if not _mats.is_empty():
+		return
+	var sh := Shader.new()              # (one for both: made once)
+	sh.code = AGUA
 	for kind: String in ["rio", "calles"]:
 		var m := ShaderMaterial.new()
-		var sh := Shader.new()
-		sh.code = AGUA
 		m.shader = sh
 		m.set_shader_parameter("subida", 0.0)
 		m.render_priority = -50                # (before all else that is see-through: the ink outline, the drops, the glass)
 		m.set_shader_parameter("corre", 0.55 if kind == "rio" else 0.9)
 		_mats.append(m)
-		for a: Array in _made[kind]:
-			if (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-				continue
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-			var box := mesh.get_aabb()
-			box.size.y += RIO + 0.2
-			mesh.custom_aabb = box
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = m
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mi)
-			piezas += 1
-	_made = {}
-	for i in _calles.size() - 1:
-		if not _calles[i][3]:
-			_apunta([0, i], [_calles[i][0], _calles[i + 1][0]], ANCHO * 0.5)
-	for i in _rio.size() - 1:
-		if not _rio[i][4]:
-			_apunta([1, i], [_rio[i][0], _rio[i][1], _rio[i + 1][0], _rio[i + 1][1]], 0.0)
-	listo = true
 
-func _apunta(what: Array, pts: Array, more: float) -> void:
+## what the other thread worked out (waited for, if it is not done)
+func _recoge() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	_rio = _made.filas
+	_calles = _made.puntos
+	_grid = _made.grid
+	_materiales()
+	for k in 2:
+		for a: Array in _made[["rio", "calles"][k]]:
+			if not (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+				_cola.append([a, _mats[k]])
+	_made = {}
+
+func _coloca(cuantas: int) -> void:
+	for n in mini(cuantas, _cola.size()):
+		var a: Array = _cola.pop_back()
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a[0])
+		var box := mesh.get_aabb()
+		box.size.y += RIO + 0.2
+		mesh.custom_aabb = box
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = a[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		piezas += 1
+	listo = _cola.is_empty()
+
+static func _apunta(grid: Dictionary, what: Array, pts: Array, more: float) -> void:
 	var box := Rect2(pts[0], Vector2.ZERO)
 	for q: Vector2 in pts:
 		box = box.expand(q)
 	box = box.grow(more)
 	for i in range(floori(box.position.x / CELDA), floori(box.end.x / CELDA) + 1):
 		for j in range(floori(box.position.y / CELDA), floori(box.end.y / CELDA) + 1):
-			_grid.get_or_add(Vector2i(i, j), []).append(what)
+			grid.get_or_add(Vector2i(i, j), []).append(what)
 
 static func _lista() -> Array:
 	return [PackedVector3Array(), PackedVector2Array(), PackedVector2Array()]

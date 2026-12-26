@@ -51,9 +51,8 @@ func run(t) -> void:
 	sitios._reloj_checks()
 	sitios._plaza_checks()
 	sitios._iglesia_checks()
-	if OS.get_cmdline_user_args().has("--suelos"):      # `camunas pueblo=camunas suelos`: is data/<town>/aceras_suelos.json current? (read only: the
-		await T._aceras_suelos(false)            # self-test's own writer keeps Madridejos's file, so it is never asked to write here)
-		print("camunas: suelos -- what counts here are the two lines that say the file is current; the two checks that want over 1000 slabs and 1000 floors are Madridejos's sizes and fail in a town this small")
+	if OS.get_cmdline_user_args().has("--suelos") or OS.get_cmdline_user_args().has("--aceras-suelos"):      # `aceras-suelos pueblo=camunas`: is data/<town>/aceras_suelos.json current?
+		await T._aceras_suelos(OS.get_cmdline_user_args().has("--escribe"))      # (with `escribe` it is written: this town's own, MapData.data_file)
 		return
 	if T.shots:                                  # `camunas pueblo=camunas shots`: what the town looks like
 		await _pictures()

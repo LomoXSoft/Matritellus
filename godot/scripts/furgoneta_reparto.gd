@@ -377,7 +377,9 @@ func entered(c) -> void:
 	phase = "stolen"
 	if driver.visible:
 		G.comunidad.add("com_steals")
-		G.police.add_heat(75.0)
+		# (nobody is pulled out of it: as with a parked motorbike, recadera.gd -- the user, 26 Dec 2026: "20 como las aparcadas".
+		# With the driver at the wheel it is game._steal, three quarters of the bar)
+		G.police.add_heat(20.0)
 		driver.bark(Loc.t(kind+"_robo"),4.0)
 
 func _stolen(dt: float,pp: Vector2) -> void:

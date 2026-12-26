@@ -54,6 +54,12 @@ func _make_bolt() -> void:
 	_bolt.mesh = st.commit()
 	add_child(_bolt)
 
+## (again once the 3D is on, at the end of the loading: game.gd _ensaya_lluvia. Those first frames were spent with it off)
+func ensaya(cam: Camera3D) -> void:
+	_bolt.global_position = cam.global_position - cam.global_basis.z * 20.0
+	_bolt.visible = true
+	_warm = 4
+
 ## how grey the sky is at an hour of a day whose shower goes from `a` to `b` (0, 0: none)
 static func cloud_at(hour: float, a: float, b: float) -> float:
 	if b <= a:
@@ -89,7 +95,7 @@ func tick(dt: float, plan) -> void:
 	cloud = move_toward(cloud, want, maxf(dt / EASE, jump * 1.2 if _clock >= 0.0 else 0.0))      # (the hours may be flying: a pitillo, a game of chess)
 	if cloud > 0.0 and not _asked:               # (read on another thread: minutes before the first drop)
 		_asked = true
-		Ambience.ask(["lluvia", "lluvia_fuerte", "lluvia_techo", "trueno_0", "trueno_1"])
+		Ambience.ask(["lluvia", "lluvia_fuerte", "lluvia_techo", "trueno_0", "trueno_1", "arroyo", "rodada"])      # (the last two, crecida.gd's)
 	hard = strong * G.rain * smoothstep(0.8, 1.0, cloud)
 	_clock = G.clock
 	if hard > 0.5:

@@ -1012,7 +1012,7 @@ func _foot(x: float, hex: int, kind: int, skin: int) -> Node3D:
 # ---------------- clothes ----------------
 const Confeccion = preload("res://scripts/confeccion.gd")
 func _clothes(top: int, shirt: int, skin: int) -> void:
-	if top >= 31 and top <= Confeccion.MANCHEGA:
+	if top >= 31 and top <= Confeccion.ULTIMA:
 		Confeccion.top(self, top, shirt, skin)
 		return
 	if top == PENA_TEE:                          # the peña's T-shirt: plain, in the peña's colour (creator.gd look), its logo printed on the chest
@@ -3329,7 +3329,7 @@ func _earrings(kind: int, hoop_color := -1) -> void:
 
 ## extra radial clearance (m) for tops so chains, ties, aprons, scarves, shawls and neckerchiefs never sink into them
 static func _top_pad(top_id: int) -> float:
-	if top_id >= 31 and top_id <= Confeccion.MANCHEGA:
+	if top_id >= 31 and top_id <= Confeccion.ULTIMA:
 		return Confeccion.pad(top_id)
 	match top_id:
 		ABRIGO:             return 0.080      # cloth coat: thick, with its collar
@@ -3397,18 +3397,21 @@ func _pendant(kind: int, kerchief: int) -> void:
 	var metal := 0xcfd4d8 if kind == 3 else 0xe6b422
 	var gp := pad * _girth
 	var sl := _slope()
+	var hang := 0.0                              # how far what hangs from the chain goes down on a wide build, with it
 	if kind <= 3:
 		var rc: float = maxf(0.0, cpad - 0.014)
 		var rp: float = maxf(0.0, minf(pad, 0.072) - 0.014)
 		_acc("ring_thin", metal, Vector3(0, 0.916, 0.018 + (rp - rc) * 0.48 * _girth), Vector3((0.354 + rc) * _girth, 0.354, (0.354 + (rp + rc) * 0.5) * _girth)).rotation.x = 0.24
+		# The hoop is tilted 0.24 and grows with the build: its front hangs this much lower than on a build of 1.
+		hang = maxf(0.0, (0.354 + (rp + rc) * 0.5) * (_girth - 1.0) * sin(0.24))
 	match kind:
-		2:      # a medal, pitched flush with the torso slope
-			var med := _acc("cyl", metal, Vector3(0, 0.785, _r(0.785) + 0.028 + gp), Vector3(0.068, 0.016, 0.068))
+		2:      # a medal, pitched flush with the torso slope; on a wide build it hangs lower, with the chain
+			var med := _acc("cyl", metal, Vector3(0, 0.785 - hang, _r(0.785 - hang) + 0.028 + gp), Vector3(0.068, 0.016, 0.068))
 			med.rotation.x = PI / 2.0 - sl
-		3:      # a cross, pitched flush with the torso slope
-			var c_v := _acc("box", metal, Vector3(0, 0.745, _r(0.745) + 0.028 + gp), Vector3(0.030, 0.145, 0.018))
+		3:      # a cross, pitched flush with the torso slope; on a wide build it hangs lower, with the chain
+			var c_v := _acc("box", metal, Vector3(0, 0.745 - hang, _r(0.745 - hang) + 0.028 + gp), Vector3(0.030, 0.145, 0.018))
 			c_v.rotation.x = -sl
-			var c_h := _acc("box", metal, Vector3(0, 0.775, _r(0.775) + 0.028 + gp), Vector3(0.095, 0.030, 0.018))
+			var c_h := _acc("box", metal, Vector3(0, 0.775 - hang, _r(0.775 - hang) + 0.028 + gp), Vector3(0.095, 0.030, 0.018))
 			c_h.rotation.x = -sl
 		4:      # full 360-degree string of pearls round the neck
 			for k in range(20):

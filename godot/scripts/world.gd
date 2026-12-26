@@ -409,8 +409,10 @@ var frentes_n4: Array = []       # the fronts of the old Madrid–Cádiz road at
 var explanadas_n4: Array = []   # the forecourts by the Mercamona (explanadas_n4.gd)
 var resto_n4: Array = []   # the rest of the old Madrid–Cádiz road and the corner of the Cipreses (resto_n4.gd)
 var suspiro                 # the walls, the white house and the garden of Villa La Mancha, Calle del Suspiro (suspiro.gd)
+var tinf_bolardos           # the pavements of the Teniente Infante west of the Calle Real, their yellow kerbs and their bollards (tinf_bolardos.gd)
 var rosa                    # the passage of the Calle de la Rosa, its walls, garden and lane (rosa.gd)
 var prolongacion := []              # the Prolongación de Santa Ana, its east side: the walls, the public branch up to the track, the naves (prolongacion.gd, one node a part)
+var rosa_sur := []                  # the south end of the Calle de la Rosa del Azafrán: the street laid on, the grey wall, the nave's blue gates (rosa_sur.gd, one node a part)
 const TraserasS := preload("res://scripts/traseras_bodega.gd")
 var traseras_bodega := []           # behind the depot of Villacañas: the yard and its tanks, the walls of the back street (traseras_bodega.gd, one node a part)
 var industrial_antigua := []        # the west side of the old Madrid road: walls, the round tank, the peat yard (industrial_antigua.gd, one node a part)
@@ -1319,7 +1321,10 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 		suspiro.build(self)
 		rosa = preload("res://scripts/rosa.gd").new()
 		rosa.build(self)
+		tinf_bolardos = preload("res://scripts/tinf_bolardos.gd").new()
+		tinf_bolardos.build(self)
 		prolongacion = preload("res://scripts/prolongacion.gd").build_all(self)
+		rosa_sur = preload("res://scripts/rosa_sur.gd").build_all(self)
 		traseras_bodega = TraserasS.build_all(self)
 		industrial_antigua = preload("res://scripts/industrial_antigua.gd").build_all(self)
 		salida_villacanas = preload("res://scripts/salida_villacanas.gd").build_all(self)
@@ -1562,6 +1567,8 @@ func _build_campo() -> void:
 var senales_urbanas
 var glorieta_santa_ana
 var salida_santa_ana
+var tramo_este                  # the beds, trees and steps of the row at the east end (tramo_este.gd)
+var fleming                     # the front yards and terraces of the lanes behind the Calle del Doctor Fleming (fleming.gd)
 var santo                       # the trees and the bed of the Calle del Santo (santo.gd)
 var crecida                     # the river's rise and the water of the Arroyuelos when it rains (crecida.gd)
 var bulevar                     # the median, lamps and trees of the Calle de Santa Ana (bulevar.gd)
@@ -1591,6 +1598,10 @@ func _build_details() -> void:
 		add_child(crecida)          # (nothing of it is made until it rains)
 		santo = preload("res://scripts/santo.gd").new()
 		santo.build(self)           # (after them: its trees stand on the bake's high pavements)
+		fleming = preload("res://scripts/fleming.gd").new()
+		fleming.build(self)
+		tramo_este = preload("res://scripts/tramo_este.gd").new()
+		tramo_este.build(self)
 
 func _shape(shape: Shape3D, pos: Vector3, on: StaticBody3D = null) -> void:
 	var cs := CollisionShape3D.new()
