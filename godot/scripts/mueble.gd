@@ -17,6 +17,87 @@ func build(id: String,collide := true) -> void:
 	var trim: int = it[7]
 	match it[2]:
 		"festive": _festive(id,c,trim)
+		"mirror":                            # (its back at z = 0, against the wall)
+			height_m = Cat.HUNG[id][1]
+			box(-w/2,0,-0.022,w,height_m,0.022,c)
+			for x in [-w/2,w/2-0.055]:
+				box(x,0,-0.045,0.055,height_m,0.03,c)
+			for y in [0.0,height_m-0.055]:
+				box(-w/2,y,-0.045,w,0.055,0.03,c)
+			box(-w/2+0.055,0.055,-0.027,w-0.11,height_m-0.11,0.005,trim)
+			for x in [-0.16,-0.06]:
+				bar(Vector3(x-0.09,0.24,-0.028),Vector3(x+0.09,0.54,-0.028),0.03,0.004,0xdaeeee)
+		"clock":
+			height_m = Cat.HUNG[id][1]
+			box(-0.15,0.06,-0.05,0.3,height_m-0.14,0.05,c)
+			box(-0.18,height_m-0.08,-0.06,0.36,0.045,0.06,c)
+			box(-0.09,height_m-0.035,-0.05,0.18,0.035,0.05,c)
+			box(-0.11,0.02,-0.04,0.22,0.04,0.04,c)
+			box(-0.115,0.1,-0.054,0.23,0.21,0.004,0x3b2417)
+			_xf = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,0.47,-0.05))
+			drum(Vector3.ZERO,0.128,0.128,0.008,0xc9a23a,20)
+			drum(Vector3.UP*0.008,0.112,0.112,0.003,trim,20)
+			home()
+			for k in 12:
+				var tick := Vector3(sin(k*TAU/12),cos(k*TAU/12),0)*0.094
+				cbox(Vector3(0,0.47,-0.062)+tick,Vector3(0.012,0.012,0.002),0x2a2a30)
+			bar(Vector3(0,0.47,-0.063),Vector3(0.045,0.51,-0.063),0.013,0.003,0x2a2a30)
+			bar(Vector3(0,0.47,-0.064),Vector3(-0.03,0.548,-0.064),0.009,0.003,0x2a2a30)
+			bar(Vector3(0,0.31,-0.057),Vector3(0.018,0.17,-0.057),0.008,0.003,0xc9a23a)
+			ball(Vector3(0.02,0.155,-0.058),0.028,0xc9a23a,1.0)
+		"frame":                             # (what is left of the money: half a note, with the bite in it)
+			height_m = Cat.HUNG[id][1]
+			box(-0.2,0,-0.014,0.4,height_m,0.014,0xf4ecd8)
+			for x in [-0.2,0.165]:
+				box(x,0,-0.032,0.035,height_m,0.032,c)
+			for y in [0.0,height_m-0.035]:
+				box(-0.2,y,-0.032,0.4,0.035,0.032,c)
+			for i in 9:                          # (its right edge is what the pig left)
+				var reach: float = [0.25,0.225,0.18,0.2,0.155,0.13,0.18,0.22,0.24][i]
+				box(-0.135,0.071+i*0.022,-0.017,reach,0.022,0.003,trim)
+			box(-0.12,0.085,-0.0195,0.04,0.17,0.0025,0xcbb8dd)
+			for i in 3:                          # (the arch printed on it)
+				box(-0.06+i*0.03,0.1,-0.0195,0.012,0.085,0.0025,0x6d5290)
+			box(-0.066,0.185,-0.0195,0.084,0.018,0.0025,0x6d5290)
+		"wing":
+			_legs(w-0.12,d-0.12,0.2,0x44332a)
+			cbox(Vector3(0,0.265,0),Vector3(w-0.1,0.15,d-0.1),trim)
+			_pad(Vector3(0,0.418,-0.06),Vector3(w-0.28,0.18,d-0.17),c)
+			_pad(Vector3(0,0.83,0.34),Vector3(w-0.17,0.93,0.19),c,0.07)
+			for s in [-1,1]:
+				_pad(Vector3(s*(w/2-0.09),0.51,-0.02),Vector3(0.16,0.37,d-0.13),trim)
+				_pad(Vector3(s*(w/2-0.085),0.96,0.22),Vector3(0.11,0.56,0.33),trim,0.07)
+			cbox(Vector3(0,1.16,0.255),Vector3(0.44,0.24,0.012),CREAM)          # (the crochet where the head goes)
+			for i in 7:
+				cbox(Vector3((i-3)*0.066,1.03,0.25),Vector3(0.03,0.035,0.012),CREAM)
+			places.append(Vector3(0,0.508,-0.24))
+			height_m = 1.29
+		"tablelamp":
+			drum(Vector3.ZERO,0.115,0.105,0.03,trim,18)
+			drum(Vector3.UP*0.03,0.05,0.07,0.07,trim,16)
+			drum(Vector3.UP*0.1,0.07,0.028,0.09,trim,16)
+			drum(Vector3.UP*0.19,0.016,0.016,0.14,trim)
+			ball(Vector3.UP*0.38,0.05,CREAM)
+			drum(Vector3.UP*0.31,0.19,0.115,0.21,c,24)
+			drum(Vector3.UP*0.306,0.193,0.191,0.014,trim,24)
+			height_m = 0.52
+		"telly":                             # (a set of the eighties: the wooden box, the bulging glass and its two knobs)
+			height_m = 0.53
+			for x in [-0.27,0.27]:
+				cbox(Vector3(x,0.015,0),Vector3(0.06,0.03,0.3),trim)
+			box(-0.36,0.03,-0.2,0.72,0.5,0.3,c)
+			box(-0.27,0.08,0.1,0.54,0.38,0.12,trim)
+			box(-0.34,0.05,-0.208,0.68,0.46,0.012,trim)
+			_pad(Vector3(0.075,0.285,-0.2),Vector3(0.48,0.38,0.05),0x53615e)
+			for y in [0.42,0.33]:
+				_xf = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(-0.255,y,-0.206))
+				drum(Vector3.ZERO,0.034,0.03,0.03,0xc9b27a,14)
+				home()
+			for i in 5:
+				box(-0.3,0.09+i*0.03,-0.212,0.09,0.012,0.006,0x8a7f70)
+			for s in [-1,1]:
+				bar(Vector3(0,0.53,0.02),Vector3(s*0.2,0.83,0.04),0.009,0.009,0xbfc4c6)
+			drum(Vector3(0,0.53,0.02),0.05,0.035,0.03,trim)
 		"pot","rug","bear","ball","doll","cactus":
 			_market_piece(id,w,d,c,trim)
 		"trophy":
@@ -91,7 +172,7 @@ func build(id: String,collide := true) -> void:
 			height_m = 0.88 if id!="arcón" else 0.535
 			_legs(w,d,0.19,trim)
 			box(-w/2,0.115,-d/2+0.038,w,height_m-0.115,d-0.038,trim)
-			var rows := 3 if id=="cajones" else 1
+			var rows := 3 if id in ["cajones","comoda_eufrasia"] else 1
 			var cols := 1 if rows>1 else (3 if w>1.5 else 2)
 			for i in cols:
 				for j in rows:

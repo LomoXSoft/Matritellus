@@ -64,17 +64,17 @@ func offer(key: String) -> void:
 		neighbour = null
 	if not G.coop:
 		G.fisico.new_day()
-		if G.fisico.remaining()==0:
+		if G.fisico.remaining(key!="bike")==0:
 			if neighbour!=null:
 				G.talk_to(neighbour)
 				return
-			G.hud.toast(Loc.t("body_trained"),3.5)
+			G.hud.toast(Loc.t("body_trained" if key=="bike" else "body_lifted"),3.5)
 			return
 	var count := int(TARGET[key])
 	if not G.coop:
-		count = mini(count,ceili(float(G.fisico.remaining())/(2 if key=="press" else 1)))
+		count = mini(count,ceili(float(G.fisico.remaining(key!="bike"))/(2 if key=="press" else 1)))
 	var line: String = Loc.t("gym_how_"+key)%count
-	line += " "+(Loc.t("gym_practice") if G.coop else Loc.t("gym_left")%G.fisico.remaining())
+	line += " "+(Loc.t("gym_practice") if G.coop else Loc.t("gym_left")%[Loc.t("body_stamina" if key=="bike" else "body_strength"),G.fisico.remaining(key!="bike")])
 	_before = G.phase
 	var options := [[Loc.t("gym_begin"),_choose.bind(key,count)]]
 	if neighbour!=null:
@@ -188,9 +188,9 @@ func _score(hit: bool) -> void:
 		cadence = maxf(0.75,cadence-0.09)
 		return
 	repeats += 1
-	earned += G.fisico.train(2 if mode=="press" else 1)
+	earned += G.fisico.train(2 if mode=="press" else 1,mode!="bike")
 	cadence = minf(1.14,cadence+0.052)
-	if repeats>=goal or (not G.coop and G.fisico.remaining()==0):
+	if repeats>=goal or (not G.coop and G.fisico.remaining(mode!="bike")==0):
 		done = 1.05
 
 func action() -> void:

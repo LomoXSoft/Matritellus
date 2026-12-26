@@ -8,7 +8,7 @@ const SCRAPS := {
 	"puente":["puente","alberto"], "herencia":["casa","paca"], "vizum":["movil_propio","josefa"],
 	"koke":["plaza","koke"], "xandro":["plaza","xandro"], "eco":["bolsas","ecoletas"],
 	"estacion":["estacion","alberto"], "juani":["camposanto","juani"], "careta":["plaza","eusebio"],
-	"trapos":["casa","maruja"], "mazo":["agenda","josefa"], "sintrom":["sintrom","paca"], "archivo":["archivo","maruja"], "olivas":["olivas","eusebio"], "autos":["autos","koke"],
+	"trapos":["casa","maruja"], "mazo":["agenda","josefa"], "sintrom":["sintrom","paca"], "archivo":["archivo","maruja"], "olivas":["olivas","eusebio"], "autos":["autos","koke"], "coartadas":["plaza","alcalde"], "rosco":["archivo","paca"], "descansemos":["plaza","maruja"], "cierre":["casa","paca"],
 	"menu":["kebab","josefa"], "luis":["botella","luis"], "recress":["recress","alberto"],
 	"ajedrez":["plaza","alcalde"], "jamon":["jamon",""], "bragas":["bragas","josefa"],
 	"recao":["movil_propio",""], "trabajos":["plaza","faenas"], "casa":["casa","edmundo"],

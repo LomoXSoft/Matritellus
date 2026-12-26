@@ -2,6 +2,11 @@ extends "res://scripts/mueble.gd"
 ## The loose contents of casa_dentro and casa_estado, built around their own
 ## centres. Keep the original kit, finishes and proportions at every angle.
 var finishes
+var lamp: Node3D                     # the bedside table's: it moves to the corner when something else stands there
+
+func make_room(shared: bool) -> void:
+	if lamp!=null:
+		lamp.position = Vector3(-0.12,0.55,0.12) if shared else Vector3(0,0.55,-0.02)
 
 func _material(key) -> Material:
 	return finishes._material(key)
@@ -28,7 +33,8 @@ func furnish(home,id: String,uid: int) -> void:
 			box(-0.97,2.065,-0.365,1.94,0.06,0.66,0x8a7a5e)
 		"mesilla":
 			home._prop(self,"mueble_cabinetBedDrawerTable",Vector3(0,0,-0.02),0.55,PI)
-			home._prop(self,"mueble_lampRoundTable",Vector3(0,0.55,-0.02),0.42,PI)
+			if home._prop(self,"mueble_lampRoundTable",Vector3(0,0.55,-0.02),0.42,PI)!=Vector2.ZERO:
+				lamp = get_child(get_child_count()-1)
 		"pie_cama":
 			home._prop(self,"mueble_rugRounded",Vector3.ZERO,0,0,1.6)
 		"alfombra_azul","alfombra_roja","alfombrilla":

@@ -169,7 +169,7 @@ class Tables(unittest.TestCase):
         self.assertIn(b'const BUILD_FLAGS := ["--colores-sueltos", "--cajas-viejas", "--todo", "--sin-medias"]', source)
         seed = self.house_blob()
         house_key = seed[32:32+struct.unpack_from('<I',seed,28)[0]]
-        key = hashlib.md5(b'|'.join([b'3',house_key,b'forward_plus',b'',b'',b'',b'',b'suelo,arboles,luz'])).hexdigest()
+        key = hashlib.md5(b'|'.join([b'3',house_key,b'forward_plus',b'',b'',b'',b'',pc.look_stamp()])).hexdigest()
 
         def string(s):
             return struct.pack('<II',4,len(s))+s.encode()+bytes(-len(s)%4)
@@ -322,7 +322,7 @@ class Tables(unittest.TestCase):
         for directory in ('assets','data','.godot/imported'):
             (source/directory).mkdir(parents=True)
         for key in ('.godot/.gdignore','.godot/global_script_class_cache.cfg',
-                    '.godot/uid_cache.bin','data/map.json','data/aceras_suelos.json','data/medianeras.json','project.godot'):
+                    '.godot/uid_cache.bin','data/map.json','data/aceras_suelos.json','data/aceras_esquinas_pisar.json','data/medianeras.json','project.godot'):
             (source/key).write_bytes(b'fixture')
         (source/'export_presets.cfg').write_text((REPO/'godot/export_presets.cfg').read_text('utf8'),'utf8')
         for name in set(cache.PC_HOUSE_SCRIPTS) - set(t.TABLES):

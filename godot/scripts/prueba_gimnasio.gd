@@ -161,7 +161,7 @@ func run(t,g,shots: bool) -> void:
 	_advance(gym,0.58)
 	t._check(gym.side==0,"Arms alternate")
 	_reps(g,gym)
-	t._check(not gym.active() and g.stats.fisico.trained==17,"Eight dumbbell curls")
+	t._check(not gym.active() and g.stats.fisico.trained==9 and g.stats.fisico.lifted==8,"Eight dumbbell curls")
 	if not _start(g,BENCH):
 		t._check(false,"Bench available")
 		return
@@ -175,7 +175,8 @@ func run(t,g,shots: bool) -> void:
 	t._check(gym.repeats==1 and gym.earned==2 and gym.recovery>0,"Bar must return before another lift")
 	_advance(gym,0.6)
 	_reps(g,gym)
-	t._check(not gym.active() and g.stats.fisico.trained==25 and g.stats.fisico.fitness==25,"Full circuit shares the daily cap")
+	t._check(not gym.active() and g.stats.fisico.trained==9 and g.stats.fisico.lifted==8+gym.earned and g.stats.fisico.strength==g.stats.fisico.lifted and g.stats.fisico.stamina==9,"Bike gives stamina, weights strength")
+	g.fisico.train(25,true)
 	g.interact()
 	t._check(g._ask==null and not gym.active(),"No more sets after cap")
 	if g.dlg!=null:
@@ -184,15 +185,16 @@ func run(t,g,shots: bool) -> void:
 	g.fisico.new_day()
 	for i in 24:
 		g.fisico.distance(4.0,g.fisico.SWIM)
-	t._check(g.fisico.remaining()==1,"Training budget shared with 96 m in the pool")
-	g.stats.fisico.fitness = 99
+	t._check(g.fisico.remaining()==1 and g.fisico.remaining(true)==25,"Swimming spends no weights")
+	g.fisico.train(24,true)
+	g.stats.fisico.strength = 99
 	g.stats.fisico.excess = 1
 	_start(g,BENCH)
 	t._check(gym.goal==1,"Final point shortens set")
 	_advance(gym,2.8)
 	g.interact()
 	gym.pose()
-	t._check(c.physique=="mazao" and gym.earned==1 and g.stats.fisico.excess==0 and g.stats.fisico.fitness==100,"One remaining point, shape changes mid-press")
+	t._check(c.physique=="mazao" and gym.earned==1 and g.stats.fisico.excess==1 and g.stats.fisico.strength==100,"One remaining point, shape changes mid-press")
 	_advance(gym,1.3)
 	g.day_n += 1
 	g.fisico.new_day()
@@ -212,7 +214,7 @@ func run(t,g,shots: bool) -> void:
 			var d: Dictionary = g.fisico._record()
 			d.physique = build
 			d.excess = 100 if build=="ternesco" else 0
-			d.fitness = 100 if build=="mazao" else 0
+			d.strength = 100 if build=="mazao" else 0
 			g._apply_look()
 		for spot in [BIKE,CURL,BENCH]:
 			if not _start(g,spot):

@@ -214,8 +214,9 @@ func _update_display(dt: float) -> void:
 	var time := ""
 	if incoming:
 		var call = game.get("phone_call")
-		remaining = float(call.get("left",Calls.RING_FOR)) if call is Dictionary else Calls.RING_FOR
-		time = "%d s" % ceili(maxf(0,remaining))
+		# (a call with no "left" rings until it is answered: no countdown to show)
+		remaining = float(call["left"]) if call is Dictionary and call.has("left") else -1.0
+		time = "%d s" % ceili(remaining) if remaining >= 0.0 else ""
 	elif dialling:
 		time = ".".repeat(1+floori(elapsed*3)%3)
 	else:
@@ -246,7 +247,8 @@ func _draw() -> void:
 			draw_set_transform(Vector2(153,29),side*PI/2)
 			draw_texture_rect_region(art,Rect2(-52,-209,105,54),Rect2(751,445,210,108),pulse)
 		draw_set_transform(Vector2.ZERO)
-		draw_rect(Rect2(34,370,236*clampf(remaining/Calls.RING_FOR,0,1),6),GREEN)
+		if remaining >= 0.0:
+			draw_rect(Rect2(34,370,236*clampf(remaining/Calls.RING_FOR,0,1),6),GREEN)
 	elif not _offering:
 		# The red key is only available while ringing or answering a question.
 		draw_texture_rect_region(art, Rect2(190,400,97,67), Rect2(432,828,194,134), Color(0.55,0.65,0.75,0.65))

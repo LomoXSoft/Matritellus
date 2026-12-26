@@ -396,6 +396,8 @@ static func dress_portrait(who, id: String) -> void:
 func figure(id: String) -> Node3D:
 	if id == "rodolfo":
 		return _dog_figure()
+	if id in ["chris","bamboleos"]:
+		return _pig_figure(id)
 	var who = Chara.new()
 	who.setup(look_of(id).duplicate())
 	dress_portrait(who,id)
@@ -409,6 +411,17 @@ func figure(id: String) -> Node3D:
 	f.add_child(Parts.part("cyl", 0xc9a227, Vector3(0, 0.1, 0), Vector3(0.52, 0.02, 0.52)))
 	body.position.y += 0.11
 	f.add_child(body)
+	return f
+
+## one of your two pigs, for his card in the Agenda (there is no ball with him), as fat as he is that day
+func _pig_figure(id: String) -> Node3D:
+	var f := Node3D.new()
+	var pig = preload("res://scripts/gorrino.gd").new()
+	pig.build(0 if id == "chris" else 1, clampi(int(G.folk.trust(id) / G.folk.MARK), 0, 3) if G != null and G.folk != null else 0)
+	pig.scale = Vector3.ONE * 1.45
+	pig.rotation.y = -PI / 2.6
+	pig.position.y = 0.3
+	f.add_child(pig)
 	return f
 
 ## Rodolfo on his stand: the cocker as he is modelled, in his rest pose (on all fours), side on
@@ -701,15 +714,17 @@ func cells() -> Array:
 
 ## The photos for the page, taken one at a time in a little world of their own, the first time the page is opened (a
 ## couple of frames each). Without a screen (the self-test, headless) there are none, and the page shows empty frames.
-func _take_photos() -> void:
-	if _studio or studio_done:
+func _take_photos(of: Array = FIGURES) -> void:      # (the Agenda has two more cards at the end, the pigs': comunidad.gd cards)
+	if _studio or (studio_done and (thumbs.is_empty() or of.all(func(id): return thumbs.has(id)))):
 		return
 	_studio = true
 	if DisplayServer.get_name() == "headless":
 		studio_done = true
 		_studio = false
 		return
-	for id in FIGURES:
+	for id in of:
+		if thumbs.has(id):
+			continue
 		var vp := _studio_viewport(THUMB, true)
 		var f := figure(id)
 		f.rotation.y = 0.45

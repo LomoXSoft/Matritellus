@@ -236,6 +236,12 @@ func met(id: String) -> bool:
 static func roster() -> Array:
 	return GachaS.FIGURES
 
+## the cards of the guide: the roster's, and your two pigs' once they have a yard (the epilogue). They are not neighbours:
+## out of the count, of the gumball machines and of everything else that goes through the roster
+const PIGS := ["chris","bamboleos"]
+func cards() -> Array:
+	return roster() + (PIGS if int(G.stats.get("epilogo",0)) >= 2 else [])
+
 func count_met() -> int:
 	return roster().filter(func(id): return met(id)).size()
 
@@ -244,7 +250,7 @@ func meet(id: String, quiet := false) -> void:
 	if id == "" or met(id):
 		return
 	data()["met"][id] = true
-	if quiet or G.hud == null or not in_guide(id):
+	if quiet or G.hud == null or not (in_guide(id) or id in PIGS):
 		return
 	note(Loc.t("com_unlocked_f" if female(id) else "com_unlocked") % name_of(id), true)
 
@@ -279,6 +285,8 @@ func _show_note() -> void:
 		return
 
 func name_of(id: String) -> String:
+	if id in PIGS:
+		return Loc.t("n_"+id)
 	if GachaS.FIGURES.has(id):
 		return GachaS.short_name(id)
 	return G.folk_name(id)
@@ -558,6 +566,8 @@ func nearby(pos: Vector2, points: Dictionary, skip := "") -> String:
 	return label
 
 func neighbour_area(id: String, known: bool, points: Dictionary) -> String:
+	if id in PIGS:
+		return Loc.t("mob_patio")
 	if known:
 		if GachaS.Centre.TABLE_LOOKS.has(id) or id == "arturito":
 			return place_name(["centro_dia","Centro de día","Day centre","Centro de dia","デイセンター","Centro diurno"])

@@ -55,7 +55,7 @@ func _draw() -> void:
 		line = Loc.t("gym_hit" if gym.success else "gym_miss")
 	_text(Loc.t("gym_"+gym.mode),-212,34,168,22,PAPER)
 	_text("%d / %d" % [gym.repeats,gym.goal],-45,34,90,23,GOLD,HORIZONTAL_ALIGNMENT_CENTER)
-	var daily: String = Loc.t("gym_practice_short") if g.coop else Loc.t("gym_today")+"  %d / %d" % [g.fisico.TRAIN-g.fisico.remaining(),g.fisico.TRAIN]
+	var daily: String = Loc.t("gym_practice_short") if g.coop else Loc.t("gym_today")+"  %d / %d" % [g.fisico.TRAIN-g.fisico.remaining(gym.mode!="bike"),g.fisico.TRAIN]
 	_text(daily,54,34,158,17,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
 	_box(Rect2(-209,48,418,17),8,Color("0c2032"))
 	var zone: Vector2 = gym.ZONES[gym.mode]

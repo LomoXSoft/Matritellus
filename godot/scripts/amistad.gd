@@ -28,6 +28,8 @@ func reset() -> void:
 	wait = 1.0
 	nearby.clear()
 
+const GORRINOS := ["chris","bamboleos"]      # (the two pigs of the epilogue: as Rodolfo, by their marks; epilogo.gd)
+
 func level(id: String) -> int:
 	return clampi(int(G.folk.trust(id) / G.folk.MARK),0,4)
 
@@ -46,7 +48,7 @@ func _personal(id: String) -> bool:
 	return Loc.TX.has("amistad_voz_"+id)
 
 func revealed(id: String) -> bool:
-	if id in BY_POST or id=="rodolfo":
+	if id in BY_POST or id=="rodolfo" or id in GORRINOS:
 		return level(id)==4
 	if OLD_SECRETS.has(id):
 		return G.stats.has(OLD_SECRETS[id])
@@ -58,10 +60,10 @@ func note(id: String) -> String:
 	if not _personal(id):
 		return ""
 	var at := 0
-	if id in BY_POST or id=="rodolfo":
+	if id in BY_POST or id=="rodolfo" or id in GORRINOS:
 		at = level(id)
 		if at==0:
-			return Loc.t("amistad_perro" if id=="rodolfo" else "amistad_por_carta")
+			return Loc.t("amistad_gorrino" if id in GORRINOS else ("amistad_perro" if id=="rodolfo" else "amistad_por_carta"))
 	else:
 		for stage in _record(id).get("heard",[]):
 			at = maxi(at,int(stage))
@@ -73,7 +75,7 @@ func note(id: String) -> String:
 	if at==0:
 		return Loc.t("amistad_pendiente") % G.folk.MARK
 	var quote: String = Loc.t("amistad_voz_"+id)[at-1]
-	if id=="rodolfo":
+	if id=="rodolfo" or id in GORRINOS:
 		return quote
 	return (memory+"\n" if memory!="" else "")+"«"+quote+"»"
 

@@ -2480,24 +2480,7 @@ func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false
 	_eyes_closed = null
 	_blink_t = -1.0
 	if kind == 5:                                # joyful closed smiling arches (^ ^): already closed, never blinks
-		if _happy_eye_mesh == null:
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for sx in [-1.0, 1.0]:
-				var pts: Array = []
-				var rx: Array = []
-				var ry: Array = []
-				for i in range(9):
-					var t: float = -1.0 + 2.0 * float(i) / 8.0
-					var b: float = sx * (0.34 + t * 0.165)
-					var e_deg: float = 2.5 + 7.5 * (1.0 - t * t)
-					pts.append(_head_pt(b, e_deg, 0.510))
-					var tap: float = 1.0 - 0.25 * t * t
-					rx.append(0.021 * tap)
-					ry.append(0.020 * tap)
-				_add_face_tube(st, pts, rx, ry, false, 8)
-			_happy_eye_mesh = st.commit()
-		_beard_mesh_on(_happy_eye_mesh, 0x17110d)
+		_beard_mesh_on(_happy_arches(), 0x17110d)
 		if lashes > 0:
 			for sx in [-1.0, 1.0]:
 				_add_lashes(sx, sx * 0.17, 1.405, 0.082, 0.032, lashes, 0.0, false)
@@ -2660,6 +2643,8 @@ static func _next_blink_gap() -> float:
 func set_blink(amount: float) -> void:
 	if _eyes_open == null or _eyes_closed == null:
 		return
+	if _eyes_glad != null and _eyes_glad.visible:
+		return                                   # (glad: they stay so)
 	if amount <= 0.0:
 		if not _eyes_open.visible:
 			_eyes_open.visible = true
@@ -2678,6 +2663,51 @@ func set_blink(amount: float) -> void:
 		_eyes_open.scale.y = lerpf(1.0, 0.14, amount / 0.72)
 		if _eyes_closed.visible:
 			_eyes_closed.visible = false
+
+## The joyful arches of the eyes of kind 5 (^ ^): one mesh for everybody who has them.
+static func _happy_arches() -> ArrayMesh:
+	if _happy_eye_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for sx in [-1.0, 1.0]:
+			var pts: Array = []
+			var rx: Array = []
+			var ry: Array = []
+			for i in range(9):
+				var t: float = -1.0 + 2.0 * float(i) / 8.0
+				var b: float = sx * (0.34 + t * 0.165)
+				var e_deg: float = 2.5 + 7.5 * (1.0 - t * t)
+				pts.append(_head_pt(b, e_deg, 0.510))
+				var tap: float = 1.0 - 0.25 * t * t
+				rx.append(0.021 * tap)
+				ry.append(0.020 * tap)
+			_add_face_tube(st, pts, rx, ry, false, 8)
+		_happy_eye_mesh = st.commit()
+	return _happy_eye_mesh
+
+## Glad eyes and no smile (the Paca's at the close, cierre.gd; the user, 26 Dec 2026: «a la Paca le podemos poner ojos de
+## alegría aunque no haya sonrisa»): the same arches over a face with eyes of its own, for as long as it is on. A third
+## set beside the open and the shut ones, made the first time it is asked for: nobody else carries it, and nothing of
+## what the others show changes.
+var _eyes_glad: Node3D
+func glad_eyes(on: bool) -> void:
+	if _eyes_open == null or _eyes_closed == null:
+		return                                   # (arches already, or no eyes of their own)
+	if on and _eyes_glad == null:
+		_eyes_glad = Node3D.new()
+		neck.add_child(_eyes_glad)
+		var mi := MeshInstance3D.new()
+		mi.mesh = Silhouette.cheeks(_happy_arches()) if physique==Silhouette.TERNESCO else _happy_arches()
+		mi.material_override = Parts.mat(0x17110d)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_eyes_glad.add_child(mi)
+	if _eyes_glad == null:
+		return
+	_eyes_glad.visible = on
+	_eyes_closed.visible = false
+	_eyes_open.visible = not on
+	_eyes_open.scale.y = 1.0
+	_blink_t = -1.0
 
 ## Advances natural asynchronous blinking: asymmetric close/hold/open curve, variable speed, and ~18 % double-blinks.
 func _blink_tick(dt: float) -> void:

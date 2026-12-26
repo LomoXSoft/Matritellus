@@ -31,7 +31,10 @@ WHO = re.compile(r'\[\[[^\[\]|]*\|[^\[\]|]*\]\]')
 TOKS = re.compile(r'\{[A-Za-z_]+\}')
 # names and nicknames are the same in both; the radio's quiz asks what the local words mean
 SAME = ('n_', 'nombres_', 'motes_', 'ar_q_')
-MEANT = {'dog_hit_seen'}                                  # (a «bolo» here is a skittle)
+MEANT = {'ep_log_hecho',                                  # («y sus gorrinos»: castellano.py reads «y sus» as Manchego)
+         'dog_hit_seen',                                  # (a «bolo» here is a skittle)
+         'co_obj_fel',                                    # («sus perchos»: his, not «os»)
+         'ro_q_nn', 'ro_q_q', 'ro_q_v'}                   # (the rosco asks what the local word means: it stays; the meanings are Castilian)
 
 
 def md5(v):

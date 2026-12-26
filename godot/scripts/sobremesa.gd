@@ -334,7 +334,11 @@ func action(cmd: String) -> void:
 				else:
 					_start(false)
 		"asun":
-			if cmd=="chat5" and cup_question:
+			if cmd=="coartada":
+				if G.coartadas!=null and G.coartadas.asun_entry():
+					close(true)
+					G.coartadas.asuncion()
+			elif cmd=="chat5" and cup_question:
 				remark = 5
 				cup_question = false
 				G.petanca.advance(3)
@@ -460,7 +464,10 @@ func _draw() -> void:
 			var rec: Array = G.stats.get("noria_partidas",{}).get(KEYS[kind],[0,0])
 			lobby(wall,story_here(),stage(),objective() if not G.coop else "",rec)
 		"select": card_menu(wall,G.stats.get("noria_partidas",{}))
-		"asun": chat(wall)
+		"asun":
+			chat(wall)
+			if G.coartadas!=null and G.coartadas.asun_entry():
+				_btn("coartada",Loc.t("co_asun_menu"),Rect2(800,369,366,55),21)
 		"talk": dialogue(wall,chapter,page,lines())
 		"judge": judge(wall)
 		"result":

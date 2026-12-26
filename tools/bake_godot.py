@@ -487,7 +487,8 @@ FLEMING_FUERA = {'4487124VJ5648N', '4487125VJ5648N', '4487126VJ5648N', '4487127V
 # plots left out whole, because the houses that stand on them are described as boxes of their own (rc null in calles.json):
 # the four blocks round a sunken way in, at the east end of the town (alb_p1..p4: two arms, the back of the court and the
 # taller body on the lower street, one plot of a single ring in Catastro). Texturas, 25 Dec 2026.
-FUERA = {'5288311VJ5658N', '5288312VJ5658N', '5288313VJ5658N', '5288314VJ5658N'}
+FUERA = {'5288311VJ5658N', '5288312VJ5658N', '5288313VJ5658N', '5288314VJ5658N',
+         '4507401VJ5740N'}      # (the farm machinery's nave: a tall body and a lower side, one ring in Catastro: cur_9 and cur_9b. Texturas, 26 Dec 2026)
 # tools/casas/cero_plantas.json: {"<part id>": {"floors": 1, "nave": true, "h": 3.5}} -- parts Catastro has with no floors above
 # the ground that the orthophoto shows roofed (sheds, naves, covered yards: Texturas, 13 Dec 2026, Luis: «levantar edificios pendientes,
 # que encajen bien con los colindantes»). They are raised last, as ordinary parts, cut against everything already standing.
@@ -1865,7 +1866,7 @@ print('high pavements: %d stretches, %d parts of houses set level with them' % (
 # 'base': <level> on a house: its floor stands there whatever its streets say (a store between two streets, its gate on the
 # upper one at the ground: the other gate goes down to its own street, casas.gd _sills). Texturas, 25 Dec 2026.
 for p in parts:
-    if p.get('hand') and 'base' in HOUSES[p['hand']]: p['base'] = float(HOUSES[p['hand']]['base'])
+    if 'base' in HOUSES.get(p.get('hand'), {}): p['base'] = float(HOUSES[p['hand']]['base'])
 _fr = np.array([p.get('front_range', 0.0) for p in parts])
 print('houses that face a street: %d (%d took a new level from it); the street falls >0.6 m along the front of %d, >1 m of %d, >1.5 m of %d' % (len(_by_part), _moved, (_fr > 0.6).sum(), (_fr > 1).sum(), (_fr > 1.5).sum()))
 heights = np.array([p['base'] + p['h'] for p in parts])

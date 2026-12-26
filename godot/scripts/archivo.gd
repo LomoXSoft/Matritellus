@@ -220,6 +220,7 @@ func interact() -> void:
 		"radio":
 			if scene==null: build("radio")
 			frame(scene.to_global(Vector3(0,1.87,4.45)),scene.to_global(Vector3(0,1.09,9.3)))
+			if G.rosco!=null and G.rosco.mic(self): return
 			var intro := [["wences","welcome"],["justi","slow"],["maruja","oven"]] if stage()=="radio" else []
 			lines(intro,choose.bind("wences","rules",[["play",panel.open.bind("quiz")],["no",release]]))
 		"maruja":

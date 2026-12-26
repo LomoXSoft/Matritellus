@@ -33,7 +33,7 @@ const ART := [
 	"bacaladitos","bocata","jamon","otro","llave","bolsillo"
 ]
 const VERBS := {"roster":"bag_drink","gaseosa":"bag_drink","m_chocolate":"bag_drink","m_horchata":"bag_drink","cajetilla":"bag_unseal","cafe":"bag_drink","vino":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
-	"galletas_perro":"bag_feed","agenda":"bag_agenda","camara":"bag_camera","libreta_eufrasia":"trapos_read"}
+	"galletas_perro":"bag_feed","agenda":"bag_agenda","camara":"bag_camera","libreta_eufrasia":"trapos_read","acta_coartadas":"trapos_read","cinta_entrada":"ro_verb","cinta_programa":"ro_verb"}
 
 var G
 var open := false
@@ -229,6 +229,13 @@ func key_items() -> Array:
 			"desc":Loc.t("amistad_etiqueta"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("ol_hato",false) and not G.chavisca:
 		out.append({"id":"hato_campo","icon":"agenda","name":Loc.t("ol_hato"),"desc":Loc.t("ol_kit"),"qty":1,"key":true,"usable":false})
+	if G.get("rosco")!=null and G.rosco!=null and not G.chavisca:
+		out.append_array(G.rosco.tapes())
+	if G.get("coartadas")!=null and G.coartadas!=null and not G.chavisca:
+		if G.coartadas.past("ronda2"):
+			out.append({"id":"reclamacion_coartadas","icon":"agenda","name":Loc.t("co_recl_name"),"desc":Loc.t("co_recl_desc"),"qty":1,"key":true,"usable":false})
+		if G.coartadas.past("ronda1"):
+			out.append({"id":"acta_coartadas","icon":"agenda","name":Loc.t("co_acta_name"),"desc":Loc.t("co_acta_desc"),"qty":1,"key":true,"usable":true})
 	if G.stats.get("autos","") in ["reme","cuenta","viaje1","viaje2","viaje3","viaje4","done"] and not G.chavisca:
 		out.append({"id":"entrada_autos","icon":"agenda","name":Loc.t("au_ticket"),"desc":Loc.t("au_clue" if G.stats.autos=="done" else "au_back"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("olivas","")=="done" and not G.chavisca:
@@ -242,7 +249,7 @@ func key_items() -> Array:
 			"desc":Loc.t("mazo_clue" if G.stats.mazo in ["entrega","done"] else "mazo_desc"),"qty":1,"key":true,"usable":false})
 	if G.stats.get("trapos","")=="done" and not G.chavisca:
 		out.append({"id":"libreta_eufrasia","icon":"agenda","name":Loc.t("trapos_book"),
-			"desc":Loc.t("trapos_desc"),"qty":1,"key":true,"usable":true})
+			"desc":G.descansemos.book_desc(Loc.t("trapos_desc")) if G.get("descansemos")!=null and G.descansemos!=null else Loc.t("trapos_desc"),"qty":1,"key":true,"usable":true})
 	# Peña neckerchief
 	var pena: String = Creator.PENAS[_club()]
 	out.append({
@@ -432,6 +439,13 @@ func use_selected() -> bool:
 			G._apply_look()
 			close()
 			return true
+		if key != null and String(key["id"]) == "acta_coartadas":
+			close()
+			G.coartadas.read_acta()
+			return true
+		if key != null and String(key["id"]) in ["cinta_entrada","cinta_programa"]:
+			close()
+			return G.rosco.watch(String(key["id"]))
 		if key != null and String(key["id"]) == "libreta_eufrasia":
 			close()
 			G.trapos.read_book()
@@ -711,7 +725,7 @@ func _tilt(rect: Rect2, degrees: float) -> Transform2D:
 
 static func art_region(id: String) -> Rect2:
 	id = Goods.ATLAS.get(id,id)
-	var i := ART.find("tabaco" if id=="cajetilla" else ("agenda" if id=="libreta_eufrasia" else id))
+	var i := ART.find("tabaco" if id=="cajetilla" else ("agenda" if id in ["libreta_eufrasia","acta_coartadas","reclamacion_coartadas"] else ("camara" if id in ["cinta_entrada","cinta_programa"] else id)))
 	if i < 0:
 		i = ART.find("otro")
 	return Rect2((i%7)*224,floori(i/7.0)*224,224,224)
@@ -827,12 +841,11 @@ func _draw_tabs() -> void:
 		_box(r,BLUE if i == tab else Color("f1e7c9"),8)
 		_text(Loc.t(LABELS[i]),r.grow(-7),26,CREAM if i == tab else INK,_pen)
 	if not G.coop:
-		var body: Dictionary = G.stats.get("fisico",{})
-		for i in 2:
-			var field := "fitness" if i==0 else "excess"
-			var row := Rect2(444,181+31*i,160,29)
+		for i in 3:
+			var field: String = ["strength","stamina","excess"][i]
+			var row := Rect2(444,179+22*i,162,21)
 			_box(row,CREAM,6)
-			_text(Loc.t("body_"+field)+"  %d%%" % int(body.get(field,0)),row,18,BLUE if i==0 else RED,_sans)
+			_text(Loc.t("body_"+field)+"  %d%%" % G.fisico.level(field),row,16,BLUE if i<2 else RED,_sans)
 	var enabled := _pages() > 1
 	if Touch.on and not enabled:
 		return

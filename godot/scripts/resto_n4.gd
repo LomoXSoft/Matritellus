@@ -661,7 +661,7 @@ func bay(i: int, kind: String) -> Array:
 func _tend_cars(G, now := false) -> void:
 	if G.get("player") == null:
 		return
-	var here: Vector2 = PLAZAS[parte][0][0]
+	var here: Vector2 = bay(0, "z15")[0]          # (cantarranas.gd has bays of its own)
 	var d: float = G.player.p.distance_to(here)
 	var cam := get_viewport().get_camera_3d()     # (a scene's camera, or the pictures', may be here without the player)
 	var eye := cam.global_position if cam != null else Vector3(9e6, 0, 0)

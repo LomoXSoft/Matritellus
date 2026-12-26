@@ -187,7 +187,10 @@ func _change_room(dir: int) -> void:
 	_position_camera()
 	if not moving.is_empty():
 		moving.room = room
-		_move(Vector2i(moving.x,moving.z))
+		if Cat.wall(moving.sku):
+			_hang([moving.turn,moving.x if int(moving.turn)%2==0 else moving.z])
+		else:
+			_move(Vector2i(moving.x,moving.z))
 	else:
 		status = ""
 	queue_redraw()
@@ -200,17 +203,50 @@ func _pick() -> void:
 	if moving.room!="":
 		room = moving.room
 		_position_camera()
+		if moving.has("on"):                     # (its cell is wherever what it stands on has got to)
+			var at: Vector2 = shop.plan.shown(moving,items).get_center()-shop.plan.rooms[room].area.position
+			var cell := Vector2i((at*2-Vector2(Cat.cells(moving.sku,moving.turn))*0.5).round())
+			moving.x = cell.x
+			moving.z = cell.y
 	else:
 		moving.room = room
+		moving.erase("on")
+		moving.erase("slot")
+		if Cat.wall(moving.sku):
+			for turn in 4:
+				var end: Vector2i = shop.plan.limits(moving.merged({"turn":turn},true))
+				for along in (end.x if turn%2==0 else end.y)+1:
+					if shop.plan.validate(moving.merged({"turn":turn,"x":along,"z":along},true),items)=="":
+						_hang([turn,along])
+						return
+			_hang([0,0])
+			return
 		var last: Vector2i = shop.plan.limits(moving)
 		for y in range(last.y,-1,-1):
 			for x in range(last.x+1):
 				moving.x = x
 				moving.z = y
-				if shop.plan.validate(moving,items)=="":
+				if shop.plan.validate(moving,shop.plan.carry(items,selected,moving))=="":
 					_move(Vector2i(x,y))
 					return
+	if Cat.wall(moving.sku):
+		_hang([moving.turn,moving.x if int(moving.turn)%2==0 else moving.z])
+		return
 	_move(Vector2i(moving.x,moving.z))
+
+## What hangs goes along the walls: [which one, where along it]
+func _hang(at: Array) -> void:
+	moving.turn = int(at[0])%4
+	var last: Vector2i = shop.plan.limits(moving)
+	moving.x = clampi(int(at[1]),0,maxi(0,last.x)) if moving.turn%2==0 else 0
+	moving.z = clampi(int(at[1]),0,maxi(0,last.y)) if moving.turn%2 else 0
+	_show_move()
+
+func _show_move() -> void:
+	var temp: Array = shop.plan.carry(items,selected,moving)
+	status = shop.plan.validate(moving,temp)
+	shop.render(temp,moving.uid)
+	queue_redraw()
 
 func _move(pos: Vector2i,rotating := false) -> void:
 	var last: Vector2i = shop.plan.limits(moving)
@@ -218,21 +254,26 @@ func _move(pos: Vector2i,rotating := false) -> void:
 	moving.z = clampi(pos.y,0,maxi(0,last.y))
 	if not rotating:
 		turn_origin = Vector2i(moving.x,moving.z)
-	status = shop.plan.validate(moving,items)
-	var temp := items.duplicate()
-	temp[selected] = moving
-	shop.render(temp,moving.uid)
-	queue_redraw()
+	moving.erase("on")
+	moving.erase("slot")
+	moving.merge(shop.plan.perch(moving,items),true)      # (a small thing over a table stands on it)
+	_show_move()
 
+## One step back: the piece, and whatever stood on it
 func _snapshot() -> void:
-	history.append([selected,items[selected].duplicate()])
+	var was := {}
+	for i in items.size():
+		if i==selected or (items[i].has("on") and int(items[i].on)==int(items[selected].uid)):
+			was[i] = items[i].duplicate()
+	history.append([selected,was])
 	dirty = true
 
 func _put() -> void:
-	if shop.plan.validate(moving,items)!="":
+	var temp: Array = shop.plan.carry(items,selected,moving)
+	if shop.plan.validate(moving,temp)!="":
 		return
 	_snapshot()
-	items[selected] = moving
+	items = temp
 	_cancel_move()
 
 func _cancel_move() -> void:
@@ -247,7 +288,8 @@ func _undo() -> void:
 		return
 	var old: Array = history.pop_back()
 	selected = old[0]
-	items[selected] = old[1]
+	for i in old[1]:
+		items[i] = old[1][i]
 	if items[selected].room!="":
 		room = items[selected].room
 		_position_camera()
@@ -297,12 +339,21 @@ func action(cmd: String) -> void:
 	elif cmd=="store":
 		if not items.is_empty() and items[selected].room!="":
 			_snapshot()
-			items[selected].room = ""
-			items[selected].erase("original")
+			var away: Dictionary = items[selected].duplicate()
+			away.room = ""
+			for key in ["original","on","slot"]:
+				away.erase(key)
+			items = shop.plan.carry(items,selected,away)
 			status = ""
 			_cancel_move()
 	elif not moving.is_empty():
 		var p := Vector2i(moving.x,moving.z)
+		if Cat.wall(moving.sku) and cmd in ["turn","left","right","up","down"]:
+			if cmd=="turn":
+				_hang([int(moving.turn)+1,moving.x+moving.z])
+			else:
+				_hang(shop.plan.step_wall(moving,{"left":Vector2i.RIGHT,"right":Vector2i.LEFT,"up":Vector2i.DOWN,"down":Vector2i.UP}[cmd]))
+			return
 		match cmd:
 			"back": _cancel_move()
 			"ok": _put()
@@ -340,15 +391,23 @@ func _point(pos: Vector2,pressed: bool) -> void:
 	var local := area.size*(_grid().end-p)/_grid().size
 	if moving.is_empty():
 		if pressed:
-			for rugs in [false,true]:
+			for layer in 4:                      # (from the top: what stands on something, what hangs, the furniture, the rugs)
 				for i in items.size():
-					if items[i].room==room and Cat.Home.rug(items[i].sku)==rugs and shop.plan.footprint(items[i]).has_point(local+area.position):
+					if items[i].room==room and _layer(items[i])==layer and shop.plan.shown(items[i],items).grow(0.1 if layer==1 else 0.0).has_point(local+area.position):
 						_select(i)
 						_pick()
 						return
 	elif pressed or drag:
 		drag = true
+		if Cat.wall(moving.sku):
+			_hang(shop.plan.nearest_wall(room,moving.sku,local))
+			return
 		_move(Vector2i((local*2-Vector2(Cat.cells(moving.sku,moving.turn))/2).round()))
+
+func _layer(piece: Dictionary) -> int:
+	if piece.has("on"):
+		return 0
+	return 1 if Cat.wall(piece.sku) else (3 if Cat.Home.rug(piece.sku) else 2)
 
 func input(e: InputEvent) -> void:
 	if e is InputEventMouseButton or e is InputEventScreenTouch:
@@ -394,6 +453,9 @@ func input(e: InputEvent) -> void:
 
 func _dimensions(id: String,r := 0) -> String:
 	var xy := Cat.cells(id,r)
+	if Cat.wall(id):
+		var wide := "%.1f"%(Cat.model(id)[4]*0.5)
+		return Loc.t("mob_wide")%(wide.replace(".",",") if Loc.comma() else wide)
 	var metres := "%.1f × %.1f m"%[xy.x*0.5,xy.y*0.5]
 	return "%d × %d %s   ·   "%[xy.x,xy.y,Loc.t("mob_cells")]+(metres.replace(".",",") if Loc.comma() else metres)
 
@@ -544,7 +606,7 @@ func _plan_edges(frame: Rect2) -> void:
 	_tools(_board(),frame)
 
 func _tile_rect(piece: Dictionary,frame: Rect2,k: float) -> Rect2:
-	var r: Rect2 = shop.plan.footprint(piece)
+	var r: Rect2 = shop.plan.shown(piece,items)
 	r.position -= shop.plan.rooms[piece.room].area.position
 	return Rect2(frame.end-r.end*k*2,r.size*k*2)
 
@@ -584,9 +646,14 @@ func _floor_plan(frame: Rect2) -> void:
 	if _lesson()!="":
 		_draw_tutorial()
 	else:
-		var message: String = Loc.t(status) if status!="" else Loc.t("mob_drag" if not moving.is_empty() else "mob_legend")
+		var message: String = Loc.t(status) if status!="" else Loc.t(_moving_tip() if not moving.is_empty() else "mob_legend")
 		_pen(message,Rect2(50,561,724,39),23,BLUE if status=="" else RED)
 		_label(Loc.t("mob_grid")%[cfg.grid.x,cfg.grid.y],Rect2(50,603,724,31),17,INK)
+
+func _moving_tip() -> String:
+	if Cat.wall(moving.sku):
+		return "mob_drag_wall"
+	return "mob_drag_top" if moving.sku in Cat.SMALL else "mob_drag"
 
 func _lesson() -> String:
 	if tutorial_index<0 or status in ["mob_changed","mob_write"]:
@@ -642,6 +709,10 @@ func _draw_list() -> void:
 		_sketch(it.sku,row.position+Vector2(33,30),1.0)
 		_pen(Cat.title(it.sku),Rect2(row.position+Vector2(73,0),Vector2(311,34)),24 if chosen else 21,BLUE if chosen else INK,chosen,true)
 		var where: String = Loc.t("mob_"+it.room) if it.room!="" else Loc.t("mob_stored")
+		if it.has("on"):
+			var under: Dictionary = shop.plan.host(it,items)
+			if not under.is_empty():
+				where += "  ·  "+Loc.t("mob_over")%Cat.title(under.sku)
 		if it.uid<0:
 			where += "  ·  "+Loc.t("mob_original")
 		_label(where,Rect2(row.position+Vector2(74,36),Vector2(308,22)),15,RED if idx==tutorial_index else MUTED,true)

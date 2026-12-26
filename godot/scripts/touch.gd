@@ -115,7 +115,7 @@ func _scooter_race(g) -> bool:
 
 # These full-screen activities take taps directly, including the first finger.
 func _activity_owns_touch(g) -> bool:
-	return g != null and (g.get("phase") in ["mazo","petanca","perdices","recreo","sintrom","archivo","olivas","recuerdos","concierto","roscon"] or (g.get("phase")=="paseitos" and not _scooter_race(g)) or (g.get("gacha") != null and g.gacha.busy())
+	return g != null and (g.get("phase") in ["mazo","petanca","perdices","recreo","sintrom","archivo","coartadas","rosco","descansemos","olivas","recuerdos","concierto","roscon"] or (g.get("phase")=="paseitos" and not _scooter_race(g)) or (g.get("gacha") != null and g.gacha.busy())
 		or (g.get("phase") == "boxing" and g.get("boxing") != null and g.boxing.get("state") == "offer"))
 
 func refresh_activity() -> void:

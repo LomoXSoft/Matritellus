@@ -84,6 +84,22 @@
       "cuando": "Tras la cooperativa, habla con el Koke en el ferial. Pasa por el ropero de Cavernas y la taquilla de la plaza de toros.",
       "premio": "5 PC, entrada con las carreras y portada en la hemeroteca"},
 
+    {"id": "coartadas", "dev": ["coartadas"], "tipo": "historia", "titulo": "co_title", "da": "El alcalde", "necesita": ["autos"], "golismeo": false,
+      "abierta": "fn:coartadas.available", "hecha": "fn:coartadas.done", "ahora": "fn:coartadas.active", "detalle": "coartadas", "script": "coartadas", "marca": 22,
+      "cuando": "La mañana siguiente a la noche del taxi, el alcalde llama. Recoge el acta y enséñale a cada vecino la prueba que tumba su coartada: cuatro puertas un día y cinco al siguiente.", "premio": "5 PC, la cinta de la entrada y portada"},
+
+    {"id": "rosco", "dev": ["rosco"], "tipo": "historia", "titulo": "ro_title", "da": "La Paca", "necesita": ["coartadas"], "golismeo": false,
+      "abierta": "fn:rosco.available", "hecha": "fn:rosco.done", "ahora": "fn:rosco.active", "detalle": "rosco", "script": "rosco", "marca": 23,
+      "cuando": "Al tener la cinta. Mírala en tu casa, pide en Radio Patio (16–22) el programa de aquella noche y vuelve a mirarla.", "premio": "5 PC, portada y el rosco de palabros en Radio Patio"},
+
+    {"id": "descansemos", "dev": ["descansemos"], "tipo": "historia", "titulo": "qp_title", "da": "La Maruja", "necesita": ["rosco"], "golismeo": false,
+      "abierta": "fn:descansemos.available", "hecha": "fn:descansemos.done", "ahora": "fn:descansemos.active", "detalle": "descansemos", "script": "descansemos", "marca": 24,
+      "cuando": "La mañana siguiente a ver la cinta entera. Enséñasela a la Maruja en la plaza (9–21), sube al templete y saca los papeles por su orden: el último es la cinta.", "premio": "10 PC, +20 de confianza con los quince vecinos que hablan y portada"},
+
+    {"id": "cierre", "dev": ["cierre"], "tipo": "historia", "titulo": "fin_title", "da": "Nadie: tu cama", "necesita": ["descansemos"], "golismeo": false,
+      "abierta": "fn:cierre.available", "hecha": "fn:cierre.done", "ahora": "fn:cierre.active", "detalle": "cierre", "script": "cierre", "marca": 25,
+      "cuando": "La noche después de la plaza. Duerme en tu casa, a la hora que sea, y al despertar sal a la calle.", "premio": "Tu nombre en la calle, el título y los créditos"},
+
     {"id": "menu", "dev": ["menu"], "script": "game", "marca": 1, "tipo": "encargo", "titulo": "josefa_menu_title", "da": "Josefa", "necesita": ["movil"],
       "abierta": "negocio:informatica", "hecha": "stat:menu_done", "ahora": "lado:menu", "txt": "log_josefa_open",
       "ve": "negocio:informatica !fase:free | stat:menu_seen | stat:menu_done",

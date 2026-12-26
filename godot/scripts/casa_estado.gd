@@ -28,10 +28,20 @@ const STAIRS := Rect2(4.6, 6.4, 1.0, 4.0)           # the flight
 const UP := 3.0                     # how far up the upper floor is
 const UPPER := Rect2(0.6, 10.8, 8.0, 6.0)           # the upper floor
 const WALL := 0.4                   # how thick a wall between two rooms is
+# the epilogue «Echar perlas a los cerdos» (guion/fable/epilogo.md, 26 Dec 2026): only with the upper floor
+const HUECO := Rect2(-1.05, 0.28, 0.57, 0.56)       # the hole where the money was, in the back wall under the graffiti (x, y, wide, high)
+const PORTILLO := Vector2(3.35, 4.15)               # the way out to the patio, beside the door to the stairs (along x)...
+const PORTILLO_H := 1.95                            # ...and how high it is
+const PATIO := Rect2(-0.3, 6.4, 4.5, 4.0)           # the patio (x, z, wide, deep): two thirds of what is behind that wall
+const GORRINERA := Rect2(-2.7, 6.4, 2.25, 4.0)      # the pigsty: the other third
+const CANCELA := Vector2(8.7, 9.5)                  # the wicket in the low wall between them (along z)
 
 var state := 1
 var cfg := {}                       # what casa_dentro.gd lends it: "dia" (the day's light in the windows)
 var props := 0
+var epilogo := 0                    # 0 the loose bricks, 1 the hole open, 2 boarded up, and the patio with its way out
+var patio = null                    # casa_patio.gd, for its lanterns and its wicket (null: not built)
+var aire: Array = []                # what is in the open air (off the indoor layer; casa_dentro.gd shows it while you are in the house)
 
 func _material(key) -> Material:
 	if _mats.has(key):
@@ -101,9 +111,10 @@ func _tiles(a: int, b: int, metres: float, n: int, boards := false) -> StandardM
 	return m
 
 ## `at`: where the set stands in the world (casa_dentro.gd's own transform); `which`: 1 to 5
-func build(world, at: Transform3D, which: int, lend: Dictionary) -> void:
+func build(world, at: Transform3D, which: int, lend: Dictionary, stage := 0) -> void:
 	W = world
 	state = which
+	epilogo = stage if which >= 5 else 0
 	cfg = lend
 	level = at.origin.y
 	transform = at
@@ -115,9 +126,18 @@ func build(world, at: Transform3D, which: int, lend: Dictionary) -> void:
 		_sitting()
 	if state >= 5:
 		_upstairs()
+		_sign()
 	home()
 	_commit()
 	_indoors(self)
+	if epilogo >= 1:                                 # (loaded, not preloaded: it reads this script's sizes)
+		patio = load("res://scripts/casa_patio.gd").new()
+		patio.build(W, at, epilogo)
+		aire = patio.hand_over(self)
+		pieces += patio.pieces
+		W.remove_child(patio)
+		patio.queue_free()
+		patio = {"lamps": patio.lamps, "gate": patio.gate}
 
 func _indoors(n: Node) -> void:
 	if n is MeshInstance3D:
@@ -126,6 +146,7 @@ func _indoors(n: Node) -> void:
 		_indoors(c)
 
 ## the rooms of this state, for casa_dentro.gd's camera: [name, x0, x1, z0, z1, floor's height, the wall the camera hangs on]
+## (and, under the sky, how high it may hang)
 func rooms() -> Array:
 	var out: Array = [["sala", X0, (WIDE if state >= 2 else X1), 0.0, D, 0.0, "z0"]]
 	if state >= 3:
@@ -135,6 +156,9 @@ func rooms() -> Array:
 	if state >= 5:
 		out.append(["escalera", STAIRS.position.x, STAIRS.end.x, STAIRS.position.y, STAIRS.end.y, 0.0, "z0"])
 		out.append(["arriba", UPPER.position.x, UPPER.end.x, UPPER.position.y, UPPER.end.y, UP, "z0"])
+	if epilogo >= 2:
+		out.append(["patio", PATIO.position.x, PATIO.end.x, PATIO.position.y, PATIO.end.y, 0.0, "x1", 3.6])
+		out.append(["gorrinera", GORRINERA.position.x, GORRINERA.end.x, GORRINERA.position.y, GORRINERA.end.y, 0.0, "x1", 3.6])
 	return out
 
 # ---------------- pieces of a room ----------------
@@ -235,6 +259,10 @@ func _main() -> void:
 	var floor_k = "barro" if state < 2 else "hidraulica"
 	_floor(Rect2(X0, 0.0, x1 - X0, D), 0.0, floor_k)
 	var back: Array = [[BACK_DOOR.x, BACK_DOOR.y, 2.05]] if state >= 5 else []
+	if state >= 5:
+		back.append([HUECO.position.x, HUECO.end.x, HUECO.end.y])
+	if epilogo >= 2:
+		back.append([PORTILLO.x, PORTILLO.y, PORTILLO_H])
 	var left: Array = [[LEFT_DOOR.x, LEFT_DOOR.y, 2.05]] if state >= 3 else []
 	var right: Array = [[RIGHT_DOOR.x, RIGHT_DOOR.y, 2.05]] if state >= 4 else []
 	_wall(Vector2(X0, D), Vector2(x1, D), 0.0, Vector3(0, 0, -1), back, "cal", "anil")
@@ -242,9 +270,14 @@ func _main() -> void:
 	_wall(Vector2(x1, 0.0), Vector2(x1, D), 0.0, Vector3(-1, 0, 0), right, "cal", "anil")
 	_wall(Vector2(X0, 0.0), Vector2(x1, 0.0), 0.0, Vector3(0, 0, 1), [], "cal", "anil")
 	box(X0, 0.95, 0.0, x1 - X0, 0.03, 0.012, 0xf4f1ea)                        # a white line over the blue, all round
-	box(X0, 0.95, D - 0.012, x1 - X0, 0.03, 0.012, 0xf4f1ea)
-	for x in [X0, x1 - 0.012]:
-		box(x, 0.95, 0.0, 0.012, 0.03, D, 0xf4f1ea)
+	# (the other three broken off at the doors: until 26 Dec 2026 it went on across them in the air)
+	var doors := back.filter(func(h): return float(h[2]) > 0.95)
+	for s in _between(X0, x1, doors):
+		box(s.x, 0.95, D - 0.012, s.y - s.x, 0.03, 0.012, 0xf4f1ea)
+	for s in _between(0.0, D, left):
+		box(X0, 0.95, s.x, 0.012, 0.03, s.y - s.x, 0xf4f1ea)
+	for s in _between(0.0, D, right):
+		box(x1 - 0.012, 0.95, s.x, 0.012, 0.03, s.y - s.x, 0xf4f1ea)
 	# the street door from inside: green now, its frame, a mat
 	box(-0.62, 0.0, 0.0, 0.1, 2.25, 0.06, 0x3a2a1e)
 	box(0.52, 0.0, 0.0, 0.1, 2.25, 0.06, 0x3a2a1e)
@@ -267,7 +300,8 @@ func _main() -> void:
 	# the kitchen along the back wall, right of the bed: cupboards under a worktop, the sink, the cooker, cupboards
 	# over them on a wall of white tiles, a fridge at the end
 	var kx0 := 1.0
-	var kx1 := 4.3 if state >= 5 else 5.9
+	var kx1 := 3.2 if epilogo >= 2 else (4.3 if state >= 5 else 5.9)      # (shorter with the way out to the patio beside it)
+	var hob := minf(kx0 + 1.9, kx1 - 0.65)
 	box(kx0, 0.95, D - 0.012, kx1 - kx0, 0.75, 0.012, "azulejo")
 	box(kx0, 0.0, D - 0.6, kx1 - kx0, 0.86, 0.6, 0xf0ece2)
 	box(kx0 - 0.02, 0.86, D - 0.64, kx1 - kx0 + 0.04, 0.04, 0.64, "encimera")
@@ -277,12 +311,132 @@ func _main() -> void:
 		box(kx0 + (i + 0.5) * (kx1 - kx0) / n - 0.06, 0.72, D - 0.64, 0.12, 0.02, 0.02, 0x8a8c90)
 	box(kx0 + 0.7, 0.9, D - 0.5, 0.6, 0.012, 0.4, 0xb8bcc0)                    # the sink, its tap
 	box(kx0 + 0.98, 0.9, D - 0.12, 0.04, 0.22, 0.04, 0x8a8c90)
-	box(kx0 + 1.9, 0.9, D - 0.55, 0.6, 0.012, 0.5, 0x1e1e20)                   # the hob
+	box(hob, 0.9, D - 0.55, 0.6, 0.012, 0.5, 0x1e1e20)                   # the hob
 	for i in range(4):
-		drum(Vector3(kx0 + 2.05 + (i % 2) * 0.3, 0.912, D - 0.42 + (i >> 1) * 0.24), 0.09, 0.09, 0.006, 0x3a3a3e, 10)
+		drum(Vector3(hob + 0.15 + (i % 2) * 0.3, 0.912, D - 0.42 + (i >> 1) * 0.24), 0.09, 0.09, 0.006, 0x3a3a3e, 10)
 	box(kx0 + 0.2, 1.75, D - 0.36, kx1 - kx0 - 0.4, 0.7, 0.36, 0xf0ece2)        # the cupboards over it
 	solid(Vector3((kx0 + kx1) / 2.0, 0.45, D - 0.3), Vector3(kx1 - kx0, 0.9, 0.6))
 	_lamp(Vector3(4.3, TALL - 0.6, 2.6))
+
+## the stretches of a line from `a` to `b` that its doors leave
+func _between(a: float, b: float, holes: Array) -> Array:
+	var out: Array = []
+	var from := a
+	var order := holes.duplicate()
+	order.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
+	for h in order:
+		out.append(Vector2(from, float(h[0])))
+		from = float(h[1])
+	out.append(Vector2(from, b))
+	return out
+
+# ---------------- the epilogue: the sign on the back wall, and the way out to the patio ----------------
+## Under your peña's graffiti, where the bed's head goes: a square of loose bricks where the lime fell off when the
+## wall was strengthened, with the masons' note on it (its words are the game's); the hole they leave, with an open box,
+## rubber bands and what is left of the notes, and daylight at its other end; and the hole shut with a little door of
+## wood that does not open. Nothing of it stands out more than a finger: the bed goes back against it.
+func _sign() -> void:
+	const ADOBE := 0x9a7049
+	var h := HUECO
+	var x0 := h.position.x
+	var x1 := h.end.x
+	var y0 := h.position.y
+	var y1 := h.end.y
+	var n := Vector3(0, 0, -1)
+	quad(Vector3(x0, 0, D), Vector3(x1, 0, D), Vector3(x1, y0, D), Vector3(x0, y0, D), "anil", n)      # (the wall under the hole, and all of it solid)
+	solid(Vector3(h.get_center().x, TALL / 2.0, D + 0.2), Vector3(h.size.x, TALL, 0.4))
+	var deep := WALL if epilogo == 1 else 0.11
+	var lip := D - 0.01 if epilogo < 2 else D        # (from the earth round it, a finger's breadth out of the wall)
+	quad(Vector3(x0, y0, lip), Vector3(x1, y0, lip), Vector3(x1, y0, D + deep), Vector3(x0, y0, D + deep), ADOBE, Vector3.UP)
+	quad(Vector3(x0, y1, lip), Vector3(x1, y1, lip), Vector3(x1, y1, D + deep), Vector3(x0, y1, D + deep), ADOBE, Vector3.DOWN)
+	quad(Vector3(x0, y0, lip), Vector3(x0, y1, lip), Vector3(x0, y1, D + deep), Vector3(x0, y0, D + deep), ADOBE, Vector3(1, 0, 0))
+	quad(Vector3(x1, y0, lip), Vector3(x1, y1, lip), Vector3(x1, y1, D + deep), Vector3(x1, y0, D + deep), ADOBE, Vector3(-1, 0, 0))
+	if epilogo != 1:
+		quad(Vector3(x0, y0, D + deep), Vector3(x1, y0, D + deep), Vector3(x1, y1, D + deep), Vector3(x0, y1, D + deep), 0x241a12, n)
+	if epilogo >= 2:
+		# made good round it, in white; the little door: a frame, two boards, two straps and a staple with its peg
+		var f := 0.055
+		for b in [[x0 - f, y0 - f, h.size.x + 2.0 * f, f], [x0 - f, y1, h.size.x + 2.0 * f, f], [x0 - f, y0, f, h.size.y], [x1, y0, f, h.size.y]]:
+			box(b[0], b[1], D - 0.014, b[2], b[3], 0.03, 0x5a3a22)
+		for k in range(3):
+			box(x0 + 0.005 + k * h.size.x / 3.0, y0 + 0.005, D + 0.006, h.size.x / 3.0 - 0.01, h.size.y - 0.01, 0.03, [0x8a6240, 0x7d5838, 0x86603f][k])
+		for y in [y0 + 0.09, y1 - 0.13]:
+			box(x0 + 0.01, y, D - 0.004, h.size.x * 0.72, 0.04, 0.012, 0x26262a)
+		box(x1 - 0.1, h.get_center().y - 0.035, D - 0.008, 0.05, 0.07, 0.016, 0x26262a)
+		_way_out()
+		return
+	# the lime gone round it: the earth of the wall, with a ragged edge
+	var edge := [Vector2(-1.21, 0.17), Vector2(-1.24, 0.36), Vector2(-1.16, 0.6), Vector2(-1.22, 0.82), Vector2(-1.1, 0.92), Vector2(-0.86, 0.89), Vector2(-0.6, 0.93), Vector2(-0.38, 0.86), Vector2(-0.33, 0.66), Vector2(-0.4, 0.45), Vector2(-0.32, 0.2), Vector2(-0.52, 0.13), Vector2(-0.8, 0.18), Vector2(-1.02, 0.12)]
+	var rim := [Vector2(x0, y0), Vector2(x0, 0.4), Vector2(x0, 0.6), Vector2(x0, y1), Vector2(x0, y1), Vector2(-0.86, y1), Vector2(-0.6, y1), Vector2(x1, y1), Vector2(x1, 0.66), Vector2(x1, 0.45), Vector2(x1, y0), Vector2(-0.6, y0), Vector2(-0.8, y0), Vector2(x0, y0)]
+	for i in range(edge.size()):
+		var j := (i + 1) % edge.size()
+		var q := [edge[i], edge[j], rim[j], rim[i]]
+		tri(Vector3(q[0].x, q[0].y, D - 0.01), Vector3(q[1].x, q[1].y, D - 0.01), Vector3(q[2].x, q[2].y, D - 0.01), ADOBE, n)
+		if (q[2] as Vector2).distance_to(q[3]) > 0.001:
+			tri(Vector3(q[0].x, q[0].y, D - 0.01), Vector3(q[2].x, q[2].y, D - 0.01), Vector3(q[3].x, q[3].y, D - 0.01), ADOBE, n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 300000
+	const CLAY := [0xa9583a, 0x9c4f35, 0xb4633f, 0xa05a40]
+	if epilogo == 0:
+		# seven courses laid dry, a little out of line, no lime between them
+		var tall := h.size.y / 7.0
+		for r in range(7):
+			var x := x0 - (0.13 if r % 2 == 1 else 0.0)
+			while x < x1 - 0.02:
+				var a := maxf(x, x0) + 0.007
+				var b := minf(x + 0.27, x1) - 0.007
+				if b - a > 0.03:
+					box(a, y0 + r * tall + 0.004, D - rng.randf_range(-0.03, 0.014), b - a, tall - rng.randf_range(0.01, 0.018), 0.07, CLAY[rng.randi() % 4])
+				x += 0.27
+		# the note, on a nail
+		_put(Vector3(h.get_center().x + 0.06, 0.66, D - 0.019), PI)
+		_xf = _xf * Transform3D(Basis(Vector3(0, 0, 1), 0.07), Vector3.ZERO)
+		box(-0.075, -0.1, 0.0, 0.15, 0.2, 0.003, 0xf4efdc)
+		for k in range(5):
+			box(-0.055, 0.045 - k * 0.028, 0.003, 0.11 - 0.03 * (k % 2), 0.007, 0.001, 0x3a4a7a)
+		box(-0.006, 0.075, 0.0, 0.012, 0.012, 0.008, 0x55565a)
+		home()
+		return
+	# open: the bricks taken out, on the floor under it; the box with its lid off, the bands, the scraps
+	for k in range(7):
+		_put(Vector3(-1.03 + (k % 3) * 0.24 + 0.05 * float(k / 3), 0.075 * float(k / 3), D - 0.2 + 0.03 * (k % 2)), rng.randf_range(-0.3, 0.3))
+		box(-0.12, 0.0, -0.06, 0.24, 0.07, 0.12, CLAY[k % 4])
+	home()
+	_put(Vector3(x0 + 0.15, y0 + 0.002, D + 0.17), 0.22)
+	for b in [[-0.12, 0.0, -0.09, 0.24, 0.012, 0.18], [-0.12, 0.012, -0.09, 0.24, 0.11, 0.012], [-0.12, 0.012, 0.078, 0.24, 0.05, 0.012], [-0.12, 0.012, -0.078, 0.012, 0.11, 0.156], [0.108, 0.012, -0.078, 0.012, 0.11, 0.156]]:
+		box(b[0], b[1], b[2], b[3], b[4], b[5], 0x7a5232)
+	_xf = _xf * Transform3D(Basis(Vector3(1, 0, 0), -1.15), Vector3(0.0, 0.03, 0.125))
+	box(-0.125, 0.0, -0.006, 0.25, 0.012, 0.185, 0x8a6240)
+	home()
+	for k in range(13):                                    # what the pigs left of the notes: corners and strips, lilac
+		var at := Vector3(rng.randf_range(x0 + 0.05, x1 - 0.05), y0 + 0.004 + 0.002 * k, D + rng.randf_range(0.02, 0.36))
+		if k < 4:
+			at = Vector3(x0 + 0.09 + 0.045 * k, y0 + 0.016 + 0.004 * k, D + 0.14 + 0.03 * (k % 2))      # (in the box)
+		if k > 10:
+			at = Vector3(-0.95 + 0.3 * (k - 11), 0.004, D - 0.42 - 0.1 * (k - 11))                      # (and two on the floor)
+		_put(at, rng.randf() * TAU)
+		var w := rng.randf_range(0.035, 0.075)
+		var c: int = [0xa07ab0, 0xb796c4, 0x8f6aa3][k % 3]
+		tri(Vector3(-w, 0, -0.03), Vector3(w * 0.8, 0, -0.034), Vector3(w, 0.004, 0.012), c, Vector3.UP)
+		tri(Vector3(-w, 0, -0.03), Vector3(w, 0.004, 0.012), Vector3(-w * 0.5, 0, 0.036), c, Vector3.UP)
+		home()
+	for k in range(7):                                     # the bands of the wads
+		_put(Vector3(x0 + 0.3 + 0.035 * (k % 4) + 0.02 * (k % 3), y0 + 0.008, D + 0.05 + 0.045 * k), k * 1.1)
+		var r := 0.026 + 0.004 * (k % 3)
+		for j in range(8):
+			var a := TAU * j / 8.0
+			var b2 := TAU * (j + 1) / 8.0
+			bar(Vector3(cos(a) * r * 1.5, 0, sin(a) * r), Vector3(cos(b2) * r * 1.5, 0, sin(b2) * r), 0.006, 0.006, [0xb8603a, 0xc9a23a, 0xa8443a][k % 3])
+		home()
+
+## the way out to the patio, between the kitchen and the stairs: its floor, its cheeks, its frame
+func _way_out() -> void:
+	var a := PORTILLO.x
+	var b := PORTILLO.y
+	_through(a, b, D, PATIO.position.y, 0.0, PORTILLO_H, "hidraulica")
+	box(a - 0.08, 0.0, D - 0.03, 0.08, PORTILLO_H + 0.08, 0.08, 0x5a3a22)
+	box(b, 0.0, D - 0.03, 0.08, PORTILLO_H + 0.08, 0.08, 0x5a3a22)
+	box(a - 0.08, PORTILLO_H, D - 0.03, b - a + 0.16, 0.08, 0.08, 0x5a3a22)
 
 # ---------------- the bathroom ----------------
 ## Through the left wall: white tiles to the height of a man, a bath, the basin under its mirror, the pan, a window

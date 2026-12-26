@@ -113,6 +113,8 @@ func _apply() -> void:
 	for o in [G.get("casa"), G.world.get("casa_fuera") if G.get("world") != null else null]:      # (its inside: casa_dentro.gd; its front: Pretil's casa_fuera.gd)
 		if o != null and o.has_method("set_state"):
 			o.set_state(e)
+		if o != null and o.has_method("set_epilogo"):      # (the wall at the back and what is behind it: 0 loose bricks, 1 open, 2 the yard)
+			o.set_epilogo(int(G.stats.get("epilogo", 0)))
 
 # ---------------- Tía Paca, when you have been idle ----------------
 ## The user, 25 Nov 2026: "Si en 24 horas no has empezado alguna misión [que] tenías disponible y siempre que no tengas
@@ -549,10 +551,11 @@ func agenda() -> Array:
 	var now: String = Loc.t("casa_e%d" % built())
 	if pending_work() >= 0:
 		return [Loc.t("casa_title"), Loc.t("log_casa_obra") % [Loc.t("casa_e%d" % pending_work()), _eur(owed())]]
+	var tail: String = G.epilogo.log_tail() if G.get("epilogo") != null and built() >= TOP else ""      # (the epilogue: the wall that sounds hollow; its patio and its pigs)
 	if owed() > 0:
-		return [Loc.t("casa_title"), Loc.t("log_casa_debe") % [now, _eur(owed())]]
+		return [Loc.t("casa_title"), Loc.t("log_casa_debe") % [now, _eur(owed())] + tail]
 	if built() >= TOP:
-		return [Loc.t("casa_title"), Loc.t("log_casa_top")]
+		return [Loc.t("casa_title"), Loc.t("log_casa_top") + tail]
 	return [Loc.t("casa_title"), Loc.t("log_casa_propia") % now]
 
 ## 10.000 €, the Spanish way

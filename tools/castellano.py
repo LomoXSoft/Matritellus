@@ -42,7 +42,7 @@ espirituao=esmirriado;espirituá=esmirriada
 quea=queda;ánde=dónde;cosías=cosidas;repartías=repartidas;peo=pedo;güevos=huevos;ostia=hostia;ostias=hostias;habís=habéis;almenaque=almanaque;almenaques=almanaques;malacatones=melocotones;charrar=charlar;golismeo=cotilleo;exagerá=exagerada;toítas=toditas;enramos=ramos;afilotos=prisas;serenero=pañuelo;bolo=bobo;lenzón=lona;lenzones=lonas""")
 KEEP_AO=set('bacalao cacao wenceslao mao ssao'.split())
 IMP=set('acordaos alcanzaos arrimaos'.split())
-KEEP_IO=set('avío brío crío envío frío fríos fío lío líos mío míos pío río sonrío tío trío vacío rocío notarío críos tíos desafío confío enfrío'.split())
+KEEP_IO=set('avío brío crío envío frío fríos fío lío líos mío míos pío río sonrío tío trío vacío rocío notarío críos tíos desafío confío enfrío vacíos ríos envíos desafíos navío navíos sombrío sombríos bravío bravíos judío judíos rocíos'.split())
 KEEP_A=set("acá ajá allá cuá está mamá ojalá panamá papá pá quizá sofá á llá cá atrás demás además estás más jamás nicolás tomás tás machacás compás detrás trás".split())
 FUT=set("acostumbrá burrá cerrá colorá dorá enterrá forrá inspirá morá operá retirá temporá tirá sagrás enterrás cobrá sobrá exagerá".split())
 IA=set("bienvenía desagradecía desagradecías agradecía agradecías desteñías dormía elegía encendía escondía escondías favorecía jodía perdía recogías repartías salía tendía torcía torcías cumplía cogía partía mordía repetía medía metías vestía comía conocía entendía".split())  # solo por contexto (ver FEM)

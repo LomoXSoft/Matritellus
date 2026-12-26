@@ -35,7 +35,7 @@ class PCFingerprintsTest(unittest.TestCase):
             self.write('scripts/' + name + '.gd', name)
         self.write('scripts/lotes.gd', 'const CACHE_SCRIPTS := ["casas", "fachada_test"]')
         self.write('scripts/fachada_test.gd', 'facade')
-        for name in ('data/map.json', 'data/aceras_suelos.json', 'data/medianeras.json', 'assets/texturas/brick/set.json',
+        for name in ('data/map.json', 'data/aceras_suelos.json', 'data/aceras_esquinas_pisar.json', 'data/medianeras.json', 'assets/texturas/brick/set.json',
                      'assets/ies/bandera.png', 'scripts/sitios_cache.gd', 'scripts/plaza.gd'):
             self.write(name, name)
         self.write('envio/sello.txt', '20261219-pc-test')
@@ -66,7 +66,8 @@ class PCFingerprintsTest(unittest.TestCase):
         previous = self.fingerprints()
         for name in ('scripts/casas_calles.gd', 'scripts/aceras_lotes.gd', 'scripts/world.gd', 'scripts/fachada_test.gd',
                      'assets/texturas/brick/set.json', 'data/map.json', 'envio/casas_calles.tab',
-                     'data/medianeras.json', 'scripts/medianeras.gd'):
+                     'data/medianeras.json', 'scripts/medianeras.gd', 'scripts/cuadros.gd',
+                     'data/aceras_suelos.json', 'data/aceras_esquinas_pisar.json'):
             with self.subTest(name=name):
                 self.write(name, 'changed')
                 new = self.fingerprints()

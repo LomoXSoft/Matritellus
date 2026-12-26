@@ -11,6 +11,7 @@ var panel
 var state := {}
 var plan := Plan.new()
 var renovation := -1
+var yard := false
 var models := {}
 var shops := {}
 var here := ""
@@ -20,6 +21,7 @@ var home_hint := false
 var shop_hint := false
 var sleeper: Node3D
 var quilt: Node3D
+var _away := []                      # (uids hidden for a scene: clear_for)
 
 func setup(game) -> void:
 	G = game
@@ -61,6 +63,7 @@ func _rebuild_home() -> void:
 		G.stand_up()
 	rise()
 	renovation = G.casa.state
+	yard = Plan.yard(G.casa)
 	plan.build(G.casa)
 	Cat.Home.furnish(state.items,renovation,plan.rooms)
 	var returned := plan.reconcile(state.items)
@@ -92,7 +95,7 @@ func tick() -> void:
 		restore()
 	if int(state.day)!=G.day_n:
 		_refresh_day()
-	if renovation!=G.casa.state:
+	if renovation!=G.casa.state or yard!=Plan.yard(G.casa):
 		_rebuild_home()
 	here = ""
 	near = -1
@@ -111,7 +114,7 @@ func tick() -> void:
 			break
 
 func can_decorate() -> bool:
-	return G.indoors and G.inside_of==G.casa and G.casa!=null and not state.is_empty() and G.casa.room_at(G.player.p).name!="escalera"
+	return G.indoors and G.inside_of==G.casa and G.casa!=null and not state.is_empty() and not G.casa.room_at(G.player.p).name in Plan.NO_ROOM
 
 func at_editor() -> bool:
 	return G.player.p.distance_to(G.casa.INSIDE+Plan.DECORATE)<0.32
@@ -289,6 +292,34 @@ func store_from_bag(id: String) -> bool:
 	state.next = int(state.next)+1
 	return true
 
+## Something given back or found, straight into storage: once only, however often it is asked for. True if it is there.
+func gift(id: String) -> bool:
+	if state.is_empty() or not is_same(state,G.stats.get("muebles")) or not Cat.known(id):
+		return false
+	if not state.items.any(func(p): return p.sku==id):
+		state.items.append({"uid":int(state.next),"sku":id,"room":"","x":0,"z":0,"turn":0})
+		state.next = int(state.next)+1
+	return true
+
+## Out of the way for a scene: hides whatever stands or hangs over `area` (metres of the house's plan) of a room, with
+## what is on it; `clear_back` puts it back. Nothing saved is touched.
+func clear_for(room: String,area: Rect2) -> void:
+	clear_back()
+	for p in state.get("items",[]):
+		var under := plan.host(p,state.items)
+		var base: Dictionary = p if under.is_empty() else under
+		if base.room==room and models.has(int(p.uid)) and plan.footprint(base).intersects(area):
+			models[int(p.uid)].visible = false
+			models[int(p.uid)].body.collision_layer = 0
+			_away.append(int(p.uid))
+
+func clear_back() -> void:
+	for p in state.get("items",[]):
+		if int(p.uid) in _away and models.has(int(p.uid)):
+			models[int(p.uid)].visible = true
+			models[int(p.uid)].body.collision_layer = 1 if plan.on_floor(p) else 0
+	_away.clear()
+
 func buy(quantity: int) -> String:
 	var error := problem(quantity)
 	if error!="":
@@ -329,9 +360,16 @@ func render(items: Array,ghost := -1) -> void:
 			else:
 				node.build(p.sku)
 			models[uid] = node
-		node.position = plan.centre(p)
+		node.position = plan.centre(p,items)
 		node.rotation.y = -PI*0.5*int(p.turn)
-		node.body.collision_layer = 0 if uid==ghost else 1
+		var open: bool = p.room=="patio"            # (the yard is in the sun, everything else under the house's lamps)
+		if bool(node.get_meta("open",false))!=open:
+			node.set_meta("open",open)
+			for m in node.find_children("*","VisualInstance3D",true,false):
+				m.layers = 1 if open else 1<<10
+		node.body.collision_layer = 0 if uid==ghost or not plan.on_floor(p) else 1
+		if node is Inherited:
+			node.make_room(items.any(func(q): return q.has("on") and int(q.on)==uid and q.room!=""))
 		keep[uid] = true
 	for uid in models.keys():
 		if not keep.has(uid):
@@ -339,7 +377,7 @@ func render(items: Array,ghost := -1) -> void:
 			models.erase(uid)
 
 func apply(items: Array) -> String:
-	if renovation!=G.casa.state or not is_same(state,G.stats.get("muebles")) or items.size()!=state.items.size():
+	if renovation!=G.casa.state or yard!=Plan.yard(G.casa) or not is_same(state,G.stats.get("muebles")) or items.size()!=state.items.size():
 		return "mob_changed"
 	for i in items.size():
 		var p = items[i]
@@ -357,7 +395,7 @@ func apply(items: Array) -> String:
 	var room: Dictionary = plan.rooms[current].duplicate(true)
 	var obstacles: Array = room.blocks
 	for p in items:
-		if p.room==current and not Cat.Home.rug(p.sku):
+		if p.room==current and plan.on_floor(p) and not Cat.Home.rug(p.sku):
 			obstacles.append(plan.footprint(p))
 	room.anchors.append(G.player.p-G.casa.INSIDE)
 	if not plan.connected(room,obstacles):

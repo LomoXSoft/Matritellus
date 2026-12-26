@@ -251,6 +251,14 @@ func _detalle(m: Dictionary) -> Array:
 			return [title,G.sobremesa.objective()]
 		"bego":
 			return [title,G.sintrom.photo_objective()] if G.sintrom!=null and G.sintrom.done() else []
+		"cierre":
+			return [title,G.cierre.objective()] if G.cierre!=null and G.cierre.active() else []
+		"descansemos":
+			return [title,G.descansemos.objective()] if G.descansemos!=null and G.descansemos.available() else []
+		"rosco":
+			return [title,G.rosco.objective()] if G.rosco!=null and G.rosco.available() else []
+		"coartadas":
+			return [title,G.coartadas.objective()] if G.coartadas!=null and G.coartadas.available() else []
 		"autos":
 			return [title,G.autos.objective()] if G.autos!=null and G.autos.available() else []
 		"olivas":

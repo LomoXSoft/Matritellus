@@ -3,7 +3,7 @@ extends RefCounted
 ## Manchego text is new or has changed since its Castilian was written (tools/cas_visto.json): then
 ## python tools/cas_merge.py --draft lote.json, read it, and merge it.
 
-const NAMES := ["n_", "nombres_", "motes_", "ar_q_"]          # (names and nicknames, and the radio's quiz about local words)
+const NAMES := ["n_", "nombres_", "motes_", "ar_q_", "ro_q_v"]          # (names and nicknames, and the radio's quiz about local words)
 var _fmt := RegEx.create_from_string("%(?:\\.\\d+)?[sdf%]|<[a-z_]+>|\\{[A-Za-z_]+\\}")
 var _pairs := RegEx.create_from_string("\\{[^{}|]*\\|[^{}|]*\\}|\\[\\[[^\\[\\]|]*\\|[^\\[\\]|]*\\]\\]")
 ## (what no Castilian text has: «tó», «pa», «ná», «te se», «aluego»... and participles in -ao; El Mercao' and Prao are names)

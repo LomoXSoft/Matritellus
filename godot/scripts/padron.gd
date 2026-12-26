@@ -814,7 +814,7 @@ func plaque() -> void:
 
 # ---------------- your name in people's mouths ----------------
 ## whether `who` (a speaker's shown name) knows you by name: a neighbour of their own from KNOWN of trust; anybody else
-## of the town once TOWN_SHARE of the story's missions are done; nobody before you have a name
+## of the town from the morning of the close (street_knows); nobody before you have a name
 func knows_me(who: String) -> bool:
 	if player_name() == "":
 		return false
@@ -823,7 +823,15 @@ func knows_me(who: String) -> bool:
 		return false
 	if String(n.id) != "":
 		return G.folk.trust(n.id) >= KNOWN
-	return town_share() >= TOWN_SHARE
+	return street_knows()
+
+## whether the people of the street, those with no name of their own, know yours: once the story is over, from the
+## morning you step out of your door and they greet you by it (cierre.gd; the user, 26 Dec 2026: the street waits
+## for the close, the neighbours with a name go on by trust). Modo Golismeo and co-op keep their own rule.
+func street_knows() -> bool:
+	if G.chavisca or G.coop:
+		return town_share() >= TOWN_SHARE
+	return G.get("cierre") != null and G.cierre.done()
 
 ## Use the same story and prerequisites as the Agenda. Free play starts
 ## at the end of the opening chain, with the player already a local.
@@ -842,11 +850,14 @@ func by_name(lines: Array, who: String) -> Array:
 		out.append(_calls_rx.sub(String(l), "$1" + nm, true) if l is String else l)
 	return out
 
-## what is muttered behind your back once the town knows your name: not "the one of Eufrasia's" any more, but you
-func whispers(usual: Array) -> Array:
-	if player_name() == "" or town_share() < TOWN_SHARE:
+## what is muttered behind your back once the town knows your name: not "the one of Eufrasia's" any more, but you;
+## and what the people of the `street` say aloud as they pass you, by your name, after the close (cierre.gd greetings)
+func whispers(usual: Array, street := true) -> Array:
+	if player_name() == "" or not street_knows():
 		return usual
 	var out: Array = usual.filter(func(w): return not String(w).contains("Eufrasia"))
 	for w in Loc.t("whisper_nombre"):
 		out.append(String(w) % player_name())
+	if street and G.get("cierre") != null and G.cierre.done():
+		out.append_array(G.cierre.greetings())
 	return out

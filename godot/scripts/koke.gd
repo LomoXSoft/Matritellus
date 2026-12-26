@@ -587,8 +587,12 @@ func run_tick(dt: float, pp: Vector2) -> void:
 		return
 	if c == null:
 		_out_t += dt
+		_obj_t -= dt
 		if _out_t > OUT_OF_CAR:
 			run_over()
+		elif _obj_t <= 0.0:                          # (out of it: the card and the arrow back to it; it stayed on the fare)
+			_obj_t = 0.5
+			run_show()
 		return
 	_out_t = 0.0
 	for w in _waiting:                               # (the rings stay at their feet)
@@ -853,10 +857,12 @@ func run_show() -> void:
 		return
 	var cash: String = G.trabajos._eur(int(G.side.get("cash", 0)))
 	var tally: String = (Loc.t("obj_kokas_need") % [int(G.side.get("fares", 0)), NEED]) if bool(G.side.get("story", false)) else ""      # (the story run: how many of the three)
-	if G.side["stage"] == "cliente":
-		var from: Vector2 = G.in_car.p if G.in_car != null else G.player.p
-		var w = _nearest_waiting(from)
-		G.hud.set_objective(G._tag(), (Loc.t("obj_kokas_cliente") % cash if G.in_car != null else Loc.t("obj_kokas_coche")) + tally)
+	if G.in_car == null:
+		G.hud.set_objective(G._tag(), Loc.t("obj_kokas_coche") + tally)
+		G.set_target(car.p if car != null and is_instance_valid(car) else null, false)
+	elif G.side["stage"] == "cliente":
+		var w = _nearest_waiting(G.in_car.p)
+		G.hud.set_objective(G._tag(), Loc.t("obj_kokas_cliente") % cash + tally)
 		G.set_target(w["n"].p if w != null else null, false)
 	else:
 		var line: String = G.trabajos._with_street([Loc.t("obj_kokas_viaje")], G.side["to"])[0]      # (no clock of the fare's own: only the shift's, trabajos._timer)

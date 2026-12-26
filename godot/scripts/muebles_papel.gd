@@ -148,6 +148,28 @@ func _icon(board: Transform2D,id: String,model: Array,p: Vector2,k: float) -> vo
 						draw_circle(Vector2(side*9,-3),4,GOLD)
 					_box(Rect2(-23,11,46,5),WOOD,2,line,1)
 					draw_circle(Vector2(0,7),5,light)
+		"mirror":
+			_box(Rect2(-20,-17,40,34),c,3,line,2)
+			_box(Rect2(-15,-12,30,24),Color("b7d4da"),1,line,1)
+			draw_line(Vector2(-9,6),Vector2(1,-8),PAPER,2.5)
+		"frame":
+			_box(Rect2(-18,-15,36,30),c,2,line,2)
+			_box(Rect2(-13,-10,26,20),PAPER,1)
+			draw_colored_polygon(PackedVector2Array([Vector2(-9,-6),Vector2(7,-6),Vector2(3,-2),Vector2(6,1),Vector2(1,6),Vector2(-9,6)]),Color("8f6fae"))
+		"telly":
+			for s in [-1,1]:
+				draw_line(Vector2(0,-12),Vector2(9*s,-21),line,1.6)
+			_box(Rect2(-20,-12,40,27),c,3,line,2)
+			_box(Rect2(-10,-8,26,19),Color("83948f"),5,line,1)
+			for y in [-4,3]:
+				draw_circle(Vector2(-15,y),2.2,GOLD)
+		"clock":
+			_box(Rect2(-11,-20,22,40),c,3,line,2)
+			draw_circle(Vector2(0,-7),8,light)
+			draw_line(Vector2(0,-7),Vector2(0,-13),line,1.6)
+			draw_line(Vector2(0,-7),Vector2(4,-5),line,1.6)
+			draw_line(Vector2(0,4),Vector2(2,12),GOLD,1.6)
+			draw_circle(Vector2(2,13),2.6,GOLD)
 		"pot","bear","ball","doll","cactus":
 			var icon = preload("res://scripts/dibujo_mercao.gd").texture(id)
 			if icon != null:
@@ -171,7 +193,7 @@ func _icon(board: Transform2D,id: String,model: Array,p: Vector2,k: float) -> vo
 			if kind=="chair":
 				_box(Rect2(-11,-17,22,18),c,3,line,2)
 			_box(Rect2(-w,-4,w*2,9),c,2,line,2)
-		"sofa","armchair","pouf":
+		"sofa","armchair","wing","pouf":
 			var w := 18 if kind!="sofa" else 24
 			if kind!="pouf":
 				_box(Rect2(-w+4,-14,2*w-8,20),c,5,line,2)
@@ -179,7 +201,7 @@ func _icon(board: Transform2D,id: String,model: Array,p: Vector2,k: float) -> vo
 			if kind=="sofa":
 				draw_line(Vector2(0,-12),Vector2(0,5),line,1)
 			draw_line(Vector2(-w+5,6),Vector2(w-5,6),line,1.5)
-		"nightstand","lamp","globes","coatstand","plant":
+		"nightstand","lamp","tablelamp","globes","coatstand","plant":
 			draw_line(Vector2(0,-10),Vector2(0,14),line,3)
 			draw_line(Vector2(-10,14),Vector2(10,14),line,3)
 			if kind=="plant" or kind=="coatstand":

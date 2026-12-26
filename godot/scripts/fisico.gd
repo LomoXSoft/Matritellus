@@ -2,7 +2,11 @@ extends RefCounted
 ## Solo progression. All state, including unfinished metres and today's caps,
 ## belongs to the slot. There is deliberately no copy in the creator.
 const Forms := preload("res://scripts/silueta.gd")
+## Two bars since 26 Dec 2026 (a tester: "te puedes poner en forma solo corriendo"; the user: strength and stamina):
+## the gym's weights give strength, the only way to Mazao; running, swimming and pedalling give stamina, which burns the
+## excess and makes you run up to a tenth faster. Each has its own daily cap.
 const KEY := "fisico"
+const FASTER := 0.1
 const MEAL := 34
 const WINE := 17
 const TRAIN := 25
@@ -43,17 +47,32 @@ func pack_visit(save: Dictionary) -> void:
 
 func _record() -> Dictionary:
 	if not G.stats.has(KEY):
-		G.stats[KEY] = {"base":G.comida.width(),"excess":0,"fitness":0,"physique":"",
-			"day":G.day_n,"loaded":0,"trained":0,"fraction":0.0,"wine":0,
-			"last_excess":G.day_n,"last_training":G.day_n}
-	return G.stats[KEY]
+		G.stats[KEY] = {"base":G.comida.width(),"excess":0,"strength":0,"stamina":0,"physique":"",
+			"day":G.day_n,"loaded":0,"trained":0,"lifted":0,"fraction":0.0,"wine":0,
+			"last_excess":G.day_n,"last_training":G.day_n,"last_lift":G.day_n}
+	var d: Dictionary = G.stats[KEY]
+	if not d.has("strength"):                    # (a game saved with the one bar: what it had, in both, so nobody loses their shape)
+		d["strength"] = int(d.get("fitness",0))
+		d["stamina"] = int(d.get("fitness",0))
+		d["lifted"] = int(d.get("trained",0))
+		d["last_lift"] = int(d.get("last_training",G.day_n))
+		d.erase("fitness")
+	return d
+
+## a bar for the bag: "strength", "stamina" or "excess"
+func level(what: String) -> int:
+	return int(_record()[what]) if G.stats.has(KEY) and not G.coop else 0
+
+## how much faster your stamina makes you run; a stroll stays as it is
+func pace(speed: float) -> float:
+	return speed*(1.0+FASTER*level("stamina")/100.0*clampf((speed-5.2)/3.8,0.0,1.0))
 
 # Changed days include sleeping, time skips and travel. Only complete days
 # after two rest days count. Time outside the game never counts.
 func new_day() -> void:
 	if G.coop or not G.stats.has(KEY):
 		return
-	var d: Dictionary = G.stats[KEY]
+	var d := _record()
 	var day := int(G.day_n)
 	var old := int(d.day)
 	if day<=old:
@@ -61,13 +80,16 @@ func new_day() -> void:
 	var calm := maxi(0,day-maxi(old,int(d.last_excess)+3))
 	var idle := maxi(0,day-maxi(old,int(d.last_training)+3))
 	d.excess = maxi(0,int(d.excess)-5*calm)
-	d.fitness = maxi(0,int(d.fitness)-5*idle)
+	d.stamina = maxi(0,int(d.stamina)-5*idle)
+	var unlifted := maxi(0,day-maxi(old,int(d.last_lift)+3))
+	d.strength = maxi(0,int(d.strength)-5*unlifted)
 	d.day = day
 	d.wine = 0
 	d.loaded = 0
 	d.trained = 0
+	d.lifted = 0
 	d.fraction = 0.0
-	if calm>0 or idle>0:
+	if calm>0 or unlifted>0:
 		_update(d)
 
 # The save still has a legal width at index 16 for older versions.
@@ -75,7 +97,7 @@ func new_day() -> void:
 func _update(d: Dictionary) -> bool:
 	var old := shape()
 	var fat := int(d.excess)
-	var fit := int(d.fitness)
+	var fit := int(d.strength)
 	var before := int(G.comida.width())
 	var base := clampi(int(d.base),0,2)
 	var now := base
@@ -145,23 +167,28 @@ func distance(metres: float,per_point: float) -> void:
 	d.fraction = maxf(0,effort-points)
 	train(points)
 
-# Completed repetitions and outdoor distances share the same daily budget.
-func remaining() -> int:
+# Weights and distances each have a daily budget of their own.
+func remaining(lift := false) -> int:
 	var d: Dictionary = G.stats.get(KEY,{})
-	return TRAIN-int(d.trained) if int(d.get("day",-1))==G.day_n else TRAIN
+	return TRAIN-int(d.get("lifted" if lift else "trained",0)) if int(d.get("day",-1))==G.day_n else TRAIN
 
-func train(points: int) -> int:
+func train(points: int,lift := false) -> int:
 	if G.coop or G.comida.faint!=null or points<=0:
 		return 0
 	new_day()
 	var d := _record()
-	points = mini(points,remaining())
+	points = mini(points,remaining(lift))
 	if points<=0:
 		return 0
-	d.trained = int(d.trained)+points
-	d.fitness = mini(100,int(d.fitness)+points)
-	d.excess = maxi(0,int(d.excess)-points)
-	d.last_training = G.day_n
-	if not _update(d) and d.trained==TRAIN:
-		G.hud.toast(Loc.t("body_trained"),3.5)
+	var today := "lifted" if lift else "trained"
+	d[today] = int(d[today])+points
+	if lift:
+		d.strength = mini(100,int(d.strength)+points)
+		d.last_lift = G.day_n
+	else:
+		d.stamina = mini(100,int(d.stamina)+points)
+		d.excess = maxi(0,int(d.excess)-points)
+		d.last_training = G.day_n
+	if not _update(d) and d[today]==TRAIN:
+		G.hud.toast(Loc.t("body_lifted" if lift else "body_trained"),3.5)
 	return points

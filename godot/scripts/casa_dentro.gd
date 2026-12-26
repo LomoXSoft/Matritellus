@@ -48,6 +48,23 @@ var state := 0                  # which of its six states it is in (set_state): 
 var estados: Array = []         # the house after each work (casa_estado.gd), states 1 to 5 in order
 var back_door := Vector2.ZERO   # state 5: before the door at the back, in the room (ZERO in the others)
 var back_spawn := Vector2.ZERO  # state 5: at the top of the stairs behind it, on the upper floor
+# the epilogue (guion/fable/epilogo.md; set_epilogo). All of it on the map, ZERO while it is not there:
+var epilogo := 0                # 0 the loose bricks, 1 the hole open, 2 a little door on it, and the patio with its way out
+var senal_spot := Vector2.ZERO  # state 5: before the sign on the back wall, where the bed's head goes
+var senal_h := 0.0              # ...facing it
+var hueco_at := Vector3.ZERO    # ...the middle of the hole, in the thickness of the wall
+var gorrino_at := Vector2.ZERO  # 1 and 2: behind the hole, in the sty, where a pig is seen through it
+var patio_door := Vector2.ZERO  # 2: before the way out, in the room
+var patio_spawn := Vector2.ZERO # 2: past it, in the patio
+var cancela_spot := Vector2.ZERO # 2: before the wicket of the sty, in the patio
+var gorrinera := Rect2()        # 1 and 2: the sty, whole
+var gorrinos_area := Rect2()    # ...where its pigs may walk: clear of the posts, the trough and the corner they do not get to
+var comedero := Vector2.ZERO    # ...where one stands to eat, its snout 0.645 m on, over the trough
+const COMEDERO_ALTO := 0.15     # ...and how high the food in it is
+var saffron_spot := INSIDE + Vector2(-1.98, 9.98) # its hidden saffron (the user, 26 Dec 2026: "con el azafrán en la gorrinera"): in that corner
+var aire_fijo := false          # the patio seen whether you are in the house or not (the tests' pictures)
+var _lend := {}
+var _flower: Node3D             # what holds it: there with the patio, and only then
 var _base_meshes: Array = []    # this room's own walls, floor and ceiling (the house as inherited): hidden from state 1 on
 var pena := -1                  # whose graffiti is on the wall now
 var G
@@ -113,7 +130,7 @@ func build(game, world, at: Vector2, out: Vector2, heading: float) -> void:
 	out_h = heading
 	var top := -1e9                                  # its floor is a deck at one height, whatever the field under it does
 	for dx in range(-int(HALF) - 2, int(HALF) + 3):
-		for dz in range(-2, int(D) + 3):
+		for dz in range(-2, 12):                     # (as far as the patio behind it)
 			top = maxf(top, MapData.height(INSIDE + Vector2(dx, dz)))
 	level = top + 0.03
 	var deck := PackedVector2Array([INSIDE + Vector2(-HALF - 0.6, -0.6), INSIDE + Vector2(HALF + 0.6, -0.6), INSIDE + Vector2(HALF + 0.6, D + 0.6), INSIDE + Vector2(-HALF - 0.6, D + 0.6)])
@@ -135,6 +152,7 @@ func build(game, world, at: Vector2, out: Vector2, heading: float) -> void:
 	_graffiti()
 	_indoors(self)
 	_states()
+	_saffron()
 	set_pena(int(G.look_sel[11]) if G != null and G.get("look_sel") != null and G.look_sel.size() > 11 else 0)
 
 ## whose graffiti is on the back wall: the peña you have chosen (it follows the creator, and a loaded game)
@@ -143,6 +161,8 @@ func _process(dt: float) -> void:
 		_front_wait += 1
 		if _front_wait > 3:                     # (a few frames in, once the town's walls are solid: its wall is found by a ray)
 			_front_tag()
+	if state >= 5 and epilogo >= 1:
+		_open_air()
 	_check -= dt
 	if _check > 0.0 or G == null:
 		return
@@ -159,6 +179,13 @@ func _process(dt: float) -> void:
 			m.albedo_color = c
 			m.emission = c
 			m.emission_energy_multiplier = lerpf(0.3, 1.4, day)
+		if state >= 5 and estados[4].patio != null:      # (the patio's lanterns: lit at night; the sty's also by day while the hole is open, for the light seen through it)
+			var l: Array = estados[4].patio["lamps"]
+			var dark: float = G.sky_fx.night if G.get("sky_fx") != null else 1.0 - day
+			for i in range(l.size()):
+				var how: float = 1.0 if i == 1 and epilogo == 1 else dark
+				(l[i] as OmniLight3D).light_energy = float(l[i].get_meta("full")) * how
+				(l[i] as OmniLight3D).visible = how > 0.01
 
 func set_pena(i: int) -> void:
 	pena = clampi(i, 0, Creator.PENA_IDS.size() - 1)
@@ -184,16 +211,19 @@ func _state_decks() -> void:
 	var b := INSIDE + up.position + Vector2(-0.6, -0.3)
 	MapData.decks.append({"o": b, "poly": PackedVector2Array([b, b + Vector2(up.size.x + 1.2, 0), b + Vector2(up.size.x + 1.2, up.size.y + 0.9), b + Vector2(0, up.size.y + 0.9)]),
 		"r2": (up.size + Vector2(2, 2)).length_squared(), "top": level + EstadoS.UP})
+	var pt := INSIDE + Vector2(EstadoS.GORRINERA.position.x - 0.4, EstadoS.PATIO.position.y - 0.4)      # the patio and the sty
+	var ps: Vector2 = INSIDE + EstadoS.PATIO.end + Vector2(0.2, 0.05) - pt
+	MapData.decks.append({"o": pt, "poly": PackedVector2Array([pt, pt + Vector2(ps.x, 0), pt + ps, pt + Vector2(0, ps.y)]), "r2": ps.length_squared() + 4.0, "top": level})
 	var g := INSIDE + Vector2(EstadoS.LEFT.position.x - 0.6, -0.6)
 	var gw: float = EstadoS.RIGHT.end.x + 0.6 - (EstadoS.LEFT.position.x - 0.6)
 	MapData.decks.append({"o": g, "poly": PackedVector2Array([g, g + Vector2(gw, 0), g + Vector2(gw, D + 1.2), g + Vector2(0, D + 1.2)]), "r2": gw * gw + 80.0, "top": level})
 
 ## the five houses after their works, built once in this same place and hidden; then the house as inherited
 func _states() -> void:
-	var lend := {"dia": _material("dia")}
+	_lend = {"dia": _material("dia")}
 	for n in range(1, 6):
 		var e = EstadoS.new()
-		e.build(W, transform, n, lend)
+		e.build(W, transform, n, _lend)
 		estados.append(e)
 	state = -1
 	set_state(0)
@@ -206,6 +236,7 @@ func set_state(n: int) -> void:
 	if n == state:
 		return
 	state = n
+	_fit()
 	for m in _base_meshes:
 		(m as MeshInstance3D).visible = n == 0
 	if body != null:
@@ -222,6 +253,89 @@ func set_state(n: int) -> void:
 	else:
 		back_door = Vector2.ZERO
 		back_spawn = Vector2.ZERO
+	_spots()
+
+## How far the epilogue has got (the story's: guion/fable/epilogo.md): 0 the square of loose bricks on the back wall,
+## 1 the hole open, 2 the hole shut with its little door, and the way out to the patio and the sty. It shows only with
+## the house in its fifth state; it may be told before or after it, in any order. The furniture's plan has to be made
+## again after it (muebles.gd), as after set_state.
+func set_epilogo(n: int) -> void:
+	n = clampi(n, 0, 2)
+	if n == epilogo:
+		return
+	epilogo = n
+	_fit()
+	_spots()
+
+## the fifth state as the epilogue has it: it is built again (some tens of ms, and only for those who get there: the
+## house starts up with the bricks, as nearly everybody's is)
+func _fit() -> void:
+	if state < 5 or estados.size() < 5 or estados[4].epilogo == epilogo:
+		return
+	var old = estados[4]
+	var e = EstadoS.new()
+	e.build(W, transform, 5, _lend, epilogo)
+	estados[4] = e
+	old.visible = false
+	(old.body as StaticBody3D).collision_layer = 0
+	old.body.queue_free()
+	old.queue_free()
+	_check = 0.0
+	_open_air()
+
+func _spots() -> void:
+	var on := state >= 5
+	var sty := on and epilogo >= 1
+	var out := on and epilogo >= 2
+	var h: Rect2 = EstadoS.HUECO
+	var g: Rect2 = EstadoS.GORRINERA
+	var mid := h.get_center()
+	senal_spot = INSIDE + Vector2(mid.x, D - 0.75) if on else Vector2.ZERO
+	senal_h = 0.0
+	hueco_at = transform * Vector3(mid.x, mid.y, D + 0.2) if on else Vector3.ZERO
+	gorrino_at = INSIDE + Vector2(mid.x - 0.05, g.position.y + 0.85) if sty else Vector2.ZERO
+	gorrinera = Rect2(INSIDE + g.position, g.size) if sty else Rect2()
+	gorrinos_area = Rect2(INSIDE + g.position + Vector2(0.35, 0.4), Vector2(g.size.x - 0.7, 2.35)) if sty else Rect2()
+	comedero = INSIDE + Vector2(-1.07, 9.635) if sty else Vector2.ZERO
+	patio_door = INSIDE + Vector2((EstadoS.PORTILLO.x + EstadoS.PORTILLO.y) / 2.0, D - 0.7) if out else Vector2.ZERO
+	patio_spawn = INSIDE + Vector2((EstadoS.PORTILLO.x + EstadoS.PORTILLO.y) / 2.0 - 0.1, EstadoS.PATIO.position.y + 0.8) if out else Vector2.ZERO
+	cancela_spot = INSIDE + Vector2(EstadoS.PATIO.position.x + 0.5, (EstadoS.CANCELA.x + EstadoS.CANCELA.y) / 2.0) if out else Vector2.ZERO
+	if _flower != null:
+		_flower.visible = out
+
+## The patio and the sty, every frame while they are there: seen only while you are in the house (no walls out in the
+## fields for whoever looks that way from the town's edge); the wicket opens as you come up to it, and shuts after you
+func _open_air() -> void:
+	var e = estados[4]
+	if e.patio == null:
+		return
+	var here: bool = aire_fijo or (G != null and bool(G.get("indoors")) and G.get("inside_of") == self)
+	for q in e.aire:                                 # (its meshes by their render layer, not `visible`: the furniture's plan leaves out what is hidden, and it is made with you outside too)
+		if q is MeshInstance3D:
+			(q as MeshInstance3D).layers = 1 if here else 0
+		else:
+			(q as Node3D).visible = here
+	if not here or G == null or G.get("player") == null:
+		return
+	var wicket := INSIDE + Vector2(-0.375, (EstadoS.CANCELA.x + EstadoS.CANCELA.y) / 2.0)
+	var want := -1.75 if epilogo >= 2 and (G.player.p as Vector2).distance_to(wicket) < 1.15 else 0.0
+	var leaf: Node3D = e.patio["gate"]
+	leaf.rotation.y = lerpf(leaf.rotation.y, want, 1.0 - exp(-7.0 * get_process_delta_time()))
+
+func _saffron() -> void:
+	_flower = Node3D.new()
+	var f := Node3D.new()
+	f.add_child(Parts.part("cyl", 0x5f9c4a, Vector3(0, 0.22, 0), Vector3(0.025, 0.44, 0.025)))
+	for k in range(5):
+		f.add_child(Parts.part("ball", 0x9b5de5, Vector3(cos(k * 1.257) * 0.09, 0.48, sin(k * 1.257) * 0.09), Vector3(0.085, 0.15, 0.085)))
+	f.add_child(Parts.part("ball", 0xe63946, Vector3(0, 0.54, 0), Vector3(0.04, 0.1, 0.04)))
+	f.scale = Vector3.ONE * 0.8
+	_flower.add_child(f)
+	_flower.position = Vector3(saffron_spot.x - INSIDE.x, 0.0, saffron_spot.y - INSIDE.y)
+	_flower.visible = false
+	add_child(_flower)
+	if G != null and G.get("flowers") != null:
+		(G.flowers as Array).append({"node": f, "p": saffron_spot, "id": "casa", "hidden": true})      # (hidden: Sistemas keeps count of these)
 
 ## the rooms of the house as it is now: [name, x0, x1, z0, z1, the floor's height, the wall the camera hangs on]
 func rooms() -> Array:
@@ -256,10 +370,13 @@ func room_at(pp: Vector2) -> Dictionary:
 			fwd = Vector2(1, 0); at = Vector2(x0, (z0 + z1) / 2.0); half_w = (z1 - z0) / 2.0; deep = x1 - x0
 		"x1":
 			fwd = Vector2(-1, 0); at = Vector2(x1, (z0 + z1) / 2.0); half_w = (z1 - z0) / 2.0; deep = x1 - x0
+	if String(best[0]) == "gorrinera":               # (too narrow to hang it inside: from over the low wall)
+		at.x += 1.9
+		deep += 1.9
 	if String(best[0]) == "sala" and x1 - x0 > 2.0 * HALF + 0.5:      # (the enlarged room: the camera keeps to the side you are on)
 		at.x = clampf(p.x, x0 + HALF, x1 - HALF)
 		half_w = HALF
-	return {"o": INSIDE + at, "fwd": fwd, "side": Vector2(-fwd.y, fwd.x), "half": half_w, "deep": deep, "tall": TALL, "name": String(best[0])}
+	return {"o": INSIDE + at, "fwd": fwd, "side": Vector2(-fwd.y, fwd.x), "half": half_w, "deep": deep, "tall": float(best[7]) + 0.25 if best.size() > 7 else TALL, "name": String(best[0])}
 
 ## standing by the bed (a nap: game.gd _can_nap) / in front of the wardrobe
 func bed_near(p: Vector2) -> bool:

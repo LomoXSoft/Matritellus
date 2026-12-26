@@ -3728,16 +3728,25 @@ func _padron_checks(pictures := false) -> void:
 		"After Xandro, side quests, wins and a stray late flag do not bring recognition forward")
 	g.stats.eco_done = true
 	var share: float = P.town_share()
-	var later: Array = P.by_name(line, who)
-	var later_w: Array = P.whispers(Loc.t("whisper"))
-	_check(early == line and String(later[0]).contains("Ana María") and is_equal_approx(share, 9.0 / total)
-		and early_w.any(func(w): return String(w).contains("Eufrasia"))
-		and not later_w.any(func(w): return String(w).contains("Eufrasia")) and later_w.any(func(w): return String(w).contains("Ana María"))
-		and g.chismes.character(n) == "mal",
-		"After Ecoletas (%.1f %%), even a grumbler knows your name and stays a grumbler" % [share * 100.0])
+	_check(early == line and is_equal_approx(share, 9.0 / total) and P.by_name(line, who) == line
+		and P.whispers(Loc.t("whisper")) == early_w and early_w.any(func(w): return String(w).contains("Eufrasia")),
+		"After Ecoletas (%.1f %%) the street still asks whose you are: it waits for the close" % [share * 100.0])
 	g.stats.merge({"est_done":true, "ju_done":true, "careta_done":true, "trapos":"done",
 		"mazo":"done", "sintrom":"done", "archivo_maruja":"done"}, true)
 	_check(is_equal_approx(P.town_share(), 17.0 / total), "The harvest counts once the whole chain is done")
+	g.stats.merge({"descansemos":"done", "cierre":"sal"}, true)
+	_check(not P.street_knows() and P.by_name(line, who) == line and P.whispers(Loc.t("whisper")) == early_w,
+		"The morning of the close, before you step out of your door, nobody of the street knows your name yet")
+	g.stats.cierre = "hecho"
+	var later: Array = P.by_name(line, who)
+	var later_w: Array = P.whispers(Loc.t("whisper"))
+	var hello: Array = g.cierre.greetings()
+	_check(P.street_knows() and String(later[0]).contains("Ana María")
+		and not later_w.any(func(w): return String(w).contains("Eufrasia")) and later_w.any(func(w): return String(w).contains("Ana María"))
+		and hello.size() == 4 and hello.all(func(w): return String(w).contains("Ana María") and later_w.has(w))
+		and not P.whispers(Loc.t("whisper"), false).any(func(w): return hello.has(w))
+		and g.chismes.character(n) == "mal",
+		"After the close even a grumbler knows your name, greets you aloud by it and stays a grumbler; a neighbour with a name does not greet like the street")
 	g.stats = signed_stats
 	if pictures and tile != null:
 		g.si = was_si
@@ -3995,6 +4004,11 @@ func _aceras_suelos(write: bool) -> void:
 	for c in MapData.floors.lista():
 		if not cells.has(c):
 			extra += 1
+	var moved: Array = []                        # (where the heights are not the file's: square, the file's, now)
+	for c in ups:
+		if MapData.ups.has(c) and absi(MapData.ups.at(c) - int(ups[c])) > 2:
+			moved.append([c, MapData.ups.at(c), int(ups[c])])
+	print("ACERAS SUELOS: %d at another height%s" % [moved.size(), ": " + str(moved.slice(0, 60)) if not moved.is_empty() else ""])
 	if write:
 		var f := FileAccess.open(MapData.data_file("aceras_suelos.json"), FileAccess.WRITE)      # (the town loaded: never Madridejos's over Camuñas's, ImportarCoconia 12 Dec 2026)
 		f.store_string(JSON.stringify({"cell": MapData.FLOOR_CELL, "cells": MapData.Cuadros.de(cells).escribe(), "up": MapData.Cuadros.de(ups, false).escribe()}) + "\n")
@@ -26928,7 +26942,7 @@ func _radio_live_checks() -> void:
 ## Several checks one after another in the same town, so that it is loaded once. Only checks that leave the town as they
 ## found it: the texts, and the scripts that look at places. The others end the run by themselves and go on their own.
 const LOTE_TEXTOS := ["palabros", "castellano", "italiano", "portugues", "brasileiro", "japones"]
-const LOTE_SITIOS := {"fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
+const LOTE_SITIOS := {"tobogan": "prueba_tobogan", "fichas-gorrinos": "prueba_fichas_gorrinos", "curtidores": "prueba_curtidores", "fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "epilogo": "prueba_epilogo", "cantarranas": "prueba_cantarranas", "reina": "prueba_reina_sofia", "recambios": "prueba_recambios", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
 	"caminohondo": "prueba_camino_hondo", "avenidanorte": "prueba_avenida_norte", "zurbaran": "prueba_zurbaran",
 	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel",
 	"accesosur": "prueba_acceso",
@@ -27002,7 +27016,7 @@ func _palabros_checks() -> void:
 			if informal.search(str(es)) != null:
 				slips.append(k)
 			continue
-		if not _control_instructions(k) and es != null and habla.search(str(es).to_lower()) != null:
+		if not _control_instructions(k) and not k in DONDE_FINO and es != null and habla.search(str(es).to_lower()) != null:
 			said_wrong.append(k)
 	_check(slips.is_empty() and not _habla_fina("ruz_hija") and not _habla_fina("vs_hi_ruz_hija"),
 		"Beltrán, Puri and Fran keep their formal Spanish, Carlota her slang (%s)" % ", ".join(slips))
@@ -27485,13 +27499,13 @@ const HABLA_FINA := ["alcalde", "alcalde_", "inaug_alcalde_", "inaug_queda_", "c
 	"food_sold_henry", "aj_q_no", "chino_", "firma_si_chino", "firma_no_chino", "vasile", "vasile_", "firma_si_vasile", "firma_no_vasile", "edut", "edut_hola", "edut_corrillo", "edut_mercao", "firma_si_edut", "firma_no_edut", "vecino_gracias_vasile", "vecino_taxi_vasile", "vecino_gracias_edut", "vecino_taxi_edut", "edut_recao", "edut_recao_ok", "edut_recao_mal", "bus_q_taquillera", "bus_sin_taquillera", "taquillera_nada", "taquillera_mercao", "firma_si_taquillera", "firma_no_taquillera",
 	"mercao_grito_gafas", "mercao_habla_gafas", "mercao_grito_bisuteria", "mercao_habla_bisuteria", "mercao_grito_telas", "mercao_habla_telas", "mercao_grito_alfombras", "mercao_habla_alfombras", "mercao_grito_especias", "mercao_habla_especias", "mercao_grito_bolsos", "mercao_habla_bolsos", "mercao_montando_moro", "mercao_recogiendo_moro", "mercao_sin_vizum_moro", "mercao_pobre_moro", "recao_q_moro", "mercao_vendido_moro", "mercao_adios_moro", "mercao_hasta_moro", "mercao_q_armario_moro", "mercao_q_vender_moro",      # (El Mercao's Moroccan sellers, in their own Spanish: «siñiora», «todo barato»)
 	"inv_n_galletas_perro", "vet_tag_buy", "p_buy_galletas", "t_galletas_buy", "reg_herencia",
-	"lz_", "venta_q_chino", "venta_nada", "fiambre_radio_about", "t_fondo_new"]      # (the LADRILLAZO's screen, the chino's own Spanish, a menu's «Nada, gracias», the hearse radio's card)      # (reg_herencia: the user's title, «Hacienda somos todos», the tax office's own slogan)
+	"lz_", "venta_q_chino", "venta_nada", "fiambre_radio_about", "t_fondo_new", "co_call_alcalde", "ro_q_q", "ep_edm_nada"]      # (the LADRILLAZO's screen, the chino's own Spanish, a menu's «Nada, gracias», the hearse radio's card)      # (reg_herencia: the user's title, «Hacienda somos todos», the tax office's own slogan)
 
 
 ## Who speaks as the old do («entoavía»): the old ones' pools and the named old neighbours (their voice is old_m/old_f
 ## in game.gd); a key is theirs if it is the name or begins with it and "_".
 const HABLA_VIEJA := ["arturito", "generic_old", "whisper_old", "ouch_old", "luto_", "dolores", "genaro", "josefa", "madre_alcalde",
-	"paca", "pili", "tomasa"]
+	"paca", "pili", "tomasa", "qp_f3", "fin_paca_espera"]
 
 ## Who speaks as the children do: they keep «os» where everyone else says «sus» (the user, 8 Dec 2026: «para todos menos
 ## niños»); a key is theirs if it is the name or begins with it and "_".
@@ -27500,7 +27514,7 @@ const HABLA_NINOS := ["generic_kid", "crio_grito", "kevin", "nino_negro"]
 ## The texts whose «» are not a neighbour's words but a machine's, a GPS's, a menu's or a name's. A key ending in "_" is
 ## a prefix.
 const COMILLAS_FINAS := ["arranque_seguro", "movil_lento", "movil_lento_", "t_auto_here", "amistad_voz_alcalde", "amistad_etiqueta",
-	"gar_enter_errejota", "gar_set_errejota", "carta_bien_repartidor", "carta_mal_repartidor", "arabe", "firma_no_repartidor"]
+	"gar_enter_errejota", "gar_set_errejota", "carta_bien_repartidor", "carta_mal_repartidor", "arabe", "firma_no_repartidor", "qp_p1", "qp_p1b"]
 
 func _comillas_finas(k: String) -> bool:
 	return COMILLAS_FINAS.any(func(p: String) -> bool: return k == p or (p.ends_with("_") and k.begins_with(p)))
@@ -27522,6 +27536,9 @@ func _ruz_formal(k: String) -> bool:
 		if k == id or k.begins_with(id + "_") or k.ends_with("_" + id):
 			return true
 	return false
+
+# The mayor at his most official and the advert on the television say «donde» on purpose (approved with missions 19 and 20, 26 Dec 2026).
+const DONDE_FINO := ["co_alcalde", "ro_a_anun2"]
 
 # Both control tables are menu instructions, outside the spoken dialect (guion/palabros.md).
 func _control_instructions(k: String) -> bool:
@@ -28602,6 +28619,16 @@ func _dev_side_checks() -> void:
 					g._hang_up()
 			elif id == "obras":
 				ok = g.fondo_casa.next_step() == 1 and g.entradas.enter_here() != null
+			elif id == "coartadas":             # (the 18 done the day before: the mayor rings this morning)
+				ok = g.coartadas.stage()=="llamada" and g.coartadas._morning1()
+				if g.phone_call != null:
+					g._hang_up()
+			elif id == "cierre":                # (the square emptied: to bed)
+				ok = g.cierre.active() and g.cierre.stage()=="duerme"
+			elif id == "descansemos":           # (the 20 done the day before: the Maruja, in the square)
+				ok = g.descansemos.active() and g.descansemos.stage()=="maruja"
+			elif id == "rosco":                 # (the 19 done: the tape, at once and without a call)
+				ok = g.rosco.active() and g.rosco.stage()=="cinta1"
 			elif id == "autos":
 				ok = g.autos.active() and g.autos.stage()=="koke"
 			elif id == "olivas":
@@ -28644,7 +28671,7 @@ func _dev_side_checks() -> void:
 					why.append("juani: %s" % ["no Juani" if ju == null else "%.1f m from her" % g.player.p.distance_to(ju.p)])
 			elif id == "azafran" or id == "cacas":    # (beside the nearest one)
 				var near = g._dev_nearest(id)
-				ok = near != null and g.player.p.distance_to(near) < 3.0
+				ok = (near != null and g.player.p.distance_to(near) < 3.0) or (id == "azafran" and near0 != null and g.player.p.distance_to(near0) < 3.0)      # (a wall may push you on to the flower: picked, and the nearest is another)
 				if not ok:
 					why.append("%s: %s" % [id, "none" if near == null else "%.1f m (you at %s, the jump's %s, nearest now %s, muck picked %d, its day %d, the game's %d, on %s, chavisca %s)" % [g.player.p.distance_to(near), str(g.player.p.round()), str(near0), str(near), int(g.stats.get("cacas", 0)), int(g.cacas.day) if g.cacas != null else -1, int(g.day_n), str(g.cacas.on()) if g.cacas != null else "-", str(g.chavisca)]])
 			if not ok:
@@ -53843,6 +53870,43 @@ func _run() -> void:
 		await preload("res://scripts/prueba_navidad.gd").new().run(self,g)
 		_check(g.stats.has("na_test_done"),"Navidad finished")
 		print("NAVIDAD %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	for chapter in [["--coartadas","coartadas","COARTADAS","Aquí no ha pasao ná"],["--rosco","rosco","ROSCO","El último rosco"],["--descansemos","descansemos","DESCANSEMOS","Que en paz descansemos"]]:
+		if OS.get_cmdline_user_args().has(chapter[0]):
+			g.menu.close()
+			g.phase = "free"
+			g.hud.play_ui.visible = true
+			await load("res://scripts/prueba_%s.gd" % chapter[1]).new().run(self,g)
+			_check(g.stats.get(chapter[1],"")=="done" or OS.get_cmdline_user_args().has("--prensa"),chapter[3])
+			print("%s %s (%d failed)" % [chapter[2],"OK" if fails == 0 else "FAILED", fails])
+			get_tree().quit(1 if fails > 0 else 0)
+			return
+	if OS.get_cmdline_user_args().has("--cierre_recao"):
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		await load("res://scripts/prueba_cierre_recao.gd").new().run(self,g)
+		_check(g.stats.get("fin_recao","")=="done","El recao del aceite")
+		print("RECAO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--perlas"):
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		await load("res://scripts/prueba_perlas.gd").new().run(self,g)
+		_check(int(g.stats.get("epilogo",0))==2,"Echar perlas a los cerdos")
+		print("PERLAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--cierre"):
+		g.menu.close()
+		g.phase = "free"
+		g.hud.play_ui.visible = true
+		await load("res://scripts/prueba_cierre.gd").new().run(self,g)
+		_check(g.stats.get("cierre","")=="hecho","Saber de quién eres")
+		print("CIERRE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--autos"):

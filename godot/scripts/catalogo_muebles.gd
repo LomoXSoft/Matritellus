@@ -14,6 +14,31 @@ const MARKET := {
 const HEIRLOOMS := {
 	"copa_petanca":["Copa municipal de petanca","Town pétanque cup","trophy",0,1,1,0xeeb53c,0x603827],
 	"aparador_eufrasia":["Aparador de la Eufrasia","Eufrasia’s sideboard","chest",0,3,1,0x86412a,0x472818],
+	"sillon_eufrasia":["Sillón de la Eufrasia","Eufrasia’s wing chair","wing",0,2,2,0x7c3f33,0x5f3027],
+	"comoda_eufrasia":["Cómoda de la Eufrasia","Eufrasia’s chest of drawers","chest",0,2,1,0x7a5236,0x4a2e1c],
+	"lampara_eufrasia":["Lámpara de la Eufrasia","Eufrasia’s lamp","tablelamp",0,1,1,0xe9dcb4,0xb99a55],
+	"tele_eufrasia":["Tele de la Eufrasia","Eufrasia’s telly","telly",0,2,1,0x6f3d28,0x2b2622],
+}
+## What hangs on a wall: it takes up wall and no floor (the user, 25 Dec 2026). Not for sale: Eufrasia's, for whoever gives them back.
+const WALL := {
+	"espejo_eufrasia":["Espejo de la Eufrasia","Eufrasia’s mirror","mirror",0,2,1,0x86412a,0xb7d4da],
+	"reloj_eufrasia":["Reloj de la Eufrasia","Eufrasia’s clock","clock",0,1,1,0x744026,0xfff0d7],
+	"billete_enmarcado":["Medio billete enmarcado","Framed half banknote","frame",0,1,1,0x9a6a2e,0x8f6fae],
+}
+## ...how high its foot hangs, and how tall it is
+const HUNG := {"espejo_eufrasia":[1.25,0.8],"reloj_eufrasia":[1.45,0.74],"billete_enmarcado":[1.5,0.34]}
+## The furniture that would cover it: pieces with a flat back, taller than the lowest thing hung
+const TALL := {"armario":2.13,"nevera":1.85,"platos":1.95,"libreria":1.9,"cubos":1.415,"nacar":1.88,"forja":1.43,"serena":1.7}
+## Small things that may stand on other furniture (the user, 25 Dec 2026: «que objetos pequeños se puedan poner encima de
+## mesillas, aparadores, mesas...»).
+const SMALL := ["m_cactus","m_muneca","m_geranio","m_albahaca","m_claveles","m_oso","m_pelota","copa_petanca","lampara_eufrasia","tele_eufrasia","na_flor","na_velas","na_portal"]
+## ...and what they stand on: how high its top is, how many places across and deep, how far apart, and the middle of them
+const TOPS := {
+	"tele":[0.447,3,2,0.47,0.45,0,0],"centro":[0.447,2,1,0.46,0,0,0],"auxiliar":[0.594,1,1,0,0,0,0],"marmol":[0.594,2,2,0.42,0.42,0,0],
+	"arcón":[0.535,3,1,0.48,0,0,0],"zapatos":[0.88,2,1,0.46,0,0,0],"cajones":[0.88,2,1,0.46,0,0,0],"lacada":[0.88,3,1,0.48,0,0,0],
+	"aparador":[0.88,4,1,0.48,0,0,0],"aparador_eufrasia":[0.88,3,1,0.48,0,0,0],"comoda_eufrasia":[0.88,2,1,0.46,0,0,0],"nogal":[0.814,4,1,0.48,0,0,0],"cubos":[1.412,3,1,0.48,0,0,0],
+	"mesilla":[0.55,1,1,0,0,0.09,-0.09],"mesa_casa":[0.74,2,2,0.43,0.43,0,0],"comedor":[0.77,3,2,0.47,0.43,0,0],"mesa_salon":[0.4,2,1,0.48,0,0,0],
+	"mesa_estudio":[0.4,2,1,0.44,0,0,0],"escritorio":[0.76,1,2,0,0.4,-0.6,0],"baul_casa":[0.55,2,1,0.5,0,0,0]
 }
 # Only used to render the window. It cannot appear in stock or saved inventory.
 const WINDOW_SOFA := ["Sofá de Tulio","Tulio’s sofa","sofa",0,4,2,0xb78056,0xd1dfc5]
@@ -80,7 +105,11 @@ const NAVIDAD := {
 	"na_velas":["Centro de velas","Candles","festive",12,1,1,0x185437,0xb42b22]
 }
 
+static func wall(id: String) -> bool:
+	return WALL.has(id)
+
 static func model(id: String) -> Array:
+	if WALL.has(id): return WALL[id]
 	if NAVIDAD.has(id): return NAVIDAD[id]
 	if MARKET.has(id):
 		return MARKET[id]
@@ -95,7 +124,7 @@ static func title(id: String) -> String:
 	return Loc.t("mueble_"+id.replace("ó","o"))       # (the names in the tables are only there to read them by)
 
 static func known(id: String) -> bool:
-	return NAVIDAD.has(id) or MARKET.has(id) or ITEMS.has(id) or Home.INFO.has(id) or HEIRLOOMS.has(id)
+	return NAVIDAD.has(id) or MARKET.has(id) or ITEMS.has(id) or Home.INFO.has(id) or HEIRLOOMS.has(id) or WALL.has(id)
 
 static func price(id: String) -> int:
 	return model(id)[3]

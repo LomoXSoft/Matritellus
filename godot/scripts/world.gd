@@ -413,6 +413,9 @@ var tinf_bolardos           # the pavements of the Teniente Infante west of the 
 var rosa                    # the passage of the Calle de la Rosa, its walls, garden and lane (rosa.gd)
 var prolongacion := []              # the Prolongación de Santa Ana, its east side: the walls, the public branch up to the track, the naves (prolongacion.gd, one node a part)
 var rosa_sur := []                  # the south end of the Calle de la Rosa del Azafrán: the street laid on, the grey wall, the nave's blue gates (rosa_sur.gd, one node a part)
+var cantarranas := []               # the Carretera de Villacañas at the Paraje Carril de Cantarranas: the band where the cars stand, the fence, the workshop on the corner (cantarranas.gd, one node a part)
+var reina_sofia                     # the Avenida de la Reina Sofía: its trees, painted bays, bins and cars (reina_sofia.gd)
+var recambios                       # the forecourt of the Reyes Católicos before the Errejota, and the spare parts shop beside it (recambios.gd)
 const TraserasS := preload("res://scripts/traseras_bodega.gd")
 var traseras_bodega := []           # behind the depot of Villacañas: the yard and its tanks, the walls of the back street (traseras_bodega.gd, one node a part)
 var industrial_antigua := []        # the west side of the old Madrid road: walls, the round tank, the peat yard (industrial_antigua.gd, one node a part)
@@ -1325,6 +1328,11 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 		tinf_bolardos.build(self)
 		prolongacion = preload("res://scripts/prolongacion.gd").build_all(self)
 		rosa_sur = preload("res://scripts/rosa_sur.gd").build_all(self)
+		cantarranas = preload("res://scripts/cantarranas.gd").build_all(self)
+		reina_sofia = ReinaSofiaS.new()
+		reina_sofia.build(self)
+		recambios = preload("res://scripts/recambios.gd").new()
+		recambios.build(self)
 		traseras_bodega = TraserasS.build_all(self)
 		industrial_antigua = preload("res://scripts/industrial_antigua.gd").build_all(self)
 		salida_villacanas = preload("res://scripts/salida_villacanas.gd").build_all(self)
@@ -1568,6 +1576,7 @@ var senales_urbanas
 var glorieta_santa_ana
 var salida_santa_ana
 var tramo_este                  # the beds, trees and steps of the row at the east end (tramo_este.gd)
+var curtidores                  # the yards of the naves behind the north end of the old road (curtidores.gd)
 var fleming                     # the front yards and terraces of the lanes behind the Calle del Doctor Fleming (fleming.gd)
 var santo                       # the trees and the bed of the Calle del Santo (santo.gd)
 var crecida                     # the river's rise and the water of the Arroyuelos when it rains (crecida.gd)
@@ -1602,6 +1611,8 @@ func _build_details() -> void:
 		fleming.build(self)
 		tramo_este = preload("res://scripts/tramo_este.gd").new()
 		tramo_este.build(self)
+		curtidores = preload("res://scripts/curtidores.gd").new()
+		curtidores.build(self)
 
 func _shape(shape: Shape3D, pos: Vector3, on: StaticBody3D = null) -> void:
 	var cs := CollisionShape3D.new()
@@ -2256,6 +2267,7 @@ func _terrain() -> void:
 	ground.set_faces(faces)
 	_shape(ground, Vector3.ZERO)
 
+const ReinaSofiaS := preload("res://scripts/reina_sofia.gd")
 var pasos   # the final paint layout, also used to keep parking bays clear
 
 ## a broken white line down the middle of the streets wide enough for two lanes
@@ -2284,6 +2296,9 @@ func _lane_marks() -> void:
 			var a: Vector2 = s.a + u * at
 			var b: Vector2 = a + u * 2.0
 			if MapData.town == "" and StreetFaces.Entradas.AccesoSur.sin_rayas((a + b) * 0.5):      # (it paints its own: acceso_sur.gd)
+				at += 5.0
+				continue
+			if MapData.town == "" and ReinaSofiaS.sin_raya((a + b) * 0.5):      # (one-way, with bays along both kerbs: reina_sofia.gd)
 				at += 5.0
 				continue
 			if pasos != null and pasos.blocks_dash(a, b):

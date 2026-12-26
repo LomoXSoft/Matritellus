@@ -33,6 +33,18 @@ var _foot: RichTextLabel
 static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
 	if st.has("ol_turno") or st.get("olivas","")=="hato":
 		return ["ol_title","eusebio","ol_resume" if st.has("ol_turno") else ("ol_call" if st.get("ol_hato",false) else "ol_shop")]
+	if st.get("descansemos","")=="done" and st.get("cierre","hecho")!="hecho":
+		return ["fin_title","paca","obj_sleep" if st.cierre=="duerme" else "fin_obj_sal"]
+	if st.get("rosco","")=="done" and st.has("descansemos") and st.descansemos!="done":
+		var qp := String(st.descansemos)
+		return ["qp_title","maruja","qp_obj_"+("sube" if qp=="sube" else ("cinta" if qp in ["p8","despues"] else "orden"))]
+	if st.get("autos","")=="done" and st.get("coartadas","")=="done" and st.get("rosco","")!="done":
+		return ["ro_title","paca","ro_obj_"+String(st.get("rosco","cinta1"))]
+	if st.get("autos","")=="done" and st.has("coartadas") and st.coartadas!="done":
+		var co := String(st.coartadas)
+		var left: Array = (["eco","asun","fel","ven"] if co=="ronda1" else ["eus","mar","jos"]).filter(func(x): return x not in st.get("co_vistos",[]))
+		var key: String = {"llamada":"obj_espera","acta":"co_obj_acta","noche":"co_obj_noche","manana":"co_obj_noche","alberto":"co_obj_alb","paca":"co_obj_paca"}.get(co,"co_obj_"+String(left[0]) if not left.is_empty() else "co_obj_noche")
+		return ["co_title","alcalde",key]
 	if st.get("olivas","")=="done" and st.get("autos","")!="done":
 		var clue := String(st.get("autos","koke"))
 		return ["au_title","koke","au_"+clue if clue in ["koke","bego","reme","cuenta"] else "au_cuenta"]
