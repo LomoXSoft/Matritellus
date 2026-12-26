@@ -378,6 +378,10 @@ func room_at(pp: Vector2) -> Dictionary:
 		half_w = HALF
 	return {"o": INSIDE + at, "fwd": fwd, "side": Vector2(-fwd.y, fwd.x), "half": half_w, "deep": deep, "tall": float(best[7]) + 0.25 if best.size() > 7 else TALL, "name": String(best[0])}
 
+## how much in the open air: 0 in the rooms, 1 in the patio (the sun on a phone: game.gd apply_daylight)
+func open_air(p: Vector2) -> float:
+	return smoothstep(EstadoS.PATIO.position.y - 0.2, EstadoS.PATIO.position.y + 0.8, p.y - INSIDE.y) if patio_spawn != Vector2.ZERO else 0.0
+
 ## standing by the bed (a nap: game.gd _can_nap) / in front of the wardrobe
 func bed_near(p: Vector2) -> bool:
 	if not bed_spot.is_finite():

@@ -1,6 +1,7 @@
 extends Node3D
 ## Circuito del Azafrán. Distances run clockwise from the gantry on the village straight.
 const Parts = preload("res://scripts/parts.gd")
+const SolMovil = preload("res://scripts/sol_movil.gd")
 const STRAIGHT := 132.0
 const RADIUS := 38.0
 const ARC := PI * RADIUS
@@ -104,6 +105,9 @@ func _ready() -> void:
 	sun.light_energy = 1.15
 	sun.shadow_enabled = int(Settings.data.get("shadows",1)) > 0
 	add_child(sun)
+	if SolMovil.burns(sun):                      # (a phone burns it white)
+		SolMovil.weaken(sun,SolMovil.RALLY)
+		SolMovil.in_sky(sun,true)
 	piece("box",0xbb984f,Vector3(0,-0.54,0),Vector3(1400,1,1400))
 	var floor_body := StaticBody3D.new()
 	var coll := CollisionShape3D.new()

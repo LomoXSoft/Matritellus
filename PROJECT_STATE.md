@@ -3,7 +3,8 @@
 ## 0.6.6 · 26/12/2026 · Preparación
 
 - **Prueba completa:** 1.588 bien y 3 fallos, todos intermitentes: el Edison detrás de alguien a pie (los dos del piloto automático, ya vistos en la 0.6.5) y la puerta del Recress, que después pasó 3 de 3. Camuñas 57/0.
-- **Fuera, para la 0.6.7:** bordillos dobles (Texturas) y camino de la ermita de Valdehierro (Pretil).
+- **Fuera, para la 0.7.0:** bordillos dobles y corrales (Texturas), y camino de la ermita de Valdehierro (Pretil).
+- **Luz del sol en los móviles, APROBADA el 26/12:** con el motor de los móviles, un sol con sombras quemaba en blanco caras, paredes y aceras. `sol_movil.gd` lo deja de día en el 27 % en la calle, el 10 % bajo techo y el 20 % en el rally. Quien necesite la fuerza entera divide por su meta «share». De noche, en Muy baja y con el motor del PC no cambia nada.
 - **Sin probar:** Realme, táctil, mando real y una partida entera hasta el final.
 
 ## Explanada de la Avenida de los Reyes Católicos · 26/12/2026 · Aprobado · para la 0.6.6

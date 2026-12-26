@@ -442,7 +442,7 @@ func tick(dt: float) -> void:
 	_mm.visible_instance_count = n
 	var night: float = G.sky_fx.night if G.get("sky_fx") != null else 0.0
 	var amb: Color = G.env.ambient_light_color * G.env.ambient_light_energy
-	var sun: Color = G.sun.light_color * G.sun.light_energy
+	var sun: Color = G.sun.light_color * (G.sun.light_energy / float(G.sun.get_meta("share", 1.0)))      # (game.gd apply_daylight)
 	var lit := Color(minf(1.0, amb.r * 0.55 + sun.r * 0.5), minf(1.0, amb.g * 0.55 + sun.g * 0.5), minf(1.0, amb.b * 0.55 + sun.b * 0.5))
 	_veh_mat.set_shader_parameter("lit", Vector3(lit.r, lit.g, lit.b))
 	_veh_mat.set_shader_parameter("night", night)

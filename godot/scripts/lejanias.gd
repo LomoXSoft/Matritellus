@@ -136,9 +136,10 @@ func tick(_dt: float) -> void:
 	var sun: DirectionalLight3D = G.sun
 	var env: Environment = G.env
 	var night: float = G.sky_fx.night if G.get("sky_fx") != null else 0.0
-	var now := Color(sun.light_color.r * sun.light_energy * 0.6 + env.ambient_light_color.r * env.ambient_light_energy * 0.4,
-		sun.light_color.g * sun.light_energy * 0.6 + env.ambient_light_color.g * env.ambient_light_energy * 0.4,
-		sun.light_color.b * sun.light_energy * 0.6 + env.ambient_light_color.b * env.ambient_light_energy * 0.4)
+	var whole: float = sun.light_energy / float(sun.get_meta("share", 1.0))      # (game.gd apply_daylight: less of it on a phone)
+	var now := Color(sun.light_color.r * whole * 0.6 + env.ambient_light_color.r * env.ambient_light_energy * 0.4,
+		sun.light_color.g * whole * 0.6 + env.ambient_light_color.g * env.ambient_light_energy * 0.4,
+		sun.light_color.b * whole * 0.6 + env.ambient_light_color.b * env.ambient_light_energy * 0.4)
 	var ns: Array = _noon["sun"]
 	var na: Array = _noon["amb"]
 	var lit := Vector3.ZERO

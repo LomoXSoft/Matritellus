@@ -73,6 +73,7 @@ const GarageS = preload("res://scripts/garage.gd")
 const PuenteS = preload("res://scripts/puente.gd")
 const PasarelaS = preload("res://scripts/pasarela.gd")
 const SkyS = preload("res://scripts/sky.gd")
+const SolS = preload("res://scripts/sol_movil.gd")
 const LuzS = preload("res://scripts/luz.gd")
 const TormentaS = preload("res://scripts/tormenta.gd")
 const SierrasS = preload("res://scripts/sierras.gd")
@@ -1956,14 +1957,26 @@ static func apply_daylight(view, hour: float) -> Array:
 		if from != Vector3.ZERO:
 			from.y = maxf(from.y, 0.42)
 			view.sun.global_basis = Basis.looking_at(-from.normalized(), Vector3.UP)
+	# a phone's renderer burns white whatever a sun with shadows lights: less of it by day (sol_movil.gd); the night as it was
+	var share := 1.0
+	if SolS.burns(view.sun):
+		var most := SolS.SHARE
+		if view.has_method("under_roof") and view.under_roof():
+			most = lerpf(SolS.ROOF, SolS.SHARE, view.inside_of.open_air(view.player.p) if view.inside_of != null and view.inside_of.has_method("open_air") else 0.0)
+		share = lerpf(1.0, most, day)
+	SolS.weaken(view.sun, share)
+	if not view.has_method("under_roof"):        # (a scene of its own; the town's, once the storm has had its say: _apply_sky)
+		SolS.in_sky(view.sun, SolS.seen(view.sun))
 	return [top, hor]
 
 func _apply_sky() -> void:
 	if tormenta != null:
 		sky_fx.gloom = tormenta.cloud if not under_roof() else 0.0
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
 	var colours := apply_daylight(self, clock)
 	if tormenta != null:
 		colours = tormenta.paint(colours)
+	SolS.in_sky(sun, sun.sky_mode == DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY)
 	world.set_clock(clock)
 	moment = moment_of(clock)
 	var dark: float = sky_fx.night
