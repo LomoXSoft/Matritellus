@@ -101,6 +101,8 @@ func run(game, progress: Callable) -> void:
 	_mark("cleanup")
 	if not _quick or Engine.get_frames_drawn() - first_draw >= _requested:
 		Settings.data["warm"] = key()
+		if G.sun.shadow_enabled:                  # (made with shadows: siesta.gd has nothing to do)
+			Settings.data["sombras"] = key()
 		Settings.save()
 	elif _timing:
 		print("warm: skipped frames, leaving profile cold")

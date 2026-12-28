@@ -540,6 +540,7 @@ func _around(p: Vector2) -> Array:
 func on_duty(e: Dictionary) -> bool:
 	return (e.has("job") and not e.get("towing", false)) or e.get("duty", false)
 
+var back_past_people := true     # (off: only for the self-test, to see it held as before)
 const FED_UP := 6.0              # seconds a car waits for somebody stood in its way before it loses patience
 const PAST_PEOPLE := 3.2         # your own car on autopilot, beside somebody (game._run_into: up to 4.5 they are only pushed aside)
 const BARGE := 7.0               # and then it goes at them at this, m/s (game._duty_hits sends them flying past 4.5)
@@ -775,6 +776,10 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 					continue
 				var rb: Vector2 = (o[0] as Vector2) - cp
 				var back := -rb.dot(f)
+				# (yours, held between somebody behind and something stopped in front: it backs up at a walk and they are only
+				# nudged aside, game._run_into. It sat there till it gave up; 27 Dec 2026)
+				if auto and back_past_people and o[3] == PERSON and o[4] == null and float(e.get("idle", 0.0)) > 4.0:
+					continue
 				if back > 0.3 and back < nose + 2.0 + o[1] and absf(rb.dot(side)) < half + o[1] * 0.9:
 					behind = true
 			if behind:

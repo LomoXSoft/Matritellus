@@ -5,12 +5,22 @@ extends RefCounted
 ## places). The computer's renderer, and a phone at Muy baja (no shadows), keep the whole of it.
 ## Whoever wants the whole sun divides its strength by its meta "share".
 const SHARE := 0.27
-const ROOF := 0.1                                # (in a room, where only the figures take the sun: the lamps light them as well)
+# in a room only the figures take it, on top of the lamps. Where there are more of these the skin came out pale and yellow
+# (measured in all of them, 27 Dec 2026: with these three it is as in the street)
+const ROOF := 0.1
+const BRIGHT := {"casa_dentro": 0.03, "super_dentro": 0.06, "merkocarry_dentro": 0.06, "cuevas_dentro": 0.06, "recress_sala": 0.06,
+	"rocas": LAMPS, "noche_dentro": LAMPS, "copisteria_dentro": LAMPS, "correos_dentro": LAMPS, "aseos_dentro": LAMPS,
+	"boyo_dentro": LAMPS, "chinos_dentro": LAMPS, "vet2_dentro": LAMPS, "vipshop": LAMPS}
+const LAMPS := 0.005                             # next to none (not 0: a light less is other shaders to make)
 
 const RALLY := 0.2                               # (Rally Tunero's own sun, with more light all round: rally_pista.gd)
 
 static func burns(sun: DirectionalLight3D) -> bool:
 	return sun.shadow_enabled and RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+## the share for the room you are in
+static func roof(room) -> float:
+	return ROOF if room == null else float(BRIGHT.get(String(room.get_script().resource_path).get_file().get_basename(), ROOF))
 
 ## the sun left at `share` of the strength it has now
 static func weaken(sun: DirectionalLight3D, share: float) -> void:

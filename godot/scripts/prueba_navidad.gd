@@ -370,6 +370,15 @@ func _pedestrian(t,g,real) -> void:
 		if mat==deco.bulbs or mat==deco.pin_lights or mat==deco.glow:
 			safe = safe and m.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and m.gi_mode==GeometryInstance3D.GI_MODE_DISABLED
 	t._check(safe and not deco.bundles.is_empty(),"Plaza, stalls and street bulbs cast no shadows or indirect light")
+	# las tres casas de la calle de Alemania (luces_alemania.gd): cinco superficies en total, sin sombras y solo de cerca
+	var al = real.alemania
+	var light := true
+	var faces := 0
+	for m in al.meshes:
+		light = light and m.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and m.visibility_range_end<=52 and m.mesh.surface_get_material(0) in [real.material,deco.solid]
+		faces += m.mesh.get_faces().size()/3
+	print("Calle de Alemania: ",al.done," ",al.meshes.size()," meshes, ",faces," triangles")
+	t._check(al.done.size()==3 and al.meshes.size()==5 and light and faces<9000,"Three houses of the Calle de Alemania dressed for Christmas, five cheap meshes in all")
 	var shops = real.businesses
 	var ids: Array = shops.ENTRIES.keys()+g.tiendas_ropa.SHOPS.keys()+g.garaje_casa.shops.keys()+["tulio","recress","vip","quiosco","henry","kebab","toti","asador","doce","cafebar","teledurum","miguelangel","sorpasso","kebabdeluxe","todopizza","rize","sopiss","clinica"]
 	var missing := ids.filter(func(id):return not shops.anchors.has(id))

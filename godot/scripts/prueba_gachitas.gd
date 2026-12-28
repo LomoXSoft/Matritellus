@@ -224,6 +224,7 @@ func _mercao(t,g,c) -> void:
 	var out := Vector2.DOWN.rotated(-c.heading)
 	var right := out.orthogonal()
 	g.player.p = at+out*2.15
+	g.player.h = atan2(-out.x,-out.y)            # (turned to him, as whoever wants to buy: you talk to the one you face)
 	g.player.sync()
 	c._process(0.05)
 	for i in 8: g._find_interaction()

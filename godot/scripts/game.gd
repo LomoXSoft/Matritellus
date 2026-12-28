@@ -95,6 +95,7 @@ const EventosS = preload("res://scripts/eventos.gd")
 const ArreglosS = preload("res://scripts/arreglos.gd")
 const ActualizaS = preload("res://scripts/actualiza.gd")
 const SubirCalidadS = preload("res://scripts/subir_calidad.gd")
+const SiestaS = preload("res://scripts/siesta.gd")
 const AnunciosS = preload("res://scripts/anuncios.gd")
 const FondoCasaS = preload("res://scripts/fondo_casa.gd")
 const TrabajosS = preload("res://scripts/trabajos.gd")
@@ -511,6 +512,7 @@ var pecados                     # Camuñas: the Pecados y Danzantes in the clock
 var eventos                     # the Events: special situations that change the game for a while (eventos.gd; the first, El Mercao': mercao.gd)
 var arreglos                    # places restored with Puntos Cívicos before their doors: the old bullring (arreglos.gd)
 var subir                       # a phone with room to spare is offered better graphics, once (subir_calidad.gd; off)
+var siesta                      # a phone's first shadows, made behind a board (siesta.gd)
 var actualiza                   # is there a newer version out? asked when the game is opened (actualiza.gd)
 var anuncios                    # the Google Play version's ads, only when asked for, and its ad-free purchase (anuncios.gd)
 var marciano                    # Marciano, across from the café: the eighties and the ruta del bacalao (marciano.gd)
@@ -950,6 +952,9 @@ func _ready() -> void:
 	actualiza.setup(self)
 	subir = SubirCalidadS.new()
 	subir.setup(self)
+	siesta = SiestaS.new()
+	add_child(siesta)
+	siesta.setup(self)
 	anuncios = AnunciosS.new()                 # (nothing at all but in the Google Play package: anuncios.gd)
 	add_child(anuncios)
 	anuncios.setup(self)
@@ -1333,6 +1338,8 @@ func apply_graphics() -> void:
 	env.glow_enabled = bool(d["glow"])
 	env.adjustment_brightness = Settings.BRIGHT[clampi(int(d.get("bright", 6)), 0, Settings.BRIGHT.size() - 1)]      # (the screen's own: settings.gd)
 	var sh := int(d["shadows"])
+	if siesta != null and siesta.holds():        # (a phone's first shadows wait for their board: siesta.gd)
+		sh = 0
 	sun.shadow_enabled = sh > 0
 	if sh > 0:
 		sun.directional_shadow_max_distance = [0.0, 60.0, 100.0, 140.0][sh]
@@ -1962,7 +1969,7 @@ static func apply_daylight(view, hour: float) -> Array:
 	if SolS.burns(view.sun):
 		var most := SolS.SHARE
 		if view.has_method("under_roof") and view.under_roof():
-			most = lerpf(SolS.ROOF, SolS.SHARE, view.inside_of.open_air(view.player.p) if view.inside_of != null and view.inside_of.has_method("open_air") else 0.0)
+			most = lerpf(SolS.roof(view.inside_of), SolS.SHARE, view.inside_of.open_air(view.player.p) if view.inside_of != null and view.inside_of.has_method("open_air") else 0.0)
 		share = lerpf(1.0, most, day)
 	SolS.weaken(view.sun, share)
 	if not view.has_method("under_roof"):        # (a scene of its own; the town's, once the storm has had its say: _apply_sky)
@@ -10992,6 +10999,15 @@ func _bat_lands() -> void:
 				shake = maxf(shake, 0.2)
 
 const CAR_FIRST := 3.0                           # metres: a car this close is got into, whoever is standing by
+var _near_was = null                      # (whom the last look chose: kept while two are as handy as each other)
+## how handy somebody at `at` is to talk to: metres away, and up to 1.2 more the further they are from where you face
+func _talk_rank(at: Vector2) -> float:
+	var to: Vector2 = at - player.p
+	var d := to.length()
+	if d < 0.05:
+		return d
+	return d + 0.6 * (1.0 - (to / d).dot(Vector2(sin(player.h), cos(player.h))))
+
 ## (the user, 9 Dec 2026: «Todo», Optimización: on foot it went through the town's ~300 neighbours, its cars and the
 ## painted tags every tick, 0.34 ms of a computer's and ~1.7 of a phone's.) Done one tick in FIND_EVERY (in three on
 ## a phone): what it found the tick before is still what is near, a 60th of a second later. Done at once when you get
@@ -11014,12 +11030,16 @@ func _find_interaction() -> void:
 	if perros != null and not indoors:
 		near_dog = perros.near(player.p)
 	var bd := 3.2 * 3.2
+	var best := INF
 	for n in npcs:
 		if n.away or n.state == "fly" or n.state == "down" or n.has_meta("deluxe_diner") or n.has_meta("gc_guest"):
 			continue
 		var d: float = n.p.distance_squared_to(player.p)
-		if d < bd:
-			bd = d; near_npc = n
+		if d < 3.2 * 3.2:                # (of several within reach, the one you are turned to: a tester, 26 Dec 2026)
+			var rank := _talk_rank(n.p) - (0.25 if n == _near_was else 0.0)
+			if rank < best:
+				best = rank; bd = d; near_npc = n
+	_near_was = near_npc
 	if target_npc != null and target_npc.p.distance_squared_to(player.p) < 4.5 * 4.5:
 		near_npc = target_npc           # the quest giver wins ties
 	if near_npc != null and near_npc != target_npc and eventos != null:
@@ -11031,7 +11051,8 @@ func _find_interaction() -> void:
 			if c.p.distance_squared_to(player.p) < CAR_FIRST * CAR_FIRST:
 				near_npc = null
 				break
-	if gachitas!=null and gachitas.dog_near(player.p) and (near_npc==null or (near_npc!=target_npc and player.p.distance_squared_to(gachitas.dog.p)<bd)):
+	if gachitas!=null and gachitas.dog_near(player.p) and (near_npc==null or (near_npc!=target_npc and player.p.distance_squared_to(gachitas.dog.p)<bd
+			and _talk_rank(gachitas.dog.p)+0.4<_talk_rank(near_npc.p))):      # (not over somebody right in front of you)
 		near_npc = null
 		near_dog = gachitas.dog.d
 	if near_npc==null and not indoors and sitting.is_empty():
@@ -12898,7 +12919,8 @@ func _keep_apart(pp: Vector2) -> void:
 		if k >= npcs.size():                     # (the list is made again after this, when there are fewer of them)
 			continue
 		var n: NpcS = npcs[k]
-		if not (n.visible and not n.away and (n.state == "idle" or n.state == "walk")):
+		if not (n.visible and not n.away and (n.state == "idle" or n.state == "walk"
+				or (n.state == "busy" and paseos != null and paseos.corrillo_with(n)))):      # (two having a word: walked round, not through)
 			continue
 		# A shove may move either neighbour. Reuse this position only
 		# until the first pair is evaluated, never across shoves.
@@ -12918,18 +12940,23 @@ func _keep_apart(pp: Vector2) -> void:
 			own.append(n)
 
 func _part(a, b) -> void:
-	if a.still and b.still:
+	var a_set: bool = a.still or a.state == "busy"
+	var b_set: bool = b.still or b.state == "busy"
+	if a_set and b_set:
 		return
 	var gap: Vector2 = b.p - a.p
 	var d2 := gap.length_squared()
-	if d2 > 0.6084 or d2 < 0.0001:       # 0.78 m apart is enough
+	if d2 > 0.6084:                      # 0.78 m apart is enough
 		return
+	if d2 < 0.0001:                      # (on the very same spot: any way will do, but always the same one)
+		gap = Vector2.from_angle(float(b.get_instance_id() % 628) * 0.01) * 0.02
+		d2 = gap.length_squared()
 	var d := sqrt(d2)
 	var push: Vector2 = gap / d * (0.78 - d)
 	apart_shoves += 1
-	if a.still:
+	if a_set:
 		b.shove(push)
-	elif b.still:
+	elif b_set:
 		a.shove(-push)
 	else:
 		a.shove(-push * 0.5)

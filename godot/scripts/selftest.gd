@@ -18815,6 +18815,30 @@ func _church_checks() -> void:
 	_check(g.world.extra_terrazas.size() >= 2, "the bar by its north door has its tables out")
 
 ## The Edison drives itself: to wherever the errand is, round the corners, and lets go the moment you touch anything.
+## held up for a while: every three seconds, where it is, what it is about and what it touches or waits for
+var _auto_said := 0
+func _auto_trace(car, e: Dictionary) -> void:
+	var held := int(float(e.get("idle", 0.0)) / 3.0)
+	if held == _auto_said or held < 2:
+		_auto_said = held
+		return
+	_auto_said = held
+	var ball := SphereShape3D.new()
+	ball.radius = 2.9
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = ball
+	q.transform.origin = car.global_position + Vector3.UP * 0.9
+	q.collision_mask = car.collision_mask
+	q.exclude = [car.get_rid()]
+	var things: Array = []
+	for hit in g.get_world_3d().direct_space_state.intersect_shape(q, 12):
+		var c = hit.collider
+		things.append("%s/%s %s" % [c.get_parent().name if c.get_parent() != null else "-", c.name, c.global_position.round()])
+	var rows: Array = g.traffic._around(car.p).filter(func(o): return o[4] != car and (o[0] as Vector2).distance_to(car.p) < 7.0).map(func(o):
+		return [o[3], (o[0] as Vector2).round(), "%.1f" % (o[2] as Vector2).length(), str(o[4]).left(40), o[5].id + "/" + o[5].state if o.size() > 5 and o[5] != null else ""])
+	print("  ..    held %d s at %s heading %.2f, %.1f m/s, from %s to %s; %s; touching %s; round it %s" % [held * 3, car.p.round(), car.h, car.forward_speed(), e["a"], e["b"],
+		{"rev": e.get("rev"), "rs": e.get("rs"), "tries": e.get("tries"), "lat": e.get("lat"), "stuck": e.get("stuck"), "wait": e.get("wait"), "fed_up": e.get("fed_up")}, things, rows])
+
 func _autopilot_checks() -> void:
 	var was_phase: String = g.phase
 	var was_target = g.target
@@ -18872,6 +18896,8 @@ func _autopilot_checks() -> void:
 		await get_tree().physics_frame
 		g.target = goal
 		took += 1.0 / 60.0
+		if g.autopilot != null:
+			_auto_trace(car, g.autopilot)
 		if shots and absf(took - 6.0) < 0.009:
 			await _shot("auto_driving")
 	_check(g.autopilot == null and car.p.distance_to(goal) < 16.0 and car.hp >= hurt - 1.0 and not car.flipped(),
@@ -26942,7 +26968,7 @@ func _radio_live_checks() -> void:
 ## Several checks one after another in the same town, so that it is loaded once. Only checks that leave the town as they
 ## found it: the texts, and the scripts that look at places. The others end the run by themselves and go on their own.
 const LOTE_TEXTOS := ["palabros", "castellano", "italiano", "portugues", "brasileiro", "japones"]
-const LOTE_SITIOS := {"tobogan": "prueba_tobogan", "fichas-gorrinos": "prueba_fichas_gorrinos", "curtidores": "prueba_curtidores", "fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "epilogo": "prueba_epilogo", "cantarranas": "prueba_cantarranas", "reina": "prueba_reina_sofia", "recambios": "prueba_recambios", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
+const LOTE_SITIOS := {"corrales": "prueba_corrales", "subircalidad": "prueba_subir_calidad", "tobogan": "prueba_tobogan", "fichas-gorrinos": "prueba_fichas_gorrinos", "curtidores": "prueba_curtidores", "fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "epilogo": "prueba_epilogo", "vecinos-juntos": "prueba_vecinos_juntos", "cantarranas": "prueba_cantarranas", "reina": "prueba_reina_sofia", "recambios": "prueba_recambios", "valdehierro": "prueba_valdehierro", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
 	"caminohondo": "prueba_camino_hondo", "avenidanorte": "prueba_avenida_norte", "zurbaran": "prueba_zurbaran",
 	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel",
 	"accesosur": "prueba_acceso",

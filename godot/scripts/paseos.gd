@@ -750,6 +750,7 @@ func _tether(id: String, n, t: Dictionary) -> void:
 			t["state"] = "out"
 			if (route[0]["p"] as Vector2).distance_to(post) > 0.5:
 				_off_post(id, n, true)
+				route[0]["p"] = free_spot(n, route[0]["p"])
 			_go(n, t, route[0]["p"])
 		"out":
 			var route: Array = t["route"]
@@ -776,6 +777,7 @@ func _tether(id: String, n, t: Dictionary) -> void:
 				_home(n, t)
 			else:
 				t["at"] = -1.0
+				route[i]["p"] = free_spot(n, route[i]["p"])
 				_go(n, t, route[i]["p"])
 		"break":                                 # on the way to the bar
 			if _wanted(n):
@@ -796,6 +798,36 @@ func _tether(id: String, n, t: Dictionary) -> void:
 					_put(n, post)
 				n.still = true
 				_home(n, t)
+
+## `to`, or the nearest clear spot round it when somebody else stands there, keeps it or is on the way to it: four or five
+## piled up in the square (a tester, 26 Dec 2026)
+const ELBOW := 1.0
+func _held_by_other(n, q: Vector2) -> bool:
+	for m in G.npcs:
+		if m == n or m.away:
+			continue
+		if (m.visible and m.p.distance_squared_to(q) < ELBOW * ELBOW) or (m.still and m.home.distance_squared_to(q) < ELBOW * ELBOW):
+			return true
+	if G.get("rondas") != null and G.rondas != null:
+		for id in G.rondas._at:
+			if id != String(n.id) and (G.rondas._at[id]["p"] as Vector2).distance_squared_to(q) < ELBOW * ELBOW:
+				return true
+	return false
+
+func _off_road(q: Vector2) -> bool:
+	var road: Dictionary = MapData.nearest_road(q, true)
+	return road.is_empty() or q.distance_to(road.p) > road.seg.hw
+
+func free_spot(n, to: Vector2) -> Vector2:
+	if not _held_by_other(n, to):
+		return to
+	var kerb_ok := _off_road(to)
+	for r in [1.15, 1.9, 2.7]:
+		for k in 8:
+			var q: Vector2 = to + Vector2.from_angle(TAU * k / 8.0) * r
+			if absf(MapData.foot(q) - MapData.foot(to)) < 0.2 and (not kerb_ok or _off_road(q)) and not _held_by_other(n, q) and _clear(to, q):
+				return q
+	return to
 
 func _go(n, t: Dictionary, to: Vector2) -> void:
 	n.home = to

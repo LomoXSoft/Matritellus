@@ -151,7 +151,7 @@ func describe(g) -> String:
 	L.append("== Gráficos ==")
 	var opts: PackedStringArray = []
 	for k in Settings.data:
-		if k != "keys" and k != "warm":
+		if k != "keys" and k != "warm" and k != "sombras":
 			opts.append("%s=%s" % [k, str(Settings.data[k])])
 	L.append(" ".join(opts))
 	L.append("")

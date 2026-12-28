@@ -475,6 +475,8 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 						to = point
 			if STROLL.has(want) and G.paseos.on and not _meeting_juani(id):
 				to = G._pavement(to + Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0)))
+			if not (G.fiesta != null and G.fiesta.is_mine(to)):
+				to = G.paseos.free_spot(n, to)
 	var via: Array = G.world.centro_dia.walk_from(n.p, false) if at_centre(n) else []
 	var inside: bool = G.fiesta != null and (G.fiesta.is_mine(to) or G.fiesta.is_mine(n.p))
 	var move: int = H.trip(n, want, to, end, want == "home", back, via, inside, back_hour)

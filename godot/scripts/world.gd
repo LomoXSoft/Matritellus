@@ -416,7 +416,10 @@ var rosa_sur := []                  # the south end of the Calle de la Rosa del 
 var cantarranas := []               # the Carretera de Villacañas at the Paraje Carril de Cantarranas: the band where the cars stand, the fence, the workshop on the corner (cantarranas.gd, one node a part)
 var reina_sofia                     # the Avenida de la Reina Sofía: its trees, painted bays, bins and cars (reina_sofia.gd)
 var recambios                       # the forecourt of the Reyes Católicos before the Errejota, and the spare parts shop beside it (recambios.gd)
+var valdehierro                     # the road to the hermitage of Valdehierro and the bypass: verges, rails, trees (valdehierro.gd)
 const TraserasS := preload("res://scripts/traseras_bodega.gd")
+const CorralesS := preload("res://scripts/corrales.gd")
+var corrales := []                  # the yards along the road to the hermitage, one node a part (corrales.gd)
 var traseras_bodega := []           # behind the depot of Villacañas: the yard and its tanks, the walls of the back street (traseras_bodega.gd, one node a part)
 var industrial_antigua := []        # the west side of the old Madrid road: walls, the round tank, the peat yard (industrial_antigua.gd, one node a part)
 var salida_villacanas := []         # the way out to Villacañas past the petrol station: trees, yard, the grey nave (salida_villacanas.gd, one node a part)
@@ -1333,9 +1336,12 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 		reina_sofia.build(self)
 		recambios = preload("res://scripts/recambios.gd").new()
 		recambios.build(self)
+		valdehierro = preload("res://scripts/valdehierro.gd").new()
+		valdehierro.levanta(self)
 		traseras_bodega = TraserasS.build_all(self)
 		industrial_antigua = preload("res://scripts/industrial_antigua.gd").build_all(self)
 		salida_villacanas = preload("res://scripts/salida_villacanas.gd").build_all(self)
+		corrales = CorralesS.build_all(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
@@ -2629,6 +2635,8 @@ func _build_blocks() -> void:
 				continue
 			if ZurbaranS.hides(ends):         # (the generic block of the Calle de Zurbarán: zurbaran.gd)
 				continue
+			if CorralesS.quita_o(ends):        # (the sheds along the road to the hermitage: corrales.gd)
+				continue
 			if TraserasS.quita(ends):          # (two sheds of the back street of Villacañas: traseras_bodega.gd)
 				continue
 			if CaminoHondoS.hides(ends):       # (two sheds of the Camino Hondo: camino_hondo.gd)
@@ -2665,7 +2673,7 @@ func _build_blocks() -> void:
 	var fi := PackedInt32Array()
 	var fc := PackedColorArray()
 	for r in MapData.roofs_flat:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r) or CaminoHondoS.hides_roof(r) or TraserasS.quita_techo(r):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r) or CaminoHondoS.hides_roof(r) or TraserasS.quita_techo(r) or CorralesS.quita_techo_o(r):
 			continue
 		if street_faces.has("cipreses_ochre") and r==StreetFaces.CIP_FLAT:
 			continue
@@ -2694,7 +2702,7 @@ func _build_blocks() -> void:
 	# --- gable roofs on the parts that are honest rectangles ---
 	var gables := []
 	for r in MapData.roofs_gable:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,0) or ZurbaranS.hides_gable(r) or CaminoHondoS.hides_gable(r):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,0) or ZurbaranS.hides_gable(r) or CaminoHondoS.hides_gable(r) or CorralesS.quita_aguas_o(r):
 			continue
 		if street_faces.has("dulcinea_nave") and r==StreetFaces.NAVE_GABLE:
 			continue

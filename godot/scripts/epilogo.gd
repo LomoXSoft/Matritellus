@@ -58,6 +58,10 @@ var card_t := 0.0
 var mascot: AtlasTexture
 var held := 0.0
 var bar: ColorRect
+## The house and the pigs have just been made, and the first pictures of them take a phone up to a second and a half: they
+## are drawn under the black, and only then is it lifted (Optimización, 27 Dec 2026: the hole opened in a jump).
+const SETTLE := 5
+var settled := 0
 var pigs := {}                     # id -> {"node", "at" (the house's metres), "h", "to", "wait", "does"}
 var said_none := -1                # the day you were last told you carry nothing to eat
 
@@ -127,6 +131,9 @@ func tick(dt: float) -> void:
 			after_dark = Callable()
 			then.call()
 	if on:
+		if settled>0 and Engine.get_process_frames()>=settled:
+			settled = 0
+			_dim(0.0,_next_row)
 		_tell(dt)
 		return
 	_morning()
@@ -265,7 +272,7 @@ func _open() -> void:
 				rows.append(["e",String(Loc.t("ep_edm_debe")).replace("{debe}",G.fondo_casa._eur(owed)) if owed>0 else Loc.t("ep_edm_nada"),"edmundo",""])
 			rows.append([part[1][i],lines[i],part[2][i],does])
 	_shot("hueco")
-	_dim(0.0,_next_row)
+	settled = Engine.get_process_frames()+SETTLE   # (the black is lifted in tick)
 
 func _next_row() -> void:
 	if not on: return
@@ -491,6 +498,7 @@ func _over() -> void:
 
 func _strike() -> void:
 	on = false
+	settled = 0
 	rows = []
 	row = -1
 	for id in folk:

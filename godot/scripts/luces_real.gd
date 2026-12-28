@@ -12,6 +12,7 @@ var material := ShaderMaterial.new()
 var flakes: Array[MeshInstance3D] = []
 var fronts: Array[MeshInstance3D] = []
 var businesses := preload("res://scripts/luces_negocios.gd").new()
+var alemania := preload("res://scripts/luces_alemania.gd").new()
 var surface := SurfaceTool.new()
 var vertex := 0
 
@@ -37,6 +38,7 @@ func build(world) -> void:
 			flakes.append(m)
 			distance += 19.0
 	_shops(world)
+	alemania.build(self,get_parent().solid)
 
 func illuminate(k: float) -> void:
 	material.set_shader_parameter("night",k)

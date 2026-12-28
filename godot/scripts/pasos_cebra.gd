@@ -131,6 +131,11 @@ func _index(z: Crossing) -> void:
 			_cells[key].append(z)
 
 const AccesoSur := preload("res://scripts/acceso_sur.gd")
+## where the tracks meet the road to the hermitage (valdehierro.gd): no zebra bars in the country
+const CAMINO_ERMITA := [Vector2(-528.7,497.9),Vector2(-668.6,807.7),Vector2(-845.9,1729.6)]
+static func en_ermita(p: Vector2) -> bool:
+	return CAMINO_ERMITA.any(func(q: Vector2) -> bool: return q.distance_squared_to(p) < 1.0)
+const CorralesS := preload("res://scripts/corrales.gd")
 
 func _init() -> void:
 	for s in MapData.segs:
@@ -143,9 +148,9 @@ func _init() -> void:
 		# There are no zebra bars at Vista Alegre's exit onto the highway.
 		# The stop line is drawn by the street plot.
 		# The south access has one zebra only, drawn by its own plot (acceso_sur.gd).
-		if s.na != 296 and MapData.degree(s.na) >= 3 and not AccesoSur.sin_paso(s.a):
+		if s.na != 296 and MapData.degree(s.na) >= 3 and not AccesoSur.sin_paso(s.a) and not en_ermita(s.a) and not CorralesS.sin_paso(s.a):
 			crossings.append(Crossing.new(s.na, s.nb, hw))
-		if s.nb != 296 and MapData.degree(s.nb) >= 3 and not AccesoSur.sin_paso(s.b):
+		if s.nb != 296 and MapData.degree(s.nb) >= 3 and not AccesoSur.sin_paso(s.b) and not en_ermita(s.b) and not CorralesS.sin_paso(s.b):
 			crossings.append(Crossing.new(s.nb, s.na, hw))
 	# Nearly parallel arms share one mouth (e.g. the two halves of Santa
 	# Ana). Resolve them first, then move perpendicular crossings apart.

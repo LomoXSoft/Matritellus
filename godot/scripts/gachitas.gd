@@ -179,6 +179,15 @@ func _chiki():
 		return null
 	return ch
 
+# In front of Chiki, or round him where nobody stands already.
+func _beside(ch) -> Vector2:
+	var first: Vector2 = ch.p+Vector2(sin(ch.h),cos(ch.h))*1.78
+	for turn in [0.0,0.8,-0.8,1.6,-1.6,2.4,-2.4]:
+		var q: Vector2 = ch.p+Vector2(sin(ch.h+turn),cos(ch.h+turn))*1.78
+		if not G.paseos._held_by_other(n,q) and (turn==0.0 or G.paseos._clear(ch.p,q)):
+			return q
+	return first
+
 func _at(p: Vector2, where: String, angle := 0.0) -> void:
 	G.paseos.horarios.cancel(n)
 	G.paseos.settle(n)
@@ -239,7 +248,7 @@ func schedule() -> void:
 	if ch!=null:
 		if venue=="chiki" and n.p.distance_to(ch.p)<2.6:
 			return
-		goal = destination if destination.distance_to(ch.p)<2.6 else ch.p+Vector2(sin(ch.h),cos(ch.h))*1.78
+		goal = destination if destination.distance_to(ch.p)<2.6 else _beside(ch)
 	if venue==going and destination==goal and not n.away:
 		return
 	if n.away:

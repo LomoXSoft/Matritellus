@@ -143,6 +143,43 @@ def crossings():
         elif len(l)<3: continue
         J.append(tuple(map(float,N[i])))
     return J
+def twice(F,KB,keys,bits):
+    """The houses' own kerbs with ours beside them (the user, 26 Dec 2026: «Búscalos»): a slab that stops a few centimetres short of
+    the asphalt left its kerb (casas.gd's _acera, half a metre at a time) next to the one at the road's edge, and two ran side
+    by side. Of those only ours stays: where theirs was goes in "dobles" (MapData.kerb_twice), and ours goes on all along."""
+    cells={tuple(c):i for i,c in enumerate(keys.tolist())}; B=bits.reshape(-1,128)
+    def on(x,z):
+        i=cells.get((math.floor(x/8),math.floor(z/8))); b=(math.floor(z*4)&31)*32+(math.floor(x*4)&31)
+        return i is not None and bool(B[i][b>>3]>>(b&7)&1)
+    e=Y-height(X,Z); slab=np.array(['world.gd' in q and '#define BLO' in q for q in K]); ed=collections.defaultdict(list)
+    for t in np.flatnonzero(slab[kind]&(np.abs(e-.03)<.006).all(1)):
+        p=[(X[t,j],Z[t,j]) for j in range(3)]
+        for j in range(3):
+            a,b,c=p[j],p[j-2],p[j-1]; ed[tuple(sorted((round(q[0]*500),round(q[1]*500)) for q in (a,b)))].append((a,b,c))
+    t=np.flatnonzero(ROAD[kind]); A=shapely.polygons(np.stack([X[t],Z[t]],-1)); A=np.array(list(A[shapely.area(A)>1e-4])+STRIPS,object); at=shapely.STRtree(A)
+    ft=shapely.STRtree(F); spots=[]; new=[]; total=0.0
+    for v in ed.values():
+        a,b,c=v[0]; l=math.dist(a,b)
+        if len(v)>1 or l<.3 or l>2.6: continue                     # (inside a slab; its foot along the wall is told apart below, by the road)
+        u=((b[0]-a[0])/l,(b[1]-a[1])/l); n=(u[1],-u[0])
+        if (c[0]-a[0])*n[0]+(c[1]-a[1])*n[1]>0: n=(-n[0],-n[1])
+        s=lambda t,d: (a[0]+(b[0]-a[0])*t+n[0]*d,a[1]+(b[1]-a[1])*t+n[1]*d)
+        m=Point(s(.5,.35))
+        if min([A[i].distance(m) for i in at.query(m.buffer(.6))],default=9)>.55: continue
+        cut=[on(*s((h+.5)/4,.3)) or on(*s((h+.5)/4,.5)) for h in range(-1,5)]      # (as casas.gd does it)
+        for h in range(1,5):
+            if not cut[h] and cut[h-1] and cut[min(h+1,5)]: cut[h]=True
+        for h in range(4):
+            if cut[h+1]: continue
+            q=Polygon([s(h/4,0),s((h+1)/4,0),s((h+1)/4,.22),s(h/4,.22)]); r=[A[i] for i in at.query(q.buffer(.7))]
+            if not .035<min([g.distance(q) for g in r],default=9)<.235: continue
+            reach=Polygon([s(h/4-.002,.0),s((h+1)/4+.002,.0),s((h+1)/4+.002,.6),s(h/4-.002,.6)]); road=shapely.union_all([shapely.make_valid(g) for g in r],grid_size=.002)
+            k=shapely.difference(shapely.intersection(road.buffer(KERB,join_style=2),reach),road.buffer(.001))
+            k=[g for g in parts(k) if g.distance(q)<.05]
+            if sum(g.area for g in k)<.6*KERB*l/4: continue
+            spots.append([round(w,2) for w in s((h+.5)/4,.1)]); new+=k; total+=l/4
+    KB=[g for g in parts(G(OR(*KB,*new).buffer(.008,join_style=2).buffer(-.008,join_style=2).simplify(.015)))]
+    print('kerbs twice:',len(spots),'spots',round(total),'m'); return KB,spots
 if __name__=='__main__':
     t0=time.time(); J=tiles()
     with Pool(6) as p: res=p.map(safe,J,chunksize=16)
@@ -172,19 +209,22 @@ if __name__=='__main__':
     KB=parts(G(OR(*KB).buffer(.008,join_style=2).buffer(-.008,join_style=2).simplify(.015)))
     # the slivers of bare earth between two pavements that are not in line, and corners left open (Texturas, 25 Dec 2026)
     F=parts(G(OR(*F,*[G(Polygon(p).buffer(.05,join_style=2)) for n,p in json.load(open('tools/casas/cunas_acera.json',encoding='utf-8')) if not n.startswith('bordillo')])))
+    # ...and the bits nobody paved, between one house's slab and the next (tools/huecos_acera.py)
+    if '--sin_huecos' not in sys.argv: F=parts(G(OR(*F,*[G(Polygon(p).buffer(.05,join_style=2)) for n,p in json.load(open('tools/casas/huecos_acera.json',encoding='utf-8'))])))
     KB=parts(G(OR(*KB,*[G(Polygon(p)) for n,p in json.load(open('tools/casas/cunas_acera.json',encoding='utf-8')) if n.startswith('bordillo')])))
+    keys,bits=mask(F); KB,spots=twice(F,KB,keys,bits)
     m=PAV[kind]&(EL>=-.02)&(EL<.2); near=shapely.STRtree(F); hid=[]
     for t in np.flatnonzero(m):
         q=Polygon(np.column_stack([X[t],Z[t]]))
         if q.area>1e-3 and len(near.query(q.buffer(.3))): hid.append(q.buffer(.05))
     ALL=parts(OR(*F,*KB).buffer(.02,join_style=2).buffer(-.02,join_style=2).simplify(.04))
     print('kerbs',len(KB),round(time.time()-t0),'s',flush=True)
-    a,b,c=flat(F),flat(KB),rim(ALL,hid,KB); print('laid',round(time.time()-t0),'s',flush=True); keys,bits=mask(F)
-    where=sys.argv[1] if len(sys.argv)>1 else 'godot/data/aceras_esquinas.json'; squares=collections.defaultdict(dict)
+    a,b,c=flat(F),flat(KB),rim(ALL,hid,KB); print('laid',round(time.time()-t0),'s',flush=True)
+    where=([a for a in sys.argv[1:] if not a.startswith('--')] or ['godot/data/aceras_esquinas.json'])[0]; squares=collections.defaultdict(dict)
     for name,v,n in (('piso',a,3),('bordillo',b,3),('canto',c,2)):         # (in squares: only those in sight are drawn)
         v=v.reshape(-1,n,3); q=np.floor(v[:,:,[0,2]].mean(1)/SQUARE).astype(int)
         for u in np.unique(q,axis=0): squares[tuple(map(int,u))][name]=base64.b64encode(v[(q==u).all(1)].tobytes()).decode()
     json.dump([squares[k] for k in sorted(squares)],open(where,'w'))
-    json.dump({k:base64.b64encode(v.tobytes()).decode() for k,v in (('casillas',keys),('puntos',bits))},open(where.replace('.json','_pisar.json'),'w')); print(len(squares),'squares')
+    json.dump({**{k:base64.b64encode(v.tobytes()).decode() for k,v in (('casillas',keys),('puntos',bits))},'dobles':[w for p in spots for w in p]},open(where.replace('.json','_pisar.json'),'w')); print(len(squares),'squares')
     json.dump([{'at':[round(v,1) for v in f.representative_point().coords[0]],'m2':round(f.area,2),'piso':[round(float(v),3) for t in shapely.constrained_delaunay_triangles(f).geoms for p in list(t.exterior.coords)[:3] for v in p],'bordillo':[]} for f in F],open('logs/esquinas064/esquinas.json','w'))
     print(len(F),'pieces',round(sum(f.area for f in F)),'m2; triangles of floor',len(a)//3,'of kerb',len(b)//3,'edges',len(c)//2,round(time.time()-t0),'s')

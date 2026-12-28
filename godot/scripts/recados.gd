@@ -427,12 +427,23 @@ func _drive(dt: float, target: Vector2, stopping := false) -> void:
 			gap = line
 			if gap < 1.0:
 				lights.held(edge, dt)
+	var ahead = null                             # (the neighbour it is held up by, and to which side of its way they are)
+	var beside := 0.0
 	for o in G.traffic._around(p):
 		if o[4] == rider:
 			continue
 		var rel: Vector2 = o[0] - p
 		if rel.dot(f) > 0.0 and absf(rel.cross(f)) < 0.52 + o[1]:
-			gap = minf(gap, rel.dot(f) - 0.95 - o[1])
+			var g2: float = rel.dot(f) - 0.95 - o[1]
+			if g2 < gap:
+				ahead = o[5] if o[3] == G.traffic.PERSON and o.size() > 5 else null
+				beside = rel.cross(f)
+			gap = minf(gap, g2)
+	# Somebody stood about in the road held it up for ever, and whoever was behind it too (the Edison on autopilot, 27 Dec
+	# 2026): after three seconds they step out of its way, to the side they are nearer to; to the other if there is a wall.
+	if ahead != null and stuck > 3.0 and is_instance_valid(ahead) and not ahead.still and ahead.state in ["idle", "walk"] and ahead != G.target_npc:
+		var way := (1.0 if beside >= 0.0 else -1.0) * (1.0 if fmod(stuck, 8.0) < 5.5 else -1.0)
+		ahead.shove(Vector2(f.y, -f.x) * way * 1.2 * dt)
 	desired = minf(desired, sqrt(7.0 * maxf(0.0, gap - 0.75)))
 	speed = move_toward(speed, desired, dt * (5.5 if desired < speed else 2.1))
 	rider.h = rotate_toward(rider.h, atan2(goal.x, goal.y), dt * 2.8)

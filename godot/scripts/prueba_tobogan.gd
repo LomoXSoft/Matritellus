@@ -1,4 +1,20 @@
 extends RefCounted
+var _verts := {}
+## how high the figure reaches inside the tower, under its roof
+func _reach(t, g, s: Dictionary) -> float:
+	var best := -1e9
+	for m in g.player.find_children("*", "MeshInstance3D", true, false):
+		if not m.is_visible_in_tree() or m.mesh == null:
+			continue
+		if not _verts.has(m.mesh):
+			_verts[m.mesh] = m.mesh.get_faces()
+		var to: Transform3D = m.global_transform
+		for k in range(0, _verts[m.mesh].size(), 3):
+			var q: Vector3 = to * _verts[m.mesh][k]
+			var d: Vector2 = Vector2(q.x, q.z) - s.o
+			if absf(d.dot(s.z)) < 0.95 and absf(d.dot(Vector2(s.z.y, -s.z.x))) < 0.95:
+				best = maxf(best, q.y)
+	return best
 ## Every slide of the parks used from start to end (tobogan.gd), and the taxi's card when you get out (koke.gd):
 ## python tools/run_tests.py lote=tobogan   (--window shots: pictures)
 func run(t, g) -> void:
@@ -21,6 +37,7 @@ func run(t, g) -> void:
 			var jump := 0.0
 			var last: Vector3 = g.player.global_position
 			var shot := false
+			var under := -1e9
 			var n := 0
 			while tb.riding() and n < 1200:
 				await t._frames(1)
@@ -30,6 +47,8 @@ func run(t, g) -> void:
 					jump = maxf(jump, now.distance_to(last))
 				last = now
 				top = maxf(top, now.y)
+				if from == "steps" and s.roof > 0.0 and n % 3 == 0 and tb.riding():
+					under = maxf(under, _reach(t, g, s))
 				if t.shots and from == "steps" and tb.riding() and not shot and (int(tb._on.leg) == 1 and float(tb._on.s) > 0.7 or int(tb._on.leg) == 2 and float(tb._on.s) > 1.2):
 					var cam_was: Transform3D = g.cam.global_transform
 					var x := Vector2(z.y, -z.x)
@@ -41,6 +60,8 @@ func run(t, g) -> void:
 					shot = not tb.riding() or int(tb._on.leg) == 2
 					last = g.player.global_position      # (the ride goes on while the picture is taken)
 			var ground: float = MapData.foot(g.player.p)
+			if from == "steps" and s.roof > 0.0:
+				t._check(under < s.roof + 0.02 and under > s.up[-1].y, "%s: the head stays under the roof (%.2f m to spare)" % [s.id, s.roof - under])
 			t._check(not tb.riding() and n < 1200, "%s from its %s: comes to its end (%d frames)" % [s.id, from, n])
 			t._check(top > s.up[-1].y - 0.12 and jump < 0.9, "%s: up to the platform with no leap (%.2f m)" % [s.id, jump])
 			t._check(absf(g.player.global_position.y - ground) < 0.05 and g.player.vis.visible and g.player.get_node_or_null("tobogan") == null, "%s: on your feet on the ground" % s.id)

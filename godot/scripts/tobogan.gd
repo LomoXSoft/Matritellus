@@ -12,6 +12,10 @@ const WALK := 4.2
 const CLIMB := 1.7
 const PULL := 4.4               # how the chute speeds you up (m/s2)
 const TOP_SPEED := 4.5
+# three of the towers have a roof made for children, 1,1 to 1,5 m over the deck, and your head came out through it (the
+# user, 27 Dec 2026): there you go in bent double, start down the chute like that and sit up once clear of the eaves
+const BENT := 1.4               # how far over you lean (rad)
+const CLEAR := 1.15             # how far down the chute the eaves are behind you
 var G
 var _sites: Array = []
 var _on := {}                   # the ride: {"legs": [[points, kind]...], "leg", "s", "v", "fig"}
@@ -25,7 +29,7 @@ func riding() -> bool:
 ## one slide: `o` the middle of its tower on the map, `x` and `z` its axes there (z: the way you go down). Points are
 ## Vector3(x, height over the ground under them, z); `up` from the foot of the steps to the platform, `down` the chute;
 ## heights after `flat_from` in the chute are over their own ground, those before over the tower's
-func _add(id: String, o: Vector2, x: Vector2, z: Vector2, lift: float, up: Array, down: Array, flat_from: int) -> void:
+func _add(id: String, o: Vector2, x: Vector2, z: Vector2, lift: float, up: Array, down: Array, flat_from: int, roof := 0.0) -> void:
 	var g := MapData.height(o) + lift
 	var ups := PackedVector3Array()
 	for i in up.size():
@@ -37,7 +41,7 @@ func _add(id: String, o: Vector2, x: Vector2, z: Vector2, lift: float, up: Array
 		var q: Vector3 = down[i]
 		var at := o + x * q.x + z * q.z
 		downs.append(Vector3(at.x, (MapData.height(at) + lift if i >= flat_from else g) + q.y, at.y))
-	_sites.append({"id": id, "o": o, "z": z, "up": ups, "down": downs})
+	_sites.append({"id": id, "o": o, "z": z, "up": ups, "down": downs, "roof": g + roof if roof > 0.0 else 0.0})      # (roof: the eaves' underside, 0 without one)
 
 func sites() -> Array:
 	if not _sites.is_empty():
@@ -47,7 +51,7 @@ func sites() -> Array:
 	var v := Vector2(-u.y, u.x)
 	_add("empanada", Empanada.CENTRE + u * 2.65 - v * 1.3, u, v, Vinas.L_RUBBER,
 		[Vector3(0, 0, -1.75), Vector3(0, 1.1, -0.8), Vector3(0, 1.21, 0)],
-		[Vector3(0, 1.225, 0.6), Vector3(0, 0.255, 3.0), Vector3(0, 0.255, 3.45)], 1)
+		[Vector3(0, 1.225, 0.6), Vector3(0, 0.255, 3.0), Vector3(0, 0.255, 3.45)], 1, 2.46)
 	u = Vinas.U.normalized()
 	v = Vector2(-u.y, u.x)
 	var t: Vector2 = Vinas.TOWER
@@ -68,12 +72,12 @@ func sites() -> Array:
 			ups.append(fr * q)
 		for q in [Vector3(0, 1.52, 0.6), Vector3(0, 1.4, 1.0), Vector3(0, 0.78, 1.4), Vector3(0, 0.39, 1.8), Vector3(0, 0.2, 2.2), Vector3(0, 0.12, 2.4)]:
 			downs.append(fr * q)
-		_sites.append({"id": "plaza", "o": Vector2(fr.origin.x, fr.origin.z), "z": Vector2(fr.basis.z.x, fr.basis.z.z).normalized(), "up": ups, "down": downs})
+		_sites.append({"id": "plaza", "o": Vector2(fr.origin.x, fr.origin.z), "z": Vector2(fr.basis.z.x, fr.basis.z.z).normalized(), "up": ups, "down": downs, "roof": (fr * Vector3(0, 2.8, 0)).y})
 	v = Vector2(sin(0.9), cos(0.9))
 	u = Vector2(v.y, -v.x)
 	_add("patos", Vector2(-120, -1547), u, v, 0.0,
 		[Vector3(0, 0, -1.8), Vector3(0, 1.1, -0.8), Vector3(0, 1.36, 0)],
-		[Vector3(0, 1.36, 0.6), Vector3(0, 0.185, 3.28), Vector3(0, 0.185, 3.85)], 9)
+		[Vector3(0, 1.36, 0.6), Vector3(0, 0.185, 3.28), Vector3(0, 0.185, 3.85)], 9, 2.84)
 	return _sites
 
 static func _flat(q: Vector3) -> Vector2:
@@ -114,7 +118,7 @@ func start() -> void:
 			if not hits.call(q, foot):
 				break
 	walk.append(Vector3(foot.x, 0, foot.y))
-	_on = {"site": s, "legs": [[walk, "walk"], [s.up + PackedVector3Array([s.down[0]]), "up"], [s.down, "down"]], "leg": 0, "s": 0.0, "v": 0.0, "fig": null}
+	_on = {"site": s, "legs": [[walk, "walk"], [s.up + PackedVector3Array([s.down[0]]), "up"], [s.down, "down"]], "leg": 0, "s": 0.0, "v": 0.0, "fig": null, "bent": 0.0}
 	G.seat_here = {}
 
 ## given up half way (knocked down, taken somewhere else): on your feet by its foot
@@ -162,12 +166,15 @@ func lead(dt: float) -> void:
 	var at := pts[-1]
 	var way := Vector3.ZERO
 	var over := true
+	var low: bool = float(_on.site.roof) > 0.0
+	var inside := false
 	for i in range(1, pts.size()):
 		var n := pts[i - 1].distance_to(pts[i])
 		if n > 0.001:
 			way = (pts[i] - pts[i - 1]) / n
 		if left < n:
 			at = pts[i - 1] + way * left
+			inside = i > 1
 			over = false
 			break
 		left -= n
@@ -175,15 +182,25 @@ func lead(dt: float) -> void:
 	pl.p = _flat(at)
 	var turn := Vector2(way.x, way.z)
 	if turn.length() > 0.05:
+		if low and kind == "up" and inside:       # (bent double on the deck: your head goes out over the chute, not through the rail in front)
+			turn = _on.site.z
 		var h := atan2(turn.x, turn.y)
 		pl.h = h if kind == "down" else lerp_angle(pl.h, h, 1.0 - exp(-12.0 * dt))
 	pl.sync()
 	pl.global_position.y = MapData.foot(pl.p) if kind == "walk" else at.y
 	pl.anim(kind != "down", dt, WALK if kind == "walk" else 2.6)
+	if low and kind == "up":                      # (anim puts the figure straight every frame: bent after it)
+		_on.bent = move_toward(float(_on.bent), 1.0, dt * 2.2)
+		pl.vis.rotation.x = BENT * smoothstep(0.0, 1.0, float(_on.bent))
+		pl.vis.position.y += 0.3 * float(_on.bent)
+	elif low and kind == "down" and float(_on.s) > CLEAR:
+		_on.bent = move_toward(float(_on.bent), 0.0, dt * 4.0)
 	if kind == "down" and _on.fig != null:
 		var tilt := asin(clampf(-way.y, -1.0, 1.0))
-		_on.fig.rotation.x = lerpf(_on.fig.rotation.x, tilt, 1.0 - exp(-16.0 * dt))
-		_on.fig.position.y = -0.3
+		var bent := smoothstep(0.0, 1.0, float(_on.bent))
+		_on.lean = lerpf(float(_on.get("lean", 0.0)), tilt, 1.0 - exp(-16.0 * dt))
+		_on.fig.rotation.x = lerpf(float(_on.lean), BENT, bent)
+		_on.fig.position.y = lerpf(-0.3, 0.3, bent)
 	if not over:
 		return
 	_on.leg = int(_on.leg) + 1

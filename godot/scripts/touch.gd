@@ -148,6 +148,9 @@ func _wanted() -> Array:
 	if _activity_owns_touch(g):
 		return []
 	var phase: String = g.phase
+	# (the epilogue: no walking buttons between its lines nor over the last picture, which goes by itself; 27 Dec 2026)
+	if g.get("epilogo") != null and g.epilogo.on and g.get("dlg") == null:
+		return []
 	if g.get("rescate") != null and g.rescate.on and g.rescate.stage == "dial":
 		return [["II","pause","top"]]
 	var dr = g.get("dron")

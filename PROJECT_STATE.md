@@ -1,11 +1,29 @@
 # Estado del proyecto
 
-## 0.6.6 · 26/12/2026 · Preparación
+## 0.7.0 · 28/12/2026 · Primera versión para la prueba abierta de Google Play
+
+- **Dentro:** vecinos de la plaza sin amontonarse, piloto automático del Edison, repartidores, toboganes con techo, luces de la calle de Alemania, camino de Valdehierro y sus corrales, cartel de la siesta (`siesta.gd`, `muestrario.gd`) y piel en interiores en el móvil.
+- **Pruebas:** completa 1591/0 y Camuñas 57/0. Después solo cambió `corrales.gd` (suelo y piscina), con `lote=corrales` 11/0.
+- **Realme, paquete definitivo:** instalación limpia, primera carga 131 s, segunda 50 s, sombras puestas y unos 12 minutos de partida, sin cierres.
+- **Sin probar:** mando real y una partida entera hasta el final.
+- **Para la 0.7.1:** tirones del primer anochecer con sombras en el móvil; brillo del Edison; almacén de las Monjas, solar de Ugena y salida norte por el Camino Viejo de Tembleque (los tres aprobados el 28/12).
+
+## Camino de la ermita de Valdehierro · 27/12/2026 · Aprobado · para la 0.7.0
+
+Pretil, segunda vuelta con Street View (Luis: «Visto bueno, sin azafrán»). Sin commit. Informe: `guion/vuelta2_valdehierro.html`.
+
+- **`valdehierro.gd`** (nuevo): arcenes de tierra, quitamiedos, 16 árboles, hierba seca, la vereda y la cancela oxidada en el camino, y los arcenes de la variante. Tres líneas en `world.gd`, una clave en `selftest.gd`. `pasos_cebra.gd` (`en_ermita`) quita tres pasos de cebra del campo. El tramo de z 867 a 1185 es de `corrales.gd` (Texturas). Sin azafrán.
+- **Al instalar:** hay que rehacer `aceras_suelos.json`, porque la tierra tapa la acera dibujada del mapa. `aceras_esquinas.json` no: la acera elevada más cercana está a 160 m. No cambian calles, casas ni `map.json`.
+- **Pruebas:** `lote=valdehierro` 8/0 en la copia de Pretil. En ASTRA (27/12, pasada conjunta de Sistemas), con `aceras_suelos.json` rehecho: `lote=recambios,corrales,valdehierro,vecinos-juntos` y `aceras-suelos`, sin fallos.
+- **Falta:** mirarlo de noche, junto a los corrales ya puestos y en el Realme. En la realidad la carretera pasa sobre la variante por un puente; aquí se cruzan al mismo nivel.
+
+## 0.6.6 · PUBLICADA el 27/12/2026 (GitHub, Google Play interna y cerrada)
 
 - **Prueba completa:** 1.588 bien y 3 fallos, todos intermitentes: el Edison detrás de alguien a pie (los dos del piloto automático, ya vistos en la 0.6.5) y la puerta del Recress, que después pasó 3 de 3. Camuñas 57/0.
 - **Fuera, para la 0.7.0:** bordillos dobles y corrales (Texturas), y camino de la ermita de Valdehierro (Pretil).
 - **Luz del sol en los móviles, APROBADA el 26/12:** con el motor de los móviles, un sol con sombras quemaba en blanco caras, paredes y aceras. `sol_movil.gd` lo deja de día en el 27 % en la calle, el 10 % bajo techo y el 20 % en el rally. Quien necesite la fuerza entera divide por su meta «share». De noche, en Muy baja y con el motor del PC no cambia nada.
-- **Sin probar:** Realme, táctil, mando real y una partida entera hasta el final.
+- **Realme:** epílogo entero, patio y calles con el paquete definitivo, sin cierres. **Sin probar:** mando real y una partida entera hasta el final.
+- **Para la 0.7.0:** los botones táctiles tapan el rótulo final (`epilogo.gd`, `_card`); piel algo pálida dentro de casa en el móvil; parón al abrirse el hueco; tirones en la primera vuelta tras instalar.
 
 ## Explanada de la Avenida de los Reyes Católicos · 26/12/2026 · Aprobado · para la 0.6.6
 

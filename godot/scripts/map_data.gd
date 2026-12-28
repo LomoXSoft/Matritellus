@@ -275,6 +275,7 @@ func _measure_town() -> void:
 ## them), empty where there are none: another town, `--sin_esquinas` (the pictures before) and `--perfiles` (the floors they are made from).
 var _corners = null          # the bits, 128 bytes to a square
 var _corner_cells := {}      # square of 8 m -> where its 32 x 32 bits begin in them
+var _kerbs_twice := {}       # square of 1 m -> the middles of the houses' half metres of kerb that would run beside the street's
 func corners() -> PackedByteArray:
 	if _corners == null:
 		_corners = PackedByteArray()
@@ -285,6 +286,13 @@ func corners() -> PackedByteArray:
 			var keys := Marshalls.base64_to_raw(data["casillas"]).to_int32_array()
 			for i in range(0, keys.size(), 2):
 				_corner_cells[Vector2i(keys[i], keys[i + 1])] = i * 64
+			var twice: Array = data.get("dobles", [])
+			for i in range(0, twice.size(), 2):
+				var p := Vector2(twice[i], twice[i + 1])
+				var at := Vector2i(floori(p.x), floori(p.y))
+				if not _kerbs_twice.has(at):
+					_kerbs_twice[at] = PackedVector2Array()
+				_kerbs_twice[at].append(p)
 	return _corners if town == "" else PackedByteArray()
 
 ## ...and whether a spot is on one of them, to 25 cm: there nobody's feet sink to the map's flat pavement (sunk), and a
@@ -297,6 +305,17 @@ func on_corner(p: Vector2) -> bool:
 		return false
 	var bit := (floori(p.y * 4.0) & 31) * 32 + (floori(p.x * 4.0) & 31)
 	return (_corners[at + (bit >> 3)] >> (bit & 7)) & 1 == 1
+
+## ...and whether a house's kerb there, in the middle of its half metre, would run beside the one at the road's edge (tools/aceras_esquinas.py: twice)
+func kerb_twice(p: Vector2) -> bool:
+	if corners().is_empty():
+		return false
+	for x in [floori(p.x - 0.12), floori(p.x + 0.12)]:
+		for z in [floori(p.y - 0.12), floori(p.y + 0.12)]:
+			for q: Vector2 in _kerbs_twice.get(Vector2i(x, z), PackedVector2Array()):
+				if q.distance_squared_to(p) < 0.0144:
+					return true
+	return false
 
 func height(p: Vector2) -> float:
 	if rnx == 0:

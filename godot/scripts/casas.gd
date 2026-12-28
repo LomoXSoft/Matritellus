@@ -2348,6 +2348,10 @@ func _acera(L: float, vados: Array = [], kerb := true) -> void:
 				if not cut[h] and cut[h - 1] and cut[h + 1]:
 					cut[h] = true
 			cut = cut.slice(1, 5)
+			for h in range(4):                   # (nor beside the kerb at the road's edge: MapData.kerb_twice)
+				var tk := (h + 0.5) / 4.0
+				if not cut[h] and MapData.kerb_twice(_on_map(lerpf(xs[i], xs[i + 1], tk), lerpf(deep[i], deep[i + 1], tk) - 0.1)):
+					cut[h] = true
 			var from := 0
 			for h in range(1, 5):
 				if h < 4 and cut[h] == cut[from]:
