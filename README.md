@@ -4,25 +4,19 @@ Juego de mundo abierto hecho en **Godot 4.7.2** sobre Madridejos (Toledo). Las c
 
 Repositorio: https://github.com/LomoXSoft/Matritellus
 
-## Pruébalo antes en Google Play
+## Descárgalo
 
-Matritellus va a salir en Google Play y necesita gente que lo pruebe 14 días seguidos (Google lo exige antes de publicarlo).
+- **Android:** [Matritellus en Google Play](https://play.google.com/store/apps/details?id=com.lomoxgames.matritellus), gratis. Se puede jugar entero sin pagar nada.
+- **Windows y Linux / Steam Deck:** en [la última versión](https://github.com/LomoXSoft/Matritellus/releases/latest).
 
-1. Únete al grupo con la cuenta de Google de tu móvil: https://groups.google.com/g/matritellus-testers
-2. Abre https://play.google.com/apps/testing/com.lomoxgames.matritellus con esa misma cuenta y pulsa «Convertirse en tester»; luego instálalo desde https://play.google.com/store/apps/details?id=com.lomoxgames.matritellus
-3. No lo desinstales en 14 días. Tu partida de la versión de GitHub se conserva: Play la actualiza encima.
+¿Lo tenías instalado desde GitHub en el móvil? Pásate a Google Play sin desinstalarlo: se actualiza encima y conservas tu partida.
 
-Durante la prueba, actualiza desde Play, no con el APK de GitHub.
+### Download
 
-### Try it early on Google Play
+- **Android:** [Matritellus on Google Play](https://play.google.com/store/apps/details?id=com.lomoxgames.matritellus), free. The whole game can be played without paying.
+- **Windows and Linux / Steam Deck:** in [the latest release](https://github.com/LomoXSoft/Matritellus/releases/latest).
 
-Matritellus is coming to Google Play and needs testers for 14 days in a row (Google requires it before release).
-
-1. Join the group with your phone's Google account: https://groups.google.com/g/matritellus-testers
-2. Open https://play.google.com/apps/testing/com.lomoxgames.matritellus with that same account and tap «Become a tester»; then install it from https://play.google.com/store/apps/details?id=com.lomoxgames.matritellus
-3. Keep it installed for 14 days. Your save from the GitHub version is kept: Play updates over it.
-
-During the test, update from Play, not with the GitHub APK.
+Did you install it on your phone from GitHub? Move to Google Play without uninstalling it: it updates over it and keeps your saved game.
 
 ## Carpetas
 
