@@ -81,7 +81,7 @@ var safe_boot := false                           # (this start was put in Muy ba
 var boot_test := ""                              # (the self-test's own mark, so the real one is never touched)
 var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8, "music": 7, "sfx": 8, "lang": "es", "keys": {},
 	"window": 0, "shadows": 2, "textures": 2, "draw": 1, "fov": 55, "fx": 2, "aa": 2, "ssao": true, "glow": true, "scale": 3, "traffic": 1,
-	"dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "filtro": 0, "dev": false,
+	"dynres": false, "upscale": 1, "lod": true, "occlusion": true, "silent": false, "filtro": 0, "foco": true, "dev": false,
 	"r9_camera": false, "r9_fx": false, "r9_rumble": true,
 	"temblor": true, "bright": 6, "warm": "", "sombras": "", "fisica": 0, "medidor": false, "gente": 1, "luz": 2, "aviso_lento": false, "subir": {}, "movil_v": 0,
 	"autoguardado": true}         # (warm: which version of the game has had its shaders made on this graphics card: calentar.gd)
@@ -114,6 +114,8 @@ var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8
 ##   medidor    the meter in a corner (medidor.gd): frames, ticks, milliseconds, the parts that took longest
 ##   gente      the neighbours a long way off: 1 as always (hidden past 185 m, a quarter as often past 55 m) ·
 ##              0 fewer (past 120 m and 35 m): the processor's share of Muy baja
+##   foco       the soft focus (desenfoque.gd): in talks and scenes, on or off. Not part of the
+##              presets, and nothing on a phone, whose renderer has none.
 ## (and, the user, 1 Dec 2026, "La luz del juego la encuentro algo plana" -- luz.gd:)
 ##   luz        0 the light as it always was · 1 more depth (palette, two-tone shade, haze; Muy baja and Baja) ·
 ##              2 that and sun rays, warmer lamps (Media and up). A phone stays at 1 at most.

@@ -698,6 +698,7 @@ const TX := {
 	"s_glow": {"es": "Resplandor", "en": "Glow"},
 	"s_luz": {"es": "Luz", "en": "Light"},
 	"s_luz_v": {"es": ["Plana", "Viva", "Viva y rayos"], "en": ["Flat", "Lively", "Lively with rays"]},
+	"s_foco": {"es": "Desenfoque de fondo", "en": "Background blur"},
 	"s_scale": {"es": "Escala de render 3D", "en": "3D render scale"},
 	"s_nitidez": {"es": "Nitidez de imagen", "en": "Image sharpness"},
 	"s_nitidez_v": {"es": ["Baja", "Media", "Alta", "Muy alta"], "en": ["Low", "Medium", "High", "Very high"]},

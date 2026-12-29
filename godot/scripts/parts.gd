@@ -128,6 +128,15 @@ static func still(p: CPUParticles3D) -> void:
 	if not p.emitting:
 		RenderingServer.multimesh_set_visible_instances(p.get_base(), 0)
 
+## Lets it puff. Hidden by still() less than one life ago it is still drawing, and then Godot does not put its puffs on
+## show again by itself: a shower starting right after the drops were cleared fell unseen (28 Dec 2026).
+static func puff(p: CPUParticles3D, on: bool) -> void:
+	if on == p.emitting:
+		return
+	p.emitting = on
+	if on:
+		RenderingServer.multimesh_set_visible_instances(p.get_base(), -1)
+
 static func _puffs(p: CPUParticles3D) -> void:
 	if not p.has_meta("amount0"):
 		p.set_meta("amount0", p.amount)

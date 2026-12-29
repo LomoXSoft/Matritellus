@@ -61,7 +61,7 @@ const SK := {
 	"tractor": {"glb": "sk/hebro", "rack": [0.24, 0.6], "hue": [[0xc02020, OWN]], "mid": true, "seat": [0, -0.2, 0.9], "rider": 0.85, "open": true},
 	"yondir": {"glb": "sk/yondir", "rack": [-0.12, 0.93], "mats": {"Part23Mtl": OWN, "Part42Mtl": 0xf2c81e}, "mid": true, "seat": [0, -0.12, 0.88], "rider": 0.72},
 	"tunero": {"glb": "sk/tunero", "rack": [-0.02, 1.0], "mats": {"Carpaint": OWN}, "glass": ["Glass_Amber"], "tint": true, "seat": [0, -0.02, 0.92, 0.14], "rider": 0.52},
-	"edison": {"glb": "sk/edison", "rack": [-0.06, 1.0], "hue": [[0xf0f0f0, OWN]], "pale": true, "seat": [0, 0.0, 0.86, 0.19], "rider": 0.56},      # (the head well under the roof. Its windows stay the black of the texture: cut out as tinted glass they looked horrible, the user, 14 Nov 2026 -- glass_near 0x000000, glass_tol 0.25, glass_above 0.56, tint 0.5 did it)
+	"edison": {"glb": "sk/edison", "rack": [-0.06, 1.0], "hue": [[0xf0f0f0, OWN]], "pale": true, "shine": true, "seat": [0, 0.0, 0.86, 0.19], "rider": 0.56},      # (the head well under the roof. Its windows stay the black of the texture: cut out as tinted glass they looked horrible, the user, 14 Nov 2026 -- glass_near 0x000000, glass_tol 0.25, glass_above 0.56, tint 0.5 did it)
 	"julietta": {"glb": "sk/julietta", "rack": [-0.37, 0.62], "mats": {"AluShiny": OWN}, "hide_mats": ["green"], "seat": [0, -0.115, 1.13], "rider": 0.57, "open": true},     # (sitting up: head and shoulders over the seat's back, or from the camera behind you could not see who drove it: the user, 14 Nov 2026)
 	"grua": {"glb": "sk/grua", "rack": [-0.27, 0.48], "hue": [[0xe4b430, OWN]], "glass_near": 0x78849c, "seat": [0, 0.3, 0.76], "rider": 0.8},
 	"fiambre": {"glb": "sk/fiambre", "rack": [-0.19, 1.0], "mats": {"Carpaint": OWN}, "glass": ["Window"], "seat": [0, 0.062, 0.95, 0.216], "rider": 0.55},      # the Volsvaguen Fiambre (tools/blender/make_fiambre.py: ours, no credit owed)
@@ -80,6 +80,11 @@ uniform vec3 to1 : source_color;
 uniform float two = 0.0;
 uniform float pale = 0.0;
 uniform float metal_finish = 0.0;
+#ifdef SHINE
+uniform sampler2D rough_map;
+uniform sampler2D metal_map;
+uniform sampler2D relief : hint_normal;
+#endif
 const vec3 LUM = vec3(0.299, 0.587, 0.114);
 float like(vec3 c, vec3 f) {
 	vec3 cc = c - dot(c, LUM);
@@ -91,24 +96,38 @@ void fragment() {
 	vec3 c = texture(tex, UV).rgb;
 	vec3 o = c;
 	float coated = 0.0;
+	float skin = 0.0;
 	if (pale > 0.5) {
 		if (length(c - dot(c, LUM)) < 0.05 && dot(c, LUM) > 0.5) {
 			coated = metal_finish;
+			skin = 1.0;
 			o = to0 * clamp(dot(c, LUM) / 0.88, 0.5, 1.15);
 		}
 	} else if (like(c, from0) > 0.92) {
 		coated = metal_finish;
+		skin = 1.0;
 		o = to0 * clamp(dot(c, LUM) / max(dot(from0, LUM), 0.01), 0.25, 1.3);
 	} else if (two > 0.5 && like(c, from1) > 0.92) {
 		o = to1 * clamp(dot(c, LUM) / max(dot(from1, LUM), 0.01), 0.25, 1.3);
 	}
 	ALBEDO = o;
+#ifdef SHINE
+	// the model's own pictures say what is metal, glass or rubber; the paint, one same soft shine. What looks down would
+	// mirror the lower half of the sky, a bright brown the road never is: it goes without
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	ROUGHNESS = mix(mix(clamp(texture(rough_map, UV).g, 0.12, 1.0), 0.34, skin), 0.24, coated);
+	METALLIC = mix(texture(metal_map, UV).b * 0.8 * (1.0 - skin), 0.62, coated) * smoothstep(-0.35, 0.2, up);
+	SPECULAR = 0.5 * smoothstep(-0.25, 0.35, up);
+	NORMAL_MAP = texture(relief, UV).rgb;
+#else
 	ROUGHNESS = mix(0.8,0.24,coated);
 	METALLIC = 0.62*coated;
+#endif
 }
 """
 
 static var _hue_shader: Shader
+static var _shine_shader: Shader      # the same with the model's own metal, roughness and relief pictures ("shine")
 static var _clouds: Dictionary = {}
 static var _lamps: Dictionary = {}
 static var _cuts: Dictionary = {}
@@ -617,6 +636,14 @@ static func _coat(mi: MeshInstance3D,s: int,sm: StandardMaterial3D,m: Dictionary
 			_hue_shader.code = HUE_SHADER
 		var hm := ShaderMaterial.new()
 		hm.shader = _hue_shader
+		if m.get("shine",false) and sm.roughness_texture!=null and sm.metallic_texture!=null and sm.normal_texture!=null:
+			if _shine_shader==null:
+				_shine_shader = Shader.new()
+				_shine_shader.code = HUE_SHADER.replace("render_mode cull_disabled;","render_mode cull_disabled;\n#define SHINE")
+			hm.shader = _shine_shader
+			hm.set_shader_parameter("rough_map",sm.roughness_texture)
+			hm.set_shader_parameter("metal_map",sm.metallic_texture)
+			hm.set_shader_parameter("relief",sm.normal_texture)
 		hm.set_shader_parameter("tex",sm.albedo_texture)
 		var hue: Array = m.hue
 		for k in range(mini(2,hue.size())):

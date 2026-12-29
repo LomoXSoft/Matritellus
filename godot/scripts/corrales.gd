@@ -83,7 +83,7 @@ func build_part(world, which: String) -> void:
 	for l: Array in [CTRA_O, RAMAL_O, PISTA_O]:
 		for i in range(1, l.size()):
 			lane.append([l[i - 1], l[i], 3.75 if l == CTRA_O else 2.0])
-	for q: Array in ARBOLES_O[which]:
+	for q: Array in ARBOLES_O.get(which, []):
 		var side := int(q[2])
 		var edge := borde(q[0], side)
 		trees_put.append([edge + 1.75 * side, q[0], 0, clampf(float(q[1]) / 4.4, 0.8, 1.55), fmod(float(q[0]) * 1.7, TAU)])

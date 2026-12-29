@@ -94,6 +94,7 @@ var level := 0
 var fog_base := 0.0003           # the fog the graphics options set (game.gd apply_graphics): scaled, never replaced
 var silent := false              # the Modo Silent Hill: its own thick fog, no rays
 var bounce: DirectionalLight3D
+var all_night := false                    # a phone with shadows (goteo.gd): it stays on by night too, giving nothing, or its going out asks for every shader again
 var rays: MeshInstance3D
 var _rmat: ShaderMaterial
 var _ray_strength := 0.0         # for the hour, before the camera is taken into account
@@ -194,8 +195,11 @@ func apply(clock: float, day: float) -> Array:
 	G.env.ambient_light_energy = lerpf(a[5], b[5], t) * (1.0 - 0.14 * day if body else 1.0)
 	# the bounce: up off the sunlit ground towards the walls that turn their back on the sun
 	var up_sun := clock > SUNRISE and clock < SUNSET
-	bounce.visible = up_sun and day > 0.01
-	if bounce.visible:
+	var fills := up_sun and day > 0.01
+	bounce.visible = fills or all_night
+	if not fills:
+		bounce.light_energy = 0.0
+	else:
 		var to_sun: Vector3 = G.sun.global_basis.z
 		var flat := Vector3(to_sun.x, 0.0, to_sun.z)
 		flat = flat.normalized() if flat.length() > 0.01 else Vector3.FORWARD

@@ -2,10 +2,14 @@
 // (PublicarGooglePlay, 11 Dec 2026). Only the JDK: run it with the JDK beside bundletool, no libraries to download.
 //
 //   java tools/PlaySubir.java estado                                  the releases in every track (reads only)
+//   java tools/PlaySubir.java paises                                  the countries of each track (reads only)
 //   java tools/PlaySubir.java subir <aab> <track> <notes.txt>         uploads the bundle and releases it on <track>
 //   java tools/PlaySubir.java publicar <versionCode> <track> <notes.txt>   an uploaded versionCode to <track> (promote)
 //
-// <track>: internal (prueba interna) or alpha (prueba cerrada «Alpha»). Production is refused here on purpose.
+// <track>: internal (prueba interna), alpha (prueba cerrada «Alpha») or beta (prueba abierta: ANYONE can join, only on
+// the user's word; first asked for with 0.7.0, 28 Dec 2026). Production is refused in
+// these two on purpose; it has its own: ensayo-produccion <versionCode> <notes.txt> (a rehearsal, changes nothing) and
+// a-produccion <versionCode> <notes.txt> PUBLICAR-A-TODO-EL-MUNDO, only on the user's word.
 // The notes file is plain text in UTF-8, the es-ES release notes (500 characters at most).
 // The key: C:\Users\luis_\Fable\tools\play-api.json, or the path in PLAY_API_KEY. It is secret: this program
 // never prints it nor the access token, and it lives outside the repository.
@@ -34,7 +38,7 @@ public class PlaySubir {
     static final String API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + PKG;
     static final String UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/" + PKG;
     static final String KEY_DEFAULT = "C:\\Users\\luis_\\Fable\\tools\\play-api.json";
-    static final List<String> TRACKS = List.of("internal", "alpha");
+    static final List<String> TRACKS = List.of("internal", "alpha", "beta");
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build();
     static String token;
 
@@ -47,6 +51,7 @@ public class PlaySubir {
         token = accessToken();
         switch (args[0]) {
             case "estado" -> estado();
+            case "paises" -> paises();
             case "subir" -> {
                 if (args.length != 4) { usage(); return; }
                 release(Path.of(args[1]), null, track(args[2]), notes(args[3]));
@@ -55,16 +60,25 @@ public class PlaySubir {
                 if (args.length != 4) { usage(); return; }
                 release(null, args[1], track(args[2]), notes(args[3]));
             }
+            // (production has its own words, so that no other command can reach it by mistake)
+            case "ensayo-produccion" -> {
+                if (args.length != 3) { usage(); return; }
+                production(args[1], notes(args[2]), false);
+            }
+            case "a-produccion" -> {
+                if (args.length != 4 || !args[3].equals("PUBLICAR-A-TODO-EL-MUNDO")) { usage(); return; }
+                production(args[1], notes(args[2]), true);
+            }
             default -> usage();
         }
     }
 
     static void usage() {
-        System.out.println("java tools/PlaySubir.java estado | subir <aab> <internal|alpha> <notes.txt> | publicar <versionCode> <internal|alpha> <notes.txt>");
+        System.out.println("java tools/PlaySubir.java estado | paises | subir <aab> <internal|alpha|beta> <notes.txt> | publicar <versionCode> <internal|alpha|beta> <notes.txt>");
     }
 
     static String track(String t) {
-        if (!TRACKS.contains(t)) throw new IllegalArgumentException("track must be internal or alpha, not " + t);
+        if (!TRACKS.contains(t)) throw new IllegalArgumentException("track must be internal, alpha or beta, not " + t);
         return t;
     }
 
@@ -100,6 +114,47 @@ public class PlaySubir {
             }
         } finally {
             call("DELETE", API + "/edits/" + edit, null);
+        }
+    }
+
+    // ---- the countries each track reaches (reads only)
+    static void paises() throws Exception {
+        String edit = field(call("POST", API + "/edits", "{}"), "id");
+        try {
+            for (String t : List.of("alpha", "beta", "production")) {
+                try {
+                    String b = call("GET", API + "/edits/" + edit + "/countryAvailability/" + t, null);
+                    Matcher c = Pattern.compile("\"countryCode\"\\s*:\\s*\"([A-Z]+)\"").matcher(b);
+                    List<String> l = new ArrayList<>();
+                    while (c.find()) l.add(c.group(1));
+                    System.out.println(t + ": " + l.size() + " countries " + (l.size() > 12 ? l.subList(0, 12) + "..." : l) + (b.contains("\"restOfWorld\": true") || b.contains("\"restOfWorld\":true") ? " + rest of world" : "")
+                            + (b.contains("syncWithProduction\": true") || b.contains("syncWithProduction\":true") ? " (as production)" : ""));
+                } catch (Exception e) { System.out.println(t + ": " + e.getMessage()); }
+            }
+        } finally {
+            call("DELETE", API + "/edits/" + edit, null);
+        }
+    }
+
+    // ---- an uploaded versionCode to production. send=false: Google checks it (edits:validate) and the edit is thrown away
+    static void production(String code, String notesText, boolean send) throws Exception {
+        String edit = field(call("POST", API + "/edits", "{}"), "id");
+        boolean done = false;
+        try {
+            call("PUT", API + "/edits/" + edit + "/tracks/production", "{\"track\":\"production\",\"releases\":[{\"versionCodes\":[\"" + code
+                    + "\"],\"status\":\"completed\",\"releaseNotes\":[{\"language\":\"es-ES\",\"text\":" + json(notesText) + "}]}]}");
+            call("POST", API + "/edits/" + edit + ":validate", "");
+            System.out.println("Google accepts versionCode " + code + " on production");
+            if (send) {
+                call("POST", API + "/edits/" + edit + ":commit", "");
+                done = true;
+                System.out.println("SENT to production: versionCode " + code + " (Google reviews it before it shows)");
+            }
+        } finally {
+            if (!done) {
+                try { call("DELETE", API + "/edits/" + edit, null); } catch (Exception ignored) { }
+                System.out.println("nothing was changed on Play (the edit was thrown away)");
+            }
         }
     }
 

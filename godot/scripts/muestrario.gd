@@ -73,8 +73,13 @@ static func gather(root: Node) -> Array:
 		var mesh: Mesh = null
 		if many:
 			mesh = n.multimesh.mesh if n.multimesh != null else null
+			if mesh != null:
+				w += n.multimesh.instance_count / 4
 		elif n is MeshInstance3D:
 			mesh = n.mesh
+		if not many and mesh != null:      # a street or a row of houses in one piece is seen as much as many small things
+			var s := mesh.get_aabb().size
+			w += int(minf(s.x, 200.0) * minf(maxf(s.z, s.y), 200.0) / 100.0)
 		if n.material_override != null:
 			add.call(n.material_override, many, w)
 		elif mesh != null:

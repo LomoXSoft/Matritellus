@@ -394,6 +394,8 @@ func _tool(key):
 				m = W._tmat(0xdcd5c8, "pavement", 2.0)
 			elif name == "asfalto":         # a forecourt or a way in laid in the roadway's own asphalt ("explanada", "vado": 6 Dec 2026)
 				m = W._tmat(0x77727a, "asphalt", 3.0)
+			elif name == "hormigon":        # a lane of poured concrete between the backs of two rows ("explanada", 28 Dec 2026)
+				m = W._tmat(0xb4b0a8, "asphalt", 3.0)
 			elif name == "grava":           # a gravel lane (_cierre: the Camino de las Sierras, 5 Dec 2026)
 				m = W._tmat(0xc2b6a0, "earth", 1.5)
 			else:
@@ -664,8 +666,7 @@ func window(x: float, y: float, w: float, h: float, face: float, drop := 0.7, fr
 	box(x - 0.04, y - 0.035, face - 0.24, w + 0.08, 0.05, 0.3, 0xd9d2c2)         # the sill (its top 1.5 cm over the foot of the hole, not in its plane: zfighting_repaso.md)
 
 ## an iron grille over a window: uprights, three cross bars, a band of curls near the foot
-func grille(x: float, y: float, w: float, h: float, face: float, stand := 0.07) -> void:
-	var iron := 0x24221f
+func grille(x: float, y: float, w: float, h: float, face: float, stand := 0.07, iron := 0x24221f) -> void:
 	var n := maxi(4, int(round(w / 0.12)))
 	for i in range(n + 1):
 		box(x + (w - 0.02) * i / n, y, face + stand, 0.02, h, 0.02, iron)
@@ -1094,7 +1095,7 @@ static func _word(s: String):
 ## A line "ciego" makes every side to another street a blank wall (the ones the "lado" lines do not reach too).
 ## A line "tierra" lays no pavement before its walls: bare earth to the road, as on a country road with its ditch (the
 ## yards of the Camino de las Sierras, the user, 5 Dec 2026).
-## A line "explanada <asfalto|grava|solado> [from to [depth]]" (depth: at most so far out, 60 m if not given) lays a forecourt from the foot of the front out to the street's own
+## A line "explanada <asfalto|grava|solado|hormigon> [from to [depth [from z]]]" (depth: at most so far out, 60 m if not given) lays a forecourt from the foot of the front out to the street's own
 ## pavement wherever the house's pavement does not reach (a front more than 11 m from the road), with no kerb: the way in
 ## for a car to a nave or a shop set back from the road (the Carretera Antigua, the user, 6 Dec 2026). A line
 ## "vado <from> <to>" lays the house's own pavement in asphalt there, with no kerb, before a garage door.
@@ -1114,6 +1115,9 @@ static func _word(s: String):
 ## it falls to that side too, and the wall there stops straight at the eaves instead of rising to a gable. For a
 ## corner whose side shows no gable to the other street (the user, 30 Nov 2026, of the Fray Petronillo Cobo: the
 ## gables there read as a saw-tooth that is not in the photos, "olvídalos para siempre a no ser que lo especifique").
+## A line "chimenea <at> <z> [h]" stands a brick stack with its cap on the roof, <at> along the front and <z> m out from it
+## (behind it is below 0), h over the tiles (0.95): the rows of Salvador Dalí and Guzmán el Bueno (Texturas, 28 Dec 2026). With it,
+## "parche ... k=aire" is an air conditioner's box hung on the wall, and gc=<colour> on a window with g=bars paints its bars.
 ## A line that begins "quiebro " is a floor of the wall that carries the front on past a bend of the street (a street
 ## side that starts at an end of the front and runs on along it), written like a "lado" line, from its left end as you
 ## face it. For a house whose "lado" lines belong to a longer wall on another street (sanisidro_34, 25 Nov 2026).
@@ -1161,7 +1165,7 @@ static func _unpack(a: Array) -> Dictionary:
 			var ew := line.split(" ", false)
 			if not spec.has("explanadas"):
 				spec["explanadas"] = []
-			spec["explanadas"].append([String(ew[1]) if ew.size() > 1 else "asfalto", String(ew[2]).to_float() if ew.size() > 3 else 0.0, String(ew[3]).to_float() if ew.size() > 3 else 1.0, String(ew[4]).to_float() if ew.size() > 4 else 60.0])
+			spec["explanadas"].append([String(ew[1]) if ew.size() > 1 else "asfalto", String(ew[2]).to_float() if ew.size() > 3 else 0.0, String(ew[3]).to_float() if ew.size() > 3 else 1.0, String(ew[4]).to_float() if ew.size() > 4 else 60.0, String(ew[5]).to_float() if ew.size() > 5 else 0.0])
 			continue
 		if line.begins_with("vado "):           # the house's own pavement laid in asphalt with no kerb, from to (see the docs)
 			var vw := line.split(" ", false)
@@ -1188,6 +1192,13 @@ static func _unpack(a: Array) -> Dictionary:
 			continue
 		if line.begins_with("pend ") and line.substr(5).strip_edges().is_valid_float():    # a steeper (or flatter) roof than the town's 0.27 (Texturas, 6 Dec 2026:
 			spec["pend"] = clampf(line.substr(5).strip_edges().to_float(), 0.1, 0.8)    # the long old tiled buildings of the Carretera Antigua «salen planos desde la calle»)
+			continue
+		if line.begins_with("chimenea "):        # a brick stack on the roof (see the docs)
+			var cw := line.split(" ", false)
+			if cw.size() > 2:
+				if not spec.has("chimeneas"):
+					spec["chimeneas"] = []
+				spec["chimeneas"].append([cw[1].to_float(), cw[2].to_float(), cw[3].to_float() if cw.size() > 3 else 0.95])
 			continue
 		if line == "uralita":                   # a roof of corrugated fibre cement (Texturas, 1 Dec 2026)
 			spec["roof"] = "uralita"
@@ -1542,7 +1553,7 @@ func _opening(kind: String, r: Rect2, o: Dictionary, face: float, y: float, fitt
 			window(x, r.position.y, w, r.size.y, face, float(o.get("d", 0.7)), int(o.get("f", 0xf1eee6)), int(o.get("b", 0xf1eee6)))
 			match String(o.get("g", "")):
 				"bars":
-					grille(x - 0.06, r.position.y - 0.08, w + 0.12, r.size.y + 0.14, face)
+					grille(x - 0.06, r.position.y - 0.08, w + 0.12, r.size.y + 0.14, face, 0.07, int(o.get("gc", 0x24221f)))
 					if o.get("rem", false):
 						crest(x + w / 2.0, r.end.y + 0.06, w + 0.12, face + 0.07)
 				"lattice":
@@ -1884,6 +1895,15 @@ func _facade(L: float, spec: Dictionary, side := false) -> float:
 				var px0: float = float(pt[0]) * L - float(pt[1]) / 2.0
 				if i == n - 1:                       # (on the top floor it ends at the wall's top)
 					pt = [pt[0], pt[1], pt[2], minf(float(pt[3]), h - float(pt[2]))] + pt.slice(4)
+				if pt.size() > 5 and pt[5] == "aire":     # (k=aire: an air conditioner on its brackets, the grating of its fan)
+					var ay: float = y + float(pt[2])
+					box(px0, ay, fly + 0.06, pt[1], pt[3], 0.28, _mat(pt[4]))
+					box(px0 + float(pt[1]) * 0.1, ay + 0.06, fly + 0.34, float(pt[1]) * 0.55, float(pt[3]) - 0.12, 0.012, 0x3a3c3e)
+					for k in range(1, 6):
+						box(px0 + float(pt[1]) * 0.1, ay + 0.06 + (float(pt[3]) - 0.12) * k / 6.0 - 0.008, fly + 0.352, float(pt[1]) * 0.55, 0.016, 0.01, 0xb8bab8)
+					for sx in [0.12, 0.84]:
+						box(px0 + float(pt[1]) * sx, ay - 0.05, fly, 0.04, 0.05, 0.32, 0x6a6c6e)
+					continue
 				box(px0, y + float(pt[2]), fly - 0.01, pt[1], pt[3], 0.025, _mat(pt[4]))
 				if pt.size() > 5 and pt[5] == "chapa" and pt[4] is int:      # (k=chapa: corrugated sheet, its ribs)
 					for k in range(1, int(float(pt[1]) / 0.19) + 1):
@@ -2393,20 +2413,20 @@ func _tapa_hueco(xa: float, xb: float, xc: float, xd: float, z: float) -> void:
 
 ## a forecourt before a front set back from the road ("explanada"): from the foot of the wall out to the street's own
 ## pavement (_hasta), a metre at a time, wherever the house's own pavement (_acera, under 11 m) does not lie; no kerb
-func _explanada(L: float, x0: float, x1: float, kind: String, hondo: float = 60.0) -> void:
-	var key := kind if (kind == "grava" or kind == "solado") else "asfalto"
+func _explanada(L: float, x0: float, x1: float, kind: String, hondo: float = 60.0, desde: float = 0.0) -> void:
+	var key := kind if (kind in ["grava", "solado", "hormigon"]) else "asfalto"
 	var n := maxi(1, int(ceil((x1 - x0) / 1.0)))
 	for i in range(n):
 		var xa := x0 + (x1 - x0) * i / n
 		var xb := x0 + (x1 - x0) * (i + 1) / n
 		var dm: float = MapData.road_edge_dist(_on_map((xa + xb) / 2.0, 0.3)) + 0.3
-		if dm > 0.5 and dm < 11.0:
+		if dm > 0.5 and dm < 11.0 and kind != "hormigon":
 			continue                         # (the house's own pavement is there)
-		var da := _hasta(xa, 0.0, hondo)
-		var db := _hasta(xb, 0.0, hondo)
+		var da := _hasta(xa, desde, hondo)
+		var db := _hasta(xb, desde, hondo)
 		if da < 1.0 or db < 1.0:
 			continue
-		quad(_ground(xa, -0.02, 0.04), _ground(xb, -0.02, 0.04), _ground(xb, db, 0.04), _ground(xa, da, 0.04), key, Vector3.UP)
+		quad(_ground(xa, desde - 0.02, 0.04), _ground(xb, desde - 0.02, 0.04), _ground(xb, db, 0.04), _ground(xa, da, 0.04), key, Vector3.UP)
 		pavement += 1
 
 ## whether a spot is in the stretch of the Arroyuelo Medio that is still the bed of the stream, wall to wall (puente.gd)
@@ -2468,7 +2488,7 @@ func _from_spec(spec: Dictionary) -> void:
 		for lo: Array in spec.get("losas", []):
 			_tapa_hueco(lo[0], lo[1], lo[2], lo[3], lo[4])
 	for ex in spec.get("explanadas", []):
-		_explanada(L, float(ex[1]) * L, float(ex[2]) * L, String(ex[0]), float(ex[3]))
+		_explanada(L, float(ex[1]) * L, float(ex[2]) * L, String(ex[0]), float(ex[3]), float(ex[4]))
 	_ez = _eaves(L, zf, eaves)
 	_ey = top + 0.26
 	var tol: float = spec.get("tol", 0.6)
@@ -2564,6 +2584,17 @@ func _from_spec(spec: Dictionary) -> void:
 						v.append(Vector3(q2.x, _roof_at(q2.x, q2.y), q2.y))
 						uv.append((Vector2(q2.x, absf(q2.y - _rz)) if _gable == 0 else Vector2(q2.y, q2.x)) / 1.6)
 					tri(v[0], v[1], v[2], _roof_key, Vector3(0.0, 1.0, 0.0), uv)
+	for ch in (spec.get("chimeneas", []) if not _flat_roof else []):      # its brick stacks: out of the tiles, two courses standing out, an open top under a slab
+		var cx: float = float(ch[0]) * L
+		var cz: float = ch[1]
+		var cy: float = _roof_at(cx, cz)
+		var ct: float = cy + float(ch[2])
+		box(cx - 0.24, cy - 0.35, cz - 0.24, 0.48, ct - cy + 0.35, 0.48, "brick_red")
+		box(cx - 0.3, ct, cz - 0.3, 0.6, 0.07, 0.6, "brick_red")
+		for px in [-0.27, 0.17]:
+			for pz in [-0.27, 0.17]:
+				box(cx + px, ct + 0.07, cz + pz, 0.1, 0.18, 0.1, "brick_red")
+		box(cx - 0.32, ct + 0.25, cz - 0.32, 0.64, 0.07, 0.64, 0xb0603e)
 	if _gable != 0:                                          # a roof that falls along the front: the front cut to its slope
 		_gable_top(L, zf, _mat(floors[-1].get("wall", spec.get("wall", 0xf2efe6))))
 	elif not _flat_roof:                                      # ...and out over the front wall to the edge of the eaves

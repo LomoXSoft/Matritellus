@@ -7,8 +7,8 @@ extends Node
 ## - On Windows and Linux/SteamOS, the game downloads the installer into user://actualiza/, checks its SHA-256 against
 ##   SHA256SUMS.txt, and when the player confirms "Instalar y reiniciar", hands off to the platform updater and quits so
 ##   the new version launches automatically.
-## - On Android, OS security prevents silent self-install without a custom Play/PackageInstaller flow, so "Actualizar"
-##   opens the APK download in the system browser (OS.shell_open) after the pre-load check saves the loading wait.
+## - On Android, with the APK from GitHub, it leads to Google Play (by_store): the same package and key, so Play updates
+##   over it and the saved games stay (the user, 28 Dec 2026: "Prefiero que la gente empiece a descargar por Google play").
 
 const API := "https://api.github.com/repos/LomoXSoft/Matritellus/releases/latest"
 const HOME := "https://github.com/LomoXSoft/Matritellus/"            # the only place a link may lead to
@@ -20,7 +20,7 @@ const PLAY_REFRESH_MS := 60000
 const SUMS_NAME := "SHA256SUMS.txt"
 const DL_DIR := "user://actualiza"
 const HASH_CHUNK := 16 * 1024 * 1024                                 # 16 MB per frame when hashing on disk
-const SUFFIX := {"Windows": "-Windows.exe", "Android": "-Android.apk", "Linux": "-Linux.tar.gz"}
+const SUFFIX := {"Windows": "-Windows.exe", "Linux": "-Linux.tar.gz"}
 
 var G
 var mine := ""                  # this game's version
@@ -131,7 +131,7 @@ func read(d: Dictionary) -> void:
 		state = "failed"
 		return
 	latest = tag
-	link = safe(String(d.get("html_url", "")))
+	link = PLAY_STORE if by_store() else safe(String(d.get("html_url", "")))
 	var want: String = SUFFIX.get(platform(), "")
 	var assets = d.get("assets", [])
 	if assets is Array:
@@ -159,6 +159,10 @@ func available() -> bool:
 
 func is_play_build() -> bool:
 	return OS.has_feature("play") and not OS.has_feature("astra_lab") and platform_override == ""
+
+## a phone gets its new version from Google Play, whether this copy came from there or is GitHub's APK
+func by_store() -> bool:
+	return platform() == "Android" and not OS.has_feature("astra_lab")
 
 func _bind_play(plugin: Object) -> void:
 	_gp = plugin
@@ -260,13 +264,16 @@ static func _code_of(v: String) -> int:
 	var p := v.split(".")
 	return int(p[0]) * 10000 + int(p[1]) * 100 + int(p[2]) if p.size() == 3 else 0
 
-## "Actualizar" on Android or browser fallback: open the release/asset in the system browser
+## "Actualizar": Google Play on a phone, or the browser fallback: open the release/asset in the system browser
 func go() -> void:
 	if play:                                  # (Google Play's own update screen, or its download while you play)
 		if _gp_can_start and _gp != null and not dry:
 			_gp_can_start = false  # each AppUpdateInfo is single-use
 			if _gp.start(_gp_immediate):
 				return
+		open_store()
+		return
+	if by_store():
 		open_store()
 		return
 	opened = link

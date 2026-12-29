@@ -260,6 +260,7 @@ const IT := {
 	"s_glow": "Bagliore",
 	"s_luz": "Luce",
 	"s_luz_v": ["Piatta", "Viva", "Viva e raggi"],
+	"s_foco": "Sfocatura dello sfondo",
 	"s_scale": "Scala di rendering 3D",
 	"s_nitidez": "Nitidezza dell'immagine",
 	"s_nitidez_v": ["Bassa", "Media", "Alta", "Molto alta"],

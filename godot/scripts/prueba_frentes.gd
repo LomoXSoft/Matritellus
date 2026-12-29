@@ -947,11 +947,13 @@ func _garage_checks(t,h) -> void:
 	# Lotes merges the normal instance into its neighbours. Build the
 	# same face once without batching to sample it in its own frame.
 	var sample := preload("res://scripts/frentes_urbanos.gd").new()
-	sample.build(null,h.def)
+	var isolated = t.g.world.get_script().new()      # (casas.gd's build asks the world for its materials)
+	sample.build(isolated,h.def)
 	for node in sample.get_children():
 		if node is MeshInstance3D:
 			triangles.append_array(node.mesh.get_faces())
 	sample.free()
+	isolated.free()
 	for row in heights:
 		for i in 12:
 			var x := lerpf(h.length,h.garage_end,(i+0.5)/12.0)

@@ -195,10 +195,17 @@ func _more_fronts(game) -> void:
 		var u: Vector2 = af.NAVE_S.direction_to(af.NAVE_N)
 		_at("camiones",af.NAVE_S+u*44.25-u.orthogonal()*0.22,-u.orthogonal(),af.level+5.09,4.55)
 	for id in ["sa_galerias","estrella_chaflan"]:
-		if not w.street_faces.has(id): continue
-		var wall: Dictionary = w.street_faces[id]
+		var wall: Dictionary = w.street_faces.get(id,{})
+		var built := false                      # the block on Santa Ana is a house of its own since 0.7.1 (sta_o)
+		if wall.is_empty() and id=="sa_galerias":
+			for h in MapData.houses:
+				if h.id=="sta_o":
+					wall = h
+					built = true
+		if wall.is_empty(): continue
 		var spans := [[1.52,2.75,2.2],[4.36,2.86,2.94]] if id=="estrella_chaflan" else [
 			[1.77,3.91,3.28],[6.65,3.91,2.7],[9.63,3.91,2.96],[16.49,3.91,3.4],[23.15,3.91,4.45]]
+		if built: spans = [[2.69,3.95,4.3],[8.96,3.95,3.8],[16.36,3.95,3.7],[23.66,3.95,3.5]]
 		for i in spans.size():
 			var s: Array = spans[i]
 			_front_at(id+"_"+str(i),wall,s[0],s[1],0.13,s[2])

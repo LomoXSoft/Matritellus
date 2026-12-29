@@ -1,6 +1,42 @@
 extends Label3D
 ## Shared by neighbours and their stand-ins in isolated minigame scenes.
 
+## With the background soft (desenfoque.gd) the words must say how far off they are, or they go soft like the wall behind
+## them: a copy of their shape is laid under them in the depth, and they go over it as ever, over everything. (They could
+## not do it themselves: letters and outline lie in one plane, and tested one against the other they break up.)
+static var soft := false
+const SAME := ["text", "font_size", "outline_size", "pixel_size", "width", "autowrap_mode", "horizontal_alignment", "vertical_alignment", "line_spacing", "offset"]
+var _under: Label3D
+
+func _enter_tree() -> void:
+	add_to_group("murmullos")
+	at_depth()
+
+func at_depth() -> void:
+	if soft and _under == null:
+		_under = Label3D.new()
+		_under.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_under.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+		add_child(_under)
+	elif not soft and _under != null:
+		_under.queue_free()
+		_under = null
+	set_process(soft)
+	if soft:
+		_process(0.0)
+
+func _process(_dt: float) -> void:
+	if _under == null:
+		set_process(false)
+		return
+	_under.visible = modulate.a > 0.5
+	for k in SAME:
+		var v = get(k)
+		if _under.get(k) != v:
+			_under.set(k, v)
+	_under.modulate = outline_modulate
+	_under.outline_modulate = outline_modulate
+
 func _init() -> void:
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	no_depth_test = true

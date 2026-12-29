@@ -13,6 +13,7 @@ const Cartel = preload("res://scripts/siesta_cartel.gd")
 const Calentar = preload("res://scripts/calentar.gd")
 const CALM := 0.6                                # seconds of nothing going on before it comes up
 const MARK := "sombras"                          # in the settings: the version whose shadows have been made
+const Goteo = preload("res://scripts/goteo.gd")
 const LIMIT := 18000                             # milliseconds the board may stay: what is seen most is made first
 
 var G
@@ -26,13 +27,30 @@ var parts := ""                                  # where the time went (the test
 var _calm := 0.0
 var told := false                                # that they will come later has been said
 var _busy := 0.0
+var goteo                                        # the first night's, one at a time and beforehand
 
 func setup(game) -> void:
 	G = game
+	goteo = Goteo.new()
+	add_child(goteo)
+	goteo.setup(game, self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
-## only where shadows make a phone's renderer start again
+## the graphics chip as the driver tells it: [name, maker] (a test says another)
+var chip: Array = [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor()]
+
+## PowerVR's own compiler falls, and the game with it, on some phones (a Motorola moto g64y in 0.7.0; godot#102413, open): there
+## nothing is made beforehand, which is hundreds of chances of it. Shadows asked for are put on at once, and each thing's are made
+## when it is seen (29 Dec 2026)
+func _frail() -> bool:
+	var who := ("%s %s" % chip).to_lower()
+	return "powervr" in who or "imagination" in who
+
 func _here() -> bool:
+	return _phone() and not _frail()
+
+## only where shadows make a phone's renderer start again
+func _phone() -> bool:
 	if RenderingServer.get_current_rendering_method() != "gl_compatibility" or Settings.skip_tour():
 		return false
 	return forced or (not Settings.testing and (OS.has_feature("mobile") or Settings.phone_flag))

@@ -421,6 +421,7 @@ var _fly_i := -1
 var _fly_t := 0.0
 var _fly_shots: Array = []
 var outline: MeshInstance3D
+var foco_fx                     # the soft focus in talks and scenes (desenfoque.gd)
 var luz_fx                      # the light's level: 0 as it always was, 1 more depth, 2 sun rays and warmer lamps (luz.gd)
 var look_sel: Array = Creator.defaults()
 var story_i := 0
@@ -1802,7 +1803,7 @@ func update_progress() -> void:
 
 func _update_go() -> void:
 	actualiza.go()
-	if actualiza.play:                        # (Google Play's own screen takes over, or downloads while you play: on you go)
+	if actualiza.play or actualiza.by_store():      # (Google Play's own screen takes over, or downloads while you play: on you go)
 		_update_dismiss()
 		return
 	_active_menu().open("update_go")
@@ -1893,6 +1894,9 @@ func _setup_sky() -> void:
 	luz_fx = LuzS.new()
 	add_child(luz_fx)
 	luz_fx.setup(self)
+	foco_fx = preload("res://scripts/desenfoque.gd").new()
+	add_child(foco_fx)
+	foco_fx.setup(self)
 	tormenta = TormentaS.new()
 	add_child(tormenta)
 	tormenta.setup(self)
@@ -3610,7 +3614,7 @@ func _menu_page(id: String) -> Dictionary:
 					items.append({"text": Loc.t("upd_now"), "do": _update_now})
 					items.append({"text": Loc.t("upd_no"), "do": _update_dismiss})
 			else:
-				items.append({"text": Loc.t("upd_yes"), "do": _update_go})
+				items.append({"text": Loc.t("upd_store" if actualiza.by_store() and not actualiza.play else "upd_yes"), "do": _update_go})
 				items.append({"text": Loc.t("upd_no"), "do": _update_dismiss})
 			return {"title": Loc.t("upd_title"), "sub": sub_txt, "items": items, "back": _update_dismiss, "foot": Loc.t("m_foot")}
 		"update_dl":                             # downloading, verifying, ready to install, or failed
@@ -3702,6 +3706,8 @@ func _menu_page(id: String) -> Dictionary:
 			items.append(flip.call("s_ssao", "ssao"))
 			items.append(flip.call("s_glow", "glow"))
 			items.append(row.call("s_luz", pick.call("luz", "s_luz_v"), "luz", 3))
+			if foco_fx != null and foco_fx.can():      # (a phone has no such thing: desenfoque.gd)
+				items.append(flip.call("s_foco", "foco"))
 			items.append(flip.call("s_dynres", "dynres"))
 			var ups: int = mini(int(d["upscale"]), Settings.upscalers() - 1)
 			if Settings.upscalers() > 1:                  # (a phone has bilinear alone: no row to turn)
@@ -3720,7 +3726,7 @@ func _menu_page(id: String) -> Dictionary:
 			items.append({"text": Loc.t("s_graphics"), "do": _goto.bind("graphics")})
 			items.append({"text": Loc.t("s_sound"), "do": _goto.bind("sound")})
 			items.append({"text": Loc.t("s_gameplay"), "do": _goto.bind("gameplay")})
-			if actualiza != null and actualiza.is_play_build():
+			if actualiza != null and actualiza.by_store():
 				items.append({"text": Loc.t("upd_store"), "do": actualiza.open_store})
 			items.append({"text": Loc.t("m_back"), "do": _goto.bind(_menu_root)})
 			return {"title": Loc.t("m_settings").to_upper(), "items": items, "back": _menu_root, "foot": Loc.t("m_foot_set")}
@@ -6102,7 +6108,7 @@ func _ensaya_lluvia() -> void:
 	tormenta.ensaya(cam)
 	_rain_fx.global_position = cam.global_position + Vector3(0.0, 14.0, 0.0)
 	_rain_fx.preprocess = _rain_fx.lifetime          # (all the way down already in the first frame)
-	_rain_fx.emitting = true
+	Parts.puff(_rain_fx, true)
 	for i in 3:
 		await get_tree().process_frame
 	for n: Node in bits:
@@ -6125,7 +6131,7 @@ func _weather_tick(dt: float) -> void:
 	tormenta.tick(dt, stats.get("lluvia") if rain_rolls and _rain_left <= 0.0 and not coop else null)
 	if _rain_fx == null:
 		_make_drops()
-	_rain_fx.emitting = rain > 0.05 and not sheltered()
+	Parts.puff(_rain_fx, rain > 0.05 and not sheltered())
 	var pelt := lerpf(1.0, 1.35, tormenta.hard)       # (longer, faster drops at the hardest of it: no more of them)
 	_rain_fx.scale_amount_min = pelt
 	_rain_fx.scale_amount_max = pelt * 1.15

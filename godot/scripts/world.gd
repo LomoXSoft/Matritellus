@@ -374,6 +374,7 @@ var atajo_sol                 # the sixth: from the end of the Calle del Sol thr
 var atajo_gallinero
 var atajo_bienvenida          # the seventh: from the Travesía del Cristo on one S through a block into the Calle de Bienvenida (atajo_bienvenida.gd)
 var esqueleto                  # the abandoned skeleton of flats on the Calle de Don Pedro de Castilla (dpc_esqueleto.gd)
+var travesia_obra              # the concrete frame nobody finished on the corner of the Travesía de Santa Ana with the Batalla del Salado (travesia_obra.gd, on esqueleto.gd)
 var toledo_15                  # the concrete frame nobody finished on the south side of the Calle de Toledo (toledo_15.gd, on esqueleto.gd)
 var arroyuelo_55               # the one across the street, on the Arroyuelo's corner (arroyuelo_55.gd)
 var cajal_5                    # the brick block of Ramón y Cajal over the west mouth of the Paseo de Sancho Álvarez (cajal_5.gd; Edificios Especiales)
@@ -417,8 +418,52 @@ var cantarranas := []               # the Carretera de Villacañas at the Paraje
 var reina_sofia                     # the Avenida de la Reina Sofía: its trees, painted bays, bins and cars (reina_sofia.gd)
 var recambios                       # the forecourt of the Reyes Católicos before the Errejota, and the spare parts shop beside it (recambios.gd)
 var valdehierro                     # the road to the hermitage of Valdehierro and the bypass: verges, rails, trees (valdehierro.gd)
+const AlmacenMonjasS := preload("res://scripts/almacen_monjas.gd")
+var almacen_monjas                  # the builders' yard of the Calle de las Monjas (almacen_monjas.gd)
+var solar_ugena                     # the empty plot of Tembleque and Ugena (solar_ugena.gd)
+const SanRafaelS := preload("res://scripts/san_rafael.gd")
+var san_rafael := []                # San Rafael by Fray Petronilo Cobo and the Clavel: the walled plots (san_rafael.gd, one node a part)
+const CalleLabradoresS := preload("res://scripts/calle_labradores.gd")
+var calle_labradores := []          # the Calle de los Labradores (calle_labradores.gd, one node a part)
+const ClavelNorteS := preload("res://scripts/clavel_norte.gd")
+var clavel_norte := []           # the old Madrid road north of the Clavel (clavel_norte.gd, one node a part)
+const SolaresMariaS := preload("res://scripts/solares_maria.gd")
+var solares_maria := []          # the empty plots of the Calle de la Santa María (solares_maria.gd, one node a part)
+const AngelesFinS := preload("res://scripts/angeles_fin.gd")
+var angeles_fin := []             # the end of the Calle de los Ángeles (angeles_fin.gd, one node a part)
+const SegadoresFinS := preload("res://scripts/segadores_fin.gd")
+var segadores_fin := []           # the end of the Calle de los Segadores (segadores_fin.gd, one node a part)
+const SenorioS := preload("res://scripts/senorio.gd")
+var senorio := []                 # the old Madrid road by the north inn (senorio.gd, one node a part)
+const ClavelCruceS := preload("res://scripts/clavel_cruce.gd")
+var clavel_cruce := []            # the crossing of the Clavel with the old Madrid road (clavel_cruce.gd, one node a part)
+const SantaMargaritaS := preload("res://scripts/santa_margarita.gd")
+var santa_margarita := []         # the Calle de Santa Margarita and the bare ground at its end (santa_margarita.gd, one node a part)
+const CurtidoresCallesS := preload("res://scripts/curtidores_calles.gd")
+var curtidores_calles := []         # the empty streets of the Curtidores estate (curtidores_calles.gd, one node a part)
+const SolaresAmarS := preload("res://scripts/solares_amar.gd")
+var solares_amar := []         # the two empty plots of the Calle del Amarguillo (solares_amar.gd, one node a part)
+const SalinasS := preload("res://scripts/salinas.gd")
+var salinas := []              # the Calle de Pedro Salinas: the walls of the bend, its two plots, the edge of the grove (salinas.gd, one node a part)
+const AntiguaBuenS := preload("res://scripts/antigua_buen.gd")
+var antigua_buen := []              # the old Madrid road by the Calle del Buen Suceso: fences, the inn's asphalt, the stream's parapet, the furniture works' yard (antigua_buen.gd, one node a part)
+const MartinS := preload("res://scripts/martin.gd")
+var martin := []                    # the Avenida de Martín Descalzo: the little park, the open plot, the Calle de Camilo José Cela, the lanes (martin.gd, one node a part)
+const DulcineaS := preload("res://scripts/dulcinea.gd")
+var dulcinea := []                  # the Calle de Dulcinea del Toboso between its houses: walls, gates, plots, the fork, the low store (dulcinea.gd, one node a part)
+const SilosS := preload("res://scripts/silos.gd")
+var silos := []                     # the way out by the Constitución: the yard of the silos, the stone house, the brick wall, the field's fence (silos.gd, one node a part)
+const OrtegaS := preload("res://scripts/ortega.gd")
+var ortega := []                    # Ortega y Gasset by the old road: the fences, the yard of the big stores, the lorry ground (ortega.gd, one node a part)
+const JuanBuenS := preload("res://scripts/juan_buen.gd")
+var juan_buen := []                 # Juan XXIII and Buen Suceso: the walls, the winery's heap, the bakery's yard (juan_buen.gd, one node a part)
 const TraserasS := preload("res://scripts/traseras_bodega.gd")
 const CorralesS := preload("res://scripts/corrales.gd")
+const TemblequeNorteS := preload("res://scripts/tembleque_norte.gd")
+const PaseoEsteS := preload("res://scripts/paseo_este.gd")
+var paseo_este := []                # the east side of the Paseo del Cristo, from the fork to the sports courts (paseo_este.gd, one node a part)
+var tembleque_norte := []           # the west side of the Camino Viejo de Tembleque, one node a part (tembleque_norte.gd)
+var villacanas_norte := []          # the north side of the Carretera de Villacañas, from the oil mill to the dirt lane (villacanas_norte.gd, one node a part)
 var corrales := []                  # the yards along the road to the hermitage, one node a part (corrales.gd)
 var traseras_bodega := []           # behind the depot of Villacañas: the yard and its tanks, the walls of the back street (traseras_bodega.gd, one node a part)
 var industrial_antigua := []        # the west side of the old Madrid road: walls, the round tank, the peat yard (industrial_antigua.gd, one node a part)
@@ -1193,6 +1238,8 @@ func _build_esqueletos_toledo() -> void:   # (the two concrete frames at the foo
 	var handed: Dictionary = preload("res://scripts/casas_calles.gd").HOUSES
 	if str(handed.get("toledo_15", [])) == str(["obra"]):
 		toledo_15 = load("res://scripts/toledo_15.gd").levantar(self)
+	if str(handed.get("bds_sa96", [])) == str(["obra"]):
+		travesia_obra = load("res://scripts/travesia_obra.gd").levantar(self)
 	if str(handed.get("arroyuelo_55", [])) == str(["obra"]):
 		arroyuelo_55 = load("res://scripts/arroyuelo_55.gd").levantar(self)
 
@@ -1338,10 +1385,35 @@ func _build_pancartas() -> void:   # (the fair banners over the streets: pancart
 		recambios.build(self)
 		valdehierro = preload("res://scripts/valdehierro.gd").new()
 		valdehierro.levanta(self)
+		almacen_monjas = AlmacenMonjasS.new()
+		almacen_monjas.levanta(self)
+		solar_ugena = preload("res://scripts/solar_ugena.gd").new()
+		solar_ugena.levanta(self)
 		traseras_bodega = TraserasS.build_all(self)
+		juan_buen = JuanBuenS.build_all(self)
+		ortega = OrtegaS.build_all(self)
+		silos = SilosS.build_all(self)
+		dulcinea = DulcineaS.build_all(self)
+		martin = MartinS.build_all(self)
+		antigua_buen = AntiguaBuenS.build_all(self)
+		salinas = SalinasS.build_all(self)
+		solares_amar = SolaresAmarS.build_all(self)
+		curtidores_calles = CurtidoresCallesS.build_all(self)
+		santa_margarita = SantaMargaritaS.build_all(self)
+		clavel_cruce = ClavelCruceS.build_all(self)
+		senorio = SenorioS.build_all(self)
+		segadores_fin = SegadoresFinS.build_all(self)
+		angeles_fin = AngelesFinS.build_all(self)
+		solares_maria = SolaresMariaS.build_all(self)
+		clavel_norte = ClavelNorteS.build_all(self)
+		calle_labradores = CalleLabradoresS.build_all(self)
+		san_rafael = SanRafaelS.build_all(self)
 		industrial_antigua = preload("res://scripts/industrial_antigua.gd").build_all(self)
 		salida_villacanas = preload("res://scripts/salida_villacanas.gd").build_all(self)
 		corrales = CorralesS.build_all(self)
+		tembleque_norte = TemblequeNorteS.build_all(self)
+		villacanas_norte = preload("res://scripts/villacanas_norte.gd").build_all(self)
+		paseo_este = PaseoEsteS.build_all(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
@@ -2635,7 +2707,19 @@ func _build_blocks() -> void:
 				continue
 			if ZurbaranS.hides(ends):         # (the generic block of the Calle de Zurbarán: zurbaran.gd)
 				continue
+			if PaseoEsteS.quita_pe(ends):      # (two blocks of the Paseo del Cristo: paseo_este.gd)
+				continue
+			if TemblequeNorteS.quita_tb(ends): # (the yards of the way out to the north: tembleque_norte.gd)
+				continue
 			if CorralesS.quita_o(ends):        # (the sheds along the road to the hermitage: corrales.gd)
+				continue
+			if AlmacenMonjasS.quita(ends):   # (the store and the shed of the builders' yard: almacen_monjas.gd)
+				continue
+			if DulcineaS.quita_du(ends):      # (the low store by Dulcinea's fork: dulcinea.gd)
+				continue
+			if SilosS.quita_si(ends):         # (the store and the house of the silos' yard: silos.gd)
+				continue
+			if JuanBuenS.quita_jb(ends):      # (three naves by Juan XXIII and Buen Suceso: juan_buen.gd)
 				continue
 			if TraserasS.quita(ends):          # (two sheds of the back street of Villacañas: traseras_bodega.gd)
 				continue
@@ -2673,7 +2757,7 @@ func _build_blocks() -> void:
 	var fi := PackedInt32Array()
 	var fc := PackedColorArray()
 	for r in MapData.roofs_flat:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r) or CaminoHondoS.hides_roof(r) or TraserasS.quita_techo(r) or CorralesS.quita_techo_o(r):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,2) or PaseoSurS.hides_roof(r) or CaminoHondoS.hides_roof(r) or TraserasS.quita_techo(r) or CorralesS.quita_techo_o(r) or SilosS.quita_techo_si(r) or DulcineaS.quita_techo_du(r) or TemblequeNorteS.quita_techo_tb(r) or PaseoEsteS.quita_techo_pe(r):
 			continue
 		if street_faces.has("cipreses_ochre") and r==StreetFaces.CIP_FLAT:
 			continue
@@ -2702,7 +2786,7 @@ func _build_blocks() -> void:
 	# --- gable roofs on the parts that are honest rectangles ---
 	var gables := []
 	for r in MapData.roofs_gable:
-		if StreetFaces.replaces(revised_roofs,street_faces,r,0) or ZurbaranS.hides_gable(r) or CaminoHondoS.hides_gable(r) or CorralesS.quita_aguas_o(r):
+		if StreetFaces.replaces(revised_roofs,street_faces,r,0) or ZurbaranS.hides_gable(r) or CaminoHondoS.hides_gable(r) or CorralesS.quita_aguas_o(r) or SilosS.quita_aguas_si(r) or TemblequeNorteS.quita_aguas_tb(r) or PaseoEsteS.quita_aguas_pe(r):
 			continue
 		if street_faces.has("dulcinea_nave") and r==StreetFaces.NAVE_GABLE:
 			continue

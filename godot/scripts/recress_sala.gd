@@ -798,7 +798,8 @@ func _hall_build() -> void:
 		_box(r, 0xc0392b, Vector3(sx, 0.68, D - 2.55), Vector3(0.42, 0.08, 0.42))
 	var frame := _box(r, 0x0c0c10, Vector3(0, 2.75, D - 0.25), Vector3(3.3, 1.95, 0.1))
 	frame.material_override = _glow(0x0c0c10, 0.0)
-	big_screen = _screen(r, Vector3(0, 2.75, D - 0.31), Vector2(3.0, 1.7), PI, 0.0)
+	big_screen = _screen(r, Vector3(0, 2.75, D - 0.44),      # (it leans back: clear of its frame, top edge included)
+			 Vector2(3.0, 1.7), PI, 0.0)
 	big_screen.set_shader_parameter("big", 1.0)
 	big_screen.set_shader_parameter("fight", BIG_FIGHT)
 	# the commentator's corner: a small table and a microphone on its stand

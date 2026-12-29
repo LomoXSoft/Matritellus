@@ -260,6 +260,7 @@ const PT := {
 	"s_glow": "Brilho",
 	"s_luz": "Luz",
 	"s_luz_v": ["Plana", "Viva", "Viva e com raios"],
+	"s_foco": "Desfoque de fundo",
 	"s_scale": "Escala de renderização 3D",
 	"s_nitidez": "Nitidez da imagem",
 	"s_nitidez_v": ["Baixa", "Média", "Alta", "Muito alta"],

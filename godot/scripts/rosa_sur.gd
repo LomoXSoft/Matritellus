@@ -233,7 +233,7 @@ func _paneles(a: Vector2, b: Vector2) -> void:
 func _piel(x0: float, x1: float, y0: float, y1: float, z: float, key, per := 1.6) -> void:
 	pieces += 1
 	quad(Vector3(x0, y0, z), Vector3(x1, y0, z), Vector3(x1, y1, z), Vector3(x0, y1, z), key, Vector3(0, 0, 1),
-		[Vector2(x0, -y0) / per, Vector2(x1, -y0) / per, Vector2(x1, -y1) / per, Vector2(x0, -y1) / per])
+		[Vector2(x0, -y0) / per, Vector2(x1, -y0) / per, Vector2(x1, -y1) / per, Vector2(x0, -y1) / per] if _con_uv(key) else null)
 
 func _obra_nave() -> void:
 	for t: Array in SOLAR:

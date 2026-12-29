@@ -445,6 +445,55 @@ for name, a, b, pts in LATE_RESHAPE:
         else: npts.append(q); run.append(len(npts) - 1)
         r['p'] = run if fwd else run[::-1]
         print('reshaped last: %s through %d points' % (name, len(pts)))
+# Streets the source has not got, added last of all for the same reason (Texturas, 28 December 2026). The Calle de Rosalía de
+# Castro, from the Calle de Zurbarán out to the Carretera Antigua: two terraces and a dozen houses in Catastro stood on bare
+# earth (Street View 2024 drove all of it). Its middle between the walls (8.0 to 10.7 m), a bend at x 771 where the south side steps back.
+LATE_WAYS = [{'h': 'residential', 'n': 'Calle de Rosalía de Castro', 'from_on': ('Calle de Zurbarán', (701.5, 510.8)),
+              'pts': [(728.1, 519.8), (761.5, 533.3), (771.0, 537.9), (774.8, 545.0), (779.3, 547.6), (788.0, 550.9),
+                      (795.6, 553.9), (803.8, 557.1), (812.0, 560.3), (819.0, 562.5), (826.0, 564.8)],      # (short stretches on the sand of the esplanade: no centre line there)
+              'to_on': ('Carretera Antigua de Madrid a Cádiz', (832.9, 567.0))}]
+for e in LATE_WAYS:
+    run = [_node_on(e['from_on'][0], *e['from_on'][1])]
+    for q in e['pts']:
+        npts.append(q); run.append(len(npts) - 1)
+    run.append(_node_on(e['to_on'][0], *e['to_on'][1]))
+    roads.append({'w': WIDTH[e['h']], 'k': KIND.get(e['h'], 0), 'h': e['h'], 'n': e['n'], 'p': run})
+    print('a street added last: %s, %.0f m' % (e['n'], sum(math.dist(npts[a], npts[b]) for a, b in zip(run, run[1:]))))
+# The Calle de Rubén Darío, from the Avenida de los Reyes Católicos, and the Calle de Azorín, from the Calle de las Delicias up to
+# the end of the concrete store, where its asphalt stops (a dirt track goes on to the Camino Hondo). Neither is in the source, and
+# fourteen houses of Catastro stood there on bare earth (Texturas, 28 December 2026; Street View 2024). Added last, for the same reason.
+RUD_WAYS = [{'n': 'Calle de Azorín', 'from_on': ('Calle de las Delicias', (288.0, -267.5)),
+             'pts': [(293.4, -283.9), (299.2, -300.6), (306.7, -322.0), (314.0, -344.3), (317.9, -356.3), (322.0, -368.5), (325.4, -379.0)]},
+            {'n': 'Calle de Rubén Darío', 'from_on': ('Avenida de los Reyes Católicos', (202.95, -392.0)),
+             'pts': [(215.0, -388.26), (240.0, -380.49), (270.0, -371.18), (298.0, -362.48)], 'to_at': (317.9, -356.3)}]
+for e in RUD_WAYS:
+    run = [_node_on(e['from_on'][0], *e['from_on'][1])]
+    for q in e['pts']:
+        npts.append(q); run.append(len(npts) - 1)
+    if 'to_at' in e: run.append(max(i for i, q in enumerate(npts) if math.dist(q, e['to_at']) < 0.01))
+    roads.append({'w': WIDTH['residential'], 'k': 0, 'h': 'residential', 'n': e['n'], 'p': run})
+    print('a street added last: %s, %.0f m' % (e['n'], sum(math.dist(npts[a], npts[b]) for a, b in zip(run, run[1:]))))
+# The Travesía de Santa Ana, between the Calle de Santa Ana and the Batalla del Salado: not in the source, and seven houses of
+# Catastro looked on to bare earth there (Texturas, 28 December 2026; Street View 2024). Added last, so that no number changes.
+TSA_WAYS = [{'n': 'Travesía de Santa Ana', 'from_on': ('Calle de Santa Ana', (761.0, 213.45)),
+             'pts': [(757.9, 225.0), (751.6, 245.4), (747.3, 258.4), (743.4, 271.4), (741.0, 278.7)], 'to_on': ('Calle de la Batalla del Salado', (739.4, 284.25))}]
+for e in TSA_WAYS:
+    run = [_node_on(e['from_on'][0], *e['from_on'][1])]
+    for q in e['pts']:
+        npts.append(q); run.append(len(npts) - 1)
+    run.append(_node_on(e['to_on'][0], *e['to_on'][1]))
+    roads.append({'w': 6.0, 'k': 0, 'h': 'residential', 'n': e['n'], 'p': run})
+    print('a street added last: %s, %.0f m' % (e['n'], sum(math.dist(npts[a], npts[b]) for a, b in zip(run, run[1:]))))
+# The Calle de la Batalla del Salado between the Travesía de Santa Ana and the Calle de Lepanto: its line ran up to 1.4 m north of the
+# middle between its fronts, and the asphalt went in under them (Texturas, 28 December 2026). Its new points go last.
+_bs = next(r for r in roads if r['n'] == 'Calle de la Batalla del Salado')
+_bk = [min(range(len(_bs['p'])), key=lambda k: math.dist(npts[_bs['p'][k]], q)) for q in ((739.4, 284.3), (629.8, 273.1))]
+assert _bk == [1, 3] and math.dist(npts[_bs['p'][1]], (739.4, 284.3)) < 0.3, _bk
+_bn = []
+for q in ((735.5, 284.6), (727.0, 284.4), (708.0, 282.1), (690.0, 280.1), (672.0, 278.1), (654.0, 276.1), (634.8, 273.8)):
+    npts.append(q); _bn.append(len(npts) - 1)
+_bs['p'][2:3] = _bn
+print('re-centred last: Calle de la Batalla del Salado, %d points' % len(_bn))
 ferial_park = Polygon([(176, 476), (156, 530), (210, 549), (230, 496)]).buffer(1.0)      # the park north of it, by the Paseo del Cristo: the map plants no trees there (ferial.gd plants its own)
 def poly_of(w): return [proj(onodes[i]['lat'], onodes[i]['lon']) for i in w['nodes']]
 
@@ -488,6 +537,7 @@ FLEMING_FUERA = {'4487124VJ5648N', '4487125VJ5648N', '4487126VJ5648N', '4487127V
 # the four blocks round a sunken way in, at the east end of the town (alb_p1..p4: two arms, the back of the court and the
 # taller body on the lower street, one plot of a single ring in Catastro). Texturas, 25 Dec 2026.
 FUERA = {'5288311VJ5658N', '5288312VJ5658N', '5288313VJ5658N', '5288314VJ5658N',
+         '4985929VJ5648N',      # (the walled yard of the Calle de Pedro Salinas: two low sheds, psa_c1 and psa_c2. Texturas, 28 Dec 2026)
          '4507401VJ5740N'}      # (the farm machinery's nave: a tall body and a lower side, one ring in Catastro: cur_9 and cur_9b. Texturas, 26 Dec 2026)
 # tools/casas/cero_plantas.json: {"<part id>": {"floors": 1, "nave": true, "h": 3.5}} -- parts Catastro has with no floors above
 # the ground that the orthophoto shows roofed (sheds, naves, covered yards: Texturas, 13 Dec 2026, Luis: «levantar edificios pendientes,

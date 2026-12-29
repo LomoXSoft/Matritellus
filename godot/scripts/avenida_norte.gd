@@ -6,6 +6,7 @@ extends "res://scripts/parcela.gd"
 ## oleanders, some big trees and the street lamps; the block wall round the empty lot of the last side street.
 ## Each tree goes where the photo has it, set beside the game's own asphalt; where another already stands, it is left out.
 
+const SilosS := preload("res://scripts/silos.gd")
 const EDGE := 4.5                     # the avenue's half width
 const PINE := 3
 const BALL := 0
@@ -190,7 +191,7 @@ func _verge(z0: float, z1: float) -> void:
 		for t: Array in TREES:
 			if int(t[2]) < 0 and _beside(Vector2(t[0], t[1]), -1, t[5]).distance_to(s) < 2.6:
 				free = false
-		if free:
+		if free and not SilosS.paso_si(s):      # (nor before the gates of the silos' yard and its neighbours)
 			_oleander(s, rng.randf_range(0.6, 1.15), rng)
 		z -= rng.randf_range(5.0, 12.5)
 
@@ -239,7 +240,7 @@ func _lamps() -> void:
 		for dz: float in [0.0, 4.0, -4.0, 8.0, -8.0]:         # (a few metres either way, clear of the crowns of the trees)
 			var c := _axis_at(z + dz)
 			var p := _beside(c, -1, 5.75)
-			if _lamp_fits(p):
+			if _lamp_fits(p) and not SilosS.paso_si(p):
 				_farola(p, c - p)
 				break
 		z -= 41.0

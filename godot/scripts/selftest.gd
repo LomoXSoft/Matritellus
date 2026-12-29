@@ -18428,7 +18428,7 @@ func _actualiza_checks(ask := false) -> void:
 		and A.apply_and_restart() and A.installed_cmd.size() == 2 and String(A.installed_cmd[0]) == "/bin/bash"
 	_check(linux_ok, "PC Linux/SteamOS updater targets -Linux.tar.gz and prepares bash apply script")
 
-	# Android browser fallback (2-option wall -> OS.shell_open)
+	# Android, the APK from GitHub: the notice leads to Google Play, never to another APK (the user, 28 Dec 2026)
 	A.platform_override = "Android"
 	A.dl_state = "idle"
 	A.offered = false
@@ -18436,13 +18436,14 @@ func _actualiza_checks(ask := false) -> void:
 	A.read(release.call(next))
 	await _frames(15)
 	var and_page: Dictionary = g._menu_page("update")
-	var and_two: bool = not A.can_auto_update() and A.link.ends_with("-Android.apk") \
+	var and_two: bool = not A.can_auto_update() and A.link == S.PLAY_STORE \
 		and g.menu.page == "update" and (and_page["items"] as Array).size() == 2 \
-		and String(and_page["items"][0]["text"]) == Loc.t("upd_yes")
+		and String(and_page["items"][0]["text"]) == Loc.t("upd_store") and not String(and_page["sub"]).contains("MB")
 	(and_page["items"][0]["do"] as Callable).call()
 	await _frames(10)
-	var and_go: bool = A.opened == A.link and g.menu.page == "update_go" and String(g._menu_page("update_go")["sub"]).contains(next)
-	_check(and_two and and_go, "Android falls back to 2-option browser handoff (-Android.apk -> update_go)")
+	var and_go: bool = A.opened == S.PLAY_STORE and g.menu.page != "update_go" and g.menu.page != "update"
+	var and_set: bool = (g._menu_page("settings")["items"] as Array).any(func(i): return String(i.get("text", "")) == Loc.t("upd_store"))
+	_check(and_two and and_go and and_set, "on Android the notice of a new version opens Google Play and the game goes on (%s %s %s)" % [str(and_two), str(and_go), str(and_set)])
 
 	# Android pre-boot update gate: Touch exposes D-pad + OK/Back and direct row tap dismisses
 	var boot_was_touch: bool = Touch.on
@@ -19022,7 +19023,8 @@ func _relief_checks() -> void:
 	# (16000 since 30 Nov 2026: 18105 left with the Calle Real by hand and Texturas' Silos del Toledillo and Úrsula Mayorga)
 	# (14000 since 1 Dec 2026: 15734 left with Texturas' Porvenir, Virgen de África, Soledad, Ortega y Gasset and Lepanto)
 	# (12000 since 9 Dec 2026: 12943 left with Texturas' Paseo del Cristo row and the houses behind it)
-	_check(aw["n"] > 12000 and aw["gap"] < -0.5, "all %d walls reach the ground: the shallowest foot is still %.2f m under it" % [aw["n"], -aw["gap"]])
+	# (11000 since 28 Dec 2026: 11532 left with the four streets and corners of 0.7.1 built by hand)
+	_check(aw["n"] > 11000 and aw["gap"] < -0.5, "all %d walls reach the ground: the shallowest foot is still %.2f m under it" % [aw["n"], -aw["gap"]])
 	# (the fronts too: 5000 became 4000 on 21 Nov 2026, when 4807 were left after the Florido, Viñas and Cipreses houses
 	# and the Cristo del Prado block; 3500 became 3000 on 24 Nov 2026 with 3481, the hand-built places taking theirs)
 	# (2700 since 26 Nov 2026, with 2938: the doubled fronts are gone)
@@ -19034,7 +19036,8 @@ func _relief_checks() -> void:
 	# (600 since 7 Dec 2026, with 676: Texturas' tanda34 and Pretil's hostal)
 	# (500 since 9 Dec 2026, with 583: Texturas' annexes behind approved houses)
 	# (400 since 25 Dec 2026, with 425: the seven stretches of 0.6.5 built by hand)
-	_check(aw["fronts"] > 400 and aw["odd"] < aw["fronts"] * 0.01 and aw["high"] < 4.0 and aw["deep"] < 0.8,
+	# (350 since 28 Dec 2026, with 384: the zones of 0.7.1)
+	_check(aw["fronts"] > 350 and aw["odd"] < aw["fronts"] * 0.01 and aw["high"] < 4.0 and aw["deep"] < 0.8,
 		"houses meet their street: of %d fronts, %d (%.1f %%) have the floor over 1.6 m above the pavement or 0.4 m under it; the worst are %.1f m above (at %.0f, %.0f) and %.1f m under (at %.0f, %.0f)"
 		% [aw["fronts"], aw["odd"], 100.0 * aw["odd"] / maxf(1.0, aw["fronts"]), aw["high"], aw["high_at"].x, aw["high_at"].y, aw["deep"], aw["deep_at"].x, aw["deep_at"].y])
 	# --- a level terrace under everything built by hand
@@ -20422,7 +20425,7 @@ func _reglas_checks(pictures := false) -> void:
 		"the graphics options start at High: the game as it always was")
 	var gfx_texts: Array = g._menu_page("graphics")["items"].map(func(it): return it["text"])
 	_check(gfx_texts == [Loc.t("s_preset"), Loc.t("s_res"), Loc.t("s_screen"), Loc.t("s_bright"), Loc.t("s_filtro"), Loc.t("s_nitidez"), Loc.t("s_advanced"), Loc.t("m_back")]
-		and g._menu_page("graphics_adv")["items"].size() == 20 and is_equal_approx(g.env.adjustment_brightness, 1.0),
+		and g._menu_page("graphics_adv")["items"].size() == (21 if g.foco_fx.can() else 20) and is_equal_approx(g.env.adjustment_brightness, 1.0),
 		"(the graphics page: Calidad, Resolución, Pantalla, Brillo, Filtro and Avanzados, the other twenty rows in there (Luz since 1 Dec 2026), as the user asked on 23 Nov 2026; Brillo at 100 %, as it always was)")
 	var bright_row: Array = g._menu_page("graphics")["items"].filter(func(it): return String(it["text"]) == Loc.t("s_bright"))
 	if bright_row.size() == 1:
@@ -21867,7 +21870,8 @@ func _ruta_checks(pictures := false) -> void:
 		var ave_n: int = int(mj.avenue_trees)
 		# (297 until 0.6.2, 211 since 0.6.3: about 60 went with the south access, which has none (acceso_sur.gd sin_arboles),
 		# and the rest with the forecourts of the N-IV, which plant their own)
-		_check(ave_n >= 190, "the old Madrid–Cádiz pavements are lined with shade trees where there are no constructions (%d trees in alcorques)" % ave_n)
+		# (168 since 0.7.1: senorio.gd and clavel_cruce.gd plant their own, ARBOLES_SN and ARBOLES_CV, one by one from Street View)
+		_check(ave_n >= 155, "the old Madrid–Cádiz pavements are lined with shade trees where there are no constructions (%d trees in alcorques)" % ave_n)
 		# An open stretch between Turleque and Santa Ana used to fall inside
 		# one giant rectangle around every street sign in town.
 		var wide: float = mj._places.reduce(func(m, pl): return maxf(m, (pl[1] as Rect2).get_area()), 0.0)
@@ -26968,11 +26972,11 @@ func _radio_live_checks() -> void:
 ## Several checks one after another in the same town, so that it is loaded once. Only checks that leave the town as they
 ## found it: the texts, and the scripts that look at places. The others end the run by themselves and go on their own.
 const LOTE_TEXTOS := ["palabros", "castellano", "italiano", "portugues", "brasileiro", "japones"]
-const LOTE_SITIOS := {"corrales": "prueba_corrales", "subircalidad": "prueba_subir_calidad", "tobogan": "prueba_tobogan", "fichas-gorrinos": "prueba_fichas_gorrinos", "curtidores": "prueba_curtidores", "fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "epilogo": "prueba_epilogo", "vecinos-juntos": "prueba_vecinos_juntos", "cantarranas": "prueba_cantarranas", "reina": "prueba_reina_sofia", "recambios": "prueba_recambios", "valdehierro": "prueba_valdehierro", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
+const LOTE_SITIOS := {"desenfoque": "prueba_desenfoque", "brillo": "prueba_brillo", "paseo-este": "prueba_paseo_este", "villacanas-norte": "prueba_villacanas_norte", "tembleque-norte": "prueba_tembleque_norte", "corrales": "prueba_corrales", "subircalidad": "prueba_subir_calidad", "tobogan": "prueba_tobogan", "fichas-gorrinos": "prueba_fichas_gorrinos", "curtidores": "prueba_curtidores", "fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "epilogo": "prueba_epilogo", "vecinos-juntos": "prueba_vecinos_juntos", "cantarranas": "prueba_cantarranas", "reina": "prueba_reina_sofia", "recambios": "prueba_recambios", "valdehierro": "prueba_valdehierro", "almacen": "prueba_almacen_monjas", "solar-ugena": "prueba_solar_ugena", "juan-buen": "prueba_juan_buen", "san-rafael": "prueba_san_rafael", "antigua-buen": "prueba_antigua", "pedro-salinas": "prueba_salinas", "calle-amarguillo": "prueba_amar", "curtidores-calles": "prueba_curtidores_calles", "senorio": "prueba_senorio", "santa-margarita": "prueba_santa_margarita", "clavel-cruce": "prueba_clavel_cruce", "segadores-fin": "prueba_segadores_fin", "angeles-fin": "prueba_angeles_fin", "solares-maria": "prueba_solares_maria", "clavel-norte": "prueba_clavel_norte", "calle-labradores": "prueba_calle_labradores", "travesia-obra": "prueba_travesia_obra", "ortega-gasset": "prueba_ortega", "martin-descalzo": "prueba_martin", "dulcinea": "prueba_dulcinea", "patio-silos": "prueba_silos", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
 	"caminohondo": "prueba_camino_hondo", "avenidanorte": "prueba_avenida_norte", "zurbaran": "prueba_zurbaran",
 	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel",
 	"accesosur": "prueba_acceso",
-	"manzanas": "prueba_manzanas", "senales": "prueba_senales"}
+	"manzanas": "prueba_manzanas", "senales": "prueba_senales", "powervr": "prueba_powervr"}
 
 func _lote(asked: PackedStringArray) -> void:
 	var names: Array = []
@@ -54961,7 +54965,7 @@ func _run() -> void:
 		expected_settings.append(Loc.t("upd_store"))
 	expected_settings.append(Loc.t("m_back"))
 	_check(Settings.data["res"] == (before_res + 1) % Settings.RESOLUTIONS.size() and set_items == expected_settings
-		and g._menu_page("graphics")["items"].size() == 8 and g._menu_page("graphics_adv")["items"].size() == 20 and g._menu_page("sound")["items"].size() == 4 and g._menu_page("gameplay")["items"].size() == 7,
+		and g._menu_page("graphics")["items"].size() == 8 and g._menu_page("graphics_adv")["items"].size() == (21 if g.foco_fx.can() else 20) and g._menu_page("sound")["items"].size() == 4 and g._menu_page("gameplay")["items"].size() == 7,
 		"settings in three: Gráficos (resolution, display... occlusion), Sonido (three volumes), Gameplay (language, field of view, the camera's shake, autosave, controls)")
 	Settings.data["res"] = before_res
 	await _frames(5)

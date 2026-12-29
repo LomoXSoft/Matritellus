@@ -113,6 +113,15 @@ func _tool(key) -> SurfaceTool:
 		_tools[key] = st
 	return _tools[key]
 
+## Can this material still be given places on its picture? A tool whose first corner had none takes none after: Godot says
+## so in red for each corner (2907 times in the new places of 0.7.1) and draws them without. Looked at once a tool.
+func _con_uv(key) -> bool:
+	var st := _tool(key)
+	if not st.has_meta("con_uv"):
+		var laid: Array = st.commit_to_arrays()
+		st.set_meta("con_uv", laid.is_empty() or laid[Mesh.ARRAY_VERTEX] == null or laid[Mesh.ARRAY_TEX_UV] != null)
+	return st.get_meta("con_uv")
+
 ## everything built so far becomes meshes: one for each material
 func _commit() -> void:
 	_commit_merged(self)
