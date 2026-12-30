@@ -371,6 +371,9 @@ func _cristo(title: String) -> void:
 		box(4.96,2.064+j*0.058,0.601,0.4,0.016,0.011,0xb9b5a8)
 	_gate(0,1.524,0x743c30,false)
 
+func open_at(day: int,hour: float) -> bool:
+	return golismeo() or (day < 6 and ((hour >= 10 and hour < 14) or (hour >= 17 and hour < 21)))
+
 func refresh() -> void:
 	var game = W.get_parent()
 	if game == null or game.get("clock") == null:
@@ -379,7 +382,7 @@ func refresh() -> void:
 	var hour := float(game.clock)
 	if tulio != null:
 		tulio.refresh(day,hour)
-	dentro.open = front.open_at(day,hour) if front != null else golismeo() or (day < 6 and ((hour >= 10 and hour < 14) or (hour >= 17 and hour < 21)))
+	dentro.open = front.open_at(day,hour) if front != null else open_at(day,hour)
 	if mannequin != null and (mannequin.out != dentro.open or (not dentro.open and mannequin.standing())):
 		mannequin.set_out(dentro.open)
 	if display != null and _powered != dentro.open:

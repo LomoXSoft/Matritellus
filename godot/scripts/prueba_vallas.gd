@@ -39,6 +39,8 @@ func run(t,g,shots: bool) -> void:
 		await _photo(t,g,"avenida",v.transform*Vector3(4.5,1.9,19.5),v.transform*Vector3(-1.5,3.84,0),32)
 		await _photo(t,g,"solar",v.transform*Vector3(-19,24,24),v.transform*Vector3(0,1.5,4),49)
 		await _photo(t,g,"dorso",v.transform*Vector3(8,3,-13),centre,38)
+	var wall = g.world.get_node_or_null("CartelesReal")
+	t._check(_wall_matches(wall,[Pan.linea(0),Pan.linea(1)]),"Real | two fair bills and the permanent telegraph plate")
 	var ads := {}
 	var first: String = v.title.text
 	var texture = v.print_face.albedo_texture
@@ -76,11 +78,22 @@ func run(t,g,shots: bool) -> void:
 	await t._frames(2)
 	t._check(Pan.es_mercado() and v.event_lines[0].text==Market.SIGN[0] and v.event_lines[1].text==Market.SIGN[1]
 		and ad==v.print_face.albedo_texture,"Tuesday changes only the upper board")
+	t._check(_wall_matches(wall,Market.SIGN),"Real | both bills announce the market on Tuesday")
 	if shots:
 		await _photo(t,g,"martes",v.transform*Vector3(-4.3,1.8,13.2),centre,39)
 	g.weekday = 2
 	g.eventos.set_paused(true)
 	t._check(not Pan.es_mercado() and v.event_lines[0].text==Pan.linea(0) and v.event_lines[1].text==Pan.linea(1),"event restored")
+
+	t._check(_wall_matches(wall,[Pan.linea(0),Pan.linea(1)]),"Real | both bills revert after the market")
+
+func _wall_matches(wall,expected: Array) -> bool:
+	if wall == null or wall.lines.size()!=4 or wall.plate.text!="TELEGRAFOS":
+		return false
+	for i in 4:
+		if wall.lines[i].text!=expected[i%2]:
+			return false
+	return true
 
 func _photo(t,g,id: String,eye: Vector3,aim: Vector3,fov: float) -> void:
 	g.cam.global_position = eye

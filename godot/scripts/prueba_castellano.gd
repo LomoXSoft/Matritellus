@@ -73,7 +73,7 @@ func run(t, g) -> void:
 			local.append(line)
 	t._check(local.is_empty(), "no Manchego left in the Castilian (%s)" % ", ".join(local))
 	t._check(colours.is_empty(), "names, places and objects take the same colours in both (%s)" % " / ".join(colours))
-	# the newspaper is written in diario_textos.gd
+	# Check the assembled pages, including the edition-specific fields.
 	var paper = preload("res://scripts/diario_textos.gd")
 	var news := PackedStringArray()
 	for id in paper.NEWS:

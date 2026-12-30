@@ -2,6 +2,9 @@ extends "res://scripts/recados.gd"
 ## Shared rounds for food couriers. Each shop supplies its driver, vehicle and opening hours.
 const P = preload("res://scripts/parts.gd")
 const Npc = preload("res://scripts/npc.gd")
+const Break = preload("res://scripts/descanso_reparto.gd")
+var rest: Break
+var next_chat := 0
 var driver: Npc
 var vehicle: Bike
 var addresses: Array
@@ -25,14 +28,21 @@ func _setup_round(game, person: Npc, transport: Bike, look: Dictionary, destinat
 	driver = person
 	vehicle = transport
 	addresses = destinations
-	pickup_key = prefix + "_recogida"
-	delivery_key = prefix + "_reparto"
+	var lines := person.id if prefix=="pizza" else prefix
+	pickup_key = lines + "_recogida"
+	delivery_key = lines + "_reparto"
 	add_child(driver)
 	driver.setup(look.duplicate())
 	driver.collision_layer = 0
 	driver.set_down = true
 	if G:
 		driver.collision_mask = G.ON_FOOT_MASK
+		if prefix in ["pizza","emir"]:
+			driver.look_data = look
+			driver.name_key = "n_"+driver.id
+			driver.display_name = driver.shown_name()
+			driver.set_meta("food_courier",self)
+			rest = Break.new(G,driver.id,look,Vector2.ZERO)
 	driver.hide()
 	add_child(vehicle)
 	vehicle.build(false)
@@ -49,6 +59,8 @@ func _dress() -> void:
 
 func reset() -> void:
 	super.reset()
+	if rest != null:
+		rest.reset()
 	distant_time = 0.0
 	parcel.hide()
 	driver.tick_bark(30.0)
@@ -56,6 +68,29 @@ func reset() -> void:
 	stop_time = 0.0
 	returning = false
 	wait = randf_range(1.0, 5.0)
+
+func ready_to_ride(dt: float) -> bool:
+	# Finish the round before changing clothes, even if the shop has closed.
+	if rest != null and rider == null and G.phase in ["free","play"]:
+		if not _hours():
+			rest.tick(dt)
+			return false
+		if not rest.leave():
+			return false
+	return super.ready_to_ride(dt)
+
+func chat() -> void:
+	if rider != driver or spill > 0.0 or not driver.visible:
+		return
+	driver.tick_bark(30.0)
+	speed = 0.0
+	# Re-seating a rider at a doorstep pulls their hand away from the order.
+	if stop_time <= 0.0:
+		_place(0.0,0.0,0.0)
+	var chats: Array = Loc.t(driver.id+"_charla")
+	G.talk_npc = driver
+	G.say(driver.shown_name(),chats[next_chat],driver.voice,null,driver)
+	next_chat = (next_chat+1)%chats.size()
 
 # Keep only indices so changing language also updates an unfinished rotation.
 func _line(key: String) -> String:
@@ -196,6 +231,11 @@ func _spawn(pp: Vector2) -> bool:
 
 func _handoff() -> void:
 	pass
+
+func _witness_handoff() -> void:
+	# Called only for a visible parcel, never for a pickup or a café stop.
+	if rest != null and parcel.visible:
+		G.folk.amistad.witness_delivery(driver.id,rider.p)
 
 func _finish_stop() -> void:
 	parcel.hide()

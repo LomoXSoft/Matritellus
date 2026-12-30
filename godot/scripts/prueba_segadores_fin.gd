@@ -133,3 +133,34 @@ func run(t, g) -> void:
 			if hit != "":
 				bad += " (%.0f, %.0f)-(%.0f, %.0f) %s" % [wy[i - 1].x, wy[i - 1].y, wy[i].x, wy[i].y, hit]
 	t._check(bad == "", "%d ways are open%s" % [ways.size(), bad.left(500)])
+	await _check_map(t,g)
+
+# Only the two roofs, not the forecourt, solar or the parallel dirt track.
+func _check_map(t,g) -> void:
+	const L := preload("res://scripts/calle_labradores.gd")
+	const MM := preload("res://scripts/minimap.gd")
+	var prior := []
+	for item in MM.extras:
+		var line: PackedVector2Array = item[1]
+		if item[0] != 3 or line.size() != 5 or line[0] != line[4]:
+			prior.append(item)
+			continue
+		if Geometry2D.is_point_in_polygon(S.seg(17.5, 15.0), line):
+			t._check(not Geometry2D.is_point_in_polygon(S.seg(17.5, 8.0), line) and not Geometry2D.is_point_in_polygon(S.seg(30.0, 15.0), line), "Segadores | map leaves yard and vacant plot clear")
+		elif Geometry2D.is_point_in_polygon(L.lb(81.0, 12.0), line):
+			t._check(not Geometry2D.is_point_in_polygon(L.lb(81.0, 3.0), line), "Labradores | map leaves pavement clear")
+		else:
+			prior.append(item)
+	t._check(MM.extras.size() - prior.size() == 2, "Segadores and Labradores | two closed outlines")
+	if not t.shots:
+		return
+	var current: Array = MM.extras
+	g._set_map(true)
+	var mm = g.hud.bigmap
+	mm.zoom = g.MAP_ZOOM_MAX
+	mm.pan = Vector2(-809, -427) - Vector2(MapData.xmin + MapData.xmax, MapData.zmin + MapData.zmax) * 0.5
+	for stage in ["antes", "ahora"]:
+		MM.extras = prior if stage == "antes" else current
+		mm.queue_redraw()
+		await t._shot("segadores_mapa_" + stage)
+	g._set_map(false)

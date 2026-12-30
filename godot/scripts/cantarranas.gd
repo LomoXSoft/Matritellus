@@ -93,14 +93,7 @@ func build_part(world, which: String) -> void:
 	for l: Array in [VIA_CA, CARRIL]:
 		for i in range(1, l.size()):
 			lane.append([l[i - 1], l[i], 3.75 if l == VIA_CA else 2.8])
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	for l in LUCES[parte]:
 		_lamp(l if l is Vector2 else cv(l[0], l[1]))
 		home()

@@ -5,7 +5,6 @@ const PORTRAITS := ["eusebio","koke","paca","venancio","juani","maruja"]
 const IDIOMS := ["medios","frasca","horno","golismeo","afoto","ande"]
 const TOWN := ["nico","reme","chechu","salva","maquina","bego"]
 const SECRETS := ["marcadas","dentaduras","patio","tarifa"]
-const NOTE := ["ESTA NOCHE","AL SALIR DE LAS FIESTAS","CALLE ALEMANIA, 5","QUE NO VENGAN TOS JUNTOS","AVISAR AL KOKE"]
 var q
 var G
 var before := ""
@@ -290,10 +289,11 @@ func _quiz() -> void:
 
 func _note() -> void:
 	_pen(Loc.t("ar_token"),Rect2(190,83,900,62),44,ROSE)
-	for i in 5:
+	var note: Array = Loc.t("ar_clue_lines")
+	for i in note.size():
 		var y := 208+65*i
 		_rule(165,y+32,950)
-		_pen(Loc.own(NOTE[i]),Rect2(241,y-31,798,60),43,INK)
+		_pen(note[i],Rect2(241,y-31,798,60),43,INK)
 		for j in 16:
 			var p := Vector2(240+j*50,y)
 			if not ready_note and not shaded.has(16*i+j):

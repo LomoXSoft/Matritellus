@@ -51,9 +51,15 @@ static func phone_ram_gb() -> float:
 		return float(p) / 1073741824.0
 	var f := FileAccess.open("/proc/meminfo", FileAccess.READ)      # (Android: Godot gives -1 there; its first line, MemTotal, in kB)
 	if f != null:
-		var line := f.get_buffer(256).get_string_from_utf8().get_slice("\n", 0)      # (read by bytes: a file of /proc has no length, and get_line stops at once)
-		if line.begins_with("MemTotal:"):
-			return float(line.trim_prefix("MemTotal:").strip_edges().get_slice(" ", 0)) / 1048576.0
+		var ram := AndroidBoot.memtotal_gib(f.get_buffer(256).get_string_from_utf8())
+		if ram > 0.0:
+			return ram
+	# Android's FileAccess may not open procfs even when the process can read it.
+	# Use the same fixed-command fallback as Game.proc_mem(), once at startup.
+	if OS.get_name() == "Android":
+		var lines := []
+		if OS.execute("/system/bin/cat", ["/proc/meminfo"], lines) == 0 and not lines.is_empty():
+			return AndroidBoot.memtotal_gib(String(lines[0]))
 	return -1.0
 ## a new install: no settings saved yet (the game asks for its language first, before it looks for a newer version:
 ## the user, 1 Dec 2026). The self-test pretends one with --idioma.
@@ -77,6 +83,7 @@ const BOOT_MARK := "user://arranque_en_curso.txt"
 const Salida = preload("res://scripts/salida_android.gd")
 const AndroidBoot = preload("res://scripts/arranque_android.gd")
 var android_boot: AndroidBoot
+var compact_memory := false
 var safe_boot := false                           # (this start was put in Muy baja because the last one died)
 var boot_test := ""                              # (the self-test's own mark, so the real one is never touched)
 var data := {"res": 0, "fullscreen": false, "vsync": true, "fps": 0, "master": 8, "music": 7, "sfx": 8, "lang": "es", "keys": {},
@@ -315,6 +322,15 @@ func _ready() -> void:
 			android_boot = AndroidBoot.new(BOOT_MARK, "user://arranque_android.json")
 		elif testing_boot and OS.get_cmdline_user_args().has("--prueba-recuperacion"):
 			android_boot = AndroidBoot.new("user://prueba_arranque_en_curso.txt", "user://prueba_arranque_android.json")
+	if OS.has_feature("android"):
+		var ram := phone_ram_gb()
+		compact_memory = android_boot.compact(ram) if android_boot != null else AndroidBoot.small_device(ram)
+	if testing_boot and OS.get_cmdline_user_args().has("--ram-3gb"):
+		compact_memory = true
+	if compact_memory:
+		# Read by the ARM64 .ctex loader before allocating the town's textures.
+		ProjectSettings.set_setting("matritellus/compact_textures", true)
+		print("boot-android: compact memory")
 	var died := not testing and not installer_boot and (android_boot.failed if android_boot != null else boot_died())
 	if not testing and (first_and_safe(died, fresh) or moved):
 		save()

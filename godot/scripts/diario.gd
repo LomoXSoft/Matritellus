@@ -5,6 +5,7 @@ const BRIEFS := ["jamon","recao","javi","trabajos","box","riña","tablero","taxi
 var G
 var pending: Array[Dictionary] = []
 var front
+var _front_id := ""
 var clipping
 var reading := false
 var previous_mouse: int
@@ -17,13 +18,16 @@ func issues() -> Array:
 	var entries = G.stats.get("hemeroteca", [])
 	return entries if entries is Array else []
 
+func has_issue(id: String) -> bool:
+	return issues().any(func(old): return old is Dictionary and old.get("id") == id)
+
 func publish(id: String, n := 0) -> void:
 	if not Copy.NEWS.has(id) or (id == "aceite" and (n < 1 or n > 6)):
 		return
 	var history := issues()
 	var brief: bool = id in BRIEFS or G.coop
 	if not brief and not Copy.failed(id):
-		brief = history.any(func(old): return old is Dictionary and old.get("id") == id)
+		brief = has_issue(id)
 	var entry := {"id":id, "day":int(G.day_n)}
 	if id == "aceite":
 		entry["n"] = n
@@ -66,6 +70,7 @@ func _view(issue: Dictionary, small: bool, archive: bool):
 func _open(issue: Dictionary, archive: bool) -> void:
 	if front != null:
 		return
+	_front_id = issue.id
 	reading = archive
 	previous_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -80,9 +85,20 @@ func close() -> void:
 	if front == null:
 		return
 	var retry: bool = not reading and G.phase == "failed"
+	# Only the first edition opens full screen. Reprints are clippings.
+	var show_archive: bool = not reading and _front_id == "velatorio"
+	var show_recortes: bool = not reading and _front_id == "mazo"
+	var show_palmos: bool = not reading and _front_id == "palmos"
 	drop()
 	if retry:
 		G._retry()
+	elif show_archive:
+		G.comunidad.note("%s → %s" % [Loc.t("m_comunidad"), Loc.t("com_diario").capitalize()])
+	elif show_palmos:
+		# The points are already in the save. Show the notice once the page no longer covers it.
+		G.hud.toast(Loc.t("palmos_premio"),4.0)
+	elif show_recortes:
+		G.comunidad.note("%s\n%s" % [Loc.t("mazo_repeat"), Loc.t("mazo_volver")])
 
 func drop() -> void:
 	if front == null:
@@ -91,6 +107,7 @@ func drop() -> void:
 	front.hide()
 	front.queue_free()
 	front = null
+	_front_id = ""
 	reading = false
 	Input.mouse_mode = previous_mouse
 	if held:
@@ -104,14 +121,16 @@ func clear() -> void:
 		clipping.queue_free()
 		clipping = null
 
+func in_archive(entry) -> bool:
+	return entry is Dictionary and Copy.NEWS.has(entry.get("id","")) \
+		and (entry.id != "aceite" or Copy.OIL.has(int(entry.get("n", 0))))
+
 func agenda(items: Array, left: Callable, right: Callable) -> void:
 	var history := issues()
 	var before := items.size()
 	for i in range(history.size() - 1, -1, -1):
 		var entry = history[i]
-		if not entry is Dictionary or not Copy.NEWS.has(entry.get("id","")):
-			continue
-		if entry.id == "aceite" and not Copy.OIL.has(int(entry.get("n", 0))):
+		if not in_archive(entry):
 			continue
 		var text := "%03d   ·   %s   ·   %s" % [i + 1, Loc.t("day_tag") % int(entry.get("day",0)), Copy.headline(entry)]
 		items.append({"issue":entry,"number":i+1,"text":text, "size":18, "left":left, "right":right, "do":_open.bind(entry, true)})

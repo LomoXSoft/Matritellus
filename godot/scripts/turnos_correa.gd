@@ -11,6 +11,7 @@ var G
 var q:
 	get: return G.archivo
 var salva
+var leisure
 var path := PackedVector2Array()
 var stop := 0
 var rest := 0.0
@@ -26,9 +27,11 @@ var destination := ""
 
 func _init(story) -> void:
 	G = story.G
+	leisure = Post.Break.new(G,"salva",Post.SALVA,Vector2.ZERO)
 
 func reset() -> void:
 	clear()
+	leisure.reset()
 	path.clear()
 	stop = 0
 	rest = 0
@@ -52,27 +55,55 @@ func position_of(id: String) -> Vector2:
 	return G.places[id].p
 
 func walk(dt: float) -> void:
-	if G.coop or G.indoors or not G.world.correos.open_at(G.weekday,G.clock):
+	if G.coop or G.indoors:
 		if is_instance_valid(salva): salva.hide()
+		leisure.reset()
+		return
+	var working: bool = G.world.correos.delivery_shift(G.weekday,G.clock)
+	if not working:
+		# Walk out of view with the cart before going out in street clothes.
+		if not is_instance_valid(salva) or not salva.visible or not G.watching_spawn(salva.p):
+			if is_instance_valid(salva) and salva.visible:
+				salva.hide()
+				salva.tick_bark(30.0)
+			path.clear()
+			stop = 0
+			rest = 0
+			leisure.tick(dt)
+			return
+	elif not leisure.leave():
 		return
 	if not is_instance_valid(salva):
 		salva = Npc.new()
 		G.add_child(salva)
 		salva.id = "salva"
-		salva.display_name = "Salva Cartitas"
+		salva.name_key = "n_salva"
+		salva.display_name = salva.shown_name()
 		salva.setup(Post.SALVA.duplicate())
 		salva.collision_layer = 0
 		salva.collision_mask = 0
-		G.recadera.chechu.uniform(salva,"salva")
+		Post.uniform(salva,"salva")
 		salva.p = position_of("office")
-	salva.show()
+	if not salva.visible:
+		if path.is_empty() and stop==0:
+			salva.p = position_of("office")
+		if G.watching_spawn(salva.p): return
+		salva.sync()
+		salva.reset_physics_interpolation()
+		salva.show()
 	salva.tick_bark(dt)
+	if G.dlg != null and G.dlg.get("from") == salva:
+		salva.anim(false,dt,0)
+		return
 	if rest>0:
 		rest -= dt
 		salva.anim(false,dt,0)
 		return
 	if path.is_empty():
-		var to := position_of(["federica","eusebio","koke","office"][stop])
+		var to := position_of(["federica","eusebio","koke","office"][stop] if working else "office")
+		if not working and salva.p.distance_to(to)<0.3:
+			salva.anim(false,dt,0)
+			return
 		path = MapData.path(salva.p,to)
 		for i in path.size():
 			path[i] = G._pavement(path[i])
@@ -83,13 +114,40 @@ func walk(dt: float) -> void:
 		path.remove_at(0)
 		if path.is_empty():
 			rest = 5
-			if G.player.p.distance_to(salva.p)<21:
+			if working and stop!=0:
+				G.folk.amistad.witness_delivery("salva",salva.p)
+			if working and G.player.p.distance_to(salva.p)<21:
 				salva.bark(Loc.t("salva_reparto").pick_random(),4)
 		return
 	salva.h = atan2(dir.x,dir.y)
 	salva.p = salva.p.move_toward(path[0],dt*1.72)
 	salva.sync()
 	salva.anim(true,dt,1.72)
+
+func chat(person) -> bool:
+	var c = G.recadera.chechu
+	var line: String
+	var voice := "adult_m"
+	if person == salva:
+		salva.h = atan2(G.player.p.x-salva.p.x, G.player.p.y-salva.p.y)
+		salva.sync()
+		line = Loc.t("ar_bills")
+	elif c != null and person == c.rider:
+		voice = "adult_f"
+		# Traffic is paused during dialogue. Resume from rest on the same leg.
+		c.speed = 0.0
+		c._place(0.0,0.0,0.0)
+		if c.stop_time > 0 and not c.returning and c.home == "casa":
+			c.clear_notices()
+			line = Loc.t("ar_caught")
+		else:
+			line = Loc.t("ar_cafe")
+	else:
+		return false
+	person.tick_bark(30.0)
+	G.talk_npc = person
+	G.say(Loc.t("n_"+person.id),line,voice,null,person)
+	return true
 
 func current() -> String:
 	return G.trabajos.kind()
@@ -105,7 +163,7 @@ func start(kind: String) -> void:
 	if letters:
 		G.player._carrito(Post.SUN,"liso")
 		trolley = G.player._carro
-		G.recadera.chechu.cart(G.player)
+		Post.cart(G.player)
 	else:
 		loan = Post.DeliveryBike.new()
 		Post.livery(loan)

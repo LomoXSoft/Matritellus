@@ -41,7 +41,7 @@ const DAYS := 2                 # (rung on Tuesday: Thursday at midnight it is t
 const ANGRY_FROM := 8.0
 
 ## never the one who rings, whatever words he had: Vasile sells at the market himself that day. The rest who do not
-## ring are those with no words for it: the goat and Rodolfo the dog (El Pochi has his since 9 Dec 2026).
+## ring are those with no words for it, like Rodolfo and Croqueta.
 const NOT_THEM := ["vasile"]
 ## the Sala Cavernas's people: they are about the town whenever their hall is shut, worn or restored (fiesta.gd; the
 ## user, 7 Dec 2026), so they can be found on a Tuesday wherever the map has the hall. Nobody rings whom you could not

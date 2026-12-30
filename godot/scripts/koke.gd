@@ -473,6 +473,7 @@ func _start_run() -> void:
 	car.unbreakable = true
 	car.repair()
 	_knocks = car.knocks
+	G.side.knocks_start = car.knocks  # _knocks itself resets at every pickup.
 	_out_t = 0.0
 	_dwell = 0.0
 	_rider = null
@@ -788,6 +789,7 @@ func run_over() -> void:
 	var cash: int = int(G.side.get("cash", 0)) if G.side != null else 0
 	var fares: int = int(G.side.get("fares", 0)) if G.side != null else 0
 	var was_story: bool = G.side != null and bool(G.side.get("story", false))
+	var knocks: int = car.knocks - int(G.side.get("knocks_start",car.knocks)) if was_story and is_instance_valid(car) else 0
 	G.side = null
 	G.trabajos._timer(false)
 	G.set_target(null, false)
@@ -819,14 +821,20 @@ func run_over() -> void:
 		G.money += STORY_PAY                     # (and his thanks in money: the economy's review, 8 Dec 2026)
 		G._refresh_counts()
 		G.folk.add("koke", 10)
-		G.get_tree().create_timer(5.0).timeout.connect(_story_after)
+		G.get_tree().create_timer(5.0).timeout.connect(_story_after.bind(knocks))
 	G._show_step()
 
-func _story_after() -> void:
+func _story_lines(knocks: int) -> Array:
+	var thanks: Array = Loc.t("koke_story_ok")
+	var garage: Array = Loc.t("koke_taller_golpes" if knocks >= 2 else "koke_taller_bien")
+	# Leave the end of the call to El Cuartos and his bets.
+	return thanks.slice(0,2) + garage + thanks.slice(2)
+
+func _story_after(knocks := 0) -> void:
 	G._unlock("kokas")
 	# (and the driver before you, out of his coma: El Cuartos and his bets open once the call is heard, apuestas.gd)
 	var after = G.apuestas.on_koke_call if G.get("apuestas") != null else null
-	G.llamadas.ring({"npc": "koke", "lines": "koke_story_ok", "plain": true, "once": true, "free_hands": true, "after": after})
+	G.llamadas.ring({"npc": "koke", "lines": "koke_story_ok", "say": _story_lines(knocks), "plain": true, "once": true, "free_hands": true, "after": after})
 
 ## Only the rank and the unlocked Agenda entry can start the clock.
 func start_shift() -> void:

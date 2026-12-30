@@ -106,7 +106,7 @@ func _ground(p: Vector2) -> float:
 ## The rusted gate across the gap from `a` to `b` (the map's x, z): two leaves of corrugated sheet, hung from the gap's
 ## two sides and padlocked in the middle, the rust eaten through at their feet and a crack running down each. `into`:
 ## which way is in (a unit vector across the gap); the leaves are the same either way.
-func gate(a: Vector2, b: Vector2, into: Vector2) -> Dictionary:
+func gate(a: Vector2, b: Vector2, into: Vector2, galvanized := false) -> Dictionary:
 	var along := (b - a).normalized()
 	var width := a.distance_to(b)
 	var mid := (a + b) / 2.0
@@ -124,7 +124,7 @@ func gate(a: Vector2, b: Vector2, into: Vector2) -> Dictionary:
 		var hinge := Node3D.new()                      # (at the leaf's outer edge; the leaf runs from it to the middle)
 		hinge.position = Vector3(side * (width / 2.0 - 0.03), 0.0, 0.0)
 		root.add_child(hinge)
-		_leaf(hinge, lw, -side)
+		_leaf(hinge, lw, -side, galvanized)
 		Parts.merge_under(hinge)
 		leaves.append(hinge)
 		homes.append(hinge.transform)
@@ -148,15 +148,17 @@ func gate(a: Vector2, b: Vector2, into: Vector2) -> Dictionary:
 	return g
 
 ## one leaf, `lw` wide from its hinge towards `dir` (+1: along x)
-func _leaf(h: Node3D, lw: float, dir: float) -> void:
+func _leaf(h: Node3D, lw: float, dir: float, galvanized: bool) -> void:
 	var mx := dir * lw / 2.0
 	var H := GATE_H
 	# the sheet and its corrugations, front and back
-	h.add_child(Parts.part("box", RUST, Vector3(mx, H / 2.0 + 0.06, 0), Vector3(lw, H, 0.02)))
+	h.add_child(Parts.part("box", 0x929595 if galvanized else RUST, Vector3(mx, H / 2.0 + 0.06, 0), Vector3(lw, H, 0.02)))
 	var k := 0
 	var x := 0.08
 	while x < lw - 0.05:
 		var c := RUST_HI if k % 3 == 0 else (RUST_LO if k % 3 == 1 else RUST)
+		if galvanized:
+			c = 0xb9bcb9 if k%3 else 0xa2a5a2
 		for zs: float in [-1.0, 1.0]:
 			h.add_child(Parts.part("box", c, Vector3(dir * x, H / 2.0 + 0.06, zs * 0.018), Vector3(0.05, H - 0.08, 0.016)))
 		x += 0.15

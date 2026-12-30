@@ -22,6 +22,7 @@ const Goods = preload("res://scripts/genero_mercao.gd")
 const ProduceArt = preload("res://scripts/dibujo_mercao.gd")
 const BOARD := Vector2(1440,810)
 const SHEET := Rect2(920,69,440,642)
+const FIELDS := ["strength","stamina","excess"]
 const LABELS := ["inv_tab_obj","inv_tab_key"]
 # Row order in the atlas exported by tools/morral.mjs.
 const ART := [
@@ -32,7 +33,7 @@ const ART := [
 	"bragas","m_alfombra","m_cremallera","m_hule","m_bacalao","pollo","medio",
 	"bacaladitos","bocata","jamon","otro","llave","bolsillo"
 ]
-const VERBS := {"roster":"bag_drink","gaseosa":"bag_drink","m_chocolate":"bag_drink","m_horchata":"bag_drink","cajetilla":"bag_unseal","cafe":"bag_drink","vino":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
+const VERBS := {"don_juan":"una_use","roster":"bag_drink","gaseosa":"bag_drink","m_chocolate":"bag_drink","m_horchata":"bag_drink","cajetilla":"bag_unseal","cafe":"bag_drink","vino":"bag_drink","jamon_taper":"bag_eat","kebab":"bag_eat","bocata":"bag_eat",
 	"galletas_perro":"bag_feed","agenda":"bag_agenda","camara":"bag_camera","libreta_eufrasia":"trapos_read","acta_coartadas":"trapos_read","cinta_entrada":"ro_verb","cinta_programa":"ro_verb"}
 
 var G
@@ -47,6 +48,9 @@ var _start := Vector2.ZERO
 var _dragged := false
 const TAP_SLOP := 22.0
 const SWIPE_DISTANCE := 82.0
+var _sheet_open := false
+var _glow := 0.0
+var _pulse: Tween
 var _pending := ""
 var _preview_minute := -1
 var _smokes := 0:
@@ -90,9 +94,17 @@ func show_bag() -> void:
 	_pen = Menu.paint_font()
 	open = true
 	visible = true
+	if not G.coop and G.stats.has("vizum") and not G.stats.get("hechuras_seen",false):
+		G.stats.hechuras_seen = true
+		_pulse = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_pulse.tween_method(_shine,0.0,1.0,0.45)
+		_pulse.tween_method(_shine,1.0,0.0,1.0)
 	sel = 0
 	_mouse_was = Input.mouse_mode
 	G._hold_world(true)
+	# A brief already on its way out sits above the HUD. Don't let it cover the page.
+	if is_instance_valid(G.diario.clipping):
+		G.diario.clipping.hide()
 	if not Touch.on:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Sfx.beep(660.0, 0.05, 1, -16.0)
@@ -103,6 +115,11 @@ func close() -> void:
 	if not open:
 		return
 	open = false
+	_sheet_open = false
+	if _pulse:
+		_pulse.kill()
+		_pulse = null
+	_glow = 0.0
 	_finger = -1
 	_smokes = 0
 	_pending = ""
@@ -112,6 +129,8 @@ func close() -> void:
 	_pieces = null
 	visible = false
 	G._hold_world(false)
+	if is_instance_valid(G.diario.clipping):
+		G.diario.clipping.show()
 	if not G.paused and not Touch.on:
 		Input.mouse_mode = _mouse_was
 	Sfx.beep(480.0, 0.05, 1, -18.0)
@@ -204,6 +223,8 @@ func key_items() -> Array:
 	if not G.chavisca:
 		out.append({"id":"azafran", "icon":"azafran", "name":Loc.t("inv_n_azafran"),
 			"desc":Loc.t("inv_d_azafran"), "qty":G.saffron, "key":true, "amount":"×" + Tally.number(G.saffron)})
+	if G.folk.golden("solteron"):
+		out.append({"id":"don_juan","icon":"don_juan","name":Loc.t("una_bottle"),"desc":Loc.t("una_desc"),"qty":1,"key":true,"usable":true})
 	# Phone: always carried
 	out.append({
 		"id": "movil_propio",
@@ -348,7 +369,7 @@ func key_items() -> Array:
 	if G.get("dron") != null and G.dron != null and G.dron.has():
 		out.append(G.dron.bag_row())
 	# the Juani's video camera (juani.gd, camara.gd): used, through your own eyes with «REC»; used again, put away
-	if bool(G.stats.get("camara", false)):
+	if bool(G.stats.get("camara", false)) or (G.hipoteca!=null and G.hipoteca.active()):
 		out.append({
 			"id": "camara",
 			"icon": "camara",
@@ -432,6 +453,10 @@ func use_selected() -> bool:
 		var key = _selected_item()
 		if key != null and bool(key.get("usable", false)) and String(key["id"]) == "pitillo":
 			return _choose_smokes()
+		if key != null and key.id=="don_juan":
+			close()
+			G.ultima.apply_scent()
+			return true
 		if key != null and key.id == "panuelo":
 			if G.look_sel.size() <= SCARF:
 				G.look_sel = Creator.clean(G.look_sel)
@@ -576,7 +601,7 @@ func _board() -> Transform2D:
 	return Transform2D(0.0, Vector2.ONE * fit, 0.0, (size - BOARD * fit) * 0.5)
 
 func _swipe(step: int) -> void:
-	if _pending != "" or _smokes > 0:
+	if _sheet_open or _pending != "" or _smokes > 0:
 		return
 	# On the tabs, switch pockets directly. In the grid, page through each pocket first.
 	var next_page := _page() + step
@@ -620,6 +645,9 @@ func _tap(p: Vector2) -> void:
 		if _pending != "":
 			_answer(id == "discard")
 			return
+		if _sheet_open or id == "hechuras":
+			_fitness()
+			return
 		match id:
 			"close", "back": close()
 			"drop": _ask_drop()
@@ -640,7 +668,7 @@ func input(e: InputEvent) -> void:
 		if not e.pressed or e.device == InputEvent.DEVICE_ID_EMULATION:
 			return
 		if e.button_index != MOUSE_BUTTON_LEFT:
-			if _pending == "" and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			if not _sheet_open and _pending == "" and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 				if _smokes > 0:
 					_smoke_action("more" if e.button_index == MOUSE_BUTTON_WHEEL_UP else "less")
 				else:
@@ -662,6 +690,13 @@ func input(e: InputEvent) -> void:
 		elif e.is_action_pressed("m_left") or e.is_action_pressed("m_right"):
 			_confirm = e.is_action_pressed("m_right")
 			queue_redraw()
+		return
+	if _sheet_open:
+		if back or accept or _fitness_input(e):
+			_fitness()
+		return
+	if not G.coop and _fitness_input(e):
+		_fitness()
 		return
 	if back:
 		close()
@@ -783,6 +818,16 @@ func _icon(id: String, centre: Vector2, width: float, angle := 0.0) -> void:
 		draw_set_transform_matrix(_board()*_tilt(r,angle))
 	if id == "euros":
 		_coins(centre, width)
+	elif id=="don_juan":
+		# Mismo frasco verde petróleo y dorado que usa entre puntos.
+		var unit := width/100.0
+		var gold := Color("f5c953")
+		var dark := Color("152f3d")
+		_box(Rect2(centre+Vector2(-12,-44)*unit,Vector2(24,22)*unit),gold,4,dark,2)
+		_box(Rect2(centre+Vector2(-30,-29)*unit,Vector2(60,70)*unit),Color("17616c"),8,dark,3)
+		_box(Rect2(centre+Vector2(-20,-10)*unit,Vector2(40,28)*unit),gold,3,dark,2)
+		_text("Nº 5",Rect2(centre+Vector2(-20,-10)*unit,Vector2(40,28)*unit),int(18*unit),dark,_pen)
+		draw_line(centre+Vector2(-24,-21)*unit,centre+Vector2(-24,29)*unit,Color("79bbbd"),3*unit)
 	elif id == "panuelo":
 		_scarf(centre, width)
 	else:
@@ -834,6 +879,95 @@ func _draw_bag() -> void:
 	_icon("azafran",Vector2(371,105),48)
 	_text(Loc.t("bag_title"),Rect2(400,73,202,66),38,GREEN,_pen)
 
+func _shine(value: float) -> void:
+	_glow = value
+	queue_redraw()
+
+func _fitness() -> void:
+	if G.coop:
+		return
+	_sheet_open = not _sheet_open
+	G.stats.hechuras_seen = true
+	_hit.clear()
+	Sfx.beep(660 if _sheet_open else 480,0.05,1,-16)
+	queue_redraw()
+
+func _fitness_input(e: InputEvent) -> bool:
+	return (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode==KEY_H) \
+		or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_LEFT_STICK)
+
+func _draw_levels() -> void:
+	var r := Rect2(442,177,170,70)
+	if _glow>0.0:
+		_box(r.grow(3+4*_glow),Color(1.0,0.83,0.35,0.6*_glow),12)
+	_box(r,CREAM,7)
+	for i in FIELDS.size():
+		var ink := RED if i==2 else BLUE
+		_text(Loc.t("body_"+FIELDS[i]),Rect2(450,179+i*22,86,21),15,ink,_sans,true)
+		_text("%d%%"%G.fisico.level(FIELDS[i]),Rect2(536,179+i*22,42,21),15,ink,_sans)
+	var p := Vector2(594,212)
+	draw_circle(p,12+2*_glow,BLUE.lerp(RED,_glow),true,-1,true)
+	_text("i",Rect2(p-Vector2(12,14),Vector2(24,28)),20,CREAM,_sans)
+	_hit.hechuras = r.grow(5)
+
+# The little drawings use the same inks as the bag and the actual meal icons.
+func _sketch(i: int, centre: Vector2, ink: Color) -> void:
+	draw_circle(centre,47,ink.lightened(0.86),true,-1,true)
+	if i==2:
+		_icon("pollo",centre+Vector2(-9,6),84,-9)
+		_icon("vino",centre+Vector2(25,-5),69,12)
+		return
+	draw_set_transform_matrix(_board()*Transform2D(deg_to_rad(-17 if i==0 else 8),centre))
+	if i==0:
+		_box(Rect2(-42,-5,84,10),ink,4)
+		for s in [-1,1]:
+			_box(Rect2(s*23-7,-26,14,52),ink,5)
+			_box(Rect2(s*35-4,-17,8,34),ink,3)
+			draw_line(Vector2(s*23-3,-19),Vector2(s*23-3,-6),CREAM,2,true)
+	else:
+		var shoe := PackedVector2Array([Vector2(-31,-16),Vector2(-19,-8),Vector2(-7,-17),Vector2(13,0),Vector2(30,4),Vector2(35,12),Vector2(31,19),Vector2(-33,19),Vector2(-35,9),Vector2(-31,-16)])
+		draw_colored_polygon(shoe,ink)
+		draw_polyline(shoe,ink,2,true)
+		draw_line(Vector2(-32,13),Vector2(32,13),CREAM,3,true)
+		for k in 3:
+			var start := Vector2(-4+6*k,-12+5*k)
+			draw_line(start,start+Vector2(-7,7),CREAM,2.6,true)
+			draw_line(Vector2(-42+4*k,-27+6*k),Vector2(-23+2*k,-27+6*k),ink,3,true)
+	draw_set_transform_matrix(_board())
+
+func _draw_fitness() -> void:
+	_hit.clear()
+	draw_rect(_board().affine_inverse()*Rect2(Vector2.ZERO,size),Color("28231499"))
+	var paper := Rect2(182,46,1076,690)
+	_box(Rect2(paper.position+Vector2(5,7),paper.size),Color("51342966"),8)
+	_box(paper,CREAM,8,Color("d4bd9b"),2)
+	draw_line(Vector2(250,47),Vector2(250,735),Color("d8998e"),1.8,true)
+	for y in [128,316,504,692]:
+		draw_circle(Vector2(215,y),11,Color("d4bd9b"),true,-1,true)
+		draw_circle(Vector2(215,y+1),9,Color("514838"),true,-1,true)
+	var title := Rect2(290,62,895,78)
+	_text(Loc.t("body_sheet"),title,53,BLUE,_pen)
+	_underline(Loc.t("body_sheet"),title,53)
+	for i in FIELDS.size():
+		var field: String = FIELDS[i]
+		var y := 219+i*132
+		var ink: Color = [BLUE,GREEN,RED][i]
+		var level: int = G.fisico.level(field)
+		_sketch(i,Vector2(332,y),ink)
+		_text(Loc.t("body_"+field),Rect2(404,y-37,172,46),31,ink,_pen,true)
+		_text("%d%%"%level,Rect2(575,y-34,66,42),22,ink,_sans)
+		var bar := Rect2(405,y+18,226,11)
+		_box(bar,ink.lightened(0.78),6)
+		if level>0:
+			_box(Rect2(bar.position,Vector2(bar.size.x*level/100.0,bar.size.y)),ink,6)
+		_text(Loc.t("body_tip_"+field),Rect2(675,y-55,540,110),23,INK,_sans,true,true)
+		draw_line(Vector2(272,y+66),Vector2(1227,y+66),Color("acbfca"),1.6,true)
+	_text(Loc.t("body_postscript"),Rect2(289,561,910,87),28,BLUE,_pen,true,true)
+	_text("— "+Loc.t("n_josefa"),Rect2(296,643,345,60),32,BLUE,_pen,true)
+	_button("hechuras",Loc.t("tch_back"),Rect2(924,644,273,66),GREEN,true)
+	_hit.close = Rect2(1168,48,86,86)
+	_text("×",_hit.close,42,RED,_sans)
+
 func _draw_tabs() -> void:
 	for i in 2:
 		var r := Rect2(92 if i == 0 else 239,183,135 if i == 0 else 193,60)
@@ -841,11 +975,7 @@ func _draw_tabs() -> void:
 		_box(r,BLUE if i == tab else Color("f1e7c9"),8)
 		_text(Loc.t(LABELS[i]),r.grow(-7),26,CREAM if i == tab else INK,_pen)
 	if not G.coop:
-		for i in 3:
-			var field: String = ["strength","stamina","excess"][i]
-			var row := Rect2(444,179+22*i,162,21)
-			_box(row,CREAM,6)
-			_text(Loc.t("body_"+field)+"  %d%%" % G.fisico.level(field),row,16,BLUE if i<2 else RED,_sans)
+		_draw_levels()
 	var enabled := _pages() > 1
 	if Touch.on and not enabled:
 		return
@@ -914,7 +1044,9 @@ func _draw() -> void:
 		draw_set_transform_matrix(footer)
 		_footer()
 		draw_set_transform_matrix(board)
-	if _pending != "":
+	if _sheet_open:
+		_draw_fitness()
+	elif _pending != "":
 		_draw_dialog()
 	elif not _notice.is_empty():
 		var r := Rect2(76,650,764,66)
@@ -950,6 +1082,8 @@ func _draw_sheet() -> void:
 		tech = Loc.t(Goods.effect(it.id))
 	elif it.id=="vino" and not G.coop:
 		tech = Loc.t("body_drink")
+	elif it.id=="don_juan":
+		tech = Loc.t("una_scent_on" if G.ultima.scented() else "una_effect")
 	elif it.id == "agenda":
 		tech = Loc.t("bag_news")
 	elif it.id == "panuelo":
@@ -1012,9 +1146,13 @@ func _footer() -> void:
 	if _hit.has("use"):
 		hints.append([Controls.glyph("ok"),"inv_use"])
 	if _hit.has("drop"):
-		hints.append([Controls.pad_label("x") if pad else ("Supr" if Loc.lang=="es" else "Del"),"inv_drop"])
+		hints.append([Controls.pad_label("x") if pad else Loc.t("key_delete"),"inv_drop"])
+	if not G.coop:
+		hints.append([("L3" if Controls.playstation() else "LS") if pad else "H","body_sheet"])
 	hints.append([Controls.glyph("esc"),"tch_close"])
-	if _smokes > 0:
+	if _sheet_open:
+		hints = [[Controls.glyph("esc"),"tch_back"]]
+	elif _smokes > 0:
 		hints = [["← →","bag_select"],[Controls.glyph("ok"),"smoke_verb"],[Controls.glyph("esc"),"tch_back"]]
 	var width := 1372.0/hints.size()
 	for i in hints.size():

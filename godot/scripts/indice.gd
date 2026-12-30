@@ -1,5 +1,6 @@
 extends Control
 ## Shared scroll position, selection and hit testing for the two open books.
+const News = preload("res://scripts/novedades.gd")
 const SIZE := Vector2(1440,810)
 const INK := Color("193e70")
 const RED := Color("a83221")
@@ -11,6 +12,8 @@ var heavy := FontVariation.new()
 var pen: Font
 var foot: RichTextLabel
 var menu
+var news
+var pins := News.Pins.new()
 var sections: Array
 var labels: Array
 var tab := 0
@@ -81,6 +84,7 @@ func _layout() -> void:
 	queue_redraw()
 
 func _restore(page: Dictionary) -> void:
+	news = page.get("news")
 	maximum = maxf(0,rows.size()*row_height-list_rect.size.y)
 	menu._rich_text(foot,page.foot)
 	foot.visible = not Touch.on
@@ -88,10 +92,14 @@ func _restore(page: Dictionary) -> void:
 	_select(mini(selected.get(tab,jump),rows.size()-1))
 	if restore >= 0:
 		_scroll(restore)
+	if news != null and not news.pending.is_empty():
+		pins.pulse(self, strip)
 
 func _select(i: int) -> void:
 	cursor = posmod(i,rows.size())
 	selected[tab] = cursor
+	if news != null:
+		news.read(sections[tab], rows[cursor])
 	_scroll(clampf(scroll_y,(cursor+1)*row_height-list_rect.size.y,cursor*row_height))
 
 func _turn(n: int) -> void:
@@ -245,6 +253,14 @@ func _ribbon() -> void:
 		var top := track_rect.position.y+(track_rect.size.y-h)*scroll_y/maximum
 		_rounded(Rect2(track_rect.get_center().x-3,track_rect.position.y,6,track_rect.size.y),RULE,3)
 		_rounded(Rect2(track_rect.get_center().x-4,top,8,h),BLUE,4)
+
+func _tab_dot(k: int, at: Vector2) -> void:
+	if news != null and news.pending.has(sections[k]):
+		pins.dot(self, at)
+
+func _row_dot(i: int, at: Vector2) -> void:
+	if news != null and news.has_row(sections[tab], rows[i]):
+		pins.dot(strip, at, 7.0)
 
 func _draw_rows() -> void:
 	strip.draw_set_transform(-list_rect.position-Vector2(0,scroll_y))

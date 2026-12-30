@@ -52,14 +52,13 @@ func build_part(world, which: String) -> void:
 	_mats["mata_verde"] = W._tmat(0x647a3e, "leaf", 1.2)
 	for v: Array in VIAS_MG:
 		lane.append([v[0], v[1], 3.75])
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	# These two trees belong to the world, outside the cached street meshes.
+	if which == "este":
+		_clear_trees()
+	_build_street_shell()
+	if parte == "oeste":
+		_ceda(CEDA_MG, 0.0)
+		_prohibido(PROHIBIDO, Vector2(0.95, -0.3))
 	for p: Vector2 in feet:
 		MapData.keep_walk_clear(PackedVector2Array([p + Vector2(-0.15, -0.15), p + Vector2(0.15, -0.15), p + Vector2(0.15, 0.15), p + Vector2(-0.15, 0.15)]))
 	W.add_trees(trees_put)
@@ -130,8 +129,6 @@ func _suelo_oeste() -> void:
 func _obra_oeste() -> void:
 	_pared(PATIO_MG[0], PATIO_MG[1], PATIO_ALTO_MG, "ladrillo_mg", 0xa39c92, 0.22)
 	_pared(PATIO_MG[1], PATIO_MG[2], PATIO_ALTO_MG, "gris_mg", 0xa39c92, 0.22)
-	_ceda(CEDA_MG, 0.0)
-	_prohibido(PROHIBIDO, Vector2(0.95, -0.3))
 	_bin(CUBO, CUBO + Vector2(-0.3063, -0.9519), 0)
 	for q: Array in VERDES:
 		_prado(mancha(q[0], q[1] * 1.05, q[2] * 1.05), int(q[1] * q[2] * 9.0), 9601 + int(q[1] * 10.0), 0.06, 0.2, 0.92)
@@ -142,6 +139,9 @@ func _obra_oeste() -> void:
 
 ## no parking: the blue disc with its red ring and bar
 func _prohibido(p: Vector2, to: Vector2) -> void:
+	_street_post(_draw_prohibido.bind(p,to))
+
+func _draw_prohibido(p: Vector2, to: Vector2) -> void:
 	_xf = Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), Vector3(p.x, _h(p), p.y))
 	box(-0.03, -0.3, -0.07, 0.06, 2.85, 0.05, 0x9a9d9e)
 	for back: bool in [false, true]:
@@ -160,7 +160,7 @@ func _prohibido(p: Vector2, to: Vector2) -> void:
 	feet.append(p)
 
 # ---------------- from Santa María to Galdós ----------------
-func _suelo_este() -> void:
+func _clear_trees() -> void:
 	for i in W.tree_info.size():
 		var t: Dictionary = W.tree_info[i]
 		if not t["down"] and t.has("tm"):
@@ -168,6 +168,8 @@ func _suelo_este() -> void:
 				if (t["p"] as Vector2).distance_to(q) < 0.5:
 					W.fell_tree(i)
 					break
+
+func _suelo_este() -> void:
 	_plancha(SUELO_E, "seco_mg", 0.02, "maria_este")
 	_lay(ondas(GRAVA, 0.32), "grava_mg", 0.034)
 	for q: Array in VERDES_E:

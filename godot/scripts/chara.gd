@@ -22,6 +22,8 @@ const CLEAR := 0.3             # how far off the ground a walker is carried over
 ##   shoe_type   0 trainers · 1 boots · 2 alpargatas · 3 flip-flops (their colour is "shoes")
 ##   hat         "cap" | "beret" | "straw" | "bun" | "tricorn" | "tophat" | "horns" | "collar" | ""      hat_color, emblem
 ##   canas       grey hairs through the hair: 0 none · 1 streaks · 2 salt and pepper · 3 mostly grey (25 Nov 2026)
+##   mark        0 none, 1 freckles, 2/3 beauty spot, 4 scar, 5 wart, 6 spots (Dani)
+##   bags        0 none, 1 light, 2 dark circles
 ##   brow_color  the eyebrows' own colour (-1: the hair's)      nose  0 none · 1 a pink button · 2 a button
 ##   estampado   the print on a dress: 0 plain · 1 little flowers · 2 polka dots · 3 checks
 ##   toquilla    a crocheted shawl over the shoulders, its colour (-1: none)    mandil  a gingham apron, its colour (-1: none)
@@ -32,6 +34,7 @@ const CLEAR := 0.3             # how far off the ground a walker is carried over
 
 const Parts = preload("res://scripts/parts.gd")
 const Brand = preload("res://scripts/brand.gd")
+const Peinados := preload("res://scripts/peinados_plaza.gd")
 const FigureLight := preload("res://scripts/sombras_vecinos.gd")
 
 var p: Vector2:
@@ -511,6 +514,8 @@ func set_look(o: Dictionary) -> void:
 	_look_feet(o)
 	_look_hair(o)
 	_look_acc(o)
+	if o.get("futura_viuda",false):
+		preload("res://scripts/pintas_viuda.gd").dress(self,o.get("hat","")=="visera")
 	_handheld = YouthWear.dress(self,o) if o.has("youth_style") else null
 	Parts.thin(vis)
 	if merge_ok and not track_layers:
@@ -573,6 +578,8 @@ func _look_clothes(o: Dictionary) -> Dictionary:
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	_clothes(top_id, o["shirt"], skin)
 	Confeccion.bottom(self, int(o.get("bottom", 0)), top_id)
+	if o.get("folding_rule",false):
+		preload("res://scripts/palmos.gd").ruler(self)
 	_tag_since("top", _ti, _tn)
 	_layers(top_id)                              # (a toquilla and a mandil, over any top: 25 Nov 2026)
 	if physique!="":
@@ -620,6 +627,8 @@ func _look_features(o: Dictionary) -> Array:
 			_acc("ball",0xf59a8c,Vector3(sx*0.326,1.255,0.374),Vector3(0.108,0.067,0.044))
 		else:
 			_acc("ball", 0xf59a8c, Vector3(sx * 0.3, 1.27, 0.37), Vector3(0.09, 0.06, 0.04))
+	if o.get("careta","")=="":
+		Rasgos.skin_detail(self,o,skin,eh)
 	_nose(int(o.get("nose", 0)), skin)
 	var brows: int = o.get("brows", 3)
 	var brow_c: int = int(o.get("brow_color", -1))
@@ -656,6 +665,8 @@ func _look_feet(o: Dictionary) -> void:
 	for n in [_fl, _fr, _hl, _hr]:
 		inner.add_child(n)
 	_tatu_manos(int(o.get("tatu_manos", 0)))
+	if o.get("vicky", false):
+		preload("res://scripts/virginia.gd").accessories(self)
 	_phone = Parts.part("box", 0x1b1b1f, Vector3(0.54, 1.4, 0.1), Vector3(0.05, 0.24, 0.13))
 	_phone.visible = false
 	inner.add_child(_phone)
@@ -675,7 +686,7 @@ func _look_hair(o: Dictionary) -> void:
 		else:
 			_hair(style_id, hair, skin, 0 if open_top and tufts else hat_cut(hat))
 		# Keep the sides tucked under the band, with hair above the opening.
-		if open_top and not tufts and style_id not in [3,10,CALVO,RASURADO,CORTITO]:
+		if open_top and style_id<46 and not tufts and style_id not in [3,10,CALVO,RASURADO,CORTITO]:
 			_add("dome",hair,Vector3(0,1.732,0),Vector3(0.407,0.192,0.407))
 		_tag_since("hair", i0, n0)
 		var canas_lvl: int = int(o.get("canas", 0))
@@ -761,6 +772,10 @@ func _look_acc(o: Dictionary) -> void:
 			_add("ball",0xfff1d7 if hat=="invierno" else 0xffc537,Vector3(0,2.23,0),Vector3.ONE*0.097)
 		"lana", "visera", "cinta", "pescador", "copa":
 			Confeccion.hat(self, hat, hatc if hatc >= 0 else 0xc0392b)
+		"panoleta", "panoleta_lunares", "panoleta_encaje", "mantilla_encaje":
+			Peinados.scarf(self,hat,hatc if hatc>=0 else 0xc0392b)
+		"mantilla":
+			_wear("gorro_mantilla", 0x1b1b1f, true)
 		"horns":
 			for sx in [-1.0, 1.0]:
 				_add("cone", 0x8a7a66, Vector3(sx * 0.25, 1.98, 0), Vector3(0.09, 0.4, 0.09))
@@ -769,7 +784,12 @@ func _look_acc(o: Dictionary) -> void:
 			_add("box", 0xffffff, Vector3(0, 0.98, 0.3), Vector3(0.16, 0.08, 0.06))
 		_:
 			if SOMBREROS.has(hat):                   # (from free models: in the colour chosen; red for the red-and-gold)
-				_wear(SOMBREROS[hat], 0x1b1b1f if hat == "mantilla" else (hatc if hatc >= 0 else 0xc0392b), true)
+				var piece := _wear(SOMBREROS[hat], hatc if hatc >= 0 else 0xc0392b, true)
+				if piece != null and hat == "diadema" and int(o.get("brows",0)) == 9:
+					# Tilt the front above the raised eyebrow about the head centre.
+					var pivot := Vector3.UP * 1.38
+					piece.rotation.x = -0.145
+					piece.position = pivot - piece.basis * pivot
 	_tag_since("hat", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	_glasses(int(o.get("glasses", 0)), int(o.get("glasses_color", -1)))
@@ -800,6 +820,11 @@ func _look_acc(o: Dictionary) -> void:
 	_carro = null
 	if bool(o.get("carro", false)):
 		_carrito(int(o.get("carro_color", 0xb8202a)), String(o.get("carro_dibujo", "")))
+
+func carpeta(show_papers: bool) -> void:
+	var folder = _hr.get_node_or_null("Carpeta")
+	if folder != null:
+		folder.visible = show_papers
 
 func _look_mask(o: Dictionary) -> void:
 	var careta := String(o.get("careta", ""))
@@ -1012,7 +1037,7 @@ func _foot(x: float, hex: int, kind: int, skin: int) -> Node3D:
 # ---------------- clothes ----------------
 const Confeccion = preload("res://scripts/confeccion.gd")
 func _clothes(top: int, shirt: int, skin: int) -> void:
-	if top >= 31 and top <= Confeccion.ULTIMA:
+	if (top >= 31 and top <= Confeccion.ULTIMA) or top==Confeccion.GANCHILLO:
 		Confeccion.top(self, top, shirt, skin)
 		return
 	if top == PENA_TEE:                          # the peña's T-shirt: plain, in the peña's colour (creator.gd look), its logo printed on the chest
@@ -1104,7 +1129,7 @@ func _clothes(top: int, shirt: int, skin: int) -> void:
 			var ca := _acc("box", 0xfbfaf4, Vector3(sx * 0.1 * cwa, 0.965, _r(0.96) - 0.005), Vector3(0.17 * cwa, 0.07, 0.05))
 			ca.rotation.z = sx * 0.55
 		for by in [0.50, 0.41]:
-			_dot(_mix(shirt, 0x18181c, 0.55), 0.0, by, 0.018, 0.40, 0.043 * _girth)
+			_dot(0xf5c15a if look.get("vicky", false) else _mix(shirt, 0x18181c, 0.55), 0.0, by, 0.018, 0.40, 0.043 * _girth)
 		_strip(0xfbfaf4, -0.44, 0.70, 0.735, 0.07 * _girth, 0.045 * _girth, 0.012)      # a handkerchief in the breast pocket
 		return
 	if top == ABRIGO:                            # cloth coat to the knee: a wide darker collar, two rows of buttons, a gold brooch
@@ -1253,44 +1278,33 @@ static func pieza(name: String, cut := 0) -> Mesh:
 		_piezas[name] = got
 	return _piezas[name][clampi(cut, 0, 2)]
 
-## how much of the hair a hat leaves: 0 all of it, 1 what is under a cap's rim, 2 what is under a higher hat's, 3 only the fringe
-## (a headscarf)
+## how much of the hair a hat leaves: 0 all of it, 1 what is under a cap's rim, 2 what is under a higher hat's, 3 fitted to the head under cloth
 static func hat_cut(hat: String) -> int:
-	if hat == "panoleta" or hat == "mantilla":                        # (a headscarf covers it all, the sides and the back too: under a cap's cut the long
-		return 3                                 # hair came through it -- the user, 25 Nov 2026, "Algunos peinados clippean sobre la pañoleta")
+	if hat in Peinados.PANOS:
+		return 3 # Close-fitting hair under the cloth and its openwork.
 	if hat in ["beret", "straw", "panama", "tophat", "tricorn", "chef", "invierno", "duende", "lana", "gorro_joven", "copa", "pescador"]:
 		return 2
-	if hat in ["cap", "visera", "cinta"] or (SOMBREROS.has(hat) and hat != "diadema"):
+	if hat in ["cap", "visera", "cinta", "casco_emir"] or (SOMBREROS.has(hat) and hat != "diadema"):
 		return 1
 	return 0
 
 ## for hair, eyebrows and beards: the same, drawn on both sides (the packs make some locks single sheets; from the side
 ## they face away they were not drawn, and the scalp showed through: the user, 16 Nov 2026, "se ven calvas")
-static var _hair_mats := {}
 static func _vc_hair(hex: int) -> StandardMaterial3D:
-	if not _hair_mats.has(hex):
-		var m := _vc(hex).duplicate() as StandardMaterial3D
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_hair_mats[hex] = m
-	return _hair_mats[hex]
+	return Parts.palette(hex, Parts.Finish.HAIR)
 
 ## the flat colours of the pieces from free models, with the shading of their folds and layers (a vertex colour each
 ## carries: tools/creador/pelo.py dirt) multiplied in
-static var _vc_mats := {}
 static func _vc(hex: int) -> StandardMaterial3D:
-	if not _vc_mats.has(hex):
-		var m := Parts.mat(hex).duplicate() as StandardMaterial3D
-		m.vertex_color_use_as_albedo = true
-		_vc_mats[hex] = m
-	return _vc_mats[hex]
+	return Parts.palette(hex, Parts.Finish.CLOTH)
 
 ## Clothes, hats, things round the neck and shoes from free models (the user, the same day: "Lo mismo que lo anterior
 ## pero con la ropa y complementos" and "Rework al calzado ... Usaremos assets de libre uso o pies estándar sin calzado
 ## (dos bolas)"), fitted by the same tool. The part of each with most of it takes the colour chosen (the shirt's, the
 ## hat's, the shoes'); the rest keeps its own (soles, buttons, stripes).
 const SOMBREROS := {"parpusa": "gorro_parpusa", "fedora": "gorro_fedora", "bombin": "gorro_bombin", "pamela": "gorro_pamela",
-	"panoleta": "gorro_panoleta", "diadema": "gorro_diadema", "beisbol": "gorro_beisbol", "beisbol_atras": "gorro_beisbol_atras",
-	"vaquero": "gorro_vaquero", "mantilla": "gorro_mantilla"}      # (mantilla: the mass veil, always black; tools/creador/mantilla.py)
+	"diadema": "gorro_diadema", "beisbol": "gorro_beisbol", "beisbol_atras": "gorro_beisbol_atras",
+	"vaquero": "gorro_vaquero"}
 const ROPA := ["ropa_camisa_cuello", "ropa_sudadera_capucha", "ropa_jersey_cuello_alto", "ropa_plumas", "ropa_chaleco", "ropa_rebeca",
 	"ropa_reflectante", "ropa_futbol", "ropa_marinera", "ropa_anorak"]       # top 11 on
 const CUELLO := ["cuello_corbata", "cuello_pajarita", "cuello_delantal", "cuello_bufanda",
@@ -1429,6 +1443,10 @@ func _mata(hair: int, cut: int) -> void:
 		_mata_mesh[key] = _build_mata(key)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _mata_mesh[key]
+	if look.get("hat","") == "casco_emir":
+		# Compress the curls under the helmet rim, anchored at the nape.
+		mi.scale = Vector3(0.96,0.78,0.96)
+		mi.position.y = 1.08*(1.0-mi.scale.y)
 	mi.material_override = _vc_hair(hair)
 	mi.lod_bias = 100.0
 	neck.add_child(mi)
@@ -1615,8 +1633,11 @@ func _canas(hex: int, level: int, nodes: Array) -> void:
 			else:
 				n.material_override = _canas_mat(hex, level, use_vc)
 
-## a nose: 1 a little pink button (as the cheeks), 2 a button of the skin, a shade darker
+const Rasgos = preload("res://scripts/rasgos.gd")
 func _nose(kind: int, skin: int) -> void:
+	if kind>=3:
+		if look.get("careta","")=="": Rasgos.nose(self,kind,skin)
+		return
 	match kind:
 		1:
 			_acc("ball", _mix(skin, 0xf08a80, 0.55), Vector3(0.0, 1.345, 0.488), Vector3(0.062, 0.044, 0.036))
@@ -2230,15 +2251,15 @@ static func _under_hat_mesh(fit: String) -> ArrayMesh:
 		return _under_hat_meshes[fit]
 	var scarf := fit=="scarf"
 	var lining := fit=="lining"
-	var upper := 0.46 if fit in ["scarf","high","lining","backwards"] else (0.30 if fit in ["wool","panama"] else 0.236)
+	var upper := 0.46 if fit in ["high","lining","backwards"] else (0.30 if fit in ["wool","panama"] else 0.236)
 	var radius := 0.511 if scarf or lining else 0.522
-	var arc := deg_to_rad(76.0) if scarf else PI
-	var steps := 20 if scarf else 44
-	const ROWS := 7
+	var steps := 44
+	if scarf: upper = radius
+	var rows := 11 if scarf else 7
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in steps+1:
-		var a := lerpf(-arc,arc,float(i)/steps)
+		var a := lerpf(-PI,PI,float(i)/steps)
 		var side := absf(a)
 		var fringe := 0.274+0.033*cos(5.0*a-1.0)-0.02*sin(8.0*a)
 		var low := lerpf(fringe,-0.01,smoothstep(0.65,1.35,side))
@@ -2250,25 +2271,27 @@ static func _under_hat_mesh(fit: String) -> ArrayMesh:
 			low = lerpf(0.344,low,smoothstep(0.78,1.18,side))
 		# The imported cuts have open edges between locks. Keep a thin layer
 		# inside the hairstyle, clear of the eyebrows, ears and nape.
+		if scarf:
+			low = lerpf(low,-.262+.015*cos(8*a),smoothstep(1.34,2.1,side))
 		if lining:
 			low = lerpf(0.211+0.006*cos(5*a),0.018,smoothstep(0.30,1.56,side))
 		low = minf(low,upper-0.01)
 		# A little volume over the ears hides the ends of the glasses' arms.
 		var temple := 0.0 if scarf or lining else 0.02*exp(-pow((side-1.54)/0.28,2.0))
-		for j in ROWS+1:
-			var t := clampf(float(j-1)/(ROWS-2),0,1)
-			var r := 0.478 if j==0 or j==ROWS else radius+temple*(1.0-t*t)
+		for j in rows+1:
+			var t := clampf(float(j-1)/(rows-1 if scarf else rows-2),0,1)
+			var r := 0.478 if j==0 or (j==rows and not scarf) else radius+temple*(1.0-t*t)
 			var y := lerpf(low,upper,t)
-			if lining:
+			if lining or scarf:
 				# Equal angular spacing keeps even the uppermost faces outside the skull.
 				y = radius*sin(lerpf(asin(low/radius),asin(upper/radius),t))
-			var w := sqrt(r*r-y*y)
+			var w := sqrt(maxf(0,r*r-y*y))
 			var v := Vector3(w*sin(a),y,w*cos(a))
 			st.set_normal(v.normalized())
 			st.add_vertex(Vector3.UP*1.38+v)
 			if i>0 and j>0:
-				var p := i*(ROWS+1)+j
-				for index in [p-ROWS-2,p,p-1,p-ROWS-2,p-ROWS-1,p]:
+				var p := i*(rows+1)+j
+				for index in [p-rows-2,p,p-1,p-rows-2,p-rows-1,p]:
 					st.add_index(index)
 	var mesh := st.commit()
 	_under_hat_meshes[fit] = mesh
@@ -2312,10 +2335,16 @@ const PELOS_CORTOS := {
 }
 
 func _hair(style: int, hair: int, skin: int, cut: int) -> void:
+	if style in [46,47,48,49,50,51] and cut<3:
+		Rasgos.hair(self,style,hair,cut)
+		return
 	if cut >= 3:
 		# Keep bulky styles and knots inside the cloth. Never fill a shaved or bald forehead.
-		if style not in [3,6,8,10,14,40,CALVO,RASURADO,CORTITO,CUATRO_PELOS] and not (PELOS_CORTOS.has(style) and PELOS_CORTOS[style][1]):
+		if style not in [3,6,8,10,14,40,47,48,CALVO,RASURADO,CORTITO,CUATRO_PELOS] and not (PELOS_CORTOS.has(style) and PELOS_CORTOS[style][1]):
 			_under_hat(hair,cut)
+		return
+	if style>=Peinados.MONO_BAJO and style<=Peinados.PUNTAS:
+		Peinados.hair(self,style,hair,cut)
 		return
 	var hatted := cut > 0
 	if style == CALVO:                      # nothing on top at all
@@ -2573,7 +2602,7 @@ func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false
 			# Crisp dark upper lid crease right along the sliced top edge
 			var bar := _eacc("box", 0x17110d, Vector3(ex, ey + (cut_y + 0.04) * eh, 0.492), Vector3(ew * 2.15, 0.020, 0.022))
 			bar.rotation.z = atan(slope * eh / ew)
-			if kind == 6:                        # subtle soft under-eye shadow stays fixed on cheek during blinks
+			if kind == 6 and int(look.get("bags",0))==0:  # subtle soft under-eye shadow stays fixed on cheek during blinks
 				var bag := _acc("ball", _mix(skin, 0x8a5c4a, 0.24), Vector3(ex, ey - eh - 0.016, 0.456), Vector3(ew * 0.78, 0.014, 0.012))
 				bag.rotation.z = -sx * 0.10
 		else:
@@ -2841,7 +2870,7 @@ func _brows(kind: int, hair_c: int, eh: float) -> void:
 		_pieza_on(CEJAS[kind - FIRST_CEJAS], hair_c, 0, eh - 0.098)
 		return
 	if not _brow_meshes.has(kind):
-		_brow_meshes[kind] = _make_brow_mesh(kind)
+		_brow_meshes[kind] = Rasgos.brows(self,kind) if kind in [9,10,11] else _make_brow_mesh(kind)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _brow_meshes[kind]
 	mi.material_override = Parts.mat(hair_c)
@@ -2958,6 +2987,9 @@ static func _barba_perfilada() -> ArrayMesh:
 	return _perfilada
 
 func _beard(kind: int, hair_c: int, skin: int) -> void:
+	if kind >= 14 and kind <= 24:
+		_beard_mesh_on(Rasgos.beard(self,kind),hair_c)
+		return
 	if kind == 13:
 		_beard_mesh_on(_barba_perfilada(),hair_c)
 		return
@@ -3323,7 +3355,12 @@ func _earrings(kind: int, hoop_color := -1) -> void:
 				_acc("ball", gold, Vector3(sx * 0.504, 1.142, 0.025), Vector3.ONE * 0.022)
 				_acc("ball", 0xd23b3b, Vector3(sx * 0.504, 1.102, 0.025), Vector3(0.040, 0.056, 0.040))
 			5:
-				_acc("ball", 0xf8f4ea, Vector3(sx * 0.505, 1.260, 0.025), Vector3.ONE * 0.052)
+				if look.get("vicky", false):
+					# Pin the pearl at the front of the bob, clear of the hair.
+					_acc("ball", gold, Vector3(sx * 0.438, 1.265, 0.267), Vector3.ONE * 0.026)
+					_acc("ball", 0xf8f4ea, Vector3(sx * 0.438, 1.213, 0.276), Vector3.ONE * 0.047)
+				else:
+					_acc("ball", 0xf8f4ea, Vector3(sx * 0.505, 1.260, 0.025), Vector3.ONE * 0.052)
 			7:                             # festive 5-petal fiesta flowers hugging the side of the head
 				var froot := Node3D.new()
 				froot.position = Vector3(sx * 0.504, 1.255, 0.028)
@@ -3359,7 +3396,7 @@ func _earrings(kind: int, hoop_color := -1) -> void:
 
 ## extra radial clearance (m) for tops so chains, ties, aprons, scarves, shawls and neckerchiefs never sink into them
 static func _top_pad(top_id: int) -> float:
-	if top_id >= 31 and top_id <= Confeccion.ULTIMA:
+	if (top_id >= 31 and top_id <= Confeccion.ULTIMA) or top_id==Confeccion.GANCHILLO:
 		return Confeccion.pad(top_id)
 	match top_id:
 		ABRIGO:             return 0.080      # cloth coat: thick, with its collar
@@ -3431,7 +3468,10 @@ func _pendant(kind: int, kerchief: int) -> void:
 	if kind <= 3:
 		var rc: float = maxf(0.0, cpad - 0.014)
 		var rp: float = maxf(0.0, minf(pad, 0.072) - 0.014)
-		_acc("ring_thin", metal, Vector3(0, 0.916, 0.018 + (rp - rc) * 0.48 * _girth), Vector3((0.354 + rc) * _girth, 0.354, (0.354 + (rp + rc) * 0.5) * _girth)).rotation.x = 0.24
+		var collar := kind == 1 and top_id in [39, Confeccion.SOBRECAMISA]
+		if collar:
+			rp += 0.024 # plain chain drapes over the two points of a turned-down collar
+		_acc("ring_thin", metal, Vector3(0, 0.916, 0.018 + (rp - rc) * 0.48 * _girth), Vector3((0.354 + rc) * _girth, 0.354, (0.354 + (rp + rc) * 0.5) * _girth)).rotation.x = 0.35 if collar else 0.24
 		# The hoop is tilted 0.24 and grows with the build: its front hangs this much lower than on a build of 1.
 		hang = maxf(0.0, (0.354 + (rp + rc) * 0.5) * (_girth - 1.0) * sin(0.24))
 	match kind:
@@ -3444,8 +3484,9 @@ func _pendant(kind: int, kerchief: int) -> void:
 			var c_h := _acc("box", metal, Vector3(0, 0.775 - hang, _r(0.775 - hang) + 0.028 + gp), Vector3(0.095, 0.030, 0.018))
 			c_h.rotation.x = -sl
 		4:      # full 360-degree string of pearls round the neck
-			for k in range(20):
-				var a: float = k * TAU / 20.0
+			var count := 38 if look.get("vicky", false) else 20
+			for k in range(count):
+				var a: float = k * TAU / count
 				var py: float = 0.942 - 0.062 * cos(a)
 				var rr: float = _r(py) + 0.030 + lerpf(cpad, minf(pad, 0.076), maxf(0.0, cos(a))) * _girth
 				_acc("ball", 0xf8f4ea, Vector3(sin(a) * rr, py, cos(a) * rr), Vector3.ONE * 0.034)
@@ -3854,6 +3895,8 @@ func _sink() -> float:
 		var measured := MapData.walk_surface(q,ground) if pavement else -INF
 		if is_finite(measured):
 			_sunk_want = measured-up
+		elif on_ground and MapData.on_corner(q):
+			_sunk_want = preload("res://scripts/aceras_esquinas.gd").FLOOR
 		else:
 			_sunk_want = MapData.sunk(q) if on_ground else 0.0
 			if on_ground and _sunk_want == 0.0:

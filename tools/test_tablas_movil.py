@@ -9,6 +9,15 @@ from tools import tablas_movil as t
 
 
 class TablesTest(unittest.TestCase):
+    def test_house_table_preserves_roofs(self):
+        prefix = 'extends RefCounted\n'
+        table = 'const HOUSES := {\n "a": []\n}\n'
+        roofs = '## Survey\nconst CUBIERTAS_REVISADAS := {"a": 1}\n'
+        self.assertEqual(t.split_table(prefix + table + roofs, 'HOUSES'),
+                         (prefix + roofs + '\n', table))
+        with self.assertRaises(ValueError):
+            t.split_table(prefix + table + roofs + 'func bad(): pass\n', 'HOUSES')
+
     def test_only_tail_dictionary(self):
         head = 'extends Node\nconst PRE := {}\n'
         table = 'const TX := {"hola": 3}\n'

@@ -8,8 +8,8 @@ func at(g,p: Vector2) -> void:
 	g._door_cool = 0
 	g.olivas.tick()
 
-func skip(g) -> void:
-	for i in 55:
+func skip(g, count := 55) -> void:
+	for i in count:
 		if g.dlg==null: return
 		g.dlg.cool = 0
 		g.dlg.shown = 10000
@@ -32,6 +32,19 @@ func run(t,g) -> void:
 	g.set_time(10.5)
 	q.tick()
 	t._check(q.available() and not q.owns(),"Story opens via Eusebio")
+	g.stats.agenda_llamada = true
+	t._check(Loc.t("ol_toca") not in q._offer_lines() and Loc.t("ol_no_coger")[0] in q._offer_lines(),"Experienced callers get the joke without the explanation")
+	g.stats.erase("agenda_llamada")
+	g.stats.ol_hato = true
+	g.stats.olivas = "hato_primero"
+	t._check(q.stage()=="start" and q._offer_lines()==Loc.t("ol_no_coger"),"Buying the kit before meeting Eusebio skips the shop but keeps the joke")
+	var solo := {"phone_only":true,"call_tag":"ag_olivas"}
+	t._check(g.NovedadesS.new(g,g.AGENDA).has_row("com_folk",solo),"The phone-only harvest row can carry the pin")
+	g.stats.agenda_llamada = true
+	t._check(not g.NovedadesS.new(g,g.AGENDA).has_row("com_folk",solo),"No extra pin after a previous agenda call")
+	g.stats.erase("agenda_llamada")
+	g.stats.erase("ol_hato")
+	g.stats.erase("olivas")
 	g.coop = true
 	t._check(not q.available(),"Single player only")
 	g.coop = false
@@ -43,11 +56,23 @@ func run(t,g) -> void:
 	t._check(g.mapa_vistas.games().any(func(row):return row.id=="aceituna" and row.p.distance_to(q.zone.p)<0.2),"Kiosk in minigames map")
 	await t._shot("ol_zona")
 	g.interact()
-	t._check(g.phone_call!=null and g.phone_call.npc=="eusebio","Zone calls Eusebio")
+	t._check(g.phone_call!=null and g.phone_call.npc=="eusebio" and g.phone_call.lines=="ol_ring","Zone calls Eusebio")
+	skip(g,Loc.t("ol_ring").size())
+	t._check(g.dlg!=null and Loc.t("ol_toca") in g.dlg.lines and g.dlg.lines[-1]==Loc.t("ol_no_coger")[-1],"First trip teaches the call with Paca's note")
+	skip(g,Loc.t("ol_intro").size()+1)
+	t._check(g.phone_call!=null and g.dlg!=null and g.dlg.lines[g.dlg.i]==Loc.t("ol_no_coger")[0],"Paca's note is still on the same call")
+	if g.dlg!=null:
+		g.dlg.cool = 0
+		g.dialog_advance()
+		g.hud.toast("")
+		await t._frames(6)
+		await t._shot("ol_no_coger")
+	g.NovedadesS.new(g,g.AGENDA).read("com_folk",{"who":"eusebio"})
 	skip(g)
 	t._check(q.stage()=="shop","Need outfit first (%s)"%q.stage())
 	if q.stage()!="shop": return
 	g.money = 145
+	g._refresh_counts()
 	at(g,g.world.real_paso.door_tienda)
 	g.interact()
 	t._check(ui.visible and ui.page=="shop","El Hato opens")
@@ -55,19 +80,46 @@ func run(t,g) -> void:
 	await t._shot("ol_hato")
 	ui.act(0)
 	t._check(q.owns() and g.money==100,"One purchase")
+	t._check(Loc.t("m_comunidad") in g.hud.toast_label.get_parsed_text(),"The kiosk has not taught the agenda shortcut")
+	await t._frames(12)
+	await t._shot("ol_aviso")
 	g.talk_to(g.named.eusebio)
 	if g._ask!=null: g._ask_pick(0)
-	t._check(ui.visible and ui.page=="book","Book in person")
+	t._check(ui.visible and ui.page=="book" and q._offer_lines().is_empty(),"Book in person without repeating the joke")
+	ui.close()
+	var booth = g.world.avenida_terradas.booth.constitucion
+	at(g,booth.at+booth.facing*1.21)
+	g.player.h = atan2(-booth.facing.x,-booth.facing.y)
+	g.cam_yaw = g.player.h
+	g.player.sync()
+	await t._frames(6)
+	booth.use(g)
+	g._choose(0)
+	t._check(g.phone_call!=null and g.phone_call.lines=="ol_booth" and not g.player.phone and g.money==100,"Vizum joke only from the payphone, no charge")
+	skip(g,2)
+	if g.dlg!=null:
+		g.dlg.cool = 0
+		g.dialog_advance()
+		g.hud.toast("")
+		await t._frames(6)
+		await t._shot("ol_vizum")
+	skip(g)
+	t._check(ui.visible and ui.page=="book" and not g.stats.get("agenda_llamada",false),"The booth also books without teaching the agenda")
 	ui.close()
 	g.open_agenda()
 	var book = g.menu.libreta
 	var row: int = book.rows.find_custom(func(r):return r.get("who","")=="eusebio" and r.has("call_back"))
 	t._check(row>=0,"Eusebio has an active phone in the agenda")
 	if row<0: return
-	book.cursor = row
+	t._check(book.rows[row].get("call_tag")=="ag_olivas" and book.rows[row].get("call_label")=="ag_dial_olivas",
+		"The harvest is an outgoing call, not a missed call from Eusebio")
+	t._check(book.news.has_row("com_folk",book.rows[row]),"Calling about the harvest gets its own pin")
+	book._select(row)
+	t._check(not g.NovedadesS.new(g,g.AGENDA).has_row("com_folk",book.rows[row]),"Reading the harvest entry clears the pin before calling")
 	book.call_focus = true
 	book.choosing = true
 	book._action()
+	t._check(g.stats.get("agenda_llamada",false) and g.phone_call!=null and g.phone_call.lines=="ol_ring","The agenda teaches the shortcut and skips the payphone lines")
 	skip(g)
 	t._check(ui.visible and ui.page=="book" and not g.paused,"Book over the phone")
 	if not ui.visible: return

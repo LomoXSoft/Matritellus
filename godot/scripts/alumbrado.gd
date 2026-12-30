@@ -58,8 +58,10 @@ func build(g) -> void:
 			if _houses.has(span[0]) and _houses.has(span[2]):
 				_overhead(span)
 		_flush(85.0)
-	_houses.clear()
 	_road(g.props)
+	_barrios()
+	_segunda_ronda()
+	_houses.clear()
 	print("ALUMBRADO ",arms.size()," brackets, ",spans," spans, ",posts.size()," poles, ",get_child_count()," static meshes, ",Time.get_ticks_usec()-start," us")
 
 func _edge(h: Dictionary,a: Vector2,b: Vector2) -> Dictionary:
@@ -85,6 +87,9 @@ func _bracket(h: Dictionary,t: float) -> void:
 	var f := _front(h,t,3.8)
 	var p := Vector2(f.origin.x,f.origin.z)
 	f.origin.y = minf(float(h.base)+float(h.h)-0.58,maxf(f.origin.y,MapData.height(p)+3.62))
+	_lantern(f)
+
+func _lantern(f: Transform3D) -> void:
 	_xf = f
 	# Black iron backplate and curved brace, with a pendant lantern.
 	cbox(Vector3(0,0.12,0.04),Vector3(0.135,0.64,0.153),IRON)
@@ -170,12 +175,114 @@ func _road(props) -> void:
 							clear = false
 			if not clear:
 				continue
-			var pole := Post.make(W,p,Post.KIND_DISC,-u.orthogonal()*side)
-			var glass: Array = W.lamp_bodies[-1].glass
-			Parts.merge_under(pole,glass,true)
-			for child in pole.get_children():
-				if child is MeshInstance3D:
-					child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					child.visibility_range_end = 160.0
-			posts.append(pole)
+			_post(p,-u.orthogonal()*side)
 			break
+
+func _post(p: Vector2, out: Vector2) -> void:
+	var pole := Post.make(W,p,Post.KIND_DISC,out)
+	var glass: Array = W.lamp_bodies[-1].glass
+	Parts.merge_under(pole,glass,true)
+	for child in pole.get_children():
+		if child is MeshInstance3D:
+			child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			child.visibility_range_end = 160.0
+	posts.append(pole)
+
+# End of the original set, for the matched before/after render test.
+var first_arm := 0
+var first_post := 0
+var first_mesh := 0
+
+func _barrios() -> void:
+	first_arm = arms.size()
+	first_post = posts.size()
+	first_mesh = get_child_count()
+	# Ugena / Tembleque. The three cable poles belong to the plot and
+	# already have collision. Their lanterns sit below the overhead wires.
+	const U := preload("res://scripts/solar_ugena.gd")
+	for s in U.WOOD_STATIONS:
+		_on_pole(U.ug(s, 5.2), -U.N_UG)
+	_on_pole(U.te(U.CONCRETE_STATION, 4.35), -U.N_TE)
+	# The beige store's drawn front starts in from the cadastral corner.
+	_bracket(_edge(_houses.trsanto_28, Vector2(-259.15,-464.25), Vector2(-245.2,-456.15)), 0.41)
+	_bracket(_edge(_houses.arroyuelo_64, Vector2(-262.99,-448.45), Vector2(-261.15,-444.3)), 0.18)
+	# Chamfer of the low store beside the first crossing on the way in.
+	_bracket(_edge(_houses.cip_te87, Vector2(-283.59,-435.81), Vector2(-280.88,-437.25)), 0.18)
+	_flush(135.0)
+
+	# Las Monjas. Mount on the returns facing the junction, leaving the
+	# warehouse gate, crossings and the little island between roads free.
+	# Clear the balcony at 2.52 m and the three office bays (cipreses_aspas.gd).
+	var corner: Dictionary = _houses.cip_x2
+	_bracket(_edge(corner, Vector2(-515.77,-512.16), Vector2(-514.8,-507.28)), 0.26)
+	_bracket(_edge(corner, Vector2(-514.32,-505.03), Vector2(-512.74,-497.57)), 0.66)
+	_bracket(_houses.sil_25, 0.71)
+	_bracket(_houses.cip_m100, 0.38)
+	_flush(135.0)
+
+	# Santa María. One arm between balconies and two knockable discs on
+	# opposite kerbs along the vacant plots, away from their signs.
+	_bracket(_houses.sjd_27, 0.36)
+	var start := Vector2(729.7,-201.1)
+	var u := start.direction_to(Vector2(740.5,-68.7))
+	for side in [1.0,-1.0]:
+		var out: Vector2 = u.orthogonal()*side
+		_post(start + u*(22.0 if side>0.0 else 41.0) + out*4.38, -out)
+	_flush(135.0)
+
+	# Dulcinea. Only the two widened stretches have room for a foot.
+	# In between, extend the iron shoe above the low brick frontage.
+	const D := preload("res://scripts/dulcinea.gd")
+	for s in [3.0,65.0]:
+		_post(D.du(s,-4.32), D.du(s,-4.32).direction_to(D.du(s)))
+	var low: Dictionary = _houses.dul_1b
+	var f := _front(low, 0.75, 3.8)
+	_xf = f
+	cbox(Vector3(0,-0.98,0.055),Vector3(0.10,1.93,0.11),IRON)
+	_lantern(f)
+	_bracket(_houses.dul_1a, 0.74)
+	_flush(135.0)
+
+func _on_pole(p: Vector2, out: Vector2) -> void:
+	_lantern(Transform3D(Basis(Vector3.UP,atan2(out.x,out.y)),MapData.at(p + out*0.08,4.28)))
+
+# The second night walk needs no new posts or collision shapes. Keep a
+# separate batch per street so neither the metal nor the panes span town.
+var second_arm := 0
+var second_mesh := 0
+
+func _segunda_ronda() -> void:
+	second_arm = arms.size()
+	second_mesh = get_child_count()
+	# Travesía de Santa Ana and Batalla del Salado. The slab overhangs
+	# the pavement, so use the piers opposite, clear of balconies and awnings.
+	for site in [["tsa_3",0.065],["tsa_5",0.073],["bds_25",0.10],["bds_x16",0.38],["bds_16",0.37]]:
+		_bracket(_houses[site[0]],site[1])
+	_flush(135.0)
+
+	# Segadores. The paired garages of casas._adosado meet at these
+	# left jambs. The rail is set back 30 cm; the house itself is 4.15 m
+	# behind the street line. Carry the iron up from the solid jamb.
+	for id in ["labradores_48","labradores_46","labradores_44","labradores_42","labradores_40","labradores_38"]:
+		var h: Dictionary = _houses[id]
+		var f := _front(h,0.15/float(h.len),4.12)
+		_xf = f
+		cbox(Vector3(0,-0.79,0.042),Vector3(0.095,1.58,0.105),IRON)
+		for y in [-1.46,-0.98]:
+			cbox(Vector3(0,y,0.05),Vector3(0.20,0.08,0.135),IRON)
+		_lantern(f)
+	_flush(135.0)
+
+	# Camino Viejo de Tembleque. From the last houses to the shed gate
+	# reuse the existing timber supports below the service lines.
+	const T := preload("res://scripts/tembleque_norte.gd")
+	for s in T.NORTH_POLES:
+		_on_pole(T.pt(s,T.fr(s)+0.42),T.N_TB)
+	# entradas_norte.gd faces the shed from the south end of this wall.
+	var a: Vector2 = T.NAVE_TB[1]
+	var b: Vector2 = T.NAVE_TB[2]
+	var along := a.direction_to(b)
+	var out := Vector2(-along.y,along.x)
+	for x in [0.47,a.distance_to(b)-5.8+0.38]:
+		_on_pole(a+along*x-out*0.04,out)
+	_flush(135.0)

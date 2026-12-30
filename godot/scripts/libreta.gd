@@ -90,6 +90,7 @@ func _notebook() -> void:
 		var x := TAB_X+k*TAB_STEP
 		_rounded(Rect2(x,y,210,100-y),BLUE if active else Color("f1e4c9"),9)
 		_text(labels[k],Rect2(x+8,y,194,88-y),25,PAPER if active else TEXT,pen)
+		_tab_dot(k, Vector2(x+201,y+8))
 	draw_rect(Rect2(104,692,1232,11),Color("d4bd9b"))
 	draw_rect(Rect2(104,702,1232,3),Color("fbefd5"))
 	for x in [104,720]:
@@ -155,6 +156,7 @@ func _row(i: int) -> void:
 			strip.draw_circle(p+Vector2(0,7),2,CREAM)
 		_:
 			_text({"play":"▶","tip":"✎"}.get(row.state,"↻"),Rect2(130,y,46,61),29,BLUE if row.state=="play" else OLIVE,sans,false,false,strip)
+	_row_dot(i, Vector2(172,y+15))
 	var font: Font = sans if row.state=="tip" else pen
 	if Loc.lang=="ja" and Loc.cjk!=null:
 		font = Loc.cjk

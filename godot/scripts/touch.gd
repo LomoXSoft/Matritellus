@@ -115,7 +115,11 @@ func _scooter_race(g) -> bool:
 
 # These full-screen activities take taps directly, including the first finger.
 func _activity_owns_touch(g) -> bool:
-	return g != null and (g.get("phase") in ["mazo","petanca","perdices","recreo","sintrom","archivo","coartadas","rosco","descansemos","olivas","recuerdos","concierto","roscon"] or (g.get("phase")=="paseitos" and not _scooter_race(g)) or (g.get("gacha") != null and g.gacha.busy())
+	if g != null and g.get("phase") == "padel":
+		return g.tenis.viuda.panel.in_menu()
+	if g != null and g.get("phase") == "tenis":
+		return g.tenis.panel.in_menu()
+	return g != null and (g.get("phase") in ["mazo","petanca","perdices","recreo","pleita","sintrom","archivo","coartadas","rosco","descansemos","olivas","recuerdos","concierto","roscon"] or (g.get("phase")=="paseitos" and not _scooter_race(g)) or (g.get("gacha") != null and g.gacha.busy())
 		or (g.get("phase") == "boxing" and g.get("boxing") != null and g.boxing.get("state") == "offer"))
 
 func refresh_activity() -> void:
@@ -124,7 +128,7 @@ func refresh_activity() -> void:
 		_context_tick()
 
 func _direct_menu(menu) -> bool:
-	return (menu.get("handset") != null or menu.get("libreta") != null or menu.get("book") != null
+	return (menu.get("page") == "lang_pick" or menu.get("handset") != null or menu.get("libreta") != null or menu.get("book") != null
 		or menu.get("preferencias") != null or menu.get("minigames") != null
 		or (menu.get("board") != null and menu.board.visible))
 
@@ -179,6 +183,10 @@ func _wanted() -> Array:
 			return [[Loc.t("tch_accel"),"forward","big"],[Loc.t("tch_brake"),"back",""],[Loc.t("handbrake_race"),"handbrake",""],["II","pause","top"]]
 		"rally":
 			return g.rally.touch_buttons()
+		"padel":
+			return g.tenis.viuda.panel.touch_buttons()
+		"tenis":
+			return g.tenis.panel.touch_buttons()
 		"boxing":
 			return [[Loc.t("box_right_hand"), "punch", "big"], [Loc.t("box_left_hand"), "box_punch_other", ""],
 				[Loc.t("box_cover"), "box_guard", ""], [Loc.t("box_body" if g.boxing.touch_low else "box_high") + " ↕", "box_low_toggle", ""]]
@@ -305,6 +313,10 @@ func _context_tick() -> void:
 		if pedals else
 		[main + JUMP_OFFSET, main + Vector2(-140, -135), main + Vector2(10, -200), main + Vector2(-290, -90)]
 	)
+	if g != null and g.get("phase")=="padel":
+		# Keep both secondary shots clear of the near right corner.
+		arc[0] = main+Vector2(-134,-109)
+		arc[1] = main+Vector2(18,-182)
 	var n_arc := 0
 	var n_top := 0
 	for i in range(_buttons.size()):

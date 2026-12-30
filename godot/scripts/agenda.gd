@@ -50,22 +50,33 @@ func display(page: Dictionary) -> void:
 			for pair in item.pairs:
 				rows.append({"text":pair[0],"amount":str(pair[1])})
 		elif item.has("grid"):
+			# Start on a figure the player owns. _restore keeps their last selection.
+			jump = maxi(0,item.grid.find_custom(func(c): return c.got))
 			for cell in item.grid:
-				rows.append({"text":cell.name,"locked":not cell.got,"who":cell.id,"tex":cell.tex,"n":cell.n})
+				rows.append({"text":cell.name,"locked":not cell.got,"who":cell.id,"tex":cell.tex,"n":cell.n,"number":cell.number})
 		elif item.get("plain",false):
 			if tab in [0,1,2,5] and summary == "":
 				summary = String(item.text).get_slice("  ·  ",0)
 			else:
 				help = item.text
 	if tab == 0:
+		# Reserve the card's action first. Other calls (e.g. Eusebio's harvest)
+		# then keep their own phone row until the exhibition has enough guests.
+		for row in rows:
+			if row.has("invite"):
+				row.call_back = row.invite
+				row.call_label = "expo_dial"
 		# A callback is independent of meeting someone in person. Keep every
 		# number even if the caller is still anonymous in the roster.
 		for call_item in calls:
 			var idx := rows.find_custom(func(r): return r.get("who") == call_item.caller and not r.locked and not r.has("call_back"))
-			if idx >= 0:
-				rows[idx].call_back = call_item["do"]
-			else:
-				rows.push_front({"text":call_item.text,"call_back":call_item["do"],"phone_only":true})
+			if idx < 0:
+				rows.push_front({"text":call_item.text,"phone_only":true})
+				idx = 0
+			rows[idx].call_back = call_item["do"]
+			if call_item.has("call_tag"):
+				rows[idx].call_tag = call_item.call_tag
+				rows[idx].call_label = call_item.call_label
 	elif tab == 6:
 		for row in rows:
 			row.headline = Copy.headline(row.issue)
@@ -179,9 +190,10 @@ func _row(i: int) -> void:
 		strip.draw_texture_rect(r.logo,frame,false)
 	else:
 		_text("%03d" % r.number if r.has("number") else "%02d" % (i+1),frame,18,menu.MUTED,sans,false,false,strip)
+	_row_dot(i, Vector2(158,y+14))
 	var value: String = r.get("amount","")
-	if r.has("call_back"):
-		value = "☎ "+Loc.t("ag_called")
+	if r.has("call_back") and r.get("call_label","")!="expo_dial":
+		value = "☎ "+Loc.t(r.get("call_tag","ag_called"))
 	elif r.get("on",false):
 		value = Loc.t("log_radio_on")
 	elif r.get("following",false):
@@ -231,6 +243,7 @@ func _book() -> void:
 		_rounded(Rect2(box.position+Vector2(0,2),box.size),Color("65403126"),8)
 		_rounded(box,BLUE if sel else Color("f1e4c9"),8)
 		_text(labels[k],box.grow_individual(-33,0,-8,0),24,PAPER if sel else TEXT,pen)
+		_tab_dot(k, box.position + Vector2(box.size.x - 7, 7))
 	draw_rect(Rect2(72,693,1142,14),Color("d4bd9b"))
 	draw_rect(Rect2(72,704,1142,4),Color("fbefd5"))
 	_rounded(Rect2(71,63,552,637),PAPER,10)
@@ -255,6 +268,7 @@ func _draw() -> void:
 	var r: Dictionary = rows[cursor]
 	var heading: String = Loc.t("ag_paper") if tab == 6 else Loc.t(sections[tab])
 	var badge := "N.º %02d" % r.get("number",cursor+1)
+	if tab==2 and r.get("number",-1)==0: badge = "N.º 000"
 	if r.get("on",false):
 		badge = Loc.t("log_radio_on")
 	if r.has("issue"):
@@ -310,7 +324,7 @@ func _folk(r: Dictionary) -> void:
 	var call := r.has("call_back")
 	if r.has("phone_only"):
 		_big("☎")
-		_note(Loc.t("ag_called"),r.text,449)
+		_note(Loc.t(r.get("call_tag","ag_called")),r.text,449)
 	else:
 		draw_set_transform(Vector2(671,220),deg_to_rad(-2))
 		draw_rect(Rect2(2,4,184,222),Color("b3956633"))
@@ -354,7 +368,7 @@ func _folk(r: Dictionary) -> void:
 		var label: String = Loc.t("com_following" if r.get("following",false) else "ag_follow")
 		_button(label,Rect2(673,621,247,57) if call else BAR,GREEN if r.get("following",false) else INK,choosing and not call_focus)
 	if call:
-		_button("☎ "+Loc.t("ag_call"),Rect2(932,621,247,57) if r.has("do") else BAR,WINE,choosing and call_focus)
+		_button("☎ "+Loc.t(r.get("call_label","ag_call")),Rect2(932,621,247,57) if r.has("do") else BAR,WINE,choosing and call_focus)
 
 func _place(r: Dictionary) -> void:
 	draw_set_transform(Vector2(689,241),deg_to_rad(-2))
@@ -387,7 +401,31 @@ func _collection() -> void:
 			var corner := Rect2(frame.end-Vector2(45,28),Vector2(45,28))
 			draw_rect(corner,INK)
 			_text("×%d" % r.n,corner,17,CREAM,heavy)
-	_note(Loc.t("log_gacha"),help,520,147)
+	var entry := _collection_note(rows[cursor])
+	_note(Loc.t(entry[0]),entry[1],520,147)
+
+# The album borrows a public quip, never a secret or a record of trust.
+# The Heredia and Ruz families use conversations instead of single lines.
+const FIRST_LINE := ["paca","venancio","ramirez","nocturno","vasile","edut","julito","izan_pre",
+	"ruben_macros","toni_pato","asuncion","saturnino","gachitas","viuda","tiburcia","reparto_toti",
+	"reparto_miguelangel","primo","maite","nuria","salva","chechu","gaseosas","chema","moda_gruta_juanma","moda_gruta_josemi","moda_tinf_barberia","boyo"]
+
+func _collection_note(row: Dictionary) -> Array:
+	if help != "":
+		return ["gacha_start",help]
+	if row.locked:
+		return ["ag_note",Loc.t("gacha_missing")]
+	var key := "amistad_voz_"+String(row.who)
+	var line: String
+	if row.who=="eufrasia":
+		line = Loc.t("gacha_eufrasia")
+	elif row.who in preload("res://scripts/amistad.gd").DOGS:
+		line = Loc.t("gacha_dog" if row.who=="rodolfo" else "gacha_croqueta")
+	elif Loc.TX.has(key):
+		line = Loc.t(key)[0 if row.who in FIRST_LINE else 1]
+	else:
+		line = Loc.t("amistad_"+row.who)[0][0]
+	return ["gacha_quote","「"+line+"」" if Loc.lang=="ja" else "«"+line+"»"]
 
 func _radio(r: Dictionary) -> void:
 	_rounded(Rect2(707,224,435,225),Color("925840"),12)

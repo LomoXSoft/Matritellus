@@ -20,6 +20,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet = panel(self, Rect2(Vector2.ZERO, SHEET))
+	sheet.visibility_changed.connect(queue_redraw)
 	heading = label(sheet, Rect2(95, 31, 1210, 80), "", 54)
 	stroke = panel(sheet, Rect2(0, 112, 1400, 10))
 	stroke.draw.connect(_underline)
@@ -127,6 +128,8 @@ func _draw() -> void:
 		draw_circle(p, 14, TILES[i % 4], true, -1, true)
 		draw_arc(p, 14, 0, PI, 14, Color("903b21"), 1, true)
 	draw_rect(Rect2(0, 0, w, 4), Color("903b21"))
+	if not sheet.visible:
+		return  # The menu paints its own worn plaster around the lettering.
 	for side in [0, 1]:
 		var origin := Vector2(44 if side == 0 else w - 108, 136 if side == 0 else h - 204)
 		for p in [Vector2.ZERO, Vector2(26, 0), Vector2(13, 12), Vector2(39, 12), Vector2(0, 24), Vector2(26, 24)]:

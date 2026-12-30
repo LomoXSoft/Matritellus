@@ -80,6 +80,20 @@ func run(t, g) -> void:
 ## its sound: on the street, louder at the hardest, dull from indoors, and none when it is over (ambience.gd fall())
 func _sound(t, g) -> void:
 	var A = Ambience
+	# A second forecast may arrive before the first sound. There must only
+	# be one request to collect, including the two loops used by crecida.
+	var sounds := ["trueno_0", "trueno_1", "arroyo", "rodada"]
+	A.ask(sounds)
+	A.ask(sounds)
+	var ready := true
+	for sound: String in sounds:
+		var repeat := not sound.begins_with("trueno")
+		var s: AudioStream = A._stream(sound, repeat)
+		ready = ready and s != null and s.get_length() > 0.0 and A._stream(sound, repeat) == s
+		if repeat:
+			ready = ready and s is AudioStreamOggVorbis and s.loop
+		ready = ready and ResourceLoader.load_threaded_get_status(s.resource_path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	t._check(ready, "two forecasts: thunder and flood sounds collected once, loops ready")
 	var play := func(amount: float, hard: float, roofed: bool, on := true) -> Array:
 		for i in range(40):
 			A.fall(0.1, amount, hard, roofed, on)
@@ -377,6 +391,8 @@ func _pictures(t, g) -> void:
 		cam.position = Vector3(v[1].x, MapData.height(v[1]) + v[2], v[1].y)
 		cam.look_at(Vector3(v[3].x, MapData.height(v[3]) + v[4], v[3].y))
 		for row: Array in [["1", 14.4], ["2", 15.2], ["3", 15.9], ["4", 16.3], ["5", 18.0], ["6", 20.6]]:
+			# _shot resumes after drawing. Move the clouds on a physics frame.
+			await g.get_tree().physics_frame
 			g.stats["lluvia"] = [7, 16.0, 20.0]
 			g.set_time(row[1])
 			g.tormenta.reset()

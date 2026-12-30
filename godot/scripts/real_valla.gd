@@ -56,7 +56,7 @@ func _material(key) -> Material:
 			sm.roughness = 0.5
 			m = sm
 		"acera":
-			m = W._tmat(0xdcd5c8, "pavement", 2.0)
+			m = W.AspectoS.paving(W._tmat(0xdcd5c8, "pavement", 2.0))
 		"tierra":           # the town's own bare earth (world.gd: in world space, so it runs on seamless into the lot's)
 			m = W._earth_mat()
 		_:
@@ -192,29 +192,19 @@ func _pave(a: Vector2, b: Vector2, c: Vector2, d: Vector2, lift: float, key) -> 
 	if key is String and key == "acera":
 		paved += absf((b - a).cross(d - a)) / 2.0 + absf((c - b).cross(d - b)) / 2.0
 
-## the pavement before the fence, from it to the kerb, as casas.gd lays it: 3 cm over the ground, the kerb 5 cm, 22 cm wide
+# Same width as both ends of the adjoining walk. The road fitter used
+# to leave only 53 cm here. Subdivide the run to follow the camber.
+const WALK := 1.06
 func _acera(x0: float, x1: float) -> void:
 	home()
-	var n := maxi(1, int(ceil((x1 - x0) / 2.0)))
-	var xs: Array = []
-	var deep: Array = []
-	for i in range(n + 1):
-		var x := lerpf(x0, x1, float(i) / n)
-		var dd := _edge(_on(x, 0.3)) + 0.3
-		xs.append(x)
-		deep.append(dd if dd > 0.5 and dd < 11.0 else 0.0)
-		if dd < 11.0 and dd < pave_min:
-			pave_min = dd
-			pave_min_at = _on(x, 0.0)
-	for i in range(n):
-		if float(deep[i]) <= 0.0 or float(deep[i + 1]) <= 0.0:
-			continue
-		var xa: float = xs[i]
-		var xb: float = xs[i + 1]
-		var da: float = deep[i]
-		var db: float = deep[i + 1]
-		_pave(_on(xa, 0.0), _on(xb, 0.0), _on(xb, db - 0.2), _on(xa, da - 0.2), 0.03, "acera")
-		_pave(_on(xa, da - 0.2), _on(xb, db - 0.2), _on(xb, db + 0.02), _on(xa, da + 0.02), 0.05, BORDILLO)
+	pave_min = WALK
+	pave_min_at = _on(x0, 0)
+	var n := ceili((x1-x0)/.72)
+	for i in n:
+		var a := lerpf(x0,x1,float(i)/n)
+		var b := lerpf(x0,x1,float(i+1)/n)
+		_pave(_on(a,0),_on(b,0),_on(b,WALK-.162),_on(a,WALK-.162),.037,"acera")
+		_pave(_on(a,WALK-.162),_on(b,WALK-.162),_on(b,WALK),_on(a,WALK),.054,BORDILLO)
 
 ## inside the plot: world.gd's sheet of pavement (the map's street 7.5 m wide and 1.6 m more each side, not fitted)
 ## runs on behind the fence; bare earth over it, in cells of a metre, cut to the plot between the neighbours' sides

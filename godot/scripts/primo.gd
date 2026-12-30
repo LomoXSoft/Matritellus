@@ -16,4 +16,7 @@ func _init(game) -> void:
 	super(game,"primo",LOOK,DAYS,Vector2(-77.0,97.0),-0.16)
 
 func _load_box() -> void:
-	Body.parcel(box,Vector3.ZERO,Vector3(0.70,0.44,0.46))
+	fill_parcel(box)
+
+static func fill_parcel(parcel: Node3D) -> void:
+	Body.parcel(parcel,Vector3.ZERO,Vector3(0.70,0.44,0.46))

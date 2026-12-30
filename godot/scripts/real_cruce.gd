@@ -18,7 +18,7 @@ extends "res://scripts/obra.gd"
 ## end, the Calle Real south to its first bend). The Salvador's east arm is wide all its length, so there the lane
 ## only opens from 3.2 m at the crossing to the street's own width 13 m on. Each strip ends by sinking, over its last
 ## metre, to just over the street's own brick (the same brick by the same metres of the map: no seam).
-## The pale rows are laid only round the corners, as at the street's mouth on the Teniente Infante (real_entrada.gd).
+## real_peatonal.gd and empedrado_calles.gd continue the pale rows from the corners along each arm.
 ## Everything is read from the map when it is built: the node, the four streets, how wide their setts are, the houses.
 ## Nothing here is solid and nothing casts a shadow: it is floor. The bins and the post are the town's own street
 ## furniture (world.extra_props: props.gd), which a car knocks down. No saffron is hidden here.
@@ -32,6 +32,7 @@ extends "res://scripts/obra.gd"
 ## metres), the strips stop where the asphalt of a street cars drive begins (world.gd lays it at the ground, under
 ## this), and each one sinks at its far end as before.
 
+const Calles = preload("res://scripts/empedrado_calles.gd")
 const Entrada = preload("res://scripts/real_entrada.gd")
 
 const AT := Vector2(-81.0, -1.7)          # the crossing's node on the map
@@ -113,6 +114,8 @@ func build(world) -> bool:
 	_brick()
 	_mouth_setts()
 	_pale_rows()
+	preload("res://scripts/real_peatonal.gd").finish(self)
+	Calles.pedestrian(self)
 	_iron()
 	_furniture()
 	var near := PackedVector2Array([AT + Vector2(-11, -11), AT + Vector2(11, -11), AT + Vector2(11, 11), AT + Vector2(-11, 11)])
@@ -120,6 +123,7 @@ func build(world) -> bool:
 		for part in Geometry2D.intersect_polygons(piece, near):
 			_no_furniture(part)
 	_commit()
+	Calles.roads(self)
 	for c in get_children():                          # (floor: it casts no shadow, as the streets' own sheets cast none)
 		if c is MeshInstance3D:
 			(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

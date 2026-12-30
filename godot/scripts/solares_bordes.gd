@@ -73,7 +73,7 @@ func build(builder) -> void:
 		"eduardo": _eduardo()
 		"ugena": Segunda.ugena(self)
 		"naves": Segunda.naves(self)
-		"ilusion","socorro","soledad","cipreses_5a","buen_suceso","amarguillo": Cierres.build(self)
+		"ilusion","socorro","soledad","cipreses_5a","buen_suceso","amarguillo","alto_patio": Cierres.build(self)
 	for cabinet in BOXES.get(h.def.site,[]):
 		_cabinet(cabinet[0],cabinet[1])
 	h._xf = Transform3D.IDENTITY

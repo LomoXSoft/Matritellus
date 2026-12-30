@@ -3,10 +3,14 @@ extends RefCounted
 const Christmas = preload("res://scripts/luces_navidad.gd")
 const ALBUM := {"navidad":{"start":1221,"end":107,"cost":20,"days":7,"scene":Christmas}}
 const KEY := "recuerdo_activo"
-const LOOK := {"top":0,"shirt":0x4c4237,"shirt2":0x65594b,"pants":0x433d38,"shoes":0x332a24,"hair_style":40,"hair":0x736e68,"canas":3,"skin":0xe4aa85,"eyes":0,"eye_color":0x412818,"brows":1,"brow_color":0x655b54,"nose":2,"face":0,"build":0.97}
+const Cronista = preload("res://scripts/cronista.gd")
+const LOOK := Cronista.LOOK
+const CAMERA := '<path d="M37 78H77L92 52H164L179 78H219Q234 78 234 94V186Q234 202 218 202H38Q22 202 22 186V94Q22 78 37 78Z" fill="#192d4a" stroke="#fff9e9" stroke-width="12" stroke-linejoin="round"/><rect x="28" y="106" width="200" height="70" fill="#425e83"/><rect x="184" y="86" width="32" height="12" rx="4" fill="#ffcf42"/><circle cx="128" cy="135" r="52" fill="#192d4a" stroke="#fff9e9" stroke-width="9"/><circle cx="128" cy="135" r="33" fill="#568bc2"/><circle cx="128" cy="135" r="22" fill="#192d4a"/><circle cx="114" cy="121" r="10" fill="#fff9e9"/>'
+var zone := preload("res://scripts/zona_actividad.gd").new()
+var routine
 var G
 var chema
-var camera_mount := Node3D.new()
+var camera_mount: Node3D
 var panel
 var seasonal_root := Node3D.new()
 var scene
@@ -49,25 +53,16 @@ func _init(game) -> void:
 	chema.still = true
 	chema.h = atan2(u.y,-u.x)
 	chema.sync()
-	# Cámara de fuelle corto, visor, correa y objetivo con aro plateado.
-	for side in [-1,1]:
-		chema._acc("ball",0xd89574,Vector3(side*0.486,1.34,0),Vector3(0.06,0.108,0.046))
-		chema._strip(0x231e1a,side*0.32,0.59,0.96,0.036,0.04)
-	# El cuerpo de la cámara se levanta con las dos manos. La correa queda al cuello.
-	chema.inner.add_child(camera_mount)
-	var first: int = chema.inner.get_child_count()
-	chema._acc("box",0x262525,Vector3(0,0.56,0.415),Vector3(0.35,0.21,0.16))
-	chema._acc("box",0xb8ada0,Vector3(0,0.675,0.415),Vector3(0.34,0.04,0.16))
-	chema._acc("box",0x342e2c,Vector3(0,0.71,0.415),Vector3(0.12,0.06,0.12))
-	chema._dot(0xbdb9ae,0,0.56,0.102,0.68,0.16)
-	chema._dot(0x152436,0,0.56,0.083,0.62,0.19)
-	while chema.inner.get_child_count()>first:
-		chema.inner.get_child(first).reparent(camera_mount,false)
+	routine = Cronista.new(G,chema)
+	camera_mount = routine.mount
+	zone.setup(G,routine.library,false,CAMERA)
 
 func reset() -> void:
 	panel.close()
 	breakfast.close()
 	_remove()
+	routine.reset()
+	zone.hide()
 	check_time = 0
 	chatter = 0
 	notice = ""
@@ -282,12 +277,56 @@ func _post(before: String,wish: int) -> void:
 	scene.send_letter()
 	G.hud.toast(Loc.t("na_sent")[wish],4.0)
 
+func _covering() -> bool:
+	return (street!=null and not street.reporter.is_empty()) or (balcony!=null and not balcony.reporter.is_empty())
+
+func _away_from_library() -> bool:
+	return not G.coop and MapData.town=="" and not _covering() and chema.p.distance_squared_to(routine.library)>16.0
+
+func can_call() -> bool:
+	return _away_from_library() and not G.indoors and not G.cine_lock and G.in_car==null \
+		and G.phone_call==null and not chema.away and chema.state not in ["down","fly"] and G.trabajos._free()
+
+func use_stop() -> void:
+	if not zone.contains(G.player.p) or not can_call(): return
+	zone.hide()
+	G.phone_call = {"npc":"chema","say":[Loc.t("chema_contesta")],"plain":true,"after":_come_over}
+	G._answer_call()
+
+func _come_over() -> void:
+	if not can_call(): return
+	G.escenas.hold()
+	G.escenas.fade(1.0,0.22,func():
+		G.escenas.end()
+		G.escenas.fade(0.0,0.25)
+		if not can_call() or G.phase not in ["play","free"]: return
+		G.paseos.interrupt(chema)
+		chema.tick_bark(INF)
+		routine.reset()
+		chema.far_skip = false
+		chema.show()
+		# The centre of the circle is his usual place by the library steps.
+		if G.player.p.distance_to(chema.p)<1.1:
+			G.player.p = chema.p + Vector2(cos(chema.h),-sin(chema.h))*1.5
+			G.player.sync()
+		G.talk_to(chema))
+
 func meet(chat_only: bool) -> void:
-	var lines = Loc.t("na_intro") if not G.stats.has("conoce_chema") else [Loc.t("na_again").pick_random()]
+	routine.lower()
+	var known: bool = G.stats.has("conoce_chema")
+	if known and G.folk.amistad.chat(chema,Callable() if chat_only else panel.open): return
+	var lines = Loc.t("na_intro")
+	if known:
+		var plan: String = routine.at
+		if plan=="library" or chema.walker or parade_day==0:
+			lines = [Loc.t("na_again").pick_random()]
+		else:
+			lines = [Loc.t("chema_"+plan).pick_random()]
 	G.stats["conoce_chema"] = true
 	G.say(chema.shown_name(),lines,chema.voice,null if chat_only else panel.open,chema)
 
 func tick(dt: float) -> void:
+	zone.update_marker(G,G.phone_call==null and _away_from_library(),can_call())
 	if not G.phase in ["play","free"]:
 		if street!=null: street.quiet()
 		if balcony!=null:
@@ -299,6 +338,9 @@ func tick(dt: float) -> void:
 	check_time -= dt
 	if check_time<=0 or (G.stats.has(KEY) and remaining()<=0):
 		refresh()
+	# A parade temporarily owns his position, hands and camera.
+	if not _covering():
+		routine.tick(dt)
 	if notice!="" and G.dlg==null:
 		G.hud.toast(notice,4)
 		notice = ""

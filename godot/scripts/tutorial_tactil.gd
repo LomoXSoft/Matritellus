@@ -8,8 +8,9 @@ const BODY := Color("544638")
 const BLUE = F.Menu.ANIL
 const RED = F.Menu.ALMAGRE
 const CREAM = F.CREAM
-const PAGE := 464
-const ROW := 130
+var _page := 464
+var _row := 130
+var _centre := 55
 const PERIOD := 2.1
 var _plain: Font
 var _time := 0.0
@@ -19,7 +20,7 @@ var _diagrams: Control
 
 func configure(rows: Array) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(0, PAGE * 2)
+	custom_minimum_size = Vector2(0, _page * 2)
 	_plain = Loc.cjk if Loc.lang == "ja" and Loc.cjk != null else ThemeDB.fallback_font
 	_captions = {"talk": Loc.t("p_talk"), "drive": Loc.t("p_drive"), "gas": Loc.t("tch_accel"),
 		"brake": Loc.t("tch_brake"), "reverse": Loc.t("tch_reverse")}
@@ -29,6 +30,17 @@ func configure(rows: Array) -> void:
 	_diagrams.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_diagrams)
 	_diagrams.draw.connect(_draw_gestures)
+
+## Keep all three examples together on shorter screens, including their moving fingers.
+func compact_page() -> int:
+	if _page != 378:
+		_page = 378
+		_row = 105
+		_centre = 47
+		custom_minimum_size.y = _page * 2
+		queue_redraw()
+		_diagrams.queue_redraw()
+	return _page
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree() or position.y + size.y + get_parent().position.y <= 0.0:
@@ -47,7 +59,7 @@ func _draw() -> void:
 	var tx := (size.x - w) / 2 + 150
 	var available := w - 150
 	for j in 2:
-		var y := j * PAGE
+		var y := j * _page
 		var title: String = Loc.t("foot_ctrl_title" if j == 0 else "car_ctrl_title")
 		var pen := S.paint_font()
 		S.centered(self, pen, title, Vector2(size.x / 2, y + 24), 31, BLUE)
@@ -55,23 +67,23 @@ func _draw() -> void:
 		draw_colored_polygon(Transform2D(-0.02, Vector2(size.x / 2, y + 47)) * F.Menu.brush_stroke(underline, 0, 0.5), RED)
 		for k in 3:
 			var row: Array = _rows[j * 3 + k]
-			var base := y + 64 + k * ROW
+			var base := y + 64 + k * _row
 			if k > 0:
 				draw_line(Vector2(8, base - 6), Vector2(size.x - 8, base - 6), Color("dccfb8"), 1.4)
 			var body := String(row[1]).format(_captions)
 			var px := 18
 			var h := _plain.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, available, px).y
-			while h > 88 and px > 12:
+			while h > minf(88, _row - 36) and px > 12:
 				px -= 1
 				h = _plain.get_multiline_string_size(body, HORIZONTAL_ALIGNMENT_LEFT, available, px).y
-			var top := base + 55 - (h + 32) * 0.5
+			var top := base + _centre - (h + 32) * 0.5
 			draw_string(_plain, Vector2(tx, top + 20), row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, _fit(_plain, row[0], 20, available), INK)
 			draw_multiline_string(_plain, Vector2(tx, top + 32 + _plain.get_ascent(px)), body, HORIZONTAL_ALIGNMENT_LEFT, available, px, -1, BODY)
 
 func _draw_gestures() -> void:
 	var x := (size.x - minf(size.x - 8, 570.0)) / 2 + 66
 	for i in _rows.size():
-		var y := (PAGE if i >= 3 else 0) + 119 + (i % 3) * ROW
+		var y := (_page if i >= 3 else 0) + 64 + _centre + (i % 3) * _row
 		_diagrams.draw_set_transform(Vector2(x, y))
 		_gesture(i, _time / PERIOD)
 

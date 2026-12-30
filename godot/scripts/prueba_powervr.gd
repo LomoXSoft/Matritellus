@@ -12,16 +12,23 @@ func run(t, g) -> void:
 	var state := [g.phase, g.paused, g.luz_fx.all_night, g.luz_fx.level, g.cine_lock]
 	real.goteo.off = true
 	var S := Phone.new()
+	S.forced = true
 	g.add_child(S)
 	S.setup(g)
 	S.set_process(false)
 	S.goteo.set_process(false)
 	g.siesta = S
 	for c in [["PowerVR B-Series BXM-8-256", "Imagination Technologies", true], ["POWERVR ROGUE GE8320", "", true], ["", "Imagination Technologies", true],
-			["Adreno (TM) 810", "Qualcomm", false], ["Mali-G57 MC2", "ARM", false], ["Xclipse 940", "Samsung", false], ["", "", false]]:
+			["IMG BXM-8-256", "", true], ["Adreno (TM) 810", "Qualcomm", false], ["Mali-G57 MC2", "ARM", false], ["Xclipse 940", "Samsung", false], ["", "", false]]:
 		S.chip = [c[0], c[1]]
 		var who := "%s / %s" % [c[0], c[1]]
 		var none: bool = c[2]
+		t._check(S.skip_previews() == none, "%s: graphics previews at boot" % who)
+		var weather = preload("res://scripts/tormenta.gd").new()
+		g.add_child(weather)
+		weather.setup(g)
+		t._check(weather._bolt.visible == not none, "%s: lightning preview" % who)
+		weather.free()
 		Settings.data["shadows"] = 1
 		Settings.data["sombras"] = ""
 		Settings.data["noche"] = ""

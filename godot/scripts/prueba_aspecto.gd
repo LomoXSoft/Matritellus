@@ -2,8 +2,11 @@ extends RefCounted
 ## The look of 0.6.3 (aspecto.gd): python tools/run_tests.py prueba-aspecto   (and with sin-aspecto: that it goes back)
 const A := preload("res://scripts/aspecto.gd")
 const Parts := preload("res://scripts/parts.gd")
-const CHEQUERED := [Vector2(-227.4, 115.1), Vector2(95.5, -138.0), Vector2(88.8, -187.9), Vector2(-107.8, -394.0), Vector2(112.3, 356.3)]
-const SLABS := [Vector2(-125.6, -425.8), Vector2(112.8, 213.3)]
+const INFILLS := [Vector2(105, 289), Vector2(108, 316), Vector2(-160, -188), Vector2(-159, -181)]
+const CHEQUERED := INFILLS + [
+	Vector2(212, -1324), Vector2(-2.2, -289), Vector2(-165, -143), Vector2(-149, -169), Vector2(-167, -178), Vector2(113.7, 328),
+	Vector2(-227.4, 115.1), Vector2(95.5, -138.0), Vector2(88.8, -187.9), Vector2(-107.8, -394.0), Vector2(112.3, 356.3), Vector2(108.5, -113.5), Vector2(425.5, 150.5), Vector2(206.5, -1322.5), Vector2(-93.8, -725.0)]
+const SLABS := [Vector2(-125.6, -425.8), Vector2(112.8, 213.3), Vector2(-95.5, -733.5), Vector2(-66.6, -59.9)]
 
 func run(t, g) -> void:
 	var off: bool = OS.get_cmdline_user_args().has("--sin-aspecto")
@@ -43,6 +46,8 @@ func run(t, g) -> void:
 	t._check(tex.get_size() == Vector2(im.get_size()), "and it is imported at that size")
 	var imp := FileAccess.get_file_as_string("res://assets/aspecto/aceras_mapa.png.import")
 	t._check(imp.contains("compress/mode=0") and imp.contains("mipmaps/generate=false"), "lossless and with no mipmaps, or the bytes would not be what was written")
+	for p: Vector2 in INFILLS:
+		t._check(MapData._slab_clear(p) == 0.0 and is_zero_approx(MapData.sunk(p)), "the pavement supports feet and wheels at %s" % p)
 	var ground: Image = A._ground.get_image()
 	var far := 0.0
 	for p: Vector2 in CHEQUERED + SLABS:
@@ -52,10 +57,17 @@ func run(t, g) -> void:
 		var h := lerpf(lerpf(ground.get_pixel(i.x, i.y).r, ground.get_pixel(i.x + 1, i.y).r, f.x), lerpf(ground.get_pixel(i.x, i.y + 1).r, ground.get_pixel(i.x + 1, i.y + 1).r, f.x), f.y)
 		far = maxf(far, absf(h - MapData.height(p)))
 	t._check(far < 0.15, "the damp starts at the street's own height (%.2f m off at worst)" % far)
+	# The headless renderer may not keep GPU images.
+	var imported := tex.get_image() if DisplayServer.get_name() != "headless" else im
 	var bad := []
 	for p: Vector2 in CHEQUERED + SLABS:
-		var c := Vector2i((p - Vector2(where["o"][0], where["o"][1])).floor())
-		if (im.get_pixelv(c).r8 >= 128) != (p in CHEQUERED):
+		var origin := Vector2(where["o"][0], where["o"][1])
+		var c := Vector2i((p - origin).floor())
+		var code := im.get_pixelv(c).r8
+		var angle := float(code & 127) * PI / 256.0
+		var mid := (p.rotated(-angle).floor() + Vector2(0.5, 0.5)).rotated(angle)
+		var cell := Vector2i((mid - origin).floor())
+		if imported == null or imported.get_pixelv(c).r8 != code or (imported.get_pixelv(cell).r8 >= 128) != (p in CHEQUERED):
 			bad.append(p)
 	t._check(bad.is_empty(), "chequers and slabs where the real streets have them %s" % [bad])
 	for kind: String in ["frondosa", "pino", "tronco"]:

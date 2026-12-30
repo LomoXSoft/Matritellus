@@ -105,14 +105,9 @@ func build_part(world, which: String) -> void:
 	_mats["ladrillo_tapia"] = Tex.mat(orange, Color(1.05, 0.84, 0.72) if tints else Color.WHITE)
 	_mats["ladrillo_viejo"] = Tex.mat(orange, Color(0.93, 0.78, 0.7) if tints else Color(0.92, 0.9, 0.88))
 	lane = [[EJE[1], EJE[2], 3.75], [EJE_BS[0], EJE_BS[1], 3.75], [EJE_BS[1], EJE_BS[2], 3.75]]
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
+	if parte == "orujo":
+		_ceda(Vector2(524.6, -338.95), PI / 2.0)
 	for p: Vector2 in farolas(parte):
 		_lamp(p)
 		home()
@@ -249,6 +244,9 @@ func _reja(a: Vector2, b: Vector2, foot: float) -> void:
 
 ## a yield sign on its post, facing that way
 func _ceda(p: Vector2, turn: float) -> void:
+	_street_post(_draw_ceda.bind(p,turn))
+
+func _draw_ceda(p: Vector2, turn: float) -> void:
 	home()
 	var y := _h(p)
 	_xf = Transform3D(Basis(Vector3.UP, turn), Vector3(p.x, y, p.y))
@@ -358,7 +356,6 @@ func _obra_orujo() -> void:
 	for i in kinds.size():
 		var at: Vector2 = en_x([ESQ[1], LIMITE], 530.6 + i * 1.95 + (1.1 if i > 3 else 0.0)) + Vector2(-d.y, d.x) * 0.85
 		_bin(at, at + Vector2(-d.y, d.x) * 3.0, kinds[i])
-	_ceda(Vector2(524.6, -338.95), PI / 2.0)
 	_monte()
 	# the strip between the heap and the bakery: white sacks, rubble
 	home()

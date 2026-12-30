@@ -386,6 +386,36 @@ func _bushes(inner: PackedVector2Array, count: int, seed_n: int, h := 0.4, size 
 func _bay_x(i: int) -> float:
 	return -BAY * BAYS / 2.0 + BAY * (i + 0.5)
 
+const ARCHIVE_BAY := 6
+
+func archive_desk() -> Vector2:
+	return spot(_bay_x(ARCHIVE_BAY),-ARCADE+0.5)
+
+# A frosted service window with a brass speaking grille and a pass-through for plans.
+func _archive_window(x: float) -> void:
+	var wood := 0x684431
+	var brass := 0xc8924b
+	box(x-0.62,1.05,-0.31,1.24,1.65,0.04,0x29302c)
+	box(x-0.56,1.31,-0.09,1.12,1.33,0.04,0x86a9a1)
+	for side in [-1,1]:
+		box(x+side*0.59-0.06,1.05,-0.12,0.12,1.67,0.18,wood)
+	for y in [1.31,2.25,2.61]:
+		box(x-0.6,y,-0.11,1.2,0.1,0.16,wood)
+	box(x-0.57,2.34,-0.04,1.14,0.28,0.07,0x23493e)
+	_text("ARCHIVO",Vector3(x,2.48,0.041),54,0xffe6a3,0.0035)
+	box(x-0.16,1.6,-0.05,0.32,0.33,0.06,brass)
+	for i in 5:
+		box(x-0.11,1.655+0.05*i,0.011,0.22,0.018,0.01,0x422b24)
+	box(x-0.77,0.97,-0.17,1.54,0.11,0.49,wood)
+	box(x-0.75,1.004,0.32,1.5,0.019,0.01,brass)
+	for i in 3:
+		box(x-0.48+i*0.015,1.08+i*0.032,-0.06,0.56,0.032,0.33,[0xcd9248,0xf5e6bf,0x3e7464][i])
+	box(x-0.35,1.177,0.017,0.25,0.004,0.13,0xfff0ce)
+	# A service bell.
+	drum(Vector3(x+0.41,1.08,0.15),0.105,0.105,0.035,0x3b302c,12)
+	drum(Vector3(x+0.41,1.115,0.15),0.091,0.047,0.07,brass,12)
+	drum(Vector3(x+0.41,1.185,0.15),0.021,0.021,0.03,wood,8)
+
 func _hall() -> void:
 	var first := -BAY * BAYS / 2.0              # the middle of the first pier
 	# --- the covered walk: brick piers on stone feet, a stone impost where each arch starts, the arches ---
@@ -450,6 +480,8 @@ func _hall() -> void:
 			box(cx - 0.88, 1.17, 0.06, 1.76, 1.11, 0.006, 0xe9e2d0)
 			for k in range(6):
 				box(cx - 0.8 + (k % 3) * 0.56, 1.25 + (k / 3) * 0.52, 0.066, 0.44, 0.42, 0.004, [0xf1e9d4, 0xd9a441, 0xc9d9e6, 0xe8b9a8, 0xf4f4f0, 0xb9d3a4][k])
+		elif i == ARCHIVE_BAY:
+			_archive_window(cx)
 		else:
 			var r := Rect2(cx - 0.62, 1.05, 1.24, 1.65)
 			window(r, 0x2f2a26, 0x1c2630, 1)

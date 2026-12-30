@@ -47,6 +47,82 @@ func build(world) -> void:
 					posts.back().set_meta("pie",posts.back().position)
 			fixed = posts.size()
 
+	_alto()
+
+# At the fork the two small discs share a short post. Both faces and the
+# back plates fall with it. The taller directory faces Constitución.
+func _alto() -> void:
+	const Fork := preload("res://scripts/isleta_alto.gd")
+	_place(Fork.STOP,Vector2(-.9,.42),"stop",true)
+	var pair := _post(Fork.PAIR,1.08,.054,.04)
+	pair.rotation.y = atan2(-.33,.94)
+	pair.set_meta("panel","alto_pair")
+	posts.append(pair)
+	drum(Vector3.ZERO,.05,.043,.86,METAL,8)
+	cbox(Vector3(0,.82,0),Vector3(.88,.054,.048),METAL)
+	for side in [-1,1]:
+		_xf.origin = Vector3(side*.37,.82,.057)
+		var disc := oval(0,0,.346,.346,24)
+		_plate_back(disc)
+		slab(disc,.021,.043,WHITE)
+		slab(oval(0,0,.313,.313,24),.036,0,RED if side<0 else BLUE)
+		if side < 0:
+			cbox(Vector3(0,0,.05),Vector3(.446,.103,.015),WHITE)
+		else:
+			bar(Vector3(-.15,.15,.049),Vector3(.139,-.143,.049),.055,.019,WHITE)
+			cbox(Vector3(.129,-.063,.049),Vector3(.053,.21,.019),WHITE)
+			cbox(Vector3(.049,-.142,.049),Vector3(.211,.053,.019),WHITE)
+		home()
+	_commit_merged(pair)
+	var guide := _post(Fork.GUIDE,3.38,.07,.04)
+	guide.rotation.y = atan2(.025,-1)
+	guide.set_meta("panel","alto_guide")
+	posts.append(guide)
+	drum(Vector3.ZERO,.084,.073,3.54,METAL,10)
+	var names := ["vivero de empresas","centro de salud","casa de la cultura","oficina de turismo","ayuntamiento","policía local"]
+	for i in names.size():
+		var y := 3.42-i*.34
+		cbox(Vector3(0,y,.098),Vector3(1.86,.324,.09),METAL)
+		cbox(Vector3(0,y,.155),Vector3(1.79,.265,.032),0xe0a137 if i==3 else WHITE)
+		_words(guide,names[i],.14 if i<4 else -.14,y,1.4,.155)
+		var origin := Vector3(-.724 if i<4 else .717,y,.184)
+		var d := Vector3.UP if i<4 else Vector3(.707,.707,0)
+		var tip := origin+d*.103
+		bar(origin-d*.109,tip,.031,.013,IRON)
+		for s in [-1,1]:
+			bar(tip,tip-d*.092+Vector3(d.y,-d.x,0)*s*.086,.028,.013,IRON)
+		if i==1:
+			cbox(Vector3(-.484,y,.185),Vector3(.112,.044,.014),RED)
+			cbox(Vector3(-.484,y,.185),Vector3(.044,.112,.014),RED)
+	_commit_merged(guide)
+	_place(Fork.WALK,-Fork.AVENUE,"alto_crossing")
+	posts.back().position = MapData.at(Fork.WALK,.037)
+	_place(Fork.PARKING,(-Fork.AVENUE+Fork.AVENUE.orthogonal()*.33).normalized(),"alto_parking")
+	posts.back().position = MapData.at(Fork.PARKING,.037)
+	for row in preload("res://scripts/cruce_real.gd").SIGNS:
+		_place(row[0],row[1],row[2])
+		posts.back().position = MapData.at(row[0],.037)
+	# Project the two discs over the narrow walk from the corner house.
+	_place(Vector2(59.65,-396.98),Vector2(.105,.995),"real_crossing",false,.81)
+	_place(Vector2(59.57,-400.16),Vector2(-.995,.105),"no",false,.55)
+	# La Parra and Las Delicias give way to Real. Brackets leave the footways clear.
+	_place(Vector2(27.69,-356.26),Vector2(-.87,-.496),"yield",false,.64)
+	_place(Vector2(40.89,-353.66),Vector2(.89,.456),"yield",false,.64)
+	_place(Vector2(38.67,-356.97),Vector2(-.437,.899),"alto_parking",false,.68)
+	# Zaragoza exits onto Real. Keep both plates against the old house,
+	# and the parking signs off the narrow paths used by the delivery rounds.
+	_place(Vector2(-5.3,-282.8),Vector2(.401,-.916),"no_right",false,.8)
+	_place(Vector2(-7.93,-282.91),Vector2(.75,.662),"no",false,.68,1)
+	_place(Vector2(-7.08,-271.82),Vector2(.448,-.894),"alto_parking")
+	_place(Vector2(2.76,-274.98),Vector2(-.865,-.502),"alto_parking",false,.54,-1)
+	# Real / Madrid. Brackets keep the narrow turns clear of poles.
+	_place(Vector2(-33.34,-215.75),Vector2(-.411,.912),"no_left",false,.51,-1)
+	_place(Vector2(-26.46,-211.31),Vector2(.392,-.92),"alto_parking",false,.59,-1)
+	_place(Vector2(-36.78,-207.44),Vector2(.385,-.923),"alto_parking",false,.516)
+	_place(Vector2(-25.05,-207.12),Vector2(.806,.591),"yield",false,.57)
+	_place(Vector2(-30.9,-202.43),Vector2(.378,-.926),"alto_parking",false,.59,-1)
+	fixed = posts.size()
+
 func _post(p: Vector2, height: float, radius: float, y: float) -> RigidBody3D:
 	var mast := RigidBody3D.new()
 	mast.freeze = true
@@ -62,14 +138,23 @@ func _post(p: Vector2, height: float, radius: float, y: float) -> RigidBody3D:
 	add_child(mast)
 	return mast
 
-func _place(p: Vector2, front: Vector2, kind: String) -> void:
-	var tall := kind in ["local","road"]
-	var mast := _post(p,3.54 if tall else 2.52,0.059,0.005 if fixed==0 else MapData.sunk(p))
+func _place(p: Vector2, front: Vector2, kind: String, low := false, arm := 0.0, bracket_side := 0) -> void:
+	var model := kind+"_wall"+str(bracket_side) if arm>0 else (kind+"_low" if low else kind)
+	var tall := kind in ["local","road","alto_crossing","real_crossing"]
+	var mast: Node3D
+	if arm>0:
+		mast = Node3D.new()
+		mast.name = "Bracket_"+kind
+		add_child(mast)
+		mast.position = MapData.at(p,.38)
+	else:
+		var pole := _post(p,1.22 if low else (3.54 if tall else 2.52),0.059,.04 if low else (0.005 if fixed==0 else MapData.sunk(p)))
+		posts.append(pole)
+		mast = pole
 	mast.rotation.y = atan2(front.x,front.y)
 	mast.set_meta("panel",kind)
-	posts.append(mast)
-	if _models.has(kind):
-		for child in _models[kind].get_children():
+	if _models.has(model):
+		for child in _models[model].get_children():
 			if child is MeshInstance3D or child is Label3D:
 				mast.add_child(child.duplicate())
 		return
@@ -119,9 +204,35 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 		cbox(Vector3(0,3.94,0.094),Vector3(0.4,0.4,0.04),BLUE)
 		_words(mast,"↺",0,3.94,0.36,0.32,WHITE)
 	else:
-		drum(Vector3.ZERO,0.044,0.036,2.33,METAL,8)
-		_xf.origin = Vector3(0,2.174,0.051)
-		if kind=="stop":
+		if arm>0:
+			if kind=="no" and bracket_side==0:
+				cbox(Vector3(0,2.18,-arm*.5),Vector3(.06,.06,arm),IRON)
+			else:
+				cbox(Vector3(-arm*.5 if bracket_side<0 else arm*.5,2.29,-.03),Vector3(arm,.078,.073),IRON)
+		else:
+			drum(Vector3.ZERO,0.044,0.036,.96 if low else 2.33,METAL,8)
+		_xf.origin = Vector3(0,.82 if low else 2.174,0.051)
+		if kind=="alto_parking":
+			var circle := oval(0,0,.353,.353,24)
+			_plate_back(circle)
+			slab(circle,.022,.042,RED)
+			slab(oval(0,0,.291,.291,24),.036,0,BLUE)
+			bar(Vector3(-.223,.223,.049),Vector3(.223,-.223,.049),.066,.018,RED)
+			cbox(Vector3(0,-.55,0),Vector3(.72,.31,.043),WHITE)
+			for y in [-.49,-.56,-.63]:
+				cbox(Vector3(0,y,.025),Vector3(.48 if y!=-.56 else .59,.023,.014),IRON)
+		elif kind in ["no_right","no_left"]:
+			var turn := -1.0 if kind=="no_left" else 1.0
+			var circle := oval(0,0,.355,.355,24)
+			_plate_back(circle)
+			slab(circle,.022,.042,RED)
+			slab(oval(0,0,.287,.287,24),.036,0,WHITE)
+			cbox(Vector3(-.109*turn,-.036,.051),Vector3(.054,.298,.012),IRON)
+			cbox(Vector3(.021*turn,.094,.051),Vector3(.265,.055,.012),IRON)
+			for s in [-1,1]:
+				bar(Vector3(.071*turn,.094+s*.096,.053),Vector3(.184*turn,.094,.053),.046,.012,IRON)
+			bar(Vector3(-.233,.233,.067),Vector3(.233,-.233,.067),.058,.012,RED)
+		elif kind=="stop":
 			var octagon := Transform2D(PI/8,Vector2.ZERO)*oval(0,0,0.437,0.437,8)
 			slab(octagon,0.021,0.043,WHITE)
 			_plate_back(octagon)
@@ -129,6 +240,8 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 			_words(mast,"STOP",0,0,0.62,0.21,WHITE)
 		elif kind=="yield":
 			var shape := PackedVector2Array([Vector2(-0.49,0.283),Vector2(0,-0.551),Vector2(0.49,0.283)])
+			if arm>0:
+				_plate_back(shape)
 			slab(shape,0.016,0.04,RED)
 			slab(Transform2D.IDENTITY.scaled(Vector2.ONE*0.73)*shape,0.03,0,WHITE)
 		elif kind in ["ban","keep","no"]:
@@ -146,7 +259,7 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 		else:
 			cbox(Vector3.ZERO,Vector3(0.8,0.8,0.042),METAL)
 			cbox(Vector3(0,0,0.027),Vector3(0.776,0.776,0.02),BLUE)
-			if kind=="walk":
+			if kind in ["walk","alto_crossing","real_crossing"]:
 				slab(PackedVector2Array([Vector2(-0.347,-0.28),Vector2(0,0.338),Vector2(0.347,-0.28)]),0.048,0,WHITE)
 				slab(oval(0.018,0.115,0.042,0.042,10),0.059,0,IRON)
 				cbox(Vector3(0,0.006,0.064),Vector3(0.058,0.14,0.013),IRON)
@@ -155,11 +268,36 @@ func _place(p: Vector2, front: Vector2, kind: String) -> void:
 					bar(Vector3(0,0.049,0.062),Vector3(s*0.105,-0.057,0.062),0.026,0.012,IRON)
 				for j in 5:
 					cbox(Vector3((j-2)*0.103,-0.236,0.062),Vector3(0.069,0.031,0.012),IRON)
+				if kind=="real_crossing":
+					home()
+					drum(Vector3(0,2.32,0),.036,.036,.79,METAL,8)
+					_xf.origin = Vector3(0,2.98,.051)
+					var plate := PackedVector2Array([Vector2(-.49,-.28),Vector2(0,.53),Vector2(.49,-.28)])
+					_plate_back(plate)
+					slab(plate,.021,.039,RED)
+					slab(Transform2D.IDENTITY.scaled(Vector2.ONE*.733)*plate,.035,0,WHITE)
+					slab(PackedVector2Array([Vector2(-.23,-.127),Vector2(-.09,-.054),Vector2(0,.009),Vector2(.09,-.054),Vector2(.23,-.127)]),.045,0,IRON)
+				elif kind=="alto_crossing":
+					home()
+					drum(Vector3(0,2.32,0),.036,.036,.79,METAL,8)
+					_xf.origin = Vector3(0,3.015,.051)
+					var plate := oval(0,0,.384,.384,28)
+					_plate_back(plate)
+					slab(plate,.021,.039,RED)
+					slab(oval(0,0,.305,.305,28),.035,0,WHITE)
+					for side in [-1,1]:
+						var tint := RED if side<0 else IRON
+						var x: float = side*.133
+						cbox(Vector3(x,-.025,.049),Vector3(.201,.087,.015),tint)
+						cbox(Vector3(x,.043,.049),Vector3(.153,.066,.015),tint)
+						cbox(Vector3(x,.043,.061),Vector3(.121,.042,.012),WHITE)
+						for dx in [-.065,.065]:
+							cbox(Vector3(x+dx,-.083,.049),Vector3(.04,.04,.012),IRON)
 			else:
 				_words(mast,"P",0,0,0.45,0.57,WHITE)
 		home()
 	_commit_merged(mast)
-	_models[kind] = mast
+	_models[model] = mast
 
 # The reverse is seen from the other road at the junction.
 func _plate_back(shape: PackedVector2Array) -> void:

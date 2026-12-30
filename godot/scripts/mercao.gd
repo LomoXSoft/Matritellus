@@ -884,7 +884,7 @@ const Catalog = preload("res://scripts/catalogo_moda.gd")
 
 static func fitting(id: String, day := 1) -> Dictionary:
 	if id == "merceria":
-		return Catalog.fitting({"mantilla": price(30)}, HAT)
+		return Catalog.fitting({"mantilla": price(30), "mantilla_encaje": price(30)}, HAT)
 	if not Catalog.SHARED.has(id):
 		return {}
 	var opt := int(SELL[id].opt)
@@ -1625,6 +1625,10 @@ const ALL_UNTIL := 14.0
 const TURN := 1.5
 
 func calls(id: String) -> bool:
+	if id == "alcaldesa":
+		return open() and G.clock < 14.0 and not recao.keeps_home(id)
+	# These neighbours have their own rounds. La Futura Viuda visits the stalls via her own plan.
+	if id in ["tiburcia","viuda","maite","nuria"] or (id=="divorciado" and G.clock>=16.5 and G.clock<22.5): return false
 	if not open():
 		return false
 	if recao.keeps_home(id):                       # (the one who rings this Tuesday cannot go: that is why they ring; recao.gd)

@@ -14,6 +14,18 @@ const WEEK := {
 		[5,14.0,17.0,"plaza"], [6,10.0,13.0,"vuelta"],
 		[6,16.0,20.0,"campo"]
 	],
+	"dario": [
+		[0,21.0,23.5,"barrio"], [2,21.0,23.5,"barrio"], [4,21.0,23.5,"barrio"],
+		[6,8.5,14.0,"barberos"]
+	],
+	"tinf_barberia": [
+		[1,20.5,23.0,"plaza"], [3,20.5,23.0,"plaza"], [5,18.0,20.5,"plaza"],
+		[6,10.5,14.0,"barberos"]
+	],
+	"pelu": [
+		[1,21.0,23.5,"barrio"], [3,21.0,23.5,"barrio"], [5,21.0,23.5,"barrio"],
+		[6,11.0,14.0,"plaza"]
+	],
 	# Guests at the table, with their own shop hours taking precedence.
 	"disfraces": [[0,8.0,10.0,"amigas"]],
 	"koketa": [[3,14.0,17.0,"cafe"]]
@@ -79,6 +91,11 @@ func _table(id: String, kind: String) -> Vector2:
 
 func _destination(id: String, kind: String) -> Vector2:
 	match kind:
+		"barberos":
+			# Along the open side of the terrace, clear of the lamp and bin.
+			return G.world.plaza.spot(-6.3,54.1 if id == "dario" else 55.6)
+		"barrio":
+			return G._pavement(G.world.get(id).dentro.out_spawn)
 		"mercao":
 			var market = G.eventos.get_event("mercao")
 			var spots: Array = market.unique_spots()
@@ -126,6 +143,9 @@ func tick(id: String, n, room) -> void:
 	var H = P.horarios
 	var working: bool = room.open or G.inside_of == room
 	var visit := _visit(id) if P.on and G.phase in ["play","free"] else []
+	# Between their weekly appointments the stylists stay in the neighbourhood.
+	if visit.is_empty() and not working and P.on and G.phase in ["play","free"] and id in ["dario","tinf_barberia","pelu"]:
+		visit = [G.weekday,0.0,24.0,"barrio"]
 	if G.phase not in ["play","free"] and P.out(n) and not working:
 		return # menus, dialogue, cutscenes
 	if working or visit.is_empty() or P._wanted(n) or P._fetch.has(n.id):
@@ -160,6 +180,9 @@ func tick(id: String, n, room) -> void:
 		if kind == "misa":
 			return
 		P.settle(n)
+		if kind == "barberos":
+			# Walk briskly across town to meet for coffee. P.release restores the shop pace.
+			n.wspeed = 1.75
 		n.home = n.p
 		n.still = true
 	if kind == "misa" or G.eventos.keeper_at(n.id):
@@ -178,7 +201,7 @@ func tick(id: String, n, room) -> void:
 			var across := Vector2(-Bridge.ALONG.y,Bridge.ALONG.x)
 			via = P.route(n.p,Bridge.AT-across*6.0,via)
 			via.append_array([Bridge.AT,Bridge.AT+across*6.0,to])
-		var move: int = H.trip(n,kind,to,end,false,Vector2.INF,via)
+		var move: int = H.trip(n,kind,to,end,kind=="barrio",Vector2.INF,via)
 		if move == H.WAIT and bike != null and H.trips.get(n.id,{}).get("mode") == "skip":
 			# There isn't time to walk there after losing the bike.
 			H.cancel(n)
@@ -196,12 +219,17 @@ func tick(id: String, n, room) -> void:
 		n.home = to
 		n.still = true
 		arrived[n.id] = kind
-		if kind in ["plaza","escaparates"]:
+		if kind in ["plaza","escaparates","barrio"]:
 			P.stroll(n,to,65.0)
 		if kind == "mercao":
 			var stall := _stall(id)
 			if not stall.is_empty():
 				_face(n,stall.p)
+	if kind == "barberos":
+		var colleague = G.tiendas_ropa.clerks.get("tinf_barberia" if id == "dario" else "dario")
+		if colleague != null and arrived.get(colleague.id) == kind and n.p.distance_to(colleague.p) < 4.0:
+			_face(n,colleague.p)
+			_face(colleague,n.p)
 	if kind in ["amigas","cafe"]:
 		var other = G.named.get("moda_aldonza" if id != "aldonza" else ("moda_koketa" if kind == "cafe" else "moda_amv"))
 		if other != null and arrived.get(other.id) == kind and n.p.distance_to(other.p) < 4.0:

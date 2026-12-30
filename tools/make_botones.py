@@ -4,7 +4,7 @@ godot/assets/botones/*.png (all 64 px tall; the game draws them at the height of
     python tools/make_botones.py
 
   kb_<key>.png         a key of the keyboard, as Godot names it (OS.get_keycode_string): kb_E, kb_Space_es, kb_Up...
-                       (the few with words on them come in Spanish and English: _es / _en)
+                       (language suffixes for word keys, shared symbols otherwise)
   mouse_left.png ...   the mouse
   xb_<button>.png      an Xbox-style pad (also what a Steam Machine's or Steam Deck's buttons are): a b x y lb rb lt rt
                        back start dpad_up... ls rs
@@ -13,7 +13,8 @@ godot/assets/botones/*.png (all 64 px tall; the game draws them at the height of
   rot_left/right.png   the curved arrows that say the character in the creator can be turned
 
 Drawn four times bigger and scaled down, for smooth edges. The lettering is the font Pillow comes with (Aileron, SIL
-Open Font License), thickened a little with an outline of its own colour.
+Open Font License), thickened a little with an outline of its own colour. Japanese and accented keycaps
+use the game's Noto Sans CJK via fontTools (with Brotli support for WOFF2).
 """
 import os
 from PIL import Image, ImageDraw, ImageFont
@@ -57,8 +58,8 @@ def canvas(w):
 
 
 # ---------------- keyboard ----------------
-def keycap(label, name, symbol=None):
-    f = font(30 * S if len(label) <= 2 else 22 * S)
+def keycap(label, name, symbol=None, face=None):
+    f = face or font(30 * S if len(label) <= 2 else 22 * S)
     probe = ImageDraw.Draw(Image.new('RGBA', (8, 8)))
     tw = text_size(probe, label, f)[0] if label else 0
     w = max(H, int(tw / S) + 30)
@@ -87,7 +88,31 @@ def arrow(direction):
     return draw
 
 
+def localized_keys():
+    # Keep the physical labels (Ctrl, Tab, Esc...) wherever they are shared.
+    # Pillow's bundled font lacks ç and ú as well as Japanese.
+    from io import BytesIO
+    from fontTools.ttLib import TTFont
+    with TTFont(os.path.join(OUT, '..', 'fuentes', 'NotoSansCJK-Regular.woff2')) as source:
+        source.flavor = None
+        data = BytesIO()
+        source.save(data)
+    noto = ImageFont.truetype(BytesIO(data.getvalue()), 22 * S)
+    keycap('スペース', 'kb_Space_ja', face=ImageFont.truetype(BytesIO(data.getvalue()), 20 * S))
+    keycap('Bloq Mayús', 'kb_CapsLock_es', face=noto)
+    keycap('Entrée', 'kb_Enter_fr', face=noto)
+    keycap('Espace', 'kb_Space_fr')
+    keycap('Verr Maj', 'kb_CapsLock_fr')
+    keycap('Retour', 'kb_Backspace_fr')
+    for lang in ('pt', 'br'):
+        keycap('Espaço', 'kb_Space_' + lang, face=noto)
+    for key, label in [('Space_it', 'Spazio'), ('CapsLock_en', 'Caps'),
+                       ('Enter_it', 'Invio'), ('Backspace_pt', 'Retrocesso'), ('CapsLock_it', 'Bloc Maiusc')]:
+        keycap(label, 'kb_' + key)
+
+
 def keyboard():
+    localized_keys()
     for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789':
         keycap(c, 'kb_' + c)
     for i in range(1, 13):
@@ -98,7 +123,7 @@ def keyboard():
         keycap('', 'kb_' + direction, arrow(direction))
     for name, es, en in [('Space', 'Espacio', 'Space'), ('Enter', 'Intro', 'Enter'),
                          ('Escape', 'Esc', 'Esc'), ('Tab', 'Tab', 'Tab'), ('Ctrl', 'Ctrl', 'Ctrl'), ('Alt', 'Alt', 'Alt'),
-                         ('Backspace', 'Borrar', 'Backspace'), ('CapsLock', 'Bloq Mayús', 'Caps')]:
+                         ('Backspace', 'Borrar', 'Backspace')]:
         keycap(es, 'kb_%s_es' % name)
         keycap(en, 'kb_%s_en' % name)
 

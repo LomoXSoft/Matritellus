@@ -54,13 +54,16 @@ func pending(npc := "") -> bool:
 func forget(npc: String) -> void:
 	queue = queue.filter(func(q): return q["call"].get("npc", "") != npc)
 
+func contact(call: Dictionary):
+	return call.contact if call.has("contact") else G.named[call["npc"]]
+
 func _start(call: Dictionary) -> void:
 	call["ring"] = float(call.get("ring_first", 0.4))
 	call["on"] = false
 	call["left"] = RING_FOR
 	call.erase("sulk")
 	G.phone_call = call
-	var who = G.named[call["npc"]]
+	var who = contact(call)
 	G.hud.phone(true, who.shown_name(), Loc.t("ph_incoming"), who.look_data)
 
 ## The phone rang out: they will try again in an hour.
@@ -100,7 +103,7 @@ func tick(can_ring: bool) -> void:
 func opening(call: Dictionary) -> Array:
 	if not call.get("engaged", false):
 		return []
-	var who = G.named[call["npc"]]
+	var who = contact(call)
 	return [Loc.speaker(Loc.t("call_engaged").pick_random(), who.voice.ends_with("_f"))]
 
 ## (a new game, a load: nobody is waiting to ring)

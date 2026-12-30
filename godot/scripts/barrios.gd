@@ -14,6 +14,7 @@ const MAX_WORKERS := 2
 const MAX_RECORD := 128 * 1024 * 1024
 
 class Block:
+	var caster := false
 	var rect := Rect2()
 	var bounds := AABB()
 	var bounded := true
@@ -47,6 +48,8 @@ var destination := Vector3.INF
 var _aim := Vector3.INF
 var _next_planes: Array = []
 var _visual := OS.get_cmdline_user_args().has("--sectores-visuales")
+var stream_walls := _visual and OS.get_cmdline_user_args().has("--fachadas-cerca")
+var _shadows := false
 var _sectors := OS.get_cmdline_user_args().has("--sectores") or _visual
 var _ahead := 55.0 if _sectors else AHEAD
 var _keep := 120.0 if _sectors else KEEP
@@ -119,9 +122,15 @@ func open_cache(f: FileAccess, idx: Dictionary, seen: Dictionary, end: int, seed
 func attach(at: int, mi: MeshInstance3D) -> void:
 	var record: Dictionary = index[at]
 	var name: String = record["cell"]
+	# Separate shadow casters from the smaller, non-shadowing trim. A change
+	# of quality can restore the former without loading all the latter.
+	var caster: bool = stream_walls and record["kind"] != "col"
+	if caster:
+		name += ":walls"
 	if not blocks.has(name):
 		blocks[name] = Block.new()
 	var b: Block = blocks[name]
+	b.caster = caster
 	if record.has("bounds"):
 		b.bounds = record["bounds"] if b.nodes.is_empty() else b.bounds.merge(record["bounds"])
 		_radius_bound = maxf(_radius_bound, b.bounds.get_center().length() + b.bounds.size.length() * 0.5)
@@ -206,7 +215,14 @@ static func camera_view(camera: Camera3D) -> Vector3:
 func prime(p: Vector2) -> void:
 	_warming = true
 	# Stage a mobile far plane while the loading board still covers the scene.
-	update([Vector3(p.x, 485.0 if _sectors and not Settings.lean() else 270.0, p.y)])
+	var radius := 485.0 if _sectors and not Settings.lean() else 270.0
+	# The loading board covers all 3D. A smaller speculative circle still
+	# gets the full mandatory frustum synchronously before 3D is enabled.
+	if _visual and Settings.compact_memory:
+		radius = 105.0
+		_keep = 65.0
+		reuse_bytes = 0
+	update([Vector3(p.x, radius, p.y)])
 
 ## The next shot is a hint, never a second mandatory view. A cancelled
 ## sequence discards the hint without joining background tasks prematurely.
@@ -248,7 +264,7 @@ func follow(cam: Camera3D, others: Array) -> void:
 			_motion.reset()
 	update(views, false, planes)
 
-## Only non-shadow-casting colour batches enter this path. Each outward
+## Each outward
 ## plane gives a lower bound on the gap to the camera's visible volume.
 ## Straddling a boundary always keeps the entire block. Old indices have
 ## no 3D bounds and use the enclosing disc for every camera as before.
@@ -297,7 +313,11 @@ func update(views: Array, force := false, planes: Array = []) -> void:
 		return
 	var begin_us := Time.get_ticks_usec() if _diagnose else 0
 	var now := Time.get_ticks_msec()
-	if force or _changed(views) or _turned(planes) or prediction.distance_squared_to(_planned) >= 16.0 * 16.0:
+	# An off-camera wall can cast into the view even at sunrise. Use the
+	# requested quality, including while Siesta temporarily holds shadows.
+	var shadows: bool = stream_walls and int(Settings.data.get("shadows", 0)) > 0
+	if force or shadows != _shadows or _changed(views) or _turned(planes) or prediction.distance_squared_to(_planned) >= 16.0 * 16.0:
+		_shadows = shadows
 		_views = views.duplicate()
 		_planes = planes
 		_planned = prediction
@@ -310,7 +330,7 @@ func update(views: Array, force := false, planes: Array = []) -> void:
 			shot.y = minf(shot.y, 300.0)
 		_turn += 1
 		for b: Block in blocks.values():
-			b.gap = INF
+			b.gap = 0.0 if b.caster and shadows else INF
 			for i in views.size():
 				var gap := distance(b.rect, views[i]) if planes.is_empty() else _gap(b, views[i], planes[i])
 				b.gap = minf(b.gap, gap)

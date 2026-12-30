@@ -24,6 +24,7 @@ const MAKES := ["panda", "cuatrolatas", "z15", "z15", "julietta"]
 const UNSEEN := 40.0
 
 var parte := ""
+var _street_paving := 0
 var trees_put: Array = []
 var parked: Array = []
 var laid: Array = []                             # the polygons of ground laid, for the self-test
@@ -464,3 +465,26 @@ func _process(delta: float) -> void:
 		var game = W.get_parent()
 		if game != null and "clock" in game:
 			_tend_cars(game)
+
+
+## Preserve the original split between the walkable surface and the scenery.
+## The caller still installs the lamps, trees and paths after both passes.
+func _build_street_shell(with_floor := true) -> void:
+	var cache = load("res://scripts/sitios_cache.gd")
+	cache.street(self, _make_street_shell.bind(with_floor))
+
+func _make_street_shell(with_floor: bool) -> void:
+	if with_floor:
+		call("_suelo_" + parte)
+		_commit()
+		_street_paving = get_child_count()
+		_register_street_floor()
+	call("_obra_" + parte)
+	home()
+	_commit()
+
+func _register_street_floor() -> void:
+	for i in _street_paving:
+		var c := get_child(i)
+		if c is MeshInstance3D:
+			MapData.slabs_add(c.mesh, transform * c.transform)

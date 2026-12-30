@@ -463,10 +463,8 @@ func _draw() -> void:
 		_label(Loc.t("maxi_copa"),Rect2(87,120,286,40),22,MINT,true)
 		var title: String = Loc.t("maxi_pista_"+track.site)
 		var tips: String = Loc.t("maxi_normas" if track.site=="cristo" else "maxi_normas_"+track.site)
-		var inputs := [Controls.glyph("accel"),Controls.glyph("brake"),"Stick"] if Controls.pad else [Controls.key_name("forward"),Controls.key_name("back"),Controls.key_name("left")+"/"+Controls.key_name("right")]
+		var inputs := [Controls.glyph("accel"),Controls.glyph("brake"),Loc.t("key_stick")] if Controls.pad else [Controls.key_name("forward"),Controls.key_name("back"),Controls.key_name("left")+"/"+Controls.key_name("right")]
 		var slide: String = Loc.t("handbrake_race") if Touch.on else Controls.glyph("handbrake")
-		if slide=="Space":
-			slide = Loc.t("vg_space")
 		var lines := [tips,Loc.t("maxi_touch") if Touch.on else Loc.t("maxi_drive")%inputs,Loc.t("maxi_hand")%slide]
 		var go: String = Loc.t("maxi_start")
 		if stage=="result":

@@ -97,16 +97,54 @@ def verify_indoor_bounds(rooms: pathlib.Path, log: str) -> None:
                            f'unexpected {sorted(names - INDOOR_SCRIPTS)}; see caches_envio log')
 
 
-def expected_places(project: pathlib.Path) -> set[str]:
+def expected_streets(project: pathlib.Path) -> set[str]:
+    """Derive the Android manifest from the actual build_part loops."""
+    scripts = project / "scripts"
+    source = (scripts / "sitios_cache.gd").read_text(encoding="utf8")
+
+    def names(text, constant):
+        match = re.search(r'^const ' + re.escape(constant) + r' := (\[.*\])', text, re.M)
+        if not match:
+            raise ValueError(f"Missing street list {constant}")
+        values = json.loads(match[1])
+        if (not isinstance(values, list) or not values and constant != 'STREET_LIVE'
+                or not all(isinstance(v, str) and re.fullmatch('[a-z0-9_]+', v) for v in values)
+                or len(values) != len(set(values))):
+            raise ValueError(f"Invalid street list {constant}")
+        return values
+
+    result = set()
+    for route in names(source, 'STREETS'):
+        text = (scripts / f"{route}.gd").read_text(encoding="utf8")
+        loop = re.search(r'for which: String in (\w+):', text)
+        if not loop or '__' in route:
+            raise ValueError(f"Invalid street builder {route}")
+        for part in names(text, loop[1]):
+            result.add(f"_street_{route}__{part}")
+    live = set(names(source, 'STREET_LIVE'))
+    if not live <= result:
+        raise ValueError(f"Unknown STREET_LIVE entries {sorted(live - result)}")
+    return result - live
+
+
+def expected_places(project: pathlib.Path, *, movil: bool = False) -> set[str]:
     """Use the allowlist embedded in the exact project being baked."""
     source = (project / "scripts" / "sitios_cache.gd").read_text(encoding="utf8")
-    match = re.search(r"^const PLACES := \{(.*?)^\}", source, re.M | re.S)
-    if not match:
-        raise ValueError("Missing PLACES in sitios_cache.gd")
-    names = re.findall(r'"(_build_[a-z0-9_]+)"\s*:', match[1])
-    if not names or len(names) != len(set(names)):
-        raise ValueError("Invalid place list")
-    return set(names)
+    groups = ['PLACES']
+    if movil:
+        groups.extend(['PC_PLACES', 'PC_EXTERIORS', 'MOBILE_ONLY'])
+    result = set()
+    for group in groups:
+        match = re.search(r"^const " + group + r" := \{(.*?)^\}", source, re.M | re.S)
+        if not match:
+            raise ValueError(f"Missing {group} in sitios_cache.gd")
+        names = re.findall(r'"(_build_[a-z0-9_]+)"\s*:', match[1])
+        if not names or len(names) != len(set(names)) or result.intersection(names):
+            raise ValueError(f"Invalid place list in {group}")
+        result.update(names)
+    if movil:
+        result.update(expected_streets(project))
+    return result
 
 
 def make(project: pathlib.Path, movil: bool, casas: bool = False, lite: bool = False, sitios: bool = False,
@@ -200,8 +238,8 @@ def _make(project, movil, casas, lite, sitios, interiores, profile, user):
                     (out / 'texturas.txt').write_text('\n'.join(sorted(set(keys))) + '\n',
                                                        encoding='utf8', newline='\n')
         if sitios:
-            places = re.findall(r'^sitios-envio: (_build_[a-z0-9_]+) written\b', log, flags=re.M)
-            if set(places) != expected_places(project) or len(places) != len(set(places)):
+            places = re.findall(r'^sitios-envio: (_(?:build|street)_[a-z0-9_]+) written\b', log, flags=re.M)
+            if set(places) != expected_places(project, movil=movil) or len(places) != len(set(places)):
                 raise RuntimeError('incomplete place pilot, see logs/caches_envio_*.log')
             directory = out / 'sitios'
             directory.mkdir()

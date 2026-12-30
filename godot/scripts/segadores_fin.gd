@@ -93,14 +93,7 @@ func build_part(world, which: String) -> void:
 	_mats["chapa_roja"] = _sheets(Color(0.74, 0.22, 0.17))
 	_mats["red"] = _alambre()
 	lane = [[cam(0.0), cam(116.5), 3.75], [seg(0.0), seg(117.0), 3.75]]
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	for f: Array in (FAROLAS_SG if parte == "tapia" else []):
 		var p := cam(f[0], f[1])
 		if _farola_cabe_sg(p):
@@ -290,7 +283,8 @@ func _obra_esquina() -> void:
 	_nave_roja(key)
 	# (no house of the map stands here: nobody else knows of it, so no plants inside and no walk drawn across)
 	var plot := ccw([seg(t0, FRENTE_SG), seg(t1, FRENTE_SG), seg(t1, ESQ_D[1]), seg(t0, ESQ_D[1])])
-	W.street_plots.append({"id": "segadores_nave", "cleared": plot})
+	var roof := ccw([seg(t0, d0), seg(t1, d0), seg(t1, ESQ_D[1]), seg(t0, ESQ_D[1])])
+	W.street_plots.append({"id": "segadores_nave", "cleared": plot, "map_outline": roof})
 	MapData.keep_walk_clear(plot)
 
 func _nave_roja(key: String) -> void:

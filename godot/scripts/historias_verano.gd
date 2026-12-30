@@ -80,8 +80,6 @@ func _pending_windows() -> String:
 	return ", ".join(times)
 
 func _towel_hint() -> String:
-	if Loc.lang != "es":
-		return objective(TOWEL)
 	var line: String = Loc.t("mariajo_pista"+str(step(TOWEL)))
 	return line%_pending_windows() if step(TOWEL)==2 else line
 

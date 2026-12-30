@@ -39,13 +39,14 @@ var shrubs: Array = []
 var masts: Array = []
 var hedge: Array = []
 var edges: Array = []                 # the outer edge of each verge
+var _pavements := 0
 
 func build(world) -> void:
-	W = world
-	name = "AvenidaNorte"
-	what = "the north of the Avenida de la Constitución"
-	set_meta("weeds_by_ring", true)          # (matojos.gd: the box round the whole avenue would leave the open fields bare)
-	W.add_child(self)
+	build_exterior(world)
+	finish_exterior()
+
+func bind_avenue() -> void:
+	set_meta("weeds_by_ring", true)
 	_mats["tierra_avenida"] = W._tmat(0xb39470, "tierra", 2.6)
 	_mats["adelfa"] = W._tmat(0x4f7a3c, "leaf", 1.1)
 	_mats["adelfa_clara"] = W._tmat(0x6d9248, "leaf", 1.3)
@@ -53,18 +54,30 @@ func build(world) -> void:
 	for sg in MapData.segs:
 		if String(sg.road["n"]) == "Avenida de la Constitución":
 			axis.append(sg)
+
+func build_exterior(world) -> void:
+	W = world
+	name = "AvenidaNorte"
+	what = "the north of the Avenida de la Constitución"
+	W.add_child(self)
+	bind_avenue()
 	for q: Array in VERGES:
 		_verge(q[0], q[1])
 	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
+	_pavements = get_child_count()
 	for e: PackedVector2Array in edges:
 		_slope(e)
 	for t: Array in TREES:
 		_tree(t)
 	_wall_of_lot()
 	_median()
+	_commit()
+
+func finish_exterior() -> void:
+	for i in _pavements:
+		var c := get_child(i)
+		if c is MeshInstance3D:
+			MapData.slabs_add(c.mesh, transform * c.transform)
 	_lamps()
 	home()
 	_commit()
@@ -234,7 +247,6 @@ func _wall_of_lot() -> void:
 
 ## the lamps of the west side: a tall mast with one arm over the street, every forty metres or so
 func _lamps() -> void:
-	_commit()
 	var z := -838.0
 	while z > -1462.0:
 		for dz: float in [0.0, 4.0, -4.0, 8.0, -8.0]:         # (a few metres either way, clear of the crowns of the trees)

@@ -63,12 +63,19 @@ func run(t,g,pictures: bool) -> void:
 	g.side = null
 	p.tick(0.5,g.player.p)
 	t._check(p.chasing() and p.n.home.distance_to(g.player.p)<2 and p.givers(true).has(p.n) and p.n.is_barking(),"comes after you with a new story")
-	p.tick(0.5,p.n.p+along*36)
-	t._check(not p.chasing() and daily.ready() and p._shop_doors().any(func(q): return q.distance_to(p.n.home)<0.3),"escape sends her back to the shops without penalty")
+	for i in range(9, 40, 3):
+		p.tick(0.5,p.n.p+along*i)
+	t._check(p.chasing() and daily.ready() and p.n.home.distance_to(p.n.p)<10 and not p.n.is_barking(),"follows the player's trail even past the old 30 m limit")
+	g.phone_call = {"npc":"paca"}
+	p.tick(0.5,p.n.p+along*39)
+	t._check(p.chasing() and p.n.home==p.n.p,"a phone call pauses the pursuit")
+	g.phone_call = null
+	p.tick(0.5,p.n.p+along*39)
+	t._check(p.chasing() and p.n.home!=p.n.p,"resumes from beyond the initial sighting radius")
 	g.player.p = p.n.p+along*1.6
 	g.player.sync()
 	p.tick(0.5,g.player.p)
-	t._check(p.chasing() and g.side==null,"she tries again without taking a side slot")
+	t._check(p.chasing() and g.side==null and not p.n.is_barking(),"she waits for interaction without taking a side slot")
 	if pictures:
 		await t._frames(28)
 	var deck := range(40)
@@ -97,7 +104,7 @@ func run(t,g,pictures: bool) -> void:
 	t._check(g.dlg!=null and g.dlg.lines.size()>=3 and _pc(g)==before,"asking for more yields a second monologue")
 	_read(g)
 	stale.call()
-	t._check(g.phase=="free" and g.dlg==null and _pc(g)==before+5 and g.folk.trust("pili")==mini(100,trust+2) and daily.progress()==1,"only one daily reward, separate from greeting")
+	t._check(g.phase=="free" and g.dlg==null and _pc(g)==before+3 and g.folk.trust("pili")==mini(100,trust+2) and daily.progress()==1,"only one daily reward, separate from greeting")
 	if pictures:
 		await t._shot("pili_diaria")
 	var slot: Dictionary = JSON.parse_string(JSON.stringify(g._slot_data(g.si)))
@@ -107,7 +114,7 @@ func run(t,g,pictures: bool) -> void:
 	t._check(not daily.ready() and not p.chasing() and daily.progress()==1,"same day after save round trip")
 	p.talk(p.n)
 	_read(g)
-	t._check(_pc(g)==before+5 and g._ask==null,"ordinary repeat chat pays nothing")
+	t._check(_pc(g)==before+3 and g._ask==null,"ordinary repeat chat pays nothing")
 	var heard := [0]
 	var replies := [1]
 	var complete := true
@@ -124,7 +131,7 @@ func run(t,g,pictures: bool) -> void:
 		var current := int(data.last)
 		complete = complete and not heard.has(current) and daily.progress()==day+1 and data.get("badge",false)==(day==39)
 		heard.append(current)
-	t._check(complete and replies.size()==18 and replies.has(0) and replies.has(2) and replies.has(3) and _pc(g)==before+200,"all answers and 40 different confidences with one payment per day")
+	t._check(complete and replies.size()==18 and replies.has(0) and replies.has(2) and replies.has(3) and _pc(g)==before+120,"all answers and 40 different confidences with one payment per day")
 	var page: Dictionary = g._agenda_page("log_side")
 	t._check(page.cards.any(func(card): return card.id=="pili_diaria" and card.note.contains(Loc.t("pili_logro"))) and g.hud.card_title.text==Loc.t("pili_logro"),"hidden award persists in the mission book")
 	if pictures:

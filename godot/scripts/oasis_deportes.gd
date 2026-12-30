@@ -295,8 +295,8 @@ func rear(a: Vector2,b: Vector2) -> void:
 func court(x: float,s: float,w: float,d: float,surface: int,mode: String) -> void:
 	floor_strip(x,s,w,d,surface,0.003)
 	var across := w>d
-	var half := (8.7 if mode=="futsal" else (4.9 if mode=="padel" else 5.48))
-	var reach := 18.5 if mode=="futsal" else (9.89 if mode=="padel" else 11.89)
+	var half := (8.7 if mode=="futsal" else 5.48)
+	var reach := 18.5 if mode=="futsal" else 11.89
 	var l := (Vector2(reach,half) if across else Vector2(half,reach))
 	var c := Vector2(x+w/2,s+d/2)
 	var mark := 0xe7ede5
@@ -316,8 +316,8 @@ func court(x: float,s: float,w: float,d: float,surface: int,mode: String) -> voi
 				H.box(c.x+post-0.055,g-0.08,sy,0.11,2.1,0.11,mark)
 			H.box(c.x-1.555,g+2.01,sy,3.11,0.11,0.11,mark)
 		return
-	var service := 6.95 if mode=="padel" else 6.4
-	var alley := 0.0 if mode=="padel" else 1.37
+	var service := 6.4
+	var alley := 1.37
 	for side in [-1,1]:
 		var lo: float = half-alley
 		if across:
@@ -338,19 +338,29 @@ func court(x: float,s: float,w: float,d: float,surface: int,mode: String) -> voi
 
 func courts() -> void:
 	for i in 3:
-		var x := 18.2+12.32*i
-		court(x,-6.43,10.22,20.05,[0x648f7a,0xb37460,0x5388a5][i],"padel")
-		for pair in [[Vector2(x,-6.43),Vector2(x+10.22,-6.43)],[Vector2(x,13.62),Vector2(x+10.22,13.62)],
-				[Vector2(x,-6.43),Vector2(x,13.62)],[Vector2(x+10.22,-6.43),Vector2(x+10.22,13.62)]]:
-			var run := frame(pair[0],pair[1])
-			mesh_panel(0,run,gy(run/2),4.05 if run<11 else 3.13,0,0x263e37)
+		# Level the three courts on the existing strip. Leave a path by
+		# the projecting corner of the entrance building on the east.
+		var cx := 23.31+11.65*i
+		var centre := at(cx,3.595)
+		var high := -INF
+		var low := INF
+		for j in 6:
+			for k in 11:
+				var h := MapData.height(at(cx-5+2*j,-6.405+2*k))
+				high = maxf(high,h)
+				low = minf(low,h)
+		var track := preload("res://scripts/pista_padel.gd").new()
+		H.add_child(track)
+		track.position = Vector3(centre.x,high+0.065,centre.y)-H.position
+		track.rotation.y = -U.angle()
+		track.build(i,high-low+0.18)
 	floor_strip(80,-7.55,36.4,20.33,0x729179,-0.009)
 	court(85,-4.23,26.4,13.69,0xb56951,"tennis")
 	court(32.4,32.07,18.1,36.12,0x528db7,"tennis")
 	court(50.57,32.07,18.13,36.12,0x5184a6,"tennis")
 	court(71.89,23.95,29.88,44.1,0x417e9f,"futsal")
 	frame(Vector2.ZERO,Vector2.RIGHT)
-	for lamp in [Vector2(17,4),Vector2(41.8,4),Vector2(53.8,4),Vector2(76.4,12),
+	for lamp in [Vector2(17,4),Vector2(40.78,4),Vector2(53.8,4),Vector2(76.4,12),
 			Vector2(111.6,12),Vector2(31,40),Vector2(31,61),Vector2(70.29,36),Vector2(70.29,60),
 			Vector2(103,36),Vector2(103,60)]:
 		var y := gy(lamp.x,lamp.y)

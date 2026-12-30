@@ -92,7 +92,7 @@ func run(t) -> void:
 				var def := _def_of(j)
 				props.append(_route_json(X.build_route(def), def))
 	var atajos: Array = []
-	for nm in ["atajo_clavel", "atajo_sanfrancisco", "atajo_pinta", "atajo_plata", "atajo_sopiss", "atajo_sol", "atajo_bienvenida", "atajo_gallinero"]:
+	for nm in ["atajo_clavel", "atajo_sanfrancisco", "atajo_pinta", "atajo_plata", "atajo_sopiss", "atajo_sol", "atajo_bienvenida", "atajo_gallinero", "atajo_arcos", "atajo_arroyuelo"]:
 		var a = g.world.get(nm)
 		if a == null:
 			continue

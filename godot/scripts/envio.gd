@@ -43,10 +43,16 @@ static func sello() -> String:
 static func fetch(name: String) -> bool:
 	if sello() == "" or OS.get_cmdline_user_args().has("--sin-envio") or MapData.town != "":      # (what is shipped is Madridejos's)
 		return false
+	return fetch_to(name, user_path(name))
+
+## The caller chooses the town and destination on the main thread. Only one
+## install at a time may update the receipt, including during house loading.
+static func fetch_to(name: String, dst: String) -> bool:
+	if sello() == "" or OS.get_cmdline_user_args().has("--sin-envio"):
+		return false
 	var src := DIR + name
 	if not FileAccess.file_exists(src):
 		return false
-	var dst := user_path(name)
 	var prefix := name + " "
 	var mark := prefix + sello()
 	var previous := ""

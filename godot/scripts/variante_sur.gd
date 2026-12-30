@@ -433,6 +433,9 @@ func _disco(y: float,r: float,rim: int,plate: int) -> void:
 	_xf = keep
 
 func _senal(kind: String,p: Vector2,look: Vector2) -> void:
+	_street_post(_draw_senal.bind(kind,p,look))
+
+func _draw_senal(kind: String,p: Vector2,look: Vector2) -> void:
 	match kind:
 		"adelantar":
 			_poste(p,look,2.5)

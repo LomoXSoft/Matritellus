@@ -30,7 +30,7 @@ const KEY := {"felipe": "est_felipe", "ecoletas": "est_eco", "alcalde": "est_alc
 const LINES := {"felipe": "est_felipe", "ecoletas": "est_eco", "alcalde": "alcalde_est"}
 const TITLE := "est_title"
 const KEYS := ["est_seen", "est_called", "est_met", "est_on", "est_felipe", "est_eco", "est_alcalde", "est_tres", "est_tres_rung",
-	"est_listo", "est_open_h", "est_done", "est_done_h", "est_koke"]
+	"est_listo", "est_open_h", "est_done", "est_done_h", "est_koke", "est_taquilla"]
 
 var G
 var _t := 0.0
@@ -172,7 +172,10 @@ func tick(dt: float) -> void:
 		"open":
 			if G.stats.has("est_open_h") and _rung != "thanks" and calm and now_h() >= float(G.stats["est_open_h"]) + THANKS_AFTER_H:
 				_rung = "thanks"
-				G.llamadas.ring({"npc": "alberto", "lines": "est_gracias", "plain": true,
+				var thanks: Array = Loc.t("est_gracias").duplicate()
+				if int(G.stats.get("bus_viajes", 0)) == 0:
+					thanks.append(Loc.t("est_billete") % G.autobuses.FARE)
+				G.llamadas.ring({"npc": "alberto", "lines": "est_gracias", "say": thanks, "plain": true,
 					"valid": func(): return stage() == "open", "after": _reward})
 
 func _called() -> void:

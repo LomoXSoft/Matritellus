@@ -206,6 +206,7 @@ var _doors_open: Node3D          # the new front's glass doors standing open...
 var _doors_shut: Node3D          # ...or shut
 var state := "viejo"             # the front: "viejo" (as it is), "abierto" (done up, open), "cerrado" (done up, shut)
 var _sign_glow: OmniLight3D
+var _reflection: ReflectionProbe
 var _front_open: Node3D
 var _posters: Array = []         # the two by the shutter
 var _confetti: Array = []        # CPUParticles3D
@@ -887,15 +888,6 @@ func _hall_dress(r: Node3D) -> void:
 	var seat := drv * Vector3(0.0, 0.42, 1.25)
 	rally_seat = INSIDE + Vector2(seat.x, seat.z)
 	driving_cabinet(r,drv)
-	var probe := ReflectionProbe.new()                                                 # (the floor shines with the neon)
-	probe.size = Vector3(W * 2.0, H, D)
-	probe.position = Vector3(0.0, H / 2.0, D / 2.0)
-	probe.box_projection = true
-	probe.interior = true
-	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR                                # (no daylight in here: a dim violet instead of the sky's)
-	probe.ambient_color = Color(0.1, 0.07, 0.16)
-	r.add_child(probe)
 
 ## The same racing cabinet can be built in another room without moving the arcade seat.
 func driving_cabinet(r: Node3D,drv: Transform3D) -> void:
@@ -1055,12 +1047,30 @@ func approach(pp: Vector2, inside: bool) -> void:
 			return
 	_hall_models(true)
 
+## The camera can see this set from other interiors. Defer the atlas until a real
+## visit, after the machines are in place, and reuse the same capture on return.
+func prepare_visit(into: bool) -> void:
+	if into:
+		ensure_models()
+
 ## Direct arrival (teleport, or the end of the street scene): never reveal
 ## an incomplete room. Normally the approach already did all of this.
 func ensure_models() -> void:
 	if not models_ready:
 		prepare_models()
 		_hall_models(true)
+	if _reflection != null:
+		return
+	var probe := ReflectionProbe.new()                                                 # (the floor shines with the neon)
+	probe.size = Vector3(W * 2.0, H, D)
+	probe.position = Vector3(0.0, H / 2.0, D / 2.0)
+	probe.box_projection = true
+	probe.interior = true
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR                                # (no daylight in here: a dim violet instead of the sky's)
+	probe.ambient_color = Color(0.1, 0.07, 0.16)
+	_hall.add_child(probe)
+	_reflection = probe
 
 func _exit_tree() -> void:
 	# A trip may unload Madridejos between a request and its collection.

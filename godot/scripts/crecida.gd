@@ -321,10 +321,8 @@ func _suena(dt: float) -> void:
 
 func _altavoz(what: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
-	var st: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % what)
-	st.loop = true
 	p.bus = "SFX"
-	p.stream = st
+	p.stream = Ambience._stream(what, true)  # collect the storm's prefetch
 	p.volume_db = -60.0
 	add_child(p)
 	return p

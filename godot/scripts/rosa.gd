@@ -117,6 +117,9 @@ func _jardin() -> void:
 		ball(MapData.at(Vector2(q[0], q[1]), g * 0.75 + 0.5), g, [0x4f7034, 0x5f7d38, 0x456030][rng.randi() % 3], 1.15, 9, 6)
 
 func _bolardo(p: Vector2) -> void:
+	_street_post(_draw_bolardo.bind(p),"bollard")
+
+func _draw_bolardo(p: Vector2) -> void:
 	home()
 	var o := MapData.at(p, 0.0)
 	for k in 5:

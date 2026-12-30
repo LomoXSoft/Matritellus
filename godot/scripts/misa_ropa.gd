@@ -56,7 +56,7 @@ static func sunday(look: Dictionary, voice: String) -> Dictionary:
 		"old_f":
 			look["top"] = [CharaS.ABRIGO, CharaS.ABRIGO, CharaS.VESTIDO_MISA].pick_random()
 			look["shirt"] = (DRESSES if int(look["top"]) == CharaS.VESTIDO_MISA else COATS).pick_random()
-			look["hat"] = "mantilla" if randf() < 0.45 else ""
+			look["hat"] = ["mantilla", "mantilla_encaje"].pick_random() if randf() < 0.45 else ""
 		"old_m":
 			look["top"] = CharaS.AMERICANA
 			look["shirt"] = JACKETS.pick_random()

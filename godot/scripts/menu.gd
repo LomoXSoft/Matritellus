@@ -27,6 +27,7 @@ const GROW := 1.08
 const WALL_W := 1000.0                    # the wall at least this wide: a long low wall, not a square (the user, 23 Nov 2026:
                                           # "lo haría más panorámico, está muy cuadrado (o incluso alargado verticalmente)")
 const PLINTH := 56.0
+const WALL_FOOT := PLINTH + 22.0
 const FIGURES := "res://assets/menu/quijote_sancho.svg"      # Don Quijote and Sancho in black sheet, as on the sign at the
                                           # old road's entrance (the user, 23 Nov 2026: "pondría alguna marca de ladrillo y
                                           # alguna pequeña grieta, un quijote y sancho en figuras negras en un lado, todo para
@@ -85,6 +86,7 @@ static func dense_font() -> Font:
 	return _dense
 
 var builder: Callable
+var over_wall := false           # The loading screen already paints the wall behind this menu.
 var page := ""
 var sel := 0
 var capture = null              # a Callable waiting for the next key press (key rebinding)
@@ -286,7 +288,7 @@ func rebuild() -> void:
 	# credits and the how-to, 7 Dec 2026)
 	var big_rows := _skin == "" and _items.all(func(it): return it.get("plain", false) or int(it.get("size", 26)) >= 24) \
 		and not _items.any(func(it): return it.get("plain", false) and String(it.get("text", "")).length() > 60)
-	_list.add_theme_constant_override("separation", -8 if big_rows else 3)
+	_list.add_theme_constant_override("separation", 6 if page == "lang_pick" else (-8 if big_rows else 3))
 	if sel < 0 or sel >= _items.size() or (_items[sel].get("plain", false) or _items[sel].has("meter") or _items[sel].has("progress")):
 		sel = 0
 		while sel < _items.size() - 1 and (_items[sel].get("plain", false) or _items[sel].has("meter") or _items[sel].has("progress")):
@@ -411,11 +413,36 @@ func rebuild() -> void:
 				_gleam(l, String(it.get("badge", "")))
 			if i == sel:
 				_mark(l)
-		_list.add_child(l)
+		if page == "lang_pick":
+			_language_cell(l, i)
+		else:
+			_list.add_child(l)
 	if not _win_rows.is_empty():
 		_list.add_child(_more_row(1, _items.size() - last))
 	queue_redraw()
 	_redraw_when_laid_out()
+
+## Two equal tap targets per row. The label keeps its natural size for the painted underline.
+func _language_cell(label: Label, i: int) -> void:
+	if i % 2 == 0:
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 12)
+		_list.add_child(row)
+	var cell := CenterContainer.new()
+	cell.custom_minimum_size = Vector2(456, 84)
+	cell.set_meta("menu_i", i)
+	_list.get_child(-1).add_child(cell)
+	cell.add_child(label)
+
+func _language_move(dx: int, dy: int) -> void:
+	# Wrap within the playable entries of each column.
+	var column := sel % 2
+	var rows := ceili((_items.size() - column) / 2.0)
+	var row := floori(sel / 2.0)
+	var target := posmod(row + dy, rows) * 2 + (column if dx == 0 else 1 - column)
+	if target < _items.size() and target != sel:
+		_move(target - sel)
 
 ## A long text in a box of its own height that scrolls (the user, 7 Dec 2026, of the credits: "una letra más grande y
 ## una distribución más legible y organizada estaría mejor, hacemos un scroll y ya está"). A line "Heading: the rest"
@@ -423,8 +450,35 @@ func rebuild() -> void:
 ## a gap; the lines carry the pictures of buttons (Controls.fill: a pad player's how-to); the wheel, the stick, the keys
 ## and a finger move it (_unhandled_input), and a rebuild of the page leaves it where it was.
 func _resize_reading_page() -> void:
-	if visible and Touch.on and is_instance_valid(_scroll):
+	if visible and is_instance_valid(_scroll):
 		rebuild()
+
+## The box is centred. Reserve the deeper edge (the skirting) on both sides,
+## plus room for its shadow. Let the translated title and Back keep their size.
+func _fit_reading_page(sc: ScrollContainer, preferred: float) -> void:
+	if not is_instance_valid(sc) or sc != _scroll or not visible:
+		return
+	var fixed := _box.get_combined_minimum_size().y - sc.get_combined_minimum_size().y
+	var available := floorf(size.y - 2.0 * (WALL_FOOT + 16.0) - fixed)
+	if available >= preferred:
+		return
+	var col := sc.get_child(0) as VBoxContainer
+	var cut := 0.0
+	# Finish the first view on a whole gesture page, key row or credit.
+	# A heading alone at the bottom looks like another menu choice.
+	for block in col.get_children():
+		if block.get_script() == preload("res://scripts/tutorial_tactil.gd"):
+			cut = block.compact_page()
+			break
+		if block is GridContainer:
+			for i in range(0, block.get_child_count(), 2):
+				var bottom: float = block.position.y + maxf(block.get_child(i).get_rect().end.y, block.get_child(i+1).get_rect().end.y)
+				if bottom > available:
+					break
+				cut = bottom
+		elif block.get_rect().end.y <= available and not (page == "credits" and block is Label):
+			cut = block.get_rect().end.y
+	sc.custom_minimum_size.y = maxf(1.0, minf(available, cut + 3.0) if cut > available * 0.68 else available)
 
 func _scroll_text(it: Dictionary) -> Control:
 	var wide := int(it.get("width", 800))
@@ -523,6 +577,7 @@ func _scroll_text(it: Dictionary) -> Control:
 		after.custom_minimum_size = Vector2(0, 12)
 		col.add_child(after)
 	_scroll = sc
+	col.sort_children.connect(_fit_reading_page.bind(sc, sc.custom_minimum_size.y), CONNECT_DEFERRED)
 	var restore := [_scroll_y]
 	bar.changed.connect(func():
 		if restore[0] > 0.0 and bar.max_value - bar.page >= restore[0] - 1.0:
@@ -571,7 +626,7 @@ func _dress_heads() -> void:
 	if _skin == "":
 		_title.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 		_title.add_theme_font_override("font", paint_font())
-		_title.add_theme_font_size_override("font_size", 52)
+		_title.add_theme_font_size_override("font_size", 66 if page == "lang_pick" else 52)
 		_sub.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 		_sub.add_theme_font_override("normal_font", paint_font())
 		_sub.add_theme_font_size_override("normal_font_size", 22)
@@ -616,7 +671,7 @@ func chosen() -> Label:
 	return null
 
 ## the empty wall at both sides of the words: where the lime has come away and the brick shows, a few small cracks,
-## and on the right Don Quijote and Sancho cut out of black sheet, standing on the skirting
+## and Don Quijote and Sancho cut out of black sheet, standing on the skirting
 func _draw_wear(r: Rect2, plinth_y: float) -> void:
 	var b := _ink_rect()
 	var lx0 := r.position.x + 18.0
@@ -625,28 +680,49 @@ func _draw_wear(r: Rect2, plinth_y: float) -> void:
 	var rx1 := r.end.x - 18.0
 	var left_w := lx1 - lx0
 	var right_w := rx1 - rx0
+	var buttons := Touch.on and not Touch._direct_menu(self) and plinth_y > size.y - Touch.BACK_CLEARANCE.y
 	if left_w > 70.0:
 		var lm := (lx0 + lx1) * 0.5
 		_brick_patch(Vector2(lm - left_w * 0.08, r.position.y + (plinth_y - r.position.y) * 0.42), Vector2(minf(68.0, left_w * 0.36), 36.0), 3)
-		_brick_patch(Vector2(lx0 + left_w * 0.72, plinth_y - 34.0), Vector2(minf(46.0, left_w * 0.24), 22.0), 8)
 		_crack(Vector2(lx0 + left_w * 0.3, r.position.y + 26.0), PI * 0.5 + 0.25, 70.0, 11)
-		_crack(Vector2(lx0 + left_w * 0.55, plinth_y), -PI * 0.5 - 0.2, 40.0, 5)
+		if not (over_wall and buttons):
+			_brick_patch(Vector2(lx0 + left_w * 0.72, plinth_y - 34.0), Vector2(minf(46.0, left_w * 0.24), 22.0), 8)
+			_crack(Vector2(lx0 + left_w * 0.55, plinth_y), -PI * 0.5 - 0.2, 40.0, 5)
 	if right_w > 70.0:
 		_brick_patch(Vector2(rx0 + right_w * 0.62, r.position.y + 64.0), Vector2(minf(40.0, right_w * 0.22), 22.0), 14)
 		_crack(Vector2(rx0 + right_w * 0.2, r.position.y + 30.0), PI * 0.5 - 0.3, 52.0, 21)
-	if Touch.on and plinth_y > size.y - Touch.BACK_CLEARANCE.y:
-		rx1 = minf(rx1,size.x - Touch.BACK_CLEARANCE.x - 6.0)
-		right_w = rx1 - rx0
-	if right_w > 110.0:
-		if _figs == null and ResourceLoader.exists(FIGURES):
+	var figures := _figure_rect(r, plinth_y, b, buttons)
+	if figures.has_area():
+		if _figs == null:
 			_figs = load(FIGURES)
-		if _figs != null:
-			var w := minf(300.0, right_w - 6.0)
-			var h := w * float(_figs.get_height()) / float(_figs.get_width())
-			draw_texture_rect(_figs, Rect2(Vector2((rx0 + rx1 - w) * 0.5, plinth_y - h + 3.0), Vector2(w, h)), false)
+		draw_texture_rect(_figs, figures, false)
+
+func _figure_rect(r: Rect2, plinth_y: float, ink: Rect2, buttons: bool) -> Rect2:
+	const MAX_W := 300.0
+	# quijote_sancho.svg has a 400 × 300 viewBox. The hooves end at y=290.
+	const GROUND := 290.0 / 400.0
+	var left := ink.end.x + 24.0
+	var right := r.end.x - 18.0
+	if over_wall and page == "lang_pick":
+		# The selector's tap targets extend well past the painted word on its last row.
+		left = ink.end.x - 80.0
+	if buttons:
+		right = minf(right, size.x - Touch.BACK_CLEARANCE.x - 6.0)
+		if over_wall:
+			# Only rows at the height of the silhouettes take room away from them.
+			var low := _ink_rect(plinth_y - MAX_W * GROUND - 8.0)
+			left = low.end.x + 12.0
+			var beside_pad := Touch.MENU_CLEARANCES[0].x + 6.0
+			if right - left < MAX_W and low.position.x - 12.0 - beside_pad > right - left:
+				left = beside_pad
+				right = low.position.x - 12.0
+	var width := minf(MAX_W, right - left - 6.0)
+	if width < 104.0:
+		return Rect2()
+	return Rect2((left + right - width) * 0.5, plinth_y - width * GROUND, width, width * 0.75)
 
 ## where there are words (or the crest) on the wall: each line as wide as what it says, not as the column
-func _ink_rect() -> Rect2:
+func _ink_rect(from_y := -INF) -> Rect2:
 	var out := Rect2()
 	var parts: Array = [_crest, _sub, _title, _foot]
 	parts.append_array(_list.get_children())
@@ -654,6 +730,8 @@ func _ink_rect() -> Rect2:
 		if not (c is Control) or not (c as Control).is_visible_in_tree():
 			continue
 		var cr := Rect2((c as Control).global_position - global_position, (c as Control).size)
+		if cr.end.y < from_y:
+			continue
 		var w: float = cr.size.x
 		if c is RichTextLabel:
 			w = float((c as RichTextLabel).get_content_width())
@@ -663,7 +741,11 @@ func _ink_rect() -> Rect2:
 			w = (c as Control).custom_minimum_size.x
 		var one := Rect2(cr.get_center().x - w * 0.5, cr.position.y, w, cr.size.y)
 		out = one if out.size == Vector2.ZERO else out.merge(one)
-	return out if out.size != Vector2.ZERO else Rect2(_box.global_position - global_position, _box.size)
+	if out.has_area():
+		return out
+	if from_y > -INF:
+		return Rect2(size * 0.5, Vector2.ZERO)
+	return Rect2(_box.global_position - global_position, _box.size)
 
 ## a patch where the lime has fallen off: the mortar showing, the bricks in their courses, the lime's broken edge
 func _brick_patch(at: Vector2, size: Vector2, seed_n: int) -> void:
@@ -936,6 +1018,12 @@ func _move(by: int) -> void:
 ## is in, the one whose middle is nearest -- not the first, which took a tap on the top of "Volver al menú principal"
 ## for "Salir del juego" above it
 func _row_at(pos: Vector2) -> int:
+	if page == "lang_pick":
+		for row in _list.get_children():
+			for cell in row.get_children():
+				if cell.get_global_rect().has_point(pos):
+					return cell.get_meta("menu_i")
+		return -1
 	if minigames != null:
 		return minigames.row_at(pos)
 	if preferencias != null:
@@ -1103,7 +1191,11 @@ func _unhandled_input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			return
 	var handled := true
-	if e.is_action_pressed("m_up", true):
+	if page == "lang_pick" and (e.is_action_pressed("m_up", true) or e.is_action_pressed("m_down", true)):
+		_language_move(0, -1 if e.is_action_pressed("m_up", true) else 1)
+	elif page == "lang_pick" and (e.is_action_pressed("m_left", true) or e.is_action_pressed("m_right", true)):
+		_language_move(-1 if e.is_action_pressed("m_left", true) else 1, 0)
+	elif e.is_action_pressed("m_up", true):
 		_move(-1)
 	elif e.is_action_pressed("m_down", true):
 		_move(1)
@@ -1139,10 +1231,11 @@ func _unhandled_input(e: InputEvent) -> void:
 func _draw() -> void:
 	if not visible or book != null:
 		return
-	if preferencias != null or minigames != null:
-		if page != "premium":
-			var panel = minigames if minigames != null else preferencias
-			_draw_wall(panel.get_transform() * panel.WALL,true)
+	if preferencias != null:
+		_draw_wall(preferencias.get_transform() * preferencias.wall,true)
+		return
+	if minigames != null:
+		_draw_wall(minigames.get_transform() * minigames.WALL,true)
 		return
 	if handset != null:
 		return
@@ -1152,9 +1245,13 @@ func _draw() -> void:
 	if _skin in ["libreta","notebook"]:
 		draw_rect(Rect2(Vector2.ZERO,size),Color("351b0c"))
 		return
-	var side := maxf(70.0, (WALL_W - _box.size.x) * 0.5)
-	var r := Rect2(_box.global_position - global_position, _box.size).grow_individual(side, 38, side, PLINTH + 22.0)
-	_draw_wall(r)
+	if over_wall:
+		var k := minf(size.x / 1400.0, size.y / 720.0)
+		_draw_wear(Rect2(Vector2.ZERO, size), size.y - 62.0 * k)
+	else:
+		var side := maxf(70.0, (WALL_W - _box.size.x) * 0.5)
+		var r := Rect2(_box.global_position - global_position, _box.size).grow_individual(side, 38, side, WALL_FOOT)
+		_draw_wall(r)
 	_draw_stroke()
 	_draw_slider()
 

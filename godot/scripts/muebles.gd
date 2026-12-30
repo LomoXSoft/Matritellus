@@ -261,7 +261,27 @@ func owned(id: String) -> int:
 			n+=1
 	return n
 
+func inspect_painting(pose := false) -> void:
+	tick()
+	if not G.pintadas.exhibiting() or state.is_empty():
+		return
+	var id: String = Cat.PORTRAITS[0] if pose else G.pintadas.painting()
+	receipt = {"store":"chiki","day":G.day_n,"sku":id,"price":Cat.price(id)}
+	panel.inspect_item()
+
 func problem(quantity: int) -> String:
+	if receipt.get("store")=="chiki":
+		var commission: bool = receipt.sku in Cat.PORTRAITS
+		if not G.pintadas.exhibiting() or receipt.day!=G.day_n or (not commission and receipt.sku!=G.pintadas.painting()) \
+				or not is_same(state,G.stats.get("muebles")) or receipt.price!=Cat.price(receipt.sku):
+			return "mob_changed"
+		if quantity!=1:
+			return "mob_qty"
+		if commission and not panel.portrait_ready():
+			return "chiki_painting"
+		if not commission and owned(receipt.sku)>0:
+			return "mob_sold"
+		return "mob_funds" if G.money<receipt.price else ""
 	if receipt.is_empty() or not shops.has(receipt.store):
 		return "mob_changed"
 	var store = shops[receipt.store]
@@ -293,11 +313,13 @@ func store_from_bag(id: String) -> bool:
 	return true
 
 ## Something given back or found, straight into storage: once only, however often it is asked for. True if it is there.
-func gift(id: String) -> bool:
+func gift(id: String, portrait := "") -> bool:
 	if state.is_empty() or not is_same(state,G.stats.get("muebles")) or not Cat.known(id):
 		return false
 	if not state.items.any(func(p): return p.sku==id):
+		if id in Cat.FRAMED and portrait.is_empty(): return false
 		state.items.append({"uid":int(state.next),"sku":id,"room":"","x":0,"z":0,"turn":0})
+		if not portrait.is_empty(): state.items.back().portrait = portrait
 		state.next = int(state.next)+1
 	return true
 
@@ -325,20 +347,31 @@ func buy(quantity: int) -> String:
 	if error!="":
 		return error
 	var id: String = receipt.sku
-	var stock: Dictionary = state.shops[receipt.store]
+	# A unique painting is sold while the player owns it, even after a day change.
+	var gallery: bool = receipt.store=="chiki"
+	var portrait := ""
+	if id in Cat.PORTRAITS:
+		portrait = panel.preview.snapshot()
+		if portrait.is_empty():
+			return "mob_write"
+	var stock: Dictionary = {} if gallery else state.shops[receipt.store]
 	G.money -= int(receipt.price)*quantity
 	for i in quantity:
 		state.items.append({"uid":int(state.next),"sku":id,"room":"","x":0,"z":0,"turn":0})
+		if not portrait.is_empty():
+			state.items.back().portrait = portrait
 		state.next = int(state.next)+1
-	if not Cat.repeatable(id):
+	if not gallery and not Cat.repeatable(id):
 		stock.sold.append(id)
 	if not G.coop and not G._save(G.save_si):
 		state.items.resize(state.items.size()-quantity)
 		state.next = int(state.next)-quantity
-		stock.sold.erase(id)
+		if not gallery:
+			stock.sold.erase(id)
 		G.money += int(receipt.price)*quantity
 		return "mob_write"
-	shops[receipt.store].dentro.show_stock(stock.ids,stock.sold,G.day_n)
+	if not gallery:
+		shops[receipt.store].dentro.show_stock(stock.ids,stock.sold,G.day_n)
 	G._refresh_counts()
 	return ""
 
@@ -349,7 +382,8 @@ func render(items: Array,ghost := -1) -> void:
 			continue
 		var uid := int(p.uid)
 		var node = models.get(uid)
-		if node!=null and node.sku!=p.sku:
+		var chair: String = plan.host(p,items).get("sku","") if p.sku=="manta" else ""
+		if node!=null and (node.sku!=p.sku or (p.sku in ["tapete","manta"] and (node.yarn!=int(p.get("yarn",Product.Yarn.DEFAULT)) or node.draped_on!=chair)) or (p.sku in Cat.FRAMED and node.portrait!=p.get("portrait",""))):
 			node.free()
 			node = null
 		if node==null:
@@ -358,7 +392,7 @@ func render(items: Array,ghost := -1) -> void:
 			if node is Inherited:
 				node.furnish(G.casa,p.sku,uid)
 			else:
-				node.build(p.sku)
+				node.build(p.sku,true,p.get("portrait",""),int(p.get("yarn",Product.Yarn.DEFAULT)),chair)
 			models[uid] = node
 		node.position = plan.centre(p,items)
 		node.rotation.y = -PI*0.5*int(p.turn)
@@ -366,7 +400,7 @@ func render(items: Array,ghost := -1) -> void:
 		if bool(node.get_meta("open",false))!=open:
 			node.set_meta("open",open)
 			for m in node.find_children("*","VisualInstance3D",true,false):
-				m.layers = 1 if open else 1<<10
+				G.casa.set_decor_layer(m, 1 if open else 1<<10)
 		node.body.collision_layer = 0 if uid==ghost or not plan.on_floor(p) else 1
 		if node is Inherited:
 			node.make_room(items.any(func(q): return q.has("on") and int(q.on)==uid and q.room!=""))

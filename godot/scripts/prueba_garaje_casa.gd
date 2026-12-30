@@ -170,6 +170,7 @@ func run(t,g) -> void:
 	g.map_pin = null
 	g.select_mission("none",false,true)
 	await _sales(t,g)
+	t._check(g.stats.get("gar_tip",false),"first purchase sets aside the storage tip")
 	_gate(g)
 	g.entradas.tick(0.7)
 	g.interact()
@@ -181,6 +182,7 @@ func run(t,g) -> void:
 		ui.close()
 		return
 	await t._frames(20)
+	t._check(not g.stats.has("gar_tip") and g.hud.toast_label.text==Loc.t("gp_store"),"storage tip on first collection")
 	await _shot(t,"calle")
 	var old = a.live
 	old.fuel = 0.45

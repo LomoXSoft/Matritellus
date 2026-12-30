@@ -50,6 +50,34 @@ func _painted_surfaces(b: Node3D,col: int,metal: bool) -> int:
 				found += 1
 	return found
 
+func visit(t,g) -> void:
+	var ui = g.taller_panel
+	var cash: int = g.money
+	var phase: String = g.phase
+	t._check(g.cine_lock and g.cam_fixed!=null and g.dlg.lines==Loc.t("xandro_persiana"),"First look at the workshop")
+	if t.shots:
+		g.dlg.cool = 0
+		g.dialog_advance()
+		await t._frames(62)
+		await _photo(t,"persiana")
+	await t._skip_dialog(false)
+	t._check(not g.escenas.on and not g.cine_lock and g.dlg!=null and g.dlg.lines==Loc.t("xandro_chapa"),"Back to Xandro for the offer")
+	await t._skip_dialog(false)
+	t._check(g._ask!=null and g._ask.options.size()==2,"Preview or straight to the race")
+	if g._ask==null: return
+	await _photo(t,"eleccion")
+	g._ask_pick(0)
+	await t._frames(4)
+	t._check(ui.visible and ui.resume_tour.is_valid() and ui.service=="paint","Colour samples first")
+	if not ui.visible: return
+	ui.action("metal")
+	ui.action("swatch_6")
+	ui.action("turn")
+	await _photo(t,"muestra")
+	ui.action("ok")
+	await t._frames(3)
+	t._check(not ui.visible and g.phase==phase and g.money==cash and g.mending==null and not g.stats.has("taller_regalo_usado") and g.dlg!=null and g.dlg.lines[0]==Loc.t("xandro_legal"),"The sample returns to the job without payment or repaint")
+
 func run(t,g) -> void:
 	g.menu.close()
 	g.phase = "free"
@@ -115,10 +143,30 @@ func run(t,g) -> void:
 	await _finish(t,g,bay)
 	t._check(c.paint==0xe6c229 and not c.metallic,"pick an off-catalogue colour")
 	var cash: int = g.money
+	t._check(g.stats.get("taller_reparado",false) and g.stats.get("taller_pintado",false),"Completed work remembered before meeting Xandro")
+	g.stats.xandro_intro = true
 	_tap(g,"horn")
+	ui.action("paint")
+	ui.action("swatch_4")
+	t._check(ui.cost("paint")==0 and ui.cost("metal")==150 and ui.cost("random")==10 and ui.cost("original")==25,"Only a solid colour is a gift")
+	await _photo(t,"regalo")
+	ui.action("ok")
+	ui.action("back")
+	ui.action("back")
+	t._check(not g.stats.has("taller_regalo_usado") and c.paint==0xe6c229,"Cancelling keeps the gift")
+	_tap(g,"horn")
+	ui.action("paint")
+	ui.action("swatch_4")
+	await _finish(t,g,bay)
+	t._check(c.paint==0xef7f1a and g.money==cash and g.stats.get("taller_regalo_usado",false),"Gift billed once at zero")
+	t._check(g.llamadas.pending("xandro") or (g.phone_call!=null and g.phone_call.get("lines","")=="xandro_discreto"),"Xandro's tip follows a real paint job")
+	await t._hush_phone("Xandro's paint tip")
+	g.stats = JSON.parse_string(JSON.stringify(g._slot_data(0))).stats
+	_tap(g,"horn")
+	t._check(ui.cost("paint")==50,"After reload a second colour costs the regular price")
 	ui.action("random")
 	await _finish(t,g,bay)
-	t._check(c.paint!=0xe6c229 and g.money==cash-10,"random always differs")
+	t._check(c.paint!=0xef7f1a and g.money==cash-10,"random always differs")
 	g.money = 1
 	_tap(g,"horn")
 	ui.action("metal")
@@ -193,6 +241,7 @@ func run(t,g) -> void:
 		c.queue_free()
 		await t._frames(4)
 	for sku in ["mobileta","avispino","rula"]:
+		g.money = 800  # Each bike needs its own budget, including the first after the vans.
 		a.grant(sku)
 		g.stats.garaje.selected = sku
 		var b = a._spawn(sku,{"p":pos,"h":h})
@@ -228,7 +277,6 @@ func run(t,g) -> void:
 		t._check(b.paint==paint and not b.metallic,sku+" original finish")
 		g.recadera.dismount(false)
 		a.clear()
-		g.money = 800
 	for bike in [preload("res://scripts/apreta.gd").new(),preload("res://scripts/moto_reparto.gd").new()]:
 		bike.build(false)
 		bike.repaint(0x254196)

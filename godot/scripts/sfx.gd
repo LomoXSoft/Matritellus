@@ -536,6 +536,8 @@ const ACCENTED := {"á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": 
 ##   flat     true = no stress, no rising questions (chanting)
 ##   cadence  true = the last two vowels of every line step down, like the end of a recited prayer
 const VOICES := {
+	"carapaella": {"f0": 151.0, "shape": 1.06, "speed": 23.0, "len": 0.102, "jitter": 0.072, "shake": 0.0, "shake_hz": 0.0},
+	"cagalindes": {"f0": 132.0, "shape": 1.04, "speed": 44.0, "len": 0.067, "jitter": 0.035, "shake": 0.0, "shake_hz": 0.0},
 	"nicasio": {"f0": 143.0, "shape": 1.07, "speed": 36.0, "len": 0.083, "jitter": 0.065, "shake": 0.0, "shake_hz": 0.0},
 	"kid":     {"f0": 300.0, "shape": 1.30, "speed": 36.0, "len": 0.075, "jitter": 0.09, "shake": 0.0, "shake_hz": 0.0},
 	"adult_m": {"f0": 125.0, "shape": 1.00, "speed": 30.0, "len": 0.095, "jitter": 0.05, "shake": 0.0, "shake_hz": 0.0},

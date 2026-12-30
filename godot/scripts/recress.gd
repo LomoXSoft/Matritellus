@@ -31,7 +31,8 @@ const LOOKS := {
 	"katakumba": {"top": 0, "shirt": 0x1b1b1f, "hair": 0x2a1c14, "hair_style": 3, "face": 5, "glasses": 2, "hat": "cap", "hat_color": 0x111111, "build": 1.2, "scale": 1.04},
 	"comentarista": {"top": 1, "shirt": 0xf2f2f2, "hair": 0x5a3a22, "hair_style": 8, "face": 3, "scale": 0.98},
 	"madre_alcalde": {"top": 7, "shirt": 0x6a3d7a, "hair": 0x9a9aa0, "hair_style": 1, "glasses": 1, "earrings": 5, "pendant": 3, "scale": 0.86},
-	"alcaldesa": {"top": 2, "shirt": 0x7a1f3d, "hair": 0x3b2416, "hair_style": 9, "earrings": 6, "pendant": 4, "scale": 0.95},
+	"alcaldesa": {"top": 27, "shirt": 0x8c2145, "hair": 0x46261d, "hair_style": 24, "brows": 5, "eyes": 2, "lashes": 1,
+		"earrings": 5, "pendant": 4, "shoes": 0x351e2c, "shoe_type": 12, "scale": 0.95, "vicky": true},
 }
 
 var G
@@ -133,8 +134,7 @@ func _to(to: String) -> void:
 		G.side["stage"] = to
 
 # ---------------- people ----------------
-## the mayor at the town hall door and the girl at the copy shop's: there all the time (stand-ins, until they have a
-## look and a name of their own)
+## Federico and Virginia start at the town hall and follow rondas.gd outside scenes.
 func _make_people() -> void:
 	var th: Dictionary = MapData.townhall
 	var m := Vector2(th["m"][0], th["m"][1])
@@ -149,6 +149,10 @@ func _make_people() -> void:
 	mayor.h = atan2(n.x, n.y)
 	mayor.home = mayor.p
 	mayor.sync()
+	var wife = G._make_npc("alcaldesa", LOOKS.alcaldesa.duplicate(), "adult_f", mayor.p + tu * 2.4)
+	wife.still = true
+	wife.h = mayor.h
+	wife.sync()
 	var shop = _copy_shop()
 	var stand: Vector2
 	var face: float
@@ -606,7 +610,7 @@ func _clear_front(on: bool) -> void:
 			c.visible = false
 			_cars_hid.append(c)
 	for n in G.npcs:
-		if not is_instance_valid(n) or not n.visible or n.id in ["alcalde", "alcaldesa", "alberto", "katakumba"]:
+		if not is_instance_valid(n) or not n.visible or n.id in ["alcalde", "alberto", "katakumba"]:
 			continue
 		var d: Vector2 = (n.p as Vector2) - sala.shutter(0.0)
 		if absf(d.dot(sala.u) + 8.0) < 42.0 and d.dot(sala.out) > -2.0 and d.dot(sala.out) < 16.0:
@@ -950,7 +954,7 @@ func _hall_people() -> void:
 	_clear_crowd()
 	for k in _inside_people.keys():
 		var n = _inside_people[k]
-		if is_instance_valid(n) and not (n.id in ["alcalde", "alberto"]):
+		if is_instance_valid(n) and not (n.id in ["alcalde", "alcaldesa", "alberto"]):
 			G.npcs.erase(n)
 			G.named.erase(n.id)
 			n.queue_free()
@@ -1303,7 +1307,16 @@ func _night() -> void:
 	var door: Vector2 = sala.shutter(0.4)
 	var stop: Vector2 = sala.shutter(2.4) + sala.u * 0.6       # where he stops, in front of her
 	var her: Vector2 = sala.shutter(2.6) + sala.u * 3.0
-	var wife = G._make_npc("alcaldesa", LOOKS["alcaldesa"].duplicate(), "adult_f", her)
+	# Borrow the neighbour, including her friendship and appearance, for the last scene.
+	var wife = G.named.alcaldesa
+	G.paseos.interrupt(wife)
+	G.paseos.horarios.cancel(wife)
+	G.paseos.settle(wife)
+	G.rondas._at.erase(wife.id)
+	wife.on_feet()
+	wife.visible = true
+	wife.away = false
+	wife.carpeta(false)
 	wife.state = "busy"
 	wife.scene_idle = true
 	_inside_people["alcaldesa"] = wife
@@ -1366,6 +1379,11 @@ func _finished() -> void:
 				n.remove_meta("back")
 			n.state = "idle"
 			n.scene_idle = false
+		elif n.id == "alcaldesa":
+			# Resume her walk from the shutters once the camera lets go.
+			n.scene_idle = false
+			n.state = "idle"
+			n.still = true
 		elif n.id != "katakumba":                 # (Katakumba69 lives at the Recress now)
 			G.npcs.erase(n)
 			G.named.erase(n.id)

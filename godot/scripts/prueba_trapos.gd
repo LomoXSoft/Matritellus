@@ -22,6 +22,10 @@ func run(t,g) -> void:
 	await t._frames(8)
 	t._check(g.phone_call==null and not q._morning(),"Does not call on the day of the mask")
 	g.day_n += 1
+	g.stats.erase("uc_done")
+	t._check(not q._morning(),"Maruja waits for Felipe’s first stool")
+	g.stats.uc_done = true
+	t._check(q._morning(),"The workshop and mask can be completed in either order")
 	await t._frames(10)
 	var rang: bool = g.phone_call!=null and g.phone_call.get("lines")=="trapos_call"
 	t._check(rang,"Maruja rings next morning")

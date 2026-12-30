@@ -1,0 +1,91 @@
+--- a/core/object/SCsub
++++ b/core/object/SCsub
+@@ -7,4 +7,6 @@
+ 
+ env.CommandNoCache("gdvirtual.gen.h", "make_virtuals.py", env.Run(make_virtuals.run))
+ 
+-env.add_source_files(env.core_sources, "*.cpp")
++env_fast = env.Clone()
++env_fast["OPTIMIZELEVEL"] = "-O3"
++env_fast.add_source_files(env.core_sources, "*.cpp")
+--- a/core/templates/SCsub
++++ b/core/templates/SCsub
+@@ -3,4 +3,6 @@
+ 
+ Import("env")
+ 
+-env.add_source_files(env.core_sources, "*.cpp")
++env_fast = env.Clone()
++env_fast["OPTIMIZELEVEL"] = "-O3"
++env_fast.add_source_files(env.core_sources, "*.cpp")
+--- a/scene/main/SCsub
++++ b/scene/main/SCsub
+@@ -3,4 +3,6 @@
+ 
+ Import("env")
+ 
+-env.add_source_files(env.scene_sources, "*.cpp")
++env_fast = env.Clone()
++env_fast["OPTIMIZELEVEL"] = "-O3"
++env_fast.add_source_files(env.scene_sources, "*.cpp")
+--- a/scene/resources/SCsub
++++ b/scene/resources/SCsub
+@@ -24,7 +24,12 @@
+ 
+ scene_obj = []
+ 
+-env.add_source_files(scene_obj, "*.cpp")
++env_fast = env.Clone()
++env_fast["OPTIMIZELEVEL"] = "-O3"
++for unit in env.Glob("*.cpp"):
++    if not unit.name.endswith(".gen.cpp"):
++        compiler = env_fast if unit.name in ('mesh.cpp', 'surface_tool.cpp', 'material.cpp', 'multimesh.cpp', 'array_mesh.cpp', 'primitive_meshes.cpp') else env
++        compiler.add_source_files(scene_obj, [unit])
+ env.scene_sources += scene_obj
+ 
+ # Needed to force rebuilding the scene files when the thirdparty code is updated.
+--- a/scene/3d/SCsub
++++ b/scene/3d/SCsub
+@@ -3,7 +3,12 @@
+ 
+ Import("env")
+ 
+-env.add_source_files(env.scene_sources, "*.cpp")
++env_fast = env.Clone()
++env_fast["OPTIMIZELEVEL"] = "-O3"
++for unit in env.Glob("*.cpp"):
++    if not unit.name.endswith(".gen.cpp"):
++        compiler = env_fast if unit.name in ('node_3d.cpp', 'visual_instance_3d.cpp', 'mesh_instance_3d.cpp') else env
++        compiler.add_source_files(env.scene_sources, [unit])
+ 
+ # Chain load SCsubs
+ if not env["disable_physics_3d"]:
+--- a/core/io/SCsub
++++ b/core/io/SCsub
+@@ -3,4 +3,9 @@
+ 
+ Import("env")
+ 
+-env.add_source_files(env.core_sources, "*.cpp")
++env_fast = env.Clone()
++env_fast["OPTIMIZELEVEL"] = "-O3"
++for unit in env.Glob("*.cpp"):
++    if not unit.name.endswith(".gen.cpp"):
++        compiler = env_fast if unit.name in ('marshalls.cpp', 'file_access.cpp', 'resource.cpp', 'resource_loader.cpp') else env
++        compiler.add_source_files(env.core_sources, [unit])
+--- a/servers/rendering/SCsub
++++ b/servers/rendering/SCsub
+@@ -3,7 +3,12 @@
+ 
+ Import("env")
+ 
+-env.add_source_files(env.servers_sources, "*.cpp")
++env_fast = env.Clone()
++env_fast["OPTIMIZELEVEL"] = "-O3"
++for unit in env.Glob("*.cpp"):
++    if not unit.name.endswith(".gen.cpp"):
++        compiler = env_fast if unit.name in ('rendering_server.cpp', 'renderer_scene_cull.cpp', 'rendering_server_default.cpp') else env
++        compiler.add_source_files(env.servers_sources, [unit])
+ 
+ SConscript("dummy/SCsub")
+ SConscript("renderer_rd/SCsub")

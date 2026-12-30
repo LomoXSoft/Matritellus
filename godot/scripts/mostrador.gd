@@ -43,12 +43,15 @@ const CLERKS := {
 	"boyo": [{"top":1,"shirt":0x236b61,"hair":0x261910,"skin":0xbd8055,"build":.86,"hair_style":13,"brows":1,"face":0,"hat":""},"adult_m"],
 	"frutera_cajal": [{"top":0,"shirt":0xfdf6ec,"mandil":0x2f9a4a,"hair":0x5c3122,"hair_style":15,"lashes":1},"adult_f"],
 	"frutero_zaragoza": [{"top":0,"shirt":0x768fa7,"mandil":0x2f5fb8,"hair":0x533428,"face":8,"hair_style":1},"adult_m"],
-	"cajera_noche": [{"top": 0, "shirt": 0xd8202c, "skin": 0xeab38c, "hair": 0x2b1d16, "hair_style": 1, "brows": 1, "lashes": 1,
-		"face": 0, "build": 1.0, "hat": ""}, "adult_f"],
-	"cajera_mercamona": [{"top": 0, "shirt": 0x2e8b3d, "skin": 0xf1c7a3, "hair": 0x8a5a2b, "hair_style": 35, "brows": 0, "lashes": 1,
-		"earrings": 1, "face": 0, "build": 1.05, "hat": ""}, "adult_f"],
-	"cajera_masahorro": [{"top": 0, "shirt": 0xc8102e, "skin": 0xd9a37c, "hair": 0x1c1612, "hair_style": 15, "brows": 1, "lashes": 1,
-		"face": 0, "build": 1.0, "hat": ""}, "adult_f"],
+	"cajera_noche": [{"top":15, "shirt":0xc92032, "shirt2":0xfff4df, "bottom":3, "shoe_type":14, "shoes":0x292234,
+		"skin":0xeab38c, "hair":0x68606e, "hair_style":1, "brows":0, "brow_color":0x4b3443, "lashes":1, "glasses":8,
+		"glasses_color":0x631637, "earrings":5, "build":1.13, "hat":""}, "adult_f"],
+	"cajera_mercamona": [{"top":39, "shirt":0x157449, "bottom":1, "shoe_type":5, "shoes":0xf9eed6,
+		"skin":0xf1c7a3, "hair":0xb4431c, "hair_style":35, "brows":0, "eyes":1, "eye_color":0x496b3d,
+		"mark":1, "lashes":1, "earrings":12, "build":0.95, "hat":""}, "adult_f"],
+	"cajera_masahorro": [{"top":44, "shirt":0xe8a623, "shoe_type":0, "shoes":0x9b192a,
+		"skin":0xd9a37c, "hair":0x201421, "hair_style":19, "brows":0, "eyes":2, "lashes":2, "mark":2,
+		"earrings":2, "build":1.02, "hat":""}, "adult_f"],
 	"camarero_rize": [{"top": 0, "shirt": 0xf4f1ea, "skin": 0xe9b58c, "hair": 0x1c1612, "hair_style": 23, "brows": 1, "face": 0,
 		"build": 1.1, "hat": ""}, "adult_m"],
 	"dependiente_vet": [{"top": 0, "shirt": 0xe9f2ee, "skin": 0xeab38c, "hair": 0x3a2a1e, "hair_style": 23, "brows": 1, "face": 0,
@@ -60,6 +63,7 @@ const CLERKS := {
 var G
 var boyo
 var watching
+var posts := {}                  # Fixed counter positions, even while the keeper is walking.
 var clerks := {}                 # id -> their figure (npc.gd)
 var _t := 0.0
 var _through = null              # «Hablar»: the clerk whose own talk goes on (talk() lets them by once)
@@ -80,6 +84,7 @@ func setup(game) -> void:
 		n.away = true
 		n.visible = false
 		n.sync()
+		posts[id] = post[0]
 		clerks[id] = n
 		if id=="boyo":
 			boyo = preload("res://scripts/catalogo_boyo.gd").new()
@@ -147,7 +152,7 @@ func shops() -> Array:
 		return out
 	for id in ["frutera_cajal","frutero_zaragoza"]:
 		if clerks.has(id):
-			out.append({"id":id,"place":null,"set":null,"clerk":clerks[id],"goods":Produce.GREENS,"slot":clerks[id].home,"in":false})
+			out.append({"id":id,"place":null,"set":null,"clerk":clerks[id],"goods":Produce.GREENS,"slot":posts[id],"in":false})
 	if boyo!=null:
 		# No recibe objetos de misión. Su surtido se calcula al abrir la sección.
 		out.append({"id":"boyo","place":w.boyo,"set":boyo.inside,"clerk":boyo.clerk,"goods":[],"slot":boyo.inside.counter_front,"in":true})
@@ -500,8 +505,10 @@ func roster_left() -> float:
 
 # The stronger drink takes priority. Both clocks run independently.
 func speed() -> float:
-	if roster_left()>0.0: return 1.4
-	return CAFE_SPEED if coffee_left() > 0.0 else 1.0
+	var pace := 1.4 if roster_left()>0.0 else (CAFE_SPEED if coffee_left()>0.0 else 1.0)
+	if float(G.stats.get("chiki_roll_until",-1.0))>now_h():
+		return maxf(pace,1.2) if G.stats.get("chiki_roll_good",false) else pace*0.75
+	return pace
 
 ## drunk from the bag
 func drink(id := "cafe") -> bool:
@@ -536,7 +543,243 @@ func _process(dt: float) -> void:
 		G.hud.toast(Loc.t("t_cafe_pasa"), 2.8)
 	_had_cafe = left > 0.0
 
-## the cashiers and waiters with no name: at their post while their place is open, gone when it shuts (unseen)
+# Regular walks use the same actor and street graph as the other shopkeepers.
+# Hours only choose a destination. The shop itself decides whether they work.
+var outing := {}
+var _arrived := {}
+
+func _plan(id: String) -> Array:
+	var h: float = G.clock
+	# At most two outings per day. Otherwise they wander near their own door.
+	match id:
+		"taquillera":
+			if h>=21 and h<23.5: return ["comida",23.5]
+			if h>=5 and h<7: return ["parque_estacion",7.0]
+			return ["barrio",24.0]
+		"taquinoche":
+			if h>=7 and h<11: return ["bar",11.0]
+			if h>=16 and h<20.5: return ["cuevas" if G.weekday in [4,5] else "square",20.5]
+			return ["barrio",24.0]
+		"moda_gruta_juanma","moda_gruta_josemi":
+			if h>=14 and h<17: return ["comida",17.0]
+			if h>=18 and h<22: return ["square" if id=="moda_gruta_juanma" else "recreativos",22.0]
+			return ["barrio",24.0]
+		"moda_cantos":
+			if G.weekday==6:
+				if h>=10 and h<16: return ["park",16.0]
+			elif G.weekday in [0,2,4]:
+				if h>=14 and h<17: return ["plazoleta",17.0]
+			elif h>=21:
+				return ["cristo",24.0]
+			return ["barrio",24.0]
+		"moda_tetoqa","moda_romeral","moda_real_grados":
+			if G.weekday==6:
+				if h>=10 and h<14: return ["cristo" if id=="moda_tetoqa" else "bar",14.0]
+				if h>=17 and h<21: return ["square",21.0]
+			else:
+				if h>=14 and h<17:
+					return [{"moda_tetoqa":"bar","moda_romeral":"precios","moda_real_grados":"comida"}[id],17.0]
+				if h>=20.5:
+					return [{"moda_tetoqa":"escaparates","moda_romeral":"bar","moda_real_grados":"square"}[id],24.0]
+			return ["barrio",24.0]
+		"frutera_cajal","frutero_zaragoza":
+			var cajal := id=="frutera_cajal"
+			if G.weekday==6:
+				if cajal and h>=9 and h<16: return ["cristo",16.0]
+				if not cajal and h>=10.5 and h<15: return ["square",15.0]
+			elif G.weekday==5:
+				if h>=14 and h<17: return ["fruteros",17.0]
+			elif G.weekday in [0,2,4]:
+				if h>=14 and h<17:
+					return ["bar" if cajal else "precios",17.0]
+			elif h>=20.5:
+				return ["square" if cajal else "bar",24.0]
+			return ["barrio",24.0]
+		"camarero_rize":
+			# Monday off. Get to the Onis terrace before Blas finishes lunch service.
+			if G.weekday==0 and h>=12 and h<17.5:
+				return ["dos_barras",17.5]
+			if (G.weekday in [4,5] and h>=23) or (G.weekday in [5,6] and h<2):
+				return ["cuevas" if G.fiesta!=null and G.fiesta.open(true) else "pub",2.0]
+			if G.weekday in [1,2] and h>=17: return ["bar",24.0]
+			if G.weekday in [3,6] and h>=19: return ["square",24.0]
+			return ["barrio",24.0]
+		"camarero_onis":
+			if h<2 and G.weekday in [2,5,6]:
+				return ["pub",2.0]
+			if h>=15.5 and h<18:
+				if G.weekday==0 and h<17.5: return ["dos_barras",17.5]
+				if G.weekday!=0: return ["comida",18.0]
+			return ["barrio",24.0]
+		"cajera_noche","cajera_mercamona","cajera_masahorro":
+			if G.weekday==6:
+				# Mercamona is over a kilometre away. Give Trini a head start.
+				var start: float = {"cajera_mercamona":8.0,"cajera_masahorro":9.5,"cajera_noche":10.5}[id]
+				if h>=start and h<16: return ["cajeras",16.0]
+			elif h>=21.5:
+				if id=="cajera_noche" and G.weekday in [0,4]: return ["square",24.0]
+				if id=="cajera_mercamona" and G.weekday in [1,3]: return ["vuelta",24.0]
+				if id=="cajera_masahorro" and G.weekday in [2,5]: return ["comida",24.0]
+		"dependiente_vet":
+			if G.weekday==6:
+				if h>=10.5 and h<14: return ["park",14.0]
+				if h>=17 and h<21: return ["square",21.0]
+			elif h>=14 and h<17:
+				return ["comida",17.0]
+			elif h>=20.5 or (G.weekday==5 and h>=17):
+				return ["park",24.0]
+	return ["barrio",24.0]
+
+# Only used while the business is closed, to allow enough time to walk back.
+func _next_shift(id: String) -> float:
+	var h: float = G.clock
+	match id:
+		"taquillera": return G.taquilla.DAY_FROM
+		"taquinoche": return G.taquilla.DAY_TO
+		"moda_gruta_juanma","moda_gruta_josemi","moda_tetoqa","moda_romeral","moda_cantos","moda_real_grados":
+			if G.weekday!=6 and h<10: return 10.0
+			if id=="moda_tetoqa":
+				if G.weekday<5 and h<17.5: return 17.5
+			elif not id.begins_with("moda_gruta_") and G.weekday!=6 and h<17:
+				return 17.0
+			return -1.0
+		"camarero_onis":
+			if h<8: return 8.0
+			if h<18: return 18.0
+		"camarero_rize":
+			if G.weekday!=0 and h<9: return 9.0
+		"frutera_cajal","frutero_zaragoza":
+			if G.weekday!=6 and h<8: return 8.0
+			if G.weekday<5 and h<17: return 17.0
+		"dependiente_vet":
+			if G.weekday!=6 and h<10: return 10.0
+			if G.weekday<5 and h<17: return 17.0
+		_:
+			if G.weekday!=6 and h<9: return 9.0
+	return -1.0
+
+func _walk_to(kind: String,id: String,home: Vector2) -> Vector2:
+	match kind:
+		"comida":
+			# Blas needs to get back to the Onis for his evening shift.
+			if id=="camarero_onis": return G._pavement(G.world.toti.door)
+		"dos_barras":
+			# Outside the two high tables, clear of the doorway and barrels.
+			return G.world.salv_bar.spot(6.0 if id=="camarero_rize" else 4.25,1.8)
+		"vuelta":
+			# Trini walks a few blocks towards the centre after closing.
+			return G._pavement(home.move_toward(G.world.plaza.spot(0,0),145.0))
+		"cajeras":
+			# Three places within earshot on the open paving outside the town hall.
+			match id:
+				"cajera_noche": return G.world.plaza.spot(-0.6,8.75)
+				"cajera_mercamona": return G.world.plaza.spot(0.6,10.4)
+				_: return G.world.plaza.spot(1.8,8.75)
+		"fruteros":
+			# Outside the terrace. Leave space between the two aprons.
+			return G.world.plaza.spot(-6.3,54.1 if id=="frutera_cajal" else 55.8)
+		"plazoleta":
+			# Across from Calzados Cantos, between the benches and the tree.
+			return Vector2(110.1,229.65)
+		"parque_estacion":
+			return G._pavement(preload("res://scripts/estacion_parque.gd").PERCHOS_MID)
+		"escaparates":
+			return G._pavement(G.world.koketa.dentro.out_spawn)
+		"cristo":
+			var paseo = G.world.paseo
+			return G._pavement(paseo.spot(42,paseo.vc(42)))
+		"precios":
+			if G.world.boyo!=null:
+				return G._pavement(G.world.boyo.door)
+		"cuevas":
+			return G._pavement(G.fiesta.fix_spot())
+	var spots: Array = G.rondas.zones.get(kind,[])
+	if spots.is_empty():
+		return home
+	var to: Vector2 = G.paseos.horarios.closest(spots,home)
+	if kind=="square" and id in G.paseos.SHIFT_CLERKS:
+		# Space out clerks visiting the square individually.
+		to += Vector2.RIGHT * (G.paseos.SHIFT_CLERKS.find(id)-1)*1.25
+	return to
+
+func _clear_outing(n) -> void:
+	outing.erase(n.id)
+	_arrived.erase(n.id)
+	G.paseos.horarios.clear(n.id)
+
+func off_shift(n,room,working: bool,entering: bool) -> bool:
+	var p = G.paseos
+	if p==null:
+		return false
+	var street: bool = room==null
+	if not p.on or (not street and (entering or G.inside_of==room)):
+		if p.out(n):
+			p.recall(n)
+			_clear_outing(n)
+		return false
+	if p._in_dialogue(n) or n.state in ["down","fly"]:
+		return true
+	var trips = p.horarios
+	if working or p._wanted(n) or p._fetch.has(n.id):
+		if p.out(n):
+			p.interrupt(n)
+			if outing.has(n.id):
+				trips.cancel(n)
+				_clear_outing(n)
+			n.still = false
+			p.fetch(n,p.walk_spot(n))
+		return p.out(n)
+	if G.phase not in ["free","play"] or n.state not in ["idle","walk"] or p.corrillo_with(n):
+		return p.out(n) or (street and p.on and not n.away)
+	if not p.out(n):
+		_clear_outing(n)
+		var door: Vector2 = posts[n.id] if street else room.out_spawn
+		# Outdoor sellers leave on foot even when the player is watching.
+		if not p.take(n,door,true,street and not n.away) or not p.out(n):
+			return false
+	if G.eventos!=null and G.eventos.keeper_at(n.id):
+		if outing.has(n.id):
+			_clear_outing(n)
+		return true
+	var home: Vector2 = p.walk_spot(n)
+	var plan := _plan(n.id)
+	var kind: String = plan[0]
+	var end: float = plan[1]
+	var shift := _next_shift(n.id)
+	if shift>0 and trips.return_due(n,home,shift):
+		kind = "volver"
+		end = shift
+	if outing.get(n.id)!=kind:
+		trips.cancel(n)
+		outing[n.id] = kind
+		_arrived.erase(n.id)
+	if _arrived.has(n.id):
+		return true
+	var local := kind in ["barrio","volver"]
+	var to: Vector2 = home if local else trips.destination(n,kind,_walk_to.bind(n.id,home))
+	if not local and n.id.begins_with("cajera_"):
+		n.wspeed = 1.75 # Brisk pace until stroll() takes over at the destination.
+	var result: int = trips.trip(n,kind,to,end,local,home if shift>0 else Vector2.INF,[],false,shift)
+	if result==trips.WAIT:
+		return true
+	p.settle(n)
+	if result==trips.PLACE:
+		p._put(n,p.free_spot(n,to) if n.id.begins_with("moda_") else to)
+	n.home = n.p
+	n.still = true
+	_arrived[n.id] = true
+	if kind in ["fruteros","cajeras","dos_barras"]:
+		# trip() ends within 2.5 m. Finish the last steps to the meeting point.
+		n.home = to
+		if kind in ["cajeras","dos_barras"]:
+			var centre: Vector2 = G.world.salv_bar.spot(5.125,1.8) if kind=="dos_barras" else G.world.plaza.spot(0.6,9.3)
+			var facing: Vector2 = centre-to
+			n.h = atan2(facing.x,facing.y)
+	elif kind!="volver":
+		p.stroll(n,to,85.0 if local else 55.0)
+	return true
+
+## Each clerk's post and opening hours come from the same shop used for sales.
 func _clerks_tick(entering = null) -> void:
 	var stores := shops()
 	watching = null
@@ -565,6 +808,8 @@ func _clerks_tick(entering = null) -> void:
 		if s.is_empty() or (entering != null and entering != s["set"]):
 			continue
 		var here: bool = open(s)
+		if G.paseos!=null and id in G.paseos.SHIFT_CLERKS and off_shift(n,s["set"],here,entering==s["set"]):
+			continue
 		if id == "boyo" and boyo.outside(here,entering == s["set"]):
 			continue
 		var seen: bool = (G.indoors and G.inside_of == s["set"]) if s["in"] else (not G.indoors and G.sees(n.p, 120.0))
@@ -586,6 +831,9 @@ func settle() -> void:
 		var n = clerks[id]
 		for x in shops():
 			if x["clerk"] == n:
+				if G.paseos!=null and id in G.paseos.SHIFT_CLERKS:
+					G.paseos.recall(n)
+					_clear_outing(n)
 				if id == "boyo" and G.paseos != null:
 					G.paseos.recall(n)
 					boyo.reset_walk()

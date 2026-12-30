@@ -433,6 +433,9 @@ func _tuft(out: Array, at: Vector2, straw: Array, green: Array) -> void:
 	var turn := _r.randf() * TAU
 	var bs := Basis(Vector3.UP, turn).scaled(Vector3(s * _r.randf_range(0.85, 1.25), s * _r.randf_range(0.8, 1.2), s * _r.randf_range(0.85, 1.25)))
 	var c: Color = green[_r.randi() % green.size()] if _r.randf() < 0.35 else straw[_r.randi() % straw.size()]
+	# Consume the first tuft's draws even on a slab. The second shares its seed.
+	if _m.on_hard_surface(at):
+		return
 	var y: float = MapData.height(at) + ROAD_Y - 0.02
 	out.append_array([bs.x.x, bs.y.x, bs.z.x, at.x, bs.x.y, bs.y.y, bs.z.y, y, bs.x.z, bs.y.z, bs.z.z, at.y, c.r, c.g, c.b, 1.0])
 

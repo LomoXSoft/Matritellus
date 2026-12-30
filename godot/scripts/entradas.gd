@@ -71,6 +71,8 @@ func shops() -> Array:
 	var c = G.world.get("comunal") if G.world != null else null
 	if c != null and c.get("tienda") != null:
 		out.append(c.tienda)
+	if c != null and c.get("aula") != null and c.aula.open:
+		out.append(c.aula)
 	var n = G.world.get("noche") if G.world != null else null
 	if n != null and n.get("tienda") != null:     # the Noche of the Calle del Teniente Infante (its set: noche_dentro.gd)
 		out.append(n.tienda)
@@ -154,6 +156,9 @@ func shops() -> Array:
 	var piscina = G.world.get("piscina_verano") if G.world != null else null
 	if piscina != null and piscina.dentro != null:
 		out.append(piscina.dentro)
+	var salud = G.world.get("salud") if G.world!=null else null
+	if salud!=null and salud.dentro!=null:
+		out.append(salud.dentro)
 	var centro = G.world.get("centro_dia") if G.world != null else null
 	if centro != null and centro.dentro != null:
 		out.append(centro.dentro)
@@ -217,11 +222,12 @@ func set_at(p: Vector2):
 ## The objective says where the person is when they are inside a set ("Llévale el jamón a Edmundo (en el banco)"):
 ## proposal 2 of 28 Nov 2026, the user: "Venga y 2 y 3 también". Each set and the words for it, by where the game
 ## keeps it: [what it hangs from ("" the game itself, else a key of the world), its field, the words' key].
-const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], ["comunal", "tienda", "set_rocas"],
+const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], ["comunal", "tienda", "set_rocas"], ["comunal","aula","set_comunal"],
 	["noche", "tienda", "set_noche"], ["chinos", "tienda", "set_chinos"], ["boyo", "tienda", "set_boyo"], ["bancosancho", "tienda", "set_copisteria"],
 	["bancosancho", "banco", "set_banco"], ["correos", "tienda", "set_correa"], ["merkocarry", "tienda", "set_merkocarry"],
 	["merkocarry", "trasera", "set_merkocarry"], ["ferial", "aseos", "set_aseos"], ["silo", "dentro", "set_silo"],
-	["asador", "dentro", "set_asador"], ["aldonza", "dentro", "moda_aldonza"], ["koketa", "dentro", "moda_koketa"],
+	["asador", "dentro", "set_asador"], ["pelu", "dentro", "moda_pelu"], ["tinf_barberia", "dentro", "moda_tinf_barberia"],
+	["dario", "dentro", "moda_dario"], ["gruta", "dentro", "moda_gruta"], ["cantos", "dentro", "moda_cantos"], ["aldonza", "dentro", "moda_aldonza"], ["koketa", "dentro", "moda_koketa"],
 	["amv", "dentro", "moda_amv"], ["disfraces", "dentro", "moda_disfraces"], ["romeral", "dentro", "moda_romeral"], ["real_grados", "dentro", "moda_real_grados"],
 	["maxiprecio", "dentro", "set_maxiprecio"], ["tetoqa", "dentro", "set_tetoqa"],
 	["cash_mover", "dentro", "set_cash_mover"], ["alameda_decoracion", "dentro", "set_alameda_decoracion"],
@@ -233,6 +239,7 @@ const SET_WORDS := [["", "vip", "set_vip"], ["recress", "sala", "set_recress"], 
 	["climatizada", "dentro", "set_climatizada"],
 	["piscina_verano", "dentro", "set_piscina_verano"],
 	["centro_dia", "dentro", "set_centro_dia"],
+	["salud", "dentro", "set_salud"],
 	["juventud", "dentro", "set_juventud"],
 	["trasgo", "dentro", "set_trasgo"],
 	["reencuentro", "dentro", "set_reencuentro"],

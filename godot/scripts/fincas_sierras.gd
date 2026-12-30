@@ -52,6 +52,13 @@ const HUERTA_TREES := [[-713.6,794.6,0,0.86,1.3],[-726.2,787.6,0,0.74,0.2],[-745
 	[-728.6,833.6,0,1.0,3.5],[-732.8,841.0,0,0.86,5.4],[-763.4,834.6,0,0.6,1.0]]
 
 static func plans() -> Array:
+	# Continue the cleared verge round the two cultivated plots, without
+	# extending the neighbouring huerta's fence or its navigation blocker.
+	const Farms = preload("res://scripts/palmos.gd")
+	var clear := PackedVector2Array(CAMINO.slice(0,5))
+	clear.append_array(PackedVector2Array([Farms.point(17.4,0.24),Farms.point(17.4,44),
+		Farms.point(-17.4,44),Farms.point(-17.4,0.24)]))
+	clear.append_array(PackedVector2Array(CAMINO.slice(5)))
 	return [
 		{"id":"sierras_norte","approach":true,"sierras":true,"boundary":PackedVector2Array(NORTE),
 			"grove":POPLARS+NORTE_TREES,"fit_trees":fit_poplars,"cleared":PackedVector2Array(LINDE)},
@@ -59,7 +66,7 @@ static func plans() -> Array:
 			"grove":PINES.duplicate(),"fit_trees":fit_pines},
 		{"id":"sierras_piscina","approach":true,"sierras":true,"boundary":PackedVector2Array(PISCINA),"grove":PISCINA_TREES.duplicate()},
 		{"id":"sierras_huerta","approach":true,"sierras":true,"boundary":PackedVector2Array(HUERTA),
-			"grove":HUERTA_TREES.duplicate(),"cleared":PackedVector2Array(CAMINO)}]
+			"grove":HUERTA_TREES.duplicate(),"cleared":clear}]
 
 ## Lombardy poplars out of the round-headed tree: the same instances, drawn up into a column.
 static func fit_poplars(world,first: int,_grove: Array) -> void:
@@ -361,6 +368,10 @@ func _piscina() -> void:
 
 func _huerta() -> void:
 	_lay(CAMINO,"camino",-0.084)
+	# Open fields west of the existing enclosure. Neither gate closes the lane.
+	var plots := preload("res://scripts/fincas_palmos.gd").new()
+	add_child(plots)
+	plots.build(W)
 	_lay([Vector2(-745.6,781.6),Vector2(-712.4,793.6),Vector2(-719.0,814.6),Vector2(-748.6,812.6),Vector2(-754.8,808.0)],"labor")
 	for i in 5:
 		var along := Vector2(-0.326,0.945)

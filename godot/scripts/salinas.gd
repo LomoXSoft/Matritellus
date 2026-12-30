@@ -64,9 +64,7 @@ func build_part(world, which: String) -> void:
 	var tints: bool = Tex.info(orange.get_slice("@", 0))["tint"]
 	_mats["ladrillo_tapia"] = Tex.mat(orange, Color(1.05, 0.82, 0.7) if tints else Color.WHITE)
 	lane = [[LORCA[0], LORCA[1], 3.75], [SALINAS[0], SALINAS[1], 3.75]]
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell(false)
 	if parte == "sur":
 		for f: Array in FAROLAS_PS:
 			var p := ps([LORCA, SALINAS][int(f[0])], f[1], f[2])

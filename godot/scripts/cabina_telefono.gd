@@ -148,7 +148,7 @@ func near(g) -> bool:
 func use(g) -> void:
 	previous = g.phase
 	serial += 1
-	var rows: Array = g.outgoing_calls()
+	var rows: Array = g.outgoing_calls(true)
 	if g.named.has("paca") and not rows.any(func(r): return r.caller=="paca"):
 		rows.append({"text":Loc.t("cab_home"),"do":_home_call.bind(g)})
 	var opts := []

@@ -15,6 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def split_table(text, key):
+    # Keep the separate roof survey as an ordinary constant in casas_calles.gd.
+    # Split on its own top-level declaration, preserving its documentation.
+    if key == 'HOUSES':
+        roofs = re.search(r'^(?:##[^\n]*\n)*const CUBIERTAS_REVISADAS := \{', text, re.M)
+        if roofs:
+            prefix, table = split_table(text[:roofs.start()], key)
+            extra = text[roofs.start():]
+            split_table(extra, 'CUBIERTAS_REVISADAS')
+            return prefix + extra.rstrip() + '\n\n', table
     match = re.search(r'^const ' + key + r'\s*:?=\s*\{', text, re.M)
     if not match or not text.rstrip().endswith('}') or re.search(
             r'^(?:var|func|static|const|class|enum|signal|@)\b', text[match.end():], re.M):

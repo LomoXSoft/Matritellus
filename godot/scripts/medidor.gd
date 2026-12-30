@@ -67,15 +67,16 @@ func _process(dt: float) -> void:
 		var ks: Array = sums.keys()
 		ks.sort_custom(func(a, b): return float(sums[a]) > float(sums[b]))
 		for k in ks.slice(0, 3):
-			parts.append("%s %.1f" % [k, float(sums[k]) / nt])
+			# Keep the raw profiler IDs in logs. Only localise the on-screen readout.
+			var key := "meter_" + String(k).replace(",", "").replace(" ", "_")
+			var part: String = Loc.t(key) if Loc.TX.has(key) else k
+			parts.append("%s %.1f" % [part, float(sums[k]) / nt])
 		G.prof_sum = {}
 	var cap: bool = ticks >= float(Engine.max_physics_steps_per_frame) - 0.05
 	var game_ms: float = float(G.tick_us - _tick0) / 1000.0 / nt       # (game.gd's whole tick, on average)
-	var en: bool = Loc.base() == "en"
-	var fmt: String = ("%d FPS · physics %d/s · %.1f ticks a frame%s\ngame %.1f ms a tick (worst %.1f) · drawing %.1f ms · GPU %.1f ms · %d draw calls\n%s" if en
-		else "%d FPS · física %d/s · %.1f pasos por fotograma%s\njuego %.1f ms por paso (peor %.1f) · dibujo %.1f ms · gráfica %.1f ms · %d llamadas\n%s")
+	var fmt: String = Loc.t("meter_stats")
 	label.text = (fmt % [
-		roundi(_frames / _t), Engine.physics_ticks_per_second, ticks, (" (at the cap)" if en else " (al tope)") if cap else "",
+		roundi(_frames / _t), Engine.physics_ticks_per_second, ticks, Loc.t("meter_cap") if cap else "",
 		game_ms, _phys, _cpu / n, _gpu / n, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		", ".join(parts)]).strip_edges()      # (no third line when no part of the tick was timed: a menu, a scene)
 	_restart()

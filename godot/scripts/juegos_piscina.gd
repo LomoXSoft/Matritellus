@@ -468,6 +468,4 @@ func hint() -> String:
 	else:
 		key = "mate" if volley.receiver==1 else "defend"
 	var button: String = Loc.t("tch_jump") if Touch.on else Controls.glyph("handbrake")
-	if button=="Space":
-		button = Loc.t("vg_space")
 	return Loc.t("vg_"+key)+"    ·    "+Loc.t("vg_out")%button

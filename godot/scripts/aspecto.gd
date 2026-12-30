@@ -71,8 +71,8 @@ static func dress(m: StandardMaterial3D, hex: int, kind: String, metres: float) 
 ## The town's own pavement (0xdcd5c8, "pavement"), street by street: chequers of cream and red-brown where the real
 ## street has them, plain slabs elsewhere (the user, 23 Dec 2026: «algunas aceras son de cuadrados grises y otras de
 ## damero»), always laid along the street. Which, and which way: assets/aspecto/aceras_mapa.png, a byte a metre, made
-## by tools/aceras_mapa.py from the houses' own photos. The chequers are the slabs' own squares, half a metre, so that
-## one read of the picture gives both. The places built by hand keep the paving they were given.
+## by tools/aceras_mapa.py from the houses' own photos. Three chequers fit against two ordinary slabs. Both patterns
+## meet at the joint of a whole metre, even when the street crosses the plan diagonally. The places built by hand keep the paving they were given.
 const PAVING := """
 shader_type spatial;
 render_mode cull_disabled;
@@ -96,13 +96,28 @@ void fragment() {
 	}
 	float a = float(v & 127) * (1.5707963 / 128.0);
 	mat2 turn = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a)));      // (the street's direction becomes x)
-	vec2 dx = turn * dFdx(wp.xz) * 0.125;
-	vec2 dy = turn * dFdy(wp.xz) * 0.125;
-	vec2 uv = turn * wp.xz * 0.125;                                      // (the picture: 16 slabs, 8 m)
-	vec3 col = textureGrad(slabs, uv, dx, dy).rgb * 1.10;
+	vec2 metres = turn * wp.xz;
+	// Read the kind of paving at the centre of a complete row, in street
+	// coordinates. Never split a red tile on the world grid at a crossing.
+	vec2 mid = (floor(metres) + 0.5) * turn;
+	ivec2 cell = ivec2(floor(mid - origin));
+	if (cell != c && cell.x >= 0 && cell.y >= 0 && cell.x < n.x && cell.y < n.y) {
+		v = int(texelFetch(plan, cell, 0).r * 255.0 + 0.5);
+	}
+	float scale = v >= 128 ? 3.0 : 2.0;
+	vec2 dx = turn * dFdx(wp.xz) * scale;
+	vec2 dy = turn * dFdy(wp.xz) * scale;
+	vec2 p = metres * scale;
+	vec3 col = textureGrad(slabs, p / 16.0, dx / 16.0, dy / 16.0).rgb * 1.10;
 	if (v >= 128) {
-		vec2 p = uv * 16.0;
-		vec2 w = max((abs(dx) + abs(dy)) * 16.0, vec2(0.001));          // (the chequers averaged over the pixel: no shimmer far off)
+		vec2 w = max(abs(dx) + abs(dy), vec2(0.001));
+		// The shallow grooves on the small pressed tiles, only up close.
+		float footprint = max(w.x, w.y);
+		if (footprint < 0.09) {
+			vec2 groove = abs(fract(p * 6.0 + 0.5) - 0.5);
+			float relief = 1.0 - smoothstep(0.01, 0.07 + footprint * 2.0, min(groove.x, groove.y));
+			col *= 1.0 - 0.16 * relief * (1.0 - smoothstep(0.012, 0.09, footprint));
+		}
 		vec2 i = 2.0 * (abs(fract((p - 0.5 * w) * 0.5) - 0.5) - abs(fract((p + 0.5 * w) * 0.5) - 0.5)) / w;
 		col *= mix(dark, cream, 0.5 - 0.5 * i.x * i.y);
 	} else {

@@ -1,7 +1,7 @@
 extends RefCounted
 ## The house you inherit, a "de fondo" line (the user, 21 November 2026): missions that run alongside the game all the
 ## time and do not get in its way -- no errand slot (G.side), no objective on the calendar leaf; they live on the
-## Agenda's "De fondo" page. The others there are La Chiki's walls and the saffron.
+## mission booklet's "De fondo" page. The others there are La Chiki's walls and the saffron.
 ##
 ##   - Once the bridge is unlocked, Tía Paca rings: come and see her, where she always is, by the house; it is a
 ##     delicate matter. There she tells you the one thing la Eufrasia liked better than shouting was cheating the tax
@@ -52,6 +52,7 @@ var _t := 0.0
 var _talk_i := 0
 var _leaf_was := ""             # what leaf() gave when the calendar leaf was last written
 const OCIO_H := 24.0            # game hours with something to do waiting and nothing under way before Tía Paca rings (ocio)
+var _atm_hint_pending := false
 var _tour := false              # Tía Paca telling you how to earn money: the camera goes round what she speaks of
 var _tour_line := -1
 
@@ -101,6 +102,7 @@ func restore() -> void:
 	_rung_h = -INF
 	_vizum_rung = false
 	_edm_due = -1.0
+	_atm_hint_pending = false
 	_tour = false
 	data()
 	if stage() in ["deuda", "propia"] and not G.stats.has("curro"):
@@ -191,6 +193,8 @@ func tick(dt: float) -> void:
 		return
 	_t = 0.5
 	_place_edmundo()
+	if _atm_hint_pending:
+		_atm_hint_tick()
 	var d := data()
 	var free: bool = G.side == null and not G.in_mission()      # (a background line never rings in the middle of an errand or a mission)
 	var now_leaf: String = leaf() + ("|espera" if G._story_waits() else "")      # (and the story's wait for a call: game.gd _story_waits)
@@ -209,7 +213,7 @@ func tick(dt: float) -> void:
 				G.hud.toast(Loc.t("t_fondo_new") % Loc.t("casa_title"), 5.0)})
 	# the Vizum (the user, 23 Nov 2026; Josefa's since the same day, "ya que ella se encarga de las misiones de
 	# negocios"): the debt told and how to earn money, once you are well away from Tía Paca, Josefa rings -- she has
-	# heard, she hears of everything: "ya sé que eres un pobre, pero una cosa es serlo y otra parecerlo", 20 € for some
+	# heard, she hears of everything: "ya sé que eres un pobre, pero una cosa es serlo y otra parecerlo", 60 € for some
 	# decent clothes; hung up, the clothes shops open to you (tiendas_ropa.gd)
 	if free and bool(G.stats.get("curro", false)) and not G.stats.has("vizum") and not _vizum_rung and not _tour and G.dlg == null:
 		var paca = G.named.get("paca")
@@ -351,7 +355,25 @@ func _curro_talk(paca) -> void:
 		G.chismes.mission_over("herencia")
 		G.diario.publish("herencia")
 		G.cam_fixed = null
-		G.hud.toast(Loc.t("t_curro"), 6.0))
+		G.hud.toast(Loc.t("t_curro"), 6.0)
+		_atm_hint_pending = true)
+
+## The phone call only unlocks the visit. Wait for the debt, the newspaper and the jobs notice.
+func _atm_hint_tick() -> void:
+	if stage() != "deuda" or not trackable() or G.track_pick == "casa":
+		_atm_hint_pending = false
+		return
+	if G.dlg != null or G.phone_call != null or G._ask != null or G.paused or G.map_open or G.menu.visible:
+		return
+	if G.hud.card_box.active or G.hud._toast_t > 0.0 or G.diario.front != null or not G.diario.pending.is_empty():
+		return
+	if _atms().is_empty():
+		return
+	_atm_hint_pending = false
+	# Standing by Paca, the talk prompt can be just above her head.
+	var prompt = G.hud.prompt_slot
+	var low: bool = prompt.visible and prompt.position.y < G.hud.root.size.y * 0.5
+	G.hud.toast("%s\n%s · %s" % [Loc.t("casa_title"), Loc.t("booklet_debt"), _eur(owed())], 6.0, low)
 
 ## each frame while she speaks: where the camera looks for this line
 func _tour_tick() -> void:
@@ -398,7 +420,7 @@ func ring_vizum() -> void:
 	_vizum_rung = true
 	G.llamadas.ring({"npc": "josefa", "lines": "josefa_vizum_call", "plain": true, "valid": func(): return not G.stats.has("vizum"), "after": _vizum})
 
-## Josefa's Vizum, hung up: 20 € in, and the clothes shops open to you
+## Josefa's Vizum, hung up: 60 € in, and the clothes shops open to you
 func _vizum() -> void:
 	if G.stats.has("vizum"):
 		return
@@ -498,6 +520,7 @@ func atm_prompt() -> String:
 func use_atm(b) -> void:
 	if b == null:
 		return
+	_atm_hint_pending = false
 	G.player.h = float(b.cajero_face)
 	G.player.sync()
 	Sfx.beep(1320.0, 0.04, 2, -18.0)
@@ -538,7 +561,7 @@ func _pay(amt: int) -> void:
 		G.hud.toast(Loc.t("t_casa_obra_pagada") % Loc.t("casa_e%d" % maxi(pending_work(), built())), 6.0)
 		Sfx.jingle([523, 659, 784, 1047], 0.1)
 
-# ---------------- the Agenda ----------------
+# ---------------- the mission booklet ----------------
 ## its line on the "De fondo" page: [title, what stands]
 func agenda() -> Array:
 	match stage():

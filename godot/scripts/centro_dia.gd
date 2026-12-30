@@ -114,7 +114,10 @@ func walk_from(p: Vector2, entering: bool) -> Array:
 	return back
 
 func open_at(day: int,hour: float) -> bool:
-	return golismeo() or (day < 5 and hour>=10 and hour<13.5) or (hour>=16 and hour<20)
+	return golismeo() or regular_hours(day,hour)
+
+static func regular_hours(day: int,hour: float) -> bool:
+	return (day < 5 and hour>=10 and hour<13.5) or (hour>=16 and hour<20)
 
 func _power(on: bool) -> void:
 	dentro.open = on
@@ -161,7 +164,7 @@ func _visits(g, dt: float) -> void:
 			# round the end of the bar, and a third along the front windows.
 			var end: Vector2 = dentro.spot(0.18,8.48)
 			_regular(g,"adult_f",true,[dentro.spot(-3.78,10.58),dentro.spot(-1.68,10.58)],2.5,PI)
-			_regular(g,"old_m",true,[dentro.spot(-1.75,8.32),end,dentro.spot(1.09,11.31),end],7.0,0)
+			_regular(g,"old_m",true,[dentro.spot(-1.75,8.32),end,dentro.spot(0.5,10.48),end],7.0,0)
 			_regular(g,"old_f",true,[dentro.spot(-5.17,3.54),dentro.spot(-5.17,1.22),dentro.spot(-3.1,1.22),dentro.spot(-5.17,1.22)],4.2,1.35)
 		else:
 			# The walk between the benches and the handrail.

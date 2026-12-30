@@ -1761,6 +1761,9 @@ static func plan_plots() -> Array:
 		return result
 	_align_corners()
 	_seal_drawn_fronts()
+	# The garage drawn with real_79 needs its outline before the block collider is baked.
+	_register_plot(preload("res://scripts/real_parra.gd").garage_plot())
+	_register_plot(PackedVector2Array(preload("res://scripts/real_madrid.gd").FRAME))
 	for number in STREET_PLOTS:
 		var row: Array = STREET_PLOTS[number]
 		var start: Vector2 = row[0]

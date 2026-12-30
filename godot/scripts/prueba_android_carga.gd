@@ -40,6 +40,15 @@ func _run() -> void:
 func _android_boot_checks() -> void:
 	var lots = g.world.lotes
 	var flags := OS.get_cmdline_user_args()
+	if flags.has("--ram-3gb"):
+		_check(Settings.compact_memory and ProjectSettings.get_setting("matritellus/compact_textures", false),
+			"compact startup requested smaller textures")
+		_check(g.siesta.skip_previews() and not g.siesta._here() and g.tormenta._warm == 0,
+			"no speculative weather or shadow drawing")
+		_check(g.traffic._warm.is_empty() and g.traffic._pool.is_empty(), "no hidden traffic built at launch")
+		if flags.has("--sectores-visuales"):
+			_check(lots.districts != null and lots.districts.misses == 0 and lots.districts.resident > 0
+				and lots.districts._keep == 65.0, "compact districts ready for the first camera")
 	var audit: Dictionary = g.get_meta("load_audit", {})
 	_check(not audit.is_empty() and audit.ordered and audit.last == 100.0 and g._boot_bar == null,
 		"street fills monotonically and reaches 100 at handover")
@@ -176,6 +185,16 @@ func _android_boot_checks() -> void:
 		await _event_models()
 	if flags.has("--interiores-cerca"):
 		await _visit_room()
+	if flags.has("--ram-3gb"):
+		var traffic = g.traffic
+		var a := MapData.nearest_node(g.player.p)
+		var b: int = MapData.neighbours(a)[0]
+		for kind in ["panda", "pitufo", "grua", "tricornio"]:
+			var entry: Dictionary = traffic.add(kind, 0, a, b)
+			_check(traffic.list.has(entry) and entry.car.kind == kind and entry.car.visible
+				and not entry.car.dozing, "on-demand traffic " + kind)
+			traffic.release(entry)
+			entry.car.queue_free()
 
 func _check_android_floor() -> void:
 	# Outside the timed drive. The desktop sector test does not run on mobile.
@@ -290,6 +309,8 @@ func _route() -> void:
 	_check(held and moved >= 0.1 and not Input.is_action_pressed("forward"), "touch moves the player, then releases")
 	await _leg("walk", 45, TAU / 45.0)
 	var c = g.paca_car
+	if g.porton.parked:
+		g.porton.unpark()
 	c.place(start, atan2(street["u"].x, street["u"].y))
 	g._enter_car(c)
 	await _frames(8)

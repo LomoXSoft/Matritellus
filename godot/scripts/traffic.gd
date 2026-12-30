@@ -89,6 +89,10 @@ func setup(game_) -> void:
 ## While the game loads: a car of each of the commoner makes, built and put away, so that the first ones to drive into
 ## view do not have to be built there and then (that was a hitch each time).
 func prewarm() -> void:
+	# All traffic already supports an empty pool. On small devices avoid
+	# constructing 15 hidden cars and their drivers alongside the town.
+	if Settings.compact_memory:
+		return
 	for kind in ["panda", "panda", "cuatrolatas", "cuatrolatas", "z15", "z15", "z15", "tractor", "yondir", "tunero", "edison", "julietta"]:
 		var c = CarS.new()
 		game.add_child(c)
@@ -369,13 +373,12 @@ func one_way_ok(a: int, b: int) -> bool:
 		return true
 	return a < b
 
-## The story starts on foot in the Calle de Alemania, Tía Paca's car at the door: until that first talk with her is
-## over nobody drives down that street (no car comes out of nowhere through the scene, or through hers).
+## Keep the road clear for the opening conversation and Paca’s first garage departure.
 const QUIET_STREET := "Calle de Alemania"
 func quiet(s) -> bool:
 	if MapData.town != "":                       # (Camuñas: its streets paved in setts and brick are for whoever walks -- the user in
 		return s != null and int(s.road.get("paved", 0)) == 3      #  Coconia, 7 Dec 2026: "toda la zona del reloj y la iglesia es peatonal")
-	return s != null and game.si <= 0 and String(s.road["n"]) == QUIET_STREET
+	return s != null and String(s.road["n"]) == QUIET_STREET and (game.si <= 0 or game.porton.pending() or game.porton.van!=null)
 
 func _spawn(pp: Vector2) -> void:
 	var centre := pp
@@ -542,6 +545,7 @@ func on_duty(e: Dictionary) -> bool:
 
 var back_past_people := true     # (off: only for the self-test, to see it held as before)
 const FED_UP := 6.0              # seconds a car waits for somebody stood in its way before it loses patience
+const PASS_BUFFER := 0.55       # extra space for the corners of a turning car beside a protected pedestrian
 const PAST_PEOPLE := 3.2         # your own car on autopilot, beside somebody (game._run_into: up to 4.5 they are only pushed aside)
 const BARGE := 7.0               # and then it goes at them at this, m/s (game._duty_hits sends them flying past 4.5)
 
@@ -713,6 +717,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var lo := 1e9
 		var hi := -1e9
 		var oncoming := false
+		var passing_person := false
 		for o: Array in around:
 			if o[4] == c:
 				continue
@@ -725,12 +730,20 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 				continue
 			if o[3] == VEHICLE and (o[2] as Vector2).dot(u) < -1.0 and sa > 2.0 and q < lane + half:
 				oncoming = true
-			if sa > 20.0 or not (_standing(o) or (fed_up and o[3] == PERSON and absf(q) <= hw - 0.5 and not _runs_over(o))):
+			if sa > 20.0:
 				continue
-			standing.append([sa, q, o[1]])
-			if q + o[1] > lane - half - 0.35 and q - o[1] < lane + half + 0.35:
-				lo = minf(lo, q - o[1])
-				hi = maxf(hi, q + o[1])
+			var radius: float = o[1]
+			if o[3] == PERSON:
+				if not fed_up or absf(q) > hw - 0.5 or _runs_over(o):
+					continue
+				radius += PASS_BUFFER
+			elif not _standing(o):
+				continue
+			standing.append([sa, q, radius])
+			if q + radius > lane - half - 0.35 and q - radius < lane + half + 0.35:
+				lo = minf(lo, q - radius)
+				hi = maxf(hi, q + radius)
+				passing_person = passing_person or o[3] == PERSON
 		var target := lane
 		var jam := false
 		var hold := false
@@ -763,7 +776,8 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 					target = lane
 		e["lat"] = move_toward(float(e.get("lat", lane)), target, 3.2 * dt)
 		var dodging: bool = absf(float(e["lat"]) - lane) > 0.3
-		var aim: Vector2 = from + u * minf(length, along + (6.5 if dodging else 9.0)) + rightv * float(e["lat"])
+		var look_ahead := 4.0 if passing_person else (6.5 if dodging else 9.0)
+		var aim: Vector2 = from + u * minf(length, along + look_ahead) + rightv * float(e["lat"])
 		var diff := angle_difference(heading, atan2(aim.x - cp.x, aim.y - cp.y))
 		var steer := clampf(diff * 2.2, -1.0, 1.0)
 
@@ -778,7 +792,7 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 				var back := -rb.dot(f)
 				# (yours, held between somebody behind and something stopped in front: it backs up at a walk and they are only
 				# nudged aside, game._run_into. It sat there till it gave up; 27 Dec 2026)
-				if auto and back_past_people and o[3] == PERSON and o[4] == null and float(e.get("idle", 0.0)) > 4.0:
+				if auto and back_past_people and o[3] == PERSON and o[4] == null and float(e.get("idle", 0.0)) > 4.0 and _runs_over(o):
 					continue
 				if back > 0.3 and back < nose + 2.0 + o[1] and absf(rb.dot(side)) < half + o[1] * 0.9:
 					behind = true
@@ -814,7 +828,11 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 			if o[3] == PERSON and absf(((o[0] as Vector2) - from).dot(rightv)) > hw - 0.5:
 				continue
 			if o[3] == PERSON and duty and o[4] == null:
-				continue                              # (on a job it does not stop for neighbours: they had better jump. game.gd _duty_hits)
+				# After a hit the same neighbour is still in the spatial index.
+				# Don't mistake them for another person blocking the lane.
+				var npc = o[5] if o.size() > 5 else null
+				if _runs_over(o) or (is_instance_valid(npc) and npc.state in ["fly", "down"]):
+					continue
 			if absf(rel2.dot(side)) < half + o[1] * (1.0 if o[3] == PERSON else 0.9) + (0.1 if o[3] == PERSON else 0.0):
 				var gap: float = ahead - nose - o[1]
 				if gap < near_d:
@@ -823,6 +841,8 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 		var want := CRUISE * float(e.get("pace", 1.0)) * (0.55 if absf(diff) > 0.35 else 1.0) * (0.7 if c.spec.get("tractor", false) else 1.0)
 		if dodging:
 			want = minf(want, 4.5)
+		if passing_person:
+			want = minf(want, PAST_PEOPLE)
 		if brushing:
 			want = minf(want, PAST_PEOPLE)
 		var stop := false
@@ -856,7 +876,10 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 				stop = true
 				honk = true
 			elif _standing(near) or shy:
-				if near_d < 0.9 and not jam and not hold:          # nose up against it: back off and come at it again
+				# At the end of the wait the nose can be too close to steer
+				# the entire body around a pedestrian. Make room before turning.
+				var turn_room := 2.8 if shy else 0.9
+				if near_d < turn_room and not jam and not hold:
 					e["rev"] = 2.3
 					e["rs"] = -signf(diff) if absf(diff) > 0.08 else (1.0 if e["lat"] > lane else -1.0)
 					e["tries"] = int(e.get("tries", 0)) + 1

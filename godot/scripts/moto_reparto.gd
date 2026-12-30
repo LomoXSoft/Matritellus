@@ -2,6 +2,10 @@ extends "res://scripts/mobileta.gd"
 ## Small step-through delivery bike. Local X runs along the frame, towards the front.
 const TOTI := preload("res://assets/toti/rotulo.png")
 const MIGUEL := preload("res://assets/miguelangel/letrero.png")
+const TOTI_PAINT := 0xfff9ea
+const TOTI_STRIPE := 0x961e32
+const MIGUEL_PAINT := 0x182444
+const MIGUEL_STRIPE := 0x8db8f5
 const CASE_X := -0.853
 const HINGE := Vector3(-1.184,1.35,0)
 var toti: bool
@@ -13,8 +17,8 @@ func _init(for_toti := true) -> void:
 	super("reparto")
 	toti = for_toti
 	title = "Pizzería Toti" if toti else "Burger Pizzería Miguel Ángel"
-	paint = 0xfff9ea if toti else 0x182444
-	stripe = 0x961e32 if toti else 0x8db8f5
+	paint = TOTI_PAINT if toti else MIGUEL_PAINT
+	stripe = TOTI_STRIPE if toti else MIGUEL_STRIPE
 	trim = 0xb6292f if toti else 0xad1641
 	badge.albedo_texture = TOTI if toti else MIGUEL
 	badge.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -25,11 +29,14 @@ func _init(for_toti := true) -> void:
 	rider_pitch = Vector2(0.06,0.13)
 
 func _logo(parent: Node3D, at: Vector3, angles: Vector3, width: float) -> void:
+	stamp(parent,at,angles,width,badge)
+
+static func stamp(parent: Node3D, at: Vector3, angles: Vector3, width: float, material: StandardMaterial3D) -> void:
 	var face := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(width,width/badge.albedo_texture.get_size().aspect())
+	quad.size = Vector2(width,width/material.albedo_texture.get_size().aspect())
 	face.mesh = quad
-	face.material_override = badge
+	face.material_override = material
 	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(face)
 	face.position = at

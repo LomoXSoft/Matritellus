@@ -33,7 +33,8 @@ const ALU := 0x1a1a1c             # the black aluminium
 const CROMO := 0xc4c8cc
 const AZUL_P := 0x2a5ac8          # the roller shutter (as in Street View, shut)
 const AZUL_D := 0x1f469e
-const PRICES := [["CORTE", "9€"], ["BARBA", "5€"], ["LAVAR", "2€"], ["NIÑOS", "7€"], ["JUBILADOS", "7€"], ["MECHAS", "30€"]]
+const RATES := preload("res://scripts/catalogo_moda.gd").SERVICES.tinf_barberia
+const PRICES := [["CORTE", "%d€"%RATES.cut], ["BARBA", "%d€"%RATES.beard], ["LAVAR", "2€"], ["NIÑOS", "7€"], ["JUBILADOS", "7€"], ["MECHAS", "30€"]]
 const HOURS_P := [[0, 4, Vector2(9.5, 14.0)], [0, 4, Vector2(16.5, 20.5)], [5, 5, Vector2(9.5, 14.0)]]   # Mon-Fri, Saturday mornings
 
 var fits := false
@@ -47,6 +48,8 @@ var shop_open := true
 var turn := 0.0                   # how far the pole's stripes have turned (the self-test)
 var axis := Vector2.ZERO          # where the pole hangs, on the map (the self-test)
 var wall_out := Vector2.ZERO
+var door: Vector2
+var dentro
 var door_mid := Vector2.ZERO      # the middle of the glass, on the map (the self-test's ray)
 var stripes: StandardMaterial3D
 var board_mat: StandardMaterial3D
@@ -128,6 +131,10 @@ func build(world, hd: Dictionary) -> void:
 	_commit_to(_shut)
 	door_mid = spot(xc, -SET)
 	solid(Vector3(xc, 1.2, -SET), Vector3(HOLE_W, 2.4, 0.12))
+	door = spot(x0+1.7,0.0)
+	dentro = preload("res://scripts/moda_sala.gd").new()
+	dentro.build(W,"tinf_barberia",Vector2(2150,1770),door,wall_out,0x203841,0xe6be83)
+	dentro.out_spawn = door+wall_out*.89
 	set_open(true)
 
 ## the ground before the front, x along it (0.4 m out)
@@ -406,6 +413,8 @@ func open_at(day: int, hour: float) -> bool:
 
 func set_open(on: bool) -> void:
 	shop_open = on
+	if dentro != null:
+		dentro.open = on
 	if stripes != null:
 		stripes.emission_energy_multiplier = 0.7 if on else 0.0
 	if board_mat != null:
@@ -418,12 +427,15 @@ func spin(dt: float) -> void:
 	turn = fposmod(turn + dt * SPEED, 1.0)
 	stripes.uv1_offset = Vector3(turn, 0.0, 0.0)
 
-func _process(delta: float) -> void:
+func refresh() -> void:
 	var game = W.get_parent() if W != null else null
 	if game != null and "clock" in game and "weekday" in game:
 		var o := open_at(int(game.weekday), float(game.clock))
 		if o != shop_open:
 			set_open(o)
+
+func _process(delta: float) -> void:
+	refresh()
 	if not shop_open or stripes == null:
 		return
 	var cam := get_viewport().get_camera_3d()

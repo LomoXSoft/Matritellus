@@ -89,14 +89,15 @@ func build_part(world, which: String) -> void:
 	_mats["fibro"] = _sheets(Color.WHITE)
 	_mats["red"] = _alambre()
 	lane = [[an(0.0), an(95.3), 3.75], [an(95.3), an(111.7, -1.4), 3.75]]
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
+	if parte == "tapial":
+		_senal_an(an(2.4, 5.2), -AN_U, "aviso", 30)
+	if parte == "solar":
+		_senal_an(an(48.2, 5.15), -AN_U, "peatones")
+	if parte == "talud":
+		_senal_an(an(54.9, -4.95), AN_U, "peatones")
+	if parte == "descampado":
+		_senal_an(an(100.6, -5.75), AN_U, "aviso", 30)
 	if parte == "tapial" and _farola_cabe_an(an(FAROLA_AN[0], FAROLA_AN[1])):
 		_lamp(an(FAROLA_AN[0], FAROLA_AN[1]))
 		home()
@@ -159,7 +160,6 @@ func _obra_tapial() -> void:
 	for q: Array in [[17.6, 18.5, 0.75], [11.4, 12.6, 0.75], [7.3, 7.9, 0.75], [3.1, 4.6, 1.42]]:      # where it was mended with mortar
 		_cinta(an(q[1], TAPIA_D), an(q[0], TAPIA_D), q[2], 2.62, 0.022, "revoco_an")
 	_cobertizo_an()
-	_senal_an(an(2.4, 5.2), -AN_U, "aviso", 30)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9501
 	for i in 22:                                             # what grows at the wall's foot
@@ -222,7 +222,6 @@ func _obra_solar() -> void:
 	for q: Array in HIGUERAS:
 		var p := an(q[0], q[1])
 		trees_put.append([p.x, p.y, 0, 0.62, 1.1])
-	_senal_an(an(48.2, 5.15), -AN_U, "peatones")
 	_prado(puntos_an([[29.6, 6.8], [71.6, 6.8], [73.0, 38.0], [56.0, 38.0], [44.0, 38.0], [32.0, 18.0]]), 380, 9522, 0.12, 0.4, 0.1)
 	home()
 	for i in 34:
@@ -268,6 +267,9 @@ func _palmera_an(p: Vector2, tall: float) -> void:
 
 ## the signs on their galvanised posts: the bump with its speed, the crossing
 func _senal_an(p: Vector2, to: Vector2, kind: String, kmh := 0) -> void:
+	_street_post(_draw_senal_an.bind(p,to,kind,kmh))
+
+func _draw_senal_an(p: Vector2, to: Vector2, kind: String, kmh := 0) -> void:
 	_xf = Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), Vector3(p.x, _h(p) + 0.05, p.y))
 	box(-0.03, -0.3, -0.07, 0.06, 2.95, 0.05, 0x9a9d9e)
 	if kind == "peatones":
@@ -313,7 +315,6 @@ func _obra_talud() -> void:
 	for k in 7:                                              # the crossing's bars
 		var d := -3.15 + k * 1.05
 		paved += _lay_map(ccw([an(PASO_AN - 1.8, d - 0.25), an(PASO_AN + 1.8, d - 0.25), an(PASO_AN + 1.8, d + 0.25), an(PASO_AN - 1.8, d + 0.25)]), 0.02, 0xe9e6dc)
-	_senal_an(an(54.9, -4.95), AN_U, "peatones")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9541
 	for i in 40:                                             # the dry bushes of its edge
@@ -411,7 +412,6 @@ static func _tira_an(l: Array, half: float) -> Array:
 
 func _obra_descampado() -> void:
 	_pole(an(POSTE_AN[0], POSTE_AN[1]))
-	_senal_an(an(100.6, -5.75), AN_U, "aviso", 30)
 	_bin(an(97.6, -5.6), an(97.6), 0)
 	home()
 	for q: Array in [[96.4, -8.1, 0.6], [99.6, -8.8, 0.8], [101.3, -8.0, 0.55], [92.4, -8.6, 0.5], [105.9, -10.6, 0.7], [106.2, -12.6, 0.8]]:

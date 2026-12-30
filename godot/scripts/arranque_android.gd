@@ -4,6 +4,7 @@ extends RefCounted
 ## This is independent of Settings.data.warm (only a complete tour can set it).
 const ExitInfo = preload("res://scripts/salida_android.gd")
 const GRAPHICS := ["graphics", "enable", "models", "hud", "day", "lamps", "night", "cleanup", "settle", "first", "title"]
+const BUILD := ["build", "houses", "sites", "details", "actors", "props", "traffic", "floor"]
 
 var failed := false
 var skip_tour := false
@@ -41,6 +42,26 @@ func _init(mark: String, report: String) -> void:
 	_history["last"] = previous
 	_write(_report, _history)
 	print("boot-android: previous ", JSON.stringify(previous))
+
+## Use the smaller working set on 3 GB devices from the very first launch.
+## Also help bigger devices for one retry after a confirmed foreground LMK.
+## A SIGKILL, missing exit data or a background eviction alone is ambiguous.
+static func memtotal_gib(text: String) -> float:
+	# MemAvailable changes under pressure and must never select the hardware class.
+	var line := text.get_slice("\n", 0).strip_edges()
+	if not line.begins_with("MemTotal:") or not line.ends_with("kB"):
+		return -1.0
+	var kb := line.trim_prefix("MemTotal:").trim_suffix("kB").strip_edges()
+	if not kb.is_valid_int() or int(kb) <= 0:
+		return -1.0
+	return float(kb) / 1048576.0
+
+static func small_device(ram_gib: float) -> bool:
+	return ram_gib > 0.0 and ram_gib <= 3.25
+
+func compact(ram_gib: float) -> bool:
+	var info: Dictionary = previous.get("exit", {})
+	return small_device(ram_gib) or (failed and info.get("known", false) and info.get("reason", 0) == ExitInfo.LOW_MEMORY)
 
 func begin(key: String, simulate := false) -> void:
 	_key = key
@@ -86,7 +107,7 @@ func finish() -> void:
 
 static func _valid_checkpoint(data: Dictionary) -> bool:
 	var phase = data.get("stage")
-	if not phase is String or (phase not in GRAPHICS and phase not in ["build", "actors", "props"]):
+	if not phase is String or (phase not in GRAPHICS and phase not in BUILD):
 		return false
 	if not data.get("key") is String or data["key"].is_empty():
 		return false

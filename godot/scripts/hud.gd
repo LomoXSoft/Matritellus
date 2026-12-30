@@ -1785,25 +1785,32 @@ func creator_spot(p: Vector2) -> String:
 ## their name under it, on the left of the screen. It goes when the bubble does (or with photo(false)).
 var photo_slot: Control
 var _photo_card: PanelContainer
-func photo(on: bool, look := {}, caption := "") -> void:
+func photo(on: bool, look := {}, caption := "", print_texture: Texture2D = null) -> void:
 	if photo_slot != null:
 		photo_slot.queue_free()
 		photo_slot = null
 		_photo_card = null
-	if not on or look.is_empty():
+	if not on or (look.is_empty() and print_texture==null):
 		return
 	var card := _skinned("photo")
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
-	var px := Vector2i(190, 220)
-	var box := SubViewportContainer.new()
-	box.stretch = true
-	box.custom_minimum_size = Vector2(px)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var who := look.duplicate()
-	who.erase("carro")                              # (head and shoulders: no shopping trolley in a passport photo)
-	box.add_child(Portrait.viewport(who, px))
-	v.add_child(box)
+	if print_texture!=null:
+		var picture := TextureRect.new()
+		picture.texture = print_texture
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.custom_minimum_size = Vector2(335,268)
+		v.add_child(picture)
+	else:
+		var px := Vector2i(190, 220)
+		var box := SubViewportContainer.new()
+		box.stretch = true
+		box.custom_minimum_size = Vector2(px)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var who := look.duplicate()
+		who.erase("carro")                              # (head and shoulders: no shopping trolley in a passport photo)
+		box.add_child(Portrait.viewport(who, px))
+		v.add_child(box)
 	if caption != "":
 		var l := _label(20, INK)
 		l.text = caption
@@ -1950,9 +1957,13 @@ func _place_answers() -> void:
 	var view: Vector2 = root.get_viewport_rect().size
 	var at := Vector2(box.end.x - want.x - 18.0, box.position.y - want.y - 8.0)
 	at.x = clampf(at.x, 8.0, view.x - want.x - 8.0)
-	# If a long answer spans the name tab, leave room for both tab and tail below it.
-	if dlg_tag.visible and at.x < box.position.x + dlg_tag.size.x + 116.0:
-		at.y -= 96.0
+	# A thought has no tail. Only clear the tilted name tab if it actually overlaps.
+	if dlg_tag.visible:
+		var tab_end := box.position.x + 34.0 + dlg_tag.size.x
+		if dlg_pointer.at!=null and at.x < tab_end + 82.0:
+			at.y -= 96.0
+		elif at.x < tab_end + 10.0:
+			at.y -= ceilf(dlg_tag.size.y*0.68 + dlg_tag.size.x*0.027)
 	at.y = maxf(8.0, at.y)
 	ans_box.global_position = at
 	if _ans_sel >= 0 and _ans_sel < _ans_rows.size():

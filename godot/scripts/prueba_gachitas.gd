@@ -24,6 +24,9 @@ func run(t,g) -> void:
 	g.set_time(12)
 	g.set_rain(false,1e9)
 	g.mostrador.settle()
+	if OS.get_cmdline_user_args().has("--pareja"):
+		await _pareja(t,g)
+		return
 	var c = g.gachitas
 	t._check(c.n.look.get("earrings")==3 and c.n.look.get("hoop_color")==0xd8dde2,"Gachitas wears one silver hoop")
 	var original = preload("res://scripts/perro_dorado.gd").new()
@@ -114,6 +117,11 @@ func run(t,g) -> void:
 	c.pet()
 	g._ask_pick(1)
 	t._check(not g.perros.has_biscuits() and g.stats.get("perros_galletas",0)==1,"Give a biscuit")
+	t._check(g.comunidad.met("croqueta") and g.folk.trust("croqueta")==10 and g.gacha.count("croqueta")==0
+		and "croqueta" not in g.cartas.recipients(),"Petting and feeding Croqueta unlock her card, not her figure or mail")
+	c.dog.follow(4,c.n.p,c.dog.p,c.n.p,false,true)
+	c._pat(g.phase,false)
+	t._check(g.folk.trust("croqueta")==10 and g.folk.trust(c.ID)==85,"One pet reward per dog and cook each day")
 	var first = c.site
 	c._plan()
 	t._check(first==c.site and c.dish==5,"Reload keeps today's fire and recipe")
@@ -200,6 +208,119 @@ func run(t,g) -> void:
 		ctr = c.n.global_position+Vector3(0,1.11,0.54)
 		await t._view_at(ctr+Vector3(0.5,0.89,5.6),ctr,"gachitas_delantal",35.0)
 	await _mercao(t,g,c)
+
+func _pareja(t,g) -> void:
+	var c = g.gachitas
+	var ch = g.named.chiki
+	var d = c.tarde
+	var p = g.paseos
+	g._protest_over = true
+	g.side = null
+	g.marcas._list.clear()
+	g.stats.chiki_tags = 1
+	g.stats.pisto = "done"
+	var dog = c.dog
+	for day in [1,0,2]:
+		p.interrupt(ch)
+		p.interrupt(c.n)
+		g.rondas.bring_home(ch)
+		g.day_n = day
+		g.set_time(16.6)
+		g.player.p = Vector2(7000,7000)
+		p.horarios.reset()
+		c.n.away = true
+		c.schedule()
+		g.rondas.sync()
+		print("TARDE ",day," ",c.site," ",d.activity," ",g.rondas._at.get("chiki")," ",ch.p," ",ch.state)
+		t._check(d.activity==["retrato","pintura","paseo"][day] and d.spot.is_finite() and ch.p.distance_to(d.spot)<0.7,"Chiki joins the cook "+str(day))
+		if not d.spot.is_finite(): continue
+		g.player.p = c.site+Vector2(2,5)
+		g.player.sync()
+		# The test jumps from outside the simulation radius. Let her be seen
+		# before running the encounter scan, as in the normal NPC update.
+		ch.show()
+		g.lights.tick(0.5,c.site)
+		p._pair_t.erase("chiki|gachitas")
+		p._last_t.erase("chiki")
+		p._last_t.erase("gachitas")
+		c._process(0.01)
+		p._corro_find()
+		t._check(p.corrillo_with(ch) and p.corrillo_with(c.n),"They stop for a chat")
+		if p.corrillo_with(ch):
+			var expected: Array = Loc.t(d.conversation())
+			var said := []
+			for i in 4:
+				ch.tick_bark(p.CORRO_GAP)
+				c.n.tick_bark(p.CORRO_GAP)
+				p._corro_tick(0.06 if i==0 else p.CORRO_GAP)
+				var speaker = ch if i%2==0 else c.n
+				if speaker.is_barking(): said.append(speaker._label.text)
+				if day==1 and i==1:
+					t._check(ch._hr.position.y>1.55,"She reaches the brim of his hat")
+					if t.shots:
+						g.phase = "selfshot"
+						c.n.tick_bark(30)
+						c._animate(0.01,true)
+						c.tarde.straighten(ch,c.n,2.85)
+						await _pair_shot(t,g,"sombrero",c.n.position+Vector3(-0.74,1.12,0),Vector3(-0.27,0.65,4.3))
+						g.phase = "free"
+			t._check(said==expected,"All four murmurs in order")
+			p._corro_tick(p.CORRO_GAP+1)
+		p._last_t.chiki = g.time
+		p._last_t.gachitas = g.time
+		for who in [c.n,ch]:
+			who.tick_bark(30)
+		for i in 120:
+			c._process(0.017)
+			g.pintadas._process(0.017)
+		t._check(d.together and not g.pintadas.exhibiting() and c.pan.visible and c.dog==dog,"Same kitchen and dog, no sale")
+		if day==1:
+			t._check(g.pintadas.painting_now() and g.pintadas.easel.sku==d.STUDY and g.pintadas.easel.brush.visible,"Painting beside the fire")
+		elif day==0:
+			t._check(d.sketching and d.book!=null and d.book.visible and not g.pintadas.painting_now(),"Posing for her sketchbook")
+		else:
+			d.wait = 4
+			c._process(0.05)
+			var away := false
+			for i in 650:
+				var v: Vector2 = ch.p.direction_to(ch.home)
+				ch.p = ch.p.move_toward(ch.home,0.048)
+				ch.position = Vector3(ch.p.x,MapData.foot(ch.p),ch.p.y)
+				ch.h = atan2(v.x,v.y)
+				ch.sync()
+				ch.anim(true,0.03,1.6)
+				c._process(0.03)
+				if dog.p.distance_to(c.site)>4.0 and d.leg==1 and not away:
+					away = true
+					if t.shots:
+						g.phase = "selfshot"
+						await _pair_shot(t,g,"paseo",(dog.position+ch.position)*0.5+Vector3(0,0.85,0),Vector3(0.85,1.28,4.5))
+						g.phase = "free"
+					g.player.p = dog.p
+					c._pat("free",false)
+					t._check(ch.is_barking() and ch._label.text==Loc.t("chiki_croqueta")[0],"La Chiki reacts when you pet Croqueta")
+					ch.tick_bark(30)
+			t._check(away and ch.p.distance_to(d.spot)<0.7 and dog.p.distance_to(c.site)<2.1 and not d.walking,"Out and back with Croqueta")
+		if t.shots and day!=2:
+			var centre: Vector3 = c.n.position+Vector3(-0.49,1.0,0)
+			await _pair_shot(t,g,d.activity,centre,Vector3(-3.05,1.56,-5.92) if day==1 else Vector3(4.3,1.77,3.95))
+		g.set_time(19.2)
+		c._process(0.6)
+		g.pintadas._process(0.1)
+		t._check(not d.together and not d.walking and not g.pintadas.painting_now() and (d.book==null or not d.book.visible),"Evening cleanup")
+	g.day_n = 3
+	g.set_time(17)
+	c.n.away = true
+	c.schedule()
+	t._check(g.rondas.intent("chiki","young_night","")[0]!="con_gachitas","Afternoons apart")
+
+func _pair_shot(t,g,id: String,centre: Vector3,offset: Vector3) -> void:
+	g.player.hide()
+	g.hud.play_ui.hide()
+	for label in g.floats: label.hide()
+	await t._view_at(centre+offset,centre,"chiki_"+id,38.0)
+	g.player.show()
+	g.hud.play_ui.show()
 
 func _mercao(t,g,c) -> void:
 	g.phase = "free"

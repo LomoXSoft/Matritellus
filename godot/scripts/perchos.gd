@@ -420,6 +420,13 @@ func _process(dt: float) -> void:
 func _sync(force_it: bool) -> void:
 	if active or _talking() or n.state in ["down", "fly"] or G.paseos.corrillo_with(n):
 		return
+	# Keep his original beret and glasses. Only rebuild on a change of season/slot.
+	if G.universidad!=null:
+		var warm: bool = G.stats.get("uc_padre_jersey",false) and G.universidad.cold()
+		var yarn := preload("res://scripts/lana.gd")
+		if warm != (n.look_data.top==preload("res://scripts/confeccion.gd").GANCHILLO):
+			n.look_data = yarn.outfit(LOOK,yarn.FATHER) if warm else LOOK.duplicate()
+			if not n.pending_look: n.set_look(n.look_data)
 	var fresh := false
 	if raya == Vector2.ZERO and park() != null and (park().perchos_raya as Vector2) != Vector2.ZERO:
 		_read_run(park())                         # (the park laid its run after he was made: to it now)

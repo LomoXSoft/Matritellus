@@ -1,0 +1,56 @@
+--- a/scene/resources/compressed_texture.cpp
++++ b/scene/resources/compressed_texture.cpp
+@@ -30,11 +30,16 @@
+ 
+ #include "compressed_texture.h"
+ 
++#include "core/config/project_settings.h"
+ #include "core/io/file_access.h"
+ #include "core/io/resource_loader.h"
+ #include "core/object/class_db.h"
+ #include "scene/resources/bit_map.h"
+ #include "servers/rendering/rendering_server.h"
++
++// Private sentinel, only for standalone 2D textures. Never change an
++// array, a volume, a streamed request, or the logical dimensions.
++static constexpr int MATRI_FIRST_MIP = -2;
+ 
+ Error CompressedTexture2D::_load_data(const String &p_path, int &r_width, int &r_height, Ref<Image> &image, bool &r_request_3d, bool &r_request_normal, bool &r_request_roughness, int &mipmap_limit, int p_size_limit) {
+ 	alpha_cache.unref();
+@@ -83,6 +88,14 @@
+ 		p_size_limit = 0;
+ 	}
+ 
++	if (p_size_limit == 0 && bool(ProjectSettings::get_singleton()->get_setting("matritellus/compact_textures", false))) {
++		// Car paint uses pixel-addressed swatches. The Edison samples
++		// its windscreen colours to decide which triangles to cut out.
++		const String file = p_path.get_file().to_lower();
++		if (!file.contains("colormap") && !file.contains("palette") && !file.begins_with("edison_")) {
++			p_size_limit = MATRI_FIRST_MIP;
++		}
++	}
+ 	image = load_image_from_file(f, p_size_limit);
+ 
+ 	if (image.is_null() || image->is_empty()) {
+@@ -423,6 +436,21 @@
+ 		return img;
+ 	} else if (data_format == DATA_FORMAT_IMAGE) {
+ 		int size = Image::get_image_data_size(w, h, format, mipmaps ? true : false);
++		// ETC2/ASTC already contain the smaller texture. Skip level 0
++		// before allocating either a CPU buffer or a GLES texture.
++		const bool block_texture = format == Image::FORMAT_ETC2_RGB8 || format == Image::FORMAT_ETC2_RGBA8 ||
++				format == Image::FORMAT_ETC2_RG11 || format == Image::FORMAT_ASTC_4x4;
++		if (p_size_limit == MATRI_FIRST_MIP && block_texture && mipmaps > 1 && w >= 128 && h >= 128) {
++			int tw, th;
++			const int64_t ofs = Image::get_image_mipmap_offset_and_dimensions(w, h, format, 1, tw, th);
++			if (ofs > 0 && ofs < size && Image::get_image_data_size(tw, th, format, true) == size - ofs) {
++				f->seek(f->get_position() + ofs);
++				w = tw;
++				h = th;
++				mipmaps--;
++				size -= ofs;
++			}
++		}
+ 
+ 		for (uint32_t i = 0; i < mipmaps + 1; i++) {
+ 			int tw, th;

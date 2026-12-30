@@ -44,7 +44,7 @@ func open(room = null) -> void:
 	dealer = room
 	offer_day = G.day_n
 	_start_panel("garaje_casa")
-	choose(shop.selected() if not dealer else shop.buying())
+	choose(shop.buying() if dealer else (shop.DEFAULT if G.porton.pending() else shop.selected()))
 
 func _start_panel(mode: String) -> void:
 	before = G.phase
@@ -310,11 +310,24 @@ func _bay() -> void:
 	draw_rect(Rect2(655,303,105,10),NAVY)
 	var locked: bool = G.phase=="garaje_casa" and dealer==null and not shop.owns(id)
 	var tint := Color("fff0ce") if id == shop.GOLD_VAN else Color("273642")
-	draw_texture_rect(preview.get_texture(),PHOTO,false,tint if locked else Color.WHITE)
+	var first: bool = not dealer and id==shop.DEFAULT and G.porton.first_pick()
+	var frame := PHOTO.grow_individual(-54,-24.4,-54,-40.4) if first else PHOTO
+	draw_texture_rect(preview.get_texture(),frame,false,tint if locked else Color.WHITE)
 	if locked:
 		_padlock(Vector2(691,209) if id == shop.GOLD_VAN else PHOTO.get_center())
 	draw_rect(Rect2(44,553,728,65),NAVY)
 	_bay_controls()
+	if first:
+		_tips()
+
+func _tips() -> void:
+	var tips: Array = Loc.t("gp_tips")
+	for i in 2:
+		var y := 132 if i==0 else 485
+		_box(Rect2(67,y,682,62),NAVY,8)
+		_box(Rect2(67,y,8,62),GOLD,4)
+		_label(tips[i*2],Rect2(87,y+2,645,27),20,GOLD,true)
+		_label(tips[i*2+1],Rect2(87,y+27,645,31),19,PAPER,true)
 
 func _bay_controls() -> void:
 	if dealer:
@@ -428,6 +441,9 @@ func _draw() -> void:
 		info = message
 	_label(info,Rect2(838,411,370,58),19,RED if shortfall or message!="" else BLUE)
 	hits.ok = Rect2(834,473,378,68)
+	if not dealer and id==shop.DEFAULT and G.porton.first_pick() and not shortfall:
+		_box(hits.ok.grow(5),NAVY,12)
+		_box(hits.ok.grow(2),PAPER,10)
 	_box(hits.ok,MUTED if shortfall else (OLIVE if confirm else GOLD),9)
 	var caption: String = Loc.t("gar_take" if mine else "gar_buy_new")
 	if dealer and mine:

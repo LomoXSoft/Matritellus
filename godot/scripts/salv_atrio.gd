@@ -355,6 +355,9 @@ func _furniture(row: Array) -> void:
 ## the parking sign for the disabled: a grey post, a blue plate in a white rim, a white P and the wheelchair under its
 ## bowl; `at` in this frame, `look` the way it faces (towards the street)
 func _senal(at: Vector2, look: Vector2) -> void:
+	_street_post(_draw_senal.bind(at,look))
+
+func _draw_senal(at: Vector2, look: Vector2) -> void:
 	home()
 	var g := ground(at.x, at.y) + BASE
 	drum(Vector3(at.x, g - 0.1, at.y), 0.03, 0.03, 2.5, 0x9aa0a6, 8)

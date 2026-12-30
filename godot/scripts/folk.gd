@@ -70,7 +70,7 @@ func greet(id: String, day: int) -> bool:
 		data[id].introduced = true
 		add(id,30 if first else 10)
 	else:
-		add(id, 3)
+		add(id, 4 if game.ultima!=null and game.ultima.scented() else 3)
 	return true
 
 ## hit or run over: only people you know keep count, and only once a day

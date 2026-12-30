@@ -22,12 +22,17 @@ func _init() -> void:
 func setup(game) -> void:
 	var person := Npc.new()
 	person.id = "chechu"
-	person.display_name = "Chechu Tresojos"
+	person.name_key = "n_chechu"
+	person.display_name = person.shown_name()
 	person.voice = "adult_f"
 	_setup_round(game,person,moto,CHECHU,["casa","cajal_9","cafe","rosa_5","arcos_12"],"chechu")
 
+	if game:
+		rest = Break.new(game,"chechu",CHECHU,Vector2.ZERO)
+		rest.dress = features
+
 func _hours() -> bool:
-	return G.world.correos.open_at(G.weekday,G.clock)
+	return G.world.correos.delivery_shift(G.weekday,G.clock)
 
 func _pickup() -> Dictionary:
 	var door: Vector2 = G.world.correos.door
@@ -40,27 +45,48 @@ func _addresses() -> void:
 	homes.casa = G.casa.door_out
 	homes.cafe = G.places.get("henry",G.places.kiosk).p
 
-func cart(actor) -> void:
+# The Agenda, the street and the office use the same uniform, without building a bike for a portrait.
+static var _badge: StandardMaterial3D
+
+static func _mark(parent: Node3D,at: Vector3,angles: Vector3,width: float) -> void:
+	if _badge==null:
+		_badge = StandardMaterial3D.new()
+		_badge.albedo_texture = LOGO
+		_badge.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_badge.roughness = 0.87
+	DeliveryBike.stamp(parent,at,angles,width,_badge)
+
+static func cart(actor) -> void:
 	var bag = actor._carro
 	for s in [-1,1]:
-		moto._logo(bag,Vector3(0,0.3,-0.02+s*0.125),Vector3(0,0 if s==1 else PI,0),0.29)
-		moto._logo(bag,Vector3(0.159*s,0.31,-0.02),Vector3(0,PI/2*s,0),0.21)
+		_mark(bag,Vector3(0,0.3,-0.02+s*0.125),Vector3(0,0 if s==1 else PI,0),0.29)
+		_mark(bag,Vector3(0.159*s,0.31,-0.02),Vector3(0,PI/2*s,0),0.21)
 
-func uniform(actor,id: String) -> void:
-	actor.inner.add_child(P.part("box",SUN,Vector3(0,0.786,0.245),Vector3(0.45,0.126,0.045)))
-	moto._logo(actor.inner,Vector3(0,0.786,0.272),Vector3.ZERO,0.25)
+static func uniform(actor,id: String) -> void:
+	var front := 0.309 if id=="salva" else 0.36
+	actor.inner.add_child(P.part("box",SUN,Vector3(0,0.786,front-0.045),Vector3(0.45,0.126,0.09)))
+	_mark(actor.inner,Vector3(0,0.786,front+0.004),Vector3.ZERO,0.32)
 	if id=="salva":
 		cart(actor)
 	else:
-		actor.neck.add_child(P.part("ball",0x502e20,Vector3(0.038,1.485,0.568),Vector3(0.063,0.057,0.054)))
-		actor.neck.add_child(P.part("ball",0x301c1b,Vector3(0,1.12,-0.452),Vector3(0.146,0.32,0.136)))
+		features(actor)
+
+static func features(actor) -> void:
+	actor.neck.add_child(P.part("ball",0x502e20,Vector3(0.038,1.485,0.568),Vector3(0.063,0.057,0.054)))
+	actor.neck.add_child(P.part("ball",0x301c1b,Vector3(0,1.12,-0.452),Vector3(0.146,0.32,0.136)))
+
+static func postal_portrait(actor,id: String) -> void:
+	uniform(actor,id)
+	if id=="salva":
+		actor.anim(false,0.0,0.0)
+		return
+	var shell := helmet_on(actor,SUN,BLUE)
+	for s in [-1,1]:
+		_mark(shell,Vector3(s*0.59,-0.05,0),Vector3(0,s*PI/2,0),0.39)
+	_mark(shell,Vector3(0,0.162,0.554),Vector3.ZERO,0.34)
 
 func _dress() -> void:
-	uniform(driver,"chechu")
-	var shell := _helmet()
-	for s in [-1,1]:
-		moto._logo(shell,Vector3(s*0.59,-0.05,0),Vector3(0,s*PI/2,0),0.39)
-	moto._logo(shell,Vector3(0,0.162,0.554),Vector3.ZERO,0.34)
+	postal_portrait(driver,"chechu")
 	moto.frame.add_child(parcel)
 	parcel.add_child(P.part("box",0xbc8b59,Vector3.ZERO,Vector3(0.39,0.21,0.31)))
 	parcel.add_child(P.part("box",0xffedcc,Vector3.ZERO,Vector3(0.084,0.215,0.32)))
@@ -116,6 +142,7 @@ func _handoff() -> void:
 		parcel.scale = Vector3(0.52,0.04,0.43)
 		parcel.position = Vector3(0.54,1.13,-0.41)
 		parcel.show()
+		_witness_handoff()
 	else:
 		parcel.scale = Vector3.ONE
 		super._handoff()

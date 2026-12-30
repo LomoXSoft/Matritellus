@@ -118,14 +118,13 @@ func build_part(world, which: String) -> void:
 	lane = []
 	for i in EJE_SN.size() - 1:
 		lane.append([EJE_SN[i], EJE_SN[i + 1], 5.5])
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
+	if parte == "aceras":
+		_disco_sn(sn(45.2, -10.6), rumbo_sn(45.2), 40)
+		_disco_sn(sn(104.9, -9.6), rumbo_sn(104.9), 0)
+		_disco_sn(sn(188.0, 9.6), -rumbo_sn(188.0), 40)
+	if parte == "senorio":
+		_disco_sn(sn(202.0, -13.4), sn(202.0, 0.0) - sn(202.0, -1.0), 30)
 	for p: Vector2 in feet:
 		MapData.keep_walk_clear(PackedVector2Array([p + Vector2(-0.15, -0.15), p + Vector2(0.15, -0.15), p + Vector2(0.15, 0.15), p + Vector2(-0.15, 0.15)]))
 	W.add_trees(trees_put)
@@ -200,9 +199,6 @@ func _obra_aceras() -> void:
 		_banco_sn(sn(s, -9.5), rumbo_sn(s))
 	var e := rumbo_sn(BIDON[0])                              # (the town's own bin, props.gd: it can be knocked over)
 	W.extra_props.append(["container", sn(BIDON[0], BIDON[1]), atan2(e.y, -e.x), 0])
-	_disco_sn(sn(45.2, -10.6), rumbo_sn(45.2), 40)
-	_disco_sn(sn(104.9, -9.6), rumbo_sn(104.9), 0)
-	_disco_sn(sn(188.0, 9.6), -rumbo_sn(188.0), 40)
 
 ## the dry leaves of the planes, thickest at the foot of the kerb
 func _hojas_sn(rng: RandomNumberGenerator) -> void:
@@ -235,6 +231,9 @@ func _banco_sn(p: Vector2, u: Vector2) -> void:
 
 ## a round sign on its post that looks to `to`: the limit, or 0 for «no overtaking»
 func _disco_sn(p: Vector2, to: Vector2, kmh: int) -> void:
+	_street_post(_draw_disco_sn.bind(p,to,kmh))
+
+func _draw_disco_sn(p: Vector2, to: Vector2, kmh: int) -> void:
 	_xf = Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), MapData.at(p, 0.05))
 	box(-0.03, -0.3, -0.07, 0.06, 2.8, 0.05, 0x9a9d9e)
 	for ring: Array in [[0.3, 0.0, 0xc1272d, 1.0], [0.225, 0.012, 0xf4f3ee, 1.0], [0.3, -0.012, 0x9a9d9e, -1.0]]:
@@ -323,7 +322,6 @@ func _obra_senorio() -> void:
 	solid(_xf * Vector3(3.15, g + 1.2, -1.2), Vector3(6.3, 2.6, 2.4), _xf.basis.get_euler().y)
 	home()
 	_prado([Vector2(272.0, -1310.5), Vector2(306.4, -1297.6), Vector2(302.2, -1317.0), Vector2(284.0, -1320.5), Vector2(268.0, -1315.0)], 190, 9331, 0.25, 0.7, 0.75)
-	_disco_sn(sn(202.0, -13.4), sn(202.0, 0.0) - sn(202.0, -1.0), 30)
 
 # ---------------- the lane, the wired plot ----------------
 func _suelo_solar() -> void:

@@ -14,6 +14,121 @@ func view(t,g,eye: Vector3,target: Vector3,name: String) -> void:
 	g.cam.fov = 46
 	await t._shot(name)
 
+func _library(t,g,q) -> void:
+	var r = q.routine
+	var n = q.chema
+	var v := Vector2(sin(r.facing),cos(r.facing))
+	var w := v.orthogonal()
+	g.player.p = r.library + v*1.6
+	g.player.h = r.facing+PI
+	g.player.sync()
+	await t._frames(14)
+	t._check(q.zone.p==r.library and q.zone.ring.visible and g._activity_here()==q and g.hud.prompt.text==g.hud.as_shown(g.hud.prompt,Loc.t("chema_llamar")),"Chema can be called at the library while he is out")
+	if t.shots:
+		var eye: Vector2 = r.library + v*4.4 - w*4.5
+		g.cam_fixed = [MapData.at(eye,3.8), MapData.at(r.library,1.6)]
+		g.cam_pos = g.cam_fixed[0]
+		g.cam_look = g.cam_fixed[1]
+		g.hud.toast("")
+		await t._shot("chema_biblioteca_zona")
+	var before := [g.pc,g.money]
+	g.player.p = r.library
+	g.player.sync()
+	g._input_lock = 0
+	g.interact()
+	t._check(g.phone_call!=null and g.phone_call.npc=="chema" and g.dlg!=null and not q.zone.visible and g._activity_here()==null,"One outgoing call, no second interaction")
+	if t.shots and g.phone_call!=null:
+		g.dlg.shown = float(g.dlg.lines[0].length())
+		g.hud.dlg_text.visible_characters = -1
+		await t._shot("chema_biblioteca_telefono")
+		g.cam_fixed = null
+	await t._skip_dialog(false)
+	await t._frames(32)
+	t._check(g.phone_call==null and g.dlg!=null and g.talk_npc==n and n.visible and n.p==r.library and g.player.p.distance_to(n.p)>=1.1 and not q.zone.visible,"The same photographer arrives after the fade, clear of the player")
+	await t._skip_dialog(false)
+	t._check(q.panel.visible and g.phase=="recuerdos" and before==[g.pc,g.money] and not g.stats.has(q.KEY),"Calling him opens the album without buying a memory")
+	q.panel.close()
+	await t._frames(42)
+	t._check(n.walker and g.paseos.horarios.walking(n),"Chema resumes his afternoon after the album closes")
+
+func _cronista(t,g,q) -> void:
+	var r = q.routine
+	var n = q.chema
+	var h = g.paseos.horarios
+	var old := [g.weekday,g.player.p,g.dev_blind,g.paseos.on,g.clock_hold]
+	g.paseos.on = true
+	g.clock_hold = false
+	g.set_time(14)
+	for day in 7:
+		g.weekday = day
+		t._check(r.plan()==("plaza" if day%2==0 else "paseo"),"Chema, one afternoon destination on day %d"%day)
+	q.parade_day = 0
+	t._check(r.plan()=="library","No outing while covering the parade")
+	q.parade_day = -1
+	for day in 2:
+		g.weekday = day
+		g.set_time(14)
+		r.reset()
+		var dest: String = r.plan()
+		var goal: Vector2 = r.spot(dest)
+		g.player.p = r.library + Vector2(2,0)
+		r.tick(0.1)
+		t._check(n.p==r.library and n.walker and h.walking(n),"Chema sets out on foot for %s with time to return"%dest)
+		g.dev_blind = true
+		g.player.p = Vector2(1020,-980)
+		h.reset()
+		r._route()
+		t._check(n.p==goal and r.at==dest and not n.walker,"Chema reaches "+dest)
+		g.dev_blind = false
+		g.player.p = goal+Vector2(3,0)
+		g.player.sync()
+		await t._frames(12)
+		r._wait = 0
+		r.tick(1.0)
+		t._check(q.camera_mount.position.y>0.6,"Chema raises the camera in "+dest)
+		if t.shots:
+			var front := Vector3(sin(n.h),0,cos(n.h))
+			var p: Vector3 = n.global_position
+			g.hud.root.hide()
+			await view(t,g,p+front*3.3+Vector3(-front.z,0,front.x)*1.5+Vector3.UP*1.6,p+Vector3.UP,"chema_"+dest)
+			g.cam_fixed = null
+			g.player.show()
+			g.hud.root.show()
+		t._check(g.tiburcia.n.away or n.p.distance_to(g.tiburcia.n.p)>1.5,"Chema has a spot of his own in "+dest)
+		g.player.p = n.p + Vector2(sin(n.h),cos(n.h))*1.6
+		g.player.sync()
+		await t._frames(8)
+		t._check(g.near_npc==n,"Chema can be approached in "+dest)
+		g.talk_to(n)
+		for line in 7:
+			if g.dlg==null: break
+			g.dlg.cool = 0
+			g.dlg.shown = 10000
+			g.dialog_advance()
+		t._check(q.panel.visible and g.comunidad.met(n.id) and q.camera_mount.position==Vector3.ZERO,"Conversation lowers the camera, records Chema and opens the album in "+dest)
+		q.panel.close()
+		if day==1:
+			await _library(t,g,q)
+			# Let him finish the second outing before testing the evening return.
+			g.player.p = Vector2(1020,-980)
+			g.dev_blind = true
+			g.set_time(17)
+			r._route()
+			t._check(n.p==goal and r.at==dest,"Back on the promenade after the call")
+		g.set_time(22)
+		g.player.p = Vector2(1020,-980)
+		g.dev_blind = true
+		r._route()
+		t._check(n.p==r.library and r.at=="library" and q.camera_mount.position==Vector3.ZERO,"Chema returns from "+dest)
+	g.weekday = old[0]
+	g.player.p = old[1]
+	g.player.sync()
+	g.dev_blind = old[2]
+	g.paseos.on = old[3]
+	g.clock_hold = old[4]
+	g.set_time(12)
+	r.reset()
+
 func run(t,g) -> void:
 	g.chavisca = false
 	g.save_prefix = "user://selftest_navidad_"
@@ -28,6 +143,7 @@ func run(t,g) -> void:
 	g.set_time(12)
 	t._check(q.current=="" and g.named.get("chema")==q.chema,"20 Dec, Chema registered all year")
 	if g.in_car!=null: g._exit_car()
+	await _cronista(t,g,q)
 	g.pc = 19
 	t._check(not q.buy("navidad") and g.pc==19,"Not enough PC")
 	var n = q.chema
@@ -43,7 +159,7 @@ func run(t,g) -> void:
 	g.pc = 40
 	g.player.sync()
 	await t._frames(14)
-	t._check(n.visible and g.near_npc==n,"Chema visible and approachable at library")
+	t._check(n.visible and g.near_npc==n and not q.zone.visible and g._activity_here()==null,"Chema at the library needs no call")
 	g._input_lock = 0
 	g.interact()
 	for i in 7:

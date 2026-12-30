@@ -1,0 +1,99 @@
+--- a/scene/resources/surface_tool.cpp
++++ b/scene/resources/surface_tool.cpp
+@@ -1362,7 +1362,96 @@
+ 	return result;
+ }
+ 
++// Matritellus: append the common architectural primitives to the same
++// SurfaceTool as the scripted path. Preserve normals and triangle order.
++static void matritellus_box(const Ref<SurfaceTool> &p_tool, const Transform3D &p_xf, Vector3 p_lo, Vector3 p_hi, bool p_mirror) {
++	ERR_FAIL_COND(p_tool.is_null());
++	static const int faces[6][6] = {
++		{ 4, 7, 5, 4, 6, 7 }, { 0, 1, 3, 0, 3, 2 }, { 0, 6, 4, 0, 2, 6 },
++		{ 1, 5, 7, 1, 7, 3 }, { 2, 3, 7, 2, 7, 6 }, { 0, 5, 1, 0, 4, 5 }
++	};
++	static const Vector3 normals[6] = {
++		Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(-1, 0, 0),
++		Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0)
++	};
++	Vector3 v[8];
++	for (int i = 0; i < 8; ++i) {
++		v[i] = p_xf.xform(Vector3(i & 1 ? p_hi.x : p_lo.x, i & 2 ? p_hi.y : p_lo.y, i & 4 ? p_hi.z : p_lo.z));
++	}
++	for (int i = 0; i < 6; ++i) {
++		p_tool->set_normal(p_xf.basis.xform(normals[i]).normalized());
++		for (int j = 0; j < 6; j += 3) {
++			p_tool->add_vertex(v[faces[i][j]]);
++			p_tool->add_vertex(v[faces[i][j + (p_mirror ? 2 : 1)]]);
++			p_tool->add_vertex(v[faces[i][j + (p_mirror ? 1 : 2)]]);
++		}
++	}
++}
++
++static void matritellus_tri(SurfaceTool *p_tool, const Vector3 &a, const Vector3 &b, const Vector3 &c, const Vector3 &n) {
++	const bool reverse = (b - a).cross(c - a).dot(n) > 0;
++	p_tool->set_normal(n);
++	p_tool->add_vertex(a);
++	p_tool->add_vertex(reverse ? c : b);
++	p_tool->add_vertex(reverse ? b : c);
++}
++
++static void matritellus_drum(const Ref<SurfaceTool> &p_tool, const Transform3D &p_xf, Vector3 p_foot, double r0, double r1, double h, int sides) {
++	ERR_FAIL_COND(p_tool.is_null() || sides < 1 || sides > 4096);
++	const Vector3 bottom = p_xf.xform(p_foot);
++	const Vector3 top = p_xf.xform(p_foot + Vector3(0, h, 0));
++	const Vector3 up = p_xf.basis.xform(Vector3(0, 1, 0)).normalized();
++	const Vector3 down = p_xf.basis.xform(Vector3(0, -1, 0)).normalized();
++	Vector3 p0 = p_xf.xform(p_foot + Vector3(r0, 0, 0));
++	Vector3 q0 = p_xf.xform(p_foot + Vector3(r1, h, 0));
++	const double slope = (r0 - r1) / MAX(h, 0.001);
++	double a0 = 0;
++	for (int i = 0; i < sides; ++i) {
++		const double a1 = 6.283185307179586 * (i + 1) / sides;
++		const double c = Math::cos(a1);
++		const double s = Math::sin(a1);
++		const Vector3 p1 = p_xf.xform(p_foot + Vector3(c * r0, 0, s * r0));
++		const Vector3 q1 = p_xf.xform(p_foot + Vector3(c * r1, h, s * r1));
++		const double half = (a0 + a1) / 2.0;
++		const Vector3 n = p_xf.basis.xform(Vector3(Math::cos(half), slope, Math::sin(half)).normalized()).normalized();
++		matritellus_tri(p_tool.ptr(), p0, p1, q1, n);
++		matritellus_tri(p_tool.ptr(), p0, q1, q0, n);
++		if (r1 > 0.001) {
++			matritellus_tri(p_tool.ptr(), top, q0, q1, up);
++		}
++		matritellus_tri(p_tool.ptr(), bottom, p0, p1, down);
++		p0 = p1;
++		q0 = q1;
++		a0 = a1;
++	}
++}
++
++static void matritellus_ball(const Ref<SurfaceTool> &p_tool, const Transform3D &p_xf, Vector3 mid, double radius, const PackedVector3Array &points, const PackedVector3Array &normals, int sides) {
++	ERR_FAIL_COND(p_tool.is_null() || sides < 1 || sides > 4096 || normals.size() % sides != 0);
++	const int64_t rings = normals.size() / sides;
++	const int stride = sides + 1;
++	ERR_FAIL_COND(rings > 4096 || points.size() != (rings + 1) * stride);
++	PackedVector3Array placed;
++	ERR_FAIL_COND(placed.resize(points.size()) != OK);
++	Vector3 *v = placed.ptrw();
++	for (int64_t i = 0; i < points.size(); ++i) {
++		v[i] = p_xf.xform(mid + points[i] * real_t(radius));
++	}
++	for (int j = 0; j < rings; ++j) {
++		for (int i = 0; i < sides; ++i) {
++			const int k = j * stride + i;
++			const Vector3 n = p_xf.basis.xform(normals[j * sides + i]).normalized();
++			matritellus_tri(p_tool.ptr(), v[k], v[k + 1], v[k + stride + 1], n);
++			matritellus_tri(p_tool.ptr(), v[k], v[k + stride + 1], v[k + stride], n);
++		}
++	}
++}
++
++
+ void SurfaceTool::_bind_methods() {
++	ClassDB::bind_static_method("SurfaceTool", D_METHOD("matritellus_box", "tool", "transform", "lo", "hi", "mirror"), &matritellus_box);
++	ClassDB::bind_static_method("SurfaceTool", D_METHOD("matritellus_drum", "tool", "transform", "foot", "r0", "r1", "h", "sides"), &matritellus_drum);
++	ClassDB::bind_static_method("SurfaceTool", D_METHOD("matritellus_ball", "tool", "transform", "mid", "radius", "points", "normals", "sides"), &matritellus_ball);
+ 	ClassDB::bind_static_method("SurfaceTool", D_METHOD("matritellus_rebase", "indices", "offset", "mirror"), &matritellus_rebase);
+ 	ClassDB::bind_method(D_METHOD("set_skin_weight_count", "count"), &SurfaceTool::set_skin_weight_count);
+ 	ClassDB::bind_method(D_METHOD("get_skin_weight_count"), &SurfaceTool::get_skin_weight_count);

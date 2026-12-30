@@ -40,6 +40,12 @@ func _corta(t, space: PhysicsDirectSpaceState3D, a: Vector2, b: Vector2) -> Stri
 	return "more than a dozen cars"
 
 func run(t, g) -> void:
+	# Taking this node and shifting two metres used to leave a parked
+	# Panda across two of the test rays. Exercise both parking passes.
+	var crossing: Vector2 = S.EJES[3][1]
+	t._check(not g._ambient_parking_clear(crossing) and not g._ambient_parking_clear(crossing + Vector2(1.5, 2.8)), "random parking keeps the Clavel crossing clear")
+	t._check(not g._ambient_parking_clear(S.EJES[4][0]), "no parked car blocks the narrow Clavel bend")
+	t._check(not g._ambient_parking_clear(S.EJES[6][0]), "random parking leaves both lanes by the east bend clear")
 	var list: Array = g.world.san_rafael
 	t._check(list.size() == S.PARTES_SR.size(), "its %d parts stand" % list.size())
 	if list.size() != S.PARTES_SR.size():

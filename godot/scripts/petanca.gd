@@ -27,7 +27,6 @@ var venue := ""
 var called := false
 var _next_check := 0.0
 var _remark_at := 0.0
-var _facundo
 var _rest := ""
 var _rest_time := 0.0
 var _seat: Node3D
@@ -271,6 +270,9 @@ func _outing() -> String:
 				return "paseo"
 			if hour>=11 and hour<14:
 				return "facundo"
+	# Between shifts he walks out through the garden and stays near the gate.
+	if hour>=12 and hour<16:
+		return "jardin"
 	return "casa"
 
 func _destination(place: String) -> Vector2:
@@ -293,7 +295,7 @@ func _destination(place: String) -> Vector2:
 			if not tables.is_empty():
 				var p: Vector2 = G.paseos.horarios.closest(tables,square)
 				return p+p.direction_to(square)*1.6
-		"casa": return G.world.centro_dia.WALK.front()
+		"casa","jardin": return G.world.centro_dia.WALK.front()
 	return square
 
 # Route round the board and benches instead of cutting through the fence.
@@ -345,27 +347,20 @@ func _arrive(place: String,to: Vector2,relocate: bool) -> void:
 	if relocate:
 		n.tick_bark(INF)
 		G.paseos._put(n,to)
+	if place=="jardin":
+		G.paseos.stroll(n,to,55.0)
 	if place=="pista" and relocate:
 		n.state = "busy"
 		home()
-	if place=="facundo" and not is_instance_valid(_facundo):
-		_facundo = Chara.new()
-		G.add_child(_facundo)
-		_facundo.setup(G.world.centro_dia.dentro.TABLE_LOOKS.facundo)
-		_facundo.collision_layer = 0
-		_facundo.collision_mask = 0
-		_facundo.p = to+Vector2(-1.6,0)
-		_facundo.h = PI*0.5
-		_facundo.sync()
+	if place=="facundo":
 		n.h = -PI*0.5
+		G.paseos.noria.coffee(to)
 
 func _leave() -> void:
 	_stand_up()
 	clear()
 	n.state = "idle"
-	if is_instance_valid(_facundo):
-		_facundo.queue_free()
-		_facundo = null
+	if venue=="facundo": G.paseos.noria.end_coffee()
 
 func restore() -> void:
 	_leave()
@@ -384,6 +379,8 @@ func sync_hours() -> bool:
 	# The park is on the other side of town. Walk briskly on the return leg.
 	n.wspeed = 2.3 if venue=="perchos" else _pace
 	var next := _plan()
+	if next=="jardin" and venue==next and G.paseos.strolling(n):
+		return false
 	if n.walker and not H.walking(n) and n.p.distance_to(n.home)<0.7:
 		G.paseos.settle(n)
 	if H.walking(n) and H.trips[n.id].key=="casa" and next!="pista":
@@ -425,8 +422,8 @@ func sync_hours() -> bool:
 				via = entrance()
 				via.reverse()
 				if _rest!="medir": via.pop_front()
-	var end: float = {"terraza":23.0,"ropa":23.0,"paseo":11.0,"facundo":14.0,"desayuno":9.5,"perchos":9.5}.get(next,24.0)
-	var move: int = H.trip(n,next,to,end,returning or next=="casa",Vector2.INF,via,inside)
+	var end: float = {"jardin":16.0,"terraza":23.0,"ropa":23.0,"paseo":11.0,"facundo":14.0,"desayuno":9.5,"perchos":9.5}.get(next,24.0)
+	var move: int = H.trip(n,next,to,end,returning or next in ["casa","jardin"],Vector2.INF,via,inside)
 	if move!=H.WAIT:
 		_leave()
 		_arrive(next,to,move==H.PLACE)
@@ -470,8 +467,6 @@ func _break_tick(dt: float) -> void:
 		n.home = Lane.ORIGIN
 
 func _ambient(dt: float) -> void:
-	if is_instance_valid(_facundo):
-		_facundo.anim(false,dt,0)
 	if G.time<_remark_at or n.walker or n.away or n.is_barking() or G.player.p.distance_to(n.p)>10.0:
 		return
 	var key: String = {"ropa":"arturito_lima","perchos":"arturito_hierro","paseo":"arturito_chandal","terraza":"arturito_lavadoras","facundo":"arturito_cafe"}.get(venue,"")

@@ -365,12 +365,12 @@ func _build_inside(out: Vector2) -> void:
 	tienda.build(W, mid + out * 0.3, mid + out * 2.2, atan2(out.x, out.y))
 
 # ---------------- its hours ----------------
+# Golismeo keeps the counter open, but the street rounds still end at eight.
+func delivery_shift(day: int, hour: float) -> bool:
+	return posmod(day,7)<5 and hour >= OPENS and hour < SHUTS
+
 func open_at(day: int, hour: float) -> bool:
-	if golismeo():             # (Modo Golismeo: every shop open day and night, the user, 28 Nov 2026)
-		return true
-	if posmod(day, 7) >= 5:
-		return false
-	return hour >= OPENS and hour < SHUTS
+	return golismeo() or delivery_shift(day,hour)
 
 func _process(_delta: float) -> void:
 	var game = W.get_parent() if W != null else null

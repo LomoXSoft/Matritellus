@@ -122,6 +122,8 @@ func run(t,g) -> void:
 		await t._shot("amistad_agenda")
 		book._select(book.rows.find_custom(func(r): return r.get("who","")=="paca" and not r.has("phone_only")))
 		await t._shot("amistad_paca")
+		g._close_pause()
+		await t._frames(4)
 
 func _town(t,g,a) -> void:
 	var all_lines := true
@@ -133,14 +135,23 @@ func _town(t,g,a) -> void:
 		var b: Array = Loc.t("amistad_voz_"+id)
 		all_lines = all_lines and b.size()==4 and b.all(func(line): return line is String and not line.is_empty())
 		voices+=1
-		if id not in a.BY_POST and id!="rodolfo" and not g.named.has(id): missing.append(id)
+		if id not in a.BY_POST and id not in a.DOGS and not g.named.has(id): missing.append(id)
 	t._check(voices==roster.size()-10 and all_lines,"Every new profile has four personal lines")
 	t._check(missing==["katakumba"] or missing.is_empty(),"All neighbours are reachable in town, by post or after the arcade opens")
 	t._check(a.note("goat").is_empty() and not a.note("paca").is_empty(),"Only roster characters have personal entries")
 	g.folk.add("paca",25)
 	var paca = g.named.paca
+	g.comunidad.meet("paca",true)
+	var row := {"who":"paca"}
+	var news = g.NovedadesS.new(g,g.AGENDA)
+	news.read("com_folk",row)
 	t._check(a.chat(paca) and not a.note("paca").contains(g.dlg.lines[0]),"A story stays private until the last line")
+	t._check(not g.NovedadesS.new(g,g.AGENDA).has_row("com_folk",row),"No pin for points or an unfinished conversation")
 	_read(g)
+	news = g.NovedadesS.new(g,g.AGENDA)
+	t._check(news.has_row("com_folk",row),"A new quote relights an already read neighbour")
+	news.read("com_folk",row)
+	t._check(not g.NovedadesS.new(g,g.AGENDA).has_row("com_folk",row),"Reading the quote clears the pin")
 	t._check(a.note("paca").contains(Loc.t("amistad_voz_paca")[0]) and not a.chat(paca),"First story goes in the notebook once")
 	g.folk.add("paca",50)
 	var qty := int(g.stats.inv.get("bocata",0))
@@ -150,8 +161,14 @@ func _town(t,g,a) -> void:
 	g.folk.add("paca",25)
 	a.chat(paca)
 	_read(g)
+	g.NovedadesS.new(g,g.AGENDA).read("com_folk",row)
 	a.chat(paca)
 	_read(g)
+	t._check(not g.NovedadesS.new(g,g.AGENDA).has_row("com_folk",row),"Catching up on an older anecdote does not relight the card")
+	var masks: int = g.eco.masks()
+	g.stats.eco_masks = 4
+	t._check(a.has_confidence() and g.eco._accepted_lines(false).size()==1,"A veteran gets the usual fifth mask")
+	g.stats.eco_masks = masks
 	t._check(a.note("paca").contains(Loc.t("amistad_voz_paca")[3]) and g.stats.inv.bocata==qty+1,"An older story cannot replace the final confidence")
 	g.folk.add("edut",100)
 	t._check(a.pending("edut")==3,"The established confession must happen first")
@@ -160,6 +177,12 @@ func _town(t,g,a) -> void:
 	a.encounter("facundo",true)
 	a.encounter("facundo",true)
 	t._check(g.folk.trust("facundo")==6 and "facundo" in g.cartas.recipients(),"Playing at the centre earns trust and allows letters")
+	for id in g.paseos.noria.people:
+		g.folk.add(id,25)
+		var line: String = Loc.t("amistad_voz_"+id)[0]
+		t._check(a.note(id).contains(line) and a.chat(g.named[id]) and g.dlg.lines[0]==line,"The table and the street share a confidence: "+id)
+		_read(g)
+		t._check(a.pending(id)==0,"Street confidence is heard once: "+id)
 	a.encounter("emir_kaya")
 	a.encounter("emir_kaya")
 	t._check(g.folk.trust("emir_kaya")==3,"Emir can greet once per day")
@@ -194,4 +217,3 @@ func _town(t,g,a) -> void:
 		a.chat(store,func(): visited.append(true))
 		_read(g)
 		t._check(visited.size()==1,"A clerk returns to the shop after telling a story")
-	g.comunidad.meet("paca",true)

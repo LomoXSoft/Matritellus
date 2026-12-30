@@ -10,9 +10,12 @@ func _init(game) -> void:
 	super(game,"brofost",LOOK,DAYS,Vector2(-61.22,95.41),-0.75)
 
 func _load_box() -> void:
-	box.add_child(Parts.part("box",0xf4f8ff,Vector3.ZERO,Vector3(0.71,0.39,0.43)))
-	box.add_child(Parts.part("box",0x215796,Vector3(0,0.15,0),Vector3(0.725,0.087,0.45)))
-	Body.decal(box,Body.MARK,Vector3(0,-0.032,0.218),Vector2(0.55,0.184),0)
+	fill_parcel(box)
+
+static func fill_parcel(parcel: Node3D) -> void:
+	parcel.add_child(Parts.part("box",0xf4f8ff,Vector3.ZERO,Vector3(0.71,0.39,0.43)))
+	parcel.add_child(Parts.part("box",0x215796,Vector3(0,0.15,0),Vector3(0.725,0.087,0.45)))
+	Body.decal(parcel,Body.MARK,Vector3(0,-0.032,0.218),Vector2(0.55,0.184),0)
 
 func _cooler() -> AudioStreamPlayer3D:
 	var hum := AudioStreamWAV.new()

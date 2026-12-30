@@ -123,6 +123,62 @@ func run(t,g,shots: bool) -> void:
 	t._check(not d.visible and not g.indoors and g.player.p.distance_to(d.out_spawn)<0.05,"leave after closing")
 	t._check(c.visitors.size()==5 and c.visitors.all(func(v): return v.npc.away and not v.npc.visible),"all regulars off duty at night")
 	await _afternoon(t,g,c,shots)
+	_regulars(t,g,c)
+
+func _regulars(t,g,c) -> void:
+	var p = g.paseos
+	var group = p.noria
+	g.player.p = Vector2(7000,7000)
+	g.dev_blind = true
+	g.phase = "free"
+	g.weekday = 2
+	g.chavisca = false
+	g.marcas._list = []
+	p.on = true
+	g.set_time(14)
+	group.sync()
+	t._check(group.people.size()==4,"Four permanent neighbours")
+	for id in group.people:
+		var n = group.people[id]
+		t._check(n==g.named[id] and g.npcs.count(n)==1 and p.out(n) and not p.keeper(n) and not n.away and p.strolling(n) and not g.rondas._centre_free(n) and Loc.t(n.lines_key) is Array,"Outside for lunch, no second visitor or shop: "+id)
+	g.set_time(16)
+	group.sync()
+	t._check(group.people.values().all(func(n): return n.away and not p.out(n)),"Back for the afternoon tables")
+	g.set_time(21.5)
+	g.perchos._sync(false)
+	group.sync()
+	var a = group.people.facundo
+	var b = group.people.raimundo
+	t._check(group.arrived.get("asuncion")=="perchos" and group.arrived.get("lola_tute")=="square","Asunción by Felipe and Lola in the square")
+	t._check(a.p.distance_to(b.p)<2.6 and a.p.distance_to(b.p)>1.0 and p._free_for_corro(a.id,a) and p._free_for_corro(b.id,b),"Brothers within talking distance")
+	var husband = g.perchos.n
+	var wife = group.people.asuncion
+	t._check(group.waiting and husband.p.distance_to(wife.p)<2.6 and p._free_for_corro(husband.id,husband) and p._free_for_corro(wife.id,wife),"Felipe waits for Asunción after his last throw")
+	g.player.p = a.p+Vector2(0,4)
+	p._corro_find()
+	t._check(p.corrillo_with(a) and p.corrillo_with(b) and p._talks.back().topic in ["noria_lindes","noria_verbena"],"The brothers meet without forcing a conversation")
+	g.player.p = Vector2(7000,7000)
+	g.chavisca = true
+	p.entering(c.dentro)
+	t._check(not p.corrillo_with(a) and group.people.values().all(func(n): return n.away and not p.out(n)),"Entering after hours clears the street actors")
+	g.chavisca = false
+	g.set_time(22.0)
+	group.sync()
+	t._check(not group.waiting and p.strolling(husband) and p.strolling(wife),"Both resume walking after perchos")
+	g.weekday = 5
+	g.set_time(11.5)
+	group.sync()
+	var table: Vector2 = g.petanca._destination("facundo")
+	g.petanca._arrive("facundo",table,true)
+	group.sync()
+	t._check(group.at_coffee and not a.away and not p.out(a) and a.p.distance_to(table)<2 and g.npcs.count(a)==1,"The real Facundo at Arturito's Saturday coffee")
+	g.petanca._leave()
+	g.petanca.venue = ""
+	g.set_time(14.5)
+	group.sync()
+	t._check(not group.at_coffee and p.out(a) and a.p.distance_to(table)>50,"Facundo leaves the restaurant for Noria")
+	p.entering(c.dentro)
+	p.on = false
 
 func _afternoon(t,g,c,shots: bool) -> void:
 	var r = g.rondas

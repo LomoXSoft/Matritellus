@@ -8,7 +8,10 @@ const MANCHEGA := 103
 ## Tops made after the jumpsuit go above it: saved wardrobes store positions.
 const JERSEY_HOMBRO := 104
 const SOBRECAMISA := 105
-const ULTIMA := 105
+const CHIKI := 106
+const ULTIMA := CHIKI
+const GANCHILLO := 111 # 107 to 110 belong to the tennis outfits
+const DENIM := 0x396692
 const TEE := 0xf3f1ea
 const BLACK_WOOL := 0x19191e
 const PRINTS := [31,32,33,34,35,36,37,38,42,47,49,50,51,52,54,55,56,57,61,62,65,68,70,71,72,73,74,75,76,79,80,81,82,83,84,85,86,87,88,89,90]
@@ -19,7 +22,7 @@ static var cuts := {}
 static var prints := {}
 
 static func pad(k: int) -> float:
-	if k in COATS or k == 58:
+	if k in COATS or k in [58,GANCHILLO]:
 		return 0.075
 	if k in JACKETS or k >= 91 or k in DRESSES:
 		return 0.055
@@ -51,7 +54,7 @@ static func cut(k: int, lift: float) -> ArrayMesh:
 		var y := lerpf(hem,high,t)
 		for i in range(cols+1):
 			var u := float(i)/cols
-			var a := (u-0.5)*TAU
+			var a := (u if k==CHIKI else u-0.5)*TAU # jacket seam under the buttons
 			var flare := 0.0
 			if skirt:
 				flare = pow(maxf(0,(0.6-y)/0.42),1.6)*(0.145 if k == 68 else 0.08)
@@ -123,6 +126,11 @@ static func manchega() -> StandardMaterial3D:
 
 static func cloth(c, k: int, colour: int, lift: float) -> void:
 	var scale3 := Vector3(c._girth,1,c._girth)
+	if k==CHIKI:
+		if not prints.has(k):
+			prints[k] = preload("res://scripts/cazadora_chiki.gd").fabric()
+		c._put_shell(cut(k,lift),prints[k]).scale = scale3
+		return
 	c._put_shell(cut(k,lift),manchega() if k==MANCHEGA else Parts.mat(colour)).scale = scale3
 	if k not in PRINTS:
 		return
@@ -146,6 +154,7 @@ static func fabric_colour(k: int,colour: int) -> int:
 	match k:
 		98: return 0xffc124
 		99: return 0x222134
+		CHIKI: return DENIM
 		MANCHEGA: return BLACK_WOOL
 	return colour
 
@@ -163,6 +172,13 @@ static func top(c, k: int, colour: int, skin: int) -> void:
 	if k == 69:
 		c._band(skin,0.5,0.16,0.003)
 		c._band(INK,0.335,0.19,0.006)
+	if k == GANCHILLO:
+		var edge := int(c.look.get("shirt2",-1))
+		if edge<0: edge = 0xfff0cc
+		var wool := preload("res://scripts/jersey_lana.gd").fabric(colour,edge,c.look.get("shirt3",-1))
+		c._put_shell(cut(k,pad0),wool).scale = Vector3(g,1,g)
+		c._band(edge,0.92,0.072,0.073*g)
+		return
 	colour = fabric_colour(k,colour)
 	cloth(c,k,colour,pad0)
 	if k>=97:
@@ -186,6 +202,9 @@ static func top(c, k: int, colour: int, skin: int) -> void:
 		c._strip(INK,0,0.26,0.968,0.036*g,lift)
 		c._strip(0xe4ddca,0,0.26,0.968,0.009*g,lift+0.005)
 		c._strip(GOLD,0,0.799,0.87,0.024*g,lift+0.018)
+	if k == 39 and c.look.has("tennis_trim"):
+		c._band(c.look.tennis_trim,0.627,0.041,pad0+0.006)
+		c._band(c.look.tennis_trim,0.576,0.014,pad0+0.006)
 	if k in [40,41,44,50,60]:
 		pocket(c,-0.51,0.71,light,dark,lift)
 	if k in [41,46]:
@@ -310,6 +329,18 @@ static func _special(c, k: int, colour: int, lift: float) -> void:
 			c._band(CREAM,0.584,0.067,lift/g+0.005)
 			c._strip(CREAM,0.21,0.33,0.61,0.049,lift+0.016)
 			c._dot(CREAM,0.19,0.58,0.055,0.9,lift+0.016)
+		CHIKI:
+			var hem := 0.495 if int(c.look.get("bottom",0))>0 else 0.257
+			c._band(0x234161,0.96,0.065,lift/g)
+			c._strip(0x23486f,0,hem,0.973,0.058*g,lift,0.014)
+			for s in [-1,1]:
+				var a: float = s*0.24
+				var r: float = c._r(0.9)+lift
+				var fold = c._acc("box",0x709ac1,Vector3(sin(a)*r,0.899,cos(a)*r),Vector3(0.119*g,0.138,0.032))
+				fold.rotation = Vector3(-c._slope(),a,-s*0.61)
+			for i in 6:
+				var y := 0.891-0.118*i
+				if y>hem: c._dot(0xffcb76,0,y,0.017,0.55,lift+0.009)
 		JERSEY_HOMBRO:
 			# Round neck and hem in rib, three brass buttons along each shoulder.
 			var rib: int = c._mix(colour,CREAM,0.16) if Parts.col(colour).get_luminance() < 0.3 else c._mix(colour,INK,0.2)
@@ -377,9 +408,17 @@ static func hat(c, kind: String, col: int) -> void:
 			c._add("cyl",col,Vector3(0,1.94,0),Vector3(0.409,0.41,0.409))
 			c._add("cyl",trim,Vector3(0,1.81,0),Vector3(0.415,0.074,0.415))
 		"lana":
+			var threads: Array = c.look.get("hat_yarn",[])
 			c._add("dome",col,Vector3(0,1.73,0),Vector3(0.47,0.315,0.47))
-			c._add("cyl",c._mix(col,INK,0.32),Vector3(0,1.73,0),Vector3(0.487,0.142,0.487))
-			c._add("ball",CREAM,Vector3(0,2.073,0),Vector3.ONE*0.098)
+			c._add("cyl",c._mix(col,INK,0.32) if threads.is_empty() else threads[1],Vector3(0,1.73,0),Vector3(0.487,0.142,0.487))
+			if threads.is_empty():
+				c._add("ball",CREAM,Vector3(0,2.073,0),Vector3.ONE*0.098)
+			else:
+				c._add("cyl",threads[2],Vector3(0,1.725,0),Vector3(0.491,0.027,0.491))
+				c._add("ball",threads[2],Vector3(0,2.114,0),Vector3.ONE*0.135)
+				for i in 7:
+					var a := i*TAU/7
+					c._add("ball",threads[2],Vector3(0.084*cos(a),2.10+0.026*sin(a*3),0.084*sin(a)),Vector3.ONE*0.066)
 		"pescador":
 			c._add("cyl",col,Vector3(0,1.81,0),Vector3(0.454,0.285,0.454))
 			for j in 4:
@@ -470,7 +509,25 @@ static func ears(c, k: int) -> void:
 
 static func neckwear(c, k: int) -> void:
 	var pad: float = c._neck_pad(int(c.look.get("top",0)),true)*c._girth+0.018
-	if k in [13,14,18]:
+	if k==19:
+		# Both fringed ends follow the slope of the outer garment.
+		var yarn: Array = c.look.get("scarf_yarn",[0x3b5fa8,CREAM,0xe8553d])
+		var rise: float = maxf(0.059,pad/c._girth+0.025)
+		c._band(yarn[0],0.911,0.16,rise)
+		c._band(yarn[1],0.856,0.043,rise+0.004)
+		c._band(yarn[2],0.907,0.033,rise+0.004)
+		var widths := [0.09,0.043,0.043,0.111,0.043,0.043,0.056]
+		for end in 2:
+			var a := -0.43+0.39*end
+			var lift: float = rise*c._girth+0.001-0.008*end
+			var y := 0.861
+			for i in widths.size():
+				var h: float = widths[i]*(1.0-0.21*end)
+				c._strip(yarn[i%3],a,y-h,y,0.158*c._girth,lift,0.038)
+				y -= h
+			for j in 5:
+				c._strip(yarn[1+j%2],a+(j-2)*0.065,y-0.059+0.009*(j%2),y,0.021,lift,0.023)
+	elif k in [13,14,18]:
 		var y := 0.51 if k==13 else 0.427
 		var a := 0.0 if k==13 else -0.64
 		var col: int = {13:INK,14:0x9c5030,18:0x971c48}[k]

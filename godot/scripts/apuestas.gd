@@ -182,17 +182,23 @@ func _plan() -> String:
 	if receiving() or (G.side != null and G.side.get("who") == n.id):
 		return "barrio"
 	var h: float = G.clock
-	if h >= 9.0 and h < 13.5:
+	if h >= 9.0 and h < 16.0:
 		var morning: String = WEEK[G.weekday][0]
-		if morning == "loteria" and (h < 9.5 or G.rufiano.kiosk() == null or not G.rufiano.is_open()):
+		# Stay for lunch at the bar. Keep the lottery and market hours.
+		if morning in ["cafe","reencuentro","terraza"]:
+			return morning
+		if h < 13.5:
+			if morning == "loteria" and h >= 9.5 and G.rufiano.kiosk() != null and G.rufiano.is_open():
+				return morning
+			if morning == "mercao":
+				var market = G.eventos.get_event("mercao")
+				if market != null and market.recao.keeps_home(n.id):
+					return "barrio"
+				if market != null and market.open():
+					return morning
+		if h < 12.0:
 			return "casa"
-		if morning == "mercao":
-			var market = G.eventos.get_event("mercao")
-			if market != null and market.recao.keeps_home(n.id):
-				return "barrio"
-			if market == null or not market.open():
-				return "casa"
-		return morning
+		return "trasgo" if G.weekday==0 else "cafe" # El Reencuentro closes on Mondays.
 	if h >= 16.0 and h < 21.0:
 		var afternoon: String = WEEK[G.weekday][1]
 		if afternoon in ["cartas","centro"] and (h >= 20 or G.world.centro_dia == null or not G.world.centro_dia.open_at(G.weekday,h)):
@@ -243,6 +249,7 @@ func _destination(place: String) -> Vector2:
 	return G.rondas.zones.square.front()
 
 func _arrive(place: String, to: Vector2, relocate: bool) -> void:
+	G.paseos.interrupt(n)
 	G.paseos.untether(n)
 	G.paseos.settle(n)
 	n.tick_bark(INF)
@@ -287,7 +294,9 @@ func sync_routine(reset := false) -> void:
 		return
 	var to: Vector2 = H.destination(n, next, _destination)
 	var interior := venue in ROOMS or next in ROOMS
-	var end := 13.5 if G.clock < 13.5 else (20.0 if next in ["cartas","centro"] else 21.0)
+	var end := 20.0 if next in ["cartas","centro"] else 21.0
+	if G.clock<16.0:
+		end = 16.0 if next in ["terraza","trasgo","cafe","reencuentro"] else 13.5
 	var via := []
 	if next == "centro" and H._watched(n) and not H.trips.has(n.id):
 		var path: Array = G.world.centro_dia.WALK
@@ -295,7 +304,8 @@ func sync_routine(reset := false) -> void:
 		via.append_array(path.slice(1,-1))
 	elif venue == "centro":
 		via = G.world.centro_dia.walk_from(n.p,false)
-	var move: int = H.PLACE if reset else H.trip(n, next, to, end, next in ["casa","barrio"], Vector2.INF, via, interior)
+	var priority: bool = next in ["casa","barrio"] or (n.away and G.clock>=12.0 and G.clock<16.0)
+	var move: int = H.PLACE if reset else H.trip(n, next, to, end, priority, Vector2.INF, via, interior)
 	if move != H.WAIT:
 		_arrive(next, to, move == H.PLACE)
 	elif H.walking(n) and n.away and not G.watching_spawn(n.p):

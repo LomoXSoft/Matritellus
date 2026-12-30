@@ -24,6 +24,7 @@ const SITES := [
 	["ferial", "world.ferial", Vector2(0, 0), Vector2(0, 0), 0x2ab0a8, 0x1a6a66],                     # outside the Auditorio's north wall, past the toilets (spot worked out below)
 	["realbanco", "world.real_banco", Vector2(18.837, -11.593), Vector2(0.988, 0.154), 0xb5562a, 0x7c8084],      # in the gap behind the folded railing past the bank, Calle Real (the user to Pretil, 30 Nov 2026: «en el hueco podríamos poner una maquina de gacha»; Pretil's spot): the rust of its post, the railing's galvanised grey
 	["realsalvador", "world.real_salvador", Vector2(21.576, -4.103), Vector2(0.985, -0.170), 0x2f6fd0, 0xf4f1ea],      # before the corner sweet shop's window, facing the Calle Real (the user to Pretil, 1 Dec 2026: «donde creo que podríamos poner una máquina de gacha (azul)»; Pretil's spot): blue, with white trim
+	["gruta", "world.gruta", Vector2(-0.68, 2.48), Vector2(0, 1), 0x9d302b, 0xfff1d8],        # Mirasierra, flush with the left corner of the white extension
 ]
 const SOLID := Vector3(0.44, 1.4, 0.44)
 

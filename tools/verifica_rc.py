@@ -103,6 +103,9 @@ def mobile(play):
         native = ('base/' if play else '') + 'lib/arm64-v8a/' + android_canvas.LIB
         require(android_canvas.build_id(z.read(native)) == android_canvas.build_id(android_canvas.template()),
                 'Android canvas template mismatch')
+        notice = ('base/' if play else '') + android_canvas.MI_ASSET
+        require(notice in names and z.read(notice) == android_canvas.MI_LICENSE.read_bytes().replace(b'\r\n', b'\n'),
+                'Missing or stale mimalloc notice')
         sparse, = [k for k in names if k.endswith('assets/assets.sparsepck')]
         prefix = sparse[:-len('assets.sparsepck')]
         with z.open(sparse) as f:
@@ -125,7 +128,7 @@ def mobile(play):
         require(update == play, 'Play update plugin')
         binary = read('project.binary')
         require((b'play' in binary.split(b'custom_features', 1)[-1][:40]) == play, 'Play feature')
-        required = {f'envio/sitios/{n}.cache' for n in caches_envio.expected_places(project)}
+        required = {f'envio/sitios/{n}.cache' for n in caches_envio.expected_places(project, movil=True)}
         require({k for k in records if k.startswith('envio/sitios/')} == required, 'places')
         for file in (project / 'envio').rglob('*'):
             if file.is_file():

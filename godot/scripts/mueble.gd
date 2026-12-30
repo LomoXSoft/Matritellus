@@ -3,12 +3,16 @@ extends "res://scripts/tapizado.gd"
 const Cat = preload("res://scripts/catalogo_muebles.gd")
 const CREAM := 0xfff0d7
 var sku: String
+var portrait := ""
+const Yarn = preload("res://scripts/lana.gd")
+var yarn := Yarn.DEFAULT
+var draped_on := ""
 var height_m := 0.0
 ## Seat tops or pillow centres in model space. The front is -Z in the editor.
 var places := PackedVector3Array()
 var bed := false
 
-func build(id: String,collide := true) -> void:
+func build(id: String,collide := true,print_data := "",wool := Yarn.DEFAULT,chair := "") -> void:
 	sku = id
 	var it: Array = Cat.model(id)
 	var w: float = it[4]*0.5-0.045
@@ -16,6 +20,57 @@ func build(id: String,collide := true) -> void:
 	var c: int = it[6]
 	var trim: int = it[7]
 	match it[2]:
+		"pouf" when id=="serijo":
+			_braid(0.218,0.43,c,trim)
+			places.append(Vector3(0,0.435,0))
+			height_m = 0.435
+		"blanket":
+			yarn = wool
+			draped_on = chair
+			if chair=="":
+				var threads := Yarn.colours(wool)
+				for j in 3:
+					_pad(Vector3(0,0.013+j*0.024,0),Vector3(0.434,0.026,0.36),threads[j])
+			add_child(preload("res://scripts/manta_lana.gd").cloth(wool,chair))
+		"crochet":
+			yarn = wool
+			_doily(Yarn.colours(wool))
+		"coaster":
+			_braid(0.117,0.014,c,trim)
+		"basket":
+			height_m = 0.32
+			drum(Vector3.ZERO,0.135,0.21,0.24,c,24)
+			drum(Vector3.UP*0.24,0.19,0.18,0.003,0x744827,24)
+			for i in 7:
+				var r := 0.15+0.011*i
+				drum(Vector3.UP*(0.01+i*0.034),r,r+0.004,0.021,trim if i%3==0 else 0xe7b566,24)
+			for x in [-0.19,0.19]:
+				for i in 8:
+					bar(Vector3(x,0.22+0.116*sin(i*PI/8),0.08*cos(i*PI/8)),Vector3(x,0.22+0.116*sin((i+1)*PI/8),0.08*cos((i+1)*PI/8)),0.027,0.026,trim)
+		"rug" when id=="esterilla":
+			for i in 27:
+				var z := (i-13)*0.033
+				box(-0.67,0.004,z,1.34,0.015,0.032,trim if i in [1,3,23,25] else (0xe8c384 if i%2 else c))
+				for side in [-1,1]:
+					cbox(Vector3(side*0.69,0.011,z),Vector3(0.054,0.009,0.021),0xdfb472)
+			for x in range(-4,5):
+				cbox(Vector3(x*0.136,0.02,0),Vector3(0.063,0.005,0.21),trim)
+				cbox(Vector3(x*0.136,0.021,0),Vector3(0.109,0.005,0.092),trim)
+		"painting":
+			height_m = Cat.HUNG[id][1]
+			box(-w/2,0,-0.031,w,height_m,0.031,c)
+			for x in [-w/2,w/2-0.045]:
+				box(x,0,-0.067,0.045,height_m,0.046,c)
+				box(x+0.016,0,-0.07,0.012,height_m,0.005,trim)
+			for y in [0.0,height_m-0.046]:
+				box(-w/2,y,-0.067,w,0.046,0.046,c)
+				box(-w/2,y+0.017,-0.07,w,0.012,0.005,trim)
+			var art = preload("res://scripts/lienzos.gd")
+			if id in Cat.FRAMED:
+				portrait = print_data
+				art.canvas(self,"ch_vacio",preload("res://scripts/retrato_chiki.gd").print_of(portrait))
+			else:
+				art.canvas(self,id)
 		"festive": _festive(id,c,trim)
 		"mirror":                            # (its back at z = 0, against the wall)
 			height_m = Cat.HUNG[id][1]
@@ -103,7 +158,27 @@ func build(id: String,collide := true) -> void:
 		"trophy":
 			drum(Vector3.ZERO,0.206,0.19,0.42,trim,12)
 			drum(Vector3.UP*0.42,0.212,0.207,0.049,c)
-			box(-0.1,0.19,-0.191,0.2,0.096,0.382,c)
+			if id=="copa_padel":
+				# The flat plaque must sit proud of the widest facet of the plinth.
+				box(-0.136,0.097,-0.207,0.272,0.086,0.074,0x33172c)
+				box(-0.13,0.103,-0.211,0.26,0.074,0.006,0xffdb80)
+				drum(Vector3.UP*0.024,0.209,0.208,0.016,c,12)
+				drum(Vector3.UP*0.61,0.049,0.049,0.034,trim)
+				drum(Vector3.UP*0.855,0.141,0.15,0.015,0x7894b8)
+				# Crossed paddles in the two partners' colours.
+				var previous := _xf
+				_xf = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(0,0.265,-0.2))
+				for side in [-1,1]:
+					var head := Vector3(side*0.054,0,-0.066)
+					bar(Vector3(-side*0.035,0,0.047),head,0.012,0.014,c)
+					drum(head-Vector3.UP*0.03,0.043,0.043,0.042,c)
+					drum(head+Vector3.UP*0.012,0.036,0.036,0.004,0xeb146b if side==1 else 0x883ce3)
+					for hole in [Vector3.ZERO,Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+						drum(head+hole*0.017+Vector3.UP*0.016,0.004,0.004,0.001,trim,6)
+				drum(Vector3(0,0,-0.099),0.015,0.015,0.02,0xdafb44)
+				_xf = previous
+			else:
+				box(-0.1,0.19,-0.191,0.2,0.096,0.382,c)
 			drum(Vector3.UP*0.47,0.097,0.035,0.08,c)
 			drum(Vector3.UP*0.55,0.035,0.039,0.16,c)
 			drum(Vector3.UP*0.71,0.05,0.146,0.159,c)
@@ -214,6 +289,16 @@ func build(id: String,collide := true) -> void:
 				drum(Vector3.UP*0.385,0.225,0.206,0.059,c,20)
 				height_m = 0.444
 	_commit()
+	if id=="copa_padel":
+		var plate := Label3D.new()
+		plate.text = "SUBCAMPEÓN"
+		plate.font_size = 48
+		plate.pixel_size = 0.00066
+		plate.outline_size = 0
+		plate.modulate = Color("321939")
+		plate.position = Vector3(0,0.14,-0.213)
+		plate.rotation.y = PI
+		add_child(plate)
 	for m in get_children():
 		m.layers = 1 << 10
 	if collide:
@@ -606,3 +691,38 @@ func _festive(id: String,c: int,trim: int) -> void:
 			ball(Vector3(0,0.125,-0.098),0.11,CREAM,0.65)
 			ball(Vector3(-0.072,0.181,-0.098),0.049,0xffcf99)
 			height_m = 0.67
+
+# Bound plait around the waist and concentric coils over the seat.
+func _braid(r: float,h: float,c: int,trim: int) -> void:
+	drum(Vector3.ZERO,r*0.98,r*0.98,h-0.005,c,32)
+	if h>0.1:
+		for j in 10:
+			drum(Vector3.UP*(j*0.042+0.009),r,r,0.029,trim if j in [1,8] else 0xe0ae61,28)
+		for i in 24:
+			for j in 4:
+				var a := i*TAU/24
+				var b := a+(0.105 if j%2==0 else -0.105)
+				bar(Vector3(cos(a)*r,j*0.1+0.01,sin(a)*r),Vector3(cos(b)*r,j*0.1+0.11,sin(b)*r),0.012,0.014,0x975d30)
+	for j in 7:
+		var rad := r*(7-j)/7.0
+		drum(Vector3.UP*(h-0.006+j*0.001),rad,rad,0.006,[trim,0xf2cc87,c,0xdab36c,trim,0xf1c77f,c][j],28)
+
+# The centre is solid. Leave the little arches between the petals open.
+func _doily(y: Array) -> void:
+	drum(Vector3.ZERO,0.076,0.076,0.009,y[0],24)
+	for i in 12:
+		var r := Vector3(cos(i*TAU/12),0,sin(i*TAU/12))
+		var t := Vector3(-r.z,0,r.x)
+		var prev := r*0.06+Vector3.UP*0.009
+		for j in 9:
+			var a := j*TAU/8
+			var p := r*(0.107-0.052*cos(a))+t*(0.03*sin(a))+Vector3.UP*0.009
+			if j>0: bar(prev,p,0.018,0.009,y[1])
+			prev = p
+		for j in 2:
+			var angle := (i*2+j)*TAU/24
+			var u := Vector3(cos(angle),0,sin(angle))
+			drum(u*0.178,0.033,0.033,0.009,y[2],10)
+			drum(u*0.18+Vector3.UP*0.009,0.014,0.014,0.003,y[1],6)
+		drum(r*0.054+Vector3.UP*0.009,0.013,0.013,0.005,y[2],7)
+	drum(Vector3.UP*0.01,0.031,0.031,0.004,y[1],12)

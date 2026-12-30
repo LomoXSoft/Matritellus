@@ -2,6 +2,124 @@ extends RefCounted
 ## Each scene has a fixed first speaker and four alternating bubbles.
 ## Pair keys are alphabetical. The first speaker need not be.
 const PAIRS := {
+	"eusebio|rufino": ["eusebio","palmos_eusebio"],
+	"gumersindo|maruja": ["maruja","palmos_maruja"],
+	"gumersindo|rufino": ["rufino","palmos_padre","palmos_tractor","palmos_oliva","palmos_agua"],
+	"facundo|raimundo": ["facundo", "noria_lindes", "noria_verbena"],
+	"arturito|facundo": ["facundo", "noria_milimetro"],
+	"facundo|loli": ["facundo", "noria_plaza_fija"],
+	"facundo|tiburcia": ["tiburcia", "noria_entrada_salida"],
+	"paca|raimundo": ["paca", "noria_testigo"],
+	"raimundo|venancio": ["raimundo", "noria_esquela"],
+	"asuncion|felipe": ["asuncion", "noria_percho_cena", "noria_percho_casa"],
+	"asuncion|lola_tute": ["asuncion", "noria_punto"],
+	"asuncion|josefa": ["asuncion", "noria_puntilla"],
+	"cuartos|lola_tute": ["lola_tute", "noria_baraja"],
+	"lola_tute|tiburcia": ["lola_tute", "noria_senas"],
+	"lola_tute|raimundo": ["lola_tute", "noria_pareja"],
+	"frutera_cajal|frutero_zaragoza": ["frutero_zaragoza","vec_tomates","vec_espia","vec_fruta_paseo"],
+	"camarero_onis|camarero_rize": ["camarero_onis","vec_dos_barras","vec_dos_cafes"],
+	"boyo|frutero_zaragoza": ["boyo","vec_comparar"],
+	"cajera_mercamona|cajera_noche": ["cajera_noche","vec_pitido"],
+	"cajera_masahorro|cajera_mercamona": ["cajera_mercamona","vec_moneda_carro","vec_primera_fila"],
+	"cajera_masahorro|cajera_noche": ["cajera_masahorro","vec_ticket_largo"],
+	"chiki|dependiente_vet": ["dependiente_vet","vec_peso_perra","vec_de_croqueta"],
+	"dependiente_vet|tiburcia": ["tiburcia","vec_saludo_loro"],
+	"cajera_masahorro|dependiente_vet": ["dependiente_vet","vec_pienso_oferta"],
+	"frutera_cajal|paca": ["frutera_cajal","vec_cesta"],
+	"frutero_zaragoza|sinai_hijo": ["frutero_zaragoza","vec_sandia"],
+	"camarero_rize|marciano": ["camarero_rize","vec_cafe_ritmo"],
+	"camarero_onis|vasile": ["camarero_onis","vec_ronda_fiada"],
+	"moda_dario|moda_gruta_juanma": ["moda_gruta_juanma","vec_flequillo"],
+	"kiko|moda_gruta_josemi": ["moda_gruta_josemi","vec_tinta"],
+	"felipe|moda_tinf_barberia": ["moda_tinf_barberia","vec_patilla"],
+	"maruja|moda_pelu": ["maruja","vec_permanente"],
+	"dolores|moda_cantos": ["moda_cantos","vec_plantillas"],
+	"cuartos|taquillera": ["cuartos","vec_quiniela"],
+	"lucia|rufiano": ["rufiano","vec_cupon"],
+	"arturito|multiusos": ["multiusos","vec_bolas"],
+	"primo|salva": ["salva","vec_ausente"],
+	"brofost|pescadera": ["brofost","vec_congelao"],
+	"reparto_miguelangel|xandro": ["reparto_miguelangel","vec_atajo"],
+	"reparto_toti|taquinoche": ["reparto_toti","vec_pizza_frio"],
+	"emir_kaya|vip": ["emir_kaya","vec_timbre"],
+	"ezequiel|gaseosas": ["gaseosas","vec_retorno"],
+	"dalia|fatima": ["fatima","vec_ojo"],
+	"maxi|moda_real_grados": ["maxi","vec_maxioferta"],
+	"feliciano|henry": ["feliciano","vec_jueves"],
+	"estanquera|pochi": ["estanquera","vec_mechero"],
+	"faenas|sinai_padre": ["faenas","vec_jornal"],
+	"dronero|genaro": ["dronero","vec_aire"],
+	"moda_disfraces|moda_tetoqa": ["moda_disfraces","vec_joyas"],
+	"boyo|moda_romeral": ["boyo","vec_cortina"],
+	"alberto|copista": ["alberto","vec_firmas"],
+	"abraham|chino": ["chino","vec_mando"],
+	"miriam|ruz_hija": ["miriam","vec_chicle"],
+	"moha|saturnino": ["saturnino","vec_reclamo_moha"],
+	"saturnino|tiburcia": ["saturnino","vec_ojo_pato"],
+	"frutera_cajal|tiburcia": ["tiburcia","vec_saludo_peras"],
+	"frutero_zaragoza|ruben_macros": ["ruben_macros","vec_melon_peso"],
+	"camarero_rize|koke": ["koke","vec_taxi_cafe"],
+	"camarero_onis|solteron": ["solteron","vec_cafe_onis"],
+	"moda_gruta_josemi|moda_gruta_juanma": ["moda_gruta_juanma","vec_nuca"],
+	"moda_dario|moda_tinf_barberia": ["moda_tinf_barberia","vec_degradado"],
+	"moda_pelu|pili": ["moda_pelu","vec_secador"],
+	"manuela|moda_cantos": ["moda_cantos","vec_boda_tacon"],
+	"juani|venancio": ["juani","vec_sombra_tumba"],
+	"anselmo|venancio": ["anselmo","vec_colecta"],
+	"dolores|venancio": ["dolores","vec_salud_entierro"],
+	"cuartos|rufiano": ["cuartos","vec_empate"],
+	"arturito|felipe": ["arturito","vec_metro_perchos"],
+	"juani|tiburcia": ["tiburcia","vec_saludo_espiritu"],
+	"maximiliano|tiburcia": ["tiburcia","vec_saludo_ruedas"],
+	"josefa|tiburcia": ["tiburcia","vec_audio_largo"],
+	"chema|chiki": ["chema","vec_retratista"],
+	"alcalde|alcaldesa": ["alcalde","vicky_foto"],
+	"alcaldesa|maruja": ["maruja","vicky_banco"],
+	"alcalde|chema": ["chema","vec_corte_cinta"],
+	"ecoletas|multiusos": ["ecoletas","vec_reciclaje"],
+	"alcalde|ecoletas": ["ecoletas","vec_arboles"],
+	"eusebio|salva": ["eusebio","vec_sellos"],
+	"chechu|henry": ["chechu","vec_vaso_corto"],
+	"manuela|primo": ["primo","vec_botas_primo"],
+	"brofost|gaseosas": ["brofost","vec_hielo_reparto"],
+	"reparto_miguelangel|reparto_toti": ["reparto_miguelangel","vec_pizza_portal"],
+	"chechu|emir_kaya": ["emir_kaya","vec_perro_esquina"],
+	"gaseosas|maximiliano": ["gaseosas","vec_reloj_carrera"],
+	"kevin|nino_negro": ["kevin","vec_merienda"],
+	"abraham|kevin": ["abraham","vec_dos_mandos"],
+	"julito|mariajo": ["julito","vec_silbato"],
+	"julito|toni_pato": ["julito","vec_cronometro"],
+	"julio_jogan|toni_pato": ["julio_jogan","vec_ladrillos"],
+	"anselmo|felisa_tesorera": ["felisa_tesorera","vec_cepillo"],
+	"foski|frank": ["frank","vec_bombos"],
+	"angelus|frank": ["angelus","vec_volumen"],
+	"angelus|ezequiel": ["ezequiel","vec_botellines"],
+	"foski|kiko": ["foski","vec_tatuaje"],
+	"josefa|vip": ["vip","vec_memoria"],
+	"edut|vasile": ["edut","vec_cabra_plazo"],
+	"jonathan|ramirez": ["ramirez","vec_escape"],
+	"lucia|pochi": ["lucia","vec_manos"],
+	"fatima|tomasa": ["tomasa","vec_gafas_tomasa"],
+	"dalia|tomasa": ["dalia","vec_letra_chica"],
+	"edmundo|maxi": ["edmundo","vec_descuento"],
+	"feliciano|javi": ["javi","vec_pollo_jueves"],
+	"estanquera|eusebio": ["estanquera","vec_cambio_suelto"],
+	"faenas|genaro": ["faenas","vec_viento_trilla"],
+	"moda_koketa|moda_tetoqa": ["moda_koketa","vec_pendientes"],
+	"moda_disfraces|moda_romeral": ["moda_disfraces","vec_fantasma"],
+	"moda_amv|moda_real_grados": ["moda_real_grados","vec_encoger"],
+	"moda_aldonza|moda_koketa": ["moda_aldonza","vec_escaparates"],
+	"javi|pescadera": ["pescadera","vec_olor_manos"],
+	"copista|dronero": ["copista","vec_foto_aerea"],
+	"taquillera|taquinoche": ["taquillera","vec_billete_vuelta"],
+	"diurno|ramirez": ["diurno","vec_saludo_militar"],
+	"nocturno|tiburcia": ["nocturno","vec_buenas_noches"],
+	"chiki|tiburcia": ["chiki","vec_modelo_mano"],
+	"edmundo|paca": ["paca","vec_cuenta_pan"],
+	"chema|pili": ["pili","vec_foto_boda"],
+	"ecoletas|edut": ["edut","vec_reciclaje_cabra"],
+	"julito|nino_negro": ["julito","vec_merienda_piscina"],
 	"loli|ruz_padre": ["loli","loli_ruz"],
 	"loli|ruz_madre": ["ruz_madre","loli_puri"],
 	"loli|moda_amv": ["loli","loli_ana"],
@@ -26,6 +144,20 @@ const PAIRS := {
 	"jonathan|moha": ["jonathan","cuesta_rula","aparcamiento_patin","gasto_patin","ruido"],
 	"felisa_tesorera|toni_pato": ["toni_pato","largos"],
 	"maximiliano|saturnino": ["saturnino","reclamo"],
+	"maite|viuda": ["maite","padel_grupo","padel_cuenta"],
+	"nuria|viuda": ["nuria","padel_perdona","padel_dentista"],
+	"maite|nuria": ["maite","padel_seguro","padel_bote"],
+	"divorciado|viuda": ["divorciado","cena_viuda","video_viuda","clausula_viuda"],
+	"solteron|viuda": ["viuda","soltero_viuda","soltero_boda"],
+	"izan_pre|solteron": ["izan_pre","soltero_aura","soltero_pre"],
+	"ruben_macros|solteron": ["ruben_macros","soltero_deficit","soltero_pecho"],
+	"julio_jogan|solteron": ["solteron","soltero_rodilla"],
+	"maite|solteron": ["solteron","soltero_dobles"],
+	"nuria|solteron": ["solteron","soltero_numero"],
+	"koke|solteron": ["solteron","soltero_taxi"],
+	"marciano|solteron": ["solteron","soltero_cortado"],
+	"maximiliano|solteron": ["maximiliano","soltero_carrera"],
+	"divorciado|solteron": ["solteron","tenis_faltas","tenis_pared"],
 	"koke|xandro": ["koke","taxi"],
 	"diurno|nocturno": ["diurno","turno"],
 	"alberto|alcalde": ["alberto","bache"],
@@ -34,6 +166,7 @@ const PAIRS := {
 const LOCAL := ["pan","banco","persianas","medias","hora","silla","perro","recado","secreto","cola"]
 const NEWS := {
 	"pisto":["gachitas","chiki"],
+	"expo":["chiki","gachitas"],
 	"puente":["alberto","alcalde"], "movil":["josefa"], "olivas":["paca"],
 	"toalla_heredia":["mariajo","ruz_madre"], "perdices":["saturnino"],
 	"mototruca":["jonathan"], "paseito":["maximiliano"], "hermanos_noria":["facundo","raimundo"]
@@ -43,6 +176,15 @@ const GACHITAS_STREET := {
 	"young":["gc_foto_young","gc_directo_young"],
 	"adult":["gc_taper_adult","gc_silla_adult","invitacion"],
 	"old":["gc_ajos_old","gc_pan_old"],
+}
+# These scenes need a till, display or bar in front of the speakers.
+const AT_POST := ["frutera_cajal|paca","frutera_cajal|tiburcia","frutero_zaragoza|sinai_hijo",
+	"frutero_zaragoza|ruben_macros","camarero_rize|koke","camarero_rize|marciano"]
+const COUNTERS := {
+	"frutera_cajal":"vec_peras",
+	"frutero_zaragoza":"vec_rabito",
+	"camarero_rize":"vec_cortao",
+	"camarero_onis":"vec_platillo",
 }
 const VOICES := {
 	"loli":"loli_aceite",
@@ -85,7 +227,13 @@ func choose(c: Dictionary, key: String, g) -> void:
 	var b = c.b
 	var topic := ""
 	var first = a
-	if PAIRS.has(key):
+	if key in ["koke|solteron","marciano|solteron"] and not g.tenis.soltero.dance.is_empty():
+		first = a if a.id=="solteron" else b
+		topic = "soltero_dj" if key=="marciano|solteron" else "soltero_vuelta"
+	elif key=="divorciado|viuda" and g.stats.has("hip_fin"):
+		first = a if a.id=="viuda" else b
+		topic = "hip_"+str(g.stats.hip_fin)
+	elif PAIRS.has(key) and (key not in AT_POST or not g.paseos.out(a if COUNTERS.has(a.id) else b)):
 		var row: Array = PAIRS[key]
 		first = a if a.id == row[0] else b
 		topic = _pick(row.slice(1),key)
@@ -97,10 +245,24 @@ func choose(c: Dictionary, key: String, g) -> void:
 		first = a if a.id == "gachitas" else b
 		var other = b if first == a else a
 		topic = "gc_" + other.id
-		if other.id == "" or not Loc.TX.has("cruce_" + topic):
+		if other.id == "" or (COUNTERS.has(other.id) and g.paseos.out(other)) or not Loc.TX.has("cruce_" + topic):
 			topic = _pick(GACHITAS_STREET.get(other.age_group,GACHITAS_STREET.adult),key)
 	else:
+		if a.id=="solteron" or b.id=="solteron":
+			var other = b if a.id=="solteron" else a
+			var joke: String = "soltero_"+other.age_group
+			# Si ya se ha oído el chiste, dejar sitio a la conversación habitual del pueblo.
+			if joke not in recent and joke!=last.get(key) and Loc.TX.has("cruce_"+joke):
+				first = a if a.id=="solteron" else b
+				topic = joke
+		# A passer-by can answer the vendor. Named neighbours retain their own voice.
+		if a.id=="" or b.id=="":
+			var seller = b if a.id=="" else a
+			if COUNTERS.has(seller.id) and not g.paseos.out(seller) and COUNTERS[seller.id] not in recent:
+				first = seller
+				topic = COUNTERS[seller.id]
 		for n in [a,b]:
+			if topic!="": break
 			if VOICES.has(n.id):
 				topic = VOICES[n.id]
 				first = n
@@ -129,3 +291,46 @@ func choose(c: Dictionary, key: String, g) -> void:
 		recent.pop_front()
 	c.topic = topic
 	c.scripted = Loc.t("cruce_" + topic)
+
+# Sitting figures and the bullring actors aren't street walkers. Share one
+# bubble between the two speakers, leaving their poses and controls alone.
+class Seated:
+	var label: Label3D
+	var turn := 0
+	var wait := 2.0
+	var index := 0
+
+	func stop() -> void:
+		if is_instance_valid(label): label.hide()
+		turn = 0
+		wait = 2.0
+
+	func tick(dt: float,g,cast,scenes: Array) -> void:
+		var row: Array = scenes[index%scenes.size()]
+		var actor: Node3D = cast[row[turn%2]]
+		var at := actor.global_position
+		if g.phase not in ["free","play"] or g.cine_lock or g.dlg!=null or g._ask!=null or g.phone_call!=null \
+				or not actor.is_visible_in_tree() or g.player.p.distance_squared_to(Vector2(at.x,at.z))>10*10:
+			stop()
+			return
+		if g.paused: return
+		wait -= dt
+		if wait>0:
+			return
+		if turn==4:
+			label.hide()
+			turn = 0
+			index += 1
+			wait = 24.0
+			return
+		if not is_instance_valid(label):
+			label = preload("res://scripts/murmullo.gd").new()
+			label.width = 530
+			label.pixel_size = 0.0068
+			label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+			actor.get_parent().add_child(label)
+		label.global_position = at+Vector3.UP*2.08
+		label.text = Loc.t("cruce_vec_"+row[2])[turn]
+		label.show()
+		turn += 1
+		wait = g.paseos.CORRO_GAP

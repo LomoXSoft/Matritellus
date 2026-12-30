@@ -103,14 +103,7 @@ func build_part(world, which: String) -> void:
 	_mats["ladrillo_tapia"] = Tex.mat(orange, Color(1.05, 0.82, 0.7) if tints else Color.WHITE)
 	_mats["ladrillo_viejo"] = Tex.mat(orange, Color(0.93, 0.78, 0.7) if tints else Color(0.92, 0.9, 0.88))
 	lane = [[du(-20.0), du(186.0), 3.75]]
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	for p: Vector2 in feet:
 		MapData.keep_walk_clear(PackedVector2Array([p + Vector2(-0.15, -0.15), p + Vector2(0.15, -0.15), p + Vector2(0.15, 0.15), p + Vector2(-0.15, 0.15)]))
 	W.add_trees(trees_put)

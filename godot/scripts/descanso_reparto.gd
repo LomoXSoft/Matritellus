@@ -2,17 +2,33 @@ extends RefCounted
 ## Civilian appearance. One reusable pedestrian per courier, independent of
 ## the lifetime of a stolen vehicle. Only the active appearance can talk.
 const CLOTHES := {
+	"salva":{"carro":false,"top":3,"shirt":0x336486,"shirt2":0xffe6bc},
+	"chechu":{"top":4,"shirt":0x337070},
 	"primo":{"top":3,"shirt":0xb95836,"shirt2":0xffe6bc,"shoes":0x373344},
 	"brofost":{"hat":"","hair_style":0,"top":1,"shirt":0x96bf89,"shoes":0x56352a},
-	"gaseosas":{"hat":"","top":4,"shirt":0x8e48a0,"shirt2":0x3c315c,"shirt3":0xffedac}
+	"gaseosas":{"hat":"","top":4,"shirt":0x8e48a0,"shirt2":0x3c315c,"shirt3":0xffedac},
+	"emir_kaya":{"hat":""},
+	# Their helmets are attached to the riding models, not part of the tracksuits.
+	"reparto_toti":{"hair_style":42},
+	"reparto_miguelangel":{}
 }
-const VOICES := {"primo":"adult_m","brofost":"nicasio","gaseosas":"adult_f"}
-const EVENING := {"primo":"phone","brofost":"terrace","gaseosas":"run"}
-const WEEKEND := {"primo":"shops","brofost":"square","gaseosas":"square"}
+const VOICES := {"salva":"adult_m","chechu":"adult_f","primo":"adult_m","brofost":"nicasio","gaseosas":"adult_f",
+	"reparto_toti":"carapaella","reparto_miguelangel":"cagalindes"}
+# One outing per day, interrupted by the actual shift of the restaurant.
+const OUTINGS := {
+	"emir_kaya":["phone","shops"],
+	"reparto_toti":["arcade","square"],
+	"reparto_miguelangel":["run","arcade"]
+}
+const EVENING := {"primo":"phone","brofost":"terrace"}
+const WEEKEND := {"primo":"shops","brofost":"square"}
 var G
 var kind: String
 var casual: Dictionary
 var terrace: Vector2
+var dress: Callable
+# One destination a day, even on the two days without a round.
+const POST := {"salva":["kiosk","square"],"chechu":["coffee","paseo"]}
 var n
 var activity := ""
 var _checking := 0.0
@@ -26,11 +42,39 @@ func _init(game,model: String,uniform: Dictionary,lunch: Vector2) -> void:
 	casual = uniform.merged(CLOTHES[kind],true)
 	terrace = lunch
 
+static func name_key(model: String) -> String:
+	return "n_"+model if Loc.TX.has("n_"+model) else model+"_driver"
+
+func _outing_end() -> float:
+	if kind!="gaseosas": return 23.0
+	match G.weekday:
+		5: return 20.0
+		6: return 17.0
+		_: return 24.0
+
 func plan() -> String:
 	var hour: float = G.clock
+	if kind=="gaseosas":
+		var day := posmod(int(G.weekday),7)
+		var start := 14.0 if day==5 else (10.0 if day==6 else 21.0)
+		if hour<start or hour>=_outing_end(): return ""
+		if day==6 and hour>=13.0: return "paseo"
+		return "run" if day%2==0 else "square"
+	if POST.has(kind):
+		var day := posmod(int(G.weekday),7)
+		var start := 10.0 if day==5 else (12.0 if day==6 else 20.0)
+		var end := 17.0 if day==5 else (20.0 if day==6 else 23.0)
+		if hour < start or hour >= end: return ""
+		return POST[kind][day % 2]
+	if OUTINGS.has(kind):
+		var start := 11.0 if kind == "emir_kaya" else 9.0
+		if hour < start or hour >= 20.0: return ""
+		# Tuesday is the shared day off at both pizzerias.
+		if G.weekday == 1 and "arcade" in OUTINGS[kind]: return "arcade"
+		return OUTINGS[kind][G.day_n % 2]
 	if hour>=23: return ""
 	if G.weekday==6:
-		if hour>=10 and hour<14: return WEEKEND[kind]
+		if hour>=10 and hour<17: return WEEKEND[kind]
 		if hour>=17: return EVENING[kind]
 	elif G.weekday==5 and hour>=14:
 		return WEEKEND[kind] if hour<18 else EVENING[kind]
@@ -45,10 +89,16 @@ func _track(east: bool) -> Vector2:
 
 func _spot(place: String) -> Vector2:
 	match place:
+		"paseo": return _track(true)
+		"kiosk": return G._pavement(G.places.kiosk.p)
+		"coffee": return G._pavement(G.places.get("henry",G.places.kiosk).p)
 		"run": return _track(false)
 		"phone": return G.world.plaza.spot(-8,12)
 		"terrace": return terrace
 		"shops": return G._pavement(Vector2(408,145))
+		"arcade":
+			var hall = G.recress.sala
+			return G._pavement(hall.door_out + hall.u * (-3.0 if kind=="reparto_toti" else 3.0))
 		_: return G.world.plaza.spot(8,10) if kind=="brofost" else G.world.plaza.spot(-12,7)
 
 func reset() -> void:
@@ -78,10 +128,11 @@ func leave() -> bool:
 func _arrive(place: String,at: Vector2) -> void:
 	if not is_instance_valid(n):
 		# Use the common walker, but keep the job out of the mission/guest pool.
-		n = G._make_npc("",casual,VOICES[kind],at)
+		n = G._make_npc("",casual,VOICES.get(kind,"adult_m"),at)
 		n.id = kind
-		n.name_key = kind+"_driver"
+		n.name_key = name_key(kind)
 		n.display_name = n.shown_name()
+		if dress.is_valid(): dress.call(n)
 		n.set_meta("courier_rest",self)
 		n.set_down = true
 	n.away = false
@@ -96,8 +147,12 @@ func _arrive(place: String,at: Vector2) -> void:
 	_said = false
 	_turn = true
 	_phone_time = 0.0
-	if place in ["shops","square"]:
+	if place in ["kiosk","coffee","paseo"]:
+		G.paseos.stroll(n,at,42.0 if place=="paseo" else 13.0)
+	elif place in ["shops","square"]:
 		G.paseos.stroll(n,at,95.0)
+	elif place=="arcade":
+		G.paseos.stroll(n,at,18.0)
 
 func tick(dt: float) -> void:
 	_checking -= dt
@@ -117,7 +172,7 @@ func tick(dt: float) -> void:
 		else:
 			n.phone = false
 			n.wspeed = 1.65
-			var result: int = trips.trip(n,place,at,23.0)
+			var result: int = trips.trip(n,place,at,_outing_end())
 			if result==trips.WAIT: return
 			if result==trips.HERE: at = n.p
 		_arrive(place,at)
@@ -127,7 +182,7 @@ func tick(dt: float) -> void:
 		if n.p.distance_squared_to(G.player.p)>G.rondas.WALK_NEAR**2 and not G.sees(n.p): return
 		var goal := _track(_turn)
 		n.wspeed = 3.6
-		var reached: int = trips.trip(n,"run_"+str(_turn),goal,23.0,true,Vector2.INF,[goal])
+		var reached: int = trips.trip(n,"run_"+str(_turn),goal,_outing_end(),true,Vector2.INF,[goal])
 		if reached!=trips.WAIT:
 			if reached==trips.PLACE: G.paseos._put(n,goal)
 			_turn = not _turn
@@ -141,7 +196,14 @@ func tick(dt: float) -> void:
 		_said = true
 
 func _lines() -> Array:
+	if kind=="gaseosas":
+		var key := "gaseosas_libre_tarde" if G.weekday<5 else "gaseosas_libre"
+		return Loc.t(key)[int(activity=="square")]
 	var topics: Array = Loc.t(kind+"_libre")
+	if POST.has(kind):
+		return topics[POST[kind].find(activity)]
+	if OUTINGS.has(kind):
+		return topics[OUTINGS[kind].find(activity)]
 	return topics[1 if activity==WEEKEND[kind] else 0]
 
 func chat() -> void:

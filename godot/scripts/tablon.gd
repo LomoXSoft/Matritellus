@@ -1,8 +1,10 @@
 extends Control
 ## The pause board shares the main menu's wall, font and painted selection.
 ## All hit boxes use the same local coordinates and tilt as the papers.
+const News = preload("res://scripts/novedades.gd")
 const SIZE := Vector2(1032,696)
 const WALL := Rect2(16,50,1000,605)
+const CLOSE := Vector2(981,65)
 const BOARD := Rect2(110,88,808,486)
 const SHEET := Rect2(136,113,361,436)
 const NOTE := Rect2(522,114,362,185)
@@ -22,6 +24,7 @@ var photo: Texture2D
 var menu
 var data := {}
 var rows: Array = []
+var pins := News.Pins.new()
 var previous := 0
 var confirm := false
 var update_in := 1.0
@@ -74,6 +77,8 @@ func display(page: Dictionary) -> void:
 	menu._rich_text(foot,hints)
 	foot.visible = not Touch.on
 	set_process(data.live and not confirm)
+	if not confirm and rows.any(func(item): return item.get("unread", false)):
+		pins.pulse(self)
 	show()
 	queue_redraw()
 
@@ -102,7 +107,7 @@ func row_rect(i: int) -> Rect2:
 	return (get_global_transform()*_paper(confirm))*_row(i,confirm)
 
 func close_at() -> Vector2:
-	return Vector2(835,157) if confirm else Vector2(981,65)
+	return Vector2(835,157) if confirm else CLOSE
 
 # Keep the original target through the cooperative board's live updates.
 func touch_tap(e: InputEvent) -> Vector2:
@@ -167,13 +172,24 @@ func _text(value: String, r: Rect2, px: int, ink: Color, font: Font, left := fal
 		px = maxi(9,floori(px*r.size.x/w))
 	draw_string(font,Vector2(r.position.x,r.get_center().y+(font.get_ascent(px)-font.get_descent(px))*0.5),value,align,r.size.x,px,ink)
 
+static func paper(canvas: Control, r: Rect2, color := PAPER) -> void:
+	canvas.draw_rect(Rect2(r.position+Vector2(2,4),r.size),Color("5c361f38"))
+	canvas.draw_rect(r,color)
+
+static func frame(canvas: Control, r: Rect2) -> void:
+	paper(canvas,r,Color("73462c"))
+	canvas.draw_rect(r.grow(-2),Color("895634"))
+	canvas.draw_rect(r.grow(-9),Color("d8aa74"))
+
+static func pin(canvas: Control, p: Vector2, color := RED) -> void:
+	canvas.draw_circle(p+Vector2(0,2),7.5,Color("68312155"),true,-1,true)
+	canvas.draw_circle(p,7.5,color,true,-1,true)
+
 func _card(r: Rect2, color := PAPER) -> void:
-	draw_rect(Rect2(r.position+Vector2(2,4),r.size),Color("5c361f38"))
-	draw_rect(r,color)
+	paper(self,r,color)
 
 func _pin(p: Vector2, color := RED) -> void:
-	draw_circle(p+Vector2(0,2),7.5,Color("68312155"),true,-1,true)
-	draw_circle(p,7.5,color,true,-1,true)
+	pin(self,p,color)
 
 func _option(item: Dictionary, r: Rect2, active: bool, dialog: bool) -> void:
 	var label := String(item.text)
@@ -184,7 +200,7 @@ func _option(item: Dictionary, r: Rect2, active: bool, dialog: bool) -> void:
 	var px := mini(30,roundi(r.size.y*0.69))
 	if active:
 		px = roundi(px*menu.GROW)
-	var limit := r.size.x - (48 if premium else 12)
+	var limit := r.size.x - (48 if premium or item.get("unread", false) else 12)
 	while px > 12 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > limit:
 		px -= 1
 	var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
@@ -199,6 +215,8 @@ func _option(item: Dictionary, r: Rect2, active: bool, dialog: bool) -> void:
 		var y := minf(r.size.y*0.49,px*0.69)
 		draw_colored_polygon(menu.brush_stroke(minf(width*1.14,r.size.x),y,px/55.0),RED)
 	_text(label,Rect2(-r.size*0.5,r.size),px,color,font)
+	if item.get("unread", false):
+		pins.dot(self, Vector2(width * 0.5 + 13, -px * 0.24), 6.3)
 
 func _draw_sheet() -> void:
 	draw_set_transform_matrix(_paper(false))
@@ -282,9 +300,7 @@ func _dialog() -> void:
 func _draw() -> void:
 	if data.is_empty():
 		return
-	_card(BOARD,Color("73462c"))
-	draw_rect(BOARD.grow(-2),Color("895634"))
-	draw_rect(BOARD.grow(-9),Color("d8aa74"))
+	frame(self,BOARD)
 	_draw_sheet()
 	_draw_note()
 	_counts()

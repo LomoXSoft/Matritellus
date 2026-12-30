@@ -12,6 +12,13 @@ const MARKET := {
 	"m_pelota":["Pelota de colores","Striped ball","ball",3,1,1,0xe85044,0xffcb50],
 }
 const HEIRLOOMS := {
+	"serijo":["Serijo de esparto","Esparto stool","pouf",0,1,1,0xc99245,0x71412d],
+	"esterilla":["Estera de pleita","Woven mat","rug",0,3,2,0xd5a257,0x993d31],
+	"espuerta":["Espuerta de esparto","Esparto basket","basket",0,1,1,0xc89142,0x865330],
+	"manta":["Mantita de cuadros de abuela","Granny square blanket","blanket",0,1,1,0x2a9d8f,0xf8f8f8],
+	"tapete":["Tapete de ganchillo","Crochet doily","crochet",0,1,1,0x2a9d8f,0xf8f8f8],
+	"posavasos":["Posavasos de pleita","Woven coaster","coaster",0,1,1,0xd9a45a,0x964832],
+	"copa_padel":["Subcampeón de pádel","Padel runner-up","trophy",0,1,1,0xc6deec,0x522645],
 	"copa_petanca":["Copa municipal de petanca","Town pétanque cup","trophy",0,1,1,0xeeb53c,0x603827],
 	"aparador_eufrasia":["Aparador de la Eufrasia","Eufrasia’s sideboard","chest",0,3,1,0x86412a,0x472818],
 	"sillon_eufrasia":["Sillón de la Eufrasia","Eufrasia’s wing chair","wing",0,2,2,0x7c3f33,0x5f3027],
@@ -19,19 +26,54 @@ const HEIRLOOMS := {
 	"lampara_eufrasia":["Lámpara de la Eufrasia","Eufrasia’s lamp","tablelamp",0,1,1,0xe9dcb4,0xb99a55],
 	"tele_eufrasia":["Tele de la Eufrasia","Eufrasia’s telly","telly",0,2,1,0x6f3d28,0x2b2622],
 }
-## What hangs on a wall: it takes up wall and no floor (the user, 25 Dec 2026). Not for sale: Eufrasia's, for whoever gives them back.
+## Wall pieces take no floor space. Only La Chiki sells originals, one per day.
+const PAINTINGS := ["ch_croqueta","ch_molino","ch_silla","ch_farola","ch_carro","ch_patos","ch_berlin",
+	"ch_monda","ch_gachas","ch_vareo","ch_patatas","ch_fresca","ch_vacio","ch_tute"]
+const CANVAS := [1.27,0.782]
+const PORTRAITS := ["ch_clasico","ch_pop","ch_expresion","ch_abstracto"]
+const FAMILY := "ch_familia"
+const FRAMED := PORTRAITS + [FAMILY]
 const WALL := {
+	"boda":["Hasta que la hipoteca nos separe","Till mortgage do us part","painting",0,2,1,0x713a25,0xe5a44b],
+	FAMILY:["Los cuatro","The four of us","painting",0,2,1,0x552c31,0xecbd6a],
+	"ch_clasico":["Retrato clásico","Classic portrait","painting",35,2,1,0x713a25,0xe5a44b],
+	"ch_pop":["Retrato pop","Pop art portrait","painting",40,2,1,0x20272e,0xf5c853],
+	"ch_expresion":["Retrato expresionista","Expressionist portrait","painting",45,2,1,0x212945,0xd99048],
+	"ch_abstracto":["Retrato abstracto","Abstract portrait","painting",50,2,1,0x612e24,0xf5d696],
+	"ch_croqueta":["Mi gordita","My sweet girl","painting",38,2,1,0x713a25,0xe5a44b],
+	"ch_silla":["Soledad contemporánea","Modern solitude","painting",18,2,1,0x713a25,0xe5a44b],
+	"ch_carro":["Capitalismo tardío","Late capitalism","painting",24,2,1,0x713a25,0xe5a44b],
+	"ch_berlin":["Berlín, 2019","Berlin, 2019","painting",15,2,1,0x713a25,0xe5a44b],
+	"ch_gachas":["El amor en tiempos del colesterol","Love in the Time of Cholesterol","painting",45,2,1,0x713a25,0xe5a44b],
+	"ch_patatas":["Raíces","Roots","painting",20,2,1,0x713a25,0xe5a44b],
+	"ch_vacio":["El vacío IV","The Void IV","painting",8,2,1,0x713a25,0xe5a44b],
+	"ch_molino":["El molino del Tío Gerardo","Uncle Gerardo’s windmill","painting",42,2,1,0x713a25,0xe5a44b],
+	"ch_farola":["La Farola, de noche","La Farola by night","painting",34,2,1,0x713a25,0xe5a44b],
+	"ch_patos":["Los dueños del estanque","Lords of the pond","painting",29,2,1,0x713a25,0xe5a44b],
+	"ch_monda":["La monda del azafrán","Picking saffron threads","painting",40,2,1,0x713a25,0xe5a44b],
+	"ch_vareo":["A la aceituna","Olive harvest","painting",36,2,1,0x713a25,0xe5a44b],
+	"ch_fresca":["A la fresca","Out in the evening air","painting",32,2,1,0x713a25,0xe5a44b],
+	"ch_tute":["La última mano","The last hand","painting",26,2,1,0x713a25,0xe5a44b],
 	"espejo_eufrasia":["Espejo de la Eufrasia","Eufrasia’s mirror","mirror",0,2,1,0x86412a,0xb7d4da],
 	"reloj_eufrasia":["Reloj de la Eufrasia","Eufrasia’s clock","clock",0,1,1,0x744026,0xfff0d7],
 	"billete_enmarcado":["Medio billete enmarcado","Framed half banknote","frame",0,1,1,0x9a6a2e,0x8f6fae],
 }
 ## ...how high its foot hangs, and how tall it is
-const HUNG := {"espejo_eufrasia":[1.25,0.8],"reloj_eufrasia":[1.45,0.74],"billete_enmarcado":[1.5,0.34]}
+const HUNG := {"espejo_eufrasia":[1.25,0.8],"reloj_eufrasia":[1.45,0.74],"billete_enmarcado":[1.5,0.34],
+	"boda":CANVAS,FAMILY:CANVAS,"ch_clasico":CANVAS,"ch_pop":CANVAS,"ch_expresion":CANVAS,"ch_abstracto":CANVAS,
+	"ch_croqueta":CANVAS,"ch_silla":CANVAS,"ch_carro":CANVAS,"ch_berlin":CANVAS,"ch_gachas":CANVAS,"ch_patatas":CANVAS,"ch_vacio":CANVAS,
+	"ch_molino":CANVAS,"ch_farola":CANVAS,"ch_patos":CANVAS,"ch_monda":CANVAS,"ch_vareo":CANVAS,"ch_fresca":CANVAS,"ch_tute":CANVAS}
 ## The furniture that would cover it: pieces with a flat back, taller than the lowest thing hung
 const TALL := {"armario":2.13,"nevera":1.85,"platos":1.95,"libreria":1.9,"cubos":1.415,"nacar":1.88,"forja":1.43,"serena":1.7}
 ## Small things that may stand on other furniture (the user, 25 Dec 2026: «que objetos pequeños se puedan poner encima de
 ## mesillas, aparadores, mesas...»).
-const SMALL := ["m_cactus","m_muneca","m_geranio","m_albahaca","m_claveles","m_oso","m_pelota","copa_petanca","lampara_eufrasia","tele_eufrasia","na_flor","na_velas","na_portal"]
+const SMALL := ["manta","tapete","posavasos","m_cactus","m_muneca","m_geranio","m_albahaca","m_claveles","m_oso","m_pelota","copa_petanca","copa_padel","lampara_eufrasia","tele_eufrasia","na_flor","na_velas","na_portal"]
+## One blanket per seat back. Tabletops remain available to small objects.
+static func supports(sku: String,host: String) -> bool:
+	if sku=="manta":
+		return host in ["sillon_eufrasia","sofa_casa","butaca_casa"] or (ITEMS.has(host) and ITEMS[host][2] in ["sofa","armchair"])
+	return sku in SMALL and TOPS.has(host)
+
 ## ...and what they stand on: how high its top is, how many places across and deep, how far apart, and the middle of them
 const TOPS := {
 	"tele":[0.447,3,2,0.47,0.45,0,0],"centro":[0.447,2,1,0.46,0,0,0],"auxiliar":[0.594,1,1,0,0,0,0],"marmol":[0.594,2,2,0.42,0.42,0,0],

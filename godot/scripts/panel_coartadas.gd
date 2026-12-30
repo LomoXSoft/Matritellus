@@ -2,7 +2,6 @@ extends "res://scripts/muebles_papel.gd"
 ## The two small screens of chapter 19 (coartadas.gd). «¿Qué le enseñas?»: the papers of your bag laid out, one to be
 ## picked. And Alberto's sheet with the Maruja's tracing over it: the last lines are rubbed until both hands match.
 ## Handled like the other paper panels (panel_archivo.gd): arrows or stick, accept, back, mouse and finger.
-const Calco = preload("res://scripts/panel_archivo.gd")
 const ROSE := Color("a82546")
 const TEAL := Color("164758")
 const COLS := 4
@@ -242,14 +241,16 @@ func _sheet_alberto() -> void:
 	# the tracing: the five lines as the pencil left them in the 16
 	_box(Rect2(786,92,342,330),Color(0.93,0.9,0.82,0.92),4,SHADE,2)
 	_label(Loc.t("ar_token"),Rect2(796,98,322,34),20,TEAL)
-	for i in Calco.NOTE.size():
+	var note: Array = Loc.t("ar_clue_lines")
+	for i in note.size():
 		var y := 150+52*i
-		_pen(Loc.own(Calco.NOTE[i]),Rect2(800,y,314,46),26,INK)
+		_pen(note[i],Rect2(800,y,314,46),26,INK)
 		for k in 9:
 			draw_line(Vector2(798,y+8+k*4),Vector2(1116,y+2+k*4),Color(0.18,0.14,0.12,0.07),3)
 	_rule(165,432,950)
-	var text := [Loc.own(Calco.NOTE[0])+". "+Loc.own(Calco.NOTE[1])+". "+Loc.own(Calco.NOTE[2])+".",
-		Loc.own(Calco.NOTE[3])+". "+Loc.own(Calco.NOTE[4])+"."]
+	var sep := "。" if Loc.lang == "ja" else ". "
+	var period := sep.strip_edges()
+	var text := [sep.join(note.slice(0,3))+period,sep.join(note.slice(3))+period]
 	for y in ROWS:
 		_pen(text[y],Rect2(241,450+58*y,798,58),34,INK)
 		for x in CELLS:

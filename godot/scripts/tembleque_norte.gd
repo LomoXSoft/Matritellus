@@ -18,6 +18,7 @@ const N_TB := Vector2(0.95952, 0.28163)
 const FRENTE_TB := [Vector2(-11.75, 0.02), Vector2(0.0, 0.02), Vector2(17.4, -0.35), Vector2(33.0, -0.72), Vector2(38.0, -0.8), Vector2(46.0, -1.0), Vector2(57.0, -1.15),
 	Vector2(65.4, -0.97), Vector2(72.7, -1.1), Vector2(82.0, -0.86), Vector2(89.2, -0.6), Vector2(133.75, 0.55)]
 const EJE_TB := [Vector2(-24.1, 5.1), Vector2(0.42, 7.48), Vector2(174.95, 8.78)]          # the road's middle, in s and d
+const NORTH_POLES := [88.3, 111.6]        # also used by alumbrado.gd
 const NAVE_TB := [Vector2(-154.63, -764.71), Vector2(-152.25, -764.72), Vector2(-142.12, -798.15)]        # (SHEDS of entradas_norte.gd)
 ## the dirt lane round the back of the yards, to the track of the north
 const CALLEJA_TB := [Vector2(-201.6, -660.6), Vector2(-206.8, -661.5), Vector2(-213.9, -663.9), Vector2(-221.0, -667.0), Vector2(-228.0, -676.2), Vector2(-228.4, -690.0), Vector2(-227.0, -705.0), Vector2(-224.0, -735.0),
@@ -447,7 +448,7 @@ func _obra_medio_tb() -> void:
 	_tapia_tb([Vector2(101.0, -48.3), Vector2(89.2, -47.6), Vector2(71.6, -48.1)], 2.2)
 	_tapia_tb([Vector2(89.2, -47.4), Vector2(89.2, -35.1)], 2.2)
 	_tapia_tb([Vector2(101.5, -48.2), Vector2(101.5, -31.4)], 2.2)
-	_poste_tb(88.3)
+	_poste_tb(NORTH_POLES[0])
 	for q: Array in [[94.0, -15.2, 0.9], [97.0, -3.9, 0.7], [79.4, -13.6, 0.8], [67.6, -12.4, 0.8], [93.0, -39.5, 0.8]]:
 		var p := pt(q[0], q[1])
 		trees_put.append([p.x, p.y, 0, q[2], q[0]])
@@ -514,7 +515,7 @@ func _obra_norte_tb() -> void:
 	_tapia_tb([Vector2(126.3, -39.8), Vector2(127.3, -24.6)], 2.3)
 	_tapia_tb([Vector2(112.4, -49.4), Vector2(101.7, -48.4)], 2.2)
 	_tapia_tb([Vector2(124.3, -50.2), Vector2(117.6, -49.7)], 2.2)
-	for s: float in [88.3, 111.6]:
+	for s: float in NORTH_POLES:
 		if s > 100.0:
 			_poste_tb(s)
 		else:                                            # (the middle's own pole: only where its wires end)

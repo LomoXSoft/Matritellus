@@ -92,7 +92,10 @@ func givers(free_hands: bool) -> Array:
 		return [n]
 	return []
 
-func talk(who) -> bool:
+func serving() -> bool:
+	return G.indoors and G.inside_of==_inside() and _open() and G.negocio("restaurantes")
+
+func talk(who, chat_only := false) -> bool:
 	if who == null:
 		return false
 	if who.id == "josefa" and known() and not G.stats.has("javi_josefa") and G.side == null and not G.in_mission():
@@ -103,11 +106,14 @@ func talk(who) -> bool:
 		return false
 	if can_unlock() and not known():
 		_meet()
-	if has_order():
+	if not chat_only and has_order():
 		if G.trabajos.medio_due():                # (his first: he tells you who he is, and the half chicken for the KAE's door)
 			G.trabajos.medio_offer(who)
 		else:
 			G.trabajos.order_offer(who, "pollo", "javi_pollo")
+		return true
+	if not chat_only and serving():
+		G._food_offer(who)
 		return true
 	if G.folk.amistad.chat(who): return true
 	var pool: Array = Loc.t("javi_chat" if known() else "javi_hello")

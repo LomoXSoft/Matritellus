@@ -34,6 +34,7 @@ const WIN_R := Rect2(4.9, 1.15, 0.9, 1.0)           # (state 4 on)
 const GARAGE := Rect2(6.72, 0.0, 2.6, 2.4)          # (state 4 on: the gate's place)
 const ANIL := 0.9                   # how high the indigo skirting goes
 
+var shutter: Node3D
 var state := 0
 var top := EAVES
 var lanterns: Array = []            # where its lanterns hang, in the world (casa_fuera.gd gives the town's lights the shown front's)
@@ -151,12 +152,12 @@ func _front() -> void:
 				_door(r)
 			"win":
 				_window(r)
-			"gate":
-				_gate(r)
-				_parking_plate(r)
-			"garage":
-				_garage(r)
-				_parking_plate(r)
+			"gate", "garage":
+				if state >= 4:
+					_garage_frame(r)
+				elif state >= 2:
+					stone_frame(r, 0.15, 0.04, 0xf4f1ea)
+				_shutter(r)
 	for r: Rect2 in ups:
 		_balcony(r)
 	if state >= 1:
@@ -226,11 +227,27 @@ func _parking_plate(r: Rect2) -> void:
 	for a in [[0.134,0.07,0.066,0.34],[0.2,0.35,0.14,0.06],[0.29,0.20,0.06,0.15],[0.2,0.18,0.14,0.06]]:
 		box(x+a[0],1.30+a[1],z+0.032,a[2],a[3],0.005,0xfffaeb)
 
+# Keep the timber and the P on the same hinge. The solid house never moves.
+func _shutter(r: Rect2) -> void:
+	var wall := _tools
+	_tools = {}
+	var keep := _xf
+	shutter = Node3D.new()
+	add_child(shutter)
+	shutter.position = Vector3(r.get_center().x,r.end.y,-DEEP+0.12)
+	_xf = Transform3D(Basis.IDENTITY,-shutter.position) * keep
+	if state >= 4:
+		_garage(r)
+	else:
+		_gate(r)
+	_parking_plate(r)
+	_commit_merged(shutter)
+	_xf = keep
+	_tools = wall
+
 func _gate(r: Rect2) -> void:
 	var old := state == 0
 	var key = "madera_vieja" if old else "madera"
-	if state >= 2:
-		stone_frame(r, 0.15, 0.04, 0xf4f1ea)
 	var keep := _xf
 	if old:                                          # (hanging a little out of true)
 		_xf = _xf * Transform3D(Basis(Vector3(0, 0, 1), -0.02), Vector3(0.0, 0.05, 0.0))
@@ -247,17 +264,19 @@ func _gate(r: Rect2) -> void:
 	_xf = keep
 
 ## the garage's door, from the fourth state: in a frame of brick under its own little roof of tiles
-func _garage(r: Rect2) -> void:
+func _garage_frame(r: Rect2) -> void:
 	for x in [r.position.x - 0.3, r.end.x]:
 		box(x, 0.0, 0.0, 0.3, r.size.y + 0.25, 0.06, "ladrillo")
 	box(r.position.x - 0.3, r.size.y, 0.0, r.size.x + 0.6, 0.25, 0.06, "ladrillo")
 	roof([Vector3(r.position.x - 0.45, r.size.y + 0.62, 0.0), Vector3(r.end.x + 0.45, r.size.y + 0.62, 0.0), Vector3(r.end.x + 0.45, r.size.y + 0.36, 0.55), Vector3(r.position.x - 0.45, r.size.y + 0.36, 0.55)])
 	box(r.position.x - 0.45, r.size.y + 0.25, 0.0, r.size.x + 0.9, 0.1, 0.5, 0x7a5232)
+	box(r.position.x - 0.05, 0.0, -0.03, r.size.x + 0.1, 0.04, 0.25, 0x9a948a)
+
+func _garage(r: Rect2) -> void:
 	box(r.position.x, 0.0, -DEEP + 0.06, r.size.x, r.size.y, 0.05, 0x6a4628)
 	for k in range(1, 6):
 		box(r.position.x, r.size.y * k / 6.0 - 0.01, -DEEP + 0.11, r.size.x, 0.02, 0.008, 0x4a3020)
 	box(r.position.x + r.size.x / 2.0 - 0.08, 0.9, -DEEP + 0.11, 0.16, 0.05, 0.04, 0x26262a)
-	box(r.position.x - 0.05, 0.0, -0.03, r.size.x + 0.1, 0.04, 0.25, 0x9a948a)
 
 ## a balcony upstairs: its glazed door, a slab on two brackets, an iron rail
 func _balcony(r: Rect2) -> void:

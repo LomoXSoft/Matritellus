@@ -199,7 +199,8 @@ func build(world, hd: Dictionary) -> void:
 	_tejado(outline)
 	# the big planter that stands before the Calle Real front, between its two windows: street furniture, to be knocked
 	# over like the bins (the user, 1 December 2026; props.gd makes it)
-	W.extra_props.append(["maceton", spot(4.15, 1.0), 0.0, 0])
+	# Keep the bowl and its square collision on the brick, parallel to the wall.
+	W.extra_props.append(["maceton", spot(4.15, 0.53), atan2(out.x, out.y), 0])
 	_commit()
 	home()
 	# what stops you: the whole house (nothing of it is walked into)

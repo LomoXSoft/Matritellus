@@ -42,7 +42,7 @@ func _visit() -> Array:
 		# The nearest terrace is too far for a round trip during siesta.
 		if G.weekday in [1,3]:
 			return ["tapa",24.0]
-		if G.weekday in [2,5]:
+		if G.weekday == 5:
 			return ["plaza",24.0]
 	return ["barrio",9.0 if h < 9 and G.weekday != 6 else 24.0]
 
@@ -51,7 +51,7 @@ func _destination(kind: String) -> Vector2:
 		"precios":
 			var fruit = G.named.get("frutero_zaragoza")
 			if fruit != null:
-				return G._pavement(fruit.home)
+				return G._pavement(G.mostrador.posts[fruit.id])
 		"tapa":
 			if not G.rondas.zones.bar.is_empty():
 				return G.paseos.horarios.closest(G.rondas.zones.bar,inside.out_spawn)
@@ -130,7 +130,7 @@ func outside(working: bool, entering: bool) -> bool:
 		if kind in ["precios","tapa"]:
 			_stroll_at = h.seconds() + (40.0 if kind == "precios" else 65.0)
 			if kind == "precios" and G.named.has("frutero_zaragoza"):
-				var dir: Vector2 = G.named.frutero_zaragoza.home-n.p
+				var dir: Vector2 = G.mostrador.posts.frutero_zaragoza-n.p
 				n.h = atan2(dir.x,dir.y)
 		elif kind in ["barrio","plaza","molino"]:
 			p.stroll(n,to,85.0 if kind == "barrio" else 55.0)

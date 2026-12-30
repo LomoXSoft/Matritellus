@@ -29,6 +29,7 @@ const MESH := 0x66736b
 
 var W
 var door: Vector2               # in front of the main entrance, on the map (where somebody brought here would come out)
+var dentro
 var casualty: Vector2           # ...and under the porch of the casualty wing
 var windows := 0
 var furniture := 0              # how many pieces of street furniture it asked props.gd for
@@ -53,6 +54,8 @@ func build(world) -> void:
 	_entrance()
 	_casualty()
 	_street()
+	dentro = preload("res://scripts/hospitalillo.gd").new()
+	dentro.build(world,self)
 
 ## a spot in the building's own frame, as a place in the town
 func spot(x: float, z: float) -> Vector2:

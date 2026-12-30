@@ -37,7 +37,7 @@ func build(q,id: String) -> void:
 				var p: Vector2 = q.window(i).keeper-room.INSIDE
 				var who := "salva" if i==2 else "chechu"
 				var a = guest(who,p.x,p.y,Post.SALVA if i==2 else Post.CHECHU)
-				q.G.recadera.chechu.uniform(a,who)
+				Post.uniform(a,who)
 				sign_at(Loc.t("n_"+who),p.x,2.24,p.y-0.6,0.0036).outline_size = 12
 		"radio":
 			_radio(q)

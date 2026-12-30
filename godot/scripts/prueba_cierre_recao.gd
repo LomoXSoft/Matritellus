@@ -61,6 +61,11 @@ func run(t,g) -> void:
 	# she sends you
 	t._check(c.talk(paca) and g.dlg!=null and String(g.dlg.lines[0])==Loc.t("fin_paca")[0],"She puts her phone away first")
 	await through(t,g)
+	t._check(g._ask!=null and g._ask.options.size()==2,"Paca asks for her garage back")
+	if t.shots: await t._shot("fin_recao_garaje")
+	if g._ask!=null: g._ask_pick(1)
+	t._check(g.dlg!=null and g.dlg.lines[0]==Loc.t("gp_last")[4],"The rent joke")
+	await through(t,g)
 	t._check(r.stage()=="loli" and r.objective()==Loc.t("obj_coop") and loli in g.marcas.givers() and not r.gate(),"To the co-op: the Loli has the arrow")
 	t._check(r.visit().size()==4 and r.visit()[2]==loli and g.target!=null and (g.target as Vector2).distance_to(loli.p)<1.0,
 		"And the map leads you to her from your street, far as she is (%s, seen %s)" % [str(g.target),str(loli.visible)])

@@ -18,20 +18,10 @@ PACK = 'scripts/actores_pc.gd'
 BOOT = 'scripts/carga_actores_pc.gd'
 TRIP = 'scripts/pueblo.gd'
 PC = ('Windows Desktop', 'Linux')
-ROW = re.compile(r'^const (\w+) = preload\("res://(scripts/\w+\.gd)"\)$')
-STAGES = {'_setup_places_and_actors', '_boot_rest'}
-WAIT = '''			var actor_start := Time.get_ticks_usec()
-			while _actor_job.waiting():
-				await _board_frame()
-				if not is_inside_tree() or is_queued_for_deletion():
-					return
-			if not _actor_job.finish(MapData.town != "", EXPECTED):
-				push_error("Missing or invalid actor scripts")
-				get_tree().quit(4)
-				return
-			if OS.get_cmdline_user_args().has("--timing"):
-				print("boot: actors wait_us ", Time.get_ticks_usec() - actor_start)
-'''
+ROW = re.compile(r'^const (\w+) :?= preload\("res://(scripts/\w+\.gd)"\)$')
+LOADER = 'scripts/guiones_carga.gd'
+GROUPS = {'scripts/guiones_vecinos.gd': (GAME, '_actor_code'),
+          'scripts/guiones_lugares.gd': ('scripts/world.gd', '_place_code')}
 
 
 def require(ok, message):
@@ -43,7 +33,8 @@ def catalog(source):
     rows = {}
     seen = set()
     for line in source.splitlines():
-        if line.startswith('#') or line in ('', 'extends RefCounted'):
+        line = line.partition('#')[0].rstrip()
+        if line in ('', 'extends RefCounted'):
             continue
         row = ROW.fullmatch(line)
         require(row and row[1] not in rows and row[2] not in seen, 'Invalid actor declaration: ' + line)
@@ -51,54 +42,6 @@ def catalog(source):
         seen.add(row[2])
     require(rows, 'Empty catalog')
     return rows
-
-
-def replace_once(text, old, new):
-    require(text.count(old) == 1, 'Expected one hook: ' + old)
-    return text.replace(old, new)
-
-
-def transform(src, rows):
-    """Only move reviewed constructors. Any new code stays in Game until reviewed."""
-    require('_actor_job' not in src and PACK not in src, 'Game already transformed')
-    lines = src.splitlines(keepends=True)
-    scope = ''
-    contexts = []
-    for line in lines:
-        if line.startswith(('func ', 'static func ')):
-            scope = line.split('func ')[1].split('(')[0]
-        elif line.strip() and not line.startswith(('\t', '#')):
-            scope = ''
-        contexts.append(scope)
-    for name, path in rows.items():
-        literal = f'preload("res://{path}")'
-        direct = name.startswith('Direct_')
-        if not direct:
-            decl = f'const {name} = {literal}'
-            indices = [i for i, line in enumerate(lines) if line.partition('#')[0].rstrip() == decl]
-            require(len(indices) == 1, 'Review declaration of '+name)
-            lines[indices[0]] = '\n'
-        token = literal if direct else name
-        pattern = re.compile(r'(?<!\w)' + re.escape(token) + r'(?!\w)')
-        matches = [i for i, line in enumerate(lines) if pattern.search(line.partition('#')[0])]
-        require(len(matches) == 1, 'Review references to ' + name)
-        i = matches[0]
-        require(contexts[i] in STAGES and re.fullmatch(
-            r'\s*(?:var )?\w+ = ' + re.escape(token) + r'\.new\((?:self)?\)\s*',
-            lines[i].partition('#')[0]), 'Review constructor of ' + name)
-        lines[i] = replace_once(lines[i], token+'.new(', '_actor_job.scripts.'+name+'.new(')
-    text = ''.join(lines)
-    text = replace_once(text, 'await preload("res://scripts/pueblo.gd").actors(self)',
-                        'await _actor_job.town.actors(self)')
-    hook = 'func _exit_tree() -> void:\n'
-    text = replace_once(text, hook, f'var _actor_job = preload("res://{BOOT}").new()\n\n'+hook+'\t_actor_job.close()\n')
-    hook = '\tvar done_n := 0\n'
-    text = replace_once(text, hook, '\t_actor_job.start(not OS.get_cmdline_user_args().has("--sin-paralelo-actores"))\n'+hook)
-    hook = '\t\tif _win_step == "actors":\n'
-    text = replace_once(text, hook, hook+WAIT.replace("EXPECTED", str(len(rows))))
-    require(text.index('_actor_job.start(') < text.index('for st in steps_todo:') < text.index(hook) <
-            text.index('while (await st[1].call())'), 'Actor barrier moved')
-    return text
 
 
 def reachable(sources, roots):
@@ -120,28 +63,34 @@ def reachable(sources, roots):
 
 
 def plan(sources):
-    """Pure transformation and dependency checks, also usable on a laboratory snapshot."""
+    """The game already loads both catalogs on desktop. Validate without rewriting it."""
     require(not sources.keys() & {PACK, BOOT}, 'Unexpected PC-only scripts in checkout')
-    generated = {p: (HERE/Path(p).name).read_text('utf8') for p in (PACK, BOOT)}
-    rows = catalog(generated[PACK])
-    external = re.compile(r"""(?:\.\s*|["'])(?:""" + '|'.join(n for n in rows if not n.startswith('Direct_')) + r')\b')
-    for path, data in sources.items():
-        if path != GAME:
-            require(not external.search(data), 'Review external reference in '+path)
-    generated[GAME] = transform(sources[GAME], rows)
-    files = sources | generated
-    main, retained = reachable(files, [GAME])
-    later, media = reachable(files, [PACK])
+    require({GAME, TRIP, LOADER, 'scripts/world.gd', *GROUPS} <= sources.keys(),
+            'Missing shared catalog or loader')
+    for path, (owner, field) in GROUPS.items():
+        rows = catalog(sources[path])
+        code = sources[owner]
+        hook = f'var {field} = preload("res://{LOADER}").new("res://{path}")'
+        require(hook in code and field+'.begin()' in code and field+'.finish()' in code,
+                'Review shared loader in '+owner)
+        uses = set(re.findall(re.escape(field+'.scripts().')+r'(\w+)', code))
+        require(uses == rows.keys(), 'Review catalog references: '+str(sorted(uses ^ rows.keys())))
+    main, retained = reachable(sources, [GAME])
+    later, media = reachable(sources, GROUPS)
+    require(not main.intersection(GROUPS), 'Catalog already preloaded')
     require(not (media - retained), 'Retain on the main thread: '+str(sorted(media - retained)))
     for path in later - main:
         require(not re.search(r'^(?:static func _static_init|static var .*?(?:\bload\(|\.new\())',
-                              files[path], re.M), 'Review worker initialization of '+path)
-    trip, _ = reachable(files, [TRIP])
-    require(re.search(r'^static func actors\(', files[TRIP], re.M), 'Review travel API')
-    require(TRIP not in main | later, 'Unexpected early travel dependency')
-    original, _ = reachable(sources, [GAME])
-    require(original == (main | later | trip) - {PACK, BOOT}, 'Dependency graph differs')
-    return generated
+                              sources[path], re.M), 'Review worker initialization of '+path)
+    require(TRIP in main and re.search(r'^static func actors\(', sources[TRIP], re.M), 'Review travel API')
+    return {}
+
+
+def shared_scripts():
+    paths = {GAME, TRIP, 'scripts/world.gd', LOADER, *GROUPS}
+    for path in GROUPS:
+        paths.update(catalog((HERE.parents[1]/'godot'/path).read_text('utf8')).values())
+    return paths
 
 
 def validate_preset(cfg, preset):
@@ -155,9 +104,8 @@ def validate_preset(cfg, preset):
 
 def verify_records(records):
     """Consume the existing verifica_rc.index result for a desktop PCK."""
-    rows = catalog((HERE/Path(PACK).name).read_text('utf8'))
     needed = ['inicio_pc.tscn.remap', 'main.tscn.remap', 'envio/huellas_pc.txt', 'envio/ground.cache']
-    for path in [GAME, BOOT, PACK, TRIP, *rows.values()]:
+    for path in shared_scripts():
         needed.extend((path+'c', path+'.remap'))
     for path in needed:
         require(records.get(path, (0,))[0] > 0, 'Missing or empty PC entry '+path)

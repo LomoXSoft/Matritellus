@@ -28,83 +28,49 @@ class RealSources(unittest.TestCase):
                        for f in (ROOT/'scripts').rglob('*.gd')}
         cls.new = pc.plan(cls.sources)
         cls.original = cls.sources[pc.GAME]
-        cls.out = cls.new[pc.GAME]
-        cls.helper = cls.new[pc.BOOT]
-        cls.rows = pc.catalog(cls.new[pc.PACK])
+        cls.helper = cls.sources[pc.LOADER]
 
-    def test_scoped_rewrite(self):
-        self.assertEqual(set(self.new), {pc.GAME, pc.PACK, pc.BOOT})
-        self.assertEqual(self.original, (ROOT/pc.GAME).read_text('utf8'))
+    def test_shared_catalogs(self):
+        self.assertEqual(self.new, {})
         self.assertFalse((ROOT/pc.PACK).exists() or (ROOT/pc.BOOT).exists())
-        self.assertEqual(len(self.rows),91)
-        self.assertIn('const VasileS = preload(', self.out)
-        self.assertEqual(self.out.count('_actor_job.scripts.'), len(self.rows))
-        restored = self.out.replace('_actor_job.scripts.', '')
-        for name,path in self.rows.items():
-            if name.startswith('Direct_'):
-                restored = restored.replace(name+'.new(', f'preload("res://{path}").new(')
-        def constructors(code):
-            return [l for l in code.splitlines() if '.new(' in l and 'var _actor_job' not in l]
-        self.assertEqual(constructors(restored), constructors(self.original))
-        self.assertEqual(self.out.count('get_tree().quit(4)'), self.original.count('get_tree().quit(4)')+1)
+        self.assertTrue({'scripts/police.gd','scripts/xandro.gd','scripts/plaza.gd'} <= pc.shared_scripts())
 
     def test_graph(self):
-        scripts = self.sources | self.new
-        main, assets = pc.reachable(scripts,[pc.GAME])
-        later, media = pc.reachable(scripts,[pc.PACK])
-        trip,_ = pc.reachable(scripts,[pc.TRIP])
-        self.assertIn('assets/diario/aplausos.wav',assets)
+        main, assets = pc.reachable(self.sources,[pc.GAME])
+        later, media = pc.reachable(self.sources,pc.GROUPS)
         self.assertFalse(media-assets)
-        self.assertNotIn(pc.PACK,main)
-        self.assertNotIn(pc.TRIP,main|later)
-        self.assertIn('scripts/camunas_fiesta.gd',trip-main-later)
+        self.assertFalse(main.intersection(pc.GROUPS))
+        self.assertIn(pc.TRIP,main)
         self.assertIn('scripts/xandro.gd',later-main)
         self.assertIn('scripts/world.gd',main)
-        self.assertFalse(any('edificios_pc' in p for p in scripts))
 
     def test_travel_contract(self):
-        fn='_setup_places_and_actors'
-        original=body(self.original,fn)
-        current=body(self.out,fn)
-        self.assertIn('if MapData.town != "":', current)
-        self.assertEqual(current.count('await _actor_job.town.actors(self)'),1)
-        self.assertEqual(current.split('await _actor_job.town.actors(self)')[0],
-                         original.split('await preload("res://scripts/pueblo.gd").actors(self)')[0])
-        self.assertIn('await _actor_job.town.actors(self)\n\t\treturn\n\tRecressS.prefetch()',current)
+        fn=body(self.original,'_setup_places_and_actors')
+        self.assertIn('if MapData.town != "":',fn)
+        self.assertEqual(fn.count('await preload("res://scripts/pueblo.gd").actors(self)'),1)
         self.assertIn('static func actors(',self.sources[pc.TRIP])
-        self.assertIn('if not _actor_job.finish(MapData.town != "", 91):',self.out)
-        self.assertIn('if travelling:\n\t\ttown = _loader.load(TOWN)',self.helper)
-        self.assertIn('not town.can_instantiate()',self.helper)
-        self.assertNotIn('static var',self.helper)
 
     def test_close_and_failure_contract(self):
-        self.assertEqual(body(self.original,'_notification'),body(self.out,'_notification'))
-        self.assertIn('get_tree().quit(3)',body(self.out,'_notification'))
-        self.assertIn('_actor_job.close()\n\t_release_town()',body(self.out,'_exit_tree'))
-        self.assertIn('while _actor_job.waiting():\n\t\t\t\tawait _board_frame()', self.out)
-        self.assertIn('if not is_inside_tree() or is_queued_for_deletion():',self.out)
-        self.assertIn('if not _pending:\n\t\treturn\n\t_pending = false',body(self.helper,'_take'))
-        self.assertEqual(self.helper.count('_loader.load_threaded_get('),1)
-        self.assertIn('_closed = true\n\t_take()\n\tscripts = null\n\ttown = null', body(self.helper,'close'))
-        self.assertNotIn('_loader.load(',body(self.helper,'close'))
-        self.assertIn('if scripts == null:\n\t\tscripts = _loader.load(PACK)',body(self.helper,'finish'))
-        self.assertIn('if constants.size() != expected:',body(self.helper,'finish'))
+        self.assertIn('_actor_code.finish()', body(self.original, '_exit_tree'))
+        self.assertIn('_place_code.finish()', body(self.sources['scripts/world.gd'], '_notification'))
+        self.assertIn('if _pending:\n\t\t_pending = false',body(self.helper,'finish'))
+        self.assertEqual(self.helper.count('ResourceLoader.load_threaded_get('),1)
+        self.assertIn('if _resource == null:\n\t\t\t_resource = load(_path)',body(self.helper,'scripts'))
         self.assertNotIn('user://',self.helper)
 
     def test_incompatible_sources(self):
-        for extra in ('var hidden = PoliceS.new()', 'func f():\n\tpass # harmless\n\tvar c = PoliceS.new()'):
-            with self.assertRaisesRegex(ValueError,'PoliceS'):
-                pc.transform(self.original+'\n'+extra,self.rows)
-        with self.assertRaises(ValueError):
-            pc.transform(self.original.replace('const PoliceS =','const LostS ='), self.rows)
-        with self.assertRaises(ValueError):
-            pc.transform(self.out,self.rows)
-        with self.assertRaisesRegex(ValueError,'external reference'):
-            pc.plan({'other.gd':'func f(g): return g.XandroS.new()'} | self.sources)
+        for key in [pc.LOADER, *pc.GROUPS, 'scripts/police.gd']:
+            copy = self.sources.copy()
+            del copy[key]
+            with self.assertRaises(ValueError):
+                pc.plan(copy)
+        for hook in ['_actor_code.begin()', '_actor_code.scripts().PoliceS']:
+            with self.assertRaises(ValueError):
+                pc.plan(self.sources | {pc.GAME: self.original.replace(hook,'bad')})
         with self.assertRaisesRegex(ValueError,'Empty catalog'):
             pc.catalog('extends RefCounted')
         with self.assertRaisesRegex(ValueError,'Invalid actor'):
-            pc.catalog(self.new[pc.PACK]+'func _init(): pass\n')
+            pc.catalog(self.sources[next(iter(pc.GROUPS))]+'func _init(): pass\n')
 
     def test_worker_guard(self):
         for extra,problem in [('const Art = preload("res://new_texture.png")','Retain on the main thread'),
@@ -116,11 +82,11 @@ class RealSources(unittest.TestCase):
 
     def test_pck_manifest(self):
         files = ['main.tscn.remap','inicio_pc.tscn.remap','envio/huellas_pc.txt','envio/ground.cache']
-        for name in [pc.GAME, pc.TRIP, pc.BOOT,pc.PACK,*self.rows.values()]:
+        for name in pc.shared_scripts():
             files.extend([name+'c',name+'.remap'])
         records = {f:(5,b'') for f in files}
         pc.verify_records(records)
-        for key in ('scripts/pueblo.gdc','scripts/actores_pc.gd.remap','scripts/game.gdc','envio/ground.cache'):
+        for key in ('scripts/pueblo.gdc','scripts/guiones_vecinos.gd.remap','scripts/game.gdc','envio/ground.cache'):
             with self.assertRaisesRegex(ValueError,key):
                 pc.verify_records(records | {key:(0,b'')})
         with self.assertRaisesRegex(ValueError,'Laboratory'):

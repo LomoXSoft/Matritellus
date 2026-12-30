@@ -23,6 +23,13 @@ func run(t, game) -> bool:
 	g.chavisca = false
 	g.phase = "free"
 	await _street(t)
+	# The street exercise runs live. Finish conversations already in progress
+	# before the schedule-only simulation stops advancing the street clock.
+	for second in range(ceili(g.paseos.CORRO_GAP * 4.0 + 1.0)):
+		if g.paseos._talks.is_empty():
+			break
+		g.paseos._corro_tick(1.0)
+	t._check(g.paseos._talks.is_empty(), "Street conversations end before the weekly simulation")
 	g._protest_over = true
 	g.marcas._list.clear()
 	g.side = null
@@ -34,7 +41,25 @@ func run(t, game) -> bool:
 	g.fiesta.restore(true)
 	g.eventos.set_paused(false)
 	g.eventos.get_event("mercao").recao.quiet = true
-	t._check(ids.size() == 16 and ids.all(func(id): return is_instance_valid(g.named.get(id))), "16 neighbours on the town map")
+	t._check(ids.size() == 17 and ids.all(func(id): return is_instance_valid(g.named.get(id))), "17 neighbours on the town map")
+	if OS.get_cmdline_user_args().has("--mediodia"):
+		await t._hush_phone("mediodia")
+		await preload("res://scripts/prueba_tiburcia.gd").new().run(t)
+		g.traffic.clear()
+		g.traffic._spawn_t = 9999
+		var rounds = preload("res://scripts/prueba_brofost.gd").new()
+		for b in [g.traffic.brofost,g.traffic.primo,g.traffic.gaseosas]:
+			g.set_time(6.5)
+			b.addresses()
+			b.reset()
+			await rounds._after_work(t,b)
+		g.archivo.post.reset()
+		g.recadera.chechu.reset()
+		preload("res://scripts/prueba_archivo.gd").new().after_hours(t,g)
+		_cuartos(t)
+		_juani(t)
+		await _arturito(t)
+		return true
 	if OS.get_cmdline_user_args().has("--loli-vida"):
 		_loli(t)
 		return true
@@ -406,6 +431,8 @@ func _end(id: String) -> void:
 		d.ok += 1
 		return
 	d.lost += 1
+	if id == "alcaldesa":
+		print("VICKY ", v.target, " day ", int(v.since/g.day_seconds), " h ", fposmod(v.since,g.day_seconds)*24.0/g.day_seconds, " best ",v.best, " at ",g.named[id].p)
 	if work:
 		d.absent += 1
 		faults += 1
@@ -450,7 +477,7 @@ func _priority(t) -> void:
 		g.marcas._list = [n]
 		r._visit(n, id, r.ROUNDS[id], "")
 		passed = passed and n.p.distance_to(r.base[id][0]) < 2.5 and not h.trips.has(id)
-	t._check(passed, "Mission call brings all twelve back to their posts")
+	t._check(passed, "Mission call brings all neighbours back to their posts")
 	g.marcas._list.clear()
 	g.clock = 2.0
 	g.stats.est_seen = 1
@@ -475,6 +502,7 @@ func _cuartos(t) -> void:
 		a.sync_routine(true)
 		var visited := {}
 		var walking := 0
+		var lunch_absent := 0
 		var blocked := 0
 		var jumps_seen := 0
 		var per_day := int(g.day_seconds)
@@ -489,11 +517,15 @@ func _cuartos(t) -> void:
 			g.player.p = n.p + Vector2(4,1) if near and outside else Vector2(7000,7000)
 			var start: Vector2 = n.p
 			a.sync_routine()
+			if g.clock>=12.0 and g.clock<16.0 and n.away:
+				lunch_absent += 1
 			if near and outside and not n.away and a.venue not in a.ROOMS and start.distance_to(n.p)>2.6:
 				jumps_seen += 1
 			if second % 60 == 0 and not near and a.givers(true).has(n) != (g.clock>=10 and g.clock<23):
 				blocked += 1
 			if n.away or n.walker or a.venue=="casa" or a.venue!=a._plan() or n.p.distance_to(n.home)>1.0:
+				continue
+			if a.venue not in a.WEEK[g.weekday]:
 				continue
 			var slot := str(g.weekday)+"/"+str(a.venue)
 			visited[slot] = visited.get(slot,0)+1
@@ -503,6 +535,7 @@ func _cuartos(t) -> void:
 				var key := str(day)+"/"+str(task)
 				if task!="casa" and visited.get(key,0)<h.VISIT:
 					misses.append(key)
+		t._check(lunch_absent==0,"Julianito | missed lunch seconds="+str(lunch_absent)+", near="+str(near))
 		print("CUARTOS near=",near," walking_s=",walking," seconds=",visited," missing=",misses)
 		t._check(misses.is_empty() and visited.size()==13, "Julianito completes all 13 weekly activities, near="+str(near))
 		t._check(blocked==0 and jumps_seen==0, "Julianito has no street jumps or missed bets, near="+str(near))
@@ -598,6 +631,7 @@ func _juani(t) -> void:
 		g.player.p = Vector2(7000,7000)
 		j.restore()
 		var visits := {}
+		var lunch_absent := 0
 		var rush := 0
 		var sprint_outside := 0
 		var pop := 0
@@ -610,11 +644,13 @@ func _juani(t) -> void:
 			g.clock = (second % per_day) * 24.0 / per_day
 			if not n.away:
 				_step(n)
-			var watching: bool = near and not n.away
+			var watching: bool = near and not n.away and j.venue not in j.ROOMS
 			g.player.p = n.p + Vector2(4,1) if watching else Vector2(7000,7000)
 			var start: Vector2 = n.p
 			j.sync_routine()
-			if watching and not n.away and j.venue!="compras" and start.distance_to(n.p)>2.6:
+			if g.clock>=12.0 and g.clock<16.0 and n.away:
+				lunch_absent += 1
+			if watching and not n.away and j.venue not in j.ROOMS and start.distance_to(n.p)>2.6:
 				pop += 1
 			if n.wspeed > 2.6:
 				if g.weekday == 4 and g.clock >= 21.0 and j.cm.to_frame(n.p).x >= -1.0 and n.walker:
@@ -628,6 +664,8 @@ func _juani(t) -> void:
 				prev = j.venue
 			if n.away or n.walker or j.venue=="casa" or j.venue!=j._plan():
 				continue
+			if j.venue not in j.WEEK[g.weekday]:
+				continue
 			var key := str(g.weekday)+"/"+str(j.venue)
 			visits[key] = visits.get(key,0)+1
 		var missing := []
@@ -635,6 +673,7 @@ func _juani(t) -> void:
 			for place in j.WEEK[day]:
 				if place != "casa" and visits.get(str(day)+"/"+place,0) < h.VISIT:
 					missing.append(str(day)+"/"+place)
+		t._check(lunch_absent==0,"Juani | missed lunch seconds="+str(lunch_absent)+", near="+str(near))
 		print("JUANI near=",near," visits=",visits," missing=",missing," running_s=",rush," pop=",pop)
 		t._check(missing.is_empty() and visits.size()==11, "Juani completes her weekly visits, near="+str(near))
 		t._check(pop==0 and sprint_outside==0 and (not near or rush>0) and n.wspeed==j._pace, "Friday rush only inside the cemetery and no jumps, near="+str(near))
@@ -717,6 +756,7 @@ func _arturito(t) -> void:
 		g.player.p = Vector2(7000,7000)
 		q.restore()
 		var stops := {}
+		var lunch_absent := 0
 		var absent := 0
 		var pops := 0
 		for second in 7 * per_day:
@@ -731,6 +771,8 @@ func _arturito(t) -> void:
 			var start: Vector2 = n.p
 			var prev: String = q.venue
 			q.sync_hours()
+			if g.clock>=12.0 and g.clock<16.0 and n.away:
+				lunch_absent += 1
 			if watching and not n.away and start.distance_to(n.p)>2.6 and prev not in ["facundo","desayuno"] and q.venue not in ["facundo","desayuno"]:
 				pops += 1
 			if q.shift() and (not q.at_court() or n.p.distance_to(q.Lane.ORIGIN)>2.6):
@@ -739,6 +781,7 @@ func _arturito(t) -> void:
 			if q.venue not in ["pista","casa"] and not n.walker and not n.away:
 				var k: String = str(g.weekday)+q.venue
 				stops[k] = stops.get(k,0)+1
+		t._check(lunch_absent==0,"Arturito | missed lunch seconds="+str(lunch_absent)+", near="+str(near))
 		print("Arturito, follower=",near," ",stops," missed seconds=",absent," pops=",pops)
 		t._check(absent==0 and pops==0,"All twelve shifts covered without visible jumps, follower="+str(near))
 		for k in ["0terraza","1ropa","2desayuno","3perchos","4terraza","5paseo","5facundo"]:

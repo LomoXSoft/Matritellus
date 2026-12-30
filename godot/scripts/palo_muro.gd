@@ -498,5 +498,6 @@ func _farola() -> void:
 	var bis := (o1 + _fo).normalized()
 	var db := MapData.road_edge_dist(KC + bis * 0.3) + 0.3
 	if db > 1.0 and db < 11.0 and "extra_props" in W:
-		sign_at = KC + bis * (db - 0.2 - SIGN_IN)
+		# Keep the crossing sign beside the kerb, clear of the landing line.
+		sign_at = _on(1.9, 1.8)
 		W.extra_props.append(["paso", sign_at, atan2(bis.x, bis.y), 0])

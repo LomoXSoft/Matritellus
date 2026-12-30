@@ -38,7 +38,7 @@ extends RefCounted
 
 const STEPS := [
 	# --- La crisis del aceite ---
-	{"id": "paca", "type": "talk", "npc": "paca", "lines": "paca_intro", "obj": "obj_paca", "card": "m1", "toast": "t_takecar"},
+	{"id": "paca", "type": "talk", "npc": "paca", "lines": "paca_intro", "obj": "obj_paca", "card": "m1"},
 	{"id": "loli", "type": "talk", "npc": "loli", "lines": "loli_load", "obj": "obj_coop", "then": "coop_open"},
 	{"id": "load", "type": "goto", "place": "coop_yard", "obj": "obj_load", "gate": true},
 	{"id": "deliver", "type": "deliver", "place": "kiosk", "obj": "obj_kiosk", "time": 150.0, "npc": "eusebio", "done": true, "pay": 50, "gate": true, "thanks": "paca"},

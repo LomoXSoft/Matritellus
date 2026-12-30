@@ -16,6 +16,8 @@ var cycle := 0
 var turn := -1
 var lines: Array
 var rivals := []
+var kata
+const ARCADE_TALK := ["perfect","record_kata"]
 var phone
 var action := ""
 
@@ -32,6 +34,15 @@ func _next_lines() -> void:
 	lines = all[posmod(G.day_n+cycle,all.size())]
 	# Keep their street dialogue in the right mouths even in a group of five.
 	rivals.clear()
+	# Katakumba calls across from the tournament cabinet. He never leaves it
+	# or takes over either teenager's pose at the two side machines.
+	kata = null
+	if kind=="arcade" and cycle%2==1:
+		var champ = G.named.get("katakumba")
+		if is_instance_valid(champ) and not champ.away and not champ.is_barking():
+			kata = champ
+			var topic: String = ARCADE_TALK[posmod(G.day_n+floori(cycle/2.0),ARCADE_TALK.size())]
+			lines = Loc.t("cruce_vec_"+topic)
 	if kind in ["paseo","plaza"] and cycle % 3 == 0:
 		var j = G.named.get("jonathan")
 		var m = G.named.get("moha")
@@ -63,6 +74,12 @@ func tick(dt: float) -> void:
 		_next_lines()
 	elif phone and not members.has(phone):
 		_next_lines()
+	if kind=="arcade" and (not G.indoors or G.inside_of!=G.recress.sala or G.recress.cine or not G.recress.sala.open):
+		return
+	if kata!=null and (not is_instance_valid(kata) or kata.away or kata!=G.named.get("katakumba")):
+		cycle += 1
+		elapsed = 0.0
+		_next_lines()
 	var interrupted := G.dlg!=null or G._ask!=null or G.talk_npc!=null
 	if not interrupted:
 		elapsed += dt
@@ -72,6 +89,8 @@ func tick(dt: float) -> void:
 			_next_lines()
 	var step := floori(elapsed/GAP)
 	var speaker = members[(step+cycle)%members.size()] if rivals.is_empty() else rivals[step%2]
+	if is_instance_valid(kata) and step<lines.size():
+		speaker = kata if step%2==0 else members[1]
 	if not interrupted and step!=turn and dt>0 and mid.distance_squared_to(G.player.p)<13*13:
 		turn = step
 		if step<lines.size() and not speaker.is_barking():

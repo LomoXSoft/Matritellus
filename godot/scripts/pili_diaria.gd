@@ -3,7 +3,7 @@ extends RefCounted
 ## save IDs. Append new entries rather than reordering existing ones.
 const TOTAL := 40
 const KEY := "pili_cotilleos"
-const PC := 5
+const PC := 3
 const TRUST := 2
 var G
 var serial := 0
@@ -81,7 +81,7 @@ func _finish(id: int,token: int) -> void:
 		data["badge"] = true
 	G.add_pc(PC,true)
 	G.folk.add("pili",TRUST)
-	var reward: String = Loc.t("pili_diaria_pc")%[progress(),TOTAL]
+	var reward: String = Loc.t("pili_diaria_pc")%[PC,progress(),TOTAL]
 	if unlock:
 		G.hud.show_card(Loc.t("pili_logro"),Loc.t("pili_logro_sub"))
 		G.hud.toast(reward,4.0)

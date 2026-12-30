@@ -84,13 +84,18 @@ func shop() -> void:
 func buy() -> void:
 	if owns() or G.money<PRICE: return
 	G.money -= PRICE
+	# El Hato also sells the kit before the first conversation at the kiosk.
+	if not G.stats.has("olivas"):
+		G.stats.olivas = "hato_primero"
 	G.stats.ol_hato = true
-	G.stats.olivas = "hato"
 	G._refresh_counts()
 	panel.close()
 	G._save(G.save_si)
 	G._show_step()
-	G.hud.toast(Loc.t("ol_owned"),4)
+	if G.stats.get("agenda_llamada",false):
+		G.hud.toast(Loc.t("ol_owned"),4)
+	else:
+		G.hud.toast("%s\n%s → %s → %s" % [Loc.t("ol_owned"),Loc.t("m_comunidad"),Loc.t("com_folk").capitalize(),G.comunidad.name_of("eusebio")],5)
 
 func meet(n) -> void:
 	previous = G.phase
@@ -107,28 +112,50 @@ func _dismiss() -> void:
 	G.talk_npc = null
 
 func use_stop() -> void:
-	if ready(): dial()
+	if ready(): dial("kiosk")
 
-func dial() -> void:
+func dial(source := "agenda") -> void:
 	if G.paused: G._close_pause()
 	G.menu.close()
 	if not ready():
 		G.hud.toast(Loc.t("log_not_now"),3)
 		return
-	G.phone_call = {"npc":"eusebio","lines":"ol_ring","plain":true,"after":offer}
+	if source=="agenda":
+		G.stats["agenda_llamada"] = true
+	var greeting := "ol_booth" if source=="booth" else "ol_ring"
+	# Keep Eusebio on the line for the whole conversation, including Paca's note.
+	G.phone_call = {"npc":"eusebio","lines":greeting,"say":Loc.t(greeting)+_offer_lines(),"plain":true,"after":_end_offer}
 	G._answer_call()
 
+func _first_visit() -> bool:
+	return G.stats.get("olivas","") in ["","hato_primero"]
+
+func _offer_lines() -> Array:
+	var lines := []
+	if not owns():
+		lines.append_array(Loc.t("ol_intro"))
+	if _first_visit():
+		if not owns() and not G.stats.get("agenda_llamada",false):
+			lines.append(Loc.t("ol_toca"))
+		lines.append_array(Loc.t("ol_no_coger"))
+	return lines
+
 func offer() -> void:
-	if not G.stats.has("olivas"):
+	var lines := _offer_lines()
+	if lines.is_empty():
+		_end_offer()
+		return
+	var who = G.named.eusebio
+	G.say(who.shown_name(),lines,who.voice,_end_offer,who)
+
+func _end_offer() -> void:
+	_dismiss()
+	if _first_visit():
 		G.stats.olivas = "hato"
 		G._save(G.save_si)
 		G._show_step()
-	var who = G.named.eusebio
-	if not owns():
-		G.say(who.shown_name(),Loc.t("ol_intro"),who.voice,_dismiss,who if G.talk_npc==who else null)
-		return
-	_dismiss()
-	panel.open("book")
+	if owns():
+		panel.open("book")
 
 func depart(level: int) -> void:
 	if not owns() or not available(): return

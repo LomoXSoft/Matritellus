@@ -3,20 +3,47 @@ extends RefCounted
 
 static var _mats := {}
 static var _meshes := {}
+## Only the immutable palette entries built here have a known finish.
+## Key by instance ID so duplicates edited by shops, etc. never inherit it.
+static var _palette_ids := {}
+enum Finish { PLAIN, CLOTH, HAIR }
+static var _palettes := [_mats, {}, {}]
+static var _first_id := [0, 0, 0]
+static var _reuse_finish := not OS.get_cmdline_user_args().has("--sin-paleta-compartida")
+
+static func finish_id(m: StandardMaterial3D) -> int:
+	var id := m.get_instance_id()
+	return _palette_ids.get(id, id) if _reuse_finish else id
 
 static func col(hex: int) -> Color:
 	return Color(((hex >> 16) & 255) / 255.0, ((hex >> 8) & 255) / 255.0, (hex & 255) / 255.0)
 
 static func mat(hex: int) -> StandardMaterial3D:
-	if not _mats.has(hex):
+	if _mats.has(hex):
+		return _mats[hex]
+	return palette(hex, Finish.PLAIN)
+
+## Each cache holds exactly one finish. Only albedo differs within it.
+## Avoid duplicating a complete resource (or inspecting every property)
+## for each new shirt, lock of hair or skin colour.
+static func palette(hex: int, finish: Finish) -> StandardMaterial3D:
+	var cache: Dictionary = _palettes[finish]
+	if not cache.has(hex):
 		var m := StandardMaterial3D.new()
 		m.albedo_color = col(hex)
 		m.roughness = 1.0
 		m.rim_enabled = true            # a soft light edge, for the rounded toy-like look
 		m.rim = 0.35
 		m.rim_tint = 0.6
-		_mats[hex] = m
-	return _mats[hex]
+		if finish != Finish.PLAIN:
+			m.vertex_color_use_as_albedo = true
+		if finish == Finish.HAIR:
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		cache[hex] = m
+		if cache.size() == 1:
+			_first_id[finish] = m.get_instance_id()
+		_palette_ids[m.get_instance_id()] = _first_id[finish]
+	return cache[hex]
 
 static func mesh(kind: String) -> Mesh:
 	if _meshes.has(kind):
@@ -371,7 +398,7 @@ static var _baked := {}                 # [mesh, surface, colour] -> the corners
 static func _paint_mat(m) -> Material:
 	if not (m is StandardMaterial3D):
 		return null
-	var id: int = (m as Object).get_instance_id()
+	var id := finish_id(m)
 	if _paint_of.has(id):
 		return _paint_of[id]
 	var sm := m as StandardMaterial3D
@@ -448,6 +475,9 @@ static var _flat_arrays := {}
 const _INDEX_LIMIT := 262144
 static var _shifted_indices := {}
 static var _index_count := 0
+## The Android template can rebase a whole surface without interpreting one
+## instruction per index. Keep the portable path for stock Godot and tests.
+static var _native_indices := ClassDB.class_has_method(&"SurfaceTool", &"matritellus_rebase")
 
 static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: Transform3D, reuse: bool, keep_material: Material) -> void:
 	var how := [mi.cast_shadow, mi.visibility_range_end, mi.visibility_range_end_margin, mi.visibility_range_fade_mode, float(mi.get_meta("far0", 0.0))]
@@ -547,6 +577,8 @@ static func _flat_add(groups: Dictionary, order: Array, mi: MeshInstance3D, xf: 
 			shifted = _shifted_indices.get(offset_key)
 		if shifted != null:
 			pi.append_array(shifted)
+		elif _native_indices and (flip or base > 0) and m >= 24:
+			pi.append_array(ClassDB.class_call_static(&"SurfaceTool", &"matritellus_rebase", ix, base, flip))
 		elif flip:
 			pi.resize(at + m)
 			for i in range(0, m, 3):

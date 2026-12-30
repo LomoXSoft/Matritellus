@@ -105,7 +105,8 @@ def run_once(modes: list, window: bool, timeout: float) -> int:
                     oks += 1
                 elif s.startswith("  FAIL"):
                     fails.append(s.strip())
-                elif "SCRIPT ERROR" in s:
+                # This renderer error can arrive during shutdown, after the game's OK line.
+                elif "SCRIPT ERROR" in s or s.startswith("ERROR: BUG, indexing did not unpair geometries from light"):
                     if s not in errors:
                         errors.append(s)
                     if "Parse Error" in s:
@@ -125,7 +126,8 @@ def run_once(modes: list, window: bool, timeout: float) -> int:
         result = "NO RESULT (timeout after %.0f s, or the run stopped)" % took
     elif " OK (" in result and errors:
         # (the game said OK but broke on the way: "CASAS OK" with 0 checks and script errors, Texturas, 8 Dec 2026)
-        result = "NOT OK, %d script error%s: %s" % (len(errors), "" if len(errors) == 1 else "s", result)
+        kind = "script" if all("SCRIPT ERROR" in e for e in errors) else "engine"
+        result = "NOT OK, %d %s error%s: %s" % (len(errors), kind, "" if len(errors) == 1 else "s", result)
     elif " OK (" in result and oks == 0:
         result = "NO CHECKS RAN (pictures only?): " + result
     print("%s  |  %d ok, %d failed  |  %.0f s  |  %s" % (result, oks, len(fails), took, os.path.relpath(log_path, ROOT)))
@@ -134,7 +136,7 @@ def run_once(modes: list, window: bool, timeout: float) -> int:
     for e in errors[:10]:
         print("  " + e[:300])
     if len(errors) > 10:
-        print("  (%d more script errors in the log)" % (len(errors) - 10))
+        print("  (%d more errors in the log)" % (len(errors) - 10))
     return 0 if (not fails and not errors and " OK (" in result) else 1
 
 

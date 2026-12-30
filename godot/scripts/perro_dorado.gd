@@ -106,7 +106,7 @@ func reset_at(pos: Vector2, facing: Vector2) -> void:
 	position = MapData.at(p)
 	reset_physics_interpolation()
 
-func follow(dt: float, master: Vector2, goal: Vector2, watch: Vector2, travelling: bool, cooking: bool) -> void:
+func follow(dt: float, master: Vector2, goal: Vector2, watch: Vector2, travelling: bool, cooking: bool, gap := 1.17) -> void:
 	if last.distance_to(master)>7 or p.distance_to(master)>20:
 		reset_at(goal,master)
 	if travelling and last.distance_to(master)>0.42:
@@ -124,7 +124,7 @@ func follow(dt: float, master: Vector2, goal: Vector2, watch: Vector2, travellin
 		trail.pop_front()
 	var target: Vector2 = trail.front() if travelling and not trail.is_empty() else goal
 	var old := p
-	if d.heart_t<=0 and (not travelling or master.distance_to(p)>1.17):
+	if d.heart_t<=0 and (not travelling or master.distance_to(p)>gap):
 		p = p.move_toward(target,dt*(2.9 if p.distance_to(master)>2.6 else 1.69))
 	var dist := p.distance_to(old)
 	var dir: Vector2 = p-old if dist>0.002 else watch-p

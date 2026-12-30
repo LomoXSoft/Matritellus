@@ -4,7 +4,11 @@ const HOMES := ["stana_32", "castilla_22", "arcos_12", "tinf_c18", "stana_3", "c
 const TEAL := 0x104741
 const GOLD := 0xffb521
 const INK := 0x202c32
-const LOOK := {"top":4, "shirt":0x008878, "skin":0xe9a46c, "hair":0x2d201d, "hair_style":3, "brows":1, "shoe_type":0, "shoes":0xfaf1d9}
+const LOOK := {
+	"top":4, "shirt":0x008878, "shoe_type":0, "shoes":0x382f28,
+	"skin":0xe9a46c, "hair":0x2d201d, "hair_style":35, "hat":"casco_emir",
+	"eye_color":0x966226, "brows":9, "nose":2, "face":15
+}
 var emir := Npc.new()
 var scooter := Scooter.new(Scooter.Finish.REPARTO)
 
@@ -86,7 +90,4 @@ func _handoff() -> void:
 	hand.position = hand.position.lerp(Vector3(0.69*side,1.04,0.12),reach)
 	parcel.position = hand.position
 	parcel.visible = stop_time > 0.55 and stop_time < 3.25
-	# Meet him by witnessing a handoff up close, never from across town.
-	if parcel.visible and not G.indoors and rider.p.distance_to(G.player.p) <= 6.0 \
-			and int(G.folk.data.get(emir.id,{}).get("hi",-1))!=G.day_n and G.sees(rider.p):
-		G.folk.amistad.encounter(emir.id)
+	_witness_handoff()

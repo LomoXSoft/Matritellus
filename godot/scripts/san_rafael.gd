@@ -71,14 +71,7 @@ func build_part(world, which: String) -> void:
 	lane = []
 	for e: Array in EJES:
 		lane.append([e[0], e[1], 3.75])
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	for p: Vector2 in faroles(parte):
 		_lamp(p)
 		home()

@@ -116,20 +116,25 @@ func _input(e: InputEvent) -> void:
 func _kb_glyph(action: String) -> String:
 	match action:
 		"ok":
-			return "INTRO" if Loc.lang == "es" else "ENTER"
+			return Loc.t("key_enter")
 		"esc":
 			return "ESC"
 		"punch":
-			return "clic" if Loc.lang == "es" else "click"
-	var name := key_name(action) if keys.has(action) else action
-	if name == "Shift" and Loc.lang == "es":
-		name = "Mayús"
-	return name
+			return Loc.t("key_click")
+		"drag":
+			return Loc.t("key_drag")
+		"tab_prev", "tab_next":
+			return "Tab"
+		"m_up": return "↑"
+		"m_down": return "↓"
+		"m_left": return "←"
+		"m_right": return "→"
+	return key_name(action) if keys.has(action) else action
 
 func _split_kb_glyph(action: String) -> String:
 	match action:
 		"interact", "ok":
-			return "INTRO" if Loc.lang == "es" else "ENTER"
+			return Loc.t("key_enter")
 		"punch":
 			return "K"
 		"handbrake":
@@ -201,10 +206,10 @@ func pad_text(value: String, dev := -1) -> String:
 
 func _pad_glyph(action: String, dev: int) -> String:
 	match action:
-		"forward": return "stick ↑"
-		"back": return "stick ↓"
-		"left": return "stick ←"
-		"right": return "stick →"
+		"forward": return Loc.t("key_stick") + " ↑"
+		"back": return Loc.t("key_stick") + " ↓"
+		"left": return Loc.t("key_stick") + " ←"
+		"right": return Loc.t("key_stick") + " →"
 		"radio": return Loc.t("key_dpad") + " →"
 		"cam_mode": return Loc.t("key_dpad") + " ←"
 	var button: String = PAD_ICONS.get(action, action)
@@ -234,7 +239,8 @@ func device_label(dev: int) -> String:
 func _kb_icon_path(key: String) -> String:
 	if key == "":
 		return ""
-	for path in [ICONS + "kb_" + key + ".png", ICONS + "kb_" + key + "_" + Loc.base() + ".png"]:
+	var stem := ICONS + "kb_" + key
+	for path in [stem + ".png", stem + "_" + Loc.lang + ".png", stem + "_" + Loc.base() + ".png"]:
 		if ResourceLoader.exists(path):
 			return path
 	return ""
@@ -527,8 +533,27 @@ func build() -> void:
 	_bind("m_accept", [_key(KEY_ENTER), _key(KEY_KP_ENTER), _key(KEY_SPACE), _pad(JOY_BUTTON_A)])
 	_bind("m_back", [_key(KEY_ESCAPE), _key(KEY_BACKSPACE), _pad(JOY_BUTTON_B)])
 
+# Translate labels, never the physical binding or the resource filename.
+const KEY_NAMES := {
+	KEY_SPACE: "vg_space", KEY_ENTER: "key_enter", KEY_KP_ENTER: "key_enter",
+	KEY_SHIFT: "key_shift", KEY_BACKSPACE: "key_backspace", KEY_DELETE: "key_delete",
+	KEY_CAPSLOCK: "key_caps", KEY_HOME: "key_home", KEY_END: "key_end",
+	KEY_PAGEUP: "key_pgup", KEY_PAGEDOWN: "key_pgdown", KEY_INSERT: "key_insert",
+	KEY_PRINT: "key_print", KEY_PAUSE: "key_pause", KEY_NUMLOCK: "key_numlock",
+	KEY_SCROLLLOCK: "key_scrolllock"
+}
+
 func key_name(action: String) -> String:
-	return OS.get_keycode_string(keys[action])
+	var code: int = keys[action]
+	if KEY_NAMES.has(code):
+		return Loc.t(KEY_NAMES[code])
+	match code:
+		KEY_UP: return "↑"
+		KEY_DOWN: return "↓"
+		KEY_LEFT: return "←"
+		KEY_RIGHT: return "→"
+		KEY_ESCAPE: return "Esc"
+	return OS.get_keycode_string(code)
 
 func rebind(action: String, keycode: int) -> void:
 	for other in keys:                      # a key can only do one thing: whoever had it swaps with us

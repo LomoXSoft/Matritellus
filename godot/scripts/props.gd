@@ -6,6 +6,8 @@ const Parts = preload("res://scripts/parts.gd")
 const AcerasAltas = preload("res://scripts/aceras_altas.gd")
 const Furniture = preload("res://scripts/mobiliario_sectores.gd")
 var _furniture: Furniture
+const Street = preload("res://scripts/mobiliario_calles.gd")
+var _street: Street
 var _placing := false
 const CELL := 8.0
 
@@ -48,6 +50,17 @@ func setup(game_, world_) -> void:
 	await _place_tags()
 	await game._boot_breath(0.55)
 	await _place_furniture()
+	for entry in world.street_posts:
+		var post: RigidBody3D = entry[0]
+		var at := Vector2(post.global_position.x,post.global_position.z)
+		adopt(post,at,entry[1],0.26,3.0)
+		var shape := post.get_child(0) as CollisionShape3D
+		var width := (shape.shape as BoxShape3D).size.x
+		if width>0.5:
+			var axis := shape.global_basis.x
+			post.set_meta("half",width*0.5)
+			post.set_meta("along",Vector2(axis.x,axis.z))
+	world.street_posts.clear()
 	_placing = false # Later additions belong to missions and use their normal lifetime.
 	await game._boot_breath(0.85)
 	await _place_ramps()
@@ -64,7 +77,15 @@ func _cell_add(grid: Dictionary, p: Vector2, item) -> void:
 	grid[k].append(item)
 
 # ================= street furniture =================
+func _curb(kind: String, p: Vector2, heading: float, variant: int, manual := false) -> void:
+	if _street != null:
+		_street.place(self, kind, p, heading, variant, manual)
+	else:
+		_prop(kind, p, heading, variant)
+
 func _place_furniture() -> void:
+	if MapData.town == "":
+		_street = Street.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var segs: Array = MapData.segs
@@ -94,23 +115,29 @@ func _place_furniture() -> void:
 			var sp: Vector2 = along + n * (edge + 0.55) * side
 			if not _near_tree(sp, 2.0):
 				var variant := rng.randi() % 3
+				# Constitución and Arroyuelo Alto share the asphalt before the fork.
+				# Keep the draw. The hand-placed island signs take its place.
+				if MapData.town == "" and s.na == 174 and s.nb == 1102 and side > 0.0:
+					continue
 				if not bare(sp):
-					_prop("sign", sp, atan2(u.x, u.y) + (0.0 if side < 0.0 else PI), variant)
+					_curb("sign", sp, atan2(u.x, u.y) + (0.0 if side < 0.0 else PI), variant)
 		elif roll < 0.17 and room > edge + 1.7:
 			var bp: Vector2 = along + n * (edge + 1.1) * side
 			if not _near_tree(bp, 2.2) and not bare(bp):
 				var facing := -n * side
-				_prop("bench", bp, atan2(facing.x, facing.y), 0)
+				_curb("bench", bp, atan2(facing.x, facing.y), 0)
 		elif roll < 0.28:
 			var kp: Vector2 = along + n * (edge + 0.6) * side
 			if not _near_tree(kp, 2.0) and not bare(kp):
-				_prop("bin", kp, 0.0, 0)
+				_curb("bin", kp, 0.0, 0)
 	var extra: Array = world.extra_props
 	for i in extra.size():                        # what the hand-built places have standing by them in their photos
 		if i % 32 == 31:
 			await game._boot_breath()
 		var req: Array = extra[i]
-		_prop(String(req[0]), req[1], float(req[2]), int(req[3]))
+		_curb(String(req[0]), req[1], float(req[2]), int(req[3]), true)
+	if _street != null:
+		_street.add(self)
 
 ## a spot of world.sin_muebles: no random furniture there, nor a car parked at random (game.gd)
 func bare(p: Vector2) -> bool:
@@ -170,7 +197,11 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 		"bench":
 			size = Vector3(1.7, 0.85, 0.55)
 			b.mass = 45.0
-			if make:
+			if make and variant == Street.PUBLIC and _street != null:
+				_street.model(b, kind)
+			elif make and variant == 1:
+				preload("res://scripts/plazoleta_arcos.gd").iron_bench(b)
+			elif make:
 				b.add_child(Parts.part("box", 0x8a5a2b, Vector3(0, 0.45, 0.05), Vector3(1.7, 0.08, 0.45)))
 				b.add_child(Parts.part("box", 0x8a5a2b, Vector3(0, 0.75, -0.2), Vector3(1.7, 0.35, 0.07)))
 				for sx in [-0.7, 0.7]:
@@ -179,9 +210,18 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 			size = Vector3(0.5, 0.9, 0.5)
 			b.mass = 10.0
 			heat = 3.0
-			if make:
+			if make and variant == Street.PUBLIC and _street != null:
+				_street.model(b, kind)
+			elif make and variant == 1:
+				preload("res://scripts/plazoleta_arcos.gd").litter_bin(b)
+			elif make:
 				b.add_child(Parts.part("cyl", 0x3f7d4a, Vector3(0, 0.45, 0), Vector3(0.24, 0.85, 0.24)))
 				b.add_child(Parts.part("cyl", 0x2c5a35, Vector3(0, 0.88, 0), Vector3(0.27, 0.06, 0.27)))
+		"mailbox":
+			size = Vector3(0.61,1.49,0.61)
+			b.mass = 53.0
+			if make:
+				_street.model(b, kind)
 		"container":      # the big bins of the kerb: 0 beige with a green lid, 1 yellow (packaging), 2 blue (paper), 3 green
 			size = Vector3(1.5, 1.45, 1.05)
 			b.mass = 70.0
@@ -1226,7 +1266,9 @@ func _place_ramps() -> void:
 		if ramps.size() % 4 == 0:
 			await game._boot_breath()
 	for req in world.extra_ramps:               # the builders' skips seen in the street photos (after the trailers: the first ramp stays a trailer)
-		_skip(req[0], float(req[1]))
+		_skip(req[0], float(req[1]), req[2])
+	if world.atajo_arroyuelo != null:
+		world.atajo_arroyuelo.place_ramp(self)
 
 # Common solid and registration for permanent and temporary jumps.
 func _wedge(w: float, l: float, hh: float) -> StaticBody3D:
@@ -1252,8 +1294,10 @@ func _place_wedge(body: StaticBody3D, p: Vector2, heading: float, w: float, l: f
 ## A builder's skip at the kerb, heaped with rubble, and the scaffold boards somebody propped against it to wheel the
 ## barrow up (the user's idea, 14 November 2026: a ramp that looks as if it had every right to be there). Drive up the
 ## boards, over the rubble and off the far end.
-func _skip(p: Vector2, heading: float) -> void:
-	var w := 2.3
+func _skip(p: Vector2, heading: float, compact := false) -> void:
+	# Real at Madrid has a narrower skip and no sand pile on the pavement.
+	# Keep the approach, slope, takeoff height and jump logic identical.
+	var w := 1.94 if compact else 2.3
 	var l := 8.2
 	var hh := 1.45
 	var body := _wedge(w, l, hh)
@@ -1302,11 +1346,12 @@ func _skip(p: Vector2, heading: float) -> void:
 	# the boards: three scaffold planks side by side from the road up to the rim, steel bands at their ends, on two tubes
 	var bl := run - 3.45
 	for k in range(3):
-		var bx := (k - 1) * 0.74
-		var plank := Parts.part("box", [0xc9a56a, 0xb98f58, 0xd2b078][k], Vector3(bx, 0.0, -run / 2.0 + bl / 2.0), Vector3(0.7, 0.05, bl))
+		var board := (w - .08) / 3.0
+		var bx := (k - 1) * board
+		var plank := Parts.part("box", [0xc9a56a, 0xb98f58, 0xd2b078][k], Vector3(bx, 0.0, -run / 2.0 + bl / 2.0), Vector3(board - .04, 0.05, bl))
 		tilt.add_child(plank)
 		for ez in [0.06, bl - 0.06]:
-			tilt.add_child(Parts.part("box", 0x8a8f94, Vector3(bx, 0.005, -run / 2.0 + ez), Vector3(0.71, 0.055, 0.08)))
+			tilt.add_child(Parts.part("box", 0x8a8f94, Vector3(bx, 0.005, -run / 2.0 + ez), Vector3(board - .03, 0.055, 0.08)))
 	for tz in [bl * 0.45, bl * 0.9]:
 		var tube := Parts.part("cyl", 0x9aa0a6, Vector3(0, -0.07, -run / 2.0 + tz), Vector3(0.05, w + 0.3, 0.05))
 		tube.rotation.z = PI / 2.0
@@ -1319,8 +1364,9 @@ func _skip(p: Vector2, heading: float) -> void:
 		var brace := Parts.part("cyl", 0x9aa0a6, Vector3(sx * (hw + 0.05), mh / 2.0, mz + 0.5), Vector3(0.035, 1.3, 0.035))
 		brace.rotation.x = 0.9
 		body.add_child(brace)
-	body.add_child(Parts.part("cone", 0xd9c08a, Vector3(hw + 0.9, 0.35, sz - 0.6), Vector3(1.1, 0.7, 1.3)))
-	body.add_child(Parts.part("cone", 0xd9c08a, Vector3(hw + 0.5, 0.2, sz - 1.6), Vector3(0.7, 0.4, 0.8)))
+	if not compact:
+		body.add_child(Parts.part("cone", 0xd9c08a, Vector3(hw + 0.9, 0.35, sz - 0.6), Vector3(1.1, 0.7, 1.3)))
+		body.add_child(Parts.part("cone", 0xd9c08a, Vector3(hw + 0.5, 0.2, sz - 1.6), Vector3(0.7, 0.4, 0.8)))
 	_place_wedge(body, p, heading, w, l, hh)
 	ramps.back()["skip"] = true
 

@@ -7,8 +7,10 @@ extends Node
 ## A machine is a node of its own (machine()) so that it can shake: the Tele Dürum's stands by its door (teledurum.gd),
 ## and any other put in the town is found the same way, by its group. To put one somewhere: add_child(machine()) at the
 ## spot, its slot (+z) facing the street, and a solid of 0.44 x 1.4 x 0.44 m round it.
-## What is saved, in stats: gacha (id -> how many of that figure you have), gacha_n (balls bought).
+## What is saved, in stats: gacha (id -> how many of that figure you have), gacha_n (balls delivered),
+## gacha_jam (paid machine, only until the bat frees #000).
 
+const Cronista = preload("res://scripts/cronista.gd")
 const Chara = preload("res://scripts/chara.gd")
 const Parts = preload("res://scripts/parts.gd")
 const RecressS = preload("res://scripts/recress.gd")
@@ -17,10 +19,27 @@ const SabotajeS = preload("res://scripts/sabotaje.gd")
 const Centre = preload("res://scripts/centro_dia_sala.gd")
 const Fair = preload("res://scripts/feria_mazo.gd")
 const Courier = preload("res://scripts/emir.gd")
+const Pizza = preload("res://scripts/reparto_pizza.gd")
+const Post = preload("res://scripts/correa_moto.gd")
+const POSTAL_LOOKS := {"salva":Post.SALVA,"chechu":Post.CHECHU}
+const VAN_DRIVERS := {"brofost":preload("res://scripts/brofost.gd"), "primo":preload("res://scripts/primo.gd"),
+	"gaseosas":preload("res://scripts/gaseosas.gd")}
 
 const PRICE := 1                        # euros a ball
 const REACH := 1.5                      # how close you stand to use one
 const GROUP := "gacha_machine"
+# A bonus outside FIGURES: never in a random draw, the census or the completion requirement.
+const SECRET := "eufrasia"
+const JAM := "gacha_jam"
+const GOLD := 0xffc333
+const GILT := [0xffe698,0xf7b726,0xffd553,0xc17b18,0xfff1bc]
+# Her daytime outfit (guion/fable/figuras/looks.json).
+const EUFRASIA := {
+	"hat":"bun","eyes":8,"eye_color":0x2a1c14,"brows":6,"brow_color":0x483a34,
+	"face":0,"nose":2,"glasses":1,"earrings":5,"pendant":3,
+	"toquilla":0x1b1b1f,"scale":0.9,"skin":0xffc98d,"hair":0xefe4d0,"top":1,
+	"shirt":0x5f5047,"shoe_type":13,"shoes":0x1b1b1f
+}
 const RED := 0xd0202a
 const DARK := 0x8a1218
 const INK := Color("2a221c")
@@ -38,14 +57,19 @@ const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "ma
 	"izan_pre", "ruben_macros", "julio_jogan", "toni_pato", "felisa_tesorera",
 	"ruz_padre", "ruz_madre", "ruz_hijo", "ruz_hija", "arturito", "multiusos",
 	"moda_aldonza", "moda_amv", "moda_disfraces", "moda_koketa", "moda_real_grados", "moda_romeral", "moda_tetoqa",
-	"asuncion", "facundo", "raimundo", "lola_tute", "reme", "modesto", "nico", "emir_kaya", "saturnino", "maximiliano", "jonathan", "moha", "gachitas"]
-const DOG := "res://assets/veterinario/cocker.glb"       # Rodolfo's figure: the clinic's cocker (Pretil's model), standing on all fours
+	"asuncion", "facundo", "raimundo", "lola_tute", "reme", "modesto", "nico", "emir_kaya", "saturnino", "maximiliano", "jonathan", "moha", "gachitas", "viuda",
+	"reparto_toti", "reparto_miguelangel", "brofost", "primo", "maite", "nuria", "salva", "chechu", "croqueta", "gaseosas", "tiburcia", "chema",
+	"moda_gruta_juanma", "moda_gruta_josemi", "moda_dario", "moda_tinf_barberia", "moda_pelu", "moda_cantos", "boyo",
+	"frutera_cajal", "frutero_zaragoza", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "rufino", "gumersindo",
+	"camarero_rize", "camarero_onis"]
+const DOGS = preload("res://scripts/amistad.gd").DOGS
+const COCKER := "res://assets/veterinario/cocker.glb"
 const DOG_K := 0.34
 const THUMB := Vector2i(96, 120)        # the photo of each one on the Agenda's page
 const SEEN := 1.5                       # seconds from the ball in your hand before a press puts it all away (it bursts at 0.84)
 
 var G
-var stage := ""                         # "" | "coin" (the knob going round) | "drop" (the ball out) | "reveal" (the figure)
+var stage := ""                         # coin -> jam, or coin/strike -> drop -> reveal
 var force := ""                         # (the self-test: which figure the next ball holds)
 var last := ""                          # which figure the last ball held
 var shown_name := ""                    # what the window says, for the self-test
@@ -98,15 +122,18 @@ static func machine(hue := RED, trim := DARK) -> Node3D:      # (its colours: th
 	body.add_child(knob)
 	var mid := Vector3(0, 1.08, 0)
 	for layer in range(4):                       # the balls: four layers of them, filling the globe to three quarters
+		var tray := Node3D.new()
+		tray.name = "balls"+str(layer)
+		body.add_child(tray)
 		var y: float = -0.13 + layer * 0.075
 		var r: float = sqrt(maxf(0.0, 0.2 * 0.2 - y * y)) - 0.045
 		var count: int = maxi(1, int(TAU * r / 0.085))
 		for i in range(count):
 			var ang: float = TAU * i / count + layer * 0.5
-			body.add_child(Parts.part("ball", TINTS[(i * 3 + layer * 5) % TINTS.size()], mid + Vector3(cos(ang) * r, y, sin(ang) * r), Vector3.ONE * 0.04))
+			tray.add_child(Parts.part("ball", TINTS[(i * 3 + layer * 5) % TINTS.size()], mid + Vector3(cos(ang) * r, y, sin(ang) * r), Vector3.ONE * 0.04))
 		if r > 0.09:
 			for i in range(3):
-				body.add_child(Parts.part("ball", TINTS[(i * 5 + layer) % TINTS.size()], mid + Vector3(cos(TAU * i / 3.0 + layer) * r * 0.4, y, sin(TAU * i / 3.0 + layer) * r * 0.4), Vector3.ONE * 0.04))
+				tray.add_child(Parts.part("ball", TINTS[(i * 5 + layer) % TINTS.size()], mid + Vector3(cos(TAU * i / 3.0 + layer) * r * 0.4, y, sin(TAU * i / 3.0 + layer) * r * 0.4), Vector3.ONE * 0.04))
 	var globe := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.22
@@ -165,7 +192,7 @@ static func capsule(tint: int, r: float, see_through := true) -> Node3D:
 	var bottom := MeshInstance3D.new()
 	bottom.name = "bottom"
 	bottom.mesh = Parts.mesh("dome")
-	bottom.material_override = clear() if see_through else Parts.mat(0xf4f1e8)
+	bottom.material_override = clear() if see_through else Parts.mat(0xd89518 if tint==GOLD else 0xf4f1e8)
 	bottom.scale = Vector3.ONE * r
 	bottom.rotation.x = PI
 	bottom.add_child(Parts.part("cyl", 0xf4f1e8, Vector3.ZERO, Vector3(1.02, 0.08, 1.02)))
@@ -200,6 +227,7 @@ func prompt() -> String:
 	var m = near(G.player.p) if G != null and G.player != null else null
 	if m != null and m.has_meta("rota") and bool(m.get_meta("rota")):
 		return Loc.t("p_gacha_rota")
+	if jammed(): return Loc.t("p_gacha_jam")
 	return Loc.t("p_gacha") % PRICE if G.money >= PRICE else Loc.t("p_gacha_broke") % PRICE
 
 ## where you stand to use a machine: in front of it and a little to one side (`hand` +1 or -1: which side)
@@ -225,23 +253,116 @@ func play(m) -> void:
 		G.hud.toast_warning(Loc.t("t_gacha_rota"), 3.0)
 		Sfx.beep(150.0, 0.2, 2, -14.0)
 		return
+	if jammed():
+		# The paid turn follows the save. Inspecting another working machine
+		# moves it there, so a change of map can never strand the player.
+		var key := _machine_key(m)
+		if G.stats[JAM]!=key:
+			G.stats[JAM] = key
+			G._auto_due = true
+		_frame_machine(m)
+		_hint()
+		return
 	if G.money < PRICE:
 		G.hud.toast_warning(Loc.t("t_gacha_broke"), 3.0)
 		Sfx.beep(196.0, 0.14, 1, -16.0)
 		return
 	G.money -= PRICE
 	G._refresh_counts()
-	_m = m
-	last = force if force != "" else String(FIGURES.pick_random())
+	if _ready_for_secret():
+		G.stats[JAM] = _machine_key(m)
+		G._auto_due = true
+		last = ""
+	else:
+		_award(force if force != "" else String(FIGURES.pick_random()))
 	force = ""
-	var got: Dictionary = G.stats.get("gacha", {})
-	got[last] = int(got.get(last, 0)) + 1
-	G.stats["gacha"] = got
-	G.stats["gacha_n"] = int(G.stats.get("gacha_n", 0)) + 1
-	stage = "coin"
+	_focus(m,"coin")
+	Sfx.beep(1900.0, 0.04, 1, -14.0)
+	Sfx.beep(2600.0, 0.03, 1, -18.0)
+	_tw.tween_interval(0.35)
+	_tw.tween_callback(func(): Sfx.noise(0.9, -24.0))
+	_tw.tween_method(_shake.bind(m.get_node("body")), 0.0, 1.0, 0.9)
+	if last=="":
+		_tw.tween_callback(_clunk)
+		_tw.tween_interval(1.0)
+		_tw.tween_callback(_hint)
+	else:
+		_delivery()
+
+func _machine_key(m) -> String:
+	return str(Vector2i((where(m)*100).round()))
+
+func _ready_for_secret() -> bool:
+	return count(SECRET)==0 and FIGURES.all(func(id): return count(id)>0)
+
+func jammed() -> bool:
+	# If the catalogue grew during the wait, keep the credit until it is complete again.
+	return G.stats.has(JAM) and _ready_for_secret()
+
+func _clunk() -> void:
+	stage = "jam"
+	_settle(_m)
+	Sfx.noise(0.08,-12.0)
+	Sfx.beep(225.0,0.15,2,-11.0,-135.0)
+
+func _hint() -> void:
+	# Leave the controls to the thought bubble, but keep the empty slot in shot.
+	var shot = G.cam_fixed
+	close()
+	G.cam_fixed = shot
+	G.say("",Loc.t("gacha_stuck"),"adult_m",func():
+		if G.cam_fixed==shot: G.cam_fixed = null)
+
+# Contact with the paid machine absorbs the hit, even when a neighbour is beside it.
+func jam_target(dir: Vector2):
+	if not jammed(): return null
+	var m = near(G.player.p)
+	if m==null or m.get_meta("rota",false) or G.stats[JAM]!=_machine_key(m): return null
+	var to: Vector2 = where(m)-G.player.p
+	return m if to.normalized().dot(dir)>=0.6 else null
+
+func strike(dir: Vector2) -> bool:
+	var m = jam_target(dir)
+	if m==null or not G.has_bat(): return false
+	G.stats.erase(JAM)
+	_award(SECRET)
+	G._auto_due = true
+	_focus(m,"strike")
+	Sfx.noise(0.18,-9.0)
+	Sfx.beep(310.0,0.16,2,-11.0,-170.0)
+	_tw.tween_method(_rock.bind(m.get_node("body")),0.0,1.0,0.85)
+	_delivery()
+	return true
+
+func _rock(k: float, body: Node3D) -> void:
+	var fade := (1.0-k)*(1.0-k)
+	body.rotation.z = sin(k*23.0)*0.20*fade
+	for i in 4:
+		var tray: Node3D = body.get_node("balls"+str(i))
+		tray.position.y = absf(sin(k*PI*3.0))*(0.035+0.013*i)*fade
+	var beat := int(k*10)
+	if beat>_clicks:
+		_clicks=beat
+		Sfx.noise(0.04,-14.0-k*12.0)
+		Sfx.beep(1100.0+beat%3*260.0,0.06,1,-17.0-k*10.0,-220.0)
+
+func _award(id: String) -> void:
+	last = id
+	var got: Dictionary = G.stats.get_or_add("gacha",{})
+	got[id] = int(got.get(id,0))+1
+	G.stats["gacha_n"] = int(G.stats.get("gacha_n",0))+1
+
+func _focus(m, next_stage: String) -> void:
+	_m = m
+	stage = next_stage
+	_clicks = 0
+	_tw = create_tween()
 	Touch.refresh_activity()
 	G.cine_lock = true
 	G.hud.cine(true)
+	_frame_machine(m)
+
+func _frame_machine(m) -> void:
 	var out: Vector2 = front(m)
 	var hand: float = 1.0 if (G.player.p - where(m)).dot(Vector2(-out.y, out.x)) >= 0.0 else -1.0
 	G.player.p = stand_at(m, hand)                  # (a step to the side you came from)
@@ -252,16 +373,11 @@ func play(m) -> void:
 	G.cam_fixed = v
 	G.cam_pos = v[0]
 	G.cam_look = v[1]
-	Sfx.beep(1900.0, 0.04, 1, -14.0)                  # the coin going in
-	Sfx.beep(2600.0, 0.03, 1, -18.0)
-	var body: Node3D = m.get_node("body")
-	_clicks = 0
-	if _tw != null:
-		_tw.kill()
-	_tw = create_tween()
-	_tw.tween_interval(0.35)
-	_tw.tween_callback(func(): Sfx.noise(0.9, -24.0))      # (the balls rattling inside)
-	_tw.tween_method(_shake.bind(body), 0.0, 1.0, 0.9)
+	if jammed() or last==SECRET:
+		var aim: Vector3 = v[1]-v[0]
+		G.cam_yaw = atan2(aim.x,aim.z)
+
+func _delivery() -> void:
 	_tw.tween_callback(_drop)
 	_tw.tween_interval(0.9)
 	_tw.tween_callback(_reveal)
@@ -287,6 +403,8 @@ func _settle(m) -> void:
 	body.position = Vector3.ZERO
 	body.rotation = Vector3.ZERO
 	(body.get_node("knob") as Node3D).rotation = Vector3.ZERO
+	for i in 4:
+		(body.get_node("balls"+str(i)) as Node3D).position = Vector3.ZERO
 
 func _drop() -> void:
 	_settle(_m)
@@ -352,12 +470,21 @@ func _input(e: InputEvent) -> void:
 # ---------------- who comes out ----------------
 ## what they look like: as they walk about the town, or (those who only turn up in the course of a mission) as they will
 func look_of(id: String) -> Dictionary:
+	if id==SECRET: return EUFRASIA
+	if id=="chema": return Cronista.LOOK
+	if id in ["rufino","gumersindo"]: return preload("res://scripts/palmos.gd").LOOKS[id]
 	if G != null and G.named.has(id) and is_instance_valid(G.named[id]) and G.named[id].look_data is Dictionary and not G.named[id].look_data.is_empty():
 		return G.named[id].look_data
 	if Centre.TABLE_LOOKS.has(id):
 		return Centre.TABLE_LOOKS[id]
 	if id == "emir_kaya":
 		return Courier.LOOK
+	if Pizza.UNIFORMS.has(id):
+		return Pizza.UNIFORMS[id]
+	if POSTAL_LOOKS.has(id):
+		return POSTAL_LOOKS[id]
+	if VAN_DRIVERS.has(id):
+		return VAN_DRIVERS[id].LOOK
 	var actor = Fair.NEIGHBOURS.find_key(id)
 	if actor != null:
 		return Fair.LOOKS[actor]
@@ -368,13 +495,20 @@ func look_of(id: String) -> Dictionary:
 	return {}
 
 static func tint(id: String) -> int:
+	if id==SECRET: return GOLD
 	return TINTS[maxi(0, FIGURES.find(id)) % TINTS.size()]
 
 func count(id: String) -> int:
 	return int((G.stats.get("gacha", {}) as Dictionary).get(id, 0))
 
+func album() -> Array:
+	return [SECRET]+FIGURES if count(SECRET)>0 else FIGURES
+
+func total() -> int:
+	return FIGURES.size()+int(count(SECRET)>0)
+
 func owned() -> int:
-	return FIGURES.filter(func(id): return count(id) > 0).size()
+	return album().filter(func(id): return count(id) > 0).size()
 
 ## the name on the page: without what comes after it in brackets (the kiosk, the undertaker's...)
 static func short_name(id: String) -> String:
@@ -384,18 +518,48 @@ static func short_name(id: String) -> String:
 
 ## the figure: the person as the game draws them, on a round black stand with a gilt edge
 static func dress_portrait(who, id: String) -> void:
-	if id == "maximiliano":
+	if id==SECRET:
+		# Her little ledger: burgundy boards, cream pages, spine and a gilt E.
+		var book := Node3D.new()
+		who.vis.add_child(book)
+		book.position = Vector3(0.36,0.64,0.31)
+		book.rotation = Vector3(-0.15,0.48,-0.16)
+		book.add_child(Parts.part("box",0xffebbc,Vector3.ZERO,Vector3(0.294,0.385,0.072)))
+		for side in [-1,1]:
+			book.add_child(Parts.part("box",0x8c3328,Vector3(0,0,side*0.044),Vector3(0.32,0.41,0.018)))
+		book.add_child(Parts.part("box",0x58231e,Vector3(-0.146,0,0),Vector3(0.038,0.412,0.11)))
+		book.add_child(Parts.part("box",GOLD,Vector3(-0.048,0.018,0.055),Vector3(0.022,0.168,0.007)))
+		for y in [-0.055,0.018,0.091]:
+			book.add_child(Parts.part("box",GOLD,Vector3(0.008,y,0.055),Vector3(0.12,0.021,0.007)))
+		book.add_child(Parts.part("box",0xb92622,Vector3(-0.066,-0.218,0.012),Vector3(0.04,0.068,0.006)))
+		Parts.merge_under(book)
+		who.box_hands(Vector3(-0.51,0.68,0),Vector3(0.53,0.57,0.32))
+	elif id=="chema":
+		Cronista.pose(who,Cronista.dress(who),0.21)
+	elif id=="tiburcia":
+		preload("res://scripts/tiburcia.gd").dress(who)
+	elif id == "maximiliano":
 		preload("res://scripts/maximiliano.gd").dress(who)
 	elif id == "saturnino":
 		preload("res://scripts/vecinos_patos.gd").dress(who)
 	elif id == "emir_kaya":
 		Courier.dress_courier(who)
+	elif Pizza.UNIFORMS.has(id):
+		Pizza.dress_portrait(who,id)
+	elif POSTAL_LOOKS.has(id):
+		Post.postal_portrait(who,id)
+	elif VAN_DRIVERS.has(id):
+		var parcel := Node3D.new()
+		who.vis.add_child(parcel)
+		parcel.position = Vector3(0,0.64,0.49)
+		VAN_DRIVERS[id].fill_parcel(parcel)
+		who.box_hands(parcel.position+Vector3(-0.37,0,-0.05),parcel.position+Vector3(0.37,0,-0.05))
 	elif id in ["modesto","nico"]:
 		Fair.dress(who, Fair.NEIGHBOURS.find_key(id))
 
 func figure(id: String) -> Node3D:
-	if id == "rodolfo":
-		return _dog_figure()
+	if id in DOGS:
+		return _dog_figure(id)
 	if id in ["chris","bamboleos"]:
 		return _pig_figure(id)
 	var who = Chara.new()
@@ -407,8 +571,12 @@ func figure(id: String) -> Node3D:
 	who.remove_child(body)
 	who.free()
 	var f := Node3D.new()
-	f.add_child(Parts.part("cyl", 0x26262b, Vector3(0, 0.05, 0), Vector3(0.5, 0.1, 0.5)))
-	f.add_child(Parts.part("cyl", 0xc9a227, Vector3(0, 0.1, 0), Vector3(0.52, 0.02, 0.52)))
+	# Centre Salva and his trolley together, with both wheels on the stand.
+	var width := 1.28 if id=="salva" else 1.0
+	f.add_child(Parts.part("cyl", 0xb57516 if id==SECRET else 0x26262b, Vector3(0, 0.05, 0), Vector3(0.5*width, 0.1, 0.5)))
+	f.add_child(Parts.part("cyl", GOLD if id==SECRET else 0xc9a227, Vector3(0, 0.1, 0), Vector3(0.52*width, 0.02, 0.52)))
+	if id=="salva":
+		body.position.x -= 0.18
 	body.position.y += 0.11
 	f.add_child(body)
 	return f
@@ -424,21 +592,33 @@ func _pig_figure(id: String) -> Node3D:
 	f.add_child(pig)
 	return f
 
-## Rodolfo on his stand: the cocker as he is modelled, in his rest pose (on all fours), side on
-func _dog_figure() -> Node3D:
+## Both dogs face the same way as the neighbours in the album.
+func _dog_figure(id: String) -> Node3D:
 	var f := Node3D.new()
 	f.add_child(Parts.part("cyl", 0x26262b, Vector3(0, 0.05, 0), Vector3(0.5, 0.1, 0.5)))
 	f.add_child(Parts.part("cyl", 0xc9a227, Vector3(0, 0.1, 0), Vector3(0.52, 0.02, 0.52)))
-	if ResourceLoader.exists(DOG):
-		var sc := load(DOG) as PackedScene
-		if sc != null:
-			var dog := sc.instantiate() as Node3D
-			dog.scale = Vector3.ONE * DOG_K
-			dog.rotation.y = -PI / 2.6
-			var back := Vector3(0, 0, -0.1).rotated(Vector3.UP, dog.rotation.y)      # (its origin is under its forelegs: back a little, onto the middle of the stand)
-			dog.position = Vector3(back.x, 0.11, back.z)
-			f.add_child(dog)
+	var dog: Node3D
+	const ANGLE := 0.3
+	if id == "croqueta":
+		dog = preload("res://scripts/croqueta.gd").new()
+		dog.scale = Vector3.ONE * 0.76
+		dog.position.y = 0.11
+		dog.ready.connect(_stand_croqueta.bind(dog), CONNECT_ONE_SHOT)
+	else:
+		dog = load(COCKER).instantiate()
+		dog.scale = Vector3.ONE * DOG_K
+		# The cocker's origin is below the forelegs.
+		dog.position = Vector3(0, 0.11, -0.1).rotated(Vector3.UP, ANGLE)
+	dog.rotation.y = ANGLE
+	f.add_child(dog)
 	return f
+
+# The rig builds its legs in _ready. Keep the paws on the plinth and leave
+# daylight under the belly at the album's thumbnail size.
+static func _stand_croqueta(dog) -> void:
+	dog.body.position.y = 0.64
+	for leg in dog.legs:
+		leg.position.y = 0.393  # Paw centre (0.307) plus its vertical radius (0.086).
 
 ## a little world to photograph a figure in: soft light all round, a stronger one from in front and to one side
 func _studio_viewport(px: Vector2i, see_through: bool) -> SubViewport:
@@ -541,8 +721,9 @@ func _open_window(id: String) -> void:
 	var n := count(id)
 	shown_name = String(Loc.t("n_" + id))
 	shown_status = Loc.t("gacha_new") if n == 1 else Loc.t("gacha_dup") % n
+	if id==SECRET: shown_status = "N.º 000"
 	var said: Array = [_label(shown_name, 30, INK), _label(shown_status, 18, Color("b0452a") if n == 1 else Color("5a4a3a")),
-		_label(Loc.t("gacha_count") % [owned(), FIGURES.size()], 15, Color("5a4a3a"))]
+		_label(Loc.t("gacha_count") % [owned(), total()], 15, Color("5a4a3a"))]
 	for l in said:                                   # (who it is, you read when the ball has burst: not before)
 		l.modulate.a = 0.0
 		col.add_child(l)
@@ -646,7 +827,11 @@ func _burst(ball: Node3D, shine: Node3D, stand: Node3D, flash: ColorRect, new: b
 	tw.chain().tween_callback(ball.queue_free)
 	if new:
 		_confetti()
-		Sfx.jingle([523, 659, 784, 1047, 1319], 0.09)
+		if last==SECRET:
+			# Answer the ascending phrase from the epilogue with a softer cadence.
+			Sfx.jingle([523,659,784,1047,1319,1175,988,1047],0.14)
+		else:
+			Sfx.jingle([523, 659, 784, 1047, 1319], 0.09)
 	else:
 		Sfx.sad_trombone()
 
@@ -663,9 +848,10 @@ func _confetti() -> void:
 	colours.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
 	var offs := PackedFloat32Array()
 	var cols := PackedColorArray()
-	for i in range(TINTS.size()):
-		offs.append(float(i) / TINTS.size())
-		cols.append(Parts.col(TINTS[i]))
+	var palette := GILT if last==SECRET else TINTS
+	for i in range(palette.size()):
+		offs.append(float(i) / palette.size())
+		cols.append(Parts.col(palette[i]))
 	colours.offsets = offs
 	colours.colors = cols
 	for side in [-1.0, 1.0]:
@@ -705,11 +891,14 @@ func _label(text: String, size: int, color: Color) -> Label:
 # ---------------- the page of the Agenda ----------------
 ## one square for each figure: its photo (in black if you have not had it yet), its name or "???", how many you have
 func cells() -> Array:
-	_take_photos()
+	var ids := album()
+	var first_number := 0 if ids.front()==SECRET else 1
+	_take_photos(ids)
 	var out: Array = []
-	for id in FIGURES:
+	for i in ids.size():
+		var id: String = ids[i]
 		var n := count(id)
-		out.append({"id": id, "tex": thumbs.get(id), "got": n > 0, "n": n, "name": short_name(id) if n > 0 else "???"})
+		out.append({"id": id, "number": first_number+i, "tex": thumbs.get(id), "got": n > 0, "n": n, "name": short_name(id) if n > 0 else "???"})
 	return out
 
 ## The photos for the page, taken one at a time in a little world of their own, the first time the page is opened (a

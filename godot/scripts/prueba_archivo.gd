@@ -15,6 +15,104 @@ func skip(g) -> void:
 		g.dlg.shown = 10000
 		g.dialog_advance()
 
+func street(t,g) -> void:
+	var post = g.archivo.post
+	var s = post.salva
+	var c = g.recadera.chechu
+	var was := [g.player.p,g.player.h,s.p,s.h,g.side,g.target_npc]
+	var spot: Vector2 = g.places.kiosk.p
+	g.player.p = spot
+	g.player.h = 0
+	g.player.sync()
+	g.target_npc = null
+	g.side = {"id":"test","stage":"test","who":"paca"}
+	s.p = spot+Vector2(0,2.7)
+	s.sync()
+	s.bark("¡Carta!")
+	g._find_n = 5
+	g._find_interaction()
+	if g.near_npc == s:
+		g.interact()
+	post.walk(0.25)
+	t._check(g.near_npc==s and g.dlg!=null and g.dlg.from==s and not s.is_barking() and s.p==spot+Vector2(0,2.7),"Salva stops and talks with an errand active")
+	skip(g)
+	s.p = was[2]
+	s.h = was[3]
+	s.sync()
+	g.side = was[4]
+	c.rider = c.driver
+	c.bike = c.vehicle
+	c.rider.p = spot+Vector2(0,2.7)
+	c.rider.show()
+	c.bike.show()
+	c.speed = 4.0
+	c._place(0,0,0)
+	c.home = "casa"
+	c.leave_notices()
+	for leg in ["out","return","door"]:
+		c.returning = leg=="return"
+		c.stop_time = 7.0 if leg=="door" else 0.0
+		g._find_n = 5
+		g._find_interaction()
+		if g.near_npc==c.driver:
+			g.interact()
+		t._check(g.near_npc==c.driver and g.dlg!=null and g.dlg.from==c.driver and c.speed==0 and c.notices==(0 if leg=="door" else 1),"Chechu talks and clears slips only at the door: "+leg)
+		skip(g)
+	for id in ["salva","chechu"]:
+		t._check(g.comunidad.met(id) and g.folk.trust(id)==3 and id in g.cartas.recipients()
+			and g.gacha.count(id)==0,id+" street dialogue unlocks one greeting and post, independently of the machine")
+	c.spill = 1.0
+	g._find_n = 5
+	g._find_interaction()
+	t._check(g.near_npc!=c.driver,"No talk prompt while Chechu is down")
+	c.spill = 0.0
+	c.reset()
+	g.player.p = was[0]
+	g.player.h = was[1]
+	g.player.sync()
+	g.target_npc = was[5]
+
+func after_hours(t,g) -> void:
+	var post = g.archivo.post
+	var c = g.recadera.chechu
+	var was := [g.weekday,g.clock,g.dev_blind,g.chavisca]
+	g.dev_blind = true
+	for free in [false,true]:
+		g.chavisca = free
+		for wd in 7:
+			g.weekday = wd
+			g.clock = 10.5 if wd==5 else (17.5 if wd==6 else 20.5)
+			post.walk(1.0)
+			var riding: bool = c.ready_to_ride(1.0)
+			var off: bool = not riding and not post.salva.visible and not c.driver.visible
+			for r in [post.leisure,c.rest]:
+				var n = r.n
+				off = off and n!=null and n.visible and not n.away and n.id==r.kind and n._carro==null \
+					and r.activity==r.POST[r.kind][wd%2] and n.shown_name()==g.gacha.short_name(n.id)
+				if wd==0 and n!=null and not free:
+					g.talk_to(n)
+					t._check(g.dlg!=null and g.dlg.from==n and g.dlg.lines==r._lines(),r.kind+" off-duty conversation")
+					skip(g)
+					g._talk_camera()
+			t._check(off,"Postal outings on day %d, Golismeo %s"%[wd,free])
+			if wd>=5:
+				g.clock = 15.0
+				post.walk(1.0)
+				c.ready_to_ride(1.0)
+				t._check(not post.leisure.n.away and not c.rest.n.away,"Postal workers stay in town over lunch")
+			g.clock = 23.5
+			post.walk(1.0)
+			c.ready_to_ride(1.0)
+			t._check(post.leisure.n.away and c.rest.n.away,"Both postal workers home by night")
+		g.weekday = 0
+		g.clock = 8.0
+		post.walk(1.0)
+		t._check(post.salva.visible and c._hours() and post.leisure.n.away and c.rest.n.away,"Only the uniforms return to work on Monday")
+	g.weekday = was[0]
+	g.clock = was[1]
+	g.dev_blind = was[2]
+	g.chavisca = was[3]
+
 func run(t,g) -> void:
 	g.chavisca = false
 	g.save_prefix = "user://selftest_archivo_"
@@ -55,6 +153,8 @@ func run(t,g) -> void:
 			stops.append(c.home)
 	t._check("casa" in stops and "cafe" in stops,"Chechu can reach home and coffee shop (%s)"%str(stops))
 	t._check(post.salva!=null and post.salva._carro!=null,"Salva has a postal cart")
+	street(t,g)
+	after_hours(t,g)
 	if t.shots:
 		var s = post.salva
 		var point: Vector2 = g.places.kiosk.p
@@ -80,12 +180,26 @@ func run(t,g) -> void:
 	t._check(c.notices==2 and c.slips.get_child_count()==2,"Chechu leaves multiple notices")
 	c.clear_notices()
 	g.hud.toast("")
+	g.folk.meet("paca")
 	g._use_door(true,co)
 	at(g,q.window(1).front)
 	g.interact()
+	await t._skip_dialog(false)
+	t._check(g.dlg!=null and g.dlg.lines==Loc.t("ar_personal_diurno"),"Diurno explains personal letters at the first window")
+	if t.shots and g.dlg!=null:
+		g.dlg.cool = 0
+		g.dialog_advance()
+		await t._shot("ar_carta_personal")
+	await t._skip_dialog(false)
+	t._check(g.dlg!=null and g.dlg.lines==Loc.t("ar_letters"),"The returned letter and Salva's window still come last")
 	skip(g)
-	t._check(q.stage()=="cartas","Undeliverable letter")
+	t._check(q.stage()=="cartas" and not g.cartas.writing and g.cartas.letters().is_empty(),"No letter required or sent")
 	if q.stage()!="cartas": return
+	await t._frames(8)
+	g.interact()
+	t._check(g._ask!=null and g._ask.options[1][0]==Loc.t("correa_enviar") and g._ask.options[1][1].is_valid(),"The same counter offers ordinary post again")
+	if g._ask!=null: g._ask_pick(2)
+	skip(g)
 	at(g,q.window(2).front)
 	await t._frames(8)
 	g.hud.toast("")

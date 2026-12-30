@@ -11,7 +11,7 @@ const Icon = preload("res://scripts/ropa_icono.gd")
 const Menu = preload("res://scripts/menu.gd")
 const GROUPS := [[15, 34, 28, 29, 20], [17], [0, 14, 13, 32, 33], [12]]
 const SECTIONS := [15, 34, 28, 29, 20, 17, 0, 14, 13, 32, 33, 12]
-const FACE := [0, 12, 13, 30, 32]
+const FACE := [0, 10, 12, 13, 30, 32]
 const COLOURS := {0: 1, 15: 2, 17: 18}
 const COLS := 4
 const PAGE := COLS * 2
@@ -44,6 +44,8 @@ var index := 0
 var first := 0
 var tags: Array
 var colour := -1
+const Yarn = preload("res://scripts/lana.gd")
+var wool: Array = []
 var owned_dyes := {}
 var dyes: Array
 var physique := ""
@@ -203,6 +205,8 @@ func _photos() -> void:
 			var palette: Array = owned_dyes.get(items[i], [])
 			if not palette.is_empty() and not sel[dye_slot] in palette:
 				sel[dye_slot] = palette[0]
+		if home and Yarn.equipped(sel,option) and not wool.is_empty() and Yarn.match_recipe(sel,wool,option)<0:
+			Yarn.dress(sel,int(wool[0]),option)
 		Creator.match_bottom(sel,option)
 		var key := str(physique, "/", option, "/", sel)
 		photos[i] = key
@@ -633,7 +637,8 @@ func _note() -> void:
 func _colours() -> void:
 	if not dyes.is_empty():
 		_text(Loc.t("arm_colour"),Rect2(689,564,68,42),21,BLUE,sans)
-		var selected := maxi(0,dyes.find(outfit[colour]))
+		var crochet: bool = home and Yarn.equipped(outfit,option) and not wool.is_empty()
+		var selected := maxi(0,Yarn.match_recipe(outfit,dyes,option) if crochet else dyes.find(outfit[colour]))
 		var start := clampi(selected-2,0,maxi(0,dyes.size()-5))
 		var x := 763
 		if dyes.size() > 5:
@@ -643,8 +648,12 @@ func _colours() -> void:
 		for i in range(start,mini(start+5,dyes.size())):
 			var r := Rect2(x,567,36,36)
 			hit["dye_%d" % i] = r.grow(5)
-			var tint = Creator.swatch(colour,dyes[i])
-			if tint is Array:
+			var tint = null if crochet else Creator.swatch(colour,dyes[i])
+			if crochet:
+				var threads := Yarn.colours(int(dyes[i]))
+				for j in 3:
+					draw_rect(Rect2(x,567+j*12,36,12),Color.hex((int(threads[j])<<8)|255))
+			elif tint is Array:
 				draw_rect(r,tint[0])
 				draw_rect(r.grow_individual(0,-10,0,-10),tint[1])
 			else:
@@ -658,7 +667,7 @@ func _colours() -> void:
 			hit.col_next = Rect2(x-4,561,40,50)
 			_chevron(hit.col_next.get_center(),1,BLUE)
 			x += 40
-		_text(names[colour][outfit[colour]],Rect2(x,561,1199-x,50),23,BLUE,pen,true)
+		_text("%d / %d"%[selected+1,dyes.size()] if crochet else names[colour][outfit[colour]],Rect2(x,561,1199-x,50),23,BLUE,pen,true)
 	elif home:
 		_text(Loc.t("fit_match"),Rect2(698,561,465,52),23,BLUE,pen,true)
 	if home:

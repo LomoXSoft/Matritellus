@@ -24,7 +24,7 @@ func active() -> bool:
 	return stage() in ["josefa","paca","tienda","casa"]
 
 func _morning() -> bool:
-	return stage()=="wait" and G.day_n>int(G.stats.get("careta_dia",-1)) and G.clock>=8.0 and G.clock<12.0
+	return stage()=="wait" and G.universidad.done() and G.day_n>int(G.stats.get("careta_dia",-1)) and G.clock>=8.0 and G.clock<12.0
 
 func tick() -> void:
 	var st := stage()

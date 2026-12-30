@@ -92,7 +92,8 @@ func width() -> int:
 	return WIDTHS.find(int(G.look_sel[BUILD]))
 
 ## You eat something. Returns what came of it: "" (nothing), "three" (one more today and it shows), "wider", "faint".
-func eat() -> String:
+func eat(seller := "") -> String:
+	G.fisico.ate_at(seller)
 	meals = today() + 1
 	Sfx.noise(0.07, -16.0)
 	for k in range(1, 4):

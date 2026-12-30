@@ -1,0 +1,94 @@
+--- a/core/os/memory.cpp
++++ b/core/os/memory.cpp
+@@ -39,6 +39,8 @@
+ 
+ #include <cstdlib>
+ 
++#include "thirdparty/mimalloc/include/mimalloc.h"
++
+ #ifdef DEBUG_ENABLED
+ static SafeNumeric<uint64_t> _current_mem_usage;
+ static SafeNumeric<uint64_t> _max_mem_usage;
+@@ -56,7 +58,7 @@
+ 	DEV_ASSERT(Math::is_power_of_2(p_alignment));
+ 
+ 	void *p1, *p2;
+-	if ((p1 = (void *)malloc(p_bytes + p_alignment - 1 + sizeof(uint32_t))) == nullptr) {
++	if ((p1 = (void *)mi_malloc(p_bytes + p_alignment - 1 + sizeof(uint32_t))) == nullptr) {
+ 		return nullptr;
+ 	}
+ 	GodotProfileAlloc(p1, p_bytes + p_alignment - 1 + sizeof(uint32_t));
+@@ -83,7 +85,7 @@
+ 	uint32_t offset = *((uint32_t *)p_memory - 1);
+ 	void *p = (void *)((uint8_t *)p_memory - offset);
+ 	GodotProfileFree(p);
+-	free(p);
++	mi_free(p);
+ }
+ 
+ template <bool p_ensure_zero>
+@@ -96,9 +98,9 @@
+ 
+ 	void *mem;
+ 	if constexpr (p_ensure_zero) {
+-		mem = calloc(1, p_bytes + (prepad ? DATA_OFFSET : 0));
+-	} else {
+-		mem = malloc(p_bytes + (prepad ? DATA_OFFSET : 0));
++		mem = mi_calloc(1, p_bytes + (prepad ? DATA_OFFSET : 0));
++	} else {
++		mem = mi_malloc(p_bytes + (prepad ? DATA_OFFSET : 0));
+ 	}
+ 
+ 	ERR_FAIL_NULL_V(mem, nullptr);
+@@ -151,13 +153,13 @@
+ 
+ 		if (p_bytes == 0) {
+ 			GodotProfileFree(mem);
+-			free(mem);
++			mi_free(mem);
+ 			return nullptr;
+ 		} else {
+ 			*s = p_bytes;
+ 
+ 			GodotProfileFree(mem);
+-			mem = (uint8_t *)realloc(mem, p_bytes + DATA_OFFSET);
++			mem = (uint8_t *)mi_realloc(mem, p_bytes + DATA_OFFSET);
+ 			ERR_FAIL_NULL_V(mem, nullptr);
+ 			GodotProfileAlloc(mem, p_bytes + DATA_OFFSET);
+ 
+@@ -169,7 +171,7 @@
+ 		}
+ 	} else {
+ 		GodotProfileFree(mem);
+-		mem = (uint8_t *)realloc(mem, p_bytes);
++		mem = (uint8_t *)mi_realloc(mem, p_bytes);
+ 
+ 		ERR_FAIL_COND_V(mem == nullptr && p_bytes > 0, nullptr);
+ 		GodotProfileAlloc(mem, p_bytes);
+@@ -198,10 +200,10 @@
+ #endif
+ 
+ 		GodotProfileFree(mem);
+-		free(mem);
++		mi_free(mem);
+ 	} else {
+ 		GodotProfileFree(mem);
+-		free(mem);
++		mi_free(mem);
+ 	}
+ }
+ 
+--- a/core/os/SCsub
++++ b/core/os/SCsub
+@@ -4,3 +4,11 @@
+ Import("env")
+ 
+ env.add_source_files(env.core_sources, "*.cpp")
++
++# Isolate the allocator to Godot Memory, never override Android libc.
++env_mi = env.Clone()
++env_mi.Prepend(CPPPATH=["#thirdparty/mimalloc/include"])
++env_mi.Append(CPPDEFINES=["MI_STATIC_LIB", "NDEBUG"])
++env_mi["OPTIMIZELEVEL"] = "-O3"
++env_mi.disable_warnings()
++env_mi.add_source_files(env.core_sources, "#thirdparty/mimalloc/src/static.c")

@@ -89,6 +89,12 @@ func setup(game) -> void:
 	_line.albedo_color = Color(0.92, 0.92, 0.9)
 	_line.roughness = 0.9
 	MinimapS.extras = []
+	# Hand-built roofs absent from the cadastral blocks. Draw on both maps
+	# without putting another wall in the collision or navigation data.
+	if G.world != null and MapData.town == "":
+		for plot in G.world.street_plots:
+			if plot.has("map_outline"):
+				MinimapS.extras.append([3, _dense(plot.map_outline, true), 0.0])
 	for z in ZONES:
 		gates.append(_gate(z, "town", z["town"], _dir(z["town_b"]), z["name"]))
 		gates.append(_gate(z, "zone", z["zone"], _dir(z["zone_b"]), z["back_name"]))

@@ -102,9 +102,15 @@ func hecha(m: Dictionary) -> bool:
 		return mm != null and G.si > int(mm["last"])
 	return m.has("hecha") and ok(String(m["hecha"]))
 
+func _requirements(m: Dictionary) -> Array:
+	# A player who had already received Maruja's call keeps that chapter.
+	if m.get("id")=="trapos" and G.stats.has("trapos") and not G.stats.get("uc_done",false):
+		return ["careta"]
+	return m.get("necesita", [])
+
 ## the needs all done
 func a_punto(m: Dictionary) -> bool:
-	for id in m.get("necesita", []):
+	for id in _requirements(m):
 		var n := una(String(id))
 		if n.is_empty() or not hecha(n):
 			return false
@@ -117,7 +123,7 @@ func _hecha_en_orden(m: Dictionary, checked: Dictionary = {}) -> bool:
 		return checked[m.id]
 	if not hecha(m):
 		return false
-	for id in m.get("necesita", []):
+	for id in _requirements(m):
 		var n := una(String(id))
 		if n.is_empty() or not _hecha_en_orden(n, checked):
 			return false
@@ -127,6 +133,9 @@ func _hecha_en_orden(m: Dictionary, checked: Dictionary = {}) -> bool:
 ## shown as ???. Check only completion, without opening any mission.
 func progreso_historia() -> float:
 	var story := de_tipo("historia")
+	# Older saves past the workshop keep their previous story percentage.
+	if G.stats.has("trapos") and not G.stats.get("uc_done",false):
+		story = story.filter(func(m): return m.id!="universidad")
 	# Reuse prerequisites within this count only, never across saves or talks.
 	var checked := {}
 	var done := 0
@@ -239,6 +248,14 @@ func _detalle(m: Dictionary) -> Array:
 						return [title, Loc.t("log_now")]
 					return [title, Loc.t("log_ju_noche")]
 			return [title, Loc.t("log_now")]
+		"ultima":
+			return [title,G.ultima.objective()]
+		"palmos":
+			return [title,G.palmos.objective()]
+		"hipoteca":
+			return [title,G.hipoteca.objective()]
+		"expo":
+			return [title,G.pintadas.expo.objective()]
 		"pisto":
 			return [title,G.gachitas.objective()] if G.gachitas!=null else []
 		"rey_bomba","toalla_heredia":
@@ -271,6 +288,8 @@ func _detalle(m: Dictionary) -> Array:
 			if G.mazo==null or not G.mazo.available():
 				return []
 			return [title,G.mazo.objective()]
+		"universidad":
+			return [title,G.universidad.objective()] if G.universidad!=null and G.universidad.offered() else []
 		"trapos":
 			var st: String = G.trapos.stage()
 			if st in ["","wait"]:

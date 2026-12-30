@@ -48,7 +48,7 @@ func run(t,g) -> void:
 				correct = correct and not g.traffic.one_way_ok(src.x,src.y)
 				u = -u
 			correct = correct and Vector2(sin(b.rotation.y),cos(b.rotation.y)).dot(u)>0.99
-	t._check(types.get("walk",0)>8 and types.get("no",0)>0 and signs.fixed==46 and types.get("stop",0)==2 and types.get("thirty",0)==1 and types.get("yield",0)>=7 and types.get("hump",0)==2 and types.get("limit",0)==1,"street furniture %s"%str(types))
+	t._check(types.get("walk",0)>8 and types.get("no",0)>0 and signs.fixed==54 and signs.has_node("Bracket_no_right") and types.get("real_crossing",0)==1 and signs.has_node("Bracket_real_crossing") and signs.has_node("Bracket_no") and types.get("alto_crossing",0)==1 and types.get("alto_parking",0)==2 and types.get("stop",0)==4 and types.get("alto_pair",0)==1 and types.get("alto_guide",0)==1 and types.get("thirty",0)==1 and types.get("yield",0)>=7 and types.get("hump",0)==2 and types.get("limit",0)==1,"street furniture %s"%str(types))
 	t._check(correct and standing,"standing breakable signs matching the traffic directions")
 	t._check(spacing>1.55 and closest>2.65 and margin>0.3,"posts %.2f m apart or more, %.2f m from centre lines at the fork, %.2f m outside asphalt elsewhere"%[spacing,closest,margin])
 	t._check(twins.size()==3 and twins.min()>0.95,"south access | the pairs of discs on the splitters %s"%str(twins))

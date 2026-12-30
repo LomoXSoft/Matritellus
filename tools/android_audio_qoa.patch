@@ -1,0 +1,20 @@
+--- a/scene/resources/audio_stream_wav.cpp
++++ b/scene/resources/audio_stream_wav.cpp
+@@ -247,6 +247,17 @@
+ 	int64_t loop_end = base->loop_end;
+ 	int64_t begin_limit = (base->loop_mode != AudioStreamWAV::LOOP_DISABLED) ? loop_begin : 0;
+ 	int64_t end_limit = (base->loop_mode != AudioStreamWAV::LOOP_DISABLED) ? loop_end : len - 1;
++	// QOA exclusive loop end: the forward wrap below uses >=, but the
++	// mixer includes its limit. At a full QOA frame boundary, sample
++	// len would ask the decoder for a header beyond the encoded buffer.
++	if (base->format == AudioStreamWAV::FORMAT_QOA && base->loop_mode == AudioStreamWAV::LOOP_FORWARD) {
++		loop_end = MIN(loop_end, int64_t(len));
++		if (loop_begin < 0 || loop_begin >= loop_end) {
++			loop_begin = 0;
++			loop_end = len;
++		}
++		end_limit = loop_end - 1;
++	}
+ 	bool is_stereo = base->stereo;
+ 
+ 	int32_t todo = p_frames;

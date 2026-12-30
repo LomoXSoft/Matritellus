@@ -95,6 +95,7 @@ func grant(id: String) -> bool:
 		return false
 	var d := state()
 	var owned: Array = d.get("owned",[])
+	if owned.is_empty(): G.stats.gar_tip = true
 	owned.append(id)
 	d.owned = owned
 	G.stats.garaje = d
@@ -303,7 +304,12 @@ func _bay(id: String) -> Dictionary:
 		return {}
 	var u: Vector2 = road.u
 	var across := Vector2(-u.y,u.x)
-	if (gate-road.p).dot(across)<0:
+	# The first errand leaves for the cooperative. Prefer its side of the road.
+	var oil_trip: bool = id==DEFAULT and G.porton.oil_trip()
+	if oil_trip:
+		u = G.porton.coop_direction(road.p,u)
+		across = Vector2(-u.y,u.x)
+	elif (gate-road.p).dot(across)<0:
 		across = -across
 		u = -u
 	var spec: Dictionary = Car.SPECS.get(kind(id),{"len":2.1,"wid":0.95})
@@ -322,35 +328,44 @@ func _bay(id: String) -> Dictionary:
 	if id==DEFAULT:
 		skip.append(G.paca_car.get_rid())
 	query.exclude = skip
-	for shift in [0.0,3.0,-3.0,5.5,-5.5,8.0,-8.0,11.0,-11.0]:
-		for offset in [side,-side,0.0]:
-			var p: Vector2 = road.p + u*shift + across*offset
-			if MapData.room_at(p)<half or MapData.room_at(p+u*reach)<half or MapData.room_at(p-u*reach)<half:
-				continue
-			query.transform = Transform3D(Basis(Vector3.UP,h),MapData.at(p,1.2))
-			if not G.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
-				continue
-			# Some pedestrians and distant cars don't have an active
-			# collision layer. Leave enough room to pull away too.
-			var occupied := false
-			for c in G.cars:
-				if c!=live and not (id==DEFAULT and c==G.paca_car) and c.p.distance_to(p)<reach+float(c.spec.len)*0.5+0.65:
-					occupied = true
-					break
-			if occupied:
-				continue
-			for n in G.npcs:
-				if n.visible and n.p.distance_squared_to(p)<pow(reach+1.6,2):
-					occupied = true
-					break
-			if occupied:
-				continue
-			for b in G.recadera.mounts:
-				if b!=live and b.visible and b.global_position.distance_to(MapData.at(p))<reach+0.9:
-					occupied = true
-					break
-			if not occupied:
-				return {"p":p,"h":h}
+	# Keep clear of the neighbour and the projecting balcony on the right.
+	# Stay just right of centre with Paca ahead on the left pavement.
+	var spots: Array[Vector2] = []
+	if oil_trip:
+		for offset in [minf(side,0.2),0.0,side,-side]:
+			for shift in [-9.5,-8.0,-5.5,-3.0,-11.0,0.0,3.0,5.5,8.0,11.0]:
+				spots.append(road.p + u*shift + across*offset)
+	else:
+		for shift in [0.0,3.0,-3.0,5.5,-5.5,8.0,-8.0,11.0,-11.0]:
+			for offset in [side,-side,0.0]:
+				spots.append(road.p + u*shift + across*offset)
+	for p in spots:
+		if MapData.room_at(p)<half or MapData.room_at(p+u*reach)<half or MapData.room_at(p-u*reach)<half:
+			continue
+		query.transform = Transform3D(Basis(Vector3.UP,h),MapData.at(p,1.2))
+		if not G.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
+			continue
+		# Some pedestrians and distant cars don't have an active
+		# collision layer. Leave enough room to pull away too.
+		var occupied := false
+		for c in G.cars:
+			if c!=live and not (id==DEFAULT and c==G.paca_car) and c.p.distance_to(p)<reach+float(c.spec.len)*0.5+0.65:
+				occupied = true
+				break
+		if occupied:
+			continue
+		for n in G.npcs:
+			if n.visible and n.p.distance_squared_to(p)<pow(reach+1.6,2):
+				occupied = true
+				break
+		if occupied:
+			continue
+		for b in G.recadera.mounts:
+			if b!=live and b.visible and b.global_position.distance_to(MapData.at(p))<reach+0.9:
+				occupied = true
+				break
+		if not occupied:
+			return {"p":p,"h":h}
 	return {}
 
 func _spawn(id: String,bay: Dictionary):
@@ -361,6 +376,7 @@ func _spawn(id: String,bay: Dictionary):
 		live.global_transform = Transform3D(Basis(Vector3.UP,bay.h),Vector3(bay.p.x,MapData.foot(bay.p),bay.p.y))
 		G.recadera.mounts.append(live)
 	elif id==DEFAULT:
+		G.porton.unpark()
 		G.paca_car.place(bay.p,bay.h)
 		G.paca_car.park()
 		return G.paca_car
@@ -419,6 +435,7 @@ func take(id: String,confirmed: bool) -> String:
 	G.stats.garaje = d
 	G.money -= cost
 	G._refresh_counts()
+	var debut: bool = id==DEFAULT and G.porton.first_pick()
 	var ride = _spawn(id,bay)
 	if is_bike(id):
 		G.recadera.mount(ride)
@@ -429,4 +446,9 @@ func take(id: String,confirmed: bool) -> String:
 			ride.fuel = 0.1
 		G._enter_car(ride)
 	G.cam_yaw = bay.h
+	if debut:
+		G.porton.depart()
+	elif id!=DEFAULT and G.stats.get("gar_tip",false):
+		G.stats.erase("gar_tip")
+		G.hud.toast(Loc.t("gp_store"),6.0)
 	return ""

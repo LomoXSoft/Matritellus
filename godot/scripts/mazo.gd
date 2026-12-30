@@ -61,6 +61,7 @@ func reset() -> void:
 	_release()
 	waiting = ""
 	layout = ""
+	banter.stop()
 	if is_instance_valid(fair):
 		fair.queue_free()
 	fair = null
@@ -137,6 +138,7 @@ func _arrange() -> void:
 		G.add_child(fair)
 		fair.build(G.world.toros)
 	if key!=layout:
+		banter.stop()
 		fair.arrange(st,open)
 		fair.post.visible = st!="obra"
 		fair.post.position = Vector3(place(st).x-fair.position.x,2.8,place(st).y-fair.position.z)
@@ -145,10 +147,15 @@ func _arrange() -> void:
 	fair.visible = true
 	fair.post.visible = not fixed and not panel.visible and st!="obra" and G.player.p.distance_to(place(st))<27
 
+const TRAINING_CHAT := [["n","m","pase_carro"]]
+const BOX_OFFICE_CHAT := [["r","n","taquilla_quiebro"]]
+var banter = preload("res://scripts/corrillos.gd").Seated.new()
+
 func tick(dt: float) -> void:
 	var st := stage()
 	if st=="" or _person()!="" or G.indoors or G.world.toros==null:
 		if fair!=null:
+			banter.stop()
 			fair.hide()
 		return
 	if st=="obra" and G.world.toros.restored and G.inaug.stage=="" and _ready_to_talk():
@@ -156,7 +163,12 @@ func tick(dt: float) -> void:
 		return
 	if G.player.p.distance_to(G.world.toros.O)<88.0:
 		_arrange()
+		if st in ["entradas","ensayo","done"] and not fixed and not panel.visible and waiting=="" and _ready_to_talk():
+			banter.tick(dt,G,fair.people,BOX_OFFICE_CHAT if st=="entradas" else TRAINING_CHAT)
+		else:
+			banter.stop()
 	elif fair!=null:
+		banter.stop()
 		fair.hide()
 	if waiting!="" and _ready_to_talk() and not G.paused and not G.menu.visible:
 		delay -= dt

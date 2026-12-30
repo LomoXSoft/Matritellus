@@ -206,7 +206,7 @@ func _cropped_hair(t,c) -> void:
 	for hat in ["invierno","duende","lana","beret","cap","cinta","copa","beisbol_atras"]:
 		o.hat = hat
 		var gaps := []
-		for style in [0,13,14,15,16,18,19,20,21,22,23,24,25,26,27,28,29,30,Ch.RULOS,Ch.MATA]:
+		for style in [0,13,14,15,16,18,19,20,21,22,23,24,25,26,27,28,29,30,Ch.RULOS,Ch.MATA,52,53,54,55]:
 			o.hair_style = style
 			c.set_look(o)
 			if not _covered(c,hat): gaps.append(style)
@@ -218,7 +218,7 @@ func _hat_hair(t,vp: SubViewport,shots: bool) -> void:
 	vp.add_child(c)
 	c.setup_body()
 	_cropped_hair(t,c)
-	var hats := ["beret","lana","cap","straw","panoleta","mantilla"]
+	var hats := ["beret","lana","cap","straw"] + Ch.Peinados.PANOS
 	for hat in hats:
 		var o := Cr.look(Cr.defaults())
 		o.merge({"hat":hat,"hair_style":0,"hair":0x502718},true)
@@ -234,7 +234,7 @@ func _hat_hair(t,vp: SubViewport,shots: bool) -> void:
 				front = front or (p.z>0.34 and p.y<0.30)
 				side = side or (absf(p.x)>0.46 and p.y<0.03)
 				back = back or (p.z < -0.4 and p.y<0)
-		t._check(side and (front and not back if Ch.hat_cut(hat)==3 else back),"Hair follows the visible scalp under "+hat)
+		t._check(side and back and (front or Ch.hat_cut(hat)!=3),"Hair follows the visible scalp under "+hat)
 		for style in [Ch.CALVO,Ch.CUATRO_PELOS]:
 			o.hair_style = style
 			c.set_look(o)
@@ -243,6 +243,20 @@ func _hat_hair(t,vp: SubViewport,shots: bool) -> void:
 		bare.merge({"hair":null,"hair_style":0},true)
 		c.set_look(bare)
 		t._check(not c.neck.get_children().any(func(n): return n.get_meta("layer","")=="hair"),"No hair added to a bald NPC with "+hat)
+	for style in range(52,56):
+		var sel := Cr.defaults()
+		sel[10] = style
+		t._check(not Cr.skipped(10,style) and Cr.look(Cr.clean(sel)).hair_style==style,"New cut survives creation and reload %d"%style)
+		for hat in Ch.Peinados.PANOS:
+			sel[0] = Cr.OPTIONS[0].values.find(hat)
+			var wrapped := Cr.look(sel)
+			wrapped.hair = 0xa39e92
+			c.set_look(wrapped)
+			var tucked = c.neck.get_children().filter(func(n): return n.get_meta("layer","")=="hair")
+			t._check(tucked.size()==1 and tucked[0].mesh.get_aabb().size.z<1.04,"No loose locks through %s · %d"%[hat,style])
+	for colour in [0xf2efe6,0x24212a]:
+		var lace := Ch.Peinados._fabric(2,colour)
+		t._check(lace.transparency==BaseMaterial3D.TRANSPARENCY_DISABLED,"Opaque backing on printed lace %x"%colour)
 	var bun := Cr.look(Cr.defaults())
 	bun.merge({"hat":"panoleta","hair_style":1,"hair":0x6a4830,"canas":2},true)
 	c.set_look(bun)
@@ -256,18 +270,18 @@ func _hat_hair(t,vp: SubViewport,shots: bool) -> void:
 	var models := []
 	var cam := vp.get_camera_3d()
 	var original_size := vp.size
-	vp.size = Vector2i(1584,922)
+	vp.size = Vector2i(2112,922)
 	cam.size = 5.18
 	for i in hats.size():
 		var o := Cr.look(Cr.defaults())
-		o.merge({"hat":hats[i],"hair_style":0,"hair":[0x362116,0xb5651d,0x542a13,0x463222,0xd9d9de,0x41241a][i],"hat_color":[0x303030,0x803353,0x155932,0xb18457,0xe29d4e,0x222222][i],"glasses":1 if i in [0,4] else 0},true)
+		o.merge({"hat":hats[i],"hair_style":0,"hair":[0x362116,0xb5651d,0x542a13,0x463222,0xd9d9de,0xb6aea7,0x78493c,0x41241a][i],"hat_color":[0x303030,0x803353,0x155932,0xb18457,0x2c4a7a,0x855446,0xf2efe6,0x222222][i],"glasses":1 if i in [0,4] else 0},true)
 		for j in 3:
 			var actor := Ch.new()
 			vp.add_child(actor)
 			actor.setup(o.duplicate())
 			for part in actor.inner.get_children():
 				if part!=actor.neck: part.hide()
-			actor.position = Vector3((i-2.5)*1.44,(1-j)*1.69-1.49,0)
+			actor.position = Vector3((i-3.5)*1.44,(1-j)*1.69-1.49,0)
 			actor.rotation.y = [0.0,1.05,PI][j]
 			models.append(actor)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -365,7 +379,8 @@ func _hair_grid(t,vp: SubViewport) -> void:
 		[[36,37,38,39,40,41,42,43,44,45],["invierno","beret","copa"]],
 		[[0,4,8,11,13,16,24,35,37,44],["copa","cinta","pescador"]],
 		[[0,14,15,19,21,24,28,30,31,35],["beisbol_atras","parpusa","fedora"]],
-		[[0,14,15,19,21,24,28,30,31,35],["straw","chef","visera"]]]
+		[[0,14,15,19,21,24,28,30,31,35],["straw","chef","visera"]],
+		[[1,9,16,27,35,51,52,53,54,55],["panoleta","panoleta_lunares","panoleta_encaje"]]]
 	for page in rows.size():
 		var models := []
 		for i in 10:

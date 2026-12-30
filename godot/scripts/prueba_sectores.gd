@@ -409,6 +409,9 @@ func isolation(runner, g) -> void:
 	await runner.get_tree().physics_frame
 	var budget: int = d.reuse_bytes
 	d.reuse_bytes = 0
+	var quality: int = int(Settings.data["shadows"])
+	if d.stream_walls:
+		Settings.data["shadows"] = 0
 	var names: Dictionary = g.named.duplicate()
 	var houses: Array = g.world.casas.duplicate()
 	var cars: Array = g.cars.duplicate()
@@ -417,13 +420,26 @@ func isolation(runner, g) -> void:
 	var hits := _collisions(g.world)
 	runner._check(hits[0] == STREET.size() and hits[1] > 0, "street has floor and walls")
 	var local := []
+	var fronts := []
 	for b in d.blocks.values():
 		if b.loaded and d.distance(b.rect, here) < -100:
 			local.append_array(b.nodes)
+			if b.caster:
+				fronts.append_array(b.nodes)
 	d.update([Vector3(850, 150, -850)], true)
 	runner._check(not local.is_empty() and local.all(func(mi): return mi.mesh == null), "central geometry removed")
 	runner._check(_collisions(g.world, "away") == hits, "same collisions while unloaded")
 	runner._check(names == g.named and houses == g.world.casas and cars == g.cars, "actors and houses persist")
+	if d.stream_walls:
+		runner._check(not fronts.is_empty() and fronts.all(func(mi): return mi.mesh == null), "distant plaster unloaded without shadows")
+		# A stationary camera must notice a change in the shadow setting.
+		Settings.data["shadows"] = 1
+		d.update([Vector3(850, 150, -850)])
+		runner._check(d.blocks.values().all(func(b): return not b.caster or b.loaded), "off-screen casters available on enabling shadows")
+		Settings.data["shadows"] = 0
+		d.update([Vector3(850, 150, -850)])
+		runner._check(fronts.all(func(mi): return mi.mesh == null), "distant plaster released again when shadows disabled")
+		Settings.data["shadows"] = quality
 	d.update([here], true)
 	runner._check(local.all(func(mi): return mi.mesh != null) and d.misses == 0, "central geometry restored")
 	runner._check(_collisions(g.world, "return") == hits, "same collisions on return")

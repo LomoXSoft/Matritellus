@@ -25,10 +25,12 @@ func run(t,g) -> void:
 	if OS.get_cmdline_user_args().has("--apoyos"):
 		var audit := preload("res://scripts/prueba_apoyos.gd").new()
 		if t.shots:
-			await audit.probe(t,g,audit.SITES)
-		else:
-			audit.scan(t,g)
-		return
+			var sites := audit.SITES + audit.NORTH + audit.URBAN if OS.get_cmdline_user_args().has("--urbano") else audit.SITES
+			await audit.probe(t,g,sites)
+			return
+		audit.scan(t,g)
+		if not OS.get_cmdline_user_args().has("--pisadas"):
+			return
 	var faces: Dictionary = world.street_faces
 	t._check(faces.size()==world.StreetFaces.FACES.size(),"all exact replacements")
 	var protected_ids := ["salvador_24","real_22","real_24","real_26","real_30","real_8","cervantes_2"]
@@ -241,7 +243,7 @@ func run(t,g) -> void:
 				if child.o.distance_to(Vector2(w[i+2],w[i+3]))<0.005 and child.spot(child.length,0).distance_to(Vector2(w[i],w[i+1]))<0.005 and is_equal_approx(w[i+4],child.top) and is_equal_approx(child.base,MapData.wall_y[style][i/7]):
 					matches += 1
 		t._check(matches==1,"original wall, height and alignment "+child.id)
-	t._check(lot_sites.size()==13 and lot_sites.has("ugena") and lot_sites.has("naves"),"thirteen distinct sites")
+	t._check(lot_sites.size()==14 and lot_sites.has("ugena") and lot_sites.has("naves") and lot_sites.has("alto_patio"),"fourteen distinct sites")
 	var space = world.get_world_3d().direct_space_state
 	var cast = survey._player_shape()
 	# Walk around the chamfer (including the old projecting end), along

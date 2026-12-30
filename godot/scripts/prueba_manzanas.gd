@@ -1,7 +1,7 @@
 extends RefCounted
 ## Opt-in survey. Keep snapshots and route files out of the shipped game.
 const DIR := "res://shots/"
-const LINKS := ["clavel","sanfrancisco","pinta","plata","sopiss","sol","bienvenida","gallinero"]
+const LINKS := ["clavel","sanfrancisco","pinta","plata","sopiss","sol","bienvenida","gallinero","arcos"]
 
 var pavements := []
 

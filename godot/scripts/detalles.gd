@@ -23,18 +23,20 @@ const STREETS := {
 			["valla", 0, 112.0, 142.0, 2.7, -1, 2.7, "road"],
 		],
 	},
+	"Constitución · tapia frente a Real": {
+		"line": [Vector2(58.7,-383.9),Vector2(68.4,-338.8)],
+		"things": [["container",0,8.4,8.4,1.0,-1,2.15,"road"]],
+	},
 	"Calle Real": {                 # from the Avenida de la Constitución down to the square
 		"line": [Vector2(56.9, -410.5), Vector2(46.7, -379.3), Vector2(34.9, -354.2), Vector2(-1.6, -274.9), Vector2(-26.2, -220.2), Vector2(-31.0, -207.1), Vector2(-43.2, -177.2), Vector2(-51.5, -143.0), Vector2(-62.1, -100.0), Vector2(-68.6, -76.1), Vector2(-70.1, -59.6), Vector2(-73.6, -33.7), Vector2(-81.0, -1.7), Vector2(-83.3, 2.7), Vector2(-85.3, 31.8), Vector2(-86.7, 54.7), Vector2(-87.2, 62.9), Vector2(-87.4, 73.6), Vector2(-87.2, 82.7), Vector2(-87.4, 102.9)],
 		"things": [
-			["container", 0, 30.0, 30.0, 1.0, -1, -0.7, "road"],
 			["noparking", 1, 62.0, 62.0, 1.0, 1, -0.45, "along"],
-			["container", 0, 125.0, 125.0, 1.0, 1, -0.7, "road"],
-			["noparking", 0, 148.0, 148.0, 1.0, -1, -0.45, "along"],
-			["sign", 0, 153.0, 153.0, 1.0, 1, -0.45, "along"],            # no way in up the Travesía
+			["container", 0, 119.0, 119.0, 1.0, 1, -1.74, "road"],
+			# The two travesías have their own signs in senales_urbanas.gd.
 			["cuba", 0, 72.0, 72.0, 1.0, 1, 1.5, "back"],                 # a skip of rubble outside the house being done up, at the
 			                                                              # left kerb: here the line runs along the left-hand houses
-			["cuba", 0, 200.0, 200.0, 1.0, -1, 0.95, "back"],             # clear the projecting wall at Real 54 for the full width of the boards
-			["noparking", 1, 225.0, 225.0, 1.0, -1, -0.45, "along"],      # at the corner of the side street
+			["cuba", 0, 205.5, 205.5, 1.0, -1, 1.6, "back", "compact"],              # past the projecting garage so pedestrians fit behind the boards
+			# The disc at Madrid is now on a bracket above the corner (senales_urbanas).
 			["espejo", 0, 268.0, 268.0, 1.0, -1, -0.5, "road"],           # the mirror of the blind corner
 			["noparking", 1, 287.0, 287.0, 1.0, 1, -0.45, "along"],      # at the corner of the Calle del Palo
 			["paso", 0, 371.0, 371.0, 1.0, 1, -0.45, "along"],            # the crossing by the Calle de la Palma
@@ -76,7 +78,7 @@ const STREETS := {
 	"Calle del Palo": {
 		"line": [Vector2(-124.9, -218.6), Vector2(-83.3, -177.0), Vector2(-51.5, -143.0), Vector2(-9.2, -103.3), Vector2(-4.4, -97.9), Vector2(-0.2, -93.3), Vector2(37.6, -63.5), Vector2(48.3, -55.4), Vector2(60.1, -48.3), Vector2(69.9, -43.1), Vector2(91.5, -34.9), Vector2(107.2, -29.4), Vector2(110.0, -29.1), Vector2(113.3, -29.1)],
 		"things": [
-			["ceda", 0, 54.0, 54.0, 1.0, 1, -0.45, "along"],              # give way, and no turning left, at the Calle de Zaragoza
+			["ceda", 0, 54.0, 54.0, 1.0, 1, -1.22, "along"],              # give way, and no turning left, at the Calle de Zaragoza
 			["sign", 0, 52.0, 52.0, 1.0, -1, 4.3, "back"],                # no way in, coming from the Zaragoza, by the school
 			["sign", 0, 163.5, 163.5, 1.0, -1, -0.45, "back"],            # and none coming up from the Plazuela
 			["sign", 0, 176.0, 176.0, 1.0, 1, 5.6, "road"],               # nor into the side street by the bicycle shop
@@ -168,7 +170,7 @@ static func add(world) -> void:
 				if OS.get_cmdline_user_args().has("--detalles"):
 					print("DETALLE %s %s s=%.1f at (%.1f, %.1f)" % [name, t[0], s, p.x, p.y])
 				if t[0] == "cuba":
-					world.extra_ramps.append([p, atan2(face.x, face.y)])
+					world.extra_ramps.append([p, atan2(face.x, face.y), t.size()>8 and t[8]=="compact"])
 					skips += 1
 				elif _kept_clear(world, p):          # (ground a hand-built place keeps clear: world.sin_muebles -- the porch of real_grados.gd, which a bench of the Calle Real fell into once the bake opened it; Pretil, 1 Dec 2026)
 					print("DETALLE SKIPPED %s %s s=%.1f at (%.1f, %.1f)" % [name, t[0], s, p.x, p.y])

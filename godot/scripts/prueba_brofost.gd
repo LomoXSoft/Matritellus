@@ -22,10 +22,11 @@ func run(t, primo := false, gaseosas := false) -> void:
 	g.dev_blind = true
 	b.addresses()
 	var language: String = Loc.lang
+	var name_key: String = "n_"+b.kind
 	for lang in ["es","en","pt","br","it","ja"]:
 		Loc.lang = lang
 		var lines: Array = Loc.t(b.kind+"_charla")
-		t._check(Loc.t(b.kind+"_driver")!=b.kind+"_driver" and lines.size()==6 and lines.all(func(topic): return topic.size()==3),lang+" driver and stories")
+		t._check(Loc.t(name_key)!=name_key and lines.size()==6 and lines.all(func(topic): return topic.size()==3),lang+" driver and stories")
 	Loc.lang = language
 	for route in b.DAYS:
 		var prev := {}
@@ -101,7 +102,7 @@ func run(t, primo := false, gaseosas := false) -> void:
 		g.interact()
 		await t._frames(6)
 		if gaseosas: await _buy_drinks(t,b)
-		t._check(g.dlg!=null and g.dlg.from==b.driver and not b.driver.is_barking() and b.driver.shown_name()==Loc.t(b.kind+"_driver"),"driver introduces himself in the usual dialogue")
+		t._check(g.dlg!=null and g.dlg.from==b.driver and not b.driver.is_barking() and b.driver.shown_name()==Loc.t(name_key),"driver introduces himself in the usual dialogue")
 		if g.dlg!=null:
 			g.dlg.shown = 1000.0
 			g.hud.dlg_text.visible_characters = -1
@@ -111,6 +112,8 @@ func run(t, primo := false, gaseosas := false) -> void:
 				g.dlg.cool = 0.0
 				g.dialog_advance()
 			t._check(g.dlg==null and not b.taken,"chat ends without taking the van")
+			t._check(g.comunidad.met(b.kind) and b.kind in g.cartas.recipients() and g.folk.trust(b.kind)==3
+				and g.gacha.look_of(b.kind)==b.look and g.gacha.count(b.kind)==0,b.kind+" unlocks the Agenda, trust and post without giving away a figure")
 	g.player.p = b._beside(1.28)
 	g.player.sync()
 	await t._frames(8)
@@ -223,6 +226,18 @@ func _after_work(t,b) -> void:
 			g.clock = hr
 			var work: bool = wd!=6 and hr>=6.0 and hr<(14.0 if wd==5 else 21.0)
 			t._check(b.working()==work,"shift %d at %.2f"%[wd,hr])
+	var claudia: bool = b.kind=="gaseosas"
+	if claudia:
+		for wd in 7:
+			g.weekday = wd
+			var start := 14 if wd==5 else (10 if wd==6 else 21)
+			var end := 20 if wd==5 else (17 if wd==6 else 24)
+			for hr in 24:
+				g.clock = hr
+				var expected := "run" if wd%2==0 else "square"
+				if wd==6 and hr>=13: expected = "paseo"
+				if hr<start or hr>=end: expected = ""
+				t._check(b.rest.plan()==expected and (expected=="" or not b.working()),"Claudia day %d hour %d"%[wd,hr])
 	g.weekday = 5
 	g.clock = 13.45
 	t._check(b._slot()==4,"Saturday last customer")
@@ -238,17 +253,30 @@ func _after_work(t,b) -> void:
 	g.clock = 14.0
 	b.tick(0.5,last.p+Vector2(100,0))
 	var rest = b.rest
-	t._check(not is_instance_valid(b.van) and rest.activity==rest.WEEKEND[b.kind] and rest.n.walker,"Saturday stroll after the shift")
+	var saturday: String = "square" if claudia else rest.WEEKEND[b.kind]
+	t._check(not is_instance_valid(b.van) and rest.activity==saturday and not rest.n.away and rest.n.walker,"Saturday stroll after the shift")
+	if claudia:
+		t._check(rest._lines()==Loc.t("gaseosas_libre")[1] and rest.n.look_data.hat=="" and rest.n.look_data.shoes==b.look.shoes,"Claudia in the square, same shoes, no cap")
+		g.clock = 20.0
+		b.tick(0.5,g.player.p)
 	g.weekday = 6
 	g.clock = 11.0
 	b.tick(0.5,g.player.p)
 	t._check(not is_instance_valid(b.van) and not rest.n.away,"Sunday morning free")
-	g.clock = 15.0
+	g.set_time(15.0)
 	b.tick(0.5,g.player.p)
-	t._check(rest.n.away and not rest.n.visible,"Sunday lunch at home")
-	g.clock = 18.0
+	var lunch: String = "paseo" if claudia else rest.WEEKEND[b.kind]
+	t._check(rest.activity==lunch and not rest.n.away and rest.n.walker,"Sunday lunch in town")
+	g.set_time(18.0)
 	b.tick(0.5,g.player.p)
-	t._check(rest.activity==rest.EVENING[b.kind] and not rest.n.away and rest.n.look_data!=b.look,"evening in civilian clothes")
+	if claudia:
+		t._check(rest.n.away,"Sunday has no second outing")
+		g.weekday = 0
+		g.clock = 21.5
+		b.tick(0.5,g.player.p)
+		t._check(rest._lines()==Loc.t("gaseosas_libre_tarde")[0],"Claudia has a different story after work")
+	var evening: String = "run" if claudia else rest.EVENING[b.kind]
+	t._check(rest.activity==evening and not rest.n.away and rest.n.look_data!=b.look,"evening in civilian clothes")
 	g.player.p = rest.n.p+Vector2(1.7,0)
 	g.player.sync()
 	if b.kind=="gaseosas":
@@ -279,7 +307,16 @@ func _after_work(t,b) -> void:
 		g.dlg.shown = 1000.0
 		g.dialog_advance()
 	await t._frames(3) # the conversation camera releases its speaker on the next frame
-	g.clock = 23.0
+	t._check(rest.n.id==b.kind and rest.n.shown_name()==g.gacha.short_name(b.kind)
+		and g.comunidad.met(rest.n.id) and g.folk.data[b.kind].hi==g.day_n,b.kind+" keeps the same entry and can greet off duty")
+	if claudia:
+		g.clock = 23.0 + 59.0/60.0
+		b.tick(0.5,g.player.p)
+		t._check(rest.activity=="run" and not rest.n.away,"Claudia still out at 23:59")
+		g.weekday = 1
+		g.clock = 0.0
+	else:
+		g.clock = 23.0
 	b.tick(0.5,g.player.p)
 	t._check(rest.n.away and not rest.n.visible,"home by night")
 	g.weekday = 0

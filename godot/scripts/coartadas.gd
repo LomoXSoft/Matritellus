@@ -33,6 +33,8 @@ var figure
 var pot
 var busy := false                                # (the scene of the house is on)
 var _t := 0.0
+const SEARCH_HINT_DELAY := 90.0
+var _search := 0.0
 
 func _init(game) -> void:
 	G = game
@@ -44,6 +46,7 @@ func reset() -> void:
 	panel.close()
 	_strike()
 	last = ""
+	_search = 0.0
 	waited.clear()
 
 func available() -> bool:
@@ -121,7 +124,26 @@ func tick(dt: float) -> void:
 	var key := st+str(G.indoors)+str(seen().size())
 	if key!=last and active():
 		last = key
+		_search = 0.0
 		G._show_step()
+	if st in ["ronda1","ronda2"]:
+		_search_hint(dt)
+
+## Seeing the tip during the signatures is not the same as ever marking a neighbour.
+func _search_hint(dt: float) -> void:
+	if G.stats.get("agenda_vecinos_senalado",false) or G.stats.get("co_pista_agenda",false):
+		return
+	if G.indoors or G.in_car!=null or G.recadera.riding or G.phone_call!=null or G.track_pick!="auto" or not G.comunidad.has_agenda():
+		return
+	_search += dt
+	if _search<SEARCH_HINT_DELAY or G.hud.card_box.active or G.hud._toast_t>0.0:
+		return
+	_search = SEARCH_HINT_DELAY-1.0
+	for n in givers(true):
+		if not n.away and G.comunidad.met(n.id) and G.comunidad.in_guide(n.id) and G.player.p.distance_to(n.p)>6.0:
+			G.stats["co_pista_agenda"] = true
+			G._agenda_follow_hint()
+			return
 
 ## Alberto in the square for his stop, as the station's door had him (plataforma.gd): put there when nobody sees it
 func plaza_spot() -> Vector2:

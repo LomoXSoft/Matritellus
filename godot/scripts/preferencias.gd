@@ -1,15 +1,12 @@
 extends Control
 ## Settings use the menu's whitewashed wall and painted selection.
-## Premium keeps its own noticeboard and card layout.
+## Premium uses the same wall, papers and pins as Pause.
+const Board = preload("res://scripts/tablon.gd")
+const PREMIUM_BOARD := Rect2(110,148,808,390)
 const WALL := Rect2(140,72,1000,605)
 const VOLUME_X := 652.0
 const STEP := 19.5
 const SIZE := Vector2(1280,720)
-const RED := Color("a83123")
-const BLUE := Color("203e61")
-const INK := Color("39291b")
-const CREAM := Color("fff3d4")
-const RULE := Color("cbae79")
 const UP := Rect2(994,164,54,49)
 const DOWN := Rect2(994,546,54,49)
 const PAGE_ROWS := 8
@@ -22,36 +19,26 @@ var volume_row := -1
 var preview := 0
 
 var menu
-var cork: Texture2D
-var art: Texture2D
-var photo: Texture2D
-var figures: Texture2D
+var wall := WALL
 var heading := Rect2()
-var serif := SystemFont.new()
-var heavy := FontVariation.new()
 var pen: Font
 var foot: RichTextLabel
 var sub: RichTextLabel
 var rows := {}
 var cards: Array[PanelContainer] = []
-var bounds: Rect2
 
 func _ready() -> void:
 	menu = get_parent()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	serif.font_names = PackedStringArray(["Georgia","Noto Serif","Liberation Serif","DejaVu Serif","serif"])
-	serif.fallbacks = [ThemeDB.fallback_font]
-	heavy.base_font = serif
-	heavy.variation_embolden = 0.72
 	pen = menu.paint_font()
-	foot = menu._rich(19,CREAM)
+	foot = menu._rich(19,Color("fff3d4"))
 	foot.size = Vector2(1100,43)
-	foot.position = Vector2(90,672)
+	foot.position = Vector2(90,622)
 	foot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(foot)
-	sub = menu._rich(20,INK)
+	sub = menu._rich(20,Color("39291b"))
 	sub.size = Vector2(840,45)
-	sub.position = Vector2(220,110)
+	sub.position = Vector2(220,147)
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(sub)
 	menu.resized.connect(_layout)
@@ -61,41 +48,40 @@ func _ready() -> void:
 func _layout() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
-	size = SIZE
+	var premium: bool = menu.page == "premium"
+	size = Board.SIZE if premium else SIZE
+	wall = Board.WALL if premium else WALL
 	var area: Vector2 = menu.size
-	scale = Vector2.ONE * maxf(0.001,minf(area.x/SIZE.x,area.y/SIZE.y))
-	position = (area-SIZE*scale)*0.5
-	bounds = Rect2(-position/scale,menu.size/scale)
+	scale = Vector2.ONE * maxf(0.001,minf(area.x/size.x,area.y/size.y))
+	position = (area-size*scale)*0.5
 	menu.queue_redraw()
 	queue_redraw()
 
 func display(data: Dictionary) -> void:
 	_layout()
-	foot.position.y = 672 if menu.page == "premium" else 622
-	sub.position.y = 110 if menu.page == "premium" else 147
+	foot.position = Vector2(29,601) if menu.page == "premium" else Vector2(90,622)
+	foot.size.x = 974 if menu.page == "premium" else 1100
 	menu._rich_text(foot,data.get("foot",""))
 	foot.visible = not Touch.on and not foot.text.is_empty()
 	var subtitle := String(data.get("sub",""))
 	if Touch.on and menu.page == "controls":
 		subtitle = Loc.t("k_touch")
 	menu._rich_text(sub,subtitle)
-	sub.visible = not sub.text.is_empty()
+	sub.visible = menu.page != "premium" and not sub.text.is_empty()
 	rows.clear()
 	for card in cards:
 		card.free()
 	cards.clear()
 	var total: int = menu._items.size()
 	if menu.page == "premium":
-		if cork == null:
-			cork = load("res://assets/tablon/corcho.png")
-			art = load("res://assets/tablon/papel.png")
-			photo = load("res://assets/diario/plaza.png")
-			figures = load("res://assets/menu/quijote_sancho.svg")
-	if total > 0 and menu._items[0].has("duo"):
-		_duo(menu._items[0])
+		var first := 0
+		if total > 0 and menu._items[0].has("duo"):
+			_duo(menu._items[0])
+			first = 1
 		# Privacy is available only when the consent SDK offers it.
-		for i in range(1,total):
-			rows[i] = Rect2(332,641-(total-i)*54,616,52)
+		for i in range(first,total):
+			var x := 516.0 + (i-first-(total-first-1)*0.5)*298.0
+			rows[i] = Rect2(x-140,538,280,52)
 	else:
 		# Keep room for readable labels and finger-sized controls on long pages.
 		var top := 190.0 if sub.visible else 166.0
@@ -137,7 +123,7 @@ func row_at(pos: Vector2) -> int:
 
 func duo_at(pos: Vector2) -> int:
 	for card in cards:
-		if card.get_global_rect().has_point(pos):
+		if Rect2(Vector2.ZERO,card.size).has_point(card.get_global_transform().affine_inverse()*pos):
 			return int(card.get_meta("duo_k"))
 	return -1
 
@@ -176,106 +162,74 @@ func _text(value: String, r: Rect2, px: int, ink: Color, font: Font, left := fal
 func _duo(item: Dictionary) -> void:
 	var pair: Array = item.duo
 	for i in pair.size():
-		var c: Dictionary = pair[i]
-		var active: bool = menu.sel == 0 and item.pick == i
 		var card := PanelContainer.new()
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.set_meta("duo_k",i)
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("fffaf0")
-		style.border_color = RED if active else (Color("ae7318") if c.get("gold",false) else BLUE)
-		style.set_border_width_all(5 if active else 2)
-		style.set_corner_radius_all(7)
-		style.shadow_color = Color("4a1f0955")
-		style.shadow_offset = Vector2(3,5)
-		style.shadow_size = 4
-		card.add_theme_stylebox_override("panel",style)
-		card.position = Vector2(208+i*444 if pair.size()>1 else 338,162)
-		card.size = Vector2(420 if pair.size()>1 else 604,359)
-		card.draw.connect(_draw_card.bind(card,c,active))
+		card.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		card.position = Vector2(130+393*i,166)
+		card.size = Vector2(375 if pair.size()>1 else 432,352)
+		card.pivot_offset = card.size*0.5
+		card.rotation_degrees = -0.85 if i==0 else 0.85
+		card.draw.connect(_draw_card.bind(card,pair[i],menu.sel==0 and item.pick==i))
 		add_child(card)
 		cards.append(card)
 
+func _premium_button(canvas: Control, label: String, r: Rect2, active: bool, off := false, px := 29) -> void:
+	var font: Font = Loc.cjk if Loc.lang=="ja" and Loc.cjk!=null else pen
+	if active and not off:
+		px = roundi(px*menu.GROW)
+		var width := font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		var stroke: PackedVector2Array = menu.brush_stroke(minf(r.size.x-6,1.12*width),px*0.64,px/56.0)
+		canvas.draw_colored_polygon(Transform2D(0,r.get_center())*stroke,Board.RED)
+	var tint := Color("827364") if off else (Board.BLUE if active else Board.INK)
+	_text(label,r,px,tint,font,false,canvas)
+
 func _draw_card(card: PanelContainer, c: Dictionary, active: bool) -> void:
 	var w := card.size.x
-	var ink := Color("845110") if c.get("gold",false) else BLUE
-	var extra := 20 if c.lines.size()>5 else 0
-	var picture := Rect2(10,10,w-20,123-extra)
-	card.draw_rect(picture,c.bg)
+	var gold := bool(c.get("gold",false))
+	var hi := Color("805515") if gold else Board.BLUE
+	Board.paper(card,Rect2(Vector2.ZERO,card.size))
+	Board.pin(card,Vector2(22,18),Board.BLUE if gold else Board.RED)
+	_text(c.title,Rect2(22,12,w-44,47),34,Board.INK,pen,false,card)
+	var extra := 16 if c.lines.size()>5 else 0
 	var pic: Texture2D = c.get("tex")
 	if pic != null:
-		var ts := pic.get_size()
-		var dim := ts*minf((w-32)/ts.x,(picture.size.y-10.0)/ts.y)
-		card.draw_texture_rect(pic,Rect2(picture.get_center()-dim*0.5,dim),false)
-	_text(c.title,Rect2(14,132-extra,w-28,52),32,ink,pen,false,card)
-	var line_h := (102.0+extra)/maxi(3,c.lines.size())
-	for i in c.lines.size():
-		_text(c.lines[i],Rect2(17,184-extra+i*line_h,w-34,line_h),20,INK,serif,false,card)
+		var dim := pic.get_size()*minf((w-54)/pic.get_width(),(104.0-extra)/pic.get_height())
+		card.draw_texture_rect(pic,Rect2(Vector2(w*0.5,110-extra*0.5)-dim*0.5,dim),false)
 	if c.has("pips"):
+		_text(c.lines[0],Rect2(12,170,w-24,42),27,hi,pen,false,card)
 		for i in c.pips.size():
-			var at := Vector2(w*0.5+(i-(c.pips.size()-1)*0.5)*29.0,235)
-			card.draw_circle(at,10,Color("946c1a"))
-			card.draw_circle(at,8,Color("f3bb28") if c.pips[i] else Color("ded7c7"))
-		_text(c.pips_text,Rect2(16,250,w-32,32),19,INK,serif,false,card)
-	var off: bool = c.get("off",false)
-	var btn := Rect2(16,292,w-32,51)
-	card.draw_rect(btn,Color("dbd3c4") if off else (RED if active else ink))
-	_text(c.btn,btn.grow(-6),23,INK if off else CREAM,heavy,false,card)
+			var at := Vector2(w*0.5+(i-(c.pips.size()-1)*0.5)*29.0,230)
+			card.draw_circle(at,9.5,Color("a57322") if c.pips[i] else Color("c9bc9d"),true,-1,true)
+			card.draw_circle(at,7.8,Color("fac745") if c.pips[i] else Color("ede5d0"),true,-1,true)
+			if c.pips[i]:
+				card.draw_arc(at,5.9,3.55,4.90,7,Color("fff0a7"),1.8,true)
+		_text(c.pips_text,Rect2(13,244,w-26,32),19,Board.INK,ThemeDB.fallback_font,false,card)
+	else:
+		var line_h: float = (114.0+extra)/maxi(1,c.lines.size())
+		for i in c.lines.size():
+			var r := Rect2(10,165-extra+line_h*i,w-20,line_h)
+			_text(c.lines[i],r,19,hi if i==3 else Board.INK,ThemeDB.fallback_font,false,card)
+	card.draw_line(Vector2(32,288),Vector2(w-32,288),Color("d9cdb7"),1.3,true)
+	_premium_button(card,c.btn,Rect2(16,293,w-32,44),active,c.get("off",false))
 
 func _premium_background() -> void:
-	# The blank cork below the board's letter. Repeat at its native density;
-	# cropping a single 16:9 board would cut off the controls on wider screens.
-	draw_rect(bounds,Color("81451f"))
-	var tile := Rect2(1100,484,270,240)
-	var flip_x := false
-	for x in range(floori(bounds.position.x),ceili(bounds.end.x),270):
-		var flip_y := false
-		for y in range(floori(bounds.position.y),ceili(bounds.end.y),240):
-			var at := Vector2(x+270 if flip_x else x,y+240 if flip_y else y)
-			draw_set_transform(at,0,Vector2(-1 if flip_x else 1,-1 if flip_y else 1))
-			draw_texture_rect_region(cork,Rect2(Vector2.ZERO,tile.size),tile)
-			flip_y = not flip_y
-		flip_x = not flip_x
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-	draw_rect(bounds,Color("39170335"))
-	# Two scraps from the town noticeboard underneath the pinned sheet.
-	draw_set_transform(Vector2(14,123),-0.15)
-	draw_texture_rect_region(art,Rect2(0,0,290,266),Rect2(0,0,296,260))
-	var width := 96.0
-	var height := width*figures.get_height()/figures.get_width()
-	draw_texture_rect(figures,Rect2(25,149-height,width,height),false,INK)
-	draw_set_transform(Vector2(990,57),0.17)
-	draw_texture_rect_region(art,Rect2(0,0,302,230),Rect2(0,1050,311,245))
-	draw_texture_rect(photo,Rect2(24,43,254,131),false)
-	draw_rect(Rect2(87,25,136,35),Color("ebcc82a6"))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
-	draw_texture_rect_region(cork,Rect2(bounds.position.x,667,bounds.size.x,53),Rect2(66,736,1290,57))
-	# Preserve the bottom margin of the stationery at its original height so
-	# even the last selection and its back arrow stay inside the double rule.
-	draw_texture_rect_region(art,Rect2(158,9,964,584),Rect2(320,1048,648,217))
-	draw_texture_rect_region(art,Rect2(158,593,964,76),Rect2(320,1265,648,73))
-	draw_texture_rect_region(cork,Rect2(337,24,606,86),Rect2(753,61,594,84))
-	_text(menu._title.text,Rect2(388,28,504,77),39,CREAM,heavy)
-
-func _premium_row(i: int,r: Rect2) -> void:
-	var item: Dictionary = menu._items[i]
-	var active: bool = menu.sel == i
-	var back: bool = item.text == Loc.t("m_back")
-	var ink := CREAM if active else (RED if back else BLUE)
-	var h := r.size.y
-	var w := r.size.x
-	if active:
-		var start := r.position
-		draw_colored_polygon(PackedVector2Array([start+Vector2(-5,4),start+Vector2(w*0.25,2),start+Vector2(w+4,3),
-			start+Vector2(w-2,12),start+Vector2(w+5,h-3),start+Vector2(w*0.68,h-2),start+Vector2(-4,h-4),start+Vector2(1,h-12)]),RED)
-	elif i+1 < menu._items.size():
-		draw_line(Vector2(r.position.x,r.end.y),r.end,RULE,1,true)
-	_text(item.text,r.grow_individual(-62,0,-62,0),28,ink,heavy)
-	if back:
-		draw_set_transform(Vector2(r.position.x+43,r.get_center().y))
-		draw_polyline(PackedVector2Array([Vector2(-5,-13),Vector2(-20,0),Vector2(-5,13)]),ink,4,true)
-		draw_line(Vector2(-20,0),Vector2(20,0),ink,4,true)
+	_text(menu._title.text.capitalize(),Rect2(265,57,502,60),46,Board.INK,pen)
+	_text(sub.get_parsed_text(),Rect2(140,113,752,32),19,Color("65503c"),ThemeDB.fallback_font)
+	Board.frame(self,PREMIUM_BOARD)
+	if cards.size()==1: # A postcard takes the ad's place once the player is a Vecino de honor.
+		var paper := Rect2(598,219,275,239)
+		draw_set_transform_matrix(Transform2D(deg_to_rad(5),paper.get_center()).translated_local(-paper.get_center()))
+		Board.paper(self,paper,Color("fffef7"))
+		var photo := preload("res://assets/diario/plaza.png")
+		var target := Rect2(610,231,251,173)
+		var crop := target.size*minf(photo.get_width()/target.size.x,photo.get_height()/target.size.y)
+		draw_texture_rect_region(photo,target,Rect2((photo.get_size()-crop)/2,crop))
+		_text(Loc.t("board_square"),Rect2(600,403,271,47),29,Board.INK,pen)
+		Board.pin(self,Vector2(718,227))
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+	for i in rows:
+		_premium_button(self,menu._items[i].text,rows[i],menu.sel==i,false,26)
 
 func _arrow(p: Vector2, d: Vector2, color: Color) -> void:
 	var side := d.orthogonal()*11
@@ -285,7 +239,7 @@ func _left_arrow() -> float:
 	return 611.0 if menu.page == "sound" else 656.0
 
 func close_at() -> Vector2:
-	return Vector2(1109,55) if menu.page == "premium" else Vector2(1130,85)
+	return Board.CLOSE if menu.page == "premium" else Vector2(1130,85)
 
 func _level(x: float) -> int:
 	return clampi(roundi((x-VOLUME_X)/STEP+0.5),0,10)
@@ -426,8 +380,6 @@ func _row(i: int, r: Rect2) -> void:
 func _draw() -> void:
 	if menu.page=="premium":
 		_premium_background()
-		for i in rows:
-			_premium_row(i,rows[i])
 	elif not rows.is_empty():
 		_draw_settings()
 	if Touch.on:

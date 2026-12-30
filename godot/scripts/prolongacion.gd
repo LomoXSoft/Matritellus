@@ -90,14 +90,7 @@ func build_part(world, which: String) -> void:
 		lane.append([EJE_RAMAL[i - 1], EJE_RAMAL[i], 4.0])
 	lane.append([Vector2(935.5, 276.0), Vector2(1009.7, 317.6), 3.75])
 	lane.append([Vector2(1009.7, 317.6), Vector2(1162.4, 401.6), 3.75])
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	for p: Vector2 in FAROLAS_P.get(parte, []):
 		_lamp(p)
 		home()

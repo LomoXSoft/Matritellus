@@ -90,14 +90,7 @@ func build_part(world, which: String) -> void:
 	var tints: bool = Tex.info(orange.get_slice("@", 0))["tint"]
 	_mats["ladrillo_tapia"] = Tex.mat(orange, Color(1.05, 0.82, 0.7) if tints else Color.WHITE)
 	lane = [[EJE_CA[0], EJE_CA[1], 5.5]]
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	for p: Vector2 in farolas_ca(parte):
 		if _hueco_farola(p):
 			_lamp(p)

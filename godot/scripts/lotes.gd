@@ -89,7 +89,7 @@ var stats := {}                   # (--timing) kind of material -> [meshes, tria
 const CACHE := "user://casas.cache"
 const CACHE_MARK := "MATRITELLUS-CASAS-2"
 const MAX_RECORD := 128 * 1024 * 1024
-const CACHE_SCRIPTS := ["casas", "casas_calles", "casas_clavel", "frentes_urbanos", "don_pedro", "turleque", "oasis_deportes", "reyes_nueva", "ruisenor", "arroyuelo_oliva", "vista_alegre", "cipreses_aspas", "esquinas_pendientes", "esquinas_cerradas", "tapias_repaso", "travesia_rollo", "solares_bordes", "fachadas_segunda", "cierres_segunda", "cine_amarguillo", "sorpasso", "calles_recuperadas", "portal_parto", "fachadas_farola", "lotes", "parts", "texturas", "tela", "map_data", "barrios", "medianeras", "aceras_altas"]
+const CACHE_SCRIPTS := ["casas", "casas_calles", "casas_clavel", "frentes_urbanos", "don_pedro", "turleque", "oasis_deportes", "reyes_nueva", "ruisenor", "arroyuelo_oliva", "vista_alegre", "cipreses_aspas", "esquinas_pendientes", "esquinas_cerradas", "tapias_repaso", "travesia_rollo", "solares_bordes", "fachadas_segunda", "cierres_segunda", "cine_amarguillo", "sorpasso", "calles_recuperadas", "portal_parto", "fachadas_farola", "calle_palma", "zaragoza_toledo", "zaragoza_alameda", "arroyuelo_alto", "isleta_alto", "cruce_real", "real_parra", "real_travesias", "real_madrid", "real_hasta_palo", "real_colon", "lotes", "parts", "texturas", "tela", "map_data", "barrios", "medianeras", "aceras_altas"]
 ## The package may bring it made (envio.gd; Android, 5 Dec 2026): tools/caches_envio.py runs the game with `--preparar
 ## --cache-envio`, which builds the houses afresh and writes them to user://casas_envio.cache under ship_key() instead
 ## of cache_key() (an exported game's scripts are compiled, the editor's are not: their fingerprints never meet). A game
@@ -256,6 +256,27 @@ static func ship_key() -> String:
 		engine, RenderingServer.get_current_rendering_method().replace("gl_compatibility", "mobile"),
 		FileAccess.get_md5(MapData.data_file("map.json")), str(CELL), str(CELL_BIG), "packed" if packed else "plain", "yeso%d" % (CELL if plaster_small else CELL_BIG), str(Tex._picks)])
 
+## During street construction the index belongs exclusively to this task.
+## Resolve render settings and paths before handing it off. Never start the
+## cell reader here. It has a separate lifetime and is optional on Android.
+var _opening := -1
+var _pending_key := ""
+
+func _read_houses(keys: Array, path: String, shipped: bool) -> void:
+	var start := Time.get_ticks_usec()
+	_open_cache(keys, "", path)
+	if not dry and shipped and Envio.fetch_to("casas.cache", path):
+		_open_cache(keys, "", path)
+	t_cache += Time.get_ticks_usec() - start
+
+func cache_join(cancelled := false) -> void:
+	if _opening != -1:
+		WorkerThreadPool.wait_for_task_completion(_opening)
+		_opening = -1
+		if not dry and not cancelled:
+			_start_cache(_pending_key)
+		_pending_key = ""
+
 ## before the houses are built: is there a cache for this town as it is? If not, one is begun
 func cache_begin(use: bool) -> void:
 	if not use:
@@ -267,6 +288,14 @@ func cache_begin(use: bool) -> void:
 		var sk := ship_key()
 		if sk != "":
 			keys.append(sk)
+		var flags := OS.get_cmdline_user_args()
+		if OS.get_name() == "Android" and _sectors and MapData.town == "" and not flags.has("--casas-anticipadas") and not flags.has("--casas-serie"):
+			_pending_key = key
+			t_cache += Time.get_ticks_usec() - t0
+			_opening = WorkerThreadPool.add_task(_read_houses.bind(keys, cache_path(), sk != ""), false, "Madridejos houses")
+			if _opening != -1:
+				return
+			t0 = Time.get_ticks_usec()
 		_open_cache(keys)
 		if not dry and sk != "":
 			if OS.has_feature("precarga_pc") and not Envio.trying:
@@ -276,12 +305,15 @@ func cache_begin(use: bool) -> void:
 			elif Envio.fetch("casas.cache"):
 				_open_cache(keys)
 	if not dry:
-		_temp_path = ProjectSettings.globalize_path(cache_path()) + ".%d.tmp" % OS.get_process_id()
-		_out = FileAccess.open(_temp_path, FileAccess.WRITE)
-		if _out != null:
-			_out.store_var({"key": key})
-			cache_state = "writing"
+		_start_cache(key)
 	t_cache += Time.get_ticks_usec() - t0
+
+func _start_cache(key: String) -> void:
+	_temp_path = ProjectSettings.globalize_path(cache_path()) + ".%d.tmp" % OS.get_process_id()
+	_out = FileAccess.open(_temp_path, FileAccess.WRITE)
+	if _out != null:
+		_out.store_var({"key": key})
+		cache_state = "writing"
 
 func _can_read_pc_seed() -> bool:
 	if not FileAccess.file_exists(PC_HOUSES) or OS.get_cmdline_user_args().has("--sin-casas-envio"):
@@ -291,8 +323,9 @@ func _can_read_pc_seed() -> bool:
 	var marker := FileAccess.open(PC_BROKEN, FileAccess.READ)
 	return marker == null or marker.get_length() > 128 or marker.get_as_text() != Envio.sello()
 
-func _open_cache(keys: Array, seed_path := "") -> void:
-	var f := FileAccess.open(cache_path() if seed_path == "" else seed_path, FileAccess.READ)
+func _open_cache(keys: Array, seed_path := "", local_path := "") -> void:
+	var path := local_path if local_path != "" else (cache_path() if seed_path == "" else seed_path)
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return
 	if not _read_index(f, keys, seed_path):
@@ -421,8 +454,9 @@ func _flush_cached(cell: String) -> void:
 		if districts != null and districts.index.has(at):
 			var entry: Dictionary = districts.index[at]
 			var key: String = entry["kind"]
-			# Keep wall shadow casters even outside the camera disc, including at sunrise.
-			if key == "col" or (not _sectors and _mats.has(key)):
+			# Only indexed batches with a known material. Gameplay state, floors
+			# and all collision bodies stay in the normal construction path.
+			if key == "col" or ((not _sectors or districts.stream_walls) and _mats.has(key)):
 				var proxy := MeshInstance3D.new()
 				_place(cell, proxy, key, entry["turn"], entry["tris"])
 				districts.attach(at, proxy)
@@ -929,6 +963,7 @@ func _fine_unpack(e: Dictionary) -> void:         # (a worker thread too, or the
 		e["retry"] = Time.get_ticks_msec() + 5000
 
 func finish_stream() -> void:
+	cache_join(true)
 	if _reader != null:
 		_reader.close()
 		_reader = null

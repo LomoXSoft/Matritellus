@@ -375,6 +375,7 @@ func run(t,g) -> void:
 	if g.diario.front!=null:
 		await t._shot("mazo_portada")
 		g.diario.close()
+		t._check(Loc.t("mazo_volver") in g.hud.toast_label.get_parsed_text() or g.comunidad._notes.any(func(n):return Loc.t("mazo_volver") in n[0]),"The first edition tells you where to play again")
 	t.get_tree().process_frame.connect(t._read_news)
 	g._continue(0)
 	await t._frames(15)
@@ -396,7 +397,10 @@ func run(t,g) -> void:
 		book._action()
 		await t._shot("mazo_hemeroteca")
 		t._check(g.diario.reading and g.diario.front!=null,"Reread the edition")
+		g.hud.toast("")
+		var pending: int = g.comunidad._notes.size()
 		g.diario.close()
+		t._check(g.comunidad._notes.size()==pending and g.hud._toast_t<=0,"Reading the archive does not repeat the hint")
 	g._close_pause()
 	if g.in_car!=null:
 		g._exit_car()

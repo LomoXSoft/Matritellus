@@ -2,6 +2,8 @@ extends "res://scripts/muebles_fondos.gd"
 ## Shop card and interior editor. Draw and hit-test in the same 1280 × 720 coordinate system.
 const Cat = preload("res://scripts/catalogo_muebles.gd")
 const Product = preload("res://scripts/mueble.gd")
+const Art = preload("res://scripts/lienzos.gd")
+const Portrait = preload("res://scripts/retrato_chiki.gd")
 const PAGE := 5
 var shop
 var G
@@ -10,6 +12,7 @@ var old_mouse: int
 var editing := false
 var camera: Camera3D
 var preview: SubViewport
+var prints := {}
 var qty := 1
 var items := []
 var history := []
@@ -76,8 +79,9 @@ func close() -> void:
 		camera.queue_free()
 		camera = null
 	else:
-		preview.queue_free()
-		preview = null
+		if preview!=null:
+			preview.queue_free()
+			preview = null
 		shop.receipt = {}
 	G.player.visible = original_visible
 	G.entradas.visible = true
@@ -90,6 +94,7 @@ func close() -> void:
 	items = []
 	moving = {}
 	hits.clear()
+	prints.clear()
 	heirloom = ""
 	tutorial_index = -1
 	hide()
@@ -99,6 +104,13 @@ func inspect_item(return_sku := "") -> void:
 	# A return shares the preview, but has no purchase receipt or stock slot.
 	heirloom = return_sku
 	qty = 1
+	if heirloom=="" and shop.receipt.store=="chiki":
+		if shop.receipt.sku in Cat.PORTRAITS:
+			preview = Portrait.new()
+			add_child(preview)
+			preview.setup(G.player.look)
+			_style(0)
+		return # flat artwork fills the card at its native aspect ratio
 	preview = SubViewport.new()
 	preview.size = Vector2i(528,396)
 	preview.own_world_3d = true
@@ -307,6 +319,17 @@ func _save() -> void:
 	close()
 	G.hud.toast(Loc.t("mob_saved"),2.0)
 
+func portrait_ready() -> bool:
+	return preview is Portrait and preview.finished
+
+func _style(delta: int) -> void:
+	var ticket: Dictionary = shop.receipt
+	var index := posmod(Cat.PORTRAITS.find(ticket.sku)+delta,Cat.PORTRAITS.size())
+	ticket.sku = Cat.PORTRAITS[index]
+	ticket.price = Cat.price(ticket.sku)
+	preview.select_style(index)
+	status = ""
+
 func action(cmd: String) -> void:
 	if not visible:
 		return
@@ -314,9 +337,13 @@ func action(cmd: String) -> void:
 		match cmd:
 			"back": close()
 			"left","right":
-				if heirloom=="" and Cat.repeatable(shop.receipt.sku):
+				if preview is Portrait:
+					_style(1 if cmd=="right" else -1)
+				elif heirloom=="" and Cat.repeatable(shop.receipt.sku):
 					qty = clampi(qty+(1 if cmd=="right" else -1),1,9)
 			"turn":
+				if preview==null or preview is Portrait:
+					return
 				spin = posmod(spin+1,4)
 				preview.get_child(0).rotation.y = spin*PI/2
 			"ok":
@@ -534,6 +561,52 @@ func _showroom(store: String) -> void:
 	_sheet(Rect2(40,565,660,71))
 	_pen("Calle del Santo" if store=="tulio" else Loc.t("mob_send"),Rect2(56,568,628,63),27,OLIVE)
 
+func _print_for(id: String) -> Texture2D:
+	if not prints.has(id):
+		prints[id] = Art.picture(id)
+	return prints[id]
+
+func _art_card(wall: Rect2,id: String,problem: String,accept: String) -> void:
+	var image := Rect2(68,88,600,480)
+	_box(Rect2(image.position+Vector2(5,8),image.size).grow(32),SHADE)
+	var commission := preview is Portrait
+	var row := Cat.model(id)
+	_box(image.grow(32),Color.hex(row[6]*256+255),3)
+	_box(image.grow(21),Color.hex(row[7]*256+255),2)
+	_box(image.grow(15),Color("55291e"),2)
+	if not commission:
+		draw_texture_rect(_print_for(id),image,false)
+	elif portrait_ready():
+		draw_texture_rect(preview.get_texture(),image,false)
+	else:
+		draw_rect(image,PAPER)
+		_pen(Loc.t("chiki_painting"),image,32,INK)
+	_sheet(Rect2(738,30,508,606))
+	_ribbon(Vector2(761,30))
+	_pen(Loc.t("chiki_art"),Rect2(775,62,436,52),28,OLIVE)
+	if commission:
+		_arrow("left",Rect2(764,125,54,60),Vector2.LEFT)
+		_arrow("right",Rect2(1164,125,54,60),Vector2.RIGHT)
+		_pen(Cat.title(id),Rect2(822,123,338,65),34,INK,true)
+	else:
+		_pen(Cat.title(id),Rect2(768,123,448,65),39,INK,true)
+	_label(_dimensions(id),Rect2(764,197,456,37),20,BLUE)
+	_rule(771,253,442)
+	_pen("«"+Loc.t("nota_"+id)+"»",Rect2(773,275,438,53),26,INK)
+	_pen("%d €"%Cat.price(id),Rect2(768,345,448,68),47,BLUE)
+	_label(Loc.t("mob_balance")%G.money,Rect2(775,423,431,40),21,INK)
+	if problem!="":
+		_pen(Loc.t(problem),Rect2(767,483,446,42),24,RED)
+	else:
+		_label(Loc.t("mob_send"),Rect2(767,483,446,42),19,OLIVE)
+	_rule(771,542,442)
+	_action("back",Loc.t("mob_back"),Rect2(763,549,186,78))
+	_action("ok",accept,Rect2(966,549,246,78),BLUE,problem in ["","mob_write"],true)
+	var hints := [[_accept_key(),accept],[Controls.pad_label("b") if Controls.pad else "Esc",Loc.t("mob_back")]]
+	if commission:
+		hints.push_front(["← →",Loc.t("chiki_style")])
+	_footer(wall,hints,Loc.t("chiki_style" if commission else "mob_send"))
+
 func _card(wall: Rect2) -> void:
 	var claim := not heirloom.is_empty()
 	var id: String = heirloom if claim else shop.receipt.sku
@@ -543,6 +616,9 @@ func _card(wall: Rect2) -> void:
 	var problem := ""
 	if not claim and store!="tulio":
 		problem = status if status=="mob_write" else shop.problem(qty)
+	if store=="chiki":
+		_art_card(wall,id,problem,accept)
+		return
 	_sign(store,ThemeDB.fallback_font if store=="tulio" else shop.shops[store].sign_font)
 	_showroom(store)
 	_sheet(Rect2(738,30,508,606))
@@ -651,6 +727,7 @@ func _floor_plan(frame: Rect2) -> void:
 		_label(Loc.t("mob_grid")%[cfg.grid.x,cfg.grid.y],Rect2(50,603,724,31),17,INK)
 
 func _moving_tip() -> String:
+	if moving.sku=="manta": return "gan_drape"
 	if Cat.wall(moving.sku):
 		return "mob_drag_wall"
 	return "mob_drag_top" if moving.sku in Cat.SMALL else "mob_drag"
@@ -681,7 +758,32 @@ func _draw_tutorial() -> void:
 	_pen(title,Rect2(140,561,633,39),24,accent,false,true)
 	_label(tip,Rect2(140,601,633,33),18,INK,true)
 
-func _sketch(sku: String,position_on_sheet: Vector2,k: float) -> void:
+func _sketch(piece: Dictionary,position_on_sheet: Vector2,k: float) -> void:
+	var sku: String = piece.sku
+	if sku=="boda" or sku in Cat.PAINTINGS or sku in Cat.FRAMED:
+		var picture := Rect2(position_on_sheet-Vector2(25,20)*k,Vector2(50,40)*k)
+		draw_rect(picture.grow(3*k),WOOD)
+		if sku in Cat.FRAMED:
+			var uid := int(piece.uid)
+			if not prints.has(uid):
+				prints[uid] = Portrait.print_of(piece.get("portrait",""))
+			if prints[uid]!=null:
+				draw_texture_rect(prints[uid],picture,false)
+		else:
+			draw_texture_rect(_print_for(sku),picture,false)
+		return
+	if sku=="manta":
+		var pattern := preload("res://scripts/manta_lana.gd").pattern(int(piece.get("yarn",273)))
+		draw_texture_rect(pattern,Rect2(position_on_sheet-Vector2(18,22)*k,Vector2(36,44)*k),false)
+		return
+	if sku=="tapete":
+		var yarn := preload("res://scripts/lana.gd").colours(int(piece.get("yarn",273)))
+		draw_set_transform_matrix(_board()*Transform2D(0,Vector2.ONE*k,0,position_on_sheet))
+		for j in 3:
+			for i in 12:
+				draw_circle(Vector2.from_angle(i*TAU/12)*(18-7*j),7,Color.hex((int(yarn[2-j])<<8)|255),true,-1,true)
+		draw_set_transform_matrix(_board())
+		return
 	var row: Array = [] if Cat.Home.INFO.has(sku) else Cat.model(sku)
 	_icon(_board(),sku,row,position_on_sheet,k)
 
@@ -706,7 +808,7 @@ func _draw_list() -> void:
 		var chosen := idx==selected
 		if j>0:
 			_rule(838,row.position.y,387)
-		_sketch(it.sku,row.position+Vector2(33,30),1.0)
+		_sketch(it,row.position+Vector2(33,30),1.0)
 		_pen(Cat.title(it.sku),Rect2(row.position+Vector2(73,0),Vector2(311,34)),24 if chosen else 21,BLUE if chosen else INK,chosen,true)
 		var where: String = Loc.t("mob_"+it.room) if it.room!="" else Loc.t("mob_stored")
 		if it.has("on"):
@@ -727,7 +829,7 @@ func _draw_list() -> void:
 
 func _draw_move() -> void:
 	_rule(839,86,387)
-	_sketch(moving.sku,Vector2(1032,139),2.1)
+	_sketch(moving,Vector2(1032,139),2.1)
 	_pen(Cat.title(moving.sku),Rect2(839,176,386,45),29,BLUE,true)
 	_label(_dimensions(moving.sku,moving.turn),Rect2(839,232,386,32),19,INK)
 	for cmd in ["left","right","up","down"]:

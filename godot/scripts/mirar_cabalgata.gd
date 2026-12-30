@@ -102,9 +102,7 @@ func _photographer() -> void:
 	n.h = atan2(-u.x,-u.y)+0.48*sin(c.lead_s*0.095)
 	var moment := fposmod((float(G.clock)-c.START)*c.SECONDS,8.4)
 	var lift := smoothstep(0.1,0.82,moment)*(1.0-smoothstep(3.08,3.8,moment))
-	var reach := Vector3(0,0.72*lift,0.18*lift)
-	Q.camera_mount.position = reach
-	n.box_hands(Vector3(-0.2,0.59,0.46)+reach,Vector3(0.2,0.59,0.46)+reach)
+	Q.Cronista.pose(n,Q.camera_mount,lift)
 	n.sync()
 
 func tick(dt: float) -> void:

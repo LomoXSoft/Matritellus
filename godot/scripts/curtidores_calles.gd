@@ -193,6 +193,9 @@ func _llegada(at: float, way: float) -> void:
 	_senal_paso(pn(parte, at - way * 1.9, way * 6.3), -rumbo_pn(parte, at) * way)
 
 func _senal_paso(p: Vector2, to: Vector2) -> void:
+	_street_post(_draw_senal_paso.bind(p,to))
+
+func _draw_senal_paso(p: Vector2, to: Vector2) -> void:
 	_xf = Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), Vector3(p.x, _h(p) + ALZA, p.y))
 	box(-0.03, -0.3, -0.07, 0.06, 3.05, 0.05, 0x9a9d9e)
 	box(-0.3, 2.12, -0.02, 0.6, 0.6, 0.02, 0x1f58a8)

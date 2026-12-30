@@ -13,6 +13,8 @@ const N_TE := Vector2(-0.90281, -0.43005)     # ...and out of it, to the plot
 const K_UG := Vector2(-264.4, -458.7)         # Ugena's, from here north-west
 const E_UG := Vector2(-0.66369, -0.74801)
 const N_UG := Vector2(0.74801, -0.66369)
+const WOOD_STATIONS := [12.4, 31.8]
+const CONCRETE_STATION := 13.4
 const LOMO := [9.5, 50.0]                     # the bank, along Ugena
 ## across it: how far from the street's middle, how high
 const PERFIL := [[5.3, -0.07], [5.95, 0.27], [6.95, 0.7], [8.0, 0.8], [12.0, 0.42], [18.0, -0.08]]
@@ -133,13 +135,13 @@ func _alto(p: Vector2) -> float:
 func _postes() -> void:
 	home()
 	var tops: Array = []
-	for u: float in [12.4, 31.8]:              # two of wood, by Ugena
+	for u: float in WOOD_STATIONS:              # two of wood, by Ugena
 		var p := ug(u, 5.2)
 		drum(MapData.at(p, -0.4), 0.13, 0.09, 7.5, 0x6b5240, 8)
 		solid(MapData.at(p, 3.4), Vector3(0.24, 7.2, 0.24))
 		tops.append(MapData.at(p, 6.9))
 		postes.append(p)
-	var q := te(13.4, 4.35)                    # one of concrete, on Tembleque's pavement, with its hollows
+	var q := te(CONCRETE_STATION, 4.35)                    # one of concrete, on Tembleque's pavement, with its hollows
 	var y := _h(q)
 	_xf = Transform3D(Basis(Vector3.UP, atan2(N_TE.x, N_TE.y)), Vector3(q.x, y, q.y))
 	box(-0.13, -0.3, -0.1, 0.26, 7.9, 0.2, 0xaaa498)

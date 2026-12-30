@@ -19,6 +19,7 @@ const ROUNDS := {
 	"genaro": "old_miller",
 	"venancio": "undertaker",
 	"alcalde": "mayor",
+	"alcaldesa": "virginia",
 }
 ## In the Modo Golismeo, also those whose only post is a mission's (the user, 29 Nov 2026: unique NPCs without a
 ## fixed job walk about there): El de las faenas
@@ -28,7 +29,7 @@ const GOLISMEO := {"faenas": "adult"}
 ## them; at a bar, a pub, the kebabs, the arcade or the cemetery they stay put, being there for it. By day (paseos.gd
 ## WALK_FROM..WALK_TO) their "home" hours are a walk about their own street instead ("barrio"); the Teniente's is a
 ## round of the streets about the town hall. The kid keeps to the park, or home.
-const STROLL := {"square": 70.0, "church": 70.0, "park": 60.0, "salud": 60.0}
+const STROLL := {"cristo": 60.0, "santa_ana": 40.0, "square": 70.0, "church": 70.0, "park": 60.0, "salud": 60.0}
 const BARRIO_R := 110.0
 const PATROL := {"ramirez": 220.0}
 ## who walks about their street in their "home" hours: those with no work to be at (the others' "home" is their post:
@@ -37,7 +38,7 @@ const PATROL := {"ramirez": 220.0}
 ## niños"): from NIGHT_FROM to NIGHT_TO everybody's "home" hours are a walk about their street, the workers' too
 const NIGHT_FROM := 22.0
 const NIGHT_TO := 8.0
-const BARRIO := ["paca", "josefa", "maruja", "alberto", "chiki", "ramirez", "faenas"]
+const BARRIO := ["alcaldesa", "paca", "josefa", "maruja", "alberto", "chiki", "ramirez", "faenas"]
 const WALK_NEAR := 120.0                  # nearer you than this, someone off somewhere walks there instead of being put there unseen
 const AFTER_PROTEST := ["alberto", "chiki"]      # (at the bridge until their demonstration is over)
 const EVERY := 3.0              # seconds between looks
@@ -85,6 +86,8 @@ func setup(game) -> void:
 	for p in [MapData.poi("Divino Salvador"), of.call(w.caridad if w != null else null), of.call(w.santaana if w != null else null), of.call(w.sebastian if w != null else null)]:
 		zones["church"] += kerb.call(p)
 	zones["square"] = kerb.call(MapData.poi("Plaza del Ayuntamiento"))
+	if w!=null and w.plaza!=null:
+		zones["caballete"] = [w.plaza.spot(4.5,12.5),w.plaza.spot(-6.0,10.5),w.plaza.spot(9.5,9.5)]
 	zones["comida"] = []
 	for p in [G.places["henry"]["p"] if G.places.has("henry") else null, G.places["kebab"]["p"] if G.places.has("kebab") else null,
 			of.call(w.teledurum if w != null else null), of.call(w.kebabdeluxe if w != null else null)]:
@@ -127,6 +130,7 @@ func setup(game) -> void:
 ## does a mission or job want them where they usually are?
 func wanted(n) -> bool:
 	var id: String = n.id
+	if id in ["rufino","gumersindo"] and G.palmos!=null and G.palmos.active(): return true
 	if G.dlg != null and G.dlg.get("from") == n:
 		return true
 	if bool(G.chavisca):                          # (the Modo Golismeo: no missions, nobody held at a mission's spot)
@@ -166,7 +170,7 @@ func cementerio(id: String) -> bool:
 	if _meeting_juani(id):
 		return false
 	var kind: String = ROUNDS.get(id, "")
-	if kind == "kid" or kind == "" or (zones.get("cementerio", []) as Array).is_empty():
+	if kind in ["kid", "virginia", ""] or (zones.get("cementerio", []) as Array).is_empty():
 		return false
 	if float(G.clock) < CEMENTERIO_HOURS[0] or float(G.clock) >= CEMENTERIO_HOURS[1]:
 		return false
@@ -176,9 +180,28 @@ func cementerio(id: String) -> bool:
 func _recress_open() -> bool:
 	return G.recress != null and G.recress.done() and G.recress.open_hours(G.clock) and not (zones.get("recreativos", []) as Array).is_empty()
 
-## where a kind of neighbour goes at this hour
+# The market and Sunday congregation take over the morning walk via _event_calls.
+const VICKY_WEEK := [
+	[[8.5,13.0,"ayuntamiento"], [13.0,16.0,"cafe_vicky"]],
+	[[14.0,21.0,"cristo"]],
+	[[9.5,14.0,"maribel"], [16.5,19.0,"ayuntamiento"]],
+	[[8.0,14.0,"salud"], [16.0,20.5,"santa_ana"]],
+	[[8.5,14.0,"ayuntamiento"], [19.0,22.5,"con_fede"]],
+	[[10.0,13.5,"kroketa"], [16.5,21.0,"cristo"]],
+	[[14.0,18.0,"aperitivo"]],
+]
+
 func _slot(kind: String) -> Array:
 	var h: float = G.clock
+	if kind == "virginia":
+		for visit in VICKY_WEEK[G.weekday]:
+			if h < visit[0]:
+				return [0.0,visit[0],"square"]
+			if h < visit[1]:
+				return visit
+		if h >= 22.5 and posmod(G.day_n, 3) == 1 and _recress_open():
+			return [22.5,24.0,"recreativos"]
+		return [0.0,24.0,"square"]
 	for row in PLAN[kind]:
 		if (h >= row[0] and h < row[1]) or (h + 24 >= row[0] and h + 24 < row[1]):
 			return row
@@ -226,8 +249,8 @@ func leave_centre(n) -> void:
 		_at.erase(n.id)
 
 func _centre_free(n) -> bool:
-	if is_instance_valid(n) and n.id=="saturnino":
-		return false # His own morning visit ends before the afternoon hunt.
+	if is_instance_valid(n) and (n.id in ["saturnino","tiburcia"] or n.id in G.paseos.noria.people):
+		return false # Regulars already have their own daily rounds.
 	if is_instance_valid(n) and n.has_meta("pool_guest"):
 		return false
 	if not is_instance_valid(n) or n.voice not in ["old_f", "old_m"] or n.state not in ["idle", "walk"]:
@@ -394,13 +417,22 @@ func intent(id: String, kind: String, guest: String) -> Array:
 		end -= 24.0
 	if kind == "kid" and want == "park":
 		end = 21.5
-	if want != "home" and cementerio(id):
+	if id=="chiki" and want=="square" and not G.chavisca and zones.has("caballete"):
+		want = "caballete"
+	if id == "alcalde" and G.weekday == 4 and want == "bar":
+		want = "con_fede"
+	elif id == "maruja" and G.weekday == 0 and want == "bar":
+		want = "cafe_vicky"
+	elif want != "home" and cementerio(id):
 		want = "cementerio"
 		end = minf(end, 2.0 * (floorf(G.clock / 2.0) + 1.0))
 	if _event_calls(id, kind, want):
 		want = "evento"
 	elif want not in ["home", "cementerio"] and id == guest:
 		return ["centro_dia", 20.0, slot]
+	elif id=="chiki" and slot[0]==16.5 and want in ["bar","recreativos"] and G.gachitas!=null \
+			and G.gachitas.tarde.destination(G.gachitas).is_finite():
+		return ["con_gachitas",19.0,slot]
 	var night: bool = G.clock >= NIGHT_FROM or G.clock < NIGHT_TO
 	if want == "home" and kind != "kid" and (id in BARRIO or night) and G.paseos.on and G.paseos.hours():
 		want = "barrio"
@@ -421,6 +453,8 @@ func _next_post(kind: String) -> float:
 	return first
 
 func _visit(n, id: String, kind: String, guest: String) -> void:
+	if id == "alcaldesa" and (G.paseos.corrillo_with(n) or G.paseos._in_dialogue(n)):
+		return
 	if n.has_meta("pool_guest") or _talking(n) or n.state not in ["idle", "walk"]:
 		return
 	if not base.has(id):
@@ -452,7 +486,8 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 		if H.return_due(n, home, back_hour):
 			want = "home"
 	var current: Dictionary = _at.get(id, {"kind":"home", "p":home, "until":INF})
-	if want == current.kind and not _party_over(current) and G.time < current.until:
+	if want == current.kind and not _party_over(current) and G.time < current.until \
+			and (want!="con_gachitas" or current.p==G.gachitas.tarde.spot):
 		var displaced: bool = want == "home" and H.walking(n) and n.p.distance_to(home) > H.ARRIVAL
 		if not displaced:
 			if H.trips.has(id):
@@ -460,7 +495,22 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 			return
 	var to := home
 	var previous: Dictionary = H.trips.get(id, {})
-	if want not in ["home", "barrio"]:
+	if want in ["cafe_vicky", "con_fede", "aperitivo"]:
+		# Two clear spots alongside the square terrace, facing one another.
+		to = G.world.plaza.spot(-6.3,54.1 if id == "alcaldesa" else 55.6)
+	elif want == "maribel":
+		to = G.world.pelu.dentro.out_spawn
+	elif want == "kroketa":
+		to = G.world.koketa.dentro.out_spawn
+	elif want == "santa_ana":
+		to = G.world.tetoqa.dentro.out_spawn
+	elif want == "cristo":
+		to = G.world.paseo.spot(42,G.world.paseo.vc(42))
+	elif want == "ayuntamiento":
+		to = home
+	elif want=="con_gachitas":
+		to = G.gachitas.tarde.spot
+	elif want not in ["home", "barrio"]:
 		if previous.get("key") == want and not _party_over({"p":previous.to}):
 			to = previous.to
 		else:
@@ -479,7 +529,11 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 				to = G.paseos.free_spot(n, to)
 	var via: Array = G.world.centro_dia.walk_from(n.p, false) if at_centre(n) else []
 	var inside: bool = G.fiesta != null and (G.fiesta.is_mine(to) or G.fiesta.is_mine(n.p))
-	var move: int = H.trip(n, want, to, end, want == "home", back, via, inside, back_hour)
+	# A brisk walk between appointments. Stroll restores the normal pace on arrival.
+	if id == "alcaldesa":
+		n.wspeed = 1.65
+	# After Mass she heads straight for the terrace, even if the church exit ran late.
+	var move: int = H.trip(n, want, to, end, want in ["home","aperitivo"], back, via, inside, back_hour)
 	if move == H.WAIT:
 		return
 	G.paseos.untether(n)
@@ -487,11 +541,19 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 	if move == H.PLACE:
 		G.paseos._put(n, to)
 	n.home = to
+	if id == "alcaldesa":
+		n.carpeta(want == "ayuntamiento")
+	if want in ["cafe_vicky","con_fede","aperitivo","ayuntamiento"]:
+		var other: Vector2 = G.world.plaza.spot(-6.3,55.6 if id == "alcaldesa" else 54.1)
+		if want == "ayuntamiento":
+			other = MapData.poi("Plaza del Ayuntamiento")
+		n.h = atan2(other.x - to.x, other.y - to.y)
+		n.sync()
 	n.still = bool(base[id][1]) if want == "home" else true
 	if want == "home":
 		_at.erase(id)
 		return
-	var until: float = INF if want == "barrio" else G.time + randf_range(STAY[0], STAY[1])
+	var until: float = INF if want in ["barrio","caballete","con_gachitas","ayuntamiento","cafe_vicky","con_fede","aperitivo","maribel","kroketa"] else G.time + randf_range(STAY[0], STAY[1])
 	_at[id] = {"kind":want, "p":to, "until":until}
 	if G.paseos.on and (want == "barrio" or STROLL.has(want)) and not _meeting_juani(id):
 		G.paseos.stroll(n, to, float(PATROL.get(id, BARRIO_R) if want == "barrio" else STROLL[want]))
@@ -532,6 +594,8 @@ func bring_home(n) -> void:
 	if n == null or not base.has(n.id):
 		return
 	G.paseos.horarios.clear(n.id)
+	if n.id == "alcaldesa":
+		n.carpeta(false)
 	_move(n, base[n.id][0], bool(base[n.id][1]), true)
 	G.paseos.settle(n)
 	_at.erase(n.id)
@@ -544,11 +608,9 @@ func home_all() -> void:
 	_previous = ""
 	_visit_day = -1
 	for id in base:
-		G.paseos.horarios.clear(id)
 		var n = G.named.get(id)
 		if n != null and is_instance_valid(n):
-			_move(n, base[id][0], bool(base[id][1]), true)
-			G.paseos.settle(n)
+			bring_home(n)
 	_at.clear()
 
 ## off to `to`: from far off only where nobody sees them go or arrive; near, they walk there. True once it is done.

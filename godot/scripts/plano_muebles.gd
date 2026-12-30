@@ -81,7 +81,8 @@ func centre(piece: Dictionary,all: Array = []) -> Vector3:
 		return Vector3(p.x,rooms[piece.room].y+Cat.HUNG[piece.sku][0],p.y)
 	if piece.has("on"):
 		var under := host(piece,all)
-		if not under.is_empty() and Cat.TOPS.has(under.sku):
+		if not under.is_empty() and Cat.supports(piece.sku,under.sku):
+			if piece.sku=="manta": return centre(under)
 			p = seat(piece,under)
 			return Vector3(p.x,rooms[piece.room].y+_lift(under.sku)+Cat.TOPS[under.sku][0],p.y)
 	return Vector3(p.x,rooms[piece.room].y+_lift(piece.sku),p.y)
@@ -119,8 +120,11 @@ func seat(piece: Dictionary,under: Dictionary) -> Vector2:
 ## where a piece is seen from above, on the floor or on another
 func shown(piece: Dictionary,all: Array) -> Rect2:
 	var under := host(piece,all)
-	if under.is_empty() or under.room=="" or not Cat.TOPS.has(under.sku):
+	if under.is_empty() or under.room=="" or not Cat.supports(piece.sku,under.sku):
 		return footprint(piece)
+	if piece.sku=="manta":
+		var mid := footprint(under).get_center()-front(under)*0.25
+		return Rect2(mid-Vector2.ONE*0.21,Vector2.ONE*0.42)
 	var size := Vector2(Cat.cells(piece.sku,piece.turn))*0.42
 	return Rect2(seat(piece,under)-size*0.5,size)
 
@@ -132,8 +136,9 @@ func perch(piece: Dictionary,all: Array) -> Dictionary:
 	var best := {}
 	var near := INF
 	for p in all:
-		if p.room!=piece.room or p.uid==piece.uid or not on_floor(p) or not Cat.TOPS.has(p.sku) or not footprint(p).grow(0.01).has_point(at):
+		if p.room!=piece.room or p.uid==piece.uid or not on_floor(p) or not Cat.supports(piece.sku,p.sku) or not footprint(p).grow(0.01).has_point(at):
 			continue
+		if piece.sku=="manta": return {"on":int(p.uid),"slot":0,"turn":int(p.turn)}
 		var top: Array = Cat.TOPS[p.sku]
 		var wide: int = Cat.cells(piece.sku).x
 		for i in int(top[1])*int(top[2]):
@@ -166,8 +171,11 @@ func carry(all: Array,idx: int,piece: Dictionary) -> Array:
 
 func _validate_on(piece: Dictionary,all: Array) -> String:
 	var under := host(piece,all)
-	if under.is_empty() or under.room!=piece.room or not on_floor(under) or not piece.sku in Cat.SMALL or not Cat.TOPS.has(under.sku):
+	if under.is_empty() or under.room!=piece.room or not on_floor(under) or not Cat.supports(piece.sku,under.sku):
 		return "mob_out"
+	if piece.sku=="manta":
+		if int(piece.slot)!=0 or piece.turn!=under.turn: return "mob_busy"
+		return "mob_busy" if all.any(func(p): return p.uid!=piece.uid and int(p.get("on",-1))==int(under.uid)) else ""
 	var top: Array = Cat.TOPS[under.sku]
 	var mine := _taken(piece)
 	if mine[0]<0 or mine[-1]>=int(top[1])*int(top[2]) or mine[0]%int(top[1])+mine.size()>top[1]:
@@ -421,7 +429,7 @@ func reconcile(all: Array) -> int:
 	for p in ordered:
 		if p.has("on"):
 			var under := host(p,all)
-			if under.is_empty() or not under.sku in Cat.TOPS:
+			if under.is_empty() or not Cat.supports(p.sku,under.sku):
 				p.erase("on")
 				p.erase("slot")
 				if p.room!="":

@@ -17,6 +17,8 @@ var clerk_h := PI/2.0
 var client_spot: Vector2
 var probador_spot: Vector2
 var probador_h := PI
+var salon_id := ""
+var chairs: Array[Node3D] = []
 var open := false
 
 func build(world, store: String, origin: Vector2, at: Vector2, normal: Vector2, paint: int, trim: int) -> void:
@@ -40,10 +42,31 @@ func build(world, store: String, origin: Vector2, at: Vector2, normal: Vector2, 
 	MapData.decks.append({"o":origin+Vector2(0,4),"poly":deck,"top":level,"r2":80.0})
 	position = Vector3(origin.x,level,origin.y)
 	W.add_child(self)
+	if store=="gruta":
+		salon_id = store
+		preload("res://scripts/gruta_sala.gd").furnish(self)
+	else:
+		_standard(store,paint,trim)
+	_commit()
+	for node in get_children():
+		if node is VisualInstance3D:
+			node.layers = 1 << 10
+
+func _standard(store: String,paint: int,trim: int) -> void:
 	var formal := store == "aldonza"
-	var floor_col := 0xc49972 if formal else 0xc6b7b1
+	if preload("res://scripts/catalogo_moda.gd").SERVICES.has(store):
+		salon_id = store
+	var floor_col := 0xc49972 if formal or store in ["cantos","pelu"] else 0xc6b7b1
 	var wall_col := 0xf6e2ca if formal else 0xf3d7de
 	match store:
+		"pelu": wall_col = 0xffebd8
+		"dario":
+			wall_col = 0xb9b5b1
+			floor_col = 0x848286
+		"tinf_barberia":
+			wall_col = 0xf0debd
+			floor_col = 0x343338
+		"cantos": wall_col = 0xffe6c6
 		"amv": wall_col = 0xc3dfd6
 		"real_grados": wall_col = 0xdee7f6
 		"romeral": wall_col = 0xf0e3c8
@@ -51,8 +74,9 @@ func build(world, store: String, origin: Vector2, at: Vector2, normal: Vector2, 
 	var rail := BRASS if formal else DARK
 	box(-HALF,-0.12,0,2*HALF,0.12,D,floor_col)
 	box(-HALF,TALL,0,2*HALF,0.1,D,WHITE)
-	for i in range(-7,8):
-		box(i*0.49,0,0,0.009,0.002,D,0x89796b)
+	if store not in ["tinf_barberia","dario","gruta"]:
+		for i in range(-7,8):
+			box(i*0.49,0,0,0.009,0.002,D,0x89796b)
 	for s in [-1,1]:
 		var x: float = s*HALF
 		_wall(Vector3(x+s*0.07,TALL/2,D/2),Vector3(0.14,TALL,D),wall_col)
@@ -73,13 +97,14 @@ func build(world, store: String, origin: Vector2, at: Vector2, normal: Vector2, 
 	box(-HALF+0.042,2.66,1.34,0.02,0.027,4.42,trim)
 	var signboard := _text(title,Vector3(-HALF+0.08,2.36,3.55),78,trim,minf(0.0061,4.2/(title.length()*48.0)))
 	signboard.rotation.y = PI/2
-	_wall(Vector3(0.71,1.25,7.59),Vector3(0.09,2.5,2.0),wall_col)
-	bar(Vector3(0.69,2.5,6.58),Vector3(3.75,2.5,6.58),0.065,0.065,rail)
-	for j in 8:
-		drum(Vector3(2.69+0.138*j,0.06,6.58),0.098,0.087,2.41,trim if j%2 else paint,8)
-	box(1.02,0.01,6.65,1.6,0.012,1.8,trim)
-	box(1.0,0.2,8.5,1.6,2.2,0.09,rail)
-	box(1.07,0.27,8.46,1.46,2.06,0.04,0xacbec8)
+	if salon_id.is_empty():
+		_wall(Vector3(0.71,1.25,7.59),Vector3(0.09,2.5,2.0),wall_col)
+		bar(Vector3(0.69,2.5,6.58),Vector3(3.75,2.5,6.58),0.065,0.065,rail)
+		for j in 8:
+			drum(Vector3(2.69+0.138*j,0.06,6.58),0.098,0.087,2.41,trim if j%2 else paint,8)
+		box(1.02,0.01,6.65,1.6,0.012,1.8,trim)
+		box(1.0,0.2,8.5,1.6,2.2,0.09,rail)
+		box(1.07,0.27,8.46,1.46,2.06,0.04,0xacbec8)
 	# Counter, till, display, paper shopping bags.
 	_wall(Vector3(-2.17,0.475,3.54),Vector3(0.74,0.95,2.28),paint)
 	box(-2.62,0.95,2.31,0.9,0.085,2.46,WOOD if formal else trim)
@@ -87,12 +112,23 @@ func build(world, store: String, origin: Vector2, at: Vector2, normal: Vector2, 
 	box(-2.46,1.035,3.9,0.38,0.12,0.48,DARK)
 	box(-2.34,1.15,3.94,0.065,0.32,0.4,DARK)
 	box(-2.275,1.19,3.99,0.01,0.23,0.3,0x70b6a1)
-	for i in 2:
+	for i in (2 if salon_id.is_empty() else 0):
 		var z := 2.38+0.309*i
 		box(-2.43,1.034,z,0.23,0.244,0.28,wall_col if i else trim)
 		for j in 2:
 			bar(Vector3(-2.32,1.265,z+0.07+j*0.16),Vector3(-2.32,1.362,z+0.15),0.022,0.022,rail)
-	# Two bays of hanging clothes, one wall of folded stock.
+	if store == "pelu":
+		preload("res://scripts/pelu_sala.gd").furnish(self)
+	elif store == "dario":
+		preload("res://scripts/dario_sala.gd").furnish(self)
+	elif store == "tinf_barberia":
+		preload("res://scripts/primos_sala.gd").furnish(self)
+	elif store == "cantos":
+		preload("res://scripts/cantos_muestrario.gd").stock(self)
+	else:
+		_garments(store,paint,trim,formal,rail)
+
+func _garments(store: String, paint: int, trim: int, formal: bool, rail: int) -> void:
 	var palette := [paint,trim,0x456791,0xa53841,WHITE,0x508574,DARK]
 	for bay in 2:
 		var z0 := 0.44+bay*2.99
@@ -153,10 +189,6 @@ func build(world, store: String, origin: Vector2, at: Vector2, normal: Vector2, 
 	else:
 		for i in 3:
 			bar(Vector3(-1.6+i*0.52,0.28,D-0.05),Vector3(-0.53+i*0.52,2.35,D-0.05),0.16,0.06,trim)
-	_commit()
-	for node in get_children():
-		if node is VisualInstance3D:
-			node.layers = 1 << 10
 
 func _wall(mid: Vector3, size: Vector3, colour: int) -> void:
 	cbox(mid,size,colour)

@@ -123,6 +123,34 @@ func _con_uv(key) -> bool:
 	return st.get_meta("con_uv")
 
 ## everything built so far becomes meshes: one for each material
+# A street post drawn with the place's own palette. Keep its lettering
+# and collision on the same rigid body as the mesh. The solids of the
+# surrounding pavement and walls must stay where they were.
+func _street_post(draw: Callable, kind := "sign") -> void:
+	var building := _tools
+	_tools = {}
+	var first := get_child_count()
+	var walls := _solids()
+	var first_shape := walls.get_child_count()
+	draw.call()
+	assert(walls.get_child_count()==first_shape+1)
+	var shape := walls.get_child(first_shape) as CollisionShape3D
+	var post := RigidBody3D.new()
+	post.freeze = true
+	post.mass = 12.0
+	post.position = shape.position
+	shape.reparent(post,false)
+	shape.position = Vector3.ZERO
+	var model := Node3D.new()
+	model.transform = post.transform.affine_inverse()*transform
+	post.add_child(model)
+	while get_child_count()>first:
+		get_child(first).reparent(model,false)
+	_commit_merged(model)
+	_tools = building
+	W.add_child(post)
+	W.street_posts.append([post,kind])
+
 func _commit() -> void:
 	_commit_merged(self)
 
@@ -253,7 +281,7 @@ static func _tier(vs: PackedVector3Array) -> int:
 static func _finish(m) -> String:
 	if not (m is StandardMaterial3D):
 		return ""
-	var id: int = (m as Object).get_instance_id()
+	var id := Parts.finish_id(m)
 	if _fin.has(id):
 		return _fin[id]
 	var sm := m as StandardMaterial3D
@@ -324,6 +352,13 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, key, n: Vector3, uvs =
 ## each triangle goes hangs only on whether the frame it stands in is mirrored -- the sign of its determinant --,
 ## never on the box's size. `--cajas-viejas`: the six quads, to check that the places come out the same.)
 static var old_boxes := OS.get_cmdline_user_args().has("--cajas-viejas")
+## The Android template emits these triangles into the existing SurfaceTool.
+## Custom geometry, UVs and the portable renderer retain the scripted path.
+static var native_shapes := not OS.get_cmdline_user_args().has("--obra-portable") and \
+		ClassDB.class_has_method(&"SurfaceTool", &"matritellus_box") and \
+		ClassDB.class_has_method(&"SurfaceTool", &"matritellus_drum") and \
+		ClassDB.class_has_method(&"SurfaceTool", &"matritellus_ball")
+
 func box(x: float, y: float, z: float, w: float, h: float, d: float, key) -> void:
 	if w <= 0.0 or h <= 0.0 or d <= 0.0:
 		return
@@ -339,6 +374,9 @@ func box(x: float, y: float, z: float, w: float, h: float, d: float, key) -> voi
 	# out the same to the last corner, since that is how this change was checked: `--mundo-huella`)
 	if det != 0.0 and not old_boxes and lo.x != hi.x and lo.y != hi.y and lo.z != hi.z:
 		var st := _tool(key)
+		if native_shapes:
+			ClassDB.class_call_static(&"SurfaceTool", &"matritellus_box", st, _xf, lo, hi, det < 0.0)
+			return
 		var x1 := x + w
 		var y1 := y + h
 		var z1 := z + d
@@ -412,6 +450,9 @@ func drum(foot: Vector3, r0: float, r1: float, h: float, key, sides := 14) -> vo
 	if sides <= 0:
 		return
 	var st := _tool(key)
+	if native_shapes and not no_write and sides <= 4096:
+		ClassDB.class_call_static(&"SurfaceTool", &"matritellus_drum", st, _xf, foot, r0, r1, h, sides)
+		return
 	var bottom := _xf * foot
 	var top := _xf * (foot + Vector3(0, h, 0))
 	var up := (_xf.basis * Vector3.UP).normalized()
@@ -474,6 +515,9 @@ func ball(mid: Vector3, r: float, key, squash := 1.0, sides := 12, rings := 7) -
 	var grid := _ball_grid(sides, rings, squash)
 	var points: PackedVector3Array = grid[0]
 	var normals: PackedVector3Array = grid[1]
+	if native_shapes and not no_write and sides <= 4096 and rings <= 4096:
+		ClassDB.class_call_static(&"SurfaceTool", &"matritellus_ball", _tool(key), _xf, mid, r, points, normals, sides)
+		return
 	var placed := PackedVector3Array()
 	placed.resize(points.size())
 	for i in range(points.size()):

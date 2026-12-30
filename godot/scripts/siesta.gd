@@ -44,10 +44,15 @@ var chip: Array = [RenderingServer.get_video_adapter_name(), RenderingServer.get
 ## when it is seen (29 Dec 2026)
 func _frail() -> bool:
 	var who := ("%s %s" % chip).to_lower()
-	return "powervr" in who or "imagination" in who
+	return "powervr" in who or "imagination" in who or "bxm-8-256" in who
+
+## Also cover the independent weather preview, even with shadows off.
+## A previous graphics failure must not replay it on the recovery boot.
+func skip_previews() -> bool:
+	return Settings.compact_memory or Settings.skip_tour() or ((forced or OS.has_feature("android")) and _frail())
 
 func _here() -> bool:
-	return _phone() and not _frail()
+	return _phone() and not Settings.compact_memory and not _frail()
 
 ## only where shadows make a phone's renderer start again
 func _phone() -> bool:

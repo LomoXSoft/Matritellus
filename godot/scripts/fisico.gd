@@ -59,6 +59,51 @@ func _record() -> Dictionary:
 		d.erase("fitness")
 	return d
 
+# Only a meal actually eaten at the counter counts. Delivered orders,
+# food from the market and gifts in the bag are not restaurant visits.
+func ate_at(id: String) -> void:
+	if not G.coop and id in ["henry","javi"]:
+		_record().get_or_add("regular",{})[id] = true
+
+# All the clothes shops know the same gossip. Compare visible changes
+# against the previous fitting, never the temporary clothes in the mirror.
+func fitting() -> Array:
+	if G.coop:
+		return []
+	var d := _record()
+	var build := shape()
+	var waist: int = 3 if build==Forms.TERNESCO else G.comida.width()
+	var last: int = d.get("tailor_waist",waist)
+	var was_strong: bool = d.get("tailor_strong",build==Forms.MAZAO)
+	d.tailor_waist = waist
+	d.tailor_strong = build==Forms.MAZAO
+	var kind := ""
+	if build==Forms.MAZAO and not was_strong:
+		kind = "strong"
+	elif waist!=last:
+		kind = "gain" if waist>last else "slim"
+	else:
+		return []
+	var quotes: Array = Loc.t("fit_"+kind)
+	var choices: Array = []
+	choices.assign(range(quotes.size()))
+	if kind=="gain":
+		var regular: Dictionary = d.get("regular",{})
+		if regular.has("henry"): choices.append("henry")
+		if regular.has("javi"): choices.append("javi")
+		if regular.has("henry") and regular.has("javi"):
+			if not d.get("heard_both",false):
+				d.heard_both = true
+				d.last_gain = "both"
+				return Loc.t("fit_both")
+			choices.append("both")
+	var key := "last_"+kind
+	var previous = d.get(key,-1)
+	choices.erase(previous if previous is String else int(previous))
+	var pick = choices.pick_random()
+	d[key] = pick
+	return Loc.t("fit_"+pick) if pick is String else [quotes[pick]]
+
 ## a bar for the bag: "strength", "stamina" or "excess"
 func level(what: String) -> int:
 	return int(_record()[what]) if G.stats.has(KEY) and not G.coop else 0

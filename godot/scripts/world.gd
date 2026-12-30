@@ -2,70 +2,15 @@ extends Node3D
 ## Builds the static town from MapData: ground, land use, streets, real building footprints (Catastro),
 ## trees, landmarks — and the static physics colliders for all of it.
 
+var _place_code = preload("res://scripts/guiones_carga.gd").new("res://scripts/guiones_lugares.gd")
 const Parts = preload("res://scripts/parts.gd")
 const Tex = preload("res://scripts/texturas.gd")
 const Tela = preload("res://scripts/tela.gd")
-const PlazaS = preload("res://scripts/plaza.gd")
-const CoopS = preload("res://scripts/coop.gd")
-const IglesiaS = preload("res://scripts/iglesia.gd")
-const SaludS = preload("res://scripts/salud.gd")
-const PetrilS = preload("res://scripts/petril.gd")
-const MolinoS = preload("res://scripts/molino.gd")
-const TorosS = preload("res://scripts/toros.gd")
-const CalasanzS = preload("res://scripts/calasanz.gd")
-const FarmaciaS = preload("res://scripts/farmacia.gd")
-const CaridadS = preload("res://scripts/caridad.gd")
-const SantaAnaS = preload("res://scripts/santaana.gd")
-const ColegioS = preload("res://scripts/colegio.gd")
-const CuartelS = preload("res://scripts/cuartel.gd")
 const ComunalS = preload("res://scripts/comunal.gd")
-const ToledanoS = preload("res://scripts/toledano.gd")
-const KebabDeluxeS = preload("res://scripts/kebabdeluxe.gd")
-const RotondaS = preload("res://scripts/rotonda.gd")
-const IesS = preload("res://scripts/ies.gd")
-const MasAhorroS = preload("res://scripts/masahorro.gd")
-const NocheS = preload("res://scripts/noche.gd")
-const MerkocarryS = preload("res://scripts/merkocarry.gd")
-const CorreosS = preload("res://scripts/correos.gd")
-const FerialS = preload("res://scripts/ferial.gd")
 const BancoSanchoS = preload("res://scripts/bancosancho.gd")
-const MercamonaS = preload("res://scripts/mercamona.gd")
-const TodopizzaS = preload("res://scripts/todopizza.gd")
-const TeleDurumS = preload("res://scripts/teledurum.gd")
-const ChinosS = preload("res://scripts/chinos.gd")
-const TotiS = preload("res://scripts/toti.gd")
-const Salvador2S = preload("res://scripts/salvador2.gd")
-const CulturaS = preload("res://scripts/cultura.gd")
-const SebastianS = preload("res://scripts/sebastian.gd")
-const CristobalS = preload("res://scripts/cristobal.gd")
-const AlmazaraS = preload("res://scripts/almazara.gd")
-const AsadorS = preload("res://scripts/asador.gd")
-const RizeS = preload("res://scripts/rize.gd")
-const CuevasS = preload("res://scripts/cuevas.gd")
-const TravesiaS = preload("res://scripts/travesia.gd")
-const MatiasS = preload("res://scripts/matias.gd")
 const Ctol20S = preload("res://scripts/ctol20.gd")
 const RotondaEstacionS = preload("res://scripts/rotonda_estacion.gd")
-const CristopradoS = preload("res://scripts/cristoprado.gd")
-const ResidenciaS = preload("res://scripts/residencia.gd")
-const PaseoS = preload("res://scripts/paseo.gd")
-const SiloS = preload("res://scripts/silo.gd")
-const CasaFueraS = preload("res://scripts/casa_fuera.gd")
-const SopissS = preload("res://scripts/sopiss.gd")
-const ClinicaS = preload("res://scripts/clinica.gd")
-const Stana2S = preload("res://scripts/stana2.gd")
-const MiradorS = preload("res://scripts/mirador.gd")
-const BeigeS = preload("res://scripts/beige.gd")
-const MaxiprecioS = preload("res://scripts/maxiprecio.gd")
-const TetoqaS = preload("res://scripts/tetoqa.gd")
-const PisacastanaS = preload("res://scripts/pisacastana.gd")
-const OpticaS = preload("res://scripts/optica.gd")
-const EntradaS = preload("res://scripts/entrada.gd")
-const RotondaNorteS = preload("res://scripts/rotonda_norte.gd")
-const CementerioS = preload("res://scripts/cementerio.gd")
-const RequejoS = preload("res://scripts/requejo.gd")
 const CruceS = preload("res://scripts/cruce.gd")
-const ColegioPubS = preload("res://scripts/colegiopub.gd")
 const LapizS = preload("res://scripts/lapiz.gd")
 const MiguelAngelS = preload("res://scripts/miguelangel.gd")
 const ViveroS = preload("res://scripts/vivero.gd")
@@ -75,84 +20,18 @@ const PiscinaVerano = preload("res://scripts/piscina_verano.gd")
 var piscina_verano: PiscinaVerano
 const Climatizada := preload("res://scripts/climatizada.gd")
 var climatizada: Climatizada
-const PolideportivoS = preload("res://scripts/polideportivo.gd")
-const CampoNuevoS = preload("res://scripts/camponuevo.gd")
-const EstacionS = preload("res://scripts/estacion.gd")
-const EstacionParqueS = preload("res://scripts/estacion_parque.gd")
-const VeterinarioS = preload("res://scripts/veterinario.gd")
-const SorpassoS = preload("res://scripts/sorpasso.gd")
-const TorreAguaS = preload("res://scripts/torreagua.gd")
-const RealBancoS = preload("res://scripts/real_banco.gd")
-const RealEntradaS = preload("res://scripts/real_entrada.gd")
-const RealJoyaS = preload("res://scripts/real_joya.gd")
-const RealChuchesS = preload("res://scripts/real_chuches.gd")
-const RealBarS = preload("res://scripts/real_bar.gd")
-const RealGrisS = preload("res://scripts/real_gris.gd")
-const RealPasoS = preload("res://scripts/real_paso.gd")
-const RealMiradorS = preload("res://scripts/real_mirador.gd")
-const RealEsquinaS = preload("res://scripts/real_esquina.gd")
-const RealParroquiaS = preload("res://scripts/real_parroquia.gd")
-const RealCruceS = preload("res://scripts/real_cruce.gd")
-const RealLadrilloS = preload("res://scripts/real_ladrillo.gd")
-const RealGarraS = preload("res://scripts/real_garra.gd")
-const RealPortonS = preload("res://scripts/real_porton.gd")
-const RealPalmaS = preload("res://scripts/real_palma.gd")
-const PalmaEstancoS = preload("res://scripts/palma_estanco.gd")
-const Vet2S = preload("res://scripts/vet2.gd")
-const RealOcreS = preload("res://scripts/real_ocre.gd")
-const RealGradosS = preload("res://scripts/real_grados.gd")
-const RealLargoS = preload("res://scripts/real_largo.gd")
-const RealBlancaS = preload("res://scripts/real_blanca.gd")
-const RealSalvadorS = preload("res://scripts/real_salvador.gd")
-const RealCasonaS = preload("res://scripts/real_casona.gd")
-const RealCorralS = preload("res://scripts/real_corral.gd")
-const RealMarcosS = preload("res://scripts/real_marcos.gd")
-const RealDanyS = preload("res://scripts/real_dany.gd")
-const RealTorreS = preload("res://scripts/real_torre.gd")
-const SalvViejaS = preload("res://scripts/salv_vieja.gd")
-const SalvSolarS = preload("res://scripts/salv_solar.gd")
 const SalvCuatroS = preload("res://scripts/salv_cuatro.gd")
 const SalvBarS = preload("res://scripts/salv_bar.gd")
-const SalvEsquinaS = preload("res://scripts/salv_esquina.gd")
-const SalvBazarS = preload("res://scripts/salv_bazar.gd")
-const SalvTreceS = preload("res://scripts/salv_trece.gd")
-const SalvQuinceS = preload("res://scripts/salv_quince.gd")
-const SalvDiecisieteS = preload("res://scripts/salv_diecisiete.gd")
-const SalvDiecinueveS = preload("res://scripts/salv_diecinueve.gd")
-const SalvVeintiunoS = preload("res://scripts/salv_veintiuno.gd")
-const SalvLaborS = preload("res://scripts/salv_labor.gd")
 const SalvCervantesS = preload("res://scripts/salv_cervantes.gd")
-const TinfTreceS = preload("res://scripts/tinf_trece.gd")
-const TinfBarberiaS = preload("res://scripts/tinf_barberia.gd")
-const TinfCatorceS = preload("res://scripts/tinf_catorce.gd")
-const TinfSolarS = preload("res://scripts/tinf_solar.gd")
-const TinfDieciseisS = preload("res://scripts/tinf_dieciseis.gd")
-const TinfC18S = preload("res://scripts/tinf_c18.gd")
-const TinfC20S = preload("res://scripts/tinf_c20.gd")
-const TinfC22S = preload("res://scripts/tinf_c22.gd")
 const TinfC7S = preload("res://scripts/tinf_c7.gd")
 const PlasticosS = preload("res://scripts/plasticos.gd")
 const HostalS = preload("res://scripts/hostal.gd")
-const TinfOpticaS = preload("res://scripts/tinf_optica.gd")
-const TinfFarmaciaS = preload("res://scripts/tinf_farmacia.gd")
-const TinfMuralS = preload("res://scripts/tinf_mural.gd")
-const VinasParqueS = preload("res://scripts/vinas_parque.gd")
-const VinX2S = preload("res://scripts/vin_x2.gd")
-const PaloMuroS = preload("res://scripts/palo_muro.gd")
-const PaloIsletaS = preload("res://scripts/palo_isleta.gd")
-const RealVallaS = preload("res://scripts/real_valla.gd")
-const RealPaloS = preload("res://scripts/real_palo.gd")
-const SalvAtrioS = preload("res://scripts/salv_atrio.gd")
-const ArcosPiedraS = preload("res://scripts/arcos_piedra.gd")
-const PancartaS = preload("res://scripts/pancarta.gd")
 const Detalles = preload("res://scripts/detalles.gd")
 const Toro = preload("res://scripts/toro.gd")
 const Empedrado = preload("res://scripts/empedrado.gd")
 const CamEmpedrado = preload("res://scripts/camunas_empedrado.gd")      # Camuñas (a town to travel to, MapData.town): its paving,
 const CamRelojS = preload("res://scripts/camunas_reloj.gd")             # its town clock,
 const CamPlazaS = preload("res://scripts/camunas_plaza.gd")             # the clock's square
-const CamIglesiaS = preload("res://scripts/camunas_iglesia.gd")         # and its church
-const CamParadasS = preload("res://scripts/camunas_paradas.gd")         # its bus shelters
 const Matojos = preload("res://scripts/matojos.gd")
 const Campo = preload("res://scripts/campo.gd")
 const Fachadas = preload("res://scripts/fachadas.gd")
@@ -167,9 +46,10 @@ var mill_blades: Node3D
 ## random when a game begins (game.gd): a hand-built car park or square of its own (the Polideportivo's car park; Pretil
 ## and Sistemas, 28 Nov 2026). Filled by the hand-built places while the town is built, before props.gd places things.
 var sin_muebles: Array = []
+var street_posts: Array = []    # [rigid body, kind] pending registration with props
 var extra_props: Array = []       # [kind, where (Vector2), heading, variant]: street furniture that hand-built places saw in their photos (props.gd stands it there, to be knocked over like the rest)
 var hand_tags: Array = []         # [where (Vector2, on the wall), outwards (Vector2), room (m), ground y]: walls a house built by hand saw graffiti on in its photo (casas.gd "pintada"; props.gd gives them a peña's tag before any other)
-var extra_ramps: Array = []       # [where (Vector2), heading]: builders' skips with boards against them (props.gd makes ramps of them)
+var extra_ramps: Array = []       # [where (Vector2), heading, compact]: builders' skips with boards against them (props.gd makes ramps of them)
 var extra_terrazas: Array = []    # [centre, direction] of terrazas that hand-built places want (props.gd furnishes them)
 var _hands: Array = []           # [hour hand, minute hand] for each face of the plaza clock
 var tree_info: Array = []       # per tree: {p, kind, s, leaf_i, shape, down}
@@ -287,6 +167,10 @@ var cash_mover
 var alameda_decoracion
 var aldonza
 var koketa
+var cantos
+var pelu
+var gruta
+var dario
 var amv
 var disfraces
 var romeral
@@ -372,6 +256,8 @@ var atajo_plata               # the fourth: across the building site from San Cr
 var atajo_sopiss              # the fifth: through Seguros Sopiss's front, its office and the yard behind, out by tinf_c7's garage (atajo_sopiss.gd)
 var atajo_sol                 # the sixth: from the end of the Calle del Sol through the yards, out on a curve up the Camino Hondo (atajo_sol.gd)
 var atajo_gallinero
+var atajo_arcos
+var atajo_arroyuelo
 var atajo_bienvenida          # the seventh: from the Travesía del Cristo on one S through a block into the Calle de Bienvenida (atajo_bienvenida.gd)
 var esqueleto                  # the abandoned skeleton of flats on the Calle de Don Pedro de Castilla (dpc_esqueleto.gd)
 var travesia_obra              # the concrete frame nobody finished on the corner of the Travesía de Santa Ana with the Batalla del Salado (travesia_obra.gd, on esqueleto.gd)
@@ -421,39 +307,24 @@ var valdehierro                     # the road to the hermitage of Valdehierro a
 const AlmacenMonjasS := preload("res://scripts/almacen_monjas.gd")
 var almacen_monjas                  # the builders' yard of the Calle de las Monjas (almacen_monjas.gd)
 var solar_ugena                     # the empty plot of Tembleque and Ugena (solar_ugena.gd)
-const SanRafaelS := preload("res://scripts/san_rafael.gd")
 var san_rafael := []                # San Rafael by Fray Petronilo Cobo and the Clavel: the walled plots (san_rafael.gd, one node a part)
-const CalleLabradoresS := preload("res://scripts/calle_labradores.gd")
 var calle_labradores := []          # the Calle de los Labradores (calle_labradores.gd, one node a part)
-const ClavelNorteS := preload("res://scripts/clavel_norte.gd")
 var clavel_norte := []           # the old Madrid road north of the Clavel (clavel_norte.gd, one node a part)
-const SolaresMariaS := preload("res://scripts/solares_maria.gd")
 var solares_maria := []          # the empty plots of the Calle de la Santa María (solares_maria.gd, one node a part)
-const AngelesFinS := preload("res://scripts/angeles_fin.gd")
 var angeles_fin := []             # the end of the Calle de los Ángeles (angeles_fin.gd, one node a part)
-const SegadoresFinS := preload("res://scripts/segadores_fin.gd")
 var segadores_fin := []           # the end of the Calle de los Segadores (segadores_fin.gd, one node a part)
-const SenorioS := preload("res://scripts/senorio.gd")
 var senorio := []                 # the old Madrid road by the north inn (senorio.gd, one node a part)
-const ClavelCruceS := preload("res://scripts/clavel_cruce.gd")
 var clavel_cruce := []            # the crossing of the Clavel with the old Madrid road (clavel_cruce.gd, one node a part)
-const SantaMargaritaS := preload("res://scripts/santa_margarita.gd")
 var santa_margarita := []         # the Calle de Santa Margarita and the bare ground at its end (santa_margarita.gd, one node a part)
-const CurtidoresCallesS := preload("res://scripts/curtidores_calles.gd")
 var curtidores_calles := []         # the empty streets of the Curtidores estate (curtidores_calles.gd, one node a part)
-const SolaresAmarS := preload("res://scripts/solares_amar.gd")
 var solares_amar := []         # the two empty plots of the Calle del Amarguillo (solares_amar.gd, one node a part)
-const SalinasS := preload("res://scripts/salinas.gd")
 var salinas := []              # the Calle de Pedro Salinas: the walls of the bend, its two plots, the edge of the grove (salinas.gd, one node a part)
-const AntiguaBuenS := preload("res://scripts/antigua_buen.gd")
 var antigua_buen := []              # the old Madrid road by the Calle del Buen Suceso: fences, the inn's asphalt, the stream's parapet, the furniture works' yard (antigua_buen.gd, one node a part)
-const MartinS := preload("res://scripts/martin.gd")
 var martin := []                    # the Avenida de Martín Descalzo: the little park, the open plot, the Calle de Camilo José Cela, the lanes (martin.gd, one node a part)
 const DulcineaS := preload("res://scripts/dulcinea.gd")
 var dulcinea := []                  # the Calle de Dulcinea del Toboso between its houses: walls, gates, plots, the fork, the low store (dulcinea.gd, one node a part)
 const SilosS := preload("res://scripts/silos.gd")
 var silos := []                     # the way out by the Constitución: the yard of the silos, the stone house, the brick wall, the field's fence (silos.gd, one node a part)
-const OrtegaS := preload("res://scripts/ortega.gd")
 var ortega := []                    # Ortega y Gasset by the old road: the fences, the yard of the big stores, the lorry ground (ortega.gd, one node a part)
 const JuanBuenS := preload("res://scripts/juan_buen.gd")
 var juan_buen := []                 # Juan XXIII and Buen Suceso: the walls, the winery's heap, the bakery's yard (juan_buen.gd, one node a part)
@@ -503,7 +374,38 @@ func build_steps() -> Array:
 			["the town clock", _cam_reloj], ["the church", _cam_iglesia], ["the clock's square", _cam_plaza], ["the bus shelters", _cam_paradas], ["trees", _trees],
 			["details", _build_details], ["dry plants", _build_matojos], ["vines", _build_campo], ["bounds", _bounds]]
 	return _fuera_wrap([["bodies", _build_begin], ["ground", _ground_timed], ["buildings", _buildings], ["houses", _houses], ["trees", _trees], ["windmill", _windmill],
-		["cooperative", _build_coop], ["plaza", _build_plaza], ["church", _build_church], ["health centre", _build_salud], ["the Petril", _build_petril], ["the old bullring", _build_toros], ["the nursery school", _build_calasanz], ["the pharmacy's row", _build_farmacia], ["the hermitage of the Caridad", _build_caridad], ["the convent of Santa Ana", _build_santaana], ["the old school", _build_colegio], ["the Tricornios' barracks", _build_cuartel], ["the people's university and the stationer's", _build_comunal], ["the Plazuela del Toledano", _build_toledano], ["Kebab Deluxe", _build_kebabdeluxe], ["the Tricornios' roundabout", _build_rotonda], ["the IES Valdeacero", _build_ies], ["the MasAhorro", _build_masahorro], ["the Noche", _build_noche], ["the bank and the copy shop", _build_bancosancho], ["the Merkocarry", _build_merkocarry], ["the post office", _build_correos], ["the fairground", _build_ferial],["the supermarket", _build_mercamona], ["the pizza house", _build_todopizza], ["the kebab house of Santa Ana", _build_teledurum], ["Boyo", _build_boyo], ["the grocer's at the point", _build_chinos], ["the pizzeria Toti", _build_toti], ["the corner house of the Salvador", _build_salvador2], ["the Casa Grande's block", _build_cultura], ["the hermitage of San Sebastián", _build_sebastian], ["the hermitage of San Cristóbal", _build_cristobal], ["the house of Matías Pérez", _build_matias], ["the house of the Camino de Toledo", _build_ctol20], ["the hermitage of the Cristo del Prado", _build_cristoprado], ["the old people's home of the Cristo", _build_residencia], ["the park of the Paseo del Cristo", _build_paseo], ["the Silo del Tío Anaranjao", _build_silo], ["the house you inherit", _build_casa_fuera], ["the oil mill", _build_almazara], ["the roast chicken shop", _build_asador], ["the Cafetería Rize", _build_rize], ["the dance hall of the old road", _build_cuevas], ["the Travesía del Clavel", _build_travesia], ["Seguros Sopiss", _build_sopiss], ["the dental clinic", _build_clinica], ["the white house of Santa Ana", _build_stana2], ["the house with the bay window", _build_mirador], ["the house north of the Salvador", _build_beige], ["the shop MaxiPrecio", _build_maxiprecio], ["the shop Tetoqa", _build_tetoqa], ["the shop Pisacastaña", _build_pisacastana], ["the optician Óptica Corsa", _build_optica], ["the signs at the north entrance", _build_entrada], ["the roundabout at the north entrance", _build_rotonda_norte], ["the cemetery", _build_cementerio], ["the Plaza de Jesús Requejo", _build_requejo], ["the crossroads' traffic lights", _build_cruce], ["San Agustin lamp", _build_barrio_farola], ["the Colegio Público", _build_colegiopub], ["the Taller Lápiz and Dulces San Paquito", _build_lapiz], ["the Burger Pizzería Miguel Ángel", _build_miguelangel], ["the Vivero de Empresas", _build_vivero], ["the duck park", _build_patos], ["the Polideportivo Municipal", _build_polideportivo], ["the football ground", _build_camponuevo], ["the bus station", _build_estacion], ["the veterinary clinic", _build_veterinario], ["the park behind the bus station", _build_estacion_parque], ["the bus station's roundabout", _build_rotonda_estacion], ["the pizzeria Los Sorpasso", _build_sorpasso], ["the water tower", _build_torre_agua], ["the bank's corner of the Calle Real", _build_real_banco], ["the way into the Calle Real", _build_real_entrada], ["the beer hall La Antigua Joya", _build_real_joya], ["the sweet shop's house of the Calle Real", _build_real_chuches], ["the bar of the Calle Real", _build_real_bar], ["the grey house of the Calle Real", _build_real_gris], ["the brick house of the Calle Real", _build_real_paso], ["the house of the glazed bays of the Calle Real", _build_real_mirador], ["the bank's corner of the Calle Real", _build_real_esquina], ["the white corner of the Calle Real", _build_real_parroquia], ["the crossing of the Calle Real with the Salvador", _build_real_cruce], ["the brick house of the Calle Real", _build_real_ladrillo], ["the drugstore Garra of the Calle Real", _build_real_garra], ["the tall house of the Calle Real", _build_real_porton], ["the corner house of the Calle Real with the Palma", _build_real_palma], ["the tobacconist's of the Calle de la Palma", _build_palma_estanco], ["the other vet", _build_vet2], ["the old ochre house of the Calle Real", _build_real_ocre], ["the brick house with the porch of the Calle Real", _build_real_grados], ["the long block of the Calle Real", _build_real_largo], ["the white house of the Calle Real", _build_real_blanca], ["the brick corner of the Salvador", _build_real_salvador], ["the big old house of the Calle Real", _build_real_casona], ["the yard walls of the Calle Real", _build_real_corral], ["the ochre house of the Calle Real", _build_real_marcos], ["the pastry shop of the Calle Real", _build_real_dany], ["the brick tower of the Calle Real", _build_real_torre], ["the old house of the Calle del Salvador", _build_salv_vieja], ["the walled plot of the Calle del Salvador", _build_salv_solar], ["houses 4 and 6 of the Calle del Salvador", _build_salv46], ["the corner house of the Calle del Salvador", _build_salv1], ["the Super Bazar's house of the Calle del Salvador", _build_salv11], ["house 13 of the Calle del Salvador", _build_salv13], ["house 15 of the Calle del Salvador", _build_salv15], ["house 17 of the Calle del Salvador", _build_salv17], ["house 19 of the Calle del Salvador", _build_salv19], ["house 21 of the Calle del Salvador", _build_salv21], ["the farmhouse block of the Salvador", _build_salvlabor], ["the corner block of the Salvador and the Cervantes", _build_salvcervantes], ["house 13 of the Teniente Infante", _build_tinftrece], ["house 14 of the Teniente Infante", _build_tinfcatorce], ["the walled plot of the Teniente Infante", _build_tinfsolar], ["the barber's shop of the Teniente Infante", _build_tinfbarberia], ["house 16 of the Teniente Infante", _build_tinfdieciseis], ["the optician's corner of the Teniente Infante", _build_tinfoptica], ["the chemist's corner of the Teniente Infante", _build_tinffarmacia], ["the mural corner of the Teniente Infante", _build_tinfmural], ["house 18 of the Teniente Infante", _build_tinfc18], ["house 20 of the Teniente Infante", _build_tinfc20], ["house 22 of the Teniente Infante", _build_tinfc22], ["the old houses on the corner of the Salvador", _build_tinfc7], ["the abandoned skeleton of the Calle de Don Pedro", _build_esqueleto], ["the two frames of the Calle de Toledo", _build_esqueletos_toledo], ["the Paseo de Sancho Álvarez", _build_sancho], ["the plastics works of the Viñas", _build_plasticos], ["the old hostal of the Carretera Antigua", _build_hostal], ["the petrol station of the Carretera Antigua", _build_pedroprix], ["the Tanatorio of the Carretera Antigua", _build_tanatorio], ["the co-op of the Carretera Antigua", _build_labradores], ["the south petrol station", _build_gasolinera], ["the cafe-bar of the south petrol station", _build_cafebar], ["the second funeral home", _build_tanatorio_sur], ["the car wash's petrol station", _build_autolavado], ["the petrol station by the roundabout", _build_gasolinera_europa], ["the public school of Santa Ana", _build_cpsana], ["the playground of the Calle de las Viñas", _build_vinasparque], ["the block of flats of the Viñas", _build_vinx2], ["the wall across from the nursery school", _build_palomuro], ["the traffic island of the Arroyuelo Medio", _build_paloisleta], ["the fenced plot of the Calle Real", _build_real_valla], ["the corner of the Calle Real and the Palo", _build_real_palo], ["the brick by the parish church", _build_salvatrio], ["the old stone building of the Arcos", _build_arcospiedra], ["the shortcut of the Clavel", _build_atajo_clavel], ["the shortcut of San Francisco", _build_atajo_sanfrancisco], ["the shortcut of the Pinta", _build_atajo_pinta], ["the shortcut of the Plata", _build_atajo_plata], ["the shortcut through Sopiss", _build_atajo_sopiss], ["the shortcut of the Sol", _build_atajo_sol], ["the shortcut to Bienvenida", _build_atajo_bienvenida], ["the hen yard off the Rollo", _build_atajo_gallinero], ["the fair banners", _build_pancartas], ["details", _build_details], ["dry plants", _build_matojos], ["vines", _build_campo], ["bounds", _bounds]])
+		["cooperative", _build_coop], ["plaza", _build_plaza], ["church", _build_church], ["health centre", _build_salud], ["the Petril", _build_petril], ["the old bullring", _build_toros], ["the nursery school", _build_calasanz], ["the pharmacy's row", _build_farmacia], ["the hermitage of the Caridad", _build_caridad], ["the convent of Santa Ana", _build_santaana], ["the old school", _build_colegio], ["the Tricornios' barracks", _build_cuartel], ["the people's university and the stationer's", _build_comunal], ["the Plazuela del Toledano", _build_toledano], ["Kebab Deluxe", _build_kebabdeluxe], ["the Tricornios' roundabout", _build_rotonda], ["the IES Valdeacero", _build_ies], ["the MasAhorro", _build_masahorro], ["the Noche", _build_noche], ["the bank and the copy shop", _build_bancosancho], ["the Merkocarry", _build_merkocarry], ["the post office", _build_correos], ["the fairground", _build_ferial],["the supermarket", _build_mercamona], ["the pizza house", _build_todopizza], ["the kebab house of Santa Ana", _build_teledurum], ["Boyo", _build_boyo], ["the grocer's at the point", _build_chinos], ["the pizzeria Toti", _build_toti], ["the corner house of the Salvador", _build_salvador2], ["the Casa Grande's block", _build_cultura], ["the hermitage of San Sebastián", _build_sebastian], ["the hermitage of San Cristóbal", _build_cristobal], ["the house of Matías Pérez", _build_matias], ["the house of the Camino de Toledo", _build_ctol20], ["the hermitage of the Cristo del Prado", _build_cristoprado], ["the old people's home of the Cristo", _build_residencia], ["the park of the Paseo del Cristo", _build_paseo], ["the Silo del Tío Anaranjao", _build_silo], ["the house you inherit", _build_casa_fuera], ["the oil mill", _build_almazara], ["the roast chicken shop", _build_asador], ["the Cafetería Rize", _build_rize], ["the dance hall of the old road", _build_cuevas], ["the Travesía del Clavel", _build_travesia], ["Seguros Sopiss", _build_sopiss], ["the dental clinic", _build_clinica], ["the white house of Santa Ana", _build_stana2], ["the house with the bay window", _build_mirador], ["the house north of the Salvador", _build_beige], ["the shop MaxiPrecio", _build_maxiprecio], ["the shop Tetoqa", _build_tetoqa], ["the shop Pisacastaña", _build_pisacastana], ["the optician Óptica Corsa", _build_optica], ["the signs at the north entrance", _build_entrada], ["the roundabout at the north entrance", _build_rotonda_norte], ["the cemetery", _build_cementerio], ["the Plaza de Jesús Requejo", _build_requejo], ["the crossroads' traffic lights", _build_cruce], ["San Agustin lamp", _build_barrio_farola], ["the Colegio Público", _build_colegiopub], ["the Taller Lápiz and Dulces San Paquito", _build_lapiz], ["the Burger Pizzería Miguel Ángel", _build_miguelangel], ["the Vivero de Empresas", _build_vivero], ["the duck park", _build_patos], ["the Polideportivo Municipal", _build_polideportivo], ["the football ground", _build_camponuevo], ["the bus station", _build_estacion], ["the veterinary clinic", _build_veterinario], ["the park behind the bus station", _build_estacion_parque], ["the bus station's roundabout", _build_rotonda_estacion], ["the pizzeria Los Sorpasso", _build_sorpasso], ["the water tower", _build_torre_agua], ["the bank's corner of the Calle Real", _build_real_banco], ["the way into the Calle Real", _build_real_entrada], ["the beer hall La Antigua Joya", _build_real_joya], ["the sweet shop's house of the Calle Real", _build_real_chuches], ["the bar of the Calle Real", _build_real_bar], ["the grey house of the Calle Real", _build_real_gris], ["the brick house of the Calle Real", _build_real_paso], ["the house of the glazed bays of the Calle Real", _build_real_mirador], ["the bank's corner of the Calle Real", _build_real_esquina], ["the white corner of the Calle Real", _build_real_parroquia], ["the crossing of the Calle Real with the Salvador", _build_real_cruce], ["the brick house of the Calle Real", _build_real_ladrillo], ["the drugstore Garra of the Calle Real", _build_real_garra], ["the tall house of the Calle Real", _build_real_porton], ["the corner house of the Calle Real with the Palma", _build_real_palma], ["the tobacconist's of the Calle de la Palma", _build_palma_estanco], ["the other vet", _build_vet2], ["the old ochre house of the Calle Real", _build_real_ocre], ["the brick house with the porch of the Calle Real", _build_real_grados], ["the long block of the Calle Real", _build_real_largo], ["the white house of the Calle Real", _build_real_blanca], ["the brick corner of the Salvador", _build_real_salvador], ["the big old house of the Calle Real", _build_real_casona], ["the yard walls of the Calle Real", _build_real_corral], ["the ochre house of the Calle Real", _build_real_marcos], ["the pastry shop of the Calle Real", _build_real_dany], ["the brick tower of the Calle Real", _build_real_torre], ["the old house of the Calle del Salvador", _build_salv_vieja], ["the walled plot of the Calle del Salvador", _build_salv_solar], ["houses 4 and 6 of the Calle del Salvador", _build_salv46], ["the corner house of the Calle del Salvador", _build_salv1], ["the Super Bazar's house of the Calle del Salvador", _build_salv11], ["house 13 of the Calle del Salvador", _build_salv13], ["house 15 of the Calle del Salvador", _build_salv15], ["house 17 of the Calle del Salvador", _build_salv17], ["house 19 of the Calle del Salvador", _build_salv19], ["house 21 of the Calle del Salvador", _build_salv21], ["the farmhouse block of the Salvador", _build_salvlabor], ["the corner block of the Salvador and the Cervantes", _build_salvcervantes], ["house 13 of the Teniente Infante", _build_tinftrece], ["house 14 of the Teniente Infante", _build_tinfcatorce], ["the walled plot of the Teniente Infante", _build_tinfsolar], ["the barber's shop of the Teniente Infante", _build_tinfbarberia], ["house 16 of the Teniente Infante", _build_tinfdieciseis], ["the optician's corner of the Teniente Infante", _build_tinfoptica], ["the chemist's corner of the Teniente Infante", _build_tinffarmacia], ["the mural corner of the Teniente Infante", _build_tinfmural], ["house 18 of the Teniente Infante", _build_tinfc18], ["house 20 of the Teniente Infante", _build_tinfc20], ["house 22 of the Teniente Infante", _build_tinfc22], ["the old houses on the corner of the Salvador", _build_tinfc7], ["the abandoned skeleton of the Calle de Don Pedro", _build_esqueleto], ["the two frames of the Calle de Toledo", _build_esqueletos_toledo], ["the Paseo de Sancho Álvarez", _build_sancho], ["the plastics works of the Viñas", _build_plasticos], ["the old hostal of the Carretera Antigua", _build_hostal], ["the petrol station of the Carretera Antigua", _build_pedroprix], ["the Tanatorio of the Carretera Antigua", _build_tanatorio], ["the co-op of the Carretera Antigua", _build_labradores], ["the south petrol station", _build_gasolinera], ["the cafe-bar of the south petrol station", _build_cafebar], ["the second funeral home", _build_tanatorio_sur], ["the car wash's petrol station", _build_autolavado], ["the petrol station by the roundabout", _build_gasolinera_europa], ["the public school of Santa Ana", _build_cpsana], ["the playground of the Calle de las Viñas", _build_vinasparque], ["the block of flats of the Viñas", _build_vinx2], ["the wall across from the nursery school", _build_palomuro], ["the traffic island of the Arroyuelo Medio", _build_paloisleta], ["the fenced plot of the Calle Real", _build_real_valla], ["the corner of the Calle Real and the Palo", _build_real_palo], ["the brick by the parish church", _build_salvatrio], ["the old stone building of the Arcos", _build_arcospiedra], ["the shortcut of the Clavel", _build_atajo_clavel], ["the shortcut of San Francisco", _build_atajo_sanfrancisco], ["the shortcut of the Pinta", _build_atajo_pinta], ["the shortcut of the Plata", _build_atajo_plata], ["the shortcut through Sopiss", _build_atajo_sopiss], ["the shortcut of the Sol", _build_atajo_sol], ["the shortcut to Bienvenida", _build_atajo_bienvenida], ["the hen yard off the Rollo", _build_atajo_gallinero], ["Arcos to Extremadura", _build_atajo_arcos], ["El salto del Arroyuelo", _build_atajo_arroyuelo], ["Los Arcos square", _build_plazoleta_arcos],
+		# Keep the board responsive between streets. Other towns have already returned.
+		["the fair banners", _build_pancartas],
+		["Terradas", _street_cerveceria_terradas],
+		["Paseo and Zurbaran", _street_paseo_sur],
+		["north avenue", _build_avenida_norte],
+		["Camino Hondo", _street_camino_hondo],
+		["N-IV fronts", _street_frentes_n4],
+		["N-IV yards", _street_explanadas_n4],
+		["N-IV buildings", _street_resto_n4],
+		["Suspiro and Rosa", _street_suspiro],
+		["Rosa south", _street_prolongacion],
+		["Cantarranas and Reina Sofia", _street_cantarranas],
+		["spares and Valdehierro", _street_recambios],
+		["Monjas and Ugena", _street_almacen_monjas],
+		["bodega and Juan XXIII", _street_traseras_bodega],
+		["Ortega and silos", _street_ortega],
+		["Dulcinea and Martin", _street_dulcinea],
+		["Buen Suceso and Salinas", _street_antigua_buen],
+		["Amarguillo and Curtidores", _street_solares_amar],
+		["Margarita and Clavel", _street_santa_margarita],
+		["Senorio and Segadores", _street_senorio],
+		["Angeles and Santa Maria", _street_angeles_fin],
+		["north Clavel and Labradores", _street_clavel_norte],
+		["San Rafael", _street_san_rafael],
+		["industrial road", _street_industrial_antigua],
+		["Villacanas exit", _street_salida_villacanas],
+		["corrales", _street_corrales],
+		["Tembleque exit", _street_tembleque_norte],
+		["Villacanas north", _street_villacanas_norte],
+		["east promenade", _street_paseo_este],
+		["details", _build_details], ["dry plants", _build_matojos], ["vines", _build_campo], ["bounds", _bounds]])
 
 ## SOLO MEDIDA (Optimización, Z1 of guion/plan_zonas.md, 13 Dec 2026): --sitios-fuera prints what each of Madridejos's
 ## places leaves outside its own node -- the walls of MapData.outlines, the decks, the lamps, the props, the terraces,
@@ -575,23 +477,38 @@ func _cam_plaza() -> void:
 func _cam_iglesia() -> void:
 	if not MapData.church.has("o"):
 		return
-	cam_iglesia = CamIglesiaS.new() # the church of the Asunción, from outside: its nave, its two towers, its three doors, its terrace
+	cam_iglesia = _place_code.scripts().CamIglesiaS.new() # the church of the Asunción, from outside: its nave, its two towers, its three doors, its terrace
 	cam_iglesia.build(self)
 
 func _cam_paradas() -> void:
-	cam_paradas = CamParadasS.build_all(self)      # (none in a town without the road they stand on)
+	cam_paradas = _place_code.scripts().CamParadasS.build_all(self)      # (none in a town without the road they stand on)
 
 ## Camuñas's streets paved in setts and brick, with their bollards, and its streets of concrete (camunas_empedrado.gd)
 func _cam_setts() -> void:
 	cam_empedrado = CamEmpedrado.add(self)
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_place_code.finish()
+	if what == NOTIFICATION_PREDELETE and lotes != null:
+		lotes.cache_join(true)
 	# reserve() runs before the first loading frame. The former institute only
 	# joins the scene in _build_ferial(), so cancellation can leave it unowned.
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(juventud) and juventud.get_parent() == null:
 		juventud.free()
 
+## The same plot may have several parts. Preserve map order and each
+## builder's original choice to take the first match or visit them all.
+var _plots_by_id := {}
+
 func _build_begin() -> void:
+	_plots_by_id.clear()
+	if MapData.town == "":
+		for hd in MapData.houses:
+			var id := String(hd["id"])
+			if not _plots_by_id.has(id):
+				_plots_by_id[id] = []
+			_plots_by_id[id].append(hd)
 	CentroDia.reserve()
 	_taperia_ready = Taperia.reserve()
 	preload("res://scripts/fachadas_farola.gd").reserve()
@@ -605,6 +522,9 @@ func _build_begin() -> void:
 	add_child(body)
 	tree_body = Node3D.new()
 	_tree_solids = {}
+	# build_steps loads the cache wrappers synchronously. Finish that
+	# work before starting another GDScript load on a worker.
+	_place_code.begin()
 	add_child(tree_body)
 
 ## The ground, a job at a time (the user, 17 Nov 2026: "Solo el suelo"): true while there are jobs left, a frame for the
@@ -632,31 +552,31 @@ func _ground_timed() -> bool:
 	return false
 
 func _build_coop() -> void:
-	coop = CoopS.new()              # the cooperative on the Avenida de la Constitución, hand-built too
+	coop = _place_code.scripts().CoopS.new()              # the cooperative on the Avenida de la Constitución, hand-built too
 	coop.build(self)
 
 func _build_plaza() -> void:
-	plaza = PlazaS.new()            # the Plaza del Ayuntamiento and the town hall, hand-built (it also owns the town clock)
+	plaza = _place_code.scripts().PlazaS.new()            # the Plaza del Ayuntamiento and the town hall, hand-built (it also owns the town clock)
 	plaza.build(self)
 
 func _build_church() -> void:
-	church = IglesiaS.new()         # the parish church, hand-built: "Paroecia Divini Salvatoris" over its door
+	church = _place_code.scripts().IglesiaS.new()         # the parish church, hand-built: "Paroecia Divini Salvatoris" over its door
 	church.build(self)
 	iglesia_dentro = load("res://scripts/iglesia_dentro.gd").new()      # its inside: nave, columns, vaults and apse (Eventos's mass reads its spots)
 	iglesia_dentro.build(self)
 
 func _build_salud() -> void:
-	salud = SaludS.new()            # the health centre, hand-built from the user's photos
+	salud = _place_code.scripts().SaludS.new()            # the health centre, hand-built from the user's photos
 	salud.build(self)
 
 func _build_petril() -> void:
-	petril = PetrilS.new()          # the old convent of San Francisco, its church and the raised square: the "Iglesia del Petril"
+	petril = _place_code.scripts().PetrilS.new()          # the old convent of San Francisco, its church and the raised square: the "Iglesia del Petril"
 	petril.build(self)
 
 func _build_toros() -> void:
 	if MapData.toros.is_empty():    # (a map baked before it: Catastro's round block stands there)
 		return
-	toros = TorosS.new()            # the old bullring between Prensa, San Agustín and Vista Alegre, in its two states
+	toros = _place_code.scripts().TorosS.new()            # the old bullring between Prensa, San Agustín and Vista Alegre, in its two states
 	toros.build(self)
 
 func _build_boyo() -> void:
@@ -667,93 +587,89 @@ func _build_boyo() -> void:
 			return
 
 func _build_chinos() -> void:
-	for hd in MapData.houses:        # (the grocer's at the point between San José and Santo Domingo: chinos.gd, on its house of the map)
-		if String(hd["id"]) == ChinosS.HOUSE:
-			chinos = ChinosS.new()
-			chinos.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().ChinosS.HOUSE, []):        # (the grocer's at the point between San José and Santo Domingo: chinos.gd, on its house of the map)
+		chinos = _place_code.scripts().ChinosS.new()
+		chinos.build(self, hd)
+		return
 
 func _build_toti() -> void:
-	for hd in MapData.houses:        # (the pizzeria of the Calle de Ramón y Cajal, "Pizzería Toti": toti.gd, on its house of the map)
-		if String(hd["id"]) == TotiS.HOUSE:
-			toti = TotiS.new()
-			toti.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().TotiS.HOUSE, []):        # (the pizzeria of the Calle de Ramón y Cajal, "Pizzería Toti": toti.gd, on its house of the map)
+		toti = _place_code.scripts().TotiS.new()
+		toti.build(self, hd)
+		return
 
 func _build_cultura() -> void:
 	if MapData.cultura.is_empty():   # (a map baked before it: Catastro's parcel still stands there)
 		return
-	cultura = CulturaS.new()         # (the Casa Grande, the library and the music school: cultura.gd)
+	cultura = _place_code.scripts().CulturaS.new()         # (the Casa Grande, the library and the music school: cultura.gd)
 	cultura.build(self)
 
 func _build_sebastian() -> void:
 	if MapData.sebastian.is_empty(): # (a map baked before it: Catastro's parcel still stands there)
 		return
-	sebastian = SebastianS.new()     # (the hermitage of San Sebastián and its park: sebastian.gd)
+	sebastian = _place_code.scripts().SebastianS.new()     # (the hermitage of San Sebastián and its park: sebastian.gd)
 	sebastian.build(self)
 
 func _build_cristobal() -> void:
 	if MapData.cristobal.is_empty(): # (a map baked before it: Catastro's building still stands there)
 		return
-	cristobal = CristobalS.new()     # (the little hermitage of San Cristóbal: cristobal.gd)
+	cristobal = _place_code.scripts().CristobalS.new()     # (the little hermitage of San Cristóbal: cristobal.gd)
 	cristobal.build(self)
 
 func _build_almazara() -> void:
 	if MapData.almazara.is_empty():  # (a map baked before it: Catastro's sheds still stand there)
 		return
-	almazara = AlmazaraS.new()       # (the oil mill of the road to Villacañas, "González de la Ruz": almazara.gd)
+	almazara = _place_code.scripts().AlmazaraS.new()       # (the oil mill of the road to Villacañas, "González de la Ruz": almazara.gd)
 	almazara.build(self)
 
 func _build_rize() -> void:
 	if MapData.rize.is_empty():      # (a map baked before it: Catastro's buildings still stand there)
 		return
-	rize = RizeS.new()               # (the Cafetería Rize and its alley, off the Avenida de Juan Carlos I: rize.gd)
+	rize = _place_code.scripts().RizeS.new()               # (the Cafetería Rize and its alley, off the Avenida de Juan Carlos I: rize.gd)
 	rize.build(self)
 
 func _build_cuevas() -> void:
 	if MapData.cuevas.is_empty():    # (a map baked before it: Catastro's building still stands there)
 		return
-	cuevas = CuevasS.new()           # (the dance hall of the old Madrid-Cádiz road, worn and restored: cuevas.gd)
+	cuevas = _place_code.scripts().CuevasS.new()           # (the dance hall of the old Madrid-Cádiz road, worn and restored: cuevas.gd)
 	cuevas.build(self)
 
 func _build_travesia() -> void:
 	if MapData.travesia.is_empty():  # (a map baked before it: the alley is still a street for cars)
 		return
-	travesia = TravesiaS.new()       # (the Travesía del Clavel, a raised walk between San Rafael and the Clavel: travesia.gd)
+	travesia = _place_code.scripts().TravesiaS.new()       # (the Travesía del Clavel, a raised walk between San Rafael and the Clavel: travesia.gd)
 	travesia.build(self)
 
 func _build_asador() -> void:
-	for hd in MapData.houses:        # (the roast chicken shop "Javi" of the Calle de los Arcos: asador.gd, on its house of the map)
-		if String(hd["id"]) == AsadorS.HOUSE:
-			asador = AsadorS.new()
-			asador.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().AsadorS.HOUSE, []):        # (the roast chicken shop "Javi" of the Calle de los Arcos: asador.gd, on its house of the map)
+		asador = _place_code.scripts().AsadorS.new()
+		asador.build(self, hd)
+		return
 
 func _build_residencia() -> void:
 	if MapData.residencia.is_empty(): # (a map baked before it: Catastro's block of it still stands there)
 		return
-	residencia = ResidenciaS.new()     # (the old people's home of the Cristo del Prado: residencia.gd)
+	residencia = _place_code.scripts().ResidenciaS.new()     # (the old people's home of the Cristo del Prado: residencia.gd)
 	residencia.build(self)
 
 func _build_casa_fuera() -> void:
-	for hd in MapData.houses:        # (the house you inherit, in its six states: casa_fuera.gd, on its house of the map)
-		if String(hd["id"]) == CasaFueraS.HOUSE:
-			casa_fuera = CasaFueraS.new()
-			casa_fuera.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().CasaFueraS.HOUSE, []):        # (the house you inherit, in its six states: casa_fuera.gd, on its house of the map)
+		casa_fuera = _place_code.scripts().CasaFueraS.new()
+		casa_fuera.build(self, hd)
+		return
 
 func _build_silo() -> void:
-	silo = SiloS.new()               # (the Silo del Tío Anaranjao: silo.gd, its wall found at load along the pavement; no rebake)
+	silo = _place_code.scripts().SiloS.new()               # (the Silo del Tío Anaranjao: silo.gd, its wall found at load along the pavement; no rebake)
 	silo.build(self)
 
 func _build_paseo() -> void:
-	paseo = PaseoS.new()             # (the park of the Paseo del Cristo: paseo.gd, laid over the map's ground, grass and footway; no rebake)
+	paseo = _place_code.scripts().PaseoS.new()             # (the park of the Paseo del Cristo: paseo.gd, laid over the map's ground, grass and footway; no rebake)
 	paseo.build(self)
 
 func _build_cristoprado() -> void:
 	if MapData.cristoprado.is_empty(): # (a map baked before it: Catastro's building still stands there whole)
 		return
-	cristoprado = CristopradoS.new()     # (the hermitage of the Cristo del Prado: cristoprado.gd)
+	cristoprado = _place_code.scripts().CristopradoS.new()     # (the hermitage of the Cristo del Prado: cristoprado.gd)
 	cristoprado.build(self)
 
 func _build_barrio_farola() -> void:
@@ -766,65 +682,59 @@ func _build_cruce() -> void:
 		cruce.build(self)
 
 func _build_beige() -> void:
-	for hd in MapData.houses:        # (the house north of the Salvador, at the crossroads of the traffic lights: beige.gd, on its house of the map)
-		if String(hd["id"]) == BeigeS.HOUSE:
-			beige = BeigeS.new()
-			beige.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().BeigeS.HOUSE, []):        # (the house north of the Salvador, at the crossroads of the traffic lights: beige.gd, on its house of the map)
+		beige = _place_code.scripts().BeigeS.new()
+		beige.build(self, hd)
+		return
 
 func _build_maxiprecio() -> void:
-	for hd in MapData.houses:        # (the clothes shop "MaxiPrecio" of the Calle de los Arcos: maxiprecio.gd, on its house of the map)
-		if String(hd["id"]) == MaxiprecioS.HOUSE:
-			maxiprecio = MaxiprecioS.new()
-			maxiprecio.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().MaxiprecioS.HOUSE, []):        # (the clothes shop "MaxiPrecio" of the Calle de los Arcos: maxiprecio.gd, on its house of the map)
+		maxiprecio = _place_code.scripts().MaxiprecioS.new()
+		maxiprecio.build(self, hd)
+		return
 
 func _build_tetoqa() -> void:
-	for hd in MapData.houses:        # (the accessories shop "Tetoqa" of the Calle de Santa Ana: tetoqa.gd, on its house of the map)
-		if String(hd["id"]) == TetoqaS.HOUSE:
-			tetoqa = TetoqaS.new()
-			tetoqa.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().TetoqaS.HOUSE, []):        # (the accessories shop "Tetoqa" of the Calle de Santa Ana: tetoqa.gd, on its house of the map)
+		tetoqa = _place_code.scripts().TetoqaS.new()
+		tetoqa.build(self, hd)
+		return
 
 func _build_pisacastana() -> void:
-	for hd in MapData.houses:        # (the shoe shop "Pisacastaña" of the Arcos and the Calle Argentina: pisacastana.gd, on its house of the map)
-		if String(hd["id"]) == PisacastanaS.HOUSE:
-			pisacastana = PisacastanaS.new()
-			pisacastana.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().PisacastanaS.HOUSE, []):        # (the shoe shop "Pisacastaña" of the Arcos and the Calle Argentina: pisacastana.gd, on its house of the map)
+		pisacastana = _place_code.scripts().PisacastanaS.new()
+		pisacastana.build(self, hd)
+		return
 
 func _build_cementerio() -> void:
-	cementerio = CementerioS.new()      # (the cemetery, off the map: reached through the gate of zonas.gd at the end of the old road)
+	cementerio = _place_code.scripts().CementerioS.new()      # (the cemetery, off the map: reached through the gate of zonas.gd at the end of the old road)
 	if not cementerio.build(self):
 		cementerio.free()
 		cementerio = null
 
 func _build_rotonda_norte() -> void:
-	rotonda_norte = RotondaNorteS.new()   # (the roundabout where the old road comes into the town from the north: rotonda_norte.gd, on the island of the ring road the map has there)
+	rotonda_norte = _place_code.scripts().RotondaNorteS.new()   # (the roundabout where the old road comes into the town from the north: rotonda_norte.gd, on the island of the ring road the map has there)
 	if not rotonda_norte.build(self):
 		rotonda_norte.free()
 		rotonda_norte = null
 
 func _build_entrada() -> void:
-	entrada = EntradaS.new()         # (the welcome wall with Don Quixote and the twinning sign, by the old road at the north entrance: entrada.gd, on bare ground)
+	entrada = _place_code.scripts().EntradaS.new()         # (the welcome wall with Don Quixote and the twinning sign, by the old road at the north entrance: entrada.gd, on bare ground)
 	entrada.build(self)
 
 func _build_optica() -> void:
-	for hd in MapData.houses:        # (the optician "Óptica Corsa" of the Calle del Salvador: optica.gd, on its house of the map)
-		if String(hd["id"]) == OpticaS.HOUSE:
-			optica = OpticaS.new()
-			optica.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().OpticaS.HOUSE, []):        # (the optician "Óptica Corsa" of the Calle del Salvador: optica.gd, on its house of the map)
+		optica = _place_code.scripts().OpticaS.new()
+		optica.build(self, hd)
+		return
 
 func _build_requejo() -> void:
-	for hd in MapData.houses:        # (the Red Cross's block and the park behind it, the Plaza de Jesús Requejo: requejo.gd, on its house of the map)
-		if String(hd["id"]) == RequejoS.HOUSE:
-			requejo = RequejoS.new()
-			requejo.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RequejoS.HOUSE, []):        # (the Red Cross's block and the park behind it, the Plaza de Jesús Requejo: requejo.gd, on its house of the map)
+		requejo = _place_code.scripts().RequejoS.new()
+		requejo.build(self, hd)
+		return
 
 func _build_colegiopub() -> void:
-	colegiopub = ColegioPubS.new()     # (the primary school of the Calle del Socorro: colegiopub.gd, on a block the map leaves empty)
+	colegiopub = _place_code.scripts().ColegioPubS.new()     # (the primary school of the Calle del Socorro: colegiopub.gd, on a block the map leaves empty)
 	colegiopub.build(self)
 
 func _build_lapiz() -> void:
@@ -859,212 +769,187 @@ func _build_polideportivo() -> void:
 	climatizada.build(self)
 	if MapData.polideportivo.is_empty(): # (a map baked before it: Catastro's box still stands there)
 		return
-	polideportivo = PolideportivoS.new() # (the Polideportivo Municipal: polideportivo.gd, and its inside polideportivo_dentro.gd)
+	polideportivo = _place_code.scripts().PolideportivoS.new() # (the Polideportivo Municipal: polideportivo.gd, and its inside polideportivo_dentro.gd)
 	polideportivo.build(self)
 
 func _build_estacion() -> void:
 	if MapData.estacion.is_empty():      # (a map baked before it: Catastro's block still stands there)
 		return
-	estacion = EstacionS.new()           # (the bus station: estacion.gd)
+	estacion = _place_code.scripts().EstacionS.new()           # (the bus station: estacion.gd)
 	estacion.build(self)
 
 func _build_torre_agua() -> void:
-	torre_agua = TorreAguaS.new()        # (the water tower past the south edge: torreagua.gd)
+	torre_agua = _place_code.scripts().TorreAguaS.new()        # (the water tower past the south edge: torreagua.gd)
 	torre_agua.build(self)
 
 func _build_real_banco() -> void:
-	for hd in MapData.houses:        # (the bank's corner of the pedestrian Calle Real: real_banco.gd, on its house of the map)
-		if String(hd["id"]) == RealBancoS.HOUSE:
-			real_banco = RealBancoS.new()
-			real_banco.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealBancoS.HOUSE, []):        # (the bank's corner of the pedestrian Calle Real: real_banco.gd, on its house of the map)
+		real_banco = _place_code.scripts().RealBancoS.new()
+		real_banco.build(self, hd)
+		return
 
 func _build_real_entrada() -> void:
-	real_entrada = RealEntradaS.new()        # (the way into the pedestrian Calle Real, after the bank's corner: real_entrada.gd)
+	real_entrada = _place_code.scripts().RealEntradaS.new()        # (the way into the pedestrian Calle Real, after the bank's corner: real_entrada.gd)
 	if not real_entrada.build(self):
 		real_entrada.free()
 		real_entrada = null
 
 func _build_real_joya() -> void:
-	for hd in MapData.houses:        # (the beer hall "La Antigua Joya" of the pedestrian Calle Real: real_joya.gd, on its house of the map)
-		if String(hd["id"]) == RealJoyaS.HOUSE:
-			real_joya = RealJoyaS.new()
-			real_joya.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealJoyaS.HOUSE, []):        # (the beer hall "La Antigua Joya" of the pedestrian Calle Real: real_joya.gd, on its house of the map)
+		real_joya = _place_code.scripts().RealJoyaS.new()
+		real_joya.build(self, hd)
+		return
 
 func _build_real_chuches() -> void:
-	for hd in MapData.houses:        # (the house of the sweet shop of the pedestrian Calle Real: real_chuches.gd, on its house of the map)
-		if String(hd["id"]) == RealChuchesS.HOUSE:
-			real_chuches = RealChuchesS.new()
-			real_chuches.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealChuchesS.HOUSE, []):        # (the house of the sweet shop of the pedestrian Calle Real: real_chuches.gd, on its house of the map)
+		real_chuches = _place_code.scripts().RealChuchesS.new()
+		real_chuches.build(self, hd)
+		return
 
 func _build_real_bar() -> void:
-	for hd in MapData.houses:        # (the bar of the pedestrian Calle Real: real_bar.gd, on its house of the map)
-		if String(hd["id"]) == RealBarS.HOUSE:
-			real_bar = RealBarS.new()
-			real_bar.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealBarS.HOUSE, []):        # (the bar of the pedestrian Calle Real: real_bar.gd, on its house of the map)
+		real_bar = _place_code.scripts().RealBarS.new()
+		real_bar.build(self, hd)
+		return
 
 func _build_real_gris() -> void:
-	for hd in MapData.houses:        # (the grey house of the pedestrian Calle Real: real_gris.gd, on its house of the map)
-		if String(hd["id"]) == RealGrisS.HOUSE:
-			real_gris = RealGrisS.new()
-			real_gris.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealGrisS.HOUSE, []):        # (the grey house of the pedestrian Calle Real: real_gris.gd, on its house of the map)
+		real_gris = _place_code.scripts().RealGrisS.new()
+		real_gris.build(self, hd)
+		return
 
 func _build_real_paso() -> void:
-	for hd in MapData.houses:        # (the brick house of the pedestrian Calle Real: real_paso.gd, on its house of the map)
-		if String(hd["id"]) == RealPasoS.HOUSE:
-			real_paso = RealPasoS.new()
-			real_paso.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealPasoS.HOUSE, []):        # (the brick house of the pedestrian Calle Real: real_paso.gd, on its house of the map)
+		real_paso = _place_code.scripts().RealPasoS.new()
+		real_paso.build(self, hd)
+		return
 
 func _build_real_mirador() -> void:
-	for hd in MapData.houses:        # (the house of the glazed bays of the pedestrian Calle Real: real_mirador.gd, on its house of the map)
-		if String(hd["id"]) == RealMiradorS.HOUSE:
-			real_mirador = RealMiradorS.new()
-			real_mirador.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealMiradorS.HOUSE, []):        # (the house of the glazed bays of the pedestrian Calle Real: real_mirador.gd, on its house of the map)
+		real_mirador = _place_code.scripts().RealMiradorS.new()
+		real_mirador.build(self, hd)
+		return
 
 func _build_real_esquina() -> void:
-	for hd in MapData.houses:        # (the bank's corner of the pedestrian Calle Real: real_esquina.gd, on its house of the map)
-		if String(hd["id"]) == RealEsquinaS.HOUSE:
-			real_esquina = RealEsquinaS.new()
-			real_esquina.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealEsquinaS.HOUSE, []):        # (the bank's corner of the pedestrian Calle Real: real_esquina.gd, on its house of the map)
+		real_esquina = _place_code.scripts().RealEsquinaS.new()
+		real_esquina.build(self, hd)
+		return
 
 func _build_real_parroquia() -> void:
-	for hd in MapData.houses:        # (the white corner of the pedestrian Calle Real: real_parroquia.gd, on its house of the map)
-		if String(hd["id"]) == RealParroquiaS.HOUSE:
-			real_parroquia = RealParroquiaS.new()
-			real_parroquia.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealParroquiaS.HOUSE, []):        # (the white corner of the pedestrian Calle Real: real_parroquia.gd, on its house of the map)
+		real_parroquia = _place_code.scripts().RealParroquiaS.new()
+		real_parroquia.build(self, hd)
+		return
 
 func _build_real_cruce() -> void:
-	real_cruce = RealCruceS.new()        # (the crossing of the pedestrian Calle Real with the Calle del Salvador: real_cruce.gd, read from the map)
+	real_cruce = _place_code.scripts().RealCruceS.new()        # (the crossing of the pedestrian Calle Real with the Calle del Salvador: real_cruce.gd, read from the map)
 	if not real_cruce.build(self):
 		real_cruce.free()
 		real_cruce = null
 
 func _build_real_ladrillo() -> void:
-	for hd in MapData.houses:        # (the brick house of the pedestrian Calle Real: real_ladrillo.gd, on its house of the map)
-		if String(hd["id"]) == RealLadrilloS.HOUSE:
-			real_ladrillo = RealLadrilloS.new()
-			real_ladrillo.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealLadrilloS.HOUSE, []):        # (the brick house of the pedestrian Calle Real: real_ladrillo.gd, on its house of the map)
+		real_ladrillo = _place_code.scripts().RealLadrilloS.new()
+		real_ladrillo.build(self, hd)
+		return
 
 func _build_real_garra() -> void:
-	for hd in MapData.houses:        # (the drugstore "Garra" of the pedestrian Calle Real: real_garra.gd, on its house of the map)
-		if String(hd["id"]) == RealGarraS.HOUSE:
-			real_garra = RealGarraS.new()
-			real_garra.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealGarraS.HOUSE, []):        # (the drugstore "Garra" of the pedestrian Calle Real: real_garra.gd, on its house of the map)
+		real_garra = _place_code.scripts().RealGarraS.new()
+		real_garra.build(self, hd)
+		return
 
 func _build_real_porton() -> void:
-	for hd in MapData.houses:        # (the tall house of the pedestrian Calle Real: real_porton.gd, on its house of the map)
-		if String(hd["id"]) == RealPortonS.HOUSE:
-			real_porton = RealPortonS.new()
-			real_porton.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealPortonS.HOUSE, []):        # (the tall house of the pedestrian Calle Real: real_porton.gd, on its house of the map)
+		real_porton = _place_code.scripts().RealPortonS.new()
+		real_porton.build(self, hd)
+		return
 
 func _build_real_palma() -> void:
-	for hd in MapData.houses:        # (the corner house of the Calle Real with the Palma: real_palma.gd, on its house of the map)
-		if String(hd["id"]) == RealPalmaS.HOUSE:
-			real_palma = RealPalmaS.new()
-			real_palma.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealPalmaS.HOUSE, []):        # (the corner house of the Calle Real with the Palma: real_palma.gd, on its house of the map)
+		real_palma = _place_code.scripts().RealPalmaS.new()
+		real_palma.build(self, hd)
+		return
 
 func _build_vet2() -> void:
-	for hd in MapData.houses:        # (the vet of the Avenida de la Constitución: vet2.gd, its way in on its house of the map)
-		if String(hd["id"]) == Vet2S.HOUSE:
-			vet2 = Vet2S.new()
-			vet2.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().Vet2S.HOUSE, []):        # (the vet of the Avenida de la Constitución: vet2.gd, its way in on its house of the map)
+		vet2 = _place_code.scripts().Vet2S.new()
+		vet2.build(self, hd)
+		return
 
 func _build_palma_estanco() -> void:
-	for hd in MapData.houses:        # (the tobacconist's of the Calle de la Palma: palma_estanco.gd, on its house of the map)
-		if String(hd["id"]) == PalmaEstancoS.HOUSE:
-			palma_estanco = PalmaEstancoS.new()
-			palma_estanco.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().PalmaEstancoS.HOUSE, []):        # (the tobacconist's of the Calle de la Palma: palma_estanco.gd, on its house of the map)
+		palma_estanco = _place_code.scripts().PalmaEstancoS.new()
+		palma_estanco.build(self, hd)
+		return
 
 func _build_real_ocre() -> void:
-	for hd in MapData.houses:        # (the old ochre house of the pedestrian Calle Real: real_ocre.gd, on its house of the map)
-		if String(hd["id"]) == RealOcreS.HOUSE:
-			real_ocre = RealOcreS.new()
-			real_ocre.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealOcreS.HOUSE, []):        # (the old ochre house of the pedestrian Calle Real: real_ocre.gd, on its house of the map)
+		real_ocre = _place_code.scripts().RealOcreS.new()
+		real_ocre.build(self, hd)
+		return
 
 func _build_real_grados() -> void:
-	for hd in MapData.houses:        # (the brick house with the porch of the pedestrian Calle Real: real_grados.gd, on its house of the map)
-		if String(hd["id"]) == RealGradosS.HOUSE:
-			real_grados = RealGradosS.new()
-			real_grados.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealGradosS.HOUSE, []):        # (the brick house with the porch of the pedestrian Calle Real: real_grados.gd, on its house of the map)
+		real_grados = _place_code.scripts().RealGradosS.new()
+		real_grados.build(self, hd)
+		return
 
 func _build_real_largo() -> void:
-	for hd in MapData.houses:        # (the long new block of the pedestrian Calle Real: real_largo.gd, on its house of the map)
-		if String(hd["id"]) == RealLargoS.HOUSE:
-			real_largo = RealLargoS.new()
-			real_largo.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealLargoS.HOUSE, []):        # (the long new block of the pedestrian Calle Real: real_largo.gd, on its house of the map)
+		real_largo = _place_code.scripts().RealLargoS.new()
+		real_largo.build(self, hd)
+		return
 
 func _build_real_blanca() -> void:
-	for hd in MapData.houses:        # (the white house of the pedestrian Calle Real: real_blanca.gd, on its house of the map)
-		if String(hd["id"]) == RealBlancaS.HOUSE:
-			real_blanca = RealBlancaS.new()
-			real_blanca.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealBlancaS.HOUSE, []):        # (the white house of the pedestrian Calle Real: real_blanca.gd, on its house of the map)
+		real_blanca = _place_code.scripts().RealBlancaS.new()
+		real_blanca.build(self, hd)
+		return
 
 func _build_real_salvador() -> void:
-	for hd in MapData.houses:        # (the brick corner of the Calle Real and the Salvador: real_salvador.gd, on its house of the map)
-		if String(hd["id"]) == RealSalvadorS.HOUSE:
-			real_salvador = RealSalvadorS.new()
-			real_salvador.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealSalvadorS.HOUSE, []):        # (the brick corner of the Calle Real and the Salvador: real_salvador.gd, on its house of the map)
+		real_salvador = _place_code.scripts().RealSalvadorS.new()
+		real_salvador.build(self, hd)
+		return
 
 func _build_real_casona() -> void:
-	for hd in MapData.houses:        # (the big old house on the corner of the Calle Real and the Salvador: real_casona.gd, on its house of the map)
-		if String(hd["id"]) == RealCasonaS.HOUSE:
-			real_casona = RealCasonaS.new()
-			real_casona.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealCasonaS.HOUSE, []):        # (the big old house on the corner of the Calle Real and the Salvador: real_casona.gd, on its house of the map)
+		real_casona = _place_code.scripts().RealCasonaS.new()
+		real_casona.build(self, hd)
+		return
 
 func _build_real_corral() -> void:
-	real_corral = RealCorralS.new()        # (the yard walls of the Calle Real between real_14 and real_16: real_corral.gd, no house of the map)
+	real_corral = _place_code.scripts().RealCorralS.new()        # (the yard walls of the Calle Real between real_14 and real_16: real_corral.gd, no house of the map)
 	real_corral.build(self)
 
 func _build_real_marcos() -> void:
-	for hd in MapData.houses:        # (the ochre house of the brown frames on the Calle Real: real_marcos.gd, on its house of the map)
-		if String(hd["id"]) == RealMarcosS.HOUSE:
-			real_marcos = RealMarcosS.new()
-			real_marcos.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealMarcosS.HOUSE, []):        # (the ochre house of the brown frames on the Calle Real: real_marcos.gd, on its house of the map)
+		real_marcos = _place_code.scripts().RealMarcosS.new()
+		real_marcos.build(self, hd)
+		return
 
 func _build_real_dany() -> void:
-	for hd in MapData.houses:        # (the pastry shop of the Calle Real: real_dany.gd, on its house of the map)
-		if String(hd["id"]) == RealDanyS.HOUSE:
-			real_dany = RealDanyS.new()
-			real_dany.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealDanyS.HOUSE, []):        # (the pastry shop of the Calle Real: real_dany.gd, on its house of the map)
+		real_dany = _place_code.scripts().RealDanyS.new()
+		real_dany.build(self, hd)
+		return
 
 func _build_real_torre() -> void:
-	for hd in MapData.houses:        # (the brick tower of the Calle Real: real_torre.gd, on its house of the map)
-		if String(hd["id"]) == RealTorreS.HOUSE:
-			real_torre = RealTorreS.new()
-			real_torre.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().RealTorreS.HOUSE, []):        # (the brick tower of the Calle Real: real_torre.gd, on its house of the map)
+		real_torre = _place_code.scripts().RealTorreS.new()
+		real_torre.build(self, hd)
+		return
 
 func _build_salv_vieja() -> void:
-	for hd in MapData.houses:        # (the old house of the Calle del Salvador: salv_vieja.gd, on its house of the map)
-		if String(hd["id"]) == SalvViejaS.HOUSE:
-			salv_vieja = SalvViejaS.new()
-			salv_vieja.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().SalvViejaS.HOUSE, []):        # (the old house of the Calle del Salvador: salv_vieja.gd, on its house of the map)
+		salv_vieja = _place_code.scripts().SalvViejaS.new()
+		salv_vieja.build(self, hd)
+		return
 
 func _build_salv_solar() -> void:
-	salv_solar = SalvSolarS.new()        # (the walled plot of the Calle del Salvador: salv_solar.gd, between two houses of the map)
+	salv_solar = _place_code.scripts().SalvSolarS.new()        # (the walled plot of the Calle del Salvador: salv_solar.gd, between two houses of the map)
 	salv_solar.build(self)
 
 func _build_salv46() -> void:
@@ -1077,52 +962,44 @@ func _build_salv46() -> void:
 			salv_bar.build(self, hd)
 
 func _build_salv1() -> void:
-	for hd in MapData.houses:        # (the corner house of the Calle del Salvador: salv_esquina.gd, on its house of the map)
-		if String(hd["id"]) == SalvEsquinaS.HOUSE:
-			salv_esquina = SalvEsquinaS.new()
-			salv_esquina.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().SalvEsquinaS.HOUSE, []):        # (the corner house of the Calle del Salvador: salv_esquina.gd, on its house of the map)
+		salv_esquina = _place_code.scripts().SalvEsquinaS.new()
+		salv_esquina.build(self, hd)
 
 func _build_salv11() -> void:
-	for hd in MapData.houses:        # (house 11 of the Calle del Salvador, the Super Bazar: salv_bazar.gd, on its house of the map)
-		if String(hd["id"]) == SalvBazarS.HOUSE:
-			salv_bazar = SalvBazarS.new()
-			salv_bazar.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().SalvBazarS.HOUSE, []):        # (house 11 of the Calle del Salvador, the Super Bazar: salv_bazar.gd, on its house of the map)
+		salv_bazar = _place_code.scripts().SalvBazarS.new()
+		salv_bazar.build(self, hd)
 
 func _build_salv13() -> void:
-	for hd in MapData.houses:        # (house 13 of the Calle del Salvador: salv_trece.gd, on its house of the map)
-		if String(hd["id"]) == SalvTreceS.HOUSE:
-			salv_trece = SalvTreceS.new()
-			salv_trece.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().SalvTreceS.HOUSE, []):        # (house 13 of the Calle del Salvador: salv_trece.gd, on its house of the map)
+		salv_trece = _place_code.scripts().SalvTreceS.new()
+		salv_trece.build(self, hd)
 
 func _build_salv15() -> void:
-	for hd in MapData.houses:        # (house 15 of the Calle del Salvador: salv_quince.gd, on its house of the map)
-		if String(hd["id"]) == SalvQuinceS.HOUSE:
-			salv_quince = SalvQuinceS.new()
-			salv_quince.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().SalvQuinceS.HOUSE, []):        # (house 15 of the Calle del Salvador: salv_quince.gd, on its house of the map)
+		salv_quince = _place_code.scripts().SalvQuinceS.new()
+		salv_quince.build(self, hd)
 
 func _build_salv17() -> void:
-	for hd in MapData.houses:        # (house 17 of the Calle del Salvador: salv_diecisiete.gd, on its house of the map)
-		if String(hd["id"]) == SalvDiecisieteS.HOUSE:
-			salv_diecisiete = SalvDiecisieteS.new()
-			salv_diecisiete.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().SalvDiecisieteS.HOUSE, []):        # (house 17 of the Calle del Salvador: salv_diecisiete.gd, on its house of the map)
+		salv_diecisiete = _place_code.scripts().SalvDiecisieteS.new()
+		salv_diecisiete.build(self, hd)
 
 func _build_salv19() -> void:
-	for hd in MapData.houses:        # (house 19 of the Calle del Salvador: salv_diecinueve.gd, on its house of the map)
-		if String(hd["id"]) == SalvDiecinueveS.HOUSE:
-			salv_diecinueve = SalvDiecinueveS.new()
-			salv_diecinueve.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().SalvDiecinueveS.HOUSE, []):        # (house 19 of the Calle del Salvador: salv_diecinueve.gd, on its house of the map)
+		salv_diecinueve = _place_code.scripts().SalvDiecinueveS.new()
+		salv_diecinueve.build(self, hd)
 
 func _build_salv21() -> void:
-	for hd in MapData.houses:        # (house 21 of the Calle del Salvador: salv_veintiuno.gd, on its house of the map)
-		if String(hd["id"]) == SalvVeintiunoS.HOUSE:
-			salv_veintiuno = SalvVeintiunoS.new()
-			salv_veintiuno.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().SalvVeintiunoS.HOUSE, []):        # (house 21 of the Calle del Salvador: salv_veintiuno.gd, on its house of the map)
+		salv_veintiuno = _place_code.scripts().SalvVeintiunoS.new()
+		salv_veintiuno.build(self, hd)
 
 func _build_salvlabor() -> void:
-	for hd in MapData.houses:        # (the farmhouse block of the Salvador and the Cervantes: salv_labor.gd, on cervantes_1)
-		if String(hd["id"]) == SalvLaborS.HOUSE:
-			salv_labor = SalvLaborS.new()
-			salv_labor.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().SalvLaborS.HOUSE, []):        # (the farmhouse block of the Salvador and the Cervantes: salv_labor.gd, on cervantes_1)
+		salv_labor = _place_code.scripts().SalvLaborS.new()
+		salv_labor.build(self, hd)
 
 func _build_salvcervantes() -> void:
 	for hd in MapData.houses:        # (the corner block of the Salvador and the Cervantes, south side: salv_cervantes.gd, on cervantes_2)
@@ -1133,6 +1010,15 @@ func _build_salvcervantes() -> void:
 				aldonza = ModaLocal.new()
 				var axis: Vector2 = salv_cervantes._m.direction_to(salv_cervantes._w)
 				aldonza.build(self, "aldonza", salv_cervantes._m, axis, SalvCervantesS.SHOP_A[1]-SalvCervantesS.SHOP_DOOR/2, Vector2(2150,-1040))
+		elif hd.id == "stana_75":
+			dario = preload("res://scripts/dario.gd").new()
+			dario.build_shop(self,hd)
+		elif hd.id == "mirasierra_1":
+			gruta = preload("res://scripts/gruta.gd").new()
+			gruta.build_shop(self,hd)
+		elif hd.id == "real_58":
+			pelu = preload("res://scripts/peluqueria_garaje.gd").new()
+			pelu.build_shop(self,hd)
 		elif ModaLocal.PARCELS.has(hd.id):
 			var store = ModaLocal.new()
 			store.build_parcel(self, hd)
@@ -1143,58 +1029,49 @@ func _build_salvcervantes() -> void:
 			set(furniture.id, furniture)
 
 func _build_tinftrece() -> void:
-	for hd in MapData.houses:        # (house 13 of the Calle del Teniente Infante and the churros bar, north side: tinf_trece.gd, on tinf_13)
-		if String(hd["id"]) == TinfTreceS.HOUSE:
-			tinf_trece = TinfTreceS.new()
-			tinf_trece.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfTreceS.HOUSE, []):        # (house 13 of the Calle del Teniente Infante and the churros bar, north side: tinf_trece.gd, on tinf_13)
+		tinf_trece = _place_code.scripts().TinfTreceS.new()
+		tinf_trece.build(self, hd)
 
 func _build_tinfbarberia() -> void:
-	for hd in MapData.houses:        # (the barber's shop and its pole on house 15 of the Calle del Teniente Infante, in the generic house's hole: tinf_barberia.gd)
-		if String(hd["id"]) == TinfBarberiaS.HOUSE:
-			tinf_barberia = TinfBarberiaS.new()
-			tinf_barberia.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfBarberiaS.HOUSE, []):        # (the barber's shop and its pole on house 15 of the Calle del Teniente Infante, in the generic house's hole: tinf_barberia.gd)
+		tinf_barberia = _place_code.scripts().TinfBarberiaS.new()
+		tinf_barberia.build(self, hd)
 
 func _build_tinfcatorce() -> void:
-	for hd in MapData.houses:        # (house 14 of the Calle del Teniente Infante, the casino, south side: tinf_catorce.gd, on tinf_14)
-		if String(hd["id"]) == TinfCatorceS.HOUSE:
-			tinf_catorce = TinfCatorceS.new()
-			tinf_catorce.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfCatorceS.HOUSE, []):        # (house 14 of the Calle del Teniente Infante, the casino, south side: tinf_catorce.gd, on tinf_14)
+		tinf_catorce = _place_code.scripts().TinfCatorceS.new()
+		tinf_catorce.build(self, hd)
 
 func _build_tinfoptica() -> void:
-	for hd in MapData.houses:        # (the corner block of the Teniente Infante with the Cervantes, the optician's: tinf_optica.gd, on cerv_b709)
-		if String(hd["id"]) == TinfOpticaS.HOUSE:
-			tinf_optica = TinfOpticaS.new()
-			tinf_optica.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfOpticaS.HOUSE, []):        # (the corner block of the Teniente Infante with the Cervantes, the optician's: tinf_optica.gd, on cerv_b709)
+		tinf_optica = _place_code.scripts().TinfOpticaS.new()
+		tinf_optica.build(self, hd)
 
 func _build_tinffarmacia() -> void:
-	for hd in MapData.houses:        # (the corner block of the Teniente Infante with the Av. de Castilla-La Mancha, the chemist's: tinf_farmacia.gd, on castilla_b007)
-		if String(hd["id"]) == TinfFarmaciaS.HOUSE:
-			tinf_farmacia = TinfFarmaciaS.new()
-			tinf_farmacia.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfFarmaciaS.HOUSE, []):        # (the corner block of the Teniente Infante with the Av. de Castilla-La Mancha, the chemist's: tinf_farmacia.gd, on castilla_b007)
+		tinf_farmacia = _place_code.scripts().TinfFarmaciaS.new()
+		tinf_farmacia.build(self, hd)
 
 func _build_tinfdieciseis() -> void:
-	for hd in MapData.houses:        # (house 16 of the Calle del Teniente Infante, the long cream house, south side: tinf_dieciseis.gd, on tin_16)
-		if String(hd["id"]) == TinfDieciseisS.HOUSE:
-			tinf_dieciseis = TinfDieciseisS.new()
-			tinf_dieciseis.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfDieciseisS.HOUSE, []):        # (house 16 of the Calle del Teniente Infante, the long cream house, south side: tinf_dieciseis.gd, on tin_16)
+		tinf_dieciseis = _place_code.scripts().TinfDieciseisS.new()
+		tinf_dieciseis.build(self, hd)
 
 func _build_tinfc18() -> void:
-	for hd in MapData.houses:        # (house 18 of the Calle del Teniente Infante, by the mural's plot: tinf_c18.gd, on tinf_c18)
-		if String(hd["id"]) == TinfC18S.HOUSE:
-			tinf_c18 = TinfC18S.new()
-			tinf_c18.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfC18S.HOUSE, []):        # (house 18 of the Calle del Teniente Infante, by the mural's plot: tinf_c18.gd, on tinf_c18)
+		tinf_c18 = _place_code.scripts().TinfC18S.new()
+		tinf_c18.build(self, hd)
 
 func _build_tinfc20() -> void:
-	for hd in MapData.houses:        # (house 20 of the Calle del Teniente Infante, the long one with the black gate: tinf_c20.gd, on tinf_c20)
-		if String(hd["id"]) == TinfC20S.HOUSE:
-			tinf_c20 = TinfC20S.new()
-			tinf_c20.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfC20S.HOUSE, []):        # (house 20 of the Calle del Teniente Infante, the long one with the black gate: tinf_c20.gd, on tinf_c20)
+		tinf_c20 = _place_code.scripts().TinfC20S.new()
+		tinf_c20.build(self, hd)
 
 func _build_tinfc22() -> void:
-	for hd in MapData.houses:        # (house 22 of the Calle del Teniente Infante, the corner with the tattoo shop: tinf_c22.gd, on tinf_c22)
-		if String(hd["id"]) == TinfC22S.HOUSE:
-			tinf_c22 = TinfC22S.new()
-			tinf_c22.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().TinfC22S.HOUSE, []):        # (house 22 of the Calle del Teniente Infante, the corner with the tattoo shop: tinf_c22.gd, on tinf_c22)
+		tinf_c22 = _place_code.scripts().TinfC22S.new()
+		tinf_c22.build(self, hd)
 
 func _build_tinfc7() -> void:
 	for hd in MapData.houses:        # (the two old houses on the corner of the Teniente Infante with the Salvador: tinf_c7.gd, on tinf_c7 and tinf_c7b)
@@ -1224,6 +1101,17 @@ func _build_atajo_sopiss() -> void:   # (the fifth, the user 13 Dec 2026: down t
 
 func _build_atajo_sol() -> void:   # (the sixth, the user 13 Dec 2026: straight on from the Calle del Sol through a gate between two houses of Juan XXIII, along the yards, out on one open curve up the Camino Hondo: atajo_sol.gd)
 	atajo_sol = load("res://scripts/atajo_sol.gd").levantar(self)
+
+func _build_plazoleta_arcos() -> void:
+	load("res://scripts/plazoleta_arcos.gd").new().build(self)
+	cantos = preload("res://scripts/calzados_cantos.gd").new()
+	cantos.build_shop(self)
+
+func _build_atajo_arroyuelo() -> void:
+	atajo_arroyuelo = load("res://scripts/atajo_arroyuelo.gd").levantar(self)
+
+func _build_atajo_arcos() -> void:
+	atajo_arcos = load("res://scripts/atajo_arcos.gd").levantar(self)
 
 func _build_atajo_gallinero() -> void:
 	atajo_gallinero = load("res://scripts/atajo_gallinero.gd").levantar(self)
@@ -1303,172 +1191,224 @@ func _build_cpsana() -> void:   # (the public school of Santa Ana, Catastro 5087
 	cpsana = load("res://scripts/cpsana.gd").levantar(self)
 
 func _build_tinfsolar() -> void:   # (the walled plot between the casino and the corner of the San Francisco: tinf_solar.gd, no house of the map)
-	tinf_solar = TinfSolarS.new()
+	tinf_solar = _place_code.scripts().TinfSolarS.new()
 	tinf_solar.build(self)
 
 func _build_real_palo() -> void:   # (the houses of the Real's corner with the Palo, west side: no house of the map there, built by hand: real_palo.gd)
-	real_palo = RealPaloS.new()
+	real_palo = _place_code.scripts().RealPaloS.new()
 	real_palo.build(self)
 
 func _build_real_valla() -> void:   # (the empty plot on the Calle Real up from the Palo, shut by corrugated sheet; no house of the map: real_valla.gd)
-	real_valla = RealVallaS.new()
+	real_valla = _place_code.scripts().RealVallaS.new()
 	real_valla.build(self)
 
 func _build_paloisleta() -> void:   # (the triangle between the Arroyuelo Medio's branches and the link road: asphalt and a painted island, palo_isleta.gd)
-	palo_isleta = PaloIsletaS.new()
+	palo_isleta = _place_code.scripts().PaloIsletaS.new()
 	palo_isleta.build(self)
 
 func _build_palomuro() -> void:   # (the empty plot across the Calle del Palo from the nursery school, round the corner of the Arroyuelo Medio: palo_muro.gd, no house of the map)
-	palo_muro = PaloMuroS.new()
+	palo_muro = _place_code.scripts().PaloMuroS.new()
 	palo_muro.build(self)
 
 func _build_vinx2() -> void:
-	for hd in MapData.houses:        # (the block of flats on the corner of the Calle de las Viñas and the Requejo: vin_x2.gd, on vin_x2)
-		if String(hd["id"]) == VinX2S.HOUSE:
-			vin_x2 = VinX2S.new()
-			vin_x2.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().VinX2S.HOUSE, []):        # (the block of flats on the corner of the Calle de las Viñas and the Requejo: vin_x2.gd, on vin_x2)
+		vin_x2 = _place_code.scripts().VinX2S.new()
+		vin_x2.build(self, hd)
 
 func _build_vinasparque() -> void:   # (the playground across from the MasAhorro, on the map's lawn: vinas_parque.gd, no house of the map)
-	vinas_parque = VinasParqueS.new()
+	vinas_parque = _place_code.scripts().VinasParqueS.new()
 	vinas_parque.build(self)
 	empanada = preload("res://scripts/empanada.gd").new()
 	empanada.build(self)
 
 func _build_tinfmural() -> void:   # (the painted wall round the yard at the corner of the Teniente Infante and the avenue: tinf_mural.gd, no house of the map)
-	tinf_mural = TinfMuralS.new()
+	tinf_mural = _place_code.scripts().TinfMuralS.new()
 	tinf_mural.build(self)
 
 func _build_salvatrio() -> void:   # (the brick by the parish church and its three stone posts: salv_atrio.gd, after the farmhouse block, whose outline it follows)
-	salv_atrio = SalvAtrioS.new()
+	salv_atrio = _place_code.scripts().SalvAtrioS.new()
 	salv_atrio.build(self)
 
 func _build_arcospiedra() -> void:
-	for hd in MapData.houses:        # (the old stone building of the Calle de los Arcos: arcos_piedra.gd, on arcos_133a and arcos_133b)
-		if String(hd["id"]) == ArcosPiedraS.HOUSE:
-			arcos_piedra = ArcosPiedraS.new()
-			arcos_piedra.build(self, hd)
+	for hd in _plots_by_id.get(_place_code.scripts().ArcosPiedraS.HOUSE, []):        # (the old stone building of the Calle de los Arcos: arcos_piedra.gd, on arcos_133a and arcos_133b)
+		arcos_piedra = _place_code.scripts().ArcosPiedraS.new()
+		arcos_piedra.build(self, hd)
 
 func _build_pancartas() -> void:   # (the fair banners over the streets: pancarta.gd; what they say, data/pancarta.json)
-	pancartas = PancartaS.new()
+	pancartas = _place_code.scripts().PancartaS.new()
 	pancartas.build(self)
+	for house in MapData.houses:
+		if house.id == "real_93":
+			preload("res://scripts/carteles_real.gd").new().build(self,house)
+			break
 	vallas_juan_carlos = preload("res://scripts/vallas_juan_carlos.gd").new()
 	vallas_juan_carlos.build(self)
 	rotonda_terradas = preload("res://scripts/rotonda_terradas.gd").new()
 	rotonda_terradas.build(self)
+
+func _street_cerveceria_terradas() -> void:
 	cerveceria_terradas = preload("res://scripts/cerveceria_terradas.gd").new()
 	cerveceria_terradas.build(self)
 	avenida_terradas = preload("res://scripts/avenida_terradas.gd").new()
 	avenida_terradas.build(self)
-	if MapData.town == "":
-		paseo_sur = PaseoSurS.build_all(self)
-		zurbaran = ZurbaranS.new()
-		zurbaran.build(self)
-		avenida_norte = preload("res://scripts/avenida_norte.gd").new()
-		avenida_norte.build(self)
-		camino_hondo = CaminoHondoS.new()
-		camino_hondo.build(self)
-		frentes_n4 = preload("res://scripts/frentes_n4.gd").build_all(self)
-		explanadas_n4 = preload("res://scripts/explanadas_n4.gd").build_all(self)
-		resto_n4 = preload("res://scripts/resto_n4.gd").build_all(self)
-		suspiro = preload("res://scripts/suspiro.gd").new()
-		suspiro.build(self)
-		rosa = preload("res://scripts/rosa.gd").new()
-		rosa.build(self)
-		tinf_bolardos = preload("res://scripts/tinf_bolardos.gd").new()
-		tinf_bolardos.build(self)
-		prolongacion = preload("res://scripts/prolongacion.gd").build_all(self)
-		rosa_sur = preload("res://scripts/rosa_sur.gd").build_all(self)
-		cantarranas = preload("res://scripts/cantarranas.gd").build_all(self)
-		reina_sofia = ReinaSofiaS.new()
-		reina_sofia.build(self)
-		recambios = preload("res://scripts/recambios.gd").new()
-		recambios.build(self)
-		valdehierro = preload("res://scripts/valdehierro.gd").new()
-		valdehierro.levanta(self)
-		almacen_monjas = AlmacenMonjasS.new()
-		almacen_monjas.levanta(self)
-		solar_ugena = preload("res://scripts/solar_ugena.gd").new()
-		solar_ugena.levanta(self)
-		traseras_bodega = TraserasS.build_all(self)
-		juan_buen = JuanBuenS.build_all(self)
-		ortega = OrtegaS.build_all(self)
-		silos = SilosS.build_all(self)
-		dulcinea = DulcineaS.build_all(self)
-		martin = MartinS.build_all(self)
-		antigua_buen = AntiguaBuenS.build_all(self)
-		salinas = SalinasS.build_all(self)
-		solares_amar = SolaresAmarS.build_all(self)
-		curtidores_calles = CurtidoresCallesS.build_all(self)
-		santa_margarita = SantaMargaritaS.build_all(self)
-		clavel_cruce = ClavelCruceS.build_all(self)
-		senorio = SenorioS.build_all(self)
-		segadores_fin = SegadoresFinS.build_all(self)
-		angeles_fin = AngelesFinS.build_all(self)
-		solares_maria = SolaresMariaS.build_all(self)
-		clavel_norte = ClavelNorteS.build_all(self)
-		calle_labradores = CalleLabradoresS.build_all(self)
-		san_rafael = SanRafaelS.build_all(self)
-		industrial_antigua = preload("res://scripts/industrial_antigua.gd").build_all(self)
-		salida_villacanas = preload("res://scripts/salida_villacanas.gd").build_all(self)
-		corrales = CorralesS.build_all(self)
-		tembleque_norte = TemblequeNorteS.build_all(self)
-		villacanas_norte = preload("res://scripts/villacanas_norte.gd").build_all(self)
-		paseo_este = PaseoEsteS.build_all(self)
+
+func _street_paseo_sur() -> void:
+	paseo_sur = PaseoSurS.build_all(self)
+	zurbaran = ZurbaranS.new()
+	zurbaran.build(self)
+
+func _build_avenida_norte() -> void:
+	avenida_norte = preload("res://scripts/avenida_norte.gd").new()
+	avenida_norte.build(self)
+
+func _street_camino_hondo() -> void:
+	camino_hondo = CaminoHondoS.new()
+	camino_hondo.build(self)
+
+func _street_frentes_n4() -> void:
+	frentes_n4 = preload("res://scripts/frentes_n4.gd").build_all(self)
+
+func _street_explanadas_n4() -> void:
+	explanadas_n4 = preload("res://scripts/explanadas_n4.gd").build_all(self)
+
+func _street_resto_n4() -> void:
+	resto_n4 = preload("res://scripts/resto_n4.gd").build_all(self)
+
+func _street_suspiro() -> void:
+	suspiro = preload("res://scripts/suspiro.gd").new()
+	suspiro.build(self)
+	rosa = preload("res://scripts/rosa.gd").new()
+	rosa.build(self)
+	tinf_bolardos = preload("res://scripts/tinf_bolardos.gd").new()
+	tinf_bolardos.build(self)
+
+func _street_prolongacion() -> void:
+	prolongacion = preload("res://scripts/prolongacion.gd").build_all(self)
+	rosa_sur = preload("res://scripts/rosa_sur.gd").build_all(self)
+
+func _street_cantarranas() -> void:
+	cantarranas = preload("res://scripts/cantarranas.gd").build_all(self)
+	reina_sofia = ReinaSofiaS.new()
+	reina_sofia.build(self)
+
+func _street_recambios() -> void:
+	recambios = preload("res://scripts/recambios.gd").new()
+	recambios.build(self)
+	valdehierro = preload("res://scripts/valdehierro.gd").new()
+	valdehierro.levanta(self)
+
+func _street_almacen_monjas() -> void:
+	almacen_monjas = AlmacenMonjasS.new()
+	almacen_monjas.levanta(self)
+	solar_ugena = preload("res://scripts/solar_ugena.gd").new()
+	solar_ugena.levanta(self)
+
+func _street_traseras_bodega() -> void:
+	traseras_bodega = TraserasS.build_all(self)
+	juan_buen = JuanBuenS.build_all(self)
+
+func _street_ortega() -> void:
+	ortega = _place_code.scripts().OrtegaS.build_all(self)
+	silos = SilosS.build_all(self)
+
+func _street_dulcinea() -> void:
+	dulcinea = DulcineaS.build_all(self)
+	martin = _place_code.scripts().MartinS.build_all(self)
+
+func _street_antigua_buen() -> void:
+	antigua_buen = _place_code.scripts().AntiguaBuenS.build_all(self)
+	salinas = _place_code.scripts().SalinasS.build_all(self)
+
+func _street_solares_amar() -> void:
+	solares_amar = _place_code.scripts().SolaresAmarS.build_all(self)
+	curtidores_calles = _place_code.scripts().CurtidoresCallesS.build_all(self)
+
+func _street_santa_margarita() -> void:
+	santa_margarita = _place_code.scripts().SantaMargaritaS.build_all(self)
+	clavel_cruce = _place_code.scripts().ClavelCruceS.build_all(self)
+
+func _street_senorio() -> void:
+	senorio = _place_code.scripts().SenorioS.build_all(self)
+	segadores_fin = _place_code.scripts().SegadoresFinS.build_all(self)
+
+func _street_angeles_fin() -> void:
+	angeles_fin = _place_code.scripts().AngelesFinS.build_all(self)
+	solares_maria = _place_code.scripts().SolaresMariaS.build_all(self)
+
+func _street_clavel_norte() -> void:
+	clavel_norte = _place_code.scripts().ClavelNorteS.build_all(self)
+	calle_labradores = _place_code.scripts().CalleLabradoresS.build_all(self)
+
+func _street_san_rafael() -> void:
+	san_rafael = _place_code.scripts().SanRafaelS.build_all(self)
+
+func _street_industrial_antigua() -> void:
+	industrial_antigua = preload("res://scripts/industrial_antigua.gd").build_all(self)
+
+func _street_salida_villacanas() -> void:
+	salida_villacanas = preload("res://scripts/salida_villacanas.gd").build_all(self)
+
+func _street_corrales() -> void:
+	corrales = CorralesS.build_all(self)
+
+func _street_tembleque_norte() -> void:
+	tembleque_norte = TemblequeNorteS.build_all(self)
+
+func _street_villacanas_norte() -> void:
+	villacanas_norte = preload("res://scripts/villacanas_norte.gd").build_all(self)
+
+func _street_paseo_este() -> void:
+	paseo_este = PaseoEsteS.build_all(self)
 
 func _build_sorpasso() -> void:
 	if MapData.sorpasso.is_empty():      # (a map baked before it: Catastro's block still stands there)
 		return
-	sorpasso = SorpassoS.new()           # (the pizzeria of the Paseo del Cristo: sorpasso.gd)
+	sorpasso = _place_code.scripts().SorpassoS.new()           # (the pizzeria of the Paseo del Cristo: sorpasso.gd)
 	sorpasso.build(self)
 
 func _build_veterinario() -> void:
 	if MapData.veterinario.is_empty():   # (a map baked before it: Catastro's block still stands there)
 		return
-	veterinario = VeterinarioS.new()     # (the veterinary clinic: veterinario.gd)
+	veterinario = _place_code.scripts().VeterinarioS.new()     # (the veterinary clinic: veterinario.gd)
 	veterinario.build(self)
 
 func _build_estacion_parque() -> void:
-	estacion_parque = EstacionParqueS.new()      # (the park behind the bus station: estacion_parque.gd)
+	estacion_parque = _place_code.scripts().EstacionParqueS.new()      # (the park behind the bus station: estacion_parque.gd)
 	estacion_parque.build(self)
 
 func _build_camponuevo() -> void:
-	camponuevo = CampoNuevoS.new()       # (the football ground: camponuevo.gd, and the one you walk in, camponuevo_dentro.gd)
+	camponuevo = _place_code.scripts().CampoNuevoS.new()       # (the football ground: camponuevo.gd, and the one you walk in, camponuevo_dentro.gd)
 	camponuevo.build(self)
 
 func _build_mirador() -> void:
-	for hd in MapData.houses:        # (the cream house with the bay window, at the crossroads of the traffic lights: mirador.gd, on its house of the map)
-		if String(hd["id"]) == MiradorS.HOUSE:
-			mirador = MiradorS.new()
-			mirador.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().MiradorS.HOUSE, []):        # (the cream house with the bay window, at the crossroads of the traffic lights: mirador.gd, on its house of the map)
+		mirador = _place_code.scripts().MiradorS.new()
+		mirador.build(self, hd)
+		return
 
 func _build_stana2() -> void:
-	for hd in MapData.houses:        # (the white house of the Calle de Santa Ana 2, at the crossroads of the traffic lights: stana2.gd, on its house of the map)
-		if String(hd["id"]) == Stana2S.HOUSE:
-			stana2 = Stana2S.new()
-			stana2.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().Stana2S.HOUSE, []):        # (the white house of the Calle de Santa Ana 2, at the crossroads of the traffic lights: stana2.gd, on its house of the map)
+		stana2 = _place_code.scripts().Stana2S.new()
+		stana2.build(self, hd)
+		return
 
 func _build_clinica() -> void:
-	for hd in MapData.houses:        # (the dental clinic of the crossroads of the traffic lights: clinica.gd, on its house of the map)
-		if String(hd["id"]) == ClinicaS.HOUSE:
-			clinica = ClinicaS.new()
-			clinica.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().ClinicaS.HOUSE, []):        # (the dental clinic of the crossroads of the traffic lights: clinica.gd, on its house of the map)
+		clinica = _place_code.scripts().ClinicaS.new()
+		clinica.build(self, hd)
+		return
 
 func _build_sopiss() -> void:
-	for hd in MapData.houses:        # ("Seguros Sopiss", the red corner building of the crossroads of the traffic lights: sopiss.gd, on its house of the map)
-		if String(hd["id"]) == SopissS.HOUSE:
-			sopiss = SopissS.new()
-			sopiss.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().SopissS.HOUSE, []):        # ("Seguros Sopiss", the red corner building of the crossroads of the traffic lights: sopiss.gd, on its house of the map)
+		sopiss = _place_code.scripts().SopissS.new()
+		sopiss.build(self, hd)
+		return
 
 func _build_matias() -> void:
-	for hd in MapData.houses:        # (the house of the Calle de Matías Pérez: matias.gd, on its house of the map)
-		if String(hd["id"]) == MatiasS.HOUSE:
-			matias = MatiasS.new()
-			matias.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().MatiasS.HOUSE, []):        # (the house of the Calle de Matías Pérez: matias.gd, on its house of the map)
+		matias = _place_code.scripts().MatiasS.new()
+		matias.build(self, hd)
+		return
 
 func _build_rotonda_estacion() -> void:
 	rotonda_estacion = RotondaEstacionS.new()   # (the roundabout south of the bus station: rotonda_estacion.gd, on the island of the ring the map has there in two stretches)
@@ -1489,29 +1429,27 @@ func _build_ctol20() -> void:
 		ctol20.build(self, house, garage)
 
 func _build_salvador2() -> void:
-	for hd in MapData.houses:        # (the house on the corner of the Salvador and Ramón y Cajal: salvador2.gd, on its house of the map)
-		if String(hd["id"]) == Salvador2S.HOUSE:
-			salvador2 = Salvador2S.new()
-			salvador2.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().Salvador2S.HOUSE, []):        # (the house on the corner of the Salvador and Ramón y Cajal: salvador2.gd, on its house of the map)
+		salvador2 = _place_code.scripts().Salvador2S.new()
+		salvador2.build(self, hd)
+		return
 
 func _build_teledurum() -> void:
-	for hd in MapData.houses:        # (the kebab house of the Calle de Santa Ana, "Tele Dürum": teledurum.gd, on its house of the map)
-		if String(hd["id"]) == TeleDurumS.HOUSE:
-			teledurum = TeleDurumS.new()
-			teledurum.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().TeleDurumS.HOUSE, []):        # (the kebab house of the Calle de Santa Ana, "Tele Dürum": teledurum.gd, on its house of the map)
+		teledurum = _place_code.scripts().TeleDurumS.new()
+		teledurum.build(self, hd)
+		return
 
 func _build_todopizza() -> void:
 	if MapData.mercamona.is_empty():  # (its parcel is left unraised with the supermarket's: on a map baked before it, Catastro's block stands there)
 		return
-	todopizza = TodopizzaS.new()    # the pizza house beside the supermarket
+	todopizza = _place_code.scripts().TodopizzaS.new()    # the pizza house beside the supermarket
 	todopizza.build(self)
 
 func _build_mercamona() -> void:
 	if MapData.mercamona.is_empty():  # (a map baked before it: Catastro's block stands there)
 		return
-	mercamona = MercamonaS.new()    # the supermarket by the old road, and its car park a floor below
+	mercamona = _place_code.scripts().MercamonaS.new()    # the supermarket by the old road, and its car park a floor below
 	mercamona.build(self)
 
 func _build_comunal() -> void:
@@ -1533,12 +1471,15 @@ func _build_bancosancho() -> void:
 func _build_noche() -> void:
 	if MapData.noche.is_empty():      # (a map baked before it: Catastro's block stands there)
 		return
-	noche = NocheS.new()             # the little supermarket of the Calle del Teniente Infante, and its inside apart
+	noche = _place_code.scripts().NocheS.new()             # the little supermarket of the Calle del Teniente Infante, and its inside apart
 	noche.build(self)
 
 func _build_ferial() -> void:
-	ferial = FerialS.new()           # (the fairground and market: on the paths, roundabout and ground the map has; no rebake)
+	ferial = _place_code.scripts().FerialS.new()           # (the fairground and market: on the paths, roundabout and ground the map has; no rebake)
 	ferial.build(self)
+	_finish_ferial()
+
+func _finish_ferial() -> void:
 	centro_dia = CentroDia.new()
 	centro_dia.build(self)
 	if juventud!=null:
@@ -1558,40 +1499,39 @@ func _build_ferial() -> void:
 func _build_correos() -> void:
 	if MapData.correos.is_empty():     # (a map baked before it: Catastro's block, or Texturas's house, stands there)
 		return
-	correos = CorreosS.new()         # the post office of the Calle de Zaragoza, by the plaza
+	correos = _place_code.scripts().CorreosS.new()         # the post office of the Calle de Zaragoza, by the plaza
 	correos.build(self)
 
 func _build_merkocarry() -> void:
 	if MapData.merkocarry.is_empty():  # (a map baked before it: Catastro's block stands there)
 		return
-	merkocarry = MerkocarryS.new()   # the supermarket of the Calle de Santa Ana, its car park down to Magallanes
+	merkocarry = _place_code.scripts().MerkocarryS.new()   # the supermarket of the Calle de Santa Ana, its car park down to Magallanes
 	merkocarry.build(self)
 
 func _build_masahorro() -> void:
 	if MapData.masahorro.is_empty():  # (a map baked before it: Catastro's block stands there)
 		return
-	masahorro = MasAhorroS.new()     # the supermarket of the Calle de las Viñas, its car park, its loading yard
+	masahorro = _place_code.scripts().MasAhorroS.new()     # the supermarket of the Calle de las Viñas, its car park, its loading yard
 	masahorro.build(self)
 
 func _build_ies() -> void:
-	ies = IesS.new()                 # (the secondary school by the Camino Viejo de Tembleque: ies.gd, on fields the map leaves empty)
+	ies = _place_code.scripts().IesS.new()                 # (the secondary school by the Camino Viejo de Tembleque: ies.gd, on fields the map leaves empty)
 	ies.build(self)
 
 func _build_rotonda() -> void:
-	rotonda = RotondaS.new()         # (the roundabout before the barracks: rotonda.gd, on the island of the ring road the map has there)
+	rotonda = _place_code.scripts().RotondaS.new()         # (the roundabout before the barracks: rotonda.gd, on the island of the ring road the map has there)
 	if not rotonda.build(self):
 		rotonda.free()
 		rotonda = null
 
 func _build_kebabdeluxe() -> void:
-	for hd in MapData.houses:        # (the kebab house of the Avenida de Castilla-La Mancha, "Kebab Deluxe": kebabdeluxe.gd, on its house of the map)
-		if String(hd["id"]) == KebabDeluxeS.HOUSE:
-			kebabdeluxe = KebabDeluxeS.new()
-			kebabdeluxe.build(self, hd)
-			return
+	for hd in _plots_by_id.get(_place_code.scripts().KebabDeluxeS.HOUSE, []):        # (the kebab house of the Avenida de Castilla-La Mancha, "Kebab Deluxe": kebabdeluxe.gd, on its house of the map)
+		kebabdeluxe = _place_code.scripts().KebabDeluxeS.new()
+		kebabdeluxe.build(self, hd)
+		return
 
 func _build_toledano() -> void:
-	toledano = ToledanoS.new()       # (the islet of the Plazuela del Toledano: toledano.gd, on the pedestrian ring the map has there)
+	toledano = _place_code.scripts().ToledanoS.new()       # (the islet of the Plazuela del Toledano: toledano.gd, on the pedestrian ring the map has there)
 	if not toledano.build(self):
 		toledano.free()
 		toledano = null
@@ -1599,38 +1539,38 @@ func _build_toledano() -> void:
 func _build_cuartel() -> void:
 	if MapData.cuartel.is_empty():    # (a map baked before it: Catastro's block stands there)
 		return
-	cuartel = CuartelS.new()        # the Guardia Civil's barracks of the Avenida de la Constitución: its four blocks, its way in, its yard
+	cuartel = _place_code.scripts().CuartelS.new()        # the Guardia Civil's barracks of the Avenida de la Constitución: its four blocks, its way in, its yard
 	cuartel.build(self)
 
 func _build_colegio() -> void:
 	if MapData.colegio.is_empty():    # (a map baked before it: Catastro's block stands there)
 		return
-	colegio = ColegioS.new()        # the old school of the Avenida de Juan Carlos I: its front, its two towers, its court
+	colegio = _place_code.scripts().ColegioS.new()        # the old school of the Avenida de Juan Carlos I: its front, its two towers, its court
 	colegio.build(self)
 
 func _build_santaana() -> void:
 	if MapData.santaana.is_empty():   # (a map baked before it: Catastro's block stands there)
 		return
-	santaana = SantaAnaS.new()      # the convent of Santa Ana: its front, its tower, its church
+	santaana = _place_code.scripts().SantaAnaS.new()      # the convent of Santa Ana: its front, its tower, its church
 	santaana.build(self)
 
 func _build_caridad() -> void:
 	if MapData.caridad.is_empty():    # (a map baked before it: Catastro's blocks stand there)
 		return
-	caridad = CaridadS.new()        # the hermitage of the Caridad, its square, the park of the fountain and the nursery
+	caridad = _place_code.scripts().CaridadS.new()        # the hermitage of the Caridad, its square, the park of the fountain and the nursery
 	caridad.build(self)
 
 func _build_farmacia() -> void:
 	for hd in MapData.houses:        # (the pharmacy of the Calle Real, the chemist's on the corner and the brick house: farmacia.gd)
 		if String(hd["id"]) == "real_26":
-			farmacia = FarmaciaS.new()
+			farmacia = _place_code.scripts().FarmaciaS.new()
 			farmacia.build(self)
 			return
 
 func _build_calasanz() -> void:
 	if MapData.calasanz.is_empty():   # (a map baked before it: Catastro's block stands there)
 		return
-	calasanz = CalasanzS.new()      # the nursery school "S. José de Calasanz", its yard and what is played on in it
+	calasanz = _place_code.scripts().CalasanzS.new()      # the nursery school "S. José de Calasanz", its yard and what is played on in it
 	calasanz.build(self)
 
 ## the dry plants on the bare ground (matojos.gd), a slice at a time: true while there are more to place
@@ -1936,7 +1876,8 @@ var _sheets_new := false
 func _cache_key() -> String:
 	if MapData.town != "":      # (a town to travel to: its own count -- 2: Camuñas's setts and concrete have their sheets)
 		return "3|%s2|" % MapData.town + FileAccess.get_md5(MapData.data_file("map.json"))
-	return "4|" + FileAccess.get_md5(MapData.data_file("map.json")) + FileAccess.get_md5("res://data/asfalto_bordillos.json")
+	# 7: unstriped junction at La Parra / Las Delicias.
+	return "8|" + FileAccess.get_md5(MapData.data_file("map.json")) + FileAccess.get_md5("res://data/asfalto_bordillos.json")
 
 func _load_sheets() -> void:
 	_sheets = []
@@ -2275,29 +2216,12 @@ func _vine_rows(plots: Array, lift: float) -> void:
 func _terrain() -> void:
 	var nx: int = MapData.rnx
 	var nz: int = MapData.rnz
-	var g: float = MapData.rg
-	var rh: PackedFloat32Array = MapData.rh
-	var verts := PackedVector3Array()
-	var norms := PackedVector3Array()
-	verts.resize(nx * nz)
-	norms.resize(nx * nz)
-	for j in range(nz):
-		for i in range(nx):
-			var o := j * nx + i
-			verts[o] = Vector3(MapData.rx0 + i * g, rh[o], MapData.rz0 + j * g)
-			norms[o] = Vector3(rh[o - 1 if i > 0 else o] - rh[o + 1 if i < nx - 1 else o], 2.0 * g, rh[o - nx if j > 0 else o] - rh[o + nx if j < nz - 1 else o]).normalized()
-	var idx := PackedInt32Array()
-	var faces := PackedVector3Array()
-	idx.resize((nx - 1) * (nz - 1) * 6)
-	faces.resize((nx - 1) * (nz - 1) * 6)
-	var q := 0
-	for j in range(nz - 1):
-		for i in range(nx - 1):
-			var a := j * nx + i
-			var c := a + nx + 1
-			idx[q] = a; idx[q + 1] = a + 1; idx[q + 2] = c; idx[q + 3] = a; idx[q + 4] = c; idx[q + 5] = a + nx
-			faces[q] = verts[a]; faces[q + 1] = verts[a + 1]; faces[q + 2] = verts[c]; faces[q + 3] = verts[a]; faces[q + 4] = verts[c]; faces[q + 5] = verts[a + nx]
-			q += 6
+	var grid := MapData.take_terrain()
+	var verts: PackedVector3Array = grid[0]
+	var norms: PackedVector3Array = grid[1]
+	var idx: PackedInt32Array = grid[2]
+	var faces: PackedVector3Array = grid[3]
+	grid.clear()
 	preload("res://scripts/variante_cauce.gd").carve(verts,norms,idx,faces)      # (first: it takes triangles out)
 	preload("res://scripts/portal_parto.gd").lower_drive(verts,norms,idx,faces)
 	# beyond the map the land just carries on level to the horizon
@@ -2356,6 +2280,8 @@ func _lane_marks() -> void:
 	var idx := PackedInt32Array()
 	for s in MapData.segs:
 		var h: String = s.road["h"]
+		if MapData.town == "" and s.road.get("n", "") == "Calle del Arroyuelo Alto":
+			continue # Unmarked between crossings, including the fork by Constitución.
 		if MapData.town=="" and s.na==296 and s.nb==297:
 			continue # STOP and turning arrows take the place of the centre dashes.
 		if s.road["k"] != 0 or h.begins_with("motorway") or h == "service" or MapData.fitted_hw(s) < 3.3:
@@ -2610,15 +2536,33 @@ func _roof_mesh() -> ArrayMesh:      # gable roof, ridge along x, base at y=0, 1
 
 var _t_buildings := 0
 var _blocks_ready := false
+var _street_i := -1
 func _buildings() -> bool:
 	if not _blocks_ready:
 		_build_blocks()
+		_blocks_ready = true
 		if Time.get_ticks_msec() - _t_buildings >= HOUSES_SLICE_MS:
-			# Opening the houses may also have to install their cache on first launch.
-			_blocks_ready = true
 			return true
+	var start := Time.get_ticks_msec()
+	if _street_i == -1:
+		_plan_houses()
+		_street_i = 0
+	# Keep the order of geometry, registration and collisions. The loading
+	# board can answer input while the house file is being installed.
+	while _street_i < street_plots.size():
+		var plot: Dictionary = street_plots[_street_i]
+		if plot.has("approach"):
+			add_child(StreetFaces.Entradas.new().build(self,plot))
+		else:
+			add_child(StreetFaces.new().build(self,plot))
+		_street_i += 1
+		if OS.get_name() == "Android" and Time.get_ticks_msec() - start >= HOUSES_SLICE_MS:
+			return true
+	_finish_streets()
+	if lotes != null:
+		lotes.cache_join()
+	_street_i = -1
 	_blocks_ready = false
-	_plan_houses()
 	return false
 
 const StreetFaces := preload("res://scripts/frentes_urbanos.gd")
@@ -2806,7 +2750,8 @@ func _build_blocks() -> void:
 	# --- collision: a wall around every city block ---
 	var cps := ConcavePolygonShape3D.new()
 	cps.backface_collision = true
-	cps.set_faces(_block_faces(MapData.outlines))
+	preload("res://scripts/calzados_cantos.gd").recess(MapData.outlines)
+	cps.set_faces(_block_faces(preload("res://scripts/calle_palma.gd").ground_outlines(MapData.outlines)))
 	_shape(cps, Vector3.ZERO)
 
 	for t in MapData.towers:      # bell tower
@@ -2857,11 +2802,8 @@ func _plan_houses() -> void:
 		# kept from one run to the next (lotes.gd): not in the self-test, which builds the real thing; on phones too since
 		# 1 Dec 2026 (the user: «Guardar las casas en caché también en el móvil», some 30 s of each boot there)
 		lotes.cache_begin(not args.has("--sin-cache-casas") and (args.has("--cache-casas") or not audit))
-	for plot in street_plots:
-		if plot.has("approach"):
-			add_child(StreetFaces.Entradas.new().build(self,plot))
-		else:
-			add_child(StreetFaces.new().build(self,plot))
+
+func _finish_streets() -> void:
 	for face in street_faces.values():
 		add_child(StreetFaces.new().build(self,face))
 	for joint in StreetFaces.joint_specs():
@@ -3256,6 +3198,8 @@ func _trees() -> void:
 		_tree_add(t[0], t[1], int(t[2]), randf_range(0.8, 1.25), randf() * TAU, t.size() > 3 and int(t[3]) == 1)
 	preload("res://scripts/aceras_enlaces.gd").build(self)
 	preload("res://scripts/aceras_esquinas.gd").build(self)
+	if MapData.town == "":
+		preload("res://scripts/isleta_alto.gd").new().build(self)
 	_trees_body_back(at)
 	var t1 := Time.get_ticks_msec()
 	_tree_meshes()
@@ -3450,7 +3394,7 @@ func unfell_tree(i: int) -> void:
 ## that plot left clear; on an older map, a plain white tower with four sails where the map says the mill is.
 func _windmill() -> void:
 	if not MapData.molino.is_empty():
-		molino = MolinoS.new()
+		molino = _place_code.scripts().MolinoS.new()
 		molino.build(self)
 		mill_blades = molino.sails          # (game.gd turns them)
 		return

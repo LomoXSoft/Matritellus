@@ -226,16 +226,11 @@ func _floor() -> void:
 		if part.size() > setts.size():
 			setts = part
 	_put(setts, 1, "adoquin")
-	for pair: Array in [[west, WEST_FLARE], [east, EAST_FLARE]]:      # the pale rows, from where each begins to curve
-		var row: Array = pair[0]
-		var from: float = float(pair[1][0]) - 0.31
-		var band := PackedVector2Array()
-		for q: Vector2 in row[0]:
-			if q.y >= from:
-				band.append(q)
+	for row: Array in [west, east]:
+		# Follow this floor's ramp from its joint with the level street.
+		var band: PackedVector2Array = row[0].duplicate()
 		for i in range(row[1].size() - 1, -1, -1):
-			if row[0][i].y >= from:
-				band.append(row[1][i])
+			band.append(row[1][i])
 		for part: PackedVector2Array in _within(band):
 			_put(part, 2, PALE)
 	var a := BAR_A + _u * TILES_FROM

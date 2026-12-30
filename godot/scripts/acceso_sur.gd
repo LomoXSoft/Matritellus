@@ -78,9 +78,9 @@ static func _farolas() -> Array:
 # --- trees: [x, z, kind, size, turn] ---
 const OLMOS := [[738.6,973.2,0,1.9,0.4],[734.6,979.8,0,1.7,2.0],[740.6,980.6,0,2.05,3.3],[736.8,987.6,0,1.8,4.6],[740.4,994.4,0,1.66,1.2],[733.8,995.2,0,1.5,5.4]]
 const PINOS := [[796.0,988.4,3,1.5,0.7],[805.4,983.0,3,1.62,2.4],[817.6,988.6,3,1.44,4.0]]
-const SUELTOS := [[738.4,898.6,0,1.0,1.1],[757.6,884.4,0,0.7,3.0],[823.6,829.2,0,1.75,0.5],[757.4,1040.6,0,1.5,2.2],[755.2,1048.4,0,1.36,4.1],
-	[753.6,1055.6,0,1.2,0.9],[727.0,1077.4,0,1.1,3.7]]
-const RIBERA := [[941.6,872.4,0,1.0,0.6],[1002.0,829.6,0,1.5,2.6],[1012.4,823.0,0,1.3,4.2],[1021.6,816.4,0,1.1,1.5],[994.6,798.4,0,1.2,5.0],[1006.8,789.6,0,1.35,3.2]]
+const SUELTOS := [[738.4,898.6,0,1.0,1.1],[757.6,884.4,0,0.7,3.0],[823.6,829.2,0,1.75,0.5],[754.9,1040.1,0,1.5,2.2],[753.4,1048.1,0,1.36,4.1],
+	[752.0,1055.3,0,1.2,0.9],[727.0,1077.4,0,1.1,3.7]]
+const RIBERA := [[943.1,874.5,0,1.0,0.6],[1002.0,829.6,0,1.5,2.6],[1012.4,823.0,0,1.3,4.2],[1021.6,816.4,0,1.1,1.5],[994.6,798.4,0,1.2,5.0],[1006.8,789.6,0,1.35,3.2]]
 
 static func plans() -> Array:
 	var out := [
@@ -368,6 +368,9 @@ func _marco(p: Vector2,look: Vector2,lift: float) -> void:
 	_xf = Transform3D(Basis(Vector3.UP,atan2(look.x,look.y)),MapData.at(p,lift))
 
 func _disco_azul(p: Vector2,look: Vector2) -> void:
+	_street_post(_draw_disco_azul.bind(p,look))
+
+func _draw_disco_azul(p: Vector2,look: Vector2) -> void:
 	home()
 	solid(MapData.at(p,1.1),Vector3(0.12,2.1,0.12),atan2(look.x,look.y))
 	_marco(p,look,KERB)
@@ -389,6 +392,9 @@ func _disco_azul(p: Vector2,look: Vector2) -> void:
 
 ## the low black board with white chevrons, pointing to the right of who looks at it
 func _galones(p: Vector2,look: Vector2,lift: float,wide := 1.6) -> void:
+	_street_post(_draw_galones.bind(p,look,lift,wide))
+
+func _draw_galones(p: Vector2,look: Vector2,lift: float,wide := 1.6) -> void:
 	home()
 	solid(MapData.at(p,lift+0.45),Vector3(wide,0.9,0.12),atan2(look.x,look.y))
 	_marco(p,look,lift)
@@ -540,9 +546,10 @@ func _a_pie(arm: String,p: Vector2,off: float,way: float,kind: String) -> void:
 	var e := en(arm,p,off)
 	var look: Vector2 = e[1]*way
 	if kind.is_valid_int():
-		_poste(e[0],look,2.5)
-		_disco(2.15,0.42,0xc5352e,0xfffcf4)
-		_sign(kind,Vector3(0,2.15,0.045),96,0x1c1c1e,0.0046)
+		_street_post(func():
+			_poste(e[0],look,2.5)
+			_disco(2.15,0.42,0xc5352e,0xfffcf4)
+			_sign(kind,Vector3(0,2.15,0.045),96,0x1c1c1e,0.0046))
 	else:
 		_senal(kind,e[0],look)
 	home()

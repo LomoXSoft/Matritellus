@@ -38,6 +38,7 @@ func run(t,g) -> void:
 	cam.queue_free()
 
 func _check(t) -> void:
+	_roof_check(t)
 	var fixes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/medianeras.json"))
 	var returns := 0
 	var private_sides := 0
@@ -86,3 +87,53 @@ func _polygon(flat: Array) -> PackedVector2Array:
 	for i in range(0,flat.size(),2):
 		polygon.append(Vector2(flat[i],flat[i+1]))
 	return polygon
+
+# Capture the actual roof triangles, including small wings joined at one point.
+class RoofProbe extends "res://scripts/casas.gd":
+	var area := 0.0
+	var max_error := 0.0
+
+	func tri(a: Vector3, b: Vector3, c: Vector3, _key, _n: Vector3, _uvs = null) -> void:
+		area += absf((b - a).cross(c - a).y) * 0.5
+		var centre := (a + b + c) / 3.0
+		max_error = maxf(max_error, absf(_roof_y(centre.z) - centre.y))
+
+	func covers(h: Dictionary) -> bool:
+		o = Vector2(h.o[0], h.o[1])
+		u = Vector2(h.u[0], h.u[1])
+		out = Vector2(-u.y, u.x)
+		top = h.h
+		_ey = top + 0.26
+		_ez = 0.3
+		_flat_roof = h.id == "rsa_44"
+		for pc in h.pieces:
+			area = 0.0
+			max_error = 0.0
+			var ring := PackedVector2Array()
+			var zmin := 0.0
+			var expected := 0.0
+			for i in range(0, pc.ring.size(), 2):
+				var point := _local(Vector2(pc.ring[i], pc.ring[i + 1]))
+				ring.append(point)
+				zmin = minf(zmin, point.y)
+			for i in ring.size():
+				expected += ring[i - 1].cross(ring[i]) * 0.5
+			if not Short.CUBIERTAS_REVISADAS.has(h.id):
+				return false
+			var bands := _roof_bands(zmin, true)
+			for loop in _roof_loops(ring):
+				_cover_loop(loop, bands)
+			if absf(absf(expected) - area) > 0.01 or max_error > 0.001:
+				return false
+		return true
+
+func _roof_check(t) -> void:
+	var ids := ["rem_17","amargura_9","alto_21","acm_8","abajo_27","nin_3",
+		"alemania_10","clavel_21","bs_20u","madrid_b308","rsa_44","sap_5b","ste_8"]
+	var probe := RoofProbe.new()
+	for h: Dictionary in MapData.houses:
+		if h.id in ids:
+			t._check(probe.covers(h), "roof footprint and slopes at " + h.id)
+			ids.erase(h.id)
+	t._check(ids.is_empty(), "all surveyed roof fixtures found")
+	probe.free()

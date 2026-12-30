@@ -51,6 +51,10 @@ static func key() -> String:
 static func needed() -> bool:
 	if Settings.skip_tour():
 		return false
+	# A/B runs omit the museum and both flyovers, without ever marking the
+	# profile warm. The next normal launch can still prepare the shaders.
+	if OS.get_cmdline_user_args().has("--sin-recorrido"):
+		return false
 	if OS.get_cmdline_user_args().has("--calentar"):
 		return true
 	if Settings.testing or DisplayServer.get_name() == "headless":

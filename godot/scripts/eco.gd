@@ -494,6 +494,12 @@ func _begin() -> void:
 		G._show_step()
 		show())
 
+# The fifth accepted mask, regardless of refusals or a save mid-round.
+func _accepted_lines(fem: bool) -> Array:
+	if masks()==4 and not G.folk.amistad.has_confidence():
+		return Loc.t("eco_mask_charla")
+	return [Loc.speaker(Loc.t("eco_mask_yes").pick_random(), fem)]
+
 func _ask_mask(o) -> void:
 	var who: String = G.generic_name(o)
 	var fem := _fem(o)
@@ -509,7 +515,7 @@ func _ask_mask(o) -> void:
 		G.say(who, [Loc.speaker(Loc.t("eco_mask_excuse").pick_random(), fem)], o.voice)
 		return
 	_noes = 0
-	G.say(who, [Loc.speaker(Loc.t("eco_mask_yes").pick_random(), fem)], o.voice, func():
+	G.say(who, _accepted_lines(fem), o.voice, func():
 		G.stats["eco_masks"] = masks() + 1
 		_wear_mask(o)
 		Sfx.jingle([659, 880], 0.06)

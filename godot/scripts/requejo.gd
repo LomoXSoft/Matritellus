@@ -968,6 +968,9 @@ func _big_tree(at: Vector2) -> void:
 
 ## the no-entry sign on its post, facing `look` (`blue`: with the blue round sign to turn right under it)
 func _no_entry(at: Vector2, look: Vector2, blue := false) -> void:
+	_street_post(_draw_no_entry.bind(at,look,blue))
+
+func _draw_no_entry(at: Vector2, look: Vector2, blue := false) -> void:
 	var y := ground(at.x, at.y)
 	drum(Vector3(at.x, y - 0.2, at.y), 0.035, 0.035, 2.6, 0x9a9c9e, 6)
 	_xf = Transform3D(Basis(Vector3.UP, atan2(look.x, look.y)), Vector3(at.x, y + 2.15, at.y))

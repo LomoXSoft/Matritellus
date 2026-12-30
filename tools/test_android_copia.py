@@ -1,8 +1,10 @@
 """python -m unittest tools.test_android_copia (sin iniciar Godot)."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import os
 import unittest
-from unittest.mock import patch
+import zipfile
+from unittest.mock import Mock, patch
 
 from tools import android_copia as android
 
@@ -15,6 +17,25 @@ class AndroidImportTest(unittest.TestCase):
         self.cache = self.root / ".godot" / "imported"
         self.cache.mkdir(parents=True)
         (self.root / "assets").mkdir()
+
+    def test_first_gradle_template(self):
+        project = self.root / "copy"
+        project.mkdir()
+        templates = self.root / "Godot/export_templates/4.7.2.stable"
+        templates.mkdir(parents=True)
+        name = "libs/release/godot-lib.template_release.aar"
+        with zipfile.ZipFile(templates / "android_source.zip", "w") as archive:
+            archive.writestr(name, b"stock")
+        with patch.dict(os.environ, APPDATA=str(self.root)), patch.object(android, "COPY", project):
+            with self.assertRaises(ValueError):
+                android.ensure_android_template(self.root / "source")
+            android.ensure_android_template(project)
+            gradle = project / "android/build"
+            self.assertTrue((gradle / ".gdignore").exists())
+            self.assertEqual((gradle / name).read_bytes(), b"stock")
+            (gradle / name).write_bytes(b"custom")
+            android.ensure_android_template(project)
+            self.assertEqual((gradle / name).read_bytes(), b"custom")
 
     def texture(self, name, quality, output="", mode=2):
         imp = self.root / "assets" / (name + ".png.import")
@@ -52,6 +73,25 @@ class AndroidImportTest(unittest.TestCase):
         self.assertEqual(android._pending_mobile_textures(self.root), [])
         (self.cache / "rotulo.astc.ctex").unlink()
         self.assertEqual(android._pending_mobile_textures(self.root), [sign])
+
+    def test_skip_tour_only_with_release_template(self):
+        preset = self.root / "export_presets.cfg"
+        (self.root / "envio").mkdir()
+        (self.root / "envio/texturas.txt").write_text("fixture")
+        for target in ("COPY", "COPY_PLAY"):
+            for debug in ("0", "1"):
+                canvas = Mock()
+                preset.write_bytes((android.ROOT / "godot/export_presets.cfg").read_bytes())
+                with self.subTest(target=target, debug=debug), patch.object(android, target, self.root), \
+                        patch.dict("os.environ", MATRI_DEPURAR=debug), \
+                        patch.dict("sys.modules", caches_envio=Mock(), tablas_movil=Mock(), android_canvas=canvas):
+                    android.ship(self.root)
+                    args = preset.read_text("utf8").split('command_line/extra_args="')[1].split('"')[0]
+                    self.assertTrue(args.startswith(android.ANDROID_ENGINE + " -- " + android.MOBILE_ARGS))
+                    self.assertEqual(args.split().count("--sin-recorrido"), int(debug == "0"))
+                    self.assertIn("--sectores-visuales", args.split())
+                    self.assertEqual(args.split().count("--fachadas-cerca"), int(debug == "0"))
+                    self.assertEqual(canvas.prepare.call_count, int(debug == "0"))
 
     @patch.object(android.subprocess, "run")
     def test_reimports_only_invalid_outputs(self, run):

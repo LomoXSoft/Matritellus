@@ -16,7 +16,7 @@ extends RefCounted
 ##   - Don Anselmo waits at the doorway, goes in last and comes out first, and stays there until two.
 ## Inside, they stand at the pews (iglesia_dentro.gd); the scene of the mass is the next delivery's.
 
-const ATTEND := ["paca", "josefa", "dolores", "tomasa", "pili", "maruja", "feliciano", "edut", "vasile"]
+const ATTEND := ["alcaldesa", "paca", "josefa", "dolores", "tomasa", "pili", "maruja", "feliciano", "edut", "vasile"]
 const PRIEST := "anselmo"
 const GUEST_TALK := ["dolores", "feliciano", "vasile", "edut"]     # (eventos.gd NO_LINE: theirs is said here)
 

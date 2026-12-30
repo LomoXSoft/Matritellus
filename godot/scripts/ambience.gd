@@ -13,6 +13,7 @@ var stations: Array = []         # one per folder: {name, about, logo: Texture2D
                                  #   since: when that tune began, on the clock of _now()}
 var station := 1                 # 1..stations.size(), or 0 = radio off
 var _cache := {}
+var _pending := {}               # sound name -> accepted request, until playback or shutdown
 var _files := {}                 # tunes read from the disk (_file_stream), only those still wanted
 var _players: Array = []         # two music players, for crossfading
 var _active := 0
@@ -335,10 +336,19 @@ func entry_tune() -> String:
 ## sounds that will be wanted soon, read meanwhile on another thread
 func ask(names: Array) -> void:
 	for n: String in names:
+		if _cache.has(n) or _pending.has(n):
+			continue
 		for path: String in [DIR + n + ".wav", DIR + n + ".ogg"]:
-			if not _cache.has(n) and ResourceLoader.exists(path):
-				ResourceLoader.load_threaded_request(path)
+			if ResourceLoader.exists(path):
+				if ResourceLoader.load_threaded_request(path) == OK:
+					_pending[n] = path
 				break
+
+func _exit_tree() -> void:
+	# Even a storm that never breaks must collect each requested stream once.
+	for path: String in _pending.values():
+		ResourceLoader.load_threaded_get(path)
+	_pending.clear()
 
 func _stream(name: String, loop: bool) -> AudioStream:
 	if name == "entrada":
@@ -351,7 +361,10 @@ func _stream(name: String, loop: bool) -> AudioStream:
 		return _cache[name]
 	var path := DIR + name + ".wav"
 	var s: AudioStream = null
-	if ResourceLoader.exists(path):
+	if _pending.has(name):
+		s = ResourceLoader.load_threaded_get(_pending[name])
+		_pending.erase(name)
+	elif ResourceLoader.exists(path):
 		s = load(path)
 	elif FileAccess.file_exists(path):
 		s = AudioStreamWAV.load_from_file(path)
@@ -367,7 +380,7 @@ func _stream(name: String, loop: bool) -> AudioStream:
 	return s
 
 ## crossfades to a track ("" = silence) at the given volume
-func music(track: String, db := -10.0) -> void:
+func music(track: String, db := -10.0, fade_out := 0.8) -> void:
 	if track == _track:
 		if track != "":
 			_players[_active].volume_db = lerpf(_players[_active].volume_db, db + _duck, 0.05)      # (under an event's notice while it is read)
@@ -377,10 +390,13 @@ func music(track: String, db := -10.0) -> void:
 	_anchor()                                    # (leaving a station: it goes on from where you left it)
 	_track = track
 	var old: AudioStreamPlayer = _players[_active]
-	_fades[_active] = _fade_out(old, _fades[_active])
+	_fades[_active] = _fade_out(old, _fades[_active], fade_out)
 	_active = 1 - _active
-	if track == "":                              # (switched off: the other player may still be fading out the station before;
-		return                                   #  let it finish, or it goes on playing quietly)
+	if track == "":
+		# A station change just before dialogue can leave both decks audible.
+		if _players[_active].playing and fade_out < 0.8:
+			_fades[_active] = _fade_out(_players[_active], _fades[_active], fade_out)
+		return
 	if _fades[_active] != null:                  # (this one may still be fading out from a moment ago: get out of the car
 		_fades[_active].kill()                   # and straight back in, and that fade would stop the radio just put on)
 		_fades[_active] = null
@@ -402,11 +418,11 @@ func music(track: String, db := -10.0) -> void:
 
 var _fades: Array = [null, null]       # the fade going on on each music player, if any
 
-func _fade_out(p: AudioStreamPlayer, going: Tween) -> Tween:
+func _fade_out(p: AudioStreamPlayer, going: Tween, duration: float) -> Tween:
 	if going != null:
 		going.kill()
 	var out := create_tween()
-	out.tween_property(p, "volume_db", -60.0, 0.8)
+	out.tween_property(p, "volume_db", -60.0, duration)
 	out.tween_callback(p.stop)
 	return out
 

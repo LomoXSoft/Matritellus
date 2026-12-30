@@ -112,13 +112,13 @@ func _staff(bar: bool):
 		tray.position = Vector3(0,TRAY_HEIGHT,0.698)
 		tray.add_child(Parts.part("cyl",0x273440,Vector3.ZERO,Vector3(0.331,0.038,0.331)))
 		tray.add_child(Parts.part("cyl",0xd3c5a6,Vector3(0,0.023,0),Vector3(0.306,0.012,0.306)))
-		drinks = _cups()
+		drinks = cups()
 		tray.add_child(drinks)
 		drinks.position.y = 0.033
 	_layer(n)
 	return n
 
-func _cups(single := false) -> Node3D:
+static func cups(single := false) -> Node3D:
 	var root := Node3D.new()
 	for s in ([0] if single else [-1,1]):
 		var p := Vector3(s*0.126,0,0)
@@ -180,7 +180,7 @@ func _new_guest(at: Vector2) -> Dictionary:
 	_layer(n)
 	var meal: Node3D = room.plate(i%room.dishes.size(),place)
 	meal.scale = Vector3.ONE*0.81
-	var coffee := _cups(true)
+	var coffee := cups(true)
 	place.add_child(coffee)
 	coffee.scale = Vector3.ONE*1.04
 	_layer(coffee)

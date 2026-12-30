@@ -129,7 +129,10 @@ func display(d: Dictionary, brief: bool, archive: bool) -> void:
 		var frame := _panel(paper,Rect2(60,343,181,233),CREAM,CREAM,2)
 		frame.rotation_degrees = -4
 		_picture(frame,path,Rect2(7,7,167,206)).stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_type(paper,d.caption,Rect2(42,610,552,42),20,INK)
+	# Long captions can take a second line in the lower margin instead of shrinking to fine print.
+	var wrap_caption := serif.get_string_size(d.caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x > 552
+	var caption_box := Rect2(104,606,428,51) if wrap_caption else Rect2(42,610,552,42)
+	_type(paper,d.caption,caption_box,20,INK,false,wrap_caption)
 	_type(paper,String(d.lead).to_upper(),Rect2(646,322,440,36),21,accent,true,false,HORIZONTAL_ALIGNMENT_LEFT)
 	_type(paper,d.body,Rect2(646,360,440,176),29,INK,false,true,HORIZONTAL_ALIGNMENT_LEFT)
 	var rule := ColorRect.new()
@@ -170,7 +173,7 @@ func _brief(d: Dictionary) -> void:
 	var line := ColorRect.new()
 	line.color = RED
 	_mount(slip,line,Rect2(16,54,442,2))
-	_type(slip,d.title,Rect2(15,58,444,78),29,INK,true,true)
+	_type(slip,d.title.replace("\n"," "),Rect2(15,58,444,78),29,INK,true,true)
 	var t := create_tween()
 	t.tween_property(slip,"position:x",927.0,0.28).from(1460.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	t.tween_interval(3.2)

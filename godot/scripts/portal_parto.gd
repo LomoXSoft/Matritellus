@@ -125,9 +125,9 @@ func _passage() -> void:
 		_floor(_strip(a,b,_left(a)-0.07,_rail(a),_left(b)-0.07,_rail(b)),s[2],s[3],0x807d79)
 	# Drain just before the descent.
 	var drain := _rail(START)-_left(START)
-	h.box(15.12,MOUTH+0.001,-START,drain,0.012,0.18,0x444441)
+	h.box(15.12,MOUTH-0.009,-START,drain,0.012,0.18,0x444441)
 	for i in 28:
-		h.box(15.14+i*drain/28.0,MOUTH+0.013,-START,0.022,0.008,0.18,IRON)
+		h.box(15.14+i*drain/28.0,MOUTH+0.003,-START,0.022,0.004,0.18,IRON)
 	var x := _left(GARAGE)-0.07
 	var w := _rail(GARAGE)-x
 	h.box(x,SILL-0.06,-GARAGE-0.13,w,LANDING-SILL,0.13,0x272731)

@@ -12,6 +12,38 @@ var cycle := false
 var options: Array = []
 var service := ""
 var colour_index := 0
+var resume_tour := Callable()
+
+# Only the data the turntable reads. No physics body, keys or entry in the town's fleet.
+class DisplayPanda:
+	var kind := "panda"
+	var spec: Dictionary = Car.SPECS.panda
+	var hp := 80.0
+	var paint := 0xd42027
+	var factory_paint := 0xd42027
+	var metallic := false
+
+func tour(then: Callable) -> void:
+	var v = G.in_car if G.in_car!=null else G.recadera.riding
+	if v==null:
+		# Conversations usually start on foot, a few metres from the parked car.
+		var nearest := 18.0
+		for parked in [G.paca_car,shop.live]:
+			if not is_instance_valid(parked) or not parked.visible: continue
+			var pos: Vector3 = parked.global_position
+			var distance: float = G.player.p.distance_to(Vector2(pos.x,pos.z))
+			if distance < nearest:
+				nearest = distance
+				v = parked
+	if not (v is Bike) and (not (v is Car) or G.cop_car(v) or v.gold_edition or v.kind=="yondir"):
+		v = DisplayPanda.new()
+	resume_tour = then
+	_open_bay(v,{})
+
+func gift(v) -> bool:
+	if G.coop or G.chavisca or not G.stats.get("xandro_intro",false) or G.stats.get("taller_regalo_usado",false):
+		return false
+	return is_instance_valid(v) and (v==G.paca_car or (v==shop.live and shop.owns(shop.live_id)))
 
 static func random_paint(v) -> int:
 	if not (v is Bike) and v.kind=="yondir":
@@ -23,6 +55,9 @@ static func random_paint(v) -> int:
 func inspect(v,where: Dictionary) -> void:
 	if visible or not where.has("garage") or (not (v is Bike) and G.cop_car(v)):
 		return
+	_open_bay(v,where)
+
+func _open_bay(v,where: Dictionary) -> void:
 	vehicle = v
 	station = where
 	cycle = v is Bike
@@ -35,7 +70,7 @@ func inspect(v,where: Dictionary) -> void:
 		options.append("swap")
 	else:
 		options.append_array(["random","paint","metal","original"])
-	service = "repair" if not cycle and v.hp<v.spec.hp else ("swap" if options.has("swap") else "paint")
+	service = "repair" if not resume_tour.is_valid() and not cycle and v.hp<v.spec.hp else ("swap" if options.has("swap") else "paint")
 	colour_index = 0
 	_start_panel("taller")
 	title = v.title if cycle else v.spec.name
@@ -70,8 +105,11 @@ func close() -> void:
 	super.close()
 	vehicle = null
 	station = null
+	resume_tour = Callable()
 
 func cost(key: String) -> int:
+	if key=="paint" and gift(vehicle):
+		return 0
 	return mini(G.money,G.repair_price(vehicle)) if key=="repair" else SERVICES[key]
 
 func palette() -> Array:
@@ -117,6 +155,11 @@ func unavailable() -> String:
 
 func action(key: String) -> void:
 	if not visible:
+		return
+	if resume_tour.is_valid() and key in ["ok","back"]:
+		var then := resume_tour
+		close()
+		then.call()
 		return
 	if key=="turn":
 		_turn(PI*0.25)
@@ -196,7 +239,8 @@ func _draw() -> void:
 	_pen(Euro._eur(G.money),Rect2(1060,0,185,88),32,GOLD)
 	_bay()
 	_sheet(Rect2(803,116,440,510))
-	_label(Loc.t("paint_work"),Rect2(830,128,387,38),19,MUTED,true)
+	var visiting := resume_tour.is_valid()
+	_label(Loc.t("paint_demo" if visiting else "paint_work"),Rect2(830,128,387,38),19,MUTED,true)
 	var y := 174
 	for key in options:
 		var r := Rect2(827,y,392,49)
@@ -207,14 +251,20 @@ func _draw() -> void:
 		_label(Loc.t("paint_"+key),Rect2(r.position+Vector2(12,0),Vector2(279,49)),20,PAPER if active else INK,true)
 		_label(Euro._eur(cost(key)),Rect2(1117,y,94,49),20,GOLD if active else BLUE)
 		y += 55
-	var disabled := unavailable()
+	var disabled := "" if visiting else unavailable()
 	var info: String = Loc.t("gar_after")%Euro._eur(G.money-cost(service)) if confirm else title
 	if not confirm and service in ["paint","metal"]:
 		info = Loc.t("paint_choose")
+	if visiting:
+		info = Loc.t("paint_try")
+	elif service=="paint" and gift(vehicle):
+		info = Loc.t("paint_gift")
 	if disabled!="":
 		info = disabled
 	_label(info,Rect2(830,447,386,38),18,RED if disabled!="" else BLUE)
 	var caption: String = Loc.t("gar_confirm")%Euro._eur(cost(service)) if confirm else Loc.t("paint_next")
+	if visiting:
+		caption = Loc.t("xandro_trabajito")
 	hits.ok = Rect2(829,490,388,62)
 	_box(hits.ok,MUTED if disabled!="" else (OLIVE if confirm else GOLD),8)
 	_pen(caption,hits.ok.grow(-8),27,PAPER if confirm or disabled!="" else NAVY)

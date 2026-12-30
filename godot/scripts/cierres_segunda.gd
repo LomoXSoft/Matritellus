@@ -15,9 +15,12 @@ const CIPRESES := [Vector2(-308.01,-439.2),Vector2(-322.36,-445.9),Vector2(-324.
 const BUEN_SUCESO := [Vector2(241.1,-230.65),Vector2(260.17,-239.28),Vector2(262.26,-249.93),
 	Vector2(259.45,-250.91),Vector2(251.97,-253.53),Vector2(249.92,-254.24),
 	Vector2(249.42,-245.69),Vector2(242.05,-247.55)]
+# Rear of the two adjoining houses. This is a private dead end, just before Pastora.
+const ALTO := [Vector2(-3.41,-435.12),Vector2(.01,-441.18),Vector2(-2.66,-442.88),
+	Vector2(-3.1,-442.45),Vector2(-7.98,-444.64),Vector2(-10.47,-439.67)]
 const Cine := preload("res://scripts/cine_amarguillo.gd")
 const SITES := {"ilusion":ILUSION,"socorro":SOCORRO,"soledad":SOLEDAD,
-	"cipreses_5a":CIPRESES,"buen_suceso":BUEN_SUCESO,"amarguillo":Cine.SITE}
+	"cipreses_5a":CIPRESES,"buen_suceso":BUEN_SUCESO,"amarguillo":Cine.SITE,"alto_patio":ALTO}
 
 static func plans() -> Array:
 	var result := []
@@ -39,6 +42,29 @@ static func build(s) -> void:
 		"cipreses_5a": _cipreses(s)
 		"buen_suceso": _buen_suceso(s)
 		"amarguillo": Cine.build(s)
+		"alto_patio": _alto(s)
+
+static func _alto(s) -> void:
+	var h = s.h
+	var w: float = s._frame(ALTO[0],ALTO[1])
+	h._court_walk(w)
+	h._arroyo_wall(0,w,2.48,"brick_red",true)
+	var x := w-1.61
+	var y: float = s._y(x+.58,.038)
+	# Faded timber door with a sand-coloured steel frame.
+	h.box(x,y-.12,.002,1.16,2.34,.046,0x966d50)
+	for i in 8:
+		h.box(x+.039+.136*i,y,.047,.128,2.16,.025,0xd4bf9e if i%3 else 0xc3aa86)
+	for dx in [.035,.551,1.079]:
+		h.box(x+dx,y-.04,.071,.047,2.23,.019,0x997857)
+	for dy in [.17,.96,2.08]:
+		h.box(x+.036,y+dy,.072,1.09,.062,.032,0x996c49)
+	h.box(x+.62,y+1.04,.082,.08,.105,.038,0x433830)
+	# Enamel sale board, without a phone number or address.
+	h.box(3.21,1.88,.006,.94,.46,.035,0x363b3e)
+	h.box(3.24,1.92,.041,.88,.17,.009,0xeee7d9)
+	for i in 2:
+		h.box(3.31,2.15+i*.073,.041,.74,.032,.009,0xeee7d9)
 
 # Folded sheet below an open grille. The frame and smaller wicket are
 # visual details of a locked gate, with no hinge or breakable prop.

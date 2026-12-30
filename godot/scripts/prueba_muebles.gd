@@ -1,6 +1,10 @@
 extends RefCounted
 
 func run(t,g,shots: bool) -> void:
+	if OS.get_cmdline_user_args().has("--chiki-arte"):
+		_names(t)
+		await preload("res://scripts/prueba_chiki_arte.gd").new().run(t,g)
+		return
 	if OS.get_cmdline_user_args().has("--encima"):
 		_names(t)
 		await preload("res://scripts/prueba_muebles_encima.gd").new().run(t,g,shots)

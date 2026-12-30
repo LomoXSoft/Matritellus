@@ -1,6 +1,8 @@
 extends RefCounted
 ## Prices use look values, not the indices stored by the wardrobe. Only translate at the fitting room.
 const Creator = preload("res://scripts/creator.gd")
+# A single tariff covers the whole visit unless the shop quotes beard work separately.
+const SERVICES := {"pelu":{"cut":10}, "dario":{"cut":12,"beard":7,"both":15}, "gruta":{"cut":12,"beard":7,"both":15,"fade":8}, "tinf_barberia":{"cut":9,"beard":5}}
 const STOCK := {
 	"maxiprecio": {
 		15: {0:10, 1:20, 3:18, 4:25, 5:32, 6:25, 7:16, 8:10, 11:24, 12:28, 13:24, 14:36, 15:25, 16:22, 17:15, 18:20, 19:15, 20:40, 22:30, 23:25, 24:30, 25:35, 27:60, 28:60, 29:45,
@@ -14,12 +16,13 @@ const STOCK := {
 	"disfraces": {15: {97:28, 98:32, 99:38, 100:45, 50:30, 86:105, 87:135}, 0: {"bombin":40, "vaquero":40, "chef":25, "copa":50}, 14: {7:18, 11:12}},
 	"romeral": {15: {0:10, 1:20, 4:25, 5:32, 8:10, 11:24, 13:24, 16:22, 39:12, 40:15, 41:20, 42:25, 43:25, 44:30, 45:35, 47:45, 104:45, 105:35}, 34: {1:18, 2:24, 6:20}},
 	"real_grados": {15: {7:16, 33:14, 34:22, 84:18, 101:25, 102:29}, 17: {11:15, 14:30}, 14: {8:12, 9:15}},
+	"cantos": {17: {0:20, 1:45, 2:18, 5:35, 8:25, 9:28, 10:60, 11:15, 12:50, 13:55, 15:40, 16:50, 18:85, 20:95}},
 	"pisacastana": {17: {0:20, 1:45, 2:18, 3:15, 5:35, 6:50, 7:30, 8:25, 9:28, 10:60, 11:15, 12:50, 13:55, 14:30, 15:40, 16:50, 17:65, 18:85, 19:120, 20:95, 21:85, 22:140, 23:45}},
 	"optica": {12: {1:20, 2:25, 3:30, 4:20, 7:25, 10:50, 11:15, 12:25, 13:40, 14:35}},
 	"tinf_optica": {12: {5:35, 6:55, 8:65, 9:40, 15:75, 16:120, 17:150}},
 	"tetoqa": {
 		14: {1:90, 2:30, 3:25, 4:45, 5:10, 6:20, 7:18, 8:12, 9:15, 10:60, 11:12, 12:18, 13:20, 14:35, 15:40, 16:25, 17:75, 18:55},
-		0: {"cap":10, "beret":15, "straw":18, "parpusa":18, "fedora":35, "bombin":40, "pamela":45, "panoleta":8, "diadema":10, "vaquero":40, "chef":25, "lana":15, "copa":50, "pescador":20, "beisbol":25, "beisbol_atras":25, "visera":30, "cinta":25},
+		0: {"cap":10, "beret":15, "straw":18, "parpusa":18, "fedora":35, "bombin":40, "pamela":45, "panoleta":8, "panoleta_lunares":8, "panoleta_encaje":8, "diadema":10, "vaquero":40, "chef":25, "lana":15, "copa":50, "pescador":20, "beisbol":25, "beisbol_atras":25, "visera":30, "cinta":25},
 		13: {1:8, 2:15, 4:18, 5:35, 6:25, 7:12, 8:10, 12:15, 13:45}},
 	"tinf_c22": {13: {3:20, 9:20, 10:35, 11:30}, 32: {1:20, 2:20, 3:20, 4:20, 5:35, 6:30}},
 }

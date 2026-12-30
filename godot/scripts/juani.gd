@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ##   - Face to face she tells of the miracle she saw there one night: a figure with a beard, among the cypresses, that
 ##     shone like the monstrance at Corpus. Do you believe in spirits? (two answers, two replies). She knows you do the
-##     town favours (and that you are skint of P.C., if you are): would you meet her here at midnight, to catch the
+##     town favours (and that you are skint of P.C., if you are): would you meet her here after dark, to catch the
 ##     apparition and have proof, so that they stop calling her mad? She gives you her video camera (a key item: through
 ##     your own eyes with «REC» and a camcorder's look, anywhere: camara.gd).
 ##   - Any time at night (21:00 to 7:00) talk to her and it begins; by day, «ahora no, que hay mucha luz todavía».
@@ -57,6 +57,7 @@ const WEEK := [
 	["iglesia","centro"], ["casa","cementerio"], ["compras","plaza"], ["misa","casa"]
 ]
 const HURRY := 3.8
+const ROOMS := ["compras","comida"]
 var venue := "cementerio"
 var _pace := 1.3
 var _rushing := false
@@ -133,6 +134,20 @@ func stage() -> String:
 
 # ------------------------------------------------------------------ her rounds
 
+const CHECKOUT := [[0,1,"difuntos"],[0,1,"turno_juani"]]
+var checkout = preload("res://scripts/corrillos.gd").Seated.new()
+
+func _checkout(dt: float) -> void:
+	if venue=="compras" and G.indoors and G.inside_of==G.world.mercamona.tienda and G.paseos.on and free_time():
+		var clerk = G.mostrador.clerks.get("cajera_mercamona")
+		if is_instance_valid(clerk) and not clerk.away and not n.away and clerk.visible and n.visible \
+				and clerk.state=="idle" and n.state=="idle" and not clerk.is_barking() and not n.is_barking() \
+				and n.p.distance_squared_to(clerk.p)<8*8 and G.talk_npc==null:
+			checkout.tick(dt,G,[n,clerk],CHECKOUT)
+			return
+	if checkout.turn!=0 or checkout.wait!=2.0:
+		checkout.stop()
+
 func tick(dt: float) -> void:
 	if n == null or not is_instance_valid(n):
 		return
@@ -140,6 +155,7 @@ func tick(dt: float) -> void:
 		_hunt_tick(dt)
 	if not _fin.is_empty():
 		_fin_tick(dt)
+	_checkout(dt)
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -167,10 +183,17 @@ func _plan() -> String:
 		if morning == "mercao":
 			var market = G.eventos.get_event("mercao")
 			if market == null or not market.open():
-				return "casa"
+				morning = "casa"
 		if morning == "compras" and (G.world.mercamona == null or G.world.mercamona.tienda == null or not G.world.mercamona.open_at(G.weekday,hour)):
-			return "casa"
-		return morning
+			morning = "casa"
+		if morning != "casa":
+			return morning
+	if hour >= 12.0 and hour < 17.0:
+		# Break the long journeys at the bar instead of starting a walk
+		# across town right before her next visit.
+		if G.weekday in [0,2,3,4] and G.world.trasgo != null and G.world.trasgo.dentro != null:
+			return "comida"
+		return "vuelta"
 	if hour >= 17.0 and hour < 21.0:
 		var afternoon: String = WEEK[G.weekday][1]
 		if afternoon == "centro" and (G.world.centro_dia == null or not G.world.centro_dia.open_at(G.weekday,hour)):
@@ -200,7 +223,9 @@ func _destination(place: String) -> Vector2:
 			return cm.bus_stop
 		"paca":
 			return square + Vector2(1.5,0)
-		"plaza":
+		"comida":
+			return G.world.trasgo.dentro.spot(-4.75,8.52)
+		"plaza","vuelta":
 			return square
 		"compras":
 			return G.world.mercamona.tienda.INSIDE + Vector2(2.0,6.0)
@@ -222,9 +247,13 @@ func _arrive(place: String, to: Vector2, relocate: bool) -> void:
 	n.visible = not n.away
 	if place == "parada":
 		n.h = cm.bus_h
+	elif place == "comida":
+		n.h = 0.0
 	if relocate:
 		n.tick_bark(INF)
 		G.paseos._put(n,to)
+	if place=="vuelta":
+		G.paseos.stroll(n,to,65.0)
 
 ## Join the town's pavements to the cemetery walks at the open arch.
 func _gate_path(entering: bool) -> Array:
@@ -254,7 +283,7 @@ func sync_routine(reset := false) -> void:
 	var next := _plan()
 	# The cemetery is 2.5 km out of town. Walk to its shelter, then
 	# complete the journey off camera just like a change of interior.
-	if not reset and venue == "cementerio" and next == "casa" and cm.bus_stop != Vector2.ZERO:
+	if not reset and venue == "cementerio" and next in ["casa","comida","vuelta"] and cm.bus_stop != Vector2.ZERO:
 		next = "parada"
 	if not reset and venue == next and not H.walking(n):
 		if H.trips.has(n.id):
@@ -275,7 +304,8 @@ func sync_routine(reset := false) -> void:
 		n.wspeed = _pace
 	# Rebuild the approach if the player starts watching the destination
 	# while the trip is in progress. Never route across the cemetery wall.
-	if not H.walking(n) and (H._watched(n) or G.watching_spawn(to)):
+	var transfer := venue == "parada" or venue in ROOMS or next in ROOMS
+	if not transfer and not H.walking(n) and (H._watched(n) or G.watching_spawn(to)):
 		if venue == "cementerio" and cm.to_frame(n.p).x >= 0.0:
 			via = _gate_path(false)
 			if next == "parada":
@@ -298,12 +328,13 @@ func sync_routine(reset := false) -> void:
 		elif venue == "centro":
 			via = G.world.centro_dia.walk_from(n.p,false)
 	var end := 13.5 if G.clock < 13.5 else 21.0
-	if next == "centro":
+	if next in ["vuelta","comida"]:
+		end = 17.0
+	elif next == "centro":
 		end = 20.0
 	elif next == "cementerio" and G.weekday != 4 and G.clock >= 17.0:
 		end = 19.5
-	var transfer := venue in ["parada","compras"] or next == "compras"
-	var move: int = H.trip(n,next,to,end,next in ["casa","parada"],Vector2.INF,via,transfer)
+	var move: int = H.trip(n,next,to,end,next in ["casa","parada","vuelta","comida"],Vector2.INF,via,transfer)
 	if move != H.WAIT:
 		_arrive(next,to,move == H.PLACE)
 	elif H.walking(n) and n.away:

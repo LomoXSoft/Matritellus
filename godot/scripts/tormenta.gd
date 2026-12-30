@@ -33,6 +33,9 @@ var _asked := false               # ...the sounds of the storm asked for
 func setup(game) -> void:
 	G = game
 	_make_bolt()
+	if G.siesta.skip_previews():
+		_warm = 0
+		_bolt.visible = false
 
 ## The bolt and its material, made with the town and drawn unseen for a few frames while it loads: made at the first
 ## flash, the graphics card had to work out how to draw it right then, and the game stopped for half a second.

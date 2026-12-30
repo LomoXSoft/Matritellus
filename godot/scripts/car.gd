@@ -6058,6 +6058,23 @@ func _start_engine() -> void:
 func material_colour() -> int:
 	return paint
 
+## Called only for distant, unattended cars. Planar speed can be zero while
+## the suspension is dropping or rolling. Let that motion finish first.
+func rest_parked() -> void:
+	if awake_t > 0.0 or linear_velocity.length_squared() >= 0.05 or angular_velocity.length_squared() >= 0.04:
+		return
+	var up := global_basis.y
+	if up.y < 0.35 or flipped():
+		return
+	# A wheel can settle against a kerb, leaving the rigid body pitched over.
+	# Keep the parking spot and heading. Never level a ramp, a garage floor,
+	# a hitched tractor or a vehicle resting on its side.
+	if not arcade and not has_meta("keep") and up.dot(MapData.normal(p)) < 0.9:
+		var ground := MapData.height(p)
+		if absf(MapData.foot(p) - ground) < 0.2 and absf(global_position.y - ground) < float(spec.wheel) + 0.3:
+			place(p, h)
+	doze(true)
+
 ## A parked car nobody is near costs nothing: it stops being simulated (it is a wall, as far as anything that
 ## reaches it is concerned) until it is woken.
 func doze(on: bool) -> void:
@@ -6171,12 +6188,16 @@ func _dip_tick(dt: float) -> void:
 			var lift := 0.0
 			for w in wheels:
 				var patch := Vector2(w.global_position.x, w.global_position.z)
-				var depth := MapData.drawn_depth(patch)
-				want = minf(want, depth)
-				if depth == 0.0:
+				var depth := MapData.tyre_depth(patch)
+				want = minf(want, maxf(0.0,depth))
+				if depth < 0.0:
+					lift -= depth
+				elif depth == 0.0:
 					# Share the pavement lift between the tyres. A single
 					# wheel brushing a kerb must not lift the whole vehicle.
 					var rise := MapData._up(patch)
+					if rise == 0.0 and MapData.on_corner(patch):
+						rise = preload("res://scripts/aceras_esquinas.gd").FLOOR
 					if rise > 0.0 and not MapData.on_deck(patch):
 						lift += rise
 			_dip_want = want - lift / wheels.size() if not wheels.is_empty() else 0.0
@@ -6592,6 +6613,8 @@ func _ramp_launch(_dt: float) -> void:
 	var nose := p + Vector2(sin(h), cos(h)) * (float(spec["len"]) * 0.42)
 	var car_y := global_position.y
 	for d in MapData.ramps():
+		if d.has("arroyuelo"):
+			continue # Physical wedge. Leave the launch to the wheels and suspension.
 		var o: Vector2 = d["o"]
 		var ax: Vector2 = d["ax"]
 		if dir.dot(ax) < 0.35:

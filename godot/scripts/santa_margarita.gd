@@ -73,14 +73,7 @@ func build_part(world, which: String) -> void:
 	_mats["ladrillo_sm"] = Tex.mat(Tex.pick("brick_orange"), Color(1.16, 0.98, 0.84) if Tex.info(String(Tex.pick("brick_orange")).get_slice("@", 0))["tint"] else Color.WHITE)
 	_mats["blanco_sm"] = _glow(Tex.mat("painted_plaster_wall", Color(1.16, 1.15, 1.1)), 0.08)
 	lane = [[CERO, sm(90.0), 3.75]]
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	for f: Array in (FAROLAS_SM if parte == "jardines" else []):
 		var p := sm(f[0], f[1])
 		if _farola_cabe_sm(p):

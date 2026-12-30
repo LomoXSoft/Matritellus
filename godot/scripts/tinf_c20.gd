@@ -547,6 +547,9 @@ func _farola() -> void:
 
 ## the post by the gate: no parking, the one-way arrow (west, as the street runs), the round mirror on top
 func _poste() -> void:
+	_street_post(_draw_poste)
+
+func _draw_poste() -> void:
 	var p := _en(POLE_X, 0.1)
 	var e: float = MapData.road_edge_dist(p)
 	if MapData.road_hit != null:

@@ -448,6 +448,15 @@ func _part(material, pos: Vector3, size: Vector3, parent: Node3D = null) -> Mesh
 	return mi
 
 # ---------------- the demonstration ----------------
+## The pavement widens just past the brick house's barred window, before the banner.
+## Keep the front edge of the tabletop on the tiles and leave room behind Alberto's cap.
+func signature_table() -> Vector2:
+	return Vector2(open * (hw + 0.43), -5.15)
+
+func alberto_spot() -> Vector2:
+	var desk := signature_table()
+	return spot(desk.x + open * 0.70, desk.y)
+
 ## puts up (or takes down) what the demonstration has brought: the banner across the bed, the table with the sheets
 func dress(on: bool) -> void:
 	if on and OS.get_cmdline_user_args().has("--puente-limpio"):      # (to photograph the bridge bare)
@@ -476,13 +485,16 @@ func dress(on: bool) -> void:
 		text.position = Vector3(0, bed + 4.45, -6.5 + 0.03 * facing)
 		text.rotation.y = 0.0 if facing > 0.0 else PI
 		dressing.add_child(text)
-	var tx := open * (hw + 0.78)                  # the table with the signature sheets and the collection tin, on the pavement
-	_part(0xd8d2c2, Vector3(tx, 0.74, -3.6), Vector3(0.7, 0.05, 1.5), dressing)
+	var desk := signature_table()
+	var table := Node3D.new()
+	table.position = Vector3(desk.x, 0.0, desk.y)
+	dressing.add_child(table)
+	_part(0xd8d2c2, Vector3(0, 0.74, 0), Vector3(0.7, 0.05, 1.5), table)
 	for q in [Vector2(-0.27, -0.6), Vector2(0.27, -0.6), Vector2(-0.27, 0.6), Vector2(0.27, 0.6)]:
-		_part(0x8d99ae, Vector3(tx + q.x, 0.37, -3.6 + q.y), Vector3(0.04, 0.74, 0.04), dressing)
-	_part(0xfaf8f2, Vector3(tx, 0.775, -3.4), Vector3(0.3, 0.01, 0.42), dressing)
-	_part(0xfaf8f2, Vector3(tx + 0.08, 0.78, -4.0), Vector3(0.3, 0.01, 0.42), dressing)
-	dressing.add_child(Parts.part("cyl", 0xd23b3b, Vector3(tx - 0.12, 0.86, -3.05), Vector3(0.09, 0.18, 0.09)))
+		_part(0x8d99ae, Vector3(q.x, 0.37, q.y), Vector3(0.04, 0.74, 0.04), table)
+	_part(0xfaf8f2, Vector3(0, 0.775, 0.2), Vector3(0.3, 0.01, 0.42), table)
+	_part(0xfaf8f2, Vector3(0.08, 0.78, -0.4), Vector3(0.3, 0.01, 0.42), table)
+	table.add_child(Parts.part("cyl", 0xd23b3b, Vector3(-0.12, 0.86, 0.55), Vector3(0.09, 0.18, 0.09)))
 	var bunting := [0xb23a3a, 0xf2c230, 0x2f8f5b, 0x3b5fa8]      # a string of little flags along each parapet, outside
 	var span: float = hw + REST - 0.3
 	for side in [-1.0, 1.0]:

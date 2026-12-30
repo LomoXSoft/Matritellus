@@ -183,7 +183,16 @@ func _material(key) -> Material:
 	_mats[key] = m
 	return m
 
+var _water_sheets := []
+var _jets := []
+var _tags := []
+var _wc_door := Vector2.ZERO
+
 func build(world) -> void:
+	build_exterior(world)
+	finish_exterior()
+
+func build_exterior(world) -> void:
 	W = world
 	level = 0.0
 	transform = Transform3D.IDENTITY
@@ -202,6 +211,19 @@ func build(world) -> void:
 	_aseos()
 	home()
 	_commit()
+
+## Recreate the animated surfaces and interior from trusted code. The parcel
+## contains just their positions, the market grid and the static structures.
+func finish_exterior() -> void:
+	for mid in terraces:
+		W.extra_terrazas.append([mid, (NORTH_B - NORTH_A).normalized()])
+	W.hand_tags.append_array(_tags)
+	for s in _water_sheets:
+		_make_water(s[0], s[1], s[2], s[3], s[4])
+	for j in _jets:
+		_make_jet(j[0], j[1], j[2])
+	aseos = AseosS.new()
+	aseos.build(W, _wc_door + AUD_E * 0.3, _wc_door + AUD_E * 2.2, atan2(AUD_E.x, AUD_E.y))
 
 # ---------------- helpers ----------------
 func _ccw(p: PackedVector2Array) -> PackedVector2Array:
@@ -369,6 +391,9 @@ func _annulus(c: Vector3, r0: float, r1: float, n: int, key) -> void:
 ## eso"): the plaza's (plaza.gd): its water never still, little waves and rings spreading from the jet, and its jet a
 ## streaming sheet of water.
 func _water(c: Vector2, y: float, ra: float, rb: float, u: Vector2) -> void:
+	_water_sheets.append([c, y, ra, rb, u])
+
+func _make_water(c: Vector2, y: float, ra: float, rb: float, u: Vector2) -> void:
 	if _water_shader == null:
 		_water_shader = Shader.new()
 		_water_shader.code = PlazaS.WATER_SHADER
@@ -395,6 +420,9 @@ func _water(c: Vector2, y: float, ra: float, rb: float, u: Vector2) -> void:
 
 ## a jet of water rising from `foot`, `tall` high: two crossed sheets, wider at the foot
 func _jet(foot: Vector3, tall: float, wide: float) -> void:
+	_jets.append([foot, tall, wide])
+
+func _make_jet(foot: Vector3, tall: float, wide: float) -> void:
 	if _jet_shader == null:
 		_jet_shader = Shader.new()
 		_jet_shader.code = PlazaS.JET_SHADER
@@ -582,7 +610,6 @@ func _ivy_block(k0: int, k1: int) -> void:
 	_lay(PackedVector2Array([_north(_col_s(k0) - 0.6, PERGOLA_OUT[1]), _north(_col_s(k1) + 0.6, PERGOLA_OUT[1]),
 		_north(_col_s(k1) + 0.6, 15.6), _north(_col_s(k0) - 0.6, 15.6)]), -0.044, "losa")
 	var mid := _north((_col_s(k0) + _col_s(k1)) / 2.0, 12.0)              # the terrace: tables and chairs (props.gd lays them out)
-	W.extra_terrazas.append([mid, (NORTH_B - NORTH_A).normalized()])
 	terraces.append(mid)
 
 ## The main walk's stretch through the park under the ivy (the user: "el camino empedrado tiene enredadera por encima"):
@@ -1101,7 +1128,7 @@ func _auditorio() -> void:
 		var d := (b - a).normalized()
 		var o := Vector2(d.y, -d.x)                                              # (outwards: the walls run clockwise)
 		var at: Vector2 = (a + b) / 2.0 + o * 0.125
-		W.hand_tags.append([at, o, 1.5, _g(at)])
+		_tags.append([at, o, 1.5, _g(at)])
 	_benches()
 	_aud_poles()
 
@@ -1350,6 +1377,4 @@ func _aseos() -> void:
 	MapData.outlines.append(wc_outline)
 	yard.append((sw + ne) / 2.0)
 	# its inside, through the double door
-	var mid: Vector2 = se + AUD_N * (dd.position.x + dd.size.x / 2.0)
-	aseos = AseosS.new()
-	aseos.build(W, mid + AUD_E * 0.3, mid + AUD_E * 2.2, atan2(AUD_E.x, AUD_E.y))
+	_wc_door = se + AUD_N * (dd.position.x + dd.size.x / 2.0)

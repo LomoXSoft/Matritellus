@@ -5,15 +5,16 @@ const FAMILY := ["sinai_padre","mariajo","sinai_hijo","miriam","abraham","victor
 	"ruz_padre","ruz_madre","ruz_hijo","ruz_hija"]
 const OLD_SECRETS := {"dolores":"dolores_delanno","chiki":"chiki_maria","katakumba":"nachin",
 	"edut":"edut_verdad","arturito":"arturito_paseo"}
-const GREETINGS := ["facundo","raimundo","maximiliano","jonathan","julito","saturnino","moha","gachitas",
+const GREETINGS := ["facundo","raimundo","maximiliano","jonathan","julito","saturnino","moha","gachitas","solteron","divorciado","viuda","maite","nuria",
 	"izan_pre","ruben_macros","julio_jogan","toni_pato","felisa_tesorera","arturito","paca","josefa"]
 const PAIRS := [["mariajo","ruz_madre"],["facundo","raimundo"],["mariajo","sinai_padre"],
 	["ruz_hijo","ruz_hija"],["victoria_heredia","abraham"],["ruz_padre","ruz_madre"],
 	["paca","josefa"],["izan_pre","ruben_macros"],["koke","xandro"],["jonathan","moha"],
-	["maruja","pili"],["maximiliano","saturnino"]]
+	["maruja","pili"],["maximiliano","saturnino"],["solteron","divorciado"],["viuda","divorciado"]]
 # These neighbours take part in activities outside G.named. Their words
 # go straight in the notebook, without creating a second actor to call.
-const BY_POST := ["asuncion","facundo","raimundo","lola_tute","reme","modesto","nico","emir_kaya","alcaldesa"]
+const BY_POST := ["asuncion","facundo","raimundo","lola_tute","reme","modesto","nico","emir_kaya","alcaldesa",
+	"reparto_toti","reparto_miguelangel","brofost","primo","salva","chechu","gaseosas"]
 const GIFTS := {"mariajo":"bocata","paca":"bocata","eusebio":"cafe","henry":"jamon_taper",
 	"javi":"bocata","pili":"bocata","luis":"kebab"}
 const CHANCE := [0.0,0.28,0.46,0.64,0.80]
@@ -28,6 +29,7 @@ func reset() -> void:
 	wait = 1.0
 	nearby.clear()
 
+const DOGS := ["rodolfo","croqueta"]
 const GORRINOS := ["chris","bamboleos"]      # (the two pigs of the epilogue: as Rodolfo, by their marks; epilogo.gd)
 
 func level(id: String) -> int:
@@ -48,11 +50,24 @@ func _personal(id: String) -> bool:
 	return Loc.TX.has("amistad_voz_"+id)
 
 func revealed(id: String) -> bool:
-	if id in BY_POST or id=="rodolfo" or id in GORRINOS:
+	if id in BY_POST or id in DOGS or id in GORRINOS:
 		return level(id)==4
 	if OLD_SECRETS.has(id):
 		return G.stats.has(OLD_SECRETS[id])
 	return "4" in _record(id).get("heard",[])
+
+# Infer this from the conversations already in the save, including older slots.
+# The two families only put a story in the book after the last conversation.
+func has_confidence() -> bool:
+	var records: Dictionary = G.stats.get("amistades",{})
+	for who in records:
+		var heard: Array = records[who].get("heard",[])
+		if not heard.is_empty() and (who not in FAMILY or "4" in heard):
+			return true
+	for flag in OLD_SECRETS.values():
+		if G.stats.has(flag):
+			return true
+	return false
 
 func note(id: String) -> String:
 	if id in FAMILY:
@@ -60,10 +75,12 @@ func note(id: String) -> String:
 	if not _personal(id):
 		return ""
 	var at := 0
-	if id in BY_POST or id=="rodolfo" or id in GORRINOS:
+	if id in BY_POST or id in DOGS or id in GORRINOS:
 		at = level(id)
 		if at==0:
-			return Loc.t("amistad_gorrino" if id in GORRINOS else ("amistad_perro" if id=="rodolfo" else "amistad_por_carta"))
+			if id in DOGS:
+				return Loc.t("amistad_croqueta_inicio" if id=="croqueta" else "amistad_perro")
+			return Loc.t("amistad_gorrino" if id in GORRINOS else "amistad_por_carta")
 	else:
 		for stage in _record(id).get("heard",[]):
 			at = maxi(at,int(stage))
@@ -75,7 +92,7 @@ func note(id: String) -> String:
 	if at==0:
 		return Loc.t("amistad_pendiente") % G.folk.MARK
 	var quote: String = Loc.t("amistad_voz_"+id)[at-1]
-	if id=="rodolfo" or id in GORRINOS:
+	if id in DOGS or id in GORRINOS:
 		return quote
 	return (memory+"\n" if memory!="" else "")+"«"+quote+"»"
 
@@ -88,6 +105,12 @@ func encounter(id: String, played := false) -> void:
 		G.folk.played(id)
 	else:
 		G.folk.greet(id,G.day_n)
+
+# A nearby handoff in view counts as the day's greeting for the delivery drivers.
+func witness_delivery(id: String, at: Vector2) -> void:
+	if id in BY_POST and not G.indoors and at.distance_squared_to(G.player.p) <= 36.0 \
+			and int(G.folk.data.get(id,{}).get("hi",-1))!=G.day_n and G.sees(at):
+		encounter(id)
 
 ## Passing by is not a conversation. No trust points, no change of route,
 ## one chance on approach and at most one greeting per neighbour per day.
@@ -103,7 +126,7 @@ func passing(dt: float, pp: Vector2) -> bool:
 	var closest = null
 	var distance := 49.0
 	for id in G.folk.data:
-		if G.folk.trust(id)<G.folk.MARK or id=="rodolfo" or not G.comunidad.in_guide(id):
+		if id=="tiburcia" or G.folk.trust(id)<G.folk.MARK or id in DOGS or not G.comunidad.in_guide(id):
 			continue
 		var n = G.named.get(id)
 		if not is_instance_valid(n) or n.away or not n.visible or n.state not in ["idle","walk"]:
@@ -164,7 +187,9 @@ func greet(n, roll: float) -> bool:
 ## Called only in the ordinary chat path, after deliveries, questions,
 ## event dialogue and the pool's mission menu have had their turn.
 func pending(id: String) -> int:
-	if not _personal(id) or id=="rodolfo" or id in BY_POST:
+	# Keep existing notebook unlocks for Virginia and the card players.
+	# Outside they can also tell the player those stories in person.
+	if not _personal(id) or id in DOGS or (id in BY_POST and id != "alcaldesa" and id not in G.paseos.noria.people):
 		return 0
 	var heard: Array = _record(id).get("heard",[])
 	for step in range(level(id),0,-1):
@@ -220,6 +245,9 @@ func _finish(id: String, step: int, resume := Callable()) -> void:
 	var heard: Array = data.get("heard",[])
 	if str(step) in heard:
 		return
+	# A lower chapter heard out of order need not change the visible quote.
+	var previous := note(id)
+	var first := not has_confidence()
 	heard.append(str(step))
 	data.heard = heard
 	data.chat_day = G.day_n
@@ -228,7 +256,13 @@ func _finish(id: String, step: int, resume := Callable()) -> void:
 		var item: String = GIFTS[id]
 		G.inventario.add_item(item)
 		G.hud.toast(Loc.t("amistad_bocata") if id=="mariajo" else G.comunidad.name_of(id)+"  ·  +1 "+Loc.t("inv_n_"+item),3.0)
-	if step==4:
+	var updated: bool = previous!=note(id) and G.comunidad.met(id)
+	if updated:
+		G.stats.get(G.NovedadesS.STAMPS,{}).get("com_folk",{}).erase(id)
+	if updated and first:
+		# Let a gift or the neighbour's introduction finish first.
+		G.comunidad.note("%s\n%s → %s" % [Loc.t("amistad_anotado") % G.comunidad.name_of(id),Loc.t("m_comunidad"),Loc.t("com_folk").capitalize()])
+	elif step==4:
 		G.hud.toast(Loc.t("amistad_anotado") % G.comunidad.name_of(id),4.0)
 	G._save(G.save_si)
 	if resume.is_valid():

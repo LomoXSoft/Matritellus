@@ -33,6 +33,19 @@ class Crossing:
 			count = 16
 			width = 8.0
 			room = 0.0
+		# The crossing lands between the first two pollards, beyond
+		# the curve of the red garage, on the straight part of the avenue.
+		if a==1103 and b==1104 and start.distance_to(Vector2(42.2,-494.6))<.1:
+			centre = Vector2(43.47,-483.93)
+			count = 10
+			width = 5.0
+			room = 0.0
+		if a==1105 and b==1106 and start.distance_to(Vector2(57.4,-403.2))<.1:
+			centre = Vector2(54.65,-399.1)
+			along = Vector2(.022,1).normalized()
+			count = 8
+			width = 4.0
+			room = 0.0
 		sources.append(Vector2i(a, b))
 
 	func span() -> float:
@@ -152,6 +165,10 @@ func _init() -> void:
 			crossings.append(Crossing.new(s.na, s.nb, hw))
 		if s.nb != 296 and MapData.degree(s.nb) >= 3 and not AccesoSur.sin_paso(s.b) and not en_ermita(s.b) and not CorralesS.sin_paso(s.b):
 			crossings.append(Crossing.new(s.nb, s.na, hw))
+	# One raised crossing at Covadonga. No painted crossings at La Parra / Las Delicias (770) or the travesías (771) or Madrid (773).
+	if MapData.town=="":
+		crossings = crossings.filter(func(z):
+			return z.sources[0].x not in [770,771,773] and z.sources[0] not in [Vector2i(768,1104),Vector2i(768,769),Vector2i(1105,1239)])
 	# Nearly parallel arms share one mouth (e.g. the two halves of Santa
 	# Ana). Resolve them first, then move perpendicular crossings apart.
 	for merging in [true, false]:
@@ -200,6 +217,21 @@ func _init() -> void:
 			const Phones = preload("res://scripts/red_cabinas.gd")
 			for row in 18:
 				z.avoid_wall(Phones.kerb(row), Phones.kerb(row + 1))
+		if z.centre.distance_squared_to(Vector2(-96.6,-140.7)) < 36.0:
+			var edge := preload("res://scripts/zaragoza_toledo.gd").kerbs()
+			z.avoid_wall(edge[0],edge[1])
+			z.avoid_wall(edge[2],edge[3])
+		if Rect2(-108,-239,56,102).has_point(z.centre):
+			preload("res://scripts/zaragoza_alameda.gd").paint(z)
+		if Rect2(5,-532,53,122).has_point(z.centre):
+			const Fork := preload("res://scripts/isleta_alto.gd")
+			for kerb in [Fork.WEST,Fork.EAST]:
+				for i in range(1,kerb.size()):
+					z.avoid_wall(kerb[i-1],kerb[i])
+		if Rect2(40,-445,36,90).has_point(z.centre):
+			for line in preload("res://scripts/cruce_real.gd").LINES:
+				for i in range(1,line.size()):
+					z.avoid_wall(line[i-1],line[i])
 		z.fit()
 
 func blocks_dash(a: Vector2, b: Vector2) -> bool:

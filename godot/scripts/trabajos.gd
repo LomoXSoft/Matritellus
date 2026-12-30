@@ -148,6 +148,8 @@ func free_for_job(n, seen := true) -> bool:
 	if n == null or not is_instance_valid(n) or n.away or (seen and not n.visible) or not (n.state in ["idle", "walk"]):
 		return false
 	match String(n.id):
+		"solteron":
+			return G.tenis==null or G.tenis.soltero.dance.is_empty()
 		"rufiano":
 			return G.rufiano == null or not G.rufiano.is_open()
 		"vasile":
@@ -463,17 +465,26 @@ func _jornal_end() -> void:
 func henry_offer(n) -> void:
 	order_offer(n, "pedido", "henry_pedido")
 
+# Keep both delivery answers first, including the introductory KAE order.
+func _ask_order(n, question: String, options: Array) -> void:
+	if n.id=="javi" and G.javi.serving():
+		options.append(G.meal_choice(n,G.phase))
+	G.ask(n,n.shown_name(),question,options)
+
 ## An order to take to somebody you know: Henry's ("pedido", any day but Thursday) or Javi's roast chicken ("pollo",
 ## Tuesdays and Sundays: javi.gd). `lines` is the Loc prefix of what the one who gives it says.
 func order_offer(n, k: String, lines_key: String) -> void:
 	var who = _order_for(n) if hay_faena() else null
 	if who == null:
+		if k=="pollo" and G.javi.serving():
+			G._food_offer(n)
+			return
 		G.say(n.shown_name(), Loc.t(lines_key + "_none"), n.voice)
 		return
 	var prev: String = G.phase
 	var lines: Array = (Loc.t(lines_key) as Array).map(func(l): return String(l).replace("{quien}", who.shown_name()))
 	G.say(n.shown_name(), lines, n.voice, func():
-		G.ask(n, n.shown_name(), Loc.t(lines_key + "_q") % who.shown_name(), [
+		_ask_order(n, Loc.t(lines_key + "_q") % who.shown_name(), [
 			[Loc.t(lines_key + "_yes"), func():
 				G.phase = prev
 				var from: Vector2 = _door_of(n) if G.indoors else n.p      # (from a set apart: from its door in town)
@@ -807,7 +818,7 @@ func medio_offer(n) -> void:
 	var out: Vector2 = sala.P(MEDIO_SPOT.x, MEDIO_SPOT.y + 1.0) - at
 	var prev: String = G.phase
 	G.say(n.shown_name(), Loc.t("javi_medio"), n.voice, func():
-		G.ask(n, n.shown_name(), Loc.t("javi_medio_q"), [
+		_ask_order(n, Loc.t("javi_medio_q"), [
 			[Loc.t("javi_pollo_yes"), func():
 				G.phase = prev
 				var from: Vector2 = _door_of(n) if G.indoors else n.p      # (from a set apart: from its door in town)

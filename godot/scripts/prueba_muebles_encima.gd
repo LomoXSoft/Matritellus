@@ -467,8 +467,46 @@ func _yard_saved(t,g) -> void:
 			for m in s.models[int(was.uid)].find_children("*","VisualInstance3D",true,false):
 				sun = sun and m.layers==1
 	t._check(sun,"...and in the sun")
+	await _yard_light(t,g,s)
 	g.si = si
 	g.casa.set_epilogo(0)
+
+## Render between moves so Forward+ has time to pair each mesh with the lights.
+func _yard_light(t,g,s) -> void:
+	var c = g.casa
+	var lamps: Array = c.estados[4].patio["lamps"]
+	var before: float = g.clock
+	g.set_time(23.0)
+	if not g.indoors:
+		g._use_door(true,c)
+	await t._frames(36)
+	t._check(not lamps.is_empty() and lamps.all(func(l): return l.is_visible_in_tree() and l.light_energy>0.01),"yard lanterns on at night")
+	var chair := {"sku":"petroleo","uid":99980,"turn":0,"x":1,"z":1,"room":"sala"}
+	var cover := {"sku":"manta","uid":99981,"turn":0,"x":1,"z":1,"room":"sala"}
+	cover.merge(s.plan.perch(cover,[chair]),true)
+	var items: Array = s.state.items + [chair,cover]
+	var correct: bool = cover.get("on")==chair.uid
+	for room in ["sala","patio","sala"]:
+		chair.room = room
+		cover.room = room
+		s.render(items)
+		await t._frames(4)
+		for p in [chair,cover]:
+			var model = s.models.get(p.uid)
+			var parts: Array = model.find_children("*","MeshInstance3D",true,false) if model!=null else []
+			correct = correct and not parts.is_empty()
+			for m in parts:
+				correct = correct and m.is_visible_in_tree() and m.layers==(1 if room=="patio" else 1<<10)
+	t._check(correct,"chair and blanket take the light of each room on the way out and back")
+	s.render(s.state.items)
+	g._use_door(false,c)
+	await t._frames(36)
+	t._check(lamps.all(func(l): return not l.visible),"yard lanterns stay off when the yard is hidden at night")
+	g.set_time(12.0)
+	g._use_door(true,c)
+	await t._frames(36)
+	t._check(lamps.all(func(l): return not l.visible),"yard lanterns stay off after entering at noon")
+	g.set_time(before)
 
 func _pictures(t,g) -> void:
 	var s = g.muebles

@@ -41,7 +41,7 @@ const PLACES := {
 	"_build_tinfsolar": "tinf_solar", "_build_vinx2": "vin_x2", "_build_real_valla": "real_valla",
 	"_build_real_palo": "real_palo",
 }
-## Desktop-only shells. Keep PLACES as the exact Android shipping manifest.
+## Additional shells cached locally on desktop and shipped with Android.
 ## Rebuild interiors and adjoining structures after the validated shell is attached.
 const PC_PLACES := {
 	"_build_masahorro": "masahorro",
@@ -57,6 +57,10 @@ const PC_EXTERIORS := {
 	"_build_camponuevo": "camponuevo",
 	"_build_cementerio": "cementerio",
 }
+const MOBILE_ONLY := {
+	"_build_ferial": "ferial",
+	"_build_avenida_norte": "avenida_norte",
+}
 const PC_SHOPS := ["maxiprecio", "pisacastana", "optica", "tetoqa"]
 const FLAGS := {
 	"ies": ["res://assets/ies/bandera_region.png", "res://assets/ies/bandera_espana.png", "res://assets/ies/bandera_europa.png"],
@@ -65,6 +69,7 @@ const FLAGS := {
 const PLAY_PIECES := ["torre", "columpios", "balancin", "tiovivo", "muelle_a", "muelle_b", "arco"]
 const PLAZA_MESHES := ["box", "cyl", "ball", "cone"]
 const LISTS := ["lamp_spots", "extra_props", "sin_muebles"]
+const STREET_LISTS := LISTS + ["street_plots"]
 const ALLOWED := ["world.lamp_spots", "world.extra_props", "world.sin_muebles", "MapData.outlines", "MapData.decks",
 	"MapData.sin_paso", "asientos.list", "obra.n_solids", "obra._fin_mats", "obra._fin", "world children"]
 const SKIP_VARS := ["W", "_mats", "body", "_tools"]
@@ -90,7 +95,45 @@ static var _ship_key := "?"
 static var _dir := DIR
 static var _stream := OS.get_cmdline_user_args().has("--sectores-visuales") and not OS.get_cmdline_user_args().has("--sin-sitios-visuales") and not OS.get_cmdline_user_args().has("--todo") and not OS.get_cmdline_user_args().has("--preparar") and not _audit
 
+## Multi-part roadside buildings have their own files. The script and part
+## always come from the live builder, never a path stored in a cache.
+const STREETS := ["angeles_fin", "antigua_buen", "calle_labradores", "cantarranas", "clavel_cruce", "clavel_norte", "corrales", "dulcinea", "industrial_antigua", "juan_buen", "martin", "ortega", "paseo_este", "prolongacion", "salida_villacanas", "salinas", "san_rafael", "santa_margarita", "segadores_fin", "senorio", "silos", "solares_amar", "solares_maria", "tembleque_norte", "traseras_bodega", "villacanas_norte"]
+
+## Keep parts with live lamps or nonportable material references procedural.
+const STREET_LIVE := ["_street_antigua_buen__parking", "_street_calle_labradores__puntas", "_street_juan_buen__horno", "_street_juan_buen__solares", "_street_paseo_este__bar_pe", "_street_paseo_este__solar_pe", "_street_prolongacion__tapias", "_street_salida_villacanas__campo", "_street_salinas__chopos", "_street_san_rafael__placas", "_street_villacanas_norte__taller"]
+
+static func street(strip: Node3D, generate: Callable) -> void:
+	var args := OS.get_cmdline_user_args()
+	if Obra.no_write or MapData.town != "" or not args.has("--sitios-cache") or args.has("--sin-sitios-cache") or args.has("--sin-calles-envio"):
+		generate.call()
+		return
+	var mobile := OS.get_name() == "Android" or ((_baking or Envio.trying) and args.has("--mallas-movil"))
+	if not mobile or ship_key() == "":
+		generate.call()
+		return
+	var script_name := String(strip.get_script().resource_path).get_file().get_basename()
+	if script_name not in STREETS:
+		generate.call()
+		return
+	var step := "_street_" + script_name + "__" + String(strip.get("parte"))
+	if step in STREET_LIVE:
+		generate.call()
+		return
+	var path := "%s/%s.cache" % [SHIPPING if _baking else SHIPPED, step]
+	if _baking:
+		# Street builders run synchronously, including the geometry callback.
+		_build_keep(strip.get_parent(), step, path, generate, strip)
+	elif _read(strip.get_parent(), step, path, true, strip):
+		strip.call("_register_street_floor")
+		print("sitios-envio: %s read" % step)
+	else:
+		generate.call()
+
 static func _field(step: String) -> String:
+	if step.begins_with("_street_"):
+		return step.trim_prefix("_street_").get_slice("__", 0)
+	if MOBILE_ONLY.has(step):
+		return MOBILE_ONLY[step]
 	if PC_EXTERIORS.has(step):
 		return PC_EXTERIORS[step]
 	return PC_PLACES[step] if PC_PLACES.has(step) else PLACES[step]
@@ -105,7 +148,7 @@ static func _has_parcel(m: String) -> bool:
 			return true
 	return false
 
-static func _pc_shell(w: Node3D, step: String) -> void:
+static func _shell(w: Node3D, step: String) -> void:
 	var place = load(_script_path(step)).new()
 	if step == "_build_cementerio" and is_same(MapData.decks, MapData._deck_list):
 		# Preserve the indexed snapshot while appending the cemetery floors.
@@ -127,11 +170,12 @@ static func wrap(w: Node3D, l: Array, enabled: bool, audit: bool) -> Array:
 			_dir = "user://envio_prueba_sitios"
 		DirAccess.make_dir_recursive_absolute(SHIPPING if _baking else _dir)
 	var pc := OS.get_name() in ["Windows", "Linux"] and not _baking and not Envio.trying and not OS.get_cmdline_user_args().has("--sin-sitios-extra")
+	var mobile := (OS.get_name() == "Android" or ((_baking or Envio.trying) and OS.get_cmdline_user_args().has("--mallas-movil"))) and not OS.get_cmdline_user_args().has("--sin-sitios-extra")
 	var out := []
 	for st in l:
 		var f: Callable = st[1]
 		var m := String(f.get_method())
-		var extra := pc and (PC_PLACES.has(m) or PC_EXTERIORS.has(m))
+		var extra := ((pc or mobile) and (PC_PLACES.has(m) or PC_EXTERIORS.has(m))) or (mobile and MOBILE_ONLY.has(m))
 		if not PLACES.has(m) and not extra:
 			out.append(st)
 			continue
@@ -145,11 +189,22 @@ static func wrap(w: Node3D, l: Array, enabled: bool, audit: bool) -> Array:
 			elif extra:
 				if (m == "_build_masahorro" and MapData.masahorro.is_empty()) or (m == "_build_mercamona" and MapData.mercamona.is_empty()):
 					return await f.call()
-				if not _read(w, m, path):
-					await _build_keep(w, m, path, _pc_shell.bind(w, m))
+				if mobile:
+					if ship_key() == "":
+						return await f.call()
+					if _baking:
+						await _build_keep(w, m, "%s/%s.cache" % [SHIPPING, m], _shell.bind(w, m))
+					elif _read(w, m, "%s/%s.cache" % [SHIPPED, m], true):
+						print("sitios-envio: %s read" % m)
+					else:
+						return await f.call()
+				elif not _read(w, m, path):
+					await _build_keep(w, m, path, _shell.bind(w, m))
 				var live = w.get(_field(m))
 				if live != null:
 					live.finish_exterior()
+					if m == "_build_ferial":
+						w._finish_ferial()
 			elif _baking:
 				if ship_key() == "":
 					_say(m, "missing shipping key, building without saving")
@@ -301,7 +356,7 @@ static func ship_key() -> String:
 
 # ---------------- building it, and keeping it ----------------
 
-static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
+static func _build_keep(w: Node3D, m: String, path: String, f: Callable, strip: Node3D = null):
 	# These builders only append their place and its body. Avoid indexing all
 	# ten thousand existing world children twice per site.
 	var first := w.get_child_count()
@@ -310,7 +365,7 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 		kids = w.get_children()
 	var snap0 := _snapshot(w)
 	var n0 := {}
-	for nm in LISTS:
+	for nm in (STREET_LISTS if strip != null else LISTS):
 		n0[nm] = (w.get(nm) as Array).size()
 	var seats0 := Asientos.list.size()
 	var outlines0 := MapData.outlines.size()
@@ -321,11 +376,13 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 	var t0 := Time.get_ticks_usec()
 	var r = await f.call()
 	var dt := Time.get_ticks_usec() - t0
-	var place = w.get(_field(m))
+	var place = strip if strip != null else w.get(_field(m))
 	if place == null:
 		_say(m, "built in %d ms: no place came of it" % (dt / 1000))
 		return r
 	var added := []
+	if strip != null:
+		added.append(strip)
 	for i in range(first, w.get_child_count()):
 		added.append(w.get_child(i))
 	var t1 := Time.get_ticks_usec()
@@ -336,7 +393,11 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 	var snap1 := _snapshot(w)
 	for k in snap1:
 		if not snap0.has(k) or snap0[k] != snap1[k]:
-			if (PC_PLACES.has(m) or PC_EXTERIORS.has(m)) and k in ["world._tex_cache", "world._noise"]:
+			if strip != null and k == "MapData._deck_list" and is_same(MapData.decks, MapData._deck_list):
+				continue # alias of decks, whose complete prefix is checked below
+			if strip != null and k in ["MapData._slab_v", "MapData._slab_cells", "MapData._slab_box"]:
+				continue # replayed with the first meshes by _register_street_floor
+			if (strip != null or PC_PLACES.has(m) or PC_EXTERIORS.has(m) or MOBILE_ONLY.has(m)) and k in ["world._tex_cache", "world._noise"]:
 				continue # derived again by the place's own _material()
 			if m == "_build_plaza" and k in ["world._hands", "world.extra_terrazas", "world._tex_cache", "world._noise"]:
 				continue
@@ -344,9 +405,9 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 				continue
 			if k in LAZY and snap0.has(k) and int(snap0[k][0]) == 0:
 				lazy.append(k)
-			elif not (k in ALLOWED):
+			elif k not in ALLOWED and not (strip != null and k == "world.street_plots"):
 				why.append(k)
-	for nm in LISTS:                     # (only added to, at the end)
+	for nm in (STREET_LISTS if strip != null else LISTS):                     # (only added to, at the end)
 		var a: Array = w.get(nm)
 		if a.size() < int(n0[nm]) or hash(a.slice(0, int(n0[nm]))) != int(snap0["world." + nm][1]):
 			why.append(nm + " changed before its end")
@@ -394,6 +455,8 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 			continue
 		if m == "_build_masahorro" and nm == "vinas":
 			continue # map segment references are rebound in finish_exterior
+		if m == "_build_avenida_norte" and nm == "axis":
+			continue # bind to the current map on read
 		var v = place.get(nm)
 		if m == "_build_ies" and nm == "_flags":
 			v = v.map(func(flag): return _index_path(place, flag))
@@ -420,7 +483,7 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 		_say(m, "built in %d ms, not kept: %s" % [dt / 1000, ", ".join(why)])
 		return r
 	var tails := {}
-	for nm in LISTS:
+	for nm in (STREET_LISTS if strip != null else LISTS):
 		tails[nm] = (w.get(nm) as Array).slice(int(n0[nm]))
 	var data := {"script": (place.get_script() as Script).resource_path, "var": _field(m), "recs": recs, "res": ctx["res"],
 		"place_top": added.find(place), "body_top": added.find(body) if body != null else -1, "vars": vars, "refs": refs,
@@ -445,7 +508,7 @@ static func _build_keep(w: Node3D, m: String, path: String, f: Callable):
 		return r
 	if _baking:
 		print("sitios-envio: %s written" % m)
-	if _stream:
+	if _stream and strip == null:
 		_capture(w, m, place, data, ctx["res_ids"])
 	var far := 0
 	for rc in recs:
@@ -503,7 +566,7 @@ static func _snap(o: Object, pre: String, out: Dictionary) -> void:
 			var k := pre + String(p["name"])
 			# Hashing every vertex of the map twice per place makes the first boot
 			# slower than the uncached build itself. Keep full scans for audits.
-			out[k] = [v.size(), hash(v) if _audit or k in ALLOWED else 0]
+			out[k] = [v.size(), hash(v) if _audit or k in ALLOWED or k == "world.street_plots" else 0]
 		elif t == TYPE_INT or t == TYPE_FLOAT or t == TYPE_BOOL or t == TYPE_STRING or t == TYPE_VECTOR2 or t == TYPE_VECTOR3 or t == TYPE_VECTOR2I:
 			out[pre + String(p["name"])] = [0, hash(v)]
 
@@ -755,7 +818,7 @@ static func _script_path(m: String) -> String:
 	return "res://scripts/%s.gd" % _field(m)
 
 ## the place out of its file, into the world as it would have been built; false (and nothing touched) if it cannot be
-static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
+static func _read(w: Node3D, m: String, path: String, shipped := false, strip: Node3D = null) -> bool:
 	if not FileAccess.file_exists(path):
 		state[m] = "built: nothing kept yet"
 		return false
@@ -795,8 +858,15 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 	var place: Node3D = load(_script_path(m)).new()
 	place.set("W", w)
 	var vars: Dictionary = data["vars"]
+	if strip != null:
+		if vars.get("parte") != strip.get("parte") or not vars.get("_street_paving") is int or int(vars["_street_paving"]) < 0 or not data["refs"].is_empty():
+			place.free()
+			return false
+		place.set("_mats", strip.get("_mats").duplicate())
 	for nm in vars:
 		place.set(nm, vars[nm])
+	if m == "_build_avenida_norte":
+		place.call("bind_avenue")
 	var ctx := {"place": place, "mats": {}, "res": [], "new_fins": {}, "ok": true}
 	if m == "_build_plaza":
 		ctx["toys"] = _play_meshes(place)
@@ -841,6 +911,9 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 		place.set(nm, child)
 	if int(data["body_top"]) >= 0:
 		place.set("body", tops[int(data["body_top"])])
+	if m == "_build_avenida_norte" and int(vars["_pavements"]) > place.get_child_count():
+		_discard(place, tops)
+		return false
 	var hands := []
 	if m == "_build_plaza" and not _link_plaza(place, data, ctx["toys"], hands):
 		_discard(place, tops)
@@ -864,6 +937,9 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 		_discard(place, tops)
 		_say(m, "fingerprint mismatch: built again")
 		return false
+	if strip != null and (int(vars["_street_paving"]) > place.get_child_count() or strip.get_child_count() != 0 or strip.get("body") != null or place.transform != strip.transform):
+		_discard(place, tops)
+		return false
 	var to_clear := PackedInt32Array()
 	if m == "_build_paseo":
 		to_clear = place.call("trees_to_clear")
@@ -873,6 +949,20 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 			return false
 	var t_make := Time.get_ticks_usec() - t0 - t_file
 	Obra._fin_mats.merge(ctx["new_fins"])
+	if strip != null:
+		# Keep the node already registered by build_part. Publish only once
+		# the staged resources, geometry and body have all passed validation.
+		for nm in vars:
+			strip.set(nm, vars[nm])
+		strip.set("_mats", place.get("_mats"))
+		strip.set("body", place.get("body"))
+		for child in place.get_children():
+			place.remove_child(child)
+			strip.add_child(child)
+		tops.erase(place)
+		made[made.find(place)] = strip # the floor pass below still traverses this array
+		place.free()
+		place = strip
 	for n in tops:                       # (into the world in the order the build put them there)
 		w.add_child(n)
 	if shipped and MapData.floor_origin:
@@ -892,12 +982,13 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 			var packed = data["res"][index]["a"]
 			if packed is Array and packed.size() == 1 and packed[0] is Dictionary:
 				MapData.offer_floor(mi, packed[0])
-	w.set(_field(m), place)
+	if strip == null:
+		w.set(_field(m), place)
 	if m == "_build_plaza":
 		w._hands = [hands]
 		w.extra_terrazas.append(data["terrace"])
 	var tails: Dictionary = data["tails"]
-	for nm in LISTS:
+	for nm in (STREET_LISTS if strip != null else LISTS):
 		(w.get(nm) as Array).append_array(tails[nm])
 	Asientos.list.append_array(data["seats"])
 	for poly in data["walks"]:
@@ -924,7 +1015,7 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 			MapData.nearest_road(Vector2.ZERO)
 	for i in to_clear:
 		w.fell_tree(i)
-	if _stream:
+	if _stream and strip == null:
 		var ids := {}
 		for i in ctx["res"].size():
 			var mesh = ctx["res"][i]
@@ -938,7 +1029,7 @@ static func _read(w: Node3D, m: String, path: String, shipped := false) -> bool:
 ## Only after validation and publication. Reuse the serialized arrays instead
 ## of reading meshes back from the graphics card or adding a second disk cache.
 static func _capture(w: Node3D, step: String, place: Node3D, data: Dictionary, ids: Dictionary) -> void:
-	if step == "_build_plaza" or PC_EXTERIORS.has(step) or not place.is_inside_tree():
+	if step == "_build_plaza" or PC_EXTERIORS.has(step) or MOBILE_ONLY.has(step) or not place.is_inside_tree():
 		return
 	var manager = w.get("sitios_visuales")
 	if manager == null:
@@ -1032,6 +1123,39 @@ static func _valid_exterior(name: String, fields: Dictionary) -> bool:
 	return true
 
 
+## These arrays are consumed immediately after publication by the fountains,
+## the accessible toilets, pavement registration and tree placement.
+static func _valid_mobile_shell(name: String, fields: Dictionary) -> bool:
+	if name == "avenida_norte":
+		if fields.has("axis") or not _empty_array(fields, "masts"):
+			return false
+		if not fields.get("_pavements") is int or fields["_pavements"] <= 0:
+			return false
+		if not fields.get("trees_put") is Array or not fields.get("shrubs") is Array:
+			return false
+		for tree in fields["trees_put"]:
+			if not tree is Array or tree.size() != 5 or not tree.all(func(x): return (x is int or x is float) and is_finite(x)):
+				return false
+		return true
+	if not fields.get("_wc_door") is Vector2 or not fields["_wc_door"].is_finite() or fields.get("aseos") != null:
+		return false
+	if fields.get("jets") != 0 or not fields.get("frame_grid") is Dictionary or fields["frame_grid"].is_empty():
+		return false
+	for key in ["_jets", "_water_sheets", "_tags", "terraces"]:
+		if not fields.get(key) is Array or fields[key].is_empty():
+			return false
+	for jet in fields["_jets"]:
+		if not jet is Array or jet.size() != 3 or not jet[0] is Vector3 or not jet[0].is_finite():
+			return false
+		if not jet.slice(1).all(func(x): return x is float and is_finite(x)):
+			return false
+	for sheet in fields["_water_sheets"]:
+		if not sheet is Array or sheet.size() != 5 or not sheet[0] is Vector2 or not sheet[4] is Vector2:
+			return false
+		if not sheet[0].is_finite() or not sheet[4].is_finite() or not sheet.slice(1, 4).all(func(x): return x is float and is_finite(x)):
+			return false
+	return true
+
 ## Validate indices and dependencies before ClassDB sees any type from a writable file.
 static func _valid_data(data: Dictionary) -> bool:
 	for k in ["recs", "res", "seats", "decks", "outlines", "walks", "lazy"]:
@@ -1045,8 +1169,13 @@ static func _valid_data(data: Dictionary) -> bool:
 			return false
 	if not (data.get("before") is bool) or data["solids"] < 0:
 		return false
-	for nm in LISTS:
+	for nm in (STREET_LISTS if data.get("var") in STREETS else LISTS):
 		if not (data["tails"].get(nm) is Array):
+			return false
+	if data.get("var") in STREETS and not data["refs"].is_empty():
+		return false
+	if data.get("var") in MOBILE_ONLY.values():
+		if not data["refs"].is_empty() or not _valid_mobile_shell(data["var"], data["vars"]):
 			return false
 	if data.get("var") in PC_EXTERIORS.values():
 		if not data["refs"].is_empty() or not _valid_exterior(data["var"], data["vars"]):

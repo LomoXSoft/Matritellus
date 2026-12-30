@@ -110,17 +110,27 @@ def build():
                 p = Polygon(ring)
                 if fits(p):
                     patches.append(p)
-    # Two shopfronts on Santa Ana have an open plot behind their facade.
-    # Limit the infill to the surveyed front, keeping the plot itself bare.
+    # Clip surveyed aprons to the actual edge of the road ribbon, walls
+    # and existing house paving. Keep the plot behind each front bare.
     for corners in [[(443.44, 153.97), (461.41, 158.56), (462, 155), (444, 152)],
-                    [(850.84, 214.52), (867.29, 213.91), (868, 226), (848, 223)]]:
+                    [(850.84, 214.52), (867.29, 213.91), (868, 226), (848, 223)],
+                    # Los Arcos: blue plinths, then the line joining 34 to 40.
+                    [(100.3, 279.7), (107, 278.9), (108, 298.5), (102.4, 298.9)],
+                    [(104.5, 311), (109.3, 310), (111.2, 323), (106.45, 323.4)]]:
         patches.extend(p for p in get_parts(Polygon(corners).difference(paved)) if p.area > 0.1)
+    # Arroyuelo Medio / Toledo. Carry the landing over the lower 1.6 m
+    # ribbon to the asphalt so the 6 cm step falls at the kerb, not in
+    # the middle of the pavement. Ends under the bottom stair riser.
+    landing = Polygon([(-165.77, -184.52), (-161.79, -192.16), (-161.64, -192.42),
+                       (-152.792, -193.525), (-152.562, -191.403),
+                       (-158.675, -179.323), (-165.82, -184.455)])
+    patches.append(landing)
     # Keep islands inside the gaps clear. Round to mm, then triangulate
     # offline, avoiding a polygon union or a scan of all houses at boot.
     mesh = []
     total = 0
     for p in sorted(patches, key=lambda g: g.bounds):
-        q = p.difference(paved)
+        q = p if p is landing else p.difference(paved)
         if q.area < 0.1:
             continue
         if len(nearby(keep, q, 0)):
@@ -146,6 +156,9 @@ def build():
         raise ValueError("Infill touches asphalt")
     if not surface.contains(Point(467, 142)) or not surface.contains(Point(858, 220)):
         raise ValueError("Missing frontage on Santa Ana")
+    for x, z in [(105, 289), (108, 316), (-160, -188), (-159, -181)]:
+        if not surface.contains(Point(x, z)):
+            raise ValueError(f"Missing paving at {(x, z)}")
     print(f"{len(mesh)} patches, {total:.1f} m2, {sum(map(len, mesh))//6} triangles")
     return mesh
 

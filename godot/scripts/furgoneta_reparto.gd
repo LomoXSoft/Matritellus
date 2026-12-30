@@ -83,7 +83,7 @@ func addresses() -> void:
 func _make_driver() -> void:
 	driver = Npc.new()
 	driver.id = kind
-	driver.name_key = kind+"_driver"
+	driver.name_key = Rest.name_key(kind)
 	driver.display_name = driver.shown_name()
 	G.add_child(driver)
 	driver.setup(look.duplicate())
@@ -336,6 +336,8 @@ func _handoff(dt: float,pp: Vector2) -> void:
 		"hand":
 			driver.anim(false,dt,0)
 			if timer>=1.7: box.hide()
+			if box.visible:
+				G.folk.amistad.witness_delivery(kind,driver.p)
 			var chatting := _small_talk(dt,pp)
 			if timer>=5.0 and not chatting: phase = "return"
 		"lunch":

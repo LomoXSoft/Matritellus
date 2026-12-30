@@ -120,6 +120,77 @@ var route_pts := PackedVector2Array()
 var _dist := PackedFloat64Array()
 var _next := PackedInt32Array()
 
+## During Android startup the main scene still has to load its scripts. Prepare
+## plain arrays on a separate thread. All live objects, carving, rendering and
+## physics stay on the main thread. A change of town always builds a new grid.
+var _relief_worker: Thread
+var _initial_grid: Array = []
+
+func _init(opening := true) -> void:
+	if not opening:
+		return
+	var args := OS.get_cmdline_user_args()
+	if (OS.get_name() == "Android" or args.has("--relieve-anticipado")) and not args.has("--relieve-serie") and _town_asked() == "":
+		_relief_worker = Thread.new()
+		if _relief_worker.start(_read_initial_grid) != OK:
+			_relief_worker = null
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _relief_worker != null:
+		_relief_worker.wait_to_finish()
+		_relief_worker = null
+
+static func _read_initial_grid() -> Array:
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
+	if not data is Dictionary or not data.has("relief"):
+		return []
+	var rel: Dictionary = data["relief"]
+	var nx := int(rel.get("nx", 0))
+	var nz := int(rel.get("nz", 0))
+	if nx < 2 or nz < 2 or nx * nz != rel.get("h", []).size():
+		return []
+	var heights := _heights(rel)
+	return [data, heights, _terrain_arrays(nx, nz, float(rel["g"]), float(rel["x0"]), float(rel["z0"]), heights)]
+
+static func _heights(rel: Dictionary) -> PackedFloat32Array:
+	var hh: Array = rel["h"]
+	var values := PackedFloat32Array()
+	values.resize(hh.size())
+	for i in hh.size():
+		values[i] = float(hh[i]) * 0.01
+	return values
+
+func take_terrain() -> Array:
+	if _initial_grid.is_empty():
+		return _terrain_arrays(rnx, rnz, rg, rx0, rz0, rh)
+	var result := _initial_grid
+	_initial_grid = []
+	return result
+
+static func _terrain_arrays(nx: int, nz: int, g: float, x0: float, z0: float, rh: PackedFloat32Array) -> Array:
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	verts.resize(nx * nz)
+	norms.resize(nx * nz)
+	for j in range(nz):
+		for i in range(nx):
+			var o := j * nx + i
+			verts[o] = Vector3(x0 + i * g, rh[o], z0 + j * g)
+			norms[o] = Vector3(rh[o - 1 if i > 0 else o] - rh[o + 1 if i < nx - 1 else o], 2.0 * g, rh[o - nx if j > 0 else o] - rh[o + nx if j < nz - 1 else o]).normalized()
+	var idx := PackedInt32Array()
+	var faces := PackedVector3Array()
+	idx.resize((nx - 1) * (nz - 1) * 6)
+	faces.resize((nx - 1) * (nz - 1) * 6)
+	var q := 0
+	for j in range(nz - 1):
+		for i in range(nx - 1):
+			var a := j * nx + i
+			var c := a + nx + 1
+			idx[q] = a; idx[q + 1] = a + 1; idx[q + 2] = c; idx[q + 3] = a; idx[q + 4] = c; idx[q + 5] = a + nx
+			faces[q] = verts[a]; faces[q + 1] = verts[a + 1]; faces[q + 2] = verts[c]; faces[q + 3] = verts[a]; faces[q + 4] = verts[c]; faces[q + 5] = verts[a + nx]
+			q += 6
+	return [verts, norms, idx, faces]
+
 func _ready() -> void:
 	town = _town_asked()
 	_read()
@@ -133,7 +204,7 @@ var viaje := {}
 const KEPT := ["viaje"]
 
 func load_town(t: String) -> void:
-	var fresh = (get_script() as Script).new()
+	var fresh = (get_script() as Script).new(false)
 	for p in (get_script() as Script).get_script_property_list():
 		var n: String = p["name"]
 		if (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) != 0 and not KEPT.has(n):
@@ -143,7 +214,17 @@ func load_town(t: String) -> void:
 	_read()
 
 func _read() -> void:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(data_file("map.json")))
+	var prepared: Array = []
+	if _relief_worker != null:
+		prepared = _relief_worker.wait_to_finish()
+		_relief_worker = null
+		if town != "":
+			prepared.clear()
+		if not prepared.is_empty():
+			_initial_grid = prepared[2]
+			if OS.get_cmdline_user_args().has("--timing"):
+				print("ground: initial grid ready ", prepared[1].size())
+	var data = prepared[0] if not prepared.is_empty() else JSON.parse_string(FileAccess.get_file_as_string(data_file("map.json")))
 	var nn: Array = data["nodes"]
 	for i in range(0, nn.size(), 2):
 		nodes.append(Vector2(nn[i], nn[i + 1]))
@@ -211,10 +292,7 @@ func _read() -> void:
 	if not rel.is_empty():
 		rg = float(rel["g"]); rx0 = float(rel["x0"]); rz0 = float(rel["z0"])
 		rnx = int(rel["nx"]); rnz = int(rel["nz"])
-		var hh: Array = rel["h"]
-		rh.resize(hh.size())
-		for i in range(hh.size()):
-			rh[i] = float(hh[i]) * 0.01
+		rh = prepared[1] if not prepared.is_empty() else _heights(rel)
 	for o in data["outlines"]:
 		var ring := PackedVector2Array()
 		for i in range(0, o.size(), 2):
@@ -222,6 +300,8 @@ func _read() -> void:
 		outlines.append(ring)
 	if town == "":
 		preload("res://scripts/medianeras.gd").align_corners(houses,outlines)
+		preload("res://scripts/zaragoza_alameda.gd").open_yard(self)
+		preload("res://scripts/arroyuelo_alto.gd").avenida(self)
 	areas = data["areas"]
 	trees = data["trees"]
 	pois = data["pois"]
@@ -702,10 +782,12 @@ var _floors_loaded := false
 # index is built offline by prueba_pisadas from the static meshes in these cells.
 const WALK_CELL := 2.0
 var _walk_cells := {}
+var _walk_edges := {}
 var _walk_faces := PackedVector3Array()
 
 func load_walk_surfaces() -> void:
 	_walk_cells.clear()
+	_walk_edges.clear()
 	_walk_faces.clear()
 	var path := data_file("aceras_repaso.json")
 	if not FileAccess.file_exists(path):
@@ -714,6 +796,8 @@ func load_walk_surfaces() -> void:
 	if not data is Dictionary or data.get("cell",0)!=WALK_CELL or not data.has("xyz"):
 		return
 	_walk_faces = Marshalls.base64_to_raw(data.xyz).to_vector3_array()
+	for edge in data.get("edges",[]):
+		_walk_edges[Vector2i(edge[0],edge[1])] = true
 	for row in data.cells:
 		_walk_cells[Vector2i(row[0],row[1])] = PackedInt32Array(row.slice(2))
 
@@ -727,10 +811,22 @@ func shoe_grade(p: Vector2) -> Vector2:
 				return d.grad
 	return Vector2.ZERO
 
+# Signed distance below terrain at a tyre contact. Sample the footprint
+# before the half-metre depth cache, which cannot resolve a 12 cm lip.
+func tyre_depth(p: Vector2) -> float:
+	var key := Vector2i(floori(p.x/WALK_CELL),floori(p.y/WALK_CELL))
+	if _walk_edges.has(key) and not floors_off and not on_deck(p):
+		var measured := walk_surface(p,height(p))
+		if is_finite(measured):
+			return -measured
+	return drawn_depth(p)
+
 func walk_surface(p: Vector2,ground: float) -> float:
-	var ids = _walk_cells.get(Vector2i(floori(p.x/WALK_CELL),floori(p.y/WALK_CELL)))
+	var key := Vector2i(floori(p.x/WALK_CELL),floori(p.y/WALK_CELL))
+	var ids = _walk_cells.get(key)
 	if ids == null:
 		return -INF
+	var edge := _walk_edges.has(key)
 	var surface := -INF
 	for i in (ids as PackedInt32Array):
 		var a := _walk_faces[i]
@@ -747,7 +843,12 @@ func walk_surface(p: Vector2,ground: float) -> float:
 			continue
 		var n := (b-a).cross(c-a)
 		if absf(n.y)>0.00001:
-			surface = maxf(surface,a.y-((p.x-a.x)*n.x+(p.y-a.z)*n.z)/n.y)
+			var y := a.y-((p.x-a.x)*n.x+(p.y-a.z)*n.z)/n.y
+			# Limit raised thresholds at the footprint, even on sloping terrain.
+			if not edge or y-ground<=0.20:
+				surface = maxf(surface,y)
+	if edge:
+		return surface-ground if surface-ground>=-0.19 else -INF
 	if absf(surface-ground)>0.085:
 		return -INF
 	return surface-ground
@@ -891,7 +992,9 @@ func _drawn_depth(p: Vector2) -> float:
 		return 0.0
 	if floors.has(Vector2i(floori(p.x / FLOOR_CELL), floori(p.y / FLOOR_CELL))):
 		return 0.0
-	if _slab_clear(p) < 1.0:
+	# Corner infills are world sheets. Some extend past both the road
+	# ribbon and the last house slab, where the base terrain drops 18 cm.
+	if _slab_clear(p) < 1.0 or on_corner(p):
 		return 0.0
 	if _built.has(Vector2i(floori(p.x / BUILT_CELL), floori(p.y / BUILT_CELL))):
 		return 0.0
@@ -2001,6 +2104,18 @@ func update_route(p: Vector2) -> void:
 ## how many streets meet at a node (>= 3 is a junction)
 func degree(node: int) -> int:
 	return _adj[node].size() / 2
+
+## Check every node within the radius, including the other side of a grid boundary.
+## The nearest node alone may be a bend just before the crossing.
+func near_junction(p: Vector2, radius: float) -> bool:
+	for x in range(_cell(p.x - radius), _cell(p.x + radius) + 1):
+		for z in range(_cell(p.y - radius), _cell(p.y + radius) + 1):
+			var cell = _node_grid.get(Vector2i(x, z))
+			if cell != null:
+				for i: int in cell:
+					if degree(i) >= 3 and p.distance_squared_to(nodes[i]) <= radius * radius:
+						return true
+	return false
 
 ## a random road node between rmin and rmax metres from p, or null
 func random_node_near(p: Vector2, rmin: float, rmax: float):

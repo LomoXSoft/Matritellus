@@ -69,14 +69,7 @@ func build_part(world, which: String) -> void:
 	_mats["pizarra_lb"] = _sheets(Color(0.27, 0.28, 0.31))
 	_mats["red"] = _alambre()
 	lane = [[lb(0.0), lb(113.6), 3.75], [cam(0.0), cam(116.5), 3.75], [lb(113.6), lb(113.3, 54.0), 3.75]]
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	var luces: Array = []
 	if parte == "puntas":
 		luces = FAROLAS_LB.map(func(q): return lb(q[0], q[1])) + FAROLAS_CAM.map(func(q): return cam(q[0], q[1]))
@@ -249,7 +242,7 @@ func _obra_casa() -> void:
 		_solids().add_child(shape)
 	home()
 	var plot := ccw([lb(CASA_LB[1], CASA_LB[2]), lb(CASA_LB[0], CASA_LB[2]), lb(CASA_LB[0], 21.95), lb(CASA_LB[1], 21.95)])
-	W.street_plots.append({"id": "labradores_casa", "cleared": plot})
+	W.street_plots.append({"id": "labradores_casa", "cleared": plot, "map_outline": plot})
 	MapData.keep_walk_clear(plot)
 
 # ---------------- both ends ----------------

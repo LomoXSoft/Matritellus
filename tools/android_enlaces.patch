@@ -1,0 +1,105 @@
+--- a/drivers/gles3/rasterizer_canvas_gles3.cpp
++++ b/drivers/gles3/rasterizer_canvas_gles3.cpp
+@@ -292,6 +292,7 @@
+ 
+ 	if (light_count > 0) {
+ 		glBindBufferBase(GL_UNIFORM_BUFFER, LIGHT_UNIFORM_LOCATION, state.canvas_instance_data_buffers[state.current_data_buffer_index].light_ubo);
++		glBindBuffer(GL_UNIFORM_BUFFER, state.canvas_instance_data_buffers[state.current_data_buffer_index].light_ubo);
+ 
+ #ifdef WEB_ENABLED
+ 		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(LightUniform) * light_count, state.light_uniforms);
+@@ -374,6 +375,7 @@
+ 		state_buffer.tex_to_sdf = 1.0 / ((canvas_scale.x + canvas_scale.y) * 0.5);
+ 
+ 		glBindBufferBase(GL_UNIFORM_BUFFER, BASE_UNIFORM_LOCATION, state.canvas_instance_data_buffers[state.current_data_buffer_index].state_ubo);
++		glBindBuffer(GL_UNIFORM_BUFFER, state.canvas_instance_data_buffers[state.current_data_buffer_index].state_ubo);
+ 		glBufferData(GL_UNIFORM_BUFFER, sizeof(StateBuffer), &state_buffer, GL_STREAM_DRAW);
+ 
+ 		GLuint global_buffer = material_storage->global_shader_parameters_get_uniform_buffer();
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -726,6 +726,7 @@
+ 
+ 	bool sun_scatter_enabled = environment_get_fog_enabled(p_render_data->environment) && environment_get_fog_sun_scatter(p_render_data->environment) > 0.001;
+ 	glBindBufferBase(GL_UNIFORM_BUFFER, SKY_DIRECTIONAL_LIGHT_UNIFORM_LOCATION, sky_globals.directional_light_buffer);
++	glBindBuffer(GL_UNIFORM_BUFFER, sky_globals.directional_light_buffer);
+ 	if (shader_data->uses_light || sun_scatter_enabled) {
+ 		sky_globals.directional_light_count = 0;
+ 		for (int i = 0; i < (int)p_lights.size(); i++) {
+@@ -1525,9 +1526,11 @@
+ 	if (p_ubo_buffer == 0) {
+ 		glGenBuffers(1, &p_ubo_buffer);
+ 		glBindBufferBase(GL_UNIFORM_BUFFER, p_index, p_ubo_buffer);
++		glBindBuffer(GL_UNIFORM_BUFFER, p_ubo_buffer);
+ 		GLES3::Utilities::get_singleton()->buffer_allocate_data(GL_UNIFORM_BUFFER, p_ubo_buffer, p_size, p_source_data, GL_STREAM_DRAW, p_name);
+ 	} else {
+ 		glBindBufferBase(GL_UNIFORM_BUFFER, p_index, p_ubo_buffer);
++		glBindBuffer(GL_UNIFORM_BUFFER, p_ubo_buffer);
+ 		glBufferData(GL_UNIFORM_BUFFER, p_size, p_source_data, GL_STREAM_DRAW);
+ 	}
+ 
+@@ -2109,31 +2112,37 @@
+ 	// TODO, to avoid stalls, should rotate between 3 buffers based on frame index.
+ 	// TODO, consider mapping the buffer as in 2D
+ 	glBindBufferBase(GL_UNIFORM_BUFFER, SCENE_OMNILIGHT_UNIFORM_LOCATION, scene_state.omni_light_buffer);
++	glBindBuffer(GL_UNIFORM_BUFFER, scene_state.omni_light_buffer);
+ 	if (r_omni_light_count) {
+ 		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(LightData) * r_omni_light_count, scene_state.omni_lights);
+ 	}
+ 
+ 	glBindBufferBase(GL_UNIFORM_BUFFER, SCENE_SPOTLIGHT_UNIFORM_LOCATION, scene_state.spot_light_buffer);
++	glBindBuffer(GL_UNIFORM_BUFFER, scene_state.spot_light_buffer);
+ 	if (r_spot_light_count) {
+ 		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(LightData) * r_spot_light_count, scene_state.spot_lights);
+ 	}
+ 
+ 	glBindBufferBase(GL_UNIFORM_BUFFER, SCENE_AREALIGHT_UNIFORM_LOCATION, scene_state.area_light_buffer);
++	glBindBuffer(GL_UNIFORM_BUFFER, scene_state.area_light_buffer);
+ 	if (r_area_light_count) {
+ 		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(LightData) * r_area_light_count, scene_state.area_lights);
+ 	}
+ 
+ 	glBindBufferBase(GL_UNIFORM_BUFFER, SCENE_DIRECTIONAL_LIGHT_UNIFORM_LOCATION, scene_state.directional_light_buffer);
++	glBindBuffer(GL_UNIFORM_BUFFER, scene_state.directional_light_buffer);
+ 	if (r_directional_light_count) {
+ 		glBufferData(GL_UNIFORM_BUFFER, sizeof(DirectionalLightData) * MAX_DIRECTIONAL_LIGHTS, scene_state.directional_lights, GL_STREAM_DRAW);
+ 	}
+ 
+ 	glBindBufferBase(GL_UNIFORM_BUFFER, SCENE_POSITIONAL_SHADOW_UNIFORM_LOCATION, scene_state.positional_shadow_buffer);
++	glBindBuffer(GL_UNIFORM_BUFFER, scene_state.positional_shadow_buffer);
+ 	if (num_positional_shadows) {
+ 		glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(ShadowData) * num_positional_shadows, scene_state.positional_shadows);
+ 	}
+ 
+ 	glBindBufferBase(GL_UNIFORM_BUFFER, SCENE_DIRECTIONAL_SHADOW_UNIFORM_LOCATION, scene_state.directional_shadow_buffer);
++	glBindBuffer(GL_UNIFORM_BUFFER, scene_state.directional_shadow_buffer);
+ 	if (r_directional_shadow_count) {
+ 		glBufferData(GL_UNIFORM_BUFFER, sizeof(DirectionalShadowData) * MAX_DIRECTIONAL_LIGHTS, scene_state.directional_shadows, GL_STREAM_DRAW);
+ 	}
+@@ -2526,9 +2535,11 @@
+ 		// Only create if using 3D
+ 		glGenBuffers(1, &scene_state.tonemap_buffer);
+ 		glBindBufferBase(GL_UNIFORM_BUFFER, SCENE_TONEMAP_UNIFORM_LOCATION, scene_state.tonemap_buffer);
++		glBindBuffer(GL_UNIFORM_BUFFER, scene_state.tonemap_buffer);
+ 		GLES3::Utilities::get_singleton()->buffer_allocate_data(GL_UNIFORM_BUFFER, scene_state.tonemap_buffer, sizeof(SceneState::TonemapUBO), &tonemap_ubo, GL_STREAM_DRAW, "Tonemap UBO");
+ 	} else {
+ 		glBindBufferBase(GL_UNIFORM_BUFFER, SCENE_TONEMAP_UNIFORM_LOCATION, scene_state.tonemap_buffer);
++		glBindBuffer(GL_UNIFORM_BUFFER, scene_state.tonemap_buffer);
+ 		glBufferData(GL_UNIFORM_BUFFER, sizeof(SceneState::TonemapUBO), &tonemap_ubo, GL_STREAM_DRAW);
+ 	}
+ 
+--- a/drivers/gles3/storage/particles_storage.cpp
++++ b/drivers/gles3/storage/particles_storage.cpp
+@@ -739,10 +739,12 @@
+ 	if (p_particles->frame_params_ubo == 0) {
+ 		glGenBuffers(1, &p_particles->frame_params_ubo);
+ 		glBindBufferBase(GL_UNIFORM_BUFFER, PARTICLES_FRAME_UNIFORM_LOCATION, p_particles->frame_params_ubo);
++		glBindBuffer(GL_UNIFORM_BUFFER, p_particles->frame_params_ubo);
+ 		GLES3::Utilities::get_singleton()->buffer_allocate_data(GL_UNIFORM_BUFFER, p_particles->frame_params_ubo, sizeof(ParticlesFrameParams), &frame_params, GL_STREAM_DRAW, "Particle Frame UBO");
+ 	} else {
+ 		// Update per-frame UBO.
+ 		glBindBufferBase(GL_UNIFORM_BUFFER, PARTICLES_FRAME_UNIFORM_LOCATION, p_particles->frame_params_ubo);
++		glBindBuffer(GL_UNIFORM_BUFFER, p_particles->frame_params_ubo);
+ 		glBufferData(GL_UNIFORM_BUFFER, sizeof(ParticlesFrameParams), &frame_params, GL_STREAM_DRAW);
+ 	}
+ 

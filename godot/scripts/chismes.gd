@@ -29,7 +29,7 @@ const NEWS := ["aceite", "velatorio", "movil", "firmas", "puente", "menu", "pint
 	"perros_atropello", "perros_caricias", "arreglo_toros", "arreglo_estacion", "arreglo_cavernas", "juani",
 	"careta", "trapos", "mazo", "hermanos_noria", "petanca", "sintrom", "archivo", "olivas", "autos", "coartadas", "rosco", "descansemos", "cierre", "epilogo",
 	"herencia", "vizum", "koke", "xandro", "eco", "casa", "jamon", "tomasa", "pili", "pili_diaria",
-	"javi", "bragas", "recao", "bego", "rey_bomba", "toalla_heredia", "mototruca", "paseito", "perdices", "pisto"]
+	"javi", "bragas", "recao", "bego", "rey_bomba", "toalla_heredia", "mototruca", "paseito", "perdices", "pisto", "expo", "hipoteca", "ultima", "palmos", "universidad"]
 
 var G
 
@@ -76,6 +76,11 @@ func restore_local_news() -> void:
 		"bego": s.get("sintrom","") == "done" and int(s.get("sin_bego",0)) == 3,
 		"rey_bomba": G.verano.bomb_done(),
 		"toalla_heredia": G.verano.towel_done(),
+		"expo": s.get("expo_done",false),
+		"universidad": s.get("uc_done",false),
+		"ultima": s.has("ultima_fin"),
+		"palmos": s.get("palmos_fin",false),
+		"hipoteca": s.has("hip_fin"),
 		"pisto": s.get("pisto","")=="done",
 		"mototruca": MotoCup.progress(G) == MotoCup.NAMES.size(),
 		"paseito": int(s.get("maxi_wins",0)) > 0,

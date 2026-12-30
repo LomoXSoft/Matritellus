@@ -58,6 +58,7 @@ func _calendar() -> bool:
 	var counts := {"jamon":0,"juani":0,"javi":0,"centro":0,"mercao":0,"recress":0,"trapos":0,"bragas":0,"recao":0}
 	var shortest := INF
 	var longest := 0.0
+	g.stats["uc_done"] = true
 	g.stats["careta_done"] = true
 	g.stats["careta_dia"] = 0
 	g.stats.erase("trapos")
@@ -125,7 +126,7 @@ func _calls() -> bool:
 		[g.eco, "eco_seen", g.eco.CALL_AFTER_H, "eco_call", {"xandro_won":true}],
 		[g.plataforma, "est_seen", g.plataforma.CALL_AFTER_H, "est_call", {"eco_done":true}],
 		[g.careta, "ju_done_h", 1.0, "careta_call", {"ju_done":true}],
-		[g.trapos, "", 0.0, "trapos_call", {"careta_done":true,"careta_dia":1}]
+		[g.trapos, "", 0.0, "trapos_call", {"careta_done":true,"careta_dia":1,"uc_done":true}]
 	]:
 		var owner = spec[0]
 		g.stats = spec[4].duplicate(true)

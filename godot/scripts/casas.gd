@@ -109,6 +109,11 @@ func build(world, d: Dictionary) -> Node3D:
 	length = float(d["len"])
 	base = float(d["base"])
 	top = float(d.get("h", 6.2))
+	# First the pair of balconies, then the low garage towards Alemania.
+	if id=="real_66":
+		top = 9.3
+	elif id=="real_64":
+		top = 5.6
 	position = Vector3(o.x, base, o.y)
 	rotation.y = atan2(-u.y, u.x)
 	_home = Transform3D(Basis(Vector3.UP, rotation.y), position)
@@ -161,7 +166,40 @@ func build(world, d: Dictionary) -> Node3D:
 		elif SPECS.has(id):
 			_from_spec(SPECS[id])
 		elif Short.HOUSES.has(id):
-			_from_spec(_unpack(Short.HOUSES[id]))
+			var spec := _unpack(Short.HOUSES[id])
+			if id == "zaragoza_44":
+				top = 4.18 # spring of the shed roof, ridge at 6 m
+			if id.begins_with("palma_"):
+				preload("res://scripts/calle_palma.gd").set_kerb(id,spec)
+			elif id == "zaragoza_7" or id.begins_with("alto_"):
+				spec.min_pavement = .78
+			elif id == "trzar_12":
+				spec.min_flank = .88
+			if id in ["zaragoza_5","zaragoza_7","palma_10"]:
+				spec.min_flank = .76
+			if id in ["real_76","real_74","real_72","real_70"]:
+				spec.min_pavement = .86
+			_from_spec(spec)
+			if preload("res://scripts/real_parra.gd").FRONTS.has(id):
+				preload("res://scripts/real_parra.gd").finish(self)
+			if preload("res://scripts/real_hasta_palo.gd").FRONTS.has(id):
+				preload("res://scripts/real_hasta_palo.gd").finish(self)
+			if preload("res://scripts/real_colon.gd").FRONTS.has(id):
+				preload("res://scripts/real_colon.gd").finish(self)
+			if preload("res://scripts/real_madrid.gd").FRONTS.has(id):
+				preload("res://scripts/real_madrid.gd").finish(self)
+			if preload("res://scripts/real_travesias.gd").FRONTS.has(id):
+				preload("res://scripts/real_travesias.gd").finish(self)
+			if id.begins_with("alto_"):
+				preload("res://scripts/arroyuelo_alto.gd").finish(self)
+			if id in ["real_80","real_93","real_91","constitucion_81","constitucion_83","constitucion_79","constitucion_100","cov_c102","constitucion_106"]:
+				preload("res://scripts/cruce_real.gd").finish(self)
+			if id.begins_with("palma_"):
+				preload("res://scripts/calle_palma.gd").finish(self, spec)
+			if id.begins_with("zaragoza_") or id == "palma_10":
+				preload("res://scripts/zaragoza_toledo.gd").finish(self, spec)
+			if preload("res://scripts/zaragoza_alameda.gd").HOUSES.has(id):
+				preload("res://scripts/zaragoza_alameda.gd").finish(self)
 		elif TOWNS.has(MapData.town) and TOWNS[MapData.town].HOUSES.has(id):      # (a house of a town to travel to: its line is in that town's table)
 			_from_spec(_unpack(TOWNS[MapData.town].HOUSES[id]))
 		if watch and get_child_count() == 0 and left == [W.hand_tags.size(), MapData.outlines.size()]:
@@ -388,6 +426,18 @@ func _tool(key):
 				cm.roughness = 1.0
 				cm.cull_mode = BaseMaterial3D.CULL_DISABLED
 				m = cm
+			elif name == "reportajes":
+				var print_mat := StandardMaterial3D.new()
+				print_mat.albedo_texture = Parts.texture("res://assets/calle_real/reportajes.png")
+				print_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+				print_mat.roughness = 1.0
+				print_mat.metallic_specular = 0.0
+				print_mat.albedo_color = Color(.91,.91,.91)
+				print_mat.emission_enabled = true
+				print_mat.emission_texture = print_mat.albedo_texture
+				print_mat.emission = Color.WHITE
+				print_mat.emission_energy_multiplier = .19
+				m = print_mat
 			elif name == "cesped":          # a garden's lawn (_cierre: the user, 5 Dec 2026, «algo más tipo césped»)
 				m = W._tmat(0x8cc45e, "grass", 3.0)
 			elif name == "solado":          # paving by a garden's fence, off the street (_cierre): not one of the pavements MapData reads back
@@ -1027,6 +1077,7 @@ func _alemania_7() -> void:
 #   "tol": how far off the straight line of the front the plot's own outline may wander and still be the front
 # Walls that give on to another street get the same materials and a plain row of the house's own windows.
 const SLOPE := 0.27
+var _folds := PackedFloat32Array()
 var _rz := -6.0                 # where the ridge is (z, in the house's frame)
 var _ey := 0.0                  # the roof at the edge of the eaves...
 var _ez := 0.3                  # ...and where that edge is
@@ -1731,14 +1782,20 @@ func _sills(ops: Array, L: float, face: float, floor_spec: Dictionary) -> Dictio
 			continue
 		var x := float(op[1]) * L
 		var p := _on_map(x, face + 0.12)
-		if MapData.height(p) - base >= -HIGH_SILL or _in_old_bed(p):
+		# Follow the downhill kerb even at the shallower driveways of La Palma.
+		var limit := 0.055 if op[0] == "gar" and id in ["palma_11", "palma_12", "palma_13", "palma_15"] else HIGH_SILL
+		if (id in ["zaragoza_9","zaragoza_11","zaragoza_26","zaragoza_30","zaragoza_32"] or (id == "palma_10" and _flank)
+				or preload("res://scripts/real_madrid.gd").FRONTS.has(id)
+				or (not _flank and preload("res://scripts/real_colon.gd").FRONTS.has(id))):
+			limit = .075
+		if MapData.height(p) - base >= -limit or _in_old_bed(p):
 			continue
 		var half := float(op[2]) * 0.5
 		var mid := _street_y(x, face + 0.12)
 		var left := _street_y(x - half, face + 0.12)
 		var right := _street_y(x + half, face + 0.12)
 		var high := maxf(mid, maxf(left, right))
-		if high >= -HIGH_SILL:
+		if high >= -limit:
 			continue
 		var sill := high + 0.035 if op[0] == "door" else mid + 0.04
 		# A wall corner at exactly FOOT is reserved for automatic extrusion.
@@ -1797,6 +1854,9 @@ func _facade(L: float, spec: Dictionary, side := false) -> float:
 	var floors: Array = spec["floors"]
 	var n := floors.size()
 	var gh: float = top if n == 1 else float(floors[0].get("h", 3.0))
+	# The rear lots on Zaragoza sit two metres below Calle Real.
+	if side and _flank and id in ["real_43","real_45"] and _on_map(L*.5,0).x < -68.0:
+		gh = 1.56
 	var y := 0.0
 	var prev_fly := 0.0
 	for i in range(n):
@@ -2122,9 +2182,44 @@ func _eaves(L: float, zf: float, kind: String) -> float:
 	box(-0.1, top + 0.06, zf + 0.18, L + 0.2, 0.09, 0.1, row)
 	return zf + 0.3
 
+## Some cadastral wings touch at one vertex. A single self-touching ring
+## fails ear clipping. Split only the roof, keeping the plot and its walls intact.
+func _roof_loops(ring: PackedVector2Array) -> Array:
+	var seen := {}
+	for j in ring.size():
+		if seen.has(ring[j]):
+			var i: int = seen[ring[j]]
+			var outer := ring.slice(0, i) + ring.slice(j)
+			return _roof_loops(ring.slice(i, j)) + _roof_loops(outer)
+		seen[ring[j]] = j
+	return [ring] if ring.size() >= 3 else []
+
+## Both the gable wall and the tiles need a vertex at every ridge and valley.
+## Divide a deep plot into bays of at most 14 m instead of interpolating
+## across the break where the old rear slope reached its minimum height.
+func _roof_bands(zmin: float, surveyed: bool) -> Array:
+	_folds.clear()
+	_rz = maxf(zmin / 2.0, -6.5)
+	if not surveyed or _flat_roof or _gable != 0 or _hip != 0 or zmin >= -14.0:
+		return [[_rz, 0.02], [-500.0, _rz]]
+	var count := 2 * ceili(-zmin / 14.0)
+	_rz = zmin / count
+	var bands := []
+	var high := 0.02
+	for i in range(1, count):
+		var low := i * _rz
+		_folds.append(low)
+		bands.append([low, high])
+		high = low
+	bands.append([-500.0, high])
+	return bands
+
 func _roof_y(z: float) -> float:
 	if _flat_roof:
 		return top - 0.3
+	if not _folds.is_empty() and z < _rz:
+		var from_ridge := absf(fposmod(-z, -2.0 * _rz) + _rz)
+		return _ey + (_ez - _rz - from_ridge) * _slope
 	if z >= _rz:
 		return _ey + (_ez - z) * _slope
 	return maxf(top + 0.12, _ey + (_ez - _rz) * _slope - (_rz - z) * _slope)
@@ -2224,7 +2319,12 @@ func _edges(pc: Dictionary, tol: float) -> Array:
 ## a plain wall along the plot's edge from a to b, a hand's breadth inside it, from y0 up to the roof
 func _plain(a: Vector2, b: Vector2, nrm: Vector2, y0: float, key, cap := 1e9) -> void:
 	var pts: Array = [a]
-	if (a.y - _rz) * (b.y - _rz) < 0.0:
+	if not _folds.is_empty():
+		for i in _folds.size():
+			var cut := _folds[i if a.y > b.y else -1 - i]
+			if (a.y - cut) * (b.y - cut) < 0.0:
+				pts.append(a.lerp(b, (a.y - cut) / (a.y - b.y)))
+	elif (a.y - _rz) * (b.y - _rz) < 0.0:
 		pts.append(a.lerp(b, (a.y - _rz) / (a.y - b.y)))
 	pts.append(b)
 	if _hip != 0:                            # (a hipped end: the top of the wall follows the roof half a metre at a time)
@@ -2264,6 +2364,36 @@ func _plain(a: Vector2, b: Vector2, nrm: Vector2, y0: float, key, cap := 1e9) ->
 				q = cut
 				qy = y0
 		quad(Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, maxf(qy, y0), q.y), Vector3(p.x, maxf(py, y0), p.y), key, n3)
+		# A narrow tile edge over the render, only on exposed full-height walls.
+		if not _folds.is_empty() and y0 < 0 and cap > top + 3.0 and absf(p.y - q.y) > 1.0:
+			var lip := n3 * 0.025 + Vector3.UP * 0.03
+			var left := Vector3(p.x, py, p.y) + lip
+			var right := Vector3(q.x, qy, q.y) + lip
+			quad(left - Vector3.UP * 0.13, right - Vector3.UP * 0.13, right, left, 0xb0603e, n3)
+	if not _folds.is_empty() and y0 < 0 and absf(a.y - b.y) > 22.0 and id in ["sap_5b", "ste_8"]:
+		_attic_vents(a, b, dir, n3)
+
+## Small louvres under the peaks and rain pipes at the valleys of the long
+## party walls visible from the adjoining yards. All trim sits on the plot.
+func _attic_vents(a: Vector2, b: Vector2, dir: Vector2, normal: Vector3) -> void:
+	var saved := _xf
+	var axes := Basis(Vector3(-dir.x, 0.0, -dir.y), Vector3.UP, normal)
+	for i in _folds.size():
+		var t := (_folds[i] - a.y) / (b.y - a.y)
+		if t < 0.04 or t > 0.96:
+			continue
+		var p := a.lerp(b, t)
+		var y := _roof_y(p.y)
+		_xf = Transform3D(axes, Vector3(p.x, y, p.y) - normal * 0.05)
+		if i % 2 == 0:
+			box(-0.43, -1.02, -0.01, 0.86, 0.54, 0.046, 0xb0603e)
+			box(-0.35, -0.94, 0.03, 0.70, 0.38, 0.014, 0x44332b)
+			for k in 3:
+				box(-0.35, -0.88 + 0.11 * k, 0.04, 0.70, 0.04, 0.01, 0xa68263)
+		else:
+			box(-0.058, -y - 0.5, -0.04, 0.116, y + 0.35, 0.085, 0x67554a)
+			box(-0.14, -0.39, -0.015, 0.28, 0.24, 0.065, 0x514139)
+	_xf = saved
 
 ## a piece of the ground floor that stands `z` in front of the front, from x0 to x1: the front's own openings there
 func _step(x0: float, x1: float, z: float, gh: float, spec: Dictionary) -> void:
@@ -2318,7 +2448,7 @@ func _acera_tool() -> void:
 			_tools["acera"] = Acc.new()
 		_mats["acera"] = W.AspectoS.paving(W._tmat(0xdcd5c8, "pavement", 2.0))
 
-func _acera(L: float, vados: Array = [], kerb := true) -> void:
+func _acera(L: float, vados: Array = [], kerb := true, minimum := 0.0) -> void:
 	_acera_tool()
 	var n := maxi(1, int(ceil(L / 2.0)))
 	var _mete: Array = []
@@ -2330,7 +2460,7 @@ func _acera(L: float, vados: Array = [], kerb := true) -> void:
 	for i in range(n + 1):
 		var x := L * i / n
 		var at := _on_map(x, 0.3)
-		var d: float = MapData.road_edge_dist(at) + 0.3
+		var d: float = maxf(minimum, MapData.road_edge_dist(at) + 0.3)
 		if d > 0.5 and not _mete.is_empty():
 			d -= lerpf(_mete[0], _mete[1], x / L)
 		if _in_old_bed(at):                 # (the bed the old bridge crosses, and its raised pavements, are puente.gd's to pave)
@@ -2448,6 +2578,27 @@ func _ground(x: float, z: float, lift: float) -> Vector3:
 	var q: Vector3 = _xf * Vector3(x, 0.0, z)          # (a frame only turns about the upright: heights are the same in it)
 	return Vector3(x, MapData.height(spot(q.x, q.z)) - base + lift, z)
 
+func _cover_loop(ring: PackedVector2Array, bands: Array) -> void:
+	if _flat_roof:
+		var idx := Geometry2D.triangulate_polygon(ring)
+		for t in range(0, idx.size(), 3):
+			var p0: Vector2 = ring[idx[t]]; var p1: Vector2 = ring[idx[t + 1]]; var p2: Vector2 = ring[idx[t + 2]]
+			tri(Vector3(p0.x, top - 0.3, p0.y), Vector3(p1.x, top - 0.3, p1.y), Vector3(p2.x, top - 0.3, p2.y), 0x9a9ea2, Vector3.UP)
+		return
+	var big := 500.0
+	for band in bands:              # (not over what steps out in front of the front: that has its own flat top)
+		var clip := PackedVector2Array([Vector2(-big, band[0]), Vector2(big, band[0]), Vector2(big, band[1]), Vector2(-big, band[1])])
+		for poly in _hip_split(Geometry2D.intersect_polygons(ring, clip)):
+			var idx2 := Geometry2D.triangulate_polygon(poly)
+			for t in range(0, idx2.size(), 3):
+				var v: Array = []
+				var uv: Array = []
+				for k in range(3):
+					var q2: Vector2 = poly[idx2[t + k]]
+					v.append(Vector3(q2.x, _roof_at(q2.x, q2.y), q2.y))
+					uv.append((Vector2(q2.x, absf(q2.y - _rz)) if _gable == 0 else Vector2(q2.y, q2.x)) / 1.6)
+				tri(v[0], v[1], v[2], _roof_key, Vector3(0.0, 1.0, 0.0), uv)
+
 func _from_spec(spec: Dictionary) -> void:
 	var L := length
 	var eaves := String(spec.get("eaves", "tiles"))
@@ -2484,7 +2635,19 @@ func _from_spec(spec: Dictionary) -> void:
 	_hx1 += 0.0
 	var zf := _facade(L, spec)
 	if not spec.get("tierra", false):
-		_acera(L, spec.get("vados", []))
+		if (preload("res://scripts/isleta_alto.gd").HAND.has(id) or preload("res://scripts/cruce_real.gd").FOOTWAYS.has(id)
+				or preload("res://scripts/real_travesias.gd").FRONTS.has(id)
+				or preload("res://scripts/real_hasta_palo.gd").FRONTS.has(id)
+				or preload("res://scripts/real_hasta_palo.gd").PALO_WALKS.has(id)
+				or preload("res://scripts/real_colon.gd").FRONTS.has(id)
+				or preload("res://scripts/real_madrid.gd").FRONTS.has(id)):
+			pass # The two walks and the garage apron are laid continuously, across property lines.
+		elif preload("res://scripts/zaragoza_alameda.gd").FRONTS.has(id):
+			preload("res://scripts/zaragoza_alameda.gd").front(self)
+		elif preload("res://scripts/zaragoza_toledo.gd").FRONTS.has(id):
+			preload("res://scripts/zaragoza_toledo.gd").pavement(self)
+		else:
+			_acera(L, spec.get("vados", []), true, spec.get("min_pavement", 0.0))
 		for lo: Array in spec.get("losas", []):
 			_tapa_hueco(lo[0], lo[1], lo[2], lo[3], lo[4])
 	for ex in spec.get("explanadas", []):
@@ -2508,13 +2671,14 @@ func _from_spec(spec: Dictionary) -> void:
 			if absf(b.x - a.x) > 0.9 * ln0 and (off < 1.6 or (off < 2.0 and minf(a.x, b.x) > -1.0 and maxf(a.x, b.x) < L + 1.0)):
 				continue                             # (just in front of or behind the front and along it: the front set out or in, not a side)
 			flank = maxf(flank, ln0)
+	var surveyed := MapData.town == "" and Short.CUBIERTAS_REVISADAS.has(id)
 	for pc in pieces:
 		var ring: PackedVector2Array = pc["ring"]
 		_ring = ring
 		var zmin := 0.0
 		for q in ring:
 			zmin = minf(zmin, q.y)
-		_rz = maxf(zmin / 2.0, -6.5)
+		var bands := _roof_bands(zmin, surveyed)
 		# --- the walls that are not the front ---
 		for e in _edges(pc, tol):
 			var a: Vector2 = e[0]
@@ -2547,13 +2711,23 @@ func _from_spec(spec: Dictionary) -> void:
 					spec["flank"] = spec[own]
 				_flank = bend or own != "" or ln >= flank - 0.001
 				_facade(ln, spec, true)
+				if id == "trzar_12" and _flank:
+					preload("res://scripts/arroyuelo_alto.gd").basement(self, ln)
 				_flank = false
 				if (bend or own != "") and keep == null:
 					spec.erase("flank")
 				elif bend or own != "":
 					spec["flank"] = keep
-				if own == "" and not spec.get("tierra", false):      # (no street along a garden's wall: no pavement)
-					_acera(ln)
+				var hand_return := id in ["real_36","real_38","real_44","real_46","real_49","real_52","madrid_2","alto_50","alto_57","cov_c102","constitucion_100","real_85","real_78"]
+				if (id in ["real_65","real_62"] or (id=="real_67" and ln>9.0)
+						or (id=="tralemania_1" and _on_map(ln*.5,0).x<7.0)):
+					hand_return = true
+				if id=="real_83" and ln>20.0:
+					hand_return = true
+				if id=="real_80" and (_on_map(ln*.5,0).y < -368.0 or _on_map(ln*.5,0).x < 43.0):
+					hand_return = true
+				if own == "" and not hand_return and not spec.get("tierra", false):      # (no street along a garden's wall: no pavement)
+					_acera(ln, [], true, spec.get("min_flank", 0.0) if ln >= flank - .001 else 0.0)
 				if not _flat_roof:
 					box(-0.05, top - 0.05, 0.0, ln + 0.1, 0.11, 0.14, 0xc9a07a)
 				_xf = Transform3D.IDENTITY
@@ -2565,25 +2739,8 @@ func _from_spec(spec: Dictionary) -> void:
 			else:
 				_plain(a, b, nrm, -1.4, side_key)
 		# --- the roof over this piece of the plot ---
-		if _flat_roof:
-			var idx := Geometry2D.triangulate_polygon(ring)
-			for t in range(0, idx.size(), 3):
-				var p0: Vector2 = ring[idx[t]]; var p1: Vector2 = ring[idx[t + 1]]; var p2: Vector2 = ring[idx[t + 2]]
-				tri(Vector3(p0.x, top - 0.3, p0.y), Vector3(p1.x, top - 0.3, p1.y), Vector3(p2.x, top - 0.3, p2.y), 0x9a9ea2, Vector3.UP)
-			continue
-		var big := 500.0
-		for band in [[_rz, 0.02], [-big, _rz]]:              # (not over what steps out in front of the front: that has its own flat top)
-			var clip := PackedVector2Array([Vector2(-big, band[0]), Vector2(big, band[0]), Vector2(big, band[1]), Vector2(-big, band[1])])
-			for poly in _hip_split(Geometry2D.intersect_polygons(ring, clip)):
-				var idx2 := Geometry2D.triangulate_polygon(poly)
-				for t in range(0, idx2.size(), 3):
-					var v: Array = []
-					var uv: Array = []
-					for k in range(3):
-						var q2: Vector2 = poly[idx2[t + k]]
-						v.append(Vector3(q2.x, _roof_at(q2.x, q2.y), q2.y))
-						uv.append((Vector2(q2.x, absf(q2.y - _rz)) if _gable == 0 else Vector2(q2.y, q2.x)) / 1.6)
-					tri(v[0], v[1], v[2], _roof_key, Vector3(0.0, 1.0, 0.0), uv)
+		for loop: PackedVector2Array in (_roof_loops(ring) if surveyed else [ring]):
+			_cover_loop(loop, bands)
 	for ch in (spec.get("chimeneas", []) if not _flat_roof else []):      # its brick stacks: out of the tiles, two courses standing out, an open top under a slab
 		var cx: float = float(ch[0]) * L
 		var cz: float = ch[1]
@@ -2595,6 +2752,7 @@ func _from_spec(spec: Dictionary) -> void:
 			for pz in [-0.27, 0.17]:
 				box(cx + px, ct + 0.07, cz + pz, 0.1, 0.18, 0.1, "brick_red")
 		box(cx - 0.32, ct + 0.25, cz - 0.32, 0.64, 0.07, 0.64, 0xb0603e)
+	_folds.clear()
 	if _gable != 0:                                          # a roof that falls along the front: the front cut to its slope
 		_gable_top(L, zf, _mat(floors[-1].get("wall", spec.get("wall", 0xf2efe6))))
 	elif not _flat_roof:                                      # ...and out over the front wall to the edge of the eaves

@@ -589,8 +589,11 @@ func talk(who, by_phone := false) -> bool:
 	if first_time:
 		G.folk.meet("xandro")
 		G.stats["xandro_intro"] = true
-		G.say(who.shown_name(), Loc.t("xandro_intro"), who.voice, func():
-			_offer_choice(who, own_car, rented, fee, r_idx, route_name, true, prev))
+		var race := _offer_choice.bind(who, own_car, rented, fee, r_idx, route_name, true, prev)
+		if by_phone or (G.stats.get("taller_reparado",false) and G.stats.get("taller_pintado",false)):
+			G.say(who.shown_name(),Loc.t("xandro_intro"),who.voice,race,who)
+		else:
+			_workshop(prev,race)
 	else:
 		var note: String = Loc.t("xandro_loan_note") if rented else Loc.t("xandro_own_note")
 		var key: String = "xandro_daily" if mission_won() else "xandro_retry"
@@ -604,6 +607,29 @@ func talk(who, by_phone := false) -> bool:
 		else:
 			G.say(who.shown_name(), lines, who.voice, offer, who)
 	return true
+
+# First visit only. The race and its entry fee still belong to the usual offer.
+func _workshop(prev: String, race: Callable) -> void:
+	var start := MapData.at(gar_pos + gar_out*13.0 - gar_right*5.2,3.8)
+	var finish := MapData.at(gar_pos + gar_out*9.6 - gar_right*2.7,2.4)
+	var door := MapData.at(gar_pos,2.0)
+	G.escenas.talk(n.shown_name(),Loc.t("xandro_persiana"),n.voice,[[start,finish,door,door,4.2]],func():
+		G.escenas.end()
+		G.say(n.shown_name(),Loc.t("xandro_chapa"),n.voice,_shop_choice.bind(prev,race),n))
+
+func _shop_choice(prev: String, race: Callable) -> void:
+	G.ask(n,n.shown_name(),Loc.t("xandro_mirar"),[
+		[Loc.t("xandro_ojo"),_shop_answer.bind(true,prev,race)],
+		[Loc.t("xandro_trabajito"),_shop_answer.bind(false,prev,race)]])
+
+func _shop_answer(look: bool, prev: String, race: Callable) -> void:
+	G.phase = prev
+	var intro := func():
+		G.say(n.shown_name(),[Loc.t("xandro_legal")] + Loc.t("xandro_intro"),n.voice,race,n)
+	if look:
+		G.taller_panel.tour(intro)
+	else:
+		intro.call()
 
 func _offer_choice(who, own_car, rented: bool, fee: int, r_idx: int, route_name: String, first_time: bool, prev: String, by_phone := false) -> void:
 	if fee > 0 and G.money < fee:
@@ -2031,6 +2057,8 @@ func _update_hud(pos: int) -> void:
 	if _hud_pos == null or not is_instance_valid(_hud_pos):
 		return
 	var ord_sfx: String = "º" if Loc.lang in ["es", "pt", "br", "it"] else ("位" if Loc.lang == "ja" else _en_ord(pos))
+	if Loc.lang == "fr":
+		ord_sfx = "er" if pos == 1 else "e"
 	_hud_pos.text = "%d%s" % [pos, ord_sfx]
 	_hud_pos.add_theme_color_override("font_color", G.hud.GOLD if pos <= 3 else G.hud.CREAM)
 	var laps: int = int(_route.get("laps", 1))

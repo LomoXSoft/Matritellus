@@ -81,6 +81,7 @@ var stand_in = null                     # his figure painting at an opening (ina
 var _t := 0.0
 var _say_t := 6.0
 var _clock := 0.0
+var _broom_hand := HAND
 var _park_t := 0.0
 var _cool := 0.0
 var _seat: Node3D = null                # him sitting on the bench, on strike
@@ -157,6 +158,9 @@ func _out_of(s) -> Vector2:
 func _talking(who) -> bool:
 	return G.dlg != null and G.dlg.get("from") == who
 
+func can_pause_sweeping() -> bool:
+	return chase.is_empty() and not striking() and (n.hand_at == null or n.hand_at == _broom_hand)
+
 func _process(dt: float) -> void:
 	if G == null or G.player == null or G.get("world") == null or G.world == null:
 		return
@@ -171,7 +175,8 @@ func _process(dt: float) -> void:
 		_chase_tick(dt)
 	else:
 		if n.state == "idle" and not striking():         # (his broom from side to side)
-			n.hand_at = HAND + Vector3(sin(_clock * 2.6) * SWEEP, 0.0, absf(cos(_clock * 2.6)) * 0.05)
+			_broom_hand = HAND + Vector3(sin(_clock * 2.6) * SWEEP, 0.0, absf(cos(_clock * 2.6)) * 0.05)
+			n.hand_at = _broom_hand
 		_chase_check(dt)
 		_t -= dt
 		if _t <= 0.0:
@@ -272,7 +277,7 @@ func _hunted() -> bool:
 	return G.get("juani") != null and G.juani != null and String((G.juani.hunt as Dictionary).get("kind", "")) == "conserje"
 
 func _place(now := false) -> void:
-	if _talking(n) or not chase.is_empty():
+	if _talking(n) or not chase.is_empty() or G.paseos.corrillo_with(n):
 		return
 	if strike_today() and not _hunted():
 		if striking():
@@ -420,6 +425,7 @@ func _chase_check(dt: float) -> void:
 	_park_t = 0.0
 
 func chase_start(why: String) -> void:
+	G.paseos.interrupt(n)
 	chase = {"t": 0.0, "why": why, "bark": 0.0, "hit": false}
 	n.state = "busy"
 	_park_t = 0.0
@@ -459,7 +465,8 @@ func _chase_end() -> void:
 	if is_instance_valid(n):
 		if n.state == "busy":
 			n.state = "idle"                     # (still: game.gd walks him back to his door)
-		n.hand_at = HAND
+		_broom_hand = HAND
+		n.hand_at = _broom_hand
 
 # ---------------- the strike ----------------
 func is_strike(day: int) -> bool:

@@ -22,6 +22,7 @@ const PARK := Vector2(-60.4,-1541.3)
 var G
 var n
 var dog: Dog
+var tarde = preload("res://scripts/tardes_chiki.gd").new()
 var pan: Fire
 var spoon: Node3D
 var dish := 0
@@ -79,10 +80,10 @@ func _has(id: String) -> int:
 func _today(key: String) -> bool:
 	return int(G.stats.get("gc_"+key,-1)) == G.day_n
 
-func _daily(key: String, points: int) -> void:
+func _daily(key: String, points: int, who := ID) -> void:
 	if not _today(key):
 		G.stats["gc_"+key] = G.day_n
-		G.folk.add(ID,points)
+		G.folk.add(who,points)
 
 func award() -> void:
 	var owned: Array = G.armario_owned()["29"]
@@ -435,7 +436,7 @@ func dog_near(pp: Vector2) -> bool:
 func pet() -> void:
 	if not dog_near(G.player.p): return
 	if G.perros.has_biscuits():
-		G.ask(null,"Croqueta",Loc.t("gc_puppy"),[[Loc.t("gc_pet"),_pat.bind(G.phase,false)],[Loc.t("gc_feed"),_pat.bind(G.phase,true)],[Loc.t("moto_later"),_choose.bind(G.phase,"leave")]])
+		G.ask(null,Loc.t("n_croqueta"),Loc.t("gc_puppy"),[[Loc.t("gc_pet"),_pat.bind(G.phase,false)],[Loc.t("gc_feed"),_pat.bind(G.phase,true)],[Loc.t("moto_later"),_choose.bind(G.phase,"leave")]])
 	else:
 		_pat(G.phase,false)
 
@@ -451,9 +452,15 @@ func _pat(prior: String, feed: bool) -> void:
 		G.perros.pet_count += 1
 		G.perros._count("perros_acariciados",10,"perros_caricias")
 		_daily("pet",5)
+	G.comunidad.meet("croqueta")
+	_daily("croqueta_biscuit" if feed else "croqueta_pet",5,"croqueta")
 	G.perros._pop_heart(dog.d)
 	G.perros._woof(dog.d,1.0,1.0)
-	if not G.paseos.corrillo_with(n):
+	if tarde.walking:
+		var ch = G.named.chiki
+		if not G.paseos.corrillo_with(ch):
+			ch.bark(Loc.t("chiki_croqueta")[int(feed)],3.4)
+	elif not G.paseos.corrillo_with(n):
 		n.bark(Loc.t("gc_biscuit" if feed else "gc_fat").pick_random(),3.4)
 
 func _animate(dt: float, talking: bool) -> void:
@@ -494,19 +501,30 @@ func _process(dt: float) -> void:
 	pan.visible = close and _cooking()
 	if crates!=null:
 		crates.visible = close and venue=="mercao"
-	if not close: return
+	if not close:
+		tarde.tick(self,dt,false,true)
+		return
 	var chatting: bool = G.paseos.corrillo_with(n)
 	var busy: bool = chatting or n.state in ["down","fly"] or G.talk_npc==n or G.dlg!=null or G._ask!=null
+	tarde.tick(self,dt,true,busy)
 	if _cooking():
 		_animate(dt,busy)
 	var goal: Vector2 = n.p+DOG_OFFSET.rotated(-heading)
 	var watch: Vector2 = n.p+PAN_OFFSET.rotated(-heading) if _cooking() else n.p
 	var p: Vector2 = G.player.p
+	if tarde.walking:
+		var ch = G.named.chiki
+		# Follow her actual footsteps instead of cutting corners towards her next stop.
+		dog.follow(dt,ch.p,ch.p,ch.p,true,false,1.58)
+		return
+	if tarde.sketching:
+		goal = n.home+Vector2(0.35,-1.55)
+		watch = G.named.chiki.p
 	if dog.d.heart_t>0 or (not n.walker and G.player.look.get("mandil",-1)==Chara.GACHITAS and p.distance_to(n.p)<4.0 and G.paseos._clear(dog.p,p)):
 		watch = p
 		goal = p+p.direction_to(n.p)*0.88
 	dog.follow(dt,n.p,goal,watch,n.walker,_cooking())
-	if chatting: _talking = true
+	if chatting and not tarde.together: _talking = true
 	if busy: return
 	if _talking:
 		_talking = false
@@ -518,7 +536,7 @@ func _process(dt: float) -> void:
 		var ch = _chiki()
 		if ch!=null and n.p.distance_to(ch.p)<2.6:
 			n.h = lerp_angle(n.h,atan2(ch.p.x-n.p.x,ch.p.y-n.p.y),dt*4)
-	if _cooking() and clock>=_line_at and n.p.distance_squared_to(p)<14*14 and not n.is_barking():
+	if _cooking() and not tarde.together and clock>=_line_at and n.p.distance_squared_to(p)<14*14 and not n.is_barking():
 		_line_at = clock+randf_range(24,41)
 		var lines: Array = Loc.t("gc_cries" if venue=="mercao" else "gachitas_aparte")
 		n.bark(String(lines[_line%lines.size()]).replace("{plato}",recipe()),3.5)

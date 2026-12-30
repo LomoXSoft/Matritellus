@@ -573,6 +573,9 @@ func _spot(r: Rect2) -> void:
 # ---------------- the traffic mirror on the corner ----------------
 ## the round convex mirror on its grey post, on the pavement before the first stretch, looking down the Salvador
 func _espejo() -> void:
+	_street_post(_draw_espejo,"espejo")
+
+func _draw_espejo() -> void:
 	face(CORNER, JOINT)
 	var p: Vector3 = _xf * Vector3(0.55, 0.0, 0.55)
 	home()

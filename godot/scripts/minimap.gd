@@ -114,6 +114,11 @@ func _shop_icon(at: Vector2, r: float, kind: String) -> void:
 			draw_polyline(band, INK, maxf(1.5, r * 0.17), true)
 			_glyph(at, r, GEM)                               # the stone sat on it, cut
 			draw_line(at + Vector2(-0.33, -0.46) * r, at + Vector2(0.33, -0.46) * r, GOLD, maxf(1.0, r * 0.06), true)
+		"pelu":
+			_coin(at,r)
+			for side in [-1,1]:
+				draw_arc(at+Vector2(.31*side,.36)*r,.21*r,0,TAU,12,INK,maxf(1.3,.14*r),true)
+				draw_line(at+Vector2(.18*side,.23)*r,at+Vector2(-.45*side,-.58)*r,INK,maxf(1.6,.18*r),true)
 		"zapatos":
 			_coin(at, r)
 			_glyph(at, r, SHOE)

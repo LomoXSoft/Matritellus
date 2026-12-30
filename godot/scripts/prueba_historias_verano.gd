@@ -39,17 +39,17 @@ func run(t,g,p,shots: bool,shoot: Callable) -> void:
 	var ma = g.named.mariajo
 	var pa = g.named.sinai_padre
 	var reg = g.registro()
-	if Loc.lang == "es":
-		var street_ok := true
-		for id in ["ruz_padre","ruz_madre","ruz_hijo","ruz_hija","sinai_padre","mariajo","sinai_hijo","miriam","abraham","victoria_heredia"]:
-			var n = g.named[id]
-			street_ok = street_ok and g.whisper_pool(n)==Loc.t(id+"_aparte")
-			var turns: Array = Loc.t(id+"_corrillo_verano")
-			for i in 4:
-				var heard: String = g.paseos._line(n,j,["hola","resp","charla","adios"][i])
-				street_ok = street_ok and heard==String(turns[i]).replace("{otro}",g.paseos.address(j.shown_name()))
-		t._check(street_ok,"Stories two families keep their voices in asides and street conversations")
-		t._check(g._hit_line("car",g.named.ruz_padre) in Loc.t("ruz_fino_hit") and g._hit_line("bat",ma) in Loc.t("heredia_hit") and Loc.street_voice("ruz_hija","hit")=="hit","Stories polite and rude reactions with Carlota left out")
+	var street_ok := true
+	var chooser = preload("res://scripts/corrillos.gd").new()
+	for pair in ["ruz_madre|ruz_padre","ruz_hija|ruz_hijo","mariajo|sinai_padre","miriam|sinai_hijo","abraham|victoria_heredia"]:
+		var ids = pair.split("|")
+		for id in ids:
+			street_ok = street_ok and g.whisper_pool(g.named[id])==Loc.t(id+"_aparte")
+		var scene := {"a":g.named[ids[0]],"b":g.named[ids[1]]}
+		chooser.choose(scene,pair,g)
+		street_ok = street_ok and scene.topic in chooser.PAIRS[pair].slice(1) and scene.scripted==Loc.t("cruce_"+scene.topic) and scene.scripted.size()==4
+	t._check(street_ok,"Stories two families keep their voices in asides and street conversations")
+	t._check(g._hit_line("car",g.named.ruz_padre) in Loc.t("ruz_fino_hit") and g._hit_line("bat",ma) in Loc.t("heredia_hit") and Loc.street_voice("ruz_hija","hit")=="hit","Stories polite and rude reactions with Carlota left out")
 	t._check(v.visiting and v.family.size()==4 and v.family.all(func(n): return p.contains(n.p) and g.named[n.id]==n),"Stories four mill owners on the lawn")
 	t._check(reg.estado(reg.una(v.TOWEL))=="abierta" and reg.estado(reg.una(v.BOMB))=="abierta","Stories two independent entries")
 	if shots:
@@ -74,11 +74,10 @@ func run(t,g,p,shots: bool,shoot: Callable) -> void:
 		g.interact()
 		_lines(g)
 		if h==16.4:
-			if Loc.lang == "es":
-				_talk(g,ma,0,false)
-				var reminder := String(g.dlg.lines[0]) if g.dlg!=null else ""
-				t._check(reminder==v._towel_hint() and reminder!=v.objective(v.TOWEL) and reminder.contains(Loc.t("vs_window0")) and not reminder.contains(Loc.t("vs_window1")) and reminder.contains(Loc.t("vs_window2")),"Stories Mariajo asks only for the two missing observations in her own words")
-				_lines(g)
+			_talk(g,ma,0,false)
+			var reminder := String(g.dlg.lines[0]) if g.dlg!=null else ""
+			t._check(reminder==v._towel_hint() and reminder!=v.objective(v.TOWEL) and reminder.contains(Loc.t("vs_window0")) and not reminder.contains(Loc.t("vs_window1")) and reminder.contains(Loc.t("vs_window2")),"Stories Mariajo asks only for the two missing observations in her own words")
+			_lines(g)
 			var save = g._load_slot(g.slot)
 			t._check(save!=null and int(save.stats.get("verano_horas",0))==2,"Stories saved observation")
 			g.stats = save.stats.duplicate(true)

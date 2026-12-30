@@ -300,18 +300,50 @@ MOBILE_ARGS = ('--sitios-cache --matojos-cerca --texturas-envio --suelo-origen -
                '--compilar-carga --pulso-programado --sectores-visuales --barrios-sin-reserva')
 
 
+def ensure_android_template(project: pathlib.Path) -> None:
+    """Install the stock Gradle tree before the native library is patched on a fresh copy."""
+    import tempfile
+    import zipfile
+    target = project / 'android'
+    build = target / 'build'
+    if build.is_dir():
+        return
+    if project.resolve() not in (COPY, COPY_PLAY) or target.is_symlink() or target.resolve() != target:
+        raise ValueError('Expected an isolated Android export')
+    version = re.search(r'Godot_v([\d.]+)-stable_', pathlib.Path(GODOT).name)
+    if not version:
+        raise ValueError('Review the Godot export template version')
+    tag = version[1] + '.stable'
+    archive = pathlib.Path(os.environ['APPDATA']) / 'Godot/export_templates' / tag / 'android_source.zip'
+    target.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target) as scratch:
+        tree = pathlib.Path(scratch) / 'build'
+        with zipfile.ZipFile(archive) as src:
+            src.getinfo('libs/release/godot-lib.template_release.aar')
+            src.extractall(tree)
+        (tree / '.gdignore').touch()
+        tree.rename(build)
+    (target / '.build_version').write_text(tag, encoding='utf8')
+
+
 def ship(project: pathlib.Path, lite: bool = False) -> None:
     """Bake from the full scripts first. Compact the tables only in the export copy."""
     import caches_envio
     import tablas_movil
     if project.resolve() not in ((COPY_LITE,) if lite else (COPY, COPY_PLAY)):
         raise ValueError('Unexpected shipping directory')
+    if not lite and os.getenv('MATRI_DEPURAR') != '1':
+        ensure_android_template(project)
     caches_envio.make(project, movil=True, lite=lite, sitios=not lite, interiores=not lite)
     if lite:
         return
+    mobile_args = MOBILE_ARGS
     if os.getenv('MATRI_DEPURAR') != '1':
         import android_canvas
         android_canvas.prepare(project, GODOT)
+        # Skipping the tour with the stock shader variants stalls at dusk.
+        # Only opt in after installing the matching GLES release library.
+        mobile_args += ' --sin-recorrido --fachadas-cerca'
     if not (project / 'envio/texturas.txt').stat().st_size:
         raise ValueError('Missing startup texture list')
     tablas_movil.pack(project, GODOT)
@@ -321,7 +353,7 @@ def ship(project: pathlib.Path, lite: bool = False) -> None:
     if not sep or marker not in body or 'envio/*' not in body.split(marker)[0] or 'command_line/extra_args=' in body:
         raise ValueError('Review the Android preset before exporting')
     body = body.replace('envio/*', 'envio/*, envio/sitios/*', 1)
-    body = body.replace(marker, marker + f'command_line/extra_args="{ANDROID_ENGINE} -- {MOBILE_ARGS}"\n', 1)
+    body = body.replace(marker, marker + f'command_line/extra_args="{ANDROID_ENGINE} -- {mobile_args}"\n', 1)
     preset.write_text(head + sep + body, 'utf8', newline='\n')
 
 

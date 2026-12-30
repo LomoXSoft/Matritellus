@@ -9,13 +9,28 @@ const MIN_SINK := 0.075
 const Pedro := preload("res://scripts/don_pedro.gd")
 const NORTH := [
 	["baha",-57.66,-976.251,-16,-57.901,-986.614,17,0.0],
-	["tembl",-143.406,-790.181,17,-145.35,-783.455,-17],
+	# The new 12 cm walk has a physical kerb. Keep both tyre tracks
+	# on the asphalt, rather than straddling two different heights.
+	["tembl",-143.406,-790.181,17,-142.45,-782.58,-17,0.0],
 	["turfin",-650.853,-955.351,166,-653.424,-968.107,166],
 	["con144",67.514,-977.781,-159,64.803,-971.859,159],
 	["con164",253.824,-1514.627,-171,251.318,-1499.838,171],
 	["pdr",-743.65,-23.688,118,-738.472,-14.297,62,0.007],
 	["pdrbay",-755.64,-20.37,-62,-753.16,-19.176,62],
 	["salida",-735.465,-0.613,-126,-737.6,6.096,-11]
+]
+# Recent infills, hardstands, shortcut entrances and stone streets.
+const URBAN := [
+	["valdehierro",-455.46,369.87,29,-455.46,369.87,-30],
+	["esquina",104.0,20.0,135,104.0,20.0,20],
+	["patio",708.25,461.25,60,708.25,461.25,110],
+	["rollo",-556.25,111.25,10,-556.25,111.25,63],
+	["arranque",-100.75,-148.25,-115],
+	["realpeat",-71.9,-46.5,-90],
+	["realquiosco",-87.22,71.8,-90],
+	["salv",-60,3.54,14],
+	["cerv",-8.6,57.5,58,-8.6,57.5,32],
+	["monjas",-506,-9,110,-506,-9,-20],
 ]
 const SITES := [
 	["tur",-577.75,-674.25,110,-575.75,-678.25,22],
@@ -38,7 +53,10 @@ const SITES := [
 # Ground offsets measured from the visible triangles, independent of the
 # baked table. A four-centimetre tolerance includes unraised shallow soil.
 const SURFACE := {
-	"baha":-0.06,"tembl":0.014,"turfin":-0.024,"con144":0.052,"con164":0.058,
+	"valdehierro":0.08,
+	"esquina":0.028,"patio":0.036,"rollo":0.061,"arranque":0.03,
+	"realpeat":-0.005,"realquiosco":-0.005,"salv":-0.005,"cerv":0.01,"monjas":0.01,
+	"baha":-0.06,"tembl":preload("res://scripts/prolongacion.gd").ALZA,"turfin":-0.024,"con144":0.052,"con164":0.058,
 	"pdr":0.052,"pdrbay":Pedro.BAY_Y,"salida":Pedro.LANE_Y,
 	"tur":-0.024,"mag":0.086,"oas":0.009,"cip":0.063,"raf":0.063,
 	"tv":0.061,"sil":0.062,"tol":0.087,"jc":0.068,"cons":0.035,
@@ -116,9 +134,34 @@ func scan(t,g) -> void:
 		exposed = squares
 	print("APOYOS unblocked exterior cells ",original,", 3 m squares ",exposed.size())
 	t._check(exposed.is_empty(),"support survey | no 3 m exterior patch sunk by 7.5 cm or more")
-	for site in SITES:
+	_tracks(t)
+	for site in SITES + URBAN:
 		t._check(not hits.has(Vector2(site[1],site[2])), "support survey | %s" % site[0])
 	print("APOYOS meshes %d, triangles %d, samples %d, candidates %d"%[count,faces,samples,hits.size()])
+
+# Trace both tyre tracks along every asphalt axis. A single tyre
+# brushing a dirt shoulder is fine, both dropping together is not.
+func _tracks(t) -> void:
+	var samples_road := 0
+	var dropped := 0
+	for road in MapData.roads:
+		if int(road.k)!=0:
+			continue
+		for i in range(1,road.p.size()):
+			var a: Vector2 = MapData.nodes[road.p[i-1]]
+			var b: Vector2 = MapData.nodes[road.p[i]]
+			var side := a.direction_to(b).orthogonal() * 0.84
+			var n := maxi(1,ceili(a.distance_to(b)))
+			for j in n:
+				var p := a.lerp(b,(j+0.5)/n)
+				var left := MapData.tyre_depth(p-side)
+				var right := MapData.tyre_depth(p+side)
+				samples_road += 2
+				if minf(left,right)>=MIN_SINK:
+					if dropped<8:
+						print("APOYOS road ",road.n," ",p)
+					dropped += 1
+	t._check(dropped==0,"support survey | %d road contacts, %d axle drops"%[samples_road,dropped])
 
 func _triangle(a: Vector3,b: Vector3,c: Vector3,label: String) -> void:
 	var start := Vector2(a.x,a.z)
@@ -144,9 +187,11 @@ func _triangle(a: Vector3,b: Vector3,c: Vector3,label: String) -> void:
 			if absf(feet)>0.004:
 				continue
 			var dip := MapData.drawn_depth(p)
-			feet = MapData.sunk(p)
-			if is_zero_approx(feet):
-				feet = -dip
+			feet = MapData.walk_surface(p,ground)
+			if not is_finite(feet):
+				feet = MapData.sunk(p)
+				if is_zero_approx(feet):
+					feet = -dip
 			var gap := level-feet
 			if feet>=0 or gap<MIN_SINK:
 				continue
@@ -178,7 +223,7 @@ func probe(t,g,sites: Array) -> void:
 		player.y = 0.0
 		player.global_position = Vector3(p.x,MapData.foot(p),p.y)
 		player.h = atan2(dir.x,dir.y)
-		cam.position = MapData.at(p+dir*4.25,1.04)
+		cam.position = MapData.at(p+dir*2.35,1.84) if row[0]=="arranque" else MapData.at(p+dir*4.25,1.04)
 		cam.look_at(MapData.at(p,0.87))
 		for i in 2:
 			MapData.sunk_eye = p
@@ -202,12 +247,26 @@ func probe(t,g,sites: Array) -> void:
 		var q := Vector2(row[4],row[5])
 		var heading := deg_to_rad(row[6])
 		var side := Vector2(cos(heading),-sin(heading))
-		var car = preload("res://scripts/car.gd").new()
-		g.add_child(car)
-		car.setup("panda",0xf4f4f0,q,heading)
-		car.park()
+		# Don Pedro loads parked cars on approach. Inspect the vehicle
+		# already occupying the bay instead of spawning one through it.
+		var car = null
+		if row[0]=="pdrbay":
+			for parked in g.cars:
+				if is_instance_valid(parked) and not parked.running and parked.p.distance_to(q)<0.6:
+					car = parked
+					break
+		var temporary: bool = car == null
+		if temporary:
+			car = preload("res://scripts/car.gd").new()
+			g.add_child(car)
+			car.setup("panda",0xf4f4f0,q,heading)
+			car.park()
 		var view := side*6.2-side.orthogonal()*1.85
 		match row[0]:
+			"esquina": view = Vector2(-4.2,3.8)
+			"patio": view = Vector2(3.0,4.0)
+			"rollo": view = Vector2(-4.7,-2.6)
+			"cerv","monjas": view = side*1.65-side.orthogonal()*5.4
 			"raf": view = Vector2(-3.1,4.7)
 			"cip": view = Vector2(5.2,2.9)
 			"tol": view = Vector2(5.8,1.2)
@@ -228,10 +287,10 @@ func probe(t,g,sites: Array) -> void:
 			var bottom := INF
 			for part in car.wheel_meshes(wheel):
 				if part is MeshInstance3D and part.is_visible_in_tree():
-					var box: AABB = part.global_transform * part.mesh.get_aabb()
-					var centre := box.get_center()
-					var contact := Vector2(centre.x,centre.z)
-					bottom = minf(bottom,box.position.y-MapData.height(contact)-level)
+					# A tilted wheel's bounding box reaches below the rubber.
+					# Compare the actual rim and tyre vertices to the terrain.
+					for v: Vector3 in part.global_transform * part.mesh.get_faces():
+						bottom = minf(bottom,v.y-MapData.height(Vector2(v.x,v.z))-level)
 			nearest = minf(nearest,bottom)
 			furthest = maxf(furthest,bottom)
 			# Allow the stock tyre compression and the shallow soil offset.
@@ -251,7 +310,8 @@ func probe(t,g,sites: Array) -> void:
 				if Rect2i(Vector2i.ZERO,picture.get_size()).has_point(px) and picture.get_pixelv(px).get_luminance()<0.36:
 					dark += 1
 			t._check(dark==2,"support | both near tyres visible in Travesía de las Viñas")
-		car.queue_free()
+		if temporary:
+			car.queue_free()
 		player.visible = true
 	cam.queue_free()
 

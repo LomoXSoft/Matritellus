@@ -13,6 +13,7 @@ extends RefCounted
 ## goes on as before this was written: the mark is a death.
 
 const ON_SCREEN := 200                # RunningAppProcessInfo.IMPORTANCE_VISIBLE: at or under it the game was being shown
+const LOW_MEMORY := 3                # ApplicationExitInfo.REASON_LOW_MEMORY
 const CRASH := 4                      # ApplicationExitInfo.REASON_CRASH: the game's own fall, wherever it was
 const CRASH_NATIVE := 5               # ...REASON_CRASH_NATIVE
 const ANR := 6                        # ...REASON_ANR: hung
@@ -63,7 +64,10 @@ static func _ask() -> Dictionary:
 		var e = (list as Array)[i] if list is Array else entries.next()
 		if e == null or String(e.getProcessName()) != pkg:
 			continue                                 # (a process of the web view's, the ads': not the game)
-		return {"known": true, "reason": int(e.getReason()), "importance": int(e.getImportance()), "status": int(e.getStatus()), "time_ms": int(e.getTimestamp())}
+		# Last sample in kB, possibly zero. Neither figure is a peak.
+		return {"known": true, "reason": int(e.getReason()), "importance": int(e.getImportance()),
+			"status": int(e.getStatus()), "time_ms": int(e.getTimestamp()),
+			"rss_kb": int(e.getRss()), "pss_kb": int(e.getPss())}
 	return none
 
 ## `d` (last()'s) is of a process that ended since `since_ms` (0: whenever) with the game put away, or closed by the

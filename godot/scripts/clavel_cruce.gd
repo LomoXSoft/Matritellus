@@ -117,14 +117,14 @@ func build_part(world, which: String) -> void:
 	lane = []
 	for i in EJE_CV.size() - 1:
 		lane.append([EJE_CV[i], EJE_CV[i + 1], 5.5])
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
+	if parte == "cuna":
+		_senal_cv(cv(104.6, -9.6), Vector2(-0.98, 0.2), "stop")
+		_senal_cv(cv(82.0, -9.6), Vector2(-0.44, 0.9), "stop")
+	if parte == "campo":
+		_senal_cv(cv(79.0, 9.55), rumbo_cv(79.0), "ojo", 30)
+	if parte == "parking":
+		_senal_cv(cv(52.4, 9.55), Vector2(0.45, 0.89), "paso")
 	for f: Array in (FAROLAS_CV if parte == "arriates" else []):
 		var p := cv(f[0], float(f[1]) * 6.25)
 		if _farola_cabe_cv(p):
@@ -218,6 +218,9 @@ func _obra_arriates() -> void:
 # ---------------- signs ----------------
 ## a sign on its post that looks to `to`: "stop", "paso", "ojo" (the triangle) with the limit under it if `kmh` is not 0
 func _senal_cv(p: Vector2, to: Vector2, kind: String, kmh := 0) -> void:
+	_street_post(_draw_senal_cv.bind(p,to,kind,kmh))
+
+func _draw_senal_cv(p: Vector2, to: Vector2, kind: String, kmh := 0) -> void:
 	_xf = Transform3D(Basis(Vector3.UP, atan2(to.x, to.y)), Vector3(p.x, _h(p) + 0.05, p.y))
 	box(-0.03, -0.3, -0.07, 0.06, 2.95, 0.05, 0x9a9d9e)
 	match kind:
@@ -288,8 +291,6 @@ func _obra_cuna() -> void:
 			left -= 1
 			ball(MapData.at(p, 0.09), rng.randf_range(0.05, 0.1), [0xa87862, 0xb98d75, 0x8f6957, 0xc7a48c][rng.randi() % 4], 0.6, 5, 3)
 	# who comes out on the main road stops
-	_senal_cv(cv(104.6, -9.6), Vector2(-0.98, 0.2), "stop")
-	_senal_cv(cv(82.0, -9.6), Vector2(-0.44, 0.9), "stop")
 
 # ---------------- the bins and the bare plot ----------------
 func _suelo_solar() -> void:
@@ -402,7 +403,6 @@ func _obra_campo() -> void:
 		ball(MapData.at(q[0], -0.25), r, "escombro", up, 12, 6)
 		solid(MapData.at(q[0], r * up * 0.3), Vector3(r * 1.1, r * up, r * 1.1))
 		feet.append(q[0])
-	_senal_cv(cv(79.0, 9.55), rumbo_cv(79.0), "ojo", 30)
 
 ## the gate of rusty bars, two leaves between their posts
 func _cancela_cv(a: Vector2, b: Vector2) -> void:
@@ -453,7 +453,6 @@ func _obra_parking() -> void:
 	solid(o + Vector3.UP * 0.6, Vector3(0.85, 1.3, 0.85))
 	feet.append(p)
 	drum(MapData.at(Vector2(855.0, -120.9), 0.02), 0.22, 0.05, 0.6, 0xe9e6dd, 10)
-	_senal_cv(cv(52.4, 9.55), Vector2(0.45, 0.89), "paso")
 
 # ---------------- the neighbours' cars (frentes_n4.gd looks after them) ----------------
 func has_cars() -> bool:

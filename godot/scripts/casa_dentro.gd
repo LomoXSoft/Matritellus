@@ -185,7 +185,7 @@ func _process(dt: float) -> void:
 			for i in range(l.size()):
 				var how: float = 1.0 if i == 1 and epilogo == 1 else dark
 				(l[i] as OmniLight3D).light_energy = float(l[i].get_meta("full")) * how
-				(l[i] as OmniLight3D).visible = how > 0.01
+				(l[i] as OmniLight3D).visible = estados[4].patio["shown"] and how > 0.01
 
 func set_pena(i: int) -> void:
 	pena = clampi(i, 0, Creator.PENA_IDS.size() - 1)
@@ -303,6 +303,19 @@ func _spots() -> void:
 	if _flower != null:
 		_flower.visible = out
 
+## Forward+ in Godot 4.7 can keep a light paired to a mesh after the mesh
+## changes layers. Unpair while the old mask is still in effect. Both changes
+## happen before drawing, and a prop hidden for a scene must stay hidden.
+func set_decor_layer(part: VisualInstance3D, mask: int) -> void:
+	if part.layers == mask:
+		return
+	var shown := part.is_visible_in_tree()
+	if shown:
+		part.hide()
+	part.layers = mask
+	if shown:
+		part.show()
+
 ## The patio and the sty, every frame while they are there: seen only while you are in the house (no walls out in the
 ## fields for whoever looks that way from the town's edge); the wicket opens as you come up to it, and shuts after you
 func _open_air() -> void:
@@ -310,11 +323,15 @@ func _open_air() -> void:
 	if e.patio == null:
 		return
 	var here: bool = aire_fijo or (G != null and bool(G.get("indoors")) and G.get("inside_of") == self)
-	for q in e.aire:                                 # (its meshes by their render layer, not `visible`: the furniture's plan leaves out what is hidden, and it is made with you outside too)
-		if q is MeshInstance3D:
-			(q as MeshInstance3D).layers = 1 if here else 0
-		else:
-			(q as Node3D).visible = here
+	if e.patio.get("shown") != here:
+		e.patio["shown"] = here
+		_check = 0.0 # Refresh the lanterns with the current daylight on entry and exit.
+		for q in e.aire:
+			if q is MeshInstance3D:
+				# Keep local visibility for the wall planner, even from the street.
+				set_decor_layer(q, 1 if here else 0)
+			else:
+				(q as Node3D).visible = here
 	if not here or G == null or G.get("player") == null:
 		return
 	var wicket := INSIDE + Vector2(-0.375, (EstadoS.CANCELA.x + EstadoS.CANCELA.y) / 2.0)

@@ -11,7 +11,7 @@ extends Node
 ##   - Painting a Nietos de Marzo logo: +1 of trust with her; covering one: -1 (on_paint).
 ##   - Every wall the town has yours: she rings (glad, or not glad but respecting it), and on hanging up the mission is
 ##     over, with +50 of trust.
-##   - At 100 of trust with her: her name is María, and Don Luis of the Kebab Luis is her brother (maria).
+##   - At 100 of trust she tells you that Don Luis from the kebab shop is her brother.
 ## What is saved, in stats: chiki_tags (day she told you), painted (the walls you have painted, by index), tag_hints,
 ## tag_hint_day, tags_done, chiki_maria.
 
@@ -19,12 +19,72 @@ const Creator = preload("res://scripts/creator.gd")
 const NIETOS := 0                       # Creator.PENAS[0], La Chiki's peña
 const TOUR_SHOT := 5.0                  # seconds the camera spends gliding past each wall in her scene
 
+const Easel = preload("res://scripts/caballete_chiki.gd")
+const Cat = preload("res://scripts/catalogo_muebles.gd")
+const Rolls = preload("res://scripts/rollos_chiki.gd")
+var rolls: Rolls
+var expo
+var easel: Easel
+var _hinted := false
 var G
 var _tween: Tween
 var _before := "free"                   # the phase before her question (it goes back to it)
 
 func setup(game) -> void:
 	G = game
+	expo = preload("res://scripts/exposicion_chiki.gd").new(game)
+	process_priority = 116
+
+func painting_now() -> bool:
+	return easel!=null and easel.visible and not easel.red_dot.visible
+
+func painting() -> String:
+	return Cat.PAINTINGS[posmod(G.day_n,Cat.PAINTINGS.size())]
+
+func exhibiting() -> bool:
+	if G.clock<11 or G.clock>=14 or G.indoors or G.chavisca or not G._protest_over or not unlocked() or G.muebles==null or G.muebles.state.is_empty():
+		return false
+	if G.rondas==null or G.rondas._at.get("chiki",{}).get("kind")!="caballete":
+		return false
+	var n = G.named.get("chiki")
+	return n!=null and not n.away and n.still and not n.walker and not n.has_meta("pool_guest") \
+		and n.state in ["idle","walk"] and n.p.distance_squared_to(G.rondas._at.chiki.p)<0.81
+
+func _process(dt: float) -> void:
+	if G.paused:
+		return
+	var study: bool = G.gachitas!=null and G.gachitas.tarde.painting and not G.indoors
+	if G.player==null or G.phase not in ["free","play","talking"] or not (study or exhibiting()) \
+			or G.named.chiki.p.distance_squared_to(G.player.p)>75*75 or G.in_cutscene():
+		if easel!=null and easel.visible:
+			easel.hide()
+			easel.brush.hide()
+		return
+	var n = G.named.chiki
+	if n.inner==null:
+		return
+	var id: String = G.gachitas.tarde.STUDY if study else painting()
+	if easel==null:
+		easel = Easel.new()
+		G.add_child(easel)
+		easel.setup(n,id)
+		easel.hide()
+	if not easel.visible or easel.sku!=id:
+		var origin: Vector2 = G.gachitas.tarde.spot if study else G.rondas._at.chiki.p
+		var spot: Vector2 = origin+Vector2(Easel.OFFSET.x,Easel.OFFSET.z)
+		easel.position = Vector3(spot.x,MapData.foot(spot),spot.y)
+		easel.exhibit(id,not study and G.muebles.owned(id)>0)
+		easel.show()
+	if G.phase=="talking" or G.paseos.corrillo_with(n) or n.phone or n.hand_at!=null or not n.visible:
+		easel.brush.hide()
+		return
+	if not study and not _hinted and n.p.distance_squared_to(G.player.p)<16 and not G.menu.visible:
+		_hinted = true
+		G.hud.toast(Loc.t("chiki_art_hint"),3.5)
+	if not easel.red_dot.visible and n.p.distance_squared_to(G.player.p)<26*26:
+		easel.stroke(n,G.time,dt)
+	else:
+		easel.brush.hide()
 
 func unlocked() -> bool:
 	return G.stats.has("chiki_tags")
@@ -90,14 +150,37 @@ func talk(n) -> bool:
 		_intro(n)
 		return true
 	if G.folk.trust("chiki") >= 100 and not G.stats.has("chiki_maria"):
-		_maria(n)
+		_brother(n)
 		return true
-	if done():
+	# The original confidence also records reaching 100 on older saves.
+	if G.stats.has("chiki_maria") and not G.stats.get("chiki_gift",false):
+		_present(n)
+		return true
+	var options := []
+	if exhibiting():
+		options.append([Loc.t("chiki_q_art"),func():
+			G.phase = _before
+			G.muebles.inspect_painting()])
+		options.append([Loc.t("chiki_q_portrait"),func():
+			G.phase = _before
+			G.muebles.inspect_painting(true)])
+		expo.option(options)
+	if not done():
+		options.append([Loc.t("chiki_q_tag"),_hint.bind(n)])
+	var snack := Rolls.available(G)
+	if not snack and options.is_empty():
 		return false
 	_before = G.phase
-	G.ask(n, n.shown_name(), Loc.t("ask_chiki"), [[Loc.t("chiki_q_tag"), _hint.bind(n)], [Loc.t("chiki_q_chat"), func():
+	options.append([Loc.t("chiki_q_chat"),func():
 		G.phase = _before
-		G.talk_to(n, true)]])
+		G.talk_to(n,true)])
+	if snack:
+		if not is_instance_valid(rolls):
+			rolls = Rolls.new()
+			n.inner.add_child(rolls)
+		rolls.offer(G,n,options)
+	else:
+		G.ask(n,n.shown_name(),Loc.t("ask_chiki"),options)
 	return true
 
 ## the lines of a key with the peña and the street put in
@@ -192,7 +275,13 @@ func givers(free_hands: bool) -> Array:
 	var n = G.named.get("chiki")
 	if free_hands and n != null and is_instance_valid(n) and not n.away and G._protest_over and not unlocked():      # (not "visible": far off, nobody is drawn)
 		return [n]
-	return []
+	return expo.targets() if free_hands else []
+
+func expo_available() -> bool:
+	return expo.available()
+
+func expo_active() -> bool:
+	return expo.active()
 
 ## once a day: a wall she thinks she saw, and where
 func _hint(n) -> void:
@@ -220,7 +309,34 @@ func _hint(n) -> void:
 		street = Loc.t("chiki_somewhere")
 	G.say(n.shown_name(), _lines("chiki_hint", street), n.voice)
 
-## at 100 of trust: who she is
-func _maria(n) -> void:
+## Keep the original save flag so the family story is not repeated on older saves.
+func _brother(n) -> void:
 	G.stats["chiki_maria"] = true
-	_say(n, "chiki_maria")
+	_say(n, "chiki_maria",_present.bind(n))
+
+func _present(n) -> void:
+	if G.stats.get("chiki_gift",false): return
+	_say(n,"chiki_gift")
+	var conversation = G.dlg
+	var save: Dictionary = G.stats
+	var art := preload("res://scripts/retrato_chiki.gd").new()
+	add_child(art)
+	art.setup(G.player.look,[n.look_data,G.named.gachitas.look_data])
+	await art.select_style(0)
+	var print_data := art.snapshot()
+	art.queue_free()
+	if not is_same(save,G.stats) or save.get("chiki_gift",false): return
+	if print_data.is_empty() or not G.muebles.gift(Cat.FAMILY,print_data):
+		G.hud.toast_warning(Loc.t("mob_write"),3.0)
+		return # leave the gift available for another conversation
+	var tops: Array = G.armario_owned()["15"]
+	if Creator.chiki_index not in tops: tops.append(Creator.chiki_index)
+	save.chiki_gift = true
+	if is_same(G.dlg,conversation):
+		G.hud.photo(true,{},Cat.title(Cat.FAMILY),art.print_of(print_data))
+		G.dlg.on_done = _gift_notice
+	else:
+		_gift_notice()
+
+func _gift_notice() -> void:
+	G.hud.toast(Loc.t("chiki_gift_notice"),6.0)

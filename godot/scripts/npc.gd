@@ -131,6 +131,10 @@ func wave_pose() -> void:
 	var blend := smoothstep(0.0,0.28,elapsed)*smoothstep(0.0,0.34,wave_left)
 	var angle := sin(elapsed*13.0)
 	var raised := Vector3(-_hx-0.18-angle*0.095,1.39-absf(angle)*0.035,0.32)
+	if id=="tiburcia":
+		var swing := sin(elapsed*18.0)
+		raised = Vector3(-_hx-0.103-swing*0.094,1.535-0.072*swing*swing,0.315)
+		vis.rotation.z = 0.045*swing*blend
 	_hl.position = _hl.position.lerp(raised,blend)
 
 func shown_name() -> String:
@@ -142,7 +146,7 @@ func bark(text: String, dur := 2.6) -> void:
 		_label.position = Vector3(0, 2.5 * size, 0)
 		# Longer remarks grow upward, clear of the face and the courier's helmet.
 		var pizza := id in ["reparto_toti","reparto_miguelangel"]
-		if lines_key == "multiusos" or id in ["emir_kaya","juani","arturito","brofost","primo","gaseosas"] or pizza:
+		if lines_key == "multiusos" or id in ["rufino","gumersindo","emir_kaya","juani","arturito","brofost","primo","gaseosas"] or pizza:
 			_label.width = 560
 			_label.pixel_size = 0.0085
 			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -152,7 +156,9 @@ func bark(text: String, dur := 2.6) -> void:
 			_label.position.y = 3.17 * size
 			_label.pixel_size = 0.0068
 			_label.width = 530
-		if id in ["moda_amv","moda_aldonza","boyo"]:
+		if id in ["moda_amv","moda_aldonza","boyo","chiki","gachitas","tiburcia"]:
+			if id in ["chiki","gachitas","tiburcia"]:
+				_label.position.y = (2.31 if id=="tiburcia" else 2.12) * size
 			_label.width = 530
 			_label.pixel_size = 0.0068
 			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM

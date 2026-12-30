@@ -179,11 +179,22 @@ func _icon(board: Transform2D,id: String,model: Array,p: Vector2,k: float) -> vo
 			_box(Rect2(-17,-13,34,11),PAPER,4,line,1)
 			_box(Rect2(-23,-5,46,16),Color("91afc3") if id=="heredada" else c,4,line,2)
 			_box(Rect2(-23,6,46,7),WOOD,1,line,1)
+		"coaster":
+			for j in 6:
+				draw_circle(Vector2.ZERO,17-2.6*j,line if j%2==0 else light,true,-1,true)
+		"basket","pouf" when id in ["espuerta","serijo"]:
+			_box(Rect2(-19,-11,38,26),c,7,line,2)
+			for j in 3:
+				draw_line(Vector2(-17,j*6-3),Vector2(17,j*6-3),light,2)
+			if id=="espuerta":
+				_box(Rect2(-18,-10,36,7),line,3)
+				for s in [-1,1]:
+					draw_arc(Vector2(12*s,-9),5,PI,TAU,12,line,3,true)
 		"rug":
 			for s in [-1,1]:
 				for y in range(-10,11,4):
 					draw_line(Vector2(19*s,y),Vector2(24*s,y),WOOD,1.7)
-			_box(Rect2(-20,-13,40,26),BLUE if id=="alfombra_azul" else RED,3,line,1)
+			_box(Rect2(-20,-13,40,26),BLUE if id=="alfombra_azul" else c if id=="esterilla" else RED,3,line,1)
 			_box(Rect2(-16,-9,32,18),Color("e9be90"),2,light,2)
 			draw_colored_polygon(PackedVector2Array([Vector2(0,-6),Vector2(9,0),Vector2(0,6),Vector2(-9,0)]),WOOD)
 		"chair","bench","table","round","console":

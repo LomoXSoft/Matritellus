@@ -351,8 +351,7 @@ class Tables(unittest.TestCase):
             self.assertEqual(self.calls,['--compile','--verify'])
             self.assertNotEqual(old[-1],(self.project/pc.KEYS).read_bytes())
             payload=self.payload()
-            names=desktop.catalog((HERE/'actores_pc.gd').read_text('utf8')).values()
-            for name in [desktop.BOOT,desktop.PACK,desktop.GAME,desktop.TRIP,*names]:
+            for name in desktop.shared_scripts():
                 payload[name+'c']=b'GDSC'
                 payload[name+'.remap']=b'redirect'
             for scene in ('inicio_pc','main'):

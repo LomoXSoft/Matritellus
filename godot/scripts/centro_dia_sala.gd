@@ -28,6 +28,8 @@ var guests: Array[Node3D] = []
 var heads: Array[Node3D] = []
 var clock_hands: Array[Node3D] = []
 var elapsed := 0.0
+const TALK := [[0,2,"reparto_cartas"],[1,0,"tute_senas"],[5,1,"cafe_tute"],[2,5,"cafe_cuenta"]]
+var chat = preload("res://scripts/corrillos.gd").Seated.new()
 
 func build(world, at: Vector2, normal: Vector2) -> void:
 	W = world
@@ -51,6 +53,10 @@ func build(world, at: Vector2, normal: Vector2) -> void:
 	_shell()
 	_coffee()
 	_clock()
+	var chair := preload("res://scripts/mueble.gd").new()
+	add_child(chair)
+	chair.build("petroleo")
+	chair.position = READING
 	_table(CARDS,[0,1,2],0x207153)
 	_table(DOMINO,[3,4],0x307570)
 	_table(CAFE,[5],0x9b443a)
@@ -273,13 +279,75 @@ func seat_asun(at_cards: bool) -> void:
 	guests[5].transform = here
 	asun_at_cards = at_cards
 
+var donated: Array[Node3D] = []
+var doily
+const READING := Vector3(1.02,0.012,11.55)
+var blanket
+var knits := [-1,-1,-1]
+const GIFTS := ["uc_abrigo","uc_bufanda","uc_gorro"]
+const GARMENTS := [15,14,0]
+
+func _show_wool(g) -> void:
+	var code := int(g.stats.get("uc_tapete",-1))
+	if doily!=null and doily.yarn!=code:
+		doily.free()
+		doily = null
+	if code>=0 and doily==null:
+		doily = preload("res://scripts/mueble.gd").new()
+		add_child(doily)
+		doily.build("tapete",false,"",code)
+		doily.position = Vector3(CAFE.x,0.792,CAFE.y)
+	var cover := int(g.stats.get("uc_manta",-1))
+	if blanket!=null and blanket.yarn!=cover:
+		blanket.free()
+		blanket = null
+	if cover>=0 and blanket==null:
+		blanket = preload("res://scripts/mueble.gd").new()
+		add_child(blanket)
+		blanket.build("manta",false,"",cover,"petroleo")
+		blanket.position = READING
+	var cold: bool = g.universidad.cold()
+	for i in GIFTS.size():
+		var present := int(g.stats.get(GIFTS[i],-1)) if cold else -1
+		if knits[i]!=present:
+			knits[i] = present
+			_change_clothes(i,present)
+
+func _change_clothes(i: int,present: int) -> void:
+	var look: Dictionary = TABLE_LOOKS[TABLE_SEATS[i]].duplicate()
+	if present>=0: look = preload("res://scripts/lana.gd").outfit(look,present,GARMENTS[i])
+	var who := Chara.new()
+	var model := who.sit(look,false)
+	who.free()
+	guests[i].get_child(0).free()
+	guests[i].add_child(model)
+	heads[i] = model.find_child("head",true,false)
+	for mesh in model.find_children("*","MeshInstance3D",true,false):
+		mesh.layers = INDOORS
+
+
+func _show_serijos(g) -> void:
+	var total := mini(3,int(g.stats.get("uc_donados",{}).get("serijo",0)))
+	while donated.size()<total:
+		var seat = preload("res://scripts/mueble.gd").new()
+		add_child(seat)
+		seat.build("serijo",false)
+		seat.position = Vector3(2.4+donated.size()*0.68,0.012,0.54)
+		donated.append(seat)
+	for i in donated.size():
+		donated[i].visible = i<total
+
 func _process(dt: float) -> void:
 	var g = W.get_parent()
 	visible = g!=null and g.get("inside_of")==self
 	if not visible:
+		if chat.turn>0: chat.stop()
 		return
+	_show_serijos(g)
 	if guests[0].get_child_count()==0:
 		_populate(g)
+	_show_wool(g)
+	chat.tick(dt,g,guests,TALK)
 	clock_hands[0].rotation.z = float(g.clock)*TAU/12
 	clock_hands[1].rotation.z = float(g.clock)*TAU
 	elapsed += dt

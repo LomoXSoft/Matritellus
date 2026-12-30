@@ -59,7 +59,7 @@ const ENTRIES := {
 	"vivero":["dentro",0.5,2.64,2.3], "cerveceria_terradas":["dentro",0.44,2.75,2.6],
 	"trasgo":["dentro",0.54,2.78,2.8], "reencuentro":["dentro",0.35,2.55,2.47],
 	"taperia":["dentro",0.54,2.57,2.4],
-	"aldonza":["dentro",0.36,2.49,2.45], "koketa":["dentro",0.36,2.35,1.9],
+	"dario":["dentro",1.15,2.7,3.54], "gruta":["dentro",-1.1,2.7,4.35], "pelu":["dentro",1.14,2.77,5.75], "tinf_barberia":["dentro",1.14,2.77,5.75], "cantos":["dentro",-1.12,2.52,5.9], "aldonza":["dentro",0.36,2.49,2.45], "koketa":["dentro",0.36,2.35,1.9],
 	"amv":["dentro",0.36,2.48,2.3], "disfraces":["dentro",0.36,2.56,2.6],
 	"romeral":["dentro",0.36,2.48,2.25], "maxiprecio":["dentro",0.53,2.91,2.4],
 	"tetoqa":["dentro",0.5,2.45,2.0], "pisacastana":["dentro",0.5,2.45,1.8],

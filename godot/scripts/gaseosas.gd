@@ -25,8 +25,11 @@ func _address(id: String, front: Vector2) -> void:
 
 func _load_box() -> void:
 	driver.voice = "adult_f"
-	Body.crate(box,Vector3.ZERO,Body.RED,true)
-	Parts.merge_under(box)
+	fill_parcel(box)
+
+static func fill_parcel(parcel: Node3D) -> void:
+	Body.crate(parcel,Vector3.ZERO,Body.RED,true)
+	Parts.merge_under(parcel)
 
 func _handoff(dt: float,pp: Vector2) -> void:
 	super._handoff(dt,pp)

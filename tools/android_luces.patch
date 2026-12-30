@@ -1,0 +1,18 @@
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -3564,6 +3564,7 @@
+ 						spec_constants |= SceneShaderGLES3::DISABLE_LIGHT_DIRECTIONAL;
+ 						spec_constants |= SceneShaderGLES3::DISABLE_LIGHTMAP;
+ 					} else {
++#ifndef ANDROID_ENABLED
+ 						if (inst->omni_light_gl_cache.is_empty()) {
+ 							spec_constants |= SceneShaderGLES3::DISABLE_LIGHT_OMNI;
+ 						}
+@@ -3572,6 +3573,7 @@
+ 							spec_constants |= SceneShaderGLES3::DISABLE_LIGHT_SPOT;
+ 						}
+ 
++#endif // Android uses the light count uniforms, including zero, across sunset.
+ 						if (inst->area_light_gl_cache.is_empty()) {
+ 							spec_constants |= SceneShaderGLES3::DISABLE_LIGHT_AREA;
+ 						}

@@ -3,7 +3,7 @@
 Run python tools/android_canvas.py PATH_TO_GODOT_SOURCE 6 on a clean Godot
 4.7.2-stable tree with ANDROID_HOME set, Android NDK r29 and SCons. First
 run python misc/scripts/install_swappy_android.py in that tree.
-Three changes to the GLES3 driver: PolygonBuffers are drawn without indices,
+Changes to the GLES3 driver: PolygonBuffers are drawn without indices,
 (android_mallas.patch) the small static mesh buffers share 1 MB ones, and
 (android_enlaces.patch) a uniform buffer about to be written is bound by hand.
 Every GL buffer is a memory mapping of the process, Android allows 65530 of
@@ -11,6 +11,11 @@ them, and the town alone came to 64600: the next one failed inside the Adreno
 driver. As for the binding: glBindBufferBase binds the general point too, and
 the engine writes through it at once; LDPlayer's driver loses that (error 0x502,
 bufferId==0), so its camera and lights never arrived and the 3D stood still.
+Compile scene programs on first bind. Reuse the same program for zero or
+more omni and spot lights to avoid recompiling the town at nightfall.
+Rebase triangle indices in bulk when neighbouring parts are merged.
+Optimize script execution and mesh creation for speed. Godot Memory uses
+a pinned static mimalloc, leaving Android and plugin allocations untouched.
 """
 from pathlib import Path
 import hashlib
@@ -21,6 +26,18 @@ import zipfile
 
 MESHES = Path(__file__).with_name('android_mallas.patch')
 BINDS = Path(__file__).with_name('android_enlaces.patch')       # (after MESHES)
+PATCHES = (MESHES, BINDS, Path(__file__).with_name('android_escena_demanda.patch'),
+           Path(__file__).with_name('android_luces.patch'),
+           Path(__file__).with_name('android_indices.patch'),
+           Path(__file__).with_name('android_velocidad.patch'),
+           Path(__file__).with_name('android_nodos.patch'),
+           Path(__file__).with_name('android_edificios.patch'),
+           Path(__file__).with_name('android_memoria.patch'),
+           Path(__file__).with_name('android_audio_qoa.patch'),
+           Path(__file__).with_name('android_texturas_ram.patch'))
+MI_REVISION = 'e84d276f0c867b7411002caac103343591dc974f'
+MI_LICENSE = Path(__file__).with_name('mimalloc-LICENSE.txt')
+MI_ASSET = 'assets/licenses/mimalloc.txt'
 UPSTREAM = '9088855c87cfc4ad5d7bf4c019f80f573efa7dd1110556d246c5972001a698a5'
 SETTINGS = ['platform=android', 'arch=arm64', 'target=template_release',
             'optimize=size', 'lto=none', 'debug_symbols=no', 'vulkan=no',
@@ -54,7 +71,21 @@ UPLOAD = """\t\tif (!p_indices.is_empty()) {
 """
 
 
+def allocator(root):
+    dest = root / 'thirdparty/mimalloc'
+    if not dest.exists():
+        subprocess.run(['git', 'clone', '--depth', '1', '--branch', 'v2.5.6',
+                        'https://github.com/microsoft/mimalloc.git', str(dest)], check=True)
+    revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=dest, text=True).strip()
+    if revision != MI_REVISION or subprocess.check_output(
+            ['git', 'status', '--porcelain', '--', 'include', 'src', 'LICENSE'], cwd=dest):
+        raise ValueError('Expected an unmodified mimalloc v2.5.6 checkout in ' + str(dest))
+    if (dest / 'LICENSE').read_text('utf8') != MI_LICENSE.read_text('utf8'):
+        raise ValueError('mimalloc notice mismatch')
+
+
 def patch(root):
+    allocator(root)
     path = root / 'drivers/gles3/rasterizer_canvas_gles3.cpp'
     source = path.read_text('utf8')
     if hashlib.sha256(source.encode()).hexdigest() != UPSTREAM:
@@ -66,17 +97,30 @@ def patch(root):
     path.write_text(source[:check] + CHECKS + source[check:upload] + UPLOAD + source[end:], 'utf8', newline='\n')
     # Fed with LF whatever the checkout made of it. Without the ceiling, git skips the patch of a folder inside
     # another repository and still says all went well: so what it should have left is looked for too.
-    for changes in (MESHES, BINDS):
+    for changes in PATCHES:
         subprocess.run(['git', '-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', '-'], cwd=root, check=True,
                        input=changes.read_bytes().replace(b'\r\n', b'\n'),
                        env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(root.parent)))
     storage = root / 'drivers/gles3/storage'
+    if 'QOA exclusive loop end' not in (root / 'scene/resources/audio_stream_wav.cpp').read_text('utf8'):
+        raise ValueError('android_audio_qoa.patch was not applied')
+    if 'matritellus/compact_textures' not in (root / 'scene/resources/compressed_texture.cpp').read_text('utf8'):
+        raise ValueError('android_texturas_ram.patch was not applied')
     if not (storage / 'mesh_arena.h').exists() or '_mesh_buffer_add' not in (storage / 'mesh_storage.cpp').read_text('utf8'):
         raise ValueError('android_mallas.patch was not applied')
     for name, buffer in (('rasterizer_scene_gles3.cpp', 'p_ubo_buffer'), ('storage/particles_storage.cpp', 'p_particles->frame_params_ubo'),
                          ('rasterizer_canvas_gles3.cpp', 'state.canvas_instance_data_buffers[state.current_data_buffer_index].state_ubo')):
         if 'glBindBuffer(GL_UNIFORM_BUFFER, %s);' % buffer not in (root / 'drivers/gles3' / name).read_text('utf8'):
             raise ValueError('android_enlaces.patch was not applied to ' + name)
+    if 'if (name == "SceneShaderGLES3")' not in (storage.parent / 'shader_gles3.cpp').read_text('utf8'):
+        raise ValueError('android_escena_demanda.patch was not applied')
+    if 'Android uses the light count uniforms' not in (storage.parent / 'rasterizer_scene_gles3.cpp').read_text('utf8'):
+        raise ValueError('android_luces.patch was not applied')
+    if 'D_METHOD("matritellus_rebase"' not in (root / 'scene/resources/surface_tool.cpp').read_text('utf8'):
+        raise ValueError('android_indices.patch was not applied')
+    for shape in ('box', 'drum', 'ball'):
+        if f'D_METHOD("matritellus_{shape}"' not in (root / 'scene/resources/surface_tool.cpp').read_text('utf8'):
+            raise ValueError('Missing SurfaceTool helper for ' + shape)
 
 
 LIB = 'libgodot_android.so'
@@ -95,7 +139,7 @@ def build_id(blob):
 
 
 def recipe_hash():
-    return hashlib.sha256(b''.join(p.read_bytes().replace(b'\r\n', b'\n') for p in (Path(__file__), MESHES, BINDS))).hexdigest()
+    return hashlib.sha256(b''.join(p.read_bytes().replace(b'\r\n', b'\n') for p in (Path(__file__), MI_LICENSE, *PATCHES))).hexdigest()
 
 
 def install(root):
@@ -128,11 +172,14 @@ def prepare(project, godot):
         raise ValueError('Expected a local Gradle template')
     temp = aar.with_suffix('.tmp')
     with zipfile.ZipFile(aar) as src:
-        if src.read(ARM + LIB) == data:
+        notice = MI_LICENSE.read_bytes().replace(b'\r\n', b'\n')
+        if src.read(ARM + LIB) == data and MI_ASSET in src.namelist() and src.read(MI_ASSET) == notice:
             return
         with zipfile.ZipFile(temp, 'w') as dst:
             for entry in src.infolist():
-                dst.writestr(entry, data if entry.filename == ARM + LIB else src.read(entry))
+                if entry.filename != MI_ASSET:
+                    dst.writestr(entry, data if entry.filename == ARM + LIB else src.read(entry))
+            dst.writestr(MI_ASSET, notice)
     temp.replace(aar)
 
 

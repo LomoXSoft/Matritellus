@@ -74,6 +74,9 @@ static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
 			return ["est_title", "alberto", "obj_est_meet"]
 	if (st.get("eco_called", false) or st.get("eco_met", false)) and not st.get("eco_done", false):
 		return ["eco_title", "ecoletas", "obj_ver_eco"]
+	if not st.has("trapos") and not st.get("uc_done",false) and (st.has("uc_call") or st.has("uc_open")):
+		if st.get("uc_open",false): return ["uc_title","felipe","uc_obj_aula"]
+		return ["uc_title","felipe","uc_obj",preload("res://scripts/universidad.gd").COST]
 	if (st.get("xandro_called", false) or st.get("xandro_intro", false)) and not st.get("xandro_won", false):
 		return ["xandro_story_title", "xandro", "obj_ver_xandro"]
 	if st.has("koke") and not st.has("koke_ok") and not st.has("koke_done_h") and not st.get("xandro_won", false):

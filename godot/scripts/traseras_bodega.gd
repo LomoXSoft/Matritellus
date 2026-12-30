@@ -83,14 +83,7 @@ func build_part(world, which: String) -> void:
 	_mats["ladrillo_beis"] = Tex.mat(orange, Color(1.06, 1.3, 1.5) if tints else Color(1.0, 0.95, 0.82))
 	for i in range(1, EJE.size()):
 		lane.append([EJE[i - 1], EJE[i], 3.75])
-	call("_suelo_" + parte)
-	_commit()
-	for c in get_children():
-		if c is MeshInstance3D:
-			MapData.slabs_add(c.mesh, transform * c.transform)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell()
 	for p: Vector2 in FAROLAS_T.get(parte, []):
 		_lamp(p)
 		home()

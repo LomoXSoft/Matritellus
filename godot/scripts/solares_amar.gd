@@ -57,9 +57,7 @@ func build_part(world, which: String) -> void:
 	_mats["mata_verde"] = W._tmat(0x64793f, "leaf", 1.2)
 	lane = [[EJE_AM[0], EJE_AM[1], 3.75], [EJE_AM[1], EJE_AM[2], 3.75]]
 	W.street_plots.append({"id": "solares_amar_" + parte, "cleared": ccw((SOLAR_E if parte == "este" else SOLAR_O).duplicate())})      # (matojos.gd: no dry plants on it, their own grass instead)
-	call("_obra_" + parte)
-	home()
-	_commit()
+	_build_street_shell(false)
 	for f: Array in (FAROLAS_AM if parte == "oeste" else []):
 		var p := am(f[0], f[1])
 		if _farola_cabe(p):

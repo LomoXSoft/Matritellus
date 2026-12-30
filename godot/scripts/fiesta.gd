@@ -557,6 +557,8 @@ func _dance(dt: float) -> void:
 		_dancer(G.marciano.dance, pp)
 	if G.koke != null and G.koke.venue == "cuevas":
 		_dancer(G.koke.dance, pp)
+	if G.tenis!=null and not G.tenis.soltero.dance.is_empty():
+		_dancer(G.tenis.soltero.dance,pp)
 
 func _dancer(e: Dictionary, pp: Vector2) -> void:
 	var n = e["n"]

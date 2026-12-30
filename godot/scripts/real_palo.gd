@@ -125,6 +125,8 @@ func _material(key) -> Material:
 			m = _glow(Tex.mat("red_brick_03@0.9", Color(1.0, 0.92, 0.86)), 0.04)
 		"acera":
 			m = W._tmat(0xdcd5c8, "pavement", 2.0)
+		"damero":
+			m = preload("res://scripts/isleta_alto.gd").paving_at(W,true,148,Vector2(-65,-222))
 		"tierra":           # the town's own bare earth (world.gd: in world space)
 			m = W._earth_mat()
 		_:
@@ -701,7 +703,7 @@ func _acera(a: Vector2, b: Vector2, o: Vector2, street: String) -> Vector2:
 			continue
 		var pa := a + d * (ln * i / n)
 		var pb := a + d * (ln * (i + 1) / n)
-		paved += _lay(PackedVector2Array([pa, pb, pb + o * (db - 0.2), pa + o * (da - 0.2)]), 0.03, "acera")
+		paved += _lay(PackedVector2Array([pa, pb, pb + o * (db - 0.2), pa + o * (da - 0.2)]), 0.03, "damero" if street=="Calle Real" else "acera")
 		_bordillo(pa + o * (da - 0.2), pb + o * (db - 0.2), pb + o * (db + 0.02), pa + o * (da + 0.02))
 	return Vector2(float(deep[0]), float(deep[n]))
 
@@ -732,7 +734,7 @@ func _aceras() -> void:
 	var w := PackedVector2Array([corner, ip, c_in, ir])
 	if Geometry2D.triangulate_polygon(w).is_empty():
 		w.reverse()
-	wedge = _lay(w, 0.03, "acera")
+	wedge = _lay(w, 0.03, "damero")
 	paved += wedge
 	_bordillo(ir, c_in, c_out, orr)
 	_bordillo(c_in, ip, op, c_out)

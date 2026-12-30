@@ -7,6 +7,7 @@ const Intro = preload("res://scripts/intro.gd")
 ## Small dependencies of Game's scripts. Resolve them on the main thread
 ## before requesting main.tscn so its loader only has scripts to compile.
 const _MAIN_RESOURCES := [
+	preload("res://scripts/retrato_chiki.gdshader"),
 	preload("res://scripts/climatizada_agua.gdshader"),
 	preload("res://assets/fuentes/KaushanScript-Regular.ttf"),
 	preload("res://assets/agenda/piezas.png"),

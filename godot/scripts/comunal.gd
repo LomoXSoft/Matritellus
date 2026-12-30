@@ -24,8 +24,7 @@ extends "res://scripts/obra.gd"
 ## comercial" -- Monday to Friday 10 to 2 and 5:30 to 9, Saturday 10 to 2, Sunday shut -- "Además necesitamos que parezca
 ## que se puede pasar, ahora mismo hay una pared que bloquea y no da esa impresión". So: shut, its mesh of wire is down
 ## over the arch; open, the arch is an open doorway on to the whole shop -- its floor running in from the pavement,
-## shelves down both walls, the counter at the far end, its lamps lit. (Nobody goes in yet, there or at the
-## university, whose gate is shut: the fronts are still solid.)
+## shelves down both walls, the counter at the far end, its lamps lit. The school has its own entrance and timetable.
 
 const HOUSE := "arcos_10"
 const WALL := "arcos_10t"
@@ -76,6 +75,8 @@ func _material(key) -> Material:
 	match (String(key) if key is String else ""):
 		"ladrillo":         # orange-tan brick
 			m = Tex.mat("brick_wall_003@1.15", Color(1.02, 0.9, 0.82))
+		"revoco":
+			m = Tex.mat("painted_plaster_wall",Color(0.64,0.59,0.48))
 		"tosco":            # the bare red brick of what nobody finished
 			m = Tex.mat("medieval_red_brick", Color(1.0, 0.82, 0.74))
 		"rubble":           # the golden rubble of the garden wall
@@ -147,6 +148,7 @@ func build(world, hd: Dictionary, shop: Dictionary) -> void:
 		_shop(shop)
 	home()
 	_commit()
+	_school()
 	if has_shop:
 		var front: Transform3D = transform * (_arch["xf"] as Transform3D)      # the arch, on the map: its inside is a set apart
 		var cx: float = _arch["cx"]
@@ -191,13 +193,10 @@ func _ring_walls(ring: Array, low: float, top: float, key, skip: Array = []) -> 
 		_plain(a + inset, b + inset, low, top, key)
 		_plain(b + inset, a + inset, low, top, key)
 
-## what fills a window's hole: glass, a white frame of two leaves under a fixed light, a sill of brick
+## The frames are repainted with the gate. The glass, curtains and brick sills stay.
 func _win(r: Rect2) -> void:
 	var z: float = -DEEP + 0.08
 	box(r.position.x, r.position.y, z - 0.04, r.size.x, r.size.y, 0.03, GLASS)
-	for q in [[r.position.x, r.position.y, 0.07, r.size.y], [r.end.x - 0.07, r.position.y, 0.07, r.size.y], [r.position.x, r.position.y, r.size.x, 0.07], [r.position.x, r.end.y - 0.07, r.size.x, 0.07],
-			[r.position.x + r.size.x / 2.0 - 0.03, r.position.y, 0.06, r.size.y * 0.72], [r.position.x, r.position.y + r.size.y * 0.72, r.size.x, 0.06]]:
-		box(q[0], q[1], z - 0.02, q[2], q[3], 0.06, WHITE)
 	box(r.position.x + 0.07, r.position.y + 0.07, z - 0.03, r.size.x - 0.14, r.size.y * 0.5, 0.012, 0xe9e6dc)        # (its net curtain)
 	box(r.position.x - 0.1, r.position.y - 0.08, 0.0, r.size.x + 0.2, 0.08, 0.07, "ladrillo")
 
@@ -237,10 +236,6 @@ func _front() -> void:
 	# the door: two white leaves, glazed, under a fixed light
 	var z: float = -DEEP + 0.06
 	box(way.position.x, 0.0, z - 0.04, 1.5, 2.95, 0.03, GLASS)
-	for q in [[way.position.x, 0.0, 0.08, 2.95], [way.end.x - 0.08, 0.0, 0.08, 2.95], [DOOR_X - 0.04, 0.0, 0.08, 2.2], [way.position.x, 2.2, 1.5, 0.08], [way.position.x, 2.87, 1.5, 0.08]]:
-		box(q[0], q[1], z - 0.02, q[2], q[3], 0.06, WHITE)
-	for s in [-1.0, 1.0]:
-		box(DOOR_X + s * 0.37 - 0.29, 0.0, z - 0.02, 0.58, 0.9, 0.04, WHITE)
 	box(way.position.x - 0.15, -0.3, 0.0, 1.8, 0.32, 0.3, 0xb8a58c)                     # its step
 	# the old plate of the schools, over the first window north of the door; two round lamps
 	var pc: float = float(NORTH[0])
@@ -290,22 +285,8 @@ func _porch() -> void:
 	for x in [P0, P1 - PILLAR]:
 		box(x, DOWN, zf - PILLAR, PILLAR, PORCH - DOWN, PILLAR, "ladrillo")
 		box(x - 0.04, PORCH - 0.12, zf - PILLAR - 0.04, PILLAR + 0.08, 0.12, PILLAR + 0.08, "ladrillo")
-	var tan := 0xd9b48c                             # its beams: over the board, and from each pillar back to the house
-	box(P0, 3.9, zf - 0.5, P1 - P0, 0.4, 0.4, tan)
-	for x in [P0 + 0.12, P1 - 0.52]:
-		box(x, 3.9, 0.015, 0.4, 0.385, zf - PILLAR - 0.015, tan)
 	quad(Vector3(P0, 4.3, 0.0), Vector3(P1, 4.3, 0.0), Vector3(P1, 4.3, zf), Vector3(P0, 4.3, zf), 0xe6dccb, Vector3.DOWN)
 	quad(Vector3(P0, 0.03, 0.0), Vector3(P1, 0.03, 0.0), Vector3(P1, 0.03, zf), Vector3(P0, 0.03, zf), 0xb8a58c, Vector3.UP)
-	# the board with its name: white, red letters, its badge (a ring) at the left
-	var b0: float = P0 + PILLAR - 0.06
-	var b1: float = P1 - PILLAR + 0.06
-	box(b0, 3.22, zf - 0.1, b1 - b0, 0.66, 0.06, 0xf7f5ee)
-	slab(oval(b0 + 0.3, 3.55, 0.17, 0.17, 16), zf - 0.03, 0.0, 0xb8242c)
-	slab(oval(b0 + 0.3, 3.55, 0.11, 0.11, 16), zf - 0.026, 0.0, 0xf7f5ee)
-	slab(oval(b0 + 0.3, 3.55, 0.05, 0.05, 10), zf - 0.022, 0.0, 0xb8242c)
-	var name := _text(NAME, Vector3((b0 + 0.5 + b1) / 2.0, 3.55, zf - 0.03), 64, 0xb8242c, 0.003)
-	name.outline_size = 6
-	name.outline_modulate = Parts.col(0xb8242c)
 	cbox(Vector3(P0 + 0.95, 4.06, zf + 0.06), Vector3(0.36, 0.26, 0.2), 0x1c1c1e)       # two floodlights over it
 	cbox(Vector3(P1 - 0.75, 4.02, zf + 0.06), Vector3(0.24, 0.18, 0.16), 0xb9bcc0)
 	# its roof of tiles: a hip to the street, running back into the house's
@@ -321,19 +302,220 @@ func _porch() -> void:
 	ridge(apex, Vector3(xc, pr, zc))
 	ridge(Vector3(P0 - o, pe, zf + o), apex)
 	ridge(Vector3(P1 + o, pe, zf + o), apex)
-	# the gate: two leaves of iron bars over a sheet, shut
-	var zg: float = zf - PILLAR / 2.0
-	var g0: float = P0 + PILLAR
-	var g1: float = P1 - PILLAR
-	box(g0, 0.03, zg - 0.02, g1 - g0, 0.82, 0.04, GATE)
-	for y in [0.85, 1.55, 2.25]:
-		box(g0, y, zg - 0.02, g1 - g0, 0.05, 0.04, GATE)
-	var n := int((g1 - g0) / 0.12)
-	for i in range(n + 1):
-		var x: float = g0 + i * (g1 - g0 - 0.025) / n
-		box(x, 0.85, zg - 0.0125, 0.025, 1.45, 0.025, GATE)
-	box((g0 + g1) / 2.0 - 0.03, 0.03, zg - 0.03, 0.06, 2.27, 0.06, GATE)
-	cbox(Vector3((g0 + g1) / 2.0 + 0.12, 1.1, zg + 0.04), Vector3(0.14, 0.2, 0.04), 0x5a3a34)
+# The door marker stays on the pavement, as at Rocas. Both leaves swing into the porch.
+var aula
+var _leaves: Array[Node3D] = []
+var _unrestored: Node3D
+var _courses: Node3D
+var _leaf_angle := 0.0
+var _target_angle := 0.0
+
+func _school() -> void:
+	var xc := (P0+P1)*0.5
+	var z := _zw(xc)+0.01
+	var span := xc-P0-PILLAR-0.025
+	for side in [-1,1]:
+		var leaf := Node3D.new()
+		add_child(leaf)
+		_leaves.append(leaf)
+		leaf.position = Vector3(xc+side*span,0,z)
+		var x: float = -side*span/2
+		cbox(Vector3(x,0.44,0),Vector3(span,0.8,0.047),GATE)
+		for y in [0.07,0.85,1.55,2.25]:
+			cbox(Vector3(x,y,0),Vector3(span,0.056,0.063),0x6a4139)
+		for i in 13:
+			cbox(Vector3(-side*span*i/12,1.56,0),Vector3(0.026,1.43,0.03),GATE)
+		cbox(Vector3(-side*(span-0.09),1.08,0.04),Vector3(0.12,0.21,0.06),0xb88642)
+		_commit_to(leaf)
+	_unrestored = Node3D.new()
+	add_child(_unrestored)
+	_school_finish(_unrestored,true)
+	cbox(Vector3(xc,1.53,z+0.07),Vector3(2.15,0.74,0.07),RED)
+	cbox(Vector3(xc,1.53,z+0.11),Vector3(2.06,0.65,0.024),0xfff1cc)
+	_label("AULAS CERRADAS",Vector3(xc,1.61,z+0.13),0,56,RED,0.00345).reparent(_unrestored,false)
+	_label("PENDIENTE DE REFORMA",Vector3(xc,1.37,z+0.13),0,34,0x523e36,0.0032).reparent(_unrestored,false)
+	_commit_to(_unrestored)
+	_courses = Node3D.new()
+	add_child(_courses)
+	_school_finish(_courses,false)
+	cbox(Vector3(xc,2.89,z+0.18),Vector3(2.82,0.46,0.075),0x145e58)
+	_label("TALLER DE ESPARTO",Vector3(xc,2.89,z+0.23),0,52,0xffedb7,0.0044).reparent(_courses,false)
+	for side in [-1,1]:
+		var x: float = xc+side*1.81
+		drum(Vector3(x,0.045,z+0.56),0.17,0.26,0.44,0xb05538)
+		drum(Vector3(x,0.41,z+0.56),0.272,0.272,0.08,0xd58455)
+		for i in 12:
+			var u := Vector3(cos(i*2.4),0,sin(i*2.4))
+			var tip := Vector3(x,0.82+0.1*cos(i*1.7),z+0.56)+u*0.23
+			bar(Vector3(x,0.48,z+0.56),tip,0.045,0.04,0x467739)
+			ball(tip,0.105,0xb73530 if i%3==0 else 0x598948,1.15,7,4)
+	for x in NORTH:
+		for xx in [x,len_front-x]:
+			cbox(Vector3(xx,2.75,-0.262),Vector3(0.96,0.40,0.008),"interior")
+	_commit_to(_courses)
+	aula = preload("res://scripts/aula_comunal.gd").new()
+	aula.build(W,spot(xc,z+0.12),Vector2(transform.basis.z.x,transform.basis.z.z))
+	set_school(false)
+
+
+# Only the finishes change on inauguration. The two sets are baked once,
+# just like the closed sign and the workshop flowers.
+func _school_finish(parent: Node3D,worn: bool) -> void:
+	var paint := 0x746153 if worn else WHITE
+	for c in NORTH:
+		for x in [c,len_front-c]:
+			if x-WW/2.0>17.5: continue
+			_window_frame(Rect2(x-WW/2.0,SILL,WW,HEAD-SILL),paint)
+	var way := Rect2(DOOR_X-0.75,DOWN,1.5,2.95-DOWN)
+	var z := -DEEP+0.06
+	for q in [[way.position.x, 0.0, 0.08, 2.95], [way.end.x - 0.08, 0.0, 0.08, 2.95], [DOOR_X - 0.04, 0.0, 0.08, 2.2], [way.position.x, 2.2, 1.5, 0.08], [way.position.x, 2.87, 1.5, 0.08]]:
+		box(q[0], q[1], z - 0.02, q[2], q[3], 0.06, paint)
+	for s in [-1.0, 1.0]:
+		box(DOOR_X + s * 0.37 - 0.29, 0.0, z - 0.02, 0.58, 0.9, 0.04, paint)
+	var zf := _zw((P0+P1)*0.5)+0.3
+	var tan := 0x746250 if worn else 0xd9b48c                             # its beams: over the board, and from each pillar back to the house
+	box(P0, 3.9, zf - 0.5, P1 - P0, 0.4, 0.4, tan)
+	for x in [P0 + 0.12, P1 - 0.52]:
+		box(x, 3.9, 0.015, 0.4, 0.385, zf - PILLAR - 0.015, tan)
+	var enamel := 0xc3ac82 if worn else 0xf7f5ee
+	var ink := 0x75392e if worn else 0xb8242c
+	# the board with its name: white, red letters, its badge (a ring) at the left
+	var b0: float = P0 + PILLAR - 0.06
+	var b1: float = P1 - PILLAR + 0.06
+	box(b0, 3.22, zf - 0.1, b1 - b0, 0.66, 0.06, enamel)
+	slab(oval(b0 + 0.3, 3.55, 0.17, 0.17, 16), zf - 0.03, 0.0, ink)
+	slab(oval(b0 + 0.3, 3.55, 0.11, 0.11, 16), zf - 0.026, 0.0, enamel)
+	slab(oval(b0 + 0.3, 3.55, 0.05, 0.05, 10), zf - 0.022, 0.0, ink)
+	var lettering := _text(NAME, Vector3((b0 + 0.5 + b1) / 2.0, 3.55, zf - 0.03), 64, ink, 0.003)
+	lettering.reparent(parent,false)
+	lettering.outline_size = 6
+	lettering.outline_modulate = Parts.col(ink)
+	if worn:
+		_weathering(zf,b0,b1)
+	_notice_board(worn)
+
+func _window_frame(r: Rect2,paint: int) -> void:
+	var z := -DEEP+0.08
+	for q in [[r.position.x, r.position.y, 0.07, r.size.y], [r.end.x - 0.07, r.position.y, 0.07, r.size.y], [r.position.x, r.position.y, r.size.x, 0.07], [r.position.x, r.end.y - 0.07, r.size.x, 0.07],
+			[r.position.x + r.size.x / 2.0 - 0.03, r.position.y, 0.06, r.size.y * 0.72], [r.position.x, r.position.y + r.size.y * 0.72, r.size.x, 0.06]]:
+		box(q[0], q[1], z - 0.02, q[2], q[3], 0.06, paint)
+
+func _notice_board(worn: bool) -> void:
+	var zb := _board_z()
+	var g := ground(11.4,zb)
+	var metal := 0x6a3726 if worn else RED
+	for x in [10.78, 12.04]:
+		drum(Vector3(x, g, zb), 0.1, 0.05, 0.22, metal, 8)
+		drum(Vector3(x, g + 0.2, zb), 0.045, 0.045, 2.5, metal, 8)
+		ball(Vector3(x, g + 2.76, zb), 0.075, metal, 1.0, 6, 4)
+	box(10.84, g + 0.75, zb - 0.05, 1.14, 1.48, 0.1, metal)
+	box(10.9, g + 0.81, zb + 0.05, 1.02, 1.36, 0.01, 0x735039 if worn else 0xe9e2cc)
+	if worn:
+		_old_notices(g,zb)
+		return
+	for q in [[10.98, 1.5, 0.36, 0.55, 0xf4f1e6], [11.4, 1.62, 0.42, 0.4, 0xe6c8c8], [11.02, 0.95, 0.3, 0.42, 0xf4f1e6], [11.42, 0.98, 0.4, 0.5, 0xd9e2ea]]:      # what is pinned on it
+		box(q[0], g + q[1], zb + 0.06, q[2], q[3], 0.004, q[4])
+		var top: float = g + q[1] + q[3]
+		box(q[0] + 0.04, top - 0.1, zb + 0.065, q[2] - 0.08, 0.04, 0.003, 0x8a2a2a)
+		slab(oval(q[0]+q[2]*0.5,top-0.027,0.017,0.017,7),zb+0.069,0,0x473326)
+		for j in 3:
+			box(q[0]+0.04,top-0.16-j*0.046,zb+0.065,q[2]*(0.48 if j==2 else 0.7),0.013,0.003,0x766248)
+
+# Remnants of limewash. The gaps leave the actual brick courses showing.
+func _weathering(zf: float,b0: float,b1: float) -> void:
+	for x in [P0,P1-PILLAR]:
+		_xf.origin = Vector3(x,0,zf+0.009)
+		var upper := 2.67 if x==P0 else 1.94
+		slab(PackedVector2Array([Vector2(0,4.11),Vector2(PILLAR,4.11),Vector2(PILLAR,upper-0.18),
+			Vector2(0.52,upper-0.13),Vector2(0.49,upper+0.08),Vector2(0.35,upper+0.04),
+			Vector2(0.37,upper+0.26),Vector2(0.25,upper+0.2),Vector2(0.12,upper+0.32),
+			Vector2(0.09,upper+0.22),Vector2(0,upper+0.19)]),0,0,"revoco")
+		var low := 1.48 if x==P0 else 0.63
+		slab(PackedVector2Array([Vector2(0,0),Vector2(0,low),Vector2(0.15,low+0.03),
+			Vector2(0.24,low+0.16),Vector2(0.34,low+0.12),Vector2(0.31,low-0.03),
+			Vector2(0.48,low-0.05),Vector2(0.44,low-0.17),Vector2(PILLAR,low-0.27),Vector2(PILLAR,0)]),0,0,"revoco")
+		var fracture := PackedVector2Array([Vector2(0.22,4.11),Vector2(0.29,3.8),Vector2(0.18,3.66),
+			Vector2(0.35,3.38),Vector2(0.32,3.24),Vector2(0.4,3.11)])
+		if x!=P0:
+			fracture = PackedVector2Array([Vector2(0.65,3.32),Vector2(0.45,3.23),
+				Vector2(0.47,3.09),Vector2(0.24,2.94),Vector2(0.31,2.69),Vector2(0.19,2.44)])
+		for i in range(1,fracture.size()):
+			var a := fracture[i-1]
+			var b := fracture[i]
+			bar(Vector3(a.x,a.y,0.008),Vector3(b.x,b.y,0.008),0.018,0.009,0x55452f)
+		home()
+	# Rust runs under the bolts of the enamel sign.
+	for x in [b0+0.09,b1-0.09]:
+		for y in [3.32,3.81]:
+			tri(Vector3(x-0.042,y,zf-0.028),Vector3(x+0.032,y,zf-0.028),
+				Vector3(x+0.01,y-(0.27 if y>3.5 else 0.1),zf-0.028),0x93532e,Vector3.BACK)
+			slab(oval(x,y,0.034,0.034,8),zf-0.022,0,0x473326)
+	var z := _zw((P0+P1)*0.5)+0.01
+	# Water collects at the bottom of each leaf, especially by the hinges.
+	for q in [[6.94,0.41,0.2],[7.54,-0.13,0.06],[7.89,0.27,0.08],
+			[8.47,0.16,0.15],[9.42,-0.37,0.1],[9.89,-0.32,0.23]]:
+		_flake(Vector3(q[0],0.102,z+0.03),q[1],q[2],0x75402c)
+	# Dry grass growing through the joints at the feet of the pillars.
+	for base in [P0+0.06,P1-0.32,P1+0.51]:
+		var y := ground(base,zf+0.12)
+		for j in 9:
+			var foot := Vector3(base+0.034*j,y,zf+0.09+0.05*sin(j*4))
+			var tip := foot+Vector3((j-4)*0.035,0.17+0.21*absf(sin(j*2.3)),0.03)
+			tri(foot,foot+Vector3(0.041,0,0),tip,0x89732e if j%2 else 0x666129,Vector3.BACK)
+
+# Signed dimensions let the same chipped edge run up from the sill or
+# down from a joint. The detached flecks sit on the same flat face.
+func _flake(at: Vector3,w: float,h: float,tint: int,yaw := 0.0) -> void:
+	_xf = Transform3D(Basis(Vector3.UP,yaw),at)
+	slab(PackedVector2Array([Vector2.ZERO,Vector2(w,0),Vector2(w*0.94,h*0.2),
+		Vector2(w*0.74,h*0.17),Vector2(w*0.59,h*0.46),Vector2(w*0.48,h*0.35),
+		Vector2(w*0.43,h*0.62),Vector2(w*0.25,h*0.65),Vector2(w*0.21,h*0.88),
+		Vector2(w*0.04,h*0.79),Vector2(w*0.1,h*0.43)]),0,0,tint)
+	slab(oval(w*0.32,h*0.92,absf(w)*0.065,absf(h)*0.08,5),0,0,tint)
+	home()
+
+func _old_notices(g: float,zb: float) -> void:
+	# Flakes of red paint cling to individual faces of the rusted posts.
+	for q in [[10.78,0.29,1,0.42],[10.78,0.74,-1,0.13],[10.78,1.93,1,0.32],
+			[12.04,0.42,-1,0.24],[12.04,1.67,1,-0.49],[12.04,2.29,-1,0.34]]:
+		var yaw: float = q[2]*PI/8
+		var edge := Vector3(q[0],g+q[1],zb)+Vector3(-0.016,0,0.045).rotated(Vector3.UP,yaw)
+		_flake(edge,0.032,q[3],0x90332c,yaw)
+	for q in [[10.91,0.13,-0.21],[11.36,-0.08,-0.06],[11.9,-0.18,-0.14]]:
+		_flake(Vector3(q[0],g+2.18,zb+0.069),q[1],q[2],0x84472b)
+	for x in [10.94,11.88]:
+		for y in [0.85,2.14]:
+			slab(oval(x,g+y,0.019,0.019,7),zb+0.072,0,0x44332a)
+	# Pin each scrap at its top edge. The loose lower corners curl out.
+	var scraps := [[11.19,2.06,0.43,0.55,-0.13,0xe2cb96],[11.65,1.94,0.36,0.44,0.12,0xc38963],
+		[11.15,1.37,0.36,0.37,0.18,0xb9ae8a],[11.61,1.51,0.41,0.58,-0.09,0xe5d5aa]]
+	for i in scraps.size():
+		var q: Array = scraps[i]
+		var w: float = q[2]*0.5
+		var h: float = q[3]
+		_xf = Transform3D(Basis(Vector3.BACK,q[4]),Vector3(q[0],g+q[1],zb+0.078+i*0.011))
+		slab(PackedVector2Array([Vector2(-w,0),Vector2(w,0),Vector2(w,-h*0.67),Vector2(0.62*w,-h*0.76),
+			Vector2(0.35*w,-h*0.69),Vector2(0.31*w,-h*0.91),Vector2(-0.2*w,-h),
+			Vector2(-0.52*w,-h*0.74),Vector2(-0.8*w,-h*0.83),Vector2(-w,-h*0.62)]),0,0,q[5])
+		tri(Vector3(w,-h*0.67,0),Vector3(w,-h*0.31,0),Vector3(w*0.42,-h*0.49,0.066),0xf5dfb9,Vector3.BACK)
+		box(-w*0.75,-0.104,0.005,1.42*w,0.043,0.003,0x733e29)
+		for j in 3:
+			box(-w*0.73,-0.16-j*0.045,0.005,w*(0.78 if j==2 else 1.08),0.014,0.003,0x766248)
+		ball(Vector3(0,-0.028,0.012),0.023,0x52342a,0.95,6,4)
+		home()
+
+func set_school(on: bool, animate := false) -> void:
+	aula.open = on
+	_unrestored.visible = not on
+	_courses.visible = on
+	_target_angle = PI*0.47 if on else 0.0
+	if not animate:
+		_turn_gate(_target_angle)
+
+func _turn_gate(angle: float) -> void:
+	_leaf_angle = angle
+	_leaves[0].rotation.y = angle
+	_leaves[1].rotation.y = -angle
 
 # ---------------- the garden and its wall ----------------
 ## A stretch of the garden wall from x0 to x1 along the front: golden rubble under a coping of brick, and the hedge of
@@ -349,9 +531,18 @@ func _hedge(x0: float, x1: float) -> void:
 		var low: float = minf(ground(a.x, a.y + 0.5), ground(b.x, b.y + 0.5)) - 0.6
 		_wall_piece(a, b, 0.4, low, g + 0.8, "rubble")
 		_wall_piece(a, b, 0.48, g + 0.8, g + 0.88, "ladrillo")
-		_wall_piece(a, b, 0.72 + 0.12 * (i % 2), g + 0.84, g + 2.5 + 0.12 * ((i * 7) % 3), "hiedra")
-		var mid: Vector2 = (a + b) / 2.0
-		ball(Vector3(mid.x, g + 2.5, mid.y + 0.06), 0.95, "hiedra", 0.3, 8, 5)       # (it spills over the top)
+		# Keep the same crest all along the wall. Behind the notice board
+		# trim only the depth so the ivy clears both posts and their finials.
+		var behind_board := a.x < 12.15 and b.x > P1
+		var setback := Vector2(0, 0.22) if behind_board else Vector2.ZERO
+		var crest := g + 2.5
+		_wall_piece(a - setback, b - setback, 0.72 + 0.12 * (i % 2), g + 0.84, crest + 0.12 * ((i * 7) % 3), "hiedra")
+		var mid := (a + b) * 0.5 - setback
+		var crown := Vector3(mid.x, crest, mid.y + 0.06)
+		var depth_scale := 0.43 if behind_board else 1.0
+		_xf = Transform3D(Basis.from_scale(Vector3(1, 1, depth_scale)), crown)
+		ball(Vector3.ZERO, 0.95, "hiedra", 0.3, 8, 5)
+		home()
 
 func _garden() -> void:
 	# its ground, between the house and the wall: beaten earth
@@ -373,19 +564,14 @@ func _garden() -> void:
 # ---------------- on the pavement ----------------
 ## The notice board on its two red posts, beside the porch; and before the hedge the road sign -- this way only --
 ## with its mirror.
+func _board_z() -> float:
+	return _zw(11.4)+0.42
+
 func _street() -> void:
-	var zb: float = _zw(11.4) + 0.42          # (close to the wall: the game's pavement is narrow here)
+	var zb := _board_z()          # (close to the wall: the game's pavement is narrow here)
 	var g: float = ground(11.4, zb)
 	for x in [10.78, 12.04]:
-		drum(Vector3(x, g, zb), 0.1, 0.05, 0.22, RED, 8)
-		drum(Vector3(x, g + 0.2, zb), 0.045, 0.045, 2.5, RED, 8)
-		ball(Vector3(x, g + 2.76, zb), 0.075, RED, 1.0, 6, 4)
 		yard.append(spot(x, zb))
-	box(10.84, g + 0.75, zb - 0.05, 1.14, 1.48, 0.1, RED)
-	box(10.9, g + 0.81, zb + 0.05, 1.02, 1.36, 0.01, 0xe9e2cc)
-	for q in [[10.98, 1.5, 0.36, 0.55, 0xf4f1e6], [11.4, 1.62, 0.42, 0.4, 0xe6c8c8], [11.02, 0.95, 0.3, 0.42, 0xf4f1e6], [11.42, 0.98, 0.4, 0.5, 0xd9e2ea]]:      # what is pinned on it
-		box(q[0], g + q[1], zb + 0.06, q[2], q[3], 0.004, q[4])
-		box(q[0] + 0.04, g + q[1] + q[3] - 0.1, zb + 0.065, q[2] - 0.08, 0.04, 0.003, 0x8a2a2a)
 	solid(Vector3(11.41, g + 1.2, zb), Vector3(1.4, 2.6, 0.2))
 	var at := Vector2(2.7, _zw(2.7) + 0.44)
 	var gs: float = ground(at.x, at.y)
@@ -638,6 +824,8 @@ func _states() -> void:
 	set_open(false)
 
 func _process(_delta: float) -> void:
+	if _target_angle != _leaf_angle:
+		_turn_gate(move_toward(_leaf_angle,_target_angle,_delta*1.4))
 	if not has_shop:
 		return
 	var game = W.get_parent() if W != null else null

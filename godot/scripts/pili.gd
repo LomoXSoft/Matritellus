@@ -11,7 +11,7 @@ extends RefCounted
 ## Stages (G.stats "pili"): "" she walks up and down the Calle del Arroyuelo Medio and comes after you when you are near;
 ## "fetch" you have said yes: her bacaladitos are at the first till of the Merkocarry (merkocarry_dentro.gd, a set apart),
 ## where La Pescadera (on the till while her fish counter is shut) tells you she is banned (a crossed-out poster of her up by the till and by the doors); "give" the
-## fish in your hands, she waits by her house in the Magdalena; "done" it was a panga -- +50 € and +30 P.C. all the same
+## fish in your hands, she waits by her house in the Magdalena; "done" it was a panga -- +50 € and +5 P.C. all the same
 ## -- and from then on she goes round the town's shops, supermarkets and restaurants, telling you far too much.
 ## It takes the errand slot (G.side = {id: "pili"}), like Tomasa's (tomasa.gd).
 
@@ -24,10 +24,9 @@ const PAY := 50
 ## in the 0.7 m between tills 1 and 2, the tills run z 1.6-4.2 and the racks start at 6.0)
 const FISH_X := -4.75
 const FISH_Z := 5.1
-const PC := 30
+const PC := 5
 const EVERY := 0.35
-const CHASE_NEAR := 14.0            # she sees you and comes after you...
-const CHASE_GIVE_UP := 30.0         # ...until you are this far off
+const CHASE_NEAR := 14.0            # sighting distance, not a leash
 const BARK_EVERY := 3.6
 const WANDER_STAY := 40.0           # seconds at each shop's door after her errand
 
@@ -56,6 +55,7 @@ var _t := 0.0
 var _route_i := 0
 var _route_dir := 1
 var _chasing := false
+var _trail: Array = []
 var _bark_t := 0.0
 var _bark_i := 0
 var _after_i := 0
@@ -115,6 +115,7 @@ func met() -> bool:
 func restore() -> void:
 	daily.serial += 1
 	_chasing = false
+	_trail.clear()
 	_told = false
 	if G.pickups != null:
 		G.pickups.remove_tag(FISH_TAG)
@@ -262,25 +263,21 @@ func _chase_tick(pp: Vector2, gossip := false) -> void:
 	var free_hands: bool = G.side == null and not G.in_mission() and G.comida.faint == null
 	var d: float = n.p.distance_to(pp)
 	var can: bool = free_hands and G.in_car == null and not G.indoors and (G.phase == "play" or G.phase == "free")
-	if gossip and (not G.sitting.is_empty() or G.phone_call!=null or G.in_cutscene() or n.state not in ["idle","walk"]):
-		can = false
-	if not _chasing:
-		if can and d < CHASE_NEAR:
-			_chasing = true
-			_bark_t = 0.0
-		else:
-			return
-	if not can or d > CHASE_GIVE_UP:
-		_chasing = false
-		if gossip:
-			_wander_t = 0.0
-		else:
-			n.home = _route(_route_i)
+	if not can or not G.sitting.is_empty() or G.phone_call != null or G.in_cutscene() or n.state not in ["idle","walk"]:
+		# Wait outside while the player is busy. Interior coordinates belong to another set.
+		if _chasing:
+			n.home = n.p
+			n.tick_bark(BARK_EVERY)
 		return
-	var to_her: Vector2 = (n.p - pp).normalized() if d > 0.01 else Vector2.RIGHT
-	n.home = pp + to_her * 1.5                  # (right up to you, not into you)
-	if gossip and d<2.6:
-		# The interact prompt replaces the shout when the player is in reach.
+	if not _chasing:
+		if d >= CHASE_NEAR or (not gossip and G.stats.get("pili_no_day", -1) == G.day_n):
+			return
+		_chasing = true
+		_trail.clear()
+		_bark_t = 0.0
+	_follow(pp, d)
+	if d < 2.6 or d > CHASE_NEAR:
+		# No shouting over the interaction prompt or from several streets away.
 		n.tick_bark(BARK_EVERY)
 		return
 	_bark_t -= EVERY
@@ -289,6 +286,28 @@ func _chase_tick(pp: Vector2, gossip := false) -> void:
 		var pool: Array = Loc.t("pili_diaria_oye" if gossip else "pili_chase")
 		n.bark(pool[_bark_i % pool.size()], 3.2)
 		_bark_i += 1
+
+func _follow(pp: Vector2, d: float) -> void:
+	# Follow the player's turns. Only rebuild a street route after a large
+	# jump (e.g. getting out of a car), or to bound a very long trail.
+	if d < 6.0:
+		_trail.clear()
+	var last: Vector2 = n.p if _trail.is_empty() else _trail.back()
+	if last.distance_to(pp) > CHASE_NEAR or _trail.size() >= 256:
+		_trail = G.paseos.route(n.p, pp)
+	elif last.distance_to(pp) >= 2.5:
+		_trail.append(pp)
+	while not _trail.is_empty() and n.p.distance_to(_trail.front()) < 1.2:
+		_trail.pop_front()
+	if _trail.size() > 1 and d >= 6.0:
+		n.home = _trail.front()
+	else:
+		n.home = pp.move_toward(n.p, 1.5)
+	# Hidden neighbours don't get movement ticks. Keep walking at the same
+	# pace off camera, so running beyond the draw distance can't freeze her.
+	if not n.visible and d * d > G.npc_hide_d2:
+		n.p = n.p.move_toward(n.home, 1.6 * EVERY)
+		n.sync()
 
 func chasing() -> bool:
 	return _chasing
@@ -369,6 +388,9 @@ func talk(who) -> bool:
 	if who.id != "pili":
 		return false
 	_chasing = false
+	_trail.clear()
+	who.tick_bark(BARK_EVERY)
+	who.home = who.p
 	var st := stage()
 	if st == "give":
 		_finish(who)
@@ -379,7 +401,6 @@ func talk(who) -> bool:
 	if st == "done":
 		_wander_t = 0.0
 		if daily.ready() and met() and G.side==null and not G.in_mission() and G.comida.faint==null:
-			who.tick_bark(BARK_EVERY)
 			daily.start(who)
 			return true
 		if G.folk.amistad.chat(who): return true
@@ -415,11 +436,13 @@ func _accept(who) -> void:
 	G.say(who.shown_name(), Loc.t("pili_yes"), who.voice)
 
 func _decline(who) -> void:
+	# She will still take a voluntary second visit today.
+	G.stats["pili_no_day"] = G.day_n
 	G.folk.add("pili", -5)
 	Sfx.beep(196.0, 0.22, 1, -12.0)
 	G.say(who.shown_name(), Loc.t("pili_no"), who.voice)
 
-## "me has traído los bacaladitos? bendito seas" ... "…." ... "esto es una puta panga?" -- and +50 €, +30 P.C.
+## "me has traído los bacaladitos? bendito seas" ... "…." ... "esto es una puta panga?" -- and +50 €, +5 P.C.
 func _finish(who) -> void:
 	_set_stage("done")
 	# Let the fish story end before her next approach, including a replay.

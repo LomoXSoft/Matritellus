@@ -118,10 +118,6 @@ func here() -> String:
 	if G.side!=null:
 		if post.current()=="cartas" and p.distance_to(post.next)<3.0: return "drop"
 		return ""
-	if not G.indoors and G.recadera.chechu!=null and not G.in_mission():
-		var c = G.recadera.chechu
-		if c.rider!=null and c.stop_time>0 and not c.returning and p.distance_to(c.rider.p)<4.0: return "chechu"
-		if is_instance_valid(post.salva) and post.salva.visible and p.distance_to(post.salva.p)<2.1: return "salva"
 	if not available(): return ""
 	if G.inside_of==G.world.correos.tienda and G.world.correos.is_open:
 		var n := 0
@@ -143,7 +139,6 @@ func here() -> String:
 func prompt() -> String:
 	var k := here()
 	if k in ["cartas","paquetes"]: return Loc.t("faena_title_"+k)
-	if k in ["salva","chechu"]: return Loc.t("n_"+k)
 	return Loc.t("ar_p_"+k)
 
 func frame(eye: Vector3,focus: Vector3,fov := 43.0) -> void:
@@ -202,20 +197,22 @@ func interact() -> void:
 	match id:
 		"office":
 			var clerk: String = G.cartas.on_duty(G.clock,true)
-			lines([[clerk,clerk],[clerk,"letters"]],advance.bind("cartas"))
+			var mail := [[clerk,clerk]]
+			# Leave Salva's window as the last thing the player hears.
+			if G.cartas.letters().is_empty() and G.cartas.can_send():
+				mail.append([clerk,"personal_"+clerk])
+			mail.append([clerk,"letters"])
+			lines(mail,advance.bind("cartas"))
 		"cartas","paquetes":
 			if scene==null: build("office")
 			var who := "salva" if id=="cartas" else "chechu"
+			# The window uses a temporary actor, but it is the same neighbour.
+			G.folk.amistad.encounter(who)
 			if stage()!=id and not G.trabajos.hay_faena():
 				G.say(Loc.t("n_"+who),Loc.t("faenas_no_hay"),"adult_m" if id=="cartas" else "adult_f")
 				return
 			var intro := [[who,id]] if stage()==id else [[who,"more_"+id]]
 			lines(intro,choose.bind(who,"shift",[["yes",post.start.bind(id)],["no",release]]))
-		"salva": lines([["salva","bills"]],release)
-		"chechu":
-			var c = G.recadera.chechu
-			if c.home=="casa": c.clear_notices()
-			lines([["chechu","caught" if c.home=="casa" else "cafe"]],release)
 		"drop": post.deliver()
 		"radio":
 			if scene==null: build("radio")

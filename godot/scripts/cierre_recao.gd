@@ -121,7 +121,7 @@ func _to(st: String) -> void:
 ## her phone put away, she says what she wants
 func _tells(n) -> void:
 	if not is_instance_valid(n): return
-	G.say(n.shown_name(),(Loc.t("fin_paca") as Array).slice(1),n.voice,_sent,n)
+	G.say(n.shown_name(),(Loc.t("fin_paca") as Array).slice(1),n.voice,G.porton.last_errand.bind(_sent),n)
 
 ## her eyes go glad, and it is soon over (chara.gd glad_eyes)
 func _glad(n) -> void:
