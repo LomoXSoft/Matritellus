@@ -242,14 +242,10 @@ func _make_kit() -> void:
 	for z in [-0.32,0.32]:
 		pool.drum(c+Vector3(-0.2,0.305,z),0.065,0.065,0.20,0xd95639,10)
 	pool._commit_merged(_kit)
-	_console = Node3D.new()
+	_console = handheld()
 	people[4].inner.add_child(_console)
 	_console.position = Vector3(0,0.619,0.71)
 	_console.rotation.x = 0.77
-	_console.add_child(Parts.part("box",0x29354a,Vector3.ZERO,Vector3(0.52,0.275,0.071)))
-	_console.add_child(Parts.part("box",0x82c9be,Vector3(0,0,-0.038),Vector3(0.35,0.21,0.012)))
-	for side: int in [-1,1]:
-		_console.add_child(Parts.part("box",0xf55239 if side==1 else 0x28b2e0,Vector3(0.24*side,0,0),Vector3(0.1,0.28,0.08)))
 	_z = Label3D.new()
 	people[0].add_child(_z)
 	_z.text = "Zzz"
@@ -258,3 +254,11 @@ func _make_kit() -> void:
 	_z.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_z.outline_size = 9
 	_z.outline_modulate = Color("304267")
+
+static func handheld() -> Node3D:
+	var device := Node3D.new()
+	device.add_child(Parts.part("box",0x29354a,Vector3.ZERO,Vector3(0.52,0.275,0.071)))
+	device.add_child(Parts.part("box",0x82c9be,Vector3(0,0,-0.038),Vector3(0.35,0.21,0.012)))
+	for side: int in [-1,1]:
+		device.add_child(Parts.part("box",0xf55239 if side==1 else 0x28b2e0,Vector3(0.24*side,0,0),Vector3(0.1,0.28,0.08)))
+	return device

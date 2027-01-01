@@ -191,6 +191,59 @@ static func _fit(source: Mesh,xf: Transform3D,shape: String,camera: bool) -> Arr
 	_cache[key] = out
 	return out
 
+# Bottoms are separate pieces. Tuck only the top, before the physique pass,
+# so a zip or pocket cannot show through trousers on any of the five builds.
+const BELT_EDGE := 0.491
+static func _tucked(source: Mesh,xf: Transform3D,radius: float) -> Mesh:
+	var key := [source.get_instance_id(),xf,radius]
+	if _cache.has(key):
+		return _cache[key]
+	var out := ArrayMesh.new()
+	var inv := xf.affine_inverse()
+	for surface in source.get_surface_count():
+		var panel := GarmentPanel.new(source.surface_get_arrays(surface),xf)
+		panel.cut(0.55) # Preserve the shape and UVs above this short fold.
+		panel.cut(BELT_EDGE)
+		for i in panel.points.size():
+			var p := panel.points[i]
+			if p.y<=BELT_EDGE+0.00001:
+				# Fold the hidden hem inside the belt, including coat tails,
+				# pockets and prints. It must not reach down into the trousers.
+				var under := p.y<BELT_EDGE-0.00001
+				p.y = maxf(p.y,BELT_EDGE-0.016)
+				var limit := radius-0.016 if under else radius
+				var xz := Vector2(p.x,p.z).limit_length(limit)
+				p = Vector3(xz.x,p.y,xz.y)
+			panel.points[i] = inv*p
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,panel.arrays())
+		out.surface_set_material(surface,source.surface_get_material(surface))
+	if _cache.size()>=LIMIT:
+		_cache.clear()
+	_cache[key] = out
+	return out
+
+static func tuck_since(c,first: int,seam: float) -> void:
+	var radius: float = c._r(BELT_EDGE)+seam*c._girth
+	for i in range(c.inner.get_child_count()-1,first-1,-1):
+		var part := c.inner.get_child(i) as MeshInstance3D
+		if part==null: continue
+		var bounds := part.transform*part.mesh.get_aabb()
+		if bounds.position.y>=BELT_EDGE: continue
+		if bounds.end.y<=BELT_EDGE:
+			part.free()
+			continue
+		var fitted := _tucked(part.mesh,part.transform,radius)
+		_replace_mesh(part,fitted)
+
+static func _replace_mesh(part: MeshInstance3D, fitted: Mesh) -> void:
+	var overrides := []
+	for si in part.mesh.get_surface_count():
+		overrides.append(part.get_surface_override_material(si))
+	part.mesh = fitted
+	for si in overrides.size():
+		if overrides[si]!=null:
+			part.set_surface_override_material(si,overrides[si])
+
 static func fit_since(c,first: int) -> void:
 	if c.physique=="":
 		return
@@ -198,13 +251,7 @@ static func fit_since(c,first: int) -> void:
 		var part := c.inner.get_child(i) as MeshInstance3D
 		if part==null or part.mesh==null or part.has_meta("fitted_rigid"):
 			continue
-		var overrides := []
-		for si in part.mesh.get_surface_count():
-			overrides.append(part.get_surface_override_material(si))
-		part.mesh = _fit(part.mesh,part.transform,c.physique,part.has_meta("camera_strap"))
-		for si in overrides.size():
-			if overrides[si]!=null:
-				part.set_surface_override_material(si,overrides[si])
+		_replace_mesh(part,_fit(part.mesh,part.transform,c.physique,part.has_meta("camera_strap")))
 
 # The skull is local to its centre. Ink and facial hair use body space.
 static var _cheeks := {}

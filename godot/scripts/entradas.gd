@@ -62,7 +62,7 @@ func setup(game) -> void:
 	_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 ## the places that take you somewhere else: every one with a set of its own (an open place, Kebab Luis, has none)
-func shops() -> Array:
+func shops(include_closed := false) -> Array:
 	var out: Array = []
 	if G.get("vip") != null:
 		out.append(G.vip)
@@ -71,7 +71,7 @@ func shops() -> Array:
 	var c = G.world.get("comunal") if G.world != null else null
 	if c != null and c.get("tienda") != null:
 		out.append(c.tienda)
-	if c != null and c.get("aula") != null and c.aula.open:
+	if c != null and c.get("aula") != null and (include_closed or c.aula.open):
 		out.append(c.aula)
 	var n = G.world.get("noche") if G.world != null else null
 	if n != null and n.get("tienda") != null:     # the Noche of the Calle del Teniente Infante (its set: noche_dentro.gd)
@@ -114,7 +114,7 @@ func shops() -> Array:
 			if showroom != null:
 				out.append(showroom.dentro)
 	# One registry for the map pins, Vizum gate and accessible shop interiors.
-	if G.world != null and (G.get("tiendas_ropa") == null or G.tiendas_ropa.unlocked()):
+	if G.world != null and (include_closed or G.get("tiendas_ropa") == null or G.tiendas_ropa.unlocked()):
 		for id in preload("res://scripts/tiendas_ropa.gd").SHOPS:
 			var store = G.world.get(id)
 			if store != null and store.get("dentro") != null:
@@ -206,6 +206,41 @@ func set_at(p: Vector2):
 		var w = G.world.get(k) if G.world != null else null
 		if w != null and w.get("dentro") != null and not (w.dentro in sets):
 			sets.append(w.dentro)
+	return _nearest(p,sets)
+
+## The physical sets stay put even when a door is locked or a seller leaves work.
+## Take one snapshot after the town has loaded, shared by all the figures.
+var _light_sets: Array
+var _thresholds := {}
+
+func start_figure_lights() -> void:
+	_light_sets = shops(true)
+	# A few rooms share their map with the outdoors. Use their own boundaries
+	# so the terrace, the pavement and the uncovered parking bays keep the sun.
+	if G.casa != null:
+		_thresholds[G.casa.in_spawn] = func(p: Vector3): return G.casa.open_air(Vector2(p.x,p.z)) < 0.5
+	if G.kebab != null:
+		var k = G.kebab
+		_thresholds[k.door] = func(p: Vector3): return p.y < k.base+k.TALL and k.inside(Vector2(p.x,p.z))
+	if G.world.sopiss != null and not G.world.sopiss.room.is_empty():
+		var s = G.world.sopiss
+		_thresholds[s.room[0]] = func(p: Vector3): return p.y < s.floor_h+s.CEIL and Geometry2D.is_point_in_polygon(Vector2(p.x,p.z),s.room)
+	if G.world.mercamona != null:
+		var m = G.world.mercamona
+		_thresholds[m.spot((m.un+79.0)*0.5,m.BACK)] = m.covered
+	add_to_group(&"figure_doors")
+	get_tree().call_group(&"town_figures",&"follow_doors",self)
+
+func light_threshold(p: Vector2) -> Callable:
+	for centre: Vector2 in _thresholds:
+		if p.distance_squared_to(centre) < SET_NEAR * SET_NEAR:
+			return _thresholds[centre]
+	return Callable()
+
+func light_site(p: Vector2):
+	return _nearest(p,_light_sets)
+
+func _nearest(p: Vector2, sets: Array):
 	var best = null
 	var bd := SET_NEAR
 	for place in sets:
@@ -479,12 +514,18 @@ func tick(dt: float) -> void:
 			arrow.scale = Vector3.ONE * (1.5 if inside else 2.2)          # (smaller and lower in a room: it is in the camera's way in there)
 			arrow.position.y = (0.9 if inside else 1.15) + sin(_spin * 3.0) * 0.12
 			arrow.rotation.y = _spin * 2.2
+			# At the doorstep the ring and button are enough. Keep the arrow
+			# out of the line of sight as the player walks away, even if a
+			# wall pushes the camera above or just behind the marker.
+			var in_reach: bool = on_foot and pp.distance_to(at) < STEP * (1.2 if inside else 1.35)
+			var eye := Vector2(G.cam.global_position.x, G.cam.global_position.z)
+			arrow.visible = not in_reach and eye.distance_squared_to(at) > 2.2 * 2.2 \
+				and at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, pp, eye)) > 1.0
 			(m.get_node("ring") as Node3D).scale = Vector3.ONE * (1.0 + 0.08 * sin(_spin * 4.0)) * Vector3(1.0, 0.08, 1.0)
-			if inside:                                   # the way out: stand on it and press the action button
-				if on_foot and not scene and pp.distance_to(at) < STEP * 1.2:
+			if in_reach and not scene:
+				if inside:
 					_exit = place
-			else:                                        # the way in: stand on it and press the action button (same as going out)
-				if on_foot and not scene and pp.distance_to(at) < STEP * 1.35:
+				else:
 					_enter = place
 	if by_door and _shut == null and G.get("tiendas_ropa") != null:      # the clothes shops still shut to you (not in shops())
 		for k in G.tiendas_ropa.SHOPS:
@@ -582,6 +623,11 @@ func camera(dt: float, pp: Vector2) -> bool:
 		var focus: Array = cabinet.view()
 		want = focus[0]
 		look = focus[1]
+	elif who!=null and G.dlg!=null and G.dlg.get("eddy",false) and G.indoors and G.inside_of==G.world.bancosancho.banco:
+		# Volvemos de la cinta por el lado del teléfono. Desde el pasillo,
+		# el cristal de la mesa taparía la regla y media cara de Edmundo.
+		want = who.global_position+Vector3(-1.77,1.63,1.21)
+		look = who.global_position+Vector3(-0.11,1.04,0.0)
 	elif who != null:
 		# the two of you, from beside: at the side of the line between you that looks back towards the door (there
 		# is room there), a little behind you, their face about two metres off

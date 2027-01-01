@@ -3,11 +3,11 @@ extends RefCounted
 ## Manchego text is new or has changed since its Castilian was written (tools/cas_visto.json): then
 ## python tools/cas_merge.py --draft lote.json, read it, and merge it.
 
-const NAMES := ["n_", "nombres_", "motes_", "ar_q_", "ro_q_v"]          # (names and nicknames, and the radio's quiz about local words)
+const NAMES := ["n_", "nombres_", "motes_", "ar_q_"]          # (names and nicknames, and the radio's quiz about local words)
 var _fmt := RegEx.create_from_string("%(?:\\.\\d+)?[sdf%]|<[a-z_]+>|\\{[A-Za-z_]+\\}")
 var _pairs := RegEx.create_from_string("\\{[^{}|]*\\|[^{}|]*\\}|\\[\\[[^\\[\\]|]*\\|[^\\[\\]|]*\\]\\]")
-## (what no Castilian text has: «tó», «pa», «ná», «te se», «aluego»... and participles in -ao; El Mercao' and Prao are names)
-var _local := RegEx.create_from_string("(?i)(?<![\\p{L}'’])(t[óo]a?s? (?=el|la|lo)|tó|toas?|ná|pa|pal|mu(?= \\p{L})|tiés?|naide|aluego|toavía|entoavía|enga|semos|viacé|viacerme|paece[ns]?|arradio|afotos?|golismea\\w*|te se|me se|míalo|míala|usté|verdá)(?![\\p{L}])|(?<![\\p{L}])(?!bacalao|cacao|wenceslao|ssao|anaranjao|mercao|prao|mao(?![\\p{L}]))\\p{L}+[aá]o(?![\\p{L}])|\\p{L}['’](?:á|é|an|as|ha)(?![\\p{L}])")
+## (what no Castilian text has: «tó», «pa», «ná», «te se», «aluego»... and participles in -ao; El Mercao', Prao and Ángelus el Resucitao are names)
+var _local := RegEx.create_from_string("(?i)(?<![\\p{L}'’])(t[óo]a?s? (?=el|la|lo)|tó|toas?|ná|pa|pal|mu(?= \\p{L})|tiés?|naide|aluego|toavía|entoavía|enga|semos|viacé|viacerme|paece[ns]?|arradio|afotos?|golismea\\w*|te se|me se|míalo|míala|usté|verdá)(?![\\p{L}])|(?<![\\p{L}])(?!bacalao|cacao|wenceslao|ssao|anaranjao|(?-i:Resucitao)|mercao|prao|mao(?![\\p{L}]))\\p{L}+[aá]o(?![\\p{L}])|\\p{L}['’](?:á|é|an|as|ha)(?![\\p{L}])")
 
 func _flat(v, out: PackedStringArray) -> void:
 	if v is String:
@@ -59,6 +59,9 @@ func run(t, g) -> void:
 		var own := PackedStringArray()
 		_flat(Loc.TX[k]["es"], own)
 		for i in range(lines.size()):
+			if i==0 and String(k).begins_with("ro_q_"):
+				if lines[i]!=own[i]: local.append("%s changed the word being asked" % k)
+				continue
 			var m := _local.search(lines[i])
 			if m != null:
 				local.append("%s «%s»" % [k, m.get_string()])

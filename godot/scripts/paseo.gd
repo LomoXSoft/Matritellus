@@ -1186,6 +1186,9 @@ func _statue(at: Vector3, pond: float, f: float) -> void:
 	var figure: Node3D = who.vis
 	who.remove_child(figure)
 	who.free()
+	# A fixed statue never crosses a doorway. Keep its pose, without the
+	# live neighbour lighting script, so the place can be baked for shipping.
+	figure.set_script(null)
 	var jar := Vector3(0.7, 1.12, 0.02)                  # the pitcher, its mouth tipped out and down
 	var d := Vector3(0.75, -0.55, 0.3).normalized()
 	var turn := Quaternion(Vector3.UP, d)

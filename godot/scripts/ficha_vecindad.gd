@@ -162,12 +162,26 @@ func refresh(logo: int, selected: int, tab: int) -> void:
 func portrait_rect() -> Rect2:
 	return Rect2(print_area.position + WINDOW.position,WINDOW.size)
 
+# Measure once per outfit, before any turn. Keep the usual scale for short
+# and average figures, but leave room for a high crown on a tall character.
+var _portrait_height := 1.03
+var _pixels_per_unit := 181.0
+
+func fit_model(actor) -> void:
+	var top := 0.0
+	for part in actor.neck.get_children():
+		if part is MeshInstance3D and part.visible:
+			var bounds: AABB = part.transform*part.get_aabb()
+			top = maxf(top,bounds.end.y)
+	top *= actor.size
+	_portrait_height = 1.03+maxf(top-2.10,0.0)*0.5
+	_pixels_per_unit = minf(181.0,(WINDOW.size.y-55.0)/maxf(2.1,top))
+
 func frame_camera(camera: Camera3D, feet: Vector3) -> void:
-	# A stable scale in canvas pixels, independent of the window's aspect ratio.
-	var centre := feet + Vector3.UP * 1.03
+	var centre := feet + Vector3.UP * _portrait_height
 	var focal := get_viewport_rect().size.y * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
-	var delta := (portrait_rect().get_center() - get_viewport_rect().size * 0.5) / 181.0
-	camera.global_position = centre - camera.global_basis * Vector3(delta.x,-delta.y,-focal / 181.0)
+	var delta := (portrait_rect().get_center() - get_viewport_rect().size * 0.5) / _pixels_per_unit
+	camera.global_position = centre - camera.global_basis * Vector3(delta.x,-delta.y,-focal / _pixels_per_unit)
 
 func restore() -> void:
 	resized.disconnect(_layout)

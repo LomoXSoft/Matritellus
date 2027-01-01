@@ -231,7 +231,7 @@ func _guest(i: int) -> void:
 # The same neighbours sit at the table and appear in the Agenda.
 const TABLE_LOOKS := {
 	"facundo":{"shirt":IRIS,"scale":0.94,"hair":0xccccbd,"skin":0xe9b58c,"hat":"beret","hair_style":0,
-		"glasses":2,"face":1,"top":6,"brows":1,"eye_color":0x2f6bb5,"shoes":0x42382e},
+		"head_shape":2,"ears":2,"glasses":2,"face":12,"top":6,"brows":6,"eye_color":0x2f6bb5,"shoes":0x42382e},
 	"raimundo":{"shirt":0x477450,"scale":0.94,"hair":0x99978f,"skin":0xe9b58c,"hat":"","hair_style":3,
 		"glasses":1,"face":5,"top":1,"brows":1,"eye_color":0x382a20,"shoes":0x42382e},
 	"asuncion":{"shirt":0x783c64,"scale":0.95,"hair":0x807778,"hair_style":1,"skin":0xf0b584,

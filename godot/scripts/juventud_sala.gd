@@ -26,6 +26,7 @@ var enter_key := "ci_enter"
 var closed_key := "ci_shut"
 var panel
 var visitors := []
+var table_props: Node3D
 var site: Dictionary
 var radius2: float
 var G
@@ -53,13 +54,20 @@ func prepare_visit(on: bool) -> void:
 		return
 	if body==null:
 		_hall()
-		_tables()
 		_counter(-1)
 		_counter(1)
 		_commit()
 		for child in get_children():
 			if child is VisualInstance3D:
 				child.layers = INDOORS
+		# The wheel's reverse angle looks through the games tables. Keep
+		# their visuals together so the broadcast can fold them away.
+		table_props = Node3D.new()
+		add_child(table_props)
+		_tables()
+		_commit_merged(table_props)
+		for child in table_props.get_children():
+			if child is VisualInstance3D: child.layers = INDOORS
 		MapData.decks.append(site)
 		panel = preload("res://scripts/recreo.gd").new()
 		panel.setup(G,self)

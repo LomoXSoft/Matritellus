@@ -27,6 +27,7 @@ flowchart LR
   vizum[&quot;A falta de pan...&quot;]:::historia
   koke[&quot;El nuevo piloto del Kokas&quot;]:::historia
   xandro[&quot;La primera carrera del Xandro&quot;]:::historia
+  universidad[&quot;Sentando cátedra&quot;]:::historia
   eco[&quot;Mascarillas pa los abuelos&quot;]:::historia
   estacion[&quot;La Estación No Se Cierra&quot;]:::historia
   juani[&quot;La aparición del cementerio&quot;]:::historia
@@ -39,6 +40,8 @@ flowchart LR
   autos[&quot;La noche de los cochecillos largos&quot;]:::historia
   coartadas[&quot;Aquí no ha pasao ná&quot;]:::historia
   rosco[&quot;El último rosco&quot;]:::historia
+  descansemos[&quot;Que en paz descansemos&quot;]:::historia
+  cierre[&quot;Saber de quién eres&quot;]:::historia
   menu[&quot;El menú de la Josefa&quot;]:::encargo
   luis[&quot;En el amor y en kebab&quot;]:::encargo
   recress[&quot;Un torneo en los Galaxy Recress&quot;]:::encargo
@@ -56,6 +59,11 @@ flowchart LR
   azafran[&quot;El azafrán&quot;]:::fondo
   cacas[&quot;Las mierdas de perro&quot;]:::fondo
   rey_bomba[&quot;El rey de la bomba&quot;]:::encargo
+  ultima[&quot;Una y nos vamos&quot;]:::encargo
+  asuntos[&quot;Asuntos propios&quot;]:::encargo
+  palmos[&quot;Por dos palmos&quot;]:::encargo
+  hipoteca[&quot;Hasta que la hipoteca nos separe&quot;]:::encargo
+  expo[&quot;No va a venir ni Dios&quot;]:::encargo
   pisto[&quot;Fuera menester&quot;]:::encargo
   toalla_heredia[&quot;Hay clases y «clases»&quot;]:::encargo
   bego[&quot;La última noche de la Bego&quot;]:::encargo
@@ -85,11 +93,13 @@ flowchart LR
   herencia --&gt; vizum
   vizum --&gt; koke
   koke --&gt; xandro
+  xandro --&gt; universidad
   xandro --&gt; eco
   eco --&gt; estacion
   estacion --&gt; juani
   juani --&gt; careta
   careta --&gt; trapos
+  universidad --&gt; trapos
   trapos --&gt; mazo
   mazo --&gt; sintrom
   sintrom --&gt; archivo
@@ -97,6 +107,8 @@ flowchart LR
   olivas --&gt; autos
   autos --&gt; coartadas
   coartadas --&gt; rosco
+  rosco --&gt; descansemos
+  descansemos --&gt; cierre
   movil --&gt; menu
   menu --&gt; luis
   puente --&gt; recress
@@ -111,6 +123,9 @@ flowchart LR
   herencia --&gt; casa
   puente --&gt; pintadas
   eco --&gt; cacas
+  recress --&gt; asuntos
+  herencia --&gt; palmos
+  puente --&gt; expo
   sintrom --&gt; bego
   movil --&gt; box
   menu --&gt; rina
@@ -130,14 +145,15 @@ flowchart LR
 <tr class='historia'><td>El móvil de la Josefa</td><td>historia</td><td>Tía Paca (llamada)</td><td>El velatorio</td><td>a la mañana siguiente</td><td>+2500 y −2485 € (las pesetas), +10 confianza (Josefa); abre el negocio informática</td></tr>
 <tr class='historia'><td>El puente del Alberto</td><td>historia</td><td>Alberto</td><td>El móvil de la Josefa</td><td>al volver con Josefa</td><td>10 €; empiezan los Puntos Cívicos</td></tr>
 <tr class='historia'><td>Hacienda somos todos</td><td>historia</td><td>Tía Paca (llamada)</td><td>El puente del Alberto</td><td>15 min de juego después del puente: la Paca te cuenta la deuda y cómo ganar dinero</td><td>la deuda de la casa (10.000 €); abre los trabajos y la venta de azafrán</td></tr>
-<tr class='historia'><td>A falta de pan...</td><td>historia</td><td>Josefa (llamada)</td><td>Hacienda somos todos</td><td>lejos de la Paca tras la charla del curro</td><td>20 € pa ropa decente; abre las tiendas de ropa</td></tr>
+<tr class='historia'><td>A falta de pan...</td><td>historia</td><td>Josefa (llamada)</td><td>Hacienda somos todos</td><td>lejos de la Paca tras la charla del curro</td><td>60 € pa ropa decente y la pista de las hechuras. Abre las tiendas de ropa</td></tr>
 <tr class='historia'><td>El nuevo piloto del Kokas</td><td>historia</td><td>Koke el Kokas (llamada)</td><td>A falta de pan...</td><td>1 h de juego después del Vizum</td><td>+5 PC; el taxi pasa a minijuego</td></tr>
 <tr class='historia'><td>La primera carrera del Xandro</td><td>historia</td><td>Xandro</td><td>El nuevo piloto del Kokas</td><td>al pasar el taxi; llama a las 4 h</td><td>+5 PC con el podio; carreras diarias</td></tr>
+<tr class='historia'><td>Sentando cátedra</td><td>historia</td><td>Asunción y Felipe (Universidad Comunal)</td><td>La primera carrera del Xandro</td><td>Tras el podio de Xandro, en paralelo a la estación. Abre el aula por 10 P.C. y aprende pleita antes de Los trapos sucios.</td><td>5 P.C., un serijo y taller de pleita con donaciones (hasta 5 P.C. al día)</td></tr>
 <tr class='historia'><td>Mascarillas pa los abuelos</td><td>historia</td><td>El Ecoletas</td><td>La primera carrera del Xandro</td><td>al hacer podio con Xandro; llama a las 2 h</td><td>+10 PC y las bolsas</td></tr>
 <tr class='historia'><td>La Estación No Se Cierra</td><td>historia</td><td>Alberto (llamada)</td><td>Mascarillas pa los abuelos</td><td>2 h de juego después del Ecoletas: llama el Alberto; convence a Felipe, al Ecoletas y al alcalde (+1 PC cada uno si te faltan los 30); junta 30 PC y paga en el cartel de la estación</td><td>la inauguración; +5 PC y +10 confianza (Alberto); abre la estación, sus autobuses y los perchos; 3 h después llama Koke a quejarse</td></tr>
 <tr class='historia'><td>La aparición del cementerio</td><td>historia</td><td>Juani La Apariciones (cementerio)</td><td>La Estación No Se Cierra</td><td>tras la estación (el Alberto la nombra al dar las gracias): habla con la Juani en el cementerio, te pregunta si crees en espíritus y te da su cámara; de noche (21:00–7:00) se caza: tres sombras en el centro de la cámara (una vieja, un perro, el conserje) y la escena del Tío Gerardo enharinado</td><td>+5 PC y +10 confianza (Juani); la cámara de vídeo (objeto clave: primera persona con REC)</td></tr>
 <tr class='historia'><td>Una careta pa&#x27;l Eusebio</td><td>historia</td><td>El Eusebio (por teléfono) y La Maruja (plaza)</td><td>La aparición del cementerio</td><td>tras la Juani, una mañana (7:00–10:00) llama el Eusebio: recoge a la Maruja en la plaza (antes de las 12:30) y llévala a Camuñas, en coche por la A-4 o en autobús (pagas los dos billetes); en la plaza del Reloj ve los Pecados y Danzantes (9:30–13:30); compra una careta en el puesto del Pecado (15, 15 y 30 €) y vuelve al kiosco. Si llegáis tarde, otra mañana</td><td>+5 PC y +10 confianza (Eusebio y Maruja); la careta comprada queda en tu armario y el Eusebio se la pone ese día</td></tr>
-<tr class='historia'><td>Los trapos sucios de la Eufrasia</td><td>historia</td><td>La Maruja (llamada y plaza)</td><td>Una careta pa&#x27;l Eusebio</td><td>desde la mañana siguiente a la careta (8–12), habla con la Maruja, la Josefa y la Paca. Identifica el aparador en Cash Mover y guarda la distribución con él colocado en casa.</td><td>+5 PC, aparador de la Eufrasia y la libreta de la difunta</td></tr>
+<tr class='historia'><td>Los trapos sucios de la Eufrasia</td><td>historia</td><td>La Maruja (llamada y plaza)</td><td>Una careta pa&#x27;l Eusebio, Sentando cátedra</td><td>Tras aprender pleita, desde la mañana siguiente a la careta (8–12), habla con la Maruja, la Josefa y la Paca. Identifica el aparador en Cash Mover y guarda la distribución con él colocado en casa.</td><td>+5 PC, aparador de la Eufrasia y la libreta de la difunta</td></tr>
 <tr class='historia'><td>A Dios rogando y con el mazo dando</td><td>historia</td><td>La Josefa</td><td>Los trapos sucios de la Eufrasia</td><td>Tras leer la libreta, coteja los recibos de la Josefa, ayuda a Reme la Taquillera, participa en los recortes y recupera la máquina de coser.</td><td>5 PC, concurso de recortes y portada en la hemeroteca</td></tr>
 <tr class='historia'><td>La ruta del Sintrom</td><td>historia</td><td>Tía Paca</td><td>A Dios rogando y con el mazo dando</td><td>Desde la mañana siguiente a la máquina, de 8 a 14. Comisión del centro de día, tres apoyos y fiesta en Cavernas de 18 a 23.</td><td>5 PC, ficha del ropero y lista, turnos de barra, ropero y baile, tardeo de los domingos y encargo de Bego</td></tr>
 <tr class='historia'><td>¿Y tú de quién eres?</td><td>historia</td><td>Diurno Correa</td><td>La ruta del Sintrom</td><td>Dos días después del tardeo, de lunes a viernes de 8 a 14. Recoge las cartas, reparte con Salva y Chechu y participa en Radio Patio.</td><td>5 PC, calco de la Maruja, portada, dos repartos de Correa y concurso en el Centro de Información Juvenil</td></tr>
@@ -145,18 +161,25 @@ flowchart LR
 <tr class='historia'><td>La noche de los cochecillos largos</td><td>historia</td><td>Koke el Kokas</td><td>La parte de la Eufrasia</td><td>Tras la cooperativa, habla con el Koke en el ferial. Pasa por el ropero de Cavernas y la taquilla de la plaza de toros.</td><td>5 PC, entrada con las carreras y portada en la hemeroteca</td></tr>
 <tr class='historia'><td>Aquí no ha pasao ná</td><td>historia</td><td>El alcalde</td><td>La noche de los cochecillos largos</td><td>La mañana siguiente a la noche del taxi, el alcalde llama. Recoge el acta y enséñale a cada vecino la prueba que tumba su coartada: cuatro puertas un día y cinco al siguiente.</td><td>5 PC, la cinta de la entrada y portada</td></tr>
 <tr class='historia'><td>El último rosco</td><td>historia</td><td>La Paca</td><td>Aquí no ha pasao ná</td><td>Al tener la cinta. Mírala en tu casa, pide en Radio Patio (16–22) el programa de aquella noche y vuelve a mirarla.</td><td>5 PC, portada y el rosco de palabros en Radio Patio</td></tr>
+<tr class='historia'><td>Que en paz descansemos</td><td>historia</td><td>La Maruja</td><td>El último rosco</td><td>La mañana siguiente a ver la cinta entera. Enséñasela a la Maruja en la plaza (9–21), sube al templete y saca los papeles por su orden: el último es la cinta.</td><td>10 PC, +20 de confianza con los quince vecinos que hablan y portada</td></tr>
+<tr class='historia'><td>Saber de quién eres</td><td>historia</td><td>Nadie: tu cama</td><td>Que en paz descansemos</td><td>La noche después de la plaza. Duerme en tu casa, a la hora que sea, y al despertar sal a la calle.</td><td>Tu nombre en la calle, el título y los créditos</td></tr>
 <tr class='encargo'><td>El menú de la Josefa</td><td>encargo</td><td>Josefa</td><td>El móvil de la Josefa</td><td>con el negocio informática</td><td>20 €, +10 confianza, 3 PC; abre los restaurantes</td></tr>
 <tr class='encargo'><td>En el amor y en kebab</td><td>encargo</td><td>Don Luis</td><td>El menú de la Josefa</td><td>con los restaurantes, con el kebab abierto</td><td>30 €, +10 confianza, 3 PC y un kebab</td></tr>
 <tr class='encargo'><td>Un torneo en los Galaxy Recress</td><td>encargo</td><td>Alberto</td><td>El puente del Alberto</td><td>con el puente abierto, o te llama 12 h después</td><td>200 €, 3 PC; abre el Recress y sus juegos</td></tr>
 <tr class='encargo'><td>Partidas en la cabeza</td><td>encargo</td><td>el alcalde</td><td>Un torneo en los Galaxy Recress</td><td>después del torneo</td><td>+5 confianza o nada; abre el ajedrez humano</td></tr>
 <tr class='encargo'><td>El jamón de los jueves</td><td>encargo</td><td>un vecino conocido (llamada)</td><td>El menú de la Josefa</td><td>los jueves de 8 a 12</td><td>20 €, +10 confianza, 3 PC</td></tr>
 <tr class='encargo'><td>Un paquete pa la Tomasa</td><td>encargo</td><td>Tomasa Malvora</td><td>—</td><td>con los chinos abiertos, desde el principio</td><td>10 €, +10 confianza, 3 PC y 3 pitillos</td></tr>
-<tr class='encargo'><td>Los bacaladitos de la Pili</td><td>encargo</td><td>La Pili</td><td>Hacienda somos todos</td><td>después de la herencia, de 8 a 22</td><td>50 € y 30 PC</td></tr>
-<tr class='encargo'><td>Que no salga de aquí</td><td>encargo</td><td>La Pili</td><td>Los bacaladitos de la Pili</td><td>Una vez al día, de 8 a 22 h, desde el día siguiente a Los bacaladitos de la Pili</td><td>5 PC y 2 de confianza</td></tr>
+<tr class='encargo'><td>Los bacaladitos de la Pili</td><td>encargo</td><td>La Pili</td><td>Hacienda somos todos</td><td>después de la herencia, de 8 a 22</td><td>50 € y 5 PC</td></tr>
+<tr class='encargo'><td>Que no salga de aquí</td><td>encargo</td><td>La Pili</td><td>Los bacaladitos de la Pili</td><td>Una vez al día, de 8 a 22 h, desde el día siguiente a Los bacaladitos de la Pili</td><td>3 PC y 2 de confianza</td></tr>
 <tr class='encargo'><td>Los pollos de Javi</td><td>encargo</td><td>Javi</td><td>El menú de la Josefa</td><td>martes y domingos</td><td>30–150 € y +2 confianza</td></tr>
 <tr class='encargo'><td>Las bragas de la Josefa</td><td>encargo</td><td>Josefa (llamada)</td><td>A falta de pan...</td><td>un martes de 8 a 12 con El Mercao&#x27; vendiendo, después del Vizum</td><td>+3 PC y +10 confianza; cuenta que hay mercao todos los martes</td></tr>
 <tr class='encargo'><td>El recao del martes</td><td>encargo</td><td>un vecino conocido (llamada)</td><td>Las bragas de la Josefa</td><td>los martes de 9 a 13 con El Mercao&#x27; vendiendo, desde el martes siguiente a las bragas de la Josefa; hay hasta el miércoles por la noche</td><td>+3 PC y +10 confianza; si no llega antes del jueves, -5 confianza y una llamada</td></tr>
 <tr class='encargo'><td>El rey de la bomba</td><td>encargo</td><td>Julito Tomate</td><td>—</td><td>Con el socorrista de la piscina de verano durante el baño</td><td>3 PC y confianza con Julito y Sinaí</td></tr>
+<tr class='encargo'><td>Una y nos vamos</td><td>encargo</td><td>El Solterón</td><td>—</td><td>Con 30 de confianza, el viernes o sábado por la noche en La Bondiguilla o en Cavernas</td><td>25 €, 15 PC y 20 de confianza</td></tr>
+<tr class='encargo'><td>Asuntos propios</td><td>encargo</td><td>Virginia «La primera dama»</td><td>Un torneo en los Galaxy Recress</td><td>Tras el torneo del Recress y con un 40 % de confianza con Virginia</td><td>50 €, 3 PC, bolso de la Primera Dama y banco de la Maruja</td></tr>
+<tr class='encargo'><td>Por dos palmos</td><td>encargo</td><td>Rufino y Gumersindo</td><td>Hacienda somos todos</td><td>Tras Hacienda somos todos, en las fincas del Camino de las Sierras</td><td>3 PC y portada en la hemeroteca</td></tr>
+<tr class='encargo'><td>Hasta que la hipoteca nos separe</td><td>encargo</td><td>La Futura Viuda</td><td>—</td><td>Conoce al matrimonio y juega un partido de tenis y otro de pádel. Habla con ella en el Oasis.</td><td>50 €, 5 PC y el retrato de boda</td></tr>
+<tr class='encargo'><td>No va a venir ni Dios</td><td>encargo</td><td>La Chiki</td><td>El puente del Alberto</td><td>Con el espray y 25 de confianza, junto al caballete de la plaza de 11 a 14</td><td>20 de confianza con La Chiki y 3 PC</td></tr>
 <tr class='encargo'><td>Fuera menester</td><td>encargo</td><td>Gachitas</td><td>—</td><td>Cuando cocina al aire libre o visita a la Chiki</td><td>40 de confianza con Gachitas</td></tr>
 <tr class='encargo'><td>Hay clases y «clases»</td><td>encargo</td><td>Mariajo Heredia</td><td>—</td><td>Con Mariajo en el césped de la piscina de verano</td><td>3 PC y confianza con Mariajo y Puri</td></tr>
 <tr class='encargo'><td>La última noche de la Bego</td><td>encargo</td><td>Bego la del Ropero</td><td>La ruta del Sintrom</td><td>Tras el tardeo, hablar con Bego en el guardarropa, hacer la foto en la azotea y entregársela abajo</td><td>2 PC</td></tr>

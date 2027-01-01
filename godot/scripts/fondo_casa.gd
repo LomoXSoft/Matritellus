@@ -40,6 +40,7 @@ const EDMUNDO_LOOK := {
 }
 
 var G
+var monedero
 var edmundo                     # Edmundo Monedero (npc.gd)
 var _rung := false              # (Paca's call asked for, this session: a load asks again if it was never answered)
 var _rung_h := -INF             # (when: if it never got through -- an errand had begun, the 112 emptied the line -- she rings
@@ -67,6 +68,7 @@ func setup(game) -> void:
 	edmundo.still = true
 	edmundo.away = true
 	edmundo.visible = false
+	monedero = preload("res://scripts/monedero.gd").new(G,edmundo)
 	restore()
 
 # ---------------- state ----------------
@@ -98,6 +100,7 @@ func next_step() -> int:
 	return built() + 1
 
 func restore() -> void:
+	monedero.reset()
 	_rung = false
 	_rung_h = -INF
 	_vizum_rung = false
@@ -252,6 +255,7 @@ func _bank_open() -> bool:
 func _place_edmundo() -> void:
 	if edmundo == null or not is_instance_valid(edmundo):
 		return
+	if G.paseos._in_dialogue(edmundo) or G.paseos.corrillo_with(edmundo) or edmundo.state in ["down","fly"]: return
 	var want := _bank_open()
 	if want and (edmundo.away or G.paseos.back(edmundo)):      # (back from a walk with the bank shut: paseos.gd)
 		var at := _edmundo_spot()
@@ -271,6 +275,7 @@ func _place_edmundo() -> void:
 	elif not want and not G.paseos.take(edmundo, G.world.bancosancho.bank_door if G.world.get("bancosancho") != null else Vector2.ZERO) and not edmundo.away and not G.sees(edmundo.p):
 		edmundo.away = true
 		edmundo.visible = false
+	if not want: monedero.outside()
 
 # ---------------- who has something for you ----------------
 ## (free_hands is not used: the same call as every other script's, for marcas.gd's loop over the register)
@@ -307,7 +312,7 @@ func talk(n) -> bool:
 		return false
 	var k := next_step()
 	if k > 0:
-		_offer(n, k)
+		if not G.folk.amistad.chat(n,_offer.bind(n,k)): _offer(n,k)
 		return true
 	if G.folk.amistad.chat(n): return true
 	var key := "casa_edm_patter"

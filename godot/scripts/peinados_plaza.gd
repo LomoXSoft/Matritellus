@@ -1,10 +1,11 @@
 extends RefCounted
 
-## Haircuts 52–55. Keep the same scalp and dye when a hat tucks the curls in.
+## Haircuts 52–56. Keep the same scalp and dye when a hat tucks the curls in.
 const MONO_BAJO := 52
 const PERMANENTE := 53
 const RULO_ALTO := 54
 const PUNTAS := 55
+const RAPADO_NUDO := 56
 const PANOS := ["panoleta","panoleta_lunares","panoleta_encaje","mantilla","mantilla_encaje"]
 const HEAD := Vector3.UP*1.38
 

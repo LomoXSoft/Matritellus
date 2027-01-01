@@ -56,6 +56,7 @@ func run(t,g) -> void:
 					g.set_time(17.0)
 					m._clerks_tick()
 					t._check(m.at_work(shop) and n.p.distance_to(shop.slot)<0.2,"Sales resume | "+label)
+	await _chelo(t,g,a,b)
 	g.weekday = 5
 	g.set_time(13.5)
 	g.player.p = far
@@ -74,10 +75,13 @@ func run(t,g) -> void:
 		n.sync()
 	# Use the live proximity scan, keeping the example reproducible for screenshots.
 	var previous: Array = p.stories.recent.duplicate()
-	p.stories.recent = ["vec_fruta_paseo","vec_espia"]
+	p.stories.recent = p.stories.PAIRS[PAIR].slice(1)
+	p.stories.recent.erase("che_pera")
 	p._corro_find()
-	p._corro_tick(0.4)
-	t._check(p.corrillo_with(a) and p.corrillo_with(b) and b.is_barking() and p.stories.last.get(PAIR)=="vec_tomates","Rivals use a street conversation")
+	p._corro_tick(1.52)
+	m.chelo.tick(0.01)
+	t._check(m.chelo._pear.visible and m.chelo._pear.get_parent()==b.inner,"Basilio offers his pear")
+	t._check(p.corrillo_with(a) and p.corrillo_with(b) and b.is_barking() and p.stories.last.get(PAIR)=="che_pera","Basilio tries to tell her with a pear")
 	if t.shots and p.corrillo_with(a):
 		g.phase = "selfshot"
 		g.player.sync()
@@ -92,24 +96,32 @@ func run(t,g) -> void:
 				a.tick_bark(p.CORRO_GAP)
 				b.tick_bark(p.CORRO_GAP)
 				p._corro_tick(p.CORRO_GAP)
+				m.chelo._exchange(p._talks.back())
 			t._check(a.is_barking()!=b.is_barking(),"Only one speaker at a time | "+str(i))
 			var shift := Vector3(axis.x,0,axis.y)*(-1.7 if i%2==0 else 1.7)
-			await t._view_at(centre-side*6.2+shift+Vector3.UP*0.85,centre,"fruteros_plaza_"+str(i),41.0)
+			await t._view_at(centre-side*5.25+shift*0.66+Vector3.UP*0.72,centre,"chelo_basilio_"+str(i),39.0)
 		g.player.show()
 		g.hud.play_ui.show()
 		g.phase = "free"
 	for i in (1 if t.shots else 4):
-		a.tick_bark(p.CORRO_GAP+0.5)
-		b.tick_bark(p.CORRO_GAP+0.5)
-		p._corro_tick(p.CORRO_GAP+0.5)
+		a.tick_bark(p.CORRO_GAP)
+		b.tick_bark(p.CORRO_GAP)
+		p._corro_tick(p.CORRO_GAP)
+		m.chelo.tick(p.CORRO_GAP)
 	t._check(not p.corrillo_with(a) and not p.corrillo_with(b),"Conversation ends")
 	for n in [a,b]:
 		t._check(p.strolling(n),"Walk after the conversation | %s, %s, %d nodes"%[n.id,m.outing.get(n.id),n.beat.size()])
 	var duo := {"a":a,"b":b}
 	p.stories.choose(duo,PAIR,g)
-	t._check(duo.a==b and duo.topic!="vec_tomates" and duo.scripted.size()==4,"Basilio starts a different exchange")
+	t._check(duo.a==b and duo.topic!="che_pera" and duo.scripted.size()==4,"Basilio starts a different exchange")
+	var cycle := ["che_pera",duo.topic]
+	for i in p.stories.PAIRS[PAIR].size()-3:
+		p.stories.choose(duo,PAIR,g)
+		if duo.topic not in cycle: cycle.append(duo.topic)
+	t._check(cycle.size()==12 and p.stories._fruit_left.is_empty(),"Twelve different exchanges before a repeat")
 	p.stories.recent = previous
 	p.stories.last.erase(PAIR)
+	_neighbours(t,g,a,b)
 	g.day_n = original[0]
 	g.weekday = original[1]
 	g.time = original[3]
@@ -120,3 +132,98 @@ func run(t,g) -> void:
 	g.chavisca = original[7]
 	g.player.sync()
 	m.settle()
+
+func _chelo(t,g,a,b) -> void:
+	var m = g.mostrador
+	var che = m.chelo
+	var p = g.paseos
+	g.weekday = 1
+	g.set_time(11.0)
+	m.settle()
+	a.show()
+	a.tick_bark(30)
+	var dir := Vector2(sin(a.h),cos(a.h))
+	g.player.p = a.p+dir*2.7
+	a.anim(false,0.1,0.0)
+	che.tick(1.6)
+	t._check(che._pear.visible and che._pear.get_parent()==a.inner and a.is_barking(),"Chelo weighs a pear at her stall")
+	if t.shots: await _portrait(t,g,a,"chelo_fruteria")
+	g.talk_npc = a
+	che.tick(0.1)
+	t._check(not che._pear.visible and not a.is_barking(),"Hand free and murmur stops on player interaction")
+	g.talk_npc = null
+	g.player.p = Vector2(7000,7000)
+	g.set_time(21.0)
+	m._clerks_tick()
+	g.time += 36
+	g.clock += 0.3
+	m._clerks_tick()
+	g.player.p = a.p+Vector2(3,0)
+	a.show()
+	a.anim(false,0.1,0.0)
+	che.tick(1.8)
+	t._check(che._sat and a.has_meta("whole_bench") and a._fl.rotation.x<0,"Tuesday bench and seated pose")
+	if t.shots and che._sat: await _portrait(t,g,a,"chelo_banco")
+	if che._sat:
+		var walkers := []
+		for i in 2:
+			var bystander = preload("res://scripts/npc.gd").new()
+			g.add_child(bystander)
+			bystander.p = a.p+che._seat.f*(1.4+i)
+			walkers.append(bystander)
+		a.tick_bark(30)
+		che._quiet = 0.0
+		walkers[0].age_years = 9
+		che.overheard(walkers[0],walkers[1])
+		t._check(not a.is_barking(),"No matchmaking with children")
+		walkers[0].age_years = 37
+		che.overheard(walkers[0],walkers[1])
+		t._check(a.is_barking() and a._label.text in Loc.t("chelo_oido"),"Chelo comments once the neighbours finish")
+		for x in walkers: x.free()
+		a.tick_bark(30)
+	g.clock += 0.7
+	che.tick(0.5)
+	t._check(not che._sat and not a.has_meta("whole_bench") and is_zero_approx(a._fl.rotation.x) and p.strolling(a),"Chelo releases the seat and walks")
+	g.weekday = 3
+	g.clock = 20.6
+	t._check(m._plan(a.id)[0]=="fruteros" and m._plan(b.id)[0]=="fruteros","Thursday terrace after both shutters close")
+	che._clear_pose()
+
+func _portrait(t,g,a,file: String) -> void:
+	g.phase = "selfshot"
+	g.player.sync()
+	g.hud.play_ui.hide()
+	g.player.hide()
+	g.lights.tick(0.5,a.p)
+	var centre: Vector3 = a.global_position+Vector3.UP*1.46
+	var d := Vector3(sin(a.h),0,cos(a.h))
+	await t._view_at(centre+d*4.82+Vector3.UP*0.56+d.cross(Vector3.UP)*1.22,centre,file,42)
+	g.player.show()
+	g.hud.play_ui.show()
+	g.phase = "free"
+
+func _neighbours(t,g,a,b) -> void:
+	var stories = preload("res://scripts/corrillos.gd").new()
+	var missing := []
+	var actors: Dictionary = g.named.duplicate()
+	var extras := []
+	for id in preload("res://scripts/descanso_reparto.gd").CLOTHES:
+		if actors.has(id): continue
+		var courier = preload("res://scripts/npc.gd").new()
+		courier.id = id
+		actors[id] = courier
+		extras.append(courier)
+	var count := 0
+	for id in actors:
+		if id in [a.id,b.id,"goat"]: continue
+		count += 1
+		var other = actors[id]
+		var key: String = g.paseos._pair(a,other)
+		for pair in [[a,other],[other,a]]:
+			var c := {"a":pair[0],"b":pair[1]}
+			stories.choose(c,key,g)
+			var author = other if id in ["angelus","juani","venancio"] else a
+			if c.a!=author or (c.topic!="che_"+id and not c.topic.ends_with("_frutera_cajal")) or not c.scripted is Array or c.scripted.size()!=4:
+				missing.append([id,c.topic])
+	t._check(missing.is_empty(),"Chelo has personal dialogue with %d neighbours in either order, plus Basilio. Missing %s"%[count,missing])
+	for x in extras: x.free()

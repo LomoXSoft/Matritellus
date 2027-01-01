@@ -133,6 +133,7 @@ func _look_from(from: Vector2, at: Vector2, n: int, high := 6.0) -> void:
 func _museum(start: Vector2, along: Vector2) -> void:
 	var side := Vector2(-along.y, along.x)
 	var kinds: Array = CarS.SPECS.keys()
+	kinds.erase("basura") # Night service only.
 	for k in range(kinds.size()):                 # the cars, in two rows across the camera's view
 		var c = CarS.new()
 		G.add_child(c)

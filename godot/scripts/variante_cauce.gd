@@ -105,6 +105,8 @@ static func _row(n: Vector2,s: Vector2,sn: float,ss: float,ys: float,bed: float,
 	return PackedVector3Array([_on(n,y0),_on(n+u*sn*0.5,lerpf(y0,foot,mn)),_on(n+u*sn,foot),_on(n+u*(sn+step),bed),
 		_on(s-u*(ss+step),bed),_on(s-u*ss,foot),_on(s-u*ss*0.5,lerpf(ys,foot,ms)),_on(s,ys)])
 
+const Descenso := preload("res://scripts/perfil_descenso.gd")
+
 ## the stream's rows every PASO metres or so: [points, whether the stretch that starts here has concrete banks (n, s)]
 static func rows(table: Array) -> Array:
 	var out := []
@@ -132,6 +134,9 @@ static func rows(table: Array) -> Array:
 			var bed: float = lerpf(a[4],b[4],f) if a.size()>4 else _curve(LECHO,x)
 			out.append([_row(n,s,lerpf(a[2],b[2],f),lerpf(a[3],b[3],f),ys,bed,x if by_x else run+f*ln),hard[0],hard[1]])
 		run += ln
+	if table.size()==Trazo.ALTO.size() and table[0][0]==Trazo.ALTO[0][0]:
+		for row in out:
+			Descenso.cut(row[0])
 	return out
 
 ## the ditch: four points a row, from the road's side to the track's

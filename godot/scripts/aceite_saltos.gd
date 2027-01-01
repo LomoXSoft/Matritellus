@@ -2,7 +2,7 @@ extends RefCounted
 ## Jumps for the oil run (the user, 30 Nov 2026: "Añadir contenedores y remolques rampa en arroyuelo alto durante la
 ## misión del aceite. Así el jugador puede saltar un poco en esa misión"). While the oil is being loaded and taken to
 ## the kiosk (the story's steps "load" and "deliver"), the Calle del Arroyuelo Alto has tipping trailers at the kerb, their
-## tailgates the way you drive from the cooperative, and rows of the big kerb bins to go through. They go once the oil
+## tailgates the way you drive from the cooperative, and rows of stacked olive bins to go through. They go once the oil
 ## has been delivered (or the mission left), when you are not looking at them. Each jump pays (game.gd jump_prize).
 ## Nothing of it is saved: it is there whenever those steps are.
 ## Two trailers of the three spots, the first and the last you come to from the cooperative, and a tractor before the
@@ -118,15 +118,14 @@ func build() -> void:
 			if not _free_spot(at, 7.0, spots) or not _free_spot(at + u * (HITCH + 2.0), 4.0):
 				continue
 			spots.append([at, u, at.distance_to(from)])
-		# a row of the big bins across the far kerb, a little after it: to go through, or to land on
+		# a row of olive bins across the far kerb, a little after it: to go through, or to land on
 		if rows < BIN_ROWS and L >= 30.0:
 			var at2: Vector2 = a + u * L * 0.55 + right * hw * 0.55
 			if _free_spot(at2, 4.0):
 				for k in range(4):
 					var bp: Vector2 = at2 + u * (k - 1.5) * 1.6
-					var bin = G.props._prop("container", bp, atan2(right.x, right.y), k)
+					var bin = G.props._prop("cosecha", bp, atan2(right.x, right.y), k, true)
 					if bin != null:
-						bin.set_meta("heat", 0.5)        # (the Tricornios have better things to do today)
 						_bins.append(bin)
 				rows += 1
 	# of the spots, the first you come to and the last; a tractor before each
@@ -135,7 +134,7 @@ func build() -> void:
 	for k in range(keep.size()):
 		var at: Vector2 = keep[k][0]
 		var u: Vector2 = keep[k][1]
-		var body = G.props._trailer(at, atan2(u.x, u.y), TIPPED)
+		var body = G.props.jump_models.place(G.props, "oliva" if k == 0 else "almagra", at, atan2(u.x, u.y), TIPPED)
 		body.set_meta("p", at)
 		_bodies.append(body)
 		_ramp_rows.append(G.props.ramps[G.props.ramps.size() - 1])

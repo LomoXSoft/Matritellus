@@ -11,6 +11,8 @@ const SOBRECAMISA := 105
 const CHIKI := 106
 const ULTIMA := CHIKI
 const GANCHILLO := 111 # 107 to 110 belong to the tennis outfits
+const X_PROPIACION := 114 # Ángelus's vest and raincoat are 112 and 113.
+const WASHED_BLACK := 0x19181d
 const DENIM := 0x396692
 const TEE := 0xf3f1ea
 const BLACK_WOOL := 0x19191e
@@ -22,6 +24,7 @@ static var cuts := {}
 static var prints := {}
 
 static func pad(k: int) -> float:
+	if k == X_PROPIACION: return 0.032
 	if k in COATS or k in [58,GANCHILLO]:
 		return 0.075
 	if k in JACKETS or k >= 91 or k in DRESSES:
@@ -44,9 +47,10 @@ static func cut(k: int, lift: float) -> ArrayMesh:
 		hem = 0.56
 	elif k == 70:
 		hem = 0.205
-	var high := 0.48 if low else 0.995
+	# Separate skirts start under the belt, with the pleats below its edge.
+	var high := (0.452 if skirt else 0.48) if low else 0.995
 	var cols := 48 if skirt or k == MANCHEGA else 24
-	var rows := 12 if k in [58,MANCHEGA] else 4
+	var rows := 12 if k in [58,MANCHEGA,X_PROPIACION] else 4
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in range(-1,rows+2):
@@ -56,7 +60,7 @@ static func cut(k: int, lift: float) -> ArrayMesh:
 			var u := float(i)/cols
 			var a := (u if k==CHIKI else u-0.5)*TAU # jacket seam under the buttons
 			var flare := 0.0
-			if skirt:
+			if skirt and not (low and j==rows):
 				flare = pow(maxf(0,(0.6-y)/0.42),1.6)*(0.145 if k == 68 else 0.08)
 				if k in [68,87,-5]:
 					flare += 0.024*(i%2)*(1.0-t)
@@ -154,12 +158,16 @@ static func fabric_colour(k: int,colour: int) -> int:
 	match k:
 		98: return 0xffc124
 		99: return 0x222134
+		X_PROPIACION: return WASHED_BLACK
 		CHIKI: return DENIM
 		MANCHEGA: return BLACK_WOOL
 	return colour
 
 static func top(c, k: int, colour: int, skin: int) -> void:
 	var g: float = c._girth
+	if k == X_PROPIACION:
+		preload("res://scripts/camiseta_edmundo.gd").dress(c,cut(k,0.012))
+		return
 	var dark: int = c._mix(colour,INK,0.48)
 	var light: int = c._mix(colour,CREAM,0.4)
 	var trim := INK if Parts.col(colour).get_luminance() > 0.58 else CREAM
@@ -378,18 +386,33 @@ static func _special(c, k: int, colour: int, lift: float) -> void:
 				if by > low+0.03:
 					c._dot(button,0.29,by,0.017,0.55,lift+0.004*g+0.016)
 
-static func bottom(c, k: int, top_id: int) -> void:
+# The waistband follows the cloth, not the room reserved for necklaces and
+# other accessories. Leave the bulk of thick jackets above the belt.
+static func waist(top_id: int) -> float:
+	if top_id==69: return 0.0 # cropped top
+	if top_id==70: return 0.028 # flared hem
+	if (top_id>=31 and top_id<=ULTIMA) or top_id in [GANCHILLO,X_PROPIACION]:
+		return pad(top_id)-0.02
+	match top_id:
+		12,13,14,28: return 0.035
+		2,15,16,17,20,24,27: return 0.02
+		5,11,18,19: return 0.012
+	return 0.0
+
+static func bottom(c, k: int, top_id: int, first_piece: int) -> void:
 	if k <= 0 or k > 8 or top_id == MANCHEGA:
 		return
 	var colour: int = [0,0x345989,0x865633,0x303141,0x253147,0x76344b,0xa5303b,0x486598,0x4d5539][k]
-	var lift: float = maxf(0.031,c._top_pad(top_id)+0.01)
+	var seam := waist(top_id)
+	c.Silhouette.tuck_since(c,first_piece,seam)
+	var lift := seam+0.004
 	cloth(c,-k,colour,lift)
-	c._band(0x302728,0.47,0.042,lift+0.009)
-	c._dot(GOLD,0,0.47,0.021,0.5,(lift+0.022)*c._girth)
+	c._band(0x302728,0.47,0.042,lift+0.003)
+	c._dot(GOLD,0,0.47,0.021,0.5,(lift+0.009)*c._girth)
 	if k in [1,2,3,4,8]:
-		c._strip(INK,0,0.247,0.451,0.017,lift*c._girth+0.005)
+		c._strip(INK,0,0.247,0.45,0.017,lift*c._girth,0.006)
 		for side in [-1,1]:
-			c._strip(CREAM if k==4 else INK,side*1.38,0.248,0.46,0.025,(lift+0.007)*c._girth)
+			c._strip(CREAM if k==4 else INK,side*1.38,0.248,0.45,0.025,(lift-0.001)*c._girth,0.006)
 			if k == 8:
 				pocket(c,side*0.82,0.35,0x656c45,0x434c31,lift*c._girth+0.008)
 	elif k == 6:

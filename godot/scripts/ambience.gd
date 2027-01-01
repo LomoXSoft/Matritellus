@@ -68,6 +68,20 @@ func hold(on: bool) -> void:
 		_held.clear()
 		_anchor()                                # (the station waited with the song: it goes on from there, not from the clock)
 
+## Stop before the last audio mix. In Movie Maker the mixer has already stopped
+## by the time the autoload leaves the tree, even for paused loops.
+func stop_all() -> void:
+	for i in _fades.size():
+		if _fades[i] != null:
+			_fades[i].kill()
+			_fades[i] = null
+	_held.clear()
+	_track = ""
+	_duck = 0.0
+	for p in get_children():
+		if p is AudioStreamPlayer:
+			p.stop()
+
 # ---------------- the car radio ----------------
 ## where the station folders are: beside the game's own program if it has been exported, otherwise in the project
 func radio_root() -> String:

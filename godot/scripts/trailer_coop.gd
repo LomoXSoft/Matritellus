@@ -1780,4 +1780,4 @@ func _finish() -> void:
 	if get_viewport() != null:
 		get_viewport().disable_3d = false
 	print("COOP_TRAILER OK (0 failed)")
-	get_tree().quit(0)
+	g._quit_app()

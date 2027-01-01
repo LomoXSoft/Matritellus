@@ -19,6 +19,7 @@ var _gas := 0.0
 ## Each make of car has its own engine and its own horns; the synthetic sounds above stay as the fallback.
 const VEH := "res://assets/audio/vehiculos/"
 const ENGINES := {"gaseosas": "motor_vw_t4", "primo": "motor_vw_t4", "brofost": "motor_vw_t4", "panda": "motor_mini", "cuatrolatas": "motor_mini", "pitufo": "motor_peugeot107", "z15": "motor_vw_t4", "kokas": "motor_escape_roto", "tractor": "motor_tractor", "yondir": "motor_maquinaria",
+	"basura": "motor_iveco",
 	"tunero": "motor_escape_roto", "julietta": "motor_peugeot308", "grua": "motor_iveco", "tricornio": "motor_peugeot308"}
 ## (the Julietta had the Aston Martin's, but that recording is one car going past, revving up: looped, it sounded like
 ## an engine starting over and over, even flat out -- the user, 15 Nov 2026. A steady idle, pitched up, instead)
@@ -26,6 +27,7 @@ const ENGINE_PITCH := {"julietta": 1.22, "cuatrolatas": 0.90}
 ## (the Z15's and the Kokas's "claxon_furgoneta_1" is gone: it is mostly the street's noise, and pressed it sounded like
 ## traffic going by with no horn in it -- the user, 1 Dec 2026)
 const HORNS := {"gaseosas": ["claxon_pickup_1"], "primo": ["claxon_coche_2"], "brofost": ["claxon_pickup_1"], "panda": ["claxon_coche_1", "claxon_coche_3", "claxon_coche_4"], "cuatrolatas": ["claxon_coche_1", "claxon_coche_3"], "pitufo": ["claxon_coche_2"], "z15": ["claxon_autobus", "claxon_pickup_1"], "kokas": ["claxon_coche_5", "claxon_coche_1"],
+	"basura": ["claxon_aire"],
 	"tractor": ["claxon_tractor", "claxon_tractor_protesta_1"], "yondir": ["claxon_aire"], "tunero": ["claxon_coche_5", "claxon_coche_2"],
 	"edison": ["claxon_coche_5"], "julietta": ["claxon_coche_4"], "grua": ["claxon_pickup_1", "claxon_pickup_2", "claxon_pickup_3"], "tricornio": ["claxon_coche_3"], "fiambre": ["claxon_autobus"]}
 const SCREECHES := ["frenazo_1", "frenazo_2", "frenazo_3", "frenazo_4", "frenazo_5"]
@@ -86,6 +88,16 @@ func hold(on: bool) -> void:
 
 func held() -> bool:
 	return not _held.is_empty()
+
+## Like Ambience, let the last mix release any effects still playing at exit.
+func stop_all() -> void:
+	_jingle_generation += 1
+	_held.clear()
+	for p in _horns:
+		_horn_kill(p)
+	for p in get_children():
+		if p is AudioStreamPlayer:
+			p.stop()
 
 ## The horn of that make of car (one of its own, at random). `vol_db`: louder for yours, quieter for the traffic's.
 ## Returns false if it has no recording (the caller then beeps as before).
@@ -264,9 +276,16 @@ func beep(freq: float, dur := 0.08, wave := 0, vol_db := -14.0, slide := 0.0) ->
 func noise(dur := 0.3, vol_db := -8.0) -> void:
 	beep(100.0, dur, 4, vol_db)
 
+# Even the first note (a zero-second timer) can fire after stop_all() in the last frame.
+var _jingle_generation := 0
+
 func jingle(notes: Array, step := 0.11) -> void:
 	for i in range(notes.size()):
-		get_tree().create_timer(i * step).timeout.connect(beep.bind(float(notes[i]), 0.16, 1, -9.0))
+		get_tree().create_timer(i * step).timeout.connect(_jingle_note.bind(_jingle_generation, float(notes[i])))
+
+func _jingle_note(generation: int, freq: float) -> void:
+	if generation == _jingle_generation:
+		beep(freq, 0.16, 1, -9.0)
 
 ## "Wah, wah, wah, waaaah": the sad trombone, for a repeat out of a gumball machine (gacha.gd). Made here, not
 ## recorded: four notes going down a semitone at a time, a brassy buzz through a mute that opens and closes on each

@@ -303,19 +303,6 @@ func _spots() -> void:
 	if _flower != null:
 		_flower.visible = out
 
-## Forward+ in Godot 4.7 can keep a light paired to a mesh after the mesh
-## changes layers. Unpair while the old mask is still in effect. Both changes
-## happen before drawing, and a prop hidden for a scene must stay hidden.
-func set_decor_layer(part: VisualInstance3D, mask: int) -> void:
-	if part.layers == mask:
-		return
-	var shown := part.is_visible_in_tree()
-	if shown:
-		part.hide()
-	part.layers = mask
-	if shown:
-		part.show()
-
 ## The patio and the sty, every frame while they are there: seen only while you are in the house (no walls out in the
 ## fields for whoever looks that way from the town's edge); the wicket opens as you come up to it, and shuts after you
 func _open_air() -> void:
@@ -329,7 +316,7 @@ func _open_air() -> void:
 		for q in e.aire:
 			if q is MeshInstance3D:
 				# Keep local visibility for the wall planner, even from the street.
-				set_decor_layer(q, 1 if here else 0)
+				Parts.set_render_layer(q, 1 if here else 0)
 			else:
 				(q as Node3D).visible = here
 	if not here or G == null or G.get("player") == null:

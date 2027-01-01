@@ -36,6 +36,8 @@ const NEWS := {
 	"casa": ["casa_title", "casa", "paca"],
 	"rey_bomba": ["vs_bomb", "verano_bomba", ""],
 	"toalla_heredia": ["vs_towel", "verano_familias", ""],
+	"nadie": ["ns_title","camposanto",""],
+	"asuntos": ["as_titulo", "asuntos", ""],
 	"palmos": ["palmos_titulo", "palmos", ""],
 	"petanca": ["petanca_titulo", "petanca", ""],
 	"hermanos_noria": ["noria_titulo", "del_alamo", ""],
@@ -67,6 +69,7 @@ static func failed(id: String) -> bool:
 	return id in ["oil","time"]
 
 static func _story_key(issue: Dictionary) -> String:
+	if issue.id=="nadie": return "di_story_nadie_"+str(issue.get("final","a"))
 	if issue.id == "aceite":
 		return OIL[int(issue.n)]
 	if issue.id == "mazo" and issue.get("previa", false):
@@ -99,6 +102,8 @@ static func article(issue: Dictionary) -> Dictionary:
 		text.credit = Loc.t("di_" + id + "_credit")
 		return text
 
+	if id=="nadie":
+		text.scene = "nadie_"+str(issue.get("final","a"))
 	text.lead = Loc.t("mission_done")
 	if FEATURES.has(id):
 		var prefix: String = FEATURES[id][0]

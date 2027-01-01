@@ -4,38 +4,7 @@ extends Node
 ## instantiates the world until the language and update gates in Game.
 const MAIN := "res://main.tscn"
 const Intro = preload("res://scripts/intro.gd")
-## Small dependencies of Game's scripts. Resolve them on the main thread
-## before requesting main.tscn so its loader only has scripts to compile.
-const _MAIN_RESOURCES := [
-	preload("res://scripts/retrato_chiki.gdshader"),
-	preload("res://scripts/climatizada_agua.gdshader"),
-	preload("res://assets/fuentes/KaushanScript-Regular.ttf"),
-	preload("res://assets/agenda/piezas.png"),
-	preload("res://assets/kebab/mueble_pottedPlant.glb"),
-	preload("res://assets/casa/mueble_lampRoundTable.glb"),
-	preload("res://assets/toti/rotulo.png"),
-	preload("res://assets/miguelangel/letrero.png"),
-	preload("res://assets/correos/corto.png"),
-	preload("res://assets/tinf_mural/flor.png"),
-	preload("res://assets/diario/aplausos.wav"),
-	preload("res://scripts/luces_real.gdshader"),
-	preload("res://assets/brofost/helados.svg"),
-	preload("res://assets/brofost/rotulo.svg"),
-	preload("res://assets/primo/primo_arm.svg"),
-	preload("res://assets/primo/primo_pri.svg"),
-	preload("res://assets/navidad/aguinaldo.ogg"),
-	preload("res://assets/navidad/banda.ogg"),
-	preload("res://assets/navidad/desfile_copos.ogg"),
-	preload("res://assets/navidad/desfile_estrella.ogg"),
-	preload("res://assets/navidad/desfile_mantecaos.ogg"),
-	preload("res://assets/navidad/desfile_nevada.ogg"),
-	preload("res://assets/navidad/desfile_parchis.ogg"),
-	preload("res://assets/navidad/desfile_regalos.ogg"),
-	preload("res://assets/navidad/desfile_reyes.ogg"),
-	preload("res://assets/navidad/desfile_trineo.ogg"),
-	preload("res://assets/navidad/palmas.ogg"),
-	preload("res://assets/navidad/sala.ogg"),
-]
+const _MAIN_RESOURCES = preload("res://scripts/recursos_inicio.gd")
 var _scene: PackedScene
 var _pending := false
 var _intro := false

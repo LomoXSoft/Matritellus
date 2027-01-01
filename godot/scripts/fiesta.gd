@@ -21,7 +21,7 @@ extends RefCounted
 ##   them when you are not looking.
 
 const Parts = preload("res://scripts/parts.gd")
-const Foski = preload("res://scripts/foski.gd")
+const Jersey = preload("res://scripts/camiseta_angelus.gd")
 const HOURS := [23.0, 6.0]            # from, to (past midnight)
 const NIGHTS := [3, 4, 5, 6]          # ...of Thursday, Friday, Saturday and Sunday (0 = Monday; the user, 25 Nov 2026: "que solo abra jueves, viernes, sábados y domingos")
 const FIX_COST := 30                  # Puntos Cívicos to have the hall restored (the user, the same day: "De momento que se pueda arreglar con 30 P.C., luego ya daremos misión")
@@ -53,21 +53,12 @@ const FRANK_LOOK := {                   # the DJ: flowered shirt, cap back to fr
 	"eyes": 0, "eye_color": 0x2a1c14, "glasses": 5, "pendant": 1, "earrings": 3, "build": 0.96, "scale": 1.0,
 	"hat": "beisbol_atras", "hat_color": 0x1b1b1f,
 }
-const ANGELUS_LOOK := {                 # (the user, 26 Nov 2026: "Perilla, dejadez, delgado, camiseta de tirantes fosforita verde, ojos pequeños y pelo corto con flequillo levantado")
-	"top": 8, "shirt": 0x8dff2a, "skin": 0xe9b58c, "hair": 0x3a2a1c, "hair_style": 8, "face": 3, "barba3": 1, "brows": 0,
+const ANGELUS_LOOK := {
+	"top": Jersey.TOP, "shirt": Jersey.GREEN, "skin": 0xe9b58c, "hair": 0x261d1e, "hair_style": preload("res://scripts/peinados_plaza.gd").RAPADO_NUDO, "face": 3, "barba3": 1, "brows": 0,
 	"eyes": 4, "eye_color": 0x2a1c14, "build": 0.84, "scale": 1.0, "hat": "",
 }
 const ZOMBIES := [3, 5]               # how many anonymous regulars La Kueva has, a night ("casi zombies")
 const ZOMBIE_VOICES := ["adult_m", "adult_f", "adult_m", "adult_m", "adult_f"]
-const ANGELUS_NUMBER := "13"          # on his vest, chest and back (bad luck: he is the one who asks you about death)
-const SHORTS := 0x1c1d24
-const PIPING := 0xf4f1e8
-const DIGITS := {                     # five by seven, for a number on a vest
-	"0": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"], "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-	"2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"], "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-	"4": ["10010", "10010", "10010", "11111", "00010", "00010", "00010"], "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-	"6": ["01110", "10000", "11110", "10001", "10001", "10001", "01110"], "7": ["11111", "00001", "00010", "00100", "00100", "01000", "01000"],
-	"8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"], "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"]}
 const ANGELUS_SPOT := 6               # which of La Kueva's places is his (cuevas_dentro.gd kueva_spots: by the end of its plank bar)
 const ANGELUS_H := -1.0876            # looking at the middle of the room: atan2(-4.0, 2.1)
 const SHOUT := [14.0, 24.0]           # seconds between two of Frank's shouts to the floor
@@ -79,6 +70,7 @@ var dentro = null                     # its set (cuevas.dentro), if it has one
 var people: Array = []                # [{n, kind: "puerta" | "baile" | "barra", h, ph, sway, arm, jump, last}]
 var ezequiel                          # the barman and the DJ (npc.gd), once the hall has its set
 var frank
+var pensador
 var angelus                           # Ángelus Apátrida, down in La Kueva whenever the hall is open
 var _down := false                    # La Kueva's people are being drawn (you are on your way down, or there)
 var _slow := 0.0
@@ -104,51 +96,7 @@ func _staff() -> void:
 	frank = _worker("frank", FRANK_LOOK, _in("dj_spot")[0])
 	if angelus_spot() != null:
 		angelus = _worker("angelus", ANGELUS_LOOK, angelus_spot())
-		jersey(angelus)
-
-## Ángelus's vest is a basketball one (the user, 26 Nov 2026: "Ponle algún número a la camiseta de Ángelus, que parezca
-## más una camiseta de basket que eso que parece un vestido"): his number on chest and back, white piping, and dark
-## shorts under its hem, so that the green stops at the waist. (Put on again after any set_look.)
-func jersey(c) -> void:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = dorsal(ANGELUS_NUMBER)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.alpha_scissor_threshold = 0.5
-	m.roughness = 1.0
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	Foski.print_on(c, m, 0.2, 0.7, 64.0 / 44.0, "angelus_dorsal")
-	var back: MeshInstance3D = Foski.print_on(c, m, 0.27, 0.68, 64.0 / 44.0, "angelus_dorsal_atras")
-	back.rotation.y = PI
-	c._band(SHORTS, 0.36, 0.24, 0.014)
-	c._band(PIPING, 0.487, 0.022, 0.017)                # the vest's hem
-	c._band(PIPING, 0.893, 0.014, 0.007)                # ...and its neck and armholes
-	for sx in [-1.0, 1.0]:
-		c._strip(PIPING, sx * PI / 2.0, 0.5, 0.88, 0.03, 0.005, 0.012)
-		c._strip(int(ANGELUS_LOOK["shirt"]), sx * PI / 2.0, 0.26, 0.47, 0.03, 0.017, 0.012)      # the stripe goes on down the shorts, in the vest's green
-
-## a number for a vest: white, dark-edged
-static var _dorsal := {}
-static func dorsal(text: String) -> ImageTexture:
-	if _dorsal.has(text):
-		return _dorsal[text]
-	const CELL := 5
-	const W := 64
-	const H := 44
-	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
-	img.fill(Color(1.0, 1.0, 1.0, 0.0))
-	var x0: int = int((W - (text.length() * 6 - 1) * CELL) * 0.5)
-	var y0: int = int((H - 7 * CELL) * 0.5)
-	var edge: Color = Parts.col(0x123a18)
-	for grow in [2, 0]:                                  # its dark edge first, the white over it
-		for i in range(text.length()):
-			var rows: Array = DIGITS.get(text[i], [])
-			for r in range(rows.size()):
-				for q in range(5):
-					if String(rows[r])[q] == "1":
-						img.fill_rect(Rect2i(x0 + (i * 6 + q) * CELL - grow, y0 + r * CELL - grow, CELL + grow * 2, CELL + grow * 2), edge if grow > 0 else Color.WHITE)
-	var tex := ImageTexture.create_from_image(img)
-	_dorsal[text] = tex
-	return tex
+		pensador = preload("res://scripts/angelus.gd").new(G,angelus)
 
 ## Ángelus Apátrida's place in La Kueva, if the set has one (the user, through Pretil, 26 Nov 2026: "Quiero siempre que
 ## esté KAE abierto haya un NPC llamado Ángelus Apátrida"; down there by Pretil's reading: it was asked to finish La Kueva)
@@ -165,6 +113,7 @@ func _kueva_tick(dt: float) -> void:
 	if here != _down:
 		_down = here
 		for n in of("kueva") + ([angelus] if angelus != null else []):
+			if n==angelus and _disguised(): continue
 			if not is_instance_valid(n):
 				continue
 			n.away = not here
@@ -285,6 +234,7 @@ static func night_on(weekday: int, hour: float) -> bool:
 ## A game begins or is loaded: the hall as that game has it. Restored if you paid for it, and always in the free mode
 ## (the user, 25 Nov 2026, asked whether he wanted it restored there: "Si, arreglada ahí").
 func begin() -> void:
+	if pensador!=null: pensador.reset()
 	if sala == null:
 		return
 	restore(G.stats.has(FIX_KEY) or G.chavisca or OS.get_cmdline_user_args().has("--cuevas-arreglada"))
@@ -410,6 +360,7 @@ func tick(dt: float) -> void:
 	if sala == null:
 		return
 	_kueva_tick(dt)
+	if pensador!=null and not _disguised(): pensador.tick(dt,self)
 	if on:
 		_dance(dt)
 	_t -= dt
@@ -420,8 +371,10 @@ func tick(dt: float) -> void:
 		dentro = sala.get("dentro")
 	_staff()
 	sync()
-	if on and angelus != null and is_instance_valid(angelus) and G.paseos.out(angelus):
-		G.paseos.back(angelus)                   # (his night on: back to La Kueva, unseen)
+	if on and not _disguised() and angelus != null and is_instance_valid(angelus) and G.paseos.out(angelus):
+		if not G.paseos._in_dialogue(angelus) and not G.paseos.corrillo_with(angelus) and G.paseos.back(angelus):
+			angelus.away = not _down
+			angelus.visible = _down
 	if on and not _seen() and [ezequiel, frank].any(func(s): return s != null and is_instance_valid(s) and G.paseos.out(s)):
 		_staff_in(true, true)                    # (the night began with one of them in your sight about the town: to his post now)
 	# the hall shut, by day and on its off nights: its own are about the town like everybody else (the user, 7 Dec 2026:
@@ -432,6 +385,7 @@ func tick(dt: float) -> void:
 	# opens, so they are about every day).
 	if not on and sala != null:
 		for w in [ezequiel, frank, angelus]:
+			if w==angelus and _disguised(): continue
 			if w != null and is_instance_valid(w) and not G.paseos.out(w):
 				G.paseos.take(w, _town_spot(), w != angelus)
 
@@ -464,7 +418,8 @@ func sync(force := false) -> void:
 func _clear() -> void:
 	_staff_in(false)
 	_down = false
-	if angelus != null and is_instance_valid(angelus):
+	if pensador!=null: pensador.reset()
+	if not _disguised() and angelus != null and is_instance_valid(angelus) and not G.paseos.out(angelus):
 		angelus.away = true
 		angelus.visible = false
 	for e in people:
@@ -598,3 +553,6 @@ func _dj(dt: float, pp: Vector2) -> void:
 ## who is there, of a kind ("puerta", "baile", "barra", "kueva")
 func of(kind: String) -> Array:
 	return people.filter(func(e): return e["kind"] == kind).map(func(e): return e["n"])
+
+func _disguised() -> bool:
+	return G.nadie!=null and G.nadie.active()

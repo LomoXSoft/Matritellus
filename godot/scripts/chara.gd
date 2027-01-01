@@ -17,6 +17,9 @@ const CLEAR := 0.3             # how far off the ground a walker is carried over
 ##   brows       0 thin · 1 bushy · 2 unibrow · 3 none      eyes  0 normal · 1 big · 2 sleepy      eye_color
 ##   glasses     0 none · 1 thin · 2 thick · 3 tube goggles · 4 opaque · 5 sunglasses · 6 aviators
 ##   earrings    0 none · 1 studs · 2 hoops · 3 a single hoop · 4 long · 5 pearls · 6 silver hoops
+##   head_shape  0 round · 1 long · 2 wide · 3 petite · 4 oversized (independent of physique)
+##   ears        0 subtle · 1 round · 2 protruding · 3 long lobes
+##   blush       0 original · 1 off · 2 peach · 3 rosy · 4 hatched
 ##   lashes      eyelashes: 0 none · 1 fine · 2 a doll's          hat_band  the ribbon round a straw hat (-1: red and gold)
 ##   pendant     0 none · 1 gold chain · 2 medal · 3 cross · 4 pearls · 5 fiesta neckerchief (colour: kerchief)
 ##   shoe_type   0 trainers · 1 boots · 2 alpargatas · 3 flip-flops (their colour is "shoes")
@@ -48,7 +51,7 @@ var p: Vector2:
 		global_position = Vector3(v.x, MapData.foot(v), v.y)
 var h := 0.0
 var y := 0.0               # visual lift (being thrown through the air)
-var vis: Node3D            # scaled, lifted
+var vis: FigureLight       # scaled, lifted
 var inner: Node3D          # bobbing / tumbling
 var neck: Node3D           # the head and all that goes on it: it turns on its own, a little, to look at things
 const NECK := 1.0          # whatever is put on at this height or above goes on the head
@@ -235,7 +238,7 @@ func setup_body() -> void:
 	cs.position.y = 0.82
 	add_child(cs)
 	floor_snap_length = 0.3
-	vis = Node3D.new()
+	vis = FigureLight.new()
 	add_child(vis)
 
 ## For a neighbour (game.gd _make_npc): a ball round the head and whatever is on it, as wide as they are, so that it
@@ -284,7 +287,7 @@ func sit(o: Dictionary, driving: bool) -> Node3D:
 		as_they_are.erase("carro")                  # (no shopping trolley in a car's seat or at a table)
 		if not o.has("shirt"):
 			as_they_are["shirt"] = 0x3b5fa8
-	vis = Node3D.new()
+	vis = FigureLight.new()
 	add_child(vis)
 	set_look(as_they_are)
 	_fl.visible = not driving
@@ -524,6 +527,10 @@ func set_look(o: Dictionary) -> void:
 
 func _look_clothes(o: Dictionary) -> Dictionary:
 	look = o
+	if o.get("top")==Jersey.INCOGNITO:
+		# Rendering only. Taking off the coat restores the player's own face.
+		o = o.duplicate()
+		o.merge({"glasses":5,"glasses_color":0x201e1c,"face":4,"barba3":0,"shirt":Jersey.COAT,"bottom":0},true)
 	var careta := String(o.get("careta", ""))        # (a mask of Camuñas's Pecados, from their stall: careta.gd)
 	if careta != "":                             # (over the face: no glasses nor beard under it, and no hat over it -- its band and its horns came through the brim)
 		o = o.duplicate()
@@ -577,7 +584,7 @@ func _look_clothes(o: Dictionary) -> Dictionary:
 	_tag_since("head", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	_clothes(top_id, o["shirt"], skin)
-	Confeccion.bottom(self, int(o.get("bottom", 0)), top_id)
+	Confeccion.bottom(self, int(o.get("bottom", 0)), top_id, _ti)
 	if o.get("folding_rule",false):
 		preload("res://scripts/palmos.gd").ruler(self)
 	_tag_since("top", _ti, _tn)
@@ -593,7 +600,7 @@ func _look_clothes(o: Dictionary) -> Dictionary:
 			ease += 0.028
 		_hx = Silhouette.hand_x(physique,ease)
 		if physique==Silhouette.MAZAO:
-			var sleeve: int = skin if top_id in [8,22,49,51,89] else Confeccion.fabric_colour(top_id,o["shirt"])
+			var sleeve: int = skin if top_id in [8,Jersey.TOP,22,49,51,89] else Confeccion.fabric_colour(top_id,o["shirt"])
 			for side in [-1,1]:
 				var shoulder := _add("ball",sleeve,Vector3(side*0.531,0.835,0),Vector3(0.164,0.151,0.199))
 				shoulder.rotation.z = -side*0.35
@@ -618,15 +625,8 @@ func _look_features(o: Dictionary) -> Array:
 		if template != null and template[1] * absf(size) < 0.29999:   # leave borderline sizes to Parts.thin
 			ready_eye = template[0].get_ref()
 	var eh := _eyes(eyes, eye_c, lashes, skin, ready_eye != null)
-	for sx in [-1.0, 1.0]:
-		if eyes == 9 or (sx < 0.0 and int(o.get("tatu_cara", 0)) == 4):
-			continue                                 # Plain oval eyes omit blush. The tribal tattoo covers that cheek.
-		if physique==Silhouette.TERNESCO:
-			if String(o.get("careta",""))!="":
-				continue
-			_acc("ball",0xf59a8c,Vector3(sx*0.326,1.255,0.374),Vector3(0.108,0.067,0.044))
-		else:
-			_acc("ball", 0xf59a8c, Vector3(sx * 0.3, 1.27, 0.37), Vector3(0.09, 0.06, 0.04))
+	Rasgos.ears(self,int(o.get("ears",0)),skin)
+	Rasgos.cheeks(self,o,skin)
 	if o.get("careta","")=="":
 		Rasgos.skin_detail(self,o,skin,eh)
 	_nose(int(o.get("nose", 0)), skin)
@@ -667,6 +667,8 @@ func _look_feet(o: Dictionary) -> void:
 	_tatu_manos(int(o.get("tatu_manos", 0)))
 	if o.get("vicky", false):
 		preload("res://scripts/virginia.gd").accessories(self)
+	elif int(o.get("pendant",0))==20:
+		preload("res://scripts/virginia.gd").handbag(self)
 	_phone = Parts.part("box", 0x1b1b1f, Vector3(0.54, 1.4, 0.1), Vector3(0.05, 0.24, 0.13))
 	_phone.visible = false
 	inner.add_child(_phone)
@@ -796,12 +798,15 @@ func _look_acc(o: Dictionary) -> void:
 	_tag_since("glasses", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	_earrings(int(o.get("earrings", 0)), int(o.get("hoop_color", -1)))
-	if physique==Silhouette.TERNESCO:
+	var lobe: float = Rasgos.LOBE[clampi(int(o.get("ears",0)),0,Rasgos.LOBE.size()-1)]
+	if physique==Silhouette.TERNESCO or lobe>0.0:
 		# Move the whole earring, including its clasp, to the wider temple.
 		for i in range(_tn,neck.get_child_count()):
 			var jewel := neck.get_child(i) as Node3D
-			var extra := 0.014 if int(o.get("earrings",0))>=10 else 0.024
+			var extra := lobe
+			if physique==Silhouette.TERNESCO: extra += 0.014 if int(o.get("earrings",0))>=10 else 0.024
 			jewel.position.x += signf(jewel.position.x)*extra
+			if lobe>0: jewel.position.z += 0.047
 	_tag_since("earrings", _ti, _tn)
 	_ti = inner.get_child_count(); _tn = neck.get_child_count()
 	var neckwear_start := _ti
@@ -830,9 +835,20 @@ func _look_mask(o: Dictionary) -> void:
 	var careta := String(o.get("careta", ""))
 	if careta != "":                             # (load, not preload: the festival's costumes know of this script, and few figures wear one)
 		load("res://scripts/camunas_fiesta_trajes.gd").careta_on(self, careta)
+	# Both incremental and immediate models reach this point after merging.
+	# Scale the complete head including the frames, jewellery, hair and hat.
+	# The neck stays free to turn and the eyelids keep their own animation.
+	_blink_height = 1.0
+	if int(o.get("head_shape",0))!=0:
+		var fit := Rasgos.head_fit(o)
+		_blink_height = fit.basis.y.y
+		for child in neck.get_children():
+			if child is Node3D and child.name!="cigarette":
+				child.transform = fit*child.transform
 	# Keep the independent studio lights in portrait and clothes previews.
 	if not is_inside_tree() or get_viewport() == get_tree().root:
 		FigureLight.dress(inner)
+		vis.dressed()
 
 ## What a neighbour's nickname shows (motes.gd; the user, 12 Dec 2026: «quizás podríamos añadir muletas o parches para
 ## una coja y un tuerto y cosas así»): a crutch under the right arm, a black patch over the right eye with its strap, a
@@ -950,6 +966,7 @@ func _cigarette() -> void:
 	cig.name = "cigarette"
 	cig.position = Vector3(0.12, 1.19, 0.47)
 	cig.rotation = Vector3(0.16, 0.22, -0.14)
+	if int(look.get("head_shape",0))!=0: cig.transform = Rasgos.head_fit(look)*cig.transform
 	neck.add_child(cig)
 	var add_bit := func(col: int, z: float, length: float, rad := 0.017) -> MeshInstance3D:
 		var m := Parts.part("cyl", col, Vector3(0.0, 0.0, z), Vector3(rad, length, rad))
@@ -1035,9 +1052,17 @@ func _foot(x: float, hex: int, kind: int, skin: int) -> Node3D:
 	return f
 
 # ---------------- clothes ----------------
+const Jersey = preload("res://scripts/camiseta_angelus.gd")
 const Confeccion = preload("res://scripts/confeccion.gd")
 func _clothes(top: int, shirt: int, skin: int) -> void:
-	if (top >= 31 and top <= Confeccion.ULTIMA) or top==Confeccion.GANCHILLO:
+	if top==Jersey.INCOGNITO:
+		Jersey.coat(self)
+		return
+	if top==Jersey.TOP:
+		_clothes(8,Jersey.GREEN,skin)
+		Jersey.jersey(self)
+		return
+	if (top >= 31 and top <= Confeccion.ULTIMA) or top in [Confeccion.GANCHILLO,Confeccion.X_PROPIACION]:
 		Confeccion.top(self, top, shirt, skin)
 		return
 	if top == PENA_TEE:                          # the peña's T-shirt: plain, in the peña's colour (creator.gd look), its logo printed on the chest
@@ -2343,6 +2368,12 @@ func _hair(style: int, hair: int, skin: int, cut: int) -> void:
 		if style not in [3,6,8,10,14,40,47,48,CALVO,RASURADO,CORTITO,CUATRO_PELOS] and not (PELOS_CORTOS.has(style) and PELOS_CORTOS[style][1]):
 			_under_hat(hair,cut)
 		return
+	if style==Peinados.RAPADO_NUDO:
+		if cut==0 or look.get("hat","") in ["visera","cinta"]:
+			_rapado_con_nudo(hair)
+		else:
+			_under_hat(hair,cut)
+		return
 	if style>=Peinados.MONO_BAJO and style<=Peinados.PUNTAS:
 		Peinados.hair(self,style,hair,cut)
 		return
@@ -2507,6 +2538,7 @@ func _eye_part(mesh: ArrayMesh, hex: int, pos: Vector3) -> MeshInstance3D:
 func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false) -> float:
 	_eyes_open = null
 	_eyes_closed = null
+	_eyes_glad = null
 	_blink_t = -1.0
 	if kind == 5:                                # joyful closed smiling arches (^ ^): already closed, never blinks
 		_beard_mesh_on(_happy_arches(), 0x17110d)
@@ -2568,12 +2600,26 @@ func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false
 			ew = 0.088; eh = 0.086; brow_eh = 0.078; ey = 1.416; gaze_x = 0.024
 		9:
 			brow_eh = 0.125
+		10: # startled, with plenty of white round the iris
+			ew = 0.098; eh = 0.101; brow_eh = 0.119
+		11: # tiny, round ink dots
+			ew = 0.043; eh = 0.044; brow_eh = 0.069
+		12: # lids angled down towards the bridge
+			ew = 0.092; eh = 0.084; brow_eh = 0.085; ey = 1.426
+		13: # narrow, slightly drooping outer corners
+			ew = 0.090; eh = 0.045; brow_eh = 0.071; eye_tilt = -0.13
 	if already_built:
 		return brow_eh
 
 	for sx in [-1.0, 1.0]:
 		var ex: float = sx * 0.17
 		var tilt: float = sx * eye_tilt
+		if kind == 11:
+			_eacc("ball",0x17110d,Vector3(ex,ey,0.463),Vector3(ew+0.006,eh+0.006,0.023)).rotation.y = sx*0.35
+			_eacc("ball",eye_c,Vector3(ex,ey,0.475),Vector3(ew*0.85,eh*0.85,0.018)).rotation.y = sx*0.35
+			_eacc("ball",0xffffff,Vector3(ex+0.010,ey+0.013,0.492),Vector3.ONE*0.011)
+			if lashes>0: _add_lashes(sx,ex,ey,ew,eh,lashes,0.0,true)
+			continue
 		if kind == 9:                            # Simple ink ovals, flush against the face.
 			_eacc("ball",eye_c,Vector3(sx*0.178,1.409,0.465),Vector3(0.048,0.078,0.022)).rotation.y = sx*0.36
 			if lashes>0:
@@ -2585,9 +2631,10 @@ func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false
 			_eacc("ball", 0x0c0908, Vector3(ex, ey - 0.002, 0.494), Vector3(ew * 0.50, eh * 0.50, 0.022))
 			_eacc("ball", 0xffffff, Vector3(ex + 0.020, ey + 0.022, 0.504), Vector3.ONE * 0.020)
 			_eacc("ball", 0xffffff, Vector3(ex - 0.017, ey - 0.019, 0.503), Vector3.ONE * 0.009)
-		elif kind in [2, 6, 8]:                  # D-shaped sliced eyelids (no protruding skin box!)
+		elif kind in [2, 6, 8, 12]:                  # D-shaped sliced eyelids (no protruding skin box!)
 			var cut_y: float = 0.12 if kind == 2 else (0.16 if kind == 6 else 0.24)
 			var slope: float = -float(sx) * 0.34 if kind == 6 else 0.0
+			if kind==12: slope = sx*0.46
 			_eye_part(_sliced_ellipsoid(ew + 0.017, eh + 0.017, 0.040, cut_y + 0.10, slope), 0x17110d, Vector3(ex, ey, 0.446))
 			_eye_part(_sliced_ellipsoid(ew, eh, 0.045, cut_y, slope), 0xffffff, Vector3(ex, ey, 0.456))
 			var ir_x: float = ew * 0.64
@@ -2613,6 +2660,9 @@ func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false
 				wh_m.rotation.z = tilt
 			var ir_x: float = ew * (0.72 if kind == 7 else 0.68)
 			var ir_y: float = minf(eh * (0.72 if kind == 7 else 0.68), ir_x * 1.12)
+			if kind==10:
+				ir_x = 0.039
+				ir_y = 0.041
 			var iy: float = ey - 0.005
 			var ix: float = ex + gaze_x
 			_eacc("ball", eye_c, Vector3(ix, iy, 0.478), Vector3(ir_x, ir_y, 0.030))
@@ -2629,7 +2679,8 @@ func _eyes(kind: int, eye_c: int, lashes: int, skin: int, already_built := false
 				_eacc("ball", 0xffffff, Vector3(ix - 0.016, iy - ir_y * 0.34, 0.501), Vector3.ONE * (g_sz * 0.48))
 		if lashes > 0:
 			var lash_y := ey + (0.014 if kind == 2 else (0.016 if kind == 6 else (0.024 if kind == 8 else 0.0)))
-			var lash_eh := 0.012 if kind in [2, 6, 8] else eh
+			if kind==12: lash_y = ey+0.052
+			var lash_eh := 0.012 if kind in [2, 6, 8, 12] else eh
 			_add_lashes(sx, ex, lash_y, ew, lash_eh, lashes, tilt, true)
 	return brow_eh
 
@@ -2668,6 +2719,8 @@ static func _next_blink_gap() -> float:
 		return randf_range(1.70, 4.60)
 	return randf_range(4.60, 8.20)
 
+var _blink_height := 1.0
+
 ## Sets blink closure directly (0.0 open .. 1.0 fully closed). Used by _blink_tick() and visual tests.
 func set_blink(amount: float) -> void:
 	if _eyes_open == null or _eyes_closed == null:
@@ -2677,8 +2730,8 @@ func set_blink(amount: float) -> void:
 	if amount <= 0.0:
 		if not _eyes_open.visible:
 			_eyes_open.visible = true
-		if _eyes_open.scale.y != 1.0:
-			_eyes_open.scale.y = 1.0
+		if not is_equal_approx(_eyes_open.scale.y,_blink_height):
+			_eyes_open.scale.y = _blink_height
 		if _eyes_closed.visible:
 			_eyes_closed.visible = false
 	elif amount >= 0.72:
@@ -2689,7 +2742,7 @@ func set_blink(amount: float) -> void:
 	else:
 		if not _eyes_open.visible:
 			_eyes_open.visible = true
-		_eyes_open.scale.y = lerpf(1.0, 0.14, amount / 0.72)
+		_eyes_open.scale.y = _blink_height*lerpf(1.0, 0.14, amount / 0.72)
 		if _eyes_closed.visible:
 			_eyes_closed.visible = false
 
@@ -2724,6 +2777,7 @@ func glad_eyes(on: bool) -> void:
 		return                                   # (arches already, or no eyes of their own)
 	if on and _eyes_glad == null:
 		_eyes_glad = Node3D.new()
+		_eyes_glad.transform = Rasgos.head_fit(look)
 		neck.add_child(_eyes_glad)
 		var mi := MeshInstance3D.new()
 		mi.mesh = Silhouette.cheeks(_happy_arches()) if physique==Silhouette.TERNESCO else _happy_arches()
@@ -2735,7 +2789,7 @@ func glad_eyes(on: bool) -> void:
 	_eyes_glad.visible = on
 	_eyes_closed.visible = false
 	_eyes_open.visible = not on
-	_eyes_open.scale.y = 1.0
+	_eyes_open.scale.y = _blink_height
 	_blink_t = -1.0
 
 ## Advances natural asynchronous blinking: asymmetric close/hold/open curve, variable speed, and ~18 % double-blinks.
@@ -2870,7 +2924,7 @@ func _brows(kind: int, hair_c: int, eh: float) -> void:
 		_pieza_on(CEJAS[kind - FIRST_CEJAS], hair_c, 0, eh - 0.098)
 		return
 	if not _brow_meshes.has(kind):
-		_brow_meshes[kind] = Rasgos.brows(self,kind) if kind in [9,10,11] else _make_brow_mesh(kind)
+		_brow_meshes[kind] = Rasgos.brows(self,kind) if kind in [9,10,11,12,13,14,15] else _make_brow_mesh(kind)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _brow_meshes[kind]
 	mi.material_override = Parts.mat(hair_c)
@@ -3396,7 +3450,7 @@ func _earrings(kind: int, hoop_color := -1) -> void:
 
 ## extra radial clearance (m) for tops so chains, ties, aprons, scarves, shawls and neckerchiefs never sink into them
 static func _top_pad(top_id: int) -> float:
-	if (top_id >= 31 and top_id <= Confeccion.ULTIMA) or top_id==Confeccion.GANCHILLO:
+	if (top_id >= 31 and top_id <= Confeccion.ULTIMA) or top_id in [Confeccion.GANCHILLO,Confeccion.X_PROPIACION]:
 		return Confeccion.pad(top_id)
 	match top_id:
 		ABRIGO:             return 0.080      # cloth coat: thick, with its collar
@@ -3436,6 +3490,7 @@ func _neck_pad(top_id: int, over_shawl := false) -> float:
 
 # ---------------- round the neck ----------------
 func _pendant(kind: int, kerchief: int) -> void:
+	if kind == 20: return # Virginia’s bag is attached to the hand.
 	if kind >= 13:
 		Confeccion.neckwear(self, kind)
 		return
@@ -4192,3 +4247,44 @@ func knock_tick(dt: float, on_land := Callable()) -> bool:
 		sync()
 		return true
 	return false
+
+## Ángelus. The forelock dips in the middle, narrows towards the tie and leaves the temples shaved.
+static func _combed_point(u: float, t: float) -> Vector3:
+	var a := deg_to_rad(lerpf(32.0 + 17.0 * smoothstep(0.0, 0.9, absf(u)), 143.0, t))
+	var x := u * lerpf(0.26, 0.075, smoothstep(0.38, 1.0, t)) + 0.025 * sin(t * TAU)
+	var r := 0.546 - 0.061 * pow(absf(u), 8.0) - 0.057 * (1.0 - smoothstep(0.0, 0.1, t))
+	var yz := sqrt(r*r - x*x)
+	return Vector3(x, 1.38 + yz*sin(a), yz*cos(a))
+
+func _rapado_con_nudo(hair: int) -> void:
+	_rasurado(hair)
+	var cap := SurfaceTool.new()
+	var locks := SurfaceTool.new()
+	cap.begin(Mesh.PRIMITIVE_TRIANGLES)
+	locks.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev: Array[Vector3] = []
+	for i in range(17):
+		var row: Array[Vector3] = []
+		for j in range(17):
+			var p := _combed_point(i/8.0-1.0, j/16.0)
+			row.append(p)
+			if i>0 and j>0:
+				for v in [prev[j-1],prev[j],p,prev[j-1],p,row[j-1]]:
+					cap.set_normal((v - Vector3.UP*1.38).normalized())
+					cap.add_vertex(v)
+		if i in [2,5,9,13,14]:
+			_add_strand(locks,row,0.008,0.003,5)
+		prev = row
+	# Loose ends below the knot, curling out from the nape.
+	for s in [-1,0,1]:
+		_add_strand(cap,[Vector3(0,1.79,-0.43),Vector3(s*0.043,1.69,-0.51),
+			Vector3(s*0.061,1.56,-0.58),Vector3(s*0.048+0.02,1.43,-0.61),
+			Vector3(s*0.03+0.06,1.33+absf(s)*0.065,-0.56)],0.051,0.009)
+	for st in [cap,locks]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = Parts.mat(hair if st==cap else _mix(hair,0xa27b63,0.24))
+		neck.add_child(mi)
+	_add("ball",0x181519,Vector3(0,1.766,-0.41),Vector3(0.108,0.094,0.079))
+	for side in [-1,1]:
+		_add("ball",hair,Vector3(side*0.052,1.828,-0.46),Vector3(0.099,0.102,0.097)).rotation.z = side*0.3

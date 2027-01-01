@@ -53,7 +53,7 @@ const TETHER_R := 10.0
 const NEAR_YOU := 6.0
 const STAY_POST := [10.0, 25.0]             # seconds at their spot between outings
 const STAY_OUT := [4.0, 9.0]                # seconds at each stop
-const NO_TETHER := ["alcaldesa", "chema", "tiburcia", "gachitas", "arturito", "juani", "cuartos", "ecoletas", "vasile", "pochi", "foski", "edut", "dolores", "goat", "multiusos",
+const NO_TETHER := ["angelus", "alcaldesa", "chema", "wences", "justi", "bego", "manolo", "tiburcia", "gachitas", "arturito", "juani", "cuartos", "ecoletas", "vasile", "pochi", "foski", "edut", "dolores", "goat", "multiusos",
 	"frutera_cajal", "frutero_zaragoza", "boyo", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "camarero_rize", "camarero_onis", "dependiente_vet"]      # (at their tills and doors: mostrador.gd)      # (multiusos: sweeping at shut doors, multiusos.gd)
 ## the breaks: [from, to] hour windows; a quarter of an hour in them, drawn by name and day; to a bar within BAR_R m
 const BREAKS := [[10.75, 11.75], [17.0, 18.0]]
@@ -373,6 +373,7 @@ func walk_again(n) -> void:
 		n.still = false
 
 func _end(n) -> void:
+	if n.id=="edmundo": G.fondo_casa.monedero.leave()
 	if n.id == "loli":
 		if G.recadera != null and G.recadera.loli != null:
 			G.recadera.loli.home()
@@ -429,6 +430,7 @@ func sync_hours(chat := false) -> void:
 	if _out.is_empty() or (on and hours()):
 		return
 	for id in _out.keys():                       # (the walks turned off: whoever is out goes home, unseen)
+		if id=="angelus" and G.nadie!=null and G.nadie.active(): continue
 		var n = G.named.get(id)
 		if n == null or not is_instance_valid(n):
 			_out.erase(id)
@@ -516,7 +518,7 @@ func _wanted(n) -> bool:
 	# They still bicker and visit their plots while the offer is on the map.
 	if n.id in ["rufino","gumersindo"] and G.palmos!=null and G.palmos.active(): return true
 	if n.id=="paca" and (G.porton.pending() or G.porton.van!=null): return true
-	if G.marcas != null and n in G.marcas._list and n.id!="rufino":
+	if G.marcas != null and n in G.marcas._list and n.id not in ["rufino","alcaldesa","angelus","venancio"]:
 		return true
 	if G.side != null and String(G.side.get("who", "")) == String(n.id):
 		return true
@@ -548,6 +550,9 @@ func _held(n, post: Vector2) -> bool:
 		return true
 	if _wanted(n):
 		return true
+	# Let the player watch him work. Talk still has priority above.
+	if n.id=="venancio" and G.venancio!=null and post.distance_squared_to(G.fiambre.tan_door()[1])<1.0:
+		return false
 	return G.player != null and (G.player.p.distance_to(n.p) < NEAR_YOU or G.player.p.distance_to(post) < NEAR_YOU)
 
 ## their spot is inside a building (a set off the map, a counter): far from any street
@@ -562,7 +567,7 @@ func _indoors(id: String, post: Vector2) -> bool:
 	return _inner[key]
 
 func _can_tether(id: String, n) -> bool:
-	if id in ["alcalde","maruja"] and G.rondas._at.get(id,{}).get("kind") in ["con_fede","cafe_vicky"]:
+	if id in ["alcalde","maruja"] and G.rondas._at.get(id,{}).get("kind") in ["con_fede","cafe_vicky","banco_maruja"]:
 		return false
 	return n.still and not n.walker and not n.away and n.state == "idle" and not out(n) and not (id in NO_TETHER) and not _talking(n)
 
@@ -622,8 +627,12 @@ func _route(id: String, n, post: Vector2, h: float) -> Array:
 				var c := Vector2(car.global_position.x, car.global_position.z)
 				var side: Vector2 = F.tan_at(F.TAN_CAR - Vector2(1.7, 0.0))
 				if side.distance_to(c) < 3.0:
-					stops.append({"p": side, "look": c, "smoke": true})      # (a cigarette by the hearse, looking it over)
-			stops.shuffle()
+					if G.venancio!=null and G.venancio._last_car!=G.day_n:
+						stops.shuffle()
+						stops.push_front({"p":side,"look":c,"polish":true})
+					else:
+						stops.append({"p":side,"look":c,"smoke":true})
+			if not stops[0].has("polish"): stops.shuffle()
 			for s: Dictionary in stops.slice(0, 2):
 				if s["p"].distance_to(post) < TETHER_R and _clear(post, s["p"]):
 					out.append(s)
@@ -679,6 +688,8 @@ func _ring(post: Vector2, c: Vector2, r: float, a0: float, steps: Array, look_c:
 func _effects(n, stop, on_now: bool) -> void:
 	if stop == null:
 		return
+	if stop.get("polish",false) and G.venancio!=null:
+		G.venancio.washing = on_now
 	if bool(stop.get("smoke", false)) and not bool(n.look_data.get("smoke", false)) and n.neck != null:
 		var cig = n.neck.get_node_or_null("cigarette")
 		if on_now and cig == null:
@@ -782,6 +793,7 @@ func _tether(id: String, n, t: Dictionary) -> void:
 				if n.p.distance_to(n.home) < 0.8:
 					t["at"] = G.time
 					t["leave"] = G.time + randf_range(STAY_OUT[0], STAY_OUT[1]) * (2.5 if bool(route[i].get("smoke", false)) else 1.0)
+					if route[i].get("polish",false): t["leave"] = G.time+9.0
 					if route[i].get("look") is Vector2:
 						var lk: Vector2 = route[i]["look"] - n.p
 						n.h = atan2(lk.x, lk.y)
@@ -862,7 +874,7 @@ func _home(n, t: Dictionary) -> void:
 # ---------------- the breaks ----------------
 ## is it their quarter of an hour for a coffee or a smoke? then off to the nearest bar (true when they go)
 func _break_due(id: String, n, t: Dictionary, post: Vector2) -> bool:
-	if id in ["koke","xandro","rufino","gumersindo"]: # their working hours include their own breaks
+	if id in ["koke","xandro","rufino","gumersindo","venancio"]: # their working hours include their own breaks
 		return false
 	var h := float(G.clock)
 	for b in range(BREAKS.size()):
@@ -946,11 +958,12 @@ func _free_for_corro(id: String, n) -> bool:
 			return false # indoor staff only meet pedestrians after work
 		if G.mostrador.outing.get(id)=="volver" or _fetch.has(id):
 			return false
-	if id.begins_with("moda_") or id in ["taquillera","taquinoche"]:
+	if id.begins_with("moda_") or id in ["taquillera","taquinoche","wences","justi","bego","manolo"]:
 		if (not out(n) and not (id in ["taquillera","taquinoche"] and G.taquilla.relief!=null)) or G.mostrador.outing.get(id)=="volver" or _fetch.has(id):
 			return false
 	if id == "loli" and (loli.activity == "volver" or _fetch.has(id)):
 		return false
+	if id=="edmundo" and (not out(n) or G.fondo_casa.monedero.activity=="volver"): return false
 	if id == "boyo" and (not out(n) or G.mostrador.boyo.activity == "volver" or _fetch.has(id)):
 		return false
 	if id == "arturito" and (n.walker or G.petanca.at_court()):
@@ -1047,6 +1060,8 @@ func _encounter(a, b, key: String, roll: float) -> bool:
 	# A missed roll lasts until they really part, even if they stop at a corner.
 	_crossed[key] = [a,b]
 	var chance := 0.85 if a.id == "gachitas" or b.id == "gachitas" else (0.25 if moving else 1.0)
+	if moving and (a.id in ["angelus","venancio","juani","frutera_cajal","edmundo"] or b.id in ["angelus","venancio","juani","frutera_cajal","edmundo"]):
+		chance = maxf(chance,0.55)
 	if key in ["izan_pre|solteron","ruben_macros|solteron"] and moving: chance = 0.75
 	if stories.snub(key, G.stats):
 		chance *= 0.4
@@ -1093,13 +1108,16 @@ func _corro_find() -> void:
 			if _appointment(key):
 				start_corrillo(a,b)
 				return
+			# Wait until the player is close enough to hear the two greengrocers.
+			if key=="frutera_cajal|frutero_zaragoza" and G.mostrador.outing.get(a.id)=="fruteros" and G.mostrador.outing.get(b.id)=="fruteros":
+				continue
 			if key=="chiki|gachitas" and G.gachitas!=null and G.gachitas.tarde.together:
 				continue
 			if not _crossed.has(key) and _street_free(a) and _street_free(b):
 				# At the same crossing, try a written exchange before a generic one.
 				# Never let a distant pair jump ahead of conversations by the player.
 				var distance: float = minf(a.p.distance_squared_to(G.player.p),b.p.distance_squared_to(G.player.p))
-				var personal: bool = stories.PAIRS.has(key) or (a.id!="" and b.id!="" and (a.id=="gachitas" or b.id=="gachitas"))
+				var personal: bool = stories.PAIRS.has(key) or (a.id!="" and b.id!="" and (a.id in ["gachitas","angelus","venancio","frutera_cajal","edmundo"] or b.id in ["gachitas","angelus","venancio","frutera_cajal","edmundo"]))
 				candidates.append([a,b,key,distance if personal else distance+CORRO_R*CORRO_R])
 	candidates.sort_custom(func(x,y): return x[3] < y[3])
 	for pair in candidates:
@@ -1148,10 +1166,14 @@ func start_corrillo(a, b, lines: Array = []) -> void:
 					m.inner.rotation.z = 0.0
 	if lines.is_empty() and G.folk!=null:
 		G.folk.amistad.conversation(c,randf())
+	if (a.id=="angelus" or b.id=="angelus") and G.fiesta!=null and G.fiesta.pensador!=null:
+		G.fiesta.pensador.questions.remember(c,randf())
 	if not c.has("scripted"):
 		stories.choose(c, key, G)
 		var other := address(G.generic_name(c.b), c.b.id)
 		c.scripted = c.scripted.map(func(line): return String(line).replace("{otro}",other))
+	if (a.id=="venancio" or b.id=="venancio") and G.venancio!=null: G.venancio.interrupt()
+	if (a.id=="juani" or b.id=="juani") and G.juani!=null: G.juani.presagios.interrupt()
 	# Keep the waypoint, timer and path intact. Only pause locomotion.
 	c.resume = [c.a.state,c.b.state]
 	c.heading = [c.a.h,c.b.h]
@@ -1231,10 +1253,14 @@ func _corro_tick(dt: float) -> void:
 					heard.append(line)
 					if heard.size() > 8:
 						heard.pop_front()
+				if c.said==2 and c.has("anecdote"):
+					G.fiesta.pensador.questions.told(c)
 				c["said"] = int(c["said"]) + 1
 			if float(c["t"]) < CORRO_GAP * 4.0 + 0.6:
 				continue
 		_finish_corro(c)
+		if not gone and G.mostrador!=null and G.mostrador.chelo!=null:
+			G.mostrador.chelo.overheard(a,b)
 		# Once they've had their say, each goes for a walk around the square.
 		if not gone and _pair(a,b)=="frutera_cajal|frutero_zaragoza":
 			for n in [a,b]:

@@ -175,6 +175,19 @@ static func _puffs(p: CPUParticles3D) -> void:
 	p.mesh = p.get_meta("mesh0") if share > 0.0 else null
 	still(p)
 
+## Forward+ in Godot 4.7 can keep a light paired to a mesh after the mesh
+## changes layers. Unpair while the old mask is still in effect. Both changes
+## happen before drawing, and a prop hidden for a scene must stay hidden.
+static func set_render_layer(part: VisualInstance3D, mask: int) -> void:
+	if part.layers == mask:
+		return
+	var shown := part.is_visible_in_tree()
+	if shown:
+		part.hide()
+	part.layers = mask
+	if shown:
+		part.show()
+
 ## the graphics options have changed: everything already built is put to them
 static func retune(root: Node) -> void:
 	if root is GeometryInstance3D and root.has_meta("far0"):

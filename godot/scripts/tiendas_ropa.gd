@@ -40,7 +40,8 @@ const SHOPS := {
 const Catalog = preload("res://scripts/catalogo_moda.gd")
 const STAFF := {
 	"gruta": {"age_years":21,"top":40,"shirt":0xfff9ee,"hair_style":51,"hair":0x271c19,"skin":0xeab08a,"face":18,"brows":9,"earrings":2,"shoe_type":2},
-	"dario": {"top":40,"shirt":0x20232b,"hair_style":51,"hair":0x34211c,"skin":0xe9b58c,"face":18,"brows":9,"earrings":2,"pendant":2,"shoe_type":2},
+	"dario": {"top":40,"shirt":0x20232b,"hair_style":50,"hair":0x34211c,"skin":0xe9b58c,"face":13,"brows":10,
+		"eyes":8,"ears":1,"head_shape":1,"earrings":2,"pendant":2,"shoe_type":2},
 	"tinf_barberia": {"top":40,"shirt":0xfdf0db,"hair_style":14,"hair":0x493122,"face":12,"glasses":2,"shoe_type":2},
 	"pelu": {"top":40,"shirt":0x285955,"hair_style":19,"hair":0x9d482e,"earrings":5,"glasses":2,"shoe_type":2},
 	"cantos": {"top":40,"shirt":0x893942,"hair_style":14,"hair":0x553326,"earrings":5,"glasses":3,"shoe_type":15},
@@ -49,7 +50,8 @@ const STAFF := {
 	"amv": {"top":40,"shirt":0x4c8799,"hair_style":4,"hair":0x5c3323,"pendant":15,"earrings":13},
 	"disfraces": {"top":97,"shirt":0x853391,"hat":"copa","hat_color":0x302336,"hair_style":0,"hair":0x442018},
 	"romeral": {"top":39,"shirt":0x4d7047,"hair_style":20,"face":1,"hair":0x39211b},
-	"real_grados": {"top":42,"shirt":0xefbb37,"hair_style":15,"hair":0x372119,"glasses":2},
+	"real_grados": {"top":42,"shirt":0xefbb37,"hair_style":55,"hair":0x372119,"glasses":8,"glasses_color":0x632851,
+		"brows":9,"mark":2,"lashes":1},
 	"koketa": {"top":78,"shirt":0x2d233a,"hair_style":6,"earrings":11,"hair":0xc34a55},
 }
 var clerks := {}

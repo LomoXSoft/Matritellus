@@ -184,6 +184,10 @@ func _process(dt: float) -> void:
 		return
 	var near: float = n.p.distance_to(G.player.p)
 	var talking: bool = (G.dlg!=null and G.dlg.get("from")==n) or (G._ask!=null and G._ask.get("from")==n)
+	# The gift pose temporarily owns both hands. Keep the rider seated and the scooter still.
+	if talking and G.dlg!=null and G.dlg.has("delivery"):
+		_idling = 1.5
+		return
 	if talking or near<2.55:
 		_idling = 1.5
 	else:

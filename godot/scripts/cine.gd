@@ -533,4 +533,4 @@ func _end() -> void:
 		print("CINE %d frames" % _frame)
 	await get_tree().create_timer(0.1).timeout
 	print("CINE OK (0 failed)")
-	get_tree().quit(0)
+	g._quit_app()

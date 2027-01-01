@@ -54,15 +54,19 @@ const PLAN := {
 	"officer_off": [[8.0, 14.0, "home"], [14.0, 16.5, "comida"], [16.5, 19.0, "salud"], [19.0, 23.0, "bar"], [23.0, 32.0, "home"]],
 	"priest": [[7.0, 13.0, "home"], [13.0, 15.5, "comida"], [15.5, 18.0, "salud"], [18.0, 20.5, "square"], [20.5, 31.0, "home"]],
 	"old_miller": [[7.0, 14.0, "home"], [14.0, 16.5, "bar"], [16.5, 19.0, "salud_or_church"], [19.0, 21.5, "square"], [21.5, 31.0, "home"]],
-	"undertaker": [[8.0, 17.0, "home"], [17.0, 19.5, "salud"], [19.5, 22.0, "church"], [22.0, 25.0, "pub"], [25.0, 32.0, "home"]],
+	"undertaker": [[8.0, 14.0, "home"]],
 	"mayor": [[8.5, 14.0, "home"], [14.0, 16.5, "comida"], [16.5, 19.0, "home"], [19.0, 22.5, "bar"], [22.5, 32.5, "home"]],
 	"kid": [[0.0, 24.0, "park"]],
 }
 
+# Pair places within walking distance. The cemetery alone is a 3.4 km round trip.
+const VEN_SALIDAS := [["salud", "square"], ["comida", "cristo"], ["church", "pub"], ["cementerio"]]
+const VEN_PACE := 1.95
+
 ## how likely, in each two hours of the day from 9 to 20, that somebody with nothing to do for you is at the cemetery
 ## instead (the user, 25 Nov 2026: "También hay probabilidades de que aparezca un NPC único aquí si no está
-## trabajando/de misión. Igual que si fuese un bar o un restaurante"): the old ones, the priest and the undertaker more
-const CEMENTERIO := {"old": 0.2, "old_social": 0.2, "undertaker": 0.35, "priest": 0.2, "old_miller": 0.15, "mayor": 0.08}
+## trabajando/de misión. Igual que si fuese un bar o un restaurante"): the old ones and the priest more
+const CEMENTERIO := {"old": 0.2, "old_social": 0.2, "priest": 0.2, "old_miller": 0.15, "mayor": 0.08}
 const CEMENTERIO_ANY := 0.06
 const CEMENTERIO_HOURS := [9.0, 20.0]
 
@@ -135,7 +139,8 @@ func wanted(n) -> bool:
 		return true
 	if bool(G.chavisca):                          # (the Modo Golismeo: no missions, nobody held at a mission's spot)
 		return n.away or n.state == "fly" or n.state == "down" or n.state == "busy"
-	if G.marcas != null and n in G.marcas._list:                 # (a mission for you: the green arrow)
+	# Virginia and Ángelus can offer errands at their usual stops.
+	if G.marcas != null and n in G.marcas._list and id not in ["alcaldesa","angelus","venancio"]:
 		return true
 	if G.phase == "play" and G.si >= 0 and G.si < G.steps.size():
 		var s: Dictionary = G.steps[G.si]
@@ -172,6 +177,8 @@ func cementerio(id: String) -> bool:
 	var kind: String = ROUNDS.get(id, "")
 	if kind in ["kid", "virginia", ""] or (zones.get("cementerio", []) as Array).is_empty():
 		return false
+	if kind == "undertaker":
+		return where(kind, id) == "cementerio"
 	if float(G.clock) < CEMENTERIO_HOURS[0] or float(G.clock) >= CEMENTERIO_HOURS[1]:
 		return false
 	var slot: int = int(G.day_n) * 12 + int(float(G.clock) / 2.0)
@@ -193,6 +200,13 @@ const VICKY_WEEK := [
 
 func _slot(kind: String) -> Array:
 	var h: float = G.clock
+	if kind == "undertaker" and (h >= 14.0 or h < 8.0):
+		var day := int(G.day_n) - int(h < 8.0)
+		var count := VEN_SALIDAS.size() - int(zones.get("cementerio", []).is_empty())
+		var outing: Array = VEN_SALIDAS[posmod(day, count)]
+		if outing.size() == 1:
+			return [14.0, 32.0, outing[0]]
+		return [14.0, 21.0, outing[0]] if h >= 14.0 and h < 21.0 else [21.0, 32.0, outing[1]]
 	if kind == "virginia":
 		for visit in VICKY_WEEK[G.weekday]:
 			if h < visit[0]:
@@ -423,7 +437,10 @@ func intent(id: String, kind: String, guest: String) -> Array:
 		want = "con_fede"
 	elif id == "maruja" and G.weekday == 0 and want == "bar":
 		want = "cafe_vicky"
-	elif want != "home" and cementerio(id):
+	elif id=="maruja" and G.clock>=16.0 and G.clock<19.0 and G.stats.get("asuntos_fin",false):
+		want = "banco_maruja"
+		end = 19.0
+	elif want != "home" and kind != "undertaker" and cementerio(id):
 		want = "cementerio"
 		end = minf(end, 2.0 * (floorf(G.clock / 2.0) + 1.0))
 	if _event_calls(id, kind, want):
@@ -453,6 +470,7 @@ func _next_post(kind: String) -> float:
 	return first
 
 func _visit(n, id: String, kind: String, guest: String) -> void:
+	if id=="venancio" and G.sencillo!=null and G.sencillo.active(): return
 	if id == "alcaldesa" and (G.paseos.corrillo_with(n) or G.paseos._in_dialogue(n)):
 		return
 	if n.has_meta("pool_guest") or _talking(n) or n.state not in ["idle", "walk"]:
@@ -483,7 +501,7 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 	if want != "home" and id not in BARRIO:
 		back = home
 		back_hour = 21.5 if kind == "kid" else _next_post(kind)
-		if H.return_due(n, home, back_hour):
+		if H.return_due(n, home, back_hour, VEN_PACE if kind == "undertaker" else n.wspeed):
 			want = "home"
 	var current: Dictionary = _at.get(id, {"kind":"home", "p":home, "until":INF})
 	if want == current.kind and not _party_over(current) and G.time < current.until \
@@ -495,7 +513,9 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 			return
 	var to := home
 	var previous: Dictionary = H.trips.get(id, {})
-	if want in ["cafe_vicky", "con_fede", "aperitivo"]:
+	if want=="banco_maruja":
+		to = G.asuntos.stage.approach()
+	elif want in ["cafe_vicky", "con_fede", "aperitivo"]:
 		# Two clear spots alongside the square terrace, facing one another.
 		to = G.world.plaza.spot(-6.3,54.1 if id == "alcaldesa" else 55.6)
 	elif want == "maribel":
@@ -518,7 +538,8 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 			if options.is_empty():
 				H.cancel(n)
 				return
-			to = options[posmod(hash([id, G.day_n, slot[0]]), options.size())]
+			var day := int(G.day_n) - int(kind == "undertaker" and G.clock < slot[0])
+			to = options[posmod(hash([id, day, slot[0]]), options.size())]
 			if G.paseos.on and n.p.distance_to(G.player.p) < WALK_NEAR:
 				for point: Vector2 in options:
 					if n.p.distance_squared_to(point) < n.p.distance_squared_to(to):
@@ -532,6 +553,8 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 	# A brisk walk between appointments. Stroll restores the normal pace on arrival.
 	if id == "alcaldesa":
 		n.wspeed = 1.65
+	elif kind == "undertaker":
+		n.wspeed = VEN_PACE
 	# After Mass she heads straight for the terrace, even if the church exit ran late.
 	var move: int = H.trip(n, want, to, end, want in ["home","aperitivo"], back, via, inside, back_hour)
 	if move == H.WAIT:
@@ -553,7 +576,9 @@ func _visit(n, id: String, kind: String, guest: String) -> void:
 	if want == "home":
 		_at.erase(id)
 		return
-	var until: float = INF if want in ["barrio","caballete","con_gachitas","ayuntamiento","cafe_vicky","con_fede","aperitivo","maribel","kroketa"] else G.time + randf_range(STAY[0], STAY[1])
+	var until: float = INF if want in ["banco_maruja","barrio","caballete","con_gachitas","ayuntamiento","cafe_vicky","con_fede","aperitivo","maribel","kroketa"] else G.time + randf_range(STAY[0], STAY[1])
+	if kind == "undertaker" and want != "evento":
+		until = INF # Keep the same spot until the next shift, even across midnight.
 	_at[id] = {"kind":want, "p":to, "until":until}
 	if G.paseos.on and (want == "barrio" or STROLL.has(want)) and not _meeting_juani(id):
 		G.paseos.stroll(n, to, float(PATROL.get(id, BARRIO_R) if want == "barrio" else STROLL[want]))

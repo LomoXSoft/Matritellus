@@ -304,7 +304,7 @@ func _real(t,g,survey,mesh) -> void:
 		t._check(_covers(asphalt,p) and not _covers(paving,p),"Palo | clear of the former pointed pavement %s"%p)
 	var found_skip := false
 	for ramp in g.world.extra_ramps:
-		if ramp[0].distance_to(Vector2(-23.78,-221.67))<.15:
+		if ramp[0].distance_to(Vector2(-23.78,-221.67))<.15 and ramp[2]:
 			found_skip = true
 	t._check(found_skip,"Madrid | skip in the recess by the blue gate")
 	var wheel_gaps := 0

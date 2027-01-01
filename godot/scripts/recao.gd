@@ -253,6 +253,8 @@ func callers() -> Array:
 	return out
 
 func _about(id: String) -> bool:
+	if id in ["taquillera","taquinoche"]:
+		return G.taquilla!=null and G.taquilla.open()
 	if not (id in NIGHT_PEOPLE):
 		return true
 	var f = G.get("fiesta")

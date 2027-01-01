@@ -14,8 +14,7 @@ extends RefCounted
 ##   The wine: "Don Sifón" (the user's brand), a pack of bricks for 8 € at the supermarkets (Mercamona, MasAhorro,
 ##   Merkocarry, Noche) and the chinos, bought from whoever serves (mostrador.gd: since 10 Dec 2026 no spinning pack,
 ##   «se comprarán hablando con el dependiente»; the MaxiPrecio, where "Maxi Precio también" had it, sells clothes);
-##   it goes in your bag (inventory "vino") and is given by talking to him: the first of the day +10 of his trust,
-##   another the same day he keeps without a point more; after a drink he sways and hiccups for a while.
+##   shares the daily gift limit. After a drink he sways and hiccups for a while.
 ##   One place per waking day. He walks there at his own pace and keeps to the streets around it
 ##   until bedtime. From 01:00 to 09:00 asleep on the nearest bench, eyes shut and Zs rising,
 ##   or, when it rains, in a doorway (the user: "Se va a un portal"). In the Modo Golismeo all the same.
@@ -37,7 +36,6 @@ const SLEEP_TO := 9.0
 const EVERY := 2.0
 const PRICE := 8
 const ITEM := "vino"
-const TRUST := 10
 const DEEP_EVERY := 3          # one talk in three, something very deep (Loc "vasile_profundo")
 const DRUNK_FOR := 75.0          # seconds of swaying and hiccups after a brick
 const Parts = preload("res://scripts/parts.gd")
@@ -318,7 +316,7 @@ func talk(who) -> bool:
 			G.ask(n, n.shown_name(), String(said[said.size() - 1]), [[Loc.t("vasile_op_comunismo"), _first.bind("vasile_comunismo", before)],
 				[Loc.t("vasile_op_vino"), _first.bind("vasile_vino", before)]]))
 		return true
-	if packs() > 0:
+	if packs() > 0 and G.regalos.available(n,ITEM):
 		var before2: String = G.phase
 		G.ask(n, n.shown_name(), Loc.t("vasile_dar_q").pick_random(), [[Loc.t("vasile_op_dar"), _give.bind(before2)],
 			[Loc.t("vasile_op_no_dar"), _keep.bind(before2)]])
@@ -340,18 +338,16 @@ func _first(key: String, before: String) -> void:
 
 func _give(before: String) -> void:
 	G.phase = before if before != "talking" else "play"
-	G.inventario.remove_item(ITEM, 1)
-	if int(G.stats.get("vasile_vino_dia", -1)) == int(G.day_n):
-		G.say(n.shown_name(), Loc.t("vasile_ya_hoy").pick_random(), n.voice)      # (he keeps it: no trust for it)
-		return
-	G.stats["vasile_vino_dia"] = int(G.day_n)
-	G.stats["vasile_vinos"] = int(G.stats.get("vasile_vinos", 0)) + 1
-	G.folk.add("vasile", TRUST)
+	var lines: Array = G.regalos.hand_over(n,ITEM)
+	if not lines.is_empty(): wine(lines)
+
+func wine(lines: Array) -> void:
 	Sfx.jingle([392, 523, 659], 0.09)
-	G.say(n.shown_name(), Loc.t("vasile_gracias").pick_random(), n.voice, func():
+	G.say(n.shown_name(), lines, n.voice, func():
 		_drunk = DRUNK_FOR
 		_hic = 1.5
-		n.wspeed = DRUNK_PACE)
+		n.wspeed = DRUNK_PACE, n)
+	G.regalos.present(n,ITEM)
 
 func _keep(before: String) -> void:
 	G.phase = before if before != "talking" else "play"

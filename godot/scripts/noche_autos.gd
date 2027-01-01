@@ -102,6 +102,7 @@ func interact() -> void:
 		"koke": meet()
 		"wait": _choice("bego","wait",G.sintrom._wait)
 		"ropero":
+			G.sintrom.meet("bego")
 			G.sintrom.scene.shot("ropero")
 			_choice("bego","hanger",G.sintrom.panel.open.bind("resguardos"))
 		"reme":
@@ -131,7 +132,6 @@ func _person(id: String):
 func _name(id: String) -> String:
 	match id:
 		"reme": return G.mazo.CAST.r[0]
-		"bego": return "Bego la del Ropero"
 		"asuncion": return "Asunción la Malfollá"
 	return Loc.t("n_"+id)
 

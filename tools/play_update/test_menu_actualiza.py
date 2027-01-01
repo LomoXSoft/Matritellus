@@ -21,6 +21,7 @@ func _ready() -> void:
     g.actualiza = update
     update.setup(g)
     update.dry = true
+    update.platform_override = "Android"
     update.mine = "0.5.0"
     update.state = "asking"
     var saved = Loc.lang

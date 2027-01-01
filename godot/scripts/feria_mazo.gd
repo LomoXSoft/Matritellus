@@ -9,7 +9,8 @@ const IRON := 0x29262a
 const OAK := 0x925332
 const NEIGHBOURS := {"r":"reme", "m":"modesto", "n":"nico"}
 const LOOKS := {
-	"r":{"shirt":0x287a72,"hair":0xaaa19b,"hair_style":1,"glasses":1,"earrings":5,"top":7,"nose":1,"scale":0.95,"skin":0xf0b584,"lashes":1},
+	"r":{"shirt":0x287a72,"hair":0xaaa19b,"hair_style":53,"glasses":13,"earrings":5,"top":7,"nose":1,
+		"mark":7,"blush":2,"scale":0.95,"skin":0xf0b584,"lashes":1},
 	"m":{"shirt":0xf8e4ba,"hair":0x878681,"hair_style":10,"hat":"beret","face":4,"brows":1,"top":6,"skin":0xe7a674,"shoes":0x412f22,"build":1.1},
 	"n":{"shirt":0x2773a5,"hair":0x4c3021,"hair_style":8,"face":5,"top":4,"skin":0xe4a375,"shoes":0xfffaf3,"scale":1.04},
 }

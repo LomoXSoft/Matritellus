@@ -1628,11 +1628,12 @@ func calls(id: String) -> bool:
 	if id == "alcaldesa":
 		return open() and G.clock < 14.0 and not recao.keeps_home(id)
 	# These neighbours have their own rounds. La Futura Viuda visits the stalls via her own plan.
-	if id in ["tiburcia","viuda","maite","nuria"] or (id=="divorciado" and G.clock>=16.5 and G.clock<22.5): return false
+	if id in ["tiburcia","viuda","maite","nuria","venancio"] or (id=="divorciado" and G.clock>=16.5 and G.clock<22.5): return false
 	if not open():
 		return false
 	if recao.keeps_home(id):                       # (the one who rings this Tuesday cannot go: that is why they ring; recao.gd)
 		return false
+	if id=="edmundo": return 14.5<=G.clock and G.clock<17.0
 	# Keep the general morning invitations and afternoon rotations. Between
 	# shifts the co-op is too far for this trip. After work she gets a turn.
 	if id == "loli" and (14.0 <= G.clock and G.clock < 16.0 or G.clock >= 19.5):

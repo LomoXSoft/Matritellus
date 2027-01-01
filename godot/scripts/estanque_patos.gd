@@ -84,7 +84,7 @@ void fragment(){
 	for v in FLOCK:
 		var bird: Node3D
 		if not models.has(v[0]):
-			bird = _duck(v[0])
+			bird = duck(v[0])
 			models[v[0]] = bird
 		else:
 			bird = models[v[0]].duplicate()
@@ -97,7 +97,7 @@ func _shore(i: int) -> Vector2:
 	var a := TAU*i/64
 	return Vector2((5.1+0.66*sin(a))*cos(a),13.45*sin(a))
 
-func _duck(k: int) -> Node3D:
+func duck(k: int, wake := true) -> Node3D:
 	var duck := Node3D.new()
 	var feather: int = [0xe8dfce,0xfffcf0,0xffd34d,0xc58b57][k]
 	var wing: int = [0x9f9e96,0xeee4d3,0xf5ae36,0x915e3c][k]
@@ -116,6 +116,7 @@ func _duck(k: int) -> Node3D:
 		ball(Vector3(s*0.151,0.567,0.383),0.015,0xffffff)
 		ball(Vector3(s*0.226,0.185,-0.087),0.177,wing,0.71)
 		ball(Vector3(s*0.217,0.201,-0.22),0.142,0x395386 if k==0 else wing,0.59)
+		if not wake: continue
 		# Thin, broken wake, travelling with the bird.
 		for j in 2:
 			var a := Vector3(s*(0.24+j*0.21),0.029,-j*0.42)

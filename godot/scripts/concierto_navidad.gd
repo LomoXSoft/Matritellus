@@ -1,4 +1,4 @@
-extends "res://scripts/muebles_papel.gd"
+extends "res://scripts/sala_concierto.gd"
 const Theater = preload("res://scripts/teatro_navidad.gd")
 const PROGRAMS := [
 	["patio","patio_escarcha","patio_recreo"],
@@ -8,36 +8,12 @@ const PROGRAMS := [
 # Compensa la diferencia de sonoridad entre los solos y la rondalla completa.
 const LEVEL_DB := {"palmas":-16.0,"patio_escarcha":-4.0,"ronda_lumbre":-6.2,"ronda_botella":-3.1}
 const GUESTS := ["maruja","paca","eusebio","josefa","anselmo","ramirez","dolores","venancio","koke","vasile","alcalde","multiusos","juani","felipe","asuncion","chema"]
-const LEAVE := Rect2(1096,636,156,61)
-var G
-var theater
-var prior: String
-var previous_cam: Camera3D
-var ink_parent: Node
-var previous_ui := false
-var previous_mouse: int
-var audio := AudioStreamPlayer.new()
-var murmur := AudioStreamPlayer.new()
-var elapsed := 0.0
 var position_s := -1.0
 var movement := 0
 var piece := 0
 var last_listener := -1
 var applause := false
 var start := false
-
-func setup(game) -> void:
-	G = game
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(audio)
-	audio.bus = "Music"
-	add_child(murmur)
-	murmur.stream = preload("res://assets/navidad/sala.ogg")
-	murmur.bus = "SFX"
-	murmur.volume_db = -25
-	hide()
-	resized.connect(queue_redraw)
 
 func at_door() -> bool:
 	return G.recuerdos.current=="navidad" and not G.indoors and G.phase in ["play","free"] and G.in_car==null and G.sitting.is_empty() and G.player.p.distance_squared_to(G.world.cultura.portal)<6.25
@@ -53,27 +29,16 @@ func enter() -> void:
 	if G.coop or G.in_mission() or G.side!=null or G.phone_call!=null:
 		G.hud.toast(Loc.t("nc_busy"),3)
 		return
-	prior = G.phase
-	previous_cam = G.get_viewport().get_camera_3d()
-	ink_parent = G.outline.get_parent()
-	previous_ui = G.hud.play_ui.visible
-	previous_mouse = Input.mouse_mode
-	G.phase = "concierto"
-	G._hold_world(true)
-	G.dragging = false
-	G.hud.play_ui.hide()
-	G.hud.set_prompt("")
-	G.hud.tally_pin("pause",false)
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_take_stage()
 	movement = G.day_n%PROGRAMS.size()
 	theater = Theater.new()
 	G.add_child(theater)
 	theater.position = Vector3(0,480,0)
 	theater.build(G,PROGRAMS[movement][0],GUESTS)
 	_begin(0)
-	move_to_front()
-	show()
-	Touch.refresh_activity()
+
+func input(e: InputEvent) -> void:
+	if _exit_pressed(e,LEAVE): close()
 
 func _begin(index: int) -> void:
 	piece = index
@@ -88,33 +53,6 @@ func _begin(index: int) -> void:
 	theater.film(position_s,last_listener,-1)
 	queue_redraw()
 
-func close() -> void:
-	if theater==null: return
-	audio.stop()
-	murmur.stop()
-	G.outline.reparent(ink_parent,false)
-	theater.hide()
-	theater.queue_free()
-	theater = null
-	if is_instance_valid(previous_cam): previous_cam.make_current()
-	G.phase = prior
-	G.hud.play_ui.visible = previous_ui
-	G._hold_world(false)
-	G._input_lock = 0.3
-	Input.mouse_mode = previous_mouse
-	hide()
-	Touch.refresh_activity()
-
-func input(e: InputEvent) -> void:
-	if e.is_action_pressed("pause") or e.is_action_pressed("m_back"):
-		close()
-	elif e is InputEventMouseButton or e is InputEventScreenTouch:
-		if not e.pressed or e.device==InputEvent.DEVICE_ID_EMULATION: return
-		if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT: return
-		if e is InputEventScreenTouch and e.canceled: return
-		var p := _frame().affine_inverse()*get_global_transform().affine_inverse()*Vector2(e.position)
-		if LEAVE.has_point(p): close()
-
 func _play(id: String) -> void:
 	audio.stream = load("res://assets/navidad/"+id+".ogg")
 	audio.bus = "SFX" if id=="palmas" else "Music"
@@ -127,10 +65,6 @@ func comment_for(id: String) -> String:
 	if id=="koke" and movement==0: return Loc.t("nc_asides")[1]
 	if id=="multiusos" and movement!=2: return Loc.t("nc_asides")[2]
 	return Loc.t("nc_lines")[GUESTS.find(id)]
-
-func _playhead() -> float:
-	# La mezcla de audio avanza por bloques. Interpolar evita escalones en el travelling.
-	return audio.get_playback_position()+AudioServer.get_time_since_last_mix()
 
 func tick(dt: float) -> void:
 	elapsed += dt
@@ -157,10 +91,6 @@ func _stage(dt: float,clapping: float) -> void:
 	var line := comment_for(theater.guests[last_listener].id) if speaking else ""
 	theater.audience(last_listener,line,elapsed,clapping,dt)
 	if elapsed>=5 and elapsed-dt<5: queue_redraw()
-
-func _frame() -> Transform2D:
-	var k := minf(size.x/1280,size.y/720)
-	return Transform2D(Vector2.RIGHT*k,Vector2.DOWN*k,(size-Vector2(1280,720)*k)*0.5)
 
 func _draw() -> void:
 	if theater==null: return

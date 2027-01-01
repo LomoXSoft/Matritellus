@@ -72,6 +72,9 @@ def problems(key, ja, en):
         out.append('%s: buttons %s, English %s' % (key, BTN.findall(ja), BTN.findall(en)))
     if sorted(TOK.findall(ja)) != sorted(TOK.findall(en)):
         out.append('%s: tokens %s, English %s' % (key, TOK.findall(ja), TOK.findall(en)))
+    # The English catalogue also keeps the original term in the first field.
+    if key.startswith('ro_q_') and key.endswith('[0]') and ja != en:
+        out.append('%s: keep the original Manchego expression' % key)
     if '«' in ja or '»' in ja:
         out.append('%s: «» in Japanese (use 「」)' % key)
     if re.search(r'ロリ(?![ー])', ja.replace('ローリ', '')):

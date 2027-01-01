@@ -186,9 +186,9 @@ Ninguno está en `guion/apodos_reales.txt` (Bigotes, Guapa y Corneta lo estaban:
 - Lo cuenta: «Ese es el Tragaperras. Se fundió la herencia de su abuela en la máquina del bar.» «Y la abuela sin enterrar.»
 - Dice: «Iba a salir el premio. Se lo noté a la máquina.»
 
-**Héctor el Gallina**
-- Lo cuenta: «El Gallina. Cuando les entraron a robar se escondió debajo de la mesa y dejó a su suegra sola con el ladrón.» «La suegra echó al ladrón a zapatillazos.»
-- Dice: «Estratégicamente era lo mejor. Ella tiene más mala leche que yo.»
+**Pantaleón «Follagallinas»**
+- Lo cuenta: «El Follagallinas. Le pillaron una madrugá en calzoncillos en un gallinero.» «De la casá que le escondió allí no se ha dicho ni mu.»
+- Dice: «¿Y ande te metes tú si oyes al marío meter la llave?»
 
 **Marcos el Chivato**
 - Lo cuenta: «Ese es el Chivato. Se chivó a los Tricornios de la timba de los jubilaos.» «Desde entonces no le invita nadie ni a una caña.»

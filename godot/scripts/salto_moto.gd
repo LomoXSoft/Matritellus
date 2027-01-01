@@ -172,7 +172,15 @@ func _flight(r, dt: float, f: Vector2, input: float) -> void:
 	var front := MapData.foot(q + axle)
 	var rear := MapData.foot(q - axle)
 	var lift := half * sin(_nose)
-	if y + lift > front and y - lift > rear:
+	# In these yards the take-off itself is walkable ground. The rear
+	# tyre can still touch that slope as the front leaves the lip.
+	var rear_on_bank: bool = (q - axle - ramp.p).dot(f) <= ramp.length * 0.5
+	var leaving_bank: bool = rear_on_bank and vertical > 0.0 and (ramp.has("hondo") or ramp.has("vendimia") or ramp.has("placas") or ramp.has("aspas"))
+	# On the shallow Olvido lip the apex can precede rear-wheel release.
+	# Still test the front tyre and the actual ground under the bike.
+	if ramp.has("olvido"):
+		leaving_bank = (q - axle - ramp.p).dot(f) <= ramp.length * 0.5 + .27 and y > ground
+	if y + lift > front and (y - lift > rear or leaving_bank):
 		return
 	player.global_position.y = ground
 	var road := atan2(front - rear, 2.0 * axle.length())

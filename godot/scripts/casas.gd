@@ -165,6 +165,9 @@ func build(world, d: Dictionary) -> Node3D:
 			_from_spec(_unpack(TRY[id]))
 		elif SPECS.has(id):
 			_from_spec(SPECS[id])
+		elif id in ["mta_4","mta_5","pre_t1m"] and MapData.town == "":
+			# The sliding gates and tile lintels are in bajada_olvido.
+			_acera(length)
 		elif Short.HOUSES.has(id):
 			var spec := _unpack(Short.HOUSES[id])
 			if id == "zaragoza_44":
@@ -2721,6 +2724,9 @@ func _from_spec(spec: Dictionary) -> void:
 				var hand_return := id in ["real_36","real_38","real_44","real_46","real_49","real_52","madrid_2","alto_50","alto_57","cov_c102","constitucion_100","real_85","real_78"]
 				if (id in ["real_65","real_62"] or (id=="real_67" and ln>9.0)
 						or (id=="tralemania_1" and _on_map(ln*.5,0).x<7.0)):
+					hand_return = true
+				# The side of Bienvenida looks into the lower yard of El Olvido.
+				if id=="bien_3" and _on_map(ln*.5,0).distance_squared_to(Vector2(480.25,493.06))<.25:
 					hand_return = true
 				if id=="real_83" and ln>20.0:
 					hand_return = true

@@ -28,6 +28,7 @@ const PLATES := {
 	"panda": ["533623", "d4ad6d", "fff3d4", 4],
 	"primo": ["25384a","1bd6ff","fffdf7",4],
 	"gaseosas": ["126568","ffd455","fffdf7",4],
+	"basura": ["075542","f3f5ef","fffdf7",4],
 	"brofost": ["17376d","71d6ff","fffdf7",4],
 	"z15": ["463023", "cda76b", "fff6e0", 1],
 	"cuatrolatas": ["263e56", "cfdbc9", "fff9df", 10],

@@ -31,7 +31,7 @@ entoavía=todavía;toavía=todavía;entavía=todavía;amoto=moto;amotos=motos;ho
 apreta=aprieta;apretan=aprietan;apretas=aprietas;aprete=apriete;apretes=aprietes;apreto=aprieto
 paece=parece;paecemos=parecemos;paecen=parecen;paecerlo=parecerlo;paecerme=parecerme;paeces=pareces;paeciera=pareciera;paecía=parecía;paecías=parecías;paecío=parecido;paezco=parezco;parecío=parecido;parecíos=parecidos
 míala=mírala;míale=mírale;míalo=míralo;míalos=míralos;míame=mírame;míate=mírate
-verdá=verdad;mitá=mitad;universidá=universidad;barbaridá=barbaridad;velocidá=velocidad;casualidá=casualidad;calidá=calidad;maxicalidá=maxicalidad;pisacalidá=pisacalidad;ociosidá=ociosidad;sostenibilidá=sostenibilidad;juventú=juventud;actitú=actitud;malfollá=malafollá
+verdá=verdad;mitá=mitad;seguridá=seguridad;p'alante=adelante;universidá=universidad;barbaridá=barbaridad;velocidá=velocidad;casualidá=casualidad;calidá=calidad;maxicalidá=maxicalidad;pisacalidá=pisacalidad;ociosidá=ociosidad;sostenibilidá=sostenibilidad;juventú=juventud;actitú=actitud;malfollá=malafollá
 ancá=a casa de;cerquillo=bordillo;cerquillos=bordillos;golismera=cotilla;golismear=cotillear;monillo=pequeñito;monilla=pequeñita;monillos=pequeñitos
 renguío=derrengado;renguía=derrengada;asaor=asador;recortaor=recortador;vendimiaores=vendimiadores;coloraitos=coloraditos;sabelotó=sabelotodo;mercaíllo=mercadillo
 apretaíta=apretadita;apretaíto=apretadito;cagaíto=cagadito;calaíto=caladito;contaítos=contaditos;grabaítas=grabaditas;templaíllo=templadillo;recaíco=recadito;sentaíco=sentadito;churruscaíta=churruscadita;ensalaílla=ensaladilla
@@ -39,10 +39,10 @@ josú=jesús;ñalo=míralo;ñaque=mira que;aína=casi;zanguango=gandul;zanguanga
 apechusque=patatús;chuponar=podar;lenzones=lonas;lenzón=lona;esmayao=desmayado;esmayá=desmayada;espirituao=espiritado;espirituá=espiritada
 hielo=hielo;sabotiaos=saboteados;baío=vahído;prigao=pringado;desaborío=desaborido;desaboría=desaborida
 espirituao=esmirriado;espirituá=esmirriada
-quea=queda;ánde=dónde;cosías=cosidas;repartías=repartidas;peo=pedo;güevos=huevos;ostia=hostia;ostias=hostias;habís=habéis;almenaque=almanaque;almenaques=almanaques;malacatones=melocotones;charrar=charlar;golismeo=cotilleo;exagerá=exagerada;toítas=toditas;enramos=ramos;afilotos=prisas;serenero=pañuelo;bolo=bobo;lenzón=lona;lenzones=lonas""")
+quea=queda;ánde=dónde;cosías=cosidas;repartías=repartidas;peo=pedo;güevos=huevos;ostia=hostia;ostias=hostias;habís=habéis;tenís=tenéis;querís=queréis;oportunidá=oportunidad;almenaque=almanaque;almenaques=almanaques;malacatones=melocotones;charrar=charlar;golismeo=cotilleo;exagerá=exagerada;toítas=toditas;enramos=ramos;afilotos=prisas;serenero=pañuelo;bolo=bobo;lenzón=lona;lenzones=lonas""")
 KEEP_AO=set('bacalao cacao wenceslao mao ssao'.split())
-IMP=set('acordaos alcanzaos arrimaos'.split())
-KEEP_IO=set('darío avío brío crío envío frío fríos fío lío líos mío míos pío río sonrío tío trío vacío rocío notarío críos tíos desafío confío enfrío vacíos ríos envíos desafíos navío navíos sombrío sombríos tardío tardíos bravío bravíos judío judíos rocíos'.split())
+IMP=set('acordaos alcanzaos arrimaos quitaos'.split())
+KEEP_IO=set('darío avío brío crío envío reenvío frío fríos fío lío líos mío míos pío río sonrío tío trío vacío rocío notarío críos tíos desafío confío enfrío vacíos ríos envíos desafíos navío navíos sombrío sombríos tardío tardíos bravío bravíos judío judíos rocíos'.split())
 KEEP_A=set("acá ajá allá cuá está mamá ojalá panamá papá pá quizá sofá á llá cá atrás demás además estás más jamás nicolás tomás tás machacás compás detrás trás".split())
 FUT=set("acostumbrá burrá cerrá colorá dorá enterrá forrá inspirá morá operá retirá temporá tirá sagrás enterrás cobrá sobrá exagerá".split())
 IA=set("bienvenía desagradecía desagradecías agradecía agradecías desteñías dormía elegía encendía escondía escondías favorecía jodía perdía recogías repartías salía tendía torcía torcías cumplía cogía partía mordía repetía medía metías vestía comía conocía entendía".split())  # solo por contexto (ver FEM)
@@ -62,8 +62,8 @@ def word(w):
     elif re.search(r'íos?$',l) and l not in KEEP_IO: r=re.sub(r'ío(s?)$',r'ido\1',l)
     elif re.search(r'ás?$',l) and l not in KEEP_A and len(l)>2 and (not re.search(r'rás?$',l) or l in FUT): r=re.sub(r'á(s?)$',r'ada\1',l)
     return (like(w,r)+tail) if r else w
-POS="hijos narices peñas Pitufos dos vecinos vicios manos padres iniciales misiones patatas maridos movimientos planes amigas costumbres molinos cosas taxis maxipintas pollos órdenes muertos nietos sudores".split()
-APODOS=["Mototrucá","Anaranjao","ANARANJAO","Malfollá","La Apreta"]      # (nicknames and names stay as they are)
+POS="hijos narices peñas Pitufos dos vecinos vicios manos padres iniciales misiones patatas maridos movimientos planes amigas costumbres molinos cosas taxis maxipintas pollos órdenes muertos nietos sudores gustos cenizas artículos ahorros".split()
+APODOS=["Mototrucá","Anaranjao","ANARANJAO","Resucitao","Malfollá","La Apreta"]      # (nicknames and names stay as they are)
 def conv(t):
     parts=re.split('('+'|'.join(APODOS)+')',t)
     return ''.join(p if p in APODOS else _conv(p) for p in parts)
@@ -72,7 +72,7 @@ def _conv(t):
     t=re.sub(r"(?<!Gran )"+B+r"(vía)(?= )",lambda m:like(m[1],'voy a'),t,flags=re.I)
     t=re.sub(B+r"(cá el)"+F,lambda m:like(m[1],'casa del'),t,flags=re.I)
     t=re.sub(B+r"(cá)"+F,lambda m:like(m[1],'casa de'),t,flags=re.I)
-    t=t.replace("ataque de tos","ataque de t0s").replace("ni mu.","ni m0.")
+    t=re.sub(r"\b(ataque de|la) tos\b", r"\1 t0s", t, flags=re.I).replace("ni mu.","ni m0.")
     # ande
     t=re.sub(B+r"(d['’]ande)"+F,lambda m:like(m[1],'de @nde'),t,flags=re.I)
     def an(m):
@@ -94,11 +94,10 @@ def _conv(t):
     t=re.sub(r"(^|[¿¡«.] ?|\n)(d[oó]nde)",lambda m:m[0],t)
     t=t.replace('t0s','tos').replace('m0','mu') if ('t0s' in t or 'm0' in t) else t
     for a,b in [("para trás","para atrás"),("Mía que","Mira que"),("mía que","mira que"),("Tás ","Estás "),("los lonas","las lonas"),("los lona","la lona"),("cazero","cazador"),("Cazero","Cazador")]: t=t.replace(a,b)
-    # se te
-    t=re.sub(r"\bte se\b",'se te',t); t=re.sub(r"\bTe se\b",'Se te',t)
-    t=re.sub(r"\b([Mm])e se\b",lambda m:('Se' if m[1]=='M' else 'se')+' me',t)
+    # Keep the volume of a shouted line («¡TE SE…!»).
+    t=re.sub(r"\b([tm]e) se\b",lambda m:like(m[0],'se '+m[1].lower()),t,flags=re.I)
     t=re.sub(r"\b([Uu])na miaja\b",lambda m:m[1]+'n poco',t)
-    for a,b in [("al morral","a la mochila"),("el morral","la mochila"),("Morral","Mochila"),("los lonas","las lonas"),("Los Lonas","Las Lonas"),("los Lonas","las Lonas"),("dos lonas","dos lonas"),("los dos lonas","las dos lonas"),("del lona","de la lona"),("el lona","la lona"),("al lona","a la lona"),("en alante","en adelante"),("más alante","más adelante"),("alante","delante"),("todos horas","todas horas")]: t=t.replace(a,b)
+    for a,b in [("del morral","de la mochila"),("al morral","a la mochila"),("el morral","la mochila"),("Morral","Mochila"),("los lonas","las lonas"),("Los Lonas","Las Lonas"),("los Lonas","las Lonas"),("dos lonas","dos lonas"),("los dos lonas","las dos lonas"),("del lona","de la lona"),("el lona","la lona"),("al lona","a la lona"),("en alante","en adelante"),("más alante","más adelante"),("alante","delante"),("todos horas","todas horas")]: t=t.replace(a,b)
     # femeninos
     FEM=[("bienvenía","bienvenida"),("desagradecía","desagradecida"),("agradecías","agradecidas"),("desteñías","desteñidas"),("escondías","escondidas"),("favorecía","favorecida"),("jodía","jodida"),("recogías","recogidas"),("torcías","torcidas"),("torcía","torcida"),("mordía","mordida"),("tendía","tendida"),("elegía","elegida"),("Repetía","Repetida"),("encendía","encendida")]
     for a,b in FEM: t=re.sub(r'\b%s\b'%a,b,t,flags=0); t=re.sub(r'\b%s\b'%a.capitalize(),b.capitalize(),t)

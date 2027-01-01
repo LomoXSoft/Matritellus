@@ -16,6 +16,19 @@ const HUT_B := Vector2(384.17, -355.84)
 const LOT_END := Vector2(406.9, -328.9)          # the corner by the grey gate
 const FRONT_END := Vector2(417.0, -329.9)
 const GATE_TOP := Vector2(364.5, -385.5)
+const LEAN_TO := [Vector2(413.4,-336.1), Vector2(417.39,-334.72), Vector2(415.99,-330.72), Vector2(412.43,-330.28)]
+
+# The map supplies the actual collision of this store. Pull its inner end
+# back with the visible wall, leaving room behind the open grey leaves.
+static func align_store(outlines: Array) -> void:
+	if MapData.town != "":
+		return
+	for i in outlines.size():
+		var ring: PackedVector2Array = outlines[i]
+		if ring.size()==4 and ring[0]==Vector2(410.62,-330.02) and ring[3]==Vector2(412.8,-336.34):
+			outlines[i] = PackedVector2Array([LEAN_TO[3],LEAN_TO[2],LEAN_TO[1],LEAN_TO[0]])
+			return
+
 ## the yard's other sides (the sheds close the rest)
 const WEST := [Vector2(395.3, -430.3), Vector2(373.3, -418.2), Vector2(369.7, -411.0), GATE_TOP]
 const EAST := [Vector2(434.14, -382.68), Vector2(443.02, -408.11)]
@@ -61,6 +74,7 @@ var lane: Array = []                  # the road's stretches, [a, b, half width]
 var runs: Array = []                  # every wall built: [a, b], for the self-test
 var masts: Array = []
 var poles: Array = []
+var gates: Array = []
 
 func build(world) -> void:
 	W = world
@@ -99,6 +113,8 @@ func build(world) -> void:
 	_weeds()
 	home()
 	_commit()
+	for door in gates:
+		_leaves(door)
 	_lamps()
 
 # ---------------- materials ----------------
@@ -342,23 +358,59 @@ func _yard_walls() -> void:
 	for x: float in [0.0, ln - 0.45]:
 		box(x, y.x - 0.45, -0.24, 0.45, y.y + 2.55 - y.x + 0.45, 0.48, "cemento")
 		box(x - 0.03, y.y + 2.55, -0.27, 0.51, 0.06, 0.54, 0xb2aa9b)
-	_gate(0.45, y.x + 0.05, ln - 0.9, y.y + 2.2 - y.x, 0x2f7d3c)
-	solid(_xf * Vector3(ln / 2.0, y.y + 1.2, 0.0), Vector3(ln, 3.6, 0.2), _xf.basis.get_euler().y)
+	for x in [.225, ln-.225]:
+		solid(_xf * Vector3(x,y.y+1.15,-.24),Vector3(.45,3.0,.48),_xf.basis.get_euler().y)
+	_door(ln, .45, y, 2.2, 0x2f7d3c)
 	runs.append([GATE_TOP, LOT_TOP])
 	# the bottom end: a pale stretch, the grey gate, and another
 	var run := LOT_END.distance_to(FRONT_END)
-	var g0 := LOT_END.lerp(FRONT_END, 1.75 / run)
-	var g1 := LOT_END.lerp(FRONT_END, 4.75 / run)
+	var g0 := LOT_END.lerp(FRONT_END, 1.4 / run)
+	var g1 := LOT_END.lerp(FRONT_END, 5.1 / run)
 	_tapia(LOT_END, g0, 2.35, false, "bloque_claro")
 	_tapia(g1, FRONT_END, 2.35, false, "bloque_claro")
 	y = _span(g0, g1)
 	ln = face(g0, g1)
-	_gate(0.0, y.x + 0.04, ln, y.y + 2.1 - y.x, 0x6b7476)
-	box(ln * 0.46, y.x + 1.55, 0.05, 0.16, 0.24, 0.03, 0xe9e9e2)
+	_door(ln, 0.0, y, 2.1, 0x6b7476)
 	box(ln - 0.02, y.x - 0.4, -0.14, 0.24, y.y + 2.55 - y.x + 0.4, 0.28, 0x6a5a4c)
-	solid(_xf * Vector3(ln / 2.0, y.y + 1.1, 0.0), Vector3(ln, 3.4, 0.2), _xf.basis.get_euler().y)
+	solid(_xf * Vector3(ln+.10,y.y+1.1,-.14),Vector3(.24,3.0,.28),_xf.basis.get_euler().y)
 	runs.append([g0, g1])
 	home()
+
+# Both doors open inwards. Make each leaf about its hinge, so the sheet,
+# latch and collision share one transform even partway through the swing.
+func _door(length: float, post: float, y: Vector2, height: float, colour: int) -> void:
+	var c := _xf * Vector3(length*.5, y.x+.05, 0)
+	var check := PhysicsShapeQueryParameters3D.new()
+	var zone := BoxShape3D.new()
+	zone.size = Vector3(length+.45,3.8,3.4)
+	check.shape = zone
+	check.transform = Transform3D(_xf.basis,c+_xf.basis*Vector3(0,1.3,-.93))
+	check.collision_mask = 2
+	gates.append({"p":Vector2(c.x,c.z),"centre":c,"basis":_xf.basis,"half":length*.5-post,
+		"height":height+y.y-y.x, "colour":colour, "check":check, "angle":0.0, "leaves":[]})
+
+func _leaves(door: Dictionary) -> void:
+	var saved := body
+	var half: float = door.half
+	for sign_x: int in [1,-1]:
+		var leaf := AnimatableBody3D.new()
+		leaf.collision_mask = 0
+		leaf.transform = Transform3D(door.basis,door.centre-door.basis.x*(sign_x*half))
+		add_child(leaf)
+		door.leaves.append(leaf)
+		body = leaf
+		var x := 0.0 if sign_x>0 else -half
+		_gate(x,0,half-.006,door.height,door.colour,false)
+		if sign_x<0:
+			box(x+.95,.04,0,.048,1.95,.085,door.colour+0x0c0c0c)
+			box(x+.80,.97,.046,.09,.14,.06,0xc9b678)
+		elif door.colour==0x6b7476:
+			box(half-.19,1.5,.06,.16,.24,.03,0xe9e9e2)
+		# Overlap by the width of the latch when shut. A ray exactly on
+		# the join can otherwise pass between the two bevelled box edges.
+		solid(Vector3(half*.5*sign_x,door.height*.5,0),Vector3(half+.05,door.height,.11))
+		_commit_merged(leaf)
+	body = saved
 
 ## the hut in the wall: its gable of the same blocks flush with it, brick under the eaves, tiles and a chimney
 func _hut() -> void:
@@ -386,20 +438,35 @@ func _yard_sheds() -> void:
 	_barn([Vector2(392.1, -418.87), Vector2(395.5, -430.12), Vector2(426.72, -419.63), Vector2(425.94, -406.3)], 19.2, 1.5, "crema", "fibro")
 	# the lean-to behind the grey gate, lower than its wall
 	home()
-	var p := [Vector2(412.83, -336.3), Vector2(417.39, -334.72), Vector2(415.99, -330.72), Vector2(410.65, -330.06)]
-	_walls_under(p, "cemento", func(q: Vector2) -> float: return 13.35 + (q.y + 336.3) * -0.02)
-	# what lies about in the yard: two old trailers, heaps of rubble, pallets
-	for q: Array in [[Vector2(396.7, -381.2), 0xe6e4dc, 2.1], [Vector2(401.4, -380.0), 0x4d4a44, 1.2]]:
-		var at: Vector2 = q[0]
-		_xf = Transform3D(Basis(Vector3.UP, 0.28), MapData.at(at))
-		box(-1.15, 0.75, -2.5, 2.3, q[2], 5.0, q[1])
-		for x: float in [-1.2, 0.95]:
-			for z: float in [-1.4, -0.4]:
-				box(x, 0.05, z, 0.25, 0.8, 0.8, 0x26262a)
-		solid(_xf * Vector3(0, 1.2, 0), Vector3(2.3, 2.6, 5.0), 0.28)
+	_walls_under(LEAN_TO, "cemento", func(q: Vector2) -> float: return 13.35 + (q.y + 336.3) * -0.02)
+	_hondo_wagon(Vector2(396.7,-381.2),0xe6e4dc,0x89796b,2.1)
+	_hondo_wagon(Vector2(401.4,-380),0x526557,0x38443b,1.2)
 	home()
-	for q: Vector2 in [Vector2(376.4, -399.0), Vector2(378.2, -403.6), Vector2(383.0, -390.2)]:
-		ball(MapData.at(q, -0.1), 1.25, 0xb9ab94, 0.5, 8, 5)
+
+func _hondo_wagon(at: Vector2, paint: int, trim: int, tall: float) -> void:
+	var y := MapData.normal(at)
+	var x := y.cross(Vector3(sin(.28),0,cos(.28))).normalized()
+	_xf = Transform3D(Basis(x,y,x.cross(y)),MapData.at(at))
+	box(-1.14,.65,-2.5,2.28,.19,5.0,0x524338)
+	box(-1.11,.84,-2.46,2.22,tall-.09,4.92,paint)
+	for s in [-1,1]:
+		for z in [-1.4,-.4]:
+			var centre := Vector3(s*1.03,.47,z)
+			var frame := _xf
+			_xf = frame*Transform3D(Basis(Vector3.FORWARD,s*PI*.5),centre)
+			drum(Vector3.DOWN*.15,.47,.47,.32,0x292929,10)
+			drum(Vector3.UP*.17,.25,.25,.04,trim,8)
+			drum(Vector3.UP*.21,.1,.1,.05,0x433d36,8)
+			_xf = frame
+		for z in [-2.46,-1.23,0,1.23,2.46]:
+			cbox(Vector3(1.12*s,.81+tall*.5,z),Vector3(.058,tall,.084),trim)
+		for z in [-2.49,2.49]:
+			cbox(Vector3(.54*s,.80+tall*.5,z),Vector3(.98,tall-.21,.06),paint)
+		cbox(Vector3(.86*s,.74,2.52),Vector3(.31,.125,.065),0xba2820)
+		bar(Vector3(s*.86,.64,-2.45),Vector3(0,.54,-3.65),.11,.1,trim)
+	box(-1.16,.75+tall,-2.53,2.32,.09,5.06,trim)
+	box(-.06,.02,-3.31,.12,.58,.12,0x584642)
+	solid(_xf*Vector3(0,(tall+.84)*.5,0),Vector3(2.34,tall+.84,5.08),.28)
 
 ## Walls all round some corners, up to a height that `top` gives for each, and a sheet over them
 func _walls_under(p: Array, key, top: Callable, lid = "fibro") -> void:
@@ -597,7 +664,7 @@ func _weeds() -> void:
 		var r := Vector2(3.6, 1.7) if i < 26 else Vector2(4.6, 4.2)
 		var t := rng.randf() * TAU
 		var p := c + Vector2(cos(t) * r.x, sin(t) * r.y) * sqrt(rng.randf())
-		if MapData.road_edge_dist(p) > 1.2:
+		if MapData.road_edge_dist(p) > 1.2 and (i>=26 or absf(p.x-410.3)>1.65):
 			_tuft(p, rng.randf_range(0.25, 0.62), rng)
 
 func _tuft(p: Vector2, tall: float, rng: RandomNumberGenerator) -> void:

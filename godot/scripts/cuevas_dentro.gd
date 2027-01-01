@@ -16,7 +16,7 @@ extends "res://scripts/obra.gd"
 ##   - at your right as you come in (-x), the bar: a long counter of rock with a wooden top, taps, stools, and behind
 ##     it the lit shelves of bottles (no labels: no brand is the game's to show);
 ##   - at your left (+x), three alcoves of rock with benches and a low table each; the cloakroom by the door;
-##   - the stairs up to the mezzanine at the far right, chained off: nobody but the DJ goes up.
+##   - the stairs up to the mezzanine at the far right, with a door to the roof.
 ## Nobody is modelled (the user decides figures): `dj_spot`, `bar_spot`, `client_spot` and `dance_spots` are there for
 ## Sistemas. The mezzanine is a deck of its own (MapData.foot), so whoever stands at `dj_spot` stands on it.
 ##
@@ -88,6 +88,8 @@ const PALETTES := [[Color(1.0, 0.15, 0.85), Color(0.55, 0.2, 1.0)], [Color(0.25,
 	[Color(0.1, 0.75, 1.0), Color(0.2, 0.3, 1.0)], [Color(1.0, 0.55, 0.1), Color(1.0, 0.15, 0.2)]]
 const FLAGS := [0xd8343a, 0xe8c832, 0x3a8ad8, 0x4aa85a, 0xe07a30, 0xd858a0]
 const BOTTLES := [0x3a7a3a, 0x8a5a2a, 0xd8d8d0, 0x2a4a8a, 0xb83a2a, 0xd8a83a, 0x6a2a6a, 0x4a2a1a]
+const CLOAK_POS := Vector3(7.36, 0.16, 1.41)
+const CLOAK_BAY := Vector2(6.6, 8.13)
 const COATS := [0x3a3a44, 0x6a4a32, 0x2a3a5a, 0x7a2a2e, 0x4a5a3a, 0x8a8478, 0x1f1f24]
 
 ## The door to the roof, up on the mezzanine (the user, 25 November 2026: "Al altillo molaría poder subir y ver el pueblo
@@ -150,6 +152,7 @@ var _k_marks: MultiMesh
 var _k_eq: AudioEffectEQ10
 var _k_dirt: AudioEffectDistortion
 var _k_mix := -1.0
+var _stair_glow: StandardMaterial3D
 var _rock = "roca"              # what _facet makes its rock of (the way down's and La Kueva's are darker)
 
 # ---------------- materials ----------------
@@ -559,12 +562,16 @@ func _entrance() -> void:
 	box(5.0, 0.0, 0.0, 0.12, 2.3, 2.44, "negro")
 	box(5.0, 0.0, 0.0, 4.6, 2.9, 0.6, "negro")                                   # (its back wall: flat, before the rock)
 	box(5.12, 0.0, 1.99, 4.4, 1.0, 0.4, 0x4a3324)
-	box(5.06, 1.0, 1.93, 4.52, 0.05, 0.52, 0x2c2420)
-	bar(Vector3(5.3, 1.85, 0.95), Vector3(9.4, 1.85, 0.95), 0.03, 0.03, 0xb8bcc0)
+	box(5.06, 1.0, 1.98, 4.52, 0.05, 0.47, 0x2c2420)
+	# Two wall racks with a clear bay for Bego's bun and hoop earrings.
+	for rack in [Vector2(5.3, CLOAK_BAY.x), Vector2(CLOAK_BAY.y, 9.40)]:
+		bar(Vector3(rack.x, 1.85, 0.95), Vector3(rack.y, 1.85, 0.95), 0.03, 0.03, 0xb8bcc0)
+		for end in [rack.x, rack.y]:
+			bar(Vector3(end, 1.85, 0.60), Vector3(end, 1.85, 0.95), 0.04, 0.04, 0xb8bcc0)
+	box(CLOAK_BAY.x + 0.05, 0.0, 0.64, CLOAK_BAY.y - CLOAK_BAY.x - 0.1, CLOAK_POS.y, 1.32, 0x4a3324)
 	var x := 5.5
 	while x < 9.3:
-		# Leave a working bay for Bego, including the width of her earrings.
-		if x>6.56 and x<8.06: x = 8.06
+		if x > CLOAK_BAY.x - 0.12 and x < CLOAK_BAY.y + 0.03: x = CLOAK_BAY.y + 0.03
 		var tall := 0.75 + 0.3 * _roll(int(x * 10.0), 2, 11)
 		box(x, 1.8 - tall, 0.74, 0.07 + 0.05 * _roll(int(x * 10.0), 3, 11), tall, 0.42, _colour(COATS))
 		bar(Vector3(x + 0.04, 1.8, 0.95), Vector3(x + 0.04, 1.87, 0.95), 0.012, 0.012, 0xb8bcc0)
@@ -826,7 +833,8 @@ func _stage() -> void:
 		box(STAIRS_X.x, 0.0, STAIRS_Z + 0.4 * k, STAIRS_X.y - STAIRS_X.x, st, 0.4, "tarima")
 		box(STAIRS_X.x, st - 0.012, STAIRS_Z + 0.4 * k - 0.004, STAIRS_X.y - STAIRS_X.x, 0.014, 0.03, "luz_ff4fd0")
 	box(STAIRS_X.y, 0.0, STAIRS_Z, 0.06, STAGE_H + 1.0, 2.8, "negro")
-	bar(Vector3(STAIRS_X.y - 0.06, 0.95, STAIRS_Z + 0.1), Vector3(STAIRS_X.y - 0.06, STAGE_H + 0.95, z - 0.3), 0.04, 0.04, 0xb08a3a)      # its handrail
+	bar(Vector3(STAIRS_X.y - 0.06, 0.95, STAIRS_Z + 0.1), Vector3(STAIRS_X.y - 0.06, STAGE_H + 0.95, z - 0.3), 0.055, 0.055, "luz_ff4fd0")      # its handrail
+	_stair_sign(true)
 	solid(Vector3(STAIRS_X.y + 0.03, TALL / 2.0, z - 1.375), Vector3(0.14, TALL, 2.75))
 	# the door to the roof, in the back wall, straight on from the head of the stairs: a fire door under its lit sign
 	var adx := ROOF_DOOR_X
@@ -1106,10 +1114,32 @@ func _aim(n: Node3D, target: Vector3) -> float:
 	n.basis = Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.97 else Vector3(0, 0, 1))
 	return ln
 
+# Matching neon wayfinding at the stairs, visible from the floor. The higher
+# board hangs from the ceiling, the other is fixed to the mezzanine.
+func _stair_sign(up: bool) -> void:
+	var x := -10.16 if up else 10.16
+	var y := 3.38 if up else STAGE_H + 0.77
+	var z := STAIRS_Z - 0.18 if up else STAGE_Z - 0.24
+	var tube := "luz_ff4fd0" if up else "luz_39ff14"
+	var side := -1.0 if up else 1.0
+	box(x-1.47, y-0.48, z, 2.94, 0.96, 0.11, "negro")
+	for edge in [-1, 1]:
+		box(x-1.42, y+0.415*edge-0.013, z-0.02, 2.84, 0.026, 0.025, tube)
+		if up:
+			box(x+edge*1.1, y+0.48, z+0.03, 0.033, TALL-y-0.48, 0.033, "negro")
+	var text := _sign("AZOTEA" if up else K_NAME, Vector3(x-0.30*side,y,z-0.03), PI, 96,
+		Color("ff7cdc") if up else K_GREEN, 0.0052 if up else 0.00445, 5)
+	text.name = "SubidaAzotea" if up else "BajadaKueva"
+	var tip := Vector3(x+1.06*side, y-0.25*side, z-0.035)
+	bar(tip,tip+Vector3.UP*(0.5*side),0.055,0.055,tube)
+	for edge in [-1, 1]:
+		bar(tip,tip+Vector3(0.20*edge,0.21*side,0),0.06,0.06,tube)
+
 ## the party, while you are in: the beams sweep, the colours change every sixteen beats, the balls turn
 func _party(dt: float) -> void:
 	_t += dt
 	var beat := _t * BPM / 60.0
+	_stair_glow.albedo_color = Color("125832").lerp(K_GREEN, 0.5 + 0.5 * cos(beat * PI * 0.5))
 	var pal: Array = PALETTES[int(beat / 16.0) % PALETTES.size()]
 	var thump := pow(1.0 - fposmod(beat, 1.0), 2.0)             # (1 on the beat, and down: a throb, not a flash)
 	var ease := 1.0 - exp(-2.5 * dt) if dt > 0.0 else 1.0
@@ -1145,9 +1175,12 @@ func _party(dt: float) -> void:
 func _k_line(z: float) -> float:
 	return -K_DEEP * clampf((z - K_Z0) / (K_FOOT - K_Z0), 0.0, 1.0)
 
-## how far down the way to La Kueva somebody is: 0 in the hall, 1 on its floor
+## A little bass bleeds onto the landing. Reuse the same EQ all the way down.
 func kueva_mix(pp: Vector2) -> float:
-	return clampf((level - MapData.foot(pp)) / K_DEEP, 0.0, 1.0)
+	var depth := clampf((level - MapData.foot(pp)) / K_DEEP, 0.0, 1.0)
+	var mouth := INSIDE + Vector2((K_X.x + K_X.y) * 0.5, K_Z0)
+	var bleed := 0.21 * (1.0 - smoothstep(0.0, 4.5, pp.distance_to(mouth)))
+	return lerpf(bleed, 1.0, depth)
 
 ## a roof of rock at y over xa..xb, za..zb: slabs that hang lower here and there (`drop` at the most), plain at its edges
 func _k_roof(xa: float, xb: float, za: float, zb: float, y: float, nx: int, nz: int, drop: float, salt: int) -> void:
@@ -1187,7 +1220,7 @@ func _k_way() -> void:
 		var top := -rise * (k + 0.5)
 		var sz := K_Z0 + K_TREAD * k
 		box(xw, top - 0.5, sz, xe - xw, 0.5, K_TREAD, "k_3c3a3a")
-		box(K_X.x + 0.04, top, sz + K_TREAD - 0.05, K_X.y - K_X.x - 0.08, 0.006, 0.035, "luz_39ff14")
+		box(K_X.x + 0.04, top, sz + K_TREAD - 0.05, K_X.y - K_X.x - 0.08, 0.009, 0.06, "k_pulse")
 	_rock_wall(Vector2(xw, z), Vector2(xw, K_Z0 - 0.15), -K_DEEP - 0.3, 1.0, 81, 0.3)        # the hall's side: a parapet over the floor as far as the mezzanine...
 	_rock_wall(Vector2(xw, K_FOOT), Vector2(xw, z), -K_DEEP - 0.3, STAGE_H, 82, 0.3)         # ...and on under it
 	_rock_wall(Vector2(xe, K_Z0 - 0.3), Vector2(xe, K_FOOT), -K_DEEP - 0.3, STAGE_H, 83, 0.3)   # the wall's side
@@ -1214,13 +1247,15 @@ func _k_way() -> void:
 			var p01: Vector3 = crows[j + 1][i]
 			_facet(p00, p10, p11, Vector3.DOWN)
 			_facet(p00, p11, p01, Vector3.DOWN)
-	# its name over its mouth: green letters on a black board, an arrow down under them
-	var zf := z - 0.2
-	box(K_X.x - 0.35, STAGE_H + 0.04, zf, K_X.y - K_X.x + 0.7, 1.02, 0.1, "negro")
-	_sign(K_NAME, Vector3(k_mid, STAGE_H + 0.68, zf - 0.012), PI, 96, K_GREEN, 0.0038, 6)
-	box(K_X.x - 0.15, STAGE_H + 0.44, zf - 0.02, K_X.y - K_X.x + 0.3, 0.025, 0.02, "luz_39ff14")
-	for sx in [-1.0, 1.0]:
-		bar(Vector3(k_mid + sx * 0.2, STAGE_H + 0.34, zf - 0.015), Vector3(k_mid, STAGE_H + 0.14, zf - 0.015), 0.035, 0.035, "luz_39ff14")
+	_stair_sign(false)
+	_stair_glow = _bright(K_GREEN)
+	_mats["k_pulse"] = _stair_glow
+	# A line of green on the inside rail, all the way down into the passage.
+	for side in [K_X.x, K_X.y]:
+		bar(Vector3(side, 0.96, K_Z0), Vector3(side, 0.96-K_DEEP, K_FOOT), 0.048, 0.048, "luz_39ff14")
+		for step in [0, 6, 12, 18, 24]:
+			var foot := Vector3(side, -rise*step, K_Z0+K_TREAD*step)
+			bar(foot, foot+Vector3.UP*0.96, 0.035, 0.035, "negro")
 	# the end of the mezzanine over it, railed off (and what stops you there goes up to the roof: nobody jumps it)
 	var rx := K_X.x - 0.8
 	for ry in [0.55, 1.0]:
@@ -1229,6 +1264,11 @@ func _k_way() -> void:
 		var pz := lerpf(z + 0.1, D - 0.7, k / 5.0)
 		bar(Vector3(rx, STAGE_H, pz), Vector3(rx, STAGE_H + 1.0, pz), 0.035, 0.035, 0x1c1c20)
 	solid(Vector3(rx, (STAGE_H + TALL) / 2.0, (z + D) / 2.0), Vector3(0.2, TALL - STAGE_H, D - z))
+	# When the lower room is culled, the view down the steps should still end
+	# in darkness. This lies just below the real floor, above the fields.
+	var floor_y := -K_DEEP - 0.05
+	quad(Vector3(K_ROOM.position.x,floor_y,K_FOOT-0.1), Vector3(K_ROOM.end.x,floor_y,K_FOOT-0.1),
+		Vector3(K_ROOM.end.x,floor_y,K_ROOM.end.y), Vector3(K_ROOM.position.x,floor_y,K_ROOM.end.y), "luz_071517", Vector3.UP)
 	# what stops you at both sides of the steps and of the passage after them, down to La Kueva's door
 	var z_end := K_ROOM.position.y
 	solid(Vector3(K_X.x - 0.2, -1.0, (K_Z0 - 0.15 + z_end) / 2.0), Vector3(0.4, 7.2, z_end - K_Z0 + 0.15))
@@ -1634,10 +1674,14 @@ func heard(G) -> Array:
 func _music(dt: float, G) -> void:
 	if _speaker == null:
 		return
-	var live: bool = (G.phase == "play" or G.phase == "free" or G.phase == "talking") and not bool(G.paused) and not bool(G.map_open)
-	_speaker.stream_paused = not live and _speaker.playing
+	var at_bar: bool = G.phase=="sintrom" and G.sintrom!=null and G.sintrom.panel.station=="barra"
+	var live: bool = (G.phase in ["play","free","talking"] or at_bar) and not bool(G.paused) and not bool(G.map_open)
+	# A paused player can report playing=false. Don't unpause it every other
+	# frame under a minigame (the dancing couple has its own synced playhead).
 	if not live:
+		if _speaker.playing and not _speaker.stream_paused: _speaker.stream_paused = true
 		return
+	if _speaker.stream_paused: _speaker.stream_paused = false
 	var h: Array = heard(G)
 	var want: float = h[0]
 	if want > -59.0:

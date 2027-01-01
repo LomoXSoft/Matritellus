@@ -250,6 +250,10 @@ func _detalle(m: Dictionary) -> Array:
 			return [title, Loc.t("log_now")]
 		"ultima":
 			return [title,G.ultima.objective()]
+		"sencillo": return [title,G.sencillo.objective()]
+		"nadie": return [title,G.nadie.objective()]
+		"asuntos":
+			return [title,G.asuntos.objective()]
 		"palmos":
 			return [title,G.palmos.objective()]
 		"hipoteca":

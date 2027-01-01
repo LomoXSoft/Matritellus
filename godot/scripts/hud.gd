@@ -92,6 +92,7 @@ var _radio_tween: Tween
 var card_title: Label
 var card_sub: RichTextLabel
 var dlg_slot: Control
+var handoff: Node                      # The gift is changing hands before the reply.
 var dlg_name: Label
 var dlg_tag: PanelContainer     # the speaker's name on a tab over the bubble's top left-hand edge (set_dlg_name)
 var dlg_tag_text: Label
@@ -1062,7 +1063,7 @@ func _process(dt: float) -> void:
 			radio_slot.visible = false
 		if car_hints_slot != null and car_hints_slot.visible:
 			car_hints_slot.visible = false
-	var away: bool = box_slot.visible or dlg_slot.visible or bar_top.offset_bottom > 1.0
+	var away: bool = box_slot.visible or dlg_slot.visible or is_instance_valid(handoff) or bar_top.offset_bottom > 1.0
 	var was := stowed
 	stowed = move_toward(stowed, 1.0 if away else 0.0, dt * 3.5)
 	if stowed != was:
@@ -1867,6 +1868,8 @@ const ANS_BG := Color("fbe7a6")
 const ANS_EDGE := Color("c9963f")
 const ANS_ON := Color("f6cf55")
 var ans_box: PanelContainer
+var answers_left := false  # A staged speaker can occupy the right side of the shot.
+var answers_edge := false  # Leave the centre clear when both actors are in frame.
 var _ans_list: VBoxContainer
 var _ans_rows: Array = []
 var _ans_hand: Control
@@ -1945,6 +1948,8 @@ func set_answer(sel: int) -> void:
 			b.add_theme_stylebox_override(state, sb)
 
 func hide_answers() -> void:
+	answers_left = false
+	answers_edge = false
 	if ans_box != null:
 		ans_box.visible = false
 		_ans_hand.visible = false
@@ -1956,6 +1961,9 @@ func _place_answers() -> void:
 	ans_box.size = want
 	var view: Vector2 = root.get_viewport_rect().size
 	var at := Vector2(box.end.x - want.x - 18.0, box.position.y - want.y - 8.0)
+	if answers_edge:
+		at.x = 16.0 if answers_left else view.x - want.x - 16.0
+	elif answers_left: at.x = minf(box.position.x + 18.0, view.x * 0.52 - want.x)
 	at.x = clampf(at.x, 8.0, view.x - want.x - 8.0)
 	# A thought has no tail. Only clear the tilted name tab if it actually overlaps.
 	if dlg_tag.visible:

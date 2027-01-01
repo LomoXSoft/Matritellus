@@ -192,7 +192,9 @@ func pending(id: String) -> int:
 	if not _personal(id) or id in DOGS or (id in BY_POST and id != "alcaldesa" and id not in G.paseos.noria.people):
 		return 0
 	var heard: Array = _record(id).get("heard",[])
-	for step in range(level(id),0,-1):
+	# Las cuatro confidencias de Edmundo forman un relato, incluso al saltar de nivel.
+	var steps := range(1,level(id)+1) if id=="edmundo" else range(level(id),0,-1)
+	for step in steps:
 		# Let the original scene tell the secret before referring to it.
 		if step==4 and OLD_SECRETS.has(id) and not revealed(id):
 			continue
@@ -209,8 +211,18 @@ func chat(n, resume := Callable()) -> bool:
 		return true
 	if id not in FAMILY:
 		var step := pending(id)
+		# Let him finish the story first. A gift or a previous save may already
+		# have unlocked the shirt without an opportunity to speak to the player.
+		if id=="edmundo" and step in [0,4] and G.folk.golden(id) and not _record(id).get("camiseta",false):
+			var gift: Array = Loc.t("ed_camiseta").duplicate()
+			if step==4:
+				gift.push_front(Loc.t("amistad_voz_edmundo")[3])
+			G.say(n.shown_name(),gift,n.voice,_shirt.bind(step,resume),n)
+			return true
 		if step==0:
 			return false
+		if id=="edmundo" and step==3:
+			resume = G.recuerdos.tape.invite.bind(n,resume)
 		var done := _ask_izan.bind(n) if id=="izan_pre" and step==3 else _finish.bind(id,step,resume)
 		G.say(n.shown_name(),Loc.t("amistad_voz_"+id)[step-1],n.voice,done,n)
 		return true
@@ -234,6 +246,16 @@ func chat(n, resume := Callable()) -> bool:
 		G.say(n.shown_name(),Loc.t("amistad_diario_"+id)[k-2],n.voice,_daily.bind(id),n)
 		return true
 	return false
+
+func _shirt(step: int, resume: Callable) -> void:
+	var data := _record("edmundo")
+	data.camiseta = true
+	_write("edmundo",data)
+	if step==4:
+		_finish("edmundo",step,resume)
+	else:
+		G._save(G.save_si)
+		if resume.is_valid(): resume.call()
 
 func _daily(id: String) -> void:
 	var data := _record(id)

@@ -517,10 +517,15 @@ func _fly() -> void:
 	shade.size = Vector2(wide+300.0,window.size.y)
 	window.add_child(shade)
 	window.add_child(column)
-	for line in Loc.t("credits"):
+	for line in Loc.credits():
 		if line is Dictionary:
-			if line.has("head"): column.add_child(_text(String(line["head"]),26,wide))
-			if line.has("sub"): column.add_child(_text(String(line["sub"]),17,wide))
+			var role := _text(line.head,22,wide)
+			role.add_theme_color_override("font_color",Color("ffdc91"))
+			column.add_child(role)
+			column.add_child(_text(line.sub,19,wide))
+			var space := Control.new()
+			space.custom_minimum_size = Vector2(0,8)
+			column.add_child(space)
 			continue
 		if String(line).strip_edges()=="":
 			var gap := Control.new()

@@ -45,6 +45,8 @@ func open(room = null) -> void:
 	offer_day = G.day_n
 	_start_panel("garaje_casa")
 	choose(shop.buying() if dealer else (shop.DEFAULT if G.porton.pending() else shop.selected()))
+	if Touch.on:
+		Touch._context_tick()
 
 func _start_panel(mode: String) -> void:
 	before = G.phase
@@ -130,6 +132,7 @@ func choose(key: String) -> void:
 			shop.Car.Gold.dress(model)
 		elif not dealer and shop.condition(id).get("metal",false):
 			Models.repaint(kind,model,col,true)
+		if id=="fiambre": shop.G.fiambre.dress(model)
 		preview.add_child(model)
 		var extent: Vector3 = model.get_meta("size")
 		length = extent.z
@@ -169,6 +172,33 @@ func _turn(angle: float) -> void:
 
 func _can_see_premium() -> bool:
 	return id == shop.GOLD_VAN and G.anuncios != null and G.anuncios.on() and not G.anuncios.golismeo()
+
+func _cost(mine: bool) -> int:
+	return shop.price(id) if (mine and not dealer) or (not mine and dealer) else 0
+
+func _caption(mine: bool, cost: int) -> String:
+	if confirm:
+		return Loc.t("gar_confirm")%Euro._eur(cost)
+	if dealer and mine:
+		return Loc.t("gar_back")
+	if not mine and _can_see_premium():
+		return Loc.t("ad_premium")
+	if not mine and not dealer:
+		return Loc.t("gar_route" if shop.STOCK[id].has("shop") else "gar_back")
+	if mine and cost>0:
+		return Loc.t("gar_service")
+	return Loc.t("gar_take" if mine else "gar_buy_new")
+
+func touch_buttons() -> Array:
+	if id.is_empty() or not visible:
+		return []
+	var mine: bool = shop.owns(id)
+	var cost := _cost(mine)
+	var caption := _caption(mine,cost)
+	if caption == Loc.t("gar_back"):
+		caption = Loc.t("tch_ok")
+	return [[caption,"m_accept","big","unavailable" if cost>G.money else "m_accept"],
+		[Loc.t("gar_cancel" if confirm else "gar_back"),"m_back",""]]
 
 func action(key: String) -> void:
 	if not visible:
@@ -220,12 +250,18 @@ func action(key: String) -> void:
 					return
 				confirm = false
 	queue_redraw()
+	if Touch.on:
+		Touch._context_tick()
 
 func _board() -> Transform2D:
 	var k := minf(size.x/1280.0,size.y/720.0)
 	return Transform2D(Vector2.RIGHT*k,Vector2.DOWN*k,(size-Vector2(1280,720)*k)*0.5)
 
 func input(e: InputEvent) -> void:
+	if G.phase=="garaje_casa" and e is InputEventAction and e.has_meta("touch_dpad"):
+		if dealer or e.action in ["m_up","m_down"]:
+			_turn((-1 if e.action in ["m_left","m_up"] else 1)*PI*0.25)
+			return
 	if e is InputEventMouseButton or e is InputEventScreenTouch:
 		if e.device==InputEvent.DEVICE_ID_EMULATION:
 			return
@@ -324,34 +360,66 @@ func _tips() -> void:
 	var tips: Array = Loc.t("gp_tips")
 	for i in 2:
 		var y := 132 if i==0 else 485
+		var inset := 0.0
+		if Touch.on and i==1:
+			# The top direction overlaps the paper, but should leave the words clear.
+			var top_key := Touch._dpad_centre()+Vector2(Touch.DPAD_BTN_R+10,-Touch.DPAD_ARM)
+			if top_key.y-Touch.DPAD_BTN_R < (_board()*Vector2(0,y+62)).y:
+				inset = maxf(0,(_board().affine_inverse()*top_key).x-87)
 		_box(Rect2(67,y,682,62),NAVY,8)
 		_box(Rect2(67,y,8,62),GOLD,4)
-		_label(tips[i*2],Rect2(87,y+2,645,27),20,GOLD,true)
-		_label(tips[i*2+1],Rect2(87,y+27,645,31),19,PAPER,true)
+		_label(tips[i*2],Rect2(87+inset,y+2,645-inset,27),20,GOLD,true)
+		_label(tips[i*2+1],Rect2(87+inset,y+27,645-inset,31),19,PAPER,true)
 
 func _bay_controls() -> void:
+	var left := 56.0
+	if Touch.on and Touch._dpad_centre().y-Touch.DPAD_HIT_R < (_board()*Vector2(0,618)).y:
+		left = maxf(left,(_board().affine_inverse()*Touch.MENU_CLEARANCES[0]).x)
 	if dealer:
-		_label(Loc.t("gar_today"),Rect2(56,558,495,55),19,PAPER)
-		hits.turn = Rect2(562,556,143,57)
-		_label(Loc.t("gar_turn"),hits.turn,20,SKY)
+		_label(Loc.t("gar_today"),Rect2(left,558,616-left if Touch.on else 495,55),23 if Touch.on else 19,PAPER)
+		_turn_button(Rect2(625,556,134,59) if Touch.on else Rect2(562,556,143,57))
 		return
+	var counter := Rect2(131,559,118,52)
+	var dots := 408.0
+	var spacing := 19.0
+	if Touch.on:
+		counter = Rect2(left,559,94,52)
+		dots = (counter.end.x+634)*0.5
+		spacing = minf(spacing,(634-counter.end.x)/ids.size())
 	for i in ids.size():
-		var at := Vector2(408+(float(i)-(ids.size()-1)*0.5)*19,585)
+		var at := Vector2(dots+(float(i)-(ids.size()-1)*0.5)*spacing,585)
 		draw_circle(at,10 if ids[i]==id else 6,GOLD if ids[i]==id else (SKY if shop.owns(ids[i]) else Color("647283")),true,-1,true)
 	if not confirm:
 		for side in [-1,1]:
 			var key := "left" if side<0 else "right"
 			var r := Rect2(370+side*318,553,76,63)
+			if Touch.on:
+				# Keep both arrows clear of the D-pad, even when it overlaps the strip.
+				r = Rect2(376+side*322,252,64,64)
 			hits[key] = r
 			_box(r,Color("314964"),8)
 			_chevron(r.get_center(),Vector2.RIGHT*side,PAPER,14)
-	_label("%02d / %02d" % [ids.find(id)+1,ids.size()],Rect2(131,559,118,52),19,PAPER)
-	hits.turn = Rect2(562,556,119,57)
-	_label(Loc.t("gar_turn"),hits.turn,20,SKY)
+	_label("%02d / %02d" % [ids.find(id)+1,ids.size()],counter,22 if Touch.on else 19,PAPER)
+	_turn_button(Rect2(644,556,115,59) if Touch.on else Rect2(562,556,119,57))
+
+func _turn_button(rect: Rect2) -> void:
+	hits.turn = rect
+	if Touch.on:
+		_box(rect,Color("314964"),8)
+	_label(Loc.t("gar_turn"),rect,23 if Touch.on else 20,SKY)
+
+func _touch_lines(text: String, rect: Rect2, px: int, ink: Color) -> void:
+	var font: Font = Loc.cjk if Loc.lang=="ja" and Loc.cjk!=null else ThemeDB.fallback_font
+	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var h := font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,px,-1,flags).y
+	while h>rect.size.y and px>13:
+		px -= 1
+		h = font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,px,-1,flags).y
+	draw_multiline_string(font,rect.position+Vector2(0,(rect.size.y-h)*0.5+font.get_ascent(px)),text,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,px,-1,ink,flags)
 
 func _stat(y: int,label: String,value: String,fraction: float) -> void:
-	_label(label,Rect2(840,y,215,32),19,INK,true)
-	_label(value,Rect2(1060,y,140,32),20,BLUE)
+	_label(label,Rect2(840,y,215,32),23 if Touch.on else 19,INK,true)
+	_label(value,Rect2(1060,y,140,32),24 if Touch.on else 20,BLUE)
 	_box(Rect2(842,y+37,356,7),RULE,3)
 	_box(Rect2(842,y+37,maxf(2,356*clampf(fraction,0,1)),7),BLUE,3)
 
@@ -379,17 +447,17 @@ func _draw() -> void:
 	_label(Loc.t("gar_wallet"),Rect2(935,0,125,88),20,PAPER)
 	_pen(Euro._eur(G.money),Rect2(1060,0,185,88),32,GOLD)
 	_bay()
-	_sheet(Rect2(803,116,440,510))
+	_sheet(Rect2(798,116,450,342) if Touch.on else Rect2(803,116,440,510))
 	var mine: bool = shop.owns(id)
-	var cost: int = 0 if (not dealer and not mine) or (dealer and mine) else shop.price(id)
+	var cost := _cost(mine)
 	var badge := "active" if id==shop.selected() else ("mine" if mine else "new")
 	if dealer:
 		badge = "owned" if mine else "new"
 	elif not mine:
 		badge = "locked"
 	_box(Rect2(835,138,178,35),OLIVE if mine else RED,5)
-	_label(Loc.t("gar_"+badge),Rect2(842,138,164,35),18,PAPER)
-	_label(Loc.t("gar_"+id),Rect2(1028,138,176,35),18,MUTED)
+	_label(Loc.t("gar_"+badge),Rect2(842,138,164,35),21 if Touch.on else 18,PAPER)
+	_label(Loc.t("gar_"+id),Rect2(1028,138,176,35),21 if Touch.on else 18,MUTED)
 	_pen(title,Rect2(838,178,370,66),42,NAVY,false,true)
 	if id==shop.DEFAULT:
 		_label(Loc.t("gar_default"),Rect2(840,233,368,38),21,BLUE,true)
@@ -411,7 +479,7 @@ func _draw() -> void:
 	if id == shop.GOLD_VAN:
 		speed_text = "%d / %d km/h" % [shop.Car.Gold.TOP,shop.Car.Gold.BOOST]
 	_stat(296,Loc.t("oro_speed" if id == shop.GOLD_VAN else "gar_speed"),speed_text,speed/37)
-	_stat(357,Loc.t("gar_power"),"%.1f m/s²"%power,power/12)
+	_stat(350 if Touch.on else 357,Loc.t("gar_power"),"%.1f m/s²"%power,power/12)
 	var info := ""
 	if confirm:
 		info = Loc.t("gar_after")%Euro._eur(G.money-cost)
@@ -439,23 +507,17 @@ func _draw() -> void:
 		info = Loc.t("gar_funds")%Euro._eur(cost-G.money)
 	if message!="":
 		info = message
+	if Touch.on:
+		_touch_lines(info,Rect2(810,398,426,56),22,RED if shortfall or message!="" else BLUE)
+		_footer(wall,[],Loc.t("gar_touch_buy" if dealer else "gar_touch"))
+		return
 	_label(info,Rect2(838,411,370,58),19,RED if shortfall or message!="" else BLUE)
 	hits.ok = Rect2(834,473,378,68)
 	if not dealer and id==shop.DEFAULT and G.porton.first_pick() and not shortfall:
 		_box(hits.ok.grow(5),NAVY,12)
 		_box(hits.ok.grow(2),PAPER,10)
 	_box(hits.ok,MUTED if shortfall else (OLIVE if confirm else GOLD),9)
-	var caption: String = Loc.t("gar_take" if mine else "gar_buy_new")
-	if dealer and mine:
-		caption = Loc.t("gar_back")
-	elif not mine and _can_see_premium():
-		caption = Loc.t("ad_premium")
-	elif not mine and not dealer:
-		caption = Loc.t("gar_route" if shop.STOCK[id].has("shop") else "gar_back")
-	elif mine and cost>0:
-		caption = Loc.t("gar_service")
-	if confirm:
-		caption = Loc.t("gar_confirm")%Euro._eur(cost)
+	var caption := _caption(mine,cost)
 	_pen(caption,hits.ok.grow(-9),29,PAPER if confirm or shortfall else NAVY)
 	hits.back = Rect2(835,549,376,59)
 	_label(Loc.t("gar_cancel" if confirm else "gar_back"),hits.back,22,BLUE)

@@ -33,6 +33,7 @@ func publish(id: String, n := 0) -> void:
 		entry["n"] = n
 	if id=="mazo" and G.stats.get("mazo_previa",false):
 		entry["previa"] = true
+	if id=="nadie": entry["final"]=G.stats.get("nadie_fin","a")
 	history.append(entry)
 	G.stats["hemeroteca"] = history
 	if Copy.failed(id):
@@ -88,12 +89,18 @@ func close() -> void:
 	# Only the first edition opens full screen. Reprints are clippings.
 	var show_archive: bool = not reading and _front_id == "velatorio"
 	var show_recortes: bool = not reading and _front_id == "mazo"
+	var show_nadie: bool = not reading and _front_id == "nadie"
+	var show_asuntos: bool = not reading and _front_id == "asuntos"
 	var show_palmos: bool = not reading and _front_id == "palmos"
 	drop()
 	if retry:
 		G._retry()
 	elif show_archive:
 		G.comunidad.note("%s → %s" % [Loc.t("m_comunidad"), Loc.t("com_diario").capitalize()])
+	elif show_nadie:
+		G.hud.toast(Loc.t("ns_reward"),6.0)
+	elif show_asuntos:
+		G.hud.toast(Loc.t("as_premio"),6.0)
 	elif show_palmos:
 		# The points are already in the save. Show the notice once the page no longer covers it.
 		G.hud.toast(Loc.t("palmos_premio"),4.0)

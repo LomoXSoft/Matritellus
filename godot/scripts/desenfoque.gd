@@ -25,7 +25,7 @@ func setup(game) -> void:
 
 ## is the camera on a shot of somebody: a talk, a scene, standing by
 func shot() -> bool:
-	if not bool(Settings.data.get("foco", true)) or (Settings.testing and not tried) or G.cam == null or not G.cam.current or G.menu.visible or G.map_open or G.paused:
+	if not bool(Settings.data.get("foco", true)) or (Settings.testing and not tried) or G.cam == null or not G.cam.current or G.menu == null or G.menu.visible or G.map_open or G.paused:
 		return false
 	if (G.dron != null and G.dron.on) or (G.camara != null and G.camara.on) or G.air_cine:
 		return false

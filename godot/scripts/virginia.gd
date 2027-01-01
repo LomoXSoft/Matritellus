@@ -14,7 +14,7 @@ static func _held(hand, label: String) -> Node3D:
 static func _box(holder, colour: int, p: Vector3, size: Vector3) -> void:
 	holder.add_child(Parts.part("box", colour, p, size))
 
-static func accessories(n) -> void:
+static func handbag(n) -> void:
 	var bag := _held(n._hl, "Bolso")
 	bag.rotation.y = -0.64
 	for side in [-1, 1]:
@@ -29,6 +29,8 @@ static func accessories(n) -> void:
 	bag.position = Vector3(-0.064,0,0.02) / n._hl.scale
 	Parts.merge_under(bag, [], true)
 
+static func accessories(n) -> void:
+	handbag(n)
 	var wrist := _held(n._hr, "Pulsera")
 	for dy in [0.048,0.074]:
 		wrist.add_child(Parts.part("cyl", GOLD, Vector3(0,dy,0), Vector3(0.119,0.019,0.119)))
@@ -37,6 +39,10 @@ static func accessories(n) -> void:
 	var folder := _held(n._hr, "Carpeta")
 	folder.position = Vector3(-0.02,-0.06,0.087) / n._hr.scale
 	folder.rotation = Vector3(-0.13,1.05,0.21)
+	papers(folder)
+	folder.hide()
+
+static func papers(folder: Node3D) -> void:
 	_box(folder, 0xf6e8cd, Vector3(0,0.012,0), Vector3(0.426,0.31,0.042))
 	for side in [-1,1]:
 		_box(folder, 0x185356, Vector3(0,0,side * 0.027), Vector3(0.45,0.30,0.013))
@@ -44,4 +50,3 @@ static func accessories(n) -> void:
 	_box(folder, GOLD, Vector3(0.131,0,0.036), Vector3(0.016,0.305,0.008))
 	_box(folder, 0xc15932, Vector3(0.065,0.174,0), Vector3(0.068,0.038,0.011))
 	Parts.merge_under(folder, [], true)
-	folder.hide()

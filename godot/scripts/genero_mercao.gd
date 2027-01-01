@@ -2,24 +2,24 @@ extends RefCounted
 ## Retail goods share inventory IDs with Tuesday errands when they refer to
 ## the very same object. Story deliveries (Josefa, Javi) keep separate IDs.
 const STALLS := {
-	"fruta": ["m_melocoton","m_naranja","m_tomate"],
-	"verdura": ["m_acelgas","m_tomate","m_espinaca","m_pimientos","m_ajo","m_cebolla","m_patata","m_calabacin"],
+	"fruta": ["m_melocoton","m_naranja","m_tomate","m_manzana","m_platano","m_uvas","m_fresa"],
+	"verdura": ["m_acelgas","m_tomate","m_espinaca","m_pimientos","m_ajo","m_cebolla","m_patata","m_calabacin","m_zanahoria","m_champi"],
 	"bacalao": ["m_bacalao","m_aceitunas"],
 	"churros": ["m_churros","m_porra","m_chocolate"],
 	"helados": ["m_helado","m_polo","m_horchata"],
-	"bocadillos": ["m_lomo","m_panceta","m_bocachorizo"],
+	"bocadillos": ["m_lomo","m_panceta","m_bocachorizo","m_barra","m_fritas","m_pincho"],
 	"pollos": ["m_pollo","m_medio"],
 	"quesos": ["m_queso","m_chorizo"],
-	"frutos_secos": ["m_pipas","m_quicos","m_cacahuetes","m_garrapinas","m_gominolas"],
+	"frutos_secos": ["m_pipas","m_quicos","m_cacahuetes","m_garrapinas","m_gominolas","m_piruleta"],
 	"melones": ["m_melon","m_sandia"],
-	"dulces": ["m_rosquillas","m_torta","m_mantecao","m_flor"],
-	"aceitunas": ["m_aceitunas","m_berenjena"],
+	"dulces": ["m_rosquillas","m_torta","m_mantecao","m_flor","m_miel","m_cruasan","m_tableta","m_magdalena"],
+	"aceitunas": ["m_aceitunas","m_berenjena","m_aceite"],
 	"especias": ["m_pimenton","m_comino","m_te","m_curcuma","m_ras"],
 	"flores": ["m_geranio","m_claveles","m_albahaca","m_cactus"],
-	"juguetes": ["m_oso","m_pelota","m_muneca","m_agua"],
+	"juguetes": ["m_oso","m_pelota","m_muneca","m_agua","m_patito","m_consola","m_baraja","m_bolido","m_tractor","m_domino"],
 	"ropa_nino": ["m_chandal"],
 	"bragas": ["m_bragas","m_bragas4","m_pijama"],
-	"menaje": ["m_sarten","m_cubo","m_olla"],
+	"menaje": ["m_sarten","m_cubo","m_olla","m_mortero","m_rodillo"],
 	"telas": ["m_tela","m_hule"],
 	"merceria": ["m_cremallera","m_hilo","m_tijeras","m_cinta"],
 	"cinturones": ["m_cinturon","m_bolso"],
@@ -33,9 +33,18 @@ const STALLS := {
 }
 ## The twelve errand prices come from Recao.GOODS. Established market
 ## prices for tobacco, biscuits and wine are calculated by Mercao.price.
-const GREENS := ["m_tomate","m_pimientos","m_cebolla","m_ajo","m_patata","m_calabacin","m_melocoton","m_naranja","m_acelgas","m_espinaca"]
-const GROCERIES := ["m_huevos","m_almortas","m_chorizo","m_queso","m_pimenton","m_aceitunas","m_bacalao"]
+const GREENS := ["m_tomate","m_pimientos","m_cebolla","m_ajo","m_patata","m_calabacin","m_melocoton","m_naranja","m_acelgas","m_espinaca","m_manzana","m_platano","m_uvas","m_fresa","m_zanahoria","m_champi"]
+const GROCERIES := ["m_huevos","m_almortas","m_chorizo","m_queso","m_pimenton","m_aceitunas","m_bacalao","m_miel","m_aceite","m_barra"]
+const NIGHT := ["m_cruasan","m_tableta","m_magdalena","m_piruleta","m_fritas"]
+const BAZAAR := ["m_mortero","m_rodillo","m_patito","m_pinceles","m_cuaderno","m_consola","m_raqueta","m_pala","m_baraja","m_libros","m_bolido","m_tractor","m_domino"]
 const PRICES := {
+	"m_manzana": 1, "m_platano": 1, "m_uvas": 3, "m_fresa": 1,
+	"m_zanahoria": 1, "m_champi": 1, "m_miel": 5, "m_aceite": 7,
+	"m_barra": 1, "m_cruasan": 2, "m_tableta": 3, "m_magdalena": 2,
+	"m_piruleta": 1, "m_fritas": 2, "m_pincho": 3, "m_mortero": 6,
+	"m_rodillo": 4, "m_patito": 3, "m_pinceles": 5, "m_cuaderno": 2,
+	"m_consola": 15, "m_raqueta": 12, "m_pala": 14, "m_baraja": 3,
+	"m_libros": 6, "m_bolido": 7, "m_tractor": 8, "m_domino": 4,
 	"m_cebolla": 1, "m_ajo": 1, "m_patata": 2, "m_calabacin": 2, "m_huevos": 3, "m_almortas": 3,
 	"m_espinaca": 2,
 	"m_pimientos": 3,
@@ -93,7 +102,9 @@ const PRICES := {
 	"m_comino": 2,
 	"m_monedero": 5,
 }
-const MEALS := ["gaseosa","m_espinaca","m_pimientos","m_cacahuetes","m_garrapinas","m_gominolas","m_bocachorizo","m_chocolate","m_horchata","m_te","m_mantecao","m_flor","m_melocoton","m_naranja","m_tomate","m_churros","m_porra","m_helado","m_polo","m_lomo","m_panceta","m_pollo","m_medio","m_queso","m_chorizo","m_pipas","m_quicos","m_melon","m_sandia","m_rosquillas","m_torta","m_aceitunas","m_berenjena","m_acelgas","m_bacalao"]
+const MEALS := [
+	"m_manzana","m_platano","m_uvas","m_fresa","m_zanahoria","m_champi","m_miel","m_barra","m_cruasan","m_tableta","m_magdalena","m_piruleta","m_fritas","m_pincho",
+	"gaseosa","m_espinaca","m_pimientos","m_cacahuetes","m_garrapinas","m_gominolas","m_bocachorizo","m_chocolate","m_horchata","m_te","m_mantecao","m_flor","m_melocoton","m_naranja","m_tomate","m_churros","m_porra","m_helado","m_polo","m_lomo","m_panceta","m_pollo","m_medio","m_queso","m_chorizo","m_pipas","m_quicos","m_melon","m_sandia","m_rosquillas","m_torta","m_aceitunas","m_berenjena","m_acelgas","m_bacalao"]
 const HOME := ["m_geranio","m_albahaca","m_oso","m_pelota","m_alfombra","m_claveles","m_cactus","m_muneca"]
 const ATLAS := {"m_espinaca":"m_acelgas","m_bocachorizo":"bocata","m_curcuma":"m_pimenton","m_ras":"m_pimenton","m_pienso":"galletas_perro","m_pollo":"pollo","m_medio":"medio","m_bragas":"bragas","m_bragas4":"bragas","m_lomo":"bocata","m_panceta":"bocata","m_comino":"m_pimenton"}
 

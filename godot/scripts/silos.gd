@@ -19,6 +19,11 @@ const MURO_N := 11.55                            # ...and by its gate
 const PUERTA_P := [-25.2, -14.3]                 # the yard's gate: metres along the avenue
 const HUECO_P := [-19.8, -14.3]                  # ...and what its leaf leaves open
 const PUERTA_N := [126.2, 134.0]                 # the grey gate of the brick wall
+const STAGE := Vector2(82.0, -1159.0)          # crown of the shed, end of the bend
+const RADIO := 24.0
+const UPHILL := Vector2(-1,1) * 0.70710678118
+const HEAD := STAGE + Vector2(RADIO,0) - Vector2(UPHILL.y,-UPHILL.x)*RADIO
+var corredera: AnimatableBody3D
 const FIN_OX := 11.3                             # where the rusty fence turns in
 const NORTE_S := 147.6                           # where the brick wall meets the big store
 const CASA_S := [-61.45, -42.3]                  # the stone wall of the garden
@@ -125,6 +130,17 @@ func build_part(world, which: String) -> void:
 	for p: Vector2 in feet:
 		MapData.keep_walk_clear(PackedVector2Array([p + Vector2(-0.15, -0.15), p + Vector2(0.15, -0.15), p + Vector2(0.15, 0.15), p + Vector2(-0.15, 0.15)]))
 	W.add_trees(trees_put)
+	# Sliding leaf lives outside the static street cache, even when the wall was baked.
+	if parte == "campo":
+		corredera = AnimatableBody3D.new()
+		corredera.name = "PortonGris"
+		corredera.collision_mask = 0
+		add_child(corredera)
+		var previous := body
+		body = corredera
+		_barrotes(si(PUERTA_N[0], MURO_N + 0.35), si(PUERTA_N[1], MURO_N + 0.35), 2.3, 0x9aa0a4, 0.14, false)
+		body = previous
+		_commit_merged(corredera)
 
 # ---------------- pieces ----------------
 func _losa(ring: Array, key: String, lift: float, id := "") -> void:
@@ -335,12 +351,12 @@ func _obra_patio() -> void:
 	_macizo(e, Vector2(53.9, -1106.3), 1.9, 0.2)
 	runs.append([e, Vector2(53.9, -1106.3)])
 	# the bays of rusty sheet for the grain, against that side
-	for q: Array in [[Vector2(80.6, -1088.2), Vector2(83.6, -1100.0)], [Vector2(86.1, -1087.0), Vector2(89.3, -1098.6)]]:
+	for q: Array in [[Vector2(83.0, -1088.2), Vector2(86.0, -1099.7)], [Vector2(87.2, -1087.0), Vector2(90.4, -1098.6)]]:
 		_oxidada(q[1], q[0], 1.7, false)
-	_monton_s(Vector2(86.7, -1095.6), 2.0, 1.0, "arena")
+	_monton_s(Vector2(87.2, -1095.6), 1.65, 1.0, "arena")
 	# three tanks just past the fence
 	for k in 3:
-		var p := Vector2(87.6, -1101.6) + Vector2(2.35, 0.5) * k
+		var p := Vector2(88.25, -1101.6) + Vector2(2.35, 0.5) * k
 		_tanque([p.x, p.y, 1.05, 2.0], false)
 		home()
 		_cilindro(p, 1.05, 2.2)
@@ -577,7 +593,6 @@ func _obra_campo() -> void:
 	for q: Array in [[FIN_OX, 60.0], [60.0, PUERTA_N[0]], [PUERTA_N[1], NORTE_S]]:
 		_tapia_ladrillo(muro(q[0]), muro(q[1]))
 	_pared(muro(FIN_OX) + Vector2(0.03, 0.03), si(FIN_OX + 0.02, CARA + 0.02), 1.55, "ladrillo_tapia", 0xa5634a, 0.14)
-	_barrotes(muro(PUERTA_N[0]), muro(PUERTA_N[1]), 2.3, 0x9aa0a4, 0.14)
 	home()
 	for s: float in PUERTA_N:
 		bar(MapData.at(muro(s), -0.3), MapData.at(muro(s), 2.75), 0.16, 0.16, 0x9aa0a4)
@@ -596,10 +611,10 @@ func _obra_campo() -> void:
 			bar(MapData.at(si(s, 8.3), 0.05), MapData.at(si(s + ln - 0.03, 8.3 + rng.randf_range(-0.04, 0.04)), 0.05), 0.16, 0.15, 0xc3bbab)
 		s += ln
 	# what is seen over the wall
-	_tunel(Vector2(74.4, -1166.0), Vector2(71.3, -1142.6), 3.3)
-	_contenedor(Vector2(81.6, -1160.0), 1.75, 0x3a4a42)
-	_contenedor(Vector2(87.0, -1162.0), 1.9, 0x34505f)
-	_contenedor(Vector2(92.4, -1159.0), 1.55, 0x3d3f42)
+	# The three boxes form a single loading bank, under the first steel plates.
+	for k in 3:
+		var centre := HEAD - UPHILL*3.05 + UPHILL.orthogonal()*(k-1)*2.48
+		_contenedor(centre, -UPHILL.angle(), [0x3a4a42, 0x34505f, 0x3d3f42][k])
 	_monton_s(Vector2(92.5, -1149.5), 3.2, 1.7, "arena")
 	_monton_s(Vector2(96.6, -1151.0), 2.2, 1.1, "arena")
 	_cisterna(Vector2(85.0, -1203.5), 0.17)
@@ -625,9 +640,10 @@ func _obra_campo() -> void:
 	_palets(Vector2(109.9, -1180.4), 0.35, 5)
 	_malla_gris(si(NORTE_S + 29.9, 12.15), si(203.0, 12.15), 0.05, 1.5)      # the empty plot past the big store
 	_macizo(si(NORTE_S + 29.9, 12.15), si(203.0, 12.15), 1.5, 0.1)
-	for q: Array in [[74.0, -1131.0, 0, 0.9, 0.7], [69.5, -1121.0, 0, 1.0, 2.2], [88.0, -1118.0, 1, 0.8, 1.1]]:
+	for q: Array in [[74.0, -1131.0, 0, 0.9, 0.7], [69.5, -1121.0, 0, 1.0, 2.2], [92.0, -1118.0, 1, 0.8, 1.1]]:
 		trees_put.append(q)
-	_prado([muro(16.0) + Vector2(-1.2, 0), muro(50.0) + Vector2(-1.2, 0), Vector2(80.0, -1138.0), Vector2(62.5, -1141.0), Vector2(58.0, -1110.0), Vector2(80.0, -1104.5)], 330, 5021, 0.25, 0.75, 0.6)
+	_prado([Vector2(76,-1104.5),Vector2(60,-1108),Vector2(63,-1140),Vector2(76,-1138)], 190, 5021, 0.25, 0.75, 0.6)
+	_prado([muro(18.0)+Vector2(-1.3,0),muro(50.0)+Vector2(-1.3,0),Vector2(90,-1138),Vector2(90,-1107)], 91, 5024, 0.25, 0.75, 0.6)
 	_prado([si(179.0, 13.0), si(202.0, 13.0), si(202.0, 30.0), si(180.0, 28.0)], 170, 5022, 0.2, 0.65, 0.35)
 	_prado([si(20.0, 8.9), si(122.0, 8.9), muro(122.0) + Vector2(0.6, 0.2), muro(20.0) + Vector2(0.6, 0.2)], 170, 5023, 0.12, 0.42, 0.6)
 
@@ -646,34 +662,7 @@ func _tapia_ladrillo(a: Vector2, b: Vector2) -> void:
 		k += 1
 	home()
 
-## the black plastic tunnel along the back
-func _tunel(a: Vector2, b: Vector2, r: float) -> void:
-	home()
-	var u := (b - a).normalized()
-	var o := Vector2(-u.y, u.x)
-	var n := 8
-	var steps := 6
-	for j in steps:
-		var p := a.lerp(b, float(j) / steps)
-		var q := a.lerp(b, float(j + 1) / steps)
-		for i in n:
-			var a0 := PI * i / n
-			var a1 := PI * (i + 1) / n
-			var m := o * cos((a0 + a1) / 2.0)
-			var l: Array = []
-			for e: Array in [[p, a0], [q, a0], [q, a1], [p, a1]]:
-				var c: Vector2 = (e[0] as Vector2) + o * cos(e[1]) * r
-				l.append(Vector3(c.x, _h(e[0]) - 0.15 + sin(e[1]) * r * 0.86, c.y))
-			quad(l[0], l[1], l[2], l[3], 0x2b2d30 if (i + j) % 2 == 0 else 0x323539, Vector3(m.x, sin((a0 + a1) / 2.0), m.y))
-	for e: Array in [[a, -1.0], [b, 1.0]]:
-		var c: Vector2 = e[0]
-		for i in n:
-			var a0 := PI * i / n
-			var a1 := PI * (i + 1) / n
-			var p0 := c + o * cos(a0) * r
-			var p1 := c + o * cos(a1) * r
-			tri(Vector3(c.x, _h(c) - 0.15, c.y), Vector3(p0.x, _h(c) - 0.15 + sin(a0) * r * 0.86, p0.y), Vector3(p1.x, _h(c) - 0.15 + sin(a1) * r * 0.86, p1.y), 0x24262a, Vector3(u.x, 0, u.y) * float(e[1]))
-	_macizo(a + o * r * 0.9, b + o * r * 0.9, r * 0.8, r * 1.8)
+## The open barrel roof & its driveable crown are built together by ruta_bascula.gd.
 
 # ---------------- the field across the avenue ----------------
 func _suelo_cercado() -> void:

@@ -20,7 +20,8 @@ extends RefCounted
 ## starts drops them (abort). The money earned is kept in G.stats["trabajos"] = {kind: total}.
 
 const GIVER_LOOK := {
-	"top": 3, "shirt": 0x6b8e5a, "skin": 0xe0b48c, "hair": 0x5a4636, "hair_style": 0, "brows": 1, "face": 2,
+	"top": 3, "shirt": 0x6b8e5a, "skin": 0xe0b48c, "hair": 0x5a4636, "hair_style": 0, "brows": 15, "face": 23,
+	"eyes": 0, "blush": 1, "nose": 3,
 	"hat": "cap", "hat_color": 0x2c3e50, "scale": 1.0, "build": 1.12,
 }
 const FIELD_N := 30

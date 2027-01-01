@@ -15,7 +15,8 @@ extends RefCounted
 const DAYS := [1, 6]            # Tuesday and Sunday (0 = Monday)
 const LOOK := {
 	"top": 0, "shirt": 0x1b1b1d, "skin": 0xeac09a, "hair": 0x3a2e26, "hair_style": 32, "brows": 1, "eyes": 0,
-	"eye_color": 0x3a2a20, "glasses": 1, "face": 1, "scale": 0.86, "build": 1.34, "hat": "",
+	"eye_color": 0x3a2a20, "glasses": 1, "face": 12, "head_shape": 2, "blush": 3, "nose": 7, "ears": 1,
+	"scale": 0.86, "build": 1.34, "hat": "",
 }
 
 var G

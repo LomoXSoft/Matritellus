@@ -5,6 +5,55 @@ const Parts = preload("res://scripts/parts.gd")
 const Shapes = preload("res://scripts/silueta.gd")
 static var meshes := {}
 
+# Change proportions around the base of the chin. Apply this to the finished
+# pieces, leaving the animated neck and the shared meshes untouched.
+const HEADS := [Vector3.ONE,Vector3(0.90,1.10,0.98),Vector3(1.13,0.93,1.03),
+	Vector3(0.87,0.89,0.93),Vector3(1.12,1.11,1.07)]
+
+static func head_fit(o: Dictionary) -> Transform3D:
+	var size: Vector3 = HEADS[clampi(int(o.get("head_shape",0)),0,HEADS.size()-1)]
+	return Transform3D(Basis.from_scale(size),Vector3.UP*0.94*(1.0-size.y))
+
+# Local x of the lobe, also used to move the clasp of every earring.
+const LOBE := [0.0,0.025,0.053,0.036]
+static func ears(c,kind: int,skin: int) -> void:
+	if kind<=0 or kind>=LOBE.size(): return
+	var shade: int = c._mix(skin,0x972d28,0.32)
+	var wide := 0.091 if kind==2 else 0.069
+	var tall := 0.077 if kind==1 else 0.099
+	for s in [-1.0,1.0]:
+		var centre := Vector3(s*(0.477+LOBE[kind]),1.361,0.016)
+		var rot := Vector3(0,s*0.54,-s*0.25 if kind==2 else 0.0)
+		c._acc("ball",skin,centre,Vector3(wide,tall,0.05)).rotation = rot
+		var within := centre+Vector3(s*0.023,0.005,0.04)
+		c._acc("ball",shade,within,Vector3(wide*0.56,tall*0.58,0.012)).rotation = rot
+		if kind==3:
+			c._acc("ball",skin,centre+Vector3(s*0.018,-0.078,0.0),Vector3(0.047,0.059,0.044))
+
+static func cheeks(c,o: Dictionary,skin: int) -> void:
+	var kind := int(o.get("blush",0))
+	if kind==1 or (kind==0 and o.get("eyes",0)==9): return
+	var heavy: bool = c.physique==Shapes.TERNESCO
+	if heavy and o.get("careta","")!="": return
+	var tint := 0xf59a8c
+	if kind==2: tint = c._mix(skin,0xf38b52,0.53)
+	if kind==3: tint = c._mix(skin,0xd6313e,0.72)
+	for sx in [-1.0,1.0]:
+		if sx<0 and int(o.get("tatu_cara",0))==4: continue
+		if kind==4:
+			var key := "hatch"+str(sx)
+			if not meshes.has(key):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				for i in [-1,0,1]:
+					c._ink(st,0.68*sx+i*0.096,-13,[[1.7,3.8],[0,0],[-1.7,-3.8]],0.010)
+				meshes[key] = st.commit()
+			c._beard_mesh_on(meshes[key],c._mix(skin,0xb3324b,0.76))
+		elif heavy:
+			c._acc("ball",tint,Vector3(sx*0.326,1.255,0.374),Vector3(0.108,0.067,0.044))
+		else:
+			c._acc("ball",tint,Vector3(sx*0.3,1.27,0.37),Vector3(0.09,0.06,0.04))
+
 static func nose(c,kind: int,skin: int) -> void:
 	var shade: int = c._mix(skin,0x743c30,0.22)
 	match kind:
@@ -18,6 +67,17 @@ static func nose(c,kind: int,skin: int) -> void:
 			c._acc("ball",shade,Vector3(0,1.342,0.501),Vector3(0.093,0.043,0.048))
 		6:
 			c._acc("ball",shade,Vector3(0,1.359,0.511),Vector3(0.043,0.034,0.055)).rotation.x = -0.44
+
+		7: # rounded tip with two small alae
+			for s in [-1,1]:
+				c._acc("ball",shade,Vector3(s*0.055,1.335,0.51),Vector3(0.044,0.034,0.047))
+			c._acc("ball",c._mix(skin,0xb4593b,0.38),Vector3(0,1.35,0.548),Vector3(0.077,0.072,0.087))
+		8:
+			c._acc("cone",shade,Vector3(0,1.35,0.559),Vector3(0.058,0.166,0.058)).rotation.x = 1.76
+		9:
+			c._acc("ball",shade,Vector3(0,1.357,0.50),Vector3(0.077,0.053,0.036))
+			for s in [-1,1]:
+				c._acc("ball",c._mix(skin,0x371510,0.55),Vector3(s*0.032,1.341,0.529),Vector3(0.014,0.009,0.006))
 
 static func skin_detail(c,o: Dictionary,skin: int,eye_height: float) -> void:
 	var bags := int(o.get("bags",0))
@@ -37,6 +97,23 @@ static func skin_detail(c,o: Dictionary,skin: int,eye_height: float) -> void:
 	if mark==0: return
 	var dark: int = c._mix(skin,0x28141a,0.85)
 	match mark:
+		7: # crow's feet, above the cheeks and outside the blink
+			if not meshes.has("wrinkles"):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				for s in [-1,1]:
+					for i in [-1,0,1]:
+						c._ink(st,s*0.64,2,[[0,i*1.6],[s*5,i*3.4-0.5],[s*11,i*5.7-1.6]],0.010,0.002)
+				meshes.wrinkles = st.commit()
+			c._beard_mesh_on(meshes.wrinkles,c._mix(skin,0x431c17,0.56))
+		8:
+			if not meshes.has("birthmark"):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				c._ink(st,-0.81,10,[[-7,1,0.003],[-5,1,0.039],[-2,1,0.056],[1,-1,0.064],[5,-2,0.044],[7,-2,0.002]],0.02)
+				c._ink(st,-0.81,10,[[1,4,0.001],[3,4,0.025],[6,4,0.002]],0.01)
+				meshes.birthmark = st.commit()
+			c._beard_mesh_on(meshes.birthmark,c._mix(skin,0x791b36,0.63))
 		6:
 			# One mesh for Dani's asymmetric spots, clear of eyes and chin seam.
 			if not meshes.has("granitos"):
@@ -56,7 +133,9 @@ static func skin_detail(c,o: Dictionary,skin: int,eye_height: float) -> void:
 			c._beard_mesh_on(meshes.granitos,c._mix(skin,0xbb3029,0.73))
 		1:
 			# Put the freckles on the visible surface, including the raised blush.
-			var blush := 0 if int(o.get("eyes",0))==9 else (1 if int(o.get("tatu_cara",0))==4 else 2)
+			var makeup := int(o.get("blush",0))
+			var flat := makeup in [1,4] or (makeup==0 and int(o.get("eyes",0))==9)
+			var blush := 0 if flat else (1 if int(o.get("tatu_cara",0))==4 else 2)
 			var key := "freckles"+str(blush)
 			if not meshes.has(key):
 				var st := SurfaceTool.new()
@@ -109,6 +188,16 @@ static func brows(c,kind: int) -> ArrayMesh:
 					sections.append([[0.13,21,0.028],[0.25,23,0.030],[0.4,24,0.025],[0.56,20,0.012]])
 			11:
 				sections.append([[0.13,20,0.014],[0.33,20,0.013],[0.56,20,0.008]])
+			12:
+				sections.append([[0.12,19,0.012],[0.31,26,0.027],[0.37,26.8,0.022],[0.59,18.5,0.004]])
+			13:
+				sections.append([[0.10,22,0.036],[0.19,23,0.049],[0.36,23,0.046],[0.55,21,0.033],[0.62,19,0.006]])
+			14:
+				sections.append([[0.12,28,0.013],[0.19,27,0.026],[0.33,21,0.022],[0.46,19,0.014],[0.56,20,0.006]])
+			15:
+				sections.append([[0.10,19,0.015],[0.2,21,0.032],[0.34,22,0.028],[0.59,24,0.006]])
+				sections.append([[0.2,21,0.011],[0.32,25,0.018],[0.41,29,0.002]])
+				sections.append([[0.34,22,0.014],[0.48,25,0.017],[0.58,28,0.002]])
 		for section in sections:
 			var points := []
 			var widths := []

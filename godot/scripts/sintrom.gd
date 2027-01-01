@@ -15,6 +15,8 @@ var previous := []
 var beams := []
 var last_guide := ""
 var doorway
+var couple := []
+var _outing_tick := 0.0
 
 
 func _init(game) -> void:
@@ -22,6 +24,31 @@ func _init(game) -> void:
 	panel = PanelFiesta.new()
 	G.hud.root.add_child(panel)
 	panel.setup(self)
+	if G.world.cuevas!=null and G.world.cuevas.dentro!=null:
+		var room = G.world.cuevas.dentro
+		for id in ["bego","manolo"]:
+			var look: Dictionary = Hall.BEGO if id=="bego" else Hall.MANOLO
+			var n = G._make_npc(id,look.duplicate(),"adult_f" if id=="bego" else "adult_m",room.INSIDE+SPOTS.ropero)
+			n.still = true
+			n.away = true
+			n.hide()
+			couple.append(n)
+
+# They live here even before Cavernas reopens. The set and rooftop have their own actors.
+func couple_tick(dt: float) -> void:
+	if couple.is_empty() or G.phase not in ["free","play"] or G.paused or G.clock_frozen() or fixed: return
+	_outing_tick -= dt
+	if _outing_tick>0: return
+	_outing_tick = 0.5
+	var room = G.world.cuevas.dentro
+	var free: bool = G.clock>=9 and G.clock<18
+	for n in couple:
+		if n.id=="bego" and G.descansemos!=null and G.descansemos.staged: continue
+		G.mostrador.street_guest(n,room,free,G.inside_of==room.azotea)
+
+func meet(id: String) -> void:
+	G.comunidad.meet(id)
+	G.folk.greet(id,G.day_n)
 
 func reset() -> void:
 	panel.close()
@@ -130,6 +157,7 @@ func _free() -> bool:
 	return G.phase in ["free","play"] and G.side==null and not G.cine_lock and G.in_car==null and G.dlg==null and G._ask==null and G.phone_call==null and G.sitting.is_empty() and not G.in_mission()
 
 func tick(dt: float) -> void:
+	couple_tick(dt)
 	var st := stage()
 	if st=="":
 		if scene!=null:
@@ -164,9 +192,35 @@ func tick(dt: float) -> void:
 			parent.add_child(scene)
 			scene.build(self,key)
 	if is_instance_valid(scene):
+		if st=="fiesta" and scene.kind=="tarde" and not G.stats.get("sin_visita",false) and shifts().is_empty() and _free() and not fixed and not G.menu.visible and not G.map_open:
+			_tour(0)
 		scene.animate(dt)
 		if st=="gusano" and scene.kind=="tarde" and _free() and not fixed:
 			_incident()
+
+# First afternoon only. Three moving shots, paced by the ordinary dialogue controls.
+func _tour(i: int) -> void:
+	if i==3:
+		G.escenas.end()
+		release()
+		G.stats.sin_visita = true
+		_save()
+		return
+	var room = G.world.cuevas.dentro
+	var shots := [
+		[Vector3(-4.9,2.36,12.7),Vector3(-7.55,2.34,16.46),Vector3(-10.2,1.85,17.95),Vector3(-10.4,2.14,21.48),3.6],
+		[Vector3(-3.9,1.86,5.28),Vector3(-3.15,1.78,5.75),Vector3(-2.05,1.27,8.4),Vector3(-2.05,1.27,8.4),1.6],
+		[Vector3(5.15,2.25,15.45),Vector3(9.84,3.44,18.05),Vector3(9.8,1.7,22.72),Vector3(10.48,0.82,23.55),2.8]
+	]
+	var shot: Array = shots[i]
+	for k in 4:
+		shot[k] = room.to_global(shot[k])
+	frame(shot[0],shot[2],54.0)
+	var paca := i==1
+	G.escenas.talk(Loc.t("n_paca" if paca else "n_ezequiel"), [Loc.t("sin_visita")[i]],
+		"old_f" if paca else "adult_m", [shot], _tour.bind(i+1))
+	# Paca's stand-in is on the dance floor. Ezequiel speaks off camera.
+	G.dlg["from"] = scene.cast.paca if paca else null
 
 func here() -> String:
 	if not _free() or not available():
@@ -271,7 +325,7 @@ func _lines(list: Array,finish: Callable) -> void:
 	if pair[1]=="worm":
 		scene.worm = true
 	var who = speaker(id)
-	var title: String = {"bego":"Bego la del Ropero","asuncion":"Asunción la Malfollá","arturito":"Arturito el Bolas"}.get(id,Loc.t("n_"+id))
+	var title: String = {"asuncion":"Asunción la Malfollá","arturito":"Arturito el Bolas"}.get(id,Loc.t("n_"+id))
 	var voice := "old_f" if id in ["paca","asuncion","josefa"] else ("adult_f" if id=="bego" else ("adult_m" if id in ["ezequiel","alcalde"] else "old_m"))
 	G.say(title,Loc.t("sin_"+pair[1]),voice,_lines.bind(list,finish),who)
 
@@ -280,7 +334,7 @@ func _choose(id: String,line: String,opts: Array) -> void:
 	var buttons := []
 	for opt in opts:
 		buttons.append([Loc.t("sin_"+opt[0]),_pick.bind(before,opt[1])])
-	G.ask(speaker(id),Loc.t("n_"+id) if id!="bego" else "Bego la del Ropero",Loc.t("sin_"+line),buttons)
+	G.ask(speaker(id),Loc.t("n_"+id),Loc.t("sin_"+line),buttons)
 
 func _pick(old: String,next: Callable) -> void:
 	G.phase = old
@@ -288,6 +342,7 @@ func _pick(old: String,next: Callable) -> void:
 
 func interact() -> void:
 	var k := here()
+	if k in ["ropero","abrigo"]: meet("bego")
 	match k:
 		"centro":
 			scene.shot("centro")
@@ -302,7 +357,10 @@ func interact() -> void:
 		"wait":
 			_choose("paca","wait_q",[["yes",_wait],["later",release]])
 		"baile","barra","ropero":
-			if k=="ropero" and stage()=="fiesta" and k not in shifts():
+			if k=="barra" and not G.stats.get("sin_bar_aprendida",false) and "barra" not in shifts() and not done():
+				scene.shot("barra")
+				_lines([["ezequiel","bar_intro"]],_open_bar)
+			elif k=="ropero" and stage()=="fiesta" and k not in shifts():
 				scene.shot("ropero")
 				_lines([["bego","forty"]],panel.open.bind("ropero"))
 			elif k=="ropero" and done() and int(G.stats.get("sin_bego",0))!=3:
@@ -316,6 +374,11 @@ func interact() -> void:
 			_lines([["arturito","grass"],["vasile","tiles"]],release)
 		"foto":
 			_photo()
+
+func _open_bar() -> void:
+	G.stats.sin_bar_aprendida = true
+	_save()
+	panel.open("barra")
 
 func _meeting() -> void:
 	advance("apoyos")
@@ -411,6 +474,7 @@ func _photo() -> void:
 	panel.open("foto")
 
 func snapshot() -> void:
+	meet("manolo")
 	G.stats.sin_bego = 2
 	G.hud.toast(Loc.t("sin_snapshot"),3)
 	_save()
@@ -427,8 +491,8 @@ func rooftop() -> Node3D:
 	G.add_child(spot)
 	spot.global_position = G.player.global_position
 	spot.rotation.y = G.player.h
-	var couple = preload("res://scripts/feria_mazo.gd")
-	couple.guest(spot,"Bego",Vector3(-0.49,0,0),PI,Hall.BEGO)
-	couple.guest(spot,"Marido",Vector3(0.52,0,0),PI,{"face":1,"hair_style":10,"hair":0x908582,"top":23,"shirt":0x19a18e,"skin":0xe3aa87,"glasses":6})
+	var actors = preload("res://scripts/feria_mazo.gd")
+	actors.guest(spot,"Bego",Vector3(-0.49,0,0),PI,Hall.BEGO)
+	actors.guest(spot,"Marido",Vector3(0.52,0,0),PI,Hall.MANOLO)
 	frame(spot.to_global(Vector3(0,1.63,-4.8)),spot.to_global(Vector3(0,1.04,0)))
 	return spot

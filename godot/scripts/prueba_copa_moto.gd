@@ -95,7 +95,7 @@ func _win(t,g,seconds: float) -> void:
 	for i in n:
 		g.player.p = e.points[i]
 		e.tick(g,0.01,false)
-		if i==4 and n==10:
+		if i==4 and e.stage==Cup.FINAL:
 			t._check(e.active and g.garaje_casa.owns("mototruca")==owned and g.hud.minimap.race_lights.back()[0]==e.points[0],"last lap needs another five checks")
 		if i==n-2:
 			t._check(g.hud.minimap.race_lights.size()==1 and e.lights.current.material_override.get_shader_parameter("base_color").g>0.9,"single green finish light")
@@ -103,18 +103,22 @@ func _win(t,g,seconds: float) -> void:
 
 # The test rider deliberately takes the long street on every lap. Only throttle,
 # brake and steering reach Recadera, including at the cross-over and the finish.
-func _ride(t,g,heat: int) -> void:
+func _ride(t,g,heat: int, bank := true) -> void:
 	var e = g.entreno_moto
 	var r = g.recadera
 	var nav := preload("res://scripts/piloto_mototruca.gd").new()
 	nav.pilot = g.player
+	nav.G = g
 	nav.line = nav.Line.STREET
+	if heat==Cup.HONDO:
+		nav.line = nav.Line.BANK if bank else nav.Line.TRAILERS
 	nav._plan(e)
 	var hz := Engine.physics_ticks_per_second
 	var dt := 1.0/hz
 	var stuck := 0
 	var final_lap := false
 	var pair := false
+	var jumped := false
 	for k in range(160*hz):
 		if not e.active or not r.riding:
 			break
@@ -131,16 +135,19 @@ func _ride(t,g,heat: int) -> void:
 				target = 14.8
 			var gas := clampf((target-r.speed)*1.5,-1,1)
 			r.tick(dt,gas,turn,gas< -0.05)
+			jumped = jumped or (r.jump.flying and r.jump.ramp.has("hondo"))
 			stuck = stuck+1 if r.speed<0.25 else 0
 			if stuck>hz:
 				break
 		e.tick(g,dt,false)
-		if heat==2 and not pair and e.elapsed>=2.0 and e.active:
+		if heat==Cup.FINAL and not pair and e.elapsed>=2.0 and e.active:
 			pair = true
 			await _grid(t,g,"salida",true)
-		if heat==2 and e.index==5 and not final_lap:
+		if heat==Cup.FINAL and e.index==5 and not final_lap:
 			final_lap = true
 			t._check(e.active and not g.garaje_casa.owns("mototruca") and g.hud.minimap.race_lights.back()[0]==e.points[0],"flying start on lap two")
+	if heat==Cup.HONDO:
+		t._check(jumped==bank,"red 27 jumps only on the high line")
 	print("test rider ",heat," bend ",nav.bend," position ",g.player.p," control ",e.index," time ",e.elapsed," ",e.result)
 	t._check(not e.active and e.index==e.points.size() and e.result!="cup_lost","continuous winning ride on heat %d"%heat)
 	if e.active:
@@ -167,9 +174,14 @@ func run(t,g) -> void:
 		return
 	await _conversation(t,g,"jonathan")
 	g._ask_pick(2)
-	t._check(g._ask!=null and g.hud.ans_rows_off(1) and g.hud.ans_rows_off(2) and Cup.progress(g)==0,"earlier duel records cannot unlock heats")
+	t._check(g._ask!=null and g.hud.ans_rows_off(1) and g.hud.ans_rows_off(2) and g.hud.ans_rows_off(3) and Cup.progress(g)==0,"earlier duel records cannot unlock heats")
 	await _conversation(t,g,"copa")
-	g._ask_pick(2)
+	# Before Camino Hondo the key "2" held the final. Don't relabel a win
+	# or make a returning champion re-earn a bike.
+	g.stats.mototruca_cup = {"0":31050,"1":34600,"2":96000}
+	t._check(Cup.progress(g)==3 and Cup.next_heat(g)==Cup.HONDO and Cup.unlocked(g,Cup.FINAL) and Cup.record(g,Cup.HONDO)==0 and Cup.record(g,Cup.FINAL)==96000,"old final stays replayable with Hondo still to race")
+	g.stats.erase("mototruca_cup")
+	g._ask_pick(Cup.FINAL)
 	t._check(not e.active and g._ask!=null,"final cannot be picked early")
 	g._ask_pick(0)
 	await t._frames(8)
@@ -182,29 +194,38 @@ func run(t,g) -> void:
 	g.talk_to(n)
 	g._ask_pick(2)
 	g.set_physics_process(false)
-	var heats := [0,1,2]
+	var heats := range(Cup.NAMES.size())
 	if OS.get_cmdline_user_args().has("--solofinal"):
-		g._ask_pick(3)
-		g.stats.mototruca_cup = {"0":31050,"1":34600}
+		g._ask_pick(Cup.NAMES.size())
+		g.stats.mototruca_cup = {"0":31050,"1":34600,"hondo":47000}
 		Cup.menu(g,e)
-		heats = [2]
+		heats = [Cup.FINAL]
 	for heat in heats:
 		if not g._ask:
 			t._check(false,"missing cup menu")
 			return
 		g._ask_pick(heat)
-		t._check(e.active and e.stage==heat and e.points.size()==[3,5,10][heat],"ordered heat %d"%heat)
+		t._check(e.active and e.stage==heat and e.points.size()==[3,5,Cup.DESCENT.size(),10][heat],"ordered heat %d"%heat)
 		if not e.active:
 			return
 		var fences: Array = e.ramps.corner.duplicate()
-		if heat==2:
+		if heat==Cup.FINAL:
 			t._check(not fences.is_empty() and fences.all(func(b): return not b.visible and b.collision_layer==0),"timing line clear during final")
 			for body in fences:
 				print("timing line ",body.get_meta("kind")," ",body.get_meta("p"))
 			await _grid(t,g,"final",false)
 			await _grid(t,g,"pilotos",true)
+		var driver = e.rival
 		await _opponent(t,g,heat)
-		if heat==2:
+		if heat==Cup.HONDO:
+			var high_time: float = e.elapsed
+			t._check(driver.jumped and not g.props.get_node("DescensoHondo").race_open,"Jonathan takes the bank and releases the gates")
+			g._ask_pick(heat)
+			driver = e.rival
+			t._check(driver.line==driver.Line.TRAILERS,"Jonathan changes line on retry")
+			await _opponent(t,g,heat)
+			t._check(not driver.jumped and absf(e.elapsed-high_time)<2.0,"both lines competitive without jumping on the lower line")
+		if heat==Cup.FINAL:
 			t._check(fences.all(func(b): return b.visible and b.collision_layer==16 and g.props._grid[g.props._key(b.get_meta("p"))].count(b)==1),"barriers restored once after final")
 		t._check(Cup.progress(g)==heat and not a.owns("mototruca"),"no prize on loss")
 		await t._frames(3)
@@ -212,29 +233,39 @@ func run(t,g) -> void:
 		await _ride(t,g,heat)
 		if not g._ask or Cup.progress(g)!=heat+1:
 			return
-		t._check(Cup.progress(g)==heat+1 and a.owns("mototruca")==(heat==2),"progression and prize")
+		t._check(Cup.progress(g)==heat+1 and a.owns("mototruca")==(heat==Cup.FINAL),"progression and prize")
 		t._check(not n.away and is_same(closures,g.traffic.closed) and g.props.ramps==ramps,"traffic and rider restored")
 		if not g._ask:
 			return
 		if heat==1:
 			await _conversation(t,g,"tiempos")
-		if heat==2:
+		if heat==Cup.FINAL:
 			await _conversation(t,g,"premio")
-		g._ask_pick(3)
+		g._ask_pick(Cup.NAMES.size())
 		var save: Dictionary = JSON.parse_string(JSON.stringify(g._slot_data(0)))
 		g.stats = save.stats
 		a.restore()
-		t._check(g.stats.get("chismes",[]).filter(func(item):return item.id=="mototruca").size()==int(heat==2),"News only after the whole cup")
+		t._check(g.stats.get("chismes",[]).filter(func(item):return item.id=="mototruca").size()==int(heat==Cup.FINAL),"News only after the whole cup")
 		t._check(Cup.progress(g)==heat+1 and g.phase=="free","progress in save slot")
 		g.talk_to(n)
 		g._ask_pick(2)
 		await t._frames(3)
 	var record: int = int(g.stats.mototruca_cup["2"])
-	g._ask_pick(2)
+	g._ask_pick(Cup.FINAL)
 	_win(t,g,171.0)
 	t._check(g.stats.mototruca_cup["2"]==record and g.stats.garaje.owned.count("mototruca")==1 and g.money==cash,"replay keeps record and only one prize")
 	t._check(g.stats.mototruca_ms==61023 and g.stats.mototruca_wins==7 and a.selected()=="z15","duel and garage selection independent")
-	g._ask_pick(3)
+	if Cup.HONDO in heats:
+		# Load the former champion's record, then fill in the missing heat
+		# through the other branch. The final and prize are independent.
+		g.stats.mototruca_cup.erase("hondo")
+		g._ask_pick(Cup.NAMES.size())
+		Cup.menu(g,e)
+		t._check(not g.hud.ans_rows_off(Cup.FINAL) and g._ask.sel==Cup.HONDO,"returning champion can race either heat")
+		g._ask_pick(Cup.HONDO)
+		await _ride(t,g,Cup.HONDO,false)
+		t._check(Cup.progress(g)==4 and Cup.record(g,Cup.FINAL)==record and g.stats.garaje.owned.count("mototruca")==1,"Hondo does not replace the old final or double the prize")
+	g._ask_pick(Cup.NAMES.size())
 	g.set_physics_process(true)
 	Home.new()._gate(g)
 	await t._frames(18)

@@ -205,14 +205,13 @@ static func draw_touch_close(canvas: CanvasItem, c: Vector2) -> void:
 		canvas.draw_line(c-arm,c+arm,Color("fffcef"),7,true)
 
 func open(id: String) -> void:
-	var direct := Touch._direct_menu(self)
 	page = id
 	sel = -1
 	_top = 0
 	_scroll_y = 0.0
 	visible = true
 	rebuild()
-	if Touch.on and direct != Touch._direct_menu(self):
+	if Touch.on:
 		Touch._context_tick()
 
 func close() -> void:
@@ -443,6 +442,8 @@ func _language_move(dx: int, dy: int) -> void:
 	var target := posmod(row + dy, rows) * 2 + (column if dx == 0 else 1 - column)
 	if target < _items.size() and target != sel:
 		_move(target - sel)
+		if Touch.on:
+			Touch._context_tick()
 
 ## A long text in a box of its own height that scrolls (the user, 7 Dec 2026, of the credits: "una letra más grande y
 ## una distribución más legible y organizada estaría mejor, hacemos un scroll y ya está"). A line "Heading: the rest"
@@ -513,6 +514,15 @@ func _scroll_text(it: Dictionary) -> Control:
 				var guide := preload("res://scripts/tutorial_tactil.gd").new()
 				guide.configure(line.gestures)
 				col.add_child(guide)
+			elif line.has("head") and page == "credits":
+				var role := _text(22, INK)
+				role.text = line.head
+				var names := _text(19, Color("5a4a3a"))
+				names.text = line.sub
+				for label in [role, names]:
+					label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					label.custom_minimum_size = Vector2(w, 0)
+					col.add_child(label)
 			elif line.has("head"):
 				var hd := _text(24, INK)
 				hd.text = String(line["head"])
@@ -706,6 +716,10 @@ func _figure_rect(r: Rect2, plinth_y: float, ink: Rect2, buttons: bool) -> Rect2
 	if over_wall and page == "lang_pick":
 		# The selector's tap targets extend well past the painted word on its last row.
 		left = ink.end.x - 80.0
+		if Touch.on and right > size.x - Touch.MENU_CLEARANCES[2].x:
+			# The gap between the last two languages leaves room above the plinth.
+			left = size.x * 0.5 - 76.0
+			right = size.x * 0.5 + 76.0
 	if buttons:
 		right = minf(right, size.x - Touch.BACK_CLEARANCE.x - 6.0)
 		if over_wall:

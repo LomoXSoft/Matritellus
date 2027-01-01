@@ -11,7 +11,7 @@
    ],
    "role": "Tu tía abuela segunda. Murió con 97 años «y mu mala leche».",
    "where": "No sale: es la herencia que te trae al pueblo.",
-   "notes": "En el pueblo eres «el/la de la Eufrasia». El Multiusos cuenta que tuvo una hermana, ya muerta. Que esa hermana es la madre de la Paca está decidido el 25/12/2026; en el juego aún no se dice."
+   "notes": "En el pueblo eres «el/la de la Eufrasia». El Multiusos cuenta que tuvo una hermana, ya muerta. Que esa hermana es la madre de la Paca está decidido el 25/12/2026; en el juego aún no se dice. Su figurita secreta es la n.º 000 y queda fuera del censo ordinario."
   },
   {
    "id": "padre",
@@ -295,7 +295,7 @@
    "foto": true,
    "pos": [
     0,
-    6
+    7
    ],
    "role": "Beeeh. Ha visto cosas de noche por las viñas.",
    "where": "Suelta.",
@@ -319,7 +319,7 @@
    "foto": true,
    "pos": [
     6,
-    6
+    7
    ],
    "role": "El del Kebab Luis. Informático que lo dejó to pa montar un kebab; doble grado en la Universidad de Cuenca de software y durum avanzado. Gordo, faltón y graciosillo.",
    "where": "Kebab Luis, en la Calle de los Segadores, detrás de la barra.",
@@ -343,7 +343,7 @@
    "foto": true,
    "pos": [
     7,
-    6
+    7
    ],
    "role": "Reparte el género a los cuatro kebabs del pueblo. Habla en «árabe», que nunca es árabe («Lo siento, no sé árabe, esto es un texto de ejemplo»).",
    "where": "En su camión de reparto, del Kebab Luis al Kebab Deluxe, al Tele Dürum y al ShawarMadridejos. Solo sale durante la misión de Don Luis.",
@@ -451,7 +451,7 @@
    "foto": true,
    "pos": [
     9,
-    6
+    7
    ],
    "role": "Funcionario de Correa, la oficina de correos. Mayor, curtido y alegre: atiende la ventanilla de 8 a 14 y cuenta sus batallitas de la mili como si hubieran sido las mejores vacaciones de su vida.",
    "where": "Detrás de la primera ventanilla de Correa, por dentro, de 8:00 a 14:00 entre semana.",
@@ -463,7 +463,7 @@
    "foto": true,
    "pos": [
     10,
-    6
+    7
    ],
    "role": "Funcionario de Correa. Mayor, curtido, malhablado, chulesco y vacilón: cuenta las mismas historias de la mili que el Diurno, pero como fueron de verdad, según él, y a base de tacos.",
    "where": "Detrás de la primera ventanilla de Correa, por dentro, de 14:00 a 20:00 entre semana.",
@@ -571,7 +571,7 @@
    "foto": true,
    "pos": [
     8,
-    6
+    7
    ],
    "role": "El dependiente del MaxiPrecio. Habla con maxis: maxiprecios, maxiofertas, maxidías... Te vende la ropa a 20 € la prenda y va derecha a tu armario de casa.",
    "where": "Tras el mostrador del MaxiPrecio, en la calle de los Arcos entre Molino y Granada (L–V 9:30–14 y 17–21, sábado 9:30–14).",
@@ -583,7 +583,7 @@
    "foto": true,
    "pos": [
     8,
-    7
+    8
    ],
    "role": "La dependienta de la Pisacastaña. Habla con pisas: pisaprecios, pisaofertas, «¡pisa fuerte!». Te vende los zapatos a 20 € el par y van derechos a tu armario de casa.",
    "where": "Tras el mostrador de la Pisacastaña, en la esquina de la calle de los Arcos con la calle Argentina (L–V 10–13:30 y 17–20, sábado 10:30–14, domingo cerrao).",
@@ -607,7 +607,7 @@
    "foto": true,
    "pos": [
     6,
-    7
+    8
    ],
    "role": "Cuarentón pasado de vueltas: le pueden la fiesta y las drogas. Tiene una flota de Z15 tuneadas y trabaja de taxista. Su último compañero está en coma (se estampó con el taxi a 140 contra la fachada de un colegio).",
    "where": "En el ferial de 10 a 14 y de 17 a 21. Desayuna fuera, come por el pueblo y sale de noche. En Cavernas se junta con Marciano y a las tres baja a La Kueva. Desde el Vizum de Josefa hasta completar los tres primeros viajes te espera junto a las Z15.",
@@ -619,7 +619,7 @@
    "foto": true,
    "pos": [
     8,
-    8
+    9
    ],
    "role": "La óptica de la Óptica Corsa, con su bata blanca. Te habla de graduarte la vista, de que paece que tiés estrabismo y de sus modelos nuevos y vintage. La primera vez te mira la vista y te regala unas gafas («t'he visto cara de pobre además de cegato»); las demás, a 20 € de momento. Gafas y parches de pirata, derechos a tu armario de casa.",
    "where": "Tras el mostrador de la Óptica Corsa, en el número 5 de la calle del Salvador, con el horario de la tienda.",
@@ -643,7 +643,7 @@
    "foto": true,
    "pos": [
     1,
-    6
+    7
    ],
    "role": "La pescadera del Merkocarry, puesta en la primera caja mientras la pescadería está cerrada. Sabe por qué la Pili no puede entrar: le dio el pésame a toda la sección de congelados y se llevó una panga de su pescadería para darle cristiana sepultura (y ella tuvo que ir al entierro).",
    "where": "Dentro del Merkocarry, en la primera caja, junto al cartel tachado de la Pili.",
@@ -655,7 +655,7 @@
    "foto": true,
    "pos": [
     9,
-    7
+    8
    ],
    "role": "El camarero de la Sala Cavernas KAE: veinte años detrás de la barra, seco y de humor negro. No fía («el último al que le fié se murió»), no bebe («uno de los dos tiene que acordarse mañana de lo que has hecho») y echa el cierre a las seis, salga quien salga.",
    "where": "Detrás de la barra de la Sala Cavernas KAE, solo con la sala arreglada y de 23:00 a 6:00.",
@@ -667,7 +667,7 @@
    "foto": true,
    "pos": [
     10,
-    7
+    8
    ],
    "role": "El DJ de la Sala Cavernas KAE, grandilocuente: dice que ha pinchado en Ibiza, en Benidorm y en la boda de su prima. No pone peticiones, duerme en la cabina y grita a la pista entre tema y tema («¡Arriba esas manos, Madridejos!»).",
    "where": "En los platos del altillo de la Sala Cavernas KAE, solo con la sala arreglada y de 23:00 a 6:00.",
@@ -679,7 +679,7 @@
    "foto": true,
    "pos": [
     7,
-    7
+    8
    ],
    "role": "Un metalero malhablado y buen tío: metal, anime, tatuajes y camisetas negras de grupos que no conoce nadie. Anda mal de salud y bromea con que no llega a los cuarenta; le gustan las góticas y las chicas trans. Una de sus bromas (tirarse del campanario) deja un silencio incómodo.",
    "where": "Calle del Florido arriba y abajo, a cualquier hora (el médico le ha mandado andar).",
@@ -691,7 +691,7 @@
    "foto": true,
    "pos": [
     7,
-    8
+    9
    ],
    "role": "El primo del Foski, otaku y más malhablado que él: una camiseta de anime distinta cada día, ve hentai sin reparos y no soporta a los demás otakus (no se duchan y hablan con palabritas en japonés). Te insulta en cada frase, y también sin que le hables.",
    "where": "Calle del Florido y su Bajada, a cualquier hora.",
@@ -703,7 +703,7 @@
    "foto": true,
    "pos": [
     10,
-    8
+    9
    ],
    "role": "Vive en la capital, pero lo que le tira es la salvajada y la fiesta del pueblo. Sostiene que las discotecas se forrarían vendiendo litronas, alterna con preguntas filosóficas («¿Tú piensas en la muerte?») y él coca no, «que eso no es sano»: solo alcohol y hachís.",
    "where": "Abajo, en La Kueva de la Sala Cavernas KAE, siempre que la sala está abierta (arreglada, noches de jueves a domingo, de 23:00 a 6:00).",
@@ -715,7 +715,7 @@
    "foto": true,
    "pos": [
     6,
-    8
+    9
    ],
    "role": "El mecánico de Talleres Xandro. Hace «algo así como de mánager» de las carreras de noche: te ficha por haberte visto «conduciendo a toa leche por el pueblo». Camisa de cuadros abrochada hasta arriba, gorra blanca, gafas de sol y perilla.",
    "where": "En el taller hasta tu primer podio. Después trabaja en dos turnos, salvo el domingo. Al salir visita a Koke en el ferial, se pasa por la gasolinera y se va de bares.",
@@ -727,7 +727,7 @@
    "foto": true,
    "pos": [
     5,
-    8
+    9
    ],
    "role": "Los vecinos le llaman Rober. Concejal de Medioambiente, ecologista, con coleta y gafas y ropa de cáñamo marrón reciclada. Paz y amor, los chacras, el karma; se insinúa que fuma porros (la «alergia al romero» de los ojos rojos, el incienso, las galletas de un amigo, el papel de liar «pa apuntar los acordes», el hambre repentina), pero nunca se dice.",
    "where": "Bajo los soportales hasta pagar las 15 mascarillas y cuando Alberto necesita su firma. Después alterna el Paseo, el Ayuntamiento, las terrazas y la almazara. Los martes visita el mercadillo y los domingos, el parque de la cruz. En Golismeo hace vida de pueblo desde el principio.",
@@ -739,7 +739,7 @@
    "foto": true,
    "pos": [
     5,
-    7
+    8
    ],
    "role": "Un jubilado que se gasta la pensión en apuestas. Era el taxista de Koke antes que tú: el que se estampó con el taxi contra la fachada del colegio. Ha salido del coma, con collarín. Koke cree que se la pegó aposta para cobrar el seguro y fundírselo en farlopa o en apuestas: «ese apuesta hasta en el fútbol alevín». Lo de «cuartos» es el dinero, como se dice en La Mancha.",
    "where": "En el campo de fútbol nuevo, al principio de la grada, junto a la valla, en el lado de la puerta que da al Polideportivo, de 10:00 a 23:00, viendo jugar a los del pueblo con el público animando e insultando.",
@@ -747,15 +747,15 @@
   },
   {
    "id": "taquillera",
-   "name": "La de la taquilla",
+   "name": "Dorotea la Picabilletes",
    "foto": true,
    "pos": [
     7,
-    9
+    10
    ],
-   "role": "La vendedora de billetes del turno de día (7:00–21:00) en la estación de autobuses: amable, bien hablada, simpática y abnegada. Te pregunta a qué destino quieres viajar y, como no hay líneas, lo siente mucho y te anima.",
-   "where": "Tras la primera ventanilla de la estación de autobuses, de 7:00 a 21:00 (la estación abre las 24 horas).",
-   "notes": "Pedida por el usuario el 28/11/2026 como «placeholder hasta que se me ocurra algo»: sin nombre ni aspecto pulido (camisa azul de uniforme, de Sistemas). La estación y su interior los hace Pretil; ella es de Sistemas (taquilla.gd). El 9/12/2026 el usuario pide dos taquilleras, como los Correa: ella de día, amable; sus antiguas palabras («o conduces, o compartes coche, o te jodes») pasan a la del turno de noche."
+   "role": "La taquillera de día. Dice que reconoce a los enamorados porque dejan pasar el primer autobús.",
+   "where": "Primera ventanilla de la estación de autobuses, de 7 a 21 h.",
+   "notes": "Le pasa el turno a Bea a las nueve de la noche."
   },
   {
    "id": "rodolfo",
@@ -775,11 +775,11 @@
    "foto": true,
    "pos": [
     3,
-    6
+    7
    ],
-   "role": "Cuarenta y tantos, sin compromiso y orgulloso de ello. Juega al tenis tres veces a la semana desde que tuvo un susto hace un año: «ya casi no me drogo». Mente ocupá, y «¿pa qué quiero yo mujeres teniendo el tenis?».",
-   "where": "En la pista de tenis junto a la puerta del muro del campo nuevo, de 9:00 a 21:00, peloteando con el Futuro Divorciado.",
-   "notes": "Pedido por el usuario el 29/11/2026, con su nombre y sus temas (Sistemas, tenis.gd). El aspecto (polo blanco, cinta roja, cadena de oro, barba de tres días) es de Sistemas, sin aprobar. Tiene figura en las máquinas de bolas."
+   "role": "Cuarenta y tantos, sin compromiso y orgulloso de ello. Juega al tenis todos los días desde que tuvo un susto hace un año: «ya casi no me drogo». Mente ocupá, y «¿pa qué quiero yo mujeres teniendo el tenis?».",
+   "where": "Tenis en el campo nuevo cada tarde de 16:30 a 20:30 y lunes, miércoles y viernes de 9 a 13 con el Futuro Divorciado.",
+   "notes": "Cinta roja y polo blanco en la pista. Sobrecamisa roja en la calle. Tiene figura en las máquinas de bolas."
   },
   {
    "id": "divorciado",
@@ -787,11 +787,23 @@
    "foto": true,
    "pos": [
     4,
-    6
+    7
    ],
    "role": "Casado, de momento. Juega al tenis pa no tener que hablar con su mujer en casa: aquí nadie le grita, y sobre todo, la tranquilidad. El abogao le ha dicho que no firme ná hasta después del verano.",
-   "where": "En la pista de tenis junto a la puerta del muro del campo nuevo, de 9:00 a 21:00, peloteando con el Solterón.",
-   "notes": "Pedido por el usuario el 29/11/2026, con su nombre y sus temas (Sistemas, tenis.gd). El aspecto (calvo por arriba y con canas, bigote, polo azul claro, gorra blanca) es de Sistemas, sin aprobar. Su mujer solo se nombra. Tiene figura en las máquinas de bolas."
+   "where": "Tenis en el campo nuevo cada tarde de 16:30 a 20:30 y lunes, miércoles y viernes de 9 a 13 con el Solterón. Martes y jueves espera a La Futura Viuda en la plaza al salir de la pista.",
+   "notes": "Gorra blanca y polo azul en la pista. Va de azul también en la calle. Tiene figura en las máquinas de bolas."
+  },
+  {
+   "id": "viuda",
+   "name": "La Futura Viuda",
+   "foto": true,
+   "pos": [
+    4,
+    8
+   ],
+   "role": "Unos cincuenta años, competitiva y aficionada al cotilleo. El divorcio le sale más caro que esperar.",
+   "where": "Por las mañanas alterna desayuno, peluquería y compras. Los martes va al mercao. Calienta ante las pistas de pádel junto al Oasis de 16:30 a 20:30. Los martes y jueves se junta con su marido en la plaza de 21 a 22:30.",
+   "notes": "Coleta rubia, lunar, aros, gafas en la cabeza y bolso granate. Para el pádel, visera blanca y polo fucsia."
   },
   {
    "id": "vasile",
@@ -835,7 +847,7 @@
    "foto": true,
    "pos": [
     5,
-    6
+    7
    ],
    "role": "La estanquera del estanco de la Calle de la Palma 1: mediana edad, rubia rizada. Vende cajetillas de 20 pitillos a 6 € después del recado de Tomasa; antes está sin existencias porque «una señora se ha llevao las cajetillas de medio pueblo», y habla de sellos, Bonoloto, mecheros y papel de liar. En la pared tiene la foto de Tomasa Malvora tachada: prohibido su paso.",
    "where": "Tras el mostrador del estanco de la Palma (L–V 9–14 y 17–20:30, sábado 9–14). Con el estanco cerrado pasea cerca de su puerta.",
@@ -847,7 +859,7 @@
    "foto": true,
    "pos": [
     2,
-    6
+    7
    ],
    "role": "Hace de rumano: habla como Vasile pero en primera persona, dice que el pueblo está muerto y es un asco, que Rumanía le da mil vueltas y que allí en mayo suben las cabras a la montaña. Sus padres se divorciaron, «no lo suelo mencionar, no me afecta», y en la charla siguiente lo saca dos veces. Con el 100 % de confianza confiesa que es de Madridejos, de la calle del Socorro: se casó con una rumana, se fue a vivir allí y se cambió el nombre; Madridejos es mucho mejor y a nadie le gusta lo de las cabras.",
    "where": "Calle del Socorro y Urbanización El Cerro, arriba y abajo, a cualquier hora (está de vacaciones).",
@@ -859,7 +871,7 @@
    "foto": true,
    "pos": [
     9,
-    8
+    9
    ],
    "role": "La dependienta de la Óptica Calia, con bata blanca, gafas y pelo negro lacio. El letrero tenía que decir Óptica Dalia, pero lo imprimieron mal y le salía más barato cambiarse legalmente el nombre que el cartel. Si vuelves días después ya es «Calia (antes Dalia)» y te cuenta que lo resolvió. Vende gafas a 20 €, derechas a tu armario.",
    "where": "Tras el mostrador de la Óptica Calia, en la calle del Teniente Infante, con el horario de la tienda.",
@@ -871,7 +883,7 @@
    "foto": true,
    "pos": [
     9,
-    9
+    10
    ],
    "role": "El tatuador de Tatuajes Veneno: moño rubio oscuro, barba, gafas de pasta, dilataciones negras, camisa de cuadros, el tribal alrededor del ojo y tribal y anillos en las manos. Habla etéreo, como si tatuar fuese un concepto astral por encima del umbral humano (la cara, las manos, las orejas y la ceja son «portales»). Te cambia el tatuaje de la cara (50 €) y el de las manos (40 €), y te vende pendientes y piercings de ceja (20 €).",
    "where": "En Tatuajes Veneno, calle del Teniente Infante 22, esquina con la Cervantes, con el horario de la tienda.",
@@ -879,15 +891,15 @@
   },
   {
    "id": "taquinoche",
-   "name": "La del turno de noche",
+   "name": "Bea «Balaperdida»",
    "foto": true,
    "pos": [
     8,
-    9
+    10
    ],
-   "role": "La taquillera del turno de noche (21:00–7:00): una punkarra algo choni, sin respeto ninguno, que te habla como si te perdonara la vida y no para de quejarse del turno de noche porque no puede irse de fiesta.",
-   "where": "Tras la primera ventanilla de la estación de autobuses, de 21:00 a 7:00.",
-   "notes": "Pedida por el usuario el 9/12/2026 (como los Correa: una de día, otra de noche). Aspecto mío, sin visto bueno: coleta magenta, cazadora de cuero negra, aros, piercing, tatuajes en los nudillos y cadena dorada (taquilla.gd LOOK_NOCHE)."
+   "role": "La taquillera de noche. Punk, de coleta magenta, con aros y los nudillos tatuados.",
+   "where": "Primera ventanilla de la estación de autobuses, de 21 a 7 h.",
+   "notes": "Se queja del turno porque le fastidia salir de fiesta."
   },
   {
    "id": "juani",
@@ -895,7 +907,7 @@
    "foto": true,
    "pos": [
     9,
-    10
+    11
    ],
    "role": "Mujer de mediana edad, supersticiosa, con toquilla y una cruz al cuello; reza entre dientes. Cuenta que vio en el cementerio una aparición con barba entre los cipreses («podría ser Jesucristo») y quiere pruebas para que dejen de llamarla loca.",
    "where": "Dando vueltas por los paseos del cementerio a todas horas, rezando.",
@@ -907,7 +919,7 @@
    "foto": true,
    "pos": [
     1,
-    9
+    10
    ],
    "role": "Padre de los cuatro Heredia. Duerme al sol y protagoniza la leyenda del salto de 1987.",
    "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
@@ -919,7 +931,7 @@
    "foto": true,
    "pos": [
     3,
-    9
+    10
    ],
    "role": "Madre de los cuatro Heredia. Conserva una foto de 1996 de cuando salía del turno de la fábrica a comer junto a la piscina.",
    "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
@@ -931,7 +943,7 @@
    "foto": true,
    "pos": [
     0,
-    10
+    11
    ],
    "role": "El pequeño de los dos Sinaí. Da vueltas alrededor de sus padres.",
    "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
@@ -943,7 +955,7 @@
    "foto": true,
    "pos": [
     1,
-    10
+    11
    ],
    "role": "Corre con su hermano pequeño alrededor de las toallas.",
    "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
@@ -955,7 +967,7 @@
    "foto": true,
    "pos": [
     2,
-    10
+    11
    ],
    "role": "El mediano. Nada le distrae de la consola.",
    "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
@@ -967,7 +979,7 @@
    "foto": true,
    "pos": [
     3,
-    10
+    11
    ],
    "role": "La mayor. Toma el sol y parece no enterarse de nada. Es la única que llama Fran a Borja sin que él se lo pida.",
    "where": "En el césped de la piscina de verano durante el baño. Fuera de ese horario, por el pueblo.",
@@ -979,7 +991,7 @@
    "foto": true,
    "pos": [
     0,
-    8
+    9
    ],
    "role": "Socorrista veinteañero. Se pone rojo al sol. Investiga el salto de Sinaí.",
    "where": "Junto al vaso grande y de ronda por el recinto durante el baño.",
@@ -991,7 +1003,7 @@
    "foto": true,
    "pos": [
     5,
-    9
+    10
    ],
    "role": "Beltrán Ricardo González de la Ruz Martin-Delgado. Dueño de la almazara familiar. Testigo del salto del 87. Lleva un bigote castaño fino y recortado.",
    "where": "En la piscina de verano junto a la manta verde. Fuera de horario, de paseo por la zona de la almazara.",
@@ -1003,7 +1015,7 @@
    "foto": true,
    "pos": [
     6,
-    9
+    10
    ],
    "role": "María Purificación De la Llave De la Llave. Conserva el catálogo de aceites de la cosecha de 1996.",
    "where": "En la piscina de verano junto a la manta verde. Fuera de horario, de paseo por la zona de la almazara.",
@@ -1015,7 +1027,7 @@
    "foto": true,
    "pos": [
     4,
-    10
+    11
    ],
    "role": "Borja Francisco González de la Ruz de la Llave. El hijo mayor prefiere que lo llamen Fran.",
    "where": "En la piscina de verano junto a la manta verde. Fuera de horario, de paseo por la zona de la almazara.",
@@ -1027,7 +1039,7 @@
    "foto": true,
    "pos": [
     6,
-    10
+    11
    ],
    "role": "Carlota Cayetana González de la Ruz de Llave. La hija pequeña tiene rizos rubios y ojos azules.",
    "where": "En la piscina de verano junto a la manta verde. Fuera de horario, de paseo por la zona de la almazara.",
@@ -1039,7 +1051,7 @@
    "foto": true,
    "pos": [
     0,
-    11
+    12
    ],
    "role": "Se ocupa de la pista de perchos y juega contigo o por su cuenta.",
    "where": "En la pista de siete de la mañana a nueve de la noche.",
@@ -1051,7 +1063,7 @@
    "foto": true,
    "pos": [
     1,
-    11
+    12
    ],
    "role": "Compañera de brisca y habitual de las partidas del centro de día.",
    "where": "En el centro de día, en la mesa de cartas o junto a ella.",
@@ -1063,7 +1075,7 @@
    "foto": true,
    "pos": [
     1,
-    12
+    13
    ],
    "role": "Organiza la petanca y el campeonato municipal. Protagoniza «Por un milímetro».",
    "where": "En la pista del centro de día.",
@@ -1075,7 +1087,7 @@
    "foto": true,
    "pos": [
     2,
-    11
+    12
    ],
    "role": "El Bocachancla. Uno de los hermanos de «Las diez de últimas».",
    "where": "En el tapete de La Noria.",
@@ -1087,7 +1099,7 @@
    "foto": true,
    "pos": [
     3,
-    11
+    12
    ],
    "role": "El Alma de la fiesta. Hermano de Facundo.",
    "where": "En el tapete de La Noria.",
@@ -1099,7 +1111,7 @@
    "foto": true,
    "pos": [
     2,
-    12
+    13
    ],
    "role": "Compañera del jugador en el tute contra los Del Álamo.",
    "where": "En el centro de día.",
@@ -1111,7 +1123,7 @@
    "foto": true,
    "pos": [
     0,
-    12
+    13
    ],
    "role": "Empleado municipal de gorra, mono vaquero y bigote. Se sabe los secretos de medio pueblo.",
    "where": "Entre los distintos puntos de trabajo del Ayuntamiento.",
@@ -1123,7 +1135,7 @@
    "foto": true,
    "pos": [
     9,
-    11
+    12
    ],
    "role": "Atiende la taquilla y participa en la historia de la máquina de coser.",
    "where": "En la plaza de toros y en la escena de la devolución.",
@@ -1135,7 +1147,7 @@
    "foto": true,
    "pos": [
     10,
-    11
+    12
    ],
    "role": "Nicolás quiere ser recortador y que su padre lo vea desde primera fila.",
    "where": "En la plaza de toros, en el ensayo y el concurso.",
@@ -1147,7 +1159,7 @@
    "foto": true,
    "pos": [
     10,
-    12
+    13
    ],
    "role": "Modesto Mariblanca. Padre de Nico, con boina y una nariz que asoma por la ventanilla.",
    "where": "En la plaza de toros y junto a los corrales.",
@@ -1159,19 +1171,19 @@
    "foto": true,
    "pos": [
     4,
-    11
+    12
    ],
    "role": "Habitual del gimnasio. Hasta a por el pan va al trote para que no se le enfríen los músculos.",
    "where": "En el gimnasio y de paseo al salir.",
-   "notes": "Comparte el circuito de entrenamiento con Rubén y Julio."
+   "notes": "Comparte el circuito de entrenamiento con Héctor y Julio."
   },
   {
    "id": "ruben_macros",
-   "name": "Rubén el Macros",
+   "name": "Héctor «Arrozconpollo»",
    "foto": true,
    "pos": [
     5,
-    11
+    12
    ],
    "role": "Cuenta los pasos con una aplicación que ha probado con el galgo de su tío.",
    "where": "En el gimnasio y de paseo al salir.",
@@ -1183,7 +1195,7 @@
    "foto": true,
    "pos": [
     6,
-    11
+    12
    ],
    "role": "El Candao de la Mancha. Recuerda su época de luchador en las ferias.",
    "where": "En el gimnasio y de paseo al salir.",
@@ -1195,7 +1207,7 @@
    "foto": true,
    "pos": [
     7,
-    11
+    12
    ],
    "role": "Albañil y nadador. Su madre tiene su propia teoría sobre el mote.",
    "where": "En la piscina cubierta y de paseo al salir.",
@@ -1207,7 +1219,7 @@
    "foto": true,
    "pos": [
     8,
-    11
+    12
    ],
    "role": "Jubilada de la oficina y tesorera de la cofradía de San Juan.",
    "where": "En aquagym en la piscina cubierta y de paseo al salir.",
@@ -1219,7 +1231,7 @@
    "foto": true,
    "pos": [
     9,
-    12
+    13
    ],
    "role": "Repartidor de Tele Dürum. Lleva casco de bicicleta y mochila cuadrada.",
    "where": "En patinete entre el local y los destinos de los pedidos.",
@@ -1231,7 +1243,7 @@
    "foto": true,
    "pos": [
     2,
-    13
+    14
    ],
    "role": "Atiende en Modas Aldonza.",
    "where": "Tras el mostrador durante el horario de apertura.",
@@ -1243,7 +1255,7 @@
    "foto": true,
    "pos": [
     3,
-    13
+    14
    ],
    "role": "Atiende en Kroketa.",
    "where": "Tras el mostrador durante el horario de apertura.",
@@ -1255,7 +1267,7 @@
    "foto": true,
    "pos": [
     4,
-    13
+    14
    ],
    "role": "Atiende en Creaciones ANB.",
    "where": "Tras el mostrador durante el horario de apertura.",
@@ -1263,11 +1275,11 @@
   },
   {
    "id": "moda_disfraces",
-   "name": "Lola",
+   "name": "Isabel la Disfraces",
    "foto": true,
    "pos": [
     5,
-    13
+    14
    ],
    "role": "Atiende en Disfraces.",
    "where": "Tras el mostrador durante el horario de apertura.",
@@ -1275,11 +1287,11 @@
   },
   {
    "id": "moda_romeral",
-   "name": "Dani Romero",
+   "name": "Diego Romero",
    "foto": true,
    "pos": [
     6,
-    13
+    14
    ],
    "role": "Atiende en Mega Textil Romero.",
    "where": "Tras el mostrador durante el horario de apertura.",
@@ -1291,7 +1303,7 @@
    "foto": true,
    "pos": [
     7,
-    13
+    14
    ],
    "role": "Atiende en 50 Grados.",
    "where": "Tras el mostrador durante el horario de apertura.",
@@ -1303,7 +1315,7 @@
    "foto": true,
    "pos": [
     8,
-    13
+    14
    ],
    "role": "Atiende en Tetoqa.",
    "where": "Tras el mostrador durante el horario de apertura.",
@@ -1327,7 +1339,7 @@
    "foto": true,
    "pos": [
     3,
-    12
+    13
    ],
    "role": "Conduce su Paseíto con la bombona de oxígeno a cuestas. Tiene muy malas pulgas.",
    "where": "Por la mañana hace recados. Por la tarde alterna entre el paseo del Cristo, la avenida Reina Sofía y la plaza del Ayuntamiento.",
@@ -1339,7 +1351,7 @@
    "foto": true,
    "pos": [
     5,
-    12
+    13
    ],
    "role": "Cazero con un reclamo de patos. Te propone cazar perdices.",
    "where": "Está en el parque de los patos hasta que lo conoces. Después vuelve de tres a nueve de la tarde.",
@@ -1351,7 +1363,7 @@
    "foto": true,
    "pos": [
     7,
-    12
+    13
    ],
    "role": "Tiene 19 años y le pierde trucar la moto.",
    "where": "Va a las quedadas del paseo y de la plaza del Ayuntamiento.",
@@ -1363,11 +1375,407 @@
    "foto": true,
    "pos": [
     8,
-    12
+    13
    ],
    "role": "Tiene 20 años y va en patinete eléctrico.",
    "where": "Va a las quedadas del paseo y de la plaza del Ayuntamiento.",
    "notes": "Suele llevar una lata de Roster Energy."
+  },
+  {
+   "id": "reparto_toti",
+   "name": "Dani el Carapaella",
+   "foto": true,
+   "pos": [
+    7,
+    11
+   ],
+   "role": "Reparte en moto para la Pizzería Toti. Le cuesta arrancar a hablar y se le reconocen los granitos hasta con el casco puesto.",
+   "where": "Pizzería Toti y recorridos de reparto. Al acabar, los recreativos.",
+   "notes": "Colecciona cromos. Prefiere que le saluden primero."
+  },
+  {
+   "id": "reparto_miguelangel",
+   "name": "Rubén Cagalindes",
+   "foto": true,
+   "pos": [
+    8,
+    11
+   ],
+   "role": "Reparte para Burger Pizzería Miguel Ángel. Habla tan deprisa como conduce.",
+   "where": "De reparto en moto o echando una partida al Canastón.",
+   "notes": "Lo pillaron haciendo sus necesidades en una linde que ni siquiera era suya."
+  },
+  {
+   "id": "brofost",
+   "name": "Nicasio el de los Congelaos",
+   "foto": true,
+   "pos": [
+    1,
+    8
+   ],
+   "role": "Conduce la furgoneta de congelados de Brofost. En lo que tarda en descargar ya te ha preguntado cuánto tardas en dormirte.",
+   "where": "De reparto de 9 a 20 h. Por la noche, en la terraza.",
+   "notes": "Si te quedas un poco más, te cuenta lo de su hipoteca."
+  },
+  {
+   "id": "primo",
+   "name": "Santi Armazón",
+   "foto": true,
+   "pos": [
+    11,
+    5
+   ],
+   "role": "Reparte paquetes para Primo Armazón. Para decirte dónde está el tuyo tiene que explicarte media familia.",
+   "where": "De reparto de 9 a 20 h. Por la noche, en la plaza.",
+   "notes": "Su prima Bego atiende el teléfono, Paco lleva el almacén y el hijo de ambos aprende con Santi."
+  },
+  {
+   "id": "maite",
+   "name": "Maite «La Administradora»",
+   "foto": true,
+   "pos": [
+    3,
+    6
+   ],
+   "role": "Organiza el pádel y administra el grupo de avisos. Ahí solo escribe ella.",
+   "where": "En las pistas de pádel o tomando café.",
+   "notes": "Hasta en el grupo que montaron sin ella la hicieron administradora."
+  },
+  {
+   "id": "nuria",
+   "name": "Nuria «Sin Querer»",
+   "foto": true,
+   "pos": [
+    2,
+    6
+   ],
+   "role": "Juega al pádel y pide perdón antes de sacar, por si después no la oyen.",
+   "where": "En las pistas de pádel o dando una vuelta por el paseo.",
+   "notes": "Lleva una bolsa de guisantes para los golpes."
+  },
+  {
+   "id": "salva",
+   "name": "Salva Cartitas",
+   "foto": true,
+   "pos": [
+    11,
+    7
+   ],
+   "role": "Salvador Poveda. Reparte las cartas de Correa a pie, con el carro amarillo. Sabe a quién va dirigido un sobre aunque solo ponga el mote.",
+   "where": "Ventanilla 2 de Correa y reparto. Después, quiosco o plaza.",
+   "notes": "Guarda por orden de llegada las postales que le mandaba su padre."
+  },
+  {
+   "id": "chechu",
+   "name": "Chechu Tresojos",
+   "foto": true,
+   "pos": [
+    11,
+    8
+   ],
+   "role": "Jesusa García. Reparte paquetes de Correa en moto. Se la conoce por el lunar de la frente y por dejar avisos sin llamar.",
+   "where": "Ventanilla 3 de Correa y reparto. Al acabar, café del Henry o paseo.",
+   "notes": "Pide el café corto y se queda dos horas."
+  },
+  {
+   "id": "croqueta",
+   "name": "Croqueta",
+   "foto": true,
+   "pos": [
+    7,
+    6
+   ],
+   "role": "La perra de Gachitas. En cuanto reconoce tus pasos se le mueve primero el rabo y luego el resto.",
+   "where": "Con Gachitas o con la Chiki.",
+   "notes": "En su figurita se come un chorizo."
+  },
+  {
+   "id": "gaseosas",
+   "name": "Claudia «la Gaseosas»",
+   "foto": true,
+   "pos": [
+    2,
+    8
+   ],
+   "role": "Reparte bebidas y recoge los envases vacíos. Vende en las paradas de su ruta.",
+   "where": "Trabaja entre semana y el sábado por la mañana. Después corre por el paseo o sale a la plaza.",
+   "notes": "Para correr se quita la gorra. Si se la deja puesta le devuelven los cascos."
+  },
+  {
+   "id": "tiburcia",
+   "name": "Tiburcia «La Chocha»",
+   "foto": true,
+   "pos": [
+    0,
+    14
+   ],
+   "role": "Da los buenos días a todo el que pasa. Si vuelves por la misma acera, te los vuelve a dar.",
+   "where": "La Noria, el hospitalillo, la plaza, el paseo o los patos.",
+   "notes": "Felicita la entrada y salida de año en cualquier mes."
+  },
+  {
+   "id": "chema",
+   "name": "Chema el Cronista",
+   "foto": true,
+   "pos": [
+    8,
+    1
+   ],
+   "role": "Cronista y fotógrafo del pueblo. Guarda los recuerdos que permiten repetir los eventos.",
+   "where": "Por la mañana, a la puerta de la biblioteca. Por la tarde, en la plaza o el paseo.",
+   "notes": "Puedes llamarlo desde el círculo de la cámara junto a la biblioteca. Durante la cabalgata está cubriendo la comitiva."
+  },
+  {
+   "id": "moda_gruta_juanma",
+   "name": "Juanma el Maquinilla",
+   "foto": true,
+   "pos": [
+    8,
+    15
+   ],
+   "role": "Barbero de La Gruta. Si un cliente trae una foto, reconoce el corte antes que la cara.",
+   "where": "La Gruta Hair Studio.",
+   "notes": "Su madre tiene en el salón una foto de su primer degradado. Es la nuca del repartidor de butano."
+  },
+  {
+   "id": "moda_gruta_josemi",
+   "name": "Josemi el Tintes",
+   "foto": true,
+   "pos": [
+    9,
+    15
+   ],
+   "role": "Se ocupa de los tintes en La Gruta. Lleva unas tijeras tatuadas en la mano.",
+   "where": "La Gruta Hair Studio.",
+   "notes": "Ya le han llevado tres pantalones para que les coja el bajo."
+  },
+  {
+   "id": "moda_dario",
+   "name": "Darío el Degradao",
+   "foto": true,
+   "pos": [
+    7,
+    15
+   ],
+   "role": "Peluquero especializado en degradados. Para él, el corte está acabado cuando ya no se nota el escalón.",
+   "where": "Peluquería Darío. Los domingos toma café en la plaza.",
+   "notes": ""
+  },
+  {
+   "id": "moda_tinf_barberia",
+   "name": "Marcial el Navajas",
+   "foto": true,
+   "pos": [
+    6,
+    15
+   ],
+   "role": "Barbero de los de toda la vida. Le tocó cortar el pelo cuando se lo echaron a suertes entre primos.",
+   "where": "Barbería Los Primos. Los domingos toma café en la plaza.",
+   "notes": "Al primo le tocó ir a por tabaco. De eso hace diecisiete años."
+  },
+  {
+   "id": "moda_pelu",
+   "name": "Maribel la Peluquera",
+   "foto": true,
+   "pos": [
+    1,
+    14
+   ],
+   "role": "Peluquera. Cuando le piden «las puntas», hace que le enseñen cuánto con los dedos.",
+   "where": "Peluquería Garaje. Los domingos pasea por la plaza.",
+   "notes": "Conoce las noticias del pueblo antes de quitar los rulos."
+  },
+  {
+   "id": "moda_cantos",
+   "name": "Marisa Cantos",
+   "foto": true,
+   "pos": [
+    9,
+    6
+   ],
+   "role": "Atiende en Calzados Cantos. Sabe quién va a volver a por zapatos por la forma de andar.",
+   "where": "En la zapatería, los bancos de enfrente o el paseo del Cristo. El domingo va al parque.",
+   "notes": ""
+  },
+  {
+   "id": "boyo",
+   "name": "Boyo",
+   "foto": true,
+   "pos": [
+    5,
+    15
+   ],
+   "role": "Lleva el bazar. Dice que no sigue a los clientes, que justo iba a colocar algo.",
+   "where": "Cá Boyo. Al cerrar compara precios, toma una tapa o sale a la plaza.",
+   "notes": ""
+  },
+  {
+   "id": "frutera_cajal",
+   "name": "Chelo la Celestina",
+   "foto": true,
+   "pos": [
+    3,
+    15
+   ],
+   "role": "Frutera de mandil verde. Antes de escoger la fruta pregunta si es para hoy o para mañana.",
+   "where": "Frutería de Cajal. Banco de la plaza los martes por la noche y los domingos por la tarde. Terraza con Basilio los jueves y sábados al cerrar.",
+   "notes": "Le dicen la Celestina porque todos sus novios acabaron saliendo con amigas suyas."
+  },
+  {
+   "id": "frutero_zaragoza",
+   "name": "Basilio el Melones",
+   "foto": true,
+   "pos": [
+    4,
+    15
+   ],
+   "role": "Frutero de mandil azul. Distingue un melón bueno con un solo toque.",
+   "where": "Frutería de Zaragoza. Los jueves y sábados al cerrar se acerca a la terraza de la plaza.",
+   "notes": "«A los melones se les da un toque. No hace falta llamar tres veces.»"
+  },
+  {
+   "id": "cajera_noche",
+   "name": "Nati la Automática",
+   "foto": true,
+   "pos": [
+    0,
+    15
+   ],
+   "role": "Cajera de Noche. Le sale preguntar «¿Bolsa?» incluso fuera del trabajo.",
+   "where": "En Noche, de lunes a sábado. El domingo queda delante del Ayuntamiento.",
+   "notes": ""
+  },
+  {
+   "id": "cajera_mercamona",
+   "name": "Trini la Primera",
+   "foto": true,
+   "pos": [
+    1,
+    15
+   ],
+   "role": "Cajera del Mercamona. Hasta cuando libra pregunta quién da la vez.",
+   "where": "En Mercamona, de lunes a sábado. El domingo queda delante del Ayuntamiento.",
+   "notes": ""
+  },
+  {
+   "id": "cajera_masahorro",
+   "name": "Berta la Segunda",
+   "foto": true,
+   "pos": [
+    0,
+    16
+   ],
+   "role": "Cajera del MasAhorro. Recomienda guardar siempre el tique.",
+   "where": "En MasAhorro, de lunes a sábado. El domingo queda delante del Ayuntamiento.",
+   "notes": "En su boda tiró dos ramos. El segundo le salía a mitad de precio."
+  },
+  {
+   "id": "rufino",
+   "name": "Rufino «Tocalindes»",
+   "foto": true,
+   "pos": [
+    1,
+    0
+   ],
+   "role": "Rufino Yuste, 72 años. Lleva el metro plegable de su padre y conduce el tractor colorado.",
+   "where": "En la parcela de la izquierda, junto al hito de «Por dos palmos».",
+   "notes": "Dice que nunca ha movido una linde. Solo la vuelve a poner en su sitio."
+  },
+  {
+   "id": "gumersindo",
+   "name": "Gumersindo «El Fanegas»",
+   "foto": true,
+   "pos": [
+    2,
+    0
+   ],
+   "role": "Gumersindo Privado, 68 años. Lleva gorra verde y presume del aire acondicionado del tractor.",
+   "where": "En la parcela de la derecha, junto al hito de «Por dos palmos».",
+   "notes": "Cuando se queja del campo tiene diecinueve tierras. Si le preguntas cuántas tiene, una."
+  },
+  {
+   "id": "camarero_rize",
+   "name": "Tino «El Cortao»",
+   "foto": true,
+   "pos": [
+    5,
+    6
+   ],
+   "role": "Sirve en la Rize. Defiende su café hasta cuando se sienta en la terraza de otro.",
+   "where": "En la Rize o tomando algo con Blas al librar.",
+   "notes": ""
+  },
+  {
+   "id": "camarero_onis",
+   "name": "Blas «El Cierres»",
+   "foto": true,
+   "pos": [
+    4,
+    6
+   ],
+   "role": "Camarero del Onis. Conoce a los que dicen «una y me voy» y se quedan hasta el cierre.",
+   "where": "En Onis Café o tomando algo con Tino al librar.",
+   "notes": ""
+  },
+  {
+   "id": "dependiente_vet",
+   "name": "Teodoro «El Perrero»",
+   "foto": true,
+   "pos": [
+    8,
+    6
+   ],
+   "role": "Atiende el mostrador del Centro Veterinario Valdeacero. Antes de preguntar cómo te llamas quiere saber cómo se llama tu perro.",
+   "where": "En la clínica veterinaria y de paseo por el barrio.",
+   "notes": ""
+  },
+  {
+   "id": "wences",
+   "name": "Wences",
+   "foto": true,
+   "pos": [
+    11,
+    11
+   ],
+   "role": "Wenceslao Carreño. Presenta el concurso de Radio Patio y da por hecho que ya ha apagado el micrófono.",
+   "where": "Radio Patio de 16 a 22 h. Por la mañana, paseo o terraza.",
+   "notes": "El Wences de la radio y el Multiusos del cementerio son dos personas distintas."
+  },
+  {
+   "id": "justi",
+   "name": "La Justi",
+   "foto": true,
+   "pos": [
+    10,
+    11
+   ],
+   "role": "María Justina de la Llave, de Consuegra. Copresenta Radio Patio y pide pruebas hasta de los cumpleaños.",
+   "where": "Radio Patio de 16 a 22 h. Por la mañana, paseo o terraza.",
+   "notes": "Sabe que las mellizas Federica y Agapita nacieron en días distintos."
+  },
+  {
+   "id": "bego",
+   "name": "Begoña «Chaquetas»",
+   "foto": true,
+   "pos": [
+    10,
+    10
+   ],
+   "role": "Se encarga del ropero de Cavernas. Conoce cada abrigo y a quién viene a recogerlo.",
+   "where": "En el ropero durante el tardeo. Antes de las seis, de compras o en la terraza.",
+   "notes": "Los fines de semana queda con Manolo junto a Todopizza."
+  },
+  {
+   "id": "manolo",
+   "name": "Manolo «Dos Fichas»",
+   "foto": true,
+   "pos": [
+    11,
+    10
+   ],
+   "role": "El marido de Begoña. Guarda dos fichas del ropero en la misma americana desde hace treinta años.",
+   "where": "Por el barrio de Cavernas, de compras o en la terraza. Los fines de semana, junto a Todopizza.",
+   "notes": "Una ficha era para recoger la americana. La otra, para volver a verla."
   }
  ],
  "links": [
@@ -1736,7 +2144,7 @@
    "b": "tu",
    "kind": "negocio",
    "label": "te hace un Vizum",
-   "detail": "Después de lo de Hacienda, ya sabe que eres un pobre: «una cosa es serlo y otra parecerlo». 20 € pa ropa decente, y se te abren las tiendas de ropa.",
+   "detail": "Después de lo de Hacienda, ya sabe que eres un pobre: «una cosa es serlo y otra parecerlo». 60 € pa ropa decente, y se te abren las tiendas de ropa.",
    "source": "josefa_vizum_call"
   },
   {
@@ -1879,9 +2287,9 @@
    "a": "tu",
    "b": "taquillera",
    "kind": "negocio",
-   "label": "no hay billetes",
-   "detail": "Le preguntas por un bus y te dice que los han quitao tós: o conduces, o compartes coche, o te jodes.",
-   "source": "taquillera_line"
+   "label": "billetes de día",
+   "detail": "Cuando vuelve a haber servicio, Dorotea te vende el billete en su turno.",
+   "source": "autobuses.gd · taquilla.gd"
   },
   {
    "a": "solteron",
@@ -1890,6 +2298,14 @@
    "label": "compañeros de tenis",
    "detail": "Pelotean juntos en el campo nuevo y se cuentan sus cosas entre punto y punto: el uno huye de casa y el otro de lo que hacía antes.",
    "source": "tenis_charla"
+  },
+  {
+   "a": "divorciado",
+   "b": "viuda",
+   "kind": "familia",
+   "label": "casados",
+   "detail": "Él juega al tenis por no hablar en casa. Ella juega al pádel. Cuando coinciden en la terraza se mandan vídeos por el móvil.",
+   "source": "futura_viuda.gd"
   },
   {
    "a": "vasile",
@@ -1943,17 +2359,17 @@
    "a": "tu",
    "b": "taquinoche",
    "kind": "negocio",
-   "label": "no hay billetes (de noche)",
-   "detail": "De noche, si no quieres nada, te suelta que han quitao los buses: o conduces, o compartes coche, o te jodes.",
-   "source": "taquillera_line"
+   "label": "billetes de noche",
+   "detail": "Cuando vuelve a haber servicio, Bea te vende el billete en su turno.",
+   "source": "autobuses.gd · taquilla.gd"
   },
   {
    "a": "taquillera",
    "b": "taquinoche",
    "kind": "trato",
    "label": "relevo",
-   "detail": "Se reparten la ventanilla de la estación: una de día y otra de noche.",
-   "source": "taquilla.gd"
+   "detail": "A las siete de la mañana Dorotea releva a Bea, que le deja el café hecho para ahorrarse otra hora de charla. A las nueve de la noche vuelve Bea.",
+   "source": "taquilla.gd · amistad_voz_taquinoche"
   },
   {
    "a": "alberto",
@@ -2242,6 +2658,606 @@
    "label": "rivales",
    "detail": "Jonathan presume de lo que corre la Rula y de cómo sube las cuestas. Moha defiende el Chispas porque gasta menos y lo aparca en cualquier parte.",
    "source": "Luis · 22/12/2026"
+  },
+  {
+   "a": "reparto_toti",
+   "b": "reparto_miguelangel",
+   "kind": "trato",
+   "label": "Canastón",
+   "detail": "Cuando aparcan las motos, Dani y Rubén se pican al Canastón. Rubén siempre propone una rápida.",
+   "source": "reparto_miguelangel_libre · Agenda"
+  },
+  {
+   "a": "reparto_toti",
+   "b": "taquinoche",
+   "kind": "negocio",
+   "label": "el de las diez",
+   "detail": "Dani busca al pasajero que le pidió dejar la pizza en la puerta. Bea calcula que la puerta ya lleva doce kilómetros de ventaja.",
+   "source": "cruce_vec_pizza_frio"
+  },
+  {
+   "a": "reparto_miguelangel",
+   "b": "xandro",
+   "kind": "trato",
+   "label": "atajo",
+   "detail": "Rubén se cronometra en la moto de reparto y presume ante Xandro de ahorrarse un minuto.",
+   "source": "cruce_vec_atajo"
+  },
+  {
+   "a": "brofost",
+   "b": "pescadera",
+   "kind": "trato",
+   "label": "hielo",
+   "detail": "Cuando Nicasio se ofrece a quitarle el hielo, la Pescadera se alarma hasta que él aclara que habla del parabrisas.",
+   "source": "cruce_vec_congelao"
+  },
+  {
+   "a": "brofost",
+   "b": "gaseosas",
+   "kind": "trato",
+   "label": "reparto",
+   "detail": "Nicasio quiere saber cuánto tarda Claudia en derretir un hielo. Ella tiene prisa por terminar la ruta.",
+   "source": "cruce_vec_hielo_reparto"
+  },
+  {
+   "a": "primo",
+   "b": "salva",
+   "kind": "negocio",
+   "label": "avisos",
+   "detail": "Santi y Salva se dejan sendos avisos de ausencia. Estaban cada uno en la puerta del otro.",
+   "source": "cruce_vec_ausente"
+  },
+  {
+   "a": "primo",
+   "b": "manuela",
+   "kind": "negocio",
+   "label": "botas",
+   "detail": "Santi busca unas botas para su prima. Cuando Manuela le pide el número, él le da la dirección.",
+   "source": "cruce_vec_botas_primo"
+  },
+  {
+   "a": "maite",
+   "b": "nuria",
+   "kind": "trato",
+   "label": "pádel",
+   "detail": "Comparten pista. Desde que Nuria le explicó el revés a Maite con la pala en la mano, pasean por aceras distintas.",
+   "source": "nuria_paseo"
+  },
+  {
+   "a": "maite",
+   "b": "viuda",
+   "kind": "trato",
+   "label": "grupo",
+   "detail": "La Futura Viuda y las demás han montado otro grupo sin Maite. La han hecho administradora.",
+   "source": "cruce_padel_grupo"
+  },
+  {
+   "a": "nuria",
+   "b": "viuda",
+   "kind": "trato",
+   "label": "saque",
+   "detail": "Nuria se disculpa antes de golpear la pelota. La Futura Viuda le pide que apunte al otro oído.",
+   "source": "cruce_padel_perdona"
+  },
+  {
+   "a": "maite",
+   "b": "solteron",
+   "kind": "trato",
+   "label": "dobles",
+   "detail": "El Solterón le propone a Maite jugar juntos. Ella tiene pareja hasta para los dobles mixtos.",
+   "source": "cruce_soltero_dobles"
+  },
+  {
+   "a": "nuria",
+   "b": "solteron",
+   "kind": "trato",
+   "label": "el número",
+   "detail": "El Solterón le pidió el número a Nuria. Ella le dio el turno de la carnicería.",
+   "source": "cruce_soltero_numero"
+  },
+  {
+   "a": "salva",
+   "b": "chechu",
+   "kind": "negocio",
+   "label": "Correa",
+   "detail": "Salva reparte las cartas a pie y Chechu lleva los paquetes en moto. En Correa atienden las ventanillas segunda y tercera.",
+   "source": "¿Y tú de quién eres?"
+  },
+  {
+   "a": "salva",
+   "b": "nocturno",
+   "kind": "trato",
+   "label": "le gusta",
+   "detail": "A Salva le gusta el carácter de Nocturno desde que lo mandó a paseo delante de diecisiete personas. No sabemos si es mutuo.",
+   "source": "ar_more_cartas"
+  },
+  {
+   "a": "salva",
+   "b": "eusebio",
+   "kind": "trato",
+   "label": "sellos",
+   "detail": "El Eusebio le guarda a Salva las vitolas de los puros creyendo que son sellos. Salva ya tiene la colección entera.",
+   "source": "cruce_vec_sellos"
+  },
+  {
+   "a": "salva",
+   "b": "eufrasia",
+   "kind": "trato",
+   "label": "la carta",
+   "detail": "Salva examina a contraluz la carta de la Eufrasia para la Federica y descubre que le cobraba hasta el sello.",
+   "source": "¿Y tú de quién eres?"
+  },
+  {
+   "a": "chechu",
+   "b": "henry",
+   "kind": "negocio",
+   "label": "café corto",
+   "detail": "El Henry suele preparar el café de Chechu para llevar. Cuando libra lo pide en taza y se queda dos horas.",
+   "source": "cruce_vec_vaso_corto"
+  },
+  {
+   "a": "chechu",
+   "b": "emir_kaya",
+   "kind": "trato",
+   "label": "en ruta",
+   "detail": "Chechu y Emir conocen al perro que muerde las cartas y espera a que el repartidor se baje.",
+   "source": "cruce_vec_perro_esquina"
+  },
+  {
+   "a": "chechu",
+   "b": "tu",
+   "kind": "negocio",
+   "label": "paquetes",
+   "detail": "Chechu te presta la moto para tres entregas, entre ellas los micrófonos de Radio Patio.",
+   "source": "¿Y tú de quién eres?"
+  },
+  {
+   "a": "gachitas",
+   "b": "croqueta",
+   "kind": "familia",
+   "label": "su perra",
+   "detail": "Croqueta sigue a Gachitas y está al quite en cuanto se descuida con el chorizo.",
+   "source": "croqueta_agenda · Colección"
+  },
+  {
+   "a": "chiki",
+   "b": "croqueta",
+   "kind": "trato",
+   "label": "la cuida",
+   "detail": "También encontrarás a Croqueta con la Chiki. Al pesarla solo consigue que suba una pata a la báscula.",
+   "source": "cruce_vec_peso_perra"
+  },
+  {
+   "a": "dependiente_vet",
+   "b": "croqueta",
+   "kind": "trato",
+   "label": "galletas",
+   "detail": "Croqueta le da las dos patas a la vez a Teodoro, a ver si le caen dos galletas.",
+   "source": "amistad_voz_dependiente_vet"
+  },
+  {
+   "a": "dependiente_vet",
+   "b": "chiki",
+   "kind": "trato",
+   "label": "la báscula",
+   "detail": "Teodoro le pregunta a la Chiki por el peso de Croqueta. Los siete kilos que le dice son solo de una pata.",
+   "source": "cruce_vec_peso_perra"
+  },
+  {
+   "a": "dependiente_vet",
+   "b": "tiburcia",
+   "kind": "trato",
+   "label": "el loro",
+   "detail": "Después de la visita de Tiburcia a la clínica, Teodoro no consigue que el loro deje de felicitar el año.",
+   "source": "cruce_vec_saludo_loro"
+  },
+  {
+   "a": "dependiente_vet",
+   "b": "cajera_masahorro",
+   "kind": "negocio",
+   "label": "pienso",
+   "detail": "Teodoro pregunta a Berta por el dos por uno en pienso. Ella quiere saber cuántos perros tiene.",
+   "source": "cruce_vec_pienso_oferta"
+  },
+  {
+   "a": "gaseosas",
+   "b": "ezequiel",
+   "kind": "negocio",
+   "label": "los vacíos",
+   "detail": "Claudia viene a recoger los envases. Ezequiel todavía se está bebiendo el último botellín.",
+   "source": "cruce_vec_retorno"
+  },
+  {
+   "a": "gaseosas",
+   "b": "maximiliano",
+   "kind": "trato",
+   "label": "la hora",
+   "detail": "Claudia pregunta la hora y se da cuenta de que llega tarde. Maximiliano le ofrece llevarla si sujeta la bombona.",
+   "source": "cruce_vec_reloj_carrera"
+  },
+  {
+   "a": "tiburcia",
+   "b": "facundo",
+   "kind": "trato",
+   "label": "feliz año",
+   "detail": "Facundo y Tiburcia pierden la cuenta de las veces que se han felicitado el año.",
+   "source": "cruce_noria_entrada_salida"
+  },
+  {
+   "a": "tiburcia",
+   "b": "lola_tute",
+   "kind": "trato",
+   "label": "señas",
+   "detail": "Lola confunde un guiño de saludo de Tiburcia con una seña de la partida y echa el tres.",
+   "source": "cruce_noria_senas"
+  },
+  {
+   "a": "tiburcia",
+   "b": "chiki",
+   "kind": "trato",
+   "label": "retrato",
+   "detail": "La Chiki intenta que Tiburcia baje la mano para terminar el retrato. Ella prefiere salir saludando.",
+   "source": "cruce_vec_modelo_mano"
+  },
+  {
+   "a": "tiburcia",
+   "b": "juani",
+   "kind": "trato",
+   "label": "apariciones",
+   "detail": "Tiburcia felicita al que va detrás de Juani. Juani asegura que ha venido sola.",
+   "source": "cruce_vec_saludo_espiritu"
+  },
+  {
+   "a": "tiburcia",
+   "b": "saturnino",
+   "kind": "trato",
+   "label": "el pato",
+   "detail": "Saturnino pide silencio. Tiburcia le desea al pato una buena salida y el pato se marcha.",
+   "source": "cruce_vec_ojo_pato"
+  },
+  {
+   "a": "tiburcia",
+   "b": "nocturno",
+   "kind": "trato",
+   "label": "saludos",
+   "detail": "Nocturno da las buenas noches y Tiburcia los buenos días. Acaban pactando las buenas tardes.",
+   "source": "cruce_vec_buenas_noches"
+  },
+  {
+   "a": "tiburcia",
+   "b": "josefa",
+   "kind": "trato",
+   "label": "el audio",
+   "detail": "Tiburcia y la Josefa quieren mandar recuerdos por un audio que todavía se está grabando.",
+   "source": "cruce_vec_audio_largo"
+  },
+  {
+   "a": "tiburcia",
+   "b": "maximiliano",
+   "kind": "trato",
+   "label": "dos esquinas",
+   "detail": "Maximiliano no se explica cómo ha conseguido Tiburcia saludarle en dos esquinas seguidas.",
+   "source": "cruce_vec_saludo_ruedas"
+  },
+  {
+   "a": "tiburcia",
+   "b": "frutera_cajal",
+   "kind": "trato",
+   "label": "el espejo",
+   "detail": "Tiburcia saluda por segunda vez a Chelo al confundir su reflejo con otra clienta.",
+   "source": "cruce_vec_saludo_peras"
+  },
+  {
+   "a": "chema",
+   "b": "alcalde",
+   "kind": "negocio",
+   "label": "la prensa",
+   "detail": "Federico no corta la cinta hasta que se presenta la prensa. Chema le recuerda que la prensa es él.",
+   "source": "cruce_vec_corte_cinta"
+  },
+  {
+   "a": "chema",
+   "b": "pili",
+   "kind": "trato",
+   "label": "foto de boda",
+   "detail": "La Pili le pide a Chema que amplíe la foto de una boda. Insiste en ver a alguien detrás de los novios, donde él ve un perchero.",
+   "source": "cruce_vec_foto_boda"
+  },
+  {
+   "a": "chema",
+   "b": "chiki",
+   "kind": "trato",
+   "label": "retrato",
+   "detail": "Chema le encarga un retrato a la Chiki. Ella le pide que baje la cámara para verle la cara.",
+   "source": "cruce_vec_retratista"
+  },
+  {
+   "a": "chema",
+   "b": "tu",
+   "kind": "trato",
+   "label": "Recuerdos",
+   "detail": "Llamas a Chema junto a la biblioteca para repetir eventos. Solo gastas puntos al confirmar la repetición.",
+   "source": "Recuerdos · Biblioteca"
+  },
+  {
+   "a": "moda_gruta_juanma",
+   "b": "moda_gruta_josemi",
+   "kind": "negocio",
+   "label": "La Gruta",
+   "detail": "Trabajan juntos en La Gruta. Cuando un cliente pide el corte de una foto, Josemi reconoce su propia nuca.",
+   "source": "cruce_vec_nuca · Agenda"
+  },
+  {
+   "a": "moda_gruta_juanma",
+   "b": "moda_dario",
+   "kind": "trato",
+   "label": "remolinos",
+   "detail": "Juanma le cuenta a Darío que ha cobrado dos cortes por una cabeza con dos remolinos.",
+   "source": "cruce_vec_flequillo"
+  },
+  {
+   "a": "moda_gruta_josemi",
+   "b": "kiko",
+   "kind": "negocio",
+   "label": "tatuaje",
+   "detail": "Kiko le tatuó a Josemi el nombre de su ex. Cuando Josemi dice que lo ha borrado se refiere al móvil.",
+   "source": "cruce_vec_tinta"
+  },
+  {
+   "a": "moda_dario",
+   "b": "moda_tinf_barberia",
+   "kind": "trato",
+   "label": "café",
+   "detail": "Darío y Marcial se juntan los domingos en la terraza de la plaza. Aún discuten si pasar el cero cuenta como degradado.",
+   "source": "cruce_vec_degradado · Agenda"
+  },
+  {
+   "a": "moda_tinf_barberia",
+   "b": "felipe",
+   "kind": "negocio",
+   "label": "patillas",
+   "detail": "Marcial va a igualarle las patillas a Felipe, que está torcido porque lleva el boliche en la alpargata.",
+   "source": "cruce_vec_patilla"
+  },
+  {
+   "a": "moda_pelu",
+   "b": "pili",
+   "kind": "trato",
+   "label": "el secador",
+   "detail": "La Pili se entera de un secreto de Maribel leyéndole los labios en el espejo, con el secador en marcha.",
+   "source": "cruce_vec_secador"
+  },
+  {
+   "a": "moda_pelu",
+   "b": "maruja",
+   "kind": "negocio",
+   "label": "los rulos",
+   "detail": "Maribel quiere que la Maruja se quite los rulos para poder cerrar. Por el pueblo ya se dice que cierra la peluquería.",
+   "source": "cruce_vec_permanente"
+  },
+  {
+   "a": "moda_cantos",
+   "b": "manuela",
+   "kind": "negocio",
+   "label": "una boda",
+   "detail": "Para la misma boda Marisa vende siete pares de tacones y Manuela, siete de manoletinas.",
+   "source": "cruce_vec_boda_tacon"
+  },
+  {
+   "a": "moda_cantos",
+   "b": "dolores",
+   "kind": "negocio",
+   "label": "plantillas",
+   "detail": "Marisa pregunta a Dolores por las plantillas. El pie ha dejado de dolerle y ahora nota la cadera.",
+   "source": "cruce_vec_plantillas"
+  },
+  {
+   "a": "boyo",
+   "b": "moda_romeral",
+   "kind": "negocio",
+   "label": "escaparate",
+   "detail": "Boyo le pide a Diego tela de oscurecer para tapar el escaparate.",
+   "source": "cruce_vec_cortina"
+  },
+  {
+   "a": "boyo",
+   "b": "frutero_zaragoza",
+   "kind": "negocio",
+   "label": "precios",
+   "detail": "Boyo y Basilio se sorprenden mirando los precios del otro. Los dos dicen que solo querían ver si estaba.",
+   "source": "cruce_vec_comparar"
+  },
+  {
+   "a": "boyo",
+   "b": "chino",
+   "kind": "negocio",
+   "label": "pilas",
+   "detail": "Boyo va a comparar el precio de las pilas. El del Arroyuelo le devuelve la cortesía de seguirlo por el pasillo.",
+   "source": "cruce_boyo_pilas"
+  },
+  {
+   "a": "frutera_cajal",
+   "b": "frutero_zaragoza",
+   "kind": "negocio",
+   "label": "rivales",
+   "detail": "Chelo y Basilio compiten por las clientas y el precio del tomate. Basilio le compra una pera al día para verla. Chelo sigue intentando averiguar cuál de sus amigas le gusta.",
+   "source": "cruce_vec_tomates · cruce_che_pera · Agenda"
+  },
+  {
+   "a": "frutera_cajal",
+   "b": "paca",
+   "kind": "negocio",
+   "label": "tomates",
+   "detail": "Chelo conoce el pedido habitual de la Paca. Los tomates buenos se los queda y los otros son para la vecina que siempre le pide uno.",
+   "source": "cruce_vec_cesta"
+  },
+  {
+   "a": "frutero_zaragoza",
+   "b": "sinai_hijo",
+   "kind": "trato",
+   "label": "sandía",
+   "detail": "Basilio encuentra al hijo de los Heredia con la oreja pegada a una sandía, siguiendo las instrucciones de su padre.",
+   "source": "cruce_vec_sandia"
+  },
+  {
+   "a": "frutero_zaragoza",
+   "b": "ruben_macros",
+   "kind": "negocio",
+   "label": "pesas",
+   "detail": "Héctor le pide pesar un melón sin la cáscara para entrenar. Basilio le recomienda levantarla también.",
+   "source": "cruce_vec_melon_peso"
+  },
+  {
+   "a": "cajera_noche",
+   "b": "cajera_mercamona",
+   "kind": "trato",
+   "label": "amigas",
+   "detail": "Nati y Trini se juntan los domingos delante del Ayuntamiento. Les persigue hasta en sueños el pitido de la caja.",
+   "source": "cruce_vec_pitido · Agenda"
+  },
+  {
+   "a": "cajera_mercamona",
+   "b": "cajera_masahorro",
+   "kind": "trato",
+   "label": "amigas",
+   "detail": "Trini y Berta quedan los domingos con Nati. Una intenta recuperar el euro atrapado en un carro de la otra tienda.",
+   "source": "cruce_vec_moneda_carro · Agenda"
+  },
+  {
+   "a": "cajera_masahorro",
+   "b": "cajera_noche",
+   "kind": "trato",
+   "label": "amigas",
+   "detail": "Berta y Nati comparan la longitud de los tiques en su corrillo dominical con Trini. Los más largos sirven de burlete.",
+   "source": "cruce_vec_ticket_largo · Agenda"
+  },
+  {
+   "a": "rufino",
+   "b": "gumersindo",
+   "kind": "trato",
+   "label": "la linde",
+   "detail": "Se disputan dos palmos. Cuando Gumersindo enviudó, Rufino dejó una fila de olivas sin podar para que saliera de casa. Gumersindo tardó un mes adrede.",
+   "source": "Por dos palmos"
+  },
+  {
+   "a": "rufino",
+   "b": "eusebio",
+   "kind": "trato",
+   "label": "las olivas",
+   "detail": "El Eusebio le pregunta a Rufino hasta dónde llegaban las olivas del abuelo. Depende de si ya había comprado el metro.",
+   "source": "cruce_palmos_eusebio"
+  },
+  {
+   "a": "gumersindo",
+   "b": "maruja",
+   "kind": "trato",
+   "label": "las tierras",
+   "detail": "A la Maruja le dice que solo tiene una tierra. Las demás son «cachos».",
+   "source": "cruce_palmos_maruja"
+  },
+  {
+   "a": "camarero_rize",
+   "b": "camarero_onis",
+   "kind": "negocio",
+   "label": "el café",
+   "detail": "Tino y Blas rivalizan por el mejor café. Los lunes coinciden en la terraza de un tercero y por fin les toca sentarse.",
+   "source": "cruce_vec_dos_barras · Agenda"
+  },
+  {
+   "a": "camarero_rize",
+   "b": "koke",
+   "kind": "negocio",
+   "label": "para llevar",
+   "detail": "Koke pide el café para llevar. Tino le avisa de que se lo ha llevado el pasajero.",
+   "source": "cruce_vec_taxi_cafe"
+  },
+  {
+   "a": "camarero_rize",
+   "b": "marciano",
+   "kind": "trato",
+   "label": "ritmo",
+   "detail": "Marciano saca un ritmo con la cucharilla. Tino le pide que pare.",
+   "source": "cruce_vec_cafe_ritmo"
+  },
+  {
+   "a": "camarero_onis",
+   "b": "vasile",
+   "kind": "negocio",
+   "label": "fiado",
+   "detail": "Blas le reclama a Vasile tres cafés. Vasile solo reconoce el suyo.",
+   "source": "cruce_vec_ronda_fiada"
+  },
+  {
+   "a": "camarero_onis",
+   "b": "solteron",
+   "kind": "negocio",
+   "label": "el cierre",
+   "detail": "Cuando el Solterón promete que es la última, Blas quiere llamar a un taxi para poder irse él.",
+   "source": "cruce_vec_cafe_onis"
+  },
+  {
+   "a": "wences",
+   "b": "justi",
+   "kind": "negocio",
+   "label": "Radio Patio",
+   "detail": "Presentan juntos el concurso. A Wences le toca avisar de las pausas y la Justi lee el aviso en voz alta.",
+   "source": "Radio Patio · amistad_voz_justi"
+  },
+  {
+   "a": "wences",
+   "b": "maruja",
+   "kind": "trato",
+   "label": "invitada",
+   "detail": "El Wences invita a la Maruja al concurso. Ella sabe la respuesta incluso cuando se equivoca el público.",
+   "source": "¿Y tú de quién eres?"
+  },
+  {
+   "a": "justi",
+   "b": "maruja",
+   "kind": "trato",
+   "label": "mellizas",
+   "detail": "La Justi exige pruebas de que las mellizas nacieron en días distintos. La Maruja se ofrece a traer un trozo del cordón umbilical.",
+   "source": "¿Y tú de quién eres?"
+  },
+  {
+   "a": "wences",
+   "b": "angelus",
+   "kind": "trato",
+   "label": "antena",
+   "detail": "Ángelus pregunta si la radio le permite oír el pasado. El Wences le concede tres segundos de margen.",
+   "source": "cruce_an_wences"
+  },
+  {
+   "a": "justi",
+   "b": "angelus",
+   "kind": "trato",
+   "label": "concurso",
+   "detail": "Ángelus reta a la Justi a encontrar una pregunta con dos respuestas buenas.",
+   "source": "cruce_an_justi"
+  },
+  {
+   "a": "bego",
+   "b": "manolo",
+   "kind": "familia",
+   "label": "matrimonio",
+   "detail": "Manolo fue a por la americana y volvió por Begoña. Aún va a recogerla los días que libra por el gusto de pasear juntos.",
+   "source": "cruce_vec_fichas · Agenda"
+  },
+  {
+   "a": "bego",
+   "b": "tu",
+   "kind": "trato",
+   "label": "el ropero",
+   "detail": "Begoña te encarga la foto de aniversario en la azotea de Cavernas.",
+   "source": "La ruta del Sintrom"
+  },
+  {
+   "a": "manolo",
+   "b": "tu",
+   "kind": "trato",
+   "label": "la foto",
+   "detail": "Conoces a Manolo al fotografiar al matrimonio en la azotea o al hablar con él por la calle.",
+   "source": "La ruta del Sintrom"
   }
  ],
  "cabos": [
@@ -2254,8 +3270,9 @@
   "Los hijos de la Tomasa y el chino del Arroyuelo no tienen nombre.",
   "Los dos hijos varones de la Pili tienen treinta años y siguen en casa. El mayor ha dejado a su novia y el chico ha echado a su madre del grupo familiar. Solo se nombran, igual que la difunta Laura la mamporrera, hija de José Julián el mamporrero.",
   "Xandro aparece cuando acabas el primer turno del taxi de Koke, pero ninguno de los dos nombra al otro: no se sabe qué trato tienen. Tampoco dice quién le ha dado tu número.",
-  "Los González de la Ruz, los de la almazara, solo se nombran (el Ecoletas culpa a sus humos de que los viejos «estén cayendo como moscas»).",
-  "Los dueños de bares de Madridejos (la Rize y los que vengan) no quieren a Vasile: bebe mucho y paga poco, y en la Rize lo echaron por sacar su brick. Cuando haya dueños con nombre, enlazarlos con él.",
-  "La mujer rumana de Eduț y sus padres (divorciados, cada uno en su casa; las migas las hace la madre) solo se nombran."
+  "El Ecoletas culpa a los humos de la almazara de los González de la Ruz de que los viejos «estén cayendo como moscas». No concreta con quién de la familia ha hablado.",
+  "En la Rize echaron a Vasile por sacar su brick. No se dice quién lo echó. En el Onis es Blas quien le reclama los cafés.",
+  "La mujer rumana de Eduț y sus padres (divorciados, cada uno en su casa; las migas las hace la madre) solo se nombran.",
+  "Santi Armazón tiene una prima Bego que atiende el teléfono. No consta que sea Begoña «Chaquetas»."
  ]
 }

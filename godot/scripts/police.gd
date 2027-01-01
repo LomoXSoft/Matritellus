@@ -80,7 +80,7 @@ func _spawn(pp: Vector2, kind := "pitufo", ace := false) -> void:
 	cops.append({"car": c, "path": PackedVector2Array(), "repath": randf() * 0.5, "stuck": 0.0, "reverse": 0.0, "last_seen": pp, "sees": false, "best": 1e9, "idle": 0.0, "ace": ace, "n": cops.size()})
 
 ## A patrol car on its beat has caught you at it (the turbo): that very car gives chase, and calls a mate.
-func spotted(c, pp: Vector2) -> void:
+func spotted(c, pp: Vector2, warning := "t_turbo_seen") -> void:
 	cops.append({"car": c, "path": PackedVector2Array(), "repath": 0.0, "stuck": 0.0, "reverse": 0.0, "last_seen": pp, "sees": true, "best": 1e9, "idle": 0.0})
 	if chasing:
 		return
@@ -90,7 +90,7 @@ func spotted(c, pp: Vector2) -> void:
 	bust_t = 0.0
 	_streak = 0.0
 	_due = HEAD_START
-	game.hud.toast_warning(Loc.t("t_turbo_seen"), 4.0)
+	game.hud.toast_warning(Loc.t(warning), 4.0)
 	Sfx.jingle([880, 660, 880, 660], 0.18)
 
 ## The chase is on. You get a few seconds' start before the patrol cars actually turn up.

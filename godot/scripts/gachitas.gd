@@ -306,7 +306,7 @@ func _offer() -> void:
 		opts.append([Loc.t("gc_hand" if have else "gc_remind"),_choose.bind(prior,"hand" if have else "remind")])
 	elif can_offer():
 		opts.append([Loc.t("gc_title"),_choose.bind(prior,"start")])
-	elif done() and _cooking() and not _today("extra") and _has(EXTRA[dish])>0:
+	elif done() and _cooking() and G.regalos.available(n,EXTRA[dish]):
 		opts.append([Loc.t("gc_give")%Loc.t("inv_n_"+EXTRA[dish]),_choose.bind(prior,"extra")])
 	opts.append([Loc.t("venta_hablar"),_choose.bind(prior,"chat")])
 	opts.append([Loc.t("moto_later"),_choose.bind(prior,"leave")])
@@ -353,10 +353,11 @@ func _choose(prior: String, action: String) -> void:
 				else:
 					_say(Loc.t("gc_surprise_out"))
 		"extra":
-			if done() and not _today("extra") and _has(EXTRA[dish])>0:
-				G.inventario.remove_item(EXTRA[dish])
-				_daily("extra",5)
-				_say(Loc.t("gc_extra"))
+			if not done(): return
+			var lines: Array = G.regalos.hand_over(n,EXTRA[dish],true)
+			if not lines.is_empty():
+				_say(lines)
+				G.regalos.present(n,EXTRA[dish])
 		"chat":
 			G.talk_npc = n
 			if G.player.look.get("mandil",-1)==Chara.GACHITAS:
@@ -471,7 +472,9 @@ func _animate(dt: float, talking: bool) -> void:
 	if eating:
 		taste = smoothstep(0.22,0.92,sin(clock*2.1))
 		hand = hand.lerp(Vector3(0.28,1.03,0.57),taste)
-	spoon.visible = not n.phone and n.state not in ["down","fly"] and n.hand_at==null
+	# The gift pose controls both hands until the answer is dismissed.
+	var receiving: bool = G.dlg!=null and G.dlg.get("from")==n and G.dlg.has("delivery")
+	spoon.visible = not receiving and not n.phone and n.state not in ["down","fly"] and n.hand_at==null
 	pan.simmer(clock,not eating and dish!=4)
 	if talking:
 		# Keep the paddle in his hand when he turns to chat.

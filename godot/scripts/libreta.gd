@@ -9,6 +9,9 @@ const SCRAPS := {
 	"koke":["plaza","koke"], "xandro":["plaza","xandro"], "eco":["bolsas","ecoletas"],
 	"estacion":["estacion","alberto"], "juani":["camposanto","juani"], "careta":["plaza","eusebio"],
 	"trapos":["casa","maruja"], "mazo":["agenda","josefa"], "sintrom":["sintrom","paca"], "archivo":["archivo","maruja"], "olivas":["olivas","eusebio"], "autos":["autos","koke"], "coartadas":["plaza","alcalde"], "rosco":["archivo","paca"], "descansemos":["plaza","maruja"], "cierre":["casa","paca"],
+	"sencillo":["agenda",""],
+	"nadie":["agenda",""],
+	"asuntos":["agenda",""],
 	"menu":["kebab","josefa"], "luis":["botella","luis"], "recress":["recress","alberto"],
 	"ajedrez":["plaza","alcalde"], "jamon":["jamon",""], "bragas":["bragas","josefa"],
 	"recao":["movil_propio",""], "trabajos":["plaza","faenas"], "casa":["casa","edmundo"],
@@ -54,6 +57,8 @@ func _select(i: int) -> void:
 	var pic: String = SCRAPS.get(rows[cursor].id,[""])[0]
 	if rows[cursor].id=="mazo" and rows[cursor].state=="done":
 		pic = "costura"
+	if rows[cursor].id=="asuntos" and rows[cursor].state=="done":
+		pic = "asuntos"
 	photo = null
 	if pic != "" and pic != "puente" and not pic in Inventory.ART:
 		photo = load("res://assets/diario/%s.png" % pic)
@@ -276,5 +281,5 @@ func _memo(card: Dictionary) -> void:
 	_text(note,Rect2(788,549,509,55 if action else 115),22 if action else 25,NOTE,pen,true,true)
 	if action:
 		draw_line(Vector2(788,608),Vector2(1297,608),RULE)
-		_text(Loc.t("booklet_atm" if card.id=="casa" else "booklet_play"),ACTION,24,BLUE,pen)
+		_text(Loc.t("booklet_atm" if card.id=="casa" else "booklet_play"),Touch.before_back(self,ACTION),24,BLUE,pen)
 

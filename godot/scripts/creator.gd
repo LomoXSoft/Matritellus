@@ -20,19 +20,19 @@ const OPTIONS := [
 	{"key": "hat", "values": ["cap", "beret", "straw", "", "parpusa", "fedora", "bombin", "pamela", "panoleta", "diadema", "beisbol", "beisbol_atras", "vaquero", "chef", "mantilla", "visera", "lana", "copa", "pescador", "cinta", "invierno", "duende", "panama", "pompon", "panoleta_lunares", "panoleta_encaje", "mantilla_encaje"]},      # (4 on: from free models, chara.gd SOMBREROS; 13: chef hat)
 	{"key": "hat_color", "values": [0x1f9a55, 0xc0392b, 0x2f6bb5, 0xe6b422, 0x26262b, -1, 0xf2efe6, 0x855446, 0x2c4a7a]},      # a cap's colour, or the band round a straw hat (-1: red and gold)
 	{"key": "shirt", "values": [0xe8553d, 0x3b5fa8, 0xf8f8f8, 0x7fb069, 0xe6c229, 0x26262b, 0xef8fa9, 0x9d4edd, 0xef7f1a, 0x2a9d8f, 0x8a6a48, 0x8d99ae]},
-	{"key": "skin", "values": [0xfbd7b5, 0xf6c9a0, 0xe9b58c, 0xc98e5f, 0x8d5a3b]},
-	{"key": "hair", "values": [0x5a3a22, 0x2a1c14, 0xd9a441, 0xb5451b, 0xd9d9de, null, 0x3b6fd9, 0xe86aa6, 0x9a9aa0]},
-	{"key": "eyes", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
-	{"key": "eye_color", "values": [0x2a1c14, 0x111111, 0x2f6bb5, 0x3f7d4a, 0xb9812e, 0x7d8a96, 0x7b52ab]},
-	{"key": "brows", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]},                  # (4-5: from free models, chara.gd CEJAS; 6-8: expressive curved brows)
+	{"key": "skin", "values": [0xfbd7b5, 0xf6c9a0, 0xe9b58c, 0xc98e5f, 0x8d5a3b, 0xffe6d4, 0xd9a078, 0x593726]},
+	{"key": "hair", "values": [0x5a3a22, 0x2a1c14, 0xd9a441, 0xb5451b, 0xd9d9de, null, 0x3b6fd9, 0xe86aa6, 0x9a9aa0, 0x97633b, 0xbe974b, 0x13121b, 0x791e38]},
+	{"key": "eyes", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]},
+	{"key": "eye_color", "values": [0x2a1c14, 0x111111, 0x2f6bb5, 0x3f7d4a, 0xb9812e, 0x7d8a96, 0x7b52ab, 0x4c9c96, 0x9a692f, 0x636e35]},
+	{"key": "brows", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]},                  # (4-5: from free models, chara.gd CEJAS; 6-8: expressive curved brows)
 	{"key": "face", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]}, # beards, see chara.gd and rasgos.gd
 	{"key": "gender", "values": [0, 1]},          # 0 man, 1 woman: only changes how people talk to you
-	{"key": "hair_style", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55]},     # (13 on: from free models, chara.gd PELOS; 17 buzz cut in hair colour; 31 curlers; 32 bald; 33 shaved grey; 34 four hairs; 35 mop of curls; 36-45 custom short/men's styles, PELOS_CORTOS)
+	{"key": "hair_style", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]},     # (13 on: from free models, chara.gd PELOS; 17 buzz cut in hair colour; 31 curlers; 32 bald; 33 shaved grey; 34 four hairs; 35 mop of curls; 36-45 custom short/men's styles, PELOS_CORTOS)
 	{"key": "pena", "values": [0, 1, 2, 3, 4, 5]},      # your peña (crew): see PENAS
 	{"key": "glasses", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]},
 	{"key": "earrings", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]},
-	{"key": "pendant", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]},          # (6 on: custom neckwear, chara.gd CUELLO)
-	{"key": "top", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, CharaS.Confeccion.MANCHEGA, CharaS.Confeccion.JERSEY_HOMBRO, CharaS.Confeccion.SOBRECAMISA, CharaS.Confeccion.CHIKI, TENNIS[0], TENNIS[1], TENNIS[2], TENNIS[3], CharaS.Confeccion.GANCHILLO]},     # (27-29: the Sunday clothes, shops only) (21: the peña's T-shirt, the wardrobe's; 22 dress, 23 Hawaiian shirt, 24 lab/work coat)     # (11 on: from free models, chara.gd ROPA; 9 and 10 are neighbours' own)
+	{"key": "pendant", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]},          # (6 on: custom neckwear, chara.gd CUELLO)
+	{"key": "top", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, CharaS.Confeccion.MANCHEGA, CharaS.Confeccion.JERSEY_HOMBRO, CharaS.Confeccion.SOBRECAMISA, CharaS.Confeccion.CHIKI, TENNIS[0], TENNIS[1], TENNIS[2], TENNIS[3], CharaS.Confeccion.GANCHILLO, CharaS.Jersey.TOP, CharaS.Jersey.INCOGNITO, CharaS.Confeccion.X_PROPIACION]},     # (27-29: the Sunday clothes, shops only) (21: the peña's T-shirt, the wardrobe's; 22 dress, 23 Hawaiian shirt, 24 lab/work coat)     # (11 on: from free models, chara.gd ROPA; 9 and 10 are neighbours' own)
 	{"key": "build", "values": [1.0, 0.86, 1.2]},
 	{"key": "shoe_type", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]},       # canvas, boots, alpargatas, flip-flops; 4 bare feet; 5..14 custom shoes (chara.gd CALZADO)
 	{"key": "shoes", "values": [0x4a3424, 0x1b1b1f, 0xf8f8f8, 0xb23a3a, 0x3b5fa8, 0x3f7d4a, 0xe6c229, 0xef8fa9]},
@@ -42,8 +42,8 @@ const OPTIONS := [
 	{"key": "shirt3", "values": [-1, 0xe8553d, 0x3b5fa8, 0xf8f8f8, 0x7fb069, 0xe6c229, 0x26262b, 0xef8fa9, 0x9d4edd, 0xef7f1a, 0x2a9d8f, 0x8a6a48, 0x8d99ae]},      # ...and the third's
 	{"key": "barba3", "values": [0, 1]},                # three days' beard, yes or no, in the beard's colour, with any beard or none
 	{"key": "canas", "values": [0, 1, 2, 3, 4]},           # grey hairs: none, streaks, salt and pepper, mostly grey, grey temples/fade (26 Nov 2026)
-	{"key": "brow_color", "values": [-1, 0x2a1c14, 0x5a3a22, 0x9a9aa0, 0xd9d9de, 0xd9a441, 0xb5451b]},      # the eyebrows' colour (-1: the hair's)
-	{"key": "nose", "values": [0, 1, 2, 3, 4, 5, 6]},
+	{"key": "brow_color", "values": [-1, 0x2a1c14, 0x5a3a22, 0x9a9aa0, 0xd9d9de, 0xd9a441, 0xb5451b, 0x97633b, 0xbe974b, 0x13121b, 0x791e38]},      # the eyebrows' colour (-1: the hair's)
+	{"key": "nose", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
 	{"key": "estampado", "values": [0, 1, 2, 3]},       # the print on a dress: plain, little flowers, polka dots, checks
 	{"key": "toquilla", "values": [-1, 0x1b1b1f, 0x6a2433, 0x4a3a5e, 0x2b3352, 0x7a7d80, 0xe6dfcf, 0xb08a4a, 0x8a5a3a, 0x3f5e45]},      # a crocheted shawl (25 Nov 2026): none, black, wine, plum, navy, grey, cream, mustard, brown, green
 	{"key": "mandil", "values": [-1, 0x2f5fb8, 0xd23b3b, 0xe87aa8, 0x2f9a4a, 0x26262b, 0x6a4fb0, CharaS.GACHITAS]},      # a gingham apron: none, blue, red, pink, green, black, purple
@@ -52,14 +52,17 @@ const OPTIONS := [
 	{"key": "piercing", "values": [0, 1, 2, 3, 4, 5, 6]},                   # in the eyebrow: silver or gold, a hoop or a bar (chara.gd _piercing; in the wardrobe, as earrings)
 	{"key": "careta", "values": ["", "cuernos", "chata", "cerdo"]},   # a mask of Camuñas's Pecados (14 Dec 2026): none, the Pecado's, the Pecadilla's, the Pecado Mayor's. Only their stall has them (careta.gd); worn and taken off at the wardrobe
 	{"key": "bottom", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8]},
-	{"key": "mark", "values": [0, 1, 2, 3, 4, 5]},
+	{"key": "mark", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8]},
 	{"key": "bags", "values": [0, 1, 2]},
 	{"key": "scale", "values": [1.0, 0.93, 1.07]},
+	{"key": "head_shape", "values": [0, 1, 2, 3, 4]},
+	{"key": "ears", "values": [0, 1, 2, 3]},
+	{"key": "blush", "values": [0, 1, 2, 3, 4]},
 ]
 
 ## The choices come on two pages: Lustre (what you were born with, more or less) and Pintas (what you have put on).
 const TABS := [
-	[9, 11, 16, 3, 4, 10, 24, 8, 23, 7, 25, 19, 5, 6, 26, 35, 36, 37],
+	[9, 11, 16, 3, 4, 10, 24, 8, 23, 7, 25, 19, 5, 6, 38, 26, 39, 40, 35, 36, 37],
 	[0, 1, 15, 2, 21, 22, 27, 28, 29, 17, 18, 12, 13, 32, 14, 30, 31],
 ]
 ## Options that are not in the creator: only the wardrobe at home has them (the user, 16 November 2026: "El armario solo
@@ -69,14 +72,21 @@ const WARDROBE_ONLY := [20, 33, 34]
 ## tiene una camiseta básica con el logo de la peña y su color principal"): the creator passes them by
 static var manchega_index: int = OPTIONS[15].values.find(CharaS.Confeccion.MANCHEGA)
 static var pompom_index: int = OPTIONS[0].values.find("pompon")
+static var vicky_index: int = OPTIONS[14].values.find(20)
 static var scarf_index: int = OPTIONS[14].values.find(19)
 static var wool_index: int = OPTIONS[15].values.find(CharaS.Confeccion.GANCHILLO)
+static var incognito_index: int = OPTIONS[15].values.find(CharaS.Jersey.INCOGNITO)
+static var edmundo_index: int = OPTIONS[15].values.find(CharaS.Confeccion.X_PROPIACION)
+static var angelus_index: int = OPTIONS[15].values.find(CharaS.Jersey.TOP)
 static var chiki_index: int = OPTIONS[15].values.find(CharaS.Confeccion.CHIKI)
 const WARDROBE_ONLY_VALUES := {15: [21]}
 const PENA_TEE := 21                                # top: the peña's T-shirt (its colour is the peña's: look)
+static func _reward_top(index: int) -> bool:
+	return index in [manchega_index,chiki_index,angelus_index,incognito_index,wool_index,edmundo_index] or OPTIONS[15].values[index] in TENNIS
+
 static func wardrobe_only(option: int, index: int) -> bool:
-	if (option==0 and index==pompom_index) or (option==14 and index==scarf_index): return true
-	return (option==15 and (index in [manchega_index,chiki_index] or index==wool_index or OPTIONS[15].values[index] in TENNIS)) or (WARDROBE_ONLY_VALUES.has(option) and OPTIONS[option]["values"][index] in WARDROBE_ONLY_VALUES[option])
+	if (option==0 and index==pompom_index) or (option==14 and index in [scarf_index,vicky_index]): return true
+	return (option==15 and _reward_top(index)) or (WARDROBE_ONLY_VALUES.has(option) and OPTIONS[option]["values"][index] in WARDROBE_ONLY_VALUES[option])
 
 ## values kept for old saves that the creator no longer offers: the three days' beard as a beard (the user, 16 November
 ## 2026: "quitaría la barba de 3 días como barba y la pondría como un check aparte de si o no, y que sea del mismo color
@@ -95,10 +105,10 @@ const GRUTA_FADES := [50,51]
 const SHOP_ONLY_VALUES := {10: GRUTA_FADES, 15: [27, 28, 29], 0: ["mantilla","mantilla_encaje"]}
 const FIRST_SHOP := {29: 7, 0: 15, 12: 12, 13: 10, 14: 13, 15: 27, 17: 15, 30: 9, 31: 7, 32: 5, 34: 1}
 static func shop_only(option: int, index: int) -> bool:
-	if (option==0 and index==pompom_index) or (option==14 and index==scarf_index): return false
+	if (option==0 and index==pompom_index) or (option==14 and index in [scarf_index,vicky_index]): return false
 	# Creator pieces appended after the shop items to keep saved indices stable.
 	if option==0 and OPTIONS[0].values[index] in ["panama","panoleta_lunares","panoleta_encaje"]: return false
-	if (option==12 and index==18) or (option==15 and (index in [manchega_index,chiki_index] or index==wool_index or OPTIONS[15].values[index] in TENNIS)):
+	if (option==12 and index==18) or (option==15 and _reward_top(index)):
 		return false
 	return index >= int(FIRST_SHOP.get(option, 999)) or (SHOP_ONLY_VALUES.has(option) and OPTIONS[option]["values"][index] in SHOP_ONLY_VALUES[option])
 
@@ -177,7 +187,7 @@ static func not_used(sel: Array, option: int) -> bool:
 		18:
 			return sel[17] == 4
 		2:
-			return top == PENA_TEE or (top >= 91 and top <= 96) or top in [98,99,CharaS.Confeccion.MANCHEGA,CharaS.Confeccion.CHIKI]
+			return top == PENA_TEE or (top >= 91 and top <= 96) or top in [98,99,CharaS.Jersey.TOP,CharaS.Jersey.INCOGNITO,CharaS.Confeccion.X_PROPIACION,CharaS.Confeccion.MANCHEGA,CharaS.Confeccion.CHIKI]
 		21:
 			return top_parts(top) < 2
 		22:
@@ -215,7 +225,7 @@ static func random() -> Array:
 ## Aleatorio, one option: any of its values; the shawl and the apron (the user, 9 Dec 2026: «El botón aleatorio siempre
 ## activa mandil y toquilla, que deberían ser mucho menos frecuentes ... cada uno tenga un 20% de probabilidades de
 ## activarse, y ahí ya el color aleatorio») only one time in five, and then in any of their colours
-const SOMETIMES := {"toquilla": 0.2, "mandil": 0.2, "mark": 0.25, "bags": 0.16, "scale": 0.4}
+const SOMETIMES := {"toquilla": 0.2, "mandil": 0.2, "mark": 0.25, "bags": 0.16, "scale": 0.4, "head_shape": 0.6, "ears": 0.45, "blush": 0.55}
 static func _random_pick(opt: int) -> int:
 	if opt==0:
 		# Include the headscarves after the shop items without rolling those items.
@@ -314,6 +324,13 @@ static func look(sel: Array) -> Dictionary:
 	if int(o["top"]) == CharaS.Confeccion.MANCHEGA:
 		o["shirt"] = CharaS.Confeccion.BLACK_WOOL
 		o["bottom"] = 0
+	if int(o["top"]) == CharaS.Jersey.INCOGNITO:
+		o["shirt"] = CharaS.Jersey.COAT
+		o["bottom"] = 0
+	if int(o["top"]) == CharaS.Jersey.TOP:
+		o["shirt"] = CharaS.Jersey.GREEN
+	if int(o["top"]) == CharaS.Confeccion.X_PROPIACION:
+		o["shirt"] = CharaS.Confeccion.WASHED_BLACK
 	if int(o["top"]) == CharaS.Confeccion.CHIKI:
 		o["shirt"] = CharaS.Confeccion.DENIM
 	if int(o["top"]) == PENA_TEE:                     # (the peña's T-shirt is in the peña's colour)

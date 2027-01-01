@@ -19,6 +19,15 @@ func run(t,g) -> void:
 	g._ask = null
 	g.talk_npc = null
 	g.chavisca = false
+	# A new Monday, before the first conversation: the map still has his real position.
+	g.day_n = 0
+	g.weekday = 0
+	g.set_time(9)
+	var cook = g.gachitas
+	cook.schedule()
+	var rows = g.mapa_vistas.rows(1).filter(func(r): return r.id=="npc:gachitas")
+	print("GACHITAS Monday ",cook.venue," ",cook.n.p," map ",rows)
+	t._check(cook.venue=="cook" and not cook.n.away and rows.size()==1 and rows[0].label=="???" and rows[0].p==cook.n.p and g.mapa_vistas.shaded(cook.n),"First morning: Gachitas is on the map as an unknown neighbour")
 	g.day_n = 5
 	g.weekday = 2
 	g.set_time(12)
@@ -146,7 +155,7 @@ func run(t,g) -> void:
 	_talk(g,c)
 	g._ask_pick(0)
 	_finish(g)
-	t._check(c._today("extra") and c._has("m_calabacin")==0,"Extra ingredient for today's pisto")
+	t._check(g.regalos.today(c.ID) and c._has("m_calabacin")==0 and not g.regalos.available(c.n,"m_ajo"),"Extra ingredient for today's pisto")
 	g.set_time(20)
 	var ch = g.named.chiki
 	ch.away = false

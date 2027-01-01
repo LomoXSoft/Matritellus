@@ -51,6 +51,10 @@ static func viewport(look: Dictionary, option: int) -> SubViewport:
 		aim.y = 0.4 * tall
 		cam.position.y = 0.52 * tall
 		cam.fov = 18.0
+	elif option == 14 and int(look.get("pendant",0))==20:
+		aim = Vector3(-0.54,0.44,0)*tall
+		cam.position = aim + Vector3(-1.25,0.35,2.1)*tall
+		cam.fov = 20.0
 	elif option == 14 and int(look.get("pendant",0))==19:
 		aim.y = 0.675*tall
 		cam.position.y = aim.y

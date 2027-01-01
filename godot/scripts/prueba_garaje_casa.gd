@@ -159,7 +159,9 @@ func run(t,g) -> void:
 		return
 	await _shot(t,"paca")
 	ui.action("left")
-	t._check(ui.id=="mototruca" and g.money==5300,"exclusive bike locked")
+	t._check(ui.id=="fiambre" and not a.owns("fiambre") and g.money==5300,"Venancio's hearse is locked at the end of the garage")
+	ui.action("left")
+	t._check(ui.id=="mototruca" and not a.owns("mototruca") and g.money==5300,"exclusive bike locked")
 	for k in ui.ids:
 		ui.choose(k)
 		t._check(is_instance_valid(ui.model) and ui.speed>0 and ui.power>0,k+" showroom")

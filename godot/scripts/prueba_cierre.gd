@@ -193,7 +193,16 @@ func run(t,g) -> void:
 	await scene(t,g,c,pics)
 	hour = g.clock                                 # (held since the scene began)
 	# the flight and the credits
-	var total: int = Loc.t("credits").size()
+	var total: int = Loc.credits().size()
+	var lines := PackedStringArray()
+	for row in c.column.get_children():
+		if row is Label:
+			lines.append(row.text)
+	t._check(lines.size() >= 2 and lines[1] == "LomoXGames", "The studio is on its own line below its role")
+	if not Loc.QA_TESTERS.is_empty():
+		var qa := lines.find("Testers · QA")
+		t._check(qa >= 0 and qa + 1 < lines.size() and lines[qa + 1] == "\n".join(Loc.QA_TESTERS)
+			and lines.count("Testers · QA") == 1, "Each tester appears on a separate line below the QA heading")
 	t._check(c.column.get_child_count()>=total-2 and c.column.position.y>=c.column.get_parent().size.y and not g.paca_car.visible,"The menu's credits come up from under the screen")
 	var title: bool = await until(t,func(): return g.hud.title_name.modulate.a>0.97,600)
 	t._check(title,"The name comes in, painted, as the camera leaves your pavement")

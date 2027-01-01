@@ -34,6 +34,7 @@ func run(t, g) -> void:
 		ok = ok and q.subida >= last
 		last = q.subida
 	t._check(ok and q.subida == 1.0 and q.visible, "it rises with the rain")
+	_descenso(t,q)
 	var t0 := Time.get_ticks_usec()
 	for i in 1000:
 		q.hondo(street)
@@ -70,6 +71,18 @@ func run(t, g) -> void:
 	q._hacer()
 	print("CRECIDA made in %d ms" % (Time.get_ticks_msec() - t0))
 	q._made = {}
+
+func _descenso(t,q) -> void:
+	const River := preload("res://scripts/perfil_descenso.gd")
+	var dry := true
+	for line in River.TRACKS:
+		for i in line.size()-1:
+			for j in 12:
+				var p: Vector2 = line[i].lerp(line[i+1],j/12.0)
+				dry = dry and q.hondo(p)==0.0
+	t._check(dry,"Amarguillo, the three upper tracks stay dry")
+	var depth: float = q.hondo(River.LIP+River.AXIS*7.7)
+	t._check(depth>1.0 and depth<1.5,"Amarguillo, water below the jump at full rise %.2f m"%depth)
 
 ## a car at full pace down the level stretch by the square, dry and in the water: held back, splashing, heard
 func _coches(t, g, q) -> void:

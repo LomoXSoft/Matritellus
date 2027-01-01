@@ -18,6 +18,7 @@ var _tree_grid := {}      # Vector2i -> Array of tree indices
 var ramps: Array = []     # Pose and dimensions of each rideable wedge, including temporary ones.
 var repairs: Array = []   # {p: Vector2, node: Node3D}
 var broken_count := 0
+var containers: Array[RigidBody3D] = [] # Permanent roadside bins only. Market and mission props have separate lifetimes.
 const Creator = preload("res://scripts/creator.gd")
 var tags: Array = []          # peña graffiti: {p: where you stand to paint it, label: Label3D, owner: int}
 var terrazas: Array = []   # {p: Vector2, u: Vector2}; a hand-built bar's also {owner: its place, folk: its customers}
@@ -222,6 +223,12 @@ func _prop(kind: String, p: Vector2, heading: float, variant: int, on_floor := f
 			b.mass = 53.0
 			if make:
 				_street.model(b, kind)
+		"cosecha":
+			size = Vector3(1.5, 1.45, 1.05)
+			b.mass = 70.0
+			rad = 1.0
+			heat = 0.5
+			jump_models.harvest_bin(b, variant)
 		"container":      # the big bins of the kerb: 0 beige with a green lid, 1 yellow (packaging), 2 blue (paper), 3 green
 			size = Vector3(1.5, 1.45, 1.05)
 			b.mass = 70.0
@@ -572,6 +579,29 @@ func forget(b) -> void:
 	for d in _down.duplicate():
 		if d["b"] == b:
 			_down.erase(d)
+
+## Reserve the real bin while the crew handles it. No sweep, repair or sector
+## unload can move it again until it is back at the kerb.
+func collect_bin(b: RigidBody3D) -> Transform3D:
+	var home: Transform3D = b.get_meta("home", b.transform)
+	forget(b)
+	if _furniture != null:
+		_furniture.loose(b, true)
+	b.linear_velocity = Vector3.ZERO
+	b.angular_velocity = Vector3.ZERO
+	b.freeze = true
+	b.collision_layer = 0
+	b.collision_mask = 0
+	b.show()
+	return home
+
+func return_bin(b: RigidBody3D, home: Transform3D) -> void:
+	b.transform = home
+	b.collision_layer = 16
+	b.reset_physics_interpolation()
+	if _furniture != null:
+		_furniture.loose(b, false)
+	_cell_add(_grid, b.get_meta("p"), b)
 
 func _knock(b: RigidBody3D, v: Vector3) -> void:
 	if _furniture != null:
@@ -1224,7 +1254,34 @@ func coach_stops() -> Array:
 			out.append(v)
 	return out
 
+var jump_models := preload("res://scripts/rampas_pueblo.gd").new()
+
 func _place_ramps() -> void:
+	if MapData.town == "":
+		jump_models.place_town(self)
+		preload("res://scripts/vuelo_aspas.gd").new().build(self)
+		preload("res://scripts/corrales_aspas.gd").new().build(self)
+		preload("res://scripts/bajada_olvido.gd").new().build(self)
+	else:
+		await _road_trailers()
+	for req in world.extra_ramps:
+		_skip(req[0], float(req[1]), req[2])
+	if world.atajo_arroyuelo != null:
+		world.atajo_arroyuelo.place_ramp(self)
+	if MapData.town == "" and world.curtidores != null:
+		preload("res://scripts/muelle_curtidores.gd").new().build(self)
+		preload("res://scripts/cubiertas_curtidores.gd").new().build(self)
+	if MapData.town == "" and not world.silos.is_empty():
+		preload("res://scripts/ruta_bascula.gd").new().build(self)
+	if MapData.town == "" and world.crecida != null:
+		preload("res://scripts/descenso_amarguillo.gd").new().build(self)
+	if MapData.town == "" and world.camino_hondo != null:
+		preload("res://scripts/descenso_hondo.gd").new().build(self)
+	if MapData.town == "" and not world.traseras_bodega.is_empty():
+		preload("res://scripts/salto_vendimia.gd").new().build(self)
+		preload("res://scripts/atajo_placas.gd").new().build(self)
+
+func _road_trailers() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
 	var cands: Array = []
@@ -1265,10 +1322,6 @@ func _place_ramps() -> void:
 		_trailer(mid + right * s.hw * 0.45, atan2(u.x, u.y))
 		if ramps.size() % 4 == 0:
 			await game._boot_breath()
-	for req in world.extra_ramps:               # the builders' skips seen in the street photos (after the trailers: the first ramp stays a trailer)
-		_skip(req[0], float(req[1]), req[2])
-	if world.atajo_arroyuelo != null:
-		world.atajo_arroyuelo.place_ramp(self)
 
 # Common solid and registration for permanent and temporary jumps.
 func _wedge(w: float, l: float, hh: float) -> StaticBody3D:

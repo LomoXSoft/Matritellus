@@ -99,12 +99,18 @@ func _active_menu(g):
 func blocks_tap(p: Vector2) -> bool:
 	return _on_button(p) or (_dpad_mode() and p.distance_to(_dpad_centre()) <= DPAD_HIT_R)
 
+func overlaps_button(rect: Rect2) -> bool:
+	for b in _buttons:
+		if b.node.visible and b.centre.distance_to(b.centre.clamp(rect.position,rect.end)) < b.r * BLOCK_SCALE:
+			return true
+	return false
+
 func _navigation(g) -> bool:
 	if g == null or (g.get("diario") != null and g.diario.front != null):
 		return false
 	if _active_menu(g) != null:
 		return true
-	return g.get("_booted") == true and (g.get("phase") in ["armario", "compra"] or
+	return g.get("_booted") == true and (g.get("map_open") == true or g.get("phase") in ["armario", "compra", "garaje_casa"] or
 		(g.get("inventario") != null and g.inventario.open))
 
 func _actions() -> Array:
@@ -132,6 +138,20 @@ func _direct_menu(menu) -> bool:
 		or menu.get("preferencias") != null or menu.get("minigames") != null
 		or (menu.get("board") != null and menu.board.visible))
 
+# A panel can take direct taps and swipes and still share the menu controls.
+func _menu_buttons(menu) -> bool:
+	return menu.get("handset") == null \
+		and (menu.get("book") == null or not menu.book.loading)
+
+# Keep the panel at its native scale. Only move a tap target if Back
+# would intercept it. All menu panels work in local design coordinates.
+func before_back(panel: Control, rect: Rect2) -> Rect2:
+	if on:
+		var limit := panel.get_global_transform().affine_inverse() * (_size() - BACK_CLEARANCE - Vector2.ONE * 8.0)
+		if rect.end.y > limit.y and rect.position.x < limit.x:
+			rect.end = Vector2(minf(rect.end.x, limit.x), rect.end.y)
+	return rect
+
 func _wanted() -> Array:
 	var g = _game()
 	if g == null or g.get("phase") == null:
@@ -144,11 +164,15 @@ func _wanted() -> Array:
 		return []
 	var menu = _active_menu(g)
 	if menu != null:
-		if _direct_menu(menu):
-			return []
-		return _actions()
+		if menu.page == "lang_pick":
+			var lang: String = g.PICK_LANGUAGES.keys()[maxi(0,menu.sel)]
+			return [[Loc.raw_for("tch_ok",lang), "m_accept", "big"]]
+		return _actions() if _menu_buttons(menu) else []
 	if not g.get("_booted"):
 		return []                                 # the loading screen: nothing to press yet
+	if g.get("map_open"):
+		return [[Loc.t("tch_select"), "m_accept", "big"],
+			[Loc.t("tch_back" if g.get("map_marking") else "tch_close"), "m_back", ""]]
 	if _activity_owns_touch(g):
 		return []
 	var phase: String = g.phase
@@ -170,10 +194,14 @@ func _wanted() -> Array:
 			return []
 		"ending":
 			return [[Loc.t("tch_go_on"), "m_accept", "big"]]
-		"creator", "armario", "compra", "muebles", "sobremesa", "garaje_casa", "taller":
-			# none of ours: the creator's panel has its own buttons (Siguiente on Lustre; Volver and Así me quedo on
-			# Pintas: hud.gd), and a finger presses them. One of ours over the same spot took a single tap twice.
-			# The fitting room handles its own buttons and pages too.
+		"compra":
+			if g.get("mostrador") != null and g.mostrador.till != null:
+				return g.mostrador.till.touch_buttons()
+			return []
+		"garaje_casa":
+			return g.garaje_casa.panel.touch_buttons()
+		"creator", "armario", "muebles", "sobremesa", "taller":
+			# The creator and fitting room take presses on their own controls.
 			return []
 		"prologue":
 			return []                         # the envelope and the sheets take the taps themselves
@@ -215,11 +243,6 @@ func _wanted() -> Array:
 		return [[Loc.t("tch_bus_saltar"), "interact", "big"]] if bus.can_skip else []
 	if g.get("hud_hidden") == true and menu == null and not g.get("map_open"):
 		return []
-	if g.get("map_open"):
-		# the big map: a finger takes a row of the list, or the stick on the left goes up and down it and Seleccionar
-		# takes the one picked (the user, 28 Nov 2026: «En android no se puede seleccionar misión activa en el mapa. No
-		# hay botón de seleccionar»)
-		return [[Loc.t("tch_select"), "m_accept", "big"], [Loc.t("tch_close"), "map", "top"]]
 	if g.get("_ask") != null or (g.get("cartas") != null and g.cartas.writing) or (g.get("padron") != null and g.padron.active):
 		return []                                 # answering somebody: a finger takes an answer in the bubble itself (game.gd ask)
 	if g.get("apuestas") != null and g.apuestas.futbol != null and g.apuestas.futbol.film:
@@ -334,10 +357,7 @@ func _context_tick() -> void:
 			b["action"] = want[i][1]
 			b["big"] = kind == "big"
 			b["small"] = kind in ["top","lens"]
-			if not nav and kind == "big" and g != null and g.get("map_open") and b["action"] == "m_accept":
-				b["centre"] = Vector2(s.x-147,45)
-				b["r"] = 43.0
-			elif kind == "big":
+			if kind == "big":
 				b["centre"] = main
 				b["r"] = MAIN_R
 			elif kind == "lens":
@@ -373,14 +393,23 @@ func _dpad_mode() -> bool:
 		return false
 	var menu = _active_menu(g)
 	if menu != null:
-		return not _direct_menu(menu)
+		return _menu_buttons(menu)
 	if not g.get("_booted"):
 		return false
 	if g.get("padron") != null and g.padron.active:
 		return false
 	if g.get("cartas") != null and g.cartas.writing:
 		return false
-	return g.get("phase") in ["creator", "compra"]
+	return g.get("map_open") == true or g.get("phase") in ["creator", "compra", "garaje_casa"]
+
+func map_cross() -> Vector2:
+	if on and _dpad_id >= 0:
+		match _dpad_dir:
+			"m_up": return Vector2.UP
+			"m_down": return Vector2.DOWN
+			"m_left": return Vector2.LEFT
+			"m_right": return Vector2.RIGHT
+	return Vector2.ZERO
 
 func _dpad_centre() -> Vector2:
 	return Vector2(DPAD_INSET.x, _size().y - DPAD_INSET.y)
@@ -476,6 +505,8 @@ func _send(action: String, down: bool) -> void:
 				Input.parse_input_event(j)
 		return
 	var e := InputEventAction.new()
+	if down and _dpad_id >= 0 and action == _dpad_dir:
+		e.set_meta("touch_dpad", true)  # Distinguish a tap from a stick step even after a quick release.
 	e.action = action
 	e.pressed = down
 	e.strength = 1.0 if down else 0.0
@@ -522,7 +553,7 @@ func _input(e: InputEvent) -> void:
 		var scene = _game()
 		if scene != null and scene.get("padron") != null and scene.padron.active:
 			return
-		if scene != null and (scene.get("phase") in ["muebles","sobremesa","garaje_casa","taller"] or _activity_owns_touch(scene)) and _active_menu(scene) == null:
+		if scene != null and (scene.get("phase") in ["muebles","sobremesa","taller"] or _activity_owns_touch(scene)) and _active_menu(scene) == null:
 			return
 	if e is InputEventJoypadButton and e.pressed and e.device >= 0:
 		if on:
@@ -571,6 +602,10 @@ func _input(e: InputEvent) -> void:
 				return  # a tap or drag on the paper must not create a second stick
 			if am == null:
 				var ui = _game().get("hud") if _game() != null else null
+				if ui != null and _game().get("map_open"):
+					var mm = ui.bigmap
+					if mm.control_at(e.position) != "" or mm.tab_at(e.position) >= 0 or mm.row_at(e.position) >= 0:
+						return  # A press on paper must not also start a stick or a zoom gesture.
 				if ui != null and ui.has_method("phone_hit") and ui.phone_hit(e.position):
 					return
 			if am != null and am.has_method("_row_at") and am._row_at(e.position) >= 0:
@@ -636,7 +671,7 @@ func _input(e: InputEvent) -> void:
 ## creator_spot): "panel", "turn" or ""
 func _creator_spot(p: Vector2) -> String:
 	var g = _game()
-	if g != null and (g.get("phase") == "compra" or (g.get("inventario") != null and g.inventario.open)):
+	if g != null and (g.get("phase") in ["compra","garaje_casa"] or (g.get("inventario") != null and g.inventario.open)):
 		return "panel"
 	if g != null and ((g.get("coop_ui") != null and g.coop_ui.active) or (g.get("coop_lobby") != null and g.coop_lobby.active)):
 		return "panel"
@@ -697,7 +732,7 @@ func _move_stick(p: Vector2) -> void:
 	var x := radial.x
 	var y := radial.y
 	var g = _game()
-	var wheel_only: bool = g != null and (g.get("in_car") != null or _cycling(g) or g.phase in ["rally","paseitos"]) and _active_menu(g) == null
+	var wheel_only: bool = g != null and not g.get("map_open") and (g.get("in_car") != null or _cycling(g) or g.phase in ["rally","paseitos"]) and _active_menu(g) == null
 	for pair in [["right", maxf(x, 0.0)], ["left", maxf(-x, 0.0)], ["back", maxf(y, 0.0)], ["forward", maxf(-y, 0.0)]]:
 		if wheel_only and (pair[0] == "back" or pair[0] == "forward"):
 			continue                              # (at the wheel the stick only steers: the pedals are buttons, and hold those two)

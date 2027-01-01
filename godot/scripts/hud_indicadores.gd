@@ -19,7 +19,7 @@ class Strip extends HBoxContainer:
 		if size.x > 0:
 			S.strip(self, size, get_child(0).visible and size.x > 158)
 
-enum Kind { CLOCK, OIL, SAFFRON, EYES, CHICKEN }
+enum Kind { CLOCK, OIL, SAFFRON, EYES, CHICKEN, COFFIN }
 var mode := Kind.CLOCK
 var amount := 0.0
 var goal := 0
@@ -73,6 +73,14 @@ func _draw() -> void:
 				S.centered(self, ThemeDB.fallback_font, "%d/%d" % [int(amount), goal], Vector2(263, 37), 29, INK)
 		Kind.EYES:
 			_eyes(Vector2(39, 40))
+			_bar()
+		Kind.COFFIN:
+			var lid := PackedVector2Array([Vector2(29,15),Vector2(47,15),Vector2(55,29),
+				Vector2(48,64),Vector2(28,64),Vector2(21,29),Vector2(29,15)])
+			draw_colored_polygon(lid,Color("55263e"))
+			draw_polyline(lid,INK,2.4,true)
+			box(Rect2(36,24,4,27),Color("ffdb88"),1)
+			box(Rect2(29,32,18,4),Color("ffdb88"),1)
 			_bar()
 		Kind.CHICKEN:
 			_food(Vector2(38, 40))

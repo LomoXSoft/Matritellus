@@ -2325,6 +2325,15 @@ func _traffic_checks() -> void:
 		print("  ..    approach: ", (e["car"].p - seg.a).dot(u), " m, wait ", e["wait"], ", tries ", e["tries"])
 	_check(passed and block.p.distance_to(block_at) < 0.5, "a neighbour who finds a car standing in the lane pulls out %.1f m and goes round it without touching it (it moved %.2f m)" % [widest, block.p.distance_to(block_at)])
 	# 2. the street blocked right across: wait, then turn round and go back
+	# Follow behind the parked car. At the original start the roadblock
+	# would be 94 m away and traffic.gd can retire unseen cars after a
+	# few failed manoeuvres. Here the driver is in the observed zone.
+	g.in_car.place(seg.a + u * 27.0 + rightv * lane, heading)
+	# Do not carry the first driver's overtaking offset or speed into
+	# this scenario. Start a fresh driver in the correct lane.
+	g.traffic.clear()
+	e = g.traffic.add("z15", 0xf4f4f0, seg.na, seg.nb)
+	e["car"].place(seg.a + u * 47.0 + rightv * lane, heading)
 	var count := int(ceil(hw * 2.0 / 2.2))
 	var wall: Array = []
 	for k in range(count):
@@ -2345,7 +2354,17 @@ func _traffic_checks() -> void:
 	var shoved := 0.0
 	for k in range(wall.size()):
 		shoved = maxf(shoved, wall[k].p.distance_to(wall_at[k]))
-	_check(turned and went_back and shoved < 0.5, "with the street blocked from kerb to kerb it waits, then turns round in the road and drives back (the cars blocking it moved %.2f m)" % shoved)
+	if not went_back or shoved >= 0.5:
+		print("  ..    roadblock: active ", g.traffic.list.has(e), " wait ", e.wait, " tries ", e.tries, " turn ", turned, " last obstacle ", e.get("obstacle", []))
+	_check(turned and went_back and shoved < 0.5, "with the street blocked from kerb to kerb it waits, then turns round in the road and drives back (turned %s, went back %s, the cars blocking it moved %.2f m)" % [turned, went_back, shoved])
+	# The roadblock at 78 m belongs only to case 2. In case 4 the patrol
+	# must reach the player at 92 m, past a single car at 46 m.
+	for parked in wall:
+		g.cars.erase(parked)
+		extra.erase(parked)
+		parked.queue_free()
+	g.in_car.place(seg.a - u * 16.0, heading)
+	await _frames(2)
 	# 3. nose already up against something: back off and get round
 	g.traffic.clear()
 	block.place(seg.a + u * 38.0 + rightv * lane, heading)
@@ -2378,6 +2397,8 @@ func _traffic_checks() -> void:
 		g.police.cops.pop_back()["car"].queue_free()
 	var chaser = g.police.cops[0]["car"]
 	chaser.place(seg.a + u * 4.0 + rightv * lane, heading)
+	# The patrol was just moved from its random spawn. Recompute the route now.
+	g.police.cops[0]["repath"] = 0.0
 	var reached := 0.0
 	var fastest := 0.0
 	for i in range(14 * 60):
@@ -2388,6 +2409,9 @@ func _traffic_checks() -> void:
 		fastest = maxf(fastest, chaser.forward_speed())
 		if chaser.p.distance_to(g.in_car.p) < 9.0:
 			break
+	if chaser.p.distance_to(g.in_car.p) >= 9.0:
+		_print_ahead(chaser, "traffic patrol")
+		print("  ..    patrol at ", chaser.p, " target ", g.in_car.p, " blocked at ", block_at)
 	_check(chaser.p.distance_to(g.in_car.p) < 9.0 and block.p.distance_to(block_at) < 0.4 and fastest > 14.0,
 		"a patrol car swerves round a car left in the middle of the street without touching it and is on you in %.1f s (top speed %.0f km/h, the car moved %.2f m)" % [reached, fastest * 3.6, block.p.distance_to(block_at)])
 	g.police.reset()
@@ -2803,13 +2827,36 @@ func _yard_wall_ok(casa, rear: Array, short_spec: Array) -> bool:
 	var minimum := 1 + int(spec.floors[0].has("plinth")) + (1 if spec.eaves == "flat" else 2)
 	return front == 1 and back == 1 and casa.boxes >= minimum
 
+## These three plots keep their pavements in casas.gd. The shortcut builds the
+## fronts and moving doors together, so counting boxes on each plot misses them.
+func _olvido_fronts_ok() -> bool:
+	var yard = g.props.get_node_or_null("BajadaOlvido")
+	if yard == null or yard.gates.size() != 2:
+		return false
+	var plot = preload("res://scripts/solar_olvido.gd")
+	var centres := [(plot.TOP_E + plot.TOP_W) * 0.5, (plot.LOW_E + plot.LOW_W) * 0.5]
+	for i in 2:
+		var gate: Dictionary = yard.gates[i]
+		if gate.p.distance_to(centres[i]) > 0.5 or gate.leaves.size() != 2:
+			return false
+		for part in gate.leaves:
+			var leaf = part[0]
+			if not is_instance_valid(leaf) or not leaf is AnimatableBody3D or leaf.get_shape_owners().is_empty():
+				return false
+			if leaf.find_children("*", "MeshInstance3D", true, false).is_empty():
+				return false
+	return true
+
 ## The houses built by hand (casas.gd). The first: Calle de Alemania, 7.
 func _casas_checks() -> void:
 	var space := get_tree().root.get_world_3d().direct_space_state
 	var thin: Array = []
 	var short_: Dictionary = preload("res://scripts/casas_calles.gd").HOUSES
 	var repairs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(preload("res://scripts/medianeras.gd").DATA))
+	var olvido_ready := MapData.town == "" and _olvido_fronts_ok()
 	for casa in g.world.casas:
+		if olvido_ready and casa.id in ["mta_4", "mta_5", "pre_t1m"]:
+			continue
 		# (a yard wall that leaves most of its front open, "gar … k=hueco", for whoever builds there -- the gates of the
 		#  shortcuts: rem_t45 -- is a few blocks of plain wall and no less built for it)
 		var gap: bool = short_.has(casa.id) and str(short_[casa.id]).contains("k=hueco")
@@ -3234,7 +3281,7 @@ func _gacha_checks() -> void:
 	_check(g.AGENDA.has("log_gacha") and grid.size() == GA.FIGURES.size() and shown.size() == 1 and shown[0]["name"] == GA.short_name("paca") and shown[0]["n"] == 2
 		and grid.filter(func(c): return not c["got"]).all(func(c): return c["name"] == "???"),
 		"the Agenda has a page with all %d of them: Tía Paca (×2), and everyone else in black, \"???\"" % grid.size())
-	var draws := ["reparto_toti","reparto_miguelangel","brofost","primo","salva","chechu","rodolfo","croqueta","gaseosas","chema","moda_gruta_juanma","moda_gruta_josemi","moda_dario","moda_tinf_barberia","moda_pelu","moda_cantos","boyo","frutera_cajal","frutero_zaragoza","cajera_noche","cajera_mercamona","cajera_masahorro","camarero_rize","camarero_onis"]
+	var draws := ["reparto_toti","reparto_miguelangel","brofost","primo","salva","chechu","rodolfo","croqueta","gaseosas","chema","moda_gruta_juanma","moda_gruta_josemi","moda_dario","moda_tinf_barberia","moda_pelu","moda_cantos","boyo","frutera_cajal","frutero_zaragoza","cajera_noche","cajera_mercamona","cajera_masahorro","camarero_rize","camarero_onis","dependiente_vet","taquillera","taquinoche","wences","justi","bego","manolo"]
 	g.money = draws.size()*GA.PRICE
 	for id in draws:
 		var known: bool = g.comunidad.met(id)
@@ -4531,10 +4578,17 @@ func _chismes_checks() -> void:
 	var was := [g.stats.get("chismes"), g.stats.get("chismes_pool")]
 	var missing: Array = []
 	var for_all: Array = C.NEWS.filter(func(id): return Loc.TX.has("chisme_" + String(id)))      # (what you do with the dogs: one text, whoever says it)
+	var whispers_to_check: Array = []
 	for id in C.NEWS:
 		if for_all.has(id):
 			continue
-		for c in C.CHARACTERS:
+		# No semos nadie branches on the ending instead of the neighbour's disposition.
+		var variants: Array = ["a", "b", "c"] if id == "nadie" else C.CHARACTERS
+		if id != "nadie":
+			whispers_to_check.append(id)
+		for c in variants:
+			if id == "nadie":
+				whispers_to_check.append("%s_%s" % [id, c])
 			var e = Loc.TX.get("chisme_%s_%s" % [id, c])
 			if e == null or e["es"].size() < 2 or e["es"].size() != e["en"].size():
 				missing.append("%s_%s" % [id, c])
@@ -4610,7 +4664,7 @@ func _chismes_checks() -> void:
 	_check(in_pool and (g.stats["chismes_pool"] as Array).has("firmas") and q.size() == 1 and int(q[0]["n"]) == 2,
 		"once used up it is one of the things they say; and a saved game keeps where each piece of news is")
 	# behind your back: one line for each mission over, from the moment it is over, among the usual mutterings
-	var no_whisper: Array = C.NEWS.filter(func(id): return not for_all.has(id) and not (Loc.TX.has("murmullo_" + id) and Loc.TX["murmullo_" + id]["es"] is String and Loc.TX["murmullo_" + id]["en"] is String))
+	var no_whisper: Array = whispers_to_check.filter(func(id): return not (Loc.TX.has("murmullo_" + id) and Loc.TX["murmullo_" + id]["es"] is String and Loc.TX["murmullo_" + id]["en"] is String))
 	g.stats["chismes"] = [{"id": "aceite", "n": 0}]
 	g.stats["chismes_pool"] = ["firmas"]
 	var muttered: Array = g.whisper_pool(n)
@@ -18283,9 +18337,13 @@ func _cuevas_checks() -> void:
 	await _frames(30)
 	var cvk_up_y: float = (g.player as Node3D).global_position.y - cv_lv
 	var cvk_hid: bool = not (cv_d.kueva as Node3D).visible
+	var cvk_landing: bool = not cv_tuned or (String(cv_sp.bus)==cv_d.BUS_DOWN and cvk_eq!=null and cvk_eq.get_band_gain_db(0)>0.0 and cvk_eq.get_band_gain_db(0)<cvk_bass)
+	g.player.p = cv_d.INSIDE + Vector2(4.0, 17.0)
+	g.player.sync()
+	await _frames(3)
 	var cvk_up_bus: bool = not cv_tuned or String(cv_sp.bus) == "Music"
-	_check(cvk_music and absf(cvk_mix_down - 1.0) < 0.01 and cvk_b1 < 0.5 and cvk_b2 < 0.5 and absf(cvk_up_y) < 0.05 and cvk_hid and cvk_up_bus,
-		"down there the same music comes from La Kueva's own loudspeakers through a bus that raises the bass (%+.0f dB at the bottom, %+.0f at the top; %.0f dB loud); you walk back up the stairs to the hall's floor, where it is the hall's music again and La Kueva is put away" % [
+	_check(cvk_music and absf(cvk_mix_down - 1.0) < 0.01 and cvk_b1 < 0.5 and cvk_b2 < 0.5 and absf(cvk_up_y) < 0.05 and cvk_hid and cvk_landing and cvk_up_bus,
+		"down there the same music comes from La Kueva's own loudspeakers through a bus that raises the bass (%+.0f dB at the bottom, %+.0f at the top; %.0f dB loud); the bass lingers on the landing and fades away on the dance floor, with La Kueva hidden again" % [
 			cvk_bass, cvk_top, cvk_db])
 	# the two saffron flowers the user asked for (26 November 2026): one up on the roof, one down in La Kueva
 	var cvf_up: Dictionary = {}
@@ -21141,14 +21199,18 @@ func _sabotaje_checks(pictures := false) -> void:
 		sab_n += 1
 		await get_tree().physics_frame
 	_check(sab_ms / maxf(1.0, sab_n) < 0.5, "and following it costs the game next to nothing a frame (%.2f ms for the errand)" % (sab_ms / maxf(1.0, sab_n)))
-	# too far
+	# Stay out of range of the moving vehicle. A fixed spot relative to
+	# the shop can be on the delivery route and reset the countdown.
 	c = S.lorry["car"]
 	n = 0
-	while S.stage == "follow" and n < 60 * 40:          # (30 s on the clock to find it again: the user, 30 Nov 2026)
+	var chase_hz := Engine.physics_ticks_per_second
+	while S.stage == "follow" and n < chase_hz * 40:
 		await get_tree().physics_frame
 		n += 1
-		g.player.p = c.p - Vector2(sin(c.h), cos(c.h)) * 30.0 if n < 30 else K.spot(11.0, -30.0) + Vector2(400.0, 0.0)
-	_check(S.stage == "failed" and g.hud.toast_label.text == Loc.t("t_sab_fail_lost"), "let it get away and it is lost (%.1f s out of reach)" % (n / 60.0 - 0.5))
+		if S.stage == "follow":
+			g.player.p = c.p - Vector2(sin(c.h), cos(c.h)) * 30.0 if n < chase_hz * 0.5 else c.p + Vector2(400.0, 0.0)
+	var chase_lost_s := n / float(chase_hz) - 0.5
+	_check(S.stage == "failed" and g.hud.toast_label.text == Loc.t("t_sab_fail_lost") and absf(chase_lost_s - S.LOSE_FOR - S.LOSE_SHOW) < 0.25, "let it get away and it is lost (%.1f s out of reach)" % chase_lost_s)
 	await _sab_again(false)
 	_check(S.stage == "follow", "(not picking up when he rings changes nothing: he is waiting all the same)")
 	# the main story takes over: the side mission is dropped
@@ -26733,7 +26795,7 @@ func _comunidad_checks() -> void:
 		g.menu.rebuild()
 		g.menu.libreta._select(GAc.FIGURES.find("asuncion"))
 		await _shot("censo_asuncion")
-		for id in ["reparto_toti","reparto_miguelangel","brofost","primo","salva","chechu","gaseosas","chema","moda_gruta_juanma","moda_gruta_josemi","moda_dario","moda_tinf_barberia","moda_pelu","moda_cantos","boyo","frutera_cajal","frutero_zaragoza","cajera_noche","cajera_mercamona","cajera_masahorro","camarero_rize","camarero_onis"]:
+		for id in ["ruben_macros","moda_romeral","moda_disfraces","reparto_toti","reparto_miguelangel","brofost","primo","salva","chechu","gaseosas","chema","moda_gruta_juanma","moda_gruta_josemi","moda_dario","moda_tinf_barberia","moda_pelu","moda_cantos","boyo","frutera_cajal","frutero_zaragoza","cajera_noche","cajera_mercamona","cajera_masahorro","camarero_rize","camarero_onis","dependiente_vet","taquillera","taquinoche","wences","justi","bego","manolo"]:
 			g.menu.libreta._select(GAc.FIGURES.find(id))
 			await _shot("censo_"+id)
 		g.menu.open("log_gacha")
@@ -26749,7 +26811,7 @@ func _comunidad_checks() -> void:
 		await _shot("coleccion_gaseosas")
 		book._select(GAc.FIGURES.find("chema"))
 		await _shot("coleccion_chema")
-		for id in ["moda_gruta_juanma","moda_gruta_josemi","moda_dario","moda_tinf_barberia","moda_pelu","moda_cantos","boyo","frutera_cajal","frutero_zaragoza","cajera_noche","cajera_mercamona","cajera_masahorro","camarero_rize","camarero_onis"]:
+		for id in ["ruben_macros","moda_romeral","moda_disfraces","moda_gruta_juanma","moda_gruta_josemi","moda_dario","moda_tinf_barberia","moda_pelu","moda_cantos","boyo","frutera_cajal","frutero_zaragoza","cajera_noche","cajera_mercamona","cajera_masahorro","camarero_rize","camarero_onis","dependiente_vet","taquillera","taquinoche","wences","justi","bego","manolo"]:
 			book._select(GAc.FIGURES.find(id))
 			await _shot("coleccion_"+id)
 		var notes := {}
@@ -27397,10 +27459,10 @@ func _radio_live_checks() -> void:
 ## Several checks one after another in the same town, so that it is loaded once. Only checks that leave the town as they
 ## found it: the texts, and the scripts that look at places. The others end the run by themselves and go on their own.
 const LOTE_TEXTOS := ["palabros", "castellano", "italiano", "portugues", "brasileiro", "japones"]
-const LOTE_SITIOS := {"empedrado": "prueba_empedrado", "real-peatonal": "prueba_real_peatonal", "salto-arroyuelo": "prueba_salto_arroyuelo", "arroyuelo-alto": "prueba_arroyuelo_alto", "zaragoza-alameda": "prueba_zaragoza_alameda", "zaragoza-toledo": "prueba_zaragoza_toledo", "calle-palma": "prueba_calle_palma", "gruta": "prueba_gruta", "primos": "prueba_primos", "peluqueros": "prueba_peluqueros", "cantos-boyo": "prueba_cantos_boyo", "fruteros": "prueba_fruteros", "cajeras": "prueba_cajeras", "camareros": "prueba_camareros", "pelu": "prueba_pelu", "cantos": "prueba_cantos", "plazoleta-arcos": "prueba_plazoleta_arcos", "arcos": "prueba_arcos", "desenfoque": "prueba_desenfoque", "brillo": "prueba_brillo", "paseo-este": "prueba_paseo_este", "villacanas-norte": "prueba_villacanas_norte", "tembleque-norte": "prueba_tembleque_norte", "corrales": "prueba_corrales", "subircalidad": "prueba_subir_calidad", "tobogan": "prueba_tobogan", "fichas-gorrinos": "prueba_fichas_gorrinos", "curtidores": "prueba_curtidores", "fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "epilogo": "prueba_epilogo", "vecinos-juntos": "prueba_vecinos_juntos", "cantarranas": "prueba_cantarranas", "reina": "prueba_reina_sofia", "recambios": "prueba_recambios", "valdehierro": "prueba_valdehierro", "almacen": "prueba_almacen_monjas", "solar-ugena": "prueba_solar_ugena", "juan-buen": "prueba_juan_buen", "san-rafael": "prueba_san_rafael", "antigua-buen": "prueba_antigua", "pedro-salinas": "prueba_salinas", "calle-amarguillo": "prueba_amar", "curtidores-calles": "prueba_curtidores_calles", "senorio": "prueba_senorio", "santa-margarita": "prueba_santa_margarita", "clavel-cruce": "prueba_clavel_cruce", "segadores-fin": "prueba_segadores_fin", "angeles-fin": "prueba_angeles_fin", "solares-maria": "prueba_solares_maria", "clavel-norte": "prueba_clavel_norte", "calle-labradores": "prueba_calle_labradores", "travesia-obra": "prueba_travesia_obra", "ortega-gasset": "prueba_ortega", "martin-descalzo": "prueba_martin", "dulcinea": "prueba_dulcinea", "patio-silos": "prueba_silos", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
+const LOTE_SITIOS := {"basuras": "prueba_basuras", "empedrado": "prueba_empedrado", "real-peatonal": "prueba_real_peatonal", "salto-arroyuelo": "prueba_salto_arroyuelo", "arroyuelo-alto": "prueba_arroyuelo_alto", "zaragoza-alameda": "prueba_zaragoza_alameda", "zaragoza-toledo": "prueba_zaragoza_toledo", "calle-palma": "prueba_calle_palma", "gruta": "prueba_gruta", "primos": "prueba_primos", "peluqueros": "prueba_peluqueros", "cantos-boyo": "prueba_cantos_boyo", "edmundo": "prueba_edmundo", "fruteros": "prueba_fruteros", "cajeras": "prueba_cajeras", "camareros": "prueba_camareros", "teodoro": "prueba_teodoro", "taquilleras": "prueba_taquilleras", "locutores": "prueba_locutores", "chaquetas": "prueba_chaquetas", "pelu": "prueba_pelu", "cantos": "prueba_cantos", "plazoleta-arcos": "prueba_plazoleta_arcos", "arcos": "prueba_arcos", "desenfoque": "prueba_desenfoque", "brillo": "prueba_brillo", "paseo-este": "prueba_paseo_este", "villacanas-norte": "prueba_villacanas_norte", "tembleque-norte": "prueba_tembleque_norte", "corrales": "prueba_corrales", "subircalidad": "prueba_subir_calidad", "tobogan": "prueba_tobogan", "fichas-gorrinos": "prueba_fichas_gorrinos", "curtidores": "prueba_curtidores", "fleming": "prueba_fleming", "tramoeste": "prueba_tramo_este", "franja-pared": "prueba_franja_pared", "bolardos": "prueba_bolardos", "rosa": "prueba_rosa", "crecida": "prueba_crecida", "santo": "prueba_santo", "bulevar": "prueba_bulevar", "suspiro": "prueba_suspiro", "frentes": "prueba_frentes", "frentesn4": "prueba_frentes_n4", "explanadasn4": "prueba_explanadas_n4", "resto-n4": "prueba_resto_n4", "prolongacion": "prueba_prolongacion", "rosasur": "prueba_rosa_sur", "epilogo": "prueba_epilogo", "vecinos-juntos": "prueba_vecinos_juntos", "cantarranas": "prueba_cantarranas", "reina": "prueba_reina_sofia", "recambios": "prueba_recambios", "valdehierro": "prueba_valdehierro", "almacen": "prueba_almacen_monjas", "solar-ugena": "prueba_solar_ugena", "juan-buen": "prueba_juan_buen", "san-rafael": "prueba_san_rafael", "antigua-buen": "prueba_antigua", "pedro-salinas": "prueba_salinas", "calle-amarguillo": "prueba_amar", "curtidores-calles": "prueba_curtidores_calles", "senorio": "prueba_senorio", "santa-margarita": "prueba_santa_margarita", "clavel-cruce": "prueba_clavel_cruce", "segadores-fin": "prueba_segadores_fin", "angeles-fin": "prueba_angeles_fin", "solares-maria": "prueba_solares_maria", "clavel-norte": "prueba_clavel_norte", "calle-labradores": "prueba_calle_labradores", "travesia-obra": "prueba_travesia_obra", "ortega-gasset": "prueba_ortega", "martin-descalzo": "prueba_martin", "dulcinea": "prueba_dulcinea", "patio-silos": "prueba_silos", "traseras": "prueba_traseras", "salida-ne": "prueba_salida_villacanas", "industrial": "prueba_industrial",
 	"caminohondo": "prueba_camino_hondo", "avenidanorte": "prueba_avenida_norte", "zurbaran": "prueba_zurbaran",
 	"paseosur": "prueba_paseo_sur", "alumbrado": "prueba_alumbrado", "medianeras": "prueba_medianeras", "casas-clavel": "prueba_clavel",
-	"accesosur": "prueba_acceso",
+	"accesosur": "prueba_acceso", "rampas-pueblo": "prueba_rampas_pueblo",
 	"manzanas": "prueba_manzanas", "senales": "prueba_senales", "powervr": "prueba_powervr"}
 
 func _lote(asked: PackedStringArray) -> void:
@@ -27460,6 +27522,9 @@ func _french_checks() -> void:
 func _palabros_checks() -> void:
 	_translation_coverage("en", Loc.TX)
 	_french_checks()
+	_check(_ruz_formal("rg_love_ruz_padre_m_aceite") and _ruz_formal("rg_love_ruz_hijo_m_claveles")
+		and not _habla_fina("rg_love_ruz_hija_m_quicos") and _habla_vieja("rg_love_genaro_m_barra")
+		and not _habla_vieja("rg_love_lola_tute_m_baraja"), "gift reactions keep the recipient's register and age")
 	var pools_ok := true
 	for k in ["generic_old", "whisper_old", "ouch_old", "ruta_colesterol"]:
 		var e = Loc.TX.get(k)
@@ -27643,7 +27708,7 @@ func _translation_coverage(code: String, catalog: Dictionary) -> void:
 
 func _translation_complete(source, translation) -> bool:
 	if source is String:
-		return translation is String and (source.is_empty() or not translation.strip_edges().is_empty())
+		return translation is String and not translation.contains("\ufeff") and (source.is_empty() or not translation.strip_edges().is_empty())
 	if not (source is Array and translation is Array) or source.size() != translation.size():
 		return false
 	for i in range(source.size()):
@@ -28064,16 +28129,22 @@ const HABLA_NINOS := ["generic_kid", "crio_grito", "kevin", "nino_negro"]
 
 ## The texts whose «» are not a neighbour's words but a machine's, a GPS's, a menu's or a name's. A key ending in "_" is
 ## a prefix.
-const COMILLAS_FINAS := ["arranque_seguro", "movil_lento", "movil_lento_", "t_auto_here", "amistad_voz_alcalde", "amistad_etiqueta",
+const COMILLAS_FINAS := ["cruce_ju_vip", "arranque_seguro", "movil_lento", "movil_lento_", "t_auto_here", "amistad_voz_alcalde", "amistad_etiqueta",
 	"gar_enter_errejota", "gar_set_errejota", "carta_bien_repartidor", "carta_mal_repartidor", "arabe", "firma_no_repartidor", "qp_p1", "qp_p1b"]
 
 func _comillas_finas(k: String) -> bool:
 	return COMILLAS_FINAS.any(func(p: String) -> bool: return k == p or (p.ends_with("_") and k.begins_with(p)))
 
+# rg_more_<id>, rg_voice_<id> and rg_love_<id>_<item> put the speaker after the gift prefix.
+func _gift_speaker_key(k: String) -> String:
+	return k.trim_prefix("rg_more_").trim_prefix("rg_voice_").trim_prefix("rg_love_")
+
 func _habla_nina(k: String) -> bool:
+	k = _gift_speaker_key(k)
 	return HABLA_NINOS.any(func(p: String) -> bool: return k == p or k.begins_with(p + "_"))
 
 func _habla_vieja(k: String) -> bool:
+	k = _gift_speaker_key(k)
 	return HABLA_VIEJA.any(func(p: String) -> bool: return k == p or k.begins_with(p if p.ends_with("_") else p + "_"))
 
 ## The González de la Ruz adults speak standard Spanish. Carlota deliberately doesn't.
@@ -28082,14 +28153,21 @@ const RUZ_LINES := ["vs_oil", "vs_after_oil", "vs_fran0", "vs_fran1", "vs_fran2"
 
 # Index of the first formal speaker's bubble in mixed exchanges (corrillos.gd and friendship greetings).
 const FORMAL_TURN := {
+	"cruce_ju_alcalde": 1, "cruce_ju_ruz_padre": 1, "cruce_ju_ruz_madre": 1, "cruce_ju_ruz_hijo": 1,
+	"cruce_ed_alcalde": 1, "cruce_ed_ruz_padre": 1, "cruce_ed_ruz_madre": 1, "cruce_ed_ruz_hijo": 1,
+	"cruce_che_alcalde": 1, "cruce_che_ruz_padre": 1, "cruce_che_ruz_madre": 1, "cruce_che_ruz_hijo": 1,
+	"cruce_ven_alcalde": 1, "cruce_ven_ruz_padre": 1, "cruce_ven_ruz_madre": 1, "cruce_ven_ruz_hijo": 1,
 	"cruce_vec_corte_cinta": 1, "cruce_vec_arboles": 1,
 	"cruce_loli_puri": 0, "cruce_loli_ruz": 1, "cruce_toalla": 0, "cruce_hermana": 1,
 	"cruce_sombra": 0, "cruce_merienda": 0, "cruce_cortesia": 0, "cruce_instancia": 0, "cruce_bache": 1,
+	"cruce_an2_alcalde": 1, "cruce_an2_ruz_padre": 1, "cruce_an2_ruz_madre": 1, "cruce_an2_ruz_hijo": 1,
+	"cruce_an_alcalde": 1, "cruce_an_ruz_padre": 1, "cruce_an_ruz_madre": 1, "cruce_an_ruz_hijo": 1,
 	"cruce_gc_alcalde": 1, "cruce_gc_ruz_padre": 1, "cruce_gc_ruz_madre": 1, "cruce_gc_ruz_hijo": 1,
 	"amistad_corro_mariajo_ruz_madre": 1, "amistad_corro_ruz_hijo_ruz_hija": 0,
 }
 
 func _ruz_formal(k: String) -> bool:
+	k = _gift_speaker_key(k)
 	if k in RUZ_LINES or k.begins_with("ruz_fino_"):
 		return true
 	for id in RUZ_FORMAL:
@@ -28109,6 +28187,7 @@ func _control_instructions(k: String) -> bool:
 func _habla_fina(k: String) -> bool:
 	if _control_instructions(k) or _ruz_formal(k):
 		return true
+	k = _gift_speaker_key(k)
 	return HABLA_FINA.any(func(p: String) -> bool: return k == p or (p.ends_with("_") and k.begins_with(p)))
 
 
@@ -30371,7 +30450,13 @@ func _azafran_dia_checks() -> void:
 	var pub := func() -> Array: return g.flowers.filter(func(f): return not f.get("hidden", false))
 	var hid: Array = g.flowers.filter(func(f): return f.get("hidden", false))
 	var gone_was: Array = hid.map(func(f): return f.get("gone", false))
+	# Earlier routes can pick a flower in passing. Start with a fresh
+	# spread and verify both its size and the effect of this pickup.
+	g._spread_saffron()
 	var first: Array = pub.call()
+	_check(first.size() == g.SAFFRON_N, "fresh spread before pickup: %d public flowers" % first.size())
+	if first.is_empty():
+		return
 	var at0: Array = first.map(func(f): return f["p"])
 	var s0: int = g.saffron
 	# one public and (if there is one about) one hidden picked today
@@ -31548,7 +31633,7 @@ func _vasile_checks() -> void:
 	var bought: bool = g.mostrador.give("vino") and g.money == 12 and Q.packs() == 1 and Loc.t("vino_tag") == "Don Sifón"
 	_check(sellers.size() >= 5 and not spinning and poor and bought,
 		"Don Sifón sold by the clerks of %d shops, none turning at a door; not without 8 euros; bought, 8 euros less and a pack in your bag (%s)" % [sellers.size(), str([spinning, poor, bought])])
-	# given him: +10 the first of the day, then he sways and hiccups; another the same day he keeps, no more trust
+	# Wine shares the daily allowance. A second pack stays in the bag.
 	g.money = 20
 	g.mostrador.give("vino")
 	g.player.p = c.p + Vector2(1.4, 0.4)
@@ -31564,7 +31649,7 @@ func _vasile_checks() -> void:
 		g._ask_pick(0)
 	await _frames(3)
 	await _skip_dialog(false)
-	var gave: bool = g.folk.trust("vasile") == t1 + Q.TRUST and Q.packs() == 1 and Q._drunk > 0.0
+	var gave: bool = g.folk.trust("vasile") == t1 + 5 and Q.packs() == 1 and Q._drunk > 0.0
 	for k in range(6):
 		Q.tick(1.2)
 	var hic: bool = c.is_barking() and absf(c.inner.rotation.z) > 0.001
@@ -31575,9 +31660,9 @@ func _vasile_checks() -> void:
 		g._ask_pick(0)
 	await _frames(3)
 	await _skip_dialog(false)
-	var kept: bool = g.folk.trust("vasile") == t1 + Q.TRUST and Q.packs() == 0
+	var kept: bool = g.folk.trust("vasile") == t1 + 5 and Q.packs() == 1
 	_check(offered and gave and hic and kept,
-		"with a pack on you he asks for it: +%d the first of the day (%d to %d), he sways and hiccups; a second the same day he keeps, no more trust (%s)" % [Q.TRUST, t0, g.folk.trust("vasile"), str([offered, gave, hic, kept])])
+		"with a pack on you he asks for it: +%d the first of the day (%d to %d), he sways and hiccups; a second the same day stays in the bag (%s)" % [5, t0, g.folk.trust("vasile"), str([offered, gave, hic, kept])])
 	Q._drunk = 0.0
 	Q._sway(0.0)
 	# the night: the nearest bench, eyes shut, Zs; a talk is only a mumble; at nine, up and about (01:00-09:00 since 30 Nov)
@@ -35408,7 +35493,8 @@ func _xandro_rutas_checks() -> void:
 			var lane: PackedFloat32Array = rd["lane"]
 			var squared := 0
 			for k in range(lane.size()):
-				if not is_nan(lane[k]):
+				# Other single-file stretches (e.g. winery gates) don't count.
+				if not is_nan(lane[k]) and not jump.is_empty() and pts[k].distance_to(jump["p"]) < 55.0:
 					squared += 1
 			_check(not jump.is_empty() and squared >= 2,
 				"route %d «%s» goes over a tipped trailer of Xandro's (%s), the rivals square up to it (%d points)" % [r_i, id, str(jump.get("p", "none: no straight near")), squared])
@@ -35604,12 +35690,23 @@ func _xandro_rutas_checks() -> void:
 		cp_n.resize(X._rivals.size())
 		cp_n.fill(0)
 		var jumped: Array = []
+		var yards = null
+		if id == "avenidas":
+			yards = preload("res://scripts/prueba_avenidas.gd").new(g)
+		elif id == "estacion":
+			yards = preload("res://scripts/prueba_olvido.gd").new(g)
+		elif id == "ermitas":
+			yards = preload("res://scripts/prueba_ermitas.gd").new(g)
+		elif id == "molino":
+			yards = preload("res://scripts/prueba_molino.gd").new(g)
 		var short_n := 0
 		var t0 := Time.get_ticks_msec()
 		var secs := 0.0
 		while secs < 480.0:
 			await _frames(3)
 			secs += 0.1
+			if yards != null:
+				yards.sample(X)
 			var all_done := true
 			for j in range(X._rivals.size()):
 				var r: Dictionary = X._rivals[j]
@@ -35661,7 +35758,7 @@ func _xandro_rutas_checks() -> void:
 		var resc: Array = X._rivals.map(func(r): return int(r.get("rescues", 0)))
 		var resc_max: int = resc.max()
 		var resc_ok: bool = resc_max <= (6 if bool(rd["traffic"]) else 3) and resc.reduce(func(a, b): return a + b, 0) <= (28 if bool(rd["traffic"]) else 14)      # (a pack of seven at a sharp corner, the town's cars at a red light: now and then one is put back on the road)
-		if resc_max > 2:
+		if resc_max > 2 or (id in ["ermitas","molino","estacion"] and resc_max > 0):
 			print("  ..    put back at: %s" % str(X._rivals.map(func(r): return r["resc_at"])))
 			for ri in range(X._rivals.size()):
 				for wy in X._rivals[ri].get("resc_why", []):
@@ -35670,8 +35767,18 @@ func _xandro_rutas_checks() -> void:
 			"route %d «%s»: the rivals get to the end (%d of %d), through the checkpoints (each got to %s of %d; missed by most: %s), put back on the road %s times, in %.0f s of the race (%.0f s real)" % [r_i, id, done_n, X._rivals.size(), str(cp_n), cps.size(), str(missed), str(resc), secs, (Time.get_ticks_msec() - t0) / 1000.0])
 		if not jump.is_empty():
 			_check(jumped.size() >= 4, "route %d «%s»: %d of the rivals take off from the trailer" % [r_i, id, jumped.size()])
-		if (rd["short"] as Array).any(func(s): return not (s as Dictionary).has("atajo")):      # (the town's: only with you near, _xandro_atajo_runs)
+		if X.ROUTES[r_i].has("short"):      # (the town's: only with you near, _xandro_atajo_runs)
 			_check(short_n >= 2 and short_n < X._rivals.size(), "route %d «%s»: %d of the rivals take the dirt shortcut, the others keep to the road" % [r_i, id, short_n])
+		if yards != null:
+			yards.check(self,X,"full lap")
+			if id == "avenidas":
+				await preload("res://scripts/prueba_avenidas.gd").new(g).paired(self,g)
+			elif id == "ermitas":
+				await preload("res://scripts/prueba_ermitas.gd").new(g).paired(self,g)
+			elif id == "molino":
+				await preload("res://scripts/prueba_molino.gd").new(g).paired(self,g)
+			elif id == "estacion":
+				await preload("res://scripts/prueba_olvido.gd").new(g).convoy(self,g)
 		X.abort(true)
 		await _frames(4)
 	g.clock = float(saved["clock"])
@@ -35777,19 +35884,24 @@ func _xandro_atajo_runs(rd: Dictionary, id: String, town_sh: Array) -> void:
 		X._race_t = 30.0
 		var took := false
 		var off := false
+		var notified := false
 		var t0 := Time.get_ticks_msec()
 		while Time.get_ticks_msec() - t0 < 45000 and X.running():
 			await get_tree().physics_frame
 			var on = rv["sh"]
 			if on != null and String((on as Dictionary).get("atajo", "")) == String(s2["atajo"]):
 				took = true
+				# The notice lasts 2.6 s. A missed call can replace it before the exit.
+				if not notified and X._atajo_told and g.hud.toast_slot.visible:
+					var label = g.hud.toast_label
+					var said: String = label.get_parsed_text() if label is RichTextLabel else String(label.text)
+					notified = said.contains(Loc.t("t_xandro_colao"))
 			elif took and on == null:
 				off = true
 				break
 		var gates_n: int = (kit.gates as Array).size()
 		var shut: int = (kit.gates as Array).filter(func(gd): return not bool(gd["broken"])).size()
-		var said: String = g.hud.toast_label.get_parsed_text() if g.hud.toast_label is RichTextLabel else String(g.hud.toast_label.text)
-		var ok: bool = took and off and shut == 0 and int(rv.get("rescues", 0)) == 0 and X._atajo_told and said.contains(Loc.t("t_xandro_colao")) and int(rv["wp"]) > ib
+		var ok: bool = took and off and shut == 0 and int(rv.get("rescues", 0)) == 0 and notified and int(rv["wp"]) > ib
 		all_ok = all_ok and ok
 		rows.append("%s (you %.0f m off it): %s, %s, %d of %d burst, put back %d %s, on at point %d of %d past %d, %.1f s" % [s2["atajo"], near_d, "in" if took else "NOT IN",
 			"out" if off else "NOT OUT", gates_n - shut, gates_n, int(rv.get("rescues", 0)), str(rv.get("resc_at", [])), int(rv["wp"]), pts.size(), ib, (Time.get_ticks_msec() - t0) / 1000.0])
@@ -37864,6 +37976,9 @@ func _mercao_checks() -> void:
 	var gone: int = M.crowd.size()
 	g.set_time(12.0)
 	M.sync(true)
+	# Measure the reopened crowd and the named visitors at the same tick.
+	# Walking neighbours can reach an aisle during the next four frames.
+	var reopened: int = M.crowd.size() + M.named_shoppers()
 	await _frames(4)
 	var trolley_kinds := {}                           # (who pulls one: not only the old women)
 	for e in M.crowd:
@@ -37871,7 +37986,8 @@ func _mercao_checks() -> void:
 			trolley_kinds[String(e["n"].voice)] = true
 	_check(lean_ok, "lighter where the machine is: shoppers by the graphics' level %s (%s); in Muy baja no clutter, no scraps and nothing behind the stalls (%d vans and lorries of %d), and they come back with the level; the sellers fade out past 50 m"
 		% [str(M.CROWD_LEVEL), by_level, lean_vans, vans_have])
-	_check(crowd_n + named_n == M.CROWD and crowd_in and few_ok and gone == 0 and M.crowd.size() + M.named_shoppers() == M.CROWD and (parts.min() as int) >= crowd_n / 6 and on_way
+	print("  ..    market population: ", crowd_n, " + ", named_n, " in ", crowd_in, " low ", few_ok, " shut ", gone, " reopened ", reopened, " trolley voices ", trolley_kinds.size())
+	_check(crowd_n + named_n == M.CROWD and crowd_in and few_ok and gone == 0 and reopened == M.CROWD and (parts.min() as int) >= crowd_n / 6 and on_way
 		and trolleys >= crowd_n / 3 and trolleys <= crowd_n * 9 / 10 and trolley_kinds.size() >= 2,
 		"%d neighbours doing the market while it sells (%d with the shopping trolley, about six in ten), down the west street, round the bend and up the east one %s, all on the way between the stalls (%s); %d with few people in the settings, nobody once it packs up" % [crowd_n, trolleys, parts, on_way, few])
 	# ---- they go from stall to stall and stand looking at them; the murmur of it
@@ -37990,23 +38106,27 @@ func _mercao_checks() -> void:
 	var Ro = g.rondas
 	var all_ids: Array = g.named.keys()
 	g.set_time(10.0)
-	# The four independent routes never receive the general invitation.
-	var own_rounds := ["tiburcia", "viuda", "maite", "nuria"]
-	var morning_errors: Array = all_ids.filter(func(id): return M.calls(id) != (id not in own_rounds))
+	# Independent routes never receive the general invitation.
+	var own_rounds := ["tiburcia", "viuda", "maite", "nuria", "venancio"]
+	# Edmundo comes between shifts, from 14:30 until 17:00.
+	var morning_errors: Array = all_ids.filter(func(id): return M.calls(id) != (id not in own_rounds and id != "edmundo"))
 	var free_ok: bool = Ro._event_calls("paca", "old", "church") and Ro._event_calls("paca", "old", "home") and Ro._event_calls("alcalde", "mayor", "comida") \
 		and not Ro._event_calls("alcalde", "mayor", "home") and not Ro._event_calls("kevin", "kid", "home")
 	# Check every ordinary neighbour across a full cycle, irrespective of how
 	# many special schedules happen to fall in the same third of the roster.
-	var regulars := all_ids.filter(func(id): return id not in own_rounds and id not in ["alcaldesa","divorciado","loli","moda_amv"])
+	var regulars := all_ids.filter(func(id): return id not in own_rounds and id not in ["alcaldesa","divorciado","loli","moda_amv","edmundo"])
 	var invitations := []
 	var turn_sizes := []
 	var special_ok := true
+	for boundary in [14.49, 14.5, 16.99, 17.0]:
+		g.set_time(boundary)
+		special_ok = special_ok and M.calls("edmundo") == (boundary >= 14.5 and boundary < 17.0)
 	for hour in [16.0,17.6,18.1]:
 		g.set_time(hour)
 		var turn := regulars.filter(func(id): return M.calls(id))
 		invitations.append_array(turn)
 		turn_sizes.append(turn.size())
-		special_ok = special_ok and not M.calls("alcaldesa") and not own_rounds.any(func(id): return M.calls(id))
+		special_ok = special_ok and not M.calls("alcaldesa") and not own_rounds.any(func(id): return M.calls(id)) and M.calls("edmundo") == (hour == 16.0)
 		if hour == 16.0:
 			special_ok = special_ok and M.calls("moda_amv")
 		else:
@@ -40661,7 +40781,7 @@ func _creditos_checks() -> void:
 	_check(smallest >= 19, "the letters bigger than before (16): the smallest %d" % smallest)
 	var missing := []
 	for line in Loc.t("credits"):
-		for word in String(line).split(" ", false):
+		for word in String(line).replace("\n", " ").split(" ", false):
 			if word.length() > 3 and not shown.contains(word.trim_suffix(":")):
 				missing.append(word)
 	_check(missing.is_empty() and shown.contains("LomoXSoft"), "every word of the credits is shown, the © line too (missing: %s)" % str(missing.slice(0, 5)))
@@ -40758,6 +40878,19 @@ func _creditos_checks() -> void:
 		M.open("credits")
 		await _frames(6)
 		var credits_fit: bool = frame_fits.call()
+		var credit_lines := PackedStringArray()
+		for block in M._scroll.get_child(0).get_children():
+			if block is Label:
+				credit_lines.append(block.text)
+		var expected := PackedStringArray()
+		for block in Loc.credits():
+			if block is Dictionary:
+				expected.append(block.head)
+				expected.append(block.sub)
+		if credit_lines != expected or credit_lines.size() < 22 or credit_lines[1] != "LomoXGames":
+			bad_langs.append(lg + " (credit headings and names)")
+		if not Loc.QA_TESTERS.is_empty() and credit_lines.count("\n".join(Loc.QA_TESTERS)) != 1:
+			bad_langs.append(lg + " (QA credits)")
 		M.open("howto")
 		await _frames(6)
 		var guide = M._scroll.get_child(0).get_child(0)
@@ -46044,6 +46177,8 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--vasile"):        # just Vasile Ciobanu: his walks, his first talk, the wine, his bench (with --window his pictures)
 		shots = DisplayServer.get_name() != "headless"
 		g.menu.close()
+		g.slot = 0
+		g.save_prefix = ProjectSettings.globalize_path("res://../logs/vasile_prueba_")
 		await _frames(20)
 		await _vasile_checks()
 		print("VASILE %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
@@ -46151,15 +46286,25 @@ func _run() -> void:
 		g.cam_fixed = [MapData.at(eye, 2.0), MapData.at(arrow_at, 1.1)]
 		await _frames(20)
 		var out_mark = E.mark_of(V, false)
-		var shown_out: bool = out_mark != null and out_mark.visible
+		var shown_out: bool = out_mark != null and out_mark.visible and out_mark.get_node("arrow").visible
 		var arrow_col: Color = (out_mark.get_node("arrow").material_override as StandardMaterial3D).albedo_color if out_mark != null else Color.BLACK
 		var green: bool = arrow_col.g > 0.7 and arrow_col.a < 0.95 and arrow_col.a > 0.5      # (green, and a little see-through)
 		await _shot("entrada_vip")
+		# Walking away after a visit, the marker can sit halfway between
+		# the camera and the player even when neither is near the door.
+		g.player.p = arrow_at + back * 2.5
+		g.player.sync()
+		g.cam_fixed = [MapData.at(arrow_at - back * 2.6, 2.0), MapData.at(g.player.p, 1.1)]
+		await _frames(12)
+		_check(out_mark != null and not out_mark.get_node("arrow").visible and out_mark.get_node("ring").is_visible_in_tree(),
+			"leaving the door, an arrow between the camera and the player cannot obscure the view")
 		g.cam_fixed = null
 		g.player.p = arrow_at                               # standing on it: must press Action to enter (not auto)
 		g.player.sync()
 		await _frames(6)
 		var wait_action: bool = not g.indoors and E.enter_here() == V
+		_check(wait_action and out_mark != null and not out_mark.get_node("arrow").visible and out_mark.get_node("ring").is_visible_in_tree(),
+			"on the doorstep the entrance button and ring stay, but the arrow cannot cover the camera")
 		g.interact()
 		var waited := 0
 		while not g.indoors and waited < 30:
@@ -46201,6 +46346,8 @@ func _run() -> void:
 		g.player.sync()
 		await _frames(30)
 		var not_by_mistake: bool = g.indoors and E.exit_here() == V      # (standing on it is not enough: the button says Salir)
+		_check(not_by_mistake and in_mark != null and not in_mark.get_node("arrow").visible and in_mark.get_node("ring").is_visible_in_tree(),
+			"on the way out the exit button and ring stay without an arrow through the player")
 		g.cine_lock = true                                  # (in a scene, no arrows in the picture)
 		await _frames(3)
 		var hidden_in_scene: bool = E.mark_of(V, true) != null and not E.mark_of(V, true).visible and E.exit_here() == null
@@ -46384,6 +46531,83 @@ func _run() -> void:
 		await _frames(20)
 		await preload("res://scripts/prueba_gachitas.gd").new().run(self,g)
 		print("GACHITAS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--no-somos"):
+		g.menu.close()
+		g.slot = 0
+		g.save_prefix = ProjectSettings.globalize_path("res://../logs/nadie_prueba_")
+		g._end_cutscene()
+		await _frames(20)
+		shots = OS.get_cmdline_user_args().has("--window") or shots
+		await preload("res://scripts/prueba_nadie.gd").new().run(self,g)
+		print("NO SOMOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--asuntos"):
+		g.menu.close()
+		g.slot = 0
+		g.save_prefix = ProjectSettings.globalize_path("res://../logs/asuntos_prueba_")
+		g._end_cutscene()
+		await _frames(20)
+		shots = OS.get_cmdline_user_args().has("--window") or shots
+		await preload("res://scripts/prueba_asuntos.gd").new().run(self,g)
+		print("ASUNTOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--luz-interiores"):
+		g.menu.close()
+		g.slot = 0
+		g.save_prefix = ProjectSettings.globalize_path("res://../logs/luz_interiores_prueba_")
+		g._end_cutscene()
+		await _frames(20)
+		shots = OS.get_cmdline_user_args().has("--window") or shots
+		await preload("res://scripts/prueba_luz_interiores.gd").new().run(self,g)
+		print("LUZ INTERIORES %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--regalos"):
+		g.menu.close()
+		g.slot = 0
+		g.save_prefix = ProjectSettings.globalize_path("res://../logs/regalos_prueba_")
+		g._end_cutscene()
+		await _frames(20)
+		shots = OS.get_cmdline_user_args().has("--window") or shots
+		await preload("res://scripts/prueba_regalos.gd").new().run(self,g)
+		print("REGALOS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--sencillo"):
+		g.menu.close()
+		g.slot = 0
+		g.save_prefix = ProjectSettings.globalize_path("res://../logs/sencillo_prueba_")
+		g._end_cutscene()
+		await _frames(20)
+		shots = OS.get_cmdline_user_args().has("--window") or shots
+		await preload("res://scripts/prueba_sencillo.gd").new().run(self,g)
+		print("SENCILLO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--venancio"):
+		g.menu.close()
+		g.slot = 0
+		g.save_prefix = ProjectSettings.globalize_path("res://../logs/venancio_prueba_")
+		g._end_cutscene()
+		await _frames(20)
+		shots = OS.get_cmdline_user_args().has("--window") or shots
+		await preload("res://scripts/prueba_venancio.gd").new().run(self,g)
+		print("VENANCIO %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
+		get_tree().quit(1 if fails > 0 else 0)
+		return
+	if OS.get_cmdline_user_args().has("--angelus"):
+		g.menu.close()
+		g.slot = 0
+		g.save_prefix = ProjectSettings.globalize_path("res://../logs/angelus_prueba_")
+		g._end_cutscene()
+		await _frames(20)
+		shots = OS.get_cmdline_user_args().has("--window") or shots
+		await preload("res://scripts/prueba_angelus.gd").new().run(self,g)
+		print("ANGELUS %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
 		get_tree().quit(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--virginia"):
@@ -52576,7 +52800,7 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--porton"):
 		await preload("res://scripts/prueba_porton.gd").new().run(self,g)
 		print("PORTON %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
-		get_tree().quit(1 if fails > 0 else 0)
+		g._quit_app(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--garajecasa"):
 		await preload("res://scripts/prueba_garaje_casa.gd").new().run(self,g)
@@ -53888,6 +54112,11 @@ func _run() -> void:
 			ev.index = finger
 			ev.position = at * k
 			Input.parse_input_event(ev)
+		var nav_tap := func(at: Vector2):
+			tap_ev.call(at,true,1)
+			await _frames(2)
+			tap_ev.call(at,false,1)
+			await _frames(2)
 		# 1. Creator scroll indicators, direct row taps and virtual D-pad
 		g.menu.close()
 		g.look_sel = load("res://scripts/creator.gd").defaults()
@@ -53925,11 +54154,25 @@ func _run() -> void:
 		await _frames(2)
 		_check(Touch._dpad_mode() and g.creator_row == row_before_dpad + 1,
 			"virtual D-pad is active in the creator and moves selection (%d -> %d)" % [row_before_dpad, g.creator_row])
+		var next_at := Touch._size() - Touch.FOOT_INSET
+		_check(Touch._wanted().is_empty() and g.hud.creator_rows[9].box.is_visible_in_tree()
+			and g.hud.creator_next.visible and not g.hud.creator_back.visible, "Lustre keeps ten rows and its own Next")
+		await nav_tap.call(g.hud.creator_next.get_global_rect().get_center())
+		_check(g.creator_tab == 1 and not g.padron.active and g.hud.creator_back.visible, "the sheet opens Pintas with its own Back")
+		await nav_tap.call(g.hud.creator_back.get_global_rect().get_center())
+		_check(g.creator_tab == 0 and not g.hud.creator_back.visible, "the sheet returns to Lustre")
 		g.hud.hide_creator()
 		g.menu.open("main")
 		await _frames(3)
 		_check(Touch._dpad_mode(), "virtual D-pad is active in the main menu")
+		g.menu.open("lang_pick")
+		await _frames(3)
+		await nav_tap.call(dpad_dn)
+		_check(g.menu.sel == 2 and Touch._buttons[0].label == Loc.raw_for("tch_ok","en")
+			and Touch._buttons[0].centre == next_at and not Touch._buttons[1].node.visible, "picker previews English without a Back action")
+		g.menu.open("main")
 		var nav_size := Touch._size()
+		var pad_at := Touch._dpad_centre()
 		var accept_at: Vector2 = Touch._buttons[0].centre
 		var back_at: Vector2 = Touch._buttons[1].centre
 		_check(nav_size-accept_at == Vector2(150,160) and nav_size-back_at == Vector2(335,130)
@@ -53945,13 +54188,26 @@ func _run() -> void:
 			return not Touch._dpad_mode() or dc.distance_to(dc.clamp(rect.position,rect.end)) > Touch.DPAD_HIT_R
 		g._open_settings("main")
 		await _frames(3)
-		var nav_tap := func(at: Vector2):
-			tap_ev.call(at,true,1)
-			await _frames(2)
-			tap_ev.call(at,false,1)
-			await _frames(2)
 		var prefs = g.menu.preferencias
-		_check(not Touch._dpad_mode() and Touch._wanted().is_empty(), "direct touch in settings")
+		var has_nav := func() -> bool:
+			return Touch._dpad_mode() and Touch._buttons[0].node.visible and Touch._buttons[1].node.visible \
+				and Touch._buttons[0].action == "m_accept" and Touch._buttons[1].action == "m_back" \
+				and Touch._dpad_centre() == pad_at and Touch._buttons[0].centre == accept_at and Touch._buttons[1].centre == back_at
+		_check(has_nav.call(), "main settings keep the D-pad, Accept and Back")
+		await nav_tap.call(dpad_dn)
+		_check(g.menu.sel == 1, "D-pad selects sound in settings")
+		await nav_tap.call(Touch._buttons[0].centre)
+		_check(g.menu.page == "sound" and has_nav.call(), "Accept opens sound with navigation intact")
+		await nav_tap.call(Touch._buttons[1].centre)
+		_check(g.menu.page == "settings" and has_nav.call(), "Back leaves sound without closing settings")
+		for settings_page in ["graphics", "graphics_adv", "gameplay", "controls"]:
+			g.menu.open(settings_page)
+			await _frames(2)
+			var clear: bool = has_nav.call() and _full_menu_panel(prefs)
+			if not g.menu._win_rows.is_empty():
+				clear = clear and nav_clear.call(prefs.get_global_transform() * prefs.down_rect())
+			_check(clear, "full-size settings with accessible scroll arrow on " + settings_page)
+		g.menu.open("settings")
 		await nav_tap.call(prefs.get_global_transform()*prefs.rows[1].get_center())
 		_check(g.menu.page == "sound" and not Input.is_action_pressed("m_accept"), "tap sound once and release")
 		await nav_tap.call(prefs.get_global_transform()*prefs.close_at())
@@ -53962,36 +54218,54 @@ func _run() -> void:
 			if page_id == "pause":
 				var board = g.menu.board
 				var flyer: Rect2 = (board.get_global_transform()*board._tilt(board.NOTICE,3))*board.NOTICE
-				_check(nav_clear.call(board.row_rect(g.menu._items.size()-1)) and nav_clear.call(flyer),
+				_check(_full_menu_panel(board) and not Touch.blocks_tap(board.row_rect(g.menu._items.size()-1).get_center()) and not Touch.blocks_tap(flyer.get_center()),
 					"pause rows and flyer stay tappable")
 			if page_id in ["pause","quit_confirm"]:
 				var sheet = g.menu.board
-				_check(not Touch._dpad_mode() and Touch._wanted().is_empty(), "direct touch on " + page_id)
+				_check(has_nav.call(), "fixed menu navigation on " + page_id)
 				await nav_tap.call(sheet.get_global_transform() * sheet.close_at())
 				_check(g.menu.page == "pause" if page_id == "quit_confirm" else not g.menu.visible, "X leaves " + page_id)
 				continue
 			if page_id == "com_folk":
-				var tabs: Rect2 = g.menu.libreta.get_global_transform()*Rect2(1214,101,200,576)
+				var tabs: Rect2 = g.menu.libreta.get_global_transform()*Rect2(1214,101,200,g.menu.libreta._tab_step()*g.menu.libreta.sections.size())
 				_check(nav_clear.call(tabs), "touch buttons clear the agenda tabs")
 			if page_id == "slots":
 				var saves = g.menu.book
-				_check(not Touch._dpad_mode() and Touch._wanted().is_empty(), "direct touch on slots")
+				_check(has_nav.call() and nav_clear.call(saves._book.get_global_transform() * Rect2(Vector2.ZERO,saves._book.size)), "navigation clears the save book")
 				await nav_tap.call(saves.sheet.get_global_transform() * saves.CLOSE)
 				_check(g.menu.page == g._mode_page(), "X returns from slots")
 				continue
 			if page_id == "minijuegos":
 				var games_panel = g.menu.minigames
-				_check(not Touch._dpad_mode() and Touch._wanted().is_empty(), "direct touch on minigames")
+				_check(has_nav.call() and _full_menu_panel(games_panel) and nav_clear.call(games_panel.get_global_transform() * games_panel.PLAY), "fixed controls clear Play")
 				await nav_tap.call(games_panel.get_global_transform() * games_panel.CLOSE)
 				_check(g.menu.page == "pause", "X returns from minigames")
 				continue
 			if page_id in ["log","com_folk"]:
 				var reader = g.menu.libreta
-				_check(not Touch._dpad_mode() and Touch._wanted().is_empty(), "direct touch on " + page_id)
+				_check(has_nav.call() and _full_menu_panel(reader), "fixed navigation on full-size " + page_id)
+				var action: Rect2 = Touch.before_back(reader,reader.ACTION) if page_id == "log" else reader.action_bar
+				_check(nav_clear.call(reader.get_global_transform()*action), "navigation clears book actions on " + page_id)
 				await nav_tap.call(reader.get_global_transform() * reader.TOUCH_CLOSE)
 				_check(g.menu.page == "pause", "X returns from " + page_id)
 				continue
 		g.menu.close()
+		var purchases := []
+		var sample_shop := {"id":"chinos", "goods":["vino","cafe"], "trade":func(id):
+			purchases.append(id)
+			return true}
+		g.mostrador._window(null,sample_shop,"free")
+		await _frames(3)
+		var till = g.mostrador.till
+		_check(has_nav.call() and Touch._buttons[0].label == Loc.t("arm_buy") % till._price("vino"),
+			"counter keeps menu positions and shows the current price")
+		await nav_tap.call(pad_at + Vector2.RIGHT * Touch.DPAD_ARM)
+		_check(till.selected == "cafe" and Touch._buttons[0].label == Loc.t("arm_buy") % till._price("cafe"),
+			"turning the display updates the amount on Buy")
+		await nav_tap.call(accept_at)
+		_check(purchases == ["cafe"] and till.spent == till._price("cafe"), "one tap pays for one item")
+		await nav_tap.call(back_at)
+		_check(g.mostrador.till == null and g.phase == "free", "Leave closes the counter")
 		# 2. Dialogue bubble top padding clears speaker tag
 		g.phase = "free"
 		g.hud.play_ui.visible = true
@@ -55314,7 +55588,7 @@ func _run() -> void:
 		g.hud.play_ui.visible = true
 		await preload("res://scripts/prueba_sintrom.gd").new().run(self,g)
 		print("SINTROM %s (%d failed)" % ["OK" if fails == 0 else "FAILED", fails])
-		get_tree().quit(1 if fails > 0 else 0)
+		g._quit_app(1 if fails > 0 else 0)
 		return
 	if OS.get_cmdline_user_args().has("--mazo"):
 		g.menu.close()
@@ -56320,7 +56594,10 @@ func _run() -> void:
 	await _frames(5)
 	await _shot("0_menu_howto")
 	g.menu.open("credits")
-	_check(String(g._menu_page("credits")["items"][0]["scroll"][0]).contains("LomoXGames"), "credits name the studio and the data sources")
+	var credit_blocks: Array = g._menu_page("credits")["items"][0]["scroll"]
+	_check(not credit_blocks.is_empty() and credit_blocks[0] is Dictionary and credit_blocks[0].get("sub") == "LomoXGames"
+		and credit_blocks.any(func(row): return row is Dictionary and str(row.get("sub", "")).contains("OpenStreetMap")),
+		"credits name the studio and the data sources")
 	await _frames(5)
 	await _shot("0_menu_credits")
 	var roads := ""
@@ -58415,6 +58692,19 @@ func _plataforma_checks() -> void:
 	g.player.sync()
 	g.phase = saved["phase"]
 
+func _full_menu_panel(panel: Control) -> bool:
+	var area: Vector2 = g.menu.size
+	var k := minf(area.x/panel.size.x, area.y/panel.size.y)
+	return panel.scale.is_equal_approx(Vector2.ONE*k) and panel.position.is_equal_approx((area-panel.size*k)*0.5)
+
+func _fixed_menu_nav() -> bool:
+	var area := Touch._size()
+	var accept: Dictionary = Touch._buttons[0]
+	var back: Dictionary = Touch._buttons[1]
+	return Touch._dpad_mode() and Touch._dpad_centre() == Vector2(142,area.y-142) \
+		and accept.node.visible and accept.action == "m_accept" and accept.r == 80 and accept.centre == area-Vector2(150,160) \
+		and back.node.visible and back.action == "m_back" and back.r == 58 and back.centre == area-Vector2(335,130)
+
 func _pause_touch_checks() -> void:
 	g.menu.close()
 	g.phase = "play"
@@ -58453,7 +58743,7 @@ func _pause_touch_checks() -> void:
 		_box_drag(dest)
 		_box_touch(0,dest,false)
 	var flyer: Vector2 = at.call(b.NOTICE.get_center())
-	_check(b.confirm and not Touch._dpad_mode() and Touch._wanted().is_empty(),"exit sheet takes direct touches")
+	_check(b.confirm and _fixed_menu_nav(),"exit sheet keeps menu controls")
 	_check(b.data.counts == ["84 €","6","12","3/12"],"resource totals retained under exit confirmation")
 	var hits := []
 	var original: Callable = m.builder
@@ -58476,7 +58766,7 @@ func _pause_touch_checks() -> void:
 	_check(m.flyer == 1 and m.page == "quit_confirm","flyer blocked under exit notice")
 	tap.call(at.call(b.close_at()))
 	_check(m.page == "pause" and g.paused and not b.confirm,"X cancels exit and keeps game paused")
-	_check(not Touch._dpad_mode() and Touch._wanted().is_empty(),"direct touch on pause")
+	_check(_fixed_menu_nav(),"pause keeps menu controls")
 	for i in m._items.size():
 		_check(b.row_at(row.call(i)) == i,"pause row %d" % i)
 	tap.call(flyer)
@@ -58528,7 +58818,7 @@ func _minigames_touch_checks() -> void:
 		_box_touch(0,pos,true)
 		_box_drag(dest)
 		_box_touch(0,dest,false)
-	_check(not Touch._dpad_mode() and Touch._wanted().is_empty(),"direct touch without overlay")
+	_check(_fixed_menu_nav(),"minigames keep menu controls")
 	var go: Vector2 = at.call(panel.PLAY.get_center())
 	tap.call(go)
 	_check(m.sel == 3 and not panel._can_play() and m.page == "minijuegos","locked game has a hint and no play action")
@@ -58560,7 +58850,7 @@ func _minigames_touch_checks() -> void:
 	tap.call(row.call(2))
 	_check(plays == [2],"second tap on selected row plays once")
 	tap.call(at.call(panel.CLOSE))
-	_check(m.page == "pause" and not Touch._dpad_mode() and Touch._wanted().is_empty(),"close returns to direct-touch pause")
+	_check(m.page == "pause" and _fixed_menu_nav(),"close returns to pause with menu controls")
 	g.phase = "play"
 	g.si = g._idx("wake")
 	m.open("minijuegos")
@@ -58608,7 +58898,7 @@ func _settings_touch_checks() -> void:
 		_box_touch(0,at,true)
 		_box_drag(dest)
 		_box_touch(0,dest,false)
-	_check(not Touch._dpad_mode() and Touch._wanted().is_empty(),"no floating controls on Premium")
+	_check(_fixed_menu_nav() and _full_menu_panel(p),"full-size Premium keeps menu controls")
 	for i in p.cards.size():
 		var card: Control = p.cards[i]
 		var transform := card.get_global_transform()
@@ -58623,10 +58913,10 @@ func _settings_touch_checks() -> void:
 	tap.call(ad_at)
 	_check(ads.seen == 2 and not ads.premium,"one tap watches one simulated ad")
 	tap.call(point.call(p.close_at()))
-	_check(m.page == "pause" and not Touch._dpad_mode() and Touch._wanted().is_empty(),"Premium returns to pause")
+	_check(m.page == "pause" and _fixed_menu_nav(),"Premium returns to pause")
 	g._open_settings("pause")
 	p = m.preferencias
-	_check(not Touch._dpad_mode() and Touch._wanted().is_empty(),"no floating controls in settings")
+	_check(_fixed_menu_nav(),"settings keep menu controls")
 	tap.call(row.call(1))
 	_check(m.page == "sound","tap sound")
 	var old: int = Settings.data.music
@@ -58667,7 +58957,7 @@ func _settings_touch_checks() -> void:
 	_check(m.page == "gameplay","controls return to gameplay")
 	tap.call(point.call(p.close_at()))
 	tap.call(point.call(p.close_at()))
-	_check(m.page == "pause" and not Touch._dpad_mode() and Touch._wanted().is_empty(),"return to direct-touch pause")
+	_check(m.page == "pause" and _fixed_menu_nav(),"return to pause with menu controls")
 	g.menu.close()
 
 func _slots_touch_checks() -> void:
@@ -58687,8 +58977,22 @@ func _slots_touch_checks() -> void:
 	await _frames(12)
 	await _shot("partidas_tactil")
 	var b = g.menu.book
+	var original_size: Vector2 = b.size
+	for screen: Vector2 in [Vector2(1280,720), Vector2(1600,720), Vector2(1680,720), Vector2(1280,960)]:
+		b.size = screen
+		b._layout()
+		var book_transform: Transform2D = b.sheet.get_transform() * b._book.get_transform()
+		var frame: Rect2 = book_transform * Rect2(Vector2.ZERO, b._book.size)
+		_check(absf(frame.get_center().x - screen.x * 0.5) < 1 and frame.size.x >= screen.x * 0.75, "save book size and centre %s" % screen)
+		_check(frame.position.y > b.sheet.position.y + (b.stroke.position.y + b.stroke.size.y) * b.sheet.scale.y and frame.end.y < screen.y - 62 * b.sheet.scale.y, "save book between title and footer %s" % screen)
+	b.size = original_size
+	b._layout()
 	_check(b.selected == 0 and b._who == "maruja" and b._resume.visible,"first checkpoint and continue")
-	_check(not Touch._dpad_mode() and Touch._wanted().is_empty(),"no floating controls")
+	_check(Touch._dpad_mode() and Touch._wanted() == Touch._actions(),"save slots keep the main menu's navigation")
+	var under_pad: Vector2 = b._book.get_global_transform() * Vector2(76, b.FIRST + 2.5 * b.ROW)
+	if Touch.blocks_tap(under_pad):
+		var occupied := [{"do": true}, {"do": true}, {"do": true}]
+		_check(b.row_at(under_pad, occupied, true) == -1, "the D-pad owns taps over the third occupied row")
 	var at := func(i: int) -> Vector2:
 		return b._book.get_global_transform() * Vector2(220,b.FIRST+(i+0.5)*b.ROW)
 	var tap := func(p: Vector2):
@@ -58724,6 +59028,8 @@ func _slots_touch_checks() -> void:
 	_check(loads.is_empty() and b.selected == 1,"drag cannot load or change selection")
 	tap.call(go)
 	_check(loads == [1],"Continue opens only the previewed slot")
+	b.show_slots(g.menu._items,3)
+	_check(b._resume.text == Loc.t("m_back") and b.row_at(go,g.menu._items,true) == 3,"back selection has a matching touch target")
 	tap.call(b.sheet.get_global_transform()*b.CLOSE)
 	_check(g.menu.page == g._mode_page() and Touch._dpad_mode(),"close returns to mode and restores touch navigation")
 	g.menu.open("slots")
@@ -58824,8 +59130,8 @@ func _books_touch_checks() -> void:
 	await _frames(4)
 	await _shot("libreta_tactil")
 	var b = g.menu.libreta
-	_check(not Touch._dpad_mode() and Touch._wanted().is_empty(),"mission book uses direct touch")
-	_check(is_equal_approx(b.scale.x,minf(g.menu.size.x/b.SIZE.x,g.menu.size.y/b.SIZE.y)),"full book scale")
+	_check(_fixed_menu_nav(),"mission book keeps menu controls")
+	_check(_full_menu_panel(b),"full-size centred mission book")
 	await _book_gesture(Vector2(320,258))
 	_check(b.cursor == 0,"select first mission")
 	await _book_gesture(Vector2(548,647))
@@ -58837,20 +59143,21 @@ func _books_touch_checks() -> void:
 		_check(b.tab == i,"mission tab %d" % i)
 	var hits := [0,0]
 	b.rows[b.cursor]["do"] = func(): hits[0] += 1
-	var at: Vector2 = b.get_global_transform() * b.ACTION.get_center()
+	var action_at := Touch.before_back(b,b.ACTION).get_center()
+	var at: Vector2 = b.get_global_transform() * action_at
 	_box_touch(0,at,true)
 	_box_drag(at+Vector2(90,0))
 	_box_touch(0,at,false)
 	await _frames(3)
 	_check(hits[0] == 0,"drag back to the same point does not activate a mission")
-	await _book_gesture(b.ACTION.get_center())
+	await _book_gesture(action_at)
 	_check(hits[0] == 1,"mission action once per tap")
 	await _book_gesture(b.TOUCH_CLOSE)
-	_check(g.menu.page == "pause" and not Touch._dpad_mode() and Touch._wanted().is_empty(),"close missions to pause")
+	_check(g.menu.page == "pause" and _fixed_menu_nav(),"close missions to pause")
 	g.open_agenda()
 	await _frames(4)
 	a = g.menu.libreta
-	_check(not Touch._dpad_mode() and Touch._wanted().is_empty(),"address book uses direct touch")
+	_check(_fixed_menu_nav() and _full_menu_panel(a),"full-size address book keeps menu controls")
 	var paca: int = a.rows.find_custom(func(r): return r.get("who") == "paca")
 	a._select(paca)
 	await _book_gesture(Vector2(1010,411))
@@ -58862,18 +59169,18 @@ func _books_touch_checks() -> void:
 	_check(a.scroll_y > 0 and a.cursor == paca,"scroll without selecting")
 	var offset: float = a.scroll_y
 	for i in range(1,a.sections.size()):
-		await _book_gesture(Vector2(1310,136+72*i))
+		await _book_gesture(Vector2(1310,101+a._tab_step()*(i+0.5)))
 		_check(a.tab == i,"address book tab %d" % i)
 	await _book_gesture(Vector2(990,387),Vector2(-180,0))
 	_check(a.tab == 0 and a.cursor == paca and is_equal_approx(a.scroll_y,offset),"wrap back to saved scroll and selection")
 	a.rows[paca]["do"] = func(): hits[0] += 1
 	a.rows[paca]["call_back"] = func(): hits[1] += 1
-	await _book_gesture(Vector2(1090,650))
+	await _book_gesture(a.action_bar.get_center()+Vector2(a.action_bar.size.x*0.25,0))
 	_check(hits == [1,1],"right action calls back")
-	await _book_gesture(Vector2(775,650))
+	await _book_gesture(a.action_bar.get_center()-Vector2(a.action_bar.size.x*0.25,0))
 	_check(hits == [2,1],"left action tracks neighbour")
 	await _book_gesture(a.TOUCH_CLOSE)
-	_check(g.menu.page == "pause" and not Touch._dpad_mode() and Touch._wanted().is_empty(),"close agenda to pause")
+	_check(g.menu.page == "pause" and _fixed_menu_nav(),"close agenda to pause")
 	g.menu.close()
 
 func _book_gesture(local: Vector2, drag := Vector2.ZERO) -> void:
@@ -60772,6 +61079,7 @@ func _moda_checks() -> void:
 	visited[[14,19]] = true
 	visited[[15,c.CharaS.Confeccion.GANCHILLO]] = true # Asunción's workshop
 	_check(c.wool_index>=0 and c.wardrobe_only(15,c.wool_index) and not c.shop_only(15,c.wool_index), "crochet is only earned in the workshop")
+	visited[[15,c.CharaS.Confeccion.X_PROPIACION]] = true # Edmundo, 100 de amistad
 	visited[[15,c.CharaS.Confeccion.CHIKI]] = true # La Chiki, 100 de amistad
 	visited[[15,c.CharaS.Confeccion.MANCHEGA]] = true # Vecino de honor
 	var all_new := true

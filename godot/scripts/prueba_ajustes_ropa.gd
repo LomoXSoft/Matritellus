@@ -136,6 +136,11 @@ func _accessories(c) -> bool:
 		return false
 	if c.look.get("careta","")!="" and not c.neck.has_node("careta"):
 		return false
+	# Virginia's bag is a held item under the hand, not a layer on the torso.
+	if c.look.get("pendant",0)==20:
+		var bag = c._hl.get_node_or_null("Bolso")
+		if bag==null or bag.get_child_count()==0: return false
+		layers["pendant"] = true
 	for opt in [0,12,13,14,20,28,29]:
 		var name: String = Cr.OPTIONS[opt].key
 		var empty = Cr.OPTIONS[opt].values[Cr.NOTHING[opt]]
@@ -157,6 +162,44 @@ func _valid(c) -> bool:
 			if not box.is_finite() or box.size.length()>4.5 or box.get_center().length()>3.5:
 				return false
 	return true
+
+# Measure both sides of the actual seam. A whole-mesh bounding box also
+# includes the shoulders on Mazao and the widest part of Ternesco's belly.
+func _waist_radius(c, height: float) -> float:
+	var radius := 0.0
+	for part in c.inner.get_children():
+		if not part is MeshInstance3D or part.get_meta("layer","") not in ["body","top"]:
+			continue
+		var bounds: AABB = part.transform*part.mesh.get_aabb()
+		if height<bounds.position.y or height>bounds.end.y: continue
+		var faces: PackedVector3Array = part.transform*part.mesh.get_faces()
+		for i in range(0,faces.size(),3):
+			for j in 3:
+				var p := faces[i+j]
+				var q := faces[i+(j+1)%3]
+				if (p.y<height)==(q.y<height): continue
+				radius = maxf(radius,absf(lerpf(p.x,q.x,(height-p.y)/(q.y-p.y))))
+	return radius
+
+func _waists(t,vp: SubViewport) -> void:
+	var c := Ch.new()
+	c.track_layers = true
+	vp.add_child(c)
+	c.setup_body()
+	var sel := Cr.defaults()
+	sel[34] = 1 # jeans
+	for top in [0,14,28,34,43,58,69,Ch.Confeccion.X_PROPIACION]:
+		sel[15] = Cr.OPTIONS[15].values.find(top)
+		for i in 5:
+			sel[16] = [1,0,2,0,0][i]
+			var outfit := Cr.look(sel)
+			outfit.physique = ["","","","mazao","ternesco"][i]
+			c.set_look(outfit)
+			var above := _waist_radius(c,Ch.Silhouette.BELT_EDGE+0.0001)
+			var below := _waist_radius(c,Ch.Silhouette.BELT_EDGE-0.0001)
+			t._check(outfit.bottom==1 and above>0 and absf(below-above)<above*0.03,
+				"Waist step, top %d build %d: %.4f to %.4f" % [top,i,above,below])
+	c.free()
 
 func _crowns(vp: SubViewport) -> bool:
 	var c := Ch.new()
@@ -206,7 +249,7 @@ func _cropped_hair(t,c) -> void:
 	for hat in ["invierno","duende","lana","beret","cap","cinta","copa","beisbol_atras"]:
 		o.hat = hat
 		var gaps := []
-		for style in [0,13,14,15,16,18,19,20,21,22,23,24,25,26,27,28,29,30,Ch.RULOS,Ch.MATA,52,53,54,55]:
+		for style in [0,13,14,15,16,18,19,20,21,22,23,24,25,26,27,28,29,30,Ch.RULOS,Ch.MATA,52,53,54,55,Ch.Peinados.RAPADO_NUDO]:
 			o.hair_style = style
 			c.set_look(o)
 			if not _covered(c,hat): gaps.append(style)
@@ -309,6 +352,7 @@ func run(t,g,shots: bool) -> void:
 	t._check(coverage[33].size()==3 and coverage[15].size()==Cr.OPTIONS[15].values.size(),"Three masks and all tops")
 	g.phase = "selfshot"
 	var vp := _studio(g)
+	_waists(t,vp)
 	t._check(_crowns(vp),"Open hats keep hair on top and respect shaved and bald heads")
 	var manifest := []
 	if shots:

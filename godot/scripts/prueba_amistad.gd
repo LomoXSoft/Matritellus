@@ -207,7 +207,7 @@ func _town(t,g,a) -> void:
 		a.chat(g.named.izan_pre)
 		_read(g)
 		g._ask_pick(i)
-		t._check(a.chat(g.named.ruben_macros) and g.dlg.lines[0]==Loc.t("amistad_gym_eco")[i],"Rubén remembers cardio route %d" % i)
+		t._check(a.chat(g.named.ruben_macros) and g.dlg.lines[0]==Loc.t("amistad_gym_eco")[i],"Héctor remembers cardio route %d" % i)
 		_read(g)
 		t._check(a._record("ruben_macros").get("answer",false) and g.phase=="free","Route response completes without leaving the player in a menu")
 	var store = g.named.get("moda_tetoqa")

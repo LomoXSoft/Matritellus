@@ -11,6 +11,12 @@ static var list: Array = []          # {"c": Vector2 the seat's middle, "y": its
 static var _benches: Array = []      # the street's benches (props.gd), gathered again when its pieces change in number
 static var _props_n := -1
 
+static func street_benches(game) -> Array:
+	if game.props.get_child_count() != _props_n:
+		_props_n = game.props.get_child_count()
+		_benches = game.props.get_children().filter(func(b): return b is Node3D and String(b.get_meta("kind", "")) == "bench")
+	return _benches
+
 static func add(c: Vector2, y: float, f: Vector2, half := 0.8) -> void:
 	for s in list:                   # (a place built again: the same seat once)
 		if (s["c"] as Vector2).distance_to(c) < 0.2 and absf(float(s["y"]) - y) < 0.2:
@@ -23,11 +29,8 @@ static func near(p: Vector2, game, reach := 1.4) -> Dictionary:
 	var bd := reach
 	var all: Array = list.duplicate()
 	if game != null and game.get("props") != null and game.props != null:
-		if game.props.get_child_count() != _props_n:
-			_props_n = game.props.get_child_count()
-			_benches = game.props.get_children().filter(func(b): return b is Node3D and String(b.get_meta("kind", "")) == "bench")
-		for b in _benches:
-			if not is_instance_valid(b) or (b as Node3D).global_position.distance_to(Vector3(p.x, (b as Node3D).global_position.y, p.y)) > reach + 1.0:
+		for b in street_benches(game):
+			if not is_instance_valid(b) or (b is RigidBody3D and b.collision_layer==0) or (b as Node3D).global_position.distance_to(Vector3(p.x, (b as Node3D).global_position.y, p.y)) > reach + 1.0:
 				continue
 			var bt: Transform3D = (b as Node3D).global_transform
 			if bt.basis.y.normalized().y < 0.95:      # (knocked over)
@@ -55,6 +58,7 @@ static func _taken(at: Vector2, game, except_npc = null) -> bool:
 	if game == null or game.get("npcs") == null:
 		return false
 	for n in game.npcs:
-		if is_instance_valid(n) and n != except_npc and not n.away and n.visible and (n.p as Vector2).distance_to(at) < 0.6:
-			return true
+		if is_instance_valid(n) and n != except_npc and not n.away and n.visible:
+			var d: float = n.p.distance_squared_to(at)
+			if d<0.36 or (d<1.0 and n.has_meta("whole_bench")): return true
 	return false

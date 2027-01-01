@@ -10,14 +10,14 @@ const PAIRS := {
 	"facundo|loli": ["facundo", "noria_plaza_fija"],
 	"facundo|tiburcia": ["tiburcia", "noria_entrada_salida"],
 	"paca|raimundo": ["paca", "noria_testigo"],
-	"raimundo|venancio": ["raimundo", "noria_esquela"],
+	"raimundo|venancio": ["raimundo", "noria_esquela","ven_raimundo"],
 	"asuncion|felipe": ["asuncion", "noria_percho_cena", "noria_percho_casa"],
 	"asuncion|lola_tute": ["asuncion", "noria_punto"],
 	"asuncion|josefa": ["asuncion", "noria_puntilla"],
 	"cuartos|lola_tute": ["lola_tute", "noria_baraja"],
 	"lola_tute|tiburcia": ["lola_tute", "noria_senas"],
 	"lola_tute|raimundo": ["lola_tute", "noria_pareja"],
-	"frutera_cajal|frutero_zaragoza": ["frutero_zaragoza","vec_tomates","vec_espia","vec_fruta_paseo"],
+	"frutera_cajal|frutero_zaragoza": ["frutero_zaragoza","vec_tomates","vec_espia","vec_fruta_paseo","che_pera","che_cine","che_flores","che_cena","che_dos","che_carta","che_paseo","che_ojos","che_boda"],
 	"camarero_onis|camarero_rize": ["camarero_onis","vec_dos_barras","vec_dos_cafes"],
 	"boyo|frutero_zaragoza": ["boyo","vec_comparar"],
 	"cajera_mercamona|cajera_noche": ["cajera_noche","vec_pitido"],
@@ -65,12 +65,18 @@ const PAIRS := {
 	"moda_dario|moda_tinf_barberia": ["moda_tinf_barberia","vec_degradado"],
 	"moda_pelu|pili": ["moda_pelu","vec_secador"],
 	"manuela|moda_cantos": ["moda_cantos","vec_boda_tacon"],
-	"juani|venancio": ["juani","vec_sombra_tumba"],
-	"anselmo|venancio": ["anselmo","vec_colecta"],
-	"dolores|venancio": ["dolores","vec_salud_entierro"],
+	"juani|venancio": ["juani","vec_sombra_tumba","ven_juani","ju_venancio","ju_flores"],
+	"juani|multiusos": ["juani","ju_multiusos","ju_barrido","ju_porton","ju_llaves"],
+	"anselmo|juani": ["juani","ju_anselmo","ju_bendita","ju_pecado","ju_campana"],
+	"juani|paca": ["juani","ju_paca","ju_gotera","ju_azulejo","ju_misa"],
+	"juani|maruja": ["juani","ju_maruja","ju_esquela","ju_mentira"],
+	"anselmo|venancio": ["anselmo","vec_colecta","ven_anselmo"],
+	"dolores|venancio": ["dolores","vec_salud_entierro","ven_dolores"],
+	"gachitas|venancio": ["gachitas","gc_venancio","ven_gachitas"],
+	"tiburcia|venancio": ["tiburcia","ven_tiburcia"],
 	"cuartos|rufiano": ["cuartos","vec_empate"],
 	"arturito|felipe": ["arturito","vec_metro_perchos"],
-	"juani|tiburcia": ["tiburcia","vec_saludo_espiritu"],
+	"juani|tiburcia": ["tiburcia","vec_saludo_espiritu","ju_tiburcia","ju_fila"],
 	"maximiliano|tiburcia": ["tiburcia","vec_saludo_ruedas"],
 	"josefa|tiburcia": ["tiburcia","vec_audio_largo"],
 	"chema|chiki": ["chema","vec_retratista"],
@@ -93,8 +99,13 @@ const PAIRS := {
 	"julio_jogan|toni_pato": ["julio_jogan","vec_ladrillos"],
 	"anselmo|felisa_tesorera": ["felisa_tesorera","vec_cepillo"],
 	"foski|frank": ["frank","vec_bombos"],
-	"angelus|frank": ["angelus","vec_volumen"],
-	"angelus|ezequiel": ["ezequiel","vec_botellines"],
+	"angelus|bego": ["angelus","an_bego","an2_bego","an3_bego"],
+	"angelus|manolo": ["angelus","an_manolo","an2_manolo","an3_manolo"],
+	"angelus|justi": ["angelus","an_justi","an2_justi","an3_justi"],
+	"angelus|wences": ["angelus","an_wences","an2_wences","an3_wences"],
+	"angelus|frank": ["angelus","vec_volumen","an_frank","an2_frank","an3_frank"],
+	"angelus|ezequiel": ["ezequiel","vec_botellines","an_ezequiel","an2_ezequiel","an3_ezequiel"],
+	"angelus|gachitas": ["gachitas","gc_angelus","an_gachitas","an2_gachitas","an3_gachitas"],
 	"foski|kiko": ["foski","vec_tatuaje"],
 	"josefa|vip": ["vip","vec_memoria"],
 	"edut|vasile": ["edut","vec_cabra_plazo"],
@@ -102,6 +113,7 @@ const PAIRS := {
 	"lucia|pochi": ["lucia","vec_manos"],
 	"fatima|tomasa": ["tomasa","vec_gafas_tomasa"],
 	"dalia|tomasa": ["dalia","vec_letra_chica"],
+	"edmundo|venancio": ["venancio","ven_edmundo","ed_herederos"],
 	"edmundo|maxi": ["edmundo","vec_descuento"],
 	"feliciano|javi": ["javi","vec_pollo_jueves"],
 	"estanquera|eusebio": ["estanquera","vec_cambio_suelto"],
@@ -112,6 +124,8 @@ const PAIRS := {
 	"moda_aldonza|moda_koketa": ["moda_aldonza","vec_escaparates"],
 	"javi|pescadera": ["pescadera","vec_olor_manos"],
 	"copista|dronero": ["copista","vec_foto_aerea"],
+	"bego|manolo": ["bego","vec_fichas"],
+	"justi|wences": ["wences","vec_micro"],
 	"taquillera|taquinoche": ["taquillera","vec_billete_vuelta"],
 	"diurno|ramirez": ["diurno","vec_saludo_militar"],
 	"nocturno|tiburcia": ["nocturno","vec_buenas_noches"],
@@ -193,6 +207,7 @@ const VOICES := {
 	"mariajo":"marido","sinai_padre":"sueno","victoria_heredia":"pasota","abraham":"nivel"
 }
 
+var _fruit_left := []
 var recent: Array = []
 var last := {}
 
@@ -222,12 +237,23 @@ func _pick(options: Array, key: String) -> String:
 	var unseen := pool.filter(func(id): return id not in recent)
 	return (pool if unseen.is_empty() else unseen).pick_random()
 
+# Los recuerdos los inicia quien le conoció entonces. Alternan con lo de hoy.
+const MONEDERO := {
+	"paca":2, "ecoletas":2, "angelus":2, "alberto":2, "multiusos":2, "maruja":2,
+	"foski":3, "marciano":3, "chema":3, "frank":3, "moda_tinf_barberia":3, "bego":3,
+	"felisa_tesorera":4, "anselmo":4, "eusebio":4, "ramirez":4,
+}
+
 func choose(c: Dictionary, key: String, g) -> void:
 	var a = c.a
 	var b = c.b
 	var topic := ""
 	var first = a
-	if key in ["koke|solteron","marciano|solteron"] and not g.tenis.soltero.dance.is_empty():
+	var witness = b if a.id=="edmundo" else (a if b.id=="edmundo" else null)
+	if witness!=null and MONEDERO.has(witness.id) and g.folk.amistad.level("edmundo")>=MONEDERO[witness.id] and last.get(key)!="ed_antes_"+witness.id:
+		first = witness
+		topic = "ed_antes_"+witness.id
+	elif key in ["koke|solteron","marciano|solteron"] and not g.tenis.soltero.dance.is_empty():
 		first = a if a.id=="solteron" else b
 		topic = "soltero_dj" if key=="marciano|solteron" else "soltero_vuelta"
 	elif key=="divorciado|viuda" and g.stats.has("hip_fin"):
@@ -236,17 +262,71 @@ func choose(c: Dictionary, key: String, g) -> void:
 	elif PAIRS.has(key) and (key not in AT_POST or not g.paseos.out(a if COUNTERS.has(a.id) else b)):
 		var row: Array = PAIRS[key]
 		first = a if a.id == row[0] else b
-		topic = _pick(row.slice(1),key)
+		if key=="frutera_cajal|frutero_zaragoza":
+			# Solo dos citas por semana. Agotar las anécdotas antes de repetir.
+			if _fruit_left.is_empty(): _fruit_left = row.slice(1)
+			topic = _pick(_fruit_left,key)
+			_fruit_left.erase(topic)
+		else:
+			topic = _pick(row.slice(1),key)
+		if key=="taquillera|taquinoche" and g.taquilla.relief==g.taquilla.n2:
+			topic = "vec_relevo_manana"
 		if key == "mariajo|ruz_madre" and _known(g.stats,"toalla_heredia"):
 			topic = "merienda"
+	elif a.id=="angelus" or b.id=="angelus":
+		first = a if a.id=="angelus" else b
+		var other = b if first==a else a
+		var partner: String = other.id
+		if partner=="" or not Loc.TX.has("cruce_an_"+partner):
+			partner = other.age_group if other.age_group in ["kid","young","adult","old"] else "adult"
+			topic = _pick(["an_"+partner,"an2_"+partner,"an_calle"],key)
+		else:
+			var options := ["an_"+partner,"an2_"+partner]
+			if Loc.TX.has("cruce_an3_"+partner): options.append("an3_"+partner)
+			topic = _pick(options,key)
+		if partner=="tiburcia": first = other
 	elif a.id == "gachitas" or b.id == "gachitas":
 		# The four older pairings above keep their own opening speakers.
 		# For everyone else the cook opens, even if the other has a VOICES entry.
 		first = a if a.id == "gachitas" else b
 		var other = b if first == a else a
 		topic = "gc_" + other.id
-		if other.id == "" or (COUNTERS.has(other.id) and g.paseos.out(other)) or not Loc.TX.has("cruce_" + topic):
+		if other.id=="frutera_cajal" and g.paseos.out(other):
+			first = other # Fuera de la frutería pregunta Chelo por la receta.
+			topic = "che_gachitas"
+		elif other.id == "" or (COUNTERS.has(other.id) and g.paseos.out(other)) or not Loc.TX.has("cruce_" + topic):
 			topic = _pick(GACHITAS_STREET.get(other.age_group,GACHITAS_STREET.adult),key)
+	elif a.id=="venancio" or b.id=="venancio":
+		first = a if a.id=="venancio" else b
+		var other = b if first==a else a
+		topic = "ven_"+other.id
+		if other.id=="" or not Loc.TX.has("cruce_"+topic):
+			var age: String = other.age_group if other.age_group in ["kid","young","old"] else "adult"
+			topic = _pick(["ven_"+age,"ven_"+age+"_b"],key)
+	elif a.id=="juani" or b.id=="juani":
+		first = a if a.id=="juani" else b
+		var other = b if first==a else a
+		topic = "ju_"+other.id
+		if other.id=="" or not Loc.TX.has("cruce_"+topic):
+			var age: String = other.age_group if other.age_group in ["kid","young","old"] else "adult"
+			topic = _pick(["ju_"+age,"ju_"+age+"_b"],key)
+	elif a.id=="frutera_cajal" or b.id=="frutera_cajal":
+		first = a if a.id=="frutera_cajal" else b
+		var other = b if first==a else a
+		topic = "che_"+other.id
+		if other.id=="" and not g.paseos.out(first) and COUNTERS[first.id] not in recent and last.get(key)!=COUNTERS[first.id]:
+			topic = COUNTERS[first.id]
+		elif other.id=="" or not Loc.TX.has("cruce_"+topic):
+			var age: String = other.age_group if other.age_group in ["kid","young","old"] else "adult"
+			var options := ["che_"+age,"che_"+age+"_b"]
+			if not g.paseos.out(first) and age=="adult": options.append("che_melon")
+			topic = _pick(options,key)
+	elif witness!=null:
+		first = a if a.id=="edmundo" else b
+		topic = "ed_"+witness.id
+		if witness.id=="" or not Loc.TX.has("cruce_"+topic):
+			var age: String = witness.age_group if witness.age_group in ["kid","young","old"] else "adult"
+			topic = _pick(["ed_"+age,"ed_"+age+"_b"],key)
 	else:
 		if a.id=="solteron" or b.id=="solteron":
 			var other = b if a.id=="solteron" else a
@@ -290,6 +370,7 @@ func choose(c: Dictionary, key: String, g) -> void:
 	if recent.size() > 5:
 		recent.pop_front()
 	c.topic = topic
+	if topic=="vicky_banco" and g.stats.get("asuntos_fin",false): topic = "vicky_paris"
 	c.scripted = Loc.t("cruce_" + topic)
 
 # Sitting figures and the bullring actors aren't street walkers. Share one

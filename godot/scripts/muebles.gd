@@ -171,6 +171,7 @@ func lie_down(rest: Dictionary) -> void:
 	sleeper = who.neck
 	who.inner.remove_child(sleeper)
 	who.free()
+	Chara.FigureLight.set_room(sleeper,not bool(model.get_meta("open",false)))
 	model.add_child(sleeper)
 	var pillow: Vector3 = rest.place
 	quilt = model.cover(pillow)
@@ -400,7 +401,7 @@ func render(items: Array,ghost := -1) -> void:
 		if bool(node.get_meta("open",false))!=open:
 			node.set_meta("open",open)
 			for m in node.find_children("*","VisualInstance3D",true,false):
-				G.casa.set_decor_layer(m, 1 if open else 1<<10)
+				Chara.Parts.set_render_layer(m, 1 if open else 1<<10)
 		node.body.collision_layer = 0 if uid==ghost or not plan.on_floor(p) else 1
 		if node is Inherited:
 			node.make_room(items.any(func(q): return q.has("on") and int(q.on)==uid and q.room!=""))

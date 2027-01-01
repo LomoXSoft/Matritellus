@@ -79,7 +79,9 @@ func place(props, kind: String, p: Vector2, heading: float, variant: int, manual
 			return
 		if kind in ["bench","bin"] and variant == 0 and SQUARES.has(cell):
 			variant = PUBLIC
-		props._prop(kind,p,heading,variant,(kind == "container" and ON_PAVEMENT.has(cell)) or (kind in ["bench","bin"] and variant == PUBLIC))
+		var placed = props._prop(kind,p,heading,variant,(kind == "container" and ON_PAVEMENT.has(cell)) or (kind in ["bench","bin"] and variant == PUBLIC))
+		if kind == "container":
+			props.containers.append(placed)
 		return
 	if OMIT.has(cell):
 		return

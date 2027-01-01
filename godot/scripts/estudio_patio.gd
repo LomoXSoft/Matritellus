@@ -3,7 +3,8 @@ extends Node3D
 const Fair = preload("res://scripts/feria_mazo.gd")
 const Post = preload("res://scripts/correa_moto.gd")
 const WENCES := {"shirt":0x22666f,"top":6,"hair":0x563320,"hair_style":4,"brows":1,"glasses":2,"skin":0xe1a177}
-const JUSTI := {"shirt":0xcc3859,"top":3,"hair":0x732f24,"hair_style":3,"earrings":2,"lashes":2,"glasses":8,"glasses_color":0xac2432}
+const JUSTI := {"shirt":0xcc3859,"top":3,"hair":0x732f24,"hair_style":54,"earrings":2,"lashes":2,
+	"glasses":13,"head_shape":1,"brows":5,"mark":3}
 const ROSE := 0xb52648
 const TEAL := 0x155268
 const GOLD := 0xffb534
@@ -81,10 +82,26 @@ func _radio(q) -> void:
 		box(CREAM,x-0.16,0.95,8.85,0.44,0.016,0.28)
 		box(0x25212b,x+0.37,1.08,8.9,0.036,0.29,0.036)
 		Fair.part(self,"ball",ROSE if i!=1 else TEAL,Vector3(x+0.37,1.195,8.9),Vector3(0.102,0.11,0.102))
-		if i<2:
-			for s in [-1,1]:
-				Fair.part(a.neck,"ball",0x211c29,Vector3(s*0.49,1.31,0),Vector3(0.11,0.195,0.17))
-			Fair.part(a.neck,"ball",0x211c29,Vector3(0,1.83,-0.05),Vector3(0.31,0.045,0.093))
+		if i<2: headphones(a)
+
+static func headphones(a) -> void:
+	# Sit the band behind Justi's quiff, above the higher crown.
+	if a.look.get("hair_style",0)==preload("res://scripts/peinados_plaza.gd").RULO_ALTO:
+		var headset := Fair.group(a.neck,Vector3(0,1.36,0))
+		headset.rotation.x = -0.22
+		var arc := PackedVector2Array([Vector2(0.49,0.10),Vector2(0.52,0.32),Vector2(0.49,0.52),
+			Vector2(0.41,0.67),Vector2(0.30,0.76),Vector2(0.16,0.81),Vector2(0,0.83)])
+		for s in [-1,1]:
+			Fair.part(headset,"ball",0x211c29,Vector3(s*0.48,0,0),Vector3(0.11,0.195,0.17))
+			for i in range(1,arc.size()):
+				var mid := (arc[i-1]+arc[i])*0.5
+				var step := arc[i]-arc[i-1]
+				Fair.part(headset,"box",0x211c29,Vector3(s*mid.x,mid.y,0),Vector3(step.length()+0.012,0.042,0.10),Vector3(0,0,s*step.angle()))
+		Fair.Parts.merge_under(headset)
+		return
+	for s in [-1,1]:
+		Fair.part(a.neck,"ball",0x211c29,Vector3(s*0.49,1.31,0),Vector3(0.11,0.195,0.17))
+	Fair.part(a.neck,"ball",0x211c29,Vector3(0,1.83,-0.05),Vector3(0.31,0.045,0.093))
 
 func _archive(q) -> void:
 	guest("maruja",-0.65,0,q.G.named.maruja.look_data,PI-0.3)

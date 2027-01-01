@@ -25,7 +25,8 @@ const Visor = preload("res://scripts/visor_dron.gd")
 const GIVER_SPOT := Vector2(-36.25, -281.9)    # before the garage of zaragoza_60, by the corner with the Travesía
 const GIVER_H := -2.0                          # (facing the street)
 const LOOK := {
-	"top": 3, "shirt": 0x4a5563, "skin": 0xe2b48c, "hair": 0x3a2a1e, "hair_style": 15, "brows": 1, "face": 0,
+	"top": 3, "shirt": 0x4a5563, "skin": 0xe2b48c, "hair": 0x3a2a1e, "hair_style": 0, "brows": 11, "face": 0,
+	"glasses": 7, "nose": 8, "ears": 2,
 	"hat": "cap", "hat_color": 0x1b1b1f, "emblem": 0xd8d8d8, "shoe_type": 0, "shoes": 0x2a2a2a, "build": 1.0,
 }
 const SPEED := 14.0                            # m/s, flat

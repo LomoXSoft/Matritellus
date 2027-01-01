@@ -426,10 +426,11 @@ func _in_black() -> void:
 	t = 0.0
 
 func _put_ribbon() -> void:
-	_ribbon.clear()
-	var rib: Vector2 = _f["rib"]
-	var side: Vector2 = _f["side"]
-	var half: float = float(_f["wide"]) / 2.0
+	_ribbon = ribbon(self,_f["rib"],_f["side"],float(_f["wide"]))
+
+static func ribbon(parent: Node,rib: Vector2,side: Vector2,width: float) -> Array:
+	var pieces := []
+	var half := width/2.0
 	var h := atan2(side.x, side.y)
 	for sgn in [-1.0, 1.0]:
 		var post := Node3D.new()
@@ -437,8 +438,8 @@ func _put_ribbon() -> void:
 		post.add_child(Parts.part("cyl", 0xc9ccd1, Vector3(0, 0.5, 0), Vector3(0.03, 1.0, 0.03)))
 		post.add_child(Parts.part("cyl", 0x3a3d42, Vector3(0, 0.02, 0), Vector3(0.15, 0.04, 0.15)))
 		post.add_child(Parts.part("ball", 0xd9b84a, Vector3(0, 1.04, 0), Vector3(0.05, 0.05, 0.05)))
-		add_child(post)
-		_ribbon.append(post)
+		parent.add_child(post)
+		pieces.append(post)
 	for sgn in [-1.0, 1.0]:                       # (each half hangs from its post: turned on it when cut)
 		var hinge := Node3D.new()
 		hinge.position = MapData.at(rib + side * sgn * half, 0.98)
@@ -447,8 +448,9 @@ func _put_ribbon() -> void:
 		hinge.add_child(band)
 		if sgn < 0.0:                             # (the bow in the middle)
 			hinge.add_child(Parts.part("ball", 0xc8161d, Vector3(0, 0, half), Vector3(0.03, 0.08, 0.08)))
-		add_child(hinge)
-		_ribbon.append(hinge)
+		parent.add_child(hinge)
+		pieces.append(hinge)
+	return pieces
 
 func _put_people() -> void:
 	var out: Vector2 = _f["out"]

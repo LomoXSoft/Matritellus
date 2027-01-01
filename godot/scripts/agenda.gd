@@ -12,6 +12,11 @@ var scene: Texture2D
 var summary := ""
 var help := ""
 var show_trust := false
+var action_bar: Rect2:
+	get: return Touch.before_back(self,BAR)
+const Gifts = preload("res://scripts/regalos.gd")
+const TASTE_BUTTON := Rect2(852,83,166,53)
+var taste_page := -1
 var choosing := false
 var call_focus := false
 var songs := PackedStringArray()
@@ -91,6 +96,7 @@ func display(page: Dictionary) -> void:
 
 func _select(i: int) -> void:
 	super(i)
+	taste_page = -1
 	show_trust = false
 	choosing = false
 	call_focus = false
@@ -119,7 +125,35 @@ func _action() -> void:
 		if tab == 0 and menu.visible and menu.libreta == self:
 			menu.rebuild()
 
+func _toggle_tastes() -> void:
+	taste_page = 0 if taste_page<0 else -1
+	show_trust = false
+	choosing = false
+	queue_redraw()
+
+func _taste_pages() -> int:
+	var total := 1
+	for group in rows[cursor].tastes.values():
+		total = maxi(total,ceili(group.size()/2.0))
+	return total
+
+func _taste_turn(step: int) -> void:
+	taste_page = posmod(taste_page+step,_taste_pages())
+	queue_redraw()
+
 func handle(e: InputEvent) -> bool:
+	if tab==0 and rows[cursor].has("tastes"):
+		if (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_G) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_X):
+			_toggle_tastes()
+			return true
+		if taste_page>=0:
+			if e.is_action_pressed("m_back") or e.is_action_pressed("m_accept"):
+				_toggle_tastes()
+				return true
+			if e.is_action_pressed("m_left") or e.is_action_pressed("m_right"):
+				_taste_turn(-1 if e.is_action_pressed("m_left") else 1)
+				return true
+			if e is InputEventKey and e.keycode in [KEY_L,KEY_T]: return true
 	if show_trust and (e.is_action_pressed("m_back") or e.is_action_pressed("m_accept")):
 		show_trust = false
 		queue_redraw()
@@ -142,13 +176,28 @@ func handle(e: InputEvent) -> bool:
 		return true
 	return super(e)
 
+# Leave the book and its pages in place. Space the tabs above Accept
+# when the button would otherwise take the last tab's tap.
+func _tab_step() -> float:
+	if Touch.on and not sections.is_empty():
+		var corner := get_global_transform().affine_inverse() * (Touch._size() - Touch.MENU_CLEARANCES[1] - Vector2.ONE * 6.0)
+		if corner.x < 1414:
+			return clampf((corner.y-101)/sections.size(), 48.0, 72.0)
+	return 72.0
+
 func _tap(p: Vector2) -> void:
 	if _close_hit(p,Vector2(1375,53)):
 		menu.open("pause")
-	elif Rect2(1214,101,200,576).has_point(p):
-		_turn(floori((p.y-101)/72.0))
+	elif Rect2(1214,101,200,sections.size()*_tab_step()).has_point(p):
+		_turn(floori((p.y-101)/_tab_step()))
 	elif Rect2(251,664,171,34).has_point(p):
 		_scroll(scroll_y+3*row_height)
+	elif tab==0 and rows[cursor].has("tastes") and TASTE_BUTTON.has_point(p):
+		_toggle_tastes()
+	elif taste_page>=0 and p.x>650:
+		if BAR.grow(6).has_point(p):
+			if _taste_pages()>1: _taste_turn(-1 if p.x<action_bar.get_center().x else 1)
+			else: _toggle_tastes()
 	elif tab == 0 and rows[cursor].has("trust") and Rect2(879,383,306,65).has_point(p):
 		show_trust = not show_trust
 		queue_redraw()
@@ -159,7 +208,7 @@ func _tap(p: Vector2) -> void:
 	elif BAR.grow(6).has_point(p):
 		var r: Dictionary = rows[cursor]
 		choosing = r.has("call_back") and r.has("do")
-		call_focus = p.x >= BAR.get_center().x
+		call_focus = p.x >= action_bar.get_center().x
 		_action()
 	else:
 		super(p)
@@ -237,9 +286,10 @@ func _book() -> void:
 		draw_dashed_line(Vector2(x,62),Vector2(x,706),Color("dba89b"),2,6)
 	for y in [53,715]:
 		draw_dashed_line(Vector2(65,y),Vector2(1220,y),Color("dba89b"),2,6)
+	var step := _tab_step()
 	for k in sections.size():
 		var sel := k==tab
-		var box := Rect2(1195+(16 if sel else 0),104+k*72,199,64)
+		var box := Rect2(1195+(16 if sel else 0),104+k*step,199,step-8)
 		_rounded(Rect2(box.position+Vector2(0,2),box.size),Color("65403126"),8)
 		_rounded(box,BLUE if sel else Color("f1e4c9"),8)
 		_text(labels[k],box.grow_individual(-33,0,-8,0),24,PAPER if sel else TEXT,pen)
@@ -320,7 +370,35 @@ func _big(value: String) -> void:
 		draw_line(Vector2(679,y),Vector2(1171,y),Color("bb8753"),1)
 	_text(value,Rect2(681,262,486,126),60,INK,pen,false,true)
 
+func _tastes(r: Dictionary) -> void:
+	_text(Loc.t("rg_day" if r.gift_today else "rg_limit"),Rect2(673,204,506,38),22,WINE,pen,true)
+	var empty := true
+	var y := 249
+	for tier in Gifts.TASTE_TIERS:
+		var group: Array = r.tastes[tier]
+		var first := 2*taste_page
+		var detail := "???" if group.is_empty() else " · ".join(group.slice(first,first+2))
+		if not group.is_empty(): empty = false
+		draw_line(Vector2(671,y),Vector2(1178,y),RULE)
+		_text(Gifts.label(tier),Rect2(674,y,160,90),20,BLUE if tier<3 else WINE,sans,true)
+		_text(detail if detail!="" else "—",Rect2(840,y,336,90),24,TEXT if not group.is_empty() else menu.MUTED,pen,true,true)
+		y += 90
+	var pages := _taste_pages()
+	if empty:
+		_text(Loc.t("rg_empty"),action_bar,18,LABEL,sans,true,true)
+	elif pages==1:
+		_button(Loc.t("rg_card"),action_bar,INK)
+	else:
+		_button("‹          %d / %d          ›" % [taste_page+1,pages],action_bar,INK)
+
 func _folk(r: Dictionary) -> void:
+	if r.has("tastes"):
+		var key := "" if Touch.on else ((Controls.pad_label("x") if Controls.pad else "G")+" · ")
+		draw_rect(TASTE_BUTTON.grow(-3),WINE)
+		_text(key+Loc.t("rg_card" if taste_page>=0 else "rg_tastes"),TASTE_BUTTON.grow(-7),23,Color("fffef6"),pen)
+		if taste_page>=0:
+			_tastes(r)
+			return
 	var call := r.has("call_back")
 	if r.has("phone_only"):
 		_big("☎")
@@ -356,6 +434,8 @@ func _folk(r: Dictionary) -> void:
 			_text("ⓘ",Rect2(1141,386,30,30),20,WINE,sans)
 			if show_trust:
 				_note(Loc.t("ag_trust"),help,454,145)
+			elif r.get("questions","")!="":
+				_note(Loc.t("an_title"),r.questions,459)
 			elif r.get("confidence_note","")!="":
 				_note(Loc.t("amistad_titulo"),r.confidence_note,459)
 			else:
@@ -364,11 +444,13 @@ func _folk(r: Dictionary) -> void:
 	if choosing:
 		draw_rect(Rect2(677,566,502,45),PAPER)
 		_text(Loc.t("ag_ask"),Rect2(679,567,498,40),20,WINE,heavy)
+	var bar := action_bar
+	var half := (bar.size.x - 12) * 0.5
 	if r.has("do"):
 		var label: String = Loc.t("com_following" if r.get("following",false) else "ag_follow")
-		_button(label,Rect2(673,621,247,57) if call else BAR,GREEN if r.get("following",false) else INK,choosing and not call_focus)
+		_button(label,Rect2(bar.position,Vector2(half,bar.size.y)) if call else bar,GREEN if r.get("following",false) else INK,choosing and not call_focus)
 	if call:
-		_button("☎ "+Loc.t(r.get("call_label","ag_call")),Rect2(932,621,247,57) if r.has("do") else BAR,WINE,choosing and call_focus)
+		_button("☎ "+Loc.t(r.get("call_label","ag_call")),Rect2(bar.get_center().x+6,bar.position.y,half,bar.size.y) if r.has("do") else bar,WINE,choosing and call_focus)
 
 func _place(r: Dictionary) -> void:
 	draw_set_transform(Vector2(689,241),deg_to_rad(-2))
@@ -445,10 +527,10 @@ func _radio(r: Dictionary) -> void:
 		draw_texture_rect(r.logo,Rect2(886,328,78,78),false)
 	_note(Loc.t("ag_songs"),r.sub,467,119)
 	if songs.size() == 1:
-		_text(songs[0],BAR,21,INK,serif,false,true)
+		_text(songs[0],action_bar,21,INK,serif,false,true)
 	elif songs.size() > 1:
 		var count := "%d / %d   " % [song_index+1,songs.size()]
-		_button(count+songs[song_index]+"   ›",BAR,INK)
+		_button(count+songs[song_index]+"   ›",action_bar,INK)
 
 func _event(r: Dictionary) -> void:
 	var lines: Array = r.lines
@@ -478,5 +560,5 @@ func _news(r: Dictionary) -> void:
 		var tint := Color("ac9c90") if Copy.failed(r.issue.id) else Color.WHITE
 		draw_texture_rect(scene,Rect2(18,218,455,182),false,tint)
 	draw_set_transform(Vector2.ZERO)
-	_button(Loc.t("ag_read"),BAR,WINE)
+	_button(Loc.t("ag_read"),action_bar,WINE)
 

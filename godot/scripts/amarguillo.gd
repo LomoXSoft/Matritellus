@@ -173,10 +173,41 @@ static func _junco(x: float) -> float:
 		return 1.25
 	return 0.75 if x<230.0 else 0.35
 
+# Split the two existing triangles at the wheel tracks, including their
+# diagonal. A second flat strip here would clip through the changing slope.
+func _rodadas(a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:
+	const CUT := [0.0,.085,.21,.33,.655,.785,.92,1.0]
+	const DIRT := ["guijo","camino","guijo","camino","guijo","camino","guijo"]
+	for i in DIRT.size():
+		var l: float = CUT[i]
+		var r: float = CUT[i+1]
+		_patch(a.lerp(b,l),a.lerp(b,r),a.lerp(c,r),a.lerp(c,l),DIRT[i])
+		_patch(a.lerp(c,l),a.lerp(c,r),d.lerp(c,r),d.lerp(c,l),DIRT[i])
+
+func _ribazo(a: PackedVector3Array,b: PackedVector3Array,shelf: int,rng: RandomNumberGenerator) -> void:
+	# Pockets of scrub, exposed cobbles and rough stone facing on the high
+	# edge of each bench. Leave the low route and all wheel tracks clear.
+	for j: int in [1,5]:
+		var scrub := j!=shelf
+		var edge := (2 if j==1 else 4) if not scrub else j
+		var u := a[edge]
+		var v := a[edge+1]
+		if absf(u.y-v.y)<.64 or (scrub and rng.randf()<.44):
+			continue
+		for i in (5 if scrub else 10):
+			var f := rng.randf()
+			var q := _down(u.lerp(v,f).lerp(b[edge].lerp(b[edge+1],f),rng.randf()))
+			if scrub and i<3:
+				ball(q,rng.randf_range(.43,.86),[0x646e35,0x899042,0x718539][i],.86,6,4)
+			else:
+				ball(q,rng.randf_range(.18,.48),[0x806c54,0xad9678,0x988263][i%3],.75,6,3)
+
 func _orillas(list: Array,table: Array,seed_n: int,side := "n") -> void:
 	home()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7700+seed_n
+	var river := RandomNumberGenerator.new()
+	river.seed = 1153+seed_n
 	var reeds := []
 	var grass := []
 	for i in list.size()-1:
@@ -188,8 +219,23 @@ func _orillas(list: Array,table: Array,seed_n: int,side := "n") -> void:
 			for j in 7:
 				_patch(a[j],a[j+1],b[j+1],b[j],"vado")
 			continue
+		var reach := seed_n in [40,41,42] and a[0].x>-785 and a[0].x<-526
+		var shelf := Cauce.Descenso.bank(a[0].x) if reach else -1
+		var x0 := a[0].x
+		var merge := (x0>=-741 and x0<-732) or (x0>=-621 and x0<-612) or (x0>=-557 and x0<-551)
+		if reach:
+			_ribazo(a,b,shelf,river)
 		for j in 7:
 			if j==3:
+				continue
+			if reach and merge and j in [shelf,0 if shelf==1 else 6]:
+				_patch(a[j],a[j+1],b[j+1],b[j],"camino")
+				continue
+			if j==shelf:
+				_rodadas(a[j],a[j+1],b[j+1],b[j])
+				continue
+			if reach and j in [2,4]:
+				_patch(a[j],a[j+1],b[j+1],b[j],"guijo" if shelf==j-1 or shelf==j+1 else "lecho")
 				continue
 			_patch(a[j],a[j+1],b[j+1],b[j],"escollera" if j!=2 and j!=4 and _en_escollera(a[0]) else ("talud" if j in [0,6] else "orilla"))
 		# the bed: green, with the bare thread the water leaves winding along it
@@ -197,26 +243,33 @@ func _orillas(list: Array,table: Array,seed_n: int,side := "n") -> void:
 		var sb := 0.5+0.2*sin((b[3].x+b[3].z)*0.09)
 		var wa := 0.13+0.05*sin((a[3].x-a[3].z)*0.17)
 		var wb := 0.13+0.05*sin((b[3].x-b[3].z)*0.17)
+		if reach:
+			wa *= .64+.39*sin(a[3].x*.37)
+			wb *= .64+.39*sin(b[3].x*.37)
 		var cuts := [[0.0,0.0],[sa-wa,sb-wb],[sa+wa,sb+wb],[1.0,1.0]]
 		for k in 3:
 			_patch(a[3].lerp(a[4],cuts[k][0]),a[3].lerp(a[4],cuts[k+1][0]),b[3].lerp(b[4],cuts[k+1][1]),b[3].lerp(b[4],cuts[k][1]),
-				("guijo" if stony else "fango") if k==1 else "lecho")
+				("guijo" if stony else "fango") if k==1 else ("guijo" if reach else "lecho"))
 		var ln := a[3].distance_to(b[3])
 		for k in roundi(ln*_junco(x)*5.0):
 			var j: int = 3 if rng.randf()<0.5 else (2 if rng.randf()<0.5 else 4)
 			var p: Vector3 = a[j].lerp(a[j+1],rng.randf())
 			p = p.lerp(b[j].lerp(b[j+1],rng.randf()),rng.randf())
-			reeds.append([_down(p)-Vector3.UP*0.05,rng.randf_range(0.45,1.05),REED[rng.randi()%4]*rng.randf_range(0.8,1.05)])
+			var reed := [_down(p)-Vector3.UP*0.05,rng.randf_range(0.45,1.05),REED[rng.randi()%4]*rng.randf_range(0.8,1.05)]
+			if not reach or (j!=3 and abs(j-shelf)>1 and k%3==0):
+				reeds.append(reed)
 		for k in roundi(ln*4.2):
 			var j: int = [0,1,3,5,6][rng.randi()%5]
 			var g := rng.randf()
 			var p: Vector3 = a[j].lerp(a[j+1],g).lerp(b[j].lerp(b[j+1],g),rng.randf())
-			grass.append([_down(p)-Vector3.UP*0.03,rng.randf_range(0.5,1.3),(BLADE if rng.randf()<0.62 else REED)[rng.randi()%4]*rng.randf_range(0.85,1.15)])
-		if stony:
+			var tuft := [_down(p)-Vector3.UP*0.03,rng.randf_range(0.5,1.3),(BLADE if rng.randf()<0.62 else REED)[rng.randi()%4]*rng.randf_range(0.85,1.15)]
+			if not reach or (j!=3 and j!=shelf):
+				grass.append(tuft)
+		if stony and not reach:
 			for k in 3:                                       # stones and lumps of old concrete
 				var p: Vector3 = a[3].lerp(a[4],rng.randf()).lerp(b[3].lerp(b[4],rng.randf()),rng.randf())
 				ball(_down(p),rng.randf_range(0.14,0.42),0xa39a88 if k else 0xb8b2a4,0.55,6,4)
-		elif i%9==4 and x<-100.0:                             # a bush at the water's edge
+		elif i%9==4 and x<-100.0 and not reach:              # a bush at the water's edge
 			var j := 2 if i%2==0 else 5
 			var p := _down(a[j].lerp(b[j],0.5))
 			for k in 3:

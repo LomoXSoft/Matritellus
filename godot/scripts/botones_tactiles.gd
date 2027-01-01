@@ -146,6 +146,9 @@ func button_text(value: String, p: Vector2, r: float, big: bool, col: Color) -> 
 func button(action: String, caption: String, p: Vector2, r: float, big: bool, small: bool, held := false, locked := false) -> void:
 	if small:
 		shortcut("close" if action in ["map","cam_mode"] and caption == Loc.t("tch_close") else action, p, r, caption, held)
+	elif big and action == "unavailable":
+		disc(p, r, Color("eee9dc"), Color("918878"))
+		button_text(caption, p, r, true, Color("746e63"))
 	elif big:
 		var face := Color("f7e1a6") if held else Color(CREAM, 0.95)
 		disc(p, r, Color("d8edc1") if locked else face, DEEP)

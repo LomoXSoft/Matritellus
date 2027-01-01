@@ -31,6 +31,7 @@ var countdown := 0.0
 var result := ""
 var _previous := Vector2.ZERO
 var _last_line := -1
+var _last_hondo := -1
 var _banner: Label
 var _leading := false
 
@@ -62,10 +63,14 @@ func _choose(g, n, prior: String, action: String) -> void:
 		start(g,action=="duel")
 
 func start(g, duel := false, route := -1, heat := -1) -> void:
-	if active or heat>=Cup.NAMES.size() or (heat>=0 and (not duel or heat>Cup.progress(g))):
+	if active or (heat>=0 and (not duel or not Cup.unlocked(g,heat))):
 		return
 	stage = heat
-	origin = Cup.EAST if stage==Cup.REVERSE else START
+	origin = START
+	if stage==Cup.REVERSE:
+		origin = Cup.EAST
+	elif stage==Cup.HONDO:
+		origin = Cup.NORTH
 	points = Cup.course(stage,POINTS)
 	_return = {"p":g.player.p,"h":g.player.h,"yaw":g.cam_yaw,"pos":g.cam_pos,"look":g.cam_look,"beacon":g.beacon.visible}
 	active = true
@@ -79,13 +84,20 @@ func start(g, duel := false, route := -1, heat := -1) -> void:
 	g.beacon.hide()
 	g.arrow.hide()
 	MapData.clear_route()
-	ramps.setup(g, edition if stage<0 else stage, origin, stage==Cup.REVERSE)
+	if stage==Cup.HONDO:
+		g.props.get_node("DescensoHondo").race_open = true
+	else:
+		# Keep the original ramps of the final when adding heats.
+		var layout := 2 if stage==Cup.FINAL else stage
+		ramps.setup(g, edition if stage<0 else layout, origin, stage==Cup.REVERSE)
 	edition += 1
 	lights.create(g)
 	_advance_lights(g)
 	_loan = Rula.new(Rula.Livery.RED_27)
 	Fleet.build_ride(g.recadera, _loan, false)
 	var f := (Vector2(115,-164.6) if stage==Cup.REVERSE else (POINTS.back() as Vector2)) - origin
+	if stage==Cup.HONDO:
+		f = Vector2(82.3,-281.3)-origin
 	var heading := atan2(f.x,f.y)
 	_loan.global_transform = Transform3D(Basis(Vector3.UP,heading),Vector3(origin.x,MapData.foot(origin),origin.y))
 	g.recadera.mount(_loan)
@@ -103,7 +115,13 @@ func start(g, duel := false, route := -1, heat := -1) -> void:
 			choice = (choice+1+randi_range(0,1))%3
 		if route>=0:
 			choice = route
-		if stage>=0:
+		if stage==Cup.HONDO:
+			# Vary the duel on retries. Tests can request either line.
+			choice = Driver.Line.BANK if _last_hondo!=Driver.Line.BANK else Driver.Line.TRAILERS
+			if route in [Driver.Line.BANK,Driver.Line.TRAILERS]:
+				choice = route
+			_last_hondo = choice
+		elif stage>=0:
 			choice = Driver.Line.PALLETS if stage==Cup.FINAL else Driver.Line.STREET
 		else:
 			_last_line = choice
@@ -193,6 +211,8 @@ func _duel_tick(g, dt: float) -> void:
 		index += 1
 		if index<points.size():
 			_advance_lights(g)
+			if stage==Cup.HONDO and index==5:
+				g.hud.toast(Loc.t("cup_fork"),3.6)
 			if stage==Cup.FINAL and index==POINTS.size():
 				g.hud.toast(Loc.t("cup_last"),2.0)
 	if theirs or index==points.size():
@@ -273,6 +293,8 @@ func close(g, finished := false, restore := true) -> void:
 	lights.clear()
 	g.hud.minimap.race_lights = []
 	g.hud.bigmap.race_lights = []
+	if stage==Cup.HONDO:
+		g.props.get_node("DescensoHondo").race_open = false
 	ramps.clear(g)
 	_slot.hide()
 	_slot.queue_free()

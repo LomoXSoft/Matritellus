@@ -33,8 +33,7 @@ TOKS = re.compile(r'\{[A-Za-z_]+\}')
 SAME = ('n_', 'nombres_', 'motes_', 'ar_q_')
 MEANT = {'ep_log_hecho',                                  # («y sus gorrinos»: castellano.py reads «y sus» as Manchego)
          'dog_hit_seen',                                  # (a «bolo» here is a skittle)
-         'co_obj_fel',                                    # («sus perchos»: his, not «os»)
-         'ro_q_nn', 'ro_q_q', 'ro_q_v'}                   # (the rosco asks what the local word means: it stays; the meanings are Castilian)
+         'co_obj_fel'}                                    # («sus perchos»: his, not «os»)
 
 
 def md5(v):
@@ -63,7 +62,10 @@ def problems(key, new, es):
 
 def left(key, new):
     """what still reads as Manchego"""
-    if key.startswith(SAME) or key in MEANT:
+    if key.startswith("ro_q_") and isinstance(new, list):
+        # The first item is the Manchego term itself, even in Castilian.
+        new = new[1:]
+    elif key.startswith(SAME) or key in MEANT:
         return []
     return ['%s: still Manchego? %s  ->  %s' % (key, s, conv(s)) for s in strings(new) if conv(s) != s]
 
@@ -81,6 +83,9 @@ def main():
     if '--draft' in sys.argv:
         def go(v): return [go(x) for x in v] if isinstance(v, list) else conv(v)
         out = {k: tx[k]['es'] if k.startswith(SAME) else go(tx[k]['es']) for k in pending}
+        for k in pending:
+            if k.startswith("ro_q_") and isinstance(out[k], list):
+                out[k][0] = tx[k]['es'][0]
         Path(files[0]).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
         print('%d keys to read and merge: %s' % (len(out), files[0]))
         return

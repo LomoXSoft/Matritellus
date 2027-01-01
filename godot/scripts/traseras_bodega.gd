@@ -3,7 +3,7 @@ extends "res://scripts/prolongacion.gd"
 ## 24 Dec 2026: «Y siguiente»). From the back street the map had an empty field between a few sheds; there stands the
 ## depot's yard with its tanks. From Street View (November 2024), the IGN's aerial photo and Catastro's plots:
 ##   calle     the long rendered wall with its ribbed sheet on top, from the depot's big nave to the lane
-##   patio     the yard and its 68 steel tanks: nobody can walk into it, they are seen over the walls
+##   patio     the 68 steel tanks and the unloading lane (salto_vendimia.gd)
 ##   callejon  the brown gate, the brick plot with its green gate, the dirt lane, the beige brick sheds south of it
 ##   este      across the street: the grey walls, the block nave and its solar panels, the white and blue nave, the plot
 ##   frente    on the Carretera de Villacañas: the brown gate that shuts the yard
@@ -31,10 +31,17 @@ const ANEJO := [Vector2(562.42, -472.11), Vector2(571.37, -473.39), Vector2(572.
 const PARDA := [Vector2(556.9, -509.6), Vector2(558.3, -524.4), Vector2(567.8, -531.6), Vector2(577.2, -520.4)]
 const SENDA := [Vector2(555.95, -527.0), Vector2(566.8, -537.4)]      # (from here on it is industrial_antigua.gd's: the aerial photo has the wall along the dirt way)
 const FAROLAS_T := {"este": [Vector2(553.35, -517.0), Vector2(545.75, -475.0), Vector2(537.75, -427.0)]}
-const POSTES_T := {"este": [Vector2(554.9, -512.0), Vector2(551.2, -484.0 - 10.4), Vector2(543.3, -449.0)]}
+const POSTES_T := {"este": [Vector2(554.9, -512.0), Vector2(553.55, -499.7), Vector2(543.3, -449.0)]}
+const SOLAR_A := Vector2(564.8 - 0.17257 * (578.5 - 498.55),-498.55)
+const SOLAR_B := Vector2(547.72,-489.95)
 const RENDER := 3.0                      # the long wall, and the sheet over it
 const SHEET := 1.35
 const MARRON := 0x5b3f33
+const BACK_LOW := -492.45
+const BACK_HIGH := -496.2
+const FRONT_A := Vector2(360.4, -582.2)
+const FRONT_B := Vector2(350.82, -574.88)
+var loading_gate := {}
 const ACERO := 0x616d77
 
 static func quita(ends: Vector4) -> bool:
@@ -84,6 +91,16 @@ func build_part(world, which: String) -> void:
 	for i in range(1, EJE.size()):
 		lane.append([EJE[i - 1], EJE[i], 3.75])
 	_build_street_shell()
+	# Moving parts must be built on a cache hit too. The fixed piers belong
+	# to the street, and the corrugated doors roll behind them on the inside.
+	if which == "frente":
+		var dir := FRONT_A.direction_to(FRONT_B)
+		_loading_door(FRONT_A + dir * 2.75, FRONT_A + dir * 8.65, 2.7, true)
+	elif which == "callejon":
+		_loading_door(w(BACK_LOW), w(BACK_HIGH), 2.95, false)
+	elif which == "este":
+		var dir := SOLAR_A.direction_to(SOLAR_B)
+		_loading_door(SOLAR_A + dir*.45, SOLAR_A + dir*5.65, 2.6, true, 0x513b33)
 	for p: Vector2 in FAROLAS_T.get(parte, []):
 		_lamp(p)
 		home()
@@ -192,6 +209,13 @@ func _tanque(t: Array, rail: bool, tone := 0) -> void:
 	var p := Vector3(at.x, low - 0.3, at.y)
 	var top := Vector3(at.x, _h(at) + hh, at.y)
 	hh = top.y - p.y
+	var shell := CylinderShape3D.new()
+	shell.radius = r
+	shell.height = hh
+	var cs := CollisionShape3D.new()
+	cs.shape = shell
+	cs.position = (p + top) * 0.5
+	_solids().add_child(cs)
 	var n := 24 if r > 3.0 else 16
 	var metal := [0x929ea9, 0xc9ced1, 0x74818d, 0xaeb1b1, 0x68727a]
 	if tone == 1:
@@ -247,6 +271,36 @@ func _escala(t: Array, angle: float) -> void:
 	for j in floori(tall / 0.42):
 		box(-0.29, 0.25 + j * 0.42, -0.02, 0.58, 0.04, 0.04, ACERO)
 	home()
+
+func _loading_door(a: Vector2, b: Vector2, tall: float, split: bool, paint := MARRON) -> void:
+	var ln := face(a, b)
+	var y := _span(a, b)
+	var centre := _xf * Vector3(ln * .5, y.x + .045, -.52)
+	var rail := _xf.basis
+	var saved := body
+	home()
+	var check := PhysicsShapeQueryParameters3D.new()
+	var volume := BoxShape3D.new()
+	volume.size = Vector3(ln + .35, 3.8, 2.8)
+	check.shape = volume
+	check.transform = Transform3D(rail, centre + Vector3.UP * 1.4)
+	check.collision_mask = 2
+	loading_gate = {"p":Vector2(centre.x,centre.z), "basis":rail, "check":check, "slide":0.0, "leaves":[]}
+	var width := ln * .5 if split else ln
+	var h := tall + y.y - y.x - .055
+	for side: int in ([-1,1] if split else [1]):
+		var leaf := AnimatableBody3D.new()
+		leaf.collision_mask = 0
+		var origin := centre + rail.x * (width * .5 * side if split else 0.0)
+		leaf.transform = Transform3D(rail, origin)
+		add_child(leaf)
+		body = leaf
+		_gate(-width*.5, 0, width, h, paint, side == 1)
+		solid(Vector3(0, h*.5, 0), Vector3(width+.025, h+.16, .11))
+		_commit_merged(leaf)
+		loading_gate.leaves.append([leaf, origin, rail.x * (width+.06) * side])
+	body = saved
+	runs.append([a,b])
 
 ## two leaves of ribbed sheet between posts, shut
 func _portalon(a: Vector2, b: Vector2, tall: float, hex: int, frame: int, bar_top := 0.0, back := 0.0) -> void:
@@ -322,6 +376,7 @@ func _suelo_patio() -> void:
 		var poly := pts(flat)
 		_lay(Array(poly), "asfalto_viejo", 0.02)
 		_no_furniture(ccw(Array(poly)))
+	_lay([Vector2(522,-496.46),Vector2(531,-491.98),w(-491.98),w(-496.7)], "asfalto_viejo")
 
 func _obra_patio() -> void:
 	for t: Array in Lista.BATERIA + Lista.NUEVOS + Lista.FILA + Lista.PONIENTE + Lista.NORTE + Lista.SUR:
@@ -356,6 +411,7 @@ func _obra_patio() -> void:
 			p.y = -503.6 + (x - 501.0) * 0.12
 		var y := _h(p)
 		bar(Vector3(p.x, y - 0.3, p.y), Vector3(p.x, y + 4.35, p.y), 0.14, 0.14, 0x7c868e)
+		solid(Vector3(p.x,y+2.1,p.y),Vector3(.16,4.55,.16))
 		if prev != Vector2.INF:
 			for k in 3:
 				bar(MapData.at(prev + Vector2(0, 0.2 * (k - 1)), 4.42), MapData.at(p + Vector2(0, 0.2 * (k - 1)), 4.42), 0.12, 0.12, 0xd3d8da)
@@ -365,11 +421,19 @@ func _obra_patio() -> void:
 	_pared(Vector2(468.75, -494.2), Vector2(474.8, -494.5), 2.6, "revoco")
 	_pared(Vector2(474.85, -494.55), Vector2(474.85, -500.35), 2.6, "revoco")
 	_pared(Vector2(474.85, -500.4), Vector2(485.1, -499.9), 2.6, "revoco")
-	_pared(Vector2(509.65, -496.15), Vector2(536.9, -496.75), 2.9, "revoco")
+	# The dogleg fences off the neighbour's yard, including its green gate.
+	_pared(Vector2(509.65,-496.15), Vector2(522,-496.46), 2.9, "revoco")
+	_pared(Vector2(522,-496.46), Vector2(531,-491.98), 2.9, "revoco")
+	_pared(Vector2(531,-491.98), w(-491.98), 2.9, "revoco")
 	home()
 
 # ---------------- the brick plot and the lane ----------------
 func _suelo_callejon() -> void:
+	# Concrete threshold across the narrow earth strip behind the pavement.
+	var apron := Vector2(.985,.17)
+	var left := w(BACK_LOW+.51)
+	var right := w(BACK_HIGH-.51)
+	_lay([left-apron*.16,right-apron*.16,right+apron*.43,left+apron*.43],"cemento_viejo",.012)
 	# the lane goes west between the yards; its mouth reaches the pavement
 	var lane_w := [w(-477.35), w(-467.85), Vector2(514.0, -468.15), Vector2(486.0, -468.15), Vector2(470.9, -468.4), Vector2(470.9, -476.4), Vector2(485.0, -476.6), Vector2(512.0, -476.75)]
 	_lay(lane_w, "tierra_n4", 0.02)
@@ -378,18 +442,18 @@ func _suelo_callejon() -> void:
 func _obra_callejon() -> void:
 	var a := w(-496.55)
 	# the concrete portal with its brown gate, a little back
-	_pilar(w(-496.2), a, 0.36, 3.5, 0.5, "gris")
-	_pilar(w(-492.95), a, 0.5, 3.5, 0.5, "gris")
-	var g0 := w(-493.45)
-	var g1 := w(-496.2)
-	_portalon(g0, g1, 2.95, MARRON, 0x4a342b, 0.0, 0.22)
+	_pilar(w(BACK_HIGH), a, 0.52, 3.5, 0.5, "gris")
+	_pilar(w(BACK_LOW+.5), a, 0.51, 3.5, 0.5, "gris")
+	var g0 := w(BACK_LOW)
+	var g1 := w(BACK_HIGH)
 	face(g0, g1)
 	var y := _span(g0, g1)
 	box(-0.02, y.y + 2.97, -0.45, g0.distance_to(g1) + 0.04, 0.5, 0.46, "gris")
+	solid(_xf * Vector3(g0.distance_to(g1)*.5,y.y+3.22,-.22),Vector3(g0.distance_to(g1),.5,.46),_xf.basis.get_euler().y)
 	# the brick wall, the pipe that goes up it, the green gate between its piers
 	var b0 := w(-483.6)
-	_pared(b0, w(-493.0), 2.75, "ladrillo_tapia", 0x9c8672)
-	_cinta(b0, w(-493.0), -0.5, 0.18, 0.012, "gris")
+	_pared(b0, w(BACK_LOW+.45), 2.75, "ladrillo_tapia", 0x9c8672)
+	_cinta(b0, w(BACK_LOW+.45), -0.5, 0.18, 0.012, "gris")
 	_cinta(w(-485.1), w(-485.18), 0.0, 2.7, 0.03, 0x55504a)
 	_portalon(w(-478.95), w(-483.2), 2.75, 0x3f7d4a, 0x2f5f39, 0.42)
 	_pilar(w(-483.2), b0, 0.42, 3.0, 0.4, "gris")
@@ -432,6 +496,16 @@ func _obra_callejon() -> void:
 
 # ---------------- across the street ----------------
 func _suelo_este() -> void:
+	# From the gate to the first tyre marks. The far end of this apron
+	# blends into the bank, well before the open bays of the panel shed.
+	var apron := [SOLAR_A-Vector2(1.13,0),SOLAR_B,Vector2(556.4,-487.8),Vector2(564,-491.2),
+		Vector2(567.2,-493.8),Vector2(565.6,-500.3),Vector2(561,-502.9),Vector2(552,-501)]
+	_lay(apron,"cemento_viejo",.018)
+	_no_furniture(ccw(apron))
+	var floor_bays := [Vector2(587,-493.4),Vector2(589,-484.8),Vector2(615.95,-489.3),
+		Vector2(614.65,-497.42),Vector2(605,-497.4),Vector2(593.2,-498.5)]
+	_lay(floor_bays,"asfalto_viejo",.027)
+	_no_furniture(ccw(floor_bays))
 	# the two dirt ways, and the concrete at the plots' gates
 	var way := [e(-476.0) + Vector2(1.2, 0.0), Vector2(556.9, -477.9), Vector2(575.0, -481.0), Vector2(576.0, -474.6), Vector2(544.6, -470.0)]
 	_lay(way, "tierra_n4", 0.02)
@@ -445,18 +519,41 @@ func _suelo_este() -> void:
 
 func _obra_este() -> void:
 	# the grey wall, along the street and round by the dirt way, up to the nave of the solar panels
-	_pared(e(-527.0), e(-498.6), 2.35, "revoco")
+	_pared(e(-527.0), SOLAR_A, 2.35, "revoco")
 	_cinta(e(-527.0), e(-498.6), -0.5, 0.95, 0.02, "revoco_bajo")
 	for i in range(1, SENDA.size()):
 		_pared(SENDA[i], SENDA[i - 1], 2.35, "revoco")
 	# its gate, in the splay down to the block nave
-	var s0 := e(-498.55)
-	var s1 := Vector2(547.72, -489.95)
-	var d := (s1 - s0).normalized()
+	var s0 := SOLAR_A
+	var s1 := SOLAR_B
+	var d := s0.direction_to(s1)
 	_pilar(s0, s1, 0.45, 2.95, 0.45, "gris")
-	_portalon(s0 + d * 0.45, s0 + d * 5.65, 2.6, 0x4b4f53, 0x3a3d40)
 	_pilar(s0 + d * 5.65, s1, 0.45, 2.95, 0.45, "gris")
-	_pared(s0 + d * 6.1, s1, 2.35, "revoco")
+	# Finish inside the existing block corner. Stopping at the surveyed
+	# gate line (s1) left daylight between this return and the workshop.
+	var join: Vector2 = BLOQUES[1] + Vector2(.12,.07)
+	_pared(s0 + d * 6.1, join, 2.65, "revoco")
+	_cinta(s0 + d * 6.1, join, -.35, .92, .012, "revoco_bajo")
+	# Convex mirror and the faded no-smoking sign on the south pier.
+	var pier := s0+d*5.65
+	var base := _span(pier,pier+d*.45).y
+	face(pier,s1)
+	var frame := _xf
+	box(.16,base+3,-.24,.13,.25,.13,0x423930)
+	_xf = frame*Transform3D(Basis(Vector3.UP,-.37)*Basis(Vector3.RIGHT,1.66),Vector3(.22,base+3.34,-.16))
+	drum(Vector3.ZERO,.29,.29,.09,0x413839,18)
+	drum(Vector3(0,.09,0),.262,.262,.015,0x53616b,18)
+	drum(Vector3(-.065,.105,-.095),.08,.08,.008,0x82919a,12)
+	_xf = frame
+	box(.073,base+1.35,.052,.30,.41,.018,0xf5ebd6)
+	box(.076,base+1.35,.071,.294,.10,.01,0x9f392b)
+	_xf = frame*Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3(.22,base+1.60,.075))
+	drum(Vector3.ZERO,.119,.119,.012,0xb03d2c,14)
+	drum(Vector3(0,.012,0),.093,.093,.008,0xf4ebda,14)
+	_xf = frame
+	box(.14,base+1.572,.096,.155,.026,.008,0x303636)
+	bar(Vector3(.15,base+1.675,.107),Vector3(.29,base+1.52,.107),.018,.019,0xb03d2c)
+	home()
 	# the block nave: vents under the eave, brick to the lane
 	var hi := -INF
 	for p: Vector2 in BLOQUES:
@@ -479,7 +576,11 @@ func _obra_este() -> void:
 	for p: Vector2 in PLACAS:
 		hi = maxf(hi, _h(p))
 	top = hi + 4.2
-	_caja(PLACAS, top, "revoco", "fibro", 0x8b9396)
+	# Keep the original roofline and gable. The last three bays are a
+	# drive-through loading shed, not a convex hull enclosing the whole plot.
+	var cut := 0.552
+	_caja([PLACAS[0],PLACAS[1],PLACAS[1].lerp(PLACAS[2],cut),PLACAS[0].lerp(PLACAS[3],cut)], top, "revoco", "fibro", 0x8b9396)
+	_bays(top, cut)
 	home()
 	for i in 4:
 		for j in 2:
@@ -488,10 +589,10 @@ func _obra_este() -> void:
 				var v: Vector2 = (PLACAS[0] as Vector2).lerp(PLACAS[3], q[0]).lerp((PLACAS[1] as Vector2).lerp(PLACAS[2], q[0]), q[1])
 				c.append(Vector3(v.x, top + 0.13, v.y))
 			quad(c[0], c[1], c[2], c[3], 0x31435c, Vector3.UP)
-	l = _lado(PLACAS[3], PLACAS[0], Vector2(586.0, -488.0))
+	l = _lado(PLACAS[0].lerp(PLACAS[3],cut), PLACAS[0], Vector2(586.0, -488.0))
 	ln = face(l[0], l[1])
-	for k in 9:                                   # its open bays, dark, between the posts
-		box(2.0 + k * 6.4, top - 1.75, 0.005, 5.6, 1.35, 0.02, 0x3a3c3e)
+	for k in 5:                                   # clerestory of the enclosed part
+		box(.7 + k * 6.4, top - 1.75, 0.005, 5.6, 1.35, 0.02, 0x3a3c3e)
 	# the white and blue nave, its side of brick to the lane, the wall that goes on
 	hi = -INF
 	for p: Vector2 in BLANCA_T:
@@ -542,6 +643,15 @@ func _obra_este() -> void:
 	var out := Vector2(-0.985, -0.17)
 	_matas([[e(-526.6) + out * 0.13, e(-499.0) + out * 0.13, 1.4], [e(-436.0) + out * 0.13, e(-414.4) + out * 0.13, 0.9], [Vector2(558.0, -477.3), Vector2(575.0, -480.2), 0.4],
 		[Vector2(546.0, -470.7), Vector2(575.0, -474.9), 0.45], [Vector2(552.0, -443.0), Vector2(566.0, -434.0), 0.5], [Vector2(561.4, -543.2), Vector2(580.6, -557.4), 0.7], [Vector2(568.2, -538.6), Vector2(585.0, -549.4), 0.8]], 1303)
+	# Dry verge alongside the rubble yard. Keep the two wheel tracks clear.
+	_matas([[Vector2(653.1,-485.4),Vector2(665.4,-483.9),.29],
+		[Vector2(652.8,-486.2),Vector2(665,-484.8),.43],
+		[Vector2(645.8,-495.5),Vector2(665.3,-491.2),.36],
+		[Vector2(648.1,-496.3),Vector2(663.1,-492.8),.42]],1447)
+	var shrub := Vector2(655.4,-484.6)
+	for i in 7:
+		var bush := shrub + Vector2.from_angle(i*2.35)*(.16*i)
+		ball(MapData.at(bush,.29),.72-.04*i,0x778449 if i%2 else 0x606f40,1.13,7,4)
 	# who strolls along here goes round the lamps and the two naves that stand out into the pavement (MapData.walk_line)
 	for q: Array in [[BLOQUES[0], BLOQUES[1]], [BLANCA_T[0], BLANCA_T[1]], [s1, s0.lerp(s1, 0.5)], [q0, q0.lerp(e(-445.0), 0.5)]]:
 		MapData.keep_walk_clear(PackedVector2Array([q[0], q[1], (q[1] as Vector2) + Vector2(0.5, 0), (q[0] as Vector2) + Vector2(0.5, 0)]))
@@ -551,6 +661,56 @@ func _obra_este() -> void:
 		_pole(p)
 	_wires()
 
+func _bays(top: float, cut: float) -> void:
+	var a: Vector2 = PLACAS[0].lerp(PLACAS[3],cut)
+	var b: Vector2 = PLACAS[1].lerp(PLACAS[2],cut)
+	var end: Vector2 = PLACAS[3]
+	var outer: Vector2 = PLACAS[2]
+	var span := face(a,end)
+	var turn := _xf.basis.get_euler().y
+	var tf := _xf
+	var depth := a.distance_to(b)
+	var steel := 0x4a5a61
+	box(0,top-.17,0,span,.22,depth,"fibro")
+	solid(tf*Vector3(span*.5,top-.065,depth*.5),Vector3(span,.23,depth),turn)
+	# Full-height blockwork at the roadside gable retains the old silhouette.
+	var lo := minf(_h(end),_h(outer))-.25
+	box(span-.22,lo,0,.24,top-lo,depth,"ladrillo_tapia")
+	var ridge := Vector3(span+.02,top+.68,depth*.5)
+	for side in [0.0,depth]:
+		var edge := Vector3(span+.02,top,side)
+		if side==0:
+			tri(edge,ridge,Vector3(span+.02,top,depth-side),"ladrillo_tapia",Vector3.RIGHT)
+		bar(edge,ridge,.16,.13,0x846355)
+		box(span-.13,lo,side-.08,.21,top-lo,.16,0xa69e8c)
+	box(span-.08,lo,0,.16,.72,depth,"revoco_bajo")
+	solid(tf*Vector3(span-.105,(top+lo)*.5,depth*.5),Vector3(.24,top-lo,depth),turn)
+	for z: float in [.14,depth-.14]:
+		box(0,top-.65,z-.16,span,.7,.32,0x939da1)
+		box(0,top-.69,z-.18,span,.11,.36,steel)
+		for x: float in [0.26, 19.65 if z<1 else 9.4, span-.42]:
+			var foot := tf*Vector3(x,0,z)
+			var y := _h(Vector2(foot.x,foot.z))-.08
+			box(x-.15,y,z-.15,.3,top-y-.4,.3,steel)
+			box(x-.24,y,z-.24,.48,.86,.48,0xb7af9f)
+			for j in 4:
+				box(x-.168,y+.87+j*.23,z-.168,.336,.23,.336,0xe5b747 if j%2 else 0x343737)
+			solid(foot+Vector3.UP*((top+y)*.5),Vector3(.46,top-y,.46),turn)
+			var brace := 1.0 if x<span*.5 else -1.0
+			bar(Vector3(x,top-1.6,z),Vector3(x+brace*1.25,top-.63,z),.14,.16,steel)
+	# Steel trusses, galvanised joists and two old strip lights under the panels.
+	for j in 6:
+		var x := .15+j*(span-.3)/5.0
+		box(x-.08,top-1.02,0,.16,.13,depth,steel)
+		for k in 10:
+			bar(Vector3(x,top-(.95 if k%2 else .2),depth*k/10),Vector3(x,top-(.2 if k%2 else .95),depth*(k+1)/10),.063,.06,steel)
+		if j in [2,4]:
+			box(x-.13,top-1.11,2.77,.26,.12,2.3,0x232e31)
+			box(x-.10,top-1.14,2.85,.2,.04,2.14,0xfff0cc)
+	for i in 4:
+		box(0,top-.31,1.15+i*1.84,span,.16,.095,steel)
+	home()
+
 ## a front of breeze blocks on the frame being built, `ln` long, up to `top`
 func _block_front(ln: float, lo: float, top: float, z: float) -> void:
 	var u := ln / 1.6
@@ -559,11 +719,19 @@ func _block_front(ln: float, lo: float, top: float, z: float) -> void:
 
 # ---------------- the gate on the Carretera de Villacañas ----------------
 func _suelo_frente() -> void:
-	home()
+	# The kerb is not parallel with the wall. Tuck both ends of the drive
+	# under the old paving and meet the yard behind the sliding leaves.
+	var d := FRONT_A.direction_to(FRONT_B)
+	var n := -d.orthogonal()
+	_lay([FRONT_A-d*.15-n*.1,FRONT_B+d*.10-n*.1,
+		FRONT_B+d*.28+n*2.23,FRONT_A-d*.07+n*3.16],"cemento_viejo",.012)
+	for x: float in [2.4,5.7,9.0]:
+		var p := FRONT_A+d*x
+		bar(MapData.at(p+n*.62,.018),MapData.at(p+n*(3.04-x*.075),.018),.02,.009,0x897f74)
 
 func _obra_frente() -> void:
-	var a := Vector2(360.4, -582.2)
-	var b := Vector2(350.82, -574.88)
+	var a := FRONT_A
+	var b := FRONT_B
 	var d := (b - a).normalized()
 	var ln := a.distance_to(b)
 	for q: Array in [[0.0, 2.3], [9.1, ln]]:
@@ -574,7 +742,6 @@ func _obra_frente() -> void:
 	for q: float in [2.3, 8.65]:
 		_pilar(a + d * q, b, 0.45, 3.0, 0.4, "blanco", 0xb98f76)
 		_cinta(a + d * (q - 0.01), a + d * (q + 0.46), -0.5, 0.62, 0.062, 0x1f45a8)
-	_portalon(a + d * 2.75, a + d * 8.65, 2.7, MARRON, 0x4a342b)
 	# the metre between the white wall that was there and the depot
 	_pared(Vector2(373.93, -593.33), Vector2(373.26, -592.66), 2.5, "blanco", 0xb98f76)
 	_cinta(Vector2(373.93, -593.33), Vector2(373.26, -592.66), -0.5, 0.62, 0.012, 0x1f45a8)

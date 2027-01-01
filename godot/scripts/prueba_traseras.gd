@@ -45,7 +45,7 @@ func run(t, g) -> void:
 				if MapData.road_edge_dist(m) < 0.0:
 					bad += " on the road (%.0f, %.0f)" % [m.x, m.y]
 	t._check(n_walls >= 35 and bad == "", "%d walls and gates are solid and off the road%s" % [n_walls, bad])
-	# nobody gets into the yard: from its middle, a flood of steps never reaches the streets
+	# With the loading gates at rest there must be no other way out.
 	var tanks: Array = L.BATERIA + L.NUEVOS + L.GRANDES + L.FILA + L.PONIENTE + L.NORTE + L.SUR + L.FRENTE + L.VERDE
 	var seen := {}
 	var todo: Array = [Vector2i(255, -270)]        # (in cells of two metres)
@@ -67,6 +67,14 @@ func run(t, g) -> void:
 				out = " by (%.0f, %.0f)" % [q.x, q.y]
 				break
 	t._check(out == "" and seen.size() > 2000, "the yard is shut (%d m2 inside%s)" % [seen.size() * 4, out])
+	t._check(not seen.has(Vector2i(264,-244)), "The loading lane keeps out of the brick plot")
+	var solid_tanks := 0
+	for tank: Array in tanks:
+		var centre := Vector2(tank[0],tank[1])
+		var r := float(tank[2])
+		if t._parcel_wall(space,centre+Vector2.RIGHT*(r+.18),centre+Vector2.RIGHT*(r-.18)):
+			solid_tanks += 1
+	t._check(solid_tanks==68,"%d tanks have a solid shell"%solid_tanks)
 	bad = ""
 	for k: Array in tanks:
 		if MapData.road_edge_dist(Vector2(k[0], k[1])) < float(k[2]) + 1.0:
@@ -82,7 +90,7 @@ func run(t, g) -> void:
 			var o: Vector2 = (m - mid).normalized()
 			if not t._parcel_wall(space, m + o * 1.0, m - o * 1.0):
 				bad += " (%.0f, %.0f)" % [m.x, m.y]
-	t._check(bad == "", "nobody walks into the five buildings%s" % bad)
+	t._check(bad == "", "the four buildings and enclosed portion of the solar shed are solid%s" % bad)
 	# the pavement under the long wall, the lane, the two dirt ways, the open plot
 	bad = ""
 	var ways := [[S.w(-589.0) + Vector2(0.8, 0.1), S.w(-560.0) + Vector2(0.8, 0.1), S.w(-520.0) + Vector2(0.8, 0.1), S.w(-478.0) + Vector2(0.8, 0.1), S.w(-430.0) + Vector2(0.8, 0.1)],

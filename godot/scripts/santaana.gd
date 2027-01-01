@@ -437,6 +437,8 @@ func _friar(at: Vector3) -> void:
 	var figure: Node3D = who.vis
 	who.remove_child(figure)
 	who.free()
+	# The bronze friar is static scenery, not a neighbour tracking doorways.
+	figure.set_script(null)
 	var bronze := StandardMaterial3D.new()
 	bronze.albedo_color = Color(0.5, 0.36, 0.2)
 	bronze.metallic = 0.7

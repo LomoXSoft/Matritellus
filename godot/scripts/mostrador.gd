@@ -41,7 +41,8 @@ const EVERY := 0.5
 ## the cashiers and waiters with no name (the user's answers, 10 Dec 2026): [look, voice]
 const CLERKS := {
 	"boyo": [{"top":1,"shirt":0x236b61,"hair":0x261910,"skin":0xbd8055,"build":.86,"hair_style":13,"brows":1,"face":0,"hat":""},"adult_m"],
-	"frutera_cajal": [{"top":0,"shirt":0xfdf6ec,"mandil":0x2f9a4a,"hair":0x5c3122,"hair_style":15,"lashes":1},"adult_f"],
+	"frutera_cajal": [{"top":0,"shirt":0xfdf6ec,"mandil":0x2f9a4a,"hair":0x5c3122,"hair_style":29,
+		"lashes":1,"eyes":8,"brows":9,"blush":2,"earrings":2},"adult_f"],
 	"frutero_zaragoza": [{"top":0,"shirt":0x768fa7,"mandil":0x2f5fb8,"hair":0x533428,"face":8,"hair_style":1},"adult_m"],
 	"cajera_noche": [{"top":15, "shirt":0xc92032, "shirt2":0xfff4df, "bottom":3, "shoe_type":14, "shoes":0x292234,
 		"skin":0xeab38c, "hair":0x68606e, "hair_style":1, "brows":0, "brow_color":0x4b3443, "lashes":1, "glasses":8,
@@ -52,16 +53,19 @@ const CLERKS := {
 	"cajera_masahorro": [{"top":44, "shirt":0xe8a623, "shoe_type":0, "shoes":0x9b192a,
 		"skin":0xd9a37c, "hair":0x201421, "hair_style":19, "brows":0, "eyes":2, "lashes":2, "mark":2,
 		"earrings":2, "build":1.02, "hat":""}, "adult_f"],
-	"camarero_rize": [{"top": 0, "shirt": 0xf4f1ea, "skin": 0xe9b58c, "hair": 0x1c1612, "hair_style": 23, "brows": 1, "face": 0,
+	"camarero_rize": [{"top": 0, "shirt": 0xf4f1ea, "skin": 0xe9b58c, "hair": 0x1c1612, "hair_style": 36, "brows": 13, "face": 0,
+		"eyes": 10, "ears": 1, "nose": 6,
 		"build": 1.1, "hat": ""}, "adult_m"],
 	"dependiente_vet": [{"top": 0, "shirt": 0xe9f2ee, "skin": 0xeab38c, "hair": 0x3a2a1e, "hair_style": 23, "brows": 1, "face": 0,
 		"glasses": 1, "build": 1.0, "hat": ""}, "adult_m"],      # (the vet's of the Constitución, in pale green: vet2_dentro.gd)
-	"camarero_onis": [{"top": 0, "shirt": 0x1f1f24, "skin": 0xf0c4a0, "hair": 0x5a3a22, "hair_style": 41, "brows": 2, "face": 2,
+	"camarero_onis": [{"top": 0, "shirt": 0x1f1f24, "skin": 0xf0c4a0, "hair": 0x5a3a22, "hair_style": 39, "brows": 11, "face": 9,
+		"eyes": 2, "bags": 1,
 		"beard": 2, "build": 1.0, "hat": ""}, "adult_m"],
 }
 
 var G
 var boyo
+var chelo
 var watching
 var posts := {}                  # Fixed counter positions, even while the keeper is walking.
 var clerks := {}                 # id -> their figure (npc.gd)
@@ -71,7 +75,7 @@ var _had_cafe := false
 
 func setup(game) -> void:
 	G = game
-	for id in Produce.GREENS + Produce.GROCERIES + ["m_horchata","m_chocolate"]:
+	for id in Produce.GREENS + Produce.GROCERIES + Produce.BAZAAR + Produce.NIGHT + ["m_horchata","m_chocolate"]:
 		goods_catalog[id] = {"price":preload("res://scripts/mercao.gd").retail_price(id),"name":"inv_n_"+id}
 	for id in CLERKS:
 		var post: Array = _post(String(id))
@@ -86,6 +90,8 @@ func setup(game) -> void:
 		n.sync()
 		posts[id] = post[0]
 		clerks[id] = n
+		if id=="frutera_cajal":
+			chelo = preload("res://scripts/chelo.gd").new(G,n)
 		if id=="boyo":
 			boyo = preload("res://scripts/catalogo_boyo.gd").new()
 			boyo.setup(G,n,G.world.boyo.tienda)
@@ -162,7 +168,7 @@ func shops() -> Array:
 			"goods": ["cajetilla"] if est.stocked() else [], "slot": est._sale(), "in": true})
 	var tom = G.get("tomasa")
 	if w.get("chinos") != null and w.chinos.get("tienda") != null and tom != null:
-		var g: Array = ["vino", "cafe"]
+		var g: Array = ["vino", "cafe"] + Produce.BAZAAR
 		if tom.done() and not bool(G.chavisca):
 			g.push_front("pitillo")
 			g.push_front("cajetilla")
@@ -170,7 +176,7 @@ func shops() -> Array:
 			"slot": w.chinos.tienda.tobacco_spot, "in": true})
 	if w.get("noche") != null and w.noche.get("tienda") != null:
 		out.append({"id": "noche", "place": w.noche, "set": w.noche.tienda, "clerk": clerks.get("cajera_noche"),
-			"goods": ["vino", "cafe"], "slot": w.noche.tienda.counter_front, "in": true})
+			"goods": ["vino", "cafe"] + Produce.NIGHT, "slot": w.noche.tienda.counter_front, "in": true})
 	var pili = G.get("pili")
 	if w.get("merkocarry") != null and w.merkocarry.get("tienda") != null and pili != null:
 		out.append({"id": "merkocarry", "place": w.merkocarry, "set": w.merkocarry.tienda, "clerk": pili.cajera,
@@ -552,13 +558,27 @@ func _plan(id: String) -> Array:
 	var h: float = G.clock
 	# At most two outings per day. Otherwise they wander near their own door.
 	match id:
+		"bego","manolo":
+			# One outing a day. On weekends they meet for lunch, clear of the door.
+			if G.weekday>=5: return ["dos_fichas",16.0] if h>=12.5 and h<16 else ["barrio",18.0]
+			if (id=="bego")==(G.weekday%2==0):
+				return ["compra",16.0] if h<16 else ["volver",18.0]
+			return ["bar",18.0]
+		"wences","justi":
+			# One stop before the show. At weekends they have coffee together.
+			if G.weekday>=5: return ["cafe_patio",16.0]
+			return ["cristo" if (id=="wences")==(G.weekday%2==0) else "bar",16.0]
 		"taquillera":
-			if h>=21 and h<23.5: return ["comida",23.5]
-			if h>=5 and h<7: return ["parque_estacion",7.0]
+			if G.weekday in [0,2,4]:
+				if h>=5 and h<G.taquilla.DAY_FROM: return ["parque_estacion",G.taquilla.DAY_FROM]
+			elif h>=G.taquilla.DAY_TO:
+				return ["cristo",24.0]
 			return ["barrio",24.0]
 		"taquinoche":
-			if h>=7 and h<11: return ["bar",11.0]
-			if h>=16 and h<20.5: return ["cuevas" if G.weekday in [4,5] else "square",20.5]
+			if G.weekday in [1,3,4]:
+				if h>=15 and h<G.taquilla.DAY_TO: return ["ferial",G.taquilla.DAY_TO]
+			elif h>=G.taquilla.DAY_FROM and h<11:
+				return ["bar",11.0]
 			return ["barrio",24.0]
 		"moda_gruta_juanma","moda_gruta_josemi":
 			if h>=14 and h<17: return ["comida",17.0]
@@ -586,6 +606,7 @@ func _plan(id: String) -> Array:
 			var cajal := id=="frutera_cajal"
 			if G.weekday==6:
 				if cajal and h>=9 and h<16: return ["cristo",16.0]
+				if cajal and h>=17 and h<21: return ["banco_chelo",21.0]
 				if not cajal and h>=10.5 and h<15: return ["square",15.0]
 			elif G.weekday==5:
 				if h>=14 and h<17: return ["fruteros",17.0]
@@ -593,7 +614,8 @@ func _plan(id: String) -> Array:
 				if h>=14 and h<17:
 					return ["bar" if cajal else "precios",17.0]
 			elif h>=20.5:
-				return ["square" if cajal else "bar",24.0]
+				if G.weekday==3: return ["fruteros",24.0]
+				return ["banco_chelo" if cajal else "bar",24.0]
 			return ["barrio",24.0]
 		"camarero_rize":
 			# Monday off. Get to the Onis terrace before Blas finishes lunch service.
@@ -621,19 +643,19 @@ func _plan(id: String) -> Array:
 				if id=="cajera_mercamona" and G.weekday in [1,3]: return ["vuelta",24.0]
 				if id=="cajera_masahorro" and G.weekday in [2,5]: return ["comida",24.0]
 		"dependiente_vet":
-			if G.weekday==6:
-				if h>=10.5 and h<14: return ["park",14.0]
-				if h>=17 and h<21: return ["square",21.0]
-			elif h>=14 and h<17:
-				return ["comida",17.0]
-			elif h>=20.5 or (G.weekday==5 and h>=17):
-				return ["park",24.0]
+			# One outing a day. Save the long walk to the square for Sunday.
+			if G.weekday==6 and h>=10 and h<18: return ["square",18.0]
+			if G.weekday==5 and h>=16 and h<21: return ["cerro",21.0]
+			if G.weekday in [1,3] and h>=20.5: return ["cerro",24.0]
+			if G.weekday in [0,2,4] and h>=14 and h<17: return ["comida",17.0]
 	return ["barrio",24.0]
 
 # Only used while the business is closed, to allow enough time to walk back.
 func _next_shift(id: String) -> float:
 	var h: float = G.clock
 	match id:
+		"bego","manolo": return 18.0
+		"wences","justi": return 16.0
 		"taquillera": return G.taquilla.DAY_FROM
 		"taquinoche": return G.taquilla.DAY_TO
 		"moda_gruta_juanma","moda_gruta_josemi","moda_tetoqa","moda_romeral","moda_cantos","moda_real_grados":
@@ -660,7 +682,11 @@ func _next_shift(id: String) -> float:
 
 func _walk_to(kind: String,id: String,home: Vector2) -> Vector2:
 	match kind:
+		"cerro":
+			return G._pavement(MapData.poi("Parque del Cerro"))
 		"comida":
+			# Stay on the clinic's avenue at lunchtime, within walking distance of the counter.
+			if id=="dependiente_vet": return G._pavement(home+Vector2(8,65))
 			# Blas needs to get back to the Onis for his evening shift.
 			if id=="camarero_onis": return G._pavement(G.world.toti.door)
 		"dos_barras":
@@ -675,14 +701,29 @@ func _walk_to(kind: String,id: String,home: Vector2) -> Vector2:
 				"cajera_noche": return G.world.plaza.spot(-0.6,8.75)
 				"cajera_mercamona": return G.world.plaza.spot(0.6,10.4)
 				_: return G.world.plaza.spot(1.8,8.75)
+		"banco_chelo":
+			return chelo.bench_approach()
 		"fruteros":
 			# Outside the terrace. Leave space between the two aprons.
 			return G.world.plaza.spot(-6.3,54.1 if id=="frutera_cajal" else 55.8)
 		"plazoleta":
 			# Across from Calzados Cantos, between the benches and the tree.
 			return Vector2(110.1,229.65)
+		"compra":
+			return G._pavement(G.world.mercamona.door) if G.world.mercamona!=null else home
+		"dos_fichas":
+			if G.world.todopizza==null: return home
+			return G.world.todopizza.spot(6.6 if id=="bego" else 8.3,1.9)
+		"cafe_patio":
+			return preload("res://scripts/paseo_este.gd").pp(17.2 if id=="wences" else 18.9,5.0)
+		"bar":
+			if id in ["taquinoche","wences","justi","bego","manolo"]:
+				# The terrace on the east side of the paseo, after her night shift.
+				return G._pavement(preload("res://scripts/paseo_este.gd").pp(19.0,5.0))
+		"ferial":
+			return G._pavement(MapData.poi("Parque del Recinto Ferial"))
 		"parque_estacion":
-			return G._pavement(preload("res://scripts/estacion_parque.gd").PERCHOS_MID)
+			return G._pavement(preload("res://scripts/estacion_parque.gd").SEATS[0][0])
 		"escaparates":
 			return G._pavement(G.world.koketa.dentro.out_spawn)
 		"cristo":
@@ -703,9 +744,17 @@ func _walk_to(kind: String,id: String,home: Vector2) -> Vector2:
 	return to
 
 func _clear_outing(n) -> void:
+	if n.id=="frutera_cajal": chelo.leave_bench()
 	outing.erase(n.id)
 	_arrived.erase(n.id)
 	G.paseos.horarios.clear(n.id)
+
+# The outdoor copy is hidden when a scene takes over. Deliver Mercao orders in the street.
+func street_guest(n,room,free: bool,entering := false) -> void:
+	if free and not entering and G.inside_of!=room and G.paseos.out(n) and G.paseos._wanted(n): return
+	if off_shift(n,room,not free,entering): return
+	n.away = true
+	n.hide()
 
 func off_shift(n,room,working: bool,entering: bool) -> bool:
 	var p = G.paseos
@@ -750,6 +799,7 @@ func off_shift(n,room,working: bool,entering: bool) -> bool:
 		kind = "volver"
 		end = shift
 	if outing.get(n.id)!=kind:
+		if n.id=="frutera_cajal": chelo.leave_bench()
 		trips.cancel(n)
 		outing[n.id] = kind
 		_arrived.erase(n.id)
@@ -757,7 +807,7 @@ func off_shift(n,room,working: bool,entering: bool) -> bool:
 		return true
 	var local := kind in ["barrio","volver"]
 	var to: Vector2 = home if local else trips.destination(n,kind,_walk_to.bind(n.id,home))
-	if not local and n.id.begins_with("cajera_"):
+	if not local and (n.id in ["bego","manolo"] or n.id.begins_with("cajera_") or kind=="parque_estacion" or (kind=="cerro" and G.weekday!=5)):
 		n.wspeed = 1.75 # Brisk pace until stroll() takes over at the destination.
 	var result: int = trips.trip(n,kind,to,end,local,home if shift>0 else Vector2.INF,[],false,shift)
 	if result==trips.WAIT:
@@ -768,10 +818,18 @@ func off_shift(n,room,working: bool,entering: bool) -> bool:
 	n.home = n.p
 	n.still = true
 	_arrived[n.id] = true
-	if kind in ["fruteros","cajeras","dos_barras"]:
+	if kind=="banco_chelo":
+		n.home = to
+	elif kind in ["fruteros","cajeras","dos_barras","cafe_patio","dos_fichas"]:
 		# trip() ends within 2.5 m. Finish the last steps to the meeting point.
 		n.home = to
-		if kind in ["cajeras","dos_barras"]:
+		if kind=="dos_fichas":
+			var axis: Vector2 = preload("res://scripts/todopizza.gd").U
+			n.h = atan2(axis.x,axis.y)+(0.0 if n.id=="bego" else PI)
+		elif kind=="cafe_patio":
+			var along: Vector2 = preload("res://scripts/paseo_este.gd").S_PE
+			n.h = atan2(along.x,along.y)+(0.0 if n.id=="wences" else PI)
+		elif kind in ["cajeras","dos_barras"]:
 			var centre: Vector2 = G.world.salv_bar.spot(5.125,1.8) if kind=="dos_barras" else G.world.plaza.spot(0.6,9.3)
 			var facing: Vector2 = centre-to
 			n.h = atan2(facing.x,facing.y)

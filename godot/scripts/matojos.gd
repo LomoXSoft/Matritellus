@@ -148,6 +148,39 @@ func _hard_surfaces() -> void:
 			[-735.6,753.6,0.24,-0.971,9.4,5.0],[-721.0,761.0,0.31,-0.951,7.6,3.7],
 			[-763.2,731.6,0.3,-0.954,10.0,4.6],[-818.6,792.2,0.965,0.262,13.0,7.6]]:
 		_keep_clear(Vector2(pool[0],pool[1]),Vector2(pool[2],pool[3]),pool[4]+1.6,pool[5]+1.6)
+	# Keep the dirt launch and its run-up clear, without rerolling vegetation.
+	for site in preload("res://scripts/rampas_pueblo.gd").SITES:
+		if site[0] == "tierra":
+			var f := Vector2(sin(site[2]),cos(site[2]))
+			_keep_clear(site[1]-f*3.0,f,14.4,3.8)
+	# Access to the sheds and the run-out into the dirt lane.
+	_keep_clear(Vector2(-691,-712),Vector2(.23,-.973),38,12)
+	_keep_clear(Vector2(-678,-732),Vector2(.55,-.835),26,14)
+	_keep_clear(Vector2(-619,-762),Vector2(.58,.814),32,13)
+	# Curtidores: leave the rest of the fenced lot wild, including the roadside.
+	var dock = preload("res://scripts/muelle_curtidores.gd")
+	_keep_clear(dock.point_at(1.2,17),dock.AXIS,42.0,12.0)
+	_keep_clear(dock.point_at(1.5,46),dock.AXIS,23.0,9.0)
+	const Yards := preload("res://scripts/cubiertas_curtidores.gd")
+	_keep_clear(Yards.at(72,0),Yards.E,139.0,14.4)
+	_keep_clear(Yards.at(50.5,18),Yards.E,8.2,25.0)
+	_keep_clear(Yards.at(139,28),Yards.S,52.0,19.5)
+	const River := preload("res://scripts/perfil_descenso.gd")
+	for path in River.TRACKS:
+		for i in path.size()-1:
+			var axis: Vector2 = path[i+1]-path[i]
+			_keep_clear(path[i]+axis*.5,axis,axis.length(),4.3)
+	_keep_clear(River.LIP-River.AXIS*3.8,River.AXIS,9.0,8.0)
+	_keep_clear(Vector2(82.8,-1121),Vector2(.025,1),44,11.0) # wheel tracks to the silos
+	# Camino Hondo. Keep the two trees on the field side of the bend.
+	_keep_clear(Vector2(398.5,-393),Vector2.RIGHT,47,38)
+	_keep_clear(Vector2(390,-378),Vector2(1,.32),35,8)
+	_keep_clear(Vector2(406,-362),Vector2.DOWN,29,18)
+	_keep_clear(Vector2(409.5,-338),Vector2.DOWN,23,5)
+	_keep_clear(Vector2(366,-383.4),Vector2.RIGHT,20,4)
+	# Compacted loading yard, then the open bay and existing dirt track.
+	_keep_clear(Vector2(572,-497),Vector2.RIGHT,45,13)
+	_keep_clear(Vector2(604,-491),Vector2(2,1),30,11)
 	# Bridge abutments and the seat in the open lot on Dulcinea.
 	_keep_clear(Vector2(733.7,1146.6),Vector2(3.44,-19.79),20.1,0.6)
 	_keep_clear(Vector2(-196.0,720.0),Vector2(0.7,5.0),3.6,1.0)
@@ -1055,6 +1088,8 @@ func _show(bufs: Dictionary) -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 1.0
+	if MapData.town == "" and world.curtidores!=null:
+		preload("res://scripts/muelle_curtidores.gd").verge(self,meshes,mat)
 	count = 0
 	avenue_trees = 0
 	var timing := OS.get_cmdline_user_args().has("--timing")
@@ -1331,7 +1366,7 @@ func _near_layer() -> void:
 ## hand or VERSION change; the self-test uses the same (where they grow is no test's business, and it saves seconds a run).
 const Garage = preload("res://scripts/garage.gd")
 const CACHE := "user://matojos.cache"
-const VERSION := 102        # (102: las fincas de Por dos palmos, 101: losas, casetas, balsas y caminos, 100: patio privado de Arroyuelo Alto, 99: las aceras altas, una caja por grupo y no una para todo el pueblo; 98: fuera de las aceras de esquina y de la entrada de los talleres; 97: fuera de las aceras nuevas, data/aceras_suelos.json; 96: el pasaje de la Rosa, 95: la salida a Villacañas, 94: el lado de poniente de la carretera antigua, 93: la Calle del Santo, 92: el Suspiro y los árboles del bulevar, 91: la trasera de la bodega de Villacañas, 90: las farolas del campo de la N-IV y tres árboles de la avenida, 89: la prolongación de Santa Ana, 88: las farolas de la N-IV en su sitio, 87: el resto de la N-IV y la esquina de Cipreses, 86: el acceso sur por la carretera antigua, 85: las explanadas de la N-IV junto al Mercamona, 84: Amarguillo, stretch 2, 83: el río Amarguillo, 82: los frentes de la N-IV en Pedro Salinas, 80: el cauce de la variante sur, 79: el Camino Hondo y los campos de la avenida de la Constitución, 78: el norte de la avenida de la Constitución, 77: las fincas del Camino de las Sierras, 76: entradas de talleres y aceras de solares, 75: Don Pedro y Los Ángeles, 73–74: entradas norte, 72: Villacañas 12 y 14, 71: cine de Amarguillo, 70: Cipreses 5-A y Buen Suceso, 69: patios de Ilusión, Socorro y Soledad, 68: cuatro calles recuperadas; 66–67: five vacant plots; 65: closed blocks at Arroyuelo Bajo and Clavel; 62–63: Consuegra trees, Monjas and Juan XXIII; 60–61: Vista Alegre grove and shoulders; 59: Oliva pollards; 58: individual street posts; 56–57: Ruiseñor, 55: street floors; 54: raised verges and field; 53: Reyes Católicos and Nueva; 51: Oasis courts; 48: Turleque verges and pines; 46: Cervantes neighbors; 45: Monjas and six infills; 44: Clavel, Cipreses y cierres; 43: Travesía de las Viñas, cierre del callejón; 41: Cipreses gates and builder's yard; 39: Arroyuelo Medio orchards; 37: Santo and Huertos enclosures; 36: Úrsula rear courts and Ugena park; 35: Ugena garden and street enclosures; 34: Plaza de la Magdalena; 33: Sueños playground and new street plots; 32: zone roads; 31: none on the houses' pavements, floors laid by hand, decks or in the garages' bays; 29: the hostal's gravel out to the road, the paving before tur_7801; 28: the gravel before the hostal of the Carretera Antigua, ate_10g; 27: one more forecourt; 26: the forecourts of the Carretera Antigua, PAVED_RINGS; 25: and on west to x -316 between the house's back and the office, Pretil 6 Dec; 24: that yard reaches the house's east wall, x -302; 23: Plásticos Gaspar's paved yard, PAVED_YARDS; 22: no green patches round those naves; 21: the trees and weeds round the naves south of the stream, 6 Dec 2026; 19, 20: the batch C's trees, olive grove and green ground by the bridge, 6 Dec 2026; 11, 12: the Viñas gardens, 13-17: the Camino de las Sierras, 5 Dec 2026, 18: its first dirt track by hand, 6 Dec; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
+const VERSION := 112        # (112: bajada del Olvido, 111: el vuelo de las Aspas, 110: paso bajo las placas, 109: vendimia en la bodega, 108: Camino Hondo, 107: la bascula de los silos, 106: descenso del Amarguillo, 105: cubiertas de Curtidores, 104: muelle de Curtidores, 103: saltos de tierra, 102: las fincas de Por dos palmos, 101: losas, casetas, balsas y caminos, 100: patio privado de Arroyuelo Alto, 99: las aceras altas, una caja por grupo y no una para todo el pueblo; 98: fuera de las aceras de esquina y de la entrada de los talleres; 97: fuera de las aceras nuevas, data/aceras_suelos.json; 96: el pasaje de la Rosa, 95: la salida a Villacañas, 94: el lado de poniente de la carretera antigua, 93: la Calle del Santo, 92: el Suspiro y los árboles del bulevar, 91: la trasera de la bodega de Villacañas, 90: las farolas del campo de la N-IV y tres árboles de la avenida, 89: la prolongación de Santa Ana, 88: las farolas de la N-IV en su sitio, 87: el resto de la N-IV y la esquina de Cipreses, 86: el acceso sur por la carretera antigua, 85: las explanadas de la N-IV junto al Mercamona, 84: Amarguillo, stretch 2, 83: el río Amarguillo, 82: los frentes de la N-IV en Pedro Salinas, 80: el cauce de la variante sur, 79: el Camino Hondo y los campos de la avenida de la Constitución, 78: el norte de la avenida de la Constitución, 77: las fincas del Camino de las Sierras, 76: entradas de talleres y aceras de solares, 75: Don Pedro y Los Ángeles, 73–74: entradas norte, 72: Villacañas 12 y 14, 71: cine de Amarguillo, 70: Cipreses 5-A y Buen Suceso, 69: patios de Ilusión, Socorro y Soledad, 68: cuatro calles recuperadas; 66–67: five vacant plots; 65: closed blocks at Arroyuelo Bajo and Clavel; 62–63: Consuegra trees, Monjas and Juan XXIII; 60–61: Vista Alegre grove and shoulders; 59: Oliva pollards; 58: individual street posts; 56–57: Ruiseñor, 55: street floors; 54: raised verges and field; 53: Reyes Católicos and Nueva; 51: Oasis courts; 48: Turleque verges and pines; 46: Cervantes neighbors; 45: Monjas and six infills; 44: Clavel, Cipreses y cierres; 43: Travesía de las Viñas, cierre del callejón; 41: Cipreses gates and builder's yard; 39: Arroyuelo Medio orchards; 37: Santo and Huertos enclosures; 36: Úrsula rear courts and Ugena park; 35: Ugena garden and street enclosures; 34: Plaza de la Magdalena; 33: Sueños playground and new street plots; 32: zone roads; 31: none on the houses' pavements, floors laid by hand, decks or in the garages' bays; 29: the hostal's gravel out to the road, the paving before tur_7801; 28: the gravel before the hostal of the Carretera Antigua, ate_10g; 27: one more forecourt; 26: the forecourts of the Carretera Antigua, PAVED_RINGS; 25: and on west to x -316 between the house's back and the office, Pretil 6 Dec; 24: that yard reaches the house's east wall, x -302; 23: Plásticos Gaspar's paved yard, PAVED_YARDS; 22: no green patches round those naves; 21: the trees and weeds round the naves south of the stream, 6 Dec 2026; 19, 20: the batch C's trees, olive grove and green ground by the bridge, 6 Dec 2026; 11, 12: the Viñas gardens, 13-17: the Camino de las Sierras, 5 Dec 2026, 18: its first dirt track by hand, 6 Dec; 2, 3: trees & shrubs; 4: Madrid-Cádiz roadside pavement trees + alcorques, 24 Nov 2026; 5: HAND_MATAS, 1 Dec; 6-9: no slabs along dirt tracks, casas.gd, and _track_walls, 2 Dec; 10: Monjas 22's yard, HAND_TREES)
 
 func _key() -> String:
 	var sig := 0.0

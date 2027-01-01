@@ -61,7 +61,7 @@ const FIGURES := ["paca", "josefa", "loli", "eusebio", "anselmo", "ramirez", "ma
 	"reparto_toti", "reparto_miguelangel", "brofost", "primo", "maite", "nuria", "salva", "chechu", "croqueta", "gaseosas", "tiburcia", "chema",
 	"moda_gruta_juanma", "moda_gruta_josemi", "moda_dario", "moda_tinf_barberia", "moda_pelu", "moda_cantos", "boyo",
 	"frutera_cajal", "frutero_zaragoza", "cajera_noche", "cajera_mercamona", "cajera_masahorro", "rufino", "gumersindo",
-	"camarero_rize", "camarero_onis"]
+	"camarero_rize", "camarero_onis", "dependiente_vet", "taquillera", "taquinoche", "wences", "justi", "bego", "manolo"]
 const DOGS = preload("res://scripts/amistad.gd").DOGS
 const COCKER := "res://assets/veterinario/cocker.glb"
 const DOG_K := 0.34
@@ -534,6 +534,25 @@ static func dress_portrait(who, id: String) -> void:
 		book.add_child(Parts.part("box",0xb92622,Vector3(-0.066,-0.218,0.012),Vector3(0.04,0.068,0.006)))
 		Parts.merge_under(book)
 		who.box_hands(Vector3(-0.51,0.68,0),Vector3(0.53,0.57,0.32))
+	elif id=="bego":
+		# The coat over her arm, as on the bandstand.
+		var coat := Node3D.new()
+		who.vis.add_child(coat)
+		coat.position = Vector3(-0.425,0.54,0.28)
+		coat.add_child(Parts.part("box",0x783044,Vector3.ZERO,Vector3(0.32,0.53,0.19)))
+		coat.add_child(Parts.part("box",0xa64a5d,Vector3(0,0.045,0.105),Vector3(0.34,0.43,0.08)))
+		coat.add_child(Parts.part("box",0xffde99,Vector3(-0.07,0.16,0.152),Vector3(0.11,0.13,0.015)))
+		Parts.merge_under(coat)
+		who.box_hands(Vector3(-0.46,0.7,0.21),Vector3(0.52,0.65,0))
+	elif id=="manolo":
+		# The two old cloakroom tokens in his outstretched hand.
+		who.box_hands(Vector3(-0.37,0.66,0.4),Vector3(0.37,0.66,0.4))
+		for side in [-1,1]:
+			var token := Parts.part("cyl",GOLD,Vector3(side*0.34,0.756,0.475),Vector3(0.105,0.04,0.105))
+			token.rotation.x = 1.24
+			who.vis.add_child(token)
+	elif id in ["wences","justi"]:
+		preload("res://scripts/estudio_patio.gd").headphones(who)
 	elif id=="chema":
 		Cronista.pose(who,Cronista.dress(who),0.21)
 	elif id=="tiburcia":
@@ -653,6 +672,14 @@ static func _camera(vp: SubViewport, eye: Vector3, at: Vector3, fov: float) -> v
 	cam.look_at_from_position(eye, at)
 	cam.current = true
 
+# Allow room for Justi's bouffant and Katakumba's cap on the plinth.
+static func _figure_camera(vp: SubViewport, id: String, reveal: bool) -> void:
+	var tall := id in ["justi", "katakumba"]
+	if reveal:
+		_camera(vp, Vector3(0, 1.2, 4.6), Vector3(0, 1.09 if tall else 0.95, 0), 35.0 if tall else 34.0)
+	else:
+		_camera(vp, Vector3(0, 1.05, 4.7), Vector3(0, 1.09 if tall else 0.98, 0), 32.0 if tall else 30.0)
+
 # ---------------- the window with the figure ----------------
 func _open_window(id: String) -> void:
 	_layer = CanvasLayer.new()
@@ -717,7 +744,7 @@ func _open_window(id: String) -> void:
 	stand.rotation.y = -0.5                          # (so that it faces you, turning, once it is out)
 	vp.add_child(stand)
 	_spin = stand
-	_camera(vp, Vector3(0, 1.2, 4.6), Vector3(0, 0.95, 0), 34.0)
+	_figure_camera(vp, id, true)
 	var n := count(id)
 	shown_name = String(Loc.t("n_" + id))
 	shown_status = Loc.t("gacha_new") if n == 1 else Loc.t("gacha_dup") % n
@@ -918,7 +945,7 @@ func _take_photos(of: Array = FIGURES) -> void:      # (the Agenda has two more 
 		var f := figure(id)
 		f.rotation.y = 0.45
 		vp.add_child(f)
-		_camera(vp, Vector3(0, 1.05, 4.7), Vector3(0, 0.98, 0), 30.0)
+		_figure_camera(vp, id, false)
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		add_child(vp)
 		await RenderingServer.frame_post_draw

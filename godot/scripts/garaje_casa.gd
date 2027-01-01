@@ -26,6 +26,7 @@ const STOCK := {
 	"racing":{"prize":"xandro","kind":"tunero","colour":0xe6b422,"title":"Tunero Competición"},
 	"supersonico":{"prize":"maxi","bike":true,"title":"Paseíto Supersónico"},
 	"mototruca":{"prize":"jonathan","bike":true,"title":"Rula RR Mototrucá"},
+	"fiambre":{"prize":"venancio","colour":0x482039},
 }
 const STORES := {
 	"motor":["Motor Quijote",0xb22d36,"ate_05",5.2],
@@ -388,6 +389,7 @@ func _spawn(id: String,bay: Dictionary):
 		live.factory_paint = original(id)
 		if not live.gold_edition and (live.paint!=colour(id) or old.get("metal",false)):
 			live.repaint(colour(id),old.get("metal",false))
+		if id=="fiambre": G.fiambre.dress(live.model)
 		live.set_meta("keep",true)
 		live.set_meta("garaje_casa",true)
 		live.park()

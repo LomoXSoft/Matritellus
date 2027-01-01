@@ -9,6 +9,8 @@ var G
 var post
 var panel
 var scene
+var hosts := []
+var _walk_tick := 0.0
 var previous := []
 var last := ""
 
@@ -18,6 +20,27 @@ func _init(game) -> void:
 	panel = PatioPanel.new()
 	G.hud.root.add_child(panel)
 	panel.setup(self)
+	if G.world.juventud!=null and G.world.juventud.dentro!=null:
+		var room = G.world.juventud.dentro
+		for id in ["wences","justi"]:
+			var look: Dictionary = SetPatio.WENCES if id=="wences" else SetPatio.JUSTI
+			var n = G._make_npc(id,look.duplicate(),"adult_m" if id=="wences" else "adult_f",room.ORIGIN+MIC)
+			n.still = true
+			n.away = true
+			n.hide()
+			hosts.append(n)
+
+# The set supplies its own actors. Their walks are independent of chapter 16.
+func hosts_tick(dt: float) -> void:
+	if hosts.is_empty() or G.phase not in ["free","play"] or G.paused or G.clock_frozen(): return
+	_walk_tick -= dt
+	if _walk_tick>0: return
+	_walk_tick = 0.5
+	var room = G.world.juventud.dentro
+	var off_air: bool = G.clock>=8 and G.clock<16
+	for n in hosts:
+		if n.id=="justi" and G.descansemos!=null and G.descansemos.staged: continue
+		G.mostrador.street_guest(n,room,off_air)
 
 func reset() -> void:
 	panel.close()
@@ -88,6 +111,7 @@ func build(id: String) -> void:
 	scene.build(self,id)
 
 func tick(dt: float) -> void:
+	hosts_tick(dt)
 	if G.world.correos==null or G.recadera.chechu==null: return
 	if G.phase in ["free","play"] and not G.paused: post.walk(dt)
 	if G.inside_of==G.casa and G.recadera.chechu.notices>0:
@@ -148,6 +172,12 @@ func frame(eye: Vector3,focus: Vector3,fov := 43.0) -> void:
 	G.hud.toast("")
 	G.hud.card_box.hide()
 	G.player.hide()
+	aim(eye,focus,fov)
+
+func studio_view() -> void:
+	frame(scene.to_global(Vector3(0,1.87,4.45)),scene.to_global(Vector3(0,1.09,9.3)))
+
+func aim(eye: Vector3,focus: Vector3,fov: float) -> void:
 	G.cam_fixed = [eye,focus]
 	G.cam_pos = eye
 	G.cam_look = focus
@@ -216,7 +246,10 @@ func interact() -> void:
 		"drop": post.deliver()
 		"radio":
 			if scene==null: build("radio")
-			frame(scene.to_global(Vector3(0,1.87,4.45)),scene.to_global(Vector3(0,1.09,9.3)))
+			for n in hosts:
+				G.comunidad.meet(n.id)
+				G.folk.greet(n.id,G.day_n)
+			studio_view()
 			if G.rosco!=null and G.rosco.mic(self): return
 			var intro := [["wences","welcome"],["justi","slow"],["maruja","oven"]] if stage()=="radio" else []
 			lines(intro,choose.bind("wences","rules",[["play",panel.open.bind("quiz")],["no",release]]))

@@ -39,6 +39,8 @@ const VERBS := {"don_juan":"una_use","roster":"bag_drink","gaseosa":"bag_drink",
 var G
 var open := false
 var tab := 0
+var recipient = null
+var _saved_tab := 0
 var sel := 0                    # absolute index, even on later pages
 var _mouse_was := Input.MOUSE_MODE_CAPTURED
 var _list_cache: Array = []
@@ -86,6 +88,15 @@ func toggle() -> void:
 	else:
 		show_bag()
 
+func show_gifts(n) -> void:
+	if open: return
+	recipient = n
+	# Keep pending world notices behind the gift picker and its confirmation.
+	z_index = G.hud.toast_slot.z_index+1
+	_saved_tab = tab
+	tab = 0
+	show_bag()
+
 func show_bag() -> void:
 	if open:
 		return
@@ -94,7 +105,7 @@ func show_bag() -> void:
 	_pen = Menu.paint_font()
 	open = true
 	visible = true
-	if not G.coop and G.stats.has("vizum") and not G.stats.get("hechuras_seen",false):
+	if recipient==null and not G.coop and G.stats.has("vizum") and not G.stats.get("hechuras_seen",false):
 		G.stats.hechuras_seen = true
 		_pulse = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_pulse.tween_method(_shine,0.0,1.0,0.45)
@@ -115,6 +126,10 @@ func close() -> void:
 	if not open:
 		return
 	open = false
+	if recipient!=null:
+		tab = _saved_tab
+		z_index = 0
+		recipient = null
 	_sheet_open = false
 	if _pulse:
 		_pulse.kill()
@@ -223,6 +238,8 @@ func key_items() -> Array:
 	if not G.chavisca:
 		out.append({"id":"azafran", "icon":"azafran", "name":Loc.t("inv_n_azafran"),
 			"desc":Loc.t("inv_d_azafran"), "qty":G.saffron, "key":true, "amount":"×" + Tally.number(G.saffron)})
+	if G.stats.get("asuntos_paso","")=="volver":
+		out.append({"id":"asuntos_carpeta","icon":"agenda","name":Loc.t("as_carpeta_verde"),"desc":Loc.t("as_abrir"),"qty":1,"key":true})
 	if G.folk.golden("solteron"):
 		out.append({"id":"don_juan","icon":"don_juan","name":Loc.t("una_bottle"),"desc":Loc.t("una_desc"),"qty":1,"key":true,"usable":true})
 	# Phone: always carried
@@ -396,6 +413,7 @@ func key_items() -> Array:
 	return out
 
 func _current_list() -> Array:
+	if recipient!=null: return G.regalos.items(recipient)
 	return normal_items() if tab == 0 else key_items()
 
 func _refresh() -> void:
@@ -449,6 +467,14 @@ func _smoke_action(id: String) -> void:
 	queue_redraw()
 
 func use_selected() -> bool:
+	if recipient!=null:
+		var gift = _selected_item()
+		if gift==null: return false
+		_pending = gift.id
+		_confirm = false
+		_hit.clear()
+		queue_redraw()
+		return true
 	if tab != 0:
 		var key = _selected_item()
 		if key != null and bool(key.get("usable", false)) and String(key["id"]) == "pitillo":
@@ -536,6 +562,7 @@ func use_selected() -> bool:
 	return true
 
 func drop_selected() -> bool:
+	if recipient!=null: return false
 	if tab != 0:
 		Sfx.beep(196.0, 0.08, 1, -16.0)
 		_tell(Loc.t("inv_no_drop"))
@@ -572,6 +599,7 @@ func _flip(step: int) -> void:
 		_select(posmod(_page() + step, _pages()) * SLOTS + sel % SLOTS)
 
 func _switch(which: int) -> void:
+	if recipient!=null: return
 	tab = which
 	_notice = ""
 	sel = 0
@@ -579,6 +607,7 @@ func _switch(which: int) -> void:
 	_refresh()
 
 func _ask_drop() -> void:
+	if recipient!=null: return
 	var it = _selected_item()
 	if tab != 0 or it == null or not it.get("droppable", false):
 		return
@@ -594,7 +623,12 @@ func _answer(discard: bool) -> void:
 	_hit.clear()
 	_refresh()
 	if discard and tab == 0 and _selected_item() != null and _selected_item().id == id:
-		drop_selected()
+		if recipient!=null:
+			var n = recipient
+			close()
+			G.regalos.deliver(n,id)
+		else:
+			drop_selected()
 
 func _board() -> Transform2D:
 	var fit := minf(size.x / BOARD.x, size.y / BOARD.y)
@@ -695,7 +729,7 @@ func input(e: InputEvent) -> void:
 		if back or accept or _fitness_input(e):
 			_fitness()
 		return
-	if not G.coop and _fitness_input(e):
+	if recipient==null and not G.coop and _fitness_input(e):
 		_fitness()
 		return
 	if back:
@@ -969,13 +1003,18 @@ func _draw_fitness() -> void:
 	_text("×",_hit.close,42,RED,_sans)
 
 func _draw_tabs() -> void:
-	for i in 2:
-		var r := Rect2(92 if i == 0 else 239,183,135 if i == 0 else 193,60)
-		_hit["normal" if i == 0 else "key"] = r
-		_box(r,BLUE if i == tab else Color("f1e7c9"),8)
-		_text(Loc.t(LABELS[i]),r.grow(-7),26,CREAM if i == tab else INK,_pen)
-	if not G.coop:
-		_draw_levels()
+	if recipient!=null:
+		var tag := Rect2(92,183,555,60)
+		_box(tag,BLUE,8)
+		_text(Loc.t("rg_for") % recipient.shown_name(),tag.grow(-7),28,CREAM,_pen)
+	else:
+		for i in 2:
+			var r := Rect2(92 if i == 0 else 239,183,135 if i == 0 else 193,60)
+			_hit["normal" if i == 0 else "key"] = r
+			_box(r,BLUE if i == tab else Color("f1e7c9"),8)
+			_text(Loc.t(LABELS[i]),r.grow(-7),26,CREAM if i == tab else INK,_pen)
+		if not G.coop:
+			_draw_levels()
 	var enabled := _pages() > 1
 	if Touch.on and not enabled:
 		return
@@ -1056,7 +1095,7 @@ func _draw() -> void:
 func _draw_sheet() -> void:
 	_box(Rect2(SHEET.position+Vector2(2,4),SHEET.size),Color("d4bd9b"),6)
 	_box(SHEET,CREAM,6,Color("d6cbb9"),1)
-	_text(Loc.t("bag_pocket" if tab == 0 else "bag_important").to_upper(),Rect2(960,96,360,40),18,RED,_sans)
+	_text(Loc.t("rg_pocket" if recipient!=null else ("bag_pocket" if tab == 0 else "bag_important")).to_upper(),Rect2(960,96,360,40),18,RED,_sans)
 	draw_line(Vector2(960,144),Vector2(1320,144),Color("cdbfa9"),1)
 	var it = _selected_item()
 	if it == null:
@@ -1077,6 +1116,11 @@ func _draw_sheet() -> void:
 	_text(it.name,title,37,BLUE,_pen)
 	_underline(it.name,title,37)
 	_text(it.desc,Rect2(956,431,368,98),21,INK,_sans,false,true)
+	if recipient!=null:
+		_text(G.regalos.known_label(recipient.id,it.id),Rect2(954,534,372,85),27,GREEN,_pen)
+		_button("use",Loc.t("rg_give"),Rect2(949,628,183,60),BLUE)
+		_button("back",Loc.t("tch_back"),Rect2(1148,628,183,60),RED)
+		return
 	var tech := tech_line(it.id).trim_prefix("(").trim_suffix(")")
 	if it.id in Goods.MEALS or it.id in Goods.HOME:
 		tech = Loc.t(Goods.effect(it.id))
@@ -1129,25 +1173,28 @@ func _draw_dialog() -> void:
 	_hit.clear()
 	draw_rect(_board().affine_inverse()*Rect2(Vector2.ZERO,size),Color("251507ad"))
 	_box(Rect2(430,270,580,270),CREAM,8)
-	_text(Loc.t("bag_ask"),Rect2(460,300,520,59),40,BLUE,_pen)
+	_text(Loc.t("rg_one" if recipient!=null else "bag_ask"),Rect2(460,300,520,59),40,BLUE,_pen)
 	var it = _selected_item()
 	var label: String = it.name
-	if it.qty > 1:
+	if recipient!=null:
+		label = "1 × "+it.name+"  →  "+recipient.shown_name()
+	elif it.qty > 1:
 		label += " · " + Loc.t("bag_amount") % it.qty
 	_text(label,Rect2(456,365,528,60),22,INK,_sans,false,true)
 	_button("keep",Loc.t("bag_keep"),Rect2(460,443,248,61),BLUE,not _confirm)
-	_button("discard",Loc.t("bag_one" if it.qty > 1 else "inv_drop"),Rect2(732,443,248,61),RED,_confirm)
+	_button("discard",Loc.t("rg_give" if recipient!=null else ("bag_one" if it.qty > 1 else "inv_drop")),Rect2(732,443,248,61),GREEN if recipient!=null else RED,_confirm)
 
 func _footer() -> void:
 	var pad := Controls.pad
 	var hints := [[Controls.pad_label("lb")+" "+Controls.pad_label("rb") if pad else "Tab","bag_tabs"],["← ↑ ↓ →","bag_select"]]
+	if recipient!=null: hints.pop_front()
 	if _pages() > 1 and not pad:
 		hints.append(["PgUp / PgDn","bag_page"])
 	if _hit.has("use"):
-		hints.append([Controls.glyph("ok"),"inv_use"])
+		hints.append([Controls.glyph("ok"),"rg_give" if recipient!=null else "inv_use"])
 	if _hit.has("drop"):
 		hints.append([Controls.pad_label("x") if pad else Loc.t("key_delete"),"inv_drop"])
-	if not G.coop:
+	if recipient==null and not G.coop:
 		hints.append([("L3" if Controls.playstation() else "LS") if pad else "H","body_sheet"])
 	hints.append([Controls.glyph("esc"),"tch_close"])
 	if _sheet_open:

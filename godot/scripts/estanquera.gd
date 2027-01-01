@@ -16,9 +16,9 @@ extends RefCounted
 ##   - Her talks (Loc "estanquera", cycled by game.gd _chat): what a tobacconist says, nothing of the town's stories yet.
 
 const LOOK := {
-	"top": 16, "shirt": 0x7a2838, "shirt2": 0xf1ece0, "skin": 0xf1c7a3, "hair": 0xe2c068, "hair_style": 35, "brows": 0,
-	"eyes": 0, "eye_color": 0x4a6a8a, "lashes": 1, "earrings": 1, "face": 0, "glasses": 0, "build": 1.05, "scale": 0.95,
-	"hat": "",
+	"top": 16, "shirt": 0x7a2838, "shirt2": 0xf1ece0, "skin": 0xf1c7a3, "hair": 0xe2c068, "hair_style": 53, "brows": 12,
+	"head_shape": 1, "mark": 7, "blush": 2, "eyes": 2, "eye_color": 0x4a6a8a, "lashes": 1, "earrings": 1, "face": 0, "glasses": 0,
+	"build": 1.05, "scale": 0.95, "hat": "",
 }
 const PRICE := 6                # a sealed pack of twenty, as at los chinos (tomasa.gd PRICE)
 

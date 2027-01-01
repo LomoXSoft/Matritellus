@@ -35,7 +35,7 @@ const STREETS := {
 			# The two travesías have their own signs in senales_urbanas.gd.
 			["cuba", 0, 72.0, 72.0, 1.0, 1, 1.5, "back"],                 # a skip of rubble outside the house being done up, at the
 			                                                              # left kerb: here the line runs along the left-hand houses
-			["cuba", 0, 205.5, 205.5, 1.0, -1, 1.6, "back", "compact"],              # past the projecting garage so pedestrians fit behind the boards
+			["cuba", 0, 205.5, 205.5, 1.0, -1, 1.6, "back", "compact", 2.2],  # follow the bend past the projecting garage, leave the road axis open
 			# The disc at Madrid is now on a bracket above the corner (senales_urbanas).
 			["espejo", 0, 268.0, 268.0, 1.0, -1, -0.5, "road"],           # the mirror of the blind corner
 			["noparking", 1, 287.0, 287.0, 1.0, 1, -0.45, "along"],      # at the corner of the Calle del Palo
@@ -72,7 +72,7 @@ const STREETS := {
 			["sign", 3, 8.0, 8.0, 1.0, 1, -0.45, "road"],                 # no way into the side street, at the square (no entry, the white bar: Street View 2024, 2 Dec 2026)
 			["sign", 0, 70.0, 70.0, 1.0, -1, -0.45, "along"],
 			["noparking", 1, 156.0, 156.0, 1.0, -1, -0.45, "along"],
-			["cuba", 0, 282.0, 282.0, 1.0, 1, 2.3, "back"],               # a skip of rubble by the old yard gate
+			["cuba", 0, 282.0, 282.0, 1.0, 1, 1.42, "back", "compact"],               # a skip of rubble by the old yard gate
 		],
 	},
 	"Calle del Palo": {
@@ -170,7 +170,8 @@ static func add(world) -> void:
 				if OS.get_cmdline_user_args().has("--detalles"):
 					print("DETALLE %s %s s=%.1f at (%.1f, %.1f)" % [name, t[0], s, p.x, p.y])
 				if t[0] == "cuba":
-					world.extra_ramps.append([p, atan2(face.x, face.y), t.size()>8 and t[8]=="compact"])
+					var yaw := atan2(face.x, face.y) + (deg_to_rad(t[9]) if t.size()>9 else 0.0)
+					world.extra_ramps.append([p, yaw, t.size()>8 and t[8]=="compact"])
 					skips += 1
 				elif _kept_clear(world, p):          # (ground a hand-built place keeps clear: world.sin_muebles -- the porch of real_grados.gd, which a bench of the Calle Real fell into once the bake opened it; Pretil, 1 Dec 2026)
 					print("DETALLE SKIPPED %s %s s=%.1f at (%.1f, %.1f)" % [name, t[0], s, p.x, p.y])

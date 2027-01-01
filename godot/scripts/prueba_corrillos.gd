@@ -23,24 +23,25 @@ func run(t,g) -> void:
 	var p = g.paseos
 	var s = p.stories
 	var lang := Loc.code()
-	var count := 0
+	# Entering and leaving Japanese notifies the entire town of the locale change.
+	# Exercise Loc.t for every scene, switching languages just once per catalogue.
+	var scene_keys := Loc.TX.keys().filter(func(k): return String(k).begins_with("cruce_"))
 	var complete := true
-	for key in Loc.TX:
-		if not String(key).begins_with("cruce_"):
-			continue
-		count += 1
-		for locale in Loc.LANGS:
-			Loc.lang = locale
+	for locale in Loc.LANGS:
+		Loc.lang = locale
+		for key in scene_keys:
 			var lines = Loc.t(key)
-			complete = complete and lines is Array and lines.size() == 4 and lines.all(func(line): return not line.is_empty())
+			if not (lines is Array and lines.size() == 4 and lines.all(func(line): return line is String and not line.strip_edges().is_empty())):
+				print("Invalid four-turn scene: ", locale, " ", key)
+				complete = false
 	Loc.lang = lang
-	t._check(complete and count >= 50, "%d four-turn scenes in each language" % count)
+	t._check(complete and scene_keys.size() >= 50, "%d four-turn scenes in each language" % scene_keys.size())
 	# Cover all villagers loaded into this town, including off-duty workers.
 	var cook = g.named.gachitas
 	# Familiar names belong to direct speech only. The boy keeps his full nickname in the Agenda.
 	Loc.lang = "es"
 	var nicknames := {"alcalde":"Fede","alcaldesa":"Vicky","ecoletas":"Rober","nino_negro":"Enzo"}
-	var staff := {"cajera_noche":"Nati la Automática","cajera_mercamona":"Trini la Primera","cajera_masahorro":"Berta la Segunda","dependiente_vet":"Teo «El de las Galletas»","frutera_cajal":"Chelo la Celestina","frutero_zaragoza":"Basilio el Melones","camarero_rize":"Tino «El Cortao»","camarero_onis":"Blas «El Cierres»"}
+	var staff := {"cajera_noche":"Nati la Automática","cajera_mercamona":"Trini la Primera","cajera_masahorro":"Berta la Segunda","dependiente_vet":"Teodoro «El Perrero»","frutera_cajal":"Chelo la Celestina","frutero_zaragoza":"Basilio el Melones","camarero_rize":"Tino «El Cortao»","camarero_onis":"Blas «El Cierres»"}
 	for id in staff:
 		var actor = g.mostrador.clerks[id]
 		t._check(actor==g.named[id] and actor.shown_name()==staff[id] and g.folk_name(id)==staff[id] and g.comunidad.name_of(id)==staff[id],

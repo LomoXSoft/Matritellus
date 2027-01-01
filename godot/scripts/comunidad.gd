@@ -187,6 +187,10 @@ func loaded() -> void:
 	# encounters took place outside G.named. Only infer meetings with evidence.
 	if G.stats.get("conoce_chema",false):
 		meet("chema",true)
+	# The old ticket window recorded the clerk's first conversation, even on day zero.
+	for id in ["taquillera","taquinoche"]:
+		if G.stats.has(id):
+			meet(id,true)
 	if G.stats.has("gc_pet"):
 		meet("croqueta",true)
 	var records: Dictionary = G.stats.get("noria_partidas", {})
@@ -206,11 +210,18 @@ func loaded() -> void:
 	if G.stats.get("recress",{}).get("stage","")=="hecho":
 		meet("alcaldesa",true)
 	# Only completed rounds prove that the corresponding window was visited.
+	var photo := int(G.stats.get("sin_bego",0))
+	if photo>0 or "ropero" in G.stats.get("sin_turnos",[]) or G.stats.get("sintrom","") in ["gusano","abrigo","done"]:
+		meet("bego",true)
+	if photo>=2: meet("manolo",true)
 	var archive := String(G.stats.get("archivo_maruja",""))
 	if archive in ["paquetes","radio","maruja","done"]:
 		meet("salva",true)
 	if archive in ["radio","maruja","done"]:
 		meet("chechu",true)
+	if archive in ["maruja","done"] or G.stats.has("ar_best"):
+		meet("wences",true)
+		meet("justi",true)
 	var bullring := String(G.stats.get("mazo", ""))
 	if bullring in ["ensayo", "padre", "final", "maquina", "salida", "entrega", "done"]:
 		meet("nico", true)
@@ -377,6 +388,8 @@ const COFFEE_RIVAL := ["Se pica por el café con %s","Coffee rival of %s","Rival
 const FRUIT_RIVAL := ["Se pica por los precios con %s","Trades jabs over prices with %s","Discute preços com %s","値段で張り合う相手は%s","Fa a gara sui prezzi con %s","Se chamaille sur les prix avec %s"]
 const SUNDAY_COFFEE := ["Café los domingos con %s", "Sunday coffee with %s", "Café aos domingos com %s", "日曜は%sとコーヒー", "Caffè la domenica con %s", "Café du dimanche avec %s"]
 const GRUTA_MATE := ["Trabaja con %s en La Gruta", "Works with %s at La Gruta", "Trabalha com %s na Gruta", "ラ・グルータで%sと働く", "Lavora con %s alla Gruta", "Travaille avec %s à La Gruta"]
+const RADIO_DUO := ["Presenta Radio Patio con %s","Hosts Radio Patio with %s","Apresenta a Rádio Patio com %s","%sとラジオ・パティオの司会を務める","Conduce Radio Patio con %s","Présente Radio Patio avec %s"]
+const TICKET_RELIEF := ["Le da el relevo a %s","Takes over from %s","Rende a %s","%sと交代する","Dà il cambio a %s","Prend la relève de %s"]
 const KIN := [
 	["reparto_toti","reparto_miguelangel",CANASTON_RIVAL,CANASTON_RIVAL],
 	["divorciado","viuda",["Casado con %s","Married to %s","Casado com a %s","%sの夫","Sposato con %s", "Mari de %s"],["Casada con el %s","Married to %s","Casada com o %s","%sの妻","Sposata con %s", "Épouse de %s"]],
@@ -405,6 +418,13 @@ const KIN := [
 	["moda_dario", "moda_tinf_barberia", SUNDAY_COFFEE, SUNDAY_COFFEE],
 	["frutera_cajal","frutero_zaragoza",FRUIT_RIVAL,FRUIT_RIVAL],
 	["camarero_rize","camarero_onis",COFFEE_RIVAL,COFFEE_RIVAL],
+	["taquillera","taquinoche",TICKET_RELIEF,TICKET_RELIEF],
+	["wences","justi",RADIO_DUO,RADIO_DUO],
+	["bego","manolo",["Casada con %s","Married to %s","Casada com %s","%sの妻","Sposata con %s","Mariée à %s"],
+		["Casado con %s","Married to %s","Casado com %s","%sの夫","Sposato con %s","Marié à %s"]],
+	["dependiente_vet","croqueta",
+		["Le guarda galletas a %s","Saves biscuits for %s","Guarda biscoitos para %s","%sにおやつを残す","Tiene i biscotti per %s","Garde des biscuits pour %s"],
+		["Le pide galletas a %s","Begs %s for biscuits","Pede biscoitos a %s","%sにおやつをねだる","Chiede biscotti a %s","Réclame des biscuits à %s"]],
 	["chema", "", ["Cronista del pueblo. Lleva toa la vida con la cámara a cuestas.", "Town chronicler. Never without his camera.", "Cronista da vila. Anda sempre com a máquina fotográfica.", "町の記録係。いつもカメラを持ち歩いている。", "Cronista del paese. Sempre con la macchina fotografica."]],
 	["eusebio", "", ["Tu primo, dice Tía Paca (de qué grado, ni ella lo sabe)", "Your cousin, says Tía Paca (how far removed, not even she knows)", "O teu primo, diz a Tia Paca (de que grau, nem ela sabe)", "あんたのいとこだって、パカおばさんが言う（何親等かは本人も知らねえ）", "Tuo cugino, dice Zi' Paca (di che grado, nemmeno lei lo sa)"]],
 	["alcalde", "", ["Su madre aún va a verle a los torneos", "His mother still goes to watch him at the tournaments", "A mãe dele ainda o vai ver aos torneios", "母親がいまだに大会を見に来る", "Sua madre va ancora a vederlo ai tornei"]],
@@ -608,10 +628,20 @@ func neighbour_area(id: String, known: bool, points: Dictionary) -> String:
 	if id == "croqueta":
 		return Loc.t("croqueta_agenda")
 	if id in ["rufino","gumersindo"]: return Loc.t("palmos_camino")
+	if known and id in ["bego","manolo"]: return Loc.t(id+"_agenda")
+	if known and id in ["wences","justi"]: return Loc.t("patio_agenda")
 	if known and id=="chema": return Loc.t("chema_agenda")
 	if id in PIGS:
 		return Loc.t("mob_patio")
 	if known:
+		if id in ["taquillera","taquinoche"]:
+			const WindowShift = preload("res://scripts/taquilla.gd")
+			var day := id=="taquillera"
+			var start := WindowShift.DAY_FROM if day else WindowShift.DAY_TO
+			var end := WindowShift.DAY_TO if day else WindowShift.DAY_FROM
+			for row in PLACES:
+				if row[0]=="estacion": return "%s · %02d:00–%02d:00"%[place_name(row),start,end]
+		if id=="dependiente_vet": return Loc.t("vet2_agenda")
 		if id=="camarero_onis": return preload("res://scripts/salv_bar.gd").NAME
 		if id in CASHIERS or id=="camarero_rize":
 			var store := id.trim_prefix("cajera_").trim_prefix("camarero_")

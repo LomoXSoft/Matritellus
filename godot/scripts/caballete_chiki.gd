@@ -43,14 +43,18 @@ func setup(person,id: String,with_brush := true) -> void:
 	red_dot = Parts.part("ball",0xdb2523,Vector3(0.47,0.68,-0.252),Vector3(0.036,0.036,0.016))
 	add_child(red_dot)
 	if not with_brush: return
-	brush = Node3D.new()
+	brush = paintbrush()
 	person.inner.add_child(brush)
-	brush.add_child(Parts.part("cyl",0x255774,Vector3.UP*0.072,Vector3(0.018,0.43,0.018)))
-	brush.add_child(Parts.part("box",0xdfbe79,Vector3.UP*0.273,Vector3(0.05,0.075,0.024)))
-	brush.add_child(Parts.part("box",0x9c4934,Vector3.UP*0.332,Vector3(0.053,0.05,0.023)))
-	brush.add_child(Parts.part("box",0xf4ad3a,Vector3.UP*0.364,Vector3(0.054,0.02,0.025)))
-	Parts.merge_under(brush)
 	brush.hide()
+
+static func paintbrush() -> Node3D:
+	var tool := Node3D.new()
+	tool.add_child(Parts.part("cyl",0x255774,Vector3.UP*0.072,Vector3(0.018,0.43,0.018)))
+	tool.add_child(Parts.part("box",0xdfbe79,Vector3.UP*0.273,Vector3(0.05,0.075,0.024)))
+	tool.add_child(Parts.part("box",0x9c4934,Vector3.UP*0.332,Vector3(0.053,0.05,0.023)))
+	tool.add_child(Parts.part("box",0xf4ad3a,Vector3.UP*0.364,Vector3(0.054,0.02,0.025)))
+	Parts.merge_under(tool)
+	return tool
 
 func exhibit(id: String,sold: bool) -> void:
 	if sku!=id:

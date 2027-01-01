@@ -139,11 +139,19 @@ func scroll_rows(delta: int) -> void:
 	menu.sel = clampi(menu.sel+delta,start,mini(start+PAGE_ROWS-1,last))
 	menu.rebuild()
 
+func down_rect() -> Rect2:
+	var arrow := DOWN
+	if Touch.on:
+		var limit := get_global_transform().affine_inverse() * (Touch._size() - Touch.BACK_CLEARANCE - Vector2.ONE * 8.0)
+		if arrow.end.x > limit.x:
+			arrow.position.y = minf(arrow.position.y,limit.y-arrow.size.y)
+	return arrow
+
 func scroll_at(pos: Vector2) -> int:
 	var point := get_global_transform().affine_inverse()*pos
 	if UP.has_point(point):
 		return -1
-	if DOWN.has_point(point):
+	if down_rect().has_point(point):
 		return 1
 	return 0
 
@@ -315,7 +323,7 @@ func adjust_at(i: int, pos: Vector2) -> void:
 		var level := _level(x)
 		Settings.step(item.volume,level-int(Settings.data[item.volume]),11)
 		return
-	var mid: float = (_left_arrow()+rows[i].end.x-24)*0.5
+	var mid: float = (_left_arrow()+Touch.before_back(self,rows[i]).end.x-24)*0.5
 	(item.left if x < mid else item.right).call()
 
 func _volume(y: float, level: int) -> void:
@@ -361,7 +369,7 @@ func _row(i: int, r: Rect2) -> void:
 		_paint_label(item.text,r,px,active,false)
 		return
 	var ax := _left_arrow()
-	var bx := r.end.x-24
+	var bx := Touch.before_back(self,r).end.x-24
 	var px := 26 if h < 56 else 30
 	_paint_label(item.text,Rect2(r.position.x+16,r.position.y,ax-r.position.x-51,h),px,active,true)
 	var value := "…" if menu.capture != null and active else String(item.value)
@@ -390,11 +398,12 @@ func _draw_settings() -> void:
 	for i in rows:
 		_row(i,rows[i])
 	if not menu._win_rows.is_empty():
-		var track := Rect2(1018,219,6,320)
+		var down := down_rect()
+		var track := Rect2(1018,219,6,down.position.y-226)
 		var total := float(menu._win_rows[2])
 		var unit := track.size.y/total
 		draw_rect(track,Color("d9d4c7"))
 		draw_rect(Rect2(track.position+Vector2(0,menu._top*unit),Vector2(6,PAGE_ROWS*unit)),menu.ANIL)
 		var dim := Color("d9d4c7")
 		_arrow(UP.get_center(),Vector2.UP,dim if menu._top==0 else menu.ANIL)
-		_arrow(DOWN.get_center(),Vector2.DOWN,dim if menu._top+PAGE_ROWS>=total else menu.ANIL)
+		_arrow(down.get_center(),Vector2.DOWN,dim if menu._top+PAGE_ROWS>=total else menu.ANIL)

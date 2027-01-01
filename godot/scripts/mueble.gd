@@ -221,6 +221,27 @@ func build(id: String,collide := true,print_data := "",wool := Yarn.DEFAULT,chai
 				if j==0 or j==count-1:
 					_pad(Vector3(x,0.685,0.051),Vector3(0.38,0.377,0.176),trim if j==0 else CREAM,0.22)
 			height_m = 1.13
+		"bench" when id=="banco_angelus":
+			# Slatted municipal bench, cast iron feet and a little enamel number 13.
+			for x in [-0.54,0.54]:
+				places.append(Vector3(x*0.65,0.509,-0.06))
+				cbox(Vector3(x,0.034,0),Vector3(0.096,0.068,d),trim)
+				for s in [-1,1]:
+					bar(Vector3(x,0.06,0.155*s),Vector3(x,0.438,0.072*s),0.065,0.06,trim)
+				cbox(Vector3(x,0.434,0),Vector3(0.072,0.07,d),trim)
+				cbox(Vector3(x,0.69,0.182),Vector3(0.054,0.53,0.048),trim)
+			for j in 4:
+				cbox(Vector3(0,0.486,-0.16+j*0.097),Vector3(w,0.046,0.088),c)
+			for j in 3:
+				cbox(Vector3(0,0.615+j*0.142,0.136),Vector3(w,0.122,0.049),c)
+				for x in [-0.54,0.54]:
+					cbox(Vector3(x,0.615+j*0.142,0.109),Vector3(0.018,0.018,0.009),0xe8c283)
+			cbox(Vector3(0,0.899,0.106),Vector3(0.152,0.104,0.012),trim)
+			for x in [0.034,-0.044]:
+				cbox(Vector3(x,0.899,0.097),Vector3(0.013,0.076,0.007),0xaff547)
+			for y in [-0.032,0,0.032]:
+				cbox(Vector3(-0.028,0.899+y,0.097),Vector3(0.044,0.012,0.007),0xaff547)
+			height_m = 0.96
 		"chair","bench":
 			if it[2]=="chair":
 				places.append(Vector3(0,0.509,-0.156))

@@ -54,6 +54,11 @@ var repeats := 0
 var pointer := -2
 var start := Vector2.ZERO
 var swiping := false
+var board := BOARD
+var prev := PREV
+var next := NEXT
+var note := Rect2(58,562,812,155)
+var register := Rect2(917,33,462,684)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -70,15 +75,29 @@ func _ready() -> void:
 	set_process(false)
 
 func _layout() -> void:
-	size = SIZE
 	var area: Vector2 = get_parent().size
-	# The till provides its own buy and leave buttons. Only the D-pad needs space.
-	var left := Touch.DPAD_INSET.x + Touch.DPAD_HIT_R + 6 if Touch.on else 0.0
-	var width := SIZE.x - BOARD.position.x if Touch.on else SIZE.x
-	var k := maxf(0.001,minf((area.x-left)/width,area.y/SIZE.y))
+	var k := maxf(0.001,minf(area.x/SIZE.x,area.y/SIZE.y))
 	scale = Vector2.ONE*k
-	position = (area-SIZE*k)*0.5
-	position.x = maxf(position.x,left-BOARD.position.x*k)
+	size = SIZE
+	if Touch.on:
+		# Use the full width above the controls. Only the item card sits between them.
+		size.x = clampf(area.x/k,SIZE.x,1944)
+		var extra := size.x-SIZE.x
+		board = Rect2(24,108,866+extra*0.62,393)
+		prev = Rect2(board.position+Vector2(49,120),PREV.size)
+		next = Rect2(Vector2(board.end.x-49-NEXT.size.x,prev.position.y),NEXT.size)
+		var x := board.end.x+22
+		register = Rect2(x,18,size.x-x-24,483)
+		var left := maxf(24, (Touch.MENU_CLEARANCES[0].x+6)/k)
+		var right := size.x-(Touch.BACK_CLEARANCE.x+6)/k
+		note = Rect2(left,519,right-left,210)
+	else:
+		board = BOARD
+		prev = PREV
+		next = NEXT
+		note = Rect2(58,562,812,155)
+		register = Rect2(917,33,462,684)
+	position = (area-size*k)*0.5
 	queue_redraw()
 
 func configure(id: String, clerk: String, goods: Array, info: Dictionary) -> void:
@@ -130,6 +149,17 @@ func display(index: int, money: int, count: int, receipt: Dictionary, step: int,
 	else:
 		stamp = Loc.t("till_thanks" if spent > 0 else "till_start")
 	_wake()
+	if Touch.on:
+		Touch._context_tick()
+
+func _trade_label() -> String:
+	return Loc.t("puesto_sell_btn" if selling else "arm_buy") % _price(selected)
+
+func touch_buttons() -> Array:
+	if selected.is_empty():
+		return []
+	return [[_trade_label(), "m_accept", "big", "unavailable" if exhausted else "m_accept"],
+		[Loc.t("arm_leave"), "m_back", ""]]
 
 func _wake() -> void:
 	set_process(held != 0 or departing != "" or printing > 0)
@@ -195,18 +225,18 @@ func _pointer_event(e: InputEvent) -> void:
 		return
 	if pointer != -2:
 		return
-	if BUY.has_point(p):
+	if not Touch.on and BUY.has_point(p):
 		_action("accept")
-	elif LEAVE.has_point(p):
+	elif not Touch.on and LEAVE.has_point(p):
 		_action("back")
 	elif MOTION.has_point(p-_footer_offset()) and stock.size()>1:
 		_toggle()
-	elif BOARD.has_point(p) and stock.size()>1:
+	elif board.has_point(p) and stock.size()>1:
 		_release()
 		pointer = finger
 		start = p
-		if PREV.has_point(p) or NEXT.has_point(p):
-			_hold(-1 if PREV.has_point(p) else 1)
+		if prev.has_point(p) or next.has_point(p):
+			_hold(-1 if prev.has_point(p) else 1)
 		else:
 			swiping = true
 
@@ -267,7 +297,7 @@ func _curve(t: float, x1: float, y1: float, x2: float, y2: float) -> float:
 # A pose stores the offset from the stand, scale and tilt in degrees.
 # Turn around the base of the object (50%, 88%), so it settles on the shelf.
 func _product(id: String, pose: Vector4, opacity: float) -> void:
-	var pivot := Vector2(464+pose.x,427+pose.y)
+	var pivot := Vector2(board.get_center().x+pose.x,board.end.y-114+pose.y)
 	draw_set_transform(pivot,deg_to_rad(pose.w),Vector2.ONE*pose.z)
 	Bag.draw_item(self,pieces,id,Rect2(-152,-267.52,304,304),Color(1,1,1,opacity))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -323,27 +353,30 @@ func _draw() -> void:
 	var wall := Rect2(-position/scale,get_parent().size/scale)
 	draw_rect(wall,Menu.LIME)
 	draw_rect(Rect2(wall.position.x,wall.end.y-65,wall.size.x,65),BLUE)
-	var title := Rect2(93,9,742,71)
+	var center := board.get_center().x
+	var title := Rect2(center-371,9,742,71)
+	if Touch.on:
+		title.position.y -= 9
 	var heading: String = Loc.t("puesto_sell_title" if selling else "till_title")
 	_text(heading,title,48,INK,pen)
 	_underline(heading,title,48)
-	_text(seller,Rect2(94,81,740,34),22,Color("725e4d"),pen)
-	_panel(Rect2(58,122,812,423),Color("d4bd9b"),11)
-	_panel(BOARD,Color("354667" if selling else "325349"),11,Color("995939"),10)
-	_panel(Rect2(101,522,54,9),PAPER,2)
-	draw_set_transform(Vector2(464,469),0,Vector2(1,0.16))
+	_text(seller,Rect2(center-370,board.position.y-37,740,34),28 if Touch.on else 22,Color("725e4d"),pen)
+	_panel(Rect2(board.position+Vector2(0,4),board.size),Color("d4bd9b"),11)
+	_panel(board,Color("354667" if selling else "325349"),11,Color("995939"),10)
+	_panel(Rect2(board.position.x+43,board.end.y-19,54,9),PAPER,2)
+	draw_set_transform(Vector2(center,board.end.y-72),0,Vector2(1,0.16))
 	draw_circle(Vector2.ZERO,165,Color("955638"),true,-1,true)
-	draw_set_transform(Vector2(464,453),0,Vector2(1,0.16))
+	draw_set_transform(Vector2(center,board.end.y-88),0,Vector2(1,0.16))
 	draw_circle(Vector2.ZERO,165,Color("d59c66"),true,-1,true)
 	draw_circle(Vector2.ZERO,104,Color("b57849"),true,-1,true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	_carousel()
 	if stock.size()>1:
 		for side in [-1,1]:
-			var p := (PREV if side < 0 else NEXT).get_center()
+			var p := (prev if side < 0 else next).get_center()
 			if held == side:
 				p.y += 4
-			draw_circle(p,39,PAPER,true,-1,true)
+			draw_circle(p,48 if Touch.on else 39,PAPER,true,-1,true)
 			var a := p+Vector2(-20*side,7)
 			var b := p+Vector2(-7*side,-11)
 			var c := p+Vector2(18*side,-2)
@@ -353,65 +386,103 @@ func _draw() -> void:
 				arrow.append(a.lerp(b,t).lerp(b.lerp(c,t),t))
 			draw_polyline(arrow,BLUE,5,true)
 			draw_polyline(PackedVector2Array([p+Vector2(7*side,-16),c,p+Vector2(3*side,9)]),BLUE,5,true)
-		_text("%d / %d" % [at+1,stock.size()],Rect2(721,464,120,49),24,PAPER,pen)
-	var label := Rect2(409,465,110,50)
+		_text("%d / %d" % [at+1,stock.size()],Rect2(board.end.x-149,board.end.y-77,120,49),32 if Touch.on else 24,PAPER,pen)
+	var label := Rect2(center-55,board.end.y-76,110,50)
 	_panel(label,PAPER,5)
-	_text(_euros(_price(selected)),label.grow(-3),34,RED,pen)
+	_text(_euros(_price(selected)),label.grow(-3),40 if Touch.on else 34,RED,pen)
 	_draw_note()
 	_draw_till()
 	_footer()
 
 func _draw_note() -> void:
-	_panel(Rect2(60,566,812,155),Color("d4bd9b"),7)
-	_panel(Rect2(58,562,812,155),PAPER,7,LINE,1)
-	draw_line(Vector2(193,583),Vector2(193,696),LINE,1)
-	_text("× %d" % quantity,Rect2(68,588,116,55),36,BLUE,pen)
-	_text(Loc.t("inv_title").to_upper(),Rect2(68,647,116,32),16,INK,sans)
+	_panel(Rect2(note.position+Vector2(2,4),note.size),Color("d4bd9b"),7)
+	_panel(note,PAPER,7,LINE,1)
 	var title := _name(selected)
-	var r := Rect2(212,570,630,46)
-	_text(title,r,32,BLUE,pen,true)
-	_underline(title,r,32,true)
+	var qty := "× %d" % quantity
+	var bag: String = Loc.t("inv_title").to_upper()
+	var desc_rect := Rect2(212,619,640,45)
+	var effect_rect := Rect2(212,664,640,43)
+	if Touch.on:
+		var x := note.position.x+20
+		var y := note.position.y
+		var w := note.size.x-40
+		var r := Rect2(x,y+5,w-220,54)
+		_text(title,r,40,BLUE,pen,true)
+		_underline(title,r,40,true)
+		_text(bag,Rect2(x+w-205,y+8,118,50),20,INK,sans)
+		_text(qty,Rect2(x+w-84,y+5,84,54),34,BLUE,pen)
+		desc_rect = Rect2(x,y+68,w,68)
+		effect_rect = Rect2(x,y+136,w,66)
+	else:
+		draw_line(Vector2(193,583),Vector2(193,696),LINE,1)
+		_text(qty,Rect2(68,588,116,55),36,BLUE,pen)
+		_text(bag,Rect2(68,647,116,32),16,INK,sans)
+		var r := Rect2(212,570,630,46)
+		_text(title,r,32,BLUE,pen,true)
+		_underline(title,r,32,true)
 	var desc: String = DESCRIPTIONS.get(selected, "inv_d_"+selected)
 	var effect: String = EFFECTS.get(selected, Bag.Goods.effect(selected))
 	if Loc.TX.has(desc):
-		_text(Loc.t(desc),Rect2(212,619,640,45),20,INK,sans,true,true)
+		_text(Loc.t(desc),desc_rect,26 if Touch.on else 20,INK,sans,true,true)
 	elif catalog[selected].get("units",1)>1:
-		_text(Loc.t("puesto_batch") % catalog[selected].units,Rect2(212,619,640,45),20,INK,sans,true,true)
+		_text(Loc.t("puesto_batch") % catalog[selected].units,desc_rect,26 if Touch.on else 20,INK,sans,true,true)
 	if effect!="":
-		_text(Loc.t(effect),Rect2(212,664,640,43),22,Color("315945"),pen,true,true)
+		_text(Loc.t(effect),effect_rect,30 if Touch.on else 22,Color("315945"),pen,true,true)
 
 func _row(y: float, title: String, n: int, ink := INK) -> void:
-	_text(title,Rect2(987,y,245,26),20,ink,mono,true)
-	_text(_euros(n),Rect2(1234,y,92,26),20,ink,digits)
+	var px := 24 if Touch.on else 20
+	var width := _paper_width()
+	var amount := 116 if Touch.on else 92
+	var inset := 20 if Touch.on else 3
+	_text(title,Rect2(21,y,width-inset-23-amount,26),px,ink,digits if Touch.on else mono,true)
+	_text(_euros(n),Rect2(width-inset-amount,y,amount,26),px,ink,digits)
+
+func _paper_width() -> float:
+	return register.size.x-56 if Touch.on else 363.0
 
 func _draw_till() -> void:
-	_panel(Rect2(917,38,462,684),Color("c7b288"),30)
-	_panel(Rect2(917,33,462,684),Color("efe6cf"),30,Color("c7b288"),3)
+	_panel(Rect2(register.position+Vector2(0,5),register.size),Color("c7b288"),30)
+	_panel(register,Color("efe6cf"),30,Color("c7b288"),3)
 	var sign_rect := Rect2(965,53,366,69)
+	var cash := Rect2(965,137,366,69)
+	if Touch.on:
+		# Put the shop and balance side by side to leave room for a full receipt.
+		sign_rect = Rect2(register.position+Vector2(18,16),Vector2(register.size.x*0.43,69))
+		cash = Rect2(sign_rect.end.x+10,sign_rect.position.y,register.end.x-sign_rect.end.x-28,69)
 	_panel(sign_rect,Color("213675") if shop == "rize" else Color("faf9f5"),7)
 	if logo != null:
 		var dims := logo.get_size()
-		dims *= minf(325.0/dims.x,56.0/dims.y)
+		dims *= minf((sign_rect.size.x-41)/dims.x,56.0/dims.y)
 		draw_texture_rect(logo,Rect2(sign_rect.get_center()-dims*0.5,dims),false)
 	else:
 		var store: String = SIGNS[shop] if SIGNS.has(shop) else Loc.t("till_"+shop)
 		_text(store.to_upper(),sign_rect.grow(-6),30,INK,pen)
-	_panel(Rect2(965,137,366,69),Color("304e43"),7)
+	_panel(cash,Color("304e43"),7)
 	var glow := Color("edffdd")
-	_text(Loc.t("fit_cash").to_upper(),Rect2(987,142,146,59),18,glow,sans,true,true)
-	_text(_euros(balance),Rect2(1148,142,163,59),37,glow,digits)
-	_panel(Rect2(949,226,398,17),Color("69523e"),8)
-	draw_set_transform(Vector2(0,-10*pow(printing/0.22,2)))
-	draw_rect(Rect2(968,239,363,337),Color("d4bd9b"))
-	draw_rect(Rect2(966,235,363,337),PAPER)
-	for i in 22:
-		var p := Vector2(967+i*16.4,571)
-		draw_colored_polygon(PackedVector2Array([p,p+Vector2(8,9),p+Vector2(16.4,0)]),PAPER)
-	_text(Loc.t("puesto_ticket" if selling else "till_ticket").to_upper(),Rect2(987,248,322,31),21,INK,digits)
+	var pocket: String = Loc.t("fit_cash").to_upper()
+	if Touch.on:
+		_text(pocket,Rect2(cash.position+Vector2(6,1),Vector2(cash.size.x-12,25)),19,glow,sans)
+		_text(_euros(balance),Rect2(cash.position+Vector2(6,23),Vector2(cash.size.x-12,43)),38,glow,digits)
+	else:
+		_text(pocket,Rect2(987,142,146,59),18,glow,sans,true,true)
+		_text(_euros(balance),Rect2(1148,142,163,59),37,glow,digits)
+	var width := _paper_width()
+	var paper_left := register.get_center().x-width*0.5 if Touch.on else 966.0
+	var origin := Vector2(paper_left,cash.end.y-206)
+	_panel(Rect2(paper_left-17,cash.end.y+20,width+35,17),Color("69523e"),8)
+	draw_set_transform(origin-Vector2(0,10*pow(printing/0.22,2)))
+	draw_rect(Rect2(2,239,width,337),Color("d4bd9b"))
+	draw_rect(Rect2(0,235,width,337),PAPER)
+	var teeth := roundi(width/16.4)
+	var tooth := (width-2)/teeth if Touch.on else 16.4
+	for i in teeth:
+		var p := Vector2(1+i*tooth,571)
+		draw_colored_polygon(PackedVector2Array([p,p+Vector2(floorf(tooth*0.5),9),p+Vector2(tooth,0)]),PAPER)
+	_text(Loc.t("puesto_ticket" if selling else "till_ticket").to_upper(),Rect2(21,248,width-41,31),25 if Touch.on else 21,INK,digits)
 	for y in [286,387,435]:
-		draw_dashed_line(Vector2(987,y),Vector2(1309,y),Color("7a6a58"),1.5,6)
+		draw_dashed_line(Vector2(21,y),Vector2(width-20,y),Color("7a6a58"),1.5,6)
 	if lines.is_empty():
-		_text(Loc.t("puesto_empty" if selling else "till_empty"),Rect2(987,300,322,69),20,Color("756653"),mono)
+		_text(Loc.t("puesto_empty" if selling else "till_empty"),Rect2(21,300,width-41,69),24 if Touch.on else 20,Color("756653"),mono)
 	for i in lines.size():
 		_row(294+i*29,lines[i][0],lines[i][1])
 	_row(399,Loc.t("puesto_paid" if selling else "till_paid").to_upper(),spent)
@@ -423,21 +494,22 @@ func _draw_till() -> void:
 	else:
 		_row(444,Loc.t("till_cost"),cost)
 		_row(473,Loc.t("till_short" if cost>balance else "till_left"),absi(balance-cost),RED if cost>balance else Color("1f513e"))
-	_text(stamp,Rect2(979,509,336,52),24,RED,pen)
+	_text(stamp,Rect2(13,509,width-27,52),30 if Touch.on else 24,RED,pen)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	_text(Loc.t("arm_leave"),LEAVE.grow(-6),30,INK,pen)
-	if not exhausted:
-		_text(Loc.t("puesto_sell_btn" if selling else "arm_buy") % cost,BUY.grow(-6),30,BLUE,pen)
+	if not Touch.on:
+		_text(Loc.t("arm_leave"),LEAVE.grow(-6),30,INK,pen)
+		if not exhausted:
+			_text(_trade_label(),BUY.grow(-6),30,BLUE,pen)
 
 func _footer_offset() -> Vector2:
-	return Vector2(0,(get_parent().size.y-position.y)/scale.y-SIZE.y)
+	return Vector2(size.x-SIZE.x,(get_parent().size.y-position.y)/scale.y-SIZE.y)
 
 func _footer() -> void:
 	draw_set_transform(_footer_offset())
 	var many := stock.size()>1
 	if Touch.on:
 		if many:
-			_text(Loc.t("till_swipe"),Rect2(385,751,550,52),24,PAPER,pen)
+			_text(Loc.t("till_swipe"),Rect2(385-(size.x-SIZE.x)*0.5,751,550,52),32,PAPER,pen)
 	else:
 		var hints := []
 		if many:
@@ -457,6 +529,6 @@ func _footer() -> void:
 		_panel(Rect2(1096,766,26,26),PAPER,4)
 		if animate:
 			draw_polyline(PackedVector2Array([Vector2(1100,779),Vector2(1107,786),Vector2(1119,770)]),BLUE,4,true)
-		_text(Loc.t("till_animate"),Rect2(1135,751,264,56),18,PAPER,sans,true)
+		_text(Loc.t("till_animate"),Rect2(1135,751,264,56),24 if Touch.on else 18,PAPER,sans,true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 

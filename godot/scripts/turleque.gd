@@ -34,6 +34,12 @@ static func strip(line: Curve2D,a: float,b: float,d: float,e: float) -> PackedVe
 		ring.append(at(line,lerpf(a,b,float(i)/steps),e))
 	return ring
 
+# Opening in the return wall behind the roadside shed (local street distance, offset).
+static func aspas_gate(line: Curve2D) -> PackedVector2Array:
+	var a := at(line,257,-31)
+	var b := at(line,245,-10.2)
+	return PackedVector2Array([a.lerp(b,.32),a.lerp(b,.58)])
+
 static func plan() -> Dictionary:
 	var line := route()
 	if line.get_baked_length()<347.0:
@@ -67,6 +73,7 @@ static func plan() -> Dictionary:
 	var north := [at(line,245,-10.2),at(line,268,-10.32),at(line,289,-10.35),at(line,306,-10.7)]
 	# Front, end, height, finish, then optional doors (offset, width,
 	# colour, height). Leave the actual driveways between plots open.
+	var gate := aspas_gate(line)
 	var walls := [
 		[Vector2(-568.46,-602.2),west[0],2.65,"brick_red"],
 		[west[0],west[1],2.71,"brick_red"],
@@ -80,7 +87,8 @@ static func plan() -> Dictionary:
 		[east[1],east[2],2.49,"ochre",[[8.72,3.41,0x446353,2.72]]],
 		[east[2],east[3],2.53,"brick_red"],
 		[east[3],east[4],2.67,"brick_red",[[11.1,4.1,0x873828,3.05]]],
-		[at(line,257,-31),north[0],2.3,"brick_red"],
+		[at(line,257,-31),gate[0],2.3,"brick_red"],
+		[gate[1],north[0],2.3,"brick_red"],
 		[north[0],north[1],2.34,"brick_red"],
 		[north[1],north[2],2.59,"brick_red"],
 		[north[2],north[3],3.05,"brick_red",[[6.19,4.5,0x5c6166,3.27],[11.03,4.83,0x626568,3.19]]],

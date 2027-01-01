@@ -28,7 +28,8 @@ const COPY_SHOP := Vector2(-112.3, 111.2)        # Calle Teniente Infante (Catas
 const POSTER_REACH := 2.4
 ## the people who only come out for the tournament (and the photos of the family tree: selftest --portraits)
 const LOOKS := {
-	"katakumba": {"top": 0, "shirt": 0x1b1b1f, "hair": 0x2a1c14, "hair_style": 3, "face": 5, "glasses": 2, "hat": "cap", "hat_color": 0x111111, "build": 1.2, "scale": 1.04},
+	"katakumba": {"top": 0, "shirt": 0x1b1b1f, "hair": 0x2a1c14, "hair_style": 3, "face": 3, "glasses": 7,
+		"head_shape": 1, "eyes": 2, "bags": 2, "hat": "cap", "hat_color": 0x111111, "build": 1.2, "scale": 1.04},
 	"comentarista": {"top": 1, "shirt": 0xf2f2f2, "hair": 0x5a3a22, "hair_style": 8, "face": 3, "scale": 0.98},
 	"madre_alcalde": {"top": 7, "shirt": 0x6a3d7a, "hair": 0x9a9aa0, "hair_style": 1, "glasses": 1, "earrings": 5, "pendant": 3, "scale": 0.86},
 	"alcaldesa": {"top": 27, "shirt": 0x8c2145, "hair": 0x46261d, "hair_style": 24, "brows": 5, "eyes": 2, "lashes": 1,

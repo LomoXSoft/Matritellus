@@ -93,7 +93,8 @@ func _button(m: Control, id: String, label: String, rect: Rect2, primary := fals
 func _tabs(m, r: Rect2) -> void:
 	var hint := 0.0 if Touch.on else 36.0
 	var left := r.position.x + 12.0
-	var tab_width := minf(160,(r.size.x - 2*hint - (238.0 if Touch.on else 24.0))/3.0)
+	# Reserve the widest toolbar even when there is no pin, so the tabs never move.
+	var tab_width := minf(160,(r.size.x - 2*hint - (410.0 if Touch.on else 24.0))/3.0)
 	if hint > 0:
 		_text(m,plain,Controls.pad_label("lt") if Controls.pad else "Z",Rect2(left,12,hint,36),16,BLUE)
 		_text(m,plain,Controls.pad_label("rt") if Controls.pad else "X",Rect2(left+hint+3*tab_width,12,hint,36),16,BLUE)
@@ -111,6 +112,8 @@ func _tabs(m, r: Rect2) -> void:
 
 func _tools_rect(m, r: Rect2) -> Rect2:
 	var width := 386.0 if m.tracked_id == "pin" and not m.marking else 207.0
+	if Touch.on:
+		return Rect2(r.end.x-width,2,width,46)
 	return Rect2(r.end-Vector2(width+18,63),Vector2(width,46))
 
 func face_at(m, r: Rect2, site: Vector2, player: Vector2, radius: float, chosen := false) -> Vector2:
@@ -128,8 +131,6 @@ func face_at(m, r: Rect2, site: Vector2, player: Vector2, radius: float, chosen 
 		var candidate: Vector2 = anchor + delta*step
 		if not safe.has_point(candidate) or tools.has_point(candidate):
 			continue
-		if Touch.on and Touch.blocks_tap(m.global_position+candidate):
-			continue
 		if _space(m,Rect2(candidate-Vector2.ONE*(radius+5),Vector2.ONE*(radius+5)*2),player):
 			at = candidate
 			break
@@ -141,6 +142,8 @@ func face_at(m, r: Rect2, site: Vector2, player: Vector2, radius: float, chosen 
 	return at
 
 func _space(m, box: Rect2, player: Vector2) -> bool:
+	if Touch.on and Touch.overlaps_button(Rect2(m.global_position+box.position,box.size)):
+		return false
 	if box.grow(14).has_point(player):
 		return false
 	for hit in m._giver_hits:
@@ -212,20 +215,33 @@ func _list(m, side: Rect2, distance: float) -> void:
 	var x := side.position.x + 25.0
 	var y := side.position.y + 21.0
 	var width := side.size.x - 50.0
-	m.draw_texture_rect_region(art,Rect2(x,y,width,80),Rect2(0,0,640,190))
 	var town := "Madridejos" if MapData.town == "" else MapData.town.capitalize()
 	if MapData.town == "camunas":
 		town = "Camuñas"
-	_text(m,pen,town,Rect2(x,y+71,width,61),47,BLUE)
-	_text(m,plain,Loc.t("plan_title").to_upper(),Rect2(x,y+135,width,30),16,RED)
-	m.draw_line(Vector2(x,y+172),Vector2(x+width,y+172),RULE,1)
-	_text(m,plain,Loc.t("map_missions" if m.view == 0 else "map_view_title_%d" % m.view),Rect2(x+2,y+177,width-53,33),16,Color("76543f"),HORIZONTAL_ALIGNMENT_LEFT)
-	var count: int = m.missions.size()
 	var top := y + 216
-	var bottom := side.end.y - 123
+	if Touch.on:
+		# Keep the entire paper, but end the text above the D-pad's touch area.
+		m.draw_rect(Rect2(side.position.x,6,side.size.x,side.position.y-6),IVORY)
+		x -= 10
+		width += 20
+		m.draw_texture_rect_region(art,Rect2(x,21,111,33),Rect2(0,0,640,190))
+		_text(m,pen,town,Rect2(x+114,6,width-114,43),36,BLUE)
+		_text(m,plain,Loc.t("plan_title").to_upper(),Rect2(x+114,46,width-114,23),15,RED)
+		top = 112
+		side.end.y = minf(side.end.y,Touch._dpad_centre().y-Touch.DPAD_HIT_R-m.global_position.y)
+	else:
+		m.draw_texture_rect_region(art,Rect2(x,y,width,80),Rect2(0,0,640,190))
+		_text(m,pen,town,Rect2(x,y+71,width,61),47,BLUE)
+		_text(m,plain,Loc.t("plan_title").to_upper(),Rect2(x,y+135,width,30),16,RED)
+	m.draw_line(Vector2(x,top-44),Vector2(x+width,top-44),RULE,1)
+	_text(m,plain,Loc.t("map_missions" if m.view == 0 else "map_view_title_%d" % m.view),Rect2(x+2,top-39,width-53,33),16,Color("76543f"),HORIZONTAL_ALIGNMENT_LEFT)
+	var count: int = m.missions.size()
+	var bottom := side.end.y - (102 if Touch.on else 123)
 	var fits := maxi(1,int((bottom-top)/39))
 	var shown := mini(count,fits)
 	var row_h := minf(61.0,(bottom-top)/maxi(1,shown))
+	if Touch.on:
+		row_h = floorf(row_h)
 	m._row_first = clampi(maxi(0,m.map_sel) - shown/2,0,count-shown)
 	if m._row_first > 0:
 		_button(m,"up","▲",Rect2(x+width-43,top-40,41,33))
@@ -259,7 +275,7 @@ func _list(m, side: Rect2, distance: float) -> void:
 	elif m.map_sel >= 0 and m.map_sel < count and m.missions[m.map_sel].id != "none":
 		var chosen: Dictionary = m.missions[m.map_sel]
 		item_note = String(chosen.get("note",chosen.label))
-	var detail := side.end.y-108
+	var detail := bottom + (4 if Touch.on else 15)
 	m.draw_line(Vector2(x,detail),Vector2(x+width-50,detail),RULE,2)
 	_note(m,item_note,Rect2(x,detail+5,width-(48 if ctrl.has("down") else 0),61))
 	if distance > 0.0 and not m.marking:
@@ -276,7 +292,7 @@ func _folds(m: Control, rect: Rect2) -> void:
 			m.draw_rect(Rect2(x+i*2,rect.position.y,2,rect.size.y),Color(1,1,1,alpha*2))
 
 func _legend(m, r: Rect2, scale: float, origin: Vector2) -> void:
-	compass = Rect2(r.end.x-120,r.position.y+(44 if Touch.on else 13),103,112)
+	compass = Rect2(r.end.x-120,r.position.y+13,103,112)
 	key = Rect2(r.position.x+17,r.end.y-77,151,60)
 	# Never cover a player, destination or clickable face with the key.
 	var spots: Array[Vector2] = [origin + m.center * scale]
@@ -344,6 +360,8 @@ func _landmarks(m, r: Rect2, origin: Vector2, scale: float, path: PackedVector2A
 			var pos: Vector2 = site + shift*(.75 if small else 1.0)
 			var box := Rect2(pos-dim*0.5,dim)
 			if not r.grow(-4).encloses(box) or not _free(box,blocked,path):
+				continue
+			if Touch.on and Touch.overlaps_button(Rect2(m.global_position+box.position,box.size)):
 				continue
 			if shift.length()>50:
 				m.draw_dashed_line(site,pos,RULE,1.3,3)

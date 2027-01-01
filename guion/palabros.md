@@ -108,6 +108,15 @@ Esa lista es `HABLA_FINA`, en `selftest.gd`: un personaje nuevo que hable fino a
 Cosas que pasan en el pueblo y cuándo, para que los vecinos las nombren y el calendario del juego tenga con qué
 llenarse. (Lo va contando Luis; los negocios llevan nombre cambiado, como todos.)
 
+- **El Petril** es la plazuela con escaleras delante del antiguo convento de San Francisco.
+  Tanto los mayores como los jóvenes quedan «en el Petril».
+- **Las Sierras** es como se conoce al monte público de Madridejos («Me subo a las Sierras a desconectar»).
+- **El Cristo** es la ermita del Cristo del Prado. Para hablar del paseo se dice «dar una vuelta al Cristo».
+
+- **El hospitalillo** es el centro de salud. Así le llaman muchos mayores y también algunos jóvenes
+  («He estao hora y media en el hospitalillo pa que me miren una uña»). En el plano, los letreros y las
+  indicaciones al jugador se mantiene «Centro de Salud».
+
 - **Los martes hay mercado («mercao») en el recinto ferial.** Es el día de salir a comprar y a que te vean: medio
   pueblo pasa por allí por la mañana. En el juego sirve de punto de referencia: la casa que heredas está «tan lejos
   del mercao».

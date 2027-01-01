@@ -37,8 +37,9 @@ const PILI_LOOK := {        # (look A of the four the user was shown beside the 
 	"scale": 0.9, "build": 1.18, "hat": "", "carro": true, "carro_color": 0x9a3a3a,
 }
 const PESCADERA_LOOK := {        # (La Pescadera: the user's name for whoever tells you of the ban, 25 Nov 2026; on the till
-	"top": 24, "shirt": 0xf4f4f0, "skin": 0xeec29e, "hair": 0x6a4a2e, "hair_style": 1,       # while her fish counter is shut)
-	"brows": 0, "eyes": 1, "eye_color": 0x4a3424, "earrings": 3, "scale": 0.95, "build": 1.1, "hat": "", "shoe_type": 1, "shoes": 0xf4f4f0,
+	"top": 24, "shirt": 0xf4f4f0, "skin": 0xeec29e, "hair": 0x6a4a2e, "hair_style": 52,      # while her fish counter is shut)
+	"head_shape": 2, "brows": 5, "eyes": 0, "eye_color": 0x4a3424, "nose": 6, "blush": 3, "mark": 2,
+	"earrings": 3, "scale": 0.95, "build": 1.1, "hat": "", "shoe_type": 1, "shoes": 0xf4f4f0,
 }
 # Calle del Arroyuelo Medio, from its north end by the Arroyuelo Alto down past the old bridge to the Arroyuelo Bajo
 const ARROYO := [Vector2(-262.0, -436.0), Vector2(-202.0, -375.0), Vector2(-166.0, -310.0), Vector2(-141.0, -249.0),

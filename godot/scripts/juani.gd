@@ -52,8 +52,9 @@ var _t := 0.0
 var _walk: Array = []               # her own path round the walks
 var _wait := 0.0
 var _bark_t := 4.0
+var presagios = preload("res://scripts/presagios.gd").new()
 const WEEK := [
-	["iglesia","cementerio"], ["mercao","casa"], ["cementerio","paca"],
+	["iglesia","cementerio"], ["mercao","caridad"], ["cementerio","paca"],
 	["iglesia","centro"], ["casa","cementerio"], ["compras","plaza"], ["misa","casa"]
 ]
 const HURRY := 3.8
@@ -85,6 +86,7 @@ func setup(game) -> void:
 	if cm == null or G.get("luto") == null or G.luto == null or G.luto.lanes_u.is_empty():
 		return
 	n = G._make_npc("juani", LOOK.duplicate(), "adult_f", G.luto._node(3, 4) + Vector2(0.0, 1.2))
+	presagios.setup(G,n)
 	n.still = true
 	_pace = n.wspeed
 	n.sync()
@@ -93,6 +95,9 @@ func setup(game) -> void:
 
 ## a game begun or loaded: a hunt under way is dropped (it starts again from her talk)
 func restore() -> void:
+	presagios.reset()
+	checkout.stop()
+	_bark_t = 4.0
 	_clear()
 	_t = 0.0
 	if n != null and is_instance_valid(n):
@@ -155,6 +160,7 @@ func tick(dt: float) -> void:
 		_hunt_tick(dt)
 	if not _fin.is_empty():
 		_fin_tick(dt)
+	presagios.tick(dt)
 	_checkout(dt)
 	_t -= dt
 	if _t > 0.0:
@@ -194,14 +200,27 @@ func _plan() -> String:
 		if G.weekday in [0,2,3,4] and G.world.trasgo != null and G.world.trasgo.dentro != null:
 			return "comida"
 		return "vuelta"
-	if hour >= 17.0 and hour < 21.0:
+	if hour >= 17.0 and hour < _evening_end():
 		var afternoon: String = WEEK[G.weekday][1]
+		if afternoon == "caridad" and G.world.caridad == null:
+			return "plaza"
 		if afternoon == "centro" and (G.world.centro_dia == null or not G.world.centro_dia.open_at(G.weekday,hour)):
 			return "casa"
 		if afternoon == "cementerio" and G.weekday != 4 and hour >= 19.5:
 			return "casa"
 		return afternoon
 	return "casa"
+
+# Two long vigils, never on the Friday she flees the cemetery.
+func _evening_end() -> float:
+	return 23.5 if G.weekday in [1,5] else 21.0
+
+# Enter La Caridad through the gap beside the avenue. Keep the bench and
+# Ángelus's place on the west side of the fountain clear.
+func _park_path() -> Array:
+	var park = G.world.caridad
+	return [park.spot(-33.7,15.0),park.spot(-32.2,14.4),park.spot(-25.0,10.2),
+		park.spot(-19.1,7.5),park.spot(-19.3,3.8)]
 
 func _destination(place: String) -> Vector2:
 	var square: Vector2 = G.rondas.zones.square.front()
@@ -221,6 +240,8 @@ func _destination(place: String) -> Vector2:
 			return G.luto._node(3,4)
 		"parada":
 			return cm.bus_stop
+		"caridad":
+			return _park_path().back()
 		"paca":
 			return square + Vector2(1.5,0)
 		"comida":
@@ -234,6 +255,7 @@ func _destination(place: String) -> Vector2:
 	return G._pavement(square + Vector2(58,74))
 
 func _arrive(place: String, to: Vector2, relocate: bool) -> void:
+	presagios.interrupt()
 	_walk.clear()
 	_wait = 0.0
 	G.paseos.untether(n)
@@ -247,6 +269,10 @@ func _arrive(place: String, to: Vector2, relocate: bool) -> void:
 	n.visible = not n.away
 	if place == "parada":
 		n.h = cm.bus_h
+	elif place == "caridad":
+		var park = G.world.caridad
+		var dir: Vector2 = park.spot(park.FOUNTAIN.x,park.FOUNTAIN.y)-to
+		n.h = atan2(dir.x,dir.y)
 	elif place == "comida":
 		n.h = 0.0
 	if relocate:
@@ -283,7 +309,7 @@ func sync_routine(reset := false) -> void:
 	var next := _plan()
 	# The cemetery is 2.5 km out of town. Walk to its shelter, then
 	# complete the journey off camera just like a change of interior.
-	if not reset and venue == "cementerio" and next in ["casa","comida","vuelta"] and cm.bus_stop != Vector2.ZERO:
+	if not reset and venue == "cementerio" and next != "cementerio" and cm.bus_stop != Vector2.ZERO:
 		next = "parada"
 	if not reset and venue == next and not H.walking(n):
 		if H.trips.has(n.id):
@@ -322,12 +348,18 @@ func sync_routine(reset := false) -> void:
 					_bark_t = 12.0
 		elif next == "cementerio":
 			via = _gate_path(true)
+		elif next == "caridad":
+			var park_path := _park_path()
+			via = G.paseos.route(n.p,park_path.front()) + park_path.slice(1)
+		elif venue == "caridad":
+			via = _park_path()
+			via.reverse()
 		elif next == "centro":
 			var path: Array = G.world.centro_dia.WALK
 			via = G.paseos.route(n.p,path.front()) + path.slice(1)
 		elif venue == "centro":
 			via = G.world.centro_dia.walk_from(n.p,false)
-	var end := 13.5 if G.clock < 13.5 else 21.0
+	var end := 13.5 if G.clock < 13.5 else _evening_end()
 	if next in ["vuelta","comida"]:
 		end = 17.0
 	elif next == "centro":
@@ -343,7 +375,7 @@ func sync_routine(reset := false) -> void:
 
 ## round the walks of the cemetery, a while at a crossing praying, then on (never while you talk to her)
 func _rounds(step: float) -> void:
-	if (G.dlg != null and G.dlg.get("from") == n) or G.talk_npc == n or n.state == "fly" or n.state == "down":
+	if presagios.action!="" or G.paseos._in_dialogue(n) or n.state not in ["idle","walk"] or G.paseos.corrillo_with(n):
 		return
 	if n.p.distance_to(n.home) > 0.6:
 		return
@@ -366,30 +398,12 @@ func _rounds(step: float) -> void:
 	if not _walk.is_empty():
 		n.home = _walk[0]
 
-## praying under her breath: a mutter over her head now and then, when you are near
+## Ambient words use the same head label as the market and street conversations.
 func _mutter(step: float) -> void:
 	_bark_t -= step
-	if _bark_t > 0.0 or G.player == null or n.p.distance_to(G.player.p) > 9.0 or G.dlg != null or not _fin.is_empty():
-		return
-	if n.away or n.walker or n.is_barking():
-		return
-	if free_time():
-		_bark_t = randf_range(28.0, 50.0)
-		match venue:
-			"paca","plaza":
-				n.bark(Loc.t("ju_humedad"),3.0)
-				return
-			"cementerio":
-				if randf() < 0.5:
-					n.bark(Loc.t("ju_agua"),3.0)
-					return
-			"iglesia":
-				pass
-			_:
-				return
-	else:
-		_bark_t = randf_range(5.0, 9.0)
-	n.bark(String(Loc.t("juani_rezo").pick_random()), 3.0)
+	if _bark_t>0.0 or hunting() or not presagios.ready() or n.is_barking(): return
+	presagios.mutter(venue,free_time(),night())
+	_bark_t = randf_range(19.0,31.0) if free_time() else randf_range(7.0,12.0)
 
 # ------------------------------------------------------------------ the story around it
 

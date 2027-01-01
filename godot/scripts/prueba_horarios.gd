@@ -69,6 +69,8 @@ func run(t, game) -> bool:
 	if OS.get_cmdline_user_args().has("--petanca-vida"):
 		await _arturito(t)
 		return true
+	if OS.get_cmdline_user_args().has("--juani-gestos"):
+		return await preload("res://scripts/prueba_presagios.gd").new().run(t,g)
 	if OS.get_cmdline_user_args().has("--juani-vida"):
 		_juani(t)
 		if OS.get_cmdline_user_args().has("--juani-arco"):
@@ -469,15 +471,24 @@ func _priority(t) -> void:
 	g.player.p = Vector2(7000,7000)
 	g.clock = 18.5
 	g.weekday = 3
-	var passed := true
+	var missing: Array = []
 	for id in r.ROUNDS:
 		var n = g.named[id]
 		g.paseos._put(n, g.world.camponuevo.door)
 		r._at[id] = {"kind":"square", "p":n.p, "until":INF}
 		g.marcas._list = [n]
+		# An offer follows these neighbours. A step that names one of them
+		# still has priority over the regular schedule.
+		var mobile_offer: bool = id in ["alcaldesa","angelus","venancio"]
+		if mobile_offer:
+			t._check(not r.wanted(n), "%s stays mobile while offering a mission" % id)
+			g.side = {"who":id}
 		r._visit(n, id, r.ROUNDS[id], "")
-		passed = passed and n.p.distance_to(r.base[id][0]) < 2.5 and not h.trips.has(id)
-	t._check(passed, "Mission call brings all neighbours back to their posts")
+		if mobile_offer:
+			g.side = null
+		if n.p.distance_to(r.base[id][0]) >= 2.5 or h.trips.has(id):
+			missing.append(id)
+	t._check(missing.is_empty(), "Mission call brings all neighbours back to their posts (missing %s)" % [missing])
 	g.marcas._list.clear()
 	g.clock = 2.0
 	g.stats.est_seen = 1
@@ -675,7 +686,7 @@ func _juani(t) -> void:
 					missing.append(str(day)+"/"+place)
 		t._check(lunch_absent==0,"Juani | missed lunch seconds="+str(lunch_absent)+", near="+str(near))
 		print("JUANI near=",near," visits=",visits," missing=",missing," running_s=",rush," pop=",pop)
-		t._check(missing.is_empty() and visits.size()==11, "Juani completes her weekly visits, near="+str(near))
+		t._check(missing.is_empty() and visits.size()==12, "Juani completes her weekly visits, near="+str(near))
 		t._check(pop==0 and sprint_outside==0 and (not near or rush>0) and n.wspeed==j._pace, "Friday rush only inside the cemetery and no jumps, near="+str(near))
 		t._check(mass.gente.attendees().has(n.id), "Mass has the same Juani, near="+str(near))
 		g.weekday = 2

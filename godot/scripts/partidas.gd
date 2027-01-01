@@ -2,11 +2,13 @@ extends "res://scripts/carga_pared.gd"
 ## The saves are read by game.gd. This book only shows the checkpoint,
 ## even if the player is still in a different town or a different game.
 const BOOK_LAYER := "PartidasCarga"
+const BOOK := Rect2(176, 161, 1048, 444)
 const LEFT := 48
 const ROW := 94
 const FIRST := 88
 const CLOSE := Vector2(1335,78)
 const CONTINUE := 4  # 0..2 preview a save, 3 goes back.
+var _rings_panel: Control
 var _resume: Label
 var _finger := -1
 var _start := Vector2.ZERO
@@ -87,14 +89,47 @@ static func after_bridge(st: Dictionary, pc: int, station_cost: int) -> Array:
 
 func _layout() -> void:
 	super()
+	if _book != null:
+		_fit_book()
 	if _resume != null:
 		_resume.position.y = (size.y - sheet.position.y) / sheet.scale.y - 62
 
+# Keep the spine under the title. The translucent gameplay controls can
+# overlap the paper. Leave the whole centre of each row available to tap.
+func _fit_book() -> void:
+	var k := sheet.scale.x
+	if k <= 0.0:
+		return
+	var centre := BOOK.get_center()
+	var fit := 1.0
+	var compact := Touch.on and not loading
+	heading.position.y = 20 if compact else 31
+	stroke.position.y = 101 if compact else 112
+	_book.size.y = 378.0 if compact else BOOK.size.y
+	_book.pivot_offset = _book.size * 0.5
+	if compact:
+		var extent := (Transform2D(_book.rotation, Vector2.ZERO) * Rect2(Vector2.ZERO, _book.size)).size * k
+		var top := sheet.position.y + (stroke.position.y + stroke.size.y) * k + 10.0
+		var bottom := size.y - 78.0 * k
+		fit = minf(1.22, minf((size.x - 156.0 * k) / extent.x, (bottom - top) / extent.y))
+		centre.y = (top + extent.y * fit * 0.5 - sheet.position.y) / k
+	var shift := 80.0 if _who.is_empty() else 0.0
+	_picture.scale = Vector2.ONE * (0.78 if compact else 1.0)
+	_picture.position = Vector2(102 + shift if compact else 43, 210 if compact else 232)
+	_town.position = Vector2(66 + shift if compact else 32, 300 if compact else 353)
+	_rings_panel.scale.y = _book.size.y / BOOK.size.y
+	_book.queue_redraw()
+	_page.queue_redraw()
+	_book.scale = Vector2.ONE * fit
+	_book.position = centre - _book.pivot_offset
+
 func _controls() -> void:
 	_finger = -1
+	_fit_book()
 	_back.visible = not loading and not Touch.on
 	_foot.visible = loading or not Touch.on
-	_resume.visible = Touch.on and not loading and selected in [0,1,2]
+	_resume.visible = Touch.on and not loading and selected >= 0
+	_resume.text = Loc.t("m_back") if selected == 3 else Loc.t("menu_continue")+"  ›"
 	top_crack = not Touch.on or loading  # Leave the corner clear for the close button.
 	queue_redraw()
 	sheet.queue_redraw()
@@ -106,32 +141,32 @@ func _close_icon() -> void:
 func _ready() -> void:
 	super()
 	title(Loc.t("book_title"))
-	_book = panel(sheet, Rect2(176, 161, 1048, 444))
+	_book = panel(sheet, BOOK)
 	_book.pivot_offset = _book.size * 0.5
 	_book.rotation = -0.017
 	_book.draw.connect(_cover)
-	label(_book, Rect2(LEFT, 24, 437, 57), Loc.t("m_saves"), 35, INK, true)
+	label(_book, Rect2(LEFT, 19, 437, 62), Loc.t("m_saves"), 40 if Touch.on else 35, INK, true)
 	for i in 3:
 		var y := FIRST + i * ROW
 		var row := panel(_book, Rect2(LEFT, y, 444, ROW))
 		row.draw.connect(_row.bind(row, i))
 		var number := label(row, Rect2(0, 17, 44, 44), str(i+1), 27)
-		var mission := label(row, Rect2(60, 2, 310, 46), "", 29, INK, true)
-		var data := label(row, Rect2(60, 46, 310, 32), "", 20, MUTED, true)
+		var mission := label(row, Rect2(60, -3, 310, 48), "", 29, INK, true)
+		var data := label(row, Rect2(60, 42, 310, 36), "", 20, MUTED, true)
 		data.add_theme_font_override("font", ThemeDB.fallback_font)
 		_rows.append([row, number, mission, data])
 	_back = label(_book, Rect2(LEFT, 371, 440, 49), Loc.t("m_back"), 27, MUTED)
 	_page = panel(_book, Rect2(524, 0, 524, 444))
 	_page.draw.connect(_paper.bind(_page))
 	_task = label(_page, Rect2(48, 24, 429, 57), "", 36, BLUE, true)
-	_note = label(_page, Rect2(48, 88, 433, 130), "", 29, INK, true, true)
+	_note = label(_page, Rect2(48, 83, 433, 119), "", 29, INK, true, true)
 	_note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_town = label(_page, Rect2(32, 353, 228, 53), "", 31, BLUE)
 	_town.rotation = -0.06
 	_picture = panel(_page, Rect2(43, 232, 428, 178))
 	_picture.draw.connect(_illustrate)
-	var rings := panel(_book, Rect2(497, 0, 54, 444))
-	rings.draw.connect(_rings.bind(rings))
+	_rings_panel = panel(_book, Rect2(497, 0, 54, 444))
+	_rings_panel.draw.connect(_rings.bind(_rings_panel))
 	_foot = RichTextLabel.new()
 	_foot.bbcode_enabled = true
 	_foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -143,7 +178,7 @@ func _ready() -> void:
 	_foot.add_theme_font_size_override("normal_font_size", 19)
 	_foot.add_theme_color_override("default_color", PAPER)
 	add_child(_foot)
-	_resume = label(sheet,Rect2(510,658,380,62),Loc.t("menu_continue")+"  ›",34,PAPER)
+	_resume = label(sheet,Rect2(510,658,380,62),"",40,PAPER)
 	sheet.draw.connect(_close_icon)
 	Controls.device_changed.connect(_controls)
 	_layout()
@@ -153,10 +188,12 @@ func row_at(pos: Vector2, items: Array, preview := false) -> int:
 	if loading:
 		return -1
 	if Touch.on:
+		if Touch.blocks_tap(pos):
+			return -1
 		if (sheet.get_global_transform_with_canvas().affine_inverse() * pos).distance_to(CLOSE) <= 50:
 			return 3
 		if _resume.visible and _resume.get_global_rect().grow(10).has_point(pos):
-			return CONTINUE if preview else selected
+			return CONTINUE if preview and selected != 3 else selected
 	var p := _book.get_global_transform_with_canvas().affine_inverse() * pos
 	if p.x < 25 or p.x > 505:
 		return -1
@@ -204,8 +241,8 @@ func show_slots(items: Array, pick: int, opening := false) -> void:
 		var colour := BLUE if i == pick else (INK if enabled else MUTED)
 		row[1].add_theme_color_override("font_color", PAPER if i == pick else colour)
 		row[2].add_theme_color_override("font_color", colour)
-		fit(row[2], it["mission"], 29)
-		fit(row[3], it.get("summary", ""), 20)
+		fit(row[2], it["mission"], 36 if Touch.on else 29)
+		fit(row[3], it.get("summary", ""), 28 if Touch.on else 20)
 		row[0].queue_redraw()
 		if selected == -1 and not loading and enabled:
 			var face := Menu.Portrait.framed(it["face"], Vector2i(51, 63))
@@ -214,6 +251,8 @@ func show_slots(items: Array, pick: int, opening := false) -> void:
 			_portraits.append(face)
 	var changed := selected != pick
 	selected = pick
+	if pick != 3:
+		_who = items[pick]["who"]
 	_controls()
 	if pick == 3:
 		if not items.slice(0, 3).any(func(it): return it.has("summary")):
@@ -224,11 +263,10 @@ func show_slots(items: Array, pick: int, opening := false) -> void:
 	_page.visible = true
 	var current: Dictionary = items[pick]
 	_clock = current["camunas"]
-	_who = current["who"]
 	var town := "Camuñas" if _clock else "Madridejos"
 	_town.text = town
-	fit(_task, current["task"], 36)
-	fit(_note, current["objective"], 29)
+	fit(_task, current["task"], 42 if Touch.on else 36)
+	fit(_note, current["objective"], 36 if Touch.on else 29)
 	_picture.queue_redraw()
 	if opening:
 		title(Loc.t("book_return") % town)
@@ -256,17 +294,17 @@ func _cover() -> void:
 	sb.bg_color = Color("854c35")
 	sb.border_color = Color("5b3324")
 	_book.draw_style_box(sb, r)
-	_book.draw_rect(Rect2(14,14,1020,418), Color("dcc9ab"))
+	_book.draw_rect(Rect2(14,14,1020,r.size.y-26), Color("dcc9ab"))
 	_paper(_book)
-	_book.draw_colored_polygon(PackedVector2Array([Vector2(70,426),Vector2(103,426),Vector2(103,474),Vector2(87,462),Vector2(70,474)]),RED)
+	_book.draw_colored_polygon(PackedVector2Array([Vector2(70,r.size.y-18),Vector2(103,r.size.y-18),Vector2(103,r.size.y+30),Vector2(87,r.size.y+18),Vector2(70,r.size.y+30)]),RED)
 
 func _paper(c: Control) -> void:
 	var x := 14 if c == _book else 0
-	c.draw_rect(Rect2(x,13,510,413), PAPER)
-	for i in 10:
+	c.draw_rect(Rect2(x,13,510,_book.size.y-31), PAPER)
+	for i in (8 if _book.size.y < 400 else 10):
 		c.draw_line(Vector2(x,53+i*40), Vector2(x+510,53+i*40), Color(BLUE,0.16),1,true)
 	for j in 8:
-		c.draw_rect(Rect2(520-j*4 if c == _book else j*4,13,4,413), Color(INK, 0.12-j*0.015))
+		c.draw_rect(Rect2(520-j*4 if c == _book else j*4,13,4,_book.size.y-31), Color(INK, 0.12-j*0.015))
 
 func _rings(c: Control) -> void:
 	for i in 9:

@@ -16,6 +16,7 @@ var seasonal_root := Node3D.new()
 var scene
 var market
 var concert
+var tape
 var round_kids
 var parade
 var balcony
@@ -47,6 +48,9 @@ func _init(game) -> void:
 	concert = preload("res://scripts/concierto_navidad.gd").new()
 	G.hud.root.add_child(concert)
 	concert.setup(G)
+	tape = preload("res://scripts/recuerdo_edmundo.gd").new()
+	G.hud.root.add_child(tape)
+	tape.setup(G)
 	var library = G.world.cultura
 	var u: Vector2 = (library.LIB[1]-library.LIB[0]).normalized()
 	chema = G._make_npc("chema",LOOK.duplicate(),"old_m",library.door_lib-u*1.65+Vector2(u.y,-u.x)*1.99)
@@ -67,6 +71,9 @@ func reset() -> void:
 	chatter = 0
 	notice = ""
 
+func performance():
+	return tape if tape.visible else concert
+
 func _remove() -> void:
 	parade_day = -1
 	G.hud.bigmap.parade = null
@@ -77,6 +84,7 @@ func _remove() -> void:
 	if parade!=null: parade.finish()
 	parade = null
 	concert.close()
+	tape.close()
 	if round_kids!=null: round_kids.quiet()
 	round_kids = null
 	if is_instance_valid(scene):

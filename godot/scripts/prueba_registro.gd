@@ -97,8 +97,8 @@ func run(test) -> void:
 	# the arrows and the map: marcas.gd asks the scripts in the register's order, El Cuartos after the Recress (never the arrow's own)
 	var order: Array = g.RegistroS.marcadores()
 	T._check(order == ["game", "sabotaje", "recress", "apuestas", "ajedrez", "tomasa", "pili", "pintadas", "koke", "xandro", "eco", "javi", "trabajos", "fondo_casa", "eventos", "plataforma", "juani", "careta", "trapos", "mazo",
-			"gachitas", "coartadas", "rosco", "descansemos", "cierre", "hipoteca", "ultima", "palmos"],
-		"marker order from Josefa's errands through Por dos palmos (%s)" % str(order))
+			"gachitas", "coartadas", "rosco", "descansemos", "cierre", "hipoteca", "ultima", "palmos", "asuntos", "nadie", "sencillo"],
+		"marker order from Josefa's errands through Antes muerto que sencillo (%s)" % str(order))
 	var who: Array = g.marcas.givers()
 	T._check(who.all(func(n): return n != null and is_instance_valid(n)), "marcas.gd's givers() through the register: %d with something for you, none gone" % who.size())
 	# the errands' page: Josefa's line done, the Thursday ham with its count (no other mode reads these two)

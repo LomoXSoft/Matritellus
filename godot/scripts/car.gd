@@ -35,6 +35,8 @@ const SPECS := {
 		"sound": "diesel", "smoke": 2.25, "rack_z": -1.0, "colors": [0x35485d]},
 	"gaseosas": {"name": "La Gaseosas", "max": 21.0, "acc": 4.3, "turn": 0.53, "mass": 2650.0, "hp": 255.0, "len": 6.4, "wid": 2.14, "body": 1.0, "cab": 1.56, "cab_len": 1.45, "cab_z": 2.02, "wheel": 0.43,
 		"sound": "diesel", "smoke": 2.25, "rack_z": -1.0, "colors": [0xf6f6f1]},
+	"basura": {"name": "Gestad · Madridejos", "max": 17.0, "acc": 3.8, "turn": 0.55, "mass": 3900.0, "hp": 340.0, "len": 6.85, "wid": 2.32, "body": 0.94, "cab": 1.52, "cab_len": 1.3, "cab_z": 2.31, "wheel": 0.50,
+		"sound": "diesel", "smoke": 2.4, "rack_z": -0.5, "colors": [0xf6f6f1]},
 	"brofost": {"name": "Brofost", "max": 22.0, "acc": 4.1, "turn": 0.53, "mass": 2140.0, "hp": 230.0, "len": 5.4, "wid": 2.09, "body": 0.86, "cab": 1.31, "cab_len": 1.26, "cab_z": 1.21, "wheel": 0.38,
 		"sound": "diesel", "smoke": 2.25, "rack_z": -1.0, "colors": [0xf6f6f1]},
 	"z15": {"name": "Z15", "offroad": 0.9, "dirt": 1.0, "max": 24.4, "acc": 5.2, "turn": 0.5, "mass": 1150.0, "hp": 175.0, "len": 4.3, "wid": 1.85, "body": 0.75, "cab": 0.68, "cab_len": 1.25, "cab_z": 0.55, "wheel": 0.38, "box": [2.25, 1.3, -1.0],
@@ -305,6 +307,8 @@ func seat(o: Dictionary, place := 0, flat := false) -> void:
 	if flat:
 		Parts.merge_under(n)
 	n.position = Vector3(0.0 if mid else wid * (0.23 if place == 0 else -0.23), sill - (0.38 if float(spec["cab"]) >= 0.6 else 0.5), float(spec["cab_z"]) + float(spec["cab_len"]) * 0.08)
+	if kind == "basura":
+		n.position.y += 0.53
 	if model != null:               # the seat the model has
 		var at: Vector3 = model.get_meta("seat")
 		if place == 1:
@@ -5654,7 +5658,7 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float, gold := false)
 	var hub: int = spec.get("hub", 0x9aa0a6)
 	var rear: float = spec.get("rear", 1.0)
 	var all_four: bool = spec.get("tractor", false)
-	for sz in [1.0, -1.0]:
+	for sz in ([1.04,-0.54,-1.08] if kind == "basura" else [1.0,-1.0]):
 		for sx in [-1.0, 1.0]:
 			var big := rear if sz < 0.0 else 1.0
 			var fat := 0.3 * (1.55 if (all_four and sz < 0.0) else 1.0)
@@ -5690,7 +5694,7 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float, gold := false)
 				var cap := Parts.part("cyl", hub, Vector3(sx * (fat / 2.0 - 0.03), 0, 0), Vector3(wr * big * 0.55, 0.1, wr * big * 0.55))
 				cap.rotation.z = PI / 2.0
 				w.add_child(cap)
-				if kind in ["brofost","primo","gaseosas"]:
+				if kind in ["brofost","primo","gaseosas","basura"]:
 					preload("res://scripts/furgoneta_body.gd").rim(w,sx)
 			add_child(w)
 			wheels.append(w)
@@ -5766,6 +5770,8 @@ func setup(kind_: String, hex: int, pos: Vector2, heading: float, gold := false)
 ## The bodywork made of boxes, as every car was before it had a model (and still is where it has none). Returns how
 ## high it stands.
 func _box_body(hex: int, by: float, top: float) -> float:
+	if kind == "basura":
+		return preload("res://scripts/camion_basura.gd").new().build(self)
 	if kind == "gaseosas":
 		return preload("res://scripts/gaseosas_body.gd").new().build(self)
 	if kind == "primo":
@@ -6298,7 +6304,7 @@ func repaint(new_hex := -1,metal := false) -> int:
 	if kind=="yondir":
 		chosen = Modelos.yondir_paint(new_hex) if new_hex>=0 else (Modelos.Y_GREEN if paint==Modelos.Y_YELLOW else Modelos.Y_YELLOW)
 	paint = chosen
-	if kind in ["brofost","primo","gaseosas"]:
+	if kind in ["brofost","primo","gaseosas","basura"]:
 		var coat: StandardMaterial3D = inner.get_node(kind.capitalize()).enamel
 		coat.albedo_color = Parts.col(paint)
 		coat.metallic = 0.52 if metallic else 0.0

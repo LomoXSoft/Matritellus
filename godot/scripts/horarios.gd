@@ -63,7 +63,10 @@ func closest(points: Array, anchor: Vector2) -> Vector2:
 			chosen = p
 	return chosen
 
-func return_due(n, post: Vector2, closes: float) -> bool:
+func return_due(n, post: Vector2, closes: float, travel_speed := -1.0) -> bool:
+	# A local stroll can be slower than the walk back to a shift.
+	if travel_speed <= 0.0:
+		travel_speed = n.wspeed
 	var available := left(closes)
 	var deadline := seconds() + available
 	var last: Dictionary = _returns.get(n.id, {})
@@ -82,14 +85,14 @@ func return_due(n, post: Vector2, closes: float) -> bool:
 	# an en-route estimate once the neighbour has reached a destination.
 	var stop: Vector2 = n.home if n.still else Vector2.INF
 	if last.is_empty() or post != last.post or last.get("corner") != corner or last.get("stop") != stop or n.p.distance_to(last.origin) > 25.0:
-		var duration := _duration(n.p, G.paseos.route(n.p, post), n.wspeed)
+		var duration := _duration(n.p, G.paseos.route(n.p, post), travel_speed)
 		if strolling:
 			var ahead := _duration(n.p, n.wpts.slice(n.wi), n.wspeed)
-			duration = maxf(duration, ahead + _duration(corner, G.paseos.route(corner, post), n.wspeed))
+			duration = maxf(duration, ahead + _duration(corner, G.paseos.route(corner, post), travel_speed))
 		if n.still and n.p.distance_to(stop) > 0.6:
 			# Short moves between trees do not use street waypoints.
 			var ahead: float = n.p.distance_to(stop) / 1.6
-			duration = maxf(duration, ahead + _duration(stop, G.paseos.route(stop, post), n.wspeed))
+			duration = maxf(duration, ahead + _duration(stop, G.paseos.route(stop, post), travel_speed))
 		last = {"origin": n.p, "post": post, "corner":corner, "stop":stop, "duration":duration}
 		_returns[n.id] = last
 	if available > last.duration * 1.1 + (36.0 if strolling else 6.0):

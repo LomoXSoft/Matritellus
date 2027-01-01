@@ -50,7 +50,11 @@ def problems(key, pt, en, es):
         for mark in ('*', '#', '~~'):
             if pt.count(mark) != es.count(mark) and es.count(mark) % 2 == 0:
                 out.append('%s: %d «%s» marks, the Spanish has %d' % (key, pt.count(mark), mark, es.count(mark)))
-    if '¡' in pt or '¿' in pt:
+    # The first field is the Manchego expression to guess, including its punctuation.
+    if key.startswith('ro_q_') and key.endswith('[0]'):
+        if pt != es:
+            out.append('%s: keep the original Manchego expression' % key)
+    elif '¡' in pt or '¿' in pt:
         out.append('%s: ¡ or ¿ (Portuguese has none)' % key)
     if re.search(r'Pitufo', pt):
         out.append('%s: Pitufos (they are os Estrumpfes)' % key)

@@ -156,8 +156,18 @@ func bark(text: String, dur := 2.6) -> void:
 			_label.position.y = 3.17 * size
 			_label.pixel_size = 0.0068
 			_label.width = 530
-		if id in ["moda_amv","moda_aldonza","boyo","chiki","gachitas","tiburcia"]:
-			if id in ["chiki","gachitas","tiburcia"]:
+		if id in ["eulogio","lara"]:
+			_label.width = 580
+			_label.pixel_size = 0.0068
+			_label.position.y = 2.85*size
+			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		if id=="venancio":
+			_label.position.y = 2.45 * size
+			_label.width = 530
+			_label.pixel_size = 0.0068
+			_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		if id in ["moda_amv","moda_aldonza","boyo","chiki","gachitas","tiburcia","angelus","frutera_cajal","frutero_zaragoza","edmundo"]:
+			if id in ["chiki","gachitas","tiburcia","angelus","frutera_cajal","frutero_zaragoza","edmundo"]:
 				_label.position.y = (2.31 if id=="tiburcia" else 2.12) * size
 			_label.width = 530
 			_label.pixel_size = 0.0068

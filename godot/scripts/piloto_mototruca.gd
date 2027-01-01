@@ -1,11 +1,12 @@
 extends RefCounted
 ## Jonathan steers the blue Rula. Only he uses this list of bends. The
-## player and the race judge know only the five ordered checkpoints.
+## player and the race judge know only the ordered checkpoints.
 const Cup = preload("res://scripts/copa_mototruca.gd")
 const Rula = preload("res://scripts/rula.gd")
 const Fleet = preload("res://scripts/recados.gd")
 const Jump = preload("res://scripts/salto_moto.gd")
-enum Line { PALLETS, GATE, STREET }
+const Hondo = preload("res://scripts/descenso_hondo.gd")
+enum Line { PALLETS, GATE, STREET, BANK, TRAILERS }
 var G
 var pilot
 var riding: Rula
@@ -37,6 +38,9 @@ var _closed := {}
 var _prior := {}
 var _slow_at := -1
 var _gate_exit := -1
+var _fork := -1
+var _launch := -1
+var _merge := -1
 
 func setup(game, course, choice: int, error: bool) -> void:
 	G = game
@@ -74,6 +78,8 @@ func setup(game, course, choice: int, error: bool) -> void:
 	pilot.p = course.origin + Vector2(cos(pilot.h),-sin(pilot.h))*1.65
 	_plan(course)
 	_reserve(course)
+	if course.stage==Cup.HONDO:
+		_exit_lane()
 	_pose()
 	pilot.reset_physics_interpolation()
 	riding.reset_physics_interpolation()
@@ -95,6 +101,9 @@ func _free_hands() -> void:
 
 func _plan(course) -> void:
 	path.append(p)
+	if course.stage==Cup.HONDO:
+		_descent()
+		return
 	if course.stage==Cup.REVERSE:
 		path.append_array(PackedVector2Array([Vector2(115,-164.6),Vector2(126,-162.1),Vector2(136.7,-158),
 			course.POINTS[1],Vector2(178.2,-217.5),course.POINTS[0],Vector2(134.1,-232.1),Cup.CROSS]))
@@ -106,6 +115,39 @@ func _plan(course) -> void:
 		path.append(Vector2(59.6,-231.5))
 		# Second pass takes the street instead of jumping back through the yard.
 		_loop(course,Line.STREET)
+
+func _descent() -> void:
+	var cp := Cup.DESCENT
+	path.append_array(PackedVector2Array([Vector2(82.3,-281.3),Vector2(78.3,-303.1),cp[0],Vector2(118.5,-326.7),
+		Vector2(148.3,-310.6),cp[1],cp[2],cp[3],Vector2(258.8,-430.2),cp[4],Vector2(319.6,-412.3),
+		Vector2(334.4,-400.9),cp[5],Vector2(355,-384),Vector2(364.65,-383.3),Hondo.LOW[0]]))
+	_fork = path.size()
+	if line==Line.BANK:
+		var bank: Array = G.props.get_node("DescensoHondo").high
+		for i in range(0,bank.size()-2,3):
+			path.append(bank[i])
+		path.append(bank[-3])
+		_launch = path.size()
+		path.append(Hondo.LIP)
+		path.append(Hondo.LIP+Hondo.F*12.0)
+		path.append_array(PackedVector2Array(Hondo.LAND.slice(3)))
+	else:
+		path.append_array(PackedVector2Array(Hondo.LOW.slice(1)))
+	_merge = path.size()
+	path.append_array(PackedVector2Array(Hondo.OUT.slice(1)))
+	path.append_array(PackedVector2Array([cp[8],Vector2(439.5,-278.1),cp[9]]))
+
+# Keep Jonathan on his side at the merge. Leave the centre clear for
+# the red bike through the narrow grey gate and on the finishing straight.
+func _exit_lane() -> void:
+	var side := -1.0 if line==Line.BANK else 1.0
+	for i in range(_merge-1,path.size()):
+		var dir := path[i-1].direction_to(path[mini(i+1,path.size()-1)])
+		var offset := 0.82 if i<_merge+Hondo.OUT.size()-1 else 1.12
+		# The shed pinches the right-hand track just before the doorway.
+		if side>0.0 and (i==_merge or i==_merge+1):
+			offset = 0.24
+		path[i] += dir.orthogonal()*side*offset
 
 func _loop(course, approach: int) -> void:
 	if approach == Line.PALLETS:
@@ -158,7 +200,15 @@ func _reserve(course) -> void:
 		course.ramps.clear_corner(G.props)
 	_prior = G.traffic.closed
 	_closed = _prior.duplicate()
-	var lanes := [path, PackedVector2Array([Vector2(87,-217),Vector2(86.7,-241.5),Vector2(134.1,-232.1)])]
+	var lanes := [path]
+	if course.stage==Cup.HONDO:
+		# Only reserve the public streets, not roads near the back of the yard.
+		var street := path.slice(0,path.find(Cup.DESCENT[5])+1)
+		street.append_array(PackedVector2Array([Vector2(367.1,-368.8),Vector2(395.2,-336.3)]))
+		street.append_array(path.slice(path.find(Cup.DESCENT[8])))
+		lanes[0] = street
+	else:
+		lanes.append(PackedVector2Array([Vector2(87,-217),Vector2(86.7,-241.5),Vector2(134.1,-232.1)]))
 	for lane in lanes:
 		for i in range(1,lane.size()):
 			var a: Vector2 = lane[i-1]
@@ -192,6 +242,16 @@ func _pace(turn: float) -> float:
 	if _gate_exit>0 and bend<=_gate_exit and p.x>89.0:
 		return 7.9 # keep above the gate threshold until the rear wheel clears it
 	var limit := _cruise
+	if _fork>=0:
+		if bend>=_fork and bend<_merge:
+			if line==Line.BANK:
+				if bend>=_launch-2 and bend<=_launch+1:
+					return 13.6
+				limit = 10.6
+			else:
+				limit = 6.8
+		elif bend>=_merge and bend<path.size()-2:
+			limit = 9.0
 	if bend < path.size()-1:
 		var angle := absf((path[bend]-path[bend-1]).angle_to(path[bend+1]-path[bend]))
 		var corner := lerpf(limit,4.6,smoothstep(0.16,1.30,angle))
@@ -230,7 +290,7 @@ func tick(dt: float) -> void:
 	var gas := clampf((target-speed)*1.5,-1.0,1.0)
 	if _hold>0.0:
 		gas = -1.0
-	if index==0 and line!=Line.STREET and not jump.active() and speed>1.2:
+	if index==0 and line in [Line.PALLETS,Line.GATE] and not jump.active() and speed>1.2:
 		G.world.atajo_clavel.shortcut._motorbike(self,p,dt)
 	var moved: float = G.recadera.advance(self,dt,gas,turn,gas>0.05,gas< -0.05)
 	_free_hands()

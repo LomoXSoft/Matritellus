@@ -279,18 +279,56 @@ func run(t,g) -> void:
 	if g._ask!=null: g._ask_pick(0)
 	t._check(ui.visible and ui.deck.size()==9,"Nine questions only")
 	if not ui.visible: return
-	await t._frames(5)
+	# One real microphone, two programmes. The quiz must leave the set clean.
+	t._check("maruja" in ui.deck.slice(0,3),"The guest is one of the first three portraits on the debut")
+	if t.shots: await t._shot("ar_sintonia")
+	var live = ui.showtime
+	ui.tick(1.81)
+	var ix: int = ui.deck.find("maruja")
+	if ix<0: return
+	ui.deck[ix] = ui.deck[0]
+	ui.deck[0] = "maruja"
+	ui.question()
+	await t._frames(3)
+	t._check(live.shot=="portrait" and live.monitor.visible and live.picture.texture==ui.photo,"Studio portrait on the working monitor")
 	await t._shot("ar_radio")
+	if DisplayServer.get_name()=="headless":
+		ui.action(4)
+	else:
+		var ballot := InputEventScreenTouch.new()
+		ballot.pressed = true
+		ballot.position = ui.get_global_transform()*ui.board()*Vector2(671,634)
+		ui.input(ballot)
+	var paca: int = ui.choices.find(ui.words[3])
+	t._check(live.votes.size()==3 and live.votes[paca]==83 and live.votes[ui.correct]==12 and live.votes.reduce(func(a,b):return a+b)==100,"Audience votes for Paca regardless of answer order")
+	ui.tick(1.0)
+	await t._shot("ar_voto")
+	ui.tick(1.7)
+	t._check(live.speaker=="maruja" and live.speech==Loc.t("ar_patio_majority")[1],"Maruja protests")
+	await t._shot("ar_protesta")
+	ui.tick(2.0)
+	t._check(live.speaker=="wences" and live.speech==Loc.t("ar_patio_majority")[2] and ui.answer<0,"Wences has the last word. No answer on the player's behalf")
+	await t._shot("ar_mayoria")
+	ui.action(4)
+	t._check(ui.used==[1] and ui.score==0,"No second vote")
 	for i in 9:
-		if i==0:
+		if i==3:
 			ui.action(ui.choices.size())
-			ui.action(ui.choices.size()+1)
-			t._check(ui.used.size()==2,"Two lifelines")
+			t._check(ui.used.size()==2 and live.speaker=="maruja" and ui.choices[ui.correct] in live.speech,"Aunt's hint names the correct answer")
+			await t._shot("ar_ayuda")
+			ui.tick(4.5)
+			t._check(live.speaker=="maruja" and ui.choices[ui.correct] in live.speech,"Aunt's hint remains until the player answers")
+		if i==6:
+			t._check(not live.monitor.visible and ui.choices.size()==2 and live.votes.is_empty(),"True or false uses two answers and no stale chart")
+			await t._shot("ar_embuste")
 		ui.action((ui.correct+1)%ui.choices.size())
+		if i==2: await t._shot("ar_fallo")
 		ui.action(0)
 	t._check(ui.page=="result" and ui.score==0,"Can finish with no points")
 	ui.action(0)
 	skip(g)
+	await t._frames(2)
+	t._check(ui.showtime==null and not is_instance_valid(live),"Temporary monitor, light and player released")
 	t._check(q.stage()=="maruja","Twin dispute regardless of result")
 	g._use_door(false,room)
 	at(g,g.named.maruja.p)
@@ -346,13 +384,28 @@ func run(t,g) -> void:
 	t._check(ui.visible and ui.page=="quiz","After the archive the show is replayable")
 	if not ui.visible: return
 	var coins: int = g.money
+	ui.action(0)
+	t._check(not ui.showtime.opening and ui.answer<0,"Skipping the theme does not submit an answer")
 	for i in 9:
-		ui.action(ui.correct)
+		if i==7:
+			ui.action(3)
+			t._check(ui.showtime.votes.size()==2 and ui.showtime.votes[0]+ui.showtime.votes[1]==100,"Two-option polls add up to 100")
+		ui.action(ui.correct if i<6 else 1-ui.correct)
+		if i==1: await t._shot("ar_acierto")
 		ui.action(0)
+	t._check(ui.page=="result" and ui.score==6,"Six right reaches the prize threshold")
+	await t._shot("ar_premio")
 	ui.action(0)
 	t._check(g.money==coins+50 and g.pc==gain+5 and q.done(),"Prize and no duplicate PC")
 	q.result(9)
-	t._check(g.money==coins+50,"One prize per day")
+	t._check(g.money==coins+50 and not g.rosco.prize(24) and g.money==coins+50,"One daily prize shared with the rosco")
+	at(g,room.ORIGIN+q.MIC)
+	g.interact()
+	skip(g)
+	if g._ask!=null: g._ask_pick(0)
+	t._check(ui.visible and ui.showtime!=null,"The set supports another visit")
+	ui.cancel()
+	t._check(ui.showtime==null and q.previous.is_empty() and g.cam_fixed==null and g.player.visible and g.money==coins+50,"Cancel during the tune restores the room")
 	g._use_door(false,room)
 	g._use_door(true,co)
 	at(g,q.window(1).front)

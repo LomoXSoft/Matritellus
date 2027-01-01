@@ -2751,7 +2751,11 @@ func _build_blocks() -> void:
 	var cps := ConcavePolygonShape3D.new()
 	cps.backface_collision = true
 	preload("res://scripts/calzados_cantos.gd").recess(MapData.outlines)
-	cps.set_faces(_block_faces(preload("res://scripts/calle_palma.gd").ground_outlines(MapData.outlines)))
+	CaminoHondoS.align_store(MapData.outlines)
+	var ground := preload("res://scripts/calle_palma.gd").ground_outlines(MapData.outlines)
+	if MapData.town == "":
+		ground = preload("res://scripts/solar_olvido.gd").passage(ground)
+	cps.set_faces(_block_faces(ground))
 	_shape(cps, Vector3.ZERO)
 
 	for t in MapData.towers:      # bell tower
@@ -2773,14 +2777,16 @@ static func _block_faces(outlines: Array) -> PackedVector3Array:
 		var start: Vector2 = ring[0]
 		var h := MapData.height(start)
 		var first_low := Vector3(start.x, h - 4.0, start.y)
-		var first_high := Vector3(start.x, h + 20.0, start.y)
+		# On the Camino de las Aspas four walls end below the driveable roofs.
+		var cap := preload("res://scripts/vuelo_aspas.gd").wall_cap(start)
+		var first_high := Vector3(start.x, minf(h + 20.0, cap), start.y)
 		var low := first_low
 		var high := first_high
 		for i in range(1, ring.size()):
 			var b: Vector2 = ring[i]
 			h = MapData.height(b)
 			var next_low := Vector3(b.x, h - 4.0, b.y)
-			var next_high := Vector3(b.x, h + 20.0, b.y)
+			var next_high := Vector3(b.x, minf(h + 20.0, cap), b.y)
 			faces.append(low); faces.append(next_low); faces.append(next_high)
 			faces.append(low); faces.append(next_high); faces.append(high)
 			low = next_low

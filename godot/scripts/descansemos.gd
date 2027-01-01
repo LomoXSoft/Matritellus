@@ -425,7 +425,7 @@ func _fill(fresh: bool) -> void:
 	G.clock_hold = true
 	G.set_rain(false,99999.0)
 	# the real ones out of the way, all but the Eusebio in his kiosk
-	for id in ROW+UP.keys():
+	for id in ROW+UP.keys()+["justi"]:
 		var n = G.named.get(id)
 		if n!=null and is_instance_valid(n):
 			n.phone = false

@@ -12,6 +12,7 @@ const MARKET := {
 	"m_pelota":["Pelota de colores","Striped ball","ball",3,1,1,0xe85044,0xffcb50],
 }
 const HEIRLOOMS := {
+	"banco_angelus":["Banco de pensar de Ángelus","Ángelus’ thinking bench","bench",0,3,1,0xb57740,0x18453e],
 	"serijo":["Serijo de esparto","Esparto stool","pouf",0,1,1,0xc99245,0x71412d],
 	"esterilla":["Estera de pleita","Woven mat","rug",0,3,2,0xd5a257,0x993d31],
 	"espuerta":["Espuerta de esparto","Esparto basket","basket",0,1,1,0xc89142,0x865330],

@@ -148,8 +148,13 @@ func hechuras(t,g,shots: bool) -> void:
 	g.player.h = shop.client_h
 	g.player.sync()
 	await t._frames(16)
+	# The previous exercise can leave Modo Chavisca enabled. Shopkeepers
+	# only chat there. Test the actual sales conversation in regular mode.
+	var was_chavisca: bool = g.chavisca
+	g.chavisca = false
 	g.talk_to(g.maxi.n)
 	await t._skip_dialog(false)
+	t._check(g._ask != null and g._ask.options[0][0] == Loc.t("maxi_yes"), "Maxi offers the fitting room")
 	g._ask_pick(0)
 	var joke: bool = g.dlg!=null and g.dlg.lines==Loc.t("fit_both")
 	if shots and joke:
@@ -167,6 +172,7 @@ func hechuras(t,g,shots: bool) -> void:
 	if g.phase=="armario":
 		g._close_armario(false)
 	await t._skip_dialog(false)
+	g.chavisca = was_chavisca
 	if g.indoors:
 		g.player.p = g.entradas.spot(shop,true)
 		g.entradas.leave()

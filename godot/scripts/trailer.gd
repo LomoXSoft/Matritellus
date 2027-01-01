@@ -1316,7 +1316,7 @@ func _preview_keyframes() -> void:
 
 	_clear_shot_actors()
 	print("TECH 0.4.7 PREVIEW OK (0 failed)")
-	get_tree().quit(0)
+	G._quit_app()
 
 func _record_trailer() -> void:
 	var tag := "9x16" if is_vertical else "4k"
@@ -1377,4 +1377,4 @@ func _record_trailer() -> void:
 	var elapsed_s := float(Time.get_ticks_msec() - t_start) / 1000.0
 	_clear_shot_actors()
 	print("TECH 0.4.7 TRAILER OK (0 failed) — %d frames rendered in %.1f s" % [total_frames, elapsed_s])
-	get_tree().quit(0)
+	G._quit_app()

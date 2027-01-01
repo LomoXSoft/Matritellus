@@ -79,6 +79,10 @@ const Gaseosas = preload("res://scripts/gaseosas.gd")
 var brofost: Brofost
 var primo: Primo
 var gaseosas: Gaseosas
+const Refuse = preload("res://scripts/basuras.gd")
+var basuras: Refuse
+# Keep the two topic queues between night shifts, even if the truck despawns.
+var refuse_topics := [[],[]]
 
 func setup(game_) -> void:
 	game = game_
@@ -214,6 +218,9 @@ func _put_away(c) -> void:
 	_pool.append(c)
 
 func clear() -> void:
+	if basuras != null:
+		basuras.reset()
+		basuras = null
 	if brofost != null and not brofost.taken:
 		brofost.reset()
 	if primo != null and not primo.taken:
@@ -578,6 +585,14 @@ func tick(dt: float, pp: Vector2, frozen: bool) -> void:
 	var errand = game.recadera.neighbour if not game.coop and not frozen else null
 	var cycling: bool = errand != null and errand.ready_to_ride(dt)
 	var deliveries := []
+	if not frozen:
+		if not game.coop and MapData.town == "" and max_cars > 0 and (game.clock >= 21.0 or game.clock < 6.0):
+			if basuras == null:
+				basuras = Refuse.new(game)
+			basuras.tick(dt, pp)
+		elif basuras != null:
+			basuras.reset()
+			basuras = null
 	if not game.coop and not frozen:
 		if MapData.town == "" and max_cars > 0:
 			brofost.tick(dt, pp)

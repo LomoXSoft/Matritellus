@@ -29,7 +29,7 @@ const NEWS := ["aceite", "velatorio", "movil", "firmas", "puente", "menu", "pint
 	"perros_atropello", "perros_caricias", "arreglo_toros", "arreglo_estacion", "arreglo_cavernas", "juani",
 	"careta", "trapos", "mazo", "hermanos_noria", "petanca", "sintrom", "archivo", "olivas", "autos", "coartadas", "rosco", "descansemos", "cierre", "epilogo",
 	"herencia", "vizum", "koke", "xandro", "eco", "casa", "jamon", "tomasa", "pili", "pili_diaria",
-	"javi", "bragas", "recao", "bego", "rey_bomba", "toalla_heredia", "mototruca", "paseito", "perdices", "pisto", "expo", "hipoteca", "ultima", "palmos", "universidad"]
+	"javi", "bragas", "recao", "bego", "rey_bomba", "toalla_heredia", "mototruca", "paseito", "perdices", "pisto", "expo", "hipoteca", "ultima", "palmos", "nadie", "sencillo", "asuntos", "universidad"]
 
 var G
 
@@ -79,10 +79,13 @@ func restore_local_news() -> void:
 		"expo": s.get("expo_done",false),
 		"universidad": s.get("uc_done",false),
 		"ultima": s.has("ultima_fin"),
+		"nadie": s.has("nadie_fin"),
+		"sencillo": s.has("sencillo_fin"),
+		"asuntos": s.get("asuntos_fin",false),
 		"palmos": s.get("palmos_fin",false),
 		"hipoteca": s.has("hip_fin"),
 		"pisto": s.get("pisto","")=="done",
-		"mototruca": MotoCup.progress(G) == MotoCup.NAMES.size(),
+		"mototruca": MotoCup.record(G,MotoCup.FINAL)>0,
 		"paseito": int(s.get("maxi_wins",0)) > 0,
 		"perdices": s.has("perdices_dia") or s.get("rey_del_coto",false),
 		"careta": s.get("careta_done",false),
@@ -149,6 +152,9 @@ func next_news(n) -> String:
 
 ## what `n` says about mission `id`, as they are: its dialogues ([[line, ...], ...])
 func said(id: String, n) -> Array:
+	if id=="sencillo" and n.id in ["paca","angelus","venancio"]:
+		return [[Loc.t("ams_news_"+n.id)]]
+	if id=="nadie": id += "_"+str(G.stats.get("nadie_fin","a"))
 	var v = Loc.t("chisme_%s_%s" % [id, character(n)])
 	if not v is Array:
 		v = Loc.t("chisme_" + id)          # (one for everyone)
@@ -160,8 +166,10 @@ func whispers() -> Array:
 	var out: Array = []
 	var done: Array = (G.stats.get("chismes", []) as Array).map(func(c): return String(c["id"])) + (G.stats.get("chismes_pool", []) as Array)
 	for id in done:
-		var w = Loc.t("murmullo_" + String(id))
-		if w is String and w != "murmullo_" + String(id):
+		var key: String = "murmullo_" + String(id)
+		if id=="nadie": key += "_"+str(G.stats.get("nadie_fin","a"))
+		var w = Loc.t(key)
+		if w is String and w != key:
 			out.append(w)
 	if int(G.stats.get("perros_galletas", 0)) > 0:          # (you have been feeding the dogs)
 		out.append(Loc.t("murmullo_galletas"))

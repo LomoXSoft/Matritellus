@@ -155,12 +155,43 @@ func entered(c) -> void:
 		if cars[id] == c:
 			cars.erase(id)
 			gone[id] = int(G.day_n)
+			if G.sencillo!=null and G.sencillo.active() and G.sencillo.car==c:
+				return  # Venancio handed over the keys himself.
 			taken += 1
 			if id == "tanatorio":
+				if G.venancio!=null: G.venancio.interrupt()
 				var v = G.named.get("venancio")
 				if v != null and is_instance_valid(v) and v.visible and not v.away and v.p.distance_to(c.p) < SEEN_BY:
 					v.bark(Loc.t("fiambre_venancio").pick_random(), 4.5)
 			return
+
+# Only the garage edition. Leave the shared mesh and the town's hearses alone.
+func dress(model: Node3D) -> void:
+	if not model: return
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color("edbd67")
+	gold.metallic = 0.56
+	gold.roughness = 0.26
+	for part in model.get_children():
+		if not part is MeshInstance3D or not part.mesh: continue
+		for i in part.mesh.get_surface_count():
+			var mat: Material = part.mesh.surface_get_material(i)
+			if mat and mat.resource_name.begins_with("Chrome"):
+				part.set_surface_override_material(i,gold)
+
+var _march_until := 0
+
+func march() -> void:
+	if Time.get_ticks_msec()<_march_until: return
+	_march_until = Time.get_ticks_msec()+2200
+	var beat := 0.0
+	for note in [[233.1,0.44],[233.1,0.32],[233.1,0.12],[233.1,0.46],[277.2,0.22],[261.6,0.22],[233.1,0.56]]:
+		get_tree().create_timer(beat,false).timeout.connect(_brass.bind(note[0],note[1]*0.89))
+		beat += note[1]
+
+func _brass(hz: float,duration: float) -> void:
+	Sfx.beep(hz,duration,3,-15.0)
+	Sfx.beep(hz*0.5,duration,1,-11.0)
 
 # ---------------- its radio ----------------
 ## the radio button in one of ours: the organ on or off; {} when it is off (and null in any other car: not ours to answer)

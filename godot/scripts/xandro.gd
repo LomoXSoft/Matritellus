@@ -44,6 +44,10 @@ const STORY_PC := 5             # the first race won: a main mission's Puntos C�
 ## quite keep up), more still when you lead by a lot, a little less when it is far ahead of you.
 const AI_PACES := [1.04, 1.02, 1.0, 0.99, 0.97, 0.955, 0.94]      # each one's skill: its top speed, and its bends (as the root)
 const BulevarS := preload("res://scripts/bulevar.gd")
+const Bascula := preload("res://scripts/xandro_bascula.gd")
+const Olvido := preload("res://scripts/xandro_olvido.gd")
+const Aspas := preload("res://scripts/xandro_aspas.gd")
+const Vendimia := preload("res://scripts/xandro_vendimia.gd")
 const AI_LANES := [-1.5, 1.5, -0.5, 0.5, -2.2, 2.2, 0.0]          # where across the road each keeps, nothing in the way (m)
 const AI_BOOST := 1.07          # their cars' speed_boost (car.gd)
 const AI_BOOST_MAX := 1.12      # ...you a long way ahead of it
@@ -104,12 +108,13 @@ const ROUTES := [
 	{"id": "molino", "name_key": "xandro_route_3", "laps": 1, "closed": false, "jump": Vector2(-400.0, -480.0),
 		"via": [Vector2(65.0, -619.0), Vector2(14.9, -566.0), Vector2(-7.0, -555.0), Vector2(-63.0, -473.0), Vector2(-166.0, -310.0),      # (down the Calle del Santo, 17 m)
 			Vector2(-186.0, -277.0), Vector2(-311.0, -364.0), Vector2(-278.0, -430.0), Vector2(-416.0, -489.0), Vector2(-524.0, -523.0),      # (up the Cipreses)
-			[Vector2(-538.0, -596.0), "n"], [Vector2(-616.0, -603.0), "n"], [Vector2(-722.0, -755.0), "t"], [Vector2(-595.0, -746.0), "t"],      # (the Camino de las Aspas)
+			[Vector2(-538.0, -596.0), "n"], [Vector2(-616.0, -603.0), "n"], [Vector2(-677.1, -664.3), "t"], [Vector2(-594.8, -745.5), "aspas"],      # (the Camino de las Aspas)
 			Vector2(-591.0, -736.0), Vector2(-457.0, -715.0), [Vector2(-460.0, -653.0), "n"], [Vector2(-385.0, -595.0), "n"], [Vector2(-318.0, -604.0), "n"],
 			Vector2(-314.0, -625.0), [Vector2(-293.5, -735.0), "r"]],      # (and up the Dulcinea del Toboso to the mill)
 		"short": [{"a": Vector2(-457.0, -715.0), "b": Vector2(-314.0, -625.0), "via": [Vector2(-402.0, -734.0), Vector2(-339.0, -676.0)]}]},
 	{"id": "ermitas", "name_key": "xandro_route_4", "laps": 1, "closed": false, "guard": true,
-		"via": [Vector2(450.0, -983.0), Vector2(332.0, -922.0), Vector2(193.0, -825.0), Vector2(-17.0, -710.0),      # (San Cristóbal's)
+		"via": [Vector2(460,-988), Vector2(330.4,-1288.7), Vector2(186.2,-1317),
+			[Vector2(74.3,-1013.2),"bascula"], Vector2(-17.0, -710.0),      # (San Cristóbal's)
 			Vector2(-104.0, -733.0), Vector2(-152.0, -592.0), Vector2(-183.0, -491.0), Vector2(-134.0, -470.0), Vector2(-146.0, -446.0),      # (down the Cristo del Humilladero; round San Sebastián's park)
 			Vector2(-102.0, -414.0), Vector2(-126.0, -378.0), Vector2(-166.0, -310.0), Vector2(-246.0, -192.0), Vector2(-347.0, -68.0),
 			Vector2(-488.0, -81.0), Vector2(-524.0, 36.0), Vector2(-578.0, 96.0), Vector2(-541.1, 130.8), [Vector2(-491.3, 115.2), "r"]]},      # (to the Caridad's)
@@ -299,7 +304,7 @@ func current_route_idx() -> int:
 			i = (i + 1) % ROUTES.size()
 	return i
 
-## One organiser, a permanent grid and a garage to return to even if he was out.
+## One organiser and a garage to return to even if he was out.
 var zone := preload("res://scripts/zona_actividad.gd").new()
 var post: Vector2
 var venue := "taller"
@@ -821,19 +826,27 @@ func get_route(r_idx: int) -> Dictionary:
 func build_route(def: Dictionary, r_idx := -1) -> Dictionary:
 	_ensure_graph()
 	var closed: bool = bool(def["closed"])
+	var yards: bool = def["id"] == "avenidas"
+	var grid := Vendimia.GRID if yards else _start_proj
+	var head := _nearest_graph_node(Vendimia.AHEAD) if yards else _start_ne
+	var tail := _nearest_graph_node(Vendimia.BEHIND) if yards else _start_sw
+	var heading := grid.direction_to(Vendimia.AHEAD) if yards else _start_u
 	var start_hw := 3.5
-	var s0 = MapData.seg_between(_start_sw, _start_ne) if _start_sw >= 0 and _start_ne >= 0 else null
+	var s0 = MapData.seg_between(tail, head) if tail >= 0 and head >= 0 else null
 	if s0 != null:
 		start_hw = MapData.fitted_hw(s0)
-	_b_pts = [_start_proj]
+	_b_pts = [grid]
 	_b_hw = [start_hw]
 	_b_dirt = [0]
 	_b_ids = []
-	var fa: int = _start_ne if closed else -1          # (a round route never goes back along the grid's own straight)
-	var fb: int = _start_sw if closed else -1
-	var cur: int = _start_ne
+	var fa: int = head if closed else -1          # (a round route never goes back along the grid's own straight)
+	var fb: int = tail if closed else -1
+	var cur: int = head
+	var farm_line: Array[Vector3] = []
+	var farm_start := -1
+	var aspas := false
 	var snaps: Array = []                                # how far from each place asked for the junction it found is (-1: no way there)
-	_b_path([_start_ne], start_hw)
+	_b_path([head], start_hw)
 	for v in def["via"]:
 		var p := Vector2.ZERO
 		var mode := "w"
@@ -847,37 +860,84 @@ func build_route(def: Dictionary, r_idx := -1) -> Dictionary:
 			cur = _nearest_graph_node(p, "n")
 			snaps.append(0.0)
 			continue
+		var farm := mode == "bascula" or mode == "aspas"
+		if farm:
+			aspas = mode == "aspas"
+			mode = "t" if aspas else "w"
 		var dst := _nearest_graph_node(p, mode)
-		var first: bool = cur == _start_ne and _b_ids.size() <= 1      # (off the grid: never straight back down it, past the cars on it)
-		var sub := _shortest_path(cur, dst, _start_ne if first else fa, _start_sw if first else fb, mode)
+		var first: bool = cur == head and _b_ids.size() <= 1      # (off the grid: never straight back down it, past the cars on it)
+		var sub := _shortest_path(cur, dst, head if first else fa, tail if first else fb, mode)
 		if sub.is_empty():
 			push_warning("xandro: no way to %s on route %s" % [str(p), def["id"]])
 			snaps.append(-1.0)
 			continue
 		snaps.append((MapData.nodes[dst] as Vector2).distance_to(p))
-		_b_path(sub, start_hw)
+		if farm:
+			# Retain the public road edges for closures. Drivers use the yard.
+			farm_line = Aspas.line() if aspas else Bascula.line()
+			for i in range(1, sub.size() - 1):
+				_b_ids.append(sub[i])
+			for pt in farm_line:
+				_b_add(Vector2(pt.x, pt.y), 1.85, 2)
+			_b_path([dst], start_hw)
+		else:
+			_b_path(sub, start_hw)
 		cur = dst
 	if closed:
 		_b_path(_shortest_path(cur, _start_sw, fa, fb, "w"), start_hw)
-		if (_b_pts[-1] as Vector2).distance_to(_start_proj) > 4.0:
-			_b_pts.append(_start_proj)
-			_b_hw.append(start_hw)
-			_b_dirt.append(0)
+		if yards:
+			# The road graph meets the far kerb at the dogleg back to
+			# Villacañas. Start the turn before the Panda's nose hits it.
+			var corner := _b_pts.find(Vector2(208, -534.7))
+			if corner >= 0:
+				_b_pts[corner] = Vector2(203.6, -536.4)
+			for pt in Vendimia.LINE:
+				# Paved loading yard (2), then the dirt track (1) beyond the rear gate.
+				var kind := 0 if pt.x < 356 or pt.x > 682 else (2 if pt.x < 540 else 1)
+				_b_add(Vector2(pt.x, pt.y), 1.85, kind)
+		_b_add(grid, start_hw, 0)
 	var ids := PackedInt32Array(_b_ids)
 	var dn := _densify(_b_pts, _b_hw, _b_dirt)
 	var dense: Array = dn[0]
 	var dense_hw: PackedFloat32Array = dn[1]
 	var dense_dirt: PackedByteArray = dn[2]
+	if def["id"] == "estacion":
+		Olvido.align_merge(dense)
 	var cum := _cum_of(dense)
 	var total: float = cum[cum.size() - 1]
-	var vlim := _vlim_of(dense, cum, dense_hw, dense_dirt)
+	var yard_start := dense.find(Vector2(Vendimia.LINE[0].x, Vendimia.LINE[0].y)) if yards else -1
+	if not farm_line.is_empty():
+		farm_start = dense.find(Aspas.ENTRY if aspas else Bascula.ENTRY)
+	var farm_end := farm_start + farm_line.size() - 1
+	var vlim := _vlim_of(dense, cum, dense_hw, dense_dirt, 40.0, yard_start, farm_start, farm_line)
 	var n_d := dense.size()
 	# the jump: where along it the trailer is; the rivals go square up it (no line of their own across the road there)
 	var lane := PackedFloat32Array()
 	lane.resize(n_d)
 	lane.fill(NAN)
+	if yard_start >= 0:
+		# The new grid sends the pack into a 3.8 m street after the
+		# first right. Merge on the approach to tight urban turns too.
+		for k in range(1, yard_start):
+			if vlim[k] < 13.5 and dense_hw[k + 1] <= 3.0:
+				for j in range(k, 0, -1):
+					if cum[k] - cum[j] > 45.0:
+						break
+					lane[j] = 0.0
+				lane[k + 1] = 0.0
+		for k in range(yard_start, yard_start + Vendimia.LINE.size()):
+			lane[k] = 0.0
+	if aspas:
+		Aspas.approaches(dense,lane,vlim)
 	# the dirt shortcuts
 	var shorts: Array = []
+	if farm_start >= 0:
+		for k in range(farm_end, 0, -1):
+			if cum[k] < cum[farm_start] - 50.0:
+				break
+			lane[k] = 0.0
+		if not aspas:
+			shorts.append(Bascula.underpass(dense))
 	for sh in def.get("short", []):
 		var built := _build_short(sh, dense, cum, vlim)
 		if not built.is_empty():
@@ -886,6 +946,11 @@ func build_route(def: Dictionary, r_idx := -1) -> Dictionary:
 		var built_a := _build_atajo_short(sa, dense, cum, vlim)
 		if not built_a.is_empty():
 			shorts.append(built_a)
+	var olvido := {}
+	if def["id"] == "estacion":
+		olvido = Olvido.branch(dense,lane)
+		if not olvido.is_empty():
+			shorts.append(olvido)
 	var jump := {}
 	var jump_i := -1
 	if def.has("jump"):
@@ -925,7 +990,7 @@ func build_route(def: Dictionary, r_idx := -1) -> Dictionary:
 	var base_cps: Array = []
 	var base_cp_idx: Array = []
 	var last_cp_d := 0.0
-	var last_dir: Vector2 = _start_u
+	var last_dir: Vector2 = heading
 	for k in range(2, n_d - 1):
 		var d_here: float = cum[k]
 		var seg_d: float = d_here - last_cp_d
@@ -935,10 +1000,18 @@ func build_route(def: Dictionary, r_idx := -1) -> Dictionary:
 		for sh2 in shorts:
 			if k > int(sh2["ia"]) and k <= int(sh2["ib"]):
 				in_short = true
-		if in_short:
+		# The second control lies on Bienvenida after the grey gate, before
+		# the existing shortcut. Neither exit requires doubling back.
+		var merge := not olvido.is_empty() and k == int(olvido["ib"])-1
+		if in_short and not merge:
 			continue
 		var land: bool = jump_i >= 0 and k == jump_i + 1
-		if seg_d >= 115.0 or (seg_d >= 55.0 and turn < 0.72) or (land and seg_d >= 30.0):
+		var control := seg_d >= 115.0 or (seg_d >= 55.0 and turn < 0.72) or (land and seg_d >= 30.0)
+		if yards and d_here > cum[yard_start] - 25.0:
+			control = dense[k] in Vendimia.CONTROLS
+		elif farm_start >= 0 and k >= farm_start and k <= farm_end:
+			control = dense[k] in (Aspas.CONTROLS if aspas else Bascula.CONTROLS)
+		if control or merge or (not olvido.is_empty() and k == olvido["ia"]):
 			base_cps.append(dense[k])
 			base_cp_idx.append(k)
 			last_cp_d = d_here
@@ -951,6 +1024,13 @@ func build_route(def: Dictionary, r_idx := -1) -> Dictionary:
 		"name_key": def["name_key"],
 		"laps": int(def["laps"]),
 		"closed": closed,
+		"heading": heading,
+		"grid_edge": Vector2i(tail, head),
+		"yard_start": yard_start,
+		"silo_start": -1 if aspas else farm_start,
+		"silo_end": -1 if aspas else farm_end,
+		"aspas_start": farm_start if aspas else -1,
+		"aspas_end": farm_end if aspas else -1,
 		"traffic": bool(def.get("traffic", false)),
 		"guard": bool(def.get("guard", false)),
 		"pts": PackedVector2Array(dense),
@@ -1003,7 +1083,7 @@ static func _cum_of(pts: Array) -> PackedFloat32Array:
 ## of the streets as a curve of radius r: v = sqrt(A_LAT r)) -- tighter in a narrow street, where there is no cutting it,
 ## and with less grip on a farm track -- then from the end backwards what braking at A_BRAKE allows before the bends to
 ## come (v² = vc² + 2 a d). (The points are 2 to 44 m apart: by metres, not by points.)
-func _vlim_of(dense: Array, cum: PackedFloat32Array, dense_hw: PackedFloat32Array, dense_dirt: PackedByteArray, end_v := 40.0) -> PackedFloat32Array:
+func _vlim_of(dense: Array, cum: PackedFloat32Array, dense_hw: PackedFloat32Array, dense_dirt: PackedByteArray, end_v := 40.0, yard_start := -1, farm_start := -1, farm_line: Array[Vector3] = []) -> PackedFloat32Array:
 	var n_d := dense.size()
 	var vlim := PackedFloat32Array()
 	vlim.resize(n_d)
@@ -1022,6 +1102,15 @@ func _vlim_of(dense: Array, cum: PackedFloat32Array, dense_hw: PackedFloat32Arra
 						rad = minf(rad, 2.4 * dense_hw[k])
 					v = sqrt(a_lat * maxf(6.0, rad) * room)
 		vlim[k] = minf(v, 40.0)
+	if yard_start >= 0:
+		# Don't accelerate into the house opposite a narrow junction.
+		for k in range(1, yard_start):
+			if vlim[k] < 13.5 and dense_hw[k + 1] <= 3.0:
+				vlim[k] = minf(vlim[k], Vendimia.TURN_SPEED)
+		for i in Vendimia.LINE.size():
+			vlim[yard_start + i] = minf(vlim[yard_start + i], Vendimia.LINE[i].z)
+	for i in farm_line.size():
+		vlim[farm_start + i] = minf(vlim[farm_start + i], farm_line[i].z)
 	vlim[n_d - 1] = minf(vlim[n_d - 1], end_v)
 	for k in range(n_d - 2, -1, -1):
 		vlim[k] = minf(vlim[k], sqrt(vlim[k + 1] * vlim[k + 1] + 2.0 * A_BRAKE * (cum[k + 1] - cum[k])))
@@ -1263,6 +1352,10 @@ func _crowd_bends(rd: Dictionary) -> Array:
 	var vlim: PackedFloat32Array = rd["vlim"]
 	var order: Array = []
 	for k in range(1, pts.size() - 1):
+		if rd["yard_start"] >= 0 and k >= rd["yard_start"]:
+			break
+		if (k >= rd["silo_start"] and k <= rd["silo_end"]) or (k >= rd["aspas_start"] and k <= rd["aspas_end"]):
+			continue
 		if vlim[k] < 15.0 and vlim[k] <= vlim[k - 1] and vlim[k] <= vlim[k + 1] and cum[k] > 150.0 and cum[k] < cum[cum.size() - 1] - 60.0:
 			order.append(k)
 	order.sort_custom(func(a, b): return vlim[a] < vlim[b])
@@ -1308,8 +1401,13 @@ func _tractor_spot(rd: Dictionary) -> int:
 	var best := -1
 	var best_len := 0.0
 	var run_i := -1
+	# On Ermitas use the wide outbound straight. After the silos the tractor
+	# would reach the tight turn at San Cristóbal just as the pack caught it.
+	# On Molino leave the bend before the trailer clear, too.
+	var wide: bool = rd["silo_start"] >= 0 or rd["aspas_start"] >= 0
+	var earliest := total * (0.105 if wide else 0.25)
 	for k in range(1, n_p - 1):
-		var ok: bool = hw[k] >= 3.4 and rd["dirt"][k] == 0 and cum[k] > total * 0.25 and cum[k] < total * 0.8 			and absf(cum[k] - float((rd["jump"] as Dictionary).get("s", -999.0))) > 90.0      # (not by the trailer)
+		var ok: bool = hw[k] >= (5.0 if wide else 3.4) and rd["dirt"][k] == 0 and cum[k] > earliest and cum[k] < total * 0.8 			and absf(cum[k] - float((rd["jump"] as Dictionary).get("s", -999.0))) > 90.0      # (not by the trailer)
 		if ok:
 			var din: Vector2 = (pts[k] - pts[k - 1]).normalized()
 			var dout: Vector2 = (pts[k + 1] - pts[k]).normalized()
@@ -1354,6 +1452,14 @@ static func _along_p(pts: PackedVector2Array, cum: PackedFloat32Array, s: float)
 ## no neighbour out driving at all (max_cars 0): they ran into them and made bottlenecks. The neighbours' cars still out
 ## go now, behind the black (the autopilot's and one on a job stay). Police chases are police.gd's, not the traffic's.
 func _close_route() -> void:
+	if _route["yard_start"] >= 0:
+		Vendimia.gates(G.props, true)
+	if _route["silo_start"] >= 0:
+		Bascula.gate(G.props, true)
+	if _route["aspas_start"] >= 0:
+		Aspas.gate(G.props, true)
+	if _route.get("id","") == "estacion":
+		Olvido.gates(G.props, true)
 	var T = G.traffic
 	if T == null:
 		return
@@ -1371,7 +1477,9 @@ func _close_route() -> void:
 	for i in range(ids.size() - 1):
 		keys[T.closed_key(ids[i], ids[i + 1])] = true
 	if _start_sw >= 0 and _start_ne >= 0:
-		keys[T.closed_key(_start_sw, _start_ne)] = true      # (the grid's own straight)
+		keys[T.closed_key(_start_sw, _start_ne)] = true      # Villacañas, including the entrance to the winery
+	var edge: Vector2i = _route["grid_edge"]
+	keys[T.closed_key(edge.x, edge.y)] = true
 	if not _closed_on:
 		_was_closed = T.closed
 		_was_max_cars = T.max_cars
@@ -1396,6 +1504,14 @@ func _close_route() -> void:
 	_find_parked()
 
 func _open_route() -> void:
+	if _route.get("yard_start", -1) >= 0:
+		Vendimia.gates(G.props, false)
+	if _route.get("silo_start", -1) >= 0:
+		Bascula.gate(G.props, false)
+	if _route.get("aspas_start", -1) >= 0:
+		Aspas.gate(G.props, false)
+	if _route.get("id","") == "estacion":
+		Olvido.gates(G.props, false)
 	var T = G.traffic
 	if T == null:
 		return
@@ -1469,7 +1585,7 @@ func _find_parked() -> void:
 	# and off the lanes and streets of the town's shortcuts (a back-marker's way: _atajo_goes), on a route shut for it
 	if not bool(_route.get("traffic", false)):
 		for sh in _route.get("short", []):
-			if not (sh as Dictionary).has("atajo"):
+			if not (sh as Dictionary).has("atajo") and not sh.has("olvido"):
 				continue
 			var spts: PackedVector2Array = sh["pts"]
 			var shw: PackedFloat32Array = sh["hw"]
@@ -1722,9 +1838,9 @@ func _start_sequence(r_idx: int, own_car, rented: bool) -> void:
 var _x_was := {}                   # where Xandro stood before a scene took him (_xandro_home)
 func _briefing() -> void:
 	var E = G.escenas
-	var u: Vector2 = _start_u
+	var u: Vector2 = _route["heading"]
 	var r := Vector2(-u.y, u.x)
-	var o: Vector2 = _start_proj
+	var o: Vector2 = _route["pts"][0]
 	if G.in_car != null:
 		G.in_car.set_speed(Vector2.ZERO)
 		G._exit_car()
@@ -1815,6 +1931,16 @@ func _xandro_home() -> void:
 	n.sync()
 	_x_was = {}
 
+func _grid_slots() -> Array:
+	var u: Vector2 = _route["heading"]
+	var origin: Vector2 = _route["pts"][0]
+	var rightv := Vector2(-u.y, u.x)
+	var slots: Array = []
+	for i in 8:
+		var col := -1.75 if i % 2 == 0 else 1.75
+		slots.append(origin - u * (6.0 + float(i / 2) * 6.5) + rightv * col)
+	return slots
+
 func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 	abort(true)
 	_arrive("taller", post)
@@ -1845,29 +1971,24 @@ func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 		G.police.reset()
 	G.police.muted = true
 
-	# Grid geometry: 2x4 behind start line along Talleres Xandro straight
-	var rightv := Vector2(-_start_u.y, _start_u.x)
+	# Grid geometry: 2x4 behind this race's start line
+	var grid_h := atan2(_route["heading"].x, _route["heading"].y)
+	var grid_slots := _grid_slots()
 	var colors := CAR_COLORS.duplicate()
-	var grid_slots: Array = []
-	for slot_i in range(8):
-		var row := slot_i / 2
-		var col_sg := -1.0 if (slot_i % 2) == 0 else 1.0
-		var pos: Vector2 = _start_proj - _start_u * (6.0 + float(row) * 6.5) + rightv * col_sg * 1.75
-		grid_slots.append(pos)
 
 	# Player Seta Panda (slot 7 = 8th on the grid)
 	var p_pos: Vector2 = grid_slots[7]
 	if rented or own_car == null or not is_instance_valid(own_car):
 		_loan_car = CarS.new()
 		G.add_child(_loan_car)
-		_loan_car.setup("panda", int(colors[7]), p_pos, _start_h)
+		_loan_car.setup("panda", int(colors[7]), p_pos, grid_h)
 		G.cars.append(_loan_car)
 		_player_car = _loan_car
 	else:
 		_loan_car = null
 		_player_car = own_car
 		_player_car.doze(false)
-		_player_car.place(p_pos, _start_h)
+		_player_car.place(p_pos, grid_h)
 	_player_car.unbreakable = true
 	_player_car.repair()
 	_player_car.set_speed(Vector2.ZERO)
@@ -1881,7 +2002,7 @@ func _begin_race(r_idx: int, own_car, rented: bool, brief := false) -> void:
 	for i in range(7):
 		var rc = CarS.new()
 		G.add_child(rc)
-		rc.setup("panda", int(colors[i]), grid_slots[i], _start_h)
+		rc.setup("panda", int(colors[i]), grid_slots[i], grid_h)
 		var r_voice: String = "adult_m" if i % 2 == 0 else "adult_f"
 		var r_look: Dictionary = G._neighbour_look(r_voice)
 		rc.seat(r_look, 0)
@@ -2146,6 +2267,7 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	# The line it follows: the route's, or a dirt shortcut's while it is on one (its own points, from the route's point
 	# ia to its point ib)
 	var sh = r.get("sh")
+	var in_olvido: bool = sh != null and sh.has("olvido")
 	var P: Dictionary = _route if sh == null else sh
 	var pts: PackedVector2Array = P["pts"]
 	var cum: PackedFloat32Array = P["cum"]
@@ -2264,7 +2386,7 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	var main_cum: PackedFloat32Array = _route["cum"]
 	var lap_len: float = float(_route["lap_len"])
 	if sh != null:
-		if at_end:                               # off the shortcut: back on the route past its end
+		if at_end and (not in_olvido or c.p.distance_to(pts[-1]) < 2.8):
 			r["sh"] = null
 			r["done_sh"][int(sh["ia"])] = lap
 			r["wp"] = mini(int(sh["ib"]) + 1, main_n - 1)
@@ -2341,10 +2463,25 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 
 	# The speed the road ahead allows: the bends' limits worked out with the route (get_route "vlim"), braking at
 	# A_BRAKE from here; each rival's grip by its skill.
+	var yard_start: int = _route["yard_start"]
+	var in_silos := int(_route["silo_start"]) >= 0 and (sh != null or (wp >= int(_route["silo_start"]) and wp <= int(_route["silo_end"])))
+	var in_aspas := sh == null and wp >= int(_route["aspas_start"]) and wp <= int(_route["aspas_end"])
+	var run_up := false
+	var takeoff := false
+	if in_aspas:
+		var along: float = (c.p - Aspas.Site.LIP).dot(Aspas.Site.F)
+		run_up = along < -12.0
+		takeoff = not run_up and along < 2.0
+	if in_olvido:
+		run_up = c.p.y < 460.0
+		takeoff = not run_up and c.p.y < 472.0
+	var approach: bool = (in_silos and c.p.y < -1114) or run_up
 	var allow := 99.0
 	for k in range(maxi(0, wp - 2), mini(n_pts, b_i + 2)):
 		var d: float = cum[k] - s_car
-		if d < -1.0:
+		# Keep the slow speed until the rear wheels clear the corner.
+		var tight := k < yard_start and sh == null and vlim[k] <= Vendimia.TURN_SPEED
+		if d < (-3.0 if tight else -1.0):
 			continue
 		allow = minf(allow, sqrt(vlim[k] * vlim[k] + 2.0 * A_BRAKE * maxf(0.0, d - 3.0)))
 	var want: float = minf(25.0 * CarS.pace * boost * skill * (0.9 if dirt else 1.0), allow * sqrt(skill) * (1.0 + (boost - AI_BOOST) * 0.5) * (1.0 - 0.1 * float(G.road_wet)))
@@ -2356,7 +2493,10 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	_win.resize(0)
 	for o in _movers:
 		if o != c and is_instance_valid(o):
+			if (in_silos or in_aspas) and absf(o.global_position.y - c.global_position.y) > 2.0:
+				continue # The other Panda is on the other floor of the shed.
 			_see(o, c, a_pt, dir, perp, look)
+	var moving_end := _win.size()    # A car parked beside a gate is not waiting to merge.
 	if sh == null:
 		for k in range(b_i, mini(n_pts, b_i + 3)):
 			var here = _parked_at.get(k)
@@ -2368,6 +2508,10 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	# file down a lane a car wide
 	r["dodge_t"] = maxf(0.0, float(r["dodge_t"]) - dt)
 	var fixed_lane: float = lanes[b_i] if b_i < lanes.size() else NAN
+	var queue := sh == null and yard_start >= 0 and (not is_nan(fixed_lane) or (b_i < yard_start and s_car >= cum[yard_start] - 50.0))
+	var farm_lane: bool = _route["silo_start"] >= 0 or (_route["aspas_start"] >= 0 and wp >= _route["aspas_start"] - 3 and wp <= _route["aspas_end"])
+	if (farm_lane or (sh == null and _route["id"] == "estacion") or in_olvido) and not is_nan(fixed_lane):
+		queue = true
 	var keep_l: float = b_l                           # (its own line as narrow as the road gets a little ahead, in time to get
 	var keep_r: float = b_r                           #  over: the two out at 2.2 m met the narrow street with the
 	var s_keep: float = s_car + 8.0 + maxf(0.0, spd) * 1.2      #  corner of a house and were stuck there, the Rondas and the
@@ -2377,7 +2521,9 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 		keep_l = minf(keep_l, maxf(0.0, (minf(hws[k], w_l[k]) if k < w_l.size() else hws[k]) - 1.05))
 		keep_r = minf(keep_r, maxf(0.0, (minf(hws[k], w_r[k]) if k < w_r.size() else hws[k]) - 1.05))
 	var target_lat: float = clampf(float(r["lane0"]), -keep_l, keep_r) if keep_l + keep_r > 0.0 else 0.0
-	if single:
+	if in_silos or in_aspas or in_olvido:
+		target_lat = 0.0 # The wall rays run at ground level, even on the roof.
+	elif single:
 		target_lat = (b_r - b_l) * 0.5               # (the middle of what is clear)
 	elif not is_nan(fixed_lane):
 		target_lat = fixed_lane
@@ -2391,6 +2537,26 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	var blk_w := 0.0
 	for j in range(0, _win.size(), 4):
 		var ah: float = _win[j]
+		# Leave the gap on the climb. Braking on the last sheet for
+		# someone already on the far roof makes the jump too short.
+		if takeoff and ah > 10.0 and _win[j + 3] > 3.0:
+			continue
+		if queue and j < moving_end:
+			# Merge before steering into the gate. When level, the car on
+			# the right (inside of the turn) goes first. Hold a gap even
+			# at equal speeds, so two Pandas never aim for the same lip.
+			var across := _win[j + 1] - my_lat
+			if (ah > 0.8 or (ah >= -0.8 and across > 0.0)) and ah < 18.0 and absf(across) < 5.0:
+				var space := ah - 5.0 - clampf(spd * 0.32, 0.0, 4.5)
+				if approach:
+					# Leave room for the drop and a run-up to the second jump.
+					space = ah - 7.0 - clampf(spd * 0.65, 0.0, 8.0)
+				elif (in_silos and c.p.y > -1090) or (in_aspas and c.p.x > -650):
+					# Once down, clear the scale without queuing on the landing.
+					space = ah - 4.2 - maxf(spd, 0.0) * 0.12
+				want = minf(want, maxf(0.0, _win[j + 3] + space * 0.9))
+				if ah < 4.5 and absf(across) > 1.0:
+					target_lat = clampf(my_lat, -b_l, b_r)
 		if ah < 0.5 or ah >= blk_d:
 			continue
 		var ol: float = _win[j + 1]
@@ -2408,7 +2574,7 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 			pick = c_left
 		if c_right <= b_r and c_right >= -b_l and _lane_free(c_right, blk_d, spd) and (pick == INF or absf(c_right - my_lat) < absf(pick - my_lat)):
 			pick = c_right
-		if pick != INF and is_nan(fixed_lane):
+		if pick != INF and is_nan(fixed_lane) and not queue:
 			r["dodge"] = pick
 			r["dodge_t"] = 2.5
 			target_lat = pick
@@ -2423,6 +2589,8 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	# across the island at a point past it), on its line across the road, and kept off a racer right beside it (gently
 	# in a narrow street, or it is pushed into the fronts)
 	var look_s: float = s_car + clampf(3.0 + maxf(0.0, spd) * 0.4, 4.5, 15.0) * (0.7 if hw_here < 3.0 else 1.0)      # (nearer in a narrow street: no cutting the corners of its houses)
+	if in_olvido and c.p.y > 474.0:
+		look_s = s_car + 2.9
 	var aim_pt: Vector2 = _along_p(pts, cum, look_s)
 	var fwd_seg: Vector2 = (_along_p(pts, cum, look_s + 2.0) - _along_p(pts, cum, look_s - 2.0)).normalized()
 	var lane_pt: Vector2 = aim_pt + Vector2(-fwd_seg.y, fwd_seg.x) * float(r["lat"])
@@ -2430,6 +2598,8 @@ func _drive_ai(r: Dictionary, dt: float) -> void:
 	for j in range(_n_racers):
 		var oc = _movers[j]
 		if oc != c and is_instance_valid(oc):
+			if (in_silos or in_aspas) and absf(oc.global_position.y - c.global_position.y) > 2.0:
+				continue
 			var delta: Vector2 = c.p - oc.p
 			var dist := delta.length()
 			if dist > 0.1 and dist < 5.5:
@@ -2492,6 +2662,10 @@ func _drive_tractor(dt: float) -> void:
 			return
 		if _tractor_wp >= pts.size():
 			_tractor_wp = pts.size() - 1
+		elif _route["silo_start"] >= 0 and _tractor_wp >= _route["silo_start"] and _tractor_wp <= _route["silo_end"]:
+			# A late driver can still see the tractor. It continues along
+			# Constitución instead of turning onto the roof with the racers.
+			_tractor_wp = _route["silo_end"] + 1
 	var target: Vector2 = pts[_tractor_wp]
 	if _tractor.p.distance_to(target) < 12.0:
 		_tractor_wp += 1
@@ -2712,11 +2886,12 @@ func _puffs(col: Color, amount: int, life: float, speed: float, puff: float, ris
 
 ## Two hand flares each side of the line, stuck in the ground: a red glare that flickers, and their smoke
 func _make_flares() -> void:
-	var rightv := Vector2(-_start_u.y, _start_u.x)
+	var u: Vector2 = _route["heading"]
+	var rightv := Vector2(-u.y, u.x)
 	var hw: float = float((_route.get("hw", PackedFloat32Array([3.5])) as PackedFloat32Array)[0])
 	for side in [-1.0, 1.0]:
 		for k in range(2):
-			var at: Vector2 = _start_proj + _start_u * (1.5 - float(k) * 9.0) + rightv * side * (hw + 0.9)
+			var at: Vector2 = _route["pts"][0] + u * (1.5 - float(k) * 9.0) + rightv * side * (hw + 0.9)
 			var root := Node3D.new()
 			G.add_child(root)
 			root.global_position = MapData.at(at, 0.0)
@@ -2958,8 +3133,8 @@ func _fx_tick(dt: float) -> void:
 ## is that spot on one of the route's dirt shortcuts?
 func _on_shortcut(p: Vector2) -> bool:
 	for sh in _route.get("short", []):
-		if (sh as Dictionary).has("atajo"):
-			continue                                 # (a town's shortcut: no farm track)
+		if (sh as Dictionary).has("atajo") or sh.has("silos") or sh.has("olvido"):
+			continue                                 # not a farm track
 		var spts: PackedVector2Array = sh["pts"]
 		for k in range(1, spts.size()):
 			if Geometry2D.get_closest_point_to_segment(p, spts[k - 1], spts[k]).distance_to(p) < 5.0:
@@ -3057,9 +3232,9 @@ func _podium_order(pos: int) -> Array:
 ## primeras posiciones y NPCs celebrando para acabar con plano general aéreo")
 func _podium(top: Array, then: Callable) -> void:
 	var E = G.escenas
-	var u: Vector2 = _start_u
+	var u: Vector2 = _route["heading"]
 	var r := Vector2(-u.y, u.x)
-	var c: Vector2 = _start_proj + u * 2.0
+	var c: Vector2 = _route["pts"][0] + u * 2.0
 	var gy: float = MapData.foot(c)
 	var face: float = atan2(u.x, u.y)
 	var stand := Node3D.new()
@@ -3418,14 +3593,9 @@ func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
 	_was_muted = G.police.muted
 	G.police.muted = true
 
-	var rightv := Vector2(-_start_u.y, _start_u.x)
+	var grid_h := atan2(_route["heading"].x, _route["heading"].y)
+	var grid_slots := _grid_slots()
 	var colors := CAR_COLORS.duplicate()
-	var grid_slots: Array = []
-	for slot_i in range(8):
-		var row := slot_i / 2
-		var col_sg := -1.0 if (slot_i % 2) == 0 else 1.0
-		var pos: Vector2 = _start_proj - _start_u * (6.0 + float(row) * 6.5) + rightv * col_sg * 1.75
-		grid_slots.append(pos)
 
 	var cm = G.get("coop_mgr")
 	var my_pid: int = cm.my_id if (cm != null and cm.connected) else 1
@@ -3437,7 +3607,7 @@ func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
 		var pid: int = int(_coop_humans[hi])
 		var hc = CarS.new()
 		G.add_child(hc)
-		hc.setup("panda", int(colors[hi % colors.size()]), grid_slots[hi], _start_h)
+		hc.setup("panda", int(colors[hi % colors.size()]), grid_slots[hi], grid_h)
 		hc.unbreakable = true
 		hc.repair()
 		hc.set_speed(Vector2.ZERO)
@@ -3468,7 +3638,7 @@ func begin_coop_race(race_id: int, r_idx: int, humans: Array) -> void:
 		var ai_i := slot_ai - _coop_humans.size()
 		var rc = CarS.new()
 		G.add_child(rc)
-		rc.setup("panda", int(colors[slot_ai % colors.size()]), grid_slots[slot_ai], _start_h)
+		rc.setup("panda", int(colors[slot_ai % colors.size()]), grid_slots[slot_ai], grid_h)
 		var r_voice: String = "adult_m" if ai_i % 2 == 0 else "adult_f"
 		var r_look: Dictionary = G._neighbour_look(r_voice)
 		rc.seat(r_look, 0)
